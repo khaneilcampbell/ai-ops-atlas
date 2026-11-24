@@ -247,7 +247,15 @@ for x in (-TW / 2, TW / 2):                                                 # go
 # slim bronze transoms; inside, a warm lit lobby wall, planted balconies every two storeys against the tower's
 # glass, and the hanging gold rings. Two stone pylons and a stone crown with the emblem frame it.
 AX, AY0, AY1 = 1.5, -PD / 2 - .05, ty0
-box(H, "clear", -AX, AX, AY0, AY0 + .03, .02, TOP)                                       # front glass
+# Walk-in doorway (Khaneil 2026-11-24: agents walk in): an open opening in the front glass, sized to the agent
+# figures with room to spare (DOOR_W x DOOR_H; agents need 0.25 x 0.41, agentBody.ts). Matches BOH_ENTRANCE.door.
+DOOR_W, DOOR_H = .6, .62
+box(H, "clear", -AX, -DOOR_W / 2, AY0, AY0 + .03, .02, DOOR_H)                            # front glass, left of the door
+box(H, "clear", DOOR_W / 2, AX, AY0, AY0 + .03, .02, DOOR_H)                              # right of the door
+box(H, "clear", -AX, AX, AY0, AY0 + .03, DOOR_H + .04, TOP)                                # above it
+for sx in (-1, 1):                                                                       # bronze door frame
+    box(H, "bronze", sx * DOOR_W / 2 - .02, sx * DOOR_W / 2 + .02, AY0 - .02, AY0 + .05, 0, DOOR_H + .04)
+box(H, "bronze", -DOOR_W / 2 - .02, DOOR_W / 2 + .02, AY0 - .02, AY0 + .05, DOOR_H, DOOR_H + .04)
 box(H, "glow", -AX, AX, AY1 - .04, AY1, 0, PH)                                          # lit lobby / atrium back wall
 box(H, "stone", -AX, AX, AY0, AY1, 0, .04)                                              # lobby floor
 for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                                     # planted balconies
@@ -258,8 +266,8 @@ for x, z in ((-.9, 1.4), (.8, 4.2), (-.6, 7.0)):
     blob(H, "leaf", x, AY1 - .25, z + .22, .17)
 for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                                     # bronze transoms on the front
     box(H, "bronze", -AX, AX, AY0 - .03, AY0, z - .015, z + .015)
-for x in [-1.0, -.5, 0.0, .5, 1.0]:
-    box(H, "gold", x - .025, x + .025, AY0 - .06, AY0, 0, TOP)
+for x in [-1.0, -.5, 0.0, .5, 1.0]:                                                     # gold fins (clear of the doorway)
+    box(H, "gold", x - .025, x + .025, AY0 - .06, AY0, DOOR_H + .04 if abs(x) < DOOR_W / 2 else 0, TOP)
 for sx in (-1, 1):
     box(H, "stone", sx * AX, sx * (AX + .5), AY0 - .12, AY1, 0, TOP + .9)
 box(H, "stone", -AX - .5, AX + .5, AY0 - .1, AY1 + .2, TOP, TOP + .84)            # crown
@@ -271,13 +279,11 @@ cyl(H, "gold", 0, (AY0 + AY1) / 2, TOP + .84, TOP + .98, .16, 8)
 # Hanging gold rings in the atrium void.
 for z in (3.0, 5.4):
     torus(H, "gold", 0, (AY0 + AY1) / 2, z, .7, .04)
-# Entrance: the lobby glows through the open glass; a gold reception desk inside, a bronze revolving door, two
-# stone entrance steps, and a gold canopy with a stone fascia on four slim stone columns.
+# Entrance: the lobby glows through the open glass; a gold reception desk inside, the open doorway, a flush
+# stone threshold (agents walk in level with the forecourt), and a gold canopy with a stone fascia on columns.
 box(H, "gold", -.6, .6, AY1 - .9, AY1 - .7, .04, .3)                                    # reception desk
-box(H, "stone", -AX - .7, AX + .7, AY0 - .7, AY0, 0, .07)                               # entrance steps
-box(H, "stone", -AX - .4, AX + .4, AY0 - 1.0, AY0 - .7, 0, .04)
-cyl(H, "bronze", 0, AY0 - .2, 0, .62, .2, 10)                                           # revolving door drum
-box(H, "bronze", -.22, .22, AY0 - .42, AY0 + .02, .62, .68)
+box(H, "stone", -AX - .7, AX + .7, AY0 - .7, AY0, 0, .04)                               # threshold
+box(H, "stone", -AX - .4, AX + .4, AY0 - 1.0, AY0 - .7, 0, .035)
 box(H, "gold", -AX - .7, AX + .7, AY0 - .85, AY0, 1.25, 1.31)
 box(H, "stone", -AX - .7, AX + .7, AY0 - .87, AY0 - .79, 1.18, 1.36)                    # canopy fascia
 for x in (-AX - .45, -.95, .95, AX + .45):

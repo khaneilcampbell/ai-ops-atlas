@@ -8,7 +8,11 @@ import { buildScene } from "./scene";
 import { financialKey } from "./financialPlan";
 import { financialDimensions } from "./financialArchitecture";
 import { DEALERSHIP_KEY } from "./dealershipPlan";
-import { BOH_GROUNDS, BOH_KEY, CLEARED_FOR_BOH, SUPPLIER_HUB_KEY, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
+import { BOH_ENTRANCE, BOH_GROUNDS, BOH_KEY, BOH_NAME, CLEARED_FOR_BOH, SUPPLIER_HUB_KEY, businessHqApproach, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
+import { passWidth, standingClearHeight } from "./agentBody";
+import { agentJobs } from "../../catalog/agentJobs";
+import { planAgentCommutes } from "./agentCommutes";
+import { buildStreetGraph, nearestStreet, streetLines } from "./streetGraph";
 
 const planned = buildScene(layoutMap(catalog, [], "district"));
 const drawn = presentBusinessHq(planned);
@@ -99,6 +103,36 @@ describe("Business Operations HQ in the Financial District corner", () => {
     const mats = (json as unknown as { materials: { name: string; alphaMode?: string }[] }).materials;
     expect(mats.find((m) => m.name === "boh_clear_glass")?.alphaMode).toBe("BLEND");
     expect(json.meshes.map((m) => m.name)).toEqual(expect.arrayContaining(["hq_clear", "annex_clear"]));
+  });
+
+  it("has a walk-in doorway agents fit through, and the build script cuts the same opening", () => {
+    const { w, h } = BOH_ENTRANCE.door;
+    expect(w).toBeGreaterThan(passWidth + 0.2);
+    expect(h).toBeGreaterThan(standingClearHeight + 0.1);
+    expect(readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8")).toContain(`DOOR_W, DOOR_H = ${String(w).replace(/^0/, "")}, ${String(h).replace(/^0/, "")}`);
+  });
+
+  it("walks an agent who works at the HQ from the street, round the forecourt and in through the door", () => {
+    const hq = drawn.businessHq!, approach = businessHqApproach(hq);
+    expect(nearestStreet(buildStreetGraph(streetLines(drawn)), approach[0]).d).toBeLessThan(0.5);
+    // In model space: clear of the reflecting pool and the four planters by more than an agent's lane offset.
+    const keepOut = [{ x0: -1.25, x1: 1.25, y0: -5.5, y1: -4.3 }, ...[-3.6, -2.3, 2.3, 3.6].map((x) => ({ x0: x - .45, x1: x + .45, y0: -5.2, y1: -4.2 }))];
+    const pts = BOH_ENTRANCE.approach;
+    for (let i = 1; i < pts.length; i++) for (let t = 0; t <= 1; t += 0.05) {
+      const x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t;
+      for (const r of keepOut) expect(x > r.x0 - .4 && x < r.x1 + .4 && y > r.y0 - .4 && y < r.y1 + .4, `${x.toFixed(2)},${y.toFixed(2)}`).toBe(false);
+    }
+    // The last two points pass through the doorway (front glass at y = -3.05) into the lobby.
+    const [door, inside] = pts.slice(-2);
+    expect(Math.abs(door[0])).toBeLessThan(BOH_ENTRANCE.door.w / 2 - passWidth / 2);
+    expect(door[1]).toBeLessThan(-3.05); expect(inside[1]).toBeGreaterThan(-3.0);
+    // Any agent whose workplace is the HQ gets a commute that ends inside the lobby.
+    const job = agentJobs(catalog).find((j) => j.work.kind === "workplace" && !j.offDuty && !j.deskOnly);
+    if (!job) return;
+    const plan = planAgentCommutes(drawn, [{ ...job, work: { ...job.work, building: BOH_NAME, label: BOH_NAME } }]);
+    expect(plan.skipped).toEqual([]);
+    const end = plan.commutes[0].route.points.at(-1)!;
+    expect(end[0]).toBeCloseTo(approach.at(-1)![0], 6); expect(end[2]).toBeCloseTo(approach.at(-1)![2], 6);
   });
 
   it("ships a light Blender-built model", () => {

@@ -48,6 +48,23 @@ export const BOH_GROUNDS={
  vehicles:{garageCars:22,boxTrucks:4,semis:1},
 } as const;
 
+/**
+ * The walk-in entrance (Khaneil, 2026-11-24: agents need to be able to enter the building). The doorway in the
+ * atrium's front glass is DOOR_W x DOOR_H in the build script, sized past an agent's pass width and standing
+ * clear height (agentBody.ts). `approach` is the walk from the district street to just inside the lobby, in
+ * model space [x, y] (y toward the back of the plot): down the forecourt's west edge, clear of the planters and
+ * the reflecting pool, along the front under the canopy, and in through the door.
+ */
+export const BOH_ENTRANCE={
+ door:{w:.6,h:.62},
+ approach:[[-4.65,-7.2],[-4.65,-3.4],[0,-3.4],[0,-3.1],[0,-2.75]],
+} as const;
+
+/** The approach as map points [x, y, z] at ground level, street first. */
+export function businessHqApproach(p:BusinessHqPlan):[number,number,number][]{
+ return BOH_ENTRANCE.approach.map(([x,y])=>[p.x+x,0,p.z-y]);
+}
+
 /** What is around the HQ, for its panel. */
 export const BOH_GROUNDS_INFO=[
  {label:'Parking garage',summary:'Three open decks and a roof deck north of the walkway, with planted screens, a stair and lift core and a gold P sign over the entrance.'},
@@ -58,7 +75,7 @@ export const BOH_GROUNDS_INFO=[
 
 /** The HQ's floors, ground up: what each one holds. */
 export const BOH_FLOORS=[
- {floor:'Lobby',label:'Lobby and atrium',summary:'Double-height lobby under the gold canopy, opening into the full-height glass atrium.'},
+ {floor:'Lobby',label:'Lobby and atrium',summary:'Double-height lobby under the gold canopy with a walk-in doorway agents use, opening into the full-height glass atrium.'},
  {floor:'1',label:'Business operations',summary:'The Business Operations HQ module: clients, operations and the business tab.'},
  {floor:'2',label:'Budget & Forecasting',summary:'Budget vs actual and cash forecast datasets (finance.yaml), moved in from the Budget & Forecasting Center.'},
  {floor:'3',label:'Governance & Compliance',summary:'The Identity & Governance module and its records, moved in from the Governance & Compliance Center.'},
