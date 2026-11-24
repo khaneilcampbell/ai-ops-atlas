@@ -89,6 +89,14 @@ describe("Business Operations HQ in the Financial District corner", () => {
     for (const n of ["hq_concrete", "hq_white", "annex_asphalt", "annex_white", "annex_tire", "annex_shrub", "hq_pine"]) expect(names, n).toContain(n);
   });
 
+  it("gives only the curtain wall window UVs and embeds no images, which the site's CSP would block", () => {
+    const glb = readFileSync("public/models/map/business-operations-hq.glb");
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as { meshes: { name: string; primitives: { attributes: Record<string, number> }[] }[]; images?: unknown[] };
+    expect(json.images ?? []).toHaveLength(0);
+    const withUv = json.meshes.filter((m) => m.primitives.some((p) => "TEXCOORD_0" in p.attributes)).map((m) => m.name).sort();
+    expect(withUv).toEqual(["annex_curtain", "hq_curtain", "hq_curtain_atrium"]);
+  });
+
   it("ships a light Blender-built model", () => {
     const glb = "public/models/map/business-operations-hq.glb";
     expect(existsSync(glb)).toBe(true);

@@ -6,13 +6,15 @@ import { Swap } from "../office/models";
 import { TERRACE_H } from "./scene";
 import { BOH_KEY, BOH_MODEL, SUPPLIER_HUB_KEY, type BusinessHqPlan } from "./businessHqPlan";
 import type { PickHandlerSet } from "./models";
+import { bohCurtainTextures } from "./bohTextures";
 
 /**
  * Business Operations HQ with its Vendor & Supplier Hub annex: one Blender-built GLB
  * (public/models/map/business-operations-hq.glb, about 14 meshes, one per material per building).
  * Meshes named `hq_*` select the HQ, `annex_*` (the annex and its covered walkway) the Supplier Hub.
  * No Draco or Meshopt, so the strict CSP stays as it is. Plain massing stands in while it loads or if
- * it fails.
+ * it fails. The `boh_curtain_*` materials carry window UVs and get their window tile here (bohTextures.ts):
+ * clear glass by day, lit offices at night.
  */
 export const BOH_MODEL_URL = `${import.meta.env.BASE_URL}models/map/business-operations-hq.glb`;
 
@@ -21,6 +23,8 @@ const keyOf = (o: THREE.Object3D) => (o.name.startsWith("annex_") ? SUPPLIER_HUB
 function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
   const { scene } = useGLTF(BOH_MODEL_URL, false, false);
   const invalidate = useThree((t) => t.invalidate);
+  const tex = useMemo(() => bohCurtainTextures(), []);
+  useEffect(() => () => { tex.map.dispose(); tex.glow.dispose(); }, [tex]);
   const obj = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((c) => {
@@ -31,15 +35,20 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
       // Each clone owns its materials so the night glow below doesn't leak into the cached model.
       const mat = (m.material as THREE.MeshStandardMaterial).clone();
       mat.userData.baseEmissive = mat.emissiveIntensity;
+      if (mat.name.startsWith("boh_curtain")) {
+        mat.map = tex.map; mat.emissiveMap = tex.glow; mat.emissive.set("#ffffff"); mat.emissiveIntensity = 0;
+        mat.userData.curtain = true; mat.needsUpdate = true;
+      }
       m.material = mat;
     });
     return o;
-  }, [scene]);
+  }, [scene, tex]);
   // Offices, atrium and lobby glow warm after dark.
   useEffect(() => {
     obj.traverse((c) => {
       const mat = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (mat?.emissive && mat.emissive.getHex() !== 0) mat.emissiveIntensity = (mat.userData.baseEmissive ?? 1) * (night ? 2.2 : 0.7);
+      if (mat?.userData.curtain) mat.emissiveIntensity = night ? 0.95 : 0;
+      else if (mat?.emissive && mat.emissive.getHex() !== 0) mat.emissiveIntensity = (mat.userData.baseEmissive ?? 1) * (night ? 2.2 : 0.7);
     });
     invalidate();
   }, [obj, night, invalidate]);
