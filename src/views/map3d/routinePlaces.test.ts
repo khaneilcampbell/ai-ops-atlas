@@ -37,12 +37,12 @@ describe("city places for the routine", () => {
     expect(seats.size).toBeGreaterThanOrEqual(10);
   });
 
-  it("puts the daily self-report at Business Operations HQ's own door, never in the free-time pool", () => {
+  it("puts the daily self-report at Business Operations Center's own door, never in the free-time pool", () => {
     // Nov 24: the Data Intelligence Center's tower came off the map; its module and the report walk are at the HQ,
     // which only the drawn scene has.
     const drawn = presentBusinessHq(scene), p = planCityPlaces(drawn, named.agents, jobs, catalog.projects, catalog.agents);
     const r = p.report!;
-    expect(r).toMatchObject({ id: "report:business-operations-hq", kind: "district", label: "Reporting at the Business Operations HQ", stay: [360, 360] });
+    expect(r).toMatchObject({ id: "report:business-operations-hq", kind: "district", label: "Reporting at the Business Operations Center", stay: [360, 360] });
     const spot = p.spots.get(r.spot)!;
     const door = businessHqApproach(drawn.businessHq!).at(-1)!;
     expect([spot.path.at(-1)![0], spot.path.at(-1)![2]]).toEqual([door[0], door[2]]);

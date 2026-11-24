@@ -40,7 +40,7 @@ describe("workspace building names", () => {
       [financialKey("insurance"), "Risk & Insurance Center", "Benjaire"],
       [financialKey("business-finance"), "Business Finance Center", "Benjaire"],
       // Nov 24: the HQ has its own building in the Financial District corner; the Galleria is a filler grouped with it.
-      [BOH_KEY, "Business Operations HQ", "Benjaire"],
+      [BOH_KEY, "Business Operations Center", "Benjaire"],
       [SUPPLIER_HUB_KEY, "Vendor & Supplier Hub", "Benjaire"],
       ["service:atlas-galleria", "Business Operations Galleria", "Filler building"],
       ["service:skyline-stadium", "Atlas Commons Arena", "Filler building"],
@@ -107,8 +107,10 @@ describe("workspace building names", () => {
 });
 
 describe("current names win over former names", () => {
-  it("keeps Business Operations HQ and its annex as themselves, though the Galleria once carried those names", () => {
-    expect(currentBuildingName("Business Operations HQ")).toBe("Business Operations HQ");
+  it("keeps Business Operations Center (once Business Operations HQ) and its annex as themselves, though the Galleria once carried those names", () => {
+    expect(currentBuildingName("Business Operations Center")).toBe("Business Operations Center");
+    // Nov 24 rename: the old name now means the Center itself.
+    expect(currentBuildingName("Business Operations HQ")).toBe("Business Operations Center");
     expect(currentBuildingName("Vendor & Supplier Hub")).toBe("Vendor & Supplier Hub");
     expect(currentBuildingName("Atlas Galleria")).toBe("Business Operations Galleria");
   });

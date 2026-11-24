@@ -261,10 +261,10 @@ function objectsOf(scene: Scene3D): { objects: InventoryObject[]; notes: string[
   // Business Operations HQ grounds (Khaneil, 2026-11-24): part of the HQ's Blender model, so they don't move.
   if (scene.businessHq) {
     const src = "assets/business-operations-hq/build_business_operations_hq.py", { garageCars, boxTrucks, semis } = BOH_GROUNDS.vehicles;
-    add({ category: "Road vehicles", kind: "Parked car", count: garageCars, area: "Business Operations HQ parking garage", moves: false, source: src });
+    add({ category: "Road vehicles", kind: "Parked car", count: garageCars, area: "Business Operations Center parking garage", moves: false, source: src });
     add({ category: "Road vehicles", kind: "Box truck (parked)", count: boxTrucks, area: "Vendor & Supplier Hub loading yard and lane", moves: false, source: src });
     add({ category: "Road vehicles", kind: "Semi truck (parked)", count: semis, area: "Vendor & Supplier Hub loading yard", moves: false, source: src });
-    add({ category: "Parking", kind: "Parking garage (3 decks and a roof deck)", count: 1, area: "Business Operations HQ", moves: false, source: src });
+    add({ category: "Parking", kind: "Parking garage (3 decks and a roof deck)", count: 1, area: "Business Operations Center", moves: false, source: src });
     add({ category: "Parking", kind: "Loading yard with two dock doors", count: 1, area: "Vendor & Supplier Hub", moves: false, source: src });
   }
   if (scene.freight) add({ category: "Road vehicles", kind: "Freight truck", count: 1, area: "Freight route to the airport", moves: true, source: "src/views/map3d/freight.ts planFreight" });

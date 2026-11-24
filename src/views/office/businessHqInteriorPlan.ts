@@ -1,5 +1,4 @@
 import {OFFICE_COLORS as O} from "./palette";
-import {BOH_NAME} from "../map3d/businessHqPlan";
 
 /**
  * Business Operations HQ inside "Enter building" (Khaneil, 2026-11-24: "the interior does not match the exterior").
@@ -15,7 +14,7 @@ import {BOH_NAME} from "../map3d/businessHqPlan";
  * The atrium stays open from the lobby to the rooflight, with the gold rings hanging in it. Green glass all round
  * with bronze mullions, warm stone for the pylons, cores and fascias, and Atlas office furniture inside.
  */
-export const BOH_OFFICE_ID=`skyline-business:${BOH_NAME}`;
+export const BOH_OFFICE_ID="skyline-business:Business Operations HQ";                    // stable id: kept through the Nov 24 rename
 /** Interior units per map unit. */
 export const K=2.4;
 /** Height of one level in the stack, and of its walls. */

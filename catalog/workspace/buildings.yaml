@@ -80,8 +80,9 @@ buildings:
   # the Vendor & Supplier Hub as its annex. The Galleria that held it is now a filler building grouped
   # with the HQ.
   "service:business-operations-hq":
-    display_name: Business Operations HQ
+    display_name: Business Operations Center
     organization: Benjaire
+    former_names: [Business Operations HQ]
   "service:supplier-hub":
     display_name: Vendor & Supplier Hub
     organization: Benjaire

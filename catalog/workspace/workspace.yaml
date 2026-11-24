@@ -53,7 +53,7 @@ landmarks:
   # Nov 24: Business Operations HQ moved from the Galleria into its own building in the Financial
   # District's east corner (businessHqPlan.ts), with the Vendor & Supplier Hub as its annex.
   "service:business-operations-hq":
-    map_name: Business Operations HQ
+    map_name: Business Operations Center
     module: business-operations-hq
     project: benjaire-site
   "service:financial:residence":

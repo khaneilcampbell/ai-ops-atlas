@@ -17,7 +17,7 @@ const grouped = (of: { kind: "project" | "service"; id: string }) =>
 
 it("shows the module behind a building, keeping the building's own name out of the module", () => {
   const html = render({ kind: "service", id: "business-operations-hq" });
-  expect(html).toContain("Business Operations HQ");
+  expect(html).toContain("Business Operations Center");
   expect(html).toContain("Partly available");
   expect(html).toContain("1 planned capability, not built yet");
 });

@@ -71,8 +71,8 @@ describe("building instances", () => {
     // Khaneil, 2026-11-24: Business Operations HQ, its own building in the Financial District corner, linked
     // to Benjaire's project; Benjaire's own tower keeps its id and agents but houses no module.
     const hq = workspaceBuildings(catalog).find((i) => i.id === "business-operations-hq")!;
-    expect(hq).toMatchObject({ name: "Business Operations HQ", organization: "Benjaire", moduleType: "business-operations-hq", moduleProvenance: "declared", enabled: true, linked: { projectId: "benjaire-site" } });
-    expect(MODULE_TYPES[hq.moduleType!].name).toBe("Business Operations HQ");
+    expect(hq).toMatchObject({ name: "Business Operations Center", organization: "Benjaire", moduleType: "business-operations-hq", moduleProvenance: "declared", enabled: true, linked: { projectId: "benjaire-site" } });
+    expect(MODULE_TYPES[hq.moduleType!].name).toBe("Business Operations Center");
     expect(instances.find((i) => i.id === "benjaire-site")).toMatchObject({ name: "Business Operations Tower", moduleType: null });
   });
 
@@ -100,7 +100,7 @@ describe("building instances", () => {
     const all = workspaceBuildings(catalog);
     const home = (t: string) => instancesOf(all, t as never).map((i) => i.name);
     expect(home("atlas-command-center")).toEqual(["Atlas Command Center"]);
-    expect(home("business-operations-hq")).toEqual(["Business Operations HQ"]);
+    expect(home("business-operations-hq")).toEqual(["Business Operations Center"]);
     expect(home("agent-operations-center")).toEqual(["Agent Operations Center"]);
     expect(home("commerce-product-marketplace")).toEqual(["Product & Growth Tower", "Product & Growth Arcade"]);
     expect(home("security-operations-center")).toEqual(["Security & Infrastructure Center"]);

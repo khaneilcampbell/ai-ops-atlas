@@ -11,7 +11,7 @@ describe("agent self-report schedule", () => {
     expect(SELF_REPORT_ISSUES).toEqual([]);
     expect(SELF_REPORTS.building).toBe("service:business-operations-hq");
     // Nov 24: the Data Intelligence Center's tower came off the map; its module and the report walk are at the HQ.
-    expect(BUILDING_NAMES[SELF_REPORTS.building]?.displayName ?? "Business Operations HQ").toBe("Business Operations HQ");
+    expect(BUILDING_NAMES[SELF_REPORTS.building]?.displayName).toBe("Business Operations Center");
     expect(SELF_REPORTS.workflowId).toBe("SBtrX3tY3OKT8qzn");
     const times = Object.values(SELF_REPORTS.slots);
     expect(new Set(times).size).toBe(times.length);

@@ -10,7 +10,13 @@ import type {Scene3D} from './scene';
  */
 export const BOH_KEY='service:business-operations-hq';
 export const BOH_ID='business-operations-hq';
-export const BOH_NAME='Business Operations HQ';
+// Nov 24 (Khaneil: "rename business operation hq to Business Operation Center"). The ids (BOH_KEY, BOH_ID, the
+// interior's BOH_OFFICE_ID) keep the old wording: saved selections, links and workplaces use them.
+export const BOH_NAME='Business Operations Center';
+/** Earlier names, still matched in agents' workplace cards and found by search (buildings.yaml former_names). */
+export const BOH_FORMER_NAMES:readonly string[]=['Business Operations HQ'];
+/** True when a workplace or building name means this building, by its name or an earlier one. */
+export const isBohName=(name:string|undefined)=>!!name&&(name===BOH_NAME||BOH_FORMER_NAMES.includes(name));
 export const SUPPLIER_HUB_KEY='service:supplier-hub';
 export const SUPPLIER_HUB_ID='supplier-hub';
 export const SUPPLIER_HUB_NAME='Vendor & Supplier Hub';
@@ -115,7 +121,7 @@ export const BOH_GROUNDS_INFO=[
 /** The HQ's floors, ground up: what each one holds. */
 export const BOH_FLOORS=[
  {floor:'Lobby',label:'Lobby and atrium',summary:'Double-height lobby under the gold canopy with a walk-in doorway agents use, opening into the full-height glass atrium.'},
- {floor:'1',label:'Business operations',summary:'The Business Operations HQ module: clients, operations and the business tab.'},
+ {floor:'1',label:'Business operations',summary:'The Business Operations Center module: clients, operations and the business tab.'},
  {floor:'2',label:'Budget & Forecasting',summary:'Budget vs actual and cash forecast datasets (finance.yaml), moved in from the Budget & Forecasting Center.'},
  {floor:'3',label:'Governance & Compliance',summary:'Floors 3 to 9, the tower\'s lower tier: the Identity & Governance module and its records, moved in from the Governance & Compliance Center.'},
  {floor:'4',label:'Executive floor',summary:'Floors 10 to 15, the set-in upper tier and the top floor: boardroom, executive offices and lounge, with the planted step terrace round it.'},

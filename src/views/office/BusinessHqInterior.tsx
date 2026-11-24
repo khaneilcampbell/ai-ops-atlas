@@ -8,7 +8,7 @@ import {useReducedMotion} from "../../lib/motion";
 import {FramePacer} from "../map3d/pacer";
 import {night as cityNight} from "../map3d/materials";
 import type {LightMode} from "../map3d/living";
-import {BOH_NAME,planBusinessHq} from "../map3d/businessHqPlan";
+import {BOH_NAME,isBohName,planBusinessHq} from "../map3d/businessHqPlan";
 import {isAiAgent} from "../../catalog/roles";
 import {useAtlas} from "../../state";
 import CityOutside from "./CityOutside";
@@ -77,7 +77,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
  const {catalog}=useAtlas();
  // Agents whose workplace is the HQ, seated in order at the desks of their floor (or the first free desk).
  const seated=useMemo(()=>{
-  const here=catalog.agents.filter(a=>isAiAgent(a)&&a.workplace?.building===BOH_NAME),taken=new Set<string>();
+  const here=catalog.agents.filter(a=>isAiAgent(a)&&isBohName(a.workplace?.building)),taken=new Set<string>();
   return here.map((a,i)=>{const want=Number(a.workplace?.floor)||0,pool=levels.flatMap(l=>l.seats).filter(s=>!taken.has(`${s.level}:${s.x}:${s.z}`));
    const seat=pool.find(s=>s.level===want)??pool[0];if(!seat)return null;taken.add(`${seat.level}:${seat.x}:${seat.z}`);return {agent:a,seat,color:COLORS[i%COLORS.length]};}).filter((x):x is NonNullable<typeof x>=>!!x);
  },[catalog.agents,levels]);
