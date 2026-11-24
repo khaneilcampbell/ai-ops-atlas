@@ -268,7 +268,7 @@ export function HousedBuildings({ host }: { host: string }) {
 function BusinessHqDetail() {
   const { select } = useAtlas();
   const live = liveLandmarkModule(BOH_ID);
-  return <><Head eyebrow="Business operations · Financial District corner" title={BOH_NAME} building={BOH_KEY}><span className="chip">{live?`${live.name} · ${live.availability==="available"?"Available":"Partly available"}`:"Planned · Visual building"}</span></Head>
+  return <><Head eyebrow="Business operations · Financial District corner" title={BOH_NAME} building={BOH_KEY}><span className="chip">{live?`${live.name} · ${live.availability==="available"?"Available":"Partly available"}`:"Planned · Visual building"}</span><EnterBuildingButton id={`skyline-business:${BOH_NAME}`}/></Head>
     <div className="panel-body selectable"><ModuleSection/><BusinessLink/>
       <p>A green-glass and warm-stone mid-rise with rounded corners: through the glass you see the lit offices inside, and they glow at night. An open, full-height glass atrium framed by two stone pylons rises to a gold spire, with a lit lobby, planted balconies and hanging gold rings inside. The building steps up like a terraced pyramid: two-storey front wings with café terraces either side of the atrium, a three-storey block behind with planted terraces, a five-storey lower tower tier, a planted step, a narrower upper tier and a deep white cornice under the set-back top floor, with gold fins along the flanks. A lit double-height lobby sits under a gold canopy on stone columns; the roof has a planted terrace, a gold pergola and a dark green rooftop block; the plaza has a wide reflecting pool with the gold ring sculpture, lavender beds, purple flowering trees, benches and lit bollards. The smaller Vendor &amp; Supplier Hub annex stands beside it, joined by a covered walkway.</p>
       <section><div className="section-title">Floors</div><ul>{BOH_FLOORS.map(f=><li key={f.floor}><strong>{f.label}</strong> · {f.summary}</li>)}</ul></section>
@@ -283,7 +283,7 @@ function BusinessHqDetail() {
 /** The HQ's Vendor & Supplier Hub annex: its own click target, grouped with the HQ. */
 function SupplierHubDetail() {
   const { select } = useAtlas();
-  return <><Head eyebrow={`Annex · Part of ${BOH_NAME}`} title={SUPPLIER_HUB_NAME} building={SUPPLIER_HUB_KEY}><span className="chip">Planned · Visual building</span></Head>
+  return <><Head eyebrow={`Annex · Part of ${BOH_NAME}`} title={SUPPLIER_HUB_NAME} building={SUPPLIER_HUB_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={`skyline-business:${SUPPLIER_HUB_NAME}`}/></Head>
     <div className="panel-body selectable"><p>A two-storey stone and glass annex with receiving, storage and a work area, with a gold fin screen and a green roof, joined to the HQ podium by a covered walkway. Behind it is the loading yard, with box trucks at its two dock doors, and a service lane runs up its east side. Vendors and suppliers belong to Business Operations HQ, which shows its module and data.</p>
       <section><div className="section-title">Rooms</div><ul>{SUPPLIER_HUB_ROOMS.map(r=><li key={r}>{r}</li>)}</ul></section>
       <button className="text-btn" onClick={()=>select(selectionOf(BOH_KEY))}>Open {BOH_NAME} →</button>

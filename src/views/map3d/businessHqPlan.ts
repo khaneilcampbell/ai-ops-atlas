@@ -78,6 +78,8 @@ export const BOH_GROUND_FLOOR=[
  {zone:'Governance and compliance suite',where:'Rear east'},
  {zone:'Lift and stair cores',where:'Either side of the atrium'},
 ] as const;
+/** "Enter building": the four floors above the lobby, one room each (SkylineInterior via catalog/buildings.ts). */
+export const BOH_INTERIOR_ROOMS=['Business operations area','Meeting rooms','Finance and forecasting suite','Governance and compliance suite'] as const;
 /** The Vendor & Supplier Hub's floor, reached by the covered bridge. */
 export const SUPPLIER_HUB_ROOMS=['Receiving','Storage','Work area'] as const;
 

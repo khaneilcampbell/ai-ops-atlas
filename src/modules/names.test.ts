@@ -105,3 +105,11 @@ describe("workspace building names", () => {
     expect(parseBuildingNames("y.yaml", "buildings: [", [])).toEqual({});
   });
 });
+
+describe("current names win over former names", () => {
+  it("keeps Business Operations HQ and its annex as themselves, though the Galleria once carried those names", () => {
+    expect(currentBuildingName("Business Operations HQ")).toBe("Business Operations HQ");
+    expect(currentBuildingName("Vendor & Supplier Hub")).toBe("Vendor & Supplier Hub");
+    expect(currentBuildingName("Atlas Galleria")).toBe("Business Operations Galleria");
+  });
+});
