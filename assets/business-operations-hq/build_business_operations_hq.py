@@ -343,21 +343,21 @@ for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                             
     box(H, "bronze", -AX, AX, AY0 - .03, AY0, z - .015, z + .015)
 for x in [-1.0, -.5, 0.0, .5, 1.0]:                                                     # gold fins (clear of the doorway)
     box(H, "gold", x - .025, x + .025, AY0 - .06, AY0, DOOR_H + .04 if abs(x) < DOOR_W / 2 else 0, TOP)
-for sx in (-1, 1):                                                          # slim stone pylons, just proud of the glass
-    box(H, "stone", sx * AX, sx * (AX + .35), AY0 - .15, FY + .15, 0, TOP + .5)
+for sx in (-1, 1):                                                          # slim stone pylons, up to the header
+    box(H, "stone", sx * AX, sx * (AX + .35), AY0 - .15, FY + .15, 0, TOP + 1.2)
 # Crown (concept diagram, building section): a stone head with the emblem at the front, a stone rail at the back,
 # and a glazed rooflight between them over the atrium on slim bronze ribs, so daylight falls into the atrium.
-box(H, "stone", -AX - .35, AX + .35, AY0 - .15, AY0 + .45, TOP, TOP + .7)           # head
+box(H, "stone", -AX - .35, AX + .35, AY0 - .15, AY0 + .55, TOP + .1, TOP + 1.3)     # header block, above the roofline
 box(H, "stone", -AX - .05, AX + .05, AY1 - .05, AY1 + .15, TOP, TOP + .6)             # back rail
 box(H, "clear", -AX, AX, AY0 + .45, AY1 - .05, TOP + .52, TOP + .55)                 # rooflight glass
 for x in (-.75, 0.0, .75):
     box(H, "bronze", x - .025, x + .025, AY0 + .45, AY1 - .05, TOP + .5, TOP + .57)
 box(H, "bronze", -AX, AX, (AY0 + AY1) / 2 + .15 - .025, (AY0 + AY1) / 2 + .15 + .025, TOP + .5, TOP + .57)
-box(H, "gold", -.35, .35, AY0 - .21, AY0 - .15, TOP + .12, TOP + .62)                  # emblem
-box(H, "frame", -.22, .22, AY0 - .24, AY0 - .2, TOP + .24, TOP + .5)
-box(H, "glow", -AX - .35, AX + .35, AY0 - .165, AY0 - .15, TOP + .03, TOP + .09)        # lit crown band
-cyl(H, "gold", 0, AY0 + .15, TOP + .7, TOP + 1.8, .035, 6)                               # spire on the head
-cyl(H, "gold", 0, AY0 + .15, TOP + .7, TOP + .84, .16, 8)
+box(H, "frame", -.42, .42, AY0 - .2, AY0 - .15, TOP + .35, TOP + 1.05)                  # emblem panel
+box(H, "gold", -.3, .3, AY0 - .23, AY0 - .2, TOP + .5, TOP + .62)                        # emblem: three gold bars
+box(H, "gold", -.24, .24, AY0 - .23, AY0 - .2, TOP + .66, TOP + .76)
+box(H, "gold", -.18, .18, AY0 - .23, AY0 - .2, TOP + .8, TOP + .9)
+box(H, "glow", -AX - .35, AX + .35, AY0 - .165, AY0 - .15, TOP + .12, TOP + .18)        # lit band under the header
 # Hanging gold rings in the atrium void.
 for z in (3.0, 5.4):
     torus(H, "gold", 0, (AY0 + AY1) / 2, z, .7, .04)
@@ -388,6 +388,8 @@ box(H, "stone", .65, 2.15, ty0 + 2.45, ty0 + 4.6, TOP + .1, TOP + .18)
 box(H, "frame", .75, 2.05, ty0 + 2.55, ty0 + 4.5, TOP + .18, TOP + .72)
 box(H, "stone", .68, 2.12, ty0 + 2.48, ty0 + 4.57, TOP + .72, TOP + .8)
 tree(H, -2.0, ty0 + 3.6, TOP + .1, .8, "jacaranda"); tree(H, 2.5, ty0 + 5.2, TOP + .1, .75)
+for x, y in ((-2.4, ty0 + .9), (2.6, ty0 + .9), (-.9, ty0 + 4.9), (.4, ty0 + 5.0)):
+    tree(H, x, y, TOP + .1, .7, "leaf")
 box(H, "green", -2.2, -.4, ty0 + .3, ty0 + .7, TOP + .1, TOP + .28)
 box(H, "green", -2.2, -1.8, ty0 + .7, ty2 - .4, TOP + .1, TOP + .28)
 tree(H, -1.9, ty0 + 1.4, TOP + .1, .8); tree(H, -1.1, ty2 - .7, TOP + .1, .75)
@@ -405,7 +407,11 @@ box(H, "stone", -1.9, 1.9, -PD / 2 - 2.55, -PD / 2 - 1.15, .03, .08)            
 box(H, "water", -1.8, 1.8, -PD / 2 - 2.45, -PD / 2 - 1.25, .03, .1)                     # turquoise water inside the rim
 torus(H, "gold", 0, -PD / 2 - 1.85, .42, .3, .035, (math.pi / 2, 0, 0))
 torus(H, "gold", 0, -PD / 2 - 1.85, .42, .3, .035, (math.pi / 2, 0, math.pi / 2))
-for sx in (-1, 1):
+for sx in (-1, 1):                                                          # lawns with lavender rows toward the street
+    box(H, "green", sx * 2.1 - .3 if sx > 0 else -4.6, 4.6 if sx > 0 else sx * 2.1 + .3, -PD / 2 - 3.05, -PD / 2 - 2.45, .03, .07)
+    for k in range(3):
+        x0 = sx * (2.1 + .85 * k + .1); x1 = sx * (2.1 + .85 * k + .7)
+        box(H, "jacaranda", min(x0, x1), max(x0, x1), -PD / 2 - 2.95, -PD / 2 - 2.55, .07, .15)
     for x in (2.7, 3.75):
         box(H, "green", sx * x - .45, sx * x + .45, -PD / 2 - 2.2, -PD / 2 - 1.2, .03, .15)
         tree(H, sx * x, -PD / 2 - 1.7, .15, .9, "jacaranda" if x < 3 else "green")
@@ -525,8 +531,10 @@ for x in (9.5, 10.5):
     box(A, "frame", x - .3, x + .3, ay1, ay1 + .03, .05, .5)                # roller door
     box(A, "tire", x - .34, x - .3, ay1, ay1 + .07, .05, .2)                # dock bumpers
     box(A, "tire", x + .3, x + .34, ay1, ay1 + .07, .05, .2)
-box(A, "stone", 8.95, 11.05, ay1, ay1 + .38, .58, .63)                      # dock canopy
-box(A, "gold", 8.95, 11.05, ay1 + .36, ay1 + .39, .55, .63)
+box(A, "frame", 8.9, 11.1, ay1, ay1 + 1.5, .62, .68)                        # loading shed roof over the docks
+box(A, "gold", 8.9, 11.1, ay1 + 1.47, ay1 + 1.5, .56, .62)
+for x in (8.95, 11.05):
+    box(A, "frame", x - .04, x + .04, ay1 + 1.42, ay1 + 1.5, 0, .62)
 box_truck(A, 9.5, ay1 + .42, "+y", "frame")                                 # backed onto the docks
 box_truck(A, 10.5, ay1 + .42, "+y", "gold")
 semi(A, 10.25, 4.55, "+x", "frame")                                         # parked, ready to leave
@@ -574,10 +582,6 @@ for r, y in enumerate((gy0 + .55, gy1 - .95)):                              # ro
     for k in range(6):
         if (k * 2 + r) % 5 != 3:
             car(H, gx0 + .925 + k * .45, y, 3 * DECK, along_x=False, paint=roof_paints[(k + r * 2) % 6])
-for k in range(7):                                                           # roof bay lines and lamps
-    x = gx0 + .7 + k * .45
-    box(H, "paint", x - .012, x + .012, gy0 + .25, gy0 + .85, 3 * DECK, 3 * DECK + .004)
-    box(H, "paint", x - .012, x + .012, gy1 - 1.25, gy1 - .65, 3 * DECK, 3 * DECK + .004)
 for x in (gx0 + 1.3, gx1 - .4):
     cyl(H, "frame", x, (gy0 + gy1) / 2, 3 * DECK, 3 * DECK + .42, .02, 5)
     box(H, "glow", x - .07, x + .07, (gy0 + gy1) / 2 - .03, (gy0 + gy1) / 2 + .03, 3 * DECK + .42, 3 * DECK + .45)
@@ -594,7 +598,7 @@ for x, y in ((5.7, -6.1), (7.7, -6.0)):
 for x, y, f in ((6.4, -3.6, True), (8.0, -5.2, False), (9.8, -5.4, True), (11.1, -4.4, False), (8.1, -3.9, True), (9.7, -3.5, False)):
     shrub(A, x, y, 1.0, f)
 # Garden under the walkway between the podium and the annex.
-for x, y, f in ((5.5, -2.4, True), (6.3, -2.6, False), (7.1, -2.3, True), (5.6, -.3, False), (6.6, -.2, True)):
+for x, y, f in ((5.5, -2.4, True), (7.1, -2.3, True)):
     shrub(A, x, y, 1.1, f)
 tree(A, 6.9, .2, 0, .85, "leaf")
 # Street trees and shrubs along the plot's front edge, south of the lane, east of the street connection's
@@ -613,9 +617,6 @@ box(H, "concrete", wl1, yx0, bl0 - .06, bl0, 0, .05)
 for k in range(10):
     y = -6.3 + k * 1.1
     box(H, "paint", (wl0 + wl1) / 2 - .015, (wl0 + wl1) / 2 + .015, y, y + .45, .028, .032)
-for k in range(15):
-    x = -5.4 + k * 1.15
-    box(H, "paint", x, x + .45, (bl0 + bl1) / 2 - .015, (bl0 + bl1) / 2 + .015, .028, .032)
 # Between the deeper podium and the back road: a clipped hedge, and pines on the rail side of the road.
 hedge(H, -4.7, 4.9, PB + .12, PB + .26, .18)
 for x in (-4.2, -1.6, 1.0, 3.6, 6.4):
