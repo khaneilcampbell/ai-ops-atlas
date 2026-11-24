@@ -202,12 +202,10 @@ RY0 = -1.7                                                                  # re
 WX0, WX1, WY1 = 1.75, PW / 2 - .4, -1.5                                      # wing x span (each side) and back edge
 rbox(H, "curtain", -PW / 2 + .05, PW / 2 - .05, RY0, PD / 2 - .05, 0, PH, PR - .05)
 rbox(H, "stone", -PW / 2 - .04, PW / 2 + .04, RY0 - .04, PD / 2 + .04, PH - .02, PH + .12, PR + .04)   # rear roof band
-rbox(H, "stone", -PW / 2 - .02, PW / 2 + .02, RY0 - .02, PD / 2 + .02, 0, .06, PR + .02)              # base
 for sx in (-1, 1):
     x0, x1 = sorted((sx * WX0, sx * WX1))
     rbox(H, "curtain", x0, x1, -PD / 2 + .05, WY1, 0, 2 * F, WR)
     rbox(H, "stone", x0 - .04, x1 + .04, -PD / 2 + .01, WY1, 2 * F - .02, 2 * F + .12, WR + .04)       # wing roof band
-    rbox(H, "stone", x0 - .02, x1 + .02, -PD / 2 + .03, WY1, 0, .06, WR + .02)
     for x in (2.4, 3.0, 3.6):                                                # gold fins on the wing fronts
         box(H, "gold", sx * x - .03, sx * x + .03, -PD / 2 - .02, -PD / 2 + .05, .08, 2 * F)
     for y in (-1.0, 0.0, 1.0, 2.0):                                         # and on the rear block's flanks
@@ -236,13 +234,24 @@ for sx in (-1, 1):
 # a white band at its base, a deep white cornice under a set-back top floor, and a white roof overhang.
 ty0, ty1 = TY - TD / 2, TY + TD / 2
 TR = .5                                                                     # tower corner radius
-rbox(H, "curtain", -TW / 2 + .05, TW / 2 - .05, ty0 + .05, ty1 - .05, PH, TOP - F, TR - .05)
-rbox(H, "stone", -TW / 2 - .03, TW / 2 + .03, ty0 - .03, ty1 + .03, PH - .02, PH + .08, TR + .03)
-rbox(H, "stone", -TW / 2 - .1, TW / 2 + .1, ty0 - .1, ty1 + .1, TOP - F, TOP - F + .14, TR + .1)   # cornice
-rbox(H, "curtain", -TW / 2 + .2, TW / 2 - .2, ty0 + .2, ty1 - .2, TOP - F + .14, TOP, TR - .2)    # set-back top floor
-for x in (-TW / 2, TW / 2):                                                 # gold fins on the tower's flanks
+# Stepped like the reference sheet: a five-storey lower tier, a planted step, a narrower upper tier (set in at
+# the sides and back; the front stays behind the atrium), the cornice, and the set-back top floor.
+T1 = PH + 5 * F                                                             # top of the lower tier
+S2 = .45                                                                    # upper tier inset (sides and back)
+tx2, ty2 = TW / 2 - S2, ty1 - S2                                            # upper tier half-width and back face
+rbox(H, "curtain", -TW / 2 + .05, TW / 2 - .05, ty0 + .05, ty1 - .05, PH, T1, TR - .05)
+rbox(H, "stone", -TW / 2 - .05, TW / 2 + .05, ty0 - .05, ty1 + .05, T1, T1 + .12, TR + .05)        # step band
+rbox(H, "curtain", -tx2 + .05, tx2 - .05, ty0 + .05, ty2 - .05, T1 + .12, TOP - F, TR - .05)
+rbox(H, "stone", -tx2 - .1, tx2 + .1, ty0 - .1, ty2 + .1, TOP - F, TOP - F + .14, TR + .1)         # cornice
+rbox(H, "curtain", -tx2 + .2, tx2 - .2, ty0 + .2, ty2 - .2, TOP - F + .14, TOP, TR - .2)           # set-back top floor
+for sx in (-1, 1):                                                          # step terraces: planters and trees
+    box(H, "green", sx * (TW / 2 - .2) - .1, sx * (TW / 2 - .2) + .1, ty0 + .4, ty1 - .4, T1 + .12, T1 + .24)
+    for y in (ty0 + 1.0, ty0 + 2.8):
+        blob(H, "leaf", sx * (TW / 2 - .22), y, T1 + .36, .17)
+box(H, "green", -tx2, tx2, ty1 - .3, ty1 - .1, T1 + .12, T1 + .24)
+for x in (-TW / 2, TW / 2):                                                 # gold fins on the lower tier's flanks
     for y in (-1.0, 0.0, 1.0, 2.0):                                         # on the mullion lines
-        box(H, "gold", x - (.06 if x < 0 else -.0), x + (0 if x < 0 else .06), y - .03, y + .03, PH + .08, TOP - F)
+        box(H, "gold", x - (.06 if x < 0 else -.0), x + (0 if x < 0 else .06), y - .03, y + .03, PH + .08, T1)
 
 # Central atrium: an open, full-height glass hall framed in warm stone. See-through front glass with gold fins and
 # slim bronze transoms; inside, a warm lit lobby wall, planted balconies every two storeys against the tower's
@@ -308,30 +317,38 @@ for x in (-AX - .45, -.95, .95, AX + .45):
     box(H, "stone", x - .045, x + .045, AY0 - .82, AY0 - .73, 0, 1.18)
 
 # Roof: stone parapet, terrace planting, a gold pergola and a dark plant room.
-rbox(H, "stone", -TW / 2 - .08, TW / 2 + .08, ty0 - .08, ty1 + .08, TOP, TOP + .12, TR + .08)  # roof overhang
+rbox(H, "stone", -tx2 + .12, tx2 - .12, ty0 + .12, ty2 - .12, TOP, TOP + .12, TR - .12)   # roof overhang
 # Dark green rooftop block with a white frame, as in the reference.
-box(H, "stone", .85, 2.75, ty0 + 2.15, ty1 - .2, TOP + .1, TOP + .18)
-box(H, "frame", .95, 2.65, ty0 + 2.25, ty1 - .3, TOP + .18, TOP + .72)
-box(H, "stone", .88, 2.72, ty0 + 2.18, ty1 - .23, TOP + .72, TOP + .8)
-box(H, "green", -2.7, -.4, ty0 + .3, ty0 + .7, TOP + .1, TOP + .28)
-box(H, "green", -2.7, -2.3, ty0 + .7, ty1 - .3, TOP + .1, TOP + .28)
-tree(H, -2.2, ty0 + 1.4, TOP + .1, .8); tree(H, -1.3, ty1 - .7, TOP + .1, .75)
+box(H, "stone", .65, 2.15, ty0 + 1.85, ty2 - .3, TOP + .1, TOP + .18)
+box(H, "frame", .75, 2.05, ty0 + 1.95, ty2 - .4, TOP + .18, TOP + .72)
+box(H, "stone", .68, 2.12, ty0 + 1.88, ty2 - .33, TOP + .72, TOP + .8)
+box(H, "green", -2.2, -.4, ty0 + .3, ty0 + .7, TOP + .1, TOP + .28)
+box(H, "green", -2.2, -1.8, ty0 + .7, ty2 - .4, TOP + .1, TOP + .28)
+tree(H, -1.9, ty0 + 1.4, TOP + .1, .8); tree(H, -1.1, ty2 - .7, TOP + .1, .75)
 for x in (-1.9, -.3):
     for y in (ty0 + 1.1, ty0 + 2.6):
         box(H, "gold", x - .04, x + .04, y - .04, y + .04, TOP + .1, TOP + .85)
-for y in [ty0 + 1.1 + k * .25 for k in range(7)]:
+for y in [ty0 + 1.1 + k * .5 for k in range(4)]:
     box(H, "gold", -2.05, -.15, y - .03, y + .03, TOP + .85, TOP + .9)
 
-# Forecourt toward the street: paving, a reflecting pool and a gold ring sculpture, planters.
+# Plaza (reference sheet): stone paving, a wide reflecting pool on the entrance axis with the gold ring sculpture,
+# lavender beds with trees, benches and lit bollards. The agents' approach (BOH_ENTRANCE) runs between the
+# building and the bollards and down the plaza's west edge, clear of all of it.
 box(H, "stone", -PW / 2 - .4, PW / 2 + .4, -PD / 2 - 3.1, -PD / 2, 0, .03)
-box(H, "frame", -1.25, 1.25, -PD / 2 - 2.5, -PD / 2 - 1.3, .03, .1)
-box(H, "atrium", -1.15, 1.15, -PD / 2 - 2.4, -PD / 2 - 1.4, .03, .11)
-torus(H, "gold", 0, -PD / 2 - 1.9, .42, .3, .035, (math.pi / 2, 0, 0))
-torus(H, "gold", 0, -PD / 2 - 1.9, .42, .3, .035, (math.pi / 2, 0, math.pi / 2))
+box(H, "frame", -1.9, 1.9, -PD / 2 - 2.55, -PD / 2 - 1.15, .03, .1)                     # pool rim
+box(H, "atrium", -1.8, 1.8, -PD / 2 - 2.45, -PD / 2 - 1.25, .03, .11)                   # water
+torus(H, "gold", 0, -PD / 2 - 1.85, .42, .3, .035, (math.pi / 2, 0, 0))
+torus(H, "gold", 0, -PD / 2 - 1.85, .42, .3, .035, (math.pi / 2, 0, math.pi / 2))
 for sx in (-1, 1):
-    for x in (2.3, 3.6):
+    for x in (2.7, 3.75):
         box(H, "green", sx * x - .45, sx * x + .45, -PD / 2 - 2.2, -PD / 2 - 1.2, .03, .15)
         tree(H, sx * x, -PD / 2 - 1.7, .15, .9, "jacaranda" if x < 3 else "green")
+        for dx in (-.25, .25):                                               # lavender
+            blob(H, "jacaranda", sx * x + dx, -PD / 2 - 1.4, .19, .12, .55)
+        box(H, "stone", sx * x - .2, sx * x + .2, -PD / 2 - 2.8, -PD / 2 - 2.68, .03, .1)  # bench
+    for x in (1.3, 3.2):                                                     # lit bollards
+        cyl(H, "glow", sx * x, -PD / 2 - .95, .03, .2, .03, 6)
+        cyl(H, "glow", sx * x, -PD / 2 - 2.8, .03, .2, .03, 6)
 
 # ---- Vendor & Supplier Hub annex + covered walkway -----------------------------------------
 A = "annex"
@@ -377,10 +394,9 @@ VEHICLES = {"garageCars": 0, "boxTrucks": 0, "semis": 0}   # must match BOH_GROU
 def car(building, x, y, z, along_x=True, paint="white"):
     """Parked sedan at the map's traffic scale: 0.4 long, 0.2 wide."""
     VEHICLES["garageCars"] += 1
+    # One box: at the garage's viewing distance a separate glass cabin is invisible but costs bytes.
     L, W = (0.4, 0.2) if along_x else (0.2, 0.4)
-    box(building, paint, x - L / 2, x + L / 2, y - W / 2, y + W / 2, z + .02, z + .065)
-    l2, w2 = (0.22, 0.17) if along_x else (0.17, 0.22)
-    box(building, "atrium", x - l2 / 2, x + l2 / 2, y - w2 / 2, y + w2 / 2, z + .065, z + .115)
+    box(building, paint, x - L / 2, x + L / 2, y - W / 2, y + W / 2, z + .02, z + .1)
 
 def box_truck(building, x, y, heading, livery="frame"):
     """Box truck, 0.74 long and 0.24 wide; heading is the way the cab faces: '+x', '-x', '+y' or '-y'."""
@@ -397,8 +413,7 @@ def box_truck(building, x, y, heading, livery="frame"):
     seg(-.37, .12, .24, .09, .36, "white")              # cargo box
     seg(-.37, .12, .245, .2, .24, livery)               # livery band
     seg(.13, .37, .22, .05, .23, livery)                # cab
-    seg(.33, .375, .18, .14, .22, "atrium")             # windscreen
-    seg(.13, .3, .225, .15, .21, "atrium")              # side windows
+    seg(.13, .375, .225, .15, .215, "atrium")           # cab glass (windscreen and side windows)
 
 def semi(building, x, y, heading, livery="frame"):
     """Tractor and trailer, 1.12 long and 0.24 wide."""
@@ -477,10 +492,8 @@ box(H, "atrium", gx0 + .1, gx0 + .45, gy1 - .62, gy1 - .6, .1, 3 * DECK + .3)
 box(H, "stone", gx0 - .02, gx0 + .57, gy1 - .62, gy1 + .02, 3 * DECK + .38, 3 * DECK + .44)
 box(H, "frame", gx1, gx1 + .03, gy0 + .3, gy0 + 1.2, .3, .34)               # entrance header over the yard
 box(H, "frame", gx1 + .01, gx1 + .04, 2.45, 3.15, .62, 1.02)                # P sign
-box(H, "gold", gx1 + .04, gx1 + .06, 2.6, 2.68, .7, .94)
-box(H, "gold", gx1 + .04, gx1 + .06, 2.68, 2.98, .86, .94)
-box(H, "gold", gx1 + .04, gx1 + .06, 2.68, 2.98, .76, .8)
-box(H, "gold", gx1 + .04, gx1 + .06, 2.92, 2.98, .8, .86)
+box(H, "gold", gx1 + .04, gx1 + .06, 2.6, 2.68, .7, .94)                     # P: stem
+box(H, "gold", gx1 + .04, gx1 + .06, 2.68, 2.96, .76, .94)                   # and bowl
 for lv in range(1):                                                          # cars at ground level (upper decks are out of sight)
     z = .03 if lv == 0 else lv * DECK
     row = [(gx0 + .9, gy0 + .55), (gx0 + 1.5, gy0 + .55), (gx0 + 2.65, gy0 + .55), (gx0 + .9, gy1 - .95), (gx0 + 2.1, gy1 - .95), (gx0 + 2.7, gy1 - .95)]

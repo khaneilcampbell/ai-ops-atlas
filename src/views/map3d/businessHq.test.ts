@@ -116,7 +116,9 @@ describe("Business Operations HQ in the Financial District corner", () => {
     const hq = drawn.businessHq!, approach = businessHqApproach(hq);
     expect(nearestStreet(buildStreetGraph(streetLines(drawn)), approach[0]).d).toBeLessThan(0.5);
     // In model space: clear of the reflecting pool and the four planters by more than an agent's lane offset.
-    const keepOut = [{ x0: -1.25, x1: 1.25, y0: -5.5, y1: -4.3 }, ...[-3.6, -2.3, 2.3, 3.6].map((x) => ({ x0: x - .45, x1: x + .45, y0: -5.2, y1: -4.2 }))];
+    // Pool, lavender beds, benches and bollards (build_business_operations_hq.py "Plaza").
+    const keepOut = [{ x0: -1.9, x1: 1.9, y0: -5.55, y1: -4.15 }, ...[-3.75, -2.7, 2.7, 3.75].map((x) => ({ x0: x - .45, x1: x + .45, y0: -5.8, y1: -4.2 })),
+      ...[-3.2, -1.3, 1.3, 3.2].flatMap((x) => [{ x0: x - .03, x1: x + .03, y0: -3.98, y1: -3.92 }, { x0: x - .03, x1: x + .03, y0: -5.83, y1: -5.77 }])];
     const pts = BOH_ENTRANCE.approach;
     for (let i = 1; i < pts.length; i++) for (let t = 0; t <= 1; t += 0.05) {
       const x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t;
