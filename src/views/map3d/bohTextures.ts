@@ -1,13 +1,10 @@
 import * as THREE from 'three';
-import { OFFICE_COLORS as O } from '../office/palette';
 
 /**
- * Business Operations HQ curtain wall, after Khaneil's reference sheet. One tile is 4 bays by 4 storeys; the
- * build script's UVs run round each rounded perimeter, so a bay is about 1.0 map unit and a storey 0.7: tall
- * floor-to-ceiling panes. Deep green glass with warm, golden-lit offices behind it (a bright ceiling light line,
- * an amber back wall, and the Atlas office furniture in its shared palette: oak desks, dark screens and chairs,
- * a green rug, an agent at a desk now and then), a soft sky reflection, thin bronze mullions with a gold edge,
- * and a crisp white slab line at every floor.
+ * Business Operations Center curtain wall. One tile is 4 bays by 4 storeys; the build script's UVs run round each
+ * rounded perimeter, so a bay is about 1.0 map unit and a storey 0.7: tall floor-to-ceiling panes. Since Nov 24 it
+ * matches the atrium front: clear pale-green glass with the rooms only faintly behind it, a soft sky sheen, and a
+ * bronze grid (a mullion on every bay line, a slimmer one mid-bay, a transom at every floor).
  * Painted on a canvas because the site's CSP doesn't allow images embedded in a GLB (blob: URLs).
  * The glow map lights a seeded mix of windows and every ceiling line, faintly by day and fully at night.
  */
@@ -17,7 +14,7 @@ export function bohCurtainTextures(seed=23){
   // Drawn at 2x (512 px a tile, 128 px a bay) for crisp panes up close; the drawing below stays in 256-px units.
   const c=document.createElement('canvas');c.width=c.height=S*2;const g=c.getContext('2d')!;g.scale(2,2);
   let s=seed;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
-  g.fillStyle=lit?'#000':'#0f4a3b';g.fillRect(0,0,S,S);
+  g.fillStyle=lit?'#000':'#c3dfcb';g.fillRect(0,0,S,S);
   for(let fy=0;fy<4;fy++)for(let bx=0;bx<4;bx++){
    const x=bx*C,y=fy*C;
    if(lit){
@@ -25,26 +22,24 @@ export function bohCurtainTextures(seed=23){
     if(rnd()<.7){g.fillStyle=`rgba(255,${196+Math.floor(rnd()*40)},${120+Math.floor(rnd()*50)},.8)`;g.fillRect(x+3,y+7,C-5,52);}
     continue;
    }
-   // Warm lit office behind the glass.
-   const room=g.createLinearGradient(x,y+3,x,y+60);room.addColorStop(0,'#f4d79a');room.addColorStop(.45,'#c79a5a');room.addColorStop(1,'#6e5232');
-   g.fillStyle=room;g.fillRect(x,y+3,C,57);
-   g.fillStyle='#fff3cf';g.fillRect(x,y+3,C,3);                                         // ceiling light line
-   g.fillStyle=O.rug;g.fillRect(x+4,y+55,C-8,5);
-   g.fillStyle=O.oak;g.fillRect(x+7,y+43,21,4);g.fillRect(x+36,y+43,21,4);             // oak desks
-   g.fillStyle=O.dark;g.fillRect(x+13,y+36,8,7);g.fillRect(x+43,y+36,8,7);             // screens
-   g.fillStyle=O.chair;g.fillRect(x+12,y+48,9,8);g.fillRect(x+42,y+48,9,8);            // chairs
-   if((fy+bx)%3===0){g.fillStyle='#4f8a3c';g.beginPath();g.arc(x+31,y+42,6,0,Math.PI*2);g.fill();}  // plant
-   if((fy*5+bx)%4===1){g.fillStyle=O.skin[(fy+bx)%4];g.beginPath();g.arc(x+17,y+42,3,0,Math.PI*2);g.fill();g.fillStyle=O.trim;g.fillRect(x+14,y+45,6,4);}  // agent at a desk
-   // Deep green glass over it, a sky reflection from the top-left and a faint diagonal streak.
-   g.fillStyle='rgba(26,116,90,.5)';g.fillRect(x,y,C,61);                             // emerald tint, lighter so the lit rooms read (concept pass)
-   const sky=g.createLinearGradient(x,y,x+C*.7,y+61);sky.addColorStop(0,'rgba(190,232,222,.34)');sky.addColorStop(.4,'rgba(190,232,222,.04)');sky.addColorStop(1,'rgba(190,232,222,0)');
-   g.fillStyle=sky;g.fillRect(x,y,C,61);
-   g.save();g.beginPath();g.rect(x,y,C,61);g.clip();g.fillStyle='rgba(255,255,255,.1)';
-   g.beginPath();g.moveTo(x+10+bx*6,y+61);g.lineTo(x+18+bx*6,y+61);g.lineTo(x+36+bx*6,y);g.lineTo(x+28+bx*6,y);g.fill();g.restore();
-   g.fillStyle='#f4f0e6';g.fillRect(x,y+61,C,3);                                        // white slab line
+   // Nov 24 (Khaneil: "change the entire building window design to look like the front windows in the centre"):
+   // the atrium front's clear pale-green glass and bronze grid, everywhere. Light mint glass, the room behind it
+   // only faintly seen (a ceiling line, a desk row), a soft sky sheen, two panes a bay like the atrium's fins.
+   const glass=g.createLinearGradient(x,y,x,y+C);glass.addColorStop(0,'#d9ecdf');glass.addColorStop(.55,'#c3dfcb');glass.addColorStop(1,'#a9cdb4');
+   g.fillStyle=glass;g.fillRect(x,y,C,C);
+   g.fillStyle='rgba(255,246,214,.55)';g.fillRect(x,y+4,C,2);                            // ceiling light line, through the glass
+   g.fillStyle='rgba(120,98,64,.18)';g.fillRect(x+6,y+44,C-12,4);                         // a desk row, faint
+   g.fillStyle='rgba(60,90,70,.12)';g.fillRect(x,y+48,C,C-48);                            // the floor's shadow
+   const sky=g.createLinearGradient(x,y,x+C*.7,y+C);sky.addColorStop(0,'rgba(255,255,255,.35)');sky.addColorStop(.45,'rgba(255,255,255,.05)');sky.addColorStop(1,'rgba(255,255,255,0)');
+   g.fillStyle=sky;g.fillRect(x,y,C,C);
+   g.fillStyle='rgba(255,255,255,.18)';g.fillRect(x+C/2+3,y,1,C);                         // glint beside the mid mullion
   }
-  if(!lit){g.fillStyle='#4a3a28';for(let bx=0;bx<4;bx++)g.fillRect(bx*C,0,3,S);g.fillStyle='#c9a45a';for(let bx=0;bx<4;bx++)g.fillRect(bx*C+3,0,1,S);}  // bronze mullions, gold edge
-  else{g.fillStyle='#000';for(let bx=0;bx<4;bx++)g.fillRect(bx*C,0,4,S);for(let fy=0;fy<4;fy++)g.fillRect(0,fy*C+61,S,3);}
+  if(!lit){
+   g.fillStyle='#5b3f26';
+   for(let bx=0;bx<4;bx++){g.fillRect(bx*C,0,4,S);g.fillRect(bx*C+C/2-1,0,2,S);}           // bronze mullions: bay lines and a slimmer one mid-bay
+   for(let fy=0;fy<4;fy++)g.fillRect(0,fy*C+C-4,S,4);                                       // bronze transom at every floor
+  }
+  else{g.fillStyle='#000';for(let bx=0;bx<4;bx++){g.fillRect(bx*C,0,4,S);g.fillRect(bx*C+C/2-1,0,2,S);}for(let fy=0;fy<4;fy++)g.fillRect(0,fy*C+C-4,S,4);}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
   // glTF UVs: v grows downward on the canvas, so each cell's top row is the top of its storey.
   t.flipY=false;

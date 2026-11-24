@@ -48,8 +48,9 @@ def window_tile():
     img = bpy.data.images.new("boh_window_tile", N, N)
     px = []
     lin = lambda h: srgb(h)
-    span, line, mull, ceil, dot = lin("#f4f0e6"), lin("#c9a45a"), lin("#4a3a28"), lin("#fff3cf"), lin("#fff3cf")
-    lo, hi = lin("#3a5a3c"), lin("#7f9c74")                                 # warm rooms seen through green glass
+    # Nov 24: like the atrium front, clear pale-green glass in a bronze grid (bronze transom at each floor).
+    span, line, mull, ceil, dot = lin("#5b3f26"), lin("#5b3f26"), lin("#5b3f26"), lin("#e8f2e6"), lin("#e8f2e6")
+    lo, hi = lin("#a9cdb4"), lin("#d9ecdf")                                 # pale green glass
     for y in range(N):
         cy = y % C
         for x in range(N):
@@ -62,7 +63,7 @@ def window_tile():
                 t = (cy - 4) / 24 * 0.7 + cx / C * 0.3
                 c = tuple(lo[i] + (hi[i] - lo[i]) * t for i in range(3))
                 if 8 <= (cx + cy // 2) % 32 <= 11: c = tuple(min(1, v + 0.12) for v in c)   # sky reflection streak
-                if cy < 12 and 4 < cx < 28: c = tuple(c[i] * .4 + lin("#c79a4e")[i] * .6 for i in range(3))  # desks behind the glass
+                if cx == 16: c = mull                                                     # slim mid-bay mullion
             px += [*c, 1]
     img.pixels = px
     img.pack()                                                              # keep it in the .blend (it is not exported)

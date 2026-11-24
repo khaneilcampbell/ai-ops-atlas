@@ -27,10 +27,10 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
   const invalidate = useThree((t) => t.invalidate);
   const tex = useMemo(() => bohCurtainTextures(), []);
   useEffect(() => () => { tex.map.dispose(); tex.glow.dispose(); }, [tex]);
-  // Real window frames (bohWindowFrames.ts): bronze mullions and white slab fins, two instanced meshes a building.
+  // Real window frames (bohWindowFrames.ts): bronze mullions and bronze floor transoms, as on the atrium front.
   const frameMats = useMemo(() => ({
     mullion: new THREE.MeshStandardMaterial({ color: "#7d5f3d", metalness: 0.45, roughness: 0.35 }),
-    fin: new THREE.MeshStandardMaterial({ color: "#f2ede2", roughness: 0.5 }),
+    fin: new THREE.MeshStandardMaterial({ color: "#7d5f3d", metalness: 0.45, roughness: 0.35 }),
   }), []);
   useEffect(() => () => { frameMats.mullion.dispose(); frameMats.fin.dispose(); }, [frameMats]);
   const obj = useMemo(() => {
