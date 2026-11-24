@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { BOH_FLOORS, BOH_GROUND_FLOOR, BOH_MODEL } from "../map3d/businessHqPlan";
-import { K, LIFT, SHAPE, hqLevel, hqSeats } from "./businessHqInteriorPlan";
+import { DOOR, K, LIFT, SHAPE, hqLevel, hqSeats } from "./businessHqInteriorPlan";
 
 const levels = [0, 1, 2, 3, 4].map(hqLevel);
 const inRect = (x: number, z: number, [x0, x1, y0, y1]: readonly number[], pad = 0) => x >= x0 * K - pad && x <= x1 * K + pad && -z >= y0 * K - pad && -z <= y1 * K + pad;
@@ -79,5 +79,20 @@ describe("the Investment Operations wing", () => {
     rooms.forEach((r, l) => expect(hqLevel(l).labels.map((b) => b.name), `floor ${l}`).toContain(r));
     expect(hqLevel(4).labels.map((b) => b.name)).toContain("Wing roof terrace");
     for (const l of [0, 1, 2, 3]) expect(hqSeats().some((s) => s.level === l && rooms.includes(s.room)), `desks in the wing on floor ${l}`).toBe(true);
+  });
+});
+
+describe("the lobby entrance", () => {
+  it("has the exterior's open doorway in the front glass and a clear way in to the lift and stairs", () => {
+    const l = levels[0], frontZ = -SHAPE.atrium[2] * K;
+    // No glass in the doorway below its head, at the front.
+    for (const g of l.glass) if (Math.abs(g.p[2] - frontZ) < 0.2 && g.p[1] - g.s[1] / 2 < DOOR.h - 0.01) expect(Math.abs(g.p[0]) - g.s[0] / 2, "glass in the doorway").toBeGreaterThanOrEqual(DOOR.w / 2 - 0.01);
+    // Nothing standing in a 0.9-wide lane from the door to the back of the atrium, apart from the rug.
+    const z0 = -SHAPE.atrium[3] * K, z1 = frontZ;
+    for (const it of l.solid) {
+      const inLane = Math.abs(it.p[0]) - it.s[0] / 2 < 0.45 && it.p[2] + it.s[2] / 2 > z0 && it.p[2] - it.s[2] / 2 < z1 - 0.2;
+      const standing = it.p[1] + it.s[1] / 2 > 0.1 && it.p[1] - it.s[1] / 2 < 2.0;
+      expect(inLane && standing, `blocks the way in at ${it.p.map((v) => v.toFixed(1))}`).toBe(false);
+    }
   });
 });

@@ -121,8 +121,19 @@ function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];sea
 }
 
 /** The atrium's front on levels 0 to 3: see-through glass between the two stone pylons, with the gold fins. */
-function atriumFront(out:{solid:Item[];glass:Item[]}){
- const s=shell(SHAPE.atrium,["n","e","w"]);out.glass.push(...s.glass);out.solid.push(...s.solid);
+/** The exterior's walk-in doorway in the atrium front (BOH_ENTRANCE.door: 0.6 wide), in interior units. */
+export const DOOR={w:.6*K,h:2.4} as const;
+function atriumFront(out:{solid:Item[];glass:Item[]},level=1){
+ const s=shell(SHAPE.atrium,["n","e","w"]);out.solid.push(...s.solid);
+ if(level>0)out.glass.push(...s.glass);
+ else{                                                                                    // lobby: glass either side of an open doorway
+  const z=iz(SHAPE.atrium[2]),half=SHAPE.atrium[1]*K,side=half-DOOR.w/2;
+  for(const sx of [-1,1])out.glass.push(at(sx*(DOOR.w/2+side/2),WALL/2,z,side,WALL,.08,C.glass));
+  out.glass.push(at(0,(DOOR.h+WALL)/2,z,DOOR.w,WALL-DOOR.h,.08,C.glass));
+  for(const sx of [-1,1])out.solid.push(at(sx*DOOR.w/2,DOOR.h/2,z,.1,DOOR.h,.16,C.bronze));
+  out.solid.push(at(0,DOOR.h+.05,z,DOOR.w+.2,.1,.16,C.bronze));
+  out.solid.push(at(0,3.0,z+.7,ix(3),.1,1.4,C.gold));                                  // the gold canopy outside, as on the exterior
+ }
  for(const p of SHAPE.pylons)out.solid.push(over(p,0,LEVEL,C.stone));
  for(const x of [-1,-.5,.5,1])out.solid.push(at(ix(x),LEVEL/2,iz(SHAPE.atrium[2])+.1,.08,LEVEL,.08,C.gold));
 }
@@ -142,17 +153,18 @@ export function hqLevel(level:number):HqLevel{
   title="Lobby · Ground floor plan";
   slab(SHAPE.rear);for(const w of SHAPE.wings)slab(w);slab(SHAPE.atrium);
   add(shell(SHAPE.rear,["s"]));for(const w of SHAPE.wings)add(shell(w,["n"]));
-  atriumFront(out);
-  // Main lobby and security reception under the canopy; a green rug runs in from the door.
-  out.solid.push(at(0,.03,iz(-2.4),2.2,.02,3.4,C.rug),at(0,.55,iz(-1.95),3.6,1.1,.9,C.oak),at(0,1.12,iz(-1.95),3.8,.08,1.05,C.gold),
-   at(-.6,1.36,iz(-1.85),.6,.4,.05,C.dark),at(.6,1.36,iz(-1.85),.6,.4,.05,C.dark));
-  for(const x of [-1.6,-.5,.5,1.6])out.solid.push(at(x,.5,iz(-2.75),.12,1,.7,C.dark));            // security gates
+  atriumFront(out,0);
+  // Main lobby: a green rug runs straight in from the doorway, through the security gates, to the lift and stairs.
+  // The reception desk stands to the west of the rug, facing it, so the way in is clear.
+  out.solid.push(at(0,.03,iz(-2.4),2.2,.02,3.4,C.rug),at(ix(-1.05),.55,iz(-2.3),.9,1.1,ix(1.0),C.oak),at(ix(-1.05),1.12,iz(-2.3),1.0,.08,ix(1.05),C.gold),
+   at(ix(-1.05)+.4,1.36,iz(-2.45),.05,.4,.6,C.dark),at(ix(-1.05)+.4,1.36,iz(-2.1),.05,.4,.6,C.dark));
+  for(const x of [-1.7,-.65,.65,1.7])out.solid.push(at(x,.5,iz(-2.75),.12,1,.7,C.dark));           // security gates (a wide middle lane)
   out.solid.push(at(0,.04,iz(-3.6),ix(3.4),.04,1.6,C.stone));                                   // threshold under the canopy
   // Outside the entrance: the plaza and the reflecting pool with the gold rings (the exterior's, build script "Plaza").
   out.solid.push(over([-5.2,5.2,-6.1,-3.0],-.3,.02,C.paving),over([-1.9,1.9,-5.55,-4.15],0,.16,C.stone),over([-1.8,1.8,-5.45,-4.25],.02,.22,C.water));
   for(const s of [-1,1])for(const x of [2.7,3.75])planter(ix(s*x),iz(-4.7),0,out,x<3?C.purple:C.green,.55);
   out.labels.push({name:"Reflecting pool",sub:"Plaza, with the gold rings",p:[0,1.6,iz(-4.85)]});
-  out.labels.push({name:"Main lobby",sub:"Security reception",p:[0,2.6,iz(-2.6)]},{name:"Double-height atrium",sub:"Open to the rooflight",p:[0,3.4,iz(-2.0)]});
+  out.labels.push({name:"Main lobby",sub:"Security reception",p:[ix(-1.05),2.6,iz(-2.3)]},{name:"Double-height atrium",sub:"Open to the rooflight",p:[0,3.4,iz(-2.0)]});
   for(const s of [-1,1])planter(s*2.6,iz(-2.9),0,out);
   out.visitors.push([-1.4,iz(-2.6)],[1.2,iz(-2.3)],[.4,iz(-3.2)]);
   // West wing: business operations area. East wing: meeting rooms.
