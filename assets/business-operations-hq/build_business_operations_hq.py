@@ -107,6 +107,7 @@ MAT = {
     "shrub": material("boh_shrub", srgb("#4c8a3a"), rough=0.95),
     "bloom": material("boh_bloom", srgb("#e59aa8"), rough=0.8),
     "jacaranda": material("boh_jacaranda", srgb("#9b74c9"), rough=0.85),
+    "oak": material("boh_office_oak", srgb("#c49a6c"), rough=0.6),           # Atlas office desks (office/palette.ts)
     "white": material("boh_vehicle_white", srgb("#eef0ec"), rough=0.4),
     "red": material("boh_vehicle_red", srgb("#a8483b"), rough=0.45),
     "blue": material("boh_vehicle_blue", srgb("#3f6290"), rough=0.45),
@@ -256,7 +257,8 @@ box(H, "clear", -AX, AX, AY0, AY0 + .03, DOOR_H + .04, TOP)                     
 for sx in (-1, 1):                                                                       # bronze door frame
     box(H, "bronze", sx * DOOR_W / 2 - .02, sx * DOOR_W / 2 + .02, AY0 - .02, AY0 + .05, 0, DOOR_H + .04)
 box(H, "bronze", -DOOR_W / 2 - .02, DOOR_W / 2 + .02, AY0 - .02, AY0 + .05, DOOR_H, DOOR_H + .04)
-box(H, "glow", -AX, AX, AY1 - .04, AY1, 0, PH)                                          # lit lobby / atrium back wall
+box(H, "stone", -AX, AX, AY1 - .04, AY1, 0, .9)                                          # lobby wall (office cream)
+box(H, "glow", -AX, AX, AY1 - .04, AY1, .9, PH)                                         # warm lit atrium wall above
 box(H, "stone", -AX, AX, AY0, AY1, 0, .04)                                              # lobby floor
 for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                                     # planted balconies
     box(H, "stone", -AX + .05, AX - .05, AY1 - .42, AY1, z - .05, z)
@@ -264,6 +266,12 @@ for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                             
     box(H, "gold", -AX + .05, AX - .05, AY1 - .44, AY1 - .42, z, z + .14)
 for x, z in ((-.9, 1.4), (.8, 4.2), (-.6, 7.0)):
     blob(H, "leaf", x, AY1 - .25, z + .22, .17)
+# Office balconies in the Atlas office style (office/palette.ts): oak desks with dark screens, agent scale
+# (desk top at an agent's seated hip height, about 0.13).
+for z in (2.8, 5.6):
+    for x in (-.55, .45):
+        box(H, "oak", x - .16, x + .16, AY1 - .3, AY1 - .12, z, z + .13)
+        box(H, "tire", x - .07, x + .07, AY1 - .16, AY1 - .14, z + .13, z + .2)
 for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                                     # bronze transoms on the front
     box(H, "bronze", -AX, AX, AY0 - .03, AY0, z - .015, z + .015)
 for x in [-1.0, -.5, 0.0, .5, 1.0]:                                                     # gold fins (clear of the doorway)
@@ -281,7 +289,17 @@ for z in (3.0, 5.4):
     torus(H, "gold", 0, (AY0 + AY1) / 2, z, .7, .04)
 # Entrance: the lobby glows through the open glass; a gold reception desk inside, the open doorway, a flush
 # stone threshold (agents walk in level with the forecourt), and a gold canopy with a stone fascia on columns.
-box(H, "gold", -.6, .6, AY1 - .9, AY1 - .7, .04, .3)                                    # reception desk
+# Lobby furnished like the Atlas offices: a green rug, an oak reception desk with dark screens and a gold top,
+# two lounge chairs and planters.
+box(H, "frame", -.9, .9, AY0 + .45, AY1 - .2, .04, .05)                                  # rug
+box(H, "oak", -.6, .6, AY1 - .9, AY1 - .7, .04, .16)                                     # reception desk
+box(H, "gold", -.62, .62, AY1 - .92, AY1 - .68, .16, .18)
+for x in (-.25, .25):
+    box(H, "tire", x - .07, x + .07, AY1 - .74, AY1 - .72, .18, .26)
+for sx in (-1, 1):
+    box(H, "frame", sx * 1.05 - .12, sx * 1.05 + .12, AY0 + .35, AY0 + .6, .04, .12)        # lounge chair seat
+    box(H, "frame", sx * 1.05 - .12, sx * 1.05 + .12, AY0 + .55, AY0 + .6, .12, .24)        # and back
+    blob(H, "leaf", sx * 1.25, AY1 - .3, .2, .16)
 box(H, "stone", -AX - .7, AX + .7, AY0 - .7, AY0, 0, .04)                               # threshold
 box(H, "stone", -AX - .4, AX + .4, AY0 - 1.0, AY0 - .7, 0, .035)
 box(H, "gold", -AX - .7, AX + .7, AY0 - .85, AY0, 1.25, 1.31)
@@ -450,7 +468,7 @@ for lv in range(1, 4):
     box(H, "shrub", gx0 + .1, gx1 - .7, gy0 - .05, gy0 - .02, z + .02, z + .12)   # planter strips (south)
     box(H, "shrub", gx0 - .05, gx0 - .02, gy0 + .1, gy1 - .1, z + .02, z + .12)   # and west
 for x in (gx0 + .05, gx0 + 1.2, gx0 + 2.35, gx1 - .05):
-    for y in (gy0 + .05, (gy0 + gy1) / 2, gy1 - .05):
+    for y in (gy0 + .05, gy1 - .05):                                        # perimeter columns (inner ones hidden)
         box(H, "concrete", x - .045, x + .045, y - .045, y + .045, 0, 3 * DECK)
 for x in (gx0 + .6, gx0 + 1.75, gx0 + 2.9):                                # vertical green screens
     box(H, "leaf", x - .07, x + .07, gy0 - .06, gy0 - .02, .03, 3 * DECK + .1)
@@ -463,7 +481,7 @@ box(H, "gold", gx1 + .04, gx1 + .06, 2.6, 2.68, .7, .94)
 box(H, "gold", gx1 + .04, gx1 + .06, 2.68, 2.98, .86, .94)
 box(H, "gold", gx1 + .04, gx1 + .06, 2.68, 2.98, .76, .8)
 box(H, "gold", gx1 + .04, gx1 + .06, 2.92, 2.98, .8, .86)
-for lv in range(3):                                                          # cars on the covered decks, two rows
+for lv in range(1):                                                          # cars at ground level (upper decks are out of sight)
     z = .03 if lv == 0 else lv * DECK
     row = [(gx0 + .9, gy0 + .55), (gx0 + 1.5, gy0 + .55), (gx0 + 2.65, gy0 + .55), (gx0 + .9, gy1 - .95), (gx0 + 2.1, gy1 - .95), (gx0 + 2.7, gy1 - .95)]
     paints = ("white", "red", "blue", "frame", "white", "stone")

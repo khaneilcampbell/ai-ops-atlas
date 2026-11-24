@@ -85,7 +85,7 @@ describe("Business Operations HQ in the Financial District corner", () => {
     expect(script).toContain('"garage": (5.2, 8.7, 1.3, 5.2)');
     expect(script).toContain('"yard": (8.8, 12.45, 0.45, 5.3)');
     const { garageCars, boxTrucks, semis } = BOH_GROUNDS.vehicles;
-    expect(garageCars + boxTrucks + semis).toBe(27);
+    expect(garageCars + boxTrucks + semis).toBe(19);
     // The grounds are in the shipped model: garage concrete, vehicle paint and tyres, the lane, planting.
     const glb = readFileSync("public/models/map/business-operations-hq.glb");
     const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as { meshes: { name: string }[] };

@@ -45,7 +45,7 @@ export const BOH_GROUNDS={
  laneEast:[2.8,12.45,-7.575,-6.825],
  laneNorth:[11.7,12.45,-6.825,.45],
  /** Vehicles in the model: cars in the garage, box trucks and a semi at the loading yard and on the lane. */
- vehicles:{garageCars:22,boxTrucks:4,semis:1},
+ vehicles:{garageCars:14,boxTrucks:4,semis:1},
 } as const;
 
 /**

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OFFICE_COLORS as O } from '../office/palette';
 
 /**
  * Business Operations HQ curtain wall (Khaneil 2026-11-24, after the reference image). One tile is 4 bays by
@@ -25,17 +26,20 @@ export function bohCurtainTextures(seed=23){
     continue;
    }
    // Clear glass: light at the top where it reflects the sky, deeper toward the slab.
-   // Interior seen through clear glass: back wall, lit ceiling, desks, chairs, a plant, a person or two.
-   const room=g.createLinearGradient(x,y+4,x,y+60);room.addColorStop(0,'#fff0c8');room.addColorStop(.5,'#dcb470');room.addColorStop(1,'#7a5c32');
+   // Interior seen through the glass, in the Atlas office palette (office/palette.ts OFFICE_COLORS), so the rooms
+   // behind the windows look like the offices agents sit in: cream wall, warm ceiling light, green rug, oak desks,
+   // dark screens and chairs, a plant, sometimes an agent at a desk.
+   const room=g.createLinearGradient(x,y+4,x,y+60);room.addColorStop(0,'#f6eedb');room.addColorStop(.6,O.wall);room.addColorStop(1,O.floor);
    g.fillStyle=room;g.fillRect(x,y+4,C,56);
-   g.fillStyle='#d9c08e';g.fillRect(x+3,y+20,C-6,2);                                    // back-wall shelf line
    g.fillStyle='#fffaf0';g.fillRect(x,y,C,4);                                           // lit ceiling
    g.fillStyle='#fff3cf';for(const dx of [18,46])g.fillRect(x+dx-4,y+4,8,2);           // light fittings
-   g.fillStyle='#c79a4e';g.fillRect(x+7,y+42,21,4);g.fillRect(x+36,y+42,21,4);         // desks
-   g.fillStyle='#6d5434';g.fillRect(x+9,y+46,2,10);g.fillRect(x+25,y+46,2,10);g.fillRect(x+38,y+46,2,10);g.fillRect(x+54,y+46,2,10);
-   g.fillStyle='#38463f';g.fillRect(x+14,y+36,6,6);g.fillRect(x+44,y+36,6,6);          // monitors
-   if((fy+bx)%3===0){g.fillStyle='#5f9a48';g.beginPath();g.arc(x+31,y+42,6,0,Math.PI*2);g.fill();g.fillStyle='#8a6a3c';g.fillRect(x+28,y+47,6,9);}  // plant
-   if((fy*5+bx)%4===1){g.fillStyle='#3a3f4a';g.fillRect(x+24,y+30,4,26);g.beginPath();g.arc(x+26,y+27,3,0,Math.PI*2);g.fill();}  // person
+   g.fillStyle=O.rug;g.fillRect(x+4,y+55,C-8,5);                                        // rug
+   g.fillStyle=O.oak;g.fillRect(x+7,y+42,21,4);g.fillRect(x+36,y+42,21,4);             // oak desks
+   g.fillStyle=O.steel;g.fillRect(x+9,y+46,2,9);g.fillRect(x+25,y+46,2,9);g.fillRect(x+38,y+46,2,9);g.fillRect(x+54,y+46,2,9);
+   g.fillStyle=O.dark;g.fillRect(x+14,y+35,7,7);g.fillRect(x+44,y+35,7,7);             // screens
+   g.fillStyle=O.chair;g.fillRect(x+13,y+47,8,8);g.fillRect(x+43,y+47,8,8);            // chairs
+   if((fy+bx)%3===0){g.fillStyle='#5f9a48';g.beginPath();g.arc(x+31,y+42,6,0,Math.PI*2);g.fill();g.fillStyle=O.oak;g.fillRect(x+28,y+47,6,8);}  // plant
+   if((fy*5+bx)%4===1){g.fillStyle=O.skin[(fy+bx)%4];g.beginPath();g.arc(x+17,y+41,3,0,Math.PI*2);g.fill();g.fillStyle=O.trim;g.fillRect(x+14,y+44,6,4);}  // agent at a desk
    g.fillStyle='rgba(34,128,98,.42)';g.fillRect(x,y,C,60);                              // green tint of the glass
    const sky=g.createLinearGradient(x,y,x+C*.6,y+60);sky.addColorStop(0,'rgba(214,238,248,.6)');sky.addColorStop(.35,'rgba(214,238,248,.06)');sky.addColorStop(1,'rgba(232,247,250,0)');
    g.fillStyle=sky;g.fillRect(x,y,C,60);                                                // sky reflection
