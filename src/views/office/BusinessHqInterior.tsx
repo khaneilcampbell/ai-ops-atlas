@@ -99,6 +99,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
     {!all&&l.labels.map(b=><Html key={b.name} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
    </group>)}
    {/* The gold rings hang in the open atrium; the rooflight closes it at the top. */}
+   {(all||floor===0)&&[0,Math.PI/2].map(r=><mesh key={r} position={[0,1.05,4.85*K]} rotation={[0,r,0]}><torusGeometry args={[.75,.08,8,32]}/><meshStandardMaterial color="#c9a45a" metalness={.4} roughness={.35}/></mesh>)}
    {(all?[1.6,2.9]:floor===0?[.8]:[]).map(h=><mesh key={h} position={[0,h*LEVEL,RING_Z]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[1.7,.08,8,40]}/><meshStandardMaterial color="#c9a45a" metalness={.4} roughness={.35}/></mesh>)}
    {all&&<mesh position={[0,5*LEVEL-.6,RING_Z]}><boxGeometry args={[(SHAPE.atrium[1]-SHAPE.atrium[0])*K,.06,(SHAPE.atrium[3]-SHAPE.atrium[2])*K]}/><meshStandardMaterial color="#7fc4ac" transparent opacity={.3} depthWrite={false}/></mesh>}
   </Canvas>

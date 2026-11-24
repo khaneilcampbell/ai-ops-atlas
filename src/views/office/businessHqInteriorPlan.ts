@@ -109,6 +109,10 @@ export function hqLevel(level:number):HqLevel{
    at(-.6,1.36,iz(-1.85),.6,.4,.05,C.dark),at(.6,1.36,iz(-1.85),.6,.4,.05,C.dark));
   for(const x of [-1.6,-.5,.5,1.6])out.solid.push(at(x,.5,iz(-2.75),.12,1,.7,C.dark));            // security gates
   out.solid.push(at(0,.04,iz(-3.6),ix(3.4),.04,1.6,C.stone));                                   // threshold under the canopy
+  // Outside the entrance: the plaza and the reflecting pool with the gold rings (the exterior's, build script "Plaza").
+  out.solid.push(over([-5.2,5.2,-6.1,-3.0],-.3,.02,C.paving),over([-1.9,1.9,-5.55,-4.15],0,.16,C.stone),over([-1.8,1.8,-5.45,-4.25],.02,.22,C.water));
+  for(const s of [-1,1])for(const x of [2.7,3.75])planter(ix(s*x),iz(-4.7),0,out,x<3?C.purple:C.green,.55);
+  out.labels.push({name:"Reflecting pool",sub:"Plaza, with the gold rings",p:[0,1.6,iz(-4.85)]});
   out.labels.push({name:"Main lobby",sub:"Security reception",p:[0,2.6,iz(-2.6)]},{name:"Double-height atrium",sub:"Open to the rooflight",p:[0,3.4,iz(-2.0)]});
   for(const s of [-1,1])planter(s*2.6,iz(-2.9),0,out);
   out.visitors.push([-1.4,iz(-2.6)],[1.2,iz(-2.3)],[.4,iz(-3.2)]);

@@ -108,7 +108,8 @@ MAT = {
     "shrub": material("boh_shrub", srgb("#4c8a3a"), rough=0.95),
     "bloom": material("boh_bloom", srgb("#e59aa8"), rough=0.8),
     "jacaranda": material("boh_jacaranda", srgb("#9b74c9"), rough=0.85),
-    "oak": material("boh_office_oak", srgb("#c49a6c"), rough=0.6),           # Atlas office desks (office/palette.ts)
+    "oak": material("boh_office_oak", srgb("#c49a6c"), rough=0.6),
+    "water": material("boh_pool_water", srgb("#4fb3c2"), metal=0.1, rough=0.06, emit=srgb("#5fc6d4"), strength=0.12),  # reflecting pool           # Atlas office desks (office/palette.ts)
     "white": material("boh_vehicle_white", srgb("#eef0ec"), rough=0.4),
     "red": material("boh_vehicle_red", srgb("#a8483b"), rough=0.45),
     "blue": material("boh_vehicle_blue", srgb("#3f6290"), rough=0.45),
@@ -360,8 +361,8 @@ for y in [ty0 + 1.1 + k * .5 for k in range(4)]:
 # lavender beds with trees, benches and lit bollards. The agents' approach (BOH_ENTRANCE) runs between the
 # building and the bollards and down the plaza's west edge, clear of all of it.
 box(H, "stone", -PW / 2 - .4, PW / 2 + .4, -PD / 2 - 3.1, -PD / 2, 0, .03)
-box(H, "frame", -1.9, 1.9, -PD / 2 - 2.55, -PD / 2 - 1.15, .03, .1)                     # pool rim
-box(H, "atrium", -1.8, 1.8, -PD / 2 - 2.45, -PD / 2 - 1.25, .03, .11)                   # water
+box(H, "stone", -1.9, 1.9, -PD / 2 - 2.55, -PD / 2 - 1.15, .03, .08)                     # pool rim (white stone)
+box(H, "water", -1.8, 1.8, -PD / 2 - 2.45, -PD / 2 - 1.25, .03, .1)                     # turquoise water inside the rim
 torus(H, "gold", 0, -PD / 2 - 1.85, .42, .3, .035, (math.pi / 2, 0, 0))
 torus(H, "gold", 0, -PD / 2 - 1.85, .42, .3, .035, (math.pi / 2, 0, math.pi / 2))
 for sx in (-1, 1):
