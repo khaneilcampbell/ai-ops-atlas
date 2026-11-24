@@ -8,9 +8,11 @@ import { planAgentCommutes } from "./agentCommutes";
 import { figureParts, partMatrix, poseBones, BONES } from "./agentFigures";
 import { namedAgentAt, planNamedAgents, SPOT } from "./namedAgentPlan";
 import { buildScene } from "./scene";
+import { BOH_ENTRANCE, isBohName, presentBusinessHq } from "./businessHqPlan";
 import * as THREE from "three";
 
-const scene = buildScene(layoutMap(catalog));
+// The scene as the map draws it (with Business Operations Center, where three named agents work since Nov 24).
+const scene = presentBusinessHq(buildScene(layoutMap(catalog)));
 const jobs = agentJobs(catalog);
 const commutes = planAgentCommutes(scene, jobs);
 const plan = planNamedAgents(scene, catalog.agents, jobs, commutes);
@@ -37,6 +39,10 @@ describe("named agents in the city", () => {
       if (job.work.kind === "headquarters") {
         const t = scene.towers.find((x) => x.projectId === job.work.projectId)!;
         expect(Math.hypot(a.spot.x - t.x, a.spot.z - t.z), a.personaId).toBeLessThan(t.size / 2 + 2.5);
+      } else if (isBohName(job.work.building)) {
+        // Business Operations Center: on the forecourt in front of its doorway (BOH_ENTRANCE), not at the old tower.
+        const hq = scene.businessHq!, door = BOH_ENTRANCE.approach.at(-1)!;
+        expect(Math.hypot(a.spot.x - (hq.x + door[0]), a.spot.z - (hq.z - door[1])), a.personaId).toBeLessThan(1.5);
       } else {
         expect(Math.hypot(a.spot.x - scene.agency!.entry[0], a.spot.z - scene.agency!.entry[1])).toBeLessThan(1.5);
       }

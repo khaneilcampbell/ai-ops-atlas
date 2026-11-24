@@ -56,6 +56,9 @@ landmarks:
     map_name: Business Operations Center
     module: business-operations-hq
     project: benjaire-site
+    # Nov 24 (Khaneil: "move all Business Operations Tower connection, telemetry etc. to Business Operations
+    # Center"): the tower's owning agents work here now, not at desks in the tower.
+    agents: [benjaire-inquiry-manager, benjaire-shop-manager, benjaire-ops-monitor]
   "service:financial:residence":
     map_name: Aldren Insights
     module: data-intelligence-center

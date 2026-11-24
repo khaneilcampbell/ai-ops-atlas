@@ -5,6 +5,7 @@ import { identityFor, type ResolvedIdentity } from "../../registry/identity";
 import { agentAt, type AgentCommute, type CommutePlan } from "./agentCommutes";
 import { ENTRANCE } from "./roads";
 import { TERRACE_H, type Scene3D } from "./scene";
+import { isBohName } from "./businessHqPlan";
 
 /**
  * Where each named agent stands in the city (NamedAgents.tsx). One character per identity: the
@@ -48,6 +49,8 @@ function doorOf(scene: Scene3D, job: AgentJob): Door | undefined {
     const a = scene.agency, dx = a.entry[0] - a.cx, dz = a.entry[1] - a.cz, l = Math.hypot(dx, dz) || 1;
     return { x: a.entry[0], z: a.entry[1], out: [dx / l, dz / l], y: TERRACE_H + SPOT.plaza };
   }
+  // Business Operations Center: on the forecourt in front of its walk-in doorway, facing the street.
+  if (scene.businessHq && isBohName(job.work.building)) return { x: scene.businessHq.x, z: scene.businessHq.z + 3.1, out: [0, 1], y: TERRACE_H + SPOT.plaza };
   return undefined;
 }
 

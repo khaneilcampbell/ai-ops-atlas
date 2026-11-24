@@ -266,6 +266,27 @@ export function HousedBuildings({ host }: { host: string }) {
  * Business Operations HQ in the Financial District's east corner (Khaneil, 2026-11-24). Budget &
  * Forecasting and Governance & Compliance moved in as floors; their towers are no longer drawn.
  */
+/** The catalog project the Center operates with (workspace.yaml `project`): the old Business Operations Tower's. */
+const centerProjectId = () => WORKSPACE.landmarks.find(l => l.id === BOH_ID)?.project;
+
+/**
+ * Nov 24 (Khaneil: "move all Business Operations Tower connection, telemetry etc. to Business Operations Center"):
+ * the tower's repositories and their CI health, its agents and automations with their live runs, its tasks and
+ * its links, shown on the Center.
+ */
+function CenterConnections() {
+  const { catalog } = useAtlas();
+  const project = catalog.projects.find(p => p.id === centerProjectId());
+  if (!project) return null;
+  return <section aria-label="Connections and telemetry"><div className="section-title">Connections and telemetry</div>
+    <p className="muted small">Moved here from {project.name}: its repositories, agents, automations, tasks and links.</p>
+    <BuildingTasks buildingId={project.id}/>
+    <LinkedRepositories project={project}/>
+    <ProjectOrganization project={project} agents={catalog.agents.filter(a => a.projectId === project.id)} />
+    {project.links.length > 0 && <div className="link-list">{project.links.map(link => <ExternalLink key={link.url} href={link.url}><Icon name="external" size={14} /> {link.label}</ExternalLink>)}</div>}
+  </section>;
+}
+
 function BusinessHqDetail() {
   const { select } = useAtlas();
   const live = liveLandmarkModule(BOH_ID);
@@ -277,6 +298,7 @@ function BusinessHqDetail() {
       <section><div className="section-title">Ground floor plan</div><ul>{BOH_GROUND_FLOOR.map(z=><li key={z.zone}><strong>{z.zone}</strong> · {z.where}</li>)}</ul></section>
       <section><div className="section-title">Grounds</div><ul>{BOH_GROUNDS_INFO.map(g=><li key={g.label}><strong>{g.label}</strong> · {g.summary}</li>)}</ul></section>
       <section><div className="section-title">Annex</div><button className="text-btn" onClick={()=>select(selectionOf(SUPPLIER_HUB_KEY))}>{SUPPLIER_HUB_NAME} →</button></section>
+      <CenterConnections/>
       <HousedBuildings host={BOH_KEY}/>
       <dl className="kv"><dt>Repository / workflow</dt><dd>{live?`Reads ${live.connectors.join(", ")}`:"Not connected"}</dd><dt>Model</dt><dd>Built in Blender (assets/business-operations-hq)</dd></dl>
     </div></>;
@@ -302,7 +324,7 @@ function PartOf({ building }: { building: string }) {
 
 /** A project owns its building and agents; repositories are linked resources. */
 function ProjectDetail({ id }: { id: string }) {
-  const { catalog } = useAtlas();
+  const { catalog, select } = useAtlas();
   const project = catalog.projects.find(p => p.id === id);
   if (!project) return <Head eyebrow="Project" title="Not found" />;
   const repositories = projectRepositories(project, catalog.agents);
@@ -311,6 +333,10 @@ function ProjectDetail({ id }: { id: string }) {
       <div className="chips" style={{ marginTop: 10 }}><StatusPill status={project.status} /><span className="chip">{repositories.length} {repositories.length === 1 ? "repository" : "repositories"}</span></div>
       <EnterBuildingButton id={project.id}/>
     </Head>
+    {project.id === centerProjectId() ? <div className="panel-body selectable">
+      <p style={{ margin: 0, fontSize: 14 }}>{project.summary}</p>
+      <section><div className="section-title">Moved to {BOH_NAME}</div><p className="muted small">This building's connections and telemetry (repositories and CI, agents, automations, tasks and links) and its agents' desks are in {BOH_NAME} now.</p><button className="text-btn" onClick={() => select(selectionOf(BOH_KEY))}>Open {BOH_NAME} →</button></section>
+    </div> :
     <div className="panel-body selectable"><ModuleSection/>
       <p style={{ margin: 0, fontSize: 14 }}>{project.summary}</p>
       <BuildingInside projectId={project.id}/>
@@ -320,7 +346,7 @@ function ProjectDetail({ id }: { id: string }) {
       <LinkedRepositories project={project}/>
       <ProjectOrganization project={project} agents={catalog.agents.filter(a => a.projectId === project.id)} />
       {project.links.length > 0 && <section><div className="section-title">Project links</div><div className="link-list">{project.links.map(link => <ExternalLink key={link.url} href={link.url}><Icon name="external" size={14} /> {link.label}</ExternalLink>)}</div></section>}
-    </div>
+    </div>}
   </>;
 }
 

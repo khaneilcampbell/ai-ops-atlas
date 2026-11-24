@@ -8,7 +8,8 @@ import {useReducedMotion} from "../../lib/motion";
 import {FramePacer} from "../map3d/pacer";
 import {night as cityNight} from "../map3d/materials";
 import type {LightMode} from "../map3d/living";
-import {BOH_NAME,isBohName,planBusinessHq} from "../map3d/businessHqPlan";
+import {BOH_KEY,BOH_NAME,isBohName,planBusinessHq} from "../map3d/businessHqPlan";
+import {landmarkWorkplace} from "../../catalog/workplaces";
 import {isAiAgent} from "../../catalog/roles";
 import {useAtlas} from "../../state";
 import CityOutside from "./CityOutside";
@@ -77,8 +78,10 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
  const {catalog}=useAtlas();
  // Agents whose workplace is the HQ, seated in order at the desks of their floor (or the first free desk).
  const seated=useMemo(()=>{
-  const here=catalog.agents.filter(a=>isAiAgent(a)&&isBohName(a.workplace?.building)),taken=new Set<string>();
-  return here.map((a,i)=>{const want=Number(a.workplace?.floor)||0,pool=levels.flatMap(l=>l.seats).filter(s=>!taken.has(`${s.level}:${s.x}:${s.z}`));
+  // Its workplace card names the building, or it operates a landmark the building houses (workspace.yaml `agents`).
+  const here=catalog.agents.filter(a=>isAiAgent(a)&&a.status!=="retired"&&(isBohName(a.workplace?.building)||(!a.workplace&&landmarkWorkplace(a.id)?.key===BOH_KEY))),taken=new Set<string>();
+  return here.map((a,i)=>{const want=a.workplace?Number(a.workplace.floor)||0:1,                                    // landmark agents: Floor 1, Business operations
+   pool=levels.flatMap(l=>l.seats).filter(s=>!taken.has(`${s.level}:${s.x}:${s.z}`));
    const seat=pool.find(s=>s.level===want)??pool[0];if(!seat)return null;taken.add(`${seat.level}:${seat.x}:${seat.z}`);return {agent:a,seat,color:COLORS[i%COLORS.length]};}).filter((x):x is NonNullable<typeof x>=>!!x);
  },[catalog.agents,levels]);
  const shown=all?levels:[levels[floor]];
