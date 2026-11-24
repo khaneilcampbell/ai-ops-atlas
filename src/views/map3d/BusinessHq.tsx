@@ -14,7 +14,8 @@ import { bohCurtainTextures } from "./bohTextures";
  * Meshes named `hq_*` select the HQ, `annex_*` (the annex and its covered walkway) the Supplier Hub.
  * No Draco or Meshopt, so the strict CSP stays as it is. Plain massing stands in while it loads or if
  * it fails. The `boh_curtain_*` materials carry window UVs and get their window tile here (bohTextures.ts):
- * clear glass with the lit interior showing through, brighter at night.
+ * green-tinted glass with the lit interior showing through, brighter at night. The atrium front and the
+ * walkway are real see-through glass (`boh_clear_glass`), so the lobby and planted balconies show inside.
  */
 export const BOH_MODEL_URL = `${import.meta.env.BASE_URL}models/map/business-operations-hq.glb`;
 
@@ -31,6 +32,8 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
       const m = c as THREE.Mesh;
       if (!m.isMesh) return;
       m.castShadow = m.receiveShadow = true;
+      // The atrium front and the walkway glazing are see-through (alpha blend): let light into the atrium.
+      if ((m.material as THREE.Material).transparent) m.castShadow = false;
       m.userData.pickKey = keyOf(m);
       // Each clone owns its materials so the night glow below doesn't leak into the cached model.
       const mat = (m.material as THREE.MeshStandardMaterial).clone();

@@ -68,6 +68,13 @@ def window_tile():
     WINDOW_TILE = img
     return img
 
+def clear_glass(name, color, alpha):
+    """See-through glass (glTF alphaMode BLEND): the atrium front and the walkway glazing."""
+    m = material(name, color, metal=0.1, rough=0.05)
+    m.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = alpha
+    m.surface_render_method = "BLENDED"
+    return m
+
 def curtain_material(name, tint):
     m = material(name, tint, metal=0.2, rough=0.18)
     nt = m.node_tree; tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = window_tile()
@@ -90,7 +97,7 @@ MAT = {
     # slim bronze mullions and a white slab line at each floor. The map paints the same window tile on a canvas at runtime (src/views/map3d/bohTextures.ts), because
     # the site's CSP blocks images embedded in a GLB; here the tile is only for the .blend preview and is not exported.
     "curtain": curtain_material("boh_curtain_glass", (1, 1, 1)),
-    "curtain_atrium": curtain_material("boh_curtain_atrium", srgb("#f4fbfa")),
+    "clear": clear_glass("boh_clear_glass", srgb("#7fc4ac"), 0.28),
     # Grounds: garage, loading yard, service lane, vehicles and planting.
     "asphalt": material("boh_asphalt", srgb("#43484a"), rough=0.92),
     "concrete": material("boh_concrete", srgb("#cfcbc1"), rough=0.85),
@@ -137,6 +144,7 @@ def rbox(building, mat, x0, x1, y0, y1, z0, z1, r, seg=3):
 def cyl(building, mat, x, y, z0, z1, r, n=8):
     bpy.ops.mesh.primitive_cylinder_add(vertices=n, radius=r, depth=z1 - z0, location=(x, y, (z0 + z1) / 2))
     o = bpy.context.active_object; o.data.materials.append(MAT[mat])
+    for poly in o.data.polygons: poly.use_smooth = abs(poly.normal.z) < .5   # round sides share vertices; caps stay flat
     parts.setdefault((building, mat), []).append(o); return o
 
 def blob(building, mat, x, y, z, r, sz=1.0):
@@ -174,6 +182,7 @@ def hedge(building, x0, x1, y0, y1, h=0.16):
 def torus(building, mat, x, y, z, R, r, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=16, minor_segments=4, location=(x, y, z), rotation=rot)
     o = bpy.context.active_object; o.data.materials.append(MAT[mat])
+    o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
     parts.setdefault((building, mat), []).append(o)
 
 # ---- Business Operations HQ --------------------------------------------------------------
@@ -183,29 +192,44 @@ TW, TD, TY = 6.0, 4.2, 0.5     # tower: width, depth, centre offset toward the b
 TOP = PH + 9 * F               # tower roof
 H = "hq"
 
-# Podium (reference image, Khaneil 2026-11-24): rounded glass corners wrapped by white slab bands at every floor,
-# a gold fin rhythm on the front and sides.
-PR = .7                                                                     # podium corner radius
-rbox(H, "curtain", -PW / 2 + .05, PW / 2 - .05, -PD / 2 + .05, PD / 2 - .05, 0, PH, PR - .05)
-for i in range(4):
-    z = i * F
-    rbox(H, "stone", -PW / 2 - .04, PW / 2 + .04, -PD / 2 - .04, PD / 2 + .04, z - (.04 if i else 0), z + .06, PR + .04)
-for x in [-3.9, -3.3, -2.7, 2.7, 3.3, 3.9]:
-    box(H, "gold", x - .035, x + .035, -PD / 2 - .09, -PD / 2 - .02, .08, PH)
-for y in [-2.0, -1.0, 0.0, 1.0, 2.0]:
-    for sx in (-1, 1):
-        box(H, "gold", sx * PW / 2 + (.02 if sx > 0 else -.09), sx * PW / 2 + (.09 if sx > 0 else -.02), y - .035, y + .035, .08, PH)
-
-# Podium roof terraces (east and west wings): paving, planters, small trees.
-rbox(H, "stone", -PW / 2, PW / 2, -PD / 2, PD / 2, PH + .08, PH + .14, PR)
+# Podium (Atlas HQ concept, Khaneil 2026-11-24): stepped, not one flat mass. A three-storey rear block runs the
+# full width under the tower; two-storey front wings step forward on either side of the atrium, leaving the
+# atrium open to the ground. Rounded corners, white roof bands, gold fins, planted terraces on both steps.
+PR = .6                                                                     # rear block corner radius
+WR = .45                                                                    # wing corner radius
+RY0 = -1.7                                                                  # rear block front face (the atrium's back)
+WX0, WX1, WY1 = 1.75, PW / 2 - .4, -1.5                                      # wing x span (each side) and back edge
+rbox(H, "curtain", -PW / 2 + .05, PW / 2 - .05, RY0, PD / 2 - .05, 0, PH, PR - .05)
+rbox(H, "stone", -PW / 2 - .04, PW / 2 + .04, RY0 - .04, PD / 2 + .04, PH - .02, PH + .12, PR + .04)   # rear roof band
+rbox(H, "stone", -PW / 2 - .02, PW / 2 + .02, RY0 - .02, PD / 2 + .02, 0, .06, PR + .02)              # base
 for sx in (-1, 1):
-    cx = sx * (PW / 2 - 1.15)
-    box(H, "green", cx - .85, cx + .85, -PD / 2 + .3, -PD / 2 + .62, PH + .14, PH + .3)
-    box(H, "green", sx * PW / 2 - sx * .25 - .16, sx * PW / 2 - sx * .25 + .16, -PD / 2 + .3, PD / 2 - .3, PH + .14, PH + .3)
-    tree(H, cx - .45, -PD / 2 + .9, PH + .14, .9); tree(H, cx + .5, -PD / 2 + 1.3, PH + .14, .8); tree(H, sx * (PW / 2 - .5), 1.6, PH + .14, .85)
-    box(H, "stone", sx * PW / 2 - .12, sx * PW / 2 - .02, -PD / 2 + PR, PD / 2 - PR, PH + .14, PH + .4)  # parapet
-# Glass balustrades along the terrace fronts.
-box(H, "atrium", -PW / 2 + PR, PW / 2 - PR, -PD / 2 - .02, -PD / 2 + .02, PH + .14, PH + .42)
+    x0, x1 = sorted((sx * WX0, sx * WX1))
+    rbox(H, "curtain", x0, x1, -PD / 2 + .05, WY1, 0, 2 * F, WR)
+    rbox(H, "stone", x0 - .04, x1 + .04, -PD / 2 + .01, WY1, 2 * F - .02, 2 * F + .12, WR + .04)       # wing roof band
+    rbox(H, "stone", x0 - .02, x1 + .02, -PD / 2 + .03, WY1, 0, .06, WR + .02)
+    for x in (2.4, 3.0, 3.6):                                                # gold fins on the wing fronts
+        box(H, "gold", sx * x - .03, sx * x + .03, -PD / 2 - .02, -PD / 2 + .05, .08, 2 * F)
+    for y in (-1.0, 0.0, 1.0, 2.0):                                         # and on the rear block's flanks
+        box(H, "gold", sx * PW / 2 + (.0 if sx > 0 else -.06), sx * PW / 2 + (.06 if sx > 0 else 0), y - .03, y + .03, .08, PH)
+    for y in (-2.6, -2.0):                                                  # and the wings' flanks
+        box(H, "gold", sx * WX1 + (.0 if sx > 0 else -.06), sx * WX1 + (.06 if sx > 0 else 0), y - .03, y + .03, .08, 2 * F)
+    # Wing terrace (2nd-floor roof): planter edge, a small tree, two cafe umbrellas, glass balustrade.
+    zt = 2 * F + .12
+    box(H, "green", x0 + .25, x1 - .25, -PD / 2 + .12, -PD / 2 + .32, zt, zt + .12)
+    tree(H, sx * (WX1 - .45), -2.1, zt, .75, "jacaranda")
+    for x in (sx * 2.5, sx * 3.4):
+        cyl(H, "frame", x, -2.1, zt, zt + .3, .015, 5)
+        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=.22, depth=.1, location=(x, -2.1, zt + .33))
+        o = bpy.context.active_object; o.data.materials.append(MAT["stone"]); parts.setdefault((H, "stone"), []).append(o)
+        box(H, "gold", x - .12, x + .12, -2.22, -1.98, zt, zt + .1)          # table
+    box(H, "atrium", x0 + .3, x1 - .3, -PD / 2 + .02, -PD / 2 + .05, zt, zt + .2)
+    # Rear terrace (3rd-floor roof, either side of the tower): planters, trees, parapet.
+    zr = PH + .12
+    cx = sx * (PW / 2 - .9)
+    box(H, "green", cx - .5, cx + .5, RY0 + .12, RY0 + .4, zr, zr + .14)
+    box(H, "green", sx * PW / 2 - sx * .22 - .14, sx * PW / 2 - sx * .22 + .14, RY0 + .5, PD / 2 - .5, zr, zr + .14)
+    tree(H, cx, RY0 + .9, zr, .85); tree(H, cx - sx * .4, .9, zr, .8, "leaf"); tree(H, sx * (PW / 2 - .5), 2.0, zr, .85)
+    box(H, "atrium", x0 + .3, x1 - .3, RY0 - .02, RY0 + .01, zr, zr + .22)
 
 # Tower: emerald curtain wall with rounded corners (the window grid and white slab lines are the curtain tile),
 # a white band at its base, a deep white cornice under a set-back top floor, and a white roof overhang.
@@ -219,13 +243,25 @@ for x in (-TW / 2, TW / 2):                                                 # go
     for y in (-1.0, 0.0, 1.0, 2.0):                                         # on the mullion lines
         box(H, "gold", x - (.06 if x < 0 else -.0), x + (0 if x < 0 else .06), y - .03, y + .03, PH + .08, TOP - F)
 
-# Central atrium: full-height clear glass bay between two stone pylons, gold fins, a stone crown.
+# Central atrium: an open, full-height glass hall framed in warm stone. See-through front glass with gold fins and
+# slim bronze transoms; inside, a warm lit lobby wall, planted balconies every two storeys against the tower's
+# glass, and the hanging gold rings. Two stone pylons and a stone crown with the emblem frame it.
 AX, AY0, AY1 = 1.5, -PD / 2 - .05, ty0
-box(H, "curtain_atrium", -AX, AX, AY0, AY1, 0, TOP)
+box(H, "clear", -AX, AX, AY0, AY0 + .03, .02, TOP)                                       # front glass
+box(H, "glow", -AX, AX, AY1 - .04, AY1, 0, PH)                                          # lit lobby / atrium back wall
+box(H, "stone", -AX, AX, AY0, AY1, 0, .04)                                              # lobby floor
+for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                                     # planted balconies
+    box(H, "stone", -AX + .05, AX - .05, AY1 - .42, AY1, z - .05, z)
+    box(H, "green", -AX + .1, AX - .1, AY1 - .42, AY1 - .32, z, z + .1)
+    box(H, "gold", -AX + .05, AX - .05, AY1 - .44, AY1 - .42, z, z + .14)
+for x, z in ((-.9, 1.4), (.8, 4.2), (-.6, 7.0)):
+    blob(H, "leaf", x, AY1 - .25, z + .22, .17)
+for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                                     # bronze transoms on the front
+    box(H, "bronze", -AX, AX, AY0 - .03, AY0, z - .015, z + .015)
 for x in [-1.0, -.5, 0.0, .5, 1.0]:
-    box(H, "gold", x - .03, x + .03, AY0 - .06, AY0, 0, TOP)
+    box(H, "gold", x - .025, x + .025, AY0 - .06, AY0, 0, TOP)
 for sx in (-1, 1):
-    box(H, "stone", sx * AX, sx * (AX + .55), AY0 - .12, AY1, 0, TOP + .9)
+    box(H, "stone", sx * AX, sx * (AX + .5), AY0 - .12, AY1, 0, TOP + .9)
 box(H, "stone", -AX - .5, AX + .5, AY0 - .1, AY1 + .2, TOP, TOP + .84)            # crown
 box(H, "gold", -.35, .35, AY0 - .16, AY0 - .1, TOP + .2, TOP + .7)                     # emblem
 box(H, "frame", -.22, .22, AY0 - .19, AY0 - .15, TOP + .32, TOP + .58)
@@ -235,10 +271,11 @@ cyl(H, "gold", 0, (AY0 + AY1) / 2, TOP + .84, TOP + .98, .16, 8)
 # Hanging gold rings in the atrium void.
 for z in (3.0, 5.4):
     torus(H, "gold", 0, (AY0 + AY1) / 2, z, .7, .04)
-# Lobby: a double-height wall of warm lit glass between the gold fins, a bronze revolving door, and a gold
-# canopy with a stone fascia carried on four slim stone columns.
-box(H, "glow", -AX + .02, AX - .02, AY0 - .045, AY0 - .035, .02, 1.2)
-box(H, "bronze", -AX, AX, AY0 - .07, AY0 - .03, 1.2, 1.25)                              # lobby transom
+# Entrance: the lobby glows through the open glass; a gold reception desk inside, a bronze revolving door, two
+# stone entrance steps, and a gold canopy with a stone fascia on four slim stone columns.
+box(H, "gold", -.6, .6, AY1 - .9, AY1 - .7, .04, .3)                                    # reception desk
+box(H, "stone", -AX - .7, AX + .7, AY0 - .7, AY0, 0, .07)                               # entrance steps
+box(H, "stone", -AX - .4, AX + .4, AY0 - 1.0, AY0 - .7, 0, .04)
 cyl(H, "bronze", 0, AY0 - .2, 0, .62, .2, 10)                                           # revolving door drum
 box(H, "bronze", -.22, .22, AY0 - .42, AY0 + .02, .62, .68)
 box(H, "gold", -AX - .7, AX + .7, AY0 - .85, AY0, 1.25, 1.31)
@@ -293,7 +330,8 @@ for x, y in ((ax0 - .5, ay0 - .5), (ax1 - .3, ay0 - .75)):   # east tree kept cl
 # Covered walkway at first-floor level from the HQ podium's east face to the annex.
 wx0, wx1, wy = PW / 2, ax0, AYC
 box(A, "stone", wx0, wx1, wy - .4, wy + .4, .7, .8)
-box(A, "atrium", wx0, wx1, wy - .36, wy + .36, .8, 1.32)
+box(A, "clear", wx0, wx1, wy - .36, wy + .36, .8, 1.32)                             # see-through glazing
+box(A, "stone", wx0, wx1, wy - .3, wy + .3, .8, .82)                                     # walkway floor
 box(A, "frame", wx0, wx1, wy - .42, wy + .42, 1.32, 1.42)
 for x in [wx0 + .8, wx1 - .8]:
     box(A, "stone", x - .1, x + .1, wy - .1, wy + .1, 0, .7)

@@ -3,8 +3,8 @@ import * as THREE from 'three';
 /**
  * Business Operations HQ curtain wall (Khaneil 2026-11-24, after the reference image). One tile is 4 bays by
  * 4 storeys, matching the UVs build_business_operations_hq.py writes on the `boh_curtain_*` meshes (a bay is
- * 1.0 map unit, a storey 0.7: wide floor-to-ceiling panes, sized after the reference image). Clear glass you see the interior through (Khaneil asked for clear glass
- * with the interior showing): warm back walls, lit ceilings with downlights, golden desks, plants and people,
+ * 1.0 map unit, a storey 0.7: wide floor-to-ceiling panes, sized after the reference image). Green-tinted glass
+ * you see the interior through (Atlas HQ concept): warm back walls, lit ceilings with downlights, golden desks, plants and people,
  * under a faint aqua tint with a sky reflection and streaks across it; slim bronze mullions and a crisp white
  * slab line at every floor.
  * Painted on a canvas because the site's CSP doesn't allow images embedded in a GLB (blob: URLs).
@@ -36,7 +36,7 @@ export function bohCurtainTextures(seed=23){
    g.fillStyle='#38463f';g.fillRect(x+14,y+36,6,6);g.fillRect(x+44,y+36,6,6);          // monitors
    if((fy+bx)%3===0){g.fillStyle='#5f9a48';g.beginPath();g.arc(x+31,y+42,6,0,Math.PI*2);g.fill();g.fillStyle='#8a6a3c';g.fillRect(x+28,y+47,6,9);}  // plant
    if((fy*5+bx)%4===1){g.fillStyle='#3a3f4a';g.fillRect(x+24,y+30,4,26);g.beginPath();g.arc(x+26,y+27,3,0,Math.PI*2);g.fill();}  // person
-   g.fillStyle='rgba(118,188,204,.28)';g.fillRect(x,y,C,60);                            // cool tint of clear glass
+   g.fillStyle='rgba(34,128,98,.42)';g.fillRect(x,y,C,60);                              // green tint of the glass
    const sky=g.createLinearGradient(x,y,x+C*.6,y+60);sky.addColorStop(0,'rgba(214,238,248,.6)');sky.addColorStop(.35,'rgba(214,238,248,.06)');sky.addColorStop(1,'rgba(232,247,250,0)');
    g.fillStyle=sky;g.fillRect(x,y,C,60);                                                // sky reflection
    g.save();g.beginPath();g.rect(x,y,C,60);g.clip();g.fillStyle='rgba(255,255,255,.22)';
