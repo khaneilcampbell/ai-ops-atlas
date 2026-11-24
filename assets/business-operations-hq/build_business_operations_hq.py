@@ -63,7 +63,6 @@ def window_tile():
                 c = tuple(lo[i] + (hi[i] - lo[i]) * t for i in range(3))
                 if 8 <= (cx + cy // 2) % 32 <= 11: c = tuple(min(1, v + 0.12) for v in c)   # sky reflection streak
                 if cy < 12 and 4 < cx < 28: c = tuple(c[i] * .4 + lin("#c79a4e")[i] * .6 for i in range(3))  # desks behind the glass
-                if cx == 16: c = tuple(v * 0.8 for v in c)                                  # slim centre mullion
             px += [*c, 1]
     img.pixels = px
     WINDOW_TILE = img
@@ -217,7 +216,7 @@ rbox(H, "stone", -TW / 2 - .03, TW / 2 + .03, ty0 - .03, ty1 + .03, PH - .02, PH
 rbox(H, "stone", -TW / 2 - .1, TW / 2 + .1, ty0 - .1, ty1 + .1, TOP - F, TOP - F + .14, TR + .1)   # cornice
 rbox(H, "curtain", -TW / 2 + .2, TW / 2 - .2, ty0 + .2, ty1 - .2, TOP - F + .14, TOP, TR - .2)    # set-back top floor
 for x in (-TW / 2, TW / 2):                                                 # gold fins on the tower's flanks
-    for y in (ty0 + 1.1, ty0 + 2.1, ty0 + 3.1):
+    for y in (-1.0, 0.0, 1.0, 2.0):                                         # on the mullion lines
         box(H, "gold", x - (.06 if x < 0 else -.0), x + (0 if x < 0 else .06), y - .03, y + .03, PH + .08, TOP - F)
 
 # Central atrium: full-height clear glass bay between two stone pylons, gold fins, a stone crown.
@@ -490,7 +489,8 @@ for (b, m), objs in parts.items():
     bmesh.ops.delete(bm, geom=drop, context="FACES_ONLY")
     bm.to_mesh(o.data); bm.free()
     # Window UVs on the curtain wall only (every other mesh drops its UVs, so the GLB stays small): one texture
-    # tile is 4 bays of 0.5 across and 4 storeys up, so mullions and spandrels line up with the stone bands.
+    # tile is 4 bays of 1.0 across and 4 storeys up. Wide floor-to-ceiling panes, sized after Khaneil's reference
+    # image; mullions fall on whole map units, so they line up with the gold fins.
     while not m.startswith("curtain") and o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
     if m.startswith("curtain"):
         storey = AF if b == "annex" else F
@@ -500,7 +500,7 @@ for (b, m), objs in parts.items():
             for li in poly.loop_indices:
                 co = o.matrix_world @ o.data.vertices[o.data.loops[li].vertex_index].co
                 if abs(n.z) > .5: uv[li].uv = (.3, .5)                      # tops sit under stone or gold caps
-                else: uv[li].uv = ((co.y if abs(n.x) > .5 else co.x) / 2.0, co.z / (4 * storey))
+                else: uv[li].uv = ((co.y if abs(n.x) > .5 else co.x) / 4.0, co.z / (4 * storey))
 
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "business-operations-hq.blend"))

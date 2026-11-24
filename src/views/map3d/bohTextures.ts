@@ -3,10 +3,10 @@ import * as THREE from 'three';
 /**
  * Business Operations HQ curtain wall (Khaneil 2026-11-24, after the reference image). One tile is 4 bays by
  * 4 storeys, matching the UVs build_business_operations_hq.py writes on the `boh_curtain_*` meshes (a bay is
- * 0.5 map units, a storey 0.7). Clear glass you see the interior through (Khaneil asked for clear glass
+ * 1.0 map unit, a storey 0.7: wide floor-to-ceiling panes, sized after the reference image). Clear glass you see the interior through (Khaneil asked for clear glass
  * with the interior showing): warm back walls, lit ceilings with downlights, golden desks, plants and people,
- * under a faint aqua tint with a sky reflection and streaks across it; slim bronze mullions with a centre
- * mullion in each bay and a crisp white slab line at every floor.
+ * under a faint aqua tint with a sky reflection and streaks across it; slim bronze mullions and a crisp white
+ * slab line at every floor.
  * Painted on a canvas because the site's CSP doesn't allow images embedded in a GLB (blob: URLs).
  * The glow map lights a seeded mix of windows and every ceiling line at night.
  */
@@ -43,7 +43,6 @@ export function bohCurtainTextures(seed=23){
    g.beginPath();g.moveTo(x+8+bx*6,y+60);g.lineTo(x+20+bx*6,y+60);g.lineTo(x+40+bx*6,y);g.lineTo(x+28+bx*6,y);g.fill();g.restore();  // diagonal reflection streak
    g.fillStyle='#8a6a3c';g.fillRect(x,y+60,C,1);                                        // bronze sill
    g.fillStyle='#f4f0e6';g.fillRect(x,y+61,C,3);                                        // white slab line
-   g.fillStyle='rgba(92,72,51,.75)';g.fillRect(x+C/2-1,y,2,60);                         // centre mullion
   }
   if(!lit){g.fillStyle='#5c4833';for(let bx=0;bx<4;bx++)g.fillRect(bx*C,0,3,S);}         // bronze mullions
   else{g.fillStyle='#000';for(let bx=0;bx<4;bx++)g.fillRect(bx*C,0,4,S);for(let fy=0;fy<4;fy++)g.fillRect(0,fy*C+60,S,4);}
