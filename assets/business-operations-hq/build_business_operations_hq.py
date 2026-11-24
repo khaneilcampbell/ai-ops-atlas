@@ -273,7 +273,7 @@ for sx in (-1, 1):
     box(H, "green", cx - .3, cx + .3, RY0 + .12, RY0 + .4, zr, zr + .14)
     box(H, "green", sx * PW / 2 - sx * .22 - .14, sx * PW / 2 - sx * .22 + .14, RY0 + .5, PB - .5, zr, zr + .14)
     tree(H, sx * (PW / 2 - .5), 3.6, zr, .8, "leaf"); tree(H, sx * (PW / 2 - .5), 4.9, zr, .85)
-    tree(H, cx, RY0 + .9, zr, .8); tree(H, cx - sx * .3, .9, zr, .75, "leaf"); tree(H, sx * (PW / 2 - .5), 2.0, zr, .8)
+    tree(H, cx, RY0 + .9, zr, .8); tree(H, cx - sx * .3, -.1, zr, .75, "leaf"); tree(H, sx * (PW / 2 - .5), 2.4, zr, .8)
     box(H, "atrium", x0 + .3, x1 - .3, RY0 - .02, RY0 + .01, zr, zr + .22)
 
 # Tower: emerald curtain wall with rounded corners (the window grid and white slab lines are the curtain tile),
@@ -618,8 +618,7 @@ box(H, "concrete", wl1, wl1 + .06, -6.1, bl0, 0, .05)                           
 box(H, "concrete", wl1, yx0, bl0 - .06, bl0, 0, .05)
 # Between the deeper podium and the back road: a clipped hedge, and pines on the rail side of the road.
 hedge(H, -10.4, 4.9, PB + .12, PB + .26, .18)                                            # behind the HQ and its west wing
-for x in (-1.6, 3.6):
-    pine(H, x, bl1 + .3, .8)
+# (The two pines by the rail behind the HQ went to fit the wing link and door in the GLB budget.)
 # Investment Operations wing (Khaneil 2026-11-24: the Investment Operations Center's tower comes off the map and its
 # module moves into the HQ). Four storeys on the HQ's west side where the tower and the old west road stood: rounded
 # green glass like the podium, a white roof band, gold fins on the front, a gold entrance canopy onto a garden court,
@@ -652,6 +651,14 @@ box(H, "stone", WX[0], WX[1], -6.7, WX[2], 0, .03)
 box(H, "green", -10.3, -8.6, -6.4, -3.4, .03, .07)
 for y in (-5.5, -4.2):
     tree(H, -9.45, y, .07, .85, "jacaranda")
+# Connection (Khaneil 2026-11-24: "the left side of the building needs connection for agents"): a walk-in doorway in
+# the wing's front under its canopy (same size as the atrium door, BOH_ENTRANCE.wing), and a glazed link across the
+# podium roof between the wing and the tower for wing floors 3 to 7 (interior SHAPE.wingLink).
+WING_DOOR_X = -7.6
+box(H, "frame", WING_DOOR_X - DOOR_W / 2, WING_DOOR_X + DOOR_W / 2, WX[2] - .04, WX[2] + .01, 0, DOOR_H)
+WING_LINK = (-4.6, -3.6, 0.3, 1.5)
+box(H, "clear", WING_LINK[0], WING_LINK[1], WING_LINK[2], WING_LINK[3], PH + .12, zw + WUH)
+box(H, "stone", WING_LINK[0] - .02, WING_LINK[1], WING_LINK[2] - .04, WING_LINK[3] + .04, zw + WUH, zw + WUH + .1)
 cyl(H, "stone", -6.4, -4.6, .03, .12, .6, 12)
 cyl(H, "water", -6.4, -4.6, .03, .14, .5, 12)
 

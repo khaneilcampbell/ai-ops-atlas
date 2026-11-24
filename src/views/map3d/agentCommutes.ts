@@ -4,7 +4,7 @@ import { along, commuterRoute, type CommuterRoute } from "./railCommuters";
 import { ENTRANCE, type Pt3 } from "./roads";
 import type { Scene3D } from "./scene";
 import { buildStreetGraph, nearestStreet, streetLines, streetRoute, type StreetGraph } from "./streetGraph";
-import { BOH_ID, BOH_NAME, businessHqApproach } from "./businessHqPlan";
+import { BOH_ID, BOH_NAME, BOH_WING_ROOMS, businessHqApproach } from "./businessHqPlan";
 
 /**
  * Each AI agent's simulated workday on the map: it leaves its Circa apartment, walks the city's
@@ -60,7 +60,9 @@ function workEntrance(scene: Scene3D, job: AgentJob): Pt3[] | undefined {
     return t && [[t.x, 0, t.z + t.size / 2 + ENTRANCE / 2]];
   }
   // Business Operations HQ: up the forecourt and in through its walk-in doorway (businessHqPlan BOH_ENTRANCE).
-  if (scene.businessHq && (job.work.building === BOH_NAME || job.work.building === BOH_ID)) return businessHqApproach(scene.businessHq);
+  // A desk in the Investment Operations wing: in through the wing's own door on the garden court.
+  if (scene.businessHq && (job.work.building === BOH_NAME || job.work.building === BOH_ID))
+    return businessHqApproach(scene.businessHq, BOH_WING_ROOMS.some((r) => job.work.label.includes(r)) ? "wing" : "main");
   // Other workplace buildings (the Marketplace, the Agency) have no walk-up door on the map yet.
   return undefined;
 }

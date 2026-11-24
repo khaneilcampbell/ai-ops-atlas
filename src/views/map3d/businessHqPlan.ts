@@ -76,12 +76,17 @@ export const BOH_GROUNDS={
 export const BOH_ENTRANCE={
  door:{w:.6,h:.62},
  approach:[[-4.65,-7.2],[-4.65,-3.4],[0,-3.4],[0,-3.1],[0,-2.75]],
+ /** The Investment Operations wing's own door (Nov 24), under its canopy onto the garden court: from the same street
+  * point, along the court's south edge (clear of the fountain and the lawn), and up to the door. */
+ wing:{x:-7.6,approach:[[-4.65,-7.2],[-4.65,-6.2],[-7.6,-6.2],[-7.6,-2.75],[-7.6,-2.5]]},
 } as const;
 
 /** The approach as map points [x, y, z] at ground level, street first. */
-export function businessHqApproach(p:BusinessHqPlan):[number,number,number][]{
- return BOH_ENTRANCE.approach.map(([x,y])=>[p.x+x,0,p.z-y]);
+export function businessHqApproach(p:BusinessHqPlan,door:'main'|'wing'='main'):[number,number,number][]{
+ return (door==='wing'?BOH_ENTRANCE.wing.approach:BOH_ENTRANCE.approach).map(([x,y])=>[p.x+x,0,p.z-y]);
 }
+/** Rooms of the Investment Operations wing (the interior's wing floors): agents placed in one walk in at the wing door. */
+export const BOH_WING_ROOMS=['Investment Operations','Portfolio and holdings','Trade journal and reporting','Risk limits','Investment research'] as const;
 
 /** The ground floor, after the architectural concept diagram (Khaneil, 2026-11-24). */
 export const BOH_GROUND_FLOOR=[

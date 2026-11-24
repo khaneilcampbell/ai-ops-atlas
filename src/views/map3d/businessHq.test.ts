@@ -93,7 +93,7 @@ describe("Business Operations HQ in the Financial District corner", () => {
     const glb = readFileSync("public/models/map/business-operations-hq.glb");
     const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as { meshes: { name: string }[] };
     const names = json.meshes.map((m) => m.name);
-    for (const n of ["hq_concrete", "hq_white", "annex_asphalt", "annex_white", "annex_tire", "annex_shrub", "hq_pine"]) expect(names, n).toContain(n);
+    for (const n of ["hq_concrete", "hq_white", "annex_asphalt", "annex_white", "annex_tire", "annex_shrub", "annex_pine"]) expect(names, n).toContain(n);
   });
 
   it("gives only the curtain wall window UVs, embeds no images (the site's CSP would block them) and opens the atrium", () => {

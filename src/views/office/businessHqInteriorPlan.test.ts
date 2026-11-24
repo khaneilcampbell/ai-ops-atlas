@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { BOH_FLOORS, BOH_GROUND_FLOOR, BOH_MODEL } from "../map3d/businessHqPlan";
-import { DOOR, K, LIFT, SHAPE, hqLevel, hqSeats } from "./businessHqInteriorPlan";
+import { BOH_ENTRANCE, BOH_FLOORS, BOH_GROUND_FLOOR, BOH_MODEL } from "../map3d/businessHqPlan";
+import { DOOR, K, LIFT, SHAPE, WING_DOOR, hqLevel, hqSeats } from "./businessHqInteriorPlan";
 
 const levels = [0, 1, 2, 3, 4].map(hqLevel);
 const inRect = (x: number, z: number, [x0, x1, y0, y1]: readonly number[], pad = 0) => x >= x0 * K - pad && x <= x1 * K + pad && -z >= y0 * K - pad && -z <= y1 * K + pad;
@@ -24,7 +24,9 @@ describe("Business Operations HQ interior", () => {
   });
 
   it("steps like the building: podium with wings, then the rear block, then two narrowing tower tiers", () => {
-    const span = (l: number) => { const xs = levels[l].glass.map((g) => Math.abs(g.p[0]) + g.s[0] / 2).filter((x) => x < 15); return Math.max(...xs); };
+    // (The glazed link to the Investment Operations wing crosses the podium roof; it is not part of the tower's steps.)
+    const link = (x: number) => x > SHAPE.wingLink[0] * K - 0.01 && x < SHAPE.wingLink[1] * K + 0.01;
+    const span = (l: number) => { const xs = levels[l].glass.filter((g) => !link(g.p[0])).map((g) => Math.abs(g.p[0]) + g.s[0] / 2).filter((x) => x < 15); return Math.max(...xs); };
     expect(span(0)).toBeCloseTo(4.8 * K, 1);
     expect(span(3)).toBeLessThan(span(2));
     expect(span(4)).toBeLessThan(span(3));
@@ -115,5 +117,42 @@ describe("the lobby entrance", () => {
       const standing = it.p[1] + it.s[1] / 2 > 0.1 && it.p[1] - it.s[1] / 2 < 2.0;
       expect(inLane && standing, `blocks the way in at ${it.p.map((v) => v.toFixed(1))}`).toBe(false);
     }
+  });
+});
+
+describe("the connection to the Investment Operations wing", () => {
+  const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
+  // A wall piece at x (interior units) standing across [y0, y1] (model space) on a level.
+  const wallAcross = (l: number, x: number, y0: number, y1: number) => levels[l].glass.some((g) =>
+    Math.abs(g.p[0] - x * K) < 0.1 && g.s[0] < 0.2 && -g.p[2] + g.s[2] / 2 > y0 * K + 0.05 && -g.p[2] - g.s[2] / 2 < y1 * K - 0.05);
+  it("is open between the wing and the HQ on every floor: no glass where the wing meets the podium, a glazed link to the tower above", () => {
+    for (const l of [0, 1, 2]) expect(wallAcross(l, SHAPE.rear[0], SHAPE.rear[2], SHAPE.westWing[3]), `podium wall, level ${l}`).toBe(false);
+    expect(wallAcross(3, SHAPE.tier1[0], SHAPE.wingLink[2], SHAPE.wingLink[3]), "tower lower tier").toBe(false);
+    expect(wallAcross(4, SHAPE.tier2[0], SHAPE.wingLink[2], SHAPE.wingLink[3]), "tower upper tier").toBe(false);
+    // The rest of those walls are still there, and the link is the exterior's.
+    expect(wallAcross(3, SHAPE.tier1[0], 2, 4)).toBe(true);
+    expect(script).toContain(`WING_LINK = (${SHAPE.wingLink.join(", ")})`);
+    for (const l of [3, 4]) expect(levels[l].labels.map((b) => b.name), `level ${l}`).toContain("Wing link");
+  });
+  it("has nothing standing in the link or in front of the wing's own door", () => {
+    const blocked = (l: number, [x0, x1, y0, y1]: readonly number[]) => levels[l].solid.some((it) => {
+      const standing = it.p[1] + it.s[1] / 2 > 0.1 && it.p[1] - it.s[1] / 2 < 2.0;
+      const across = Math.abs(it.p[0] - (x0 + x1) / 2 * K) < (x1 - x0) * K / 2 + it.s[0] / 2 && Math.abs(-it.p[2] - (y0 + y1) / 2 * K) < (y1 - y0) * K / 2 + it.s[2] / 2;
+      return standing && across && it.s[0] > 0.12 && it.s[2] > 0.12;   // posts and mullions on the edges aside
+    });
+    const [x0, , y0, y1] = SHAPE.wingLink, mid = (y0 + y1) / 2;
+    expect(blocked(3, [x0, SHAPE.tier1[0] + 0.6, mid - 0.2, mid + 0.2])).toBe(false);
+    expect(blocked(4, [x0, SHAPE.tier2[0] + 0.6, mid - 0.2, mid + 0.2])).toBe(false);
+    const d = WING_DOOR.x, w = SHAPE.westWing;
+    expect(blocked(0, [d - 0.18, d + 0.18, w[2] + 0.05, w[2] + 0.6])).toBe(false);
+  });
+  it("puts the wing's door where the exterior and the agents' walk have it", () => {
+    expect(script).toContain(`WING_DOOR_X = ${WING_DOOR.x}`);
+    expect(BOH_ENTRANCE.wing.x).toBe(WING_DOOR.x);
+    const end = BOH_ENTRANCE.wing.approach.at(-1)!;
+    expect(end[0]).toBe(WING_DOOR.x);
+    expect(end[1]).toBeLessThan(SHAPE.westWing[2]);
+    expect(SHAPE.westWing[2] - end[1]).toBeLessThan(0.2);
+    expect(BOH_ENTRANCE.wing.approach[0]).toEqual(BOH_ENTRANCE.approach[0]);   // from the same street point
   });
 });
