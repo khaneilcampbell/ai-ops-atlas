@@ -81,9 +81,17 @@ function meeting(cx:number,cz:number,out:{solid:Item[]}){
  for(const dx of [-1.1,0,1.1])for(const s of [-1,1])out.solid.push(at(cx+dx,.45,cz+s*.95,.5,.1,.5,C.chair),at(cx+dx,.75,cz+s*1.2,.5,.6,.08,C.chair));
 }
 function planter(x:number,z:number,y:number,out:{solid:Item[];plants:Plant[]},c=C.green,r=.5){out.solid.push(at(x,y+.3,z,.8,.6,.8,C.planter));out.plants.push({x,z,y:y+1.05,r,c});}
+/**
+ * Getting between floors, on every level: the stair core west of the atrium (stone, with a door onto the floor and
+ * a stair flight inside), and the lift in the east core, drawn by BusinessHqInterior with Atlas's shared lift
+ * (BuildingCirculation ElevatorLanding and MovingLift) at LIFT: its landing on each floor, the car in the shaft.
+ */
+export const LIFT={x:ix(2.2)-8.5,z:iz(-1.1)} as const;   // the shared lift's landing sits 8.5 along x from its origin
 function cores(level:number,out:{solid:Item[];labels:Label[]}){
- for(const r of SHAPE.cores){out.solid.push(over(r,0,WALL,C.stone));const inner=r[0]<0?r[1]:r[0];out.solid.push(at(ix(inner)+(r[0]<0?.03:-.03),1.1,iz((r[2]+r[3])/2),.06,2.2,1.3,C.dark));}
- if(level>=0)out.labels.push({name:"Lifts and stairs",sub:"Cores either side of the atrium",p:[ix(2.2),2.6,iz(-1.1)]});
+ const r=SHAPE.cores[0],cz=iz((r[2]+r[3])/2);
+ out.solid.push(over(r,0,WALL,C.stone),at(ix(r[1])+.03,1.1,cz,.06,2.2,1.3,C.dark));          // stair core and its door
+ for(let k=0;k<5;k++)out.solid.push(at(ix(r[0])+.6+k*.3,.2+k*.4,cz,.3,.08,1.2,"#cfc6b2"));    // stair flight seen past the door
+ out.labels.push({name:level===0?"Stairs · G":`Stairs · Floor ${level}`,sub:"Every floor, west of the atrium",p:[ix(-2.2),2.6,cz]});
 }
 /** The atrium's front on levels 0 to 3: see-through glass between the two stone pylons, with the gold fins. */
 function atriumFront(out:{solid:Item[];glass:Item[]}){
@@ -182,7 +190,7 @@ export function hqLevel(level:number):HqLevel{
   for(const x of [-2.6,-1.3,0,1.3,2.6])out.solid.push(at(ix(x),1.0,iz(4.2),1.8,2.0,.5,C.oak));     // compliance archive shelving
   out.labels.push({name:"Compliance archive",sub:"Policies and audit records",p:[0,2.4,iz(3.6)]});
   deskRows([-3.6,-1.5,-2.8,-1.7],3,"Governance & Compliance",out,1);deskRows([1.5,3.6,-2.8,-1.7],3,"Governance & Compliance",out,1);
-  overlook(out);
+  overlook(out);cores(3,out);
   // The podium's roof round the tower: planted terrace.
   for(const r of [[-4.8,-3.6,-1.7,5.6],[3.6,4.8,-1.7,5.6],[-3.6,3.6,4.6,5.6]] as R[])out.solid.push(over(r,-.3,0,C.paving));
   for(const s of [-1,1])for(const y of [-1.0,.6,2.2,3.8])planter(ix(s*4.2),iz(y),0,out);
@@ -195,6 +203,7 @@ export function hqLevel(level:number):HqLevel{
  }else{
   title="Floor 4 · Executive floor";
   for(const r of aroundAtrium(SHAPE.tier2))slab(r);add(shell(SHAPE.tier2));
+  cores(4,out);
   meeting(0,iz(1.3),out);deskRows([-3.15,-.6,-.6,.9],4,"Executive offices",out,1);deskRows([.6,3.15,-.6,.9],4,"Executive offices",out,1);
   deskRows([-3.15,-1.5,-2.8,-1.7],4,"Executive offices",out,1);deskRows([1.5,3.15,-2.8,-1.7],4,"Executive offices",out,1);
   overlook(out);

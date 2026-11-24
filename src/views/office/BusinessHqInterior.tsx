@@ -16,7 +16,8 @@ import FloorLabel from "./FloorLabel";
 import {Person,SeatedPerson} from "./InteriorPrimitives";
 import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
 import {leaveBuilding} from "./store";
-import {K,LEVEL,SHAPE,hqLevel,type Item,type Plant} from "./businessHqInteriorPlan";
+import {K,LEVEL,LIFT,SHAPE,hqLevel,type Item,type Plant} from "./businessHqInteriorPlan";
+import {ElevatorLanding,MovingLift,type LiftFinish} from "./BuildingCirculation";
 import "../../styles/skyline.css";
 
 /** Every box of a level in one instanced mesh, coloured per piece (the Agency and Stadium interiors' pattern). */
@@ -57,6 +58,8 @@ function Camera({all}:{all:boolean}){
  return <OrbitControls ref={controls} makeDefault minDistance={10} maxDistance={90} maxPolarAngle={Math.PI/2.25}/>;
 }
 
+/** The HQ's lift in its own finish: warm stone pad and sides, emerald back wall, bronze doors, gold trim and button. */
+const HQ_LIFT:LiftFinish={pad:"#ece2cd",back:"#1f5c4c",sides:"#ece2cd",trim:"#c9a45a",doors:"#5c4833",button:"#c9a45a",car:"#e9dfc6",carWall:"#1f5c4c"};
 const RING_Z=-(SHAPE.atrium[2]+SHAPE.atrium[3])/2*K;
 const COLORS=["#806c9e","#496e84","#b58b49","#5a8067","#8a5a4a","#4f6f8f"];
 
@@ -93,6 +96,8 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
    {shown.map(l=><group key={l.level} position={[0,all?l.level*LEVEL:0,0]}>
     <pointLight position={[0,2.9,0]} color="#ffe2a4" intensity={isNight?36:6} distance={22} decay={2}/>
     <Boxes items={l.solid}/><Boxes items={l.glass} glass/><Plants plants={l.plants}/>
+    {/* The lift: a landing with doors, call button and floor sign on every level (doors open as the car arrives). */}
+    <group position={[LIFT.x,0,LIFT.z]}><ElevatorLanding level={l.level} reduced={reduced} labels={!all} lobbyWalk={false} visitor={false} finish={HQ_LIFT} top={4} name={l.level===0?"G · Lobby":`Floor ${l.level}`}/></group>
     <FloorLabel level={l.level} width={SHAPE.rear[1]*2*K} depth={(SHAPE.rear[3]-SHAPE.wings[0][2])*K} name={l.level===0?"Lobby":`Floor ${l.level}`}/>
     {l.visitors.map(([x,z],i)=><Person key={i} x={x} z={z} color="#5e796a"/>)}
     {seated.filter(s=>s.seat.level===l.level).map(s=><group key={s.agent.id} onClick={e=>{e.stopPropagation();setPicked(`${s.agent.name} · ${s.seat.room}, ${l.level===0?"Lobby":`Floor ${l.level}`}`);}}><SeatedPerson x={s.seat.x} z={s.seat.z} color={s.color}/></group>)}
@@ -101,6 +106,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
    {/* The gold rings hang in the open atrium; the rooflight closes it at the top. */}
    {(all||floor===0)&&[0,Math.PI/2].map(r=><mesh key={r} position={[0,1.05,4.85*K]} rotation={[0,r,0]}><torusGeometry args={[.75,.08,8,32]}/><meshStandardMaterial color="#c9a45a" metalness={.4} roughness={.35}/></mesh>)}
    {(all?[1.6,2.9]:floor===0?[.8]:[]).map(h=><mesh key={h} position={[0,h*LEVEL,RING_Z]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[1.7,.08,8,40]}/><meshStandardMaterial color="#c9a45a" metalness={.4} roughness={.35}/></mesh>)}
+   {all&&<group position={[LIFT.x,0,LIFT.z]}><MovingLift reduced={reduced} finish={HQ_LIFT} top={4}/></group>}
    {all&&<mesh position={[0,5*LEVEL-.6,RING_Z]}><boxGeometry args={[(SHAPE.atrium[1]-SHAPE.atrium[0])*K,.06,(SHAPE.atrium[3]-SHAPE.atrium[2])*K]}/><meshStandardMaterial color="#7fc4ac" transparent opacity={.3} depthWrite={false}/></mesh>}
   </Canvas>
   <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${BOH_NAME} and return to city`}>← Exit building</button><div><small>{BOH_NAME.toUpperCase()} · BUSINESS OPERATIONS · PLANNED</small><h2>{title}</h2></div></header>

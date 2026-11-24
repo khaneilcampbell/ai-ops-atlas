@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { BOH_FLOORS, BOH_GROUND_FLOOR, BOH_MODEL } from "../map3d/businessHqPlan";
-import { K, SHAPE, hqLevel, hqSeats } from "./businessHqInteriorPlan";
+import { K, LIFT, SHAPE, hqLevel, hqSeats } from "./businessHqInteriorPlan";
 
 const levels = [0, 1, 2, 3, 4].map(hqLevel);
 const inRect = (x: number, z: number, [x0, x1, y0, y1]: readonly number[], pad = 0) => x >= x0 * K - pad && x <= x1 * K + pad && -z >= y0 * K - pad && -z <= y1 * K + pad;
@@ -31,11 +31,24 @@ describe("Business Operations HQ interior", () => {
 
   it("lays the lobby out as the concept diagram's ground floor plan, and names floors as the panel does", () => {
     const names = levels[0].labels.map((b) => b.name.toLowerCase()).join(" | ");
-    for (const z of BOH_GROUND_FLOOR) expect(names, z.zone).toContain(z.zone.split(" ")[0].toLowerCase());
+    // The lift's own landing (BuildingCirculation) carries its sign; the plan labels the stair core beside it.
+    for (const z of BOH_GROUND_FLOOR) expect(names, z.zone).toContain(/^lift/i.test(z.zone) ? "stairs" : z.zone.split(" ")[0].toLowerCase());
     for (const f of BOH_FLOORS.filter((f) => /^\d$/.test(f.floor))) expect(levels[Number(f.floor)].title, f.floor).toContain(f.label);
   });
 
   it("has desks on every working floor for agents to sit at", () => {
     for (const l of [0, 1, 2, 3, 4]) expect(hqSeats().filter((s) => s.level === l).length, `floor ${l}`).toBeGreaterThan(1);
+  });
+});
+
+describe("getting between floors", () => {
+  it("has the stair core on every floor, and the lift landing inside the building on every floor", () => {
+    for (const l of levels) {
+      expect(l.labels.some((b) => b.name.startsWith("Stairs")), `floor ${l.level}`).toBe(true);
+      // The shared lift's landing box is 8.5 along x from its origin, about 2.4 across and 2.5 deep.
+      const x = LIFT.x + 8.5, z = LIFT.z, rect = l.level >= 3 ? (l.level === 4 ? SHAPE.tier2 : SHAPE.tier1) : SHAPE.rear;
+      expect(inRect(x, z, rect, -1.2), `lift on floor ${l.level}`).toBe(true);
+      expect(inRect(x, z, SHAPE.atrium, 1.2), `lift clear of the atrium on floor ${l.level}`).toBe(false);
+    }
   });
 });
