@@ -31,8 +31,10 @@ export const SHAPE={
  tier1:[-3.6,3.6,-2.9,4.6],
  tier2:[-2.8,2.8,-2.55,3.8],                                // set in .8 at the sides and back, .35 at the front (S2, S2F)
  annex:[8.0,11.4,-2.8,0.4],
- // The Investment Operations wing, four storeys on the west side (build script WX; BOH_MODEL.westWing).
+ // The Investment Operations wing's lower block, four storeys on the west side (build script WX; BOH_MODEL.westWing).
  westWing:[-10.6,-4.6,-2.4,4.6],
+ // Its set-back upper block, four more storeys (build script WU; BOH_MODEL.westWingUpper), Nov 24: "make this side taller".
+ westWingUpper:[-10.0,-4.6,-1.8,4.2],
  bridge:[4.8,8.0,-1.6,-0.8],
  cores:[[-2.7,-1.7,-1.7,-0.5],[1.7,2.7,-1.7,-0.5]],
 } as const;
@@ -98,12 +100,23 @@ function cores(level:number,out:{solid:Item[];labels:Label[]}){
 /**
  * The Investment Operations wing on one level: its glass shell and a room per agent of the module it took over
  * from the Investment Operations Center (investment-operations, trade-journal, trading-reporting,
- * trading-risk-limits; read-only holdings, no trading). Level 4 is its roof terrace.
+ * trading-risk-limits; read-only holdings, no trading). Levels 0 to 3 are its lower block; level 4 is its set-back
+ * upper block (wing floors 4 to 7) over a planted terrace, level 5 its green roof.
  */
 function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];seats:Seat[];plants:Plant[];visitors:[number,number][]}){
  const w=SHAPE.westWing,add=(s:{glass:Item[];solid:Item[]})=>{out.glass.push(...s.glass);out.solid.push(...s.solid);};
- if(level===4){out.solid.push(over(w,-.3,0,C.paving));for(const [x,y] of [[-9.6,-1.3],[-7.4,-1.3],[-9.6,1.6],[-9.6,3.8],[-6.4,3.8]] as [number,number][])planter(ix(x),iz(y),0,out,x>-8&&y<0?C.purple:C.green,.55);
-  out.labels.push({name:"Wing roof terrace",sub:"Above the Investment Operations wing",p:[ix(-7.6),2.2,iz(1.2)]});return;}
+ const u=SHAPE.westWingUpper;
+ if(level===5){                                                                            // the upper block's green roof
+  out.solid.push(over(u,-.3,0,C.paving),over([u[0]+.35,u[1]-.3,u[2]+.35,u[3]-.35],0,.06,C.green));
+  for(const [x,y] of [[-9.3,-1.0],[-7.0,2.4]] as [number,number][])planter(ix(x),iz(y),0,out,C.green,.55);
+  out.labels.push({name:"Wing roof garden",sub:"On top of the Investment Operations wing",p:[ix(-7.6),2.2,iz(1.2)]});return;}
+ if(level===4){                                                                            // floors 4 to 7: the set-back upper block
+  out.solid.push(over(u,-.3,0,C.slab),over(u,0,.02,"#e9e1cf",.05));add(shell(u,["e"]));
+  for(const r of [[w[0],w[1],w[2],u[2]],[w[0],u[0],u[2],w[3]],[u[0],w[1],u[3],w[3]]] as R[])out.solid.push(over(r,-.3,0,C.paving));  // the terrace round it
+  for(const [x,y] of [[-9.6,-2.25],[-7.4,-2.25],[-5.6,-2.25],[-10.45,1.0],[-10.45,3.4]] as [number,number][])planter(ix(x),iz(y),0,out,x>-8&&y<-2?C.purple:C.green,.45);
+  deskRows([-9.9,-4.8,-.8,3.6],4,"Investment research",out,3);
+  out.labels.push({name:"Investment research",sub:"Wing floors 4 to 7 · set back over a planted terrace",p:[ix(-7.6),2.6,iz(1.6)]},{name:"Wing terrace",sub:"On the lower block's roof",p:[ix(-7.6),1.6,iz(-2.15)]});
+  return;}
  out.solid.push(over(w,-.3,0,C.slab),over(w,0,.02,level===0?C.marble:"#e9e1cf",.05));add(shell(w,["e"]));
  const room=[["Investment Operations","Holdings and balances, read only"],["Portfolio and holdings","Positions and statement summaries"],["Trade journal and reporting","Agent trade records and reports"],["Risk limits","Limits review and committee room"]][level];
  if(level===3){meeting(ix(-7.6),iz(1.0),out);deskRows([-10.6,-4.6,2.6,4.4],3,room[0],out,1);}
@@ -276,7 +289,7 @@ export function hqLevel(level:number):HqLevel{
   out.labels.push({name:"Roof garden",sub:"Planters and trees on the top floor's roof",p:[ix(-1.6),2.6,iz(2.4)]},{name:"Gold pergola",sub:"Over a bench",p:[ix(-1.1),3.0,iz(.2)]},
    {name:"Plant room",sub:"Dark green, white frame",p:[ix(1.4),2.9,iz(1.9)]},{name:"Rooflight",sub:"Daylight down the atrium",p:[0,1.6,iz(-2.1)]});
  }
- if(level<=4)westWing(level,out);
+ westWing(level,out);
  return {level,title,...out};
 }
 

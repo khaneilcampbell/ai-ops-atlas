@@ -209,7 +209,7 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
 
   // Each agent's day, recomputed when its runs change or the clock ticks (useRoutineOps, every 20 s while visible).
   const envs = useMemo(() => new Map<string, RoutineEnv | null>(ids.map((id) => [id, routes ? routineEnv(routes, id) : null])), [ids, routes]);
-  // Daily self-reports at the Data Intelligence Center: walked only while the report workflow is published in n8n.
+  // Daily self-reports at Business Operations HQ (it houses the Data Intelligence Center module): walked only while the report workflow is published in n8n.
   const n8n = useN8nRuns();
   const reportPlace = routes?.places.report;
   const reporting = !!reportPlace && reportsLive(SELF_REPORTS, n8n.value?.state === "ok" ? n8n.value.workflows : null);

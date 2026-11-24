@@ -20,10 +20,10 @@ type R = { x: number; z: number; w: number; d: number };
 const overlaps = (a: R, b: R) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2;
 
 describe("Business Operations HQ in the Financial District corner", () => {
-  it("clears exactly the Budget & Forecasting, Governance & Compliance, Investment Operations and Security & Infrastructure Showroom models", () => {
-    expect(CLEARED_FOR_BOH).toEqual([financialKey("budget"), financialKey("records"), DEALERSHIP_KEY, financialKey("investments")]);
+  it("clears exactly the Budget & Forecasting, Governance & Compliance, Investment Operations, Data Intelligence, Financial Operations and Security & Infrastructure Showroom models", () => {
+    expect(CLEARED_FOR_BOH).toEqual([financialKey("budget"), financialKey("records"), DEALERSHIP_KEY, financialKey("investments"), financialKey("residence"), financialKey("banks")]);
     const before = planned.financial!.buildings.map((b) => b.id), after = drawn.financial!.buildings.map((b) => b.id);
-    expect(before.filter((id) => !after.includes(id)).sort()).toEqual(["budget", "investments", "records"]);
+    expect(before.filter((id) => !after.includes(id)).sort()).toEqual(["banks", "budget", "investments", "records", "residence"]);
     expect(drawn.dealership).toBeUndefined();
     // Airport, Team Residence Towers and every other building stay drawn.
     expect(after).toContain("circa");

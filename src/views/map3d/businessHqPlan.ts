@@ -25,7 +25,11 @@ export const SUPPLIER_HUB_NAME='Vendor & Supplier Hub';
 export const CLEARED_FOR_BOH:readonly string[]=[financialKey('budget'),financialKey('records'),DEALERSHIP_KEY,
  // Nov 24 (Khaneil): the Investment Operations Center's tower too; its module, agents and data move into the HQ's new
  // west wing (BOH_MODEL.westWing), which stands on its ground.
- financialKey('investments')];
+ financialKey('investments'),
+ // Nov 24 (Khaneil: "remove data intelligence and financial tower building"): the Data Intelligence Center and the
+ // Financial Operations Tower come off the map too. Their modules were already housed in the HQ (workspace.yaml
+ // `merged`); their records, agents and ids are unchanged, and the agents' daily self-report walk now goes to the HQ.
+ financialKey('residence'),financialKey('banks')];
 
 /** Model dimensions in map units (build_business_operations_hq.py). */
 export const BOH_MODEL={
@@ -38,6 +42,8 @@ export const BOH_MODEL={
  walkway:{y:.7,h:.72},
  /** The Investment Operations wing on the HQ's west side, model space [x0, x1, y0, y1] and height (build script WX, WH). */
  westWing:{x0:-10.6,x1:-4.6,y0:-2.4,y1:4.6,h:2.8},
+ /** The wing's set-back upper block (Khaneil 2026-11-24: "make this side of the building taller"): four more storeys. */
+ westWingUpper:{x0:-10.0,x1:-4.6,y0:-1.8,y1:4.2,h:2.8+.12+2.8},
 } as const;
 
 /**
@@ -86,7 +92,7 @@ export const BOH_GROUND_FLOOR=[
  {zone:'Finance and forecasting suite',where:'Rear west'},
  {zone:'Governance and compliance suite',where:'Rear east'},
  {zone:'Lift and stair cores',where:'Either side of the atrium'},
- {zone:'Investment Operations wing',where:'West, four storeys, with its own garden court'},
+ {zone:'Investment Operations wing',where:'West, eight storeys (four, then four set back over a planted terrace), with its own garden court'},
 ] as const;
 /** The Vendor & Supplier Hub's floor, reached by the covered bridge. */
 export const SUPPLIER_HUB_ROOMS=['Receiving','Storage','Work area'] as const;
@@ -95,7 +101,7 @@ export const SUPPLIER_HUB_ROOMS=['Receiving','Storage','Work area'] as const;
 export const BOH_GROUNDS_INFO=[
  {label:'Parking garage',summary:'Three open decks and a roof deck north of the walkway, with planted screens, a stair and lift core and a gold P sign over the entrance.'},
  {label:'Loading yard',summary:'Behind the Vendor & Supplier Hub: two dock doors under a roofed loading shed, with two box trucks backed in.'},
- {label:'Investment Operations wing',summary:'Four storeys on the west side, where the Investment Operations Center stood: rounded green glass, gold fins and canopy, a planted roof terrace and a garden court with a fountain.'},
+ {label:'Investment Operations wing',summary:'Eight storeys on the west side, where the Investment Operations Center stood: a four-storey block of rounded green glass with bronze fins and a gold canopy, then four more storeys set back over a planted terrace, a green roof with trees, and a garden court with a fountain.'},
  {label:'Service roads',summary:'The east lane continues the street past the plaza and up the annex\'s east side to the loading yard; the west road runs up the HQ\'s west side and along the strip by the rail into the loading yard, closing the loop.'},
  {label:'Rear roof garden',summary:'On the deeper podium behind the tower: trees, planters and a gold pergola over a bench.'},
  {label:'Gardens',summary:'A grove, flowering shrubs and a hedge by the annex, street trees along the front, and pines and a hedge behind the tower.'},

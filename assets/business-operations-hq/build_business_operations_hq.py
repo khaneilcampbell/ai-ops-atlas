@@ -631,12 +631,22 @@ for x in (-9.6, -8.6, -6.6, -5.6):
     box(H, "bronze", x - .03, x + .03, WX[2] - .02, WX[2] + .05, .08, WH)
 box(H, "gold", -8.25, -6.95, WX[2] - .55, WX[2], 1.25, 1.31)                               # entrance canopy
 box(H, "stone", -8.25, -6.95, WX[2] - .57, WX[2] - .5, 1.18, 1.36)
-zw = WH + .12                                                                               # roof terrace
-box(H, "green", WX[0] + .45, WX[1] - .3, WX[2] + .5, WX[3] - .35, zw - .01, zw + .03)              # planted green roof
-box(H, "green", WX[0] + .25, WX[1] - .25, WX[2] + .15, WX[2] + .35, zw, zw + .14)
-box(H, "green", WX[0] + .15, WX[0] + .35, WX[2] + .5, WX[3] - .3, zw, zw + .14)
-for x, y in ((-9.6, -1.3), (-7.4, -1.3), (-9.6, 1.6), (-9.6, 3.8), (-6.4, 3.8)):
-    tree(H, x, y, zw, .85, "jacaranda" if x > -8 and y < 0 else "green")
+# Taller (Khaneil 2026-11-24: "make this side of the building taller to fit new design"): a set-back upper block of
+# four more storeys on the wing, stepped like the tower (concept: stepped wings, planted terraces), with a planted
+# terrace round it on the lower block's roof, bronze fins on its front and a green roof with trees on top.
+# Matches BOH_MODEL.westWingUpper and the interior's SHAPE.westWingUpper.
+zw = WH + .12                                                                               # lower roof: the terrace
+WU = (-10, -4.6, -1.8, 4.2); WUH = 4 * F                                                  # upper block footprint and height
+box(H, "green", WX[0] + .25, WX[1] - .25, WX[2] + .15, WX[2] + .35, zw, zw + .14)              # planters on the front edge
+box(H, "green", WX[0] + .15, WX[0] + .35, WX[2] + .5, WX[3] - .3, zw, zw + .14)                # and the west edge
+rbox(H, "curtain", WU[0] + .05, WU[1], WU[2] + .05, WU[3] - .05, zw, zw + WUH, .45)
+rbox(H, "stone", WU[0] - .04, WU[1], WU[2] - .04, WU[3] + .04, zw + WUH - .02, zw + WUH + .12, .5)
+for x in (-8.8, -6.4):                                                                      # bronze fins on the upper front
+    box(H, "bronze", x - .03, x + .03, WU[2] - .02, WU[2] + .05, zw + .05, zw + WUH)
+zu = zw + WUH + .12                                                                         # upper roof garden
+box(H, "green", WU[0] + .35, WU[1] - .3, WU[2] + .35, WU[3] - .35, zu - .01, zu + .03)
+for x, y in ((-9.3, -1.0), (-7.0, 2.4)):
+    tree(H, x, y, zu, .85, "jacaranda" if y > 0 and x > -8 else "green")
 # Garden court in front of the wing: paving, a lawn with two flowering trees and a small round fountain.
 box(H, "stone", WX[0], WX[1], -6.7, WX[2], 0, .03)
 box(H, "green", -10.3, -8.6, -6.4, -3.4, .03, .07)

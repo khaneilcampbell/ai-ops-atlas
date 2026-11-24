@@ -79,14 +79,27 @@ describe("the inside keeps step with the outside", () => {
 });
 
 describe("the Investment Operations wing", () => {
-  it("is the same wing inside as outside, with a room for the module on each of its four floors and its roof terrace", () => {
+  it("is the same wing inside as outside, with a room for the module on each floor of its lower block", () => {
     const w = BOH_MODEL.westWing;
     expect(SHAPE.westWing).toEqual([w.x0, w.x1, w.y0, w.y1]);
     expect(readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8")).toContain(`WX = (${w.x0}, ${w.x1}, ${w.y0}, ${w.y1}); WH = 4 * F`);
     const rooms = ["Investment Operations", "Portfolio and holdings", "Trade journal and reporting", "Risk limits"];
     rooms.forEach((r, l) => expect(hqLevel(l).labels.map((b) => b.name), `floor ${l}`).toContain(r));
-    expect(hqLevel(4).labels.map((b) => b.name)).toContain("Wing roof terrace");
+    expect(hqLevel(4).labels.map((b) => b.name)).toContain("Wing terrace");
     for (const l of [0, 1, 2, 3]) expect(hqSeats().some((s) => s.level === l && rooms.includes(s.room)), `desks in the wing on floor ${l}`).toBe(true);
+  });
+
+  it("is taller: a set-back upper block of four more storeys, the same inside as outside, with a green roof", () => {
+    const u = BOH_MODEL.westWingUpper, w = BOH_MODEL.westWing;
+    const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
+    expect(script).toContain(`WU = (${u.x0}, ${u.x1}, ${u.y0}, ${u.y1}); WUH = 4 * F`);
+    expect(SHAPE.westWingUpper).toEqual([u.x0, u.x1, u.y0, u.y1]);
+    expect(u.h).toBeCloseTo(w.h + 0.12 + 4 * 0.7, 6);
+    // Set back from the lower block on the front and the west, flush with the tower on the east.
+    expect(u.x0).toBeGreaterThan(w.x0); expect(u.y0).toBeGreaterThan(w.y0); expect(u.y1).toBeLessThan(w.y1); expect(u.x1).toBe(w.x1);
+    expect(hqLevel(4).labels.map((b) => b.name)).toContain("Investment research");
+    expect(hqSeats().some((s) => s.level === 4 && s.room === "Investment research")).toBe(true);
+    expect(hqLevel(5).labels.map((b) => b.name)).toContain("Wing roof garden");
   });
 });
 
