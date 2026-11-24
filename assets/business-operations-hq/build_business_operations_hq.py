@@ -304,12 +304,19 @@ for x in [-1.0, -.5, 0.0, .5, 1.0]:                                             
     box(H, "gold", x - .025, x + .025, AY0 - .06, AY0, DOOR_H + .04 if abs(x) < DOOR_W / 2 else 0, TOP)
 for sx in (-1, 1):
     box(H, "stone", sx * AX, sx * (AX + .5), AY0 - .12, AY1, 0, TOP + .9)
-box(H, "stone", -AX - .5, AX + .5, AY0 - .1, AY1 + .2, TOP, TOP + .84)            # crown
+# Crown (concept diagram, building section): a stone head with the emblem at the front, a stone rail at the back,
+# and a glazed rooflight between them over the atrium on slim bronze ribs, so daylight falls into the atrium.
+box(H, "stone", -AX - .5, AX + .5, AY0 - .1, AY0 + .4, TOP, TOP + .84)              # head
+box(H, "stone", -AX - .5, AX + .5, AY1 - .05, AY1 + .2, TOP, TOP + .84)             # back rail
+box(H, "clear", -AX, AX, AY0 + .4, AY1 - .05, TOP + .52, TOP + .55)                  # rooflight glass
+for x in (-.75, 0.0, .75):
+    box(H, "bronze", x - .025, x + .025, AY0 + .4, AY1 - .05, TOP + .5, TOP + .57)
+box(H, "bronze", -AX, AX, (AY0 + AY1) / 2 + .15 - .025, (AY0 + AY1) / 2 + .15 + .025, TOP + .5, TOP + .57)
 box(H, "gold", -.35, .35, AY0 - .16, AY0 - .1, TOP + .2, TOP + .7)                     # emblem
 box(H, "frame", -.22, .22, AY0 - .19, AY0 - .15, TOP + .32, TOP + .58)
 box(H, "glow", -AX - .5, AX + .5, AY0 - .115, AY0 - .1, TOP + .05, TOP + .12)          # lit crown band
-cyl(H, "gold", 0, (AY0 + AY1) / 2, TOP + .84, TOP + 1.9, .035, 6)                        # spire
-cyl(H, "gold", 0, (AY0 + AY1) / 2, TOP + .84, TOP + .98, .16, 8)
+cyl(H, "gold", 0, AY0 + .15, TOP + .84, TOP + 1.9, .035, 6)                              # spire on the head
+cyl(H, "gold", 0, AY0 + .15, TOP + .84, TOP + .98, .16, 8)
 # Hanging gold rings in the atrium void.
 for z in (3.0, 5.4):
     torus(H, "gold", 0, (AY0 + AY1) / 2, z, .7, .04)
@@ -404,6 +411,8 @@ G = BOH_GROUNDS = {
     "yard": (8.8, 12.45, 0.45, 5.3),
     "lane_x": (11.7, 12.45),             # north-south leg, east of the annex
     "lane_y": (-7.575, -6.825),          # east-west leg from x = 2.8, continuing the street connection (centre y = -7.2)
+    "lane_west": (-6.35, -5.5),          # service road up the west side (x0, x1), from the district street
+    "lane_back": (4.45, 5.3),            # and along the back of the plot (y0, y1) to the garage
 }
 
 VEHICLES = {"garageCars": 0, "boxTrucks": 0, "semis": 0}   # must match BOH_GROUNDS.vehicles in businessHqPlan.ts
@@ -552,17 +561,29 @@ for k in range(7):
     x = 3.6 + k * 1.2
     big_tree(H if x < 5 else A, x, -8.35, .85, "jacaranda" if k % 3 == 1 else "green" if k % 2 else "leaf")
     shrub(H if x < 5 else A, x + .65, -8.4, .9, k % 2 == 0)
-# Behind the tower: a hedge along the plot's back edge and a row of trees and shrubs.
-hedge(H, -4.7, 4.9, 4.95, 5.2, .18)
+# Service road (concept diagram, site plan): from the district street up the HQ's west side and along the back
+# of the plot to the garage's west entrance, completing the loop with the east lane. Asphalt, kerbs, dashes.
+wl0, wl1 = G["lane_west"]; bl0, bl1 = G["lane_back"]
+box(H, "asphalt", wl0, wl1, -6.85, bl1, 0, .028)
+box(H, "asphalt", wl1, 5.15, bl0, bl1, 0, .028)
+box(H, "concrete", wl1, wl1 + .06, -6.1, bl0, 0, .05)                                     # kerb on the HQ side
+box(H, "concrete", wl1, 5.15, bl0 - .06, bl0, 0, .05)
+for k in range(10):
+    y = -6.3 + k * 1.1
+    box(H, "paint", (wl0 + wl1) / 2 - .015, (wl0 + wl1) / 2 + .015, y, y + .45, .028, .032)
+for k in range(9):
+    x = -5.4 + k * 1.15
+    box(H, "paint", x, x + .45, (bl0 + bl1) / 2 - .015, (bl0 + bl1) / 2 + .015, .028, .032)
+box(H, "frame", gx0 - .03, gx0, bl0, gy1, .3, .34)                                       # garage west entrance header
+# Behind the tower, between the podium and the service road: a hedge along the road, trees and shrubs.
+hedge(H, -4.7, 4.9, bl0 - .2, bl0 - .08, .18)
 for x, kind in ((-4.0, "pine"), (-2.6, "tree"), (-1.2, "pine"), (1.6, "tree"), (3.0, "pine"), (4.3, "tree")):
-    if kind == "pine": pine(H, x, 4.3, .95)
-    else: big_tree(H, x, 4.25, .9, "leaf")
+    if kind == "pine": pine(H, x, 3.75, .95)
+    else: big_tree(H, x, 3.75, .9, "leaf")
 for x in (-3.3, -1.9, .9, 2.3, 3.7):
-    shrub(H, x, 3.7, 1.0, x > 0)
-# West side, toward the Investment Operations Center: a clipped hedge and two trees.
+    shrub(H, x, 3.75, 1.0, x > 0)
+# West side, between the podium and the service road: a clipped hedge.
 hedge(H, -5.45, -5.2, -1.7, 1.7, .15)
-for y in (-2.4, 2.4):
-    big_tree(H, -5.7, y, .8, "leaf")
 
 # ---- Join per building and material, export ------------------------------------------------
 for (b, m), objs in parts.items():

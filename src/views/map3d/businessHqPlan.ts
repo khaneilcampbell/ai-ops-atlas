@@ -44,6 +44,9 @@ export const BOH_GROUNDS={
  yard:[8.8,12.45,.45,5.3],
  laneEast:[2.8,12.45,-7.575,-6.825],
  laneNorth:[11.7,12.45,-6.825,.45],
+ /** Service road up the west side and along the back to the garage (concept diagram, site plan). */
+ laneWest:[-6.35,-5.5,-6.85,5.3],
+ laneBack:[-5.5,5.15,4.45,5.3],
  /** Vehicles in the model: cars in the garage, box trucks and a semi at the loading yard and on the lane. */
  vehicles:{garageCars:14,boxTrucks:4,semis:1},
 } as const;
@@ -65,11 +68,24 @@ export function businessHqApproach(p:BusinessHqPlan):[number,number,number][]{
  return BOH_ENTRANCE.approach.map(([x,y])=>[p.x+x,0,p.z-y]);
 }
 
+/** The ground floor, after the architectural concept diagram (Khaneil, 2026-11-24). */
+export const BOH_GROUND_FLOOR=[
+ {zone:'Main lobby and security reception',where:'Front, under the gold canopy'},
+ {zone:'Double-height atrium',where:'Centre, open to the rooflight, planted balconies above'},
+ {zone:'Business operations area',where:'West wing'},
+ {zone:'Meeting rooms',where:'East wing'},
+ {zone:'Finance and forecasting suite',where:'Rear west'},
+ {zone:'Governance and compliance suite',where:'Rear east'},
+ {zone:'Lift and stair cores',where:'Either side of the atrium'},
+] as const;
+/** The Vendor & Supplier Hub's floor, reached by the covered bridge. */
+export const SUPPLIER_HUB_ROOMS=['Receiving','Storage','Work area'] as const;
+
 /** What is around the HQ, for its panel. */
 export const BOH_GROUNDS_INFO=[
  {label:'Parking garage',summary:'Three open decks and a roof deck north of the walkway, with planted screens, a stair and lift core and a gold P sign over the entrance.'},
  {label:'Loading yard',summary:'Behind the Vendor & Supplier Hub: two dock doors under a canopy, box trucks at the docks and a semi ready to leave.'},
- {label:'Service lane',summary:'Continues the street past the forecourt and up the annex\'s east side to the yard gate.'},
+ {label:'Service roads',summary:'The east lane continues the street past the plaza and up the annex\'s east side to the loading yard; the west road runs up the HQ\'s west side and along the back to the garage.'},
  {label:'Gardens',summary:'A grove, flowering shrubs and a hedge by the annex, street trees along the front, and pines and a hedge behind the tower.'},
 ] as const;
 
@@ -107,8 +123,8 @@ export function businessHqFootprints(p:BusinessHqPlan){
 /** The grounds as map rects (x/z centre, w/d), for clearing city trees and for tests. */
 export function businessHqGrounds(p:BusinessHqPlan){
  const r=([x0,x1,y0,y1]:readonly number[])=>({x:p.x+(x0+x1)/2,z:p.z-(y0+y1)/2,w:x1-x0,d:y1-y0});
- const {garage,yard,laneEast,laneNorth}=BOH_GROUNDS;
- return {garage:r(garage),yard:r(yard),laneEast:r(laneEast),laneNorth:r(laneNorth)};
+ const {garage,yard,laneEast,laneNorth,laneWest,laneBack}=BOH_GROUNDS;
+ return {garage:r(garage),yard:r(yard),laneEast:r(laneEast),laneNorth:r(laneNorth),laneWest:r(laneWest),laneBack:r(laneBack)};
 }
 
 /** The covered walkway between the HQ podium and the annex. */
