@@ -28,8 +28,8 @@ export const CLEARED_FOR_BOH:readonly string[]=[financialKey('budget'),financial
 export const BOH_MODEL={
  /** Front 3 ahead of the HQ's centre, back 5.6 behind it (deepened into the empty strip behind, 2026-11-24). */
  podium:{w:9.6,front:3,back:5.6,d:8.6,h:2.1},
- tower:{w:7.2,d:7.5,back:.85,top:8.4},
- crown:8.4+.9,
+ tower:{w:7.2,d:7.5,back:.85,top:11.2},
+ crown:11.2+1.3,
  forecourt:3.1,
  annex:{dx:9.7,dz:1.2,w:3.4,d:3.2,h:1.72},
  walkway:{y:.7,h:.72},

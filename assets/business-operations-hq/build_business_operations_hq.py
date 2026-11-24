@@ -234,7 +234,7 @@ F = 0.7                        # storey height
 PW, PD, PH = 9.6, 6.0, 3 * F   # podium: width (x), depth (y), height
 TW, TD, TY = 7.2, 6.2, 1.5     # tower: width (wide, as in the concept front elevation), depth and offset of its back part
 PB = 5.6                       # podium back (Khaneil 2026-11-24: "utilize the empty space behind the building")
-TOP = PH + 9 * F               # tower roof
+TOP = PH + 13 * F              # tower roof (13 storeys over the podium: taller, for the window design, 2026-11-24)
 H = "hq"
 
 # Podium (Atlas HQ concept, Khaneil 2026-11-24): stepped, not one flat mass. A three-storey rear block runs the
@@ -295,7 +295,7 @@ box(H, "stone", -.5, .5, 5.0, 5.2, zr, zr + .1)                             # be
 # Concept diagram front elevation: the green-glass tower comes forward to the podium front (FY) and wraps the
 # atrium, which is carved out of it (rbox `cut`), so the front reads as a wide glass facade with the stone-framed
 # atrium in the middle. The lower tier starts on the wings' roofs (two storeys), so nothing floats above them.
-T1 = PH + 5 * F                                                             # top of the lower tier
+T1 = PH + 7 * F                                                             # top of the lower tier
 S2 = .45                                                                    # upper tier inset (sides and back)
 FY = -2.9                                                                   # tower front
 tx2, ty2 = TW / 2 - S2, ty1 - S2                                            # upper tier half-width and back face
@@ -327,19 +327,14 @@ box(H, "bronze", -DOOR_W / 2 - .02, DOOR_W / 2 + .02, AY0 - .02, AY0 + .05, DOOR
 box(H, "stone", -AX, AX, AY1 - .04, AY1, 0, .9)                                          # lobby wall (office cream)
 box(H, "glow", -AX, AX, AY1 - .04, AY1, .9, PH)                                         # warm lit atrium wall above
 box(H, "stone", -AX, AX, AY0, AY1, 0, .04)                                              # lobby floor
-for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                                     # planted balconies
+LEVELS = [1.4 * k for k in range(1, 8)]                                                 # every two storeys up the atrium
+for z in LEVELS:                                                                         # planted balconies
     box(H, "stone", -AX + .05, AX - .05, AY1 - .42, AY1, z - .05, z)
     box(H, "green", -AX + .1, AX - .1, AY1 - .42, AY1 - .32, z, z + .1)
-    box(H, "gold", -AX + .05, AX - .05, AY1 - .44, AY1 - .42, z, z + .14)
-for x, z in ((-.9, 1.4), (.8, 4.2), (-.6, 7.0)):
+for x, z in ((-.9, 1.4), (.8, 4.2), (-.6, 7.0), (.7, 9.8)):
     blob(H, "leaf", x, AY1 - .25, z + .22, .17)
-# Office balconies in the Atlas office style (office/palette.ts): oak desks with dark screens, agent scale
-# (desk top at an agent's seated hip height, about 0.13).
-for z in (2.8, 5.6):
-    for x in (-.55, .45):
-        box(H, "oak", x - .16, x + .16, AY1 - .3, AY1 - .12, z, z + .13)
-        box(H, "tire", x - .07, x + .07, AY1 - .16, AY1 - .14, z + .13, z + .2)
-for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                                     # bronze transoms on the front
+# (The balconies' office desks live in the interior view, BusinessHqInterior, to keep this GLB under budget.)
+for z in LEVELS:                                                                         # bronze transoms on the front
     box(H, "bronze", -AX, AX, AY0 - .03, AY0, z - .015, z + .015)
 for x in [-1.0, -.5, 0.0, .5, 1.0]:                                                     # gold fins (clear of the doorway)
     box(H, "gold", x - .025, x + .025, AY0 - .06, AY0, DOOR_H + .04 if abs(x) < DOOR_W / 2 else 0, TOP)
@@ -359,7 +354,7 @@ box(H, "gold", -.24, .24, AY0 - .23, AY0 - .2, TOP + .66, TOP + .76)
 box(H, "gold", -.18, .18, AY0 - .23, AY0 - .2, TOP + .8, TOP + .9)
 box(H, "glow", -AX - .35, AX + .35, AY0 - .165, AY0 - .15, TOP + .12, TOP + .18)        # lit band under the header
 # Hanging gold rings in the atrium void.
-for z in (3.0, 5.4):
+for z in (3.0, 5.6, 8.2):
     torus(H, "gold", 0, (AY0 + AY1) / 2, z, .7, .04)
 # Entrance: the lobby glows through the open glass; a gold reception desk inside, the open doorway, a flush
 # stone threshold (agents walk in level with the forecourt), and a gold canopy with a stone fascia on columns.
