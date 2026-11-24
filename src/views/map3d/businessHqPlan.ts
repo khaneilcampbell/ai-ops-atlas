@@ -62,7 +62,7 @@ export const BOH_FLOORS=[
  {floor:'1',label:'Business operations',summary:'The Business Operations HQ module: clients, operations and the business tab.'},
  {floor:'2',label:'Budget & Forecasting',summary:'Budget vs actual and cash forecast datasets (finance.yaml), moved in from the Budget & Forecasting Center.'},
  {floor:'3',label:'Governance & Compliance',summary:'The Identity & Governance module and its records, moved in from the Governance & Compliance Center.'},
- {floor:'Roof',label:'Roof terrace',summary:'Planted terrace with a gold pergola and a glass sky pavilion under a gold cornice.'},
+ {floor:'Roof',label:'Roof terrace',summary:'Planted terrace with a gold pergola beside a dark green rooftop block, over a set-back top floor.'},
 ] as const;
 
 export interface BusinessHqPlan {

@@ -48,8 +48,8 @@ def window_tile():
     img = bpy.data.images.new("boh_window_tile", N, N)
     px = []
     lin = lambda h: srgb(h)
-    span, line, mull, ceil, dot = lin("#d8cbab"), lin("#4a3a29"), lin("#5a4632"), lin("#eef3ee"), lin("#ffd98f")
-    lo, hi = lin("#6aa9a1"), lin("#e3f4f2")
+    span, line, mull, ceil, dot = lin("#f1ece2"), lin("#c9a45a"), lin("#163b31"), lin("#f3dca6"), lin("#fff1c8")
+    lo, hi = lin("#1f5c4c"), lin("#6fae98")
     for y in range(N):
         cy = y % C
         for x in range(N):
@@ -62,6 +62,7 @@ def window_tile():
                 t = (cy - 4) / 24 * 0.7 + cx / C * 0.3
                 c = tuple(lo[i] + (hi[i] - lo[i]) * t for i in range(3))
                 if 8 <= (cx + cy // 2) % 32 <= 11: c = tuple(min(1, v + 0.12) for v in c)   # sky reflection streak
+                if cy < 12 and 4 < cx < 28: c = tuple(c[i] * .5 + lin("#c69a55")[i] * .5 for i in range(3))  # lit desks
                 if cx == 16: c = tuple(v * 0.8 for v in c)                                  # slim centre mullion
             px += [*c, 1]
     img.pixels = px
@@ -86,8 +87,8 @@ MAT = {
     "green": material("boh_terrace_green", srgb("#5f9a3c"), rough=0.9),
     "frame": material("boh_dark_frame", srgb("#163b31"), metal=0.3, rough=0.45),
     "glow": material("boh_lobby_glow", srgb("#f3d9a6"), emit=srgb("#ffcf86"), strength=1.2),
-    # Curtain wall (luxury pass, Khaneil 2026-11-24): clear glass with bronze mullions, champagne spandrels and lit
-    # ceilings. The map paints the same window tile on a canvas at runtime (src/views/map3d/bohTextures.ts), because
+    # Curtain wall (Khaneil 2026-11-24, after the reference image): emerald glass with warm lit offices visible
+    # through it, dark green mullions and a white slab line at each floor. The map paints the same window tile on a canvas at runtime (src/views/map3d/bohTextures.ts), because
     # the site's CSP blocks images embedded in a GLB; here the tile is only for the .blend preview and is not exported.
     "curtain": curtain_material("boh_curtain_glass", (1, 1, 1)),
     "curtain_atrium": curtain_material("boh_curtain_atrium", srgb("#f4fbfa")),
@@ -99,6 +100,7 @@ MAT = {
     "pine": material("boh_conifer", srgb("#2c5f37"), rough=0.9),
     "shrub": material("boh_shrub", srgb("#4c8a3a"), rough=0.95),
     "bloom": material("boh_bloom", srgb("#e59aa8"), rough=0.8),
+    "jacaranda": material("boh_jacaranda", srgb("#9b74c9"), rough=0.85),
     "white": material("boh_vehicle_white", srgb("#eef0ec"), rough=0.4),
     "red": material("boh_vehicle_red", srgb("#a8483b"), rough=0.45),
     "blue": material("boh_vehicle_blue", srgb("#3f6290"), rough=0.45),
@@ -115,6 +117,23 @@ def box(building, mat, x0, x1, y0, y1, z0, z1):
     o.data.materials.append(MAT[mat])
     parts.setdefault((building, mat), []).append(o)
     return o
+
+def rbox(building, mat, x0, x1, y0, y1, z0, z1, r, seg=3):
+    """Box with rounded vertical corners (radius r, seg facets each), like the reference's curved glass corners.
+    The corner facets are smooth-shaded (they share vertices, so the GLB stays small); the flat sides and top stay flat."""
+    pts = []
+    for cx, cy, a0 in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)):
+        for k in range(seg + 1):
+            a = math.radians(a0 + 90 * k / seg); pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    bm = bmesh.new()
+    bot = [bm.verts.new((x, y, z0)) for x, y in pts]; top = [bm.verts.new((x, y, z1)) for x, y in pts]
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts); f = bm.faces.new((bot[i], bot[j], top[j], top[i]))
+        f.smooth = (i % (seg + 1)) != seg                                   # the last face of each corner run is a flat side
+    bm.faces.new(top).smooth = False; bm.faces.new(list(reversed(bot))).smooth = False
+    me = bpy.data.meshes.new("rbox"); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new("rbox", me); scene.collection.objects.link(o); me.materials.append(MAT[mat])
+    parts.setdefault((building, mat), []).append(o); return o
 
 def cyl(building, mat, x, y, z0, z1, r, n=8):
     bpy.ops.mesh.primitive_cylinder_add(vertices=n, radius=r, depth=z1 - z0, location=(x, y, (z0 + z1) / 2))
@@ -147,10 +166,8 @@ def pine(building, x, y, s=1.0):
         parts.setdefault((building, "pine"), []).append(o)
 
 def shrub(building, x, y, s=1.0, flowers=False):
-    blob(building, "shrub", x, y, 0.07 * s, 0.13 * s, 0.75)
-    if flowers:
-        for dx, dy in ((0.06, 0.04), (-0.04, -0.06)):
-            box(building, "bloom", x + (dx - .025) * s, x + (dx + .025) * s, y + (dy - .025) * s, y + (dy + .025) * s, .12 * s, .17 * s)
+    """Clipped shrub; a flowering one is drawn in blossom pink (one blob either way)."""
+    blob(building, "bloom" if flowers else "shrub", x, y, 0.07 * s, 0.13 * s, 0.75)
 
 def hedge(building, x0, x1, y0, y1, h=0.16):
     box(building, "shrub", x0, x1, y0, y1, 0, h)
@@ -167,45 +184,41 @@ TW, TD, TY = 6.0, 4.2, 0.5     # tower: width, depth, centre offset toward the b
 TOP = PH + 9 * F               # tower roof
 H = "hq"
 
-# Podium: glass floors between stone slabs, stone corner piers, a gold fin rhythm on the front.
-box(H, "curtain", -PW / 2 + .05, PW / 2 - .05, -PD / 2 + .05, PD / 2 - .05, 0, PH)
+# Podium (reference image, Khaneil 2026-11-24): rounded glass corners wrapped by white slab bands at every floor,
+# a gold fin rhythm on the front and sides.
+PR = .7                                                                     # podium corner radius
+rbox(H, "curtain", -PW / 2 + .05, PW / 2 - .05, -PD / 2 + .05, PD / 2 - .05, 0, PH, PR - .05)
 for i in range(4):
     z = i * F
-    box(H, "stone", -PW / 2 - .04, PW / 2 + .04, -PD / 2 - .04, PD / 2 + .04, z - (.04 if i else 0), z + .06)
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        box(H, "stone", sx * PW / 2 - .2, sx * PW / 2 + .2, sy * PD / 2 - .2, sy * PD / 2 + .2, 0, PH + .1)
-for x in [-4.2, -3.5, -2.8, 2.8, 3.5, 4.2]:
+    rbox(H, "stone", -PW / 2 - .04, PW / 2 + .04, -PD / 2 - .04, PD / 2 + .04, z - (.04 if i else 0), z + .06, PR + .04)
+for x in [-3.9, -3.3, -2.7, 2.7, 3.3, 3.9]:
     box(H, "gold", x - .035, x + .035, -PD / 2 - .09, -PD / 2 - .02, .08, PH)
 for y in [-2.0, -1.0, 0.0, 1.0, 2.0]:
     for sx in (-1, 1):
         box(H, "gold", sx * PW / 2 + (.02 if sx > 0 else -.09), sx * PW / 2 + (.09 if sx > 0 else -.02), y - .035, y + .035, .08, PH)
 
 # Podium roof terraces (east and west wings): paving, planters, small trees.
-box(H, "stone", -PW / 2, PW / 2, -PD / 2, PD / 2, PH + .08, PH + .14)
+rbox(H, "stone", -PW / 2, PW / 2, -PD / 2, PD / 2, PH + .08, PH + .14, PR)
 for sx in (-1, 1):
     cx = sx * (PW / 2 - 1.15)
     box(H, "green", cx - .85, cx + .85, -PD / 2 + .3, -PD / 2 + .62, PH + .14, PH + .3)
     box(H, "green", sx * PW / 2 - sx * .25 - .16, sx * PW / 2 - sx * .25 + .16, -PD / 2 + .3, PD / 2 - .3, PH + .14, PH + .3)
     tree(H, cx - .45, -PD / 2 + .9, PH + .14, .9); tree(H, cx + .5, -PD / 2 + 1.3, PH + .14, .8); tree(H, sx * (PW / 2 - .5), 1.6, PH + .14, .85)
-    box(H, "stone", sx * PW / 2 - .1 - .02, sx * PW / 2 + .1, -PD / 2, PD / 2, PH + .14, PH + .4)  # parapet
+    box(H, "stone", sx * PW / 2 - .12, sx * PW / 2 - .02, -PD / 2 + PR, PD / 2 - PR, PH + .14, PH + .4)  # parapet
 # Glass balustrades along the terrace fronts.
-box(H, "atrium", -PW / 2, PW / 2, -PD / 2 - .02, -PD / 2 + .02, PH + .14, PH + .42)
+box(H, "atrium", -PW / 2 + PR, PW / 2 - PR, -PD / 2 - .02, -PD / 2 + .02, PH + .14, PH + .42)
 
-# Tower: green glass with a stone band each storey and stone corner columns.
+# Tower: emerald curtain wall with rounded corners (the window grid and white slab lines are the curtain tile),
+# a white band at its base, a deep white cornice under a set-back top floor, and a white roof overhang.
 ty0, ty1 = TY - TD / 2, TY + TD / 2
-box(H, "curtain", -TW / 2 + .05, TW / 2 - .05, ty0 + .05, ty1 - .05, PH, TOP)
-for i in range(0, 10, 3):                                                   # stone belt every third storey
-    z = PH + i * F
-    box(H, "stone", -TW / 2 - .02, TW / 2 + .02, ty0 - .02, ty1 + .02, z - .02, z + .04)
-for sx in (-1, 1):
-    for sy in (ty0, ty1):
-        box(H, "stone", sx * TW / 2 - .14, sx * TW / 2 + .14, sy - .14, sy + .14, PH, TOP + .16)
-# Gold pinstripes up the tower's four corners and a bronze reveal where the glass meets each stone column:
-# the window grid itself (bronze mullions, spandrels, lit ceilings) is the curtain-wall tile.
-for sx in (-1, 1):
-    for sy in (ty0, ty1):
-        box(H, "gold", sx * TW / 2 - .02, sx * TW / 2 + .02, sy + (-.165 if sy == ty0 else .145), sy + (-.145 if sy == ty0 else .165), PH + .1, TOP + .1)
+TR = .5                                                                     # tower corner radius
+rbox(H, "curtain", -TW / 2 + .05, TW / 2 - .05, ty0 + .05, ty1 - .05, PH, TOP - F, TR - .05)
+rbox(H, "stone", -TW / 2 - .03, TW / 2 + .03, ty0 - .03, ty1 + .03, PH - .02, PH + .08, TR + .03)
+rbox(H, "stone", -TW / 2 - .1, TW / 2 + .1, ty0 - .1, ty1 + .1, TOP - F, TOP - F + .14, TR + .1)   # cornice
+rbox(H, "curtain", -TW / 2 + .2, TW / 2 - .2, ty0 + .2, ty1 - .2, TOP - F + .14, TOP, TR - .2)    # set-back top floor
+for x in (-TW / 2, TW / 2):                                                 # gold fins on the tower's flanks
+    for y in (ty0 + 1.1, ty0 + 2.1, ty0 + 3.1):
+        box(H, "gold", x - (.06 if x < 0 else -.0), x + (0 if x < 0 else .06), y - .03, y + .03, PH + .08, TOP - F)
 
 # Central atrium: full-height clear glass bay between two stone pylons, gold fins, a stone crown.
 AX, AY0, AY1 = 1.5, -PD / 2 - .05, ty0
@@ -235,12 +248,11 @@ for x in (-AX - .45, -.95, .95, AX + .45):
     box(H, "stone", x - .045, x + .045, AY0 - .82, AY0 - .73, 0, 1.18)
 
 # Roof: stone parapet, terrace planting, a gold pergola and a dark plant room.
-box(H, "stone", -TW / 2, TW / 2, ty0, ty1, TOP, TOP + .1)
-# Glass sky pavilion where the plant room was: stone plinth, clear glass, gold cornice, stone cap.
-box(H, "stone", .9, 2.7, ty0 + 2.2, ty1 - .25, TOP + .1, TOP + .18)
-box(H, "curtain", .95, 2.65, ty0 + 2.25, ty1 - .3, TOP + .18, TOP + .68)
-box(H, "gold", .88, 2.72, ty0 + 2.18, ty1 - .23, TOP + .68, TOP + .73)
-box(H, "stone", .92, 2.68, ty0 + 2.22, ty1 - .27, TOP + .73, TOP + .8)
+rbox(H, "stone", -TW / 2 - .08, TW / 2 + .08, ty0 - .08, ty1 + .08, TOP, TOP + .12, TR + .08)  # roof overhang
+# Dark green rooftop block with a white frame, as in the reference.
+box(H, "stone", .85, 2.75, ty0 + 2.15, ty1 - .2, TOP + .1, TOP + .18)
+box(H, "frame", .95, 2.65, ty0 + 2.25, ty1 - .3, TOP + .18, TOP + .72)
+box(H, "stone", .88, 2.72, ty0 + 2.18, ty1 - .23, TOP + .72, TOP + .8)
 box(H, "green", -2.7, -.4, ty0 + .3, ty0 + .7, TOP + .1, TOP + .28)
 box(H, "green", -2.7, -2.3, ty0 + .7, ty1 - .3, TOP + .1, TOP + .28)
 tree(H, -2.2, ty0 + 1.4, TOP + .1, .8); tree(H, -1.3, ty1 - .7, TOP + .1, .75)
@@ -259,21 +271,20 @@ torus(H, "gold", 0, -PD / 2 - 1.9, .42, .3, .035, (math.pi / 2, 0, math.pi / 2))
 for sx in (-1, 1):
     for x in (2.3, 3.6):
         box(H, "green", sx * x - .45, sx * x + .45, -PD / 2 - 2.2, -PD / 2 - 1.2, .03, .15)
-        tree(H, sx * x, -PD / 2 - 1.7, .15, .9)
+        tree(H, sx * x, -PD / 2 - 1.7, .15, .9, "jacaranda" if x < 3 else "green")
 
 # ---- Vendor & Supplier Hub annex + covered walkway -----------------------------------------
 A = "annex"
 AXC, AYC, AW, AD, AF = 9.7, -1.2, 3.4, 3.2, 0.75   # centre (x, y), width, depth, storey
 AH = 2 * AF
 ax0, ax1, ay0, ay1 = AXC - AW / 2, AXC + AW / 2, AYC - AD / 2, AYC + AD / 2
-box(A, "curtain", ax0 + .05, ax1 - .05, ay0 + .05, ay1 - .05, 0, AH)
+AR = .45                                                                    # annex corner radius
+rbox(A, "curtain", ax0 + .05, ax1 - .05, ay0 + .05, ay1 - .05, 0, AH, AR - .05)
 for i in range(3):
     z = i * AF
-    box(A, "stone", ax0 - .04, ax1 + .04, ay0 - .04, ay1 + .04, z - (.05 if i else 0), z + .08)
-box(A, "stone", ax0 - .04, ax1 + .04, ay0 - .04, ay1 + .04, AH, AH + .22)              # rounded-look roof band
-for sx in (ax0, ax1):
-    box(A, "stone", sx - .2, sx + .2, ay0 - .05, ay1 + .05, 0, AH + .22)
-for x in [ax1 - .9 + k * .18 for k in range(5)]:
+    rbox(A, "stone", ax0 - .04, ax1 + .04, ay0 - .04, ay1 + .04, z - (.05 if i else 0), z + .08, AR + .04)
+rbox(A, "stone", ax0 - .06, ax1 + .06, ay0 - .06, ay1 + .06, AH, AH + .22, AR + .06)   # deep white roof band
+for x in [ax1 - 1.25 + k * .18 for k in range(5)]:
     box(A, "gold", x - .04, x + .04, ay0 - .1, ay0 - .03, .08, AH)                       # gold fin panel
 box(A, "gold", ax0 + .3, ax0 + 1.5, ay0 - .5, ay0, .75, .8)                              # entrance canopy
 box(A, "green", ax0 + .2, ax1 - .2, ay0 + .2, ay1 - .2, AH + .22, AH + .3)               # green roof
@@ -435,7 +446,7 @@ box(A, "stone", 8.55, 9.25, ly1 + .06, ay0 - .5, 0, .03)
 for x0, x1 in ((5.35, 8.4), (9.4, 11.55)):
     hedge(A, x0, x1, ly1 + .12, ly1 + .3)
 for x, y, s in ((5.9, -4.3, 1.0), (7.3, -4.6, 1.1), (10.25, -4.5, .95), (6.6, -5.75, .9), (10.9, -5.7, 1.0)):
-    big_tree(A, x, y, s, "leaf" if int(x * 10) % 2 else "green")
+    big_tree(A, x, y, s, "jacaranda" if (x, y) in ((7.3, -4.6), (10.9, -5.7)) else "leaf" if int(x * 10) % 2 else "green")
 for x, y in ((5.7, -6.1), (7.7, -6.0)):
     pine(A, x, y, .9)
 for x, y, f in ((6.4, -3.6, True), (8.0, -5.2, False), (9.8, -5.4, True), (11.1, -4.4, False), (8.1, -3.9, True), (9.7, -3.5, False)):
@@ -448,7 +459,7 @@ tree(A, 6.9, .2, 0, .85, "leaf")
 # footpath (which ends at x = 2.55, y = -8.3).
 for k in range(7):
     x = 3.6 + k * 1.2
-    big_tree(H if x < 5 else A, x, -8.35, .85, "green" if k % 2 else "leaf")
+    big_tree(H if x < 5 else A, x, -8.35, .85, "jacaranda" if k % 3 == 1 else "green" if k % 2 else "leaf")
     shrub(H if x < 5 else A, x + .65, -8.4, .9, k % 2 == 0)
 # Behind the tower: a hedge along the plot's back edge and a row of trees and shrubs.
 hedge(H, -4.7, 4.9, 4.95, 5.2, .18)
