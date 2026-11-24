@@ -14,7 +14,8 @@ import { OFFICE_COLORS as O } from '../office/palette';
 export function bohCurtainTextures(seed=23){
  const S=256,C=64;
  const make=(lit:boolean)=>{
-  const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d')!;
+  // Drawn at 2x (512 px a tile, 128 px a bay) for crisp panes up close; the drawing below stays in 256-px units.
+  const c=document.createElement('canvas');c.width=c.height=S*2;const g=c.getContext('2d')!;g.scale(2,2);
   let s=seed;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
   g.fillStyle=lit?'#000':'#0f4a3b';g.fillRect(0,0,S,S);
   for(let fy=0;fy<4;fy++)for(let bx=0;bx<4;bx++){

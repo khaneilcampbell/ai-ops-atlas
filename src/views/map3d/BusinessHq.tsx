@@ -7,6 +7,7 @@ import { TERRACE_H } from "./scene";
 import { BOH_KEY, BOH_MODEL, SUPPLIER_HUB_KEY, type BusinessHqPlan } from "./businessHqPlan";
 import type { PickHandlerSet } from "./models";
 import { bohCurtainTextures } from "./bohTextures";
+import { windowFrames } from "./bohWindowFrames";
 
 /**
  * Business Operations HQ with its Vendor & Supplier Hub annex: one Blender-built GLB
@@ -26,6 +27,12 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
   const invalidate = useThree((t) => t.invalidate);
   const tex = useMemo(() => bohCurtainTextures(), []);
   useEffect(() => () => { tex.map.dispose(); tex.glow.dispose(); }, [tex]);
+  // Real window frames (bohWindowFrames.ts): bronze mullions and white slab fins, two instanced meshes a building.
+  const frameMats = useMemo(() => ({
+    mullion: new THREE.MeshStandardMaterial({ color: "#5e4a33", metalness: 0.45, roughness: 0.35 }),
+    fin: new THREE.MeshStandardMaterial({ color: "#f2ede2", roughness: 0.5 }),
+  }), []);
+  useEffect(() => () => { frameMats.mullion.dispose(); frameMats.fin.dispose(); }, [frameMats]);
   const obj = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((c) => {
@@ -44,8 +51,11 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
       }
       m.material = mat;
     });
+    const curtains: THREE.Mesh[] = [];
+    o.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).userData.curtain) curtains.push(m); });
+    for (const m of curtains) for (const f of windowFrames(m.geometry, frameMats)) { f.userData.pickKey = m.userData.pickKey; m.add(f); }
     return o;
-  }, [scene, tex]);
+  }, [scene, tex, frameMats]);
   // Offices, atrium and lobby glow warm after dark.
   useEffect(() => {
     obj.traverse((c) => {
