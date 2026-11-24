@@ -133,6 +133,7 @@ def rbox(building, mat, x0, x1, y0, y1, z0, z1, r, seg=3, storey=None, cut=None)
     Curtain-wall boxes get window UVs that run round the perimeter: panes wrap the curved corners evenly instead of
     stretching, the bay width is fitted so a whole number of bays closes the loop (no seam), and a mullion sits on
     the front's centre line. One texture tile is 4 bays across and 4 storeys up."""
+    if mat == "stone": seg = min(seg, 2)                                     # thin bands: two facets a corner are enough
     pts = []
     for cx, cy, a0 in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)):
         for k in range(seg + 1):
@@ -212,6 +213,7 @@ def pine(building, x, y, s=1.0):
         z0 = 0.12 * s + k * 0.2 * s
         bpy.ops.mesh.primitive_cone_add(vertices=7, radius1=r * s, depth=h * s, location=(x, y, z0 + h * s / 2))
         o = bpy.context.active_object; o.data.materials.append(MAT["pine"])
+        for poly in o.data.polygons: poly.use_smooth = abs(poly.normal.z) < .9    # soft cone sides share vertices
         parts.setdefault((building, "pine"), []).append(o)
 
 def shrub(building, x, y, s=1.0, flowers=False):
@@ -230,7 +232,8 @@ def torus(building, mat, x, y, z, R, r, rot=(0, 0, 0)):
 # ---- Business Operations HQ --------------------------------------------------------------
 F = 0.7                        # storey height
 PW, PD, PH = 9.6, 6.0, 3 * F   # podium: width (x), depth (y), height
-TW, TD, TY = 7.2, 4.2, 0.5     # tower: width (wide, as in the concept front elevation), depth and offset of its back part
+TW, TD, TY = 7.2, 6.2, 1.5     # tower: width (wide, as in the concept front elevation), depth and offset of its back part
+PB = 5.6                       # podium back (Khaneil 2026-11-24: "utilize the empty space behind the building")
 TOP = PH + 9 * F               # tower roof
 H = "hq"
 
@@ -241,8 +244,8 @@ PR = .6                                                                     # re
 WR = .45                                                                    # wing corner radius
 RY0 = -1.7                                                                  # rear block front face (the atrium's back)
 WX0, WX1, WY1 = 1.75, PW / 2 - .4, -1.5                                      # wing x span (each side) and back edge
-rbox(H, "curtain", -PW / 2 + .05, PW / 2 - .05, RY0, PD / 2 - .05, 0, PH, PR - .05)
-rbox(H, "stone", -PW / 2 - .04, PW / 2 + .04, RY0 - .04, PD / 2 + .04, PH - .02, PH + .12, PR + .04)   # rear roof band
+rbox(H, "curtain", -PW / 2 + .05, PW / 2 - .05, RY0, PB - .05, 0, PH, PR - .05)
+rbox(H, "stone", -PW / 2 - .04, PW / 2 + .04, RY0 - .04, PB + .04, PH - .02, PH + .12, PR + .04)   # rear roof band
 for sx in (-1, 1):
     x0, x1 = sorted((sx * WX0, sx * WX1))
     rbox(H, "curtain", x0, x1, -PD / 2 + .05, WY1, 0, 2 * F, WR)
@@ -267,7 +270,8 @@ for sx in (-1, 1):
     zr = PH + .12
     cx = sx * (PW / 2 - .55)                                                # the strip beside the wider tower
     box(H, "green", cx - .3, cx + .3, RY0 + .12, RY0 + .4, zr, zr + .14)
-    box(H, "green", sx * PW / 2 - sx * .22 - .14, sx * PW / 2 - sx * .22 + .14, RY0 + .5, PD / 2 - .5, zr, zr + .14)
+    box(H, "green", sx * PW / 2 - sx * .22 - .14, sx * PW / 2 - sx * .22 + .14, RY0 + .5, PB - .5, zr, zr + .14)
+    tree(H, sx * (PW / 2 - .5), 3.6, zr, .8, "leaf"); tree(H, sx * (PW / 2 - .5), 4.9, zr, .85)
     tree(H, cx, RY0 + .9, zr, .8); tree(H, cx - sx * .3, .9, zr, .75, "leaf"); tree(H, sx * (PW / 2 - .5), 2.0, zr, .8)
     box(H, "atrium", x0 + .3, x1 - .3, RY0 - .02, RY0 + .01, zr, zr + .22)
 
@@ -277,6 +281,17 @@ ty0, ty1 = TY - TD / 2, TY + TD / 2
 TR = .5                                                                     # tower corner radius
 # Stepped like the reference sheet: a five-storey lower tier, a planted step, a narrower upper tier (set in at
 # the sides and back; the front stays behind the atrium), the cornice, and the set-back top floor.
+# Rear roof garden on the deeper podium, behind the tower: planters, trees, a gold pergola and seating.
+zr = PH + .12
+box(H, "green", -TW / 2 + .2, TW / 2 - .2, PB - .35, PB - .15, zr, zr + .14)
+for x in (-2.8, -1.2, 1.2, 2.8):
+    tree(H, x, 5.15, zr, .85, "jacaranda" if abs(x) < 2 else "green")
+for x in (-.55, .55):                                                       # pergola posts and slats
+    box(H, "gold", x - .03, x + .03, 4.85, 4.91, zr, zr + .6); box(H, "gold", x - .03, x + .03, 5.3, 5.36, zr, zr + .6)
+for y in (4.85, 5.08, 5.31):
+    box(H, "gold", -.65, .65, y - .02, y + .02, zr + .6, zr + .64)
+box(H, "stone", -.5, .5, 5.0, 5.2, zr, zr + .1)                             # bench under it
+
 # Concept diagram front elevation: the green-glass tower comes forward to the podium front (FY) and wraps the
 # atrium, which is carved out of it (rbox `cut`), so the front reads as a wide glass facade with the stone-framed
 # atrium in the middle. The lower tier starts on the wings' roofs (two storeys), so nothing floats above them.
@@ -292,7 +307,7 @@ rbox(H, "stone", -tx2 - .1, tx2 + .1, FY - .1, ty2 + .1, TOP - F, TOP - F + .14,
 rbox(H, "curtain", -tx2 + .2, tx2 - .2, FY + .2, ty2 - .2, TOP - F + .14, TOP, TR - .2, cut=ATRIUM_CUT)      # set-back top floor
 for sx in (-1, 1):                                                          # step terraces: planters and trees
     box(H, "green", sx * (TW / 2 - .2) - .1, sx * (TW / 2 - .2) + .1, FY + .4, ty1 - .4, T1 + .12, T1 + .24)
-    for y in (FY + 1.0, ty0 + 2.8):
+    for y in (FY + 1.0, ty0 + 2.8, ty0 + 4.8):
         blob(H, "leaf", sx * (TW / 2 - .22), y, T1 + .36, .17)
 box(H, "green", -tx2, tx2, ty1 - .3, ty1 - .1, T1 + .12, T1 + .24)
 
@@ -369,9 +384,10 @@ for x in (-AX - .45, -.95, .95, AX + .45):
 # Roof: stone parapet, terrace planting, a gold pergola and a dark plant room.
 rbox(H, "stone", -tx2 + .12, tx2 - .12, ty0 + .12, ty2 - .12, TOP, TOP + .12, TR - .12)   # roof overhang
 # Dark green rooftop block with a white frame, as in the reference.
-box(H, "stone", .65, 2.15, ty0 + 1.85, ty2 - .3, TOP + .1, TOP + .18)
-box(H, "frame", .75, 2.05, ty0 + 1.95, ty2 - .4, TOP + .18, TOP + .72)
-box(H, "stone", .68, 2.12, ty0 + 1.88, ty2 - .33, TOP + .72, TOP + .8)
+box(H, "stone", .65, 2.15, ty0 + 2.45, ty0 + 4.6, TOP + .1, TOP + .18)
+box(H, "frame", .75, 2.05, ty0 + 2.55, ty0 + 4.5, TOP + .18, TOP + .72)
+box(H, "stone", .68, 2.12, ty0 + 2.48, ty0 + 4.57, TOP + .72, TOP + .8)
+tree(H, -2.0, ty0 + 3.6, TOP + .1, .8, "jacaranda"); tree(H, 2.5, ty0 + 5.2, TOP + .1, .75)
 box(H, "green", -2.2, -.4, ty0 + .3, ty0 + .7, TOP + .1, TOP + .28)
 box(H, "green", -2.2, -1.8, ty0 + .7, ty2 - .4, TOP + .1, TOP + .28)
 tree(H, -1.9, ty0 + 1.4, TOP + .1, .8); tree(H, -1.1, ty2 - .7, TOP + .1, .75)
@@ -434,11 +450,11 @@ for x in [wx0 + .8, wx1 - .8]:
 # Hub (the yard, its trucks and the lane) carry the `annex_` prefix; the garage and gardens belong to the HQ.
 G = BOH_GROUNDS = {
     "garage": (5.2, 8.7, 1.3, 5.2),     # x0, x1, y0, y1
-    "yard": (8.8, 12.45, 0.45, 5.3),
+    "yard": (8.8, 12.45, 0.45, 6.1),
     "lane_x": (11.7, 12.45),             # north-south leg, east of the annex
     "lane_y": (-7.575, -6.825),          # east-west leg from x = 2.8, continuing the street connection (centre y = -7.2)
     "lane_west": (-6.35, -5.5),          # service road up the west side (x0, x1), from the district street
-    "lane_back": (4.45, 5.3),            # and along the back of the plot (y0, y1) to the garage
+    "lane_back": (6.1, 6.95),            # and along the strip behind the plot (y0, y1), behind the garage, into the yard
 }
 
 VEHICLES = {"garageCars": 0, "boxTrucks": 0, "semis": 0}   # must match BOH_GROUNDS.vehicles in businessHqPlan.ts
@@ -591,23 +607,19 @@ for k in range(7):
 # of the plot to the garage's west entrance, completing the loop with the east lane. Asphalt, kerbs, dashes.
 wl0, wl1 = G["lane_west"]; bl0, bl1 = G["lane_back"]
 box(H, "asphalt", wl0, wl1, -6.85, bl1, 0, .028)
-box(H, "asphalt", wl1, 5.15, bl0, bl1, 0, .028)
+box(H, "asphalt", wl1, yx1, bl0, bl1, 0, .028)                                           # on to the loading yard
 box(H, "concrete", wl1, wl1 + .06, -6.1, bl0, 0, .05)                                     # kerb on the HQ side
-box(H, "concrete", wl1, 5.15, bl0 - .06, bl0, 0, .05)
+box(H, "concrete", wl1, yx0, bl0 - .06, bl0, 0, .05)
 for k in range(10):
     y = -6.3 + k * 1.1
     box(H, "paint", (wl0 + wl1) / 2 - .015, (wl0 + wl1) / 2 + .015, y, y + .45, .028, .032)
-for k in range(9):
+for k in range(15):
     x = -5.4 + k * 1.15
     box(H, "paint", x, x + .45, (bl0 + bl1) / 2 - .015, (bl0 + bl1) / 2 + .015, .028, .032)
-box(H, "frame", gx0 - .03, gx0, bl0, gy1, .3, .34)                                       # garage west entrance header
-# Behind the tower, between the podium and the service road: a hedge along the road, trees and shrubs.
-hedge(H, -4.7, 4.9, bl0 - .2, bl0 - .08, .18)
-for x, kind in ((-4.0, "pine"), (-2.6, "tree"), (-1.2, "pine"), (1.6, "tree"), (3.0, "pine"), (4.3, "tree")):
-    if kind == "pine": pine(H, x, 3.75, .95)
-    else: big_tree(H, x, 3.75, .9, "leaf")
-for x in (-3.3, -1.9, .9, 2.3, 3.7):
-    shrub(H, x, 3.75, 1.0, x > 0)
+# Between the deeper podium and the back road: a clipped hedge, and pines on the rail side of the road.
+hedge(H, -4.7, 4.9, PB + .12, PB + .26, .18)
+for x in (-4.2, -1.6, 1.0, 3.6, 6.4):
+    pine(H, x, bl1 + .3, .8)
 # West side, between the podium and the service road: a clipped hedge.
 hedge(H, -5.45, -5.2, -1.7, 1.7, .15)
 

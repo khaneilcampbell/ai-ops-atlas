@@ -66,8 +66,10 @@ describe("Business Operations HQ in the Financial District corner", () => {
     const rail = Math.max(...planned.communityRail!.loop!.route.map(([x]) => x));
     for (const [name, r] of Object.entries(g)) {
       // Between the district's back edge and its street edge, west of the perimeter railway.
-      expect(r.z - r.d / 2, name).toBeGreaterThanOrEqual(lot.z);
+      // Back edge: the plot, or the strip of land behind it up to the perimeter rail (with room for the track).
+      expect(r.z - r.d / 2, name).toBeGreaterThanOrEqual(lot.z - 3.26);
       expect(r.z + r.d / 2, name).toBeLessThanOrEqual(lot.z + lot.d);
+      for (const [x, z] of planned.communityRail!.loop!.route) expect(overlaps(r, { x, z, w: 1.0, d: 1.0 }), `${name} clear of the rail`).toBe(false);
       expect(r.x + r.w / 2, name).toBeLessThanOrEqual(lot.x + lot.w);
       expect(r.x + r.w / 2, name).toBeLessThan(rail - 1);
       for (const b of fd.buildings) {
@@ -83,7 +85,7 @@ describe("Business Operations HQ in the Financial District corner", () => {
   it("counts the same vehicles the build script places", () => {
     const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
     expect(script).toContain('"garage": (5.2, 8.7, 1.3, 5.2)');
-    expect(script).toContain('"yard": (8.8, 12.45, 0.45, 5.3)');
+    expect(script).toContain('"yard": (8.8, 12.45, 0.45, 6.1)');
     const { garageCars, boxTrucks, semis } = BOH_GROUNDS.vehicles;
     expect(garageCars + boxTrucks + semis).toBe(19);
     // The grounds are in the shipped model: garage concrete, vehicle paint and tyres, the lane, planting.

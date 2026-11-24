@@ -26,8 +26,9 @@ export const CLEARED_FOR_BOH:readonly string[]=[financialKey('budget'),financial
 
 /** Model dimensions in map units (build_business_operations_hq.py). */
 export const BOH_MODEL={
- podium:{w:9.6,d:6,h:2.1},
- tower:{w:7.2,d:5.5,back:-.15,top:8.4},
+ /** Front 3 ahead of the HQ's centre, back 5.6 behind it (deepened into the empty strip behind, 2026-11-24). */
+ podium:{w:9.6,front:3,back:5.6,d:8.6,h:2.1},
+ tower:{w:7.2,d:7.5,back:.85,top:8.4},
  crown:8.4+.9,
  forecourt:3.1,
  annex:{dx:9.7,dz:1.2,w:3.4,d:3.2,h:1.72},
@@ -41,12 +42,13 @@ export const BOH_MODEL={
  */
 export const BOH_GROUNDS={
  garage:[5.2,8.7,1.3,5.2],
- yard:[8.8,12.45,.45,5.3],
+ yard:[8.8,12.45,.45,6.1],
  laneEast:[2.8,12.45,-7.575,-6.825],
  laneNorth:[11.7,12.45,-6.825,.45],
  /** Service road up the west side and along the back to the garage (concept diagram, site plan). */
- laneWest:[-6.35,-5.5,-6.85,5.3],
- laneBack:[-5.5,5.15,4.45,5.3],
+ laneWest:[-6.35,-5.5,-6.85,6.95],
+ /** Along the strip behind the plot, between the deeper podium and the perimeter rail, into the loading yard. */
+ laneBack:[-5.5,12.45,6.1,6.95],
  /** Vehicles in the model: cars in the garage, box trucks and a semi at the loading yard and on the lane. */
  vehicles:{garageCars:14,boxTrucks:4,semis:1},
 } as const;
@@ -85,7 +87,8 @@ export const SUPPLIER_HUB_ROOMS=['Receiving','Storage','Work area'] as const;
 export const BOH_GROUNDS_INFO=[
  {label:'Parking garage',summary:'Three open decks and a roof deck north of the walkway, with planted screens, a stair and lift core and a gold P sign over the entrance.'},
  {label:'Loading yard',summary:'Behind the Vendor & Supplier Hub: two dock doors under a canopy, box trucks at the docks and a semi ready to leave.'},
- {label:'Service roads',summary:'The east lane continues the street past the plaza and up the annex\'s east side to the loading yard; the west road runs up the HQ\'s west side and along the back to the garage.'},
+ {label:'Service roads',summary:'The east lane continues the street past the plaza and up the annex\'s east side to the loading yard; the west road runs up the HQ\'s west side and along the strip by the rail into the loading yard, closing the loop.'},
+ {label:'Rear roof garden',summary:'On the deeper podium behind the tower: trees, planters and a gold pergola over a bench.'},
  {label:'Gardens',summary:'A grove, flowering shrubs and a hedge by the annex, street trees along the front, and pines and a hedge behind the tower.'},
 ] as const;
 
@@ -116,7 +119,7 @@ export function planBusinessHq(scene:Pick<Scene3D,'dealership'>):BusinessHqPlan|
 export function businessHqFootprints(p:BusinessHqPlan){
  const {podium,annex,forecourt,crown}=BOH_MODEL;
  return {
-  hq:{x:p.x,z:p.z+forecourt/2,w:podium.w,d:podium.d+forecourt,y1:crown},
+  hq:{x:p.x,z:p.z+(forecourt+podium.front-podium.back)/2,w:podium.w,d:podium.front+podium.back+forecourt,y1:crown},
   annex:{x:p.annex.x,z:p.annex.z,w:annex.w,d:annex.d,y1:annex.h},
  };
 }

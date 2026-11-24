@@ -76,7 +76,7 @@ function Massing({ onPick }: { onPick: Handlers }) {
   useEffect(() => () => mat.dispose(), [mat]);
   return (
     <group {...onPick}>
-      <mesh material={mat} position={[0, podium.h / 2, 0]} userData={{ pickKey: BOH_KEY }}><boxGeometry args={[podium.w, podium.h, podium.d]} /></mesh>
+      <mesh material={mat} position={[0, podium.h / 2, -(podium.back - podium.front) / 2]} userData={{ pickKey: BOH_KEY }}><boxGeometry args={[podium.w, podium.h, podium.d]} /></mesh>
       <mesh material={mat} position={[0, tower.top / 2, -tower.back]} userData={{ pickKey: BOH_KEY }}><boxGeometry args={[tower.w, tower.top, tower.d]} /></mesh>
       <mesh material={mat} position={[annex.dx, annex.h / 2, annex.dz]} userData={{ pickKey: SUPPLIER_HUB_KEY }}><boxGeometry args={[annex.w, annex.h, annex.d]} /></mesh>
     </group>

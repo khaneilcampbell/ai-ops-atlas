@@ -23,13 +23,13 @@ export const LEVEL=4,WALL=3.2;
 
 /** The exterior's footprints, model space [x0, x1, y0, y1] (build_business_operations_hq.py). */
 export const SHAPE={
- rear:[-4.8,4.8,-1.7,3.0],
+ rear:[-4.8,4.8,-1.7,5.6],                                   // deepened into the strip behind (2026-11-24)
  wings:[[-4.4,-1.75,-3.0,-1.5],[1.75,4.4,-3.0,-1.5]],
  atrium:[-1.5,1.5,-3.05,-1.6],
  pylons:[[-1.85,-1.5,-3.2,-2.75],[1.5,1.85,-3.2,-2.75]],
  // The tower comes forward to the podium front and wraps the atrium (concept diagram front elevation).
- tier1:[-3.6,3.6,-2.9,2.6],
- tier2:[-3.15,3.15,-2.9,2.15],
+ tier1:[-3.6,3.6,-2.9,4.6],
+ tier2:[-3.15,3.15,-2.9,4.15],
  annex:[8.0,11.4,-2.8,0.4],
  bridge:[4.8,8.0,-1.6,-0.8],
  cores:[[-2.7,-1.7,-1.7,-0.5],[1.7,2.7,-1.7,-0.5]],
@@ -126,6 +126,13 @@ export function hqLevel(level:number):HqLevel{
   out.labels.push({name:"Business operations area",sub:"West wing",p:[ix(-3.05),2.4,iz(-2.25)]},{name:"Meeting rooms",sub:"East wing",p:[ix(3.05),2.4,iz(-2.25)]});
   // Rear west: finance and forecasting suite. Rear east: governance and compliance suite.
   deskRows([-4.8,-1.7,.6,3.0],0,"Finance and forecasting suite",out);deskRows([1.7,4.8,.6,3.0],0,"Governance and compliance suite",out);
+  // Behind them, in the new depth: a staff café and a training room either side of a back entrance.
+  out.glass.push(at(0,WALL/2,iz(3.1),ix(9.6),WALL,.08,C.glass));
+  for(const x of [-3.9,-2.7,-1.5])for(const y of [3.9,4.9])out.solid.push(at(ix(x),.74,iz(y),1,.07,1,C.oak),at(ix(x),.37,iz(y),.1,.72,.1,C.steel));
+  out.solid.push(at(ix(-3.2),.55,iz(5.35),ix(2.4),1.1,.6,C.oak),at(ix(-3.2),1.12,iz(5.35),ix(2.5),.08,.7,C.gold));
+  meeting(ix(3.2),iz(4.3),out);out.solid.push(at(ix(3.2),1.6,iz(5.5),ix(2.2),1.2,.08,C.dark));
+  planter(ix(-.8),iz(5.0),0,out);planter(ix(.8),iz(5.0),0,out);
+  out.labels.push({name:"Staff café",sub:"Rear west, new wing",p:[ix(-3.0),2.4,iz(4.4)]},{name:"Training room",sub:"Rear east, new wing",p:[ix(3.2),2.4,iz(4.4)]});
   out.glass.push(at(ix(-3.25),WALL/2,iz(.55),ix(3.1),WALL,.08,C.glass),at(ix(3.25),WALL/2,iz(.55),ix(3.1),WALL,.08,C.glass)); // suites' glass fronts
   out.labels.push({name:"Finance and forecasting",sub:"Suite · rear west",p:[ix(-3.2),2.4,iz(1.8)]},{name:"Governance and compliance",sub:"Suite · rear east",p:[ix(3.2),2.4,iz(1.8)]});
   cores(0,out);
@@ -141,6 +148,10 @@ export function hqLevel(level:number):HqLevel{
   deskRows(SHAPE.wings[0],1,"Business operations",out);deskRows(SHAPE.wings[1],1,"Business operations",out);
   deskRows([-4.8,-2.8,-1.4,2.6],1,"Operations floor",out,3);deskRows([2.8,4.8,-1.4,2.6],1,"Operations floor",out,3);
   meeting(0,iz(1.6),out);
+  // The new rear wing: the operations control room, a video wall facing curved rows of desks.
+  out.solid.push(at(0,1.7,iz(5.35),ix(6.0),1.6,.1,C.dark),at(0,1.7,iz(5.3),ix(5.8),1.4,.02,"#2f6b5a"));
+  deskRows([-3.0,3.0,3.3,4.6],1,"Operations control room",out,2);
+  out.labels.push({name:"Operations control room",sub:"Video wall, new rear wing",p:[0,2.6,iz(4.1)]});
   overlook(out);cores(1,out);
   out.labels.push({name:"Business operations",sub:"Both wings and the floor behind",p:[ix(-3.4),2.4,iz(0.6)]},{name:"Atrium overlook",sub:"Planted rail over the lobby",p:[0,2.2,iz(-1.9)]});
   out.visitors.push([ix(-1.0),iz(.8)],[ix(1.2),iz(.2)]);
@@ -153,6 +164,9 @@ export function hqLevel(level:number):HqLevel{
   slab(SHAPE.rear);add(shell(SHAPE.rear));
   for(const r of aroundAtrium(SHAPE.tier1).slice(0,2)){slab(r);add(shell(r,["n"]));}               // the tower's front, over the wings
   deskRows([-4.8,-1.7,-1.4,2.8],2,"Budget & Forecasting",out,3);deskRows([1.7,4.8,-1.4,2.8],2,"Budget & Forecasting",out,3);
+  for(let i=0;i<6;i++)out.solid.push(at(ix(-2.5+i),1.1,iz(4.8),.7,2.2,.9,"#2b3430"),at(ix(-2.5+i),1.6,iz(4.34),.5,.04,.02,"#7fc4ac")); // data room racks
+  out.glass.push(at(0,WALL/2,iz(3.6),ix(7.0),WALL,.08,C.glass));
+  out.labels.push({name:"Data room",sub:"Forecast models and records, new rear wing",p:[0,2.6,iz(4.6)]});
   overlook(out);cores(2,out);
   // The wings' roofs: café terraces outside the glass.
   for(const w of SHAPE.wings){const sx=w[0]<0?-1:1,t:R=sx<0?[w[0],SHAPE.tier1[0],w[2],w[3]]:[SHAPE.tier1[1],w[1],w[2],w[3]];
@@ -165,11 +179,17 @@ export function hqLevel(level:number):HqLevel{
   title="Floor 3 · Governance & Compliance";atriumFront(out);
   for(const r of aroundAtrium(SHAPE.tier1))slab(r);add(shell(SHAPE.tier1));
   deskRows([-3.6,-.4,-.4,2.4],3,"Governance & Compliance",out,3);deskRows([.4,3.6,-.4,2.4],3,"Governance & Compliance",out,3);
+  for(const x of [-2.6,-1.3,0,1.3,2.6])out.solid.push(at(ix(x),1.0,iz(4.2),1.8,2.0,.5,C.oak));     // compliance archive shelving
+  out.labels.push({name:"Compliance archive",sub:"Policies and audit records",p:[0,2.4,iz(3.6)]});
   deskRows([-3.6,-1.5,-2.8,-1.7],3,"Governance & Compliance",out,1);deskRows([1.5,3.6,-2.8,-1.7],3,"Governance & Compliance",out,1);
   overlook(out);
   // The podium's roof round the tower: planted terrace.
-  for(const r of [[-4.8,-3.6,-1.7,3.0],[3.6,4.8,-1.7,3.0],[-3.6,3.6,2.6,3.0]] as R[])out.solid.push(over(r,-.3,0,C.paving));
-  for(const s of [-1,1])for(const y of [-1.0,.6,2.2])planter(ix(s*4.2),iz(y),0,out);
+  for(const r of [[-4.8,-3.6,-1.7,5.6],[3.6,4.8,-1.7,5.6],[-3.6,3.6,4.6,5.6]] as R[])out.solid.push(over(r,-.3,0,C.paving));
+  for(const s of [-1,1])for(const y of [-1.0,.6,2.2,3.8])planter(ix(s*4.2),iz(y),0,out);
+  // The rear roof garden behind the tower: trees and the gold pergola over a bench.
+  for(const x of [-2.8,-1.2,1.2,2.8])planter(ix(x),iz(5.15),0,out,Math.abs(x)<2?C.purple:C.green,.55);
+  out.solid.push(at(0,1.5,iz(5.1),ix(1.3),.06,ix(.5),C.gold),at(0,.25,iz(5.1),ix(1.0),.5,.4,C.stone));
+  out.labels.push({name:"Rear roof garden",sub:"Trees and a gold pergola",p:[0,2.2,iz(5.15)]});
   out.labels.push({name:"Governance & Compliance",sub:"Identity & Governance records",p:[0,2.4,iz(1.2)]},{name:"Planted terraces",sub:"On the podium roof",p:[ix(-4.2),2.4,iz(.6)]});
   out.visitors.push([ix(1.0),iz(.2)]);
  }else{
@@ -178,7 +198,11 @@ export function hqLevel(level:number):HqLevel{
   meeting(0,iz(1.3),out);deskRows([-3.15,-.6,-.6,.9],4,"Executive offices",out,1);deskRows([.6,3.15,-.6,.9],4,"Executive offices",out,1);
   deskRows([-3.15,-1.5,-2.8,-1.7],4,"Executive offices",out,1);deskRows([1.5,3.15,-2.8,-1.7],4,"Executive offices",out,1);
   overlook(out);
-  for(const r of [[-3.6,-3.15,-2.9,2.6],[3.15,3.6,-2.9,2.6],[-3.15,3.15,2.15,2.6]] as R[])out.solid.push(over(r,-.3,0,C.paving));
+  for(const r of [[-3.6,-3.15,-2.9,4.6],[3.15,3.6,-2.9,4.6],[-3.15,3.15,4.15,4.6]] as R[])out.solid.push(over(r,-.3,0,C.paving));
+  // The new depth: an executive lounge with sofas facing the view over the rail and the bay.
+  for(const x of [-2,0,2])out.solid.push(at(ix(x*.8),.32,iz(3.4),1.8,.45,.72,"#bcb19b"),at(ix(x*.8),.67,iz(3.72),1.8,.65,.14,"#d6cab3"));
+  out.solid.push(at(0,.3,iz(2.9),2.2,.06,1.0,C.oak));
+  out.labels.push({name:"Executive lounge",sub:"New rear wing, view over the bay",p:[0,2.4,iz(3.3)]});
   for(const s of [-1,1])for(const y of [-1.6,.2,1.6])planter(ix(s*3.38),iz(y),0,out,C.green,.4);
   out.labels.push({name:"Boardroom",sub:"Executive floor",p:[0,2.4,iz(1.3)]},{name:"Step terrace",sub:"Planted, round the upper tier",p:[ix(3.38),2.2,iz(.3)]});
  }
