@@ -48,8 +48,8 @@ def window_tile():
     img = bpy.data.images.new("boh_window_tile", N, N)
     px = []
     lin = lambda h: srgb(h)
-    span, line, mull, ceil, dot = lin("#f4f0e6"), lin("#8a6a3c"), lin("#5c4833"), lin("#fffaf0"), lin("#fff3cf")
-    lo, hi = lin("#c9a876"), lin("#e8f4f2")
+    span, line, mull, ceil, dot = lin("#f4f0e6"), lin("#c9a45a"), lin("#4a3a28"), lin("#fff3cf"), lin("#fff3cf")
+    lo, hi = lin("#3a5a3c"), lin("#7f9c74")                                 # warm rooms seen through green glass
     for y in range(N):
         cy = y % C
         for x in range(N):
@@ -125,9 +125,12 @@ def box(building, mat, x0, x1, y0, y1, z0, z1):
     parts.setdefault((building, mat), []).append(o)
     return o
 
-def rbox(building, mat, x0, x1, y0, y1, z0, z1, r, seg=3):
+def rbox(building, mat, x0, x1, y0, y1, z0, z1, r, seg=3, storey=None):
     """Box with rounded vertical corners (radius r, seg facets each), like the reference's curved glass corners.
-    The corner facets are smooth-shaded (they share vertices, so the GLB stays small); the flat sides and top stay flat."""
+    The corner facets are smooth-shaded (they share vertices, so the GLB stays small); the flat sides and top stay flat.
+    Curtain-wall boxes get window UVs that run round the perimeter: panes wrap the curved corners evenly instead of
+    stretching, the bay width is fitted so a whole number of bays closes the loop (no seam), and a mullion sits on
+    the front's centre line. One texture tile is 4 bays across and 4 storeys up."""
     pts = []
     for cx, cy, a0 in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)):
         for k in range(seg + 1):
@@ -138,6 +141,20 @@ def rbox(building, mat, x0, x1, y0, y1, z0, z1, r, seg=3):
         j = (i + 1) % len(pts); f = bm.faces.new((bot[i], bot[j], top[j], top[i]))
         f.smooth = (i % (seg + 1)) != seg                                   # the last face of each corner run is a flat side
     bm.faces.new(top).smooth = False; bm.faces.new(list(reversed(bot))).smooth = False
+    if mat.startswith("curtain"):
+        storey = storey or F
+        n = len(pts); s = [0.0]
+        for i in range(1, n + 1): s.append(s[-1] + math.dist(pts[i - 1], pts[i % n]))
+        L = s[-1]; bays = max(4, round(L)); bay = L / bays                  # about 1.0 map unit, as in the reference
+        f0 = 3 * (seg + 1) - 1                                              # the front side (y0), running +x
+        origin = s[f0] + ((x0 + x1) / 2 - pts[f0][0])                       # front centre
+        uvl = bm.loops.layers.uv.new("UVMap"); bm.verts.index_update(); bm.faces.ensure_lookup_table()
+        for fi, f in enumerate(bm.faces):
+            for lp in f.loops:
+                if fi >= n: lp[uvl].uv = (.3, .5); continue                 # top and bottom sit under caps
+                vi = lp.vert.index % n
+                si = L if (fi == n - 1 and vi == 0) else s[vi]              # the closing side ends at L, not 0
+                lp[uvl].uv = ((si - origin) / bay / 4, lp.vert.co.z / (4 * storey))
     me = bpy.data.meshes.new("rbox"); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new("rbox", me); scene.collection.objects.link(o); me.materials.append(MAT[mat])
     parts.setdefault((building, mat), []).append(o); return o
@@ -356,7 +373,7 @@ AXC, AYC, AW, AD, AF = 9.7, -1.2, 3.4, 3.2, 0.75   # centre (x, y), width, depth
 AH = 2 * AF
 ax0, ax1, ay0, ay1 = AXC - AW / 2, AXC + AW / 2, AYC - AD / 2, AYC + AD / 2
 AR = .45                                                                    # annex corner radius
-rbox(A, "curtain", ax0 + .05, ax1 - .05, ay0 + .05, ay1 - .05, 0, AH, AR - .05)
+rbox(A, "curtain", ax0 + .05, ax1 - .05, ay0 + .05, ay1 - .05, 0, AH, AR - .05, storey=AF)
 for i in range(3):
     z = i * AF
     rbox(A, "stone", ax0 - .04, ax1 + .04, ay0 - .04, ay1 + .04, z - (.05 if i else 0), z + .08, AR + .04)
@@ -563,19 +580,9 @@ for (b, m), objs in parts.items():
     drop = [f for f in bm.faces if f.normal.z < -0.99 or (m == "paint" and f.normal.z < 0.99)]
     bmesh.ops.delete(bm, geom=drop, context="FACES_ONLY")
     bm.to_mesh(o.data); bm.free()
-    # Window UVs on the curtain wall only (every other mesh drops its UVs, so the GLB stays small): one texture
-    # tile is 4 bays of 1.0 across and 4 storeys up. Wide floor-to-ceiling panes, sized after Khaneil's reference
-    # image; mullions fall on whole map units, so they line up with the gold fins.
+    # Window UVs on the curtain wall only (rbox writes them, running round each perimeter); every other mesh
+    # drops its UVs, so the GLB stays small.
     while not m.startswith("curtain") and o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
-    if m.startswith("curtain"):
-        storey = AF if b == "annex" else F
-        uv = o.data.uv_layers[0].data if o.data.uv_layers else o.data.uv_layers.new(name="UVMap").data
-        for poly in o.data.polygons:
-            n = poly.normal
-            for li in poly.loop_indices:
-                co = o.matrix_world @ o.data.vertices[o.data.loops[li].vertex_index].co
-                if abs(n.z) > .5: uv[li].uv = (.3, .5)                      # tops sit under stone or gold caps
-                else: uv[li].uv = ((co.y if abs(n.x) > .5 else co.x) / 4.0, co.z / (4 * storey))
 
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "business-operations-hq.blend"))

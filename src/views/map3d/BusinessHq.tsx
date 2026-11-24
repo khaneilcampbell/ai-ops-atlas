@@ -50,8 +50,8 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
   useEffect(() => {
     obj.traverse((c) => {
       const mat = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      // Lit offices show through the clear glass by day too.
-      if (mat?.userData.curtain) mat.emissiveIntensity = night ? 0.95 : 0.06;
+      // Golden-lit offices show through the green glass by day too (reference sheet), brighter at night.
+      if (mat?.userData.curtain) mat.emissiveIntensity = night ? 0.95 : 0.05;
       else if (mat?.emissive && mat.emissive.getHex() !== 0) mat.emissiveIntensity = (mat.userData.baseEmissive ?? 1) * (night ? 2.2 : 0.7);
     });
     invalidate();
