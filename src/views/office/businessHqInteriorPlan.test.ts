@@ -26,7 +26,7 @@ describe("Business Operations HQ interior", () => {
   it("steps like the building: podium with wings, then the rear block, then two narrowing tower tiers", () => {
     // (The glazed link to the Investment Operations wing crosses the podium roof; it is not part of the tower's steps.)
     const link = (x: number) => x > SHAPE.wingLink[0] * K - 0.01 && x < SHAPE.wingLink[1] * K + 0.01;
-    const span = (l: number) => { const xs = levels[l].glass.filter((g) => !link(g.p[0])).map((g) => Math.abs(g.p[0]) + g.s[0] / 2).filter((x) => x < 15); return Math.max(...xs); };
+    const span = (l: number) => { const xs = levels[l].glass.filter((g) => !link(g.p[0])).filter((g) => Math.abs(g.p[0]) <= SHAPE.rear[1] * K + 0.5).map((g) => Math.abs(g.p[0]) + g.s[0] / 2); return Math.max(...xs); };   // the HQ itself, not its wings or annex
     expect(span(0)).toBeCloseTo(4.8 * K, 1);
     expect(span(3)).toBeLessThan(span(2));
     expect(span(4)).toBeLessThan(span(3));
@@ -156,3 +156,38 @@ describe("the connection to the Investment Operations wing", () => {
     expect(BOH_ENTRANCE.wing.approach[0]).toEqual(BOH_ENTRANCE.approach[0]);   // from the same street point
   });
 });
+
+describe("the operations wing, inside as outside", () => {
+  const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
+  const o = BOH_MODEL.opsWing;
+  const glassAt = (l: number, test: (x: number, y: number, g: { s: number[] }) => boolean) => levels[l].glass.some((g) => test(g.p[0] / K, -g.p[2] / K, { s: g.s }));
+  it("has the exterior's footprints: front leg, east leg and its landing, podium, skybridge and courtyard", () => {
+    expect(script).toContain(`"front": (${o.front.join(", ")})`);
+    expect(script).toContain(`"east": (${o.east.join(", ")})`);
+    expect(script).toContain(`"podium": (${o.podium.join(", ")})`);
+    expect(script).toContain(`"landing": ${o.landing}`);
+    expect(SHAPE.opsFront).toEqual([o.front[0], o.east[0], o.front[2], o.front[3]]);
+    expect(SHAPE.opsEast).toEqual(o.east);
+    expect(SHAPE.opsLanding).toEqual([o.east[0], o.east[1], o.east[3], o.landing]);
+    expect(SHAPE.opsPodium).toEqual(o.podium);
+    expect(SHAPE.skybridge).toEqual([SHAPE.tier1[1], o.bridge[1], o.bridge[2], o.bridge[3]]);
+    expect(SHAPE.courtyard).toEqual([o.podium[1], o.east[0], o.front[3], o.east[3]]);
+  });
+  it("is walkable from the HQ: open from the east wing into the podium, and a door from the tower onto the skybridge", () => {
+    // Level 0: no glass on the HQ east wing's east face, where the podium meets it.
+    expect(glassAt(0, (x, y, g) => Math.abs(x - SHAPE.wings[1][1]) < .05 && g.s[0] < .2 && y > SHAPE.wings[1][2] && y < SHAPE.wings[1][3])).toBe(false);
+    // Level 3: no glass in the tower's east wall across the skybridge, and the bridge's own walls along it.
+    const [, , by0, by1] = SHAPE.skybridge;
+    expect(glassAt(3, (x, y, g) => Math.abs(x - SHAPE.tier1[1]) < .05 && g.s[0] < .2 && y + g.s[2] / K / 2 > by0 + .02 && y - g.s[2] / K / 2 < by1 - .02)).toBe(false);
+    expect(glassAt(3, (x, y) => x > SHAPE.tier1[1] && x < SHAPE.skybridge[1] && Math.abs(y - by0) < .05)).toBe(true);
+    for (const n of ["Skybridge"]) expect(levels[3].labels.map((b) => b.name)).toContain(n);
+    for (const n of ["Podium link", "Courtyard", "Wing entrance"]) expect(levels[0].labels.map((b) => b.name)).toContain(n);
+  });
+  it("has its own street door in the front leg, as outside, and desks on every floor of the wing", () => {
+    const f = SHAPE.opsFront;
+    expect(glassAt(0, (x, y, g) => Math.abs(y - f[2]) < .05 && x - g.s[0] / K / 2 < 9.15 && x + g.s[0] / K / 2 > 8.65)).toBe(false);
+    expect(script).toContain('box(H, "glow", 8.6, 9.2, OW["front"][2]');
+    for (const l of [0, 1, 2, 3]) expect(hqSeats().some((s) => s.level === l && s.room === "Operations wing"), `wing desks, level ${l}`).toBe(true);
+  });
+});
+

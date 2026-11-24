@@ -8,7 +8,7 @@ import { buildScene } from "./scene";
 import { financialKey } from "./financialPlan";
 import { financialDimensions } from "./financialArchitecture";
 import { DEALERSHIP_KEY } from "./dealershipPlan";
-import { BOH_ENTRANCE, BOH_GROUNDS, BOH_KEY, BOH_NAME, CLEARED_FOR_BOH, SUPPLIER_HUB_KEY, businessHqApproach, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
+import { BOH_ENTRANCE, BOH_GROUNDS, BOH_KEY, BOH_MODEL, BOH_NAME, CLEARED_FOR_BOH, SUPPLIER_HUB_KEY, businessHqApproach, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
 import { passWidth, standingClearHeight } from "./agentBody";
 import { agentJobs } from "../../catalog/agentJobs";
 import { planAgentCommutes } from "./agentCommutes";
@@ -76,8 +76,10 @@ describe("Business Operations HQ in the Financial District corner", () => {
         const dim = financialDimensions(b.id);
         expect(overlaps(r, { x: fd.x + b.x, z: fd.z + b.z, w: dim.w, d: dim.d }), `${name} / ${b.id}`).toBe(false);
       }
-      // The west wing and its court are part of the HQ's own frame; everything else stays off the buildings.
-      for (const part of name.startsWith("west") ? [f.annex] : [f.hq, f.annex]) expect(overlaps(r, part), name).toBe(false);
+      // The west wing and its court, and the operations wing, its podium and the courtyard, join the HQ's own frame;
+      // everything else stays off the buildings. (The east leg's top-floor landing runs over the annex's front edge,
+      // above its roof: it is not in the ground footprint.)
+      for (const part of /^(west|ops|courtyard)/.test(name) ? [f.annex] : [f.hq, f.annex]) expect(overlaps(r, part), name).toBe(false);
     }
     // No city tree or shrub is left standing in the garage, the yard or the lane.
     for (const t of [...drawn.trees, ...drawn.bushes]) for (const r of Object.values(g)) expect(overlaps({ x: t.x, z: t.z, w: 0, d: 0 }, r)).toBe(false);
@@ -93,7 +95,7 @@ describe("Business Operations HQ in the Financial District corner", () => {
     const glb = readFileSync("public/models/map/business-operations-hq.glb");
     const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as { meshes: { name: string }[] };
     const names = json.meshes.map((m) => m.name);
-    for (const n of ["hq_concrete", "hq_white", "annex_asphalt", "annex_white", "annex_tire", "annex_shrub", "annex_pine"]) expect(names, n).toContain(n);
+    for (const n of ["hq_concrete", "hq_white", "annex_asphalt", "annex_white", "annex_tire", "annex_shrub"]) expect(names, n).toContain(n);
   });
 
   it("gives only the curtain wall window UVs, embeds no images (the site's CSP would block them) and opens the atrium", () => {
@@ -150,4 +152,20 @@ describe("Business Operations HQ in the Financial District corner", () => {
     expect(statSync(glb).size).toBeLessThan(300_000);
     expect(existsSync("assets/business-operations-hq/business-operations-hq.blend")).toBe(true);
   });
+
+  it("adds the operations wing as a connected campus: lower than the tower, clear of the lanes, bridged from the tower", () => {
+    const o = BOH_MODEL.opsWing, g = BOH_GROUNDS, F = 0.7;
+    // The HQ stays the tallest: the wing's legs are three and four storeys against the tower's roof.
+    expect(Math.max(o.storeys.front, o.storeys.east) * F).toBeLessThan(BOH_MODEL.tower.top / 2);
+    // Clear of the east lane, the front lane and the hedge between it and the wing.
+    for (const r of [o.front, o.east]) { expect(r[1]).toBeLessThan(g.laneNorth[0] - 0.2); expect(r[2]).toBeGreaterThan(g.laneEast[3] + 0.4); }
+    // The skybridge runs from the tower's east face to the east leg's landing, above the annex's roof.
+    expect(o.bridge[0]).toBeLessThanOrEqual(BOH_MODEL.tower.w / 2);
+    expect(o.bridge[1]).toBe(o.east[0]);
+    expect(o.bridge[2]).toBeGreaterThanOrEqual(o.east[3] - 0.1); expect(o.bridge[3]).toBeLessThanOrEqual(o.landing);
+    expect(o.bridgeZ[0]).toBeGreaterThan(BOH_MODEL.annex.h + 0.3);
+    // The podium meets the HQ's east podium wing and the front leg.
+    expect(o.podium[0]).toBeLessThanOrEqual(4.4); expect(o.podium[1]).toBe(o.front[0]);
+  });
 });
+

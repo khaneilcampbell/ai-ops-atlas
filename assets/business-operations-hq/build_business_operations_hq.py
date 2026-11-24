@@ -192,9 +192,9 @@ def cyl(building, mat, x, y, z0, z1, r, n=8):
     for poly in o.data.polygons: poly.use_smooth = abs(poly.normal.z) < .5   # round sides share vertices; caps stay flat
     parts.setdefault((building, mat), []).append(o); return o
 
-def blob(building, mat, x, y, z, r, sz=1.0):
+def blob(building, mat, x, y, z, r, sz=1.0, sub=1):
     """Low-poly canopy or shrub: an icosphere, squashed by sz."""
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=(x, y, z))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=r, location=(x, y, z))
     o = bpy.context.active_object; o.scale = (1, 1, sz); o.data.materials.append(MAT[mat])
     o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))   # soft foliage; shared vertices keep the GLB small
     parts.setdefault((building, mat), []).append(o); return o
@@ -252,12 +252,8 @@ for sx in (-1, 1):
     x0, x1 = sorted((sx * WX0, sx * WX1))
     rbox(H, "curtain", x0, x1, -PD / 2 + .05, WY1, 0, 2 * F, WR)
     rbox(H, "stone", x0 - .04, x1 + .04, -PD / 2 + .01, WY1, 2 * F - .02, 2 * F + .12, WR + .04)       # wing roof band
-    for x in (2.4, 3.0, 3.6):                                                # gold fins on the wing fronts
-        box(H, "bronze", sx * x - .03, sx * x + .03, -PD / 2 - .02, -PD / 2 + .05, .08, 2 * F)
-    for y in (-1.0, 0.0, 1.0, 2.0):                                         # and on the rear block's flanks
-        box(H, "bronze", sx * PW / 2 + (.0 if sx > 0 else -.06), sx * PW / 2 + (.06 if sx > 0 else 0), y - .03, y + .03, .08, PH)
-    for y in (-2.6, -2.0):                                                  # and the wings' flanks
-        box(H, "bronze", sx * WX1 + (.0 if sx > 0 else -.06), sx * WX1 + (.06 if sx > 0 else 0), y - .03, y + .03, .08, 2 * F)
+    # (The podium's fins are the runtime champagne blades on every other bay line, bohWindowFrames.ts, since Nov 24;
+    # the boxes that used to stand here doubled them and went to make room for the operations wing.)
     box(H, "shrub", x0 + .15, x1 - .15, -PD / 2 - .32, -PD / 2 - .08, .03, .2)            # planted edge at the wing's foot
     # Wing terrace (2nd-floor roof): planter edge, a small tree, two cafe umbrellas, glass balustrade.
     zt = 2 * F + .12
@@ -446,8 +442,7 @@ for x in [ax1 - 1.25 + k * .18 for k in range(5)]:
 box(A, "gold", ax0 + .3, ax0 + 1.5, ay0 - .5, ay0, .75, .8)                              # entrance canopy
 box(A, "green", ax0 + .2, ax1 - .2, ay0 + .2, ay1 - .2, AH + .22, AH + .3)               # green roof
 box(A, "frame", AXC - .6, AXC + .6, AYC - .35, AYC + .55, AH + .3, AH + .48)            # skylight
-for x, y in ((ax0 - .5, ay0 - .5), (ax1 - .3, ay0 - .75)):   # east tree kept clear of the service lane
-    tree(A, x, y, 0, .9)
+tree(A, ax0 - .5, ay0 - .5, 0, .9)                          # (its east twin made way for the operations wing)
 # Covered walkway at first-floor level from the HQ podium's east face to the annex.
 wx0, wx1, wy = PW / 2, ax0, AYC
 box(A, "stone", wx0, wx1, wy - .4, wy + .4, .7, .8)
@@ -469,6 +464,15 @@ G = BOH_GROUNDS = {
     "lane_y": (-7.575, -6.825),          # east-west leg from x = 2.8, continuing the street connection (centre y = -7.2)
     "lane_west": (-11.9, -11.05),        # service road up the west side (x0, x1), beyond the Investment Operations wing
     "lane_back": (6.1, 6.95),            # and along the strip behind the plot (y0, y1), behind the garage, into the yard
+}
+
+# The operations wing's footprints (model space x0, x1, y0, y1; see the wing below). Matches BOH_MODEL.opsWing.
+OW = {
+    "front": (5.8, 11.4, -6.3, -5.1),     # three-storey leg along the front street
+    "east": (9.9, 11.4, -6.3, -2.95),     # four-storey leg up the east lane
+    "landing": -2.3,                      # its top floor runs on to here, over the annex's front edge
+    "podium": (4.4, 5.8, -6.3, -1.6),     # one-storey podium joining it to the HQ
+    "bridge": (3.3, 9.9, -2.85, -2.4, 2.2, 2.75),   # skybridge x0, x1, y0, y1, deck, roof
 }
 
 VEHICLES = {"garageCars": 0, "boxTrucks": 0, "semis": 0}   # must match BOH_GROUNDS.vehicles in businessHqPlan.ts
@@ -592,19 +596,18 @@ for x in (gx0 + 1.3, gx1 - .4):
     cyl(H, "frame", x, (gy0 + gy1) / 2, 3 * DECK, 3 * DECK + .42, .02, 5)
     box(H, "glow", x - .07, x + .07, (gy0 + gy1) / 2 - .03, (gy0 + gy1) / 2 + .03, 3 * DECK + .42, 3 * DECK + .45)
 
-# Gardens. East lawn between the forecourt, the annex and the lane: a grove, shrubs with flowers, a hedge
-# along the lane and a paved path to the annex entrance.
-box(A, "stone", 8.55, 9.25, ly1 + .06, ay0 - .5, 0, .03)
+# Gardens. The landscaped courtyard between the HQ and the operations wing (below): a lawn, the grove's two trees,
+# shrubs with flowers; a hedge along the lane in front of the wing and a paved path to the wing's entrance.
+box(A, "stone", 8.55, 9.25, ly1 + .06, OW["front"][2], 0, .03)
 for x0, x1 in ((5.35, 8.4), (9.4, 11.55)):
     hedge(A, x0, x1, ly1 + .12, ly1 + .3)
-for x, y, s in ((5.9, -4.3, 1.0), (7.3, -4.6, 1.1), (10.25, -4.5, .95), (6.6, -5.75, .9), (10.9, -5.7, 1.0)):
-    big_tree(A, x, y, s, "jacaranda" if (x, y) in ((7.3, -4.6), (10.9, -5.7)) else "leaf" if int(x * 10) % 2 else "green")
-for x, y in ((5.7, -6.1), (7.7, -6.0)):
-    pine(A, x, y, .9)
-for x, y, f in ((6.4, -3.6, True), (8.0, -5.2, False), (9.8, -5.4, True), (11.1, -4.4, False), (8.1, -3.9, True), (9.7, -3.5, False)):
+box(A, "green", OW["podium"][1] + .15, OW["east"][0] - .15, OW["front"][3] + .15, OW["east"][3] - .1, 0, .05)   # courtyard lawn
+for x, y, s in ((6.3, -4.3, 1.0), (8.4, -4.0, 1.1)):
+    big_tree(A, x, y, s, "jacaranda" if x > 7 else "leaf")
+for x, y, f in ((6.4, -3.3, True), (7.4, -4.7, False), (9.4, -4.6, True), (9.5, -3.4, False)):
     shrub(A, x, y, 1.0, f)
 # Garden under the walkway between the podium and the annex.
-for x, y, f in ((5.5, -2.4, True), (7.1, -2.3, True)):
+for x, y, f in ((6.2, -2.2, True), (7.1, -2.3, True)):
     shrub(A, x, y, 1.1, f)
 tree(A, 6.9, .2, 0, .85, "leaf")
 # Street trees and shrubs along the plot's front edge, south of the lane, east of the street connection's
@@ -665,6 +668,38 @@ box(H, "clear", WING_LINK[0], WING_LINK[1], WING_LINK[2], WING_LINK[3], PH + .12
 box(H, "stone", WING_LINK[0] - .02, WING_LINK[1], WING_LINK[2] - .04, WING_LINK[3] + .04, zw + WUH, zw + WUH + .1)
 cyl(H, "stone", -6.4, -4.6, .03, .12, .6, 12)
 cyl(H, "water", -6.4, -4.6, .03, .14, .5, 12)
+
+# ---- Operations wing (Khaneil 2026-11-24: "connected Business Operations campus") ------------------------------
+# An L-shaped wing on the HQ's former east garden: a three-storey leg along the front street and a four-storey leg up
+# the east lane, rounded where they wrap the street corner, in the HQ's ivory stone and green-gray curtain wall
+# (runtime glass and frames, bohTextures/bohWindowFrames). A one-storey podium joins it to the HQ at ground level;
+# one enclosed glass skybridge crosses the courtyard from the tower to the east leg's top floor, whose north end
+# cantilevers over the annex's front edge to meet it. Its own entrance faces the front street. Part of the HQ
+# (hq_ prefix: same selection, label and entry). Matches BOH_MODEL.opsWing and the interior's SHAPE.opsWing.
+OWF, OWE = 3 * F, 4 * F                                                     # leg heights: front 3 storeys, east 4
+rbox(H, "curtain", *OW["front"], 0, OWF, .45, seg=2)
+rbox(H, "curtain", *OW["east"], 0, OWE, .45, seg=2)
+rbox(H, "curtain", OW["east"][0], OW["east"][1], OW["east"][3] - .1, OW["landing"], 3 * F, OWE, .3, seg=2)   # cantilevered landing
+rbox(H, "stone", OW["front"][0] - .04, OW["front"][1] + .04, OW["front"][2] - .04, OW["front"][3] + .04, OWF - .02, OWF + .12, .5, seg=2)
+rbox(H, "stone", OW["east"][0] - .04, OW["east"][1] + .04, OW["east"][2] - .04, OW["landing"] + .04, OWE - .02, OWE + .12, .5, seg=2)
+box(H, "green", OW["front"][0] + .2, OW["east"][0] - .1, OW["front"][2] + .2, OW["front"][3] - .2, OWF + .12, OWF + .16)   # planted terrace on the front leg
+box(H, "green", OW["east"][0] + .2, OW["east"][1] - .2, OW["east"][2] + .2, OW["landing"] - .2, OWE + .12, OWE + .16)       # green roof, east leg
+for x, y in ((7.0, -5.7), (10.65, -4.2)):
+    tree(H, x, y, OWF + .12 if x < 9 else OWE + .12, .8, "jacaranda" if x < 9 else "green")
+# (Its fins are the runtime champagne blades, as on the rest of the curtain wall.)
+# Its entrance: a lit glass door under a champagne canopy on a stone fascia, on the path from the lane.
+box(H, "glow", 8.6, 9.2, OW["front"][2] - .03, OW["front"][2], 0, .62)
+box(H, "bronze", 8.3, 9.5, OW["front"][2] - .7, OW["front"][2], .82, .9)
+box(H, "stone", 8.3, 9.5, OW["front"][2] - .72, OW["front"][2] - .64, .76, .94)
+# Ground-level podium joining the wing to the HQ, with a planted roof edge.
+rbox(H, "curtain", *OW["podium"], 0, F, .3, seg=2)
+rbox(H, "stone", OW["podium"][0], OW["podium"][1] + .04, OW["podium"][2] - .04, OW["podium"][3], F - .02, F + .12, .34, seg=2)
+box(H, "green", OW["podium"][0] + .15, OW["podium"][1] - .15, OW["podium"][2] + .15, OW["podium"][3] - .15, F + .12, F + .2)
+# The skybridge: glass walls and roof on a stone deck, from the tower's east face to the east leg's landing.
+SB = OW["bridge"]
+box(H, "stone", SB[0], SB[1], SB[2] - .03, SB[3] + .03, SB[4] - .08, SB[4])
+box(H, "clear", SB[0], SB[1], SB[2], SB[3], SB[4], SB[5])
+box(H, "frame", SB[0], SB[1], SB[2] - .04, SB[3] + .04, SB[5], SB[5] + .06)
 
 # ---- Join per building and material, export ------------------------------------------------
 for (b, m), objs in parts.items():
