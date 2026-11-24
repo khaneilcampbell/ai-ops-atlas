@@ -1,5 +1,5 @@
 import {GALLERIA_FLOORS,GALLERIA_ID,GALLERIA_KEY,GALLERIA_NAME} from "../views/map3d/galleriaPlan";
-import {BOH_FLOORS,BOH_ID,BOH_KEY,BOH_NAME,SUPPLIER_HUB_ID,SUPPLIER_HUB_KEY,SUPPLIER_HUB_NAME} from "../views/map3d/businessHqPlan";
+import {BOH_FLOORS,BOH_GROUNDS_INFO,BOH_ID,BOH_KEY,BOH_NAME,SUPPLIER_HUB_ID,SUPPLIER_HUB_KEY,SUPPLIER_HUB_NAME} from "../views/map3d/businessHqPlan";
 import { AgentMemoryPanel } from "../views/tasks/MemoryPanels";
 import { RoutinePanel } from "../views/agents/RoutinePanel";
 import { BuildingInside } from "./BuildingInside";
@@ -272,6 +272,7 @@ function BusinessHqDetail() {
     <div className="panel-body selectable"><ModuleSection/><BusinessLink/>
       <p>A green-glass and warm-stone mid-rise: a full-height glass atrium between two stone pylons, gold fins and a gold lobby canopy, planted terraces on the podium and roof, and a forecourt with a reflecting pool. The smaller Vendor &amp; Supplier Hub annex stands beside it, joined by a covered walkway.</p>
       <section><div className="section-title">Floors</div><ul>{BOH_FLOORS.map(f=><li key={f.floor}><strong>{f.label}</strong> · {f.summary}</li>)}</ul></section>
+      <section><div className="section-title">Grounds</div><ul>{BOH_GROUNDS_INFO.map(g=><li key={g.label}><strong>{g.label}</strong> · {g.summary}</li>)}</ul></section>
       <section><div className="section-title">Annex</div><button className="text-btn" onClick={()=>select(selectionOf(SUPPLIER_HUB_KEY))}>{SUPPLIER_HUB_NAME} →</button></section>
       <HousedBuildings host={BOH_KEY}/>
       <dl className="kv"><dt>Repository / workflow</dt><dd>{live?`Reads ${live.connectors.join(", ")}`:"Not connected"}</dd><dt>Model</dt><dd>Built in Blender (assets/business-operations-hq)</dd></dl>
@@ -282,7 +283,7 @@ function BusinessHqDetail() {
 function SupplierHubDetail() {
   const { select } = useAtlas();
   return <><Head eyebrow={`Annex · Part of ${BOH_NAME}`} title={SUPPLIER_HUB_NAME} building={SUPPLIER_HUB_KEY}><span className="chip">Planned · Visual building</span></Head>
-    <div className="panel-body selectable"><p>A two-storey stone and glass annex with a gold fin screen and a green roof, joined to the HQ podium by a covered walkway. Vendors and suppliers belong to Business Operations HQ, which shows its module and data.</p>
+    <div className="panel-body selectable"><p>A two-storey stone and glass annex with a gold fin screen and a green roof, joined to the HQ podium by a covered walkway. Behind it is the loading yard, with box trucks at its two dock doors, and a service lane runs up its east side. Vendors and suppliers belong to Business Operations HQ, which shows its module and data.</p>
       <button className="text-btn" onClick={()=>select(selectionOf(BOH_KEY))}>Open {BOH_NAME} →</button>
       <dl className="kv"><dt>Assigned workers</dt><dd>None</dd><dt>Repository / workflow</dt><dd>Not connected</dd></dl></div></>;
 }

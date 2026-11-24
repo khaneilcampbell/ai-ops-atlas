@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { catalog } from "../../catalog";
 import { WORKSPACE, hostOf } from "../../modules/workspace";
 import { FINANCE_PLAN } from "../../finance/benjaire";
@@ -8,7 +8,7 @@ import { buildScene } from "./scene";
 import { financialKey } from "./financialPlan";
 import { financialDimensions } from "./financialArchitecture";
 import { DEALERSHIP_KEY } from "./dealershipPlan";
-import { BOH_KEY, CLEARED_FOR_BOH, SUPPLIER_HUB_KEY, businessHqFootprints, presentBusinessHq } from "./businessHqPlan";
+import { BOH_GROUNDS, BOH_KEY, CLEARED_FOR_BOH, SUPPLIER_HUB_KEY, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
 
 const planned = buildScene(layoutMap(catalog, [], "district"));
 const drawn = presentBusinessHq(planned);
@@ -55,6 +55,38 @@ describe("Business Operations HQ in the Financial District corner", () => {
     expect(f.hq.z + f.hq.d / 2).toBeLessThan(fd.street[0][1] - 0.4);
     expect(f.annex.w * f.annex.d).toBeLessThan((f.hq.w * f.hq.d) / 3);
     expect(f.annex.y1).toBeLessThan(f.hq.y1 / 3);
+  });
+
+  it("keeps the garage, loading yard and service lane on the HQ's own plot", () => {
+    const hq = drawn.businessHq!, g = businessHqGrounds(hq), f = businessHqFootprints(hq), fd = drawn.financial!, lot = planned.dealership!.lot;
+    const rail = Math.max(...planned.communityRail!.loop!.route.map(([x]) => x));
+    for (const [name, r] of Object.entries(g)) {
+      // Between the district's back edge and its street edge, west of the perimeter railway.
+      expect(r.z - r.d / 2, name).toBeGreaterThanOrEqual(lot.z);
+      expect(r.z + r.d / 2, name).toBeLessThanOrEqual(lot.z + lot.d);
+      expect(r.x + r.w / 2, name).toBeLessThanOrEqual(lot.x + lot.w);
+      expect(r.x + r.w / 2, name).toBeLessThan(rail - 1);
+      for (const b of fd.buildings) {
+        const dim = financialDimensions(b.id);
+        expect(overlaps(r, { x: fd.x + b.x, z: fd.z + b.z, w: dim.w, d: dim.d }), `${name} / ${b.id}`).toBe(false);
+      }
+      for (const part of [f.hq, f.annex]) expect(overlaps(r, part), name).toBe(false);
+    }
+    // No city tree or shrub is left standing in the garage, the yard or the lane.
+    for (const t of [...drawn.trees, ...drawn.bushes]) for (const r of Object.values(g)) expect(overlaps({ x: t.x, z: t.z, w: 0, d: 0 }, r)).toBe(false);
+  });
+
+  it("counts the same vehicles the build script places", () => {
+    const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
+    expect(script).toContain('"garage": (5.2, 8.7, 1.3, 5.2)');
+    expect(script).toContain('"yard": (8.8, 12.45, 0.45, 5.3)');
+    const { garageCars, boxTrucks, semis } = BOH_GROUNDS.vehicles;
+    expect(garageCars + boxTrucks + semis).toBe(27);
+    // The grounds are in the shipped model: garage concrete, vehicle paint and tyres, the lane, planting.
+    const glb = readFileSync("public/models/map/business-operations-hq.glb");
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as { meshes: { name: string }[] };
+    const names = json.meshes.map((m) => m.name);
+    for (const n of ["hq_concrete", "hq_white", "annex_asphalt", "annex_white", "annex_tire", "annex_shrub", "hq_pine"]) expect(names, n).toContain(n);
   });
 
   it("ships a light Blender-built model", () => {

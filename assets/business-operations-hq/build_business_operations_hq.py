@@ -50,6 +50,18 @@ MAT = {
     "green": material("boh_terrace_green", srgb("#5f9a3c"), rough=0.9),
     "frame": material("boh_dark_frame", srgb("#163b31"), metal=0.3, rough=0.45),
     "glow": material("boh_lobby_glow", srgb("#f3d9a6"), emit=srgb("#ffcf86"), strength=1.2),
+    # Grounds: garage, loading yard, service lane, vehicles and planting.
+    "asphalt": material("boh_asphalt", srgb("#43484a"), rough=0.92),
+    "concrete": material("boh_concrete", srgb("#cfcbc1"), rough=0.85),
+    "paint": material("boh_line_paint", srgb("#f4f1e6"), rough=0.6),
+    "leaf": material("boh_leaf_deep", srgb("#3f7d36"), rough=0.9),
+    "pine": material("boh_conifer", srgb("#2c5f37"), rough=0.9),
+    "shrub": material("boh_shrub", srgb("#4c8a3a"), rough=0.95),
+    "bloom": material("boh_bloom", srgb("#e59aa8"), rough=0.8),
+    "white": material("boh_vehicle_white", srgb("#eef0ec"), rough=0.4),
+    "red": material("boh_vehicle_red", srgb("#a8483b"), rough=0.45),
+    "blue": material("boh_vehicle_blue", srgb("#3f6290"), rough=0.45),
+    "tire": material("boh_tire", srgb("#202224"), rough=0.9),
 }
 
 parts = {}  # (building, material) -> list of objects
@@ -68,11 +80,39 @@ def cyl(building, mat, x, y, z0, z1, r, n=8):
     o = bpy.context.active_object; o.data.materials.append(MAT[mat])
     parts.setdefault((building, mat), []).append(o); return o
 
-def tree(building, x, y, z, s=1.0):
+def blob(building, mat, x, y, z, r, sz=1.0):
+    """Low-poly canopy or shrub: an icosphere, squashed by sz."""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=(x, y, z))
+    o = bpy.context.active_object; o.scale = (1, 1, sz); o.data.materials.append(MAT[mat])
+    o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))   # soft foliage; shared vertices keep the GLB small
+    parts.setdefault((building, mat), []).append(o); return o
+
+def tree(building, x, y, z, s=1.0, leaf="green"):
     cyl(building, "frame", x, y, z, z + 0.28 * s, 0.035 * s, 5)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.26 * s, location=(x, y, z + 0.42 * s))
-    o = bpy.context.active_object; o.data.materials.append(MAT["green"])
-    parts.setdefault((building, "green"), []).append(o)
+    blob(building, leaf, x, y, z + 0.42 * s, 0.26 * s)
+
+def big_tree(building, x, y, s=1.0, leaf="leaf"):
+    """Two-lobed street tree, taller than the terrace trees."""
+    cyl(building, "frame", x, y, 0, 0.42 * s, 0.045 * s, 5)
+    blob(building, leaf, x, y, 0.62 * s, 0.32 * s, 0.9)
+    blob(building, leaf, x + 0.13 * s, y - 0.08 * s, 0.82 * s, 0.22 * s)
+
+def pine(building, x, y, s=1.0):
+    cyl(building, "frame", x, y, 0, 0.16 * s, 0.035 * s, 5)
+    for k, (r, h) in enumerate(((0.24, 0.42), (0.18, 0.36), (0.11, 0.3))):
+        z0 = 0.12 * s + k * 0.2 * s
+        bpy.ops.mesh.primitive_cone_add(vertices=7, radius1=r * s, depth=h * s, location=(x, y, z0 + h * s / 2))
+        o = bpy.context.active_object; o.data.materials.append(MAT["pine"])
+        parts.setdefault((building, "pine"), []).append(o)
+
+def shrub(building, x, y, s=1.0, flowers=False):
+    blob(building, "shrub", x, y, 0.07 * s, 0.13 * s, 0.75)
+    if flowers:
+        for dx, dy in ((0.06, 0.04), (-0.04, -0.06)):
+            box(building, "bloom", x + (dx - .025) * s, x + (dx + .025) * s, y + (dy - .025) * s, y + (dy + .025) * s, .12 * s, .17 * s)
+
+def hedge(building, x0, x1, y0, y1, h=0.16):
+    box(building, "shrub", x0, x1, y0, y1, 0, h)
 
 def torus(building, mat, x, y, z, R, r, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=16, minor_segments=4, location=(x, y, z), rotation=rot)
@@ -193,7 +233,7 @@ box(A, "glow", ax0 + .2, ax1 - .2, ay0 + .2, ay1 - .2, .1, .55)
 box(A, "gold", ax0 + .3, ax0 + 1.5, ay0 - .5, ay0, .75, .8)                              # entrance canopy
 box(A, "green", ax0 + .2, ax1 - .2, ay0 + .2, ay1 - .2, AH + .22, AH + .3)               # green roof
 box(A, "frame", AXC - .6, AXC + .6, AYC - .35, AYC + .55, AH + .3, AH + .48)            # skylight
-for x, y in ((ax0 - .5, ay0 - .5), (ax1 + .4, ay0 - .6)):
+for x, y in ((ax0 - .5, ay0 - .5), (ax1 - .3, ay0 - .75)):   # east tree kept clear of the service lane
     tree(A, x, y, 0, .9)
 # Covered walkway at first-floor level from the HQ podium's east face to the annex.
 wx0, wx1, wy = PW / 2, ax0, AYC
@@ -202,6 +242,180 @@ box(A, "atrium", wx0, wx1, wy - .36, wy + .36, .8, 1.32)
 box(A, "frame", wx0, wx1, wy - .42, wy + .42, 1.32, 1.42)
 for x in [wx0 + .8, wx1 - .8]:
     box(A, "stone", x - .1, x + .1, wy - .1, wy + .1, 0, .7)
+
+# ---- Grounds (Khaneil, 2026-11-24): parking garage, loading yard with trucks, service lane, gardens --------
+# Everything stays on the HQ's own plot: west of the perimeter railway (lot edge at x = 12.55), south of the
+# plot's back edge (y = 5.5) and north of its street edge (y = -9.5). No building moves. Vehicles match the
+# map's traffic scale (a sedan is 0.4 x 0.2, a semi about 1.1 long). Parts that serve the Vendor & Supplier
+# Hub (the yard, its trucks and the lane) carry the `annex_` prefix; the garage and gardens belong to the HQ.
+G = BOH_GROUNDS = {
+    "garage": (5.2, 8.7, 1.3, 5.2),     # x0, x1, y0, y1
+    "yard": (8.8, 12.45, 0.45, 5.3),
+    "lane_x": (11.7, 12.45),             # north-south leg, east of the annex
+    "lane_y": (-7.575, -6.825),          # east-west leg from x = 2.8, continuing the street connection (centre y = -7.2)
+}
+
+VEHICLES = {"garageCars": 0, "boxTrucks": 0, "semis": 0}   # must match BOH_GROUNDS.vehicles in businessHqPlan.ts
+
+def car(building, x, y, z, along_x=True, paint="white"):
+    """Parked sedan at the map's traffic scale: 0.4 long, 0.2 wide."""
+    VEHICLES["garageCars"] += 1
+    L, W = (0.4, 0.2) if along_x else (0.2, 0.4)
+    box(building, paint, x - L / 2, x + L / 2, y - W / 2, y + W / 2, z + .02, z + .065)
+    l2, w2 = (0.22, 0.17) if along_x else (0.17, 0.22)
+    box(building, "atrium", x - l2 / 2, x + l2 / 2, y - w2 / 2, y + w2 / 2, z + .065, z + .115)
+
+def box_truck(building, x, y, heading, livery="frame"):
+    """Box truck, 0.74 long and 0.24 wide; heading is the way the cab faces: '+x', '-x', '+y' or '-y'."""
+    VEHICLES["boxTrucks"] += 1
+    sgn = 1 if heading[0] == "+" else -1
+    ax_ = heading[1]
+    def seg(a0, a1, w, z0, z1, mat):   # a0..a1 along the truck from its centre, toward the cab when positive
+        lo, hi = sorted((sgn * a0, sgn * a1))
+        if ax_ == "x": box(building, mat, x + lo, x + hi, y - w / 2, y + w / 2, z0, z1)
+        else: box(building, mat, x - w / 2, x + w / 2, y + lo, y + hi, z0, z1)
+    for a0, a1 in ((-.3, -.1), (.2, .28)):
+        seg(a0, a1, .25, 0, .07, "tire")
+    seg(-.37, .14, .24, .05, .09, "frame")              # chassis
+    seg(-.37, .12, .24, .09, .36, "white")              # cargo box
+    seg(-.37, .12, .245, .2, .24, livery)               # livery band
+    seg(.13, .37, .22, .05, .23, livery)                # cab
+    seg(.33, .375, .18, .14, .22, "atrium")             # windscreen
+    seg(.13, .3, .225, .15, .21, "atrium")              # side windows
+
+def semi(building, x, y, heading, livery="frame"):
+    """Tractor and trailer, 1.12 long and 0.24 wide."""
+    VEHICLES["semis"] += 1
+    sgn = 1 if heading[0] == "+" else -1
+    ax_ = heading[1]
+    def seg(a0, a1, w, z0, z1, mat):
+        lo, hi = sorted((sgn * a0, sgn * a1))
+        if ax_ == "x": box(building, mat, x + lo, x + hi, y - w / 2, y + w / 2, z0, z1)
+        else: box(building, mat, x - w / 2, x + w / 2, y + lo, y + hi, z0, z1)
+    for a0, a1 in ((-.54, -.36), (.1, .26), (.42, .5)):
+        seg(a0, a1, .25, 0, .07, "tire")
+    seg(-.56, .3, .2, .05, .09, "frame")
+    seg(-.56, .26, .24, .1, .42, "white")               # trailer
+    seg(-.56, .26, .245, .3, .34, "gold")               # trailer stripe
+    seg(.28, .56, .23, .05, .27, livery)                # tractor cab
+    seg(.52, .565, .19, .17, .25, "atrium")
+    seg(.29, .4, .235, .27, .33, livery)                # sleeper roof fairing
+
+# Service lane: picks up the street connection where it ends in front of the forecourt (x = 2.85; the map draws
+# the connection from the district street's end at x = 1.15), runs east past the forecourt and up the annex's
+# east side into the loading yard. Asphalt, concrete kerbs, centre dashes.
+ly0, ly1 = G["lane_y"]; lx0, lx1 = G["lane_x"]; yx0, yx1, yy0, yy1 = G["yard"]
+box(A, "asphalt", 2.8, lx1, ly0, ly1, 0, .028)
+box(A, "asphalt", lx0, lx1, ly1, yy0, 0, .028)
+box(A, "concrete", 5.25, lx0, ly1, ly1 + .06, 0, .05)            # kerb on the garden side
+box(A, "concrete", 2.8, lx1, ly0 - .06, ly0, 0, .05)             # kerb on the street side
+box(A, "concrete", lx0 - .06, lx0, ly1 + .06, yy0, 0, .05)
+for k in range(8):
+    x = 3.1 + k * 1.05
+    box(A, "paint", x, x + .45, -7.215, -7.185, .028, .032)
+for k in range(5):
+    y = -6.2 + k * 1.25
+    box(A, "paint", 12.06, 12.09, y, y + .45, .028, .032)
+
+# Loading yard behind the annex: concrete apron, bay lines, two dock doors with a canopy and bumpers.
+box(A, "concrete", yx0, yx1, yy0, yy1, 0, .03)
+for x in (9.0, 10.0, 11.0):
+    box(A, "paint", x - .015, x + .015, yy0 + .05, yy0 + 1.0, .03, .034)
+for x in (9.5, 10.5):
+    box(A, "frame", x - .3, x + .3, ay1, ay1 + .03, .05, .5)                # roller door
+    box(A, "tire", x - .34, x - .3, ay1, ay1 + .07, .05, .2)                # dock bumpers
+    box(A, "tire", x + .3, x + .34, ay1, ay1 + .07, .05, .2)
+box(A, "stone", 8.95, 11.05, ay1, ay1 + .38, .58, .63)                      # dock canopy
+box(A, "gold", 8.95, 11.05, ay1 + .36, ay1 + .39, .55, .63)
+box_truck(A, 9.5, ay1 + .42, "+y", "frame")                                 # backed onto the docks
+box_truck(A, 10.5, ay1 + .42, "+y", "gold")
+semi(A, 10.25, 4.55, "+x", "frame")                                         # parked, ready to leave
+box_truck(A, 10.0, 3.35, "-x", "blue")
+box_truck(A, 12.075, -3.2, "+y", "red")                                     # arriving up the lane
+for x in (11.85, 12.3):                                                      # gate posts and barrier at the yard
+    box(A, "frame", x - .03, x + .03, yy0 - .05, yy0 + .01, 0, .32)
+box(A, "gold", 11.75, 12.4, yy0 - .035, yy0 - .005, .24, .27)
+
+# Parking garage north of the walkway: three open concrete decks and a roof deck, a stair and lift core,
+# planted screens on the faces toward the HQ, a gold P sign over the yard entrance, cars on every level.
+gx0, gx1, gy0, gy1 = G["garage"]
+DECK = .36
+box(H, "concrete", gx0, gx1, gy0, gy1, 0, .03)
+for lv in range(1, 4):
+    z = lv * DECK
+    box(H, "concrete", gx0, gx1, gy0, gy1, z - .05, z)                      # deck slab
+    box(H, "concrete", gx0, gx1, gy0 - .02, gy0 + .04, z, z + .12)          # parapets
+    box(H, "concrete", gx0, gx1, gy1 - .04, gy1 + .02, z, z + .12)
+    box(H, "concrete", gx0 - .02, gx0 + .04, gy0, gy1, z, z + .12)
+    box(H, "concrete", gx1 - .04, gx1 + .02, gy0, gy1, z, z + .12)
+    box(H, "shrub", gx0 + .1, gx1 - .7, gy0 - .05, gy0 - .02, z + .02, z + .12)   # planter strips (south)
+    box(H, "shrub", gx0 - .05, gx0 - .02, gy0 + .1, gy1 - .1, z + .02, z + .12)   # and west
+for x in (gx0 + .05, gx0 + 1.2, gx0 + 2.35, gx1 - .05):
+    for y in (gy0 + .05, (gy0 + gy1) / 2, gy1 - .05):
+        box(H, "concrete", x - .045, x + .045, y - .045, y + .045, 0, 3 * DECK)
+for x in (gx0 + .6, gx0 + 1.75, gx0 + 2.9):                                # vertical green screens
+    box(H, "leaf", x - .07, x + .07, gy0 - .06, gy0 - .02, .03, 3 * DECK + .1)
+box(H, "frame", gx0, gx0 + .55, gy1 - .6, gy1, 0, 3 * DECK + .38)          # stair and lift core
+box(H, "atrium", gx0 + .1, gx0 + .45, gy1 - .62, gy1 - .6, .1, 3 * DECK + .3)
+box(H, "stone", gx0 - .02, gx0 + .57, gy1 - .62, gy1 + .02, 3 * DECK + .38, 3 * DECK + .44)
+box(H, "frame", gx1, gx1 + .03, gy0 + .3, gy0 + 1.2, .3, .34)               # entrance header over the yard
+box(H, "frame", gx1 + .01, gx1 + .04, 2.45, 3.15, .62, 1.02)                # P sign
+box(H, "gold", gx1 + .04, gx1 + .06, 2.6, 2.68, .7, .94)
+box(H, "gold", gx1 + .04, gx1 + .06, 2.68, 2.98, .86, .94)
+box(H, "gold", gx1 + .04, gx1 + .06, 2.68, 2.98, .76, .8)
+box(H, "gold", gx1 + .04, gx1 + .06, 2.92, 2.98, .8, .86)
+for lv in range(3):                                                          # cars on the covered decks, two rows
+    z = .03 if lv == 0 else lv * DECK
+    row = [(gx0 + .9, gy0 + .55), (gx0 + 1.5, gy0 + .55), (gx0 + 2.65, gy0 + .55), (gx0 + .9, gy1 - .95), (gx0 + 2.1, gy1 - .95), (gx0 + 2.7, gy1 - .95)]
+    paints = ("white", "red", "blue", "frame", "white", "stone")
+    for k, (x, y) in enumerate(row):
+        if (k + lv) % 3 != 2:
+            car(H, x, y, z, along_x=False, paint=paints[(k + lv) % len(paints)])
+roof_paints = ("white", "red", "blue", "white", "stone", "frame")
+for r, y in enumerate((gy0 + .55, gy1 - .95)):                              # roof deck, nearly full
+    for k in range(6):
+        if (k * 2 + r) % 5 != 3:
+            car(H, gx0 + .925 + k * .45, y, 3 * DECK, along_x=False, paint=roof_paints[(k + r * 2) % 6])
+for k in range(7):                                                           # roof bay lines and lamps
+    x = gx0 + .7 + k * .45
+    box(H, "paint", x - .012, x + .012, gy0 + .25, gy0 + .85, 3 * DECK, 3 * DECK + .004)
+    box(H, "paint", x - .012, x + .012, gy1 - 1.25, gy1 - .65, 3 * DECK, 3 * DECK + .004)
+for x in (gx0 + 1.3, gx1 - .4):
+    cyl(H, "frame", x, (gy0 + gy1) / 2, 3 * DECK, 3 * DECK + .42, .02, 5)
+    box(H, "glow", x - .07, x + .07, (gy0 + gy1) / 2 - .03, (gy0 + gy1) / 2 + .03, 3 * DECK + .42, 3 * DECK + .45)
+
+# Gardens. East lawn between the forecourt, the annex and the lane: a grove, shrubs with flowers, a hedge
+# along the lane and a paved path to the annex entrance.
+box(A, "stone", 8.55, 9.25, ly1 + .06, ay0 - .5, 0, .03)
+for x0, x1 in ((5.35, 8.4), (9.4, 11.55)):
+    hedge(A, x0, x1, ly1 + .12, ly1 + .3)
+for x, y, s in ((5.9, -4.3, 1.0), (7.3, -4.6, 1.1), (10.25, -4.5, .95), (6.6, -5.75, .9), (10.9, -5.7, 1.0)):
+    big_tree(A, x, y, s, "leaf" if int(x * 10) % 2 else "green")
+for x, y in ((5.7, -6.1), (7.7, -6.0)):
+    pine(A, x, y, .9)
+for x, y, f in ((6.4, -3.6, True), (8.0, -5.2, False), (9.8, -5.4, True), (11.1, -4.4, False), (8.1, -3.9, True), (9.7, -3.5, False)):
+    shrub(A, x, y, 1.0, f)
+# Garden under the walkway between the podium and the annex.
+for x, y, f in ((5.5, -2.4, True), (6.3, -2.6, False), (7.1, -2.3, True), (5.6, -.3, False), (6.6, -.2, True)):
+    shrub(A, x, y, 1.1, f)
+tree(A, 6.9, .2, 0, .85, "leaf")
+# Street trees and shrubs along the plot's front edge, south of the lane, east of the street connection's
+# footpath (which ends at x = 2.55, y = -8.3).
+for k in range(7):
+    x = 3.6 + k * 1.2
+    big_tree(H if x < 5 else A, x, -8.35, .85, "green" if k % 2 else "leaf")
+    shrub(H if x < 5 else A, x + .65, -8.4, .9, k % 2 == 0)
+# Behind the tower: a hedge along the plot's back edge and a row of trees and shrubs.
+hedge(H, -4.7, 4.9, 4.95, 5.2, .18)
+for x, kind in ((-4.0, "pine"), (-2.6, "tree"), (-1.2, "pine"), (1.6, "tree"), (3.0, "pine"), (4.3, "tree")):
+    if kind == "pine": pine(H, x, 4.3, .95)
+    else: big_tree(H, x, 4.25, .9, "leaf")
+for x in (-3.3, -1.9, .9, 2.3, 3.7):
+    shrub(H, x, 3.7, 1.0, x > 0)
+# West side, toward the Investment Operations Center: a clipped hedge and two trees.
+hedge(H, -5.45, -5.2, -1.7, 1.7, .15)
+for y in (-2.4, 2.4):
+    big_tree(H, -5.7, y, .8, "leaf")
 
 # ---- Join per building and material, export ------------------------------------------------
 for (b, m), objs in parts.items():
@@ -212,10 +426,17 @@ for (b, m), objs in parts.items():
     o = bpy.context.active_object
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     o.name = o.data.name = f"{b}_{m}"
+    # The map is only ever seen from above: drop faces pointing straight down (box bottoms, slab undersides).
+    # That and the smooth foliage keep the GLB under the 300 kB budget in businessHq.test.ts.
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    # Painted lines are a few millimetres thick, so only their top face shows.
+    drop = [f for f in bm.faces if f.normal.z < -0.99 or (m == "paint" and f.normal.z < 0.99)]
+    bmesh.ops.delete(bm, geom=drop, context="FACES_ONLY")
+    bm.to_mesh(o.data); bm.free()
 
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "business-operations-hq.blend"))
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "business-operations-hq.glb"), export_format="GLB",
                           export_apply=True, export_yup=True, export_cameras=False, export_lights=False,
                           export_extras=False, export_animations=False, export_texcoords=False)
-print(f"BOH_BUILD meshes={len(bpy.data.objects)} triangles={tris} out={OUT}")
+print(f"BOH_BUILD meshes={len(bpy.data.objects)} triangles={tris} vehicles={VEHICLES} out={OUT}")

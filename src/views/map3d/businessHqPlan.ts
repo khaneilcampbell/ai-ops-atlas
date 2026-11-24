@@ -34,6 +34,28 @@ export const BOH_MODEL={
  walkway:{y:.7,h:.72},
 } as const;
 
+/**
+ * The HQ's grounds (Khaneil, 2026-11-24), in the build script's model space: x east, y toward the back of the
+ * plot (map -z), origin at the HQ centre. Each is [x0, x1, y0, y1]; they match BOH_GROUNDS in
+ * build_business_operations_hq.py. All of it stays on the plot the HQ already had: no building moves.
+ */
+export const BOH_GROUNDS={
+ garage:[5.2,8.7,1.3,5.2],
+ yard:[8.8,12.45,.45,5.3],
+ laneEast:[2.8,12.45,-7.575,-6.825],
+ laneNorth:[11.7,12.45,-6.825,.45],
+ /** Vehicles in the model: cars in the garage, box trucks and a semi at the loading yard and on the lane. */
+ vehicles:{garageCars:22,boxTrucks:4,semis:1},
+} as const;
+
+/** What is around the HQ, for its panel. */
+export const BOH_GROUNDS_INFO=[
+ {label:'Parking garage',summary:'Three open decks and a roof deck north of the walkway, with planted screens, a stair and lift core and a gold P sign over the entrance.'},
+ {label:'Loading yard',summary:'Behind the Vendor & Supplier Hub: two dock doors under a canopy, box trucks at the docks and a semi ready to leave.'},
+ {label:'Service lane',summary:'Continues the street past the forecourt and up the annex\'s east side to the yard gate.'},
+ {label:'Gardens',summary:'A grove, flowering shrubs and a hedge by the annex, street trees along the front, and pines and a hedge behind the tower.'},
+] as const;
+
 /** The HQ's floors, ground up: what each one holds. */
 export const BOH_FLOORS=[
  {floor:'Lobby',label:'Lobby and atrium',summary:'Double-height lobby under the gold canopy, opening into the full-height glass atrium.'},
@@ -65,6 +87,13 @@ export function businessHqFootprints(p:BusinessHqPlan){
  };
 }
 
+/** The grounds as map rects (x/z centre, w/d), for clearing city trees and for tests. */
+export function businessHqGrounds(p:BusinessHqPlan){
+ const r=([x0,x1,y0,y1]:readonly number[])=>({x:p.x+(x0+x1)/2,z:p.z-(y0+y1)/2,w:x1-x0,d:y1-y0});
+ const {garage,yard,laneEast,laneNorth}=BOH_GROUNDS;
+ return {garage:r(garage),yard:r(yard),laneEast:r(laneEast),laneNorth:r(laneNorth)};
+}
+
 /** The covered walkway between the HQ podium and the annex. */
 function walkway(p:BusinessHqPlan){const x0=p.x+BOH_MODEL.podium.w/2,x1=p.annex.x-BOH_MODEL.annex.w/2;return {x:(x0+x1)/2,z:p.annex.z,w:x1-x0,d:.9};}
 
@@ -75,8 +104,8 @@ function walkway(p:BusinessHqPlan){const x0=p.x+BOH_MODEL.podium.w/2,x1=p.annex.
 export function presentBusinessHq<S extends Scene3D>(scene:S):S{
  const hq=planBusinessHq(scene);if(!hq)return scene;
  const gone=new Set(CLEARED_FOR_BOH);
- // Trees and shrubs planted on the cleared plot would stand inside the HQ or its forecourt.
- const f=businessHqFootprints(hq),inside=(p:{x:number;z:number})=>[f.hq,f.annex,walkway(hq)].some(r=>Math.abs(p.x-r.x)<r.w/2+.35&&Math.abs(p.z-r.z)<r.d/2+.35);
+ // Trees and shrubs planted on the cleared plot would stand inside the HQ, its forecourt or its grounds.
+ const f=businessHqFootprints(hq),inside=(p:{x:number;z:number})=>[f.hq,f.annex,walkway(hq),...Object.values(businessHqGrounds(hq))].some(r=>Math.abs(p.x-r.x)<r.w/2+.35&&Math.abs(p.z-r.z)<r.d/2+.35);
  const fd=scene.financial,financial=fd&&{...fd,buildings:fd.buildings.filter(b=>!gone.has(financialKey(b.id))),perimeterTrees:fd.perimeterTrees.filter(([x,z])=>!inside({x:fd.x+x,z:fd.z+z}))};
  return {...scene,...(financial?{financial}:{}),dealership:gone.has(DEALERSHIP_KEY)?undefined:scene.dealership,businessHq:hq,
   trees:scene.trees.filter(t=>!inside(t)),bushes:scene.bushes.filter(b=>!inside(b))};
