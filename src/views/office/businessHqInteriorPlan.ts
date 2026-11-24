@@ -1,3 +1,4 @@
+import {BOH_FINISH} from "../map3d/bohFinish";
 import {OFFICE_COLORS as O} from "./palette";
 
 /**
@@ -47,7 +48,7 @@ export type Seat={x:number;z:number;level:number;room:string};
 export type Plant={x:number;z:number;y:number;r:number;c:string};
 export interface HqLevel{level:number;title:string;solid:Item[];glass:Item[];labels:Label[];seats:Seat[];plants:Plant[];visitors:[number,number][]}
 
-const C={slab:"#e7dfcf",marble:"#efe9dc",oak:O.oak,steel:O.steel,dark:O.dark,chair:O.chair,rug:O.rug,wall:O.wall,stone:"#efe3c8",bronze:"#b8975f",gold:"#c9a45a",paving:"#ddd5c4",planter:"#d8cdb5",green:"#4f8a3c",purple:"#9b74c9",glass:"#7fc4ac",water:"#79b8c4"};
+const C={slab:"#e7dfcf",marble:"#efe9dc",oak:O.oak,steel:O.steel,dark:O.dark,chair:O.chair,rug:O.rug,wall:O.wall,stone:BOH_FINISH.stone,bronze:BOH_FINISH.champagne,mullion:BOH_FINISH.mullion,gold:BOH_FINISH.gold,paving:"#ddd5c4",planter:"#d8cdb5",green:"#4f8a3c",purple:"#9b74c9",glass:BOH_FINISH.glass,water:"#79b8c4"};
 type R=readonly [number,number,number,number];
 const ix=(x:number)=>x*K,iz=(y:number)=>-y*K;
 /** A box over a model-space rectangle, from y0 to y1 interior units. */
@@ -78,7 +79,8 @@ function shell(r:R,skip:("n"|"s"|"e"|"w")[]=[]):{glass:Item[];solid:Item[]}{
   glass.push(at(cx,WALL/2,cz,along?len:t,WALL,along?t:len,C.glass));
   solid.push(at(cx,WALL+.12,cz,along?len+.1:.3,.24,along?.3:len+.1,C.stone));                       // fascia
   const n=Math.max(1,Math.round(len/K));
-  for(let i=0;i<=n;i++){const f=-len/2+i*len/n;solid.push(at(along?cx+f:cx,WALL/2,along?cz:cz+f,.08,WALL,.08,C.bronze));}
+  // As outside (bohWindowFrames): champagne-bronze fins on every other bay line, slim dark-bronze mullions between.
+  for(let i=0;i<=n;i++){const f=-len/2+i*len/n,fin=i%2===0;solid.push(at(along?cx+f:cx,WALL/2,along?cz:cz+f,fin?.08:.05,WALL,fin?.16:.05,fin?C.bronze:C.mullion));}
  }
  return {glass,solid};
 }

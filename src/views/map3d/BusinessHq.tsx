@@ -4,6 +4,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { Swap } from "../office/models";
 import { TERRACE_H } from "./scene";
+import { BOH_FINISH } from "./bohFinish";
 import { BOH_KEY, BOH_MODEL, SUPPLIER_HUB_KEY, type BusinessHqPlan } from "./businessHqPlan";
 import type { PickHandlerSet } from "./models";
 import { bohCurtainTextures } from "./bohTextures";
@@ -30,9 +31,9 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
   // Unitized curtain wall (bohWindowFrames.ts, Nov 24): slim dark-bronze mullions and floor transoms, and
   // champagne-bronze vertical fins on every other bay line.
   const frameMats = useMemo(() => ({
-    mullion: new THREE.MeshStandardMaterial({ color: "#3d2c1e", metalness: 0.5, roughness: 0.4 }),
-    fin: new THREE.MeshStandardMaterial({ color: "#3d2c1e", metalness: 0.5, roughness: 0.4 }),
-    blade: new THREE.MeshStandardMaterial({ color: "#c2a271", metalness: 0.45, roughness: 0.3 }),
+    mullion: new THREE.MeshStandardMaterial({ color: BOH_FINISH.mullion, metalness: 0.5, roughness: 0.4 }),
+    fin: new THREE.MeshStandardMaterial({ color: BOH_FINISH.mullion, metalness: 0.5, roughness: 0.4 }),
+    blade: new THREE.MeshStandardMaterial({ color: BOH_FINISH.champagne, metalness: 0.45, roughness: 0.3 }),
   }), []);
   useEffect(() => () => { frameMats.mullion.dispose(); frameMats.fin.dispose(); frameMats.blade.dispose(); }, [frameMats]);
   const obj = useMemo(() => {

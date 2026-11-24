@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BOH_FINISH } from './bohFinish';
 
 /**
  * Business Operations Center curtain wall. One tile is 4 bays by 4 storeys; the build script's UVs run round each
@@ -15,7 +16,7 @@ export function bohCurtainTextures(seed=23){
   // Drawn at 2x (512 px a tile, 128 px a bay) for crisp panes up close; the drawing below stays in 256-px units.
   const c=document.createElement('canvas');c.width=c.height=S*2;const g=c.getContext('2d')!;g.scale(2,2);
   let s=seed;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
-  g.fillStyle=lit?'#000':'#8fa49c';g.fillRect(0,0,S,S);
+  g.fillStyle=lit?'#000':BOH_FINISH.glass;g.fillRect(0,0,S,S);
   for(let fy=0;fy<4;fy++)for(let bx=0;bx<4;bx++){
    const x=bx*C,y=fy*C;
    if(lit){
@@ -27,7 +28,7 @@ export function bohCurtainTextures(seed=23){
    // green-gray tint. Restrained interior: a soft ceiling line and a dim room band, mostly reflection. The sky
    // reflection is brighter at the top of each pane and a cloud band and a diagonal sheen run across the tile,
    // so the glass reads continuous round the rounded corners rather than pane by pane.
-   const glass=g.createLinearGradient(x,y,x,y+C);glass.addColorStop(0,'#c6d4ce');glass.addColorStop(.5,'#a0b3ab');glass.addColorStop(1,'#82968f');
+   const glass=g.createLinearGradient(x,y,x,y+C);glass.addColorStop(0,'#c6d4ce');glass.addColorStop(.5,BOH_FINISH.glass);glass.addColorStop(1,'#82968f');
    g.fillStyle=glass;g.fillRect(x,y,C,C);
    g.fillStyle='rgba(250,240,214,.32)';g.fillRect(x,y+3,C,2);                             // ceiling light, faint through the coating
    g.fillStyle='rgba(70,62,48,.16)';g.fillRect(x,y+30,C,22);                              // the room, dim
@@ -38,7 +39,7 @@ export function bohCurtainTextures(seed=23){
    const band=g.createLinearGradient(0,0,0,S);band.addColorStop(0,'rgba(232,240,240,.28)');band.addColorStop(.3,'rgba(232,240,240,.06)');band.addColorStop(.55,'rgba(232,240,240,.18)');band.addColorStop(.8,'rgba(232,240,240,.03)');band.addColorStop(1,'rgba(232,240,240,.12)');
    g.fillStyle=band;g.fillRect(0,0,S,S);
    g.save();g.globalAlpha=.12;g.fillStyle='#ffffff';g.beginPath();g.moveTo(40,S);g.lineTo(90,S);g.lineTo(200,0);g.lineTo(150,0);g.fill();g.restore();
-   g.fillStyle='#3d2c1e';
+   g.fillStyle=BOH_FINISH.mullion;
    for(let bx=0;bx<4;bx++){g.fillRect(bx*C,0,2,S);g.fillRect(bx*C+C/2,0,1,S);}             // slim dark-bronze mullions, and the unit joint mid-bay
    for(let fy=0;fy<4;fy++)g.fillRect(0,fy*C+C-2,S,2);                                       // slim stack joint at every floor
   }
