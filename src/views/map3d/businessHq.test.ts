@@ -20,10 +20,10 @@ type R = { x: number; z: number; w: number; d: number };
 const overlaps = (a: R, b: R) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2;
 
 describe("Business Operations HQ in the Financial District corner", () => {
-  it("clears exactly the Budget & Forecasting, Governance & Compliance and Security & Infrastructure Showroom models", () => {
-    expect(CLEARED_FOR_BOH).toEqual([financialKey("budget"), financialKey("records"), DEALERSHIP_KEY]);
+  it("clears exactly the Budget & Forecasting, Governance & Compliance, Investment Operations and Security & Infrastructure Showroom models", () => {
+    expect(CLEARED_FOR_BOH).toEqual([financialKey("budget"), financialKey("records"), DEALERSHIP_KEY, financialKey("investments")]);
     const before = planned.financial!.buildings.map((b) => b.id), after = drawn.financial!.buildings.map((b) => b.id);
-    expect(before.filter((id) => !after.includes(id))).toEqual(["budget", "records"]);
+    expect(before.filter((id) => !after.includes(id)).sort()).toEqual(["budget", "investments", "records"]);
     expect(drawn.dealership).toBeUndefined();
     // Airport, Team Residence Towers and every other building stay drawn.
     expect(after).toContain("circa");
@@ -76,7 +76,8 @@ describe("Business Operations HQ in the Financial District corner", () => {
         const dim = financialDimensions(b.id);
         expect(overlaps(r, { x: fd.x + b.x, z: fd.z + b.z, w: dim.w, d: dim.d }), `${name} / ${b.id}`).toBe(false);
       }
-      for (const part of [f.hq, f.annex]) expect(overlaps(r, part), name).toBe(false);
+      // The west wing and its court are part of the HQ's own frame; everything else stays off the buildings.
+      for (const part of name.startsWith("west") ? [f.annex] : [f.hq, f.annex]) expect(overlaps(r, part), name).toBe(false);
     }
     // No city tree or shrub is left standing in the garage, the yard or the lane.
     for (const t of [...drawn.trees, ...drawn.bushes]) for (const r of Object.values(g)) expect(overlaps({ x: t.x, z: t.z, w: 0, d: 0 }, r)).toBe(false);
@@ -87,7 +88,7 @@ describe("Business Operations HQ in the Financial District corner", () => {
     expect(script).toContain('"garage": (5.2, 8.7, 1.3, 5.2)');
     expect(script).toContain('"yard": (8.8, 12.45, 0.45, 6.1)');
     const { garageCars, boxTrucks, semis } = BOH_GROUNDS.vehicles;
-    expect(garageCars + boxTrucks + semis).toBe(19);
+    expect(garageCars + boxTrucks + semis).toBe(16);
     // The grounds are in the shipped model: garage concrete, vehicle paint and tyres, the lane, planting.
     const glb = readFileSync("public/models/map/business-operations-hq.glb");
     const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as { meshes: { name: string }[] };

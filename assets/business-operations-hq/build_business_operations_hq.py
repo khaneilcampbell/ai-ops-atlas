@@ -454,7 +454,7 @@ G = BOH_GROUNDS = {
     "yard": (8.8, 12.45, 0.45, 6.1),
     "lane_x": (11.7, 12.45),             # north-south leg, east of the annex
     "lane_y": (-7.575, -6.825),          # east-west leg from x = 2.8, continuing the street connection (centre y = -7.2)
-    "lane_west": (-6.35, -5.5),          # service road up the west side (x0, x1), from the district street
+    "lane_west": (-11.9, -11.05),        # service road up the west side (x0, x1), beyond the Investment Operations wing
     "lane_back": (6.1, 6.95),            # and along the strip behind the plot (y0, y1), behind the garage, into the yard
 }
 
@@ -532,9 +532,7 @@ for x in (8.95, 11.05):
     box(A, "frame", x - .04, x + .04, ay1 + 1.42, ay1 + 1.5, 0, .62)
 box_truck(A, 9.5, ay1 + .42, "+y", "frame")                                 # backed onto the docks
 box_truck(A, 10.5, ay1 + .42, "+y", "gold")
-semi(A, 10.25, 4.55, "+x", "frame")                                         # parked, ready to leave
-box_truck(A, 10.0, 3.35, "-x", "blue")
-box_truck(A, 12.075, -3.2, "+y", "red")                                     # arriving up the lane
+# (Two trucks at the docks, as in the concept picture; the yard's other three went to fit the west wing in budget.)
 for x in (11.85, 12.3):                                                      # gate posts and barrier at the yard
     box(A, "frame", x - .03, x + .03, yy0 - .05, yy0 + .01, 0, .32)
 box(A, "gold", 11.75, 12.4, yy0 - .035, yy0 - .005, .24, .27)
@@ -609,15 +607,34 @@ box(H, "asphalt", wl0, wl1, -6.85, bl1, 0, .028)
 box(H, "asphalt", wl1, yx1, bl0, bl1, 0, .028)                                           # on to the loading yard
 box(H, "concrete", wl1, wl1 + .06, -6.1, bl0, 0, .05)                                     # kerb on the HQ side
 box(H, "concrete", wl1, yx0, bl0 - .06, bl0, 0, .05)
-for k in range(10):
-    y = -6.3 + k * 1.1
-    box(H, "paint", (wl0 + wl1) / 2 - .015, (wl0 + wl1) / 2 + .015, y, y + .45, .028, .032)
 # Between the deeper podium and the back road: a clipped hedge, and pines on the rail side of the road.
-hedge(H, -4.7, 4.9, PB + .12, PB + .26, .18)
-for x in (-4.2, -1.6, 1.0, 3.6, 6.4):
+hedge(H, -10.4, 4.9, PB + .12, PB + .26, .18)                                            # behind the HQ and its west wing
+for x in (-1.6, 3.6):
     pine(H, x, bl1 + .3, .8)
-# West side, between the podium and the service road: a clipped hedge.
-hedge(H, -5.45, -5.2, -1.7, 1.7, .15)
+# Investment Operations wing (Khaneil 2026-11-24: the Investment Operations Center's tower comes off the map and its
+# module moves into the HQ). Four storeys on the HQ's west side where the tower and the old west road stood: rounded
+# green glass like the podium, a white roof band, gold fins on the front, a gold entrance canopy onto a garden court,
+# and a planted roof terrace. Matches BOH_MODEL.westWing and the interior's SHAPE.westWing.
+WX = (-10.6, -4.6, -2.4, 4.6); WH = 4 * F
+rbox(H, "curtain", WX[0] + .05, WX[1], WX[2] + .05, WX[3] - .05, 0, WH, .55)
+rbox(H, "stone", WX[0] - .04, WX[1], WX[2] - .04, WX[3] + .04, WH - .02, WH + .12, .6)
+for x in (-9.6, -8.6, -6.6, -5.6):
+    box(H, "gold", x - .03, x + .03, WX[2] - .02, WX[2] + .05, .08, WH)
+box(H, "gold", -8.25, -6.95, WX[2] - .55, WX[2], 1.25, 1.31)                               # entrance canopy
+box(H, "stone", -8.25, -6.95, WX[2] - .57, WX[2] - .5, 1.18, 1.36)
+zw = WH + .12                                                                               # roof terrace
+box(H, "green", WX[0] + .45, WX[1] - .3, WX[2] + .5, WX[3] - .35, zw - .01, zw + .03)              # planted green roof
+box(H, "green", WX[0] + .25, WX[1] - .25, WX[2] + .15, WX[2] + .35, zw, zw + .14)
+box(H, "green", WX[0] + .15, WX[0] + .35, WX[2] + .5, WX[3] - .3, zw, zw + .14)
+for x, y in ((-9.6, -1.3), (-7.4, -1.3), (-9.6, 1.6), (-9.6, 3.8), (-6.4, 3.8)):
+    tree(H, x, y, zw, .85, "jacaranda" if x > -8 and y < 0 else "green")
+# Garden court in front of the wing: paving, a lawn with two flowering trees and a small round fountain.
+box(H, "stone", WX[0], WX[1], -6.7, WX[2], 0, .03)
+box(H, "green", -10.3, -8.6, -6.4, -3.4, .03, .07)
+for y in (-5.5, -4.2):
+    tree(H, -9.45, y, .07, .85, "jacaranda")
+cyl(H, "stone", -6.4, -4.6, .03, .12, .6, 12)
+cyl(H, "water", -6.4, -4.6, .03, .14, .5, 12)
 
 # ---- Join per building and material, export ------------------------------------------------
 for (b, m), objs in parts.items():

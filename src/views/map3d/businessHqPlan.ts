@@ -22,7 +22,10 @@ export const SUPPLIER_HUB_NAME='Vendor & Supplier Hub';
  * now sit inside the HQ as floors; Security & Infrastructure stays with the Security & Infrastructure
  * Center.
  */
-export const CLEARED_FOR_BOH:readonly string[]=[financialKey('budget'),financialKey('records'),DEALERSHIP_KEY];
+export const CLEARED_FOR_BOH:readonly string[]=[financialKey('budget'),financialKey('records'),DEALERSHIP_KEY,
+ // Nov 24 (Khaneil): the Investment Operations Center's tower too; its module, agents and data move into the HQ's new
+ // west wing (BOH_MODEL.westWing), which stands on its ground.
+ financialKey('investments')];
 
 /** Model dimensions in map units (build_business_operations_hq.py). */
 export const BOH_MODEL={
@@ -33,6 +36,8 @@ export const BOH_MODEL={
  forecourt:3.1,
  annex:{dx:9.7,dz:1.2,w:3.4,d:3.2,h:1.72},
  walkway:{y:.7,h:.72},
+ /** The Investment Operations wing on the HQ's west side, model space [x0, x1, y0, y1] and height (build script WX, WH). */
+ westWing:{x0:-10.6,x1:-4.6,y0:-2.4,y1:4.6,h:2.8},
 } as const;
 
 /**
@@ -46,11 +51,13 @@ export const BOH_GROUNDS={
  laneEast:[2.8,12.45,-7.575,-6.825],
  laneNorth:[11.7,12.45,-6.825,.45],
  /** Service road up the west side and along the back to the garage (concept diagram, site plan). */
- laneWest:[-6.35,-5.5,-6.85,6.95],
+ laneWest:[-11.9,-11.05,-6.85,6.95],
+ /** The wing's garden court, between the wing and the district street. */
+ westCourt:[-10.6,-4.6,-6.7,-2.4],
  /** Along the strip behind the plot, between the deeper podium and the perimeter rail, into the loading yard. */
- laneBack:[-5.5,12.45,6.1,6.95],
+ laneBack:[-11.05,12.45,6.1,6.95],
  /** Vehicles in the model: cars in the garage, box trucks and a semi at the loading yard and on the lane. */
- vehicles:{garageCars:14,boxTrucks:4,semis:1},
+ vehicles:{garageCars:14,boxTrucks:2,semis:0},
 } as const;
 
 /**
@@ -79,6 +86,7 @@ export const BOH_GROUND_FLOOR=[
  {zone:'Finance and forecasting suite',where:'Rear west'},
  {zone:'Governance and compliance suite',where:'Rear east'},
  {zone:'Lift and stair cores',where:'Either side of the atrium'},
+ {zone:'Investment Operations wing',where:'West, four storeys, with its own garden court'},
 ] as const;
 /** The Vendor & Supplier Hub's floor, reached by the covered bridge. */
 export const SUPPLIER_HUB_ROOMS=['Receiving','Storage','Work area'] as const;
@@ -86,7 +94,8 @@ export const SUPPLIER_HUB_ROOMS=['Receiving','Storage','Work area'] as const;
 /** What is around the HQ, for its panel. */
 export const BOH_GROUNDS_INFO=[
  {label:'Parking garage',summary:'Three open decks and a roof deck north of the walkway, with planted screens, a stair and lift core and a gold P sign over the entrance.'},
- {label:'Loading yard',summary:'Behind the Vendor & Supplier Hub: two dock doors under a canopy, box trucks at the docks and a semi ready to leave.'},
+ {label:'Loading yard',summary:'Behind the Vendor & Supplier Hub: two dock doors under a roofed loading shed, with two box trucks backed in.'},
+ {label:'Investment Operations wing',summary:'Four storeys on the west side, where the Investment Operations Center stood: rounded green glass, gold fins and canopy, a planted roof terrace and a garden court with a fountain.'},
  {label:'Service roads',summary:'The east lane continues the street past the plaza and up the annex\'s east side to the loading yard; the west road runs up the HQ\'s west side and along the strip by the rail into the loading yard, closing the loop.'},
  {label:'Rear roof garden',summary:'On the deeper podium behind the tower: trees, planters and a gold pergola over a bench.'},
  {label:'Gardens',summary:'A grove, flowering shrubs and a hedge by the annex, street trees along the front, and pines and a hedge behind the tower.'},
@@ -119,7 +128,8 @@ export function planBusinessHq(scene:Pick<Scene3D,'dealership'>):BusinessHqPlan|
 export function businessHqFootprints(p:BusinessHqPlan){
  const {podium,annex,forecourt,crown}=BOH_MODEL;
  return {
-  hq:{x:p.x,z:p.z+(forecourt+podium.front-podium.back)/2,w:podium.w,d:podium.front+podium.back+forecourt,y1:crown},
+  // The HQ with its forecourt and its Investment Operations wing (west), as one frame.
+  hq:{x:p.x+(BOH_MODEL.westWing.x0+podium.w/2)/2,z:p.z+(forecourt+podium.front-podium.back)/2,w:podium.w/2-BOH_MODEL.westWing.x0,d:podium.front+podium.back+forecourt,y1:crown},
   annex:{x:p.annex.x,z:p.annex.z,w:annex.w,d:annex.d,y1:annex.h},
  };
 }
@@ -127,8 +137,8 @@ export function businessHqFootprints(p:BusinessHqPlan){
 /** The grounds as map rects (x/z centre, w/d), for clearing city trees and for tests. */
 export function businessHqGrounds(p:BusinessHqPlan){
  const r=([x0,x1,y0,y1]:readonly number[])=>({x:p.x+(x0+x1)/2,z:p.z-(y0+y1)/2,w:x1-x0,d:y1-y0});
- const {garage,yard,laneEast,laneNorth,laneWest,laneBack}=BOH_GROUNDS;
- return {garage:r(garage),yard:r(yard),laneEast:r(laneEast),laneNorth:r(laneNorth),laneWest:r(laneWest),laneBack:r(laneBack)};
+ const {garage,yard,laneEast,laneNorth,laneWest,laneBack,westCourt}=BOH_GROUNDS,w=BOH_MODEL.westWing;
+ return {garage:r(garage),yard:r(yard),laneEast:r(laneEast),laneNorth:r(laneNorth),laneWest:r(laneWest),laneBack:r(laneBack),westCourt:r(westCourt),westWing:r([w.x0,w.x1,w.y0,w.y1])};
 }
 
 /** The covered walkway between the HQ podium and the annex. */

@@ -69,3 +69,15 @@ describe("the inside keeps step with the outside", () => {
     expect(names.some((n) => n.startsWith("Stairs"))).toBe(true);
   });
 });
+
+describe("the Investment Operations wing", () => {
+  it("is the same wing inside as outside, with a room for the module on each of its four floors and its roof terrace", () => {
+    const w = BOH_MODEL.westWing;
+    expect(SHAPE.westWing).toEqual([w.x0, w.x1, w.y0, w.y1]);
+    expect(readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8")).toContain(`WX = (${w.x0}, ${w.x1}, ${w.y0}, ${w.y1}); WH = 4 * F`);
+    const rooms = ["Investment Operations", "Portfolio and holdings", "Trade journal and reporting", "Risk limits"];
+    rooms.forEach((r, l) => expect(hqLevel(l).labels.map((b) => b.name), `floor ${l}`).toContain(r));
+    expect(hqLevel(4).labels.map((b) => b.name)).toContain("Wing roof terrace");
+    for (const l of [0, 1, 2, 3]) expect(hqSeats().some((s) => s.level === l && rooms.includes(s.room)), `desks in the wing on floor ${l}`).toBe(true);
+  });
+});

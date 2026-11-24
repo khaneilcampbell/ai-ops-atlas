@@ -45,13 +45,13 @@ function Plants({plants}:{plants:Plant[]}){
  return <instancedMesh ref={ref} args={[undefined,undefined,plants.length]} castShadow><icosahedronGeometry args={[1,1]}/><meshStandardMaterial roughness={.9}/></instancedMesh>;
 }
 
-const EYES:{all:[number,number,number];one:[number,number,number]}={all:[36,34,46],one:[20,19,26]};
+const EYES:{all:[number,number,number];one:[number,number,number]}={all:[40,38,56],one:[22,22,32]};
 function Camera({all}:{all:boolean}){
  const controls=useRef<OrbitControlsImpl>(null);const {camera,invalidate,size}=useThree();
  const far=size.width<size.height?Math.min(2.2,1.15/(size.width/size.height)**.75):1;
  useLayoutEffect(()=>{
   camera.position.set(...(all?EYES.all:EYES.one).map(v=>v*far) as [number,number,number]);
-  const t=controls.current?.target;if(t){t.set(4,all?9:0,0);camera.lookAt(t);controls.current?.update();}
+  const t=controls.current?.target;if(t){t.set(0,all?9:0,0);camera.lookAt(t);controls.current?.update();}
   invalidate();
  },[all,camera,invalidate,far]);
  useInteriorTrackpad(()=>controls.current,{x:14,z:9});
@@ -91,7 +91,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
    <hemisphereLight args={[isNight?"#91abdc":"#eef6ff",isNight?"#303e35":"#8c7e64",isNight?.45:1.25]}/>
    <directionalLight color={isNight?"#99b8ed":"#fff4da"} position={[18,32,22]} intensity={isNight?.35:1.9} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-34} shadow-camera-right={34} shadow-camera-top={34} shadow-camera-bottom={-34}/>
    <Camera all={all}/>
-   <CityOutside allFloors={all} building={BOH_NAME} span={24} clearSpan={60} elevation={all?0:floor*LEVEL}
+   <CityOutside allFloors={all} building={BOH_NAME} span={24} clearSpan={80} elevation={all?0:floor*LEVEL}
     anchorAt={s=>{const p=planBusinessHq(s);return p&&{x:p.x,z:p.z};}} scaleOverride={()=>K}/>
    {shown.map(l=><group key={l.level} position={[0,all?l.level*LEVEL:0,0]}>
     <pointLight position={[0,2.9,0]} color="#ffe2a4" intensity={isNight?36:6} distance={22} decay={2}/>
