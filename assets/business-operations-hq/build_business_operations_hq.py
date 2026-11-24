@@ -65,6 +65,7 @@ def window_tile():
                 if cy < 12 and 4 < cx < 28: c = tuple(c[i] * .4 + lin("#c79a4e")[i] * .6 for i in range(3))  # desks behind the glass
             px += [*c, 1]
     img.pixels = px
+    img.pack()                                                              # keep it in the .blend (it is not exported)
     WINDOW_TILE = img
     return img
 
