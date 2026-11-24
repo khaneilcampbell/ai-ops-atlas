@@ -184,7 +184,7 @@ export function hqLevel(level:number):HqLevel{
   out.labels.push({name:"Budget & Forecasting",sub:"Budget vs actual and cash forecasts",p:[ix(-3.2),2.4,iz(1.0)]},{name:"Café terraces",sub:"On the wings' roofs",p:[ix(3.05),2.6,iz(-2.3)]});
   out.visitors.push([ix(-.8),iz(1.2)]);
  }else if(level===3){
-  title="Floor 3 · Governance & Compliance";atriumFront(out);
+  title="Floors 3–9 · Governance & Compliance";atriumFront(out);                         // the tower's lower tier (7 storeys)
   for(const r of aroundAtrium(SHAPE.tier1))slab(r);add(shell(SHAPE.tier1));
   deskRows([-3.6,-.4,-.4,2.4],3,"Governance & Compliance",out,3);deskRows([.4,3.6,-.4,2.4],3,"Governance & Compliance",out,3);
   for(const x of [-2.6,-1.3,0,1.3,2.6])out.solid.push(at(ix(x),1.0,iz(4.2),1.8,2.0,.5,C.oak));     // compliance archive shelving
@@ -200,8 +200,8 @@ export function hqLevel(level:number):HqLevel{
   out.labels.push({name:"Rear roof garden",sub:"Trees and a gold pergola",p:[0,2.2,iz(5.15)]});
   out.labels.push({name:"Governance & Compliance",sub:"Identity & Governance records",p:[0,2.4,iz(1.2)]},{name:"Planted terraces",sub:"On the podium roof",p:[ix(-4.2),2.4,iz(.6)]});
   out.visitors.push([ix(1.0),iz(.2)]);
- }else{
-  title="Floor 4 · Executive floor";
+ }else if(level===4){
+  title="Floors 10–15 · Executive floor";                                                 // the upper tier and the set-back top floor
   for(const r of aroundAtrium(SHAPE.tier2))slab(r);add(shell(SHAPE.tier2));
   cores(4,out);
   meeting(0,iz(1.3),out);deskRows([-3.15,-.6,-.6,.9],4,"Executive offices",out,1);deskRows([.6,3.15,-.6,.9],4,"Executive offices",out,1);
@@ -214,9 +214,33 @@ export function hqLevel(level:number):HqLevel{
   out.labels.push({name:"Executive lounge",sub:"New rear wing, view over the bay",p:[0,2.4,iz(3.3)]});
   for(const s of [-1,1])for(const y of [-1.6,.2,1.6])planter(ix(s*3.38),iz(y),0,out,C.green,.4);
   out.labels.push({name:"Boardroom",sub:"Executive floor",p:[0,2.4,iz(1.3)]},{name:"Step terrace",sub:"Planted, round the upper tier",p:[ix(3.38),2.2,iz(.3)]});
+  out.labels.push({name:"Executive floor",sub:"Floors 10 to 15 share this plan",p:[ix(-2.2),2.4,iz(-1.9)]});
+ }else{
+  // The roof, as the exterior has it: the roof garden on the top floor's deck with the gold pergola and planters,
+  // the dark green plant room, the rooflight over the atrium with the stone portal header in front of it, the
+  // stair core's head house (the lift stops at the top office floor).
+  title="Roof · Roof garden";
+  const deck:R=[-2.95,2.95,-2.7,3.95];
+  for(const r of aroundAtrium(deck))out.solid.push(over(r,-.3,0,C.paving));
+  for(const [x0,x1,y0,y1] of [[deck[0],deck[1],deck[3]-.08,deck[3]],[deck[0],deck[0]+.08,deck[2],deck[3]],[deck[1]-.08,deck[1],deck[2],deck[3]]] as R[])out.solid.push(over([x0,x1,y0,y1],0,.6,C.stone)); // parapet
+  out.glass.push(over([-1.5,1.5,-2.6,-1.65],.6,.66,C.glass));                                     // rooflight
+  for(const x of [-.75,0,.75])out.solid.push(over([x-.03,x+.03,-2.6,-1.65],.58,.7,C.bronze));
+  out.solid.push(over([-1.85,1.85,-3.2,-2.6],0,2.8,C.stone),at(0,1.9,iz(-3.2)-.04,ix(.84),1.4,.06,"#163b31"));  // portal header and emblem panel
+  for(const [w,h] of [[.6,1.45],[.48,1.75],[.36,2.05]])out.solid.push(at(0,h,iz(-3.2)-.08,ix(w),.18,.04,C.gold));
+  out.solid.push(over([.65,2.15,.85,3.0],0,2.0,"#163b31"),over([.6,2.2,.8,3.05],2.0,2.15,C.stone)); // plant room
+  for(const x of [-1.9,-.3])for(const y of [-.5,1.0])out.solid.push(over([x-.04,x+.04,y-.04,y+.04],0,2.2,C.gold)); // pergola
+  for(const y of [-.5,0,.5,1.0])out.solid.push(over([-2.05,-.15,y-.03,y+.03],2.2,2.3,C.gold));
+  out.solid.push(over([-1.6,-.6,.1,.4],0,.45,C.stone));                                            // bench under it
+  out.solid.push(over([-2.7,-.4,-1.3,-.9],0,.5,C.planter),over([-2.7,-2.3,-.9,3.6],0,.5,C.planter));
+  for(const [x,y] of [[-2.5,-1.1],[-2.5,.6],[-2.5,2.4],[-1.4,3.5],[.4,3.6],[2.6,-1.1]] as [number,number][])out.plants.push({x:ix(x),z:iz(y),y:1.3,r:.6,c:Math.abs(x)<1?C.purple:C.green});
+  cores(5,out);
+  out.labels.push({name:"Roof garden",sub:"Planters and trees on the top floor's roof",p:[ix(-1.6),2.6,iz(2.4)]},{name:"Gold pergola",sub:"Over a bench",p:[ix(-1.1),3.0,iz(.2)]},
+   {name:"Plant room",sub:"Dark green, white frame",p:[ix(1.4),2.9,iz(1.9)]},{name:"Rooflight",sub:"Daylight down the atrium",p:[0,1.6,iz(-2.1)]});
  }
  return {level,title,...out};
 }
 
 /** Rooms agents can be seated in, in seat order: the first desks on each level. */
 export function hqSeats():Seat[]{return [0,1,2,3,4].flatMap(l=>hqLevel(l).seats);}
+/** The levels shown inside: Lobby, Floors 1 and 2 (podium), the two tower tiers, and the roof. */
+export const HQ_LEVELS=[0,1,2,3,4,5] as const;

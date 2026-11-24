@@ -16,7 +16,7 @@ import FloorLabel from "./FloorLabel";
 import {Person,SeatedPerson} from "./InteriorPrimitives";
 import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
 import {leaveBuilding} from "./store";
-import {K,LEVEL,LIFT,SHAPE,hqLevel,type Item,type Plant} from "./businessHqInteriorPlan";
+import {HQ_LEVELS,K,LEVEL,LIFT,SHAPE,hqLevel,type Item,type Plant} from "./businessHqInteriorPlan";
 import {ElevatorLanding,MovingLift,type LiftFinish} from "./BuildingCirculation";
 import "../../styles/skyline.css";
 
@@ -45,13 +45,13 @@ function Plants({plants}:{plants:Plant[]}){
  return <instancedMesh ref={ref} args={[undefined,undefined,plants.length]} castShadow><icosahedronGeometry args={[1,1]}/><meshStandardMaterial roughness={.9}/></instancedMesh>;
 }
 
-const EYES:{all:[number,number,number];one:[number,number,number]}={all:[34,30,42],one:[20,19,26]};
+const EYES:{all:[number,number,number];one:[number,number,number]}={all:[36,34,46],one:[20,19,26]};
 function Camera({all}:{all:boolean}){
  const controls=useRef<OrbitControlsImpl>(null);const {camera,invalidate,size}=useThree();
  const far=size.width<size.height?Math.min(2.2,1.15/(size.width/size.height)**.75):1;
  useLayoutEffect(()=>{
   camera.position.set(...(all?EYES.all:EYES.one).map(v=>v*far) as [number,number,number]);
-  const t=controls.current?.target;if(t){t.set(4,all?7:0,0);camera.lookAt(t);controls.current?.update();}
+  const t=controls.current?.target;if(t){t.set(4,all?9:0,0);camera.lookAt(t);controls.current?.update();}
   invalidate();
  },[all,camera,invalidate,far]);
  useInteriorTrackpad(()=>controls.current,{x:14,z:9});
@@ -73,7 +73,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
  const power=usePowerProfile(),visible=usePageVisible(),reduced=useReducedMotion(),isNight=light==="night",all=floor===-1;
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopPropagation();leaveBuilding(true);}};window.addEventListener("keydown",close,true);return()=>window.removeEventListener("keydown",close,true);},[]);
- const levels=useMemo(()=>[0,1,2,3,4].map(hqLevel),[]);
+ const levels=useMemo(()=>HQ_LEVELS.map(hqLevel),[]);
  const {catalog}=useAtlas();
  // Agents whose workplace is the HQ, seated in order at the desks of their floor (or the first free desk).
  const seated=useMemo(()=>{
@@ -97,8 +97,8 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
     <pointLight position={[0,2.9,0]} color="#ffe2a4" intensity={isNight?36:6} distance={22} decay={2}/>
     <Boxes items={l.solid}/><Boxes items={l.glass} glass/><Plants plants={l.plants}/>
     {/* The lift: a landing with doors, call button and floor sign on every level (doors open as the car arrives). */}
-    <group position={[LIFT.x,0,LIFT.z]}><ElevatorLanding level={l.level} reduced={reduced} labels={!all} lobbyWalk={false} visitor={false} finish={HQ_LIFT} top={4} name={l.level===0?"G · Lobby":`Floor ${l.level}`}/></group>
-    <FloorLabel level={l.level} width={SHAPE.rear[1]*2*K} depth={(SHAPE.rear[3]-SHAPE.wings[0][2])*K} name={l.level===0?"Lobby":`Floor ${l.level}`}/>
+    {l.level<=4&&<group position={[LIFT.x,0,LIFT.z]}><ElevatorLanding level={l.level} reduced={reduced} labels={!all} lobbyWalk={false} visitor={false} finish={HQ_LIFT} top={4} name={l.level===0?"G · Lobby":`Floor ${l.level}`}/></group>}
+    <FloorLabel level={l.level} width={SHAPE.rear[1]*2*K} depth={(SHAPE.rear[3]-SHAPE.wings[0][2])*K} name={l.level===0?"Lobby":l.level===5?"Roof":l.level===3?"Floors 3–9":l.level===4?"Floors 10–15":`Floor ${l.level}`}/>
     {l.visitors.map(([x,z],i)=><Person key={i} x={x} z={z} color="#5e796a"/>)}
     {seated.filter(s=>s.seat.level===l.level).map(s=><group key={s.agent.id} onClick={e=>{e.stopPropagation();setPicked(`${s.agent.name} · ${s.seat.room}, ${l.level===0?"Lobby":`Floor ${l.level}`}`);}}><SeatedPerson x={s.seat.x} z={s.seat.z} color={s.color}/></group>)}
     {!all&&l.labels.map(b=><Html key={b.name} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
@@ -107,10 +107,9 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
    {(all||floor===0)&&[0,Math.PI/2].map(r=><mesh key={r} position={[0,1.05,4.85*K]} rotation={[0,r,0]}><torusGeometry args={[.75,.08,8,32]}/><meshStandardMaterial color="#c9a45a" metalness={.4} roughness={.35}/></mesh>)}
    {(all?[1.6,2.9]:floor===0?[.8]:[]).map(h=><mesh key={h} position={[0,h*LEVEL,RING_Z]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[1.7,.08,8,40]}/><meshStandardMaterial color="#c9a45a" metalness={.4} roughness={.35}/></mesh>)}
    {all&&<group position={[LIFT.x,0,LIFT.z]}><MovingLift reduced={reduced} finish={HQ_LIFT} top={4}/></group>}
-   {all&&<mesh position={[0,5*LEVEL-.6,RING_Z]}><boxGeometry args={[(SHAPE.atrium[1]-SHAPE.atrium[0])*K,.06,(SHAPE.atrium[3]-SHAPE.atrium[2])*K]}/><meshStandardMaterial color="#7fc4ac" transparent opacity={.3} depthWrite={false}/></mesh>}
   </Canvas>
   <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${BOH_NAME} and return to city`}>← Exit building</button><div><small>{BOH_NAME.toUpperCase()} · BUSINESS OPERATIONS · PLANNED</small><h2>{title}</h2></div></header>
-  <nav className="skyline-floor-picker" aria-label={`Choose ${BOH_NAME} floor`}><strong>Floor navigation</strong>{[-1,4,3,2,1,0].map(n=><button key={n} aria-pressed={floor===n} onClick={()=>{setFloor(n);setPicked(null);}}>{n===-1?"All floors":n===0?"Lobby":`Floor ${n}`}</button>)}</nav>
+  <nav className="skyline-floor-picker" aria-label={`Choose ${BOH_NAME} floor`}><strong>Floor navigation</strong>{[-1,5,4,3,2,1,0].map(n=><button key={n} aria-pressed={floor===n} onClick={()=>{setFloor(n);setPicked(null);}}>{n===-1?"All floors":n===0?"Lobby":n===5?"Roof":n===3?"Floors 3–9":n===4?"Floors 10–15":`Floor ${n}`}</button>)}</nav>
   <aside className="skyline-interior-note">{picked??(all?`Stepped podium, open atrium and two tower tiers, the Vendor & Supplier Hub beside it · ${lookHint()}`:`${levels[floor].labels.map(b=>b.name).join(" · ")} · Select a space`)}<span>{seated.length?`${seated.length} agent${seated.length===1?"":"s"} at desks here · Placement does not indicate live activity`:"Prepared workspaces · No agents have the HQ as their workplace yet · Other figures are visitors"}</span></aside>
  </section>;
 }

@@ -97,8 +97,8 @@ export const BOH_FLOORS=[
  {floor:'Lobby',label:'Lobby and atrium',summary:'Double-height lobby under the gold canopy with a walk-in doorway agents use, opening into the full-height glass atrium.'},
  {floor:'1',label:'Business operations',summary:'The Business Operations HQ module: clients, operations and the business tab.'},
  {floor:'2',label:'Budget & Forecasting',summary:'Budget vs actual and cash forecast datasets (finance.yaml), moved in from the Budget & Forecasting Center.'},
- {floor:'3',label:'Governance & Compliance',summary:'The Identity & Governance module and its records, moved in from the Governance & Compliance Center.'},
- {floor:'4',label:'Executive floor',summary:'The set-in upper tier: boardroom and executive offices, with the planted step terrace round it.'},
+ {floor:'3',label:'Governance & Compliance',summary:'Floors 3 to 9, the tower\'s lower tier: the Identity & Governance module and its records, moved in from the Governance & Compliance Center.'},
+ {floor:'4',label:'Executive floor',summary:'Floors 10 to 15, the set-in upper tier and the top floor: boardroom, executive offices and lounge, with the planted step terrace round it.'},
  {floor:'Roof',label:'Roof terrace',summary:'Planted terrace with a gold pergola beside a dark green rooftop block, over a set-back top floor.'},
 ] as const;
 
