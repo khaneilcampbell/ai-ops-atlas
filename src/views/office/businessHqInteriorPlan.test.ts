@@ -12,7 +12,15 @@ describe("Business Operations HQ interior", () => {
     expect(SHAPE.tier1[1] * 2).toBeCloseTo(BOH_MODEL.tower.w, 6);
     expect((SHAPE.annex[1] + SHAPE.annex[0]) / 2).toBeCloseTo(BOH_MODEL.annex.dx, 6);
     const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
-    for (const s of ["RY0 = -1.7", "WX0, WX1, WY1 = 1.75, PW / 2 - .4, -1.5", "AX, AY0, AY1 = 1.5", "S2 = .45"]) expect(script).toContain(s);
+    for (const s of ["RY0 = -1.7", "WX0, WX1, WY1 = 1.75, PW / 2 - .4, -1.5", "AX, AY0, AY1 = 1.5"]) expect(script).toContain(s);
+    // The upper tier's setbacks and the atrium's stone frame come from the script's own constants.
+    const num = (name: string) => Number(script.match(new RegExp(`^${name} = (-?[\\d.]+)`, "m"))![1]);
+    const s2 = num("S2"), s2f = num("S2F"), pyw = num("PYW"), fy = num("FY");
+    expect(SHAPE.tier2[1]).toBeCloseTo(SHAPE.tier1[1] - s2, 6);
+    expect(SHAPE.tier2[3]).toBeCloseTo(SHAPE.tier1[3] - s2, 6);
+    expect(SHAPE.tier2[2]).toBeCloseTo(SHAPE.tier1[2] + s2f, 6);
+    expect(SHAPE.pylons[1][1] - SHAPE.pylons[1][0]).toBeCloseTo(pyw, 6);
+    expect(fy).toBeCloseTo(SHAPE.tier1[2], 6);
   });
 
   it("steps like the building: podium with wings, then the rear block, then two narrowing tower tiers", () => {

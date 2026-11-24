@@ -36,7 +36,7 @@ export function bohCurtainTextures(seed=23){
    if((fy+bx)%3===0){g.fillStyle='#4f8a3c';g.beginPath();g.arc(x+31,y+42,6,0,Math.PI*2);g.fill();}  // plant
    if((fy*5+bx)%4===1){g.fillStyle=O.skin[(fy+bx)%4];g.beginPath();g.arc(x+17,y+42,3,0,Math.PI*2);g.fill();g.fillStyle=O.trim;g.fillRect(x+14,y+45,6,4);}  // agent at a desk
    // Deep green glass over it, a sky reflection from the top-left and a faint diagonal streak.
-   g.fillStyle='rgba(10,84,64,.64)';g.fillRect(x,y,C,61);
+   g.fillStyle='rgba(26,116,90,.5)';g.fillRect(x,y,C,61);                             // emerald tint, lighter so the lit rooms read (concept pass)
    const sky=g.createLinearGradient(x,y,x+C*.7,y+61);sky.addColorStop(0,'rgba(190,232,222,.34)');sky.addColorStop(.4,'rgba(190,232,222,.04)');sky.addColorStop(1,'rgba(190,232,222,0)');
    g.fillStyle=sky;g.fillRect(x,y,C,61);
    g.save();g.beginPath();g.rect(x,y,C,61);g.clip();g.fillStyle='rgba(255,255,255,.1)';

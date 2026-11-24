@@ -26,10 +26,10 @@ export const SHAPE={
  rear:[-4.8,4.8,-1.7,5.6],                                   // deepened into the strip behind (2026-11-24)
  wings:[[-4.4,-1.75,-3.0,-1.5],[1.75,4.4,-3.0,-1.5]],
  atrium:[-1.5,1.5,-3.05,-1.6],
- pylons:[[-1.85,-1.5,-3.2,-2.75],[1.5,1.85,-3.2,-2.75]],
+ pylons:[[-2.1,-1.5,-3.2,-2.5],[1.5,2.1,-3.2,-2.5]],             // the broad stone frame round the atrium (script PYW)
  // The tower comes forward to the podium front and wraps the atrium (concept diagram front elevation).
  tier1:[-3.6,3.6,-2.9,4.6],
- tier2:[-3.15,3.15,-2.9,4.15],
+ tier2:[-2.8,2.8,-2.55,3.8],                                // set in .8 at the sides and back, .35 at the front (S2, S2F)
  annex:[8.0,11.4,-2.8,0.4],
  // The Investment Operations wing, four storeys on the west side (build script WX; BOH_MODEL.westWing).
  westWing:[-10.6,-4.6,-2.4,4.6],
@@ -43,7 +43,7 @@ export type Seat={x:number;z:number;level:number;room:string};
 export type Plant={x:number;z:number;y:number;r:number;c:string};
 export interface HqLevel{level:number;title:string;solid:Item[];glass:Item[];labels:Label[];seats:Seat[];plants:Plant[];visitors:[number,number][]}
 
-const C={slab:"#e7dfcf",marble:"#efe9dc",oak:O.oak,steel:O.steel,dark:O.dark,chair:O.chair,rug:O.rug,wall:O.wall,stone:"#ece2cd",bronze:"#5c4833",gold:"#c9a45a",paving:"#ddd5c4",planter:"#d8cdb5",green:"#4f8a3c",purple:"#9b74c9",glass:"#7fc4ac",water:"#79b8c4"};
+const C={slab:"#e7dfcf",marble:"#efe9dc",oak:O.oak,steel:O.steel,dark:O.dark,chair:O.chair,rug:O.rug,wall:O.wall,stone:"#efe3c8",bronze:"#8c6a43",gold:"#c9a45a",paving:"#ddd5c4",planter:"#d8cdb5",green:"#4f8a3c",purple:"#9b74c9",glass:"#7fc4ac",water:"#79b8c4"};
 type R=readonly [number,number,number,number];
 const ix=(x:number)=>x*K,iz=(y:number)=>-y*K;
 /** A box over a model-space rectangle, from y0 to y1 interior units. */
@@ -120,7 +120,7 @@ function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];sea
  out.labels.push({name:room[0],sub:`${room[1]} · Investment Operations wing`,p:[ix(-7.6),2.6,iz(1.6)]});
 }
 
-/** The atrium's front on levels 0 to 3: see-through glass between the two stone pylons, with the gold fins. */
+/** The atrium's front on levels 0 to 3: see-through glass between the two stone pylons, with the bronze fins. */
 /** The exterior's walk-in doorway in the atrium front (BOH_ENTRANCE.door: 0.6 wide), in interior units. */
 export const DOOR={w:.6*K,h:2.4} as const;
 function atriumFront(out:{solid:Item[];glass:Item[]},level=1){
@@ -132,10 +132,10 @@ function atriumFront(out:{solid:Item[];glass:Item[]},level=1){
   out.glass.push(at(0,(DOOR.h+WALL)/2,z,DOOR.w,WALL-DOOR.h,.08,C.glass));
   for(const sx of [-1,1])out.solid.push(at(sx*DOOR.w/2,DOOR.h/2,z,.1,DOOR.h,.16,C.bronze));
   out.solid.push(at(0,DOOR.h+.05,z,DOOR.w+.2,.1,.16,C.bronze));
-  out.solid.push(at(0,3.0,z+.7,ix(3),.1,1.4,C.gold));                                  // the gold canopy outside, as on the exterior
+  out.solid.push(at(0,3.0,z+ix(.53),ix(4.5),.24,ix(1.06),C.gold));                                  // the gold canopy outside, as on the exterior
  }
  for(const p of SHAPE.pylons)out.solid.push(over(p,0,LEVEL,C.stone));
- for(const x of [-1,-.5,.5,1])out.solid.push(at(ix(x),LEVEL/2,iz(SHAPE.atrium[2])+.1,.08,LEVEL,.08,C.gold));
+ for(const x of [-1,-.5,.5,1])out.solid.push(at(ix(x),LEVEL/2,iz(SHAPE.atrium[2])+.1,.08,LEVEL,.08,C.bronze));
 }
 /** The open atrium's edge on an upper level: a planted overlook with a gold rail along the tower's glass. */
 function overlook(out:{solid:Item[];plants:Plant[]}){
@@ -243,10 +243,10 @@ export function hqLevel(level:number):HqLevel{
   title="Floors 10–15 · Executive floor";                                                 // the upper tier and the set-back top floor
   for(const r of aroundAtrium(SHAPE.tier2))slab(r);add(shell(SHAPE.tier2));
   cores(4,out);
-  meeting(0,iz(1.3),out);deskRows([-3.15,-.6,-.6,.9],4,"Executive offices",out,1);deskRows([.6,3.15,-.6,.9],4,"Executive offices",out,1);
-  deskRows([-3.15,-1.5,-2.8,-1.7],4,"Executive offices",out,1);deskRows([1.5,3.15,-2.8,-1.7],4,"Executive offices",out,1);
+  meeting(0,iz(1.3),out);deskRows([-2.8,-.6,-.6,.9],4,"Executive offices",out,1);deskRows([.6,2.8,-.6,.9],4,"Executive offices",out,1);
+  deskRows([-2.8,-1.6,-2.45,-1.7],4,"Executive offices",out,1);deskRows([1.6,2.8,-2.45,-1.7],4,"Executive offices",out,1);
   overlook(out);
-  for(const r of [[-3.6,-3.15,-2.9,4.6],[3.15,3.6,-2.9,4.6],[-3.15,3.15,4.15,4.6]] as R[])out.solid.push(over(r,-.3,0,C.paving));
+  for(const r of [[-3.6,-2.8,-2.9,4.6],[2.8,3.6,-2.9,4.6],[-2.8,2.8,3.8,4.6],[-2.8,-2.1,-2.9,-2.55],[2.1,2.8,-2.9,-2.55]] as R[])out.solid.push(over(r,-.3,0,C.paving));
   // The new depth: an executive lounge with sofas facing the view over the rail and the bay.
   for(const x of [-2,0,2])out.solid.push(at(ix(x*.8),.32,iz(3.4),1.8,.45,.72,"#bcb19b"),at(ix(x*.8),.67,iz(3.72),1.8,.65,.14,"#d6cab3"));
   out.solid.push(at(0,.3,iz(2.9),2.2,.06,1.0,C.oak));
@@ -259,19 +259,19 @@ export function hqLevel(level:number):HqLevel{
   // the dark green plant room, the rooflight over the atrium with the stone portal header in front of it, the
   // stair core's head house (the lift stops at the top office floor).
   title="Roof · Roof garden";
-  const deck:R=[-2.95,2.95,-2.7,3.95];
+  const deck:R=[-2.6,2.6,-2.35,3.6];                                                     // the set-back top floor's roof
   for(const r of aroundAtrium(deck))out.solid.push(over(r,-.3,0,C.paving));
   for(const [x0,x1,y0,y1] of [[deck[0],deck[1],deck[3]-.08,deck[3]],[deck[0],deck[0]+.08,deck[2],deck[3]],[deck[1]-.08,deck[1],deck[2],deck[3]]] as R[])out.solid.push(over([x0,x1,y0,y1],0,.6,C.stone)); // parapet
   out.glass.push(over([-1.5,1.5,-2.6,-1.65],.6,.66,C.glass));                                     // rooflight
   for(const x of [-.75,0,.75])out.solid.push(over([x-.03,x+.03,-2.6,-1.65],.58,.7,C.bronze));
-  out.solid.push(over([-1.85,1.85,-3.2,-2.6],0,2.8,C.stone),at(0,1.9,iz(-3.2)-.04,ix(.84),1.4,.06,"#163b31"));  // portal header and emblem panel
+  out.solid.push(over([-2.1,2.1,-3.2,-2.6],0,2.8,C.stone),at(0,1.9,iz(-3.2)-.04,ix(.84),1.4,.06,"#163b31"));  // portal header and emblem panel
   for(const [w,h] of [[.6,1.45],[.48,1.75],[.36,2.05]])out.solid.push(at(0,h,iz(-3.2)-.08,ix(w),.18,.04,C.gold));
   out.solid.push(over([.65,2.15,.85,3.0],0,2.0,"#163b31"),over([.6,2.2,.8,3.05],2.0,2.15,C.stone)); // plant room
   for(const x of [-1.9,-.3])for(const y of [-.5,1.0])out.solid.push(over([x-.04,x+.04,y-.04,y+.04],0,2.2,C.gold)); // pergola
   for(const y of [-.5,0,.5,1.0])out.solid.push(over([-2.05,-.15,y-.03,y+.03],2.2,2.3,C.gold));
   out.solid.push(over([-1.6,-.6,.1,.4],0,.45,C.stone));                                            // bench under it
-  out.solid.push(over([-2.7,-.4,-1.3,-.9],0,.5,C.planter),over([-2.7,-2.3,-.9,3.6],0,.5,C.planter));
-  for(const [x,y] of [[-2.5,-1.1],[-2.5,.6],[-2.5,2.4],[-1.4,3.5],[.4,3.6],[2.6,-1.1]] as [number,number][])out.plants.push({x:ix(x),z:iz(y),y:1.3,r:.6,c:Math.abs(x)<1?C.purple:C.green});
+  out.solid.push(over([-2.45,-.4,-1.3,-.9],0,.5,C.planter),over([-2.45,-2.05,-.9,3.3],0,.5,C.planter));
+  for(const [x,y] of [[-2.25,-1.1],[-2.25,.6],[-2.25,2.4],[-1.4,3.25],[.4,3.3],[2.3,-1.1]] as [number,number][])out.plants.push({x:ix(x),z:iz(y),y:1.3,r:.6,c:Math.abs(x)<1?C.purple:C.green});
   cores(5,out);
   out.labels.push({name:"Roof garden",sub:"Planters and trees on the top floor's roof",p:[ix(-1.6),2.6,iz(2.4)]},{name:"Gold pergola",sub:"Over a bench",p:[ix(-1.1),3.0,iz(.2)]},
    {name:"Plant room",sub:"Dark green, white frame",p:[ix(1.4),2.9,iz(1.9)]},{name:"Rooflight",sub:"Daylight down the atrium",p:[0,1.6,iz(-2.1)]});
