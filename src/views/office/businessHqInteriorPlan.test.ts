@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { BOH_FLOORS, BOH_GROUND_FLOOR, BOH_MODEL } from "../map3d/businessHqPlan";
+import { K, SHAPE, hqLevel, hqSeats } from "./businessHqInteriorPlan";
+
+const levels = [0, 1, 2, 3, 4].map(hqLevel);
+const inRect = (x: number, z: number, [x0, x1, y0, y1]: readonly number[], pad = 0) => x >= x0 * K - pad && x <= x1 * K + pad && -z >= y0 * K - pad && -z <= y1 * K + pad;
+
+describe("Business Operations HQ interior", () => {
+  it("is drawn from the exterior's own shape (the build script's dimensions)", () => {
+    expect(SHAPE.rear[1] * 2).toBeCloseTo(BOH_MODEL.podium.w, 6);
+    expect(SHAPE.tier1[1] * 2).toBeCloseTo(BOH_MODEL.tower.w, 6);
+    expect((SHAPE.annex[1] + SHAPE.annex[0]) / 2).toBeCloseTo(BOH_MODEL.annex.dx, 6);
+    const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
+    for (const s of ["RY0 = -1.7", "WX0, WX1, WY1 = 1.75, PW / 2 - .4, -1.5", "AX, AY0, AY1 = 1.5", "S2 = .45"]) expect(script).toContain(s);
+  });
+
+  it("steps like the building: podium with wings, then the rear block, then two narrowing tower tiers", () => {
+    const span = (l: number) => { const xs = levels[l].glass.map((g) => Math.abs(g.p[0]) + g.s[0] / 2).filter((x) => x < 15); return Math.max(...xs); };
+    expect(span(0)).toBeCloseTo(4.8 * K, 1);
+    expect(span(3)).toBeLessThan(span(2));
+    expect(span(4)).toBeLessThan(span(3));
+  });
+
+  it("keeps the atrium open above the lobby: no floor slab inside it on floors 1 to 4", () => {
+    for (const l of levels.slice(1)) for (const it of l.solid) {
+      if (it.p[1] > 0.05 || it.s[1] < 0.2) continue; // slabs only
+      expect(inRect(it.p[0], it.p[2], SHAPE.atrium, -0.01), `floor ${l.level}`).toBe(false);
+    }
+  });
+
+  it("lays the lobby out as the concept diagram's ground floor plan, and names floors as the panel does", () => {
+    const names = levels[0].labels.map((b) => b.name.toLowerCase()).join(" | ");
+    for (const z of BOH_GROUND_FLOOR) expect(names, z.zone).toContain(z.zone.split(" ")[0].toLowerCase());
+    for (const f of BOH_FLOORS.filter((f) => /^\d$/.test(f.floor))) expect(levels[Number(f.floor)].title, f.floor).toContain(f.label);
+  });
+
+  it("has desks on every working floor for agents to sit at", () => {
+    for (const l of [0, 1, 2, 3, 4]) expect(hqSeats().filter((s) => s.level === l).length, `floor ${l}`).toBeGreaterThan(1);
+  });
+});

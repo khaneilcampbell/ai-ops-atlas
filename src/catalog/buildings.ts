@@ -1,5 +1,4 @@
 import {financialBrand,FINANCIAL_BRANDS,financialInteriorKey} from "../views/map3d/financialBrands";
-import {BOH_INTERIOR_ROOMS,BOH_NAME,SUPPLIER_HUB_NAME,SUPPLIER_HUB_ROOMS} from "../views/map3d/businessHqPlan";
 import {FINANCIAL_BUILDINGS} from "../views/map3d/financialPlan";
 import {AIRPORT_BUILDINGS} from "../views/map3d/airportBuildings";
 /** Shared building identity for the inspector and its prepared interior spaces. */
@@ -15,8 +14,4 @@ for(const brand of FINANCIAL_BRANDS){const interior=BUILDING_INTERIORS[financial
 
 for(const b of AIRPORT_BUILDINGS)BUILDING_INTERIORS[b.name]={accent:"#83bed2",subtitle:b.agent.toUpperCase(),rooms:[...b.rooms]};
 
-// Business Operations HQ and its annex open with "Enter building" (Khaneil, 2026-11-24): a lobby plus one room a
-// floor, from the HQ's concept diagram ground-floor plan (businessHqPlan BOH_INTERIOR_ROOMS, SUPPLIER_HUB_ROOMS).
-BUILDING_INTERIORS[BOH_NAME]={accent:"#c9a45a",subtitle:"BUSINESS OPERATIONS · PLANNED",rooms:[...BOH_INTERIOR_ROOMS]};
-BUILDING_INTERIORS[SUPPLIER_HUB_NAME]={accent:"#5f9a7c",subtitle:"VENDOR & SUPPLIER HUB · PLANNED",rooms:[...SUPPLIER_HUB_ROOMS,"Supplier review"]};
 
