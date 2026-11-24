@@ -137,17 +137,22 @@ function cores(level:number,out:{solid:Item[];labels:Label[]}){
  * upper block (wing floors 4 to 7) over a planted terrace, level 5 its green roof.
  */
 /**
- * The operations wing (Nov 24), inside as outside: the front leg on levels 0 to 2 with its planted roof terrace on
- * level 3; the east leg on levels 0 to 3 with its landing and the skybridge from the tower on level 3 and its green
- * roof on level 4; the podium link and the courtyard on level 0, with the wing's own entrance on the street.
+ * The operations wing (Nov 24), inside as outside: the front leg (four storeys) on levels 0 to 3 with its planted roof
+ * terrace on level 4; the east leg (five storeys) on levels 0 to 4, running on to its landing over the annex from
+ * level 3 (the skybridge's floor) up, with its green roof on level 5; the podium link and the courtyard on level 0,
+ * with the wing's own entrance on the street.
  */
 function opsWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];seats:Seat[];plants:Plant[];visitors:[number,number][]}){
  const add=(s:{glass:Item[];solid:Item[]})=>{out.glass.push(...s.glass);out.solid.push(...s.solid);};
  const {opsFront:f,opsEast:e,opsLanding:l,opsPodium:p,skybridge:b,courtyard:c}=SHAPE;
  const floor=(r:R)=>out.solid.push(over(r,-.3,0,C.slab),over(r,0,.02,level===0?C.marble:"#e9e1cf",.05));
  const roof=(r:R,trees:[number,number][])=>{out.solid.push(over(r,-.3,0,C.paving),over([r[0]+.2,r[1]-.2,r[2]+.2,r[3]-.2],0,.06,C.green));for(const [x,y] of trees)planter(ix(x),iz(y),0,out,x<9?C.purple:C.green,.5);};
- if(level>=5)return;
- if(level===4){roof([e[0],e[1],e[2],l[3]],[[10.65,-4.2]]);out.labels.push({name:"Operations wing roof",sub:"Green roof on the east leg",p:[ix(10.65),2.2,iz(-4.6)]});return;}
+ if(level>=6)return;
+ if(level===5){roof([e[0],e[1],e[2],l[3]],[[10.65,-4.2]]);out.labels.push({name:"Operations wing roof",sub:"Green roof on the east leg",p:[ix(10.65),2.2,iz(-4.6)]});return;}
+ if(level===3){                                                                            // the front leg's top floor, open into the east leg
+  floor(f);add(wall("s",f[2],f[0],f[1],[]));add(wall("n",f[3],f[0],f[1],[]));add(wall("w",f[0],f[2],f[3],[]));
+  deskRows([f[0]+.2,f[1]-.1,f[2]+.1,f[3]-.1],3,"Operations wing",out,1);
+ }
  if(level<=2){
   floor(f);floor(e);
   // Front leg open into the east leg; at street level open to the podium too, with the wing's own door on the street.
@@ -170,16 +175,22 @@ function opsWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];seat
   out.labels.push({name:"Courtyard",sub:"Landscaped, under the skybridge",p:[ix(7.4),1.6,iz(-4.0)]});
   out.visitors.push([ix(7.0),iz(-3.6)]);
  }
- if(level===3){
-  // The front leg's roof terrace, and the east leg's top floor running on to its landing over the annex.
-  roof(f,[[7.0,-5.7]]);
+ if(level===3||level===4){
+  // The east leg's upper floors run on to its landing over the annex; the skybridge arrives on level 3, and the
+  // front leg's roof terrace is on level 4.
+  if(level===4)roof(f,[[7.0,-5.7]]);
   const top:R=[e[0],e[1],e[2],l[3]];floor(top);
-  add(wall("e",top[1],top[2],top[3],[]));add(wall("s",top[2],top[0],top[1],[]));add(wall("n",top[3],top[0],top[1],[]));add(wall("w",top[0],top[2],top[3],[[b[2],b[3]]]));
-  deskRows([e[0]+.1,e[1]-.1,-4.9,-3.4],3,"Operations wing",out,1);
+  // On level 3 the front leg (still a floor) adjoins the east leg's west wall where they meet.
+  add(wall("e",top[1],top[2],top[3],[]));add(wall("s",top[2],top[0],top[1],[]));add(wall("n",top[3],top[0],top[1],[]));
+  add(wall("w",top[0],top[2],top[3],level===3?[[f[2],f[3]],[b[2],b[3]]]:[]));
+  deskRows([e[0]+.1,e[1]-.1,-4.9,-3.4],level,"Operations wing",out,1);
   out.solid.push(over([10.2,11.1,-5.0,-4.4],0,WALL,C.stone));
+  if(level===4)out.labels.push({name:"Operations wing",sub:"Top floor, east leg · roof terrace on the street leg",p:[ix(10.65),2.6,iz(-3.6)]});
+ }
+ if(level===3){
   // The skybridge: deck and glass walls, open at the tower and at the landing.
   const sb=wall("s",b[2],b[0],b[1],[]),nb=wall("n",b[3],b[0],b[1],[]);add(sb);add(nb);out.solid.push(over(b,-.3,0,C.stone),over(b,0,.02,"#e9e1cf",.03));
-  out.labels.push({name:"Skybridge",sub:"Enclosed glass, tower to operations wing",p:[ix(6.8),2.4,iz(-2.6)]},{name:"Operations wing",sub:"Top floor, over the courtyard",p:[ix(10.65),2.6,iz(-3.6)]});
+  out.labels.push({name:"Skybridge",sub:"Enclosed glass, tower to operations wing",p:[ix(6.8),2.4,iz(-2.6)]},{name:"Operations wing",sub:"Floor 3 · the skybridge arrives here",p:[ix(10.65),2.6,iz(-3.6)]});
  }
 }
 function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];seats:Seat[];plants:Plant[];visitors:[number,number][]}){

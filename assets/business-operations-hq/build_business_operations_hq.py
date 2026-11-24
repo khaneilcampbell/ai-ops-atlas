@@ -468,9 +468,9 @@ G = BOH_GROUNDS = {
 
 # The operations wing's footprints (model space x0, x1, y0, y1; see the wing below). Matches BOH_MODEL.opsWing.
 OW = {
-    "front": (5.8, 11.4, -6.3, -5.1),     # three-storey leg along the front street
-    "east": (9.9, 11.4, -6.3, -2.95),     # four-storey leg up the east lane
-    "landing": -2.3,                      # its top floor runs on to here, over the annex's front edge
+    "front": (5.8, 11.4, -6.3, -5.1),     # four-storey leg along the front street
+    "east": (9.9, 11.4, -6.3, -2.95),     # five-storey leg up the east lane
+    "landing": -2.3,                      # its upper floors run on to here, over the annex's front edge
     "podium": (4.4, 5.8, -6.3, -1.6),     # one-storey podium joining it to the HQ
     "bridge": (3.3, 9.9, -2.85, -2.4, 2.2, 2.75),   # skybridge x0, x1, y0, y1, deck, roof
 }
@@ -670,16 +670,16 @@ cyl(H, "stone", -6.4, -4.6, .03, .12, .6, 12)
 cyl(H, "water", -6.4, -4.6, .03, .14, .5, 12)
 
 # ---- Operations wing (Khaneil 2026-11-24: "connected Business Operations campus") ------------------------------
-# An L-shaped wing on the HQ's former east garden: a three-storey leg along the front street and a four-storey leg up
+# An L-shaped wing on the HQ's former east garden: a four-storey leg along the front street and a five-storey leg up
 # the east lane, rounded where they wrap the street corner, in the HQ's ivory stone and green-gray curtain wall
 # (runtime glass and frames, bohTextures/bohWindowFrames). A one-storey podium joins it to the HQ at ground level;
-# one enclosed glass skybridge crosses the courtyard from the tower to the east leg's top floor, whose north end
+# one enclosed glass skybridge crosses the courtyard from the tower to the east leg's fourth floor, whose upper floors' north end
 # cantilevers over the annex's front edge to meet it. Its own entrance faces the front street. Part of the HQ
 # (hq_ prefix: same selection, label and entry). Matches BOH_MODEL.opsWing and the interior's SHAPE.opsWing.
-OWF, OWE = 3 * F, 4 * F                                                     # leg heights: front 3 storeys, east 4
+OWF, OWE = 4 * F, 5 * F                                                     # leg heights: front 4 storeys, east 5 (taller, Nov 24)
 rbox(H, "curtain", *OW["front"], 0, OWF, .45, seg=2)
 rbox(H, "curtain", *OW["east"], 0, OWE, .45, seg=2)
-rbox(H, "curtain", OW["east"][0], OW["east"][1], OW["east"][3] - .1, OW["landing"], 3 * F, OWE, .3, seg=2)   # cantilevered landing
+rbox(H, "curtain", OW["east"][0], OW["east"][1], OW["east"][3] - .1, OW["landing"], 3 * F, OWE, .3, seg=2)   # cantilevered landing, floor 3 to the roof
 rbox(H, "stone", OW["front"][0] - .04, OW["front"][1] + .04, OW["front"][2] - .04, OW["front"][3] + .04, OWF - .02, OWF + .12, .5, seg=2)
 rbox(H, "stone", OW["east"][0] - .04, OW["east"][1] + .04, OW["east"][2] - .04, OW["landing"] + .04, OWE - .02, OWE + .12, .5, seg=2)
 box(H, "green", OW["front"][0] + .2, OW["east"][0] - .1, OW["front"][2] + .2, OW["front"][3] - .2, OWF + .12, OWF + .16)   # planted terrace on the front leg

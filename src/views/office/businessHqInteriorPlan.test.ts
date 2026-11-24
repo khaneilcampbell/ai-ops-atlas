@@ -187,7 +187,16 @@ describe("the operations wing, inside as outside", () => {
     const f = SHAPE.opsFront;
     expect(glassAt(0, (x, y, g) => Math.abs(y - f[2]) < .05 && x - g.s[0] / K / 2 < 9.15 && x + g.s[0] / K / 2 > 8.65)).toBe(false);
     expect(script).toContain('box(H, "glow", 8.6, 9.2, OW["front"][2]');
-    for (const l of [0, 1, 2, 3]) expect(hqSeats().some((s) => s.level === l && s.room === "Operations wing"), `wing desks, level ${l}`).toBe(true);
+    for (const l of [0, 1, 2, 3, 4]) expect(hqSeats().some((s) => s.level === l && s.room === "Operations wing"), `wing desks, level ${l}`).toBe(true);
+  });
+  it("has as many floors inside as outside: four on the street leg, five on the lane leg", () => {
+    const o = BOH_MODEL.opsWing;
+    expect(script).toContain(`OWF, OWE = ${o.storeys.front} * F, ${o.storeys.east} * F`);
+    // Street leg: desks on levels 0 to front-1, its roof terrace on the next; lane leg: desks to east-1, green roof above.
+    const front = (l: number) => hqSeats().some((s) => s.level === l && s.room === "Operations wing" && -s.z / K < SHAPE.opsFront[3] && s.x / K < SHAPE.opsFront[1]);
+    for (let l = 0; l < o.storeys.front; l++) expect(front(l), `street leg floor ${l}`).toBe(true);
+    expect(front(o.storeys.front)).toBe(false);
+    expect(hqLevel(o.storeys.east).labels.map((b) => b.name)).toContain("Operations wing roof");
   });
 });
 

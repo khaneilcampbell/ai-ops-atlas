@@ -52,11 +52,11 @@ export const BOH_MODEL={
  westWingUpper:{x0:-10.0,x1:-4.6,y0:-1.8,y1:4.2,h:2.8+.12+2.8},
  /**
   * The operations wing (Khaneil 2026-11-24, "connected Business Operations campus"), build script OW: an L of a
-  * three-storey leg along the front street and a four-storey leg up the east lane, whose top floor runs on to
-  * `landing` over the annex's front edge; a one-storey podium joining it to the HQ; one glass skybridge from the
+  * four-storey leg along the front street and a five-storey leg up the east lane, whose upper floors (from the
+  * skybridge's floor up) run on to `landing` over the annex's front edge; a one-storey podium joining it to the HQ; one glass skybridge from the
   * tower's east face to that landing ([x0, x1, y0, y1] and deck/roof heights). The courtyard lies between.
   */
- opsWing:{front:[5.8,11.4,-6.3,-5.1],east:[9.9,11.4,-6.3,-2.95],landing:-2.3,podium:[4.4,5.8,-6.3,-1.6],bridge:[3.3,9.9,-2.85,-2.4],bridgeZ:[2.2,2.75],storeys:{front:3,east:4,podium:1}},
+ opsWing:{front:[5.8,11.4,-6.3,-5.1],east:[9.9,11.4,-6.3,-2.95],landing:-2.3,podium:[4.4,5.8,-6.3,-1.6],bridge:[3.3,9.9,-2.85,-2.4],bridgeZ:[2.2,2.75],storeys:{front:4,east:5,podium:1}},
 } as const;
 
 /**
@@ -112,7 +112,7 @@ export const BOH_GROUND_FLOOR=[
  {zone:'Governance and compliance suite',where:'Rear east'},
  {zone:'Lift and stair cores',where:'Either side of the atrium'},
  {zone:'Investment Operations wing',where:'West, eight storeys (four, then four set back over a planted terrace), with its own garden court'},
- {zone:'Operations wing',where:'East, an L round the street corner: three storeys on the front street, four up the east lane, its own entrance on the street'},
+ {zone:'Operations wing',where:'East, an L round the street corner: four storeys on the front street, five up the east lane, its own entrance on the street'},
  {zone:'Podium link',where:'East, one storey joining the HQ to the operations wing at ground level'},
 ] as const;
 /** The Vendor & Supplier Hub's floor, reached by the covered bridge. */
@@ -125,7 +125,7 @@ export const BOH_GROUNDS_INFO=[
  {label:'Investment Operations wing',summary:'Eight storeys on the west side, where the Investment Operations Center stood: a four-storey block of rounded green glass with bronze fins and a gold canopy, then four more storeys set back over a planted terrace, a green roof with trees, and a garden court with a fountain.'},
  {label:'Service roads',summary:'The east lane continues the street past the plaza and up the annex\'s east side to the loading yard; the west road runs up the HQ\'s west side and along the strip by the rail into the loading yard, closing the loop.'},
  {label:'Rear roof garden',summary:'On the deeper podium behind the tower: trees, planters and a gold pergola over a bench.'},
- {label:'Operations wing',summary:'An L-shaped wing wrapping the front street corner: three storeys along the street and four up the east lane, in the same ivory stone and green-gray glass with champagne fins, rounded corners, a planted terrace and green roof, and its own entrance under a champagne canopy. A one-storey podium joins it to the HQ, and an enclosed glass skybridge crosses the courtyard from the tower to its top floor.'},
+ {label:'Operations wing',summary:'An L-shaped wing wrapping the front street corner: four storeys along the street and five up the east lane, in the same ivory stone and green-gray glass with champagne fins, rounded corners, a planted terrace and green roof, and its own entrance under a champagne canopy. A one-storey podium joins it to the HQ, and an enclosed glass skybridge crosses the courtyard from the tower to its fourth floor.'},
  {label:'Courtyard',summary:'Landscaped, between the HQ and the operations wing: a lawn, two trees and flowering shrubs, under the skybridge.'},
  {label:'Gardens',summary:'A grove, flowering shrubs and a hedge by the annex, street trees along the front, and pines and a hedge behind the tower.'},
 ] as const;
