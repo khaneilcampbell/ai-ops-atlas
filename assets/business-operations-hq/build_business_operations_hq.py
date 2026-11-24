@@ -127,7 +127,7 @@ def box(building, mat, x0, x1, y0, y1, z0, z1):
     parts.setdefault((building, mat), []).append(o)
     return o
 
-def rbox(building, mat, x0, x1, y0, y1, z0, z1, r, seg=3, storey=None):
+def rbox(building, mat, x0, x1, y0, y1, z0, z1, r, seg=3, storey=None, cut=None):
     """Box with rounded vertical corners (radius r, seg facets each), like the reference's curved glass corners.
     The corner facets are smooth-shaded (they share vertices, so the GLB stays small); the flat sides and top stay flat.
     Curtain-wall boxes get window UVs that run round the perimeter: panes wrap the curved corners evenly instead of
@@ -159,6 +159,28 @@ def rbox(building, mat, x0, x1, y0, y1, z0, z1, r, seg=3, storey=None):
                 lp[uvl].uv = ((si - origin) / bay / 4, lp.vert.co.z / (4 * storey))
     me = bpy.data.meshes.new("rbox"); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new("rbox", me); scene.collection.objects.link(o); me.materials.append(MAT[mat])
+    # `cut` = (cx0, cx1, cy0, cy1): a vertical opening carved out of the box (the atrium through the tower), done
+    # after the perimeter UVs so the facade's window grid stays continuous round the corners.
+    if cut:
+        cx0, cx1, cy0, cy1 = cut
+        bpy.ops.mesh.primitive_cube_add(size=1, location=((cx0 + cx1) / 2, (cy0 + cy1) / 2, (z0 + z1) / 2))
+        cutter = bpy.context.active_object; cutter.scale = (cx1 - cx0, cy1 - cy0, z1 - z0 + .2)
+        mod = o.modifiers.new("atrium", "BOOLEAN"); mod.operation = "DIFFERENCE"; mod.solver = "EXACT"; mod.object = cutter
+        bpy.context.view_layer.objects.active = o
+        with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(cutter, do_unlink=True)
+        o.data.materials.clear(); o.data.materials.append(MAT[mat])
+        if mat.startswith("curtain") and o.data.uv_layers:            # the atrium's side and back walls: windows too
+            uv = o.data.uv_layers[0].data
+            for poly in o.data.polygons:
+                c = poly.center
+                side = abs(poly.normal.x) > .5 and abs(abs(c.x) - max(abs(cx0), abs(cx1))) < .02 and cy0 < c.y < cy1
+                back = abs(poly.normal.y) > .5 and abs(c.y - cy1) < .02 and cx0 < c.x < cx1
+                if side or back:
+                    for li in poly.loop_indices:
+                        v = o.data.vertices[o.data.loops[li].vertex_index].co
+                        uv[li].uv = ((v.y if side else v.x) / 4.0, v.z / (4 * (storey or F)))
     parts.setdefault((building, mat), []).append(o); return o
 
 def cyl(building, mat, x, y, z0, z1, r, n=8):
@@ -208,7 +230,7 @@ def torus(building, mat, x, y, z, R, r, rot=(0, 0, 0)):
 # ---- Business Operations HQ --------------------------------------------------------------
 F = 0.7                        # storey height
 PW, PD, PH = 9.6, 6.0, 3 * F   # podium: width (x), depth (y), height
-TW, TD, TY = 6.0, 4.2, 0.5     # tower: width, depth, centre offset toward the back (+Y)
+TW, TD, TY = 7.2, 4.2, 0.5     # tower: width (wide, as in the concept front elevation), depth and offset of its back part
 TOP = PH + 9 * F               # tower roof
 H = "hq"
 
@@ -233,20 +255,20 @@ for sx in (-1, 1):
         box(H, "gold", sx * WX1 + (.0 if sx > 0 else -.06), sx * WX1 + (.06 if sx > 0 else 0), y - .03, y + .03, .08, 2 * F)
     # Wing terrace (2nd-floor roof): planter edge, a small tree, two cafe umbrellas, glass balustrade.
     zt = 2 * F + .12
-    box(H, "green", x0 + .25, x1 - .25, -PD / 2 + .12, -PD / 2 + .32, zt, zt + .12)
-    tree(H, sx * (WX1 - .45), -2.1, zt, .75, "jacaranda")
-    for x in (sx * 2.5, sx * 3.4):
+    tx0, tx1 = sorted((sx * (TW / 2 + .05), sx * WX1))                     # the part of the wing roof beside the tower
+    box(H, "green", tx0 + .1, tx1 - .1, -PD / 2 + .12, -PD / 2 + .32, zt, zt + .12)
+    for x in (sx * 4.05,):
         cyl(H, "frame", x, -2.1, zt, zt + .3, .015, 5)
         bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=.22, depth=.1, location=(x, -2.1, zt + .33))
         o = bpy.context.active_object; o.data.materials.append(MAT["stone"]); parts.setdefault((H, "stone"), []).append(o)
         box(H, "gold", x - .12, x + .12, -2.22, -1.98, zt, zt + .1)          # table
-    box(H, "atrium", x0 + .3, x1 - .3, -PD / 2 + .02, -PD / 2 + .05, zt, zt + .2)
+    box(H, "atrium", tx0 + .05, tx1 - .1, -PD / 2 + .02, -PD / 2 + .05, zt, zt + .2)
     # Rear terrace (3rd-floor roof, either side of the tower): planters, trees, parapet.
     zr = PH + .12
-    cx = sx * (PW / 2 - .9)
-    box(H, "green", cx - .5, cx + .5, RY0 + .12, RY0 + .4, zr, zr + .14)
+    cx = sx * (PW / 2 - .55)                                                # the strip beside the wider tower
+    box(H, "green", cx - .3, cx + .3, RY0 + .12, RY0 + .4, zr, zr + .14)
     box(H, "green", sx * PW / 2 - sx * .22 - .14, sx * PW / 2 - sx * .22 + .14, RY0 + .5, PD / 2 - .5, zr, zr + .14)
-    tree(H, cx, RY0 + .9, zr, .85); tree(H, cx - sx * .4, .9, zr, .8, "leaf"); tree(H, sx * (PW / 2 - .5), 2.0, zr, .85)
+    tree(H, cx, RY0 + .9, zr, .8); tree(H, cx - sx * .3, .9, zr, .75, "leaf"); tree(H, sx * (PW / 2 - .5), 2.0, zr, .8)
     box(H, "atrium", x0 + .3, x1 - .3, RY0 - .02, RY0 + .01, zr, zr + .22)
 
 # Tower: emerald curtain wall with rounded corners (the window grid and white slab lines are the curtain tile),
@@ -255,22 +277,24 @@ ty0, ty1 = TY - TD / 2, TY + TD / 2
 TR = .5                                                                     # tower corner radius
 # Stepped like the reference sheet: a five-storey lower tier, a planted step, a narrower upper tier (set in at
 # the sides and back; the front stays behind the atrium), the cornice, and the set-back top floor.
+# Concept diagram front elevation: the green-glass tower comes forward to the podium front (FY) and wraps the
+# atrium, which is carved out of it (rbox `cut`), so the front reads as a wide glass facade with the stone-framed
+# atrium in the middle. The lower tier starts on the wings' roofs (two storeys), so nothing floats above them.
 T1 = PH + 5 * F                                                             # top of the lower tier
 S2 = .45                                                                    # upper tier inset (sides and back)
+FY = -2.9                                                                   # tower front
 tx2, ty2 = TW / 2 - S2, ty1 - S2                                            # upper tier half-width and back face
-rbox(H, "curtain", -TW / 2 + .05, TW / 2 - .05, ty0 + .05, ty1 - .05, PH, T1, TR - .05)
-rbox(H, "stone", -TW / 2 - .05, TW / 2 + .05, ty0 - .05, ty1 + .05, T1, T1 + .12, TR + .05)        # step band
-rbox(H, "curtain", -tx2 + .05, tx2 - .05, ty0 + .05, ty2 - .05, T1 + .12, TOP - F, TR - .05)
-rbox(H, "stone", -tx2 - .1, tx2 + .1, ty0 - .1, ty2 + .1, TOP - F, TOP - F + .14, TR + .1)         # cornice
-rbox(H, "curtain", -tx2 + .2, tx2 - .2, ty0 + .2, ty2 - .2, TOP - F + .14, TOP, TR - .2)           # set-back top floor
+ATRIUM_CUT = (-1.5, 1.5, FY - .3, ty0)                                      # x0, x1, y0, y1 of the atrium void
+rbox(H, "curtain", -TW / 2 + .05, TW / 2 - .05, FY, ty1 - .05, 2 * F, T1, TR - .05, cut=ATRIUM_CUT)
+rbox(H, "stone", -TW / 2 - .05, TW / 2 + .05, FY - .05, ty1 + .05, T1, T1 + .12, TR + .05, cut=ATRIUM_CUT)   # step band
+rbox(H, "curtain", -tx2 + .05, tx2 - .05, FY, ty2 - .05, T1 + .12, TOP - F, TR - .05, cut=ATRIUM_CUT)
+rbox(H, "stone", -tx2 - .1, tx2 + .1, FY - .1, ty2 + .1, TOP - F, TOP - F + .14, TR + .1, cut=ATRIUM_CUT)    # cornice
+rbox(H, "curtain", -tx2 + .2, tx2 - .2, FY + .2, ty2 - .2, TOP - F + .14, TOP, TR - .2, cut=ATRIUM_CUT)      # set-back top floor
 for sx in (-1, 1):                                                          # step terraces: planters and trees
-    box(H, "green", sx * (TW / 2 - .2) - .1, sx * (TW / 2 - .2) + .1, ty0 + .4, ty1 - .4, T1 + .12, T1 + .24)
-    for y in (ty0 + 1.0, ty0 + 2.8):
+    box(H, "green", sx * (TW / 2 - .2) - .1, sx * (TW / 2 - .2) + .1, FY + .4, ty1 - .4, T1 + .12, T1 + .24)
+    for y in (FY + 1.0, ty0 + 2.8):
         blob(H, "leaf", sx * (TW / 2 - .22), y, T1 + .36, .17)
 box(H, "green", -tx2, tx2, ty1 - .3, ty1 - .1, T1 + .12, T1 + .24)
-for x in (-TW / 2, TW / 2):                                                 # gold fins on the lower tier's flanks
-    for y in (-1.0, 0.0, 1.0, 2.0):                                         # on the mullion lines
-        box(H, "gold", x - (.06 if x < 0 else -.0), x + (0 if x < 0 else .06), y - .03, y + .03, PH + .08, T1)
 
 # Central atrium: an open, full-height glass hall framed in warm stone. See-through front glass with gold fins and
 # slim bronze transoms; inside, a warm lit lobby wall, planted balconies every two storeys against the tower's
@@ -304,21 +328,21 @@ for z in (1.4, 2.8, 4.2, 5.6, 7.0):                                             
     box(H, "bronze", -AX, AX, AY0 - .03, AY0, z - .015, z + .015)
 for x in [-1.0, -.5, 0.0, .5, 1.0]:                                                     # gold fins (clear of the doorway)
     box(H, "gold", x - .025, x + .025, AY0 - .06, AY0, DOOR_H + .04 if abs(x) < DOOR_W / 2 else 0, TOP)
-for sx in (-1, 1):
-    box(H, "stone", sx * AX, sx * (AX + .5), AY0 - .12, AY1, 0, TOP + .9)
+for sx in (-1, 1):                                                          # slim stone pylons, just proud of the glass
+    box(H, "stone", sx * AX, sx * (AX + .35), AY0 - .15, FY + .15, 0, TOP + .5)
 # Crown (concept diagram, building section): a stone head with the emblem at the front, a stone rail at the back,
 # and a glazed rooflight between them over the atrium on slim bronze ribs, so daylight falls into the atrium.
-box(H, "stone", -AX - .5, AX + .5, AY0 - .1, AY0 + .4, TOP, TOP + .84)              # head
-box(H, "stone", -AX - .5, AX + .5, AY1 - .05, AY1 + .2, TOP, TOP + .84)             # back rail
-box(H, "clear", -AX, AX, AY0 + .4, AY1 - .05, TOP + .52, TOP + .55)                  # rooflight glass
+box(H, "stone", -AX - .35, AX + .35, AY0 - .15, AY0 + .45, TOP, TOP + .7)           # head
+box(H, "stone", -AX - .05, AX + .05, AY1 - .05, AY1 + .15, TOP, TOP + .6)             # back rail
+box(H, "clear", -AX, AX, AY0 + .45, AY1 - .05, TOP + .52, TOP + .55)                 # rooflight glass
 for x in (-.75, 0.0, .75):
-    box(H, "bronze", x - .025, x + .025, AY0 + .4, AY1 - .05, TOP + .5, TOP + .57)
+    box(H, "bronze", x - .025, x + .025, AY0 + .45, AY1 - .05, TOP + .5, TOP + .57)
 box(H, "bronze", -AX, AX, (AY0 + AY1) / 2 + .15 - .025, (AY0 + AY1) / 2 + .15 + .025, TOP + .5, TOP + .57)
-box(H, "gold", -.35, .35, AY0 - .16, AY0 - .1, TOP + .2, TOP + .7)                     # emblem
-box(H, "frame", -.22, .22, AY0 - .19, AY0 - .15, TOP + .32, TOP + .58)
-box(H, "glow", -AX - .5, AX + .5, AY0 - .115, AY0 - .1, TOP + .05, TOP + .12)          # lit crown band
-cyl(H, "gold", 0, AY0 + .15, TOP + .84, TOP + 1.9, .035, 6)                              # spire on the head
-cyl(H, "gold", 0, AY0 + .15, TOP + .84, TOP + .98, .16, 8)
+box(H, "gold", -.35, .35, AY0 - .21, AY0 - .15, TOP + .12, TOP + .62)                  # emblem
+box(H, "frame", -.22, .22, AY0 - .24, AY0 - .2, TOP + .24, TOP + .5)
+box(H, "glow", -AX - .35, AX + .35, AY0 - .165, AY0 - .15, TOP + .03, TOP + .09)        # lit crown band
+cyl(H, "gold", 0, AY0 + .15, TOP + .7, TOP + 1.8, .035, 6)                               # spire on the head
+cyl(H, "gold", 0, AY0 + .15, TOP + .7, TOP + .84, .16, 8)
 # Hanging gold rings in the atrium void.
 for z in (3.0, 5.4):
     torus(H, "gold", 0, (AY0 + AY1) / 2, z, .7, .04)

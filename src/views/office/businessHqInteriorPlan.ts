@@ -26,9 +26,10 @@ export const SHAPE={
  rear:[-4.8,4.8,-1.7,3.0],
  wings:[[-4.4,-1.75,-3.0,-1.5],[1.75,4.4,-3.0,-1.5]],
  atrium:[-1.5,1.5,-3.05,-1.6],
- pylons:[[-2.0,-1.5,-3.17,-1.6],[1.5,2.0,-3.17,-1.6]],
- tier1:[-3.0,3.0,-1.6,2.6],
- tier2:[-2.55,2.55,-1.6,2.15],
+ pylons:[[-1.85,-1.5,-3.2,-2.75],[1.5,1.85,-3.2,-2.75]],
+ // The tower comes forward to the podium front and wraps the atrium (concept diagram front elevation).
+ tier1:[-3.6,3.6,-2.9,2.6],
+ tier2:[-3.15,3.15,-2.9,2.15],
  annex:[8.0,11.4,-2.8,0.4],
  bridge:[4.8,8.0,-1.6,-0.8],
  cores:[[-2.7,-1.7,-1.7,-0.5],[1.7,2.7,-1.7,-0.5]],
@@ -46,6 +47,9 @@ const ix=(x:number)=>x*K,iz=(y:number)=>-y*K;
 /** A box over a model-space rectangle, from y0 to y1 interior units. */
 const over=([x0,x1,y0,y1]:R,y0i:number,y1i:number,c:string,inset=0):Item=>({p:[ix((x0+x1)/2),(y0i+y1i)/2,iz((y0+y1)/2)],s:[(x1-x0)*K-2*inset,y1i-y0i,(y1-y0)*K-2*inset],c});
 const at=(x:number,y:number,z:number,w:number,h:number,d:number,c:string):Item=>({p:[x,y,z],s:[w,h,d],c});
+
+/** A tower tier as the rectangles round the atrium: west and east of it at the front, and the full width behind. */
+export function aroundAtrium([x0,x1,y0,y1]:R):R[]{const [ax0,ax1,,ay1]=SHAPE.atrium;return [[x0,ax0,y0,ay1],[ax1,x1,y0,ay1],[x0,x1,ay1,y1]];}
 
 /** Glass walls round a rectangle (model space) with bronze mullions about every 2.4 units and a stone fascia. */
 function shell(r:R,skip:("n"|"s"|"e"|"w")[]=[]):{glass:Item[];solid:Item[]}{
@@ -147,33 +151,36 @@ export function hqLevel(level:number):HqLevel{
  }else if(level===2){
   title="Floor 2 · Budget & Forecasting";atriumFront(out);
   slab(SHAPE.rear);add(shell(SHAPE.rear));
+  for(const r of aroundAtrium(SHAPE.tier1).slice(0,2)){slab(r);add(shell(r,["n"]));}               // the tower's front, over the wings
   deskRows([-4.8,-1.7,-1.4,2.8],2,"Budget & Forecasting",out,3);deskRows([1.7,4.8,-1.4,2.8],2,"Budget & Forecasting",out,3);
   overlook(out);cores(2,out);
   // The wings' roofs: café terraces outside the glass.
-  for(const w of SHAPE.wings){out.solid.push(over(w,-.3,0,C.paving));
-   const cx=ix((w[0]+w[1])/2),cz=iz(-2.3);
-   for(const dx of [-1.5,1.5]){out.solid.push(at(cx+dx,.4,cz,.9,.06,.9,C.gold),at(cx+dx,1.2,cz,.05,2.4,.05,C.dark),at(cx+dx,2.35,cz,1.8,.08,1.8,C.stone));}
-   planter(cx+(w[0]<0?-2.4:2.4),cz,0,out,C.purple,.55);}
+  for(const w of SHAPE.wings){const sx=w[0]<0?-1:1,t:R=sx<0?[w[0],SHAPE.tier1[0],w[2],w[3]]:[SHAPE.tier1[1],w[1],w[2],w[3]];
+   out.solid.push(over(t,-.3,0,C.paving));                                                  // the wing roof beside the tower
+   const cx=ix((t[0]+t[1])/2),cz=iz(-2.3);
+   out.solid.push(at(cx,.4,cz,.9,.06,.9,C.gold),at(cx,1.2,cz,.05,2.4,.05,C.dark),at(cx,2.35,cz,1.6,.08,1.6,C.stone));}
   out.labels.push({name:"Budget & Forecasting",sub:"Budget vs actual and cash forecasts",p:[ix(-3.2),2.4,iz(1.0)]},{name:"Café terraces",sub:"On the wings' roofs",p:[ix(3.05),2.6,iz(-2.3)]});
   out.visitors.push([ix(-.8),iz(1.2)]);
  }else if(level===3){
   title="Floor 3 · Governance & Compliance";atriumFront(out);
-  slab(SHAPE.tier1);add(shell(SHAPE.tier1));
-  deskRows([-3.0,-.4,-.4,2.4],3,"Governance & Compliance",out,3);deskRows([.4,3.0,-.4,2.4],3,"Governance & Compliance",out,3);
+  for(const r of aroundAtrium(SHAPE.tier1))slab(r);add(shell(SHAPE.tier1));
+  deskRows([-3.6,-.4,-.4,2.4],3,"Governance & Compliance",out,3);deskRows([.4,3.6,-.4,2.4],3,"Governance & Compliance",out,3);
+  deskRows([-3.6,-1.5,-2.8,-1.7],3,"Governance & Compliance",out,1);deskRows([1.5,3.6,-2.8,-1.7],3,"Governance & Compliance",out,1);
   overlook(out);
   // The podium's roof round the tower: planted terrace.
-  for(const r of [[-4.8,-3.0,-1.7,3.0],[3.0,4.8,-1.7,3.0],[-3.0,3.0,2.6,3.0]] as R[])out.solid.push(over(r,-.3,0,C.paving));
-  for(const s of [-1,1])for(const y of [-1.0,.6,2.2])planter(ix(s*3.9),iz(y),0,out);
-  out.labels.push({name:"Governance & Compliance",sub:"Identity & Governance records",p:[0,2.4,iz(1.2)]},{name:"Planted terraces",sub:"On the podium roof",p:[ix(-3.9),2.4,iz(.6)]});
+  for(const r of [[-4.8,-3.6,-1.7,3.0],[3.6,4.8,-1.7,3.0],[-3.6,3.6,2.6,3.0]] as R[])out.solid.push(over(r,-.3,0,C.paving));
+  for(const s of [-1,1])for(const y of [-1.0,.6,2.2])planter(ix(s*4.2),iz(y),0,out);
+  out.labels.push({name:"Governance & Compliance",sub:"Identity & Governance records",p:[0,2.4,iz(1.2)]},{name:"Planted terraces",sub:"On the podium roof",p:[ix(-4.2),2.4,iz(.6)]});
   out.visitors.push([ix(1.0),iz(.2)]);
  }else{
   title="Floor 4 · Executive floor";
-  slab(SHAPE.tier2);add(shell(SHAPE.tier2));
-  meeting(0,iz(1.3),out);deskRows([-2.55,-.6,-.6,.9],4,"Executive offices",out,1);deskRows([.6,2.55,-.6,.9],4,"Executive offices",out,1);
+  for(const r of aroundAtrium(SHAPE.tier2))slab(r);add(shell(SHAPE.tier2));
+  meeting(0,iz(1.3),out);deskRows([-3.15,-.6,-.6,.9],4,"Executive offices",out,1);deskRows([.6,3.15,-.6,.9],4,"Executive offices",out,1);
+  deskRows([-3.15,-1.5,-2.8,-1.7],4,"Executive offices",out,1);deskRows([1.5,3.15,-2.8,-1.7],4,"Executive offices",out,1);
   overlook(out);
-  for(const r of [[-3.0,-2.55,-1.6,2.6],[2.55,3.0,-1.6,2.6],[-2.55,2.55,2.15,2.6]] as R[])out.solid.push(over(r,-.3,0,C.paving));
-  for(const s of [-1,1])for(const y of [-.6,1.2])planter(ix(s*2.78),iz(y),0,out,C.green,.4);
-  out.labels.push({name:"Boardroom",sub:"Executive floor",p:[0,2.4,iz(1.3)]},{name:"Step terrace",sub:"Planted, round the upper tier",p:[ix(2.78),2.2,iz(.3)]});
+  for(const r of [[-3.6,-3.15,-2.9,2.6],[3.15,3.6,-2.9,2.6],[-3.15,3.15,2.15,2.6]] as R[])out.solid.push(over(r,-.3,0,C.paving));
+  for(const s of [-1,1])for(const y of [-1.6,.2,1.6])planter(ix(s*3.38),iz(y),0,out,C.green,.4);
+  out.labels.push({name:"Boardroom",sub:"Executive floor",p:[0,2.4,iz(1.3)]},{name:"Step terrace",sub:"Planted, round the upper tier",p:[ix(3.38),2.2,iz(.3)]});
  }
  return {level,title,...out};
 }

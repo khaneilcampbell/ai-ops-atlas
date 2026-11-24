@@ -27,7 +27,7 @@ export const CLEARED_FOR_BOH:readonly string[]=[financialKey('budget'),financial
 /** Model dimensions in map units (build_business_operations_hq.py). */
 export const BOH_MODEL={
  podium:{w:9.6,d:6,h:2.1},
- tower:{w:6,d:4.2,back:.5,top:8.4},
+ tower:{w:7.2,d:5.5,back:-.15,top:8.4},
  crown:8.4+.9,
  forecourt:3.1,
  annex:{dx:9.7,dz:1.2,w:3.4,d:3.2,h:1.72},
