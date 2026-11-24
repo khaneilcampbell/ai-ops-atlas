@@ -29,4 +29,17 @@ describe("Business Operations HQ window frames", () => {
     mullions.raycast(new THREE.Raycaster(), hits);
     expect(hits).toEqual([]);
   });
+
+  it("puts champagne-bronze fins on every other bay line in place of the mullion, standing well proud", () => {
+    const mats = { mullion: new THREE.MeshBasicMaterial(), fin: new THREE.MeshBasicMaterial(), blade: new THREE.MeshBasicMaterial() };
+    const [mullions, fins, blades] = windowFrames(wall(), mats);
+    expect(mullions.count + blades.count).toBe(3);      // every bay line framed once
+    expect(blades.count).toBe(1);                         // u = 1/2 (bay 2 of the tile)
+    expect(fins.count).toBe(6);
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    blades.getMatrixAt(0, m); m.decompose(p, q, s);
+    expect(p.x).toBeCloseTo(0, 6);
+    mullions.getMatrixAt(0, m); const sm = new THREE.Vector3(); m.decompose(new THREE.Vector3(), q, sm);
+    expect(s.z).toBeGreaterThan(sm.z * 3);                // much deeper than a mullion
+  });
 });

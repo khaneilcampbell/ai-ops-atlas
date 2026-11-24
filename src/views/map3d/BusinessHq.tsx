@@ -27,12 +27,14 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
   const invalidate = useThree((t) => t.invalidate);
   const tex = useMemo(() => bohCurtainTextures(), []);
   useEffect(() => () => { tex.map.dispose(); tex.glow.dispose(); }, [tex]);
-  // Real window frames (bohWindowFrames.ts): bronze mullions and bronze floor transoms, as on the atrium front.
+  // Unitized curtain wall (bohWindowFrames.ts, Nov 24): slim dark-bronze mullions and floor transoms, and
+  // champagne-bronze vertical fins on every other bay line.
   const frameMats = useMemo(() => ({
-    mullion: new THREE.MeshStandardMaterial({ color: "#7d5f3d", metalness: 0.45, roughness: 0.35 }),
-    fin: new THREE.MeshStandardMaterial({ color: "#7d5f3d", metalness: 0.45, roughness: 0.35 }),
+    mullion: new THREE.MeshStandardMaterial({ color: "#3d2c1e", metalness: 0.5, roughness: 0.4 }),
+    fin: new THREE.MeshStandardMaterial({ color: "#3d2c1e", metalness: 0.5, roughness: 0.4 }),
+    blade: new THREE.MeshStandardMaterial({ color: "#c2a271", metalness: 0.45, roughness: 0.3 }),
   }), []);
-  useEffect(() => () => { frameMats.mullion.dispose(); frameMats.fin.dispose(); }, [frameMats]);
+  useEffect(() => () => { frameMats.mullion.dispose(); frameMats.fin.dispose(); frameMats.blade.dispose(); }, [frameMats]);
   const obj = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((c) => {
@@ -47,6 +49,7 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
       mat.userData.baseEmissive = mat.emissiveIntensity;
       if (mat.name.startsWith("boh_curtain")) {
         mat.map = tex.map; mat.emissiveMap = tex.glow; mat.emissive.set("#ffffff"); mat.emissiveIntensity = 0;
+        mat.roughness = 0.08; mat.metalness = 0.25;                                   // low-E glass: crisp sun glints
         mat.userData.curtain = true; mat.needsUpdate = true;
       }
       m.material = mat;
@@ -61,7 +64,7 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
     obj.traverse((c) => {
       const mat = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       // Golden-lit offices show through the green glass by day too (reference sheet), brighter at night.
-      if (mat?.userData.curtain) mat.emissiveIntensity = night ? 0.95 : 0.05;
+      if (mat?.userData.curtain) mat.emissiveIntensity = night ? 0.7 : 0.04;                 // restrained: low-E glass, Nov 24
       else if (mat?.emissive && mat.emissive.getHex() !== 0) mat.emissiveIntensity = (mat.userData.baseEmissive ?? 1) * (night ? 2.2 : 0.7);
     });
     invalidate();

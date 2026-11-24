@@ -10,14 +10,17 @@ import * as THREE from 'three';
  * can't.
  */
 export const FRAME = {
- /** Mullion width, depth off the glass, and how far it stands proud of the surface. */
- mullion:{w:.035,d:.04},
- /** Slab fin height and depth. */
- fin:{h:.03,d:.05},
+ /** Mullion width, depth off the glass, and how far it stands proud of the surface: slim, unitized (Nov 24). */
+ mullion:{w:.022,d:.03},
+ /** Floor transom height and depth: a slim dark-bronze stack joint, the glass runs floor to ceiling. */
+ fin:{h:.018,d:.03},
+ /** Champagne-bronze vertical fins (blades) on every other bay line: width and depth, standing well proud. */
+ blade:{w:.03,d:.11,every:2},
  offset:.012,
 } as const;
 
-type Seg={a:THREE.Vector3;b:THREE.Vector3;n:THREE.Vector3};
+/** A frame line; bays carry their bay index along the wall (u * 4), so fins can fall on every other one. */
+type Seg={a:THREE.Vector3;b:THREE.Vector3;n:THREE.Vector3;k?:number};
 
 /** Where a line of constant `value` in attribute channel `ch` (0 = u, 1 = v) cuts a triangle. */
 function cut(p:THREE.Vector3[],t:number[],value:number):[THREE.Vector3,THREE.Vector3]|null{
@@ -50,7 +53,7 @@ export function frameLines(geo:THREE.BufferGeometry):{bays:Seg[];floors:Seg[]}{
    const s=cut(p,u,k/4);if(!s)continue;
    const key=`${Math.round(s[0].x*200)},${Math.round(s[0].z*200)}`,lo=s[0].y<s[1].y?s[0]:s[1],hi=s[0].y<s[1].y?s[1]:s[0];
    const m=merged.get(key);
-   if(!m)merged.set(key,{a:lo.clone(),b:hi.clone(),n:n.clone()});
+   if(!m)merged.set(key,{a:lo.clone(),b:hi.clone(),n:n.clone(),k});
    else{if(lo.y<m.a.y)m.a.copy(lo);if(hi.y>m.b.y)m.b.copy(hi);}
   }
   // Floor lines inside the face (a face's own top and bottom edges sit under stone bands).
@@ -65,19 +68,23 @@ export function frameLines(geo:THREE.BufferGeometry):{bays:Seg[];floors:Seg[]}{
 const box=new THREE.BoxGeometry(1,1,1);
 const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),c=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
 
-/** Instanced bronze mullions and white slab fins for one curtain-wall mesh, in that mesh's own space. */
-export function windowFrames(geo:THREE.BufferGeometry,mats:{mullion:THREE.Material;fin:THREE.Material}):THREE.InstancedMesh[]{
+/**
+ * Instanced frames for one curtain-wall mesh, in that mesh's own space: slim dark-bronze mullions and floor
+ * transoms, and, given a `blade` material, champagne-bronze fins on every other bay line in place of the mullion.
+ */
+export function windowFrames(geo:THREE.BufferGeometry,mats:{mullion:THREE.Material;fin:THREE.Material;blade?:THREE.Material}):THREE.InstancedMesh[]{
  const {bays,floors}=frameLines(geo);
- const make=(segs:Seg[],mat:THREE.Material,vertical:boolean)=>{
+ const isBlade=(s:Seg)=>!!mats.blade&&s.k!==undefined&&s.k%FRAME.blade.every===0;
+ const make=(segs:Seg[],mat:THREE.Material,vertical:boolean,dim:{w:number;d:number}=FRAME.mullion)=>{
   const im=new THREE.InstancedMesh(box,mat,Math.max(1,segs.length));
   im.count=segs.length;
   segs.forEach((s,i)=>{
-   c.addVectors(s.a,s.b).multiplyScalar(.5).addScaledVector(s.n,FRAME.offset+(vertical?FRAME.mullion.d:FRAME.fin.d)/2);
+   c.addVectors(s.a,s.b).multiplyScalar(.5).addScaledVector(s.n,FRAME.offset+(vertical?dim.d:FRAME.fin.d)/2);
    const along=new THREE.Vector3().subVectors(s.b,s.a),len=along.length();
    if(vertical){
     // Box x across the wall, y up, z out along the normal.
     q.setFromRotationMatrix(m4.makeBasis(new THREE.Vector3().crossVectors(up,s.n).normalize(),up,s.n));
-    sc.set(FRAME.mullion.w,len,FRAME.mullion.d);
+    sc.set(dim.w,len,dim.d);
    }else{
     const x=along.normalize();
     // Box x along the floor line, y up, z = x × y (the box is symmetric, so which way z faces doesn't matter).
@@ -92,5 +99,7 @@ export function windowFrames(geo:THREE.BufferGeometry,mats:{mullion:THREE.Materi
   im.raycast=()=>{};
   return im;
  };
- return [make(bays,mats.mullion,true),make(floors,mats.fin,false)];
+ const out=[make(bays.filter(s=>!isBlade(s)),mats.mullion,true),make(floors,mats.fin,false)];
+ if(mats.blade)out.push(make(bays.filter(isBlade),mats.blade,true,FRAME.blade));
+ return out;
 }

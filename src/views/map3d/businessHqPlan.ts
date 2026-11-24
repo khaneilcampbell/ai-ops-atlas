@@ -81,7 +81,8 @@ export const BOH_GROUNDS={
  */
 export const BOH_ENTRANCE={
  door:{w:.6,h:.62},
- approach:[[-4.65,-7.2],[-4.65,-3.4],[0,-3.4],[0,-3.1],[0,-2.75]],
+ // (Along y = -3.5: between the atrium's stone frame, 0.3 proud of the glass since Nov 24, and the plaza bollards.)
+ approach:[[-4.65,-7.2],[-4.65,-3.5],[0,-3.5],[0,-3.1],[0,-2.75]],
  /** The Investment Operations wing's own door (Nov 24), under its canopy onto the garden court: from the same street
   * point, along the court's south edge (clear of the fountain and the lawn), and up to the door. */
  wing:{x:-7.6,approach:[[-4.65,-7.2],[-4.65,-6.2],[-7.6,-6.2],[-7.6,-2.75],[-7.6,-2.5]]},

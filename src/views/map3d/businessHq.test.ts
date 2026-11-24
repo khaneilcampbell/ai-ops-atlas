@@ -122,6 +122,10 @@ describe("Business Operations HQ in the Financial District corner", () => {
     // Pool, lavender beds, benches and bollards (build_business_operations_hq.py "Plaza").
     const keepOut = [{ x0: -1.9, x1: 1.9, y0: -5.55, y1: -4.15 }, ...[-3.75, -2.7, 2.7, 3.75].map((x) => ({ x0: x - .45, x1: x + .45, y0: -5.8, y1: -4.2 })),
       ...[-3.2, -1.3, 1.3, 3.2].flatMap((x) => [{ x0: x - .03, x1: x + .03, y0: -3.98, y1: -3.92 }, { x0: x - .03, x1: x + .03, y0: -5.83, y1: -5.77 }])];
+    // The atrium's stone frame (pylons, 0.3 proud of the glass): the walk passes in front of it, not through it.
+    const pylonFront = -3.05 - 0.3;
+    for (let i = 1; i < BOH_ENTRANCE.approach.length; i++) { const [, y] = BOH_ENTRANCE.approach[i], [px] = BOH_ENTRANCE.approach[i - 1];
+      if (Math.abs(px) > 1.5) expect(y, "walk clear of the atrium frame").toBeLessThan(pylonFront - 0.1); }
     const pts = BOH_ENTRANCE.approach;
     for (let i = 1; i < pts.length; i++) for (let t = 0; t <= 1; t += 0.05) {
       const x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t;

@@ -25,7 +25,7 @@ export const SHAPE={
  rear:[-4.8,4.8,-1.7,5.6],                                   // deepened into the strip behind (2026-11-24)
  wings:[[-4.4,-1.75,-3.0,-1.5],[1.75,4.4,-3.0,-1.5]],
  atrium:[-1.5,1.5,-3.05,-1.6],
- pylons:[[-2.1,-1.5,-3.2,-2.5],[1.5,2.1,-3.2,-2.5]],             // the broad stone frame round the atrium (script PYW)
+ pylons:[[-2.1,-1.5,-3.35,-2.5],[1.5,2.1,-3.35,-2.5]],  // the broad stone frame round the atrium (script PYW), 0.3 proud of the glass (REVEAL)
  // The tower comes forward to the podium front and wraps the atrium (concept diagram front elevation).
  tier1:[-3.6,3.6,-2.9,4.6],
  tier2:[-2.8,2.8,-2.55,3.8],                                // set in .8 at the sides and back, .35 at the front (S2, S2F)
@@ -47,7 +47,7 @@ export type Seat={x:number;z:number;level:number;room:string};
 export type Plant={x:number;z:number;y:number;r:number;c:string};
 export interface HqLevel{level:number;title:string;solid:Item[];glass:Item[];labels:Label[];seats:Seat[];plants:Plant[];visitors:[number,number][]}
 
-const C={slab:"#e7dfcf",marble:"#efe9dc",oak:O.oak,steel:O.steel,dark:O.dark,chair:O.chair,rug:O.rug,wall:O.wall,stone:"#efe3c8",bronze:"#8c6a43",gold:"#c9a45a",paving:"#ddd5c4",planter:"#d8cdb5",green:"#4f8a3c",purple:"#9b74c9",glass:"#7fc4ac",water:"#79b8c4"};
+const C={slab:"#e7dfcf",marble:"#efe9dc",oak:O.oak,steel:O.steel,dark:O.dark,chair:O.chair,rug:O.rug,wall:O.wall,stone:"#efe3c8",bronze:"#b8975f",gold:"#c9a45a",paving:"#ddd5c4",planter:"#d8cdb5",green:"#4f8a3c",purple:"#9b74c9",glass:"#7fc4ac",water:"#79b8c4"};
 type R=readonly [number,number,number,number];
 const ix=(x:number)=>x*K,iz=(y:number)=>-y*K;
 /** A box over a model-space rectangle, from y0 to y1 interior units. */
@@ -300,8 +300,8 @@ export function hqLevel(level:number):HqLevel{
   for(const [x0,x1,y0,y1] of [[deck[0],deck[1],deck[3]-.08,deck[3]],[deck[0],deck[0]+.08,deck[2],deck[3]],[deck[1]-.08,deck[1],deck[2],deck[3]]] as R[])out.solid.push(over([x0,x1,y0,y1],0,.6,C.stone)); // parapet
   out.glass.push(over([-1.5,1.5,-2.6,-1.65],.6,.66,C.glass));                                     // rooflight
   for(const x of [-.75,0,.75])out.solid.push(over([x-.03,x+.03,-2.6,-1.65],.58,.7,C.bronze));
-  out.solid.push(over([-2.1,2.1,-3.2,-2.6],0,2.8,C.stone),at(0,1.9,iz(-3.2)-.04,ix(.84),1.4,.06,"#163b31"));  // portal header and emblem panel
-  for(const [w,h] of [[.6,1.45],[.48,1.75],[.36,2.05]])out.solid.push(at(0,h,iz(-3.2)-.08,ix(w),.18,.04,C.gold));
+  out.solid.push(over([-2.1,2.1,-3.35,-2.6],0,2.8,C.stone),at(0,1.9,iz(-3.35)-.04,ix(.84),1.4,.06,"#163b31"));  // portal header and emblem panel
+  for(const [w,h] of [[.6,1.45],[.48,1.75],[.36,2.05]])out.solid.push(at(0,h,iz(-3.35)-.08,ix(w),.18,.04,C.gold));
   out.solid.push(over([.65,2.15,.85,3.0],0,2.0,"#163b31"),over([.6,2.2,.8,3.05],2.0,2.15,C.stone)); // plant room
   for(const x of [-1.9,-.3])for(const y of [-.5,1.0])out.solid.push(over([x-.04,x+.04,y-.04,y+.04],0,2.2,C.gold)); // pergola
   for(const y of [-.5,0,.5,1.0])out.solid.push(over([-2.05,-.15,y-.03,y+.03],2.2,2.3,C.gold));
