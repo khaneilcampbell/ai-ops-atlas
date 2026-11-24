@@ -3,8 +3,9 @@ import * as THREE from 'three';
 /**
  * Business Operations HQ curtain wall (Khaneil 2026-11-24, after the reference image). One tile is 4 bays by
  * 4 storeys, matching the UVs build_business_operations_hq.py writes on the `boh_curtain_*` meshes (a bay is
- * 0.5 map units, a storey 0.7). Emerald glass you can see into: warm lit ceilings with downlights, golden
- * desks and plants behind the glass, a sky reflection at the top, slim dark green mullions with a centre
+ * 0.5 map units, a storey 0.7). Clear glass you see the interior through (Khaneil asked for clear glass
+ * with the interior showing): warm back walls, lit ceilings with downlights, golden desks, plants and people,
+ * under a faint aqua tint with a sky reflection and streaks across it; slim bronze mullions with a centre
  * mullion in each bay and a crisp white slab line at every floor.
  * Painted on a canvas because the site's CSP doesn't allow images embedded in a GLB (blob: URLs).
  * The glow map lights a seeded mix of windows and every ceiling line at night.
@@ -14,7 +15,7 @@ export function bohCurtainTextures(seed=23){
  const make=(lit:boolean)=>{
   const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d')!;
   let s=seed;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
-  g.fillStyle=lit?'#000':'#1f5c4c';g.fillRect(0,0,S,S);
+  g.fillStyle=lit?'#000':'#cfe4df';g.fillRect(0,0,S,S);
   for(let fy=0;fy<4;fy++)for(let bx=0;bx<4;bx++){
    const x=bx*C,y=fy*C;
    if(lit){
@@ -24,23 +25,27 @@ export function bohCurtainTextures(seed=23){
     continue;
    }
    // Clear glass: light at the top where it reflects the sky, deeper toward the slab.
-   // Room seen through the glass: warm back wall, lit ceiling, golden desks, a plant, emerald tint over all.
-   const room=g.createLinearGradient(x,y+7,x,y+57);room.addColorStop(0,'#f0cf86');room.addColorStop(.5,'#a88748');room.addColorStop(1,'#5a4a2a');
+   // Interior seen through clear glass: back wall, lit ceiling, desks, chairs, a plant, a person or two.
+   const room=g.createLinearGradient(x,y+4,x,y+60);room.addColorStop(0,'#fff0c8');room.addColorStop(.5,'#dcb470');room.addColorStop(1,'#7a5c32');
    g.fillStyle=room;g.fillRect(x,y+4,C,56);
-   g.fillStyle='#f6e2b0';g.fillRect(x,y,C,4);                                           // lit ceiling
-   g.fillStyle='#fff3cf';for(const dx of [18,46])g.fillRect(x+dx-3,y+1,6,2);           // downlights
-   g.fillStyle='#f2c66e';g.fillRect(x+8,y+42,20,5);g.fillRect(x+36,y+42,20,5);         // desks
-   g.fillStyle='#5b4526';g.fillRect(x+10,y+47,3,9);g.fillRect(x+25,y+47,3,9);g.fillRect(x+38,y+47,3,9);g.fillRect(x+53,y+47,3,9);
-   if((fy+bx)%3===0){g.fillStyle='#4f8a3c';g.beginPath();g.arc(x+32,y+40,6,0,Math.PI*2);g.fill();}  // plant
-   g.fillStyle='rgba(20,118,88,.72)';g.fillRect(x,y,C,60);                              // emerald glass tint
-   const sky=g.createLinearGradient(x,y,x+C*.5,y+57);sky.addColorStop(0,'rgba(210,240,232,.45)');sky.addColorStop(.5,'rgba(210,240,232,.05)');sky.addColorStop(1,'rgba(210,240,232,0)');
+   g.fillStyle='#d9c08e';g.fillRect(x+3,y+20,C-6,2);                                    // back-wall shelf line
+   g.fillStyle='#fffaf0';g.fillRect(x,y,C,4);                                           // lit ceiling
+   g.fillStyle='#fff3cf';for(const dx of [18,46])g.fillRect(x+dx-4,y+4,8,2);           // light fittings
+   g.fillStyle='#c79a4e';g.fillRect(x+7,y+42,21,4);g.fillRect(x+36,y+42,21,4);         // desks
+   g.fillStyle='#6d5434';g.fillRect(x+9,y+46,2,10);g.fillRect(x+25,y+46,2,10);g.fillRect(x+38,y+46,2,10);g.fillRect(x+54,y+46,2,10);
+   g.fillStyle='#38463f';g.fillRect(x+14,y+36,6,6);g.fillRect(x+44,y+36,6,6);          // monitors
+   if((fy+bx)%3===0){g.fillStyle='#5f9a48';g.beginPath();g.arc(x+31,y+42,6,0,Math.PI*2);g.fill();g.fillStyle='#8a6a3c';g.fillRect(x+28,y+47,6,9);}  // plant
+   if((fy*5+bx)%4===1){g.fillStyle='#3a3f4a';g.fillRect(x+24,y+30,4,26);g.beginPath();g.arc(x+26,y+27,3,0,Math.PI*2);g.fill();}  // person
+   g.fillStyle='rgba(118,188,204,.28)';g.fillRect(x,y,C,60);                            // cool tint of clear glass
+   const sky=g.createLinearGradient(x,y,x+C*.6,y+60);sky.addColorStop(0,'rgba(214,238,248,.6)');sky.addColorStop(.35,'rgba(214,238,248,.06)');sky.addColorStop(1,'rgba(232,247,250,0)');
    g.fillStyle=sky;g.fillRect(x,y,C,60);                                                // sky reflection
-   g.fillStyle='rgba(255,255,255,.16)';g.fillRect(x+10+bx*7,y,7,60);                   // reflection streak
-   g.fillStyle='#c9a45a';g.fillRect(x,y+60,C,1);                                        // gold sill
-   g.fillStyle='#f1ece2';g.fillRect(x,y+61,C,3);                                        // white slab line
-   g.fillStyle='rgba(22,59,49,.7)';g.fillRect(x+C/2-1,y,2,60);                          // centre mullion
+   g.save();g.beginPath();g.rect(x,y,C,60);g.clip();g.fillStyle='rgba(255,255,255,.22)';
+   g.beginPath();g.moveTo(x+8+bx*6,y+60);g.lineTo(x+20+bx*6,y+60);g.lineTo(x+40+bx*6,y);g.lineTo(x+28+bx*6,y);g.fill();g.restore();  // diagonal reflection streak
+   g.fillStyle='#8a6a3c';g.fillRect(x,y+60,C,1);                                        // bronze sill
+   g.fillStyle='#f4f0e6';g.fillRect(x,y+61,C,3);                                        // white slab line
+   g.fillStyle='rgba(92,72,51,.75)';g.fillRect(x+C/2-1,y,2,60);                         // centre mullion
   }
-  if(!lit){g.fillStyle='#163b31';for(let bx=0;bx<4;bx++)g.fillRect(bx*C,0,3,S);}         // dark green mullions
+  if(!lit){g.fillStyle='#5c4833';for(let bx=0;bx<4;bx++)g.fillRect(bx*C,0,3,S);}         // bronze mullions
   else{g.fillStyle='#000';for(let bx=0;bx<4;bx++)g.fillRect(bx*C,0,4,S);for(let fy=0;fy<4;fy++)g.fillRect(0,fy*C+60,S,4);}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
   // glTF UVs: v grows downward on the canvas, so each cell's top row is the top of its storey.

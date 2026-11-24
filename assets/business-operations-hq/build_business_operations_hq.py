@@ -48,8 +48,8 @@ def window_tile():
     img = bpy.data.images.new("boh_window_tile", N, N)
     px = []
     lin = lambda h: srgb(h)
-    span, line, mull, ceil, dot = lin("#f1ece2"), lin("#c9a45a"), lin("#163b31"), lin("#f3dca6"), lin("#fff1c8")
-    lo, hi = lin("#1f5c4c"), lin("#6fae98")
+    span, line, mull, ceil, dot = lin("#f4f0e6"), lin("#8a6a3c"), lin("#5c4833"), lin("#fffaf0"), lin("#fff3cf")
+    lo, hi = lin("#c9a876"), lin("#e8f4f2")
     for y in range(N):
         cy = y % C
         for x in range(N):
@@ -62,7 +62,7 @@ def window_tile():
                 t = (cy - 4) / 24 * 0.7 + cx / C * 0.3
                 c = tuple(lo[i] + (hi[i] - lo[i]) * t for i in range(3))
                 if 8 <= (cx + cy // 2) % 32 <= 11: c = tuple(min(1, v + 0.12) for v in c)   # sky reflection streak
-                if cy < 12 and 4 < cx < 28: c = tuple(c[i] * .5 + lin("#c69a55")[i] * .5 for i in range(3))  # lit desks
+                if cy < 12 and 4 < cx < 28: c = tuple(c[i] * .4 + lin("#c79a4e")[i] * .6 for i in range(3))  # desks behind the glass
                 if cx == 16: c = tuple(v * 0.8 for v in c)                                  # slim centre mullion
             px += [*c, 1]
     img.pixels = px
@@ -87,8 +87,8 @@ MAT = {
     "green": material("boh_terrace_green", srgb("#5f9a3c"), rough=0.9),
     "frame": material("boh_dark_frame", srgb("#163b31"), metal=0.3, rough=0.45),
     "glow": material("boh_lobby_glow", srgb("#f3d9a6"), emit=srgb("#ffcf86"), strength=1.2),
-    # Curtain wall (Khaneil 2026-11-24, after the reference image): emerald glass with warm lit offices visible
-    # through it, dark green mullions and a white slab line at each floor. The map paints the same window tile on a canvas at runtime (src/views/map3d/bohTextures.ts), because
+    # Curtain wall (Khaneil 2026-11-24): clear glass with the lit interior showing through and a sky reflection,
+    # slim bronze mullions and a white slab line at each floor. The map paints the same window tile on a canvas at runtime (src/views/map3d/bohTextures.ts), because
     # the site's CSP blocks images embedded in a GLB; here the tile is only for the .blend preview and is not exported.
     "curtain": curtain_material("boh_curtain_glass", (1, 1, 1)),
     "curtain_atrium": curtain_material("boh_curtain_atrium", srgb("#f4fbfa")),

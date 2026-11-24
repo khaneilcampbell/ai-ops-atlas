@@ -14,7 +14,7 @@ import { bohCurtainTextures } from "./bohTextures";
  * Meshes named `hq_*` select the HQ, `annex_*` (the annex and its covered walkway) the Supplier Hub.
  * No Draco or Meshopt, so the strict CSP stays as it is. Plain massing stands in while it loads or if
  * it fails. The `boh_curtain_*` materials carry window UVs and get their window tile here (bohTextures.ts):
- * emerald glass with warm offices behind it, brighter at night.
+ * clear glass with the lit interior showing through, brighter at night.
  */
 export const BOH_MODEL_URL = `${import.meta.env.BASE_URL}models/map/business-operations-hq.glb`;
 
@@ -47,8 +47,8 @@ function Model({ night, onPick }: { night: boolean; onPick: Handlers }) {
   useEffect(() => {
     obj.traverse((c) => {
       const mat = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      // The reference shows the offices glowing gold behind the glass even by day.
-      if (mat?.userData.curtain) mat.emissiveIntensity = night ? 0.95 : 0.1;
+      // Lit offices show through the clear glass by day too.
+      if (mat?.userData.curtain) mat.emissiveIntensity = night ? 0.95 : 0.06;
       else if (mat?.emissive && mat.emissive.getHex() !== 0) mat.emissiveIntensity = (mat.userData.baseEmissive ?? 1) * (night ? 2.2 : 0.7);
     });
     invalidate();
