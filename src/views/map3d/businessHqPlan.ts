@@ -43,6 +43,8 @@ export const CLEARED_FOR_BOH:readonly string[]=[financialKey('budget'),financial
  'project:benjaire-site'];
 /** Catalog projects whose own tower is no longer drawn: it stood beside the Center, which houses its work now. */
 export const BOH_CLEARED_TOWERS:readonly string[]=['benjaire-site'];
+/** The name the map shows for a project whose tower the Center replaced: the Center's, though the catalog project keeps its own (Khaneil, Nov 25). */
+export const projectDisplayName=(p:{id:string;name:string})=>BOH_CLEARED_TOWERS.includes(p.id)?BOH_NAME:p.name;
 
 /** Model dimensions in map units (build_business_operations_hq.py). */
 export const BOH_MODEL={

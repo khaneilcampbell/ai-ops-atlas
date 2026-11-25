@@ -69,6 +69,7 @@ const Map3D = lazy(() => cityModule);
 // The virtual office loads only when a building is entered.
 import { AGENCY_OFFICE_ID } from "./office/agencyInteriorPlan";
 import { BOH_OFFICE_ID } from "./office/businessHqInteriorPlan";
+import { projectDisplayName } from "./map3d/businessHqPlan";
 import { STATION_OFFICE_ID } from "./office/stationInteriorPlan";
 import { STADIUM_OFFICE_ID } from "./map3d/stadiumPlan";
 import { YACHT_OFFICE_ID } from "./map3d/yachtPlan";
@@ -1788,7 +1789,7 @@ function ProjectBar({ d, onOpenList }: { d: Pick<District,"project"|"crew"|"lots
           <div className="eyebrow">
             {d.project.repository} · {residentsLabel(d.crew.filter(isAiAgent).length, d.crew.filter(a => !isAiAgent(a)).length + d.lots.length)}
           </div>
-          <h3>{d.project.name}</h3>
+          <h3>{projectDisplayName(d.project)}</h3>
         </div>
         <span className="grow" />
         <StatusPill status={d.project.status} />

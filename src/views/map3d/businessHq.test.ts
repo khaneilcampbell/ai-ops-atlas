@@ -8,7 +8,7 @@ import { buildScene } from "./scene";
 import { financialKey } from "./financialPlan";
 import { financialDimensions } from "./financialArchitecture";
 import { DEALERSHIP_KEY } from "./dealershipPlan";
-import { BOH_ENTRANCE, BOH_GROUNDS, BOH_KEY, BOH_MODEL, BOH_NAME, CLEARED_FOR_BOH, SUPPLIER_HUB_KEY, businessHqApproach, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
+import { BOH_ENTRANCE, BOH_GROUNDS, BOH_KEY, BOH_MODEL, BOH_NAME, CLEARED_FOR_BOH, projectDisplayName, SUPPLIER_HUB_KEY, businessHqApproach, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
 import { passWidth, standingClearHeight } from "./agentBody";
 import { agentJobs } from "../../catalog/agentJobs";
 import { planAgentCommutes } from "./agentCommutes";
@@ -172,3 +172,22 @@ describe("Business Operations HQ in the Financial District corner", () => {
   });
 });
 
+
+describe("Business Operations Center panel and project bar (Khaneil, Nov 25)", () => {
+  const panel = readFileSync("src/components/DetailPanel.tsx", "utf8");
+  const body = (name: string) => { const i = panel.indexOf(`function ${name}(`); return panel.slice(i, panel.indexOf("\n}\n", i)); };
+  it("has just Enter building on the Center's panel; Enter station stays on the station's own panel", () => {
+    const center = body("BusinessHqDetail");
+    expect(center).toContain("<EnterBuildingButton id={BOH_OFFICE_ID}/>");
+    expect(center).not.toContain("Enter station");
+    expect(center).not.toContain("STATION_OFFICE_ID");
+    expect(panel).toMatch(/label="Enter station"/);
+  });
+  it("names the Center, not the removed tower, in the map's project bar, without renaming the catalog project", () => {
+    const project = catalog.projects.find((p) => p.id === "benjaire-site")!;
+    expect(project.name).toBe("Business Operations Tower");
+    expect(projectDisplayName(project)).toBe(BOH_NAME);
+    for (const p of catalog.projects.filter((p) => p.id !== "benjaire-site")) expect(projectDisplayName(p)).toBe(p.name);
+    expect(readFileSync("src/views/Map.tsx", "utf8")).toContain("<h3>{projectDisplayName(d.project)}</h3>");
+  });
+});
