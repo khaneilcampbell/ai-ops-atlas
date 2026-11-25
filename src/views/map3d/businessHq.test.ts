@@ -20,15 +20,18 @@ type R = { x: number; z: number; w: number; d: number };
 const overlaps = (a: R, b: R) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2;
 
 describe("Business Operations HQ in the Financial District corner", () => {
-  it("clears exactly the Budget & Forecasting, Governance & Compliance, Investment Operations, Data Intelligence, Financial Operations and Security & Infrastructure Showroom models", () => {
-    expect(CLEARED_FOR_BOH).toEqual([financialKey("budget"), financialKey("records"), DEALERSHIP_KEY, financialKey("investments"), financialKey("residence"), financialKey("banks")]);
+  it("clears exactly the Budget & Forecasting, Governance & Compliance, Investment Operations, Data Intelligence, Financial Operations, Business Operations Tower and Security & Infrastructure Showroom models", () => {
+    expect(CLEARED_FOR_BOH).toEqual([financialKey("budget"), financialKey("records"), DEALERSHIP_KEY, financialKey("investments"), financialKey("residence"), financialKey("banks"), "project:benjaire-site"]);
+    // Nov 25: Benjaire's own tower (Business Operations Tower) is drawn no more; the city plan keeps its lot.
+    expect(planned.towers.some((t) => t.projectId === "benjaire-site")).toBe(true);
+    expect(drawn.towers.some((t) => t.projectId === "benjaire-site")).toBe(false);
     const before = planned.financial!.buildings.map((b) => b.id), after = drawn.financial!.buildings.map((b) => b.id);
     expect(before.filter((id) => !after.includes(id)).sort()).toEqual(["banks", "budget", "investments", "records", "residence"]);
     expect(drawn.dealership).toBeUndefined();
     // Airport, Team Residence Towers and every other building stay drawn.
     expect(after).toContain("circa");
     expect(drawn.airport).toBe(planned.airport);
-    expect(drawn.towers).toBe(planned.towers);
+    expect(drawn.towers).toEqual(planned.towers.filter((t) => t.projectId !== "benjaire-site"));
   });
 
   it("leaves the planned scene alone, so streets, rail and traffic keep their ground", () => {

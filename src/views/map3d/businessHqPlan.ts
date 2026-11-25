@@ -35,7 +35,14 @@ export const CLEARED_FOR_BOH:readonly string[]=[financialKey('budget'),financial
  // Nov 24 (Khaneil: "remove data intelligence and financial tower building"): the Data Intelligence Center and the
  // Financial Operations Tower come off the map too. Their modules were already housed in the HQ (workspace.yaml
  // `merged`); their records, agents and ids are unchanged, and the agents' daily self-report walk now goes to the HQ.
- financialKey('residence'),financialKey('banks')];
+ financialKey('residence'),financialKey('banks'),
+ // Nov 25 (Khaneil: "remove business operation tower"): Benjaire's own tower (Business Operations Tower, project
+ // benjaire-site) too. Only its model leaves the drawn scene (BOH_CLEARED_TOWERS); the city plan, its lot and streets,
+ // the project, its repository and automations are unchanged, and links, search and the camera land on the Center,
+ // which already shows its connections, telemetry and owning agents.
+ 'project:benjaire-site'];
+/** Catalog projects whose own tower is no longer drawn: it stood beside the Center, which houses its work now. */
+export const BOH_CLEARED_TOWERS:readonly string[]=['benjaire-site'];
 
 /** Model dimensions in map units (build_business_operations_hq.py). */
 export const BOH_MODEL={
@@ -184,6 +191,7 @@ export function presentBusinessHq<S extends Scene3D>(scene:S):S{
  // Trees and shrubs planted on the cleared plot would stand inside the HQ, its forecourt or its grounds.
  const f=businessHqFootprints(hq),inside=(p:{x:number;z:number})=>[f.hq,f.annex,walkway(hq),...Object.values(businessHqGrounds(hq))].some(r=>Math.abs(p.x-r.x)<r.w/2+.35&&Math.abs(p.z-r.z)<r.d/2+.35);
  const fd=scene.financial,financial=fd&&{...fd,buildings:fd.buildings.filter(b=>!gone.has(financialKey(b.id))),perimeterTrees:fd.perimeterTrees.filter(([x,z])=>!inside({x:fd.x+x,z:fd.z+z}))};
- return {...scene,...(financial?{financial}:{}),dealership:gone.has(DEALERSHIP_KEY)?undefined:scene.dealership,businessHq:hq,
+ const towers=scene.towers.filter(t=>!BOH_CLEARED_TOWERS.includes(t.projectId));
+ return {...scene,...(financial?{financial}:{}),towers,dealership:gone.has(DEALERSHIP_KEY)?undefined:scene.dealership,businessHq:hq,
   trees:scene.trees.filter(t=>!inside(t)),bushes:scene.bushes.filter(b=>!inside(b))};
 }
