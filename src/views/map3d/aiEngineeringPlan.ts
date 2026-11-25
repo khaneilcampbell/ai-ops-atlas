@@ -39,6 +39,16 @@ export const CLEARED_FOR_AIENG:readonly string[]=AIENG_CLEARED_IDS.map(id=>finan
 
 const F=.7;
 type Rect=readonly [number,number,number,number];
+/**
+ * Nov 25 (Khaneil: "expand the building size"): the whole building grows out over its block toward the Team Residence
+ * Towers' lot (west) and the district's street (south), as one stretch of the design: every plan position below is
+ * written in its original numbers and placed through gx/gz. The east face, where the station's skybridge lands, and the
+ * skybridge's line stay put (the fixed point), so the station and its bridge do not move; heights do not change.
+ */
+export const AIENG_GROW={east:5.2,bridgeZ:-3.77,sx:11.8/10.4,sz:10.9/8.17} as const;
+const gx=(x:number)=>AIENG_GROW.east+(x-AIENG_GROW.east)*AIENG_GROW.sx,gz=(z:number)=>AIENG_GROW.bridgeZ+(z-AIENG_GROW.bridgeZ)*AIENG_GROW.sz;
+const R=([x0,x1,z0,z1]:readonly number[])=>[gx(x0),gx(x1),gz(z0),gz(z1)] as const;
+const P=([x,z]:readonly number[])=>[gx(x),gz(z)] as const;
 /** A stepped glass building: tiers (outline and top height), an optional tower over them, its atrium on one face. */
 export interface CampusBlock{tiers:readonly {r:Rect;top:number}[];tower?:{r:Rect;top:number};atrium:{x0:number;x1:number;h:number;depth:number};roof:Rect;pergola?:Rect;roofTrees?:readonly [number,number,string][]}
 const COLORS={glass:BOH_FINISH.glass,frame:BUSINESS_STATION.colors.ivory,slab:'#efe6d2',fin:BOH_FINISH.champagne,mullion:BOH_FINISH.mullion,stone:BOH_FINISH.stone,
@@ -49,47 +59,49 @@ export const AIENG={
  centre:{x:7.76,z:5.39},
  /** Stepped podium on the block's east half: tier 0 holds the lobby and Floor 2, where the skybridge lands on its east face. */
  tiers:[
-  {r:[.2,5.2,-4.4,.8] as const,top:3*F},
-  {r:[.6,4.8,-4.0,.4] as const,top:4*F},
-  {r:[1.0,4.4,-3.6,0] as const,top:5*F},
-  {r:[1.4,4.0,-3.2,-.4] as const,top:6*F},
+  {r:R([.2,5.2,-4.4,.8]),top:3*F},
+  {r:R([.6,4.8,-4.0,.4]),top:4*F},
+  {r:R([1.0,4.4,-3.6,0]),top:5*F},
+  {r:R([1.4,4.0,-3.2,-.4]),top:6*F},
  ],
  /** The tall glass tower in its ivory frame, with the bronze ribbon on its south face. */
- tower:{r:[1.6,3.8,-2.9,-.7] as const,top:15*F},
+ tower:{r:R([1.6,3.8,-2.9,-.7]),top:15*F},
  /** The double-height public atrium on the podium's south face, onto the shared court. */
- atrium:{x0:1.6,x1:3.8,h:2*F,depth:.9},
- /** The entrance plaza between the Collaboration Hall and the district's north walk. */
- plaza:{r:[-5.2,5.2,4.4,6.1] as const,walkZ:6.56,paths:[-3.76,3.24]},
+ atrium:{x0:gx(1.6),x1:gx(3.8),h:2*F,depth:.9},
+ /** The entrance apron in front of the front hall, and its paths on to the district's north walk (since the Nov 25 growth
+  * the building reaches nearly to the walk, so the plaza is a narrow apron). */
+ plaza:{r:[gx(-5.2),5.2,gz(4.4),gz(4.4)+.45] as const,walkZ:gz(4.4)+.9,paths:[gx(-3.76),gx(3.24)]},
  /** The skybridge's landing on the podium's east face: z of its centre line, and the floor it arrives on. */
- bridge:{z:-3.77,floor:2},
+ bridge:{z:gz(-3.77),floor:2},
  /** Rooftop garden and pergola on the tower's roof. */
- pergola:{r:[2.0,3.4,-2.4,-1.2] as const,h:.62},
+ pergola:{r:R([2.0,3.4,-2.4,-1.2]),h:.62},
  /** Small trees in the rooftop garden: x, z, colour. */
- roofTrees:[[1.95,-1.0,COLORS.bloom],[3.45,-1.0,COLORS.leaf]] as readonly [number,number,string][],
+ roofTrees:[[gx(1.95),gz(-1.0),COLORS.bloom],[gx(3.45),gz(-1.0),COLORS.leaf]] as readonly [number,number,string][],
  colors:COLORS,
 } as const;
 /** The anchor as a campus block. */
 export const ANCHOR:CampusBlock={tiers:AIENG.tiers,tower:AIENG.tower,atrium:AIENG.atrium,roof:AIENG.tower.r};
 /** AI Operations Annex: a stepped, terraced mid-rise with a roof garden on the block's west half. */
 export const ANNEX:CampusBlock={tiers:[
-  {r:[-5.2,-.6,-4.4,.8],top:3*F},{r:[-4.8,-1.0,-4.0,.4],top:4*F},{r:[-4.4,-1.4,-3.6,0],top:5*F},{r:[-4.0,-1.8,-3.2,-.4],top:6*F},{r:[-3.6,-2.2,-2.8,-.8],top:7*F}],
- atrium:{x0:-3.6,x1:-2.2,h:2*F,depth:.8},roof:[-3.6,-2.2,-2.8,-.8],pergola:[-3.4,-2.4,-2.0,-1.6],roofTrees:[[-3.3,-2.4,COLORS.bloom],[-2.5,-1.2,COLORS.leaf]]};
+  {r:R([-5.2,-.6,-4.4,.8]),top:3*F},{r:R([-4.8,-1.0,-4.0,.4]),top:4*F},{r:R([-4.4,-1.4,-3.6,0]),top:5*F},{r:R([-4.0,-1.8,-3.2,-.4]),top:6*F},{r:R([-3.6,-2.2,-2.8,-.8]),top:7*F}],
+ atrium:{x0:gx(-3.6),x1:gx(-2.2),h:2*F,depth:.8},roof:R([-3.6,-2.2,-2.8,-.8]),pergola:R([-3.4,-2.4,-2.0,-1.6]),roofTrees:[[gx(-3.3),gz(-2.4),COLORS.bloom],[gx(-2.5),gz(-1.2),COLORS.leaf]]};
 /** AI Operations Collaboration Hall: lower and wide, in front; its roof has two glass vaults over the atrium halls. */
-export const HALL={r:[-4.4,4.4,1.8,4.4] as const,top:2*F,corner:.55,vaults:[[-3.4,-.6],[.6,3.4]] as const,vaultZ:[2.4,3.8] as const,vaultRise:.42,
- entrance:{x0:-1.1,x1:1.1,h:1.25}} as const;
+export const HALL={r:R([-4.4,4.4,1.8,4.4]),top:2*F,corner:.55,vaults:[[gx(-3.4),gx(-.6)],[gx(.6),gx(3.4)]] as const,vaultZ:[gz(2.4),gz(3.8)] as const,vaultRise:.42,
+ entrance:{x0:gx(-1.1),x1:gx(1.1),h:1.25}} as const;
 /** The glazed link between the Annex and the anchor at ground level. */
-export const CAMPUS_LINK=[-.6,.2,-2.0,.2] as const;
+export const CAMPUS_LINK=R([-.6,.2,-2.0,.2]);
 /** The shared court between the two towers' podiums and the Hall. */
-export const COURT=[-5.2,5.2,.8,1.8] as const;
+export const COURT=R([-5.2,5.2,.8,1.8]);
 /**
  * The underground pedestrian tunnel loop (below grade, `depth`): a closed loop through all three buildings, spurs to the
  * two glass entry portals (the Annex's west side, the Hall's east side), and two glass light wells in the court where the
  * loop's legs pass under it. Model space, like everything here.
  */
 export const TUNNEL={
- loop:[[-2.9,-1.6],[2.7,-1.6],[2.7,3.1],[-2.9,3.1],[-2.9,-1.6]] as const,
- portals:[{name:'West wing portal',at:[-5.75,-1.6] as const,from:[-2.9,-1.6] as const},{name:'Front hall portal',at:[5.6,3.1] as const,from:[2.7,3.1] as const}],
- wells:[[-2.9,1.3],[2.7,1.3]] as const,
+ loop:[P([-2.9,-1.6]),P([2.7,-1.6]),P([2.7,3.1]),P([-2.9,3.1]),P([-2.9,-1.6])],
+ // (The west portal stands 0.5 off the grown west face, clear of the Team Residence Towers' lot.)
+ portals:[{name:'West wing portal',at:[gx(-5.2)-.5,gz(-1.6)] as const,from:P([-2.9,-1.6])},{name:'Front hall portal',at:P([5.6,3.1]),from:P([2.7,3.1])}],
+ wells:[P([-2.9,1.3]),P([2.7,1.3])],
  width:.7,depth:.9,wellR:.42,
 } as const;
 
@@ -154,7 +166,7 @@ export function planAiEngineering(scene:Pick<Scene3D,'financial'>&{communityRail
  const z=stop?stop.point[1]+BUSINESS_STATION.westBridge.z-AIENG.bridge.z:f.z+AIENG.centre.z;
  return {x:f.x+AIENG.centre.x,z,walkZ:f.z+FINANCIAL.northWalkZ-z};
 }
-const SITE=[-5.2,5.2,-4.4,4.4] as const;
+const SITE=R([-5.2,5.2,-4.4,4.4]);
 /** A part's footprint in world space: the whole building's site for 'anchor' (its label, camera and pick area), each part's own outline otherwise. */
 export function aiEngFootprint(p:AiEngPlan,id:CampusId='anchor'){const [x0,x1,z0,z1]=id==='anchor'?SITE:id==='annex'?ANNEX.tiers[0].r:HALL.r,y1=id==='anchor'?AIENG.tower.top:id==='annex'?ANNEX.tiers[4].top:HALL.top+HALL.vaultRise;
  return {x:p.x+(x0+x1)/2,z:p.z+(z0+z1)/2,w:x1-x0,d:z1-z0,y1};}
@@ -278,13 +290,11 @@ export function aiEngCampusParts(p:AiEngPlan,base:number):CampusParts{
  // ---- Shared: the court, the plaza, the tunnel's entry portals, light wells and the lit inlay that traces the loop.
  {const out=parts.shared,{box,tree,shrub}=kit(out),[cx0,cx1,cz0,cz1]=COURT;
   box(out.solid,cx0,cx1,cz0,cz1,0,.04,K.paving);
-  for(const [bx0,bx1] of [[-1.9,-.9],[.9,1.6],[3.7,4.7],[-4.7,-3.9]]){box(out.solid,bx0,bx1,1.05,1.55,.04,.12,K.stone);box(out.solid,bx0+.05,bx1-.05,1.1,1.5,.12,.17,K.green);shrub((bx0+bx1)/2,.17,1.3,.09,K.bloom);}
+  for(const [b0,b1] of [[-1.9,-.9],[.9,1.6],[3.7,4.7],[-4.7,-3.9]]){const bx0=gx(b0),bx1=gx(b1),[z0,z1]=[gz(1.05),gz(1.55)];box(out.solid,bx0,bx1,z0,z1,.04,.12,K.stone);box(out.solid,bx0+.05,bx1-.05,z0+.05,z1-.05,.12,.17,K.green);shrub((bx0+bx1)/2,.17,(z0+z1)/2,.09,K.bloom);}
   const [x0,x1,z0,z1]=AIENG.plaza.r;box(out.solid,x0,x1,z0,z1,0,.04,K.paving);
   for(const x of AIENG.plaza.paths)box(out.solid,x-.25,x+.25,z1,p.walkZ??AIENG.plaza.walkZ,0,.04,K.path);
-  box(out.solid,-1.0,1.0,z0,z1,.04,.05,K.stone);
-  for(const x of [-4.4,-2.2,2.2,4.4]){tree(x,.04,5.4,.85,Math.abs(x)>3?K.bloom:K.leaf);box(out.solid,x-.22,x+.22,5.18,5.62,.04,.07,K.stone);}
-  for(const [bx0,bx1] of [[-3.3,-2.7],[2.7,3.3],[-1.9,-1.3],[1.3,1.9]]){box(out.solid,bx0,bx1,4.75,5.95,.04,.12,K.stone);box(out.solid,bx0+.05,bx1-.05,4.8,5.9,.12,.17,K.green);
-   for(const z of [5.0,5.35,5.7])shrub((bx0+bx1)/2,.17,z,.08,z===5.35?K.bloom:K.shrub);}
+  box(out.solid,gx(-1.0),gx(1.0),z0,z1,.04,.05,K.stone);
+  // (The plaza's trees and lavender beds went with the Nov 25 growth: the front hall now stands where they were.)
   // Light wells: a stone ring, a glass dome on bronze ribs, and a tree growing up inside from the tunnel below.
   for(const [wx,wz] of TUNNEL.wells){const R=TUNNEL.wellR,n=16;
    for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b2=(i+1)/n*Math.PI*2,u=[wx+Math.cos(a)*R,wz+Math.sin(a)*R],v=[wx+Math.cos(b2)*R,wz+Math.sin(b2)*R];

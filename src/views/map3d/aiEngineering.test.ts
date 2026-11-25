@@ -12,7 +12,7 @@ import { BUILDING_NAMES, buildingDisplayName } from "../../modules/names";
 import { WORKSPACE, housedIn, onMapKey } from "../../modules/workspace";
 import { landmarkMatches } from "../../lib/financialSearch";
 import { landmarkWorkplace } from "../../catalog/workplaces";
-import { AIENG, AIENG_CLEARED_IDS, AIENG_KEY, AIENG_NAME, AIENG_LEVELS, AIENG_OFFICE_ID, ANNEX, CAMPUS_BUILDINGS, COURT, HALL, TUNNEL, aiEngBridgeLanding, aiEngCampusParts, aiEngFootprint, campusLevels, presentAiEngineering } from "./aiEngineeringPlan";
+import { AIENG, AIENG_GROW, AIENG_CLEARED_IDS, AIENG_KEY, AIENG_NAME, AIENG_LEVELS, AIENG_OFFICE_ID, ANNEX, CAMPUS_BUILDINGS, COURT, HALL, TUNNEL, aiEngBridgeLanding, aiEngCampusParts, aiEngFootprint, campusLevels, presentAiEngineering } from "./aiEngineeringPlan";
 import { AIENG_INTERIOR_LEVELS, K, LEVEL, PART_LEVELS, aiEngLevel, campusCentre, campusLevel } from "../office/aiEngineeringInteriorPlan";
 import { STATION_OFFICE_ID, stationLevel } from "../office/stationInteriorPlan";
 
@@ -132,7 +132,7 @@ describe("the AI Engineering & Research Center's work moved to AI Engineering Ce
 
 describe("the campus's underground tunnel loop (Nov 25, Atlas AI Campus Expansion)", () => {
   const inside = (r: readonly number[], x: number, z: number) => x > r[0] && x < r[1] && z > r[2] && z < r[3];
-  const pts = (a: readonly number[], b: readonly number[], n = 40) => Array.from({ length: n + 1 }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+  const pts = (a: readonly number[], b: readonly number[], n = 100) => Array.from({ length: n + 1 }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
   const loop = TUNNEL.loop.slice(1).flatMap((b, i) => pts(TUNNEL.loop[i], b));
   it("is a closed loop that passes under all three buildings and joins the two portals", () => {
     expect(TUNNEL.loop[0]).toEqual(TUNNEL.loop[TUNNEL.loop.length - 1]);
@@ -196,5 +196,21 @@ describe("AI Engineering Center is one building (Khaneil, Nov 25: \"make the who
       expect(new Set(merged.labels.map((b) => b.name)).size, `level ${to} labels unique`).toBe(merged.labels.length);
     });
     for (const l of AIENG_INTERIOR_LEVELS) for (const b of aiEngLevel(l).labels) expect(b.name).not.toMatch(/Annex|Collaboration Hall/);
+  });
+});
+
+describe("AI Engineering Center grown over its block (Khaneil, Nov 25: \"expand the building size\")", () => {
+  it("reaches toward the street and the Team Residence Towers' lot, its east face and skybridge line fixed, in every grouping", () => {
+    expect(AIENG_GROW.sx).toBeGreaterThan(1.1); expect(AIENG_GROW.sz).toBeGreaterThan(1.3);
+    expect(AIENG.tiers[0].r[1]).toBeCloseTo(5.2, 9); expect(AIENG.bridge.z).toBeCloseTo(-3.77, 9);
+    const f0 = aiEngFootprint(ai);
+    expect(f0.w).toBeCloseTo(10.4 * AIENG_GROW.sx, 6); expect(f0.d).toBeCloseTo(8.8 * AIENG_GROW.sz, 6);
+    for (const g of ["district", "none", "status", "tag"] as const) {
+      const s = presentAiEngineering(presentBusinessHq(buildScene(layoutMap(catalog, [], g)))), a = s.aiEngineering!, fd = s.financial!, front = a.z + HALL.r[3];
+      const walk = fd.z + FINANCIAL.northWalkZ;
+      // The front hall stops short of the north walk with a kerb's room for the entrance apron, and never reaches the street.
+      expect(walk - front, `${g}: front to walk`).toBeGreaterThan(0.75); expect(walk - front, `${g}: grown to near the walk`).toBeLessThan(2.2);
+      if (fd.circa) expect(fd.circa.x + fd.circa.w, `${g}: west of the Team Residence Towers' lot`).toBeLessThan(a.x + ANNEX.tiers[0].r[0] - 1.0);
+    }
   });
 });
