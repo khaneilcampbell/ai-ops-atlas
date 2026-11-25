@@ -228,7 +228,7 @@ function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];sea
   // The doorway as outside: a warm-stone portal and lit glass doors in the link's west glass, the bridge beyond.
   for(const y of [b0,b1])out.solid.push(at(ix(L.x0),WALL/2,iz(y),.5,WALL,.3,C.stone));
   out.solid.push(at(ix(L.x0),WALL+.1,iz((b0+b1)/2),.5,.3,(b1-b0)*K+.6,C.stone));
-  out.labels.push({name:"Station bridge",sub:"Walk through to Business District Rail Station →",p:[ix(L.x0-.5),2.4,iz((b0+b1)/2)],goto:STATION_OFFICE_ID,gotoFloor:1},{name:"Bridge link",sub:"Glazed link on the wing's west face",p:[ix((L.x0+L.x1)/2),3.0,iz(L.y0+.2)]});
+  out.labels.push({name:"Station bridge",sub:"Walk through to Business District Rail Station →",p:[ix(L.x0-.5),2.4,iz((b0+b1)/2)],goto:STATION_OFFICE_ID,gotoFloor:1},{name:"Bridge link",sub:"Glazed link on the wing's west face",p:[ix((L.x0+L.x1)/2),.9,iz(L.y0-.6)]});
  }
  else if(level>0)add(shell(w,["e"]));
  else{                                                                                    // ground floor: the wing's own door onto the court
