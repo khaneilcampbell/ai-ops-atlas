@@ -138,6 +138,16 @@ export function aiEngLevel(level:number):AiEngLevel{
  for(const id of ['annex','hall'] as const)PART_LEVELS[id].forEach((to,j)=>{if(to!==level)return;const p=campusLevel(id,j,origin);
   out.solid.push(...p.solid);out.glass.push(...p.glass);out.lights.push(...p.lights);out.plants.push(...p.plants);out.visitors.push(...p.visitors);
   out.seats.push(...p.seats.map(s=>({...s,level})));out.labels.push(...p.labels.map(b=>({...b,name:`${b.name} (${PART_NAME[id]})`})));});
+ // Nov 25 ("connect the buildings"): the enclosed court joins the podiums and the front hall on the ground floor, and the
+ // full-depth link joins the west wing and the tower block up to Floor 2, as outside (COURT, CAMPUS_LINK).
+ const [ox,oz]=origin,box=([x0,x1,z0,z1]:R,y0:number,y1:number,c:string):Item=>({p:[((x0+x1)/2-ox)*K,(y0+y1)/2,((z0+z1)/2-oz)*K],s:[(x1-x0)*K,y1-y0,(z1-z0)*K],c});
+ const spaces:[R,string,string][]=[];
+ if(level===1)spaces.push([COURT,"Winter garden court","Enclosed glass court joining the tower block, the west wing and the front hall"]);
+ if(level===1||level===2)spaces.push([CAMPUS_LINK,"Link","Glazed link between the west wing and the tower block"]);
+ for(const [r,name,sub] of spaces){const [x0,x1,z0,z1]=r;
+  out.solid.push(box(r,-.3,0,C.slab),box(r,0,.02,C.stone));
+  for(const q of [[x0,x1,z0-.01,z0+.01],[x0,x1,z1-.01,z1+.01]] as R[])out.glass.push(box(q,0,WALL,C.glass));
+  out.labels.push({name,sub,p:[((x0+x1)/2-ox)*K,2.4,((z0+z1)/2-oz)*K]});}
  return out;
 }
 export const AIENG_INTERIOR_LEVELS=campusLevelIds('anchor');

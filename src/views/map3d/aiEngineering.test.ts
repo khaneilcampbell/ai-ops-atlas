@@ -12,7 +12,7 @@ import { BUILDING_NAMES, buildingDisplayName } from "../../modules/names";
 import { WORKSPACE, housedIn, onMapKey } from "../../modules/workspace";
 import { landmarkMatches } from "../../lib/financialSearch";
 import { landmarkWorkplace } from "../../catalog/workplaces";
-import { AIENG, AIENG_GROW, AIENG_CLEARED_IDS, AIENG_KEY, AIENG_NAME, AIENG_LEVELS, AIENG_OFFICE_ID, ANNEX, CAMPUS_BUILDINGS, COURT, HALL, TUNNEL, aiEngBridgeLanding, aiEngCampusParts, aiEngFootprint, campusLevels, presentAiEngineering } from "./aiEngineeringPlan";
+import { AIENG, AIENG_GROW, AIENG_CLEARED_IDS, AIENG_KEY, AIENG_NAME, AIENG_LEVELS, AIENG_OFFICE_ID, ANNEX, CAMPUS_BUILDINGS, CAMPUS_LINK, CAMPUS_LINK_H, COURT, COURT_H, HALL, TUNNEL, aiEngBridgeLanding, aiEngCampusParts, aiEngFootprint, campusLevels, presentAiEngineering } from "./aiEngineeringPlan";
 import { AIENG_INTERIOR_LEVELS, K, LEVEL, PART_LEVELS, aiEngLevel, campusCentre, campusLevel } from "../office/aiEngineeringInteriorPlan";
 import { STATION_OFFICE_ID, stationLevel } from "../office/stationInteriorPlan";
 
@@ -212,5 +212,25 @@ describe("AI Engineering Center grown over its block (Khaneil, Nov 25: \"expand 
       expect(walk - front, `${g}: front to walk`).toBeGreaterThan(0.75); expect(walk - front, `${g}: grown to near the walk`).toBeLessThan(2.2);
       if (fd.circa) expect(fd.circa.x + fd.circa.w, `${g}: west of the Team Residence Towers' lot`).toBeLessThan(a.x + ANNEX.tiers[0].r[0] - 1.0);
     }
+  });
+});
+
+describe("AI Engineering Center's parts are joined (Khaneil, Nov 25: \"connect the buildings I dont want them separate\")", () => {
+  it("the front hall, the west wing and the tower block touch with no gap, outside and inside", () => {
+    const [ax0, ax1, az0, az1] = AIENG.tiers[0].r, [wx0, wx1, wz0, wz1] = ANNEX.tiers[0].r, [hx0, hx1, hz0] = HALL.r, [cx0, cx1, cz0, cz1] = COURT;
+    // The enclosed court runs from both podiums' fronts to the hall's back, across all of them.
+    expect(cz0).toBeCloseTo(az1, 9); expect(cz0).toBeCloseTo(wz1, 9); expect(cz1).toBeCloseTo(hz0, 9);
+    expect(cx0).toBeLessThanOrEqual(Math.min(wx0, hx0) + 1e-9); expect(cx1).toBeGreaterThanOrEqual(Math.max(ax1, hx1) - 1e-9);
+    // The link fills the slot between the west wing and the tower block, their full depth.
+    const [lx0, lx1, lz0, lz1] = CAMPUS_LINK;
+    expect(lx0).toBeCloseTo(wx1, 9); expect(lx1).toBeCloseTo(ax0, 9); expect(lz0).toBeCloseTo(Math.min(az0, wz0), 9); expect(lz1).toBeCloseTo(az1, 9);
+    // Outside: glass blocks over the court (the hall's height) and the link; inside, both are floors of the lobby level.
+    const glassOver = (r: readonly number[], top: number) => campus.anchor.panels.some((q) => Math.abs(q.p[0] - ai.x - (r[0] + r[1]) / 2) < 1e-6 && Math.abs(q.p[2] - ai.z - (r[2] + r[3]) / 2) < 1e-6 && Math.abs(q.p[1] - TERRACE_H + q.s[1] - top) < 0.05);
+    expect(glassOver(COURT, COURT_H)).toBe(true); expect(glassOver(CAMPUS_LINK, CAMPUS_LINK_H)).toBe(true);
+    expect(COURT_H).toBeCloseTo(HALL.top, 9);
+    const names = aiEngLevel(1).labels.map((b) => b.name);
+    for (const n of ["Winter garden court", "Link"]) expect(names).toContain(n);
+    // The light wells are rooflights on the court's roof, still over the loop.
+    for (const [x, z] of TUNNEL.wells) expect(campus.shared.balls.some((b) => Math.abs(b.p[0] - ai.x - x) < 1e-6 && Math.abs(b.p[2] - ai.z - z) < 1e-6 && b.p[1] > TERRACE_H + COURT_H)).toBe(true);
   });
 });

@@ -5,3 +5,4 @@
 - The separate glazed link block on the Investment Operations wing is gone; the wing itself now reaches the station bridge (west face to x -11, back to y 5.4), inside and out.
 - AI Engineering Center is one building: its stepped west wing and front hall (once AI Operations Annex and AI Operations Collaboration Hall) are parts of it, with one label, panel, pick area and interior.
 - AI Engineering Center grown over its block: about 11.8 x 11.7 (was 10.4 x 8.8), out toward the Team Residence Towers' lot and the district's north walk; east face, skybridge, station and rail clearance unchanged; the plaza's beds gave way to a narrow entrance apron. Interior grows with it.
+- AI Engineering Center's parts are joined: the court is an enclosed glass winter garden from both podiums to the front hall, the link between the west wing and the tower block runs their full depth, and the tunnel's light wells are rooflights on the court roof.

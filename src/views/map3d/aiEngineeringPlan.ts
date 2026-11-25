@@ -89,9 +89,15 @@ export const ANNEX:CampusBlock={tiers:[
 export const HALL={r:R([-4.4,4.4,1.8,4.4]),top:2*F,corner:.55,vaults:[[gx(-3.4),gx(-.6)],[gx(.6),gx(3.4)]] as const,vaultZ:[gz(2.4),gz(3.8)] as const,vaultRise:.42,
  entrance:{x0:gx(-1.1),x1:gx(1.1),h:1.25}} as const;
 /** The glazed link between the Annex and the anchor at ground level. */
-export const CAMPUS_LINK=R([-.6,.2,-2.0,.2]);
+// Nov 25 (Khaneil: "connect the buildings I dont want them separate"): the link runs the podiums' full depth and height,
+// so the west wing and the tower block are one mass.
+export const CAMPUS_LINK=R([-.6,.2,-4.4,.8]);
+export const CAMPUS_LINK_H=3*F;
 /** The shared court between the two towers' podiums and the Hall. */
 export const COURT=R([-5.2,5.2,.8,1.8]);
+/** Nov 25: the court is enclosed, a glass winter garden the front hall's height, joining both podiums to the hall; the
+ * tunnel's light wells are rooflights on its roof. */
+export const COURT_H=2*F;
 /**
  * The underground pedestrian tunnel loop (below grade, `depth`): a closed loop through all three buildings, spurs to the
  * two glass entry portals (the Annex's west side, the Hall's east side), and two glass light wells in the court where the
@@ -270,7 +276,9 @@ export function aiEngCampusParts(p:AiEngPlan,base:number):CampusParts{
   for(const x of [px0,px1])for(const z of [pz0,pz1])box(out.solid,x-.025,x+.025,z-.025,z+.025,top+.16,top+.7,K.fin);
   for(let x=px0;x<=px1+.01;x+=.2)box(out.solid,x-.015,x+.015,pz0-.05,pz1+.05,top+.7,top+.74,K.fin);}
  // ---- The glazed link between the Annex and the anchor.
- {const out=parts.anchor,[x0,x1,z0,z1]=CAMPUS_LINK;glassBlock(out,CAMPUS_LINK,0,2*F);kit(out).box(out.solid,x0,x1,z0,z1,2*F+.1,2*F+.16,K.green);}
+ {const out=parts.anchor,[x0,x1,z0,z1]=CAMPUS_LINK;glassBlock(out,CAMPUS_LINK,0,CAMPUS_LINK_H);kit(out).box(out.solid,x0,x1,z0,z1,CAMPUS_LINK_H+.1,CAMPUS_LINK_H+.16,K.green);
+  // The enclosed court (winter garden): glass, slab lines and a planted roof edge, flush with both podiums and the hall.
+  const [cx0,cx1,cz0,cz1]=COURT;glassBlock(out,COURT,0,COURT_H);kit(out).box(out.solid,cx0+.1,cx1-.1,cz0+.05,cz0+.25,COURT_H+.1,COURT_H+.18,K.green);kit(out).box(out.solid,cx0+.1,cx1-.1,cz1-.25,cz1-.05,COURT_H+.1,COURT_H+.18,K.green);}
  // ---- AI Operations Collaboration Hall: low, wide, with rounded ends, warm glazing, a planted roof edge, two glass
  // vaults over its atrium halls on bronze ribs, and its glazed entrance on the plaza.
  {const out=parts.hall,H=HALL,{box,shrub}=kit(out),[x0,x1,z0,z1]=H.r,c=H.corner;
@@ -295,13 +303,14 @@ export function aiEngCampusParts(p:AiEngPlan,base:number):CampusParts{
   for(const x of AIENG.plaza.paths)box(out.solid,x-.25,x+.25,z1,p.walkZ??AIENG.plaza.walkZ,0,.04,K.path);
   box(out.solid,gx(-1.0),gx(1.0),z0,z1,.04,.05,K.stone);
   // (The plaza's trees and lavender beds went with the Nov 25 growth: the front hall now stands where they were.)
-  // Light wells: a stone ring, a glass dome on bronze ribs, and a tree growing up inside from the tunnel below.
-  for(const [wx,wz] of TUNNEL.wells){const R=TUNNEL.wellR,n=16;
+  // Light wells: rooflights on the enclosed court's roof (a stone ring, a glass dome on bronze ribs), over a tree growing
+  // up inside the court from the tunnel below.
+  for(const [wx,wz] of TUNNEL.wells){const R=TUNNEL.wellR,n=16,wb=base+COURT_H+.1;
    for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b2=(i+1)/n*Math.PI*2,u=[wx+Math.cos(a)*R,wz+Math.sin(a)*R],v=[wx+Math.cos(b2)*R,wz+Math.sin(b2)*R];
-    out.solid.push({p:[p.x+(u[0]+v[0])/2,base,p.z+(u[1]+v[1])/2],s:[.09,.14,Math.hypot(v[0]-u[0],v[1]-u[1])+.02],r:Math.atan2(v[0]-u[0],v[1]-u[1]),c:K.stone});}
-   out.balls.push({p:[p.x+wx,base+.14,p.z+wz],s:[R-.03,R*.75,R-.03],c:'#cfe3dc'});
-   for(let k=0;k<4;k++){const a=k*Math.PI/4;out.solid.push({p:[p.x+wx,base+.14+R*.38,p.z+wz],s:[.025,.025,2*R-.02],r:a,rx:0,c:K.fin});}
-   tree(wx,-.2,wz,.75,K.leaf);out.lights.push({p:[p.x+wx,base+.13,p.z+wz],s:[R*1.6,.01,R*1.6],c:K.glow});}
+    out.solid.push({p:[p.x+(u[0]+v[0])/2,wb,p.z+(u[1]+v[1])/2],s:[.09,.14,Math.hypot(v[0]-u[0],v[1]-u[1])+.02],r:Math.atan2(v[0]-u[0],v[1]-u[1]),c:K.stone});}
+   out.balls.push({p:[p.x+wx,wb+.14,p.z+wz],s:[R-.03,R*.75,R-.03],c:'#cfe3dc'});
+   for(let k=0;k<4;k++){const a=k*Math.PI/4;out.solid.push({p:[p.x+wx,wb+.14+R*.38,p.z+wz],s:[.025,.025,2*R-.02],r:a,rx:0,c:K.fin});}
+   tree(wx,-.2,wz,.75,K.leaf);out.lights.push({p:[p.x+wx,wb+.13,p.z+wz],s:[R*1.6,.01,R*1.6],c:K.glow});}
   // Entry portals: a glass canopy pavilion over the stair down, ivory frame and bronze edge, lit inside.
   for(const g of TUNNEL.portals){const [px,pz]=g.at,w=.32,d=.42,h=.6;
    box(out.solid,px-w-.04,px+w+.04,pz-d-.04,pz+d+.04,0,.06,K.stone);
