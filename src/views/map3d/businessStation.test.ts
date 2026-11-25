@@ -87,7 +87,7 @@ describe("Business District Rail Station", () => {
     // Ground-level station parts (walls, glass, totems, lifts, stairs), as world boxes.
     const ground = [...parts.solid, ...parts.glass, ...parts.tinted].filter((q) => q.p[1] - TERRACE_H < 1 && q.p[0] < parts.bridge!.from[0]);
     const hit = (x: number, z: number, r: number) => ground.some((q) => Math.abs(q.p[0] - x) < q.s[0] / 2 + r && Math.abs(q.p[2] - z) < q.s[2] / 2 + r);
-    for (const [x, z] of [...park.trees, ...park.lights, ...park.benches]) { const w = W(x, z); expect(hit(w.x, w.z, 0.3), `park item at ${x},${z}`).toBe(false); }
+    for (const [x, z] of [...park.trees, ...park.blossoms, ...park.lights, ...park.benches]) { const w = W(x, z); expect(hit(w.x, w.z, 0.3), `park item at ${x},${z}`).toBe(false); }
     for (const g of park.pergolas) for (let i = 0; i <= 8; i++) { const t = g.a0 + (g.a1 - g.a0) * i / 8, w = W(g.x + Math.cos(t) * g.r, g.z + Math.sin(t) * g.r); expect(hit(w.x, w.z, g.depth / 2 + 0.1)).toBe(false); }
     for (const q of park.pools) { const w = W(q.x + q.w / 2, q.z + q.d / 2); expect(hit(w.x, w.z, Math.max(q.w, q.d) / 2)).toBe(false); }
     // The promenade spans the main door and the ramp, and the forecourt reaches the station's frontage.

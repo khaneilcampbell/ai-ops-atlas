@@ -110,6 +110,9 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
  useEffect(()=>()=>trainGlass.dispose(),[trainGlass]);
  const stationGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:'#ffffff',transparent:true,opacity:.42,depthWrite:false,roughness:.15,metalness:.3,emissive:night?'#ffe2a6':'#000000',emissiveIntensity:night?.25:0}),[night]);
  useEffect(()=>()=>stationGlass.dispose(),[stationGlass]);
+ // The station hall's barrel vault (Khaneil, 2026-11-25 render): pale green glass, same shader as stationGlass.
+ const vaultGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:BUSINESS_STATION.colors.vault,transparent:true,opacity:.55,depthWrite:false,roughness:.15,metalness:.3,emissive:night?'#ffe2a6':'#000000',emissiveIntensity:night?.25:0}),[night]);
+ useEffect(()=>()=>vaultGlass.dispose(),[vaultGlass]);
  // Every perimeter loop stop wears the Dubai-style shell and glazed skybridge from #158 (Khaneil, 2026-11-07).
  // The Financial District stop is the Business District Rail Station (Nov 25): its own two-level station replaces the shell there.
  const station=useMemo(()=>{if(!p)return undefined;if(!p.loop)return parkStationParts(p.financial,TERRACE_H);const local=parkStationParts([0,0],TERRACE_H);return mergeStationParts(p.loop.stops.filter(stop=>stop.id!==BUSINESS_STATION_KEY).map(stop=>placeParkStation(local,stop)));},[p]);
@@ -225,7 +228,7 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
  if(!p||!deck)return null;
  return <><group name="atlas-perimeter-railway"><Instanced items={parts.solid} geometry={g.box} material={m.plain}/><Instanced items={parts.paths} geometry={g.box} material={m.plain}/><Instanced items={parts.platforms} geometry={g.box} material={m.plain} pick={pick.of(parts.stationKeys)}/><Instanced items={parts.lights} geometry={g.box} material={night?m.lamp:m.plain}/>
  </group>{station&&<><Instanced items={station.metal} geometry={g.box} material={m.metal}/><Instanced items={station.accents} geometry={g.box} material={m.plain}/><Instanced items={station.glass} geometry={g.box} material={stationGlass} shadow={false}/></>}
- {business&&<group name="business-district-rail-station"><mesh geometry={business.canopy} material={canopyMat} castShadow receiveShadow/><mesh geometry={business.skylight} material={stationGlass}/>
+ {business&&<group name="business-district-rail-station"><mesh geometry={business.canopy} material={canopyMat} castShadow receiveShadow/><mesh geometry={business.skylight} material={vaultGlass}/>
   <Instanced items={business.solid} geometry={g.box} material={m.plain} pick={pick.of(business.keys(business.solid.length))}/>
   <Instanced items={business.glass} geometry={g.box} material={stationGlass} shadow={false} pick={pick.of(business.keys(business.glass.length))}/>
   <Instanced items={business.tinted} geometry={g.box} material={tintedGlass} shadow={false} pick={pick.of(business.keys(business.tinted.length))}/>

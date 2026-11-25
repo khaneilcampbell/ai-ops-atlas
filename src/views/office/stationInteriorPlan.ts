@@ -1,4 +1,4 @@
-import {BUSINESS_STATION,BUSINESS_STATION_NAME,canopyHeight} from "../map3d/businessStationPlan";
+import {BUSINESS_STATION,BUSINESS_STATION_NAME,canopyHeight,canopyIsGlass,segBox,stationFrame} from "../map3d/businessStationPlan";
 import {COMMUNITY,TRAIN_ENVELOPE} from "../map3d/hillsCommunityPlan";
 
 /**
@@ -30,7 +30,8 @@ export function interiorY(y:number){
  return y<=cc.floor?y*l1:LEVEL+(y-cc.floor)*l2;
 }
 
-export type Item={p:[number,number,number];s:[number,number,number];c:string};
+/** A box: centre, size, colour and, for frame pieces, its turns (r about the vertical, rx tilt, YXZ order). */
+export type Item={p:[number,number,number];s:[number,number,number];c:string;r?:number;rx?:number};
 export type Label={name:string;sub:string;p:[number,number,number];goto?:string;gotoFloor?:number};
 /** Business Operations Center's interior id (BOH_OFFICE_ID, kept as a literal so the two plans don't import each other). */
 export const CENTER_OFFICE_ID="skyline-business:Business Operations HQ";
@@ -176,10 +177,12 @@ export const STATION_LEVELS=[0,1] as const;
  * same plan, the skylight band in glass, and bronze ribs along it.
  */
 export function interiorCanopy(nx=32,nz=13){
- const c=S.canopy,positions:number[]=[],indices:number[]=[],skylight:number[]=[],ribs:Item[]=[];
+ const c=S.canopy,positions:number[]=[],indices:number[]=[],skylight:number[]=[],ribs:Item[]=[],panes:Item[]=[];
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=c.x0+(c.x1-c.x0)*i/nx,z=c.z0+(c.z1-c.z0)*j/nz;positions.push(ix(x),interiorY(canopyHeight(x,z)),iz(z));}
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,d=a+nx+1,e=d+1,xm=c.x0+(c.x1-c.x0)*(i+.5)/nx,zm=c.z0+(c.z1-c.z0)*(j+.5)/nz;
-  (zm>c.skyZ0&&zm<c.skyZ1&&Math.abs(xm)<c.skyX?skylight:indices).push(a,d,b,b,d,e);}
- for(const z of [c.z0,c.z1,...c.ribs])for(let i=0;i<16;i++){const x0=c.x0+(c.x1-c.x0)*i/16,x1=c.x0+(c.x1-c.x0)*(i+1)/16,y=interiorY((canopyHeight(x0,z)+canopyHeight(x1,z))/2)+.09;ribs.push(at(ix((x0+x1)/2),y,iz(z),(x1-x0)*K+.05,.1,.12,F.bronze));}
- return {positions,indices,skylight,ribs};
+  (canopyIsGlass(xm,zm)?skylight:indices).push(a,d,b,b,d,e);}
+ // The same frame as outside (stationFrame), each piece's ends mapped through the level stack.
+ for(const f of stationFrame()){const q=segBox([ix(f.a[0]),interiorY(f.a[1]),iz(f.a[2])],[ix(f.b[0]),interiorY(f.b[1]),iz(f.b[2])],f.w*K,f.t*K);
+  (f.glass?panes:ribs).push({p:q.centre,s:q.s,r:q.r,rx:q.rx,c:f.c});}
+ return {positions,indices,skylight,ribs,panes};
 }

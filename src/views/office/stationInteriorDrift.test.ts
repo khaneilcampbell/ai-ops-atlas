@@ -3,7 +3,7 @@ import { catalog } from "../../catalog";
 import { layoutMap } from "../mapLayout";
 import { buildScene, TERRACE_H } from "../map3d/scene";
 import { presentBusinessHq } from "../map3d/businessHqPlan";
-import { BUSINESS_STATION, BUSINESS_STATION_KEY, businessStationParts, canopyGrid, canopyHeight } from "../map3d/businessStationPlan";
+import { BUSINESS_STATION, BUSINESS_STATION_KEY, businessStationParts, canopyGrid, canopyHeight, canopyIsGlass, stationFrame } from "../map3d/businessStationPlan";
 import { K, LEVEL, WALL, interiorCanopy, interiorY, ix, iz, stationLevel } from "./stationInteriorPlan";
 
 /**
@@ -77,5 +77,23 @@ describe("Business District Rail Station: inside and outside are one building", 
     expect([...tintIn]).toEqual([F.glass]); expect([...tintOut]).toEqual([F.glass]);
     expect(l2.solid.some((i) => i.c === F.frame)).toBe(true);
     expect(outside.solid.some((i) => i.c === F.frame)).toBe(true);
+  });
+
+  it("is the same glass arched hall inside and out: every rib, gable pane and the arched entrance (Nov 25, waterfront render)", () => {
+    const frame = stationFrame(), inside = interiorCanopy();
+    expect(inside.ribs.length + inside.panes.length).toBe(frame.length);
+    expect(inside.panes.length).toBe(frame.filter((f) => f.glass).length);
+    // Outside: the same pieces, glass among the clear glass and the rest among the solid parts.
+    const outGlass = outside.glass.filter((g) => g.c === F.glass && g.rx !== undefined && g.rx !== 0).length;
+    expect(outGlass).toBe(frame.filter((f) => f.glass).length);
+    // The arched entrance is centred on the door and ramp and springs from the land-side columns.
+    const arch = S.canopy.arch;
+    expect(S.columns.x).toContain(arch.half); expect(S.columns.x).toContain(-arch.half);
+    expect(-arch.half).toBeLessThan(S.entrance.x0); expect(arch.half).toBeGreaterThan(S.ramp.x1);
+    // A barrel vault: highest at mid-span, the same all along, glass but for the eave bands.
+    const mid = (S.canopy.z0 + S.canopy.z1) / 2;
+    expect(canopyHeight(0, mid)).toBeCloseTo(S.canopy.spring + S.canopy.rise, 6);
+    expect(canopyHeight(-4, mid)).toBeCloseTo(canopyHeight(4, mid), 9);
+    expect(canopyIsGlass(0, mid)).toBe(true); expect(canopyIsGlass(0, S.canopy.z1 - 0.1)).toBe(false);
   });
 });

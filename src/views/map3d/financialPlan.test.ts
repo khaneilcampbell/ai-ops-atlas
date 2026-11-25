@@ -40,15 +40,20 @@ for(const grouping of ['none','district','status','tag'] as GroupBy[])it(`plans 
 describe('Financial Park central green',()=>{
  it('is the station arrival garden: forecourt, promenade, twin reflecting pools, pergolas, groves, planting off the paths',()=>{
   const p=financialPark();
-  expect(p.pools.length).toBe(2);
-  // The promenade runs straight from the station frontage to the district walk, between the pools, and carries the ramp walk.
-  const prom=p.plazas.find(q=>q.d>5)!;
+  // Nov 25 (waterfront render): one water channel on the station's axis (its arched entrance is centred on x 20.8), the fountain at its head.
+  expect(p.pools.length).toBe(1);
+  const prom=p.plazas.find(q=>q.d>5)!,[channel]=p.pools;
   expect(prom.z+prom.d).toBeGreaterThanOrEqual(p.z+p.d);expect(prom.x).toBeLessThan(21.8-.25);expect(prom.x+prom.w).toBeGreaterThan(21.8+.25);
-  const [west,east]=[...p.pools].sort((a,b)=>a.x-b.x);
-  expect(west.x+west.w).toBeLessThanOrEqual(prom.x);expect(east.x).toBeGreaterThanOrEqual(prom.x+prom.w);
-  expect(p.pergolas.length).toBe(2);expect(p.trees.length).toBeGreaterThanOrEqual(4);
+  expect(channel.x+channel.w/2).toBeCloseTo(20.8,6);expect(p.fountain.x).toBeCloseTo(20.8,6);expect(p.fountain.z+p.fountain.r).toBeLessThanOrEqual(channel.z+.05);
+  for(const path of p.paths)expect(pathClear(path,[{x:p.fountain.x,z:p.fountain.z,w:2*p.fountain.r+.3,d:2*p.fountain.r+.3}],.25)).toBe(true);
+  // Terraced garden pavilions either side of the axis, clear of the paths, stepping up toward the middle.
+  expect(p.terraces.length).toBe(2);expect(p.terraces.filter(t=>t.x+t.w<20.8).length).toBe(1);
+  for(const t of p.terraces)for(const path of p.paths)expect(pathClear(path,[{x:t.x+t.w/2,z:t.z+t.d/2,w:t.w,d:t.d}],.25)).toBe(true);
+  expect(p.blossoms.length).toBeGreaterThan(0);
+  expect(p.pergolas.length).toBe(2);expect(p.trees.length+p.blossoms.length).toBeGreaterThanOrEqual(4);
   // Nothing of the garden reaches under the station's frontage.
-  for(const [,z]of [...p.trees,...p.lights,...p.benches])expect(z).toBeGreaterThan(4.5);
+  for(const [,z]of [...p.trees,...p.blossoms,...p.lights,...p.benches])expect(z).toBeGreaterThan(4.5);
+  for(const [x,z]of p.blossoms)for(const path of p.paths)expect(distanceToRoad([x,z],path)).toBeGreaterThan(F.parkTreeRadius+.3);
   for(const g of p.pergolas)for(const t of [g.a0,g.a1]){const x=g.x+Math.cos(t)*(g.r+g.depth/2),z=g.z+Math.sin(t)*g.r;expect(x).toBeLessThan(p.x+p.w+.1);expect(x).toBeGreaterThan(p.x);expect(z).toBeGreaterThan(5.5);}
   for(const [x,z,r]of p.shrubs)for(const path of p.paths)expect(distanceToRoad([x,z],path)).toBeGreaterThan(r+.2);
   for(const b of p.beds)for(const path of p.paths)expect(distanceToRoad([b.x+b.w/2,b.z+b.d/2],path)).toBeGreaterThan(b.w/2+.2);
