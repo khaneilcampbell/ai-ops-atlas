@@ -47,11 +47,19 @@ export const BOH_CLEARED_TOWERS:readonly string[]=['benjaire-site'];
 export const projectDisplayName=(p:{id:string;name:string})=>BOH_CLEARED_TOWERS.includes(p.id)?BOH_NAME:p.name;
 
 /** Model dimensions in map units (build_business_operations_hq.py). */
+/**
+ * The Center's heights in storeys (Khaneil, Nov 25: "have the exterior height design look more like this", the
+ * interior's open cutaway): a broad mid-rise whose tower stands only a little above its wings. One set of numbers for
+ * the Blender build script (LOWER_TIER, TOWER, PH; a test reads them there), the map and the interior's floor labels.
+ */
+export const BOH_HEIGHTS={storey:.7,podium:3,lowerTier:3,tower:6,westLower:4,westUpper:4,roundTower:2} as const;
+/** The tower's floors per interior level: the lower tier and the set-in upper tier (floor numbers, inclusive). */
+export const BOH_TIERS={lower:[BOH_HEIGHTS.podium,BOH_HEIGHTS.podium+BOH_HEIGHTS.lowerTier-1],upper:[BOH_HEIGHTS.podium+BOH_HEIGHTS.lowerTier,BOH_HEIGHTS.podium+BOH_HEIGHTS.tower-1]} as const;
 export const BOH_MODEL={
  /** Front 3 ahead of the HQ's centre, back 5.6 behind it (deepened into the empty strip behind, 2026-11-24). */
- podium:{w:9.6,front:3,back:5.6,d:8.6,h:2.1},
- tower:{w:7.2,d:7.5,back:.85,top:11.2},
- crown:11.2+1.3,
+ podium:{w:9.6,front:3,back:5.6,d:8.6,h:BOH_HEIGHTS.storey*BOH_HEIGHTS.podium},
+ tower:{w:7.2,d:7.5,back:.85,top:BOH_HEIGHTS.storey*(BOH_HEIGHTS.podium+BOH_HEIGHTS.tower)},
+ crown:BOH_HEIGHTS.storey*(BOH_HEIGHTS.podium+BOH_HEIGHTS.tower)+1.3,
  forecourt:3.1,
  annex:{dx:9.7,dz:1.2,w:3.4,d:3.2,h:1.72},
  walkway:{y:.7,h:.72},
@@ -144,8 +152,8 @@ export const BOH_FLOORS=[
  {floor:'Lobby',label:'Lobby and atrium',summary:'Double-height lobby under the gold canopy with a walk-in doorway agents use, opening into the full-height glass atrium.'},
  {floor:'1',label:'Business operations',summary:'The Business Operations Center module: clients, operations and the business tab.'},
  {floor:'2',label:'Budget & Forecasting',summary:'Budget vs actual and cash forecast datasets (finance.yaml), moved in from the Budget & Forecasting Center.'},
- {floor:'3',label:'Governance & Compliance',summary:'Floors 3 to 9, the tower\'s lower tier: the Identity & Governance module and its records, moved in from the Governance & Compliance Center.'},
- {floor:'4',label:'Executive floor',summary:'Floors 10 to 15, the set-in upper tier and the top floor: boardroom, executive offices and lounge, with the planted step terrace round it.'},
+ {floor:'3',label:'Governance & Compliance',summary:`Floors ${BOH_TIERS.lower[0]} to ${BOH_TIERS.lower[1]}, the tower's lower tier: the Identity & Governance module and its records, moved in from the Governance & Compliance Center.`},
+ {floor:'4',label:'Executive floor',summary:`Floors ${BOH_TIERS.upper[0]} to ${BOH_TIERS.upper[1]}, the set-in upper tier and the top floor: boardroom, executive offices and lounge, with the planted step terrace round it.`},
  {floor:'Roof',label:'Roof terrace',summary:'Planted terrace with a gold pergola beside a dark green rooftop block, over a set-back top floor.'},
 ] as const;
 

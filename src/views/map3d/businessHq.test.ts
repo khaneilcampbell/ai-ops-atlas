@@ -158,8 +158,8 @@ describe("Business Operations HQ in the Financial District corner", () => {
 
   it("adds the operations wing as a connected campus: lower than the tower, clear of the lanes, bridged from the tower", () => {
     const o = BOH_MODEL.opsWing, g = BOH_GROUNDS, F = 0.7;
-    // The HQ stays the tallest: the wing's legs are three and four storeys against the tower's roof.
-    expect(Math.max(o.storeys.front, o.storeys.east) * F).toBeLessThan(BOH_MODEL.tower.top / 2);
+    // The HQ stays the tallest (Nov 25: a broad mid-rise, the tower a little above its wings): the wing's legs stay under the tower's roof.
+    expect(Math.max(o.storeys.front, o.storeys.east) * F).toBeLessThan(BOH_MODEL.tower.top - F);
     // Clear of the east lane, the front lane and the hedge between it and the wing.
     for (const r of [o.front, o.east]) { expect(r[1]).toBeLessThan(g.laneNorth[0] - 0.2); expect(r[2]).toBeGreaterThan(g.laneEast[3] + 0.4); }
     // The skybridge runs from the tower's east face to the east leg's landing, above the annex's roof.

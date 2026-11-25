@@ -236,7 +236,11 @@ F = 0.7                        # storey height
 PW, PD, PH = 9.6, 6.0, 3 * F   # podium: width (x), depth (y), height
 TW, TD, TY = 7.2, 6.2, 1.5     # tower: width (wide, as in the concept front elevation), depth and offset of its back part
 PB = 5.6                       # podium back (Khaneil 2026-11-24: "utilize the empty space behind the building")
-TOP = PH + 13 * F              # tower roof (13 storeys over the podium: taller, for the window design, 2026-11-24)
+# Tower heights (Khaneil, Nov 25: "have the exterior height design look more like this", the interior's open cutaway):
+# a broad mid-rise, the tower only a little above the wings. Storeys over the podium for the lower tier and the roof;
+# businessHqPlan.ts BOH_HEIGHTS holds the same numbers and a test reads them here.
+LOWER_TIER, TOWER = 3, 6
+TOP = PH + TOWER * F           # tower roof (6 storeys over the podium)
 H = "hq"
 
 # Podium (Atlas HQ concept, Khaneil 2026-11-24): stepped, not one flat mass. A three-storey rear block runs the
@@ -294,7 +298,7 @@ box(H, "stone", -.5, .5, 5.0, 5.2, zr, zr + .1)                             # be
 # Concept diagram front elevation: the green-glass tower comes forward to the podium front (FY) and wraps the
 # atrium, which is carved out of it (rbox `cut`), so the front reads as a wide glass facade with the stone-framed
 # atrium in the middle. The lower tier starts on the wings' roofs (two storeys), so nothing floats above them.
-T1 = PH + 7 * F                                                             # top of the lower tier
+T1 = PH + LOWER_TIER * F                                                    # top of the lower tier
 S2 = .8                                                                     # upper tier inset (sides and back; concept pass: a clear step)
 S2F = .35                                                                   # and at the front, beside the atrium frame
 FY = -2.9                                                                   # tower front

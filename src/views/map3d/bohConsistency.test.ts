@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { BOH_FINISH } from "./bohFinish";
 import { HQ_LEVELS, K, hqLevel } from "../office/businessHqInteriorPlan";
 import { WATERFRONT, terraceBreaks, terraceDepth, towerTop, waterfrontParts } from "./bohWaterfront";
-import { BOH_MODEL } from "./businessHqPlan";
+import { BOH_HEIGHTS, BOH_MODEL, BOH_TIERS } from "./businessHqPlan";
 
 /**
  * Khaneil (2026-11-24): "if I make a change outside or inside the building it's going to reflect on both".
@@ -111,5 +111,23 @@ describe("Business Operations Center waterfront: the same terraces, deck and tow
     // The rings light up at night on the map: their own lit list, one per storey.
     expect(out.rings.length).toBe(WATERFRONT.towers.reduce((n, t) => n + t.storeys, 0));
     expect(readFileSync("src/views/map3d/BusinessHq.tsx", "utf8")).toMatch(/emissiveIntensity: night \? 1\.1 : 0/);
+  });
+
+  it("has one set of heights per block, outside and in (Nov 25: the exterior's heights follow the open cutaway)", () => {
+    const H = BOH_HEIGHTS, F = H.storey;
+    // Podium, tower and tiers: the map's massing, the build script and the interior's floor labels.
+    expect(BOH_MODEL.podium.h).toBeCloseTo(H.podium * F, 9);
+    expect(BOH_MODEL.tower.top).toBeCloseTo((H.podium + H.tower) * F, 9);
+    expect(script).toMatch(new RegExp(`LOWER_TIER, TOWER = ${H.lowerTier}, ${H.tower}`));
+    expect(hqLevel(3).title).toContain(`Floors ${BOH_TIERS.lower[0]}–${BOH_TIERS.lower[1]}`);
+    expect(hqLevel(4).title).toContain(`Floors ${BOH_TIERS.upper[0]}–${BOH_TIERS.upper[1]}`);
+    expect(BOH_TIERS.upper[1]).toBe(H.podium + H.tower - 1);
+    // West wing: four storeys and four set back (the interior's Floors 0 to 3 and its upper level), the deck on top.
+    expect(BOH_MODEL.westWing.h).toBeCloseTo(H.westLower * F, 9);
+    expect(BOH_MODEL.westWingUpper.h - BOH_MODEL.westWing.h - 0.12).toBeCloseTo(H.westUpper * F, 9);
+    // The tower stands only a little above the wing's deck; the round towers are short drums on it.
+    expect(BOH_MODEL.tower.top - WATERFRONT.deck.h).toBeGreaterThan(0); expect(BOH_MODEL.tower.top - WATERFRONT.deck.h).toBeLessThan(2 * F);
+    for (const t of WATERFRONT.towers) { expect(t.storeys).toBe(H.roundTower); expect(towerTop(t)).toBeLessThan(BOH_MODEL.crown); }
+    for (const b of hqLevel(5).labels.filter((l) => l.name.startsWith("Residence tower"))) expect(b.sub).toContain(`${H.roundTower} storeys`);
   });
 });

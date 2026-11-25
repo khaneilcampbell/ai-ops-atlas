@@ -1,6 +1,6 @@
 import type {Inst} from './models';
 import {BOH_FINISH} from './bohFinish';
-import {BOH_MODEL} from './businessHqPlan';
+import {BOH_HEIGHTS,BOH_MODEL} from './businessHqPlan';
 
 /**
  * Business Operations Center's waterfront additions (Khaneil, 2026-11-25 concept render; "keep tower, add around it"):
@@ -16,7 +16,7 @@ import {BOH_MODEL} from './businessHqPlan';
  * Model space as the build script and businessHqInteriorPlan: x east, y toward the back of the plot (map -z), heights
  * above the terrace top, origin at the Center's centre. The interior (businessHqInteriorPlan) reads the same constants.
  */
-const W=BOH_MODEL.westWing,U=BOH_MODEL.westWingUpper,STOREY=.7;
+const W=BOH_MODEL.westWing,U=BOH_MODEL.westWingUpper,STOREY=BOH_HEIGHTS.storey;
 export const WATERFRONT={
  storey:STOREY,
  /** Wave terraces: the face they stand on (y), its x span, the slab heights, and the wave of their depth. */
@@ -28,7 +28,7 @@ export const WATERFRONT={
  /** The top deck: the upper block's roof garden (build script zu: wall top, .12 stone, the lawn's .03). */
  deck:{x0:U.x0,x1:U.x1,y0:U.y0,y1:U.y1,h:U.h+.12+.03},
  /** Two slim round towers side by side at the deck's back: centre x, y, radius, storeys. A GLB jacaranda stands between them. */
- towers:[{x:-8.95,y:2.6,r:.72,storeys:7},{x:-5.6,y:2.6,r:.72,storeys:7}],
+ towers:[{x:-8.95,y:2.6,r:.72,storeys:BOH_HEIGHTS.roundTower},{x:-5.6,y:2.6,r:.72,storeys:BOH_HEIGHTS.roundTower}],
  balcony:.13,
  pool:{x0:-7.4,x1:-5.2,y0:-1.3,y1:-.5},
  canopy:{x0:-7.4,x1:-5.1,y0:.1,y1:1.4,h:.6},

@@ -2,6 +2,7 @@ import {BOH_FINISH} from "../map3d/bohFinish";
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 import {OFFICE_COLORS as O} from "./palette";
 import {WATERFRONT,terraceBreaks,terraceDepth} from "../map3d/bohWaterfront";
+import {BOH_TIERS} from "../map3d/businessHqPlan";
 
 /**
  * Business Operations HQ inside "Enter building" (Khaneil, 2026-11-24: "the interior does not match the exterior").
@@ -352,7 +353,7 @@ export function hqLevel(level:number):HqLevel{
   out.labels.push({name:"Budget & Forecasting",sub:"Budget vs actual and cash forecasts",p:[ix(-3.2),2.4,iz(1.0)]},{name:"Café terraces",sub:"On the wings' roofs",p:[ix(3.05),2.6,iz(-2.3)]});
   out.visitors.push([ix(-.8),iz(1.2)]);
  }else if(level===3){
-  title="Floors 3–9 · Governance & Compliance";atriumFront(out);                         // the tower's lower tier (7 storeys)
+  title=`Floors ${BOH_TIERS.lower[0]}–${BOH_TIERS.lower[1]} · Governance & Compliance`;atriumFront(out);                         // the tower's lower tier (BOH_HEIGHTS.lowerTier storeys)
   for(const r of aroundAtrium(SHAPE.tier1))slab(r);add(shell(SHAPE.tier1,["w","e"]));
   add(wall("e",SHAPE.tier1[1],SHAPE.tier1[2],SHAPE.tier1[3],[[SHAPE.skybridge[2],SHAPE.skybridge[3]]]));add(westWall(SHAPE.tier1[0],SHAPE.tier1[2],SHAPE.tier1[3],[[SHAPE.wingLink[2],SHAPE.wingLink[3]]]));   // doors to the skybridge (east) and the wing link (west)
   wingLink(SHAPE.tier1[0],out);
@@ -371,7 +372,7 @@ export function hqLevel(level:number):HqLevel{
   out.labels.push({name:"Governance & Compliance",sub:"Identity & Governance records",p:[0,2.4,iz(1.2)]},{name:"Planted terraces",sub:"On the podium roof",p:[ix(4.2),2.4,iz(.6)]},{name:"Wing link",sub:"Glazed walkway to the Investment Operations wing",p:[ix(-4.1),2.4,iz(.9)]});
   out.visitors.push([ix(1.0),iz(.2)]);
  }else if(level===4){
-  title="Floors 10–15 · Executive floor";                                                 // the upper tier and the set-back top floor
+  title=`Floors ${BOH_TIERS.upper[0]}–${BOH_TIERS.upper[1]} · Executive floor`;                                                 // the upper tier and the set-back top floor
   for(const r of aroundAtrium(SHAPE.tier2))slab(r);add(shell(SHAPE.tier2,["w"]));add(westWall(SHAPE.tier2[0],SHAPE.tier2[2],SHAPE.tier2[3],[[SHAPE.wingLink[2],SHAPE.wingLink[3]]]));
   wingLink(SHAPE.tier2[0],out);out.labels.push({name:"Wing link",sub:"Glazed walkway to the wing's upper floors",p:[ix(-3.7),2.4,iz(.9)]});
   cores(4,out);
@@ -385,7 +386,7 @@ export function hqLevel(level:number):HqLevel{
   out.labels.push({name:"Executive lounge",sub:"New rear wing, view over the bay",p:[0,2.4,iz(3.3)]});
   for(const s of [-1,1])for(const y of [-1.6,.2,1.6])planter(ix(s*3.38),iz(y),0,out,C.green,.4);
   out.labels.push({name:"Boardroom",sub:"Executive floor",p:[0,2.4,iz(1.3)]},{name:"Step terrace",sub:"Planted, round the upper tier",p:[ix(3.38),2.2,iz(.3)]});
-  out.labels.push({name:"Executive floor",sub:"Floors 10 to 15 share this plan",p:[ix(-2.2),2.4,iz(-1.9)]});
+  out.labels.push({name:"Executive floor",sub:`Floors ${BOH_TIERS.upper[0]} to ${BOH_TIERS.upper[1]} share this plan`,p:[ix(-2.2),2.4,iz(-1.9)]});
  }else{
   // The roof, as the exterior has it: the roof garden on the top floor's deck with the gold pergola and planters,
   // the dark green plant room, the rooflight over the atrium with the stone portal header in front of it, the

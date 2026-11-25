@@ -1,3 +1,4 @@
+import { BOH_HEIGHTS } from "../map3d/businessHqPlan";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { BOH_ENTRANCE, BOH_FLOORS, BOH_GROUND_FLOOR, BOH_MODEL } from "../map3d/businessHqPlan";
@@ -65,9 +66,11 @@ describe("getting between floors", () => {
 
 describe("the inside keeps step with the outside", () => {
   const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
-  const storeys = (re: RegExp) => Number(script.match(re)![1]);
   it("labels the tower floors with the storeys the exterior has", () => {
-    const lower = storeys(/T1 = PH \+ (\d+) \* F/), top = storeys(/TOP = PH \+ (\d+) \* F/);
+    // Nov 25: the heights are named in the script (LOWER_TIER, TOWER) and match the shared BOH_HEIGHTS.
+    const m = script.match(/LOWER_TIER, TOWER = (\d+), (\d+)/)!, lower = Number(m[1]), top = Number(m[2]);
+    expect(script).toMatch(/T1 = PH \+ LOWER_TIER \* F/); expect(script).toMatch(/TOP = PH \+ TOWER \* F/);
+    expect([lower, top]).toEqual([BOH_HEIGHTS.lowerTier, BOH_HEIGHTS.tower]);
     // Podium: three storeys (Lobby, 1, 2). Tower lower tier: floors 3 to 3+lower-1. Upper tier and top floor: the rest.
     expect(hqLevel(3).title).toContain(`Floors 3–${2 + lower}`);
     expect(hqLevel(4).title).toContain(`Floors ${3 + lower}–${2 + top}`);
