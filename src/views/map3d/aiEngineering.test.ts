@@ -10,8 +10,8 @@ import { BUILDING_NAMES, buildingDisplayName } from "../../modules/names";
 import { WORKSPACE, housedIn, onMapKey } from "../../modules/workspace";
 import { landmarkMatches } from "../../lib/financialSearch";
 import { landmarkWorkplace } from "../../catalog/workplaces";
-import { AIENG, AIENG_CLEARED_IDS, AIENG_KEY, AIENG_NAME, AIENG_LEVELS, AIENG_OFFICE_ID, aiEngBridgeLanding, aiEngFootprint, aiEngParts, presentAiEngineering } from "./aiEngineeringPlan";
-import { K, LEVEL, aiEngLevel } from "../office/aiEngineeringInteriorPlan";
+import { AIENG, AIENG_CLEARED_IDS, AIENG_KEY, AIENG_NAME, AIENG_LEVELS, AIENG_OFFICE_ID, ANNEX, CAMPUS_BUILDINGS, COURT, HALL, TUNNEL, aiEngBridgeLanding, aiEngCampusParts, aiEngFootprint, campusLevels, presentAiEngineering } from "./aiEngineeringPlan";
+import { K, LEVEL, aiEngLevel, campusCentre, campusLevel } from "../office/aiEngineeringInteriorPlan";
 import { STATION_OFFICE_ID, stationLevel } from "../office/stationInteriorPlan";
 
 const planned = presentBusinessHq(buildScene(layoutMap(catalog)));
@@ -19,9 +19,10 @@ const drawn = presentAiEngineering(planned);
 const ai = drawn.aiEngineering!, f = drawn.financial!, stop = planned.communityRail!.loop!.stops.find((s) => s.id === BUSINESS_STATION_KEY)!;
 const landing = aiEngBridgeLanding(ai);
 const station = businessStationParts(stop, TERRACE_H, planned.businessHq, landing.x);
-const parts = aiEngParts(ai, TERRACE_H), all = [...parts.solid, ...parts.panels, ...parts.glass, ...parts.lights];
-const [x0, x1, z0] = AIENG.tiers[0].r, pz1 = AIENG.plaza.r[3];
-const site = { x0: ai.x + x0, x1: ai.x + x1, z0: ai.z + z0, z1: ai.z + pz1 };
+const campus = aiEngCampusParts(ai, TERRACE_H), all = [campus.anchor, campus.annex, campus.hall, campus.shared].flatMap((q) => [...q.solid, ...q.panels, ...q.glass, ...q.lights]);
+// The campus site: the three buildings, the court and plaza, and the two tunnel portals beside them.
+const portalXs = TUNNEL.portals.map((g) => g.at[0]);
+const site = { x0: ai.x + Math.min(ANNEX.tiers[0].r[0], ...portalXs) - 0.5, x1: ai.x + Math.max(AIENG.tiers[0].r[1], ...portalXs) + 0.5, z0: ai.z + AIENG.tiers[0].r[2], z1: ai.z + AIENG.plaza.r[3] };
 
 describe("AI Engineering Center (Nov 25)", () => {
   it("stands on the four towers' block: only their map models go, the planned scene keeps them", () => {
@@ -54,7 +55,7 @@ describe("AI Engineering Center (Nov 25)", () => {
     expect(Math.abs(b.to[1] - landing.z)).toBeLessThan(0.02);                                  // at the landing's centre line
     expect(b.y).toBeCloseTo(AIENG.bridge.floor * AIENG.storey, 9);                             // Floor 2, the concourse floor
     expect(b.y).toBeCloseTo(BUSINESS_STATION.concourse.floor, 9);
-    expect(landing.z - BUSINESS_STATION.bridge.halfWidth).toBeGreaterThan(ai.z + z0 + 0.15);   // inside the podium's east face
+    expect(landing.z - BUSINESS_STATION.bridge.halfWidth).toBeGreaterThan(ai.z + AIENG.tiers[0].r[2] + 0.15);   // inside the podium's east face
     // On the land side: the whole bridge is clear of the track's envelope.
     const trackZ = stop.point[1];
     expect(Math.abs(b.from[1] - trackZ) - BUSINESS_STATION.bridge.halfWidth).toBeGreaterThan(STATION_CLEARANCE.trainHalfWidth + 0.5);
@@ -65,22 +66,26 @@ describe("AI Engineering Center (Nov 25)", () => {
   });
 
   it("is the same building inside: six levels, each on the exterior's footprint at its height, the bridge door where it lands", () => {
-    expect(AIENG_LEVELS.map((l) => l.name)).toEqual(["Public Lobby & Demo Gallery", "Collaboration Floors", "Engineering Studios", "Secure Compute Lab", "Executive Project Rooms", "Rooftop Garden"]);
-    for (const [i, L] of AIENG_LEVELS.entries()) {
-      const lv = aiEngLevel(i), slab = lv.solid[0];
-      expect(slab.s[0]).toBeCloseTo((L.r[1] - L.r[0]) * K, 6); expect(slab.s[2]).toBeCloseTo((L.r[3] - L.r[2]) * K, 6);
-      // The level's block exists outside at that height.
-      if (i < AIENG_LEVELS.length - 1) { const mid = (L.y0 + L.y1) / 2; expect(L.y1).toBeLessThanOrEqual(AIENG.tower.top + 1e-9); expect(mid).toBeGreaterThan(0); }
-      for (const g of lv.glass) expect(g.c).toBe(AIENG.colors.glass);
+    expect(AIENG_LEVELS.map((l) => l.name)).toEqual(["Tunnel Concourse", "Public Lobby & Demo Gallery", "Collaboration Floors", "Engineering Studios", "Secure Compute Lab", "Executive Project Rooms", "Rooftop Garden"]);
+    // Every campus building, every level: on the outline the exterior has at that height, in the exterior's glass.
+    for (const b of CAMPUS_BUILDINGS) for (const [i, L] of campusLevels(b.id).entries()) {
+      const lv = campusLevel(b.id, i), slab = lv.solid[0];
+      expect(slab.s[0], `${b.name} ${L.name}`).toBeCloseTo((L.r[1] - L.r[0]) * K, 6); expect(slab.s[2]).toBeCloseTo((L.r[3] - L.r[2]) * K, 6);
+      const [cx, cz] = campusCentre(b.id); expect(slab.p[0]).toBeCloseTo(((L.r[0] + L.r[1]) / 2 - cx) * K, 6); expect(slab.p[2]).toBeCloseTo(((L.r[2] + L.r[3]) / 2 - cz) * K, 6);
+      const top = b.id === "anchor" ? AIENG.tower.top : b.id === "annex" ? ANNEX.tiers[ANNEX.tiers.length - 1].top : HALL.top;
+      if (L.kind !== "roof" && L.kind !== "tunnel") expect(L.y1).toBeLessThanOrEqual(top + 1e-9);
+      if (L.kind === "roof") expect(L.y0).toBeCloseTo(top, 9);
+      if (L.kind !== "tunnel") for (const g of lv.glass) expect(g.c).toBe(AIENG.colors.glass);
     }
     // Floor 2: the station bridge door on the east glass, at the bridge's z, back to the station's concourse.
-    const l1 = aiEngLevel(1), door = l1.labels.find((b) => b.name === "Station bridge")!;
+    const l2 = aiEngLevel(2), door = l2.labels.find((b) => b.name === "Station bridge")!, [ax, az] = campusCentre("anchor");
+    expect(AIENG_LEVELS[2].y0).toBeCloseTo(AIENG.bridge.floor * AIENG.storey, 9);
     expect(door.goto).toBe(STATION_OFFICE_ID); expect(door.gotoFloor).toBe(1);
-    expect(door.p[2]).toBeCloseTo(AIENG.bridge.z * K, 6);
-    expect(l1.lights.some((l) => Math.abs(l.p[0] - AIENG.tiers[0].r[1] * K) < 0.1 && Math.abs(l.p[2] - AIENG.bridge.z * K) < 1e-6)).toBe(true);
-    // The station's concourse has the matching door, which comes here.
+    expect(door.p[2]).toBeCloseTo((AIENG.bridge.z - az) * K, 6);
+    expect(l2.lights.some((l) => Math.abs(l.p[0] - (AIENG.tiers[0].r[1] - ax) * K) < 0.1 && Math.abs(l.p[2] - (AIENG.bridge.z - az) * K) < 1e-6)).toBe(true);
+    // The station's concourse has the matching door, which comes here, to the floor the bridge arrives on.
     const c = stationLevel(1).labels.find((b) => b.name === "Bridge to AI Engineering Center")!;
-    expect(c.goto).toBe(AIENG_OFFICE_ID); expect(c.gotoFloor).toBe(1);
+    expect(c.goto).toBe(AIENG_OFFICE_ID); expect(c.gotoFloor).toBe(2);
     expect(LEVEL).toBeGreaterThan(0);
   });
 });
@@ -117,5 +122,28 @@ describe("the AI Engineering & Research Center's work moved to AI Engineering Ce
     expect(onMapKey("project:github-profile")).toBe(AIENG_KEY);
     // Merge Flow stays at its owner's desk in Atlas Command Center, as before.
     expect(landmarkWorkplace("github-merge-flow")).toBeUndefined();
+  });
+});
+
+describe("the campus's underground tunnel loop (Nov 25, Atlas AI Campus Expansion)", () => {
+  const inside = (r: readonly number[], x: number, z: number) => x > r[0] && x < r[1] && z > r[2] && z < r[3];
+  const pts = (a: readonly number[], b: readonly number[], n = 40) => Array.from({ length: n + 1 }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+  const loop = TUNNEL.loop.slice(1).flatMap((b, i) => pts(TUNNEL.loop[i], b));
+  it("is a closed loop that passes under all three buildings and joins the two portals", () => {
+    expect(TUNNEL.loop[0]).toEqual(TUNNEL.loop[TUNNEL.loop.length - 1]);
+    for (const r of [AIENG.tiers[0].r, ANNEX.tiers[0].r, HALL.r]) expect(loop.some(([x, z]) => inside(r, x, z))).toBe(true);
+    // Each portal's spur starts on the loop and ends outside every building, on open ground.
+    for (const g of TUNNEL.portals) {
+      expect(loop.some(([x, z]) => Math.hypot(x - g.from[0], z - g.from[1]) < 1e-9)).toBe(true);
+      for (const r of [AIENG.tiers[0].r, ANNEX.tiers[0].r, HALL.r]) expect(inside(r, g.at[0], g.at[1]), g.name).toBe(false);
+    }
+    // The light wells sit in the court, over the loop.
+    for (const [x, z] of TUNNEL.wells) { expect(inside(COURT, x, z)).toBe(true); expect(loop.some(([u, v]) => Math.hypot(u - x, v - z) < 0.05)).toBe(true); }
+    // The map shows it: two portals and two wells always, the loop itself as an x-ray (Inside toggle).
+    expect(campus.xray.length).toBe(TUNNEL.loop.length - 1 + TUNNEL.portals.length + TUNNEL.wells.length);
+  });
+  it("never goes near the train tracks: the whole loop and both spurs are well inside the land side", () => {
+    const rail = planned.communityRail!.loop!.route;
+    for (const [x, z] of [...loop, ...TUNNEL.portals.flatMap((g) => pts(g.from, g.at))]) expect(distanceToRoad([ai.x + x, ai.z + z], rail)).toBeGreaterThan(STATION_CLEARANCE.trainHalfWidth + 1.5);
   });
 });

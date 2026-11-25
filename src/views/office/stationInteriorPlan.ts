@@ -173,7 +173,7 @@ export function stationLevel(level:0|1):StationLevel{
   {name:"To platforms",sub:"Stairs and lift down to Platform A",p:[ix(-1.1),1.8,iz(2.4)]},
   ...signs.map(([name,sub,x,z]):Label=>({name:`Sign · ${name}`,sub,p:[ix(x),WALL-.3,iz(z)]})),
   {name:"Bridge to Business Operations Center",sub:"Walk through to its west wing, Floor 2 →",p:[ix(cc.x1+1.2),2.4,iz(b.z)],goto:CENTER_OFFICE_ID,gotoFloor:2},
-  {name:"Bridge to AI Engineering Center",sub:"← Walk through to its Collaboration Floors",p:[ix(cc.x0-1.2),2.4,iz(wb.z)],goto:AIENG_OFFICE_LITERAL,gotoFloor:1});
+  {name:"Bridge to AI Engineering Center",sub:"← Walk through to its Collaboration Floors",p:[ix(cc.x0-1.2),2.4,iz(wb.z)],goto:AIENG_OFFICE_LITERAL,gotoFloor:2});
  out.visitors.push([ix(-1.8),iz(3.4)],[ix(2.0),iz(4.0)]);
  return {level,title:"Concourse (L2) · Ticketing and waiting",...out};
 }

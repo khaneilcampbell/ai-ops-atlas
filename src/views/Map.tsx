@@ -71,7 +71,7 @@ import { AGENCY_OFFICE_ID } from "./office/agencyInteriorPlan";
 import { BOH_OFFICE_ID } from "./office/businessHqInteriorPlan";
 import { projectDisplayName } from "./map3d/businessHqPlan";
 import { STATION_OFFICE_ID } from "./office/stationInteriorPlan";
-import { AIENG_KEY, AIENG_NAME, AIENG_OFFICE_ID } from "./map3d/aiEngineeringPlan";
+import { AIENG_KEY, AIENG_NAME, campusOf } from "./map3d/aiEngineeringPlan";
 import { WORKSPACE } from "../modules/workspace";
 import { STADIUM_OFFICE_ID } from "./map3d/stadiumPlan";
 import { YACHT_OFFICE_ID } from "./map3d/yachtPlan";
@@ -1088,7 +1088,7 @@ export function MapView({active=true}:{active?:boolean}) {
     <div className={`map-wrap ${!office.projectId&&(selection || pickedLink) ? "inspecting" : ""}`}>
       {active && office.projectId && (
         <Suspense fallback={null}>
-          {office.projectId === "atlas-marketplace" ? <MallInterior light={light} /> : office.projectId === "atlas-galleria" ? <GalleriaInterior light={light} /> : office.projectId === AGENCY_OFFICE_ID ? <AgencyInterior light={light} key={office.projectId} /> : office.projectId === BOH_OFFICE_ID ? <BusinessHqInterior light={light} key={office.projectId} /> : office.projectId === STATION_OFFICE_ID ? <StationInterior light={light} key={office.projectId} /> : office.projectId === AIENG_OFFICE_ID ? <AiEngineeringInterior light={light} key={office.projectId} /> : office.projectId === STADIUM_OFFICE_ID ? <StadiumInterior light={light} key={office.projectId} /> : office.projectId === YACHT_OFFICE_ID ? <YachtInterior light={light} key={office.projectId} /> : office.projectId === GOLD_JET_OFFICE_ID ? <GoldJetInterior light={light} key={office.projectId} /> : office.projectId.startsWith("skyline-business:") ? <SkylineInterior maxFloor={interiorFloors(office.projectId)} light={light} key={office.projectId} building={office.projectId.slice(17)} /> : <OfficeLayer light={light} />}
+          {office.projectId === "atlas-marketplace" ? <MallInterior light={light} /> : office.projectId === "atlas-galleria" ? <GalleriaInterior light={light} /> : office.projectId === AGENCY_OFFICE_ID ? <AgencyInterior light={light} key={office.projectId} /> : office.projectId === BOH_OFFICE_ID ? <BusinessHqInterior light={light} key={office.projectId} /> : office.projectId === STATION_OFFICE_ID ? <StationInterior light={light} key={office.projectId} /> : campusOf(office.projectId) ? <AiEngineeringInterior light={light} officeId={office.projectId} key={office.projectId} /> : office.projectId === STADIUM_OFFICE_ID ? <StadiumInterior light={light} key={office.projectId} /> : office.projectId === YACHT_OFFICE_ID ? <YachtInterior light={light} key={office.projectId} /> : office.projectId === GOLD_JET_OFFICE_ID ? <GoldJetInterior light={light} key={office.projectId} /> : office.projectId.startsWith("skyline-business:") ? <SkylineInterior maxFloor={interiorFloors(office.projectId)} light={light} key={office.projectId} building={office.projectId.slice(17)} /> : <OfficeLayer light={light} />}
         </Suspense>
       )}
       <div className="map-col">

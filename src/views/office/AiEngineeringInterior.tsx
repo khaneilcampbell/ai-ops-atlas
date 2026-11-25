@@ -8,7 +8,7 @@ import {useReducedMotion} from "../../lib/motion";
 import {FramePacer} from "../map3d/pacer";
 import {night as cityNight} from "../map3d/materials";
 import type {LightMode} from "../map3d/living";
-import {AIENG_NAME,planAiEngineering} from "../map3d/aiEngineeringPlan";
+import {AIENG_NAME,AIENG_OFFICE_ID,CAMPUS_BUILDINGS,campusOf,planAiEngineering} from "../map3d/aiEngineeringPlan";
 import CityOutside from "./CityOutside";
 import FloorLabel from "./FloorLabel";
 import {Person,SeatedPerson} from "./InteriorPrimitives";
@@ -18,7 +18,7 @@ import {landmarkWorkplace} from "../../catalog/workplaces";
 import {AIENG_KEY} from "../map3d/aiEngineeringPlan";
 import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
 import {enterBuilding,leaveBuilding,takeArrivalFloor} from "./store";
-import {AIENG_INTERIOR_LEVELS,K,LEVEL,aiEngLevel,type Item} from "./aiEngineeringInteriorPlan";
+import {K,LEVEL,campusCentre,campusLevel,campusLevelIds,type Item} from "./aiEngineeringInteriorPlan";
 import "../../styles/skyline.css";
 
 /** Every box of a level in one instanced mesh, coloured per piece (as the station's and the Center's interiors). */
@@ -55,24 +55,25 @@ function Camera({all}:{all:boolean}){
  * Inside AI Engineering Center: its six levels as an open cutaway (aiEngineeringInteriorPlan.ts), the city
  * round it at matching scale, a floor picker and labels for each space. Figures are visitors.
  */
-export default function AiEngineeringInterior({light}:{light:LightMode}){
+export default function AiEngineeringInterior({light,officeId=AIENG_OFFICE_ID}:{light:LightMode;officeId?:string}){
+ const b=campusOf(officeId)??CAMPUS_BUILDINGS[0],name=b.name;
  const [floor,setFloor]=useState(()=>takeArrivalFloor()??-1);const [picked,setPicked]=useState<string|null>(null);
  const power=usePowerProfile(),visible=usePageVisible(),reduced=useReducedMotion(),isNight=light==="night",all=floor===-1;
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopPropagation();leaveBuilding(true);}};window.addEventListener("keydown",close,true);return()=>window.removeEventListener("keydown",close,true);},[]);
- const levels=useMemo(()=>AIENG_INTERIOR_LEVELS.map(aiEngLevel),[]);
+ const ids=useMemo(()=>campusLevelIds(b.id),[b.id]),levels=useMemo(()=>ids.map(i=>campusLevel(b.id,i)),[b.id,ids]);
  const {catalog}=useAtlas();
  // Nov 25: the agents who moved in from the AI Engineering & Research Center (workspace.yaml `agents` on its landmark)
  // sit at desks: the owning lead and the profile manager in the Engineering Studios, the scouts and checkers on the
  // Secure Compute Lab's operations bench, then any free desk.
  const seated=useMemo(()=>{
-  const here=catalog.agents.filter(a=>a.status!=="retired"&&landmarkWorkplace(a.id)?.key===AIENG_KEY),taken=new Set<string>();
-  return here.map((a,i)=>{const want=/lead|profile/.test(a.id)?2:3,pool=levels.flatMap(l=>l.seats).filter(s=>!taken.has(`${s.level}:${s.x}:${s.z}`));
+  const here=b.id==='anchor'?catalog.agents.filter(a=>a.status!=="retired"&&landmarkWorkplace(a.id)?.key===AIENG_KEY):[],taken=new Set<string>();
+  return here.map((a,i)=>{const want=levels.findIndex(l=>l.kind===(/lead|profile/.test(a.id)?'studios':'lab')),pool=levels.flatMap(l=>l.seats).filter(s=>!taken.has(`${s.level}:${s.x}:${s.z}`));
    const seat=pool.find(s=>s.level===want)??pool[0];if(!seat)return null;taken.add(`${seat.level}:${seat.x}:${seat.z}`);return {agent:a,seat,color:["#806c9e","#496e84","#b58b49","#5a8067","#8a5a4a"][i%5],ai:isAiAgent(a)};}).filter((x):x is NonNullable<typeof x>=>!!x);
  },[catalog.agents,levels]);
  const shown=all?levels:[levels[floor]];
  const title=all?"All floors · Open cutaway":`${levels[floor].name} · ${levels[floor].floors}`;
- return <section className={`skyline-interior ${isNight?"night":"day"}`} aria-label={`${AIENG_NAME} interior`}>
+ return <section className={`skyline-interior ${isNight?"night":"day"}`} aria-label={`${name} interior`}>
   <Canvas style={{position:"absolute",inset:0,zIndex:0}} frameloop={visible?"demand":"never"} dpr={[1,power.maxDpr]} shadows="percentage" camera={{position:EYES.all,fov:40}}>
    <FramePacer profile={power} running={!reduced}/>
    <color attach="background" args={[isNight?"#101b2c":"#dbe2d8"]}/>
@@ -80,19 +81,19 @@ export default function AiEngineeringInterior({light}:{light:LightMode}){
    <hemisphereLight args={[isNight?"#91abdc":"#eef6ff",isNight?"#303e35":"#8c7e64",isNight?.45:1.25]}/>
    <directionalLight color={isNight?"#99b8ed":"#fff4da"} position={[14,30,18]} intensity={isNight?.35:1.9} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-26} shadow-camera-right={26} shadow-camera-top={26} shadow-camera-bottom={-26}/>
    <Camera all={all}/>
-   <CityOutside allFloors={all} building={AIENG_NAME} span={26} clearSpan={34} elevation={all?0:floor*LEVEL}
-    anchorAt={s=>{const p=planAiEngineering(s);return p&&{x:p.x,z:p.z};}} scaleOverride={()=>K}/>
+   <CityOutside allFloors={all} building={name} span={26} clearSpan={34} elevation={all?0:floor*LEVEL}
+    anchorAt={s=>{const p=planAiEngineering(s),[cx,cz]=campusCentre(b.id);return p&&{x:p.x+cx,z:p.z+cz};}} scaleOverride={()=>K}/>
    {shown.map(l=><group key={l.level} position={[0,all?l.level*LEVEL:0,0]}>
     <pointLight position={[0,2.9,0]} color="#ffe2a4" intensity={isNight?30:5} distance={20} decay={2}/>
     <Boxes items={l.solid}/><Boxes items={l.glass} glass/><Boxes items={l.lights} glow night={isNight}/><Plants plants={l.plants}/>
-    <FloorLabel level={l.level} width={10.4*K} depth={8.8*K} name={l.name}/>
+    <FloorLabel level={l.level} width={(l.kind==='tunnel'?10.4:6)*K} depth={(l.kind==='tunnel'?8.8:5)*K} name={l.name}/>
     {l.visitors.map(([x,z],i)=><Person key={i} x={x} z={z} color="#5e796a"/>)}
     {seated.filter(s=>s.seat.level===l.level).map(s=><group key={s.agent.id} onClick={e=>{e.stopPropagation();setPicked(`${s.agent.name} · ${s.seat.room}, ${l.name}`);}}><SeatedPerson x={s.seat.x} z={s.seat.z} color={s.color}/></group>)}
     {!all&&l.labels.map(b=><Html key={b.name} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>b.goto?enterBuilding(b.goto,false,b.gotoFloor):setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
    </group>)}
   </Canvas>
-  <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${AIENG_NAME} and return to city`}>← Exit building</button><div><small>{AIENG_NAME.toUpperCase()} · AI ENGINEERING · PLANNED</small><h2>{title}</h2></div></header>
-  <nav className="skyline-floor-picker" aria-label={`Choose ${AIENG_NAME} floor`}><strong>Floor navigation</strong>{[-1,...[...AIENG_INTERIOR_LEVELS].reverse()].map(n=><button key={n} aria-pressed={floor===n} onClick={()=>{setFloor(n);setPicked(null);}}>{n===-1?"All floors":levels[n].name}</button>)}</nav>
-  <aside className="skyline-interior-note">{picked??(all?`Public lobby and demo gallery, collaboration floors, engineering studios, the secure compute lab, executive rooms and the roof garden · ${lookHint()}`:`${levels[floor].labels.map(b=>b.name).join(" · ")} · Select a space`)}<span>Visual simulation · Figures are visitors · No live service is connected</span></aside>
+  <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${name} and return to city`}>← Exit building</button><div><small>{name.toUpperCase()} · {b.id==='anchor'?"AI ENGINEERING":`PART OF ${AIENG_NAME.toUpperCase()}`} · PLANNED</small><h2>{title}</h2></div></header>
+  <nav className="skyline-floor-picker" aria-label={`Choose ${name} floor`}><strong>Floor navigation</strong>{[-1,...[...ids].reverse()].map(n=><button key={n} aria-pressed={floor===n} onClick={()=>{setFloor(n);setPicked(null);}}>{n===-1?"All floors":levels[n].name}</button>)}</nav>
+  <aside className="skyline-interior-note">{picked??(all?`${levels.map(l=>l.name).join(", ")}, and the tunnel loop to the rest of the campus · ${lookHint()}`:`${levels[floor].labels.map(b=>b.name).join(" · ")} · Select a space`)}<span>Visual simulation · Figures are visitors · No live service is connected</span></aside>
  </section>;
 }
