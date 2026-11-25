@@ -16,6 +16,8 @@ export const OPERATIONS_DISTRICTS = new Set(["intelligence-hub", "ai-ops-atlas",
 const GROUP_GAP = 4.5;
 /** Security Operations Center sits this far south of Business Operations HQ's front, so its plaza road meets the street grid. */
 const SOC_LAKE_STEP = 2.5;
+/** Nov 25: the Security & Infrastructure Center is back on its reserve parcel in the south, freeing the lake parcel by the campus. */
+const SOC_BACK_SOUTH = true;
 /** Grid units per lot in the area for repositories without a manifest. */
 const STRAY_STEP = 3;
 
@@ -533,6 +535,16 @@ export function layoutMap(catalog: Catalog, uncataloged: string[] = [], groupBy:
       // It stays inside the city's west edge, so the airport and everything planned off that edge keep their place.
       const west = Math.max(soc.ox - g2, Math.min(...meadows.map(m => m.ox)));
       meadows.push({ ox: west, oy: business.oy - g2, w: business.ox - g2 - west, h: soc.oy + soc.size + GAP - business.oy });
+      // Nov 25 (Khaneil, "move these buildings to make space for the design", for the AI Engineering Center campus): the
+      // Security & Infrastructure Center goes back to its own reserve parcel on the island's south side, with its
+      // agents, records and streets. The lake parcel it leaves keeps its ground and streets as a free reserve lot.
+      if (SOC_BACK_SOUTH) {
+        const reserveLot = cleared.find(d => d.project.id === reserve)!, rect = rects.find(r => r.id === reserve)!;
+        const back = { x: reserveLot.ox - soc.ox, y: reserveLot.oy - soc.oy }, lake = { ox: soc.ox, oy: soc.oy, hq: { ...soc.hq } };
+        move(soc, back.x, back.y);
+        reserveLot.ox = lake.ox; reserveLot.oy = lake.oy; reserveLot.hq = lake.hq;
+        Object.assign(rect, { x: lake.ox, y: lake.oy });
+      }
     }
   }
 

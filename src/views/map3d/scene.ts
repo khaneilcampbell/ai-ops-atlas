@@ -298,7 +298,8 @@ export function districtGrove(d: { ox: number; oy: number; size: number; project
  * parcel south, and from the SOC's west edge to Business Operations HQ's own land, minus ground that is already land.
  */
 export function socLakeFill(terraces: Terrace[], land: Rect[]): Rect[] {
-  const soc = terraces.find(t => t.id === "soc-lab"), hq = terraces.find(t => t.id === "benjaire-site");
+  // The lake parcel: since Nov 25 a free reserve lot (the Security & Infrastructure Center is back in the south).
+  const soc = terraces.find(t => t.id === "park:cleared:street-reserve:soc-lab") ?? terraces.find(t => t.id === "soc-lab"), hq = terraces.find(t => t.id === "benjaire-site");
   if (!soc || !hq) return [];
   const x0 = soc.x, x1 = Math.max(...land.filter(r => r.w > 2 && r.x > soc.x + soc.w - 1e-6 && r.x <= hq.x && r.z < hq.z + hq.d && r.z + r.d > hq.z).map(r => r.x), soc.x + soc.w);
   const top = Math.min(hq.z, soc.z), north = land.filter(r => r.z + r.d <= top + 1e-6 && r.x <= x0 + 1e-6 && r.x + r.w >= x1 - 1e-6).map(r => r.z + r.d);
