@@ -127,6 +127,11 @@ buildings:
   # building"). Their earlier names stay in former_names for search.
   # Nov 25 (Khaneil: "upgrade ... into the connected Business District Rail Station"): two-level station with an
   # enclosed bridge to Business Operations Center (businessStationPlan.ts).
+  # Nov 25 (Khaneil: concept board): Atlas AI Engineering Center on the four-tower block west of the station
+  # (aiEngineeringPlan.ts). The four towers keep their own entries and records; their map models are gone.
+  "service:ai-engineering-center":
+    display_name: Atlas AI Engineering Center
+    organization: Benjaire
   "service:financial-station":
     display_name: Business District Rail Station
     organization: Filler building

@@ -16,6 +16,7 @@ import { COMMONS_KEY, COMMONS_NAME } from "../views/map3d/commonsPlan";
 import { PLAZA_KEY, PLAZA_NAME } from "../views/map3d/plazaPlan";
 import { CAFE_KEY, CAFE_NAME } from "../views/map3d/cafePlan";
 import { DEALERSHIP_KEY } from "../views/map3d/dealershipPlan";
+import { AIENG_KEY, AIENG_NAME, CLEARED_FOR_AIENG, presentAiEngineering } from "../views/map3d/aiEngineeringPlan";
 import { BOH_GROUNDS, BOH_KEY, BOH_NAME, CLEARED_FOR_BOH, SUPPLIER_HUB_KEY, SUPPLIER_HUB_NAME, presentBusinessHq } from "../views/map3d/businessHqPlan";
 import { planDistrictLife } from "../views/map3d/districtLifePlan";
 import { planDistrictWalkers } from "../views/map3d/districtWalkers";
@@ -204,6 +205,12 @@ function buildingsOf(catalog: Catalog, layout: Layout, scene: Scene3D): Inventor
     const fin = FINANCIAL_BUILDINGS.find((b) => financialKey(b.id) === id), host = hostOf(id);
     add({ id, name: fin?.name ?? "Vantor Motors", kind: fin ? "Financial District building" : "Landmark", area: `Inside ${plain(buildingDisplayName(host ?? BOH_KEY, BOH_NAME))}`, status: "Off the map", project: "", source: "src/views/map3d/businessHqPlan.ts CLEARED_FOR_BOH" });
   }
+  // Nov 25: Atlas AI Engineering Center, and the four Financial District towers whose block it took (map models only).
+  {const ai = presentAiEngineering(scene);
+   if (ai.aiEngineering) {
+    add({ id: AIENG_KEY, name: AIENG_NAME, kind: "Landmark", area: "Financial District", status: PLANNED, project: "", source: "src/views/map3d/aiEngineeringPlan.ts" });
+    for (const id of CLEARED_FOR_AIENG) { const i = out.findIndex((b) => b.id === id); if (i >= 0) out[i] = { ...out[i], area: `Block of ${AIENG_NAME}`, status: "Off the map" }; }
+   }}
   // Removed buildings: their lots stay so nothing else moves (src/views/mapLayout.ts).
   for (const id of OFF_MAP_PROJECTS) {
     const p = catalog.projects.find((x) => x.id === id);

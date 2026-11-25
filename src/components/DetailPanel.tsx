@@ -5,7 +5,8 @@ import { RoutinePanel } from "../views/agents/RoutinePanel";
 import { BuildingInside } from "./BuildingInside";
 import { BOH_OFFICE_ID } from "../views/office/businessHqInteriorPlan";
 import { STATION_OFFICE_ID } from "../views/office/stationInteriorPlan";
-import { BUSINESS_STATION_KEY } from "../views/map3d/businessStationPlan";
+import { BUSINESS_STATION_KEY, BUSINESS_STATION_NAME } from "../views/map3d/businessStationPlan";
+import { AIENG_ID, AIENG_KEY, AIENG_LEVELS, AIENG_NAME, AIENG_OFFICE_ID } from "../views/map3d/aiEngineeringPlan";
 import { AutomationPlazaPanel } from "./AutomationPlazaPanel";
 import { CommunityCafePanel } from "./CommunityCafePanel";
 import { CAFE_KEY, CAFE_NAME } from "../views/map3d/cafePlan";
@@ -193,6 +194,7 @@ function ServiceDetail({id}:{id:string}) {
   </>;
   if(id === BOH_ID) return <BusinessHqDetail/>;
   if(id === SUPPLIER_HUB_ID) return <SupplierHubDetail/>;
+  if(id === AIENG_ID) return <AiEngineeringDetail/>;
   if(id === GALLERIA_ID) return <>
     <Head eyebrow={`Shopping mall · Behind ${marketplaceName()}`} title={GALLERIA_NAME} building={GALLERIA_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={GALLERIA_ID}/></Head>
     <div className="panel-body selectable"><p>A three-storey shopping mall over a basement car park. Two curved wings meet at a V-shaped entrance with a fountain forecourt, and a rounded supermarket fills the far side. The floors step in and out under wavy white fins, with rope lights and planted terraces, round a central atrium with a steel funnel column under a polycarbonate canopy.</p>
@@ -318,6 +320,17 @@ function BusinessHqDetail() {
       <HousedBuildings host={BOH_KEY}/>
       <dl className="kv"><dt>Repository / workflow</dt><dd>{live?`Reads ${live.connectors.join(", ")}`:"Not connected"}</dd><dt>Model</dt><dd>Built in Blender (assets/business-operations-hq)</dd></dl>
     </div></>;
+}
+
+/** Atlas AI Engineering Center (Nov 25): a planned visual building west of the station, with its own interior. */
+function AiEngineeringDetail() {
+  const { select } = useAtlas();
+  return <><Head eyebrow="AI engineering · Beside Business District Rail Station" title={AIENG_NAME} building={AIENG_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={AIENG_OFFICE_ID}/></Head>
+    <div className="panel-body selectable"><p>A stepped podium of planted glass terraces with ivory slab edges and bronze fins round a tall central glass tower in an ivory frame. A double-height public atrium with a swirl light sculpture faces the entrance plaza on the district's walk, a rooftop garden with a pergola crowns the tower, and an enclosed skybridge joins it to the rail station's concourse.</p>
+      <section><div className="section-title">Floors</div><ul>{AIENG_LEVELS.map(l=><li key={l.name}><strong>{l.name}</strong> · {l.floors}</li>)}</ul></section>
+      <section><div className="section-title">Connections</div><button className="text-btn" onClick={()=>select(selectionOf(BUSINESS_STATION_KEY))}>Skybridge to {BUSINESS_STATION_NAME} →</button></section>
+      <section><div className="section-title">On this block before</div><p className="muted small">It stands where four Financial District towers stood. Only their map models are gone: their records, modules and agents are unchanged.</p></section>
+      <dl className="kv"><dt>Assigned workers</dt><dd>None yet</dd><dt>Repository / workflow</dt><dd>Not connected</dd></dl></div></>;
 }
 
 /** The HQ's Vendor & Supplier Hub annex: its own click target, grouped with the HQ. */
