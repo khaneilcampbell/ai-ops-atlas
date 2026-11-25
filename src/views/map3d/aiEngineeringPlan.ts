@@ -5,7 +5,7 @@ import {BOH_FINISH} from './bohFinish';
 import {BUSINESS_STATION} from './businessStationPlan';
 
 /**
- * Atlas AI Engineering Center (Khaneil, 2026-11-25, concept board "ai-engineering-center-board"): on the Financial
+ * AI Engineering Center (Khaneil, 2026-11-25, concept board "ai-engineering-center-board"): on the Financial
  * District's original four-tower block, west of Business District Rail Station and Financial Park. A stepped podium
  * of planted terrace tiers in green-gray glass with ivory slab edges and bronze fins, a central tall glass volume in
  * an ivory frame, a double-height glazed public atrium facing the entrance plaza on the district's north walk (a warm
@@ -21,8 +21,10 @@ import {BUSINESS_STATION} from './businessStationPlan';
  */
 export const AIENG_KEY='service:ai-engineering-center';
 export const AIENG_ID='ai-engineering-center';
-export const AIENG_NAME='Atlas AI Engineering Center';
-export const AIENG_OFFICE_ID=`skyline-business:${AIENG_NAME}`;
+/** Khaneil, Nov 25: "AI Engineering Center", no "Atlas" (Atlas AI Engineering Center is a former name). */
+export const AIENG_NAME='AI Engineering Center';
+/** The interior's id: stable, not built from the display name. */
+export const AIENG_OFFICE_ID='skyline-business:ai-engineering-center';
 /** The four Financial District towers whose block this is (Merrow Credit Union, Corvane Capital, Ravelle Advisors, Camton Hotel). */
 export const AIENG_CLEARED_IDS=['insurance','business-finance','financial-planning','harbor-residence'] as const;
 export const CLEARED_FOR_AIENG:readonly string[]=AIENG_CLEARED_IDS.map(id=>financialKey(id));

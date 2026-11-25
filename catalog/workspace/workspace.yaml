@@ -64,6 +64,15 @@ landmarks:
     module: data-intelligence-center
     project: ai-ops-atlas
     agents: [dataset-census, atlas-data-inventory, agent-self-reports]
+  # Nov 25 (Khaneil: "move AI Engineering & Research Center all files data repos modules agents to the new Atlas AI
+  # Engineering Center building"): the Development & Repository Hub module, the github-profile project's repository
+  # work and its agents, who now work at desks inside it (Engineering Studios and Secure Compute Lab).
+  "service:ai-engineering-center":
+    map_name: AI Engineering Center
+    module: development-repository-hub
+    project: github-profile
+    # Merge Flow stays listed at its owner's desk (atlas-production-coordinator, Atlas Command Center).
+    agents: [github-opportunity-scout, github-design-consistency, github-profile-manager, development-hub-lead]
   "service:financial:business-finance":
     map_name: Corvane Capital
     module: finance-analytics-tower
@@ -83,9 +92,11 @@ landmarks:
 # stays on the map but houses no module; its module shows in the core building's panel, so a core
 # building can hold several. Agents and records are unchanged. Remove a line to give the module back.
 merged:
-  # AI Engineering & Research Center (Development Hub): knowledge and model intelligence
-  "service:financial:financial-planning": "project:github-profile"
-  "service:airport-building:cargo": "project:github-profile"
+  # AI Engineering Center (Nov 25, from the AI Engineering & Research Center): knowledge, model intelligence,
+  # and the former center itself, now a filler building grouped with it.
+  "service:financial:financial-planning": "service:ai-engineering-center"
+  "service:airport-building:cargo": "service:ai-engineering-center"
+  "project:github-profile": "service:ai-engineering-center"
   # Business Operations HQ (its own building in the Financial District corner since Nov 24): the Financial District
   # towers and the former Benjaire HQ tower
   "service:financial-district": "service:business-operations-hq"

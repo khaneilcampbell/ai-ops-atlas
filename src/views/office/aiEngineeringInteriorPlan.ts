@@ -2,7 +2,7 @@ import {AIENG,AIENG_LEVELS} from "../map3d/aiEngineeringPlan";
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 
 /**
- * Inside Atlas AI Engineering Center (Khaneil, 2026-11-25): the board's six levels, one per entry of AIENG_LEVELS,
+ * Inside AI Engineering Center (Khaneil, 2026-11-25): the board's six levels, one per entry of AIENG_LEVELS,
  * each drawn to the footprint the exterior has at that height (the podium, the set-back tiers, the glass tower), in
  * the same glass, ivory slabs, bronze fins and mullions. Floor 2's east glass has the skybridge door to Business
  * District Rail Station, where the map's bridge lands (AIENG.bridge). A drift test ties it all to the exterior.
@@ -13,7 +13,9 @@ export const K=2.4,LEVEL=4,WALL=3.2;
 export const ix=(x:number)=>x*K,iz=(z:number)=>z*K;
 export type Item={p:[number,number,number];s:[number,number,number];c:string;r?:number};
 export type Label={name:string;sub:string;p:[number,number,number];goto?:string;gotoFloor?:number};
-export interface AiEngLevel{level:number;name:string;floors:string;solid:Item[];glass:Item[];lights:Item[];plants:{x:number;z:number;y:number;r:number;c:string}[];labels:Label[];visitors:[number,number][]}
+/** A desk's chair an agent can sit at: interior x, z, the level and the room. */
+export type Seat={x:number;z:number;level:number;room:string};
+export interface AiEngLevel{level:number;name:string;floors:string;seats:Seat[];solid:Item[];glass:Item[];lights:Item[];plants:{x:number;z:number;y:number;r:number;c:string}[];labels:Label[];visitors:[number,number][]}
 type R=readonly [number,number,number,number];
 const C=AIENG.colors,O={oak:"#b98a5a",dark:"#2c3330",screen:"#1d3b46",chair:"#6b7b74",rug:"#3f6e5a",rack:"#26302e",white:"#f2efe8"};
 const over=([x0,x1,z0,z1]:R,y0:number,y1:number,c:string,inset=0):Item=>({p:[ix((x0+x1)/2),(y0+y1)/2,iz((z0+z1)/2)],s:[(x1-x0)*K-2*inset,y1-y0,(z1-z0)*K-2*inset],c});
@@ -31,11 +33,11 @@ function shell([x0,x1,z0,z1]:R,out:AiEngLevel,open:{e?:[number,number][];s?:[num
  // A slim ivory head along the glass (no ceiling, so each level can be seen from above, as the other interiors).
  for(const [a0,a1,b0,b1] of [[x0,x1,z0-.02,z0+.02],[x0,x1,z1-.02,z1+.02],[x0-.02,x0+.02,z0,z1],[x1-.02,x1+.02,z0,z1]] as R[])out.solid.push(over([a0,a1,b0,b1],WALL-.12,WALL,C.slab));
 }
-function desks(r:R,out:AiEngLevel,rows=2,step=.75){const [x0,x1,z0,z1]=r;
- for(let i=0;i<rows;i++){const z=z0+(z1-z0)*(i+1)/(rows+1);for(let x=x0+.6;x<x1-.5;x+=step){out.solid.push(at(ix(x),.75,iz(z),1.2,.06,.7,O.oak),at(ix(x),.37,iz(z),.08,.74,.6,O.dark),at(ix(x),1.1,iz(z)-.2,.6,.38,.04,O.screen),at(ix(x),.45,iz(z)+.55,.45,.9,.45,O.chair));}}}
+function desks(r:R,out:AiEngLevel,rows=2,step=.75,room=out.name){const [x0,x1,z0,z1]=r;
+ for(let i=0;i<rows;i++){const z=z0+(z1-z0)*(i+1)/(rows+1);for(let x=x0+.6;x<x1-.5;x+=step){out.solid.push(at(ix(x),.75,iz(z),1.2,.06,.7,O.oak),at(ix(x),.37,iz(z),.08,.74,.6,O.dark),at(ix(x),1.1,iz(z)-.2,.6,.38,.04,O.screen),at(ix(x),.45,iz(z)+.55,.45,.9,.45,O.chair));out.seats.push({x:ix(x),z:iz(z)+.55,level:out.level,room});}}}
 
 export function aiEngLevel(level:number):AiEngLevel{
- const L=AIENG_LEVELS[level],r=L.r,out:AiEngLevel={level,name:L.name,floors:L.floors,solid:[],glass:[],lights:[],plants:[],labels:[],visitors:[]};
+ const L=AIENG_LEVELS[level],r=L.r,out:AiEngLevel={level,name:L.name,floors:L.floors,seats:[],solid:[],glass:[],lights:[],plants:[],labels:[],visitors:[]};
  out.solid.push(over(r,-.3,0,C.slab),over(r,0,.02,level===0?C.stone:"#e9e1cf",.05));
  const a=AIENG.atrium,tz1=AIENG.tiers[0].r[3];
  if(level===0){
@@ -69,7 +71,9 @@ export function aiEngLevel(level:number):AiEngLevel{
  }else if(level===3){
   // Secure compute lab: rows of server racks with lit status strips, behind a secure door.
   shell(r,out);
-  for(const x of [-1.2,-.4,.4,1.2])for(let z=-1.2;z<=1.21;z+=.6){out.solid.push(at(ix(x),1.2,iz(z),.9,2.4,1.1,O.rack));out.lights.push(at(ix(x)+.46,1.4,iz(z),.02,1.6,.8,"#7fd4c8"));}
+  for(const x of [-1.2,-.4,.4])for(let z=-1.2;z<=1.21;z+=.6){out.solid.push(at(ix(x),1.2,iz(z),.9,2.4,1.1,O.rack));out.lights.push(at(ix(x)+.46,1.4,iz(z),.02,1.6,.8,"#7fd4c8"));}
+  // A monitoring bench along the east glass, where the lab's engineers sit.
+  desks([.8,1.75,-1.4,1.4],out,2,.9,"Compute operations");
   out.labels.push({name:"Secure compute lab",sub:"Server racks · secure access",p:[0,2.9,iz(-1.4)]});
  }else if(level===4){
   shell(r,out);

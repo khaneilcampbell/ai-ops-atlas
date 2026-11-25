@@ -11,7 +11,11 @@ import type {LightMode} from "../map3d/living";
 import {AIENG_NAME,planAiEngineering} from "../map3d/aiEngineeringPlan";
 import CityOutside from "./CityOutside";
 import FloorLabel from "./FloorLabel";
-import {Person} from "./InteriorPrimitives";
+import {Person,SeatedPerson} from "./InteriorPrimitives";
+import {useAtlas} from "../../state";
+import {isAiAgent} from "../../catalog/roles";
+import {landmarkWorkplace} from "../../catalog/workplaces";
+import {AIENG_KEY} from "../map3d/aiEngineeringPlan";
 import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
 import {enterBuilding,leaveBuilding,takeArrivalFloor} from "./store";
 import {AIENG_INTERIOR_LEVELS,K,LEVEL,aiEngLevel,type Item} from "./aiEngineeringInteriorPlan";
@@ -48,7 +52,7 @@ function Camera({all}:{all:boolean}){
 }
 
 /**
- * Inside Atlas AI Engineering Center: its six levels as an open cutaway (aiEngineeringInteriorPlan.ts), the city
+ * Inside AI Engineering Center: its six levels as an open cutaway (aiEngineeringInteriorPlan.ts), the city
  * round it at matching scale, a floor picker and labels for each space. Figures are visitors.
  */
 export default function AiEngineeringInterior({light}:{light:LightMode}){
@@ -57,6 +61,15 @@ export default function AiEngineeringInterior({light}:{light:LightMode}){
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopPropagation();leaveBuilding(true);}};window.addEventListener("keydown",close,true);return()=>window.removeEventListener("keydown",close,true);},[]);
  const levels=useMemo(()=>AIENG_INTERIOR_LEVELS.map(aiEngLevel),[]);
+ const {catalog}=useAtlas();
+ // Nov 25: the agents who moved in from the AI Engineering & Research Center (workspace.yaml `agents` on its landmark)
+ // sit at desks: the owning lead and the profile manager in the Engineering Studios, the scouts and checkers on the
+ // Secure Compute Lab's operations bench, then any free desk.
+ const seated=useMemo(()=>{
+  const here=catalog.agents.filter(a=>a.status!=="retired"&&landmarkWorkplace(a.id)?.key===AIENG_KEY),taken=new Set<string>();
+  return here.map((a,i)=>{const want=/lead|profile/.test(a.id)?2:3,pool=levels.flatMap(l=>l.seats).filter(s=>!taken.has(`${s.level}:${s.x}:${s.z}`));
+   const seat=pool.find(s=>s.level===want)??pool[0];if(!seat)return null;taken.add(`${seat.level}:${seat.x}:${seat.z}`);return {agent:a,seat,color:["#806c9e","#496e84","#b58b49","#5a8067","#8a5a4a"][i%5],ai:isAiAgent(a)};}).filter((x):x is NonNullable<typeof x>=>!!x);
+ },[catalog.agents,levels]);
  const shown=all?levels:[levels[floor]];
  const title=all?"All floors · Open cutaway":`${levels[floor].name} · ${levels[floor].floors}`;
  return <section className={`skyline-interior ${isNight?"night":"day"}`} aria-label={`${AIENG_NAME} interior`}>
@@ -74,6 +87,7 @@ export default function AiEngineeringInterior({light}:{light:LightMode}){
     <Boxes items={l.solid}/><Boxes items={l.glass} glass/><Boxes items={l.lights} glow night={isNight}/><Plants plants={l.plants}/>
     <FloorLabel level={l.level} width={10.4*K} depth={8.8*K} name={l.name}/>
     {l.visitors.map(([x,z],i)=><Person key={i} x={x} z={z} color="#5e796a"/>)}
+    {seated.filter(s=>s.seat.level===l.level).map(s=><group key={s.agent.id} onClick={e=>{e.stopPropagation();setPicked(`${s.agent.name} · ${s.seat.room}, ${l.name}`);}}><SeatedPerson x={s.seat.x} z={s.seat.z} color={s.color}/></group>)}
     {!all&&l.labels.map(b=><Html key={b.name} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>b.goto?enterBuilding(b.goto,false,b.gotoFloor):setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
    </group>)}
   </Canvas>

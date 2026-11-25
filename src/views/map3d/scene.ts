@@ -208,7 +208,7 @@ export interface Scene3D {
   galleria?:GalleriaPlan;
   /** Business Operations HQ and its Vendor & Supplier Hub annex, added to the drawn scene only (businessHqPlan.ts). */
   businessHq?:BusinessHqPlan;
-  /** Atlas AI Engineering Center (aiEngineeringPlan.ts presentAiEngineering), on the drawn scene only. */
+  /** AI Engineering Center (aiEngineeringPlan.ts presentAiEngineering), on the drawn scene only. */
   aiEngineering?:{x:number;z:number};
   /**
    * Canva's freight route to the airport. Not built since Khaneil's 2026-11-07 road review: the Commerce

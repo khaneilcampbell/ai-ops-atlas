@@ -6,7 +6,11 @@ import { presentBusinessHq } from "./businessHqPlan";
 import { distanceToRoad } from "./highway";
 import { financialDimensions } from "./financialArchitecture";
 import { BUSINESS_STATION, BUSINESS_STATION_KEY, STATION_CLEARANCE, businessStationParts } from "./businessStationPlan";
-import { AIENG, AIENG_CLEARED_IDS, AIENG_LEVELS, AIENG_OFFICE_ID, aiEngBridgeLanding, aiEngFootprint, aiEngParts, presentAiEngineering } from "./aiEngineeringPlan";
+import { BUILDING_NAMES, buildingDisplayName } from "../../modules/names";
+import { WORKSPACE, housedIn, onMapKey } from "../../modules/workspace";
+import { landmarkMatches } from "../../lib/financialSearch";
+import { landmarkWorkplace } from "../../catalog/workplaces";
+import { AIENG, AIENG_CLEARED_IDS, AIENG_KEY, AIENG_NAME, AIENG_LEVELS, AIENG_OFFICE_ID, aiEngBridgeLanding, aiEngFootprint, aiEngParts, presentAiEngineering } from "./aiEngineeringPlan";
 import { K, LEVEL, aiEngLevel } from "../office/aiEngineeringInteriorPlan";
 import { STATION_OFFICE_ID, stationLevel } from "../office/stationInteriorPlan";
 
@@ -19,7 +23,7 @@ const parts = aiEngParts(ai, TERRACE_H), all = [...parts.solid, ...parts.panels,
 const [x0, x1, z0] = AIENG.tiers[0].r, pz1 = AIENG.plaza.r[3];
 const site = { x0: ai.x + x0, x1: ai.x + x1, z0: ai.z + z0, z1: ai.z + pz1 };
 
-describe("Atlas AI Engineering Center (Nov 25)", () => {
+describe("AI Engineering Center (Nov 25)", () => {
   it("stands on the four towers' block: only their map models go, the planned scene keeps them", () => {
     for (const id of AIENG_CLEARED_IDS) { expect(planned.financial!.buildings.some((b) => b.id === id)).toBe(true); expect(f.buildings.some((b) => b.id === id)).toBe(false); }
     expect(f.buildings.some((b) => b.id === "circa")).toBe(true);
@@ -78,5 +82,40 @@ describe("Atlas AI Engineering Center (Nov 25)", () => {
     const c = stationLevel(1).labels.find((b) => b.name === "Bridge to AI Engineering Center")!;
     expect(c.goto).toBe(AIENG_OFFICE_ID); expect(c.gotoFloor).toBe(1);
     expect(LEVEL).toBeGreaterThan(0);
+  });
+});
+
+describe("the AI Engineering & Research Center's work moved to AI Engineering Center (Nov 25)", () => {
+  it("names the building exactly AI Engineering Center everywhere; the old name is only a former name", () => {
+    expect(AIENG_NAME).toBe("AI Engineering Center");
+    expect(buildingDisplayName(AIENG_KEY, "x")).toBe("AI Engineering Center");
+    expect(BUILDING_NAMES[AIENG_KEY].formerNames).toEqual(["Atlas AI Engineering Center", "AI Engineering & Research Center"]);
+    expect(landmarkMatches("Atlas AI Engineering Center").map((n) => n.key)).toEqual([AIENG_KEY]);
+    expect(WORKSPACE.landmarks.find((l) => `service:${l.id}` === AIENG_KEY)?.name).toBe("AI Engineering Center");
+    expect(landmarkMatches("AI Engineering & Research Center").map((n) => n.key)).toEqual([AIENG_KEY]);
+    expect(landmarkMatches("AI Engineering Center").map((n) => n.displayName)).toEqual(["AI Engineering Center"]);
+    expect(AIENG_OFFICE_ID).toBe("skyline-business:ai-engineering-center");
+    // The station's sign and door name it in full.
+    expect(stationLevel(1).labels.map((b) => b.name)).toEqual(expect.arrayContaining(["Bridge to AI Engineering Center", "Sign · AI Engineering Center (Bridge)"]));
+    // Only the building was renamed: the project keeps its own name and records; its old map building is a filler.
+    const old = catalog.projects.find((p) => p.id === "github-profile")!;
+    expect(old.name).toBe("AI Engineering & Research Center"); expect(old.organization).toBe("Filler building");
+    expect(old.repository).toBe("khaneilcampbell/khaneilcampbell");
+  });
+
+  it("moved its module, repository work, agents and grouped buildings; nothing points at the old building but its redirect", () => {
+    const L = WORKSPACE.landmarks.find((l) => `service:${l.id}` === AIENG_KEY)!;
+    expect(L.moduleType).toBe("development-repository-hub");
+    expect(L.project).toBe("github-profile");                                                   // its repository and data
+    expect(catalog.projects.find((p) => p.id === "github-profile")!.moduleType ?? null).toBeNull();
+    expect(L.agents).toEqual(["github-opportunity-scout", "github-design-consistency", "github-profile-manager", "development-hub-lead"]);
+    for (const id of L.agents!) expect(landmarkWorkplace(id)?.key, id).toBe(AIENG_KEY);
+    // Every grouped building that pointed at the old center points here; the old center itself is grouped here.
+    const merged = WORKSPACE.merged ?? {};
+    expect(Object.values(merged)).not.toContain("project:github-profile");
+    expect(housedIn(AIENG_KEY)).toEqual(expect.arrayContaining(["service:financial:financial-planning", "service:airport-building:cargo", "project:github-profile"]));
+    expect(onMapKey("project:github-profile")).toBe(AIENG_KEY);
+    // Merge Flow stays at its owner's desk in Atlas Command Center, as before.
+    expect(landmarkWorkplace("github-merge-flow")).toBeUndefined();
   });
 });

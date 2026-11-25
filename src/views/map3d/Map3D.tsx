@@ -366,7 +366,7 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
 
   const select = (raw: string) => {
     // The corner objects the HQ replaced (an old link, a search hit) land on the building that now houses them.
-    // Nov 25: the four towers Atlas AI Engineering Center replaced land on it.
+    // Nov 25: the four towers AI Engineering Center replaced land on it.
     const key = scene.aiEngineering && CLEARED_FOR_AIENG.includes(raw) ? AIENG_KEY : CLEARED_FOR_BOH.includes(raw) ? (hostOf(raw) ?? BOH_KEY) : raw;
     const a = anchors.get(key);
     onSelect(selOf(key), a?.project);

@@ -322,11 +322,26 @@ function BusinessHqDetail() {
     </div></>;
 }
 
-/** Atlas AI Engineering Center (Nov 25): a planned visual building west of the station, with its own interior. */
+/**
+ * Nov 25 (Khaneil: "move AI Engineering & Research Center all files data repos modules agents to the new building"):
+ * the project it operates with (workspace.yaml `project`), its repository and CI, its agents and links, shown here.
+ */
+function AiEngConnections() {
+  const { catalog } = useAtlas();
+  const id = WORKSPACE.landmarks.find(l => `service:${l.id}` === AIENG_KEY)?.project, project = catalog.projects.find(p => p.id === id);
+  if (!project) return null;
+  return <section aria-label="Repositories and agents"><div className="section-title">Repositories and agents</div>
+    <p className="muted small">Moved here from {project.name}: its module, repository work and agents.</p>
+    <LinkedRepositories project={project}/>
+    <ProjectOrganization project={project} agents={catalog.agents.filter(a => a.projectId === project.id)} />
+  </section>;
+}
+
+/** AI Engineering Center (Nov 25): a planned visual building west of the station, with its own interior. */
 function AiEngineeringDetail() {
   const { select } = useAtlas();
   return <><Head eyebrow="AI engineering · Beside Business District Rail Station" title={AIENG_NAME} building={AIENG_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={AIENG_OFFICE_ID}/></Head>
-    <div className="panel-body selectable"><p>A stepped podium of planted glass terraces with ivory slab edges and bronze fins round a tall central glass tower in an ivory frame. A double-height public atrium with a swirl light sculpture faces the entrance plaza on the district's walk, a rooftop garden with a pergola crowns the tower, and an enclosed skybridge joins it to the rail station's concourse.</p>
+    <div className="panel-body selectable"><ModuleSection/><AiEngConnections/><p>A stepped podium of planted glass terraces with ivory slab edges and bronze fins round a tall central glass tower in an ivory frame. A double-height public atrium with a swirl light sculpture faces the entrance plaza on the district's walk, a rooftop garden with a pergola crowns the tower, and an enclosed skybridge joins it to the rail station's concourse.</p>
       <section><div className="section-title">Floors</div><ul>{AIENG_LEVELS.map(l=><li key={l.name}><strong>{l.name}</strong> · {l.floors}</li>)}</ul></section>
       <section><div className="section-title">Connections</div><button className="text-btn" onClick={()=>select(selectionOf(BUSINESS_STATION_KEY))}>Skybridge to {BUSINESS_STATION_NAME} →</button></section>
       <section><div className="section-title">On this block before</div><p className="muted small">It stands where four Financial District towers stood. Only their map models are gone: their records, modules and agents are unchanged.</p></section>
@@ -348,6 +363,8 @@ function PartOf({ building }: { building: string }) {
   const { catalog, select } = useAtlas();
   const host = hostOf(building);
   if (!host) return null;
+  // Nov 25: the AI Engineering & Research Center's work moved to AI Engineering Center; its old building says so.
+  if (building === "project:github-profile" && host === AIENG_KEY) return <div className="panel-body"><section><div className="section-title">Filler building</div><p className="muted small">The AI Engineering &amp; Research Center moved to {AIENG_NAME} on Nov 25: the Development &amp; Repository Hub module, its repository work and its agents. This building stays on the map with no module.</p><button className="text-btn" onClick={() => select(selectionOf(AIENG_KEY))}>Open {AIENG_NAME} →</button></section></div>;
   return <div className="panel-body"><section><div className="section-title">Filler building</div><p className="muted small">No module for now. It is grouped with {buildingName(host, catalog)}, which shows this building's module. Its agents and records are unchanged.</p><button className="text-btn" onClick={() => select(selectionOf(host))}>Open {buildingName(host, catalog)} →</button></section></div>;
 }
 

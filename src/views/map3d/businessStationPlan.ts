@@ -43,7 +43,7 @@ export const BUSINESS_STATION={
  totems:[-.35,2.35],
  /** The bridge leaves the concourse's east wall at this z and runs straight east to the Center's west wing. */
  bridge:{z:3.7,halfWidth:.4,wall:.62,pierEvery:2.3},
- /** Nov 25: the second enclosed bridge, from the concourse's west wall to Atlas AI Engineering Center (aiEngineeringPlan.ts), at this z. */
+ /** Nov 25: the second enclosed bridge, from the concourse's west wall to AI Engineering Center (aiEngineeringPlan.ts), at this z. */
  westBridge:{z:3.0},
  /** The station's finishes, shared by the map and the interior (stationInteriorPlan): change them here, both follow. */
  colors:{ivory:'#f2ede1',underside:'#e4dccb',stone:BOH_FINISH.stone,floor:'#d6c6a6',bronze:BOH_FINISH.champagne,frame:BOH_FINISH.mullion,glass:'#7f948c',tactile:'#d9b44a',train:'#f4f2ec',
@@ -68,7 +68,7 @@ export interface BusinessStationParts{
  lights:Inst[];
  /** The bridge's world-space ends: concourse door and the Center's wall, for tests and the interior. */
  bridge?:{from:[number,number];to:[number,number];y:number};
- /** Nov 25: the west bridge to Atlas AI Engineering Center, when its east facade (world x) is given. */
+ /** Nov 25: the west bridge to AI Engineering Center, when its east facade (world x) is given. */
  westBridge?:{from:[number,number];to:[number,number];y:number};
 }
 
@@ -93,7 +93,7 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
  for(const [z0,z1] of [[cc.z0,cc.z0+.04],[cc.z1-.04,cc.z1]] as const)box(tinted,cc.x0,cc.x1,z0,z1,ft,cl,K.glass);
  // East wall: the bridge's door.
  const bw=S.bridge.halfWidth;
- // West wall: with Atlas AI Engineering Center, the west bridge's door (Nov 25).
+ // West wall: with AI Engineering Center, the west bridge's door (Nov 25).
  const ww=aiEngFacadeX!==undefined?S.westBridge.z:undefined;
  if(ww===undefined)box(tinted,cc.x0,cc.x0+.04,cc.z0,cc.z1,ft,cl,K.glass);
  else{box(tinted,cc.x0,cc.x0+.04,cc.z0,ww-bw,ft,cl,K.glass);box(tinted,cc.x0,cc.x0+.04,ww+bw,cc.z1,ft,cl,K.glass);}
@@ -173,7 +173,7 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
  };
  // To Business Operations Center: it runs on to the glass of the bridge link on the wing's west face.
  const bridge=hq?enclosed(cc.x1,S.bridge.z,hq.x+BOH_MODEL.bridgeLink.x0,BOH_GROUNDSafe(hq)):undefined;
- // Nov 25: to Atlas AI Engineering Center, from the west wall on to its podium's east glass, on the land side.
+ // Nov 25: to AI Engineering Center, from the west wall on to its podium's east glass, on the land side.
  const westBridge=aiEngFacadeX!==undefined?enclosed(cc.x0,S.westBridge.z,aiEngFacadeX):undefined;
  return {solid,glass,tinted,lights,bridge,westBridge};
 }

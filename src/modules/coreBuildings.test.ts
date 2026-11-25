@@ -7,14 +7,17 @@ import { financialKey } from "../views/map3d/financialPlan";
 
 // Khaneil, 2026-11-24: eight core buildings hold the modules. The other buildings stay on the map
 // but house no module for now (workspace.yaml `merged`); nothing is deleted.
-const CORE = ["project:ai-ops-atlas", "project:intelligence-hub", "service:atlas-station", "project:github-profile", "project:portfolio-site", "service:business-operations-hq", "service:benjaire-marketing", "project:soc-lab"];
+const CORE = ["project:ai-ops-atlas", "project:intelligence-hub", "service:atlas-station", "service:ai-engineering-center", "project:portfolio-site", "service:business-operations-hq", "service:benjaire-marketing", "project:soc-lab"];
 
 describe("eight core buildings", () => {
   it("groups every other building with a core building or Atlas Commons, and never a core building itself", () => {
     for (const h of new Set(Object.values(WORKSPACE.merged ?? {}))) expect([...CORE, "service:atlas-commons"]).toContain(h);
     for (const k of [...CORE, "service:atlas-commons", "service:logistics-airport", financialKey("circa")]) expect(hostOf(k), k).toBeUndefined();
     expect(housedIn("service:business-operations-hq")).toEqual(expect.arrayContaining(["project:benjaire-site", financialKey("banks"), financialKey("insurance"), financialKey("budget"), financialKey("records"), "service:atlas-galleria", "service:supplier-hub"]));
-    expect(housedIn("project:github-profile")).toEqual([financialKey("financial-planning"), "service:airport-building:cargo"]);
+    // Nov 25: the AI Engineering & Research Center's work moved to AI Engineering Center; the old building is a filler grouped with it.
+    expect(housedIn("service:ai-engineering-center")).toEqual([financialKey("financial-planning"), "service:airport-building:cargo", "project:github-profile"]);
+    expect(housedIn("project:github-profile")).toEqual([]);
+    expect(onMapKey("project:github-profile")).toBe("service:ai-engineering-center");
     expect(housedIn("service:benjaire-marketing")).toEqual(["service:atlas-marketplace", "project:commerce-pipeline"]);
     expect(housedIn("project:soc-lab")).toEqual(["service:bmw-dealership", "service:airport-building:operations"]);
     expect(onMapKey("project:benjaire-site")).toBe("service:business-operations-hq");

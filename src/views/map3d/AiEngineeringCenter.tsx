@@ -5,7 +5,7 @@ import { Instanced, type PickHandlerSet, type useGeometries, type useMaterials }
 import { AIENG_KEY, aiEngParts, type AiEngPlan } from "./aiEngineeringPlan";
 
 /**
- * Atlas AI Engineering Center on the map (aiEngineeringPlan.ts): instanced boxes, cylinders and spheres on the
+ * AI Engineering Center on the map (aiEngineeringPlan.ts): instanced boxes, cylinders and spheres on the
  * city's shared geometry. Its glazing glows warm after dark like Business Operations Center's offices, and the
  * atrium's back wall, doors and swirl light sculpture light up. Every part selects the building.
  */

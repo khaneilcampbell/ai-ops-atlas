@@ -32,8 +32,8 @@ export function interiorY(y:number){
 
 export type Item={p:[number,number,number];s:[number,number,number];c:string};
 export type Label={name:string;sub:string;p:[number,number,number];goto?:string;gotoFloor?:number};
-/** Atlas AI Engineering Center's interior id (AIENG_OFFICE_ID in aiEngineeringPlan.ts; a literal, as below). */
-export const AIENG_OFFICE_LITERAL="skyline-business:Atlas AI Engineering Center";
+/** AI Engineering Center's interior id (AIENG_OFFICE_ID in aiEngineeringPlan.ts; a literal, as below). */
+export const AIENG_OFFICE_LITERAL="skyline-business:ai-engineering-center";
 /** Business Operations Center's interior id (BOH_OFFICE_ID, kept as a literal so the two plans don't import each other). */
 export const CENTER_OFFICE_ID="skyline-business:Business Operations HQ";
 export interface StationLevel{
@@ -151,7 +151,7 @@ export function stationLevel(level:0|1):StationLevel{
  for(const [,,x,z] of signs)out.solid.push(over(x-.45,x+.45,z-.03,z+.03,WALL-.9,WALL-.55,F.totem),over(x-.4,x+.4,z+.03,z+.04,WALL-.85,WALL-.6,F.glow),over(x-.01,x+.01,z-.01,z+.01,WALL-.55,WALL,F.bronze));
  // The enclosed bridges, as outside: warm-stone deck, ivory upstands, tinted glass, the ivory roof slab with a bronze
  // fascia, and the stone portal with a bronze frame and lit doors in the concourse wall. East: to Business Operations
- // Center. West (Nov 25): to Atlas AI Engineering Center.
+ // Center. West (Nov 25): to AI Engineering Center.
  const run=2.2,up=interiorY(cc.floor+.16)-LEVEL,wall=interiorY(cc.floor+b.wall)-LEVEL;
  const stub=(wx:number,dir:1|-1,z:number)=>{const a0=Math.min(wx,wx+dir*run),a1=Math.max(wx,wx+dir*run);
   out.solid.push(over(a0,a1,z-b.halfWidth-.04,z+b.halfWidth+.04,-.3,0,F.floor));

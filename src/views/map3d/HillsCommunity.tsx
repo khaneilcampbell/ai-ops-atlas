@@ -94,7 +94,7 @@ const NO_WALKS:[[number,number],[number,number]][]=[];
 export function CommunityRail({plan:p,travel,agents,community,financial,roads,clearRoads=[],keepClear=[],land,walks=NO_WALKS,bothSides,g,m,pick,moving,night,agentTag,onAgentHover,businessHq,aiEngineering}:{plan?:RailPlan;
   /** Business Operations Center, which the Business District Rail Station's bridge reaches (businessStationPlan.ts). */
   businessHq?:BusinessHqPlan;
-  /** Nov 25: Atlas AI Engineering Center, whose skybridge leaves the station concourse's west wall. */
+  /** Nov 25: AI Engineering Center, whose skybridge leaves the station concourse's west wall. */
   aiEngineering?:AiEngPlan;
   /** The card for the agent under the pointer (map3d/agentTag.ts), and who is under it. */
   agentTag?:AgentTagInfo|null;onAgentHover?:(agentId:string|null)=>void;

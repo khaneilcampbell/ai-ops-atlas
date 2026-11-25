@@ -6,6 +6,7 @@ import { agentAt, type AgentCommute, type CommutePlan } from "./agentCommutes";
 import { ENTRANCE } from "./roads";
 import { TERRACE_H, type Scene3D } from "./scene";
 import { isBohName } from "./businessHqPlan";
+import { AIENG, AIENG_NAME } from "./aiEngineeringPlan";
 
 /**
  * Where each named agent stands in the city (NamedAgents.tsx). One character per identity: the
@@ -51,6 +52,8 @@ function doorOf(scene: Scene3D, job: AgentJob): Door | undefined {
   }
   // Business Operations Center: on the forecourt in front of its walk-in doorway, facing the street.
   if (scene.businessHq && isBohName(job.work.building)) return { x: scene.businessHq.x, z: scene.businessHq.z + 3.1, out: [0, 1], y: TERRACE_H + SPOT.plaza };
+  // AI Engineering Center: on its entrance plaza, in front of the atrium doors.
+  if (scene.aiEngineering && job.work.building === AIENG_NAME) return { x: scene.aiEngineering.x, z: scene.aiEngineering.z + AIENG.tiers[0].r[3] + .6, out: [0, 1], y: TERRACE_H + SPOT.plaza };
   return undefined;
 }
 

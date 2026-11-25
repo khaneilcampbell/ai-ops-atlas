@@ -112,7 +112,9 @@ describe("building instances", () => {
     expect(home("infrastructure-control-tower")).toEqual(["Security & Infrastructure Showroom"]);
     expect(home("integration-exchange")).toEqual(["Investment Operations Center"]);
     expect(home("observability-center")).toEqual(["Security & Infrastructure Office"]);
-    expect(all.find((i) => i.id === GITHUB_TOWER.projectId)?.moduleType).toBe("development-repository-hub");
+    // Nov 25: the Development & Repository Hub moved with the AI Engineering & Research Center to AI Engineering Center.
+    expect(home("development-repository-hub")).toContain("AI Engineering Center");
+    expect(all.find((i) => i.id === GITHUB_TOWER.projectId)?.moduleType ?? null).toBeNull();
     expect(home("model-intelligence-lab")).toEqual(["AI Engineering Hangar"]);
     expect(home("knowledge-repository")).toEqual(["Knowledge & Research Center"]);
     expect(all.filter((i) => i.districtId === null).map((i) => i.id)).toEqual(LANDMARK_MODULES.map((l) => l.id));

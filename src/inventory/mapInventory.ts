@@ -205,7 +205,7 @@ function buildingsOf(catalog: Catalog, layout: Layout, scene: Scene3D): Inventor
     const fin = FINANCIAL_BUILDINGS.find((b) => financialKey(b.id) === id), host = hostOf(id);
     add({ id, name: fin?.name ?? "Vantor Motors", kind: fin ? "Financial District building" : "Landmark", area: `Inside ${plain(buildingDisplayName(host ?? BOH_KEY, BOH_NAME))}`, status: "Off the map", project: "", source: "src/views/map3d/businessHqPlan.ts CLEARED_FOR_BOH" });
   }
-  // Nov 25: Atlas AI Engineering Center, and the four Financial District towers whose block it took (map models only).
+  // Nov 25: AI Engineering Center, and the four Financial District towers whose block it took (map models only).
   {const ai = presentAiEngineering(scene);
    if (ai.aiEngineering) {
     add({ id: AIENG_KEY, name: AIENG_NAME, kind: "Landmark", area: "Financial District", status: PLANNED, project: "", source: "src/views/map3d/aiEngineeringPlan.ts" });
