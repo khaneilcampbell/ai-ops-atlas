@@ -58,8 +58,8 @@ describe("Business Operations Center waterfront: the same terraces, deck and tow
       expect(t.y - t.r).toBeGreaterThanOrEqual(D.y0); expect(t.y + t.r).toBeLessThanOrEqual(D.y1);
       expect(t.x + t.r + WATERFRONT.balcony, "clear of the existing tower").toBeLessThan(towerX0);
       // Outside: a glass drum from the deck to the tower top, with a balcony ring at every storey.
-      expect(out.cyl.some((c) => c.c === WATERFRONT.colors.towerGlass && Math.abs(c.p[0] - t.x) < 1e-9 && Math.abs(c.p[2] + t.y) < 1e-9 && Math.abs(c.p[1] + c.s[1] - towerTop(t)) < 1e-9)).toBe(true);
-      expect(out.cyl.filter((c) => c.c === WATERFRONT.colors.ring && Math.abs(c.p[0] - t.x) < 1e-9 && c.s[1] < 0.1).length).toBe(t.storeys);
+      expect(out.drums.some((c) => c.c === WATERFRONT.colors.towerGlass && Math.abs(c.p[0] - t.x) < 1e-9 && Math.abs(c.p[2] + t.y) < 1e-9 && Math.abs(c.p[1] + c.s[1] - towerTop(t)) < 1e-9)).toBe(true);
+      expect(out.rings.filter((c) => c.c === WATERFRONT.colors.ring && Math.abs(c.p[0] - t.x) < 1e-9).length).toBe(t.storeys);
     }
     // They miss each other, the model's jacaranda on the deck (-7.0, 2.4) and the sunken garden.
     expect(T[1].x - T[0].x).toBeGreaterThan(T[0].r + T[1].r + 2 * WATERFRONT.balcony);
@@ -97,5 +97,19 @@ describe("Business Operations Center waterfront: the same terraces, deck and tow
     expect(out.glass.every((g) => g.c === WATERFRONT.colors.towerGlass)).toBe(true);
     expect(roof.glass.some((g) => g.c === WATERFRONT.colors.towerGlass && Math.abs(g.s[0] - (cn.x1 - cn.x0) * K) < 1e-6)).toBe(true);
     expect(roof.labels.map((b) => b.name)).toContain("Sunken garden");
+  });
+
+  it("builds the round towers in the Center's own finishes, inside and out (Nov 25: \"match the building design\")", () => {
+    const K2 = WATERFRONT.colors;
+    expect(K2.towerGlass).toBe(BOH_FINISH.glass); expect(K2.mullion).toBe(BOH_FINISH.mullion); expect(K2.crown).toBe(BOH_FINISH.champagne); expect(K2.stone).toBe(BOH_FINISH.stone);
+    expect(K2.ring).toBe(K2.slab); expect(K2.cap).toBe(K2.slab);
+    expect(new Set(out.drums.map((d) => d.c))).toEqual(new Set([BOH_FINISH.glass]));
+    expect(out.solid.some((p) => p.c === BOH_FINISH.mullion)).toBe(true);
+    const roof = hqLevel(5);
+    expect(roof.glass.some((g) => g.c === BOH_FINISH.glass)).toBe(true);
+    for (const c of [K2.ring, K2.stone]) expect(roof.solid.some((p) => p.c === c), c).toBe(true);
+    // The rings light up at night on the map: their own lit list, one per storey.
+    expect(out.rings.length).toBe(WATERFRONT.towers.reduce((n, t) => n + t.storeys, 0));
+    expect(readFileSync("src/views/map3d/BusinessHq.tsx", "utf8")).toMatch(/emissiveIntensity: night \? 1\.1 : 0/);
   });
 });

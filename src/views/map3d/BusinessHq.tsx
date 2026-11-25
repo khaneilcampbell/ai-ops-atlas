@@ -120,6 +120,14 @@ export function BohWaterfront({ plan, g, m, night, pick }: { plan?: BusinessHqPl
   // The same transparent standard glass as the city's other light glazing, so no new shader program.
   const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: WATERFRONT.colors.towerGlass, transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.15, metalness: 0.3, emissive: night ? "#ffe2a6" : "#000000", emissiveIntensity: night ? 0.25 : 0 }), [night]);
   useEffect(() => () => glass.dispose(), [glass]);
+  // The towers' drums: the Center's glass, its offices glowing warm at night as the curtain wall's do. Their balcony
+  // rings light up after dark. Both standard materials, so they share the city's program.
+  const drum = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.3, emissive: "#ffd89a", emissiveIntensity: night ? 0.35 : 0 }), [night]);
+  const ring = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: "#ffe2a8", emissiveIntensity: night ? 1.1 : 0 }), [night]);
+  useEffect(() => () => { drum.dispose(); ring.dispose(); }, [drum, ring]);
+  // A smoother round than the city's shared 14-sided cylinder, for the towers only (a few hundred triangles).
+  const round = useMemo(() => new THREE.CylinderGeometry(0.5, 0.5, 1, 40).translate(0, 0.5, 0), []);
+  useEffect(() => () => round.dispose(), [round]);
   if (!parts) return null;
   const keys = (n: number) => Array.from({ length: n }, () => BOH_KEY);
   return <group name="business-operations-center-waterfront">
@@ -128,5 +136,7 @@ export function BohWaterfront({ plan, g, m, night, pick }: { plan?: BusinessHqPl
     <Instanced items={parts.balls} geometry={g.ball} material={m.plain} />
     <Instanced items={parts.water} geometry={g.box} material={m.plain} shadow={false} />
     <Instanced items={parts.glass} geometry={g.box} material={glass} shadow={false} />
+    <Instanced items={parts.drums} geometry={round} material={drum} pick={pick.of(keys(parts.drums.length))} />
+    <Instanced items={parts.rings} geometry={round} material={ring} pick={pick.of(keys(parts.rings.length))} />
   </group>;
 }

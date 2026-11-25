@@ -437,9 +437,11 @@ function waterfront(level:number,out:{solid:Item[];glass:Item[];labels:Label[];p
   ring(sg.x,sg.y,sg.r,.1,y,y+.3,c.stone);ring(sg.x,sg.y,sg.r-.13,.12,y,y+.1,c.path);
   out.solid.push(over([sg.x-(sg.r-.24)*.95,sg.x+(sg.r-.24)*.95,sg.y-(sg.r-.24)*.95,sg.y+(sg.r-.24)*.95],y,y+.05,c.green));
   out.solid.push(at(ix(sg.x),.7,iz(sg.y),.18,1.3,.18,c.trunk));out.plants.push({x:ix(sg.x),z:iz(sg.y),y:1.7,r:.75,c:c.bloom});
-  // The two round towers' lobbies: a pale blue glass drum, a white balcony ring at the roof line, a lift core.
+  // The two round towers' lobbies, in the Center's finishes as outside: its glass, dark-bronze mullions with a champagne
+  // fin every third, an ivory balcony ring at the roof line, a warm-stone lift core.
   F.towers.forEach((t,i)=>{ring(t.x,t.y,t.r,.04,y,y+WALL,c.towerGlass,20,out.glass);ring(t.x,t.y,t.r+F.balcony/2,F.balcony,WALL-.1,WALL,c.ring,20);
    out.solid.push(over([t.x-t.r,t.x+t.r,t.y-t.r,t.y+t.r],y,y+.05,c.ring),over([t.x-.18,t.x+.18,t.y-.18,t.y+.18],y,WALL,c.stone));
+   for(let k=0;k<12;k++){const a=k/12*Math.PI*2;out.solid.push(at(ix(t.x+Math.cos(a)*t.r),y+WALL/2,iz(t.y+Math.sin(a)*t.r),.1,WALL,.1,k%3===0?c.crown:c.mullion));}  // mullions and fins, as outside
    out.labels.push({name:`Residence tower ${i===0?"west":"east"}`,sub:`${t.storeys} storeys of apartments above the deck · lift lobby`,p:[ix(t.x),2.4,iz(t.y)]});});
   out.labels.push({name:"Top deck",sub:"Pool, glass canopy and the sunken garden",p:[ix(-7.0),1.6,iz(-.2)]},{name:"Sunken garden",sub:"Ring path round a flowering tree",p:[ix(sg.x),2.2,iz(sg.y)]});}
 }

@@ -8,8 +8,9 @@ import {BOH_MODEL} from './businessHqPlan';
  *
  * - Wave terraces: curved ivory slabs at every floor line of the Investment Operations wing's front, their edges
  *   flowing in a wave, each planted along its edge, with champagne-bronze fins between them in front of the glass.
- * - The top deck: the wing's upper roof, with two slim round residential towers side by side at the back (pale blue
- *   glass, a white balcony ring at every storey, a round cap), a pool, a glass canopy over a plaza, and a circular
+ * - The top deck: the wing's upper roof, with two slim round residential towers side by side at the back, in the
+ *   Center's own finishes (Nov 25: "match the building design"): its green-gray glass, champagne-bronze fins, an ivory
+ *   balcony ring at every storey that lights up at night, an ivory round cap on a champagne crown, a pool, a glass canopy over a plaza, and a circular
  *   sunken garden with a ring path and a tree in the middle, facing the city.
  *
  * Model space as the build script and businessHqInteriorPlan: x east, y toward the back of the plot (map -z), heights
@@ -32,7 +33,7 @@ export const WATERFRONT={
  pool:{x0:-7.4,x1:-5.2,y0:-1.3,y1:-.5},
  canopy:{x0:-7.4,x1:-5.1,y0:.1,y1:1.4,h:.6},
  sunken:{x:-8.6,y:.4,r:.75},
- colors:{slab:'#efe6d2',ring:'#f6f3ec',towerGlass:'#a9cfe0',cap:'#f2efe8',green:'#5b8a4c',shrub:'#4a7a3e',bloom:'#b48bc9',path:'#e5dfd0',water:'#7fc4d6',trunk:'#7a6248',fin:BOH_FINISH.champagne,stone:BOH_FINISH.stone},
+ colors:{slab:'#efe6d2',ring:'#efe6d2',towerGlass:BOH_FINISH.glass,cap:'#efe6d2',crown:BOH_FINISH.champagne,mullion:BOH_FINISH.mullion,green:'#5b8a4c',shrub:'#4a7a3e',bloom:'#b48bc9',path:'#e5dfd0',water:'#7fc4d6',trunk:'#7a6248',fin:BOH_FINISH.champagne,stone:BOH_FINISH.stone},
 } as const;
 
 /** A terrace slab's depth out from its face at x: a wave along the front. */
@@ -42,10 +43,12 @@ export function terraceBreaks(t:typeof WATERFRONT.terraces[number],n=14){return 
 /** A tower's top (the roof under its cap), above the terrace top. */
 export const towerTop=(t:typeof WATERFRONT.towers[number])=>WATERFRONT.deck.h+t.storeys*STOREY;
 
-export interface WaterfrontParts{solid:Inst[];glass:Inst[];cyl:Inst[];balls:Inst[];water:Inst[]}
+export interface WaterfrontParts{solid:Inst[];glass:Inst[];cyl:Inst[];balls:Inst[];water:Inst[];
+ /** The towers' glass drums, and their balcony rings (lit at night). */
+ drums:Inst[];rings:Inst[]}
 /** The additions in world space, for the map: at the Center's centre (cx, cz) on the terrace (base). */
 export function waterfrontParts(cx:number,cz:number,base:number):WaterfrontParts{
- const F=WATERFRONT,K=F.colors,out:WaterfrontParts={solid:[],glass:[],cyl:[],balls:[],water:[]};
+ const F=WATERFRONT,K=F.colors,out:WaterfrontParts={solid:[],glass:[],cyl:[],balls:[],water:[],drums:[],rings:[]};
  const p=(x:number,h:number,y:number):[number,number,number]=>[cx+x,base+h,cz-y];
  const box=(list:Inst[],x0:number,x1:number,y0:number,y1:number,h0:number,h1:number,c:string,r=0)=>list.push({p:p((x0+x1)/2,h0,(y0+y1)/2),s:[Math.abs(x1-x0),h1-h0,Math.abs(y1-y0)],c,...(r?{r}:{})});
  // Wave terraces: per run, a slab out to the wave, a planted strip on its outer half, a shrub, and a fin to the slab above.
@@ -72,11 +75,15 @@ export function waterfrontParts(cx:number,cz:number,base:number):WaterfrontParts
    out.solid.push({p:p((u[0]+v[0])/2,D.h,(u[1]+v[1])/2),s:[w,h,Math.hypot(v[0]-u[0],v[1]-u[1])+.02],r:Math.atan2(v[0]-u[0],-(v[1]-u[1])),c});}}
  for(const r of [0,Math.PI/6,Math.PI/3])out.solid.push({p:p(sg.x,D.h,sg.y),s:[(sg.r-.24)*1.93,.02,(sg.r-.24)*1.93],r,c:K.green});
  out.cyl.push({p:p(sg.x,D.h,sg.y),s:[.07,.42,.07],c:K.trunk});out.balls.push({p:p(sg.x,D.h+.55,sg.y),s:[.3,.26,.3],c:K.bloom});
- // The towers: a pale blue glass drum, a white balcony ring at every storey, a white crown and a round cap.
- for(const t of F.towers){const top=towerTop(t);
-  out.cyl.push({p:p(t.x,D.h,t.y),s:[2*t.r,top-D.h,2*t.r],c:K.towerGlass});
-  for(let k=1;k<=t.storeys;k++)out.cyl.push({p:p(t.x,D.h+k*STOREY-.05,t.y),s:[2*(t.r+F.balcony),.05,2*(t.r+F.balcony)],c:K.ring});
-  out.cyl.push({p:p(t.x,D.h,t.y),s:[2*(t.r+.04),.35,2*(t.r+.04)],c:K.ring});
-  out.balls.push({p:p(t.x,top,t.y),s:[t.r+.02,.32,t.r+.02],c:K.cap});}
+ // The towers, in the Center's finishes: a green-gray glass drum on an ivory stone base, dark-bronze mullions round
+ // it (every third a champagne fin, as on the wing), an ivory balcony ring at every storey (lit at night), a champagne crown band and an ivory round cap.
+ for(const t of F.towers){const top=towerTop(t),fins=12;
+  out.drums.push({p:p(t.x,D.h,t.y),s:[2*t.r,top-D.h,2*t.r],c:K.towerGlass});
+  out.cyl.push({p:p(t.x,D.h,t.y),s:[2*(t.r+.04),.35,2*(t.r+.04)],c:K.stone});
+  for(let i=0;i<fins;i++){const a=i/fins*Math.PI*2,fx=t.x+Math.cos(a)*(t.r+.015),fy=t.y+Math.sin(a)*(t.r+.015);
+   out.solid.push({p:p(fx,D.h+.35,fy),s:[.035,top-D.h-.35,.05],r:Math.atan2(Math.cos(a),-Math.sin(a)),c:i%3===0?K.crown:K.mullion});}
+  for(let k=1;k<=t.storeys;k++)out.rings.push({p:p(t.x,D.h+k*STOREY-.05,t.y),s:[2*(t.r+F.balcony),.05,2*(t.r+F.balcony)],c:K.ring});
+  out.cyl.push({p:p(t.x,top,t.y),s:[2*(t.r+.05),.08,2*(t.r+.05)],c:K.crown});
+  out.balls.push({p:p(t.x,top+.08,t.y),s:[t.r+.02,.32,t.r+.02],c:K.cap});}
  return out;
 }
