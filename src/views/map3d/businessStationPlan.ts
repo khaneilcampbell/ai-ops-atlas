@@ -43,6 +43,8 @@ export const BUSINESS_STATION={
  totems:[-.35,2.35],
  /** The bridge leaves the concourse's east wall at this z and runs straight east to the Center's west wing. */
  bridge:{z:3.7,halfWidth:.4,wall:.62,pierEvery:2.3},
+ /** Nov 25: the second enclosed bridge, from the concourse's west wall to Atlas AI Engineering Center (aiEngineeringPlan.ts), at this z. */
+ westBridge:{z:3.0},
  /** The station's finishes, shared by the map and the interior (stationInteriorPlan): change them here, both follow. */
  colors:{ivory:'#f2ede1',underside:'#e4dccb',stone:BOH_FINISH.stone,floor:'#d6c6a6',bronze:BOH_FINISH.champagne,frame:BOH_FINISH.mullion,glass:'#7f948c',tactile:'#d9b44a',train:'#f4f2ec',
   totem:'#1f3a30',glow:'#ffe2a8',oak:'#c49a6c',green:'#4f8a3c',seat:'#d9d1bf'},
@@ -66,6 +68,8 @@ export interface BusinessStationParts{
  lights:Inst[];
  /** The bridge's world-space ends: concourse door and the Center's wall, for tests and the interior. */
  bridge?:{from:[number,number];to:[number,number];y:number};
+ /** Nov 25: the west bridge to Atlas AI Engineering Center, when its east facade (world x) is given. */
+ westBridge?:{from:[number,number];to:[number,number];y:number};
 }
 
 /** World point of a station-local point. */
@@ -75,7 +79,7 @@ const W=(stop:Pick<RailStop,'point'|'yaw'>,x:number,z:number)=>stationPoint(stop
  * The station's parts in world space (heights from `base`, the terrace top), and the bridge to the Center when the
  * Center is drawn. Pure: the same stop and plan always give the same parts.
  */
-export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:number,hq?:BusinessHqPlan):BusinessStationParts{
+export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:number,hq?:BusinessHqPlan,aiEngFacadeX?:number):BusinessStationParts{
  const S=BUSINESS_STATION,K=S.colors,solid:Inst[]=[],glass:Inst[]=[],tinted:Inst[]=[],lights:Inst[]=[],angle=stop.yaw-Math.PI/2;
  // A box from local corner ranges; y from the terrace top.
  const box=(list:Inst[],x0:number,x1:number,z0:number,z1:number,y0:number,y1:number,c:string,rx=0)=>{
@@ -89,10 +93,13 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
  for(const [z0,z1] of [[cc.z0,cc.z0+.04],[cc.z1-.04,cc.z1]] as const)box(tinted,cc.x0,cc.x1,z0,z1,ft,cl,K.glass);
  // East wall: the bridge's door.
  const bw=S.bridge.halfWidth;
- box(tinted,cc.x0,cc.x0+.04,cc.z0,cc.z1,ft,cl,K.glass);
+ // West wall: with Atlas AI Engineering Center, the west bridge's door (Nov 25).
+ const ww=aiEngFacadeX!==undefined?S.westBridge.z:undefined;
+ if(ww===undefined)box(tinted,cc.x0,cc.x0+.04,cc.z0,cc.z1,ft,cl,K.glass);
+ else{box(tinted,cc.x0,cc.x0+.04,cc.z0,ww-bw,ft,cl,K.glass);box(tinted,cc.x0,cc.x0+.04,ww+bw,cc.z1,ft,cl,K.glass);}
  box(tinted,cc.x1-.04,cc.x1,cc.z0,S.bridge.z-bw,ft,cl,K.glass);box(tinted,cc.x1-.04,cc.x1,S.bridge.z+bw,cc.z1,ft,cl,K.glass);
  for(let x=cc.x0;x<=cc.x1+1e-6;x+=.6)for(const z of [cc.z0,cc.z1])box(solid,x-.025,x+.025,z-.03,z+.03,ft,cl,K.frame);
- for(const x of [cc.x0,cc.x1])for(let z=cc.z0+.6;z<cc.z1;z+=.6)if(x===cc.x0||Math.abs(z-S.bridge.z)>bw+.05)box(solid,x-.03,x+.03,z-.025,z+.025,ft,cl,K.frame);
+ for(const x of [cc.x0,cc.x1])for(let z=cc.z0+.6;z<cc.z1;z+=.6)if((x===cc.x0&&(ww===undefined||Math.abs(z-ww)>bw+.05))||(x===cc.x1&&Math.abs(z-S.bridge.z)>bw+.05))box(solid,x-.03,x+.03,z-.025,z+.025,ft,cl,K.frame);
  // Ground floor (L1 hall) under the concourse: glass front toward the park with the main door, the ramp passing through.
  const e=S.entrance,r=S.ramp;
  for(const [x0,x1] of [[cc.x0,e.x0],[e.x1,r.x0],[r.x1,cc.x1]] as const)box(glass,x0,x1,cc.z1-.04,cc.z1,.03,ft-.14,K.glass);
@@ -124,7 +131,7 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
  // The concourse: an information point, waiting benches, planters.
  box(solid,-.45,.45,3.55,3.85,ft,ft+.36,K.oak);box(lights,-.42,.42,3.56,3.84,ft+.36,ft+.39,K.glow);
  for(const x of [-2.4,-1.5,1.6,2.5])box(solid,x-.35,x+.35,4.75,4.95,ft,ft+.16,K.seat);
- for(const [x,z] of [[-3.05,2.6],[0,4.95],[3.05,2.6]] as const){box(solid,x-.17,x+.17,z-.17,z+.17,ft,ft+.22,K.stone);box(solid,x-.13,x+.13,z-.13,z+.13,ft+.22,ft+.46,K.green);}
+ for(const [x,z] of [[-3.05,3.95],[0,4.95],[3.05,2.6]] as const){box(solid,x-.17,x+.17,z-.17,z+.17,ft,ft+.22,K.stone);box(solid,x-.13,x+.13,z-.13,z+.13,ft+.22,ft+.46,K.green);}
  // Wayfinding totems either side of the walk to the park: dark green slabs with a lit face and a gold cap.
  for(const x of S.totems){box(solid,x-.12,x+.12,6.05,6.15,0,.85,K.totem);box(lights,x-.09,x+.09,6.15,6.16,.42,.75,K.glow);box(solid,x-.13,x+.13,6.04,6.16,.85,.89,K.bronze);}
  // Bronze fascia along the canopy's edge (its curve, in short straight pieces).
@@ -133,29 +140,26 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
   const [wx,wz]=W(stop,xm,z),h=edge?cn.fascia:.035;solid.push({p:[wx,base+ym-(edge?h/2:0),wz],s:[len+.02,h,edge?.06:.05],r:angle,rz:Math.atan2(y1-y0,x1-x0),c:K.bronze});}}
  // The canopy's end edges, across the station.
  for(const x of [cn.x0,cn.x1])for(let j=0;j<6;j++){const z0=cn.z0+(cn.z1-cn.z0)*j/6,z1=cn.z0+(cn.z1-cn.z0)*(j+1)/6,y0=top(x,z0),y1=top(x,z1);box(solid,x-.03,x+.03,z0,z1,(y0+y1)/2-cn.fascia,(y0+y1)/2,K.bronze);}
- let bridge:BusinessStationParts['bridge'];
- if(hq){
-  // The enclosed bridge: from the concourse's east door straight to the west wing's west face, at the concourse floor.
-  // It runs on to the wing's glass (the curtain wall stands .05 inside the wing's footprint line), so it meets the
-  // building instead of stopping short of it.
-  const [fx,fz]=W(stop,cc.x1,S.bridge.z),wallX=hq.x+BOH_MODEL.bridgeLink.x0,toX=wallX,dir=Math.sign(toX-fx)||1,len=Math.abs(toX-fx),mid=(fx+toX)/2,hw=S.bridge.halfWidth,wall=S.bridge.wall;
+ // An enclosed bridge (Nov 25, "fix bridge" and "build a real connection"): from a concourse wall (local x) at local z
+ // straight to a facade line (world x), at the concourse floor, with a stone portal and lit doors at both ends.
+ const enclosed=(wallLocalX:number,zLocal:number,toX:number,lane?:[number,number])=>{
+  const [fx,fz]=W(stop,wallLocalX,zLocal),dir=Math.sign(toX-fx)||1,len=Math.abs(toX-fx),mid=(fx+toX)/2,hw=S.bridge.halfWidth,wall=S.bridge.wall;
   const seg=(list:Inst[],dz0:number,dz1:number,y0:number,y1:number,c:string,dx0=0,dx1=0)=>list.push({p:[mid+(dx0+dx1)/2*dir,base+y0,fz+(dz0+dz1)/2],s:[len+(dx1-dx0),y1-y0,dz1-dz0],c});
   seg(solid,-hw-.04,hw+.04,ft-.12,ft,K.floor);                                                     // deck, warm stone
   seg(solid,-hw-.05,hw+.05,ft-.16,ft-.12,K.bronze);                                                 // bronze soffit edge
-  // Enclosed (Nov 25, "fix bridge": it read as an open rail): a solid ivory upstand along both sides, tinted
-  // green-gray glass above it, a solid ivory roof slab with a bronze fascia, and bronze mullions both sides.
+  // A solid ivory upstand along both sides, tinted green-gray glass above it, a solid ivory roof slab with a
+  // bronze fascia, and bronze mullions both sides.
   const up=.16;
   for(const s of [-1,1])seg(solid,s*hw-.04,s*hw+.04,ft,ft+up,K.ivory);                             // upstands
   for(const s of [-1,1])seg(tinted,s*hw-.02,s*hw+.02,ft+up,ft+wall,K.glass);                       // glass walls
   seg(solid,-hw-.07,hw+.07,ft+wall,ft+wall+.09,K.ivory);                                           // roof slab
   for(const s of [-1,1])seg(solid,s*hw+s*.055-.015,s*hw+s*.055+.015,ft+wall-.02,ft+wall+.09,K.bronze);   // roof fascia
   for(let d=.35;d<len;d+=.55)for(const s of [-1,1])solid.push({p:[fx+dir*d,base+ft+up,fz+s*hw],s:[.035,wall-up,.05],c:K.frame});   // mullions
-  // Piers: ivory, clear of the Center's west service lane and the walk below.
-  const lane=BOH_GROUNDSafe(hq);
+  // Piers: ivory, clear of a service lane below if there is one.
   for(let d=S.bridge.pierEvery;d<len-.6;d+=S.bridge.pierEvery){const x=fx+dir*d;if(lane&&x>lane[0]-.35&&x<lane[1]+.35)continue;solid.push({p:[x,base,fz],s:[.16,ft-.12,.3],c:K.ivory});}
-  // A real joint at each end (Khaneil, Nov 25: "build a real connection"): a warm-stone portal round the bridge's
-  // section standing proud of the facade, a bronze inner frame, and lit glass doors on the facade line. The
-  // interiors have the same doors (businessHqInteriorPlan, stationInteriorPlan).
+  if(len<S.bridge.pierEvery+.6)solid.push({p:[mid,base,fz],s:[.16,ft-.12,.3],c:K.ivory});
+  // A real joint at each end: a warm-stone portal round the bridge's section standing proud of the facade, a bronze
+  // inner frame, and lit glass doors on the facade line. The interiors have the same doors.
   const portal=(x:number,out:number)=>{                                                            // x: facade line; out: toward the bridge
    const x0=Math.min(x,x+out),x1=Math.max(x,x+out),jw=.12,top=ft+wall+.09;
    for(const s of [-1,1])solid.push({p:[(x0+x1)/2,base+ft-.12,fz+s*(hw+jw/2+.04)],s:[x1-x0,top-ft+.12+.06,jw],c:K.stone});   // jambs
@@ -164,10 +168,14 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
    solid.push({p:[x+out*.15,base+ft+wall-.05,fz],s:[.04,.05,2*hw],c:K.bronze});
    lights.push({p:[x+Math.sign(out)*.005,base+ft,fz],s:[.012,wall-.06,2*hw-.06],c:K.glow});                           // lit glass doors
   };
-  portal(wallX,-dir*.28);portal(fx,dir*.28);
-  bridge={from:[fx,fz],to:[toX,fz],y:ft};
- }
- return {solid,glass,tinted,lights,bridge};
+  portal(toX,-dir*.28);portal(fx,dir*.28);
+  return {from:[fx,fz] as [number,number],to:[toX,fz] as [number,number],y:ft};
+ };
+ // To Business Operations Center: it runs on to the glass of the bridge link on the wing's west face.
+ const bridge=hq?enclosed(cc.x1,S.bridge.z,hq.x+BOH_MODEL.bridgeLink.x0,BOH_GROUNDSafe(hq)):undefined;
+ // Nov 25: to Atlas AI Engineering Center, from the west wall on to its podium's east glass, on the land side.
+ const westBridge=aiEngFacadeX!==undefined?enclosed(cc.x0,S.westBridge.z,aiEngFacadeX):undefined;
+ return {solid,glass,tinted,lights,bridge,westBridge};
 }
 
 /** The Center's west service lane in world x (x0, x1), so bridge piers stand clear of it. */

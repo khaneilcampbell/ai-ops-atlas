@@ -32,6 +32,8 @@ export function interiorY(y:number){
 
 export type Item={p:[number,number,number];s:[number,number,number];c:string};
 export type Label={name:string;sub:string;p:[number,number,number];goto?:string;gotoFloor?:number};
+/** Atlas AI Engineering Center's interior id (AIENG_OFFICE_ID in aiEngineeringPlan.ts; a literal, as below). */
+export const AIENG_OFFICE_LITERAL="skyline-business:Atlas AI Engineering Center";
 /** Business Operations Center's interior id (BOH_OFFICE_ID, kept as a literal so the two plans don't import each other). */
 export const CENTER_OFFICE_ID="skyline-business:Business Operations HQ";
 export interface StationLevel{
@@ -125,7 +127,8 @@ export function stationLevel(level:0|1):StationLevel{
  // L2: the concourse, warm-stone floor in tinted glass on dark-bronze mullions, the ivory soffit above.
  out.solid.push(over(cc.x0,cc.x1,cc.z0,cc.z1,-.3,.02,F.floor));
  const b=S.bridge;
- glassRun(out,"x",cc.z0,cc.x0,cc.x1);glassRun(out,"x",cc.z1,cc.x0,cc.x1);glassRun(out,"z",cc.x0,cc.z0,cc.z1);
+ const wb=S.westBridge;
+ glassRun(out,"x",cc.z0,cc.x0,cc.x1);glassRun(out,"x",cc.z1,cc.x0,cc.x1);glassRun(out,"z",cc.x0,cc.z0,cc.z1,[[wb.z-b.halfWidth,wb.z+b.halfWidth]]);
  glassRun(out,"z",cc.x1,cc.z0,cc.z1,[[b.z-b.halfWidth,b.z+b.halfWidth]]);
  // Information point under a ring light.
  out.solid.push(over(-.45,.45,3.55,3.85,0,.9,F.oak),over(-.47,.47,3.53,3.87,.9,.96,F.bronze),over(-.42,.42,3.56,3.84,.96,1.0,F.glow));
@@ -133,7 +136,7 @@ export function stationLevel(level:0|1):StationLevel{
  // Waiting lounge: sofas with backs and two low tables, a planter between them.
  for(const [x0,x1] of [[-1.6,-.4],[.4,1.6]] as const){out.solid.push(over(x0,x1,4.6,4.95,0,.45,F.seat),over(x0,x1,4.9,5.0,.45,1.0,F.seat),over(x0+.25,x1-.25,4.25,4.45,0,.4,F.oak));}
  out.solid.push(over(-.17,.17,4.7,5.04,0,.5,F.stone),over(-.13,.13,4.74,5.0,.5,1.25,F.green));
- for(const [x,z] of [[-3.05,2.6],[3.05,2.6]] as const)out.solid.push(over(x-.17,x+.17,z-.17,z+.17,0,.5,F.stone),over(x-.13,x+.13,z-.13,z+.13,.5,1.25,F.green));
+ for(const [x,z] of [[-3.05,3.95],[3.05,2.6]] as const)out.solid.push(over(x-.17,x+.17,z-.17,z+.17,0,.5,F.stone),over(x-.13,x+.13,z-.13,z+.13,.5,1.25,F.green));
  // Ticket machines either side of the way down to the platforms.
  for(const x of [-1.2,1.2])out.solid.push(over(x-.18,x+.18,2.45,2.6,0,1.4,F.totem),over(x-.15,x+.15,2.6,2.62,.6,1.25,F.glow));
  // Retail kiosk (east, by the bridge) and the restrooms block (south-east corner).
@@ -144,19 +147,23 @@ export function stationLevel(level:0|1):StationLevel{
  out.solid.push(over(S.stair.x0,S.stair.x1,S.stair.zHead,S.stair.zFoot,-.3,0,F.underside),over(S.platformStair.x0,S.platformStair.x1,S.platformStair.zHead,cc.z0+.25,-.3,0,F.underside));
  for(const x of [S.stair.x0-.03,S.stair.x1+.03])out.solid.push(over(x-.02,x+.02,S.stair.zHead,S.stair.zFoot,0,1.0,F.bronze));
  // Wayfinding signs hung from the soffit: dark green with a lit face.
- const signs:[string,string,number,number][]=[["Platforms A/B","Stairs and lift down",-1.1,2.45],["Ticketing","Machines and help",1.2,2.95],["Business Operations Center (Bridge)","East door →",3.0,3.7],["Exit to Financial Park","Down to the entrance hall",-2.25,5.0]];
+ const signs:[string,string,number,number][]=[["Platforms A/B","Stairs and lift down",-1.1,2.45],["Ticketing","Machines and help",1.2,2.95],["Business Operations Center (Bridge)","East door →",3.0,3.7],["AI Engineering Center (Bridge)","← West door",-3.0,3.0],["Exit to Financial Park","Down to the entrance hall",-2.25,5.0]];
  for(const [,,x,z] of signs)out.solid.push(over(x-.45,x+.45,z-.03,z+.03,WALL-.9,WALL-.55,F.totem),over(x-.4,x+.4,z+.03,z+.04,WALL-.85,WALL-.6,F.glow),over(x-.01,x+.01,z-.01,z+.01,WALL-.55,WALL,F.bronze));
- // The enclosed bridge, as outside: warm-stone deck, ivory upstands, tinted glass, the ivory roof slab with a bronze fascia,
- // and the stone portal with a bronze frame and lit doors in the concourse's east wall.
+ // The enclosed bridges, as outside: warm-stone deck, ivory upstands, tinted glass, the ivory roof slab with a bronze
+ // fascia, and the stone portal with a bronze frame and lit doors in the concourse wall. East: to Business Operations
+ // Center. West (Nov 25): to Atlas AI Engineering Center.
  const run=2.2,up=interiorY(cc.floor+.16)-LEVEL,wall=interiorY(cc.floor+b.wall)-LEVEL;
- out.solid.push(over(cc.x1,cc.x1+run,b.z-b.halfWidth-.04,b.z+b.halfWidth+.04,-.3,0,F.floor));
- for(const s of [-1,1]){out.solid.push(over(cc.x1,cc.x1+run,b.z+s*b.halfWidth-.04,b.z+s*b.halfWidth+.04,0,up,F.ivory));out.tinted.push(over(cc.x1,cc.x1+run,b.z+s*b.halfWidth-.02,b.z+s*b.halfWidth+.02,up,wall,F.glass));
-  for(let d=.35;d<run;d+=.55)out.solid.push(over(cc.x1+d-.02,cc.x1+d+.02,b.z+s*b.halfWidth-.03,b.z+s*b.halfWidth+.03,up,wall,F.frame));
-  out.solid.push(over(cc.x1,cc.x1+run,b.z+s*(b.halfWidth+.055)-.015,b.z+s*(b.halfWidth+.055)+.015,wall-.05,wall+.25,F.bronze));}
- out.solid.push(over(cc.x1,cc.x1+run,b.z-b.halfWidth-.07,b.z+b.halfWidth+.07,wall,wall+.25,F.ivory));
- for(const z of [b.z-b.halfWidth-.1,b.z+b.halfWidth+.1])out.solid.push(over(cc.x1-.05,cc.x1+.2,z-.06,z+.06,0,wall+.35,F.stone));
- out.solid.push(over(cc.x1-.05,cc.x1+.2,b.z-b.halfWidth-.16,b.z+b.halfWidth+.16,wall+.35,wall+.65,F.stone));
- door(out,"z",cc.x1,b.z-b.halfWidth,b.z+b.halfWidth,wall);
+ const stub=(wx:number,dir:1|-1,z:number)=>{const a0=Math.min(wx,wx+dir*run),a1=Math.max(wx,wx+dir*run);
+  out.solid.push(over(a0,a1,z-b.halfWidth-.04,z+b.halfWidth+.04,-.3,0,F.floor));
+  for(const s of [-1,1]){out.solid.push(over(a0,a1,z+s*b.halfWidth-.04,z+s*b.halfWidth+.04,0,up,F.ivory));out.tinted.push(over(a0,a1,z+s*b.halfWidth-.02,z+s*b.halfWidth+.02,up,wall,F.glass));
+   for(let d=.35;d<run;d+=.55)out.solid.push(over(wx+dir*d-.02,wx+dir*d+.02,z+s*b.halfWidth-.03,z+s*b.halfWidth+.03,up,wall,F.frame));
+   out.solid.push(over(a0,a1,z+s*(b.halfWidth+.055)-.015,z+s*(b.halfWidth+.055)+.015,wall-.05,wall+.25,F.bronze));}
+  out.solid.push(over(a0,a1,z-b.halfWidth-.07,z+b.halfWidth+.07,wall,wall+.25,F.ivory));
+  const p0=Math.min(wx-dir*.05,wx+dir*.2),p1=Math.max(wx-dir*.05,wx+dir*.2);
+  for(const zz of [z-b.halfWidth-.1,z+b.halfWidth+.1])out.solid.push(over(p0,p1,zz-.06,zz+.06,0,wall+.35,F.stone));
+  out.solid.push(over(p0,p1,z-b.halfWidth-.16,z+b.halfWidth+.16,wall+.35,wall+.65,F.stone));
+  door(out,"z",wx,z-b.halfWidth,z+b.halfWidth,wall);};
+ stub(cc.x1,1,b.z);stub(cc.x0,-1,wb.z);
  out.labels.push(
   {name:"Concourse",sub:"Ticketing · information · waiting",p:[ix(-2.4),2.6,iz(3.4)]},
   {name:"Information",sub:"Help and wayfinding, under the ring light",p:[0,1.6,iz(3.7)]},
@@ -165,7 +172,8 @@ export function stationLevel(level:0|1):StationLevel{
   {name:"Restrooms",sub:"Accessible",p:[ix(3.0),2.4,iz(4.8)]},
   {name:"To platforms",sub:"Stairs and lift down to Platform A",p:[ix(-1.1),1.8,iz(2.4)]},
   ...signs.map(([name,sub,x,z]):Label=>({name:`Sign · ${name}`,sub,p:[ix(x),WALL-.3,iz(z)]})),
-  {name:"Bridge to Business Operations Center",sub:"Walk through to its west wing, Floor 2 →",p:[ix(cc.x1+1.2),2.4,iz(b.z)],goto:CENTER_OFFICE_ID,gotoFloor:2});
+  {name:"Bridge to Business Operations Center",sub:"Walk through to its west wing, Floor 2 →",p:[ix(cc.x1+1.2),2.4,iz(b.z)],goto:CENTER_OFFICE_ID,gotoFloor:2},
+  {name:"Bridge to AI Engineering Center",sub:"← Walk through to its Collaboration Floors",p:[ix(cc.x0-1.2),2.4,iz(wb.z)],goto:AIENG_OFFICE_LITERAL,gotoFloor:1});
  out.visitors.push([ix(-1.8),iz(3.4)],[ix(2.0),iz(4.0)]);
  return {level,title:"Concourse (L2) · Ticketing and waiting",...out};
 }

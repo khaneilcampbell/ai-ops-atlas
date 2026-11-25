@@ -26,6 +26,7 @@ import {railCrossings,railCrossingParts} from './railCrossing';
 import {mergeStationParts,parkStationParts,placeParkStation} from './parkStationPlan';
 import {BUSINESS_STATION,BUSINESS_STATION_KEY,businessStationParts,canopyGrid} from './businessStationPlan';
 import type {BusinessHqPlan} from './businessHqPlan';
+import {aiEngBridgeLanding,type AiEngPlan} from './aiEngineeringPlan';
 /** Bright shirt colours for the travellers on the loops, drawn unlit so they glow day and night. */
 export const GLOW_SHIRTS=['#4fe3ff','#ffd24d','#6dff9e','#ff7ad1','#a98bff','#ff9b45'];
 function useCommunityPalette(){return useMemo(()=>{const css=getComputedStyle(document.documentElement);return {green:css.getPropertyValue('--forest-700').trim()||'#294237',gold:css.getPropertyValue('--gold').trim()||'#c9a35a'};},[]);}
@@ -90,9 +91,11 @@ export const TRAIN_DOOR={x:.26,y:.16,z:.24,leaf:{p:[0,0,.09],s:[.014,.4,.18],c:'
 export const TRAIN_NOSE=(end:1|-1):Inst[]=>[{p:[0,.2,end*.5],s:[.25,.27,.8],c:'#f4f4ef'},{p:[0,.4,end*.7],s:[.18,.09,.34]}];
 const NO_WALKS:[[number,number],[number,number]][]=[];
 /** Ground-level track, platforms and ramps share the same sampled route as the train. */
-export function CommunityRail({plan:p,travel,agents,community,financial,roads,clearRoads=[],keepClear=[],land,walks=NO_WALKS,bothSides,g,m,pick,moving,night,agentTag,onAgentHover,businessHq}:{plan?:RailPlan;
+export function CommunityRail({plan:p,travel,agents,community,financial,roads,clearRoads=[],keepClear=[],land,walks=NO_WALKS,bothSides,g,m,pick,moving,night,agentTag,onAgentHover,businessHq,aiEngineering}:{plan?:RailPlan;
   /** Business Operations Center, which the Business District Rail Station's bridge reaches (businessStationPlan.ts). */
   businessHq?:BusinessHqPlan;
+  /** Nov 25: Atlas AI Engineering Center, whose skybridge leaves the station concourse's west wall. */
+  aiEngineering?:AiEngPlan;
   /** The card for the agent under the pointer (map3d/agentTag.ts), and who is under it. */
   agentTag?:AgentTagInfo|null;onAgentHover?:(agentId:string|null)=>void;
   /** Loop stop with a platform on both sides (Events Arena Station's harbour platform): the train opens its doors both ways there. */
@@ -114,9 +117,9 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
  // The Financial District stop is the Business District Rail Station (Nov 25): its own two-level station replaces the shell there.
  const station=useMemo(()=>{if(!p)return undefined;if(!p.loop)return parkStationParts(p.financial,TERRACE_H);const local=parkStationParts([0,0],TERRACE_H);return mergeStationParts(p.loop.stops.filter(stop=>stop.id!==BUSINESS_STATION_KEY).map(stop=>placeParkStation(local,stop)));},[p]);
  const business=useMemo(()=>{const stop=p?.loop?.stops.find(s=>s.id===BUSINESS_STATION_KEY);if(!stop)return undefined;
-  const parts=businessStationParts(stop,TERRACE_H,businessHq),grid=canopyGrid(stop,TERRACE_H);
+  const parts=businessStationParts(stop,TERRACE_H,businessHq,aiEngineering&&aiEngBridgeLanding(aiEngineering).x),grid=canopyGrid(stop,TERRACE_H);
   const surface=(index:number[])=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(grid.positions,3));geo.setIndex(index);geo.computeVertexNormals();return geo;};
-  return {...parts,canopy:surface(grid.indices),skylight:surface(grid.skylight),keys:(n:number)=>Array.from({length:n},()=>BUSINESS_STATION_KEY)};},[p,businessHq]);
+  return {...parts,canopy:surface(grid.indices),skylight:surface(grid.skylight),keys:(n:number)=>Array.from({length:n},()=>BUSINESS_STATION_KEY)};},[p,businessHq,aiEngineering]);
  useEffect(()=>()=>{business?.canopy.dispose();business?.skylight.dispose();},[business]);
  // Dark green-gray glass for the concourse and the bridge: denser than the platform glass, so the enclosure reads.
  const tintedGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:'#ffffff',transparent:true,opacity:.62,depthWrite:false,roughness:.12,metalness:.25,emissive:night?'#ffd89a':'#000000',emissiveIntensity:night?.3:0}),[night]);
