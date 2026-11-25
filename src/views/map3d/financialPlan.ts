@@ -27,35 +27,40 @@ const BUILDING_LAYOUT=[
 export const FINANCIAL_BUILDINGS=BUILDING_LAYOUT.map(b=>{const brand=financialBrand(b.id);return {...b,name:brand?.name??b.name,role:brand?.role??b.role,purpose:brand?.purpose??b.purpose};});
 export interface FinancialPark extends Rect {
  paths:Pt[][];
- /** Whole stepped fountain (kept for path and visitor clearance); `pools` are its basins, highest first. */
- pool:Rect;pools:(Rect&{rise:number})[];
- trees:Pt[];benches:Pt[];lights:Pt[];
- /** Sculpture-garden rings (round lawns edged by a narrow path), flower beds, shrubs and paved plazas. */
+ /** Twin still reflecting pools flanking the promenade (corner x/z, size, water height). */
+ pools:(Rect&{rise:number})[];
+ trees:Pt[];
+ /** Benches: x, z and, optionally, the turn (radians, about the vertical) of the bench's back. */
+ benches:([number,number]|[number,number,number])[];lights:Pt[];
+ /** Curved pergola canopies over seating: arc centre, radius of the arc's middle line, start and end angle (radians, x = cos, z = sin), depth across. */
+ pergolas:{x:number;z:number;r:number;a0:number;a1:number;depth:number}[];
+ /** Paved arrival forecourt and promenade, flower beds, shrubs and a sculpture. */
  rings:{x:number;z:number;r:number}[];beds:(Rect&{c:string})[];shrubs:[number,number,number][];plazas:Rect[];sculptures:Pt[];
 }
 /**
- * Financial Park, after a downtown central green (Khaneil, 2026-10-31): a stepped fountain runs down the
- * middle between two promenades, the station plaza is the head of the axis, and sculpture-garden
- * rings, flower beds and shrubs fill the lawns either side. The east promenade (x 21.8) is the
- * station path, so the stairs still land on it.
+ * Financial Park as the station's arrival garden (Khaneil, 2026-11-25, Integrated Rail Station & Financial Park blueprint):
+ * a paved forecourt at Business District Rail Station's park front, a wide promenade straight from the station's door and
+ * ramp to the district's walk (x 21.8 is still the ramp's walk, so the stairs land on it), still reflecting pools either
+ * side, a curved pergola over seating in the west garden and a gently curved shade pergola on the east, small tree
+ * groves and planting beds. Everything stays south of the station's frontage (local z > 4.8).
  */
 export function financialPark():FinancialPark{
- const pools=[5.55,7.05,8.55,10.05].map((z,i)=>({x:19.5,z:z-.45,w:1,d:.9,rise:.16-i*.03}));
- const beds:(Rect&{c:string})[]=[];const colors=['#d98b9a','#e6c35c','#b48bc9','#ece6d6'];
- for(const [i,z]of [5.2,6.75,8.25,9.75].entries())for(const x of [18.9,21.1])beds.push({x:x-.25,z,w:.5,d:.9,c:colors[(i+(x>20?2:0))%colors.length]});
+ const pools=[{x:18.85,z:6.4,w:.45,d:4,rise:.07},{x:22.65,z:6.4,w:.45,d:4,rise:.07}];
+ const beds:(Rect&{c:string})[]=[{x:15.8,z:4.15,w:1.3,d:.55,c:'#d98b9a'},{x:23.6,z:4.15,w:.75,d:.5,c:'#e6c35c'},{x:15.65,z:7.3,w:.4,d:.7,c:'#b48bc9'},{x:15.65,z:8.8,w:.4,d:.7,c:'#ece6d6'}];
  return {...FINANCIAL.park,
  paths:[[[21.8,FINANCIAL.northWalkZ],[21.8,4.55]],
-  [[16.6,4.55],[23.4,4.55],[24.05,5.2],[24.05,10.5],[23.4,11.15],[16.6,11.15],[15.95,10.5],[15.95,5.2],[16.6,4.55]],
-  [[18.2,4.55],[18.2,11.15]]],
- pool:{x:19.5,z:5.1,w:1,d:5.4},pools,
- trees:[[15.9,3],[19.6,3],[23.6,3.1],[17.05,9.4],[22.95,6.3],[22.95,9.4]],
- benches:[[17.05,7.85],[22.95,7.85]],
- lights:[[18.75,6.3],[21.25,6.3],[18.75,9.3],[21.25,9.3],[20.9,4.05]],
- rings:[{x:17.05,z:6.3,r:.7},{x:17.05,z:9.4,r:.7},{x:22.95,z:6.3,r:.7},{x:22.95,z:9.4,r:.7}],
+  [[18.05,5.2],[23.5,5.2],[23.5,11.15],[18.05,11.15],[18.05,5.2]],
+  [[17.65,8.4],[18.05,8.4]]],
+ pools,
+ trees:[[16.1,6.25],[16.9,6.25],[16.1,10.15],[16.9,10.15]],
+ benches:[[16.02,9.03,Math.atan2(Math.cos(Math.PI*5/6),Math.sin(Math.PI*5/6))],[16.02,7.78,Math.atan2(Math.cos(Math.PI*7/6),Math.sin(Math.PI*7/6))],[24.1,7.4,Math.PI/2],[24.1,9.4,Math.PI/2]],
+ lights:[[19.55,6.4],[19.55,8.4],[19.55,10.4],[17.6,4.6],[24.1,4.6]],
+ pergolas:[{x:17.1,z:8.4,r:1.25,a0:Math.PI*125/180,a1:Math.PI*235/180,depth:.6},{x:36.1,z:8.4,r:12,a0:Math.PI-.167,a1:Math.PI+.167,depth:.55}],
+ rings:[],
  beds,
- shrubs:[[16.42,7.85,.2],[17.75,7.85,.2],[22.3,7.85,.2],[23.6,7.85,.2],[18.3,3.2,.25],[20.55,3.3,.22],[16.8,3.6,.22],[23.9,4,.2]],
- plazas:[{x:18.2,z:4.55,w:3.6,d:.5},{x:18.2,z:10.65,w:3.6,d:.5}],
- sculptures:[[17.05,6.3]]};}
+ shrubs:[[15.75,6.9,.2],[15.75,9.9,.2],[24.25,6.1,.18],[24.25,10.7,.18],[17.5,10.9,.18],[17.5,5.9,.18]],
+ plazas:[{x:17,z:4,w:7.4,d:1.5},{x:19.4,z:5.5,w:3.15,d:6.2},{x:16.45,z:7.75,w:1.25,d:1.3}],
+ sculptures:[[17.15,8.4]]};}
 /** Circa's waterfront parcel, world coordinates, joined to the district's west edge. */
 export interface CircaSite extends Rect {street:Pt[];sidewalk:Pt[]}
 export interface FinancialPlan extends Rect {circa?:CircaSite;perimeterTrees:Pt[];park:FinancialPark;originalX:number;referenceHeight:number;road:Pt[];walk:Pt[];street:Pt[];sidewalk:Pt[];buildings:(Omit<typeof FINANCIAL_BUILDINGS[number],'x'>&{x:number;height:number;approach:Pt[]})[]}
@@ -112,7 +117,8 @@ export function planFinancial(s:Pick<Scene3D,'stadium'|'land'|'towers'|'kiosks'|
  */
 export function financialParkPlanting(a:Pick<FinancialPlan,'x'|'z'|'park'>,y:number):{trees:Tree[];bushes:Point[]}{
  return {
-  trees:a.park.trees.map(([x,z])=>({x:a.x+x,y,z:a.z+z,s:.26,kind:'avenue'})),
+  // Small leafy groves (blueprint), not palms: round crowns the size of the neighbourhood trees.
+  trees:a.park.trees.map(([x,z])=>({x:a.x+x,y,z:a.z+z,s:.3,kind:'round'})),
   // Only the shrubs inside the park loop, beside the benches; the loose ones on the north lawn read as scattered.
   bushes:a.park.shrubs.filter(([,z])=>z>4.55).map(([x,z,r])=>({x:a.x+x,y,z:a.z+z,s:r*.7})),
  };

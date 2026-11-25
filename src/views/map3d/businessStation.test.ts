@@ -82,6 +82,21 @@ describe("Business District Rail Station", () => {
     for (const p of all) if (inside(p.p[0], p.p[2], hqFrame)) expect(p.p[0]).toBeGreaterThan(parts.bridge!.from[0]);
   });
 
+  it("meets Financial Park as one arrival district: the promenade starts at its door and ramp, nothing of the garden stands in it", () => {
+    const f = scene.financial!, park = f.park, W = (x: number, z: number) => ({ x: f.x + x, z: f.z + z });
+    // Ground-level station parts (walls, glass, totems, lifts, stairs), as world boxes.
+    const ground = [...parts.solid, ...parts.glass, ...parts.tinted].filter((q) => q.p[1] - TERRACE_H < 1 && q.p[0] < parts.bridge!.from[0]);
+    const hit = (x: number, z: number, r: number) => ground.some((q) => Math.abs(q.p[0] - x) < q.s[0] / 2 + r && Math.abs(q.p[2] - z) < q.s[2] / 2 + r);
+    for (const [x, z] of [...park.trees, ...park.lights, ...park.benches]) { const w = W(x, z); expect(hit(w.x, w.z, 0.3), `park item at ${x},${z}`).toBe(false); }
+    for (const g of park.pergolas) for (let i = 0; i <= 8; i++) { const t = g.a0 + (g.a1 - g.a0) * i / 8, w = W(g.x + Math.cos(t) * g.r, g.z + Math.sin(t) * g.r); expect(hit(w.x, w.z, g.depth / 2 + 0.1)).toBe(false); }
+    for (const q of park.pools) { const w = W(q.x + q.w / 2, q.z + q.d / 2); expect(hit(w.x, w.z, Math.max(q.w, q.d) / 2)).toBe(false); }
+    // The promenade spans the main door and the ramp, and the forecourt reaches the station's frontage.
+    const prom = park.plazas.find((q) => q.d > 5)!, fore = park.plazas.find((q) => q.w > 5)!, local = (x: number) => W(x, 0).x - stop.point[0];
+    expect(local(prom.x)).toBeLessThan(BUSINESS_STATION.entrance.x0 + 0.5); expect(local(prom.x + prom.w)).toBeGreaterThan(BUSINESS_STATION.ramp.x1);
+    const frontage = Math.max(...ground.filter((q) => q.c === BUSINESS_STATION.colors.glass).map((q) => q.p[2] + q.s[2] / 2));
+    expect(W(0, fore.z).z).toBeLessThan(frontage + 0.3);
+  });
+
   it("has a canopy surface over the whole station with a glass skylight over the concourse", () => {
     const g = canopyGrid(stop, TERRACE_H);
     expect(g.indices.length).toBeGreaterThan(0); expect(g.skylight.length).toBeGreaterThan(0);
