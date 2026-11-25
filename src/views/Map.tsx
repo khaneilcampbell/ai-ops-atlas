@@ -71,7 +71,8 @@ import { AGENCY_OFFICE_ID } from "./office/agencyInteriorPlan";
 import { BOH_OFFICE_ID } from "./office/businessHqInteriorPlan";
 import { projectDisplayName } from "./map3d/businessHqPlan";
 import { STATION_OFFICE_ID } from "./office/stationInteriorPlan";
-import { AIENG_OFFICE_ID } from "./map3d/aiEngineeringPlan";
+import { AIENG_KEY, AIENG_NAME, AIENG_OFFICE_ID } from "./map3d/aiEngineeringPlan";
+import { WORKSPACE } from "../modules/workspace";
 import { STADIUM_OFFICE_ID } from "./map3d/stadiumPlan";
 import { YACHT_OFFICE_ID } from "./map3d/yachtPlan";
 import { GOLD_JET_OFFICE_ID } from "./map3d/goldJetIds";
@@ -861,7 +862,11 @@ export function MapView({active=true}:{active?:boolean}) {
   // Level of detail: windows, trees and footpaths only once there is room to see them.
   const detail = k >= 0.5 || layout.districts.length < 30;
   const focused = layout.districts.find((d) => d.project.id === focus) ?? layout.districts[0];
-  const barProject = catalog.projects.find(p => p.id === (selection?.kind === "project" ? selection.id : focus)) ?? focused?.project;
+  // Nov 25: AI Engineering Center operates with a catalog project (workspace.yaml `project`): its bar shows that project
+  // under the building's own name.
+  const landmarkBar = selection?.kind === "service" && `service:${selection.id}` === AIENG_KEY ? WORKSPACE.landmarks.find(l => l.id === selection.id)?.project : undefined;
+  const barProject = catalog.projects.find(p => p.id === (landmarkBar ?? (selection?.kind === "project" ? selection.id : focus))) ?? focused?.project;
+  const barTitle = landmarkBar ? AIENG_NAME : undefined;
   const isSelected = (kind: "agent" | "repo" | "project", id: string) => selection?.kind === kind && selection.id === id;
   const selectedDistrict = selKey ? where.get(selKey)?.district : undefined;
   const selProject = selection?.kind === "project" ? selection.id : selectedProject?.id;
@@ -1511,7 +1516,7 @@ export function MapView({active=true}:{active?:boolean}) {
           </ul>
         )}
 
-        {!office.projectId && barProject && selection && <ProjectBar d={{project:barProject,crew:catalog.agents.filter(a=>a.projectId===barProject.id),lots:[]}} onOpenList={() => setView("agents")} />}
+        {!office.projectId && barProject && selection && <ProjectBar d={{project:barProject,crew:catalog.agents.filter(a=>a.projectId===barProject.id),lots:[]}} title={barTitle} onOpenList={() => setView("agents")} />}
       </div>
 
       {!office.projectId && (pickedLink ? <ConnectionPanel c={pickedLink} onClose={() => setLinkSel(null)} /> : selection && <DetailPanel docked />)}
@@ -1776,7 +1781,7 @@ function NeighborhoodLabel({ n, scale }: { n: Neighborhood; scale: number }) {
   );
 }
 
-function ProjectBar({ d, onOpenList }: { d: Pick<District,"project"|"crew"|"lots">; onOpenList: () => void }) {
+function ProjectBar({ d, title, onOpenList }: { d: Pick<District,"project"|"crew"|"lots">; title?: string; onOpenList: () => void }) {
   const { repos, select, setFilters, clearFilters } = useAtlas();
   const agents: Agent[] = [...d.crew, ...d.lots.map((l) => l.agent)];
   const snap = repoData(repos[d.project.repository]);
@@ -1791,7 +1796,7 @@ function ProjectBar({ d, onOpenList }: { d: Pick<District,"project"|"crew"|"lots
           <div className="eyebrow">
             {d.project.repository} · {residentsLabel(d.crew.filter(isAiAgent).length, d.crew.filter(a => !isAiAgent(a)).length + d.lots.length)}
           </div>
-          <h3>{projectDisplayName(d.project)}</h3>
+          <h3>{title ?? projectDisplayName(d.project)}</h3>
         </div>
         <span className="grow" />
         <StatusPill status={d.project.status} />
