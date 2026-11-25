@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { catalog } from "../../catalog";
 import { layoutMap } from "../mapLayout";
@@ -17,6 +18,7 @@ const all = [...parts.solid, ...parts.glass, ...parts.tinted, ...parts.lights];
 // Back to the station's own frame (x along the track, z inland) for checks that care which side of the track a part is.
 const local = (x: number, z: number) => { const tx = Math.sin(stop.yaw), tz = Math.cos(stop.yaw), dx = x - stop.point[0], dz = z - stop.point[1]; return { x: tx * dx + tz * dz, z: -tz * dx + tx * dz }; };
 
+const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
 describe("Business District Rail Station", () => {
   it("stays at the Financial District stop, its station parts inside the old station's footprint", () => {
     const bridgeX0 = parts.bridge!.from[0];
@@ -49,15 +51,16 @@ describe("Business District Rail Station", () => {
 
   it("bridges the concourse to Business Operations Center's west wing, enclosed and elevated, at the Center's Floor 2", () => {
     const b = parts.bridge!;
-    // Nov 25: it runs right on to the glass of the bridge link, the glazed block on the wing's west face: no gap.
-    expect(b.to[0]).toBeCloseTo(hq.x + BOH_MODEL.bridgeLink.x0, 6);
-    const L = BOH_MODEL.bridgeLink, yb = hq.z - b.to[1];
-    expect(yb - BUSINESS_STATION.bridge.halfWidth).toBeGreaterThan(L.y0 + 0.15); expect(yb + BUSINESS_STATION.bridge.halfWidth).toBeLessThan(L.y1 - 0.15);
-    expect(L.x1).toBeCloseTo(BOH_MODEL.westWing.x0, 9);
+    // Nov 25: it runs right on to the glass of the wing's own west face (no separate link block): no gap.
+    const W = BOH_MODEL.westWing, yb = hq.z - b.to[1];
+    expect(b.to[0]).toBeCloseTo(hq.x + W.x0, 6);
+    expect(yb - BUSINESS_STATION.bridge.halfWidth).toBeGreaterThan(W.y0 + 0.15); expect(yb + BUSINESS_STATION.bridge.halfWidth).toBeLessThan(W.y1 - 0.15);
+    expect(script).toContain(`WX = (${W.x0}, ${W.x1}, ${W.y0}, ${W.y1})`);
     // Inside, Floor 2's portal stands on the same glass line, at the floor the bridge's deck is on (Floor 2, 2 storeys up).
-    const f2 = hqLevel(2), K = 2.4, portal = f2.solid.filter((q) => Math.abs(q.p[0] - L.x0 * K) < 1e-6 && q.s[1] > 2);
-    expect(portal.length, "stone jambs at the link's west glass").toBeGreaterThanOrEqual(2);
-    expect(f2.labels.find((x) => x.name === "Station bridge")!.p[0]).toBeLessThan(L.x0 * K);
+    const f2 = hqLevel(2), K = 2.4, portal = f2.solid.filter((q) => Math.abs(q.p[0] - W.x0 * K) < 1e-6 && q.s[1] > 2);
+    expect(portal.length, "stone jambs at the wing's west glass").toBeGreaterThanOrEqual(2);
+    expect(f2.labels.find((x) => x.name === "Station bridge")!.p[0]).toBeLessThan(W.x0 * K);
+    expect(f2.labels.map((x) => x.name)).toContain("Bridge link");
     expect(b.y).toBeCloseTo(BOH_HEIGHTS.storey * 2, 9);
     // A real joint at both ends: lit doors on each facade line inside a stone portal.
     for (const x of [b.from[0], b.to[0]]) {

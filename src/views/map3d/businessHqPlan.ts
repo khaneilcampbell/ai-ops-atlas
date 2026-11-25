@@ -70,16 +70,11 @@ export const BOH_MODEL={
  forecourt:3.1,
  annex:{dx:9.7,dz:1.2,w:3.4,d:3.2,h:1.72},
  walkway:{y:.7,h:.72},
- /** The Investment Operations wing on the HQ's west side, model space [x0, x1, y0, y1] and height (build script WX, WH). */
- westWing:{x0:-10.6,x1:-4.6,y0:-3.85,y1:4.6,h:2.8},
+ /** The Investment Operations wing on the HQ's west side, model space [x0, x1, y0, y1] and height (build script WX, WH).
+  * Nov 25: its west face reaches x0 = -11.0 and back to y1 = 5.4, so the station bridge lands on its flat glass (the separate link block there is gone). */
+ westWing:{x0:-11.0,x1:-4.6,y0:-3.85,y1:5.4,h:2.8},
  /** The wing's set-back upper block (Khaneil 2026-11-24: "make this side of the building taller"): four more storeys. */
  westWingUpper:{x0:-10.0,x1:-4.6,y0:-3.25,y1:4.2,h:2.8+.12+2.8},
- /**
-  * The bridge link (Khaneil, Nov 25: "connect properly to building or expand building"): a glazed block on the
-  * wing's west face, the lower block's full height, that the station bridge runs into on its Floor 2. Built in code
-  * (bohWaterfront.ts), drawn inside too. x0 is its west glass line, where the bridge ends.
-  */
- bridgeLink:{x0:-11.0,x1:-10.6,y0:2.3,y1:5.0},
  /**
   * The operations wing (Khaneil 2026-11-24, "connected Business Operations campus"), build script OW: an L of a
   * four-storey leg along the front street and a five-storey leg up the east lane, whose upper floors (from the
@@ -102,7 +97,7 @@ export const BOH_GROUNDS={
  /** Service road up the west side and along the back to the garage (concept diagram, site plan). */
  laneWest:[-11.9,-11.05,-8.3,6.95],
  /** The wing's garden court, between the wing and the district street. */
- westCourt:[-10.6,-4.6,-8.15,-3.85],
+ westCourt:[-11.0,-4.6,-8.15,-3.85],
  /** Along the strip behind the plot, between the deeper podium and the perimeter rail, into the loading yard. */
  laneBack:[-11.05,12.45,6.1,6.95],
  /** Vehicles in the model: cars in the garage, box trucks and a semi at the loading yard and on the lane. */

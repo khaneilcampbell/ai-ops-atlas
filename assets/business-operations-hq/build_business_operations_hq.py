@@ -641,7 +641,10 @@ hedge(H, -10.4, 4.9, PB + .12, PB + .26, .18)                                   
 # module moves into the HQ). Four storeys on the HQ's west side where the tower and the old west road stood: rounded
 # green glass like the podium, a white roof band, gold fins on the front, a gold entrance canopy onto a garden court,
 # and a planted roof terrace. Matches BOH_MODEL.westWing and the interior's SHAPE.westWing.
-WX = (-10.6, -4.6, -3.85, 4.6); WH = 4 * F
+# Nov 25 (Khaneil: "undo extra building part ... have the building expand to align"): the wing itself reaches out to
+# x = -11 and back to y = 5.4, so the station bridge (y 3.91 to 4.71) lands on its flat glass, in place of the separate
+# glazed link block that stood there.
+WX = (-11, -4.6, -3.85, 5.4); WH = 4 * F
 rbox(H, "curtain", WX[0] + .05, WX[1], WX[2] + .05, WX[3] - .05, 0, WH, .55)
 rbox(H, "stone", WX[0] - .04, WX[1], WX[2] - .04, WX[3] + .04, WH - .02, WH + .12, .6)
 for x in (-9.6, -8.6, -6.6, -5.6):

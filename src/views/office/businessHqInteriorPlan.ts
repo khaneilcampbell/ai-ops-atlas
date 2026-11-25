@@ -2,7 +2,7 @@ import {BOH_FINISH} from "../map3d/bohFinish";
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 import {OFFICE_COLORS as O} from "./palette";
 import {WATERFRONT,terraceBreaks,terraceDepth} from "../map3d/bohWaterfront";
-import {BOH_MODEL,BOH_TIERS} from "../map3d/businessHqPlan";
+import {BOH_TIERS} from "../map3d/businessHqPlan";
 
 /**
  * Business Operations HQ inside "Enter building" (Khaneil, 2026-11-24: "the interior does not match the exterior").
@@ -36,7 +36,7 @@ export const SHAPE={
  tier2:[-2.8,2.8,-4.0,3.8],                                // set in .8 at the sides and back, .35 at the front (S2, S2F)
  annex:[8.0,11.4,-2.8,0.4],
  // The Investment Operations wing's lower block, four storeys on the west side (build script WX; BOH_MODEL.westWing).
- westWing:[-10.6,-4.6,-3.85,4.6],
+ westWing:[-11.0,-4.6,-3.85,5.4],                           // Nov 25: out to the station bridge (no link block)
  // Its set-back upper block, four more storeys (build script WU; BOH_MODEL.westWingUpper), Nov 24: "make this side taller".
  westWingUpper:[-10.0,-4.6,-3.25,4.2],
  // Nov 24 (Khaneil: "the left side of the building needs connection for agents"): the glazed link between the wing
@@ -219,19 +219,14 @@ function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];sea
   out.labels.push({name:"Investment research",sub:"Wing floors 4 to 7 · set back over a planted terrace",p:[ix(-7.6),2.6,iz(1.6)]},{name:"Wing terrace",sub:"On the lower block's roof",p:[ix(-7.6),1.6,iz(-2.15)]});
   return;}
  out.solid.push(over(w,-.3,0,C.slab),over(w,0,.02,level===0?C.marble:"#e9e1cf",.05));
- // Nov 25: the bridge link, a glazed block on the wing's west face (BOH_MODEL.bridgeLink, the map's too), on every
- // floor of the lower block; the station bridge runs into its west glass on Floor 2.
- const L=BOH_MODEL.bridgeLink,link:R=[L.x0,L.x1,L.y0,L.y1];
- out.solid.push(over(link,-.3,0,C.slab),over(link,0,.02,level===0?C.marble:"#e9e1cf",.05));
- add(wall("s",L.y0,L.x0,L.x1,[]));add(wall("n",L.y1,L.x0,L.x1,[]));if(level!==2)add(wall("w",L.x0,L.y0,L.y1,[]));
- if(level===2){                                                                            // Floor 2: the station bridge's door, in the link
-  add(shell(w,["e","w"]));add(wall("w",w[0],w[2],w[3],[[L.y0+.1,L.y1-.1]]));            // the wing opens into the link
-  const [b0,b1]=SHAPE.stationBridge,stub:R=[L.x0-1.0,L.x0,b0,b1];add(wall("w",L.x0,L.y0,L.y1,[[b0,b1]]));out.solid.push(over(stub,-.3,0,C.stone));
+ if(level===2){                                                                            // Floor 2: the station bridge's door, in the wing's west face
+  const [b0,b1]=SHAPE.stationBridge,stub:R=[w[0]-1.0,w[0],b0,b1];
+  add(shell(w,["e","w"]));add(wall("w",w[0],w[2],w[3],[[b0,b1]]));out.solid.push(over(stub,-.3,0,C.stone));
   for(const y of [b0,b1])add(wall(y===b0?"s":"n",y,stub[0],stub[1],[]));
-  // The doorway as outside: a warm-stone portal and lit glass doors in the link's west glass, the bridge beyond.
-  for(const y of [b0,b1])out.solid.push(at(ix(L.x0),WALL/2,iz(y),.5,WALL,.3,C.stone));
-  out.solid.push(at(ix(L.x0),WALL+.1,iz((b0+b1)/2),.5,.3,(b1-b0)*K+.6,C.stone));
-  out.labels.push({name:"Station bridge",sub:"Walk through to Business District Rail Station →",p:[ix(L.x0-.5),2.4,iz((b0+b1)/2)],goto:STATION_OFFICE_ID,gotoFloor:1},{name:"Bridge link",sub:"Glazed link on the wing's west face",p:[ix((L.x0+L.x1)/2),.9,iz(L.y0-.6)]});
+  // The doorway as outside: a warm-stone portal and lit glass doors in the wing's west glass, the bridge beyond.
+  for(const y of [b0,b1])out.solid.push(at(ix(w[0]),WALL/2,iz(y),.5,WALL,.3,C.stone));
+  out.solid.push(at(ix(w[0]),WALL+.1,iz((b0+b1)/2),.5,.3,(b1-b0)*K+.6,C.stone));
+  out.labels.push({name:"Station bridge",sub:"Walk through to Business District Rail Station →",p:[ix(w[0]-.5),2.4,iz((b0+b1)/2)],goto:STATION_OFFICE_ID,gotoFloor:1},{name:"Bridge link",sub:"The station bridge's door on the wing's west face",p:[ix(w[0]+.6),.9,iz(b0-.6)]});
  }
  else if(level>0)add(shell(w,["e"]));
  else{                                                                                    // ground floor: the wing's own door onto the court
@@ -246,7 +241,7 @@ function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];sea
  if(level===0){
   out.solid.push(at(ix(-9.3),.55,iz(-3.05),ix(1.6),1.1,.8,C.oak),at(ix(-9.3),1.12,iz(-3.05),ix(1.7),.08,.9,C.gold));   // reception desk, beside the door
   // The garden court outside: paving, a lawn with two flowering trees, a round fountain.
-  out.solid.push(over([-10.6,-4.6,-8.15,-3.85],-.3,.02,C.paving),over([-10.3,-8.6,-7.85,-4.85],0,.06,C.green),at(ix(-6.4),.15,iz(-6.05),ix(1.2),.3,ix(1.2),C.stone),at(ix(-6.4),.2,iz(-6.05),ix(1.0),.3,ix(1.0),C.water));
+  out.solid.push(over([-11.0,-4.6,-8.15,-3.85],-.3,.02,C.paving),over([-10.3,-8.6,-7.85,-4.85],0,.06,C.green),at(ix(-6.4),.15,iz(-6.05),ix(1.2),.3,ix(1.2),C.stone),at(ix(-6.4),.2,iz(-6.05),ix(1.0),.3,ix(1.0),C.water));
   for(const y of [-6.95,-5.65])out.plants.push({x:ix(-9.45),z:iz(y),y:1.3,r:.7,c:C.purple});
   out.labels.push({name:"Garden court",sub:"In front of the wing",p:[ix(-7.6),1.6,iz(-6.05)]});
   out.visitors.push([ix(-7.0),iz(-2.65)]);

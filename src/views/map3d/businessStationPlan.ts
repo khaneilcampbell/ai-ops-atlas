@@ -173,8 +173,8 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
   portal(toX,-dir*.28);portal(fx,dir*.28);
   return {from:[fx,fz] as [number,number],to:[toX,fz] as [number,number],y:ft};
  };
- // To Business Operations Center: it runs on to the glass of the bridge link on the wing's west face.
- const bridge=hq?enclosed(cc.x1,S.bridge.z,hq.x+BOH_MODEL.bridgeLink.x0,BOH_GROUNDSafe(hq)):undefined;
+ // To Business Operations Center: it runs on to the glass of the Investment Operations wing's west face.
+ const bridge=hq?enclosed(cc.x1,S.bridge.z,hq.x+BOH_MODEL.westWing.x0,BOH_GROUNDSafe(hq)):undefined;
  // Nov 25: to AI Engineering Center, from the west wall on to its podium's east glass, on the land side.
  const westBridge=aiEngFacadeX!==undefined?enclosed(cc.x0,S.westBridge.z,aiEngFacadeX):undefined;
  // Nov 25: where the station stands further north of Financial Park than the plan assumes (the "By district" grouping),

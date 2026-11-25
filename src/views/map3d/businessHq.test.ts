@@ -203,14 +203,13 @@ describe("Business Operations Center enlarged toward its front street (Khaneil, 
     // Front faces came forward G; the back stayed.
     expect(M.podium.front).toBeCloseTo(3 + G, 9); expect(M.podium.back).toBe(5.6); expect(M.podium.d).toBeCloseTo(M.podium.front + M.podium.back, 9);
     expect(M.tower.back - M.tower.d / 2).toBeCloseTo(-2.9 - G, 9); expect(M.tower.back + M.tower.d / 2).toBeCloseTo(4.6, 9);
-    expect(M.westWing.y0).toBeCloseTo(-2.4 - G, 9); expect(M.westWing.y1).toBe(4.6);
+    expect(M.westWing.y0).toBeCloseTo(-2.4 - G, 9); expect(M.westWing.y1).toBe(5.4);   // (back to the station bridge, Nov 25)
     expect(M.westWingUpper.y0).toBeCloseTo(-1.8 - G, 9); expect(M.westWingUpper.y1).toBe(4.2);
     for (const r of [M.opsWing.front, M.opsWing.east, M.opsWing.podium]) expect(r[2]).toBeCloseTo(-6.3 - G, 9);
     expect(M.opsWing.front[3]).toBeCloseTo(-5.1 - G, 9);
     // What does not move: the east leg's back on the hub, the skybridge, the hub, the bridge link, the garage and yard.
     expect(M.opsWing.east[3]).toBe(-2.95); expect(M.opsWing.landing).toBe(-2.3); expect(M.opsWing.bridge).toEqual([3.3, 9.9, -2.85, -2.4]);
     expect(M.annex).toEqual({ dx: 9.7, dz: 1.2, w: 3.4, d: 3.2, h: 1.72 });
-    expect(M.bridgeLink).toEqual({ x0: -11.0, x1: -10.6, y0: 2.3, y1: 5.0 });
     expect(BOH_GROUNDS.garage).toEqual([5.2, 8.7, 1.3, 5.2]); expect(BOH_GROUNDS.yard).toEqual([8.8, 12.45, .45, 6.1]);
   });
   it("keeps its service lane on the moved street and its whole front clear of the street's north walk", () => {
