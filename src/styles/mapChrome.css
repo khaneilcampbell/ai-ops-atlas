@@ -88,3 +88,6 @@
 @media (prefers-reduced-transparency: reduce) {
   .m3-plaque, .map-stage .map-controls, .map-legend, .map-tip, .m3-pill.hood { background: var(--forest-900); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* Two ways in from one panel (Business Operations Center: the building, and the station joined to it by the bridge). */
+.enter-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); }
