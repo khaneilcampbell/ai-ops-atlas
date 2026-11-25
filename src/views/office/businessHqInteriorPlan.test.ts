@@ -1,7 +1,7 @@
 import { BOH_HEIGHTS } from "../map3d/businessHqPlan";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { BOH_ENTRANCE, BOH_FLOORS, BOH_GROUND_FLOOR, BOH_MODEL } from "../map3d/businessHqPlan";
+import { BOH_ENTRANCE, BOH_FLOORS, BOH_GROUND_FLOOR, BOH_MODEL, BOH_GROW } from "../map3d/businessHqPlan";
 import { DOOR, K, LIFT, SHAPE, WING_DOOR, hqLevel, hqSeats } from "./businessHqInteriorPlan";
 
 const levels = [0, 1, 2, 3, 4].map(hqLevel);
@@ -15,7 +15,10 @@ describe("Business Operations HQ interior", () => {
     const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
     for (const s of ["RY0 = -1.7", "WX0, WX1, WY1 = 1.75, PW / 2 - .4, -1.5", "AX, AY0, AY1 = 1.5"]) expect(script).toContain(s);
     // The upper tier's setbacks and the atrium's stone frame come from the script's own constants.
-    const num = (name: string) => Number(script.match(new RegExp(`^${name} = (-?[\\d.]+)`, "m"))![1]);
+    // (Nov 25: the front grew GROW toward the street; a constant written "x - GROW" reads as that.)
+    const grow = Number(script.match(/^GROW = ([\d.]+)/m)![1]);
+    expect(grow).toBe(BOH_GROW);
+    const num = (name: string) => { const m = script.match(new RegExp(`^${name} = (-?[\\d.]+)( - GROW)?`, "m"))!; return Number(m[1]) - (m[2] ? grow : 0); };
     const s2 = num("S2"), s2f = num("S2F"), pyw = num("PYW"), fy = num("FY");
     expect(SHAPE.tier2[1]).toBeCloseTo(SHAPE.tier1[1] - s2, 6);
     expect(SHAPE.tier2[3]).toBeCloseTo(SHAPE.tier1[3] - s2, 6);

@@ -27,29 +27,30 @@ export const LEVEL=4,WALL=3.2;
 /** The exterior's footprints, model space [x0, x1, y0, y1] (build_business_operations_hq.py). */
 export const SHAPE={
  rear:[-4.8,4.8,-1.7,5.6],                                   // deepened into the strip behind (2026-11-24)
- wings:[[-4.4,-1.75,-3.0,-1.5],[1.75,4.4,-3.0,-1.5]],
- atrium:[-1.5,1.5,-3.05,-1.6],
- pylons:[[-2.1,-1.5,-3.35,-2.5],[1.5,2.1,-3.35,-2.5]],  // the broad stone frame round the atrium (script PYW), 0.3 proud of the glass (REVEAL)
+ // Nov 25: the front grew BOH_GROW (1.45) toward the street, as the exterior's (build script GROW).
+ wings:[[-4.4,-1.75,-4.45,-1.5],[1.75,4.4,-4.45,-1.5]],
+ atrium:[-1.5,1.5,-4.5,-1.6],
+ pylons:[[-2.1,-1.5,-4.8,-3.95],[1.5,2.1,-4.8,-3.95]],  // the broad stone frame round the atrium (script PYW), 0.3 proud of the glass (REVEAL)
  // The tower comes forward to the podium front and wraps the atrium (concept diagram front elevation).
- tier1:[-3.6,3.6,-2.9,4.6],
- tier2:[-2.8,2.8,-2.55,3.8],                                // set in .8 at the sides and back, .35 at the front (S2, S2F)
+ tier1:[-3.6,3.6,-4.35,4.6],
+ tier2:[-2.8,2.8,-4.0,3.8],                                // set in .8 at the sides and back, .35 at the front (S2, S2F)
  annex:[8.0,11.4,-2.8,0.4],
  // The Investment Operations wing's lower block, four storeys on the west side (build script WX; BOH_MODEL.westWing).
- westWing:[-10.6,-4.6,-2.4,4.6],
+ westWing:[-10.6,-4.6,-3.85,4.6],
  // Its set-back upper block, four more storeys (build script WU; BOH_MODEL.westWingUpper), Nov 24: "make this side taller".
- westWingUpper:[-10.0,-4.6,-1.8,4.2],
+ westWingUpper:[-10.0,-4.6,-3.25,4.2],
  // Nov 24 (Khaneil: "the left side of the building needs connection for agents"): the glazed link between the wing
  // and the tower across the podium roof, wing floors 3 to 7 (build script WING_LINK).
  wingLink:[-4.6,-3.6,.3,1.5],
  // Nov 24 (Khaneil: "connected Business Operations campus"): the operations wing east of the HQ (build script OW;
  // BOH_MODEL.opsWing). Its front leg west of the corner, its east leg, the east leg's top-floor landing over the
  // annex's front edge, the ground-level podium joining it to the HQ, the skybridge, and the courtyard between.
- opsFront:[5.8,9.9,-6.3,-5.1],
- opsEast:[9.9,11.4,-6.3,-2.95],
+ opsFront:[5.8,9.9,-7.75,-6.55],
+ opsEast:[9.9,11.4,-7.75,-2.95],
  opsLanding:[9.9,11.4,-2.95,-2.3],
- opsPodium:[4.4,5.8,-6.3,-1.6],
+ opsPodium:[4.4,5.8,-7.75,-1.6],
  skybridge:[3.6,9.9,-2.85,-2.4],
- courtyard:[5.8,9.9,-5.1,-2.95],
+ courtyard:[5.8,9.9,-6.55,-2.95],
  // Nov 25: the enclosed bridge from Business District Rail Station's concourse arrives at the west wing's west face on
  // Floor 2 (businessStationPlan.ts); [y0, y1] across its width, model space. A test ties it to the map.
  // Nov 25: where the bridge arrives in the map's "By district" grouping (the app's), which places the station a little
@@ -158,7 +159,7 @@ function opsWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];seat
  const floor=(r:R)=>out.solid.push(over(r,-.3,0,C.slab),over(r,0,.02,level===0?C.marble:"#e9e1cf",.05));
  const roof=(r:R,trees:[number,number][])=>{out.solid.push(over(r,-.3,0,C.paving),over([r[0]+.2,r[1]-.2,r[2]+.2,r[3]-.2],0,.06,C.green));for(const [x,y] of trees)planter(ix(x),iz(y),0,out,x<9?C.purple:C.green,.5);};
  if(level>=6)return;
- if(level===5){roof([e[0],e[1],e[2],l[3]],[[10.65,-4.2]]);out.labels.push({name:"Operations wing roof",sub:"Green roof on the east leg",p:[ix(10.65),2.2,iz(-4.6)]});return;}
+ if(level===5){roof([e[0],e[1],e[2],l[3]],[[10.65,-4.9]]);out.labels.push({name:"Operations wing roof",sub:"Green roof on the east leg",p:[ix(10.65),2.2,iz(-5.3)]});return;}
  if(level===3){                                                                            // the front leg's top floor, open into the east leg
   floor(f);add(wall("s",f[2],f[0],f[1],[]));add(wall("n",f[3],f[0],f[1],[]));add(wall("w",f[0],f[2],f[3],[]));
   deskRows([f[0]+.2,f[1]-.1,f[2]+.1,f[3]-.1],3,"Operations wing",out,1);
@@ -168,9 +169,9 @@ function opsWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];seat
   // Front leg open into the east leg; at street level open to the podium too, with the wing's own door on the street.
   add(level===0?wall("s",f[2],f[0],f[1],[[8.6,9.2]]):wall("s",f[2],f[0],f[1],[]));add(wall("n",f[3],f[0],f[1],[]));if(level>0)add(wall("w",f[0],f[2],f[3],[]));
   add(wall("e",e[1],e[2],e[3],[]));add(wall("s",e[2],e[0],e[1],[]));add(wall("n",e[3],e[0],e[1],[]));add(wall("w",e[0],e[2],e[3],[[f[2],f[3]]]));
-  deskRows([f[0]+.2,f[1]-.1,f[2]+.1,f[3]-.1],level,"Operations wing",out,1);deskRows([e[0]+.1,e[1]-.1,-4.9,-3.2],level,"Operations wing",out,1);
-  out.solid.push(over([10.2,11.1,-5.0,-4.4],0,WALL,C.stone));                                // the wing's stair core
-  out.labels.push({name:"Operations wing",sub:level===0?"Its own entrance on the street":`Floor ${level} · three storeys on the street, four on the lane`,p:[ix(8.0),2.6,iz(-5.7)]});
+  deskRows([f[0]+.2,f[1]-.1,f[2]+.1,f[3]-.1],level,"Operations wing",out,1);deskRows([e[0]+.1,e[1]-.1,-6.35,-3.2],level,"Operations wing",out,1);
+  out.solid.push(over([10.2,11.1,-6.45,-5.85],0,WALL,C.stone));                                // the wing's stair core
+  out.labels.push({name:"Operations wing",sub:level===0?"Its own entrance on the street":`Floor ${level} · three storeys on the street, four on the lane`,p:[ix(8.0),2.6,iz(-7.15)]});
  }
  if(level===0){
   // Its entrance: champagne canopy over the door on the street, as outside.
@@ -178,23 +179,23 @@ function opsWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];seat
   out.labels.push({name:"Wing entrance",sub:"Under the champagne canopy",p:[ix(8.9),1.6,iz(f[2]-.6)]});
   // The podium link: one storey, open to the HQ's east wing and to the operations wing.
   floor(p);add(wall("s",p[2],p[0],p[1],[]));add(wall("n",p[3],p[0],p[1],[]));add(wall("e",p[1],p[2],p[3],[[f[2],f[3]]]));
-  out.labels.push({name:"Podium link",sub:"Ground floor, HQ to operations wing",p:[ix(5.1),2.2,iz(-4.0)]});
+  out.labels.push({name:"Podium link",sub:"Ground floor, HQ to operations wing",p:[ix(5.1),2.2,iz(-5.45)]});
   // The courtyard between the buildings: lawn, two trees, flowering shrubs.
   out.solid.push(over(c,-.3,.02,C.paving),over([c[0]+.15,c[1]-.15,c[2]+.15,c[3]-.1],0,.06,C.green));
-  for(const [x,y] of [[6.3,-4.3],[8.4,-4.0]] as [number,number][])out.plants.push({x:ix(x),z:iz(y),y:1.4,r:.75,c:x>7?C.purple:C.green});
-  out.labels.push({name:"Courtyard",sub:"Landscaped, under the skybridge",p:[ix(7.4),1.6,iz(-4.0)]});
-  out.visitors.push([ix(7.0),iz(-3.6)]);
+  for(const [x,y] of [[6.3,-5.0],[8.4,-4.7]] as [number,number][])out.plants.push({x:ix(x),z:iz(y),y:1.4,r:.75,c:x>7?C.purple:C.green});
+  out.labels.push({name:"Courtyard",sub:"Landscaped, under the skybridge",p:[ix(7.4),1.6,iz(-4.7)]});
+  out.visitors.push([ix(7.0),iz(-4.3)]);
  }
  if(level===3||level===4){
   // The east leg's upper floors run on to its landing over the annex; the skybridge arrives on level 3, and the
   // front leg's roof terrace is on level 4.
-  if(level===4)roof(f,[[7.0,-5.7]]);
+  if(level===4)roof(f,[[7.0,-7.15]]);
   const top:R=[e[0],e[1],e[2],l[3]];floor(top);
   // On level 3 the front leg (still a floor) adjoins the east leg's west wall where they meet.
   add(wall("e",top[1],top[2],top[3],[]));add(wall("s",top[2],top[0],top[1],[]));add(wall("n",top[3],top[0],top[1],[]));
   add(wall("w",top[0],top[2],top[3],level===3?[[f[2],f[3]],[b[2],b[3]]]:[]));
-  deskRows([e[0]+.1,e[1]-.1,-4.9,-3.4],level,"Operations wing",out,1);
-  out.solid.push(over([10.2,11.1,-5.0,-4.4],0,WALL,C.stone));
+  deskRows([e[0]+.1,e[1]-.1,-6.35,-3.4],level,"Operations wing",out,1);
+  out.solid.push(over([10.2,11.1,-6.45,-5.85],0,WALL,C.stone));
   if(level===4)out.labels.push({name:"Operations wing",sub:"Top floor, east leg · roof terrace on the street leg",p:[ix(10.65),2.6,iz(-3.6)]});
  }
  if(level===3){
@@ -208,13 +209,13 @@ function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];sea
  const u=SHAPE.westWingUpper;
  if(level===5){                                                                            // the upper block's green roof
   out.solid.push(over(u,-.3,0,C.paving),over([u[0]+.35,u[1]-.3,u[2]+.35,u[3]-.35],0,.06,C.green));
-  for(const [x,y] of [[-9.3,-1.0],[-7.0,2.4]] as [number,number][])planter(ix(x),iz(y),0,out,C.green,.55);
+  for(const [x,y] of [[-9.3,-2.45],[-7.0,2.4]] as [number,number][])planter(ix(x),iz(y),0,out,C.green,.55);
   out.labels.push({name:"Wing roof garden",sub:"On top of the Investment Operations wing",p:[ix(-7.6),2.2,iz(1.2)]});return;}
  if(level===4){                                                                            // floors 4 to 7: the set-back upper block
   out.solid.push(over(u,-.3,0,C.slab),over(u,0,.02,"#e9e1cf",.05));add(shell(u,["e"]));
   for(const r of [[w[0],w[1],w[2],u[2]],[w[0],u[0],u[2],w[3]],[u[0],w[1],u[3],w[3]]] as R[])out.solid.push(over(r,-.3,0,C.paving));  // the terrace round it
-  for(const [x,y] of [[-9.6,-2.25],[-7.4,-2.25],[-5.6,-2.25],[-10.45,1.0],[-10.45,3.4]] as [number,number][])planter(ix(x),iz(y),0,out,x>-8&&y<-2?C.purple:C.green,.45);
-  deskRows([-9.9,-4.8,-.8,3.6],4,"Investment research",out,3);
+  for(const [x,y] of [[-9.6,-3.7],[-7.4,-3.7],[-5.6,-3.7],[-10.45,1.0],[-10.45,3.4]] as [number,number][])planter(ix(x),iz(y),0,out,x>-8&&y<-2?C.purple:C.green,.45);
+  deskRows([-9.9,-4.8,-2.25,3.6],4,"Investment research",out,3);
   out.labels.push({name:"Investment research",sub:"Wing floors 4 to 7 · set back over a planted terrace",p:[ix(-7.6),2.6,iz(1.6)]},{name:"Wing terrace",sub:"On the lower block's roof",p:[ix(-7.6),1.6,iz(-2.15)]});
   return;}
  out.solid.push(over(w,-.3,0,C.slab),over(w,0,.02,level===0?C.marble:"#e9e1cf",.05));
@@ -240,15 +241,15 @@ function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];sea
  }
  const room=[["Investment Operations","Holdings and balances, read only"],["Portfolio and holdings","Positions and statement summaries"],["Trade journal and reporting","Agent trade records and reports"],["Risk limits","Limits review and committee room"]][level];
  if(level===3){meeting(ix(-7.6),iz(1.0),out);deskRows([-10.6,-4.6,2.6,4.4],3,room[0],out,1);}
- else deskRows([-10.6,-4.8,-1.6,4.2],level,room[0],out,3);
+ else deskRows([-10.6,-4.8,-3.05,4.2],level,room[0],out,3);
  if(level===2)for(const x of [-9.8,-8.6,-7.4,-6.2])out.solid.push(at(ix(x),1.0,iz(4.3),1.8,2.0,.5,C.oak));
  if(level===0){
-  out.solid.push(at(ix(-9.3),.55,iz(-1.6),ix(1.6),1.1,.8,C.oak),at(ix(-9.3),1.12,iz(-1.6),ix(1.7),.08,.9,C.gold));   // reception desk, beside the door
+  out.solid.push(at(ix(-9.3),.55,iz(-3.05),ix(1.6),1.1,.8,C.oak),at(ix(-9.3),1.12,iz(-3.05),ix(1.7),.08,.9,C.gold));   // reception desk, beside the door
   // The garden court outside: paving, a lawn with two flowering trees, a round fountain.
-  out.solid.push(over([-10.6,-4.6,-6.7,-2.4],-.3,.02,C.paving),over([-10.3,-8.6,-6.4,-3.4],0,.06,C.green),at(ix(-6.4),.15,iz(-4.6),ix(1.2),.3,ix(1.2),C.stone),at(ix(-6.4),.2,iz(-4.6),ix(1.0),.3,ix(1.0),C.water));
-  for(const y of [-5.5,-4.2])out.plants.push({x:ix(-9.45),z:iz(y),y:1.3,r:.7,c:C.purple});
-  out.labels.push({name:"Garden court",sub:"In front of the wing",p:[ix(-7.6),1.6,iz(-4.6)]});
-  out.visitors.push([ix(-7.0),iz(-1.2)]);
+  out.solid.push(over([-10.6,-4.6,-8.15,-3.85],-.3,.02,C.paving),over([-10.3,-8.6,-7.85,-4.85],0,.06,C.green),at(ix(-6.4),.15,iz(-6.05),ix(1.2),.3,ix(1.2),C.stone),at(ix(-6.4),.2,iz(-6.05),ix(1.0),.3,ix(1.0),C.water));
+  for(const y of [-6.95,-5.65])out.plants.push({x:ix(-9.45),z:iz(y),y:1.3,r:.7,c:C.purple});
+  out.labels.push({name:"Garden court",sub:"In front of the wing",p:[ix(-7.6),1.6,iz(-6.05)]});
+  out.visitors.push([ix(-7.0),iz(-2.65)]);
  }
  out.labels.push({name:room[0],sub:`${room[1]} · Investment Operations wing`,p:[ix(-7.6),2.6,iz(1.6)]});
 }
@@ -293,21 +294,21 @@ export function hqLevel(level:number):HqLevel{
   atriumFront(out,0);
   // Main lobby: a green rug runs straight in from the doorway, through the security gates, to the lift and stairs.
   // The reception desk stands to the west of the rug, facing it, so the way in is clear.
-  out.solid.push(at(0,.03,iz(-2.4),2.2,.02,3.4,C.rug),at(ix(-1.05),.55,iz(-2.3),.9,1.1,ix(1.0),C.oak),at(ix(-1.05),1.12,iz(-2.3),1.0,.08,ix(1.05),C.gold),
+  out.solid.push(at(0,.03,iz(-3.1),2.2,.02,6.7,C.rug),at(ix(-1.05),.55,iz(-2.3),.9,1.1,ix(1.0),C.oak),at(ix(-1.05),1.12,iz(-2.3),1.0,.08,ix(1.05),C.gold),
    at(ix(-1.05)+.4,1.36,iz(-2.45),.05,.4,.6,C.dark),at(ix(-1.05)+.4,1.36,iz(-2.1),.05,.4,.6,C.dark));
-  for(const x of [-1.7,-.65,.65,1.7])out.solid.push(at(x,.5,iz(-2.75),.12,1,.7,C.dark));           // security gates (a wide middle lane)
-  out.solid.push(at(0,.04,iz(-3.6),ix(3.4),.04,1.6,C.stone));                                   // threshold under the canopy
+  for(const x of [-1.7,-.65,.65,1.7])out.solid.push(at(x,.5,iz(-3.6),.12,1,.7,C.dark));           // security gates (a wide middle lane)
+  out.solid.push(at(0,.04,iz(-5.05),ix(3.4),.04,1.6,C.stone));                                   // threshold under the canopy
   // Outside the entrance: the plaza and the reflecting pool with the gold rings (the exterior's, build script "Plaza").
-  out.solid.push(over([-5.2,5.2,-6.1,-3.0],-.3,.02,C.paving),over([-1.9,1.9,-5.55,-4.15],0,.16,C.stone),over([-1.8,1.8,-5.45,-4.25],.02,.22,C.water));
-  for(const s of [-1,1])for(const x of [2.7,3.75])planter(ix(s*x),iz(-4.7),0,out,x<3?C.purple:C.green,.55);
-  out.labels.push({name:"Reflecting pool",sub:"Plaza, with the gold rings",p:[0,1.6,iz(-4.85)]});
-  out.labels.push({name:"Main lobby",sub:"Security reception",p:[ix(-1.05),2.6,iz(-2.3)]},{name:"Double-height atrium",sub:"Open to the rooflight",p:[0,3.4,iz(-2.0)]});
-  for(const s of [-1,1])planter(s*2.6,iz(-2.9),0,out);
-  out.visitors.push([-1.4,iz(-2.6)],[1.2,iz(-2.3)],[.4,iz(-3.2)]);
+  out.solid.push(over([-5.2,5.2,-7.55,-4.45],-.3,.02,C.paving),over([-1.9,1.9,-7.0,-5.6],0,.16,C.stone),over([-1.8,1.8,-6.9,-5.7],.02,.22,C.water));
+  for(const s of [-1,1])for(const x of [2.7,3.75])planter(ix(s*x),iz(-6.15),0,out,x<3?C.purple:C.green,.55);
+  out.labels.push({name:"Reflecting pool",sub:"Plaza, with the gold rings",p:[0,1.6,iz(-6.3)]});
+  out.labels.push({name:"Main lobby",sub:"Security reception",p:[ix(-1.05),2.6,iz(-2.3)]},{name:"Double-height atrium",sub:"Open to the rooflight",p:[0,3.4,iz(-3.9)]});
+  for(const s of [-1,1])planter(s*2.6,iz(-4.2),0,out);
+  out.visitors.push([-1.4,iz(-3.0)],[1.2,iz(-2.3)],[.4,iz(-4.0)]);
   // West wing: business operations area. East wing: meeting rooms.
   deskRows(SHAPE.wings[0],0,"Business operations area",out);
-  meeting(ix(3.05),iz(-2.25),out);out.solid.push(at(ix(1.85),WALL/2,iz(-2.25),.06,WALL,ix(1.4),C.glass));
-  out.labels.push({name:"Business operations area",sub:"West wing",p:[ix(-3.05),2.4,iz(-2.25)]},{name:"Meeting rooms",sub:"East wing",p:[ix(3.05),2.4,iz(-2.25)]});
+  meeting(ix(3.05),iz(-2.975),out);out.solid.push(at(ix(1.85),WALL/2,iz(-2.975),.06,WALL,ix(2.85),C.glass));
+  out.labels.push({name:"Business operations area",sub:"West wing",p:[ix(-3.05),2.4,iz(-2.975)]},{name:"Meeting rooms",sub:"East wing",p:[ix(3.05),2.4,iz(-2.975)]});
   // Rear west: finance and forecasting suite. Rear east: governance and compliance suite.
   deskRows([-4.8,-1.7,.6,3.0],0,"Finance and forecasting suite",out);deskRows([1.7,4.8,.6,3.0],0,"Governance and compliance suite",out);
   // Behind them, in the new depth: a staff café and a training room either side of a back entrance.
@@ -355,9 +356,9 @@ export function hqLevel(level:number):HqLevel{
   // The wings' roofs: café terraces outside the glass.
   for(const w of SHAPE.wings){const sx=w[0]<0?-1:1,t:R=sx<0?[w[0],SHAPE.tier1[0],w[2],w[3]]:[SHAPE.tier1[1],w[1],w[2],w[3]];
    out.solid.push(over(t,-.3,0,C.paving));                                                  // the wing roof beside the tower
-   const cx=ix((t[0]+t[1])/2),cz=iz(-2.3);
+   const cx=ix((t[0]+t[1])/2),cz=iz(-2.95);
    out.solid.push(at(cx,.4,cz,.9,.06,.9,C.gold),at(cx,1.2,cz,.05,2.4,.05,C.dark),at(cx,2.35,cz,1.6,.08,1.6,C.stone));}
-  out.labels.push({name:"Budget & Forecasting",sub:"Budget vs actual and cash forecasts",p:[ix(-3.2),2.4,iz(1.0)]},{name:"Café terraces",sub:"On the wings' roofs",p:[ix(3.05),2.6,iz(-2.3)]});
+  out.labels.push({name:"Budget & Forecasting",sub:"Budget vs actual and cash forecasts",p:[ix(-3.2),2.4,iz(1.0)]},{name:"Café terraces",sub:"On the wings' roofs",p:[ix(3.05),2.6,iz(-2.95)]});
   out.visitors.push([ix(-.8),iz(1.2)]);
  }else if(level===3){
   title=`Floors ${BOH_TIERS.lower[0]}–${BOH_TIERS.lower[1]} · Governance & Compliance`;atriumFront(out);                         // the tower's lower tier (BOH_HEIGHTS.lowerTier storeys)
@@ -367,7 +368,7 @@ export function hqLevel(level:number):HqLevel{
   deskRows([-3.0,-.4,-.4,2.4],3,"Governance & Compliance",out,3);deskRows([.4,3.6,-.4,2.4],3,"Governance & Compliance",out,3);
   for(const x of [-2.6,-1.3,0,1.3,2.6])out.solid.push(at(ix(x),1.0,iz(4.2),1.8,2.0,.5,C.oak));     // compliance archive shelving
   out.labels.push({name:"Compliance archive",sub:"Policies and audit records",p:[0,2.4,iz(3.6)]});
-  deskRows([-3.6,-1.5,-2.8,-1.7],3,"Governance & Compliance",out,1);deskRows([1.5,3.6,-2.8,-1.7],3,"Governance & Compliance",out,1);
+  deskRows([-3.6,-1.5,-4.2,-1.7],3,"Governance & Compliance",out,1);deskRows([1.5,3.6,-4.2,-1.7],3,"Governance & Compliance",out,1);
   overlook(out);cores(3,out);
   // The podium's roof round the tower: planted terrace.
   for(const r of [[-4.8,-3.6,-1.7,5.6],[3.6,4.8,-1.7,5.6],[-3.6,3.6,4.6,5.6]] as R[])out.solid.push(over(r,-.3,0,C.paving));
@@ -384,14 +385,14 @@ export function hqLevel(level:number):HqLevel{
   wingLink(SHAPE.tier2[0],out);out.labels.push({name:"Wing link",sub:"Glazed walkway to the wing's upper floors",p:[ix(-3.7),2.4,iz(.9)]});
   cores(4,out);
   meeting(0,iz(1.3),out);deskRows([-2.2,-.6,-.6,.9],4,"Executive offices",out,1);deskRows([.6,2.8,-.6,.9],4,"Executive offices",out,1);
-  deskRows([-2.8,-1.6,-2.45,-1.7],4,"Executive offices",out,1);deskRows([1.6,2.8,-2.45,-1.7],4,"Executive offices",out,1);
+  deskRows([-2.8,-1.6,-3.9,-1.7],4,"Executive offices",out,1);deskRows([1.6,2.8,-3.9,-1.7],4,"Executive offices",out,1);
   overlook(out);
-  for(const r of [[-3.6,-2.8,-2.9,4.6],[2.8,3.6,-2.9,4.6],[-2.8,2.8,3.8,4.6],[-2.8,-2.1,-2.9,-2.55],[2.1,2.8,-2.9,-2.55]] as R[])out.solid.push(over(r,-.3,0,C.paving));
+  for(const r of [[-3.6,-2.8,-4.35,4.6],[2.8,3.6,-4.35,4.6],[-2.8,2.8,3.8,4.6],[-2.8,-2.1,-4.35,-4.0],[2.1,2.8,-4.35,-4.0]] as R[])out.solid.push(over(r,-.3,0,C.paving));
   // The new depth: an executive lounge with sofas facing the view over the rail and the bay.
   for(const x of [-2,0,2])out.solid.push(at(ix(x*.8),.32,iz(3.4),1.8,.45,.72,"#bcb19b"),at(ix(x*.8),.67,iz(3.72),1.8,.65,.14,"#d6cab3"));
   out.solid.push(at(0,.3,iz(2.9),2.2,.06,1.0,C.oak));
   out.labels.push({name:"Executive lounge",sub:"New rear wing, view over the bay",p:[0,2.4,iz(3.3)]});
-  for(const s of [-1,1])for(const y of [-1.6,.2,1.6])planter(ix(s*3.38),iz(y),0,out,C.green,.4);
+  for(const s of [-1,1])for(const y of [-3.0,-1.6,.2,1.6])planter(ix(s*3.38),iz(y),0,out,C.green,.4);
   out.labels.push({name:"Boardroom",sub:"Executive floor",p:[0,2.4,iz(1.3)]},{name:"Step terrace",sub:"Planted, round the upper tier",p:[ix(3.38),2.2,iz(.3)]});
   out.labels.push({name:"Executive floor",sub:`Floors ${BOH_TIERS.upper[0]} to ${BOH_TIERS.upper[1]} share this plan`,p:[ix(-2.2),2.4,iz(-1.9)]});
  }else{
@@ -399,13 +400,13 @@ export function hqLevel(level:number):HqLevel{
   // the dark green plant room, the rooflight over the atrium with the stone portal header in front of it, the
   // stair core's head house (the lift stops at the top office floor).
   title="Roof · Roof garden";
-  const deck:R=[-2.6,2.6,-2.35,3.6];                                                     // the set-back top floor's roof
+  const deck:R=[-2.6,2.6,-3.8,3.6];                                                     // the set-back top floor's roof
   for(const r of aroundAtrium(deck))out.solid.push(over(r,-.3,0,C.paving));
   for(const [x0,x1,y0,y1] of [[deck[0],deck[1],deck[3]-.08,deck[3]],[deck[0],deck[0]+.08,deck[2],deck[3]],[deck[1]-.08,deck[1],deck[2],deck[3]]] as R[])out.solid.push(over([x0,x1,y0,y1],0,.6,C.stone)); // parapet
-  out.glass.push(over([-1.5,1.5,-2.6,-1.65],.6,.66,C.glass));                                     // rooflight
-  for(const x of [-.75,0,.75])out.solid.push(over([x-.03,x+.03,-2.6,-1.65],.58,.7,C.bronze));
-  out.solid.push(over([-2.1,2.1,-3.35,-2.6],0,2.8,C.stone),at(0,1.9,iz(-3.35)-.04,ix(.84),1.4,.06,"#163b31"));  // portal header and emblem panel
-  for(const [w,h] of [[.6,1.45],[.48,1.75],[.36,2.05]])out.solid.push(at(0,h,iz(-3.35)-.08,ix(w),.18,.04,C.gold));
+  out.glass.push(over([-1.5,1.5,-4.05,-1.65],.6,.66,C.glass));                                     // rooflight
+  for(const x of [-.75,0,.75])out.solid.push(over([x-.03,x+.03,-4.05,-1.65],.58,.7,C.bronze));
+  out.solid.push(over([-2.1,2.1,-4.8,-4.05],0,2.8,C.stone),at(0,1.9,iz(-4.8)-.04,ix(.84),1.4,.06,"#163b31"));  // portal header and emblem panel
+  for(const [w,h] of [[.6,1.45],[.48,1.75],[.36,2.05]])out.solid.push(at(0,h,iz(-4.8)-.08,ix(w),.18,.04,C.gold));
   out.solid.push(over([.65,2.15,.85,3.0],0,2.0,"#163b31"),over([.6,2.2,.8,3.05],2.0,2.15,C.stone)); // plant room
   for(const x of [-1.9,-.3])for(const y of [-.5,1.0])out.solid.push(over([x-.04,x+.04,y-.04,y+.04],0,2.2,C.gold)); // pergola
   for(const y of [-.5,0,.5,1.0])out.solid.push(over([-2.05,-.15,y-.03,y+.03],2.2,2.3,C.gold));
@@ -414,7 +415,7 @@ export function hqLevel(level:number):HqLevel{
   for(const [x,y] of [[-2.25,-1.1],[-2.25,.6],[-2.25,2.4],[-1.4,3.25],[.4,3.3],[2.3,-1.1]] as [number,number][])out.plants.push({x:ix(x),z:iz(y),y:1.3,r:.6,c:Math.abs(x)<1?C.purple:C.green});
   cores(5,out);
   out.labels.push({name:"Roof garden",sub:"Planters and trees on the top floor's roof",p:[ix(-1.6),2.6,iz(2.4)]},{name:"Gold pergola",sub:"Over a bench",p:[ix(-1.1),3.0,iz(.2)]},
-   {name:"Plant room",sub:"Dark green, white frame",p:[ix(1.4),2.9,iz(1.9)]},{name:"Rooflight",sub:"Daylight down the atrium",p:[0,1.6,iz(-2.1)]});
+   {name:"Plant room",sub:"Dark green, white frame",p:[ix(1.4),2.9,iz(1.9)]},{name:"Rooflight",sub:"Daylight down the atrium",p:[0,1.6,iz(-2.9)]});
  }
  westWing(level,out);opsWing(level,out);waterfront(level,out);
  return {level,title,...out};

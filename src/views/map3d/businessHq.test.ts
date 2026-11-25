@@ -5,10 +5,10 @@ import { WORKSPACE, hostOf } from "../../modules/workspace";
 import { FINANCE_PLAN } from "../../finance/benjaire";
 import { layoutMap } from "../mapLayout";
 import { buildScene } from "./scene";
-import { financialKey } from "./financialPlan";
+import { FINANCIAL, STREET_SHIFT, financialKey } from "./financialPlan";
 import { financialDimensions } from "./financialArchitecture";
 import { DEALERSHIP_KEY } from "./dealershipPlan";
-import { BOH_ENTRANCE, BOH_GROUNDS, BOH_KEY, BOH_MODEL, BOH_NAME, CLEARED_FOR_BOH, projectDisplayName, SUPPLIER_HUB_KEY, businessHqApproach, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
+import { BOH_ENTRANCE, BOH_GROUNDS, BOH_GROW, BOH_KEY, BOH_MODEL, BOH_NAME, CLEARED_FOR_BOH, projectDisplayName, SUPPLIER_HUB_KEY, businessHqApproach, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
 import { passWidth, standingClearHeight } from "./agentBody";
 import { agentJobs } from "../../catalog/agentJobs";
 import { planAgentCommutes } from "./agentCommutes";
@@ -125,10 +125,12 @@ describe("Business Operations HQ in the Financial District corner", () => {
     expect(nearestStreet(buildStreetGraph(streetLines(drawn)), approach[0]).d).toBeLessThan(0.5);
     // In model space: clear of the reflecting pool and the four planters by more than an agent's lane offset.
     // Pool, lavender beds, benches and bollards (build_business_operations_hq.py "Plaza").
-    const keepOut = [{ x0: -1.9, x1: 1.9, y0: -5.55, y1: -4.15 }, ...[-3.75, -2.7, 2.7, 3.75].map((x) => ({ x0: x - .45, x1: x + .45, y0: -5.8, y1: -4.2 })),
-      ...[-3.2, -1.3, 1.3, 3.2].flatMap((x) => [{ x0: x - .03, x1: x + .03, y0: -3.98, y1: -3.92 }, { x0: x - .03, x1: x + .03, y0: -5.83, y1: -5.77 }])];
+    // (Nov 25: the whole front, plaza included, came forward G = BOH_GROW toward the street.)
+    const G = BOH_GROW;
+    const keepOut = [{ x0: -1.9, x1: 1.9, y0: -5.55 - G, y1: -4.15 - G }, ...[-3.75, -2.7, 2.7, 3.75].map((x) => ({ x0: x - .45, x1: x + .45, y0: -5.8 - G, y1: -4.2 - G })),
+      ...[-3.2, -1.3, 1.3, 3.2].flatMap((x) => [{ x0: x - .03, x1: x + .03, y0: -3.98 - G, y1: -3.92 - G }, { x0: x - .03, x1: x + .03, y0: -5.83 - G, y1: -5.77 - G }])];
     // The atrium's stone frame (pylons, 0.3 proud of the glass): the walk passes in front of it, not through it.
-    const pylonFront = -3.05 - 0.3;
+    const pylonFront = -3.05 - G - 0.3;
     for (let i = 1; i < BOH_ENTRANCE.approach.length; i++) { const [, y] = BOH_ENTRANCE.approach[i], [px] = BOH_ENTRANCE.approach[i - 1];
       if (Math.abs(px) > 1.5) expect(y, "walk clear of the atrium frame").toBeLessThan(pylonFront - 0.1); }
     const pts = BOH_ENTRANCE.approach;
@@ -136,10 +138,10 @@ describe("Business Operations HQ in the Financial District corner", () => {
       const x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t;
       for (const r of keepOut) expect(x > r.x0 - .4 && x < r.x1 + .4 && y > r.y0 - .4 && y < r.y1 + .4, `${x.toFixed(2)},${y.toFixed(2)}`).toBe(false);
     }
-    // The last two points pass through the doorway (front glass at y = -3.05) into the lobby.
+    // The last two points pass through the doorway (front glass at y = -3.05 - G) into the lobby.
     const [door, inside] = pts.slice(-2);
     expect(Math.abs(door[0])).toBeLessThan(BOH_ENTRANCE.door.w / 2 - passWidth / 2);
-    expect(door[1]).toBeLessThan(-3.05); expect(inside[1]).toBeGreaterThan(-3.0);
+    expect(door[1]).toBeLessThan(-3.05 - G); expect(inside[1]).toBeGreaterThan(-3.0 - G);
     // Any agent whose workplace is the HQ gets a commute that ends inside the lobby.
     const job = agentJobs(catalog).find((j) => j.work.kind === "workplace" && !j.offDuty && !j.deskOnly);
     if (!job) return;
@@ -189,5 +191,37 @@ describe("Business Operations Center panel and project bar (Khaneil, Nov 25)", (
     expect(projectDisplayName(project)).toBe(BOH_NAME);
     for (const p of catalog.projects.filter((p) => p.id !== "benjaire-site")) expect(projectDisplayName(p)).toBe(p.name);
     expect(readFileSync("src/views/Map.tsx", "utf8")).toContain("<h3>{title ?? projectDisplayName(d.project)}</h3>");
+  });
+});
+
+describe("Business Operations Center enlarged toward its front street (Khaneil, Nov 25: \"enlarge it\")", () => {
+  const G = BOH_GROW, M = BOH_MODEL, script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
+  it("grows exactly the ground the street's move freed, in the model, the map and the build script", () => {
+    expect(G).toBe(STREET_SHIFT);
+    expect(script).toMatch(new RegExp(`^GROW = ${G}$`, "m"));
+    expect(script).toContain("PW, PD, PH = 9.6, 6.0 + 2 * GROW, 3 * F"); expect(script).toContain("FY = -2.9 - GROW");
+    // Front faces came forward G; the back stayed.
+    expect(M.podium.front).toBeCloseTo(3 + G, 9); expect(M.podium.back).toBe(5.6); expect(M.podium.d).toBeCloseTo(M.podium.front + M.podium.back, 9);
+    expect(M.tower.back - M.tower.d / 2).toBeCloseTo(-2.9 - G, 9); expect(M.tower.back + M.tower.d / 2).toBeCloseTo(4.6, 9);
+    expect(M.westWing.y0).toBeCloseTo(-2.4 - G, 9); expect(M.westWing.y1).toBe(4.6);
+    expect(M.westWingUpper.y0).toBeCloseTo(-1.8 - G, 9); expect(M.westWingUpper.y1).toBe(4.2);
+    for (const r of [M.opsWing.front, M.opsWing.east, M.opsWing.podium]) expect(r[2]).toBeCloseTo(-6.3 - G, 9);
+    expect(M.opsWing.front[3]).toBeCloseTo(-5.1 - G, 9);
+    // What does not move: the east leg's back on the hub, the skybridge, the hub, the bridge link, the garage and yard.
+    expect(M.opsWing.east[3]).toBe(-2.95); expect(M.opsWing.landing).toBe(-2.3); expect(M.opsWing.bridge).toEqual([3.3, 9.9, -2.85, -2.4]);
+    expect(M.annex).toEqual({ dx: 9.7, dz: 1.2, w: 3.4, d: 3.2, h: 1.72 });
+    expect(M.bridgeLink).toEqual({ x0: -11.0, x1: -10.6, y0: 2.3, y1: 5.0 });
+    expect(BOH_GROUNDS.garage).toEqual([5.2, 8.7, 1.3, 5.2]); expect(BOH_GROUNDS.yard).toEqual([8.8, 12.45, .45, 6.1]);
+  });
+  it("keeps its service lane on the moved street and its whole front clear of the street's north walk", () => {
+    for (const grouping of ["district", "none"] as const) {
+      const s = presentBusinessHq(buildScene(layoutMap(catalog, [], grouping))), hq = s.businessHq!, f = s.financial!;
+      const streetY = -(f.z + FINANCIAL.streetZ - hq.z), walkY = -(f.z + FINANCIAL.northWalkZ - hq.z);
+      const [, , y0, y1] = BOH_GROUNDS.laneEast;
+      expect((y0 + y1) / 2, `${grouping}: east lane on the street`).toBeCloseTo(streetY, 6);
+      // The frontmost building faces and the plaza edge keep the same kerb gap to the walk they had before the street moved.
+      expect(M.opsWing.front[2] - walkY, `${grouping}: operations wing front`).toBeCloseTo(-6.3 - -6.45, 6);
+      expect(-M.podium.front - M.forecourt - walkY, `${grouping}: plaza edge`).toBeCloseTo(-6.1 - -6.45, 6);
+    }
   });
 });

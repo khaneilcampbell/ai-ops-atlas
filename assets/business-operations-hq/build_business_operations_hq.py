@@ -233,7 +233,14 @@ def torus(building, mat, x, y, z, R, r, rot=(0, 0, 0)):
 
 # ---- Business Operations HQ --------------------------------------------------------------
 F = 0.7                        # storey height
-PW, PD, PH = 9.6, 6.0, 3 * F   # podium: width (x), depth (y), height
+# Nov 25 (Khaneil: "enlarge it"): the Center grows GROW toward its front street, into the ground the street's move
+# (financialPlan.ts STREET_SHIFT, the same 1.45) freed. Its front faces, atrium front, plaza, garden court, operations
+# wing front and service lanes all come forward GROW; the bodies behind them (podium wings, tower, both wing blocks,
+# the operations wing's east leg and podium link, the west road) lengthen to meet them. The back of the plot, the
+# Vendor & Supplier Hub, its walkway, the garage, the yard, the skybridge and the bridge link stay where they were.
+# The grown front numbers below are written out (businessHqPlan.ts BOH_GROW; tests read them here).
+GROW = 1.45
+PW, PD, PH = 9.6, 6.0 + 2 * GROW, 3 * F   # podium: width (x), depth (y; its front is -PD / 2, grown Nov 25), height
 TW, TD, TY = 7.2, 6.2, 1.5     # tower: width (wide, as in the concept front elevation), depth and offset of its back part
 PB = 5.6                       # podium back (Khaneil 2026-11-24: "utilize the empty space behind the building")
 # Tower heights (Khaneil, Nov 25: "have the exterior height design look more like this", the interior's open cutaway):
@@ -301,7 +308,7 @@ box(H, "stone", -.5, .5, 5.0, 5.2, zr, zr + .1)                             # be
 T1 = PH + LOWER_TIER * F                                                    # top of the lower tier
 S2 = .8                                                                     # upper tier inset (sides and back; concept pass: a clear step)
 S2F = .35                                                                   # and at the front, beside the atrium frame
-FY = -2.9                                                                   # tower front
+FY = -2.9 - GROW                                                            # tower front (grown Nov 25)
 tx2, ty2 = TW / 2 - S2, ty1 - S2                                            # upper tier half-width and back face
 ATRIUM_CUT = (-1.5, 1.5, FY - .3, ty0)                                      # x0, x1, y0, y1 of the atrium void
 rbox(H, "curtain", -TW / 2 + .05, TW / 2 - .05, FY, ty1 - .05, 2 * F, T1, TR - .05, cut=ATRIUM_CUT)
@@ -458,24 +465,24 @@ for x in [wx0 + .8, wx1 - .8]:
 
 # ---- Grounds (Khaneil, 2026-11-24): parking garage, loading yard with trucks, service lane, gardens --------
 # Everything stays on the HQ's own plot: west of the perimeter railway (lot edge at x = 12.55), south of the
-# plot's back edge (y = 5.5) and north of its street edge (y = -9.5). No building moves. Vehicles match the
+# plot's back edge (y = 5.5) and north of its street edge (y = -10.95 since the street moved, Nov 25). No building moves. Vehicles match the
 # map's traffic scale (a sedan is 0.4 x 0.2, a semi about 1.1 long). Parts that serve the Vendor & Supplier
 # Hub (the yard, its trucks and the lane) carry the `annex_` prefix; the garage and gardens belong to the HQ.
 G = BOH_GROUNDS = {
     "garage": (5.2, 8.7, 1.3, 5.2),     # x0, x1, y0, y1
     "yard": (8.8, 12.45, 0.45, 6.1),
     "lane_x": (11.7, 12.45),             # north-south leg, east of the annex
-    "lane_y": (-7.575, -6.825),          # east-west leg from x = 2.8, continuing the street connection (centre y = -7.2)
+    "lane_y": (-9.025, -8.275),          # east-west leg from x = 2.8, continuing the street connection (centre y = -8.65, Nov 25)
     "lane_west": (-11.9, -11.05),        # service road up the west side (x0, x1), beyond the Investment Operations wing
     "lane_back": (6.1, 6.95),            # and along the strip behind the plot (y0, y1), behind the garage, into the yard
 }
 
 # The operations wing's footprints (model space x0, x1, y0, y1; see the wing below). Matches BOH_MODEL.opsWing.
 OW = {
-    "front": (5.8, 11.4, -6.3, -5.1),     # four-storey leg along the front street
-    "east": (9.9, 11.4, -6.3, -2.95),     # five-storey leg up the east lane
+    "front": (5.8, 11.4, -7.75, -6.55),     # four-storey leg along the front street
+    "east": (9.9, 11.4, -7.75, -2.95),     # five-storey leg up the east lane
     "landing": -2.3,                      # its upper floors run on to here, over the annex's front edge
-    "podium": (4.4, 5.8, -6.3, -1.6),     # one-storey podium joining it to the HQ
+    "podium": (4.4, 5.8, -7.75, -1.6),     # one-storey podium joining it to the HQ
     "bridge": (3.3, 9.9, -2.85, -2.4, 2.2, 2.75),   # skybridge x0, x1, y0, y1, deck, roof
 }
 
@@ -534,9 +541,9 @@ box(A, "concrete", 2.8, lx1, ly0 - .06, ly0, 0, .05)             # kerb on the s
 box(A, "concrete", lx0 - .06, lx0, ly1 + .06, yy0, 0, .05)
 for k in range(8):
     x = 3.1 + k * 1.05
-    box(A, "paint", x, x + .45, -7.215, -7.185, .028, .032)
-for k in range(5):
-    y = -6.2 + k * 1.25
+    box(A, "paint", x, x + .45, -8.665, -8.635, .028, .032)
+for k in range(6):
+    y = -6.2 - GROW + k * 1.25
     box(A, "paint", 12.06, 12.09, y, y + .45, .028, .032)
 
 # Loading yard behind the annex: concrete apron, bay lines, two dock doors with a canopy and bumpers.
@@ -606,26 +613,26 @@ box(A, "stone", 8.55, 9.25, ly1 + .06, OW["front"][2], 0, .03)
 for x0, x1 in ((5.35, 8.4), (9.4, 11.55)):
     hedge(A, x0, x1, ly1 + .12, ly1 + .3)
 box(A, "green", OW["podium"][1] + .15, OW["east"][0] - .15, OW["front"][3] + .15, OW["east"][3] - .1, 0, .05)   # courtyard lawn
-for x, y, s in ((6.3, -4.3, 1.0), (8.4, -4.0, 1.1)):
+for x, y, s in ((6.3, -5.0, 1.0), (8.4, -4.7, 1.1)):
     big_tree(A, x, y, s, "jacaranda" if x > 7 else "leaf")
-for x, y, f in ((6.4, -3.3, True), (7.4, -4.7, False), (9.4, -4.6, True), (9.5, -3.4, False)):
+for x, y, f in ((6.4, -3.6, True), (7.4, -5.4, False), (9.4, -5.3, True), (9.5, -3.7, False)):
     shrub(A, x, y, 1.0, f)
 # Garden under the walkway between the podium and the annex.
 for x, y, f in ((6.2, -2.2, True), (7.1, -2.3, True)):
     shrub(A, x, y, 1.1, f)
 tree(A, 6.9, .2, 0, .85, "leaf")
 # Street trees and shrubs along the plot's front edge, south of the lane, east of the street connection's
-# footpath (which ends at x = 2.55, y = -8.3).
+# footpath (which ends at x = 2.55, y = -9.75 since Nov 25).
 for k in range(7):
     x = 3.6 + k * 1.2
-    big_tree(H if x < 5 else A, x, -8.35, .85, "jacaranda" if k % 3 == 1 else "green" if k % 2 else "leaf")
-    shrub(H if x < 5 else A, x + .65, -8.4, .9, k % 2 == 0)
+    big_tree(H if x < 5 else A, x, -9.8, .85, "jacaranda" if k % 3 == 1 else "green" if k % 2 else "leaf")
+    shrub(H if x < 5 else A, x + .65, -9.85, .9, k % 2 == 0)
 # Service road (concept diagram, site plan): from the district street up the HQ's west side and along the back
 # of the plot to the garage's west entrance, completing the loop with the east lane. Asphalt, kerbs, dashes.
 wl0, wl1 = G["lane_west"]; bl0, bl1 = G["lane_back"]
-box(H, "asphalt", wl0, wl1, -6.85, bl1, 0, .028)
+box(H, "asphalt", wl0, wl1, -8.3, bl1, 0, .028)
 box(H, "asphalt", wl1, yx1, bl0, bl1, 0, .028)                                           # on to the loading yard
-box(H, "concrete", wl1, wl1 + .06, -6.1, bl0, 0, .05)                                     # kerb on the HQ side
+box(H, "concrete", wl1, wl1 + .06, -7.55, bl0, 0, .05)                                     # kerb on the HQ side
 box(H, "concrete", wl1, yx0, bl0 - .06, bl0, 0, .05)
 # Between the deeper podium and the back road: a clipped hedge, and pines on the rail side of the road.
 hedge(H, -10.4, 4.9, PB + .12, PB + .26, .18)                                            # behind the HQ and its west wing
@@ -634,7 +641,7 @@ hedge(H, -10.4, 4.9, PB + .12, PB + .26, .18)                                   
 # module moves into the HQ). Four storeys on the HQ's west side where the tower and the old west road stood: rounded
 # green glass like the podium, a white roof band, gold fins on the front, a gold entrance canopy onto a garden court,
 # and a planted roof terrace. Matches BOH_MODEL.westWing and the interior's SHAPE.westWing.
-WX = (-10.6, -4.6, -2.4, 4.6); WH = 4 * F
+WX = (-10.6, -4.6, -3.85, 4.6); WH = 4 * F
 rbox(H, "curtain", WX[0] + .05, WX[1], WX[2] + .05, WX[3] - .05, 0, WH, .55)
 rbox(H, "stone", WX[0] - .04, WX[1], WX[2] - .04, WX[3] + .04, WH - .02, WH + .12, .6)
 for x in (-9.6, -8.6, -6.6, -5.6):
@@ -646,7 +653,7 @@ box(H, "stone", -8.25, -6.95, WX[2] - .57, WX[2] - .5, 1.18, 1.36)
 # terrace round it on the lower block's roof, bronze fins on its front and a green roof with trees on top.
 # Matches BOH_MODEL.westWingUpper and the interior's SHAPE.westWingUpper.
 zw = WH + .12                                                                               # lower roof: the terrace
-WU = (-10, -4.6, -1.8, 4.2); WUH = 4 * F                                                  # upper block footprint and height
+WU = (-10, -4.6, -3.25, 4.2); WUH = 4 * F                                                  # upper block footprint and height
 box(H, "green", WX[0] + .25, WX[1] - .25, WX[2] + .15, WX[2] + .35, zw, zw + .14)              # planters on the front edge
 box(H, "green", WX[0] + .15, WX[0] + .35, WX[2] + .5, WX[3] - .3, zw, zw + .14)                # and the west edge
 rbox(H, "curtain", WU[0] + .05, WU[1], WU[2] + .05, WU[3] - .05, zw, zw + WUH, .45)
@@ -655,12 +662,12 @@ for x in (-8.8, -6.4):                                                          
     box(H, "bronze", x - .03, x + .03, WU[2] - .02, WU[2] + .05, zw + .05, zw + WUH)
 zu = zw + WUH + .12                                                                         # upper roof garden
 box(H, "green", WU[0] + .35, WU[1] - .3, WU[2] + .35, WU[3] - .35, zu - .01, zu + .03)
-for x, y in ((-9.3, -1.0), (-7.0, 2.4)):
+for x, y in ((-9.3, -2.45), (-7.0, 2.4)):
     tree(H, x, y, zu, .85, "jacaranda" if y > 0 and x > -8 else "green")
 # Garden court in front of the wing: paving, a lawn with two flowering trees and a small round fountain.
-box(H, "stone", WX[0], WX[1], -6.7, WX[2], 0, .03)
-box(H, "green", -10.3, -8.6, -6.4, -3.4, .03, .07)
-for y in (-5.5, -4.2):
+box(H, "stone", WX[0], WX[1], -8.15, WX[2], 0, .03)
+box(H, "green", -10.3, -8.6, -7.85, -4.85, .03, .07)
+for y in (-6.95, -5.65):
     tree(H, -9.45, y, .07, .85, "jacaranda")
 # Connection (Khaneil 2026-11-24: "the left side of the building needs connection for agents"): a walk-in doorway in
 # the wing's front under its canopy (same size as the atrium door, BOH_ENTRANCE.wing), and a glazed link across the
@@ -670,8 +677,8 @@ box(H, "frame", WING_DOOR_X - DOOR_W / 2, WING_DOOR_X + DOOR_W / 2, WX[2] - .04,
 WING_LINK = (-4.6, -3.6, 0.3, 1.5)
 box(H, "clear", WING_LINK[0], WING_LINK[1], WING_LINK[2], WING_LINK[3], PH + .12, zw + WUH)
 box(H, "stone", WING_LINK[0] - .02, WING_LINK[1], WING_LINK[2] - .04, WING_LINK[3] + .04, zw + WUH, zw + WUH + .1)
-cyl(H, "stone", -6.4, -4.6, .03, .12, .6, 12)
-cyl(H, "water", -6.4, -4.6, .03, .14, .5, 12)
+cyl(H, "stone", -6.4, -6.05, .03, .12, .6, 12)
+cyl(H, "water", -6.4, -6.05, .03, .14, .5, 12)
 
 # ---- Operations wing (Khaneil 2026-11-24: "connected Business Operations campus") ------------------------------
 # An L-shaped wing on the HQ's former east garden: a four-storey leg along the front street and a five-storey leg up
@@ -688,7 +695,7 @@ rbox(H, "stone", OW["front"][0] - .04, OW["front"][1] + .04, OW["front"][2] - .0
 rbox(H, "stone", OW["east"][0] - .04, OW["east"][1] + .04, OW["east"][2] - .04, OW["landing"] + .04, OWE - .02, OWE + .12, .5, seg=2)
 box(H, "green", OW["front"][0] + .2, OW["east"][0] - .1, OW["front"][2] + .2, OW["front"][3] - .2, OWF + .12, OWF + .16)   # planted terrace on the front leg
 box(H, "green", OW["east"][0] + .2, OW["east"][1] - .2, OW["east"][2] + .2, OW["landing"] - .2, OWE + .12, OWE + .16)       # green roof, east leg
-for x, y in ((7.0, -5.7), (10.65, -4.2)):
+for x, y in ((7.0, -7.15), (10.65, -4.9)):
     tree(H, x, y, OWF + .12 if x < 9 else OWE + .12, .8, "jacaranda" if x < 9 else "green")
 # (Its fins are the runtime champagne blades, as on the rest of the curtain wall.)
 # Its entrance: a lit glass door under a champagne canopy on a stone fascia, on the path from the lane.

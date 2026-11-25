@@ -55,18 +55,25 @@ export const projectDisplayName=(p:{id:string;name:string})=>BOH_CLEARED_TOWERS.
 export const BOH_HEIGHTS={storey:.7,podium:3,lowerTier:3,tower:6,westLower:4,westUpper:4,roundTower:2} as const;
 /** The tower's floors per interior level: the lower tier and the set-in upper tier (floor numbers, inclusive). */
 export const BOH_TIERS={lower:[BOH_HEIGHTS.podium,BOH_HEIGHTS.podium+BOH_HEIGHTS.lowerTier-1],upper:[BOH_HEIGHTS.podium+BOH_HEIGHTS.lowerTier,BOH_HEIGHTS.podium+BOH_HEIGHTS.tower-1]} as const;
+/**
+ * Nov 25 (Khaneil: "enlarge it"): how far the Center grew toward its front street, into the ground the street's move
+ * (STREET_SHIFT) freed. Its front faces, atrium, plaza, garden court, operations wing front and lanes came forward this
+ * far; the back, Vendor & Supplier Hub, garage, yard, skybridge and bridge link stayed. Build script GROW; the grown
+ * front numbers below and in the script and interior are written out, and a test checks each moved by exactly this.
+ */
+export const BOH_GROW=STREET_SHIFT;
 export const BOH_MODEL={
- /** Front 3 ahead of the HQ's centre, back 5.6 behind it (deepened into the empty strip behind, 2026-11-24). */
- podium:{w:9.6,front:3,back:5.6,d:8.6,h:BOH_HEIGHTS.storey*BOH_HEIGHTS.podium},
- tower:{w:7.2,d:7.5,back:.85,top:BOH_HEIGHTS.storey*(BOH_HEIGHTS.podium+BOH_HEIGHTS.tower)},
+ /** Front 4.45 ahead of the HQ's centre (3, grown BOH_GROW on Nov 25), back 5.6 behind it (deepened 2026-11-24). */
+ podium:{w:9.6,front:4.45,back:5.6,d:10.05,h:BOH_HEIGHTS.storey*BOH_HEIGHTS.podium},
+ tower:{w:7.2,d:8.95,back:.125,top:BOH_HEIGHTS.storey*(BOH_HEIGHTS.podium+BOH_HEIGHTS.tower)},
  crown:BOH_HEIGHTS.storey*(BOH_HEIGHTS.podium+BOH_HEIGHTS.tower)+1.3,
  forecourt:3.1,
  annex:{dx:9.7,dz:1.2,w:3.4,d:3.2,h:1.72},
  walkway:{y:.7,h:.72},
  /** The Investment Operations wing on the HQ's west side, model space [x0, x1, y0, y1] and height (build script WX, WH). */
- westWing:{x0:-10.6,x1:-4.6,y0:-2.4,y1:4.6,h:2.8},
+ westWing:{x0:-10.6,x1:-4.6,y0:-3.85,y1:4.6,h:2.8},
  /** The wing's set-back upper block (Khaneil 2026-11-24: "make this side of the building taller"): four more storeys. */
- westWingUpper:{x0:-10.0,x1:-4.6,y0:-1.8,y1:4.2,h:2.8+.12+2.8},
+ westWingUpper:{x0:-10.0,x1:-4.6,y0:-3.25,y1:4.2,h:2.8+.12+2.8},
  /**
   * The bridge link (Khaneil, Nov 25: "connect properly to building or expand building"): a glazed block on the
   * wing's west face, the lower block's full height, that the station bridge runs into on its Floor 2. Built in code
@@ -79,7 +86,7 @@ export const BOH_MODEL={
   * skybridge's floor up) run on to `landing` over the annex's front edge; a one-storey podium joining it to the HQ; one glass skybridge from the
   * tower's east face to that landing ([x0, x1, y0, y1] and deck/roof heights). The courtyard lies between.
   */
- opsWing:{front:[5.8,11.4,-6.3,-5.1],east:[9.9,11.4,-6.3,-2.95],landing:-2.3,podium:[4.4,5.8,-6.3,-1.6],bridge:[3.3,9.9,-2.85,-2.4],bridgeZ:[2.2,2.75],storeys:{front:4,east:5,podium:1}},
+ opsWing:{front:[5.8,11.4,-7.75,-6.55],east:[9.9,11.4,-7.75,-2.95],landing:-2.3,podium:[4.4,5.8,-7.75,-1.6],bridge:[3.3,9.9,-2.85,-2.4],bridgeZ:[2.2,2.75],storeys:{front:4,east:5,podium:1}},
 } as const;
 
 /**
@@ -90,12 +97,12 @@ export const BOH_MODEL={
 export const BOH_GROUNDS={
  garage:[5.2,8.7,1.3,5.2],
  yard:[8.8,12.45,.45,6.1],
- laneEast:[2.8,12.45,-7.575,-6.825],
- laneNorth:[11.7,12.45,-6.825,.45],
+ laneEast:[2.8,12.45,-9.025,-8.275],
+ laneNorth:[11.7,12.45,-8.275,.45],
  /** Service road up the west side and along the back to the garage (concept diagram, site plan). */
- laneWest:[-11.9,-11.05,-6.85,6.95],
+ laneWest:[-11.9,-11.05,-8.3,6.95],
  /** The wing's garden court, between the wing and the district street. */
- westCourt:[-10.6,-4.6,-6.7,-2.4],
+ westCourt:[-10.6,-4.6,-8.15,-3.85],
  /** Along the strip behind the plot, between the deeper podium and the perimeter rail, into the loading yard. */
  laneBack:[-11.05,12.45,6.1,6.95],
  /** Vehicles in the model: cars in the garage, box trucks and a semi at the loading yard and on the lane. */
@@ -111,12 +118,12 @@ export const BOH_GROUNDS={
  */
 export const BOH_ENTRANCE={
  door:{w:.6,h:.62},
- // (Along y = -3.5: between the atrium's stone frame, 0.3 proud of the glass since Nov 24, and the plaza bollards.)
- // From the front street (Nov 25: moved STREET_SHIFT further from the Center).
- approach:[[-4.65,-7.2-STREET_SHIFT],[-4.65,-3.5],[0,-3.5],[0,-3.1],[0,-2.75]],
+ // (Along y = -4.95: between the atrium's stone frame, 0.3 proud of the glass since Nov 24, and the plaza bollards.)
+ // From the front street (moved STREET_SHIFT on Nov 25); the door came forward BOH_GROW with the grown front.
+ approach:[[-4.65,-8.65],[-4.65,-4.95],[0,-4.95],[0,-4.55],[0,-4.2]],
  /** The Investment Operations wing's own door (Nov 24), under its canopy onto the garden court: from the same street
   * point, along the court's south edge (clear of the fountain and the lawn), and up to the door. */
- wing:{x:-7.6,approach:[[-4.65,-7.2-STREET_SHIFT],[-4.65,-6.2],[-7.6,-6.2],[-7.6,-2.75],[-7.6,-2.5]]},
+ wing:{x:-7.6,approach:[[-4.65,-8.65],[-4.65,-7.65],[-7.6,-7.65],[-7.6,-4.2],[-7.6,-3.95]]},
 } as const;
 
 /** The approach as map points [x, y, z] at ground level, street first. */
