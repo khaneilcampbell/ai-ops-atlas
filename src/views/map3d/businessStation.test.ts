@@ -3,7 +3,7 @@ import { catalog } from "../../catalog";
 import { layoutMap } from "../mapLayout";
 import { buildScene, TERRACE_H } from "./scene";
 import { BOH_MODEL, businessHqFootprints, presentBusinessHq } from "./businessHqPlan";
-import { BUSINESS_STATION, BUSINESS_STATION_KEY, businessStationParts, canopyGrid, canopyHeight, STATION_CLEARANCE } from "./businessStationPlan";
+import { BUSINESS_STATION, BUSINESS_STATION_KEY, businessStationParts, canopyGrid, canopyHeight, clearForBusinessStation, STATION_CLEARANCE } from "./businessStationPlan";
 import { financialDimensions } from "./financialArchitecture";
 import { SHAPE } from "../office/businessHqInteriorPlan";
 import { stationLevel } from "../office/stationInteriorPlan";
@@ -12,7 +12,7 @@ const scene = presentBusinessHq(buildScene(layoutMap(catalog)));
 const stop = scene.communityRail!.loop!.stops.find((s) => s.id === BUSINESS_STATION_KEY)!;
 const hq = scene.businessHq!;
 const parts = businessStationParts(stop, TERRACE_H, hq);
-const all = [...parts.solid, ...parts.glass, ...parts.lights];
+const all = [...parts.solid, ...parts.glass, ...parts.tinted, ...parts.lights];
 // Back to the station's own frame (x along the track, z inland) for checks that care which side of the track a part is.
 const local = (x: number, z: number) => { const tx = Math.sin(stop.yaw), tz = Math.cos(stop.yaw), dx = x - stop.point[0], dz = z - stop.point[1]; return { x: tx * dx + tz * dz, z: -tz * dx + tx * dz }; };
 
@@ -55,8 +55,14 @@ describe("Business District Rail Station", () => {
     expect(y).toBeGreaterThan(BOH_MODEL.westWing.y0); expect(y).toBeLessThan(BOH_MODEL.westWing.y1);
     expect(y).toBeGreaterThan(SHAPE.stationBridge[0]); expect(y).toBeLessThan(SHAPE.stationBridge[1]);
     // Glass walls and a roof all the way (enclosed), and nothing of it below the deck but piers off the service lane.
-    const along = parts.glass.filter((g) => g.p[0] > b.from[0] && Math.abs(g.s[0] - Math.abs(b.to[0] - b.from[0])) < 0.01);
-    expect(along.length).toBe(3);
+    const span = Math.abs(b.to[0] - b.from[0]), full = (q: { p: number[]; s: number[] }) => q.p[0] > b.from[0] && Math.abs(q.s[0] - span) < 0.01;
+    expect(parts.tinted.filter(full).length, "two tinted glass walls").toBe(2);
+    const roof = parts.solid.filter((q) => full(q) && q.p[1] - TERRACE_H >= b.y + BUSINESS_STATION.bridge.wall - 0.01 && q.s[2] >= 2 * BUSINESS_STATION.bridge.halfWidth);
+    expect(roof.length, "a solid roof over the whole span").toBeGreaterThan(0);
+    // Nothing grows up through it: no tree or shrub under the bridge in the drawn scene.
+    const drawn = clearForBusinessStation(scene);
+    const f = drawn.financial!, perimeter = f.perimeterTrees.map(([x, z]) => ({ x: f.x + x, z: f.z + z }));
+    for (const t of [...drawn.trees, ...drawn.bushes, ...perimeter]) expect(t.x > b.from[0] - 0.2 && t.x < b.to[0] + 0.2 && Math.abs(t.z - b.from[1]) < BUSINESS_STATION.bridge.halfWidth + 0.6, `tree at ${t.x.toFixed(2)},${t.z.toFixed(2)}`).toBe(false);
     const lane = [hq.x - 11.9, hq.x - 11.05];
     for (const p of parts.solid.filter((q) => q.p[0] > b.from[0] + 0.01 && q.p[1] - TERRACE_H < 0.01)) expect(p.p[0] < lane[0] - 0.3 || p.p[0] > lane[1] + 0.3, `pier at x ${p.p[0].toFixed(2)}`).toBe(true);
   });

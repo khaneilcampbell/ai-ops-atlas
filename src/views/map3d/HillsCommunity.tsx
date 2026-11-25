@@ -118,6 +118,9 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
   const surface=(index:number[])=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(grid.positions,3));geo.setIndex(index);geo.computeVertexNormals();return geo;};
   return {...parts,canopy:surface(grid.indices),skylight:surface(grid.skylight),keys:(n:number)=>Array.from({length:n},()=>BUSINESS_STATION_KEY)};},[p,businessHq]);
  useEffect(()=>()=>{business?.canopy.dispose();business?.skylight.dispose();},[business]);
+ // Dark green-gray glass for the concourse and the bridge: denser than the platform glass, so the enclosure reads.
+ const tintedGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:'#ffffff',transparent:true,opacity:.62,depthWrite:false,roughness:.12,metalness:.25,emissive:night?'#ffd89a':'#000000',emissiveIntensity:night?.3:0}),[night]);
+ useEffect(()=>()=>tintedGlass.dispose(),[tintedGlass]);
  const canopyMat=useMemo(()=>new THREE.MeshStandardMaterial({color:BUSINESS_STATION.colors.ivory,roughness:.45,metalness:.05,side:THREE.DoubleSide}),[]);
  useEffect(()=>()=>canopyMat.dispose(),[canopyMat]);
  const palette=useCommunityPalette();
@@ -225,6 +228,7 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
  {business&&<group name="business-district-rail-station"><mesh geometry={business.canopy} material={canopyMat} castShadow receiveShadow/><mesh geometry={business.skylight} material={stationGlass}/>
   <Instanced items={business.solid} geometry={g.box} material={m.plain} pick={pick.of(business.keys(business.solid.length))}/>
   <Instanced items={business.glass} geometry={g.box} material={stationGlass} shadow={false} pick={pick.of(business.keys(business.glass.length))}/>
+  <Instanced items={business.tinted} geometry={g.box} material={tintedGlass} shadow={false} pick={pick.of(business.keys(business.tinted.length))}/>
   <Instanced items={business.lights} geometry={g.box} material={night?m.lamp:m.plain}/></group>}
  <group name="atlas-passenger-train" ref={service}>{[0,1,2].map(i=>{const start=p.loop?loopPoint(p.loop,(i-1)*C.carriageSpacing):railPoint(deck,(p.airportLeg?.length??0)+2.5+(i-1)*C.carriageSpacing);return <group key={i} ref={node=>{carriages.current[i]=node;}} position={[start.x,TERRACE_H+C.railRise+.1,start.z]} rotation={[0,start.yaw,0]}>
   {/* Bullet train: low white body, a continuous window band, gold line, and gangways between cars. */}

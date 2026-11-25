@@ -34,6 +34,7 @@ import {Dealership} from "./Dealership";
 import {DEALERSHIP_KEY} from "./dealershipPlan";
 import {BOH_KEY,BOH_NAME,CLEARED_FOR_BOH,SUPPLIER_HUB_KEY,SUPPLIER_HUB_NAME,businessHqFootprints,presentBusinessHq} from "./businessHqPlan";
 import {BusinessHq} from "./BusinessHq";
+import {clearForBusinessStation} from "./businessStationPlan";
 import {hostOf} from "../../modules/workspace";
 import {VenueBridge} from "./VenueBridge";
 import {Freight} from "./FreightModel";
@@ -267,7 +268,8 @@ const FOLLOW_DIST = 9;
 
 const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   const { layout, jobs, selKey, selectedDistrict, focus, showAgentLabels, onSelect, tipFor, healthFor, links, linkSel, linkFocus, showLocal } = props;
-  const scene = useMemo(() => presentBusinessHq(buildScene(layout)), [layout]);
+  // The drawn scene: Business Operations Center added, and the ground under Business District Rail Station's bridge cleared.
+  const scene = useMemo(() => clearForBusinessStation(presentBusinessHq(buildScene(layout))), [layout]);
   // The café's panel (outside the canvas) reads its seats and rooms from the plan drawn here.
   useEffect(() => publishCafePlan(scene.cafe ?? null), [scene]);
   const agentCommutes = useMemo(() => (jobs ? planAgentCommutes(scene, jobs) : undefined), [scene, jobs]);

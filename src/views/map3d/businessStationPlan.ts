@@ -57,8 +57,10 @@ export function canopyHeight(x:number,z:number){
 export interface BusinessStationParts{
  /** Opaque parts (stone, ivory, bronze, planters, furniture). */
  solid:Inst[];
- /** Green-gray glass (transparent). */
+ /** Clear glass (transparent): the skylight-like light glazing. */
  glass:Inst[];
+ /** Tinted green-gray glass (transparent, denser): the concourse walls and the bridge. */
+ tinted:Inst[];
  /** Lit parts (info point, totem faces, door). */
  lights:Inst[];
  /** The bridge's world-space ends: concourse door and the Center's wall, for tests and the interior. */
@@ -73,7 +75,7 @@ const W=(stop:Pick<RailStop,'point'|'yaw'>,x:number,z:number)=>stationPoint(stop
  * Center is drawn. Pure: the same stop and plan always give the same parts.
  */
 export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:number,hq?:BusinessHqPlan):BusinessStationParts{
- const S=BUSINESS_STATION,K=S.colors,solid:Inst[]=[],glass:Inst[]=[],lights:Inst[]=[],angle=stop.yaw-Math.PI/2;
+ const S=BUSINESS_STATION,K=S.colors,solid:Inst[]=[],glass:Inst[]=[],tinted:Inst[]=[],lights:Inst[]=[],angle=stop.yaw-Math.PI/2;
  // A box from local corner ranges; y from the terrace top.
  const box=(list:Inst[],x0:number,x1:number,z0:number,z1:number,y0:number,y1:number,c:string,rx=0)=>{
   const [wx,wz]=W(stop,(x0+x1)/2,(z0+z1)/2);list.push({p:[wx,base+y0,wz],s:[x1-x0,y1-y0,z1-z0],r:angle,rx,c});
@@ -83,11 +85,11 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
  box(solid,cc.x0,cc.x1,cc.z0,cc.z1,ft-.12,ft,K.stone);
  box(solid,cc.x0-.03,cc.x1+.03,cc.z0-.03,cc.z1+.03,ft-.14,ft-.1,K.bronze);
  box(solid,cc.x0,cc.x1,cc.z0,cc.z1,cl,cl+.08,K.underside);
- for(const [z0,z1] of [[cc.z0,cc.z0+.04],[cc.z1-.04,cc.z1]] as const)box(glass,cc.x0,cc.x1,z0,z1,ft,cl,K.glass);
+ for(const [z0,z1] of [[cc.z0,cc.z0+.04],[cc.z1-.04,cc.z1]] as const)box(tinted,cc.x0,cc.x1,z0,z1,ft,cl,K.glass);
  // East wall: the bridge's door.
  const bw=S.bridge.halfWidth;
- box(glass,cc.x0,cc.x0+.04,cc.z0,cc.z1,ft,cl,K.glass);
- box(glass,cc.x1-.04,cc.x1,cc.z0,S.bridge.z-bw,ft,cl,K.glass);box(glass,cc.x1-.04,cc.x1,S.bridge.z+bw,cc.z1,ft,cl,K.glass);
+ box(tinted,cc.x0,cc.x0+.04,cc.z0,cc.z1,ft,cl,K.glass);
+ box(tinted,cc.x1-.04,cc.x1,cc.z0,S.bridge.z-bw,ft,cl,K.glass);box(tinted,cc.x1-.04,cc.x1,S.bridge.z+bw,cc.z1,ft,cl,K.glass);
  for(let x=cc.x0;x<=cc.x1+1e-6;x+=.6)for(const z of [cc.z0,cc.z1])box(solid,x-.025,x+.025,z-.03,z+.03,ft,cl,K.frame);
  for(const x of [cc.x0,cc.x1])for(let z=cc.z0+.6;z<cc.z1;z+=.6)if(x===cc.x0||Math.abs(z-S.bridge.z)>bw+.05)box(solid,x-.03,x+.03,z-.025,z+.025,ft,cl,K.frame);
  // Ground floor (L1 hall) under the concourse: glass front toward the park with the main door, the ramp passing through.
@@ -137,16 +139,20 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
   const seg=(list:Inst[],dz0:number,dz1:number,y0:number,y1:number,c:string,dx0=0,dx1=0)=>list.push({p:[mid+(dx0+dx1)/2*dir,base+y0,fz+(dz0+dz1)/2],s:[len+(dx1-dx0),y1-y0,dz1-dz0],c});
   seg(solid,-hw-.04,hw+.04,ft-.12,ft,K.stone);                                                     // deck
   seg(solid,-hw-.05,hw+.05,ft-.16,ft-.12,K.bronze);                                                 // bronze soffit edge
-  for(const s of [-1,1])seg(glass,s*hw-.02,s*hw+.02,ft,ft+wall,K.glass);                           // glass walls
-  seg(glass,-hw,hw,ft+wall,ft+wall+.03,K.glass);                                                   // glass roof
-  for(const s of [-1,1])seg(solid,s*hw-.04,s*hw+.04,ft+wall,ft+wall+.06,K.ivory);                // ivory roof edges
-  for(let d=.35;d<len;d+=.55)for(const s of [-1,1])solid.push({p:[fx+dir*d,base+ft,fz+s*hw],s:[.03,wall,.04],c:K.frame});   // mullions
+  // Enclosed (Nov 25, "fix bridge": it read as an open rail): a solid ivory upstand along both sides, tinted
+  // green-gray glass above it, a solid ivory roof slab with a bronze fascia, and bronze mullions both sides.
+  const up=.16;
+  for(const s of [-1,1])seg(solid,s*hw-.04,s*hw+.04,ft,ft+up,K.ivory);                             // upstands
+  for(const s of [-1,1])seg(tinted,s*hw-.02,s*hw+.02,ft+up,ft+wall,K.glass);                       // glass walls
+  seg(solid,-hw-.07,hw+.07,ft+wall,ft+wall+.09,K.ivory);                                           // roof slab
+  for(const s of [-1,1])seg(solid,s*hw+s*.055-.015,s*hw+s*.055+.015,ft+wall-.02,ft+wall+.09,K.bronze);   // roof fascia
+  for(let d=.35;d<len;d+=.55)for(const s of [-1,1])solid.push({p:[fx+dir*d,base+ft+up,fz+s*hw],s:[.035,wall-up,.05],c:K.frame});   // mullions
   // Piers: ivory, clear of the Center's west service lane and the walk below.
   const lane=BOH_GROUNDSafe(hq);
   for(let d=S.bridge.pierEvery;d<len-.6;d+=S.bridge.pierEvery){const x=fx+dir*d;if(lane&&x>lane[0]-.35&&x<lane[1]+.35)continue;solid.push({p:[x,base,fz],s:[.16,ft-.12,.3],c:K.ivory});}
   bridge={from:[fx,fz],to:[toX,fz],y:ft};
  }
- return {solid,glass,lights,bridge};
+ return {solid,glass,tinted,lights,bridge};
 }
 
 /** The Center's west service lane in world x (x0, x1), so bridge piers stand clear of it. */
@@ -169,3 +175,19 @@ export function canopyGrid(stop:Pick<RailStop,'point'|'yaw'>,base:number,nx=32,n
 
 /** The train's clearance under the canopy and between the columns, for tests. */
 export const STATION_CLEARANCE={trainTop:TRAIN_ENVELOPE.top,trainHalfWidth:TRAIN_ENVELOPE.halfWidth} as const;
+
+/**
+ * Trees and shrubs under the station and its bridge come out of the drawn scene (Nov 25: a park tree stood up
+ * through the bridge deck). The rectangle covers the station's footprint and the bridge's corridor with a margin.
+ */
+export function clearForBusinessStation<T extends {communityRail?:{loop?:{stops:RailStop[]}};businessHq?:BusinessHqPlan;trees:{x:number;z:number}[];bushes:{x:number;z:number}[];financial?:{x:number;z:number;perimeterTrees:[number,number][]}}>(scene:T):T{
+ const stop=scene.communityRail?.loop?.stops.find(s=>s.id===BUSINESS_STATION_KEY);if(!stop)return scene;
+ const parts=businessStationParts(stop,0,scene.businessHq),b=parts.bridge,S=BUSINESS_STATION;
+ const inStation=(x:number,z:number)=>{const tx=Math.sin(stop.yaw),tz=Math.cos(stop.yaw),dx=x-stop.point[0],dz=z-stop.point[1],lx=tx*dx+tz*dz,lz=-tz*dx+tx*dz;return Math.abs(lx)<4.9&&lz>-1&&lz<S.canopy.z1+.3;};
+ const inBridge=(x:number,z:number)=>!!b&&x>Math.min(b.from[0],b.to[0])-.3&&x<Math.max(b.from[0],b.to[0])+.3&&Math.abs(z-b.from[1])<S.bridge.halfWidth+.9;
+ const keep=(p:{x:number;z:number})=>!inStation(p.x,p.z)&&!inBridge(p.x,p.z);
+ // The Financial District's own perimeter trees too (one stood beside the station's ramp, under the bridge).
+ const f=scene.financial,financial=f&&{...f,perimeterTrees:f.perimeterTrees.filter(([x,z])=>keep({x:f.x+x,z:f.z+z}))};
+ return {...scene,...(financial?{financial}:{}),trees:scene.trees.filter(keep),bushes:scene.bushes.filter(keep)};
+}
+
