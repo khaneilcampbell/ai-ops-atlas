@@ -51,7 +51,7 @@ describe("workspace building names", () => {
       ["service:airport-building:cargo", "AI Engineering Hangar", "Filler building"],
       ["service:airport-building:operations", "Security & Infrastructure Office", "Filler building"],
       // Nov 24: buildings that house no module carry a neutral filler name, labelled "Filler building".
-      ["service:financial-station", "Business Operations Station", "Filler building"],
+      ["service:financial-station", "Business District Rail Station", "Filler building"],
     ];
     for (const [key, name, org] of want) {
       expect(buildingDisplayName(key, "fallback"), key).toBe(name);

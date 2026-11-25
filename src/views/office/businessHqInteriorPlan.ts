@@ -47,6 +47,9 @@ export const SHAPE={
  opsPodium:[4.4,5.8,-6.3,-1.6],
  skybridge:[3.6,9.9,-2.85,-2.4],
  courtyard:[5.8,9.9,-5.1,-2.95],
+ // Nov 25: the enclosed bridge from Business District Rail Station's concourse arrives at the west wing's west face on
+ // Floor 2 (businessStationPlan.ts); [y0, y1] across its width, model space. A test ties it to the map.
+ stationBridge:[2.78,3.58],
  bridge:[4.8,8.0,-1.6,-0.8],
  cores:[[-2.7,-1.7,-1.7,-0.5],[1.7,2.7,-1.7,-0.5]],
 } as const;
@@ -208,7 +211,13 @@ function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];sea
   out.labels.push({name:"Investment research",sub:"Wing floors 4 to 7 · set back over a planted terrace",p:[ix(-7.6),2.6,iz(1.6)]},{name:"Wing terrace",sub:"On the lower block's roof",p:[ix(-7.6),1.6,iz(-2.15)]});
   return;}
  out.solid.push(over(w,-.3,0,C.slab),over(w,0,.02,level===0?C.marble:"#e9e1cf",.05));
- if(level>0)add(shell(w,["e"]));
+ if(level===2){                                                                            // Floor 2: the station bridge's door
+  add(shell(w,["e","w"]));add(wall("w",w[0],w[2],w[3],[SHAPE.stationBridge as unknown as [number,number]]));
+  const [b0,b1]=SHAPE.stationBridge,stub:R=[w[0]-1.4,w[0],b0,b1];out.solid.push(over(stub,-.3,0,C.stone));
+  for(const y of [b0,b1])add(wall(y===b0?"s":"n",y,stub[0],stub[1],[]));
+  out.labels.push({name:"Station bridge",sub:"Enclosed, to Business District Rail Station",p:[ix(w[0]-.7),2.4,iz((b0+b1)/2)]});
+ }
+ else if(level>0)add(shell(w,["e"]));
  else{                                                                                    // ground floor: the wing's own door onto the court
   add(shell(w,["e","s"]));const d=WING_DOOR.x,half=DOOR.w/K/2;
   for(const [x0,x1] of [[w[0],d-half],[d+half,w[1]]] as [number,number][])add(shell([x0,x1,w[2],w[2]+1],["n","e","w"]));

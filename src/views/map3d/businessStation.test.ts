@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { catalog } from "../../catalog";
+import { layoutMap } from "../mapLayout";
+import { buildScene, TERRACE_H } from "./scene";
+import { BOH_MODEL, businessHqFootprints, presentBusinessHq } from "./businessHqPlan";
+import { BUSINESS_STATION, BUSINESS_STATION_KEY, businessStationParts, canopyGrid, canopyHeight, STATION_CLEARANCE } from "./businessStationPlan";
+import { financialDimensions } from "./financialArchitecture";
+import { SHAPE } from "../office/businessHqInteriorPlan";
+import { stationLevel } from "../office/stationInteriorPlan";
+
+const scene = presentBusinessHq(buildScene(layoutMap(catalog)));
+const stop = scene.communityRail!.loop!.stops.find((s) => s.id === BUSINESS_STATION_KEY)!;
+const hq = scene.businessHq!;
+const parts = businessStationParts(stop, TERRACE_H, hq);
+const all = [...parts.solid, ...parts.glass, ...parts.lights];
+// Back to the station's own frame (x along the track, z inland) for checks that care which side of the track a part is.
+const local = (x: number, z: number) => { const tx = Math.sin(stop.yaw), tz = Math.cos(stop.yaw), dx = x - stop.point[0], dz = z - stop.point[1]; return { x: tx * dx + tz * dz, z: -tz * dx + tx * dz }; };
+
+describe("Business District Rail Station", () => {
+  it("stays at the Financial District stop, its station parts inside the old station's footprint", () => {
+    const bridgeX0 = parts.bridge!.from[0];
+    for (const p of all) {
+      const l = local(p.p[0], p.p[2]);
+      if (p.p[0] > bridgeX0 + 0.01) continue;                       // the bridge, checked below
+      expect(Math.abs(l.x), `along the track at ${p.p.map((v) => v.toFixed(2))}`).toBeLessThan(4.7);
+      expect(l.z, "not past the track on the sea side").toBeGreaterThan(-0.9);
+      expect(l.z, "not into Financial Park").toBeLessThan(6.3);
+    }
+  });
+
+  it("keeps the train route clear: nothing stands in the train's envelope, and the canopy flies well above it", () => {
+    expect(stop.yaw).toBeCloseTo(Math.PI / 2, 6);
+    const halfWidth = STATION_CLEARANCE.trainHalfWidth + 0.12;
+    for (const p of all) {
+      // The stop runs along world x here (yaw π/2), so a part's z size is its extent across the track.
+      const l = local(p.p[0], p.p[2]), bottom = p.p[1] - TERRACE_H, half = p.s[2] / 2;
+      const overTrack = Math.abs(l.z) - half < halfWidth;
+      if (overTrack) expect(bottom, `part over the track at ${p.p.map((v) => v.toFixed(2))}`).toBeGreaterThan(STATION_CLEARANCE.trainTop + 1);
+    }
+    for (let x = BUSINESS_STATION.canopy.x0; x <= BUSINESS_STATION.canopy.x1; x += 0.25) for (const z of [-0.5, 0, 0.5]) expect(canopyHeight(x, z)).toBeGreaterThan(STATION_CLEARANCE.trainTop + 1.5);
+  });
+
+  it("never crosses the tracks at grade: walks reach the platform by the ramp, lifts and stairs on the land side", () => {
+    for (const l of BUSINESS_STATION.lifts) expect(l.z).toBeGreaterThan(STATION_CLEARANCE.trainHalfWidth + 0.5);
+    for (const z of [BUSINESS_STATION.stair.zFoot, BUSINESS_STATION.stair.zHead, BUSINESS_STATION.platformStair.zFoot, BUSINESS_STATION.platformStair.zHead]) expect(z).toBeGreaterThan(1.0);
+    expect(BUSINESS_STATION.concourse.z0).toBeGreaterThan(2);       // the concourse is on the land side of the platform
+  });
+
+  it("bridges the concourse to Business Operations Center's west wing, enclosed and elevated, at the Center's Floor 2", () => {
+    const b = parts.bridge!;
+    expect(b.to[0]).toBeCloseTo(hq.x + BOH_MODEL.westWing.x0, 6);
+    expect(b.y).toBeCloseTo(2 * 0.7, 6);                             // Floor 2 of the Center (storey 0.7)
+    // It lands on the wing's west face, and on the door the Center's interior has there.
+    const y = hq.z - b.to[1];
+    expect(y).toBeGreaterThan(BOH_MODEL.westWing.y0); expect(y).toBeLessThan(BOH_MODEL.westWing.y1);
+    expect(y).toBeGreaterThan(SHAPE.stationBridge[0]); expect(y).toBeLessThan(SHAPE.stationBridge[1]);
+    // Glass walls and a roof all the way (enclosed), and nothing of it below the deck but piers off the service lane.
+    const along = parts.glass.filter((g) => g.p[0] > b.from[0] && Math.abs(g.s[0] - Math.abs(b.to[0] - b.from[0])) < 0.01);
+    expect(along.length).toBe(3);
+    const lane = [hq.x - 11.9, hq.x - 11.05];
+    for (const p of parts.solid.filter((q) => q.p[0] > b.from[0] + 0.01 && q.p[1] - TERRACE_H < 0.01)) expect(p.p[0] < lane[0] - 0.3 || p.p[0] > lane[1] + 0.3, `pier at x ${p.p[0].toFixed(2)}`).toBe(true);
+  });
+
+  it("collides with no building: the station and its bridge miss the Center's frame and every Financial District tower", () => {
+    const f = scene.financial!, hqFrame = businessHqFootprints(hq).hq;
+    const boxes = [...f.buildings.map((b) => ({ x: f.x + b.x, z: f.z + b.z, w: financialDimensions(b.id).w, d: financialDimensions(b.id).d })), ...scene.towers.map((t) => ({ x: t.x, z: t.z, w: t.size, d: t.size }))];
+    const inside = (x: number, z: number, r: { x: number; z: number; w: number; d: number }) => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
+    for (const p of all) for (const r of boxes) expect(inside(p.p[0], p.p[2], r), `${p.p.map((v) => v.toFixed(2))}`).toBe(false);
+    // Only the bridge's last stretch reaches the Center, at its west face.
+    for (const p of all) if (inside(p.p[0], p.p[2], hqFrame)) expect(p.p[0]).toBeGreaterThan(parts.bridge!.from[0]);
+  });
+
+  it("has a canopy surface over the whole station with a glass skylight over the concourse", () => {
+    const g = canopyGrid(stop, TERRACE_H);
+    expect(g.indices.length).toBeGreaterThan(0); expect(g.skylight.length).toBeGreaterThan(0);
+    expect(Math.min(...g.positions.filter((_, i) => i % 3 === 1)) - TERRACE_H).toBeGreaterThan(BUSINESS_STATION.concourse.ceiling + 0.2);
+  });
+
+  it("is the same inside: platform level and concourse, lifts, stairs, information, seats and the bridge door", () => {
+    const l1 = stationLevel(0), l2 = stationLevel(1);
+    for (const n of ["Platform A", "Entrance hall", "Ramp", "Lift", "Stairs"]) expect(l1.labels.map((b) => b.name)).toContain(n);
+    for (const n of ["Concourse", "Information", "To platforms", "Bridge to Business Operations Center"]) expect(l2.labels.map((b) => b.name)).toContain(n);
+    // No glass in the concourse's east wall across the bridge.
+    const b = BUSINESS_STATION.bridge, K = 2.4, eastX = BUSINESS_STATION.concourse.x1 * K, zc = (b.z - 3.0) * K, hw = b.halfWidth * K;
+    for (const g of l2.glass) if (Math.abs(g.p[0] - eastX) < 0.1 && g.s[0] < 0.2) expect(Math.abs(g.p[2] - zc) - g.s[2] / 2).toBeGreaterThanOrEqual(hw - 0.01);
+  });
+});

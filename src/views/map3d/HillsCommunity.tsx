@@ -24,6 +24,8 @@ import {usePowerProfile,useWindowFocused} from '../../lib/power';
 import {blocksArea,supportPoint,type Area} from './marinaPlan';
 import {railCrossings,railCrossingParts} from './railCrossing';
 import {mergeStationParts,parkStationParts,placeParkStation} from './parkStationPlan';
+import {BUSINESS_STATION,BUSINESS_STATION_KEY,businessStationParts,canopyGrid} from './businessStationPlan';
+import type {BusinessHqPlan} from './businessHqPlan';
 /** Bright shirt colours for the travellers on the loops, drawn unlit so they glow day and night. */
 export const GLOW_SHIRTS=['#4fe3ff','#ffd24d','#6dff9e','#ff7ad1','#a98bff','#ff9b45'];
 function useCommunityPalette(){return useMemo(()=>{const css=getComputedStyle(document.documentElement);return {green:css.getPropertyValue('--forest-700').trim()||'#294237',gold:css.getPropertyValue('--gold').trim()||'#c9a35a'};},[]);}
@@ -88,7 +90,9 @@ export const TRAIN_DOOR={x:.26,y:.16,z:.24,leaf:{p:[0,0,.09],s:[.014,.4,.18],c:'
 export const TRAIN_NOSE=(end:1|-1):Inst[]=>[{p:[0,.2,end*.5],s:[.25,.27,.8],c:'#f4f4ef'},{p:[0,.4,end*.7],s:[.18,.09,.34]}];
 const NO_WALKS:[[number,number],[number,number]][]=[];
 /** Ground-level track, platforms and ramps share the same sampled route as the train. */
-export function CommunityRail({plan:p,travel,agents,community,financial,roads,clearRoads=[],keepClear=[],land,walks=NO_WALKS,bothSides,g,m,pick,moving,night,agentTag,onAgentHover}:{plan?:RailPlan;
+export function CommunityRail({plan:p,travel,agents,community,financial,roads,clearRoads=[],keepClear=[],land,walks=NO_WALKS,bothSides,g,m,pick,moving,night,agentTag,onAgentHover,businessHq}:{plan?:RailPlan;
+  /** Business Operations Center, which the Business District Rail Station's bridge reaches (businessStationPlan.ts). */
+  businessHq?:BusinessHqPlan;
   /** The card for the agent under the pointer (map3d/agentTag.ts), and who is under it. */
   agentTag?:AgentTagInfo|null;onAgentHover?:(agentId:string|null)=>void;
   /** Loop stop with a platform on both sides (Events Arena Station's harbour platform): the train opens its doors both ways there. */
@@ -107,7 +111,15 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
  const stationGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:'#ffffff',transparent:true,opacity:.42,depthWrite:false,roughness:.15,metalness:.3,emissive:night?'#ffe2a6':'#000000',emissiveIntensity:night?.25:0}),[night]);
  useEffect(()=>()=>stationGlass.dispose(),[stationGlass]);
  // Every perimeter loop stop wears the Dubai-style shell and glazed skybridge from #158 (Khaneil, 2026-11-07).
- const station=useMemo(()=>{if(!p)return undefined;if(!p.loop)return parkStationParts(p.financial,TERRACE_H);const local=parkStationParts([0,0],TERRACE_H);return mergeStationParts(p.loop.stops.map(stop=>placeParkStation(local,stop)));},[p]);
+ // The Financial District stop is the Business District Rail Station (Nov 25): its own two-level station replaces the shell there.
+ const station=useMemo(()=>{if(!p)return undefined;if(!p.loop)return parkStationParts(p.financial,TERRACE_H);const local=parkStationParts([0,0],TERRACE_H);return mergeStationParts(p.loop.stops.filter(stop=>stop.id!==BUSINESS_STATION_KEY).map(stop=>placeParkStation(local,stop)));},[p]);
+ const business=useMemo(()=>{const stop=p?.loop?.stops.find(s=>s.id===BUSINESS_STATION_KEY);if(!stop)return undefined;
+  const parts=businessStationParts(stop,TERRACE_H,businessHq),grid=canopyGrid(stop,TERRACE_H);
+  const surface=(index:number[])=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(grid.positions,3));geo.setIndex(index);geo.computeVertexNormals();return geo;};
+  return {...parts,canopy:surface(grid.indices),skylight:surface(grid.skylight),keys:(n:number)=>Array.from({length:n},()=>BUSINESS_STATION_KEY)};},[p,businessHq]);
+ useEffect(()=>()=>{business?.canopy.dispose();business?.skylight.dispose();},[business]);
+ const canopyMat=useMemo(()=>new THREE.MeshStandardMaterial({color:BUSINESS_STATION.colors.ivory,roughness:.45,metalness:.05,side:THREE.DoubleSide}),[]);
+ useEffect(()=>()=>canopyMat.dispose(),[canopyMat]);
  const palette=useCommunityPalette();
  const parts=useMemo(()=>{const solid:Inst[]=[],lights:Inst[]=[],platforms:Inst[]=[],paths:Inst[]=[],stationKeys:string[]=[];if(!p)return {solid,lights,platforms,paths,stationKeys};
  const track=deck!;
@@ -210,6 +222,10 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
  if(!p||!deck)return null;
  return <><group name="atlas-perimeter-railway"><Instanced items={parts.solid} geometry={g.box} material={m.plain}/><Instanced items={parts.paths} geometry={g.box} material={m.plain}/><Instanced items={parts.platforms} geometry={g.box} material={m.plain} pick={pick.of(parts.stationKeys)}/><Instanced items={parts.lights} geometry={g.box} material={night?m.lamp:m.plain}/>
  </group>{station&&<><Instanced items={station.metal} geometry={g.box} material={m.metal}/><Instanced items={station.accents} geometry={g.box} material={m.plain}/><Instanced items={station.glass} geometry={g.box} material={stationGlass} shadow={false}/></>}
+ {business&&<group name="business-district-rail-station"><mesh geometry={business.canopy} material={canopyMat} castShadow receiveShadow/><mesh geometry={business.skylight} material={stationGlass}/>
+  <Instanced items={business.solid} geometry={g.box} material={m.plain} pick={pick.of(business.keys(business.solid.length))}/>
+  <Instanced items={business.glass} geometry={g.box} material={stationGlass} shadow={false} pick={pick.of(business.keys(business.glass.length))}/>
+  <Instanced items={business.lights} geometry={g.box} material={night?m.lamp:m.plain}/></group>}
  <group name="atlas-passenger-train" ref={service}>{[0,1,2].map(i=>{const start=p.loop?loopPoint(p.loop,(i-1)*C.carriageSpacing):railPoint(deck,(p.airportLeg?.length??0)+2.5+(i-1)*C.carriageSpacing);return <group key={i} ref={node=>{carriages.current[i]=node;}} position={[start.x,TERRACE_H+C.railRise+.1,start.z]} rotation={[0,start.yaw,0]}>
   {/* Bullet train: low white body, a continuous window band, gold line, and gangways between cars. */}
   <Instanced geometry={g.box} material={m.plain} items={BULLET_BODY(palette.gold)}/>
