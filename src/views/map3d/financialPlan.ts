@@ -10,7 +10,15 @@ import {CIRCA} from './circaPlan';
 export const FINANCIAL_PARK_KEY='service:financial-park';
 export const FINANCIAL_KEY='service:financial-district';
 export const financialKey=(id:string)=>`service:financial:${id}`;
-export const FINANCIAL={width:44,originalWidth:20,expansion:24,depth:15,streetZ:12.7,northWalkZ:11.95,promenadeZ:14.1,towerWidth:3,towerDepth:2.6,crossings:[10,20,34],parkTreeRadius:.65,perimeterTreeRadius:.6,park:{x:15.5,z:2.3,w:9,d:9.3}} as const;
+/**
+ * Nov 25 (Khaneil: "shift the street & sidewalk further from the buildings on the right to make more space for the
+ * buildings and keep the same street loop ... as close as possible to Product & Growth Studio's back"): the district's
+ * front street, its north walk and its south sidewalk all move this far south (away from Business Operations Center and the
+ * district's buildings), the sidewalk ending a kerb's width short of Product & Growth Studio's lot. The ground under them
+ * beyond the district's edge is filled in (scene.ts). Every street they join follows, so the loop is the same.
+ */
+export const STREET_SHIFT=1.45;
+export const FINANCIAL={width:44,originalWidth:20,expansion:24,depth:15,streetZ:12.7+STREET_SHIFT,northWalkZ:11.95+STREET_SHIFT,promenadeZ:14.1+STREET_SHIFT,towerWidth:3,towerDepth:2.6,crossings:[10,20,34],parkTreeRadius:.65,perimeterTreeRadius:.6,park:{x:15.5,z:2.3,w:9,d:9.3}} as const;
 const BUILDING_LAYOUT=[
  {id:'banks',name:'Banks',x:4,z:4,rise:1.32,style:'glass',role:'Account Review Analyst',purpose:'Planned read-only account overview from local statements or approved aggregated data.'},
  {id:'residence',name:'Residence',x:3.5,z:9,rise:1.24,style:'balcony',role:'Residence Planning Coordinator',purpose:'Planned residential spaces and household financial planning.'},

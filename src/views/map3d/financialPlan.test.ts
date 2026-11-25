@@ -5,7 +5,7 @@ import {catalog} from '../../catalog';
 import {layoutMap,type GroupBy} from '../mapLayout';
 import {buildScene,TERRACE_H} from './scene';
 import {towerTop} from './models';
-import {FINANCIAL as F,FINANCIAL_BUILDINGS,financialPark} from './financialPlan';
+import {FINANCIAL as F,FINANCIAL_BUILDINGS,STREET_SHIFT,financialPark} from './financialPlan';
 import {distanceToRoad} from './highway';
 import {airportFootprint} from './airport';
 import {pathClear} from './roads';
@@ -53,5 +53,19 @@ describe('Financial Park central green',()=>{
   for(const [x,z,r]of p.shrubs)for(const path of p.paths)expect(distanceToRoad([x,z],path)).toBeGreaterThan(r+.2);
   for(const b of p.beds)for(const path of p.paths)expect(distanceToRoad([b.x+b.w/2,b.z+b.d/2],path)).toBeGreaterThan(b.w/2+.2);
   for(const [x,z]of p.benches)for(const path of p.paths)expect(distanceToRoad([x,z],path)).toBeGreaterThan(.35);
+ });
+});
+
+describe('front street moved toward Product & Growth Studio (Nov 25)',()=>{
+ it('keeps the ground continuous at street level from the sidewalk to the Studio, with no sunken strip',()=>{
+  const s=buildScene(layoutMap(catalog,[],'district')),f=s.financial!,lot=s.agency!.plinth[0],raised=s.raisedLand??[];
+  // The street, north walk and south sidewalk all moved STREET_SHIFT south; the sidewalk stays clear of the Studio's lot.
+  expect(F.streetZ-12.7).toBeCloseTo(STREET_SHIFT,9);expect(F.promenadeZ-F.streetZ).toBeCloseTo(1.4,9);
+  expect(lot.z-(f.z+F.promenadeZ+.33)).toBeGreaterThan(.25);
+  // Every point between the district's edge and the Studio's plinth is raised ground (or the district itself).
+  for(let x=lot.x+.1;x<Math.min(lot.x+lot.w,f.x+f.w)-.1;x+=.5)for(let z=f.z+f.d-.05;z<lot.z-.02;z+=.1){
+   const onDistrict=z<f.z+f.d,onRaised=raised.some(r=>x>=r.x-1e-6&&x<=r.x+r.w+1e-6&&z>=r.z-1e-6&&z<=r.z+r.d+1e-6);
+   expect(onDistrict||onRaised,`gap at ${x.toFixed(2)},${z.toFixed(2)}`).toBe(true);
+  }
  });
 });

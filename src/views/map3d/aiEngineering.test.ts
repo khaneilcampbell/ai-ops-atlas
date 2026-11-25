@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FINANCIAL } from "./financialPlan";
 import { catalog } from "../../catalog";
 import { layoutMap } from "../mapLayout";
 import { buildScene, TERRACE_H } from "./scene";
@@ -42,7 +43,7 @@ describe("AI Engineering Center (Nov 25)", () => {
     // The district's street, sidewalk, road and walk: the plaza's paths meet the north walk, nothing reaches the street.
     for (const line of [f.street, f.sidewalk, f.road]) for (let x = site.x0; x <= site.x1; x += 0.25) for (const z of [site.z0, site.z1]) expect(distanceToRoad([x, z], line)).toBeGreaterThan(0.3);
     // The plaza's paths run on to the district's north walk, wherever the station puts the campus (it follows the station's line).
-    expect(ai.z + ai.walkZ!).toBeCloseTo(f.z + 11.95, 6); expect(ai.walkZ!).toBeGreaterThan(AIENG.plaza.r[3]);
+    expect(ai.z + ai.walkZ!).toBeCloseTo(f.z + FINANCIAL.northWalkZ, 6); expect(ai.walkZ!).toBeGreaterThan(AIENG.plaza.r[3]);
     // Financial Park and the station's own parts.
     const park = { x0: f.x + f.park.x, x1: f.x + f.park.x + f.park.w, z0: f.z + f.park.z, z1: f.z + f.park.z + f.park.d };
     expect(site.x1).toBeLessThan(park.x0);

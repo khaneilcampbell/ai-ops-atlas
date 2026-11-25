@@ -17,7 +17,7 @@ import {marinaSite} from './marinaPlan';
 import {planHarbourPlatform} from './harbourPlatform';
 import {plazaRings} from './streetGraph';
 import {cityEnvelope} from './citySpacing';
-import {planFinancial,financialParkPlanting,type FinancialPlan} from "./financialPlan";
+import {FINANCIAL,planFinancial,financialParkPlanting,type FinancialPlan} from "./financialPlan";
 import {sizeCustomTowers} from "./customTowers";
 import {sizeGithubTower} from "./githubTowerPlan";
 import {sizeIntelligenceHub} from "./intelligenceHubPlan";
@@ -311,6 +311,19 @@ export function socLakeFill(terraces: Terrace[], land: Rect[]): Rect[] {
   if (south && south.x > x0) fill.push({ x: x0, z: z1, w: south.x - x0, d: south.d });
   const out: Rect[] = [];
   for (const r of fill) out.push(...uncoveredLand(r, [...land, soc, ...out]));
+  return out;
+}
+
+/**
+ * Nov 25 (Khaneil: "connect the land mass missing area, make it connect entirely"): the ground at street level from the
+ * district's front sidewalk to Product & Growth Studio's lot, so no sunken strip with an earth wall is left between them.
+ * The strip under the moved sidewalk, and on along the Studio's lot, the gap up to its plinth.
+ */
+export function frontStreetGround(financial:FinancialPlan|undefined,agency:{plinth:Rect[]}|undefined,under:Rect[]):Rect[]{
+  if(!financial)return [];
+  const out=[...under],edge=financial.z+financial.d,lot=agency?.plinth[0];
+  if(lot&&lot.z>edge-1e-6&&lot.z<edge+3){const x0=Math.max(lot.x,financial.x),x1=Math.min(lot.x+lot.w,financial.x+financial.w);
+    if(x1>x0)out.push(...uncoveredLand({x:x0,z:edge,w:x1-x0,d:lot.z-edge},out));}
   return out;
 }
 
@@ -778,6 +791,9 @@ function buildCity(layout: Layout): Scene3D {
   const financial=planFinancial({stadium,land,towers,kiosks,airport,terraces,carBridges,paving,coreLand:cityLand});
   if(financial)alignOfficeScale(towers,financial.referenceHeight);
   if(financial)land.push({x:financial.x,z:financial.z,w:financial.w,d:financial.d});
+  // The moved front street's south sidewalk runs past the district's edge (STREET_SHIFT): ground under it.
+  const frontGround:Rect[]=[];
+  if(financial){const z0=financial.z+financial.d,z1=financial.z+FINANCIAL.promenadeZ+.45;if(z1>z0){const fill=uncoveredLand({x:financial.x,z:z0,w:financial.w,d:z1-z0},land);land.push(...fill);frontGround.push(...fill);}}
   if(financial?.circa){const c=financial.circa;land.push({x:c.x,z:c.z,w:c.w,d:c.d});}
   const community:CommunityPlan|undefined=undefined;
   // BMW takes the waterfront parcel east of the district; the train now stops in Financial Park.
@@ -1029,7 +1045,7 @@ function buildCity(layout: Layout): Scene3D {
     airportForecourt:forecourtLand[0],
     mall,
     galleria,
-    raisedLand:neighborhood.raised,
+    raisedLand:[...neighborhood.raised,...frontStreetGround(financial,agency,frontGround)],
     terraces,
     paving,
     steps,
