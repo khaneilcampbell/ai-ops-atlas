@@ -188,6 +188,6 @@ describe("Business Operations Center panel and project bar (Khaneil, Nov 25)", (
     expect(project.name).toBe("Business Operations Tower");
     expect(projectDisplayName(project)).toBe(BOH_NAME);
     for (const p of catalog.projects.filter((p) => p.id !== "benjaire-site")) expect(projectDisplayName(p)).toBe(p.name);
-    expect(readFileSync("src/views/Map.tsx", "utf8")).toContain("<h3>{projectDisplayName(d.project)}</h3>");
+    expect(readFileSync("src/views/Map.tsx", "utf8")).toContain("<h3>{title ?? projectDisplayName(d.project)}</h3>");
   });
 });
