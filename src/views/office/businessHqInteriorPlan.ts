@@ -52,7 +52,9 @@ export const SHAPE={
  courtyard:[5.8,9.9,-5.1,-2.95],
  // Nov 25: the enclosed bridge from Business District Rail Station's concourse arrives at the west wing's west face on
  // Floor 2 (businessStationPlan.ts); [y0, y1] across its width, model space. A test ties it to the map.
- stationBridge:[2.78,3.58],
+ // Nov 25: where the bridge arrives in the map's "By district" grouping (the app's), which places the station a little
+ // further north against the Center than the default grouping does.
+ stationBridge:[3.91,4.71],
  bridge:[4.8,8.0,-1.6,-0.8],
  cores:[[-2.7,-1.7,-1.7,-0.5],[1.7,2.7,-1.7,-0.5]],
 } as const;

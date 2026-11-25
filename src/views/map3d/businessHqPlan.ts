@@ -72,7 +72,7 @@ export const BOH_MODEL={
   * wing's west face, the lower block's full height, that the station bridge runs into on its Floor 2. Built in code
   * (bohWaterfront.ts), drawn inside too. x0 is its west glass line, where the bridge ends.
   */
- bridgeLink:{x0:-11.0,x1:-10.6,y0:2.3,y1:4.05},
+ bridgeLink:{x0:-11.0,x1:-10.6,y0:2.3,y1:5.0},
  /**
   * The operations wing (Khaneil 2026-11-24, "connected Business Operations campus"), build script OW: an L of a
   * four-storey leg along the front street and a five-storey leg up the east lane, whose upper floors (from the

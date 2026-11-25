@@ -8,7 +8,8 @@ import { financialDimensions } from "./financialArchitecture";
 import { BOH_OFFICE_ID, SHAPE, hqLevel } from "../office/businessHqInteriorPlan";
 import { STATION_OFFICE_ID, stationLevel } from "../office/stationInteriorPlan";
 
-const scene = presentBusinessHq(buildScene(layoutMap(catalog)));
+// The app draws the map "By district" (its default grouping), so the bridge is checked there.
+const scene = presentBusinessHq(buildScene(layoutMap(catalog, [], "district")));
 const stop = scene.communityRail!.loop!.stops.find((s) => s.id === BUSINESS_STATION_KEY)!;
 const hq = scene.businessHq!;
 const parts = businessStationParts(stop, TERRACE_H, hq);
@@ -102,7 +103,13 @@ describe("Business District Rail Station", () => {
     const prom = park.plazas.find((q) => q.d > 5)!, fore = park.plazas.find((q) => q.w > 5)!, local = (x: number) => W(x, 0).x - stop.point[0];
     expect(local(prom.x)).toBeLessThan(BUSINESS_STATION.entrance.x0 + 0.5); expect(local(prom.x + prom.w)).toBeGreaterThan(BUSINESS_STATION.ramp.x1);
     const frontage = Math.max(...ground.filter((q) => q.c === BUSINESS_STATION.colors.glass).map((q) => q.p[2] + q.s[2] / 2));
-    expect(W(0, fore.z).z).toBeLessThan(frontage + 0.3);
+    // Where the station stands further north than the park's plan (this grouping), a paved apron closes the gap.
+    const parkFront = { x0: W(fore.x, 0).x, x1: W(fore.x + fore.w, 0).x, z0: W(0, fore.z).z };
+    const withApron = businessStationParts(stop, TERRACE_H, hq, undefined, parkFront);
+    const apron = withApron.solid.find((q) => q.c === BUSINESS_STATION.colors.apron);
+    const reach = apron ? apron.p[2] - apron.s[2] / 2 : W(0, fore.z).z;
+    expect(reach).toBeLessThan(frontage + 0.3);
+    if (apron) expect(apron.p[2] + apron.s[2] / 2).toBeGreaterThanOrEqual(parkFront.z0);
   });
 
   it("has a canopy surface over the whole station with a glass skylight over the concourse", () => {

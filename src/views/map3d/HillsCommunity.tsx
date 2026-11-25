@@ -117,9 +117,10 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
  // The Financial District stop is the Business District Rail Station (Nov 25): its own two-level station replaces the shell there.
  const station=useMemo(()=>{if(!p)return undefined;if(!p.loop)return parkStationParts(p.financial,TERRACE_H);const local=parkStationParts([0,0],TERRACE_H);return mergeStationParts(p.loop.stops.filter(stop=>stop.id!==BUSINESS_STATION_KEY).map(stop=>placeParkStation(local,stop)));},[p]);
  const business=useMemo(()=>{const stop=p?.loop?.stops.find(s=>s.id===BUSINESS_STATION_KEY);if(!stop)return undefined;
-  const parts=businessStationParts(stop,TERRACE_H,businessHq,aiEngineering&&aiEngBridgeLanding(aiEngineering).x),grid=canopyGrid(stop,TERRACE_H);
+  const fore=financial?.park.plazas.find(q=>q.w>5),parkFront=financial&&fore?{x0:financial.x+fore.x,x1:financial.x+fore.x+fore.w,z0:financial.z+fore.z}:undefined;
+  const parts=businessStationParts(stop,TERRACE_H,businessHq,aiEngineering&&aiEngBridgeLanding(aiEngineering).x,parkFront),grid=canopyGrid(stop,TERRACE_H);
   const surface=(index:number[])=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(grid.positions,3));geo.setIndex(index);geo.computeVertexNormals();return geo;};
-  return {...parts,canopy:surface(grid.indices),skylight:surface(grid.skylight),keys:(n:number)=>Array.from({length:n},()=>BUSINESS_STATION_KEY)};},[p,businessHq,aiEngineering]);
+  return {...parts,canopy:surface(grid.indices),skylight:surface(grid.skylight),keys:(n:number)=>Array.from({length:n},()=>BUSINESS_STATION_KEY)};},[p,businessHq,aiEngineering,financial]);
  useEffect(()=>()=>{business?.canopy.dispose();business?.skylight.dispose();},[business]);
  // Dark green-gray glass for the concourse and the bridge: denser than the platform glass, so the enclosure reads.
  const tintedGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:'#ffffff',transparent:true,opacity:.62,depthWrite:false,roughness:.12,metalness:.25,emissive:night?'#ffd89a':'#000000',emissiveIntensity:night?.3:0}),[night]);

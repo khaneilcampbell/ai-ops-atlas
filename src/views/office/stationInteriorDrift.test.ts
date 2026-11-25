@@ -11,7 +11,8 @@ import { K, LEVEL, WALL, interiorCanopy, interiorY, ix, iz, stationLevel } from 
  * footprint, level heights, canopy outline, lift and stair positions, the bridge portal, glass tint or mullion colour.
  */
 const S = BUSINESS_STATION, cc = S.concourse, F = S.colors;
-const scene = presentBusinessHq(buildScene(layoutMap(catalog)));
+// The app draws the map "By district" (its default grouping), so the bridge is checked there.
+const scene = presentBusinessHq(buildScene(layoutMap(catalog, [], "district")));
 const stop = scene.communityRail!.loop!.stops.find((s) => s.id === BUSINESS_STATION_KEY)!;
 const outside = businessStationParts(stop, TERRACE_H, scene.businessHq);
 const l1 = stationLevel(0), l2 = stationLevel(1);

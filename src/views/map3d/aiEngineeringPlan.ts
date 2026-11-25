@@ -1,8 +1,8 @@
 import type {Inst} from './models';
 import type {Scene3D} from './scene';
-import {financialKey} from './financialPlan';
+import {FINANCIAL,financialKey} from './financialPlan';
 import {BOH_FINISH} from './bohFinish';
-import {BUSINESS_STATION} from './businessStationPlan';
+import {BUSINESS_STATION,BUSINESS_STATION_KEY} from './businessStationPlan';
 
 /**
  * AI Engineering Center (Khaneil, 2026-11-25, concept board "ai-engineering-center-board"): on the Financial
@@ -93,6 +93,14 @@ export const TUNNEL={
  width:.7,depth:.9,wellR:.42,
 } as const;
 
+/**
+ * The campus forecourt garden (Nov 25, Khaneil: "move these buildings to make space for the design"): the lake parcel the
+ * Security & Infrastructure Center left, across the street in front of the Collaboration Hall, opened as the campus's
+ * landscaped forecourt: a lawn, a central path on the line of the Hall plaza's east path, a long reflecting pool, tree
+ * rows with purple flowering trees, planting beds, benches and lamps. Model space; it sits inside the freed parcel.
+ */
+export const FORECOURT={inset:.6,poolHalf:.4} as const;
+
 /** The campus buildings: map key, name, interior id and which block each is. */
 export const AIENG_ANNEX_KEY='service:ai-operations-annex',AIENG_ANNEX_ID='ai-operations-annex',AIENG_ANNEX_NAME='AI Operations Annex',AIENG_ANNEX_OFFICE_ID='skyline-business:ai-operations-annex';
 export const AIENG_HALL_KEY='service:ai-operations-hall',AIENG_HALL_ID='ai-operations-hall',AIENG_HALL_NAME='AI Operations Collaboration Hall',AIENG_HALL_OFFICE_ID='skyline-business:ai-operations-hall';
@@ -132,11 +140,19 @@ export const HALL_LEVELS:readonly CampusLevel[]=[
 ];
 export const campusLevels=(id:CampusId)=>id==='anchor'?AIENG_LEVELS:id==='annex'?ANNEX_LEVELS:HALL_LEVELS;
 
-export interface AiEngPlan {x:number;z:number}
+/**
+ * The campus's centre in world space; how far south of it the district's north walk runs (model z, where the plaza paths
+ * end); and, where the freed parcel across the street is there, the forecourt garden's outline on it (model space).
+ */
+export interface AiEngPlan {x:number;z:number;walkZ?:number;forecourt?:Rect}
 /** The campus's centre in world space, from the Financial District. */
-export function planAiEngineering(scene:Pick<Scene3D,'financial'>):AiEngPlan|undefined{
+export function planAiEngineering(scene:Pick<Scene3D,'financial'>&{communityRail?:Scene3D['communityRail']}):AiEngPlan|undefined{
  const f=scene.financial;if(!f)return undefined;
- return {x:f.x+AIENG.centre.x,z:f.z+AIENG.centre.z};
+ // On the station's line: the skybridge leaves the concourse at the station's westBridge z and arrives at AIENG.bridge.z,
+ // in every map grouping (the station sits a little differently against the district in each).
+ const stop=scene.communityRail?.loop?.stops.find(s=>s.id===BUSINESS_STATION_KEY);
+ const z=stop?stop.point[1]+BUSINESS_STATION.westBridge.z-AIENG.bridge.z:f.z+AIENG.centre.z;
+ return {x:f.x+AIENG.centre.x,z,walkZ:f.z+FINANCIAL.northWalkZ-z};
 }
 const SITE=[-5.2,5.2,-4.4,4.4] as const;
 /** A campus building's footprint in world space (the whole site for the anchor's camera, its own outline for the others). */
@@ -149,8 +165,19 @@ export function aiEngBridgeLanding(p:AiEngPlan){return {x:p.x+AIENG.tiers[0].r[1
  * The drawn scene: the four towers' map models and the planting on the block go; the campus stands there. The
  * planned scene (and with it every street, walk, the railway and other buildings) is unchanged.
  */
-export function presentAiEngineering<S extends Pick<Scene3D,'financial'>>(scene:S):S&{aiEngineering?:AiEngPlan}{
- const p=planAiEngineering(scene),f=scene.financial;if(!p||!f)return scene;
+export function presentAiEngineering<S extends Pick<Scene3D,'financial'>&{terraces?:Scene3D['terraces'];communityRail?:Scene3D['communityRail'];transportConnections?:Scene3D['transportConnections'];carBridges?:Scene3D['carBridges']}>(scene:S):S&{aiEngineering?:AiEngPlan}{
+ const p0=planAiEngineering(scene),f=scene.financial;if(!p0||!f)return scene;
+ // The forecourt garden on the freed parcel (the "By district" grouping moves the Security & Infrastructure Center south),
+ // inset from its edges, its path on the line of the Hall plaza's east path.
+ const freed=scene.terraces?.find(t=>t.id==='park:cleared:street-reserve:soc-lab'),inset=FORECOURT.inset;
+ // The largest garden on the parcel that keeps clear of every street and walk running through or along it (.5 margin).
+ const pts:[number,number][]=[...(scene.transportConnections??[]).flatMap(c=>[c.road,c.walk,...(c.frontage?[c.frontage]:[])]),...(scene.carBridges??[]).flatMap(b=>b.roads)]
+  .flatMap(l=>l.slice(1).flatMap((q,i)=>{const a=l[i],n=Math.max(1,Math.ceil(Math.hypot(q[0]-a[0],q[1]-a[1])/.2));return Array.from({length:n+1},(_,k)=>[a[0]+(q[0]-a[0])*k/n-p0.x,a[1]+(q[1]-a[1])*k/n-p0.z] as [number,number]);}));
+ let garden:Rect|undefined;
+ if(freed){const X0=freed.x+inset-p0.x,X1=freed.x+freed.w-inset-p0.x,Z0=freed.z+inset-p0.z,Z1=freed.z+freed.d-inset-p0.z,st=.5,near=pts.filter(([x,z])=>x>X0-1&&x<X1+1&&z>Z0-1&&z<Z1+1);
+  const clear=(r:Rect)=>!near.some(([x,z])=>x>r[0]-.5&&x<r[1]+.5&&z>r[2]-.5&&z<r[3]+.5);let best=0;
+  for(let x0=X0;x0<X1-3;x0+=st)for(let x1=X1;x1>x0+3;x1-=st)for(let z0=Z0;z0<Z1-4;z0+=st)for(let z1=Z1;z1>z0+4;z1-=st){const area=(x1-x0)*(z1-z0);if(area<=best)break;const r:Rect=[x0,x1,z0,z1];if(clear(r)){best=area;garden=r;break;}}}
+ const p:AiEngPlan={...p0,forecourt:garden};
  const [x0,x1,z0]=SITE,pz1=AIENG.plaza.r[3],inside=(x:number,z:number)=>x>p.x+x0-1.2&&x<p.x+x1+.6&&z>p.z+z0-.6&&z<p.z+pz1+.3;
  return {...scene,aiEngineering:p,financial:{...f,
   buildings:f.buildings.filter(b=>!(AIENG_CLEARED_IDS as readonly string[]).includes(b.id)),
@@ -253,7 +280,7 @@ export function aiEngCampusParts(p:AiEngPlan,base:number):CampusParts{
   box(out.solid,cx0,cx1,cz0,cz1,0,.04,K.paving);
   for(const [bx0,bx1] of [[-1.9,-.9],[.9,1.6],[3.7,4.7],[-4.7,-3.9]]){box(out.solid,bx0,bx1,1.05,1.55,.04,.12,K.stone);box(out.solid,bx0+.05,bx1-.05,1.1,1.5,.12,.17,K.green);shrub((bx0+bx1)/2,.17,1.3,.09,K.bloom);}
   const [x0,x1,z0,z1]=AIENG.plaza.r;box(out.solid,x0,x1,z0,z1,0,.04,K.paving);
-  for(const x of AIENG.plaza.paths)box(out.solid,x-.25,x+.25,z1,AIENG.plaza.walkZ,0,.04,K.path);
+  for(const x of AIENG.plaza.paths)box(out.solid,x-.25,x+.25,z1,p.walkZ??AIENG.plaza.walkZ,0,.04,K.path);
   box(out.solid,-1.0,1.0,z0,z1,.04,.05,K.stone);
   for(const x of [-4.4,-2.2,2.2,4.4]){tree(x,.04,5.4,.85,Math.abs(x)>3?K.bloom:K.leaf);box(out.solid,x-.22,x+.22,5.18,5.62,.04,.07,K.stone);}
   for(const [bx0,bx1] of [[-3.3,-2.7],[2.7,3.3],[-1.9,-1.3],[1.3,1.9]]){box(out.solid,bx0,bx1,4.75,5.95,.04,.12,K.stone);box(out.solid,bx0+.05,bx1-.05,4.8,5.9,.12,.17,K.green);
@@ -283,7 +310,15 @@ export function aiEngCampusParts(p:AiEngPlan,base:number):CampusParts{
   const tw=TUNNEL.width,ty=-TUNNEL.depth;
   for(let i=0;i<TUNNEL.loop.length-1;i++)seg(parts.xray,TUNNEL.loop[i],TUNNEL.loop[i+1],ty,tw,TUNNEL.depth-.08,K.tunnel);
   for(const g of TUNNEL.portals)seg(parts.xray,g.from,g.at,ty,tw*.8,TUNNEL.depth-.08,K.tunnel);
-  for(const [wx,wz] of TUNNEL.wells)parts.xray.push({p:[p.x+wx,base+ty,p.z+wz],s:[2*TUNNEL.wellR,TUNNEL.depth,2*TUNNEL.wellR],c:'#fff3c8'});}
+  for(const [wx,wz] of TUNNEL.wells)parts.xray.push({p:[p.x+wx,base+ty,p.z+wz],s:[2*TUNNEL.wellR,TUNNEL.depth,2*TUNNEL.wellR],c:'#fff3c8'});
+  // The forecourt garden on the freed parcel across the street.
+  if(p.forecourt){const [fx0,fx1,fz0,fz1]=p.forecourt,ax=(fx0+fx1)/2,mz=(fz0+fz1)/2,[px0,px1,pz0,pz1]=[ax-FORECOURT.poolHalf,ax+FORECOURT.poolHalf,fz0+1.7,fz1-1.6];
+   box(out.solid,fx0,fx1,fz0,fz1,0,.05,K.green);
+   box(out.solid,ax-.35,ax+.35,fz0,fz1,.05,.08,K.paving);box(out.solid,fx0+.2,fx1-.2,fz0+.6,fz0+1.1,.05,.08,K.paving);box(out.solid,fx0+.2,fx1-.2,fz1-1.1,fz1-.6,.05,.08,K.paving);
+   box(out.solid,px0-.1,px1+.1,pz0-.1,pz1+.1,.05,.13,K.stone);box(out.lights,px0,px1,pz0,pz1,.13,.14,'#7fc4d6');
+   for(const x of [...new Set([fx0+.6,Math.min(fx0+1.6,ax-1.0),Math.max(fx1-1.6,ax+1.0),fx1-.6])])for(let z=fz0+1.8;z<fz1-1.4;z+=1.3)tree(x,.05,z,.85,Math.round(z*3+x)%3===0?K.bloom:K.leaf);
+   if(fx1-fx0>4)for(const [bx0,bx1] of [[ax-1.5,ax-.7],[ax+.7,ax+1.5]])for(const z of [mz-1.5,mz+.6]){box(out.solid,bx0,bx1,z,z+.9,.05,.14,K.stone);box(out.solid,bx0+.05,bx1-.05,z+.05,z+.85,.14,.19,K.green);shrub((bx0+bx1)/2,.19,z+.45,.1,K.bloom);}
+   for(const z of [fz0+.9,mz,fz1-.9])for(const s of [-1,1]){box(out.solid,ax+s*.5-.02,ax+s*.5+.02,z-.02,z+.02,.05,.4,K.mullion);out.lights.push({p:[p.x+ax+s*.5,base+.4,p.z+z],s:[.07,.05,.07],c:K.glow});}}}
  return parts;
 }
 /** The anchor alone (tests and the interior's checks). */

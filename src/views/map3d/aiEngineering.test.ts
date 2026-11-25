@@ -14,7 +14,7 @@ import { AIENG, AIENG_CLEARED_IDS, AIENG_KEY, AIENG_NAME, AIENG_LEVELS, AIENG_OF
 import { K, LEVEL, aiEngLevel, campusCentre, campusLevel } from "../office/aiEngineeringInteriorPlan";
 import { STATION_OFFICE_ID, stationLevel } from "../office/stationInteriorPlan";
 
-const planned = presentBusinessHq(buildScene(layoutMap(catalog)));
+const planned = presentBusinessHq(buildScene(layoutMap(catalog, [], "district")));
 const drawn = presentAiEngineering(planned);
 const ai = drawn.aiEngineering!, f = drawn.financial!, stop = planned.communityRail!.loop!.stops.find((s) => s.id === BUSINESS_STATION_KEY)!;
 const landing = aiEngBridgeLanding(ai);
@@ -22,14 +22,16 @@ const station = businessStationParts(stop, TERRACE_H, planned.businessHq, landin
 const campus = aiEngCampusParts(ai, TERRACE_H), all = [campus.anchor, campus.annex, campus.hall, campus.shared].flatMap((q) => [...q.solid, ...q.panels, ...q.glass, ...q.lights]);
 // The campus site: the three buildings, the court and plaza, and the two tunnel portals beside them.
 const portalXs = TUNNEL.portals.map((g) => g.at[0]);
-const site = { x0: ai.x + Math.min(ANNEX.tiers[0].r[0], ...portalXs) - 0.5, x1: ai.x + Math.max(AIENG.tiers[0].r[1], ...portalXs) + 0.5, z0: ai.z + AIENG.tiers[0].r[2], z1: ai.z + AIENG.plaza.r[3] };
+const site = { x0: ai.x + Math.min(ANNEX.tiers[0].r[0], ...portalXs) - 0.5, x1: ai.x + Math.max(AIENG.tiers[0].r[1], ...portalXs) + 0.5, z0: ai.z + AIENG.tiers[0].r[2], z1: ai.z + Math.max(AIENG.plaza.r[3], ai.walkZ!) };
+// The forecourt garden across the street (checked on its own parcel below) is not part of the campus site.
+const g = ai.forecourt!, inGarden = (x: number, z: number) => x > ai.x + g[0] - .5 && x < ai.x + g[1] + .5 && z > ai.z + g[2] - .5 && z < ai.z + g[3] + .5;
 
 describe("AI Engineering Center (Nov 25)", () => {
   it("stands on the four towers' block: only their map models go, the planned scene keeps them", () => {
     for (const id of AIENG_CLEARED_IDS) { expect(planned.financial!.buildings.some((b) => b.id === id)).toBe(true); expect(f.buildings.some((b) => b.id === id)).toBe(false); }
     expect(f.buildings.some((b) => b.id === "circa")).toBe(true);
     // Everything of it stays on its site (podium and plaza), on the terrace.
-    for (const p of all) { expect(p.p[0]).toBeGreaterThan(site.x0 - 0.3); expect(p.p[0]).toBeLessThan(site.x1 + 0.3); expect(p.p[2]).toBeGreaterThan(site.z0 - 0.3); expect(p.p[2]).toBeLessThan(site.z1 + 0.3); }
+    for (const p of all.filter((q) => !inGarden(q.p[0], q.p[2]))) { expect(p.p[0]).toBeGreaterThan(site.x0 - 0.3); expect(p.p[0]).toBeLessThan(site.x1 + 0.3); expect(p.p[2]).toBeGreaterThan(site.z0 - 0.3); expect(p.p[2]).toBeLessThan(site.z1 + 0.3); }
     const fp = aiEngFootprint(ai); expect(fp.y1).toBeCloseTo(AIENG.tower.top, 9);
   });
 
@@ -39,7 +41,8 @@ describe("AI Engineering Center (Nov 25)", () => {
     if (f.circa) expect(pad({ x: f.circa.x + f.circa.w / 2, z: f.circa.z + f.circa.d / 2, w: f.circa.w, d: f.circa.d })).toBe(true);
     // The district's street, sidewalk, road and walk: the plaza's paths meet the north walk, nothing reaches the street.
     for (const line of [f.street, f.sidewalk, f.road]) for (let x = site.x0; x <= site.x1; x += 0.25) for (const z of [site.z0, site.z1]) expect(distanceToRoad([x, z], line)).toBeGreaterThan(0.3);
-    expect(ai.z + AIENG.plaza.walkZ).toBeCloseTo(f.z + 11.95, 6);
+    // The plaza's paths run on to the district's north walk, wherever the station puts the campus (it follows the station's line).
+    expect(ai.z + ai.walkZ!).toBeCloseTo(f.z + 11.95, 6); expect(ai.walkZ!).toBeGreaterThan(AIENG.plaza.r[3]);
     // Financial Park and the station's own parts.
     const park = { x0: f.x + f.park.x, x1: f.x + f.park.x + f.park.w, z0: f.z + f.park.z, z1: f.z + f.park.z + f.park.d };
     expect(site.x1).toBeLessThan(park.x0);
@@ -145,5 +148,21 @@ describe("the campus's underground tunnel loop (Nov 25, Atlas AI Campus Expansio
   it("never goes near the train tracks: the whole loop and both spurs are well inside the land side", () => {
     const rail = planned.communityRail!.loop!.route;
     for (const [x, z] of [...loop, ...TUNNEL.portals.flatMap((g) => pts(g.from, g.at))]) expect(distanceToRoad([ai.x + x, ai.z + z], rail)).toBeGreaterThan(STATION_CLEARANCE.trainHalfWidth + 1.5);
+  });
+});
+
+describe("making space for the campus (Nov 25)", () => {
+  it("moved the Security & Infrastructure Center to its south reserve parcel and opened the freed parcel as the campus forecourt", () => {
+    const soc = planned.towers.find((t) => t.projectId === "soc-lab")!, freed = planned.terraces.find((t) => t.id === "park:cleared:street-reserve:soc-lab")!;
+    // The Center's tower stands far to the south now, its old place beside the campus a free reserve lot.
+    expect(soc.z - ai.z).toBeGreaterThan(30);
+    const [x0, x1, z0, z1] = ai.forecourt!;
+    expect(ai.x + x0).toBeGreaterThan(freed.x); expect(ai.x + x1).toBeLessThan(freed.x + freed.w);
+    expect(ai.z + z0).toBeGreaterThan(freed.z); expect(ai.z + z1).toBeLessThan(freed.z + freed.d);
+    for (const t of planned.towers) expect(Math.abs(t.x - (ai.x + (x0 + x1) / 2)) < (x1 - x0) / 2 + t.size / 2 && Math.abs(t.z - (ai.z + (z0 + z1) / 2)) < (z1 - z0) / 2 + t.size / 2, t.projectId).toBe(false);
+    // It keeps clear of every street and walk on the parcel.
+    const lines = [...planned.transportConnections.flatMap((c) => [c.road, c.walk, ...(c.frontage ? [c.frontage] : [])]), ...planned.carBridges.flatMap((b) => b.roads)];
+    for (let x = x0; x <= x1; x += 0.25) for (let z = z0; z <= z1; z += 0.25) for (const l of lines) expect(distanceToRoad([ai.x + x, ai.z + z], l)).toBeGreaterThan(0.45);
+    expect((x1 - x0) * (z1 - z0)).toBeGreaterThan(12);
   });
 });

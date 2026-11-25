@@ -19,6 +19,8 @@ import {BOH_FINISH} from './bohFinish';
  * instanced geometry plus one canopy surface (BusinessStation.tsx).
  */
 export const BUSINESS_STATION_KEY='service:financial-station';
+/** The station's park front (local z): its ground-floor glass, where the forecourt apron starts. */
+export const STATION_FRONT_Z=5.3;
 export const BUSINESS_STATION_NAME='Business District Rail Station';
 export const BUSINESS_STATION={
  /** The sweeping canopy: plan extent (local x, z) and its height profile (canopyHeight). */
@@ -47,7 +49,7 @@ export const BUSINESS_STATION={
  westBridge:{z:3.0},
  /** The station's finishes, shared by the map and the interior (stationInteriorPlan): change them here, both follow. */
  colors:{ivory:'#f2ede1',underside:'#e4dccb',stone:BOH_FINISH.stone,floor:'#d6c6a6',bronze:BOH_FINISH.champagne,frame:BOH_FINISH.mullion,glass:'#7f948c',tactile:'#d9b44a',train:'#f4f2ec',
-  totem:'#1f3a30',glow:'#ffe2a8',oak:'#c49a6c',green:'#4f8a3c',seat:'#d9d1bf'},
+  totem:'#1f3a30',apron:'#ece5d3',glow:'#ffe2a8',oak:'#c49a6c',green:'#4f8a3c',seat:'#d9d1bf'},
 } as const;
 
 /** Canopy height at a local point: a crown along the station's middle, upturned eaves at both ends, a gentle cross camber. */
@@ -79,7 +81,7 @@ const W=(stop:Pick<RailStop,'point'|'yaw'>,x:number,z:number)=>stationPoint(stop
  * The station's parts in world space (heights from `base`, the terrace top), and the bridge to the Center when the
  * Center is drawn. Pure: the same stop and plan always give the same parts.
  */
-export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:number,hq?:BusinessHqPlan,aiEngFacadeX?:number):BusinessStationParts{
+export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:number,hq?:BusinessHqPlan,aiEngFacadeX?:number,parkFront?:{x0:number;x1:number;z0:number}):BusinessStationParts{
  const S=BUSINESS_STATION,K=S.colors,solid:Inst[]=[],glass:Inst[]=[],tinted:Inst[]=[],lights:Inst[]=[],angle=stop.yaw-Math.PI/2;
  // A box from local corner ranges; y from the terrace top.
  const box=(list:Inst[],x0:number,x1:number,z0:number,z1:number,y0:number,y1:number,c:string,rx=0)=>{
@@ -175,6 +177,10 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
  const bridge=hq?enclosed(cc.x1,S.bridge.z,hq.x+BOH_MODEL.bridgeLink.x0,BOH_GROUNDSafe(hq)):undefined;
  // Nov 25: to AI Engineering Center, from the west wall on to its podium's east glass, on the land side.
  const westBridge=aiEngFacadeX!==undefined?enclosed(cc.x0,S.westBridge.z,aiEngFacadeX):undefined;
+ // Nov 25: where the station stands further north of Financial Park than the plan assumes (the "By district" grouping),
+ // a paved apron runs from its park front on to the park's forecourt, so the arrival walk is continuous.
+ if(parkFront){const front=STATION_FRONT_Z,gap=parkFront.z0-stop.point[1]-front;
+  if(gap>.02)box(solid,parkFront.x0-stop.point[0],parkFront.x1-stop.point[0],front,front+gap+.02,0,.05,K.apron);}
  return {solid,glass,tinted,lights,bridge,westBridge};
 }
 
