@@ -8,7 +8,7 @@ import {useReducedMotion} from "../../lib/motion";
 import {FramePacer} from "../map3d/pacer";
 import {night as cityNight} from "../map3d/materials";
 import type {LightMode} from "../map3d/living";
-import {AIENG_NAME,AIENG_OFFICE_ID,CAMPUS_BUILDINGS,campusOf,planAiEngineering} from "../map3d/aiEngineeringPlan";
+import {AIENG_NAME,AIENG_OFFICE_ID,CAMPUS_BUILDINGS,planAiEngineering} from "../map3d/aiEngineeringPlan";
 import CityOutside from "./CityOutside";
 import FloorLabel from "./FloorLabel";
 import {Person,SeatedPerson} from "./InteriorPrimitives";
@@ -18,7 +18,7 @@ import {landmarkWorkplace} from "../../catalog/workplaces";
 import {AIENG_KEY} from "../map3d/aiEngineeringPlan";
 import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
 import {enterBuilding,leaveBuilding,takeArrivalFloor} from "./store";
-import {K,LEVEL,campusCentre,campusLevel,campusLevelIds,type Item} from "./aiEngineeringInteriorPlan";
+import {AIENG_INTERIOR_LEVELS,K,LEVEL,aiEngLevel,campusCentre,type Item} from "./aiEngineeringInteriorPlan";
 import "../../styles/skyline.css";
 
 /** Every box of a level in one instanced mesh, coloured per piece (as the station's and the Center's interiors). */
@@ -56,12 +56,12 @@ function Camera({all}:{all:boolean}){
  * round it at matching scale, a floor picker and labels for each space. Figures are visitors.
  */
 export default function AiEngineeringInterior({light,officeId=AIENG_OFFICE_ID}:{light:LightMode;officeId?:string}){
- const b=campusOf(officeId)??CAMPUS_BUILDINGS[0],name=b.name;
+ const b=CAMPUS_BUILDINGS[0],name=b.name;void officeId;
  const [floor,setFloor]=useState(()=>takeArrivalFloor()??-1);const [picked,setPicked]=useState<string|null>(null);
  const power=usePowerProfile(),visible=usePageVisible(),reduced=useReducedMotion(),isNight=light==="night",all=floor===-1;
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopPropagation();leaveBuilding(true);}};window.addEventListener("keydown",close,true);return()=>window.removeEventListener("keydown",close,true);},[]);
- const ids=useMemo(()=>campusLevelIds(b.id),[b.id]),levels=useMemo(()=>ids.map(i=>campusLevel(b.id,i)),[b.id,ids]);
+ const ids=AIENG_INTERIOR_LEVELS,levels=useMemo(()=>ids.map(aiEngLevel),[ids]);
  const {catalog}=useAtlas();
  // Nov 25: the agents who moved in from the AI Engineering & Research Center (workspace.yaml `agents` on its landmark)
  // sit at desks: the owning lead and the profile manager in the Engineering Studios, the scouts and checkers on the

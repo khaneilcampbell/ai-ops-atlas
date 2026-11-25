@@ -129,13 +129,8 @@ buildings:
   # enclosed bridge to Business Operations Center (businessStationPlan.ts).
   # Nov 25 (Khaneil: concept board): AI Engineering Center on the four-tower block west of the station
   # (aiEngineeringPlan.ts). The four towers keep their own entries and records; their map models are gone.
-  # Nov 25 ("Atlas AI Campus Expansion"): the two new campus buildings beside AI Engineering Center (no module of their own).
-  "service:ai-operations-annex":
-    display_name: AI Operations Annex
-    organization: Benjaire
-  "service:ai-operations-hall":
-    display_name: AI Operations Collaboration Hall
-    organization: Benjaire
+  # Nov 25: its stepped west wing and front hall (once listed as AI Operations Annex and AI Operations Collaboration
+  # Hall) are parts of AI Engineering Center, not buildings of their own ("make the whole building ai engineering center").
   "service:ai-engineering-center":
     display_name: AI Engineering Center
     organization: Benjaire

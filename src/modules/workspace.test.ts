@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIENG_ANNEX_KEY, AIENG_HALL_KEY, AIENG_KEY } from "../views/map3d/aiEngineeringPlan";
+import { AIENG_KEY } from "../views/map3d/aiEngineeringPlan";
 import type { ManifestIssue } from "../catalog/types";
 import { AGENCY_KEY } from "../views/map3d/marketingAgencyPlan";
 import { MALL_KEY } from "../views/map3d/mallPlan";
@@ -13,7 +13,7 @@ import { catalog } from "../catalog";
 import { LANDMARK_MODULES, WORKSPACE, WORKSPACE_SCHEMA, parseWorkspace, workspaceIssues } from "./workspace";
 
 /** Every landmark id the map draws itself and that workspace.yaml may give a module. */
-const MAP_KEYS = new Set([AGENCY_KEY, MALL_KEY, GALLERIA_KEY, BOH_KEY, SUPPLIER_HUB_KEY, AIENG_KEY, AIENG_ANNEX_KEY, AIENG_HALL_KEY, DEALERSHIP_KEY, ...FINANCIAL_BUILDINGS.map((b) => financialKey(b.id)), ...LOOP_STATIONS.map((s) => s.id), ...AIRPORT_BUILDINGS.map((b) => airportBuildingKey(b.id))]);
+const MAP_KEYS = new Set([AGENCY_KEY, MALL_KEY, GALLERIA_KEY, BOH_KEY, SUPPLIER_HUB_KEY, AIENG_KEY, DEALERSHIP_KEY, ...FINANCIAL_BUILDINGS.map((b) => financialKey(b.id)), ...LOOP_STATIONS.map((s) => s.id), ...AIRPORT_BUILDINGS.map((b) => airportBuildingKey(b.id))]);
 
 const parse = (text: string) => {
   const issues: ManifestIssue[] = [];

@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { TERRACE_H } from "./scene";
 import { Instanced, type PickHandlerSet, type useGeometries, type useMaterials } from "./models";
-import { AIENG_ANNEX_KEY, AIENG_HALL_KEY, AIENG_KEY, aiEngCampusParts, type AiEngParts, type AiEngPlan } from "./aiEngineeringPlan";
+import { AIENG_KEY, aiEngCampusParts, type AiEngParts, type AiEngPlan } from "./aiEngineeringPlan";
 
 type Mats = { panel: THREE.Material; glass: THREE.Material; glow: THREE.Material };
 /** One building's (or the shared ground's) parts; every part selects its building. */
@@ -19,8 +19,8 @@ function Parts({ parts, keyOf, g, m, mats, pick }: { parts: AiEngParts; keyOf: s
 }
 
 /**
- * The AI Engineering Center campus on the map (aiEngineeringPlan.ts): AI Engineering Center, the AI Operations Annex
- * and the AI Operations Collaboration Hall, with their shared court, plaza, tunnel portals and light wells. Instanced on
+ * AI Engineering Center on the map (aiEngineeringPlan.ts), one building: its tower block, the stepped west wing
+ * and the low front hall (every part selects it), with their shared court, plaza, tunnel portals and light wells. Instanced on
  * the city's shared geometry, in the same standard materials as Business Operations Center's glass, so no new shader
  * programs. With the map's Inside toggle on, the tunnel loop is drawn through the ground as a warm glowing x-ray.
  */
@@ -38,8 +38,8 @@ export function AiEngineeringCenter({ plan, g, m, night, inside, pick }: { plan?
   if (!parts) return null;
   return <group name="ai-engineering-center-campus">
     <Parts parts={parts.anchor} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} />
-    <Parts parts={parts.annex} keyOf={AIENG_ANNEX_KEY} g={g} m={m} mats={mats} pick={pick} />
-    <Parts parts={parts.hall} keyOf={AIENG_HALL_KEY} g={g} m={m} mats={mats} pick={pick} />
+    <Parts parts={parts.annex} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} />
+    <Parts parts={parts.hall} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} />
     <Parts parts={parts.shared} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} />
     {inside && <Instanced items={parts.xray} geometry={g.box} material={xray} shadow={false} />}
   </group>;

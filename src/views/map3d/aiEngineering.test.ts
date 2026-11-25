@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { FINANCIAL } from "./financialPlan";
 import { catalog } from "../../catalog";
 import { layoutMap } from "../mapLayout";
@@ -12,7 +13,7 @@ import { WORKSPACE, housedIn, onMapKey } from "../../modules/workspace";
 import { landmarkMatches } from "../../lib/financialSearch";
 import { landmarkWorkplace } from "../../catalog/workplaces";
 import { AIENG, AIENG_CLEARED_IDS, AIENG_KEY, AIENG_NAME, AIENG_LEVELS, AIENG_OFFICE_ID, ANNEX, CAMPUS_BUILDINGS, COURT, HALL, TUNNEL, aiEngBridgeLanding, aiEngCampusParts, aiEngFootprint, campusLevels, presentAiEngineering } from "./aiEngineeringPlan";
-import { K, LEVEL, aiEngLevel, campusCentre, campusLevel } from "../office/aiEngineeringInteriorPlan";
+import { AIENG_INTERIOR_LEVELS, K, LEVEL, PART_LEVELS, aiEngLevel, campusCentre, campusLevel } from "../office/aiEngineeringInteriorPlan";
 import { STATION_OFFICE_ID, stationLevel } from "../office/stationInteriorPlan";
 
 const planned = presentBusinessHq(buildScene(layoutMap(catalog, [], "district")));
@@ -72,7 +73,7 @@ describe("AI Engineering Center (Nov 25)", () => {
   it("is the same building inside: six levels, each on the exterior's footprint at its height, the bridge door where it lands", () => {
     expect(AIENG_LEVELS.map((l) => l.name)).toEqual(["Tunnel Concourse", "Public Lobby & Demo Gallery", "Collaboration Floors", "Engineering Studios", "Secure Compute Lab", "Executive Project Rooms", "Rooftop Garden"]);
     // Every campus building, every level: on the outline the exterior has at that height, in the exterior's glass.
-    for (const b of CAMPUS_BUILDINGS) for (const [i, L] of campusLevels(b.id).entries()) {
+    for (const b of (["anchor", "annex", "hall"] as const).map((id) => ({ id, name: id }))) for (const [i, L] of campusLevels(b.id).entries()) {
       const lv = campusLevel(b.id, i), slab = lv.solid[0];
       expect(slab.s[0], `${b.name} ${L.name}`).toBeCloseTo((L.r[1] - L.r[0]) * K, 6); expect(slab.s[2]).toBeCloseTo((L.r[3] - L.r[2]) * K, 6);
       const [cx, cz] = campusCentre(b.id); expect(slab.p[0]).toBeCloseTo(((L.r[0] + L.r[1]) / 2 - cx) * K, 6); expect(slab.p[2]).toBeCloseTo(((L.r[2] + L.r[3]) / 2 - cz) * K, 6);
@@ -165,5 +166,35 @@ describe("making space for the campus (Nov 25)", () => {
     const lines = [...planned.transportConnections.flatMap((c) => [c.road, c.walk, ...(c.frontage ? [c.frontage] : [])]), ...planned.carBridges.flatMap((b) => b.roads)];
     for (let x = x0; x <= x1; x += 0.25) for (let z = z0; z <= z1; z += 0.25) for (const l of lines) expect(distanceToRoad([ai.x + x, ai.z + z], l)).toBeGreaterThan(0.45);
     expect((x1 - x0) * (z1 - z0)).toBeGreaterThan(12);
+  });
+});
+
+describe("AI Engineering Center is one building (Khaneil, Nov 25: \"make the whole building ai engineering center\")", () => {
+  it("has one key, name, label and pick area over the whole complex, and no separate Annex or Hall", () => {
+    expect(CAMPUS_BUILDINGS.map((b) => [b.key, b.name])).toEqual([[AIENG_KEY, AIENG_NAME]]);
+    const yaml = readFileSync("catalog/workspace/buildings.yaml", "utf8"), plan = readFileSync("src/views/map3d/aiEngineeringPlan.ts", "utf8");
+    for (const n of ["service:ai-operations-annex", "service:ai-operations-hall", "display_name: AI Operations"]) expect(yaml).not.toContain(n);
+    for (const n of ["AIENG_ANNEX_KEY", "AIENG_HALL_KEY"]) expect(plan).not.toContain(n);
+    // Every part of the building selects it.
+    expect(readFileSync("src/views/map3d/AiEngineeringCenter.tsx", "utf8").match(/keyOf=\{(\w+)\}/g)!.every((k) => k === "keyOf={AIENG_KEY}")).toBe(true);
+    // The pick area and label cover the tower block, the west wing and the front hall.
+    const f = aiEngFootprint(ai);
+    for (const r of [AIENG.tiers[0].r, ANNEX.tiers[0].r, HALL.r]) {
+      expect(ai.x + r[0]).toBeGreaterThanOrEqual(f.x - f.w / 2 - 1e-9); expect(ai.x + r[1]).toBeLessThanOrEqual(f.x + f.w / 2 + 1e-9);
+      expect(ai.z + r[2]).toBeGreaterThanOrEqual(f.z - f.d / 2 - 1e-9); expect(ai.z + r[3]).toBeLessThanOrEqual(f.z + f.d / 2 + 1e-9);
+    }
+  });
+  it("has one interior whose floors hold the west wing's and the front hall's spaces at their heights", () => {
+    for (const id of ["annex", "hall"] as const) campusLevels(id).forEach((L, j) => {
+      const to = PART_LEVELS[id][j]; if (L.kind === "tunnel") { expect(to).toBe(-1); return; }
+      // On the level that holds its height, or (the front hall's one-storey hall over its one-storey lobby) the next one up
+      // where the level below already holds that part.
+      const holds = AIENG_LEVELS.findIndex((A) => A.kind !== "tunnel" && L.y0 >= A.y0 - 1e-9 && L.y0 < A.y1 - 1e-9);
+      expect(to === holds || (to === holds + 1 && PART_LEVELS[id][j - 1] === holds), `${id} ${L.name}`).toBe(true);
+      const part = campusLevel(id, j, campusCentre("anchor")), merged = aiEngLevel(to);
+      for (const q of part.solid) expect(merged.solid).toContainEqual(q);
+      expect(new Set(merged.labels.map((b) => b.name)).size, `level ${to} labels unique`).toBe(merged.labels.length);
+    });
+    for (const l of AIENG_INTERIOR_LEVELS) for (const b of aiEngLevel(l).labels) expect(b.name).not.toMatch(/Annex|Collaboration Hall/);
   });
 });

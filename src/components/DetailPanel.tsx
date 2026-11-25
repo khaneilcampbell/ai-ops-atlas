@@ -6,7 +6,7 @@ import { BuildingInside } from "./BuildingInside";
 import { BOH_OFFICE_ID } from "../views/office/businessHqInteriorPlan";
 import { STATION_OFFICE_ID } from "../views/office/stationInteriorPlan";
 import { BUSINESS_STATION_KEY, BUSINESS_STATION_NAME } from "../views/map3d/businessStationPlan";
-import { AIENG_ANNEX_ID, AIENG_HALL_ID, AIENG_ID, AIENG_KEY, AIENG_LEVELS, AIENG_NAME, AIENG_OFFICE_ID, CAMPUS_BUILDINGS, campusLevels } from "../views/map3d/aiEngineeringPlan";
+import { AIENG_ID, AIENG_KEY, AIENG_LEVELS, AIENG_NAME, AIENG_OFFICE_ID } from "../views/map3d/aiEngineeringPlan";
 import { AutomationPlazaPanel } from "./AutomationPlazaPanel";
 import { CommunityCafePanel } from "./CommunityCafePanel";
 import { CAFE_KEY, CAFE_NAME } from "../views/map3d/cafePlan";
@@ -195,7 +195,6 @@ function ServiceDetail({id}:{id:string}) {
   if(id === BOH_ID) return <BusinessHqDetail/>;
   if(id === SUPPLIER_HUB_ID) return <SupplierHubDetail/>;
   if(id === AIENG_ID) return <AiEngineeringDetail/>;
-  if(id === AIENG_ANNEX_ID || id === AIENG_HALL_ID) return <CampusBuildingDetail id={id}/>;
   if(id === GALLERIA_ID) return <>
     <Head eyebrow={`Shopping mall · Behind ${marketplaceName()}`} title={GALLERIA_NAME} building={GALLERIA_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={GALLERIA_ID}/></Head>
     <div className="panel-body selectable"><p>A three-storey shopping mall over a basement car park. Two curved wings meet at a V-shaped entrance with a fountain forecourt, and a rounded supermarket fills the far side. The floors step in and out under wavy white fins, with rope lights and planted terraces, round a central atrium with a steel funnel column under a polycarbonate canopy.</p>
@@ -321,20 +320,6 @@ function BusinessHqDetail() {
       <HousedBuildings host={BOH_KEY}/>
       <dl className="kv"><dt>Repository / workflow</dt><dd>{live?`Reads ${live.connectors.join(", ")}`:"Not connected"}</dd><dt>Model</dt><dd>Built in Blender (assets/business-operations-hq)</dd></dl>
     </div></>;
-}
-
-/** Nov 25 ("Atlas AI Campus Expansion"): the AI Operations Annex and the Collaboration Hall, campus buildings of AI Engineering Center. */
-function CampusBuildingDetail({ id }: { id: string }) {
-  const { select } = useAtlas();
-  const b = CAMPUS_BUILDINGS.find(x => x.key === `service:${id}`)!, levels = campusLevels(b.id);
-  const about = b.id === "annex"
-    ? "A stepped, terraced mid-rise beside AI Engineering Center: five planted glass tiers with ivory slab edges and bronze fins, and a roof garden with a pergola."
-    : "A lower, wide hall in front of the campus with rounded ends, warm-lit glazing, a planted roof edge and two glass vaults over its atrium halls, facing the entrance plaza.";
-  return <><Head eyebrow={`Campus building · Part of ${AIENG_NAME}`} title={b.name} building={b.key}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={b.officeId}/></Head>
-    <div className="panel-body selectable"><p>{about} An underground tunnel loop joins it to the rest of the campus: entry portals on the plaza and two glass light wells in the court.</p>
-      <section><div className="section-title">Floors</div><ul>{levels.map(l=><li key={l.name}><strong>{l.name}</strong> · {l.floors}</li>)}</ul></section>
-      <button className="text-btn" onClick={()=>select(selectionOf(AIENG_KEY))}>Open {AIENG_NAME} →</button>
-      <dl className="kv"><dt>Module</dt><dd>None of its own (AI Engineering Center holds the campus's module)</dd><dt>Assigned workers</dt><dd>None</dd></dl></div></>;
 }
 
 /**

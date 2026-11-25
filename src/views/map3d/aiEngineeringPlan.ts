@@ -88,7 +88,7 @@ export const COURT=[-5.2,5.2,.8,1.8] as const;
  */
 export const TUNNEL={
  loop:[[-2.9,-1.6],[2.7,-1.6],[2.7,3.1],[-2.9,3.1],[-2.9,-1.6]] as const,
- portals:[{name:'Annex portal',at:[-5.75,-1.6] as const,from:[-2.9,-1.6] as const},{name:'Hall portal',at:[5.6,3.1] as const,from:[2.7,3.1] as const}],
+ portals:[{name:'West wing portal',at:[-5.75,-1.6] as const,from:[-2.9,-1.6] as const},{name:'Front hall portal',at:[5.6,3.1] as const,from:[2.7,3.1] as const}],
  wells:[[-2.9,1.3],[2.7,1.3]] as const,
  width:.7,depth:.9,wellR:.42,
 } as const;
@@ -101,14 +101,14 @@ export const TUNNEL={
  */
 export const FORECOURT={inset:.6,poolHalf:.4} as const;
 
-/** The campus buildings: map key, name, interior id and which block each is. */
-export const AIENG_ANNEX_KEY='service:ai-operations-annex',AIENG_ANNEX_ID='ai-operations-annex',AIENG_ANNEX_NAME='AI Operations Annex',AIENG_ANNEX_OFFICE_ID='skyline-business:ai-operations-annex';
-export const AIENG_HALL_KEY='service:ai-operations-hall',AIENG_HALL_ID='ai-operations-hall',AIENG_HALL_NAME='AI Operations Collaboration Hall',AIENG_HALL_OFFICE_ID='skyline-business:ai-operations-hall';
+/**
+ * One building (Khaneil, Nov 25: "make the whole building ai engineering center"): the tower block ('anchor'), the stepped
+ * terraces on the west half ('annex', its west wing) and the low front hall ('hall') are parts of AI Engineering Center,
+ * one map key, name, panel and interior. The part ids name geometry only.
+ */
 export type CampusId='anchor'|'annex'|'hall';
 export const CAMPUS_BUILDINGS=[
  {id:'anchor' as CampusId,key:AIENG_KEY,name:AIENG_NAME,officeId:AIENG_OFFICE_ID},
- {id:'annex' as CampusId,key:AIENG_ANNEX_KEY,name:AIENG_ANNEX_NAME,officeId:AIENG_ANNEX_OFFICE_ID},
- {id:'hall' as CampusId,key:AIENG_HALL_KEY,name:AIENG_HALL_NAME,officeId:AIENG_HALL_OFFICE_ID},
 ] as const;
 export const campusOf=(officeId:string)=>CAMPUS_BUILDINGS.find(b=>b.officeId===officeId);
 
@@ -155,8 +155,8 @@ export function planAiEngineering(scene:Pick<Scene3D,'financial'>&{communityRail
  return {x:f.x+AIENG.centre.x,z,walkZ:f.z+FINANCIAL.northWalkZ-z};
 }
 const SITE=[-5.2,5.2,-4.4,4.4] as const;
-/** A campus building's footprint in world space (the whole site for the anchor's camera, its own outline for the others). */
-export function aiEngFootprint(p:AiEngPlan,id:CampusId='anchor'){const [x0,x1,z0,z1]=id==='anchor'?AIENG.tiers[0].r:id==='annex'?ANNEX.tiers[0].r:HALL.r,y1=id==='anchor'?AIENG.tower.top:id==='annex'?ANNEX.tiers[4].top:HALL.top+HALL.vaultRise;
+/** A part's footprint in world space: the whole building's site for 'anchor' (its label, camera and pick area), each part's own outline otherwise. */
+export function aiEngFootprint(p:AiEngPlan,id:CampusId='anchor'){const [x0,x1,z0,z1]=id==='anchor'?SITE:id==='annex'?ANNEX.tiers[0].r:HALL.r,y1=id==='anchor'?AIENG.tower.top:id==='annex'?ANNEX.tiers[4].top:HALL.top+HALL.vaultRise;
  return {x:p.x+(x0+x1)/2,z:p.z+(z0+z1)/2,w:x1-x0,d:z1-z0,y1};}
 /** The podium's east face in world x, where the skybridge ends, and the bridge's centre line in world z. */
 export function aiEngBridgeLanding(p:AiEngPlan){return {x:p.x+AIENG.tiers[0].r[1],z:p.z+AIENG.bridge.z,y:AIENG.bridge.floor*F};}

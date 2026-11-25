@@ -2,8 +2,8 @@ import {AIENG,ANNEX,CAMPUS_LINK,COURT,HALL,TUNNEL,campusLevels,type CampusId,typ
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 
 /**
- * Inside the AI Engineering Center campus (Khaneil, 2026-11-25): AI Engineering Center, the AI Operations Annex and the
- * AI Operations Collaboration Hall, each drawn level by level from its own campusLevels() entry, every level on the
+ * Inside AI Engineering Center (Khaneil, 2026-11-25), one building: its tower block, stepped west wing and front hall, each
+ * part drawn level by level from its own campusLevels() entry and joined on the building's levels (aiEngLevel), every level on the
  * outline the exterior has at that height, in the same glass, ivory slabs, bronze fins and mullions. Each building's
  * lowest level is the Tunnel Concourse (B1): the whole underground loop that links the three, with the two light wells
  * and the two entry portals where they are on the map. Floor 2 of AI Engineering Center has the skybridge door to
@@ -25,8 +25,8 @@ export function campusCentre(id:CampusId):[number,number]{
  const [x0,x1,z0,z1]=id==='anchor'?AIENG.tiers[0].r:id==='annex'?ANNEX.tiers[0].r:HALL.r;return [(x0+x1)/2,(z0+z1)/2];
 }
 
-export function campusLevel(id:CampusId,level:number):AiEngLevel{
- const L=campusLevels(id)[level],r=L.r,[cx,cz]=campusCentre(id);
+export function campusLevel(id:CampusId,level:number,origin:[number,number]=campusCentre(id)):AiEngLevel{
+ const L=campusLevels(id)[level],r=L.r,[cx,cz]=origin;
  const ix=(x:number)=>(x-cx)*K,iz=(z:number)=>(z-cz)*K;
  const over=([x0,x1,z0,z1]:R,y0:number,y1:number,c:string,inset=0):Item=>({p:[ix((x0+x1)/2),(y0+y1)/2,iz((z0+z1)/2)],s:[(x1-x0)*K-2*inset,y1-y0,(z1-z0)*K-2*inset],c});
  const at=(x:number,y:number,z:number,w:number,h:number,d:number,c:string):Item=>({p:[x,y,z],s:[w,h,d],c});
@@ -59,7 +59,7 @@ export function campusLevel(id:CampusId,level:number):AiEngLevel{
   for(const [wx,wz] of TUNNEL.wells){out.lights.push(at(ix(wx),2.7,iz(wz),TUNNEL.wellR*2*K,.05,TUNNEL.wellR*2*K,C.glow));
    out.solid.push(at(ix(wx),.3,iz(wz),1.4,.6,1.4,C.stone));out.plants.push({x:ix(wx),z:iz(wz),y:1.8,r:.8,c:C.leaf});}
   out.labels.push({name:"Light wells",sub:"Glass domes over the loop, trees growing up into the court",p:[ix(TUNNEL.wells[0][0]),3.0,iz(TUNNEL.wells[0][1])]},
-   {name:"Tunnel loop",sub:"Underground walk joining AI Engineering Center, the Annex and the Hall",p:[ix(-.1),2.8,iz(-1.6)]},
+   {name:"Tunnel loop",sub:"Underground walk joining the tower, the west wing and the front hall",p:[ix(-.1),2.8,iz(-1.6)]},
    {name:"Building core",sub:"Lift and stairs up to the ground floor",p:[ix(mx),2.2,iz(mz)]});
   out.solid.push(at(ix(mx),1.2,iz(mz),1.4,2.4,1.4,C.stone));
   out.visitors.push([ix(0),iz(-1.6)],[ix(TUNNEL.loop[1][0]),iz(1.0)]);
@@ -75,7 +75,7 @@ export function campusLevel(id:CampusId,level:number):AiEngLevel{
   out.solid.push(at(ix(x0+.9),.55,iz(z1-1.2),1.4*K,1.1,.8,O.oak),at(ix(x0+.9),1.12,iz(z1-1.2),1.6*K,.08,.9,C.fin));
   for(let x=x0+.8;x<x1-.5;x+=1.4)out.solid.push(at(ix(x),1.6,iz(z0+.15),1.8,1.1,.1,O.screen),at(ix(x),.5,iz(z0+.45),1.2,1.0,.6,C.stone));
   out.solid.push(at(ix(x1-1.0),.25,iz(mz),2.4,.5,1.4,O.rug),at(ix(x1-1.0),.45,iz(mz)-.6,2.0,.5,.5,O.chair),at(ix(x1-1.0),.45,iz(mz)+.6,2.0,.5,.5,O.chair));
-  out.labels.push({name:id==='anchor'?"Public atrium":id==='annex'?"Annex entrance":"Hall atrium",sub:id==='anchor'?"Double height, with the swirl light sculpture":"Warm-lit glazed entrance",p:[ix(ax),2.6,iz(z1-a.depth/2)]},
+  out.labels.push({name:id==='anchor'?"Public atrium":id==='annex'?"West wing entrance":"Front hall atrium",sub:id==='anchor'?"Double height, with the swirl light sculpture":"Warm-lit glazed entrance",p:[ix(ax),2.6,iz(z1-a.depth/2)]},
    {name:"Reception",sub:"Welcome desk",p:[ix(x0+.9),2.0,iz(z1-1.2)]},{name:"Demo gallery",sub:"Live demos of Atlas agents and tools",p:[ix(mx),2.4,iz(z0+.5)]},{name:"Lounge",sub:"Seats by the glass",p:[ix(x1-1.0),1.6,iz(mz)]});
   if(id==='hall')for(const [vx0,vx1] of HALL.vaults)out.lights.push(over([vx0+.1,vx1-.1,HALL.vaultZ[0]+.1,HALL.vaultZ[1]-.1],WALL-.1,WALL-.05,C.glow));
   out.visitors.push([ix(mx-.6),iz(z1-.6)],[ix(mx+.8),iz(mz)]);
@@ -125,8 +125,21 @@ export function campusLevel(id:CampusId,level:number):AiEngLevel{
 }
 /** The levels of each campus building, bottom (the tunnel) to top. */
 export const campusLevelIds=(id:CampusId)=>campusLevels(id).map((_,i)=>i);
-/** AI Engineering Center's levels (kept for callers that only need the anchor). */
-export const aiEngLevel=(level:number)=>campusLevel('anchor',level);
+/**
+ * One building (Khaneil, Nov 25: "make the whole building ai engineering center"): which of AI Engineering Center's
+ * levels each of its west wing's ('annex') and front hall's ('hall') levels is drawn on, by height (-1: the tunnel, which
+ * the tower's level already draws whole).
+ */
+export const PART_LEVELS:{annex:readonly number[];hall:readonly number[]}={annex:[-1,1,2,3,4],hall:[-1,1,2,3]};
+const PART_NAME={annex:"west wing",hall:"front hall"} as const;
+/** AI Engineering Center's level: the tower block's, with the west wing's and the front hall's spaces at that height. */
+export function aiEngLevel(level:number):AiEngLevel{
+ const out=campusLevel('anchor',level),origin=campusCentre('anchor');
+ for(const id of ['annex','hall'] as const)PART_LEVELS[id].forEach((to,j)=>{if(to!==level)return;const p=campusLevel(id,j,origin);
+  out.solid.push(...p.solid);out.glass.push(...p.glass);out.lights.push(...p.lights);out.plants.push(...p.plants);out.visitors.push(...p.visitors);
+  out.seats.push(...p.seats.map(s=>({...s,level})));out.labels.push(...p.labels.map(b=>({...b,name:`${b.name} (${PART_NAME[id]})`})));});
+ return out;
+}
 export const AIENG_INTERIOR_LEVELS=campusLevelIds('anchor');
 /** The glazed link to the Annex and the shared court, for the tests' reference. */
 export const CAMPUS_GROUND={link:CAMPUS_LINK,court:COURT} as const;

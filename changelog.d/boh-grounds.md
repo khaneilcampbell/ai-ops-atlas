@@ -3,3 +3,4 @@
 - Front street, north walk and south sidewalk moved 1.45 south, away from Business Operations Center, keeping the same street loop; the ground between the sidewalk and Product & Growth Studio is now one level lawn with no sunken strip.
 - Business Operations Center enlarged 1.45 toward its front street (the ground the street's move freed): podium 8.6 → 10.05 deep, tower and both wing blocks lengthened, atrium, plaza, garden court, operations wing front and service lanes forward; back, Vendor & Supplier Hub, garage, skybridge and bridge link unchanged. Interior grown with it.
 - The separate glazed link block on the Investment Operations wing is gone; the wing itself now reaches the station bridge (west face to x -11, back to y 5.4), inside and out.
+- AI Engineering Center is one building: its stepped west wing and front hall (once AI Operations Annex and AI Operations Collaboration Hall) are parts of it, with one label, panel, pick area and interior.
