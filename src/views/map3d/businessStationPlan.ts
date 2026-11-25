@@ -43,7 +43,8 @@ export const BUSINESS_STATION={
  totems:[-.35,2.35],
  /** The bridge leaves the concourse's east wall at this z and runs straight east to the Center's west wing. */
  bridge:{z:3.7,halfWidth:.4,wall:.62,pierEvery:2.3},
- colors:{ivory:'#f2ede1',underside:'#e4dccb',stone:BOH_FINISH.stone,bronze:BOH_FINISH.champagne,frame:BOH_FINISH.mullion,glass:'#7f948c',
+ /** The station's finishes, shared by the map and the interior (stationInteriorPlan): change them here, both follow. */
+ colors:{ivory:'#f2ede1',underside:'#e4dccb',stone:BOH_FINISH.stone,floor:'#d6c6a6',bronze:BOH_FINISH.champagne,frame:BOH_FINISH.mullion,glass:'#7f948c',tactile:'#d9b44a',train:'#f4f2ec',
   totem:'#1f3a30',glow:'#ffe2a8',oak:'#c49a6c',green:'#4f8a3c',seat:'#d9d1bf'},
 } as const;
 
@@ -82,7 +83,7 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
  };
  const cc=S.concourse,ft=cc.floor,cl=cc.ceiling;
  // Concourse (L2): stone floor slab on bronze-trimmed edges, green-gray glass all round, bronze mullions, an ivory soffit.
- box(solid,cc.x0,cc.x1,cc.z0,cc.z1,ft-.12,ft,K.stone);
+ box(solid,cc.x0,cc.x1,cc.z0,cc.z1,ft-.12,ft,K.floor);                                         // warm stone floor
  box(solid,cc.x0-.03,cc.x1+.03,cc.z0-.03,cc.z1+.03,ft-.14,ft-.1,K.bronze);
  box(solid,cc.x0,cc.x1,cc.z0,cc.z1,cl,cl+.08,K.underside);
  for(const [z0,z1] of [[cc.z0,cc.z0+.04],[cc.z1-.04,cc.z1]] as const)box(tinted,cc.x0,cc.x1,z0,z1,ft,cl,K.glass);
@@ -139,7 +140,7 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
   // building instead of stopping short of it.
   const [fx,fz]=W(stop,cc.x1,S.bridge.z),wallX=hq.x+BOH_MODEL.westWing.x0+.05,toX=wallX,dir=Math.sign(toX-fx)||1,len=Math.abs(toX-fx),mid=(fx+toX)/2,hw=S.bridge.halfWidth,wall=S.bridge.wall;
   const seg=(list:Inst[],dz0:number,dz1:number,y0:number,y1:number,c:string,dx0=0,dx1=0)=>list.push({p:[mid+(dx0+dx1)/2*dir,base+y0,fz+(dz0+dz1)/2],s:[len+(dx1-dx0),y1-y0,dz1-dz0],c});
-  seg(solid,-hw-.04,hw+.04,ft-.12,ft,K.stone);                                                     // deck
+  seg(solid,-hw-.04,hw+.04,ft-.12,ft,K.floor);                                                     // deck, warm stone
   seg(solid,-hw-.05,hw+.05,ft-.16,ft-.12,K.bronze);                                                 // bronze soffit edge
   // Enclosed (Nov 25, "fix bridge": it read as an open rail): a solid ivory upstand along both sides, tinted
   // green-gray glass above it, a solid ivory roof slab with a bronze fascia, and bronze mullions both sides.

@@ -100,6 +100,6 @@ describe("Business District Rail Station", () => {
     expect(hqLevel(2).labels.find((x) => x.name === "Station bridge")!.gotoFloor).toBe(1);
     // No glass in the concourse's east wall across the bridge.
     const b = BUSINESS_STATION.bridge, K = 2.4, eastX = BUSINESS_STATION.concourse.x1 * K, zc = (b.z - 3.0) * K, hw = b.halfWidth * K;
-    for (const g of l2.glass) if (Math.abs(g.p[0] - eastX) < 0.1 && g.s[0] < 0.2) expect(Math.abs(g.p[2] - zc) - g.s[2] / 2).toBeGreaterThanOrEqual(hw - 0.01);
+    for (const g of l2.tinted) if (Math.abs(g.p[0] - eastX) < 0.1 && g.s[0] < 0.2) expect(Math.abs(g.p[2] - zc) - g.s[2] / 2).toBeGreaterThanOrEqual(hw - 0.01);
   });
 });

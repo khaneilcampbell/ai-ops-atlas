@@ -15,11 +15,22 @@ import FloorLabel from "./FloorLabel";
 import {Person} from "./InteriorPrimitives";
 import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
 import {enterBuilding,leaveBuilding,takeArrivalFloor} from "./store";
-import {K,LEVEL,STATION_LEVELS,stationLevel,type Item} from "./stationInteriorPlan";
+import {K,LEVEL,STATION_LEVELS,interiorCanopy,stationLevel,type Item} from "./stationInteriorPlan";
+import {BUSINESS_STATION} from "../map3d/businessStationPlan";
+
+/** The sweeping ivory canopy over the station, as on the map, with its glass skylight and bronze ribs. */
+function Canopy({y}:{y:number}){
+ const c=useMemo(()=>{const g=interiorCanopy(),make=(index:number[])=>{const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(g.positions,3));geo.setIndex(index);geo.computeVertexNormals();return geo;};return {roof:make(g.indices),sky:make(g.skylight),ribs:g.ribs};},[]);
+ useEffect(()=>()=>{c.roof.dispose();c.sky.dispose();},[c]);
+ return <group position={[0,y,0]}>
+  <mesh geometry={c.roof} castShadow><meshStandardMaterial color={BUSINESS_STATION.colors.ivory} roughness={.45} side={THREE.DoubleSide}/></mesh>
+  <mesh geometry={c.sky}><meshStandardMaterial color="#ffffff" transparent opacity={.35} depthWrite={false} roughness={.1} side={THREE.DoubleSide}/></mesh>
+  <Boxes items={c.ribs}/></group>;
+}
 import "../../styles/skyline.css";
 
 /** Every box of a level in one instanced mesh, coloured per piece (as Business Operations Center's interior). */
-function Boxes({items,glass=false}:{items:Item[];glass?:boolean}){
+function Boxes({items,glass=false,tint=false}:{items:Item[];glass?:boolean;tint?:boolean}){
  const ref=useRef<THREE.InstancedMesh>(null);
  useLayoutEffect(()=>{
   const mesh=ref.current;if(!mesh)return;const o=new THREE.Object3D(),c=new THREE.Color();
@@ -28,7 +39,7 @@ function Boxes({items,glass=false}:{items:Item[];glass?:boolean}){
  },[items]);
  if(!items.length)return null;
  return <instancedMesh ref={ref} args={[undefined,undefined,items.length]} castShadow={!glass} receiveShadow={!glass}>
-  <boxGeometry/>{glass?<meshStandardMaterial transparent opacity={.24} depthWrite={false} roughness={.08} metalness={.1}/>:<meshStandardMaterial roughness={.62}/>}
+  <boxGeometry/>{glass||tint?<meshStandardMaterial transparent opacity={tint?.55:.24} depthWrite={false} roughness={.08} metalness={tint?.25:.1}/>:<meshStandardMaterial roughness={.62}/>}
  </instancedMesh>;
 }
 
@@ -69,11 +80,14 @@ export default function StationInterior({light}:{light:LightMode}){
     anchorAt={s=>{const stop=s.communityRail?.loop?.stops.find(x=>x.id===BUSINESS_STATION_KEY);if(!stop)return undefined;const [x,z]=stationPoint(stop,0,3.0);return {x,z};}} scaleOverride={()=>K}/>
    {shown.map(l=><group key={l.level} position={[0,all?l.level*LEVEL:0,0]}>
     <pointLight position={[0,2.9,0]} color="#ffe2a4" intensity={isNight?30:5} distance={18} decay={2}/>
-    <Boxes items={l.solid}/><Boxes items={l.glass} glass/>
+    <Boxes items={l.solid}/><Boxes items={l.glass} glass/><Boxes items={l.tinted} tint/>{all&&<Boxes items={l.tall}/>}
+    {l.rings.map((r,i)=><mesh key={i} position={r.p} rotation={[Math.PI/2,0,0]}><torusGeometry args={[r.r,.07,8,48]}/><meshStandardMaterial color={BUSINESS_STATION.colors.bronze} emissive={BUSINESS_STATION.colors.glow} emissiveIntensity={isNight?1.2:.5}/></mesh>)}
     <FloorLabel level={l.level} width={6.8*K} depth={6.8*K} name={l.level===0?"Platform level":"Concourse"}/>
     {l.visitors.map(([x,z],i)=><Person key={i} x={x} z={z} color="#5e796a"/>)}
     {!all&&l.labels.map(b=><Html key={b.name+b.sub} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>b.goto?enterBuilding(b.goto,false,b.gotoFloor):setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
    </group>)}
+   {/* Over both levels, as outside (the single-level views leave it off so the rooms can be seen from above). */}
+   {all&&<Canopy y={0}/>}
   </Canvas>
   <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${BUSINESS_STATION_NAME} and return to city`}>← Exit building</button><div><small>{BUSINESS_STATION_NAME.toUpperCase()} · PERIMETER RAILWAY · PLANNED</small><h2>{title}</h2></div></header>
   <nav className="skyline-floor-picker" aria-label={`Choose ${BUSINESS_STATION_NAME} level`}><strong>Level navigation</strong>{[-1,1,0].map(n=><button key={n} aria-pressed={floor===n} onClick={()=>{setFloor(n);setPicked(null);}}>{n===-1?"All levels":n===1?"Concourse (L2)":"Platform (L1)"}</button>)}</nav>
