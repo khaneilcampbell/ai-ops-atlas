@@ -68,6 +68,12 @@ export const BOH_MODEL={
  /** The wing's set-back upper block (Khaneil 2026-11-24: "make this side of the building taller"): four more storeys. */
  westWingUpper:{x0:-10.0,x1:-4.6,y0:-1.8,y1:4.2,h:2.8+.12+2.8},
  /**
+  * The bridge link (Khaneil, Nov 25: "connect properly to building or expand building"): a glazed block on the
+  * wing's west face, the lower block's full height, that the station bridge runs into on its Floor 2. Built in code
+  * (bohWaterfront.ts), drawn inside too. x0 is its west glass line, where the bridge ends.
+  */
+ bridgeLink:{x0:-11.0,x1:-10.6,y0:2.3,y1:4.05},
+ /**
   * The operations wing (Khaneil 2026-11-24, "connected Business Operations campus"), build script OW: an L of a
   * four-storey leg along the front street and a five-storey leg up the east lane, whose upper floors (from the
   * skybridge's floor up) run on to `landing` over the annex's front edge; a one-storey podium joining it to the HQ; one glass skybridge from the

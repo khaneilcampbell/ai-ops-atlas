@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { catalog } from "../../catalog";
 import { layoutMap } from "../mapLayout";
 import { buildScene, TERRACE_H } from "./scene";
-import { BOH_MODEL, businessHqFootprints, presentBusinessHq } from "./businessHqPlan";
+import { BOH_HEIGHTS, BOH_MODEL, businessHqFootprints, presentBusinessHq } from "./businessHqPlan";
 import { BUSINESS_STATION, BUSINESS_STATION_KEY, businessStationParts, canopyGrid, canopyHeight, clearForBusinessStation, STATION_CLEARANCE } from "./businessStationPlan";
 import { financialDimensions } from "./financialArchitecture";
 import { BOH_OFFICE_ID, SHAPE, hqLevel } from "../office/businessHqInteriorPlan";
@@ -48,8 +48,16 @@ describe("Business District Rail Station", () => {
 
   it("bridges the concourse to Business Operations Center's west wing, enclosed and elevated, at the Center's Floor 2", () => {
     const b = parts.bridge!;
-    // It runs right on to the wing's glass (the curtain wall stands .05 inside the footprint line): no gap.
-    expect(b.to[0]).toBeCloseTo(hq.x + BOH_MODEL.westWing.x0 + 0.05, 6);
+    // Nov 25: it runs right on to the glass of the bridge link, the glazed block on the wing's west face: no gap.
+    expect(b.to[0]).toBeCloseTo(hq.x + BOH_MODEL.bridgeLink.x0, 6);
+    const L = BOH_MODEL.bridgeLink, yb = hq.z - b.to[1];
+    expect(yb - BUSINESS_STATION.bridge.halfWidth).toBeGreaterThan(L.y0 + 0.15); expect(yb + BUSINESS_STATION.bridge.halfWidth).toBeLessThan(L.y1 - 0.15);
+    expect(L.x1).toBeCloseTo(BOH_MODEL.westWing.x0, 9);
+    // Inside, Floor 2's portal stands on the same glass line, at the floor the bridge's deck is on (Floor 2, 2 storeys up).
+    const f2 = hqLevel(2), K = 2.4, portal = f2.solid.filter((q) => Math.abs(q.p[0] - L.x0 * K) < 1e-6 && q.s[1] > 2);
+    expect(portal.length, "stone jambs at the link's west glass").toBeGreaterThanOrEqual(2);
+    expect(f2.labels.find((x) => x.name === "Station bridge")!.p[0]).toBeLessThan(L.x0 * K);
+    expect(b.y).toBeCloseTo(BOH_HEIGHTS.storey * 2, 9);
     // A real joint at both ends: lit doors on each facade line inside a stone portal.
     for (const x of [b.from[0], b.to[0]]) {
       expect(parts.lights.some((l) => Math.abs(l.p[0] - x) < 0.02 && Math.abs(l.p[2] - b.from[1]) < 0.01), `doors at x ${x.toFixed(2)}`).toBe(true);

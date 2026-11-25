@@ -138,7 +138,7 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
   // The enclosed bridge: from the concourse's east door straight to the west wing's west face, at the concourse floor.
   // It runs on to the wing's glass (the curtain wall stands .05 inside the wing's footprint line), so it meets the
   // building instead of stopping short of it.
-  const [fx,fz]=W(stop,cc.x1,S.bridge.z),wallX=hq.x+BOH_MODEL.westWing.x0+.05,toX=wallX,dir=Math.sign(toX-fx)||1,len=Math.abs(toX-fx),mid=(fx+toX)/2,hw=S.bridge.halfWidth,wall=S.bridge.wall;
+  const [fx,fz]=W(stop,cc.x1,S.bridge.z),wallX=hq.x+BOH_MODEL.bridgeLink.x0,toX=wallX,dir=Math.sign(toX-fx)||1,len=Math.abs(toX-fx),mid=(fx+toX)/2,hw=S.bridge.halfWidth,wall=S.bridge.wall;
   const seg=(list:Inst[],dz0:number,dz1:number,y0:number,y1:number,c:string,dx0=0,dx1=0)=>list.push({p:[mid+(dx0+dx1)/2*dir,base+y0,fz+(dz0+dz1)/2],s:[len+(dx1-dx0),y1-y0,dz1-dz0],c});
   seg(solid,-hw-.04,hw+.04,ft-.12,ft,K.floor);                                                     // deck, warm stone
   seg(solid,-hw-.05,hw+.05,ft-.16,ft-.12,K.bronze);                                                 // bronze soffit edge

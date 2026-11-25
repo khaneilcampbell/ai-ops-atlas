@@ -45,10 +45,12 @@ export const towerTop=(t:typeof WATERFRONT.towers[number])=>WATERFRONT.deck.h+t.
 
 export interface WaterfrontParts{solid:Inst[];glass:Inst[];cyl:Inst[];balls:Inst[];water:Inst[];
  /** The towers' glass drums, and their balcony rings (lit at night). */
- drums:Inst[];rings:Inst[]}
+ drums:Inst[];rings:Inst[];
+ /** Flat glass in the drums' material: the bridge link's walls. */
+ panels:Inst[]}
 /** The additions in world space, for the map: at the Center's centre (cx, cz) on the terrace (base). */
 export function waterfrontParts(cx:number,cz:number,base:number):WaterfrontParts{
- const F=WATERFRONT,K=F.colors,out:WaterfrontParts={solid:[],glass:[],cyl:[],balls:[],water:[],drums:[],rings:[]};
+ const F=WATERFRONT,K=F.colors,out:WaterfrontParts={solid:[],glass:[],cyl:[],balls:[],water:[],drums:[],rings:[],panels:[]};
  const p=(x:number,h:number,y:number):[number,number,number]=>[cx+x,base+h,cz-y];
  const box=(list:Inst[],x0:number,x1:number,y0:number,y1:number,h0:number,h1:number,c:string,r=0)=>list.push({p:p((x0+x1)/2,h0,(y0+y1)/2),s:[Math.abs(x1-x0),h1-h0,Math.abs(y1-y0)],c,...(r?{r}:{})});
  // Wave terraces: per run, a slab out to the wave, a planted strip on its outer half, a shrub, and a fin to the slab above.
@@ -60,6 +62,15 @@ export function waterfrontParts(cx:number,cz:number,base:number):WaterfrontParts
    if(k<t.heights.length-1&&i%2===1)box(out.solid,xm-.02,xm+.02,t.face-d+.02,t.face-d+.06,h,t.heights[k+1]-F.slab,K.fin);}});}
  // The lower roof's front terrace (its planter is the model's): shrubs and flowers along it.
  for(let x=W.x0+.5;x<W.x1-.3;x+=.9)out.balls.push({p:p(x,W.h+.12+.22,W.y0+.25),s:[.14,.12,.14],c:x<-8?K.bloom:K.shrub});
+ // The bridge link: a glazed block on the wing's west face, the lower block's height, in the Center's glass with
+ // dark-bronze mullions, a stone base and an ivory stone cap; the station bridge runs into its west glass at Floor 2.
+ {const L=BOH_MODEL.bridgeLink,h=W.h;
+  box(out.solid,L.x0-.04,L.x1,L.y0-.04,L.y1+.04,0,.12,K.stone);
+  box(out.panels,L.x0,L.x1,L.y0,L.y1,.12,h,K.towerGlass);
+  box(out.solid,L.x0-.06,L.x1,L.y0-.06,L.y1+.06,h,h+.14,K.slab);
+  for(let k=1;k<4;k++)box(out.solid,L.x0-.03,L.x0,L.y0,L.y1,k*STOREY-.03,k*STOREY+.03,K.mullion);
+  for(let i=0;i<=4;i++){const y=L.y0+(L.y1-L.y0)*i/4;box(out.solid,L.x0-.03,L.x0,y-.025,y+.025,.12,h,i%2?K.mullion:K.fin);}
+  for(const y of [L.y0,L.y1]){box(out.solid,L.x0-.04,L.x0+.03,y-.035,y+.035,.12,h,K.mullion);for(let k=1;k<4;k++)box(out.solid,L.x0,L.x1,y-.03,y+.03,k*STOREY-.03,k*STOREY+.03,K.mullion);}}
  // The top deck: paving, the pool, the glass canopy on bronze posts, a curving path, the sunken garden, the towers.
  const D=F.deck,pl=F.pool,cn=F.canopy,sg=F.sunken;
  box(out.solid,pl.x0-.08,pl.x1+.08,pl.y0-.08,pl.y1+.08,D.h,D.h+.06,K.stone);box(out.water,pl.x0,pl.x1,pl.y0,pl.y1,D.h+.06,D.h+.075,K.water);

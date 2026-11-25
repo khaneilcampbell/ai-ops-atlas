@@ -137,6 +137,7 @@ export function BohWaterfront({ plan, g, m, night, pick }: { plan?: BusinessHqPl
     <Instanced items={parts.water} geometry={g.box} material={m.plain} shadow={false} />
     <Instanced items={parts.glass} geometry={g.box} material={glass} shadow={false} />
     <Instanced items={parts.drums} geometry={round} material={drum} pick={pick.of(keys(parts.drums.length))} />
+    <Instanced items={parts.panels} geometry={g.box} material={drum} pick={pick.of(keys(parts.panels.length))} />
     <Instanced items={parts.rings} geometry={round} material={ring} pick={pick.of(keys(parts.rings.length))} />
   </group>;
 }
