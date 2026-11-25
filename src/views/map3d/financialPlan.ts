@@ -27,15 +27,9 @@ const BUILDING_LAYOUT=[
 export const FINANCIAL_BUILDINGS=BUILDING_LAYOUT.map(b=>{const brand=financialBrand(b.id);return {...b,name:brand?.name??b.name,role:brand?.role??b.role,purpose:brand?.purpose??b.purpose};});
 export interface FinancialPark extends Rect {
  paths:Pt[][];
- /** The water channel down the promenade's axis to the station (corner x/z, size, water height). */
+ /** Twin still reflecting pools flanking the promenade (corner x/z, size, water height). */
  pools:(Rect&{rise:number})[];
- /** The round fountain at the channel's head, in front of the station's arched entrance. */
- fountain:{x:number;z:number;r:number};
- /** Low terraced garden pavilions flanking the axis: curving planted tiers, stepping up toward the middle. */
- terraces:(Rect&{tiers:number})[];
  trees:Pt[];
- /** Purple flowering trees among the groves (the city's blossom trees). */
- blossoms:Pt[];
  /** Benches: x, z and, optionally, the turn (radians, about the vertical) of the bench's back. */
  benches:([number,number]|[number,number,number])[];lights:Pt[];
  /** Curved pergola canopies over seating: arc centre, radius of the arc's middle line, start and end angle (radians, x = cos, z = sin), depth across. */
@@ -45,25 +39,20 @@ export interface FinancialPark extends Rect {
 }
 /**
  * Financial Park as the station's arrival garden (Khaneil, 2026-11-25, Integrated Rail Station & Financial Park blueprint):
- * (Nov 25, waterfront render: a water channel and fountain on the axis to the station's arched entrance, terraced
- * garden pavilions either side, purple flowering trees in the groves) a paved forecourt at Business District Rail Station's park front, a wide promenade straight from the station's door and
+ * a paved forecourt at Business District Rail Station's park front, a wide promenade straight from the station's door and
  * ramp to the district's walk (x 21.8 is still the ramp's walk, so the stairs land on it), still reflecting pools either
  * side, a curved pergola over seating in the west garden and a gently curved shade pergola on the east, small tree
  * groves and planting beds. Everything stays south of the station's frontage (local z > 4.8).
  */
 export function financialPark():FinancialPark{
- // The axis is the station's: its arched entrance is centred on x 20.8 (station-local 0).
- // Its water stands just above the promenade's paving (.076), in a raised stone kerb.
- const pools=[{x:20.45,z:6.95,w:.7,d:3.55,rise:.1}];
+ const pools=[{x:18.85,z:6.4,w:.45,d:4,rise:.07},{x:22.65,z:6.4,w:.45,d:4,rise:.07}];
  const beds:(Rect&{c:string})[]=[{x:15.8,z:4.15,w:1.3,d:.55,c:'#d98b9a'},{x:23.6,z:4.15,w:.75,d:.5,c:'#e6c35c'},{x:15.65,z:7.3,w:.4,d:.7,c:'#b48bc9'},{x:15.65,z:8.8,w:.4,d:.7,c:'#ece6d6'}];
  return {...FINANCIAL.park,
  paths:[[[21.8,FINANCIAL.northWalkZ],[21.8,4.55]],
   [[18.05,5.2],[23.5,5.2],[23.5,11.15],[18.05,11.15],[18.05,5.2]],
   [[17.65,8.4],[18.05,8.4]]],
- pools,fountain:{x:20.8,z:6.35,r:.5},
- terraces:[{x:18.4,z:6.1,w:.95,d:4.7,tiers:3},{x:22.2,z:6.1,w:.95,d:4.7,tiers:3}],
- trees:[[16.1,6.25],[16.9,10.15]],
- blossoms:[[16.9,6.25],[16.1,10.15],[16,5.05]],
+ pools,
+ trees:[[16.1,6.25],[16.9,6.25],[16.1,10.15],[16.9,10.15]],
  benches:[[16.02,9.03,Math.atan2(Math.cos(Math.PI*5/6),Math.sin(Math.PI*5/6))],[16.02,7.78,Math.atan2(Math.cos(Math.PI*7/6),Math.sin(Math.PI*7/6))],[24.1,7.4,Math.PI/2],[24.1,9.4,Math.PI/2]],
  lights:[[19.55,6.4],[19.55,8.4],[19.55,10.4],[17.6,4.6],[24.1,4.6]],
  pergolas:[{x:17.1,z:8.4,r:1.25,a0:Math.PI*125/180,a1:Math.PI*235/180,depth:.6},{x:36.1,z:8.4,r:12,a0:Math.PI-.167,a1:Math.PI+.167,depth:.55}],
@@ -129,7 +118,7 @@ export function planFinancial(s:Pick<Scene3D,'stadium'|'land'|'towers'|'kiosks'|
 export function financialParkPlanting(a:Pick<FinancialPlan,'x'|'z'|'park'>,y:number):{trees:Tree[];bushes:Point[]}{
  return {
   // Small leafy groves (blueprint), not palms: round crowns the size of the neighbourhood trees.
-  trees:[...a.park.trees.map(([x,z])=>({x:a.x+x,y,z:a.z+z,s:.3,kind:'round' as const})),...a.park.blossoms.map(([x,z])=>({x:a.x+x,y,z:a.z+z,s:.3,kind:'blossom' as const}))],
+  trees:a.park.trees.map(([x,z])=>({x:a.x+x,y,z:a.z+z,s:.3,kind:'round'})),
   // Only the shrubs inside the park loop, beside the benches; the loose ones on the north lawn read as scattered.
   bushes:a.park.shrubs.filter(([,z])=>z>4.55).map(([x,z,r])=>({x:a.x+x,y,z:a.z+z,s:r*.7})),
  };

@@ -130,23 +130,6 @@ export function FinancialDistrict({plan:a,junctions,g,m,pick,night,moving=false}
   for(const x of [q.x-.07,q.x+q.w+.07])solid.push(box(x,.02,cz,.14,q.rise+.01,q.d+.28,'#d8d1bf'));
   for(const z of [q.z-.07,q.z+q.d+.07])solid.push(box(cx,.02,z,q.w,q.rise+.01,.14,'#d8d1bf'));
  }
- // The fountain at the channel's head (Nov 25, waterfront render): a round granite basin, a tiered bowl and a jet,
- // with a ring of small arcing jets; the water is three turned squares, which read as a round pool.
- {const f=a.park.fountain,n=18;
-  for(let i=0;i<n;i++){const t0=i/n*Math.PI*2,t1=(i+1)/n*Math.PI*2,u=[f.x+Math.cos(t0)*f.r,f.z+Math.sin(t0)*f.r],v=[f.x+Math.cos(t1)*f.r,f.z+Math.sin(t1)*f.r];
-   solid.push({...box((u[0]+v[0])/2,.02,(u[1]+v[1])/2,.13,.13,Math.hypot(v[0]-u[0],v[1]-u[1])+.03,'#d8d1bf'),r:Math.atan2(v[0]-u[0],v[1]-u[1])});}
-  for(const t of [0,Math.PI/6,Math.PI/3]){solid.push({...box(f.x,.02,f.z,f.r*1.42,.06,f.r*1.42,'#34403f'),r:t});water.push({...box(f.x,.09,f.z,f.r*1.4,.012,f.r*1.4,'#ffffff'),r:t});}
-  solid.push(box(f.x,.08,f.z,.09,.2,.09,'#d4cebe'));plants.push(box(f.x,.28,f.z,.2,.03,.2,'#d4cebe'));water.push(box(f.x,.305,f.z,.24,.012,.24,'#ffffff'));
-  solid.push(box(f.x,.31,f.z,.018,.42,.018,'#eef8fa'));
-  for(let k=0;k<8;k++){const t=k*Math.PI/4;solid.push({...box(f.x+Math.sin(t)*.34,.08,f.z+Math.cos(t)*.34,.012,.2,.012,'#eef8fa'),r:t,rx:.55});}}
- // Terraced garden pavilions (render): three planted tiers each, long with round ends, stepping up and in, ivory
- // stone faces under a planted top, low flowers on each step. Round ends are three turned squares (a dodecagon).
- for(const t of a.park.terraces){const cx=t.x+t.w/2,cz=t.z+t.d/2;
-  for(let k=0;k<t.tiers;k++){const w=t.w-k*.24,d=t.d-k*.8,y=k*.11,straight=d-w,c=k===t.tiers-1?'#4f7d45':'#5b8a4c';
-   const shape=(list:Inst[],yy:number,h:number,inset:number,col:string)=>{const ww=w-2*inset;list.push(box(cx,yy,cz,ww,h,straight,col));
-    for(const end of [-1,1])for(const r of [0,Math.PI/6,Math.PI/3])list.push({...box(cx,yy,cz+end*straight/2,ww*.966,h,ww*.966,col),r});};
-   shape(solid,y,.11,0,STATION_FINISH.ivory);shape(plants,y+.11,.03,.05,c);
-   [-.3,0,.3].forEach((v,i)=>plants.push(box(cx+(k%2?.08:-.08),y+.14,cz+v*straight,.1,.07,.1,['#d98b9a','#b48bc9','#e6c35c'][(k+i)%3])));}}
  // Curved pergolas (blueprint: shaded seating): ivory posts in pairs along the arc, bronze beams on both edges and
  // close-set bronze rafters across, so the canopy reads as one curved slatted roof in the station's finishes.
  const seg=(x0:number,z0:number,x1:number,z1:number,y:number,h:number,w:number,c:string):Inst=>({...box((x0+x1)/2,y,(z0+z1)/2,w,h,Math.hypot(x1-x0,z1-z0)+.02,c),r:Math.atan2(x1-x0,z1-z0)});

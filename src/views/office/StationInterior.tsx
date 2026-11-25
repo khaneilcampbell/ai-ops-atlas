@@ -20,12 +20,12 @@ import {BUSINESS_STATION} from "../map3d/businessStationPlan";
 
 /** The sweeping ivory canopy over the station, as on the map, with its glass skylight and bronze ribs. */
 function Canopy({y}:{y:number}){
- const c=useMemo(()=>{const g=interiorCanopy(),make=(index:number[])=>{const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(g.positions,3));geo.setIndex(index);geo.computeVertexNormals();return geo;};return {roof:make(g.indices),sky:make(g.skylight),ribs:g.ribs,panes:g.panes};},[]);
+ const c=useMemo(()=>{const g=interiorCanopy(),make=(index:number[])=>{const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(g.positions,3));geo.setIndex(index);geo.computeVertexNormals();return geo;};return {roof:make(g.indices),sky:make(g.skylight),ribs:g.ribs};},[]);
  useEffect(()=>()=>{c.roof.dispose();c.sky.dispose();},[c]);
  return <group position={[0,y,0]}>
   <mesh geometry={c.roof} castShadow><meshStandardMaterial color={BUSINESS_STATION.colors.ivory} roughness={.45} side={THREE.DoubleSide}/></mesh>
-  <mesh geometry={c.sky}><meshStandardMaterial color={BUSINESS_STATION.colors.vault} transparent opacity={.38} depthWrite={false} roughness={.1} metalness={.2} side={THREE.DoubleSide}/></mesh>
-  <Boxes items={c.ribs}/><Boxes items={c.panes} glass/></group>;
+  <mesh geometry={c.sky}><meshStandardMaterial color="#ffffff" transparent opacity={.35} depthWrite={false} roughness={.1} side={THREE.DoubleSide}/></mesh>
+  <Boxes items={c.ribs}/></group>;
 }
 import "../../styles/skyline.css";
 
@@ -34,7 +34,7 @@ function Boxes({items,glass=false,tint=false}:{items:Item[];glass?:boolean;tint?
  const ref=useRef<THREE.InstancedMesh>(null);
  useLayoutEffect(()=>{
   const mesh=ref.current;if(!mesh)return;const o=new THREE.Object3D(),c=new THREE.Color();
-  items.forEach((it,i)=>{o.position.set(...it.p);o.rotation.set(it.rx??0,it.r??0,0,"YXZ");o.scale.set(...it.s);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,c.set(it.c));});
+  items.forEach((it,i)=>{o.position.set(...it.p);o.scale.set(...it.s);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,c.set(it.c));});
   mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();
  },[items]);
  if(!items.length)return null;

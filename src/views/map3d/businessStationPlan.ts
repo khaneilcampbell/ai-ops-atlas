@@ -21,14 +21,12 @@ import {BOH_FINISH} from './bohFinish';
 export const BUSINESS_STATION_KEY='service:financial-station';
 export const BUSINESS_STATION_NAME='Business District Rail Station';
 export const BUSINESS_STATION={
- /**
-  * The glass arched hall (Khaneil, 2026-11-25 waterfront render): a barrel vault over the platform and concourse,
-  * its axis along the track. Plan extent (local x, z); `spring` is the height of both long eaves and `rise` the
-  * vault's rise above them (canopyHeight); `band` is the ivory cornice strip along each eave, glass everywhere else;
-  * `bays` transverse bronze arch ribs; `arch` the grand arched entrance on the park side, centred on the door and
-  * ramp, springing from the two land-side columns.
-  */
- canopy:{x0:-4.6,x1:4.6,z0:-.75,z1:5.85,base:3.1,spring:3.1,rise:1.45,band:.45,bays:10,fascia:.08,arch:{half:1.95,z:5.75}},
+ /** The sweeping canopy: plan extent (local x, z) and its height profile (canopyHeight). */
+ canopy:{x0:-4.6,x1:4.6,z0:-.75,z1:5.85,base:3.1,crown:.6,flick:.5,fascia:.08,
+  /** Glass skylight band over the concourse (local z) along the crown, inside |x| < skyX. */
+  skyZ0:2.35,skyZ1:4.85,skyX:3.5,
+  /** Bronze ribs along the canopy at these z. */
+  ribs:[.6,2.35,4.85]},
  /** Upper concourse (L2): plan extent and floor/ceiling heights. Its floor is Business Operations Center's Floor 2. */
  concourse:{x0:-3.4,x1:3.4,z0:2.3,z1:5.3,floor:2*.7,ceiling:2*.7+1.45},
  /** Ground-floor entrance hall under the concourse: the main door faces the park; the step-free ramp passes through. */
@@ -41,48 +39,20 @@ export const BUSINESS_STATION={
  /** Stair from the concourse down to the platform's land edge. */
  platformStair:{x0:-1.4,x1:-.8,zHead:2.35,zFoot:1.45},
  /** Columns carrying the canopy: track side beyond the train's swing, land side behind the concourse. */
- columns:{x:[-4.15,-1.95,1.95,4.15],trackZ:-.72,landZ:5.62},
+ columns:{x:[-4.15,-1.4,1.4,4.15],trackZ:-.72,landZ:5.62},
  totems:[-.35,2.35],
  /** The bridge leaves the concourse's east wall at this z and runs straight east to the Center's west wing. */
  bridge:{z:3.7,halfWidth:.4,wall:.62,pierEvery:2.3},
  /** The station's finishes, shared by the map and the interior (stationInteriorPlan): change them here, both follow. */
- colors:{ivory:'#f2ede1',underside:'#e4dccb',stone:BOH_FINISH.stone,floor:'#d6c6a6',bronze:BOH_FINISH.champagne,frame:BOH_FINISH.mullion,glass:'#7f948c',vault:'#d4e4de',tactile:'#d9b44a',train:'#f4f2ec',
+ colors:{ivory:'#f2ede1',underside:'#e4dccb',stone:BOH_FINISH.stone,floor:'#d6c6a6',bronze:BOH_FINISH.champagne,frame:BOH_FINISH.mullion,glass:'#7f948c',tactile:'#d9b44a',train:'#f4f2ec',
   totem:'#1f3a30',glow:'#ffe2a8',oak:'#c49a6c',green:'#4f8a3c',seat:'#d9d1bf'},
 } as const;
 
-/** The vault's height at a local point: a circular segment across the hall, the same all along it. */
-export function canopyHeight(_x:number,z:number){
- const c=BUSINESS_STATION.canopy,half=(c.z1-c.z0)/2,zc=(c.z0+c.z1)/2,R=(half*half+c.rise*c.rise)/(2*c.rise);
- return c.spring-(R-c.rise)+Math.sqrt(Math.max(0,R*R-(z-zc)**2));
-}
-/** Glass or ivory: the vault is glass except an ivory cornice band along each eave. */
-export function canopyIsGlass(_x:number,z:number){const c=BUSINESS_STATION.canopy;return z>c.z0+c.band&&z<c.z1-c.band;}
-
-/** A straight piece of the hall's frame between two local points (x, y above the terrace, z), w wide and t thick. */
-export interface FrameSeg{a:[number,number,number];b:[number,number,number];w:number;t:number;c:string;glass?:boolean}
-/**
- * The hall's frame, shared by the map and the interior (stationInteriorPlan): bronze arch ribs across the vault,
- * bronze purlins along it, glass gable ends above the spring line (clear of the train) with bronze mullions, and the
- * grand arched entrance in ivory stone on the park side.
- */
-export function stationFrame():FrameSeg[]{
- const S=BUSINESS_STATION,c=S.canopy,K=S.colors,out:FrameSeg[]=[],h=(z:number)=>canopyHeight(0,z),n=12,zs=(i:number)=>c.z0+(c.z1-c.z0)*i/n;
- for(let k=0;k<=c.bays;k++){const x=c.x0+(c.x1-c.x0)*k/c.bays;for(let i=0;i<n;i++)out.push({a:[x,h(zs(i))+.03,zs(i)],b:[x,h(zs(i+1))+.03,zs(i+1)],w:.06,t:.07,c:K.bronze});}
- for(const z of [c.z0,c.z0+c.band,(c.z0+c.z1)/2,c.z1-c.band,c.z1]){const edge=z===c.z0||z===c.z1;out.push({a:[c.x0,h(z)+(edge?-c.fascia:.03),z],b:[c.x1,h(z)+(edge?-c.fascia:.03),z],w:.07,t:edge?c.fascia+.02:.05,c:K.bronze});}
- for(const x of [c.x0,c.x1])for(let i=0;i<n;i++){const z0=zs(i),z1=zs(i+1),top=Math.min(h(z0),h(z1));
-  if(top-c.spring>.04)out.push({a:[x,c.spring,(z0+z1)/2],b:[x,top,(z0+z1)/2],w:.03,t:z1-z0,c:K.glass,glass:true});
-  if(i>0)out.push({a:[x,c.spring-.02,z0],b:[x,h(z0)+.02,z0],w:.045,t:.045,c:K.bronze});}
- // Grand arched entrance: ivory piers rising to a semicircular arch whose crown meets the vault's park-side eave.
- const A=c.arch,y0=h(A.z)-A.half-.02,m=14;
- for(const side of [-1,1])out.push({a:[side*A.half,0,A.z],b:[side*A.half,y0,A.z],w:.24,t:.24,c:K.ivory});
- for(let i=0;i<m;i++){const t0=Math.PI*i/m,t1=Math.PI*(i+1)/m;out.push({a:[Math.cos(t0)*A.half,y0+Math.sin(t0)*A.half,A.z],b:[Math.cos(t1)*A.half,y0+Math.sin(t1)*A.half,A.z],w:.24,t:.16,c:K.ivory});}
- out.push({a:[-.12,y0+A.half-.02,A.z+.02],b:[.12,y0+A.half-.02,A.z+.02],w:.27,t:.2,c:K.bronze});
- return out;
-}
-/** A frame piece as a box along its own length: centre, size [w, t, length] and turns (r about the vertical, rx tilt), YXZ order. */
-export function segBox(a:readonly number[],b:readonly number[],w:number,t:number){
- const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=Math.hypot(dx,dy,dz),r=Math.atan2(dx,dz),rx=-Math.atan2(dy,Math.hypot(dx,dz));
- return {centre:[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2] as [number,number,number],s:[w,t,len] as [number,number,number],r,rx};
+/** Canopy height at a local point: a crown along the station's middle, upturned eaves at both ends, a gentle cross camber. */
+export function canopyHeight(x:number,z:number){
+ const c=BUSINESS_STATION.canopy,half=(c.x1-c.x0)/2,u=x/half,v=(z-c.z0)/(c.z1-c.z0);
+ const eave=Math.max(0,Math.abs(u)-.72)/.28;
+ return c.base+c.crown*(1-u*u)+c.flick*eave*eave+.12*Math.sin(Math.PI*v);
 }
 
 export interface BusinessStationParts{
@@ -157,13 +127,12 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
  for(const [x,z] of [[-3.05,2.6],[0,4.95],[3.05,2.6]] as const){box(solid,x-.17,x+.17,z-.17,z+.17,ft,ft+.22,K.stone);box(solid,x-.13,x+.13,z-.13,z+.13,ft+.22,ft+.46,K.green);}
  // Wayfinding totems either side of the walk to the park: dark green slabs with a lit face and a gold cap.
  for(const x of S.totems){box(solid,x-.12,x+.12,6.05,6.15,0,.85,K.totem);box(lights,x-.09,x+.09,6.15,6.16,.42,.75,K.glow);box(solid,x-.13,x+.13,6.04,6.16,.85,.89,K.bronze);}
- // The glass hall's frame (stationFrame): ribs, purlins, gable glass and the arched entrance, mapped to the map.
- for(const f of stationFrame()){
-  const wa=W(stop,f.a[0],f.a[2]),wb=W(stop,f.b[0],f.b[2]),q=segBox([wa[0],base+f.a[1],wa[1]],[wb[0],base+f.b[1],wb[1]],f.w,f.t);
-  // The shared box is lifted (its base at p.y), so step back half its thickness along its turned up-axis to centre it.
-  const up=[Math.sin(q.rx)*Math.sin(q.r),Math.cos(q.rx),Math.sin(q.rx)*Math.cos(q.r)];
-  (f.glass?glass:solid).push({p:[q.centre[0]-up[0]*f.t/2,q.centre[1]-up[1]*f.t/2,q.centre[2]-up[2]*f.t/2],s:q.s,r:q.r,rx:q.rx,c:f.c});
- }
+ // Bronze fascia along the canopy's edge (its curve, in short straight pieces).
+ const cn=S.canopy,segs=16;
+ for(let i=0;i<segs;i++){const x0=cn.x0+(cn.x1-cn.x0)*i/segs,x1=cn.x0+(cn.x1-cn.x0)*(i+1)/segs;for(const z of [cn.z0,cn.z1,...cn.ribs]){const edge=z===cn.z0||z===cn.z1,y0=top(x0,z),y1=top(x1,z),xm=(x0+x1)/2,ym=(y0+y1)/2,len=Math.hypot(x1-x0,y1-y0);
+  const [wx,wz]=W(stop,xm,z),h=edge?cn.fascia:.035;solid.push({p:[wx,base+ym-(edge?h/2:0),wz],s:[len+.02,h,edge?.06:.05],r:angle,rz:Math.atan2(y1-y0,x1-x0),c:K.bronze});}}
+ // The canopy's end edges, across the station.
+ for(const x of [cn.x0,cn.x1])for(let j=0;j<6;j++){const z0=cn.z0+(cn.z1-cn.z0)*j/6,z1=cn.z0+(cn.z1-cn.z0)*(j+1)/6,y0=top(x,z0),y1=top(x,z1);box(solid,x-.03,x+.03,z0,z1,(y0+y1)/2-cn.fascia,(y0+y1)/2,K.bronze);}
  let bridge:BusinessStationParts['bridge'];
  if(hq){
   // The enclosed bridge: from the concourse's east door straight to the west wing's west face, at the concourse floor.
@@ -214,7 +183,7 @@ export function canopyGrid(stop:Pick<RailStop,'point'|'yaw'>,base:number,nx=32,n
  const c=BUSINESS_STATION.canopy,positions:number[]=[],indices:number[]=[],skylight:number[]=[];
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=c.x0+(c.x1-c.x0)*i/nx,z=c.z0+(c.z1-c.z0)*j/nz,[wx,wz]=W(stop,x,z);positions.push(wx,base+canopyHeight(x,z),wz);}
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,d=a+nx+1,e=d+1;
-  const xm=c.x0+(c.x1-c.x0)*(i+.5)/nx,zm=c.z0+(c.z1-c.z0)*(j+.5)/nz,sky=canopyIsGlass(xm,zm);
+  const xm=c.x0+(c.x1-c.x0)*(i+.5)/nx,zm=c.z0+(c.z1-c.z0)*(j+.5)/nz,sky=zm>c.skyZ0&&zm<c.skyZ1&&Math.abs(xm)<c.skyX;
   (sky?skylight:indices).push(a,d,b,b,d,e);}
  return {positions,indices,skylight};
 }
