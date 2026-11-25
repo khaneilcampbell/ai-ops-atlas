@@ -6,7 +6,8 @@ import { Swap } from "../office/models";
 import { TERRACE_H } from "./scene";
 import { BOH_FINISH } from "./bohFinish";
 import { BOH_KEY, BOH_MODEL, SUPPLIER_HUB_KEY, type BusinessHqPlan } from "./businessHqPlan";
-import type { PickHandlerSet } from "./models";
+import { Instanced, type PickHandlerSet, type useGeometries, type useMaterials } from "./models";
+import { WATERFRONT, waterfrontParts } from "./bohWaterfront";
 import { bohCurtainTextures } from "./bohTextures";
 import { windowFrames } from "./bohWindowFrames";
 
@@ -107,4 +108,25 @@ export function BusinessHq({ plan, night, pick }: { plan?: BusinessHqPlan; night
       </Swap>
     </group>
   );
+}
+
+/**
+ * The Center's waterfront additions around the model (bohWaterfront.ts, Nov 25 concept render): wave terraces on the
+ * Investment Operations wing, its top deck with the two round towers, the pool, the glass canopy and the sunken garden.
+ * Instanced on the city's shared box, cylinder and sphere; they select the Center like the model does.
+ */
+export function BohWaterfront({ plan, g, m, night, pick }: { plan?: BusinessHqPlan; g: ReturnType<typeof useGeometries>; m: ReturnType<typeof useMaterials>; night: boolean; pick: PickHandlerSet }) {
+  const parts = useMemo(() => plan ? waterfrontParts(plan.x, plan.z, TERRACE_H) : undefined, [plan]);
+  // The same transparent standard glass as the city's other light glazing, so no new shader program.
+  const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: WATERFRONT.colors.towerGlass, transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.15, metalness: 0.3, emissive: night ? "#ffe2a6" : "#000000", emissiveIntensity: night ? 0.25 : 0 }), [night]);
+  useEffect(() => () => glass.dispose(), [glass]);
+  if (!parts) return null;
+  const keys = (n: number) => Array.from({ length: n }, () => BOH_KEY);
+  return <group name="business-operations-center-waterfront">
+    <Instanced items={parts.solid} geometry={g.box} material={m.plain} pick={pick.of(keys(parts.solid.length))} />
+    <Instanced items={parts.cyl} geometry={g.cyl} material={m.plain} pick={pick.of(keys(parts.cyl.length))} />
+    <Instanced items={parts.balls} geometry={g.ball} material={m.plain} />
+    <Instanced items={parts.water} geometry={g.box} material={m.plain} shadow={false} />
+    <Instanced items={parts.glass} geometry={g.box} material={glass} shadow={false} />
+  </group>;
 }

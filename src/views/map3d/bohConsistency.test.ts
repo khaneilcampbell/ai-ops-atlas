@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { BOH_FINISH } from "./bohFinish";
-import { HQ_LEVELS, hqLevel } from "../office/businessHqInteriorPlan";
+import { HQ_LEVELS, K, hqLevel } from "../office/businessHqInteriorPlan";
+import { WATERFRONT, terraceBreaks, terraceDepth, towerTop, waterfrontParts } from "./bohWaterfront";
+import { BOH_MODEL } from "./businessHqPlan";
 
 /**
  * Khaneil (2026-11-24): "if I make a change outside or inside the building it's going to reflect on both".
@@ -31,11 +33,69 @@ describe("Business Operations Center: outside and inside share one set of finish
   it("every interior level is built in the same glass, stone, champagne fins and dark-bronze mullions", () => {
     for (const l of HQ_LEVELS) {
       const lv = hqLevel(l), solid = new Set(lv.solid.map((s) => s.c));
-      for (const g of lv.glass) expect(g.c, `level ${l} glass`).toBe(BOH_FINISH.glass);
+      // The curtain wall's glass, or (Nov 25) the round towers' pale blue glass and the deck's glass canopy in its tint.
+      for (const g of lv.glass) expect([BOH_FINISH.glass, WATERFRONT.colors.towerGlass], `level ${l} glass`).toContain(g.c);
       if (lv.glass.length) expect(solid.has(BOH_FINISH.champagne), `level ${l} champagne fins and ribs`).toBe(true);
       // Curtain-wall floors (the roof's only glass is the rooflight, on champagne ribs as outside).
       if (l <= 4) expect(solid.has(BOH_FINISH.mullion), `level ${l} dark-bronze mullions`).toBe(true);
       expect(solid.has(BOH_FINISH.stone), `level ${l} stone`).toBe(true);
     }
+  });
+});
+
+/**
+ * Nov 25 (concept render, "keep tower, add around it"): the waterfront additions are one set of constants
+ * (bohWaterfront.ts) drawn on the map and inside. This fails if either side drifts.
+ */
+describe("Business Operations Center waterfront: the same terraces, deck and towers outside and inside", () => {
+  const out = waterfrontParts(0, 0, 0), ix = (x: number) => x * K, iz = (y: number) => -y * K;
+  it("puts two round towers side by side on the wing's top deck, clear of the kept tower, at the same places inside", () => {
+    const D = WATERFRONT.deck, T = WATERFRONT.towers;
+    expect(T.length).toBe(2); expect(T[0].y).toBe(T[1].y);
+    const towerX0 = -BOH_MODEL.tower.w / 2;
+    for (const t of T) {
+      expect(t.x - t.r - WATERFRONT.balcony).toBeGreaterThanOrEqual(D.x0); expect(t.x + t.r + WATERFRONT.balcony).toBeLessThanOrEqual(D.x1);
+      expect(t.y - t.r).toBeGreaterThanOrEqual(D.y0); expect(t.y + t.r).toBeLessThanOrEqual(D.y1);
+      expect(t.x + t.r + WATERFRONT.balcony, "clear of the existing tower").toBeLessThan(towerX0);
+      // Outside: a glass drum from the deck to the tower top, with a balcony ring at every storey.
+      expect(out.cyl.some((c) => c.c === WATERFRONT.colors.towerGlass && Math.abs(c.p[0] - t.x) < 1e-9 && Math.abs(c.p[2] + t.y) < 1e-9 && Math.abs(c.p[1] + c.s[1] - towerTop(t)) < 1e-9)).toBe(true);
+      expect(out.cyl.filter((c) => c.c === WATERFRONT.colors.ring && Math.abs(c.p[0] - t.x) < 1e-9 && c.s[1] < 0.1).length).toBe(t.storeys);
+    }
+    // They miss each other, the model's jacaranda on the deck (-7.0, 2.4) and the sunken garden.
+    expect(T[1].x - T[0].x).toBeGreaterThan(T[0].r + T[1].r + 2 * WATERFRONT.balcony);
+    for (const t of T) { expect(Math.hypot(t.x + 7.0, t.y - 2.4)).toBeGreaterThan(t.r + WATERFRONT.balcony + 0.25); expect(Math.hypot(t.x - WATERFRONT.sunken.x, t.y - WATERFRONT.sunken.y)).toBeGreaterThan(t.r + WATERFRONT.sunken.r + 0.3); }
+    // Inside, on the roof: each tower's lobby and label at the same place.
+    const roof = hqLevel(5);
+    for (const [i, t] of T.entries()) {
+      const label = roof.labels.find((b) => b.name === `Residence tower ${i === 0 ? "west" : "east"}`)!;
+      expect(label.p[0]).toBeCloseTo(ix(t.x), 6); expect(label.p[2]).toBeCloseTo(iz(t.y), 6);
+      expect(roof.glass.filter((g) => g.c === WATERFRONT.colors.towerGlass && Math.hypot(g.p[0] - ix(t.x), g.p[2] - iz(t.y)) < (t.r + 0.05) * K).length).toBeGreaterThan(12);
+    }
+  });
+
+  it("has the wave terraces at the same floor lines and the same wave inside", () => {
+    const [lower, upper] = WATERFRONT.terraces, n = terraceBreaks(lower).length - 1;
+    for (const [k, h] of lower.heights.entries()) expect(h).toBeCloseTo((k + 1) * WATERFRONT.storey, 9);
+    expect(upper.heights[0]).toBeCloseTo(BOH_MODEL.westWing.h + 0.12 + WATERFRONT.storey, 9);
+    // Outside: every slab's top on its floor line, its depth the wave's.
+    for (const t of WATERFRONT.terraces) for (const h of t.heights) expect(out.solid.filter((p) => p.c === WATERFRONT.colors.slab && Math.abs(p.p[1] + p.s[1] - h) < 1e-9).length).toBe(terraceBreaks(t).length - 1);
+    // Inside: Floors 1 to 3 each have one run of slabs with the same depths; the upper block's level has all three.
+    for (const l of [1, 2, 3]) {
+      const slabs = hqLevel(l).solid.filter((p) => p.c === WATERFRONT.colors.slab);
+      expect(slabs.length, `floor ${l}`).toBe(n);
+      const xs = terraceBreaks(lower);
+      for (const [i, sl] of slabs.entries()) expect(sl.s[2]).toBeCloseTo(terraceDepth(lower, (xs[i] + xs[i + 1]) / 2) * K, 6);
+    }
+    expect(hqLevel(4).solid.filter((p) => p.c === WATERFRONT.colors.slab).length).toBe(upper.heights.length * (terraceBreaks(upper).length - 1));
+    expect(hqLevel(0).solid.some((p) => p.c === WATERFRONT.colors.slab)).toBe(false);
+  });
+
+  it("puts the pool, glass canopy and sunken garden on the deck inside as outside, in the towers' glass tint", () => {
+    const roof = hqLevel(5), pl = WATERFRONT.pool, cn = WATERFRONT.canopy;
+    expect(out.water.length).toBe(1); expect(out.water[0].s[0]).toBeCloseTo(pl.x1 - pl.x0, 9);
+    expect(roof.solid.some((p) => p.c === WATERFRONT.colors.water && Math.abs(p.s[0] - (pl.x1 - pl.x0) * K) < 1e-6)).toBe(true);
+    expect(out.glass.every((g) => g.c === WATERFRONT.colors.towerGlass)).toBe(true);
+    expect(roof.glass.some((g) => g.c === WATERFRONT.colors.towerGlass && Math.abs(g.s[0] - (cn.x1 - cn.x0) * K) < 1e-6)).toBe(true);
+    expect(roof.labels.map((b) => b.name)).toContain("Sunken garden");
   });
 });

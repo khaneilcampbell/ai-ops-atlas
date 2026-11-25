@@ -26,7 +26,7 @@ function Boxes({items,glass=false}:{items:Item[];glass?:boolean}){
  const ref=useRef<THREE.InstancedMesh>(null);
  useLayoutEffect(()=>{
   const mesh=ref.current;if(!mesh)return;const o=new THREE.Object3D(),c=new THREE.Color();
-  items.forEach((it,i)=>{o.position.set(...it.p);o.scale.set(...it.s);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,c.set(it.c));});
+  items.forEach((it,i)=>{o.position.set(...it.p);o.rotation.set(0,it.r??0,0);o.scale.set(...it.s);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,c.set(it.c));});
   mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();
  },[items]);
  if(!items.length)return null;

@@ -1,6 +1,7 @@
 import {BOH_FINISH} from "../map3d/bohFinish";
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 import {OFFICE_COLORS as O} from "./palette";
+import {WATERFRONT,terraceBreaks,terraceDepth} from "../map3d/bohWaterfront";
 
 /**
  * Business Operations HQ inside "Enter building" (Khaneil, 2026-11-24: "the interior does not match the exterior").
@@ -55,7 +56,8 @@ export const SHAPE={
  cores:[[-2.7,-1.7,-1.7,-0.5],[1.7,2.7,-1.7,-0.5]],
 } as const;
 
-export type Item={p:[number,number,number];s:[number,number,number];c:string};
+/** A box: centre, size, colour and, for curved pieces, its turn about the vertical. */
+export type Item={p:[number,number,number];s:[number,number,number];c:string;r?:number};
 /** A room label; `goto` makes it a door into another building's interior (the station bridge). */
 export type Label={name:string;sub:string;p:[number,number,number];goto?:string;gotoFloor?:number};
 export type Seat={x:number;z:number;level:number;room:string};
@@ -406,8 +408,40 @@ export function hqLevel(level:number):HqLevel{
   out.labels.push({name:"Roof garden",sub:"Planters and trees on the top floor's roof",p:[ix(-1.6),2.6,iz(2.4)]},{name:"Gold pergola",sub:"Over a bench",p:[ix(-1.1),3.0,iz(.2)]},
    {name:"Plant room",sub:"Dark green, white frame",p:[ix(1.4),2.9,iz(1.9)]},{name:"Rooflight",sub:"Daylight down the atrium",p:[0,1.6,iz(-2.1)]});
  }
- westWing(level,out);opsWing(level,out);
+ westWing(level,out);opsWing(level,out);waterfront(level,out);
  return {level,title,...out};
+}
+
+/**
+ * The waterfront additions inside (Nov 25 concept render; map: bohWaterfront.ts, from the same constants): the wing's
+ * wave terraces outside its front on Floors 1 to 3 and, on the upper block's level, its three upper terraces at their
+ * floors' share of the storey; on the roof, the top deck's pool, glass canopy, sunken garden and the two round towers.
+ */
+function waterfront(level:number,out:{solid:Item[];glass:Item[];labels:Label[];plants:Plant[]}){
+ const F=WATERFRONT,c=F.colors;
+ const terrace=(t:typeof F.terraces[number],y:number)=>{const xs=terraceBreaks(t);
+  for(let i=0;i<xs.length-1;i++){const x0=xs[i],x1=xs[i+1],xm=(x0+x1)/2,d=terraceDepth(t,xm);
+   out.solid.push(over([x0,x1,t.face-d,t.face],y-.12,y,c.slab),over([x0,x1,t.face-d+.03,t.face-d*.45],y,y+.12,c.green));
+   if(i%2===0)out.plants.push({x:ix(xm),z:iz(t.face-d*.7),y:y+.3,r:.22,c:i%4===0?c.bloom:c.shrub});}};
+ const [lower,upper]=F.terraces;
+ if(level>=1&&level<=3)terrace(lower,0);
+ if(level===4){upper.heights.forEach((_,k)=>terrace(upper,WALL*(k+1)/4));
+  out.labels.push({name:"Wave terraces",sub:"Planted balconies on every floor of the wing's front",p:[ix(-7.6),1.2,iz(upper.face-.6)]});}
+ if(level===5){const y=.06,pl=F.pool,cn=F.canopy,sg=F.sunken;
+  out.solid.push(over([pl.x0-.08,pl.x1+.08,pl.y0-.08,pl.y1+.08],y,y+.15,c.stone),over([pl.x0,pl.x1,pl.y0,pl.y1],y+.15,y+.19,c.water));
+  out.solid.push(over([cn.x0-.05,cn.x1+.05,cn.y0-.05,cn.y1+.05],y,y+.05,c.path));
+  for(const x of [cn.x0,cn.x1])for(const yy of [cn.y0,cn.y1])out.solid.push(over([x-.03,x+.03,yy-.03,yy+.03],y,y+cn.h/F.storey*WALL,c.fin));
+  out.glass.push(over([cn.x0,cn.x1,cn.y0,cn.y1],y+cn.h/F.storey*WALL,y+cn.h/F.storey*WALL+.06,c.towerGlass));
+  const ring=(cx:number,cy:number,r:number,w:number,h0:number,h1:number,col:string,n=18,list=out.solid)=>{for(let i=0;i<n;i++){const a0=i/n*Math.PI*2,a1=(i+1)/n*Math.PI*2,u=[cx+Math.cos(a0)*r,cy+Math.sin(a0)*r],v=[cx+Math.cos(a1)*r,cy+Math.sin(a1)*r];
+   list.push({p:[ix((u[0]+v[0])/2),(h0+h1)/2,iz((u[1]+v[1])/2)],s:[w*K,h1-h0,Math.hypot(v[0]-u[0],v[1]-u[1])*K+.05],r:Math.atan2(v[0]-u[0],-(v[1]-u[1])),c:col});}};
+  ring(sg.x,sg.y,sg.r,.1,y,y+.3,c.stone);ring(sg.x,sg.y,sg.r-.13,.12,y,y+.1,c.path);
+  out.solid.push(over([sg.x-(sg.r-.24)*.95,sg.x+(sg.r-.24)*.95,sg.y-(sg.r-.24)*.95,sg.y+(sg.r-.24)*.95],y,y+.05,c.green));
+  out.solid.push(at(ix(sg.x),.7,iz(sg.y),.18,1.3,.18,c.trunk));out.plants.push({x:ix(sg.x),z:iz(sg.y),y:1.7,r:.75,c:c.bloom});
+  // The two round towers' lobbies: a pale blue glass drum, a white balcony ring at the roof line, a lift core.
+  F.towers.forEach((t,i)=>{ring(t.x,t.y,t.r,.04,y,y+WALL,c.towerGlass,20,out.glass);ring(t.x,t.y,t.r+F.balcony/2,F.balcony,WALL-.1,WALL,c.ring,20);
+   out.solid.push(over([t.x-t.r,t.x+t.r,t.y-t.r,t.y+t.r],y,y+.05,c.ring),over([t.x-.18,t.x+.18,t.y-.18,t.y+.18],y,WALL,c.stone));
+   out.labels.push({name:`Residence tower ${i===0?"west":"east"}`,sub:`${t.storeys} storeys of apartments above the deck · lift lobby`,p:[ix(t.x),2.4,iz(t.y)]});});
+  out.labels.push({name:"Top deck",sub:"Pool, glass canopy and the sunken garden",p:[ix(-7.0),1.6,iz(-.2)]},{name:"Sunken garden",sub:"Ring path round a flowering tree",p:[ix(sg.x),2.2,iz(sg.y)]});}
 }
 
 /** Rooms agents can be seated in, in seat order: the first desks on each level. */
