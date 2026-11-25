@@ -5,8 +5,8 @@ import { buildScene, TERRACE_H } from "./scene";
 import { BOH_MODEL, businessHqFootprints, presentBusinessHq } from "./businessHqPlan";
 import { BUSINESS_STATION, BUSINESS_STATION_KEY, businessStationParts, canopyGrid, canopyHeight, clearForBusinessStation, STATION_CLEARANCE } from "./businessStationPlan";
 import { financialDimensions } from "./financialArchitecture";
-import { SHAPE } from "../office/businessHqInteriorPlan";
-import { stationLevel } from "../office/stationInteriorPlan";
+import { BOH_OFFICE_ID, SHAPE, hqLevel } from "../office/businessHqInteriorPlan";
+import { STATION_OFFICE_ID, stationLevel } from "../office/stationInteriorPlan";
 
 const scene = presentBusinessHq(buildScene(layoutMap(catalog)));
 const stop = scene.communityRail!.loop!.stops.find((s) => s.id === BUSINESS_STATION_KEY)!;
@@ -48,7 +48,13 @@ describe("Business District Rail Station", () => {
 
   it("bridges the concourse to Business Operations Center's west wing, enclosed and elevated, at the Center's Floor 2", () => {
     const b = parts.bridge!;
-    expect(b.to[0]).toBeCloseTo(hq.x + BOH_MODEL.westWing.x0, 6);
+    // It runs right on to the wing's glass (the curtain wall stands .05 inside the footprint line): no gap.
+    expect(b.to[0]).toBeCloseTo(hq.x + BOH_MODEL.westWing.x0 + 0.05, 6);
+    // A real joint at both ends: lit doors on each facade line inside a stone portal.
+    for (const x of [b.from[0], b.to[0]]) {
+      expect(parts.lights.some((l) => Math.abs(l.p[0] - x) < 0.02 && Math.abs(l.p[2] - b.from[1]) < 0.01), `doors at x ${x.toFixed(2)}`).toBe(true);
+      expect(parts.solid.filter((q) => Math.abs(q.p[0] - x) < 0.3 && q.p[1] - TERRACE_H > b.y + BUSINESS_STATION.bridge.wall).length, `portal header at x ${x.toFixed(2)}`).toBeGreaterThan(0);
+    }
     expect(b.y).toBeCloseTo(2 * 0.7, 6);                             // Floor 2 of the Center (storey 0.7)
     // It lands on the wing's west face, and on the door the Center's interior has there.
     const y = hq.z - b.to[1];
@@ -86,6 +92,12 @@ describe("Business District Rail Station", () => {
     const l1 = stationLevel(0), l2 = stationLevel(1);
     for (const n of ["Platform A", "Entrance hall", "Ramp", "Lift", "Stairs"]) expect(l1.labels.map((b) => b.name)).toContain(n);
     for (const n of ["Concourse", "Information", "To platforms", "Bridge to Business Operations Center"]) expect(l2.labels.map((b) => b.name)).toContain(n);
+    // The bridge's labels are doors: each interior walks through to the other.
+    expect(l2.labels.find((x) => x.name === "Bridge to Business Operations Center")!.goto).toBe(BOH_OFFICE_ID);
+    expect(hqLevel(2).labels.find((x) => x.name === "Station bridge")!.goto).toBe(STATION_OFFICE_ID);
+    // ...arriving on the floor the bridge connects: the Center's Floor 2, the station's concourse.
+    expect(l2.labels.find((x) => x.name === "Bridge to Business Operations Center")!.gotoFloor).toBe(2);
+    expect(hqLevel(2).labels.find((x) => x.name === "Station bridge")!.gotoFloor).toBe(1);
     // No glass in the concourse's east wall across the bridge.
     const b = BUSINESS_STATION.bridge, K = 2.4, eastX = BUSINESS_STATION.concourse.x1 * K, zc = (b.z - 3.0) * K, hw = b.halfWidth * K;
     for (const g of l2.glass) if (Math.abs(g.p[0] - eastX) < 0.1 && g.s[0] < 0.2) expect(Math.abs(g.p[2] - zc) - g.s[2] / 2).toBeGreaterThanOrEqual(hw - 0.01);

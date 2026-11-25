@@ -14,7 +14,7 @@ import CityOutside from "./CityOutside";
 import FloorLabel from "./FloorLabel";
 import {Person} from "./InteriorPrimitives";
 import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
-import {leaveBuilding} from "./store";
+import {enterBuilding,leaveBuilding,takeArrivalFloor} from "./store";
 import {K,LEVEL,STATION_LEVELS,stationLevel,type Item} from "./stationInteriorPlan";
 import "../../styles/skyline.css";
 
@@ -50,7 +50,7 @@ function Camera({all}:{all:boolean}){
  * the city round it at matching scale, a floor picker and labels for each space. Figures are visitors.
  */
 export default function StationInterior({light}:{light:LightMode}){
- const [floor,setFloor]=useState(-1);const [picked,setPicked]=useState<string|null>(null);
+ const [floor,setFloor]=useState(()=>takeArrivalFloor()??-1);const [picked,setPicked]=useState<string|null>(null);
  const power=usePowerProfile(),visible=usePageVisible(),reduced=useReducedMotion(),isNight=light==="night",all=floor===-1;
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopPropagation();leaveBuilding(true);}};window.addEventListener("keydown",close,true);return()=>window.removeEventListener("keydown",close,true);},[]);
@@ -72,7 +72,7 @@ export default function StationInterior({light}:{light:LightMode}){
     <Boxes items={l.solid}/><Boxes items={l.glass} glass/>
     <FloorLabel level={l.level} width={6.8*K} depth={6.8*K} name={l.level===0?"Platform level":"Concourse"}/>
     {l.visitors.map(([x,z],i)=><Person key={i} x={x} z={z} color="#5e796a"/>)}
-    {!all&&l.labels.map(b=><Html key={b.name+b.sub} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
+    {!all&&l.labels.map(b=><Html key={b.name+b.sub} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>b.goto?enterBuilding(b.goto,false,b.gotoFloor):setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
    </group>)}
   </Canvas>
   <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${BUSINESS_STATION_NAME} and return to city`}>← Exit building</button><div><small>{BUSINESS_STATION_NAME.toUpperCase()} · PERIMETER RAILWAY · PLANNED</small><h2>{title}</h2></div></header>

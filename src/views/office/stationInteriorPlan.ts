@@ -18,7 +18,9 @@ const S=BUSINESS_STATION;
 const ix=(x:number)=>x*K,iz=(z:number)=>(z-3.0)*K;
 
 export type Item={p:[number,number,number];s:[number,number,number];c:string};
-export type Label={name:string;sub:string;p:[number,number,number]};
+export type Label={name:string;sub:string;p:[number,number,number];goto?:string;gotoFloor?:number};
+/** Business Operations Center's interior id (BOH_OFFICE_ID, kept as a literal so the two plans don't import each other). */
+export const CENTER_OFFICE_ID="skyline-business:Business Operations HQ";
 export interface StationLevel{level:number;title:string;solid:Item[];glass:Item[];labels:Label[];visitors:[number,number][]}
 
 const C={stone:BOH_FINISH.stone,bronze:BOH_FINISH.champagne,mullion:BOH_FINISH.mullion,glass:BOH_FINISH.glass,gold:BOH_FINISH.gold,
@@ -86,7 +88,10 @@ export function stationLevel(level:0|1):StationLevel{
   {name:"Concourse",sub:"Ticketing · information · waiting",p:[0,2.6,iz(4.3)]},
   {name:"Information",sub:"Help and wayfinding",p:[0,1.6,iz(3.7)]},
   {name:"To platforms",sub:"Stairs and lift down to Platform A",p:[ix(-1.1),1.8,iz(2.4)]},
-  {name:"Bridge to Business Operations Center",sub:"Enclosed, accessible · to its west wing, Floor 2",p:[ix(cc.x1+1.2),2.4,iz(b.z)]});
+  {name:"Bridge to Business Operations Center",sub:"Walk through to its west wing, Floor 2 →",p:[ix(cc.x1+1.2),2.4,iz(b.z)],goto:CENTER_OFFICE_ID,gotoFloor:2});
+ // The doorway as outside: a warm-stone portal round the bridge's door in the east wall.
+ for(const z of [b.z-b.halfWidth,b.z+b.halfWidth])out.solid.push(at(ix(cc.x1),WALL/2,iz(z),.3,WALL,.5,C.stone));
+ out.solid.push(at(ix(cc.x1),WALL+.1,iz(b.z),.3,.3,b.halfWidth*2*K+.6,C.stone));
  out.visitors.push([ix(-1.8),iz(3.4)],[ix(2.0),iz(4.0)]);
  return {level,title:"Concourse (L2) · Ticketing and waiting",...out};
 }

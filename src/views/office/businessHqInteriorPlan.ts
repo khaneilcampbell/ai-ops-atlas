@@ -1,4 +1,5 @@
 import {BOH_FINISH} from "../map3d/bohFinish";
+import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 import {OFFICE_COLORS as O} from "./palette";
 
 /**
@@ -55,7 +56,8 @@ export const SHAPE={
 } as const;
 
 export type Item={p:[number,number,number];s:[number,number,number];c:string};
-export type Label={name:string;sub:string;p:[number,number,number]};
+/** A room label; `goto` makes it a door into another building's interior (the station bridge). */
+export type Label={name:string;sub:string;p:[number,number,number];goto?:string;gotoFloor?:number};
 export type Seat={x:number;z:number;level:number;room:string};
 export type Plant={x:number;z:number;y:number;r:number;c:string};
 export interface HqLevel{level:number;title:string;solid:Item[];glass:Item[];labels:Label[];seats:Seat[];plants:Plant[];visitors:[number,number][]}
@@ -215,7 +217,10 @@ function westWing(level:number,out:{solid:Item[];glass:Item[];labels:Label[];sea
   add(shell(w,["e","w"]));add(wall("w",w[0],w[2],w[3],[SHAPE.stationBridge as unknown as [number,number]]));
   const [b0,b1]=SHAPE.stationBridge,stub:R=[w[0]-1.4,w[0],b0,b1];out.solid.push(over(stub,-.3,0,C.stone));
   for(const y of [b0,b1])add(wall(y===b0?"s":"n",y,stub[0],stub[1],[]));
-  out.labels.push({name:"Station bridge",sub:"Enclosed, to Business District Rail Station",p:[ix(w[0]-.7),2.4,iz((b0+b1)/2)]});
+  // The doorway as outside: a warm-stone portal and lit glass doors in the wall, the bridge beyond.
+  for(const y of [b0,b1])out.solid.push(at(ix(w[0]),WALL/2,iz(y),.5,WALL,.3,C.stone));
+  out.solid.push(at(ix(w[0]),WALL+.1,iz((b0+b1)/2),.5,.3,(b1-b0)*K+.6,C.stone));
+  out.labels.push({name:"Station bridge",sub:"Walk through to Business District Rail Station →",p:[ix(w[0]-.7),2.4,iz((b0+b1)/2)],goto:STATION_OFFICE_ID,gotoFloor:1});
  }
  else if(level>0)add(shell(w,["e"]));
  else{                                                                                    // ground floor: the wing's own door onto the court

@@ -16,7 +16,7 @@ import CityOutside from "./CityOutside";
 import FloorLabel from "./FloorLabel";
 import {Person,SeatedPerson} from "./InteriorPrimitives";
 import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
-import {leaveBuilding} from "./store";
+import {enterBuilding,leaveBuilding,takeArrivalFloor} from "./store";
 import {HQ_LEVELS,K,LEVEL,LIFT,SHAPE,hqLevel,type Item,type Plant} from "./businessHqInteriorPlan";
 import {ElevatorLanding,MovingLift,type LiftFinish} from "./BuildingCirculation";
 import "../../styles/skyline.css";
@@ -70,7 +70,7 @@ const COLORS=["#806c9e","#496e84","#b58b49","#5a8067","#8a5a4a","#4f6f8f"];
  * desks; the other figures are visitors.
  */
 export default function BusinessHqInterior({light}:{light:LightMode}){
- const [floor,setFloor]=useState(-1);const [picked,setPicked]=useState<string|null>(null);
+ const [floor,setFloor]=useState(()=>takeArrivalFloor()??-1);const [picked,setPicked]=useState<string|null>(null);
  const power=usePowerProfile(),visible=usePageVisible(),reduced=useReducedMotion(),isNight=light==="night",all=floor===-1;
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopPropagation();leaveBuilding(true);}};window.addEventListener("keydown",close,true);return()=>window.removeEventListener("keydown",close,true);},[]);
@@ -104,7 +104,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
     <FloorLabel level={l.level} width={SHAPE.rear[1]*2*K} depth={(SHAPE.rear[3]-SHAPE.wings[0][2])*K} name={l.level===0?"Lobby":l.level===5?"Roof":l.level===3?"Floors 3–9":l.level===4?"Floors 10–15":`Floor ${l.level}`}/>
     {l.visitors.map(([x,z],i)=><Person key={i} x={x} z={z} color="#5e796a"/>)}
     {seated.filter(s=>s.seat.level===l.level).map(s=><group key={s.agent.id} onClick={e=>{e.stopPropagation();setPicked(`${s.agent.name} · ${s.seat.room}, ${l.level===0?"Lobby":`Floor ${l.level}`}`);}}><SeatedPerson x={s.seat.x} z={s.seat.z} color={s.color}/></group>)}
-    {!all&&l.labels.map(b=><Html key={b.name} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
+    {!all&&l.labels.map(b=><Html key={b.name} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>b.goto?enterBuilding(b.goto,false,b.gotoFloor):setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
    </group>)}
    {/* The gold rings hang in the open atrium; the rooflight closes it at the top. */}
    {(all||floor===0)&&[0,Math.PI/2].map(r=><mesh key={r} position={[0,1.05,4.85*K]} rotation={[0,r,0]}><torusGeometry args={[.75,.08,8,32]}/><meshStandardMaterial color="#c9a45a" metalness={.4} roughness={.35}/></mesh>)}

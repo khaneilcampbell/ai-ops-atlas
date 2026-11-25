@@ -135,7 +135,9 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
  let bridge:BusinessStationParts['bridge'];
  if(hq){
   // The enclosed bridge: from the concourse's east door straight to the west wing's west face, at the concourse floor.
-  const [fx,fz]=W(stop,cc.x1,S.bridge.z),toX=hq.x+BOH_MODEL.westWing.x0,dir=Math.sign(toX-fx)||1,len=Math.abs(toX-fx),mid=(fx+toX)/2,hw=S.bridge.halfWidth,wall=S.bridge.wall;
+  // It runs on to the wing's glass (the curtain wall stands .05 inside the wing's footprint line), so it meets the
+  // building instead of stopping short of it.
+  const [fx,fz]=W(stop,cc.x1,S.bridge.z),wallX=hq.x+BOH_MODEL.westWing.x0+.05,toX=wallX,dir=Math.sign(toX-fx)||1,len=Math.abs(toX-fx),mid=(fx+toX)/2,hw=S.bridge.halfWidth,wall=S.bridge.wall;
   const seg=(list:Inst[],dz0:number,dz1:number,y0:number,y1:number,c:string,dx0=0,dx1=0)=>list.push({p:[mid+(dx0+dx1)/2*dir,base+y0,fz+(dz0+dz1)/2],s:[len+(dx1-dx0),y1-y0,dz1-dz0],c});
   seg(solid,-hw-.04,hw+.04,ft-.12,ft,K.stone);                                                     // deck
   seg(solid,-hw-.05,hw+.05,ft-.16,ft-.12,K.bronze);                                                 // bronze soffit edge
@@ -150,6 +152,18 @@ export function businessStationParts(stop:Pick<RailStop,'point'|'yaw'>,base:numb
   // Piers: ivory, clear of the Center's west service lane and the walk below.
   const lane=BOH_GROUNDSafe(hq);
   for(let d=S.bridge.pierEvery;d<len-.6;d+=S.bridge.pierEvery){const x=fx+dir*d;if(lane&&x>lane[0]-.35&&x<lane[1]+.35)continue;solid.push({p:[x,base,fz],s:[.16,ft-.12,.3],c:K.ivory});}
+  // A real joint at each end (Khaneil, Nov 25: "build a real connection"): a warm-stone portal round the bridge's
+  // section standing proud of the facade, a bronze inner frame, and lit glass doors on the facade line. The
+  // interiors have the same doors (businessHqInteriorPlan, stationInteriorPlan).
+  const portal=(x:number,out:number)=>{                                                            // x: facade line; out: toward the bridge
+   const x0=Math.min(x,x+out),x1=Math.max(x,x+out),jw=.12,top=ft+wall+.09;
+   for(const s of [-1,1])solid.push({p:[(x0+x1)/2,base+ft-.12,fz+s*(hw+jw/2+.04)],s:[x1-x0,top-ft+.12+.06,jw],c:K.stone});   // jambs
+   solid.push({p:[(x0+x1)/2,base+top,fz],s:[x1-x0,.12,2*(hw+jw+.04)],c:K.stone});                                      // header
+   for(const s of [-1,1])solid.push({p:[x+out*.15,base+ft,fz+s*(hw-.02)],s:[.04,wall,.04],c:K.bronze});              // bronze frame
+   solid.push({p:[x+out*.15,base+ft+wall-.05,fz],s:[.04,.05,2*hw],c:K.bronze});
+   lights.push({p:[x+Math.sign(out)*.005,base+ft,fz],s:[.012,wall-.06,2*hw-.06],c:K.glow});                           // lit glass doors
+  };
+  portal(wallX,-dir*.28);portal(fx,dir*.28);
   bridge={from:[fx,fz],to:[toX,fz],y:ft};
  }
  return {solid,glass,tinted,lights,bridge};
