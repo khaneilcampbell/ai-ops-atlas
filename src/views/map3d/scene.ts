@@ -218,6 +218,8 @@ export interface Scene3D {
   businessHq?:BusinessHqPlan;
   /** AI Engineering Center (aiEngineeringPlan.ts presentAiEngineering), on the drawn scene only. */
   aiEngineering?:{x:number;z:number};
+  /** Nov 29: Atlas Agent Innovation & Simulation Center on the vacated waterfront parcel (innovationCenterPlan.ts). */
+  innovationCenter?:{x:number;z:number;bridge:{x0:number;x1:number;z:number}|null};
   /**
    * Canva's freight route to the airport. Not built since Khaneil's 2026-11-07 road review: the Commerce
    * district keeps its own streets and grass, without a trunk road or truck lot cut through it.

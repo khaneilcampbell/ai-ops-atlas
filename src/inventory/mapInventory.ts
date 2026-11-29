@@ -34,6 +34,7 @@ import { STADIUM_KEY, STADIUM_NAME } from "../views/map3d/stadiumPlan";
 import { YACHT_KEY, YACHT_NAME } from "../views/map3d/yachtPlan";
 import { GOLD_JET_KEY, GOLD_JET_NAME } from "../views/map3d/goldJetIds";
 import { planStreetLights } from "../views/map3d/streetLighting";
+import { ISC_KEY, ISC_NAME, presentInnovationCenter } from "../views/map3d/innovationCenterPlan";
 import { presentTeamResidence } from "../views/map3d/teamResidence";
 import { presentCommunityCafe } from "../views/map3d/cafeSite";
 import { MAX_VEHICLES, planDealershipTraffic, planHighwayTraffic, planVehicles, type VehicleKind } from "../views/map3d/vehicles";
@@ -213,6 +214,9 @@ function buildingsOf(catalog: Catalog, layout: Layout, scene: Scene3D): Inventor
     add({ id: AIENG_KEY, name: AIENG_NAME, kind: "Landmark", area: "Financial District", status: PLANNED, project: "", source: "src/views/map3d/aiEngineeringPlan.ts" });
     for (const id of CLEARED_FOR_AIENG) { const i = out.findIndex((b) => b.id === id); if (i >= 0) out[i] = { ...out[i], area: `Block of ${AIENG_NAME}`, status: "Off the map" }; }
    }}
+  // Nov 29: Atlas Agent Innovation & Simulation Center on the parcel the towers left (innovationCenterPlan.ts).
+  {const isc = presentInnovationCenter(presentTeamResidence(presentAiEngineering(scene)));
+   if (isc.innovationCenter) add({ id: ISC_KEY, name: ISC_NAME, kind: "Landmark", area: "Waterfront, beside AI Engineering Center", status: PLANNED, project: "", source: "src/views/map3d/innovationCenterPlan.ts" });}
   // Nov 29: the Team Residence Towers on the old Benjaire HQ lot, where the map's checked move puts them (teamResidence.ts).
   {const moved = presentTeamResidence(presentAiEngineering(scene)), before = scene.financial?.buildings.find((b) => b.id === "circa"), after = moved.financial?.buildings.find((b) => b.id === "circa");
    if (before && after && (before.x !== after.x || before.z !== after.z)) { const i = out.findIndex((b) => b.id === financialKey("circa")); if (i >= 0) out[i] = { ...out[i], area: "Business Operations block (old Benjaire HQ lot)", source: "src/views/map3d/teamResidence.ts" }; }}

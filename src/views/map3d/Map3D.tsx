@@ -106,6 +106,8 @@ import { buildingDisplayName } from "../../modules/names";
 import { catalog as fullCatalog } from "../../catalog";
 import { presentCommunityCafe } from "./cafeSite";
 import { presentTeamResidence } from "./teamResidence";
+import { ISC_KEY, ISC_NAME, iscFootprint, presentInnovationCenter } from "./innovationCenterPlan";
+import { InnovationCenter } from "./InnovationCenter";
 import { CenterCutaways } from "./CenterCutaways";
 import { OPEN_CENTERS } from "./inside";
 import { ENTER_MS, LEAVE_MS, useOffice } from "../office/store";
@@ -255,6 +257,8 @@ export function anchorsOf(scene: Scene3D, layout: Layout) {
   if(scene.stadium)m.set(STADIUM_KEY,{x:scene.stadium.x+scene.stadium.w/2,z:scene.stadium.z+scene.stadium.d/2,y0:TERRACE_H,y1:TERRACE_H+stadiumCrown(),w:scene.stadium.w,d:scene.stadium.d});
   if(scene.businessHq){const f=businessHqFootprints(scene.businessHq),w=f.whole;m.set(BOH_KEY,{x:w.x,z:w.z,y0:TERRACE_H,y1:TERRACE_H+w.y1,w:w.w,d:w.d});m.set(SUPPLIER_HUB_KEY,{x:f.annex.x,z:f.annex.z,y0:TERRACE_H,y1:TERRACE_H+f.annex.y1,w:f.annex.w,d:f.annex.d});}
   if(scene.aiEngineering){for(const b of CAMPUS_BUILDINGS){const f=aiEngFootprint(scene.aiEngineering,b.id);m.set(b.key,{x:f.x,z:f.z,y0:TERRACE_H,y1:TERRACE_H+f.y1,w:f.w,d:f.d});}for(const k of CLEARED_FOR_AIENG)m.set(k,m.get(AIENG_KEY)!);}
+  // Nov 29: Atlas Agent Innovation & Simulation Center's hover and pick box: the pavilion with its plaza.
+  if(scene.innovationCenter){const f=iscFootprint(scene.innovationCenter);m.set(ISC_KEY,{x:f.x,z:f.z,y0:TERRACE_H,y1:TERRACE_H+f.y1,w:f.w,d:f.d});}
   if(scene.dealership){const d=scene.dealership,r=d.showroom;m.set(DEALERSHIP_KEY,{x:d.x+r.cx,z:d.z+r.cz,y0:TERRACE_H,y1:TERRACE_H+r.height+.15,w:r.w+.25,d:r.d+.25});}
   // AI agents work inside their headquarters, so they share its anchor.
   for (const d of layout.districts) {
@@ -276,7 +280,7 @@ const FOLLOW_DIST = 9;
 const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   const { layout, jobs, selKey, selectedDistrict, focus, showAgentLabels, onSelect, tipFor, healthFor, links, linkSel, linkFocus, showLocal } = props;
   // The drawn scene: Business Operations Center added, and the ground under Business District Rail Station's bridge cleared.
-  const scene = useMemo(() => presentCommunityCafe(presentTeamResidence(presentAiEngineering(clearForBusinessStation(presentBusinessHq(buildScene(layout)))))), [layout]);
+  const scene = useMemo(() => presentInnovationCenter(presentCommunityCafe(presentTeamResidence(presentAiEngineering(clearForBusinessStation(presentBusinessHq(buildScene(layout))))))), [layout]);
   // The café's panel (outside the canvas) reads its seats and rooms from the plan drawn here.
   useEffect(() => publishCafePlan(scene.cafe ?? null), [scene]);
   const agentCommutes = useMemo(() => (jobs ? planAgentCommutes(scene, jobs) : undefined), [scene, jobs]);
@@ -534,6 +538,7 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
     if(scene.businessHq){const f=businessHqFootprints(scene.businessHq);plaque({id:BOH_KEY,select:BOH_KEY,name:BOH_NAME,x:scene.businessHq.x,roof:TERRACE_H+f.hq.y1+.1,z:scene.businessHq.z,priority:1.2,mark:PLANNED,title:`${BOH_NAME} · Planned`});
       if(mapLabelVisible("building",near,selKey===SUPPLIER_HUB_KEY,hover===SUPPLIER_HUB_KEY))plaque({id:SUPPLIER_HUB_KEY,select:SUPPLIER_HUB_KEY,name:SUPPLIER_HUB_NAME,x:f.annex.x,roof:TERRACE_H+f.annex.y1+.1,z:f.annex.z,priority:3,mark:PLANNED,title:`${SUPPLIER_HUB_NAME} · Part of ${BOH_NAME}`});}
     if(scene.aiEngineering)for(const b of CAMPUS_BUILDINGS){const f=aiEngFootprint(scene.aiEngineering,b.id),anchor=b.id==='anchor';if(anchor||mapLabelVisible("building",near,selKey===b.key,hover===b.key))plaque({id:b.key,select:b.key,name:b.name,x:f.x,roof:TERRACE_H+f.y1+(anchor?.5:.3),z:f.z,priority:anchor?1.2:3,mark:PLANNED,title:anchor?`${b.name} · Planned`:`${b.name} · Part of ${AIENG_NAME}`});}
+    {const isc=scene.innovationCenter;if(isc){const f=iscFootprint(isc);plaque({id:ISC_KEY,select:ISC_KEY,name:ISC_NAME,x:f.x,roof:TERRACE_H+f.y1+.4,z:isc.z,priority:2,mark:PLANNED,title:`${ISC_NAME} · Planned`});}}
     if(scene.dealership)plaque({id:DEALERSHIP_KEY,select:DEALERSHIP_KEY,name:"Vantor Motors",x:scene.dealership.x+scene.dealership.showroom.cx,roof:TERRACE_H+scene.dealership.showroom.height+.2,z:scene.dealership.z+scene.dealership.showroom.cz,priority:2,mark:PLANNED,title:"Vantor Motors · Planned visual district"});
     if(scene.agency)plaque({id:AGENCY_KEY,select:AGENCY_KEY,name:AGENCY_NAME,x:scene.agency.cx,roof:TERRACE_H+AGENCY.eastHigh+.25,z:scene.agency.cz,priority:1.2,mark:PLANNED,title:`${AGENCY_NAME} · Planned`});
     if(scene.mall)plaque({id:MALL_KEY,select:MALL_KEY,name:"Atlas Marketplace",x:scene.mall.cx,roof:TERRACE_H+MALL.levels*MALL.floor+.4,z:scene.mall.cz,priority:1.2,mark:PLANNED,title:"Atlas Marketplace · Planned"});
@@ -1536,6 +1541,7 @@ function World({
       {/* Inside on (Nov 28): the two Centers give way to their own interiors at map scale (CenterCutaways); the tunnel x-ray stays. */}
       {detailsReady && !(inside && OPEN_CENTERS) && <BusinessHq plan={scene.businessHq} night={lightMode==="night"} pick={kioskPick}/>}
       {detailsReady && !(inside && OPEN_CENTERS) && <BohWaterfront plan={scene.businessHq} g={g} m={m} night={lightMode==="night"} pick={kioskPick}/>}
+      {detailsReady && <InnovationCenter plan={scene.innovationCenter} g={g} m={m} night={lightMode==="night"} pick={kioskPick}/>}
       {detailsReady && <AiEngineeringCenter plan={scene.aiEngineering} g={g} m={m} night={lightMode==="night"} inside={!!inside} hidden={!!inside && OPEN_CENTERS} pick={kioskPick}/>}
       {detailsReady && OPEN_CENTERS && <CenterCutaways on={!!inside} boh={scene.businessHq} ai={scene.aiEngineering} station={businessStop} agency={scene.agency} mall={scene.mall} galleria={scene.galleria} stadium={scene.stadium} financial={scene.financial} agents={fullCatalog.agents} base={TERRACE_H} nearDist={insideCaps.nearDist} g={g} m={m} night={lightMode==="night"} pick={kioskPick}/>}
       {detailsReady && <Dealership night={lightMode==="night"} traffic={traffic} reduced={reduced} plan={scene.dealership} g={g} m={m} pick={kioskPick.of([DEALERSHIP_KEY])}/>}

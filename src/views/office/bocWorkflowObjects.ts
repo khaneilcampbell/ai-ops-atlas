@@ -15,7 +15,7 @@ import { FAILED } from "../../n8n/types";
  * unconfigured with what it lacks; it is never offered as runnable. Run status comes only from the verified n8n summary.
  */
 
-export type BocObjectKind = "workstation" | "boardroom" | "wallboard";
+export type BocObjectKind = "workstation" | "boardroom" | "wallboard" | "console" | "library" | "document";
 export type Risk = "low" | "medium" | "high";
 
 export interface BocMission { goal: string; steps: readonly string[]; outputs: readonly string[]; checkpoints: readonly string[] }
@@ -73,6 +73,9 @@ export const BOC_WORKFLOW_OBJECTS: readonly BocObjectConfig[] = [
   },
 ];
 
+/** Objects that only read status and never start anything: the wallboard, and the integration console's status view. */
+export const READ_ONLY: ReadonlySet<BocObjectKind> = new Set(["wallboard", "console"]);
+
 export type Launch =
   | { state: "runnable"; workflow: StartableWorkflow }
   | { state: "unavailable"; reason: string }
@@ -119,7 +122,7 @@ export function resolveWorkflow(id: string, owner: string | null, snapshot: N8nS
 export function resolveObject(o: BocObjectConfig, agents: readonly Pick<Agent, "id" | "name" | "links">[], snapshot: N8nSnapshot | null, path: StartPath): ResolvedWorkflow[] {
   return objectWorkflowIds(o, agents).map((id) => {
     const owner = agents.find((a) => n8nWorkflowIds(a).includes(id))?.name ?? null;
-    return resolveWorkflow(id, owner, snapshot, path, o.kind === "wallboard");
+    return resolveWorkflow(id, owner, snapshot, path, READ_ONLY.has(o.kind));
   });
 }
 
@@ -135,7 +138,7 @@ export function validateObjects(objects: readonly BocObjectConfig[], agents: rea
   for (const o of objects) {
     if (seen.has(o.id)) errors.push(`${o.id}: duplicate id`); seen.add(o.id);
     if (!Number.isInteger(o.level) || o.level < 0 || o.level >= levels) errors.push(`${o.id}: level ${o.level} is not a floor`);
-    if (o.kind === "workstation" && o.agents.length !== 1) errors.push(`${o.id}: a workstation belongs to exactly one agent`);
+    if (o.kind === "workstation" && o.agents.length > 1) errors.push(`${o.id}: a workstation belongs to at most one agent`);
     if (o.kind !== "workstation" && !o.at) errors.push(`${o.id}: needs a position`);
     for (const a of o.agents) if (!agents.some((x) => x.id === a)) errors.push(`${o.id}: unknown agent ${a}`);
     if (o.workflows !== "agent-links") for (const w of o.workflows) if (!known.has(w)) errors.push(`${o.id}: workflow ${w} is not linked to any agent or allow-listed`);

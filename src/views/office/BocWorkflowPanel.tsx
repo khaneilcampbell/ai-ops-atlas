@@ -5,8 +5,8 @@ import { startN8n, startStatus } from "../../n8n/startClient";
 import { useN8nRuns } from "../../n8n/runs";
 import { failedRuns, resolveObject, runStateFrom, type BocObjectConfig, type ResolvedWorkflow, type RunState, type StartPath } from "./bocWorkflowObjects";
 
-const KIND_LABEL = { workstation: "Agent workstation", boardroom: "Boardroom table", wallboard: "Operations wallboard" } as const;
-const floorName = (level: number) => (level === 0 ? "Lobby" : level === 5 ? "Roof" : `Floor ${level}`);
+const KIND_LABEL = { workstation: "Agent workstation", boardroom: "Boardroom table", wallboard: "Operations wallboard", console: "Integration console", library: "Research library", document: "Document studio" } as const;
+const floorName = (level: number, names?: readonly string[]) => names?.[level] ?? (level === 0 ? "Lobby" : level === 5 ? "Roof" : `Floor ${level}`);
 const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString() : "unknown time");
 
 /** Whether the secure start path is set up (the site has its signing secret), asked once per panel. */
@@ -27,7 +27,7 @@ function useStartPath(): StartPath {
  * runnable (allow-listed, published in n8n, start path verified); every start shows its effects and asks first, and
  * the outcome shown is the site's own answer: the real execution id, or why it was refused or is unknown.
  */
-export function BocWorkflowPanel({ object, level, agents, onClose, others = [], onPick }: { object: BocObjectConfig; level: number; agents: readonly Agent[]; onClose: () => void; others?: readonly BocObjectConfig[]; onPick?: (id: string) => void }) {
+export function BocWorkflowPanel({ object, level, agents, onClose, others = [], onPick, floorNames }: { object: BocObjectConfig; level: number; agents: readonly Agent[]; onClose: () => void; others?: readonly BocObjectConfig[]; onPick?: (id: string) => void; floorNames?: readonly string[] }) {
   const n8n = useN8nRuns(), path = useStartPath();
   const snapshot = n8n.state === "ready" ? n8n.value : null;
   const workflows = useMemo(() => resolveObject(object, agents, snapshot, path), [object, agents, snapshot, path]);
@@ -40,11 +40,11 @@ export function BocWorkflowPanel({ object, level, agents, onClose, others = [], 
   const pick = workflows.find((w) => w.id === chosen);
   return <aside className="mall-workspace-panel selectable boc-workflow-panel" role="dialog" aria-modal="false" aria-labelledby={heading}>
     <button ref={closeRef} className="ghost" onClick={onClose} aria-label="Close workflow panel">Close</button>
-    <p className="small">{KIND_LABEL[object.kind]} · {floorName(level)}</p>
+    <p className="small">{KIND_LABEL[object.kind]} · {floorName(level, floorNames)}</p>
     <h2 id={heading}>{object.name}</h2>
     <p>{object.purpose}</p>
     <dl className="small">
-      <dt>{object.kind === "workstation" ? "Assigned agent" : "Participating agents"}</dt><dd>{people.join(", ")}</dd>
+      <dt>{object.kind === "workstation" ? "Assigned agent" : "Participating agents"}</dt><dd>{people.length ? people.join(", ") : "No agent assigned yet"}</dd>
       <dt>Risk</dt><dd>{object.risk}</dd>
       <dt>Approval</dt><dd>{object.approval}</dd>
       <dt>External effects</dt><dd>{object.effects}</dd>
@@ -60,6 +60,7 @@ export function BocWorkflowPanel({ object, level, agents, onClose, others = [], 
       {workflows.length === 0 && <p className="small"><strong>Unconfigured.</strong> No n8n workflow is linked to this object yet{object.kind === "boardroom" ? ": the mission workflow hasn't been built in n8n" : ""}. Nothing can run from here.</p>}
       <ul className="boc-workflow-list">{workflows.map((w) => <li key={w.id}><WorkflowRow w={w} chosen={chosen === w.id} onChoose={() => setChosen(chosen === w.id ? null : w.id)} /></li>)}</ul>
       {object.kind === "wallboard" && <FailedRuns workflows={workflows} snapshot={snapshot} />}
+      {object.kind === "console" && <p className="small">Secure start path: {path.configured === true ? "set up (the site holds its signing secret)" : (path.reason ?? "not verified").replace(/\.$/, "")}. n8n run summary: {snapshot?.state === "ok" ? "connected, verified" : "unavailable here"}.</p>}
     </section>
     {pick?.launch.state === "runnable" && <RunForm key={pick.id} object={object} workflow={pick.launch.workflow} />}
     {others.length > 0 && <nav aria-label="Other workflow objects"><div className="section-title">Other workflow objects</div>{others.map((o) => <button key={o.id} onClick={() => onPick?.(o.id)}>{o.name}</button>)}</nav>}

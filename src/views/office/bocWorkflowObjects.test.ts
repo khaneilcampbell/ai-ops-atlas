@@ -22,7 +22,7 @@ describe("Business Operations Center workflow objects: config (Nov 29)", () => {
       { id: "x", kind: "boardroom", name: "y", level: 1, purpose: "", agents: [], workflows: [], risk: "low", approval: "", effects: "" },
     ];
     const e = validateObjects(bad, agents).join("\n");
-    for (const m of ["duplicate id", "is not a floor", "exactly one agent", "unknown agent nobody", "not linked to any agent or allow-listed", "needs a mission", "needs a position"]) expect(e).toContain(m);
+    for (const m of ["duplicate id", "is not a floor", "at most one agent", "unknown agent nobody", "not linked to any agent or allow-listed", "needs a mission", "needs a position"]) expect(e).toContain(m);
   });
   it("maps a workstation to its team's catalog-linked n8n workflows and stands it at the agent's seat", () => {
     const desk = OBJECTS.find((o) => o.kind === "workstation")!, agent = agents.find((a) => a.id === desk.agents[0])!;

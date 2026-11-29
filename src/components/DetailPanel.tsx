@@ -6,6 +6,9 @@ import { BuildingInside } from "./BuildingInside";
 import { BOH_OFFICE_ID } from "../views/office/businessHqInteriorPlan";
 import { STATION_OFFICE_ID } from "../views/office/stationInteriorPlan";
 import { BUSINESS_STATION_KEY, BUSINESS_STATION_NAME } from "../views/map3d/businessStationPlan";
+import { ISC_ID, ISC_KEY, ISC_NAME, ISC_OFFICE_ID } from "../views/map3d/innovationCenterPlan";
+import { ISC_LEVEL_NAMES } from "../views/office/innovationInteriorPlan";
+import { ISC_WORKFLOW_OBJECTS } from "../views/office/workflowObjectRegistry";
 import { AIENG_ID, AIENG_KEY, AIENG_LEVELS, AIENG_NAME, AIENG_OFFICE_ID } from "../views/map3d/aiEngineeringPlan";
 import { AutomationPlazaPanel } from "./AutomationPlazaPanel";
 import { CommunityCafePanel } from "./CommunityCafePanel";
@@ -197,6 +200,10 @@ function ServiceDetail({id}:{id:string}) {
   if(id === BOH_ID) return <BusinessHqDetail/>;
   if(id === SUPPLIER_HUB_ID) return <SupplierHubDetail/>;
   if(id === AIENG_ID) return <AiEngineeringDetail/>;
+  if(id === ISC_ID) return <><Head eyebrow="Agent innovation · Beside AI Engineering Center" title={ISC_NAME} building={ISC_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={ISC_OFFICE_ID}/></Head>
+    <div className="panel-body selectable"><p>A three-level courtyard pavilion on the waterfront parcel the Team Residence Towers left: West, North and East wings and a south front round a landscaped Central Courtyard, in pale stone with sage and forest-green glass, planted terraces and green roofs, and an enclosed skybridge on Level 2 to AI Engineering Center.</p>
+      <section><div className="section-title">Floors</div><ul>{ISC_LEVEL_NAMES.map(n=><li key={n}>{n}</li>)}</ul></section>
+      <dl className="kv"><dt>Selectable workflow objects</dt><dd>{ISC_WORKFLOW_OBJECTS.length}, all unconfigured: no n8n workflow is linked or allow-listed for them yet</dd><dt>Assigned agents</dt><dd>None yet</dd><dt>Repository / workflow</dt><dd>Not documented</dd></dl></div></>;
   if(id === GALLERIA_ID) return <>
     <Head eyebrow={`Shopping mall · Behind ${marketplaceName()}`} title={GALLERIA_NAME} building={GALLERIA_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={GALLERIA_ID}/></Head>
     <div className="panel-body selectable"><p>A three-storey shopping mall over a basement car park. Two curved wings meet at a V-shaped entrance with a fountain forecourt, and a rounded supermarket fills the far side. The floors step in and out under wavy white fins, with rope lights and planted terraces, round a central atrium with a steel funnel column under a polycarbonate canopy.</p>

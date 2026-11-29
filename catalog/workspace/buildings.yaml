@@ -86,6 +86,10 @@ buildings:
   "service:supplier-hub":
     display_name: Vendor & Supplier Hub
     organization: Benjaire
+  # Nov 29 (Khaneil's blueprint): the courtyard pavilion on the waterfront parcel the Team Residence Towers left.
+  "service:innovation-simulation-center":
+    display_name: Atlas Agent Innovation & Simulation Center
+    organization: Atlas
   "service:atlas-galleria":
     display_name: Atlas Library
     organization: Atlas
