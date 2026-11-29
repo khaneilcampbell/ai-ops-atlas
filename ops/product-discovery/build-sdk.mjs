@@ -27,14 +27,14 @@ const site = E.validateSiteUrl(input.site);
 if (!site.ok) throw new Error(site.error);
 return [{ json: { site: site.url, constraints: E.normalizeConstraints(input.constraints), startedAt: new Date().toISOString(), robotsUrl: site.url + '/robots.txt', sitemapUrl: site.url + '/sitemap.xml' } }];`),
     'Plan pages': withPlanning(`const start = $('Start discovery').first().json;
-const res = (name) => { try { const j = $(name).first().json; return { statusCode: j.statusCode, body: j.body }; } catch (e) { return null; } };
+const res = (name) => { try { const j = $(name).first().json; return { statusCode: j.statusCode, body: j.data !== undefined ? j.data : j.body }; } catch (e) { return null; } };
 const plan = E.planPages(start.site, E.parseRobots(res('Read robots.txt')), E.parseSitemap(res('Read sitemap')));
 return plan.pages.map((p) => ({ json: { url: p.url } }));`),
     'Analyze and brief': withEngine(`const start = $('Start discovery').first().json;
-const res = (name) => { try { const j = $(name).first().json; return { statusCode: j.statusCode, body: j.body }; } catch (e) { return null; } };
+const res = (name) => { try { const j = $(name).first().json; return { statusCode: j.statusCode, body: j.data !== undefined ? j.data : j.body }; } catch (e) { return null; } };
 let planned = [];
 try { planned = $('Plan pages').all().map((i) => i.json.url); } catch (e) { planned = []; }
-const pages = $input.all().map((item, i) => ({ url: planned[i], res: { statusCode: item.json.statusCode, body: item.json.body }, retrievedAt: new Date().toISOString() })).filter((p) => p.url);
+const pages = $input.all().map((item, i) => ({ url: planned[i], res: { statusCode: item.json.statusCode, body: item.json.data !== undefined ? item.json.data : item.json.body }, retrievedAt: new Date().toISOString() })).filter((p) => p.url);
 const result = E.runDiscovery({ site: start.site, constraints: start.constraints, runId: 'n8n-' + $execution.id, mode: 'manual', nowMs: Date.parse(start.startedAt), robots: res('Read robots.txt'), sitemap: res('Read sitemap'), pages, research: [] });
 const meta = { execution: String($execution.id), nowMs: Date.now(), runUrl: ${JSON.stringify('https://khancam15.app.n8n.cloud')} + '/workflow/' + $workflow.id + '/executions/' + $execution.id };
 return E.libraryBodies(result, meta).map((x) => ({ json: x }));`),
@@ -59,7 +59,7 @@ const robots = ${get('Read robots.txt', '{{ $json.robotsUrl }}', 'executeOnce: t
 const sitemap = ${get('Read sitemap', "{{ $('Start discovery').first().json.sitemapUrl }}", 'executeOnce: true, ')};
 const plan = node({ type: "n8n-nodes-base.code", version: 2, config: { name: "Plan pages", executeOnce: true, alwaysOutputData: false, parameters: { jsCode: ${js('Plan pages')} } } });
 const pages = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Read page", onError: "continueRegularOutput", parameters: { method: "GET", url: expr("{{ $json.url }}"), sendHeaders: true, headerParameters: { parameters: [{ name: "user-agent", value: "AtlasProductDiscovery/1.0 (+https://benjaire.com; read-only)" }] }, options: { batching: { batch: { batchSize: 1, batchInterval: 1000 } }, response: { response: { fullResponse: true, neverError: true, responseFormat: "text" } }, timeout: 15000, redirect: { redirect: { followRedirects: false } } } } } });
-const analyze = node({ type: "n8n-nodes-base.code", version: 2, config: { name: "Analyze and brief", executeOnce: true, parameters: { jsCode: ${js('Analyze and brief')} } } });
+const analyze = node({ type: "n8n-nodes-base.code", version: 2, config: { name: "Analyze and brief", parameters: { jsCode: ${js('Analyze and brief')} } } });
 const toLibrary = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Send to Output Library", retryOnFail: true, maxTries: 3, waitBetweenTries: 5000, onError: "continueRegularOutput", parameters: { method: "POST", url: "${ATLAS}/api/hooks/outputs", authentication: "genericCredentialType", genericAuthType: "httpBearerAuth", sendBody: true, specifyBody: "json", jsonBody: expr("{{ JSON.stringify($json.body) }}"), options: { batching: { batch: { batchSize: 1, batchInterval: 500 } }, response: { response: { fullResponse: true, neverError: true } }, timeout: 60000 } }, credentials: { httpBearerAuth: { id: "Hs3VBO57UfcebZux", name: "Atlas reports" } } } });
 
 export default workflow("benjaire-product-discovery", "Benjaire · Product Discovery")

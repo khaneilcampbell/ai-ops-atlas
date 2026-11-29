@@ -22,7 +22,7 @@ const outputs = bodies.map(({ file, body }) => {
   const a = body.artifacts[0];
   return { id: `out_${file}`, outputKey: a.outputKey, versions: 1, updatedAt: at, latest: { version: 1, title: a.title, format: "report", mime: a.mime, size: a.text.length, summary: null, agent: OWNER, task: "product-discovery", workflow: "benjaire-product-discovery", execution: `n8n-sample-${file}`, runUrl: null, project: "benjaire-com", building: null, via: "n8n", sourceUrl: null, checksum: null, storage: "saved", storageError: null, storageAttempts: 1, verifiedAt: at, approval: a.requiresApproval ? "awaiting" : "not_required", producedAt: at, createdAt: at, sample: false } };
 });
-const N8N = { state: "ok", instance: "https://khancam15.app.n8n.cloud", fetchedAt: "2026-11-29T15:59:00Z", window: 50, workflows: [] };
+const N8N = { state: "ok", instance: "https://khancam15.app.n8n.cloud", fetchedAt: "2026-11-29T15:59:00Z", window: 50, workflows: [{ id: "Zkzfy1DfHeExIJ97", name: "Benjaire · Product Discovery", active: false, runs: [], failures24h: 0 }] };
 
 async function open(page: Page, width: number, withRun: boolean) {
   await page.setViewportSize({ width, height: width > 600 ? 1000 : 844 });
@@ -61,7 +61,7 @@ for (const [label, width] of [["desktop", 1512], ["phone", 390]] as const) {
     await page.locator(".cc-mission-tabs button", { hasText: "Product Discovery" }).click();
     await settle(page, 2);
     const pd = page.locator(".pd");
-    await expect(pd.locator(".cc-pill").first()).toHaveText("Not built in n8n");
+    await expect(pd.locator(".cc-pill").first()).toHaveText("Draft · no run yet");
     await expect(pd.locator(".cc-member")).toHaveCount(1);
     await expect(pd.locator(".cc-member")).toContainText("Benjaire Product Discovery Agent");
     await expect(pd.locator(".pd-step")).toHaveCount(7);

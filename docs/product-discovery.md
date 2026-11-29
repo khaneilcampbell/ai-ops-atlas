@@ -34,12 +34,16 @@ Tests: `ops/product-discovery/*.test.mjs`, `src/commandCenter/discovery.test.ts`
 
 ## Set it up in n8n (Khaneil)
 
-The workflow is prepared, not imported. Nothing runs until these steps are done.
+Imported 2026-11-29 as the unpublished draft **Benjaire · Product Discovery**
+([workflow Zkzfy1DfHeExIJ97](https://khancam15.app.n8n.cloud/workflow/Zkzfy1DfHeExIJ97)), manual trigger
+only. Hand run 1131 read 6 of 6 public pages and filed the three Output Library files (202, verified).
+To change it later, edit the engine, then repeat these steps:
 
 1. Regenerate if the engine changed: `node ops/product-discovery/build-sdk.mjs`.
 2. Import `ops/n8n/benjaire-product-discovery.sdk.js` into n8n as a new workflow (Claude can do this
-   with the n8n tools on request: `validate_workflow`, then `create_workflow_from_code`). Leave it
-   **unpublished**; it has only a manual trigger.
+   with the n8n tools on request: `validate_workflow`, then `create_workflow_from_code`, or
+   `update_workflow` on the existing draft). Leave it **unpublished**; it has only a manual trigger.
+   Compare each Code node with `n8nCode()` after the import; they must match exactly.
 3. It uses the existing **Atlas reports** credential (add-only Output Library key). No other credential.
 4. Put the new workflow id in `DISCOVERY.n8nWorkflowId` (`src/commandCenter/discovery.ts`), and in the
    Benjaire Product Lab catalog entry add a link labelled `n8n workflow: Benjaire · Product Discovery`.
@@ -54,7 +58,11 @@ claim or supported idea are dropped and never cited.
 
 ## Remaining work
 
-- Import the n8n workflow and do the first hand run (above).
+- n8n quirks the tests now mirror: the Code sandbox has no `URL` (the engine uses its own `parseUrl`),
+  and the HTTP Request node returns page text in `data`, not `body`.
+- The do-not-duplicate list also picks up a few non-feature headings from the Flow page (for example
+  "n8n" and "Anthropic API key" under what you need). They don't change duplicate detection, which uses
+  capabilities only.
 - No research source is configured, so every brief is low confidence by design.
 - Ideas come from a fixed list in the engine (`CANDIDATES`); new ideas are added there with tests.
 - The Task Center keeps the review task in this browser (local storage), like every Task Center task.

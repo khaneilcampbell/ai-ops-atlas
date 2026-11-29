@@ -23,8 +23,8 @@ export const DISCOVERY = {
   /** The one agent role. It is staffed by the existing Benjaire Product Lab identity; no new agent. */
   agent: { role: "Benjaire Product Discovery Agent", agentId: OWNER },
   site: "https://benjaire.com",
-  /** Unpublished n8n draft "Benjaire · Product Discovery" (ops/n8n/benjaire-product-discovery.sdk.js). Null until it exists in n8n. */
-  n8nWorkflowId: null as string | null,
+  /** Unpublished n8n draft "Benjaire · Product Discovery", imported from ops/n8n/benjaire-product-discovery.sdk.js on 2026-11-29. */
+  n8nWorkflowId: "Zkzfy1DfHeExIJ97" as string | null,
   trigger: "By hand only",
 } as const;
 

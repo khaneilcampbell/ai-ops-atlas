@@ -354,10 +354,12 @@ agents:
     last_run: 2026-11-11T07:11:23Z
     history:
       - at: 2026-11-29
-        event: Staffs the Benjaire Product Discovery Agent role in the Atlas Command Center's Benjaire Product Discovery mission (a draft brief from the public site for Khaneil's review). Its n8n workflow is prepared in the repository, not imported into n8n and not run yet
+        event: Staffs the Benjaire Product Discovery Agent role in the Atlas Command Center's Benjaire Product Discovery mission (a draft brief from the public site for Khaneil's review). Its n8n workflow Benjaire · Product Discovery was imported as an unpublished draft (by hand only); hand run 1131 read 6 of 6 public pages and filed the brief, source log and run record (202, verified), awaiting Khaneil's review
     links:
       - label: Benjaire Product Discovery mission (runbook)
         url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/product-discovery.md
+      - label: 'n8n workflow: Benjaire · Product Discovery (draft, run by hand only)'
+        url: https://khancam15.app.n8n.cloud/workflow/Zkzfy1DfHeExIJ97
       # The agent's read_shop_sales and propose_shop_product tools run this workflow (agent config read
       # 2026-11-18). It is a draft in n8n because only the agent calls it; it has no trigger of its own.
       - label: 'n8n workflow: Commerce · Product Lab hand-off (draft, the agent''s shop tools)'

@@ -24,17 +24,32 @@ const STEPS = ['start', 'inventory', 'positioning', 'research', 'score', 'brief'
 
 // ---------------------------------------------------------------- 1. Start discovery
 
+/**
+ * A small absolute-address reader. n8n's Code sandbox has no WHATWG URL, so the engine never uses it.
+ * Throws on anything that is not scheme://host[:port]/path. A path starting with "/" is read against base.
+ */
+function parseUrl(raw, base) {
+  let s = String(raw == null ? '' : raw).trim();
+  if (base && s.startsWith('/') && !s.startsWith('//')) s = String(base).replace(/\/+$/, '') + s;
+  const m = s.match(/^([a-z][a-z0-9+.-]*):\/\/(?:([^@\/?#]*)@)?([^:\/?#]*)(?::([^\/?#]*))?([^?#]*)/i);
+  if (!m || !/^[a-z0-9.-]+$/i.test(m[3]) || /\s/.test(s)) throw new Error('Not a web address');
+  const protocol = m[1].toLowerCase() + ':';
+  const hostname = m[3].toLowerCase();
+  const port = m[4] || '';
+  return { protocol, hostname, port, credentials: m[2] !== undefined, pathname: m[5] || '/', origin: protocol + '//' + hostname + (port ? ':' + port : '') };
+}
+
 /** The site to study: https on benjaire.com only, no credentials or ports. Returns its origin. */
 function validateSiteUrl(input) {
   const raw = input == null || String(input).trim() === '' ? DEFAULT_SITE : String(input).trim();
   let u;
   try {
-    u = new URL(raw);
+    u = parseUrl(raw);
   } catch (e) {
     return { ok: false, error: 'Not a web address: ' + raw.slice(0, 80) };
   }
   if (u.protocol !== 'https:') return { ok: false, error: 'Only https addresses are read.' };
-  if (u.username || u.password) return { ok: false, error: 'Addresses with a user name or password are refused.' };
+  if (u.credentials) return { ok: false, error: 'Addresses with a user name or password are refused.' };
   if (u.port) return { ok: false, error: 'Addresses with a port are refused.' };
   const host = u.hostname.toLowerCase();
   if (!ALLOWED_HOSTS.has(host)) return { ok: false, error: 'Only benjaire.com is in scope, not ' + host + '.' };
@@ -158,7 +173,7 @@ function planPages(site, robots, sitemap) {
   for (const raw of list) {
     let u;
     try {
-      u = new URL(raw, origin.url);
+      u = parseUrl(raw, origin.url);
     } catch (e) {
       skipped.push({ url: String(raw).slice(0, 200), reason: 'Not a web address' });
       continue;
@@ -257,7 +272,7 @@ function mapPositioning(pages, sources) {
   const read = pages.filter((p) => p.ok);
   const src = (p) => sources.find((s) => s.url === p.url);
   const cite = (p, text) => ({ text, sourceId: src(p).id });
-  const home = read.find((p) => new URL(p.url).pathname === '/') || read[0];
+  const home = read.find((p) => parseUrl(p.url).pathname === '/') || read[0];
   const all = (fn) => read.flatMap((p) => fn(p).map((t) => cite(p, t)));
   const uniq = (items, n) => items.filter((x, i) => items.findIndex((y) => y.text === x.text) === i).slice(0, n);
   const pillarText = read.flatMap((p) => p.sentences.map((t) => ({ p, m: t.match(/business pillars?,?\s+([A-Z][\w ]+?)\s+and\s+([A-Z][\w ]+?)[,.]/) })).filter((x) => x.m));
@@ -307,7 +322,7 @@ function acceptResearch(list) {
   for (const r of Array.isArray(list) ? list : []) {
     let ok = !!(r && typeof r.title === 'string' && r.title.trim() && typeof r.claim === 'string' && r.claim.trim() && Array.isArray(r.supports));
     try {
-      ok = ok && new URL(r.url).protocol === 'https:';
+      ok = ok && parseUrl(r.url).protocol === 'https:';
     } catch (e) {
       ok = false;
     }

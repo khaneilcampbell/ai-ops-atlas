@@ -7,7 +7,8 @@ const require = createRequire(import.meta.url);
 const { answers } = require("./fixtures/site.cjs");
 
 // Runs the workflow's Code nodes in order with a stand-in for n8n's `$()` lookups and the HTTP
-// nodes' answers from the fixture. Nothing leaves the process.
+// nodes' answers from the fixture. Nothing leaves the process. URL is hidden because n8n's Code sandbox
+// has no WHATWG URL (the first real run failed on it).
 function runNodes(input = {}, over = {}) {
   const code = n8nCode();
   const a = answers(over);
@@ -18,14 +19,16 @@ function runNodes(input = {}, over = {}) {
   };
   const run = (name, items) => {
     const $input = { first: () => ({ json: items[0] }), all: () => items.map((json) => ({ json })) };
-    out[name] = new Function("$", "$input", "$execution", "$workflow", code[name])($, $input, { id: "900" }, { id: "SELF" }).map((i) => i.json);
+    out[name] = new Function("$", "$input", "$execution", "$workflow", "URL", code[name])($, $input, { id: "900" }, { id: "SELF" }, undefined).map((i) => i.json);
     return out[name];
   };
+  // n8n's HTTP Request node (full response, text format) puts the text in `data`, not `body`.
+  const http = (r) => ({ statusCode: r?.statusCode, data: r?.body, headers: {} });
   const start = run("Start discovery", out["Run by hand"]);
-  out["Read robots.txt"] = [a.robots];
-  out["Read sitemap"] = [a.sitemap];
+  out["Read robots.txt"] = [http(a.robots)];
+  out["Read sitemap"] = [http(a.sitemap)];
   const plan = run("Plan pages", out["Read sitemap"]);
-  out["Read page"] = plan.map((p) => a.pages.find((x) => x.url === p.url)?.res ?? { statusCode: 404, body: "" });
+  out["Read page"] = plan.map((p) => http(a.pages.find((x) => x.url === p.url)?.res ?? { statusCode: 404, body: "" }));
   return { start, plan, files: run("Analyze and brief", out["Read page"]) };
 }
 
@@ -54,5 +57,12 @@ describe("n8n workflow Benjaire · Product Discovery", () => {
     expect(sdk).not.toMatch(/scheduleTrigger|anthropic|openai|webhook/i);
     expect([...sdk.matchAll(/credentials: \{ (\w+): \{ id: "(\w+)"/g)].map((m) => m[2])).toEqual(["Hs3VBO57UfcebZux"]);
     expect([...sdk.matchAll(/method: "(\w+)"/g)].map((m) => m[1])).toEqual(["GET", "GET", "GET", "POST"]);
+  });
+
+  it("lets the analysis node see every page it read", () => {
+    // executeOnce hands a node only its first input item, which would drop every page after the home page.
+    const sdk = readFileSync(new URL("../n8n/benjaire-product-discovery.sdk.js", import.meta.url), "utf8");
+    expect(sdk).toMatch(/name: "Analyze and brief", parameters:/);
+    expect(sdk).not.toMatch(/name: "Read page"[^}]*executeOnce/);
   });
 });
