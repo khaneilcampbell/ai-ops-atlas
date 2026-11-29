@@ -206,7 +206,7 @@ function ServiceDetail({id}:{id:string}) {
       <dl className="kv"><dt>Selectable workflow objects</dt><dd>{ISC_WORKFLOW_OBJECTS.length}, all unconfigured: no n8n workflow is linked or allow-listed for them yet</dd><dt>Assigned agents</dt><dd>None yet</dd><dt>Repository / workflow</dt><dd>Not documented</dd></dl></div></>;
   if(id === GALLERIA_ID) return <>
     <Head eyebrow={`Shopping mall · Behind ${marketplaceName()}`} title={GALLERIA_NAME} building={GALLERIA_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={GALLERIA_ID}/></Head>
-    <div className="panel-body selectable"><p>A three-storey shopping mall over a basement car park. Two curved wings meet at a V-shaped entrance with a fountain forecourt, and a rounded supermarket fills the far side. The floors step in and out under wavy white fins, with rope lights and planted terraces, round a central atrium with a steel funnel column under a polycarbonate canopy.</p>
+    <div className="panel-body selectable"><ModuleSection/><p>A three-storey shopping mall over a basement car park. Two curved wings meet at a V-shaped entrance with a fountain forecourt, and a rounded supermarket fills the far side. The floors step in and out under wavy white fins, with rope lights and planted terraces, round a central atrium with a steel funnel column under a polycarbonate canopy.</p>
       <section><div className="section-title">Floors</div><ul>{GALLERIA_FLOORS.map(f=><li key={f.floor}><strong>{f.label}</strong> · {f.summary}</li>)}</ul></section>
       <dl className="kv"><dt>Shops</dt><dd>Labelled by what they sell. None are open, selling or connected to payments.</dd><dt>Assigned workers</dt><dd>None</dd><dt>Model usage</dt><dd>None</dd><dt>Repository / workflow</dt><dd>Not connected</dd></dl>
     </div>
@@ -282,7 +282,9 @@ export function HousedBuildings({ host }: { host: string }) {
   if (!housed.length) return null;
   // A grouped building whose module is the one this building already houses adds nothing new.
   const own = buildingModule(host, catalog);
-  const withModule = housed.filter(key => { const mod = buildingModule(key, catalog); return mod && mod !== own; });
+  // Several grouped buildings can share one module (three finance towers); show that module once.
+  const seen = new Set<string>();
+  const withModule = housed.filter(key => { const mod = buildingModule(key, catalog); if (!mod || mod === own || seen.has(mod)) return false; seen.add(mod); return true; });
   return <>
     {withModule.map(key => <ModuleSection key={key} of={selectionOf(key)} from={buildingName(key, catalog)}/>)}
     <section><div className="section-title">Filler buildings grouped here</div><ul className="link-list">{housed.map(key => { const mod = buildingModule(key, catalog); return <li key={key}><button className="text-btn" onClick={() => select(selectionOf(key))}>{buildingName(key, catalog)} →</button><span className="muted small">{!mod ? "Filler building · No module" : mod === own ? `Filler building · Its ${mod} module is this building's` : `Filler building · Its ${mod} module is shown here`}</span></li>; })}</ul></section>

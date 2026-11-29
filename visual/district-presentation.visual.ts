@@ -12,8 +12,9 @@ test('the Map view menu keeps the camera and district names; labels and controls
   return {meshes,camera:s.camera.matrixWorld.elements};
  });
  await expect(page.locator('.map-view-context')).toHaveCount(0);
- // Financial tower names follow the same overview rule as project towers.
- for(const name of ['Governance & Compliance Center','Budget & Forecasting Center','Financial Operations Tower','Investment Operations Center','Atlas Command Center'])await expect(page.locator('.m3-plaque',{hasText:name}).first()).toHaveCount(1);
+ // Core building names show in the overview (the finance towers have no nameplates since Nov 24; the
+ // Business Operations Center names them in its panel).
+ for(const name of ['Business Operations Center','Security & Infrastructure Center','Product & Growth Studio','Atlas Command Center'])await expect(page.locator('.m3-plaque',{hasText:name}).first()).toHaveCount(1);
  const baseline=await scene();mkdirSync('artifacts/district-presentation',{recursive:true});
  // Grouping and the infrastructure view are one "Map view" menu now; there is no separate grouping menu.
  await expect(page.getByRole('combobox',{name:'Group projects',exact:true})).toHaveCount(0);
@@ -30,6 +31,6 @@ test('the Map view menu keeps the camera and district names; labels and controls
  }
  await page.getByRole('combobox',{name:'Map view',exact:true}).selectOption('automations');await settle(page,1);
  await expect(page.locator('.map-view-context')).toHaveCount(0);
- await selectBuilding(page,'Financial District');await selectBuilding(page,'Governance & Compliance Center');
+ await selectBuilding(page,'Business Operations Center');await page.getByRole('button',{name:'Governance & Compliance Center →',exact:true}).click();await settle(page,2);
  await expect(page.getByLabel('Inspector',{exact:true})).toContainText('Governance & Compliance Center');
 });
