@@ -35,7 +35,7 @@ test("map, building selected", async ({ page }) => {
 
 test("office", async ({ page }) => {
   await openAtlas(page);
-  await selectBuilding(page, "Atlas Command Center");
+  await selectBuilding(page, "Agent Operations Center");
   await page.getByRole("button", { name: "Enter building" }).click();
   await settle(page, 4);
   await waitForOffice(page);
