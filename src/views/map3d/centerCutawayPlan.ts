@@ -7,6 +7,8 @@ import type { Agent } from "../../catalog/types";
 import { MALL, MALL_KEY, mallFloor, type MallPlan } from "./mallPlan";
 import { MALL_CIRCULATION, MALL_IN, mallUnits, type UnitKind } from "../office/mallInteriorPlan";
 import type { Pt } from "./roads";
+import { GALLERIA, GALLERIA_ATRIUM_LINE, GALLERIA_KEY, GALLERIA_UNITS, glassOutline, insidePoly, type GalleriaPlan } from "./galleriaPlan";
+import { BASE as GBASE, FINISH as GFINISH, GALLERIA_IN, fitout, galleriaRuns, plateOf, runBoxes, seg, toIn } from "../office/galleriaFitout";
 import { BUSINESS_STATION, BUSINESS_STATION_KEY } from "./businessStationPlan";
 import type { RailStop } from "./perimeterRailPlan";
 import { STATION_LEVELS, K as SK, LEVEL as SL, WALL as SW, stationLevel } from "../office/stationInteriorPlan";
@@ -34,6 +36,8 @@ export interface CutawayBuilding {
   levelV?: Readonly<Record<number, number>>;
   /** Parts left out of the cutaway (the station's track and berthed train, which the map already runs). */
   skip?: (q: Box, level: number) => boolean;
+  /** Levels whose floors stand at their own map heights (absolute y), as the Galleria's storeys of different heights. */
+  levelY?: Readonly<Record<number, number>>;
 }
 
 /**
@@ -47,8 +51,9 @@ export function cutawayParts(buildings: readonly CutawayBuilding[], base: number
     const tx = b.yaw === undefined ? 1 : Math.sin(b.yaw), tz = b.yaw === undefined ? 0 : Math.cos(b.yaw), [ox, oz] = b.offset ?? [0, 0], turn = b.yaw === undefined ? 0 : b.yaw - Math.PI / 2;
     // Local (x, z) map units to the map: unturned by default; turned as stationPoint turns the station.
     const at = (x: number, z: number): [number, number] => [b.origin.x + tx * (x + ox) - tz * (z + oz), b.origin.z + tz * (x + ox) + tx * (z + oz)];
+    const floorY = (level: number) => b.levelY?.[level] ?? base + (level - b.ground) * b.storey;
     const place = (q: Box, level: number): Inst => {
-      const v = b.levelV?.[level] ?? b.storey / b.levelH, y0 = base + (level - b.ground) * b.storey + (q.p[1] - q.s[1] / 2) * v, [x, z] = at(q.p[0] / b.k, q.p[2] / b.k), r = (q.r ?? 0) + turn;
+      const v = b.levelV?.[level] ?? b.storey / b.levelH, y0 = floorY(level) + (q.p[1] - q.s[1] / 2) * v, [x, z] = at(q.p[0] / b.k, q.p[2] / b.k), r = (q.r ?? 0) + turn;
       return { p: [x, y0, z], s: [q.s[0] / b.k, Math.max(0.005, q.s[1] * v), q.s[2] / b.k], c: q.c, ...(r ? { r } : {}) };
     };
     for (const L of b.levels) {
@@ -61,7 +66,7 @@ export function cutawayParts(buildings: readonly CutawayBuilding[], base: number
     b.seats.forEach((s, i) => {
       if (s.level < b.ground || (!full && s.level !== b.ground)) return;
       const [x, z] = at(s.x / b.k, s.z / b.k);
-      out.people.push({ p: [x, base + (s.level - b.ground) * b.storey, z], s: [0.08, 0.32, 0.08], c: ["#806c9e", "#496e84", "#b58b49", "#5a8067", "#8a5a4a"][i % 5] });
+      out.people.push({ p: [x, floorY(s.level), z], s: [0.08, 0.32, 0.08], c: ["#806c9e", "#496e84", "#b58b49", "#5a8067", "#8a5a4a"][i % 5] });
     });
     return out;
   });
@@ -131,4 +136,35 @@ export function mallCutaway(p: Pick<MallPlan, "cx" | "cz" | "rx" | "rz">): Cutaw
     return { level, solid, glass };
   });
   return { key: MALL_KEY, levels, seats: [], origin: { x: p.cx, z: p.cz }, k: 1, levelH: MALL.floor, storey: MALL.floor, ground: 0 };
+}
+
+/**
+ * Nov 29: Atlas Galleria as a cutaway (galleriaFitout, shared with its interior): the ground floor and the two above
+ * (the basement is left below grade), each at the map's own storey heights. Each floor's slab is laid in tiles over
+ * its own outline, open over the atrium, tinted by the unit standing on it; then every unit's walls, shopfront and
+ * furniture, the atrium balustrade, the escalators and the glazing, as inside.
+ */
+export function galleriaCutaway(g: Pick<GalleriaPlan, "s" | "toMap" | "y0" | "levels">): CutawayBuilding {
+  const cell = 1.2, levelY: Record<number, number> = {}, levelV: Record<number, number> = {};
+  const lift = (q: Box, y: number): Box => ({ ...q, p: [q.p[0], q.p[1] - y + q.s[1] / 2, q.p[2]] });
+  const atrium = GALLERIA_ATRIUM_LINE.map(toIn);
+  const levels = [1, 2, 3].map((f) => {
+    levelY[f] = g.y0 + g.levels[f - 1]; levelV[f] = GALLERIA.storeys[f - 1] / GALLERIA_IN.heights[f];
+    const plate = plateOf(f).map(toIn), units = GALLERIA_UNITS.filter((u) => u.floor === f), polys = units.map((u) => u.poly.map(toIn));
+    const xs = plate.map((q) => q[0]), zs = plate.map((q) => q[1]), solid: Box[] = [], glass: Box[] = [];
+    for (let x = Math.min(...xs) + cell / 2; x < Math.max(...xs); x += cell) for (let z = Math.min(...zs) + cell / 2; z < Math.max(...zs); z += cell) {
+      if (!insidePoly(plate, [x, z]) || (f >= 2 && insidePoly(atrium, [x, z]))) continue;
+      const i = polys.findIndex((poly) => insidePoly(poly, [x, z]));
+      solid.push({ p: [x, -0.125, z], s: [cell + 0.01, 0.25, cell + 0.01], c: i >= 0 ? GFINISH[units[i].kind] : "#ece5d6" });
+    }
+    // Low walls, as the interior's own cutaway draws them, so the shops read from above.
+    for (const u of units) solid.push(...fitout(u, 0, true).map((q) => lift(q, 0)));
+    if (f >= 2) atrium.forEach((a, i) => { const b2 = atrium[(i + 1) % atrium.length]; glass.push(lift(seg(a, b2, 0, 1, 0.04, "#cfe3e0"), 0)); solid.push(lift(seg(a, b2, 1, 0.05, 0.08, "#c9a35a"), 0)); });
+    solid.push(...galleriaRuns(f).flatMap(runBoxes).map((q) => lift(q, GBASE[f])));
+    const out = glassOutline(f - 1).map(toIn);
+    out.forEach((a, i) => glass.push(lift(seg(a, out[(i + 1) % out.length], 0, GALLERIA_IN.heights[f] - 0.1, 0.05, "#cfe6e2"), 0)));
+    return { level: f, solid, glass };
+  });
+  const [ox, oz] = g.toMap([40, 30]);
+  return { key: GALLERIA_KEY, levels, seats: [], origin: { x: ox, z: oz }, k: GALLERIA_IN.k / g.s, levelH: GALLERIA_IN.heights[1], storey: GALLERIA.storeys[0], ground: 1, levelV, levelY };
 }

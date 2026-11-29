@@ -67,7 +67,9 @@ function signage(){
  * instanced mesh, and the forecourt and parking are two more. Terrace plants are part of the
  * map's own tree and bush lists, so they add no draw calls here.
  */
-export function Galleria({plan:a,g,m,pick,night=false}:{plan?:GalleriaPlan;night?:boolean;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:Pick}){
+export function Galleria({plan:a,g,m,pick,night=false,building=true}:{plan?:GalleriaPlan;night?:boolean;
+ /** Nov 29: false while Inside shows the Galleria's own cutaway; the apron, the planted terraces (their trees are the city's), the funnel and the sign stay. */
+ building?:boolean;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:Pick}){
  const tex=useMemo(()=>({
   dots:canvasTexture(32,16,x=>{x.clearRect(0,0,32,16);x.fillStyle='#fff';x.beginPath();x.arc(16,8,6,0,Math.PI*2);x.fill();}),
   // Curtain wall: blue-grey panes, slim dark mullions, a transom, and a warm-lit interior band.
@@ -147,15 +149,15 @@ export function Galleria({plan:a,g,m,pick,night=false}:{plan?:GalleriaPlan;night
  const [sx,sz]=a.toMap([1,18]);
  return <group name="atlas-galleria">
   <mesh geometry={geo.apron} material={mats.paving} receiveShadow/>
-  <mesh geometry={geo.slabs} material={mats.slab} castShadow receiveShadow {...click}/>
-  <mesh geometry={geo.roof} material={mats.roof} castShadow receiveShadow {...click}/>
-  <mesh geometry={geo.glass} material={mats.glass} {...click}/>
+  {building&&<mesh geometry={geo.slabs} material={mats.slab} castShadow receiveShadow {...click}/>}
+  {building&&<mesh geometry={geo.roof} material={mats.roof} castShadow receiveShadow {...click}/>}
+  {building&&<mesh geometry={geo.glass} material={mats.glass} {...click}/>}
   <mesh geometry={geo.planters} material={mats.planter} receiveShadow/>
-  <mesh geometry={geo.lights} material={mats.lights}/>
+  {building&&<mesh geometry={geo.lights} material={mats.lights}/>}
   <mesh geometry={geo.funnel} material={mats.funnel} castShadow/>
   {/* Freestanding name at the forecourt, where the reference stands its big letters. */}
   <mesh position={[sx-.05,a.y0+.24,sz]} rotation={[0,Math.PI/2,0]} geometry={sign.geometry} material={sign.material}/>
-  <Instanced items={parts.fins} geometry={g.box} material={m.plain} pick={keys(parts.fins.length)}/>
+  {building&&<Instanced items={parts.fins} geometry={g.box} material={m.plain} pick={keys(parts.fins.length)}/>}
   <Instanced items={parts.boxes} geometry={g.box} material={m.plain} shadow={false}/>
   <Instanced items={parts.rounds} geometry={g.cyl} material={m.plain} shadow={false}/>
  </group>;

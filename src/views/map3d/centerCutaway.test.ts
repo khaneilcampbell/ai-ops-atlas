@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "../../catalog";
-import { agencyCutaway, cutawayParts, mallCutaway, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
+import { agencyCutaway, cutawayParts, galleriaCutaway, mallCutaway, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
 import { MALL } from "./mallPlan";
 import { MALL_IN, mallUnits } from "../office/mallInteriorPlan";
 import { AGENCY } from "./marketingAgencyPlan";
@@ -94,5 +94,20 @@ describe("Atlas Marketplace cutaway (Nov 29)", () => {
   });
   it("keeps the plaza while the mall's shell gives way", () => {
     expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<Mall building=\{!\(inside && OPEN_CENTERS\)\}/);
+  });
+});
+
+describe("Atlas Galleria cutaway (Nov 29)", () => {
+  const g = { s: 0.12, toMap: ([px, py]: [number, number]): [number, number] => [50 - px * 0.12, -3 + py * 0.12], y0: 0.5, levels: [0, 1.75, 3.25] };
+  const b = galleriaCutaway(g), [near] = cutawayParts([b], 0, { [b.key]: true });
+  it("stands where the map's Galleria stands, its floors at the map's own heights", () => {
+    const xs = near.solid.map((q) => q.p[0]), zs = near.solid.map((q) => q.p[2]);
+    const [x0, z0] = g.toMap([80, 0]), [x1, z1] = g.toMap([0, 60]);
+    expect(Math.min(...xs)).toBeGreaterThan(x0 - 0.3); expect(Math.max(...xs)).toBeLessThan(x1 + 0.3);
+    expect(Math.min(...zs)).toBeGreaterThan(z0 - 0.3); expect(Math.max(...zs)).toBeLessThan(z1 + 0.3);
+    for (const f of [2, 3]) expect(near.solid.some((q) => Math.abs(q.p[1] - (g.y0 + g.levels[f - 1])) < 0.01)).toBe(true);
+  });
+  it("keeps the apron while the Galleria's shell gives way", () => {
+    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<Galleria building=\{!\(inside && OPEN_CENTERS\)\}/);
   });
 });
