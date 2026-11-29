@@ -6,6 +6,7 @@ import {Instanced,type Inst,type Pick,type useGeometries,type useMaterials} from
 import {GALLERIA,GALLERIA_KEY,galleriaFins,type GalleriaPlan} from './galleriaPlan';
 import type {Pt} from './roads';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 /** A flat slab from a closed outline (with an optional hole), its top at y+h. Untextured, so no uv, and indexed so the caps share vertices. */
 export function slabGeometry(outline:Pt[],y:number,h:number,hole?:Pt[]){
@@ -77,11 +78,11 @@ export function Galleria({plan:a,g,m,pick,night=false}:{plan?:GalleriaPlan;night
  }),[]);
  tex.lattice.repeat.set(18,6);
  const mats=useMemo(()=>({
-  slab:new THREE.MeshStandardMaterial({color:'#f7f7f0',roughness:.7}),
-  paving:new THREE.MeshStandardMaterial({color:'#dcd3bd',roughness:.9}),
-  roof:new THREE.MeshStandardMaterial({color:'#d6d9d3',roughness:.85}),
-  glass:new THREE.MeshStandardMaterial({color:'#ffffff',map:tex.pane,emissiveMap:tex.paneGlow,roughness:.2,metalness:.2,emissive:'#ffffff',emissiveIntensity:.06,side:THREE.DoubleSide}),
-  planter:new THREE.MeshStandardMaterial({color:'#4f7a52',roughness:.95,side:THREE.DoubleSide}),
+  slab:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.7}),
+  paving:new THREE.MeshStandardMaterial({color:A.paving,roughness:.9}),
+  roof:new THREE.MeshStandardMaterial({color:A.paving,roughness:.85}),
+  glass:new THREE.MeshStandardMaterial({color:A.glass,map:tex.pane,emissiveMap:tex.paneGlow,roughness:.2,metalness:.2,emissive:'#ffffff',emissiveIntensity:.06,side:THREE.DoubleSide}),
+  planter:new THREE.MeshStandardMaterial({color:A.planter,roughness:.95,side:THREE.DoubleSide}),
   lights:new THREE.MeshStandardMaterial({color:'#fff3d6',map:tex.dots,alphaTest:.5,emissive:'#ffd58a',emissiveMap:tex.dots,emissiveIntensity:0,side:THREE.DoubleSide}),
   funnel:new THREE.MeshStandardMaterial({color:'#ffffff',map:tex.lattice,roughness:.35,metalness:.15,emissive:'#ffe3a8',emissiveIntensity:0,side:THREE.DoubleSide}),
  }),[tex]);

@@ -6,6 +6,7 @@ import {TERRACE_H} from './scene';
 import {MALL,MALL_KEY,along,mallFins,mallFloor,type MallPlan} from './mallPlan';
 import {inset,ribbon} from './mallShapes';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 function signage(){
  const c=document.createElement('canvas');c.width=1024;c.height=160;const ctx=c.getContext('2d')!;
@@ -21,12 +22,12 @@ function signage(){
  */
 export function Mall({plan:a,g,m,pick,night=false}:{plan?:MallPlan;night?:boolean;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:Pick}){
  const mats=useMemo(()=>({
-  slab:new THREE.MeshStandardMaterial({color:'#f7f7f0',roughness:.7}),
-  roof:new THREE.MeshStandardMaterial({color:'#4f7a52',roughness:.95}),
-  glass:new THREE.MeshStandardMaterial({color:'#7fa3a0',roughness:.25,metalness:.25,emissive:'#f0c27a',emissiveIntensity:.05}),
-  edge:new THREE.MeshStandardMaterial({color:'#f6e7c4',emissive:'#ffd98f',emissiveIntensity:0}),
+  slab:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.7}),
+  roof:new THREE.MeshStandardMaterial({color:A.planter,roughness:.95}),
+  glass:new THREE.MeshStandardMaterial({color:A.glass,roughness:.25,metalness:.25,emissive:'#f0c27a',emissiveIntensity:.05}),
+  edge:new THREE.MeshStandardMaterial({color:A.stone,emissive:'#ffd98f',emissiveIntensity:0}),
   canopy:new THREE.MeshStandardMaterial({color:'#dce2d5',transparent:true,opacity:.72,roughness:.3,emissive:'#d0ad69',emissiveIntensity:0,side:THREE.DoubleSide,depthWrite:false}),
-  stem:new THREE.MeshStandardMaterial({color:'#edf0e7',roughness:.5,side:THREE.DoubleSide}),
+  stem:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.5,side:THREE.DoubleSide}),
   water:new THREE.MeshStandardMaterial({color:'#5aaac0',roughness:.15,emissive:'#3d7f99',emissiveIntensity:0}),
  }),[]);
  useEffect(()=>{
