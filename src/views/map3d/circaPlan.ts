@@ -7,6 +7,12 @@ import type {Pt} from './roads';
  * (twin elliptical towers on an eight-storey podium). Not a replica: no real signage or ads.
  * Coordinates: site values are Financial District local; parts are building-local, base y=0.
  */
+/**
+ * Nov 29 (Khaneil: "move team residence building here on the map", then "Open block just east of it"): the Team
+ * Residence Towers stand on the old Benjaire HQ tower lot (terrace benjaire-site), their centre this far from the lot's
+ * corner (map units): clear of every street and walk on the block. The west waterfront parcel stays as a vacant lot.
+ */
+export const CIRCA_LOT={terrace:'benjaire-site',dx:6.3,dz:3.05} as const;
 export const CIRCA={
  /** Waterfront parcel width west of the district's west wall (district-local x -w..0). */
  siteWidth:9.2,
@@ -261,3 +267,24 @@ export function circaEntrance(out:Pick<CircaParts,'solid'|'entryGlass'|'entryDru
 }
 
 export const circaPieceCount=(p:CircaParts)=>Object.values(p).reduce((n,list)=>n+list.length,0);
+
+type LotScene = { financial?: { x: number; z: number; buildings: { id: string; x: number; z: number; approach: Pt[] }[]; road?: Pt[]; walk?: Pt[] } & Record<string, unknown>;
+  terraces: { id: string; x: number; z: number; w: number; d: number }[];
+  towers: { projectId: string; x: number; z: number; size: number }[]; kiosks: { x: number; z: number; size: number }[];
+  transportConnections?: { road: Pt[]; walk: Pt[]; frontage?: Pt[] }[]; carBridges?: { roads: Pt[][] }[];
+  trees: { x: number; z: number }[]; bushes: { x: number; z: number }[] };
+
+/** The Team Residence Towers' footprint at their new lot, or null when this layout has no such lot. */
+export function circaLotFootprint(s: Pick<LotScene, "terraces">, w: number, d: number) {
+  const lot = s.terraces.find((t) => t.id === CIRCA_LOT.terrace);
+  return lot ? { x: lot.x + CIRCA_LOT.dx, z: lot.z + CIRCA_LOT.dz, w, d } : null;
+}
+
+/** Whether a footprint keeps `margin` clear of every street and walk line and every drawn tower or tool office. */
+export function lotClear(s: LotScene, r: { x: number; z: number; w: number; d: number }, skipTowers: readonly string[], margin = .3) {
+  const inside = (x: number, z: number) => Math.abs(x - r.x) < r.w / 2 + margin && Math.abs(z - r.z) < r.d / 2 + margin;
+  const lines: Pt[][] = [...(s.transportConnections ?? []).flatMap((c) => [c.road, c.walk, ...(c.frontage ? [c.frontage] : [])]), ...(s.carBridges ?? []).flatMap((b) => b.roads), ...(s.financial?.road ? [s.financial.road] : []), ...(s.financial?.walk ? [s.financial.walk] : [])];
+  for (const l of lines) for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .15)); for (let k = 0; k <= n; k++) if (inside(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)) return false; }
+  const boxes = [...s.towers.filter((t) => !skipTowers.includes(t.projectId)), ...s.kiosks];
+  return !boxes.some((b) => Math.abs(b.x - r.x) < (b.size + r.w) / 2 && Math.abs(b.z - r.z) < (b.size + r.d) / 2);
+}
