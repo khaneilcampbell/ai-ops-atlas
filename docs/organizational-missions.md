@@ -1,4 +1,4 @@
-# Organizational missions (Phase 1)
+# Organizational missions (Phases 1 and 2)
 
 Atlas can now take one objective from Khaneil and run it as a mission across its departments:
 Yusuf Demir (Agent Operations) plans it, Khaneil approves the exact plan, each department lead
@@ -8,7 +8,11 @@ for Khaneil, reviews can send work back, and a consolidated report waits for Kha
 Phase 1 runs missions as **dry runs only**. Every step goes through the real state machine,
 approvals, message validation, handoffs and retries, but each task's "work" is a simulated report
 labelled as a dry run: no n8n workflow is called, no model runs, nothing is spent, published or
-sent, and nothing becomes verified work or organizational knowledge. Live dispatch is Phase 2.
+sent, and nothing becomes verified work or organizational knowledge.
+
+Phase 2 adds the live path (see "Live dispatch" below). It is built and tested but switched off:
+live missions are refused until Khaneil sets `ATLAS_MISSIONS_LIVE`, and even then each task runs
+only if its agent holds the tool grants and its department has a published adapter.
 
 ## Architecture
 
@@ -121,7 +125,43 @@ Live reports with evidence propose `operational`, `unverified` items with proven
 | Database, tests  | `server/data/db.ts`, PGlite with the real migrations               |
 
 The Executive control plane (PR #508) is untouched: it runs single goals; missions coordinate
-departments above it. Phase 2 adapters can dispatch through the same n8n bridge.
+departments above it. Live missions dispatch through the same n8n bridge key.
+
+## Live dispatch (Phase 2)
+
+```
+engine dispatch (claimed attempt, one-time nonce, idempotency key, lease)
+  → server/missions/n8nAdapter.ts  POST {N8N_BASE_URL}/webhook/atlas-mission-orchestrator
+      Bearer N8N_BRIDGE_TOKEN, idempotency-key header, 15 s timeout
+      2xx accepted · 4xx refused (404 = orchestrator not published) → failed attempt · else unclear
+  → n8n "Atlas | Organizational Mission Orchestrator" (rCZxvlIzXlXCSr1c, UNPUBLISHED draft)
+      checks the envelope (400 if bad), answers 202, routes by department
+      no department adapter exists yet → reports a failure_notification: "nothing ran"
+  → POST /api/hooks/mission-message   Bearer ATLAS_MISSION_CALLBACK_TOKEN (its own key)
+      → receiveMessage(role agent): right mission, task, attempt, assigned agent, correlation id,
+        idempotency key and one-time nonce, or 403. Repeats are no-ops.
+```
+
+What stops a live task, all in code:
+
+| Check                          | Where                                            |
+| ------------------------------ | ------------------------------------------------ |
+| `ATLAS_MISSIONS_LIVE` = "true" | `createMission`, again at every dispatch         |
+| Both keys set (32+ characters) | `missionKeysConfigured`, the hook route          |
+| Agent holds the work's grants  | `authorizeMissionTask` (no grants: task blocked) |
+| Only granted tools are sent    | `allowedTools` in the envelope                   |
+| Plan, gates, sensitive actions | Khaneil's approvals, unchanged from Phase 1      |
+| Emergency stop                 | `stopRefusal`, fails closed                      |
+| Report is genuine              | nonce hash, attempt keys, assigned agent         |
+
+A refusal from n8n counts as a failed attempt and is retried with fresh keys up to the attempt
+limit; an unclear answer keeps the task waiting for its report until the lease runs out. Live
+results need evidence Atlas can check (URLs, n8n executions, files, commits), never only a task
+reference. The orchestrator posts as the assigned agent, so Atlas still checks the sender.
+
+Department adapters are not built: no lead has the grants for the work it leads yet, and each
+adapter is its own draft for Khaneil to publish. Until one exists, the orchestrator honestly
+reports every task as not run.
 
 ## Files
 
@@ -176,14 +216,19 @@ Executive engine still refuses work (Khaneil: "leave them").
 2. Apply `db/migrations/0005_missions.sql` to the Atlas database (`node scripts/db-migrate.mjs`,
    same as 0001-0004). Until then `/api/missions` answers 503 with that instruction.
 3. Decide the catalog drift above.
-4. Later, for Phase 2: approve tool grants per lead, and approve publishing each department
-   adapter workflow.
+4. Phase 2, only when Khaneil wants live missions:
+   - make a random key of at least 32 characters and set it as the Pages secret
+     `ATLAS_MISSION_CALLBACK_TOKEN`; in n8n create a Bearer credential "Atlas mission callback"
+     with the same key and pick it on the orchestrator's "Report back to Atlas" step;
+   - approve tool grants per lead (`AGENT_GRANTS`), one pull request each;
+   - approve building and publishing each department adapter, then publish the orchestrator;
+   - set the Pages variable `ATLAS_MISSIONS_LIVE` to `true`. Remove it to switch live missions off.
 
 ## Next phases
 
-- **Phase 2**: one n8n master workflow "Atlas | Organizational Mission Orchestrator" and departmental
-  adapters (drafts first), a callback route with its own key feeding `receiveMessage`, live mode
-  behind grants and adapters.
+- **Phase 2** (this pull request): live dispatch, the callback route with its own key, and the
+  unpublished orchestrator draft. Still to do: one adapter per department, each after Khaneil
+  approves that lead's grants.
 - **Phase 3**: Organizational Missions in Mission Control (graph, handoffs, approvals, report).
 - **Phase 4**: living city states from mission activity (live missions only, no layout changes).
 - **Phase 5**: meetings between departments; **Phase 6**: department performance from the view.

@@ -1,4 +1,4 @@
-// Organizational mission routes (Phase 1, dry runs only).
+// Organizational mission routes. Dry runs, and live missions once Khaneil switches them on.
 //
 //   /api/missions/*           Khaneil, through Cloudflare Access (checked by the middleware)
 //     GET  overview           the latest missions with their tasks and progress
@@ -9,8 +9,7 @@
 //     POST tick               reconcile open missions (approvals, time limits, emergency stop)
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
-// There is deliberately no route for agents or n8n yet: protocol messages from outside arrive in
-// Phase 2, behind their own callback key, once the department adapters exist.
+//   /api/hooks/mission-message   n8n, with ATLAS_MISSION_CALLBACK_TOKEN (forHook below)
 
 import { isUuid } from "../../src/data/records";
 import {
@@ -21,7 +20,7 @@ import {
   type DbEnv,
 } from "../data/db";
 import { reply } from "../http";
-import type { D1 } from "../live";
+import { bearerOk, type D1 } from "../live";
 import { stopRefusal } from "../opsControl";
 import { loadRoster, type RosterEnv } from "../executive/roster";
 import {
@@ -40,10 +39,13 @@ import {
   retryTask,
   startMission,
   tickAll,
+  receiveMessage,
   type Deps,
+  type MissionAdapter,
 } from "./engine";
+import { missionAdapter, missionsLive, type MissionN8nEnv } from "./n8nAdapter";
 
-export interface MissionEnv extends DbEnv, RosterEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv {
   LIVE?: D1;
 }
 
@@ -52,6 +54,8 @@ export interface Seams {
   roster?: Deps["roster"];
   stop?: Deps["stop"];
   now?: () => number;
+  adapter?: MissionAdapter;
+  live?: boolean;
 }
 
 const MAX_BODY = 8_000;
@@ -104,6 +108,8 @@ async function withDeps<T>(
     db,
     roster,
     stop,
+    adapter: seams.adapter ?? missionAdapter(env),
+    live: seams.live ?? missionsLive(env),
     ...(seams.now ? { now: seams.now } : {}),
   });
   if (seams.db) return fn(build(seams.db), names);
@@ -219,6 +225,35 @@ export async function forOwner(
       return reply(200, { ok: true });
     }
     return reply(404, { message: "No such mission route." });
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+const MAX_MESSAGE = 64_000;
+
+/**
+ * /api/hooks/mission-message: the n8n orchestrator and department adapters report here with
+ * ATLAS_MISSION_CALLBACK_TOKEN. No Access session: the key gets a message in the door, then the
+ * engine checks it is for a task Atlas sent, from its assigned agent, with that attempt's keys and
+ * one-time nonce. A repeated message is a no-op.
+ */
+export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}): Promise<Response> {
+  if (req.method !== "POST") return reply(405, { message: "Use POST." });
+  if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
+  if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_MESSAGE) return reply(413, { message: "Payload too large." });
+  const text = await req.text();
+  if (text.length > MAX_MESSAGE) return reply(413, { message: "Payload too large." });
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return reply(400, { message: "Body isn't JSON." });
+  }
+  try {
+    const out = await withDeps(env, seams, (d) => receiveMessage(d, raw, { role: "agent" }));
+    return reply(out.status, out.body);
   } catch (e) {
     return failure(e);
   }
