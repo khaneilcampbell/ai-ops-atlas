@@ -16,7 +16,7 @@ import { lookHint, useInteriorTrackpad } from "./useInteriorTrackpad";
 import { leaveBuilding, takeArrivalFloor } from "./store";
 import { ISC_LEVELS, ISC_LEVEL_NAMES, K, LEVEL, iscLevel, type Item } from "./innovationInteriorPlan";
 import { KitPieces, type PlacedPiece } from "./KitPieces";
-import { WORKFLOW_OBJECTS, objectHeight } from "./workflowObjectRegistry";
+import { objectsFor, objectHeight, SELECTION_RING } from "./workflowObjectRegistry";
 import { BocWorkflowPanel } from "./BocWorkflowPanel";
 import "../../styles/skyline.css";
 
@@ -62,7 +62,7 @@ export default function InnovationInterior({ light }: { light: LightMode }) {
   const { catalog } = useAtlas();
   const shown = all ? levels : [levels[floor]];
   const pieces = useMemo<PlacedPiece[]>(() => (all ? levels : [levels[floor]]).flatMap((l) => l.pieces.map((q) => ({ ...q, p: [q.p[0], q.p[1] + (all ? l.level * LEVEL : 0), q.p[2]] as [number, number, number] }))), [levels, floor, all]);
-  const objects = WORKFLOW_OBJECTS[ISC_KEY] ?? [];
+  const objects = objectsFor(ISC_KEY);
   const [chosen, setChosen] = useState<string | null>(null), selected = objects.find((o) => o.id === chosen);
   useEffect(() => { const close = (e: KeyboardEvent) => { if (e.key === "Escape" && !chosen) { e.stopPropagation(); leaveBuilding(true); } }; window.addEventListener("keydown", close, true); return () => window.removeEventListener("keydown", close, true); }, [chosen]);
   const title = all ? "All floors · Open cutaway" : ISC_LEVEL_NAMES[floor];
@@ -85,7 +85,7 @@ export default function InnovationInterior({ light }: { light: LightMode }) {
           {/* A generous, invisible hit target (clicks only; drags still turn the camera) and a restrained gold ring when selected. */}
           <mesh position={[0, objectHeight(o) / 2, 0]} onClick={(e) => { e.stopPropagation(); setChosen(o.id); }} onPointerOver={() => { document.body.style.cursor = "pointer"; }} onPointerOut={() => { document.body.style.cursor = ""; }}>
             <boxGeometry args={[2.4, objectHeight(o), 2.4]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} /></mesh>
-          {chosen === o.id && <mesh position={[0, .05, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[1.25, 1.36, 48]} /><meshBasicMaterial color="#d4a94c" /></mesh>}
+          {chosen === o.id && <mesh position={[0, .05, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[1.25, 1.36, 48]} /><meshBasicMaterial color={SELECTION_RING} /></mesh>}
         </group>)}
         {!all && l.labels.map((b) => <Html key={b.name} position={b.p} center zIndexRange={[8, 0]}><button className="skyline-room-label" onClick={() => setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}
       </group>)}

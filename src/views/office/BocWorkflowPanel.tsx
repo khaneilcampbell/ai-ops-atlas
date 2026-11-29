@@ -3,7 +3,7 @@ import type { Agent } from "../../catalog/types";
 import { checkStartInput, type StartableWorkflow, type StartInput } from "../../n8n/startable";
 import { startN8n, startStatus } from "../../n8n/startClient";
 import { useN8nRuns } from "../../n8n/runs";
-import { failedRuns, resolveObject, runStateFrom, type BocObjectConfig, type ResolvedWorkflow, type RunState, type StartPath } from "./bocWorkflowObjects";
+import { failedRuns, resolveObject, runKey, runStateFrom, STALE_AFTER_MS, type BocObjectConfig, type ResolvedWorkflow, type RunState, type StartPath } from "./bocWorkflowObjects";
 
 const KIND_LABEL = { workstation: "Agent workstation", boardroom: "Boardroom table", wallboard: "Operations wallboard", console: "Integration console", library: "Research library", document: "Document studio" } as const;
 const floorName = (level: number, names?: readonly string[]) => names?.[level] ?? (level === 0 ? "Lobby" : level === 5 ? "Roof" : `Floor ${level}`);
@@ -36,7 +36,7 @@ export function BocWorkflowPanel({ object, level, agents, onClose, others = [], 
   useEffect(() => { closeRef.current?.focus(); }, [object.id]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }; window.addEventListener("keydown", k, true); return () => window.removeEventListener("keydown", k, true); }, [onClose]);
   const people = object.agents.map((id) => agents.find((a) => a.id === id)?.name ?? id);
-  const runtimeNote = n8n.state === "ready" && snapshot?.state === "ok" ? `Verified n8n data, read ${when(snapshot.fetchedAt)}.` : n8n.state === "loading" ? "Reading n8n…" : `Run status unavailable: ${(n8n.message ?? (snapshot?.state === "not-configured" ? snapshot.need : "n8n isn't connected here")).replace(/\.$/, "")}.`;
+  const runtimeNote = n8n.state === "ready" && snapshot?.state === "ok" ? `Verified n8n data, read ${when(snapshot.fetchedAt)}${Date.now() - Date.parse(snapshot.fetchedAt) <= STALE_AFTER_MS ? "" : ` (stale: more than ${STALE_AFTER_MS / 60_000} minutes old, so nothing can run until it refreshes)`}.` : n8n.state === "loading" ? "Reading n8n…" : `Run status unavailable: ${(n8n.message ?? (snapshot?.state === "not-configured" ? snapshot.need : "n8n isn't connected here")).replace(/\.$/, "")}.`;
   const pick = workflows.find((w) => w.id === chosen);
   return <aside className="mall-workspace-panel selectable boc-workflow-panel" role="dialog" aria-modal="false" aria-labelledby={heading}>
     <button ref={closeRef} className="ghost" onClick={onClose} aria-label="Close workflow panel">Close</button>
@@ -67,7 +67,7 @@ export function BocWorkflowPanel({ object, level, agents, onClose, others = [], 
   </aside>;
 }
 
-function WorkflowRow({ w, chosen, onChoose }: { w: ResolvedWorkflow; chosen: boolean; onChoose: () => void }) {
+export function WorkflowRow({ w, chosen, onChoose }: { w: ResolvedWorkflow; chosen: boolean; onChoose: () => void }) {
   const last = w.runtime?.lastRun;
   return <div className="boc-workflow-row">
     <strong>{w.name}</strong>{w.owner && <span className="small muted"> · {w.owner}</span>}
@@ -75,6 +75,8 @@ function WorkflowRow({ w, chosen, onChoose }: { w: ResolvedWorkflow; chosen: boo
     {w.launch.state === "runnable" && <button className="primary" aria-expanded={chosen} onClick={onChoose}>{chosen ? "Hide inputs" : "Choose this workflow"}</button>}
     {w.launch.state === "unavailable" && <p className="small muted">Can't run: {w.launch.reason}</p>}
     {w.launch.state === "unconfigured" && <p className="small muted">Unconfigured for launch. Missing: {w.launch.missing.join("; ")}.</p>}
+    {w.launch.state === "stale" && <p className="small muted">Stale: {w.launch.reason}</p>}
+    {w.launch.state === "failed" && <p className="small muted">Last run failed: {w.launch.reason}</p>}
   </div>;
 }
 
@@ -86,15 +88,16 @@ function FailedRuns({ workflows, snapshot }: { workflows: readonly ResolvedWorkf
 }
 
 /** Inputs for one runnable workflow, checked with the start path's own rules, then a confirm step, then the start. */
-function RunForm({ object, workflow }: { object: BocObjectConfig; workflow: StartableWorkflow }) {
+export function RunForm({ object, workflow }: { object: BocObjectConfig; workflow: StartableWorkflow }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(workflow.fields.map((f) => [f.name, f.default ?? ""])));
   const [run, setRun] = useState<RunState>({ state: "idle" });
-  const [checked, setChecked] = useState<StartInput | null>(null);
-  const review = () => { const c = checkStartInput(workflow, values); if (!c.ok) { setRun({ state: "invalid", error: c.error }); return; } setChecked(c.input); setRun({ state: "confirming" }); };
+  const [checked, setChecked] = useState<{ input: StartInput; key: string } | null>(null);
+  // One key per reviewed request: re-sending the same request reuses it, so the site starts it at most once.
+  const review = () => { const c = checkStartInput(workflow, values); if (!c.ok) { setRun({ state: "invalid", error: c.error }); return; } setChecked({ input: c.input, key: runKey(object.id) }); setRun({ state: "confirming" }); };
   const send = async () => {
-    if (!checked) return;
+    if (!checked || run.state === "sending") return;
     setRun({ state: "sending" });
-    try { setRun(runStateFrom(await startN8n({ workflow: workflow.key, input: checked, idempotencyKey: `boc-${object.id}-${Date.now()}` }, workflow.name))); }
+    try { setRun(runStateFrom(await startN8n({ workflow: workflow.key, input: checked.input, idempotencyKey: checked.key }, workflow.name))); }
     catch (e) { setRun(runStateFrom(e instanceof Error ? e : new Error(String(e)))); }
   };
   return <section className="boc-run"><div className="section-title">Run {workflow.name}</div>

@@ -1,0 +1,1 @@
+- 2026-11-29 · Workflow objects in Business Operations Center and the Innovation & Simulation Center come from one registry and read their workflows from the catalog; a workflow whose n8n data is out of date shows as stale and one whose last run failed shows as failed, and neither can be run until that is resolved; a re-sent run request can't start a workflow twice (#PR)

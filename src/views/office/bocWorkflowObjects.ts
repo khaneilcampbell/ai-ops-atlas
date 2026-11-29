@@ -1,8 +1,11 @@
 import type { Agent } from "../../catalog/types";
+import { ownership } from "../../catalog/ownership";
 import { n8nWorkflowIds } from "../../n8n/links";
 import { STARTABLE, type StartableWorkflow } from "../../n8n/startable";
 import type { N8nRun, N8nSnapshot } from "../../n8n/types";
 import { FAILED } from "../../n8n/types";
+// Positions are in the Business Operations Center interior's units (one scale, defined there).
+import { K } from "./businessHqInteriorPlan";
 
 /**
  * Workflow-launch objects inside Business Operations Center (Khaneil, Nov 29): a desk, the boardroom table and the
@@ -31,8 +34,10 @@ export interface BocObjectConfig {
   purpose: string;
   /** The catalog agents the object belongs to (a workstation's one agent; the boardroom's participants). */
   agents: readonly string[];
-  /** The n8n workflows it may open: its agents' own linked workflows, or listed n8n workflow ids. */
-  workflows: "agent-links" | readonly string[];
+  /** The n8n workflows it may open: "owned" reads them from the catalog (the agents' own n8n links and the n8n links of
+   *  the automations they own, by manifest owned_by), so the catalog stays the one source; a list is only for ids the
+   *  catalog can't name yet. */
+  workflows: "owned" | readonly string[];
   risk: Risk;
   /** Who must approve a run, and what a run does outside Atlas (shown before any run). */
   approval: string;
@@ -40,15 +45,12 @@ export interface BocObjectConfig {
   mission?: BocMission;
 }
 
-/** The interior unit scale and the meeting and video-wall positions it uses (kept in step with businessHqInteriorPlan K). */
-const K = 2.4;
 
 export const BOC_WORKFLOW_OBJECTS: readonly BocObjectConfig[] = [
   {
     id: "desk-shop-manager", kind: "workstation", name: "Shop Order Manager's desk", level: 1,
-    purpose: "Opens the Shop Order Manager's order workflows: paid-order delivery and the scheduled follow ups (its team's n8n workflows in the catalog).",
-    // Benjaire Shop · Delivery and Benjaire Shop · Follow ups, as the catalog links them (benjaire-shop-delivery, benjaire-shop-follow-ups).
-    agents: ["benjaire-shop-manager"], workflows: ["pjj7ORgRjeGGTIFL", "1QdoYrF1XVxT4Xyu"], risk: "high",
+    purpose: "Opens the Shop Order Manager's order workflows: paid-order delivery and the scheduled follow ups (the n8n workflows of the automations it owns in the catalog).",
+    agents: ["benjaire-shop-manager"], workflows: "owned", risk: "high",
     approval: "Touch ID on the Mac (or Access on the web) before any start; the site re-checks the allow-list and the daily caps.",
     effects: "Delivery emails buyers their files and follow ups email buyers: both message customers, so each start is confirmed first.",
   },
@@ -68,7 +70,7 @@ export const BOC_WORKFLOW_OBJECTS: readonly BocObjectConfig[] = [
   {
     id: "wallboard-operations", kind: "wallboard", name: "Operations wallboard", level: 1, at: [0, -5.35 * K],
     purpose: "n8n workflow health for the Center's agents, and the failed runs to review.",
-    agents: ["benjaire-inquiry-manager", "benjaire-shop-manager", "benjaire-ops-monitor"], workflows: ["pjj7ORgRjeGGTIFL", "1QdoYrF1XVxT4Xyu"], risk: "low",
+    agents: ["benjaire-inquiry-manager", "benjaire-shop-manager", "benjaire-ops-monitor"], workflows: "owned", risk: "low",
     approval: "Read only: the wallboard starts nothing.", effects: "None: it only reads the verified n8n run summary.",
   },
 ];
@@ -76,10 +78,22 @@ export const BOC_WORKFLOW_OBJECTS: readonly BocObjectConfig[] = [
 /** Objects that only read status and never start anything: the wallboard, and the integration console's status view. */
 export const READ_ONLY: ReadonlySet<BocObjectKind> = new Set(["wallboard", "console"]);
 
+/**
+ * Whether a workflow can be run from an object, and if not, why, honestly:
+ * - unconfigured: it isn't set up for starts from Atlas (what is missing is listed);
+ * - unavailable: the start path or the n8n summary can't vouch for it right now;
+ * - stale: the n8n summary is too old to trust whether it is published;
+ * - failed: its last verified run failed, so it is reviewed in n8n before it runs again.
+ */
 export type Launch =
   | { state: "runnable"; workflow: StartableWorkflow }
   | { state: "unavailable"; reason: string }
-  | { state: "unconfigured"; missing: readonly string[] };
+  | { state: "unconfigured"; missing: readonly string[] }
+  | { state: "stale"; reason: string }
+  | { state: "failed"; reason: string; run: N8nRun };
+
+/** Older than this, the n8n summary no longer counts as verified for a start (the site caches it for a minute). */
+export const STALE_AFTER_MS = 15 * 60_000;
 
 export interface ResolvedWorkflow {
   id: string;
@@ -93,9 +107,17 @@ export interface ResolvedWorkflow {
 /** What the start path reports: whether the site can sign starts (null while unknown or unreachable). */
 export type StartPath = { configured: boolean | null; reason?: string };
 
-/** The workflow ids an object opens: its agents' linked n8n workflows, or its own list, in order, without repeats. */
-export function objectWorkflowIds(o: BocObjectConfig, agents: readonly Pick<Agent, "id" | "links">[]): string[] {
-  const ids = o.workflows === "agent-links" ? o.agents.flatMap((id) => { const a = agents.find((x) => x.id === id); return a ? n8nWorkflowIds(a) : []; }) : [...o.workflows];
+export type CatalogAgent = Pick<Agent, "id" | "name" | "links" | "status" | "ownedBy" | "registry">;
+
+/** For each of an object's agents, the agent itself and the automations it owns (catalog owned_by), in catalog order. */
+function team(o: BocObjectConfig, agents: readonly CatalogAgent[]): CatalogAgent[] {
+  const owned = ownership({ agents: agents as Agent[] }).owned;
+  return o.agents.flatMap((id) => { const a = agents.find((x) => x.id === id); return a ? [a, ...(owned.get(id) ?? [])] : []; });
+}
+
+/** The workflow ids an object opens, from the catalog ("owned") or its own list, in order, without repeats. */
+export function objectWorkflowIds(o: BocObjectConfig, agents: readonly CatalogAgent[]): string[] {
+  const ids = o.workflows === "owned" ? team(o, agents).flatMap((a) => n8nWorkflowIds(a)) : [...o.workflows];
   return [...new Set(ids)];
 }
 
@@ -104,7 +126,7 @@ export function objectWorkflowIds(o: BocObjectConfig, agents: readonly Pick<Agen
  * its signing secret), the workflow is on the allow-list, and the verified n8n summary shows it published. Otherwise
  * the reason, or for a workflow off the allow-list exactly what it is missing.
  */
-export function resolveWorkflow(id: string, owner: string | null, snapshot: N8nSnapshot | null, path: StartPath, readOnly: boolean): ResolvedWorkflow {
+export function resolveWorkflow(id: string, owner: string | null, snapshot: N8nSnapshot | null, path: StartPath, readOnly: boolean, now = Date.now()): ResolvedWorkflow {
   const listed = snapshot?.state === "ok" ? snapshot.workflows.find((w) => w.id === id) : undefined;
   const runtime = listed && snapshot?.state === "ok" ? { active: listed.active, lastRun: listed.runs[0] ?? null, failures24h: listed.failures24h, fetchedAt: snapshot.fetchedAt } : null;
   const startable = STARTABLE.find((w) => w.workflowId === id);
@@ -114,15 +136,20 @@ export function resolveWorkflow(id: string, owner: string | null, snapshot: N8nS
   else if (!startable) launch = { state: "unconfigured", missing: ["An entry in Atlas's start allow-list (src/n8n/startable.ts)", "An \"Atlas Start\" webhook with JWT auth and the \"Verify Atlas Start\" check in n8n"] };
   else if (path.configured !== true) launch = { state: "unavailable", reason: path.reason ?? "The secure start path isn't verified: the site has no signing secret, or it can't be reached." };
   else if (!runtime) launch = { state: "unavailable", reason: "The verified n8n summary doesn't list this workflow right now." };
+  else if (!(now - Date.parse(runtime.fetchedAt) <= STALE_AFTER_MS)) launch = { state: "stale", reason: `The n8n summary was read ${runtime.fetchedAt ? new Date(runtime.fetchedAt).toLocaleString() : "at an unknown time"}, more than ${STALE_AFTER_MS / 60_000} minutes ago, so whether it is published can't be vouched for. Refresh before running.` };
   else if (!runtime.active) launch = { state: "unavailable", reason: "The workflow is switched off (not published) in n8n." };
+  else if (runtime.lastRun && FAILED.has(runtime.lastRun.status)) launch = { state: "failed", reason: `Its last run (${runtime.lastRun.id}) ${runtime.lastRun.status}. Review it in n8n before running it again.`, run: runtime.lastRun };
   else launch = { state: "runnable", workflow: startable };
   return { id, name, owner, runtime, launch };
 }
 
-export function resolveObject(o: BocObjectConfig, agents: readonly Pick<Agent, "id" | "name" | "links">[], snapshot: N8nSnapshot | null, path: StartPath): ResolvedWorkflow[] {
+export function resolveObject(o: BocObjectConfig, agents: readonly CatalogAgent[], snapshot: N8nSnapshot | null, path: StartPath, now = Date.now()): ResolvedWorkflow[] {
+  const members = team(o, agents);
   return objectWorkflowIds(o, agents).map((id) => {
-    const owner = agents.find((a) => n8nWorkflowIds(a).includes(id))?.name ?? null;
-    return resolveWorkflow(id, owner, snapshot, path, READ_ONLY.has(o.kind));
+    // The agent that answers for it: the owner of the automation linking it, or the agent itself.
+    const holder = members.find((a) => n8nWorkflowIds(a).includes(id)) ?? agents.find((a) => n8nWorkflowIds(a).includes(id));
+    const owner = holder ? (holder.ownedBy ? agents.find((a) => a.id === holder.ownedBy)?.name ?? holder.name : holder.name) : null;
+    return resolveWorkflow(id, owner, snapshot, path, READ_ONLY.has(o.kind), now);
   });
 }
 
@@ -133,7 +160,7 @@ export function failedRuns(ws: readonly ResolvedWorkflow[], snapshot: N8nSnapsho
 }
 
 /** Config problems, empty when the config is sound: duplicates, unknown agents, bad levels, unknown listed workflows. */
-export function validateObjects(objects: readonly BocObjectConfig[], agents: readonly Pick<Agent, "id" | "links">[], levels = 6): string[] {
+export function validateObjects(objects: readonly BocObjectConfig[], agents: readonly CatalogAgent[], levels = 6): string[] {
   const errors: string[] = [], seen = new Set<string>(), known = new Set(agents.flatMap((a) => n8nWorkflowIds(a)).concat(STARTABLE.map((w) => w.workflowId)));
   for (const o of objects) {
     if (seen.has(o.id)) errors.push(`${o.id}: duplicate id`); seen.add(o.id);
@@ -141,10 +168,17 @@ export function validateObjects(objects: readonly BocObjectConfig[], agents: rea
     if (o.kind === "workstation" && o.agents.length > 1) errors.push(`${o.id}: a workstation belongs to at most one agent`);
     if (o.kind !== "workstation" && !o.at) errors.push(`${o.id}: needs a position`);
     for (const a of o.agents) if (!agents.some((x) => x.id === a)) errors.push(`${o.id}: unknown agent ${a}`);
-    if (o.workflows !== "agent-links") for (const w of o.workflows) if (!known.has(w)) errors.push(`${o.id}: workflow ${w} is not linked to any agent or allow-listed`);
+    if (o.workflows !== "owned") for (const w of o.workflows) if (!known.has(w)) errors.push(`${o.id}: workflow ${w} is not linked to any agent or allow-listed`);
+    if (o.workflows === "owned" && !o.agents.length) errors.push(`${o.id}: "owned" needs at least one agent`);
     if (o.kind === "boardroom" && !o.mission) errors.push(`${o.id}: a boardroom needs a mission`);
   }
   return errors;
+}
+
+/** One idempotency key per confirmed run request: made when the run is reviewed, reused if that request is re-sent,
+ *  so a double click or a retry of the same request can't start the workflow twice (the site answers "duplicate"). */
+export function runKey(objectId: string, rand: () => string = () => Math.random().toString(36).slice(2, 10)): string {
+  return `boc-${objectId}-${Date.now().toString(36)}-${rand()}`.slice(0, 120);
 }
 
 export type RunState =

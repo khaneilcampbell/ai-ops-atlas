@@ -28,7 +28,14 @@ export const ISC_WORKFLOW_OBJECTS: readonly BocObjectConfig[] = [
     purpose: "Opens configured report and artifact workflows (PDF, spreadsheet, report export).", approval: "Touch ID before any start; publishing needs Khaneil's approval.", effects: NONE },
 ];
 
+/** Every building's workflow objects, by the building's stable map key. Interiors read their objects only from here. */
 export const WORKFLOW_OBJECTS: Readonly<Record<string, readonly BocObjectConfig[]>> = { [BOH_KEY]: BOC_WORKFLOW_OBJECTS, [ISC_KEY]: ISC_WORKFLOW_OBJECTS };
+
+/** A building's workflow objects (none for a building without any). */
+export const objectsFor = (buildingKey: string): readonly BocObjectConfig[] => WORKFLOW_OBJECTS[buildingKey] ?? [];
+
+/** The ring drawn on the floor under the selected object, in every interior. */
+export const SELECTION_RING = "#d4a94c";
 
 /** The height an object's hit target reaches (a desk or table is low, a wallboard or shelf tall). */
 export const objectHeight = (o: BocObjectConfig) => (o.kind === "wallboard" || o.kind === "library" ? WALL - .4 : 1.6);
