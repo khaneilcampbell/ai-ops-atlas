@@ -36,7 +36,7 @@ describe("agent commutes", () => {
     expect(plan.skipped.filter((s) => s.reason.startsWith("works through its automations")).map((s) => s.agentId).sort()).toEqual(
       jobs.filter((j) => j.deskOnly && !j.offDuty).map((j) => j.agentId).sort(),
     );
-    expect(jobs.filter((j) => j.deskOnly)).toHaveLength(10);
+    expect(jobs.filter((j) => j.deskOnly)).toHaveLength(11); // Career Studio Lead added 2026-11-29
     // The Workday tab says workplace agents are not drawn walking; keep the two in step.
     const suites = jobs.filter((j) => j.work.kind === "workplace" && !j.offDuty).map((j) => j.agentId);
     expect(plan.commutes.filter((c) => suites.includes(c.agentId))).toEqual([]);

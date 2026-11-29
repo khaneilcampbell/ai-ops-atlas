@@ -30,6 +30,9 @@ export const PLACE_TEXT: Record<string, PlaceText> = {
 
 /** One sentence per tab of a section that has more than one tab. */
 export const TAB_TEXT: Record<string, string> = {
+  overview: "What needs you today: failures, approvals waiting and what ran.",
+  "command-center": "The daily Atlas System Health Check: its agent team, each n8n step's real state, and the report it delivered.",
+  "career-studio": "Career Opportunity Research & Resume Studio: the job links it checked, the ranked shortlist, the master resume reference and what needs your review.",
   guide: "This guide.",
   intel: "Every project with its agents, automations, repositories and CI.",
   review: "Senior engineering reviews of the repositories, with recommendations you can hand to Claude.",
