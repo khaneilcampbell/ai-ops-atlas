@@ -19,7 +19,7 @@ import type {Agent} from "../../catalog/types";
  *   Floor 3 the tower's lower tier (the podium roof round it is planted terrace);
  *   Floor 4 the upper tier, set in, with the planted step terrace round it.
  * The atrium stays open from the lobby to the rooflight, with the gold rings hanging in it. Green glass all round
- * with bronze mullions, warm stone for the pylons, cores and fascias, and Atlas office furniture inside.
+ * with bronze mullions, warm stone for the cores and fascias, the gold portal round the atrium (Nov 29), and Atlas office furniture inside.
  */
 export const BOH_OFFICE_ID="skyline-business:Business Operations HQ";                    // stable id: kept through the Nov 24 rename
 /** Interior units per map unit. */
@@ -268,7 +268,7 @@ function atriumFront(out:{solid:Item[];glass:Item[]},level=1){
   out.solid.push(at(0,DOOR.h+.05,z,DOOR.w+.2,.1,.16,C.bronze));
   out.solid.push(at(0,3.0,z+ix(.53),ix(4.5),.24,ix(1.06),C.gold));                                  // the gold canopy outside, as on the exterior
  }
- for(const p of SHAPE.pylons)out.solid.push(over(p,0,LEVEL,C.stone));
+ for(const p of SHAPE.pylons)out.solid.push(over(p,0,LEVEL,C.gold)); // Nov 29: the gold portal, as outside
  for(const x of [-1,-.5,.5,1])out.solid.push(at(ix(x),LEVEL/2,iz(SHAPE.atrium[2])+.1,.08,LEVEL,.08,C.bronze));
 }
 /** The open atrium's edge on an upper level: a planted overlook with a gold rail along the tower's glass. */

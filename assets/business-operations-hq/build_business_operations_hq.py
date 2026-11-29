@@ -354,14 +354,16 @@ for x in [-1.0, -.5, 0.0, .5, 1.0]:                                             
     box(H, "bronze", x - .025, x + .025, AY0 - .06, AY0, DOOR_H + .04 if abs(x) < DOOR_W / 2 else 0, TOP)
 PYW = .6                                                                    # stone frame (pylon) width: broad, as in the concept
 REVEAL = .3                                                                 # how far the frame stands proud of the atrium glass (twice as deep, Nov 24)
-for sx in (-1, 1):                                                          # stone pylons framing the atrium, up to the header
-    box(H, "stone", sx * AX, sx * (AX + PYW), AY0 - REVEAL, FY + S2F + .05, 0, TOP + 1.2)
+# Nov 29 (Higgsfield concept, Khaneil's "enhance building designs"): the atrium's frame is a champagne-bronze portal,
+# pylons and header alike, as in the concept render; same boxes, so the GLB stays within its budget.
+for sx in (-1, 1):                                                          # gold pylons framing the atrium, up to the header
+    box(H, "gold", sx * AX, sx * (AX + PYW), AY0 - REVEAL, FY + S2F + .05, 0, TOP + 1.2)
     for k in range(3):                                                      # bronze fins on the tower face beside the frame
         x = sx * (AX + PYW + .2 + .25 * k)
         box(H, "bronze", x - .03, x + .03, FY - .05, FY, 2 * F, T1)
 # Crown (concept diagram, building section): a stone head with the emblem at the front, a stone rail at the back,
 # and a glazed rooflight between them over the atrium on slim bronze ribs, so daylight falls into the atrium.
-box(H, "stone", -AX - PYW, AX + PYW, AY0 - REVEAL, AY0 + .55, TOP + .1, TOP + 1.3)  # header block, above the roofline
+box(H, "gold", -AX - PYW, AX + PYW, AY0 - REVEAL, AY0 + .55, TOP + .1, TOP + 1.3)  # header block (gold portal), above the roofline
 box(H, "stone", -AX - .05, AX + .05, AY1 - .05, AY1 + .15, TOP, TOP + .6)             # back rail
 box(H, "clear", -AX, AX, AY0 + .45, AY1 - .05, TOP + .52, TOP + .55)                 # rooflight glass
 for x in (-.75, 0.0, .75):

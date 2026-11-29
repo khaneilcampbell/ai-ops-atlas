@@ -64,3 +64,11 @@ describe("Atlas Galleria on the shared style, outside, inside and Inside (Nov 29
     expect(readFileSync("src/views/map3d/centerCutawayPlan.ts", "utf8")).toMatch(/GLASS_TOP = ATLAS_STYLE\.glassTop/);
   });
 });
+
+describe("concept-led upgrades (Nov 29, Higgsfield concepts in ~/atlas-concepts)", () => {
+  it("Business Operations Center: the atrium's gold portal outside (build script, GLB) and inside", () => {
+    const script = readFileSync("assets/business-operations-hq/build_business_operations_hq.py", "utf8");
+    expect(script).toMatch(/box\(H, "gold", sx \* AX, sx \* \(AX \+ PYW\)/); expect(script).toMatch(/box\(H, "gold", -AX - PYW, AX \+ PYW/);
+    expect(readFileSync("src/views/office/businessHqInteriorPlan.ts", "utf8")).toMatch(/SHAPE\.pylons\)out\.solid\.push\(over\(p,0,LEVEL,C\.gold\)\)/);
+  });
+});
