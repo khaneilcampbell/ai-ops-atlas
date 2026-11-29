@@ -163,8 +163,12 @@ n8n has these published while the catalog (or the workflow's own description) ca
 or paused: Atlas · Executive Dispatch, Atlas · Executive Schedule, Atlas · Engineering Dispatch,
 Atlas · GitHub PR Delivery, Atlas · System Health Check, Connor Walsh · Security Sheet,
 Commerce · Product Lab hand-off. The Executive engine still refuses work because `atlas-executive`
-is paused in the catalog. Nothing was changed: either the catalog moves to `active` for the ones
-Khaneil wants live, or those workflows are unpublished. That is Khaneil's call.
+is paused in the catalog.
+
+Khaneil's decision (2026-11-29): the three that already run (System Health Check, Security
+Sheet, Product Lab hand-off) are now `active`/published in the catalog in this pull request. The
+four Executive and Engineering workflows stay paused in the catalog; whether to unpublish them in
+n8n is still open.
 
 ## Manual steps for Khaneil
 
