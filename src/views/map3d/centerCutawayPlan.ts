@@ -7,6 +7,10 @@ import type { Agent } from "../../catalog/types";
 import { MALL, MALL_KEY, mallFloor, type MallPlan } from "./mallPlan";
 import { MALL_CIRCULATION, MALL_IN, mallUnits, type UnitKind } from "../office/mallInteriorPlan";
 import type { Pt } from "./roads";
+import { STADIUM_KEY, type StadiumPlan } from "./stadiumPlan";
+import { stadiumCentre } from "./stadiumGeometry";
+import { STADIUM_INTERIOR } from "../office/stadiumInteriorPlan";
+import { GLASS as STADIUM_GLASS, SURROUND, bowlItems, concourseItems } from "../office/stadiumFitout";
 import { GALLERIA, GALLERIA_ATRIUM_LINE, GALLERIA_KEY, GALLERIA_UNITS, glassOutline, insidePoly, type GalleriaPlan } from "./galleriaPlan";
 import { BASE as GBASE, FINISH as GFINISH, GALLERIA_IN, fitout, galleriaRuns, plateOf, runBoxes, seg, toIn } from "../office/galleriaFitout";
 import { BUSINESS_STATION, BUSINESS_STATION_KEY } from "./businessStationPlan";
@@ -167,4 +171,15 @@ export function galleriaCutaway(g: Pick<GalleriaPlan, "s" | "toMap" | "y0" | "le
   });
   const [ox, oz] = g.toMap([40, 30]);
   return { key: GALLERIA_KEY, levels, seats: [], origin: { x: ox, z: oz }, k: GALLERIA_IN.k / g.s, levelH: GALLERIA_IN.heights[1], storey: GALLERIA.storeys[0], ground: 1, levelV, levelY };
+}
+
+/**
+ * Nov 29: Atlas Stadium as a cutaway (stadiumFitout, shared with its interior's open cutaway): the court and its
+ * surround, both tiers of seats with their aisles, the hospitality ring, the concourse with its kiosks and gates, and
+ * the curtain glass, the south-west quarter cut low as inside so the bowl reads. Four interior units to a map unit.
+ */
+export function stadiumCutaway(a: StadiumPlan): CutawayBuilding {
+  const [cx, cz] = stadiumCentre(a), I = STADIUM_INTERIOR, all = [...bowlItems(true), ...concourseItems(true)];
+  const solid: Box[] = [{ p: [0, 0.02, 0], s: [I.seatsInner.rx * 2, 0.04, I.seatsInner.rz * 2], c: SURROUND }, ...all.filter((q) => q.c !== STADIUM_GLASS)];
+  return { key: STADIUM_KEY, levels: [{ level: 0, solid, glass: all.filter((q) => q.c === STADIUM_GLASS) }], seats: [], origin: { x: cx, z: cz }, k: 4, levelH: 4, storey: 1, ground: 0 };
 }

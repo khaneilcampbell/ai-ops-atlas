@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "../../catalog";
-import { agencyCutaway, cutawayParts, galleriaCutaway, mallCutaway, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
+import { agencyCutaway, cutawayParts, galleriaCutaway, mallCutaway, stadiumCutaway, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
 import { MALL } from "./mallPlan";
+import { STADIUM, STADIUM_SCALE, stadiumCentre } from "./stadiumGeometry";
+import { STADIUM_BOX } from "./stadiumPlan";
 import { MALL_IN, mallUnits } from "../office/mallInteriorPlan";
 import { AGENCY } from "./marketingAgencyPlan";
 import { AGENCY_ROOMS } from "../office/agencyInteriorPlan";
@@ -109,5 +111,18 @@ describe("Atlas Galleria cutaway (Nov 29)", () => {
   });
   it("keeps the apron while the Galleria's shell gives way", () => {
     expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<Galleria building=\{!\(inside && OPEN_CENTERS\)\}/);
+  });
+});
+
+describe("Atlas Stadium cutaway (Nov 29)", () => {
+  const a = { x: 10, z: 20, w: STADIUM_BOX.w, d: STADIUM_BOX.d, accessX: 0, accessZ: 0 };
+  const b = stadiumCutaway(a), [near] = cutawayParts([b], 0, { [b.key]: true }), [cx, cz] = stadiumCentre(a);
+  it("fills the hall's own glass line on the map, the bowl round the court", () => {
+    const xs = near.glass.map((q) => Math.abs(q.p[0] - cx));
+    expect(Math.max(...xs)).toBeCloseTo((STADIUM.hall.x1 - 0.04) * STADIUM_SCALE, 1);
+    expect(near.solid.length).toBeGreaterThan(500);
+  });
+  it("gives the stadium's shell way to it while Inside is on", () => {
+    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<Stadium building=\{!\(inside && OPEN_CENTERS\)\}/);
   });
 });
