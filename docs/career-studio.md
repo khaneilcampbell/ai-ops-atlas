@@ -6,6 +6,10 @@ Mission → **Career Studio**. It reads a career profile, checks the job links i
 to 10 open roles in a spreadsheet, and builds a master resume reference PDF. It is an unpublished
 draft until Khaneil publishes it.
 
+In Atlas it is owned by **Grace Mwangi, Career Studio Lead** (`career-studio-lead`), who also owns the
+Career Execution Agent and has a desk in Projects & Portfolio Studio. She has no model or credentials
+of her own and works only through these two automations.
+
 It never applies, messages a recruiter, changes a profile, or calls an AI model. Matching is plain
 code (`ops/career-studio/engine.cjs`), tested on synthetic data only: real job-hunt content never
 goes in this repository.
