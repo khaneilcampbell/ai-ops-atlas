@@ -781,8 +781,10 @@ const SPIRE_H = 1.1;
  */
 export function fitDoor(door: Door): Door {
   const [w, h, d] = door.s;
-  return { ...door, s: [Math.max(w, passWidth), Math.max(h, standingClearHeight), d] };
+  return { ...door, s: [Math.max(w, passWidth, DOOR_MIN.w), Math.max(h, standingClearHeight, DOOR_MIN.h), d] };
 }
+/** Nov 29 (real-world proportions against the agent figure, 1.75 m = 0.365): a door at least 2.2 m tall and 1 m wide. */
+export const DOOR_MIN = { h: (2.2 * 0.365) / 1.75, w: (1.0 * 0.365) / 1.75 } as const;
 
 /** Commerce's lobby doors: sliding glass set flush in the lobby's clear glass, inside CommerceTower's gold portal. */
 function commerceDoor(t: Tower): Door {
