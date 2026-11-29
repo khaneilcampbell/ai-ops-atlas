@@ -66,7 +66,8 @@ landmarks:
     map_name: Vendor & Supplier Hub
     module: integration-exchange
     project: benjaire-site
-  # Nov 29: the Galleria is the Atlas Library: Knowledge Repository plus the Output Library.
+  # Nov 29: the Galleria was the Atlas Library: Knowledge Repository plus the Output Library. Later that day
+  # (Khaneil) it became Atlas Command Center: grouped with the Command Center below, it keeps this module there.
   "service:atlas-galleria":
     map_name: Atlas Galleria
     module: knowledge-repository
@@ -111,10 +112,12 @@ merged:
   # center itself, now a filler building grouped with it. (Nov 29: knowledge moved to the Atlas Library.)
   "service:airport-building:cargo": "service:ai-engineering-center"
   "project:github-profile": "service:ai-engineering-center"
-  # Atlas Library (the Galleria, Nov 29): knowledge and the Output Library
-  "service:financial:financial-planning": "service:atlas-galleria"
-  # Atlas Command Center (Nov 29): Data Intelligence works on Atlas's own data (its agents are Atlas's)
+  # Atlas Command Center (Nov 29): Data Intelligence works on Atlas's own data (its agents are Atlas's). Later that
+  # day (Khaneil: "make Atlas Library - Atlas Command Center - transfer all data to that building") the Command
+  # Center moved into the Library building, which keeps knowledge and the Output Library here too.
   "service:financial:residence": "project:ai-ops-atlas"
+  "service:atlas-galleria": "project:ai-ops-atlas"
+  "service:financial:financial-planning": "project:ai-ops-atlas"
   # Atlas Airport Control Tower (Nov 29): observability
   "service:airport-building:operations": "service:airport-building:tower"
   # Business Operations HQ (its own building in the Financial District corner since Nov 24): the Financial District
