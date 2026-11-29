@@ -4,6 +4,9 @@ import { AGENCY_ROOMS, INTERIOR as AI, atriumOpen } from "../office/agencyInteri
 import { agencyAssignedAgent } from "../office/agencyWorkplaces";
 import { furnish, seatedFigure } from "../office/agencyFurnish";
 import type { Agent } from "../../catalog/types";
+import { MALL, MALL_KEY, mallFloor, type MallPlan } from "./mallPlan";
+import { MALL_CIRCULATION, MALL_IN, mallUnits, type UnitKind } from "../office/mallInteriorPlan";
+import type { Pt } from "./roads";
 import { BUSINESS_STATION, BUSINESS_STATION_KEY } from "./businessStationPlan";
 import type { RailStop } from "./perimeterRailPlan";
 import { STATION_LEVELS, K as SK, LEVEL as SL, WALL as SW, stationLevel } from "../office/stationInteriorPlan";
@@ -89,4 +92,43 @@ export function agencyCutaway(a: { cx: number; cz: number }, agents: readonly Ag
     return { level, solid, glass: [] as Box[] };
   });
   return { key: AGENCY_KEY, levels, seats: [], origin: { x: a.cx, z: a.cz }, k: AI.scale, levelH: AI.storey, storey: AGENCY.storey, ground: 0 };
+}
+
+/**
+ * Nov 29: Atlas Marketplace as a cutaway. The interior (mallInteriorPlan) is a schematic on its own expanded plate, so
+ * the map draws the same units (names and kinds from mallUnits, in the same order) on the map's own floors
+ * (mallFloor, which narrow as they rise): each floor's slab, every unit's floor in its kind's tone, the walls between
+ * units and the glass shopfronts on the atrium side, a hallway's width back from the atrium rail. Map units (k 1).
+ */
+export function mallCutaway(p: Pick<MallPlan, "cx" | "cz" | "rx" | "rz">): CutawayBuilding {
+  const units = mallUnits(), n = MALL_IN.segmentsPerUnit, hall = MALL_CIRCULATION.hallway * (p.rx / MALL_IN.rx), wall = MALL.floor * 0.72;
+  const tone: Record<UnitKind, string> = { shop: "#e2d6c3", vacant: "#d8d3ca", food: "#c9ab86", hall: "#d9c3a5", studio: "#d1d1cc", service: "#b9b4aa" };
+  // A box from a to b (centre line), d deep, h high, its foot at y; at least `span` long so curved pieces meet.
+  const strip = (a: Pt, b: Pt, d: number, y: number, h: number, c: string, span = 0): Box => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    return { p: [(a[0] + b[0]) / 2, y + h / 2, (a[1] + b[1]) / 2], s: [Math.max(len, span) + 0.01, h, d], c, r: Math.atan2(-dz, dx) };
+  };
+  const edge = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const levels = Array.from({ length: MALL.levels }, (_, level) => {
+    const { outer, inner } = mallFloor({ cx: 0, cz: 0, rx: p.rx, rz: p.rz }, level), solid: Box[] = [], glass: Box[] = [];
+    const front = inner.map(([x, z], i): Pt => { const dx = outer[i][0] - x, dz = outer[i][1] - z, k = Math.max(0.3, hall / Math.hypot(dx, dz)); return [x + dx * k, z + dz * k]; });
+    const back = outer.map(([x, z], i): Pt => [x + (inner[i][0] - x) * 0.06, z + (inner[i][1] - z) * 0.06]);
+    for (let i = 0; i < outer.length - 1; i++) {
+      // The slab across the floor, edge to edge.
+      const o = mid(outer[i], outer[i + 1]), q = mid(inner[i], inner[i + 1]);
+      solid.push(strip(mid(outer[i], inner[i]), mid(outer[i + 1], inner[i + 1]), Math.hypot(o[0] - q[0], o[1] - q[1]), -MALL.slab, MALL.slab, "#e6dfd2", edge(outer[i], outer[i + 1])));
+    }
+    for (const u of units.filter((x) => x.level === level)) {
+      const a = u.index * n;
+      for (let i = a; i < Math.min(a + n, front.length - 1); i++) {
+        const f = mid(front[i], front[i + 1]), b = mid(back[i], back[i + 1]), d = Math.hypot(f[0] - b[0], f[1] - b[1]);
+        solid.push(strip(mid(front[i], back[i]), mid(front[i + 1], back[i + 1]), d, 0, 0.02, tone[u.kind], edge(back[i], back[i + 1])));
+        glass.push(strip(front[i], front[i + 1], 0.03, 0, wall, "#d9e6df"));
+      }
+      for (const i of [a, Math.min(a + n, front.length - 1)]) solid.push(strip(front[i], back[i], 0.05, 0, wall, "#efe6d2"));
+    }
+    return { level, solid, glass };
+  });
+  return { key: MALL_KEY, levels, seats: [], origin: { x: p.cx, z: p.cz }, k: 1, levelH: MALL.floor, storey: MALL.floor, ground: 0 };
 }

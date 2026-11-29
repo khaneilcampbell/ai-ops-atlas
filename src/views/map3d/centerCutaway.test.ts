@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "../../catalog";
-import { agencyCutaway, cutawayParts, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
+import { agencyCutaway, cutawayParts, mallCutaway, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
+import { MALL } from "./mallPlan";
+import { MALL_IN, mallUnits } from "../office/mallInteriorPlan";
 import { AGENCY } from "./marketingAgencyPlan";
 import { AGENCY_ROOMS } from "../office/agencyInteriorPlan";
 import { furnish } from "../office/agencyFurnish";
@@ -80,5 +82,17 @@ describe("Marketing Agency cutaway (Nov 29)", () => {
   });
   it("gives the agency's shell way to it while Inside is on", () => {
     expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<MarketingAgency building=\{!\(inside && OPEN_CENTERS\)\}/);
+  });
+});
+
+describe("Atlas Marketplace cutaway (Nov 29)", () => {
+  const p = { cx: 3, cz: -2, rx: 6, rz: 5 }, b = mallCutaway(p), [near] = cutawayParts([b], 0, { [b.key]: true });
+  it("puts every unit of the interior on the map's own floors, inside each floor's outline", () => {
+    expect(b.levels.length).toBe(MALL.levels);
+    for (const q of near.solid) { const dx = (q.p[0] - p.cx) / p.rx, dz = (q.p[2] - p.cz) / p.rz; expect(Math.hypot(dx, dz)).toBeLessThan(1.12); }
+    expect(near.glass.length).toBe(mallUnits().length * MALL_IN.segmentsPerUnit);
+  });
+  it("keeps the plaza while the mall's shell gives way", () => {
+    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<Mall building=\{!\(inside && OPEN_CENTERS\)\}/);
   });
 });
