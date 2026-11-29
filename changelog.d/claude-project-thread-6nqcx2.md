@@ -1,1 +1,1 @@
-- 2026-11-29 · Atlas can now plan and run an organizational mission across its six departments as a dry run: Yusuf plans, you approve the exact plan and two gates, reviews can send work back, and you get one report. Nothing outside Atlas runs yet (#PR)
+- 2026-11-29 · Atlas can now plan and run an organizational mission across its six departments as a dry run: Yusuf plans, you approve the exact plan and two gates, reviews can send work back, and you get one report. Nothing outside Atlas runs yet (#552)
