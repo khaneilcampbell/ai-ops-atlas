@@ -1,0 +1,1 @@
+- 2026-11-29 · Atlas Radio: a music button in the header opens an Apple Music player for your playlists, search and queue on the Atlas web page. It needs your Apple Music key on the site first; the setup steps are inside. (#PR)

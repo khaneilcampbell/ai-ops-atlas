@@ -1,6 +1,8 @@
 # Cloudflare Pages response headers for the hosted web build.
+# Apple hosts are for Atlas Radio only (MusicKit JS from Apple's CDN, the Apple Music API, artwork on
+# mzstatic.com, protected audio streams and Apple's sign-in window). See docs/atlas-radio.md.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://js-cdn.music.apple.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.mzstatic.com; connect-src 'self' https://*.apple.com https://*.mzstatic.com; media-src 'self' blob: https://*.apple.com https://*.mzstatic.com; worker-src 'self' blob:; frame-src https://*.apple.com; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
