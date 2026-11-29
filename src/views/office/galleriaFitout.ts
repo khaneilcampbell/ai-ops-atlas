@@ -1,6 +1,7 @@
 import type {Pt} from '../map3d/roads';
 import {ATLAS_STYLE as A} from '../map3d/atlasStyle';
 import {GALLERIA,GALLERIA_BASEMENT,insidePoly,slabOutline,type GalleriaKind,type GalleriaUnit} from '../map3d/galleriaPlan';
+import {CC_DESK_ROOMS,ccDesks} from './commandCenterInteriorPlan';
 
 /**
  * The Galleria's fit-out (moved from GalleriaInterior.tsx on Nov 29 so the map's Inside cutaway draws the very same
@@ -39,7 +40,10 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean):B[]{
  const wall=near?.9:2.8;
  if(u.kind!=='parking')poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length];if(i===front){out.push(seg(a,b,y,.06,.08,ACCENT[u.kind]),seg(a,b,y+2.6,.3,.1,ACCENT[u.kind]));}else out.push(seg(a,b,y,wall,.12,'#f7f7f0'));});
  const grid=(step:number,each:(x:number,z:number,i:number)=>void,pad=.6)=>{let i=0;for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step)if(inside(x,z,pad))each(x,z,i++);};
- switch(u.kind){
+ // Nov 29: Atlas Command Center's desk rooms get one desk and screen per seat (commandCenterInteriorPlan.ts), where its agents sit.
+ const deskRoom=CC_DESK_ROOMS.findIndex(r=>r.unit===u.id);
+ if(deskRoom>=0){for(const at of ccDesks(deskRoom)){const [x,z]=toIn(at);out.push({p:[x,y,z],s:[1.1,.75,.6],c:'#b28c56'},{p:[x,y+.75,z-.12],s:[.5,.32,.04],c:'#18372b'});}}
+ else switch(u.kind){
   case 'market':
    // Shelving aisles run north-south, checkouts line the shopfront.
    for(let x=x0+1.2;x<x1-.8;x+=1.5)for(let z=z0+1;z<z1-1;z+=.5)if(inside(x,z,.7))out.push({p:[x,y,z],s:[.5,1.5,.52],c:(Math.floor(z*2)%3===0)?'#e9e3d3':'#c9a35a'});
