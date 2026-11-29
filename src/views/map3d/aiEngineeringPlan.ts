@@ -242,7 +242,7 @@ export function aiEngCampusParts(p:AiEngPlan,base:number):CampusParts{
   return {box,shrub,tree};
  };
  // A glass block: green-gray glass, an ivory slab at every storey's line and its top, dark-bronze mullions and a
- // champagne fin every third bay; an atrium can be carved out of its south face (no glass or slab in it).
+ // champagne fin every other bay (Nov 29; was every third); an atrium can be carved out of its south face (no glass or slab in it).
  const glassBlock=(out:AiEngParts,[x0,x1,z0,z1]:Rect,y0:number,y1:number,atrium?:CampusBlock['atrium'])=>{const {box}=kit(out);
   const cut=atrium&&{ax0:atrium.x0,ax1:atrium.x1,az:z1-atrium.depth,ah:atrium.h};
   const fill=(list:Inst[],ya:number,yb:number,c:string,e=0)=>{
@@ -257,7 +257,8 @@ export function aiEngCampusParts(p:AiEngPlan,base:number):CampusParts{
   for(const [ax,bx,az,bz,along] of faces){const len=along==='x'?bx-ax:bz-az,n=Math.max(2,Math.round(len/.45));
    for(let i=1;i<n;i++){const t=i/n,x=along==='x'?ax+(bx-ax)*t:ax,z=along==='x'?az:az+(bz-az)*t;
     if(atrium&&az===z1&&bz===z1&&x>atrium.x0-.05&&x<atrium.x1+.05&&y0<atrium.h)continue;
-    const fin=i%3===0,dx=along==='x'?(fin?.05:.03):(fin?.14:.04),dz=along==='x'?(fin?.14:.04):(fin?.05:.03);
+    // Nov 29 (Higgsfield concept): a champagne fin every other bay, so the wings read as the concept's bronze bands.
+    const fin=i%2===0,dx=along==='x'?(fin?.05:.03):(fin?.14:.04),dz=along==='x'?(fin?.14:.04):(fin?.05:.03);
     box(out.solid,x-dx/2,x+dx/2,z-dz/2,z+dz/2,y0,y1,fin?K.fin:K.mullion);}}
  };
  // Stepped, planted tiers; the terrace each tier leaves on the one below is a planted strip with shrubs.

@@ -35,12 +35,12 @@ export function campusLevel(id:CampusId,level:number,origin:[number,number]=camp
  const over=([x0,x1,z0,z1]:R,y0:number,y1:number,c:string,inset=0):Item=>({p:[ix((x0+x1)/2),(y0+y1)/2,iz((z0+z1)/2)],s:[(x1-x0)*K-2*inset,y1-y0,(z1-z0)*K-2*inset],c});
  const at=(x:number,y:number,z:number,w:number,h:number,d:number,c:string):Item=>({p:[x,y,z],s:[w,h,d],c});
  const out:AiEngLevel={level,name:L.name,floors:L.floors,kind:L.kind,seats:[],solid:[],glass:[],lights:[],plants:[],labels:[],visitors:[]};
- // Glass walls round an outline: mullions, a champagne fin every third bay, openings [from, to] per face (map units).
+ // Glass walls round an outline: mullions, a champagne fin every other bay (Nov 29, as outside), openings [from, to] per face (map units).
  const shell=([x0,x1,z0,z1]:R,open:{e?:[number,number][];s?:[number,number][]}={},h=WALL)=>{
   const run=(along:"x"|"z",fixed:number,a0:number,a1:number,gaps:[number,number][]=[])=>{const cuts=[a0,...gaps.flat(),a1];
    for(let i=0;i<cuts.length;i+=2){const u=cuts[i],v=cuts[i+1];if(v-u<.05)continue;
     out.glass.push(along==="x"?over([u,v,fixed-.01,fixed+.01],0,h,C.glass):over([fixed-.01,fixed+.01,u,v],0,h,C.glass));
-    const n=Math.max(1,Math.round((v-u)/.45));for(let k=0;k<=n;k++){const t=u+(v-u)*k/n,fin=k%3===0;
+    const n=Math.max(1,Math.round((v-u)/.45));for(let k=0;k<=n;k++){const t=u+(v-u)*k/n,fin=k%2===0;
      out.solid.push(along==="x"?at(ix(t),h/2,iz(fixed),fin?.12:.06,h,fin?.3:.08,fin?C.fin:C.mullion):at(ix(fixed),h/2,iz(t),fin?.3:.08,h,fin?.12:.06,fin?C.fin:C.mullion));}}};
   run("x",z0,x0,x1);run("x",z1,x0,x1,open.s);run("z",x0,z0,z1);run("z",x1,z0,z1,open.e);
   for(const q of [[x0,x1,z0-.02,z0+.02],[x0,x1,z1-.02,z1+.02],[x0-.02,x0+.02,z0,z1],[x1-.02,x1+.02,z0,z1]] as R[])out.solid.push(over(q,h-.12,h,C.slab));

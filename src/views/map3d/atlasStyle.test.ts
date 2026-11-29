@@ -72,3 +72,10 @@ describe("concept-led upgrades (Nov 29, Higgsfield concepts in ~/atlas-concepts)
     expect(readFileSync("src/views/office/businessHqInteriorPlan.ts", "utf8")).toMatch(/SHAPE\.pylons\)out\.solid\.push\(over\(p,0,LEVEL,C\.gold\)\)/);
   });
 });
+
+describe("AI Engineering Center's bronze bands (Nov 29 concept)", () => {
+  it("puts a champagne fin on every other bay outside and inside alike", () => {
+    expect(readFileSync("src/views/map3d/aiEngineeringPlan.ts", "utf8")).toMatch(/const fin=i%2===0/);
+    expect(readFileSync("src/views/office/aiEngineeringInteriorPlan.ts", "utf8")).toMatch(/fin=k%2===0/);
+  });
+});
