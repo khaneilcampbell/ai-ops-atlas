@@ -117,3 +117,19 @@ describe('Benjaire Marketing Agency',()=>{
   expect(hits).toEqual([]);
  });
 });
+
+import {agencyDetails} from './marketingAgencyPlan';
+describe('Product & Growth Studio refinements (Khaneil, Nov 28: same shape and scale)',()=>{
+ it('keeps the massing and adds a set-back roof terrace below the roofline, forecourt planting and bollard lights',()=>{
+  // The shell's numbers are unchanged: footprint, height, slot, sweep and arch.
+  expect([AGENCY.length,AGENCY.depth,AGENCY.westH,AGENCY.eastHigh,AGENCY.cutW]).toEqual([9.6,4.8,3.1,3.84,.5]);
+  for(const g of ['district','none'] as const){
+   const s=buildScene(layoutMap(catalog,[],g)),a=s.agency;if(!a)continue;const d=agencyDetails(a,0);
+   const terrace=d.solid;expect(terrace.length).toBeGreaterThan(4);
+   for(const q of terrace){expect(q.p[0]-q.s[0]/2).toBeGreaterThanOrEqual(a.x+.4);expect(q.p[2]-q.s[2]/2).toBeGreaterThanOrEqual(a.z+.4);expect(q.p[2]+q.s[2]/2).toBeLessThanOrEqual(a.z+AGENCY.depth-.4);
+    expect(q.p[1]).toBeGreaterThanOrEqual(AGENCY.westH-1e-9);expect(q.p[1]+q.s[1]).toBeLessThanOrEqual(AGENCY.westH+.12);}
+   expect(d.lights.length).toBeGreaterThanOrEqual(4);expect(d.flowers.length).toBeGreaterThan(10);
+  }
+  const src=readFileSync('src/views/map3d/MarketingAgency.tsx','utf8');expect(src).not.toMatch(/<(point|spot)Light/);expect(src).toMatch(/#8f6a3e/);
+ });
+});
