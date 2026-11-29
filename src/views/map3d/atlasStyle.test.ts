@@ -14,10 +14,11 @@ describe("the shared Atlas style", () => {
       AtlasHq: ["white", "roof", "canopy"], RibbonTower: ["ribbon", "white", "pglass", "umbrella"], GithubTower: ["lobby"],
       IntelligenceHub: ["stone", "frames"], PortfolioSite: ["white", "dark", "lobby", "ceiling"], SocLab: ["steel"],
       Galleria: ["slab", "paving", "roof", "glass", "planter"], Mall: ["slab", "roof", "glass", "edge", "stem"],
+      Stadium: ["soffit", "steel", "glass", "podium"], CircaTowers: ["glass", "storefront", "floors", "finish", "lobby"],
     };
     for (const [f, mats] of Object.entries(files)) {
       const src = readFileSync(`src/views/map3d/${f}.tsx`, "utf8");
-      expect(src, f).toContain("import {ATLAS_STYLE as A} from './atlasStyle';");
+      expect(src, f).toMatch(/import \{ATLAS_STYLE as A\} from ['"]\.\/atlasStyle['"];/);
       for (const m of mats) expect(src, `${f} ${m}`).toMatch(new RegExp(`${m}:(focusable\\()?new THREE\\.MeshStandardMaterial\\(\\{color:A\\.\\w+,`));
     }
   });
