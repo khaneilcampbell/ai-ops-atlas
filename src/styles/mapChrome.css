@@ -33,7 +33,7 @@
 .m3-plaque.compact::before { background: linear-gradient(var(--glass-line-strong), transparent); }
 .m3-plaque.compact.hover { background: var(--glass-hover); border-color: var(--glass-line-strong); }
 .m3-plaque.compact.hover::after { border-top-color: var(--glass-hover); }
-.m3-plaque.compact.selected { background: var(--glass-strong); border-color: var(--gold); color: var(--white); box-shadow: 0 0 0 3px var(--gold-ring), var(--glass-shadow); }
+.m3-plaque.compact.selected { background: var(--glass-strong); border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-ring), var(--glass-shadow); }
 .m3-plaque.compact.selected::after { border-top-color: var(--gold); }
 .m3-plaque.compact.selected::before { background: var(--gold); }
 
@@ -83,6 +83,11 @@
 
 /* ── The project bar under the map ─────────────────────────────────────────────────────────── */
 .map-bar { background: linear-gradient(180deg, var(--forest-800), var(--forest-900)); border-top: 1px solid var(--glass-line); }
+
+/* Phone: the toolbar keeps mobile.css's tight padding so every control fits in one row. */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  .map-stage .map-controls { padding: var(--space-1); gap: 0; }
+}
 
 /* Where blur is not supported, the glass falls back to the solid forest it already was. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
