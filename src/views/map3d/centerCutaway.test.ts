@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "../../catalog";
-import { cutawayParts, type CutawayBuilding } from "./centerCutawayPlan";
+import { agencyCutaway, cutawayParts, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
+import { AGENCY } from "./marketingAgencyPlan";
+import { AGENCY_ROOMS } from "../office/agencyInteriorPlan";
+import { furnish } from "../office/agencyFurnish";
+import { BUSINESS_STATION, businessStationBox } from "./businessStationPlan";
+import { stationPoint } from "./perimeterRailPlan";
 import { FLY_TO_BUSIEST, OPEN_CENTERS, OPEN_WAVE_TOWER, keepsExterior } from "./inside";
 import { HQ_LEVELS, K as HK, LEVEL as HL, hqLevel, seatBohAgents } from "../office/businessHqInteriorPlan";
 import { AIENG_INTERIOR_LEVELS, K as AK, LEVEL as AL, aiEngLevel, seatAiEngAgents } from "../office/aiEngineeringInteriorPlan";
@@ -36,5 +41,44 @@ describe("the Inside toggle opens every building that has an interior", () => {
   it("draws nothing when the toggle is off", () => {
     const src = readFileSync("src/views/map3d/CenterCutaways.tsx", "utf8");
     expect(src).toMatch(/if \(!on\) return null;/); expect(src).toMatch(/if \(!on\) return \[\];/);
+  });
+});
+
+describe("Business District Rail Station cutaway (Nov 29)", () => {
+  const stop = { point: [10, -4] as [number, number], yaw: 0.6 };
+  const b = stationCutaway(stop), [part] = cutawayParts([b], 0, { [b.key]: true });
+  it("turns with the track: the concourse floor sits where the map's concourse stands", () => {
+    const cc = BUSINESS_STATION.concourse, [x, z] = stationPoint(stop, (cc.x0 + cc.x1) / 2, (cc.z0 + cc.z1) / 2);
+    const floors = part.solid.filter((q) => Math.abs(q.p[1] - cc.floor) < 0.2 && q.s[0] * q.s[2] > 4);
+    expect(floors.some((q) => Math.hypot(q.p[0] - x, q.p[2] - z) < 0.6)).toBe(true);
+    expect(floors.every((q) => Math.abs((q.r ?? 0) - (stop.yaw - Math.PI / 2)) < 1e-9)).toBe(true);
+  });
+  it("leaves the track and the berthed train to the map, and stays inside the canopy", () => {
+    const box = businessStationBox(stop);
+    for (const q of [...part.solid, ...part.glass]) {
+      const lx = Math.sin(stop.yaw) * (q.p[0] - stop.point[0]) + Math.cos(stop.yaw) * (q.p[2] - stop.point[1]);
+      const lz = -Math.cos(stop.yaw) * (q.p[0] - stop.point[0]) + Math.sin(stop.yaw) * (q.p[2] - stop.point[1]);
+      if (q.p[1] < 0.5) expect(Math.abs(lz) > 0.5 || Math.abs(lx) > 6).toBe(true);
+      expect(Math.abs(q.p[0] - box.x) < box.w / 2 + 3 && Math.abs(q.p[2] - box.z) < box.d / 2 + 3).toBe(true);
+    }
+  });
+  it("hides the station's exterior while Inside is on", () => {
+    expect(readFileSync("src/views/map3d/HillsCommunity.tsx", "utf8")).toMatch(/business&&!stationOpen&&/);
+  });
+});
+
+describe("Marketing Agency cutaway (Nov 29)", () => {
+  const b = agencyCutaway({ cx: 5, cz: 7 }, catalog.agents), [far] = cutawayParts([b], 0, {}), [near] = cutawayParts([b], 0, { [b.key]: true });
+  it("draws the same furniture as the interior, every floor near and the lobby far", () => {
+    const pieces = AGENCY_ROOMS.reduce((n, r) => n + furnish(r).items.length, 0);
+    expect(near.solid.length).toBeGreaterThan(pieces);
+    expect(Math.max(...far.solid.map((q) => q.p[1]))).toBeLessThan(AGENCY.storey);
+    expect(Math.max(...near.solid.map((q) => q.p[1]))).toBeGreaterThan(AGENCY.storey * 3 - 0.1);
+  });
+  it("stays inside the building's footprint and leaves the atrium open above the lobby", () => {
+    for (const q of near.solid) { expect(Math.abs(q.p[0] - 5)).toBeLessThan(AGENCY.length / 2 + 0.01); expect(Math.abs(q.p[2] - 7)).toBeLessThan(AGENCY.depth / 2 + 0.01); }
+  });
+  it("gives the agency's shell way to it while Inside is on", () => {
+    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<MarketingAgency building=\{!\(inside && OPEN_CENTERS\)\}/);
   });
 });

@@ -91,7 +91,9 @@ export const TRAIN_DOOR={x:.26,y:.16,z:.24,leaf:{p:[0,0,.09],s:[.014,.4,.18],c:'
 export const TRAIN_NOSE=(end:1|-1):Inst[]=>[{p:[0,.2,end*.5],s:[.25,.27,.8],c:'#f4f4ef'},{p:[0,.4,end*.7],s:[.18,.09,.34]}];
 const NO_WALKS:[[number,number],[number,number]][]=[];
 /** Ground-level track, platforms and ramps share the same sampled route as the train. */
-export function CommunityRail({plan:p,travel,agents,community,financial,roads,clearRoads=[],keepClear=[],land,walks=NO_WALKS,bothSides,g,m,pick,moving,night,agentTag,onAgentHover,businessHq,aiEngineering}:{plan?:RailPlan;
+export function CommunityRail({plan:p,travel,agents,community,financial,roads,clearRoads=[],keepClear=[],land,walks=NO_WALKS,bothSides,g,m,pick,moving,night,agentTag,onAgentHover,businessHq,aiEngineering,stationOpen}:{plan?:RailPlan;
+  /** Nov 29: Inside on, the Business District Rail Station gives way to its own interior (CenterCutaways). */
+  stationOpen?:boolean;
   /** Business Operations Center, which the Business District Rail Station's bridge reaches (businessStationPlan.ts). */
   businessHq?:BusinessHqPlan;
   /** Nov 25: AI Engineering Center, whose skybridge leaves the station concourse's west wall. */
@@ -229,7 +231,7 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
  if(!p||!deck)return null;
  return <><group name="atlas-perimeter-railway"><Instanced items={parts.solid} geometry={g.box} material={m.plain}/><Instanced items={parts.paths} geometry={g.box} material={m.plain}/><Instanced items={parts.platforms} geometry={g.box} material={m.plain} pick={pick.of(parts.stationKeys)}/><Instanced items={parts.lights} geometry={g.box} material={night?m.lamp:m.plain}/>
  </group>{station&&<><Instanced items={station.metal} geometry={g.box} material={m.metal}/><Instanced items={station.accents} geometry={g.box} material={m.plain}/><Instanced items={station.glass} geometry={g.box} material={stationGlass} shadow={false}/></>}
- {business&&<group name="business-district-rail-station"><mesh geometry={business.canopy} material={canopyMat} castShadow receiveShadow/><mesh geometry={business.skylight} material={stationGlass}/>
+ {business&&!stationOpen&&<group name="business-district-rail-station"><mesh geometry={business.canopy} material={canopyMat} castShadow receiveShadow/><mesh geometry={business.skylight} material={stationGlass}/>
   <Instanced items={business.solid} geometry={g.box} material={m.plain} pick={pick.of(business.keys(business.solid.length))}/>
   <Instanced items={business.glass} geometry={g.box} material={stationGlass} shadow={false} pick={pick.of(business.keys(business.glass.length))}/>
   <Instanced items={business.tinted} geometry={g.box} material={tintedGlass} shadow={false} pick={pick.of(business.keys(business.tinted.length))}/>

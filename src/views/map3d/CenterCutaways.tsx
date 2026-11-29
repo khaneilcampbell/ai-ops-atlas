@@ -7,8 +7,8 @@ import { AIENG_KEY, TUNNEL, type AiEngPlan } from "./aiEngineeringPlan";
 import { HQ_LEVELS, K as HK, LEVEL as HL, hqLevel, seatBohAgents } from "../office/businessHqInteriorPlan";
 import { AIENG_INTERIOR_LEVELS, K as AK, LEVEL as AL, aiEngLevel, campusCentre, seatAiEngAgents } from "../office/aiEngineeringInteriorPlan";
 import type { Agent } from "../../catalog/types";
-import { cutawayParts, type CutawayBuilding } from "./centerCutawayPlan";
-
+import { agencyCutaway, cutawayParts, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
+import type { RailStop } from "./perimeterRailPlan";
 /**
  * The Inside toggle's cutaways for the two Centers (Khaneil, Nov 28: "make the button shows the interior of all Atlas
  * buildings while viewing the exterior"). Their exteriors give way to their own interiors (businessHqInteriorPlan,
@@ -16,7 +16,7 @@ import { cutawayParts, type CutawayBuilding } from "./centerCutawayPlan";
  * when the camera is near; the ground floor's plan, desks and agents only, from further off. Instanced on the city's
  * box and cylinder, so a few draws each. Clicking any part still selects the building.
  */
-export function CenterCutaways({ on, boh, ai, agents, base, nearDist, g, m, night, pick }: { on: boolean; boh?: BusinessHqPlan; ai?: AiEngPlan; agents: readonly Agent[]; base: number; nearDist: number; g: ReturnType<typeof useGeometries>; m: ReturnType<typeof useMaterials>; night: boolean; pick: PickHandlerSet }) {
+export function CenterCutaways({ on, boh, ai, station, agency, agents, base, nearDist, g, m, night, pick }: { on: boolean; boh?: BusinessHqPlan; ai?: AiEngPlan; station?: Pick<RailStop, "point" | "yaw">; agency?: { cx: number; cz: number }; agents: readonly Agent[]; base: number; nearDist: number; g: ReturnType<typeof useGeometries>; m: ReturnType<typeof useMaterials>; night: boolean; pick: PickHandlerSet }) {
   const buildings = useMemo<CutawayBuilding[]>(() => {
     if (!on) return [];
     const out: CutawayBuilding[] = [];
@@ -28,8 +28,10 @@ export function CenterCutaways({ on, boh, ai, agents, base, nearDist, g, m, nigh
       const levels = AIENG_INTERIOR_LEVELS.map(aiEngLevel), [cx, cz] = campusCentre("anchor");
       out.push({ key: AIENG_KEY, levels, seats: seatAiEngAgents(agents, levels).map((s) => s.seat), origin: { x: ai.x + cx, z: ai.z + cz }, k: AK, levelH: AL, storey: 1.25, ground: 1, below: TUNNEL.depth });
     }
+    if (station) out.push(stationCutaway(station));
+    if (agency) out.push(agencyCutaway(agency, agents));
     return out;
-  }, [on, boh, ai, agents]);
+  }, [on, boh, ai, station, agency, agents]);
   // Near or far, by the camera's distance to each building, checked a few times a second; it holds a little past the edge.
   const [near, setNear] = useState<Record<string, boolean>>({});
   const tick = useRef(0);
