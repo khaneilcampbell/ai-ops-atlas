@@ -1,6 +1,7 @@
 import type {Pt} from '../map3d/roads';
 import {ATLAS_STYLE as A} from '../map3d/atlasStyle';
-import {GALLERIA,GALLERIA_BASEMENT,insidePoly,slabOutline,type GalleriaKind,type GalleriaUnit} from '../map3d/galleriaPlan';
+import {GALLERIA,GALLERIA_BASEMENT,GALLERIA_DOOR,GALLERIA_NOTCH,insidePoly,slabOutline,type GalleriaKind,type GalleriaUnit} from '../map3d/galleriaPlan';
+import {CC_DESK_ROOMS,ccDesks} from './commandCenterInteriorPlan';
 
 /**
  * The Galleria's fit-out (moved from GalleriaInterior.tsx on Nov 29 so the map's Inside cutaway draws the very same
@@ -37,9 +38,14 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean):B[]{
  const [cx,cz]=COLUMN_IN;let front=0,best=Infinity;
  poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length],d=Math.hypot((a[0]+b[0])/2-cx,(a[1]+b[1])/2-cz);if(d<best){best=d;front=i;}});
  const wall=near?.9:2.8;
- if(u.kind!=='parking')poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length];if(i===front){out.push(seg(a,b,y,.06,.08,ACCENT[u.kind]),seg(a,b,y+2.6,.3,.1,ACCENT[u.kind]));}else out.push(seg(a,b,y,wall,.12,'#f7f7f0'));});
+ // The lobby stays open on the two sides that meet the entrance notch, so the front door leads straight in (lobbyDoor).
+ const [nx,nz]=toIn(GALLERIA_NOTCH),atNotch=(p:Pt)=>Math.hypot(p[0]-nx,p[1]-nz)<1e-6;
+ if(u.kind!=='parking')poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length];if(u.kind==='lobby'&&(atNotch(a)||atNotch(b)))return;if(i===front){out.push(seg(a,b,y,.06,.08,ACCENT[u.kind]),seg(a,b,y+2.6,.3,.1,ACCENT[u.kind]));}else out.push(seg(a,b,y,wall,.12,'#f7f7f0'));});
  const grid=(step:number,each:(x:number,z:number,i:number)=>void,pad=.6)=>{let i=0;for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step)if(inside(x,z,pad))each(x,z,i++);};
- switch(u.kind){
+ // Nov 29: Atlas Command Center's desk rooms get one desk and screen per seat (commandCenterInteriorPlan.ts), where its agents sit.
+ const deskRoom=CC_DESK_ROOMS.findIndex(r=>r.unit===u.id);
+ if(deskRoom>=0){for(const at of ccDesks(deskRoom)){const [x,z]=toIn(at);out.push({p:[x,y,z],s:[1.1,.75,.6],c:'#b28c56'},{p:[x,y+.75,z-.12],s:[.5,.32,.04],c:'#18372b'});}}
+ else switch(u.kind){
   case 'market':
    // Shelving aisles run north-south, checkouts line the shopfront.
    for(let x=x0+1.2;x<x1-.8;x+=1.5)for(let z=z0+1;z<z1-1;z+=.5)if(inside(x,z,.7))out.push({p:[x,y,z],s:[.5,1.5,.52],c:(Math.floor(z*2)%3===0)?'#e9e3d3':'#c9a35a'});
@@ -49,7 +55,7 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean):B[]{
   case 'shop':grid(1.4,(x,z,i)=>out.push(i%3===0?{p:[x,y,z],s:[1.1,.95,.5],c:ACCENT.shop}:{p:[x,y,z],s:[.9,1.6,.3],c:'#e6dccb'}));break;
   case 'office':grid(1.5,(x,z,i)=>{out.push({p:[x,y,z],s:[1.1,.75,.6],c:'#b28c56'},{p:[x,y+.75,z-.12],s:[.5,.32,.04],c:'#18372b'});if(i%6===5)out.push({p:[x+.75,y,z],s:[.06,2.4,1.4],c:'#d4e9e6'});});break;
   case 'play':grid(1.3,(x,z,i)=>out.push(u.id.endsWith('arcade')?{p:[x,y,z],s:[.6,1.6,.55],c:['#294237','#4f7a52','#8c3b34'][i%3]}:{p:[x,y,z],s:[.9,.3+.25*(i%3),.9],c:['#e7b7c0','#d0ad69','#86b958','#7fa3a0'][i%4]}));break;
-  case 'lobby':{const [lx,lz]=centroid(poly);out.push({p:[lx,y,lz],s:[2,1,.8],c:'#f3eadb'},{p:[lx,y+1,lz],s:[2.1,.06,.9],c:'#c9a35a'});break;}
+  case 'lobby':{const [lx,lz]=clearOfWalk(centroid(poly));out.push({p:[lx,y,lz],s:[2,1,.8],c:'#f3eadb'},{p:[lx,y+1,lz],s:[2.1,.06,.9],c:'#c9a35a'});break;}
   case 'parking':
    for(let x=x0+1;x<x1-.6;x+=1.15)for(const z of [z0+1.4,z1-1.4,(z0+z1)/2-1.4,(z0+z1)/2+1.4])if(inside(x,z,.3)){out.push({p:[x,y,z],s:[.04,.01,2],c:'#f3efe4'});if(Math.round(x*3+z)%3!==0)out.push({p:[x+.57,y,z],s:[.8,.55,1.7],c:['#b7c2c7','#2f3a45','#e8e4da','#8c3b34'][Math.abs(Math.round(x+z))%4]},{p:[x+.57,y+.55,z],s:[.7,.35,.9],c:'#26323a'});}
    break;
@@ -84,5 +90,32 @@ export function runBoxes(r:GalleriaRun):B[]{
    if(r.kind==='stair')out.push({p:[sx+ox,sy-.3,sz+oz],s:[run/n+.02,.4,.06],c:'#8e958f',r:yaw},{p:[sx+ox,sy+.85,sz+oz],s:[run/n+.02,.05,.05],c:'#3b4744',r:yaw});
    else out.push({p:[sx+ox,sy,sz+oz],s:[run/n+.02,.9,.04],c:A.glassTop,r:yaw},{p:[sx+ox,sy+.9,sz+oz],s:[run/n+.02,.06,.08],c:r.kind==='up'?'#c9a35a':'#8c6a52',r:yaw});}
  }
+ return out;
+}
+
+/** Moves a lobby piece off the door's walkway (GALLERIA_DOOR), keeping it on the same side, so the way in stays clear. */
+function clearOfWalk([px,pz]:[number,number],gap=1.6):[number,number]{
+ const [dx,dz]=toIn(GALLERIA_DOOR.at),[tx,tz]=toIn(GALLERIA_DOOR.walkTo),vx=tx-dx,vz=tz-dz,L=Math.hypot(vx,vz);
+ const t=Math.max(0,Math.min(1,((px-dx)*vx+(pz-dz)*vz)/(L*L))),cx=dx+vx*t,cz=dz+vz*t,ox=px-cx,oz=pz-cz,d=Math.hypot(ox,oz);
+ if(d>=gap)return [px,pz];
+ const nx=d>1e-6?ox/d:-vz/L,nz=d>1e-6?oz/d:vx/L;
+ return [cx+nx*gap,cz+nz*gap];
+}
+
+/**
+ * The Command Center lobby's front door and walkway, inside (GALLERIA_DOOR; Khaneil, 2026-11-29): a bronze-framed
+ * double glass door in the ground-floor glass at the V-notch, a door mat, and a stone walkway with bronze edges from
+ * the door in through the lobby to the atrium. Ground floor only; the map's exterior is unchanged.
+ */
+export function lobbyDoor(y:number):B[]{
+ const D=GALLERIA_DOOR,K=D.colors,k=GALLERIA_IN.k,[dx,dz]=toIn(D.at),[tx,tz]=toIn(D.walkTo),half=D.width/2*k,out:B[]=[];
+ // Door: the glass runs along plan y here, which is interior z, so the frame posts stand either side in z.
+ for(const side of [-1,1])out.push({p:[dx,y,dz+side*(half+D.frame/2)],s:[D.frame*1.6,D.height,D.frame],c:K.frame},{p:[dx,y,dz+side*half/2],s:[.04,D.height-.1,half-.06],c:K.glass});
+ out.push({p:[dx,y+D.height,dz],s:[D.frame*1.6,D.frame,2*half+2*D.frame],c:K.frame});
+ // Walkway from the door (just inside it) to the atrium, with a mat at the door.
+ const len=Math.hypot(tx-dx,tz-dz),yaw=-Math.atan2(tz-dz,tx-dx),ww=D.walkWidth*k,mx=(dx+tx)/2,mz=(dz+tz)/2;
+ out.push({p:[mx,y,mz],s:[len,.025,ww],c:K.walk,r:yaw});
+ for(const side of [-1,1]){const ox=Math.sin(yaw)*side*(ww/2),oz=Math.cos(yaw)*side*(ww/2);out.push({p:[mx+ox,y,mz+oz],s:[len,.04,.06],c:K.edge,r:yaw});}
+ const ux=(tx-dx)/len,uz=(tz-dz)/len;out.push({p:[dx+ux*.55,y+.025,dz+uz*.55],s:[.7,.012,ww*.8],c:K.mat,r:yaw});
  return out;
 }

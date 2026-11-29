@@ -116,7 +116,7 @@ describe("building instances", () => {
     expect(home("development-repository-hub")).toContain("AI Engineering Center");
     expect(all.find((i) => i.id === GITHUB_TOWER.projectId)?.moduleType ?? null).toBeNull();
     expect(home("model-intelligence-lab")).toEqual(["Atlas Airport Cargo Hangar"]);
-    expect(home("knowledge-repository")).toEqual(["Atlas Library", "Knowledge & Research Center"]);
+    expect(home("knowledge-repository")).toEqual(["Atlas Command Center", "Knowledge & Research Center"]);
     expect(all.filter((i) => i.districtId === null).map((i) => i.id)).toEqual(LANDMARK_MODULES.map((l) => l.id));
     // Modules are placed in their buildings and switched on once a capability is built.
     expect(all.find((i) => i.id === "atlas-marketplace")).toMatchObject({ moduleType: "commerce-product-marketplace", enabled: true });

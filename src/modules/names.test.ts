@@ -45,7 +45,7 @@ describe("workspace building names", () => {
       // Nov 24: the HQ has its own building in the Financial District corner; the Galleria is a filler grouped with it.
       [BOH_KEY, "Business Operations Center", "Benjaire"],
       [SUPPLIER_HUB_KEY, "Vendor & Supplier Hub", "Benjaire"],
-      ["service:atlas-galleria", "Atlas Library", "Atlas"],
+      ["service:atlas-galleria", "Atlas Command Center", "Atlas"],
       ["service:skyline-stadium", "Atlas Commons Arena", "Filler building"],
       ["service:stadium-station", "Atlas Commons Station", "Filler building"],
       ["service:airport-building:terminal", "Atlas Airport Terminal", "Filler building"],
@@ -63,7 +63,7 @@ describe("workspace building names", () => {
 
   it("renames catalog buildings in their manifests, keeping ids, modules and the old name as an alias", () => {
     const want: [string, string, string | undefined, ...string[]][] = [
-      ["ai-ops-atlas", "Atlas Command Center", "Atlas", "Atlas HQ"],
+      ["ai-ops-atlas", "Atlas Command Center", "Atlas", "Atlas HQ", "Atlas Library", "Atlas Galleria"],
       ["benjaire-site", "Business Operations Tower", "Benjaire", "Kestrel Tower", "Benjaire HQ", "Business Operations HQ"],
       ["intelligence-hub", "Agent Operations Center", undefined, "Intelligence Hub"],
       ["commerce-pipeline", "Product & Growth Tower", undefined, "Juniper House", "Commerce Pipeline", "Commerce Operations Center"],
@@ -115,7 +115,9 @@ describe("current names win over former names", () => {
     // Nov 24 rename: the old name now means the Center itself.
     expect(currentBuildingName("Business Operations HQ")).toBe("Business Operations Center");
     expect(currentBuildingName("Vendor & Supplier Hub")).toBe("Vendor & Supplier Hub");
-    expect(currentBuildingName("Atlas Galleria")).toBe("Atlas Library"); // Nov 29: the Galleria is the Atlas Library
-    expect(currentBuildingName("Business Operations Galleria")).toBe("Atlas Library");
+    // Nov 29: the Galleria was the Atlas Library, then became Atlas Command Center the same day.
+    expect(currentBuildingName("Atlas Galleria")).toBe("Atlas Command Center");
+    expect(currentBuildingName("Atlas Library")).toBe("Atlas Command Center");
+    expect(currentBuildingName("Business Operations Galleria")).toBe("Atlas Command Center");
   });
 });

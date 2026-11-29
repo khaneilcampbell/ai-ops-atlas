@@ -6,6 +6,7 @@ import { BOC_WORKFLOW_OBJECTS as OBJECTS, failedRuns, objectPlace, objectWorkflo
 import { hqLevel, HQ_LEVELS, seatBohAgents } from "./businessHqInteriorPlan";
 
 const agents = catalog.agents;
+const NOW = Date.parse("2026-11-29T10:01:00Z");
 const snap = (workflows: { id: string; name?: string; active?: boolean; runs?: { id: string; status: "success" | "error" }[]; failures24h?: number }[]): N8nSnapshot => ({
   state: "ok", instance: "n8n", fetchedAt: "2026-11-29T10:00:00Z", window: 50,
   workflows: workflows.map((w) => ({ id: w.id, name: w.name ?? w.id, active: w.active ?? true, runs: (w.runs ?? []).map((r) => ({ ...r, mode: "webhook", startedAt: "2026-11-29T09:00:00Z", stoppedAt: "2026-11-29T09:01:00Z" })), failures24h: w.failures24h ?? 0 })),
@@ -46,12 +47,12 @@ describe("launching: only verified, allow-listed, published workflows can run", 
     expect(resolveWorkflow(w.workflowId, null, snap([{ id: w.workflowId }]), { configured: null }, false).launch.state).toBe("unavailable");
   });
   it("is unavailable when n8n data is missing or shows the workflow switched off", () => {
-    expect(resolveWorkflow(w.workflowId, null, null, { configured: true }, false).launch.state).toBe("unavailable");
-    expect(resolveWorkflow(w.workflowId, null, { state: "not-configured", need: "x" }, { configured: true }, false).launch.state).toBe("unavailable");
-    expect(resolveWorkflow(w.workflowId, null, snap([{ id: w.workflowId, active: false }]), { configured: true }, false).launch.state).toBe("unavailable");
+    expect(resolveWorkflow(w.workflowId, null, null, { configured: true }, false, NOW).launch.state).toBe("unavailable");
+    expect(resolveWorkflow(w.workflowId, null, { state: "not-configured", need: "x" }, { configured: true }, false, NOW).launch.state).toBe("unavailable");
+    expect(resolveWorkflow(w.workflowId, null, snap([{ id: w.workflowId, active: false }]), { configured: true }, false, NOW).launch.state).toBe("unavailable");
   });
   it("is runnable only with all three verified", () => {
-    const r = resolveWorkflow(w.workflowId, null, snap([{ id: w.workflowId }]), { configured: true }, false);
+    const r = resolveWorkflow(w.workflowId, null, snap([{ id: w.workflowId }]), { configured: true }, false, NOW);
     expect(r.launch.state).toBe("runnable");
   });
   it("never runs from the read-only wallboard", () => {

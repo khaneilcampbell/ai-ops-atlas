@@ -90,10 +90,12 @@ buildings:
   "service:innovation-simulation-center":
     display_name: Atlas Agent Innovation & Simulation Center
     organization: Atlas
+  # Nov 29 (Khaneil): the Library building is Atlas Command Center. Clicking it opens the Command Center
+  # (project ai-ops-atlas), which now stands here; the old tower is off the map.
   "service:atlas-galleria":
-    display_name: Atlas Library
+    display_name: Atlas Command Center
     organization: Atlas
-    former_names: [Business Operations Galleria, Business Operations HQ, Atlas Galleria, Vendor & Supplier Hub]
+    former_names: [Atlas Library, Atlas Galleria, Business Operations Galleria, Business Operations HQ, Vendor & Supplier Hub]
   "service:skyline-stadium":
     display_name: Atlas Commons Arena
     organization: Filler building
