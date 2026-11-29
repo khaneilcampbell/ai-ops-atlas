@@ -154,7 +154,8 @@ function robotsAllows(robots, path) {
   return !best || best.allow;
 }
 
-const decode = (s) => String(s).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;|&rsquo;|&#8217;/g, "'").replace(/&nbsp;/g, ' ').replace(/&middot;/g, '·');
+// &amp; goes last, so "&amp;lt;" stays the text "&lt;" instead of becoming "<".
+const decode = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;|&rsquo;|&#8217;/g, "'").replace(/&nbsp;/g, ' ').replace(/&middot;/g, '·').replace(/&amp;/g, '&');
 
 function parseSitemap(res) {
   if (!res || res.statusCode !== 200) return { ok: false, urls: [], note: 'No sitemap (' + (res && res.statusCode ? 'HTTP ' + res.statusCode : 'no answer') + '): the home page only' };

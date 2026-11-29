@@ -86,6 +86,7 @@ describe("safe page inventory", () => {
     const p = E.extractPage("https://benjaire.com/", { statusCode: 200, body: html }, "t");
     expect(JSON.stringify(p)).not.toMatch(/[<>]|bad\(\)/);
     expect(p.title).toBe("A script alert(1) /script B");
+    expect(E.extractPage("https://benjaire.com/", { statusCode: 200, body: "<title>Fish &amp;amp; chips &amp;lt;b&amp;gt;</title>" }, "t").title).toBe("Fish &amp; chips &lt;b&gt;");
   });
 });
 
@@ -128,7 +129,7 @@ describe("evidence, hypotheses and scoring", () => {
     expect(brief.buyer.who).toMatch(/^Hypothesis: /);
     expect(brief.buyer.problem).toMatch(/^Hypothesis: /);
     expect(run.steps.research).toMatchObject({ state: "partial" });
-    expect(brief.evidence.every((e) => e.kind === "site" && e.url.startsWith("https://benjaire.com") && e.retrievedAt)).toBe(true);
+    expect(brief.evidence.every((e) => e.kind === "site" && /^https:\/\/benjaire\.com\//.test(e.url) && e.retrievedAt)).toBe(true);
     expect(brief.scoring.candidates.filter((c) => !c.excluded).every((c) => c.demandHypothesis && c.scores.evidence <= 2)).toBe(true);
     expect(E.briefMarkdown(brief, [])).toContain("**hypotheses**");
   });
