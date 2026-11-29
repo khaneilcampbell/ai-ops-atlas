@@ -1,0 +1,2 @@
+- 2026-11-29 · New Career Studio tab under Mission, and its n8n workflow as an unpublished draft: give it your profile export or resume plus job links, and it checks which roles are still open, ranks up to 10 in a spreadsheet, and builds a master resume reference for you to review. It never applies or messages anyone. Choosing a job and tailored drafts come next (#546)
+- 2026-11-29 · New agent Grace Mwangi, Career Studio Lead, with a desk in Projects & Portfolio Studio: she owns Career Opportunity Studio and the Career Execution Agent, which moved from Nina Petrova (#546)

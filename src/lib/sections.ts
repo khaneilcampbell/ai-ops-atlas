@@ -14,7 +14,7 @@ export const SECTIONS: Section[] = [
   { id: "map", label: "Map", icon: "map", tabs: [{ view: "map", label: "Map" }] },
   // The projects as a searchable list: the sidebar's first item.
   { id: "projects", label: "Projects", icon: "layers", tabs: [{ view: "projects", label: "Projects" }] },
-  { id: "overview", label: "Mission", icon: "overview", tabs: [{ view: "overview", label: "Overview" }, { view: "command-center", label: "Command Center" }] },
+  { id: "overview", label: "Mission", icon: "overview", tabs: [{ view: "overview", label: "Overview" }, { view: "command-center", label: "Command Center" }, { view: "career-studio", label: "Career Studio" }] },
   { id: "grid", label: "Grid", icon: "grid", tabs: [{ view: "grid", label: "Grid" }] },
   { id: "business", label: "Business", icon: "briefcase", tabs: [{ view: "business", label: "Business" }] },
   // Task Center, listed as Tasks in the left sidebar.
