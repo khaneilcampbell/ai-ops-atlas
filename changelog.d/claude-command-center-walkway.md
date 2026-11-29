@@ -1,0 +1,1 @@
+- 2026-11-29 · Atlas Command Center's lobby door now has a stone walkway straight out across its plaza to the street, meeting the sidewalk and the crossing; the palm that stood on that line is gone (#PR)

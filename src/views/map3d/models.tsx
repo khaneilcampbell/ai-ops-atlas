@@ -532,7 +532,9 @@ export function avenuePlanting(scene: Scene3D) {
   const clear = (p: { x: number; z: number }) => !keep || p.x < keep.x - m || p.x > keep.x + keep.w + m || p.z < keep.z - m || p.z > keep.z + keep.d + m;
   // Nothing grows on the Automation Plaza's disc and steps, or right against them (Khaneil, 2026-11-18).
   const pz = scene.plaza, offPlaza = (p: { x: number; z: number }) => !pz || Math.hypot(p.x - pz.cx, p.z - pz.cz) > PLAZA.stepsOuter + 0.45;
-  const palms = [...planStreetPalms(scene), ...(scene.airport ? airportSidewalkPalms(scene.airport) : [])].filter(clear).filter(offPlaza);
+  // Nor on Atlas Command Center's door walkway (Nov 29).
+  const dw = scene.doorWalk, offWalk = (p: { x: number; z: number }) => !dw || p.x < dw.x - 0.3 || p.x > dw.x + dw.w + 0.3 || p.z < dw.z - 0.3 || p.z > dw.z + dw.d + 0.3;
+  const palms = [...planStreetPalms(scene), ...(scene.airport ? airportSidewalkPalms(scene.airport) : [])].filter(clear).filter(offPlaza).filter(offWalk);
   // Nov 29: the lawn trees grow (LAWN_TREE) up to the street's edge, the palms keep their size (laPlanting.ts).
   const lines = streetLines(scene), clearOf = (x: number, z: number) => Math.min(...lines.map((l) => distanceToRoad([x, z], l.map((q) => [q[0], q[2]] as [number, number])))) - ROAD_W / 2;
   const grown = <T extends { x: number; z: number; s: number }>(t: T): T => (isPalmKind(laTreeKind(t as never)) ? t : { ...t, s: t.s * lawnGrowth(t.s, clearOf(t.x, t.z)) });

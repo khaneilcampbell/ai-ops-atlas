@@ -210,6 +210,8 @@ export interface Scene3D {
   /** Atlas Automation Plaza on the lawn in front of the Growth & Marketing Studio (plazaPlan.ts). */
   plaza?:PlazaPlan;
   /** Community Pavilion & Café, planned on the square the Intelligence Hub left, east of the plaza (cafePlan.ts); the map moves it to the lawn block west of the Team Residence Towers (cafeSite.ts). */
+  /** Atlas Command Center's door walkway (commandCenterWalk.ts): street palms keep off it. */
+  doorWalk?:Rect;
   cafe?:CafePlan;
   mall?:MallPlan;
   /** Atlas Galleria, the shopping mall on the green behind the Marketplace (replaced the Marketplace Gardens). */
