@@ -21,6 +21,7 @@ import {BASE,COLUMN_IN,FINISH,GALLERIA_IN,centroid,fitout,galleriaRuns,plateOf,r
 export {GALLERIA_IN,fitout,galleriaRuns,toIn};
 export type {GalleriaRun} from './galleriaFitout';
 const ALL=99;
+import {ATLAS_STYLE as A} from '../map3d/atlasStyle';
 import {buildingDisplayName} from '../../modules/names';
 /** The name shown inside; GALLERIA_NAME stays the map key. */
 const shown=()=>buildingDisplayName(GALLERIA_KEY,GALLERIA_NAME);
@@ -50,7 +51,7 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick}:{floor:number;y:numb
   const out:B[]=[];
   for(const u of units)out.push(...fitout(u,y,cutaway&&centroid(u.poly.map(toIn))[1]>2));
   // Glass balustrade with a warm rail round the atrium.
-  if(atrium)atrium.forEach((a,i)=>{const b=atrium[(i+1)%atrium.length];out.push(seg(a,b,y,1,.04,'#cfe3e0'),seg(a,b,y+1,.05,.08,'#c9a35a'));});
+  if(atrium)atrium.forEach((a,i)=>{const b=atrium[(i+1)%atrium.length];out.push(seg(a,b,y,1,.04,A.glassTop),seg(a,b,y+1,.05,.08,'#c9a35a'));});
   // Lift and stair core beside the north lobby (plan grid 6/F).
   const [lx,lz]=toIn([50,52]);out.push({p:[lx,y,lz],s:[1.8,GALLERIA_IN.heights[floor]-.2,1.6],c:'#b3beb8'});
   return out;
@@ -58,7 +59,7 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick}:{floor:number;y:numb
  return <group>
   <mesh geometry={geo.slab} receiveShadow castShadow><meshStandardMaterial color={floor===0?'#8a8f8b':'#ece5d6'} roughness={.5}/></mesh>
   {floors.map(f=><mesh key={f.id} geometry={f.geo} receiveShadow><meshStandardMaterial color={f.c} roughness={.75}/></mesh>)}
-  {geo.glass&&<mesh geometry={geo.glass}><meshStandardMaterial color="#cfe6e2" transparent opacity={.22} depthWrite={false} side={THREE.DoubleSide} emissive="#f0c27a" emissiveIntensity={night?.25:0}/></mesh>}
+  {geo.glass&&<mesh geometry={geo.glass}><meshStandardMaterial color={A.glassTop} transparent opacity={.22} depthWrite={false} side={THREE.DoubleSide} emissive="#f0c27a" emissiveIntensity={night?.25:0}/></mesh>}
   <Boxes items={boxes}/>
   {[-1,1].map(s=><pointLight key={s} position={[s*7,y+2.8,0]} color="#ffe5b4" intensity={night?24:3} distance={22} decay={2}/>)}
   {labels&&units.map(u=>{const [x,z]=centroid(u.poly.map(toIn));return <Html key={u.id} position={[x,y+3.2,z]} center><button className="skyline-room-label" aria-pressed={picked===u.id} title={u.name} onClick={()=>onPick(u)}>{u.name}<span>{u.kind==='parking'?'Car park':u.kind==='service'?'Back of house':u.kind==='lobby'?'Entrance':'Planned · not selling'}</span></button></Html>;})}

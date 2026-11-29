@@ -53,3 +53,14 @@ describe("shared style across the whole city (Nov 29, Khaneil: \"i dont see shar
     expect(circa).toMatch(/res\.glass\.color\.set\(night\?'#2c4868':A\.glass\);res\.glass\.emissive\.set\(night\?'#5d82b3':'#000000'\)/);
   });
 });
+
+describe("Atlas Galleria on the shared style, outside, inside and Inside (Nov 29)", () => {
+  it("wears bronze fins, green-gray glass, gold lettering and bronze gridshell ribs, with the interior and the cutaway's glass on the same token", () => {
+    const ext = readFileSync("src/views/map3d/Galleria.tsx", "utf8");
+    expect(ext).toMatch(/r:-f\.a,c:A\.bronze\}/); expect(ext).toMatch(/addColorStop\(0,A\.glassTop\);g\.addColorStop\(\.55,A\.glass\);g\.addColorStop\(1,A\.glassFoot\)/);
+    expect(ext).toMatch(/x\.fillStyle=A\.gold;/); expect(ext).toMatch(/strokeStyle=A\.bronze;/);
+    expect(readFileSync("src/views/office/GalleriaInterior.tsx", "utf8")).toMatch(/color=\{A\.glassTop\} transparent/);
+    expect(readFileSync("src/views/office/galleriaFitout.ts", "utf8")).toMatch(/c:A\.stone/);
+    expect(readFileSync("src/views/map3d/centerCutawayPlan.ts", "utf8")).toMatch(/GLASS_TOP = ATLAS_STYLE\.glassTop/);
+  });
+});

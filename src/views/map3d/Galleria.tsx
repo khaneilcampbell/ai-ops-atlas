@@ -57,7 +57,7 @@ function canvasTexture(w:number,h:number,draw:(x:CanvasRenderingContext2D)=>void
  return t;
 }
 function signage(){
- const texture=canvasTexture(1024,160,x=>{x.fillStyle='#f7f7f0';x.textAlign='center';x.textBaseline='middle';x.font='700 112px -apple-system, "Helvetica Neue", Arial, sans-serif';x.fillText('ATLAS GALLERIA',512,86);},false);
+ const texture=canvasTexture(1024,160,x=>{x.fillStyle=A.gold;x.textAlign='center';x.textBaseline='middle';x.font='700 112px -apple-system, "Helvetica Neue", Arial, sans-serif';x.fillText('ATLAS GALLERIA',512,86);},false);
  return {texture,material:new THREE.MeshBasicMaterial({map:texture,transparent:true,toneMapped:false,depthWrite:false,side:THREE.DoubleSide}),geometry:new THREE.PlaneGeometry(2.3,.36)};
 }
 
@@ -73,10 +73,10 @@ export function Galleria({plan:a,g,m,pick,night=false,building=true}:{plan?:Gall
  const tex=useMemo(()=>({
   dots:canvasTexture(32,16,x=>{x.clearRect(0,0,32,16);x.fillStyle='#fff';x.beginPath();x.arc(16,8,6,0,Math.PI*2);x.fill();}),
   // Curtain wall: blue-grey panes, slim dark mullions, a transom, and a warm-lit interior band.
-  pane:canvasTexture(64,128,x=>{const g=x.createLinearGradient(0,0,0,128);g.addColorStop(0,'#9fb8bd');g.addColorStop(.55,'#6f8f96');g.addColorStop(1,'#d8b98a');x.fillStyle=g;x.fillRect(0,0,64,128);x.fillStyle='#e9d3a6';x.fillRect(8,74,48,30);x.fillStyle='#3b4744';x.fillRect(0,0,4,128);x.fillRect(0,24,64,3);x.fillRect(0,124,64,4);}),
+  pane:canvasTexture(64,128,x=>{const g=x.createLinearGradient(0,0,0,128);g.addColorStop(0,A.glassTop);g.addColorStop(.55,A.glass);g.addColorStop(1,A.glassFoot);x.fillStyle=g;x.fillRect(0,0,64,128);x.fillStyle='#e9d3a6';x.fillRect(8,74,48,30);x.fillStyle=A.mullion;x.fillRect(0,0,4,128);x.fillRect(0,24,64,3);x.fillRect(0,124,64,4);}),
   paneGlow:canvasTexture(64,128,x=>{x.fillStyle='#ffd796';x.fillRect(0,0,64,128);x.fillStyle='#fff0c8';x.fillRect(8,74,48,30);x.fillStyle='#000';x.fillRect(0,0,4,128);x.fillRect(0,24,64,3);x.fillRect(0,124,64,4);}),
-  // Solid white steel (Khaneil, 2026-11-08), with the gridshell drawn as slightly darker ribs.
-  lattice:canvasTexture(64,64,x=>{x.fillStyle='#f1f2ec';x.fillRect(0,0,64,64);x.strokeStyle='#c8cdc4';x.lineWidth=5;x.strokeRect(0,0,64,64);x.beginPath();x.moveTo(0,0);x.lineTo(64,64);x.stroke();}),
+  // Nov 29 (shared Atlas style): ivory steel with bronze gridshell ribs (was white with gray ribs, 2026-11-08).
+  lattice:canvasTexture(64,64,x=>{x.fillStyle=A.ivory;x.fillRect(0,0,64,64);x.strokeStyle=A.bronze;x.lineWidth=5;x.strokeRect(0,0,64,64);x.beginPath();x.moveTo(0,0);x.lineTo(64,64);x.stroke();}),
  }),[]);
  tex.lattice.repeat.set(18,6);
  const mats=useMemo(()=>({
@@ -137,7 +137,7 @@ export function Galleria({plan:a,g,m,pick,night=false,building=true}:{plan?:Gall
 
  const parts=useMemo(()=>{
   const fins:Inst[]=[],boxes:Inst[]=[],rounds:Inst[]=[];if(!a)return {fins,boxes,rounds};
-  for(const f of galleriaFins(a))fins.push({p:[f.x,f.y,f.z],s:[GALLERIA.finT,f.h,GALLERIA.finD],r:-f.a,c:'#f7f7f0'});
+  for(const f of galleriaFins(a))fins.push({p:[f.x,f.y,f.z],s:[GALLERIA.finT,f.h,GALLERIA.finD],r:-f.a,c:A.bronze});
   for(const b of a.boxes)boxes.push({p:[b.x,a.y0+b.y,b.z],s:[b.w,b.h,b.d],r:b.r,c:b.c});
   for(const b of a.rounds)rounds.push({p:[b.x,a.y0+b.y,b.z],s:[b.w,b.h,b.d],c:b.c});
   return {fins,boxes,rounds};

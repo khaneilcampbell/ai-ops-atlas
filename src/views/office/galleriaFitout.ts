@@ -1,4 +1,5 @@
 import type {Pt} from '../map3d/roads';
+import {ATLAS_STYLE as A} from '../map3d/atlasStyle';
 import {GALLERIA,GALLERIA_BASEMENT,insidePoly,slabOutline,type GalleriaKind,type GalleriaUnit} from '../map3d/galleriaPlan';
 
 /**
@@ -55,7 +56,7 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean):B[]{
   case 'service':grid(1.8,(x,z)=>out.push({p:[x,y,z],s:[1.2,2,.6],c:'#c9cfc6'}));break;
  }
  // Columns on the reference's 10 m grid that fall inside this unit.
- for(let px=10;px<80;px+=10)for(let py=10;py<60;py+=10){const [x,z]=toIn([px,py]);if(insidePoly(poly,[x,z])&&u.kind!=='market')out.push({p:[x,y,z],s:[.45,BASE[1]-BASE[0]-.3,.45],c:'#e6e1d8'});}
+ for(let px=10;px<80;px+=10)for(let py=10;py<60;py+=10){const [x,z]=toIn([px,py]);if(insidePoly(poly,[x,z])&&u.kind!=='market')out.push({p:[x,y,z],s:[.45,BASE[1]-BASE[0]-.3,.45],c:A.stone});}
  return out;
 }
 
@@ -81,7 +82,7 @@ export function runBoxes(r:GalleriaRun):B[]{
   out.push({p:[sx,sy-.25,sz],s:[run/n+.02,.25,1],c:r.kind==='stair'?(i%2?'#cfc8b8':'#d9d3c4'):(i%2?'#4a4f4c':'#555b57'),r:yaw});
   for(const k of [-.55,.55]){const ox=Math.sin(yaw)*k,oz=Math.cos(yaw)*k;
    if(r.kind==='stair')out.push({p:[sx+ox,sy-.3,sz+oz],s:[run/n+.02,.4,.06],c:'#8e958f',r:yaw},{p:[sx+ox,sy+.85,sz+oz],s:[run/n+.02,.05,.05],c:'#3b4744',r:yaw});
-   else out.push({p:[sx+ox,sy,sz+oz],s:[run/n+.02,.9,.04],c:'#cfe3e0',r:yaw},{p:[sx+ox,sy+.9,sz+oz],s:[run/n+.02,.06,.08],c:r.kind==='up'?'#c9a35a':'#8c6a52',r:yaw});}
+   else out.push({p:[sx+ox,sy,sz+oz],s:[run/n+.02,.9,.04],c:A.glassTop,r:yaw},{p:[sx+ox,sy+.9,sz+oz],s:[run/n+.02,.06,.08],c:r.kind==='up'?'#c9a35a':'#8c6a52',r:yaw});}
  }
  return out;
 }

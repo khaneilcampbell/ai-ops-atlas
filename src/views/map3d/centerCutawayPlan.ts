@@ -1,4 +1,6 @@
 import type { Inst } from "./models";
+import { ATLAS_STYLE } from "./atlasStyle";
+const GLASS_TOP = ATLAS_STYLE.glassTop;
 import { AGENCY, AGENCY_KEY } from "./marketingAgencyPlan";
 import { AGENCY_ROOMS, INTERIOR as AI, atriumOpen } from "../office/agencyInteriorPlan";
 import { agencyAssignedAgent } from "../office/agencyWorkplaces";
@@ -173,10 +175,10 @@ export function galleriaCutaway(g: Pick<GalleriaPlan, "s" | "toMap" | "y0" | "le
     }
     // Low walls, as the interior's own cutaway draws them, so the shops read from above.
     for (const u of units) solid.push(...fitout(u, 0, true).map((q) => lift(q, 0)));
-    if (f >= 2) atrium.forEach((a, i) => { const b2 = atrium[(i + 1) % atrium.length]; glass.push(lift(seg(a, b2, 0, 1, 0.04, "#cfe3e0"), 0)); solid.push(lift(seg(a, b2, 1, 0.05, 0.08, "#c9a35a"), 0)); });
+    if (f >= 2) atrium.forEach((a, i) => { const b2 = atrium[(i + 1) % atrium.length]; glass.push(lift(seg(a, b2, 0, 1, 0.04, GLASS_TOP), 0)); solid.push(lift(seg(a, b2, 1, 0.05, 0.08, "#c9a35a"), 0)); });
     solid.push(...galleriaRuns(f).flatMap(runBoxes).map((q) => lift(q, GBASE[f])));
     const out = glassOutline(f - 1).map(toIn);
-    out.forEach((a, i) => glass.push(lift(seg(a, out[(i + 1) % out.length], 0, GALLERIA_IN.heights[f] - 0.1, 0.05, "#cfe6e2"), 0)));
+    out.forEach((a, i) => glass.push(lift(seg(a, out[(i + 1) % out.length], 0, GALLERIA_IN.heights[f] - 0.1, 0.05, GLASS_TOP), 0)));
     return { level: f, solid, glass };
   });
   const [ox, oz] = g.toMap([40, 30]);
