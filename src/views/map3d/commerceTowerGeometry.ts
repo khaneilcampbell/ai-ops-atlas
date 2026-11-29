@@ -102,8 +102,8 @@ function lipTrims(lips:{p:Pt3;out:Pt}[][],k:number){
 }
 
 /** A ledge along an open run of outline points (the blades' skin), top and outer face. */
-function openLedge(row:Pt3[],k:number,y:number,t:number){
- const pos:number[]=[],out=.022*k;
+function openLedge(row:Pt3[],k:number,y:number,t:number,out=.022*k){
+ const pos:number[]=[];
  const ns=row.map((_,i)=>{const a=row[Math.max(0,i-1)],b=row[Math.min(row.length-1,i+1)];return unit([-(b[2]-a[2]),b[0]-a[0]]);});
  for(let i=0;i<row.length-1;i++){
   const A:Pt=[row[i][0],row[i][2]],B:Pt=[row[i+1][0],row[i+1][2]];
@@ -249,6 +249,11 @@ export function commerceGeometry(k=1,height=COMMERCE.height*k){
   const row=skin[r].map((p,j)=>{const q=skin[r+1][j];return [p[0]+(q[0]-p[0])*u,y,p[2]+(q[2]-p[2])*u] as Pt3;});
   // Every other sample is plenty for a thin ledge, and halves its memory.
   return openLedge(row.filter((_,j)=>j%2===0||j===row.length-1),k,y-.012*k,.024*k);});
+ // Nov 29 (Higgsfield concept): those ledges become deep ivory balconies with a planted strip along their edge.
+ const balconyRows=bandAt.map(y=>{const t=y/H/(1-c.slope),r=Math.min(steps-1,Math.floor(t*steps)),u=t*steps-r;
+  return {y,row:skin[r].map((p,j)=>{const q=skin[r+1][j];return [p[0]+(q[0]-p[0])*u,y,p[2]+(q[2]-p[2])*u] as Pt3;}).filter((_,j,a)=>j%2===0||j===a.length-1)};});
+ const balconies=merge(balconyRows.map(b=>openLedge(b.row,k,b.y-.02*k,.03*k,.08*k)));
+ const planting=merge(balconyRows.map(b=>openLedge(b.row,k,b.y+.01*k,.018*k,.07*k)));
  // Podium: lobby of gold glass, silver floors, white slab edges, ribs, a garden roof with a glass rail.
  const storeys=c.podium.floors.length,ring=podiumRing(k),inner=podiumRing(k,-.03),ptop=podiumTop(storeys-1,k);
  const lobbyGlass=skin2([at(inner,0),at(inner,podiumTop(0,k)-.03*k)]);
@@ -262,7 +267,7 @@ export function commerceGeometry(k=1,height=COMMERCE.height*k){
  const pool=poolRing(k),[pcx,pcz]=poolCentre(k),poolRim=annulus(pool,pool.map(([x,z])=>[x+(x-pcx)*.12,z+(z-pcz)*.12] as Pt),ptop,.02*k);
  return compact({
   glass:smooth(glass),gold:smooth(gold),fins:smooth(finGeo),roof:roofLid,bands:smooth(merge(bands)),
-  lobby:smooth(lobbyGlass),podiumGlass:smooth(podiumGlass),slabs:merge([slabs,poolRim,lobbyColumns(k)]),interior:lobbyInterior(k),ribs,rail:smooth(rail),lawn,
+  lobby:smooth(lobbyGlass),podiumGlass:smooth(podiumGlass),slabs:merge([slabs,poolRim,lobbyColumns(k),balconies]),interior:lobbyInterior(k),ribs,rail:smooth(rail),lawn:merge([lawn,planting]),
   pool:lid(at(pool,ptop+.016*k)),canopy:merge([canopy(k),soffit(k)]),
   site:siteGround(k),
   trees:roofTrees(k),siteTrees:siteLawns(k).filter(l=>l.tree),

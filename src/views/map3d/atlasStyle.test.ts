@@ -91,3 +91,10 @@ describe("Galleria's glass dome (Nov 29 concept)", () => {
     expect(readFileSync("src/views/office/GalleriaInterior.tsx", "utf8")).toMatch(/galleriaDome\(slabOutline\(3\)\.map\(toIn\)/);
   });
 });
+
+describe("wave tower's planted balconies (Nov 29 concept)", () => {
+  it("builds deep ivory balconies with a planted edge every third floor, inside the existing meshes", () => {
+    const src = readFileSync("src/views/map3d/commerceTowerGeometry.ts", "utf8");
+    expect(src).toMatch(/slabs:merge\(\[slabs,poolRim,lobbyColumns\(k\),balconies\]\)/); expect(src).toMatch(/lawn:merge\(\[lawn,planting\]\)/);
+  });
+});
