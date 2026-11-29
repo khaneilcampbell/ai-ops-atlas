@@ -61,7 +61,8 @@ test("every building plaque shares one size, font, color and status dot", async 
   await zoomIn(page, 1);
   await shot(page, "overview-day");
   expectConsistent(await plaqueLooks(page));
-  for (const name of ["Financial District", "Product Marketplace", "Infrastructure Operations Hub", "Atlas Airport"]) {
+  // Nov 24: the Financial District is no longer one selectable building and Business Operations Center took the BMW lot.
+  for (const name of ["Business Operations Center", "Product Marketplace", "AI Engineering Center", "Atlas Airport"]) {
     await selectBuilding(page, name);
     await waitForScene(page);
     await shot(page, `${name.toLowerCase().replace(/\s+/g, "-")}-day`);
@@ -75,8 +76,8 @@ test("plaques keep the same look at night", async ({ page }) => {
   await waitForScene(page);
   await zoomIn(page, 1);
   await shot(page, "overview-night");
-  await selectBuilding(page, "Financial District");
-  await shot(page, "financial-district-night");
+  await selectBuilding(page, "Business Operations Center");
+  await shot(page, "business-operations-center-night");
 });
 
 test.describe("phone", () => {
@@ -85,7 +86,7 @@ test.describe("phone", () => {
     test.skip(!SHOT_DIR, "screenshots only");
     await openAtlas(page, { storage: { mapProjectGrouping: "none" } });
     await waitForScene(page);
-    await selectBuilding(page, "Financial District");
-    await shot(page, "phone-financial");
+    await selectBuilding(page, "Business Operations Center");
+    await shot(page, "phone-business-operations-center");
   });
 });
