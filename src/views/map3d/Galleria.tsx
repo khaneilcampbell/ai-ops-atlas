@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {mergeGeometries,mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {ThreeEvent} from '@react-three/fiber';
 import {Instanced,type Inst,type Pick,type useGeometries,type useMaterials} from './models';
-import {GALLERIA,GALLERIA_KEY,galleriaFins,type GalleriaPlan} from './galleriaPlan';
+import {GALLERIA,GALLERIA_KEY,galleriaDome,galleriaFins,type GalleriaPlan} from './galleriaPlan';
 import type {Pt} from './roads';
 import {packNormals} from './packGeometry';
 import {ATLAS_STYLE as A} from './atlasStyle';
@@ -84,13 +84,15 @@ export function Galleria({plan:a,g,m,pick,night=false,building=true}:{plan?:Gall
   paving:new THREE.MeshStandardMaterial({color:A.paving,roughness:.9}),
   roof:new THREE.MeshStandardMaterial({color:A.paving,roughness:.85}),
   glass:new THREE.MeshStandardMaterial({color:A.glass,map:tex.pane,emissiveMap:tex.paneGlow,roughness:.2,metalness:.2,emissive:'#ffffff',emissiveIntensity:.06,side:THREE.DoubleSide}),
+  dome:new THREE.MeshStandardMaterial({color:A.glassTop,transparent:true,opacity:.32,depthWrite:false,roughness:.1,metalness:.3,emissive:A.warm,emissiveIntensity:0,side:THREE.DoubleSide}),
+  rib:new THREE.MeshStandardMaterial({color:A.bronze,roughness:.35,metalness:.35,side:THREE.DoubleSide}),
   planter:new THREE.MeshStandardMaterial({color:A.planter,roughness:.95,side:THREE.DoubleSide}),
   lights:new THREE.MeshStandardMaterial({color:'#fff3d6',map:tex.dots,alphaTest:.5,emissive:'#ffd58a',emissiveMap:tex.dots,emissiveIntensity:0,side:THREE.DoubleSide}),
   funnel:new THREE.MeshStandardMaterial({color:'#ffffff',map:tex.lattice,roughness:.35,metalness:.15,emissive:'#ffe3a8',emissiveIntensity:0,side:THREE.DoubleSide}),
  }),[tex]);
  useEffect(()=>{
   mats.glass.emissiveIntensity=night?.55:.06;mats.glass.color.set(night?'#3a3226':'#ffffff');
-  mats.lights.emissiveIntensity=night?2.2:0;mats.funnel.emissiveIntensity=night?.6:0;
+  mats.lights.emissiveIntensity=night?2.2:0;mats.dome.emissiveIntensity=night?.25:0;mats.funnel.emissiveIntensity=night?.6:0;
  },[mats,night]);
  useEffect(()=>()=>{for(const x of Object.values(mats))x.dispose();for(const t of Object.values(tex))t.dispose();},[mats,tex]);
  const sign=useMemo(signage,[]);
@@ -131,7 +133,11 @@ export function Galleria({plan:a,g,m,pick,night=false,building=true}:{plan?:Gall
   for(const x of [stem,disc,cap])x.dispose();
   // Paved apron round the whole building, under the ground floor plate and the forecourt.
   const apron=slabGeometry(a.apron,y0,.014);
-  return packNormals({apron,slabs:mergeGeometries(slabs)!,roof,glass:mergeGeometries(glass)!,planters:mergeGeometries(planters)!,lights:mergeGeometries(lights)!,funnel});
+  // Nov 29 (Higgsfield concept): a glass dome on bronze ribs over the roof, from the plan shared with the interior.
+  const d=galleriaDome(a.slabs[3],G.dome.inset*a.s,G.dome.rise,G.dome.rib*a.s);
+  const surface=(arr:{positions:number[];indices:number[]})=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr.positions,3));g.setIndex(arr.indices);g.translate(0,y0+a.roof+G.slab,0);g.computeVertexNormals();return g;};
+  const dome=surface(d.glass),ribs=surface(d.ribs);
+  return packNormals({dome,ribs,apron,slabs:mergeGeometries(slabs)!,roof,glass:mergeGeometries(glass)!,planters:mergeGeometries(planters)!,lights:mergeGeometries(lights)!,funnel});
  },[a]);
  useEffect(()=>()=>{if(geo)for(const x of Object.values(geo))x.dispose();},[geo]);
 
@@ -155,6 +161,8 @@ export function Galleria({plan:a,g,m,pick,night=false,building=true}:{plan?:Gall
   <mesh geometry={geo.planters} material={mats.planter} receiveShadow/>
   {building&&<mesh geometry={geo.lights} material={mats.lights}/>}
   <mesh geometry={geo.funnel} material={mats.funnel} castShadow/>
+  {building&&<mesh geometry={geo.dome} material={mats.dome} {...click}/>}
+  {building&&<mesh geometry={geo.ribs} material={mats.rib} castShadow/>}
   {/* Freestanding name at the forecourt, where the reference stands its big letters. */}
   <mesh position={[sx-.05,a.y0+.24,sz]} rotation={[0,Math.PI/2,0]} geometry={sign.geometry} material={sign.material}/>
   {building&&<Instanced items={parts.fins} geometry={g.box} material={m.plain} pick={keys(parts.fins.length)}/>}

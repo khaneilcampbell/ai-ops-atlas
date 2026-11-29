@@ -9,7 +9,7 @@ import {type LightMode} from '../map3d/living';
 import {night as cityNight} from '../map3d/materials';
 import type {Pt} from '../map3d/roads';
 import {slabGeometry,wallGeometry} from '../map3d/Galleria';
-import {GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,glassOutline,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
+import {GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
 import CityOutside from './CityOutside';
 import AgencyCrowd from './AgencyCrowd';
 import type {CrowdPerson} from './agencyCrowdPlan';
@@ -119,6 +119,17 @@ export function galleriaCrowd(floor:number,y:number):CrowdPerson[]{
  * The funnel at full building height. On a single floor the building is drawn with that floor at y 0, so the funnel
  * drops by the floor's base and is cut at its ceiling: a slim stem low down, flaring only near the roof, as it really is.
  */
+/** Nov 29 (concept): the same glass dome on bronze ribs as outside (galleriaDome), over the roof in the all-floors view. */
+function Dome({y,night}:{y:number;night:boolean}){
+ const geo=useMemo(()=>{const d=galleriaDome(slabOutline(3).map(toIn),GALLERIA.dome.inset*GALLERIA_IN.k,GALLERIA.dome.rise*GALLERIA_IN.heights[3]/GALLERIA.storeys[2],GALLERIA.dome.rib*GALLERIA_IN.k);
+  const surface=(arr:{positions:number[];indices:number[]})=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr.positions,3));g.setIndex(arr.indices);g.computeVertexNormals();return g;};
+  return {dome:surface(d.glass),ribs:surface(d.ribs)};},[]);
+ useEffect(()=>()=>{geo.dome.dispose();geo.ribs.dispose();},[geo]);
+ return <group position={[0,y,0]}>
+  <mesh geometry={geo.dome}><meshStandardMaterial color={A.glassTop} transparent opacity={.22} depthWrite={false} roughness={.1} metalness={.3} side={THREE.DoubleSide} emissive={A.warm} emissiveIntensity={night?.25:0}/></mesh>
+  <mesh geometry={geo.ribs}><meshStandardMaterial color={A.bronze} roughness={.35} metalness={.35} side={THREE.DoubleSide}/></mesh>
+ </group>;
+}
 function Atrium({top,night,shift=0,ceiling}:{top:number;night:boolean;shift?:number;ceiling?:number}){
  const [x,z]=COLUMN_IN,R=GALLERIA.canopyR*GALLERIA_IN.k;
  const geo=useMemo(()=>new THREE.LatheGeometry(Array.from({length:16},(_,i)=>{const t=i/15;return new THREE.Vector2(.25+(R-.25)*t**2.6,t*top);}),28),[top,R]);
@@ -187,6 +198,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
     <Runs floor={f}/>
     {mode===ALL&&<Html position={[-18,BASE[f]+.3,0]} center><span className="skyline-room-label building-floor-label">{GALLERIA_FLOORS[f].label}</span></Html>}
    </group>)}
+   {mode===ALL&&<Dome y={BASE[3]+GALLERIA_IN.heights[3]} night={isNight}/>}
    {mode!==0&&<Atrium top={BASE[3]+GALLERIA_IN.heights[3]+.6} night={isNight} shift={mode===ALL?0:BASE[mode]} ceiling={mode===ALL?undefined:GALLERIA_IN.heights[mode]-.05}/>}
    <Fins floors={floors} stacked={mode===ALL}/>
   </Canvas>

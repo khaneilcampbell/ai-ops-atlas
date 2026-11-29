@@ -38,6 +38,8 @@ export const GALLERIA={
  plantStep:.75,treeStep:3,
  /** Funnel column foot (plan metres, grid about 4.6/D) and its canopy radius in metres. */
  column:[37.5,30.5] as Pt,canopyR:11.5,
+ /** Nov 29 (concept): the glass dome over the roof: inset from the roof's edge and rib width in plan metres, rise in map units. */
+ dome:{inset:4,rib:.5,rise:1.2},
  /** Below this, the green is too small for the building to read, and nothing is drawn. */
  minW:8.5,minD:6.6,
  /** Widest lot it takes: the building at full scale and its parking, so a wider green (a bigger
@@ -383,4 +385,31 @@ export function hem(u:number,level:number){
 export function galleriaPieceCount(p:GalleriaPlan){
  const trees=p.trees.length*5;
  return galleriaFins(p).length+p.boxes.length+p.rounds.length+trees+p.bushes.length*2;
+}
+
+/**
+ * Nov 29 (Higgsfield concept): the glass dome over the Galleria's roof, on bronze ribs. A shallow cap over `outline`
+ * (pulled in by `inset` so the roof's planted lip stays outside it), rising `rise` at its middle (a paraboloid toward the
+ * outline's centroid), as triangle arrays from y = 0; and its ribs, bronze ribbons `w` wide along every `every`-th
+ * meridian and round the foot, laid just proud of the glass. The map and the interior both draw it from this.
+ */
+export function galleriaDome(outline:readonly Pt[],inset:number,rise:number,w:number,rings=8,every=6){
+ const n=outline.length,cx=outline.reduce((s,p)=>s+p[0],0)/n,cz=outline.reduce((s,p)=>s+p[1],0)/n;
+ const radius=outline.reduce((s,p)=>s+Math.hypot(p[0]-cx,p[1]-cz),0)/n,k0=Math.max(.5,1-inset/radius);
+ const at=(i:number,r:number,lift=0):[number,number,number]=>{const s=k0*(1-r/rings),p=outline[i%n];return [cx+(p[0]-cx)*s,rise*(1-s*s/(k0*k0))+lift,cz+(p[1]-cz)*s];};
+ const glass={positions:[] as number[],indices:[] as number[]};
+ for(let r=0;r<rings;r++)for(let i=0;i<n;i++)glass.positions.push(...at(i,r));
+ glass.positions.push(cx,rise,cz);
+ const apex=rings*n;
+ for(let r=0;r<rings;r++)for(let i=0;i<n;i++){const a=r*n+i,b=r*n+(i+1)%n;
+  if(r<rings-1){const c=a+n,d=b+n;glass.indices.push(a,c,b,b,c,d);}else glass.indices.push(a,apex,b);}
+ const ribs={positions:[] as number[],indices:[] as number[]};
+ // A ribbon between two points, flat across `side` (a horizontal unit vector), lifted just off the glass.
+ const ribbon=(p:[number,number,number],q:[number,number,number],side:[number,number])=>{const b=ribs.positions.length/3,h=w/2;
+  ribs.positions.push(p[0]-side[0]*h,p[1],p[2]-side[1]*h,p[0]+side[0]*h,p[1],p[2]+side[1]*h,q[0]-side[0]*h,q[1],q[2]-side[1]*h,q[0]+side[0]*h,q[1],q[2]+side[1]*h);
+  ribs.indices.push(b,b+1,b+2,b+1,b+3,b+2);};
+ for(let i=0;i<n;i+=every){const dx=outline[i][0]-cx,dz=outline[i][1]-cz,l=Math.hypot(dx,dz)||1,side:[number,number]=[-dz/l,dx/l];
+  for(let r=0;r<rings;r++)ribbon(at(i,r,.01),r<rings-1?at(i,r+1,.01):[cx,rise+.01,cz],side);}
+ for(let i=0;i<n;i++){const p=at(i,0,.01),q=at(i+1,0,.01),dx=q[0]-p[0],dz=q[2]-p[2],l=Math.hypot(dx,dz)||1;ribbon(p,q,[-dz/l,dx/l]);}
+ return {glass,ribs,centre:[cx,cz] as Pt};
 }

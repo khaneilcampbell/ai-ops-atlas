@@ -79,3 +79,15 @@ describe("AI Engineering Center's bronze bands (Nov 29 concept)", () => {
     expect(readFileSync("src/views/office/aiEngineeringInteriorPlan.ts", "utf8")).toMatch(/fin=k%2===0/);
   });
 });
+
+describe("Galleria's glass dome (Nov 29 concept)", () => {
+  it("is one plan shared by the map and the interior, a closed cap inside the roof's outline", async () => {
+    const { galleriaDome, slabOutline, GALLERIA } = await import("./galleriaPlan");
+    const out = slabOutline(3), d = galleriaDome(out, GALLERIA.dome.inset, 1, GALLERIA.dome.rib);
+    const ys = d.glass.positions.filter((_, i) => i % 3 === 1);
+    expect(Math.max(...ys)).toBeCloseTo(1); expect(Math.min(...ys)).toBeGreaterThanOrEqual(-1e-9);
+    expect(d.glass.indices.length % 3).toBe(0); expect(d.ribs.indices.length).toBeGreaterThan(0);
+    expect(readFileSync("src/views/map3d/Galleria.tsx", "utf8")).toMatch(/galleriaDome\(a\.slabs\[3\]/);
+    expect(readFileSync("src/views/office/GalleriaInterior.tsx", "utf8")).toMatch(/galleriaDome\(slabOutline\(3\)\.map\(toIn\)/);
+  });
+});
