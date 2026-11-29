@@ -23,7 +23,7 @@ for(const width of [1512,390])test(`travel loops ${width}`,async({page})=>{
   const source=await(await fetch('/src/views/map3d/HillsCommunity.tsx')).text(),url=source.match(/from\s*["']([^"']*react-three_fiber[^"']*)["']/)?.[1];if(!url)throw new Error('Fiber import not found');
   const fiber:typeof import('@react-three/fiber')=await import(url),canvas=document.querySelector('canvas')!,store=fiber._roots.get(canvas)!.store,state=store.getState();
   const [data,layout,planner,marina,yacht,airport,stadium]=await Promise.all(['/src/catalog/index.ts','/src/views/mapLayout.ts','/src/views/map3d/scene.ts','/src/views/map3d/marinaPlan.ts','/src/views/map3d/yachtPlan.ts','/src/views/map3d/airport.ts','/src/views/map3d/stadiumGeometry.ts'].map(u=>import(u)));
-  const scene=planner.buildScene(layout.layoutMap(data.catalog,[],'district')),b=yacht.yachtBerth(marina.marinaSite(scene,planner.TERRACE_H)),T=planner.TERRACE_H,W=planner.WATER_Y,k=phone?1.8:1;
+  const scene=(await import('/src/views/map3d/mapScene.ts' as string)).mapScene(layout.layoutMap(data.catalog,[],'district')),b=yacht.yachtBerth(marina.marinaSite(scene,planner.TERRACE_H)),T=planner.TERRACE_H,W=planner.WATER_Y,k=phone?1.8:1;
   const circa=scene.financial.buildings.find((x:{id:string})=>x.id==='circa'),home=[scene.financial.x+circa.x,scene.financial.z+circa.z],[ax,az]=airport.airportPoint(scene.airport,-.7,6),[gx,gz]=stadium.stadiumGate(scene.stadium),v=scene.galleria.entrance;
   // [name, train-clock second, target, eye]
   const views:[string,number,number[],number[]][]=[
