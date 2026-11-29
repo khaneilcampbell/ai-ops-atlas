@@ -32,7 +32,7 @@ function curtainTextures(){
    const top=row*h;
    if(mode==='color'){
     g.fillStyle='#f6efe1';g.fillRect(0,top,S,3);          // lit top of the spandrel
-    g.fillStyle='#c9b48a';g.fillRect(0,top+band-4,S,2);   // champagne sill
+    g.fillStyle=A.bronze;g.fillRect(0,top+band-4,S,2);   // champagne sill
     g.fillStyle='#b8a888';g.fillRect(0,top+band-2,S,2);   // shadow under the sill
    }
    for(let i=0;i<PANES;i++){
@@ -40,7 +40,7 @@ function curtainTextures(){
     if(mode==='glow'){g.fillStyle=[1,0,1,1,0,1,0,0][row*PANES+i]?'#fff1d6':'#000';g.fillRect(x,y,pw,ph);continue;}
     if(mode==='depth'){g.fillStyle='#262626';g.fillRect(x,y,pw,ph);g.fillStyle='#bdbdbd';g.fillRect(x+pw/2-1,y,2,ph);g.fillRect(x,y+ph*.32,pw,2);continue;}
     // Sky reflection: pale at the top, deeper blue lower down, with a soft diagonal streak.
-    const sky=g.createLinearGradient(x,y,x,y+ph);sky.addColorStop(0,'#cfe2ec');sky.addColorStop(.45,'#88aec4');sky.addColorStop(1,'#5f8aa6');
+    const sky=g.createLinearGradient(x,y,x,y+ph);sky.addColorStop(0,A.glassTop);sky.addColorStop(.45,A.glass);sky.addColorStop(1,A.glassFoot);
     g.fillStyle=sky;g.fillRect(x,y,pw,ph);
     const streak=g.createLinearGradient(x,y+ph,x+pw,y);streak.addColorStop(.35,'rgba(255,255,255,0)');streak.addColorStop(.5,'rgba(255,255,255,.28)');streak.addColorStop(.65,'rgba(255,255,255,0)');
     g.fillStyle=streak;g.fillRect(x,y,pw,ph);
@@ -64,7 +64,7 @@ function worldBox(w:number,h:number,d:number,x:number,y:number,z:number){
 }
 
 /** Instance colours for the parts drawn in the plain steel material. */
-const TINT:Partial<Record<Kind,string>>={steel:'#c3c9cf',brace:'#dde1e5',slab:'#e8eaeb'};
+const TINT:Partial<Record<Kind,string>>={steel:A.bronze,brace:A.stone,slab:A.ivory};
 
 /**
  * The SOC Lab as a light stone and glass tower with three cantilevered green terraces (see socLabPlan).
@@ -91,7 +91,7 @@ export function SocLab({tower:t,base,g,m,pick,night=false}:{tower:Tower;base:num
    curtain:focusable(new THREE.MeshStandardMaterial({map:glass.map,emissiveMap:glass.glow,emissive:'#ffffff',emissiveIntensity:0,bumpMap:glass.depth,bumpScale:1.2,roughnessMap:glass.depth,roughness:.75,metalness:.12})),
    steel:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.45,metalness:.35})),
    cyan:focusable(new THREE.MeshStandardMaterial({color:'#8fd3df',emissive:'#2ad8ff',emissiveIntensity:.5,roughness:.3,toneMapped:false})),
-   lobby:focusable(new THREE.MeshStandardMaterial({color:'#b3c1c9',roughness:.35,metalness:.15,emissive:'#ffd7a0',emissiveIntensity:0})),
+   lobby:focusable(new THREE.MeshStandardMaterial({color:A.glassDark,roughness:.35,metalness:.15,emissive:'#ffd7a0',emissiveIntensity:0})),
   };
  },[plan.storey]);
  useEffect(()=>{

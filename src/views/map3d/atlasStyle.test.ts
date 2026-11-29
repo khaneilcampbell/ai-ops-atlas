@@ -32,3 +32,24 @@ describe("the shared Atlas style", () => {
     expect(src).toMatch(/materials\.window\.color\.set\(night\?'#e8d8a9':DAY_WINDOW\)/); expect(src).toMatch(/lobbyGlass=useMemo\(\(\)=>new THREE\.MeshStandardMaterial\(\{color:A\.glass,/);
   });
 });
+
+describe("shared style across the whole city (Nov 29, Khaneil: \"i dont see shared style across city\")", () => {
+  it("puts the airport, tool offices, Portfolio Studio, wave tower, GitHub and SOC towers on the shared tokens", async () => {
+    const { ATLAS_HQ_COLORS } = await import("./airportPalette");
+    const { ATLAS_STYLE: A } = await import("./atlasStyle");
+    expect(ATLAS_HQ_COLORS.glass).toBe(A.glass); expect(ATLAS_HQ_COLORS.white).toBe(A.ivory); expect(ATLAS_HQ_COLORS.roof).toBe(A.roof);
+    const fs = await import("node:fs");
+    const read = (f: string) => fs.readFileSync(`src/views/map3d/${f}`, "utf8");
+    expect(read("models.tsx")).toMatch(/c: A\.stone \}\);/);
+    expect(read("PortfolioSite.tsx")).not.toMatch(/#6e4330|#b5553a/);
+    expect(read("CommerceTower.tsx")).toMatch(/curtainTexture\(A\.glassTop,A\.glassFoot,A\.ivory,A\.mullion/);
+    expect(read("GithubTower.tsx")).toMatch(/A\.glassTop\);grad\.addColorStop\(1,A\.glassFoot/);
+    expect(read("SocLab.tsx")).toMatch(/sky\.addColorStop\(0,A\.glassTop\)/);
+    expect(read("stadiumTextures.ts")).not.toMatch(/#3b4652/);
+  });
+  it("leaves the Financial District's night lighting exactly as it was", async () => {
+    const fs = await import("node:fs");
+    const circa = fs.readFileSync("src/views/map3d/CircaTowers.tsx", "utf8");
+    expect(circa).toMatch(/res\.glass\.color\.set\(night\?'#2c4868':A\.glass\);res\.glass\.emissive\.set\(night\?'#5d82b3':'#000000'\)/);
+  });
+});

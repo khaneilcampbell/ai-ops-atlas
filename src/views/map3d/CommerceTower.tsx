@@ -7,6 +7,7 @@ import {focusable,signTexture} from './materials';
 import {COMMERCE,commerceFront,commerceScale,commerceTop} from './commerceTowerPlan';
 import {commerceGeometry} from './commerceTowerGeometry';
 import {useQualityLevel} from '../../lib/governor';
+import { ATLAS_STYLE as A } from "./atlasStyle";
 import {packNormals} from './packGeometry';
 
 const noRaycast=()=>null;
@@ -83,16 +84,16 @@ export function CommerceTower({tower:t,base,g,m,pick,night=false}:{tower:Tower;b
   // Sage-green glass in place of the silver-blue, like the city artwork (2026-11-17); the gold valley stays warm.
   // Realism pass (2026-11-24): the glass and metal now reflect a soft sky, so the curved blades pick up light like real curtain wall.
   const env=skyReflection(gl);
-  const silver=curtainTexture('#9bb8ae','#3f5a52','#e9eeec','#5a6f68',73),gold=curtainTexture('#e6bf7a','#9c6a2c','#f3e2bd','#7b5527',89);
+  const silver=curtainTexture(A.glassTop,A.glassFoot,A.ivory,A.mullion,73),gold=curtainTexture('#e6bf7a','#9c6a2c','#f3e2bd','#7b5527',89);
   const glass=(tex:{map:THREE.Texture;glow:THREE.Texture},emissive:string,metal:number,shine:number)=>focusable(new THREE.MeshStandardMaterial({map:tex.map,emissiveMap:tex.glow,emissive,emissiveIntensity:0,roughness:.12,metalness:metal,envMap:env,envMapIntensity:shine}));
   return {
    textures:[silver.map,silver.glow,gold.map,gold.glow],
    glass:glass(silver,'#dbe7ff',.4,.65),gold:glass(gold,'#ffc978',.4,.45),
-   fin:focusable(new THREE.MeshStandardMaterial({color:'#d9dfdc',roughness:.3,metalness:.55,envMap:env,envMapIntensity:.6,side:THREE.DoubleSide})),
-   roof:focusable(new THREE.MeshStandardMaterial({color:'#8f989c',roughness:.85})),
-   white:focusable(new THREE.MeshStandardMaterial({color:'#f2f3f1',roughness:.45,metalness:.2})),
+   fin:focusable(new THREE.MeshStandardMaterial({color:A.bronze,roughness:.3,metalness:.55,envMap:env,envMapIntensity:.6,side:THREE.DoubleSide})),
+   roof:focusable(new THREE.MeshStandardMaterial({color:A.roof,roughness:.85})),
+   white:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.45,metalness:.2})),
    rail:focusable(new THREE.MeshStandardMaterial({color:'#cfe3ec',roughness:.1,metalness:.2,transparent:true,opacity:.45,depthWrite:false})),
-   canopy:focusable(new THREE.MeshStandardMaterial({color:'#f6f7f6',roughness:.3,metalness:.35,emissive:'#ffe2a8',emissiveIntensity:0})),
+   canopy:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.3,metalness:.35,emissive:'#ffe2a8',emissiveIntensity:0})),
    // The lobby's clear glass: you see the stone floor, desk and lit core through it.
    // No sky reflection, so it reuses the balcony rail's shader program (the map's budget is 80 programs).
    clear:focusable(new THREE.MeshStandardMaterial({color:'#dfeee9',roughness:.05,metalness:.3,transparent:true,opacity:.28,depthWrite:false})),

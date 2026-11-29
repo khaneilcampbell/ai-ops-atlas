@@ -29,6 +29,7 @@ import { PORTFOLIO_SITE, isPortfolioSite, portfolioSiteTop } from "./portfolioSi
 import { SOC_LAB, isSocLab, socLabTop } from "./socLabPlan";
 import { plazaLanes, streetLines } from "./streetGraph";
 import { FLOOR_H, LAND_BOTTOM, LAND_TOP, TERRACE_H, WATER_Y, type House, type Kiosk, type Rect, type Scene3D, type StrayBuilding, type Tower } from "./scene";
+import { ATLAS_STYLE as A } from "./atlasStyle";
 import { passWidth, standingClearHeight } from "./agentBody";
 
 // Reusable models for the 3D map. Everything repeated is drawn with instancing, so hundreds of
@@ -673,17 +674,19 @@ export function Kiosks({ kiosks, g, m, pick, night = false }: { kiosks: Kiosk[];
     const one = (k: Kiosk) => {
       const OFFICE_H = k.height ?? TOOL_OFFICE_HEIGHT;
       const brand = toolBrand(k.name), w = k.size, d = w * 0.8, f = brand.facade;
-      const trim = f?.trim ?? brand.roof, glassFront = f?.glass[0] ?? "#e9efd9", glassSide = f?.glass[1] ?? "#c9d8c4"; // soft green-tinted glass (city artwork, 2026-11-17)
-      walls.push({ p: [k.x, y, k.z], s: [w, OFFICE_H, d], c: brand.wall });
-      slabs.push({ p: [k.x, y, k.z], s: [w * 1.08, 0.08, d * 1.1], c: brand.roof });
-      slabs.push({ p: [k.x, y + OFFICE_H, k.z], s: [w * 1.08, 0.1, d * 1.12], c: brand.roof });
+      // Nov 29 (shared Atlas style across the city): ivory stone walls, ivory slabs, Atlas's green-gray glass and bronze
+      // bands; each office keeps its brand colour in every other band, its sign and its interior's accents.
+      const trim = f?.trim ?? A.bronze, glassFront = A.glassTop, glassSide = A.glass;
+      walls.push({ p: [k.x, y, k.z], s: [w, OFFICE_H, d], c: A.stone });
+      slabs.push({ p: [k.x, y, k.z], s: [w * 1.08, 0.08, d * 1.1], c: A.ivory });
+      slabs.push({ p: [k.x, y + OFFICE_H, k.z], s: [w * 1.08, 0.1, d * 1.12], c: A.ivory });
       // Six office floors with a regular curtain-wall grid and branded cornices.
       const floorCount=OFFICE_H < 2 ? 3 : Math.max(6, Math.round((OFFICE_H-0.68)/0.36));
       const floorSpacing=Math.min(0.36,(OFFICE_H-0.68)/floorCount);
       // A facade override uses plain sky glass, so its blue reads true instead of tinting the warm office glass.
       const panes = f ? skyWindows : windows;
       for (let floor = 0; floor < floorCount; floor++) {
-        slabs.push({ p: [k.x, y + 0.48 + floor * floorSpacing, k.z], s: [w * 1.03, 0.035, d * 1.04], c: f ? f.bands[floor % 2] : floor % 2 ? brand.secondary : brand.primary });
+        slabs.push({ p: [k.x, y + 0.48 + floor * floorSpacing, k.z], s: [w * 1.03, 0.035, d * 1.04], c: floor % 2 ? A.bronze : f ? f.bands[0] : brand.primary });
         for (let col = 0; col < 3; col++) {
           panes.push({ p: [k.x + (col - 1) * w * 0.25, y + 0.58 + floor * floorSpacing, k.z + d / 2 + 0.008], s: [w * 0.17, 0.22, 0.018], c: glassFront });
           panes.push({ p: [k.x + w / 2 + 0.008, y + 0.58 + floor * floorSpacing, k.z + (col - 1) * d * 0.25], s: [0.018, 0.22, d * 0.17], c: glassSide });

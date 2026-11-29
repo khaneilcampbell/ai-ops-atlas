@@ -24,10 +24,10 @@ function glassTextures(){
   const panes=6,w=c.width/panes;
   for(let i=0;i<panes;i++){
    if(lit){const on=[1,1,0,1,1,1][i];g.fillStyle=on?(i%2?'#ffd9a1':'#ffe6bd'):'#1a1612';}
-   else{const grad=g.createLinearGradient(0,0,0,c.height);grad.addColorStop(0,'#71838f');grad.addColorStop(1,'#34414b');g.fillStyle=grad;}
+   else{const grad=g.createLinearGradient(0,0,0,c.height);grad.addColorStop(0,A.glassTop);grad.addColorStop(1,A.glassFoot);g.fillStyle=grad;}
    g.fillRect(i*w,0,w,c.height);
   }
-  g.fillStyle=lit?'#000':'#c9ccc8';
+  g.fillStyle=lit?'#000':A.stone;
   for(let i=0;i<=panes;i++)g.fillRect(i*w-1.5,0,3,c.height);
   g.fillRect(0,c.height*.12,c.width,2);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
@@ -63,7 +63,7 @@ export function GithubTower({tower:t,annex,base,g,m,pick,night=false}:{tower:Tow
   return {
    textures:[tex.map,tex.glow,...world],
    podiumGlass:focusable(new THREE.MeshStandardMaterial({map:world[0],emissiveMap:world[1],emissive:'#ffffff',emissiveIntensity:0,roughness:.12,metalness:.4})),
-   concrete:focusable(patterned('#e5e5e2','stone',{roughness:.88})),
+   concrete:focusable(patterned(A.stone,'stone',{roughness:.88})),
    glass:focusable(new THREE.MeshStandardMaterial({map:tex.map,emissiveMap:tex.glow,emissive:'#ffffff',emissiveIntensity:0,roughness:.12,metalness:.4})),
    lobby:focusable(new THREE.MeshStandardMaterial({color:A.glassDark,roughness:.15,metalness:.4,emissive:'#ffd6a0',emissiveIntensity:0})),
    rails:focusable(new THREE.MeshStandardMaterial({color:'#b4d3df',transparent:true,opacity:.3,roughness:.1,metalness:.1,depthWrite:false})),

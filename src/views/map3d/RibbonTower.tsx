@@ -38,7 +38,7 @@ export function RibbonTower({tower:t,base,g,m,pick,night=false}:{tower:Tower;bas
    ribbon:focusable(new THREE.MeshStandardMaterial({color:A.stone,roughness:.35,metalness:.45})),
    white:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.6})),
    pglass:focusable(new THREE.MeshStandardMaterial({color:A.glassDark,roughness:.15,metalness:.4,emissive:'#ffd6a0',emissiveIntensity:0})),
-   sky:focusable(new THREE.MeshStandardMaterial({color:'#7fa3b8',roughness:.05,metalness:.5,emissive:'#bfe3ff',emissiveIntensity:0})),
+   sky:focusable(new THREE.MeshStandardMaterial({color:A.glass,roughness:.05,metalness:.5,emissive:'#bfe3ff',emissiveIntensity:0})),
    umbrella:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.7})),
   };
  },[]);

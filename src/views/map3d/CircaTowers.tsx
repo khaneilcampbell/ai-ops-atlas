@@ -40,7 +40,7 @@ export function CircaTowers({plan:a,g,m,night,pick,moving,ghost}:{plan?:Financia
  const b=a?.circa?a.buildings.find(b=>b.id==='circa'):undefined;
  const res=useMemo(()=>{
   const css=getComputedStyle(document.documentElement),token=(name:string,fallback:string)=>css.getPropertyValue(name).trim()||fallback;
-  const palette={white:token('--sage-50','#f7f7f0'),stone:'#e3ddcf',trim:'#c9cfcc',core:'#5f6b72',green:'#5f8f5d',turquoise:'#3fb7b2',wood:'#8e6f4e'};
+  const palette={white:token('--sage-50','#f7f7f0'),stone:A.stone,trim:A.bronze,core:A.mullion,green:'#5f8f5d',turquoise:'#3fb7b2',wood:'#8e6f4e'};
   const ellipse=new THREE.CylinderGeometry(.5,.5,1,40).translate(0,.5,0);
   const half=new THREE.CylinderGeometry(.5,.5,1,24,1,false,-Math.PI/2,Math.PI).translate(0,.5,0);
   const texture=screenTexture(),screen=screenGeometry();
@@ -55,7 +55,7 @@ export function CircaTowers({plan:a,g,m,night,pick,moving,ghost}:{plan?:Financia
    led:new THREE.MeshStandardMaterial({color:'#000000',emissive:'#ffffff',emissiveMap:texture,emissiveIntensity:.85,roughness:.5,side:THREE.DoubleSide})};
  },[]);
   // Cream stone with soft sky-blue glass, Khaneil's pick for the Ellipse Residences (2026-11-17).
- useEffect(()=>{res.glass.color.set(night?'#2c4868':'#97bcd4');res.glass.emissive.set(night?'#5d82b3':'#000000');res.glass.emissiveIntensity=night?.35:0;res.floors.emissiveIntensity=night?.55:0;res.entry.opacity=night?.1:.14;res.lobby.emissiveIntensity=night?1.2:.45;res.finish.emissiveIntensity=night?.3:.06;res.storefront.emissiveIntensity=night?.7:0;res.water.emissiveIntensity=night?.5:.05;res.led.emissiveIntensity=night?1.15:.85;},[night,res]);
+ useEffect(()=>{res.glass.color.set(night?'#2c4868':A.glass);res.glass.emissive.set(night?'#5d82b3':'#000000');res.glass.emissiveIntensity=night?.35:0;res.floors.emissiveIntensity=night?.55:0;res.entry.opacity=night?.1:.14;res.lobby.emissiveIntensity=night?1.2:.45;res.finish.emissiveIntensity=night?.3:.06;res.storefront.emissiveIntensity=night?.7:0;res.water.emissiveIntensity=night?.5:.05;res.led.emissiveIntensity=night?1.15:.85;},[night,res]);
  useEffect(()=>()=>{res.ellipse.dispose();res.half.dispose();res.texture.dispose();res.screen.dispose();res.glass.dispose();res.storefront.dispose();res.water.dispose();res.entry.dispose();res.lobby.dispose();res.finish.dispose();res.floors.dispose();res.led.dispose();},[res]);
  // The screen scrolls only on frames the pacer already draws, and holds still for reduced motion.
  useFrame((_,delta)=>{if(moving&&b)res.texture.offset.x=(res.texture.offset.x+Math.min(delta,.1)*.025)%1;});
