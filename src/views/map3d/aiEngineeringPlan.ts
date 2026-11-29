@@ -338,12 +338,14 @@ export function aiEngCampusParts(p:AiEngPlan,base:number):CampusParts{
   // (The plaza's trees and lavender beds went with the Nov 25 growth: the front hall now stands where they were.)
   // Light wells: rooflights on the enclosed court's roof (a stone ring, a glass dome on bronze ribs), over a tree growing
   // up inside the court from the tunnel below.
+  // (Part of the building since the court was enclosed: drawn with the tower block, so they go with it when Inside opens it.)
+  {const out=parts.anchor,{tree}=kit(out);
   for(const [wx,wz] of TUNNEL.wells){const R=TUNNEL.wellR,n=16,wb=base+COURT_H+.1;
    for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b2=(i+1)/n*Math.PI*2,u=[wx+Math.cos(a)*R,wz+Math.sin(a)*R],v=[wx+Math.cos(b2)*R,wz+Math.sin(b2)*R];
     out.solid.push({p:[p.x+(u[0]+v[0])/2,wb,p.z+(u[1]+v[1])/2],s:[.09,.14,Math.hypot(v[0]-u[0],v[1]-u[1])+.02],r:Math.atan2(v[0]-u[0],v[1]-u[1]),c:K.stone});}
    out.balls.push({p:[p.x+wx,wb+.14,p.z+wz],s:[R-.03,R*.75,R-.03],c:'#cfe3dc'});
    for(let k=0;k<4;k++){const a=k*Math.PI/4;out.solid.push({p:[p.x+wx,wb+.14+R*.38,p.z+wz],s:[.025,.025,2*R-.02],r:a,rx:0,c:K.fin});}
-   tree(wx,-.2,wz,.75,K.leaf);out.lights.push({p:[p.x+wx,wb+.13,p.z+wz],s:[R*1.6,.01,R*1.6],c:K.glow});}
+   tree(wx,-.2,wz,.75,K.leaf);out.lights.push({p:[p.x+wx,wb+.13,p.z+wz],s:[R*1.6,.01,R*1.6],c:K.glow});}}
   // Entry portals: a glass canopy pavilion over the stair down, ivory frame and bronze edge, lit inside.
   for(const g of TUNNEL.portals){const [px,pz]=g.at,w=.32,d=.42,h=.6;
    box(out.solid,px-w-.04,px+w+.04,pz-d-.04,pz+d+.04,0,.06,K.stone);

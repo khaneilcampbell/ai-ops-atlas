@@ -28,7 +28,7 @@ import { useRuntimes } from "./office/activity";
 import { effectiveLastRun, overallHealth, repoData, repoHealth, verifiedState } from "../lib/derive";
 import { LENS_INFO, LENS_TYPES, lensLinks, lensNeeds3d, MAP_LENSES, type MapLens } from "../lib/lenses";
 import { load, save } from "../lib/storage";
-import { loadInside, saveInside } from "./map3d/inside";
+import { FLY_TO_BUSIEST, loadInside, saveInside } from "./map3d/inside";
 import { relative } from "../lib/time";
 import { useReducedMotion } from "../lib/motion";
 import { PHONE_QUERY, useMedia } from "../lib/media";
@@ -495,7 +495,8 @@ export function MapView({active=true}:{active?:boolean}) {
       setInside(false);
       return;
     }
-    const busy = selection?.kind === "project" ? undefined : busiestOffice(mapBuildings(), agentPositions);
+    // Nov 28: the camera stays put unless FLY_TO_BUSIEST (inside.ts) is on; everything opens round the current view.
+    const busy = !FLY_TO_BUSIEST || selection?.kind === "project" ? undefined : busiestOffice(mapBuildings(), agentPositions);
     if (busy) {
       pickFloor(busy.building.id, busy.floor);
       select({ kind: "project", id: busy.building.projectId });

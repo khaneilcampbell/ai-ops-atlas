@@ -24,7 +24,7 @@ function Parts({ parts, keyOf, g, m, mats, pick }: { parts: AiEngParts; keyOf: s
  * the city's shared geometry, in the same standard materials as Business Operations Center's glass, so no new shader
  * programs. With the map's Inside toggle on, the tunnel loop is drawn through the ground as a warm glowing x-ray.
  */
-export function AiEngineeringCenter({ plan, g, m, night, inside, pick }: { plan?: AiEngPlan; g: ReturnType<typeof useGeometries>; m: ReturnType<typeof useMaterials>; night: boolean; inside: boolean; pick: PickHandlerSet }) {
+export function AiEngineeringCenter({ plan, g, m, night, inside, hidden = false, pick }: { plan?: AiEngPlan; g: ReturnType<typeof useGeometries>; m: ReturnType<typeof useMaterials>; night: boolean; inside: boolean; hidden?: boolean; pick: PickHandlerSet }) {
   const parts = useMemo(() => plan ? aiEngCampusParts(plan, TERRACE_H) : undefined, [plan]);
   const mats = useMemo<Mats>(() => ({
     panel: new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.3, emissive: "#ffd89a", emissiveIntensity: night ? 0.35 : 0 }),
@@ -37,9 +37,10 @@ export function AiEngineeringCenter({ plan, g, m, night, inside, pick }: { plan?
   useEffect(() => () => xray.dispose(), [xray]);
   if (!parts) return null;
   return <group name="ai-engineering-center-campus">
-    <Parts parts={parts.anchor} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} />
+    {/* `hidden`: Inside on, the building gives way to its interior cutaway (CenterCutaways); the grounds and tunnel stay. */}
+    {!hidden && <><Parts parts={parts.anchor} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} />
     <Parts parts={parts.annex} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} />
-    <Parts parts={parts.hall} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} />
+    <Parts parts={parts.hall} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} /></>}
     <Parts parts={parts.shared} keyOf={AIENG_KEY} g={g} m={m} mats={mats} pick={pick} />
     {inside && <Instanced items={parts.xray} geometry={g.box} material={xray} shadow={false} />}
   </group>;

@@ -233,6 +233,6 @@ describe("AI Engineering Center's parts are joined (Khaneil, Nov 25: \"connect t
     const names = aiEngLevel(1).labels.map((b) => b.name);
     for (const n of ["Winter garden court", "Link"]) expect(names).toContain(n);
     // The light wells are rooflights on the court's roof, still over the loop.
-    for (const [x, z] of TUNNEL.wells) expect(campus.shared.balls.some((b) => Math.abs(b.p[0] - ai.x - x) < 1e-6 && Math.abs(b.p[2] - ai.z - z) < 1e-6 && b.p[1] > TERRACE_H + COURT_H)).toBe(true);
+    for (const [x, z] of TUNNEL.wells) expect(campus.anchor.balls.some((b) => Math.abs(b.p[0] - ai.x - x) < 1e-6 && Math.abs(b.p[2] - ai.z - z) < 1e-6 && b.p[1] > TERRACE_H + COURT_H)).toBe(true);
   });
 });

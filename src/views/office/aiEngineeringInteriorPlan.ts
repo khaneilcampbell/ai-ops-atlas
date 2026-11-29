@@ -1,5 +1,8 @@
 import {AIENG,AIENG_CIRCULATION,ANNEX,CAMPUS_LINK,COURT,HALL,TUNNEL,campusLevels,type CampusId,type CampusLevel} from "../map3d/aiEngineeringPlan";
 import {cutDoor} from "./reachability";
+import {AIENG_KEY} from "../map3d/aiEngineeringPlan";
+import {landmarkWorkplace} from "../../catalog/workplaces";
+import type {Agent} from "../../catalog/types";
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 
 /**
@@ -163,3 +166,14 @@ export function aiEngLevel(level:number):AiEngLevel{
 export const AIENG_INTERIOR_LEVELS=campusLevelIds('anchor');
 /** The glazed link to the Annex and the shared court, for the tests' reference. */
 export const CAMPUS_GROUND={link:CAMPUS_LINK,court:COURT} as const;
+
+/**
+ * Who sits where in AI Engineering Center (shared by the interior and the map's Inside cutaway, Nov 28): the agents who
+ * moved in from the AI Engineering & Research Center, the lead and the profile manager in the Engineering Studios, the
+ * scouts and checkers in the Secure Compute Lab, then any free desk.
+ */
+export function seatAiEngAgents(agents:readonly Agent[],levels:readonly AiEngLevel[]){
+ const here=agents.filter(a=>a.status!=="retired"&&landmarkWorkplace(a.id)?.key===AIENG_KEY),taken=new Set<string>();
+ return here.map((a,i)=>{const want=levels.findIndex(l=>l.kind===(/lead|profile/.test(a.id)?'studios':'lab')),pool=levels.flatMap(l=>l.seats).filter(s=>!taken.has(`${s.level}:${s.x}:${s.z}`));
+  const seat=pool.find(s=>s.level===want)??pool[0];if(!seat)return null;taken.add(`${seat.level}:${seat.x}:${seat.z}`);return {agent:a,seat,i};}).filter((x):x is NonNullable<typeof x>=>!!x);
+}

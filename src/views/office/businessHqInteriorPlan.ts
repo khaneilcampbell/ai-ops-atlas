@@ -2,7 +2,10 @@ import {BOH_FINISH} from "../map3d/bohFinish";
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 import {OFFICE_COLORS as O} from "./palette";
 import {WATERFRONT,terraceBreaks,terraceDepth} from "../map3d/bohWaterfront";
-import {BOH_CIRCULATION,BOH_TIERS} from "../map3d/businessHqPlan";
+import {BOH_CIRCULATION,BOH_KEY,BOH_TIERS,isBohName} from "../map3d/businessHqPlan";
+import {landmarkWorkplace} from "../../catalog/workplaces";
+import {isAiAgent} from "../../catalog/roles";
+import type {Agent} from "../../catalog/types";
 
 /**
  * Business Operations HQ inside "Enter building" (Khaneil, 2026-11-24: "the interior does not match the exterior").
@@ -459,3 +462,13 @@ function waterfront(level:number,out:{solid:Item[];glass:Item[];labels:Label[];p
 export function hqSeats():Seat[]{return [0,1,2,3,4].flatMap(l=>hqLevel(l).seats);}
 /** The levels shown inside: Lobby, Floors 1 and 2 (podium), the two tower tiers, and the roof. */
 export const HQ_LEVELS=[0,1,2,3,4,5] as const;
+
+/**
+ * Who sits where (shared by the interior and the map's Inside cutaway, Nov 28): agents whose workplace is the Center, in
+ * catalog order, at the desks of their floor (landmark agents: Floor 1, Business operations), or the first free desk.
+ */
+export function seatBohAgents(agents:readonly Agent[],levels:readonly {seats:Seat[]}[]){
+ const here=agents.filter(a=>isAiAgent(a)&&a.status!=="retired"&&(isBohName(a.workplace?.building)||(!a.workplace&&landmarkWorkplace(a.id)?.key===BOH_KEY))),taken=new Set<string>();
+ return here.map((a,i)=>{const want=a.workplace?Number(a.workplace.floor)||0:1,pool=levels.flatMap(l=>l.seats).filter(s=>!taken.has(`${s.level}:${s.x}:${s.z}`));
+  const seat=pool.find(s=>s.level===want)??pool[0];if(!seat)return null;taken.add(`${seat.level}:${seat.x}:${seat.z}`);return {agent:a,seat,i};}).filter((x):x is NonNullable<typeof x>=>!!x);
+}

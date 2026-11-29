@@ -14,11 +14,9 @@ import FloorLabel from "./FloorLabel";
 import {Person,SeatedPerson} from "./InteriorPrimitives";
 import {useAtlas} from "../../state";
 import {isAiAgent} from "../../catalog/roles";
-import {landmarkWorkplace} from "../../catalog/workplaces";
-import {AIENG_KEY} from "../map3d/aiEngineeringPlan";
 import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
 import {enterBuilding,leaveBuilding,takeArrivalFloor} from "./store";
-import {AIENG_INTERIOR_LEVELS,K,LEVEL,aiEngLevel,campusCentre,type Item} from "./aiEngineeringInteriorPlan";
+import {AIENG_INTERIOR_LEVELS,K,LEVEL,aiEngLevel,campusCentre,seatAiEngAgents,type Item} from "./aiEngineeringInteriorPlan";
 import "../../styles/skyline.css";
 
 /** Every box of a level in one instanced mesh, coloured per piece (as the station's and the Center's interiors). */
@@ -66,11 +64,7 @@ export default function AiEngineeringInterior({light,officeId=AIENG_OFFICE_ID}:{
  // Nov 25: the agents who moved in from the AI Engineering & Research Center (workspace.yaml `agents` on its landmark)
  // sit at desks: the owning lead and the profile manager in the Engineering Studios, the scouts and checkers on the
  // Secure Compute Lab's operations bench, then any free desk.
- const seated=useMemo(()=>{
-  const here=b.id==='anchor'?catalog.agents.filter(a=>a.status!=="retired"&&landmarkWorkplace(a.id)?.key===AIENG_KEY):[],taken=new Set<string>();
-  return here.map((a,i)=>{const want=levels.findIndex(l=>l.kind===(/lead|profile/.test(a.id)?'studios':'lab')),pool=levels.flatMap(l=>l.seats).filter(s=>!taken.has(`${s.level}:${s.x}:${s.z}`));
-   const seat=pool.find(s=>s.level===want)??pool[0];if(!seat)return null;taken.add(`${seat.level}:${seat.x}:${seat.z}`);return {agent:a,seat,color:["#806c9e","#496e84","#b58b49","#5a8067","#8a5a4a"][i%5],ai:isAiAgent(a)};}).filter((x):x is NonNullable<typeof x>=>!!x);
- },[catalog.agents,levels,b.id]);
+ const seated=useMemo(()=>(b.id==="anchor"?seatAiEngAgents(catalog.agents,levels):[]).map(s=>({...s,color:["#806c9e","#496e84","#b58b49","#5a8067","#8a5a4a"][s.i%5],ai:isAiAgent(s.agent)})),[catalog.agents,levels,b.id]);
  const shown=all?levels:[levels[floor]];
  const title=all?"All floors · Open cutaway":`${levels[floor].name} · ${levels[floor].floors}`;
  return <section className={`skyline-interior ${isNight?"night":"day"}`} aria-label={`${name} interior`}>

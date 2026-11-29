@@ -31,8 +31,20 @@ export function saveInside(on: boolean) {
  * still opens its full interior.
  */
 export function keepsExterior(projectId: string) {
-  return isCommerceTower(projectId);
+  return !OPEN_WAVE_TOWER && isCommerceTower(projectId);
 }
+
+/**
+ * Khaneil, Nov 28 ("make the button show the interior of all Atlas buildings while viewing the exterior"); each choice is
+ * one switch here, pending Khaneil's answers:
+ * - OPEN_WAVE_TOWER: the Product & Growth Tower opens too while Inside is on (its curved glass is back when it is off);
+ * - OPEN_CENTERS: Business Operations Center and AI Engineering Center open as cutaways of their own interiors;
+ * - FLY_TO_BUSIEST: turning Inside on flies the camera to the busiest office (the Nov 18 behaviour); off, the camera stays put.
+ * Near buildings show full offices and the rest floor plans (insideLimits; midDist is unlimited, so every one opens).
+ */
+export const OPEN_WAVE_TOWER = true;
+export const OPEN_CENTERS = true;
+export const FLY_TO_BUSIEST = false;
 
 export interface InsideLimits {
   /** Most buildings drawn with their full office at once. */
