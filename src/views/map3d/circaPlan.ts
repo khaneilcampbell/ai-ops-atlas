@@ -22,7 +22,12 @@ export const CIRCA={
  /** Circa's roof rises this far above the tallest other Financial District tower (the Wells Fargo-scaled one). */
  lead:1.2,
  podium:{w:7.4,d:8.6,h:1.65,retail:.4},
- tower:{rx:1.25,rz:.95,turn:.42,centres:[[-1.75,1.95],[1.75,-1.95]] as Pt[],floors:46,balconySide:.1},
+ // Nov 29 (Khaneil: "lower circular tower height for the residence building height"): 26 design floors (21 on the
+ // map, was 46 and 37) at the same storey height, so the towers sit near their mid-rise neighbours instead of topping
+ // the skyline; crown, balconies and LED band are unchanged.
+ tower:{rx:1.25,rz:.95,turn:.42,centres:[[-1.75,1.95],[1.75,-1.95]] as Pt[],floors:26,balconySide:.1},
+ /** Map storey height of the towers (the old 37 floors over the podium); their height follows from it. */
+ storey:.3565,
  crown:.6,
  /** Glass entrance pavilion centred on the street face; everything stays below the LED band (screen.y0). */
  // w/depth: the projecting entry, sized like the district's other front doors (canopies 1.1 to 1.8 wide, doors .74 x .65).
@@ -123,7 +128,7 @@ export function circaParts(height:number,palette:{white:string;stone:string;trim
 
  // Twin elliptical towers: blue glass, white slab edges, ribbed balconies on one side.
  // On the map the towers carry fewer storeys with the district's scale (CITY_SCALE.financial), at about the same storey height.
- const floors=Math.max(12,Math.round(T.floors*CITY_SCALE.financial.height)),base=P.h,floor=(height-base)/floors;
+ const floors=circaMapFloors(),base=P.h,floor=(height-base)/floors;
  for(const [cx,cz]of T.centres){
   const place=(p:Pt):Pt=>{const [x,z]=rotate(p,T.turn);return [cx+x,cz+z];};
   out.towerGlass.push({p:[cx,base,cz],s:[T.rx*2,height-base,T.rz*2],r:T.turn,c:'#ffffff'});
@@ -288,3 +293,7 @@ export function lotClear(s: LotScene, r: { x: number; z: number; w: number; d: n
   const boxes = [...s.towers.filter((t) => !skipTowers.includes(t.projectId)), ...s.kiosks];
   return !boxes.some((b) => Math.abs(b.x - r.x) < (b.size + r.w) / 2 && Math.abs(b.z - r.z) < (b.size + r.d) / 2);
 }
+
+/** The towers' floors on the map and the height they make: the podium plus whole storeys (Nov 29, lowered). */
+export const circaMapFloors=()=>Math.max(12,Math.round(CIRCA.tower.floors*CITY_SCALE.financial.height));
+export const circaHeight=()=>CIRCA.podium.h+circaMapFloors()*CIRCA.storey;
