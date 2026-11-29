@@ -28,7 +28,7 @@ for(const grouping of ['none','district','status','tag'] as GroupBy[])it(`plans 
  for(const b of boxes)expect(Math.abs(b.x-park.x)<(b.w+park.w)/2&&Math.abs(b.z-park.z)<(b.d+park.d)/2).toBe(false);
  for(const path of f.park.paths){expect(pathClear(path,f.park.pools.map(q=>({x:q.x+q.w/2,z:q.z+q.d/2,w:q.w+.3,d:q.d+.3})),.25)).toBe(true);}
  expect(f.park.paths[0][0][1]).toBe(F.northWalkZ);
- for(const p of [...f.park.trees,...f.park.benches,...f.park.lights]){for(const path of f.park.paths)expect(distanceToRoad(p,path)).toBeGreaterThan(f.park.trees.includes(p)?F.parkTreeRadius+.3:.35);}
+ for(const p of [...f.park.trees,...f.park.benches,...f.park.lights]){for(const path of f.park.paths)expect(distanceToRoad([p[0],p[1]],path)).toBeGreaterThan((f.park.trees as readonly unknown[]).includes(p)?F.parkTreeRadius+.3:.35);}
  for(const p of f.perimeterTrees){const world:[number,number]=[f.x+p[0],f.z+p[1]];for(const b of f.buildings)expect(distanceToRoad(world,b.approach)).toBeGreaterThanOrEqual(F.perimeterTreeRadius+.35);expect(pathClear([world,[world[0]+.001,world[1]]],boxes,F.perimeterTreeRadius+.09)).toBe(true);}
  const apron=airportFootprint(scene.airport!);expect(f.x<apron.x+apron.w&&f.x+f.w>apron.x&&f.z<apron.z+apron.d&&f.z+f.d>apron.z).toBe(false);
  expect(scene.freight).toBeUndefined();

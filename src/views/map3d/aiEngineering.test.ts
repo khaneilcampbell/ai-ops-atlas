@@ -117,7 +117,7 @@ describe("the AI Engineering & Research Center's work moved to AI Engineering Ce
     const L = WORKSPACE.landmarks.find((l) => `service:${l.id}` === AIENG_KEY)!;
     expect(L.moduleType).toBe("development-repository-hub");
     expect(L.project).toBe("github-profile");                                                   // its repository and data
-    expect(catalog.projects.find((p) => p.id === "github-profile")!.moduleType ?? null).toBeNull();
+    expect((catalog.projects.find((p) => p.id === "github-profile") as { moduleType?: string } | undefined)?.moduleType ?? null).toBeNull();
     expect(L.agents).toEqual(["github-opportunity-scout", "github-design-consistency", "github-profile-manager", "development-hub-lead"]);
     for (const id of L.agents!) expect(landmarkWorkplace(id)?.key, id).toBe(AIENG_KEY);
     // Every grouped building that pointed at the old center points here; the old center itself is grouped here.
