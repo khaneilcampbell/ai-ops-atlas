@@ -195,7 +195,7 @@ export function planCityPlaces(scene: Scene3D, named: readonly NamedAgent[], job
     opt({ id, kind: "district", label: `Visiting ${t.name}`, spot: id, exit: id, stay: [180, 480] }, { id, label: t.name, path: [door], yaw: Math.PI, inside: false, spread: 0.32 });
   }
 
-  // Community Pavilion & Café (Khaneil, 2026-11-19): in from the crossing on the operations street, through
+  // Community Pavilion & Café (Khaneil, 2026-11-19; on the lawn block since Nov 29): in from the street sidewalk on its north edge, through
   // its west door; inside, the counter and a seat (cafeVisits.ts). A visit cut short by work gets back out first.
   const cafe = scene.cafe;
   if (cafe) {

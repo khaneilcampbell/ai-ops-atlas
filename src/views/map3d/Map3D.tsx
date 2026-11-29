@@ -104,6 +104,7 @@ import { occupancyMarker, useTick, type MarkerFace } from "./OccupancyMarker";
 import { routineOverride, useRoutines } from "../../routine/useRoutineOps";
 import { buildingDisplayName } from "../../modules/names";
 import { catalog as fullCatalog } from "../../catalog";
+import { presentCommunityCafe } from "./cafeSite";
 import { presentTeamResidence } from "./teamResidence";
 import { CenterCutaways } from "./CenterCutaways";
 import { OPEN_CENTERS } from "./inside";
@@ -275,7 +276,7 @@ const FOLLOW_DIST = 9;
 const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   const { layout, jobs, selKey, selectedDistrict, focus, showAgentLabels, onSelect, tipFor, healthFor, links, linkSel, linkFocus, showLocal } = props;
   // The drawn scene: Business Operations Center added, and the ground under Business District Rail Station's bridge cleared.
-  const scene = useMemo(() => presentTeamResidence(presentAiEngineering(clearForBusinessStation(presentBusinessHq(buildScene(layout))))), [layout]);
+  const scene = useMemo(() => presentCommunityCafe(presentTeamResidence(presentAiEngineering(clearForBusinessStation(presentBusinessHq(buildScene(layout)))))), [layout]);
   // The café's panel (outside the canvas) reads its seats and rooms from the plan drawn here.
   useEffect(() => publishCafePlan(scene.cafe ?? null), [scene]);
   const agentCommutes = useMemo(() => (jobs ? planAgentCommutes(scene, jobs) : undefined), [scene, jobs]);

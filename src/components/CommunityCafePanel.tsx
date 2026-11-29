@@ -36,7 +36,7 @@ export function CommunityCafePanel() {
   const total = state.total.indoor + state.total.terrace + state.total.bench;
   return (
     <>
-      <p>A low pavilion on the square beside the Atlas Automation Plaza where Atlas's agents spend free time between runs: a stop at the counter, then a seat inside, on the pergola terrace or on a bench.</p>
+      <p>A low pavilion on the lawn beside the Team Residence Towers where Atlas's agents spend free time between runs: a stop at the counter, then a seat inside, on the pergola terrace or on a bench.</p>
       <div className="building-inside-actions">
         {shown ? (
           <button className="ghost-btn" onClick={leaveInside}>

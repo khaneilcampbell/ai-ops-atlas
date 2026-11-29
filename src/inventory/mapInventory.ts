@@ -35,6 +35,7 @@ import { YACHT_KEY, YACHT_NAME } from "../views/map3d/yachtPlan";
 import { GOLD_JET_KEY, GOLD_JET_NAME } from "../views/map3d/goldJetIds";
 import { planStreetLights } from "../views/map3d/streetLighting";
 import { presentTeamResidence } from "../views/map3d/teamResidence";
+import { presentCommunityCafe } from "../views/map3d/cafeSite";
 import { MAX_VEHICLES, planDealershipTraffic, planHighwayTraffic, planVehicles, type VehicleKind } from "../views/map3d/vehicles";
 
 // Everything on the Atlas map, as plain rows for the Atlas Data Inventory agent (an n8n workflow
@@ -185,7 +186,7 @@ function buildingsOf(catalog: Catalog, layout: Layout, scene: Scene3D): Inventor
   if (scene.commons) add({ id: COMMONS_KEY, name: COMMONS_NAME, kind: "Public space", area: "Marketplace", status: PLANNED, project: "", source: "src/views/map3d/commonsPlan.ts" });
   // On the lawn in front of the Growth & Marketing Studio; its sign and rings show live automation status (src/plaza/plazaState.ts).
   if (scene.plaza) add({ id: PLAZA_KEY, name: PLAZA_NAME, kind: "Public space", area: "Bay", organization: "Atlas", status: "Live status", project: "", source: "src/views/map3d/plazaPlan.ts" });
-  // On the square east of the plaza; agents visit it in their free time (simulated visits, src/views/map3d/cafeVisits.ts).
+  // Planned on the square east of the plaza, then moved to the lawn block below (Nov 29); agents visit it in their free time (simulated visits, src/views/map3d/cafeVisits.ts).
   if (scene.cafe) add({ id: CAFE_KEY, name: CAFE_NAME, kind: "Public space", area: "Bay", organization: "Atlas", status: "Simulated", project: "", source: "src/views/map3d/cafePlan.ts" });
   if (scene.galleria) add({ id: GALLERIA_KEY, name: GALLERIA_NAME, kind: "Landmark", area: "Marketplace", status: PLANNED, project: "", source: "src/views/map3d/galleriaPlan.ts" });
   if (scene.stadium) add({ id: STADIUM_KEY, name: STADIUM_NAME, kind: "Landmark", area: "Stadium", status: PLANNED, project: "", source: "src/views/map3d/stadiumPlan.ts" });
@@ -215,6 +216,9 @@ function buildingsOf(catalog: Catalog, layout: Layout, scene: Scene3D): Inventor
   // Nov 29: the Team Residence Towers on the old Benjaire HQ lot, where the map's checked move puts them (teamResidence.ts).
   {const moved = presentTeamResidence(presentAiEngineering(scene)), before = scene.financial?.buildings.find((b) => b.id === "circa"), after = moved.financial?.buildings.find((b) => b.id === "circa");
    if (before && after && (before.x !== after.x || before.z !== after.z)) { const i = out.findIndex((b) => b.id === financialKey("circa")); if (i >= 0) out[i] = { ...out[i], area: "Business Operations block (old Benjaire HQ lot)", source: "src/views/map3d/teamResidence.ts" }; }}
+  // Nov 29: the Community Pavilion & Café on the lawn block west of the Team Residence Towers, where the checked move puts it (cafeSite.ts).
+  {const moved = presentCommunityCafe(presentTeamResidence(presentAiEngineering(scene)));
+   if (scene.cafe && moved.cafe && moved.cafe.lot.x !== scene.cafe.lot.x) { const i = out.findIndex((b) => b.id === CAFE_KEY); if (i >= 0) out[i] = { ...out[i], area: "Business Operations block (lawn west of the Team Residence Towers)", source: "src/views/map3d/cafeSite.ts" }; }}
   // Removed buildings: their lots stay so nothing else moves (src/views/mapLayout.ts).
   for (const id of OFF_MAP_PROJECTS) {
     const p = catalog.projects.find((x) => x.id === id);
