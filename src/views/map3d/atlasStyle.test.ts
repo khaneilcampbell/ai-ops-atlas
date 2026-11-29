@@ -22,6 +22,11 @@ describe("the shared Atlas style", () => {
       for (const m of mats) expect(src, `${f} ${m}`).toMatch(new RegExp(`${m}:(focusable\\()?new THREE\\.MeshStandardMaterial\\(\\{color:A\\.\\w+,`));
     }
   });
+  it("dresses the airport's buildings and the café in the shared palette", () => {
+    expect(readFileSync("src/views/map3d/AirportCampus.tsx", "utf8")).toMatch(/const palette=useMemo\(\(\)=>\(\{white:A\.ivory,green:A\.glassDark,gold:A\.gold,blue:A\.glass\}\),\[\]\);/);
+    const cafe = readFileSync("src/views/map3d/CommunityCafe.tsx", "utf8");
+    for (const k of ["stone: A.ivory", "gold: A.gold", "leaf: A.planter"]) expect(cafe).toContain(k);
+  });
   it("gives the Financial District's windows the green-gray by day and keeps their night colour", () => {
     const src = readFileSync("src/views/map3d/FinancialDistrict.tsx", "utf8");
     expect(src).toMatch(/materials\.window\.color\.set\(night\?'#e8d8a9':DAY_WINDOW\)/); expect(src).toMatch(/lobbyGlass=useMemo\(\(\)=>new THREE\.MeshStandardMaterial\(\{color:A\.glass,/);
