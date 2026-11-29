@@ -22,13 +22,14 @@
     "atlas-qa",
     "atlas-production-coordinator",
     "atlas-release-coordinator",
+    "atlas-system-health-check",
     "trade-desk",
     "market-research",
     "atlas-release-manager",
     "atlas-health-monitor"
    ],
    "ai_agents": 8,
-   "automations": 6
+   "automations": 7
   },
   {
    "id": "project:benjaire-site",
@@ -809,6 +810,20 @@
    "runtime": "GitHub-hosted runner",
    "trigger": "Every 3 hours, or by hand",
    "source": "ops/building-agents/agents.py"
+  },
+  {
+   "id": "atlas-system-health-check",
+   "name": "Atlas · System Health Check",
+   "kind": "Automation",
+   "status": "paused",
+   "building_id": "project:ai-ops-atlas",
+   "building_name": "Atlas Command Center",
+   "placement": "Runs from its project building",
+   "owned_by": "atlas-health-monitor",
+   "project": "ai-ops-atlas",
+   "runtime": "n8n Cloud",
+   "trigger": "Daily 7:15am New York once published; unpublished draft, run by hand",
+   "source": "ops/health-check/engine.cjs"
   },
   {
    "id": "atlas-data-inventory",
@@ -2172,6 +2187,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-11-25T14:53:23.741Z",
- "commit": "2bebee28dde5ecc2651db0b4339d62b918c926ca"
+ "generated_at": "2026-11-29T07:11:09.264Z",
+ "commit": "80dcfac73c70881fae1a7647962cd326be1cc235"
 }
