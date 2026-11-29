@@ -134,7 +134,7 @@ const merge=(parts:THREE.BufferGeometry[],keepUv=false)=>{
 };
 
 export interface StadiumGeometry {
- /** Roof sheeting (top) and fascias: dark standing seam. */
+ /** Roof sheeting (top) and fascias: warm stone-gray standing seam (Nov 29). */
  roof:THREE.BufferGeometry;
  /** Roof undersides: pale soffits, lit warm at night. */
  soffit:THREE.BufferGeometry;
@@ -144,6 +144,8 @@ export interface StadiumGeometry {
  glass:THREE.BufferGeometry;
  /** White concrete: podium slabs, colonnade, ground-floor core, piers, the grand stair and side flights. */
  podium:THREE.BufferGeometry;
+ /** Nov 29 (concept): bronze ribs over the roof sheets, eave to eave. */
+ ribs:THREE.BufferGeometry;
 }
 
 /** Standing seams across the roof: one texture tile per this many design units along x and z. */
@@ -277,12 +279,17 @@ export function stadiumGeometry():StadiumGeometry{
  }
  // Light poles along the practice hall's north side.
  for(let k=0;k<S.poles;k++){const x=lerp(P.podium.x0,P.podium.x1+.6,k/(S.poles-1)),z=P.podium.z0-.25;steel.push(beam([x,0,z],[x,1.15,z],.025),box(x+.06,1.12,z,.16,.03,.06));}
- return {roof:merge(roof,true),soffit:merge(soffit),steel:merge(steel),glass:merge(glass),podium:merge(podium)};
+ // Nov 29 (Higgsfield concept): bronze ribs over the roof sheets, one over every truss and one between, from eave to
+ // eave, following the roof's curve just above it.
+ const ribs:THREE.BufferGeometry[]=[],xs=trussXs(STADIUM.trusses.main*2-1);
+ for(const x of xs){const n=10;for(let k=0;k<n;k++){const za=lerp(mainRoof.z0,mainRoof.z1,k/n),zb=lerp(mainRoof.z0,mainRoof.z1,(k+1)/n);
+  ribs.push(beam([x,mainRoofAt(x,za)+.02,za],[x,mainRoofAt(x,zb)+.02,zb],.045));}}
+ return {roof:merge(roof,true),soffit:merge(soffit),steel:merge(steel),glass:merge(glass),podium:merge(podium),ribs:merge(ribs)};
 }
 
 /** Draw calls the stadium makes, for the performance budget. Nothing here adds a light. */
 export function stadiumPieceCount(){
- const meshes=['roof','soffit','steel','glass','podium'].length,instanced=['terrace','grounds'].length;
+ const meshes=['roof','soffit','steel','glass','podium','ribs'].length,instanced=['terrace','grounds'].length;
  return {meshes,instanced,draws:meshes+instanced,instances:1};
 }
 export const stadiumTriangles=(g:StadiumGeometry)=>Object.values(g).reduce((n,v)=>n+(v.index?v.index.count:v.getAttribute('position').count)/3,0);

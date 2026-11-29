@@ -34,6 +34,7 @@ export function Stadium({plan:a,site,g,m,pick,night=false,building=true}:{night?
     steel:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.38,metalness:.3})),
     glass:focusable(new THREE.MeshStandardMaterial({color:A.glass,roughness:.1,metalness:.3,emissive:"#ffcf8f",emissiveIntensity:0})),
     podium:focusable(new THREE.MeshStandardMaterial({color:A.stone,roughness:.82})),
+    rib:focusable(new THREE.MeshStandardMaterial({color:A.bronze,roughness:.35,metalness:.35})),
   }),[sheet]);
   // Warm and calm at night: no real-time lights, no colour cycling (Khaneil, 2026-10-31: buildings show lights at night).
   useEffect(()=>{mats.glass.emissiveIntensity=night?.9:0;mats.soffit.emissiveIntensity=night?.45:0;},[mats,night]);
@@ -55,6 +56,7 @@ export function Stadium({plan:a,site,g,m,pick,night=false,building=true}:{night?
       <mesh geometry={geo.steel} material={mats.steel} castShadow raycast={noRaycast}/>
       <mesh geometry={geo.glass} material={mats.glass} {...handlers}/>
       <mesh geometry={geo.podium} material={mats.podium} castShadow receiveShadow {...handlers}/>
+      <mesh geometry={geo.ribs} material={mats.rib} castShadow raycast={noRaycast}/>
     </group>}
     <Instanced items={ground} geometry={g.box} material={m.plain}/>
   </>;

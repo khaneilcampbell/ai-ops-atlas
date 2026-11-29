@@ -98,3 +98,11 @@ describe("wave tower's planted balconies (Nov 29 concept)", () => {
     expect(src).toMatch(/slabs:merge\(\[slabs,poolRim,lobbyColumns\(k\),balconies\]\)/); expect(src).toMatch(/lawn:merge\(\[lawn,planting\]\)/);
   });
 });
+
+describe("stadium's bronze roof ribs (Nov 29 concept)", () => {
+  it("adds one bronze mesh of ribs eave to eave and counts it in the draw budget", async () => {
+    const { stadiumPieceCount } = await import("./stadiumGeometry");
+    expect(stadiumPieceCount().meshes).toBe(6);
+    expect(readFileSync("src/views/map3d/Stadium.tsx", "utf8")).toMatch(/geometry=\{geo\.ribs\} material=\{mats\.rib\}/);
+  });
+});
