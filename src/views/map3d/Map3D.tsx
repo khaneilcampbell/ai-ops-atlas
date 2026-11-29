@@ -251,7 +251,7 @@ export function anchorsOf(scene: Scene3D, layout: Layout) {
   if(scene.galleria){const f=scene.galleria.footprint;m.set(GALLERIA_KEY,{x:f.x+f.w/2,z:f.z+f.d/2,y0:TERRACE_H,y1:TERRACE_H+scene.galleria.column.top+.2,w:f.w,d:f.d});}
   {const b=yachtBounds(yachtBerth(marinaSite(scene,TERRACE_H)));m.set(YACHT_KEY,b);}
   if(scene.stadium)m.set(STADIUM_KEY,{x:scene.stadium.x+scene.stadium.w/2,z:scene.stadium.z+scene.stadium.d/2,y0:TERRACE_H,y1:TERRACE_H+stadiumCrown(),w:scene.stadium.w,d:scene.stadium.d});
-  if(scene.businessHq){const f=businessHqFootprints(scene.businessHq);m.set(BOH_KEY,{x:f.hq.x,z:f.hq.z,y0:TERRACE_H,y1:TERRACE_H+f.hq.y1,w:f.hq.w,d:f.hq.d});m.set(SUPPLIER_HUB_KEY,{x:f.annex.x,z:f.annex.z,y0:TERRACE_H,y1:TERRACE_H+f.annex.y1,w:f.annex.w,d:f.annex.d});}
+  if(scene.businessHq){const f=businessHqFootprints(scene.businessHq),w=f.whole;m.set(BOH_KEY,{x:w.x,z:w.z,y0:TERRACE_H,y1:TERRACE_H+w.y1,w:w.w,d:w.d});m.set(SUPPLIER_HUB_KEY,{x:f.annex.x,z:f.annex.z,y0:TERRACE_H,y1:TERRACE_H+f.annex.y1,w:f.annex.w,d:f.annex.d});}
   if(scene.aiEngineering){for(const b of CAMPUS_BUILDINGS){const f=aiEngFootprint(scene.aiEngineering,b.id);m.set(b.key,{x:f.x,z:f.z,y0:TERRACE_H,y1:TERRACE_H+f.y1,w:f.w,d:f.d});}for(const k of CLEARED_FOR_AIENG)m.set(k,m.get(AIENG_KEY)!);}
   if(scene.dealership){const d=scene.dealership,r=d.showroom;m.set(DEALERSHIP_KEY,{x:d.x+r.cx,z:d.z+r.cz,y0:TERRACE_H,y1:TERRACE_H+r.height+.15,w:r.w+.25,d:r.d+.25});}
   // AI agents work inside their headquarters, so they share its anchor.
@@ -592,11 +592,15 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- select only reads anchors and onSelect
   }, [scene, layout, props.displayNeighborhoods, props.landmarkMarks, near, showAgentLabels, selKey, selectedDistrict, hover, hoverDistrict, focus, anchors, onSelect, healthFor, net.focusSet, roofOf, occupied, faces, peek, openSet, city]);
 
+  // One hover for every building (Khaneil, Nov 28: "make it consistent for all building"): the same highlight box (its
+  // whole-building anchor), the same tooltip where the building has one, and the pointer cursor, for headquarters,
+  // landmarks, tool buildings and every part of a merged building alike. Hover and click resolve the same key.
   const pick: PickHandlerSet = {
     of: (keys) => ({
       keys,
       over: (k, e) => {
         setHover(k);
+        if (wrapEl.current) wrapEl.current.style.cursor = "pointer";
         const r = wrapEl.current!.getBoundingClientRect();
         const t = tipFor(k);
         setTip(t ? { x: e.nativeEvent.clientX - r.left, y: e.nativeEvent.clientY - r.top, ...t } : null);
@@ -604,6 +608,7 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
       out: () => {
         setHover(null);
         setTip(null);
+        if (wrapEl.current) wrapEl.current.style.cursor = "";
       },
       click: (k, e) => {
         if (e.delta > 4) return;
@@ -611,14 +616,9 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
       },
     }),
   };
-  // Tool buildings are selected like project buildings; purpose belongs in the inspector.
-  const kioskPick: PickHandlerSet = {
-    of: (keys) => ({
-      ...pick.of(keys),
-      over: (key) => { setHover(key); setTip(null); },
-      click:(key,e)=>{if(e.delta>4)return;select(key);},
-    }),
-  };
+  // Tool buildings, landmarks and the Centers are selected like project buildings, and hover the same way (Nov 28: they
+  // had no tooltip and no cursor of their own before).
+  const kioskPick: PickHandlerSet = pick;
   const terracePick: Pick = {
     keys: scene.terraces.map((t) => t.id),
     over: (id) => !id.startsWith("park:") && setHover(`district:${id}`),

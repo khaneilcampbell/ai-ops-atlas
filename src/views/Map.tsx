@@ -29,6 +29,7 @@ import { effectiveLastRun, overallHealth, repoData, repoHealth, verifiedState } 
 import { LENS_INFO, LENS_TYPES, lensLinks, lensNeeds3d, MAP_LENSES, type MapLens } from "../lib/lenses";
 import { load, save } from "../lib/storage";
 import { FLY_TO_BUSIEST, loadInside, saveInside } from "./map3d/inside";
+import { buildingDisplayName } from "../modules/names";
 import { relative } from "../lib/time";
 import { useReducedMotion } from "../lib/motion";
 import { PHONE_QUERY, useMedia } from "../lib/media";
@@ -1058,6 +1059,8 @@ export function MapView({active=true}:{active?:boolean}) {
       const project = catalog.projects.find(p => p.id === key.slice(8));
       return project ? { title: project.name, sub: `Project · ${projectRepositories(project, catalog.agents).length} linked repositories` } : null;
     }
+    // Nov 28 (one hover for every building): landmarks, tool buildings and the Centers get their own name, not repository text.
+    if (!key.startsWith("repo:")) { const title = buildingDisplayName(key, ""); return title ? { title, sub: "Building · click to open" } : null; }
     const name = key.slice(5);
     const snap = repoData(repos[name]);
     if (!catalog.projects.some((p) => p.repository === name)) return { title: name, sub: snap?.pushedAt ? `Not in the catalog yet · pushed ${relative(snap.pushedAt)}` : "Not in the catalog yet" };

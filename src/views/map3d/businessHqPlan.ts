@@ -211,9 +211,18 @@ export function businessHqFootprints(p:BusinessHqPlan){
   // The HQ with its forecourt and its Investment Operations wing (west), as one frame.
   hq:{x:p.x+(BOH_MODEL.westWing.x0+podium.w/2)/2,z:p.z+(forecourt+podium.front-podium.back)/2,w:podium.w/2-BOH_MODEL.westWing.x0,d:podium.front+podium.back+forecourt,y1:crown},
   annex:{x:p.annex.x,z:p.annex.z,w:annex.w,d:annex.d,y1:annex.h},
+  // Nov 28 (consistent hover): the whole Center as one box for its highlight and pick, the main building, its forecourt,
+  // the Investment Operations wing and the operations wing with its podium link (the hub keeps its own).
+  whole:wholeBox(p),
  };
 }
 
+/** The Center's whole footprint (model space bounds of every building part), as a map box with its top. */
+function wholeBox(p:BusinessHqPlan){
+ const {podium,westWing,opsWing,forecourt,crown}=BOH_MODEL,xs=[westWing.x0,podium.w/2,opsWing.front[1],opsWing.east[1]],ys=[-podium.front-forecourt,podium.back,westWing.y1,opsWing.front[2]];
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ return {x:p.x+(x0+x1)/2,z:p.z-(y0+y1)/2,w:x1-x0,d:y1-y0,y1:crown};
+}
 /** The grounds as map rects (x/z centre, w/d), for clearing city trees and for tests. */
 export function businessHqGrounds(p:BusinessHqPlan){
  const r=([x0,x1,y0,y1]:readonly number[])=>({x:p.x+(x0+x1)/2,z:p.z-(y0+y1)/2,w:x1-x0,d:y1-y0});
