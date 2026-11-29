@@ -8,7 +8,7 @@ import {useReducedMotion} from "../../lib/motion";
 import {FramePacer} from "../map3d/pacer";
 import {night as cityNight} from "../map3d/materials";
 import type {LightMode} from "../map3d/living";
-import {BOH_NAME,BOH_TIERS,planBusinessHq} from "../map3d/businessHqPlan";
+import {BOH_KEY,BOH_NAME,BOH_TIERS,planBusinessHq} from "../map3d/businessHqPlan";
 import {useAtlas} from "../../state";
 import CityOutside from "./CityOutside";
 import FloorLabel from "./FloorLabel";
@@ -18,7 +18,8 @@ import {enterBuilding,leaveBuilding,takeArrivalFloor} from "./store";
 import {HQ_LEVELS,K,LEVEL,LIFT,SHAPE,hqLevel,seatBohAgents,type Item,type Plant} from "./businessHqInteriorPlan";
 import {ElevatorLanding,MovingLift,type LiftFinish} from "./BuildingCirculation";
 import {KitPieces,type PlacedPiece} from "./KitPieces";
-import {BOC_WORKFLOW_OBJECTS,objectPlace} from "./bocWorkflowObjects";
+import {objectPlace} from "./bocWorkflowObjects";
+import {objectsFor,SELECTION_RING} from "./workflowObjectRegistry";
 import {BocWorkflowPanel} from "./BocWorkflowPanel";
 import "../../styles/skyline.css";
 
@@ -82,7 +83,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
  // Agents whose workplace is the HQ, seated in order at the desks of their floor (or the first free desk).
  const seated=useMemo(()=>seatBohAgents(catalog.agents,levels).map(s=>({...s,color:COLORS[s.i%COLORS.length]})),[catalog.agents,levels]);
  // Nov 29: workflow-launch objects (bocWorkflowObjects.ts): where each stands, and the one selected.
- const objects=useMemo(()=>BOC_WORKFLOW_OBJECTS.flatMap(o=>{const at=objectPlace(o,seated);return at?[{o,at}]:[];}),[seated]);
+ const objects=useMemo(()=>objectsFor(BOH_KEY).flatMap(o=>{const at=objectPlace(o,seated);return at?[{o,at}]:[];}),[seated]);
  const [chosenObject,setChosenObject]=useState<string|null>(null);
  const selectedObject=objects.find(x=>x.o.id===chosenObject)?.o;
  const shown=all?levels:[levels[floor]];
@@ -111,7 +112,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
      {/* A generous, invisible hit target (clicks only; drags still turn the camera) and a restrained gold ring when selected. */}
      <mesh position={[0,1.2,0]} onClick={e=>{e.stopPropagation();setChosenObject(o.id);}} onPointerOver={()=>{document.body.style.cursor="pointer";}} onPointerOut={()=>{document.body.style.cursor="";}}>
       <boxGeometry args={[o.kind==="wallboard"?6:2.6,2.4,o.kind==="wallboard"?1.6:2.6]}/><meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false}/></mesh>
-     {chosenObject===o.id&&<mesh position={[0,.05,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[o.kind==="wallboard"?2.8:1.3,o.kind==="wallboard"?3.0:1.42,48]}/><meshBasicMaterial color="#d4a94c"/></mesh>}
+     {chosenObject===o.id&&<mesh position={[0,.05,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[o.kind==="wallboard"?2.8:1.3,o.kind==="wallboard"?3.0:1.42,48]}/><meshBasicMaterial color={SELECTION_RING}/></mesh>}
     </group>)}
     {seated.filter(s=>s.seat.level===l.level).map(s=><group key={s.agent.id} onClick={e=>{e.stopPropagation();setPicked(`${s.agent.name} · ${s.seat.room}, ${l.level===0?"Lobby":`Floor ${l.level}`}`);}}><SeatedPerson x={s.seat.x} z={s.seat.z} color={s.color}/></group>)}
     {!all&&l.labels.map(b=><Html key={b.name} position={b.p} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>b.goto?enterBuilding(b.goto,false,b.gotoFloor):setPicked(`${b.name} · ${b.sub}`)}>{b.name}<span>{b.sub}</span></button></Html>)}

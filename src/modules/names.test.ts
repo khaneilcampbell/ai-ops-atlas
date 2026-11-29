@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ISC_KEY } from "../views/map3d/innovationCenterPlan";
 import { AIENG_KEY } from "../views/map3d/aiEngineeringPlan";
 import { catalog } from "../catalog";
 import type { ManifestIssue } from "../catalog/types";
@@ -18,7 +19,7 @@ import { financialBuildingMatches, landmarkMatches } from "../lib/financialSearc
 import { BUILDING_NAMES, buildingAliases, buildingDisplayName, buildingNameIssues, buildingOrganization, currentBuildingName, parseBuildingNames } from "./names";
 
 /** Every building id the map draws itself and can be renamed in catalog/workspace/buildings.yaml. */
-const MAP_KEYS = new Set([AGENCY_KEY, MALL_KEY, DEALERSHIP_KEY, ...FINANCIAL_BUILDINGS.map((b) => financialKey(b.id)), ...LOOP_STATIONS.map((s) => s.id), GALLERIA_KEY, BOH_KEY, SUPPLIER_HUB_KEY, AIENG_KEY, STADIUM_KEY, PLAZA_KEY, CAFE_KEY, ...AIRPORT_BUILDINGS.map((b) => airportBuildingKey(b.id))]);
+const MAP_KEYS = new Set([AGENCY_KEY, MALL_KEY, DEALERSHIP_KEY, ...FINANCIAL_BUILDINGS.map((b) => financialKey(b.id)), ...LOOP_STATIONS.map((s) => s.id), GALLERIA_KEY, BOH_KEY, SUPPLIER_HUB_KEY, AIENG_KEY, ISC_KEY, STADIUM_KEY, PLAZA_KEY, CAFE_KEY, ...AIRPORT_BUILDINGS.map((b) => airportBuildingKey(b.id))]);
 
 describe("workspace building names", () => {
   it("loads without problems and only names buildings that exist on the map", () => {
@@ -44,7 +45,7 @@ describe("workspace building names", () => {
       // Nov 24: the HQ has its own building in the Financial District corner; the Galleria is a filler grouped with it.
       [BOH_KEY, "Business Operations Center", "Benjaire"],
       [SUPPLIER_HUB_KEY, "Vendor & Supplier Hub", "Benjaire"],
-      ["service:atlas-galleria", "Atlas Library", "Atlas"],
+      ["service:atlas-galleria", "Atlas Command Center", "Atlas"],
       ["service:skyline-stadium", "Atlas Commons Arena", "Filler building"],
       ["service:stadium-station", "Atlas Commons Station", "Filler building"],
       ["service:airport-building:terminal", "Atlas Airport Terminal", "Filler building"],
@@ -62,7 +63,7 @@ describe("workspace building names", () => {
 
   it("renames catalog buildings in their manifests, keeping ids, modules and the old name as an alias", () => {
     const want: [string, string, string | undefined, ...string[]][] = [
-      ["ai-ops-atlas", "Atlas Command Center", "Atlas", "Atlas HQ"],
+      ["ai-ops-atlas", "Atlas Command Center", "Atlas", "Atlas HQ", "Atlas Library", "Atlas Galleria"],
       ["benjaire-site", "Business Operations Tower", "Benjaire", "Kestrel Tower", "Benjaire HQ", "Business Operations HQ"],
       ["intelligence-hub", "Agent Operations Center", undefined, "Intelligence Hub"],
       ["commerce-pipeline", "Product & Growth Tower", undefined, "Juniper House", "Commerce Pipeline", "Commerce Operations Center"],
@@ -114,7 +115,9 @@ describe("current names win over former names", () => {
     // Nov 24 rename: the old name now means the Center itself.
     expect(currentBuildingName("Business Operations HQ")).toBe("Business Operations Center");
     expect(currentBuildingName("Vendor & Supplier Hub")).toBe("Vendor & Supplier Hub");
-    expect(currentBuildingName("Atlas Galleria")).toBe("Atlas Library"); // Nov 29: the Galleria is the Atlas Library
-    expect(currentBuildingName("Business Operations Galleria")).toBe("Atlas Library");
+    // Nov 29: the Galleria was the Atlas Library, then became Atlas Command Center the same day.
+    expect(currentBuildingName("Atlas Galleria")).toBe("Atlas Command Center");
+    expect(currentBuildingName("Atlas Library")).toBe("Atlas Command Center");
+    expect(currentBuildingName("Business Operations Galleria")).toBe("Atlas Command Center");
   });
 });

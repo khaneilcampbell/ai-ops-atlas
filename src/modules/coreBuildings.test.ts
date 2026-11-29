@@ -8,8 +8,9 @@ import { financialKey } from "../views/map3d/financialPlan";
 // Khaneil, 2026-11-24: eight core buildings hold the modules. The other buildings stay on the map
 // but house no module for now (workspace.yaml `merged`); nothing is deleted. Khaneil, 2026-11-29 (module
 // layout): four empty buildings host modules again: Product Marketplace, Vendor & Supplier Hub, Atlas Library
-// (the Galleria) and the Atlas Airport Control Tower.
-const CORE = ["project:ai-ops-atlas", "project:intelligence-hub", "service:atlas-station", "service:ai-engineering-center", "project:portfolio-site", "service:business-operations-hq", "service:benjaire-marketing", "project:soc-lab", "service:atlas-marketplace", "service:supplier-hub", "service:atlas-galleria", "service:airport-building:tower"];
+// (the Galleria) and the Atlas Airport Control Tower. Later on Nov 29 Atlas Command Center moved into the Library
+// building, so the Galleria is grouped with the Command Center and its module shows there.
+const CORE = ["project:ai-ops-atlas", "project:intelligence-hub", "service:atlas-station", "service:ai-engineering-center", "project:portfolio-site", "service:business-operations-hq", "service:benjaire-marketing", "project:soc-lab", "service:atlas-marketplace", "service:supplier-hub", "service:airport-building:tower"];
 
 describe("eight core buildings", () => {
   it("groups every other building with a core building or Atlas Commons, and never a core building itself", () => {
@@ -21,8 +22,9 @@ describe("eight core buildings", () => {
     expect(housedIn("service:ai-engineering-center")).toEqual(["service:airport-building:cargo", "project:github-profile"]);
     expect(housedIn("project:github-profile")).toEqual([]);
     expect(onMapKey("project:github-profile")).toBe("service:ai-engineering-center");
-    expect(housedIn("service:atlas-galleria")).toEqual([financialKey("financial-planning")]);
-    expect(housedIn("project:ai-ops-atlas")).toEqual([financialKey("residence")]);
+    expect(housedIn("service:atlas-galleria")).toEqual([]);
+    expect(housedIn("project:ai-ops-atlas")).toEqual([financialKey("residence"), "service:atlas-galleria", financialKey("financial-planning")]);
+    expect(onMapKey("service:atlas-galleria")).toBe("project:ai-ops-atlas");
     expect(housedIn("service:airport-building:tower")).toEqual(["service:airport-building:operations"]);
     expect(housedIn("service:atlas-marketplace")).toEqual(["project:commerce-pipeline"]);
     expect(housedIn("service:benjaire-marketing")).toEqual([]);
@@ -36,7 +38,9 @@ describe("eight core buildings", () => {
     expect(landmarkModuleStatus("financial:banks")).toBeUndefined();
     // Khaneil, 2026-11-24: Business Operations HQ has its own building. 2026-11-29: the Galleria that held it is the Atlas Library.
     expect(buildingForSelection({ kind: "service", id: "business-operations-hq" }, catalog)?.moduleType).toBe("business-operations-hq");
-    expect(buildingForSelection({ kind: "service", id: "atlas-galleria" }, catalog)?.moduleType).toBe("knowledge-repository");
+    // Nov 29: the Library building is Atlas Command Center; its Knowledge Repository shows in the Command Center's panel.
+    expect(buildingForSelection({ kind: "service", id: "atlas-galleria" }, catalog)).toBeUndefined();
+    expect(buildingForSelection({ kind: "service", id: "atlas-galleria" }, catalog, { grouped: true })?.moduleType).toBe("knowledge-repository");
     expect(buildingForSelection({ kind: "service", id: "supplier-hub" }, catalog)?.moduleType).toBe("integration-exchange");
     expect(buildingForSelection({ kind: "service", id: "atlas-marketplace" }, catalog)?.moduleType).toBe("commerce-product-marketplace");
     expect(buildingForSelection({ kind: "service", id: "airport-building:tower" }, catalog)?.moduleType).toBe("observability-center");

@@ -1,4 +1,5 @@
 import {GALLERIA_FLOORS,GALLERIA_ID,GALLERIA_KEY,GALLERIA_NAME} from "../views/map3d/galleriaPlan";
+import {COMMAND_CENTER_PROJECT} from "../views/map3d/commandCenterMove";
 import {BOH_FLOORS,BOH_GROUND_FLOOR,BOH_GROUNDS_INFO,BOH_ID,SUPPLIER_HUB_ROOMS,BOH_KEY,BOH_NAME,SUPPLIER_HUB_ID,SUPPLIER_HUB_KEY,SUPPLIER_HUB_NAME} from "../views/map3d/businessHqPlan";
 import { AgentMemoryPanel } from "../views/tasks/MemoryPanels";
 import { RoutinePanel } from "../views/agents/RoutinePanel";
@@ -6,6 +7,9 @@ import { BuildingInside } from "./BuildingInside";
 import { BOH_OFFICE_ID } from "../views/office/businessHqInteriorPlan";
 import { STATION_OFFICE_ID } from "../views/office/stationInteriorPlan";
 import { BUSINESS_STATION_KEY, BUSINESS_STATION_NAME } from "../views/map3d/businessStationPlan";
+import { ISC_ID, ISC_KEY, ISC_NAME, ISC_OFFICE_ID } from "../views/map3d/innovationCenterPlan";
+import { ISC_LEVEL_NAMES } from "../views/office/innovationInteriorPlan";
+import { ISC_WORKFLOW_OBJECTS } from "../views/office/workflowObjectRegistry";
 import { AIENG_ID, AIENG_KEY, AIENG_LEVELS, AIENG_NAME, AIENG_OFFICE_ID } from "../views/map3d/aiEngineeringPlan";
 import { AutomationPlazaPanel } from "./AutomationPlazaPanel";
 import { CommunityCafePanel } from "./CommunityCafePanel";
@@ -64,7 +68,7 @@ import { formatDateTime } from "../lib/timezone";
 
 /** Details for the current selection: an overlay on list views, or docked beside the map. */
 export function DetailPanel({ docked = false }: { docked?: boolean }) {
-  const { selection, select } = useAtlas();
+  const { selection: picked, select } = useAtlas();
 
   useEffect(() => {
     // Escape closes the panel, unless it is meant for a text field (clearing the search box).
@@ -74,7 +78,9 @@ export function DetailPanel({ docked = false }: { docked?: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [select]);
 
-  if (!selection) return null;
+  if (!picked) return null;
+  // Nov 29 (Khaneil): the Library building is Atlas Command Center, so a selection of it (search, an old link) opens the Command Center.
+  const selection = picked && picked.kind === "service" && picked.id === GALLERIA_ID ? { kind: "project" as const, id: COMMAND_CENTER_PROJECT } : picked;
   const detail = selection.kind === "agent" ? <AgentDetail key={selection.id} id={selection.id} /> : selection.kind === "service" ? <ServiceDetail key={selection.id} id={selection.id} /> : selection.kind === "project" ? <ProjectDetail key={selection.id} id={selection.id} /> : <RepoDetail key={selection.id} name={selection.id} />;
   const body = selection.kind === "project" || selection.kind === "service" ? <>{detail}{selection.id!==SUPPLIER_HUB_ID&&<PartOf building={`${selection.kind}:${selection.id}`}/>}</> : detail;
   if (docked)
@@ -197,6 +203,10 @@ function ServiceDetail({id}:{id:string}) {
   if(id === BOH_ID) return <BusinessHqDetail/>;
   if(id === SUPPLIER_HUB_ID) return <SupplierHubDetail/>;
   if(id === AIENG_ID) return <AiEngineeringDetail/>;
+  if(id === ISC_ID) return <><Head eyebrow="Agent innovation · Beside AI Engineering Center" title={ISC_NAME} building={ISC_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={ISC_OFFICE_ID}/></Head>
+    <div className="panel-body selectable"><p>A three-level courtyard pavilion on the waterfront parcel the Team Residence Towers left: West, North and East wings and a south front round a landscaped Central Courtyard, in pale stone with sage and forest-green glass, planted terraces and green roofs, and an enclosed skybridge on Level 2 to AI Engineering Center.</p>
+      <section><div className="section-title">Floors</div><ul>{ISC_LEVEL_NAMES.map(n=><li key={n}>{n}</li>)}</ul></section>
+      <dl className="kv"><dt>Selectable workflow objects</dt><dd>{ISC_WORKFLOW_OBJECTS.length}, all unconfigured: no n8n workflow is linked or allow-listed for them yet</dd><dt>Assigned agents</dt><dd>None yet</dd><dt>Repository / workflow</dt><dd>Not documented</dd></dl></div></>;
   if(id === GALLERIA_ID) return <>
     <Head eyebrow={`Shopping mall · Behind ${marketplaceName()}`} title={GALLERIA_NAME} building={GALLERIA_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={GALLERIA_ID}/></Head>
     <div className="panel-body selectable"><ModuleSection/><p>A three-storey shopping mall over a basement car park. Two curved wings meet at a V-shaped entrance with a fountain forecourt, and a rounded supermarket fills the far side. The floors step in and out under wavy white fins, with rope lights and planted terraces, round a central atrium with a steel funnel column under a polycarbonate canopy.</p>
@@ -271,16 +281,19 @@ const selectionOf = (key: string) => ({ kind: key.startsWith("project:") ? "proj
 export function HousedBuildings({ host }: { host: string }) {
   const { catalog, select } = useAtlas();
   // The HQ's own annex has its own line in the HQ panel, so it is not listed as a filler building.
-  const housed = housedIn(host).filter(key => key !== SUPPLIER_HUB_KEY);
-  if (!housed.length) return null;
+  const grouped = housedIn(host).filter(key => key !== SUPPLIER_HUB_KEY);
+  // Nov 29: Atlas Command Center stands in the Library building (the Galleria), so the Galleria is this building
+  // itself, not a filler: its Knowledge Repository and Output Library show here as the building's own floors.
+  const housed = grouped.filter(key => key !== GALLERIA_KEY);
+  if (!grouped.length) return null;
   // A grouped building whose module is the one this building already houses adds nothing new.
   const own = buildingModule(host, catalog);
   // Several grouped buildings can share one module (three finance towers); show that module once.
   const seen = new Set<string>();
-  const withModule = housed.filter(key => { const mod = buildingModule(key, catalog); if (!mod || mod === own || seen.has(mod)) return false; seen.add(mod); return true; });
+  const withModule = grouped.filter(key => { const mod = buildingModule(key, catalog); if (!mod || mod === own || seen.has(mod)) return false; seen.add(mod); return true; });
   return <>
-    {withModule.map(key => <ModuleSection key={key} of={selectionOf(key)} from={buildingName(key, catalog)}/>)}
-    <section><div className="section-title">Filler buildings grouped here</div><ul className="link-list">{housed.map(key => { const mod = buildingModule(key, catalog); return <li key={key}><button className="text-btn" onClick={() => select(selectionOf(key))}>{buildingName(key, catalog)} →</button><span className="muted small">{!mod ? "Filler building · No module" : mod === own ? `Filler building · Its ${mod} module is this building's` : `Filler building · Its ${mod} module is shown here`}</span></li>; })}</ul></section>
+    {withModule.map(key => <ModuleSection key={key} of={selectionOf(key)} from={key === GALLERIA_KEY ? "the Library floors" : buildingName(key, catalog)}/>)}
+    {housed.length > 0 && <section><div className="section-title">Filler buildings grouped here</div><ul className="link-list">{housed.map(key => { const mod = buildingModule(key, catalog); return <li key={key}><button className="text-btn" onClick={() => select(selectionOf(key))}>{buildingName(key, catalog)} →</button><span className="muted small">{!mod ? "Filler building · No module" : mod === own ? `Filler building · Its ${mod} module is this building's` : `Filler building · Its ${mod} module is shown here`}</span></li>; })}</ul></section>}
   </>;
 }
 
@@ -388,7 +401,8 @@ function ProjectDetail({ id }: { id: string }) {
   return <>
     <Head eyebrow="Project building" title={project.name} organization={project.organization}>
       <div className="chips" style={{ marginTop: 10 }}><StatusPill status={project.status} /><span className="chip">{repositories.length} {repositories.length === 1 ? "repository" : "repositories"}</span></div>
-      <EnterBuildingButton id={project.id}/>
+      {/* Nov 29: Atlas Command Center stands in the Library building, so Enter building opens that building's floors. */}
+      <EnterBuildingButton id={project.id === COMMAND_CENTER_PROJECT ? GALLERIA_ID : project.id}/>
     </Head>
     {project.id === centerProjectId() ? <div className="panel-body selectable">
       <p style={{ margin: 0, fontSize: 14 }}>{project.summary}</p>
