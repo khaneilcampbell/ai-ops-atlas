@@ -1,0 +1,127 @@
+# Atlas Realism Engine
+
+Khaneil, 2026-11-29: move Atlas's 3D toward near-photorealistic architectural visualization without losing the
+Atlas look, its live operational data or its performance. First pilot: **Atlas Strategy Center**, an executive
+boardroom on Floor 2 of Atlas Command Center, behind **Settings > Labs** (off by default).
+
+Visual target: Khaneil's three boardroom references (project files `ai-ops-atlas/strategy-center/reference/`):
+panoramic glass and daylight (1), walnut walls, warm coves and a business intelligence wall (2), dark polished stone
+and black-and-cognac leather chairs at dusk (3).
+
+## 1. Audit: what Atlas already had
+
+| Area | What exists | How the Realism Engine uses it |
+|---|---|---|
+| Renderer | React Three Fiber 8, three r187, drei, @react-three/postprocessing, Vite, Tauri | Unchanged. No new runtime dependency. |
+| Frame pacing and power | `lib/power.ts` (Balanced, Automatic, Battery saver, Best), `map3d/pacer.tsx` (on-demand frames, shadow redraw rate) | The Strategy Center uses the same `FramePacer` and power profile. |
+| Quality governor | `lib/governor.ts` sheds pixel ratio and shadow size when frames run slow | Its level also caps the graphics preset (section 4). |
+| Perf budget | `visual/perf.visual.ts`, budget 800 draws / 1.2M triangles / 80 programs / 8 MB geometry per map frame, checked on every PR | Untouched: the pilot adds nothing to the map frame. |
+| Buildings and interiors | `galleriaPlan.ts` (Command Center = the Galleria shape, units per floor), `GalleriaInterior.tsx`, `Map.tsx` routes interiors by office id, lazy chunks | The boardroom is the Briefing room unit `F3-play`, at that unit's size. Routed as office id `strategy-center`, its own lazy chunk. |
+| Blender | `assets/office-kit/build_office_kit.py` (vertex-coloured furniture GLBs, instanced by `KitPieces.tsx`), `assets/business-operations-hq/` | Same pattern, extended with PBR material slots, UVs, baked occlusion and quantization. |
+| Agents and data | Catalog + registry (`registry/`), identities and portraits, `agentStatuses`, Task Center (`tasks/store.ts`), Command Center mission + n8n runs (`commandCenter/mission.ts`, `n8n/runs.ts`) | Read-only inputs for seats and the presentation wall. No n8n, database or write path changes. |
+| Content Security Policy | `script-src 'self'`, `img-src 'self' data:`, Tauri `connect-src ipc:` | Decides the asset format (section 3). |
+
+## 2. Architecture
+
+```
+assets/strategy-center/
+  plan.json                    one source of truth: room, windows, table, seats, screen (metres)
+  build_strategy_center.py     Blender (app or `bpy` module): models, materials, UVs, Cycles AO bake, GLB export
+  quantize_glb.py              KHR_mesh_quantization rewrite (numpy only)
+  build.json                   triangles, bytes, materials per asset + input fingerprints (test-checked)
+public/models/strategy-center/*.glb   7 quantized GLBs, 566 KB total
+src/realism/
+  strategyCenterPlan.ts        reads plan.json; seats; seat assignment from the registry
+  graphics.ts                  Performance / Balanced / Cinematic specs, effectivePreset(), useGraphics()
+  materials.ts                 PBR material library + code-drawn walnut, stone and rug textures
+  assets.tsx                   cached GLB loading (useGLTF), instanced drawing, preloading
+  presentationWall.ts          wall data model from live inputs + canvas renderer
+src/lib/flags.ts               Labs feature flags (local preference, `?labs=` for previews)
+src/views/office/StrategyCenter.tsx   the scene and its UI
+```
+
+The scene is a normal Atlas interior: `Map.tsx` lazy-loads it when the office id is `strategy-center`, so none of
+its code or models load unless someone walks in. Way in: Command Center interior, Floor 2 (or All floors), **Enter
+Atlas Strategy Center**, or click the Briefing room label. Hovering the button preloads the GLBs.
+
+## 3. Asset pipeline (Blender automation)
+
+1. Edit `plan.json` (dimensions) or `build_strategy_center.py` (shapes, materials).
+2. Run `python assets/strategy-center/build_strategy_center.py` with `pip install bpy` (Blender 4.2+ as a Python
+   module, no app needed; this is how the cloud builds them), or with the Blender app:
+   `/Applications/Blender.app/Contents/MacOS/Blender --background --python assets/strategy-center/build_strategy_center.py`.
+3. It builds each asset with bmesh, assigns named PBR materials, box-projects UVs in metres, bakes Cycles ambient
+   occlusion into vertex colours (the shell bakes with the table as an occluder, for contact darkening), exports GLB,
+   quantizes it, and writes `build.json` and `strategy-center.blend`.
+4. `npm test` fails if `plan.json` or either script changed without a rebuild, if a GLB isn't quantized, embeds
+   an image, exceeds its triangle budget, or names a material the app doesn't define.
+
+Why this format, given the CSP:
+
+- **Baked light in vertex colours, not lightmap textures.** A GLB's embedded images load through `blob:` URLs,
+  which `img-src 'self' data:` blocks. Vertex AO costs no files and nothing at run time.
+- **Code-drawn textures.** Walnut grain, stone veining and rug pile are drawn on a canvas at the preset's size
+  (256 / 512 / 1024). Zero download bytes, and the GPU texture budget scales with the preset.
+- **Quantization, not Draco or Meshopt.** Both decoders need WebAssembly or workers from `blob:`, which
+  `script-src 'self'` blocks. `KHR_mesh_quantization` (16-bit positions and UVs, 8-bit normals and colours) needs no
+  decoder in three.js and keeps the data small on the GPU too. It cut the GLBs by 43% (raw 997 KB, now 566 KB).
+- **GPU texture compression (KTX2/Basis)** needs a WebAssembly transcoder, so it is not used. Enabling it would mean
+  adding `'wasm-unsafe-eval'` to the CSP, a security change for Khaneil to decide, not part of this pilot.
+
+External tools: **Blender** (already used for the office kit and Business Operations HQ) and its Python module
+`bpy` for headless builds. Nothing new ships in the app or `package.json`.
+
+## 4. Graphics presets
+
+Settings > Performance and battery > **Graphics quality**, and a picker inside the Strategy Center.
+
+| | Performance | Balanced (default) | Cinematic |
+|---|---|---|---|
+| Chairs | LOD1 (80 triangles) | LOD0 (1,512) | LOD0 |
+| Table planting, corner trees | off, 1 tree | on, 3 trees | on, 3 trees |
+| Real-time shadows | off (baked AO only) | 1024 | 2048 |
+| Contact shadows | off | on, drawn once | on, drawn once |
+| Studio environment (reflections) | off | on, built from Lightformers | on |
+| Mirror floor | off | off | on |
+| Post (AO, bloom, filmic, SMAA) | off | off | on |
+| Textures | 256 | 512 | 1024 |
+| Pixel ratio cap | 1 | 1.5 | 2 |
+
+The preset in effect is capped, never raised: Battery saver draws Performance, phone-sized screens draw at most
+Balanced, and the existing quality governor caps at Balanced (level 2) or Performance (level 3) after it has already
+shed pixels. The Performance setting and the governor are reused, not duplicated.
+
+## 5. Interactive objects
+
+- **Assigned seats** (`assignSeats`): Khaneil at the head of the table facing the wall; each essential role's
+  lead agent (`essentialRoles.ts`) and then the Command Center mission team, alternating sides outward from the head.
+  Only live AI agents in the catalog get a chair; a retired one leaves an open seat. Each chair and its name tag
+  opens a card with the agent's portrait, role, live status and open task count, with **Open agent** and
+  **Open Task Center**.
+- **Presentation wall**: Overview, Task Center, Agents and Mission views, drawn from `useTasks()`, the registry's
+  statuses and the Command Center mission's n8n state. A figure Atlas doesn't have shows as "Not connected". Its
+  card opens the Task Center or the Command Center tab.
+- **Meeting system**: Atlas has no meeting runtime yet (the organizational mission system is being built in another
+  thread). The wall's model (`wallModel`) and the seat model are plain functions, so a meeting agenda from that
+  system can plug in as one more wall view without touching the 3D code.
+- Everything is read-only. No write actions, n8n calls or database writes were added.
+
+## 6. Implementation plan
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Audit, baselines, references | Done (this PR) |
+| 1 | Pipeline (Blender, bake, quantize, budgets), material library, presets, flag, Strategy Center | Done (this PR), behind Labs |
+| 2 | Khaneil's review on his Mac; tune chairs (more sculpted shells), city view, lighting per reference | Next |
+| 3 | Seat figures in each agent's own look; meeting agenda view once the mission system lands | After Phase 2 |
+| 4 | Reuse the kit and materials in one more interior (Business Operations HQ or the Command Center floors), each building's exterior updated in the same PR | After Khaneil picks |
+| 5 | Decide on CSP `'wasm-unsafe-eval'` for KTX2 textures and Meshopt (security call) | Khaneil's decision |
+
+## 7. Performance validation
+
+Measured in Chromium with software WebGL (SwiftShader) at 1512 by 945, pixel ratio 1, day, by
+`STRATEGY_SHOTS=1 npx playwright test -c visual/local-chromium.config.ts strategy-center`. Counts come from three.js's
+renderer and compare across machines; frame times on software WebGL are only comparable within this table (a Mac's
+GPU is many times faster).
+
+See section 8 for the numbers.

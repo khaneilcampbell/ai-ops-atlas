@@ -15,7 +15,10 @@ import AgencyCrowd from './AgencyCrowd';
 import type {CrowdPerson} from './agencyCrowdPlan';
 import {useReducedMotion} from '../../lib/motion';
 import {lookHint,useInteriorTrackpad} from './useInteriorTrackpad';
-import {leaveBuilding} from './store';
+import {enterBuilding,leaveBuilding,takeArrivalFloor} from './store';
+import {useFlag} from '../../lib/flags';
+import {STRATEGY_NAME,STRATEGY_OFFICE_ID,STRATEGY_UNIT_ID} from '../../realism/strategyCenterPlan';
+import {preloadStrategyAssets} from '../../realism/assets';
 import '../../styles/skyline.css';
 import {BASE,COLUMN_IN,FINISH,GALLERIA_IN,centroid,fitout,galleriaRuns,lobbyDoor,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
 export {GALLERIA_IN,fitout,galleriaRuns,toIn};
@@ -183,7 +186,9 @@ function GalleriaCamera({mode}:{mode:number}){
  */
 export default function GalleriaInterior({light}:{light:LightMode}){
  const reduced=useReducedMotion();
- const [mode,setMode]=useState(ALL);
+ const [mode,setMode]=useState(()=>takeArrivalFloor()??ALL);
+ // Realism Engine pilot (Settings > Labs): the Briefing room on Floor 2 opens as Atlas Strategy Center.
+ const strategy=useFlag('strategyCenter');
  const [picked,setPicked]=useState<GalleriaUnit|null>(null);
  const [agentNote,setAgentNote]=useState<string|null>(null);
  const {catalog}=useAtlas();
@@ -205,7 +210,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
    {/* The city on every floor: an upper floor is drawn at y 0, so the city drops by that floor's height to stay level with the street; the basement keeps the street at its own level, like the Marketplace. */}
    <CityOutside building={GALLERIA_NAME} span={34} clearSpan={44} scaleOverride={(s)=>s.galleria?GALLERIA_IN.k/s.galleria.s:undefined} anchorAt={s=>{if(!s.galleria)return;const [x,z]=s.galleria.toMap([40,30]);return {x,z};}} allFloors={mode===ALL} elevation={mode>=2&&mode!==ALL?BASE[mode]:0}/>
    {floors.map(f=><group key={f} position={[0,offset(f)-BASE[f],0]}>
-    <Floor floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{setAgentNote(null);setPicked(u);}}/>
+    <Floor floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{if(strategy&&u.id===STRATEGY_UNIT_ID){enterBuilding(STRATEGY_OFFICE_ID,true);return;}setAgentNote(null);setPicked(u);}}/>
     <FloorCrowd floor={f} animate={!reduced}/>
     <Runs floor={f}/>
     {seated.filter(s=>s.floor===f).map(s=>{const [x,z]=toIn(s.at);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z+.55} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
@@ -218,6 +223,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
   <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${shown()} and return to city`}>← Exit building</button><div><small>{shown().toUpperCase()} · {seated.length} AGENT DESKS</small><h2>{title}</h2></div><span/></header>
   <nav className="skyline-floor-picker" aria-label={`Choose ${shown()} floor`}><strong>Floor navigation</strong>
    {[ALL,3,2,1,0].map(n=><button key={n} aria-pressed={mode===n} onClick={()=>{setMode(n);setPicked(null);setAgentNote(null);}}>{n===ALL?'All floors':GALLERIA_FLOORS[n].label}</button>)}</nav>
+  {strategy&&(mode===3||mode===ALL)&&<button className="residence-visit-cta" onPointerEnter={preloadStrategyAssets} onFocus={preloadStrategyAssets} onClick={()=>enterBuilding(STRATEGY_OFFICE_ID,true)}>Enter {STRATEGY_NAME} · Floor 2</button>}
   <aside className="skyline-interior-note">{agentNote?<>{agentNote}<span>Agent desk · Runs and status are in the building panel.</span></>:picked?<>{picked.name}<span>{picked.note}</span></>:mode===ALL?<>Basement car park and three floors round a funnel atrium: the Command Center, the Knowledge Repository and Output Library, and offices · {lookHint()}<span>The rooms are visual; the agents at the desks are the Command Center's own, from the catalog.</span></>:<>{info!.summary}<span>Select a room to see what it is for.</span></>}</aside>
  </section>;
 }
