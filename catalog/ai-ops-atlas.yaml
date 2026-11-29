@@ -944,17 +944,19 @@ agents:
     owned_by: atlas-health-monitor
     model: claude-haiku-5-5, once per run and only when there are findings (max 1,500 output tokens, skipped above $0.05)
     runtime: n8n Cloud
-    status: paused
-    trigger: Daily 7:15am New York once published; unpublished draft, run by hand
+    status: active
+    trigger: Daily 7:15am New York (published in n8n), or run by hand
     source: ops/health-check/engine.cjs
-    last_run: 2026-11-29T06:11:58Z
+    last_run: 2026-11-29T17:04:29Z
     history:
       - at: 2026-11-29
         event: Built as an unpublished n8n draft at Khaneil's request for the Atlas Command Center mission, owned by Atlas Health Monitor
       - at: 2026-11-29
         event: First test run by hand (execution 1125) passed. Read all 4 sources (29 workflows), found 6 issues (1 medium, 5 low, all site settings), Claude cost $0.0005, and saved all six files to the Output Library
+      - at: 2026-11-29
+        event: Found published in n8n with its daily schedule running (scheduled run 1138 at 7:15am passed); Khaneil chose to keep it on, so the catalog now says active
     links:
-      - label: n8n workflow (Atlas · System Health Check, draft)
+      - label: n8n workflow (Atlas · System Health Check)
         url: https://khancam15.app.n8n.cloud/workflow/dNjG5zzqCdRsxTbM
     permissions:
       - 'n8n API (n8n "n8n account" credential): lists workflows and recent executions, read only'
@@ -970,7 +972,7 @@ agents:
       classification:
         type: C
         confidence: verified
-        evidence: ops/health-check/engine.cjs rules and tests; n8n workflow dNjG5zzqCdRsxTbM (unpublished draft) is generated from it by ops/health-check/build-sdk.mjs. Hand run 1125 on 2026-11-29 read all four sources and stored six Library files (202, verified)
+        evidence: ops/health-check/engine.cjs rules and tests; n8n workflow dNjG5zzqCdRsxTbM (published, daily schedule) is generated from it by ops/health-check/build-sdk.mjs. Hand run 1125 on 2026-11-29 read all four sources and stored six Library files (202, verified)
       mission:
         problem: Atlas's n8n runs, CI, site checks and database are watched in separate places, with no single daily answer to whether Atlas is healthy and what to do about it.
         outcomes:
