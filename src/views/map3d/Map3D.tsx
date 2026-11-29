@@ -1527,14 +1527,14 @@ function World({
       {detailsReady && <><StationFerrisWheel plaza={scene.stationPlaza} reduced={reduced} /><StationPlaza plan={scene.stationPlaza} g={g} m={m} night={lightMode==="night"}/></>}
       <VenueBridge scene={scene} g={g} m={m} clearRoads={galleriaDrives}/>
       {detailsReady && <DistrictLife scene={scene} g={g} m={m} moving={!reduced&&traffic&&office.phase===null}/>}
-      {detailsReady && <FinancialDistrict plan={scene.financial} junctions={financialJunctionSpans} g={g} m={m} night={lightMode==="night"} pick={kioskPick} moving={!reduced}/>}
+      {detailsReady && <FinancialDistrict ghost={!!inside && OPEN_CENTERS} plan={scene.financial} junctions={financialJunctionSpans} g={g} m={m} night={lightMode==="night"} pick={kioskPick} moving={!reduced}/>}
       {detailsReady && <CommunityRail stationOpen={!!inside && OPEN_CENTERS} businessHq={scene.businessHq} aiEngineering={scene.aiEngineering} plan={scene.communityRail} travel={travel} community={scene.community} financial={scene.financial} roads={railRoads} clearRoads={galleriaDrives} keepClear={railKeepClear} land={scene.land} walks={railWalks} bothSides={harbourStop} g={g} m={m} pick={kioskPick} moving={drawing&&!reduced&&traffic} night={lightMode==="night"}/>}
       {detailsReady && namedAgents && <NamedAgents plan={namedAgents} places={city?.places} routes={city?.routes} open={insideOpen} moving={!reduced} drawing={drawing} roofMarked={roofMarked} />}
       {/* Inside on (Nov 28): the two Centers give way to their own interiors at map scale (CenterCutaways); the tunnel x-ray stays. */}
       {detailsReady && !(inside && OPEN_CENTERS) && <BusinessHq plan={scene.businessHq} night={lightMode==="night"} pick={kioskPick}/>}
       {detailsReady && !(inside && OPEN_CENTERS) && <BohWaterfront plan={scene.businessHq} g={g} m={m} night={lightMode==="night"} pick={kioskPick}/>}
       {detailsReady && <AiEngineeringCenter plan={scene.aiEngineering} g={g} m={m} night={lightMode==="night"} inside={!!inside} hidden={!!inside && OPEN_CENTERS} pick={kioskPick}/>}
-      {detailsReady && OPEN_CENTERS && <CenterCutaways on={!!inside} boh={scene.businessHq} ai={scene.aiEngineering} station={businessStop} agency={scene.agency} mall={scene.mall} galleria={scene.galleria} stadium={scene.stadium} agents={fullCatalog.agents} base={TERRACE_H} nearDist={insideCaps.nearDist} g={g} m={m} night={lightMode==="night"} pick={kioskPick}/>}
+      {detailsReady && OPEN_CENTERS && <CenterCutaways on={!!inside} boh={scene.businessHq} ai={scene.aiEngineering} station={businessStop} agency={scene.agency} mall={scene.mall} galleria={scene.galleria} stadium={scene.stadium} financial={scene.financial} agents={fullCatalog.agents} base={TERRACE_H} nearDist={insideCaps.nearDist} g={g} m={m} night={lightMode==="night"} pick={kioskPick}/>}
       {detailsReady && <Dealership night={lightMode==="night"} traffic={traffic} reduced={reduced} plan={scene.dealership} g={g} m={m} pick={kioskPick.of([DEALERSHIP_KEY])}/>}
       {detailsReady && <Freight plan={scene.freight} g={g} m={m} moving={!reduced&&traffic} visible={traffic}/>}
       {detailsReady && <StreetLights scene={scene} g={g} m={m} night={lightMode==="night"}/>}

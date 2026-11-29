@@ -7,7 +7,7 @@ import { AIENG_KEY, TUNNEL, type AiEngPlan } from "./aiEngineeringPlan";
 import { HQ_LEVELS, K as HK, LEVEL as HL, hqLevel, seatBohAgents } from "../office/businessHqInteriorPlan";
 import { AIENG_INTERIOR_LEVELS, K as AK, LEVEL as AL, aiEngLevel, campusCentre, seatAiEngAgents } from "../office/aiEngineeringInteriorPlan";
 import type { Agent } from "../../catalog/types";
-import { agencyCutaway, cutawayParts, galleriaCutaway, mallCutaway, stadiumCutaway, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
+import { agencyCutaway, cutawayParts, financialCutaways, galleriaCutaway, mallCutaway, stadiumCutaway, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
 import type { RailStop } from "./perimeterRailPlan";
 /**
  * The Inside toggle's cutaways for the two Centers (Khaneil, Nov 28: "make the button shows the interior of all Atlas
@@ -16,7 +16,7 @@ import type { RailStop } from "./perimeterRailPlan";
  * when the camera is near; the ground floor's plan, desks and agents only, from further off. Instanced on the city's
  * box and cylinder, so a few draws each. Clicking any part still selects the building.
  */
-export function CenterCutaways({ on, boh, ai, station, agency, mall, galleria, stadium, agents, base, nearDist, g, m, night, pick }: { on: boolean; boh?: BusinessHqPlan; ai?: AiEngPlan; station?: Pick<RailStop, "point" | "yaw">; agency?: { cx: number; cz: number }; mall?: { cx: number; cz: number; rx: number; rz: number }; galleria?: Parameters<typeof galleriaCutaway>[0]; stadium?: Parameters<typeof stadiumCutaway>[0]; agents: readonly Agent[]; base: number; nearDist: number; g: ReturnType<typeof useGeometries>; m: ReturnType<typeof useMaterials>; night: boolean; pick: PickHandlerSet }) {
+export function CenterCutaways({ on, boh, ai, station, agency, mall, galleria, stadium, financial, agents, base, nearDist, g, m, night, pick }: { on: boolean; boh?: BusinessHqPlan; ai?: AiEngPlan; station?: Pick<RailStop, "point" | "yaw">; agency?: { cx: number; cz: number }; mall?: { cx: number; cz: number; rx: number; rz: number }; galleria?: Parameters<typeof galleriaCutaway>[0]; stadium?: Parameters<typeof stadiumCutaway>[0]; financial?: Parameters<typeof financialCutaways>[0]; agents: readonly Agent[]; base: number; nearDist: number; g: ReturnType<typeof useGeometries>; m: ReturnType<typeof useMaterials>; night: boolean; pick: PickHandlerSet }) {
   const buildings = useMemo<CutawayBuilding[]>(() => {
     if (!on) return [];
     const out: CutawayBuilding[] = [];
@@ -33,8 +33,9 @@ export function CenterCutaways({ on, boh, ai, station, agency, mall, galleria, s
     if (mall) out.push(mallCutaway(mall));
     if (galleria) out.push(galleriaCutaway(galleria));
     if (stadium) out.push(stadiumCutaway(stadium));
+    if (financial) out.push(...financialCutaways(financial, base));
     return out;
-  }, [on, boh, ai, station, agency, mall, galleria, stadium, agents]);
+  }, [on, boh, ai, station, agency, mall, galleria, stadium, financial, base, agents]);
   // Near or far, by the camera's distance to each building, checked a few times a second; it holds a little past the edge.
   const [near, setNear] = useState<Record<string, boolean>>({});
   const tick = useRef(0);
@@ -57,6 +58,7 @@ export function CenterCutaways({ on, boh, ai, station, agency, mall, galleria, s
   return <group name="center-cutaways">
     {parts.map((p) => <group key={p.key}>
       <Instanced items={p.solid} geometry={g.box} material={night ? room : m.plain} pick={pick.of(p.solid.map(() => p.key))} />
+      <Instanced items={p.round} geometry={g.cyl} material={night ? room : m.plain} pick={pick.of(p.round.map(() => p.key))} />
       <Instanced items={p.glass} geometry={g.box} material={glass} shadow={false} pick={pick.of(p.glass.map(() => p.key))} />
       <Instanced items={p.lights} geometry={g.box} material={glow} shadow={false} />
       <Instanced items={p.people} geometry={g.cyl} material={m.plain} pick={pick.of(p.people.map(() => p.key))} />

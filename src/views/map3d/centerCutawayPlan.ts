@@ -7,6 +7,13 @@ import type { Agent } from "../../catalog/types";
 import { MALL, MALL_KEY, mallFloor, type MallPlan } from "./mallPlan";
 import { MALL_CIRCULATION, MALL_IN, mallUnits, type UnitKind } from "../office/mallInteriorPlan";
 import type { Pt } from "./roads";
+import { financialKey, type FinancialPlan } from "./financialPlan";
+import { FIN_STOREY, financialDimensions } from "./financialArchitecture";
+import { financialInteriorKey } from "./financialBrands";
+import { TOWER_FLOORS, towerSpec } from "../office/towerPlan";
+import { towerFloorParts, towerLobbyParts } from "../office/towerParts";
+import { circaApartmentParts, circaLobbyParts, circaPoolDeckParts, emptyParts, type Parts } from "../office/circaInteriorParts";
+import { CIRCA_PLATE, CIRCA_PODIUM, CIRCA_TOWERS } from "../office/circaFloors";
 import { STADIUM_KEY, type StadiumPlan } from "./stadiumPlan";
 import { stadiumCentre } from "./stadiumGeometry";
 import { STADIUM_INTERIOR } from "../office/stadiumInteriorPlan";
@@ -19,10 +26,12 @@ import { STATION_LEVELS, K as SK, LEVEL as SL, WALL as SW, stationLevel } from "
 
 
 type Box = { p: readonly [number, number, number]; s: readonly [number, number, number]; c: string; r?: number };
+/** One level's parts, interior units: opaque boxes, round pieces (cylinders), glass and lit strips. */
+export type CutawayLevel = { level: number; solid: readonly Box[]; glass: readonly Box[]; lights?: readonly Box[]; round?: readonly Box[] };
 /** A Center's interior as the Inside toggle draws it on the map: its levels (interior units), seated agents' seats, where it stands. */
 export interface CutawayBuilding {
   key: string;
-  levels: readonly { level: number; solid: readonly Box[]; glass: readonly Box[]; lights?: readonly Box[] }[];
+  levels: readonly CutawayLevel[];
   seats: readonly { x: number; z: number; level: number }[];
   /** The map point under the interior's origin. */
   origin: { x: number; z: number };
@@ -51,7 +60,7 @@ export interface CutawayBuilding {
  */
 export function cutawayParts(buildings: readonly CutawayBuilding[], base: number, near: Readonly<Record<string, boolean>>) {
   return buildings.map((b) => {
-    const full = !!near[b.key], out = { key: b.key, solid: [] as Inst[], glass: [] as Inst[], lights: [] as Inst[], people: [] as Inst[] };
+    const full = !!near[b.key], out = { key: b.key, solid: [] as Inst[], round: [] as Inst[], glass: [] as Inst[], lights: [] as Inst[], people: [] as Inst[] };
     const tx = b.yaw === undefined ? 1 : Math.sin(b.yaw), tz = b.yaw === undefined ? 0 : Math.cos(b.yaw), [ox, oz] = b.offset ?? [0, 0], turn = b.yaw === undefined ? 0 : b.yaw - Math.PI / 2;
     // Local (x, z) map units to the map: unturned by default; turned as stationPoint turns the station.
     const at = (x: number, z: number): [number, number] => [b.origin.x + tx * (x + ox) - tz * (z + oz), b.origin.z + tz * (x + ox) + tx * (z + oz)];
@@ -65,6 +74,7 @@ export function cutawayParts(buildings: readonly CutawayBuilding[], base: number
       const low = (q: Box) => full || q.p[1] + q.s[1] / 2 < 1.4;
       const keep = (q: Box) => !b.skip?.(q, L.level);
       for (const q of L.solid) if (low(q) && keep(q)) out.solid.push(place(q, L.level));
+      for (const q of L.round ?? []) if (low(q) && keep(q)) out.round.push(place(q, L.level));
       if (full) { for (const q of L.glass) if (keep(q)) out.glass.push(place(q, L.level)); for (const q of L.lights ?? []) out.lights.push(place(q, L.level)); }
     }
     b.seats.forEach((s, i) => {
@@ -182,4 +192,43 @@ export function stadiumCutaway(a: StadiumPlan): CutawayBuilding {
   const [cx, cz] = stadiumCentre(a), I = STADIUM_INTERIOR, all = [...bowlItems(true), ...concourseItems(true)];
   const solid: Box[] = [{ p: [0, 0.02, 0], s: [I.seatsInner.rx * 2, 0.04, I.seatsInner.rz * 2], c: SURROUND }, ...all.filter((q) => q.c !== STADIUM_GLASS)];
   return { key: STADIUM_KEY, levels: [{ level: 0, solid, glass: all.filter((q) => q.c === STADIUM_GLASS) }], seats: [], origin: { x: cx, z: cz }, k: 4, levelH: 4, storey: 1, ground: 0 };
+}
+
+/** One interior's part lists (circaInteriorParts' Parts) as a cutaway level: boxes, rounds, glow, glass and water. */
+function partsLevel(level: number, p: Parts, slab: Box[] = []): CutawayLevel {
+  return { level, solid: [...slab, ...p.box], round: p.round, lights: p.glow, glass: [...p.glass, ...p.waterBox, ...p.waterRound] };
+}
+const mirrorX = (q: Box, dx: number, flip: boolean): Box => ({ ...q, p: [dx + (flip ? -q.p[0] : q.p[0]), q.p[1], q.p[2]], ...(q.r ? { r: flip ? -q.r : q.r } : {}) });
+const shiftParts = (p: Parts, dx: number, flip: boolean): Parts => Object.fromEntries(Object.entries(p).map(([k, l]) => [k, l.map((q) => mirrorX(q, dx, flip))])) as Parts;
+
+/**
+ * Nov 29 (Khaneil chose see-through shells with the fitted-out floors at the base): each Financial District tower's own
+ * interior (towerParts: lobby and three office or hotel floors, in its brand theme), and Circa's (lobby, pool deck and
+ * two apartment floors in both towers, circaInteriorParts), fitted to the tower's footprint on the map and stacked a
+ * map storey apart from the ground. The towers' shells turn to ghost glass while Inside is on (FinancialDistrict).
+ */
+export function financialCutaways(a: Pick<FinancialPlan, "x" | "z" | "buildings">, base: number): CutawayBuilding[] {
+  const out: CutawayBuilding[] = [];
+  // As the map's towers: a tall lobby to LOBBY, then a storey (FIN_STOREY) a floor (financialArchitecture).
+  const LOBBY = 1.15, heights = (n: number) => { const levelY: Record<number, number> = {}, levelV: Record<number, number> = {}; for (let l = 0; l < n; l++) { levelY[l] = base + (l ? LOBBY + (l - 1) * FIN_STOREY : 0); levelV[l] = (l ? FIN_STOREY : LOBBY) / 3.4; } return { levelY, levelV }; };
+  for (const b of a.buildings) {
+    const dims = financialDimensions(b.id), origin = { x: a.x + b.x, z: a.z + b.z }, key = financialKey(b.id);
+    if (b.id === "circa") {
+      const slab: Box = { p: [0, -0.15, 0], s: [CIRCA_PODIUM.w, 0.3, CIRCA_PODIUM.d], c: "#e7dfcf" };
+      const apartments = (level: number) => {
+        const both = CIRCA_TOWERS.map((t) => shiftParts(circaApartmentParts(level), t.x, t.mirror)), merged = emptyParts();
+        for (const p of both) for (const k of Object.keys(merged) as (keyof Parts)[]) merged[k].push(...p[k]);
+        const ovals: Parts["round"] = CIRCA_TOWERS.map((t) => ({ p: [t.x, -0.15, 0], s: [CIRCA_PLATE.rx * 2, 0.3, CIRCA_PLATE.rz * 2], c: "#e7dfcf" }));
+        return partsLevel(level, { ...merged, round: [...ovals, ...merged.round] });
+      };
+      out.push({ key, levels: [partsLevel(0, circaLobbyParts(), [slab]), partsLevel(1, circaPoolDeckParts(), [slab]), apartments(2), apartments(3)], seats: [], origin, k: CIRCA_PODIUM.w / dims.width, levelH: 3.4, storey: FIN_STOREY, ground: 0, ...heights(4) });
+      continue;
+    }
+    const spec = towerSpec(financialInteriorKey(b.id));
+    if (!spec) continue;
+    const slab: Box = { p: [0, -0.15, 0], s: [spec.w, 0.3, spec.d], c: "#e7dfcf" };
+    const levels = Array.from({ length: TOWER_FLOORS }, (_, level) => partsLevel(level, level ? towerFloorParts(spec, level) : towerLobbyParts(spec), [slab]));
+    out.push({ key, levels, seats: [], origin, k: spec.w / dims.width, levelH: 3.4, storey: FIN_STOREY, ground: 0, ...heights(TOWER_FLOORS) });
+  }
+  return out;
 }

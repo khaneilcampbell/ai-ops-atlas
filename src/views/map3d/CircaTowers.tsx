@@ -34,7 +34,9 @@ function screenGeometry(){
 }
 
 /** Circa twin towers on the west waterfront parcel. Static instancing, no lights; the screen is one emissive mesh. */
-export function CircaTowers({plan:a,g,m,night,pick,moving}:{plan?:FinancialPlan;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;night:boolean;pick:PickHandlerSet;moving:boolean}){
+export function CircaTowers({plan:a,g,m,night,pick,moving,ghost}:{plan?:FinancialPlan;
+ /** Nov 29: Inside on, a ghost material for the shell (FinancialDistrict), so the fitted-out floors show through. */
+ ghost?:THREE.Material;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;night:boolean;pick:PickHandlerSet;moving:boolean}){
  const b=a?.circa?a.buildings.find(b=>b.id==='circa'):undefined;
  const res=useMemo(()=>{
   const css=getComputedStyle(document.documentElement),token=(name:string,fallback:string)=>css.getPropertyValue(name).trim()||fallback;
@@ -86,14 +88,14 @@ export function CircaTowers({plan:a,g,m,night,pick,moving}:{plan?:FinancialPlan;
  const keyed=(n:number)=>pick.of(Array<string>(n).fill(KEY));
  return <group name="circa-towers">
   <Instanced items={parts.terrace} geometry={g.box} material={m.terrace}/>
-  <Instanced items={parts.solid} geometry={g.box} material={m.plain} pick={keyed(parts.solid.length)}/>
+  <Instanced items={parts.solid} geometry={g.box} material={ghost??m.plain} pick={keyed(parts.solid.length)}/>
   <Instanced items={parts.marks} geometry={g.box} material={m.plain} shadow={false}/>
   <Instanced items={parts.lamps} geometry={g.bead} material={night?m.lamp:m.plain} shadow={false}/>
-  <Instanced items={parts.storefront} geometry={g.box} material={res.storefront} pick={keyed(parts.storefront.length)}/>
-  <Instanced items={parts.towerGlass} geometry={res.ellipse} material={res.glass} pick={keyed(parts.towerGlass.length)}/>
-  <Instanced items={parts.slabs} geometry={res.ellipse} material={res.floors} pick={keyed(parts.slabs.length)}/>
-  <Instanced items={parts.balconies} geometry={res.half} material={res.floors} pick={keyed(parts.balconies.length)}/>
-  <Instanced items={parts.rounds} geometry={res.ellipse} material={m.plain}/>
+  <Instanced items={parts.storefront} geometry={g.box} material={ghost??res.storefront} pick={keyed(parts.storefront.length)}/>
+  <Instanced items={parts.towerGlass} geometry={res.ellipse} material={ghost??res.glass} pick={keyed(parts.towerGlass.length)}/>
+  <Instanced items={parts.slabs} geometry={res.ellipse} material={ghost??res.floors} pick={keyed(parts.slabs.length)}/>
+  <Instanced items={parts.balconies} geometry={res.half} material={ghost??res.floors} pick={keyed(parts.balconies.length)}/>
+  <Instanced items={parts.rounds} geometry={res.ellipse} material={ghost??m.plain}/>
   <Instanced items={parts.roundWater} geometry={res.ellipse} material={res.water} shadow={false}/>
   <Instanced items={parts.lapWater} geometry={g.box} material={res.water} shadow={false}/>
   <Instanced items={parts.leaves} geometry={g.ball} material={m.plain}/>

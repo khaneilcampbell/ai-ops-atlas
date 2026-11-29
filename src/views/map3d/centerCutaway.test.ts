@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "../../catalog";
-import { agencyCutaway, cutawayParts, galleriaCutaway, mallCutaway, stadiumCutaway, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
+import { agencyCutaway, cutawayParts, financialCutaways, galleriaCutaway, mallCutaway, stadiumCutaway, stationCutaway, type CutawayBuilding } from "./centerCutawayPlan";
 import { MALL } from "./mallPlan";
+import { FINANCIAL_BUILDINGS, financialKey } from "./financialPlan";
+import { financialDimensions } from "./financialArchitecture";
+import { financialInteriorKey } from "./financialBrands";
+import { towerSpec } from "../office/towerPlan";
+import { towerFloorParts, towerLobbyParts } from "../office/towerParts";
+import { circaApartmentParts, circaLobbyParts, circaPoolDeckParts } from "../office/circaInteriorParts";
 import { STADIUM, STADIUM_SCALE, stadiumCentre } from "./stadiumGeometry";
 import { STADIUM_BOX } from "./stadiumPlan";
 import { MALL_IN, mallUnits } from "../office/mallInteriorPlan";
@@ -124,5 +130,33 @@ describe("Atlas Stadium cutaway (Nov 29)", () => {
   });
   it("gives the stadium's shell way to it while Inside is on", () => {
     expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<Stadium building=\{!\(inside && OPEN_CENTERS\)\}/);
+  });
+});
+
+describe("Financial District cutaway (Nov 29, Khaneil chose see-through shells with the fitted-out floors)", () => {
+  const all = financialCutaways({ x: 0, z: 0, buildings: FINANCIAL_BUILDINGS.map((b) => ({ ...b })) as never }, 0.2);
+  const circa = all.find((b) => b.key === financialKey("circa"))!;
+  it("draws Circa from the interior's own part lists: lobby, pool deck and both towers' apartments", () => {
+    const [lobby, pool, apt] = circa.levels;
+    for (const q of circaLobbyParts().box) expect(lobby.solid).toContainEqual(q);
+    for (const q of circaPoolDeckParts().box) expect(pool.solid).toContainEqual(q);
+    expect(apt.solid.length).toBe(circaApartmentParts(2).box.length * 2);
+  });
+  it("draws each tower from its own interior (towerParts), in its brand theme", () => {
+    const banks = all.find((b) => b.key === financialKey("banks"))!, spec = towerSpec(financialInteriorKey("banks"))!;
+    for (const q of towerLobbyParts(spec).box) expect(banks.levels[0].solid).toContainEqual(q);
+    for (const q of towerFloorParts(spec, 2).box) expect(banks.levels[2].solid).toContainEqual(q);
+  });
+  it("fits each interior inside its footprint on the map", () => {
+    for (const b of all) {
+      const [near] = cutawayParts([b], 0.2, { [b.key]: true }), d = financialDimensions(b.key.split(":").pop()!);
+      for (const q of near.solid) { expect(Math.abs(q.p[0] - b.origin.x)).toBeLessThan(d.width / 2 + 0.15); expect(Math.abs(q.p[2] - b.origin.z)).toBeLessThan(d.width / 2 + 0.15); }
+    }
+  });
+  it("turns the shells to ghost glass only while Inside is on, and keeps the night lighting otherwise", () => {
+    const src = readFileSync("src/views/map3d/FinancialDistrict.tsx", "utf8");
+    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<FinancialDistrict ghost=\{!!inside && OPEN_CENTERS\}/);
+    expect(src).toMatch(/material=\{ghost\?ghostWindow:materials\.window\}/);
+    expect(src).toMatch(/interiorGlow\.emissiveIntensity=night\?\.8:\.02/);
   });
 });
