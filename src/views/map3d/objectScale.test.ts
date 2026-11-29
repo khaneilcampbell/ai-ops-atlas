@@ -36,3 +36,25 @@ describe("storeys of about 3 m against the agent figure, every tower keeping its
     expect(STREET_LIGHT.height / M).toBeGreaterThan(4); expect(STREET_LIGHT.height / M).toBeLessThan(10);
   });
 });
+
+import { LAWN_CROWN, LAWN_TREE, laTreeKind, lawnGrowth } from "./laPlanting";
+import { avenuePlanting } from "./models";
+import { streetLines } from "./streetGraph";
+import { distanceToRoad } from "./highway";
+import { ROAD_W } from "./roads";
+describe("lawn trees about 1.5 times their planted size, never reaching over a street; palms as they were", () => {
+  it("grows each lawn tree up to LAWN_TREE, less where its crown would reach the street", () => {
+    expect(LAWN_TREE).toBe(1.5); expect(lawnGrowth(0.3, 10)).toBe(1.5); expect(lawnGrowth(0.3, 0)).toBe(1);
+    const s = buildScene(layoutMap(catalog, [], "district")), lines = streetLines(s), before = new Map(s.trees.map((t) => [`${t.x},${t.z}`, t]));
+    let grown = 0;
+    for (const t of avenuePlanting(s)) {
+      const was = before.get(`${t.x},${t.z}`); if (!was) continue;
+      const k = laTreeKind(t), g = t.s / was.s;
+      if (k === "avenue" || k === "fan" || k === "date") { expect(g, "palm").toBeCloseTo(1, 9); continue; }
+      if (g > 1.49) grown++;
+      const clear = Math.min(...lines.map((l) => distanceToRoad([t.x, t.z], l.map((q) => [q[0], q[2]] as [number, number])))) - ROAD_W / 2;
+      if (g > 1 + 1e-9) expect(LAWN_CROWN * t.s, `tree at ${t.x.toFixed(1)},${t.z.toFixed(1)}`).toBeLessThanOrEqual(clear + 1e-6);
+    }
+    expect(grown).toBeGreaterThan(300);
+  });
+});

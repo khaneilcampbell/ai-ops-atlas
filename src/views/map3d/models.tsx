@@ -18,7 +18,7 @@ import { billboardTexture, facadeTexture, focusable, glowTexture, houseWallTextu
 import { ROAD_W, DECK_W, deckRise, dist, rampOf, type CarBridge } from "./roads";
 import { HQ, hqTop } from "./atlasHqPlan";
 import { bridgeStreetSidewalks } from "./streetPavement";
-import { laPlanting } from "./laPlanting";
+import { isPalmKind, laPlanting, laTreeKind, lawnGrowth } from "./laPlanting";
 import { PLAZA } from "./plazaPlan";
 import { airportSidewalkPalms, calmLawnPalms, clearForAvenues, palmZones, planStreetPalms } from "./streetPalms";
 import { LOBBY_DOOR, RIBBON, isRibbonTower, podiumRing, ribbonTop } from "./ribbonTowerPlan";
@@ -27,7 +27,7 @@ import { GITHUB_TOWER, githubTowerTop, isGithubTower } from "./githubTowerPlan";
 import { INTELLIGENCE_HUB, intelligenceHubTop, isIntelligenceHub } from "./intelligenceHubPlan";
 import { PORTFOLIO_SITE, isPortfolioSite, portfolioSiteTop } from "./portfolioSitePlan";
 import { SOC_LAB, isSocLab, socLabTop } from "./socLabPlan";
-import { plazaLanes } from "./streetGraph";
+import { plazaLanes, streetLines } from "./streetGraph";
 import { FLOOR_H, LAND_BOTTOM, LAND_TOP, TERRACE_H, WATER_Y, type House, type Kiosk, type Rect, type Scene3D, type StrayBuilding, type Tower } from "./scene";
 import { passWidth, standingClearHeight } from "./agentBody";
 
@@ -532,7 +532,10 @@ export function avenuePlanting(scene: Scene3D) {
   // Nothing grows on the Automation Plaza's disc and steps, or right against them (Khaneil, 2026-11-18).
   const pz = scene.plaza, offPlaza = (p: { x: number; z: number }) => !pz || Math.hypot(p.x - pz.cx, p.z - pz.cz) > PLAZA.stepsOuter + 0.45;
   const palms = [...planStreetPalms(scene), ...(scene.airport ? airportSidewalkPalms(scene.airport) : [])].filter(clear).filter(offPlaza);
-  return [...clearForAvenues(calmLawnPalms(scene.trees, palmZones(scene)), palms), ...palms].filter(offPlaza);
+  // Nov 29: the lawn trees grow (LAWN_TREE) up to the street's edge, the palms keep their size (laPlanting.ts).
+  const lines = streetLines(scene), clearOf = (x: number, z: number) => Math.min(...lines.map((l) => distanceToRoad([x, z], l.map((q) => [q[0], q[2]] as [number, number])))) - ROAD_W / 2;
+  const grown = <T extends { x: number; z: number; s: number }>(t: T): T => (isPalmKind(laTreeKind(t as never)) ? t : { ...t, s: t.s * lawnGrowth(t.s, clearOf(t.x, t.z)) });
+  return [...clearForAvenues(calmLawnPalms(scene.trees, palmZones(scene)), palms), ...palms].filter(offPlaza).map(grown);
 }
 
 /** Forested hills far across the water (distantHills.ts): flat-shaded, shadowless and not clickable. */

@@ -154,6 +154,18 @@ function cypress(o:LaParts,x:number,y:number,z:number,s:number,i:number){
  o.cones.push({p:[x,y+s*.25,z],s:[s*.85,s*(3.6+key(x,z,'h')*1.2),s*.85],c:LA_COLORS.cypress[i%2]});
 }
 
+/**
+ * Nov 29 (Khaneil: real-world proportions against the agent figure, then "grow the lawn trees about 1.5x, no
+ * respacing"): the lawn trees (olive, ficus, jacaranda, cypress) stand LAWN_TREE times their planted size, about 5-6 m
+ * against a 1.75 m agent; the palms keep theirs.
+ */
+export const LAWN_TREE=1.5;
+/** The lawn trees' crown reach, as a share of their size (roundTree's widest blob and its offset). */
+export const LAWN_CROWN=.85;
+/** A palm keeps its size; any other tree is a lawn tree. */
+export const isPalmKind=(k:string|null)=>k==='avenue'||k==='fan'||k==='date';
+/** How much a lawn tree grows: LAWN_TREE, or less where its crown would reach over a street (`clear`, from its trunk). */
+export const lawnGrowth=(s:number,clear:number)=>Math.max(1,Math.min(LAWN_TREE,clear/(LAWN_CROWN*s)));
 export function plantTree(o:LaParts,t:Tree,i:number){
  const kind=laTreeKind(t);
  if(kind==='avenue')fanPalm(o,t.x,t.y,t.z,t.s,true);
