@@ -110,6 +110,9 @@ agents:
     observe:
       atlas_intel: true
     last_run: null
+    history:
+      - at: 2026-11-29
+        event: Insights & Reporting on the Atlas Command Center mission screen. The mission's report is written by the Atlas System Health Check workflow's capped Claude step, not by this agent's own runs
     permissions:
       - 'GitHub REST API: GET only, allowlisted paths, the selected repository only'
       - Anthropic Messages API (key in the macOS Keychain)
@@ -208,6 +211,9 @@ agents:
       atlas_intel: true
       atlas_intel_runs: ecosystem
     last_run: null
+    history:
+      - at: 2026-11-29
+        event: Automation Engineer on the Atlas Command Center mission screen. Fixes from the Atlas System Health Check are proposals in the Output Library that wait for Khaneil's OK; nothing is applied automatically
     permissions: [GitHub read-only (GET through the app's allowlist), Anthropic API key from Keychain]
     registry:
       identity:
@@ -924,6 +930,105 @@ agents:
         technical: .github/workflows/building-agents.yml
         runbook: docs/runbooks/ai-ops-atlas.md#building-operators
         last_review: 2026-11-17
+  - id: atlas-system-health-check
+    name: Atlas System Health Check
+    purpose: >-
+      Daily n8n workflow behind the Atlas Command Center mission. Plain code reads, read-only, the n8n
+      workflows and recent runs, GitHub CI on each catalog repository's main branch, and the Atlas
+      site's health report (API checks and the Atlas DB), then turns them into findings with fixed
+      rules. Only when there are findings, one capped Claude call writes the summary, recommendations
+      and next steps. It sends a health report PDF, an issue log spreadsheet, fix proposals,
+      recommendations, next steps and a run record to the Output Library. Fixes are proposals that
+      wait for Khaneil's OK; it changes, merges and re-runs nothing.
+    framework: n8n
+    owned_by: atlas-health-monitor
+    model: claude-haiku-5-5, once per run and only when there are findings (max 1,500 output tokens, skipped above $0.05)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Daily 7:15am New York once published; unpublished draft, run by hand
+    source: ops/health-check/engine.cjs
+    last_run: 2026-11-29T06:11:58Z
+    history:
+      - at: 2026-11-29
+        event: Built as an unpublished n8n draft at Khaneil's request for the Atlas Command Center mission, owned by Atlas Health Monitor
+      - at: 2026-11-29
+        event: First test run by hand (execution 1125) passed. Read all 4 sources (29 workflows), found 6 issues (1 medium, 5 low, all site settings), Claude cost $0.0005, and saved all six files to the Output Library
+    links:
+      - label: n8n workflow (Atlas · System Health Check, draft)
+        url: https://khancam15.app.n8n.cloud/workflow/dNjG5zzqCdRsxTbM
+    permissions:
+      - 'n8n API (n8n "n8n account" credential): lists workflows and recent executions, read only'
+      - 'GitHub (n8n "GitHub account" credential): GET requests only, for Actions runs on main'
+      - 'Atlas site health (n8n "Atlas Sync" credential, the Mac app sync key): reads /api/hooks/health'
+      - 'Anthropic (n8n "Anthropic (Benjaire)" credential): one Messages call per run at most, capped at $0.05'
+      - 'Atlas Output Library hook with the add-only AGENT_FEED_TOKEN (n8n "Atlas reports" credential): adds versions, can''t list or read anything'
+    registry:
+      tier: specialized
+      title: "Atlas · System Health Check"
+      category: infrastructure
+      subcategory: Health monitoring
+      classification:
+        type: C
+        confidence: verified
+        evidence: ops/health-check/engine.cjs rules and tests; n8n workflow dNjG5zzqCdRsxTbM (unpublished draft) is generated from it by ops/health-check/build-sdk.mjs. Hand run 1125 on 2026-11-29 read all four sources and stored six Library files (202, verified)
+      mission:
+        problem: Atlas's n8n runs, CI, site checks and database are watched in separate places, with no single daily answer to whether Atlas is healthy and what to do about it.
+        outcomes:
+          - One dated health report, issue log and action plan in the Output Library each day
+          - Every fix is a proposal for Khaneil, never a change made on its own
+          - The Atlas Command Center shows each step's real state from the latest run
+        beneficiaries:
+          - Khaneil
+      responsibilities:
+        tasks:
+          - Read n8n workflows and recent executions, GitHub CI on main, and the site health report
+          - Turn them into findings with fixed rules (failed runs, red CI, unhealthy checks, missing secrets, live workflows not in Atlas)
+          - Ask Claude once, under a cap, to explain the findings in plain words
+          - Send the report, issue log, fix proposals, recommendations, next steps and run record to the Output Library
+        tools: [Atlas site health, Atlas Output Library]
+        inputs: [n8n workflows and executions, GitHub Actions runs on main, Atlas site health report]
+        outputs: [System Health Report (PDF), System Health Issue Log (spreadsheet), Applied Fixes Summary (proposals), Optimization Recommendations, Next Steps (Action Plan), System Health Check run record]
+        dependencies:
+          - n8n API
+          - GitHub REST API
+          - Atlas site health (/api/hooks/health)
+          - Anthropic Messages API
+          - Atlas Output Library
+        limitations:
+          - Reads only; fixes are proposals that wait for Khaneil
+          - Runs only when started by hand until Khaneil publishes it
+          - Reads the last 250 n8n executions and 30 Actions runs per repository
+          - Without findings it does not call Claude, and the report is written by fixed rules
+      goals:
+        objective: A trustworthy daily health answer for Atlas, with next steps
+        review_frequency: Monthly
+        kpis:
+          - name: Run success rate
+            kind: reliability
+            target: Every daily run delivers all five files to the Output Library
+            target_value: 100
+            direction: min
+            basis: A failed run leaves the Command Center on the previous day
+          - name: Cost per run
+            kind: cost
+            target: At most $0.05 per run
+            basis: CLAUDE.capUsd in ops/health-check/engine.cjs
+      execution:
+        trigger_type: manual
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Reads and reports; fix proposals wait for Khaneil's approval in the Output Library.
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials and Cloudflare Pages secrets)
+        risk: low
+        audit_log: n8n executions and the run record in the Output Library
+      cost:
+        budget: At most one claude-haiku-5-5 call per run, skipped when the estimate is over $0.05; about $0.001 for a typical run
+      docs:
+        technical: ops/health-check/engine.cjs
+        runbook: docs/system-health-check.md
+        last_review: 2026-11-29
   - id: atlas-data-inventory
     name: Atlas Data Inventory
     purpose: >-
@@ -1661,6 +1766,8 @@ agents:
         event: Also owns Investment Operations (paused, synthetic preview only) for the Investment Operations Center's data checks
       - at: 2026-11-24
         event: Also owns the trading team's Risk and Limits, Trade Journal and Trading Reporting automations (all paused while trading is off); Investment Operations renamed Portfolio Sync
+      - at: 2026-11-29
+        event: System Analyst on the Atlas Command Center mission. Owns the Atlas System Health Check n8n workflow (unpublished draft), which gathers and analyzes Atlas's health once a day
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:

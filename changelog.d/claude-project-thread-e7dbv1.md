@@ -1,0 +1,1 @@
+- 2026-11-29 · New Command Center tab under Mission: the daily Atlas System Health Check, its four-agent team, each step's real state, and the report, issue log and action plan it saved. The n8n workflow is a draft until you publish it (#PR)

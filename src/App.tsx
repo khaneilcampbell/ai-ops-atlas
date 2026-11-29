@@ -11,6 +11,7 @@ import { agentMatches, repoMatches, repoRows, prioritizeExact } from "./lib/sear
 import { relative } from "./lib/time";
 import { syncStatus } from "./lib/syncStatus";
 import { MissionControl } from "./views/MissionControl";
+import { CommandCenterView } from "./views/CommandCenter";
 import { GridView } from "./views/Grid";
 import { ActivityView } from "./views/Activity";
 import { ViewSwitch } from "./components/ViewSwitch";
@@ -173,6 +174,7 @@ export default function App() {
         {/* Other pages still clear their own crashes when switching views. */}
         <ErrorBoundary key={view}>
           {view === "overview" && <MissionControl attention={attention} />}
+          {view === "command-center" && <CommandCenterView />}
           {view === "tasks" && <TaskCenterView />}
           {view === "workflows" && <WorkflowIntelligenceView />}
           {view === "business" && <BusinessView />}
