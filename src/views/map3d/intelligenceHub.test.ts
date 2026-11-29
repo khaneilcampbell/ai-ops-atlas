@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {catalog} from '../../catalog';
 import {DISTRICT_MIN_SIZE,districtSize,layoutMap,type GroupBy} from '../mapLayout';
-import {buildScene,FLOOR_H} from './scene';
+import {buildScene,FLOOR_H,HQ_STOREY,headquartersStoreys} from './scene';
 import {headquartersEnvelope} from './financialPlan';
 import {INTELLIGENCE_HUB,faces,hubOutline,intelligenceHubHeight,intelligenceHubTop,offsetPolygon,planIntelligenceHub} from './intelligenceHubPlan';
 import {allGeometries,intelligenceHubGeometry,windowKey} from './intelligenceHubGeometry';
@@ -41,11 +41,12 @@ describe('Intelligence Hub',()=>{
  });
 
  it('has more floors than the 14-storey tower it replaces, of a believable height',()=>{
-  expect(tower.floors).toBe(14);
+  // Nov 29: the 14 old storeys' height now holds 3 m storeys against the agent figure (headquartersStoreys, HQ_STOREY).
+  expect(tower.floors).toBe(headquartersStoreys(14));
   // A ground floor plus the storeys above it.
   expect(plan.storeys+1).toBeGreaterThan(tower.floors);
-  expect(plan.storey).toBeGreaterThan(FLOOR_H*.85);
-  expect(plan.storey).toBeLessThan(FLOOR_H*1.1);
+  expect(plan.storey).toBeGreaterThan(HQ_STOREY*.85);
+  expect(plan.storey).toBeLessThan(HQ_STOREY*1.1);
   expect(plan.lines).toHaveLength(plan.storeys+1);
   expect(plan.lines.at(-1)!+INTELLIGENCE_HUB.parapet).toBeCloseTo(plan.roof);
   expect(plan.rearTop).toBeLessThan(plan.roof);

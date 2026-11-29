@@ -67,6 +67,14 @@ const INNER_PATH_W = 0.32;
 const BROOK_W = 0.55;
 /** One headquarters storey: 0.32 grown by CITY_SCALE.hq.storey to sit with the Marketplace. */
 export const FLOOR_H = 0.32 * CITY_SCALE.hq.storey;
+/**
+ * Nov 29 (Khaneil: "resize all creations in Atlas to match based on the type of object it is", then "keep agents at
+ * today's look"): a headquarters storey is about 3 m against the agent figure (1.75 m = 0.365, so 3 m = 0.627), not
+ * 0.48 (2.3 m). Each tower keeps its height: the same height holds fewer, taller storeys (headquartersStoreys).
+ */
+export const HQ_STOREY = 0.627;
+/** How many 3 m storeys fill the height `floors` old storeys made, so every tower keeps its height and footprint. */
+export const headquartersStoreys = (floors: number) => Math.max(2, Math.round((floors * FLOOR_H) / HQ_STOREY));
 /** A fountain's basin radius at full size. */
 export const FOUNTAIN_R = 0.475;
 /** Most the Marketplace site may sit below the open lot (map units); keeps the two side by side. */
@@ -387,7 +395,7 @@ function buildCity(layout: Layout): Scene3D {
       x: cx,
       z: cz,
       size,
-      floors,
+      floors: headquartersStoreys(floors),
       height: floors * FLOOR_H,
     });
     // Paved plaza around the tower, and paths out to each house.

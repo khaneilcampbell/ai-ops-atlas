@@ -865,15 +865,17 @@ function towerParts(towers: Tower[], strays: StrayBuilding[]): TowerParts {
     P.plain.push({ p: [t.x, TERRACE_H, t.z], s: [plinth, isCommerceTower(t.projectId) ? COMMERCE_FLOOR : 0.15, plinth], c: t.identity.landmark || isRibbonTower(t.projectId) || isCommerceTower(t.projectId) ? "#d8d1c1" : (isGithubTower(t.projectId) || isIntelligenceHub(t.projectId) || isPortfolioSite(t.projectId) || isSocLab(t.projectId)) ? "#cfcdc6" : style === "tech" ? "#5d666e" : "#8d8a80" });
     // Atlas HQ, Benjaire HQ, Commerce and the GitHub HQ keep their plinths; the buildings are AtlasHq, RibbonTower, CommerceTower and GithubTower.
     if (t.identity.landmark || isRibbonTower(t.projectId) || isCommerceTower(t.projectId) || isGithubTower(t.projectId) || isIntelligenceHub(t.projectId) || isPortfolioSite(t.projectId) || isSocLab(t.projectId)) continue;
+    // Each storey is the tower's own (its height over its storeys: about 3 m since Nov 29).
+    const sh = t.height / t.floors;
     for (let i = 0; i < t.floors; i++) {
-      P.floors[style].push({ p: [t.x, FLOOR_BASE + i * FLOOR_H, t.z], s: [s, FLOOR_H, s] });
+      P.floors[style].push({ p: [t.x, FLOOR_BASE + i * sh, t.z], s: [s, sh, s] });
       P.floorKeys[style].push(t.key);
     }
     // Architectural trim: slim corner pilasters that catch the light, and a ledge every few floors.
     if (style !== "timber") {
       const trim = style === "tech" ? "#7d8790" : style === "secure" ? "#c9ccd2" : style === "classic" ? "#efe7d5" : "#dfe2dc";
       for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) P.plain.push({ p: [t.x + (dx * s) / 2, FLOOR_BASE, t.z + (dz * s) / 2], s: [0.05, t.height + 0.012, 0.05], c: trim });
-      if (style !== "tech") for (let i = 3; i < t.floors - 1; i += 3) P.plain.push({ p: [t.x, FLOOR_BASE + i * FLOOR_H - 0.012, t.z], s: [s * 1.025, 0.024, s * 1.025], c: trim });
+      if (style !== "tech") for (let i = 3; i < t.floors - 1; i += 3) P.plain.push({ p: [t.x, FLOOR_BASE + i * sh - 0.012, t.z], s: [s * 1.025, 0.024, s * 1.025], c: trim });
     }
 
     // Entrance: lit lobby on both visible faces, a canopy, stairs down to the plaza and
