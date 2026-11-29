@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { KitPieces } from "../office/KitPieces";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Instanced, type Inst, type PickHandlerSet, type useGeometries, type useMaterials } from "./models";
@@ -54,6 +55,7 @@ export function CenterCutaways({ on, boh, ai, station, agency, mall, galleria, s
   useEffect(() => () => room.dispose(), [room]);
   useEffect(() => () => glass.dispose(), [glass]);
   useEffect(() => () => glow.dispose(), [glow]);
+  const pieces = useMemo(() => parts.flatMap((p) => p.pieces), [parts]);
   if (!on) return null;
   return <group name="center-cutaways">
     {parts.map((p) => <group key={p.key}>
@@ -63,6 +65,7 @@ export function CenterCutaways({ on, boh, ai, station, agency, mall, galleria, s
       <Instanced items={p.lights} geometry={g.box} material={glow} shadow={false} />
       <Instanced items={p.people} geometry={g.cyl} material={m.plain} pick={pick.of(p.people.map(() => p.key))} />
     </group>)}
+    {pieces.length > 0 && <Suspense fallback={null}><KitPieces pieces={pieces} shadow={false} glow={night ? 0.06 : 0} /></Suspense>}
   </group>;
 }
 export type { Inst };

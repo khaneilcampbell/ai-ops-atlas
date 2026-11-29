@@ -106,3 +106,13 @@ describe("stadium's bronze roof ribs (Nov 29 concept)", () => {
     expect(readFileSync("src/views/map3d/Stadium.tsx", "utf8")).toMatch(/geometry=\{geo\.ribs\} material=\{mats\.rib\}/);
   });
 });
+
+describe("Blender office kit (Nov 29)", () => {
+  it("serves every piece the kit places, and the interior and the Inside cutaway draw them", async () => {
+    const { KIT_PIECES } = await import("../office/officeKit");
+    const fs = await import("node:fs");
+    for (const k of KIT_PIECES) expect(fs.statSync(`public/models/office-kit/${k}.glb`).size).toBeLessThan(70_000);
+    expect(readFileSync("src/views/office/BusinessHqInterior.tsx", "utf8")).toMatch(/<KitPieces pieces=\{pieces\}/);
+    expect(readFileSync("src/views/map3d/CenterCutaways.tsx", "utf8")).toMatch(/<KitPieces pieces=\{pieces\}/);
+  });
+});

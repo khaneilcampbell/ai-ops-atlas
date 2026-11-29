@@ -1,4 +1,6 @@
 import type { Inst } from "./models";
+import type { KitPiece } from "../office/officeKit";
+import type { PlacedPiece } from "../office/KitPieces";
 import { ATLAS_STYLE } from "./atlasStyle";
 const GLASS_TOP = ATLAS_STYLE.glassTop;
 import { AGENCY, AGENCY_KEY } from "./marketingAgencyPlan";
@@ -29,7 +31,7 @@ import { STATION_LEVELS, K as SK, LEVEL as SL, WALL as SW, stationLevel } from "
 
 type Box = { p: readonly [number, number, number]; s: readonly [number, number, number]; c: string; r?: number };
 /** One level's parts, interior units: opaque boxes, round pieces (cylinders), glass and lit strips. */
-export type CutawayLevel = { level: number; solid: readonly Box[]; glass: readonly Box[]; lights?: readonly Box[]; round?: readonly Box[] };
+export type CutawayLevel = { level: number; solid: readonly Box[]; glass: readonly Box[]; lights?: readonly Box[]; round?: readonly Box[]; pieces?: readonly KitPiece[] };
 /** A Center's interior as the Inside toggle draws it on the map: its levels (interior units), seated agents' seats, where it stands. */
 export interface CutawayBuilding {
   key: string;
@@ -62,7 +64,7 @@ export interface CutawayBuilding {
  */
 export function cutawayParts(buildings: readonly CutawayBuilding[], base: number, near: Readonly<Record<string, boolean>>) {
   return buildings.map((b) => {
-    const full = !!near[b.key], out = { key: b.key, solid: [] as Inst[], round: [] as Inst[], glass: [] as Inst[], lights: [] as Inst[], people: [] as Inst[] };
+    const full = !!near[b.key], out = { key: b.key, solid: [] as Inst[], round: [] as Inst[], glass: [] as Inst[], lights: [] as Inst[], people: [] as Inst[], pieces: [] as PlacedPiece[] };
     const tx = b.yaw === undefined ? 1 : Math.sin(b.yaw), tz = b.yaw === undefined ? 0 : Math.cos(b.yaw), [ox, oz] = b.offset ?? [0, 0], turn = b.yaw === undefined ? 0 : b.yaw - Math.PI / 2;
     // Local (x, z) map units to the map: unturned by default; turned as stationPoint turns the station.
     const at = (x: number, z: number): [number, number] => [b.origin.x + tx * (x + ox) - tz * (z + oz), b.origin.z + tz * (x + ox) + tx * (z + oz)];
@@ -77,6 +79,8 @@ export function cutawayParts(buildings: readonly CutawayBuilding[], base: number
       const keep = (q: Box) => !b.skip?.(q, L.level);
       for (const q of L.solid) if (low(q) && keep(q)) out.solid.push(place(q, L.level));
       for (const q of L.round ?? []) if (low(q) && keep(q)) out.round.push(place(q, L.level));
+      // Nov 29: the interior's Blender furniture, near only (far shows the plan's boxes).
+      if (full) for (const q of L.pieces ?? []) { const v = b.levelV?.[L.level] ?? b.storey / b.levelH, [x, z] = at(q.p[0] / b.k, q.p[2] / b.k); out.pieces.push({ k: q.k, p: [x, floorY(L.level) + q.p[1] * v, z], r: (q.r ?? 0) + turn, s: [1 / b.k, v, 1 / b.k] }); }
       if (full) { for (const q of L.glass) if (keep(q)) out.glass.push(place(q, L.level)); for (const q of L.lights ?? []) out.lights.push(place(q, L.level)); }
     }
     b.seats.forEach((s, i) => {

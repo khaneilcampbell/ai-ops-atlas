@@ -70,7 +70,7 @@ export type Item={p:[number,number,number];s:[number,number,number];c:string;r?:
 export type Label={name:string;sub:string;p:[number,number,number];goto?:string;gotoFloor?:number};
 export type Seat={x:number;z:number;level:number;room:string};
 export type Plant={x:number;z:number;y:number;r:number;c:string};
-export interface HqLevel{level:number;title:string;solid:Item[];glass:Item[];lights:Item[];labels:Label[];seats:Seat[];plants:Plant[];visitors:[number,number][]}
+export interface HqLevel{level:number;title:string;solid:Item[];glass:Item[];lights:Item[];pieces:Kit.KitPiece[];labels:Label[];seats:Seat[];plants:Plant[];visitors:[number,number][]}
 
 const C={slab:"#e7dfcf",marble:"#efe9dc",oak:O.oak,steel:O.steel,dark:O.dark,chair:O.chair,rug:O.rug,wall:O.wall,stone:BOH_FINISH.stone,bronze:BOH_FINISH.champagne,mullion:BOH_FINISH.mullion,gold:BOH_FINISH.gold,paving:"#ddd5c4",planter:"#d8cdb5",green:"#4f8a3c",purple:"#9b74c9",glass:BOH_FINISH.glass,water:"#79b8c4"};
 type R=readonly [number,number,number,number];
@@ -119,20 +119,20 @@ function shell(r:R,skip:("n"|"s"|"e"|"w")[]=[]):{glass:Item[];solid:Item[]}{
 }
 /** An oak desk with a dark screen and chair, facing -z (yaw 0) or +z (yaw π); returns its parts and seat. */
 /** Nov 29 (Khaneil: "enhance interior building"; the Higgsfield interior concepts): the shared office kit (officeKit.ts). */
-type KitOut={solid:Item[];seats:Seat[];glass?:Item[];lights?:Item[];plants?:Plant[]};
-const kit=(out:KitOut):Kit.KitOut=>({solid:out.solid,seats:out.seats,glass:out.glass??[],lights:out.lights??[],plants:out.plants??[]});
+type KitOut={solid:Item[];seats:Seat[];glass?:Item[];lights?:Item[];plants?:Plant[];pieces?:Kit.KitPiece[]};
+const kit=(out:KitOut):Kit.KitOut=>({solid:out.solid,seats:out.seats,glass:out.glass??[],lights:out.lights??[],plants:out.plants??[],pieces:out.pieces??[]});
 /** A furnished zone over a model-space rectangle: an amenity (meeting room, lounge, café or booths) and desk pods on oak. */
 function deskRows(r:R,level:number,room:string,out:KitOut,rows=2){
  const [x0,x1,y0,y1]=r,pick=[...room].reduce((n,ch)=>n+ch.charCodeAt(0),0)+level*3+Math.round(x0*5);
  Kit.officeZone(kit(out),ix(x0),ix(x1),iz(y1),iz(y0),level,room,pick,WALL,rows);
 }
-function meeting(cx:number,cz:number,out:{solid:Item[];lights?:Item[]}){
+function meeting(cx:number,cz:number,out:{solid:Item[];lights?:Item[];pieces?:Kit.KitPiece[]}){
  const o=kit({...out,seats:[]});Kit.finish(o,cx-2.2,cx+2.2,cz-1.7,cz+1.7,Kit.KIT.rug,.034);
  out.solid.push(at(cx,.74,cz,3.2,.08,1.2,Kit.KIT.oakDark),at(cx,.37,cz,.3,.72,.6,C.steel));
  for(const dx of [-1.1,0,1.1])for(const s of [-1,1])out.solid.push(at(cx+dx,.45,cz+s*.95,.5,.1,.5,C.chair),at(cx+dx,.75,cz+s*1.2,.5,.6,.08,C.chair));
- Kit.pendant(o,cx,cz,WALL,.6,1.0);if(out.lights)out.lights.push(...o.lights);
+ Kit.pendant(o,cx,cz,WALL,.6,1.0);   // o shares out's lists
 }
-function planter(x:number,z:number,y:number,out:{solid:Item[];plants:Plant[]},c=C.green,r=.5){Kit.planter(kit({...out,seats:[]}),x,z,y,r,c===C.purple);}
+function planter(x:number,z:number,y:number,out:{solid:Item[];plants:Plant[];pieces?:Kit.KitPiece[]},c=C.green,r=.5){Kit.planter(kit({...out,seats:[]}),x,z,y,r,c===C.purple);}
 /**
  * Getting between floors, on every level: the stair core west of the atrium (stone, with a door onto the floor and
  * a stair flight inside), and the lift in the east core, drawn by BusinessHqInterior with Atlas's shared lift
@@ -280,7 +280,7 @@ function overlook(out:{solid:Item[];plants:Plant[]}){
 }
 
 export function hqLevel(level:number):HqLevel{
- const out={solid:[] as Item[],glass:[] as Item[],lights:[] as Item[],labels:[] as Label[],seats:[] as Seat[],plants:[] as Plant[],visitors:[] as [number,number][]};
+ const out={solid:[] as Item[],glass:[] as Item[],lights:[] as Item[],pieces:[] as Kit.KitPiece[],labels:[] as Label[],seats:[] as Seat[],plants:[] as Plant[],visitors:[] as [number,number][]};
  const add=(s:{glass:Item[];solid:Item[]})=>{out.glass.push(...s.glass);out.solid.push(...s.solid);};
  const slab=(r:R,c=C.slab)=>{out.solid.push(over(r,-.3,0,c),over(r,0,.02,level===0?C.marble:Kit.KIT.stoneFloor,.05));};
  let title:string;
@@ -293,7 +293,7 @@ export function hqLevel(level:number):HqLevel{
   atriumFront(out,0);
   // Main lobby: a green rug runs straight in from the doorway, through the security gates, to the lift and stairs.
   // The reception desk stands to the west of the rug, facing it, so the way in is clear.
-  out.solid.push(at(0,.03,iz(-3.1),2.2,.02,6.7,C.rug),at(ix(-1.05),.55,iz(-2.3),.9,1.1,ix(1.0),Kit.KIT.cream),at(ix(-1.05),1.12,iz(-2.3),1.0,.08,ix(1.05),C.bronze),at(ix(-1.05)+.47,.2,iz(-2.3),.04,.4,ix(1.0),C.bronze),
+  out.solid.push(at(0,.03,iz(-3.1),2.2,.02,6.7,C.rug),
    at(ix(-1.05)+.4,1.36,iz(-2.45),.05,.4,.6,C.dark),at(ix(-1.05)+.4,1.36,iz(-2.1),.05,.4,.6,C.dark));
   for(const x of [-1.7,-.65,.65,1.7])out.solid.push(at(x,.5,iz(-3.6),.12,1,.7,C.dark));           // security gates (a wide middle lane)
   out.solid.push(at(0,.04,iz(-5.05),ix(3.4),.04,1.6,C.stone));                                   // threshold under the canopy
@@ -306,6 +306,7 @@ export function hqLevel(level:number):HqLevel{
   // Nov 29 (interior concept): a lounge either side of the rug, the name plaque on the lobby's back wall, and warm
   // pendants hanging down the atrium.
   {const o=kit(out);for(const s of [-1,1])Kit.lounge(o,s*2.6,iz(-2.6),2.6,2.2);
+   out.pieces.push({k:"reception_desk",p:[ix(-1.05),0,iz(-2.3)],r:-Math.PI/2});   // the Blender reception desk: ivory stone arc, bronze top
    out.solid.push(at(0,3.6,iz(-1.72),3.0,.9,.06,C.bronze),at(0,3.6,iz(-1.75),2.6,.6,.03,C.mullion));
    for(const [w,y] of [[1.2,3.75],[.9,3.6],[.6,3.45]] as [number,number][])out.solid.push(at(0,y,iz(-1.77),w,.08,.02,C.gold));
    for(const [x,z,ceil] of [[-.9,-3.0,7.5],[.9,-3.3,6.6],[0,-2.6,8.4],[-.4,-3.9,5.8],[.5,-2.2,7.0]] as [number,number,number][])Kit.pendant(o,ix(x)/2,iz(z),ceil,.9,.32);}

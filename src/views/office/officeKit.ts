@@ -9,7 +9,12 @@ import { ATLAS_STYLE as A } from "../map3d/atlasStyle";
 export type KitItem = { p: [number, number, number]; s: [number, number, number]; c: string; r?: number };
 export type KitPlant = { x: number; z: number; y: number; r: number; c: string };
 export type KitSeat = { x: number; z: number; level: number; room: string };
-export interface KitOut { solid: KitItem[]; glass: KitItem[]; lights: KitItem[]; plants: KitPlant[]; seats: KitSeat[] }
+/** A furniture piece modelled in Blender (assets/office-kit/build_office_kit.py, public/models/office-kit/<k>.glb), placed at p (its floor point; a pendant's is its ceiling point) and turned r about the vertical. */
+export const KIT_PIECES = ["desk_pod", "task_chair", "sofa", "meeting_table", "reception_desk", "pendant", "planter", "phone_booth", "coffee_bar"] as const;
+export type KitPieceKind = (typeof KIT_PIECES)[number];
+export type KitPiece = { k: KitPieceKind; p: [number, number, number]; r?: number };
+export interface KitOut { solid: KitItem[]; glass: KitItem[]; lights: KitItem[]; plants: KitPlant[]; seats: KitSeat[]; pieces?: KitPiece[] }
+const piece = (out: KitOut, k: KitPieceKind, x: number, y: number, z: number, r = 0) => (out.pieces ??= []).push({ k, p: [x, y, z], ...(r ? { r } : {}) });
 
 export const KIT = {
   oakFloor: "#d6b386", stoneFloor: "#ece2cc", oak: "#b98d5c", oakDark: "#8a6440", steel: "#9a9a94", screen: "#20302b",
@@ -32,21 +37,24 @@ export function desk(out: KitOut, x: number, z: number, face: 1 | -1, level: num
 }
 /** A pod of two facing desks with a bronze privacy screen between them and a lamp's warm glow. */
 export function deskPod(out: KitOut, x: number, z: number, level: number, room: string) {
-  desk(out, x, z - .42, -1, level, room); desk(out, x, z + .42, 1, level, room);
-  out.solid.push(at(x, 1.0, z, 1.5, .34, .03, KIT.bronze));
-  out.lights.push(at(x + .45, .88, z, .14, .03, .14, KIT.warm));
+  // Nov 29: the Blender desk pod (two desks, monitors, bronze screen, lamps and task chairs); the seats stay the desks'.
+  piece(out, "desk_pod", x, 0, z);
+  out.seats.push({ x, z: z - .42 - .62, level, room }, { x, z: z + .42 + .62, level, room });
+  out.lights.push(at(x + .42, 1.04, z - .42, .14, .03, .1, KIT.warm), at(x + .42, 1.04, z + .42, .14, .03, .1, KIT.warm));
 }
 /** A planter with a bushy mixed planting: three crowns of different greens (or a bloom), not one ball. */
-export function planter(out: KitOut, x: number, z: number, y = 0, r = .5, bloom = false) {
-  out.solid.push(at(x, y + .3, z, .8, .6, .8, KIT.bronze), at(x, y + .61, z, .84, .03, .84, KIT.oakDark));
-  const g = KIT.greens, k = Math.abs(Math.round(x * 7 + z * 3)) % g.length;
-  out.plants.push({ x: x - .12, z: z - .08, y: y + .72 + r * .4, r: r * .55, c: g[k] }, { x: x + .14, z: z + .06, y: y + .62 + r * .3, r: r * .45, c: g[(k + 1) % g.length] },
-    { x: x + .02, z: z + .14, y: y + .9 + r * .5, r: r * .4, c: bloom ? KIT.bloom : g[(k + 2) % g.length] });
+export function planter(out: KitOut, x: number, z: number, y = 0, _r = .5, bloom = false) {
+  // Nov 29: the Blender planter (bronze pot, mixed leafy planting); a bloom on top where asked.
+  piece(out, "planter", x, y, z, (Math.abs(Math.round(x * 7 + z * 3)) % 6) * Math.PI / 3);
+  if (bloom) out.plants.push({ x: x + .05, z: z - .05, y: y + 1.32, r: .14, c: KIT.bloom });
 }
 /** A pendant: a warm disc on a slim bronze drop, hung `drop` below the ceiling at `ceil`. */
 export function pendant(out: KitOut, x: number, z: number, ceil: number, drop = .7, w = .5) {
-  out.solid.push(at(x, ceil - drop / 2, z, .02, drop, .02, KIT.bronze), at(x, ceil - drop - .04, z, w + .06, .06, w + .06, KIT.bronze));
-  out.lights.push(at(x, ceil - drop - .09, z, w, .04, w, KIT.warm));
+  // Nov 29: the Blender pendant (bronze cone on a slim drop, 0.86 deep), hung from the ceiling; extra drop is a longer cord.
+  const extra = Math.max(0, drop - .7);
+  if (extra > .01) out.solid.push(at(x, ceil - extra / 2, z, .012, extra, .012, KIT.bronze));
+  piece(out, "pendant", x, ceil - extra, z);
+  out.lights.push(at(x, ceil - extra - .88, z, Math.min(w, .38), .02, Math.min(w, .38), KIT.warm));
 }
 /** A glass-walled meeting room: green-gray glass on bronze posts (a door gap on its open side), rug, oak table, chairs, pendant. */
 export function meetingRoom(out: KitOut, x0: number, x1: number, z0: number, z1: number, wall: number, door: "x0" | "x1" | "z0" | "z1" = "x1") {
@@ -61,16 +69,16 @@ export function meetingRoom(out: KitOut, x0: number, x1: number, z0: number, z1:
   };
   side(x0, z0, x1, z0, door === "z0"); side(x0, z1, x1, z1, door === "z1"); side(x0, z0, x0, z1, door === "x0"); side(x1, z0, x1, z1, door === "x1");
   finish(out, x0 + .1, x1 - .1, z0 + .1, z1 - .1, KIT.rug, .034);
-  const tw = Math.max(1.2, Math.min(w, d) > 2.4 ? Math.max(w, d) - 1.6 : 1.2), along = w >= d;
-  out.solid.push(along ? at(cx, .74, cz, tw, .08, 1.0, KIT.oakDark) : at(cx, .74, cz, 1.0, .08, tw, KIT.oakDark), at(cx, .37, cz, .3, .72, .3, KIT.steel));
-  const n = Math.max(1, Math.floor(tw / .9));
-  for (let i = 0; i < n; i++) { const t = -tw / 2 + tw * (i + .5) / n; for (const s of [-1, 1]) out.solid.push(along ? at(cx + t, .45, cz + s * .8, .48, .1, .48, KIT.chair) : at(cx + s * .8, .45, cz + t, .48, .1, .48, KIT.chair)); }
-  pendant(out, cx, cz, wall, .6, Math.min(.9, tw * .4));
+  // Nov 29: the Blender meeting table with its six chairs, along the room's long side.
+  const along = w >= d, tw = 3.2;
+  piece(out, "meeting_table", cx, 0, cz, along ? 0 : Math.PI / 2);
+  for (const t of [-tw / 4, tw / 4]) pendant(out, along ? cx + t : cx, along ? cz : cz + t, wall, .7, .36);
 }
 /** A lounge: rug, two sofas facing over a low oak table, a floor lamp and a planter. */
 export function lounge(out: KitOut, cx: number, cz: number, w = 3.2, d = 2.6) {
   finish(out, cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, KIT.rugGreen, .034);
-  for (const s of [-1, 1]) out.solid.push(at(cx, .22, cz + s * (d / 2 - .45), w * .62, .44, .7, KIT.fabric), at(cx, .5, cz + s * (d / 2 - .15), w * .62, .5, .14, KIT.fabric));
+  // Nov 29: two Blender sofas facing over the table.
+  for (const s of [-1, 1]) piece(out, "sofa", cx, 0, cz + s * (d / 2 - .5), s > 0 ? 0 : Math.PI);
   out.solid.push(at(cx, .2, cz, w * .4, .06, .7, KIT.oak), at(cx, .1, cz, w * .3, .2, .5, KIT.oakDark));
   out.solid.push(at(cx + w / 2 - .25, .8, cz, .03, 1.6, .03, KIT.bronze), at(cx + w / 2 - .25, 1.62, cz, .3, .18, .3, KIT.cream));
   out.lights.push(at(cx + w / 2 - .25, 1.52, cz, .22, .03, .22, KIT.warm));
@@ -78,18 +86,18 @@ export function lounge(out: KitOut, cx: number, cz: number, w = 3.2, d = 2.6) {
 }
 /** A café counter: ivory counter with an oak top and bronze foot rail, stools, a back shelf and two pendants. */
 export function cafe(out: KitOut, cx: number, cz: number, w: number, wall: number) {
-  out.solid.push(at(cx, .5, cz, w, 1.0, .7, KIT.counter), at(cx, 1.03, cz, w + .1, .06, .8, KIT.oak), at(cx, .18, cz + .42, w, .04, .04, KIT.bronze));
-  out.solid.push(at(cx, 1.4, cz - .9, w, .06, .35, KIT.oak), at(cx, .6, cz - .9, w, 1.2, .35, KIT.cream));
-  for (let i = 0; i < Math.max(2, Math.floor(w / .7)); i++) { const x = cx - w / 2 + .35 + i * .7; if (x > cx + w / 2 - .2) break; out.solid.push(at(x, .38, cz + .7, .04, .76, .04, KIT.bronze), at(x, .78, cz + .7, .36, .06, .36, KIT.fabricLight)); }
-  for (const s of [-1, 1]) pendant(out, cx + s * w / 4, cz, wall, .8, .32);
+  // Nov 29: the Blender coffee bar (counter, machine, back shelf, stools), 2.4 wide.
+  piece(out, "coffee_bar", cx, 0, cz);
+  for (const s of [-1, 1]) pendant(out, cx + s * Math.min(w, 2.4) / 4, cz, wall, .8, .32);
 }
 /** Phone booths: small green-gray glass cabins on bronze frames, each with a seat and a shelf. */
-export function booths(out: KitOut, x: number, z: number, n: number, wall: number) {
+export function booths(out: KitOut, x: number, z: number, n: number, _wall: number) {
   for (let i = 0; i < n; i++) {
-    const bx = x + i * 1.15, h = Math.min(2.3, wall - .2);
-    out.glass.push(at(bx, h / 2, z, 1.0, h, 1.0, KIT.glass));
-    out.solid.push(at(bx, h + .03, z, 1.06, .06, 1.06, KIT.bronze), at(bx, .45, z - .2, .5, .1, .4, KIT.fabric), at(bx, .9, z + .3, .6, .05, .3, KIT.oak));
-    out.lights.push(at(bx, h - .05, z, .4, .03, .4, KIT.warm));
+    // Nov 29: the Blender booth frame and felt wall, in the shared green-gray glass.
+    const bx = x + i * 1.15, h = 2.24;
+    piece(out, "phone_booth", bx, 0, z);
+    out.glass.push(at(bx, h / 2 + .06, z + .02, .96, h - .1, .96, KIT.glass));
+    out.lights.push(at(bx, h + .01, z, .36, .02, .36, KIT.warm));
   }
 }
 /** A wall of oak bookshelves, books in a few colours on each shelf. */

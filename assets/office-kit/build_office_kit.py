@@ -18,7 +18,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def srgb(h):
     h = h.lstrip("#"); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    return tuple(((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in c)
+    # Byte colour attributes are stored as sRGB, and the exporter converts them to linear: give it the hex as is.
+    return tuple(c)
 
 P = {"oak": srgb("#b98d5c"), "oakDark": srgb("#8a6440"), "bronze": srgb("#b8975f"), "ivory": srgb("#efe6d2"),
      "stone": srgb("#efe3c8"), "fabric": srgb("#5f7656"), "fabricLight": srgb("#c9bfa8"), "chair": srgb("#3d4a45"),
@@ -50,6 +51,8 @@ class Piece:
         self._paint({f for v in res["verts"] for f in v.link_faces}, c)
     def finish(self):
         me = bpy.data.meshes.new(self.name); self.bm.to_mesh(me); self.bm.free()
+        for attr in [c for c in me.color_attributes if c.name != "Col"]: me.color_attributes.remove(attr)
+        me.color_attributes.active_color = me.color_attributes["Col"]; me.color_attributes.render_color_index = me.color_attributes.active_color_index
         ob = bpy.data.objects.new(self.name, me); bpy.context.scene.collection.objects.link(ob)
         mat = bpy.data.materials.get("kit") or bpy.data.materials.new("kit")
         mat.use_nodes = True

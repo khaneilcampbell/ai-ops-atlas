@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
+import {Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {Canvas,useThree} from "@react-three/fiber";
 import {Html,OrbitControls} from "@react-three/drei";
 import type {OrbitControls as OrbitControlsImpl} from "three-stdlib";
@@ -17,6 +17,7 @@ import {lookHint,useInteriorTrackpad} from "./useInteriorTrackpad";
 import {enterBuilding,leaveBuilding,takeArrivalFloor} from "./store";
 import {HQ_LEVELS,K,LEVEL,LIFT,SHAPE,hqLevel,seatBohAgents,type Item,type Plant} from "./businessHqInteriorPlan";
 import {ElevatorLanding,MovingLift,type LiftFinish} from "./BuildingCirculation";
+import {KitPieces,type PlacedPiece} from "./KitPieces";
 import "../../styles/skyline.css";
 
 /** Every box of a level in one instanced mesh, coloured per piece (the Agency and Stadium interiors' pattern). */
@@ -79,6 +80,8 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
  // Agents whose workplace is the HQ, seated in order at the desks of their floor (or the first free desk).
  const seated=useMemo(()=>seatBohAgents(catalog.agents,levels).map(s=>({...s,color:COLORS[s.i%COLORS.length]})),[catalog.agents,levels]);
  const shown=all?levels:[levels[floor]];
+ // Nov 29: the Blender furniture of every shown floor, one instanced mesh per piece kind.
+ const pieces=useMemo<PlacedPiece[]>(()=>shown.flatMap(l=>l.pieces.map(q=>({...q,p:[q.p[0],q.p[1]+(all?l.level*LEVEL:0),q.p[2]] as [number,number,number]}))),[levels,floor,all]); // eslint-disable-line react-hooks/exhaustive-deps
  const title=all?"All floors · Open cutaway":levels[floor].title;
  return <section className={`skyline-interior ${isNight?"night":"day"}`} aria-label={`${BOH_NAME} interior`}>
   <Canvas style={{position:"absolute",inset:0,zIndex:0}} frameloop={visible?"demand":"never"} dpr={[1,power.maxDpr]} shadows="percentage" camera={{position:EYES.all,fov:40}}>
@@ -90,6 +93,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
    <Camera all={all}/>
    <CityOutside allFloors={all} building={BOH_NAME} span={24} clearSpan={80} elevation={all?0:floor*LEVEL}
     anchorAt={s=>{const p=planBusinessHq(s);return p&&{x:p.x,z:p.z};}} scaleOverride={()=>K}/>
+   <Suspense fallback={null}><KitPieces pieces={pieces} glow={isNight?.06:0}/></Suspense>
    {shown.map(l=><group key={l.level} position={[0,all?l.level*LEVEL:0,0]}>
     <pointLight position={[0,2.9,0]} color="#ffe2a4" intensity={isNight?36:6} distance={22} decay={2}/>
     <Boxes items={l.solid}/><Boxes items={l.glass} glass/><Boxes items={l.lights} glow={isNight?1.4:.45}/><Plants plants={l.plants}/>
