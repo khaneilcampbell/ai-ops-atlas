@@ -1,0 +1,169 @@
+import type { Agent } from "../../catalog/types";
+import { n8nWorkflowIds } from "../../n8n/links";
+import { STARTABLE, type StartableWorkflow } from "../../n8n/startable";
+import type { N8nRun, N8nSnapshot } from "../../n8n/types";
+import { FAILED } from "../../n8n/types";
+
+/**
+ * Workflow-launch objects inside Business Operations Center (Khaneil, Nov 29): a desk, the boardroom table and the
+ * operations wallboard that open n8n workflows. This is the typed config layer, kept apart from the interior's mesh
+ * geometry (businessHqInteriorPlan.ts): which object stands where, what it is for and which workflows it may open.
+ *
+ * Nothing here can start anything. Starting goes only through the existing secure path (src/n8n/startClient.ts: the
+ * site behind Access, or the Mac app with Touch ID; the signing secret never reaches the app) and only for workflows
+ * on its allow-list (src/n8n/startable.ts). A workflow this config names but the allow-list doesn't is shown as
+ * unconfigured with what it lacks; it is never offered as runnable. Run status comes only from the verified n8n summary.
+ */
+
+export type BocObjectKind = "workstation" | "boardroom" | "wallboard";
+export type Risk = "low" | "medium" | "high";
+
+export interface BocMission { goal: string; steps: readonly string[]; outputs: readonly string[]; checkpoints: readonly string[] }
+
+export interface BocObjectConfig {
+  id: string;
+  kind: BocObjectKind;
+  name: string;
+  /** Interior level (0 lobby … 5 roof) and where the object stands, interior units (businessHqInteriorPlan). A
+   *  workstation stands at its agent's own seat (seatBohAgents), so it follows the agent if the desk moves. */
+  level: number;
+  at?: readonly [number, number];
+  purpose: string;
+  /** The catalog agents the object belongs to (a workstation's one agent; the boardroom's participants). */
+  agents: readonly string[];
+  /** The n8n workflows it may open: its agents' own linked workflows, or listed n8n workflow ids. */
+  workflows: "agent-links" | readonly string[];
+  risk: Risk;
+  /** Who must approve a run, and what a run does outside Atlas (shown before any run). */
+  approval: string;
+  effects: string;
+  mission?: BocMission;
+}
+
+/** The interior unit scale and the meeting and video-wall positions it uses (kept in step with businessHqInteriorPlan K). */
+const K = 2.4;
+
+export const BOC_WORKFLOW_OBJECTS: readonly BocObjectConfig[] = [
+  {
+    id: "desk-shop-manager", kind: "workstation", name: "Shop Order Manager's desk", level: 1,
+    purpose: "Opens the Shop Order Manager's order workflows: paid-order delivery and the scheduled follow ups (its team's n8n workflows in the catalog).",
+    // Benjaire Shop · Delivery and Benjaire Shop · Follow ups, as the catalog links them (benjaire-shop-delivery, benjaire-shop-follow-ups).
+    agents: ["benjaire-shop-manager"], workflows: ["pjj7ORgRjeGGTIFL", "1QdoYrF1XVxT4Xyu"], risk: "high",
+    approval: "Touch ID on the Mac (or Access on the web) before any start; the site re-checks the allow-list and the daily caps.",
+    effects: "Delivery emails buyers their files and follow ups email buyers: both message customers, so each start is confirmed first.",
+  },
+  {
+    id: "boardroom-executive", kind: "boardroom", name: "Executive boardroom table", level: 4, at: [0, -1.3 * K],
+    purpose: "A multi-agent mission across the Center: inquiries, shop orders and operations health reviewed together.",
+    agents: ["benjaire-inquiry-manager", "benjaire-shop-manager", "benjaire-ops-monitor"], workflows: [], risk: "high",
+    approval: "Each step that messages a customer, publishes or spends needs Khaneil's approval before it runs.",
+    effects: "None until a mission workflow is built: no mission workflow exists in n8n yet.",
+    mission: {
+      goal: "A weekly operations review: open inquiries, unpaid or undelivered orders, and failing workflows, in one brief.",
+      steps: ["Inquiry Manager lists open inquiries", "Shop Manager lists orders needing action", "Operations Monitor lists failing or silent workflows", "One combined brief for Khaneil"],
+      outputs: ["Weekly operations brief (email to Khaneil)"],
+      checkpoints: ["Khaneil approves before any reply or refund is sent"],
+    },
+  },
+  {
+    id: "wallboard-operations", kind: "wallboard", name: "Operations wallboard", level: 1, at: [0, -5.35 * K],
+    purpose: "n8n workflow health for the Center's agents, and the failed runs to review.",
+    agents: ["benjaire-inquiry-manager", "benjaire-shop-manager", "benjaire-ops-monitor"], workflows: ["pjj7ORgRjeGGTIFL", "1QdoYrF1XVxT4Xyu"], risk: "low",
+    approval: "Read only: the wallboard starts nothing.", effects: "None: it only reads the verified n8n run summary.",
+  },
+];
+
+export type Launch =
+  | { state: "runnable"; workflow: StartableWorkflow }
+  | { state: "unavailable"; reason: string }
+  | { state: "unconfigured"; missing: readonly string[] };
+
+export interface ResolvedWorkflow {
+  id: string;
+  name: string;
+  owner: string | null;
+  /** From the verified n8n summary only; null when it isn't available or doesn't list this workflow. */
+  runtime: { active: boolean; lastRun: N8nRun | null; failures24h: number; fetchedAt: string } | null;
+  launch: Launch;
+}
+
+/** What the start path reports: whether the site can sign starts (null while unknown or unreachable). */
+export type StartPath = { configured: boolean | null; reason?: string };
+
+/** The workflow ids an object opens: its agents' linked n8n workflows, or its own list, in order, without repeats. */
+export function objectWorkflowIds(o: BocObjectConfig, agents: readonly Pick<Agent, "id" | "links">[]): string[] {
+  const ids = o.workflows === "agent-links" ? o.agents.flatMap((id) => { const a = agents.find((x) => x.id === id); return a ? n8nWorkflowIds(a) : []; }) : [...o.workflows];
+  return [...new Set(ids)];
+}
+
+/**
+ * One workflow as the panel shows it. Runnable only when all of these hold: the start path is verified (the site has
+ * its signing secret), the workflow is on the allow-list, and the verified n8n summary shows it published. Otherwise
+ * the reason, or for a workflow off the allow-list exactly what it is missing.
+ */
+export function resolveWorkflow(id: string, owner: string | null, snapshot: N8nSnapshot | null, path: StartPath, readOnly: boolean): ResolvedWorkflow {
+  const listed = snapshot?.state === "ok" ? snapshot.workflows.find((w) => w.id === id) : undefined;
+  const runtime = listed && snapshot?.state === "ok" ? { active: listed.active, lastRun: listed.runs[0] ?? null, failures24h: listed.failures24h, fetchedAt: snapshot.fetchedAt } : null;
+  const startable = STARTABLE.find((w) => w.workflowId === id);
+  const name = listed?.name ?? startable?.name ?? (owner ? `${owner} (n8n ${id})` : `n8n workflow ${id}`);
+  let launch: Launch;
+  if (readOnly) launch = { state: "unavailable", reason: "This object only reads run status." };
+  else if (!startable) launch = { state: "unconfigured", missing: ["An entry in Atlas's start allow-list (src/n8n/startable.ts)", "An \"Atlas Start\" webhook with JWT auth and the \"Verify Atlas Start\" check in n8n"] };
+  else if (path.configured !== true) launch = { state: "unavailable", reason: path.reason ?? "The secure start path isn't verified: the site has no signing secret, or it can't be reached." };
+  else if (!runtime) launch = { state: "unavailable", reason: "The verified n8n summary doesn't list this workflow right now." };
+  else if (!runtime.active) launch = { state: "unavailable", reason: "The workflow is switched off (not published) in n8n." };
+  else launch = { state: "runnable", workflow: startable };
+  return { id, name, owner, runtime, launch };
+}
+
+export function resolveObject(o: BocObjectConfig, agents: readonly Pick<Agent, "id" | "name" | "links">[], snapshot: N8nSnapshot | null, path: StartPath): ResolvedWorkflow[] {
+  return objectWorkflowIds(o, agents).map((id) => {
+    const owner = agents.find((a) => n8nWorkflowIds(a).includes(id))?.name ?? null;
+    return resolveWorkflow(id, owner, snapshot, path, o.kind === "wallboard");
+  });
+}
+
+/** Failed runs the wallboard lists for review: the newest failures of the given workflows, verified data only. */
+export function failedRuns(ws: readonly ResolvedWorkflow[], snapshot: N8nSnapshot | null): { workflow: string; run: N8nRun }[] {
+  if (snapshot?.state !== "ok") return [];
+  return ws.flatMap((w) => (snapshot.workflows.find((x) => x.id === w.id)?.runs ?? []).filter((r) => FAILED.has(r.status)).map((run) => ({ workflow: w.name, run })));
+}
+
+/** Config problems, empty when the config is sound: duplicates, unknown agents, bad levels, unknown listed workflows. */
+export function validateObjects(objects: readonly BocObjectConfig[], agents: readonly Pick<Agent, "id" | "links">[], levels = 6): string[] {
+  const errors: string[] = [], seen = new Set<string>(), known = new Set(agents.flatMap((a) => n8nWorkflowIds(a)).concat(STARTABLE.map((w) => w.workflowId)));
+  for (const o of objects) {
+    if (seen.has(o.id)) errors.push(`${o.id}: duplicate id`); seen.add(o.id);
+    if (!Number.isInteger(o.level) || o.level < 0 || o.level >= levels) errors.push(`${o.id}: level ${o.level} is not a floor`);
+    if (o.kind === "workstation" && o.agents.length !== 1) errors.push(`${o.id}: a workstation belongs to exactly one agent`);
+    if (o.kind !== "workstation" && !o.at) errors.push(`${o.id}: needs a position`);
+    for (const a of o.agents) if (!agents.some((x) => x.id === a)) errors.push(`${o.id}: unknown agent ${a}`);
+    if (o.workflows !== "agent-links") for (const w of o.workflows) if (!known.has(w)) errors.push(`${o.id}: workflow ${w} is not linked to any agent or allow-listed`);
+    if (o.kind === "boardroom" && !o.mission) errors.push(`${o.id}: a boardroom needs a mission`);
+  }
+  return errors;
+}
+
+export type RunState =
+  | { state: "idle" }
+  | { state: "invalid"; error: string }
+  | { state: "confirming" }
+  | { state: "sending" }
+  | { state: "accepted"; executionId: string | null; duplicate: boolean }
+  | { state: "refused"; error: string }
+  | { state: "unknown"; error: string };
+
+/** The panel's run state after the start path answers (or throws, e.g. a timeout). Never invents an execution id. */
+export function runStateFrom(answer: { state: "accepted" | "refused" | "unknown"; error?: string; duplicate?: boolean; executionId?: string } | Error): RunState {
+  if (answer instanceof Error) return { state: "unknown", error: /timeout|abort/i.test(answer.name + answer.message) ? "No answer in time. The run may or may not have started; check n8n before trying again." : answer.message };
+  if (answer.state === "accepted") return { state: "accepted", executionId: answer.executionId ?? null, duplicate: !!answer.duplicate };
+  if (answer.state === "refused") return { state: "refused", error: answer.error ?? "The start was refused." };
+  return { state: "unknown", error: answer.error ?? "The outcome is unknown. Check n8n before trying again." };
+}
+
+/** Where an object stands: its own position, or a workstation's agent's seat (and that seat's level). */
+export function objectPlace(o: BocObjectConfig, seats: readonly { agent: { id: string }; seat: { x: number; z: number; level: number } }[]): { level: number; x: number; z: number } | null {
+  if (o.at) return { level: o.level, x: o.at[0], z: o.at[1] };
+  const s = seats.find((q) => q.agent.id === o.agents[0]);
+  return s ? { level: s.seat.level, x: s.seat.x, z: s.seat.z } : null;
+}
