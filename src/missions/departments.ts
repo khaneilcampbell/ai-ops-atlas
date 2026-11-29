@@ -1,0 +1,524 @@
+import { capability } from "../intelligence/capabilities";
+import {
+  EXECUTIVE_OWNER,
+  MISSION_COORDINATOR,
+  type DepartmentId,
+  type MissionAutonomy,
+  type NodeKind,
+} from "./types";
+
+// Department contracts: who each department is, where it sits on the map, who leads it and what
+// work it may take on. The Agent Registry (catalog/*.yaml) stays the authority for agents: a
+// department is one existing building (catalog project id) and its leads are existing catalog
+// agents. Nothing here creates an agent, a building or a desk, and nothing moves on the map.
+//
+// Reconciled with the registry on 2026-11-29 (names as the catalog has them on main):
+//   Agent Operations Center         intelligence-hub   Yusuf Demir      agent-operations-lead
+//   Atlas Command Center            ai-ops-atlas       Daniel Okafor    atlas-release-manager
+//                                                      Priya Raman      atlas-health-monitor
+//   Business Operations Tower       benjaire-site      Leila Haddad     benjaire-product-lab
+//                                                      Claire Dubois    benjaire-inquiry-manager
+//   AI Engineering & Research Ctr.  github-profile     Elijah Brooks    development-hub-lead
+//   Product & Growth Tower          commerce-pipeline  Sofia Mendes     commerce-operations-manager
+//   Security & Infrastructure Ctr.  soc-lab            Connor Walsh     soc-detection-lead
+// The specification calls two of these "Business Operations Center" and "AI Engineering Center";
+// the registry names win, and the department ids below don't depend on either.
+
+export interface DepartmentLead {
+  agentId: string;
+  /** Persona name from the registry identity. */
+  person: string;
+  role: string;
+}
+
+export interface DepartmentContract {
+  id: DepartmentId;
+  name: string;
+  /** Catalog project id of the department's building. Members are that building's agents. */
+  projectId: string;
+  leads: DepartmentLead[];
+  responsibilities: string[];
+  /** Work kinds the department may be assigned (WORK_KINDS keys). */
+  work: string[];
+}
+
+export const DEPARTMENTS: readonly DepartmentContract[] = [
+  {
+    id: "agent_operations",
+    name: "Agent Operations Center",
+    projectId: "intelligence-hub",
+    leads: [
+      {
+        agentId: MISSION_COORDINATOR,
+        person: "Yusuf Demir",
+        role: "Organizational Operations Director",
+      },
+    ],
+    responsibilities: [
+      "Turn executive objectives into missions",
+      "Pick the departments and agents a mission needs",
+      "Write the execution plan and its dependencies",
+      "Monitor progress and resolve blockers within approved limits",
+      "Escalate decisions to Khaneil",
+      "Consolidate the final deliverables",
+    ],
+    work: ["mission.plan", "mission.report"],
+  },
+  {
+    id: "command_center",
+    name: "Atlas Command Center",
+    projectId: "ai-ops-atlas",
+    leads: [
+      {
+        agentId: "atlas-release-manager",
+        person: "Daniel Okafor",
+        role: "Engineering oversight and release readiness",
+      },
+      {
+        agentId: "atlas-health-monitor",
+        person: "Priya Raman",
+        role: "Operational reliability and system health",
+      },
+    ],
+    responsibilities: [
+      "Engineering oversight",
+      "Repository and code reviews",
+      "Quality assurance",
+      "Release readiness",
+      "Infrastructure health",
+      "Incident management",
+      "Production verification",
+    ],
+    work: [
+      "review.code_quality",
+      "review.release_readiness",
+      "review.reliability",
+      "monitor.health",
+    ],
+  },
+  {
+    id: "business_operations",
+    name: "Business Operations Tower",
+    projectId: "benjaire-site",
+    leads: [
+      {
+        agentId: "benjaire-product-lab",
+        person: "Leila Haddad",
+        role: "Market research and product opportunities",
+      },
+      {
+        agentId: "benjaire-inquiry-manager",
+        person: "Claire Dubois",
+        role: "Customers, requirements and client communications",
+      },
+    ],
+    responsibilities: [
+      "Market and competitor research",
+      "Product opportunity validation",
+      "Customer requirements",
+      "Business strategy",
+      "Client communications",
+      "Customer feedback analysis",
+      "Commercial research deliverables",
+    ],
+    work: [
+      "research.market",
+      "research.competitors",
+      "requirements.customer",
+      "research.customer_feedback",
+    ],
+  },
+  {
+    id: "ai_engineering",
+    name: "AI Engineering & Research Center",
+    projectId: "github-profile",
+    leads: [
+      {
+        agentId: "development-hub-lead",
+        person: "Elijah Brooks",
+        role: "AI solutions engineering",
+      },
+    ],
+    responsibilities: [
+      "Technical development",
+      "AI solutions engineering",
+      "Workflow implementation",
+      "Product prototyping",
+      "Technical documentation",
+      "Portfolio development",
+      "Technical opportunity assessment",
+    ],
+    work: [
+      "engineering.feasibility",
+      "engineering.architecture",
+      "engineering.prototype",
+    ],
+  },
+  {
+    id: "product_growth",
+    name: "Product & Growth Tower",
+    projectId: "commerce-pipeline",
+    leads: [
+      {
+        agentId: "commerce-operations-manager",
+        person: "Sofia Mendes",
+        role: "Commercialization and growth",
+      },
+    ],
+    responsibilities: [
+      "Product commercialization",
+      "Pricing strategy",
+      "Marketing preparation",
+      "Product publishing (with Khaneil's approval)",
+      "Sales operations",
+      "Revenue monitoring",
+      "Growth analysis",
+    ],
+    work: [
+      "commercial.pricing",
+      "commercial.strategy",
+      "commercial.launch_materials",
+      "commercial.metrics",
+    ],
+  },
+  {
+    id: "security_infrastructure",
+    name: "Security & Infrastructure Center",
+    projectId: "soc-lab",
+    leads: [
+      {
+        agentId: "soc-detection-lead",
+        person: "Connor Walsh",
+        role: "Security assessment and access control",
+      },
+    ],
+    responsibilities: [
+      "Security assessments",
+      "Infrastructure risk analysis",
+      "Vulnerability identification",
+      "Access control validation",
+      "Security testing",
+      "Compliance with Atlas's policies",
+    ],
+    work: ["review.security", "review.access"],
+  },
+];
+
+export const department = (id: string) => DEPARTMENTS.find((d) => d.id === id);
+
+/**
+ * A kind of work a department can be handed. `level` is the mission autonomy it needs to run on its
+ * own (1 read and recommend, 2 internal work and budgeted research, 3 changes outside Atlas inside
+ * fixed limits). `tools` is the mission-scoped tool allowlist: a live run may use a tool only when it
+ * is listed here AND granted to the agent in src/intelligence/capabilities.ts.
+ */
+export interface WorkKind {
+  id: string;
+  department: DepartmentId;
+  label: string;
+  kinds: NodeKind[];
+  /** The lead who does it unless the plan names another member of the department. */
+  lead: string;
+  level: MissionAutonomy;
+  tools: string[];
+  /** Results must carry evidence references (sources, run ids, file links). */
+  evidence: boolean;
+  /** Runs inside the Atlas engine (no outside call, no model). */
+  local?: boolean;
+  /** Words in an objective that make this work relevant. */
+  signals: RegExp;
+}
+
+const READ_TOOLS = [
+  "memory.retrieve",
+  "status.read",
+  "decision.record",
+  "handoff.report",
+];
+const RESEARCH_TOOLS = [
+  "memory.retrieve",
+  "memory.write_working",
+  "research.web_search",
+  "model.light",
+  "model.advanced",
+  "handoff.report",
+];
+const DRAFT_TOOLS = [
+  "memory.retrieve",
+  "memory.write_working",
+  "model.light",
+  "model.advanced",
+  "handoff.report",
+  "decision.record",
+];
+
+export const WORK_KINDS: readonly WorkKind[] = [
+  {
+    id: "mission.plan",
+    department: "agent_operations",
+    label: "Mission planning",
+    kinds: ["work"],
+    lead: MISSION_COORDINATOR,
+    level: 1,
+    tools: ["tasks.delegate", "memory.retrieve", "decision.record"],
+    evidence: false,
+    local: true,
+    signals: /$^/,
+  },
+  {
+    id: "mission.report",
+    department: "agent_operations",
+    label: "Executive mission report",
+    kinds: ["report"],
+    lead: MISSION_COORDINATOR,
+    level: 1,
+    tools: ["memory.retrieve", "decision.record"],
+    evidence: false,
+    local: true,
+    signals: /$^/,
+  },
+  {
+    id: "research.market",
+    department: "business_operations",
+    label: "Market research",
+    kinds: ["work"],
+    lead: "benjaire-product-lab",
+    level: 2,
+    tools: RESEARCH_TOOLS,
+    evidence: true,
+    signals:
+      /\b(research|market|opportunit\w*|validate|demand|niche|product)\b/i,
+  },
+  {
+    id: "research.competitors",
+    department: "business_operations",
+    label: "Competitor analysis",
+    kinds: ["work"],
+    lead: "benjaire-product-lab",
+    level: 2,
+    tools: RESEARCH_TOOLS,
+    evidence: true,
+    signals: /\b(competit\w*|alternatives?|market|validate|commercial\w*)\b/i,
+  },
+  {
+    id: "requirements.customer",
+    department: "business_operations",
+    label: "Customer requirements",
+    kinds: ["work"],
+    lead: "benjaire-inquiry-manager",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: true,
+    signals:
+      /\b(customers?|clients?|requirements?|pain points?|users?|validate|product)\b/i,
+  },
+  {
+    id: "research.customer_feedback",
+    department: "business_operations",
+    label: "Customer feedback analysis",
+    kinds: ["work"],
+    lead: "benjaire-inquiry-manager",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: true,
+    signals: /\b(feedback|reviews?|complaints?|satisfaction|churn)\b/i,
+  },
+  {
+    id: "engineering.feasibility",
+    department: "ai_engineering",
+    label: "Technical feasibility",
+    kinds: ["work"],
+    lead: "development-hub-lead",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: true,
+    signals:
+      /\b(develop\w*|build|prototype|technical|feasib\w*|automation|ai|engineer\w*|implement\w*)\b/i,
+  },
+  {
+    id: "engineering.architecture",
+    department: "ai_engineering",
+    label: "Solution architecture",
+    kinds: ["work"],
+    lead: "development-hub-lead",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: true,
+    signals:
+      /\b(develop\w*|build|prototype|architect\w*|design|implement\w*)\b/i,
+  },
+  // Writes code to an isolated branch (never main, never a merge): an outside change, so level 3.
+  {
+    id: "engineering.prototype",
+    department: "ai_engineering",
+    label: "Prototype development",
+    kinds: ["work"],
+    lead: "development-hub-lead",
+    level: 3,
+    tools: [
+      "memory.retrieve",
+      "memory.write_working",
+      "model.advanced",
+      "handoff.report",
+    ],
+    evidence: true,
+    signals: /\b(develop\w*|build|prototype|implement\w*|mvp)\b/i,
+  },
+  {
+    id: "review.code_quality",
+    department: "command_center",
+    label: "Implementation and code quality review",
+    kinds: ["review"],
+    lead: "atlas-release-manager",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals: /\b(develop\w*|build|prototype|code|implement\w*|release)\b/i,
+  },
+  {
+    id: "review.release_readiness",
+    department: "command_center",
+    label: "Release readiness",
+    kinds: ["review"],
+    lead: "atlas-release-manager",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals: /\b(release|launch|ship|deploy\w*|prepare)\b/i,
+  },
+  {
+    id: "review.reliability",
+    department: "command_center",
+    label: "Workflow reliability review",
+    kinds: ["review"],
+    lead: "atlas-health-monitor",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals: /\b(reliab\w*|workflow|automation|health|uptime|incident)\b/i,
+  },
+  {
+    id: "monitor.health",
+    department: "command_center",
+    label: "System health check",
+    kinds: ["work"],
+    lead: "atlas-health-monitor",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals: /\b(health|monitor\w*|outage|incident)\b/i,
+  },
+  {
+    id: "review.security",
+    department: "security_infrastructure",
+    label: "Security architecture review",
+    kinds: ["review"],
+    lead: "soc-detection-lead",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals:
+      /\b(secur\w*|develop\w*|build|prototype|automation|launch|customer data|access)\b/i,
+  },
+  {
+    id: "review.access",
+    department: "security_infrastructure",
+    label: "Access and permissions review",
+    kinds: ["review"],
+    lead: "soc-detection-lead",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals: /\b(access|permissions?|credentials?|compliance)\b/i,
+  },
+  {
+    id: "commercial.pricing",
+    department: "product_growth",
+    label: "Pricing recommendation",
+    kinds: ["work"],
+    lead: "commerce-operations-manager",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: true,
+    signals: /\b(pric\w*|commercial\w*|monetiz\w*|revenue|sell|launch)\b/i,
+  },
+  {
+    id: "commercial.strategy",
+    department: "product_growth",
+    label: "Commercialization strategy",
+    kinds: ["work"],
+    lead: "commerce-operations-manager",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: true,
+    signals: /\b(commercial\w*|go[- ]to[- ]market|growth|launch|sales)\b/i,
+  },
+  // Drafts only. Publishing them is a sensitive action (governance.ts) and never a work kind.
+  {
+    id: "commercial.launch_materials",
+    department: "product_growth",
+    label: "Launch materials (drafts)",
+    kinds: ["work"],
+    lead: "commerce-operations-manager",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: false,
+    signals: /\b(launch|marketing|materials?|campaign|prepare)\b/i,
+  },
+  {
+    id: "commercial.metrics",
+    department: "product_growth",
+    label: "Sales performance metrics",
+    kinds: ["work"],
+    lead: "commerce-operations-manager",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: false,
+    signals: /\b(metrics?|kpis?|sales|revenue|growth)\b/i,
+  },
+];
+
+export const workKind = (id: string) => WORK_KINDS.find((w) => w.id === id);
+
+/** The department contract checks the tests run: every lead, work kind and tool must be real. */
+export function contractProblems(
+  rosterIds: ReadonlySet<string>,
+  rosterProjects: ReadonlyMap<string, string>,
+): string[] {
+  const out: string[] = [];
+  for (const d of DEPARTMENTS) {
+    for (const l of d.leads) {
+      if (!rosterIds.has(l.agentId))
+        out.push(`${d.name}: lead ${l.agentId} isn't in the Agent Registry.`);
+      else if (rosterProjects.get(l.agentId) !== d.projectId)
+        out.push(
+          `${d.name}: lead ${l.agentId} works in ${rosterProjects.get(l.agentId)}, not ${d.projectId}.`,
+        );
+    }
+    for (const w of d.work)
+      if (workKind(w)?.department !== d.id)
+        out.push(`${d.name}: work ${w} isn't defined for this department.`);
+  }
+  for (const w of WORK_KINDS) {
+    if (!department(w.department)?.leads.some((l) => l.agentId === w.lead))
+      out.push(`${w.id}: ${w.lead} doesn't lead ${w.department}.`);
+    for (const t of w.tools)
+      if (!capability(t))
+        out.push(`${w.id}: tool ${t} isn't an Atlas capability.`);
+  }
+  return out;
+}
+
+/** Who may be assigned work in a department: its leads, plus agents that work in its building. */
+export function mayWorkIn(
+  dep: DepartmentContract,
+  agentId: string,
+  rosterProjects: ReadonlyMap<string, string>,
+): boolean {
+  return (
+    dep.leads.some((l) => l.agentId === agentId) ||
+    rosterProjects.get(agentId) === dep.projectId
+  );
+}
+
+export const OWNER = EXECUTIVE_OWNER;
