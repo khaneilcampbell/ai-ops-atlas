@@ -1,1 +1,1 @@
-- 2026-11-29 · Command Center: new Benjaire Product Discovery mission. It shows a draft product brief from the public Benjaire site, its sources, and an approval checkpoint where you approve or reject it. The n8n workflow is prepared but not imported or run yet (#PR)
+- 2026-11-29 · Command Center: new Benjaire Product Discovery mission. It shows a draft product brief from the public Benjaire site, its sources, and an approval checkpoint where you approve or reject it. The n8n workflow is prepared but not imported or run yet (#545)
