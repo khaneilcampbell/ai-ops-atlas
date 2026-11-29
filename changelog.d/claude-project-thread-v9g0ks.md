@@ -58,3 +58,4 @@
 - 2026-11-29 · Business Operations Center and AI Engineering Center interiors are furnished like premium offices: oak floors, desk pods, glass meeting rooms, sofa lounges, coffee bars, phone booths, bookshelves, bronze planters and warm pendants, modelled in Blender and shared with the map's Inside view; agents keep their desks (#534)
 - 2026-11-29 · Community Pavilion & Café moved, unchanged (pavilion, terrace, 20 seats, doors and free-time routes), to the open lawn block west of the Team Residence Towers; its old square below the Automation Plaza is an open paved square again (#534)
 - 2026-11-29 · Team Residence Towers moved to the open block on the old Benjaire HQ lot (their waterfront parcel stays a vacant lot) and lowered to 21 storeys, about Business Operations Center's height (#534)
+- 2026-11-29 · Business Operations Center shows its grouped finance towers' spend caps once instead of three times, and Atlas Library's panel shows its document inventory (#534)
