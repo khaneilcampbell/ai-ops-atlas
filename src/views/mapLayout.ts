@@ -705,6 +705,16 @@ export function fitNeighborhoods(neighborhoods: Neighborhood[], districts: reado
   }
 }
 
+/**
+ * Where a group's name sits on the map: behind the back-most district whose building is still drawn (Nov 29: a project
+ * whose tower left the map, such as Benjaire's own tower now inside Business Operations Center, no longer pulls the
+ * label onto its empty lot). Falls back to the group's own anchor when none of its towers is drawn.
+ */
+export function groupLabelAnchor(n: Pick<Neighborhood, "key" | "ox" | "oy" | "w" | "anchor">, districts: readonly Pick<District, "group" | "ox" | "oy" | "size" | "project">[], drawn: ReadonlySet<string>) {
+  const own = districts.filter((d) => d.group === n.key && drawn.has(d.project.id)).sort((a, b) => a.oy - b.oy || a.ox - b.ox);
+  return own.length ? { x: own[0].ox + own[0].size / 2, y: own[0].oy } : (n.anchor ?? { x: n.ox + n.w / 2, y: n.oy });
+}
+
 /** Rough width of label text; good enough to keep pills from touching. */
 export function textWidth(text: string, fontSize: number, serif = false) {
   return text.length * fontSize * (serif ? 0.5 : 0.55);

@@ -52,11 +52,13 @@ export function CircaTowers({plan:a,g,m,night,pick,moving,ghost}:{plan?:Financia
    finish:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.45,emissive:'#ffe6c2',emissiveIntensity:0}),
    lobby:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.6,emissive:'#ffd9a0',emissiveIntensity:.15}),
    water:new THREE.MeshStandardMaterial({color:'#46c3cf',roughness:.25,emissive:'#1a7f8c',emissiveIntensity:.05}),
-   led:new THREE.MeshStandardMaterial({color:'#000000',emissive:'#ffffff',emissiveMap:texture,emissiveIntensity:.85,roughness:.5,side:THREE.DoubleSide})};
+   led:new THREE.MeshStandardMaterial({color:'#000000',emissive:'#ffffff',emissiveMap:texture,emissiveIntensity:.85,roughness:.5,side:THREE.FrontSide}),
+   // Nov 29: the band's inner face is plain ivory, so its lettering never reads backwards from inside the plaza.
+   ledBack:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.6,side:THREE.BackSide})};
  },[]);
   // Cream stone with soft sky-blue glass, Khaneil's pick for the Ellipse Residences (2026-11-17).
  useEffect(()=>{res.glass.color.set(night?'#2c4868':A.glass);res.glass.emissive.set(night?'#5d82b3':'#000000');res.glass.emissiveIntensity=night?.35:0;res.floors.emissiveIntensity=night?.55:0;res.entry.opacity=night?.1:.14;res.lobby.emissiveIntensity=night?1.2:.45;res.finish.emissiveIntensity=night?.3:.06;res.storefront.emissiveIntensity=night?.7:0;res.water.emissiveIntensity=night?.5:.05;res.led.emissiveIntensity=night?1.15:.85;},[night,res]);
- useEffect(()=>()=>{res.ellipse.dispose();res.half.dispose();res.texture.dispose();res.screen.dispose();res.glass.dispose();res.storefront.dispose();res.water.dispose();res.entry.dispose();res.lobby.dispose();res.finish.dispose();res.floors.dispose();res.led.dispose();},[res]);
+ useEffect(()=>()=>{res.ellipse.dispose();res.half.dispose();res.texture.dispose();res.screen.dispose();res.glass.dispose();res.storefront.dispose();res.water.dispose();res.entry.dispose();res.lobby.dispose();res.finish.dispose();res.ledBack.dispose();res.floors.dispose();res.led.dispose();},[res]);
  // The screen scrolls only on frames the pacer already draws, and holds still for reduced motion.
  useFrame((_,delta)=>{if(moving&&b)res.texture.offset.x=(res.texture.offset.x+Math.min(delta,.1)*.025)%1;});
 
@@ -104,6 +106,7 @@ export function CircaTowers({plan:a,g,m,night,pick,moving,ghost}:{plan?:Financia
   <Instanced items={parts.lobbyGlow} geometry={g.box} material={res.lobby} shadow={false} pick={keyed(parts.lobbyGlow.length)}/>
   <Instanced items={parts.entryGlass} geometry={g.box} material={res.entry} shadow={false} pick={keyed(parts.entryGlass.length)}/>
   <Instanced items={parts.entryDrums} geometry={res.ellipse} material={res.entry} shadow={false} pick={keyed(parts.entryDrums.length)}/>
+  <mesh geometry={res.screen} material={res.ledBack} position={parts.origin} scale={[CITY_SCALE.financial.footprint,1,CITY_SCALE.financial.footprint]} raycast={()=>null}/>
   <mesh geometry={res.screen} material={res.led} position={parts.origin} scale={[CITY_SCALE.financial.footprint,1,CITY_SCALE.financial.footprint]} onPointerOver={e=>{e.stopPropagation();picked.over(KEY,e)}} onPointerOut={picked.out} onClick={e=>{e.stopPropagation();picked.click(KEY,e)}}/>
  </group>;
 }

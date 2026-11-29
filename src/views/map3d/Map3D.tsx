@@ -69,7 +69,7 @@ import { fogRange } from "./fogRange";
 import { depthRange, shadowBox } from "./viewFit";
 import { MapRenderer, Sky, Traffic, Vehicles, type LightMode } from "./living";
 import { statusLabel } from "../../components/bits";
-import { OPERATIONS_DISTRICTS, placeLabels, type Layout } from "../mapLayout";
+import { OPERATIONS_DISTRICTS, groupLabelAnchor, placeLabels, type Layout } from "../mapLayout";
 import { measure, SANS, wrap } from "../mapText";
 import type { ConnectionStatus } from "../../lib/connections";
 import type { ConnectionType } from "../../catalog/types";
@@ -510,9 +510,10 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
     // grouping (see groupLabels). Districts are a fixed set and outrank project names; tag and status
     // groups give way to the project plaques.
     const hoods = new Map(layout.neighborhoods.map((n) => [n.key, n]));
+    const drawnTowers = new Set(scene.towers.map((t) => t.projectId));
     for (const g of groupLabels(props.displayNeighborhoods ?? layout.neighborhoods)) {
       const n = hoods.get(g.key)!;
-      const at = n.anchor ?? { x: n.ox + n.w / 2, y: n.oy };
+      const at = groupLabelAnchor(n, layout.districts, drawnTowers);
       out.push({ id: `nb:${g.key}`, key: g.key, pos: new THREE.Vector3(at.x, 0.2, at.y - 1.2), w: measure(g.text, 11.5, SANS, 500) + 34, h: 20, priority: g.district ? 1.5 : 4, className: "m3-pill hood district", node: g.text, title: g.title });
     }
     // Every other building and place uses the same nameplate (see plaques.tsx): one size, one
