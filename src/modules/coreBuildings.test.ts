@@ -6,17 +6,24 @@ import type { ManifestIssue } from "../catalog/types";
 import { financialKey } from "../views/map3d/financialPlan";
 
 // Khaneil, 2026-11-24: eight core buildings hold the modules. The other buildings stay on the map
-// but house no module for now (workspace.yaml `merged`); nothing is deleted.
-const CORE = ["project:ai-ops-atlas", "project:intelligence-hub", "service:atlas-station", "project:github-profile", "project:portfolio-site", "service:business-operations-hq", "service:benjaire-marketing", "project:soc-lab"];
+// but house no module for now (workspace.yaml `merged`); nothing is deleted. Khaneil, 2026-11-29 (module
+// layout): four empty buildings host modules again: Product Marketplace, Vendor & Supplier Hub, Atlas Library
+// (the Galleria) and the Atlas Airport Control Tower.
+const CORE = ["project:ai-ops-atlas", "project:intelligence-hub", "service:atlas-station", "project:github-profile", "project:portfolio-site", "service:business-operations-hq", "service:benjaire-marketing", "project:soc-lab", "service:atlas-marketplace", "service:supplier-hub", "service:atlas-galleria", "service:airport-building:tower"];
 
 describe("eight core buildings", () => {
   it("groups every other building with a core building or Atlas Commons, and never a core building itself", () => {
     for (const h of new Set(Object.values(WORKSPACE.merged ?? {}))) expect([...CORE, "service:atlas-commons"]).toContain(h);
     for (const k of [...CORE, "service:atlas-commons", "service:logistics-airport", financialKey("circa")]) expect(hostOf(k), k).toBeUndefined();
-    expect(housedIn("service:business-operations-hq")).toEqual(expect.arrayContaining(["project:benjaire-site", financialKey("banks"), financialKey("insurance"), financialKey("budget"), financialKey("records"), "service:atlas-galleria", "service:supplier-hub"]));
-    expect(housedIn("project:github-profile")).toEqual([financialKey("financial-planning"), "service:airport-building:cargo"]);
-    expect(housedIn("service:benjaire-marketing")).toEqual(["service:atlas-marketplace", "project:commerce-pipeline"]);
-    expect(housedIn("project:soc-lab")).toEqual(["service:bmw-dealership", "service:airport-building:operations"]);
+    expect(housedIn("service:business-operations-hq")).toEqual(expect.arrayContaining(["project:benjaire-site", financialKey("banks"), financialKey("insurance"), financialKey("budget"), financialKey("records")]));
+    expect(housedIn("service:business-operations-hq")).not.toContain(financialKey("residence"));
+    expect(housedIn("project:github-profile")).toEqual(["service:airport-building:cargo"]);
+    expect(housedIn("service:atlas-galleria")).toEqual([financialKey("financial-planning")]);
+    expect(housedIn("project:ai-ops-atlas")).toEqual([financialKey("residence")]);
+    expect(housedIn("service:airport-building:tower")).toEqual(["service:airport-building:operations"]);
+    expect(housedIn("service:atlas-marketplace")).toEqual(["project:commerce-pipeline"]);
+    expect(housedIn("service:benjaire-marketing")).toEqual([]);
+    expect(housedIn("project:soc-lab")).toEqual(["service:bmw-dealership"]);
     expect(onMapKey("project:benjaire-site")).toBe("service:business-operations-hq");
   });
 
@@ -24,9 +31,12 @@ describe("eight core buildings", () => {
     expect(buildingForSelection({ kind: "project", id: "commerce-pipeline" }, catalog)).toBeUndefined();
     expect(buildingForSelection({ kind: "project", id: "benjaire-site" }, catalog)).toBeUndefined();
     expect(landmarkModuleStatus("financial:banks")).toBeUndefined();
-    // Khaneil, 2026-11-24: Business Operations HQ has its own building; the Galleria that held it houses no module now.
+    // Khaneil, 2026-11-24: Business Operations HQ has its own building. 2026-11-29: the Galleria that held it is the Atlas Library.
     expect(buildingForSelection({ kind: "service", id: "business-operations-hq" }, catalog)?.moduleType).toBe("business-operations-hq");
-    expect(buildingForSelection({ kind: "service", id: "atlas-galleria" }, catalog)).toBeUndefined();
+    expect(buildingForSelection({ kind: "service", id: "atlas-galleria" }, catalog)?.moduleType).toBe("knowledge-repository");
+    expect(buildingForSelection({ kind: "service", id: "supplier-hub" }, catalog)?.moduleType).toBe("integration-exchange");
+    expect(buildingForSelection({ kind: "service", id: "atlas-marketplace" }, catalog)?.moduleType).toBe("commerce-product-marketplace");
+    expect(buildingForSelection({ kind: "service", id: "airport-building:tower" }, catalog)?.moduleType).toBe("observability-center");
     expect(buildingForSelection({ kind: "service", id: "benjaire-marketing" }, catalog)?.moduleType).toBe("growth-marketing-studio");
   });
 

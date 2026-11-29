@@ -533,7 +533,7 @@ export function MapView({active=true}:{active?:boolean}) {
   const map3d = useRef<Map3DApi>(null);
   const [controlsHelp, setControlsHelp] = useState(false);
   const phone = useMedia(PHONE_QUERY);
-  // The Output Library drawer (views/library/OutputLibrary.tsx), opened here or from the Knowledge & Research Center.
+  // The Output Library drawer (views/library/OutputLibrary.tsx), opened here or from the Atlas Library.
   const libraryOpen = useLibraryOpen();
   useEffect(() => {
     if (!active && libraryOpen) closeLibrary();

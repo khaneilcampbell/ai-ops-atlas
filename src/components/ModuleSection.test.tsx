@@ -31,8 +31,8 @@ it("reports health as not verified when CI has not loaded, and names the source"
 });
 
 it("shows the publishing pipeline in the Product Marketplace, with stages switched off on purpose as not running", () => {
-  const html = grouped({ kind: "service", id: "atlas-marketplace" });
-  expect(render({ kind: "service", id: "atlas-marketplace" })).toBe("");
+  // Khaneil, 2026-11-29: the Product Marketplace hosts its own module again, not grouped with the Studio.
+  const html = render({ kind: "service", id: "atlas-marketplace" });
   expect(html).toContain("Commerce &amp; Product Marketplace");
   expect(html).toContain("Products and releases, the pipelines that publish them");
   expect(html).toContain('aria-label="Publishing pipeline"');
