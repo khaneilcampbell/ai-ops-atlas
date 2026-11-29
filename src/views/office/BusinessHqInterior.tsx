@@ -20,7 +20,7 @@ import {ElevatorLanding,MovingLift,type LiftFinish} from "./BuildingCirculation"
 import "../../styles/skyline.css";
 
 /** Every box of a level in one instanced mesh, coloured per piece (the Agency and Stadium interiors' pattern). */
-function Boxes({items,glass=false}:{items:Item[];glass?:boolean}){
+function Boxes({items,glass=false,glow}:{items:Item[];glass?:boolean;glow?:number}){
  const ref=useRef<THREE.InstancedMesh>(null);
  useLayoutEffect(()=>{
   const mesh=ref.current;if(!mesh)return;const o=new THREE.Object3D(),c=new THREE.Color();
@@ -29,7 +29,7 @@ function Boxes({items,glass=false}:{items:Item[];glass?:boolean}){
  },[items]);
  if(!items.length)return null;
  return <instancedMesh ref={ref} args={[undefined,undefined,items.length]} castShadow={!glass} receiveShadow={!glass}>
-  <boxGeometry/>{glass?<meshStandardMaterial transparent opacity={.24} depthWrite={false} roughness={.08} metalness={.1}/>:<meshStandardMaterial roughness={.62}/>}
+  <boxGeometry/>{glow!==undefined?<meshStandardMaterial roughness={.5} emissive="#ffd9a0" emissiveIntensity={glow}/>:glass?<meshStandardMaterial transparent opacity={.24} depthWrite={false} roughness={.08} metalness={.1}/>:<meshStandardMaterial roughness={.62}/>}
  </instancedMesh>;
 }
 /** Trees and shrubs as instanced spheres. */
@@ -92,7 +92,7 @@ export default function BusinessHqInterior({light}:{light:LightMode}){
     anchorAt={s=>{const p=planBusinessHq(s);return p&&{x:p.x,z:p.z};}} scaleOverride={()=>K}/>
    {shown.map(l=><group key={l.level} position={[0,all?l.level*LEVEL:0,0]}>
     <pointLight position={[0,2.9,0]} color="#ffe2a4" intensity={isNight?36:6} distance={22} decay={2}/>
-    <Boxes items={l.solid}/><Boxes items={l.glass} glass/><Plants plants={l.plants}/>
+    <Boxes items={l.solid}/><Boxes items={l.glass} glass/><Boxes items={l.lights} glow={isNight?1.4:.45}/><Plants plants={l.plants}/>
     {/* The lift: a landing with doors, call button and floor sign on every level (doors open as the car arrives). */}
     {l.level<=4&&<group position={[LIFT.x,0,LIFT.z]}><ElevatorLanding level={l.level} reduced={reduced} labels={!all} lobbyWalk={false} visitor={false} finish={HQ_LIFT} top={4} name={l.level===0?"G · Lobby":`Floor ${l.level}`}/></group>}
     <FloorLabel level={l.level} width={SHAPE.rear[1]*2*K} depth={(SHAPE.rear[3]-SHAPE.wings[0][2])*K} name={l.level===0?"Lobby":l.level===5?"Roof":l.level===3?TIER_NAMES.lower:l.level===4?TIER_NAMES.upper:`Floor ${l.level}`}/>
