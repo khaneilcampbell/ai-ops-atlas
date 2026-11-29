@@ -167,8 +167,8 @@ is paused in the catalog.
 
 Khaneil's decision (2026-11-29): the three that already run (System Health Check, Security
 Sheet, Product Lab hand-off) are now `active`/published in the catalog in this pull request. The
-four Executive and Engineering workflows stay paused in the catalog; whether to unpublish them in
-n8n is still open.
+four Executive and Engineering workflows stay published in n8n and paused in the catalog, so the
+Executive engine still refuses work (Khaneil: "leave them").
 
 ## Manual steps for Khaneil
 
