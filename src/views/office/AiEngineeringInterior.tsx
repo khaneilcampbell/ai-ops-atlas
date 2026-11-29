@@ -1,4 +1,5 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
+import {Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
+import {KitPieces,type PlacedPiece} from "./KitPieces";
 import {Canvas,useThree} from "@react-three/fiber";
 import {Html,OrbitControls} from "@react-three/drei";
 import type {OrbitControls as OrbitControlsImpl} from "three-stdlib";
@@ -66,6 +67,8 @@ export default function AiEngineeringInterior({light,officeId=AIENG_OFFICE_ID}:{
  // Secure Compute Lab's operations bench, then any free desk.
  const seated=useMemo(()=>(b.id==="anchor"?seatAiEngAgents(catalog.agents,levels):[]).map(s=>({...s,color:["#806c9e","#496e84","#b58b49","#5a8067","#8a5a4a"][s.i%5],ai:isAiAgent(s.agent)})),[catalog.agents,levels,b.id]);
  const shown=all?levels:[levels[floor]];
+ // Nov 29: the Blender furniture of every shown floor, one instanced mesh per piece kind.
+ const pieces=useMemo<PlacedPiece[]>(()=>(all?levels:[levels[floor]]).flatMap(l=>l.pieces.map(q=>({...q,p:[q.p[0],q.p[1]+(all?l.level*LEVEL:0),q.p[2]] as [number,number,number]}))),[levels,floor,all]);
  const title=all?"All floors · Open cutaway":`${levels[floor].name} · ${levels[floor].floors}`;
  return <section className={`skyline-interior ${isNight?"night":"day"}`} aria-label={`${name} interior`}>
   <Canvas style={{position:"absolute",inset:0,zIndex:0}} frameloop={visible?"demand":"never"} dpr={[1,power.maxDpr]} shadows="percentage" camera={{position:EYES.all,fov:40}}>
@@ -77,6 +80,7 @@ export default function AiEngineeringInterior({light,officeId=AIENG_OFFICE_ID}:{
    <Camera all={all}/>
    <CityOutside allFloors={all} building={name} span={26} clearSpan={34} elevation={all?0:floor*LEVEL}
     anchorAt={s=>{const p=planAiEngineering(s),[cx,cz]=campusCentre(b.id);return p&&{x:p.x+cx,z:p.z+cz};}} scaleOverride={()=>K}/>
+   <Suspense fallback={null}><KitPieces pieces={pieces} glow={isNight?.06:0}/></Suspense>
    {shown.map(l=><group key={l.level} position={[0,all?l.level*LEVEL:0,0]}>
     <pointLight position={[0,2.9,0]} color="#ffe2a4" intensity={isNight?30:5} distance={20} decay={2}/>
     <Boxes items={l.solid}/><Boxes items={l.glass} glass/><Boxes items={l.lights} glow night={isNight}/><Plants plants={l.plants}/>

@@ -3,6 +3,7 @@ import {cutDoor} from "./reachability";
 import {AIENG_KEY} from "../map3d/aiEngineeringPlan";
 import {landmarkWorkplace} from "../../catalog/workplaces";
 import type {Agent} from "../../catalog/types";
+import * as Kit from "./officeKit";
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 
 /**
@@ -20,7 +21,7 @@ export type Item={p:[number,number,number];s:[number,number,number];c:string;r?:
 export type Label={name:string;sub:string;p:[number,number,number];goto?:string;gotoFloor?:number};
 /** A desk's chair an agent can sit at: interior x, z, the level and the room. */
 export type Seat={x:number;z:number;level:number;room:string};
-export interface AiEngLevel{level:number;name:string;floors:string;kind:CampusLevel['kind'];seats:Seat[];solid:Item[];glass:Item[];lights:Item[];plants:{x:number;z:number;y:number;r:number;c:string}[];labels:Label[];visitors:[number,number][]}
+export interface AiEngLevel{level:number;name:string;floors:string;kind:CampusLevel['kind'];seats:Seat[];solid:Item[];glass:Item[];lights:Item[];pieces:Kit.KitPiece[];plants:{x:number;z:number;y:number;r:number;c:string}[];labels:Label[];visitors:[number,number][]}
 type R=readonly [number,number,number,number];
 const C=AIENG.colors,O={oak:"#b98a5a",dark:"#2c3330",screen:"#1d3b46",chair:"#6b7b74",rug:"#3f6e5a",rack:"#26302e",mission:"#163b4a"};
 
@@ -34,7 +35,9 @@ export function campusLevel(id:CampusId,level:number,origin:[number,number]=camp
  const ix=(x:number)=>(x-cx)*K,iz=(z:number)=>(z-cz)*K;
  const over=([x0,x1,z0,z1]:R,y0:number,y1:number,c:string,inset=0):Item=>({p:[ix((x0+x1)/2),(y0+y1)/2,iz((z0+z1)/2)],s:[(x1-x0)*K-2*inset,y1-y0,(z1-z0)*K-2*inset],c});
  const at=(x:number,y:number,z:number,w:number,h:number,d:number,c:string):Item=>({p:[x,y,z],s:[w,h,d],c});
- const out:AiEngLevel={level,name:L.name,floors:L.floors,kind:L.kind,seats:[],solid:[],glass:[],lights:[],plants:[],labels:[],visitors:[]};
+ const out:AiEngLevel={level,name:L.name,floors:L.floors,kind:L.kind,seats:[],solid:[],glass:[],lights:[],pieces:[],plants:[],labels:[],visitors:[]};
+ // Nov 29 (Khaneil: "enhance interior building"): the Atlas office kit shared with Business Operations Center (officeKit.ts).
+ const kit=():Kit.KitOut=>({solid:out.solid,glass:out.glass,lights:out.lights,plants:out.plants,seats:out.seats,pieces:out.pieces});
  // Glass walls round an outline: mullions, a champagne fin every other bay (Nov 29, as outside), openings [from, to] per face (map units).
  const shell=([x0,x1,z0,z1]:R,open:{e?:[number,number][];s?:[number,number][]}={},h=WALL)=>{
   const run=(along:"x"|"z",fixed:number,a0:number,a1:number,gaps:[number,number][]=[])=>{const cuts=[a0,...gaps.flat(),a1];
@@ -45,8 +48,10 @@ export function campusLevel(id:CampusId,level:number,origin:[number,number]=camp
   run("x",z0,x0,x1);run("x",z1,x0,x1,open.s);run("z",x0,z0,z1);run("z",x1,z0,z1,open.e);
   for(const q of [[x0,x1,z0-.02,z0+.02],[x0,x1,z1-.02,z1+.02],[x0-.02,x0+.02,z0,z1],[x1-.02,x1+.02,z0,z1]] as R[])out.solid.push(over(q,h-.12,h,C.slab));
  };
- const desks=([x0,x1,z0,z1]:R,rows=2,step=.75,room:string=L.name)=>{
-  for(let i=0;i<rows;i++){const z=z0+(z1-z0)*(i+1)/(rows+1);for(let x=x0+.5;x<x1-.4;x+=step){if(AIENG_CIRCULATION.lifts.some(L=>Math.abs(L.at[0]-x)<.75&&Math.abs(L.at[1]-z)<.6))continue;out.solid.push(at(ix(x),.75,iz(z),1.2,.06,.7,O.oak),at(ix(x),.37,iz(z),.08,.74,.6,O.dark),at(ix(x),1.1,iz(z)-.2,.6,.38,.04,O.screen),at(ix(x),.45,iz(z)+.55,.45,.9,.45,O.chair));out.seats.push({x:ix(x),z:iz(z)+.55,level,room});}}};
+ const desks=([x0,x1,z0,z1]:R,rows=2,_step=.75,room:string=L.name)=>{
+  // Furnished zones (desk pods on oak, an amenity at the west end), clear of the lifts' spots.
+  const lifts=AIENG_CIRCULATION.lifts.map(q=>[ix(q.at[0]),iz(q.at[1])]),pick=[...room].reduce((n,ch)=>n+ch.charCodeAt(0),0)+level*3+Math.round(x0*5);
+  Kit.officeZone(kit(),ix(x0),ix(x1),iz(z0),iz(z1),level,room,pick,WALL,rows,(x,z)=>lifts.some(([lx,lz])=>Math.abs(lx-x)<1.6*K/2+.9&&Math.abs(lz-z)<1.4));};
  const [x0,x1,z0,z1]=r,mx=(x0+x1)/2,mz=(z0+z1)/2;
  out.solid.push(over(r,-.3,0,C.slab),over(r,0,.02,L.kind==='lobby'||L.kind==='tunnel'?C.stone:"#e9e1cf",.05));
  if(L.kind==='tunnel'){
@@ -76,9 +81,9 @@ export function campusLevel(id:CampusId,level:number,origin:[number,number]=camp
   const ax=(a.x0+a.x1)/2;
   if(id==='anchor'){const cz=iz(z1-a.depth/2);out.solid.push(at(ix(ax),.15,cz,1.4,.3,1.4,C.stone));out.lights.push(at(ix(ax),WALL/2,cz,.12,WALL-.4,.12,C.glow));
    for(let i=0;i<36;i++){const t=i/36,ang=t*Math.PI*5,rr=(.1+.2*Math.sin(Math.PI*t))*K;out.lights.push({p:[ix(ax)+Math.cos(ang)*rr,.4+t*(WALL-.8),cz+Math.sin(ang)*rr],s:[.36,.09,.14],r:-ang,c:C.swirl});}}
-  out.solid.push(at(ix(x0+.9),.55,iz(z1-1.2),1.4*K,1.1,.8,O.oak),at(ix(x0+.9),1.12,iz(z1-1.2),1.6*K,.08,.9,C.fin));
+  out.pieces.push({k:"reception_desk",p:[ix(x0+.9),0,iz(z1-1.2)],r:Math.PI});                 // the kit's ivory-and-bronze reception
   for(let x=x0+.8;x<x1-.5;x+=1.4)out.solid.push(at(ix(x),1.6,iz(z0+.15),1.8,1.1,.1,O.screen),at(ix(x),.5,iz(z0+.45),1.2,1.0,.6,C.stone));
-  out.solid.push(at(ix(x1-1.0),.25,iz(mz),2.4,.5,1.4,O.rug),at(ix(x1-1.0),.45,iz(mz)-.6,2.0,.5,.5,O.chair),at(ix(x1-1.0),.45,iz(mz)+.6,2.0,.5,.5,O.chair));
+  Kit.lounge(kit(),ix(x1-1.0),iz(mz),2.8,2.4);                                                    // lounge by the glass
   out.labels.push({name:id==='anchor'?"Public atrium":id==='annex'?"West wing entrance":"Front hall atrium",sub:id==='anchor'?"Double height, with the swirl light sculpture":"Warm-lit glazed entrance",p:[ix(ax),2.6,iz(z1-a.depth/2)]},
    {name:"Reception",sub:"Welcome desk",p:[ix(x0+.9),2.0,iz(z1-1.2)]},{name:"Demo gallery",sub:"Live demos of Atlas agents and tools",p:[ix(mx),2.4,iz(z0+.5)]},{name:"Lounge",sub:"Seats by the glass",p:[ix(x1-1.0),1.6,iz(mz)]});
   if(id==='hall')for(const [vx0,vx1] of HALL.vaults)out.lights.push(over([vx0+.1,vx1-.1,HALL.vaultZ[0]+.1,HALL.vaultZ[1]-.1],WALL-.1,WALL-.05,C.glow));
@@ -109,6 +114,7 @@ export function campusLevel(id:CampusId,level:number,origin:[number,number]=camp
   shell(r);
   out.solid.push(at(ix(mx),.75,iz(mz),(x1-x0-.8)*K,.08,(z1-z0-1)*K,O.oak),at(ix(mx),1.7,iz(z0+.15),(x1-x0-.6)*K,1.3,.08,O.screen));
   for(let x=x0+.5;x<x1-.4;x+=.6)for(const s of [-1,1])out.solid.push(at(ix(x),.45,iz(mz)+s*((z1-z0)/2-.35)*K,.5,.9,.5,O.chair));
+  {const o=kit();for(const t of [-.3,0,.3])Kit.pendant(o,ix(mx)+t*(x1-x0)*K,iz(mz),WALL,.7,.36);Kit.planter(o,ix(x0)+.6,iz(z0)+.6,0,.45,true);Kit.planter(o,ix(x1)-.6,iz(z1)-.6);}
   out.labels.push({name:"Executive project rooms",sub:"Boardroom and review rooms",p:[ix(mx),2.6,iz(mz)]});
  }else{
   // Roof garden: lawn, small trees, a bronze pergola over seating (the Hall's: its planted edge round the glass vaults).

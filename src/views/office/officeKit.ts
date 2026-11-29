@@ -111,7 +111,7 @@ export function shelves(out: KitOut, x0: number, x1: number, z: number, h = 2.1)
  * west end (a glass meeting room, a lounge, a café counter, or phone booths with a bookshelf wall, chosen by `pick`),
  * then desk pods on warm oak with planters between them. Desks keep their seats, so agents still sit at desks.
  */
-export function officeZone(out: KitOut, x0: number, x1: number, z0: number, z1: number, level: number, room: string, pick: number, wall: number, maxRows = 3) {
+export function officeZone(out: KitOut, x0: number, x1: number, z0: number, z1: number, level: number, room: string, pick: number, wall: number, maxRows = 3, skip?: (x: number, z: number) => boolean) {
   const w = x1 - x0, d = z1 - z0;
   let dx0 = x0;
   if (w >= 7.5 && d >= 2.6) {
@@ -126,7 +126,7 @@ export function officeZone(out: KitOut, x0: number, x1: number, z0: number, z1: 
   finish(out, dx0 + .1, x1 - .1, z0 + .1, z1 - .1, KIT.oakFloor);
   for (let j = 0; j < rows; j++) {
     const z = z0 + d * (j + .5) / rows;
-    for (let i = 0; i < cols; i++) deskPod(out, dx0 + .4 + (dw - .8) * (i + .5) / cols, z, level, room);
+    for (let i = 0; i < cols; i++) { const x = dx0 + .4 + (dw - .8) * (i + .5) / cols; if (!skip?.(x, z)) deskPod(out, x, z, level, room); }
   }
   if (dw > 3) planter(out, x1 - .5, z0 + .5, 0, .42, (level + Math.round(x1)) % 2 === 0);
 }
