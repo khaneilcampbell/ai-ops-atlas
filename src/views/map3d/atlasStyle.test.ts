@@ -22,4 +22,8 @@ describe("the shared Atlas style", () => {
       for (const m of mats) expect(src, `${f} ${m}`).toMatch(new RegExp(`${m}:(focusable\\()?new THREE\\.MeshStandardMaterial\\(\\{color:A\\.\\w+,`));
     }
   });
+  it("gives the Financial District's windows the green-gray by day and keeps their night colour", () => {
+    const src = readFileSync("src/views/map3d/FinancialDistrict.tsx", "utf8");
+    expect(src).toMatch(/materials\.window\.color\.set\(night\?'#e8d8a9':DAY_WINDOW\)/); expect(src).toMatch(/lobbyGlass=useMemo\(\(\)=>new THREE\.MeshStandardMaterial\(\{color:A\.glass,/);
+  });
 });

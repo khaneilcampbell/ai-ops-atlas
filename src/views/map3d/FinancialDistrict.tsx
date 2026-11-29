@@ -12,12 +12,15 @@ import {intersectionParts,type financialJunctions} from './junctions';
 import {TERRACE_H} from './scene';
 import {CircaTowers} from './CircaTowers';
 import {CITY_SCALE,scaleFootprint} from './cityScale';
+import {ATLAS_STYLE as A} from './atlasStyle';
+/** Nov 28 (shared Atlas style): the windows' day tone is Atlas's green-gray glass; their night colour and glow are unchanged (PR #170's revert). */
+const DAY_WINDOW='#7f988e';
 /** The station's ivory and bronze, shared by the arrival garden's pergolas. */
 const STATION_FINISH=BUSINESS_STATION.colors;
 /** Static instanced skyline; shared windows switch with Atlas day/night preferences. */
 export function FinancialDistrict({plan:a,junctions,g,m,pick,night,moving=false}:{plan?:FinancialPlan;junctions?:ReturnType<typeof financialJunctions>;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:PickHandlerSet;night:boolean;moving?:boolean}){
- const materials=useMemo(()=>{const css=getComputedStyle(document.documentElement);return {ivory:css.getPropertyValue('--sage-50').trim()||'#f7f7f0',green:css.getPropertyValue('--forest-700').trim()||'#294237',gold:css.getPropertyValue('--gold').trim()||'#c9a35a',water:new THREE.MeshStandardMaterial({color:'#6daeb6',roughness:.35,emissive:'#225d67',emissiveIntensity:0}),window:new THREE.MeshStandardMaterial({color:'#72a7b3',roughness:.36,emissive:'#ffe0a6',emissiveIntensity:0})}},[]);
- useEffect(()=>{materials.window.color.set(night?'#e8d8a9':'#72a7b3');materials.window.emissiveIntensity=night?.65:0;materials.water.emissiveIntensity=night?.2:0},[night,materials]);
+ const materials=useMemo(()=>{const css=getComputedStyle(document.documentElement);return {ivory:css.getPropertyValue('--sage-50').trim()||'#f7f7f0',green:css.getPropertyValue('--forest-700').trim()||'#294237',gold:css.getPropertyValue('--gold').trim()||'#c9a35a',water:new THREE.MeshStandardMaterial({color:'#6daeb6',roughness:.35,emissive:'#225d67',emissiveIntensity:0}),window:new THREE.MeshStandardMaterial({color:DAY_WINDOW,roughness:.36,emissive:'#ffe0a6',emissiveIntensity:0})}},[]);
+ useEffect(()=>{materials.window.color.set(night?'#e8d8a9':DAY_WINDOW);materials.window.emissiveIntensity=night?.65:0;materials.water.emissiveIntensity=night?.2:0},[night,materials]);
  useEffect(()=>()=>{materials.window.dispose();materials.water.dispose()},[materials]);
  const parts=useMemo(()=>{
  const solid:Inst[]=[],glass:Inst[]=[],clearGlass:Inst[]=[],tinted:Inst[]=[],tintedKeys:string[]=[],glow:Inst[]=[],clearKeys:string[]=[],bevelled:Inst[]=[],plants:Inst[]=[],lights:Inst[]=[],keys:string[]=[];if(!a)return {solid,glass,clearGlass,tinted,tintedKeys,glow,clearKeys,bevelled,plants,lights,keys};
@@ -113,7 +116,7 @@ export function FinancialDistrict({plan:a,junctions,g,m,pick,night,moving=false}
  const interiorGlow=useMemo(()=>new THREE.MeshStandardMaterial({color:'#eee4cb',emissive:'#ffe0a0',emissiveIntensity:0,roughness:.7}),[]);
  useEffect(()=>{interiorGlow.emissiveIntensity=night?.8:.02;},[night,interiorGlow]);
  useEffect(()=>()=>{curtain.dispose();interiorGlow.dispose();},[curtain,interiorGlow]);
- const lobbyGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:'#c8e2e7',transparent:true,opacity:.28,depthWrite:false,roughness:.18}),[]);
+ const lobbyGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:A.glass,transparent:true,opacity:.28,depthWrite:false,roughness:.18}),[]);
  useEffect(()=>()=>lobbyGlass.dispose(),[lobbyGlass]);
  const foyer=useMemo(()=>{const items:Inst[]=[],keys:string[]=[];if(a)for(const b of a.buildings.filter(b=>financialBrand(b.id)&&financialBrand(b.id)?.architecture!=='twin')){const key=financialKey(b.id),x=a.x+b.x,z=a.z+b.z,size=financialDimensions(b.id);for(const side of [-1,1]){items.push({p:[x+side*.98*CITY_SCALE.financial.footprint,TERRACE_H+.2,z+size.depth/2+.025],s:[.72*CITY_SCALE.financial.footprint,.85,.025]},{p:[x+side*(size.width/2+.025),TERRACE_H+.2,z],s:[.025,.85,size.depth-.1]});keys.push(key,key);}}return {items,keys}},[a]);
  const parkParts=useMemo(()=>{
