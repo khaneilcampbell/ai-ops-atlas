@@ -235,3 +235,10 @@ describe("runs, idempotency and the selection gate", () => {
     expect(E.canTailor(closed, rec.shortlist[0].jobId).reason).toMatch(/closed/);
   });
 });
+
+describe("html entities", () => {
+  it("decodes each entity once, so &amp;lt; stays the text &lt;", () => {
+    const j = E.parseJobPage({ url: "https://jobs.example/careers/1", statusCode: 200, checkedAt: "2026-11-29T15:00:00Z", body: "<html><title>A &amp;lt;b&amp;gt; &#38;amp; &#x27;x&#39; &bogus;</title><body></body></html>" });
+    expect(j.pageTitle).toBe("A &lt;b&gt; &amp; 'x' &bogus;");
+  });
+});
