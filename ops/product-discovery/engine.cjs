@@ -195,14 +195,15 @@ function planPages(site, robots, sitemap) {
 
 /** Emails and phone numbers never leave the page: the brief has no personal data. */
 const redact = (s) => String(s).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email removed]').replace(/(\+?\d[\d\s().-]{7,}\d)/g, (m) => (m.replace(/\D/g, '').length >= 9 ? '[phone removed]' : m));
-const clean = (s) => redact(decode(String(s).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim());
+// Plain text only: decoded entities can't bring markup back, because every < and > left after decoding goes.
+const clean = (s) => redact(decode(String(s).replace(/<[^>]+>/g, ' ')).replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim());
 
 /** Title, headings, links, products and short excerpts from one page's HTML. */
 function extractPage(url, res, retrievedAt) {
   if (!res || res.statusCode !== 200 || typeof res.body !== 'string') return { url, ok: false, retrievedAt, error: res && res.statusCode ? 'HTTP ' + res.statusCode : 'No answer' };
   const html = res.body.slice(0, LIMITS.maxHtmlChars);
   const products = [];
-  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script[^>]*>/gi)) {
     try {
       const j = JSON.parse(m[1]);
       for (const item of [].concat(j['@graph'] || j)) {
@@ -212,7 +213,7 @@ function extractPage(url, res, retrievedAt) {
       /* a broken JSON-LD block is skipped */
     }
   }
-  const body = html.replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, ' ');
+  const body = html.replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1[^>]*>/gi, ' ');
   const title = clean((body.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
   const description = clean((html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) || [])[1] || '');
   // Headings, paragraphs and plain list items in page order (a list item that wraps a heading or

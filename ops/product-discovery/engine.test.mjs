@@ -80,6 +80,13 @@ describe("safe page inventory", () => {
     expect(p.sentences.some((s) => s.includes("[email removed]"))).toBe(true);
     expect(E.extractPage("https://benjaire.com/x", { statusCode: 404, body: "" }, "t")).toMatchObject({ ok: false, error: "HTTP 404" });
   });
+
+  it("keeps only plain text, even from escaped markup or odd closing tags", () => {
+    const html = "<title>A &lt;script&gt;alert(1)&lt;/script&gt; B</title><script>bad()</script >" + "<h2>Hello &lt;b&gt;there</h2><p>Plain words that make a full sentence here.</p>";
+    const p = E.extractPage("https://benjaire.com/", { statusCode: 200, body: html }, "t");
+    expect(JSON.stringify(p)).not.toMatch(/[<>]|bad\(\)/);
+    expect(p.title).toBe("A script alert(1) /script B");
+  });
 });
 
 describe("positioning and the Benjaire Flow do-not-duplicate list", () => {
