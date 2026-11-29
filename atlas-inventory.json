@@ -817,14 +817,14 @@
    "id": "atlas-system-health-check",
    "name": "Atlas · System Health Check",
    "kind": "Automation",
-   "status": "paused",
+   "status": "active",
    "building_id": "project:ai-ops-atlas",
    "building_name": "Atlas Command Center",
    "placement": "Runs from its project building",
    "owned_by": "atlas-health-monitor",
    "project": "ai-ops-atlas",
    "runtime": "n8n Cloud",
-   "trigger": "Daily 7:15am New York once published; unpublished draft, run by hand",
+   "trigger": "Daily 7:15am New York (published in n8n), or run by hand",
    "source": "ops/health-check/engine.cjs"
   },
   {
@@ -1825,14 +1825,14 @@
    "id": "connor-security-sheet",
    "name": "SOC · Security Data Sheet",
    "kind": "Automation",
-   "status": "paused",
+   "status": "active",
    "building_id": "project:soc-lab",
    "building_name": "Security & Infrastructure Center",
    "placement": "Runs from its project building",
    "owned_by": "soc-detection-lead",
    "project": "soc-lab",
    "runtime": "n8n Cloud",
-   "trigger": "Daily 7:00am ET once published; unpublished draft, run by hand",
+   "trigger": "Daily 7:00am ET (published in n8n), or run by hand",
    "source": ""
   },
   {
@@ -2217,6 +2217,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-11-29T16:42:01.637Z",
- "commit": "9d373cc213b32fe9e0d811fd05dac2dc277d207e"
+ "generated_at": "2026-11-29T23:34:10.254Z",
+ "commit": "be616b8507ce3d8977c559fd7436c0744d5682d9"
 }
