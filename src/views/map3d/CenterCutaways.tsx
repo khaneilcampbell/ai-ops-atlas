@@ -43,12 +43,15 @@ export function CenterCutaways({ on, boh, ai, agents, base, nearDist, g, m, nigh
   const parts = useMemo(() => cutawayParts(buildings, base, near), [buildings, base, near]);
   const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: "#d9e6df", transparent: true, opacity: 0.28, depthWrite: false, roughness: 0.15, metalness: 0.2 }), []);
   const glow = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: "#ffe2a8", emissiveIntensity: night ? 1.1 : 0.35 }), [night]);
+  // The floors, furniture and frames: the city's plain look by day; after dark the offices glow warm (emissive, no lights).
+  const room = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.7, emissive: "#ffcf8a", emissiveIntensity: night ? 0.09 : 0 }), [night]);
+  useEffect(() => () => room.dispose(), [room]);
   useEffect(() => () => glass.dispose(), [glass]);
   useEffect(() => () => glow.dispose(), [glow]);
   if (!on) return null;
   return <group name="center-cutaways">
     {parts.map((p) => <group key={p.key}>
-      <Instanced items={p.solid} geometry={g.box} material={m.plain} pick={pick.of(p.solid.map(() => p.key))} />
+      <Instanced items={p.solid} geometry={g.box} material={night ? room : m.plain} pick={pick.of(p.solid.map(() => p.key))} />
       <Instanced items={p.glass} geometry={g.box} material={glass} shadow={false} pick={pick.of(p.glass.map(() => p.key))} />
       <Instanced items={p.lights} geometry={g.box} material={glow} shadow={false} />
       <Instanced items={p.people} geometry={g.cyl} material={m.plain} pick={pick.of(p.people.map(() => p.key))} />
