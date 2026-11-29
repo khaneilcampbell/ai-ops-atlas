@@ -76,6 +76,7 @@ import type { ConnectionType } from "../../catalog/types";
 import { focus as focusLevel, focusCount, focusRects, FOCUS_MAX, time } from "./materials";
 import { Network, type NetLink } from "./network";
 import { AtlasHq } from "./AtlasHq";
+import { COMMAND_CENTER_KEY, drawnElsewhere } from "./commandCenterMove";
 import { RibbonTower } from "./RibbonTower";
 import { isRibbonTower } from "./ribbonTowerPlan";
 import { CommerceTower } from "./CommerceTower";
@@ -374,7 +375,8 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   const select = (raw: string) => {
     // The corner objects the HQ replaced (an old link, a search hit) land on the building that now houses them.
     // Nov 25: the four towers AI Engineering Center replaced land on it.
-    const key = scene.aiEngineering && CLEARED_FOR_AIENG.includes(raw) ? AIENG_KEY : CLEARED_FOR_BOH.includes(raw) ? (hostOf(raw) ?? BOH_KEY) : raw;
+    // Nov 29: the Library building is Atlas Command Center; clicking it opens the Command Center.
+    const key = raw === GALLERIA_KEY ? COMMAND_CENTER_KEY : scene.aiEngineering && CLEARED_FOR_AIENG.includes(raw) ? AIENG_KEY : CLEARED_FOR_BOH.includes(raw) ? (hostOf(raw) ?? BOH_KEY) : raw;
     const a = anchors.get(key);
     onSelect(selOf(key), a?.project);
   };
@@ -544,7 +546,8 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
     if(scene.plaza){const v=props.plaza?.view;plaque({id:PLAZA_KEY,select:PLAZA_KEY,name:PLAZA_NAME,x:scene.plaza.cx,roof:TERRACE_H+PLAZA.rise+PLAZA.enclosureHeight+PLAZA.crownRise+.15,z:scene.plaza.cz,priority:1.3,mark:plazaMark(v),title:`${PLAZA_NAME} · ${v?.sign.status??'Status unavailable'}`});}
     if(scene.cafe){const c=scene.cafe,b=c.building;plaque({id:CAFE_KEY,select:CAFE_KEY,name:CAFE_NAME,x:b.x+b.w/2,roof:CAFE.floor+CAFE.ceiling+CAFE.slab+CAFE.fascia+CAFE.roofRise+.12,z:b.z+b.d/2,priority:2.5,mark:PLANNED,title:`${CAFE_NAME} · Simulated free-time destination`});}
     if(scene.commons){const r=scene.commons.rect;plaque({id:COMMONS_KEY,select:COMMONS_KEY,name:COMMONS_NAME,x:r.x+r.w/2,roof:TERRACE_H+1.4,z:r.z+r.d/2,priority:1.3,mark:PLANNED,title:"Atlas Commons · Planned public park"});}
-    if(scene.galleria){const gl=scene.galleria;plaque({id:GALLERIA_KEY,select:GALLERIA_KEY,name:GALLERIA_NAME,x:gl.column.x,roof:TERRACE_H+gl.column.top+.1,z:gl.column.z,priority:1.3,mark:PLANNED,title:`${GALLERIA_NAME} · Planned`});}
+    // Nov 29: the Library building carries Atlas Command Center's own nameplate (the tower loop above), not one of its own.
+    if(scene.galleria&&!scene.towers.some(drawnElsewhere)){const gl=scene.galleria;plaque({id:GALLERIA_KEY,select:GALLERIA_KEY,name:GALLERIA_NAME,x:gl.column.x,roof:TERRACE_H+gl.column.top+.1,z:gl.column.z,priority:1.3,mark:PLANNED,title:`${GALLERIA_NAME} · Planned`});}
     {const yb=yachtBerth(marinaSite(scene,TERRACE_H)),bb=yachtBounds(yb);plaque({id:YACHT_KEY,select:YACHT_KEY,name:YACHT_NAME,x:bb.x,roof:bb.y1+.1,z:bb.z,priority:2,mark:PLANNED,title:`${YACHT_NAME} · Planned yacht`});
       // Her nameplate sails with her: it follows her out to sea and back instead of staying at the mooring.
       const label=out[out.length-1],y=label.pos.y;label.follow=(pos)=>{const p=yachtLivePose();if(p)pos.set(p.x,y,p.z);};}
@@ -893,6 +896,8 @@ function World({
   const railWalks=useMemo(()=>scene.walks.map(w=>[[w.x0,w.z0],[w.x1,w.z1]] as [[number,number],[number,number]]),[scene]);
   const railKeepClear=useMemo(()=>[marinaFootprint(marina),yachtFootprint(berth)],[marina,berth]);
   const businessStop=useMemo(()=>scene.communityRail?.loop?.stops.find((s)=>s.id===BUSINESS_STATION_KEY),[scene]);
+  // Towers whose own model the map draws: not the Command Center, which the Library building draws since Nov 29.
+  const drawnTowerModels=useMemo(()=>scene.towers.filter((t)=>!drawnElsewhere(t)),[scene]);
   const galleriaLife=useMemo(()=>planGalleriaLife(scene),[scene]),galleriaDrives=useMemo(()=>(galleriaLife?.driveways??[]).map(d=>[d.a,d.b] as [number,number][]),[galleriaLife]);
   // Decorative travel loops (train, shuttle cars, yacht) for the perimeter-loop layout: one plan shared by all three.
   const travel=useMemo(()=>travelPlan(scene),[scene]);
@@ -1563,16 +1568,16 @@ function World({
       <Houses houses={scene.houses} g={g} m={m} pick={pick} />
       <Kiosks kiosks={scene.kiosks.filter((k) => !isCommerceAnnex(k))} g={g} m={m} pick={kioskPick} night={lightMode==="night"} />
       <CommerceAnnexes kiosks={scene.kiosks.filter(isCommerceAnnex)} tower={scene.towers.find((t) => isCommerceTower(t.projectId))} base={TERRACE_H + ANNEX.plinthH} g={g} pick={kioskPick} night={lightMode === "night"} />
-      <Towers towers={scene.towers} strays={scene.strays} health={health} g={g} m={m} pick={pick} />
-      {scene.towers.filter((t) => t.identity.landmark).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><AtlasHq tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
+      <Towers towers={drawnTowerModels} strays={scene.strays} health={health} g={g} m={m} pick={pick} />
+      {drawnTowerModels.filter((t) => t.identity.landmark).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><AtlasHq tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isRibbonTower(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><RibbonTower tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isCommerceTower(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><CommerceTower tower={t} base={TERRACE_H + COMMERCE_FLOOR} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isGithubTower(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><GithubTower tower={t} annex={scene.githubAnnex} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isIntelligenceHub(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><IntelligenceHub tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isPortfolioSite(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><PortfolioSite tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isSocLab(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><SocLab tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
-      <InsideView on={inside} towers={scene.towers} offices={insideOffices} limits={insideCaps} reduced={reduced} night={lightMode === "night"} selected={selKey} onOpen={onInsideOpen} />
-      <ActivityGlow towers={scene.towers} houses={scene.houses} states={activity} g={g} m={m} reduced={reduced} />
+      <InsideView on={inside} towers={drawnTowerModels} offices={insideOffices} limits={insideCaps} reduced={reduced} night={lightMode === "night"} selected={selKey} onOpen={onInsideOpen} />
+      <ActivityGlow towers={drawnTowerModels} houses={scene.houses} states={activity} g={g} m={m} reduced={reduced} />
       <Outline a={hl(hover !== selKey ? hover : null)} color="#fff6d8" />
       <Outline a={hl(selKey)} color="#c9a35a" ring />
       {net.picked && <Outline a={hl(net.picked.a)} color="#c9a35a" />}

@@ -9,7 +9,7 @@ import {type LightMode} from '../map3d/living';
 import {night as cityNight} from '../map3d/materials';
 import type {Pt} from '../map3d/roads';
 import {slabGeometry,wallGeometry} from '../map3d/Galleria';
-import {GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
+import {GALLERIA_DOOR,GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
 import CityOutside from './CityOutside';
 import AgencyCrowd from './AgencyCrowd';
 import type {CrowdPerson} from './agencyCrowdPlan';
@@ -17,12 +17,15 @@ import {useReducedMotion} from '../../lib/motion';
 import {lookHint,useInteriorTrackpad} from './useInteriorTrackpad';
 import {leaveBuilding} from './store';
 import '../../styles/skyline.css';
-import {BASE,COLUMN_IN,FINISH,GALLERIA_IN,centroid,fitout,galleriaRuns,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
+import {BASE,COLUMN_IN,FINISH,GALLERIA_IN,centroid,fitout,galleriaRuns,lobbyDoor,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
 export {GALLERIA_IN,fitout,galleriaRuns,toIn};
 export type {GalleriaRun} from './galleriaFitout';
 const ALL=99;
 import {ATLAS_STYLE as A} from '../map3d/atlasStyle';
 import {buildingDisplayName} from '../../modules/names';
+import {useAtlas} from '../../state';
+import {SeatedPerson} from './InteriorPrimitives';
+import {roomTag,seatCommandCenterAgents} from './commandCenterInteriorPlan';
 /** The name shown inside; GALLERIA_NAME stays the map key. */
 const shown=()=>buildingDisplayName(GALLERIA_KEY,GALLERIA_NAME);
 
@@ -50,6 +53,8 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick}:{floor:number;y:numb
  const boxes=useMemo(()=>{
   const out:B[]=[];
   for(const u of units)out.push(...fitout(u,y,cutaway&&centroid(u.poly.map(toIn))[1]>2));
+  // The lobby's front door and walkway in (GALLERIA_DOOR).
+  if(floor===1)out.push(...lobbyDoor(y));
   // Glass balustrade with a warm rail round the atrium.
   if(atrium)atrium.forEach((a,i)=>{const b=atrium[(i+1)%atrium.length];out.push(seg(a,b,y,1,.04,A.glassTop),seg(a,b,y+1,.05,.08,'#c9a35a'));});
   // Lift and stair core beside the north lobby (plan grid 6/F).
@@ -62,7 +67,7 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick}:{floor:number;y:numb
   {geo.glass&&<mesh geometry={geo.glass}><meshStandardMaterial color={A.glassTop} transparent opacity={.22} depthWrite={false} side={THREE.DoubleSide} emissive="#f0c27a" emissiveIntensity={night?.25:0}/></mesh>}
   <Boxes items={boxes}/>
   {[-1,1].map(s=><pointLight key={s} position={[s*7,y+2.8,0]} color="#ffe5b4" intensity={night?24:3} distance={22} decay={2}/>)}
-  {labels&&units.map(u=>{const [x,z]=centroid(u.poly.map(toIn));return <Html key={u.id} position={[x,y+3.2,z]} center><button className="skyline-room-label" aria-pressed={picked===u.id} title={u.name} onClick={()=>onPick(u)}>{u.name}<span>{u.kind==='parking'?'Car park':u.kind==='service'?'Back of house':u.kind==='lobby'?'Entrance':'Planned · not selling'}</span></button></Html>;})}
+  {labels&&units.map(u=>{const [x,z]=centroid(u.poly.map(toIn));return <Html key={u.id} position={[x,y+3.2,z]} center><button className="skyline-room-label" aria-pressed={picked===u.id} title={u.name} onClick={()=>onPick(u)}>{u.name}<span>{roomTag(u)}</span></button></Html>;})}
  </group>;
 }
 
@@ -103,7 +108,7 @@ export function galleriaCrowd(floor:number,y:number):CrowdPerson[]{
    out.push(person(`e${i}`,[start,away(a,.8),a,b,away(b,1.4),c,d,away(d,.8)],[3,0,0,0,5,0,0,0],1,i*9,i+11));}
  }
  // On the ground floor some shoppers walk out through the main entrance and back in later.
- if(floor===1){const door=toIn([23,25]),outside=toIn([12,25.6]);
+ if(floor===1){const door=toIn(GALLERIA_DOOR.at),outside=toIn([12,25.6]);
   for(let i=0;i<3;i++){const start=ring[(i*4)%ring.length];out.push(person(`x${i}`,[start,[door[0],y,door[1]],[outside[0]+i*.6,y,outside[1]+(i-1)*.8],[door[0],y,door[1]]],[2,0,9,0],1.1,i*7,i+15));}}
  units.filter(u=>u.kind!=='service').forEach((u,i)=>{
   const [x,z]=centroid(u.poly.map(toIn));
@@ -171,11 +176,18 @@ function GalleriaCamera({mode}:{mode:number}){
  return <OrbitControls ref={controls} makeDefault minDistance={8} maxDistance={80} maxPolarAngle={Math.PI/2.15}/>;
 }
 
-/** Atlas Galleria inside: the basement car park, the ground floor shops, and two floors above, round the funnel atrium. */
+/**
+ * Atlas Command Center inside the Library building (the Galleria, Nov 29): the basement car park, the ground-floor
+ * Command Center, the Knowledge Repository and Output Library on Floor 1 and offices on Floor 2, round the funnel atrium.
+ * The Command Center's agents sit at their desks (commandCenterInteriorPlan.ts).
+ */
 export default function GalleriaInterior({light}:{light:LightMode}){
  const reduced=useReducedMotion();
  const [mode,setMode]=useState(ALL);
  const [picked,setPicked]=useState<GalleriaUnit|null>(null);
+ const [agentNote,setAgentNote]=useState<string|null>(null);
+ const {catalog}=useAtlas();
+ const seated=useMemo(()=>seatCommandCenterAgents(catalog.agents),[catalog.agents]);
  const power=usePowerProfile(),visible=usePageVisible(),isNight=light==='night';
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();leaveBuilding(true);}};window.addEventListener('keydown',close,true);return()=>window.removeEventListener('keydown',close,true);},[]);
@@ -193,18 +205,19 @@ export default function GalleriaInterior({light}:{light:LightMode}){
    {/* The city on every floor: an upper floor is drawn at y 0, so the city drops by that floor's height to stay level with the street; the basement keeps the street at its own level, like the Marketplace. */}
    <CityOutside building={GALLERIA_NAME} span={34} clearSpan={44} scaleOverride={(s)=>s.galleria?GALLERIA_IN.k/s.galleria.s:undefined} anchorAt={s=>{if(!s.galleria)return;const [x,z]=s.galleria.toMap([40,30]);return {x,z};}} allFloors={mode===ALL} elevation={mode>=2&&mode!==ALL?BASE[mode]:0}/>
    {floors.map(f=><group key={f} position={[0,offset(f)-BASE[f],0]}>
-    <Floor floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={setPicked}/>
+    <Floor floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{setAgentNote(null);setPicked(u);}}/>
     <FloorCrowd floor={f} animate={!reduced}/>
     <Runs floor={f}/>
+    {seated.filter(s=>s.floor===f).map(s=>{const [x,z]=toIn(s.at);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z+.55} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
     {mode===ALL&&<Html position={[-18,BASE[f]+.3,0]} center><span className="skyline-room-label building-floor-label">{GALLERIA_FLOORS[f].label}</span></Html>}
    </group>)}
    {mode===ALL&&<Dome y={BASE[3]+GALLERIA_IN.heights[3]} night={isNight}/>}
    {mode!==0&&<Atrium top={BASE[3]+GALLERIA_IN.heights[3]+.6} night={isNight} shift={mode===ALL?0:BASE[mode]} ceiling={mode===ALL?undefined:GALLERIA_IN.heights[mode]-.05}/>}
    <Fins floors={floors} stacked={mode===ALL}/>
   </Canvas>
-  <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${shown()} and return to city`}>← Exit building</button><div><small>{shown().toUpperCase()} · SHOPPING MALL</small><h2>{title}</h2></div><span/></header>
+  <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${shown()} and return to city`}>← Exit building</button><div><small>{shown().toUpperCase()} · {seated.length} AGENT DESKS</small><h2>{title}</h2></div><span/></header>
   <nav className="skyline-floor-picker" aria-label={`Choose ${shown()} floor`}><strong>Floor navigation</strong>
-   {[ALL,3,2,1,0].map(n=><button key={n} aria-pressed={mode===n} onClick={()=>{setMode(n);setPicked(null);}}>{n===ALL?'All floors':GALLERIA_FLOORS[n].label}</button>)}</nav>
-  <aside className="skyline-interior-note">{picked?<>{picked.name}<span>{picked.note}</span></>:mode===ALL?<>Basement car park and three shopping floors round a funnel atrium · {lookHint()}<span>Planned building · Visual only · No shop is selling or connected.</span></>:<>{info!.summary}<span>Planned building · Select a unit to see what it is for.</span></>}</aside>
+   {[ALL,3,2,1,0].map(n=><button key={n} aria-pressed={mode===n} onClick={()=>{setMode(n);setPicked(null);setAgentNote(null);}}>{n===ALL?'All floors':GALLERIA_FLOORS[n].label}</button>)}</nav>
+  <aside className="skyline-interior-note">{agentNote?<>{agentNote}<span>Agent desk · Runs and status are in the building panel.</span></>:picked?<>{picked.name}<span>{picked.note}</span></>:mode===ALL?<>Basement car park and three floors round a funnel atrium: the Command Center, the Knowledge Repository and Output Library, and offices · {lookHint()}<span>The rooms are visual; the agents at the desks are the Command Center's own, from the catalog.</span></>:<>{info!.summary}<span>Select a room to see what it is for.</span></>}</aside>
  </section>;
 }

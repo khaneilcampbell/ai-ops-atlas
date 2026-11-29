@@ -52,6 +52,21 @@ export const GALLERIA={
  /** Pavement round the whole building, plan metres past the ground floor, and past the widest overhang above it. */
  apron:6,apronPastOverhang:4,
 } as const;
+/**
+ * Nov 29 (Khaneil: "create door walk way for the command center lobby entrance", then "just add inside the building
+ * leave exterior"): the Command Center lobby's front door in the ground-floor glass at the V-notch, and a walkway from
+ * it in through the lobby to the atrium. Drawn inside only (GalleriaInterior); the map's exterior is unchanged.
+ * Plan metres for places, interior units for heights.
+ */
+export const GALLERIA_DOOR={
+ /** Centre of the doorway on the ground-floor glass, and its width along the glass (plan metres). */
+ at:[21.48,23.9] as Pt,width:4,
+ /** Door height and frame thickness, interior units. */
+ height:2.6,frame:.12,
+ /** The walkway runs from the door in through the lobby to this plan point at the atrium, this wide (plan metres). */
+ walkTo:[31,25.8] as Pt,walkWidth:3,
+ colors:{frame:'#7a5a32',glass:'#a9cbc6',walk:'#cbbf9f',edge:'#8d7a58',mat:'#2f4a3a'},
+} as const;
 /** The main entrance: the apex of the V-notch on the ground floor outline, plan metres. */
 export const GALLERIA_NOTCH:Pt=[21,24.6];
 
@@ -158,55 +173,60 @@ export const GALLERIA_VALLEYS:Pt[]=[[21,24.6],[54,56.4],[55.4,3.6]];
 export type GalleriaKind='shop'|'food'|'market'|'service'|'lobby'|'play'|'office'|'parking';
 export interface GalleriaUnit {id:string;floor:number;name:string;kind:GalleriaKind;note:string;poly:Pt[]}
 export interface GalleriaFloor {floor:number;label:string;title:string;summary:string}
-/** Floors as the section draws them: basement −4.0 m, ground 0.0, Floor 1 +7.0, Floor 2 +13.0, roof +18.0. */
+/**
+ * Floors as the section draws them: basement −4.0 m, ground 0.0, Floor 1 +7.0, Floor 2 +13.0, roof +18.0.
+ * Nov 29 (Khaneil): the building is Atlas Command Center, holding the Knowledge Repository and the Output Library,
+ * so the floors are named for that work. The shape, units and circulation are the mall's, unchanged.
+ */
 export const GALLERIA_FLOORS:GalleriaFloor[]=[
- {floor:0,label:'Basement',title:'Basement · Car park',summary:'Customer and staff parking, plant and storage rooms, ramp to the north'},
- {floor:1,label:'Ground',title:'Ground floor · Shops and supermarket',summary:'Main lobby, fashion, watches, jewellery, cafe, fast food, bakery and the supermarket'},
- {floor:2,label:'Floor 1',title:'Floor 1 · Food court',summary:'Food court, leather goods, cosmetics, fashion and the supermarket'},
- {floor:3,label:'Floor 2',title:'Floor 2 · Play and management',summary:'Children\'s play, arcade, jewellery, leather goods, management suite and the supermarket'},
+ {floor:0,label:'Basement',title:'Basement · Car park',summary:'Visitor and staff parking, server and technical rooms, archive storage, ramp to the north'},
+ {floor:1,label:'Ground',title:'Ground floor · Command Center',summary:'Command Center lobby, the operations floor with agent desks, incident room, alerts desk, café and break room'},
+ {floor:2,label:'Floor 1',title:'Floor 1 · Knowledge Repository and Output Library',summary:'Knowledge Repository reading room, stacks and document inventory, and the Output Library\'s reports and exports'},
+ {floor:3,label:'Floor 2',title:'Floor 2 · Offices and workspace administration',summary:'Command Center offices with agent desks, briefing, meeting, review and quiet rooms, and workspace administration'},
 ];
 
 /** The basement is the reference's plain 80 by 60 m box under the whole building. */
 export const GALLERIA_BASEMENT:Pt[]=[[0,0],[80,0],[80,60],[0,60]];
 const Q=(x0:number,y0:number,x1:number,y1:number):Pt[]=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
-const u=(floor:number,id:string,name:string,kind:GalleriaKind,poly:Pt[],note='Planned unit · Visual only · Not selling'):GalleriaUnit=>({id:`F${floor}-${id}`,floor,name,kind,note,poly});
+const u=(floor:number,id:string,name:string,kind:GalleriaKind,poly:Pt[],note='Planned room · Visual only'):GalleriaUnit=>({id:`F${floor}-${id}`,floor,name,kind,note,poly});
 /**
- * Units on each floor, laid out from the reference's floor plans: shops along the outer wall of the
- * two wings, the supermarket filling the east lobe, WCs and storage at the cores. Every unit is
- * labelled by what it sells; no real shop names.
+ * Units on each floor, laid out from the reference's floor plans: rooms along the outer wall of the two wings,
+ * the large east lobe, WCs and storage at the cores. Nov 29: named for Atlas Command Center's work (ids, outlines and
+ * kinds stay, so the map's cutaway and the interior draw the same rooms). Only the agent desks are real: they seat the
+ * Command Center's agents from the catalog (office/commandCenterInteriorPlan.ts).
  */
 export const GALLERIA_UNITS:GalleriaUnit[]=[
  // Basement: parking bays on the 10 m grid, rooms along the east side.
- u(0,'parking','Customer parking','parking',Q(4,6,52,54),'Basement parking bays on the 10 m grid. Visual only.'),
+ u(0,'parking','Visitor parking','parking',Q(4,6,52,54),'Basement parking bays on the 10 m grid. Visual only.'),
  u(0,'staff','Staff parking','parking',Q(54,10,66,48),'Staff and delivery parking. Visual only.'),
- u(0,'tech','Technical rooms','service',Q(68,30,77,46),'Maintenance staff room, technical area and duty room.'),
- u(0,'store','Central storage','service',Q(68,12,77,28),'Central storage, shop and equipment storage, waste room.'),
- // Ground floor.
- u(1,'lobby','Main lobby','lobby',[[21,24.6],[30,22],[33,30],[26,35]],'Entrance from the forecourt and fountain.'),
- u(1,'cafe','Cafe','food',[[4,46],[12,38],[19,44],[13,54]]),
- u(1,'fastfood','Fast food','food',Q(14,50,28,58)),
- u(1,'bakery','Bakery','food',Q(29,51,39,58.6)),
+ u(0,'tech','Server & technical rooms','service',Q(68,30,77,46),'Maintenance, technical area and duty room. Visual only: Atlas runs on GitHub and Cloudflare, not here.'),
+ u(0,'store','Archive storage','service',Q(68,12,77,28),'Storage and waste room. Visual only.'),
+ // Ground floor: the Command Center.
+ u(1,'lobby','Command Center lobby','lobby',[[21,24.6],[30,22],[33,30],[26,35]],'Entrance from the forecourt and fountain.'),
+ u(1,'cafe','Café','food',[[4,46],[12,38],[19,44],[13,54]]),
+ u(1,'fastfood','Break room','food',Q(14,50,28,58)),
+ u(1,'bakery','Visitor desk','service',Q(29,51,39,58.6)),
  u(1,'wc','WCs','service',Q(40,52,47,58.6),'Men\'s and women\'s WCs.'),
- u(1,'fashion','Fashion','shop',[[13,4],[28,2.4],[28,12],[17,14]]),
- u(1,'watches','Watches & eyewear','shop',Q(29,2.2,38,11)),
- u(1,'jewellery','Jewellery','shop',Q(39,2.2,48,11)),
- u(1,'market','Supermarket','market',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Supermarket: checkouts, bag check, customer service, fresh bakery, fruit and vegetables, household goods, fresh food.'),
- u(1,'goods','Goods-in & storage','service',Q(62,1.4,75,7.4),'Storage, waste room and goods-in lobby.'),
- // Floor 1.
- u(2,'leather','Leather shoes & bags','shop',[[2,48],[11,40],[17,46],[10,55]]),
- u(2,'cosmetics','Cosmetics','shop',Q(14,50,24,57.6)),
- u(2,'food','Food court','food',[[24,46],[44,47],[46,58.6],[25,58.6]],'Shared seating round the atrium. Visual only.'),
- u(2,'fashion','Fashion','shop',[[12,4],[30,2],[30,12],[16,15]]),
+ u(1,'fashion','Operations wall','office',[[13,4],[28,2.4],[28,12],[17,14]],'Planned room · Visual only. The live operational view is the Command Center module in the building panel.'),
+ u(1,'watches','Incident room','office',Q(29,2.2,38,11)),
+ u(1,'jewellery','Alerts desk','office',Q(39,2.2,48,11),'Planned room · Visual only. Alerts themselves are in the building panel.'),
+ u(1,'market','Operations floor','office',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Desks for the Command Center\'s agents, from the catalog. Their runs and status are in the building panel.'),
+ u(1,'goods','Deliveries & storage','service',Q(62,1.4,75,7.4),'Storage, waste room and goods-in lobby.'),
+ // Floor 1: Knowledge Repository and Output Library.
+ u(2,'leather','Output Library · Reports','office',[[2,48],[11,40],[17,46],[10,55]],'Planned room · Visual only. The Output Library\'s files are listed in the building panel.'),
+ u(2,'cosmetics','Output Library · Exports','office',Q(14,50,24,57.6)),
+ u(2,'food','Knowledge Repository reading room','food',[[24,46],[44,47],[46,58.6],[25,58.6]],'Shared seating round the atrium. Visual only.'),
+ u(2,'fashion','Knowledge Repository stacks','office',[[12,4],[30,2],[30,12],[16,15]]),
  u(2,'wc','WCs & storage','service',Q(31,2,40,10),'Men\'s and women\'s WCs and storage.'),
- u(2,'market','Supermarket','market',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Supermarket: processed foods, cosmetics, household goods, sweets and drinks.'),
- // Floor 2.
- u(3,'play','Children\'s play','play',[[13,5],[26,3.6],[27,13],[16,15]],'Children\'s play area. Visual only.'),
- u(3,'arcade','Arcade','play',Q(28,3.4,40,11),'Arcade games. Visual only.'),
- u(3,'jewellery','Jewellery','shop',Q(41,2.4,50,10)),
- u(3,'leather','Leather shoes & bags','shop',[[5,47],[12,41],[16,45],[9,54]]),
- u(3,'office','Management suite','office',Q(14,48,40,58.6),'Reception, accounts, cash office, IT, open office, director and deputy offices, meeting room. Visual only.'),
+ u(2,'market','Document inventory','office',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Planned room · Visual only. The document inventory itself is in the building panel.'),
+ // Floor 2: offices and workspace administration.
+ u(3,'play','Briefing room','office',[[13,5],[26,3.6],[27,13],[16,15]]),
+ u(3,'arcade','Meeting room','office',Q(28,3.4,40,11)),
+ u(3,'jewellery','Review room','office',Q(41,2.4,50,10)),
+ u(3,'leather','Quiet room','office',[[5,47],[12,41],[16,45],[9,54]]),
+ u(3,'office','Command Center offices','office',Q(14,48,40,58.6),'Desks for the Command Center\'s agents, from the catalog, with reception and a meeting room.'),
  u(3,'wc','WCs & storage','service',Q(41,51,46,57.6),'WCs and storage.'),
- u(3,'market','Supermarket','market',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Supermarket: dry goods and grains, household goods, sweets and drinks.'),
+ u(3,'market','Workspace administration','office',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Planned room · Visual only. Settings and the module inventory are in the building panel.'),
 ];
 
 /** Point-in-polygon, even-odd. */
