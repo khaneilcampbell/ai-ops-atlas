@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {catalog} from '../../catalog';
 import {DISTRICT_MIN_SIZE,districtSize,layoutMap,type GroupBy} from '../mapLayout';
-import {buildScene,FLOOR_H,HQ_STOREY,headquartersStoreys} from './scene';
+import {buildScene,HQ_STOREY,headquartersStoreys} from './scene';
 import {headquartersEnvelope} from './financialPlan';
 import {INTELLIGENCE_HUB,faces,hubOutline,intelligenceHubHeight,intelligenceHubTop,offsetPolygon,planIntelligenceHub} from './intelligenceHubPlan';
 import {allGeometries,intelligenceHubGeometry,windowKey} from './intelligenceHubGeometry';
