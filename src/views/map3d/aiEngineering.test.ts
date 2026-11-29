@@ -123,7 +123,7 @@ describe("the AI Engineering & Research Center's work moved to AI Engineering Ce
     // Every grouped building that pointed at the old center points here; the old center itself is grouped here.
     const merged = WORKSPACE.merged ?? {};
     expect(Object.values(merged)).not.toContain("project:github-profile");
-    expect(housedIn(AIENG_KEY)).toEqual(expect.arrayContaining(["service:financial:financial-planning", "service:airport-building:cargo", "project:github-profile"]));
+    expect(housedIn(AIENG_KEY)).toEqual(expect.arrayContaining(["service:airport-building:cargo", "project:github-profile"])); // knowledge: the Atlas Library since Nov 29
     expect(onMapKey("project:github-profile")).toBe(AIENG_KEY);
     // Merge Flow stays at its owner's desk in Atlas Command Center, as before.
     expect(landmarkWorkplace("github-merge-flow")).toBeUndefined();

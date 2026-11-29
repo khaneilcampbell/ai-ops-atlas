@@ -102,21 +102,21 @@ describe("building instances", () => {
     expect(home("atlas-command-center")).toEqual(["Atlas Command Center"]);
     expect(home("business-operations-hq")).toEqual(["Business Operations Center"]);
     expect(home("agent-operations-center")).toEqual(["Agent Operations Center"]);
-    expect(home("commerce-product-marketplace")).toEqual(["Product & Growth Tower", "Product & Growth Arcade"]);
+    expect(home("commerce-product-marketplace")).toEqual(["Product & Growth Tower", "Product Marketplace"]);
     expect(home("security-operations-center")).toEqual(["Security & Infrastructure Center"]);
     expect(home("growth-marketing-studio")).toEqual(["Product & Growth Studio"]);
     expect(home("workflow-automation-plant")).toEqual(["Workflow Automation Hub"]);
     expect(home("data-intelligence-center")).toEqual(["Data Intelligence Center"]);
-    expect(home("finance-analytics-tower")).toEqual(["Financial Operations Tower", "Business Finance Center"]);
+    expect(home("finance-analytics-tower")).toEqual(["Financial Operations Tower", "Investment Operations Center", "Business Finance Center"]);
     expect(home("identity-governance-tower")).toEqual(["Governance & Compliance Center"]);
-    expect(home("infrastructure-control-tower")).toEqual(["Security & Infrastructure Showroom"]);
-    expect(home("integration-exchange")).toEqual(["Investment Operations Center"]);
-    expect(home("observability-center")).toEqual(["Security & Infrastructure Office"]);
+    expect(home("infrastructure-control-tower")).toEqual(["Ironwood Hall"]);
+    expect(home("integration-exchange")).toEqual(["Vendor & Supplier Hub"]);
+    expect(home("observability-center")).toEqual(["Atlas Airport Control Tower", "Atlas Airport Operations Office"]);
     // Nov 25: the Development & Repository Hub moved with the AI Engineering & Research Center to AI Engineering Center.
     expect(home("development-repository-hub")).toContain("AI Engineering Center");
     expect(all.find((i) => i.id === GITHUB_TOWER.projectId)?.moduleType ?? null).toBeNull();
-    expect(home("model-intelligence-lab")).toEqual(["AI Engineering Hangar"]);
-    expect(home("knowledge-repository")).toEqual(["Knowledge & Research Center"]);
+    expect(home("model-intelligence-lab")).toEqual(["Atlas Airport Cargo Hangar"]);
+    expect(home("knowledge-repository")).toEqual(["Atlas Library", "Knowledge & Research Center"]);
     expect(all.filter((i) => i.districtId === null).map((i) => i.id)).toEqual(LANDMARK_MODULES.map((l) => l.id));
     // Modules are placed in their buildings and switched on once a capability is built.
     expect(all.find((i) => i.id === "atlas-marketplace")).toMatchObject({ moduleType: "commerce-product-marketplace", enabled: true });

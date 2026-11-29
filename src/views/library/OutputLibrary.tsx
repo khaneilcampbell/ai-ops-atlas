@@ -32,7 +32,7 @@ import {
 // The Output Library drawer: every deliverable agents and workflows produced, kept in the site's
 // database and private file storage (server/outputs.ts). It opens over the right side of the map
 // (a bottom sheet on a phone) without moving the map, from the toolbar's Library button or the
-// Knowledge & Research Center. Generated content is untrusted: text is drawn as React text, files
+// Atlas Library. Generated content is untrusted: text is drawn as React text, files
 // are served inert by the site, and images/PDFs come only from the authorized same-origin route.
 
 type StatusFilter = "" | `approval:${Approval}` | `storage:${StorageState}`;

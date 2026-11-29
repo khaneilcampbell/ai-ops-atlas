@@ -45,9 +45,11 @@ landmarks:
   "service:financial:records":
     map_name: Halden Trust
     module: identity-governance-tower
+  # Nov 29: Investment Operations is finance work; the vendor catalog (Integration Exchange) moved to
+  # the Vendor & Supplier Hub, whose name is what that module does.
   "service:financial:investments":
     map_name: Robin Exchange
-    module: integration-exchange
+    module: finance-analytics-tower
     project: ai-ops-atlas
     agents: [investment-operations, trading-risk-limits, trade-journal, trading-reporting]
   # Nov 24: Business Operations HQ moved from the Galleria into its own building in the Financial
@@ -59,6 +61,19 @@ landmarks:
     # Nov 24 (Khaneil: "move all Business Operations Tower connection, telemetry etc. to Business Operations
     # Center"): the tower's owning agents work here now, not at desks in the tower.
     agents: [benjaire-inquiry-manager, benjaire-shop-manager, benjaire-ops-monitor]
+  # Nov 29 (Khaneil approved the module layout): the Vendor & Supplier Hub annex hosts the vendor catalog.
+  "service:supplier-hub":
+    map_name: Vendor & Supplier Hub
+    module: integration-exchange
+    project: benjaire-site
+  # Nov 29: the Galleria is the Atlas Library: Knowledge Repository plus the Output Library.
+  "service:atlas-galleria":
+    map_name: Atlas Galleria
+    module: knowledge-repository
+  # Nov 29: the airport control tower watches everything, so it hosts Observability.
+  "service:airport-building:tower":
+    map_name: Atlas · Air Traffic
+    module: observability-center
   "service:financial:residence":
     map_name: Aldren Insights
     module: data-intelligence-center
@@ -92,34 +107,34 @@ landmarks:
 # stays on the map but houses no module; its module shows in the core building's panel, so a core
 # building can hold several. Agents and records are unchanged. Remove a line to give the module back.
 merged:
-  # AI Engineering Center (Nov 25, from the AI Engineering & Research Center): knowledge, model intelligence,
-  # and the former center itself, now a filler building grouped with it.
-  "service:financial:financial-planning": "service:ai-engineering-center"
+  # AI Engineering Center (Nov 25, from the AI Engineering & Research Center): model intelligence, and the former
+  # center itself, now a filler building grouped with it. (Nov 29: knowledge moved to the Atlas Library.)
   "service:airport-building:cargo": "service:ai-engineering-center"
   "project:github-profile": "service:ai-engineering-center"
+  # Atlas Library (the Galleria, Nov 29): knowledge and the Output Library
+  "service:financial:financial-planning": "service:atlas-galleria"
+  # Atlas Command Center (Nov 29): Data Intelligence works on Atlas's own data (its agents are Atlas's)
+  "service:financial:residence": "project:ai-ops-atlas"
+  # Atlas Airport Control Tower (Nov 29): observability
+  "service:airport-building:operations": "service:airport-building:tower"
   # Business Operations HQ (its own building in the Financial District corner since Nov 24): the Financial District
   # towers and the former Benjaire HQ tower
   "service:financial-district": "service:business-operations-hq"
   "service:financial:banks": "service:business-operations-hq"
   "service:financial:records": "service:business-operations-hq"
   "service:financial:investments": "service:business-operations-hq"
-  "service:financial:residence": "service:business-operations-hq"
   "service:financial:business-finance": "service:business-operations-hq"
   "service:financial:budget": "service:business-operations-hq"
   "service:financial:insurance": "service:business-operations-hq"
   "service:financial:harbor-residence": "service:business-operations-hq"
   "project:benjaire-site": "service:business-operations-hq"
-  # Nov 24: the Galleria, which held Business Operations HQ until the HQ got its own building, and the
-  # HQ's Vendor & Supplier Hub annex. Budget & Forecasting and Governance & Compliance (above) are now
-  # floors of the HQ; their towers are no longer drawn on the map (CLEARED_FOR_BOH), records unchanged.
-  "service:atlas-galleria": "service:business-operations-hq"
-  "service:supplier-hub": "service:business-operations-hq"
-  # Product & Growth Studio (Growth & Marketing Studio): marketplace and commerce
-  "service:atlas-marketplace": "service:benjaire-marketing"
-  "project:commerce-pipeline": "service:benjaire-marketing"
-  # Security & Infrastructure Center (Security Operations Center): infrastructure and observability
+  # Nov 24: Budget & Forecasting and Governance & Compliance (above) are floors of the HQ; their towers are
+  # no longer drawn on the map (CLEARED_FOR_BOH), records unchanged. Nov 29: the Galleria (Atlas Library) and
+  # the Vendor & Supplier Hub host their own modules again, so they are no longer grouped here.
+  # Product Marketplace (the former Atlas Marketplace, Nov 29): the commerce pipeline's module
+  "project:commerce-pipeline": "service:atlas-marketplace"
+  # Security & Infrastructure Center (Security Operations Center): infrastructure
   "service:bmw-dealership": "project:soc-lab"
-  "service:airport-building:operations": "project:soc-lab"
   # Atlas Commons: the shared central area (no modules; grouped for the map's organization)
   "service:automation-plaza": "service:atlas-commons"
   "service:skyline-stadium": "service:atlas-commons"

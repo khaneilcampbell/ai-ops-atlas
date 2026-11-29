@@ -45,7 +45,8 @@ describe("Business Operations HQ in the Financial District corner", () => {
     expect(hostOf(financialKey("budget"))).toBe(BOH_KEY);
     expect(hostOf(financialKey("records"))).toBe(BOH_KEY);
     expect(hostOf(DEALERSHIP_KEY)).toBe("project:soc-lab");
-    expect(hostOf(SUPPLIER_HUB_KEY)).toBe(BOH_KEY);
+    // Khaneil, 2026-11-29: the annex hosts the vendor catalog (Integration Exchange) itself.
+    expect(hostOf(SUPPLIER_HUB_KEY)).toBeUndefined();
     for (const id of ["financial:records", "bmw-dealership"]) expect(WORKSPACE.landmarks.some((l) => l.id === id), id).toBe(true);
     expect(Object.keys(FINANCE_PLAN.buildings)).toEqual(expect.arrayContaining([financialKey("budget"), financialKey("records")]));
   });

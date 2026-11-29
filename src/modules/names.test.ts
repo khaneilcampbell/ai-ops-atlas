@@ -33,9 +33,9 @@ describe("workspace building names", () => {
       [financialKey("banks"), "Financial Operations Tower", "Benjaire"],
       [financialKey("budget"), "Budget & Forecasting Center", "Benjaire"],
       [financialKey("records"), "Governance & Compliance Center", "Benjaire"],
-      [DEALERSHIP_KEY, "Security & Infrastructure Showroom", "Filler building"],
+      [DEALERSHIP_KEY, "Ironwood Hall", "Filler building"],
       [financialKey("investments"), "Investment Operations Center", "Benjaire"],
-      [MALL_KEY, "Product & Growth Arcade", "Filler building"],
+      [MALL_KEY, "Product Marketplace", "Benjaire"],
       ["service:atlas-station", "Workflow Automation Hub", "Atlas"],
       [financialKey("harbor-residence"), "Client Success Center", "Benjaire"],
       [financialKey("circa"), "Team Residence Towers", "Benjaire"],
@@ -44,13 +44,13 @@ describe("workspace building names", () => {
       // Nov 24: the HQ has its own building in the Financial District corner; the Galleria is a filler grouped with it.
       [BOH_KEY, "Business Operations Center", "Benjaire"],
       [SUPPLIER_HUB_KEY, "Vendor & Supplier Hub", "Benjaire"],
-      ["service:atlas-galleria", "Business Operations Galleria", "Filler building"],
+      ["service:atlas-galleria", "Atlas Library", "Atlas"],
       ["service:skyline-stadium", "Atlas Commons Arena", "Filler building"],
       ["service:stadium-station", "Atlas Commons Station", "Filler building"],
       ["service:airport-building:terminal", "Atlas Airport Terminal", "Filler building"],
-      ["service:airport-building:tower", "Atlas Airport Control Tower", "Filler building"],
-      ["service:airport-building:cargo", "AI Engineering Hangar", "Filler building"],
-      ["service:airport-building:operations", "Security & Infrastructure Office", "Filler building"],
+      ["service:airport-building:tower", "Atlas Airport Control Tower", "Atlas"],
+      ["service:airport-building:cargo", "Atlas Airport Cargo Hangar", "Filler building"],
+      ["service:airport-building:operations", "Atlas Airport Operations Office", "Filler building"],
       // Nov 24: buildings that house no module carry a neutral filler name, labelled "Filler building".
       ["service:financial-station", "Business District Rail Station", "Filler building"],
     ];
@@ -79,7 +79,7 @@ describe("workspace building names", () => {
     expect(buildingDisplayName("service:financial-park", "Financial Park")).toBe("Financial Park");
     expect(buildingDisplayName("service:atlas-commons", "Atlas Commons")).toBe("Atlas Commons");
     expect(buildingOrganization("service:financial-park")).toBeUndefined();
-    expect(currentBuildingName("Atlas Marketplace")).toBe("Product & Growth Arcade");
+    expect(currentBuildingName("Atlas Marketplace")).toBe("Product Marketplace");
     expect(currentBuildingName("Financial District")).toBe("Financial District");
   });
 
@@ -95,7 +95,7 @@ describe("workspace building names", () => {
     expect(financialBuildingMatches("Financial Operations").map((b) => b.id)).toContain("banks");
     expect(landmarkMatches("Vantor").map((n) => n.key)).toEqual([DEALERSHIP_KEY]);
     expect(landmarkMatches("Central Station").map((n) => n.key)).toEqual(["service:atlas-station"]);
-    expect(buildingAliases(MALL_KEY)).toEqual(["Seaview Arcade", "Atlas Marketplace", "Product Marketplace"]);
+    expect(buildingAliases(MALL_KEY)).toEqual(["Product & Growth Arcade", "Seaview Arcade", "Atlas Marketplace"]);
   });
 
   it("reports bad entries instead of throwing, and lets another workspace bring its own names", () => {
@@ -114,6 +114,7 @@ describe("current names win over former names", () => {
     // Nov 24 rename: the old name now means the Center itself.
     expect(currentBuildingName("Business Operations HQ")).toBe("Business Operations Center");
     expect(currentBuildingName("Vendor & Supplier Hub")).toBe("Vendor & Supplier Hub");
-    expect(currentBuildingName("Atlas Galleria")).toBe("Business Operations Galleria");
+    expect(currentBuildingName("Atlas Galleria")).toBe("Atlas Library"); // Nov 29: the Galleria is the Atlas Library
+    expect(currentBuildingName("Business Operations Galleria")).toBe("Atlas Library");
   });
 });

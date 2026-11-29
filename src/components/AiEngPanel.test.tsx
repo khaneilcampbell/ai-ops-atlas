@@ -27,6 +27,7 @@ it("AI Engineering Center's panel lists every repository the whole building answ
   const html = render(repos);
   expect(html).toContain("1 failing CI");
   for (const r of list) expect(html).toContain(r.name);
-  // The modules of the buildings grouped into it show too (Knowledge Repository, Model Intelligence Lab).
-  for (const m of ["Knowledge Repository", "Model Intelligence Lab"]) expect(html).toContain(m);
+  // The modules of the buildings grouped into it show too (Model Intelligence Lab; Knowledge Repository moved to the
+  // Atlas Library on Nov 29).
+  expect(html).toContain("Model Intelligence Lab");
 });
