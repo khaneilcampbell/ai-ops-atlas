@@ -52,6 +52,21 @@ export const GALLERIA={
  /** Pavement round the whole building, plan metres past the ground floor, and past the widest overhang above it. */
  apron:6,apronPastOverhang:4,
 } as const;
+/**
+ * Nov 29 (Khaneil: "create door walk way for the command center lobby entrance", then "just add inside the building
+ * leave exterior"): the Command Center lobby's front door in the ground-floor glass at the V-notch, and a walkway from
+ * it in through the lobby to the atrium. Drawn inside only (GalleriaInterior); the map's exterior is unchanged.
+ * Plan metres for places, interior units for heights.
+ */
+export const GALLERIA_DOOR={
+ /** Centre of the doorway on the ground-floor glass, and its width along the glass (plan metres). */
+ at:[21.48,23.9] as Pt,width:4,
+ /** Door height and frame thickness, interior units. */
+ height:2.6,frame:.12,
+ /** The walkway runs from the door in through the lobby to this plan point at the atrium, this wide (plan metres). */
+ walkTo:[31,25.8] as Pt,walkWidth:3,
+ colors:{frame:'#7a5a32',glass:'#a9cbc6',walk:'#cbbf9f',edge:'#8d7a58',mat:'#2f4a3a'},
+} as const;
 /** The main entrance: the apex of the V-notch on the ground floor outline, plan metres. */
 export const GALLERIA_NOTCH:Pt=[21,24.6];
 

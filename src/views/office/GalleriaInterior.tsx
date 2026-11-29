@@ -9,7 +9,7 @@ import {type LightMode} from '../map3d/living';
 import {night as cityNight} from '../map3d/materials';
 import type {Pt} from '../map3d/roads';
 import {slabGeometry,wallGeometry} from '../map3d/Galleria';
-import {GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
+import {GALLERIA_DOOR,GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
 import CityOutside from './CityOutside';
 import AgencyCrowd from './AgencyCrowd';
 import type {CrowdPerson} from './agencyCrowdPlan';
@@ -17,7 +17,7 @@ import {useReducedMotion} from '../../lib/motion';
 import {lookHint,useInteriorTrackpad} from './useInteriorTrackpad';
 import {leaveBuilding} from './store';
 import '../../styles/skyline.css';
-import {BASE,COLUMN_IN,FINISH,GALLERIA_IN,centroid,fitout,galleriaRuns,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
+import {BASE,COLUMN_IN,FINISH,GALLERIA_IN,centroid,fitout,galleriaRuns,lobbyDoor,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
 export {GALLERIA_IN,fitout,galleriaRuns,toIn};
 export type {GalleriaRun} from './galleriaFitout';
 const ALL=99;
@@ -53,6 +53,8 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick}:{floor:number;y:numb
  const boxes=useMemo(()=>{
   const out:B[]=[];
   for(const u of units)out.push(...fitout(u,y,cutaway&&centroid(u.poly.map(toIn))[1]>2));
+  // The lobby's front door and walkway in (GALLERIA_DOOR).
+  if(floor===1)out.push(...lobbyDoor(y));
   // Glass balustrade with a warm rail round the atrium.
   if(atrium)atrium.forEach((a,i)=>{const b=atrium[(i+1)%atrium.length];out.push(seg(a,b,y,1,.04,A.glassTop),seg(a,b,y+1,.05,.08,'#c9a35a'));});
   // Lift and stair core beside the north lobby (plan grid 6/F).
@@ -106,7 +108,7 @@ export function galleriaCrowd(floor:number,y:number):CrowdPerson[]{
    out.push(person(`e${i}`,[start,away(a,.8),a,b,away(b,1.4),c,d,away(d,.8)],[3,0,0,0,5,0,0,0],1,i*9,i+11));}
  }
  // On the ground floor some shoppers walk out through the main entrance and back in later.
- if(floor===1){const door=toIn([23,25]),outside=toIn([12,25.6]);
+ if(floor===1){const door=toIn(GALLERIA_DOOR.at),outside=toIn([12,25.6]);
   for(let i=0;i<3;i++){const start=ring[(i*4)%ring.length];out.push(person(`x${i}`,[start,[door[0],y,door[1]],[outside[0]+i*.6,y,outside[1]+(i-1)*.8],[door[0],y,door[1]]],[2,0,9,0],1.1,i*7,i+15));}}
  units.filter(u=>u.kind!=='service').forEach((u,i)=>{
   const [x,z]=centroid(u.poly.map(toIn));

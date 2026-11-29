@@ -4,9 +4,9 @@ import { layoutMap } from "../mapLayout";
 import { buildScene } from "./scene";
 import { mapScene } from "./mapScene";
 import { COMMAND_CENTER_PROJECT, commandCenterSite, drawnElsewhere, presentCommandCenterMove } from "./commandCenterMove";
-import { GALLERIA_FLOORS, GALLERIA_UNITS, glassOutline, insidePoly } from "./galleriaPlan";
+import { GALLERIA_DOOR, GALLERIA_FLOORS, GALLERIA_UNITS, glassOutline, insidePoly } from "./galleriaPlan";
 import { CC_DESK_ROOMS, ccDesks, commandCenterAgents, roomTag, seatCommandCenterAgents } from "../office/commandCenterInteriorPlan";
-import { galleriaRuns, toIn } from "../office/galleriaFitout";
+import { fitout, galleriaRuns, lobbyDoor, toIn } from "../office/galleriaFitout";
 import { buildingDisplayName, currentBuildingName } from "../../modules/names";
 import { hostOf } from "../../modules/workspace";
 
@@ -82,5 +82,19 @@ describe("Atlas Command Center inside the Library building", () => {
     expect(total).toBeGreaterThanOrEqual(want.length);
     // Among the AI agents the map counts at the Command Center (some work from another building).
     expect(want.length).toBeLessThanOrEqual(cc(scene).agents);
+  });
+
+  it("has a front door in the lobby glass and a walkway in to the atrium, with no lobby wall across it (inside only)", () => {
+    const glass = glassOutline(0), [x, y] = GALLERIA_DOOR.at;
+    // The door stands on the ground-floor glass.
+    const onGlass = glass.some((a, i) => { const b = glass[(i + 1) % glass.length], t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1))); return Math.hypot(x - a[0] - (b[0] - a[0]) * t, y - a[1] - (b[1] - a[1]) * t) < .2; });
+    expect(onGlass).toBe(true);
+    const lobby = GALLERIA_UNITS.find((u) => u.id === "F1-lobby")!;
+    // The walkway ends inside the building, past the lobby, and the lobby's furniture and walls stay off it.
+    expect(insidePoly(glass, GALLERIA_DOOR.walkTo)).toBe(true);
+    const [dx, dz] = toIn(GALLERIA_DOOR.at), [tx, tz] = toIn(GALLERIA_DOOR.walkTo), half = GALLERIA_DOOR.walkWidth / 2 * .42;
+    const offWalk = (px: number, pz: number) => { const t = Math.max(0, Math.min(1, ((px - dx) * (tx - dx) + (pz - dz) * (tz - dz)) / ((tx - dx) ** 2 + (tz - dz) ** 2))); return Math.hypot(px - dx - (tx - dx) * t, pz - dz - (tz - dz) * t); };
+    for (const b of fitout(lobby, 0, false)) if (b.s[1] > .3) expect(offWalk(b.p[0], b.p[2]) - Math.max(b.s[0], b.s[2]) / 2, `lobby piece at ${b.p}`).toBeGreaterThan(half - .05);
+    expect(lobbyDoor(0).length).toBeGreaterThan(5);
   });
 });
