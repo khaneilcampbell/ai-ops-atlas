@@ -1,4 +1,5 @@
-import {AIENG,ANNEX,CAMPUS_LINK,COURT,HALL,TUNNEL,campusLevels,type CampusId,type CampusLevel} from "../map3d/aiEngineeringPlan";
+import {AIENG,AIENG_CIRCULATION,ANNEX,CAMPUS_LINK,COURT,HALL,TUNNEL,campusLevels,type CampusId,type CampusLevel} from "../map3d/aiEngineeringPlan";
+import {cutDoor} from "./reachability";
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 
 /**
@@ -42,7 +43,7 @@ export function campusLevel(id:CampusId,level:number,origin:[number,number]=camp
   for(const q of [[x0,x1,z0-.02,z0+.02],[x0,x1,z1-.02,z1+.02],[x0-.02,x0+.02,z0,z1],[x1-.02,x1+.02,z0,z1]] as R[])out.solid.push(over(q,h-.12,h,C.slab));
  };
  const desks=([x0,x1,z0,z1]:R,rows=2,step=.75,room:string=L.name)=>{
-  for(let i=0;i<rows;i++){const z=z0+(z1-z0)*(i+1)/(rows+1);for(let x=x0+.5;x<x1-.4;x+=step){out.solid.push(at(ix(x),.75,iz(z),1.2,.06,.7,O.oak),at(ix(x),.37,iz(z),.08,.74,.6,O.dark),at(ix(x),1.1,iz(z)-.2,.6,.38,.04,O.screen),at(ix(x),.45,iz(z)+.55,.45,.9,.45,O.chair));out.seats.push({x:ix(x),z:iz(z)+.55,level,room});}}};
+  for(let i=0;i<rows;i++){const z=z0+(z1-z0)*(i+1)/(rows+1);for(let x=x0+.5;x<x1-.4;x+=step){if(AIENG_CIRCULATION.lifts.some(L=>Math.abs(L.at[0]-x)<.75&&Math.abs(L.at[1]-z)<.6))continue;out.solid.push(at(ix(x),.75,iz(z),1.2,.06,.7,O.oak),at(ix(x),.37,iz(z),.08,.74,.6,O.dark),at(ix(x),1.1,iz(z)-.2,.6,.38,.04,O.screen),at(ix(x),.45,iz(z)+.55,.45,.9,.45,O.chair));out.seats.push({x:ix(x),z:iz(z)+.55,level,room});}}};
  const [x0,x1,z0,z1]=r,mx=(x0+x1)/2,mz=(z0+z1)/2;
  out.solid.push(over(r,-.3,0,C.slab),over(r,0,.02,L.kind==='lobby'||L.kind==='tunnel'?C.stone:"#e9e1cf",.05));
  if(L.kind==='tunnel'){
@@ -146,8 +147,17 @@ export function aiEngLevel(level:number):AiEngLevel{
  if(level===1||level===2)spaces.push([CAMPUS_LINK,"Link","Glazed link between the west wing and the tower block"]);
  for(const [r,name,sub] of spaces){const [x0,x1,z0,z1]=r;
   out.solid.push(box(r,-.3,0,C.slab),box(r,0,.02,C.stone));
-  for(const q of [[x0,x1,z0-.01,z0+.01],[x0,x1,z1-.01,z1+.01]] as R[])out.glass.push(box(q,0,WALL,C.glass));
+  // Glass on its outer faces only: the court's west and east ends, the link's north end (it is open to the parts).
+  for(const q of (r===COURT?[[x0-.01,x0+.01,z0,z1],[x1-.01,x1+.01,z0,z1]]:[[x0,x1,z0-.01,z0+.01]]) as R[])out.glass.push(box(q,0,WALL,C.glass));
   out.labels.push({name,sub,p:[((x0+x1)/2-ox)*K,2.4,((z0+z1)/2-oz)*K]});}
+ // Nov 28 (Khaneil: "add elevators and entrances for agents"): a lift in each part on every level it serves (a glass shaft
+ // in an ivory frame, the car's bronze doors, a label), and doorways cut where the parts, the court and the link meet and
+ // where agents come in (AIENG_CIRCULATION).
+ for(const L of AIENG_CIRCULATION.lifts)if((L.levels as readonly number[]).includes(level)){const x=(L.at[0]-ox)*K,z=(L.at[1]-oz)*K,w=1.3;
+  out.glass.push({p:[x,WALL/2,z],s:[w,WALL,w],c:C.glass});out.solid.push({p:[x,WALL+.06,z],s:[w+.1,.12,w+.1],c:C.frame},{p:[x,1.1,z+w/2+.02],s:[.7,2.2,.04],c:C.fin});
+  out.labels.push({name:`Lift · ${L.name}`,sub:level===0?"Up from the tunnel concourse":"Every floor of this part",p:[x,2.9,z]});}
+ for(const d of [...AIENG_CIRCULATION.doors.filter(d=>(d.levels as readonly number[]).includes(level)),...AIENG_CIRCULATION.entrances.filter(e=>e.level===level)]){
+  const x=(d.at[0]-ox)*K,z=(d.at[1]-oz)*K;out.glass=cutDoor(out.glass,d.line,x,z,1.3);out.solid=cutDoor(out.solid,d.line,x,z,1.3);}
  return out;
 }
 export const AIENG_INTERIOR_LEVELS=campusLevelIds('anchor');

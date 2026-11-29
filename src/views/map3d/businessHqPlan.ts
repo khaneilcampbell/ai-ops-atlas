@@ -121,6 +121,31 @@ export const BOH_ENTRANCE={
  wing:{x:-7.6,approach:[[-4.65,-8.65],[-4.65,-7.65],[-7.6,-7.65],[-7.6,-4.2],[-7.6,-3.95]]},
 } as const;
 
+/**
+ * Getting agents to every part (Khaneil, Nov 28: "add elevators and entrances for agents to be able to access all parts of
+ * the buildings to work"), model space [x, y] like BOH_ENTRANCE: the lifts besides the tower's own (the interior's shared
+ * lift and stair cores), with the floors (interior levels) each serves, and every way in. Drawn inside
+ * (businessHqInteriorPlan.ts: a glass shaft and car on each floor it serves) and outside (bohWaterfront.ts: the glazed
+ * overrun on the roof); a test walks every desk from these entrances.
+ */
+export const BOH_CIRCULATION={
+ lifts:[
+  // Up the Investment Operations wing to its top deck, where it is the east round tower's lift core.
+  {name:'Investment Operations wing',x:-5.6,y:2.6,levels:[0,1,2,3,4,5],roof:0},
+  // Up the operations wing's east leg to its roof (overrun on the east leg's green roof).
+  {name:'Operations wing',x:10.65,y:-3.4,levels:[0,1,2,3,4,5],roof:5*BOH_HEIGHTS.storey+.12},
+  // The Vendor & Supplier Hub's two floors (overrun on its roof, beside the skylight).
+  {name:'Vendor & Supplier Hub',x:8.45,y:.05,levels:[0,1],roof:1.72+.3},
+ ],
+ entrances:[
+  {name:'Main entrance',x:0,y:-3.05-BOH_GROW,level:0},
+  {name:'Investment Operations wing entrance',x:-7.6,y:-3.85,level:0},
+  {name:'Operations wing entrance',x:8.9,y:-7.75,level:0},
+  {name:'Vendor & Supplier Hub entrance',x:8.9,y:-2.8,level:0},
+  {name:'Station bridge',x:-11.0,y:4.31,level:2},
+ ],
+} as const;
+
 /** The approach as map points [x, y, z] at ground level, street first. */
 export function businessHqApproach(p:BusinessHqPlan,door:'main'|'wing'='main'):[number,number,number][]{
  return (door==='wing'?BOH_ENTRANCE.wing.approach:BOH_ENTRANCE.approach).map(([x,y])=>[p.x+x,0,p.z-y]);

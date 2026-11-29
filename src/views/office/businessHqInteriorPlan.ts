@@ -2,7 +2,7 @@ import {BOH_FINISH} from "../map3d/bohFinish";
 import {STATION_OFFICE_ID} from "./stationInteriorPlan";
 import {OFFICE_COLORS as O} from "./palette";
 import {WATERFRONT,terraceBreaks,terraceDepth} from "../map3d/bohWaterfront";
-import {BOH_TIERS} from "../map3d/businessHqPlan";
+import {BOH_CIRCULATION,BOH_TIERS} from "../map3d/businessHqPlan";
 
 /**
  * Business Operations HQ inside "Enter building" (Khaneil, 2026-11-24: "the interior does not match the exterior").
@@ -413,6 +413,11 @@ export function hqLevel(level:number):HqLevel{
    {name:"Plant room",sub:"Dark green, white frame",p:[ix(1.4),2.9,iz(1.9)]},{name:"Rooflight",sub:"Daylight down the atrium",p:[0,1.6,iz(-2.9)]});
  }
  westWing(level,out);opsWing(level,out);waterfront(level,out);
+ // Nov 28: the lifts that reach the wings, the operations wing and the hub (BOH_CIRCULATION), on every floor they serve:
+ // a glass shaft in a warm-stone frame with the car's doors, and a label.
+ for(const L of BOH_CIRCULATION.lifts)if((L.levels as readonly number[]).includes(level)){const x=ix(L.x),z=iz(L.y),w=1.3;
+  out.glass.push(at(x,WALL/2,z,w,WALL,w,C.glass));out.solid.push(at(x,WALL+.06,z,w+.1,.12,w+.1,C.stone),at(x,1.1,z+w/2+.02,.7,2.2,.04,C.bronze));
+  out.labels.push({name:`Lift · ${L.name}`,sub:`Every floor it serves, ${level===0?"from the ground":"to the ground"}`,p:[x,2.9,z]});}
  return {level,title,...out};
 }
 

@@ -192,7 +192,9 @@ describe("AI Engineering Center is one building (Khaneil, Nov 25: \"make the who
       const holds = AIENG_LEVELS.findIndex((A) => A.kind !== "tunnel" && L.y0 >= A.y0 - 1e-9 && L.y0 < A.y1 - 1e-9);
       expect(to === holds || (to === holds + 1 && PART_LEVELS[id][j - 1] === holds), `${id} ${L.name}`).toBe(true);
       const part = campusLevel(id, j, campusCentre("anchor")), merged = aiEngLevel(to);
-      for (const q of part.solid) expect(merged.solid).toContainEqual(q);
+      // Its floor plates and desks (walls may have doorways cut where the parts meet, Nov 28).
+      for (const q of part.solid.filter((q) => Math.abs(q.s[1] - 0.3) < 1e-9)) expect(merged.solid).toContainEqual(q);
+      for (const st of part.seats) expect(merged.seats).toContainEqual({ ...st, level: to });
       expect(new Set(merged.labels.map((b) => b.name)).size, `level ${to} labels unique`).toBe(merged.labels.length);
     });
     for (const l of AIENG_INTERIOR_LEVELS) for (const b of aiEngLevel(l).labels) expect(b.name).not.toMatch(/Annex|Collaboration Hall/);

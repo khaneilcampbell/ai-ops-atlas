@@ -99,6 +99,33 @@ export const COURT=R([-5.2,5.2,.8,1.8]);
  * tunnel's light wells are rooflights on its roof. */
 export const COURT_H=2*F;
 /**
+ * Getting agents everywhere (Khaneil, Nov 28: "add elevators and entrances for agents to be able to access all parts of
+ * the buildings to work"), plan positions placed like the rest (P/gx/gz): a lift in each part, on the interior levels it
+ * serves (0 the tunnel concourse, 1 ground, 2 the skybridge floor, ...); doors between the parts, the court and the link;
+ * and the ways in. `line` is the wall a door stands in: 'x' a wall along z at its x, 'z' a wall along x at its z. Drawn
+ * inside (aiEngineeringInteriorPlan.ts) and outside (glazed shafts, the court's street doors); a test walks every desk.
+ */
+export const AIENG_CIRCULATION={
+ lifts:[
+  {name:'Tower',at:P([2.7,-1.8]),levels:[0,1,2,3,4,5,6],top:15*F},
+  {name:'West wing',at:P([-2.9,-1.8]),levels:[1,2,3,4],top:7*F},
+  {name:'Front hall',at:P([0,2.95]),levels:[1,2,3],top:2*F},
+ ],
+ doors:[
+  {name:'Court to tower block',at:P([2.7,.8]),line:'z',levels:[1]},
+  {name:'Court to west wing',at:P([-2.9,.8]),line:'z',levels:[1]},
+  {name:'Court to front hall',at:P([0,1.8]),line:'z',levels:[1]},
+  {name:'Link to west wing',at:P([-.6,-1.8]),line:'x',levels:[1,2]},
+  {name:'Link to tower block',at:P([.2,-1.8]),line:'x',levels:[1,2]},
+ ],
+ entrances:[
+  {name:'Front hall entrance',at:P([0,4.4]),line:'z',level:1},
+  {name:'Court west entrance',at:P([-5.2,1.3]),line:'x',level:1},
+  {name:'Court east entrance',at:P([5.2,1.3]),line:'x',level:1},
+  {name:'Station skybridge',at:[5.2,gz(-3.77)] as const,line:'x',level:2},
+ ],
+} as const;
+/**
  * The underground pedestrian tunnel loop (below grade, `depth`): a closed loop through all three buildings, spurs to the
  * two glass entry portals (the Annex's west side, the Hall's east side), and two glass light wells in the court where the
  * loop's legs pass under it. Model space, like everything here.
@@ -277,6 +304,12 @@ export function aiEngCampusParts(p:AiEngPlan,base:number):CampusParts{
   for(let x=px0;x<=px1+.01;x+=.2)box(out.solid,x-.015,x+.015,pz0-.05,pz1+.05,top+.7,top+.74,K.fin);}
  // ---- The glazed link between the Annex and the anchor.
  {const out=parts.anchor,[x0,x1,z0,z1]=CAMPUS_LINK;glassBlock(out,CAMPUS_LINK,0,CAMPUS_LINK_H);kit(out).box(out.solid,x0,x1,z0,z1,CAMPUS_LINK_H+.1,CAMPUS_LINK_H+.16,K.green);
+  // Nov 28: the lifts' glazed shafts, ground to each part's top (seen through its glass), in ivory corner posts; and the
+  // court's two street doors: lit glass doors under a champagne canopy (AIENG_CIRCULATION).
+  for(const L of AIENG_CIRCULATION.lifts){const [lx,lz]=L.at,w=.27,{box:b}=kit(out);b(out.glass,lx-w,lx+w,lz-w,lz+w,0,L.top,K.glass);
+   for(const sx of [-1,1])for(const sz of [-1,1])b(out.solid,lx+sx*w-.03,lx+sx*w+.03,lz+sz*w-.03,lz+sz*w+.03,0,L.top,K.frame);}
+  for(const e of AIENG_CIRCULATION.entrances.filter(e=>e.name.startsWith('Court'))){const [ex,ez]=e.at,o=Math.sign(ex),{box:b}=kit(out);
+   b(out.lights,ex+o*.01-.005,ex+o*.01+.005,ez-.3,ez+.3,0,.62,K.glow);b(out.solid,Math.min(ex,ex+o*.5),Math.max(ex,ex+o*.5),ez-.45,ez+.45,.78,.84,K.fin);}
   // The enclosed court (winter garden): glass, slab lines and a planted roof edge, flush with both podiums and the hall.
   const [cx0,cx1,cz0,cz1]=COURT;glassBlock(out,COURT,0,COURT_H);kit(out).box(out.solid,cx0+.1,cx1-.1,cz0+.05,cz0+.25,COURT_H+.1,COURT_H+.18,K.green);kit(out).box(out.solid,cx0+.1,cx1-.1,cz1-.25,cz1-.05,COURT_H+.1,COURT_H+.18,K.green);}
  // ---- AI Operations Collaboration Hall: low, wide, with rounded ends, warm glazing, a planted roof edge, two glass

@@ -1,6 +1,6 @@
 import type {Inst} from './models';
 import {BOH_FINISH} from './bohFinish';
-import {BOH_HEIGHTS,BOH_MODEL} from './businessHqPlan';
+import {BOH_CIRCULATION,BOH_HEIGHTS,BOH_MODEL} from './businessHqPlan';
 
 /**
  * Business Operations Center's waterfront additions (Khaneil, 2026-11-25 concept render; "keep tower, add around it"):
@@ -87,5 +87,9 @@ export function waterfrontParts(cx:number,cz:number,base:number):WaterfrontParts
   for(let k=1;k<=t.storeys;k++)out.rings.push({p:p(t.x,D.h+k*STOREY-.05,t.y),s:[2*(t.r+F.balcony),.05,2*(t.r+F.balcony)],c:K.ring});
   out.cyl.push({p:p(t.x,top,t.y),s:[2*(t.r+.05),.08,2*(t.r+.05)],c:K.crown});
   out.balls.push({p:p(t.x,top+.08,t.y),s:[t.r+.02,.32,t.r+.02],c:K.cap});}
+  // Nov 28: the lifts' glazed overruns on the roofs they rise through (BOH_CIRCULATION; the wing's lift is the round tower's core).
+ for(const L of BOH_CIRCULATION.lifts)if(L.roof>0){const h=L.roof,w=.27;
+  box(out.glass,L.x-w,L.x+w,L.y-w,L.y+w,h,h+.5,K.towerGlass);box(out.solid,L.x-w-.04,L.x+w+.04,L.y-w-.04,L.y+w+.04,h+.5,h+.58,K.slab);
+  box(out.solid,L.x-w-.02,L.x+w+.02,L.y-w-.02,L.y+w+.02,h,h+.04,K.stone);}
  return out;
 }
