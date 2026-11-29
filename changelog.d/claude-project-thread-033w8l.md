@@ -1,0 +1,1 @@
+- 2026-11-29 · New Career Studio tab under Mission, and its n8n workflow as an unpublished draft: give it your profile export or resume plus job links, and it checks which roles are still open, ranks up to 10 in a spreadsheet, and builds a master resume reference for you to review. It never applies or messages anyone. Choosing a job and tailored drafts come next (#PR)

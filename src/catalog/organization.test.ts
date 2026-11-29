@@ -100,6 +100,7 @@ describe("automation categories", () => {
         "brand-strategist",
         "canva-mockups",
         "career-execution",
+      "career-opportunity-studio",
         "commerce-loop",
         "commerce-operations-manager",
         "copy-strategist",

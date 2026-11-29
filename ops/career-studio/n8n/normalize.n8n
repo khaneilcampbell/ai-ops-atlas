@@ -1,0 +1,14 @@
+// ==== Normalize Profile (n8n Code node, after the whole engine). Stage 1: validated inputs and the
+// candidate profile from the supplied sources and confirmed career facts, then one item per listing to check.
+const input = $('Read Inputs').first().json;
+const R = { ...input.raw };
+if (!R.resumeText) { try { const x = $('Extract resume PDF').first().json; if (x && typeof x.text === 'string') R.resumeText = x.text; } catch (e) { /* no PDF resume */ } }
+let facts = [];
+try { facts = $('Read confirmed career facts').all().map((i) => i.json).filter((r) => r && r.fact_id); } catch (e) { facts = []; }
+R.verifiedFacts = facts;
+const prep = prepare(R, Date.now());
+if (input.skipped && input.skipped.length) prep.valid.warnings.push('Files not read: ' + input.skipped.join(', '));
+const out = prep.checks.map((c) => ({ json: { url: c.url, source: c.source, skip: false } }));
+if (!out.length) out.push({ json: { url: null, source: null, skip: true } });
+out[0].json.prep = prep;
+return out;

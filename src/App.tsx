@@ -12,6 +12,7 @@ import { relative } from "./lib/time";
 import { syncStatus } from "./lib/syncStatus";
 import { MissionControl } from "./views/MissionControl";
 import { CommandCenterView } from "./views/CommandCenter";
+import { CareerStudioView } from "./views/CareerStudio";
 import { GridView } from "./views/Grid";
 import { ActivityView } from "./views/Activity";
 import { ViewSwitch } from "./components/ViewSwitch";
@@ -175,6 +176,7 @@ export default function App() {
         <ErrorBoundary key={view}>
           {view === "overview" && <MissionControl attention={attention} />}
           {view === "command-center" && <CommandCenterView />}
+          {view === "career-studio" && <CareerStudioView />}
           {view === "tasks" && <TaskCenterView />}
           {view === "workflows" && <WorkflowIntelligenceView />}
           {view === "business" && <BusinessView />}

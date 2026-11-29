@@ -1,0 +1,29 @@
+// ==== Read Inputs (n8n Code node, no engine). Turns the profile form into the engine's input: form
+// fields by name, CSV and text files decoded, a PDF resume handed to "Extract resume PDF" as binary
+// "data". Nothing here is stored; the workflow keeps no data from successful runs.
+const item = $input.first();
+const f = item.json || {};
+const bin = item.binary || {};
+const get = (name, label) => (f[name] != null ? f[name] : f[label] != null ? f[label] : '');
+const MAX = 2 * 1024 * 1024;
+const linkedinFiles = [], skipped = [];
+let resumeText = '', resumeFile = null, pdfKey = null;
+for (const key of Object.keys(bin)) {
+  const b = bin[key], name = String(b.fileName || key), ext = name.toLowerCase().split('.').pop();
+  const isResume = /resume/i.test(key) || (!/linkedin/i.test(key) && ext !== 'csv');
+  if (isResume && ext === 'pdf') { pdfKey = key; resumeFile = name; continue; }
+  if (!['csv', 'txt', 'md', 'text'].includes(ext)) { skipped.push(name + ' (use PDF, TXT or the LinkedIn CSV files)'); continue; }
+  const buf = await this.helpers.getBinaryDataBuffer(0, key);
+  if (buf.length > MAX) { skipped.push(name + ' (over 2 MB)'); continue; }
+  const text = buf.toString('utf8');
+  if (isResume) { resumeText = text; resumeFile = name; } else linkedinFiles.push({ name, text });
+}
+const checked = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).map((x) => String(x).trim()).filter(Boolean);
+const raw = {
+  profileText: get('profile_text', 'Profile text'), resumeText, resumeFile, linkedinFiles,
+  linkedinUrl: get('linkedin_url', 'LinkedIn profile URL'), location: get('location', 'Target location'), radiusMiles: get('radius_miles', 'Commute radius (miles)'),
+  workModes: checked(get('work_modes', 'Work mode')), salaryFloor: get('salary_floor', 'Salary floor'), salaryTargetMin: get('salary_target_min', 'Target salary minimum'), salaryTargetMax: get('salary_target_max', 'Target salary maximum'),
+  roleFamilies: get('role_families', 'Target role families'), exclusions: get('exclusions', 'Exclusions'), jobLinks: get('job_links', 'Job links'), alertEmails: get('alert_emails', 'Job-alert emails'),
+  includeUnverified: checked(get('include_unverified', 'Include unverified listings')).length > 0,
+};
+return [{ json: { raw, pdfKey, skipped }, ...(pdfKey ? { binary: { data: bin[pdfKey] } } : {}) }];
