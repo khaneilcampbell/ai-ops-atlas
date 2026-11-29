@@ -116,7 +116,7 @@ describe("Atlas Galleria cutaway (Nov 29)", () => {
 
 describe("Atlas Stadium cutaway (Nov 29)", () => {
   const a = { x: 10, z: 20, w: STADIUM_BOX.w, d: STADIUM_BOX.d, accessX: 0, accessZ: 0 };
-  const b = stadiumCutaway(a), [near] = cutawayParts([b], 0, { [b.key]: true }), [cx, cz] = stadiumCentre(a);
+  const b = stadiumCutaway(a), [near] = cutawayParts([b], 0, { [b.key]: true }), [cx] = stadiumCentre(a);
   it("fills the hall's own glass line on the map, the bowl round the court", () => {
     const xs = near.glass.map((q) => Math.abs(q.p[0] - cx));
     expect(Math.max(...xs)).toBeCloseTo((STADIUM.hall.x1 - 0.04) * STADIUM_SCALE, 1);
