@@ -10,6 +10,7 @@ import {GITHUB_ANNEX,type GithubAnnex} from './githubAnnex';
 import {TERRACE_H} from './scene';
 import {useQualityLevel} from '../../lib/governor';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 const noRaycast=()=>null;
 
@@ -64,7 +65,7 @@ export function GithubTower({tower:t,annex,base,g,m,pick,night=false}:{tower:Tow
    podiumGlass:focusable(new THREE.MeshStandardMaterial({map:world[0],emissiveMap:world[1],emissive:'#ffffff',emissiveIntensity:0,roughness:.12,metalness:.4})),
    concrete:focusable(patterned('#e5e5e2','stone',{roughness:.88})),
    glass:focusable(new THREE.MeshStandardMaterial({map:tex.map,emissiveMap:tex.glow,emissive:'#ffffff',emissiveIntensity:0,roughness:.12,metalness:.4})),
-   lobby:focusable(new THREE.MeshStandardMaterial({color:'#3a4650',roughness:.15,metalness:.4,emissive:'#ffd6a0',emissiveIntensity:0})),
+   lobby:focusable(new THREE.MeshStandardMaterial({color:A.glassDark,roughness:.15,metalness:.4,emissive:'#ffd6a0',emissiveIntensity:0})),
    rails:focusable(new THREE.MeshStandardMaterial({color:'#b4d3df',transparent:true,opacity:.3,roughness:.1,metalness:.1,depthWrite:false})),
   };
  },[]);

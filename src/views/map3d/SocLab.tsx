@@ -9,6 +9,7 @@ import {compactGeometry} from './atlasHqGeometry';
 import {SOC_LAB,planSocLab,socLabHeight,type Box,type Kind} from './socLabPlan';
 import {useQualityLevel} from '../../lib/governor';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 const noRaycast=()=>null;
 /** One curtain-wall tile: four panes across and two storeys up. */
@@ -88,7 +89,7 @@ export function SocLab({tower:t,base,g,m,pick,night=false}:{tower:Tower;base:num
   return {
    textures:[glass.map,glass.glow,glass.depth],
    curtain:focusable(new THREE.MeshStandardMaterial({map:glass.map,emissiveMap:glass.glow,emissive:'#ffffff',emissiveIntensity:0,bumpMap:glass.depth,bumpScale:1.2,roughnessMap:glass.depth,roughness:.75,metalness:.12})),
-   steel:focusable(new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.45,metalness:.35})),
+   steel:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.45,metalness:.35})),
    cyan:focusable(new THREE.MeshStandardMaterial({color:'#8fd3df',emissive:'#2ad8ff',emissiveIntensity:.5,roughness:.3,toneMapped:false})),
    lobby:focusable(new THREE.MeshStandardMaterial({color:'#b3c1c9',roughness:.35,metalness:.15,emissive:'#ffd7a0',emissiveIntensity:0})),
   };

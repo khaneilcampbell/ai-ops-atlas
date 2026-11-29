@@ -9,6 +9,7 @@ import {compactGeometry} from './atlasHqGeometry';
 import {PORTFOLIO_SITE,planPortfolioSite,type Box,type Panel} from './portfolioSitePlan';
 import {useQualityLevel} from '../../lib/governor';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 const canvas=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')!] as const;};
 const texture=(c:HTMLCanvasElement,repeat?:number)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;if(repeat){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/repeat,1/repeat);}return t;};
@@ -88,14 +89,14 @@ export function PortfolioSite({tower:t,base,g,m,pick,night=false}:{tower:Tower;b
   const slat=slatTexture(),rail=railTexture(),panes=paneTextures(),gate=gateTexture();
   return {
    textures:[slat,rail,panes.map,panes.glow,gate],
-   white:focusable(new THREE.MeshStandardMaterial({color:'#f2efe9',roughness:.85,metalness:0})),
+   white:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.85,metalness:0})),
    slats:focusable(new THREE.MeshStandardMaterial({map:slat,roughness:.8,metalness:0})),
    rail:focusable(new THREE.MeshStandardMaterial({map:rail,transparent:true,alphaTest:.4,side:THREE.DoubleSide,roughness:.6,metalness:.2})),
-   dark:focusable(new THREE.MeshStandardMaterial({color:'#2d2a27',roughness:.6,metalness:.3})),
-   lobby:focusable(new THREE.MeshStandardMaterial({color:'#2a3034',roughness:.2,metalness:.4,emissive:'#ffcf96',emissiveIntensity:0})),
+   dark:focusable(new THREE.MeshStandardMaterial({color:A.mullion,roughness:.6,metalness:.3})),
+   lobby:focusable(new THREE.MeshStandardMaterial({color:A.glassDark,roughness:.2,metalness:.4,emissive:'#ffcf96',emissiveIntensity:0})),
    glass:focusable(new THREE.MeshStandardMaterial({map:panes.map,emissiveMap:panes.glow,emissive:'#ffffff',emissiveIntensity:0,roughness:.12,metalness:.35})),
    gate:focusable(new THREE.MeshStandardMaterial({map:gate,emissiveMap:gate,emissive:'#ffffff',emissiveIntensity:0,roughness:.6})),
-   ceiling:focusable(new THREE.MeshStandardMaterial({color:'#efe8dc',roughness:.9,emissive:'#ffc98a',emissiveIntensity:0})),
+   ceiling:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.9,emissive:'#ffc98a',emissiveIntensity:0})),
   };
  },[]);
  useEffect(()=>{
