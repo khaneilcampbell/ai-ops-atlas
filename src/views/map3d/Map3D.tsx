@@ -36,7 +36,7 @@ import {BOH_KEY,BOH_NAME,CLEARED_FOR_BOH,SUPPLIER_HUB_KEY,SUPPLIER_HUB_NAME,busi
 import {BohWaterfront,BusinessHq} from "./BusinessHq";
 import {AIENG_KEY,AIENG_NAME,CAMPUS_BUILDINGS,CLEARED_FOR_AIENG,aiEngFootprint,presentAiEngineering} from "./aiEngineeringPlan";
 import {AiEngineeringCenter} from "./AiEngineeringCenter";
-import {clearForBusinessStation} from "./businessStationPlan";
+import {BUSINESS_STATION_KEY,businessStationBox,clearForBusinessStation} from "./businessStationPlan";
 import {hostOf} from "../../modules/workspace";
 import {VenueBridge} from "./VenueBridge";
 import {Freight} from "./FreightModel";
@@ -238,7 +238,7 @@ export function anchorsOf(scene: Scene3D, layout: Layout) {
   // The Financial District is no longer one selectable building (Khaneil, 2026-11-24): its towers now belong to different core
   // buildings, so only each tower and Financial Park can be selected.
   if(scene.financial){const f=scene.financial;for(const b of f.buildings)m.set(financialKey(b.id),{x:f.x+b.x,z:f.z+b.z,y0:TERRACE_H,y1:TERRACE_H+b.height+1.2,w:financialDimensions(b.id).w,d:financialDimensions(b.id).d});m.set(FINANCIAL_PARK_KEY,{x:f.x+f.park.x+f.park.w/2,z:f.z+f.park.z+f.park.d/2,y0:TERRACE_H,y1:TERRACE_H+1.5,w:f.park.w,d:f.park.d});}
-  if(scene.communityRail?.loop)for(const stop of scene.communityRail.loop.stops){const [x,z]=stop.point;m.set(stop.id,{x,z,y0:TERRACE_H,y1:TERRACE_H+COMMUNITY.platformRise+1.5,w:8,d:8});}
+  if(scene.communityRail?.loop)for(const stop of scene.communityRail.loop.stops){const [x,z]=stop.point;if(stop.id===BUSINESS_STATION_KEY){const b=businessStationBox(stop);m.set(stop.id,{x:b.x,z:b.z,y0:TERRACE_H,y1:TERRACE_H+b.top,w:b.w,d:b.d});continue;}m.set(stop.id,{x,z,y0:TERRACE_H,y1:TERRACE_H+COMMUNITY.platformRise+1.5,w:8,d:8});}
   else if(scene.communityRail){for(const [key,[x,z]]of [[ATLAS_STATION_KEY,scene.communityRail.hills],["service:financial-station",scene.communityRail.financial]] as const)m.set(key,{x,z,y0:TERRACE_H,y1:TERRACE_H+COMMUNITY.platformRise+1.5,w:8,d:8});}
   if(scene.airport)m.set(AIRPORT_KEY,{x:airportPoint(scene.airport,AIRPORT_LAYOUT.terminalX,AIRPORT_LAYOUT.terminalZ)[0],z:scene.airport.z+AIRPORT_LAYOUT.terminalZ,y0:TERRACE_H,y1:TERRACE_H+3.4,w:3.8,d:10.5});
   // The gold jet moves round the loop; selecting it frames its gate, where it boards (goldJetPlan).

@@ -5,6 +5,7 @@ import { layoutMap } from "../mapLayout";
 import { buildScene } from "./scene";
 import { BOH_KEY, BOH_MODEL, businessHqFootprints, businessHqGrounds, presentBusinessHq } from "./businessHqPlan";
 import { AIENG, ANNEX, HALL, aiEngFootprint, presentAiEngineering } from "./aiEngineeringPlan";
+import { BUSINESS_STATION, BUSINESS_STATION_KEY, businessStationBox } from "./businessStationPlan";
 
 /** Khaneil, Nov 28: "fix selection when mouse hover over building make it consistent for all building". */
 const map = readFileSync("src/views/map3d/Map3D.tsx", "utf8");
@@ -35,5 +36,11 @@ describe("one hover for every building", () => {
     const cut = readFileSync("src/views/map3d/CenterCutaways.tsx", "utf8");
     expect((cut.match(/pick\.of\(/g) ?? []).length).toBe((cut.match(/pick\.of\(p\.\w+\.map\(\(\) => p\.key\)\)/g) ?? []).length);
     expect(BOH_KEY).toBe("service:business-operations-hq");
+  });
+  it("frames Business District Rail Station by its own canopy, not a fixed square", () => {
+    const s = buildScene(layoutMap(catalog, [], "district")), stop = s.communityRail!.loop!.stops.find((x) => x.id === BUSINESS_STATION_KEY)!, b = businessStationBox(stop), c = BUSINESS_STATION.canopy;
+    expect(Math.max(b.w, b.d)).toBeGreaterThanOrEqual(c.x1 - c.x0 - 1e-6); expect(Math.min(b.w, b.d)).toBeGreaterThanOrEqual(Math.min(c.x1 - c.x0, c.z1 - c.z0) - 1e-6);
+    expect(b.w === 8 && b.d === 8).toBe(false); expect(b.top).toBeCloseTo(c.base + c.crown, 9);
+    expect(map).toMatch(/if\(stop\.id===BUSINESS_STATION_KEY\)\{const b=businessStationBox\(stop\)/);
   });
 });

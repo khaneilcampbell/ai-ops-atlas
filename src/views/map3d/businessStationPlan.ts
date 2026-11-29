@@ -76,6 +76,15 @@ export interface BusinessStationParts{
 
 /** World point of a station-local point. */
 const W=(stop:Pick<RailStop,'point'|'yaw'>,x:number,z:number)=>stationPoint(stop,x,z);
+/**
+ * Nov 29 (one hover for every building): the station's hover and pick box, the canopy's corners on the map (it turns
+ * with the track), so the highlight frames the station itself rather than a fixed square.
+ */
+export function businessStationBox(stop:Pick<RailStop,'point'|'yaw'>){
+ const c=BUSINESS_STATION.canopy,pts=[[c.x0,c.z0],[c.x1,c.z0],[c.x1,c.z1],[c.x0,c.z1]].map(([x,z])=>W(stop,x,z));
+ const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+ return {x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,top:c.base+c.crown};
+}
 
 /**
  * The station's parts in world space (heights from `base`, the terrace top), and the bridge to the Center when the
