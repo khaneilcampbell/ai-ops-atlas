@@ -91,9 +91,9 @@ test.describe("phone", () => {
     expect(Math.abs(box.x - (threeD.x + threeD.width))).toBeLessThan(2);
     await toggle.tap();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    // With nothing selected, the house button opens the office where agents are working
-    // (buildingDefinition.busiestOffice), so a building is selected now.
-    await expect(page.getByText("PROJECT BUILDING", { exact: false }).first()).toBeVisible();
+    // Nov 28 (inside.ts FLY_TO_BUSIEST off): the camera stays put and everything opens round the current view, so
+    // turning Inside on selects no building.
+    await expect(page.getByText("PROJECT BUILDING", { exact: false })).toHaveCount(0);
     await settle(page, 6);
     await expect.poll(async () => (await insideAfter(page)).open, { timeout: 60_000 }).toBeGreaterThan(0);
     await check(page, "inside-phone");
