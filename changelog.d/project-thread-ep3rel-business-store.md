@@ -1,0 +1,1 @@
+- 2026-11-30 · Business records now still save when the app's local storage is nearly full: Atlas clears its refreshable GitHub cache first, the same way tasks and workflow runs already did (#PR)

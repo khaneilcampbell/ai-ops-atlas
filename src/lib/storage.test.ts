@@ -17,6 +17,7 @@ vi.stubGlobal("localStorage", {
 
 const { save, load, writeWithRoom } = await import("./storage");
 const { trimEtags } = await import("../github/transport");
+const { localBusinessBackend } = await import("../business/store");
 
 describe("local storage when it is full", () => {
   beforeEach(() => {
@@ -39,6 +40,13 @@ describe("local storage when it is full", () => {
     data.set("atlas:tasks", "t".repeat(900));
     expect(() => writeWithRoom("atlas:workflow-runs", "r".repeat(500))).toThrow();
     expect(data.get("atlas:tasks")).toHaveLength(900);
+  });
+
+  it("saves business records by dropping the GitHub caches, like the other stores", () => {
+    data.set("atlas:etags", "x".repeat(600));
+    localBusinessBackend.write("b".repeat(700));
+    expect(data.get("atlas:business")).toHaveLength(700);
+    expect(data.has("atlas:etags")).toBe(false);
   });
 
   it("never drops the cache it is writing", () => {
