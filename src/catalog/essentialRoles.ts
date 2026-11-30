@@ -4,6 +4,7 @@ import { moduleType } from "../modules/catalog";
 import { buildingDisplayName } from "../modules/names";
 import { WORKSPACE, hostOf } from "../modules/workspace";
 import type { Operational } from "../registry/types";
+import { landmarkWorkplace } from "./workplaces";
 
 // The Agents tab groups every entry under one of a few essential roles (Khaneil, 2026-11-17). A role
 // is an organizational grouping for the directory only: it is not a new runtime, never runs anything
@@ -29,6 +30,7 @@ export const ESSENTIAL_ROLES: EssentialRole[] = [
   { id: "benjaire-product-lab", name: "Product Research Lead", purpose: "Product Lab research, competitors, customer insights, scoring and brief writing.", agents: ["benjaire-product-lab"], skills: ["benjaire-product-lab-research", "benjaire-product-lab-competitors", "benjaire-product-lab-customers", "benjaire-product-lab-scoring", "benjaire-product-lab-brief"] },
   { id: "benjaire-inquiry-manager", name: "Client Operations Lead", purpose: "Inquiries, reply preparation, reminders and digests.", agents: ["benjaire-inquiry-manager"] },
   { id: "commerce-operations-manager", name: "Commerce Operations Lead", purpose: "Product publishing, fulfillment and sales reporting.", agents: ["commerce-operations-manager", "benjaire-shop-manager"] },
+  { id: "trade-desk", name: "Investment Operations Lead", purpose: "Market research, trade checks and the trade journal, within Khaneil's limits.", agents: ["trade-desk", "market-research"] },
   { id: "development-hub-lead", name: "Development & Portfolio Lead", purpose: "Development opportunities, portfolio and career work.", agents: ["development-hub-lead", "site-builder", "github-profile-manager", "career-studio-lead"] },
   { id: "soc-detection-lead", name: "Security Lab Specialist", purpose: "On-demand detection and lab work.", agents: ["soc-detection-lead"] },
 ];
@@ -107,7 +109,10 @@ export function roleActivity(entries: { operational: Operational; lastVerifiedAt
 
 /** Where an entry works: its project's building and that building's module, both read from the
  *  catalog and never changed by its role. Module is null where the building houses none. */
-export function placement(a: Pick<Agent, "projectId">, projects: Pick<Project, "id" | "name" | "module">[]) {
+export function placement(a: Pick<Agent, "id" | "projectId">, projects: Pick<Project, "id" | "name" | "module">[]) {
+  // An entry a landmark lists in workspace.yaml works in that building (or the one it is grouped with), not its project's headquarters.
+  const lw = landmarkWorkplace(a.id), lm = lw && WORKSPACE.landmarks.find((x) => `service:${x.id}` === lw.key);
+  if (lm) return { building: buildingDisplayName(lw.key, lw.name), module: moduleType(lm.moduleType)?.name ?? null };
   const p = projects.find((x) => x.id === a.projectId);
   // A project building with no module of its own, grouped with a core landmark building (workspace.yaml
   // `merged`, e.g. Benjaire's tower with Business Operations HQ): its agents work for that building's module.

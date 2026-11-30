@@ -51,7 +51,8 @@ landmarks:
     map_name: Robin Exchange
     module: finance-analytics-tower
     project: ai-ops-atlas
-    agents: [investment-operations, trading-risk-limits, trade-journal, trading-reporting]
+    agents: [investment-operations, trading-risk-limits, trade-journal, trading-reporting, trade-desk, market-research]
+    residents: [trade-desk, market-research]
   # Nov 24: Business Operations HQ moved from the Galleria into its own building in the Financial
   # District's east corner (businessHqPlan.ts), with the Vendor & Supplier Hub as its annex.
   "service:business-operations-hq":
