@@ -1,0 +1,1 @@
+- 2026-11-30 · Behind the scenes: removed a loop where five parts of Atlas depended on each other, and added a check that stops new loops. Nothing changes on screen (#PR)
