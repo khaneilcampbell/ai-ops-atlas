@@ -1,1 +1,1 @@
-- 2026-11-30 · Behind the scenes: eight places that saved data on this device now share one piece of code, with the same saved data as before. Nothing changes on screen (#PR)
+- 2026-11-30 · Behind the scenes: eight places that saved data on this device now share one piece of code, with the same saved data as before. Nothing changes on screen (#580)
