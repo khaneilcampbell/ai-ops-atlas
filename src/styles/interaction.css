@@ -1,0 +1,54 @@
+/* Agent Interaction Engine (interaction/, office/interaction/): the Sims-style action ring, the chair panel and the
+   activity queue, in the Strategy Center's dark glass and Atlas gold. */
+.ix-ring{position:relative;width:1px;height:1px}
+.ix-bubble{position:absolute;left:-44px;top:-30px;width:88px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:30px;border:1px solid rgba(212,176,106,.8);background:radial-gradient(circle at 50% 30%,rgba(44,72,58,.96),rgba(14,24,22,.94));color:#f6edda;font:600 11px system-ui;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .18s ease,background .15s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap}
+.ix-bubble span{font-size:17px;line-height:1}
+.ix-bubble:hover:not([aria-disabled=true]),.ix-bubble:focus-visible{background:radial-gradient(circle at 50% 30%,#e2c27e,#b48d4c);color:#172b23;outline:none}
+.ix-bubble[aria-disabled=true]{opacity:.45;cursor:not-allowed;filter:grayscale(.6)}
+.ix-panel{max-height:min(62vh,560px);overflow:auto}
+.ix-head{display:grid;gap:2px}.ix-head small{color:#d4b575;font:600 10px system-ui;letter-spacing:.08em}
+.ix-occ{color:#e9d7ab!important;font-size:12px}
+.ix-label{font:600 10px system-ui;text-transform:uppercase;letter-spacing:.08em;color:#d4b575;margin-top:4px}
+.ix-agents{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.ix-agent{flex:none;display:flex;align-items:center;gap:6px;border:1px solid rgba(201,163,90,.45);background:rgba(20,34,30,.9);color:#efe7d4;border-radius:22px;padding:4px 10px 4px 4px;cursor:pointer;font:12px system-ui;min-height:40px;text-align:left}
+.ix-agent span{display:grid}.ix-agent em{font-style:normal;font-size:10px;color:#9fb0aa}
+.ix-agent[aria-selected=true]{background:#c5a35c;color:#172b23;border-color:#e2c27e}.ix-agent[aria-selected=true] em{color:#2d3e36}
+.ix-hint{margin:0;color:#b8c0bd!important;font-size:12px;line-height:1.45}
+.ix-error{margin:0;color:#ffb4a2;font-size:12px}
+.ix-work{display:grid;gap:8px}.ix-work label{display:grid;gap:4px;font:600 10px system-ui;text-transform:uppercase;letter-spacing:.08em;color:#d4b575}
+.ix-work input,.ix-work select{font:13px system-ui;text-transform:none;letter-spacing:0;padding:8px;border-radius:10px;border:1px solid #a78d54;background:#101a1e;color:#f1ead8;min-height:40px}
+.ix-work .ix-check{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font:13px system-ui;color:#e8e1cf}
+.ix-check input{min-height:auto;width:18px;height:18px}
+.sc-actions .ix-primary{background:#c5a35c;color:#172b23;border-color:#e2c27e}
+.ix-inspect{display:grid;gap:6px;font-size:12px}.ix-inspect dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}.ix-inspect dt{color:#d4b575}.ix-inspect dd{margin:0;color:#dfe3e0}
+.ix-inspect ul,.ix-recent{margin:0;padding-left:16px;color:#c9cfcc;display:grid;gap:3px;font-size:12px}
+.ix-queue{position:absolute;right:20px;bottom:16px;z-index:31;width:min(340px,calc(100% - 36px));max-height:min(58vh,560px);overflow:auto;border-radius:14px;padding:14px 16px;font:13px system-ui;display:grid;gap:7px;background:rgba(12,20,24,.86);color:#ece6d6;border:1px solid rgba(201,163,90,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.ix-queue b{font:18px Georgia,serif;color:#f4ead2}
+.ix-state{display:inline-block;margin-top:3px;font:600 11px system-ui;color:#172b23;background:#c5a35c;border-radius:10px;padding:2px 8px;justify-self:start}
+.ix-state.navigating,.ix-state.interacting{background:#8fb3a3}.ix-state.waiting{background:#d9c28f}.ix-state.blocked,.ix-state.error_recovery{background:#e59a83}.ix-state.idle,.ix-state.standing{background:#9aa4ae}
+.ix-now{display:grid;gap:6px;background:rgba(32,61,48,.55);border:1px solid rgba(201,163,90,.3);border-radius:10px;padding:8px 10px;font-size:12px}
+.ix-now b{font:600 13px system-ui;color:#f4ead2}
+.ix-task{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:#c9cfcc}
+.ix-task-status{font-weight:600;color:#f1d9a6}.ix-task-status.running{color:#9fe0b8}.ix-task-status.failed{color:#ffb4a2}.ix-task-status.completed{color:#9fe0b8}
+.ix-task button,.ix-cancel,.ix-tip button,.ix-row-btns button,.ix-modes button{border:1px solid #a78d54;background:rgba(32,61,48,.9);color:#f6edda;border-radius:14px;padding:4px 10px;cursor:pointer;font:12px system-ui;min-height:30px}
+.ix-cancel{justify-self:start}
+.ix-next{margin:0;padding-left:18px;display:grid;gap:6px;font-size:12px}.ix-next li{display:flex;justify-content:space-between;gap:8px;align-items:center}.ix-next b{font:600 12px system-ui;color:#f4ead2}
+.ix-row-btns{display:flex;gap:4px;flex:none}.ix-row-btns button{min-width:30px;padding:2px 6px}.ix-row-btns button:disabled{opacity:.35;cursor:default}
+.ix-modes{display:flex;gap:4px;margin-top:4px}.ix-modes button{flex:1}.ix-modes button[aria-checked=true]{background:#c5a35c;color:#172b23}
+.ix-tip{font-size:12px;color:#e9d7ab}
+.ix-link{border:0;background:none;color:#d4b575;text-decoration:underline;cursor:pointer;padding:0;font:inherit}
+.ix-fine{margin:4px 0 0;font-size:10.5px;color:#8f9a96;line-height:1.4}
+.ix-figure-tag{display:flex;flex-direction:column;align-items:center;line-height:1.15}.ix-figure-tag em{font-style:normal;font-size:9.5px;color:#d4b575}
+.ix-figure-tag.picked em{color:#172b23}
+@media(max-width:650px){
+ .ix-queue{left:10px;right:10px;width:auto;bottom:184px;max-height:32vh;padding:10px 12px;gap:5px}
+ .strategy-center.ix-menu-open .ix-queue{display:none}
+ .ix-panel{max-height:52vh}
+ .ix-bubble{width:74px;left:-37px;min-height:52px;top:-26px;font-size:10px}
+}
+.ix-queue small{letter-spacing:0;font-size:12px}
+.ix-more{display:grid;gap:7px}.ix-more-toggle{display:none}
+@media(max-width:650px){
+ .ix-more-toggle{display:block;justify-self:start;border:1px solid #a78d54;background:rgba(32,61,48,.9);color:#f6edda;border-radius:14px;padding:4px 10px;font:12px system-ui;min-height:32px;cursor:pointer}
+ .ix-more[data-open=false]{display:none}
+}

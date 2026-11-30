@@ -27,7 +27,8 @@ export function commandCenterSkin(realism: boolean, name: string): CommandCenter
   return {
     slab: C.graphiteLight, roof: "#3a3e41", glassTop: "#7f988e", glass: "#4d675d", glassFoot: C.forestDeep, mullion: C.graphite, litBand: "#efd9ae",
     fin: "#4b3a29", rib: C.graphite, trim: C.brass, trimGlow: C.led, funnel: C.graphiteLight, funnelRib: C.brass,
-    plate: "#2f3336", rail: C.brass, innerFin: "#4b3a29", domeRibEvery: 3, domeRingEvery: 2,
+    // Corridors and gallery walks in pale limestone, as in the Strategy Center references; the rooms keep dark stone.
+    plate: "#b3ab9d", rail: C.brass, innerFin: "#4b3a29", domeRibEvery: 3, domeRingEvery: 2,
     sign: { text: name.toUpperCase(), color: C.brass, ground: C.forestDeep, glowAtNight: true },
   };
 }

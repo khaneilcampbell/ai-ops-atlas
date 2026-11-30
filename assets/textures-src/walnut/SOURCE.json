@@ -1,0 +1,17 @@
+{
+  "source": "ambientCG",
+  "asset_id": "Wood051",
+  "page_url": "https://ambientcg.com/view?id=Wood051",
+  "download_urls": [
+    "https://ambientcg.com/get?file=Wood051_1K-JPG.zip"
+  ],
+  "license": "CC0 1.0",
+  "author": "ambientCG (Lennart Demes)",
+  "download_date": "2026-11-30",
+  "resolution": "1K JPG",
+  "files": [
+    "Wood051_color_1k.jpg",
+    "Wood051_normal_gl_1k.jpg",
+    "Wood051_roughness_1k.jpg"
+  ]
+}

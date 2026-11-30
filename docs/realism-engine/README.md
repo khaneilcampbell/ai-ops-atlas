@@ -269,9 +269,131 @@ brushed metal roughness, sky). Shader programs unchanged or fewer. Cinematic fra
 not screen-space or ray-traced reflections; the tablets show a dark glass face, not live content; the brief's fourth
 quality level is still not there. No paid or external assets were used.
 
+### Architectural Realism Overhaul, milestone 3: one building in every view, Floor 2 (Nov 30)
+
+Khaneil's brief "Unified Architectural Realism and Design Consistency": the exterior, the floor cutaway and the room
+interiors must show the same building, with the Strategy Center as the design source of truth. This milestone fixes
+the disconnect on Floor 2.
+
+**One layout per room** (`src/realism/roomLayouts.ts`): `strategyLayout`, `missionLayout`, `workstationsLayout`,
+`meetingLayout`, `reviewLayout` and `quietLayout` list every model, where it stands and the seats, in room metres on the
+Galleria plan (origin at the unit's vertex average, +x toward the atrium). The immersive rooms (`StrategyCenter.tsx`,
+`MissionControl.tsx`) and the cutaway (`CutawayRooms.tsx`) both draw these lists, so a chair or desk is in the same
+place in every view. A test proves each piece lands where `toIn` puts the same plan point.
+
+**Cutaway** (`GalleriaInterior.tsx`, Labs > Atlas Command Center realism): Floor 2's Strategy Center, Mission Control,
+agent workstations, meeting room, review room and quiet room draw their real models (far chairs, no table planting)
+instead of coloured boxes, at the cutaway's scale. The GLBs are the ones the rooms use, so entering a room downloads
+nothing new. Those rooms get walnut walls (kept low so the furniture shows from above), dark stone floors and graphite
+columns; corridors are pale limestone. Agents sit in their own chairs. The room buttons move under the title on
+phones, where they used to cover the floor buttons.
+
+**Shared furniture library** (`assets/cc-furniture/`, new Blender build on the shared kit): lounge chair (cognac
+leather in a walnut shell), three-seat sofa (forest fabric on a walnut plinth), coffee table (walnut, limestone inlay)
+and side table. 145 KB in total, each under 2k triangles.
+
+**Measured** (SwiftShader, 1512, Balanced, Floor 2 cutaway with the city): 135 to 246 draw calls, 403k to 454k
+triangles, shader programs 72 to 83, heap 62 to 64 MB. The extra calls are one per material per model (instanced);
+merging the cutaway's furniture into one draw per material is the next optimisation if the Mac needs it.
+
+**Not done yet**: WCs and storage, the atrium balustrades and the stair core are still the old boxes; the Strategy
+Center is a 14 by 10 m rectangle in a slightly skewed unit, so its end wall sits up to a metre past the unit's outline
+in the cutaway; the map's own Inside cutaway still draws boxes; desk screens in the cutaway are dark. Floor 1, the
+ground floor and the basement are next.
+
 ### Next steps
 
 1. Khaneil reviews the exterior and the two rooms.
 2. Atrium: sculpture, glass balustrades, planting, directory and floor controls.
 3. Roll the kit out room by room: agent workstations, meeting/review/quiet rooms, reception, library, basement.
 4. Entrances with sliding glass doors and the plaza; Floor overview cutaway in the same materials.
+
+## Milestone 4: Floor 1, the ground floor, the basement and the atrium (Nov 30)
+
+The rest of the building now uses the same layouts and furniture as Floor 2 (`buildingLayouts` in
+`src/realism/roomLayouts.ts` lists every furnished room by floor; the cutaway draws whichever floor is shown).
+
+- **New shared pieces** (`assets/cc-furniture/`): walnut bookcase with bronze shelf edges and rows of books, a far
+  bookcase (`bookshelf_lod1`, 168 triangles instead of 1,120, used in the cutaway), walnut reading table with bronze
+  lamps, and a fluted walnut and limestone reception desk. The library is about 267 KB.
+- **Floor 1**: Knowledge Repository stacks (bookcases back to back), reading room (reading tables, four chairs each),
+  Output Library rooms and document inventory (review terminals among bookcases).
+- **Ground floor**: reception desk and four lounge groups off the atrium, workstations in the directory and
+  administration offices, reading tables in the collaboration and break rooms, café tables with lounge chairs, and
+  the visitor desk. Rooms are placed by `gridIn`, which keeps every footprint inside the irregular unit outlines.
+- **Basement**: sealed concrete floor with darker bays, concrete columns with forest-green wayfinding bands and a
+  brass edge, yellow wheel stops, linear lights over the drive aisles and green exit signs (`basementDetail`, all in
+  the floor's one instanced draw).
+- **Atrium**: the balustrade gets a bronze shoe and a wide walnut handrail.
+- Walnut rooms' floors are the Strategy Center's polished stone, one step lighter (`#4a4f53`) so they read from above.
+
+**Measured** (SwiftShader, 1512, Balanced, cutaway with the city; before → after):
+Floor 1 87 → 140 calls, 402k → 436k triangles; ground 90 → 147 calls, 401k → 438k; basement 79 → 79, 395k → 396k;
+all floors 340 → 408 calls, 487k → 560k; Floor 2 unchanged at 246 calls. Programs 73 → 78, heap about +1 MB.
+
+**Not done yet**: WCs and storage rooms are still plain boxes (no sanitary fittings modelled); the parked cars are
+still boxes; the stair core is unchanged; the map's own Inside cutaway still draws boxes.
+
+## Milestone 5: the 3D production pipeline (Nov 30)
+
+The Blender-to-Atlas workflow, the asset registry, the licence manifest and the CC0 photo textures are written up in
+[pipeline.md](pipeline.md). Pilot: the Strategy Center's walls, windows and linear lights now come from the shared
+architectural kit (`assets/atlas-kit`), and its wood, stone, leather, fabric and metal wear photographic textures on
+Balanced and Cinematic.
+
+## Milestone 6: every room in the Strategy Center's architecture, with Blender (Nov 30)
+
+Khaneil: "use blender to turn Atlas command center to look like the strategy center", then "finish up using blender".
+The prompt and audit are in [command-center-strategy-look.md](command-center-strategy-look.md).
+
+- **Blender pieces** (built by the scripts, never by hand): `assets/atlas-kit` gains the cutaway's walnut partition,
+  outer glazing on the 2.8 m pane grid, atrium glass front on a bronze shoe, bronze double door and a rug;
+  `assets/cc-service` (new) builds the walnut WC cubicle, limestone vanity, walnut storage shelving, server rack and a
+  low-poly sedan.
+- **Every furnished room**, the WCs, storage, lobby, deliveries, server room, archive and car park included, takes its
+  walls from its outline (`ccArchitecture.ts`): atrium side glass with the door in the middle, outer edges glass,
+  the rest walnut. Polished stone floors (concrete in the basement), rugs under seating, sedans in the bays the box
+  cutaway parked cars in. The stair is limestone with walnut stringers and a brass rail.
+- **Exterior**: the lit office behind the curtain-wall glass shows the walnut flutes and brass line.
+- **Draws**: the cutaway now draws each model once per floor (`floorFurniture`), not once per room.
+- **Review**: `assets/command-center/build_review.py` builds a `.blend` of the whole building from the app's layouts
+  and GLBs, a camera per floor.
+
+**Measured** (SwiftShader, 1512, Balanced; #563/#564 → this):
+
+| View | Draw calls | Triangles |
+|---|---|---|
+| Floor 2 | 246 → 210 | 455k → 510k |
+| Floor 1 | 140 → 136 | 436k → 491k |
+| Ground | 147 → 155 | 438k → 551k |
+| Basement | 79 → 90 | 396k → 495k |
+| All floors | 408 → 387 | 560k → 882k |
+| City map | 572 → 572 | unchanged |
+
+**Not done yet**: the map's quick Inside view (`centerCutawayPlan.ts`) still draws boxes, since it is part of every map
+frame's draw budget; Mission Control's room still builds its own walls in its Blender script (same walnut and
+graphite, not yet the kit modules); WCs have no sanitary detail beyond the WC, cistern and basins.
+
+## Milestone 7: NPCs, walking, seated agents and the consistency audit (Nov 30)
+
+- **NPCs** (`assets/cc-people`, `NpcCrowd.tsx`): six generic base people (Higgsfield photo + mesh, 6.9 credits in all),
+  decimated and colour-baked by `build_cc_people.py`, which also rigs them with a scripted rig and bakes three poses
+  (`stride_l`, `stride_r`, `sit`) as morph targets. Every roaming person is labelled NPC with its activity.
+- **Walking** (`npcWalk.ts`): stride phase by distance covered (no foot sliding), eased and rate-capped turns, per-NPC
+  pace, settling to standing at stops, spacing between people, escalator riders standing. Instanced morph targets: one
+  draw per base person.
+- **Seated agents**: the desk agents are the same people in the sit pose on their chairs, in their own colours and names.
+- **Audit** ([command-center-consistency-audit.md](command-center-consistency-audit.md), `consistencyAudit.test.ts`):
+
+  | Finding | Fix |
+  |---|---|
+  | Gallery strollers and lobby visitors walked through the new glass fronts and walls (68 crossings) | The gallery walk keeps 0.6 m clear of rooms at full resolution; visitors use the lobby's door; the entrance lobby is an open hall again. 0 crossings, tested |
+  | Walkers drawn 1.2x, taller than the doors and the seated agents | One scale for people and furniture (the cutaway's) |
+  | Room furniture's feet 7 cm inside the raised stone floor | Furniture and seated agents stand on it; the basement stays on its concrete |
+  | Near-miss colours: stair rail, stringer, atrium rail and shoe, cutaway walls and columns, facade flutes | All from `designSystem.ts` |
+  | Capsule figures flashed while the people loaded | No stand-in |
+
+  **Left, with reasons**: the map's quick Inside view keeps its small box figures and furniture (it renders in every map
+  frame, so it needs its own low-detail design); Mission Control's room still builds its own walls in its Blender script
+  (same materials); the Strategy Center's 14 by 10 m room still overhangs its slightly skewed unit by up to a metre; the
+  cutaway's lighting is the map's own (one sun), not the rooms' 3000 K key and cool fill.

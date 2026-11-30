@@ -50,22 +50,21 @@
    "triangles": 208
   },
   "shell": {
-   "bytes": 450036,
-   "bytesRaw": 803652,
+   "bytes": 366388,
+   "bytesRaw": 647480,
    "materials": [
     "stone_floor",
     "acoustic",
-    "charcoal",
     "walnut",
     "bronze",
     "limestone",
+    "charcoal",
     "led",
     "plaster",
     "cove",
-    "rug",
-    "graphite"
+    "rug"
    ],
-   "triangles": 13672
+   "triangles": 12052
   },
   "table": {
    "bytes": 82492,
@@ -93,7 +92,7 @@
  "inputs": {
   "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
   "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
-  "build_strategy_center.py": "65634f5f76ea9cd95f98276b3412fde262667bb9e560edd3eb4d546dd51bfc4d",
+  "build_strategy_center.py": "f92691f03defcdb69ff6ab9a67e145b6ad16e48a696ec72e3d384ed884a01a42",
   "plan.json": "e431fded30fa079a18493447f9ef9b3af4d54b9f6c2db95498510f4b97e4b863"
  }
 }

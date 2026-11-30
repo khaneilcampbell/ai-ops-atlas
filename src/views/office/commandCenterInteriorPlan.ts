@@ -42,5 +42,9 @@ export function seatCommandCenterAgents(agents:readonly Agent[]):CcSeat[]{
 /** What a room shows under its name in the interior. */
 export function roomTag(u:Pick<GalleriaUnit,"kind"|"id">){
  if(CC_DESK_ROOMS.some(r=>r.unit===u.id))return "Agent desks";
+ if(u.id==="F3-play")return "Boardroom";
+ if(u.id==="F3-arcade")return "Meeting table";
+ if(u.id==="F3-jewellery")return "Review desks";
+ if(u.id==="F3-leather")return "Lounge";
  return u.kind==="parking"?"Car park":u.kind==="service"?"Back of house":u.kind==="lobby"?"Entrance":"Planned room";
 }
