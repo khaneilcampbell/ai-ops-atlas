@@ -81,6 +81,7 @@ executive chairs are the first objects.
 
 ### Animation (what is real)
 
+- **Looks.** A named agent is dressed from its avatar record, `registry/cityFigures.ts`, which its city character also uses (`views/office/interaction/figureDress.ts`). Skin, hair colour, a bald head, facial hair, glasses and clothes are recoloured in the shader from the GLB's one texture, so Andre Thompson comes in bald, with his grey goatee, dark moustache and charcoal henley. The figure keeps the model's short haircut and build, so long hair, locs and stripes don't show yet. Agents without a record wear the accent shirt.
 - **Sitting** uses the figure's own skeletal GLTF clip (`Chair_Sit_Idle` in `public/models/office/agent.glb`),
   sampled at its first frame, the same as the offices.
 - **Walking** is a temporary procedural fallback. There is no walk clip in the repository, so the legs swing on

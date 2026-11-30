@@ -9,6 +9,8 @@ import { STATE_LABEL } from "../../../interaction/types";
 import { useAtlas } from "../../../state";
 import { identityFor } from "../../../registry/identity";
 import { tintFigure } from "../figureTint";
+import { dressFigure } from "./figureDress";
+import { cityFigureFor, type CityFigure } from "../../../registry/cityFigures";
 
 /** The office's rigged figure: the same file and loader options as the desks (views/office/models.tsx), one cache. */
 const AGENT_URL = `${import.meta.env.BASE_URL}models/office/agent.glb`;
@@ -35,13 +37,15 @@ export function InteractionDriver() {
   return null;
 }
 
-function Figure({ agentId, accent, name, onPick, picked }: { agentId: string; accent: string; name: string; onPick: (id: string) => void; picked: boolean }) {
+function Figure({ agentId, accent, look, name, onPick, picked }: { agentId: string; accent: string; look: CityFigure | null; name: string; onPick: (id: string) => void; picked: boolean }) {
   const gltf = useGLTF(AGENT_URL, false, false);
   const rig = useMemo(() => {
     const o = cloneSkinned(gltf.scene);
-    tintFigure(o, accent);
+    // A named agent wears its own look (the same record as its city character and avatar); others get the accent shirt.
+    if (look) dressFigure(o, look);
+    else tintFigure(o, accent);
     return buildFigureRig(o, gltf.animations[0]);
-  }, [gltf, accent]);
+  }, [gltf, accent, look]);
   const group = useRef<THREE.Group>(null);
   const gait = useRef({ phase: 0, amp: 0, x: NaN, z: NaN, sit: -1, swing: 0 });
   const e = interactionEngine();
@@ -93,7 +97,7 @@ export function AgentFigures({ roomId, picked, onPick }: { roomId: string; picke
     <>
       {shown.map((a) => {
         const who = identityFor(a.agentId, catalog.agents);
-        return <Figure key={a.agentId} agentId={a.agentId} accent={who.accent} name={who.name} onPick={onPick} picked={picked === a.agentId} />;
+        return <Figure key={a.agentId} agentId={a.agentId} accent={who.accent} look={cityFigureFor(who.personaId)} name={who.name} onPick={onPick} picked={picked === a.agentId} />;
       })}
     </>
   );
