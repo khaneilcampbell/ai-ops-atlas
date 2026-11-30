@@ -31,7 +31,7 @@ export const INTELLIGENCE_HUB={
  /** The rounded soffit slab the upper floors stand on, and how far it swells out. */
  soffit:{h:.11,out:.012},
  /** A storey aims for this height; the count is whatever fills the tower evenly. */
- storey:.46,
+ storey:.627,                                 // about 3 m against the agent figure (Nov 29; was 0.46)
  /** The plain parapet storey of fins above the top floor line. */
  parapet:.32,
  /** The rear wing (z below `from`) stops this many floors short, with a planted roof. */

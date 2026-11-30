@@ -1,7 +1,8 @@
 # Agent self-reports
 
-Every named agent reports data about itself to the **Data Intelligence Center**
-(`service:financial:residence`) once a day, at a time picked from its own run history, so it can see
+Every named agent reports data about itself to the **Data Intelligence Center** module once a day
+(on the map, at **Business Operations HQ**, `service:business-operations-hq`, which houses the module since
+the Data Intelligence Center's tower came off the map on 2026-11-24), at a time picked from its own run history, so it can see
 what to improve in its workflow. Khaneil asked for this on 2026-11-22.
 
 - n8n workflow: [Data Intelligence · Agent Self-Reports](https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn)

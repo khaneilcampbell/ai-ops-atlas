@@ -1,0 +1,3 @@
+// ==== Plan GitHub reads (n8n Code node). One item per catalog repository, read-only.
+// REPOS is pasted in by ops/health-check/build-n8n.mjs from catalog/*.yaml.
+return REPOS.map((repo) => ({ json: { repo, branch: 'main', url: 'https://api.github.com/repos/' + repo + '/actions/runs?branch=main&per_page=30&exclude_pull_requests=true' } }));

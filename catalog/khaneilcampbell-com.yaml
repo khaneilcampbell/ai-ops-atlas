@@ -307,6 +307,96 @@ agents:
           - Pin actions to commit SHAs and let Dependabot bump them
         last_review: 2026-10-28
 
+  # Career Studio Lead (2026-11-29, Khaneil asked for a full profile agent for the career work).
+  # An owning agent with a desk in Projects & Portfolio Studio; it works only through its two
+  # career automations and has no model, schedule or credentials of its own.
+  - id: career-studio-lead
+    name: Career Studio Lead
+    purpose: >-
+      Owns Khaneil's career routines in the Projects & Portfolio Studio: Career Opportunity Studio ranks open
+      roles and builds a master resume reference, and Career Execution Agent drafts application materials for
+      one job. It has no model of its own; it works through the automations it owns, and never applies or
+      messages anyone.
+    framework: Atlas owning agent (runs through its automations)
+    model: None of its own; each automation it owns keeps its own model and cap
+    runtime: Through its automations
+    status: active
+    trigger: Its automations run on demand from their n8n forms and the Atlas Task Center
+    last_run: null
+    history:
+      - at: 2026-11-29
+        event: Added as the owning agent of Career Execution Agent and Career Opportunity Studio, at Khaneil's request; both moved from Claude Site Assistant
+    permissions:
+      - None of its own; it acts only through the permissions listed on each automation it owns
+    registry:
+      identity:
+        display_name: Grace Mwangi
+        accent: "#115E59"
+        intro: "I run your career routines. Career Opportunity Researcher ranks open roles from the job links and alert emails you give it and builds a master resume reference (it is a draft until you publish it in n8n). Career Application Coordinator drafts a cited resume summary, cover note and recruiter message for a job you pick. You review everything and apply yourself; I never send anything to a company or recruiter."
+        voice: "A short ranked list with the evidence for each pick, then what needs your review."
+        appearance: "Kenyan woman in her late 30s, dark brown skin, shoulder-length box braids tied back, small silver hoop earrings, plum wrap top"
+        portrait:
+          path: agents/career-studio-lead.webp
+          model: gpt_image_2_6
+          job_id: 5adc467a-664f-45ab-b284-91d588ecdb49
+          prompt_version: 2
+          generated_at: 2026-11-29
+      title: Career Studio Lead
+      category: business
+      subcategory: Career applications
+      tier: coordinator
+      automation_category: business
+      classification:
+        type: A
+        confidence: verified
+        evidence: Owning agent defined in the Atlas catalog on 2026-11-29; its two career automations name it in owned_by. It has no model of its own and no run of its own has been seen.
+      mission:
+        problem: Job research, the master resume and tailored drafts need one owner so shortlists and drafts are reviewed and acted on.
+        outcomes:
+          - A ranked shortlist of verified open roles and a master resume reference to review
+          - A cited draft for each job Khaneil picks, with nothing sent to a company or recruiter
+        beneficiaries:
+          - Khaneil
+      responsibilities:
+        tasks: [Rank open roles from the links and alert emails Khaneil supplies, Build the master resume reference, Draft application materials for a job Khaneil picks]
+        tools: [Its automations]
+        outputs: [The results of its automations]
+        inputs:
+          - Khaneil's profile export, resume or pasted profile
+          - Job links and job-alert emails Khaneil supplies
+          - Confirmed rows in career_verified_facts
+        dependencies:
+          - career-opportunity-studio
+          - career-execution
+        limitations:
+          - Acts only through the automations it owns; it has no model, schedule or credentials of its own
+          - Never applies, messages recruiters or changes a profile; Khaneil reviews every file and applies by hand
+      goals:
+        objective: Turn Khaneil's profile and job links into an honest shortlist and reviewed drafts.
+        review_frequency: Monthly
+        kpis:
+          - name: Owned automations healthy
+            kind: reliability
+            target: Every automation it owns shows healthy in Atlas
+            basis: Its health is the worst of its automations'
+          - name: Drafts reviewed before applying
+            kind: quality
+            target: 100%
+            basis: Khaneil reviews every draft and applies by hand
+      execution:
+        trigger_type: event
+        environment: Through its automations
+      governance:
+        autonomy: 1
+        autonomy_note: Research and drafts only; applying stays with Khaneil.
+        risk: low
+        credential_owner: Khaneil, through the credentials of each automation it owns
+      cost:
+        budget: No model calls of its own; each automation keeps its own cap.
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/career-studio.md
+        last_review: 2026-11-29
+
   - id: career-execution
     name: Career Execution Agent
     purpose: >-
@@ -314,7 +404,7 @@ agents:
       recruiter message built only from Khaneil's confirmed facts, then emails Khaneil the drafts to review.
       It never applies or messages anyone.
     framework: n8n
-    owned_by: site-builder            # the only owning agent in Portfolio Web Studio; Khaneil to confirm
+    owned_by: career-studio-lead      # Khaneil asked for a career owner 2026-11-29
     model: claude-opus-5-5 (drafts), claude-haiku-5-5 (requirements)
     runtime: n8n Cloud
     status: active
@@ -400,3 +490,78 @@ agents:
         improvements:
           - Connect n8n executions to Atlas
         last_review: 2026-11-12
+  - id: career-opportunity-studio
+    name: Career Opportunity Studio
+    purpose: >-
+      n8n workflow that reads Khaneil's LinkedIn export, resume or pasted profile, checks the public job links
+      and job-alert emails Khaneil gives it, ranks up to 10 open roles in a spreadsheet, and builds a master
+      resume reference PDF with "Review required" placeholders. It never applies, messages anyone or changes a profile.
+    framework: n8n
+    owned_by: career-studio-lead      # with the Career Execution Agent, under the Career Studio Lead
+    model: none (plain code scoring; no AI calls)
+    runtime: n8n Cloud
+    status: paused
+    trigger: n8n form behind an n8n sign-in, on demand (draft, not published yet)
+    last_run: null
+    history:
+      - at: 2026-11-29
+        event: Built as an unpublished n8n draft; engine and workflow nodes tested on synthetic profiles and job pages, no real run yet
+    links:
+      - label: n8n workflow
+        url: https://khancam15.app.n8n.cloud/workflow/qVPpxAMI6BvKuJEh
+    permissions:
+      - 'n8n data table: reads confirmed rows in career_verified_facts'
+      - Reads public job pages with a plain GET; no logins, no LinkedIn sign-in pages
+      - 'Atlas Output Library: saves the spreadsheet, resume reference and run record through the existing "Atlas reports" credential'
+    registry:
+      title: Career Opportunity Researcher
+      tier: specialized
+      category: business
+      subcategory: Career applications
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow; parsing, listing checks, dedupe and scoring are plain code with no model calls
+      mission:
+        problem: Finding roles that fit and keeping a clean master resume takes hours and invites padded listings or claims.
+        outcomes:
+          - A ranked shortlist of verified open roles, never padded
+          - A master resume reference built only from supplied sources, with gaps marked Review required
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Read the profile export resume or pasted text, Check each job link is open, Remove duplicate listings, Score each role on six weighted parts, Write the ranked spreadsheet, Build the master resume reference PDF, Save files to the Output Library]
+        tools: [Workflow data tables, Output Library]
+        inputs: [n8n form, Confirmed rows in career_verified_facts]
+        outputs: [Ranked spreadsheet, Master resume reference PDF, Run record in the Output Library]
+        dependencies:
+          - n8n Cloud, with the Atlas reports credential
+          - Public job pages that carry job-posting data
+        limitations: [Only links Khaneil supplies are checked, LinkedIn pages that need a login show as status unverified, Commute radius is matched by place names not a map, Choosing a job and tailored drafts are not built yet]
+      goals:
+        objective: Turn a profile and a set of job links into a short, honest shortlist and a clean resume reference.
+        review_frequency: Monthly
+        kpis:
+          - name: Roles shortlisted per run
+            kind: throughput
+            target: Not set yet; Khaneil sets it once the workflow is published
+            basis: counts.shortlisted in the run record
+      execution:
+        trigger_type: event
+        environment: n8n
+        stages: [Read profile, Check job links, Score and rank, Ranked spreadsheet, Master resume reference, Choose a job, Tailored drafts]
+      governance:
+        autonomy: 1
+        autonomy_note: Research and drafts only. No AI calls, no emails, nothing sent to a company or recruiter. Khaneil reviews every file.
+        approval: Built as a draft; Khaneil publishes it in n8n
+        data_sensitivity: confidential
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions (failed runs only; successful runs keep no data) and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/career-studio.md
+        known_issues:
+          - Not published yet, so it has no real run
+        improvements:
+          - Choose a job in Atlas and build tailored resume and cover letter drafts
+          - Remove files from the Output Library from Atlas
+        last_review: 2026-11-29

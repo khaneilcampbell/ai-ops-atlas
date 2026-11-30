@@ -5,10 +5,12 @@ import {AIRPORT_LAYOUT,type AirportPlan} from './airport';
 import {TERRACE_H} from './scene';
 import {ATLAS_HQ_COLORS as HQ} from './airportPalette';
 import {Instanced,type Inst,type useMaterials,type useGeometries,type Pick} from './models';
+import {ATLAS_STYLE as A} from './atlasStyle';
 /** Static campus detail shares one set of instanced buffers and a faceted hangar roof. */
 export default function AirportCampus({a,g,m,pick,night}:{a:AirportPlan;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:Pick;night:boolean}){
  // Atlas HQ's family colours: cool white metal, deep blue trim, gold, blue glass and roofs.
- const palette=useMemo(()=>({white:HQ.white,green:HQ.glassDeep,gold:HQ.gold,blue:HQ.glass}),[]);
+ // Nov 29 (shared Atlas style): ivory walls, Atlas's green-gray glass, dark lobby glazing and gold, as the rest of the city.
+ const palette=useMemo(()=>({white:A.ivory,green:A.glassDark,gold:A.gold,blue:A.glass}),[]);
  const resources=useMemo(()=>{const s=new THREE.Shape();s.moveTo(-.5,0);for(let i=0;i<=12;i++){const t=Math.PI-i*Math.PI/12;s.lineTo(Math.cos(t)*.5,Math.sin(t)*.8)}s.lineTo(.5,0);s.closePath();const roof=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false,steps:1});const material=new THREE.MeshStandardMaterial({color:palette.blue,flatShading:true,roughness:.8});const windows=new THREE.MeshStandardMaterial({color:palette.blue,emissive:'#f4d496',emissiveIntensity:0,roughness:.4});const hit=new THREE.MeshBasicMaterial({visible:false});return {roof,material,windows,hit}},[palette]);
  useEffect(()=>{resources.windows.color.set(night?'#f9d99a':palette.blue);resources.windows.emissiveIntensity=night?1.1:0},[night,resources,palette]);
  useEffect(()=>()=>{resources.roof.dispose();resources.material.dispose();resources.windows.dispose();resources.hit.dispose()},[resources]);

@@ -202,6 +202,17 @@ export const CITY_FIGURES: Record<string, CityFigure> = {
     shoes: DARK_SHOES,
     build: { height: 1.04, shoulders: 1.06 },
   },
+  // Grace Mwangi: box braids tied back, silver hoops, plum wrap top.
+  "career-studio-lead": {
+    skin: "#7a4526",
+    hair: { style: "ponytail", color: "#2a1a14" },
+    earrings: "#c9cdd2",
+    top: "#5e1f42",
+    neck: { kind: "tee", color: "#5e1f42" },
+    trousers: "#3a3a40",
+    shoes: DARK_SHOES,
+    build: { height: 0.98, shoulders: 0.94 },
+  },
   // Sofia Mendes: shoulder-length brown waves, gold earrings and necklace, camel blazer over a white top.
   "commerce-operations-manager": {
     skin: "#b98260",

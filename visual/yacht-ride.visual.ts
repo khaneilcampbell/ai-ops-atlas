@@ -13,7 +13,7 @@ const out=process.env.SHOT_DIR;
 async function sail(page:Page,u:number){
  return page.evaluate(async(u)=>{
   const [data,layout,planner,loops]=await Promise.all(['/src/catalog/index.ts','/src/views/mapLayout.ts','/src/views/map3d/scene.ts','/src/views/map3d/travelLoops.ts'].map(x=>import(x)));
-  const scene=planner.buildScene(layout.layoutMap(data.catalog,[],'district')),plan=loops.travelPlan(scene);
+  const scene=(await import('/src/views/map3d/mapScene.ts' as string)).mapScene(layout.layoutMap(data.catalog,[],'district')),plan=loops.travelPlan(scene);
   if(!plan?.yacht)throw new Error('No yacht cruise on this map');
   loops.TRAVEL_CLOCK.live=true;loops.TRAVEL_CLOCK.t=plan.yacht.depart+loops.TRAVEL.sail*u+plan.yacht.period*3;
   const b=plan.yacht.berth,at=loops.yachtPoseAt(loops.yachtCourse(b),loops.TRAVEL.sail*u);

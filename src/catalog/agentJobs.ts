@@ -4,6 +4,7 @@ import { TIER_INFO } from "./taxonomy";
 import type { Agent, Catalog } from "./types";
 import type { TriggerType } from "../registry/types";
 import { buildingDisplayName } from "../modules/names";
+import { landmarkWorkplace } from "./workplaces";
 import { getAssignments, presenceAt, type PresenceAssignment, type PresencePlace } from "./agentPresence";
 import { financialBrand } from "../views/map3d/financialBrands";
 
@@ -137,6 +138,8 @@ export function agentJobs(catalog: Catalog, assignments: Record<string, Presence
     const budget = a.registry?.cost?.budget?.trim();
     const output = a.registry?.responsibilities?.outputs?.[0]?.trim();
     const offDuty = offDutyOf(a);
+    // An agent that operates a landmark (workspace.yaml `agents`) works in it, or in the building that houses it.
+    const lw = landmarkWorkplace(a.id), landmark = lw && buildingDisplayName(lw.key, lw.name);
     return {
       agentId: a.id,
       title: a.name,
@@ -145,6 +148,8 @@ export function agentJobs(catalog: Catalog, assignments: Record<string, Presence
       home: homes.get(a.id)!,
       work: a.workplace
         ? { kind: "workplace", projectId: a.projectId, building: a.workplace.building, label: `${a.workplace.building}, floor ${a.workplace.floor}, ${/^\d+$/.test(a.workplace.room) ? "suite" : "room"} ${a.workplace.room}` }
+        : landmark
+        ? { kind: "workplace", projectId: a.projectId, building: landmark, label: landmark }
         : { kind: "headquarters", projectId: a.projectId, building: a.projectId, label: `${project?.name ?? a.projectId} headquarters${a.officeFloor ? `, floor ${a.officeFloor}` : ""}` },
       shift: shiftOf(a),
       budget: budget ? declared(budget, "registry.cost.budget in the manifest") : inferred("Not documented", "no budget written in the manifest"),

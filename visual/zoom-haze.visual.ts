@@ -52,7 +52,7 @@ for (const { light, phone } of cases)
     if (phone) await page.setViewportSize({ width: 390, height: 844 });
     await openAtlas(page, { light });
     await waitForScene(page);
-    await selectBuilding(page, "Financial District");
+    // The towers' own nameplate (the Financial District is no longer one selectable building, Nov 24).
     await selectBuilding(page, "Team Residence Towers");
     const canvas = page.locator("canvas").first();
     for (let i = 0; i < 8; i++) {

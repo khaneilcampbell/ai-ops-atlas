@@ -16,8 +16,8 @@ const grouped = (of: { kind: "project" | "service"; id: string }) =>
   renderToStaticMarkup(<AtlasContext.Provider value={{ selection: null, catalog, repos: {}, uncataloged: [], settings: { refreshMinutes: 30 }, setView: noop, select: noop, setFilters: noop, clearFilters: noop } as never}><ModuleSection of={of} /></AtlasContext.Provider>);
 
 it("shows the module behind a building, keeping the building's own name out of the module", () => {
-  const html = render({ kind: "service", id: "atlas-galleria" });
-  expect(html).toContain("Business Operations HQ");
+  const html = render({ kind: "service", id: "business-operations-hq" });
+  expect(html).toContain("Business Operations Center");
   expect(html).toContain("Partly available");
   expect(html).toContain("1 planned capability, not built yet");
 });
@@ -31,8 +31,8 @@ it("reports health as not verified when CI has not loaded, and names the source"
 });
 
 it("shows the publishing pipeline in the Product Marketplace, with stages switched off on purpose as not running", () => {
-  const html = grouped({ kind: "service", id: "atlas-marketplace" });
-  expect(render({ kind: "service", id: "atlas-marketplace" })).toBe("");
+  // Khaneil, 2026-11-29: the Product Marketplace hosts its own module again, not grouped with the Studio.
+  const html = render({ kind: "service", id: "atlas-marketplace" });
   expect(html).toContain("Commerce &amp; Product Marketplace");
   expect(html).toContain("Products and releases, the pipelines that publish them");
   expect(html).toContain('aria-label="Publishing pipeline"');
