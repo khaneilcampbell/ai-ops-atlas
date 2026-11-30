@@ -32,7 +32,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 4. Organizational memory and knowledge | Built, in review | #582 (stacked on #581) | Migration 0003 (applied); Output Library |
 | 5. Smart building interactions | Waiting: realism stack #559-#570 still open | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
 | 6. Strategy meetings | Built, in review (3D room waits for Phase 5) | #583 (stacked on #582) | 2, 3, 4, 5; Strategy Center chairs |
-| 7. Scenario planning | Built, in review | (stacked on #583) | 2, 4; missions engine |
+| 7. Scenario planning | Built, in review | #584 (stacked on #583) | 2, 4; missions engine |
 | 8. Organizational learning | Not started | | 4; evaluation and improvement (`src/intelligence/`) |
 | 9. City-wide coordination | Not started | | 1-8 |
 
