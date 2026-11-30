@@ -3,6 +3,7 @@ import "../../styles/intelligence-core.css";
 import { relative } from "../../lib/time";
 import { STATE_LABEL } from "../../observability/health";
 import { IDENTITY_STATUS_LABEL } from "../../registry/agentStatus";
+import { DispatchConsole } from "./DispatchConsole";
 import { ExecutiveConsole } from "./ExecutiveConsole";
 import { closeCore, useCoreEvents, useCoreSnapshot } from "../../intelligenceCore/runtime";
 import { FRESHNESS_LABEL, type Freshness, type SourceId, type SourceStatus } from "../../intelligenceCore/types";
@@ -97,6 +98,7 @@ export function IntelligenceCorePanel({ phone }: { phone: boolean }) {
 
           <div className="icore-grid">
             <ExecutiveConsole state={snap.state} />
+            <DispatchConsole state={snap.state} />
             <Section title="Active missions" source={src("missions")}>
               {snap.state.missions?.active.length ? (
                 <ul className="icore-list">

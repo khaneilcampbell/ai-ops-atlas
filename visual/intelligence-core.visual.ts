@@ -25,12 +25,26 @@ async function intoGround(page: Page) {
   return nav;
 }
 
+// Screenshot fixtures (Phase 3): two Task Center tasks waiting for dispatch. Never shipped data.
+const fixtureTask = (id: string, title: string, over: Record<string, unknown> = {}) => ({
+  id, title, description: "Screenshot fixture", status: "queued", priority: "high", source: "manual", dependencyIds: [], requiresApproval: false,
+  createdAt: "2026-11-30T20:00:00Z", updatedAt: "2026-11-30T20:00:00Z", rev: 1, createdBy: { kind: "person", id: "khaneil", name: "Khaneil" },
+  categories: [], maxAttempts: 3, attempts: [], approvals: [], artifacts: [], usage: [], events: [], eventsTrimmed: 0, ...over,
+});
+const FIXTURE_TASKS = {
+  version: 1,
+  tasks: [
+    fixtureTask("fixture-1", "Fixture: triage the failing CI tests on the Atlas pull request"),
+    fixtureTask("fixture-2", "Fixture: check repository health after the dependency update", { status: "failed", agentId: "repo-intelligence", agentName: "Repository Intelligence", error: "Screenshot fixture failure" }),
+  ],
+};
+
 for (const [w, h] of [[1512, 900], [390, 844]] as const)
   test(`Intelligence Core at ${w}`, async ({ page }) => {
     test.setTimeout(600_000);
     mkdirSync(out, { recursive: true });
     await page.setViewportSize({ width: w, height: h });
-    await openAtlas(page, { light: "day" });
+    await openAtlas(page, { light: "day", storage: process.env.BEFORE ? {} : { tasks: FIXTURE_TASKS } });
     const nav = await intoGround(page);
     await page.screenshot({ path: `${out}/${w}-1-all-floors.png` });
     await nav.getByRole("button", { name: "Ground", exact: true }).click();
@@ -55,4 +69,14 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await page.screenshot({ path: `${out}/${w}-5-executive.png` });
     await exec.getByRole("article").nth(1).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${w}-6-executive-answer.png` });
+      // Phase 3: Agent Dispatch recommends agents for waiting tasks and previews a team.
+    const disp = panel.getByRole("region", { name: "Agent Dispatch" });
+    await disp.getByRole("textbox", { name: "Work to dispatch" }).fill("Review and verify the CI workflow repair");
+    await disp.getByRole("checkbox").check();
+    await disp.getByRole("button", { name: "Recommend" }).click();
+    await settle(page, 1);
+    await disp.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${out}/${w}-7-dispatch.png` });
+    await disp.getByRole("article").nth(1).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${out}/${w}-8-dispatch-tasks.png` });
   });

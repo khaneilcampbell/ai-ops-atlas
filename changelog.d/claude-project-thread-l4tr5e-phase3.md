@@ -1,0 +1,1 @@
+- 2026-11-30 · The Intelligence Core now recommends which agent should take each waiting or failed task, shows why (skills, building, tools, workload, availability, history), and lets you assign it in one click (#PR)

@@ -28,7 +28,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 0. Audit and roadmap | Done (this page) | #572 | none |
 | 1. Intelligence Core | Built, in review | #572 | none |
 | 2. Executive Intelligence | Built, in review | #578 (stacked on #572) | 1; Executive control plane (#508, merged); missions (#552-#560) |
-| 3. Intelligent agent dispatch | Not started | | 1, 2; Task Center routing; capability grants |
+| 3. Intelligent agent dispatch | Built, in review | Draft, stacked on #578 | 1, 2; Task Center routing; capability grants |
 | 4. Organizational memory and knowledge | Not started | | Migration 0003 (applied); Output Library |
 | 5. Smart building interactions | Not started | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
 | 6. Strategy meetings | Not started | | 2, 3, 4, 5; Strategy Center chairs |
@@ -209,14 +209,61 @@ Lint, typecheck: pass. `src/intelligenceCore`: 26 tests pass. Screenshots at 151
 - Intent matching is keyword-based. A request that matches nothing becomes a mission objective, and the
   planner validates it.
 
-## Phases 3-9: plans
+## Phase 3: Intelligent agent dispatch
+
+Branch `claude/project-thread-l4tr5e-phase3`, stacked on Phase 2.
+
+### What was built
+
+- `src/intelligenceCore/dispatch.ts`: one deterministic, explainable dispatcher. For a piece of work it scores
+  every catalog agent and lists each factor with its points and a reason:
+  - **Skills**: words the work shares with the agent's declared capabilities and registry tasks (+3 each, up to +12).
+  - **Building**: +3 when the agent works in the work's building.
+  - **Tools**: when the work names Atlas tools, an agent must hold every grant (`AGENT_GRANTS`) or it is refused.
+  - **Availability**: from the Core's agent state. Ready +2, working -1, last run failed -2, paused in the catalog -3,
+    unknown 0 ("Not known", never treated as free).
+  - **Workload**: -2 per open Task Center task, up to -8.
+  - **History**: completed minus twice failed Task Center tasks in 30 days, capped at plus or minus 4. "No history" adds nothing.
+- Eligibility refusals with reasons: retired or unavailable, ruled out (failed it), missing tool grants, and a
+  duplicate guard (the agent already holds an open task with the same title).
+- An agent only leads when its skills, building or tools match. Being idle alone is never a reason. When nobody
+  matches, the plan says Khaneil has to assign it or add the capability (human intervention).
+- Teams: lead, up to two support agents (at least half the lead's score) and a reviewer who is never the lead,
+  picked from agents granted `qa.verify_change` or `executive.verify` or declaring review work. Sequential or
+  parallel order.
+- Reassignment after failure: a failed task is dispatched again without the agent that failed it.
+- `src/views/core/DispatchConsole.tsx`: an Agent Dispatch section in the Intelligence Core. It lists queued
+  tasks with no agent and failed tasks, each with the recommendation, the factor list and "Not eligible"
+  reasons, plus a "Who should do this?" preview with an optional team.
+
+### Decisions
+
+- Dispatch recommends; Khaneil assigns. "Assign" uses the Task Center's own `editTask`, so the edit and
+  assignment are recorded in the task's history, and the agent is checked again when the task starts.
+- Ties go to the agent id that sorts first, so the same input always gives the same plan.
+- No new metric is invented: history comes only from Task Center outcomes on this device.
+- Visual dispatch sync uses what exists: once an assigned task runs, the Core marks the agent as working and the
+  Command Center's agents (Interaction Engine) show that real state. No new 3D work in this phase, so the
+  realism stack's files are untouched.
+- The Task Center's intake router (`ruleRouter`) is unchanged in this phase; switching it to the dispatcher
+  would change automated assignment and is left for Khaneil to approve.
+
+### Testing (2026-11-30)
+
+Lint, typecheck: pass. `src/intelligenceCore` and `src/tasks`: 58 tests pass (13 new for dispatch). Screenshots
+at 1512 and 390 use two Task Center tasks seeded as labelled screenshot fixtures.
+
+### Limitations
+
+- Task history is per device, like the Task Center itself.
+- Skill matching is word-based over the catalog's declared capabilities. An agent whose manifest declares
+  nothing can only be picked by building or tools.
+- Missions keep their own planner's owners; using the dispatcher for mission steps is a later step.
+
+## Phases 4-9: plans
 
 Each plan names what it reuses. Details are filled in when the phase starts.
 
-- **Phase 3, dispatch.** One scoring module over catalog skills, capability grants, Task Center workload,
-  Phase 1 agent state and recorded run history (no invented metrics: "No history" until there is some);
-  used by Task Center routing, missions and the executive. Explanations per candidate; duplicate guard via
-  existing idempotency keys.
 - **Phase 4, memory.** Move device memory to PostgreSQL (0003 tables), link Output Library versions to
   memory items, keyword + metadata retrieval with the existing access rules; semantic search only if keyword
   retrieval proves insufficient.
