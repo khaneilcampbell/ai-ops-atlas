@@ -29,7 +29,8 @@ export function dealershipShowroom(buildings:readonly {id:string;height:number}[
 /** The waterfront parcel east of the Financial District, continuing its street and promenade. */
 export function planDealership(s:{financial?:Pick<FinancialPlan,'x'|'z'|'w'|'d'|'road'|'street'|'sidewalk'>&Partial<Pick<FinancialPlan,'buildings'>>}):DealershipPlan|undefined{
  const f=s.financial;if(!f||!f.road.length||f.street.length<2||f.sidewalk.length<2)return;
- const lot:Rect={x:f.x+f.w,z:f.z,w:DEALERSHIP.width+2*DEALERSHIP.lotInset,d:f.d};
+ // Nov 25: as deep as the district, or to its moved front street's sidewalk (STREET_SHIFT), whichever is further.
+ const lot:Rect={x:f.x+f.w,z:f.z,w:DEALERSHIP.width+2*DEALERSHIP.lotInset,d:Math.max(f.d,FINANCIAL.promenadeZ+.45)};
  const x=lot.x+DEALERSHIP.lotInset,z=f.z+FINANCIAL.streetZ-DEALERSHIP.aisleZ;
  // The district street ends at its east curb; the dealership aisle continues on the same line.
  const streetEnd=f.street[0],walkEnd=f.sidewalk[f.sidewalk.length-1];

@@ -31,6 +31,12 @@ Every change that adds or changes something in Atlas (buildings, agents, automat
 map objects, names, statuses) also updates the data behind the tabs in the same pull request. Where
 that data lives and what is checked: `CLAUDE.md`, "Keep the dashboard tabs current".
 
+## Outside and inside change together
+
+A building with its own interior changes outside and inside in the same pull request, both ways: shape,
+finishes, rooms and circulation, with each shared value kept in one place and a test tying the two
+sides. Details and the Business Operations Center files: `CLAUDE.md`, "Outside and inside change together".
+
 ## Fix requests from Atlas
 
 When Khaneil pastes a **Codex fix prompt** copied from Atlas, follow `ops/fix-with-claude/prompt.md` from

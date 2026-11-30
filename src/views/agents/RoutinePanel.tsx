@@ -110,11 +110,11 @@ export function RoutinePanel({ agentId }: { agentId: string }) {
   );
 }
 
-/** Its daily report to the Data Intelligence Center (catalog/workspace/self-reports.yaml). */
+/** Its daily report at Business Operations HQ, home of the Data Intelligence Center module (catalog/workspace/self-reports.yaml). */
 function SelfReport({ personaId, live, known }: { personaId: string; live: boolean; known: boolean }) {
   const slot = SELF_REPORTS.slots[personaId];
   if (!slot) return <>No report time set</>;
-  const place = buildingDisplayName(SELF_REPORTS.building, "Data Intelligence Center");
+  const place = buildingDisplayName(SELF_REPORTS.building, "Business Operations Center");
   const url = `https://khancam15.app.n8n.cloud/workflow/${SELF_REPORTS.workflowId}`;
   return (
     <>

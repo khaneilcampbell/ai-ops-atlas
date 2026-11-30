@@ -36,7 +36,7 @@ export function AdvisorTab({ data, filter }: { data: BusinessData; filter: Busin
         priority: r.area === "goals" || r.area === "follow_up" ? "high" : "medium",
         source: "system",
         buildingId: "benjaire-site",
-        buildingName: "Business Operations HQ",
+        buildingName: "Business Operations Center",
         requiresApproval: cats.length > 0,
         categories: cats,
         intakeKey: keyOf(r),

@@ -22,9 +22,13 @@ for(const light of ['day','night'] as const)test(`BMW and Financial Park station
 });
 test('BMW and station nameplates open their panels',async({page})=>{
  mkdirSync(out,{recursive:true});await openAtlas(page,{light:'day'});await waitForScene(page);await settle(page,2);
- await selectBuilding(page,'Infrastructure Operations Hub');await settle(page,2);await expect(page.getByRole('heading',{name:'Infrastructure Operations Hub',exact:true})).toBeVisible();await page.screenshot({path:`${out}/bmw-selected.png`});
- await selectBuilding(page,'Financial District');await settle(page,2);
- await page.getByRole('button',{name:'Financial District Station →',exact:true}).click();await settle(page,3);await expect(page.getByRole('heading',{name:'Financial District Station',exact:true})).toBeVisible();
+ // Nov 24: Business Operations Center stands on the BMW lot (businessHqPlan CLEARED_FOR_BOH); the showroom is no longer
+ // drawn, so the lot's nameplate is the Center's.
+ await selectBuilding(page,'Business Operations Center');await settle(page,2);await expect(page.getByRole('heading',{name:'Business Operations Center',exact:true})).toBeVisible();await page.screenshot({path:`${out}/bmw-selected.png`});
+ // The Financial District is no longer one selectable building (Nov 24, Map3D); its station, upgraded in place into the
+ // Business District Rail Station, has its own nameplate, shown once the map is zoomed in close (stations label when near).
+ for(let i=0;i<4;i++){await page.getByRole('button',{name:/zoom in/i}).first().click();await settle(page,1);}
+ await selectBuilding(page,'Business District Rail Station');await settle(page,3);await expect(page.getByRole('heading',{name:'Business District Rail Station',exact:true})).toBeVisible();
  await page.screenshot({path:`${out}/station-selected.png`});
 });
 test('BMW and Financial Park on a phone',async({page})=>{

@@ -664,7 +664,7 @@ function ConnectedSignals() {
 
 const DOC_KIND_LABEL = { repository: "Repository", website: "Website", link: "Link" } as const;
 
-/** The Knowledge & Research Center keeps the Output Library: this opens the same drawer as the map toolbar. */
+/** The Atlas Library keeps the Output Library: this opens the same drawer as the map toolbar. */
 function OutputLibraryEntry() {
   const { view, setView } = useAtlas();
   const open = useLibraryOpen();

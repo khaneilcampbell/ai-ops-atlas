@@ -1,0 +1,13 @@
+// ==== Analyze (n8n Code node, after the rules part of the engine). Turns the read-only answers into
+// findings with fixed rules and builds the one capped Claude request, or says why it is skipped.
+const one = (n) => { try { const j = $(n).first().json; return { statusCode: j.statusCode, body: j.body }; } catch (e) { return null; } };
+const ran = (n) => { try { return $(n).all().length > 0; } catch (e) { return false; } };
+const trimN8n = (r) => (r && r.body ? { statusCode: r.statusCode, body: { data: (r.body.data || []).map((x) => ({ id: x.id, name: x.name, active: x.active, isArchived: x.isArchived, workflowId: x.workflowId, status: x.status, startedAt: x.startedAt, stoppedAt: x.stoppedAt })) } } : r);
+const plans = $('Plan GitHub reads').all().map((i) => i.json);
+const answers = $('Read GitHub CI').all().map((i) => i.json);
+const github = plans.map((p, i) => { const a = answers[i] || {}; return { repo: p.repo, branch: p.branch, statusCode: a.statusCode, body: a.body ? { workflow_runs: (a.body.workflow_runs || []).map((r) => ({ id: r.id, name: r.name, head_branch: r.head_branch, status: r.status, conclusion: r.conclusion, created_at: r.created_at, html_url: r.html_url })) } : null }; });
+const input = { nowMs: Date.now(), n8nBase: N8N_BASE, selfId: $workflow.id, catalogN8n: CATALOG_N8N,
+  health: one('Read Atlas health'), n8nWorkflows: trimN8n(one('Read n8n workflows')), n8nExecutions: trimN8n(one('Read n8n executions')), github };
+const a = analyze(input);
+return [{ json: { startedAt: new Date($execution.startedAt || Date.now()).toISOString(), mode: ran('Run by hand') ? 'manual' : 'scheduled', analysis: { sources: a.sources, findings: a.findings, workflowsAnalyzed: a.workflowsAnalyzed },
+  needsClaude: !!a.claude.body, claudeBody: a.claude.body || null, skip: a.claude.skip || null, estimateUsd: a.claude.estimateUsd || null } }];

@@ -28,6 +28,7 @@ agents:
       valid inquiries to the Benjaire Flow intake in n8n.
     framework: Cloudflare Worker
     owned_by: benjaire-inquiry-manager            # owning agent, added at Khaneil's request 2026-11-13
+    feeds: [benjaire-flow-intake, benjaire-inquiry-to-client]   # verified 2026-11-24: the Worker posts each inquiry to the intake webhook and copies it to /api/hooks/inquiries (both triggers say so)
     runtime: Cloudflare Workers
     status: active
     trigger: POST /api/contact
@@ -106,6 +107,7 @@ agents:
       n8n workflow that checks the intake key, classifies each inquiry with Claude, saves it, alerts the owner and acknowledges the sender.
     framework: n8n
     owned_by: benjaire-inquiry-manager            # owning agent, added at Khaneil's request 2026-11-13
+    feeds: [benjaire-flow-status]   # verified 2026-11-24: the intake owner alert carries the status links Client Status Updates runs on
     model: claude-haiku-5-5
     runtime: n8n Cloud
     status: active
@@ -352,10 +354,16 @@ agents:
     last_run: 2026-11-11T07:11:23Z
     links:
       # The agent's read_shop_sales and propose_shop_product tools run this workflow (agent config read
-      # 2026-11-18). It is a draft in n8n because only the agent calls it; it has no trigger of its own.
-      - label: 'n8n workflow: Commerce · Product Lab hand-off (draft, the agent''s shop tools)'
+      # 2026-11-18). n8n has it published (checked 2026-11-29); only the agent's tools call it.
+      - label: 'n8n workflow: Commerce · Product Lab hand-off (published, the agent''s shop tools)'
         url: https://khancam15.app.n8n.cloud/workflow/ABtXhTwIRF9FkNGv
+      - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; runs her live mission research once its Business Operations step is published)'
+        url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
+    history:
+      - at: 2026-11-30
+        event: 'Leads Business Operations, the first live department in organizational missions: market research and competitor analysis with up to 5 web searches a task, inside each task''s cost cap. Runs only when live missions are switched on'
     permissions:
+      - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
       - 'Gmail tool email_kc_report: sends only to benjaireco@gmail.com (n8n Gmail credential)'
       - 'Notion MCP server: creates or updates Product Lab pages (n8n Notion credential)'
       - 'Anthropic web search: at most 5 searches per run'
@@ -1443,8 +1451,11 @@ agents:
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Inquiry Routing Coordinator, Client Intake Specialist, Client Reply Assistant, Flow Status Updates, Flow Reply Reminders, Flow Monday Digest, at Khaneil's request
+      - at: 2026-11-30
+        event: 'Drafts customer requirements in live organizational missions (Business Operations), one Claude call a task with no web access. Contacting clients stays Khaneil''s approval. Runs only when live missions are switched on'
     permissions:
-      - None of its own; it acts only through the permissions listed on each automation it owns
+      - 'Atlas missions: Claude drafts of customer requirements inside Atlas, no web access and no outside writes (AGENT_GRANTS)'
+      - Otherwise none of its own; it acts through the permissions listed on each automation it owns
     registry:
       identity:
         display_name: Claire Dubois

@@ -41,17 +41,17 @@ buildings:
     organization: Benjaire
     former_names: [Halden Trust]
   "service:bmw-dealership":
-    display_name: Security & Infrastructure Showroom
+    display_name: Ironwood Hall
     organization: Filler building
-    former_names: [Ironwood Hall, Vantor Motors, Infrastructure Operations Hub]
+    former_names: [Security & Infrastructure Showroom, Vantor Motors, Infrastructure Operations Hub]
   "service:financial:investments":
     display_name: Investment Operations Center
     organization: Benjaire
     former_names: [Robin Exchange, Integration Exchange]
   "service:atlas-marketplace":
-    display_name: Product & Growth Arcade
-    organization: Filler building
-    former_names: [Seaview Arcade, Atlas Marketplace, Product Marketplace]
+    display_name: Product Marketplace
+    organization: Benjaire
+    former_names: [Product & Growth Arcade, Seaview Arcade, Atlas Marketplace]
   "service:atlas-station":
     display_name: Workflow Automation Hub
     organization: Atlas
@@ -76,10 +76,26 @@ buildings:
     display_name: Business Finance Center
     organization: Benjaire
     former_names: [Corvane Capital]
-  "service:atlas-galleria":
-    display_name: Business Operations HQ
+  # Nov 24: Business Operations HQ has its own building in the Financial District's east corner, with
+  # the Vendor & Supplier Hub as its annex. The Galleria that held it is now a filler building grouped
+  # with the HQ.
+  "service:business-operations-hq":
+    display_name: Business Operations Center
     organization: Benjaire
-    former_names: [Atlas Galleria, Vendor & Supplier Hub]
+    former_names: [Business Operations HQ]
+  "service:supplier-hub":
+    display_name: Vendor & Supplier Hub
+    organization: Benjaire
+  # Nov 29 (Khaneil's blueprint): the courtyard pavilion on the waterfront parcel the Team Residence Towers left.
+  "service:innovation-simulation-center":
+    display_name: Atlas Agent Innovation & Simulation Center
+    organization: Atlas
+  # Nov 29 (Khaneil): the Library building is Atlas Command Center. Clicking it opens the Command Center
+  # (project ai-ops-atlas), which now stands here; the old tower is off the map.
+  "service:atlas-galleria":
+    display_name: Atlas Command Center
+    organization: Atlas
+    former_names: [Atlas Library, Atlas Galleria, Business Operations Galleria, Business Operations HQ, Vendor & Supplier Hub]
   "service:skyline-stadium":
     display_name: Atlas Commons Arena
     organization: Filler building
@@ -87,6 +103,10 @@ buildings:
   # Nov 18: public plaza in front of the Growth & Marketing Studio; its sign shows live automation status.
   "service:automation-plaza":
     display_name: Atlas Automation Plaza
+    organization: Atlas
+  # Nov 19: café pavilion; agents visit it in their free time (simulated). Nov 29: moved to the lawn block west of the Team Residence Towers (cafeSite.ts).
+  "service:community-cafe":
+    display_name: Community Pavilion & Café
     organization: Atlas
   "service:stadium-station":
     display_name: Atlas Commons Station
@@ -98,25 +118,37 @@ buildings:
     former_names: [Hawthorn Hall, Passenger Terminal, Atlas · Terminal]
   "service:airport-building:tower":
     display_name: Atlas Airport Control Tower
-    organization: Filler building
+    organization: Atlas
     former_names: [Rowan Tower, Air Traffic Control, Atlas · Air Traffic]
   "service:airport-building:cargo":
-    display_name: AI Engineering Hangar
+    display_name: Atlas Airport Cargo Hangar
     organization: Filler building
-    former_names: [Quarry House, Atlas · Cargo, Model Intelligence Lab]
+    former_names: [AI Engineering Hangar, Quarry House, Atlas · Cargo, Model Intelligence Lab]
   "service:airport-building:operations":
-    display_name: Security & Infrastructure Office
+    display_name: Atlas Airport Operations Office
     organization: Filler building
-    former_names: [Sparrow Hall, Atlas · Operations, Observability Center]
+    former_names: [Security & Infrastructure Office, Sparrow Hall, Atlas · Operations, Observability Center]
   # Nov 24: buildings that house no module get a neutral filler name, so nobody reads a purpose into them
   # (Khaneil: "make the other buildings not in a module a random building name ... label it as a filler
   # building"). Their earlier names stay in former_names for search.
+  # Nov 25 (Khaneil: "upgrade ... into the connected Business District Rail Station"): two-level station with an
+  # enclosed bridge to Business Operations Center (businessStationPlan.ts).
+  # Nov 25 (Khaneil: concept board): AI Engineering Center on the four-tower block west of the station
+  # (aiEngineeringPlan.ts). The four towers keep their own entries and records; their map models are gone.
+  # Nov 25: its stepped west wing and front hall (once listed as AI Operations Annex and AI Operations Collaboration
+  # Hall) are parts of AI Engineering Center, not buildings of their own ("make the whole building ai engineering center").
+  "service:ai-engineering-center":
+    display_name: AI Engineering Center
+    organization: Benjaire
+    # Nov 25: the AI Engineering & Research Center's work moved in; its old name finds this building.
+    former_names: [Atlas AI Engineering Center, AI Engineering & Research Center]
   "service:financial-station":
-    display_name: Business Operations Station
+    display_name: Business District Rail Station
     organization: Filler building
-    former_names: [Birch Lane Station, Financial District Station]
+    former_names: [Business Operations Station, Birch Lane Station, Financial District Station]
   # Nov 24: filler buildings are named after the core building or place they are grouped with (workspace.yaml merged),
-  # so the map reads by group: "Security & Infrastructure Showroom", "Product & Growth Arcade", "Atlas Airport Terminal".
+  # so the map reads by group. Nov 29: buildings that host a module again take that module's job as their name (Product Marketplace,
+  # Atlas Library), and leftover filler names that repeated a core building got plain names (Ironwood Hall, Atlas Airport Cargo Hangar).
   # Nov 24: Khaneil's new creative studios building on its own island west of the airport. Its
   # desks are empty for now (Khaneil's choice), so it carries no module yet.
   "service:creative-campus":

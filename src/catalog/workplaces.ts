@@ -1,5 +1,5 @@
 import type {Agent} from "./types";
-import {WORKSPACE} from "../modules/workspace";
+import {WORKSPACE,onMapKey} from "../modules/workspace";
 import {isAiAgent} from "./roles";
 
 /** Buildings an agent can be assigned a room in. The Skyline buildings left with the district (2026-11-08). */
@@ -17,6 +17,15 @@ export const AGENCY_WORKPLACE_ROOMS=["1-content","1-social","1-strategy","1-revi
 export const CAMPUS_WORKPLACE_ROOMS=["1-west1","1-west3","1-west4","1-east1","1-east3","1-east4","1-south1","1-south4","2-west2","2-west3","2-west4","2-east2","2-east3","2-east4","2-south2","2-south3","2-south4","3-west1","3-west2","3-west4","3-east1","3-east2","3-east4","3-south1","3-south2","3-south3","3-south4","4-west3","4-west4","4-east3","4-east4","4-south4"] as const;
 /** Agents that operate a landmark building (workspace.yaml `agents`) work there, so they get no headquarters desk. */
 const LANDMARK_AGENTS=new Set(WORKSPACE.landmarks.flatMap(l=>l.agents??[]));
+/**
+ * The building a landmark-operating agent works in: its landmark, or the building that now houses it
+ * (workspace.yaml `merged`), as a map key and the name to fall back on. Undefined for every other agent.
+ */
+export function landmarkWorkplace(agentId:string):{key:string;name:string}|undefined{
+  const l=WORKSPACE.landmarks.find(x=>x.agents?.includes(agentId));if(!l)return undefined;
+  const key=onMapKey(`service:${l.id}`),host=WORKSPACE.landmarks.find(x=>`service:${x.id}`===key);
+  return {key,name:host?.name??l.name};
+}
 export function projectOfficeAgents(agents:Agent[],projectId:string){
   return agents.filter(a=>a.projectId===projectId&&!a.workplace&&!LANDMARK_AGENTS.has(a.id));
 }

@@ -75,12 +75,13 @@ describe("essential roles directory", () => {
       if (!p.module) noModule.add(a.projectId);
     }
     expect([...noModule]).toEqual([]);
-    expect(placement(byId.get("benjaire-product-lab-brief")!, catalog.projects)).toEqual({ building: "Business Operations HQ", module: "Business Operations HQ" });
+    expect(placement(byId.get("benjaire-product-lab-brief")!, catalog.projects)).toEqual({ building: "Business Operations Center", module: "Business Operations Center" });
   });
 
   it("counts roles, automations and archived entries separately", () => {
     expect(dir.counts.roles).toBe(8);
-    expect(dir.counts.aiAgents + dir.counts.automations + dir.counts.archived).toBe(catalog.agents.length);
+    expect(dir.counts.aiAgents + dir.counts.skills + dir.counts.automations + dir.counts.archived).toBe(catalog.agents.length);
+    expect(dir.counts.skills).toBe(5);
     console.log("role directory counts", dir.counts, Object.fromEntries([...dir.members].map(([k, v]) => [k, v.length])), "inactive", dir.inactive);
   });
 });

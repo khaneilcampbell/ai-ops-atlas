@@ -175,6 +175,12 @@ Id `soc-detection-lead` · accent `#38BDF8` · avatar `public/agents/soc-detecti
 
 > Flat vector illustrated avatar of a fictional character: Irish man in his early 30s, fair skin with freckles, short ginger hair, light ginger stubble, dark grey merino zip sweater over a white t-shirt. Head and shoulders, centered, facing slightly to the side, friendly calm expression. Clean modern editorial illustration style: simple geometric shapes, smooth solid color fills, subtle soft shading, no outlines, minimal facial detail (simple eyes and smile). Solid circular background in #38BDF8 on a plain warm off-white square. Clearly an illustration, not a photo. No text, no logos.
 
+### Grace Mwangi · Career Studio Lead
+
+Id `career-studio-lead` · accent `#115E59` · avatar `public/agents/career-studio-lead.webp` (Higgsfield job `5adc467a-664f-45ab-b284-91d588ecdb49`). Added 2026-11-29 at Khaneil's request as the owner of the two career automations (Career Opportunity Studio and Career Execution Agent), which moved from Nina Petrova.
+
+> Flat vector illustrated avatar of a fictional character: Kenyan woman in her late 30s, dark brown skin, shoulder-length box braids tied back, small silver hoop earrings, plum wrap top. Head and shoulders, centered, facing slightly to the side, friendly calm expression. Clean modern editorial illustration style: simple geometric shapes, smooth solid color fills, subtle soft shading, no outlines, minimal facial detail (simple eyes and smile). Solid circular background in #115E59 on a plain warm off-white square. Clearly an illustration, not a photo. No text, no logos.
+
 ## City characters
 
 Each of the 17 identities is also one character in the 3D city (`src/views/map3d/NamedAgents.tsx`), built from its avatar.

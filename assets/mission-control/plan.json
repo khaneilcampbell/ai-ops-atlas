@@ -1,0 +1,11 @@
+{
+  "_comment": "Atlas Mission Control (Command Center Floor 2, unit F3-market), Realism Engine room. Plan metres on the Galleria plan (galleriaPlan.ts) are turned into room metres the way the interior turns them: x = -(px - cx), z = py - cy, with (cx, cy) the unit's vertex average, so room +x faces the atrium (the plan's west edge) and the axes match the map. desks repeats CC_DESK_ROOMS[0] (commandCenterInteriorPlan.ts); a test keeps them equal, so the agents sit at the same desks in the cutaway and here.",
+  "unit": "F3-market",
+  "poly": [[59, 10], [72, 8], [77.5, 24], [76, 44], [66, 54], [59, 52]],
+  "room": { "height": 3.6, "floorY": 13 },
+  "windows": { "head": 3.35, "mullionStep": 1.5, "mullion": 0.06 },
+  "desks": { "x0": 62, "x1": 73, "y0": 16, "y1": 46, "step": 5 },
+  "workstation": { "width": 1.6, "depth": 0.8, "top": 0.74, "screen": [0.62, 0.36], "screenY": 1.02, "screenBack": 0.22 },
+  "opsWall": { "z0": -5.5, "z1": 5.5, "screen": [8.4, 2.6], "bottom": 0.55 },
+  "uvScale": 64
+}

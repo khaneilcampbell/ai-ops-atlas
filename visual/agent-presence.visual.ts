@@ -49,8 +49,8 @@ for(const [label,width] of [['desktop',1512],['phone',390]] as const)test(`Prese
   const source=await(await fetch('/src/views/map3d/HillsCommunity.tsx')).text(),url=source.match(/from\s*["']([^"']*react-three_fiber[^"']*)["']/)?.[1];if(!url)throw new Error('Fiber import not found');
   const fiber:typeof import('@react-three/fiber')=await import(url),canvas=document.querySelector('canvas')!,state=fiber._roots.get(canvas)?.store.getState();if(!state)throw new Error('Map renderer not found');
   const mesh=state.scene.getObjectByName('rail-commuters') as import('three').InstancedMesh;
-  const [data,layout,planner,jobs,commute]=await Promise.all(['/src/catalog/index.ts','/src/views/mapLayout.ts','/src/views/map3d/scene.ts','/src/catalog/agentJobs.ts','/src/views/map3d/agentCommutes.ts'].map(u=>import(u)));
-  const scene=planner.buildScene(layout.layoutMap(data.catalog,[],'district')),plan=commute.planAgentCommutes(scene,jobs.agentJobs(data.catalog,schedules));
+  const [data,layout,planner,jobs,commute]=await Promise.all(['/src/catalog/index.ts','/src/views/mapLayout.ts','/src/views/map3d/mapScene.ts','/src/catalog/agentJobs.ts','/src/views/map3d/agentCommutes.ts'].map(u=>import(u)));
+  const scene=planner.mapScene(layout.layoutMap(data.catalog,[],'district')),plan=commute.planAgentCommutes(scene,jobs.agentJobs(data.catalog,schedules));
   const e=mesh.instanceMatrix.array,res:{name:string;png:string}[]=[];
   for(const id of ids){   // Same spot either way: from the schedule's route, so the before shot shows the place empty.
    const c=plan.commutes.find((x:{agentId:string})=>x.agentId===id),at=commute.agentAt(c,0,new Date());const x=at.x,z=at.z;

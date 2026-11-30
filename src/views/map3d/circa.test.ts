@@ -3,7 +3,7 @@ import {catalog} from '../../catalog';
 import {layoutMap} from '../mapLayout';
 import {buildScene} from './scene';
 import {CITY_SCALE,scaleFootprint} from './cityScale';
-import {CIRCA,circaEntrance,circaParts,circaPieceCount,circaScreenPath} from './circaPlan';
+import {CIRCA,circaEntrance,circaParts,circaPieceCount,circaScreenPath,circaMapFloors} from './circaPlan';
 import {financialDimensions} from './financialArchitecture';
 import {financialBrand} from './financialBrands';
 import {FINANCIAL} from './financialPlan';
@@ -94,9 +94,13 @@ describe('Circa twin towers',()=>{
   for(const water of [...parts.roundWater,...parts.lapWater])for(const [x,z]of CIRCA.tower.centres)expect(Math.hypot(water.p[0]-x,water.p[2]-z)).toBeGreaterThan(reach);
  });
 
- for(const grouping of ['none','district','status','tag'] as const)it(`is the tallest building in the Financial District and aircraft stay clear above it (${grouping})`,()=>{
+ // Nov 29 (Khaneil: "lower circular tower height for the residence building height"): the towers are mid-rise now, whole
+// storeys over the podium (was the district's tallest), and aircraft still stay clear above them.
+for(const grouping of ['none','district','status','tag'] as const)it(`stands at its lowered mid-rise height, whole storeys, aircraft clear above (${grouping})`,()=>{
   const s=buildScene(layoutMap(catalog,[],grouping)),f=s.financial!,circa=f.buildings.find(b=>b.id==='circa')!,top=(b:typeof circa)=>b.height+financialDimensions(b.id).top;
-  for(const b of f.buildings.filter(b=>b.id!=='circa')){expect(circa.height,b.id).toBeGreaterThan(top(b));expect(top(circa),b.id).toBeGreaterThan(top(b)+.5);}
+  expect(circaMapFloors()).toBe(21);
+  expect(circa.height).toBeCloseTo(CIRCA.podium.h+21*CIRCA.storey,9);
+  expect(circa.height).toBeLessThan(10);expect(circa.height).toBeGreaterThan(8);
   expect(flightClearance(s).altitude).toBeGreaterThanOrEqual(top(circa)+4);
  });
 

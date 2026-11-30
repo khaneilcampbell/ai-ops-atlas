@@ -11,6 +11,8 @@ import { agentMatches, repoMatches, repoRows, prioritizeExact } from "./lib/sear
 import { relative } from "./lib/time";
 import { syncStatus } from "./lib/syncStatus";
 import { MissionControl } from "./views/MissionControl";
+import { CommandCenterView } from "./views/CommandCenter";
+import { CareerStudioView } from "./views/CareerStudio";
 import { GridView } from "./views/Grid";
 import { ActivityView } from "./views/Activity";
 import { ViewSwitch } from "./components/ViewSwitch";
@@ -38,6 +40,7 @@ import { usePropertyIncidents, usePropertyNotifications, usePropertyPolling } fr
 import { InstallHint } from "./components/InstallHint";
 import { formatDateTime, useTimeZone } from "./lib/timezone";
 import { ensureWorkspace } from "./views/product/ensureWorkspace";
+import { InteractionRuntime } from "./interaction/store";
 
 // Workspace and administration load only when opened, so the map's first paint doesn't wait on them.
 const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
@@ -92,6 +95,7 @@ export default function App() {
 
   return (
     <div className="shell">
+      <InteractionRuntime />
       <header className="header">
         <div className="brand">
           <div className="brand-mark">
@@ -173,6 +177,8 @@ export default function App() {
         {/* Other pages still clear their own crashes when switching views. */}
         <ErrorBoundary key={view}>
           {view === "overview" && <MissionControl attention={attention} />}
+          {view === "command-center" && <CommandCenterView />}
+          {view === "career-studio" && <CareerStudioView />}
           {view === "tasks" && <TaskCenterView />}
           {view === "workflows" && <WorkflowIntelligenceView />}
           {view === "business" && <BusinessView />}
