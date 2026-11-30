@@ -9,6 +9,7 @@ import { KnowledgeConsole } from "./KnowledgeConsole";
 import { MeetingsConsole } from "./MeetingsConsole";
 import { ScenarioConsole } from "./ScenarioConsole";
 import { LearningConsole } from "./LearningConsole";
+import { CityConsole } from "./CityConsole";
 import { closeCore, useCoreEvents, useCoreSnapshot } from "../../intelligenceCore/runtime";
 import { FRESHNESS_LABEL, type Freshness, type SourceId, type SourceStatus } from "../../intelligenceCore/types";
 
@@ -107,6 +108,7 @@ export function IntelligenceCorePanel({ phone }: { phone: boolean }) {
             <MeetingsConsole missions={snap.missions} />
             <ScenarioConsole missions={snap.missions} />
             <LearningConsole missions={snap.missions} state={snap.state} />
+            <CityConsole missions={snap.missions} state={snap.state} />
             <Section title="Active missions" source={src("missions")}>
               {snap.state.missions?.active.length ? (
                 <ul className="icore-list">

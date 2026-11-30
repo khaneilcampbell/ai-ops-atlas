@@ -125,4 +125,12 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await learn.getByRole("definition").first().scrollIntoViewIfNeeded();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/${w}-14-learning-review.png` });
+    // Phase 9: City Operations lists the registered buildings, telemetry coverage and incidents.
+    const city = panel.getByRole("region", { name: "City Operations" });
+    await city.scrollIntoViewIfNeeded();
+    await settle(page, 1);
+    await page.screenshot({ path: `${out}/${w}-15-city.png` });
+    await city.getByRole("list", { name: "Infrastructure telemetry" }).scrollIntoViewIfNeeded();
+    await settle(page, 1);
+    await page.screenshot({ path: `${out}/${w}-16-city-telemetry.png` });
   });
