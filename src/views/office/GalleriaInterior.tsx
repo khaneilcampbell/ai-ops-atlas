@@ -1,6 +1,6 @@
 import {Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import * as THREE from 'three';
-import {Canvas,useThree} from '@react-three/fiber';
+import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {Html,OrbitControls} from '@react-three/drei';
 import type {OrbitControls as OrbitControlsImpl} from 'three-stdlib';
 import {usePageVisible,usePowerProfile,wake} from '../../lib/power';
@@ -13,6 +13,8 @@ import {GLASS_PANE_M,GALLERIA_DOOR,GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA
 import {roomEdges} from '../../realism/ccArchitecture';
 import {useInteraction} from '../../interaction/store';
 import {ccRoomId,commandCenterRooms} from '../../interaction/commandCenterObjects';
+import {NPC_DOING,NpcLife,npcIds} from '../../interaction/npcLife';
+import {STATE_LABEL} from '../../interaction/types';
 import {InteractionDriver} from './interaction/AgentFigures';
 import {CcAgentCard} from './CcAgentCard';
 import CityOutside from './CityOutside';
@@ -215,7 +217,24 @@ function Fins({floors,stacked,skin,cc}:{floors:number[];stacked:boolean;skin:Com
  return <Boxes items={items} material={cc?.get('finBronze')}/>;
 }
 
+/**
+ * The NPCs on the Interaction Engine (phase 3): floors 1 to 3 draw the engine's NPCs where it has them, standing,
+ * walking and sitting; the tag reads NPC and what each is doing.
+ */
+function EngineNpcs({floor}:{floor:number}){
+ const engine=useInteraction();
+ const people=useMemo(()=>npcIds(floor).map((id,i):SeatedFigure=>({id,x:0,y:0,z:0,yaw:0,color:SHIRTS[(i*5+floor)%SHIRTS.length],name:'NPC',engineOnly:true,
+  detail:()=>{const a=engine.agents.get(id),cur=engine.current(id);if(!a)return 'Arriving';if(a.state==='navigating'||a.state==='traveling')return STATE_LABEL[a.state];return cur?NPC_DOING[cur.action]??STATE_LABEL[a.state]:'Looking around';}})),[floor,engine]);
+ return <Suspense fallback={null}><SeatedAgents floor={floor} base={BASE[floor]} animate seats={people} onPick={()=>{}}/></Suspense>;
+}
+/** Drives the NPCs' choices each frame; floors off screen decide once a second. */
+function NpcLifeDriver({life,shown}:{life:NpcLife;shown:number}){useFrame((_,dt)=>life.step(Math.min(dt,.25),shown));return null;}
+
 function FloorCrowd({floor,animate,realRooms=NO_ROOMS,real=false}:{floor:number;animate:boolean;realRooms?:readonly string[];real?:boolean}){
+ // Floors 1 to 3 with realism: the NPCs are the engine's (EngineNpcs); the basement keeps its scripted drivers.
+ return real&&floor>=1?<EngineNpcs floor={floor}/>:<ScriptedCrowd floor={floor} animate={animate} realRooms={realRooms} real={real}/>;
+}
+function ScriptedCrowd({floor,animate,realRooms=NO_ROOMS,real=false}:{floor:number;animate:boolean;realRooms?:readonly string[];real?:boolean}){
  const people=useMemo(()=>galleriaCrowd(floor,BASE[floor],realRooms),[floor,realRooms]);
  // With Command Center realism the NPCs are the Blender-processed base people (assets/cc-people); else the simple figures.
  // No capsule stand-ins while the models load (audit): the people appear when they're ready.
@@ -274,6 +293,9 @@ export default function GalleriaInterior({light}:{light:LightMode}){
  // lounge seats, bookcases, screens, coffee, servers, cars) and its walking map while the building is open. Built just
  // after the interior first draws, so opening the building doesn't wait on it.
  const engine=useInteraction();
+ // The NPCs' day (phase 3): one controller per visit, a fixed seed; the NPCs leave with the building.
+ const npcLife=useMemo(()=>realism?new NpcLife(engine):null,[realism,engine]);
+ useEffect(()=>()=>{engine.dropNpcs();},[engine,npcLife]);
  useEffect(()=>{
   if(!realism)return;
   let offs:(()=>void)[]=[];
@@ -295,6 +317,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
   <Canvas style={{position:'absolute',inset:0,zIndex:0}} frameloop={visible?'demand':'never'} dpr={[1,power.maxDpr]} shadows="percentage" camera={{position:[26,24,30],fov:42}} onCreated={({gl})=>{gl.localClippingEnabled=true;}}>
    <FramePacer profile={power} running={!reduced}/>
    {realism&&<InteractionDriver/>}
+   {realism&&npcLife&&<NpcLifeDriver life={npcLife} shown={mode===ALL?-1:mode}/>}
    <color attach="background" args={[isNight?'#101b2c':'#dbe2d8']}/>
    <hemisphereLight args={[isNight?'#91abd0':'#f4f7ee',isNight?'#1a2a22':'#8a9a82',isNight?.85:1.2]}/>
    <directionalLight position={[-14,30,18]} intensity={isNight?.5:1.6} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={22} shadow-camera-bottom={-22}/>

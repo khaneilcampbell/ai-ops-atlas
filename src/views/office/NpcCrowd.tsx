@@ -95,7 +95,9 @@ export default function NpcCrowd({people,floor,animate}:{people:CrowdPerson[];fl
 }
 
 /** A named agent at its desk: where it sits (interior units), which way the desk faces, its colour and its tag. */
-export interface SeatedFigure {id:string;x:number;y:number;z:number;yaw:number;color:string;name:string;detail:string}
+export interface SeatedFigure {id:string;x:number;y:number;z:number;yaw:number;color:string;name:string;detail:string|(()=>string);
+ /** Drawn only where the engine has it (the NPCs, phase 3); otherwise it sits at its desk (the agents). */
+ engineOnly?:boolean}
 /** Where a seated figure's floor is (interior y of its base, before the room-floor lift). */
 export interface SeatedFloor {floor:number;base:number}
 
@@ -108,9 +110,9 @@ export function SeatedAgents({seats,floor,base,animate,onPick}:{seats:SeatedFigu
  const groups=useMemo(()=>{const by=new Map<number,SeatedFigure[]>();seats.forEach((s,i)=>{const b=npcBase(floor,i);if(!by.has(b))by.set(b,[]);by.get(b)!.push(s);});return [...by.entries()];},[seats,floor]);
  const [tag,setTag]=useState<{s:SeatedFigure;at:THREE.Vector3}|null>(null);
  if(!seats.length)return null;
- return <group name="seated-agents">
+ return <group name={seats[0]?.engineOnly?'engine-npcs':'seated-agents'}>
   {groups.map(([b,ss])=><SeatedGroup key={b} base={b} seats={ss} floor={floor} floorY={base} animate={animate} onHover={(s,at)=>setTag(s&&at?{s,at}:null)} onPick={onPick}/>)}
-  {tag&&<Html position={tag.at} center zIndexRange={[9,0]} style={{pointerEvents:'none'}}><span className="skyline-room-label" data-agent={tag.s.id} style={{display:'inline-block',cursor:'default'}}>{tag.s.name}<span>{tag.s.detail}</span></span></Html>}
+  {tag&&<Html position={tag.at} center zIndexRange={[9,0]} style={{pointerEvents:'none'}}><span className="skyline-room-label" data-agent={tag.s.id} style={{display:'inline-block',cursor:'default'}}>{tag.s.name}<span>{typeof tag.s.detail==='function'?tag.s.detail():tag.s.detail}</span></span></Html>}
  </group>;
 }
 
@@ -132,7 +134,7 @@ function SeatedGroup({base,seats,floor,floorY,animate,onHover,onPick}:{base:numb
    // sits at its desk.
    const sim=engine.agents.get(s.id),here=sim?.roomId===room,away=!!sim&&!here&&sim.roomId.startsWith(CC_ROOM_PREFIX);
    const infl=dummy.morphTargetInfluences!;infl.fill(0);
-   if(away){o.position.set(0,-999,0);o.scale.setScalar(1e-4);}
+   if(away||(s.engineOnly&&!here)){o.position.set(0,-999,0);o.scale.setScalar(1e-4);}
    else if(here&&sim){
     const x=sim.x*GALLERIA_IN.k,z=sim.z*GALLERIA_IN.k,[lx,lz]=tmp.last[i];
     if(Number.isFinite(lx)&&sim.speed>0)tmp.phase[i]+=Math.hypot(sim.x-lx,sim.z-lz)/stride*Math.PI*2;
