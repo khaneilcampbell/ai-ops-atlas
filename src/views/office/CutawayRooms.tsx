@@ -20,7 +20,7 @@ export const roomOrigin = (centre: Pt): [number, number] => [-(centre[0] - 40) *
 /** A room point (metres) in interior units. */
 export const roomToInterior = (centre: Pt, [x, z]: readonly [number, number]): [number, number] => { const o = roomOrigin(centre); return [o[0] + x * K, o[1] + z * K]; };
 
-const FAR: Record<string, StrategyAsset | MissionAsset> = { exec_chair: "exec_chair_lod1", task_chair: "task_chair_lod1" };
+const FAR: Record<string, StrategyAsset | MissionAsset | FurnitureAsset> = { exec_chair: "exec_chair_lod1", task_chair: "task_chair_lod1", bookshelf: "bookshelf_lod1" };
 
 function Room({ layout, y, lib, shadow }: { layout: RoomLayout; y: number; lib: ReturnType<typeof buildMaterialLibrary>; shadow: boolean }) {
   const [ox, oz] = roomOrigin(layout.centre);

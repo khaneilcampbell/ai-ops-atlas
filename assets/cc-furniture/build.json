@@ -16,6 +16,20 @@
    ],
    "triangles": 1120
   },
+  "bookshelf_lod1": {
+   "bytes": 15844,
+   "bytesRaw": 21208,
+   "materials": [
+    "walnut",
+    "charcoal",
+    "walnut_dark",
+    "leather",
+    "leather_cognac",
+    "fabric",
+    "felt"
+   ],
+   "triangles": 168
+  },
   "coffee_table": {
    "bytes": 11528,
    "bytesRaw": 17904,
@@ -83,7 +97,7 @@
  "inputs": {
   "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
   "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
-  "build_cc_furniture.py": "917325653c974d3e5859e49b5565a1a68ba74157494cf93396fea8f0796fa666",
+  "build_cc_furniture.py": "21df51c417489ce8e88a31c0c8014ce120ba1b3b77bbb50ce2fff3460cc9ed61",
   "plan.json": "55f486b7ae5f6b5e9a0c1dff4762a396d3649289b3c0cfdd1e9d57309a49bbd5"
  }
 }

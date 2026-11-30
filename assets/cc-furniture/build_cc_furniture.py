@@ -92,6 +92,20 @@ def bookshelf():
             x += bw + (.04 if (i % 6) == 5 else 0); i += 1
     return p.finish()
 
+def bookshelf_lod1():
+    """The cutaway's far bookcase: the same frame and shelves, each shelf's books as one block (about a tenth of the triangles)."""
+    c = PLAN["bookshelf"]; w, d, h, n = c["width"], c["depth"], c["height"], c["shelves"]
+    p = Piece("bookshelf_lod1")
+    for s in (-1, 1): p.box(s * (w / 2 - .02), 0, 0, .04, h, d, "walnut")
+    p.box(0, 0, 0, w, .08, d, "charcoal"); p.box(0, h - .04, 0, w, .04, d, "walnut")
+    p.box(0, .08, d / 2 - .01, w - .08, h - .12, .02, "walnut_dark")
+    step = (h - .16) / n
+    for k in range(n):
+        y = .08 + step * k
+        if k: p.box(0, y, 0, w - .08, .03, d - .02, "walnut")
+        p.box(0, y + .03, -.02, w - .16, step * .7, d - .12, BOOKS[k % len(BOOKS)])
+    return p.finish()
+
 def reading_table():
     c = PLAN["reading_table"]; l, w, h = c["length"], c["width"], c["height"]
     p = Piece("reading_table")
@@ -119,7 +133,7 @@ def reception_desk():
 if __name__ == "__main__":
     kit.reset()
     built = {"lounge_chair": lounge_chair(), "sofa": sofa(), "coffee_table": coffee_table(), "side_table": side_table(),
-             "bookshelf": bookshelf(), "reading_table": reading_table(), "reception_desk": reception_desk()}
+             "bookshelf": bookshelf(), "bookshelf_lod1": bookshelf_lod1(), "reading_table": reading_table(), "reception_desk": reception_desk()}
     if BAKE: bake_ao(list(built.values()))
     kit.export_all(built, HERE, OUT, "cc-furniture.blend",
                    ["plan.json", "build_cc_furniture.py", "../realism-kit/kit.py", "../realism-kit/quantize_glb.py"], "FURNITURE")

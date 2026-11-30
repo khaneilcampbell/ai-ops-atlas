@@ -1,0 +1,1 @@
+- 2026-11-30 · Command Center realism: Floor 1, the ground floor and the basement now show real walnut furniture, bookcases, a reception desk and a concrete car park, matching the Strategy Center (#PR)

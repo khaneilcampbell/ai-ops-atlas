@@ -62,7 +62,9 @@ for (const vp of [{ w: 1512, h: 945, tag: "1512" }, { w: 390, h: 844, tag: "390"
       if (process.env.CCR_FLOORS) for (const f of ["Floor 1", "Ground", "Basement", "All floors"]) {
         await page.getByRole("navigation", { name: "Choose Atlas Command Center floor" }).getByRole("button", { name: f, exact: true }).click();
         await settle(page, 4); await waitForScene(page);
-        await page.screenshot({ path: `${out}/${tag}-${f.toLowerCase().replace(/ /g, "-")}.png` });
+        const slug = f.toLowerCase().replace(/ /g, "-");
+        await page.screenshot({ path: `${out}/${tag}-${slug}.png` });
+        if (vp.tag === "1512") writeFileSync(`${out}/probe-${tag}-${slug}.json`, JSON.stringify(await probe(page, `${tag}-${slug}`), null, 1));
       }
       // CCR_FLOOR2_ONLY=1 stops at the cutaway (the unified Floor 2 check), skipping the slow room presets.
       if (!on || process.env.CCR_FLOOR2_ONLY) return;

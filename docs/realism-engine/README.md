@@ -307,3 +307,29 @@ ground floor and the basement are next.
 2. Atrium: sculpture, glass balustrades, planting, directory and floor controls.
 3. Roll the kit out room by room: agent workstations, meeting/review/quiet rooms, reception, library, basement.
 4. Entrances with sliding glass doors and the plaza; Floor overview cutaway in the same materials.
+
+## Milestone 4: Floor 1, the ground floor, the basement and the atrium (Nov 30)
+
+The rest of the building now uses the same layouts and furniture as Floor 2 (`buildingLayouts` in
+`src/realism/roomLayouts.ts` lists every furnished room by floor; the cutaway draws whichever floor is shown).
+
+- **New shared pieces** (`assets/cc-furniture/`): walnut bookcase with bronze shelf edges and rows of books, a far
+  bookcase (`bookshelf_lod1`, 168 triangles instead of 1,120, used in the cutaway), walnut reading table with bronze
+  lamps, and a fluted walnut and limestone reception desk. The library is about 267 KB.
+- **Floor 1**: Knowledge Repository stacks (bookcases back to back), reading room (reading tables, four chairs each),
+  Output Library rooms and document inventory (review terminals among bookcases).
+- **Ground floor**: reception desk and four lounge groups off the atrium, workstations in the directory and
+  administration offices, reading tables in the collaboration and break rooms, café tables with lounge chairs, and
+  the visitor desk. Rooms are placed by `gridIn`, which keeps every footprint inside the irregular unit outlines.
+- **Basement**: sealed concrete floor with darker bays, concrete columns with forest-green wayfinding bands and a
+  brass edge, yellow wheel stops, linear lights over the drive aisles and green exit signs (`basementDetail`, all in
+  the floor's one instanced draw).
+- **Atrium**: the balustrade gets a bronze shoe and a wide walnut handrail.
+- Walnut rooms' floors are the Strategy Center's polished stone, one step lighter (`#4a4f53`) so they read from above.
+
+**Measured** (SwiftShader, 1512, Balanced, cutaway with the city; before → after):
+Floor 1 87 → 140 calls, 402k → 436k triangles; ground 90 → 147 calls, 401k → 438k; basement 79 → 79, 395k → 396k;
+all floors 340 → 408 calls, 487k → 560k; Floor 2 unchanged at 246 calls. Programs 73 → 78, heap about +1 MB.
+
+**Not done yet**: WCs and storage rooms are still plain boxes (no sanitary fittings modelled); the parked cars are
+still boxes; the stair core is unchanged; the map's own Inside cutaway still draws boxes.

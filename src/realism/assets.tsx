@@ -16,7 +16,7 @@ export type StrategyAsset = (typeof STRATEGY_ASSETS)[number];
 export const MISSION_ASSETS = ["mc_shell", "workstation", "task_chair", "task_chair_lod1", "ops_wall_frame"] as const;
 export type MissionAsset = (typeof MISSION_ASSETS)[number];
 /** The building's shared furniture library (assets/cc-furniture): lounge pieces for the quiet room, atrium and reception. */
-export const FURNITURE_ASSETS = ["lounge_chair", "sofa", "coffee_table", "side_table"] as const;
+export const FURNITURE_ASSETS = ["lounge_chair", "sofa", "coffee_table", "side_table", "bookshelf", "bookshelf_lod1", "reading_table", "reception_desk"] as const;
 export type FurnitureAsset = (typeof FURNITURE_ASSETS)[number];
 /** Which folder a model lives in (public/models/<dir>/), built by that folder's Blender script. */
 export type AssetDir = "strategy-center" | "mission-control" | "cc-furniture";
