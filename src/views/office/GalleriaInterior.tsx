@@ -242,7 +242,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
    <CityOutside building={GALLERIA_NAME} span={34} clearSpan={44} scaleOverride={(s)=>s.galleria?GALLERIA_IN.k/s.galleria.s:undefined} anchorAt={s=>{if(!s.galleria)return;const [x,z]=s.galleria.toMap([40,30]);return {x,z};}} allFloors={mode===ALL} elevation={mode>=2&&mode!==ALL?BASE[mode]:0}/>
    {floors.map(f=><group key={f} position={[0,offset(f)-BASE[f],0]}>
     <Floor skin={skin} cc={cc} realRooms={realism?REAL_ROOM_UNITS:undefined} floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{if(strategy&&u.id===STRATEGY_UNIT_ID){enterBuilding(STRATEGY_OFFICE_ID,true);return;}if(realism&&u.id===MISSION_UNIT_ID){enterBuilding(MISSION_OFFICE_ID,true);return;}setAgentNote(null);setPicked(u);}}/>
-    {realism&&f===3&&<CutawayRooms y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents}/>}
+    {realism&&f>=1&&<CutawayRooms floor={f} y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents}/>}
     <FloorCrowd floor={f} animate={!reduced} realRooms={realism?REAL_ROOM_UNITS:undefined}/>
     <Runs floor={f}/>
     {seated.filter(s=>s.floor===f).map(s=>{const [x,z]=seatOf(s);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}

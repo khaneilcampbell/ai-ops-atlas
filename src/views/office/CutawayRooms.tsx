@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo } from "react";
 import { RealismAsset, type FurnitureAsset, type MissionAsset, type StrategyAsset } from "../../realism/assets";
 import { buildMaterialLibrary } from "../../realism/materials";
 import type { GraphicsSpec } from "../../realism/graphics";
-import { meetingLayout, missionLayout, quietLayout, reviewLayout, strategyLayout, workstationsLayout, type RoomLayout } from "../../realism/roomLayouts";
+import { buildingLayouts, floorOf, type RoomLayout } from "../../realism/roomLayouts";
 import { GALLERIA_IN } from "./galleriaFitout";
 import { CC_DESK_ROOMS, seatCommandCenterAgents } from "./commandCenterInteriorPlan";
 import type { Agent } from "../../catalog/types";
@@ -40,13 +40,12 @@ export function busyDesks(agents: readonly Agent[]) {
   return { mission: of(CC_DESK_ROOMS[0].room), workstations: of(CC_DESK_ROOMS[1].room) };
 }
 
-export default function CutawayRooms({ y, spec, night, agents }: { y: number; spec: GraphicsSpec; night: boolean; agents: readonly Agent[] }) {
+export default function CutawayRooms({ floor, y, spec, night, agents }: { floor: number; y: number; spec: GraphicsSpec; night: boolean; agents: readonly Agent[] }) {
   const lib = useMemo(() => buildMaterialLibrary(spec, night), [spec, night]);
   useEffect(() => () => lib.dispose(), [lib]);
   const layouts = useMemo(() => {
-    const busy = busyDesks(agents);
-    return [strategyLayout("some"), missionLayout((i) => i < busy.mission), workstationsLayout((i) => i < busy.workstations), meetingLayout(), reviewLayout(), quietLayout()];
-  }, [agents]);
+    return buildingLayouts(busyDesks(agents)).filter((l) => floorOf(l) === floor);
+  }, [agents, floor]);
   const shadow = spec.shadowMap > 0;
   return (
     <Suspense fallback={null}>

@@ -1,5 +1,21 @@
 {
  "assets": {
+  "bookshelf": {
+   "bytes": 61984,
+   "bytesRaw": 102668,
+   "materials": [
+    "walnut",
+    "charcoal",
+    "walnut_dark",
+    "fabric",
+    "bronze",
+    "felt",
+    "leather",
+    "leather_cognac",
+    "limestone"
+   ],
+   "triangles": 1120
+  },
   "coffee_table": {
    "bytes": 11528,
    "bytesRaw": 17904,
@@ -19,6 +35,30 @@
     "leather_cognac"
    ],
    "triangles": 880
+  },
+  "reading_table": {
+   "bytes": 24244,
+   "bytesRaw": 39324,
+   "materials": [
+    "charcoal",
+    "walnut",
+    "leather",
+    "bronze",
+    "led"
+   ],
+   "triangles": 408
+  },
+  "reception_desk": {
+   "bytes": 20776,
+   "bytesRaw": 32828,
+   "materials": [
+    "bronze",
+    "walnut",
+    "limestone",
+    "walnut_dark",
+    "led"
+   ],
+   "triangles": 312
   },
   "side_table": {
    "bytes": 7580,
@@ -43,7 +83,7 @@
  "inputs": {
   "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
   "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
-  "build_cc_furniture.py": "b5e2877efce7df0f0270c9f159f2e268e0fed9c39fc0b5a5b11cdc55194d46ae",
-  "plan.json": "83a8a5a64b5d82fff763391969cd59401c32a7150b512bf997cf7f462477b064"
+  "build_cc_furniture.py": "917325653c974d3e5859e49b5565a1a68ba74157494cf93396fea8f0796fa666",
+  "plan.json": "55f486b7ae5f6b5e9a0c1dff4762a396d3649289b3c0cfdd1e9d57309a49bbd5"
  }
 }

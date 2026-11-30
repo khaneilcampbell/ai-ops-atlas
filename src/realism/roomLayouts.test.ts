@@ -3,7 +3,7 @@ import { insidePoly, GALLERIA_UNITS } from "../views/map3d/galleriaPlan";
 import { fitout, REAL_ROOM_WALL, toIn } from "../views/office/galleriaFitout";
 import { ccDesks } from "../views/office/commandCenterInteriorPlan";
 import { roomToInterior } from "../views/office/CutawayRooms";
-import { REAL_ROOM_UNITS, meetingLayout, missionLayout, quietLayout, reviewLayout, planToRoom, roomToPlan, strategyLayout, workstationsLayout } from "./roomLayouts";
+import { REAL_ROOM_UNITS, buildingLayouts, meetingLayout, missionLayout, quietLayout, reviewLayout, planToRoom, roomToPlan, strategyLayout, workstationsLayout } from "./roomLayouts";
 import { strategySeats } from "./strategyCenterPlan";
 import { toRoom, workstations } from "./missionControlPlan";
 
@@ -11,7 +11,7 @@ const unit = (id: string) => GALLERIA_UNITS.find((u) => u.id === id)!;
 const close = (a: readonly number[], b: readonly number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6));
 
 describe("One layout per room, drawn by the room and by the building cutaway (Nov 30)", () => {
-  const all = () => [strategyLayout(), missionLayout(() => true), workstationsLayout(() => true), meetingLayout(), reviewLayout(), quietLayout()];
+  const all = () => [strategyLayout(), missionLayout(() => true), workstationsLayout(() => true), meetingLayout(), reviewLayout(), quietLayout(), ...buildingLayouts({ mission: 3, workstations: 2 })];
 
   it("turns room metres into plan metres and back the way the map and Mission Control do", () => {
     for (const l of all()) for (const p of [[0, 0], [3.2, -1.5], [-6, 4]] as const) close(planToRoom(l.centre, roomToPlan(l.centre, p)), p);
@@ -41,6 +41,13 @@ describe("One layout per room, drawn by the room and by the building cutaway (No
       for (const q of l.pieces) if (q.name !== "screen_frame") for (const it of q.items) expect(insidePoly(poly, roomToPlan(l.centre, [it.p[0], it.p[2]])), `${l.unit} ${q.name}`).toBe(true);
       for (const s of l.seats) expect(insidePoly(poly, roomToPlan(l.centre, s.at)), `${l.unit} seat`).toBe(true);
     }
+  });
+
+  it("furnishes every room on the ground floor, Floor 1 and Floor 2 that it lists, with nothing left empty", () => {
+    const layouts = buildingLayouts({ mission: 0, workstations: 0 });
+    expect(new Set(layouts.map((l) => unit(l.unit).floor))).toEqual(new Set([1, 2, 3]));
+    for (const l of layouts) expect(l.pieces.reduce((n, q) => n + q.items.length, 0), l.unit).toBeGreaterThan(0);
+    expect(REAL_ROOM_UNITS).toEqual(layouts.map((l) => l.unit));
   });
 
   it("gives the agent workstations one workstation and chair per desk, and pulls the chair out where nobody works", () => {
@@ -88,6 +95,6 @@ describe("Shared furniture library (assets/cc-furniture, Blender pipeline)", asy
       expect(BUILD.assets[a].triangles, a).toBeLessThan(2_000);
       for (const m of BUILD.assets[a].materials) expect(union, `${a}: ${m}`).toContain(`"${m}"`);
     }
-    expect(bytes).toBeLessThan(200_000);
+    expect(bytes).toBeLessThan(300_000);
   });
 });

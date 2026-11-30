@@ -152,6 +152,81 @@ export function quietLayout(): RoomLayout {
   };
 }
 
+type Item = { p: [number, number, number]; yaw?: number };
+/**
+ * Places a footprint on a grid across a unit, keeping all four corners (plus a margin) inside the unit's outline:
+ * Floor 1's and the ground floor's rooms are irregular, so a fixed list would not fit them.
+ */
+function gridIn(id: string, step: [number, number], foot: [number, number], margin = 0.5, offset: [number, number] = [0, 0]): Pt[] {
+  const poly = GALLERIA_UNITS.find((u) => u.id === id)!.poly, centre = unitCentre(id), [hx, hz] = unitHalf(id), out: Pt[] = [];
+  const fx = foot[0] / 2 + margin, fz = foot[1] / 2 + margin;
+  for (let x = -hx + fx + offset[0]; x <= hx - fx + 1e-9; x += step[0])
+    for (let z = -hz + fz + offset[1]; z <= hz - fz + 1e-9; z += step[1])
+      if ([[x - fx, z - fz], [x + fx, z - fz], [x + fx, z + fz], [x - fx, z + fz]].every((c) => insidePoly(poly, roomToPlan(centre, c as Pt)))) out.push([x, z]);
+  return out;
+}
+const at = (pts: Pt[], yaw = 0): Item[] => pts.map(([x, z]) => ({ p: [x, 0, z], yaw }));
+/** Four task chairs round a reading table, two a side, facing it. */
+const chairsRound = (pts: Pt[], l: number, w: number): Item[] => pts.flatMap(([x, z]) => [-l / 4, l / 4].flatMap((dx) => [{ p: [x + dx, 0, z - w / 2 - 0.35] as [number, number, number], yaw: Math.PI }, { p: [x + dx, 0, z + w / 2 + 0.35] as [number, number, number], yaw: 0 }]));
+const seatsOf = (items: Item[]) => items.map((it) => ({ at: [it.p[0], it.p[2]] as Pt, yaw: it.yaw ?? 0 }));
+const layout = (unit: string, pieces: Piece[], seats: { at: Pt; yaw: number }[] = []): RoomLayout => ({ unit, centre: unitCentre(unit), pieces, seats });
+const piece = (name: string, dir: RoomDir, items: Item[]): Piece => ({ name, dir, detail: "all", items });
+
+/** Knowledge Repository stacks (Floor 1): rows of walnut bookcases back to back, a reading table at the end of the rows. */
+export function stacksLayout(unit = "F2-fashion"): RoomLayout {
+  const B = FURN.bookshelf, shelves = gridIn(unit, [B.width + 0.02, 2.4], [B.width, B.depth * 2 + 0.04], 0.6);
+  const front = shelves.map(([x, z]) => [x, z - B.depth / 2 - 0.02] as Pt), back = shelves.map(([x, z]) => [x, z + B.depth / 2 + 0.02] as Pt);
+  return layout(unit, [piece("bookshelf", "cc-furniture", [...at(front, 0), ...at(back, Math.PI)])]);
+}
+/** Knowledge Repository reading room (Floor 1): long walnut reading tables with lamps, four chairs at each, planters. */
+export function readingLayout(unit = "F2-food"): RoomLayout {
+  const T = FURN.reading_table, tables = gridIn(unit, [T.length + 1.2, T.width + 2.0], [T.length, T.width + 1.4], 0.4);
+  const chairs = chairsRound(tables, T.length, T.width);
+  return layout(unit, [piece("reading_table", "cc-furniture", at(tables)), piece("task_chair", "mission-control", chairs)], seatsOf(chairs));
+}
+/** Output Library rooms and the document inventory (Floor 1): bookcases round review terminals (Mission Control's workstation). */
+export function libraryLayout(unit: string): RoomLayout {
+  const B = FURN.bookshelf, W = MP.workstation;
+  const desks = gridIn(unit, [W.width + 4.2, W.depth + 5.2], [W.width, W.depth + 1.2], 1.4).slice(0, 8);
+  const shelves = gridIn(unit, [B.width + 0.02, 2.6], [B.width, B.depth], 0.5, [0, 1.2]).filter(([x, z]) => desks.every(([dx, dz]) => Math.abs(x - dx) > (B.width + W.width) / 2 + 0.2 || Math.abs(z - dz) > 1.6));
+  const chairs = desks.map(([x, z]) => ({ p: [x, 0, z + 0.55] as [number, number, number], yaw: 0 }));
+  return layout(unit, [piece("bookshelf", "cc-furniture", at(shelves)), piece("workstation", "mission-control", at(desks)), piece("task_chair", "mission-control", chairs)], seatsOf(chairs));
+}
+/** Ground floor reception and atrium lounge: the walnut and limestone reception desk, and lounge groups off the atrium. */
+export function receptionLayout(unit = "F1-market"): RoomLayout {
+  // Four lounge groups, the ones nearest the middle of the hall (off the atrium), not a grid of sofas.
+  const S = FURN.sofa, groups = gridIn(unit, [S.width + 2.6, 4.4], [S.width + 1.4, 3.2], 0.5, [0, 2.4]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b)).slice(0, 4);
+  const desk: Item = { p: [0, 0, -unitHalf(unit)[1] + 3.2], yaw: 0 };
+  const sofas = groups.map(([x, z]) => ({ p: [x, 0, z + 0.9] as [number, number, number], yaw: 0 }));
+  const chairs = groups.flatMap(([x, z]) => [{ p: [x + 1.35, 0, z - 0.4] as [number, number, number], yaw: Math.PI / 2 }, { p: [x - 1.35, 0, z - 0.4] as [number, number, number], yaw: -Math.PI / 2 }]);
+  return layout(unit, [
+    piece("reception_desk", "cc-furniture", [desk]),
+    piece("sofa", "cc-furniture", sofas),
+    piece("lounge_chair", "cc-furniture", chairs),
+    piece("coffee_table", "cc-furniture", at(groups.map(([x, z]) => [x, z - 0.25] as Pt))),
+  ], seatsOf([...sofas, ...chairs]));
+}
+/** Ground floor offices (directory, administration): workstations; the collaboration room gets a reading table. */
+export function officeLayout(unit: string): RoomLayout {
+  const W = MP.workstation, desks = gridIn(unit, [W.width + 0.6, W.depth + 1.6], [W.width, W.depth + 1.0], 0.5);
+  const chairs = desks.map(([x, z]) => ({ p: [x, 0, z + 0.55] as [number, number, number], yaw: 0 }));
+  return layout(unit, [piece("workstation", "mission-control", at(desks)), piece("task_chair", "mission-control", chairs)], seatsOf(chairs));
+}
+
+/** Every furnished room in the building, by floor (GALLERIA_UNITS floor index): the cutaway draws these. */
+export function buildingLayouts(busy: { mission: number; workstations: number }): RoomLayout[] {
+  return [
+    // Ground floor
+    receptionLayout(), officeLayout("F1-fashion"), officeLayout("F1-jewellery"), readingLayout("F1-watches"),
+    // Floor 1
+    stacksLayout(), readingLayout(), libraryLayout("F2-leather"), libraryLayout("F2-cosmetics"), libraryLayout("F2-market"),
+    // Floor 2
+    strategyLayout("some"), missionLayout((i) => i < busy.mission), workstationsLayout((i) => i < busy.workstations), meetingLayout(), reviewLayout(), quietLayout(),
+  ];
+}
+
 /** Units the cutaway draws from a realistic layout instead of generic boxes. */
-export const REAL_ROOM_UNITS: readonly string[] = [SP.unit, MP.unit, WORKSTATIONS_UNIT, MEETING_UNIT, REVIEW_UNIT, QUIET_UNIT];
+export const REAL_ROOM_UNITS: readonly string[] = buildingLayouts({ mission: 0, workstations: 0 }).map((l) => l.unit);
+/** The floor (GALLERIA_UNITS index) a layout's room is on. */
+export const floorOf = (l: RoomLayout) => GALLERIA_UNITS.find((u) => u.id === l.unit)!.floor;
 export { missionUnit };
