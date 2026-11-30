@@ -1,68 +1,74 @@
 {
  "assets": {
   "npc_a": {
-   "bytes": 135984,
+   "bytes": 165344,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
-    "stride_r"
+    "stride_r",
+    "sit"
    ],
    "triangles": 2400
   },
   "npc_b": {
-   "bytes": 139200,
+   "bytes": 168560,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
-    "stride_r"
+    "stride_r",
+    "sit"
    ],
    "triangles": 2400
   },
   "npc_c": {
-   "bytes": 129096,
+   "bytes": 156768,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
-    "stride_r"
+    "stride_r",
+    "sit"
    ],
    "triangles": 2400
   },
   "npc_d": {
-   "bytes": 133652,
+   "bytes": 161312,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
-    "stride_r"
+    "stride_r",
+    "sit"
    ],
    "triangles": 2399
   },
   "npc_e": {
-   "bytes": 141376,
+   "bytes": 171720,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
-    "stride_r"
+    "stride_r",
+    "sit"
    ],
    "triangles": 2400
   },
   "npc_f": {
-   "bytes": 136040,
+   "bytes": 168164,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
-    "stride_r"
+    "stride_r",
+    "sit"
    ],
    "triangles": 2399
   }
@@ -70,7 +76,7 @@
  "inputs": {
   "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
   "SOURCES.json": "1c8b817cdf36e403018e293df35f7f81bf4cdfae7deeb3ae07192be28ddf701a",
-  "build_cc_people.py": "c3d92c1248fe9e3995c4a99b61c19d165f52c95b7fda35c5878e03be41f1239a",
-  "plan.json": "662d9de2f3a9006e11039700e8de64f23f41e9d0684c30f91b054e9ebb694a36"
+  "build_cc_people.py": "a58841d970628eecdec8973eaee8468f0584553896747f90ee31f94c645e9d12",
+  "plan.json": "f1dfcf57529f6eaf819d61120519f99413a1f8577e5e277277ba0fc62c8b8ad5"
  }
 }

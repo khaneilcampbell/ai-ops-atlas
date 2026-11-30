@@ -19,6 +19,8 @@ import PEOPLE from '../../../assets/cc-people/plan.json';
  */
 /** Interior units per metre: the cutaway's own scale, a fifth larger so a person still reads from the floor camera. */
 export const NPC_SCALE=GALLERIA_IN.k*1.2;
+/** Seated agents are at true scale, so they sit on the chairs, which are. */
+export const SEATED_SCALE=GALLERIA_IN.k;
 /** Which base people walk each floor: one in the basement (it has the least draw budget), three elsewhere, all six seen. */
 export const NPC_BASES:Record<number,readonly number[]>={0:[0],1:[0,1,2],2:[3,4,5],3:[4,2,0]};
 /** The base person (index into PEOPLE_ASSETS) a figure uses. */
@@ -46,8 +48,9 @@ function BaseGroup({base,people,index,walk,animate,onPick}:{base:number;people:C
  const mat=useMemo(()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75}),[]);
  const ref=useRef<THREE.InstancedMesh>(null);
  // setMorphAt reads a mesh's morphTargetInfluences: one scratch mesh carries each figure's two stride weights in turn.
- const tmp=useMemo(()=>{const dummy=new THREE.Mesh(prim.geometry);dummy.morphTargetInfluences=[0,0];return {o:new THREE.Object3D(),m:new THREE.Matrix4(),c:new THREE.Color(),dummy};},[prim]);
- const morphs=(prim.geometry.morphAttributes.position?.length??0)>=2;
+ const keys=useMemo(()=>{const d=(scene.getObjectByProperty('isMesh',true) as THREE.Mesh|undefined)?.morphTargetDictionary??{};return {l:d.stride_l??-1,r:d.stride_r??-1};},[scene]);
+ const tmp=useMemo(()=>{const dummy=new THREE.Mesh(prim.geometry);dummy.morphTargetInfluences=(prim.geometry.morphAttributes.position??[]).map(()=>0);return {o:new THREE.Object3D(),m:new THREE.Matrix4(),c:new THREE.Color(),dummy};},[prim]);
+ const morphs=keys.l>=0&&keys.r>=0;
  const place=(t:number)=>{
   const mesh=ref.current;if(!mesh)return;const {o,m,dummy}=tmp,all=walk.at(t);
   index.forEach((g,i)=>{
@@ -55,7 +58,7 @@ function BaseGroup({base,people,index,walk,animate,onPick}:{base:number;people:C
    // The model faces -z; a walking yaw points a figure's +z where it goes, so turn it round.
    o.position.set(w.x,w.y+w.bob,w.z);o.rotation.set(0,w.yaw+Math.PI,0);o.scale.setScalar(NPC_SCALE);o.updateMatrix();
    m.multiplyMatrices(o.matrix,prim.matrix);mesh.setMatrixAt(i,m);
-   if(morphs){dummy.morphTargetInfluences![0]=w.strideL;dummy.morphTargetInfluences![1]=w.strideR;mesh.setMorphAt(i,dummy);}
+   if(morphs){dummy.morphTargetInfluences![keys.l]=w.strideL;dummy.morphTargetInfluences![keys.r]=w.strideR;mesh.setMorphAt(i,dummy);}
   });
   mesh.instanceMatrix.needsUpdate=true;if(mesh.morphTexture)mesh.morphTexture.needsUpdate=true;
  };
@@ -84,4 +87,55 @@ export default function NpcCrowd({people,floor,animate}:{people:CrowdPerson[];fl
   {groups.map(([b,g])=><BaseGroup key={b} base={b} people={g.people} index={g.index} walk={walk} animate={animate} onPick={onPick}/>)}
   {tag&&<NpcTag person={tag.person} at={tag.at}/>}
  </group>;
+}
+
+/** A named agent at its desk: where it sits (interior units), which way the desk faces, its colour and its tag. */
+export interface SeatedFigure {id:string;x:number;y:number;z:number;yaw:number;color:string;name:string;detail:string}
+
+/**
+ * The Command Center's desk agents as the same realistic people, seated (the models' "sit" pose) on their chairs'
+ * anchors, in their own colours, at true scale so they sit on the chairs. Each keeps its own name: hover shows it, a
+ * click opens it as before. One instanced draw per base person in use, where every figure used to be six meshes.
+ */
+export function SeatedAgents({seats,floor,animate,onPick}:{seats:SeatedFigure[];floor:number;animate:boolean;onPick:(s:SeatedFigure)=>void}){
+ const groups=useMemo(()=>{const by=new Map<number,SeatedFigure[]>();seats.forEach((s,i)=>{const b=npcBase(floor,i);if(!by.has(b))by.set(b,[]);by.get(b)!.push(s);});return [...by.entries()];},[seats,floor]);
+ const [tag,setTag]=useState<{s:SeatedFigure;at:THREE.Vector3}|null>(null);
+ if(!seats.length)return null;
+ return <group name="seated-agents">
+  {groups.map(([b,ss])=><SeatedGroup key={b} base={b} seats={ss} animate={animate} onHover={(s,at)=>setTag(s&&at?{s,at}:null)} onPick={onPick}/>)}
+  {tag&&<Html position={tag.at} center zIndexRange={[9,0]} style={{pointerEvents:'none'}}><span className="skyline-room-label" data-agent={tag.s.id} style={{display:'inline-block',cursor:'default'}}>{tag.s.name}<span>{tag.s.detail}</span></span></Html>}
+ </group>;
+}
+
+function SeatedGroup({base,seats,animate,onHover,onPick}:{base:number;seats:SeatedFigure[];animate:boolean;onHover:(s:SeatedFigure|null,at?:THREE.Vector3)=>void;onPick:(s:SeatedFigure)=>void}){
+ const {scene}=useGLTF(assetUrl(PEOPLE_ASSETS[base],'cc-people'));
+ const prim=useMemo(()=>primitivesOf(scene)[0],[scene]);
+ const mat=useMemo(()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75}),[]);
+ const ref=useRef<THREE.InstancedMesh>(null);
+ const sit=useMemo(()=>{const keys=Object.keys((scene.getObjectByProperty('isMesh',true) as THREE.Mesh|undefined)?.morphTargetDictionary??{});return keys.indexOf('sit');},[scene]);
+ const tmp=useMemo(()=>{const dummy=new THREE.Mesh(prim.geometry);dummy.morphTargetInfluences=(prim.geometry.morphAttributes.position??[]).map(()=>0);if(sit>=0)dummy.morphTargetInfluences[sit]=1;return {o:new THREE.Object3D(),m:new THREE.Matrix4(),c:new THREE.Color(),dummy};},[prim,sit]);
+ const place=(t:number)=>{
+  const mesh=ref.current;if(!mesh)return;const {o,m,dummy}=tmp;
+  seats.forEach((s,i)=>{
+   // A small idle: a lean toward the screen and back, and a turn of the head and shoulders now and then.
+   const lean=Math.sin(t*.7+i*1.7)*.012,turn=Math.sin(t*.31+i*2.3)*.06;
+   o.position.set(s.x,s.y+lean*.2,s.z);o.rotation.set(lean,s.yaw+turn,0);o.scale.setScalar(SEATED_SCALE);o.updateMatrix();
+   m.multiplyMatrices(o.matrix,prim.matrix);mesh.setMatrixAt(i,m);
+   if(sit>=0)mesh.setMorphAt(i,dummy);
+  });
+  mesh.instanceMatrix.needsUpdate=true;if(mesh.morphTexture)mesh.morphTexture.needsUpdate=true;
+ };
+ useLayoutEffect(()=>{
+  const mesh=ref.current;if(!mesh)return;
+  seats.forEach((s,i)=>mesh.setColorAt(i,tint(s.color,tmp.c)));
+  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  place(0);mesh.computeBoundingSphere();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[seats,prim]);
+ useFrame(state=>{if(animate)place(state.clock.elapsedTime);});
+ useLayoutEffect(()=>()=>mat.dispose(),[mat]);
+ return <instancedMesh key={seats.length} ref={ref} args={[prim.geometry,mat,seats.length]} castShadow frustumCulled={false} name={`seated-${PEOPLE_ASSETS[base]}`}
+  onPointerOver={e=>{e.stopPropagation();if(e.instanceId!==undefined)onHover(seats[e.instanceId],above(e.point,base));}}
+  onPointerOut={()=>onHover(null)}
+  onClick={e=>{e.stopPropagation();if(e.instanceId!==undefined)onPick(seats[e.instanceId]);}}/>;
 }

@@ -87,7 +87,7 @@ def person(p):
 # A scripted humanoid rig: joints placed by standard body proportions of the figure's own height, every vertex weighted
 # to a leg (upper and lower), an arm, or the body by where it sits, then posed and stored as a shape key (glTF morph
 # target). Two keys, each a full stride: "stride_l" (left leg forward, right leg back with the knee bent, arms swinging
-# the other way) and "stride_r" (the mirror). The app blends standing -> stride_l -> standing -> stride_r on each
+# the other way) and "stride_r" (the mirror); and "sit", seated at a desk with the hands forward on it. The app blends standing -> stride_l -> standing -> stride_r on each
 # figure's own phase, which plays on the instanced mesh it already draws: no extra draw, no rigging service.
 WALK = PLAN["walk"]
 
@@ -129,10 +129,33 @@ def walk_keys(ob, H):
                     el = sh + rot(a) @ (Vector((c.x, 0, el_z)) - sh); q = el + rot(WALK["elbow"] * fore * arm) @ (q - el)
             out.append(q)
         return out
+    def seated():
+        """Sitting at a desk: pelvis down to seat height, thighs forward and level, shins hanging, upper arms forward
+        and forearms reaching to the desk top. The origin stays on the floor between where the feet now rest."""
+        S = WALK["sit"]; drop = hip_z - S["seat"] * H
+        out = []
+        for c in base:
+            side, leg, low, arm, fore = weights(c)
+            q = c.copy()
+            if leg > 0:
+                hip = Vector((side * hip_x, 0, hip_z))
+                q = hip + rot(90 * leg) @ (q - hip)                       # thigh level, knee forward
+                if low > 0:
+                    knee = hip + rot(90 * leg) @ (Vector((c.x, 0, knee_z)) - hip)
+                    q = knee + rot(-90 * low * leg) @ (q - knee)        # shin hangs straight down
+            if arm > 0:
+                sh = Vector((side * sh_x, 0, sh_z)); q = sh + rot(S["arm"] * arm) @ (q - sh)
+                if fore > 0:
+                    el = sh + rot(S["arm"] * arm) @ (Vector((c.x, 0, el_z)) - sh); q = el + rot(S["forearm"] * fore * arm) @ (q - el)
+            q.z -= drop                                                  # the whole figure sits down by the same amount
+            out.append(q)
+        return out
     ob.shape_key_add(name="Basis", from_mix=False)
     for name, side in (("stride_l", 1), ("stride_r", -1)):
         k = ob.shape_key_add(name=name, from_mix=False)
         for i, q in enumerate(pose(side)): k.data[i].co = q
+    k = ob.shape_key_add(name="sit", from_mix=False)
+    for i, q in enumerate(seated()): k.data[i].co = q
 
 def export_people(built):
     """Export with the morph targets (positions only) and without quantization: quantize_glb.py doesn't carry morph

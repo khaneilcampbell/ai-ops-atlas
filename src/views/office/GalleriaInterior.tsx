@@ -12,7 +12,7 @@ import {slabGeometry,wallGeometry} from '../map3d/Galleria';
 import {GLASS_PANE_M,GALLERIA_DOOR,GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
 import CityOutside from './CityOutside';
 import AgencyCrowd from './AgencyCrowd';
-import NpcCrowd from './NpcCrowd';
+import NpcCrowd,{SeatedAgents,type SeatedFigure} from './NpcCrowd';
 import type {CrowdPerson} from './agencyCrowdPlan';
 import {useReducedMotion} from '../../lib/motion';
 import {lookHint,useInteriorTrackpad} from './useInteriorTrackpad';
@@ -246,6 +246,13 @@ export default function GalleriaInterior({light}:{light:LightMode}){
   for(const r of CC_DESK_ROOMS)seated.filter(q=>q.room===r.room).forEach((q,i)=>order.set(q.agent.id,i));
   return (s:(typeof seated)[number]):[number,number]=>{const L=rooms[CC_DESK_ROOMS.findIndex(r=>r.room===s.room)],seat=L?.seats[order.get(s.agent.id)??-1];if(!seat){const [x,z]=toIn(s.at);return [x,z+.55];}return roomToInterior(L.centre,seat.at);};
  },[realism,seated]);
+ // Which way each agent's desk faces (its seat's yaw in the room layout), so a seated figure faces its screens.
+ const yawOf=useMemo(()=>{
+  if(!realism)return ()=>0;
+  const rooms=[missionLayout(()=>true),workstationsLayout(()=>true)],order=new Map<string,number>();
+  for(const r of CC_DESK_ROOMS)seated.filter(q=>q.room===r.room).forEach((q,i)=>order.set(q.agent.id,i));
+  return (s:(typeof seated)[number])=>rooms[CC_DESK_ROOMS.findIndex(r=>r.room===s.room)]?.seats[order.get(s.agent.id)??-1]?.yaw??0;
+ },[realism,seated]);
  const power=usePowerProfile(),visible=usePageVisible(),isNight=light==='night';
  const cc=useCcMaterials(realism,spec.textureSize,isNight);
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
@@ -268,7 +275,8 @@ export default function GalleriaInterior({light}:{light:LightMode}){
     {realism&&<CutawayRooms floor={f} y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents}/>}
     <FloorCrowd floor={f} animate={!reduced} realRooms={realism?REAL_ROOM_UNITS:undefined} real={realism}/>
     <Runs floor={f} real={realism}/>
-    {seated.filter(s=>s.floor===f).map(s=>{const [x,z]=seatOf(s);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
+    {realism?<Suspense fallback={null}><SeatedAgents floor={f} animate={!reduced} seats={seated.filter(s=>s.floor===f).map((s):SeatedFigure=>{const [x,z]=seatOf(s);return {id:s.agent.id,x,y:BASE[f],z,yaw:yawOf(s),color:SHIRTS[s.i%SHIRTS.length],name:s.agent.name,detail:`Agent · ${s.room}`};})} onPick={q=>{setPicked(null);setAgentNote(`${q.name} · ${seated.find(s=>s.agent.id===q.id)?.room}, ${GALLERIA_FLOORS[f].label}`);}}/></Suspense>
+    :seated.filter(s=>s.floor===f).map(s=>{const [x,z]=seatOf(s);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
     {mode===ALL&&<Html position={[-18,BASE[f]+.3,0]} center><span className="skyline-room-label building-floor-label">{GALLERIA_FLOORS[f].label}</span></Html>}
    </group>)}
    {mode===ALL&&<Dome skin={skin} cc={cc} y={BASE[3]+GALLERIA_IN.heights[3]} night={isNight}/>}

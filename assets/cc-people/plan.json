@@ -50,6 +50,12 @@
   "knee": 30,
   "arm": 16,
   "elbow": 14,
-  "strideCycle": 1.45
+  "strideCycle": 1.45,
+  "sit": {
+   "seat": 0.265,
+   "arm": 25,
+   "forearm": 45,
+   "_": "seat: seat height as a share of the figure's height (about 0.46 m); arm and forearm in degrees, raised forward from hanging"
+  }
  }
 }
