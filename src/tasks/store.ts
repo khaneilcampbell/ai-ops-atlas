@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_MAX_ATTEMPTS, newId, unblock, withEvent, wouldCycle, type Result } from "./lifecycle";
 import type { Actor, SensitiveCategory, StoredTask, TaskPriority, TaskSource, WorkflowRef } from "./types";
 import { ATLAS } from "./types";
-import { writeWithRoom } from "../lib/storage";
+import { localStorageBackend, type Backend } from "../lib/storage";
 
 // Where tasks are kept. The first version keeps them on this device (the Mac app's or the
 // browser's local storage), behind TaskRepository so a server-side store can replace it later
@@ -20,12 +20,8 @@ export interface TaskRepository {
   subscribe(fn: () => void): () => void;
 }
 
-export interface Backend {
-  read(): string | null;
-  write(raw: string): void;
-  /** Calls back when another window changed the stored data. */
-  watch?(fn: () => void): () => void;
-}
+export type { Backend } from "../lib/storage";
+export { memoryBackend } from "../lib/storage";
 
 interface TaskFile {
   version: 1;
@@ -34,26 +30,7 @@ interface TaskFile {
 
 const KEY = "atlas:tasks";
 
-export const localBackend: Backend = {
-  read: () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  write: (raw) => writeWithRoom(KEY, raw),
-  watch: (fn) => {
-    const on = (e: StorageEvent) => e.key === KEY && fn();
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
-  },
-};
-
-export function memoryBackend(initial: string | null = null): Backend {
-  let raw = initial;
-  return { read: () => raw, write: (r) => void (raw = r) };
-}
+export const localBackend: Backend = localStorageBackend(KEY);
 
 function parse(raw: string | null): StoredTask[] {
   if (!raw) return [];
