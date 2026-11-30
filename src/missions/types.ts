@@ -1,0 +1,320 @@
+// Organizational missions: the shared data model (Phase 1, 2026-11-29).
+//
+// A mission is one executive objective that several departments work on together. Yusuf Demir
+// (agent-operations-lead, Agent Operations Center) coordinates it; department leads and their
+// agents, as registered in catalog/*.yaml, do the work. This file is used by the site's engine
+// (server/missions/), the tests and, from Phase 3, the Mission Control workspace, so the browser and
+// the server agree on one shape. Nothing here holds a secret.
+//
+// It sits beside the Atlas Executive control plane (src/executive/control/) and reuses its pieces:
+// approval binding and hashing (policy.ts), the Agent Registry read (server/executive/roster.ts),
+// the capability grants (src/intelligence/capabilities.ts), atlas.approvals for every decision and
+// atlas.memory_items for knowledge. See docs/organizational-missions.md.
+
+/** The human at the top of the organization. Approves missions, gates and every sensitive action. */
+export const EXECUTIVE_OWNER = "Khaneil";
+
+/** Yusuf Demir's catalog agent: the mission coordinator. */
+export const MISSION_COORDINATOR = "agent-operations-lead";
+
+// ---- Mission lifecycle -------------------------------------------------------------------------
+
+/** DRAFT → PLANNING → AWAITING_APPROVAL → APPROVED → RUNNING → REVIEW → COMPLETED, plus side states. */
+export const MISSION_STATES = [
+  "DRAFT",
+  "PLANNING",
+  "AWAITING_APPROVAL",
+  "APPROVED",
+  "RUNNING",
+  "REVIEW",
+  "COMPLETED",
+  "BLOCKED",
+  "FAILED",
+  "PAUSED",
+  "CANCELLED",
+] as const;
+export type MissionState = (typeof MISSION_STATES)[number];
+
+export const MISSION_STATE_LABEL: Record<MissionState, string> = {
+  DRAFT: "Draft",
+  PLANNING: "Planning",
+  AWAITING_APPROVAL: "Waiting for your approval",
+  APPROVED: "Approved",
+  RUNNING: "Running",
+  REVIEW: "Ready for your review",
+  COMPLETED: "Completed",
+  BLOCKED: "Blocked",
+  FAILED: "Failed",
+  PAUSED: "Paused",
+  CANCELLED: "Cancelled",
+};
+
+export const TERMINAL_MISSION_STATES: ReadonlySet<MissionState> = new Set([
+  "COMPLETED",
+  "FAILED",
+  "CANCELLED",
+]);
+
+// ---- Task lifecycle ----------------------------------------------------------------------------
+
+/**
+ * skipped: a conditional task whose condition was not met (counts as settled for its dependents).
+ * awaiting_approval: an approval gate (or a task that needs Khaneil) waiting on atlas.approvals.
+ */
+export const TASK_STATES = [
+  "pending",
+  "ready",
+  "dispatching",
+  "running",
+  "awaiting_approval",
+  "completed",
+  "failed",
+  "blocked",
+  "skipped",
+  "cancelled",
+] as const;
+export type MissionTaskState = (typeof TASK_STATES)[number];
+export const TERMINAL_TASK_STATES: ReadonlySet<MissionTaskState> = new Set([
+  "completed",
+  "skipped",
+  "cancelled",
+  "failed",
+]);
+/** States that satisfy a dependency. A failed or cancelled dependency never unblocks anything. */
+export const SATISFIED_TASK_STATES: ReadonlySet<MissionTaskState> = new Set([
+  "completed",
+  "skipped",
+]);
+
+// ---- Departments -------------------------------------------------------------------------------
+
+export const DEPARTMENT_IDS = [
+  "agent_operations",
+  "command_center",
+  "business_operations",
+  "ai_engineering",
+  "product_growth",
+  "security_infrastructure",
+] as const;
+export type DepartmentId = (typeof DEPARTMENT_IDS)[number];
+
+/** What kind of node a plan step is. */
+export type NodeKind =
+  /** Department work: research, requirements, design, a prototype, a plan. */
+  | "work"
+  /** A review that passes or sends findings back to the department it reviews. */
+  | "review"
+  /** Khaneil decides. Nothing downstream runs until he approves. */
+  | "approval_gate"
+  /** Yusuf consolidates verified results (no model, no outside effect). */
+  | "report";
+
+// ---- Autonomy ----------------------------------------------------------------------------------
+
+/** Khaneil's three mission autonomy levels (2026-11-29). Default 2. */
+export const MISSION_AUTONOMY = [1, 2, 3] as const;
+export type MissionAutonomy = (typeof MISSION_AUTONOMY)[number];
+export const MISSION_AUTONOMY_LABEL: Record<MissionAutonomy, string> = {
+  1: "Level 1 · Advisory",
+  2: "Level 2 · Supervised execution",
+  3: "Level 3 · Controlled autonomy",
+};
+export const MISSION_AUTONOMY_NOTE: Record<MissionAutonomy, string> = {
+  1: "Agents research, analyse and recommend. Nothing that writes or spends runs without your approval.",
+  2: "Agents run approved internal work and budgeted research; anything sensitive waits for you.",
+  3: "Agents coordinate the approved mission on their own inside its budget, permissions and limits. Sensitive actions still wait for you.",
+};
+export const DEFAULT_MISSION_AUTONOMY: MissionAutonomy = 2;
+
+export type Priority = "low" | "medium" | "high" | "critical";
+export const PRIORITIES: readonly Priority[] = [
+  "low",
+  "medium",
+  "high",
+  "critical",
+];
+
+/** dry_run: no outside call, no spend; outputs are labelled simulated and never become knowledge. */
+export type MissionMode = "dry_run" | "live";
+
+// ---- Plans -------------------------------------------------------------------------------------
+
+/** Run this node only when an earlier review ended a certain way. */
+export interface RunCondition {
+  task: string;
+  outcome: "passed" | "changes_requested";
+}
+
+export interface MissionTaskPlan {
+  /** Stable key inside the plan (lowercase, dashes). */
+  key: string;
+  title: string;
+  kind: NodeKind;
+  department: DepartmentId;
+  /** The work kind (departments.ts). Decides who may do it, its tools and its autonomy level. */
+  work: string;
+  /** Catalog agent responsible. Must belong to the department. */
+  agentId: string;
+  dependsOn: string[];
+  /** Review nodes: the work node a failed review sends findings back to. */
+  reviews?: string;
+  runIf?: RunCondition;
+  /** Approval gates: the later tasks this approval also authorizes (bound to their exact agent, work and cost). */
+  authorizes?: string[];
+  /** Deliverable ids (templates.ts DELIVERABLES) this node must hand over. */
+  deliverables: string[];
+  /** What "done" means, checked by Atlas's code, never by a model's word. */
+  acceptance: string[];
+  maxCostUsd: number;
+}
+
+export interface MissionPlan {
+  schema: "atlas-mission-plan/1";
+  template: string | null;
+  /** Yusuf's one-paragraph summary of the plan. */
+  summary: string;
+  departments: DepartmentId[];
+  tasks: MissionTaskPlan[];
+  successCriteria: string[];
+  deliverables: string[];
+  estimatedCostUsd: number;
+  risk: RiskAssessment;
+}
+
+export interface RiskAssessment {
+  level: "low" | "medium" | "high";
+  items: { risk: string; mitigation: string }[];
+}
+
+/** What Khaneil submits from Create Mission. */
+export interface MissionRequest {
+  objective: string;
+  title?: string;
+  priority?: Priority;
+  desiredOutcome?: string;
+  budgetUsd?: number;
+  deadline?: string;
+  deliverables?: string[];
+  autonomy?: MissionAutonomy;
+  constraints?: string[];
+  /** Reusable template id (ATLAS-001). Without one Yusuf composes the plan from department contracts. */
+  template?: string;
+  mode?: MissionMode;
+}
+
+// ---- Limits ------------------------------------------------------------------------------------
+
+/** Hard limits for every mission, whoever drafts its plan. Enforced in code. */
+export const MISSION_LIMITS = {
+  maxObjectiveChars: 600,
+  maxTasks: 16,
+  maxDepth: 14,
+  maxDependencies: 4,
+  maxTaskCostUsd: 2,
+  maxMissionBudgetUsd: 10,
+  defaultBudgetUsd: 3,
+  /** Live attempts per task, first try included. */
+  maxAttempts: 3,
+  /** Times a review may send work back before the mission blocks for Khaneil. */
+  maxRevisions: 2,
+  /** Information requests one task may raise. */
+  maxInfoRequests: 3,
+  /** Executive → coordinator → department lead/agent. No agent may delegate further. */
+  maxDelegationDepth: 2,
+  /** Seconds a dispatched task may run before its lease runs out. */
+  taskTimeoutSeconds: 900,
+  maxActiveMissions: 3,
+  /** Output tokens one task's model calls may use (Phase 2 adapters enforce it per call). */
+  maxTaskOutputTokens: 8000,
+  approvalTtlHours: 72,
+} as const;
+
+// ---- Views (what the API returns) --------------------------------------------------------------
+
+export interface MissionTaskView {
+  id: string;
+  key: string;
+  title: string;
+  kind: NodeKind;
+  department: DepartmentId;
+  work: string;
+  agentId: string;
+  agentName: string;
+  state: MissionTaskState;
+  dependsOn: string[];
+  reviews: string | null;
+  runIf: RunCondition | null;
+  outcome: "passed" | "changes_requested" | null;
+  attempts: number;
+  revisions: number;
+  maxCostUsd: number;
+  costUsd: number;
+  approvalId: string | null;
+  externalExecutionId: string | null;
+  blockedReason: string | null;
+  error: string | null;
+  findings: string[];
+  deliverables: string[];
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface MissionView {
+  id: string;
+  code: string;
+  title: string;
+  objective: string;
+  desiredOutcome: string | null;
+  sponsor: string;
+  coordinator: string;
+  state: MissionState;
+  stateReason: string | null;
+  priority: Priority;
+  autonomy: MissionAutonomy;
+  mode: MissionMode;
+  budgetUsd: number;
+  spentUsd: number;
+  deadline: string | null;
+  constraints: string[];
+  partial: boolean;
+  plan: MissionPlan | null;
+  planProblems: string[];
+  approvalId: string | null;
+  tasks: MissionTaskView[];
+  progress: {
+    done: number;
+    total: number;
+    blocked: number;
+    awaitingApproval: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface MissionEventView {
+  id: number;
+  missionId: string;
+  taskId: string | null;
+  kind: string;
+  fromState: string | null;
+  toState: string | null;
+  actor: string;
+  detail: string | null;
+  at: string;
+}
+
+export interface HandoffView {
+  id: string;
+  missionId: string;
+  fromTask: string | null;
+  toTask: string | null;
+  sourceDepartment: DepartmentId;
+  targetDepartment: DepartmentId;
+  sourceAgent: string;
+  targetAgent: string;
+  messageType: string;
+  status: string;
+  deliverableIds: string[];
+  at: string;
+}

@@ -1,0 +1,2424 @@
+// Organizational mission engine. Runs on the site (Pages Functions) against the Atlas PostgreSQL
+// database (db/migrations/0005_missions.sql), never in the app: a restart loses nothing because
+// every state is a row, and every step is safe to repeat.
+//
+// Work moves only on events: Khaneil creating, starting, pausing or retrying a mission; an approval
+// decided in the Task Center; a protocol message from the agent a task is assigned to; or a
+// reconciliation tick. There is no loop that runs on its own and no model call here: Yusuf's plans
+// come from planner.ts, checks are plain code.
+//
+// Safety rules enforced here, before anything moves:
+// - every mission transition names the event that causes it (lifecycle.ts) and is logged;
+// - Khaneil's approval counts only if atlas.approvals says approved, by someone other than the
+//   requester, with the stored hash still matching the exact plan, budget, autonomy and mode;
+// - a task is dispatched only after governance.ts allows it, with a conditional claim so two ticks
+//   can't send it twice; results must bring back that attempt's keys and one-time nonce;
+// - a repeated message is a no-op (message ids are stored once);
+// - the emergency stop pauses running missions and refuses every dispatch (fails closed).
+//
+// Phase 1 runs missions as dry runs only: tasks are "carried out" by a simulated report that goes
+// through the very same message validation, handoff, dependency and approval path, labelled as a
+// dry run, costing nothing, and never filed as verified work or knowledge. Live dispatch to n8n
+// adapters is Phase 2.
+
+import type { Db } from "../data/db";
+import type { RosterAgent } from "../../src/executive/control/select";
+import { bindingHash, checkApproval } from "../../src/executive/control/policy";
+import {
+  department,
+  mayWorkIn,
+  workKind,
+} from "../../src/missions/departments";
+import {
+  allowedTools,
+  authorizeMissionTask,
+  gateBinding,
+  missionBinding,
+} from "../../src/missions/governance";
+import {
+  checkMissionPlan,
+  descendants,
+  graphStatus,
+  nextActions,
+  type GraphTask,
+} from "../../src/missions/graph";
+import {
+  knowledgeFromReport,
+  lessonFromFailure,
+} from "../../src/missions/knowledge";
+import {
+  canMoveMission,
+  canMoveTask,
+  isTerminalMission,
+  type MissionEvent,
+} from "../../src/missions/lifecycle";
+import {
+  planMission,
+  validateMissionRequest,
+} from "../../src/missions/planner";
+import {
+  checkRoute,
+  parseMessage,
+  SCHEMA_VERSION,
+  type MissionMessage,
+} from "../../src/missions/protocol";
+import { DELIVERABLES } from "../../src/missions/templates";
+import {
+  EXECUTIVE_OWNER,
+  MISSION_COORDINATOR,
+  MISSION_LIMITS,
+  type DepartmentId,
+  type HandoffView,
+  type MissionAutonomy,
+  type MissionEventView,
+  type MissionMode,
+  type MissionPlan,
+  type MissionState,
+  type MissionTaskState,
+  type MissionTaskView,
+  type MissionView,
+  type NodeKind,
+  type Priority,
+  type RunCondition,
+} from "../../src/missions/types";
+
+export class MissionRefusal extends Error {
+  constructor(
+    message: string,
+    public status = 409,
+  ) {
+    super(message);
+  }
+}
+
+/** How a dry-run task answers. Tests script failures and failed reviews; the site's default passes everything. */
+export type DryRunScript = (task: {
+  key: string;
+  kind: NodeKind;
+  work: string;
+  attempt: number;
+  revisions: number;
+}) =>
+  | { kind: "complete" }
+  | { kind: "fail"; error: string }
+  | { kind: "changes"; findings: string[] }
+  | { kind: "hold" };
+
+export interface Deps {
+  db: Db;
+  /** The Agent Registry as it is on main. */
+  roster: () => Promise<RosterAgent[]>;
+  /** Emergency stop: a reason while on, null when off. Must fail closed. */
+  stop: () => Promise<string | null>;
+  now?: () => number;
+  random?: () => string;
+  dryRun?: DryRunScript;
+  /** Live dispatch (Phase 2): the n8n orchestrator. Absent or unconfigured, live tasks wait. */
+  adapter?: MissionAdapter;
+  /** ATLAS_MISSIONS_LIVE: Khaneil's switch for live missions. Off by default. */
+  live?: boolean;
+}
+
+/** What a live task is sent with. The nonce is sent once and only its hash is stored. */
+export interface MissionEnvelope {
+  schema_version: typeof SCHEMA_VERSION;
+  message_type: "task_assignment";
+  message_id: string;
+  mission_id: string;
+  mission_code: string;
+  task_id: string;
+  task_key: string;
+  title: string;
+  objective: string;
+  department: DepartmentId;
+  agent_id: string;
+  work: string;
+  deliverables: string[];
+  acceptance: string[];
+  findings_to_address: string[];
+  allowed_tools: string[];
+  max_cost_usd: number;
+  attempt: number;
+  idempotency_key: string;
+  nonce: string;
+  correlation_id: string;
+  callback_path: string;
+  deadline: string;
+}
+
+export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: string } | { state: "unknown"; error: string };
+
+export interface MissionAdapter {
+  configured: boolean;
+  dispatch(envelope: MissionEnvelope): Promise<DispatchAnswer>;
+}
+
+const nowOf = (d: Deps) => (d.now ? d.now() : Date.now());
+const iso = (d: Deps) => new Date(nowOf(d)).toISOString();
+function randomHex(d: Deps): string {
+  if (d.random) return d.random();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function sha256(s: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(s),
+  );
+  return [...new Uint8Array(digest)]
+    .map((x) => x.toString(16).padStart(2, "0"))
+    .join("");
+}
+const json = <T>(v: unknown, fallback: T): T => {
+  if (v === null || v === undefined) return fallback;
+  if (typeof v === "string") {
+    try {
+      return JSON.parse(v) as T;
+    } catch {
+      return fallback;
+    }
+  }
+  return v as T;
+};
+const ts = (v: unknown): string | null =>
+  v === null || v === undefined ? null : new Date(v as string).toISOString();
+const short = (s: string, n: number) =>
+  s.length > n ? `${s.slice(0, n - 1)}…` : s;
+
+// ---- Rows --------------------------------------------------------------------------------------
+
+interface MissionRow {
+  id: string;
+  code: string;
+  title: string;
+  objective: string;
+  desired_outcome: string | null;
+  sponsor: string;
+  coordinator: string;
+  state: MissionState;
+  resume_state: MissionState | null;
+  state_reason: string | null;
+  priority: Priority;
+  autonomy: MissionAutonomy;
+  mode: MissionMode;
+  budget_usd: number;
+  spent_usd: number;
+  deadline: unknown;
+  constraints: unknown;
+  template: string | null;
+  plan: unknown;
+  plan_problems: unknown;
+  correlation_id: string;
+  approval_id: string | null;
+  partial: boolean;
+  completed_at: unknown;
+  created_at: unknown;
+  updated_at: unknown;
+}
+
+interface TaskRow {
+  id: string;
+  mission_id: string;
+  plan_key: string;
+  title: string;
+  kind: NodeKind;
+  department: DepartmentId;
+  work: string;
+  agent_id: string;
+  reviews: string | null;
+  run_if: unknown;
+  authorizes: unknown;
+  deliverables: unknown;
+  acceptance: unknown;
+  state: MissionTaskState;
+  outcome: "passed" | "changes_requested" | null;
+  attempts: number;
+  revisions: number;
+  info_requests: number;
+  max_cost_usd: number;
+  cost_usd: number;
+  findings: unknown;
+  authorized_by: string | null;
+  approval_id: string | null;
+  lease_until: unknown;
+  idempotency_key: string | null;
+  nonce_hash: string | null;
+  external_execution_id: string | null;
+  blocked_reason: string | null;
+  error: string | null;
+  started_at: unknown;
+  finished_at: unknown;
+  depends_on: unknown;
+}
+
+const MISSION_COLS =
+  "id, code, title, objective, desired_outcome, sponsor, coordinator, state, resume_state, state_reason, priority, autonomy, mode, budget_usd::float8 AS budget_usd, spent_usd::float8 AS spent_usd, deadline, constraints, template, plan, plan_problems, correlation_id, approval_id, partial, completed_at, created_at, updated_at";
+const TASK_COLS = `t.id, t.mission_id, t.plan_key, t.title, t.kind, t.department, t.work, t.agent_id, t.reviews, t.run_if, t.authorizes, t.deliverables, t.acceptance, t.state, t.outcome, t.attempts, t.revisions, t.info_requests,
+  t.max_cost_usd::float8 AS max_cost_usd, t.cost_usd::float8 AS cost_usd, t.findings, t.authorized_by, t.approval_id, t.lease_until, t.idempotency_key, t.nonce_hash, t.external_execution_id, t.blocked_reason, t.error, t.started_at, t.finished_at,
+  (SELECT coalesce(jsonb_agg(p.plan_key ORDER BY p.plan_key), '[]'::jsonb) FROM atlas.mission_dependencies md JOIN atlas.mission_tasks p ON p.id = md.depends_on WHERE md.task_id = t.id) AS depends_on`;
+
+async function missionRow(
+  db: Db,
+  id: string,
+  lock = false,
+): Promise<MissionRow> {
+  const [m] = await db.query<MissionRow>(
+    `SELECT ${MISSION_COLS} FROM atlas.missions WHERE id = $1${lock ? " FOR UPDATE" : ""}`,
+    [id],
+  );
+  if (!m) throw new MissionRefusal("No such mission.", 404);
+  return m;
+}
+
+async function tasksOf(db: Db, missionId: string): Promise<TaskRow[]> {
+  return db.query<TaskRow>(
+    `SELECT ${TASK_COLS} FROM atlas.mission_tasks t WHERE t.mission_id = $1 ORDER BY t.created_at, t.plan_key`,
+    [missionId],
+  );
+}
+
+const graphOf = (rows: TaskRow[]): GraphTask[] =>
+  rows.map((t) => ({
+    key: t.plan_key,
+    kind: t.kind,
+    dependsOn: json<string[]>(t.depends_on, []),
+    runIf: json<RunCondition | null>(t.run_if, null),
+    state: t.state,
+    outcome: t.outcome,
+  }));
+
+// ---- Events and transitions --------------------------------------------------------------------
+
+async function logEvent(
+  db: Db,
+  e: {
+    missionId: string;
+    taskId?: string | null;
+    kind: string;
+    from?: string | null;
+    to?: string | null;
+    actor: string;
+    detail?: string | null;
+    key?: string | null;
+  },
+): Promise<boolean> {
+  const r = await db.query<{ id: number }>(
+    `INSERT INTO atlas.mission_events (mission_id, task_id, kind, from_state, to_state, actor, detail, event_key)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (event_key) DO NOTHING RETURNING id`,
+    [
+      e.missionId,
+      e.taskId ?? null,
+      e.kind,
+      e.from ?? null,
+      e.to ?? null,
+      short(e.actor, 120),
+      e.detail ? short(e.detail, 500) : null,
+      e.key ?? null,
+    ],
+  );
+  return r.length > 0;
+}
+
+async function moveMission(
+  db: Db,
+  m: MissionRow,
+  to: MissionState,
+  event: MissionEvent,
+  actor: string,
+  reason?: string,
+  extra: { resume?: MissionState | null } = {},
+): Promise<void> {
+  if (!canMoveMission(m.state, to, event))
+    throw new MissionRefusal(
+      `A mission can't go from ${m.state} to ${to} on ${event}.`,
+    );
+  const terminal = isTerminalMission(to);
+  await db.query(
+    `UPDATE atlas.missions SET state = $2, state_reason = $3, resume_state = $4, completed_at = CASE WHEN $5 THEN now() ELSE completed_at END WHERE id = $1`,
+    [
+      m.id,
+      to,
+      reason ? short(reason, 1000) : null,
+      extra.resume === undefined
+        ? to === "PAUSED"
+          ? m.resume_state
+          : null
+        : extra.resume,
+      terminal,
+    ],
+  );
+  await logEvent(db, {
+    missionId: m.id,
+    kind: `mission.${event}`,
+    from: m.state,
+    to,
+    actor,
+    detail: reason ?? null,
+  });
+  m.state = to;
+}
+
+async function moveTask(
+  db: Db,
+  m: MissionRow,
+  t: TaskRow,
+  to: MissionTaskState,
+  actor: string,
+  patch: Record<string, unknown> = {},
+  detail?: string,
+): Promise<void> {
+  if (!canMoveTask(t.state, to))
+    throw new Error(`Task ${t.plan_key} can't go from ${t.state} to ${to}.`);
+  const cols = Object.keys(patch);
+  const sets = ["state = $2", ...cols.map((c, i) => `${c} = $${i + 3}`)];
+  if (to === "running" && !t.started_at) sets.push("started_at = now()");
+  if (
+    to === "completed" ||
+    to === "failed" ||
+    to === "skipped" ||
+    to === "cancelled"
+  )
+    sets.push("finished_at = now()");
+  await db.query(
+    `UPDATE atlas.mission_tasks SET ${sets.join(", ")} WHERE id = $1`,
+    [t.id, to, ...cols.map((c) => patch[c])],
+  );
+  await logEvent(db, {
+    missionId: m.id,
+    taskId: t.id,
+    kind: "task.state",
+    from: t.state,
+    to,
+    actor,
+    detail: detail ?? null,
+  });
+  t.state = to;
+}
+
+async function writeMessage(
+  db: Db,
+  m: MissionRow,
+  msg: Omit<
+    MissionMessage,
+    "schema_version" | "correlation_id" | "sent_at" | "mission_id"
+  > & {
+    from_task?: string | null;
+    to_task?: string | null;
+    suspicious?: string | null;
+  },
+): Promise<void> {
+  await db.query(
+    `INSERT INTO atlas.department_handoffs (mission_id, message_id, from_task_id, to_task_id, source_department, target_department, source_agent, target_agent, message_type, status, summary, findings, deliverable_ids, evidence, suspicious, correlation_id, dry_run)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14::jsonb, $15, $16, $17) ON CONFLICT (message_id) DO NOTHING`,
+    [
+      m.id,
+      msg.message_id,
+      msg.from_task ?? null,
+      msg.to_task ?? null,
+      msg.source_department,
+      msg.target_department,
+      msg.source_agent,
+      msg.target_agent,
+      msg.message_type,
+      msg.status,
+      short(msg.summary, 4000),
+      JSON.stringify(msg.findings),
+      JSON.stringify(msg.deliverable_ids),
+      JSON.stringify(msg.evidence_refs),
+      msg.suspicious ? short(msg.suspicious, 300) : null,
+      m.correlation_id,
+      m.mode === "dry_run",
+    ],
+  );
+}
+
+// ---- Create ------------------------------------------------------------------------------------
+
+async function rosterMaps(d: Deps) {
+  const roster = await d.roster();
+  return {
+    roster,
+    projects: new Map(roster.map((a) => [a.id, a.projectId])),
+    names: new Map(roster.map((a) => [a.id, a.name])),
+    status: new Map(roster.map((a) => [a.id, a.status])),
+  };
+}
+
+/** Khaneil submits an objective. Yusuf plans it; the plan is checked and filed for approval. */
+export async function createMission(
+  d: Deps,
+  input: unknown,
+  owner: string,
+): Promise<MissionView> {
+  const v = validateMissionRequest(input, nowOf(d));
+  if (!v.ok) throw new MissionRefusal(v.problems.join(" "), 400);
+  const req = v.value;
+  if (req.mode === "live" && !d.live)
+    throw new MissionRefusal(
+      "Live missions are switched off (ATLAS_MISSIONS_LIVE). Khaneil turns them on once the department adapters are published and the agents hold their tool grants. Run it as a dry run for now.",
+      400,
+    );
+  if (req.mode === "live" && !d.adapter?.configured)
+    throw new MissionRefusal("Live missions need the mission orchestrator's n8n keys on the site. Run it as a dry run for now.", 400);
+  const r = await rosterMaps(d);
+  return d.db.tx(async (db) => {
+    const [{ n }] = await db.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM atlas.missions WHERE state NOT IN ('DRAFT', 'COMPLETED', 'FAILED', 'CANCELLED')",
+    );
+    if (n >= MISSION_LIMITS.maxActiveMissions)
+      throw new MissionRefusal(
+        `${n} missions are already open; the limit is ${MISSION_LIMITS.maxActiveMissions}. Finish or cancel one first.`,
+      );
+    const [{ id }] = await db.query<{ id: string }>(
+      `INSERT INTO atlas.missions (title, objective, desired_outcome, sponsor, priority, autonomy, mode, budget_usd, deadline, constraints, requested_deliverables, template, correlation_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14) RETURNING id`,
+      [
+        req.title,
+        req.objective,
+        req.desiredOutcome,
+        EXECUTIVE_OWNER,
+        req.priority,
+        req.autonomy,
+        req.mode,
+        req.budgetUsd,
+        req.deadline,
+        JSON.stringify(req.constraints),
+        JSON.stringify(req.deliverables),
+        req.template,
+        `mission-${randomHex(d)}`,
+        short(owner, 120),
+      ],
+    );
+    const m = await missionRow(db, id, true);
+    await logEvent(db, {
+      missionId: id,
+      kind: "mission.created",
+      to: "DRAFT",
+      actor: owner,
+      detail: short(req.objective, 300),
+    });
+    await moveMission(
+      db,
+      m,
+      "PLANNING",
+      "plan.started",
+      MISSION_COORDINATOR,
+      "Yusuf is planning the mission",
+    );
+    const planned = planMission(req);
+    if (!planned.ok) {
+      await db.query(
+        "UPDATE atlas.missions SET plan_problems = $2::jsonb WHERE id = $1",
+        [id, JSON.stringify([planned.reason])],
+      );
+      await moveMission(
+        db,
+        m,
+        "DRAFT",
+        "plan.rejected",
+        MISSION_COORDINATOR,
+        planned.reason,
+      );
+      return missionView(db, id, r.names);
+    }
+    const checked = checkMissionPlan(planned.value.plan, {
+      budgetUsd: req.budgetUsd,
+      rosterProjects: r.projects,
+    });
+    if (!checked.ok) {
+      await db.query(
+        "UPDATE atlas.missions SET plan = $2::jsonb, plan_problems = $3::jsonb WHERE id = $1",
+        [
+          id,
+          JSON.stringify(planned.value.plan),
+          JSON.stringify(checked.problems),
+        ],
+      );
+      await moveMission(
+        db,
+        m,
+        "DRAFT",
+        "plan.rejected",
+        MISSION_COORDINATOR,
+        `The plan didn't pass Atlas's checks: ${checked.problems[0]}`,
+      );
+      return missionView(db, id, r.names);
+    }
+    const plan = checked.value;
+    // Registry status: a lead who isn't active or idle can't be assigned work.
+    const unavailable = plan.tasks.filter(
+      (t) =>
+        t.kind !== "approval_gate" &&
+        !["active", "idle"].includes(r.status.get(t.agentId) ?? "missing"),
+    );
+    if (unavailable.length) {
+      const why = unavailable
+        .map(
+          (t) =>
+            `${t.agentId} is ${r.status.get(t.agentId) ?? "not in the registry"}`,
+        )
+        .join("; ");
+      await db.query(
+        "UPDATE atlas.missions SET plan = $2::jsonb, plan_problems = $3::jsonb WHERE id = $1",
+        [id, JSON.stringify(plan), JSON.stringify([why])],
+      );
+      await moveMission(
+        db,
+        m,
+        "DRAFT",
+        "plan.rejected",
+        MISSION_COORDINATOR,
+        `Some assigned agents can't take work: ${why}`,
+      );
+      return missionView(db, id, r.names);
+    }
+    await db.query(
+      "UPDATE atlas.missions SET plan = $2::jsonb, plan_problems = '[]'::jsonb, held_for_owner = $3::jsonb WHERE id = $1",
+      [id, JSON.stringify(plan), JSON.stringify(planned.value.heldForOwner)],
+    );
+    const ids = new Map<string, string>();
+    for (const t of plan.tasks) {
+      const [row] = await db.query<{ id: string }>(
+        `INSERT INTO atlas.mission_tasks (mission_id, plan_key, title, kind, department, work, agent_id, reviews, run_if, authorizes, deliverables, acceptance, max_cost_usd)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11::jsonb, $12::jsonb, $13) RETURNING id`,
+        [
+          id,
+          t.key,
+          t.title,
+          t.kind,
+          t.department,
+          t.work,
+          t.agentId,
+          t.reviews ?? null,
+          t.runIf ? JSON.stringify(t.runIf) : null,
+          JSON.stringify(t.authorizes ?? []),
+          JSON.stringify(t.deliverables),
+          JSON.stringify(t.acceptance),
+          t.maxCostUsd,
+        ],
+      );
+      ids.set(t.key, row.id);
+    }
+    for (const t of plan.tasks)
+      for (const dep of t.dependsOn)
+        await db.query(
+          "INSERT INTO atlas.mission_dependencies (mission_id, task_id, depends_on) VALUES ($1, $2, $3)",
+          [id, ids.get(t.key), ids.get(dep)],
+        );
+    await fileMissionApproval(d, db, m, plan);
+    await moveMission(
+      db,
+      m,
+      "AWAITING_APPROVAL",
+      "approval.requested",
+      MISSION_COORDINATOR,
+      "Yusuf's plan is checked and waits for Khaneil's approval",
+    );
+    return missionView(db, id, r.names);
+  });
+}
+
+async function fileMissionApproval(
+  d: Deps,
+  db: Db,
+  m: MissionRow,
+  plan: MissionPlan,
+): Promise<void> {
+  const binding = missionBinding(m.id, plan, m.budget_usd, m.autonomy, m.mode);
+  const hash = await bindingHash(binding);
+  const names = plan.departments
+    .map((x) => department(x)?.name ?? x)
+    .join(", ");
+  const [a] = await db.query<{ id: string }>(
+    `INSERT INTO atlas.approvals (kind, proposed_action, context, area, payload, requested_by, expires_at)
+     VALUES ('other', $1, $2, 'business', $3::jsonb, $4, $5) RETURNING id`,
+    [
+      short(
+        `Approve mission ${m.code}: ${m.title} (${m.mode === "dry_run" ? "dry run" : "live"}, up to $${m.budget_usd.toFixed(2)})`,
+        500,
+      ),
+      short(
+        `${m.objective}\n\nYusuf's plan: ${plan.summary}\n\nDepartments: ${names}. ${plan.tasks.length} steps, estimated $${plan.estimatedCostUsd.toFixed(2)}, risk ${plan.risk.level}. Autonomy level ${m.autonomy}.`,
+        4000,
+      ),
+      JSON.stringify({
+        mission: {
+          id: m.id,
+          binding: {
+            ...binding,
+            params: {
+              ...binding.params,
+              plan: `sha256:${await sha256(binding.params.plan)}`,
+            },
+          },
+          bindingHash: hash,
+        },
+      }),
+      MISSION_COORDINATOR,
+      new Date(
+        nowOf(d) + MISSION_LIMITS.approvalTtlHours * 3_600_000,
+      ).toISOString(),
+    ],
+  );
+  await db.query("UPDATE atlas.missions SET approval_id = $2 WHERE id = $1", [
+    m.id,
+    a.id,
+  ]);
+  m.approval_id = a.id;
+  await writeMessage(db, m, {
+    message_id: `approval-${m.id}`,
+    task_id: m.id,
+    source_department: "agent_operations",
+    source_agent: MISSION_COORDINATOR,
+    target_department: "executive",
+    target_agent: "owner",
+    message_type: "approval_request",
+    objective: m.objective,
+    status: "open",
+    summary: `Mission ${m.code} plan for approval.`,
+    findings: [],
+    deliverable_ids: plan.deliverables,
+    evidence_refs: [],
+    dependencies: [],
+    approval_required: true,
+  });
+}
+
+type ApprovalState =
+  | { ok: true }
+  | {
+      ok: false;
+      state: "pending" | "rejected" | "expired" | "invalid";
+      reason: string;
+    };
+
+async function approvalState(
+  d: Deps,
+  db: Db,
+  approvalId: string | null,
+  binding: Parameters<typeof bindingHash>[0],
+  key: "mission" | "gate",
+): Promise<ApprovalState> {
+  if (!approvalId)
+    return { ok: false, state: "invalid", reason: "No approval was filed." };
+  const [a] = await db.query<{
+    status: string;
+    reviewer: string | null;
+    requested_by: string;
+    expires_at: unknown;
+    payload: unknown;
+  }>(
+    "SELECT status, reviewer, requested_by, expires_at, payload FROM atlas.approvals WHERE id = $1 FOR UPDATE",
+    [approvalId],
+  );
+  if (!a)
+    return {
+      ok: false,
+      state: "invalid",
+      reason: "The approval record is missing.",
+    };
+  const payload = json<Record<string, { bindingHash?: string }>>(a.payload, {});
+  const check = await checkApproval(
+    {
+      status: a.status,
+      reviewer: a.reviewer,
+      requestedBy: a.requested_by,
+      expiresAt: ts(a.expires_at),
+      bindingHash: payload[key]?.bindingHash ?? null,
+    },
+    binding,
+    nowOf(d),
+  );
+  if (!check.ok && check.state === "expired" && a.status === "pending")
+    await db.query(
+      "UPDATE atlas.approvals SET status = 'expired', decided_at = now() WHERE id = $1",
+      [approvalId],
+    );
+  return check;
+}
+
+// ---- Advance -----------------------------------------------------------------------------------
+
+/**
+ * Move a mission as far as its events allow. Safe to call any number of times, from any request:
+ * it only acts on what the database says now.
+ */
+export async function advance(d: Deps, missionId: string): Promise<void> {
+  const stop = await d
+    .stop()
+    .catch(() => "The emergency stop state can't be read, so nothing runs.");
+  const r = await rosterMaps(d).catch(() => null);
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, missionId, true);
+    if (m.state === "AWAITING_APPROVAL") {
+      const plan = json<MissionPlan | null>(m.plan, null);
+      if (!plan) return;
+      const check = await approvalState(
+        d,
+        db,
+        m.approval_id,
+        missionBinding(m.id, plan, m.budget_usd, m.autonomy, m.mode),
+        "mission",
+      );
+      if (check.ok)
+        await moveMission(
+          db,
+          m,
+          "APPROVED",
+          "owner.approved",
+          EXECUTIVE_OWNER,
+          "Khaneil approved this exact plan",
+        );
+      else if (check.state !== "pending")
+        await moveMission(
+          db,
+          m,
+          "CANCELLED",
+          "owner.rejected",
+          EXECUTIVE_OWNER,
+          check.reason,
+        );
+      return;
+    }
+    if (m.state !== "RUNNING" && m.state !== "BLOCKED") return;
+    if (stop) {
+      await moveMission(
+        db,
+        m,
+        "PAUSED",
+        "emergency.stop",
+        "emergency stop",
+        stop,
+        { resume: m.state },
+      );
+      return;
+    }
+    if (m.deadline && Date.parse(String(ts(m.deadline))) <= nowOf(d)) {
+      await moveMission(
+        db,
+        m,
+        "FAILED",
+        "deadline.passed",
+        "Atlas",
+        "The mission's deadline passed before it finished.",
+      );
+      return;
+    }
+    if (!r) {
+      if (m.state === "RUNNING")
+        await moveMission(
+          db,
+          m,
+          "BLOCKED",
+          "task.blocked",
+          "Atlas",
+          "The Agent Registry couldn't be read, so no work is assigned.",
+        );
+      return;
+    }
+    // Bounded: each pass settles at least one task or stops.
+    for (let pass = 0; pass < 60; pass++)
+      if (!(await step(d, db, m, r.projects))) break;
+    const tasks = await tasksOf(db, m.id);
+    const status = graphStatus(graphOf(tasks));
+    if (status.settled) {
+      if (m.state === "BLOCKED")
+        await moveMission(
+          db,
+          m,
+          "RUNNING",
+          "task.recovered",
+          "Atlas",
+          "Work resumed",
+        );
+      await moveMission(
+        db,
+        m,
+        "REVIEW",
+        "tasks.settled",
+        MISSION_COORDINATOR,
+        "Every task finished; the report waits for Khaneil",
+      );
+    } else if (status.stalled && m.state === "RUNNING")
+      await moveMission(
+        db,
+        m,
+        "BLOCKED",
+        "task.blocked",
+        MISSION_COORDINATOR,
+        status.reasons.slice(0, 3).join("; ") || "Nothing can move",
+      );
+    else if (!status.stalled && m.state === "BLOCKED")
+      await moveMission(
+        db,
+        m,
+        "RUNNING",
+        "task.recovered",
+        MISSION_COORDINATOR,
+        "Work can move again",
+      );
+  });
+}
+
+/** One pass: settle approvals, release, skip and gate tasks, run or dispatch ready ones. Returns whether anything moved. */
+async function step(
+  d: Deps,
+  db: Db,
+  m: MissionRow,
+  projects: ReadonlyMap<string, string>,
+): Promise<boolean> {
+  const tasks = await tasksOf(db, m.id);
+  const byKey = new Map(tasks.map((t) => [t.plan_key, t]));
+  let moved = false;
+
+  // Leases that ran out: the attempt is treated as a transient failure.
+  for (const t of tasks)
+    if (
+      (t.state === "running" || t.state === "dispatching") &&
+      t.lease_until &&
+      Date.parse(String(ts(t.lease_until))) <= nowOf(d)
+    ) {
+      await failAttempt(
+        d,
+        db,
+        m,
+        t,
+        "No report before the task's time limit.",
+        true,
+      );
+      moved = true;
+    }
+
+  // Approvals Khaneil decided in the Task Center.
+  for (const t of tasks) {
+    if (t.state !== "awaiting_approval") continue;
+    const binding =
+      t.kind === "approval_gate"
+        ? gateBinding(m.id, t.plan_key, authorizedBy(tasks, t))
+        : taskBinding(m, t);
+    const check = await approvalState(
+      d,
+      db,
+      t.approval_id,
+      binding,
+      t.kind === "approval_gate" ? "gate" : "mission",
+    );
+    if (check.ok) {
+      if (t.kind === "approval_gate") {
+        await moveTask(
+          db,
+          m,
+          t,
+          "completed",
+          EXECUTIVE_OWNER,
+          {},
+          "Khaneil approved",
+        );
+        for (const k of json<string[]>(t.authorizes, []))
+          await db.query(
+            "UPDATE atlas.mission_tasks SET authorized_by = $3 WHERE mission_id = $1 AND plan_key = $2",
+            [m.id, k, t.plan_key],
+          );
+      } else
+        await moveTask(
+          db,
+          m,
+          t,
+          "ready",
+          EXECUTIVE_OWNER,
+          { authorized_by: `approval:${t.approval_id!.slice(0, 8)}` },
+          "Khaneil approved this exact task",
+        );
+      moved = true;
+    } else if (check.state !== "pending") {
+      await moveTask(
+        db,
+        m,
+        t,
+        "failed",
+        EXECUTIVE_OWNER,
+        { error: short(check.reason, 1000) },
+        check.reason,
+      );
+      moved = true;
+    }
+  }
+
+  const next = nextActions(graphOf(await tasksOf(db, m.id)));
+  for (const k of next.skip) {
+    await moveTask(
+      db,
+      m,
+      byKey.get(k)!,
+      "skipped",
+      MISSION_COORDINATOR,
+      {},
+      "Its condition wasn't met",
+    );
+    moved = true;
+  }
+  for (const k of next.gate) {
+    const t = byKey.get(k)!;
+    await fileGateApproval(d, db, m, t, tasks);
+    await moveTask(
+      db,
+      m,
+      t,
+      "awaiting_approval",
+      MISSION_COORDINATOR,
+      {},
+      "Waiting for Khaneil's decision",
+    );
+    moved = true;
+  }
+  for (const k of next.release) {
+    await moveTask(
+      db,
+      m,
+      byKey.get(k)!,
+      "ready",
+      MISSION_COORDINATOR,
+      {},
+      "Its dependencies are satisfied",
+    );
+    moved = true;
+  }
+
+  // Ready tasks: local work runs here; the rest is authorized, then dispatched.
+  const fresh = await tasksOf(db, m.id);
+  for (const t of fresh) {
+    if (t.state !== "ready") continue;
+    const w = workKind(t.work);
+    if (w?.local) {
+      await runLocal(db, m, t, fresh);
+      moved = true;
+      continue;
+    }
+    const spent = fresh.reduce((s, x) => s + x.cost_usd, 0);
+    const reserved = fresh
+      .filter((x) => x.state === "dispatching" || x.state === "running")
+      .reduce((s, x) => s + x.max_cost_usd, 0);
+    const a = authorizeMissionTask({
+      missionAutonomy: m.autonomy,
+      mode: m.mode,
+      work: t.work,
+      agentId: t.agent_id,
+      costUsd: m.mode === "dry_run" ? 0 : t.max_cost_usd,
+      budgetRemainingUsd: m.budget_usd - spent - reserved,
+      authorizedByGate: !!t.authorized_by,
+      stop: null,
+      attempts: t.attempts,
+      delegationDepth: 2,
+    });
+    if (a.kind === "refused") {
+      await moveTask(
+        db,
+        m,
+        t,
+        "blocked",
+        MISSION_COORDINATOR,
+        { blocked_reason: short(a.reason, 1000) },
+        a.reason,
+      );
+      moved = true;
+      continue;
+    }
+    if (a.kind === "needs_approval") {
+      await fileTaskApproval(d, db, m, t, a.reason);
+      await moveTask(
+        db,
+        m,
+        t,
+        "awaiting_approval",
+        MISSION_COORDINATOR,
+        {},
+        a.reason,
+      );
+      moved = true;
+      continue;
+    }
+    const dep = department(t.department);
+    if (!dep || !mayWorkIn(dep, t.agent_id, projects)) {
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, {
+        blocked_reason: `${t.agent_id} no longer works in ${dep?.name ?? t.department}.`,
+      });
+      moved = true;
+      continue;
+    }
+    if (await dispatch(d, db, m, t)) moved = true;
+  }
+  return moved;
+}
+
+function authorizedBy(tasks: TaskRow[], gate: TaskRow) {
+  const keys = new Set(json<string[]>(gate.authorizes, []));
+  return tasks
+    .filter((t) => keys.has(t.plan_key))
+    .map((t) => ({
+      key: t.plan_key,
+      agentId: t.agent_id,
+      work: t.work,
+      maxCostUsd: t.max_cost_usd,
+    }));
+}
+
+function taskBinding(m: MissionRow, t: TaskRow) {
+  return {
+    action: "mission.task",
+    target: `${m.id}:${t.plan_key}`,
+    params: {
+      agent: t.agent_id,
+      work: t.work,
+      maxCostUsd: t.max_cost_usd,
+      mode: m.mode,
+    },
+    requestedBy: MISSION_COORDINATOR,
+  };
+}
+
+async function fileApprovalRow(
+  d: Deps,
+  db: Db,
+  m: MissionRow,
+  t: TaskRow,
+  action: string,
+  context: string,
+  key: "gate" | "mission",
+  binding: Parameters<typeof bindingHash>[0],
+): Promise<void> {
+  const hash = await bindingHash(binding);
+  const [a] = await db.query<{ id: string }>(
+    `INSERT INTO atlas.approvals (kind, proposed_action, context, area, payload, requested_by, expires_at)
+     VALUES ('other', $1, $2, 'business', $3::jsonb, $4, $5) RETURNING id`,
+    [
+      short(action, 500),
+      short(context, 4000),
+      JSON.stringify({
+        [key]: { missionId: m.id, task: t.plan_key, bindingHash: hash },
+      }),
+      MISSION_COORDINATOR,
+      new Date(
+        nowOf(d) + MISSION_LIMITS.approvalTtlHours * 3_600_000,
+      ).toISOString(),
+    ],
+  );
+  await db.query(
+    "UPDATE atlas.mission_tasks SET approval_id = $2 WHERE id = $1",
+    [t.id, a.id],
+  );
+  t.approval_id = a.id;
+  await writeMessage(db, m, {
+    message_id: `approval-${t.id}-${a.id.slice(0, 8)}`,
+    task_id: t.id,
+    from_task: t.id,
+    source_department: "agent_operations",
+    source_agent: MISSION_COORDINATOR,
+    target_department: "executive",
+    target_agent: "owner",
+    message_type: "approval_request",
+    objective: t.title,
+    status: "open",
+    summary: short(action, 4000),
+    findings: [],
+    deliverable_ids: [],
+    evidence_refs: [],
+    dependencies: [],
+    approval_required: true,
+  });
+}
+
+async function fileGateApproval(
+  d: Deps,
+  db: Db,
+  m: MissionRow,
+  gate: TaskRow,
+  tasks: TaskRow[],
+): Promise<void> {
+  const auth = authorizedBy(tasks, gate);
+  const upstream = tasks.filter((t) =>
+    json<string[]>(gate.depends_on, []).includes(t.plan_key),
+  );
+  const ctx = `Mission ${m.code}: ${m.title}. Finished before this gate: ${upstream.map((t) => t.title).join("; ")}.${auth.length ? ` Approving also lets these run: ${auth.map((a) => `${a.key} (${a.agentId}, up to $${a.maxCostUsd.toFixed(2)})`).join(", ")}.` : ""}${m.mode === "dry_run" ? " This is a dry run: nothing outside Atlas happens either way." : ""}`;
+  await fileApprovalRow(
+    d,
+    db,
+    m,
+    gate,
+    `${m.code} · ${gate.title}`,
+    ctx,
+    "gate",
+    gateBinding(m.id, gate.plan_key, auth),
+  );
+}
+
+async function fileTaskApproval(
+  d: Deps,
+  db: Db,
+  m: MissionRow,
+  t: TaskRow,
+  reason: string,
+): Promise<void> {
+  await fileApprovalRow(
+    d,
+    db,
+    m,
+    t,
+    `${m.code} · Let ${t.agent_id} run "${t.title}"${m.mode === "live" ? ` (up to $${t.max_cost_usd.toFixed(2)})` : " (dry run)"}`,
+    `${reason}`,
+    "mission",
+    taskBinding(m, t),
+  );
+}
+
+/** Local work: Yusuf's plan step and the consolidated report. No model, no outside call. */
+async function runLocal(
+  db: Db,
+  m: MissionRow,
+  t: TaskRow,
+  tasks: TaskRow[],
+): Promise<void> {
+  if (t.work === "mission.plan") {
+    const plan = json<MissionPlan | null>(m.plan, null);
+    await moveTask(
+      db,
+      m,
+      t,
+      "completed",
+      MISSION_COORDINATOR,
+      {},
+      "Plan approved; assignments go out",
+    );
+    for (const x of tasks.filter(
+      (x) =>
+        json<string[]>(x.depends_on, []).includes(t.plan_key) &&
+        x.kind !== "approval_gate",
+    ))
+      await writeMessage(db, m, {
+        message_id: `assign-${x.id}-${x.attempts + 1}`,
+        task_id: x.id,
+        from_task: t.id,
+        to_task: x.id,
+        source_department: "agent_operations",
+        source_agent: MISSION_COORDINATOR,
+        target_department: x.department,
+        target_agent: x.agent_id,
+        message_type: "task_assignment",
+        objective: x.title,
+        status: "sent",
+        summary: short(`${plan?.summary ?? m.objective}`, 4000),
+        findings: [],
+        deliverable_ids: json<string[]>(x.deliverables, []),
+        evidence_refs: [],
+        dependencies: json<string[]>(x.depends_on, []),
+        approval_required: false,
+      });
+    return;
+  }
+  // mission.report: consolidate the latest version of every deliverable, with its verification.
+  const rows = await db.query<{
+    deliverable_key: string;
+    version: number;
+    title: string;
+    verified: boolean;
+    dry_run: boolean;
+  }>(
+    `SELECT DISTINCT ON (deliverable_key) deliverable_key, version, title, verified, dry_run FROM atlas.mission_deliverables WHERE mission_id = $1 ORDER BY deliverable_key, version DESC`,
+    [m.id],
+  );
+  const failed = tasks.filter(
+    (x) =>
+      x.state === "failed" || x.state === "blocked" || x.state === "cancelled",
+  );
+  const revisions = tasks.reduce((s, x) => s + x.revisions, 0);
+  const spent = tasks.reduce((s, x) => s + x.cost_usd, 0);
+  const lines = [
+    `${m.code} ${m.title}: ${m.mode === "dry_run" ? "DRY RUN (simulated outputs, nothing verified)" : "live"}.`,
+    `Deliverables: ${rows.map((x) => `${x.title} v${x.version} (${x.dry_run ? "simulated" : x.verified ? "verified" : "unverified"})`).join("; ") || "none"}.`,
+    `Revisions requested by reviews: ${revisions}. Failed or cancelled tasks: ${failed.map((x) => x.plan_key).join(", ") || "none"}. Cost: $${spent.toFixed(2)} of $${m.budget_usd.toFixed(2)}.`,
+  ];
+  await addDeliverable(
+    db,
+    m,
+    t,
+    "executive-report",
+    lines.join("\n"),
+    [{ kind: "task", ref: `mission:${m.id}` }],
+    false,
+  );
+  await moveTask(
+    db,
+    m,
+    t,
+    "completed",
+    MISSION_COORDINATOR,
+    {},
+    "Report consolidated",
+  );
+}
+
+async function addDeliverable(
+  db: Db,
+  m: MissionRow,
+  t: TaskRow,
+  key: string,
+  summary: string,
+  evidence: unknown[],
+  verified: boolean,
+): Promise<void> {
+  const d = DELIVERABLES[key];
+  await db.query(
+    `INSERT INTO atlas.mission_deliverables (mission_id, task_id, deliverable_key, version, title, format, summary, evidence, verified, verification, dry_run, created_by)
+     VALUES ($1, $2, $3, (SELECT coalesce(max(version), 0) + 1 FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = $3), $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10, $11)`,
+    [
+      m.id,
+      t.id,
+      key,
+      d?.label ?? key,
+      d?.format ?? "md",
+      short(summary, 4000),
+      JSON.stringify(evidence),
+      verified && m.mode === "live",
+      JSON.stringify({
+        checkedAt: new Date().toISOString(),
+        verified: verified && m.mode === "live",
+      }),
+      m.mode === "dry_run",
+      t.agent_id,
+    ],
+  );
+}
+
+/** Live: send the claimed attempt to the n8n orchestrator. A refusal counts as a failed attempt. */
+async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: string, lease: string): Promise<boolean> {
+  if (!d.live || !d.adapter?.configured) {
+    await failAttempt(d, db, m, t, "Live dispatch is switched off or the orchestrator's keys aren't set.", true);
+    return true;
+  }
+  const envelope: MissionEnvelope = {
+    schema_version: SCHEMA_VERSION,
+    message_type: "task_assignment",
+    message_id: `assign-${t.id}-${t.attempts}-${nonce.slice(0, 8)}`,
+    mission_id: m.id,
+    mission_code: m.code,
+    task_id: t.id,
+    task_key: t.plan_key,
+    title: t.title,
+    objective: m.objective,
+    department: t.department,
+    agent_id: t.agent_id,
+    work: t.work,
+    deliverables: json<string[]>(t.deliverables, []),
+    acceptance: json<string[]>(t.acceptance, []),
+    findings_to_address: json<string[]>(t.findings, []),
+    allowed_tools: allowedTools(t.work, t.agent_id),
+    max_cost_usd: t.max_cost_usd,
+    attempt: t.attempts,
+    idempotency_key: t.idempotency_key!,
+    nonce,
+    correlation_id: m.correlation_id,
+    callback_path: "/api/hooks/mission-message",
+    deadline: lease,
+  };
+  const answer = await d.adapter.dispatch(envelope);
+  if (answer.state === "refused") {
+    await failAttempt(d, db, m, t, answer.error, false);
+    return true;
+  }
+  await logEvent(db, { missionId: m.id, taskId: t.id, kind: answer.state === "accepted" ? "task.sent" : "task.send_unclear", actor: "n8n", detail: answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${t.attempts})` : answer.error });
+  return true;
+}
+
+/** Claim and send one attempt. In a dry run the "send" is a simulated report through the normal message path. */
+async function dispatch(
+  d: Deps,
+  db: Db,
+  m: MissionRow,
+  t: TaskRow,
+): Promise<boolean> {
+  const attempt = t.attempts + 1;
+  const nonce = randomHex(d);
+  const key = `${m.id}:${t.plan_key}:${attempt}:${randomHex(d).slice(0, 8)}`;
+  const lease = new Date(
+    nowOf(d) + MISSION_LIMITS.taskTimeoutSeconds * 1000,
+  ).toISOString();
+  // The claim: only one request moves this exact attempt from ready to dispatching.
+  const claimed = await db.query<{ id: string }>(
+    "UPDATE atlas.mission_tasks SET state = 'dispatching', attempts = $3, idempotency_key = $4, nonce_hash = $5, lease_until = $6, blocked_reason = NULL, error = NULL WHERE id = $1 AND state = 'ready' AND attempts = $2 RETURNING id",
+    [t.id, t.attempts, attempt, key, await sha256(nonce), lease],
+  );
+  if (!claimed.length) return false;
+  await logEvent(db, {
+    missionId: m.id,
+    taskId: t.id,
+    kind: "task.dispatched",
+    from: "ready",
+    to: "dispatching",
+    actor: MISSION_COORDINATOR,
+    detail: `Attempt ${attempt} to ${t.agent_id}${m.mode === "dry_run" ? " (dry run)" : ""}`,
+  });
+  t.state = "dispatching";
+  t.attempts = attempt;
+  t.idempotency_key = key;
+  if (m.mode !== "dry_run") return sendLive(d, db, m, t, nonce, lease);
+  const script = d.dryRun ?? (() => ({ kind: "complete" as const }));
+  const answer = script({
+    key: t.plan_key,
+    kind: t.kind,
+    work: t.work,
+    attempt,
+    revisions: t.revisions,
+  });
+  if (answer.kind === "hold") return true;
+  const reviewed = t.reviews
+    ? (await tasksOf(db, m.id)).find((x) => x.plan_key === t.reviews)
+    : undefined;
+  const base: Omit<
+    MissionMessage,
+    | "message_id"
+    | "message_type"
+    | "status"
+    | "summary"
+    | "findings"
+    | "deliverable_ids"
+    | "evidence_refs"
+  > = {
+    schema_version: SCHEMA_VERSION,
+    mission_id: m.id,
+    task_id: t.id,
+    source_department: t.department,
+    source_agent: t.agent_id,
+    target_department: "executive",
+    target_agent: MISSION_COORDINATOR,
+    objective: t.title,
+    dependencies: [],
+    approval_required: false,
+    correlation_id: m.correlation_id,
+    attempt,
+    idempotency_key: key,
+    nonce,
+    execution_id: `dry-run-${t.id.slice(0, 8)}-${attempt}`,
+    cost_usd: 0,
+    dry_run: true,
+    sent_at: iso(d),
+  };
+  await receiveIn(
+    d,
+    db,
+    m,
+    {
+      ...base,
+      message_id: `dry-ack-${t.id}-${attempt}-${nonce.slice(0, 8)}`,
+      message_type: "task_acknowledgment",
+      status: "acknowledged",
+      summary: "Dry run: task received.",
+      findings: [],
+      deliverable_ids: [],
+      evidence_refs: [],
+    },
+    "agent",
+  );
+  const label = workKind(t.work)?.label ?? t.work;
+  if (answer.kind === "fail")
+    await receiveIn(
+      d,
+      db,
+      m,
+      {
+        ...base,
+        message_id: `dry-fail-${t.id}-${attempt}-${nonce.slice(0, 8)}`,
+        message_type: "failure_notification",
+        status: "failed",
+        summary: `Dry run: ${answer.error}`,
+        findings: [answer.error],
+        deliverable_ids: [],
+        evidence_refs: [],
+      },
+      "agent",
+    );
+  else if (answer.kind === "changes" && reviewed)
+    await receiveIn(
+      d,
+      db,
+      m,
+      {
+        ...base,
+        message_id: `dry-rev-${t.id}-${attempt}-${nonce.slice(0, 8)}`,
+        message_type: "revision_request",
+        status: "changes_requested",
+        target_department: reviewed.department,
+        target_agent: reviewed.agent_id,
+        summary: `Dry run: ${label} found issues for ${reviewed.title}.`,
+        findings: answer.findings,
+        deliverable_ids: [],
+        evidence_refs: [{ kind: "task", ref: `dry-run:${t.id}:${attempt}` }],
+      },
+      "agent",
+    );
+  else
+    await receiveIn(
+      d,
+      db,
+      m,
+      {
+        ...base,
+        message_id: `dry-done-${t.id}-${attempt}-${nonce.slice(0, 8)}`,
+        message_type: "completion_report",
+        status: "completed",
+        summary: `Dry run: simulated ${label}. No outside call, no model, no spend; this is not real work.`,
+        findings: [],
+        deliverable_ids: json<string[]>(t.deliverables, []),
+        evidence_refs: [{ kind: "task", ref: `dry-run:${t.id}:${attempt}` }],
+      },
+      "agent",
+    );
+  return true;
+}
+
+// ---- Messages ----------------------------------------------------------------------------------
+
+export interface Sender {
+  role: "agent" | "department_lead" | "workflow" | "coordinator";
+}
+
+/** A protocol message from outside the engine (Phase 2: n8n adapters with the callback key). */
+export async function receiveMessage(
+  d: Deps,
+  raw: unknown,
+  sender: Sender,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const parsed = parseMessage(raw);
+  if (!parsed.ok)
+    return { status: 400, body: { accepted: false, message: parsed.error } };
+  const out = await d.db.tx(async (db) => {
+    const m = await missionRow(db, parsed.value.mission_id, true).catch(
+      () => null,
+    );
+    if (!m)
+      return {
+        status: 404,
+        body: { accepted: false, message: "No such mission." },
+      };
+    return receiveIn(d, db, m, parsed.value, sender.role, parsed.suspicious);
+  });
+  if (out.status === 200 && out.body.applied)
+    await advance(d, parsed.value.mission_id);
+  return out;
+}
+
+async function receiveIn(
+  d: Deps,
+  db: Db,
+  m: MissionRow,
+  msg: MissionMessage,
+  role: Sender["role"],
+  suspicious: string[] = [],
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  // A repeated message changes nothing and gets the same answer.
+  const fresh = await logEvent(db, {
+    missionId: m.id,
+    taskId: null,
+    kind: `message.${msg.message_type}`,
+    actor: msg.source_agent,
+    detail: short(msg.summary || msg.message_type, 300),
+    key: `msg:${msg.message_id}`,
+  });
+  if (!fresh)
+    return {
+      status: 200,
+      body: { accepted: true, duplicate: true, applied: false },
+    };
+  if (msg.correlation_id !== m.correlation_id)
+    return refuse(db, m, msg, "The correlation id isn't this mission's.");
+  const tasks = await tasksOf(db, m.id);
+  const t = tasks.find((x) => x.id === msg.task_id);
+  if (!t) return refuse(db, m, msg, "No such task in this mission.");
+  const neighbours = new Set<string>();
+  const deps = json<string[]>(t.depends_on, []);
+  for (const x of tasks)
+    if (
+      deps.includes(x.plan_key) ||
+      json<string[]>(x.depends_on, []).includes(t.plan_key) ||
+      x.plan_key === t.reviews
+    )
+      neighbours.add(x.department);
+  const route = checkRoute(msg, {
+    task: {
+      id: t.id,
+      department: t.department,
+      agentId: t.agent_id,
+      kind: t.kind,
+      reviews: t.reviews,
+    },
+    neighbours,
+    senderRole: role,
+  });
+  if (!route.ok) return refuse(db, m, msg, route.error);
+  if (m.state !== "RUNNING" && m.state !== "BLOCKED")
+    return refuse(
+      db,
+      m,
+      msg,
+      `The mission is ${m.state}; nothing is applied.`,
+      409,
+    );
+  if (msg.dry_run && m.mode !== "dry_run")
+    return refuse(
+      db,
+      m,
+      msg,
+      "A dry-run message can't report on a live mission.",
+    );
+  // Reports must answer the current attempt: same keys, and the one-time nonce sent with it.
+  const reporting = [
+    "task_acknowledgment",
+    "completion_report",
+    "failure_notification",
+    "revision_request",
+  ].includes(msg.message_type);
+  if (reporting) {
+    if (t.state !== "dispatching" && t.state !== "running")
+      return refuse(
+        db,
+        m,
+        msg,
+        `The task is ${t.state}, not running; a late or repeated report is ignored.`,
+        409,
+      );
+    if (
+      msg.attempt !== t.attempts ||
+      msg.idempotency_key !== t.idempotency_key ||
+      !msg.nonce ||
+      (await sha256(msg.nonce)) !== t.nonce_hash
+    )
+      return refuse(
+        db,
+        m,
+        msg,
+        "The report doesn't match the attempt Atlas sent (attempt, keys or nonce).",
+      );
+  }
+  await writeMessage(db, m, {
+    ...msg,
+    from_task: t.id,
+    to_task: null,
+    suspicious: suspicious.length ? suspicious.join("; ") : null,
+  });
+  if (msg.execution_id)
+    await db.query(
+      "UPDATE atlas.mission_tasks SET external_execution_id = $2 WHERE id = $1",
+      [t.id, short(msg.execution_id, 60)],
+    );
+  const cost = msg.cost_usd ?? 0;
+  if (cost > 0) {
+    await db.query(
+      "UPDATE atlas.mission_tasks SET cost_usd = cost_usd + $2 WHERE id = $1",
+      [t.id, cost],
+    );
+    await db.query(
+      "UPDATE atlas.missions SET spent_usd = spent_usd + $2 WHERE id = $1",
+      [m.id, cost],
+    );
+  }
+
+  switch (msg.message_type) {
+    case "task_acknowledgment":
+      if (t.state === "dispatching")
+        await moveTask(db, m, t, "running", t.agent_id, {}, "Acknowledged");
+      break;
+    case "completion_report":
+      await complete(d, db, m, t, tasks, msg, suspicious);
+      break;
+    case "failure_notification":
+      await failAttempt(
+        d,
+        db,
+        m,
+        t,
+        msg.summary || msg.findings[0] || "The task failed.",
+        false,
+      );
+      break;
+    case "revision_request":
+      await revise(db, m, t, tasks, msg);
+      break;
+    case "information_request":
+      if (t.info_requests >= MISSION_LIMITS.maxInfoRequests)
+        return {
+          status: 409,
+          body: {
+            accepted: false,
+            message: `This task already asked ${t.info_requests} questions; the limit is ${MISSION_LIMITS.maxInfoRequests}. Escalate instead.`,
+          },
+        };
+      await db.query(
+        "UPDATE atlas.mission_tasks SET info_requests = info_requests + 1 WHERE id = $1",
+        [t.id],
+      );
+      break;
+    case "risk_escalation":
+      if (!["completed", "skipped", "cancelled", "failed"].includes(t.state))
+        await moveTask(
+          db,
+          m,
+          t,
+          "blocked",
+          t.agent_id,
+          { blocked_reason: short(`Escalated: ${msg.summary}`, 1000) },
+          "Risk escalated to Khaneil",
+        );
+      break;
+    case "research_findings":
+    case "organizational_recommendation":
+      await proposeKnowledge(db, m, t, msg);
+      break;
+  }
+  return { status: 200, body: { accepted: true, applied: true, suspicious } };
+}
+
+async function refuse(
+  db: Db,
+  m: MissionRow,
+  msg: MissionMessage,
+  reason: string,
+  status = 403,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  await logEvent(db, {
+    missionId: m.id,
+    kind: "message.refused",
+    actor: msg.source_agent,
+    detail: `${msg.message_type}: ${reason}`,
+  });
+  return { status, body: { accepted: false, message: reason } };
+}
+
+/** Atlas's own checks on a completion report. A model's "done" is never enough. */
+function verifyReport(
+  m: MissionRow,
+  t: TaskRow,
+  msg: MissionMessage,
+): string[] {
+  const problems: string[] = [];
+  const need = json<string[]>(t.deliverables, []);
+  const missing = need.filter((x) => !msg.deliverable_ids.includes(x));
+  if (missing.length)
+    problems.push(`Missing deliverables: ${missing.join(", ")}.`);
+  const w = workKind(t.work);
+  if (w?.evidence) {
+    const real = msg.evidence_refs.filter((e) => e.kind !== "task");
+    if (m.mode === "live" && !real.length)
+      problems.push(
+        "No evidence Atlas can check (sources, run ids, files or commits).",
+      );
+    if (m.mode === "dry_run" && !msg.evidence_refs.length)
+      problems.push("No evidence reference.");
+  }
+  return problems;
+}
+
+async function complete(
+  d: Deps,
+  db: Db,
+  m: MissionRow,
+  t: TaskRow,
+  tasks: TaskRow[],
+  msg: MissionMessage,
+  suspicious: string[],
+): Promise<void> {
+  const problems = verifyReport(m, t, msg);
+  if (problems.length)
+    return failAttempt(
+      d,
+      db,
+      m,
+      t,
+      `The result didn't pass Atlas's checks: ${problems.join(" ")}`,
+      false,
+    );
+  if (t.state === "dispatching")
+    await moveTask(
+      db,
+      m,
+      t,
+      "running",
+      t.agent_id,
+      {},
+      "Acknowledged with the report",
+    );
+  for (const key of json<string[]>(t.deliverables, []))
+    await addDeliverable(
+      db,
+      m,
+      t,
+      key,
+      msg.summary,
+      msg.evidence_refs,
+      suspicious.length === 0,
+    );
+  await moveTask(
+    db,
+    m,
+    t,
+    "completed",
+    t.agent_id,
+    {
+      outcome: t.kind === "review" ? "passed" : null,
+      lease_until: null,
+      findings: "[]",
+    },
+    t.kind === "review" ? "Review passed" : "Result verified",
+  );
+  // Handoffs: the result travels to each later task in another department.
+  for (const x of tasks.filter(
+    (x) =>
+      json<string[]>(x.depends_on, []).includes(t.plan_key) &&
+      x.department !== t.department,
+  ))
+    await writeMessage(db, m, {
+      message_id: `handoff-${x.id}-${(t.idempotency_key ?? "").slice(-8)}`,
+      task_id: x.id,
+      from_task: t.id,
+      to_task: x.id,
+      source_department: t.department,
+      source_agent: t.agent_id,
+      target_department: x.department,
+      target_agent: x.agent_id,
+      message_type: "task_handoff",
+      objective: x.title,
+      status: "completed",
+      summary: short(`${t.title} → ${x.title}`, 4000),
+      findings: [],
+      deliverable_ids: json<string[]>(t.deliverables, []),
+      evidence_refs: msg.evidence_refs.slice(0, 10),
+      dependencies: [t.plan_key],
+      approval_required: x.kind === "approval_gate",
+    });
+  await proposeKnowledge(db, m, t, msg);
+}
+
+async function proposeKnowledge(
+  db: Db,
+  m: MissionRow,
+  t: TaskRow,
+  msg: MissionMessage,
+): Promise<void> {
+  const k = knowledgeFromReport(msg, {
+    missionId: m.id,
+    taskKey: t.plan_key,
+    work: t.work,
+    attempt: t.attempts,
+    dryRun: m.mode === "dry_run",
+  });
+  if (!k.ok) return;
+  for (const x of k.drafts)
+    await db.query(
+      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, source_url, verification, origin, created_by, updated_by, mission_id, task_key)
+       VALUES ('operational', $1, $2, $3, $4, $5, $6, 'task', $7, $8, 'unverified', 'agent', $9, $9, $10, $11)`,
+      [
+        x.kind,
+        x.title,
+        x.content,
+        x.tags,
+        x.area,
+        x.agentId,
+        x.sourceRef,
+        x.sourceUrl,
+        x.createdBy,
+        m.id,
+        `mission.${t.plan_key}`.slice(0, 160),
+      ],
+    );
+}
+
+async function failAttempt(
+  d: Deps,
+  db: Db,
+  m: MissionRow,
+  t: TaskRow,
+  error: string,
+  transient: boolean,
+): Promise<void> {
+  const limit =
+    m.mode === "dry_run"
+      ? MISSION_LIMITS.maxAttempts
+      : MISSION_LIMITS.maxAttempts;
+  if (t.attempts < limit) {
+    await moveTask(
+      db,
+      m,
+      t,
+      "ready",
+      MISSION_COORDINATOR,
+      { error: short(error, 1000), lease_until: null },
+      `${transient ? "Timed out" : "Failed"}; retrying (attempt ${t.attempts} of ${limit})`,
+    );
+    return;
+  }
+  await moveTask(
+    db,
+    m,
+    t,
+    "failed",
+    MISSION_COORDINATOR,
+    { error: short(error, 1000), lease_until: null },
+    `Failed after ${t.attempts} attempts`,
+  );
+  if (m.mode === "live") {
+    const l = lessonFromFailure({
+      missionId: m.id,
+      taskKey: t.plan_key,
+      work: t.work,
+      agentId: t.agent_id,
+      attempt: t.attempts,
+      error,
+    });
+    await db.query(
+      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, verification, origin, created_by, updated_by, mission_id, error_class)
+       VALUES ('operational', 'lesson', $1, $2, $3, $4, $5, 'task', $6, 'unverified', 'agent', $7, $7, $8, 'mission.task_failed')`,
+      [
+        l.title,
+        l.content,
+        l.tags,
+        l.area,
+        l.agentId,
+        l.sourceRef,
+        l.createdBy,
+        m.id,
+      ],
+    );
+  }
+  void d;
+}
+
+/** A review sent work back with findings: reopen the reviewed work, reset everything after it. */
+async function revise(
+  db: Db,
+  m: MissionRow,
+  review: TaskRow,
+  tasks: TaskRow[],
+  msg: MissionMessage,
+): Promise<void> {
+  const target = tasks.find((x) => x.plan_key === review.reviews);
+  if (!target) return;
+  if (target.revisions >= MISSION_LIMITS.maxRevisions) {
+    // Out of revisions: the review stands as "changes requested" and the mission blocks for Khaneil.
+    await moveTask(
+      db,
+      m,
+      review,
+      "completed",
+      review.agent_id,
+      { outcome: "changes_requested", lease_until: null },
+      `Changes still requested after ${target.revisions} revisions`,
+    );
+    return;
+  }
+  const later = descendants(
+    tasks.map((x) => ({
+      key: x.plan_key,
+      dependsOn: json<string[]>(x.depends_on, []),
+    })),
+    target.plan_key,
+  );
+  for (const x of tasks) {
+    if (
+      !later.has(x.plan_key) ||
+      x.state === "pending" ||
+      x.state === "cancelled"
+    )
+      continue;
+    if (x.state === "awaiting_approval" && x.approval_id)
+      await db.query(
+        "UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'",
+        [x.approval_id],
+      );
+    await moveTask(
+      db,
+      m,
+      x,
+      "pending",
+      MISSION_COORDINATOR,
+      { outcome: null, lease_until: null },
+      `Reset: ${target.plan_key} is being revised`,
+    );
+  }
+  await moveTask(
+    db,
+    m,
+    target,
+    "ready",
+    MISSION_COORDINATOR,
+    {
+      revisions: target.revisions + 1,
+      findings: JSON.stringify(msg.findings.slice(0, 20)),
+      attempts: 0,
+      outcome: null,
+    },
+    `Revision ${target.revisions + 1}: ${msg.findings.length} finding(s) from ${review.plan_key}`,
+  );
+}
+
+// ---- Owner actions -----------------------------------------------------------------------------
+
+export async function startMission(
+  d: Deps,
+  id: string,
+  owner: string,
+): Promise<void> {
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (m.state !== "APPROVED")
+      throw new MissionRefusal(
+        m.state === "AWAITING_APPROVAL"
+          ? "Approve the mission in the Task Center first."
+          : `The mission is ${m.state}.`,
+      );
+    await moveMission(
+      db,
+      m,
+      "RUNNING",
+      "owner.started",
+      owner,
+      "Khaneil started the mission",
+    );
+  });
+  await advance(d, id);
+}
+
+export async function pauseMission(
+  d: Deps,
+  id: string,
+  owner: string,
+): Promise<void> {
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (
+      !["AWAITING_APPROVAL", "APPROVED", "RUNNING", "BLOCKED"].includes(m.state)
+    )
+      throw new MissionRefusal(`A ${m.state} mission can't be paused.`);
+    await moveMission(
+      db,
+      m,
+      "PAUSED",
+      "owner.paused",
+      owner,
+      "Paused by Khaneil",
+      { resume: m.state },
+    );
+  });
+}
+
+export async function resumeMission(
+  d: Deps,
+  id: string,
+  owner: string,
+): Promise<void> {
+  if (await d.stop().catch(() => "unknown"))
+    throw new MissionRefusal(
+      "The emergency stop is on (or can't be read); turn it off before resuming.",
+    );
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (m.state !== "PAUSED" || !m.resume_state)
+      throw new MissionRefusal(`The mission is ${m.state}, not paused.`);
+    await moveMission(
+      db,
+      m,
+      m.resume_state,
+      "owner.resumed",
+      owner,
+      "Resumed by Khaneil",
+      { resume: null },
+    );
+  });
+  await advance(d, id);
+}
+
+export async function cancelMission(
+  d: Deps,
+  id: string,
+  owner: string,
+): Promise<void> {
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (isTerminalMission(m.state))
+      throw new MissionRefusal(`The mission is already ${m.state}.`);
+    for (const t of await tasksOf(db, id)) {
+      if (["completed", "skipped", "cancelled", "failed"].includes(t.state))
+        continue;
+      if (t.approval_id && t.state === "awaiting_approval")
+        await db.query(
+          "UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'",
+          [t.approval_id],
+        );
+      await moveTask(
+        db,
+        m,
+        t,
+        "cancelled",
+        owner,
+        { lease_until: null },
+        "Mission cancelled",
+      );
+    }
+    if (m.approval_id)
+      await db.query(
+        "UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'",
+        [m.approval_id],
+      );
+    await moveMission(
+      db,
+      m,
+      "CANCELLED",
+      "owner.cancelled",
+      owner,
+      "Cancelled by Khaneil",
+    );
+  });
+}
+
+/** Retry a failed or blocked task, optionally with another agent from the same department. Later work resets. */
+export async function retryTask(
+  d: Deps,
+  id: string,
+  taskId: string,
+  owner: string,
+  opts: { reassignTo?: string; note?: string } = {},
+): Promise<void> {
+  const r = await rosterMaps(d);
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (m.state !== "RUNNING" && m.state !== "BLOCKED" && m.state !== "REVIEW")
+      throw new MissionRefusal(
+        `A ${m.state} mission's tasks can't be retried.`,
+      );
+    const tasks = await tasksOf(db, id);
+    const t = tasks.find((x) => x.id === taskId);
+    if (!t) throw new MissionRefusal("No such task in this mission.", 404);
+    if (t.kind === "approval_gate")
+      throw new MissionRefusal(
+        "Approval gates are decided in the Task Center, not retried.",
+      );
+    if (!["failed", "blocked", "completed"].includes(t.state))
+      throw new MissionRefusal(
+        `The task is ${t.state}; only failed, blocked or finished tasks can be retried.`,
+      );
+    const patch: Record<string, unknown> = {
+      attempts: 0,
+      error: null,
+      blocked_reason: null,
+      outcome: null,
+    };
+    if (opts.reassignTo && opts.reassignTo !== t.agent_id) {
+      const dep = department(t.department)!;
+      if (!mayWorkIn(dep, opts.reassignTo, r.projects))
+        throw new MissionRefusal(
+          `${opts.reassignTo} doesn't work in ${dep.name}.`,
+          400,
+        );
+      if (!["active", "idle"].includes(r.status.get(opts.reassignTo) ?? ""))
+        throw new MissionRefusal(
+          `${opts.reassignTo} is ${r.status.get(opts.reassignTo) ?? "not in the registry"}.`,
+          400,
+        );
+      patch.agent_id = opts.reassignTo;
+      patch.authorized_by = null; // an approval for one agent never covers another
+    }
+    const later = descendants(
+      tasks.map((x) => ({
+        key: x.plan_key,
+        dependsOn: json<string[]>(x.depends_on, []),
+      })),
+      t.plan_key,
+    );
+    for (const x of tasks)
+      if (
+        later.has(x.plan_key) &&
+        !["pending", "cancelled"].includes(x.state)
+      ) {
+        if (x.state === "awaiting_approval" && x.approval_id)
+          await db.query(
+            "UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'",
+            [x.approval_id],
+          );
+        await moveTask(
+          db,
+          m,
+          x,
+          "pending",
+          owner,
+          { outcome: null },
+          `Reset: ${t.plan_key} is being redone`,
+        );
+      }
+    await moveTask(
+      db,
+      m,
+      t,
+      "ready",
+      owner,
+      patch,
+      `Retried by Khaneil${patch.agent_id ? `, reassigned to ${patch.agent_id}` : ""}${opts.note ? `: ${short(opts.note, 200)}` : ""}`,
+    );
+    if (m.state === "REVIEW")
+      await moveMission(
+        db,
+        m,
+        "RUNNING",
+        "task.recovered",
+        owner,
+        "A task is being redone",
+      );
+  });
+  await advance(d, id);
+}
+
+/** REVIEW -> COMPLETED: Khaneil accepts the report. */
+export async function acceptMission(
+  d: Deps,
+  id: string,
+  owner: string,
+): Promise<void> {
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (m.state !== "REVIEW")
+      throw new MissionRefusal(
+        `The mission is ${m.state}; only a mission in review can be accepted.`,
+      );
+    await moveMission(
+      db,
+      m,
+      "COMPLETED",
+      "owner.accepted",
+      owner,
+      m.partial ? "Accepted as a partial completion" : "Accepted by Khaneil",
+    );
+  });
+}
+
+/** BLOCKED -> REVIEW: keep what finished, cancel the rest, mark the mission partial. */
+export async function closePartial(
+  d: Deps,
+  id: string,
+  owner: string,
+): Promise<void> {
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, id, true);
+    if (m.state !== "BLOCKED")
+      throw new MissionRefusal(
+        "Only a blocked mission can be closed as a partial completion.",
+      );
+    for (const t of await tasksOf(db, id)) {
+      if (["completed", "skipped", "cancelled"].includes(t.state)) continue;
+      if (t.approval_id && t.state === "awaiting_approval")
+        await db.query(
+          "UPDATE atlas.approvals SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'",
+          [t.approval_id],
+        );
+      if (canMoveTask(t.state, "cancelled"))
+        await moveTask(
+          db,
+          m,
+          t,
+          "cancelled",
+          owner,
+          { lease_until: null },
+          "Closed as partial",
+        );
+    }
+    await db.query("UPDATE atlas.missions SET partial = true WHERE id = $1", [
+      id,
+    ]);
+    m.partial = true;
+    await moveMission(
+      db,
+      m,
+      "REVIEW",
+      "owner.closed_partial",
+      owner,
+      "Closed as a partial completion",
+    );
+  });
+}
+
+/** Reconcile every open mission: approvals, expired leases, the emergency stop. Never creates work. */
+export async function tickAll(
+  d: Deps,
+  actor: string,
+): Promise<{ checked: number }> {
+  const open = await d.db.query<{ id: string }>(
+    "SELECT id FROM atlas.missions WHERE state IN ('AWAITING_APPROVAL', 'RUNNING', 'BLOCKED') ORDER BY updated_at LIMIT 20",
+  );
+  for (const m of open) await advance(d, m.id);
+  void actor;
+  return { checked: open.length };
+}
+
+// ---- Views -------------------------------------------------------------------------------------
+
+export async function missionView(
+  db: Db,
+  id: string,
+  names: Map<string, string> = new Map(),
+): Promise<MissionView> {
+  const m = await missionRow(db, id);
+  const tasks = await tasksOf(db, id);
+  const deliverables = await db.query<{
+    task_id: string;
+    deliverable_key: string;
+  }>(
+    "SELECT DISTINCT task_id, deliverable_key FROM atlas.mission_deliverables WHERE mission_id = $1",
+    [id],
+  );
+  const views: MissionTaskView[] = tasks.map((t) => ({
+    id: t.id,
+    key: t.plan_key,
+    title: t.title,
+    kind: t.kind,
+    department: t.department,
+    work: t.work,
+    agentId: t.agent_id,
+    agentName:
+      t.agent_id === "owner"
+        ? EXECUTIVE_OWNER
+        : (names.get(t.agent_id) ?? t.agent_id),
+    state: t.state,
+    dependsOn: json<string[]>(t.depends_on, []),
+    reviews: t.reviews,
+    runIf: json<RunCondition | null>(t.run_if, null),
+    outcome: t.outcome,
+    attempts: t.attempts,
+    revisions: t.revisions,
+    maxCostUsd: t.max_cost_usd,
+    costUsd: t.cost_usd,
+    approvalId: t.approval_id,
+    externalExecutionId: t.external_execution_id,
+    blockedReason: t.blocked_reason,
+    error: t.error,
+    findings: json<string[]>(t.findings, []),
+    deliverables: deliverables
+      .filter((x) => x.task_id === t.id)
+      .map((x) => x.deliverable_key),
+    startedAt: ts(t.started_at),
+    finishedAt: ts(t.finished_at),
+  }));
+  return {
+    id: m.id,
+    code: m.code,
+    title: m.title,
+    objective: m.objective,
+    desiredOutcome: m.desired_outcome,
+    sponsor: m.sponsor,
+    coordinator: m.coordinator,
+    state: m.state,
+    stateReason: m.state_reason,
+    priority: m.priority,
+    autonomy: m.autonomy,
+    mode: m.mode,
+    budgetUsd: m.budget_usd,
+    spentUsd: m.spent_usd,
+    deadline: ts(m.deadline),
+    constraints: json<string[]>(m.constraints, []),
+    partial: m.partial,
+    plan: json<MissionPlan | null>(m.plan, null),
+    planProblems: json<string[]>(m.plan_problems, []),
+    approvalId: m.approval_id,
+    tasks: views,
+    progress: {
+      done: views.filter(
+        (t) => t.state === "completed" || t.state === "skipped",
+      ).length,
+      total: views.length,
+      blocked: views.filter(
+        (t) => t.state === "blocked" || t.state === "failed",
+      ).length,
+      awaitingApproval:
+        views.filter((t) => t.state === "awaiting_approval").length +
+        (m.state === "AWAITING_APPROVAL" ? 1 : 0),
+    },
+    createdAt: ts(m.created_at)!,
+    updatedAt: ts(m.updated_at)!,
+    completedAt: ts(m.completed_at),
+  };
+}
+
+export async function missionEvents(
+  db: Db,
+  id: string,
+  limit = 200,
+): Promise<MissionEventView[]> {
+  const rows = await db.query<{
+    id: string;
+    mission_id: string;
+    task_id: string | null;
+    kind: string;
+    from_state: string | null;
+    to_state: string | null;
+    actor: string;
+    detail: string | null;
+    created_at: unknown;
+  }>(
+    "SELECT id, mission_id, task_id, kind, from_state, to_state, actor, detail, created_at FROM atlas.mission_events WHERE mission_id = $1 ORDER BY id DESC LIMIT $2",
+    [id, limit],
+  );
+  return rows.map((e) => ({
+    id: Number(e.id),
+    missionId: e.mission_id,
+    taskId: e.task_id,
+    kind: e.kind,
+    fromState: e.from_state,
+    toState: e.to_state,
+    actor: e.actor,
+    detail: e.detail,
+    at: ts(e.created_at)!,
+  }));
+}
+
+export async function missionHandoffs(
+  db: Db,
+  id: string,
+): Promise<HandoffView[]> {
+  const rows = await db.query<{
+    id: string;
+    mission_id: string;
+    from_task_id: string | null;
+    to_task_id: string | null;
+    source_department: DepartmentId;
+    target_department: DepartmentId;
+    source_agent: string;
+    target_agent: string;
+    message_type: string;
+    status: string;
+    deliverable_ids: unknown;
+    created_at: unknown;
+  }>(
+    "SELECT id, mission_id, from_task_id, to_task_id, source_department, target_department, source_agent, target_agent, message_type, status, deliverable_ids, created_at FROM atlas.department_handoffs WHERE mission_id = $1 ORDER BY created_at, message_id",
+    [id],
+  );
+  return rows.map((h) => ({
+    id: h.id,
+    missionId: h.mission_id,
+    fromTask: h.from_task_id,
+    toTask: h.to_task_id,
+    sourceDepartment: h.source_department,
+    targetDepartment: h.target_department,
+    sourceAgent: h.source_agent,
+    targetAgent: h.target_agent,
+    messageType: h.message_type,
+    status: h.status,
+    deliverableIds: json<string[]>(h.deliverable_ids, []),
+    at: ts(h.created_at)!,
+  }));
+}
+
+export async function overview(
+  d: Deps,
+  names: Map<string, string> = new Map(),
+): Promise<{ missions: MissionView[] }> {
+  const ids = await d.db.query<{ id: string }>(
+    "SELECT id FROM atlas.missions ORDER BY created_at DESC LIMIT 20",
+  );
+  const missions: MissionView[] = [];
+  for (const { id } of ids) missions.push(await missionView(d.db, id, names));
+  return { missions };
+}
