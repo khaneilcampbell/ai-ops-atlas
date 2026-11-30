@@ -6,7 +6,7 @@ project:
   id: ai-ops-atlas
   name: Atlas Command Center
   organization: Atlas
-  former_names: [Atlas HQ]
+  former_names: [Atlas HQ, Atlas Library, Atlas Galleria]
   summary: This app. A desktop command center for agents, projects and repositories. Read-only, except one approval-required action that is off by default.
   status: active
   repository: khaneilcampbell/ai-ops-atlas

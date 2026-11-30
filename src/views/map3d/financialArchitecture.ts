@@ -19,6 +19,8 @@ function designDimensions(id:string){
  * A building's footprint on the map: the designed plan narrowed by CITY_SCALE.financial.footprint. `w`/`d` add the
  * plinth (a fixed margin, so the walk round the building stays the same width). Interiors use only the width:depth ratio.
  */
+/** A Financial District office storey: about 3 m next to the agent figure (1.75 m = 0.365). */
+export const FIN_STOREY=.627;
 export function financialDimensions(id:string){
  const k=CITY_SCALE.financial.footprint,{width:dw,depth:dd,projection:dp,margin,top}=designDimensions(id);
  const width=dw*k,depth=dd*k,projection=dp*k;
@@ -65,7 +67,8 @@ function designedArchitecture(id:string,height:number,palette:TowerPalette):Arch
   }
   balconies.push({y,innerW:iw,innerD:idd,outerW:ow,outerD:od,garden});
  };
- const levels=Math.max(1,Math.floor((height-2.3)/.42)),step=(height-2.3)/levels;
+ // Nov 29: storeys of about 3 m against the agent figure (0.627, was 0.42, 2 m); the tower keeps its height.
+ const levels=Math.max(1,Math.floor((height-2.3)/FIN_STOREY)),step=(height-2.3)/levels;
  const terraceLevels=[.54,.78].map(r=>Math.ceil((height*r-1.15)/step)),terraceY=terraceLevels.map(level=>1.15+level*step);
  if(brand.architecture==='curtain'){
   // Floor-to-ceiling curtain wall: one clear glass volume per floor shows the lit office inside.

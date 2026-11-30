@@ -6,6 +6,7 @@ import {TERRACE_H} from './scene';
 import {MALL,MALL_KEY,along,mallFins,mallFloor,type MallPlan} from './mallPlan';
 import {inset,ribbon} from './mallShapes';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 function signage(){
  const c=document.createElement('canvas');c.width=1024;c.height=160;const ctx=c.getContext('2d')!;
@@ -19,14 +20,16 @@ function signage(){
  * Atlas Marketplace. Static, no lights of its own: a handful of merged meshes plus instanced fins
  * and planters. Night only raises the glass glow, the same way the other buildings light up.
  */
-export function Mall({plan:a,g,m,pick,night=false}:{plan?:MallPlan;night?:boolean;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:Pick}){
+export function Mall({plan:a,g,m,pick,night=false,building=true}:{plan?:MallPlan;night?:boolean;
+ /** Nov 29: false while Inside shows the mall's own cutaway; the plaza, fountain and planting stay. */
+ building?:boolean;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:Pick}){
  const mats=useMemo(()=>({
-  slab:new THREE.MeshStandardMaterial({color:'#f7f7f0',roughness:.7}),
-  roof:new THREE.MeshStandardMaterial({color:'#4f7a52',roughness:.95}),
-  glass:new THREE.MeshStandardMaterial({color:'#7fa3a0',roughness:.25,metalness:.25,emissive:'#f0c27a',emissiveIntensity:.05}),
-  edge:new THREE.MeshStandardMaterial({color:'#f6e7c4',emissive:'#ffd98f',emissiveIntensity:0}),
+  slab:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.7}),
+  roof:new THREE.MeshStandardMaterial({color:A.planter,roughness:.95}),
+  glass:new THREE.MeshStandardMaterial({color:A.glass,roughness:.25,metalness:.25,emissive:'#f0c27a',emissiveIntensity:.05}),
+  edge:new THREE.MeshStandardMaterial({color:A.stone,emissive:'#ffd98f',emissiveIntensity:0}),
   canopy:new THREE.MeshStandardMaterial({color:'#dce2d5',transparent:true,opacity:.72,roughness:.3,emissive:'#d0ad69',emissiveIntensity:0,side:THREE.DoubleSide,depthWrite:false}),
-  stem:new THREE.MeshStandardMaterial({color:'#edf0e7',roughness:.5,side:THREE.DoubleSide}),
+  stem:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.5,side:THREE.DoubleSide}),
   water:new THREE.MeshStandardMaterial({color:'#5aaac0',roughness:.15,emissive:'#3d7f99',emissiveIntensity:0}),
  }),[]);
  useEffect(()=>{
@@ -81,16 +84,16 @@ export function Mall({plan:a,g,m,pick,night=false}:{plan?:MallPlan;night?:boolea
  const keys=(n:number)=>({...pick,keys:Array.from({length:n},()=>MALL_KEY)});
  const click={onClick:(e:import('@react-three/fiber').ThreeEvent<MouseEvent>)=>{e.stopPropagation();pick.click(MALL_KEY,e);},onPointerOver:(e:import('@react-three/fiber').ThreeEvent<PointerEvent>)=>{e.stopPropagation();pick.over(MALL_KEY,e);},onPointerOut:()=>pick.out()};
  return <group name="atlas-marketplace">
-  <mesh geometry={geo.slabs} material={mats.slab} castShadow receiveShadow {...click}/>
-  <mesh geometry={geo.glass} material={mats.glass} receiveShadow {...click}/>
-  <mesh geometry={geo.edges} material={mats.edge}/>
-  <mesh geometry={geo.roof} material={mats.roof} receiveShadow/>
+  {building&&<mesh geometry={geo.slabs} material={mats.slab} castShadow receiveShadow {...click}/>}
+  {building&&<mesh geometry={geo.glass} material={mats.glass} receiveShadow {...click}/>}
+  {building&&<mesh geometry={geo.edges} material={mats.edge}/>}
+  {building&&<mesh geometry={geo.roof} material={mats.roof} receiveShadow/>}
   <mesh geometry={geo.stem} material={mats.stem} castShadow/>
   <mesh geometry={geo.disc} material={mats.canopy}/>
   <mesh position={[a.fountain.x,TERRACE_H+.05,a.fountain.z]} material={mats.slab} castShadow><cylinderGeometry args={[a.fountain.r,a.fountain.r*1.05,.1,28]}/></mesh>
   <mesh position={[a.fountain.x,TERRACE_H+.105,a.fountain.z]} material={mats.water}><cylinderGeometry args={[a.fountain.r*.86,a.fountain.r*.86,.01,28]}/></mesh>
   <mesh position={[a.cx,TERRACE_H+.21,a.z+a.d-1.71]} geometry={sign.geometry} material={sign.material}/>
-  <Instanced items={parts.fins} geometry={g.box} material={m.plain} pick={keys(parts.fins.length)}/>
+  {building&&<Instanced items={parts.fins} geometry={g.box} material={m.plain} pick={keys(parts.fins.length)}/>}
   <Instanced items={parts.plants} geometry={g.ball} material={m.plain} shadow={false}/>
   <Instanced items={parts.solid} geometry={g.box} material={m.plain}/>
  </group>;

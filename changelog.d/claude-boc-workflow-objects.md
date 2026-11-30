@@ -1,0 +1,1 @@
+- 2026-11-29 · In Business Operations Center you can select the Shop Order Manager's desk, the executive boardroom table and the operations wallboard to see their n8n workflows, last verified runs and what each would do; a workflow can be run only when it is on Atlas's start list, published in n8n and the secure start path is set up, and every run asks first (#547)

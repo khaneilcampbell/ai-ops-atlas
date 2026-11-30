@@ -1,4 +1,5 @@
 import {financialDimensions} from './financialArchitecture';
+import {FINANCIAL} from './financialPlan';
 import {it,expect} from 'vitest';
 import {catalog} from '../../catalog';
 import {layoutMap,type GroupBy} from '../mapLayout';
@@ -9,7 +10,7 @@ for(const group of ['none','district','status','tag'] as GroupBy[])it(`places an
  const s=buildScene(layoutMap(catalog,[],group)),a=s.dealership!,f=s.financial!;
  expect(a).toBeDefined();
  // Khaneil, 2026-10-31: BMW sits on the waterfront parcel right of the Financial District.
- expect(a.lot.x).toBeCloseTo(f.x+f.w);expect(a.lot.z).toBeCloseTo(f.z);expect(a.lot.d).toBeCloseTo(f.d);
+ expect(a.lot.x).toBeCloseTo(f.x+f.w);expect(a.lot.z).toBeCloseTo(f.z);expect(a.lot.d).toBeCloseTo(Math.max(f.d,FINANCIAL.promenadeZ+.45));
  expect(a.x).toBeGreaterThanOrEqual(a.lot.x);expect(a.x+a.w).toBeLessThanOrEqual(a.lot.x+a.lot.w);expect(a.z).toBeGreaterThanOrEqual(a.lot.z);expect(a.z+a.d).toBeLessThanOrEqual(a.lot.z+a.lot.d);
  for(const r of s.land)if(r!==a.lot)expect(a.lot.x<r.x+r.w-1e-6&&a.lot.x+a.lot.w>r.x+1e-6&&a.lot.z<r.z+r.d-1e-6&&a.lot.z+a.lot.d>r.z+1e-6,`lot overlaps ${JSON.stringify(r)}`).toBe(false);
  // The aisle continues the district street and the promenade continues its sidewalk.

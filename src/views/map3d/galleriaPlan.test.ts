@@ -31,7 +31,8 @@ describe('Atlas Galleria plan (reference metres)',()=>{
    expect(u.name).not.toMatch(/spar|starbucks|texas chicken|peace|street wear/i);
   }
   expect(GALLERIA_FLOORS.map(f=>f.label)).toEqual(['Basement','Ground','Floor 1','Floor 2']);
-  for(const f of [1,2,3])expect(GALLERIA_UNITS.some(u=>u.floor===f&&u.kind==='market')).toBe(true);
+  // Nov 29: the east lobe that held the supermarket is a Command Center room on every floor (operations floor, document inventory, administration).
+  for(const f of [1,2,3])expect(GALLERIA_UNITS.find(u=>u.id===`F${f}-market`)?.kind).toBe('office');
  });
 });
 
