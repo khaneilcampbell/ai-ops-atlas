@@ -66,7 +66,11 @@ export function cutawayArchitecture(floor: number, rooms: readonly string[]): Cu
   const doorGap = C.door.width + 0.1;
   // Car parks have no walls; the lobby stays open on the two sides that meet the entrance notch (the front door).
   const atNotch = (p: Pt) => Math.hypot(p[0] - GALLERIA_NOTCH[0], p[1] - GALLERIA_NOTCH[1]) < 1e-6;
-  for (const u of GALLERIA_UNITS.filter((x) => x.floor === floor && rooms.includes(x.id) && x.kind !== "parking")) {
+  // The entrance lobby (the unit at the entrance notch) is an open hall: the front door's walkway runs through it to the
+  // atrium, and it meets the balustrade, so it gets no walls or glass (the consistency audit found the gallery walk
+  // and the visitors passing through them).
+  const entrance = (u: GalleriaUnit) => u.kind === "lobby" && u.poly.some(atNotch);
+  for (const u of GALLERIA_UNITS.filter((x) => x.floor === floor && rooms.includes(x.id) && x.kind !== "parking" && !entrance(x))) {
     for (const e0 of roomEdges(u)) {
       if (u.kind === "lobby" && (atNotch(e0.a) || atNotch(e0.b))) continue;
       // The basement has no atrium: its rooms are walled all round (and save the glass's draws there).

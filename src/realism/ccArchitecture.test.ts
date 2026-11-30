@@ -51,7 +51,8 @@ describe("Command Center rooms in the Strategy Center's architecture (cutaway, B
 
   it("puts a bronze door in every front long enough for one, in the middle of it", () => {
     const all = floors.flatMap((f) => cutawayArchitecture(f, REAL_ROOM_UNITS).pieces.find((p) => p.name === "door_low")!.items);
-    expect(all.length).toBe(above.length);
+    // The entrance lobby is an open hall (no walls, glass or door); every other room above the basement has its door.
+    expect(all.length).toBe(above.filter((u) => u.id !== "F1-lobby").length);
   });
 
   it("draws in the cutaway's frame: floor metres are toIn without its scale", () => {

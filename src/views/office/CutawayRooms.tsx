@@ -47,10 +47,12 @@ export function floorFurniture(layouts: readonly RoomLayout[]): { dir: AssetDir;
   return [...by.values()];
 }
 
-function FloorFurniture({ layouts, y, lib, shadow }: { layouts: readonly RoomLayout[]; y: number; lib: ReturnType<typeof buildMaterialLibrary>; shadow: boolean }) {
+function FloorFurniture({ layouts, y, lib, shadow, lift }: { layouts: readonly RoomLayout[]; y: number; lib: ReturnType<typeof buildMaterialLibrary>; shadow: boolean; lift: number }) {
   const groups = useMemo(() => floorFurniture(layouts), [layouts]);
   return (
-    <group position={[0, y, 0]} scale={K} name="cutaway-furniture">
+    // On the stone room floor, which stands RUG_Y proud of the plate (the audit found the furniture's feet 7 cm under it);
+    // the basement keeps its concrete, so nothing is lifted there.
+    <group position={[0, y + lift, 0]} scale={K} name="cutaway-furniture">
       {groups.map((g) => <RealismAsset key={`${g.dir}/${g.name}`} dir={g.dir} name={g.name} items={g.items} lib={lib} cast={shadow && !NO_SHADOW.has(g.name)} receive={g.name === "area_rug"} />)}
     </group>
   );
@@ -112,7 +114,7 @@ export default function CutawayRooms({ floor, y, spec, night, agents }: { floor:
   return (
     <Suspense fallback={null}>
       <FloorArchitecture floor={floor} y={y} lib={lib} shadow={shadow} />
-      <FloorFurniture layouts={layouts} y={y} lib={lib} shadow={shadow} />
+      <FloorFurniture layouts={layouts} y={y} lib={lib} shadow={shadow} lift={floor > 0 ? RUG_Y * K : 0} />
     </Suspense>
   );
 }

@@ -118,7 +118,7 @@ export function workstationsLayout(busy: (deskIndex: number) => boolean): RoomLa
   };
 }
 
-/** The cutaway's stone room floor stands 7 cm up, clear of the floor plate's own 4.8 cm top (CutawayRooms stoneFloor); rugs lie on it. */
+/** The cutaway's stone room floor stands 7 cm up, clear of the floor plate's own 4.8 cm top (CutawayRooms stoneFloor); the cutaway lifts the rooms' furniture and seated agents by the same amount, so everything stands on it. */
 export const RUG_Y = 0.07;
 const unitCentre = (id: string) => vertexAverage(GALLERIA_UNITS.find((u) => u.id === id)!.poly);
 const unitHalf = (id: string) => { const poly = GALLERIA_UNITS.find((u) => u.id === id)!.poly, xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]); return [(Math.max(...xs) - Math.min(...xs)) / 2, (Math.max(...ys) - Math.min(...ys)) / 2]; };
@@ -180,7 +180,7 @@ export function quietLayout(): RoomLayout {
   return {
     unit: QUIET_UNIT, centre, seats,
     pieces: [
-      { name: "area_rug", dir: "atlas-kit", detail: "all", items: [{ p: [0, RUG_Y, 0.55] }] },
+      { name: "area_rug", dir: "atlas-kit", detail: "all", items: [{ p: [0, 0, 0.55] }] },
       { name: "sofa", dir: "cc-furniture", detail: "all", items: [{ p: [0, 0, sofaZ], yaw: 0 }] },
       { name: "lounge_chair", dir: "cc-furniture", detail: "all", items: seats.slice(S.seats).map((q) => ({ p: [q.at[0], 0, q.at[1]], yaw: q.yaw })) },
       { name: "coffee_table", dir: "cc-furniture", detail: "all", items: [{ p: [0, 0, 0.35] }] },
@@ -243,7 +243,7 @@ export function receptionLayout(unit = "F1-market"): RoomLayout {
     piece("lounge_chair", "cc-furniture", chairs),
     piece("coffee_table", "cc-furniture", at(groups.map(([x, z]) => [x, z - 0.25] as Pt))),
     // Rugs only under the seating (the Strategy Center look: stone floors, fabric where people sit).
-    piece("area_rug", "atlas-kit", groups.map(([x, z]) => ({ p: [x, RUG_Y, z + 0.1] }))),
+    piece("area_rug", "atlas-kit", groups.map(([x, z]) => ({ p: [x, 0, z + 0.1] }))),
   ], seatsOf([...sofas, ...chairs]));
 }
 /** Ground floor offices (directory, administration): workstations; the collaboration room gets a reading table. */
@@ -322,7 +322,7 @@ export function lobbyLayout(unit = "F1-lobby"): RoomLayout {
   const pieces: Piece[] = [piece("planter_tree", "strategy-center", at([trees[0], tree2].filter(Boolean) as Pt[]))];
   if (g) {
     const chairs: Item[] = [{ p: [g[0] - C.width / 2 - L.width / 2 - 0.05, 0, g[1]], yaw: -Math.PI / 2 }, { p: [g[0] + C.width / 2 + L.width / 2 + 0.05, 0, g[1]], yaw: Math.PI / 2 }];
-    pieces.push(piece("coffee_table", "cc-furniture", at([g])), piece("lounge_chair", "cc-furniture", chairs), piece("area_rug", "atlas-kit", [{ p: [g[0], RUG_Y, g[1]] }]));
+    pieces.push(piece("coffee_table", "cc-furniture", at([g])), piece("lounge_chair", "cc-furniture", chairs), piece("area_rug", "atlas-kit", [{ p: [g[0], 0, g[1]] }]));
     return layout(unit, pieces, seatsOf(chairs));
   }
   return layout(unit, pieces);

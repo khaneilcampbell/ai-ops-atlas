@@ -17,10 +17,12 @@ import PEOPLE from '../../../assets/cc-people/plan.json';
  * They walk (npcWalk.ts): the models' two baked stride poses play on each figure's own phase through the instanced
  * mesh's morph texture, so walking adds no draw.
  */
-/** Interior units per metre: the cutaway's own scale, a fifth larger so a person still reads from the floor camera. */
-export const NPC_SCALE=GALLERIA_IN.k*1.2;
-/** Seated agents are at true scale, so they sit on the chairs, which are. */
-export const SEATED_SCALE=GALLERIA_IN.k;
+/**
+ * Interior units per metre for people: the cutaway's own scale, the same as the furniture, the doors (2.14 m cut) and the
+ * seated agents (the Nov 30 audit found walkers drawn a fifth larger, taller than the doors).
+ */
+export const NPC_SCALE=GALLERIA_IN.k;
+export const SEATED_SCALE=NPC_SCALE;
 /** Which base people walk each floor: one in the basement (it has the least draw budget), three elsewhere, all six seen. */
 export const NPC_BASES:Record<number,readonly number[]>={0:[0],1:[0,1,2],2:[3,4,5],3:[4,2,0]};
 /** The base person (index into PEOPLE_ASSETS) a figure uses. */

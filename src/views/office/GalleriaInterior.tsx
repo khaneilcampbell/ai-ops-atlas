@@ -9,7 +9,8 @@ import {type LightMode} from '../map3d/living';
 import {night as cityNight} from '../map3d/materials';
 import type {Pt} from '../map3d/roads';
 import {slabGeometry,wallGeometry} from '../map3d/Galleria';
-import {GLASS_PANE_M,GALLERIA_DOOR,GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
+import {GLASS_PANE_M,GALLERIA_DOOR,GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,insidePoly,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
+import {roomEdges} from '../../realism/ccArchitecture';
 import CityOutside from './CityOutside';
 import AgencyCrowd from './AgencyCrowd';
 import NpcCrowd,{SeatedAgents,type SeatedFigure} from './NpcCrowd';
@@ -38,7 +39,7 @@ import type {CcMaterials} from '../../realism/ccMaterials';
 import {FACADE} from '../map3d/commandCenterFacade';
 import {CC_DESK_ROOMS,roomTag,seatCommandCenterAgents} from './commandCenterInteriorPlan';
 import CutawayRooms,{roomToInterior} from './CutawayRooms';
-import {REAL_ROOM_UNITS,missionLayout,workstationsLayout} from '../../realism/roomLayouts';
+import {REAL_ROOM_UNITS,RUG_Y,missionLayout,workstationsLayout} from '../../realism/roomLayouts';
 import {REAL_ROOM_FLOOR} from './galleriaFitout';
 /** The name shown inside; GALLERIA_NAME stays the map key. */
 const shown=()=>buildingDisplayName(GALLERIA_KEY,GALLERIA_NAME);
@@ -115,9 +116,13 @@ export function npcLabel(id:string){
  return 'Walking the gallery';
 }
 /** The atrium line pushed `k` plan metres outward: the gallery walk between the balustrade and the shopfronts. */
-function gallery(k:number):Pt[]{
+function gallery(k:number,floor?:number):Pt[]{
  const l=GALLERIA_ATRIUM_LINE,[cx,cy]=centroid(l);
- return l.map(([x,y])=>{const d=Math.hypot(x-cx,y-cy)||1;return toIn([x+(x-cx)/d*k,y+(y-cy)/d*k]);});
+ // Room fronts are glass now (Nov 30): on a floor, each point of the walk is pulled in toward the balustrade until it
+ // is 0.6 m clear of every room, so strollers keep to the gallery instead of walking through Mission Control's glass.
+ const rooms=floor===undefined?[]:GALLERIA_UNITS.filter(u=>u.floor===floor&&u.kind!=='parking').map(u=>u.poly);
+ const clear=(p:Pt)=>rooms.every(r=>!insidePoly(r,p)&&r.every((a,i)=>{const b=r[(i+1)%r.length],dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t)>.6;}));
+ return l.map(([x,y])=>{const d=Math.hypot(x-cx,y-cy)||1;let kk=k;while(kk>.9&&!clear([x+(x-cx)/d*kk,y+(y-cy)/d*kk]))kk-=.1;return toIn([x+(x-cx)/d*kk,y+(y-cy)/d*kk]);});
 }
 /**
  * Shoppers, staff and drivers on one floor (Khaneil, 2026-11-08), as AgencyCrowd paths at the floor's
@@ -136,7 +141,8 @@ export function galleriaCrowd(floor:number,y:number,realRooms:readonly string[]=
    out.push(person(`st${i}`,[[x,y,z+1],[st.foot[0]-.6,y,st.foot[2]],st.foot,top,[top[0]+1.2,top[1],top[2]],top,st.foot,[st.foot[0]-.6,y,st.foot[2]]],[3,0,0,0,6,0,0,0],.9,i*11,i+5));});
   return out;
  }
- const walk=gallery(floor===1?2.5:3.5),ring:[number,number,number][]=walk.filter((_,i)=>i%2===0).map(([x,z])=>[x,y,z]);
+ // With realistic rooms the walk keeps every point (a coarser loop would cut the corners of rooms by the gallery).
+ const walk=gallery(floor===1?2.5:3.5,realRooms.length?floor:undefined),ring:[number,number,number][]=walk.filter((_,i)=>realRooms.length>0||i%2===0).map(([x,z])=>[x,y,z]);
  for(let i=0;i<6;i++)out.push(person(`s${i}`,ring,ring.map((_,k)=>k===i%ring.length?2.5:0),.9+.1*(i%3),i*6.5,i));
  // Riders leave the floor: up one escalator, a turn on the floor above, and back down the other (from Floor 2, the reverse).
  const pairs=[...galleriaRuns(floor).map(r=>({r,below:false})),...(floor>1?galleriaRuns(floor-1):[]).map(r=>({r,below:true}))];
@@ -149,7 +155,11 @@ export function galleriaCrowd(floor:number,y:number,realRooms:readonly string[]=
  }
  // On the ground floor some shoppers walk out through the main entrance and back in later.
  if(floor===1){const door=toIn(GALLERIA_DOOR.at),outside=toIn([12,25.6]);
-  for(let i=0;i<3;i++){const start=ring[(i*4)%ring.length];out.push(person(`x${i}`,[start,[door[0],y,door[1]],[outside[0]+i*.6,y,outside[1]+(i-1)*.8],[door[0],y,door[1]]],[2,0,9,0],1.1,i*7,i+15));}}
+  // With the lobby walled in (realistic rooms), they go through its glass front's door, in the middle of that edge.
+  const lobby=GALLERIA_UNITS.find(u=>u.id==='F1-lobby');const front=lobby&&realRooms.includes(lobby.id)?roomEdges(lobby).find(e=>e.kind==='front'):undefined;
+  const via:P3[]=front?(()=>{const a=toIn(front.a),b=toIn(front.b),mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;const [cx,cz]=COLUMN_IN;if(nx*(cx-mx)+nz*(cz-mz)<0){nx=-nx;nz=-nz;}const o=.45;return [[mx+nx*o,y,mz+nz*o],[mx-nx*o,y,mz-nz*o]];})():[];
+  for(let i=0;i<3;i++){const start=ring[(i*4)%ring.length],there:P3[]=[start,...via,[door[0],y,door[1]]],back=[...there].reverse().slice(1,-1);
+   out.push(person(`x${i}`,[...there,[outside[0]+i*.6,y,outside[1]+(i-1)*.8],...back],[2,...via.map(()=>0),0,9,...back.map(()=>0)],1.1,i*7,i+15));}}
  // A room drawn from its real layout has its own seats (and agents at its desks), so no extra figure stands in its furniture.
  units.filter(u=>u.kind!=='service'&&!realRooms.includes(u.id)).forEach((u,i)=>{
   const [x,z]=centroid(u.poly.map(toIn));
@@ -204,7 +214,8 @@ function Fins({floors,stacked,skin,cc}:{floors:number[];stacked:boolean;skin:Com
 function FloorCrowd({floor,animate,realRooms=NO_ROOMS,real=false}:{floor:number;animate:boolean;realRooms?:readonly string[];real?:boolean}){
  const people=useMemo(()=>galleriaCrowd(floor,BASE[floor],realRooms),[floor,realRooms]);
  // With Command Center realism the NPCs are the Blender-processed base people (assets/cc-people); else the simple figures.
- return real?<Suspense fallback={<AgencyCrowd people={people} animate={animate}/>}><NpcCrowd people={people} floor={floor} animate={animate}/></Suspense>:<AgencyCrowd people={people} animate={animate}/>;
+ // No capsule stand-ins while the models load (audit): the people appear when they're ready.
+ return real?<Suspense fallback={null}><NpcCrowd people={people} floor={floor} animate={animate}/></Suspense>:<AgencyCrowd people={people} animate={animate}/>;
 }
 
 function GalleriaCamera({mode}:{mode:number}){
@@ -275,7 +286,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
     {realism&&<CutawayRooms floor={f} y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents}/>}
     <FloorCrowd floor={f} animate={!reduced} realRooms={realism?REAL_ROOM_UNITS:undefined} real={realism}/>
     <Runs floor={f} real={realism}/>
-    {realism?<Suspense fallback={null}><SeatedAgents floor={f} animate={!reduced} seats={seated.filter(s=>s.floor===f).map((s):SeatedFigure=>{const [x,z]=seatOf(s);return {id:s.agent.id,x,y:BASE[f],z,yaw:yawOf(s),color:SHIRTS[s.i%SHIRTS.length],name:s.agent.name,detail:`Agent · ${s.room}`};})} onPick={q=>{setPicked(null);setAgentNote(`${q.name} · ${seated.find(s=>s.agent.id===q.id)?.room}, ${GALLERIA_FLOORS[f].label}`);}}/></Suspense>
+    {realism?<Suspense fallback={null}><SeatedAgents floor={f} animate={!reduced} seats={seated.filter(s=>s.floor===f).map((s):SeatedFigure=>{const [x,z]=seatOf(s);return {id:s.agent.id,x,y:BASE[f]+(f>0?RUG_Y*GALLERIA_IN.k:0),z,yaw:yawOf(s),color:SHIRTS[s.i%SHIRTS.length],name:s.agent.name,detail:`Agent · ${s.room}`};})} onPick={q=>{setPicked(null);setAgentNote(`${q.name} · ${seated.find(s=>s.agent.id===q.id)?.room}, ${GALLERIA_FLOORS[f].label}`);}}/></Suspense>
     :seated.filter(s=>s.floor===f).map(s=>{const [x,z]=seatOf(s);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
     {mode===ALL&&<Html position={[-18,BASE[f]+.3,0]} center><span className="skyline-room-label building-floor-label">{GALLERIA_FLOORS[f].label}</span></Html>}
    </group>)}

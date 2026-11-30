@@ -373,3 +373,27 @@ The prompt and audit are in [command-center-strategy-look.md](command-center-str
 **Not done yet**: the map's quick Inside view (`centerCutawayPlan.ts`) still draws boxes, since it is part of every map
 frame's draw budget; Mission Control's room still builds its own walls in its Blender script (same walnut and
 graphite, not yet the kit modules); WCs have no sanitary detail beyond the WC, cistern and basins.
+
+## Milestone 7: NPCs, walking, seated agents and the consistency audit (Nov 30)
+
+- **NPCs** (`assets/cc-people`, `NpcCrowd.tsx`): six generic base people (Higgsfield photo + mesh, 6.9 credits in all),
+  decimated and colour-baked by `build_cc_people.py`, which also rigs them with a scripted rig and bakes three poses
+  (`stride_l`, `stride_r`, `sit`) as morph targets. Every roaming person is labelled NPC with its activity.
+- **Walking** (`npcWalk.ts`): stride phase by distance covered (no foot sliding), eased and rate-capped turns, per-NPC
+  pace, settling to standing at stops, spacing between people, escalator riders standing. Instanced morph targets: one
+  draw per base person.
+- **Seated agents**: the desk agents are the same people in the sit pose on their chairs, in their own colours and names.
+- **Audit** ([command-center-consistency-audit.md](command-center-consistency-audit.md), `consistencyAudit.test.ts`):
+
+  | Finding | Fix |
+  |---|---|
+  | Gallery strollers and lobby visitors walked through the new glass fronts and walls (68 crossings) | The gallery walk keeps 0.6 m clear of rooms at full resolution; visitors use the lobby's door; the entrance lobby is an open hall again. 0 crossings, tested |
+  | Walkers drawn 1.2x, taller than the doors and the seated agents | One scale for people and furniture (the cutaway's) |
+  | Room furniture's feet 7 cm inside the raised stone floor | Furniture and seated agents stand on it; the basement stays on its concrete |
+  | Near-miss colours: stair rail, stringer, atrium rail and shoe, cutaway walls and columns, facade flutes | All from `designSystem.ts` |
+  | Capsule figures flashed while the people loaded | No stand-in |
+
+  **Left, with reasons**: the map's quick Inside view keeps its small box figures and furniture (it renders in every map
+  frame, so it needs its own low-detail design); Mission Control's room still builds its own walls in its Blender script
+  (same materials); the Strategy Center's 14 by 10 m room still overhangs its slightly skewed unit by up to a metre; the
+  cutaway's lighting is the map's own (one sun), not the rooms' 3000 K key and cool fill.

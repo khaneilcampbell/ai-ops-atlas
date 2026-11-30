@@ -2,6 +2,7 @@ import type {Pt} from '../map3d/roads';
 import {ATLAS_STYLE as A} from '../map3d/atlasStyle';
 import {GALLERIA,GALLERIA_BASEMENT,GALLERIA_DOOR,GALLERIA_NOTCH,GALLERIA_UNITS,insidePoly,slabOutline,type GalleriaKind,type GalleriaUnit} from '../map3d/galleriaPlan';
 import {CC_DESK_ROOMS,ccDesks} from './commandCenterInteriorPlan';
+import {CC_STYLE} from '../../realism/designSystem';
 
 /**
  * The Galleria's fit-out (moved from GalleriaInterior.tsx on Nov 29 so the map's Inside cutaway draws the very same
@@ -31,7 +32,8 @@ export const seg=(a:Pt,b:Pt,y:number,h:number,t:number,c:string):B=>({p:[(a[0]+b
  * cabinets, and parked cars between the basement columns.
  */
 /** Colours of the rooms drawn from their realistic layout (realism/roomLayouts.ts): walnut walls (now the Blender kit's partition_low, kept for the map), bronze, graphite columns, stone floor. */
-export const REAL_ROOM_WALL='#5b3e2b',REAL_ROOM_COLUMN='#2f3231',REAL_ROOM_FRONT='#8a6a44',REAL_ROOM_FLOOR='#4a4f53';
+// From the design system (designSystem.ts), so the cutaway's walnut, graphite and brass are the building's own (Nov 30 audit).
+export const REAL_ROOM_WALL=CC_STYLE.walnut,REAL_ROOM_COLUMN=CC_STYLE.graphite,REAL_ROOM_FRONT=CC_STYLE.brass,REAL_ROOM_FLOOR=CC_STYLE.graphiteLight;
 export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly string[]=[]):B[]{
  const real=realRooms.includes(u.id);
  const poly=u.poly.map(toIn),out:B[]=[];
@@ -85,7 +87,8 @@ export function parkingBays(u:GalleriaUnit):{lines:Pt[];cars:Pt[]}{
 
 /** Basement finishes with Command Center realism: sealed concrete, as the reference's car parks. */
 /** The atrium balustrade's walnut handrail and bronze shoe with realism, as the Strategy Center's walnut and bronze. */
-export const ATRIUM_HANDRAIL='#6b4a32',ATRIUM_SHOE='#8a6a44';
+// Walnut handrail and a brass shoe, the design system's (Nov 30 audit: they were near-misses of walnut and brass).
+export const ATRIUM_HANDRAIL=CC_STYLE.walnut,ATRIUM_SHOE=CC_STYLE.brass;
 export const BASEMENT_CONCRETE='#7b7d7a',BASEMENT_COLUMN='#a3a39c',BASEMENT_BAY='#6f726f',BASEMENT_SIGN='#1f3a2e',BASEMENT_LIGHT='#fff4dc',BASEMENT_STOP='#d9b44a',BASEMENT_EXIT='#3fae6a';
 /**
  * Command Center realism's basement (Nov 30): forest-green wayfinding bands with a brass edge on every column of the
@@ -123,7 +126,7 @@ export function galleriaRuns(floor:number):GalleriaRun[]{
  return [{from:floor,kind:'up',foot:[x-dir*run/2,y,ez],top:[x+dir*run/2,y+rise,ez]},{from:floor,kind:'down',foot:[x-dir*run/2,y,dz],top:[x+dir*run/2,y+rise,dz]}];
 }
 /** The stair core in the Strategy Center's language with Command Center realism: limestone treads, walnut stringers, brass rails. */
-export const STAIR_REAL={tread:['#cdbfa6','#d8ccb4'],stringer:'#5b3e2b',rail:'#b08d57',core:'#cdbfa6'} as const;
+export const STAIR_REAL={tread:['#cdbfa6','#d8ccb4'],stringer:CC_STYLE.walnut,rail:CC_STYLE.brass,core:'#cdbfa6'} as const;   // treads and core: the kit's limestone
 /** A flight as boxes: treads climbing from foot to top, glass sides and warm handrails on escalators, solid stringers on the stair. */
 export function runBoxes(r:GalleriaRun,real=false):B[]{
  const out:B[]=[],n=r.kind==='stair'?16:12,[fx,fy,fz]=r.foot,[tx,ty,tz]=r.top,run=Math.hypot(tx-fx,tz-fz),yaw=-Math.atan2(tz-fz,tx-fx);
