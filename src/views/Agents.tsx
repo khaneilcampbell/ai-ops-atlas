@@ -17,6 +17,7 @@ import { Inspector } from "./agents/Inspector";
 import { Manage } from "./agents/Manage";
 import { CLASS_COLOR, ClassBadge, OperationalPill, RiskPill } from "./agents/parts";
 import { Portfolio } from "./agents/Portfolio";
+import { PortfolioReview } from "./agents/PortfolioReview";
 import { Team } from "./agents/Team";
 import { Roster, type RosterPrefs } from "./agents/Roster";
 import { RegistryRefresh } from "./agents/RegistryRefresh";
@@ -28,7 +29,7 @@ import { identityFor } from "../registry/identity";
 import { catalog as bundledCatalog } from "../catalog";
 import { agentStatuses, type IdentityStatus } from "../registry/agentStatus";
 
-type Sub = "board" | "live" | "flows" | "team" | "roster" | "directory" | "portfolio" | "goals" | "manage";
+type Sub = "board" | "live" | "flows" | "team" | "roster" | "directory" | "portfolio" | "review" | "goals" | "manage";
 const SUBS: { id: Sub; label: string }[] = [
   { id: "board", label: "Board" },
   { id: "live", label: "Live" },
@@ -37,6 +38,7 @@ const SUBS: { id: Sub; label: string }[] = [
   { id: "roster", label: "Roster" },
   { id: "directory", label: "Directory" },
   { id: "portfolio", label: "Portfolio" },
+  { id: "review", label: "Review" },
   { id: "goals", label: "Goals & performance" },
   { id: "manage", label: "Manage automations" },
 ];
@@ -69,9 +71,9 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
     // A saved filter from the former mixed directory must not hide the newly separated list.
     const types = kind === "agents" ? ["A", "F"] : ["B", "C", "D", "E"];
     // Manage moved from Agents to Automations (2026-11-18): the managed GitHub workflows are automations.
-    // The Board (2026-11-24) is Automations only, and where Automations opens. Team and Roster (2026-11-24) are Agents views only.
+    // The Board (2026-11-24) is Automations only, and where Automations opens. Team, Roster and Review (2026-11-24) are Agents views only.
     const AUTO_ONLY = ["manage", "board", "live", "flows"];
-    const AGENT_ONLY = ["team", "roster"];
+    const AGENT_ONLY = ["team", "roster", "review"];
     const sub = kind === "agents" ? (AUTO_ONLY.includes(saved.sub) ? "directory" : saved.sub) : saved.board ? (AGENT_ONLY.includes(saved.sub) ? "directory" : saved.sub) : "board";
     return { ...saved, sub, board: kind === "automations" || saved.board, classification: types.includes(saved.classification) ? saved.classification : "" };
   });
@@ -141,7 +143,7 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
           {kind === "agents" && <RegistryRefresh />}
         </div>
         <div className="seg" role="tablist" aria-label="Registry views">
-          {SUBS.filter((s) => (!["manage", "board", "live", "flows"].includes(s.id) || kind === "automations") && (!["team", "roster"].includes(s.id) || kind === "agents")).map((s) => (
+          {SUBS.filter((s) => (!["manage", "board", "live", "flows"].includes(s.id) || kind === "automations") && (!["team", "roster", "review"].includes(s.id) || kind === "agents")).map((s) => (
             <button key={s.id} role="tab" aria-selected={prefs.sub === s.id} className={prefs.sub === s.id ? "on" : ""} onClick={() => set({ sub: s.id })}>
               {s.label}
             </button>
@@ -170,6 +172,7 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
         />
       )}
       {prefs.sub === "portfolio" && <Portfolio entries={entries} summary={summary} open={open} />}
+      {prefs.sub === "review" && kind === "agents" && <PortfolioReview catalog={allCatalog} entries={allEntries} open={open} />}
       {prefs.sub === "goals" && <Goals entries={rows} open={open} />}
       {prefs.sub === "manage" && kind === "automations" && <Manage open={open} />}
 
