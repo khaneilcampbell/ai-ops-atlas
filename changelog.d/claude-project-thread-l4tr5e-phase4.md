@@ -1,1 +1,1 @@
-- 2026-11-30 · The Intelligence Core can search organization memory, this device's knowledge and the Output Library in one place, shows how far to trust each result, and lets you keep an approved output as knowledge (#PR)
+- 2026-11-30 · The Intelligence Core can search organization memory, this device's knowledge and the Output Library in one place, shows how far to trust each result, and lets you keep an approved output as knowledge (#582)

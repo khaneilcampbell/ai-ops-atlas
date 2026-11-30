@@ -29,7 +29,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 1. Intelligence Core | Built, in review | #572 | none |
 | 2. Executive Intelligence | Built, in review | #578 (stacked on #572) | 1; Executive control plane (#508, merged); missions (#552-#560) |
 | 3. Intelligent agent dispatch | Built, in review | #581 (stacked on #578) | 1, 2; Task Center routing; capability grants |
-| 4. Organizational memory and knowledge | Built, in review | Draft, stacked on #581 | Migration 0003 (applied); Output Library |
+| 4. Organizational memory and knowledge | Built, in review | #582 (stacked on #581) | Migration 0003 (applied); Output Library |
 | 5. Smart building interactions | Not started | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
 | 6. Strategy meetings | Not started | | 2, 3, 4, 5; Strategy Center chairs |
 | 7. Scenario planning | Not started | | 2, 4; missions engine |
