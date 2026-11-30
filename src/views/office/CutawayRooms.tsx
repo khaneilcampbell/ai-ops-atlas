@@ -1,8 +1,8 @@
 import { Suspense, useEffect, useMemo } from "react";
-import { RealismAsset, type MissionAsset, type StrategyAsset } from "../../realism/assets";
+import { RealismAsset, type FurnitureAsset, type MissionAsset, type StrategyAsset } from "../../realism/assets";
 import { buildMaterialLibrary } from "../../realism/materials";
 import type { GraphicsSpec } from "../../realism/graphics";
-import { meetingLayout, missionLayout, reviewLayout, strategyLayout, workstationsLayout, type RoomLayout } from "../../realism/roomLayouts";
+import { meetingLayout, missionLayout, quietLayout, reviewLayout, strategyLayout, workstationsLayout, type RoomLayout } from "../../realism/roomLayouts";
 import { GALLERIA_IN } from "./galleriaFitout";
 import { CC_DESK_ROOMS, seatCommandCenterAgents } from "./commandCenterInteriorPlan";
 import type { Agent } from "../../catalog/types";
@@ -27,7 +27,7 @@ function Room({ layout, y, lib, shadow }: { layout: RoomLayout; y: number; lib: 
   return (
     <group position={[ox, y, oz]} scale={K} name={`cutaway-${layout.unit}`}>
       {layout.pieces.filter((q) => q.detail === "all").map((q) => (
-        <RealismAsset key={q.name} dir={q.dir} name={(FAR[q.name] ?? q.name) as StrategyAsset | MissionAsset} items={q.items} lib={lib} cast={shadow} receive={false} />
+        <RealismAsset key={q.name} dir={q.dir} name={(FAR[q.name] ?? q.name) as StrategyAsset | MissionAsset | FurnitureAsset} items={q.items} lib={lib} cast={shadow} receive={false} />
       ))}
     </group>
   );
@@ -45,7 +45,7 @@ export default function CutawayRooms({ y, spec, night, agents }: { y: number; sp
   useEffect(() => () => lib.dispose(), [lib]);
   const layouts = useMemo(() => {
     const busy = busyDesks(agents);
-    return [strategyLayout("some"), missionLayout((i) => i < busy.mission), workstationsLayout((i) => i < busy.workstations), meetingLayout(), reviewLayout()];
+    return [strategyLayout("some"), missionLayout((i) => i < busy.mission), workstationsLayout((i) => i < busy.workstations), meetingLayout(), reviewLayout(), quietLayout()];
   }, [agents]);
   const shadow = spec.shadowMap > 0;
   return (

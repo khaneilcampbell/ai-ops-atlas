@@ -1,0 +1,49 @@
+{
+ "assets": {
+  "coffee_table": {
+   "bytes": 11528,
+   "bytesRaw": 17904,
+   "materials": [
+    "charcoal",
+    "walnut",
+    "limestone"
+   ],
+   "triangles": 156
+  },
+  "lounge_chair": {
+   "bytes": 45224,
+   "bytesRaw": 80900,
+   "materials": [
+    "charcoal",
+    "walnut",
+    "leather_cognac"
+   ],
+   "triangles": 880
+  },
+  "side_table": {
+   "bytes": 7580,
+   "bytesRaw": 11144,
+   "materials": [
+    "charcoal",
+    "walnut"
+   ],
+   "triangles": 164
+  },
+  "sofa": {
+   "bytes": 79884,
+   "bytesRaw": 145652,
+   "materials": [
+    "charcoal",
+    "walnut",
+    "fabric"
+   ],
+   "triangles": 1652
+  }
+ },
+ "inputs": {
+  "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
+  "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
+  "build_cc_furniture.py": "b5e2877efce7df0f0270c9f159f2e268e0fed9c39fc0b5a5b11cdc55194d46ae",
+  "plan.json": "83a8a5a64b5d82fff763391969cd59401c32a7150b512bf997cf7f462477b064"
+ }
+}

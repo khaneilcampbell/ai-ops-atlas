@@ -3,7 +3,7 @@ import { insidePoly, GALLERIA_UNITS } from "../views/map3d/galleriaPlan";
 import { fitout, REAL_ROOM_WALL, toIn } from "../views/office/galleriaFitout";
 import { ccDesks } from "../views/office/commandCenterInteriorPlan";
 import { roomToInterior } from "../views/office/CutawayRooms";
-import { REAL_ROOM_UNITS, meetingLayout, missionLayout, reviewLayout, planToRoom, roomToPlan, strategyLayout, workstationsLayout } from "./roomLayouts";
+import { REAL_ROOM_UNITS, meetingLayout, missionLayout, quietLayout, reviewLayout, planToRoom, roomToPlan, strategyLayout, workstationsLayout } from "./roomLayouts";
 import { strategySeats } from "./strategyCenterPlan";
 import { toRoom, workstations } from "./missionControlPlan";
 
@@ -11,7 +11,7 @@ const unit = (id: string) => GALLERIA_UNITS.find((u) => u.id === id)!;
 const close = (a: readonly number[], b: readonly number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6));
 
 describe("One layout per room, drawn by the room and by the building cutaway (Nov 30)", () => {
-  const all = () => [strategyLayout(), missionLayout(() => true), workstationsLayout(() => true), meetingLayout(), reviewLayout()];
+  const all = () => [strategyLayout(), missionLayout(() => true), workstationsLayout(() => true), meetingLayout(), reviewLayout(), quietLayout()];
 
   it("turns room metres into plan metres and back the way the map and Mission Control do", () => {
     for (const l of all()) for (const p of [[0, 0], [3.2, -1.5], [-6, 4]] as const) close(planToRoom(l.centre, roomToPlan(l.centre, p)), p);
@@ -60,5 +60,34 @@ describe("One layout per room, drawn by the room and by the building cutaway (No
       expect(walls.length).toBeGreaterThan(0);
       for (const b of real) expect(b.s[1] >= 0.06 && (b.r !== undefined || b.s[0] === 0.45), `${id}`).toBe(true);
     }
+  });
+});
+
+describe("Shared furniture library (assets/cc-furniture, Blender pipeline)", async () => {
+  const { readFileSync, statSync } = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  const { FURNITURE_ASSETS } = await import("./assets");
+  const DIR = "assets/cc-furniture", BUILD = JSON.parse(readFileSync(`${DIR}/build.json`, "utf8"));
+  it("was rebuilt from the current plan, script and shared kit", () => {
+    for (const [f, sha] of Object.entries(BUILD.inputs)) {
+      const now = createHash("sha256").update(readFileSync(`${DIR}/${f}`, "utf8").replace(/\r\n/g, "\n")).digest("hex");
+      expect(now, `${f} changed: run python assets/cc-furniture/build_cc_furniture.py`).toBe(sha);
+    }
+  });
+  it("is quantized, image-free, within budget and in the app's materials", () => {
+    const src = readFileSync("src/realism/materials.ts", "utf8");
+    const union = src.slice(src.indexOf("export type MaterialName ="), src.indexOf(";", src.indexOf("export type MaterialName =")));
+    let bytes = 0;
+    for (const a of FURNITURE_ASSETS) {
+      const path = `public/models/cc-furniture/${a}.glb`, size = statSync(path).size, buf = readFileSync(path);
+      bytes += size;
+      expect(size, a).toBe(BUILD.assets[a].bytes);
+      const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString("utf8"));
+      expect(json.extensionsRequired, a).toContain("KHR_mesh_quantization");
+      expect(json.images ?? [], a).toHaveLength(0);
+      expect(BUILD.assets[a].triangles, a).toBeLessThan(2_000);
+      for (const m of BUILD.assets[a].materials) expect(union, `${a}: ${m}`).toContain(`"${m}"`);
+    }
+    expect(bytes).toBeLessThan(200_000);
   });
 });

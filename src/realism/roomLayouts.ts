@@ -3,6 +3,7 @@ import { ccDesks } from "../views/office/commandCenterInteriorPlan";
 import { STRATEGY_PLAN as SP, strategySeats, strategyUnit } from "./strategyCenterPlan";
 import { ATRIUM_X, MISSION_CENTRE, MISSION_PLAN as MP, deskLocal, insideRoom, missionUnit, opsWall, workstations } from "./missionControlPlan";
 import { GALLERIA_UNITS, insidePoly } from "../views/map3d/galleriaPlan";
+import FURN from "../../assets/cc-furniture/plan.json";
 
 /**
  * One furniture layout per realistic room (Khaneil, 2026-11-30: "When you select Floor 2, you should see the actual
@@ -12,7 +13,7 @@ import { GALLERIA_UNITS, insidePoly } from "../views/map3d/galleriaPlan";
  * these lists, so a chair or desk stands in the same place in every view. Points are room metres: origin at the
  * unit's vertex average, +x toward the atrium (the plan's x turned round, as on the map), +z the plan's y.
  */
-export type RoomDir = "strategy-center" | "mission-control";
+export type RoomDir = "strategy-center" | "mission-control" | "cc-furniture";
 export interface Piece { name: string; dir: RoomDir; items: { p: [number, number, number]; yaw?: number }[]; detail: "near" | "all" }
 export interface RoomLayout { unit: string; centre: Pt; pieces: Piece[]; seats: { at: Pt; yaw: number }[] }
 
@@ -126,6 +127,31 @@ export function reviewLayout(): RoomLayout {
   };
 }
 
+/**
+ * Floor 2's quiet room: a sofa and two cognac lounge chairs round a walnut and limestone coffee table, side tables and
+ * planters, from the shared furniture library (assets/cc-furniture). Every seat is listed for the Agent Interaction
+ * Engine's future relaxation actions.
+ */
+export const QUIET_UNIT = "F3-leather";
+export function quietLayout(): RoomLayout {
+  const S = FURN.sofa, sofaZ = 1.55, chairX = 1.45, chairZ = -0.2;
+  const seats: { at: Pt; yaw: number }[] = [];
+  for (let k = 0; k < S.seats; k++) seats.push({ at: [-S.width / 2 + 0.18 + ((S.width - 0.36) / S.seats) * (k + 0.5), sofaZ - 0.04], yaw: 0 });
+  seats.push({ at: [chairX, chairZ], yaw: Math.PI / 2 }, { at: [-chairX, chairZ], yaw: -Math.PI / 2 });
+  const centre = unitCentre(QUIET_UNIT), poly = GALLERIA_UNITS.find((u) => u.id === QUIET_UNIT)!.poly;
+  const spots: [number, number][] = [[2.6, -1.4], [-2.4, -2.2], [0.6, 4.6], [3.2, 0.6]];
+  return {
+    unit: QUIET_UNIT, centre, seats,
+    pieces: [
+      { name: "sofa", dir: "cc-furniture", detail: "all", items: [{ p: [0, 0, sofaZ], yaw: 0 }] },
+      { name: "lounge_chair", dir: "cc-furniture", detail: "all", items: seats.slice(S.seats).map((q) => ({ p: [q.at[0], 0, q.at[1]], yaw: q.yaw })) },
+      { name: "coffee_table", dir: "cc-furniture", detail: "all", items: [{ p: [0, 0, 0.35] }] },
+      { name: "side_table", dir: "cc-furniture", detail: "all", items: [{ p: [S.width / 2 + 0.3, 0, sofaZ] }, { p: [-S.width / 2 - 0.3, 0, sofaZ] }] },
+      { name: "planter_tree", dir: "strategy-center", detail: "all", items: spots.filter((c) => insidePoly(poly, roomToPlan(centre, c))).slice(0, 2).map(([x, z]) => ({ p: [x, 0, z] })) },
+    ],
+  };
+}
+
 /** Units the cutaway draws from a realistic layout instead of generic boxes. */
-export const REAL_ROOM_UNITS: readonly string[] = [SP.unit, MP.unit, WORKSTATIONS_UNIT, MEETING_UNIT, REVIEW_UNIT];
+export const REAL_ROOM_UNITS: readonly string[] = [SP.unit, MP.unit, WORKSTATIONS_UNIT, MEETING_UNIT, REVIEW_UNIT, QUIET_UNIT];
 export { missionUnit };

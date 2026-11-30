@@ -1,0 +1,8 @@
+{
+ "_comment": "Atlas Command Center shared furniture (Khaneil, 2026-11-30: one architectural design system for every room). Lounge pieces for the Floor 2 quiet room and later the atrium and reception, in the Strategy Center's materials. Metres; each piece's sitter faces -z with its origin on the floor at the seat's centre. One source for build_cc_furniture.py and the app (src/realism/roomLayouts.ts).",
+ "uvScale": 32,
+ "lounge_chair": {"width": 0.82, "depth": 0.84, "seatHeight": 0.42, "backHeight": 0.78},
+ "sofa": {"width": 2.2, "depth": 0.92, "seatHeight": 0.42, "backHeight": 0.76, "seats": 3},
+ "coffee_table": {"width": 1.2, "depth": 0.65, "height": 0.38},
+ "side_table": {"radius": 0.24, "height": 0.52}
+}

@@ -15,8 +15,11 @@ export type StrategyAsset = (typeof STRATEGY_ASSETS)[number];
 /** Mission Control's own models; its corner trees reuse the Strategy Center's planter_tree (one furniture library). */
 export const MISSION_ASSETS = ["mc_shell", "workstation", "task_chair", "task_chair_lod1", "ops_wall_frame"] as const;
 export type MissionAsset = (typeof MISSION_ASSETS)[number];
-/** Which room's folder a model lives in (public/models/<dir>/), built by that room's Blender script. */
-export type AssetDir = "strategy-center" | "mission-control";
+/** The building's shared furniture library (assets/cc-furniture): lounge pieces for the quiet room, atrium and reception. */
+export const FURNITURE_ASSETS = ["lounge_chair", "sofa", "coffee_table", "side_table"] as const;
+export type FurnitureAsset = (typeof FURNITURE_ASSETS)[number];
+/** Which folder a model lives in (public/models/<dir>/), built by that folder's Blender script. */
+export type AssetDir = "strategy-center" | "mission-control" | "cc-furniture";
 export const assetUrl = (name: string, dir: AssetDir = "strategy-center") => `${import.meta.env.BASE_URL}models/${dir}/${name}.glb`;
 
 /** Starts fetching the models before the scene opens (on hover or focus of the way in). */
@@ -77,7 +80,7 @@ function InstancedPrimitive({ prim, items, lib, cast, receive, onPick }: { prim:
 }
 
 /** One Blender model at every placement given: one draw per material, whatever the number of placements. */
-export function RealismAsset({ name, dir, items, lib, cast = true, receive = true, onPick }: { name: StrategyAsset | MissionAsset; dir?: AssetDir; items: readonly Placement[]; lib: MaterialLibrary; cast?: boolean; receive?: boolean; onPick?: (i: number) => void }) {
+export function RealismAsset({ name, dir, items, lib, cast = true, receive = true, onPick }: { name: StrategyAsset | MissionAsset | FurnitureAsset; dir?: AssetDir; items: readonly Placement[]; lib: MaterialLibrary; cast?: boolean; receive?: boolean; onPick?: (i: number) => void }) {
   const { scene } = useGLTF(assetUrl(name, dir));
   const prims = useMemo(() => primitivesOf(scene), [scene]);
   if (!items.length) return null;
