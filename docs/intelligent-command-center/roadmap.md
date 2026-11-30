@@ -27,7 +27,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | --- | --- | --- | --- |
 | 0. Audit and roadmap | Done (this page) | #572 | none |
 | 1. Intelligence Core | Built, in review | #572 | none |
-| 2. Executive Intelligence | Not started | | 1; Executive control plane (#508, merged); missions (#552-#560) |
+| 2. Executive Intelligence | Built, in review | Phase 2 PR (stacked on #572) | 1; Executive control plane (#508, merged); missions (#552-#560) |
 | 3. Intelligent agent dispatch | Not started | | 1, 2; Task Center routing; capability grants |
 | 4. Organizational memory and knowledge | Not started | | Migration 0003 (applied); Output Library |
 | 5. Smart building interactions | Not started | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
@@ -153,16 +153,66 @@ changes, the atrium showing that state, and a dashboard.
 - Events are per window until Phase 9 adds a shared event table.
 - Not yet measured on Khaneil's Mac: the ring adds 3 draw calls in the ground and All floors views.
 
-## Phases 2-9: plans
+## Phase 2: Executive Intelligence
+
+**Goal.** Khaneil writes an objective in plain words; Atlas answers from verified data or drafts a plan,
+and nothing runs until Khaneil sends it and approves it.
+
+### What was built
+
+| Part | File |
+| --- | --- |
+| Intent table for the nine example requests (plus "anything else becomes a mission"), grounded answers with a source and freshness on every line, mission plans from Yusuf's existing deterministic planner (`src/missions/planner.ts`), sensitive actions held for Khaneil (`src/missions/governance.ts`), risks, and the request lifecycle with an audit trail | `src/intelligenceCore/executive.ts` |
+| Request history on this device (`atlas:executive-intel`, 50), sending a plan to the missions engine as a dry-run mission, and following the mission's own state | `src/intelligenceCore/executiveStore.ts` |
+| Executive Intelligence box at the top of the Intelligence Core dashboard | `src/views/core/ExecutiveConsole.tsx` |
+| Tests (10) | `src/intelligenceCore/executive.test.ts` |
+
+### Lifecycle
+
+`RECEIVED → PLANNED → (answer) PRESENTED`, or `PLANNED → AWAITING_APPROVAL → DISPATCHED → MONITORING →
+CONSOLIDATED → PRESENTED`, with `REFUSED` and `CANCELLED`. The brief's 10 steps map like this:
+1 receive, 2 context (Core sources and their freshness), 3 plan, 4 dependencies and risks (the plan's
+`dependsOn`, risk items, emergency stop and live-mode notes), 5 permissions (sensitive actions are never
+planned), 6 approval (the missions engine files its plan approval in the Task Center), 7 dispatch (the
+engine), 8 monitor (the request follows the mission's state from the Core), 9 consolidate (the engine's
+report), 10 present. An illegal move throws. Every move records who made it: Khaneil's button or Atlas
+reading the engine. A model never does.
+
+### Decisions
+
+- **No second executive.** The existing executive paths stay the authorities: the missions engine runs the
+  work, and the server Executive control plane remains for its goal type. This box is the natural-language
+  front door to them.
+- **No model in Phase 2.** The nine requests are matched by fixed rules, and plans come from the existing
+  planner. Claude is needed only when an objective fits no template and no department rule. That goes
+  through the existing n8n Executive Dispatch draft (`uNF4qBQDwVb37ygb`), and publishing it needs Khaneil.
+- **Approval can't be bypassed.** Sending creates a dry-run mission, which the engine holds in
+  `AWAITING_APPROVAL` until Khaneil approves its exact plan (binding hash) in the Task Center.
+- **The mission's history is the audit.** The engine's PostgreSQL `mission_events` is authoritative. The
+  local request history is a convenience that links the request to its mission.
+
+### Daily briefing (2.4)
+
+"Brief me on Atlas today" gives the briefing on demand from the Core. Sending it on a schedule uses the
+existing Atlas · Executive Schedule draft (`J1bzNxcwUTPC9yw9`). **Blocked:** it needs Khaneil to publish
+that workflow, and a delivery channel he chooses.
+
+### Testing (2026-11-30)
+
+Lint, typecheck: pass. `src/intelligenceCore`: 26 tests pass. Screenshots at 1512 and 390 are in the PR.
+
+### Limitations
+
+- Sending works only from the hosted web page, where the missions engine is reachable. Elsewhere the plan is
+  a preview only, and the card says so.
+- Request history is per device. The missions themselves are shared, because they live in PostgreSQL.
+- Intent matching is keyword-based. A request that matches nothing becomes a mission objective, and the
+  planner validates it.
+
+## Phases 3-9: plans
 
 Each plan names what it reuses. Details are filled in when the phase starts.
 
-- **Phase 2, Executive Intelligence.** Reuse the server Executive control plane (`server/executive/engine.ts`,
-  migration 0002) as the one executive path; add a command box to the Command Center that turns a request
-  into a previewed plan (missions planner templates first, Claude only for objectives no template fits, via
-  the existing n8n Executive Dispatch draft), approval through the existing binding, dispatch through the
-  missions engine. Daily briefing: the existing deterministic `briefing.ts` on the existing schedule draft.
-  Needs Khaneil: publishing `uNF4qBQDwVb37ygb` / `J1bzNxcwUTPC9yw9`, any model spend.
 - **Phase 3, dispatch.** One scoring module over catalog skills, capability grants, Task Center workload,
   Phase 1 agent state and recorded run history (no invented metrics: "No history" until there is some);
   used by Task Center routing, missions and the executive. Explanations per candidate; duplicate guard via
