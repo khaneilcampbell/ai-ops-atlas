@@ -1,0 +1,183 @@
+# Atlas Intelligent Command Center: production roadmap
+
+Khaneil's brief (2026-11-30): turn the Atlas Command Center into the organizational control plane.
+The city is the interface, the Command Center is the brain, the agents are the workforce, n8n is the
+execution layer, the database is organizational memory, and Khaneil keeps final authority.
+
+This page is the persistent record for all nine phases: what exists, what each phase reuses, what it
+adds, what was tested, and what is still missing. Update it in the same pull request as each phase.
+
+## Ground rules for every phase
+
+- **Reuse first.** Most of what the brief asks for already exists in Atlas (audit below). A phase extends
+  the existing system; it never builds a second one.
+- **Verified state only.** Nothing is shown as healthy, done or live unless an owning system recorded it.
+  Unknown and unavailable are their own states. Simulation (walking, sitting, NPCs) never sets work state.
+- **Khaneil approves anything consequential.** Publishing n8n workflows, deploying, applying migrations,
+  spending credits, sending outside messages and changing permissions wait for Khaneil's explicit word.
+- **No duplicate storage.** PostgreSQL (`atlas` schema via Hyperdrive) is organizational memory; D1 `LIVE`
+  holds the live feed, Library metadata and the emergency stop; R2 `OUTPUTS` holds files.
+- **The building stays as it is.** Curved footprint, facade, glass roof, funnel atrium, basement and parking,
+  floors, room assignments, Strategy Center, Mission Control, Knowledge Repository, Output Library, cutaways.
+- **One draft pull request per phase**, with tests, lint, typecheck, build and before/after screenshots.
+
+## Phase status
+
+| Phase | Status | Pull request | Depends on |
+| --- | --- | --- | --- |
+| 0. Audit and roadmap | Done (this page) | Phase 1 PR | none |
+| 1. Intelligence Core | Built, in review | Phase 1 PR (this branch) | none |
+| 2. Executive Intelligence | Not started | | 1; Executive control plane (#508, merged); missions (#552-#560) |
+| 3. Intelligent agent dispatch | Not started | | 1, 2; Task Center routing; capability grants |
+| 4. Organizational memory and knowledge | Not started | | Migration 0003 (applied); Output Library |
+| 5. Smart building interactions | Not started | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
+| 6. Strategy meetings | Not started | | 2, 3, 4, 5; Strategy Center chairs |
+| 7. Scenario planning | Not started | | 2, 4; missions engine |
+| 8. Organizational learning | Not started | | 4; evaluation and improvement (`src/intelligence/`) |
+| 9. City-wide coordination | Not started | | 1-8 |
+
+## Phase 0: architecture audit (2026-11-30, main at 81f8ee9)
+
+### Application
+
+- React 18 + TypeScript + Vite, one app for the Tauri Mac app and the Cloudflare Pages web page
+  (`VITE_ATLAS_WEB=1`). 3D is three.js with React Three Fiber and drei; canvases render on demand
+  (`frameloop="demand"`, `FramePacer`, `usePowerProfile`) and stop when the page is hidden.
+- Server: Cloudflare Pages Functions (`functions/api/*`) calling `server/*`. Access protects `/api/*`;
+  `/api/hooks/*` takes bearer keys. Rust side (`src-tauri/`) holds the Mac's secrets and GitHub writes.
+- CI (`.github/workflows/`): `ci.yml` (lint, typecheck, tests, Rust), `visual.yml` (Playwright shards, on
+  request and nightly), `perf.yml`, `release.yml` (every merge signs a Mac update and redeploys the page),
+  CodeQL, design consistency, map inventory.
+
+### What already exists, by brief area
+
+| Brief area | Existing system | Where |
+| --- | --- | --- |
+| Agent registry, skills, capabilities | Catalog YAML, Agent Registry, capability grants, owning agents | `catalog/*.yaml`, `src/registry/`, `src/intelligence/capabilities.ts` |
+| Executive agents | Atlas Executive control plane (server, PostgreSQL, n8n drafts); Agent Operations Lead coordinator; deterministic briefings | `server/executive/`, `src/executive/`, `docs/executive-agent.md` |
+| Organizational missions | Yusuf's deterministic planner, dependency graph, approvals, handoffs, dry run and live dispatch through the n8n orchestrator | `server/missions/`, `src/missions/`, migration 0005, `docs/organizational-missions.md` |
+| Command Center | Command Center tab (System Health Check mission); the Library building's interior is the Command Center | `src/views/CommandCenter.tsx`, `src/commandCenter/`, `src/views/office/GalleriaInterior.tsx` |
+| Mission Control | Mission Control tab, Organizational Missions panel, Mission Control room (realism) | `src/views/MissionControl.tsx`, `src/views/missions/`, `src/realism/missionControlPlan.ts` |
+| Task Center | Tasks, lifecycle, routing, approvals, secure n8n start, artifacts (this device's storage) | `src/tasks/`, `src/views/tasks/` |
+| Workflow Intelligence | Workflow definitions, simulation, live runs, evidence and evaluation | `src/workflows/`, `src/views/workflows/` |
+| Agent Interaction Engine | Interactive objects, actions, state machine, navigation, Task Center bridge (Strategy Center chairs) | `src/interaction/`, `docs/interaction-engine.md` |
+| Knowledge Repository | Seeded knowledge, memory categories, deterministic retrieval with access rules; server memory service | `src/intelligence/memory.ts`, `retrieval.ts`, `server/memory/`, migration 0003 |
+| Output Library | D1 metadata + R2 files, versions, checksums, storage and approval states | `server/outputs.ts`, `src/library/`, `docs/output-library.md` |
+| Database | PostgreSQL `atlas` schema: goals, projects, tasks, decisions, documents, agent runs, approvals, ai notes, idempotency keys (0001); executive (0002); memory (0003); engineering (0004); missions (0005) | `db/migrations/` |
+| n8n | Read-only run summaries; secure step bridge (`/api/hooks/*`); mission orchestrator rCZxvlIzXlXCSr1c (published); System Health Check draft | `server/n8n.ts`, `server/n8nBridge.ts`, `docs/n8n-start.md` |
+| GitHub | Repository snapshots, CI, security alerts, re-run write action (Mac, audited) | `src/github/`, `src-tauri/src/actions/` |
+| Security and approvals | Approval binding hash, emergency stop, sensitive categories, Access, bearer keys, no secrets in the page | `src/executive/control/policy.ts`, `server/opsControl.ts`, `src/tasks/types.ts` |
+| Observability | Site health report, production receiver, live agent feed (D1), alerts | `server/health.ts`, `src/observability/`, `src/live/feed.ts`, `src/alerts/` |
+| Reporting | Executive briefings, Output Library reports, Opportunity Scout PDFs | `src/executive/briefing.ts`, `server/reports.ts` |
+| Evaluation and improvement | Deterministic scoring, human ratings, versioned improvement proposals, decision records, model routing tiers | `src/intelligence/evaluation.ts`, `improvement.ts`, `decisions.ts`, `routing.ts` |
+
+### Gaps the phases close
+
+1. No single place combined these systems' state, and nothing turned their changes into events (Phase 1).
+2. Two executive paths (local Phase 8 goals and the server control plane) and no natural-language entry
+   point in the Command Center (Phase 2).
+3. Routing exists per system (Task Center rules, mission departments, executive selection) but there is no
+   shared, explainable dispatch score with workload and history (Phase 3).
+4. Memory is split between device storage (`atlas:agent-intel`) and PostgreSQL (0003); the Output Library
+   is not linked to memory retrieval (Phase 4).
+5. The Interaction Engine covers the Strategy Center chairs; the rest of the Command Center objects are in
+   the open realism stack (#567-#569) (Phase 5).
+6. No meeting orchestration, scenario engine or periodic organizational review (Phases 6-8).
+7. City-wide lighting from real state and a unified incident lifecycle (Phase 9).
+
+## Phase 1: Atlas Intelligence Core
+
+**Goal.** One typed operational state from the systems that own each fact, operational events from real
+changes, the atrium showing that state, and a dashboard.
+
+### What was built
+
+| Part | File |
+| --- | --- |
+| Operational state contract (sources with freshness; agents; tasks; missions; workflows; repositories; services; approvals; incidents; AI usage; outputs) | `src/intelligenceCore/types.ts` |
+| Pure state builder from existing loaders, with stale windows and "never healthy unless verified" | `src/intelligenceCore/state.ts` |
+| 18 event types, deterministic event ids, correlation ids, de-duplication, bounded persisted log with damaged-storage recovery | `src/intelligenceCore/events.ts` |
+| Atrium colour rules (red, orange, gold, blue, green, neutral) | `src/intelligenceCore/atrium.ts` |
+| Runtime: runs once per window only while the dashboard or the Command Center interior is open | `src/intelligenceCore/runtime.tsx` |
+| Dashboard drawer (phone: bottom sheet) | `src/views/core/IntelligenceCorePanel.tsx`, `src/styles/intelligence-core.css` |
+| Atrium ring at the funnel foot (ground floor and All floors views), tap to open | `src/views/office/IntelligenceCoreRing.tsx` |
+| "Intelligence Core" chip in the interior header and on the Command Center tab | `src/views/core/IntelligenceCoreChip.tsx` |
+| Tests (16) | `src/intelligenceCore/core.test.ts` |
+| Screenshot spec (on request: `CORE_SHOTS=1`) | `visual/intelligence-core.visual.ts` |
+
+### Decisions
+
+- **No new authoritative data.** The Core reads the hooks each owning system already provides
+  (`useTasks`, `useMissions`, `useN8nRuns`, `fetchHealth`, `useProposals`, `useAlerts`, `useUsageData`,
+  `fetchOutputs`, the registry's `agentStatuses`).
+- **Event transport.** Events are derived where the data is read, by comparing a small fingerprint of each
+  source with the last one, and kept in `atlas:core-events` (300 events). A source that can't be read keeps
+  its previous fingerprint, so an outage never looks like work finishing. The first read is a baseline and
+  produces no events. Cross-device fan-out (a server event table) is deferred to Phase 9, because today's
+  owning systems already persist their own records (PostgreSQL, D1, Task Center) and a second copy would
+  duplicate them.
+- **`knowledge.updated`** is defined but not emitted yet: memory moves to PostgreSQL in Phase 4, and that
+  is where the event will come from.
+- **Atrium.** A thin ring and faint pool at the funnel's foot, `MeshBasicMaterial`, shared geometry, no
+  animation. It adds no architecture: the funnel, balustrades, floors, dome and exterior are unchanged, so
+  the inside/outside consistency rule is unaffected. The canvas redraws only when the tone changes.
+- **Agent location** is the agent's catalog building. Interaction Engine positions are simulation and stay
+  out of the operational state (they feed Phase 5's physical layer, not work state).
+
+### Freshness rules
+
+| Source | Live | Stale | Unavailable |
+| --- | --- | --- | --- |
+| Agents | live feed answered within 60 s | feed answered longer ago | never (falls back to cached catalog + saved runs) |
+| Task Center | always "cached" (this device's storage) | | |
+| Missions | engine answered | | Mac app, local preview, or engine not set up |
+| n8n | read within 4 min | older, or the last read failed | not set up, or no route from here |
+| Repositories | all synced | some failed their last sync | |
+| Services (site health) | report within 15 min | older | not set up or failed |
+| Usage | cached (logged records) | part of the read failed | nothing readable |
+| Output Library | read | | Library not reachable |
+
+### Testing (2026-11-30)
+
+- `npm run lint`, `npm run typecheck`: pass.
+- `npm test`: 2,907 of 2,908 pass. The one failure, `scene.test.ts` "builds hundreds of repositories
+  quickly" (a 1,500 ms timing limit), also fails on unchanged main in this container (1,598 ms), so it is
+  the machine's speed, not this change.
+- `npm run build`: pass.
+- Screenshots: see the pull request (desktop 1512 and iPhone 390).
+
+### Limitations
+
+- The Task Center and AI usage are per device, so the Mac app and the web page can show different counts.
+- Missions are read only by the hosted web page; in the Mac app the missions section says unavailable.
+- Events are per window until Phase 9 adds a shared event table.
+- Not yet measured on Khaneil's Mac: the ring adds 3 draw calls in the ground and All floors views.
+
+## Phases 2-9: plans
+
+Each plan names what it reuses. Details are filled in when the phase starts.
+
+- **Phase 2, Executive Intelligence.** Reuse the server Executive control plane (`server/executive/engine.ts`,
+  migration 0002) as the one executive path; add a command box to the Command Center that turns a request
+  into a previewed plan (missions planner templates first, Claude only for objectives no template fits, via
+  the existing n8n Executive Dispatch draft), approval through the existing binding, dispatch through the
+  missions engine. Daily briefing: the existing deterministic `briefing.ts` on the existing schedule draft.
+  Needs Khaneil: publishing `uNF4qBQDwVb37ygb` / `J1bzNxcwUTPC9yw9`, any model spend.
+- **Phase 3, dispatch.** One scoring module over catalog skills, capability grants, Task Center workload,
+  Phase 1 agent state and recorded run history (no invented metrics: "No history" until there is some);
+  used by Task Center routing, missions and the executive. Explanations per candidate; duplicate guard via
+  existing idempotency keys.
+- **Phase 4, memory.** Move device memory to PostgreSQL (0003 tables), link Output Library versions to
+  memory items, keyword + metadata retrieval with the existing access rules; semantic search only if keyword
+  retrieval proves insufficient.
+- **Phase 5, smart building.** Extend the Interaction Engine object registry to the Command Center's
+  objects on top of the realism stack branches (coordinate with that thread; files `src/interaction/*`,
+  `GalleriaInterior.tsx`); room responses driven by Phase 1 events.
+- **Phase 6, meetings.** Meetings as missions with a fixed round limit and budgets, run by the existing
+  orchestrator; Strategy Center chairs and wall show the mission state; deliverables to the Output Library.
+- **Phase 7, scenarios.** Deterministic cost and resource calculations from recorded usage and prices;
+  scenarios stored as draft missions; conversion only through approval.
+- **Phase 8, learning.** Extend evaluation and improvement records to missions; periodic review as a
+  scheduled n8n draft (publishing needs Khaneil).
+- **Phase 9, city-wide.** Server event table and fan-out; incident lifecycle on top of Phase 1 incidents
+  and `eng_incidents`; building lighting from verified state using existing nameplate and glow systems.

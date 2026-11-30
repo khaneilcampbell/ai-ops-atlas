@@ -41,8 +41,11 @@ import { InstallHint } from "./components/InstallHint";
 import { formatDateTime, useTimeZone } from "./lib/timezone";
 import { ensureWorkspace } from "./views/product/ensureWorkspace";
 import { InteractionRuntime } from "./interaction/store";
+import { CoreRuntime, useCoreOpen, useCoreWanted } from "./intelligenceCore/runtime";
 
 // Workspace and administration load only when opened, so the map's first paint doesn't wait on them.
+// The Intelligence Core dashboard loads only when opened (atrium, header chip or Command Center tab).
+const IntelligenceCorePanel = lazy(() => import("./views/core/IntelligenceCorePanel").then((m) => ({ default: m.IntelligenceCorePanel })));
 const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
 
 /** On a phone the bar holds these four plus More; the other sections open from the More sheet. */
@@ -67,6 +70,8 @@ function useSectionNav() {
 export default function App() {
   const { view, setView, catalog, repos, uncataloged, manifestIssues, refreshing, refresh, selection } = useAtlas();
   const phone = useMedia(PHONE_QUERY);
+  const coreWanted = useCoreWanted();
+  const coreOpen = useCoreOpen();
   useAutoPush();
   useLiveFeed();
   // Re-render every date and time when the zone changes in Settings.
@@ -96,6 +101,14 @@ export default function App() {
   return (
     <div className="shell">
       <InteractionRuntime />
+      {coreWanted && <CoreRuntime />}
+      {coreOpen && (
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <IntelligenceCorePanel phone={phone} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <header className="header">
         <div className="brand">
           <div className="brand-mark">
