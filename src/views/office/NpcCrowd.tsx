@@ -2,7 +2,8 @@ import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {Html,useGLTF} from '@react-three/drei';
 import * as THREE from 'three';
-import {poseAt,type CrowdPerson} from './agencyCrowdPlan';
+import {type CrowdPerson} from './agencyCrowdPlan';
+import {createWalkers,type WalkState} from './npcWalk';
 import {assetUrl,primitivesOf,PEOPLE_ASSETS} from '../../realism/assets';
 import {GALLERIA_IN} from './galleriaFitout';
 import PEOPLE from '../../../assets/cc-people/plan.json';
@@ -13,6 +14,8 @@ import PEOPLE from '../../../assets/cc-people/plan.json';
  * (assets/cc-people: Higgsfield photo and mesh at about 1.15 credits each, decimated and colour-baked in Blender) are
  * shared by every figure: each floor draws a few of them as instanced meshes, one draw each, and every figure gets its
  * own outfit tint, so no NPC costs a generation of its own. Hover or tap a figure to see "NPC" and what it is doing.
+ * They walk (npcWalk.ts): the models' two baked stride poses play on each figure's own phase through the instanced
+ * mesh's morph texture, so walking adds no draw.
  */
 /** Interior units per metre: the cutaway's own scale, a fifth larger so a person still reads from the floor camera. */
 export const NPC_SCALE=GALLERIA_IN.k*1.2;
@@ -31,21 +34,30 @@ export function NpcTag({person,at}:{person:CrowdPerson;at:THREE.Vector3}){
  </Html>;
 }
 
-function BaseGroup({base,people,animate,onPick}:{base:number;people:CrowdPerson[];animate:boolean;onPick:(p:CrowdPerson|null,at?:THREE.Vector3)=>void}){
+/** The floor's walk, shared by its base groups: computed once per frame time, whichever group asks first. */
+type Walk={at:(t:number)=>WalkState[]};
+function useWalk(people:readonly CrowdPerson[]):Walk{
+ return useMemo(()=>{const w=createWalkers(people,PEOPLE.walk.strideCycle*NPC_SCALE,.3);let t0=NaN,s:WalkState[]=[];return {at:(t:number)=>{if(t!==t0){s=w.step(t);t0=t;}return s;}};},[people]);
+}
+
+function BaseGroup({base,people,index,walk,animate,onPick}:{base:number;people:CrowdPerson[];index:number[];walk:Walk;animate:boolean;onPick:(p:CrowdPerson|null,at?:THREE.Vector3)=>void}){
  const {scene}=useGLTF(assetUrl(PEOPLE_ASSETS[base],'cc-people'));
  const prim=useMemo(()=>primitivesOf(scene)[0],[scene]);
  const mat=useMemo(()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75}),[]);
  const ref=useRef<THREE.InstancedMesh>(null);
- const tmp=useMemo(()=>({o:new THREE.Object3D(),m:new THREE.Matrix4(),c:new THREE.Color()}),[]);
+ // setMorphAt reads a mesh's morphTargetInfluences: one scratch mesh carries each figure's two stride weights in turn.
+ const tmp=useMemo(()=>{const dummy=new THREE.Mesh(prim.geometry);dummy.morphTargetInfluences=[0,0];return {o:new THREE.Object3D(),m:new THREE.Matrix4(),c:new THREE.Color(),dummy};},[prim]);
+ const morphs=(prim.geometry.morphAttributes.position?.length??0)>=2;
  const place=(t:number)=>{
-  const mesh=ref.current;if(!mesh)return;const {o,m}=tmp;
-  people.forEach((p,i)=>{
-   const q=poseAt(p,t),step=q.moving?Math.abs(Math.sin((t+p.phase)*7))*.03:0,sway=q.moving?0:Math.sin(t*.9+p.phase)*.04;
-   // The model faces -z; a crowd yaw points a figure's +z where it walks, so turn it round.
-   o.position.set(q.x,q.y+step,q.z);o.rotation.set(0,q.yaw+Math.PI+sway,0);o.scale.setScalar(NPC_SCALE);o.updateMatrix();
+  const mesh=ref.current;if(!mesh)return;const {o,m,dummy}=tmp,all=walk.at(t);
+  index.forEach((g,i)=>{
+   const w=all[g];
+   // The model faces -z; a walking yaw points a figure's +z where it goes, so turn it round.
+   o.position.set(w.x,w.y+w.bob,w.z);o.rotation.set(0,w.yaw+Math.PI,0);o.scale.setScalar(NPC_SCALE);o.updateMatrix();
    m.multiplyMatrices(o.matrix,prim.matrix);mesh.setMatrixAt(i,m);
+   if(morphs){dummy.morphTargetInfluences![0]=w.strideL;dummy.morphTargetInfluences![1]=w.strideR;mesh.setMorphAt(i,dummy);}
   });
-  mesh.instanceMatrix.needsUpdate=true;
+  mesh.instanceMatrix.needsUpdate=true;if(mesh.morphTexture)mesh.morphTexture.needsUpdate=true;
  };
  useLayoutEffect(()=>{
   const mesh=ref.current;if(!mesh)return;
@@ -63,12 +75,13 @@ function BaseGroup({base,people,animate,onPick}:{base:number;people:CrowdPerson[
 }
 
 export default function NpcCrowd({people,floor,animate}:{people:CrowdPerson[];floor:number;animate:boolean}){
- const groups=useMemo(()=>{const by=new Map<number,CrowdPerson[]>();people.forEach((p,i)=>{const b=npcBase(floor,i);if(!by.has(b))by.set(b,[]);by.get(b)!.push(p);});return [...by.entries()];},[people,floor]);
+ const groups=useMemo(()=>{const by=new Map<number,{people:CrowdPerson[];index:number[]}>();people.forEach((p,i)=>{const b=npcBase(floor,i);if(!by.has(b))by.set(b,{people:[],index:[]});by.get(b)!.people.push(p);by.get(b)!.index.push(i);});return [...by.entries()];},[people,floor]);
+ const walk=useWalk(people);
  const [tag,setTag]=useState<{person:CrowdPerson;at:THREE.Vector3}|null>(null);
  const onPick=(p:CrowdPerson|null,at?:THREE.Vector3)=>setTag(p&&at?{person:p,at}:null);
  if(!people.length)return null;
  return <group name="npc-crowd">
-  {groups.map(([b,ps])=><BaseGroup key={b} base={b} people={ps} animate={animate} onPick={onPick}/>)}
+  {groups.map(([b,g])=><BaseGroup key={b} base={b} people={g.people} index={g.index} walk={walk} animate={animate} onPick={onPick}/>)}
   {tag&&<NpcTag person={tag.person} at={tag.at}/>}
  </group>;
 }

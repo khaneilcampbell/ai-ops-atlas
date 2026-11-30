@@ -32,13 +32,18 @@ describe("Command Center NPCs (Nov 30)", () => {
     expect(PEOPLE_ASSETS).toHaveLength(PLAN.people.length);
   });
 
-  it("ships small, colour-baked, quantized models rebuilt from the plan and the Higgsfield sources", () => {
-    const A = BUILD.assets as Record<string, { triangles: number; bytes: number; materials: string[] }>;
+  it("ships small, colour-baked models with their two stride poses, rebuilt from the plan and the Higgsfield sources", () => {
+    const A = BUILD.assets as Record<string, { triangles: number; bytes: number; materials: string[]; morphTargets: string[] }>;
     for (const n of PEOPLE_ASSETS) {
       expect(A[n].triangles).toBeLessThanOrEqual(3000);
       expect(A[n].materials).toEqual(["npc"]);
+      expect(A[n].morphTargets).toEqual(["stride_l", "stride_r"]);
+      // The GLB itself carries both morph targets on its one primitive, and no embedded image (the CSP blocks those).
+      const buf = readFileSync(`public/models/cc-people/${n}.glb`), json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString("utf8"));
+      expect(json.meshes[0].primitives[0].targets).toHaveLength(2);
+      expect(json.images ?? []).toHaveLength(0);
     }
-    expect(Object.values(A).reduce((s, a) => s + a.bytes, 0)).toBeLessThan(450_000);
+    expect(Object.values(A).reduce((s, a) => s + a.bytes, 0)).toBeLessThan(900_000);
     for (const [f, sha] of Object.entries(BUILD.inputs as Record<string, string>)) {
       const now = createHash("sha256").update(readFileSync(`assets/cc-people/${f}`, "utf8").replace(/\r\n/g, "\n")).digest("hex");
       expect(now, `assets/cc-people/${f} changed: rerun build_cc_people.py in Blender`).toBe(sha);

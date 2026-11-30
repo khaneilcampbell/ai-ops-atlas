@@ -10,7 +10,9 @@ models from them, in public/models/cc-people/:
   - decimates it to plan.json "triangles";
   - samples its texture into vertex colours at every corner (the app's CSP blocks a GLB's embedded images), then drops
     the texture: one material slot, "npc";
-  - exports and quantizes it with the shared kit, and writes build.json.
+  - rigs it with a scripted humanoid rig (joints by body proportion, weights by position) and bakes two stride poses
+    as shape keys, the walk cycle the app plays (see walk_keys);
+  - exports it with its morph targets and writes build.json.
 
 Run: /Applications/Blender.app/Contents/MacOS/Blender --background --python assets/cc-people/build_cc_people.py [-- --src <dir>]
 """
@@ -78,10 +80,84 @@ def person(p):
         for c in col.data: c.color = (0.6, 0.6, 0.6, 1)
     me.materials.clear(); me.materials.append(npc_material())
     for f in me.polygons: f.use_smooth = True
+    walk_keys(ob, p["height"])
     return ob
+
+# ---- Walk cycle as two shape keys (Khaneil, 2026-11-30: "improve npc walking abilities") ----
+# A scripted humanoid rig: joints placed by standard body proportions of the figure's own height, every vertex weighted
+# to a leg (upper and lower), an arm, or the body by where it sits, then posed and stored as a shape key (glTF morph
+# target). Two keys, each a full stride: "stride_l" (left leg forward, right leg back with the knee bent, arms swinging
+# the other way) and "stride_r" (the mirror). The app blends standing -> stride_l -> standing -> stride_r on each
+# figure's own phase, which plays on the instanced mesh it already draws: no extra draw, no rigging service.
+WALK = PLAN["walk"]
+
+def smooth(e0, e1, x):
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t)
+
+def walk_keys(ob, H):
+    from mathutils import Matrix, Vector
+    me = ob.data; J = WALK["joints"]
+    hip_z, knee_z, sh_z, el_z = J["hip"] * H, J["knee"] * H, J["shoulder"] * H, J["elbow"] * H
+    hip_x, sh_x, arm_x0, arm_x1 = J["hipX"] * H, J["shoulderX"] * H, J["armInner"] * H, J["armOuter"] * H
+    base = [v.co.copy() for v in me.vertices]
+    def weights(c):
+        side = 1 if c.x > 0 else -1
+        leg = smooth(hip_z + .03 * H, hip_z - .04 * H, c.z)
+        low = smooth(knee_z + .03 * H, knee_z - .03 * H, c.z)
+        arm = smooth(arm_x0, arm_x1, abs(c.x)) * smooth(.36 * H, .42 * H, c.z) * smooth(sh_z + .03 * H, sh_z - .02 * H, c.z)
+        fore = smooth(el_z + .02 * H, el_z - .03 * H, c.z)
+        # Between the legs, near the crotch, both sides share the swing so the trousers don't tear.
+        split = smooth(0, .03 * H, abs(c.x))
+        return side, leg * split, low, arm, fore
+    rot = lambda a: Matrix.Rotation(math.radians(a), 3, "X")
+    def pose(fwd_side):
+        out = []
+        for c in base:
+            side, leg, low, arm, fore = weights(c)
+            q = c.copy()
+            if leg > 0:
+                ahead = side == fwd_side
+                th = WALK["thigh"] if ahead else -WALK["thighBack"]
+                hip = Vector((side * hip_x, 0, hip_z)); q = hip + rot(th * leg) @ (q - hip)
+                if not ahead and low > 0:                   # the back leg's knee bends, its foot lifts behind
+                    knee = hip + rot(th * leg) @ (Vector((c.x, 0, knee_z)) - hip)
+                    q = knee + rot(-WALK["knee"] * low * leg) @ (q - knee)
+            if arm > 0:
+                a = (WALK["arm"] if side != fwd_side else -WALK["arm"]) * arm   # arms swing against the legs
+                sh = Vector((side * sh_x, 0, sh_z)); q = sh + rot(a) @ (q - sh)
+                if fore > 0 and side != fwd_side:
+                    el = sh + rot(a) @ (Vector((c.x, 0, el_z)) - sh); q = el + rot(WALK["elbow"] * fore * arm) @ (q - el)
+            out.append(q)
+        return out
+    ob.shape_key_add(name="Basis", from_mix=False)
+    for name, side in (("stride_l", 1), ("stride_r", -1)):
+        k = ob.shape_key_add(name=name, from_mix=False)
+        for i, q in enumerate(pose(side)): k.data[i].co = q
+
+def export_people(built):
+    """Export with the morph targets (positions only) and without quantization: quantize_glb.py doesn't carry morph
+    targets, and these models are small. build.json in the same form as the other sets."""
+    os.makedirs(OUT, exist_ok=True); report = {}
+    for name, ob in built.items():
+        path = os.path.join(OUT, f"{name}.glb")
+        bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=False, export_yup=True,
+                                  export_cameras=False, export_lights=False, export_animations=False, export_texcoords=False,
+                                  export_normals=True, export_vertex_color="ACTIVE", export_image_format="NONE", export_materials="EXPORT",
+                                  export_morph=True, export_morph_normal=False)
+        tris = sum(len(pg.vertices) - 2 for pg in ob.data.polygons)
+        report[name] = {"triangles": tris, "bytes": os.path.getsize(path), "materials": [m.name for m in ob.data.materials],
+                        "morphTargets": [k.name for k in ob.data.shape_keys.key_blocks[1:]]}
+        print(f"NPC {name} triangles={tris} bytes={os.path.getsize(path)}")
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "cc-people.blend"))
+    import hashlib
+    inputs = ["plan.json", "build_cc_people.py", "SOURCES.json", "../realism-kit/kit.py"]
+    sha = lambda f: hashlib.sha256(open(os.path.join(HERE, f), "rb").read().replace(b"\r\n", b"\n")).hexdigest()
+    json.dump({"inputs": {f: sha(f) for f in inputs}, "assets": report}, open(os.path.join(HERE, "build.json"), "w"), indent=1, sort_keys=True)
 
 if __name__ == "__main__":
     kit.reset()
     built = {p["id"]: person(p) for p in PLAN["people"]}
     for img in list(bpy.data.images): bpy.data.images.remove(img)
-    kit.export_all(built, HERE, OUT, "cc-people.blend", ["plan.json", "build_cc_people.py", "SOURCES.json", "../realism-kit/kit.py", "../realism-kit/quantize_glb.py"], "NPC")
+    export_people(built)
