@@ -1,6 +1,6 @@
 import {Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import * as THREE from 'three';
-import {Canvas,useFrame,useThree} from '@react-three/fiber';
+import {Canvas,useThree} from '@react-three/fiber';
 import {Html,OrbitControls} from '@react-three/drei';
 import type {OrbitControls as OrbitControlsImpl} from 'three-stdlib';
 import {usePageVisible,usePowerProfile,wake} from '../../lib/power';
@@ -227,8 +227,16 @@ function EngineNpcs({floor}:{floor:number}){
   detail:()=>{const a=engine.agents.get(id),cur=engine.current(id);if(!a)return 'Arriving';if(a.state==='navigating'||a.state==='traveling')return STATE_LABEL[a.state];return cur?NPC_DOING[cur.action]??STATE_LABEL[a.state]:'Looking around';}})),[floor,engine]);
  return <Suspense fallback={null}><SeatedAgents floor={floor} base={BASE[floor]} animate seats={people} onPick={()=>{}}/></Suspense>;
 }
-/** Drives the NPCs' choices each frame; floors off screen decide once a second. */
-function NpcLifeDriver({life,shown}:{life:NpcLife;shown:number}){useFrame((_,dt)=>life.step(Math.min(dt,.25),shown));return null;}
+/**
+ * Drives the NPCs' choices on a quarter-second timer, not on frames: the building view draws on demand, so with nobody
+ * moving there would be no frame to start anyone. A choice wakes the engine, whose driver then keeps frames coming while
+ * people walk. Floors off screen decide once a second (NpcLife).
+ */
+function NpcLifeDriver({life,shown}:{life:NpcLife;shown:number}){
+ const invalidate=useThree(s=>s.invalidate);
+ useEffect(()=>{const t=setInterval(()=>{life.step(.25,shown);invalidate();},250);return ()=>clearInterval(t);},[life,shown,invalidate]);
+ return null;
+}
 
 function FloorCrowd({floor,animate,realRooms=NO_ROOMS,real=false}:{floor:number;animate:boolean;realRooms?:readonly string[];real?:boolean}){
  // Floors 1 to 3 with realism: the NPCs are the engine's (EngineNpcs); the basement keeps its scripted drivers.
