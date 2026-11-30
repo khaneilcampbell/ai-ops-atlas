@@ -32,7 +32,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 4. Organizational memory and knowledge | Built, in review | #582 (stacked on #581) | Migration 0003 (applied); Output Library |
 | 5. Smart building interactions | Waiting: realism stack #559-#570 still open | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
 | 6. Strategy meetings | Built, in review (3D room waits for Phase 5) | #583 (stacked on #582) | 2, 3, 4, 5; Strategy Center chairs |
-| 7. Scenario planning | Not started | | 2, 4; missions engine |
+| 7. Scenario planning | Built, in review | (stacked on #583) | 2, 4; missions engine |
 | 8. Organizational learning | Not started | | 4; evaluation and improvement (`src/intelligence/`) |
 | 9. City-wide coordination | Not started | | 1-8 |
 
@@ -363,15 +363,66 @@ read missions, so the Strategy Center there says so.
 - Follow-up tasks are created one per meeting with Khaneil's click; splitting a report into individual
   recommended actions needs structured report output (Phase 8).
 
-## Phases 5 and 7-9: plans
+## Phase 7: Scenario planning
+
+Branch `claude/project-thread-l4tr5e-phase7`, stacked on Phase 6.
+
+### What was built
+
+- `src/intelligenceCore/scenarios.ts`: a scenario is an objective, a budget, Khaneil's available hours and
+  editable assumptions (minutes per approval, minutes per step review, hours per step he does himself).
+  It runs the objective through the real mission planner (`validateMissionRequest`, `planMission`, dry run)
+  and compares six strategies over that plan:
+  - Low-cost: agents do only steps capped at $0.30 or less; Khaneil does the rest.
+  - Balanced: the planner's plan; Khaneil approves it and reviews the report.
+  - High-resource: the plan plus every independent review that applies.
+  - Manual: Khaneil does every step; no model spend.
+  - AI-assisted: agents do every step and Khaneil reviews each one.
+  - Automated: agents do every step; Khaneil approves the plan and gates only.
+- Every figure carries its basis:
+  - Recorded: the per-step cost caps the engine enforces, and the average actual cost of the same work in
+    completed tasks of past live missions (dry runs are left out).
+  - Assumption: the numbers Khaneil types.
+  - Estimate: arithmetic over the two (his hours; an upper bound on duration from plan depth times the
+    15-minute task limit).
+  With no history the typical cost is "Unknown", never invented. No confidence scores, no forecasts, no model.
+- `recommend()`: among strategies that fit both the budget and his hours, the lowest worst-case cost, then
+  the fewest extra risks, then the fewest of his hours. Says why, or says nothing fits.
+- `scenarioMarkdown()`: the report (assumptions, comparison, recommendation, steps, risks) for export.
+- `markdownPdf()` in `src/reports/pdf.ts` reuses the existing dependency-free PDF writer, so "Save as PDF"
+  works on the web page and in the Mac app through the existing `save_pdf` command (no Rust change).
+- `src/views/core/ScenarioConsole.tsx`: a Scenario Planning section in the Intelligence Core with the
+  form, the comparison table (pick a row for its detail), steps with dependencies, outputs, success
+  criteria, risks, sensitive actions held for Khaneil, Save as PDF and Copy as Markdown.
+
+### Turning a scenario into work
+
+- A strategy where agents do every step: "Turn into a dry-run mission" (existing `createMission`); nothing
+  runs until Khaneil approves its plan in the Task Center.
+- A strategy with steps for Khaneil: "Create N tasks for you" in the Task Center, each requiring approval.
+- The simulation itself writes nothing and calls nothing.
+
+### Testing (2026-11-30)
+
+Lint, typecheck: pass. `npm test`: 2974 pass, 1 fail (the known `scene.test.ts` timing test, which fails
+on main too). 14 new scenario tests (determinism, labels, no-history, history from live missions only,
+manual costs $0, low-cost and high-resource rules, assumptions, recommendation, budget and hours fit,
+refused objectives, held sensitive actions, Markdown export) and 1 new PDF test. Screenshots at 1512 and 390.
+
+### Limitations
+
+- Durations are upper bounds from the task limit, not a schedule; Atlas has no recorded task durations yet.
+- High-resource extra reviews show the cost of asking for them; the planner still decides the reviews of
+  a real mission.
+- Scenarios are not saved; export the PDF to keep one.
+
+## Phases 5, 8 and 9: plans
 
 Each plan names what it reuses. Details are filled in when the phase starts.
 
 - **Phase 5, smart building.** Extend the Interaction Engine object registry to the Command Center's
   objects on top of the realism stack branches (coordinate with that thread; files `src/interaction/*`,
   `GalleriaInterior.tsx`); room responses driven by Phase 1 events.
-- **Phase 7, scenarios.** Deterministic cost and resource calculations from recorded usage and prices;
-  scenarios stored as draft missions; conversion only through approval.
 - **Phase 8, learning.** Extend evaluation and improvement records to missions; periodic review as a
   scheduled n8n draft (publishing needs Khaneil).
 - **Phase 9, city-wide.** Server event table and fan-out; incident lifecycle on top of Phase 1 incidents

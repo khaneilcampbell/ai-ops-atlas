@@ -146,3 +146,31 @@
 .icore-room-wall ul { margin: var(--space-2) 0 0; padding-left: var(--space-7); display: flex; flex-direction: column; gap: var(--space-2); }
 .icore-room-wall i { color: var(--gold); font-style: normal; }
 @media (max-width: 520px) { .icore-meet-facts { grid-template-columns: 1fr; } .icore-meet-facts dt { margin-top: var(--space-2); } }
+
+/* Scenario planning (Phase 7) */
+.icore-scn-form { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); }
+.icore-scn-obj { grid-column: 1 / -1; }
+.icore-scn-obj, .icore-scn-num { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-xs); color: var(--on-dark-2); min-width: 0; }
+.icore-scn-obj textarea, .icore-scn-num input { background: var(--forest-900); color: var(--on-dark); border: 1px solid var(--glass-line-strong); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); font: inherit; font-size: var(--text-sm); min-width: 0; resize: vertical; }
+.icore-scn-table { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-xs); }
+.icore-scn-row { display: grid; grid-template-columns: 1.4fr 1.1fr repeat(4, 1fr) 0.9fr; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: transparent; border: 1px solid transparent; color: var(--on-dark); font: inherit; text-align: left; cursor: pointer; }
+.icore-scn-row.head { color: var(--on-dark-2); cursor: default; text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; }
+.icore-exec button.icore-scn-row { background: transparent; color: var(--on-dark); border: 1px solid transparent; border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); font-weight: 400; }
+.icore-exec button.icore-scn-row:hover { background: var(--glass-line); }
+.icore-exec .icore-scn-row.on { border-color: var(--gold); background: rgba(212, 175, 55, 0.08); }
+.icore-scn-row .ok { color: var(--good); }
+.icore-scn-row .no { color: var(--warn); }
+.icore-scn-tag { display: inline-block; margin-left: var(--space-2); font-style: normal; font-size: 10px; color: var(--forest-900); background: var(--gold); border-radius: 999px; padding: 0 var(--space-3); }
+.icore-scn-fig { display: inline-flex; flex-direction: column; line-height: 1.2; }
+.icore-scn-fig small { font-size: 9px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--on-dark-2); }
+.icore-scn-fig.b-estimate small { color: #c9b77a; }
+.icore-scn-why { margin: 0; font-size: var(--text-sm); color: var(--on-dark); }
+.icore-scn-steps { display: flex; flex-direction: column; gap: var(--space-2); }
+.icore-scn-steps li.you b { color: var(--gold); }
+.icore-scn-steps small { color: var(--on-dark-2); }
+@media (max-width: 720px) {
+  .icore-scn-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .icore-scn-row { grid-template-columns: 1fr 1fr 1fr; }
+  .icore-scn-row.head { display: none; }
+  .icore-scn-row > span:nth-child(2) { grid-column: 2 / -1; }
+}

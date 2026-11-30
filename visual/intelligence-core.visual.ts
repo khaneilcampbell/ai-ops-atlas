@@ -92,4 +92,13 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await settle(page, 1);
     await meet.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${w}-10-meetings.png` });
+    // Phase 7: Scenario Planning compares six strategies with every figure labelled.
+    const scn = panel.getByRole("region", { name: "Scenario Planning" });
+    await scn.scrollIntoViewIfNeeded();
+    await settle(page, 1);
+    await page.screenshot({ path: `${out}/${w}-11-scenarios.png` });
+    await scn.getByRole("row", { name: /Low-cost/ }).click();
+    await scn.getByRole("article").scrollIntoViewIfNeeded();
+    await settle(page, 1);
+    await page.screenshot({ path: `${out}/${w}-12-scenario-detail.png` });
   });
