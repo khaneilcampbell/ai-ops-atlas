@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { rosterFromFiles } from "../../server/executive/roster";
 import { contractProblems, DEPARTMENTS, WORK_KINDS } from "./departments";
 import {
+  allowedTools,
   authorizeMissionTask,
   can,
   screenUntrusted,
@@ -315,6 +316,34 @@ const msg = (over: Partial<MissionMessage> = {}): MissionMessage => ({
   correlation_id: "mission-abc",
   sent_at: "2026-11-29T12:00:00.000Z",
   ...over,
+});
+
+describe("Business Operations live grants", () => {
+  it("lets Leila research with web search and Claire draft requirements, with no outside writes", () => {
+    expect(allowedTools("research.market", "benjaire-product-lab")).toContain(
+      "research.web_search",
+    );
+    expect(
+      allowedTools("research.competitors", "benjaire-product-lab"),
+    ).toContain("research.web_search");
+    const claire = allowedTools(
+      "requirements.customer",
+      "benjaire-inquiry-manager",
+    );
+    expect(claire).toEqual(
+      expect.arrayContaining(["model.advanced", "handoff.report"]),
+    );
+    expect(claire).not.toContain("research.web_search");
+    const sides = new Set(
+      [
+        ...allowedTools("research.market", "benjaire-product-lab"),
+        ...claire,
+      ].map((id) => CAPABILITIES.find((c) => c.id === id)!.sideEffect),
+    );
+    expect(
+      [...sides].every((s) => ["none", "internal_write", "spend"].includes(s)),
+    ).toBe(true);
+  });
 });
 
 describe("communication protocol", () => {

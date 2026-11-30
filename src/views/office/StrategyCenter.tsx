@@ -8,21 +8,27 @@ import type { LightMode } from "../map3d/living";
 import { night as cityNight } from "../map3d/materials";
 import { GALLERIA_NAME } from "../map3d/galleriaPlan";
 import { useAtlas } from "../../state";
-import type { IdentityStatus } from "../../registry/agentStatus";
 import { identityFor } from "../../registry/identity";
 import { useGraphics, type GraphicsSpec } from "../../realism/graphics";
-import { AgentCard, GraphicsPicker, RealismCanvas, StudioEnvironment, useLiveAtlas, type Former } from "../../realism/stage";
+import { GraphicsPicker, RealismCanvas, StudioEnvironment, useLiveAtlas, type Former } from "../../realism/stage";
 import { buildMaterialLibrary, type MaterialLibrary } from "../../realism/materials";
 import { RealismAsset, type Placement } from "../../realism/assets";
 import { drawWall, WALL_TABS, wallModel, type WallTab } from "../../realism/presentationWall";
 import { strategyLayout } from "../../realism/roomLayouts";
-import { assignSeats, strategyUnit, STRATEGY_NAME, STRATEGY_PLAN as P, type SeatAssignment } from "../../realism/strategyCenterPlan";
+import { assignSeats, strategyUnit, STRATEGY_NAME, STRATEGY_OFFICE_ID, STRATEGY_PLAN as P, type SeatAssignment } from "../../realism/strategyCenterPlan";
+import { useInteraction } from "../../interaction/store";
+import { chairId, strategyNavigator, strategyObjects } from "../../interaction/strategyCenterObjects";
+import type { ActionId } from "../../interaction/types";
+import { AgentFigures, InteractionDriver } from "./interaction/AgentFigures";
+import { ChairOutline } from "./interaction/ChairOutline";
+import { ActionRing, ActivityQueue, ChairPanel } from "./interaction/InteractionUI";
 import { centroid } from "./galleriaFitout";
 import CityOutside from "./CityOutside";
 import { useInteriorTrackpad, lookHint } from "./useInteriorTrackpad";
 import { enterBuilding } from "./store";
 import "../../styles/skyline.css";
 import "../../styles/strategy-center.css";
+import "../../styles/interaction.css";
 
 const HX = P.room.width / 2, HZ = P.room.depth / 2, H = P.room.height;
 /** The Strategy Center sits on Floor 2 of Atlas Command Center, 13 m above the street (galleriaPlan.ts section). */
@@ -152,13 +158,17 @@ function Room({ spec, night, onSeat, wall, tab, onWall }: { spec: GraphicsSpec; 
 
 function SeatTags({ seats, picked, onSeat }: { seats: SeatAssignment[]; picked: number | null; onSeat: (i: number) => void }) {
   const { catalog } = useAtlas();
+  const e = useInteraction();
   return (
     <>
       {seats.map((s, i) => {
+        // A chair someone is using or walking to shows that agent's own tag over its figure instead.
+        // The selected chair shows its action ring instead.
+        if (e.holders(chairId(s.seat.index)).length || picked === i) return null;
         const label = s.holder.kind === "owner" ? s.holder.label : s.holder.kind === "agent" ? identityFor(s.holder.agentId, catalog.agents).name : "Open seat";
         return (
           <Html key={i} position={[s.seat.at[0], 1.62, s.seat.at[1]]} center zIndexRange={[20, 0]}>
-            <button className={`sc-tag ${s.holder.kind}`} aria-pressed={picked === i} onClick={() => onSeat(i)}>{label}</button>
+            <button className={`sc-tag ${s.holder.kind}`} aria-pressed={picked === i} onClick={() => onSeat(i)} title={s.holder.kind === "agent" ? "Assigned seat" : undefined}>{label}</button>
           </Html>
         );
       })}
@@ -166,17 +176,16 @@ function SeatTags({ seats, picked, onSeat }: { seats: SeatAssignment[]; picked: 
   );
 }
 
-function SeatCard({ s, status, openTasks, onClose }: { s: SeatAssignment; status: IdentityStatus; openTasks: number; onClose: () => void }) {
-  if (s.holder.kind === "owner") return <aside className="sc-card"><button className="sc-x" onClick={onClose} aria-label="Close">×</button><b>Khaneil</b><span>Head of the table. The presentation wall faces this chair.</span></aside>;
-  if (s.holder.kind === "open") return <aside className="sc-card"><button className="sc-x" onClick={onClose} aria-label="Close">×</button><b>Open seat</b><span>No agent is assigned here yet. Seats follow the essential roles and the Command Center team.</span></aside>;
-  return <AgentCard agentId={s.holder.agentId} role={s.holder.role} status={status} openTasks={openTasks} onClose={onClose} />;
-}
 
 /**
  * Atlas Strategy Center (Realism Engine pilot, behind Settings > Labs): an executive boardroom on Floor 2 of
  * Atlas Command Center. Blender-built furniture and architecture with baked light, physically based materials,
  * the live city outside the glass, each agent's assigned chair (named, as in a real boardroom) and a business intelligence wall fed by the
- * Command Center mission, the Task Center and the agent registry. Read-only: its buttons open the existing tabs.
+ * Command Center mission, the Task Center and the agent registry.
+ *
+ * Its chairs are the Agent Interaction Engine's first objects (Khaneil, Nov 30): tap a chair for the gold outline
+ * and the action ring, choose an agent, and it walks in from the door, around the table, and sits. Work files a
+ * real Task Center task; the agent shows Working only while that task runs.
  */
 export default function StrategyCenter({ light }: { light: LightMode }) {
   const night = light === "night";
@@ -185,27 +194,57 @@ export default function StrategyCenter({ light }: { light: LightMode }) {
   const [tab, setTab] = useState<WallTab>("overview");
   const [picked, setPicked] = useState<number | null>(null);
   const [wallOpen, setWallOpen] = useState(false);
+  const [agent, setAgent] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"menu" | "work" | "inspect">("menu");
+  const engine = useInteraction();
   useEffect(() => { cityNight.value = night ? 1 : 0; }, [night]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); backToCommandCenter(); } }; window.addEventListener("keydown", k, true); return () => window.removeEventListener("keydown", k, true); }, []);
 
   const seats = useMemo(() => assignSeats(catalog.agents), [catalog.agents]);
+  const nav = useMemo(() => strategyNavigator(), []);
+  const objects = useMemo(() => strategyObjects(catalog.agents, seats), [catalog.agents, seats]);
+  // The room registers its chairs with the engine while it is open; agents waiting for them carry on.
+  useEffect(() => {
+    const off = engine.registerRoom(STRATEGY_OFFICE_ID, nav, objects);
+    engine.resume(STRATEGY_OFFICE_ID);
+    return off;
+  }, [engine, nav, objects]);
+  const pickSeat = (i: number) => { setPicked(i); setWallOpen(false); setPanel("menu"); };
+  // Tapping an agent selects it (its activity queue opens) and, when it is seated, opens its chair's menu.
+  const pickAgent = (id: string) => {
+    setAgent(id);
+    const held = engine.agents.get(id)?.objectId;
+    const i = held ? seats.findIndex((x) => chairId(x.seat.index) === held) : -1;
+    if (i >= 0) pickSeat(i);
+  };
+  const chair = picked === null ? null : objects.find((o) => o.id === chairId(seats[picked].seat.index)) ?? null;
+  const act = (a: ActionId) => {
+    if (!chair) return;
+    if (a === "inspect") return setPanel("inspect");
+    if (a === "work") return setPanel("work");
+    if (!agent) return;
+    const r = engine.request(agent, chair.id, a);
+    if (r.ok) setPicked(null);
+  };
   const live = useLiveAtlas(seats.filter((s) => s.holder.kind === "agent").length);
   const wall = live.wall;
-  const pickedSeat = picked === null ? null : seats[picked];
-  const seatStatus = pickedSeat?.holder.kind === "agent" ? live.statusOf(pickedSeat.holder.agentId) : "unknown";
-  const openTasks = pickedSeat?.holder.kind === "agent" ? live.openTasksOf(pickedSeat.holder.agentId) : 0;
   const unit = strategyUnit();
   const anchor = centroid(unit.poly);
 
   return (
-    <section className={`skyline-interior strategy-center ${night ? "night" : "day"}`} aria-label={`${STRATEGY_NAME} interior`} data-preset={preset}>
+    <section className={`skyline-interior strategy-center ${night ? "night" : "day"}${chair ? " ix-menu-open" : ""}`} aria-label={`${STRATEGY_NAME} interior`} data-preset={preset}>
       <RealismCanvas night={night} spec={spec} preset={preset} power={power} camera={{ position: [6.3, 1.7, 2.2], fov: 52 }}>
         <Camera />
         <Lights spec={spec} night={night} />
         <Suspense fallback={null}>
-          <Room spec={spec} night={night} seats={seats} onSeat={(i) => { setPicked(i); setWallOpen(false); }} wall={wall} tab={tab} onWall={() => { setWallOpen(true); setPicked(null); }} />
+          <Room spec={spec} night={night} seats={seats} onSeat={pickSeat} wall={wall} tab={tab} onWall={() => { setWallOpen(true); setPicked(null); }} />
+          {chair && <ChairOutline object={chair} model={spec.lod === 0 ? "exec_chair" : "exec_chair_lod1"} />}
+          <AgentFigures roomId={STRATEGY_OFFICE_ID} picked={agent} onPick={pickAgent} />
         </Suspense>
-        <SeatTags seats={seats} picked={picked} onSeat={(i) => { setPicked(i); setWallOpen(false); }} />
+        <InteractionDriver />
+        {chair && panel === "menu" && <ActionRing object={chair} agentId={agent} onAction={act} />}
+        {/* The room's glass is drawn inside Room from the shared kit (PR #565), not here. */}
+        <SeatTags seats={seats} picked={picked} onSeat={pickSeat} />
         {/* The live city outside, from this room's own place on Floor 2 (the Command Center's map footprint). */}
         <CityOutside building={GALLERIA_NAME} span={P.room.width} clearSpan={70} elevation={STRATEGY_FLOOR_Y}
           scaleOverride={(s) => (s.galleria ? 1 / s.galleria.s : undefined)}
@@ -220,9 +259,10 @@ export default function StrategyCenter({ light }: { light: LightMode }) {
         {WALL_TABS.map((t) => <button key={t.tab} aria-pressed={tab === t.tab} onClick={() => { setTab(t.tab); setWallOpen(true); setPicked(null); }}>{t.label}</button>)}
         <GraphicsPicker chosen={chosen} preset={preset} />
       </nav>
-      {pickedSeat && <SeatCard s={pickedSeat} status={seatStatus} openTasks={openTasks} onClose={() => setPicked(null)} />}
-      {wallOpen && !pickedSeat && <WallCard tab={tab} onClose={() => setWallOpen(false)} />}
-      {!pickedSeat && !wallOpen && <aside className="skyline-interior-note">{STRATEGY_NAME}<span>Tap a chair to see who sits there, or the presentation wall for live missions, tasks and agents. {lookHint()}</span></aside>}
+      {chair && <ChairPanel object={chair} agentId={agent} onAgent={setAgent} mode={panel} onMode={setPanel} onClose={() => setPicked(null)} onDone={() => setPicked(null)} />}
+      {agent && <ActivityQueue agentId={agent} onClose={() => setAgent(null)} />}
+      {wallOpen && !chair && <WallCard tab={tab} onClose={() => setWallOpen(false)} />}
+      {!chair && !wallOpen && !agent && <aside className="skyline-interior-note">{STRATEGY_NAME}<span>Tap a chair to send an agent there: sit, work on a real task, attend a meeting or relax. Or tap the presentation wall for live missions, tasks and agents. {lookHint()}</span></aside>}
     </section>
   );
 }

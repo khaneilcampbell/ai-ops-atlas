@@ -74,7 +74,10 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "benjaire-product-lab-competitors": RESEARCHER,
   "benjaire-product-lab-scoring": ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report", "decision.record", "improvement.propose"],
   "benjaire-product-lab-brief": ["memory.retrieve", "memory.write_working", "model.light", "model.advanced", "handoff.report", "improvement.propose"],
-  "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "model.advanced", "handoff.report", "decision.record", "improvement.propose"],
+  "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record", "improvement.propose"],
+  // Organizational missions, Business Operations live (Khaneil, 2026-11-29): customer requirements drafts
+  // inside Atlas. No outside writes: contacting a customer stays an approval-only action.
+  "benjaire-inquiry-manager": ["memory.retrieve", "memory.write_working", "model.light", "model.advanced", "handoff.report", "decision.record"],
   // Atlas Executive (server control plane, 2026-11-22): plans, delegates and verifies. It runs no model itself.
   "atlas-executive": ["tasks.delegate", "status.read", "decision.record", "executive.verify"],
   // Engineering Division (Phase 2): both report to atlas-executive. QA can't edit code; Engineering can't pass its own work.
