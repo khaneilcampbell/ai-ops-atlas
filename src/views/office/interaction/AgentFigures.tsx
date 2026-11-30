@@ -16,10 +16,11 @@ import { cityFigureFor, type CityFigure } from "../../../registry/cityFigures";
 /** The office's rigged figure: the same file and loader options as the desks (views/office/models.tsx), one cache. */
 const AGENT_URL = `${import.meta.env.BASE_URL}models/office/agent.glb`;
 /**
- * Agents with their own realistic rigged model (Meshy model, rigged and animated in Mixamo), by persona id. Each GLB
- * carries walk, idle, sit and standToSit clips (interaction/clipRig.ts). Everyone else wears the office figure.
+ * Agents with their own rigged 3D model, by persona id. Each GLB carries walk, idle, sit and standToSit clips on the
+ * Mixamo skeleton (interaction/clipRig.ts). Andre Thompson: his icon-style figure (Tripo from his full-body design),
+ * skinned in Blender to the Mixamo rig and clips of his first model, 1.83 m. Everyone else wears the office figure.
  */
-export const REALISTIC_MODELS: Record<string, string> = {};
+export const REALISTIC_MODELS: Record<string, string> = { "benjaire-ops-monitor": "models/office/andre.glb" };
 const modelUrl = (personaId: string) => (REALISTIC_MODELS[personaId] ? `${import.meta.env.BASE_URL}${REALISTIC_MODELS[personaId]}` : null);
 /** Seated hips sit this far above the seat's top (the cushion gives a little). */
 const HIP_ABOVE_SEAT = 0.06;

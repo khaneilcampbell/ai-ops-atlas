@@ -1,2 +1,3 @@
 - 2026-11-30 · In the Strategy Center you can now tap a chair, pick an agent and send it there: it walks in from the door, around the table, and sits. Choose Sit Down, Work, Attend Meeting, Relax or Stand Up. Work files a real Task Center task, and the agent only shows as working while that task actually runs. Tap an agent to see what it is doing, what is next, and to cancel or reorder (#PR)
 - 2026-11-30 · Agents in the Strategy Center now look like their avatars: Andre Thompson walks in bald, with his grey goatee and charcoal henley (#556)
+- 2026-11-30 · Andre Thompson now has his own 3D figure in the Strategy Center, drawn like his Atlas icon: he walks in with a real walk clip, sits and stands up (#556)

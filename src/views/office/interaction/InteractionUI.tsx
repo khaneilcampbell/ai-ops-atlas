@@ -12,6 +12,8 @@ import { ACTIONS } from "../../../interaction/actions";
 import { useInteraction } from "../../../interaction/store";
 import { workStatusOf } from "../../../interaction/store";
 import { RIG_NOTE } from "../../../interaction/figureRig";
+import { CLIP_RIG_NOTE } from "../../../interaction/clipRig";
+import { REALISTIC_MODELS } from "./AgentFigures";
 import { BEHAVIOR_MODES, MODE_LABEL, STATE_LABEL, type Activity, type ActionId, type InteractiveObject } from "../../../interaction/types";
 import type { InteractionEngine } from "../../../interaction/engine";
 
@@ -236,7 +238,7 @@ export function ActivityQueue({ agentId, onClose }: { agentId: string; onClose: 
       <p className="ix-hint">{me.mode === "manual" ? "Does only what you ask." : me.mode === "assisted" ? "Suggests what to do next when idle; you confirm." : "When idle for a while, takes a free seat to relax. Never starts real work on its own."}</p>
       {tip && <div className="ix-tip">Suggestion: Relax, {tip.reason}. <button onClick={() => e.request(agentId, tip.objectId, tip.action)}>Do it</button></div>}
       {recent.length > 0 && <><div className="ix-label">Recent</div><ul className="ix-recent">{recent.map((a) => <li key={a.id}>{when(a.endedAt)} · {ACTIONS[a.action].label}: {a.status}{a.note ? `. ${a.note}` : ""}{a.taskId ? <> <button className="ix-link" onClick={() => openTask(a.taskId!)}>Task</button></> : null}</li>)}</ul></>}
-      <p className="ix-fine">{RIG_NOTE}</p>
+      <p className="ix-fine">{REALISTIC_MODELS[who.personaId] ? CLIP_RIG_NOTE : RIG_NOTE}</p>
       </div>
     </aside>
   );
