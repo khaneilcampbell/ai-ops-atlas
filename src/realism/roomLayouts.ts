@@ -2,8 +2,10 @@ import type { Pt } from "../views/map3d/roads";
 import { ccDesks } from "../views/office/commandCenterInteriorPlan";
 import { STRATEGY_PLAN as SP, strategySeats, strategyUnit } from "./strategyCenterPlan";
 import { ATRIUM_X, MISSION_CENTRE, MISSION_PLAN as MP, deskLocal, insideRoom, missionUnit, opsWall, workstations } from "./missionControlPlan";
-import { GALLERIA_UNITS, insidePoly } from "../views/map3d/galleriaPlan";
+import { GALLERIA, GALLERIA_DOOR, GALLERIA_UNITS, insidePoly } from "../views/map3d/galleriaPlan";
+import { GALLERIA_IN, parkingBays } from "../views/office/galleriaFitout";
 import FURN from "../../assets/cc-furniture/plan.json";
+import SVC from "../../assets/cc-service/plan.json";
 import KIT from "../../assets/atlas-kit/plan.json";
 
 /**
@@ -14,7 +16,7 @@ import KIT from "../../assets/atlas-kit/plan.json";
  * these lists, so a chair or desk stands in the same place in every view. Points are room metres: origin at the
  * unit's vertex average, +x toward the atrium (the plan's x turned round, as on the map), +z the plan's y.
  */
-export type RoomDir = "strategy-center" | "mission-control" | "cc-furniture" | "atlas-kit";
+export type RoomDir = "strategy-center" | "mission-control" | "cc-furniture" | "atlas-kit" | "cc-service";
 export interface Piece { name: string; dir: RoomDir; items: { p: [number, number, number]; yaw?: number; s?: [number, number, number] }[]; detail: "near" | "all" }
 export interface RoomLayout { unit: string; centre: Pt; pieces: Piece[]; seats: { at: Pt; yaw: number }[] }
 
@@ -116,6 +118,8 @@ export function workstationsLayout(busy: (deskIndex: number) => boolean): RoomLa
   };
 }
 
+/** The cutaway's stone room floor stands 7 cm up, clear of the floor plate's own 4.8 cm top (CutawayRooms stoneFloor); the cutaway lifts the rooms' furniture and seated agents by the same amount, so everything stands on it. */
+export const RUG_Y = 0.07;
 const unitCentre = (id: string) => vertexAverage(GALLERIA_UNITS.find((u) => u.id === id)!.poly);
 const unitHalf = (id: string) => { const poly = GALLERIA_UNITS.find((u) => u.id === id)!.poly, xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]); return [(Math.max(...xs) - Math.min(...xs)) / 2, (Math.max(...ys) - Math.min(...ys)) / 2]; };
 
@@ -176,6 +180,7 @@ export function quietLayout(): RoomLayout {
   return {
     unit: QUIET_UNIT, centre, seats,
     pieces: [
+      { name: "area_rug", dir: "atlas-kit", detail: "all", items: [{ p: [0, 0, 0.55] }] },
       { name: "sofa", dir: "cc-furniture", detail: "all", items: [{ p: [0, 0, sofaZ], yaw: 0 }] },
       { name: "lounge_chair", dir: "cc-furniture", detail: "all", items: seats.slice(S.seats).map((q) => ({ p: [q.at[0], 0, q.at[1]], yaw: q.yaw })) },
       { name: "coffee_table", dir: "cc-furniture", detail: "all", items: [{ p: [0, 0, 0.35] }] },
@@ -237,6 +242,8 @@ export function receptionLayout(unit = "F1-market"): RoomLayout {
     piece("sofa", "cc-furniture", sofas),
     piece("lounge_chair", "cc-furniture", chairs),
     piece("coffee_table", "cc-furniture", at(groups.map(([x, z]) => [x, z - 0.25] as Pt))),
+    // Rugs only under the seating (the Strategy Center look: stone floors, fabric where people sit).
+    piece("area_rug", "atlas-kit", groups.map(([x, z]) => ({ p: [x, 0, z + 0.1] }))),
   ], seatsOf([...sofas, ...chairs]));
 }
 /** Ground floor offices (directory, administration): workstations; the collaboration room gets a reading table. */
@@ -257,15 +264,97 @@ export function visitorDeskLayout(unit = "F1-bakery"): RoomLayout {
   return layout(unit, [piece("reception_desk", "cc-furniture", [{ p: [0, 0, -unitHalf(unit)[1] + 1.6], yaw: 0 }])]);
 }
 
+/** Which way (room z, +1 or -1) a unit's atrium side is: its fronts and doors face that way. */
+const atriumSide = (unit: string) => Math.sign(GALLERIA.column[1] - unitCentre(unit)[1]) || -1;
+const unitOf = (id: string) => GALLERIA_UNITS.find((u) => u.id === id)!;
+
+/**
+ * WCs (and WCs and storage): the Strategy Center's walnut in WC cubicles side by side along the far wall, doors toward
+ * the atrium, and a limestone vanity backed against the side wall. With `storage`, half the far wall is walnut shelving.
+ */
+export function wcLayout(unit: string, storage = false): RoomLayout {
+  const C = SVC.wc_cubicle, V = SVC.vanity, S = SVC.storage_shelf, [hx, hz] = unitHalf(unit), front = atriumSide(unit);
+  const zFar = -front * (hz - C.depth / 2 - 0.2), yaw = front < 0 ? 0 : Math.PI, span = 2 * hx - 0.8;
+  const n = Math.max(1, Math.floor((storage ? span / 2 : span) / C.width));
+  const x0 = -hx + 0.4;
+  const cubicles: Item[] = Array.from({ length: n }, (_, i) => ({ p: [x0 + C.width * (i + 0.5), 0, zFar], yaw }));
+  const shelvesFrom = x0 + n * C.width + 0.3, shelves: Item[] = [];
+  if (storage) for (let x = shelvesFrom + S.width / 2; x + S.width / 2 <= hx - 0.3; x += S.width + 0.02) shelves.push({ p: [x, 0, -front * (hz - S.depth / 2 - 0.2)], yaw });
+  // The vanity's back (+z) against the left wall: turned a quarter, its user faces into the room.
+  const vanity: Item = { p: [-hx + V.depth / 2 + 0.08, 0, front * Math.min(hz * 0.3, hz - V.length / 2 - 0.3)], yaw: -Math.PI / 2 };
+  return layout(unit, [piece("wc_cubicle", "cc-service", cubicles), piece("vanity", "cc-service", [vanity]), ...(shelves.length ? [piece("storage_shelf", "cc-service", shelves)] : [])]);
+}
+/** Storage, deliveries and the archive: rows of walnut shelving back to back, as the Knowledge Repository's stacks. */
+export function storageLayout(unit: string): RoomLayout {
+  const S = SVC.storage_shelf, rows = gridIn(unit, [S.width + 0.02, 2.0], [S.width, S.depth * 2 + 0.04], 0.6);
+  return layout(unit, [piece("storage_shelf", "cc-service", [...at(rows.map(([x, z]) => [x, z - S.depth / 2 - 0.02] as Pt), 0), ...at(rows.map(([x, z]) => [x, z + S.depth / 2 + 0.02] as Pt), Math.PI)])]);
+}
+/** Server and technical rooms: graphite racks in rows, fronts facing each other across a cold aisle. */
+export function serverLayout(unit: string): RoomLayout {
+  const R = SVC.server_rack, racks = gridIn(unit, [R.width + 0.02, R.depth + 1.2], [R.width, R.depth], 0.8);
+  const zs = [...new Set(racks.map(([, z]) => z.toFixed(2)))];
+  return layout(unit, [piece("server_rack", "cc-service", racks.map(([x, z]) => ({ p: [x, 0, z], yaw: zs.indexOf(z.toFixed(2)) % 2 ? Math.PI : 0 })))]);
+}
+/**
+ * The car park: the Blender sedan in every bay the box cutaway parked a car in (galleriaFitout parkingBays), nose into
+ * the bay. The bay lines stay the fit-out's.
+ */
+export function parkingLayout(unit: string): RoomLayout {
+  const u = unitOf(unit), centre = unitCentre(unit), K = GALLERIA_IN.k, { cars } = parkingBays(u);
+  const zs = cars.map(([, z]) => z), mid = (Math.min(...zs) + Math.max(...zs)) / 2;
+  // Interior x/z to room metres: drop the cutaway's scale, then take the room's origin off.
+  const items: Item[] = cars.map(([x, z]) => ({ p: [x / K - (40 - centre[0]), 0, z / K - (centre[1] - 30)], yaw: z < mid ? Math.PI : 0 }));
+  return layout(unit, [piece("sedan", "cc-service", items)]);
+}
+/**
+ * The lobby: a lounge group (two cognac chairs and a coffee table on a rug) and two olive trees, where they stand
+ * furthest from the walkway that runs from the front door to the atrium, so the way in stays clear.
+ */
+export function lobbyLayout(unit = "F1-lobby"): RoomLayout {
+  const centre = unitCentre(unit), C = FURN.coffee_table, L = FURN.lounge_chair;
+  const a = planToRoom(centre, GALLERIA_DOOR.at), b = planToRoom(centre, GALLERIA_DOOR.walkTo);
+  const fromWalk = ([x, z]: Pt) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+  const groupFoot: [number, number] = [C.width + L.width * 2 + 0.3, Math.max(C.depth, L.depth) + 0.6];
+  const spots = gridIn(unit, [0.5, 0.5], groupFoot, 0.4).filter((p) => fromWalk(p) > GALLERIA_DOOR.walkWidth / 2 + groupFoot[1] / 2 + 0.3);
+  const g = spots.sort((p, q) => fromWalk(q) - fromWalk(p))[0];
+  const trees = gridIn(unit, [0.5, 0.5], [0.8, 0.8], 0.3).filter((p) => fromWalk(p) > GALLERIA_DOOR.walkWidth / 2 + 0.8 && (!g || Math.hypot(p[0] - g[0], p[1] - g[1]) > 2.5)).sort((p, q) => fromWalk(q) - fromWalk(p));
+  const tree2 = trees.find((p) => Math.hypot(p[0] - trees[0][0], p[1] - trees[0][1]) > 3);
+  const pieces: Piece[] = [piece("planter_tree", "strategy-center", at([trees[0], tree2].filter(Boolean) as Pt[]))];
+  if (g) {
+    const chairs: Item[] = [{ p: [g[0] - C.width / 2 - L.width / 2 - 0.05, 0, g[1]], yaw: -Math.PI / 2 }, { p: [g[0] + C.width / 2 + L.width / 2 + 0.05, 0, g[1]], yaw: Math.PI / 2 }];
+    pieces.push(piece("coffee_table", "cc-furniture", at([g])), piece("lounge_chair", "cc-furniture", chairs), piece("area_rug", "atlas-kit", [{ p: [g[0], 0, g[1]] }]));
+    return layout(unit, pieces, seatsOf(chairs));
+  }
+  return layout(unit, pieces);
+}
+
+/**
+ * A coffee point in a room (Interaction Engine, phase 1: the café's and break room's coffee machine): where it stands
+ * furthest from everything else in the room, its user's side turned toward the middle of the room.
+ */
+export function withCoffee(l: RoomLayout): RoomLayout {
+  const C = SVC.coffee_machine, items = l.pieces.flatMap((q) => q.items.map((it) => [it.p[0], it.p[2]] as Pt));
+  const spots = gridIn(l.unit, [0.3, 0.3], [C.length, C.depth], 0.35);
+  const far = (p: Pt) => Math.min(...items.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])), 99);
+  const s = spots.sort((a, b) => far(b) - far(a))[0];
+  if (!s) return l;
+  // The machine's user stands on its -z side: turn that side toward the room's middle.
+  const yaw = Math.atan2(s[0], s[1]);
+  return { ...l, pieces: [...l.pieces, piece("coffee_machine", "cc-service", [{ p: [s[0], 0, s[1]], yaw }])] };
+}
+
 /** Every furnished room in the building, by floor (GALLERIA_UNITS floor index): the cutaway draws these. */
 export function buildingLayouts(busy: { mission: number; workstations: number }): RoomLayout[] {
   return [
+    // Basement: the car park, the server room and the archive
+    parkingLayout("F0-parking"), parkingLayout("F0-staff"), serverLayout("F0-tech"), storageLayout("F0-store"),
     // Ground floor
-    receptionLayout(), officeLayout("F1-fashion"), officeLayout("F1-jewellery"), readingLayout("F1-watches"), cafeLayout(), readingLayout("F1-fastfood"), visitorDeskLayout(),
+    receptionLayout(), officeLayout("F1-fashion"), officeLayout("F1-jewellery"), readingLayout("F1-watches"), withCoffee(cafeLayout()), withCoffee(readingLayout("F1-fastfood")), visitorDeskLayout(),
+    lobbyLayout(), wcLayout("F1-wc"), storageLayout("F1-goods"),
     // Floor 1
-    stacksLayout(), readingLayout(), libraryLayout("F2-leather"), libraryLayout("F2-cosmetics"), libraryLayout("F2-market"),
+    stacksLayout(), readingLayout(), libraryLayout("F2-leather"), libraryLayout("F2-cosmetics"), libraryLayout("F2-market"), wcLayout("F2-wc", true),
     // Floor 2
-    strategyLayout("some"), missionLayout((i) => i < busy.mission), workstationsLayout((i) => i < busy.workstations), meetingLayout(), reviewLayout(), quietLayout(),
+    strategyLayout("some"), missionLayout((i) => i < busy.mission), workstationsLayout((i) => i < busy.workstations), meetingLayout(), reviewLayout(), quietLayout(), wcLayout("F3-wc", true),
   ];
 }
 

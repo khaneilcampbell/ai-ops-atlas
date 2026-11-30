@@ -1,5 +1,14 @@
 {
  "assets": {
+  "area_rug": {
+   "bytes": 7116,
+   "bytesRaw": 10684,
+   "materials": [
+    "rug",
+    "felt"
+   ],
+   "triangles": 92
+  },
   "ceiling_light": {
    "bytes": 3972,
    "bytesRaw": 4464,
@@ -8,6 +17,45 @@
     "led"
    ],
    "triangles": 24
+  },
+  "door_low": {
+   "bytes": 10088,
+   "bytesRaw": 15976,
+   "materials": [
+    "bronze",
+    "glass"
+   ],
+   "triangles": 196
+  },
+  "glass_front_low": {
+   "bytes": 6464,
+   "bytesRaw": 8088,
+   "materials": [
+    "glass",
+    "graphite",
+    "bronze"
+   ],
+   "triangles": 60
+  },
+  "glazing_low": {
+   "bytes": 5384,
+   "bytesRaw": 7336,
+   "materials": [
+    "glass",
+    "graphite"
+   ],
+   "triangles": 60
+  },
+  "partition_low": {
+   "bytes": 11640,
+   "bytesRaw": 16972,
+   "materials": [
+    "acoustic",
+    "charcoal",
+    "walnut",
+    "bronze"
+   ],
+   "triangles": 144
   },
   "wall_panel": {
    "bytes": 7196,
@@ -32,7 +80,7 @@
   "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
   "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
   "../strategy-center/plan.json": "e431fded30fa079a18493447f9ef9b3af4d54b9f6c2db95498510f4b97e4b863",
-  "build_atlas_kit.py": "4004fe0490c604e1e1f6b02e535b10fa9b7b1ff11c50c6f12ead5252074a8d6c",
-  "plan.json": "e3a2cb64204dd34cb49cdec503d98d990add5afd52cbd1a1d0f822d6ec1fdde4"
+  "build_atlas_kit.py": "785260d3794d0a177c62350a6522db29f25e70551ef8ca8216e836df4b91c6d9",
+  "plan.json": "a0a9007146c08a616835227b287b181fb59fdb8b9e0e4045b3725f154f410d1a"
  }
 }

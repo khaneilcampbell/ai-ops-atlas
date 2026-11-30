@@ -51,9 +51,9 @@ describe("One layout per room, drawn by the room and by the building cutaway (No
     }
   });
 
-  it("furnishes every room on the ground floor, Floor 1 and Floor 2 that it lists, with nothing left empty", () => {
+  it("furnishes every room on every floor that it lists, the car park included, with nothing left empty", () => {
     const layouts = buildingLayouts({ mission: 0, workstations: 0 });
-    expect(new Set(layouts.map((l) => unit(l.unit).floor))).toEqual(new Set([1, 2, 3]));
+    expect(new Set(layouts.map((l) => unit(l.unit).floor))).toEqual(new Set([0, 1, 2, 3]));
     for (const l of layouts) expect(l.pieces.reduce((n, q) => n + q.items.length, 0), l.unit).toBeGreaterThan(0);
     expect(REAL_ROOM_UNITS).toEqual(layouts.map((l) => l.unit));
   });
@@ -66,14 +66,13 @@ describe("One layout per room, drawn by the room and by the building cutaway (No
     expect(chairs[n - 1].yaw).toBeCloseTo(0.35);
   });
 
-  it("stops the cutaway drawing boxes in those rooms, and walls them in walnut instead", () => {
+  it("stops the cutaway drawing boxes in those rooms: only the building's columns are left, the walls come from the kit", () => {
     for (const id of REAL_ROOM_UNITS) {
       const u = unit(id), boxes = fitout(u, 0, false), real = fitout(u, 0, false, REAL_ROOM_UNITS);
       expect(real.length).toBeLessThan(boxes.length);
-      // Only walls (a wall's length runs along x before its turn) and the building's columns are left.
-      const walls = real.filter((b) => b.c === REAL_ROOM_WALL);
-      expect(walls.length).toBeGreaterThan(0);
-      for (const b of real) expect(b.s[1] >= 0.06 && (b.r !== undefined || b.s[0] === 0.45), `${id}`).toBe(true);
+      // A car park keeps its painted bay lines; the Blender sedans replace its box cars.
+      for (const b of real) expect((b.s[0] === 0.45 && b.r === undefined) || (u.kind === "parking" && b.s[0] === 0.04 && b.s[1] === 0.01), `${id}`).toBe(true);
+      expect(real.some((b) => b.c === REAL_ROOM_WALL)).toBe(false);
     }
   });
 });
@@ -113,7 +112,7 @@ describe("ground floor, basement and atrium (unified building)", () => {
     for (const unit of ["F1-cafe", "F1-fastfood", "F1-bakery"]) {
       const l = all.find((x) => x.unit === unit);
       expect(l, unit).toBeDefined();
-      expect(l!.pieces.every((p) => p.dir === "cc-furniture" || p.dir === "mission-control")).toBe(true);
+      expect(l!.pieces.every((p) => p.dir === "cc-furniture" || p.dir === "mission-control" || p.name === "coffee_machine")).toBe(true);
       expect(l!.pieces.reduce((n, p) => n + p.items.length, 0)).toBeGreaterThan(0);
     }
   });

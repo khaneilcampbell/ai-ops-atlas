@@ -340,3 +340,60 @@ The Blender-to-Atlas workflow, the asset registry, the licence manifest and the 
 [pipeline.md](pipeline.md). Pilot: the Strategy Center's walls, windows and linear lights now come from the shared
 architectural kit (`assets/atlas-kit`), and its wood, stone, leather, fabric and metal wear photographic textures on
 Balanced and Cinematic.
+
+## Milestone 6: every room in the Strategy Center's architecture, with Blender (Nov 30)
+
+Khaneil: "use blender to turn Atlas command center to look like the strategy center", then "finish up using blender".
+The prompt and audit are in [command-center-strategy-look.md](command-center-strategy-look.md).
+
+- **Blender pieces** (built by the scripts, never by hand): `assets/atlas-kit` gains the cutaway's walnut partition,
+  outer glazing on the 2.8 m pane grid, atrium glass front on a bronze shoe, bronze double door and a rug;
+  `assets/cc-service` (new) builds the walnut WC cubicle, limestone vanity, walnut storage shelving, server rack and a
+  low-poly sedan.
+- **Every furnished room**, the WCs, storage, lobby, deliveries, server room, archive and car park included, takes its
+  walls from its outline (`ccArchitecture.ts`): atrium side glass with the door in the middle, outer edges glass,
+  the rest walnut. Polished stone floors (concrete in the basement), rugs under seating, sedans in the bays the box
+  cutaway parked cars in. The stair is limestone with walnut stringers and a brass rail.
+- **Exterior**: the lit office behind the curtain-wall glass shows the walnut flutes and brass line.
+- **Draws**: the cutaway now draws each model once per floor (`floorFurniture`), not once per room.
+- **Review**: `assets/command-center/build_review.py` builds a `.blend` of the whole building from the app's layouts
+  and GLBs, a camera per floor.
+
+**Measured** (SwiftShader, 1512, Balanced; #563/#564 → this):
+
+| View | Draw calls | Triangles |
+|---|---|---|
+| Floor 2 | 246 → 210 | 455k → 510k |
+| Floor 1 | 140 → 136 | 436k → 491k |
+| Ground | 147 → 155 | 438k → 551k |
+| Basement | 79 → 90 | 396k → 495k |
+| All floors | 408 → 387 | 560k → 882k |
+| City map | 572 → 572 | unchanged |
+
+**Not done yet**: the map's quick Inside view (`centerCutawayPlan.ts`) still draws boxes, since it is part of every map
+frame's draw budget; Mission Control's room still builds its own walls in its Blender script (same walnut and
+graphite, not yet the kit modules); WCs have no sanitary detail beyond the WC, cistern and basins.
+
+## Milestone 7: NPCs, walking, seated agents and the consistency audit (Nov 30)
+
+- **NPCs** (`assets/cc-people`, `NpcCrowd.tsx`): six generic base people (Higgsfield photo + mesh, 6.9 credits in all),
+  decimated and colour-baked by `build_cc_people.py`, which also rigs them with a scripted rig and bakes three poses
+  (`stride_l`, `stride_r`, `sit`) as morph targets. Every roaming person is labelled NPC with its activity.
+- **Walking** (`npcWalk.ts`): stride phase by distance covered (no foot sliding), eased and rate-capped turns, per-NPC
+  pace, settling to standing at stops, spacing between people, escalator riders standing. Instanced morph targets: one
+  draw per base person.
+- **Seated agents**: the desk agents are the same people in the sit pose on their chairs, in their own colours and names.
+- **Audit** ([command-center-consistency-audit.md](command-center-consistency-audit.md), `consistencyAudit.test.ts`):
+
+  | Finding | Fix |
+  |---|---|
+  | Gallery strollers and lobby visitors walked through the new glass fronts and walls (68 crossings) | The gallery walk keeps 0.6 m clear of rooms at full resolution; visitors use the lobby's door; the entrance lobby is an open hall again. 0 crossings, tested |
+  | Walkers drawn 1.2x, taller than the doors and the seated agents | One scale for people and furniture (the cutaway's) |
+  | Room furniture's feet 7 cm inside the raised stone floor | Furniture and seated agents stand on it; the basement stays on its concrete |
+  | Near-miss colours: stair rail, stringer, atrium rail and shoe, cutaway walls and columns, facade flutes | All from `designSystem.ts` |
+  | Capsule figures flashed while the people loaded | No stand-in |
+
+  **Left, with reasons**: the map's quick Inside view keeps its small box figures and furniture (it renders in every map
+  frame, so it needs its own low-detail design); Mission Control's room still builds its own walls in its Blender script
+  (same materials); the Strategy Center's 14 by 10 m room still overhangs its slightly skewed unit by up to a metre; the
+  cutaway's lighting is the map's own (one sun), not the rooms' 3000 K key and cool fill.
