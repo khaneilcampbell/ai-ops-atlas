@@ -1,1 +1,1 @@
-- 2026-11-30 · Pull request checks finish in about 4 minutes instead of about 9.5: the Rust checks and the Rust security scan run only when Rust changes, and screenshot checks run only with the `visual` label and every night (no change to the app) (#PR)
+- 2026-11-30 · Pull request checks finish in about 4 minutes instead of about 9.5: the Rust checks and the Rust security scan run only when Rust changes, and screenshot checks run only with the `visual` label and every night (no change to the app) (#576)
