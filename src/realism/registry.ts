@@ -63,5 +63,11 @@ export const ASSET_REGISTRY: Record<string, AssetEntry> = {
   glazing_low: { dir: "atlas-kit", category: "architecture", what: "A room's outer glass on the exterior pane grid, graphite mullions, sill and head, 2.8 m module", cutaway: true, dims: "assets/atlas-kit/plan.json" },
   glass_front_low: { dir: "atlas-kit", category: "architecture", what: "Atrium-side glass front in graphite mullions on a bronze shoe, 1.4 m module", cutaway: true, dims: "assets/atlas-kit/plan.json" },
   door_low: { dir: "atlas-kit", category: "architecture", what: "Bronze-framed double glass door with pull handles (the Strategy Center's door)", cutaway: true, dims: "assets/atlas-kit/plan.json" },
+  // Service rooms and the car park (Nov 30, Blender pass 2).
+  wc_cubicle: { dir: "cc-service", category: "furniture", what: "Walnut WC cubicle with a bronze pull, WC and cistern", cutaway: true, dims: "assets/cc-service/plan.json" },
+  vanity: { dir: "cc-service", category: "furniture", what: "Limestone vanity on a walnut cabinet, two basins, mirror with an LED line", cutaway: true, dims: "assets/cc-service/plan.json" },
+  storage_shelf: { dir: "cc-service", category: "furniture", what: "Walnut storage shelving with archive boxes", cutaway: true, dims: "assets/cc-service/plan.json" },
+  server_rack: { dir: "cc-service", category: "technology", what: "Graphite server rack with status LEDs", cutaway: true, dims: "assets/cc-service/plan.json" },
+  sedan: { dir: "cc-service", category: "furniture", what: "Simple low-poly sedan for the car park", cutaway: true, dims: "assets/cc-service/plan.json" },
   area_rug: { dir: "atlas-kit", category: "furniture", what: "Low-pile rug with a forest felt border, under seating groups", cutaway: true, dims: "assets/atlas-kit/plan.json" },
 };

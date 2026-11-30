@@ -1,5 +1,5 @@
 import type { Pt } from "../views/map3d/roads";
-import { GALLERIA, GALLERIA_UNITS, glassOutline, type GalleriaUnit } from "../views/map3d/galleriaPlan";
+import { GALLERIA, GALLERIA_NOTCH, GALLERIA_UNITS, glassOutline, type GalleriaUnit } from "../views/map3d/galleriaPlan";
 import { kitRun } from "./roomLayouts";
 import KIT from "../../assets/atlas-kit/plan.json";
 
@@ -64,8 +64,13 @@ const key = (a: Pt, b: Pt) => [a, b].map((p) => p.map((v) => v.toFixed(2)).join(
 export function cutawayArchitecture(floor: number, rooms: readonly string[]): CutawayArchitecture {
   const partition: Item[] = [], glazing: Item[] = [], front: Item[] = [], doors: Item[] = [], edges: CutawayArchitecture["edges"] = [], seen = new Set<string>();
   const doorGap = C.door.width + 0.1;
-  for (const u of GALLERIA_UNITS.filter((x) => x.floor === floor && rooms.includes(x.id))) {
-    for (const e of roomEdges(u)) {
+  // Car parks have no walls; the lobby stays open on the two sides that meet the entrance notch (the front door).
+  const atNotch = (p: Pt) => Math.hypot(p[0] - GALLERIA_NOTCH[0], p[1] - GALLERIA_NOTCH[1]) < 1e-6;
+  for (const u of GALLERIA_UNITS.filter((x) => x.floor === floor && rooms.includes(x.id) && x.kind !== "parking")) {
+    for (const e0 of roomEdges(u)) {
+      if (u.kind === "lobby" && (atNotch(e0.a) || atNotch(e0.b))) continue;
+      // The basement has no atrium: its rooms are walled all round (and save the glass's draws there).
+      const e = floor === 0 && e0.kind === "front" ? { ...e0, kind: "wall" as EdgeKind } : e0;
       const a = floorMetres(e.a), b = floorMetres(e.b), k = key(a, b);
       if (seen.has(k)) continue;
       seen.add(k);
@@ -93,6 +98,9 @@ export function cutawayArchitecture(floor: number, rooms: readonly string[]): Cu
   };
 }
 
-/** Furnished room outlines on a floor, in floor metres: the cutaway lays the Strategy Center's stone over these. */
+/** The basement's cutaway casts no shadows: under its slab there is no sun, and it has the least draw budget to spare. */
+export const FLOOR_SHADOWS = (floor: number) => floor > 0;
+
+/** Furnished room outlines on a floor, in floor metres: the cutaway lays the Strategy Center's stone over these (the basement keeps its sealed concrete). */
 export const roomFloors = (floor: number, rooms: readonly string[]): Pt[][] =>
-  GALLERIA_UNITS.filter((u) => u.floor === floor && rooms.includes(u.id)).map((u) => u.poly.map(floorMetres));
+  floor === 0 ? [] : GALLERIA_UNITS.filter((u) => u.floor === floor && rooms.includes(u.id)).map((u) => u.poly.map(floorMetres));

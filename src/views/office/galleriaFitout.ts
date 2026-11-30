@@ -51,6 +51,8 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly s
  // A room with a realistic layout gets its real furniture from the cutaway (CutawayRooms.tsx), not boxes.
  // Mission Control's desks face the operations wall on the atrium side (+x), as in the realistic room (realism/missionControlPlan.ts).
  if(!real&&deskRoom>=0){const facing=deskRoom===0;for(const at of ccDesks(deskRoom)){const [x,z]=toIn(at);out.push(facing?{p:[x,y,z],s:[.6,.75,1.1],c:'#b28c56'}:{p:[x,y,z],s:[1.1,.75,.6],c:'#b28c56'},facing?{p:[x+.12,y+.75,z],s:[.04,.32,.5],c:'#18372b'}:{p:[x,y+.75,z-.12],s:[.5,.32,.04],c:'#18372b'});}}
+ // Car parks: bay lines always; box cars unless the realistic layout parks the Blender sedan there (parkingBays).
+ if(u.kind==='parking'){const {lines,cars}=parkingBays(u);for(const [x,z] of lines)out.push({p:[x,y,z],s:[.04,.01,2],c:'#f3efe4'});if(!real)for(const [x,z] of cars)out.push({p:[x,y,z],s:[.8,.55,1.7],c:['#b7c2c7','#2f3a45','#e8e4da','#8c3b34'][Math.abs(Math.round(x-.57+z))%4]},{p:[x,y+.55,z],s:[.7,.35,.9],c:'#26323a'});}
  else if(!real)switch(u.kind){
   case 'market':
    // Shelving aisles run north-south, checkouts line the shopfront.
@@ -62,14 +64,23 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly s
   case 'office':grid(1.5,(x,z,i)=>{out.push({p:[x,y,z],s:[1.1,.75,.6],c:'#b28c56'},{p:[x,y+.75,z-.12],s:[.5,.32,.04],c:'#18372b'});if(i%6===5)out.push({p:[x+.75,y,z],s:[.06,2.4,1.4],c:'#d4e9e6'});});break;
   case 'play':grid(1.3,(x,z,i)=>out.push(u.id.endsWith('arcade')?{p:[x,y,z],s:[.6,1.6,.55],c:['#294237','#4f7a52','#8c3b34'][i%3]}:{p:[x,y,z],s:[.9,.3+.25*(i%3),.9],c:['#e7b7c0','#d0ad69','#86b958','#7fa3a0'][i%4]}));break;
   case 'lobby':{const [lx,lz]=clearOfWalk(centroid(poly));out.push({p:[lx,y,lz],s:[2,1,.8],c:'#f3eadb'},{p:[lx,y+1,lz],s:[2.1,.06,.9],c:'#c9a35a'});break;}
-  case 'parking':
-   for(let x=x0+1;x<x1-.6;x+=1.15)for(const z of [z0+1.4,z1-1.4,(z0+z1)/2-1.4,(z0+z1)/2+1.4])if(inside(x,z,.3)){out.push({p:[x,y,z],s:[.04,.01,2],c:'#f3efe4'});if(Math.round(x*3+z)%3!==0)out.push({p:[x+.57,y,z],s:[.8,.55,1.7],c:['#b7c2c7','#2f3a45','#e8e4da','#8c3b34'][Math.abs(Math.round(x+z))%4]},{p:[x+.57,y+.55,z],s:[.7,.35,.9],c:'#26323a'});}
-   break;
   case 'service':grid(1.8,(x,z)=>out.push({p:[x,y,z],s:[1.2,2,.6],c:'#c9cfc6'}));break;
  }
  // Columns on the reference's 10 m grid that fall inside this unit.
  for(let px=10;px<80;px+=10)for(let py=10;py<60;py+=10){const [x,z]=toIn([px,py]);if(insidePoly(poly,[x,z])&&u.kind!=='market')out.push({p:[x,y,z],s:[.45,BASE[1]-BASE[0]-.3,.45],c:A.stone,...(real?{c:REAL_ROOM_COLUMN}:{})});}
  return out;
+}
+
+/**
+ * A car park's bays (interior x/z): a white line at each bay, and where a car is parked, its centre. The box cutaway and
+ * the realistic one (roomLayouts.ts parkingLayout, the Blender sedan) both read this, so the cars stand in the same bays.
+ */
+export function parkingBays(u:GalleriaUnit):{lines:Pt[];cars:Pt[]}{
+ const poly=u.poly.map(toIn),xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+ const inside=(x:number,z:number,pad:number)=>[[0,0],[pad,0],[-pad,0],[0,pad],[0,-pad]].every(([dx,dz])=>insidePoly(poly,[x+dx,z+dz]));
+ const lines:Pt[]=[],cars:Pt[]=[];
+ for(let x=x0+1;x<x1-.6;x+=1.15)for(const z of [z0+1.4,z1-1.4,(z0+z1)/2-1.4,(z0+z1)/2+1.4])if(inside(x,z,.3)){lines.push([x,z]);if(Math.round(x*3+z)%3!==0)cars.push([x+.57,z]);}
+ return {lines,cars};
 }
 
 /** Basement finishes with Command Center realism: sealed concrete, as the reference's car parks. */
@@ -111,14 +122,16 @@ export function galleriaRuns(floor:number):GalleriaRun[]{
  const rise=GALLERIA_IN.heights[floor],run=rise/Math.tan(Math.PI/6),dir=floor%2?1:-1,side=floor%2?1:-1,ez=z+side*2.6,dz=ez-side*1.25;
  return [{from:floor,kind:'up',foot:[x-dir*run/2,y,ez],top:[x+dir*run/2,y+rise,ez]},{from:floor,kind:'down',foot:[x-dir*run/2,y,dz],top:[x+dir*run/2,y+rise,dz]}];
 }
+/** The stair core in the Strategy Center's language with Command Center realism: limestone treads, walnut stringers, brass rails. */
+export const STAIR_REAL={tread:['#cdbfa6','#d8ccb4'],stringer:'#5b3e2b',rail:'#b08d57',core:'#cdbfa6'} as const;
 /** A flight as boxes: treads climbing from foot to top, glass sides and warm handrails on escalators, solid stringers on the stair. */
-export function runBoxes(r:GalleriaRun):B[]{
+export function runBoxes(r:GalleriaRun,real=false):B[]{
  const out:B[]=[],n=r.kind==='stair'?16:12,[fx,fy,fz]=r.foot,[tx,ty,tz]=r.top,run=Math.hypot(tx-fx,tz-fz),yaw=-Math.atan2(tz-fz,tx-fx);
  for(let i=0;i<n;i++){const t=(i+.5)/n,sx=fx+(tx-fx)*t,sz=fz+(tz-fz)*t,sy=fy+(ty-fy)*t;
-  out.push({p:[sx,sy-.25,sz],s:[run/n+.02,.25,1],c:r.kind==='stair'?(i%2?'#cfc8b8':'#d9d3c4'):(i%2?'#4a4f4c':'#555b57'),r:yaw});
+  out.push({p:[sx,sy-.25,sz],s:[run/n+.02,.25,1],c:r.kind==='stair'?(real?STAIR_REAL.tread[i%2]:i%2?'#cfc8b8':'#d9d3c4'):(i%2?'#4a4f4c':'#555b57'),r:yaw});
   for(const k of [-.55,.55]){const ox=Math.sin(yaw)*k,oz=Math.cos(yaw)*k;
-   if(r.kind==='stair')out.push({p:[sx+ox,sy-.3,sz+oz],s:[run/n+.02,.4,.06],c:'#8e958f',r:yaw},{p:[sx+ox,sy+.85,sz+oz],s:[run/n+.02,.05,.05],c:'#3b4744',r:yaw});
-   else out.push({p:[sx+ox,sy,sz+oz],s:[run/n+.02,.9,.04],c:A.glassTop,r:yaw},{p:[sx+ox,sy+.9,sz+oz],s:[run/n+.02,.06,.08],c:r.kind==='up'?'#c9a35a':'#8c6a52',r:yaw});}
+   if(r.kind==='stair')out.push({p:[sx+ox,sy-.3,sz+oz],s:[run/n+.02,.4,.06],c:real?STAIR_REAL.stringer:'#8e958f',r:yaw},{p:[sx+ox,sy+.85,sz+oz],s:[run/n+.02,.05,.05],c:real?STAIR_REAL.rail:'#3b4744',r:yaw});
+   else out.push({p:[sx+ox,sy,sz+oz],s:[run/n+.02,.9,.04],c:A.glassTop,r:yaw},{p:[sx+ox,sy+.9,sz+oz],s:[run/n+.02,.06,.08],c:real?STAIR_REAL.rail:r.kind==='up'?'#c9a35a':'#8c6a52',r:yaw});}
  }
  return out;
 }

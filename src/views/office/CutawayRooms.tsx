@@ -1,21 +1,22 @@
 import { Suspense, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { RealismAsset, type FurnitureAsset, type KitAsset, type MissionAsset, type StrategyAsset } from "../../realism/assets";
+import { RealismAsset, type AssetDir, type FurnitureAsset, type KitAsset, type MissionAsset, type Placement, type ServiceAsset, type StrategyAsset } from "../../realism/assets";
 import { cutawayArchitecture, roomFloors } from "../../realism/ccArchitecture";
 import { buildMaterialLibrary } from "../../realism/materials";
 import type { GraphicsSpec } from "../../realism/graphics";
 import { REAL_ROOM_UNITS, RUG_Y, buildingLayouts, floorOf, type RoomLayout } from "../../realism/roomLayouts";
+import { FLOOR_SHADOWS } from "../../realism/ccArchitecture";
 import { GALLERIA_IN } from "./galleriaFitout";
 import { CC_DESK_ROOMS, seatCommandCenterAgents } from "./commandCenterInteriorPlan";
 import type { Agent } from "../../catalog/types";
 import type { Pt } from "../map3d/roads";
 
 /**
- * Floor 2's realistic rooms seen from above in the building cutaway (Khaneil, 2026-11-30): the very furniture and layout
- * the Strategy Center and Mission Control draw inside (realism/roomLayouts.ts), at the cutaway's scale, using the
- * medium-detail models (far chairs, no table planting). The models are the same cached GLBs, so entering a room
- * afterwards downloads nothing new.
+ * The Command Center's realistic rooms seen from above in the building cutaway (Khaneil, 2026-11-30): the very furniture
+ * and layout the Strategy Center and Mission Control draw inside (realism/roomLayouts.ts), at the cutaway's scale, using
+ * the medium-detail models (far chairs, no table planting), every floor down to the car park. The models are the same
+ * cached GLBs, so entering a room afterwards downloads nothing new.
  */
 const K = GALLERIA_IN.k;
 /** A room's origin in the interior: plan (cx, cy) goes through toIn, and room metres scale by k (+x is already the map's way). */
@@ -23,16 +24,34 @@ export const roomOrigin = (centre: Pt): [number, number] => [-(centre[0] - 40) *
 /** A room point (metres) in interior units. */
 export const roomToInterior = (centre: Pt, [x, z]: readonly [number, number]): [number, number] => { const o = roomOrigin(centre); return [o[0] + x * K, o[1] + z * K]; };
 
-type AnyAsset = StrategyAsset | MissionAsset | FurnitureAsset | KitAsset;
+type AnyAsset = StrategyAsset | MissionAsset | FurnitureAsset | KitAsset | ServiceAsset;
 const FAR: Record<string, AnyAsset> = { exec_chair: "exec_chair_lod1", task_chair: "task_chair_lod1", bookshelf: "bookshelf_lod1" };
+/** Pieces that never cast shadows in the cutaway: flat on the floor, or too small to read at its scale. */
+const NO_SHADOW = new Set(["area_rug", "sedan", "server_rack", "storage_shelf", "vanity", "wc_cubicle"]);
 
-function Room({ layout, y, lib, shadow }: { layout: RoomLayout; y: number; lib: ReturnType<typeof buildMaterialLibrary>; shadow: boolean }) {
-  const [ox, oz] = roomOrigin(layout.centre);
+/**
+ * Every room's furniture on a floor gathered by model (Nov 30, Blender pass 2): a model used in five rooms is one
+ * instanced draw per material, not five. Room metres go to floor metres by the room's origin (roomOrigin without its
+ * scale); a room's axes are the floor's, so turns carry over unchanged.
+ */
+export function floorFurniture(layouts: readonly RoomLayout[]): { dir: AssetDir; name: AnyAsset; items: Placement[] }[] {
+  const by = new Map<string, { dir: AssetDir; name: AnyAsset; items: Placement[] }>();
+  for (const l of layouts) {
+    const ox = 40 - l.centre[0], oz = l.centre[1] - 30;
+    for (const q of l.pieces.filter((x) => x.detail === "all")) {
+      const name = (FAR[q.name] ?? q.name) as AnyAsset, key = `${q.dir}/${name}`;
+      if (!by.has(key)) by.set(key, { dir: q.dir, name, items: [] });
+      for (const it of q.items) by.get(key)!.items.push({ p: [ox + it.p[0], it.p[1], oz + it.p[2]], yaw: it.yaw, ...(it.s ? { s: it.s } : {}) });
+    }
+  }
+  return [...by.values()];
+}
+
+function FloorFurniture({ layouts, y, lib, shadow }: { layouts: readonly RoomLayout[]; y: number; lib: ReturnType<typeof buildMaterialLibrary>; shadow: boolean }) {
+  const groups = useMemo(() => floorFurniture(layouts), [layouts]);
   return (
-    <group position={[ox, y, oz]} scale={K} name={`cutaway-${layout.unit}`}>
-      {layout.pieces.filter((q) => q.detail === "all").map((q) => (
-        <RealismAsset key={q.name} dir={q.dir} name={(FAR[q.name] ?? q.name) as AnyAsset} items={q.items} lib={lib} cast={shadow && q.name !== "area_rug"} receive={q.name === "area_rug"} />
-      ))}
+    <group position={[0, y, 0]} scale={K} name="cutaway-furniture">
+      {groups.map((g) => <RealismAsset key={`${g.dir}/${g.name}`} dir={g.dir} name={g.name} items={g.items} lib={lib} cast={shadow && !NO_SHADOW.has(g.name)} receive={g.name === "area_rug"} />)}
     </group>
   );
 }
@@ -71,7 +90,7 @@ function FloorArchitecture({ floor, y, lib, shadow }: { floor: number; y: number
     <group position={[0, y, 0]} scale={K} name={`cutaway-architecture-${floor}`}>
       {stone && <mesh geometry={stone} material={stoneMat} position={[0, RUG_Y, 0]} receiveShadow />}
       {/* Only the walnut walls cast shadows: glass doesn't, and every shadow caster is one more draw per material. */}
-      {arch.pieces.map((q) => <RealismAsset key={q.name} dir="atlas-kit" name={q.name} items={q.items} lib={lib} cast={shadow && q.name === "partition_low"} receive={false} />)}
+      {arch.pieces.map((q) => <RealismAsset key={q.name} dir="atlas-kit" name={q.name} items={q.items} lib={lib} cast={shadow && FLOOR_SHADOWS(floor) && q.name === "partition_low"} receive={false} />)}
     </group>
   );
 }
@@ -89,11 +108,11 @@ export default function CutawayRooms({ floor, y, spec, night, agents }: { floor:
   const layouts = useMemo(() => {
     return buildingLayouts(busyDesks(agents)).filter((l) => floorOf(l) === floor);
   }, [agents, floor]);
-  const shadow = spec.shadowMap > 0;
+  const shadow = spec.shadowMap > 0 && FLOOR_SHADOWS(floor);
   return (
     <Suspense fallback={null}>
       <FloorArchitecture floor={floor} y={y} lib={lib} shadow={shadow} />
-      {layouts.map((l) => <Room key={l.unit} layout={l} y={y} lib={lib} shadow={shadow} />)}
+      <FloorFurniture layouts={layouts} y={y} lib={lib} shadow={shadow} />
     </Suspense>
   );
 }

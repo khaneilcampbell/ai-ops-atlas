@@ -51,9 +51,9 @@ describe("One layout per room, drawn by the room and by the building cutaway (No
     }
   });
 
-  it("furnishes every room on the ground floor, Floor 1 and Floor 2 that it lists, with nothing left empty", () => {
+  it("furnishes every room on every floor that it lists, the car park included, with nothing left empty", () => {
     const layouts = buildingLayouts({ mission: 0, workstations: 0 });
-    expect(new Set(layouts.map((l) => unit(l.unit).floor))).toEqual(new Set([1, 2, 3]));
+    expect(new Set(layouts.map((l) => unit(l.unit).floor))).toEqual(new Set([0, 1, 2, 3]));
     for (const l of layouts) expect(l.pieces.reduce((n, q) => n + q.items.length, 0), l.unit).toBeGreaterThan(0);
     expect(REAL_ROOM_UNITS).toEqual(layouts.map((l) => l.unit));
   });
@@ -70,7 +70,8 @@ describe("One layout per room, drawn by the room and by the building cutaway (No
     for (const id of REAL_ROOM_UNITS) {
       const u = unit(id), boxes = fitout(u, 0, false), real = fitout(u, 0, false, REAL_ROOM_UNITS);
       expect(real.length).toBeLessThan(boxes.length);
-      for (const b of real) expect(b.s[0] === 0.45 && b.r === undefined, `${id}`).toBe(true);
+      // A car park keeps its painted bay lines; the Blender sedans replace its box cars.
+      for (const b of real) expect((b.s[0] === 0.45 && b.r === undefined) || (u.kind === "parking" && b.s[0] === 0.04 && b.s[1] === 0.01), `${id}`).toBe(true);
       expect(real.some((b) => b.c === REAL_ROOM_WALL)).toBe(false);
     }
   });

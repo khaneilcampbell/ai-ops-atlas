@@ -25,8 +25,11 @@ export type FurnitureAsset = (typeof FURNITURE_ASSETS)[number];
  */
 export const KIT_ASSETS = ["wall_panel", "window_bay", "ceiling_light", "partition_low", "glazing_low", "glass_front_low", "door_low", "area_rug"] as const;
 export type KitAsset = (typeof KIT_ASSETS)[number];
+/** The service rooms and the car park (assets/cc-service): WC cubicle, vanity, storage shelving, server rack, sedan. */
+export const SERVICE_ASSETS = ["wc_cubicle", "vanity", "storage_shelf", "server_rack", "sedan"] as const;
+export type ServiceAsset = (typeof SERVICE_ASSETS)[number];
 /** Which folder a model lives in (public/models/<dir>/), built by that folder's Blender script. */
-export type AssetDir = "strategy-center" | "mission-control" | "cc-furniture" | "atlas-kit";
+export type AssetDir = "strategy-center" | "mission-control" | "cc-furniture" | "atlas-kit" | "cc-service";
 export const assetUrl = (name: string, dir: AssetDir = "strategy-center") => `${import.meta.env.BASE_URL}models/${dir}/${name}.glb`;
 
 /** Starts fetching the models before the scene opens (on hover or focus of the way in). */
@@ -89,7 +92,7 @@ function InstancedPrimitive({ prim, items, lib, cast, receive, onPick }: { prim:
 }
 
 /** One Blender model at every placement given: one draw per material, whatever the number of placements. */
-export function RealismAsset({ name, dir, items, lib, cast = true, receive = true, onPick }: { name: StrategyAsset | MissionAsset | FurnitureAsset | KitAsset; dir?: AssetDir; items: readonly Placement[]; lib: MaterialLibrary; cast?: boolean; receive?: boolean; onPick?: (i: number) => void }) {
+export function RealismAsset({ name, dir, items, lib, cast = true, receive = true, onPick }: { name: StrategyAsset | MissionAsset | FurnitureAsset | KitAsset | ServiceAsset; dir?: AssetDir; items: readonly Placement[]; lib: MaterialLibrary; cast?: boolean; receive?: boolean; onPick?: (i: number) => void }) {
   const { scene } = useGLTF(assetUrl(name, dir));
   const prims = useMemo(() => primitivesOf(scene), [scene]);
   if (!items.length) return null;

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ASSET_REGISTRY } from "./registry";
-import { FURNITURE_ASSETS, KIT_ASSETS, MISSION_ASSETS, STRATEGY_ASSETS } from "./assets";
+import { FURNITURE_ASSETS, KIT_ASSETS, MISSION_ASSETS, SERVICE_ASSETS, STRATEGY_ASSETS } from "./assets";
 import { PHOTO_BINDINGS, PHOTO_SLOTS } from "./materials";
 
-const DIRS = ["strategy-center", "mission-control", "cc-furniture", "atlas-kit"];
+const DIRS = ["strategy-center", "mission-control", "cc-furniture", "atlas-kit", "cc-service"];
 const files = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : [join(d, f)]));
 const LICENSES = JSON.parse(readFileSync("assets/LICENSES.json", "utf8")) as { models: { path: string; license: string; source: string }[]; textures: { path: string; license: string; source: string; page: string; asset: string; files: string[] }[] };
 
@@ -19,7 +19,7 @@ describe("3D asset registry (production pipeline)", () => {
     }
   });
   it("matches the loader's lists", () => {
-    const lists = [...STRATEGY_ASSETS, ...MISSION_ASSETS, ...FURNITURE_ASSETS, ...KIT_ASSETS];
+    const lists = [...STRATEGY_ASSETS, ...MISSION_ASSETS, ...FURNITURE_ASSETS, ...KIT_ASSETS, ...SERVICE_ASSETS];
     expect(new Set(lists)).toEqual(new Set(Object.keys(ASSET_REGISTRY)));
   });
   it("keeps every model's material slots in the shared kit and every model under 20k triangles", () => {

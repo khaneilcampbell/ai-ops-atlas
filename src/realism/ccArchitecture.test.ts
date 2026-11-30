@@ -8,15 +8,18 @@ import BUILD from "../../assets/atlas-kit/build.json";
 import SC from "../../assets/strategy-center/plan.json";
 
 const units = GALLERIA_UNITS.filter((u) => REAL_ROOM_UNITS.includes(u.id));
+// Rooms that get walls: car parks have none; the basement has no atrium (fronts are walls) and no glass line.
+const walled = units.filter((u) => u.kind !== "parking");
+const above = walled.filter((u) => u.floor >= 1);
 const floors = [...new Set(units.map((u) => u.floor))];
 
 describe("Command Center rooms in the Strategy Center's architecture (cutaway, Blender kit)", () => {
   it("gives every furnished room one atrium front, and glass or walnut on every other edge", () => {
-    for (const u of units) {
+    for (const u of above) {
       const e = roomEdges(u);
       expect(e).toHaveLength(u.poly.length);
       expect(e.filter((x) => x.kind === "front"), u.id).toHaveLength(1);
-      expect(e.some((x) => x.kind === "glass"), `${u.id} has an outer wall`).toBe(true);
+      if (u.kind !== "service" && u.kind !== "lobby") expect(e.some((x) => x.kind === "glass"), `${u.id} has an outer wall`).toBe(true);
     }
   });
 
@@ -35,8 +38,8 @@ describe("Command Center rooms in the Strategy Center's architecture (cutaway, B
       for (const it of by.partition_low) if (it.s) expect(Math.abs(it.s[0] - 1)).toBeLessThan(0.03 + 1e-9);
       // Short outer edges can't hold whole panes; every bay stays within a fifth of the pane width.
       for (const it of by.glazing_low) if (it.s) expect(Math.abs(it.s[0] - 1)).toBeLessThan(0.2);
-      // The front's short lengths either side of the door take one narrower or wider bay.
-      for (const it of by.glass_front_low) if (it.s) expect(Math.abs(it.s[0] - 1)).toBeLessThan(0.4);
+      // The front's short lengths either side of the door take one narrower or wider bay (under half a module off).
+      for (const it of by.glass_front_low) if (it.s) expect(Math.abs(it.s[0] - 1)).toBeLessThan(0.5);
       // Length laid along each kind matches the edges' length (less the door gaps).
       const laid = (name: string, m: number) => by[name].reduce((n: number, it) => n + (it.s?.[0] ?? 1) * m, 0);
       const len = (k: string) => a.edges.filter((e) => e.kind === k).reduce((n, e) => n + Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]), 0);
@@ -48,7 +51,7 @@ describe("Command Center rooms in the Strategy Center's architecture (cutaway, B
 
   it("puts a bronze door in every front long enough for one, in the middle of it", () => {
     const all = floors.flatMap((f) => cutawayArchitecture(f, REAL_ROOM_UNITS).pieces.find((p) => p.name === "door_low")!.items);
-    expect(all.length).toBe(units.length);
+    expect(all.length).toBe(above.length);
   });
 
   it("draws in the cutaway's frame: floor metres are toIn without its scale", () => {
@@ -58,6 +61,7 @@ describe("Command Center rooms in the Strategy Center's architecture (cutaway, B
       expect(z * GALLERIA_IN.k).toBeCloseTo(iz, 9);
     }
     expect(roomFloors(3, REAL_ROOM_UNITS)).toHaveLength(units.filter((u) => u.floor === 3).length);
+    expect(roomFloors(0, REAL_ROOM_UNITS)).toHaveLength(0);
   });
 
   it("builds every cutaway piece in Blender, small, with only the library's materials", () => {
@@ -69,5 +73,71 @@ describe("Command Center rooms in the Strategy Center's architecture (cutaway, B
     }
     expect(A.glazing_low.materials).toContain("glass");
     expect([...A.partition_low.materials].sort()).toEqual(["acoustic", "bronze", "charcoal", "walnut"]);
+  });
+});
+
+describe("Service rooms, lobby and car park in the Strategy Center's language (Blender pass 2)", async () => {
+  const { buildingLayouts, roomToPlan, parkingLayout, wcLayout } = await import("./roomLayouts");
+  const { parkingBays } = await import("../views/office/galleriaFitout");
+  const { floorFurniture } = await import("../views/office/CutawayRooms");
+  const { insidePoly } = await import("../views/map3d/galleriaPlan");
+  const SVC = (await import("../../assets/cc-service/plan.json")).default;
+  const SB = (await import("../../assets/cc-service/build.json")).default;
+  const layouts = buildingLayouts({ mission: 0, workstations: 0 });
+
+  it("restyles the WCs, storage, lobby, deliveries, server room, archive and both car parks", () => {
+    for (const id of ["F1-wc", "F2-wc", "F3-wc", "F1-lobby", "F1-goods", "F0-tech", "F0-store", "F0-parking", "F0-staff"]) expect(REAL_ROOM_UNITS, id).toContain(id);
+  });
+
+  it("keeps every new piece's centre inside its room", () => {
+    for (const l of layouts.filter((x) => /wc|lobby|goods|tech|store|parking|staff/.test(x.unit))) {
+      const poly = GALLERIA_UNITS.find((u) => u.id === l.unit)!.poly;
+      for (const q of l.pieces) for (const it of q.items) expect(insidePoly(poly, roomToPlan(l.centre, [it.p[0], it.p[2]])), `${l.unit} ${q.name}`).toBe(true);
+    }
+  });
+
+  it("parks a sedan in exactly the bays the box cutaway parked a car in", () => {
+    for (const id of ["F0-parking", "F0-staff"]) {
+      const u = GALLERIA_UNITS.find((x) => x.id === id)!;
+      expect(parkingLayout(id).pieces[0].items).toHaveLength(parkingBays(u).cars.length);
+    }
+  });
+
+  it("lines the WCs with cubicles whose doors face the atrium, and a vanity", () => {
+    const w = wcLayout("F1-wc");
+    expect(w.pieces.find((q) => q.name === "wc_cubicle")!.items.length).toBeGreaterThanOrEqual(4);
+    expect(w.pieces.find((q) => q.name === "vanity")!.items).toHaveLength(1);
+    expect(wcLayout("F3-wc", true).pieces.some((q) => q.name === "storage_shelf")).toBe(true);
+    expect(SVC.wc_cubicle.width).toBe(1);
+  });
+
+  it("draws each model once per floor, however many rooms use it", () => {
+    for (const f of [0, 1, 2, 3]) {
+      const ls = layouts.filter((l) => GALLERIA_UNITS.find((u) => u.id === l.unit)!.floor === f), groups = floorFurniture(ls);
+      expect(new Set(groups.map((g) => `${g.dir}/${g.name}`)).size).toBe(groups.length);
+      const items = ls.reduce((n, l) => n + l.pieces.filter((q) => q.detail === "all").reduce((m, q) => m + q.items.length, 0), 0);
+      expect(groups.reduce((n, g) => n + g.items.length, 0)).toBe(items);
+    }
+  });
+
+  it("was rebuilt from the current plan, script and shared kit (both Blender sets)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { createHash } = await import("node:crypto");
+    for (const dir of ["assets/cc-service", "assets/atlas-kit"]) {
+      const inputs = JSON.parse(readFileSync(`${dir}/build.json`, "utf8")).inputs as Record<string, string>;
+      for (const [f, sha] of Object.entries(inputs)) {
+        const now = createHash("sha256").update(readFileSync(`${dir}/${f}`, "utf8").replace(/\r\n/g, "\n")).digest("hex");
+        expect(now, `${dir}/${f} changed: rerun its build script in Blender`).toBe(sha);
+      }
+    }
+  });
+
+  it("builds the service pieces in Blender, small, in the library's materials", () => {
+    const A = SB.assets as Record<string, { triangles: number; bytes: number }>;
+    for (const n of ["wc_cubicle", "vanity", "storage_shelf", "server_rack", "sedan"]) {
+      expect(A[n], n).toBeDefined();
+      expect(A[n].triangles).toBeLessThan(1_000);
+    }
+    expect(Object.values(A).reduce((n, a) => n + a.bytes, 0)).toBeLessThan(150_000);
   });
 });

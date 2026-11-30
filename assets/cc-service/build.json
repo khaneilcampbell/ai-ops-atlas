@@ -1,0 +1,70 @@
+{
+ "assets": {
+  "sedan": {
+   "bytes": 25044,
+   "bytesRaw": 40656,
+   "materials": [
+    "graphite",
+    "tablet_glass",
+    "charcoal",
+    "chrome",
+    "led"
+   ],
+   "triangles": 460
+  },
+  "server_rack": {
+   "bytes": 15596,
+   "bytesRaw": 23228,
+   "materials": [
+    "graphite",
+    "charcoal",
+    "screen_black",
+    "led",
+    "bronze"
+   ],
+   "triangles": 200
+  },
+  "storage_shelf": {
+   "bytes": 22060,
+   "bytesRaw": 36588,
+   "materials": [
+    "charcoal",
+    "walnut",
+    "limestone",
+    "plaster"
+   ],
+   "triangles": 372
+  },
+  "vanity": {
+   "bytes": 21180,
+   "bytesRaw": 31156,
+   "materials": [
+    "walnut",
+    "charcoal",
+    "limestone",
+    "plaster",
+    "chrome",
+    "tablet_glass",
+    "led"
+   ],
+   "triangles": 324
+  },
+  "wc_cubicle": {
+   "bytes": 17996,
+   "bytesRaw": 28660,
+   "materials": [
+    "walnut",
+    "bronze",
+    "charcoal",
+    "plaster"
+   ],
+   "triangles": 304
+  }
+ },
+ "inputs": {
+  "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
+  "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
+  "build_cc_service.py": "d2e6ec03ffc3f48ac5f8f4da985ff376eeb8846a6ad433c883a343a99d676f28",
+  "plan.json": "b56785b8618882f047d54fff97a50a8509e76c5ed23c42c19dc5a96a1e6d31d6"
+ }
+}
