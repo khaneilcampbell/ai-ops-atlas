@@ -17,7 +17,9 @@ export type MaterialName =
   | "leaf" | "leaf_light" | "soil" | "planter" | "bark" | "screen_black" | "rug" | "graphite" | "fabric" | "felt"
   // The architectural overhaul (Nov 30, milestone 2): recessed linear LED, warm limestone, fabric-wrapped acoustic
   // backing, tablet glass, the charcoal of hardware and skirting, and the rooms' floor-to-ceiling glass.
-  | "led" | "limestone" | "acoustic" | "tablet_glass" | "charcoal" | "glass";
+  | "led" | "limestone" | "acoustic" | "tablet_glass" | "charcoal" | "glass"
+  // Command Center NPCs: their clothes and skin are baked into vertex colours (assets/cc-people).
+  | "npc";
 
 /** A small seeded generator, so a texture looks the same on every load and in screenshot checks. */
 export function rng(seed: number) {
@@ -126,14 +128,40 @@ export interface MaterialLibrary {
   stoneMap: THREE.Texture;
   /** Bytes the generated textures take on the GPU (RGBA plus mipmaps), for the performance report. */
   textureBytes: number;
+  /** Settles when the photographic textures have loaded (or at once without them), so a scene can redraw. */
+  ready: Promise<void>;
 }
+
+/**
+ * Photographic PBR textures (CC0, Poly Haven and ambientCG; assets/LICENSES.json): colour, OpenGL normal and roughness
+ * as plain JPEG files on the app's own origin (public/textures, built by assets/realism-kit/build_textures.py), which
+ * the CSP allows. Loaded only by the immersive rooms on Balanced (512) and Cinematic (1024); the cutaway and the
+ * Performance preset keep the code-drawn textures and download nothing.
+ */
+export const PHOTO_SLOTS = ["walnut", "limestone", "stone_floor", "fabric", "leather", "concrete", "brushed_metal"] as const;
+export type PhotoSlot = (typeof PHOTO_SLOTS)[number];
+export const photoUrl = (slot: PhotoSlot, map: "color" | "normal" | "roughness", size: 512 | 1024) => `${import.meta.env.BASE_URL}textures/${slot}/${map}-${size}.jpg`;
+/** How many metres one tile of each set covers in the room. */
+export const PHOTO_METRES: Record<PhotoSlot, number> = { walnut: 1.2, limestone: 1.6, stone_floor: 2.4, fabric: 0.5, leather: 0.7, concrete: 2.4, brushed_metal: 0.6 };
+/**
+ * Which set each Blender material wears, and the colour the photo is multiplied by (the design system's tone kept: a
+ * light linen becomes the dark mesh fabric, brown leather the near-black chair leather). `color: false` keeps only the
+ * surface (normal and roughness), as on the bronze and graphite whose colour is the design system's own.
+ */
+export const PHOTO_BINDINGS: Partial<Record<MaterialName, { slot: PhotoSlot; tint?: string; color?: false }>> = {
+  walnut: { slot: "walnut" }, walnut_dark: { slot: "walnut", tint: "#9a8a80" },
+  stone_floor: { slot: "stone_floor" }, limestone: { slot: "limestone" },
+  leather: { slot: "leather", tint: "#5a524c" }, leather_cognac: { slot: "leather" },
+  fabric: { slot: "fabric", tint: "#3a3f42" }, acoustic: { slot: "fabric", tint: "#2a302e" }, felt: { slot: "fabric", color: false },
+  bronze: { slot: "brushed_metal", color: false }, graphite: { slot: "brushed_metal", color: false }, chrome: { slot: "brushed_metal", color: false },
+};
 
 /** Builds every material at the preset's texture size. The caller disposes it when the scene closes. */
 /**
  * `uvScale` is the room's Blender UV scale (its plan.json): the Strategy Center packs 32 m into 0..1, Mission Control,
  * a bigger room, 64 m, so the same wood grain and stone stay the same real size in both.
  */
-export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "environment" | "post">, night: boolean, uvScale: number = STRATEGY_PLAN.uvScale): MaterialLibrary {
+export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "environment" | "post">, night: boolean, uvScale: number = STRATEGY_PLAN.uvScale, photos = false): MaterialLibrary {
   const n = spec.textureSize;
   const walnut = texture((c, s) => drawWalnut(c, s), n, 1.6, uvScale);
   const stone = texture((c, s) => drawStone(c, s), n, 4, uvScale);
@@ -174,13 +202,38 @@ export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "e
     charcoal: std({ color: "#1d1e20", roughness: 0.55, metalness: 0.35 }),
     // Floor-to-ceiling glass: nearly clear, with the sky's reflection. With the studio environment on, the scene's
     // environment wins (envMap null); on Performance the code-drawn sky stands in, so the glass never reads flat.
+    npc: std({ vertexColors: true, roughness: 0.75 }),
     glass: new THREE.MeshPhysicalMaterial({ color: "#c4d4cd", transparent: true, opacity: night ? 0.12 : 0.16, roughness: 0.04, metalness: 0.15, envMap: env ? null : sky, envMapIntensity: night ? 0.25 : 0.9, depthWrite: false, side: THREE.DoubleSide }),
   };
   const fallback = std({ color: "#888888" });
+  // Photographic sets over the code-drawn ones, once each file arrives (the room shows the drawn grain until then).
+  const loaded: THREE.Texture[] = [];
+  let ready: Promise<void> = Promise.resolve();
+  if (photos && spec.textureSize >= 512 && typeof document !== "undefined") {
+    const size = spec.textureSize >= 1024 ? 1024 : 512, loader = new THREE.TextureLoader(), cache = new Map<string, Promise<THREE.Texture | null>>();
+    const load = (slot: PhotoSlot, map: "color" | "normal" | "roughness") => {
+      const key = `${slot}/${map}`;
+      if (!cache.has(key)) cache.set(key, loader.loadAsync(photoUrl(slot, map, size)).then((t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(repeatFor(PHOTO_METRES[slot], uvScale)); t.anisotropy = 8;
+        if (map === "color") t.colorSpace = THREE.SRGBColorSpace;
+        loaded.push(t); return t;
+      }, () => null));
+      return cache.get(key)!;
+    };
+    ready = Promise.all(Object.entries(PHOTO_BINDINGS).map(async ([name, b]) => {
+      const m = mats[name as MaterialName] as THREE.MeshStandardMaterial;
+      const [color, normal, rough] = await Promise.all([b.color === false ? null : load(b.slot, "color"), load(b.slot, "normal"), load(b.slot, "roughness")]);
+      if (color) { m.map = color; m.color.set(b.tint ?? "#ffffff"); }
+      if (normal) { m.normalMap = normal; m.normalScale.setScalar(0.8); }
+      if (rough) m.roughnessMap = rough;
+      m.needsUpdate = true;
+    })).then(() => undefined);
+  }
   return {
+    ready,
     get: (name) => mats[name as MaterialName] ?? fallback,
     stoneMap: stone,
-    dispose: () => { for (const t of textures) t.dispose(); for (const m of Object.values(mats)) m.dispose(); fallback.dispose(); },
+    dispose: () => { for (const t of [...textures, ...loaded]) t.dispose(); for (const m of Object.values(mats)) m.dispose(); fallback.dispose(); },
     textureBytes: Math.round(textures.reduce((b, t) => b + (t.image as HTMLCanvasElement).width * (t.image as HTMLCanvasElement).height * 4 * (4 / 3), 0)),
   };
 }

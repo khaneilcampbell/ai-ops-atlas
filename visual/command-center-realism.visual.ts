@@ -7,7 +7,7 @@ import { openAtlas, settle, waitForScene, selectBuilding } from "./atlas";
  * Floor 2's cutaway, and Mission Control at each graphics preset, plus a renderer probe printed as `CCR {json}` for
  * the performance report (docs/realism-engine/README.md). Screenshots on request only.
  *
- * Run: CCR_SHOTS=1 [CCR_FLOOR2_ONLY=1] SHOT_DIR=... npx playwright test -c visual/local-chromium.config.ts command-center-realism
+ * Run: CCR_SHOTS=1 [CCR_FLOOR2_ONLY=1] [CCR_FLOORS=1] SHOT_DIR=... npx playwright test -c visual/local-chromium.config.ts command-center-realism
  */
 const out = process.env.SHOT_DIR ?? "artifacts/command-center-realism";
 test.skip(!process.env.CCR_SHOTS, "Screenshots on request only (CCR_SHOTS=1).");
@@ -58,6 +58,14 @@ for (const vp of [{ w: 1512, h: 945, tag: "1512" }, { w: 390, h: 844, tag: "390"
       await floor2(page);
       await page.screenshot({ path: `${out}/${tag}-floor2.png` });
       if (vp.tag === "1512") writeFileSync(`${out}/probe-${tag}-floor2.json`, JSON.stringify(await probe(page, `${tag}-floor2`), null, 1));
+      // CCR_FLOORS=1 also shoots every other floor and the open cutaway (the unified building check).
+      if (process.env.CCR_FLOORS) for (const f of ["Floor 1", "Ground", "Basement", "All floors"]) {
+        await page.getByRole("navigation", { name: "Choose Atlas Command Center floor" }).getByRole("button", { name: f, exact: true }).click();
+        await settle(page, 4); await waitForScene(page);
+        const slug = f.toLowerCase().replace(/ /g, "-");
+        await page.screenshot({ path: `${out}/${tag}-${slug}.png` });
+        if (vp.tag === "1512") writeFileSync(`${out}/probe-${tag}-${slug}.json`, JSON.stringify(await probe(page, `${tag}-${slug}`), null, 1));
+      }
       // CCR_FLOOR2_ONLY=1 stops at the cutaway (the unified Floor 2 check), skipping the slow room presets.
       if (!on || process.env.CCR_FLOOR2_ONLY) return;
       const t0 = Date.now();

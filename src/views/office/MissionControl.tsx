@@ -165,7 +165,10 @@ function Room({ spec, night, desks, holders, screens, onDesk, wall, tab, onWall 
   spec: GraphicsSpec; night: boolean; desks: ReturnType<typeof workstations>; holders: DeskHolder[]; screens: (DeskScreen | null)[];
   onDesk: (i: number) => void; wall: ReturnType<typeof wallModel>; tab: WallTab; onWall: () => void;
 }) {
-  const lib = useMemo(() => buildMaterialLibrary(spec, night, P.uvScale), [spec, night]);
+  const lib = useMemo(() => buildMaterialLibrary(spec, night, P.uvScale, true), [spec, night]);
+  // The photographic textures arrive after the first frame; redraw once they have.
+  const { invalidate: redraw } = useThree();
+  useEffect(() => { let live = true; lib.ready.then(() => { if (live) redraw(); }); return () => { live = false; }; }, [lib, redraw]);
   useEffect(() => () => lib.dispose(), [lib]);
   useEffect(() => { (window as unknown as { __missionControl?: object }).__missionControl = { textureBytes: lib.textureBytes, desks: desks.length, seated: holders.length }; }, [lib, desks.length, holders.length]);
   const shadow = spec.shadowMap > 0;

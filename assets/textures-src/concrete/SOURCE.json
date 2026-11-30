@@ -1,0 +1,17 @@
+{
+  "source": "ambientCG",
+  "asset_id": "Concrete046",
+  "page_url": "https://ambientcg.com/view?id=Concrete046",
+  "download_urls": [
+    "https://ambientcg.com/get?file=Concrete046_1K-JPG.zip"
+  ],
+  "license": "CC0 1.0",
+  "author": "ambientCG (Lennart Demes)",
+  "download_date": "2026-11-30",
+  "resolution": "1K JPG",
+  "files": [
+    "Concrete046_color_1k.jpg",
+    "Concrete046_normal_gl_1k.jpg",
+    "Concrete046_roughness_1k.jpg"
+  ]
+}
