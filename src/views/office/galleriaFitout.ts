@@ -30,7 +30,10 @@ export const seg=(a:Pt,b:Pt,y:number,h:number,t:number,c:string):B=>({p:[(a[0]+b
  * long aisles and checkouts in the supermarket, desks in the management suite, play blocks, arcade
  * cabinets, and parked cars between the basement columns.
  */
-export function fitout(u:GalleriaUnit,y:number,near:boolean):B[]{
+/** Walnut and bronze for the walls of rooms drawn from their realistic layout (realism/roomLayouts.ts), as inside them. */
+export const REAL_ROOM_WALL='#5b3e2b',REAL_ROOM_FRONT='#8a6a44',REAL_ROOM_FLOOR='#2b2c2d';
+export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly string[]=[]):B[]{
+ const real=realRooms.includes(u.id);
  const poly=u.poly.map(toIn),out:B[]=[];
  const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
  const inside=(x:number,z:number,pad=.5)=>[[0,0],[pad,0],[-pad,0],[0,pad],[0,-pad]].every(([dx,dz])=>insidePoly(poly,[x+dx,z+dz]));
@@ -40,13 +43,14 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean):B[]{
  const wall=near?.9:2.8;
  // The lobby stays open on the two sides that meet the entrance notch, so the front door leads straight in (lobbyDoor).
  const [nx,nz]=toIn(GALLERIA_NOTCH),atNotch=(p:Pt)=>Math.hypot(p[0]-nx,p[1]-nz)<1e-6;
- if(u.kind!=='parking')poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length];if(u.kind==='lobby'&&(atNotch(a)||atNotch(b)))return;if(i===front){out.push(seg(a,b,y,.06,.08,ACCENT[u.kind]),seg(a,b,y+2.6,.3,.1,ACCENT[u.kind]));}else out.push(seg(a,b,y,wall,.12,'#f7f7f0'));});
+ if(u.kind!=='parking')poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length];if(u.kind==='lobby'&&(atNotch(a)||atNotch(b)))return;if(i===front){out.push(seg(a,b,y,.06,.08,real?REAL_ROOM_FRONT:ACCENT[u.kind]),seg(a,b,y+2.6,.3,.1,real?REAL_ROOM_FRONT:ACCENT[u.kind]));}else out.push(seg(a,b,y,wall,.12,real?REAL_ROOM_WALL:'#f7f7f0'));});
  const grid=(step:number,each:(x:number,z:number,i:number)=>void,pad=.6)=>{let i=0;for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step)if(inside(x,z,pad))each(x,z,i++);};
  // Nov 29: Atlas Command Center's desk rooms get one desk and screen per seat (commandCenterInteriorPlan.ts), where its agents sit.
  const deskRoom=CC_DESK_ROOMS.findIndex(r=>r.unit===u.id);
+ // A room with a realistic layout gets its real furniture from the cutaway (CutawayRooms.tsx), not boxes.
  // Mission Control's desks face the operations wall on the atrium side (+x), as in the realistic room (realism/missionControlPlan.ts).
- if(deskRoom>=0){const facing=deskRoom===0;for(const at of ccDesks(deskRoom)){const [x,z]=toIn(at);out.push(facing?{p:[x,y,z],s:[.6,.75,1.1],c:'#b28c56'}:{p:[x,y,z],s:[1.1,.75,.6],c:'#b28c56'},facing?{p:[x+.12,y+.75,z],s:[.04,.32,.5],c:'#18372b'}:{p:[x,y+.75,z-.12],s:[.5,.32,.04],c:'#18372b'});}}
- else switch(u.kind){
+ if(!real&&deskRoom>=0){const facing=deskRoom===0;for(const at of ccDesks(deskRoom)){const [x,z]=toIn(at);out.push(facing?{p:[x,y,z],s:[.6,.75,1.1],c:'#b28c56'}:{p:[x,y,z],s:[1.1,.75,.6],c:'#b28c56'},facing?{p:[x+.12,y+.75,z],s:[.04,.32,.5],c:'#18372b'}:{p:[x,y+.75,z-.12],s:[.5,.32,.04],c:'#18372b'});}}
+ else if(!real)switch(u.kind){
   case 'market':
    // Shelving aisles run north-south, checkouts line the shopfront.
    for(let x=x0+1.2;x<x1-.8;x+=1.5)for(let z=z0+1;z<z1-1;z+=.5)if(inside(x,z,.7))out.push({p:[x,y,z],s:[.5,1.5,.52],c:(Math.floor(z*2)%3===0)?'#e9e3d3':'#c9a35a'});

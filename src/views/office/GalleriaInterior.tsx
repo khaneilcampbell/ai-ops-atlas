@@ -35,7 +35,10 @@ import {useGraphics} from '../../realism/graphics';
 import {useCcMaterials} from '../../realism/useCcMaterials';
 import type {CcMaterials} from '../../realism/ccMaterials';
 import {FACADE} from '../map3d/commandCenterFacade';
-import {roomTag,seatCommandCenterAgents} from './commandCenterInteriorPlan';
+import {CC_DESK_ROOMS,roomTag,seatCommandCenterAgents} from './commandCenterInteriorPlan';
+import CutawayRooms,{roomToInterior} from './CutawayRooms';
+import {REAL_ROOM_UNITS,missionLayout,workstationsLayout} from '../../realism/roomLayouts';
+import {REAL_ROOM_FLOOR} from './galleriaFitout';
 /** The name shown inside; GALLERIA_NAME stays the map key. */
 const shown=()=>buildingDisplayName(GALLERIA_KEY,GALLERIA_NAME);
 
@@ -48,7 +51,8 @@ function Boxes({items,material}:{items:B[];material?:THREE.Material}){
  if(!items.length)return null;
  return <instancedMesh key={items.length} ref={ref} args={[undefined,undefined,items.length]} castShadow receiveShadow><boxGeometry/>{material?<primitive object={material} attach="material"/>:<meshStandardMaterial roughness={.65}/>}</instancedMesh>;
 }
-function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc}:{floor:number;y:number;labels:boolean;cutaway:boolean;night:boolean;picked?:string;onPick:(u:GalleriaUnit)=>void;skin:CommandCenterSkin;cc:CcMaterials|null}){
+const NO_ROOMS:readonly string[]=[];
+function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc,realRooms=NO_ROOMS}:{floor:number;y:number;labels:boolean;cutaway:boolean;night:boolean;picked?:string;onPick:(u:GalleriaUnit)=>void;skin:CommandCenterSkin;cc:CcMaterials|null;realRooms?:readonly string[]}){
  const plate=useMemo(()=>plateOf(floor).map(toIn),[floor]);
  const atrium=useMemo(()=>floor>=2?GALLERIA_ATRIUM_LINE.map(toIn):undefined,[floor]);
  const geo=useMemo(()=>{
@@ -61,11 +65,11 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc}:{floor:numbe
  },[plate,atrium,y,floor,cc]);
  useEffect(()=>()=>{geo.slab.dispose();geo.glass?.dispose();geo.band?.dispose();},[geo]);
  const units=useMemo(()=>GALLERIA_UNITS.filter(u=>u.floor===floor),[floor]);
- const floors=useMemo(()=>units.map(u=>({id:u.id,c:FINISH[u.kind],geo:slabGeometry(u.poly.map(toIn),y,.02)})),[units,y]);
+ const floors=useMemo(()=>units.map(u=>({id:u.id,c:realRooms.includes(u.id)?REAL_ROOM_FLOOR:FINISH[u.kind],geo:slabGeometry(u.poly.map(toIn),y,.02)})),[units,y,realRooms]);
  useEffect(()=>()=>{for(const f of floors)f.geo.dispose();},[floors]);
  const boxes=useMemo(()=>{
   const out:B[]=[];
-  for(const u of units)out.push(...fitout(u,y,cutaway&&centroid(u.poly.map(toIn))[1]>2));
+  for(const u of units)out.push(...fitout(u,y,cutaway&&centroid(u.poly.map(toIn))[1]>2,realRooms));
   // The lobby's front door and walkway in (GALLERIA_DOOR).
   if(floor===1)out.push(...lobbyDoor(y));
   // Glass balustrade with a warm rail round the atrium.
@@ -73,7 +77,7 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc}:{floor:numbe
   // Lift and stair core beside the north lobby (plan grid 6/F).
   const [lx,lz]=toIn([50,52]);out.push({p:[lx,y,lz],s:[1.8,GALLERIA_IN.heights[floor]-.2,1.6],c:'#b3beb8'});
   return out;
- },[units,y,cutaway,atrium,floor,skin]);
+ },[units,y,cutaway,atrium,floor,skin,realRooms]);
  return <group>
   <mesh geometry={geo.slab} receiveShadow castShadow><meshStandardMaterial color={floor===0?'#8a8f8b':skin.plate} roughness={.5}/></mesh>
   {floors.map(f=><mesh key={f.id} geometry={f.geo} receiveShadow><meshStandardMaterial color={f.c} roughness={.75}/></mesh>)}
@@ -210,6 +214,14 @@ export default function GalleriaInterior({light}:{light:LightMode}){
  const [agentNote,setAgentNote]=useState<string|null>(null);
  const {catalog}=useAtlas();
  const seated=useMemo(()=>seatCommandCenterAgents(catalog.agents),[catalog.agents]);
+ // With Command Center realism, Floor 2's rooms are drawn from their real layouts (CutawayRooms), and each agent sits in
+ // its own chair there: desks fill in order, so the i-th agent in a room has that room's i-th seat.
+ const seatOf=useMemo(()=>{
+  if(!realism)return (s:(typeof seated)[number]):[number,number]=>{const [x,z]=toIn(s.at);return [x,z+.55];};
+  const rooms=[missionLayout(()=>true),workstationsLayout(()=>true)],order=new Map<string,number>();
+  for(const r of CC_DESK_ROOMS)seated.filter(q=>q.room===r.room).forEach((q,i)=>order.set(q.agent.id,i));
+  return (s:(typeof seated)[number]):[number,number]=>{const L=rooms[CC_DESK_ROOMS.findIndex(r=>r.room===s.room)],seat=L?.seats[order.get(s.agent.id)??-1];if(!seat){const [x,z]=toIn(s.at);return [x,z+.55];}return roomToInterior(L.centre,seat.at);};
+ },[realism,seated]);
  const power=usePowerProfile(),visible=usePageVisible(),isNight=light==='night';
  const cc=useCcMaterials(realism,spec.textureSize,isNight);
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
@@ -228,10 +240,11 @@ export default function GalleriaInterior({light}:{light:LightMode}){
    {/* The city on every floor: an upper floor is drawn at y 0, so the city drops by that floor's height to stay level with the street; the basement keeps the street at its own level, like the Marketplace. */}
    <CityOutside building={GALLERIA_NAME} span={34} clearSpan={44} scaleOverride={(s)=>s.galleria?GALLERIA_IN.k/s.galleria.s:undefined} anchorAt={s=>{if(!s.galleria)return;const [x,z]=s.galleria.toMap([40,30]);return {x,z};}} allFloors={mode===ALL} elevation={mode>=2&&mode!==ALL?BASE[mode]:0}/>
    {floors.map(f=><group key={f} position={[0,offset(f)-BASE[f],0]}>
-    <Floor skin={skin} cc={cc} floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{if(strategy&&u.id===STRATEGY_UNIT_ID){enterBuilding(STRATEGY_OFFICE_ID,true);return;}if(realism&&u.id===MISSION_UNIT_ID){enterBuilding(MISSION_OFFICE_ID,true);return;}setAgentNote(null);setPicked(u);}}/>
+    <Floor skin={skin} cc={cc} realRooms={realism?REAL_ROOM_UNITS:undefined} floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{if(strategy&&u.id===STRATEGY_UNIT_ID){enterBuilding(STRATEGY_OFFICE_ID,true);return;}if(realism&&u.id===MISSION_UNIT_ID){enterBuilding(MISSION_OFFICE_ID,true);return;}setAgentNote(null);setPicked(u);}}/>
+    {realism&&f===3&&<CutawayRooms y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents}/>}
     <FloorCrowd floor={f} animate={!reduced}/>
     <Runs floor={f}/>
-    {seated.filter(s=>s.floor===f).map(s=>{const [x,z]=toIn(s.at);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z+.55} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
+    {seated.filter(s=>s.floor===f).map(s=>{const [x,z]=seatOf(s);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
     {mode===ALL&&<Html position={[-18,BASE[f]+.3,0]} center><span className="skyline-room-label building-floor-label">{GALLERIA_FLOORS[f].label}</span></Html>}
    </group>)}
    {mode===ALL&&<Dome skin={skin} cc={cc} y={BASE[3]+GALLERIA_IN.heights[3]} night={isNight}/>}

@@ -18,6 +18,7 @@ import { AgentCard, GraphicsPicker, RealismCanvas, StudioEnvironment, useLiveAtl
 import { drawDeskScreens, atlasSize, tileUv, type DeskScreen } from "../../realism/deskScreens";
 import { ATRIUM_X, MISSION_NAME, MISSION_PLAN as P, MISSION_POLY, deskLocal as local, deskMonitors, missionDesks, missionUnit, opsWall, opsWallPanels, workstations, insideRoom, type DeskHolder } from "../../realism/missionControlPlan";
 import { centroid } from "./galleriaFitout";
+import { missionLayout } from "../../realism/roomLayouts";
 import CityOutside from "./CityOutside";
 import { useInteriorTrackpad, lookHint } from "./useInteriorTrackpad";
 import { enterBuilding } from "./store";
@@ -169,22 +170,16 @@ function Room({ spec, night, desks, holders, screens, onDesk, wall, tab, onWall 
   useEffect(() => { (window as unknown as { __missionControl?: object }).__missionControl = { textureBytes: lib.textureBytes, desks: desks.length, seated: holders.length }; }, [lib, desks.length, holders.length]);
   const shadow = spec.shadowMap > 0;
   const origin = useMemo<Placement[]>(() => [{ p: [0, 0, 0] }], []);
-  const deskItems = useMemo<Placement[]>(() => desks.map((d) => ({ p: [d.at[0], 0, d.at[1]], yaw: d.yaw })), [desks]);
-  // Chairs pulled out a little at empty desks, tucked in where an agent works.
-  const chairs = useMemo<Placement[]>(() => desks.map((d) => { const busy = holders.some((h) => h.index === d.index); const [x, z] = local(d.at, d.yaw, 0, busy ? 0.55 : 0.85); return { p: [x, 0, z], yaw: d.yaw + (busy ? 0 : 0.35) }; }), [desks, holders]);
-  const o = opsWall();
-  const frame = useMemo<Placement[]>(() => [{ p: [o.x - 0.02, 0, o.z], yaw: 0 }], [o.x, o.z]);
-  const trees = useMemo<Placement[]>(() => {
-    const spots: [number, number][] = [[ATRIUM_X - 0.9, P.opsWall.z0 - 1.2], [ATRIUM_X - 0.9, P.opsWall.z1 + 1.2], [ATRIUM_X - 0.9, ZMIN + 3], [ATRIUM_X - 0.9, ZMAX - 3]];
-    return spots.filter(([x, z]) => insideRoom(x, z)).slice(0, spec.decor === "all" ? 4 : 2).map(([x, z]) => ({ p: [x, 0, z] }));
-  }, [spec.decor]);
+  // One layout for this room and the building cutaway (realism/roomLayouts.ts): chairs pulled out a little at empty desks.
+  const layout = useMemo(() => missionLayout((i) => holders.some((h) => h.index === i), spec.decor === "all" ? "all" : "some"), [holders, spec.decor]);
+  const piece = (name: string) => layout.pieces.find((q) => q.name === name)!.items as Placement[];
   return (
     <group>
       <RealismAsset dir="mission-control" name="mc_shell" items={origin} lib={lib} cast={false} receive={shadow} />
-      <RealismAsset dir="mission-control" name="workstation" items={deskItems} lib={lib} cast={shadow} receive={shadow} onPick={onDesk} />
-      <RealismAsset dir="mission-control" name={spec.lod === 0 ? "task_chair" : "task_chair_lod1"} items={chairs} lib={lib} cast={shadow} receive={shadow} onPick={onDesk} />
-      <RealismAsset dir="mission-control" name="ops_wall_frame" items={frame} lib={lib} cast={false} receive={shadow} />
-      <RealismAsset name="planter_tree" items={trees} lib={lib} cast={shadow} receive={false} />
+      <RealismAsset dir="mission-control" name="workstation" items={piece("workstation")} lib={lib} cast={shadow} receive={shadow} onPick={onDesk} />
+      <RealismAsset dir="mission-control" name={spec.lod === 0 ? "task_chair" : "task_chair_lod1"} items={piece("task_chair")} lib={lib} cast={shadow} receive={shadow} onPick={onDesk} />
+      <RealismAsset dir="mission-control" name="ops_wall_frame" items={piece("ops_wall_frame")} lib={lib} cast={false} receive={shadow} />
+      <RealismAsset name="planter_tree" items={piece("planter_tree")} lib={lib} cast={shadow} receive={false} />
       <Screens desks={desks} screens={screens} onPick={onDesk} />
       <OpsWall spec={spec} tab={tab} data={wall} onClick={onWall} />
       <Glass lib={lib} />
