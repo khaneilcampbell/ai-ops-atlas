@@ -27,7 +27,7 @@ const tint=(c:string,out:THREE.Color)=>out.set(c).lerp(new THREE.Color('#ffffff'
 
 export function NpcTag({person,at}:{person:CrowdPerson;at:THREE.Vector3}){
  return <Html position={at} center zIndexRange={[9,0]} style={{pointerEvents:'none'}}>
-  <span className="skyline-room-label" data-npc={person.id}>NPC<span>{person.label??'Roaming'}</span></span>
+  <span className="skyline-room-label" data-npc={person.id} style={{display:'inline-block',cursor:'default'}}>NPC<span>{person.label??'Roaming'}</span></span>
  </Html>;
 }
 
