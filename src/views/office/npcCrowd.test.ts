@@ -37,14 +37,14 @@ describe("Command Center NPCs (Nov 30)", () => {
     for (const n of PEOPLE_ASSETS) {
       expect(A[n].triangles).toBeLessThanOrEqual(3000);
       expect(A[n].materials).toEqual(["npc"]);
-      expect(A[n].morphTargets).toEqual(["stride_l", "stride_r", "sit"]);
+      expect(A[n].morphTargets).toEqual(["stride_l", "stride_r", "sit", "relax", "browse", "coffee"]);
       // The GLB itself carries both morph targets on its one primitive, and no embedded image (the CSP blocks those).
       const buf = readFileSync(`public/models/cc-people/${n}.glb`), json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString("utf8"));
-      expect(json.meshes[0].primitives[0].targets).toHaveLength(3);
+      expect(json.meshes[0].primitives[0].targets).toHaveLength(6);
       expect(json.images ?? []).toHaveLength(0);
     }
-    // About 165 KB each with three poses (unquantized, morph targets carry positions only); loaded only by the cutaway.
-    expect(Object.values(A).reduce((s, a) => s + a.bytes, 0)).toBeLessThan(1_100_000);
+    // About 200 KB each with six poses (unquantized, morph targets carry positions only); loaded only by the cutaway.
+    expect(Object.values(A).reduce((s, a) => s + a.bytes, 0)).toBeLessThan(1_300_000);
     for (const [f, sha] of Object.entries(BUILD.inputs as Record<string, string>)) {
       const now = createHash("sha256").update(readFileSync(`assets/cc-people/${f}`, "utf8").replace(/\r\n/g, "\n")).digest("hex");
       expect(now, `assets/cc-people/${f} changed: rerun build_cc_people.py in Blender`).toBe(sha);

@@ -8,6 +8,7 @@ import { galleriaCrowd } from "../views/office/GalleriaInterior";
 import { npcBase } from "../views/office/NpcCrowd";
 import { PEOPLE_ASSETS } from "./assets";
 import { poseAt } from "../views/office/agencyCrowdPlan";
+import { floorNavigator, floorObjects } from "../interaction/commandCenterObjects";
 
 /**
  * The whole Command Center as plain data, for the Blender review scene (assets/command-center/build_review.py): every
@@ -44,6 +45,8 @@ export function reviewScene() {
       plate: plateOf(f).map(floorMetres),
       glass: f >= 1 ? glassOutline(f - 1).map(floorMetres) : [],
       rooms: roomFloors(f, REAL_ROOM_UNITS),
+      // The Interaction Engine's objects on this floor (phase 4 review): where each is used and where people step in.
+      anchors: floorObjects(f, [], floorNavigator(f)).map((o) => ({ id: o.id, type: o.type, at: o.anchor.position, approach: o.anchor.approach })),
       otherRooms: GALLERIA_UNITS.filter((u) => u.floor === f && !REAL_ROOM_UNITS.includes(u.id)).map((u) => ({ id: u.id, name: u.name, poly: u.poly.map(floorMetres) })),
       placements,
     };

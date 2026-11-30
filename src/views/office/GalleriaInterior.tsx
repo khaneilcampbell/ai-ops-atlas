@@ -16,7 +16,7 @@ import {ccRoomId,commandCenterRooms} from '../../interaction/commandCenterObject
 import {NPC_DOING,NpcLife,npcIds} from '../../interaction/npcLife';
 import {STATE_LABEL} from '../../interaction/types';
 import {InteractionDriver} from './interaction/AgentFigures';
-import {CcAgentCard} from './CcAgentCard';
+import {CcAgentCard,CcObjectPanel} from './CcAgentCard';
 import CityOutside from './CityOutside';
 import AgencyCrowd from './AgencyCrowd';
 import NpcCrowd,{SeatedAgents,type SeatedFigure} from './NpcCrowd';
@@ -280,6 +280,8 @@ export default function GalleriaInterior({light}:{light:LightMode}){
  const [agentNote,setAgentNote]=useState<string|null>(null);
  // The agent picked in the cutaway (realism): its card offers the Interaction Engine's actions (phase 2).
  const [agentPick,setAgentPick]=useState<string|null>(null);
+ // The Interaction Engine object picked in the cutaway (phase 4): a tapped piece of furniture that is one.
+ const [objPick,setObjPick]=useState<string|null>(null);
  const {catalog}=useAtlas();
  const seated=useMemo(()=>seatCommandCenterAgents(catalog.agents),[catalog.agents]);
  // With Command Center realism, Floor 2's rooms are drawn from their real layouts (CutawayRooms), and each agent sits in
@@ -315,6 +317,8 @@ export default function GalleriaInterior({light}:{light:LightMode}){
   },50);
   return ()=>{clearTimeout(t);for(const off of offs)off();};
  },[engine,realism,catalog.agents,seated]);
+ // A tapped piece: the floor's object whose anchor is nearest (within 1.6 m), if any.
+ const pickPiece=(floor:number,x:number,z:number)=>{let best:string|null=null,d=1.6;for(const o of engine.objects.values()){if(o.roomId!==ccRoomId(floor))continue;const q=Math.hypot(o.anchor.position[0]-x,o.anchor.position[1]-z);if(q<d){d=q;best=o.id;}}setObjPick(best);};
  const power=usePowerProfile(),visible=usePageVisible(),isNight=light==='night';
  const cc=useCcMaterials(realism,spec.textureSize,isNight);
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
@@ -336,7 +340,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
    <CityOutside building={GALLERIA_NAME} span={34} clearSpan={44} scaleOverride={(s)=>s.galleria?GALLERIA_IN.k/s.galleria.s:undefined} anchorAt={s=>{if(!s.galleria)return;const [x,z]=s.galleria.toMap([40,30]);return {x,z};}} allFloors={mode===ALL} elevation={mode>=2&&mode!==ALL?BASE[mode]:0}/>
    {floors.map(f=><group key={f} position={[0,offset(f)-BASE[f],0]}>
     <Floor skin={skin} cc={cc} realRooms={realism?REAL_ROOM_UNITS:undefined} floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{if(strategy&&u.id===STRATEGY_UNIT_ID){enterBuilding(STRATEGY_OFFICE_ID,true);return;}if(realism&&u.id===MISSION_UNIT_ID){enterBuilding(MISSION_OFFICE_ID,true);return;}setAgentNote(null);setPicked(u);}}/>
-    {realism&&<CutawayRooms floor={f} y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents}/>}
+    {realism&&<CutawayRooms floor={f} y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents} onPiece={pickPiece}/>}
     <FloorCrowd floor={f} animate={!reduced} realRooms={realism?REAL_ROOM_UNITS:undefined} real={realism}/>
     <Runs floor={f} real={realism}/>
     {realism?<Suspense fallback={null}><SeatedAgents floor={f} base={BASE[f]} animate={!reduced} seats={seated.filter(s=>s.floor===f).map((s):SeatedFigure=>{const [x,z]=seatOf(s);return {id:s.agent.id,x,y:BASE[f]+(f>0?RUG_Y*GALLERIA_IN.k:0),z,yaw:yawOf(s),color:SHIRTS[s.i%SHIRTS.length],name:s.agent.name,detail:`Agent · ${s.room}`};})} onPick={q=>{setPicked(null);setAgentPick(q.id);setAgentNote(`${q.name} · ${seated.find(s=>s.agent.id===q.id)?.room}, ${GALLERIA_FLOORS[f].label}`);}}/></Suspense>
@@ -351,6 +355,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
   <nav className="skyline-floor-picker" aria-label={`Choose ${shown()} floor`}><strong>Floor navigation</strong>
    {[ALL,3,2,1,0].map(n=><button key={n} aria-pressed={mode===n} onClick={()=>{setMode(n);setPicked(null);setAgentNote(null);}}>{n===ALL?'All floors':GALLERIA_FLOORS[n].label}</button>)}</nav>
   {(strategy||realism)&&(mode===3||mode===ALL)&&<div className="cc-realism-ctas">{realism&&<button className="residence-visit-cta" onPointerEnter={preloadMissionAssets} onFocus={preloadMissionAssets} onClick={()=>enterBuilding(MISSION_OFFICE_ID,true)}>Enter {MISSION_NAME} · Floor 2</button>}{strategy&&<button className="residence-visit-cta" onPointerEnter={preloadStrategyAssets} onFocus={preloadStrategyAssets} onClick={()=>enterBuilding(STRATEGY_OFFICE_ID,true)}>Enter {STRATEGY_NAME} · Floor 2</button>}</div>}
+  {realism&&objPick&&<CcObjectPanel objectId={objPick} agentId={agentPick} agentName={agentPick?catalog.agents.find(a=>a.id===agentPick)?.name??agentPick:null} onClose={()=>setObjPick(null)}/>}
   {realism&&agentPick&&<CcAgentCard agentId={agentPick} name={catalog.agents.find(a=>a.id===agentPick)?.name??agentPick} onClose={()=>{setAgentPick(null);setAgentNote(null);}}/>}
   <aside className="skyline-interior-note">{agentNote?<>{agentNote}<span>Agent desk · Runs and status are in the building panel.</span></>:picked?<>{picked.name}<span>{picked.note}</span></>:mode===ALL?<>Basement car park and three floors round a funnel atrium: the Command Center, the Knowledge Repository and Output Library, and offices · {lookHint()}<span>The rooms are visual; the agents at the desks are the Command Center's own, from the catalog.</span></>:<>{info!.summary}<span>Select a room to see what it is for.</span></>}</aside>
  </section>;

@@ -171,6 +171,15 @@ def main():
             ob.location = bl(p["p"][0], y + p["p"][1], p["p"][2]); ob.rotation_euler = (0, 0, p["yaw"])
             if p.get("s"): ob.scale = (p["s"][0], p["s"][2], p["s"][1])
             counts[p["name"]] = counts.get(p["name"], 0) + 1
+        # The Interaction Engine's anchors (where each object is used; a small cone where people step in), in their own
+        # collection so they can be hidden.
+        if f.get("anchors"):
+            ac = collection(f"{f['label']} · interaction anchors", coll)
+            for a in f["anchors"]:
+                e = bpy.data.objects.new(a["id"].split(":")[1], None); ac.objects.link(e)
+                e.empty_display_type = "SPHERE"; e.empty_display_size = .12; e.location = bl(a["at"][0], y + .5, a["at"][1])
+                m = bpy.data.objects.new(a["id"].split(":")[1] + " approach", None); ac.objects.link(m)
+                m.empty_display_type = "CONE"; m.empty_display_size = .15; m.location = bl(a["approach"][0], y + .05, a["approach"][1])
         # A camera per floor, looking down across it from the south-east, as the cutaway does.
         cx = sum(x for x, _ in f["plate"]) / len(f["plate"]); cz = sum(z for _, z in f["plate"]) / len(f["plate"])
         cam = bpy.data.objects.new(f"Camera · {f['label']}", bpy.data.cameras.new(f"Camera · {f['label']}"))

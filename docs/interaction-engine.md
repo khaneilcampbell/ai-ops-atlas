@@ -183,3 +183,18 @@ Delivered in stacked PRs; this section grows with each.
 - **Cost**: the floor on screen decides every frame, the others once a second; the basement keeps its scripted drivers.
   Draws are unchanged: NPCs are the same instanced base people.
 - The tag reads "NPC" and what each is doing (Relaxing, Browsing the shelves, Making coffee, Walking).
+
+### Step 4: action poses and panels
+
+- **Poses** (`assets/cc-people/build_cc_people.py`, baked by the same scripted rig as the walk and sit): `relax` (seated,
+  leaning back), `browse` (reaching toward a shelf) and `coffee` (holding a cup). The building view plays the action's
+  pose once a person has settled: Relax leans back, Browse reaches, Make Coffee holds the cup; walking still plays the
+  stride and sitting the sit pose. Still one instanced draw per base person (six morph targets now, about 200 KB a model).
+- **Panels** in the building view:
+  - Tap an agent: its card (Attend meeting, Get coffee, Back to desk), its queue with Cancel, and what it did last.
+  - Tap an NPC: its tag pins ("NPC" and what it is doing).
+  - Tap a piece of furniture that is an engine object: what it is, its room and floor, who is using it or on the way,
+    and its simulated actions for the agent you picked (each disabled with the reason when it isn't available). Work
+    stays the Task Center's.
+- **Review**: the Blender review file shows every floor's objects (a sphere where each is used, a cone where people step
+  in), alongside the NPCs.
