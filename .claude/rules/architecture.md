@@ -8,8 +8,8 @@ paths:
 
 One React app (Vite, TypeScript, three.js via @react-three/fiber) ships two ways: the Tauri Mac app
 (`src-tauri/`, Rust) and a private Cloudflare Pages site (`functions/` routes call `server/`). The
-code map is in README.md "Where things live"; module boundaries and the feature list are in
-`docs/FEATURE_INVENTORY.md` and `docs/ENGINEERING_AUDIT.md` once they land (PR #571).
+code map is in README.md "Where things live". Module boundaries: `docs/ARCHITECTURE.md`; feature
+list: `docs/FEATURE_INVENTORY.md` (both from PR #571; read the section you need, not the whole file).
 
 - `catalog/*.yaml` (agents, projects) and `catalog/workspace/*.yaml` (buildings, finance, workspace)
   are bundled with `import.meta.glob`; `src/catalog/`, `src/modules/` and `src/registry/` parse them.
