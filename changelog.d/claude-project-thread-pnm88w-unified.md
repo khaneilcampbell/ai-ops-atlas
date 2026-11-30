@@ -1,0 +1,1 @@
+- 2026-11-30 · Command Center Floor 2 cutaway now shows the real rooms from above: Strategy Center, Mission Control, agent workstations, and newly furnished meeting, review and quiet rooms, with walnut walls and limestone corridors (Labs: Atlas Command Center realism) (#PR)

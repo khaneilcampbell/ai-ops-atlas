@@ -269,6 +269,38 @@ brushed metal roughness, sky). Shader programs unchanged or fewer. Cinematic fra
 not screen-space or ray-traced reflections; the tablets show a dark glass face, not live content; the brief's fourth
 quality level is still not there. No paid or external assets were used.
 
+### Architectural Realism Overhaul, milestone 3: one building in every view, Floor 2 (Nov 30)
+
+Khaneil's brief "Unified Architectural Realism and Design Consistency": the exterior, the floor cutaway and the room
+interiors must show the same building, with the Strategy Center as the design source of truth. This milestone fixes
+the disconnect on Floor 2.
+
+**One layout per room** (`src/realism/roomLayouts.ts`): `strategyLayout`, `missionLayout`, `workstationsLayout`,
+`meetingLayout`, `reviewLayout` and `quietLayout` list every model, where it stands and the seats, in room metres on the
+Galleria plan (origin at the unit's vertex average, +x toward the atrium). The immersive rooms (`StrategyCenter.tsx`,
+`MissionControl.tsx`) and the cutaway (`CutawayRooms.tsx`) both draw these lists, so a chair or desk is in the same
+place in every view. A test proves each piece lands where `toIn` puts the same plan point.
+
+**Cutaway** (`GalleriaInterior.tsx`, Labs > Atlas Command Center realism): Floor 2's Strategy Center, Mission Control,
+agent workstations, meeting room, review room and quiet room draw their real models (far chairs, no table planting)
+instead of coloured boxes, at the cutaway's scale. The GLBs are the ones the rooms use, so entering a room downloads
+nothing new. Those rooms get walnut walls (kept low so the furniture shows from above), dark stone floors and graphite
+columns; corridors are pale limestone. Agents sit in their own chairs. The room buttons move under the title on
+phones, where they used to cover the floor buttons.
+
+**Shared furniture library** (`assets/cc-furniture/`, new Blender build on the shared kit): lounge chair (cognac
+leather in a walnut shell), three-seat sofa (forest fabric on a walnut plinth), coffee table (walnut, limestone inlay)
+and side table. 145 KB in total, each under 2k triangles.
+
+**Measured** (SwiftShader, 1512, Balanced, Floor 2 cutaway with the city): 135 to 246 draw calls, 403k to 454k
+triangles, shader programs 72 to 83, heap 62 to 64 MB. The extra calls are one per material per model (instanced);
+merging the cutaway's furniture into one draw per material is the next optimisation if the Mac needs it.
+
+**Not done yet**: WCs and storage, the atrium balustrades and the stair core are still the old boxes; the Strategy
+Center is a 14 by 10 m rectangle in a slightly skewed unit, so its end wall sits up to a metre past the unit's outline
+in the cutaway; the map's own Inside cutaway still draws boxes; desk screens in the cutaway are dark. Floor 1, the
+ground floor and the basement are next.
+
 ### Next steps
 
 1. Khaneil reviews the exterior and the two rooms.
