@@ -33,7 +33,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 5. Smart building interactions | Waiting: realism stack #559-#570 still open | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
 | 6. Strategy meetings | Built, in review (3D room waits for Phase 5) | #583 (stacked on #582) | 2, 3, 4, 5; Strategy Center chairs |
 | 7. Scenario planning | Built, in review | #584 (stacked on #583) | 2, 4; missions engine |
-| 8. Organizational learning | Built, in review (scheduled review in n8n needs Khaneil) | (stacked on #584) | 4; evaluation and improvement (`src/intelligence/`) |
+| 8. Organizational learning | Built, in review (scheduled review in n8n needs Khaneil) | #585 (stacked on #584) | 4; evaluation and improvement (`src/intelligence/`) |
 | 9. City-wide coordination | Not started | | 1-8 |
 
 ## Phase 0: architecture audit (2026-11-30, main at 81f8ee9)
