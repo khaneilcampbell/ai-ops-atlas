@@ -7,6 +7,7 @@ public/models/cc-service/:
   storage_shelf  walnut shelving with limestone archive boxes
   server_rack    graphite server rack with status LEDs
   sedan          a simple low-poly sedan (graphite body, dark glass, charcoal wheels)
+  coffee_machine the café's coffee point: walnut cabinet, limestone top, graphite espresso machine (an interactive object)
 
 The basement pieces keep to two or three materials each: the cutaway draws a model once per material per floor, and
 the basement has the least draw budget to spare.
@@ -97,6 +98,20 @@ def sedan():
     p.box(0, r * .55 + .28, l / 2 + .005, w - .2, .06, .02, "tablet_glass")               # rear light bar
     return p.finish()
 
+def coffee_machine():
+    """The café and break room's coffee point (Interaction Engine, phase 1): walnut cabinet, limestone top, and a
+    graphite espresso machine with a chrome group head and a lit display; cups beside it."""
+    c = PLAN["coffee_machine"]; l, d, h, m = c["length"], c["depth"], c["height"], c["machine"]
+    p = Piece("coffee_machine")
+    p.box(0, .08, 0, l, h - .12, d - .04, "walnut", bevel=.008, seg=1)
+    p.box(0, 0, 0, l - .06, .08, d - .1, "charcoal")
+    p.box(0, h - .04, 0, l + .03, .04, d, "limestone", bevel=.004, seg=1)
+    p.box(-.2, h, .04, m, .42, .42, "graphite", bevel=.02, seg=2)                         # the machine
+    p.box(-.2, h + .17, -.18, .14, .05, .06, "chrome")                                   # group head
+    p.box(-.2, h + .34, -.175, .22, .05, .01, "led")                                     # display
+    for k in range(3): p.cyl(.18 + k * .1, h, -.05, .035, .08, "plaster", seg=10)       # cups
+    return p.finish()
+
 def turn_wheels(ob):
     """kit.cyl stands cylinders upright; a wheel's axle runs along x: turn those faces' vertices about their centre."""
     import bmesh, math
@@ -115,7 +130,8 @@ def turn_wheels(ob):
 
 if __name__ == "__main__":
     kit.reset()
-    built = {"wc_cubicle": wc_cubicle(), "vanity": vanity(), "storage_shelf": storage_shelf(), "server_rack": server_rack(), "sedan": sedan()}
+    built = {"wc_cubicle": wc_cubicle(), "vanity": vanity(), "storage_shelf": storage_shelf(), "server_rack": server_rack(), "sedan": sedan(),
+             "coffee_machine": coffee_machine()}
     turn_wheels(built["sedan"])
     if BAKE: bake_ao(list(built.values()))
     kit.export_all(built, HERE, OUT, "cc-service.blend",

@@ -4,6 +4,7 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { Runtime } from "./model";
+import { tintFigure } from "./figureTint";
 
 /**
  * Office furniture and agent figures, generated with Higgsfield (Tripo and Meshy) and shipped with
@@ -57,17 +58,6 @@ export function Prop({ name, height, width, ry = 0, ...rest }: { name: Exclude<N
   return <primitive object={obj} {...rest} />;
 }
 
-// Shirt tint: texels that are bright and unsaturated (the white shirt) take the agent's accent.
-const TINT_FRAG = `
-  #include <map_fragment>
-  {
-    float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-    float s = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
-    float m = smoothstep(0.5, 0.7, l) * (1.0 - smoothstep(0.1, 0.22, s));
-    diffuseColor.rgb = mix(diffuseColor.rgb, uAccent * (0.7 + 0.3 * l), m * uTint);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l * 0.8), uGrey);
-  }
-`;
 
 /**
  * AgentModel: the seated agent figure, facing the desk (-z), its hips at the origin so it sits where
@@ -82,19 +72,7 @@ export function AgentModel({ accent, state }: { accent: string; state: Runtime["
   const offline = state === "offline";
   const { obj, uniforms } = useMemo(() => {
     const o = cloneSkinned(scene);
-    const uniforms = { uAccent: { value: new THREE.Color(accent) }, uTint: { value: 1 }, uGrey: { value: 0 } };
-    o.traverse((c) => {
-      const m = c as THREE.SkinnedMesh;
-      if (!m.isMesh) return;
-      m.castShadow = true;
-      m.frustumCulled = false;
-      const mat = (m.material as THREE.MeshStandardMaterial).clone();
-      mat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, uniforms);
-        sh.fragmentShader = `uniform vec3 uAccent;\nuniform float uTint;\nuniform float uGrey;\n${sh.fragmentShader.replace("#include <map_fragment>", TINT_FRAG)}`;
-      };
-      m.material = mat;
-    });
+    const uniforms = tintFigure(o, accent);
     // Scale from the bind pose (a T-pose), so the figure is person-sized, then strike the seated pose.
     o.updateMatrixWorld(true);
     const bind = new THREE.Box3().setFromObject(o, true);

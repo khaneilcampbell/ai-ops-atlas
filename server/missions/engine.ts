@@ -67,6 +67,7 @@ import {
   EXECUTIVE_OWNER,
   MISSION_COORDINATOR,
   MISSION_LIMITS,
+  type DeliverableView,
   type DepartmentId,
   type HandoffView,
   type MissionAutonomy,
@@ -77,6 +78,7 @@ import {
   type MissionTaskState,
   type MissionTaskView,
   type MissionView,
+  type MissionsOverview,
   type NodeKind,
   type Priority,
   type RunCondition,
@@ -2411,14 +2413,72 @@ export async function missionHandoffs(
   }));
 }
 
+/** The latest version of each deliverable, newest first. Evidence keeps only kind, ref and title. */
+export async function missionDeliverables(
+  db: Db,
+  id: string,
+): Promise<DeliverableView[]> {
+  const rows = await db.query<{
+    deliverable_key: string;
+    version: number;
+    title: string;
+    task_id: string | null;
+    summary: string | null;
+    evidence: unknown;
+    verified: boolean;
+    dry_run: boolean;
+    created_by: string;
+    created_at: unknown;
+  }>(
+    `SELECT DISTINCT ON (deliverable_key) deliverable_key, version, title, task_id, summary, evidence, verified, dry_run, created_by, created_at
+       FROM atlas.mission_deliverables WHERE mission_id = $1 ORDER BY deliverable_key, version DESC`,
+    [id],
+  );
+  return rows
+    .map((r) => ({
+      key: r.deliverable_key,
+      version: Number(r.version),
+      title: r.title,
+      taskId: r.task_id,
+      summary: r.summary,
+      evidence: json<unknown[]>(r.evidence, [])
+        .filter(
+          (e): e is { kind: string; ref: string; title?: unknown } =>
+            !!e &&
+            typeof e === "object" &&
+            typeof (e as { kind?: unknown }).kind === "string" &&
+            typeof (e as { ref?: unknown }).ref === "string",
+        )
+        .slice(0, 40)
+        .map((e) => ({
+          kind: e.kind.slice(0, 40),
+          ref: e.ref.slice(0, 500),
+          ...(typeof e.title === "string" ? { title: e.title.slice(0, 200) } : {}),
+        })),
+      verified: !!r.verified,
+      dryRun: !!r.dry_run,
+      createdBy: r.created_by,
+      at: ts(r.created_at)!,
+    }))
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
 export async function overview(
   d: Deps,
   names: Map<string, string> = new Map(),
-): Promise<{ missions: MissionView[] }> {
+): Promise<MissionsOverview> {
   const ids = await d.db.query<{ id: string }>(
     "SELECT id FROM atlas.missions ORDER BY created_at DESC LIMIT 20",
   );
   const missions: MissionView[] = [];
   for (const { id } of ids) missions.push(await missionView(d.db, id, names));
-  return { missions };
+  const emergencyStop = await d
+    .stop()
+    .catch(() => "The emergency stop state can't be read, so nothing runs.");
+  return {
+    missions,
+    live: !!d.live,
+    orchestrator: !!d.adapter?.configured,
+    emergencyStop,
+  };
 }

@@ -35,7 +35,9 @@ describe("Command Center rooms in the Strategy Center's architecture (cutaway, B
   it("covers each edge exactly, stretching walnut under 3% and keeping the glass near the pane grid", () => {
     for (const f of floors) {
       const a = cutawayArchitecture(f, REAL_ROOM_UNITS), by = Object.fromEntries(a.pieces.map((p) => [p.name, p.items]));
-      for (const it of by.partition_low) if (it.s) expect(Math.abs(it.s[0] - 1)).toBeLessThan(0.03 + 1e-9);
+      // Walnut stretches under 3%, but for the short pieces beside a doorway (under a metre), which may take up to 5%.
+      for (const it of by.partition_low) if (it.s) expect(Math.abs(it.s[0] - 1)).toBeLessThan(0.05 + 1e-9);
+      expect(by.partition_low.filter((it) => it.s && Math.abs(it.s[0] - 1) > 0.03 + 1e-9).length).toBeLessThanOrEqual(8);
       // Short outer edges can't hold whole panes; every bay stays within a fifth of the pane width.
       for (const it of by.glazing_low) if (it.s) expect(Math.abs(it.s[0] - 1)).toBeLessThan(0.2);
       // The front's short lengths either side of the door take one narrower or wider bay (under half a module off).
@@ -43,15 +45,22 @@ describe("Command Center rooms in the Strategy Center's architecture (cutaway, B
       // Length laid along each kind matches the edges' length (less the door gaps).
       const laid = (name: string, m: number) => by[name].reduce((n: number, it) => n + (it.s?.[0] ?? 1) * m, 0);
       const len = (k: string) => a.edges.filter((e) => e.kind === k).reduce((n, e) => n + Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]), 0);
-      expect(laid("partition_low", KIT.cutaway.partition.module)).toBeCloseTo(len("wall"), 3);
-      expect(laid("glazing_low", KIT.cutaway.glazing.module)).toBeCloseTo(len("glass"), 3);
-      expect(laid("glass_front_low", KIT.cutaway.glassFront.module) + by.door_low.length * (KIT.cutaway.door.width + 0.1)).toBeCloseTo(len("front"), 3);
+      const gap = KIT.cutaway.door.width + 0.1, doorways = a.edges.filter((e) => e.kind === "front" && e.door).length;
+      if (f === 0) {
+        // The basement: walnut on every edge, its fronts with an open doorway.
+        expect(laid("partition_low", KIT.cutaway.partition.module) + doorways * gap).toBeCloseTo(len("wall") + len("front"), 3);
+      } else {
+        expect(laid("partition_low", KIT.cutaway.partition.module)).toBeCloseTo(len("wall"), 3);
+        expect(laid("glazing_low", KIT.cutaway.glazing.module)).toBeCloseTo(len("glass"), 3);
+        expect(laid("glass_front_low", KIT.cutaway.glassFront.module) + by.door_low.length * gap).toBeCloseTo(len("front"), 3);
+      }
     }
   });
 
   it("puts a bronze door in every front long enough for one, in the middle of it", () => {
     const all = floors.flatMap((f) => cutawayArchitecture(f, REAL_ROOM_UNITS).pieces.find((p) => p.name === "door_low")!.items);
-    expect(all.length).toBe(above.length);
+    // The entrance lobby is an open hall (no walls, glass or door); every other room above the basement has its door.
+    expect(all.length).toBe(above.filter((u) => u.id !== "F1-lobby").length);
   });
 
   it("draws in the cutaway's frame: floor metres are toIn without its scale", () => {

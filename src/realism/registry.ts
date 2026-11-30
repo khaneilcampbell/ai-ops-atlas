@@ -14,7 +14,7 @@ import type { AssetDir } from "./assets";
  *   library (materials.ts); no embedded textures, AO baked into vertex colours, KHR_mesh_quantization;
  * - `lod1` is the cutaway and Performance model; city views draw the building's own exterior, never these.
  */
-export type AssetCategory = "architecture" | "furniture" | "technology" | "lighting" | "vegetation";
+export type AssetCategory = "architecture" | "furniture" | "technology" | "lighting" | "vegetation" | "people";
 export interface AssetEntry {
   dir: AssetDir;
   category: AssetCategory;
@@ -63,11 +63,19 @@ export const ASSET_REGISTRY: Record<string, AssetEntry> = {
   glazing_low: { dir: "atlas-kit", category: "architecture", what: "A room's outer glass on the exterior pane grid, graphite mullions, sill and head, 2.8 m module", cutaway: true, dims: "assets/atlas-kit/plan.json" },
   glass_front_low: { dir: "atlas-kit", category: "architecture", what: "Atrium-side glass front in graphite mullions on a bronze shoe, 1.4 m module", cutaway: true, dims: "assets/atlas-kit/plan.json" },
   door_low: { dir: "atlas-kit", category: "architecture", what: "Bronze-framed double glass door with pull handles (the Strategy Center's door)", cutaway: true, dims: "assets/atlas-kit/plan.json" },
+  // Command Center NPCs (Nov 30): Higgsfield z_image photo + sam_3_3d mesh, decimated and colour-baked by build_cc_people.py.
+  npc_a: { dir: "cc-people", category: "people", what: "NPC base person (man, 30s, navy blazer), generic and fictional", cutaway: true, dims: "assets/cc-people/plan.json" },
+  npc_b: { dir: "cc-people", category: "people", what: "NPC base person (woman, 40s, charcoal dress and cardigan), generic and fictional", cutaway: true, dims: "assets/cc-people/plan.json" },
+  npc_c: { dir: "cc-people", category: "people", what: "NPC base person (woman, 20s, forest green sweater), generic and fictional", cutaway: true, dims: "assets/cc-people/plan.json" },
+  npc_d: { dir: "cc-people", category: "people", what: "NPC base person (man, 60s, camel sweater), generic and fictional", cutaway: true, dims: "assets/cc-people/plan.json" },
+  npc_e: { dir: "cc-people", category: "people", what: "NPC base person (woman, 30s, black trouser suit), generic and fictional", cutaway: true, dims: "assets/cc-people/plan.json" },
+  npc_f: { dir: "cc-people", category: "people", what: "NPC base person (man, 20s, grey hoodie), generic and fictional", cutaway: true, dims: "assets/cc-people/plan.json" },
   // Service rooms and the car park (Nov 30, Blender pass 2).
   wc_cubicle: { dir: "cc-service", category: "furniture", what: "Walnut WC cubicle with a bronze pull, WC and cistern", cutaway: true, dims: "assets/cc-service/plan.json" },
   vanity: { dir: "cc-service", category: "furniture", what: "Limestone vanity on a walnut cabinet, two basins, mirror with an LED line", cutaway: true, dims: "assets/cc-service/plan.json" },
   storage_shelf: { dir: "cc-service", category: "furniture", what: "Walnut storage shelving with archive boxes", cutaway: true, dims: "assets/cc-service/plan.json" },
   server_rack: { dir: "cc-service", category: "technology", what: "Graphite server rack with status LEDs", cutaway: true, dims: "assets/cc-service/plan.json" },
+  coffee_machine: { dir: "cc-service", category: "technology", what: "Coffee point: walnut cabinet, limestone top, graphite espresso machine (an interactive object)", cutaway: true, dims: "assets/cc-service/plan.json", anchors: "commandCenterObjects.ts (Interaction Engine)" },
   sedan: { dir: "cc-service", category: "furniture", what: "Simple low-poly sedan for the car park", cutaway: true, dims: "assets/cc-service/plan.json" },
   area_rug: { dir: "atlas-kit", category: "furniture", what: "Low-pile rug with a forest felt border, under seating groups", cutaway: true, dims: "assets/atlas-kit/plan.json" },
 };

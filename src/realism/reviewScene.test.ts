@@ -4,6 +4,11 @@ import { buildingLayouts, floorOf, REAL_ROOM_UNITS, roomToPlan } from "./roomLay
 import { cutawayArchitecture, floorMetres, roomFloors } from "./ccArchitecture";
 import { BASE, GALLERIA_IN, plateOf } from "../views/office/galleriaFitout";
 import { GALLERIA_ATRIUM_LINE, GALLERIA_FLOORS, GALLERIA_UNITS, glassOutline } from "../views/map3d/galleriaPlan";
+import { galleriaCrowd } from "../views/office/GalleriaInterior";
+import { npcBase } from "../views/office/NpcCrowd";
+import { PEOPLE_ASSETS } from "./assets";
+import { poseAt } from "../views/office/agencyCrowdPlan";
+import { floorNavigator, floorObjects } from "../interaction/commandCenterObjects";
 
 /**
  * The whole Command Center as plain data, for the Blender review scene (assets/command-center/build_review.py): every
@@ -29,6 +34,8 @@ export function reviewScene() {
       }
     }
     for (const q of cutawayArchitecture(f, REAL_ROOM_UNITS).pieces) for (const it of q.items) placements.push({ dir: "atlas-kit", name: q.name, p: it.p, yaw: it.yaw, ...(it.s ? { s: it.s } : {}) });
+    // The roaming NPCs where they stand at the start of their loops (interior units back to metres), facing their way.
+    galleriaCrowd(f, 0, REAL_ROOM_UNITS).forEach((person, i) => { const q = poseAt(person, 0); placements.push({ dir: "cc-people", name: PEOPLE_ASSETS[npcBase(f, i)], p: [q.x / GALLERIA_IN.k, q.y / GALLERIA_IN.k, q.z / GALLERIA_IN.k], yaw: q.yaw + Math.PI }); });
     const info = GALLERIA_FLOORS.find((x) => x.floor === f);
     return {
       floor: f,
@@ -38,6 +45,8 @@ export function reviewScene() {
       plate: plateOf(f).map(floorMetres),
       glass: f >= 1 ? glassOutline(f - 1).map(floorMetres) : [],
       rooms: roomFloors(f, REAL_ROOM_UNITS),
+      // The Interaction Engine's objects on this floor (phase 4 review): where each is used and where people step in.
+      anchors: floorObjects(f, [], floorNavigator(f)).map((o) => ({ id: o.id, type: o.type, at: o.anchor.position, approach: o.anchor.approach })),
       otherRooms: GALLERIA_UNITS.filter((u) => u.floor === f && !REAL_ROOM_UNITS.includes(u.id)).map((u) => ({ id: u.id, name: u.name, poly: u.poly.map(floorMetres) })),
       placements,
     };
@@ -54,6 +63,7 @@ describe("Command Center review scene export", () => {
       expect(f.placements.some((p) => p.name === "door_low")).toBe(true);
     }
     expect(s.floors[3].placements.filter((p) => p.name === "workstation").length).toBeGreaterThan(20);
+    for (const f of s.floors) expect(f.placements.some((p) => p.dir === "cc-people"), `floor ${f.floor} NPCs`).toBe(true);
     if (process.env.ATLAS_REVIEW_OUT) writeFileSync(process.env.ATLAS_REVIEW_OUT, JSON.stringify(s));
   });
 });
