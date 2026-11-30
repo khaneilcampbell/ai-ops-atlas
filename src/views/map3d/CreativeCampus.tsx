@@ -78,14 +78,6 @@ function finMap(){
  g.fillStyle='#bdb9b0';g.fillRect(3,31,58,2);g.fillStyle='#e4e1da';g.fillRect(58,3,3,58);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;
 }
-/** A soft sky for reflections in the glass: blue overhead, pale at the horizon, green-grey ground. */
-function skyEnv(){
- const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d')!;
- const gr=g.createLinearGradient(0,0,0,128);gr.addColorStop(0,'#5f8fc0');gr.addColorStop(.42,'#c6daea');gr.addColorStop(.5,'#eef2f2');gr.addColorStop(.56,'#9aa592');gr.addColorStop(1,'#59654f');
- g.fillStyle=gr;g.fillRect(0,0,256,128);g.fillStyle='rgba(255,255,255,.35)';for(const [x,y,r] of [[40,28,14],[150,36,18],[210,22,10]] as const){g.beginPath();g.ellipse(x,y,r*2,r*.6,0,0,Math.PI*2);g.fill();}
- const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;return t;
-}
-
 const noRaycast=()=>null;
 const slab=(r:{x:number;z:number;w:number;d:number},y0:number,y1:number):Inst=>({p:[r.x+r.w/2,y0,r.z+r.d/2],s:[r.w,y1-y0,r.d]});
 const grow=(r:{x:number;z:number;w:number;d:number},k:number)=>({x:r.x-k,z:r.z-k,w:r.w+2*k,d:r.d+2*k});
@@ -94,7 +86,8 @@ const grow=(r:{x:number;z:number;w:number;d:number},k:number)=>({x:r.x-k,z:r.z-k
  * Atlas Creative Campus and its island (creativeCampusPlan.ts). The island's land, beach and surf use
  * the city's own terrain materials and instance pools; the building and grounds are seven merged meshes
  * with no lights of their own. Detail is painted into textures (glass panes, red mullion grid, atrium
- * galleries, fin joints) and the glass reflects a soft sky; night only raises the emissive maps.
+ * galleries, fin joints) and the sky tint is painted into the glass rather than reflected (an envMap
+ * costs three extra shader programs and the map is capped at 80); night only raises the emissive maps.
  */
 export function CreativeCampus({plan:p,g,m,pick,night=false,building=true}:{plan?:CreativeCampusPlan;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:Pick;night?:boolean;
  /** False draws only the island and its grounds, for the interior's view out. */
@@ -107,21 +100,23 @@ export function CreativeCampus({plan:p,g,m,pick,night=false,building=true}:{plan
  const geo=useMemo(()=>p?packNormals(campusGeometry(p,TERRACE_H)):undefined,[p]);
  useEffect(()=>()=>{if(geo)for(const k of ['white','inner','red','ribbon','atrium','ground','trim','ribbonOutside'] as const)geo[k].dispose();},[geo]);
  const mats=useMemo(()=>{
-  const pane=paneMaps(.56),red=redMaps(.56),drum=drumMaps(.56),fin=finMap(),env=skyEnv();
+  const pane=paneMaps(.56),red=redMaps(.56),drum=drumMaps(.56),fin=finMap();
+  const blank=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);blank.needsUpdate=true;
   return {
-   textures:[pane.map,pane.glow,red.map,red.glow,drum.map,drum.glow,fin,env],
-   white:new THREE.MeshStandardMaterial({color:'#f4f3ef',map:fin,roughness:.5,metalness:.02,side:THREE.DoubleSide}),
-   inner:new THREE.MeshStandardMaterial({map:pane.map,emissiveMap:pane.glow,emissive:'#ffffff',emissiveIntensity:0,envMap:env,roughness:.12,metalness:.35}),
-   red:new THREE.MeshStandardMaterial({map:red.map,emissiveMap:red.glow,emissive:'#ffffff',emissiveIntensity:0,envMap:env,roughness:.12,metalness:.3,side:THREE.DoubleSide}),
-   ribbon:new THREE.MeshStandardMaterial({color:'#b52a2c',roughness:.45,metalness:.05,emissive:'#ff5a4a',emissiveIntensity:0}),
-   atrium:new THREE.MeshStandardMaterial({map:drum.map,emissiveMap:drum.glow,emissive:'#ffffff',emissiveIntensity:0,envMap:env,roughness:.1,metalness:.25,side:THREE.DoubleSide}),
+   textures:[pane.map,pane.glow,red.map,red.glow,drum.map,drum.glow,fin,blank],
+   // One shader for the whole building: every surface shares map + emissiveMap + DoubleSide, so the
+   // campus adds a single program (the map is capped at 80).
+   white:new THREE.MeshStandardMaterial({color:'#f4f3ef',map:fin,emissiveMap:fin,emissive:'#000000',roughness:.5,metalness:.02,side:THREE.DoubleSide}),
+   inner:new THREE.MeshStandardMaterial({map:pane.map,emissiveMap:pane.glow,emissive:'#ffffff',emissiveIntensity:0,roughness:.25,metalness:0,side:THREE.DoubleSide}),
+   red:new THREE.MeshStandardMaterial({map:red.map,emissiveMap:red.glow,emissive:'#ffffff',emissiveIntensity:0,roughness:.25,metalness:0,side:THREE.DoubleSide}),
+   ribbon:new THREE.MeshStandardMaterial({color:'#b52a2c',map:blank,emissiveMap:blank,roughness:.45,metalness:.05,emissive:'#ff5a4a',emissiveIntensity:0,side:THREE.DoubleSide}),
+   atrium:new THREE.MeshStandardMaterial({map:drum.map,emissiveMap:drum.glow,emissive:'#ffffff',emissiveIntensity:0,roughness:.22,metalness:0,side:THREE.DoubleSide}),
    ground:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0}),
   };
  },[]);
  useEffect(()=>{
-  // Night: rooms, labs and galleries light from inside; the sky reflection dims.
+  // Night: rooms, labs and galleries light from inside.
   mats.inner.emissiveIntensity=night?1:0;mats.red.emissiveIntensity=night?.6:0;mats.ribbon.emissiveIntensity=night?.18:0;mats.atrium.emissiveIntensity=night?.9:0;
-  for(const k of ['inner','red','atrium'] as const){mats[k].envMapIntensity=night?.18:1;}
  },[mats,night]);
  useEffect(()=>()=>{for(const k of ['white','inner','red','ribbon','atrium','ground'] as const)mats[k].dispose();for(const t of mats.textures)t.dispose();},[mats]);
  if(!p||!geo)return null;
