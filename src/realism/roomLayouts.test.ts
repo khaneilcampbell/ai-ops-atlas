@@ -3,7 +3,7 @@ import { insidePoly, GALLERIA_UNITS } from "../views/map3d/galleriaPlan";
 import { fitout, REAL_ROOM_WALL, toIn } from "../views/office/galleriaFitout";
 import { ccDesks } from "../views/office/commandCenterInteriorPlan";
 import { roomToInterior } from "../views/office/CutawayRooms";
-import { REAL_ROOM_UNITS, missionLayout, planToRoom, roomToPlan, strategyLayout, workstationsLayout } from "./roomLayouts";
+import { REAL_ROOM_UNITS, meetingLayout, missionLayout, reviewLayout, planToRoom, roomToPlan, strategyLayout, workstationsLayout } from "./roomLayouts";
 import { strategySeats } from "./strategyCenterPlan";
 import { toRoom, workstations } from "./missionControlPlan";
 
@@ -11,7 +11,7 @@ const unit = (id: string) => GALLERIA_UNITS.find((u) => u.id === id)!;
 const close = (a: readonly number[], b: readonly number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6));
 
 describe("One layout per room, drawn by the room and by the building cutaway (Nov 30)", () => {
-  const all = () => [strategyLayout(), missionLayout(() => true), workstationsLayout(() => true)];
+  const all = () => [strategyLayout(), missionLayout(() => true), workstationsLayout(() => true), meetingLayout(), reviewLayout()];
 
   it("turns room metres into plan metres and back the way the map and Mission Control do", () => {
     for (const l of all()) for (const p of [[0, 0], [3.2, -1.5], [-6, 4]] as const) close(planToRoom(l.centre, roomToPlan(l.centre, p)), p);
@@ -36,8 +36,9 @@ describe("One layout per room, drawn by the room and by the building cutaway (No
   it("keeps every chair, desk and seat inside its own room on the Floor 2 plan", () => {
     for (const l of all()) {
       const poly = unit(l.unit).poly;
-      for (const q of l.pieces) if (q.name !== "planter_tree" && q.name !== "table" && q.name !== "table_planting" && q.name !== "screen_frame")
-        for (const it of q.items) expect(insidePoly(poly, roomToPlan(l.centre, [it.p[0], it.p[2]])), `${l.unit} ${q.name}`).toBe(true);
+      // The screen frame hangs on the end wall: the Strategy Center is a 14 by 10 m rectangle in a slightly skewed unit,
+      // so its end wall sits up to a metre past the unit's outline (realism.test.ts allows 1.5 m).
+      for (const q of l.pieces) if (q.name !== "screen_frame") for (const it of q.items) expect(insidePoly(poly, roomToPlan(l.centre, [it.p[0], it.p[2]])), `${l.unit} ${q.name}`).toBe(true);
       for (const s of l.seats) expect(insidePoly(poly, roomToPlan(l.centre, s.at)), `${l.unit} seat`).toBe(true);
     }
   });

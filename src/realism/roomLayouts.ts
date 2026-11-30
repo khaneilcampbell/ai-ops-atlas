@@ -2,7 +2,7 @@ import type { Pt } from "../views/map3d/roads";
 import { ccDesks } from "../views/office/commandCenterInteriorPlan";
 import { STRATEGY_PLAN as SP, strategySeats, strategyUnit } from "./strategyCenterPlan";
 import { ATRIUM_X, MISSION_CENTRE, MISSION_PLAN as MP, deskLocal, insideRoom, missionUnit, opsWall, workstations } from "./missionControlPlan";
-import { GALLERIA_UNITS } from "../views/map3d/galleriaPlan";
+import { GALLERIA_UNITS, insidePoly } from "../views/map3d/galleriaPlan";
 
 /**
  * One furniture layout per realistic room (Khaneil, 2026-11-30: "When you select Floor 2, you should see the actual
@@ -26,10 +26,15 @@ export const planToRoom = (centre: Pt, [px, py]: readonly [number, number]): Pt 
 export function strategyLayout(decor: "all" | "some" = "all"): RoomLayout {
   const HX = SP.room.width / 2, HZ = SP.room.depth / 2;
   const seats = strategySeats().map((s) => ({ at: s.at as Pt, yaw: s.yaw }));
-  const trees: [number, number][] = decor === "all" ? [[HX - 0.9, HZ - 0.9], [-HX + 0.9, -HZ + 0.9], [-HX + 0.9, HZ - 0.9]] : [[HX - 0.9, HZ - 0.9]];
+  const centre = vertexAverage(strategyUnit().poly), poly = strategyUnit().poly;
+  // Planters 1.5 m in from three corners: the room is a 14 by 10 m rectangle in a slightly skewed unit, and nearer the
+  // corners a planter would stand past the unit's outline, in the cutaway's wall. Only ones inside the outline are kept.
+  const corners: [number, number][] = [[-HX + 1.5, -HZ + 1.5], [-HX + 1.5, HZ - 1.5], [HX - 1.5, -HZ + 1.5]];
+  const fit = corners.filter((c) => insidePoly(poly, roomToPlan(centre, c)));
+  const trees = fit.slice(0, decor === "all" ? 3 : 1);
   return {
     unit: SP.unit,
-    centre: vertexAverage(strategyUnit().poly),
+    centre,
     seats,
     pieces: [
       { name: "table", dir: "strategy-center", detail: "all", items: [{ p: [0, 0, 0] }] },
@@ -77,6 +82,50 @@ export function workstationsLayout(busy: (deskIndex: number) => boolean): RoomLa
   };
 }
 
+const unitCentre = (id: string) => vertexAverage(GALLERIA_UNITS.find((u) => u.id === id)!.poly);
+const unitHalf = (id: string) => { const poly = GALLERIA_UNITS.find((u) => u.id === id)!.poly, xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]); return [(Math.max(...xs) - Math.min(...xs)) / 2, (Math.max(...ys) - Math.min(...ys)) / 2]; };
+
+/**
+ * Floor 2's meeting room: the Strategy Center's walnut table, nine of its executive chairs (four a side and the head), its
+ * presentation wall frame at the far end and a planter. The same models, so the two rooms read as one building.
+ */
+export const MEETING_UNIT = "F3-arcade";
+export function meetingLayout(): RoomLayout {
+  const [HX, HZ] = unitHalf(MEETING_UNIT), side = SP.seats.sideX.filter((x) => Math.abs(x) < 2.5);
+  const seats: { at: Pt; yaw: number }[] = [{ at: [SP.seats.head[0], 0], yaw: Math.PI / 2 }];
+  for (const x of side) seats.push({ at: [x, -SP.seats.sideZ], yaw: Math.PI }, { at: [x, SP.seats.sideZ], yaw: 0 });
+  return {
+    unit: MEETING_UNIT, centre: unitCentre(MEETING_UNIT), seats,
+    pieces: [
+      { name: "table", dir: "strategy-center", detail: "all", items: [{ p: [0, 0, 0] }] },
+      { name: "exec_chair", dir: "strategy-center", detail: "all", items: seats.map((q) => ({ p: [q.at[0], 0, q.at[1]], yaw: q.yaw })) },
+      { name: "screen_frame", dir: "strategy-center", detail: "all", items: [{ p: [-HX + 0.12, 0, 0], yaw: Math.PI / 2 }] },
+      { name: "planter_tree", dir: "strategy-center", detail: "all", items: [{ p: [HX - 0.8, 0, HZ - 0.8] }] },
+    ],
+  };
+}
+
+/**
+ * Floor 2's review room: four review workstations in a back-to-back pair of rows (privacy screens meeting in the middle),
+ * a review screen on the far wall and a planter, from Mission Control's and the Strategy Center's models.
+ */
+export const REVIEW_UNIT = "F3-jewellery";
+export function reviewLayout(): RoomLayout {
+  const [HX, HZ] = unitHalf(REVIEW_UNIT), w = MP.workstation;
+  const desks: { at: Pt; yaw: number }[] = [];
+  for (const x of [-w.width / 2 - 0.05, w.width / 2 + 0.05]) desks.push({ at: [x + 0.6, -w.depth / 2 - 0.02], yaw: Math.PI }, { at: [x + 0.6, w.depth / 2 + 0.02], yaw: 0 });
+  const seats = desks.map((d) => ({ at: deskLocal(d.at, d.yaw, 0, 0.55), yaw: d.yaw }));
+  return {
+    unit: REVIEW_UNIT, centre: unitCentre(REVIEW_UNIT), seats,
+    pieces: [
+      { name: "workstation", dir: "mission-control", detail: "all", items: desks.map((d) => ({ p: [d.at[0], 0, d.at[1]], yaw: d.yaw })) },
+      { name: "task_chair", dir: "mission-control", detail: "all", items: seats.map((q) => ({ p: [q.at[0], 0, q.at[1]], yaw: q.yaw })) },
+      { name: "screen_frame", dir: "strategy-center", detail: "all", items: [{ p: [-HX + 0.12, 0, 0], yaw: Math.PI / 2 }] },
+      { name: "planter_tree", dir: "strategy-center", detail: "all", items: [{ p: [HX - 0.7, 0, HZ - 0.7] }] },
+    ],
+  };
+}
+
 /** Units the cutaway draws from a realistic layout instead of generic boxes. */
-export const REAL_ROOM_UNITS: readonly string[] = [SP.unit, MP.unit, WORKSTATIONS_UNIT];
+export const REAL_ROOM_UNITS: readonly string[] = [SP.unit, MP.unit, WORKSTATIONS_UNIT, MEETING_UNIT, REVIEW_UNIT];
 export { missionUnit };

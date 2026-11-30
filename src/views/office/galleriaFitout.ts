@@ -40,7 +40,8 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly s
  // Walls: every edge but the one facing the atrium, which is the glazed shopfront.
  const [cx,cz]=COLUMN_IN;let front=0,best=Infinity;
  poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length],d=Math.hypot((a[0]+b[0])/2-cx,(a[1]+b[1])/2-cz);if(d<best){best=d;front=i;}});
- const wall=near?.9:2.8;
+ // A realistic room keeps low walls from every side, so its furniture can be seen from above.
+ const wall=near||real?.9:2.8;
  // The lobby stays open on the two sides that meet the entrance notch, so the front door leads straight in (lobbyDoor).
  const [nx,nz]=toIn(GALLERIA_NOTCH),atNotch=(p:Pt)=>Math.hypot(p[0]-nx,p[1]-nz)<1e-6;
  if(u.kind!=='parking')poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length];if(u.kind==='lobby'&&(atNotch(a)||atNotch(b)))return;if(i===front){out.push(seg(a,b,y,.06,.08,real?REAL_ROOM_FRONT:ACCENT[u.kind]),seg(a,b,y+2.6,.3,.1,real?REAL_ROOM_FRONT:ACCENT[u.kind]));}else out.push(seg(a,b,y,wall,.12,real?REAL_ROOM_WALL:'#f7f7f0'));});
