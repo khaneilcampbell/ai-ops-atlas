@@ -1,0 +1,1 @@
+- 2026-11-30 · Strategy Center and Mission Control rebuilt in realistic detail: walnut boardroom table with tablets and power, executive mesh chairs, slat walls and LED ceiling, triple-monitor desks and a curved operations wall (Labs: Atlas Command Center realism) (#PR)

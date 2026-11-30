@@ -222,9 +222,56 @@ High and Ultra map to the existing Performance, Balanced and Cinematic presets (
 interior rooms beyond Strategy Center and Mission Control, the basement, the atrium balustrades and the cutaway's
 section edges are later phases. No paid or external assets were used.
 
+### Architectural Realism Overhaul, milestone 2: Strategy Center and Mission Control (Nov 30)
+
+Brief sections 5 and 6. Both rooms keep their layout, seat count, desk count, presentation wall and live Atlas data;
+the models are rebuilt by the same Blender scripts (`assets/strategy-center/`, `assets/mission-control/`) on the shared
+kit, so `plan.json` stays the single source of every dimension the app reads.
+
+**Strategy Center** (`build_strategy_center.py`): walnut table with a real edge profile (eased top arris, undercut
+drip edge) swept round the table outline, charcoal trapezoid legs with a spine, and at every seat a leather writing
+pad, a tablet on a stand and a flip-up power lid with a bronze rim. Executive chairs rebuilt: five tapered chrome
+spokes on twin-wheel casters, gas-lift shroud, tilt mechanism, a leather cushion with a waterfall front, a graphite
+frame with a mesh back, lumbar pad, headrest and adjustable arms (the far LOD matches). Walls are walnut slats on a
+black acoustic backing with two charcoal reveal lines and a shadow-gap skirting; a bronze-framed door. The ceiling
+gets recessed linear LED channels and downlights along the walls; four wall sconces. The presentation wall sits in a
+limestone surround with a dark recess, LED halo strips, a thin bronze bezel and a walnut credenza with a stone top.
+Planters are tapered with a charcoal foot and rim, pebbles and a three-limbed tree. Floor-to-ceiling glass uses the
+exterior's 2.8 m mullion grid and a physical glass material that reflects the code-drawn sky (or the room's
+environment when one is set).
+
+**Mission Control** (`build_mission_control.py`): every desk now has three monitors on one bar arm, the outer two
+turned in towards the user, a felt privacy screen with a graphite cap and an LED task light, a cable tray, keyboard,
+mouse and dock. New ergonomic task chair. The operations wall is a segmented curve: five flat panels on an arc with
+the middle where the wall was and the ends brought 0.45 m forward, mullions at each joint, a brass hairline and a
+walnut credenza. Each panel shows its own slice of the live wall texture. LED ceiling channels replace the cove bars.
+Each monitor shows real data from the desk's agent: the agent and its state, its open tasks, and its recently
+completed tasks (or "Nothing completed yet"); nothing is invented.
+
+**Interaction anchors** (`chairAnchors()` in `strategyCenterPlan.ts`, `deskAnchors()` in `missionControlPlan.ts`): every
+chair and desk has seat, approach (behind the chair), stand (beside it) and exit points plus the facing angle and seat
+height, for the Agent Interaction Engine. Tests check that every point is inside the room, off the table and clear of
+the other chairs or desks; a desk in a corner steps out on its other side.
+
+**Shared materials** (`materials.ts`): LED diffuser (unlit, brighter at night), limestone (drawn in code), black
+acoustic felt, tablet glass, charcoal metal, physical glass, and brushed roughness on bronze and graphite. A test reads
+the kit's material list and fails if the app's library is missing any of them.
+
+**Measured** (baked builds, `build.json`): Strategy Center models 637 KB to 856 KB (the asset budget test moves from
+800 KB to 900 KB), shell 13.7k triangles, every other model under 6k. Mission Control models 434 KB to 485 KB, shell
+10.2k triangles, each desk 804 and each chair 988. Room probes (SwiftShader, 1512, Balanced,
+including the city outside the glass): Strategy Center 114 to 124 draw calls, 485.7k to 494.0k triangles; Mission
+Control 122 to 140 calls, 453.6k to 463.6k triangles. Generated textures at 512 grow from 4.2 MB to 6.1 MB (limestone,
+brushed metal roughness, sky). Shader programs unchanged or fewer. Cinematic frame time under SwiftShader unchanged
+(32 ms Strategy, 66 to 69 ms Mission); measure real frame rates on the Mac.
+
+**Not done, honestly**: chairs are rigid (no tilt or swivel animation); window reflections are an environment map,
+not screen-space or ray-traced reflections; the tablets show a dark glass face, not live content; the brief's fourth
+quality level is still not there. No paid or external assets were used.
+
 ### Next steps
 
-1. Khaneil reviews the exterior, Mission Control and the floor plan.
+1. Khaneil reviews the exterior and the two rooms.
 2. Atrium: sculpture, glass balustrades, planting, directory and floor controls.
 3. Roll the kit out room by room: agent workstations, meeting/review/quiet rooms, reception, library, basement.
 4. Entrances with sliding glass doors and the plaza; Floor overview cutaway in the same materials.

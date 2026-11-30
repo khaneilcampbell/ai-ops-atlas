@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CC_STYLE } from "./designSystem";
+import { drawBrushed, drawSky } from "./ccMaterials";
 import { STRATEGY_PLAN } from "./strategyCenterPlan";
 import type { GraphicsSpec } from "./graphics";
 
@@ -13,7 +14,10 @@ import type { GraphicsSpec } from "./graphics";
  */
 export type MaterialName =
   | "walnut" | "walnut_dark" | "stone_floor" | "leather" | "leather_cognac" | "chrome" | "bronze" | "cove" | "plaster"
-  | "leaf" | "leaf_light" | "soil" | "planter" | "bark" | "screen_black" | "rug" | "graphite" | "fabric" | "felt";
+  | "leaf" | "leaf_light" | "soil" | "planter" | "bark" | "screen_black" | "rug" | "graphite" | "fabric" | "felt"
+  // The architectural overhaul (Nov 30, milestone 2): recessed linear LED, warm limestone, fabric-wrapped acoustic
+  // backing, tablet glass, the charcoal of hardware and skirting, and the rooms' floor-to-ceiling glass.
+  | "led" | "limestone" | "acoustic" | "tablet_glass" | "charcoal" | "glass";
 
 /** A small seeded generator, so a texture looks the same on every load and in screenshot checks. */
 export function rng(seed: number) {
@@ -85,6 +89,22 @@ export function drawRug(ctx: CanvasRenderingContext2D, size: number, seed = 5) {
   }
 }
 
+/** Warm limestone: a pale honed ground with soft cloud, fine pits and faint bedding lines. */
+export function drawLimestone(ctx: CanvasRenderingContext2D, size: number, seed = 17) {
+  const r = rng(seed);
+  ctx.fillStyle = "#cbbda3"; ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 30; i++) {
+    const x = r() * size, y = r() * size, rad = size * (0.1 + r() * 0.3);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(${r() < 0.5 ? "214,202,180" : "180,166,140"},${0.2 + r() * 0.2})`); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+  }
+  for (let i = 0; i < 6; i++) {   // bedding lines
+    ctx.fillStyle = `rgba(150,134,108,${0.05 + r() * 0.06})`; ctx.fillRect(0, r() * size, size, Math.max(1, size * (0.002 + r() * 0.004)));
+  }
+  for (let i = 0; i < size * size / 300; i++) { ctx.fillStyle = `rgba(110,98,80,${0.15 + r() * 0.3})`; ctx.fillRect(r() * size, r() * size, 1, 1); }
+}
+
 /** UVs from Blender are metres / uvScale + 0.5, so a texture that should repeat every `metres` repeats uvScale / metres times. */
 const repeatFor = (metres: number, uvScale: number) => uvScale / metres;
 
@@ -118,7 +138,12 @@ export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "e
   const walnut = texture((c, s) => drawWalnut(c, s), n, 1.6, uvScale);
   const stone = texture((c, s) => drawStone(c, s), n, 4, uvScale);
   const rug = texture((c, s) => drawRug(c, s), Math.min(n, 512), 1.2, uvScale);
-  const textures = [walnut, stone, rug];
+  const limestone = texture((c, s) => drawLimestone(c, s), Math.min(n, 512), 1.8, uvScale);
+  // Brushed-metal roughness and the outdoor sky, drawn by the same code as the Command Center's exterior library
+  // (ccMaterials.ts), so the bronze inside and the bronze fins outside share one finish.
+  const brushed = texture((c, s) => drawBrushed(c, s, s, "", true), Math.min(n, 256), 0.5, uvScale, false);
+  const sky = (() => { const [c, ctx] = canvas(256); c.height = 128; drawSky(ctx, 256, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; return t; })();
+  const textures = [walnut, stone, rug, limestone, brushed, sky];
   const env = spec.environment ? 1 : 0;
   const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: env, ...p });
   const mats: Record<MaterialName, THREE.Material> = {
@@ -128,7 +153,7 @@ export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "e
     leather: std({ color: "#33302e", roughness: 0.48 }),
     leather_cognac: std({ color: "#8a5631", roughness: 0.46 }),
     chrome: std({ color: "#e4e6e8", roughness: 0.14, metalness: 1, envMapIntensity: env ? 1.4 : 0 }),
-    bronze: std({ color: "#a8834f", roughness: 0.3, metalness: 0.9 }),
+    bronze: std({ color: "#a8834f", roughness: 0.42, roughnessMap: brushed, metalness: 0.9 }),
     cove: new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffd9a0").multiplyScalar(night ? 2.4 : 1.7), toneMapped: false }),
     plaster: std({ color: "#ece6da", roughness: 0.9 }),
     leaf: std({ color: "#47703a", roughness: 0.7 }),
@@ -139,15 +164,23 @@ export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "e
     screen_black: std({ color: "#07090c", roughness: 0.25 }),
     rug: std({ map: rug, roughness: 0.95 }),
     // Command Center design system (designSystem.ts): graphite structure and furniture frames, mesh chair fabric, desk felt.
-    graphite: std({ color: CC_STYLE.graphite, roughness: 0.42, metalness: 0.6 }),
+    graphite: std({ color: CC_STYLE.graphite, roughness: 0.5, roughnessMap: brushed, metalness: 0.6 }),
     fabric: std({ color: "#2a2e30", roughness: 0.92 }),
     felt: std({ color: CC_STYLE.forest, roughness: 0.95 }),
+    led: new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff1dc").multiplyScalar(night ? 2.2 : 1.6), toneMapped: false }),
+    limestone: std({ map: limestone, roughness: 0.72 }),
+    acoustic: std({ color: "#1c201f", roughness: 0.97 }),
+    tablet_glass: std({ color: "#0b0e11", roughness: 0.06, metalness: 0.1, envMapIntensity: env ? 1.2 : 0 }),
+    charcoal: std({ color: "#1d1e20", roughness: 0.55, metalness: 0.35 }),
+    // Floor-to-ceiling glass: nearly clear, with the sky's reflection. With the studio environment on, the scene's
+    // environment wins (envMap null); on Performance the code-drawn sky stands in, so the glass never reads flat.
+    glass: new THREE.MeshPhysicalMaterial({ color: "#c4d4cd", transparent: true, opacity: night ? 0.12 : 0.16, roughness: 0.04, metalness: 0.15, envMap: env ? null : sky, envMapIntensity: night ? 0.25 : 0.9, depthWrite: false, side: THREE.DoubleSide }),
   };
   const fallback = std({ color: "#888888" });
   return {
     get: (name) => mats[name as MaterialName] ?? fallback,
     stoneMap: stone,
     dispose: () => { for (const t of textures) t.dispose(); for (const m of Object.values(mats)) m.dispose(); fallback.dispose(); },
-    textureBytes: Math.round(textures.reduce((b, t) => b + (t.image as HTMLCanvasElement).width ** 2 * 4 * (4 / 3), 0)),
+    textureBytes: Math.round(textures.reduce((b, t) => b + (t.image as HTMLCanvasElement).width * (t.image as HTMLCanvasElement).height * 4 * (4 / 3), 0)),
   };
 }

@@ -46,10 +46,12 @@ function Camera() {
   return <OrbitControls ref={controls} makeDefault enablePan minDistance={1.5} maxDistance={HX + 2} maxPolarAngle={Math.PI * 0.62} minPolarAngle={Math.PI * 0.18} />;
 }
 
-/** The glass walls: barely tinted panes in the city's green-gray, which reflect the studio environment when it's on. */
-function Glass({ night }: { night: boolean }) {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#a9c2b8", transparent: true, opacity: night ? 0.1 : 0.14, roughness: 0.04, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }), [night]);
-  useEffect(() => () => mat.dispose(), [mat]);
+/**
+ * The glass walls, floor to ceiling: the library's room glass (materials.ts), which reflects the studio environment
+ * when it's on and the same code-drawn sky as the Command Center's exterior when it's off.
+ */
+function Glass({ lib }: { lib: MaterialLibrary }) {
+  const mat = lib.get("glass");
   return (
     <group>
       <mesh position={[0, P.windows.head / 2, -HZ + 0.03]} material={mat}><planeGeometry args={[P.room.width, P.windows.head]} /></mesh>
@@ -135,6 +137,7 @@ function Room({ spec, night, seats, onSeat, wall, tab, onWall }: { spec: Graphic
       {spec.floorReflection && <ReflectiveFloor lib={lib} />}
       {spec.contactShadows && <ContactShadows frames={1} position={[0, 0.016, 0]} scale={[P.room.width, P.room.depth]} resolution={512} blur={2.6} opacity={0.55} far={1.2} color="#000000" />}
       <Wall spec={spec} tab={tab} data={wall} onClick={onWall} />
+      <Glass lib={lib} />
     </group>
   );
 }
@@ -194,7 +197,6 @@ export default function StrategyCenter({ light }: { light: LightMode }) {
         <Suspense fallback={null}>
           <Room spec={spec} night={night} seats={seats} onSeat={(i) => { setPicked(i); setWallOpen(false); }} wall={wall} tab={tab} onWall={() => { setWallOpen(true); setPicked(null); }} />
         </Suspense>
-        <Glass night={night} />
         <SeatTags seats={seats} picked={picked} onSeat={(i) => { setPicked(i); setWallOpen(false); }} />
         {/* The live city outside, from this room's own place on Floor 2 (the Command Center's map footprint). */}
         <CityOutside building={GALLERIA_NAME} span={P.room.width} clearSpan={70} elevation={STRATEGY_FLOOR_Y}

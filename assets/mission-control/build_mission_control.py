@@ -7,10 +7,12 @@ public/models/mission-control/:
   mc_shell         polished graphite floor, carpet under the desks, plaster ceiling with linear lights and a walnut
                    slat zone, graphite curtain-wall mullions on the outer glass and the atrium glass, clad columns on
                    the building's 10 m grid, and the walnut feature wall that holds the operations wall
-  workstation      walnut-topped desk on a graphite frame, forest felt privacy screen, two monitors on an arm, keyboard
-  task_chair       mesh-back task chair on a five-star base (LOD0)
+  workstation      walnut-topped desk on a graphite frame, forest felt privacy screen with an LED task light under its
+                   cap, three monitors on one bar arm (the outer two turned in), a dock, keyboard and mouse
+  task_chair       ergonomic mesh-back task chair on a five-star base with a lumbar pad and adjustable arms (LOD0)
   task_chair_lod1  the same chair in a few boxes (LOD1, Performance)
-  ops_wall_frame   graphite and brass frame round the operations wall, with a walnut credenza
+  ops_wall_frame   the operations wall's segmented frame: graphite mullions between its flat panels, which stand on an
+                   arc that wraps the room (opsWall.segments and .sag), a brass hairline and a walnut credenza
 
 Corner trees reuse the Strategy Center's planter_tree (one shared furniture library). Shared Blender pieces, the
 bake, export and quantization are in assets/realism-kit/kit.py. Every dimension comes from plan.json, which the app
@@ -79,7 +81,8 @@ def shell():
         while z < z1:
             if inside(POLY, x, z, .8) and inside(POLY, x, min(z + 2, z1), .8): segs.append(z)
             z += 2
-        for z in segs: p.box(x, H - .03, z + 1, .07, .025, 1.9, "cove")
+        for z in segs:   # recessed linear LED: a charcoal channel with a lit diffuser
+            p.box(x, H - .03, z + 1, .09, .03, 1.94, "charcoal"); p.box(x, H - .033, z + 1, .045, .003, 1.9, "led")
     for i in range(22):
         z = OW["z0"] - 1 + i * (OW["z1"] - OW["z0"] + 2) / 21
         p.box(ATRIUM_X - 3.2, H - .22, z, 5.6, .14, .05, "walnut", ry=math.pi / 2 * 0)
@@ -95,7 +98,7 @@ def shell():
         if atrium:   # brass hairline at the head of the atrium glass, the only brass in the room's envelope
             p.bar(off(a, .11), off(b, .11), W["head"] - .02, .02, .015, "bronze")
     # Walnut feature wall on the atrium side, behind the operations wall, with vertical slats.
-    p.wall((ATRIUM_X - .02, OW["z0"]), (ATRIUM_X - .02, OW["z1"]), 0, W["head"], 22, 8, "walnut_dark", inward=(-1, 0))
+    p.wall((ATRIUM_X - .02, OW["z0"]), (ATRIUM_X - .02, OW["z1"]), 0, W["head"], 22, 8, "acoustic", inward=(-1, 0))
     n = int((OW["z1"] - OW["z0"]) / .09)
     for i in range(n):
         z = OW["z0"] + (i + .5) * (OW["z1"] - OW["z0"]) / n
@@ -107,51 +110,85 @@ def shell():
         p.box(x, 0, z, .56, .04, .56, "bronze")
     return p.finish()
 
+def monitors():
+    """The three monitors in desk space (user at +z looking -z): centre, then the outer two turned in by screenAngle about
+    the centre monitor's edges. Returns (x, z, turn) of each screen's centre. missionControlPlan.ts deskMonitors() is
+    the same formula, so the app's live screens sit exactly on these bezels."""
+    sw = WS["screen"][0]; a = WS["screenAngle"]; z0 = -WS["depth"] / 2 + WS["screenBack"]
+    out = [(0.0, z0, 0.0)]
+    for s in (-1, 1): out.append((s * (sw / 2 + math.cos(a) * sw / 2 + .006), z0 + math.sin(a) * sw / 2, -s * a))
+    return out
+
 def workstation():
-    """The user sits at +z and looks toward -z; monitors stand at the back edge."""
+    """The user sits at +z and looks toward -z; monitors stand toward the back edge."""
     p = Piece("workstation"); w, d, top = WS["width"], WS["depth"], WS["top"]
     p.box(0, top - .03, 0, w, .03, d, "walnut", bevel=.008)
     for s in (-1, 1):   # sled legs and a cross beam in graphite
         p.box(s * (w / 2 - .06), 0, 0, .05, top - .03, d - .1, "graphite")
         p.box(s * (w / 2 - .06), 0, 0, .06, .03, d - .04, "graphite")
     p.box(0, top - .12, -d / 2 + .12, w - .16, .06, .04, "graphite")
-    p.box(0, top, -d / 2 + .02, w, .42, .03, "felt", bevel=.01)          # privacy screen at the back edge
-    p.box(0, top - .3, -d / 2 + .03, w - .2, .26, .02, "felt")           # modesty panel
-    # Monitor arm and two monitors angled in a little toward the user.
-    p.box(0, top, -d / 2 + .12, .12, .02, .08, "graphite"); p.cyl(0, top, -d / 2 + .12, .02, .5, "chrome", 8)
-    sw, sh = WS["screen"]
-    for s in (-1, 1):
-        p.box(s * (sw / 2 + .01), WS["screenY"] - sh / 2, -WS["screenBack"] + .25 - d / 2 + .02, sw, sh, .025, "screen_black", ry=-s * .12, bevel=.004)
-    p.box(0, top, .12, .44, .015, .14, "graphite", bevel=.004)          # keyboard
-    p.box(.36, top, .14, .07, .015, .11, "graphite", bevel=.01)         # mouse
+    p.box(0, top - .2, -d / 2 + .2, w - .3, .05, .18, "charcoal")               # cable tray
+    p.box(0, top, -d / 2 + .02, w, .42, .03, "felt", bevel=.01)                 # privacy screen at the back edge
+    p.box(0, top + .42, -d / 2 + .02, w + .01, .02, .05, "graphite")            # its cap ...
+    p.box(0, top + .412, -d / 2 + .05, w - .1, .006, WS["task"]["led"], "led")  # ... with an LED task light under it
+    p.box(0, top - .3, -d / 2 + .03, w - .2, .26, .02, "felt")                  # modesty panel
+    # One bar arm on a desk clamp carrying three monitors; each monitor a thin charcoal shell with a black screen.
+    sw, sh = WS["screen"]; y = WS["screenY"]
+    p.box(0, top, -d / 2 + .1, .1, .02, .08, "graphite"); p.cyl(0, top, -d / 2 + .1, .018, y - top, "chrome", 8)
+    p.box(0, y - .02, -d / 2 + .1, sw * 2.2, .03, .03, "graphite")
+    for (x, z, t) in monitors():
+        p.box(x, y - sh / 2, z - .02, sw, sh, .022, "charcoal", ry=t, bevel=.004, seg=1)
+        p.box(x, y - sh / 2 + .006, z - .008, sw - .012, sh - .012, .002, "screen_black", ry=t)
+    p.box(0, top, .12, .44, .015, .14, "graphite", bevel=.004)                  # keyboard
+    p.box(.36, top, .14, .07, .015, .11, "graphite", bevel=.01)                 # mouse
+    p.box(-.55, top, -.12, .16, .03, .1, "charcoal", bevel=.006, seg=1)         # dock
     return p.finish()
 
 def task_chair(lod=0):
-    """Sitter faces -z (toward the desk)."""
+    """Sitter faces -z (toward the desk); seat top at anchors.seatHeight."""
     p = Piece("task_chair" if lod == 0 else "task_chair_lod1")
     if lod:
-        p.box(0, .05, 0, .5, .4, .5, "graphite"); p.box(0, .45, .04, .48, .08, .48, "fabric"); p.box(0, .53, .26, .44, .5, .06, "fabric", rx=.12)
+        p.box(0, .05, 0, .5, .4, .5, "graphite"); p.box(0, .39, .04, .48, .08, .48, "fabric"); p.box(0, .5, .26, .44, .55, .06, "fabric", rx=.12)
         return p.finish()
-    for k in range(5):   # five-star base with casters
-        a = k * 2 * math.pi / 5
-        p.box(math.cos(a) * .17, .06, math.sin(a) * .17, .34, .03, .045, "graphite", ry=-a)
-        p.ball(math.cos(a) * .32, .03, math.sin(a) * .32, .03, "graphite", sub=1)
-    p.cyl(0, .08, 0, .03, .34, "chrome", 10); p.cyl(0, .4, 0, .05, .04, "graphite", 10)
-    p.box(0, .44, .02, .48, .08, .48, "fabric", bevel=.03, seg=2)                       # seat
-    p.box(0, .52, .27, .05, .14, .04, "graphite")                                        # spine
-    p.box(0, .62, .29, .46, .52, .03, "fabric", rx=.1, bevel=.012)                       # mesh back
-    p.box(0, .6, .3, .5, .04, .05, "graphite", rx=.1); p.box(0, 1.12, .35, .5, .04, .05, "graphite", rx=.1)   # back frame rails
+    for k in range(5):   # five-star base with twin-wheel casters
+        a = k * 2 * math.pi / 5; ca, sa = math.cos(a), math.sin(a)
+        p.box(ca * .16, .055, sa * .16, .32, .032, .048, "graphite", ry=-a, bevel=.008, seg=1)
+        for w in (-1, 1): p.cyl(ca * .31 - sa * .012 * w, 0, sa * .31 + ca * .012 * w, .024, .045, "charcoal", 6)
+    p.cyl(0, .06, 0, .05, .05, "graphite", 12); p.cyl(0, .1, 0, .04, .16, "charcoal", 12, r2=.035); p.cyl(0, .26, 0, .02, .08, "chrome", 10)
+    p.box(0, .33, .01, .24, .04, .26, "charcoal", bevel=.008, seg=1)                     # mechanism
+    p.box(0, .37, .02, .48, .1, .48, "fabric", bevel=.03, seg=2)                         # seat, top at .47
+    p.box(0, .44, .27, .05, .16, .04, "graphite")                                        # spine
+    for s in (-1, 1): p.box(s * .225, .52, .29, .03, .6, .035, "graphite", rx=.1, bevel=.008, seg=1)
+    p.box(0, .52, .29, .45, .03, .035, "graphite", rx=.1); p.box(0, 1.1, .35, .45, .03, .035, "graphite", rx=.1)
+    p.box(0, .55, .3, .42, .55, .01, "fabric", rx=.1)                                    # mesh back
+    p.box(0, .66, .27, .34, .1, .025, "fabric", rx=.1, bevel=.01, seg=1)                 # lumbar pad
     for s in (-1, 1):
-        p.box(s * .26, .48, .04, .03, .2, .04, "graphite"); p.box(s * .26, .67, .04, .06, .025, .26, "fabric", bevel=.01)
+        p.box(s * .26, .4, .04, .03, .23, .04, "graphite"); p.box(s * .26, .62, .03, .065, .025, .24, "fabric", bevel=.01, seg=1)
     return p.finish()
 
+def ops_arc():
+    """The operations wall's arc in the frame's own space (x toward the walnut wall, z along it): the angles of the
+    panel joints and the circle they lie on. missionControlPlan.ts opsWallPanels() is the same formula."""
+    chord, s, n = OW["screen"][0], OW["sag"], OW["segments"]
+    R = (chord * chord / 4 + s * s) / (2 * s); half = math.asin(chord / 2 / R)
+    angles = [-half + 2 * half * i / n for i in range(n + 1)]
+    return R, angles
+
 def ops_wall_frame():
-    """Frame round the operations wall (the screen itself is drawn by the app), centred on the wall, facing -x."""
+    """Frame round the operations wall's panels (the screens are drawn by the app), centred on the wall, facing -x.
+    The panels' faces sit on the arc at x = .02 - R(1 - cos a); each frame member stands just proud of them."""
     p = Piece("ops_wall_frame"); sw, sh = OW["screen"]; b = OW["bottom"]
-    p.box(0, b - .04, 0, .06, .04, sw + .12, "graphite"); p.box(0, b + sh, 0, .06, .04, sw + .12, "graphite")
-    for s in (-1, 1): p.box(0, b - .04, s * (sw / 2 + .04), .06, sh + .08, .04, "graphite")
-    p.box(-.035, b + sh + .04, 0, .01, .012, sw + .12, "bronze")
-    p.box(-.3, 0, 0, .5, .45, sw * .8, "walnut", bevel=.01); p.box(-.3, .45, 0, .52, .02, sw * .8 + .02, "graphite")
+    R, angles = ops_arc()
+    at = lambda a, out=0.0: (.02 - R * (1 - math.cos(a)) - out * math.cos(a), R * math.sin(a) - out * math.sin(a))
+    for a in angles:   # mullions at every joint and both ends
+        x, z = at(a, .02)
+        p.box(x, b - .04, z, .06, sh + .08, .035 if a not in (angles[0], angles[-1]) else .05, "graphite", ry=-a)
+    for a0, a1 in zip(angles, angles[1:]):   # top and bottom rails, panel by panel, and the brass hairline on top
+        p0, p1 = at(a0, .02), at(a1, .02)
+        p.bar(p0, p1, b - .04, .04, .06, "graphite"); p.bar(p0, p1, b + sh, .04, .06, "graphite")
+        q0, q1 = at(a0, .05), at(a1, .05)
+        p.bar(q0, q1, b + sh + .04, .012, .01, "bronze")
+    p.box(-.3, 0, 0, .5, .45, sw * .55, "walnut", bevel=.01); p.box(-.3, .45, 0, .52, .02, sw * .55 + .02, "graphite")
     return p.finish()
 
 if __name__ == "__main__":

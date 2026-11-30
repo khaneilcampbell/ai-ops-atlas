@@ -11,12 +11,12 @@ import { useAtlas } from "../../state";
 import { IDENTITY_STATUS_LABEL, type IdentityStatus } from "../../registry/agentStatus";
 import { identityFor } from "../../registry/identity";
 import { useGraphics, type GraphicsSpec } from "../../realism/graphics";
-import { buildMaterialLibrary } from "../../realism/materials";
+import { buildMaterialLibrary, type MaterialLibrary } from "../../realism/materials";
 import { RealismAsset, type Placement } from "../../realism/assets";
 import { drawWall, WALL_TABS, type WallTab, type wallModel } from "../../realism/presentationWall";
 import { AgentCard, GraphicsPicker, RealismCanvas, StudioEnvironment, useLiveAtlas, type Former } from "../../realism/stage";
 import { drawDeskScreens, atlasSize, tileUv, type DeskScreen } from "../../realism/deskScreens";
-import { ATRIUM_X, MISSION_NAME, MISSION_PLAN as P, MISSION_POLY, missionDesks, missionUnit, opsWall, workstations, insideRoom, type DeskHolder } from "../../realism/missionControlPlan";
+import { ATRIUM_X, MISSION_NAME, MISSION_PLAN as P, MISSION_POLY, deskLocal as local, deskMonitors, missionDesks, missionUnit, opsWall, opsWallPanels, workstations, insideRoom, type DeskHolder } from "../../realism/missionControlPlan";
 import { centroid } from "./galleriaFitout";
 import CityOutside from "./CityOutside";
 import { useInteriorTrackpad, lookHint } from "./useInteriorTrackpad";
@@ -54,10 +54,12 @@ function Camera() {
   return <OrbitControls ref={controls} makeDefault enablePan minDistance={1.5} maxDistance={26} maxPolarAngle={Math.PI * 0.62} minPolarAngle={Math.PI * 0.16} />;
 }
 
-/** Glass on every edge of the room up to the window head: the curtain wall outside, the partition to the atrium. */
-function Glass({ night }: { night: boolean }) {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#a9c2b8", transparent: true, opacity: night ? 0.1 : 0.14, roughness: 0.04, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }), [night]);
-  useEffect(() => () => mat.dispose(), [mat]);
+/**
+ * Glass on every edge of the room up to the window head: the curtain wall outside, the partition to the atrium. The
+ * material is the library's floor-to-ceiling glass (materials.ts), which reflects the same code-drawn sky as the
+ * Command Center's exterior.
+ */
+function Glass({ lib }: { lib: MaterialLibrary }) {
   const w = P.opsWall;
   const panes = useMemo(() => {
     const out: { x: number; z: number; len: number; yaw: number }[] = [];
@@ -70,29 +72,39 @@ function Glass({ night }: { night: boolean }) {
     });
     return out;
   }, [w.z0, w.z1]);
+  const mat = lib.get("glass");
   return <group>{panes.map((p, i) => <mesh key={i} position={[p.x, HEAD / 2, p.z]} rotation-y={p.yaw} material={mat}><planeGeometry args={[p.len, HEAD]} /></mesh>)}</group>;
 }
 
+/**
+ * The operations wall: one live canvas (presentationWall.ts) shown across opsWall.segments flat panels standing on an
+ * arc (missionControlPlan.ts opsWallPanels), each panel a view of its slice of the same texture: one upload, one
+ * draw per panel, and the Blender frame's mullions on the joints.
+ */
 function OpsWall({ spec, tab, data, onClick }: { spec: GraphicsSpec; tab: WallTab; data: ReturnType<typeof wallModel>; onClick: () => void }) {
-  const [w, h] = spec.wallPixels;
+  const [w] = spec.wallPixels;
   const canvas = useMemo(() => Object.assign(document.createElement("canvas"), { width: w, height: Math.round(w * P.opsWall.screen[1] / P.opsWall.screen[0]) }), [w]);
   const texture = useMemo(() => { const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, [canvas]);
   const { invalidate } = useThree();
-  useEffect(() => { drawWall(canvas.getContext("2d")!, canvas.width, canvas.height, data, tab); texture.needsUpdate = true; invalidate(); }, [canvas, texture, data, tab, invalidate, h]);
-  useEffect(() => () => texture.dispose(), [texture]);
+  useEffect(() => { drawWall(canvas.getContext("2d")!, canvas.width, canvas.height, data, tab); texture.needsUpdate = true; invalidate(); }, [canvas, texture, data, tab, invalidate]);
+  const panels = useMemo(() => opsWallPanels().map((p) => {
+    const t = texture.clone(); t.offset.set(p.u0, 0); t.repeat.set(p.u1 - p.u0, 1);
+    return { ...p, m: new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: "#e6e6e6" }) };
+  }), [texture]);
+  useEffect(() => () => { texture.dispose(); for (const p of panels) { p.m.map?.dispose(); p.m.dispose(); } }, [texture, panels]);
   const o = opsWall();
   return (
-    <mesh position={[o.x, o.bottom + o.height / 2, o.z]} rotation-y={-Math.PI / 2} onClick={(e) => { e.stopPropagation(); onClick(); }}>
-      <planeGeometry args={[o.width, o.height]} />
-      <meshBasicMaterial map={texture} toneMapped={false} color="#e6e6e6" />
-    </mesh>
+    <group name="ops-wall">
+      {panels.map((p, i) => (
+        <mesh key={i} position={[p.x, o.bottom + o.height / 2, p.z]} rotation-y={p.yaw} material={p.m} onClick={(e) => { e.stopPropagation(); onClick(); }}>
+          <planeGeometry args={[p.width - 0.012, o.height]} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
-/** Desk-local point (the user looks toward -z) to room metres, for a desk at `at` turned by `yaw`. */
-const local = (at: readonly [number, number], yaw: number, x: number, z: number): [number, number] => [at[0] + x * Math.cos(yaw) + z * Math.sin(yaw), at[1] - x * Math.sin(yaw) + z * Math.cos(yaw)];
-
-/** The two monitors of every occupied desk, each a plane showing its half of that desk's tile in the shared atlas. */
+/** The three monitors of every occupied desk, each a plane showing its part of that desk's tile in the shared atlas. */
 function Screens({ desks, screens, onPick }: { desks: ReturnType<typeof workstations>; screens: (DeskScreen | null)[]; onPick: (i: number) => void }) {
   const { invalidate } = useThree();
   const { w, h } = atlasSize(screens.length);
@@ -100,20 +112,23 @@ function Screens({ desks, screens, onPick }: { desks: ReturnType<typeof workstat
   const base = useMemo(() => { const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }, [canvas]);
   useEffect(() => { drawDeskScreens(canvas.getContext("2d")!, screens); base.needsUpdate = true; invalidate(); }, [canvas, base, screens, invalidate]);
   // One material per monitor, each a view (offset and repeat) of the same texture source: one upload for the room.
-  const mats = useMemo(() => screens.flatMap((s, i) => s ? ([0, 1] as const).map((half) => {
-    const t = base.clone(); const uv = tileUv(i, screens.length, half); t.offset.set(uv.u, uv.v); t.repeat.set(uv.uw, uv.vh);
-    return { i, half, m: new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: "#d8d8d8" }) };
+  const mats = useMemo(() => screens.flatMap((s, i) => s ? ([0, 1, 2] as const).map((part) => {
+    const t = base.clone(); const uv = tileUv(i, screens.length, part); t.offset.set(uv.u, uv.v); t.repeat.set(uv.uw, uv.vh);
+    return { i, part, m: new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: "#d8d8d8" }) };
   }) : []), [base, screens]);
   useEffect(() => () => { base.dispose(); for (const x of mats) { x.m.map?.dispose(); x.m.dispose(); } }, [base, mats]);
   const [sw, sh] = WS.screen;
-  const zFace = -WS.screenBack + 0.25 - WS.depth / 2 + 0.02 + 0.014;
+  // Left to right as the user sees them: the monitor turned in from the left, the centre one, then the right one.
+  const mons = useMemo(() => { const [c, l, r] = deskMonitors(); return [l, c, r]; }, []);
   return (
     <group>
-      {mats.map(({ i, half, m }) => {
-        const d = desks[i], s = half === 0 ? -1 : 1, [x, z] = local(d.at, d.yaw, s * (sw / 2 + 0.01), zFace);
+      {mats.map(({ i, part, m }) => {
+        const d = desks[i], mon = mons[part];
+        // The screen face sits just in front of the Blender monitor's black glass (build_mission_control.py).
+        const [x, z] = local(d.at, d.yaw, mon.x + Math.sin(mon.turn) * 0.004, mon.z - 0.008 + Math.cos(mon.turn) * 0.004);
         return (
-          <mesh key={`${i}-${half}`} position={[x, WS.screenY, z]} rotation-y={d.yaw - s * 0.12} material={m} onClick={(e) => { e.stopPropagation(); onPick(i); }}>
-            <planeGeometry args={[sw - 0.03, sh - 0.03]} />
+          <mesh key={`${i}-${part}`} position={[x, WS.screenY, z]} rotation-y={d.yaw + mon.turn} material={m} onClick={(e) => { e.stopPropagation(); onPick(i); }}>
+            <planeGeometry args={[sw - 0.02, sh - 0.02]} />
           </mesh>
         );
       })}
@@ -172,6 +187,7 @@ function Room({ spec, night, desks, holders, screens, onDesk, wall, tab, onWall 
       <RealismAsset name="planter_tree" items={trees} lib={lib} cast={shadow} receive={false} />
       <Screens desks={desks} screens={screens} onPick={onDesk} />
       <OpsWall spec={spec} tab={tab} data={wall} onClick={onWall} />
+      <Glass lib={lib} />
     </group>
   );
 }
@@ -195,8 +211,10 @@ export default function MissionControl({ light }: { light: LightMode }) {
     const h = holders.find((x) => x.index === d.index);
     if (!h) return null;
     const st = live.statusOf(h.agent.id), who = identityFor(h.agent.id, catalog.agents);
-    const tasks = live.tasks.filter((t) => t.agentId === h.agent.id && !["completed", "cancelled"].includes(t.status)).map((t) => t.title);
-    return { name: who.name, role: h.agent.name, status: IDENTITY_STATUS_LABEL[st], statusTone: TONE[st], tasks };
+    const mine = live.tasks.filter((t) => t.agentId === h.agent.id);
+    const tasks = mine.filter((t) => !["completed", "cancelled"].includes(t.status)).map((t) => t.title);
+    const done = mine.filter((t) => t.status === "completed").sort((a, b) => (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt)).map((t) => t.title);
+    return { name: who.name, role: h.agent.name, status: IDENTITY_STATUS_LABEL[st], statusTone: TONE[st], tasks, done };
   }), [desks, holders, live, catalog.agents]);
   const pickedHolder = picked === null ? null : holders.find((h) => h.index === picked) ?? null;
   const unit = missionUnit();
@@ -210,7 +228,6 @@ export default function MissionControl({ light }: { light: LightMode }) {
         <Suspense fallback={null}>
           <Room spec={spec} night={night} desks={desks} holders={holders} screens={screens} onDesk={(i) => { setPicked(i); setWallOpen(false); }} wall={live.wall} tab={tab} onWall={() => { setWallOpen(true); setPicked(null); }} />
         </Suspense>
-        <Glass night={night} />
         {holders.map((h) => {
           const d = desks[h.index];
           return (
