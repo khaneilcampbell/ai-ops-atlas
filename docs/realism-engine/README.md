@@ -183,6 +183,45 @@ line that glows warm-white at night, graphite dome ribs, and the forecourt sign 
 forest ground. Footprint, wings, entrances, roads and agent paths are unchanged, and it adds no triangles or draws:
 only materials and textures change.
 
+### Architectural Realism Overhaul, milestone 1: exterior and shared materials (Nov 30)
+
+Khaneil's brief "Atlas Command Center — Architectural Realism Overhaul": a realistic flagship headquarters with the
+same footprint, height, floors, atrium, roof concept, orientation, rooms and agents. Milestone 1 is the repository
+audit (above), the exterior and the shared material library. Still behind Labs > Atlas Command Center realism.
+
+**Material library** (`src/realism/ccMaterials.ts`, hook `useCcMaterials.ts`): curtain-wall glass (colour, roughness and
+night-glow maps; mullions, transom, a dark spandrel at each floor and a lit office drawn behind the glass), the same
+glass seen from the cutaway (clear, same grid), brushed bronze fins, a graphite slab band with a bronze reveal,
+graphite columns, bronze canopy and door frames, door glass, recessed downlights, trailing planting (alpha cut-out),
+roof membrane, segmented skylight and a forest stone plinth. Every texture is drawn in code at the preset's size
+(256, 512 or 1024): the CSP blocks blob: images and the WebAssembly that compressed GPU textures need. Colour maps
+are sRGB, roughness and masks are data. The metals and glass reflect a sky drawn in code (an equirectangular
+canvas that three pre-filters per renderer), because the map has no environment unless City realism is on. One set
+per texture size is shared by the map and the cutaway and freed when the last user closes. Physically plausible
+values are held in `CC_MATERIAL_SPECS` and tested.
+
+**Facade** (`src/views/map3d/commandCenterFacade.ts`, pure, drawn by `Galleria.tsx`): everything hangs off an edge
+the building already has, so nothing moves. A dark metal band on every slab edge; graphite columns behind the
+ground-floor glass; planting spilling over the terrace lips in patches; the lobby entrance where the interior's
+front door is (GALLERIA_DOOR), with a cantilevered bronze canopy, framed double glass doors, pull handles and
+canopy downlights, and the Floor 1 fins in front of it left out so it reads as an opening; recessed downlights in
+every soffit, lit at night; a stone plinth under the sign. The fins become dark anodized bronze with a few per cent
+of variation between them. The skylight gets a ribbed meridian every 3 points and a ring beam every 2 rings.
+
+**Inside matches outside**: the cutaway uses the same library objects (glass, fins, skylight, band round the slab
+edges) and the same mullion spacing (`GLASS_PANE_M`, 2.8 m) and skylight ribs (`commandCenterSkin`), and a test fails
+if either side stops reading them.
+
+**Measured** (SwiftShader, Balanced, 1512 x 945, the default map view, Command Center selected): 373 draw calls and
+808.5k triangles before, 380 and 825k after (+7 calls, +2%). Shader programs 75 to 91 (the new materials). Generated
+textures at 512: about 3 MB of GPU memory. FPS is not meaningful under SwiftShader; measure on the Mac with the
+preview.
+
+**Not done yet, honestly**: no GLB furniture or vehicles were added (none were needed for the exterior); Low, Balanced,
+High and Ultra map to the existing Performance, Balanced and Cinematic presets (there is no fourth level yet); the
+interior rooms beyond Strategy Center and Mission Control, the basement, the atrium balustrades and the cutaway's
+section edges are later phases. No paid or external assets were used.
+
 ### Next steps
 
 1. Khaneil reviews the exterior, Mission Control and the floor plan.
