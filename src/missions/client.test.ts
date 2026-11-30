@@ -1,0 +1,195 @@
+import { describe, expect, it } from "vitest";
+import {
+  LIVE_WORK,
+  STARTERS,
+  canRetry,
+  createMission,
+  fetchMissions,
+  graphColumns,
+  missionButtons,
+  notLiveYet,
+  pendingApprovals,
+  summariseMissions,
+} from "./client";
+import { WORK_KINDS, workKind } from "./departments";
+import { planMission, validateMissionRequest } from "./planner";
+import { MISSION_STATES, type MissionTaskView, type MissionView, type MissionsOverview } from "./types";
+
+// The Missions panel's pure logic: what it shows and which buttons it offers. The engine stays the
+// authority on every state change; these only mirror its rules so the panel never offers a button
+// the engine would refuse.
+
+const task = (over: Partial<MissionTaskView>): MissionTaskView => ({
+  id: over.key ?? "t",
+  key: "t",
+  title: "Task",
+  kind: "work",
+  department: "business_operations",
+  work: "research.market",
+  agentId: "benjaire-product-lab",
+  agentName: "Leila Haddad",
+  state: "pending",
+  dependsOn: [],
+  reviews: null,
+  runIf: null,
+  outcome: null,
+  attempts: 0,
+  revisions: 0,
+  maxCostUsd: 0.6,
+  costUsd: 0,
+  approvalId: null,
+  externalExecutionId: null,
+  blockedReason: null,
+  error: null,
+  findings: [],
+  deliverables: [],
+  startedAt: null,
+  finishedAt: null,
+  ...over,
+});
+
+const mission = (over: Partial<MissionView>): MissionView => ({
+  id: "m1",
+  code: "ATL-1",
+  title: "Test",
+  objective: "Research competitors",
+  desiredOutcome: null,
+  sponsor: "Khaneil",
+  coordinator: "Yusuf Demir",
+  state: "RUNNING",
+  stateReason: null,
+  priority: "medium",
+  autonomy: 2,
+  mode: "dry_run",
+  budgetUsd: 1,
+  spentUsd: 0,
+  deadline: null,
+  constraints: [],
+  partial: false,
+  plan: null,
+  planProblems: [],
+  approvalId: null,
+  tasks: [],
+  progress: { done: 0, total: 0, blocked: 0, awaitingApproval: 0 },
+  createdAt: "2026-11-30T00:00:00Z",
+  updatedAt: "2026-11-30T00:00:00Z",
+  completedAt: null,
+  ...over,
+});
+
+const overview = (missions: MissionView[], over: Partial<MissionsOverview> = {}): MissionsOverview => ({ missions, live: false, orchestrator: false, emergencyStop: null, ...over });
+
+describe("Missions panel", () => {
+  it("lists only real work kinds as live", () => {
+    for (const w of LIVE_WORK) expect(WORK_KINDS.find((k) => k.id === w)?.department).toBe("business_operations");
+  });
+
+  it("plans each one-click objective to live work only, inside its budget", () => {
+    for (const x of STARTERS) {
+      const v = validateMissionRequest({ objective: x.objective, title: x.title, mode: "live", budgetUsd: x.budgetUsd }, Date.parse("2026-11-30T12:00:00Z"));
+      if (!v.ok) throw new Error(`${x.label}: ${v.problems.join(" ")}`);
+      const p = planMission(v.value);
+      if (!p.ok) throw new Error(`${x.label}: ${p.reason}`);
+      const sent = p.value.plan.tasks.filter((t) => !workKind(t.work)?.local);
+      expect(sent.length, x.label).toBeGreaterThan(0);
+      for (const t of sent) expect(LIVE_WORK.has(t.work), `${x.label}: ${t.work}`).toBe(true);
+      expect(p.value.plan.estimatedCostUsd, x.label).toBeLessThanOrEqual(x.budgetUsd);
+    }
+  });
+
+  it("warns about live steps sent to a department with no published step, never about Atlas's own steps", () => {
+    const tasks = [
+      task({ key: "plan", work: "mission.plan", department: "agent_operations" }),
+      task({ key: "market", work: "research.market" }),
+      task({ key: "gate", kind: "approval_gate", work: "executive.approval", department: "agent_operations" }),
+      task({ key: "proto", work: "engineering.prototype", department: "ai_engineering" }),
+      task({ key: "report", kind: "report", work: "mission.report", department: "agent_operations" }),
+    ];
+    expect(notLiveYet(mission({ mode: "live", tasks })).map((t) => t.key)).toEqual(["proto"]);
+    expect(notLiveYet(mission({ mode: "dry_run", tasks }))).toEqual([]);
+  });
+
+  it("offers only the buttons the engine accepts in each state", () => {
+    const offered = Object.fromEntries(MISSION_STATES.map((s) => [s, missionButtons({ state: s })]));
+    expect(offered.APPROVED).toContain("start");
+    expect(offered.REVIEW).toContain("accept");
+    expect(offered.BLOCKED).toContain("close-partial");
+    expect(offered.PAUSED).toContain("resume");
+    for (const s of ["COMPLETED", "FAILED", "CANCELLED"]) expect(offered[s]).toEqual([]);
+    for (const [s, list] of Object.entries(offered)) {
+      if (s !== "APPROVED") expect(list).not.toContain("start");
+      if (s !== "REVIEW") expect(list).not.toContain("accept");
+    }
+    expect(canRetry({ state: "RUNNING" }, { state: "failed" })).toBe(true);
+    expect(canRetry({ state: "PAUSED" }, { state: "failed" })).toBe(false);
+    expect(canRetry({ state: "RUNNING" }, { state: "completed" })).toBe(false);
+  });
+
+  it("collects the mission approval and each waiting task or gate", () => {
+    const m = mission({
+      state: "AWAITING_APPROVAL",
+      mode: "live",
+      approvalId: "a-m",
+      tasks: [task({ key: "market", state: "awaiting_approval", approvalId: "a-t" }), task({ key: "x", state: "awaiting_approval", approvalId: null })],
+    });
+    const list = pendingApprovals(m);
+    expect(list.map((a) => a.approvalId)).toEqual(["a-m", "a-t"]);
+    expect(list[0].label).toMatch(/live, up to \$1\.00/);
+    expect(list[1].label).toMatch(/Leila Haddad.*up to \$0\.60/);
+    expect(pendingApprovals(mission({ state: "RUNNING", approvalId: "a-m" }))).toEqual([]);
+  });
+
+  it("lays the graph out in dependency columns and survives a bad plan", () => {
+    const cols = graphColumns([
+      { key: "plan", dependsOn: [] },
+      { key: "market", dependsOn: ["plan"] },
+      { key: "comp", dependsOn: ["plan"] },
+      { key: "report", dependsOn: ["market", "comp", "missing"] },
+    ]);
+    expect(cols.map((c) => c.map((t) => t.key))).toEqual([["plan"], ["market", "comp"], ["report"]]);
+    expect(graphColumns([{ key: "a", dependsOn: ["b"] }, { key: "b", dependsOn: ["a"] }]).flat()).toHaveLength(2);
+  });
+
+  it("summarises open work, waiting decisions and the live switch", () => {
+    const s = summariseMissions(
+      overview(
+        [
+          mission({ id: "1", state: "RUNNING", spentUsd: 0.25, tasks: [task({ state: "awaiting_approval", approvalId: "x" })] }),
+          mission({ id: "2", state: "REVIEW", spentUsd: 0.1 }),
+          mission({ id: "3", state: "COMPLETED", spentUsd: 0.5 }),
+        ],
+        { live: true },
+      ),
+    );
+    expect(s.open.map((m) => m.id)).toEqual(["1", "2"]);
+    expect(s.closed.map((m) => m.id)).toEqual(["3"]);
+    expect(s.waiting).toBe(2);
+    expect(s.spentUsd).toBe(0.85);
+    expect(s.line).toContain("Live missions on");
+    expect(summariseMissions(overview([], { emergencyStop: "Stopped" })).line).toMatch(/^Emergency stop is on · 0 open missions/);
+  });
+
+  it("only the hosted web page talks to the engine", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    expect((await fetchMissions(never, false, true)).state).toBe("off");
+    expect((await fetchMissions(never, false, false)).state).toBe("off");
+    const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+    expect(await fetchMissions(answer(503, { message: "Apply 0005" }), true, false)).toEqual({ state: "not-configured", message: "Apply 0005" });
+    expect((await fetchMissions(answer(200, overview([])), true, false)).state).toBe("ready");
+    // A page that isn't the overview (an old site, a proxy) shows an error instead of breaking Mission Control.
+    expect((await fetchMissions(answer(200, {}), true, false)).state).toBe("error");
+  });
+
+  it("sends only the fields the engine reads when planning a mission", async () => {
+    let sent: { url: string; body: unknown } | null = null;
+    const f = (async (url: string, init: RequestInit) => {
+      sent = { url, body: JSON.parse(String(init.body)) };
+      return new Response(JSON.stringify({ message: "Live missions are switched off" }), { status: 400 });
+    }) as unknown as typeof fetch;
+    const r = await createMission({ objective: "Research competitors for X", mode: "live", budgetUsd: 1 }, f);
+    expect(sent).toEqual({ url: "/api/missions/missions", body: { objective: "Research competitors for X", mode: "live", budgetUsd: 1 } });
+    expect(r).toEqual({ ok: false, message: "Live missions are switched off" });
+  });
+});

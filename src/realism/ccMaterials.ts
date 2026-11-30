@@ -83,6 +83,11 @@ export function drawCurtainWall(x: CanvasRenderingContext2D, w: number, h: numbe
   // The office behind: a warm back wall, a desk line and a pale ceiling, faint through the reflection.
   x.globalAlpha = 0.34;
   x.fillStyle = CC_STYLE.walnut; x.fillRect(0, yOf(h, 0.62), w, h * 0.26);
+  // Every room inside now has the Strategy Center's fluted walnut walls with a brass-edged cap (the Blender kit's
+  // partition_low, Nov 30): the back wall shows its flutes and its brass line, so outside matches inside.
+  x.fillStyle = CC_STYLE.walnutDark;
+  for (let fx = w * 0.01; fx < w; fx += Math.max(2, w / 40)) x.fillRect(fx, yOf(h, 0.62), Math.max(1, w / 160), h * 0.26);
+  x.fillStyle = CC_STYLE.brass; x.fillRect(0, yOf(h, 0.62), w, Math.max(1, h * 0.006));
   x.fillStyle = "#1d211f"; x.fillRect(0, yOf(h, 0.36), w, h * 0.05);
   x.fillStyle = "#e8dfcc"; x.fillRect(0, yOf(h, 1), w, h * (1 - PANE.ceiling));
   x.globalAlpha = 0.85;
