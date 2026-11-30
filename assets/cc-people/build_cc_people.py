@@ -87,7 +87,9 @@ def person(p):
 # A scripted humanoid rig: joints placed by standard body proportions of the figure's own height, every vertex weighted
 # to a leg (upper and lower), an arm, or the body by where it sits, then posed and stored as a shape key (glTF morph
 # target). Two keys, each a full stride: "stride_l" (left leg forward, right leg back with the knee bent, arms swinging
-# the other way) and "stride_r" (the mirror); and "sit", seated at a desk with the hands forward on it. The app blends standing -> stride_l -> standing -> stride_r on each
+# the other way) and "stride_r" (the mirror); "sit", seated at a desk with the hands forward on it; and the
+# Interaction Engine's action poses (phase 4): "relax" (seated, leaning back), "browse" (reaching up to a shelf) and
+# "coffee" (holding a cup). The app blends standing -> stride_l -> standing -> stride_r on each
 # figure's own phase, which plays on the instanced mesh it already draws: no extra draw, no rigging service.
 WALK = PLAN["walk"]
 
@@ -155,7 +157,37 @@ def walk_keys(ob, H):
         k = ob.shape_key_add(name=name, from_mix=False)
         for i, q in enumerate(pose(side)): k.data[i].co = q
     k = ob.shape_key_add(name="sit", from_mix=False)
-    for i, q in enumerate(seated()): k.data[i].co = q
+    sat = seated()
+    for i, q in enumerate(sat): k.data[i].co = q
+    # Phase 4 poses (Interaction Engine actions), each a whole pose, not a change on top of another:
+    P = WALK["poses"]
+    def relax():
+        """Seated and leaning back (Relax): the upper body tips back about the hips, the arms rest lower."""
+        S = WALK["sit"]; drop = hip_z - S["seat"] * H; pivot = Vector((0, 0, hip_z - drop))
+        out = []
+        for c, q in zip(base, sat):
+            side, leg, low, arm, fore = weights(c)
+            q = q.copy()
+            if c.z > hip_z - .02 * H:                                   # torso, head and arms lean back
+                up = smooth(hip_z - .02 * H, hip_z + .06 * H, c.z)
+                q = pivot + rot(-P["relaxLean"] * up) @ (q - pivot)
+            out.append(q)
+        return out
+    def reach(right_up, fore_up, name):
+        """Standing, the right arm raised (browse: up to a shelf; coffee: forearm up holding a cup)."""
+        out = []
+        for c in base:
+            side, leg, low, arm, fore = weights(c)
+            q = c.copy()
+            if arm > 0 and side > 0:
+                sh = Vector((side * sh_x, 0, sh_z)); q = sh + rot(right_up * arm) @ (q - sh)
+                if fore > 0:
+                    el = sh + rot(right_up * arm) @ (Vector((c.x, 0, el_z)) - sh); q = el + rot(fore_up * fore * arm) @ (q - el)
+            out.append(q)
+        return out
+    for name, pts in (("relax", relax()), ("browse", reach(P["browseArm"], P["browseForearm"], "browse")), ("coffee", reach(P["coffeeArm"], P["coffeeForearm"], "coffee"))):
+        k = ob.shape_key_add(name=name, from_mix=False)
+        for i, q in enumerate(pts): k.data[i].co = q
 
 def export_people(built):
     """Export with the morph targets (positions only) and without quantization: quantize_glb.py doesn't carry morph

@@ -56,6 +56,14 @@
    "arm": 25,
    "forearm": 45,
    "_": "seat: seat height as a share of the figure's height (about 0.46 m); arm and forearm in degrees, raised forward from hanging"
+  },
+  "poses": {
+   "relaxLean": 14,
+   "browseArm": 55,
+   "browseForearm": 45,
+   "coffeeArm": 25,
+   "coffeeForearm": 95,
+   "_": "degrees: relax tips the upper body back; browse raises the right arm toward a shelf; coffee lifts the right forearm with a cup"
   }
  }
 }

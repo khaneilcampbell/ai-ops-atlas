@@ -123,7 +123,7 @@ function SeatedGroup({base,seats,floor,floorY,animate,onHover,onPick}:{base:numb
  const mat=useMemo(()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75}),[]);
  const ref=useRef<THREE.InstancedMesh>(null);
  const sit=useMemo(()=>{const keys=Object.keys((scene.getObjectByProperty('isMesh',true) as THREE.Mesh|undefined)?.morphTargetDictionary??{});return keys.indexOf('sit');},[scene]);
- const keys=useMemo(()=>{const d=(scene.getObjectByProperty('isMesh',true) as THREE.Mesh|undefined)?.morphTargetDictionary??{};return {l:d.stride_l??-1,r:d.stride_r??-1};},[scene]);
+ const keys=useMemo(()=>{const d=(scene.getObjectByProperty('isMesh',true) as THREE.Mesh|undefined)?.morphTargetDictionary??{};return {l:d.stride_l??-1,r:d.stride_r??-1,relax:d.relax??-1,browse:d.browse??-1,coffee:d.coffee??-1};},[scene]);
  const tmp=useMemo(()=>{const dummy=new THREE.Mesh(prim.geometry);dummy.morphTargetInfluences=(prim.geometry.morphAttributes.position??[]).map(()=>0);return {o:new THREE.Object3D(),m:new THREE.Matrix4(),c:new THREE.Color(),dummy,phase:seats.map(()=>0),last:seats.map(()=>[NaN,NaN] as [number,number])};},[prim,seats]);
  const room=ccRoomId(floor),lift=floor>0?RUG_Y*GALLERIA_IN.k:0,stride=PEOPLE.walk.strideCycle;
  const place=(t:number)=>{
@@ -140,7 +140,12 @@ function SeatedGroup({base,seats,floor,floorY,animate,onHover,onPick}:{base:numb
     if(Number.isFinite(lx)&&sim.speed>0)tmp.phase[i]+=Math.hypot(sim.x-lx,sim.z-lz)/stride*Math.PI*2;
     tmp.last[i]=[sim.x,sim.z];
     const walking=sim.speed>0&&sim.sit<.05,st=Math.sin(tmp.phase[i]);
-    if(sit>=0)infl[sit]=sim.sit;
+    // The action's own pose once settled (phase 4): leaning back to relax, reaching to a shelf, holding a coffee.
+    const cur=engine.current(s.id),settled=!!cur&&cur.status==='active'&&!sim.plan.length;
+    if(settled&&cur!.action==='relax'&&keys.relax>=0&&sim.sit>.5)infl[keys.relax]=sim.sit;
+    else if(sit>=0)infl[sit]=sim.sit;
+    if(settled&&cur!.action==='browse'&&keys.browse>=0)infl[keys.browse]=1;
+    if(settled&&cur!.action==='make_coffee'&&keys.coffee>=0)infl[keys.coffee]=1;
     if(walking&&keys.l>=0){infl[keys.l]=Math.max(0,st);infl[keys.r]=Math.max(0,-st);}
     // The engine's heading is where the agent looks (atan2(dx, dz)); the model faces -z, so turn it round.
     o.position.set(x,floorY+lift*sim.sit+(walking?Math.abs(st)*.01:0),z);o.rotation.set(0,sim.heading+Math.PI,0);o.scale.setScalar(SEATED_SCALE);
@@ -170,5 +175,5 @@ function SeatedGroup({base,seats,floor,floorY,animate,onHover,onPick}:{base:numb
  return <instancedMesh key={seats.length} ref={ref} args={[prim.geometry,mat,seats.length]} castShadow frustumCulled={false} name={`seated-${PEOPLE_ASSETS[base]}`}
   onPointerOver={e=>{e.stopPropagation();if(e.instanceId!==undefined)onHover(seats[e.instanceId],above(e.point,base));}}
   onPointerOut={()=>onHover(null)}
-  onClick={e=>{e.stopPropagation();if(e.instanceId!==undefined)onPick(seats[e.instanceId]);}}/>;
+  onClick={e=>{e.stopPropagation();if(e.instanceId!==undefined){onHover(seats[e.instanceId],above(e.point,base));onPick(seats[e.instanceId]);}}}/>;
 }
