@@ -9,6 +9,7 @@ import {hqGeometry} from './atlasHqGeometry';
 import {useQualityLevel} from '../../lib/governor';
 import {glassTexture} from './atlasHqTextures';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 const noRaycast=()=>null;
 
@@ -32,15 +33,16 @@ export function AtlasHq({tower:t,base,g,m,pick,night=false}:{tower:Tower;base:nu
  const geo=useMemo(()=>packNormals(hqGeometry(k,v)),[k,v]);
  useEffect(()=>()=>{for(const v of Object.values(geo))if(v instanceof THREE.BufferGeometry)v.dispose();},[geo]);
  const mats=useMemo(()=>{
-  const blue=glassTexture('#5f93bd','#c6deee','#40627f',11),gold=glassTexture('#dcb978','#f8ecc8','#c29c62',29),rib=glassTexture('#86a9c2','#d6e5ee','#5d7b8f',47);
+  // Nov 28 (shared Atlas style): its blue glass becomes Atlas's deep green-gray; the gold glass stays its accent.
+  const blue=glassTexture('#5c7d73','#c3d4cc','#2f4740',11),gold=glassTexture('#dcb978','#f8ecc8','#c29c62',29),rib=glassTexture('#7f9a90','#d2dfd9','#4a6159',47);
   const glass=(tex:{map:THREE.Texture;glow:THREE.Texture},emissive:string,color='#ffffff')=>focusable(new THREE.MeshStandardMaterial({map:tex.map,emissiveMap:tex.glow,emissive,emissiveIntensity:0,color,roughness:.2,metalness:.18}));
   return {
    textures:[blue.map,blue.glow,gold.map,gold.glow,rib.map,rib.glow],
    blue:glass(blue,'#d6e4ff'),gold:glass(gold,'#ffcf86'),podium:glass(rib,'#ffe2b0'),
-   white:focusable(new THREE.MeshStandardMaterial({color:'#eef1f2',roughness:.35,metalness:.4})),
-   roof:focusable(new THREE.MeshStandardMaterial({color:'#9aa3a6',roughness:.8})),
+   white:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.35,metalness:.4})),
+   roof:focusable(new THREE.MeshStandardMaterial({color:A.roof,roughness:.8})),
    lobby:focusable(new THREE.MeshStandardMaterial({map:gold.map,color:'#fff3d6',emissive:'#ffcf86',emissiveIntensity:.3,roughness:.2,metalness:.1})),
-   canopy:focusable(new THREE.MeshStandardMaterial({color:'#f4f6f6',roughness:.3,metalness:.3,emissive:'#ffe2a8',emissiveIntensity:0})),
+   canopy:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.3,metalness:.3,emissive:'#ffe2a8',emissiveIntensity:0})),
    pool:focusable(new THREE.MeshStandardMaterial({color:'#6fb7c9',roughness:.12,metalness:.1,emissive:'#3d7f99',emissiveIntensity:0})),
   };
  },[]);

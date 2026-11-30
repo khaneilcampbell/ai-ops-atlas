@@ -6,6 +6,7 @@ import {COMMERCE_FLOOR,COMMERCE_GROW,commerceRingHalf} from './commerceTowerPlan
 import {compact,fins,lid,skin as skin2} from './atlasHqGeometry';
 import type {Pt3} from './atlasHqPlan';
 import {annulus,slab} from './ribbonTowerGeometry';
+import { ATLAS_STYLE as A } from "./atlasStyle";
 import {COMMERCE,along,commerceFront,canopySpan,floorHeights,planAt,podiumRing,podiumTop,poolCentre,poolRing,ribbonCentre,roofShare,roofTrees,siteBand,siteLawns,frontIndex,PODIUM_RING,valleyInset,COMMERCE_RING_KERB} from './commerceTowerPlan';
 
 /** Commerce Pipeline's teardrop tower: a few merged meshes, built once. See commerceTowerPlan for the design. */
@@ -101,8 +102,8 @@ function lipTrims(lips:{p:Pt3;out:Pt}[][],k:number){
 }
 
 /** A ledge along an open run of outline points (the blades' skin), top and outer face. */
-function openLedge(row:Pt3[],k:number,y:number,t:number){
- const pos:number[]=[],out=.022*k;
+function openLedge(row:Pt3[],k:number,y:number,t:number,out=.022*k){
+ const pos:number[]=[];
  const ns=row.map((_,i)=>{const a=row[Math.max(0,i-1)],b=row[Math.min(row.length-1,i+1)];return unit([-(b[2]-a[2]),b[0]-a[0]]);});
  for(let i=0;i<row.length-1;i++){
   const A:Pt=[row[i][0],row[i][2]],B:Pt=[row[i+1][0],row[i+1][2]];
@@ -203,20 +204,20 @@ function siteGround(k:number){
    for(let v=m;v<pos.length;v+=3)col.push(c.r,c.g,c.b);}
  };
  const F=S.forecourt,L=S.lane,h=Math.round(S.laneSpan/2);
- band(0,F,y,0,n,()=>'#dde1dc');
- band(F-.012,F,y*1.4,0,n,()=>'#d9d5c9');
+ band(0,F,y,0,n,()=>A.stone);
+ band(F-.012,F,y*1.4,0,n,()=>A.stone);
  // The drop-off lane past the entrance, with white lines along both edges.
- band(F,F+L,y,f-h,f+h,()=>'#424b50');
- band(F+.008,F+.018,y*1.6,f-h,f+h,()=>'#f7f2df');
- band(F+L-.018,F+L-.008,y*1.6,f-h,f+h,()=>'#f7f2df');
+ band(F,F+L,y,f-h,f+h,()=>A.mullion);
+ band(F+.008,F+.018,y*1.6,f-h,f+h,()=>A.ivory);
+ band(F+L-.018,F+L-.008,y*1.6,f-h,f+h,()=>A.ivory);
  // A zebra crossing over the lane to the entrance doors, like the city's junction crossings.
- band(F,F+L,y*1.8,f-2,f+2,i=>i%2?'#424b50':'#f7f2df');
+ band(F,F+L,y*1.8,f-2,f+2,i=>i%2?A.mullion:A.ivory);
  // Each end of the lane runs straight on to the street along the front of the plaza, so the
  // drop-off is a lay-by off that street (2026-11-24), not a strip that stops on the paving.
  const [ri,ro]=siteBand(F,F+L),street=(COMMERCE.plinth*k+COMMERCE_RING_KERB)/k;
  for(const e of [f-h,f+h]){const i=((e%n)+n)%n,cx=(ri[i][0]+ro[i][0])/2,cz=Math.max(ri[i][1],ro[i][1]),w=L/2,m=pos.length;
   quad(pos,[(cx-w)*k,y,cz*k],[(cx-w)*k,y,street*k],[(cx+w)*k,y,street*k],[(cx+w)*k,y,cz*k]);
-  const c=new THREE.Color('#424b50');for(let v=m;v<pos.length;v+=3)col.push(c.r,c.g,c.b);}
+  const c=new THREE.Color(A.mullion);for(let v=m;v<pos.length;v+=3)col.push(c.r,c.g,c.b);}
  // Car-park ramps down the long side, striped like the plan's hatching.
  const [r0,len]=S.ramp;
  for(const start of [f+r0,f-r0-len])band(F,F+L*.8,y,start,start+len,i=>i%2?'#efe3bf':'#d4b45e');
@@ -248,6 +249,11 @@ export function commerceGeometry(k=1,height=COMMERCE.height*k){
   const row=skin[r].map((p,j)=>{const q=skin[r+1][j];return [p[0]+(q[0]-p[0])*u,y,p[2]+(q[2]-p[2])*u] as Pt3;});
   // Every other sample is plenty for a thin ledge, and halves its memory.
   return openLedge(row.filter((_,j)=>j%2===0||j===row.length-1),k,y-.012*k,.024*k);});
+ // Nov 29 (Higgsfield concept): those ledges become deep ivory balconies with a planted strip along their edge.
+ const balconyRows=bandAt.map(y=>{const t=y/H/(1-c.slope),r=Math.min(steps-1,Math.floor(t*steps)),u=t*steps-r;
+  return {y,row:skin[r].map((p,j)=>{const q=skin[r+1][j];return [p[0]+(q[0]-p[0])*u,y,p[2]+(q[2]-p[2])*u] as Pt3;}).filter((_,j,a)=>j%2===0||j===a.length-1)};});
+ const balconies=merge(balconyRows.map(b=>openLedge(b.row,k,b.y-.02*k,.03*k,.08*k)));
+ const planting=merge(balconyRows.map(b=>openLedge(b.row,k,b.y+.01*k,.018*k,.07*k)));
  // Podium: lobby of gold glass, silver floors, white slab edges, ribs, a garden roof with a glass rail.
  const storeys=c.podium.floors.length,ring=podiumRing(k),inner=podiumRing(k,-.03),ptop=podiumTop(storeys-1,k);
  const lobbyGlass=skin2([at(inner,0),at(inner,podiumTop(0,k)-.03*k)]);
@@ -261,7 +267,7 @@ export function commerceGeometry(k=1,height=COMMERCE.height*k){
  const pool=poolRing(k),[pcx,pcz]=poolCentre(k),poolRim=annulus(pool,pool.map(([x,z])=>[x+(x-pcx)*.12,z+(z-pcz)*.12] as Pt),ptop,.02*k);
  return compact({
   glass:smooth(glass),gold:smooth(gold),fins:smooth(finGeo),roof:roofLid,bands:smooth(merge(bands)),
-  lobby:smooth(lobbyGlass),podiumGlass:smooth(podiumGlass),slabs:merge([slabs,poolRim,lobbyColumns(k)]),interior:lobbyInterior(k),ribs,rail:smooth(rail),lawn,
+  lobby:smooth(lobbyGlass),podiumGlass:smooth(podiumGlass),slabs:merge([slabs,poolRim,lobbyColumns(k),balconies]),interior:lobbyInterior(k),ribs,rail:smooth(rail),lawn:merge([lawn,planting]),
   pool:lid(at(pool,ptop+.016*k)),canopy:merge([canopy(k),soffit(k)]),
   site:siteGround(k),
   trees:roofTrees(k),siteTrees:siteLawns(k).filter(l=>l.tree),

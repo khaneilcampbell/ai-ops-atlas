@@ -12,8 +12,8 @@ async function shoot(page:import('@playwright/test').Page,prefix:string,phone=fa
   const fiber:typeof import('@react-three/fiber')=await import(url),canvas=document.querySelector('canvas')!,state=fiber._roots.get(canvas)?.store.getState();if(!state)throw new Error('Map renderer not found');
   const mesh=state.scene.getObjectByName('rail-commuters') as import('three').InstancedMesh|undefined;if(!mesh)throw new Error('Crowd mesh not found');
   // Agents follow Khaneil's twelve rail commuters in the crowd mesh (HillsCommunity.tsx).
-  const [data,layout,planner,jobs,commute]=await Promise.all(['/src/catalog/index.ts','/src/views/mapLayout.ts','/src/views/map3d/scene.ts','/src/catalog/agentJobs.ts','/src/views/map3d/agentCommutes.ts'].map(u=>import(u)));
-  const grouping=JSON.parse(localStorage.getItem('atlas:mapProjectGrouping')??'"district"'),scene=planner.buildScene(layout.layoutMap(data.catalog,[],grouping));
+  const [data,layout,planner,jobs,commute]=await Promise.all(['/src/catalog/index.ts','/src/views/mapLayout.ts','/src/views/map3d/mapScene.ts','/src/catalog/agentJobs.ts','/src/views/map3d/agentCommutes.ts'].map(u=>import(u)));
+  const grouping=JSON.parse(localStorage.getItem('atlas:mapProjectGrouping')??'"district"'),scene=planner.mapScene(layout.layoutMap(data.catalog,[],grouping));
   const n=commute.planAgentCommutes(scene,jobs.agentJobs(data.catalog)).commutes.length,e=mesh.instanceMatrix.array,agents:{x:number;y:number;z:number}[]=[];
   for(let i=12;i<12+n;i++){const k=i*16;if(Math.hypot(e[k],e[k+1],e[k+2])>1e-3)agents.push({x:e[k+12],y:e[k+13],z:e[k+14]});}
   if(!agents.length)throw new Error('No agents walking');

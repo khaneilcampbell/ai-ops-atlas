@@ -83,5 +83,8 @@ export function buildingAliases(key: string, names: Readonly<Record<string, Buil
 
 /** The current display name for text that is exactly a renamed building's earlier name, else the text. */
 export function currentBuildingName(text: string, names: Readonly<Record<string, BuildingName>> = BUILDING_NAMES): string {
+  // A name some building carries now is never read as another's former name (the Galleria once held "Business
+  // Operations HQ" and "Vendor & Supplier Hub", which are now buildings of their own).
+  if (Object.values(names).some((n) => n.displayName === text)) return text;
   return Object.values(names).find((n) => n.formerNames.includes(text))?.displayName ?? text;
 }

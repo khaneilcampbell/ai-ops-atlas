@@ -14,3 +14,4 @@ for(const brand of FINANCIAL_BRANDS){const interior=BUILDING_INTERIORS[financial
 
 for(const b of AIRPORT_BUILDINGS)BUILDING_INTERIORS[b.name]={accent:"#83bed2",subtitle:b.agent.toUpperCase(),rooms:[...b.rooms]};
 
+

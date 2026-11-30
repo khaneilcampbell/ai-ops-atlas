@@ -102,7 +102,7 @@ async function open(browser: Browser, baseURL: string, vp: { width: number; heig
   await page.goto("/");
   await page.locator(".map3d canvas").first().waitFor({ timeout: 120_000 });
   await page.waitForTimeout(8000);
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 120000);
   return page;
 }
 

@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import {mergeGeometries,mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {ThreeEvent} from '@react-three/fiber';
 import {Instanced,type Inst,type Pick,type useGeometries,type useMaterials} from './models';
-import {GALLERIA,GALLERIA_KEY,galleriaFins,type GalleriaPlan} from './galleriaPlan';
+import {GALLERIA,GALLERIA_KEY,galleriaDome,galleriaFins,type GalleriaPlan} from './galleriaPlan';
 import type {Pt} from './roads';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 /** A flat slab from a closed outline (with an optional hole), its top at y+h. Untextured, so no uv, and indexed so the caps share vertices. */
 export function slabGeometry(outline:Pt[],y:number,h:number,hole?:Pt[]){
@@ -56,7 +57,7 @@ function canvasTexture(w:number,h:number,draw:(x:CanvasRenderingContext2D)=>void
  return t;
 }
 function signage(){
- const texture=canvasTexture(1024,160,x=>{x.fillStyle='#f7f7f0';x.textAlign='center';x.textBaseline='middle';x.font='700 112px -apple-system, "Helvetica Neue", Arial, sans-serif';x.fillText('ATLAS GALLERIA',512,86);},false);
+ const texture=canvasTexture(1024,160,x=>{x.fillStyle=A.gold;x.textAlign='center';x.textBaseline='middle';x.font='700 112px -apple-system, "Helvetica Neue", Arial, sans-serif';x.fillText('ATLAS GALLERIA',512,86);},false);
  return {texture,material:new THREE.MeshBasicMaterial({map:texture,transparent:true,toneMapped:false,depthWrite:false,side:THREE.DoubleSide}),geometry:new THREE.PlaneGeometry(2.3,.36)};
 }
 
@@ -66,28 +67,32 @@ function signage(){
  * instanced mesh, and the forecourt and parking are two more. Terrace plants are part of the
  * map's own tree and bush lists, so they add no draw calls here.
  */
-export function Galleria({plan:a,g,m,pick,night=false}:{plan?:GalleriaPlan;night?:boolean;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:Pick}){
+export function Galleria({plan:a,g,m,pick,night=false,building=true}:{plan?:GalleriaPlan;night?:boolean;
+ /** Nov 29: false while Inside shows the Galleria's own cutaway; the apron, the planted terraces (their trees are the city's), the funnel and the sign stay. */
+ building?:boolean;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:Pick}){
  const tex=useMemo(()=>({
   dots:canvasTexture(32,16,x=>{x.clearRect(0,0,32,16);x.fillStyle='#fff';x.beginPath();x.arc(16,8,6,0,Math.PI*2);x.fill();}),
   // Curtain wall: blue-grey panes, slim dark mullions, a transom, and a warm-lit interior band.
-  pane:canvasTexture(64,128,x=>{const g=x.createLinearGradient(0,0,0,128);g.addColorStop(0,'#9fb8bd');g.addColorStop(.55,'#6f8f96');g.addColorStop(1,'#d8b98a');x.fillStyle=g;x.fillRect(0,0,64,128);x.fillStyle='#e9d3a6';x.fillRect(8,74,48,30);x.fillStyle='#3b4744';x.fillRect(0,0,4,128);x.fillRect(0,24,64,3);x.fillRect(0,124,64,4);}),
+  pane:canvasTexture(64,128,x=>{const g=x.createLinearGradient(0,0,0,128);g.addColorStop(0,A.glassTop);g.addColorStop(.55,A.glass);g.addColorStop(1,A.glassFoot);x.fillStyle=g;x.fillRect(0,0,64,128);x.fillStyle='#e9d3a6';x.fillRect(8,74,48,30);x.fillStyle=A.mullion;x.fillRect(0,0,4,128);x.fillRect(0,24,64,3);x.fillRect(0,124,64,4);}),
   paneGlow:canvasTexture(64,128,x=>{x.fillStyle='#ffd796';x.fillRect(0,0,64,128);x.fillStyle='#fff0c8';x.fillRect(8,74,48,30);x.fillStyle='#000';x.fillRect(0,0,4,128);x.fillRect(0,24,64,3);x.fillRect(0,124,64,4);}),
-  // Solid white steel (Khaneil, 2026-11-08), with the gridshell drawn as slightly darker ribs.
-  lattice:canvasTexture(64,64,x=>{x.fillStyle='#f1f2ec';x.fillRect(0,0,64,64);x.strokeStyle='#c8cdc4';x.lineWidth=5;x.strokeRect(0,0,64,64);x.beginPath();x.moveTo(0,0);x.lineTo(64,64);x.stroke();}),
+  // Nov 29 (shared Atlas style): ivory steel with bronze gridshell ribs (was white with gray ribs, 2026-11-08).
+  lattice:canvasTexture(64,64,x=>{x.fillStyle=A.ivory;x.fillRect(0,0,64,64);x.strokeStyle=A.bronze;x.lineWidth=5;x.strokeRect(0,0,64,64);x.beginPath();x.moveTo(0,0);x.lineTo(64,64);x.stroke();}),
  }),[]);
  tex.lattice.repeat.set(18,6);
  const mats=useMemo(()=>({
-  slab:new THREE.MeshStandardMaterial({color:'#f7f7f0',roughness:.7}),
-  paving:new THREE.MeshStandardMaterial({color:'#dcd3bd',roughness:.9}),
-  roof:new THREE.MeshStandardMaterial({color:'#d6d9d3',roughness:.85}),
-  glass:new THREE.MeshStandardMaterial({color:'#ffffff',map:tex.pane,emissiveMap:tex.paneGlow,roughness:.2,metalness:.2,emissive:'#ffffff',emissiveIntensity:.06,side:THREE.DoubleSide}),
-  planter:new THREE.MeshStandardMaterial({color:'#4f7a52',roughness:.95,side:THREE.DoubleSide}),
+  slab:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.7}),
+  paving:new THREE.MeshStandardMaterial({color:A.paving,roughness:.9}),
+  roof:new THREE.MeshStandardMaterial({color:A.paving,roughness:.85}),
+  glass:new THREE.MeshStandardMaterial({color:A.glass,map:tex.pane,emissiveMap:tex.paneGlow,roughness:.2,metalness:.2,emissive:'#ffffff',emissiveIntensity:.06,side:THREE.DoubleSide}),
+  dome:new THREE.MeshStandardMaterial({color:A.glassTop,transparent:true,opacity:.32,depthWrite:false,roughness:.1,metalness:.3,emissive:A.warm,emissiveIntensity:0,side:THREE.DoubleSide}),
+  rib:new THREE.MeshStandardMaterial({color:A.bronze,roughness:.35,metalness:.35,side:THREE.DoubleSide}),
+  planter:new THREE.MeshStandardMaterial({color:A.planter,roughness:.95,side:THREE.DoubleSide}),
   lights:new THREE.MeshStandardMaterial({color:'#fff3d6',map:tex.dots,alphaTest:.5,emissive:'#ffd58a',emissiveMap:tex.dots,emissiveIntensity:0,side:THREE.DoubleSide}),
   funnel:new THREE.MeshStandardMaterial({color:'#ffffff',map:tex.lattice,roughness:.35,metalness:.15,emissive:'#ffe3a8',emissiveIntensity:0,side:THREE.DoubleSide}),
  }),[tex]);
  useEffect(()=>{
   mats.glass.emissiveIntensity=night?.55:.06;mats.glass.color.set(night?'#3a3226':'#ffffff');
-  mats.lights.emissiveIntensity=night?2.2:0;mats.funnel.emissiveIntensity=night?.6:0;
+  mats.lights.emissiveIntensity=night?2.2:0;mats.dome.emissiveIntensity=night?.25:0;mats.funnel.emissiveIntensity=night?.6:0;
  },[mats,night]);
  useEffect(()=>()=>{for(const x of Object.values(mats))x.dispose();for(const t of Object.values(tex))t.dispose();},[mats,tex]);
  const sign=useMemo(signage,[]);
@@ -128,13 +133,17 @@ export function Galleria({plan:a,g,m,pick,night=false}:{plan?:GalleriaPlan;night
   for(const x of [stem,disc,cap])x.dispose();
   // Paved apron round the whole building, under the ground floor plate and the forecourt.
   const apron=slabGeometry(a.apron,y0,.014);
-  return packNormals({apron,slabs:mergeGeometries(slabs)!,roof,glass:mergeGeometries(glass)!,planters:mergeGeometries(planters)!,lights:mergeGeometries(lights)!,funnel});
+  // Nov 29 (Higgsfield concept): a glass dome on bronze ribs over the roof, from the plan shared with the interior.
+  const d=galleriaDome(a.slabs[3],G.dome.inset*a.s,G.dome.rise,G.dome.rib*a.s);
+  const surface=(arr:{positions:number[];indices:number[]})=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr.positions,3));g.setIndex(arr.indices);g.translate(0,y0+a.roof+G.slab,0);g.computeVertexNormals();return g;};
+  const dome=surface(d.glass),ribs=surface(d.ribs);
+  return packNormals({dome,ribs,apron,slabs:mergeGeometries(slabs)!,roof,glass:mergeGeometries(glass)!,planters:mergeGeometries(planters)!,lights:mergeGeometries(lights)!,funnel});
  },[a]);
  useEffect(()=>()=>{if(geo)for(const x of Object.values(geo))x.dispose();},[geo]);
 
  const parts=useMemo(()=>{
   const fins:Inst[]=[],boxes:Inst[]=[],rounds:Inst[]=[];if(!a)return {fins,boxes,rounds};
-  for(const f of galleriaFins(a))fins.push({p:[f.x,f.y,f.z],s:[GALLERIA.finT,f.h,GALLERIA.finD],r:-f.a,c:'#f7f7f0'});
+  for(const f of galleriaFins(a))fins.push({p:[f.x,f.y,f.z],s:[GALLERIA.finT,f.h,GALLERIA.finD],r:-f.a,c:A.bronze});
   for(const b of a.boxes)boxes.push({p:[b.x,a.y0+b.y,b.z],s:[b.w,b.h,b.d],r:b.r,c:b.c});
   for(const b of a.rounds)rounds.push({p:[b.x,a.y0+b.y,b.z],s:[b.w,b.h,b.d],c:b.c});
   return {fins,boxes,rounds};
@@ -146,15 +155,17 @@ export function Galleria({plan:a,g,m,pick,night=false}:{plan?:GalleriaPlan;night
  const [sx,sz]=a.toMap([1,18]);
  return <group name="atlas-galleria">
   <mesh geometry={geo.apron} material={mats.paving} receiveShadow/>
-  <mesh geometry={geo.slabs} material={mats.slab} castShadow receiveShadow {...click}/>
-  <mesh geometry={geo.roof} material={mats.roof} castShadow receiveShadow {...click}/>
-  <mesh geometry={geo.glass} material={mats.glass} {...click}/>
+  {building&&<mesh geometry={geo.slabs} material={mats.slab} castShadow receiveShadow {...click}/>}
+  {building&&<mesh geometry={geo.roof} material={mats.roof} castShadow receiveShadow {...click}/>}
+  {building&&<mesh geometry={geo.glass} material={mats.glass} {...click}/>}
   <mesh geometry={geo.planters} material={mats.planter} receiveShadow/>
-  <mesh geometry={geo.lights} material={mats.lights}/>
+  {building&&<mesh geometry={geo.lights} material={mats.lights}/>}
   <mesh geometry={geo.funnel} material={mats.funnel} castShadow/>
+  {building&&<mesh geometry={geo.dome} material={mats.dome} {...click}/>}
+  {building&&<mesh geometry={geo.ribs} material={mats.rib} castShadow/>}
   {/* Freestanding name at the forecourt, where the reference stands its big letters. */}
   <mesh position={[sx-.05,a.y0+.24,sz]} rotation={[0,Math.PI/2,0]} geometry={sign.geometry} material={sign.material}/>
-  <Instanced items={parts.fins} geometry={g.box} material={m.plain} pick={keys(parts.fins.length)}/>
+  {building&&<Instanced items={parts.fins} geometry={g.box} material={m.plain} pick={keys(parts.fins.length)}/>}
   <Instanced items={parts.boxes} geometry={g.box} material={m.plain} shadow={false}/>
   <Instanced items={parts.rounds} geometry={g.cyl} material={m.plain} shadow={false}/>
  </group>;

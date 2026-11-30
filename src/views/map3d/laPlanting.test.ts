@@ -55,7 +55,7 @@ describe('Los Angeles planting',()=>{
 for(const group of ['none','district','status','tag'] as GroupBy[])it(`plants formal palm avenues on the streets only, clear of the airport, lamps and buildings in ${group}`,()=>{
  const s=buildScene(layoutMap(catalog,[],group)),palms=planStreetPalms(s),lamps=planStreetLights(s),boxes=lightingObstacles(s),walks=s.transportConnections.map(c=>c.walk),streets=[...s.carBridges.flatMap(b=>b.roads),...s.transportConnections.map(c=>c.road),...(s.financial?[s.financial.street]:[]),...(s.community?.streets??[])];
  // Only the Galleria boulevard, the arena and the airport's front road keep street palms (Khaneil, 2026-11-13).
- const zones=palmZones(s);expect(palms.length).toBeGreaterThan(1);expect(palms.length).toBeLessThan(20);
+ const zones=palmZones(s);expect(palms.length).toBeGreaterThan(1);expect(palms.length).toBeLessThanOrEqual(20);                 // Nov 25: with the front street moved (STREET_SHIFT), one more palm fits in the allowed zones
  for(const p of palms)expect(inPalmZone(zones,p.x,p.z)).toBe(true);
  // No street palms by the Team Events Arena and its station (Khaneil, 2026-11-13).
  const arena=s.stadium?palmZones({stadium:s.stadium}):[];

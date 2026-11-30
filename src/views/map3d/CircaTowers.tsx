@@ -7,6 +7,7 @@ import {CIRCA,circaParts,circaScreenPath} from './circaPlan';
 import {TRANSPORT} from './transportScale';
 import {TERRACE_H} from './scene';
 import {CITY_SCALE,scaleFootprint} from './cityScale';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 const KEY=financialKey('circa');
 
@@ -33,27 +34,31 @@ function screenGeometry(){
 }
 
 /** Circa twin towers on the west waterfront parcel. Static instancing, no lights; the screen is one emissive mesh. */
-export function CircaTowers({plan:a,g,m,night,pick,moving}:{plan?:FinancialPlan;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;night:boolean;pick:PickHandlerSet;moving:boolean}){
+export function CircaTowers({plan:a,g,m,night,pick,moving,ghost}:{plan?:FinancialPlan;
+ /** Nov 29: Inside on, a ghost material for the shell (FinancialDistrict), so the fitted-out floors show through. */
+ ghost?:THREE.Material;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;night:boolean;pick:PickHandlerSet;moving:boolean}){
  const b=a?.circa?a.buildings.find(b=>b.id==='circa'):undefined;
  const res=useMemo(()=>{
   const css=getComputedStyle(document.documentElement),token=(name:string,fallback:string)=>css.getPropertyValue(name).trim()||fallback;
-  const palette={white:token('--sage-50','#f7f7f0'),stone:'#e3ddcf',trim:'#c9cfcc',core:'#5f6b72',green:'#5f8f5d',turquoise:'#3fb7b2',wood:'#8e6f4e'};
+  const palette={white:token('--sage-50','#f7f7f0'),stone:A.stone,trim:A.bronze,core:A.mullion,green:'#5f8f5d',turquoise:'#3fb7b2',wood:'#8e6f4e'};
   const ellipse=new THREE.CylinderGeometry(.5,.5,1,40).translate(0,.5,0);
   const half=new THREE.CylinderGeometry(.5,.5,1,24,1,false,-Math.PI/2,Math.PI).translate(0,.5,0);
   const texture=screenTexture(),screen=screenGeometry();
   return {palette,ellipse,half,texture,screen,
-   glass:new THREE.MeshStandardMaterial({color:'#8fb3cc',roughness:.18,metalness:.2,emissive:'#ffcf86',emissiveIntensity:0}),
-   storefront:new THREE.MeshStandardMaterial({color:'#36525e',roughness:.2,metalness:.3,emissive:'#ffd9a0',emissiveIntensity:0}),
-   floors:new THREE.MeshStandardMaterial({color:'#f2f1ec',roughness:.6,emissive:'#ffd59a',emissiveIntensity:0}),
+   glass:new THREE.MeshStandardMaterial({color:A.glass,roughness:.18,metalness:.2,emissive:'#ffcf86',emissiveIntensity:0}),
+   storefront:new THREE.MeshStandardMaterial({color:A.glassDark,roughness:.2,metalness:.3,emissive:'#ffd9a0',emissiveIntensity:0}),
+   floors:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.6,emissive:'#ffd59a',emissiveIntensity:0}),
    entry:new THREE.MeshStandardMaterial({color:'#e6f2f7',roughness:.06,metalness:0,transparent:true,opacity:.14,depthWrite:false}),
-   finish:new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.45,emissive:'#ffe6c2',emissiveIntensity:0}),
-   lobby:new THREE.MeshStandardMaterial({color:'#f4ead8',roughness:.6,emissive:'#ffd9a0',emissiveIntensity:.15}),
+   finish:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.45,emissive:'#ffe6c2',emissiveIntensity:0}),
+   lobby:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.6,emissive:'#ffd9a0',emissiveIntensity:.15}),
    water:new THREE.MeshStandardMaterial({color:'#46c3cf',roughness:.25,emissive:'#1a7f8c',emissiveIntensity:.05}),
-   led:new THREE.MeshStandardMaterial({color:'#000000',emissive:'#ffffff',emissiveMap:texture,emissiveIntensity:.85,roughness:.5,side:THREE.DoubleSide})};
+   led:new THREE.MeshStandardMaterial({color:'#000000',emissive:'#ffffff',emissiveMap:texture,emissiveIntensity:.85,roughness:.5,side:THREE.FrontSide}),
+   // Nov 29: the band's inner face is plain ivory, so its lettering never reads backwards from inside the plaza.
+   ledBack:new THREE.MeshStandardMaterial({color:A.ivory,roughness:.6,side:THREE.BackSide})};
  },[]);
   // Cream stone with soft sky-blue glass, Khaneil's pick for the Ellipse Residences (2026-11-17).
- useEffect(()=>{res.glass.color.set(night?'#2c4868':'#97bcd4');res.glass.emissive.set(night?'#5d82b3':'#000000');res.glass.emissiveIntensity=night?.35:0;res.floors.emissiveIntensity=night?.55:0;res.entry.opacity=night?.1:.14;res.lobby.emissiveIntensity=night?1.2:.45;res.finish.emissiveIntensity=night?.3:.06;res.storefront.emissiveIntensity=night?.7:0;res.water.emissiveIntensity=night?.5:.05;res.led.emissiveIntensity=night?1.15:.85;},[night,res]);
- useEffect(()=>()=>{res.ellipse.dispose();res.half.dispose();res.texture.dispose();res.screen.dispose();res.glass.dispose();res.storefront.dispose();res.water.dispose();res.entry.dispose();res.lobby.dispose();res.finish.dispose();res.floors.dispose();res.led.dispose();},[res]);
+ useEffect(()=>{res.glass.color.set(night?'#2c4868':A.glass);res.glass.emissive.set(night?'#5d82b3':'#000000');res.glass.emissiveIntensity=night?.35:0;res.floors.emissiveIntensity=night?.55:0;res.entry.opacity=night?.1:.14;res.lobby.emissiveIntensity=night?1.2:.45;res.finish.emissiveIntensity=night?.3:.06;res.storefront.emissiveIntensity=night?.7:0;res.water.emissiveIntensity=night?.5:.05;res.led.emissiveIntensity=night?1.15:.85;},[night,res]);
+ useEffect(()=>()=>{res.ellipse.dispose();res.half.dispose();res.texture.dispose();res.screen.dispose();res.glass.dispose();res.storefront.dispose();res.water.dispose();res.entry.dispose();res.lobby.dispose();res.finish.dispose();res.ledBack.dispose();res.floors.dispose();res.led.dispose();},[res]);
  // The screen scrolls only on frames the pacer already draws, and holds still for reduced motion.
  useFrame((_,delta)=>{if(moving&&b)res.texture.offset.x=(res.texture.offset.x+Math.min(delta,.1)*.025)%1;});
 
@@ -85,14 +90,14 @@ export function CircaTowers({plan:a,g,m,night,pick,moving}:{plan?:FinancialPlan;
  const keyed=(n:number)=>pick.of(Array<string>(n).fill(KEY));
  return <group name="circa-towers">
   <Instanced items={parts.terrace} geometry={g.box} material={m.terrace}/>
-  <Instanced items={parts.solid} geometry={g.box} material={m.plain} pick={keyed(parts.solid.length)}/>
+  <Instanced items={parts.solid} geometry={g.box} material={ghost??m.plain} pick={keyed(parts.solid.length)}/>
   <Instanced items={parts.marks} geometry={g.box} material={m.plain} shadow={false}/>
   <Instanced items={parts.lamps} geometry={g.bead} material={night?m.lamp:m.plain} shadow={false}/>
-  <Instanced items={parts.storefront} geometry={g.box} material={res.storefront} pick={keyed(parts.storefront.length)}/>
-  <Instanced items={parts.towerGlass} geometry={res.ellipse} material={res.glass} pick={keyed(parts.towerGlass.length)}/>
-  <Instanced items={parts.slabs} geometry={res.ellipse} material={res.floors} pick={keyed(parts.slabs.length)}/>
-  <Instanced items={parts.balconies} geometry={res.half} material={res.floors} pick={keyed(parts.balconies.length)}/>
-  <Instanced items={parts.rounds} geometry={res.ellipse} material={m.plain}/>
+  <Instanced items={parts.storefront} geometry={g.box} material={ghost??res.storefront} pick={keyed(parts.storefront.length)}/>
+  <Instanced items={parts.towerGlass} geometry={res.ellipse} material={ghost??res.glass} pick={keyed(parts.towerGlass.length)}/>
+  <Instanced items={parts.slabs} geometry={res.ellipse} material={ghost??res.floors} pick={keyed(parts.slabs.length)}/>
+  <Instanced items={parts.balconies} geometry={res.half} material={ghost??res.floors} pick={keyed(parts.balconies.length)}/>
+  <Instanced items={parts.rounds} geometry={res.ellipse} material={ghost??m.plain}/>
   <Instanced items={parts.roundWater} geometry={res.ellipse} material={res.water} shadow={false}/>
   <Instanced items={parts.lapWater} geometry={g.box} material={res.water} shadow={false}/>
   <Instanced items={parts.leaves} geometry={g.ball} material={m.plain}/>
@@ -101,6 +106,7 @@ export function CircaTowers({plan:a,g,m,night,pick,moving}:{plan?:FinancialPlan;
   <Instanced items={parts.lobbyGlow} geometry={g.box} material={res.lobby} shadow={false} pick={keyed(parts.lobbyGlow.length)}/>
   <Instanced items={parts.entryGlass} geometry={g.box} material={res.entry} shadow={false} pick={keyed(parts.entryGlass.length)}/>
   <Instanced items={parts.entryDrums} geometry={res.ellipse} material={res.entry} shadow={false} pick={keyed(parts.entryDrums.length)}/>
+  <mesh geometry={res.screen} material={res.ledBack} position={parts.origin} scale={[CITY_SCALE.financial.footprint,1,CITY_SCALE.financial.footprint]} raycast={()=>null}/>
   <mesh geometry={res.screen} material={res.led} position={parts.origin} scale={[CITY_SCALE.financial.footprint,1,CITY_SCALE.financial.footprint]} onPointerOver={e=>{e.stopPropagation();picked.over(KEY,e)}} onPointerOut={picked.out} onClick={e=>{e.stopPropagation();picked.click(KEY,e)}}/>
  </group>;
 }

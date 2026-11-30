@@ -28,7 +28,8 @@ import { useRuntimes } from "./office/activity";
 import { effectiveLastRun, overallHealth, repoData, repoHealth, verifiedState } from "../lib/derive";
 import { LENS_INFO, LENS_TYPES, lensLinks, lensNeeds3d, MAP_LENSES, type MapLens } from "../lib/lenses";
 import { load, save } from "../lib/storage";
-import { loadInside, saveInside } from "./map3d/inside";
+import { FLY_TO_BUSIEST, loadInside, saveInside } from "./map3d/inside";
+import { buildingDisplayName } from "../modules/names";
 import { relative } from "../lib/time";
 import { useReducedMotion } from "../lib/motion";
 import { PHONE_QUERY, useMedia } from "../lib/media";
@@ -68,6 +69,12 @@ const cityModule = import("./map3d/Map3D");
 const Map3D = lazy(() => cityModule);
 // The virtual office loads only when a building is entered.
 import { AGENCY_OFFICE_ID } from "./office/agencyInteriorPlan";
+import { BOH_OFFICE_ID } from "./office/businessHqInteriorPlan";
+import { projectDisplayName } from "./map3d/businessHqPlan";
+import { STATION_OFFICE_ID } from "./office/stationInteriorPlan";
+import { ISC_OFFICE_ID } from "./map3d/innovationCenterPlan";
+import { AIENG_KEY, AIENG_NAME, campusOf } from "./map3d/aiEngineeringPlan";
+import { WORKSPACE } from "../modules/workspace";
 import { STADIUM_OFFICE_ID } from "./map3d/stadiumPlan";
 import { YACHT_OFFICE_ID } from "./map3d/yachtPlan";
 import { GOLD_JET_OFFICE_ID } from "./map3d/goldJetIds";
@@ -77,6 +84,10 @@ import "../styles/library.css";
 const OutputLibrary = lazy(() => import("./library/OutputLibrary").then((m) => ({ default: m.OutputLibrary })));
 const SkylineInterior = lazy(() => import("./office/SkylineInterior"));
 const AgencyInterior = lazy(() => import("./office/AgencyInterior"));
+const BusinessHqInterior = lazy(() => import("./office/BusinessHqInterior"));
+const StationInterior = lazy(() => import("./office/StationInterior"));
+const AiEngineeringInterior = lazy(() => import("./office/AiEngineeringInterior"));
+const InnovationInterior = lazy(() => import("./office/InnovationInterior"));
 const OfficeLayer = lazy(() => import("./office/OfficeLayer"));
 const MallInterior = lazy(() => import("./office/MallInterior"));
 const GalleriaInterior = lazy(() => import("./office/GalleriaInterior"));
@@ -487,7 +498,8 @@ export function MapView({active=true}:{active?:boolean}) {
       setInside(false);
       return;
     }
-    const busy = selection?.kind === "project" ? undefined : busiestOffice(mapBuildings(), agentPositions);
+    // Nov 28: the camera stays put unless FLY_TO_BUSIEST (inside.ts) is on; everything opens round the current view.
+    const busy = !FLY_TO_BUSIEST || selection?.kind === "project" ? undefined : busiestOffice(mapBuildings(), agentPositions);
     if (busy) {
       pickFloor(busy.building.id, busy.floor);
       select({ kind: "project", id: busy.building.projectId });
@@ -537,7 +549,7 @@ export function MapView({active=true}:{active?:boolean}) {
   const map3d = useRef<Map3DApi>(null);
   const [controlsHelp, setControlsHelp] = useState(false);
   const phone = useMedia(PHONE_QUERY);
-  // The Output Library drawer (views/library/OutputLibrary.tsx), opened here or from the Knowledge & Research Center.
+  // The Output Library drawer (views/library/OutputLibrary.tsx), opened here or from the Atlas Library.
   const libraryOpen = useLibraryOpen();
   useEffect(() => {
     if (!active && libraryOpen) closeLibrary();
@@ -854,7 +866,11 @@ export function MapView({active=true}:{active?:boolean}) {
   // Level of detail: windows, trees and footpaths only once there is room to see them.
   const detail = k >= 0.5 || layout.districts.length < 30;
   const focused = layout.districts.find((d) => d.project.id === focus) ?? layout.districts[0];
-  const barProject = catalog.projects.find(p => p.id === (selection?.kind === "project" ? selection.id : focus)) ?? focused?.project;
+  // Nov 25: AI Engineering Center operates with a catalog project (workspace.yaml `project`): its bar shows that project
+  // under the building's own name.
+  const landmarkBar = selection?.kind === "service" && `service:${selection.id}` === AIENG_KEY ? WORKSPACE.landmarks.find(l => l.id === selection.id)?.project : undefined;
+  const barProject = catalog.projects.find(p => p.id === (landmarkBar ?? (selection?.kind === "project" ? selection.id : focus))) ?? focused?.project;
+  const barTitle = landmarkBar ? AIENG_NAME : undefined;
   const isSelected = (kind: "agent" | "repo" | "project", id: string) => selection?.kind === kind && selection.id === id;
   const selectedDistrict = selKey ? where.get(selKey)?.district : undefined;
   const selProject = selection?.kind === "project" ? selection.id : selectedProject?.id;
@@ -1045,6 +1061,8 @@ export function MapView({active=true}:{active?:boolean}) {
       const project = catalog.projects.find(p => p.id === key.slice(8));
       return project ? { title: project.name, sub: `Project · ${projectRepositories(project, catalog.agents).length} linked repositories` } : null;
     }
+    // Nov 28 (one hover for every building): landmarks, tool buildings and the Centers get their own name, not repository text.
+    if (!key.startsWith("repo:")) { const title = buildingDisplayName(key, ""); return title ? { title, sub: "Building · click to open" } : null; }
     const name = key.slice(5);
     const snap = repoData(repos[name]);
     if (!catalog.projects.some((p) => p.repository === name)) return { title: name, sub: snap?.pushedAt ? `Not in the catalog yet · pushed ${relative(snap.pushedAt)}` : "Not in the catalog yet" };
@@ -1076,7 +1094,7 @@ export function MapView({active=true}:{active?:boolean}) {
     <div className={`map-wrap ${!office.projectId&&(selection || pickedLink) ? "inspecting" : ""}`}>
       {active && office.projectId && (
         <Suspense fallback={null}>
-          {office.projectId === "atlas-marketplace" ? <MallInterior light={light} /> : office.projectId === "atlas-galleria" ? <GalleriaInterior light={light} /> : office.projectId === AGENCY_OFFICE_ID ? <AgencyInterior light={light} key={office.projectId} /> : office.projectId === STADIUM_OFFICE_ID ? <StadiumInterior light={light} key={office.projectId} /> : office.projectId === YACHT_OFFICE_ID ? <YachtInterior light={light} key={office.projectId} /> : office.projectId === GOLD_JET_OFFICE_ID ? <GoldJetInterior light={light} key={office.projectId} /> : office.projectId.startsWith("skyline-business:") ? <SkylineInterior maxFloor={interiorFloors(office.projectId)} light={light} key={office.projectId} building={office.projectId.slice(17)} /> : <OfficeLayer light={light} />}
+          {office.projectId === "atlas-marketplace" ? <MallInterior light={light} /> : office.projectId === "atlas-galleria" || office.projectId === "ai-ops-atlas" ? <GalleriaInterior light={light} /> : office.projectId === AGENCY_OFFICE_ID ? <AgencyInterior light={light} key={office.projectId} /> : office.projectId === BOH_OFFICE_ID ? <BusinessHqInterior light={light} key={office.projectId} /> : office.projectId === STATION_OFFICE_ID ? <StationInterior light={light} key={office.projectId} /> : office.projectId === ISC_OFFICE_ID ? <InnovationInterior light={light} key={office.projectId} /> : campusOf(office.projectId) ? <AiEngineeringInterior light={light} officeId={office.projectId} key={office.projectId} /> : office.projectId === STADIUM_OFFICE_ID ? <StadiumInterior light={light} key={office.projectId} /> : office.projectId === YACHT_OFFICE_ID ? <YachtInterior light={light} key={office.projectId} /> : office.projectId === GOLD_JET_OFFICE_ID ? <GoldJetInterior light={light} key={office.projectId} /> : office.projectId.startsWith("skyline-business:") ? <SkylineInterior maxFloor={interiorFloors(office.projectId)} light={light} key={office.projectId} building={office.projectId.slice(17)} /> : <OfficeLayer light={light} />}
         </Suspense>
       )}
       <div className="map-col">
@@ -1504,7 +1522,7 @@ export function MapView({active=true}:{active?:boolean}) {
           </ul>
         )}
 
-        {!office.projectId && barProject && selection && <ProjectBar d={{project:barProject,crew:catalog.agents.filter(a=>a.projectId===barProject.id),lots:[]}} onOpenList={() => setView("agents")} />}
+        {!office.projectId && barProject && selection && <ProjectBar d={{project:barProject,crew:catalog.agents.filter(a=>a.projectId===barProject.id),lots:[]}} title={barTitle} onOpenList={() => setView("agents")} />}
       </div>
 
       {!office.projectId && (pickedLink ? <ConnectionPanel c={pickedLink} onClose={() => setLinkSel(null)} /> : selection && <DetailPanel docked />)}
@@ -1769,7 +1787,7 @@ function NeighborhoodLabel({ n, scale }: { n: Neighborhood; scale: number }) {
   );
 }
 
-function ProjectBar({ d, onOpenList }: { d: Pick<District,"project"|"crew"|"lots">; onOpenList: () => void }) {
+function ProjectBar({ d, title, onOpenList }: { d: Pick<District,"project"|"crew"|"lots">; title?: string; onOpenList: () => void }) {
   const { repos, select, setFilters, clearFilters } = useAtlas();
   const agents: Agent[] = [...d.crew, ...d.lots.map((l) => l.agent)];
   const snap = repoData(repos[d.project.repository]);
@@ -1784,7 +1802,7 @@ function ProjectBar({ d, onOpenList }: { d: Pick<District,"project"|"crew"|"lots
           <div className="eyebrow">
             {d.project.repository} · {residentsLabel(d.crew.filter(isAiAgent).length, d.crew.filter(a => !isAiAgent(a)).length + d.lots.length)}
           </div>
-          <h3>{d.project.name}</h3>
+          <h3>{title ?? projectDisplayName(d.project)}</h3>
         </div>
         <span className="grow" />
         <StatusPill status={d.project.status} />
