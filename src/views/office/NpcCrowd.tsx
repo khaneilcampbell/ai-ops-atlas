@@ -154,6 +154,8 @@ function SeatedGroup({base,seats,floor,floorY,animate,onHover,onPick}:{base:numb
    mesh.setMorphAt(i,dummy);
   });
   mesh.instanceMatrix.needsUpdate=true;if(mesh.morphTexture)mesh.morphTexture.needsUpdate=true;
+  // For the visual checks (as __ccInteraction): where this group's first figure is drawn.
+  const w=window as unknown as {__ccFigures?:Record<string,object>};(w.__ccFigures??={})[mesh.name+'@'+floor]={count:mesh.count,first:[o.position.x,o.position.y,o.position.z].map(v=>+v.toFixed(2)),scale:+o.scale.x.toFixed(3)};
  };
  useLayoutEffect(()=>{
   const mesh=ref.current;if(!mesh)return;
