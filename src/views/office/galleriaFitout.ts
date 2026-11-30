@@ -31,7 +31,7 @@ export const seg=(a:Pt,b:Pt,y:number,h:number,t:number,c:string):B=>({p:[(a[0]+b
  * cabinets, and parked cars between the basement columns.
  */
 /** Walnut and bronze for the walls of rooms drawn from their realistic layout (realism/roomLayouts.ts), as inside them. */
-export const REAL_ROOM_WALL='#5b3e2b',REAL_ROOM_COLUMN='#2f3231',REAL_ROOM_FRONT='#8a6a44',REAL_ROOM_FLOOR='#2b2c2d';
+export const REAL_ROOM_WALL='#5b3e2b',REAL_ROOM_COLUMN='#2f3231',REAL_ROOM_FRONT='#8a6a44',REAL_ROOM_FLOOR='#4a4f53';
 export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly string[]=[]):B[]{
  const real=realRooms.includes(u.id);
  const poly=u.poly.map(toIn),out:B[]=[];
@@ -75,7 +75,7 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly s
 /** Basement finishes with Command Center realism: sealed concrete, as the reference's car parks. */
 /** The atrium balustrade's walnut handrail and bronze shoe with realism, as the Strategy Center's walnut and bronze. */
 export const ATRIUM_HANDRAIL='#6b4a32',ATRIUM_SHOE='#8a6a44';
-export const BASEMENT_CONCRETE='#7b7d7a',BASEMENT_BAY='#6f726f',BASEMENT_SIGN='#1f3a2e',BASEMENT_LIGHT='#fff4dc',BASEMENT_STOP='#d9b44a',BASEMENT_EXIT='#3fae6a';
+export const BASEMENT_CONCRETE='#7b7d7a',BASEMENT_COLUMN='#a3a39c',BASEMENT_BAY='#6f726f',BASEMENT_SIGN='#1f3a2e',BASEMENT_LIGHT='#fff4dc',BASEMENT_STOP='#d9b44a',BASEMENT_EXIT='#3fae6a';
 /**
  * Command Center realism's basement (Nov 30): forest-green wayfinding bands with a brass edge on every column of the
  * 10 m grid, yellow wheel stops at the bay ends, linear lights over the drive aisles and green exit signs at the lift

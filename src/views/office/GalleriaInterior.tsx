@@ -22,7 +22,7 @@ import {preloadMissionAssets,preloadStrategyAssets} from '../../realism/assets';
 import {MISSION_NAME,MISSION_OFFICE_ID,MISSION_UNIT_ID} from '../../realism/missionControlPlan';
 import '../../styles/skyline.css';
 import '../../styles/strategy-center.css';
-import {ATRIUM_HANDRAIL,ATRIUM_SHOE,BASE,BASEMENT_BAY,BASEMENT_CONCRETE,COLUMN_IN,FINISH,basementDetail,GALLERIA_IN,centroid,fitout,galleriaRuns,lobbyDoor,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
+import {BASEMENT_COLUMN,ATRIUM_HANDRAIL,ATRIUM_SHOE,BASE,BASEMENT_BAY,BASEMENT_CONCRETE,COLUMN_IN,FINISH,basementDetail,GALLERIA_IN,centroid,fitout,galleriaRuns,lobbyDoor,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
 export {GALLERIA_IN,fitout,galleriaRuns,toIn};
 export type {GalleriaRun} from './galleriaFitout';
 const ALL=99;
@@ -72,6 +72,8 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc,realRooms=NO_
  const boxes=useMemo(()=>{
   const out:B[]=[];
   for(const u of units)out.push(...fitout(u,y,cutaway&&centroid(u.poly.map(toIn))[1]>2,realRooms));
+  // Board-marked concrete columns in the realistic basement, not the stone of the floors above.
+  if(basementReal)for(const b of out)if(b.c===A.stone)b.c=BASEMENT_COLUMN;
   // The lobby's front door and walkway in (GALLERIA_DOOR).
   if(floor===1)out.push(...lobbyDoor(y));
   if(basementReal)out.push(...basementDetail(y));
