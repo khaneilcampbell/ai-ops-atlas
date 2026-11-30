@@ -1,9 +1,15 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import KIT from "../../assets/atlas-kit/plan.json";
+import { KIT_ASSETS } from "./assets";
+import { STRATEGY_PLAN as SP } from "./strategyCenterPlan";
+import { GLASS_PANE_M } from "../views/map3d/galleriaPlan";
 import { describe, expect, it } from "vitest";
 import { insidePoly, GALLERIA_UNITS } from "../views/map3d/galleriaPlan";
 import { ATRIUM_HANDRAIL, ATRIUM_SHOE, BASE, BASEMENT_EXIT, BASEMENT_SIGN, BASEMENT_STOP, basementDetail, fitout, REAL_ROOM_FRONT, REAL_ROOM_WALL, toIn } from "../views/office/galleriaFitout";
 import { ccDesks } from "../views/office/commandCenterInteriorPlan";
 import { roomToInterior } from "../views/office/CutawayRooms";
-import { REAL_ROOM_UNITS, buildingLayouts, meetingLayout, missionLayout, quietLayout, reviewLayout, planToRoom, roomToPlan, strategyLayout, workstationsLayout } from "./roomLayouts";
+import { REAL_ROOM_UNITS, strategyArchitecture, buildingLayouts, meetingLayout, missionLayout, quietLayout, reviewLayout, planToRoom, roomToPlan, strategyLayout, workstationsLayout } from "./roomLayouts";
 import { strategySeats } from "./strategyCenterPlan";
 import { toRoom, workstations } from "./missionControlPlan";
 
@@ -38,7 +44,9 @@ describe("One layout per room, drawn by the room and by the building cutaway (No
       const poly = unit(l.unit).poly;
       // The screen frame hangs on the end wall: the Strategy Center is a 14 by 10 m rectangle in a slightly skewed unit,
       // so its end wall sits up to a metre past the unit's outline (realism.test.ts allows 1.5 m).
-      for (const q of l.pieces) if (q.name !== "screen_frame") for (const it of q.items) expect(insidePoly(poly, roomToPlan(l.centre, [it.p[0], it.p[2]])), `${l.unit} ${q.name}`).toBe(true);
+      // The wall-mounted pieces (screen frame, the kit's walls, windows and lights) stand on the room's own walls, which
+      // the skewed Strategy unit cuts across; they are only drawn inside the room, never in the cutaway.
+      for (const q of l.pieces) if (q.name !== "screen_frame" && q.dir !== "atlas-kit") for (const it of q.items) expect(insidePoly(poly, roomToPlan(l.centre, [it.p[0], it.p[2]])), `${l.unit} ${q.name}`).toBe(true);
       for (const s of l.seats) expect(insidePoly(poly, roomToPlan(l.centre, s.at)), `${l.unit} seat`).toBe(true);
     }
   });
@@ -122,5 +130,37 @@ describe("ground floor, basement and atrium (unified building)", () => {
   it("uses the walnut rooms' bronze for the atrium rail's shoe", () => {
     expect(ATRIUM_SHOE).toBe(REAL_ROOM_FRONT);
     expect(ATRIUM_HANDRAIL).not.toBe(ATRIUM_SHOE);
+  });
+});
+
+describe("Strategy Center architecture from the shared kit (pipeline pilot)", () => {
+  const arch = strategyArchitecture(), HX = SP.room.width / 2, HZ = SP.room.depth / 2;
+  const run = (name: string) => arch.find((p) => p.name === name)!.items;
+  it("fills every run exactly, stretching wall panels and lights by at most 5%", () => {
+    for (const p of arch) if (p.name !== "window_bay") for (const it of p.items) expect(Math.abs(it.s![0] - 1)).toBeLessThan(0.05);
+    // The short glass wall keeps the room's own grid: its depth split into whole bays, as the shell drew it.
+    const side = run("window_bay").filter((it) => it.yaw === Math.PI / 2);
+    for (const it of side) expect(it.s![0] * KIT.windowBay.module).toBeCloseTo(SP.room.depth / Math.round(SP.room.depth / SP.windows.mullionStep), 6);
+    // Back wall: modules either side of the door add up to the wall less the door opening.
+    const back = run("wall_panel").filter((it) => it.yaw === 0), d = SP.door;
+    const total = back.reduce((n, it) => n + it.s![0] * KIT.wallPanel.module, 0);
+    expect(total).toBeCloseTo(SP.room.width - (d.width + 0.1), 6);
+  });
+  it("puts a window mullion on the exterior's pane grid along the long glass wall", () => {
+    const front = run("window_bay").filter((it) => it.yaw === Math.PI);
+    expect(front.length).toBe(Math.round(SP.room.width / GLASS_PANE_M));
+    for (const it of front) expect(it.s![0] * KIT.windowBay.module).toBeCloseTo(GLASS_PANE_M, 6);
+    expect(Math.min(...front.map((it) => it.p[0]))).toBeCloseTo(-HX + GLASS_PANE_M, 6);
+  });
+  it("hangs the linear lights on the plan's LED lines under the slats", () => {
+    const lights = run("ceiling_light");
+    expect(new Set(lights.map((it) => it.p[2]))).toEqual(new Set(SP.ceiling.led.lines));
+    for (const it of lights) expect(it.p[1]).toBeCloseTo(SP.room.height - SP.ceiling.slatDepth, 6);
+    expect(lights.every((it) => Math.abs(it.p[0]) <= HX && Math.abs(it.p[2]) <= HZ)).toBe(true);
+  });
+  it("keeps the kit build current with its plan, script and the Strategy plan", () => {
+    const b = JSON.parse(readFileSync("assets/atlas-kit/build.json", "utf8"));
+    for (const [f, sha] of Object.entries(b.inputs)) expect(createHash("sha256").update(readFileSync(`assets/atlas-kit/${f}`, "utf8").replace(/\r\n/g, "\n")).digest("hex"), f).toBe(sha);
+    for (const name of KIT_ASSETS) { expect(existsSync(`public/models/atlas-kit/${name}.glb`)).toBe(true); expect(b.assets[name].triangles).toBeLessThan(500); }
   });
 });

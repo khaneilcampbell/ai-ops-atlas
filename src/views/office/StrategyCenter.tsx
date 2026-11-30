@@ -119,7 +119,10 @@ function Lights({ spec, night }: { spec: GraphicsSpec; night: boolean }) {
 }
 
 function Room({ spec, night, onSeat, wall, tab, onWall }: { spec: GraphicsSpec; night: boolean; seats: SeatAssignment[]; onSeat: (i: number) => void; wall: ReturnType<typeof wallModel>; tab: WallTab; onWall: () => void }) {
-  const lib = useMemo(() => buildMaterialLibrary(spec, night), [spec, night]);
+  const lib = useMemo(() => buildMaterialLibrary(spec, night, undefined, true), [spec, night]);
+  // The photographic textures arrive after the first frame; redraw once they have.
+  const { invalidate: redraw } = useThree();
+  useEffect(() => { let live = true; lib.ready.then(() => { if (live) redraw(); }); return () => { live = false; }; }, [lib, redraw]);
   useEffect(() => () => lib.dispose(), [lib]);
   useEffect(() => { (window as unknown as { __strategyCenter?: object }).__strategyCenter = { textureBytes: lib.textureBytes }; }, [lib]);
   const shadow = spec.shadowMap > 0;
@@ -135,6 +138,10 @@ function Room({ spec, night, onSeat, wall, tab, onWall }: { spec: GraphicsSpec; 
       <RealismAsset name={spec.lod === 0 ? "exec_chair" : "exec_chair_lod1"} items={piece("exec_chair")} lib={lib} cast={shadow} receive={shadow} onPick={onSeat} />
       <RealismAsset name="screen_frame" items={piece("screen_frame")} lib={lib} cast={false} receive={shadow} />
       <RealismAsset name="planter_tree" items={piece("planter_tree")} lib={lib} cast={shadow} receive={false} />
+      {/* The room's walls, glazing and linear lights, from the shared architectural kit (assets/atlas-kit). */}
+      <RealismAsset name="wall_panel" dir="atlas-kit" items={piece("wall_panel")} lib={lib} cast={false} receive={shadow} />
+      <RealismAsset name="window_bay" dir="atlas-kit" items={piece("window_bay")} lib={lib} cast={false} receive={shadow} />
+      <RealismAsset name="ceiling_light" dir="atlas-kit" items={piece("ceiling_light")} lib={lib} cast={false} receive={false} />
       {spec.floorReflection && <ReflectiveFloor lib={lib} />}
       {spec.contactShadows && <ContactShadows frames={1} position={[0, 0.016, 0]} scale={[P.room.width, P.room.depth]} resolution={512} blur={2.6} opacity={0.55} far={1.2} color="#000000" />}
       <Wall spec={spec} tab={tab} data={wall} onClick={onWall} />

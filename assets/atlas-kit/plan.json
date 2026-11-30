@@ -1,0 +1,6 @@
+{
+ "_comment": "Atlas architectural kit: reusable components on the Strategy Center's standard (assets/strategy-center/plan.json gives heights, slat and window sizes). Rooms place them by module and stretch a run by at most a few percent so it fills a wall exactly.",
+ "wallPanel": {"module": 0.3, "_module": "2 slats at the Strategy Center pitch (slat + gap, every other bay): small enough that even the short runs beside the door and the screen stretch under 3%"},
+ "windowBay": {"module": 2.8, "_module": "GLASS_PANE_M in galleriaPlan.ts, the exterior curtain wall's pane width"},
+ "ceilingLight": {"module": 1.2, "channel": 0.07, "channelDepth": 0.014}
+}

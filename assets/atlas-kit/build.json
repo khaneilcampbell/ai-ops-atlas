@@ -1,0 +1,38 @@
+{
+ "assets": {
+  "ceiling_light": {
+   "bytes": 3972,
+   "bytesRaw": 4464,
+   "materials": [
+    "charcoal",
+    "led"
+   ],
+   "triangles": 24
+  },
+  "wall_panel": {
+   "bytes": 7196,
+   "bytesRaw": 9660,
+   "materials": [
+    "acoustic",
+    "charcoal",
+    "walnut"
+   ],
+   "triangles": 72
+  },
+  "window_bay": {
+   "bytes": 3648,
+   "bytesRaw": 5032,
+   "materials": [
+    "graphite"
+   ],
+   "triangles": 48
+  }
+ },
+ "inputs": {
+  "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
+  "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
+  "../strategy-center/plan.json": "e431fded30fa079a18493447f9ef9b3af4d54b9f6c2db95498510f4b97e4b863",
+  "build_atlas_kit.py": "4004fe0490c604e1e1f6b02e535b10fa9b7b1ff11c50c6f12ead5252074a8d6c",
+  "plan.json": "e3a2cb64204dd34cb49cdec503d98d990add5afd52cbd1a1d0f822d6ec1fdde4"
+ }
+}

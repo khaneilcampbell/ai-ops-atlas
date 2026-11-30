@@ -4,6 +4,7 @@ import { STRATEGY_PLAN as SP, strategySeats, strategyUnit } from "./strategyCent
 import { ATRIUM_X, MISSION_CENTRE, MISSION_PLAN as MP, deskLocal, insideRoom, missionUnit, opsWall, workstations } from "./missionControlPlan";
 import { GALLERIA_UNITS, insidePoly } from "../views/map3d/galleriaPlan";
 import FURN from "../../assets/cc-furniture/plan.json";
+import KIT from "../../assets/atlas-kit/plan.json";
 
 /**
  * One furniture layout per realistic room (Khaneil, 2026-11-30: "When you select Floor 2, you should see the actual
@@ -13,8 +14,8 @@ import FURN from "../../assets/cc-furniture/plan.json";
  * these lists, so a chair or desk stands in the same place in every view. Points are room metres: origin at the
  * unit's vertex average, +x toward the atrium (the plan's x turned round, as on the map), +z the plan's y.
  */
-export type RoomDir = "strategy-center" | "mission-control" | "cc-furniture";
-export interface Piece { name: string; dir: RoomDir; items: { p: [number, number, number]; yaw?: number }[]; detail: "near" | "all" }
+export type RoomDir = "strategy-center" | "mission-control" | "cc-furniture" | "atlas-kit";
+export interface Piece { name: string; dir: RoomDir; items: { p: [number, number, number]; yaw?: number; s?: [number, number, number] }[]; detail: "near" | "all" }
 export interface RoomLayout { unit: string; centre: Pt; pieces: Piece[]; seats: { at: Pt; yaw: number }[] }
 
 const vertexAverage = (poly: readonly (readonly [number, number])[]): Pt => [poly.reduce((a, p) => a + p[0], 0) / poly.length, poly.reduce((a, p) => a + p[1], 0) / poly.length];
@@ -43,8 +44,40 @@ export function strategyLayout(decor: "all" | "some" = "all"): RoomLayout {
       { name: "exec_chair", dir: "strategy-center", detail: "all", items: seats.map((s) => ({ p: [s.at[0], 0, s.at[1]], yaw: s.yaw })) },
       { name: "screen_frame", dir: "strategy-center", detail: "all", items: [{ p: [-HX + 0.12, 0, 0], yaw: Math.PI / 2 }] },
       { name: "planter_tree", dir: "strategy-center", detail: "all", items: trees.map(([x, z]) => ({ p: [x, 0, z] })) },
+      ...strategyArchitecture(),
     ],
   };
+}
+
+type KitItem = { p: [number, number, number]; yaw?: number; s?: [number, number, number] };
+/**
+ * Lays kit modules along a straight run from `a` to `b` (room metres): as many modules as fit to the nearest whole
+ * number, each stretched by the same small factor so the run is filled exactly. `yaw` turns a module (built along +x,
+ * facing -z) onto the run; `y` lifts it (the ceiling light hangs from the slats).
+ */
+export function kitRun(a: readonly [number, number], b: readonly [number, number], module: number, yaw: number, y = 0): KitItem[] {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / module)), w = len / n;
+  const ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
+  return Array.from({ length: n }, (_, i) => ({ p: [a[0] + ux * w * i, y, a[1] + uz * w * i] as [number, number, number], yaw, s: [w / module, 1, 1] as [number, number, number] }));
+}
+/**
+ * The Strategy Center's architecture from the shared kit (assets/atlas-kit), where the shell used to build it in
+ * place: fluted wall panels along the walnut walls (round the door and the presentation wall), window bays along the
+ * two glass walls on the exterior's pane grid, and the linear LED lines. Same positions as before, so the room's
+ * layout is unchanged; any room on the standard can now be panelled, glazed and lit with the same three models.
+ */
+export function strategyArchitecture(): Piece[] {
+  const HX = SP.room.width / 2, HZ = SP.room.depth / 2, d = SP.door, W2 = SP.screen.width / 2 + SP.screen.niche.margin;
+  const P = KIT.wallPanel.module, B = KIT.windowBay.module, L = KIT.ceilingLight.module, doorL = d.x - d.width / 2 - 0.05, doorR = d.x + d.width / 2 + 0.05;
+  const sd = SP.ceiling.slatDepth, ledLen = SP.room.width - 0.9;
+  return [
+    { name: "wall_panel", dir: "atlas-kit", detail: "near", items: [
+      ...kitRun([-HX, HZ], [doorL, HZ], P, 0), ...kitRun([doorR, HZ], [HX, HZ], P, 0),
+      ...kitRun([-HX, -HZ], [-HX, -W2], P, -Math.PI / 2), ...kitRun([-HX, W2], [-HX, HZ], P, -Math.PI / 2),
+    ] },
+    { name: "window_bay", dir: "atlas-kit", detail: "near", items: [...kitRun([HX, -HZ + 0.03], [-HX, -HZ + 0.03], B, Math.PI), ...kitRun([HX - 0.03, HZ], [HX - 0.03, -HZ], B, Math.PI / 2)] },
+    { name: "ceiling_light", dir: "atlas-kit", detail: "near", items: SP.ceiling.led.lines.flatMap((z) => kitRun([-ledLen / 2, z], [ledLen / 2, z], L, 0, SP.room.height - sd)) },
+  ];
 }
 
 /** Atlas Mission Control: a workstation and chair per desk (pulled out where nobody works), the operations wall's frame, planters. */
