@@ -127,3 +127,22 @@
 .icore-know-trust.t-verified, .icore-know-trust.t-approved { color: var(--gold); }
 .icore-know-trust.t-disputed, .icore-know-trust.t-rejected { color: var(--warn); }
 .icore-know-hit a { color: var(--gold); }
+
+/* Strategy Meetings (Phase 6) */
+.icore-meet-pick { display: flex; align-items: center; gap: var(--space-4); font-size: var(--text-xs); color: var(--on-dark-2); }
+.icore-meet-pick select { flex: 1; min-width: 0; background: var(--forest-900); color: var(--on-dark); border: 1px solid var(--glass-line-strong); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); font: inherit; font-size: var(--text-sm); }
+.icore-meet-facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-5); font-size: var(--text-xs); }
+.icore-meet-facts dt { color: var(--on-dark-2); }
+.icore-meet-facts dd { margin: 0; color: var(--on-dark); overflow-wrap: anywhere; }
+.icore-meet-facts ol { margin: 0; padding-left: var(--space-7); }
+.icore-meet-sub { margin: var(--space-3) 0 0; font-size: var(--text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+.icore-room-seats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
+.icore-room-seats li { border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-xs); color: var(--on-dark-2); }
+.icore-room-seats b { color: var(--on-dark); font-size: var(--text-sm); }
+.icore-room-seats li.s-working { border-color: var(--gold); }
+.icore-room-seats li.s-needs-attention { border-color: var(--warn); }
+.icore-room-status { font-weight: 600; color: var(--on-dark); }
+.icore-room-wall { border-top: 1px solid var(--glass-line); padding-top: var(--space-3); font-size: var(--text-xs); color: var(--on-dark); }
+.icore-room-wall ul { margin: var(--space-2) 0 0; padding-left: var(--space-7); display: flex; flex-direction: column; gap: var(--space-2); }
+.icore-room-wall i { color: var(--gold); font-style: normal; }
+@media (max-width: 520px) { .icore-meet-facts { grid-template-columns: 1fr; } .icore-meet-facts dt { margin-top: var(--space-2); } }

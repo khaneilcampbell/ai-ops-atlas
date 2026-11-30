@@ -1,0 +1,1 @@
+- 2026-11-30 · The Intelligence Core can set up and call eight kinds of strategy meeting as dry-run missions, shows who takes part, the limits and who decides, and the Strategy Center follows each meeting's real progress (#PR)

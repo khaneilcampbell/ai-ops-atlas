@@ -6,6 +6,7 @@ import { IDENTITY_STATUS_LABEL } from "../../registry/agentStatus";
 import { DispatchConsole } from "./DispatchConsole";
 import { ExecutiveConsole } from "./ExecutiveConsole";
 import { KnowledgeConsole } from "./KnowledgeConsole";
+import { MeetingsConsole } from "./MeetingsConsole";
 import { closeCore, useCoreEvents, useCoreSnapshot } from "../../intelligenceCore/runtime";
 import { FRESHNESS_LABEL, type Freshness, type SourceId, type SourceStatus } from "../../intelligenceCore/types";
 
@@ -101,6 +102,7 @@ export function IntelligenceCorePanel({ phone }: { phone: boolean }) {
             <ExecutiveConsole state={snap.state} />
             <DispatchConsole state={snap.state} />
             <KnowledgeConsole />
+            <MeetingsConsole missions={snap.missions} />
             <Section title="Active missions" source={src("missions")}>
               {snap.state.missions?.active.length ? (
                 <ul className="icore-list">

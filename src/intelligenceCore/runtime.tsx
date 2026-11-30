@@ -7,7 +7,7 @@ import { ciSummary } from "../lib/derive";
 import { syncStatus } from "../lib/syncStatus";
 import { fetchOutputs, libraryAvailability } from "../library/client";
 import { useLiveStatus } from "../live/feed";
-import { useMissions } from "../missions/client";
+import { useMissions, type MissionsState } from "../missions/client";
 import { useN8nRuns } from "../n8n/runs";
 import { fetchHealth, type HealthLoad } from "../observability/health";
 import { agentStatuses } from "../registry/agentStatus";
@@ -53,6 +53,8 @@ const panel = store(false);
 export interface CoreSnapshot {
   state: OperationalState;
   atrium: AtriumState;
+  /** The missions read itself, so meeting views use the same read instead of polling again. */
+  missions: MissionsState;
 }
 const snapshot = store<CoreSnapshot | null>(null);
 
@@ -207,7 +209,7 @@ export function CoreRuntime() {
     const l = coreLog();
     const fp = fingerprint(input, state, l.fingerprint ?? undefined);
     l.record(deriveEvents(l.fingerprint, fp, state.at), fp);
-    snapshot.set({ state, atrium: atriumState(state) });
+    snapshot.set({ state, atrium: atriumState(state), missions });
     if (missions.state === "ready") syncWithMissions(new Map(missions.value.missions.map((m) => [m.id, m.state])));
   }, [now, catalog.agents, buildingName, statuses, live.state, live.checkedAt, live.message, tasks, missions, n8n, repositories, health, proposals, alerts, usage, outputs, knowledge]);
   return null;

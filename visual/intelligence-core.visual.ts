@@ -86,4 +86,10 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await settle(page, 2);
     await know.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${w}-9-knowledge.png` });
+      // Phase 6: Strategy Meetings shows a meeting's setup and the Strategy Center's real state.
+    const meet = panel.getByRole("region", { name: "Strategy Meetings" });
+    await meet.getByRole("combobox", { name: "Meeting type" }).selectOption("engineering");
+    await settle(page, 1);
+    await meet.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${out}/${w}-10-meetings.png` });
   });

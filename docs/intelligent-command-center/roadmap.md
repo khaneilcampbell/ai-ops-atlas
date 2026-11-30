@@ -30,8 +30,8 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 2. Executive Intelligence | Built, in review | #578 (stacked on #572) | 1; Executive control plane (#508, merged); missions (#552-#560) |
 | 3. Intelligent agent dispatch | Built, in review | #581 (stacked on #578) | 1, 2; Task Center routing; capability grants |
 | 4. Organizational memory and knowledge | Built, in review | #582 (stacked on #581) | Migration 0003 (applied); Output Library |
-| 5. Smart building interactions | Not started | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
-| 6. Strategy meetings | Not started | | 2, 3, 4, 5; Strategy Center chairs |
+| 5. Smart building interactions | Waiting: realism stack #559-#570 still open | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
+| 6. Strategy meetings | Built, in review (3D room waits for Phase 5) | Draft, stacked on #582 | 2, 3, 4, 5; Strategy Center chairs |
 | 7. Scenario planning | Not started | | 2, 4; missions engine |
 | 8. Organizational learning | Not started | | 4; evaluation and improvement (`src/intelligence/`) |
 | 9. City-wide coordination | Not started | | 1-8 |
@@ -308,15 +308,68 @@ where organization memory and the Library are honestly unavailable and device kn
 - Device memory stays per device.
 - The Library search covers metadata (title, summary, agent), not file contents beyond what the Library indexes.
 
-## Phases 5-9: plans
+## Phase 6: Strategy meetings
+
+Branch `claude/project-thread-l4tr5e-phase6`, stacked on Phase 4 (Phase 5 waits for the Command Center
+realism stack, #559 to #570, which it must build on).
+
+### What was built
+
+- `src/missions/meetings.ts`: eight meeting types (executive strategy, business performance, product
+  opportunity, engineering planning, infrastructure incident, organizational performance, agent improvement,
+  town hall). Each defines its objective, agenda, participants (the lead of each agenda item's work kind),
+  facilitator (the mission coordinator), relevant-knowledge words, required outputs, budget, time limit,
+  decision authority (Khaneil) and approvals.
+- Each meeting is a **mission template** (`MEETING-001` to `MEETING-008`, the format migration 0005 accepts)
+  registered in `src/missions/templates.ts`, so it runs through the existing missions engine: plan approval,
+  per-task cost caps and leases, reviews, the emergency stop, audit history and Output Library filing.
+- Fixed collaboration shape, no free conversation:
+  1. Brief (coordinator, local, no model): context and agenda.
+  2. Findings: each participant works its own agenda item in parallel, with evidence, attributed to it.
+  3. Peer review: reviewers start only after every finding is in, and name the finding they check.
+  4. Decision-support report (coordinator, local, no model).
+  At most three working rounds; a review can send work back at most `maxRevisions` (2) times.
+- `strategyRoom(mission)`: the Strategy Center's state read only from the meeting mission: seats with
+  each agent's role and real task status, agenda progress, the findings wall (attributed), pending
+  approvals, spend against budget.
+- `src/views/core/MeetingsConsole.tsx`: a Strategy Meetings section in the Intelligence Core. Pick a meeting
+  and see its full setup; "Call this meeting (dry run)" creates the mission through the existing
+  `createMission`; the Strategy Center shows the latest meetings; after a meeting completes Khaneil can
+  create a follow-up task, which requires approval before it runs.
+- The Core snapshot now carries the missions read, so meeting views don't poll again.
+
+### Decisions
+
+- No approval gate inside a meeting: Khaneil approves the meeting plan before it runs, and every
+  recommendation is only a proposal until he creates a follow-up task (which itself needs approval).
+- Meetings reuse existing work kinds and deliverables; no new adapter or model path. A town hall is local only
+  and costs nothing.
+- Called as dry runs from the Core. Live meetings use the engine's existing live switch
+  (`ATLAS_MISSIONS_LIVE`) and Khaneil's plan approval, unchanged.
+- The 3D Strategy Center (chairs, occupancy, the presentation wall in the room) is Phase 5 work on top of
+  the realism stack. `strategyRoom()` is the state it will render, so the 2D and 3D views read the same data.
+
+### Testing (2026-11-30)
+
+Lint, typecheck: pass. `src/missions`: 53 tests pass (14 new). Every meeting plan passes the engine's own
+`checkMissionPlan` with the real catalog roster and its budget, and goes through `validateMissionRequest`
+and `planMission` like any request. Screenshots at 1512 and 390 show the setup; the local preview cannot
+read missions, so the Strategy Center there says so.
+
+### Limitations
+
+- The meeting report is the existing executive mission report; the PDF and spreadsheet formats depend on
+  the engine's report filing, unchanged here.
+- Follow-up tasks are created one per meeting with Khaneil's click; splitting a report into individual
+  recommended actions needs structured report output (Phase 8).
+
+## Phases 5 and 7-9: plans
 
 Each plan names what it reuses. Details are filled in when the phase starts.
 
 - **Phase 5, smart building.** Extend the Interaction Engine object registry to the Command Center's
   objects on top of the realism stack branches (coordinate with that thread; files `src/interaction/*`,
   `GalleriaInterior.tsx`); room responses driven by Phase 1 events.
-- **Phase 6, meetings.** Meetings as missions with a fixed round limit and budgets, run by the existing
-  orchestrator; Strategy Center chairs and wall show the mission state; deliverables to the Output Library.
 - **Phase 7, scenarios.** Deterministic cost and resource calculations from recorded usage and prices;
   scenarios stored as draft missions; conversion only through approval.
 - **Phase 8, learning.** Extend evaluation and improvement records to missions; periodic review as a
