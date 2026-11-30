@@ -247,12 +247,40 @@ Executive engine still refuses work (Khaneil: "leave them").
      in the draft now);
    - set the Pages variable `ATLAS_MISSIONS_LIVE` to `true`. Remove it to switch live missions off.
 
+## Phase 3: Missions in Mission Control (2026-11-30)
+
+Mission Control > Organizational Missions (`src/views/missions/OrganizationalMissions.tsx`) is the
+screen for all of this, on the hosted web page only (the Mac app has no route to the engine and
+says so). It reads `/api/missions/overview` every minute and after each click, and one mission's
+`/api/missions/<id>` when it is opened.
+
+- **Plan a mission:** objective, optional title, budget and mode. Live is offered only when
+  `ATLAS_MISSIONS_LIVE` is on, the orchestrator keys are set and the emergency stop is off. The
+  one-click starters (`STARTERS` in `src/missions/client.ts`) plan to Business Operations work only;
+  a test plans each one with the real planner, because wording decides the departments ("AI",
+  "build" or "marketing" pull in Engineering or Growth).
+- **Waiting for you:** the mission approval, each gate and each task approval, with Approve and
+  Reject. A decision goes through the same Task Center route (`/api/data/approvals/<id>/decision`)
+  and is then followed by `advance`, so the engine, not the browser, moves the mission.
+- **Execution graph:** steps in dependency columns, with agent (registry persona), department,
+  state, attempts, revisions, cost cap and why a step is blocked. Failed or blocked steps get Retry.
+- **Deliverables:** the latest version of each, its summary and evidence links, marked simulated,
+  checked by Atlas or not verified. **Handoffs** between departments and the **history** sit below.
+- **Buttons** follow the engine's own rules (`missionButtons`): Start after approval, Pause or
+  Resume, Accept report in review, Close as partial when blocked, Cancel.
+- A live mission that includes work with no published department step says so before it runs
+  (`LIVE_WORK`; update it with each department step Khaneil publishes).
+
+The overview now also returns `live`, `orchestrator` and `emergencyStop`, and a mission's detail
+returns `deliverables`. Screenshots: `npx playwright test -c visual/organizational-missions.config.ts`
+(the real engine on PGlite; output in `visual/out/organizational-missions/`).
+
 ## Next phases
 
 - **Phase 2**: live dispatch, the callback route with its own key, the orchestrator, and the
   Business Operations step. Still to do: one step per remaining department, each after Khaneil
   approves that lead's grants.
-- **Phase 3**: Organizational Missions in Mission Control (graph, handoffs, approvals, report).
+- **Phase 3**: done (above).
 - **Phase 4**: living city states from mission activity (live missions only, no layout changes).
 - **Phase 5**: meetings between departments; **Phase 6**: department performance from the view.
 
