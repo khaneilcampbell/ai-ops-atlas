@@ -25,8 +25,8 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 
 | Phase | Status | Pull request | Depends on |
 | --- | --- | --- | --- |
-| 0. Audit and roadmap | Done (this page) | Phase 1 PR | none |
-| 1. Intelligence Core | Built, in review | Phase 1 PR (this branch) | none |
+| 0. Audit and roadmap | Done (this page) | #572 | none |
+| 1. Intelligence Core | Built, in review | #572 | none |
 | 2. Executive Intelligence | Not started | | 1; Executive control plane (#508, merged); missions (#552-#560) |
 | 3. Intelligent agent dispatch | Not started | | 1, 2; Task Center routing; capability grants |
 | 4. Organizational memory and knowledge | Not started | | Migration 0003 (applied); Output Library |
