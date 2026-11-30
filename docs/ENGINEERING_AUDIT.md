@@ -73,11 +73,14 @@ into tests of pure logic, and are how "works in one tab, undefined in another" b
 **H2. The city's layout data lives inside the screen folder and is tangled.**
 About 50 `*Plan.ts` modules in `views/map3d/` and `views/office/` are pure data (positions, footprints,
 routes), but they sit under `views/` and are imported by `catalog/`, `components/`, `realism/`,
-`interaction/`, `inventory/` and `buildings/`. Twenty-two of them form one import cycle (the
-layout modules `roads`, `routing`, `airport`, `citySpacing`, `neighborhoodLinks`, `financialPlan`,
-`perimeterRailPlan`, `compactLand`, ... all import each other). Every new building adds to it.
-- Affected: `src/views/map3d/*Plan.ts`, `roads.ts`, `routing.ts`, `highway.ts`, `citySpacing.ts`,
-  `airport.ts`, `neighborhoodLinks.ts`, `compactLand.ts`; `src/views/office/*Plan.ts`.
+`interaction/`, `inventory/` and `buildings/`. Twenty-two files form one runtime import cycle:
+`views/mapLayout.ts`, `views/map3d/scene.ts` and 20 layout modules (`compactLand`, `neighborhoodLinks`,
+`financialPlan`, `financialArchitecture`, `perimeterRailPlan`, `circaPlan`, `marinaPlan`,
+`portfolioSitePlan`, `transitGateway`, ...). The shared helpers they all use (`roads`, `routing`,
+`citySpacing`, `airport`) are not in the cycle. Every new building plan that reads the city layout
+joins it.
+- Affected: the 22 files named in `KNOWN_LAYOUT_CYCLE` in `src/lib/importCycles.test.ts` (#575), plus
+  the other `src/views/map3d/*Plan.ts` and `src/views/office/*Plan.ts` data modules.
 - Remedy (Phase 2/4): move the pure layout modules to `src/world/layout/` with no rendering imports,
   break the cycle by splitting shared constants (`citySpacing`, road table) from plans that consume
   them, keep old paths as re-exports for one release.
