@@ -303,6 +303,8 @@ export default function GalleriaInterior({light}:{light:LightMode}){
  const engine=useInteraction();
  // The NPCs' day (phase 3): one controller per visit, a fixed seed; the NPCs leave with the building.
  const npcLife=useMemo(()=>realism?new NpcLife(engine):null,[realism,engine]);
+ // For the visual checks and debugging, as Mission Control's __missionControl: what the engine holds in this building.
+ useEffect(()=>{(window as unknown as {__ccInteraction?:object}).__ccInteraction={stats:()=>{const ag=[...engine.agents.values()];return {objects:[...engine.objects.keys()].filter(k=>k.startsWith('command-center-f')).length,rooms:[...engine.rooms.keys()].filter(k=>k.startsWith('command-center-f')),agents:ag.filter(a=>!a.agentId.startsWith('npc:')).map(a=>({id:a.agentId,room:a.roomId,state:a.state})),npcs:ag.filter(a=>a.agentId.startsWith('npc:')).map(a=>({id:a.agentId,room:a.roomId,state:a.state,x:+a.x.toFixed(1),z:+a.z.toFixed(1)}))};}};},[engine]);
  useEffect(()=>()=>{engine.dropNpcs();},[engine,npcLife]);
  useEffect(()=>{
   if(!realism)return;
