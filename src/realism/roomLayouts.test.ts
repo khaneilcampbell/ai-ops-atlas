@@ -112,7 +112,7 @@ describe("ground floor, basement and atrium (unified building)", () => {
     for (const unit of ["F1-cafe", "F1-fastfood", "F1-bakery"]) {
       const l = all.find((x) => x.unit === unit);
       expect(l, unit).toBeDefined();
-      expect(l!.pieces.every((p) => p.dir === "cc-furniture" || p.dir === "mission-control")).toBe(true);
+      expect(l!.pieces.every((p) => p.dir === "cc-furniture" || p.dir === "mission-control" || p.name === "coffee_machine")).toBe(true);
       expect(l!.pieces.reduce((n, p) => n + p.items.length, 0)).toBeGreaterThan(0);
     }
   });

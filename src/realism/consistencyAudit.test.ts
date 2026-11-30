@@ -31,8 +31,9 @@ describe("Command Center design consistency (audit, Nov 30)", () => {
             if (!crosses(a, b, e.a, e.b)) continue;
             const den = (b[0] - a[0]) * (e.b[1] - e.a[1]) - (b[1] - a[1]) * (e.b[0] - e.a[0]);
             const t = ((e.a[0] - a[0]) * (e.b[1] - e.a[1]) - (e.a[1] - a[1]) * (e.b[0] - e.a[0])) / den;
-            const hit = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], mid = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
-            if (e.kind === "front" && Math.hypot(hit[0] - mid[0], hit[1] - mid[1]) < doorHalf) continue;
+            const hit = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            // Through the door (it stands where the front is clear inside, not always in the middle).
+            if (e.door && Math.hypot(hit[0] - e.door[0], hit[1] - e.door[1]) < doorHalf) continue;
             bad.push(`${p.id} through the ${e.kind} of ${e.unit}`);
           }
         });

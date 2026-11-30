@@ -1,5 +1,19 @@
 {
  "assets": {
+  "coffee_machine": {
+   "bytes": 23040,
+   "bytesRaw": 34480,
+   "materials": [
+    "walnut",
+    "charcoal",
+    "limestone",
+    "graphite",
+    "chrome",
+    "led",
+    "plaster"
+   ],
+   "triangles": 340
+  },
   "sedan": {
    "bytes": 22700,
    "bytesRaw": 38384,
@@ -57,7 +71,7 @@
  "inputs": {
   "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
   "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
-  "build_cc_service.py": "8b499cd0c7967b016ee367d53940927d4cdfc1222577273e1091ecaf86409db1",
-  "plan.json": "b56785b8618882f047d54fff97a50a8509e76c5ed23c42c19dc5a96a1e6d31d6"
+  "build_cc_service.py": "a27c058d39c6f1c25950a6300f52654a8d3776c7ef1d900cbe8bc3c00c81e715",
+  "plan.json": "2eb27b2771c9d1d74afefa21a7b703423373821b06c09109e1abc3bd67cbac6e"
  }
 }

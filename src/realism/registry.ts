@@ -75,6 +75,7 @@ export const ASSET_REGISTRY: Record<string, AssetEntry> = {
   vanity: { dir: "cc-service", category: "furniture", what: "Limestone vanity on a walnut cabinet, two basins, mirror with an LED line", cutaway: true, dims: "assets/cc-service/plan.json" },
   storage_shelf: { dir: "cc-service", category: "furniture", what: "Walnut storage shelving with archive boxes", cutaway: true, dims: "assets/cc-service/plan.json" },
   server_rack: { dir: "cc-service", category: "technology", what: "Graphite server rack with status LEDs", cutaway: true, dims: "assets/cc-service/plan.json" },
+  coffee_machine: { dir: "cc-service", category: "technology", what: "Coffee point: walnut cabinet, limestone top, graphite espresso machine (an interactive object)", cutaway: true, dims: "assets/cc-service/plan.json", anchors: "commandCenterObjects.ts (Interaction Engine)" },
   sedan: { dir: "cc-service", category: "furniture", what: "Simple low-poly sedan for the car park", cutaway: true, dims: "assets/cc-service/plan.json" },
   area_rug: { dir: "atlas-kit", category: "furniture", what: "Low-pile rug with a forest felt border, under seating groups", cutaway: true, dims: "assets/atlas-kit/plan.json" },
 };

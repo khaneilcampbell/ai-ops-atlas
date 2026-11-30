@@ -10,6 +10,7 @@ import {
   cancelMission,
   closePartial,
   createMission,
+  missionDeliverables,
   missionHandoffs,
   missionView,
   pauseMission,
@@ -179,6 +180,15 @@ describe("ATLAS-001 dry run", () => {
       ]),
     );
     expect(deliverables.every((d) => d.dry_run && !d.verified)).toBe(true);
+    // The Missions panel reads the latest version of each, with its summary and evidence.
+    const shown = await missionDeliverables(db, m.id);
+    expect(shown.map((d) => d.key).sort()).toEqual(
+      [...new Set(deliverables.map((d) => d.deliverable_key))].sort(),
+    );
+    const report = shown.find((d) => d.key === "executive-report")!;
+    expect(report.summary).toMatch(/DRY RUN/);
+    expect(report.dryRun && !report.verified).toBe(true);
+    expect(report.evidence[0]).toEqual({ kind: "task", ref: `mission:${m.id}` });
     const handoffs = await missionHandoffs(db, m.id);
     expect(
       handoffs.some(
@@ -524,18 +534,24 @@ describe("owner routes", () => {
       "overview",
       seams(),
     );
-    expect(
-      ((await list.json()) as { missions: unknown[] }).missions,
-    ).toHaveLength(1);
+    const listed = (await list.json()) as {
+      missions: unknown[];
+      live: boolean;
+      orchestrator: boolean;
+      emergencyStop: string | null;
+    };
+    expect(listed.missions).toHaveLength(1);
+    // The panel needs the switches: off by default, and the stop's reason when it is on.
+    expect(listed).toMatchObject({ live: false, orchestrator: false, emergencyStop: null });
     const one = await forOwner(
       new Request(`https://atlas.test/api/missions/${mission.id}`),
       {},
       mission.id,
       seams(),
     );
-    expect(
-      ((await one.json()) as { events: unknown[] }).events.length,
-    ).toBeGreaterThan(0);
+    const detail = (await one.json()) as { events: unknown[]; deliverables: unknown[] };
+    expect(detail.events.length).toBeGreaterThan(0);
+    expect(detail.deliverables).toEqual([]);
     expect(
       (await forOwner(post({}), {}, `${mission.id}/start`, seams())).status,
     ).toBe(409);

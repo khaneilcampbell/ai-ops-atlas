@@ -318,3 +318,37 @@ export interface HandoffView {
   deliverableIds: string[];
   at: string;
 }
+
+/** The latest version of one deliverable, as Atlas stored and checked it. */
+export interface DeliverableView {
+  key: string;
+  version: number;
+  title: string;
+  taskId: string | null;
+  summary: string | null;
+  /** What the report points at: web sources, n8n executions, tasks. Links only, never secrets. */
+  evidence: { kind: string; ref: string; title?: string }[];
+  verified: boolean;
+  dryRun: boolean;
+  createdBy: string;
+  at: string;
+}
+
+/** GET /api/missions/overview: the latest missions plus the switches that decide what can run. */
+export interface MissionsOverview {
+  missions: MissionView[];
+  /** ATLAS_MISSIONS_LIVE is "true" on the site. */
+  live: boolean;
+  /** The orchestrator's n8n keys are set on the site. */
+  orchestrator: boolean;
+  /** The emergency stop's reason while it is on (or can't be read), otherwise null. */
+  emergencyStop: string | null;
+}
+
+/** GET /api/missions/<id>: one mission with its history, handoffs and deliverables. */
+export interface MissionDetail {
+  mission: MissionView;
+  events: MissionEventView[];
+  handoffs: HandoffView[];
+  deliverables: DeliverableView[];
+}

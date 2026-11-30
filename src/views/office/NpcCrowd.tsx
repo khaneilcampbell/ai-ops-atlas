@@ -7,6 +7,9 @@ import {createWalkers,type WalkState} from './npcWalk';
 import {assetUrl,primitivesOf,PEOPLE_ASSETS} from '../../realism/assets';
 import {GALLERIA_IN} from './galleriaFitout';
 import PEOPLE from '../../../assets/cc-people/plan.json';
+import {useInteraction} from '../../interaction/store';
+import {CC_ROOM_PREFIX,ccRoomId} from '../../interaction/commandCenterObjects';
+import {RUG_Y} from '../../realism/roomLayouts';
 
 /**
  * The Command Center's roaming people as realistic NPCs (Khaneil, 2026-11-30: "label all people roaming inside Atlas
@@ -92,40 +95,72 @@ export default function NpcCrowd({people,floor,animate}:{people:CrowdPerson[];fl
 }
 
 /** A named agent at its desk: where it sits (interior units), which way the desk faces, its colour and its tag. */
-export interface SeatedFigure {id:string;x:number;y:number;z:number;yaw:number;color:string;name:string;detail:string}
+export interface SeatedFigure {id:string;x:number;y:number;z:number;yaw:number;color:string;name:string;detail:string|(()=>string);
+ /** Drawn only where the engine has it (the NPCs, phase 3); otherwise it sits at its desk (the agents). */
+ engineOnly?:boolean}
+/** Where a seated figure's floor is (interior y of its base, before the room-floor lift). */
+export interface SeatedFloor {floor:number;base:number}
 
 /**
  * The Command Center's desk agents as the same realistic people, seated (the models' "sit" pose) on their chairs'
  * anchors, in their own colours, at true scale so they sit on the chairs. Each keeps its own name: hover shows it, a
  * click opens it as before. One instanced draw per base person in use, where every figure used to be six meshes.
  */
-export function SeatedAgents({seats,floor,animate,onPick}:{seats:SeatedFigure[];floor:number;animate:boolean;onPick:(s:SeatedFigure)=>void}){
+export function SeatedAgents({seats,floor,base,animate,onPick}:{seats:SeatedFigure[];floor:number;base:number;animate:boolean;onPick:(s:SeatedFigure)=>void}){
  const groups=useMemo(()=>{const by=new Map<number,SeatedFigure[]>();seats.forEach((s,i)=>{const b=npcBase(floor,i);if(!by.has(b))by.set(b,[]);by.get(b)!.push(s);});return [...by.entries()];},[seats,floor]);
  const [tag,setTag]=useState<{s:SeatedFigure;at:THREE.Vector3}|null>(null);
  if(!seats.length)return null;
- return <group name="seated-agents">
-  {groups.map(([b,ss])=><SeatedGroup key={b} base={b} seats={ss} animate={animate} onHover={(s,at)=>setTag(s&&at?{s,at}:null)} onPick={onPick}/>)}
-  {tag&&<Html position={tag.at} center zIndexRange={[9,0]} style={{pointerEvents:'none'}}><span className="skyline-room-label" data-agent={tag.s.id} style={{display:'inline-block',cursor:'default'}}>{tag.s.name}<span>{tag.s.detail}</span></span></Html>}
+ return <group name={seats[0]?.engineOnly?'engine-npcs':'seated-agents'}>
+  {groups.map(([b,ss])=><SeatedGroup key={b} base={b} seats={ss} floor={floor} floorY={base} animate={animate} onHover={(s,at)=>setTag(s&&at?{s,at}:null)} onPick={onPick}/>)}
+  {tag&&<Html position={tag.at} center zIndexRange={[9,0]} style={{pointerEvents:'none'}}><span className="skyline-room-label" data-agent={tag.s.id} style={{display:'inline-block',cursor:'default'}}>{tag.s.name}<span>{typeof tag.s.detail==='function'?tag.s.detail():tag.s.detail}</span></span></Html>}
  </group>;
 }
 
-function SeatedGroup({base,seats,animate,onHover,onPick}:{base:number;seats:SeatedFigure[];animate:boolean;onHover:(s:SeatedFigure|null,at?:THREE.Vector3)=>void;onPick:(s:SeatedFigure)=>void}){
+function SeatedGroup({base,seats,floor,floorY,animate,onHover,onPick}:{base:number;seats:SeatedFigure[];floor:number;floorY:number;animate:boolean;onHover:(s:SeatedFigure|null,at?:THREE.Vector3)=>void;onPick:(s:SeatedFigure)=>void}){
+ const engine=useInteraction();
  const {scene}=useGLTF(assetUrl(PEOPLE_ASSETS[base],'cc-people'));
  const prim=useMemo(()=>primitivesOf(scene)[0],[scene]);
  const mat=useMemo(()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75}),[]);
  const ref=useRef<THREE.InstancedMesh>(null);
  const sit=useMemo(()=>{const keys=Object.keys((scene.getObjectByProperty('isMesh',true) as THREE.Mesh|undefined)?.morphTargetDictionary??{});return keys.indexOf('sit');},[scene]);
- const tmp=useMemo(()=>{const dummy=new THREE.Mesh(prim.geometry);dummy.morphTargetInfluences=(prim.geometry.morphAttributes.position??[]).map(()=>0);if(sit>=0)dummy.morphTargetInfluences[sit]=1;return {o:new THREE.Object3D(),m:new THREE.Matrix4(),c:new THREE.Color(),dummy};},[prim,sit]);
+ const keys=useMemo(()=>{const d=(scene.getObjectByProperty('isMesh',true) as THREE.Mesh|undefined)?.morphTargetDictionary??{};return {l:d.stride_l??-1,r:d.stride_r??-1,relax:d.relax??-1,browse:d.browse??-1,coffee:d.coffee??-1};},[scene]);
+ const tmp=useMemo(()=>{const dummy=new THREE.Mesh(prim.geometry);dummy.morphTargetInfluences=(prim.geometry.morphAttributes.position??[]).map(()=>0);return {o:new THREE.Object3D(),m:new THREE.Matrix4(),c:new THREE.Color(),dummy,phase:seats.map(()=>0),last:seats.map(()=>[NaN,NaN] as [number,number])};},[prim,seats]);
+ const room=ccRoomId(floor),lift=floor>0?RUG_Y*GALLERIA_IN.k:0,stride=PEOPLE.walk.strideCycle;
  const place=(t:number)=>{
   const mesh=ref.current;if(!mesh)return;const {o,m,dummy}=tmp;
   seats.forEach((s,i)=>{
-   // A small idle: a lean toward the screen and back, and a turn of the head and shoulders now and then.
-   const lean=Math.sin(t*.7+i*1.7)*.012,turn=Math.sin(t*.31+i*2.3)*.06;
-   o.position.set(s.x,s.y+lean*.2,s.z);o.rotation.set(lean,s.yaw+turn,0);o.scale.setScalar(SEATED_SCALE);o.updateMatrix();
-   m.multiplyMatrices(o.matrix,prim.matrix);mesh.setMatrixAt(i,m);
-   if(sit>=0)mesh.setMorphAt(i,dummy);
+   // On the Interaction Engine (phase 2): an agent the engine has on this floor stands, walks and sits where the engine
+   // says; one on another floor isn't drawn here; one the engine doesn't have yet (or has in another building view)
+   // sits at its desk.
+   const sim=engine.agents.get(s.id),here=sim?.roomId===room,away=!!sim&&!here&&sim.roomId.startsWith(CC_ROOM_PREFIX);
+   const infl=dummy.morphTargetInfluences!;infl.fill(0);
+   if(away||(s.engineOnly&&!here)){o.position.set(0,-999,0);o.scale.setScalar(1e-4);}
+   else if(here&&sim){
+    const x=sim.x*GALLERIA_IN.k,z=sim.z*GALLERIA_IN.k,[lx,lz]=tmp.last[i];
+    if(Number.isFinite(lx)&&sim.speed>0)tmp.phase[i]+=Math.hypot(sim.x-lx,sim.z-lz)/stride*Math.PI*2;
+    tmp.last[i]=[sim.x,sim.z];
+    const walking=sim.speed>0&&sim.sit<.05,st=Math.sin(tmp.phase[i]);
+    // The action's own pose once settled (phase 4): leaning back to relax, reaching to a shelf, holding a coffee.
+    const cur=engine.current(s.id),settled=!!cur&&cur.status==='active'&&!sim.plan.length;
+    if(settled&&cur!.action==='relax'&&keys.relax>=0&&sim.sit>.5)infl[keys.relax]=sim.sit;
+    else if(sit>=0)infl[sit]=sim.sit;
+    if(settled&&cur!.action==='browse'&&keys.browse>=0)infl[keys.browse]=1;
+    if(settled&&cur!.action==='make_coffee'&&keys.coffee>=0)infl[keys.coffee]=1;
+    if(walking&&keys.l>=0){infl[keys.l]=Math.max(0,st);infl[keys.r]=Math.max(0,-st);}
+    // The engine's heading is where the agent looks (atan2(dx, dz)); the model faces -z, so turn it round.
+    o.position.set(x,floorY+lift*sim.sit+(walking?Math.abs(st)*.01:0),z);o.rotation.set(0,sim.heading+Math.PI,0);o.scale.setScalar(SEATED_SCALE);
+   }else{
+    // A small idle at the desk: a lean toward the screen and back, and a turn of the head and shoulders now and then.
+    const lean=Math.sin(t*.7+i*1.7)*.012,turn=Math.sin(t*.31+i*2.3)*.06;
+    if(sit>=0)infl[sit]=1;
+    o.position.set(s.x,s.y+lean*.2,s.z);o.rotation.set(lean,s.yaw+turn,0);o.scale.setScalar(SEATED_SCALE);
+   }
+   o.updateMatrix();m.multiplyMatrices(o.matrix,prim.matrix);mesh.setMatrixAt(i,m);
+   mesh.setMorphAt(i,dummy);
   });
   mesh.instanceMatrix.needsUpdate=true;if(mesh.morphTexture)mesh.morphTexture.needsUpdate=true;
+  // For the visual checks (as __ccInteraction): where this group's first figure is drawn.
+  const w=window as unknown as {__ccFigures?:Record<string,object>};(w.__ccFigures??={})[mesh.name+'@'+floor]={count:mesh.count,first:[o.position.x,o.position.y,o.position.z].map(v=>+v.toFixed(2)),scale:+o.scale.x.toFixed(3)};
  };
  useLayoutEffect(()=>{
   const mesh=ref.current;if(!mesh)return;
@@ -134,10 +169,11 @@ function SeatedGroup({base,seats,animate,onHover,onPick}:{base:number;seats:Seat
   place(0);mesh.computeBoundingSphere();
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[seats,prim]);
- useFrame(state=>{if(animate)place(state.clock.elapsedTime);});
+ // Always placed each frame: the engine may be walking an agent even when idle motion is off.
+ useFrame(state=>{place(animate?state.clock.elapsedTime:0);});
  useLayoutEffect(()=>()=>mat.dispose(),[mat]);
  return <instancedMesh key={seats.length} ref={ref} args={[prim.geometry,mat,seats.length]} castShadow frustumCulled={false} name={`seated-${PEOPLE_ASSETS[base]}`}
   onPointerOver={e=>{e.stopPropagation();if(e.instanceId!==undefined)onHover(seats[e.instanceId],above(e.point,base));}}
   onPointerOut={()=>onHover(null)}
-  onClick={e=>{e.stopPropagation();if(e.instanceId!==undefined)onPick(seats[e.instanceId]);}}/>;
+  onClick={e=>{e.stopPropagation();if(e.instanceId!==undefined){onHover(seats[e.instanceId],above(e.point,base));onPick(seats[e.instanceId]);}}}/>;
 }
