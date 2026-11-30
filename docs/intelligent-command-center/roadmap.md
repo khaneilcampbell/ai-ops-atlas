@@ -35,7 +35,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 7. Scenario planning | Built, in review | #584 (stacked on #583) | 2, 4; missions engine |
 | 8. Organizational learning | Built, in review (scheduled review in n8n needs Khaneil) | #585 (stacked on #584) | 4; evaluation and improvement (`src/intelligence/`) |
 | 9. City-wide coordination | Not started | | 1-8 |
-| Natural language Mission Control | Vertical slice built, in review; first live run waits for Khaneil ([doc](../natural-language-mission-control.md)) | stacked on #585 | 2, 3; missions engine; orchestrator Business Operations step |
+| Natural language Mission Control | Vertical slice built, in review; first live run waits for Khaneil ([doc](../natural-language-mission-control.md)) | #587 (stacked on #585) | 2, 3; missions engine; orchestrator Business Operations step |
 
 ## Phase 0: architecture audit (2026-11-30, main at 81f8ee9)
 
