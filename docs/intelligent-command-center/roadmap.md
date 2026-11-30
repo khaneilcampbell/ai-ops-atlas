@@ -33,7 +33,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 5. Smart building interactions | Waiting: realism stack #559-#570 still open | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
 | 6. Strategy meetings | Built, in review (3D room waits for Phase 5) | #583 (stacked on #582) | 2, 3, 4, 5; Strategy Center chairs |
 | 7. Scenario planning | Built, in review | #584 (stacked on #583) | 2, 4; missions engine |
-| 8. Organizational learning | Not started | | 4; evaluation and improvement (`src/intelligence/`) |
+| 8. Organizational learning | Built, in review (scheduled review in n8n needs Khaneil) | (stacked on #584) | 4; evaluation and improvement (`src/intelligence/`) |
 | 9. City-wide coordination | Not started | | 1-8 |
 
 ## Phase 0: architecture audit (2026-11-30, main at 81f8ee9)
@@ -416,14 +416,91 @@ refused objectives, held sensitive actions, Markdown export) and 1 new PDF test.
   a real mission.
 - Scenarios are not saved; export the PDF to keep one.
 
-## Phases 5, 8 and 9: plans
+## Phase 8: Organizational learning
+
+Branch `claude/project-thread-l4tr5e-phase8`, stacked on Phase 7. It builds on the agent-intelligence
+records Atlas already keeps on the device: evaluations, feedback, improvement proposals, numbered versions
+and memory (`src/intelligence/`). There is no new store, no server change and no migration.
+
+### What was built (`src/intelligenceCore/learning.ts`, `src/views/core/LearningConsole.tsx`)
+
+- **Mission evaluations.** Every finished task of a live mission gets an evaluation record. Dry runs
+  are simulations and are not scored. The metrics are:
+  - completion
+  - quality, from the independent review (1 passed first time, 1/(1+revisions) after changes)
+  - sources (presence of a deliverable or an https source, never volume)
+  - cost against the cap
+  - duration
+  - failures (retries and errors)
+  - compliance (within the cap and no error, which caps the score at 40 when broken)
+  - Khaneil's rating, kept beside the score and not mixed in
+
+  Accuracy and tool usage are recorded as not measured, because Atlas has no ground truth and mission
+  tasks don't log tool calls. The criteria depend on the kind of work: research is judged on sources,
+  engineering and commerce on a passing review, and local steps only on finishing. More findings never
+  raise a score.
+- **Self-assessment.** Agents hand in "Lesson:", "Worked:", "Challenge:", "Error:", "Improvement:",
+  "Result:" and "Evidence:" lines in their findings. "Keep as observation" stores them as unverified
+  operational memory in the agent's own building, through the store's normal write checks. Text with a
+  secret or instructions is refused. Khaneil's verification turns an observation into a lesson that is
+  retrieved like any verified memory.
+- **The improvement loop**, shown as seven stages read from the records:
+  1. Observe: evaluations.
+  2. Analyze: fixed-threshold suggestions, both the existing ones and new mission ones for work sent back by review, missing sources and repeated failures.
+  3. Recommend: proposals waiting for review.
+  4. Validate: whether each proposal's evidence ids exist in Atlas's records.
+  5. Approve.
+  6. Improve: applied versions.
+  7. Measure.
+
+  Proposals go through the existing `propose`/`reviewProposal` flow, and the protected-target rule still
+  refuses permissions, security, approvals and deployment.
+- **Controlled change.** `measureVersion()` compares the agent's runs before an applied change with the
+  runs after it, up to 20 on each side and stopping at a rollback. A change is "supported" only with
+  5 runs on each side, a gain of at least 5 points, no lower completion and no new breach. Otherwise
+  the verdict is "worse" (with the suggestion to roll back), "no clear difference" or "not enough runs
+  yet". Rollback is the existing versioned `rollback`.
+- **Periodic organizational review.** It runs weekly, every two weeks or monthly (a setting on the
+  device), shows when it is due, and is prepared on demand. It covers:
+  - agent performance
+  - workflow reliability (mission work kinds plus n8n failures)
+  - bottlenecks (blocked tasks, approvals waiting more than a day, blocked missions, work sent back)
+  - costs
+  - knowledge gaps (unverified memory, work without sources)
+  - business opportunities (opportunity reports filed in the Output Library)
+  - recommended improvements
+
+  It can be saved as a PDF.
+
+### Decisions and limits
+
+- Experiments: a change is tested by being applied as a numbered version and measured against its
+  baseline; regressions show up as "worse". Running a candidate prompt side by side in a test environment
+  needs the n8n workflows to accept a prompt version, which they don't yet. Isolated trial runs use the
+  missions engine's dry-run mode, which is not scored.
+- The review uses the device's records. Running it on the existing n8n schedule (the executive tick)
+  needs a server route that reads the same records, and publishing that schedule needs Khaneil's OK.
+  Until then the review is prepared from the Core when it is due.
+- Self-assessments only appear when agents write those lines. Asking each n8n agent to write them is a
+  prompt change in n8n, which needs Khaneil's OK.
+
+### Testing (2026-11-30)
+
+Lint, typecheck: pass. `npm test`: 2989 pass, 1 fail (the known `scene.test.ts` timing test). There are
+15 new tests:
+- live-only scoring, task-specific criteria, no reward for volume, revisions, cost breach, human rating kept apart
+- self-assessment parsing and memory rules, refusal of instruction text
+- measurement verdicts and rollback cut-off
+- mission suggestions with evidence ids, loop stages and evidence validation, review and export, cadence
+
+Screenshots at 1512 and 390 use labelled fixture evaluations seeded only in the screenshot spec.
+
+## Phases 5 and 9: plans
 
 Each plan names what it reuses. Details are filled in when the phase starts.
 
 - **Phase 5, smart building.** Extend the Interaction Engine object registry to the Command Center's
   objects on top of the realism stack branches (coordinate with that thread; files `src/interaction/*`,
   `GalleriaInterior.tsx`); room responses driven by Phase 1 events.
-- **Phase 8, learning.** Extend evaluation and improvement records to missions; periodic review as a
-  scheduled n8n draft (publishing needs Khaneil).
 - **Phase 9, city-wide.** Server event table and fan-out; incident lifecycle on top of Phase 1 incidents
   and `eng_incidents`; building lighting from verified state using existing nameplate and glow systems.

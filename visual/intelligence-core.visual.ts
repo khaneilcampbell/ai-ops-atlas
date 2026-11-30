@@ -39,12 +39,27 @@ const FIXTURE_TASKS = {
   ],
 };
 
+// Phase 8 screenshot fixture: device evaluations before and after an applied change, all labelled fixture.
+const fixtureEval = (i: number, score: number, outputValid: number) => ({
+  id: `eval_fixture-${i}_1`, key: `fixture-${i}:1`, taskId: `fixture-${i}`, attempt: 1, agentId: "repo-intelligence", promptVersion: "fixture", model: "Fixture", taskType: "Fixture",
+  at: new Date(Date.parse(i < 6 ? "2026-11-10T00:00:00Z" : "2026-11-15T00:00:00Z") + i * 86_400_000).toISOString(),
+  metrics: { completion: 1, outputValid, evidence: 1, toolSelection: 1, policy: 1, reliability: 1, estimatedUsd: 0.02, billedUsd: 0, tokens: 0, latencyMs: 60_000 }, score, flags: ["Screenshot fixture"],
+});
+const FIXTURE_INTEL = {
+  version: 1, rev: 1, memory: [], decisions: [], contexts: [], audit: [], feedback: [],
+  evaluations: [...[62, 60, 58, 61, 59, 60].map((s, i) => fixtureEval(i, s, 0.5)), ...[78, 80, 82, 79, 81, 80].map((s, i) => fixtureEval(i + 6, s, 1))],
+  proposals: [
+    { id: "prop_fixture", agentId: "repo-intelligence", kind: "validation", title: "Fixture: restate the output schema", change: "Screenshot fixture", rationale: "Fixture: schema failures before the change.", evidenceIds: ["eval_fixture-0_1"], proposedBy: { kind: "system", id: "atlas", name: "Atlas" }, createdAt: "2026-11-19T00:00:00Z", state: "applied", version: 2 },
+  ],
+  versions: [{ id: "ver_fixture", agentId: "repo-intelligence", kind: "validation", version: 2, proposalId: "prop_fixture", change: "Screenshot fixture", appliedBy: "Khaneil", at: "2026-11-20T00:00:00Z", appliedIn: "fixture" }],
+};
+
 for (const [w, h] of [[1512, 900], [390, 844]] as const)
   test(`Intelligence Core at ${w}`, async ({ page }) => {
     test.setTimeout(600_000);
     mkdirSync(out, { recursive: true });
     await page.setViewportSize({ width: w, height: h });
-    await openAtlas(page, { light: "day", storage: process.env.BEFORE ? {} : { tasks: FIXTURE_TASKS } });
+    await openAtlas(page, { light: "day", storage: process.env.BEFORE ? {} : { tasks: FIXTURE_TASKS, "agent-intel": FIXTURE_INTEL } });
     const nav = await intoGround(page);
     await page.screenshot({ path: `${out}/${w}-1-all-floors.png` });
     await nav.getByRole("button", { name: "Ground", exact: true }).click();
@@ -101,4 +116,13 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await scn.getByRole("article").scrollIntoViewIfNeeded();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/${w}-12-scenario-detail.png` });
+    // Phase 8: Organizational Learning shows the loop, scores, a measured change and the periodic review.
+    const learn = panel.getByRole("region", { name: "Organizational Learning" });
+    await learn.scrollIntoViewIfNeeded();
+    await settle(page, 1);
+    await page.screenshot({ path: `${out}/${w}-13-learning.png` });
+    await learn.getByRole("button", { name: "Prepare review" }).click();
+    await learn.getByRole("definition").first().scrollIntoViewIfNeeded();
+    await settle(page, 1);
+    await page.screenshot({ path: `${out}/${w}-14-learning-review.png` });
   });
