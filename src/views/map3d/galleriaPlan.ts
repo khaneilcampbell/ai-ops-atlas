@@ -176,13 +176,14 @@ export interface GalleriaFloor {floor:number;label:string;title:string;summary:s
 /**
  * Floors as the section draws them: basement −4.0 m, ground 0.0, Floor 1 +7.0, Floor 2 +13.0, roof +18.0.
  * Nov 29 (Khaneil): the building is Atlas Command Center, holding the Knowledge Repository and the Output Library,
- * so the floors are named for that work. The shape, units and circulation are the mall's, unchanged.
+ * so the floors are named for that work. Nov 30 (Khaneil): Ground is the lobby, Floor 1 the Knowledge Repository,
+ * Floor 2 Mission Control, the Strategy room and the agent workstations. The shape, units and circulation are the mall's, unchanged.
  */
 export const GALLERIA_FLOORS:GalleriaFloor[]=[
  {floor:0,label:'Basement',title:'Basement · Car park',summary:'Visitor and staff parking, server and technical rooms, archive storage, ramp to the north'},
- {floor:1,label:'Ground',title:'Ground floor · Command Center',summary:'Command Center lobby, the operations floor with agent desks, incident room, alerts desk, café and break room'},
+ {floor:1,label:'Ground',title:'Ground floor · Lobby',summary:'Command Center lobby, reception and atrium lounge, organization directory, collaboration room, workspace administration, café and visitor desk'},
  {floor:2,label:'Floor 1',title:'Floor 1 · Knowledge Repository and Output Library',summary:'Knowledge Repository reading room, stacks and document inventory, and the Output Library\'s reports and exports'},
- {floor:3,label:'Floor 2',title:'Floor 2 · Offices and workspace administration',summary:'Command Center offices with agent desks, briefing, meeting, review and quiet rooms, and workspace administration'},
+ {floor:3,label:'Floor 2',title:'Floor 2 · Mission Control and agent workstations',summary:'Mission Control, agent workstations, the Strategy Center, and meeting, review and quiet rooms'},
 ];
 
 /** The basement is the reference's plain 80 by 60 m box under the whole building. */
@@ -207,10 +208,10 @@ export const GALLERIA_UNITS:GalleriaUnit[]=[
  u(1,'fastfood','Break room','food',Q(14,50,28,58)),
  u(1,'bakery','Visitor desk','service',Q(29,51,39,58.6)),
  u(1,'wc','WCs','service',Q(40,52,47,58.6),'Men\'s and women\'s WCs.'),
- u(1,'fashion','Operations wall','office',[[13,4],[28,2.4],[28,12],[17,14]],'Planned room · Visual only. The live operational view is the Command Center module in the building panel.'),
- u(1,'watches','Incident room','office',Q(29,2.2,38,11)),
- u(1,'jewellery','Alerts desk','office',Q(39,2.2,48,11),'Planned room · Visual only. Alerts themselves are in the building panel.'),
- u(1,'market','Operations floor','office',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Desks for the Command Center\'s agents, from the catalog. Their runs and status are in the building panel.'),
+ u(1,'fashion','Organization directory','office',[[13,4],[28,2.4],[28,12],[17,14]],'Departments, buildings and who works where. Visual only: the live directory is the Agents tab.'),
+ u(1,'watches','Collaboration room','office',Q(29,2.2,38,11)),
+ u(1,'jewellery','Workspace administration','office',Q(39,2.2,48,11),'Planned room · Visual only. Settings and the module inventory are in the building panel.'),
+ u(1,'market','Reception and atrium lounge','lobby',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Reception desk, visitor seating and collaboration tables off the atrium.'),
  u(1,'goods','Deliveries & storage','service',Q(62,1.4,75,7.4),'Storage, waste room and goods-in lobby.'),
  // Floor 1: Knowledge Repository and Output Library.
  u(2,'leather','Output Library · Reports','office',[[2,48],[11,40],[17,46],[10,55]],'Planned room · Visual only. The Output Library\'s files are listed in the building panel.'),
@@ -220,13 +221,13 @@ export const GALLERIA_UNITS:GalleriaUnit[]=[
  u(2,'wc','WCs & storage','service',Q(31,2,40,10),'Men\'s and women\'s WCs and storage.'),
  u(2,'market','Document inventory','office',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Planned room · Visual only. The document inventory itself is in the building panel.'),
  // Floor 2: offices and workspace administration.
- u(3,'play','Briefing room','office',[[13,5],[26,3.6],[27,13],[16,15]]),
+ u(3,'play','Strategy Center','office',[[13,5],[26,3.6],[27,13],[16,15]],'Executive boardroom: assigned agent seating and the live presentation wall.'),
  u(3,'arcade','Meeting room','office',Q(28,3.4,40,11)),
  u(3,'jewellery','Review room','office',Q(41,2.4,50,10)),
  u(3,'leather','Quiet room','office',[[5,47],[12,41],[16,45],[9,54]]),
- u(3,'office','Command Center offices','office',Q(14,48,40,58.6),'Desks for the Command Center\'s agents, from the catalog, with reception and a meeting room.'),
+ u(3,'office','Agent workstations','office',Q(14,48,40,58.6),'Workstations for the Command Center\'s agents, from the catalog.'),
  u(3,'wc','WCs & storage','service',Q(41,51,46,57.6),'WCs and storage.'),
- u(3,'market','Workspace administration','office',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Planned room · Visual only. Settings and the module inventory are in the building panel.'),
+ u(3,'market','Mission Control','office',[[59,10],[72,8],[77.5,24],[76,44],[66,54],[59,52]],'Agent workstations and the operations wall: incidents, alerts and workflow runs. The live views are in the building panel.'),
 ];
 
 /** Point-in-polygon, even-odd. */

@@ -44,7 +44,8 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean):B[]{
  const grid=(step:number,each:(x:number,z:number,i:number)=>void,pad=.6)=>{let i=0;for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step)if(inside(x,z,pad))each(x,z,i++);};
  // Nov 29: Atlas Command Center's desk rooms get one desk and screen per seat (commandCenterInteriorPlan.ts), where its agents sit.
  const deskRoom=CC_DESK_ROOMS.findIndex(r=>r.unit===u.id);
- if(deskRoom>=0){for(const at of ccDesks(deskRoom)){const [x,z]=toIn(at);out.push({p:[x,y,z],s:[1.1,.75,.6],c:'#b28c56'},{p:[x,y+.75,z-.12],s:[.5,.32,.04],c:'#18372b'});}}
+ // Mission Control's desks face the operations wall on the atrium side (+x), as in the realistic room (realism/missionControlPlan.ts).
+ if(deskRoom>=0){const facing=deskRoom===0;for(const at of ccDesks(deskRoom)){const [x,z]=toIn(at);out.push(facing?{p:[x,y,z],s:[.6,.75,1.1],c:'#b28c56'}:{p:[x,y,z],s:[1.1,.75,.6],c:'#b28c56'},facing?{p:[x+.12,y+.75,z],s:[.04,.32,.5],c:'#18372b'}:{p:[x,y+.75,z-.12],s:[.5,.32,.04],c:'#18372b'});}}
  else switch(u.kind){
   case 'market':
    // Shelving aisles run north-south, checkouts line the shopfront.
