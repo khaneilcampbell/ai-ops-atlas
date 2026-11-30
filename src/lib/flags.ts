@@ -15,6 +15,10 @@ export const FLAGS = {
     label: "Atlas Command Center realism (flagship preview)",
     hint: "The Command Center in the new design system: graphite and glass exterior with brass trim and a lit sign, and Mission Control on Floor 2 with realistic agent workstations. Open Command Center, pick Floor 2 and enter Mission Control.",
   },
+  cityRealism: {
+    label: "City realism (whole map)",
+    hint: "The whole map in the new realistic look: natural grass, stone and water, real afternoon light, sky reflections on glass and water (Balanced and Cinematic), and one colour grade across every building, tree and street. Nothing moves and nothing is added.",
+  },
 } as const;
 export type FlagId = keyof typeof FLAGS;
 

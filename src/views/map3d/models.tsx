@@ -15,6 +15,8 @@ import type { BuildingStyle } from "./identity";
 import { hash } from "../mapLayout";
 import { farDetailOf, pickDetail, setFarDetail } from "./farDetail";
 import { billboardTexture, facadeTexture, focusable, glowTexture, houseWallTexture, nameBoardTexture, patterned, signTexture, swaying, windowLights } from "./materials";
+import { useFlag } from "../../lib/flags";
+import { cityPalette } from "./cityRealism";
 import { ROAD_W, DECK_W, deckRise, dist, rampOf, type CarBridge } from "./roads";
 import { HQ, hqTop } from "./atlasHqPlan";
 import { bridgeStreetSidewalks } from "./streetPavement";
@@ -215,20 +217,23 @@ function lit(map: THREE.Texture, opts: THREE.MeshStandardMaterialParameters, off
 }
 
 export function useMaterials() {
+  // City realism (Labs, cityRealism.ts) swaps the shared ground, water and stone colours; off, they are as before.
+  const real = useFlag("cityRealism");
   return useMemo(() => {
-    const cliff = patterned("#b39874", "cliff");
-    const wall = patterned("#d6cbb2", "wall");
+    const P = cityPalette(real);
+    const cliff = patterned(P.cliff, "cliff");
+    const wall = patterned(P.wall, "wall");
     const set = {
-      land: [cliff, cliff, patterned("#6d9a45", "grass"), cliff, cliff, cliff],
-      terrace: [wall, wall, patterned("#76a24b", "grass"), wall, wall, wall],
-      sand: patterned("#e4d3a3", "sand"),
+      land: [cliff, cliff, patterned(P.grass, "grass"), cliff, cliff, cliff],
+      terrace: [wall, wall, patterned(P.terraceGrass, "grass"), wall, wall, wall],
+      sand: patterned(P.sand, "sand"),
       foam: new THREE.MeshStandardMaterial({ color: "#d9eee8", roughness: 1 }),
       surf: patterned("#e8f6f2", "foam", { roughness: 1, transparent: true, depthWrite: false }),
-      water: patterned("#4e9fb7", "water", { roughness: 0.35, metalness: 0.05 }),
-      brook: patterned("#5aaac0", "water", { roughness: 0.3 }),
+      water: patterned(P.water, "water", { roughness: P.waterRoughness, metalness: P.waterMetalness }),
+      brook: patterned(P.brook, "water", { roughness: real ? 0.12 : 0.3 }),
       falls: patterned("#ffffff", "falls", { transparent: true, opacity: 0.92, roughness: 0.4, side: THREE.DoubleSide }),
-      stone: patterned("#e6d6b4", "stone", {}, 0.07),
-      step: patterned("#d9ceb4", "stone"),
+      stone: patterned(P.stone, "stone", {}, 0.07),
+      step: patterned(P.step, "stone"),
       plain: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.85 }),
       roof: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.75, flatShading: true }),
       houseWall: lit(houseWallTexture(), { roughness: 0.9 }, 0, 256, 0.5),
@@ -243,7 +248,7 @@ export function useMaterials() {
       metal: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35, metalness: 0.65 }),
       glow: new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
       darkGlass: new THREE.MeshStandardMaterial({ color: "#4d6878", roughness: 0.12, metalness: 0.45 }),
-      lawn: patterned("#72a049", "grass"),
+      lawn: patterned(P.lawn, "grass"),
       glass: new THREE.MeshStandardMaterial({ color: "#f3dc95", emissive: "#e9c46a", emissiveIntensity: 0.35, roughness: 0.3 }),
       solar: new THREE.MeshStandardMaterial({ color: "#2e4660", roughness: 0.25, metalness: 0.4 }),
       foliage: swaying(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.95 })),
@@ -253,7 +258,7 @@ export function useMaterials() {
     };
     for (const v of Object.values(set)) (v instanceof THREE.Material ? [v] : Object.values(v)).forEach(focusable);
     return set;
-  }, []);
+  }, [real]);
 }
 
 type G = ReturnType<typeof useGeometries>;
