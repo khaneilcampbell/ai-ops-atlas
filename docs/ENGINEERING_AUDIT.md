@@ -214,6 +214,10 @@ Items marked **collides** wait until the open map/Command Center PRs land or Kha
 | 9 | 4 | Split `Map.tsx`, `Map3D.tsx`, `DetailPanel.tsx` (H3) | **collides** |
 | 10 | 8 | Bundle measurement and splitting (M4) | no |
 
+Status 2026-11-30: steps 1 to 5 are open as draft PRs #574,
+#575, #577, #579 and #580 (step 5 covers eight of the nine stores). Step 7 is `docs/ARCHITECTURE.md` and the
+`CLAUDE.md` Architecture section in #571.
+
 The folder structure in the original request (`app/`, `core/`, `features/`, `world/`, `integrations/`,
 `data/`, `shared/`) is a fair target, but moving 1,000 files at once would conflict with all 45 open
 PRs and touch every import. The plan above gets the boundaries right first (H1, H2), introduces

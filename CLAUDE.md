@@ -49,6 +49,15 @@ and circulation (lifts, stairs, ways through).
   counterpart and a line in those tests. Never loosen them to get green.
 - Check both in the running app (the map, then Enter building) before saying it's done.
 
+## Architecture
+Read `docs/ARCHITECTURE.md` before adding a module; find existing features in `docs/FEATURE_INVENTORY.md`.
+- Extend the source of truth it names instead of adding a second registry, store, client or list.
+- Screens (`src/views/`, `src/components/`) may import logic; logic never imports screens. No new import
+  cycles (`src/lib/importCycles.test.ts` fails on one).
+- Agent animation and routines are simulation, never proof that real work happened.
+- Device stores keep their `localStorage` keys and file shapes; change one only with a migration that
+  reads the old one.
+
 ## High risk, say so in the PR
 Signing and release (`.github/`, `scripts/*signing*`, `src-tauri/tauri.conf.json`), secrets
 (`src-tauri/src/secrets.rs`, `handoff.rs`), the updater (`src/components/UpdateButton.tsx`), and write
