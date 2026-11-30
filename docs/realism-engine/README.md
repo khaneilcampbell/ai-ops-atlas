@@ -333,3 +333,10 @@ all floors 340 → 408 calls, 487k → 560k; Floor 2 unchanged at 246 calls. Pro
 
 **Not done yet**: WCs and storage rooms are still plain boxes (no sanitary fittings modelled); the parked cars are
 still boxes; the stair core is unchanged; the map's own Inside cutaway still draws boxes.
+
+## Milestone 5: the 3D production pipeline (Nov 30)
+
+The Blender-to-Atlas workflow, the asset registry, the licence manifest and the CC0 photo textures are written up in
+[pipeline.md](pipeline.md). Pilot: the Strategy Center's walls, windows and linear lights now come from the shared
+architectural kit (`assets/atlas-kit`), and its wood, stone, leather, fabric and metal wear photographic textures on
+Balanced and Cinematic.
