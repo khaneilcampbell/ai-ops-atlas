@@ -1,6 +1,8 @@
 import { isAiAgent, worksThroughAutomations } from "./roles";
 import type { Agent, Project } from "./types";
 import { moduleType } from "../modules/catalog";
+import { buildingDisplayName } from "../modules/names";
+import { WORKSPACE, hostOf } from "../modules/workspace";
 import type { Operational } from "../registry/types";
 
 // The Agents tab groups every entry under one of a few essential roles (Khaneil, 2026-11-17). A role
@@ -27,7 +29,7 @@ export const ESSENTIAL_ROLES: EssentialRole[] = [
   { id: "benjaire-product-lab", name: "Product Research Lead", purpose: "Product Lab research, competitors, customer insights, scoring and brief writing.", agents: ["benjaire-product-lab"], skills: ["benjaire-product-lab-research", "benjaire-product-lab-competitors", "benjaire-product-lab-customers", "benjaire-product-lab-scoring", "benjaire-product-lab-brief"] },
   { id: "benjaire-inquiry-manager", name: "Client Operations Lead", purpose: "Inquiries, reply preparation, reminders and digests.", agents: ["benjaire-inquiry-manager"] },
   { id: "commerce-operations-manager", name: "Commerce Operations Lead", purpose: "Product publishing, fulfillment and sales reporting.", agents: ["commerce-operations-manager", "benjaire-shop-manager"] },
-  { id: "development-hub-lead", name: "Development & Portfolio Lead", purpose: "Development opportunities and portfolio work.", agents: ["development-hub-lead", "site-builder", "github-profile-manager"] },
+  { id: "development-hub-lead", name: "Development & Portfolio Lead", purpose: "Development opportunities, portfolio and career work.", agents: ["development-hub-lead", "site-builder", "github-profile-manager", "career-studio-lead"] },
   { id: "soc-detection-lead", name: "Security Lab Specialist", purpose: "On-demand detection and lab work.", agents: ["soc-detection-lead"] },
 ];
 
@@ -107,5 +109,10 @@ export function roleActivity(entries: { operational: Operational; lastVerifiedAt
  *  catalog and never changed by its role. Module is null where the building houses none. */
 export function placement(a: Pick<Agent, "projectId">, projects: Pick<Project, "id" | "name" | "module">[]) {
   const p = projects.find((x) => x.id === a.projectId);
+  // A project building with no module of its own, grouped with a core landmark building (workspace.yaml
+  // `merged`, e.g. Benjaire's tower with Business Operations HQ): its agents work for that building's module.
+  const host = p && !p.module ? hostOf(`project:${p.id}`) : undefined;
+  const landmark = host?.startsWith("service:") ? WORKSPACE.landmarks.find((l) => l.id === host.slice(8)) : undefined;
+  if (host && landmark) return { building: buildingDisplayName(host, landmark.name), module: moduleType(landmark.moduleType)?.name ?? null };
   return { building: p?.name ?? null, module: moduleType(p?.module)?.name ?? null };
 }

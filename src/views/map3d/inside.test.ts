@@ -8,7 +8,7 @@ vi.stubGlobal("localStorage", {
   clear: () => data.clear(),
 });
 
-const { insideLimits, loadInside, officeScale, pickInside, saveInside, sameTiers, stepCut } = await import("./inside");
+const { insideLimits, keepsExterior, loadInside, officeScale, pickInside, saveInside, sameTiers, stepCut } = await import("./inside");
 const { CUT_MAX } = await import("./materials");
 
 describe("Inside toggle state", () => {
@@ -105,5 +105,13 @@ describe("officeScale and stepCut", () => {
   });
   it("jumps straight there with reduced motion", () => {
     expect(stepCut(10, 1, 9, 1 / 60, true)).toBe(1);
+  });
+});
+
+describe("keepsExterior", () => {
+  // Nov 28 (Khaneil: "show the interior of all Atlas buildings"): the wave tower opens too while Inside is on (OPEN_WAVE_TOWER).
+  it("opens every headquarters with Inside on, the wave tower included", () => {
+    expect(keepsExterior("commerce-pipeline")).toBe(false);
+    expect(keepsExterior("ai-ops-atlas")).toBe(false);
   });
 });

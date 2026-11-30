@@ -1,0 +1,12 @@
+// ==== Run Summary (n8n Code node, no engine). Adds the upload results to the run record Build Files
+// made and sends it to the Output Library, where the Atlas Career Studio tab reads it.
+const built = $('Build Files').all().map((i) => i.json);
+const sent = $('Send to Output Library').all().map((i) => i.json);
+const s = built[0].summary;
+const fails = [];
+sent.forEach((r, i) => { const code = Number(r.statusCode || 0); if (code < 200 || code >= 300) fails.push(built[i].file + ' not saved (HTTP ' + (code || 'no answer') + ')'); });
+if (fails.length) { s.problems = (s.problems || []).concat(fails); if (s.status === 'waiting-selection') s.status = 'needs-review'; }
+s.finishedAt = new Date().toISOString();
+const rb = built[0].runBody, k = s.counts || {};
+const body = { source: rb.source, artifacts: [{ ...rb.artifact, summary: ('Run ' + s.runId + ' · ' + (k.shortlisted || 0) + ' shortlisted of ' + (k.checked || 0) + ' links checked.').slice(0, 2000), text: JSON.stringify(s, null, 2) }] };
+return [{ json: { body } }];

@@ -1,5 +1,6 @@
 import type { PowerMode } from "../../lib/power";
 import { load, save } from "../../lib/storage";
+import { isCommerceTower } from "./commerceTowerPlan";
 
 /**
  * The map's Inside view: headquarters open up as cutaways so their offices show without
@@ -22,6 +23,28 @@ export function loadInside(): boolean {
 export function saveInside(on: boolean) {
   save(INSIDE_KEY, on);
 }
+
+/**
+ * Buildings that keep their exterior with Inside on. The wave tower keeps its curved glass
+ * (Khaneil, 2026-11-24: "it should look like the exterior design"): its square office plan
+ * doesn't fit the teardrop, so a cutaway showed a box inside a hollow shell. Enter building
+ * still opens its full interior.
+ */
+export function keepsExterior(projectId: string) {
+  return !OPEN_WAVE_TOWER && isCommerceTower(projectId);
+}
+
+/**
+ * Khaneil, Nov 28 ("make the button show the interior of all Atlas buildings while viewing the exterior"); each choice is
+ * one switch here, pending Khaneil's answers:
+ * - OPEN_WAVE_TOWER: the Product & Growth Tower opens too while Inside is on (its curved glass is back when it is off);
+ * - OPEN_CENTERS: Business Operations Center and AI Engineering Center open as cutaways of their own interiors;
+ * - FLY_TO_BUSIEST: turning Inside on flies the camera to the busiest office (the Nov 18 behaviour); off, the camera stays put.
+ * Near buildings show full offices and the rest floor plans (insideLimits; midDist is unlimited, so every one opens).
+ */
+export const OPEN_WAVE_TOWER = true;
+export const OPEN_CENTERS = true;
+export const FLY_TO_BUSIEST = false;
 
 export interface InsideLimits {
   /** Most buildings drawn with their full office at once. */

@@ -8,6 +8,7 @@ import {INTELLIGENCE_HUB,faces,intelligenceHubHeight,planIntelligenceHub} from '
 import {allGeometries,intelligenceHubGeometry,windowKey} from './intelligenceHubGeometry';
 import {useQualityLevel} from '../../lib/governor';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 const noRaycast=()=>null;
 
@@ -71,9 +72,9 @@ export function IntelligenceHub({tower:t,base,g,m,pick,night=false}:{tower:Tower
    textures:[fins,panes.map,panes.glow,shop.map,shop.glow],
    cladding:focusable(new THREE.MeshStandardMaterial({map:fins,roughness:.7,metalness:0})),
    bands:focusable(new THREE.MeshStandardMaterial({color:'#17191b',roughness:.45,metalness:.3,emissive:'#ffc77a',emissiveIntensity:0})),
-   stone:focusable(new THREE.MeshStandardMaterial({color:'#d9d8d3',roughness:.8,metalness:0})),
+   stone:focusable(new THREE.MeshStandardMaterial({color:A.stone,roughness:.8,metalness:0})),
    shopfront:focusable(new THREE.MeshStandardMaterial({map:shop.map,emissiveMap:shop.glow,emissive:'#ffffff',emissiveIntensity:0,roughness:.12,metalness:.45})),
-   frames:focusable(new THREE.MeshStandardMaterial({color:'#141618',roughness:.4,metalness:.4})),
+   frames:focusable(new THREE.MeshStandardMaterial({color:A.mullion,roughness:.4,metalness:.4})),
    glass:focusable(new THREE.MeshStandardMaterial({map:panes.map,emissiveMap:panes.glow,emissive:'#ffffff',emissiveIntensity:0,roughness:.1,metalness:.45})),
    recess:focusable(new THREE.MeshStandardMaterial({color:'#55514b',roughness:.8,emissive:'#ffcf96',emissiveIntensity:0})),
   };

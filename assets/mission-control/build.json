@@ -1,0 +1,66 @@
+{
+ "assets": {
+  "mc_shell": {
+   "bytes": 341364,
+   "bytesRaw": 614040,
+   "materials": [
+    "stone_floor",
+    "rug",
+    "plaster",
+    "cove",
+    "walnut",
+    "graphite",
+    "bronze",
+    "walnut_dark"
+   ],
+   "triangles": 9684
+  },
+  "ops_wall_frame": {
+   "bytes": 11756,
+   "bytesRaw": 18200,
+   "materials": [
+    "graphite",
+    "bronze",
+    "walnut"
+   ],
+   "triangles": 180
+  },
+  "task_chair": {
+   "bytes": 35368,
+   "bytesRaw": 62136,
+   "materials": [
+    "graphite",
+    "chrome",
+    "fabric"
+   ],
+   "triangles": 724
+  },
+  "task_chair_lod1": {
+   "bytes": 4436,
+   "bytesRaw": 5544,
+   "materials": [
+    "graphite",
+    "fabric"
+   ],
+   "triangles": 36
+  },
+  "workstation": {
+   "bytes": 40800,
+   "bytesRaw": 70504,
+   "materials": [
+    "walnut",
+    "graphite",
+    "felt",
+    "chrome",
+    "screen_black"
+   ],
+   "triangles": 760
+  }
+ },
+ "inputs": {
+  "../realism-kit/kit.py": "77fddb091d2c6768a33efef013d75edc95ebf8e37ce32952c0d137ee5c44e824",
+  "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
+  "build_mission_control.py": "927931e5b7f76f21d10415cef8cdcd8b5a67a97c4f490db80a372af1c083b8cc",
+  "plan.json": "d6d15ea7c0da90a95dcffbb9f511c27b8b207ffeefd6a00723c84a0acab6fd9e"
+ }
+}

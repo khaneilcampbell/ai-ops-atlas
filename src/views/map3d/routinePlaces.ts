@@ -18,8 +18,10 @@ import { TRAVEL, TRAVEL_CLOCK, travelPlan } from "./travelLoops";
 import { marinaSite } from "./marinaPlan";
 import { COMMONS_BENCH } from "./commonsPlan";
 import { boardingRoute } from "./yachtPlan";
+import { CAFE_NAME, type CafePlan } from "./cafePlan";
 import { buildingDisplayName } from "../../modules/names";
 import { SELF_REPORTS, type SelfReportPlan } from "../../selfReports/selfReports";
+import { BOH_KEY, BOH_NAME, businessHqApproach } from "./businessHqPlan";
 
 /**
  * The city's side of the agents' routine (routine/routine.ts): every place an agent can go, as a
@@ -101,6 +103,8 @@ export interface CityPlaces {
   yacht?: { depart: number; period: number; aboard: Pt3 };
   /** The airport the Atlas Gold Jet flies from, for putting its passengers aboard. */
   jet?: Pick<AirportPlan, "x" | "z" | "west">;
+  /** Community Pavilion & Café: its counter, seats and the walk in (cafePlan.ts; seats handed out in cafeVisits.ts). */
+  cafe?: CafePlan;
   /** Where agents go for their daily self-report (selfReports.ts): the report building's own door. Never a free-time pick. */
   report?: LeisureOption;
 }
@@ -191,6 +195,14 @@ export function planCityPlaces(scene: Scene3D, named: readonly NamedAgent[], job
     opt({ id, kind: "district", label: `Visiting ${t.name}`, spot: id, exit: id, stay: [180, 480] }, { id, label: t.name, path: [door], yaw: Math.PI, inside: false, spread: 0.32 });
   }
 
+  // Community Pavilion & Café (Khaneil, 2026-11-19; on the lawn block since Nov 29): in from the street sidewalk on its north edge, through
+  // its west door; inside, the counter and a seat (cafeVisits.ts). A visit cut short by work gets back out first.
+  const cafe = scene.cafe;
+  if (cafe) {
+    out.cafe = cafe;
+    opt({ id: "cafe", kind: "cafe", label: `At the ${CAFE_NAME}`, spot: "cafe", exit: "cafe", stay: [480, 1500], leave: cafe.leaveSecs }, { id: "cafe", label: CAFE_NAME, path: cafe.entry, yaw: Math.PI / 2, inside: false });
+  }
+
   // The Ferris wheel by the station: queue in front, board a cabin at the bottom, off after one turn.
   const plaza = scene.stationPlaza;
   if (plaza) {
@@ -240,10 +252,17 @@ export function planCityPlaces(scene: Scene3D, named: readonly NamedAgent[], job
 
 /**
  * The self-report building's door (catalog/workspace/self-reports.yaml): up its own approach from the
- * sidewalk and inside for a few minutes. Only Financial District buildings have a walk-up approach;
- * any other building leaves the report walk off the map.
+ * sidewalk and inside for a few minutes. Financial District buildings and Business Operations HQ (its walk-in
+ * doorway, BOH_ENTRANCE) have a walk-up approach; any other building leaves the report walk off the map.
  */
 export function reportPlace(scene: Scene3D, add: (s: CitySpot) => CitySpot, plan: SelfReportPlan = SELF_REPORTS): LeisureOption | null {
+  if (plan.building === BOH_KEY) {
+    if (!scene.businessHq) return null;
+    const name = buildingDisplayName(BOH_KEY, BOH_NAME), id = "report:business-operations-hq";
+    add({ id, label: name, path: businessHqApproach(scene.businessHq).map((p) => street(p)), yaw: 0, inside: true, spread: 0.2 });
+    const stay = plan.stayMinutes * 60;
+    return { id, kind: "district", label: `Reporting at the ${name}`, spot: id, exit: id, stay: [stay, stay] };
+  }
   const m = /^service:financial:([a-z0-9-]+)$/.exec(plan.building);
   const b = m && scene.financial?.buildings.find((x) => x.id === m[1] && x.approach.length > 0);
   if (!b) return null;

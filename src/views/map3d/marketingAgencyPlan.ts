@@ -109,8 +109,11 @@ export function findShoreLot(city:Rect[],land:Rect[],roads:Pt[][],size:{w:number
  let best:{r:Rect;g:number}|undefined;
  for(let r=0;r+ld<=rows;r+=2)for(let c=0;c+lw<=cols;c+=2){
   if(sum[(r+ld)*W+c+lw]-sum[r*W+c+lw]-sum[(r+ld)*W+c]+sum[r*W+c])continue;
-  const lot={x:x0+c*step,z:z0+r*step,w:lw*step,d:ld*step},g=Math.min(...big.map(b=>gap(lot,b)));
-  if(!best||g<best.g-1e-9)best={r:lot,g};
+  // Nearest big parcel, in a plain loop: this runs for every free cell, so no arrays or spreads.
+  const lx=x0+c*step,lz=z0+r*step,lW=lw*step,lD=ld*step;let g2=Infinity;
+  for(const b of big){const dx=Math.max(0,b.x-lx-lW,lx-b.x-b.w),dz=Math.max(0,b.z-lz-lD,lz-b.z-b.d),d2=dx*dx+dz*dz;if(d2<g2)g2=d2;}
+  const g=Math.sqrt(g2);
+  if(!best||g<best.g-1e-9)best={r:{x:lx,z:lz,w:lW,d:lD},g};
  }
  // Close to the city, or at least on the shore of other land (a green or link strip), never adrift.
  if(!best)return;const lot=best.r;
@@ -236,3 +239,29 @@ export function archTop(localZ:number):number{
  return h*Math.sqrt(1-t*t)*(1-.32*Math.abs(t));
 }
 export function archSpan(){const {centre,half}=AGENCY.arch;return [AGENCY.depth*centre-half,AGENCY.depth*centre+half] as const;}
+
+/**
+ * The Studio's refinements outside the shell (Khaneil, Nov 28: "upgrade the existing Product & Growth Studio ... while
+ * preserving the building's original shape and scale"), as instanced boxes, balls and cylinders in world coordinates:
+ * - a small planted roof terrace, set back from every edge of the west block's flat roof, its planters and shrubs low,
+ *   with a slim stone kerb, so the roofline and the height stay as they are;
+ * - planted beds of purple flowers along the pools' outer edges, where the forecourt meets the lot;
+ * - low bollard lights along both sides of the entrance causeway.
+ */
+export function agencyDetails(a:AgencyPlan,base:number){
+ const solid:{p:[number,number,number];s:[number,number,number];c:string}[]=[],plants:typeof solid=[],beds:typeof solid=[],flowers:typeof solid=[],lights:typeof solid=[];
+ const box=(list:typeof solid,x0:number,x1:number,y0:number,y1:number,z0:number,z1:number,c:string)=>list.push({p:[(x0+x1)/2,y0,(z0+z1)/2],s:[x1-x0,y1-y0,z1-z0],c});
+ // Roof terrace on the west block (west of the slot at both faces), set back .4 from the west, north and south edges.
+ const rx0=a.x+.45,rx1=a.x+Math.min(cutAt(0),cutAt(AGENCY.depth))-AGENCY.cutW/2-.45,rz0=a.z+.5,rz1=a.z+AGENCY.depth-.6,ry=base+AGENCY.westH;
+ if(rx1-rx0>.6){
+  box(solid,rx0,rx1,ry,ry+.025,rz0,rz1,'#6f9a58');                                                     // the planted deck
+  for(const [x0,x1,z0,z1] of [[rx0,rx1,rz0,rz0+.04],[rx0,rx1,rz1-.04,rz1],[rx0,rx0+.04,rz0,rz1],[rx1-.04,rx1,rz0,rz1]])box(solid,x0,x1,ry,ry+.07,z0,z1,'#e8e0d0'); // stone kerb
+  const n=Math.max(2,Math.floor((rz1-rz0)/.7));for(let i=0;i<n;i++){const z=rz0+(i+.5)*(rz1-rz0)/n;box(solid,rx0+.1,rx0+.32,ry,ry+.1,z-.11,z+.11,'#d8cdb5');plants.push({p:[rx0+.21,ry+.12,z],s:[.13,.11,.13],c:i%2?'#7f9471':'#b48bc9'});}
+ }
+ // Purple flower beds along each pool's outer long edge (the street side), and bollards on the causeway's two edges.
+ for(const q of a.pools){const z1=q.z+q.d+.1;box(beds,q.x,q.x+q.w,base,base+.05,z1,z1+.16,'#5b8a4c');
+  for(let x=q.x+.12;x<q.x+q.w-.08;x+=.22)flowers.push({p:[x,base+.07,z1+.08],s:[.08,.06,.08],c:(Math.round(x*10)%3)?'#b48bc9':'#9b74c9'});}
+ const [w,e]=[...a.pools].sort((p,q)=>p.x-q.x);
+ if(w&&e)for(const x of [w.x+w.w-.05,e.x+.05])for(let z=w.z+.15;z<w.z+w.d-.05;z+=.42)lights.push({p:[x,base,z],s:[.035,.12,.035],c:'#fff1d6'});
+ return {solid,plants,beds,flowers,lights};
+}

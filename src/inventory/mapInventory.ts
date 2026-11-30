@@ -6,7 +6,7 @@ import type { Agent, Catalog } from "../catalog/types";
 import { MODULE_TYPES } from "../modules/catalog";
 import { buildingDisplayName, buildingOrganization } from "../modules/names";
 import type { ModuleTypeId } from "../modules/types";
-import { LANDMARK_MODULES } from "../modules/workspace";
+import { LANDMARK_MODULES, hostOf } from "../modules/workspace";
 import { CLEARED_LOTS, RETIRED_LOT_NAMES, VACANT_LOTS, layoutMap, type Layout } from "../views/mapLayout";
 import { AIRPORT_KEY, AIRPORT_PARKED_STANDS } from "../views/map3d/airport";
 import { LOOP } from "../views/map3d/airportArrivals";
@@ -14,10 +14,13 @@ import { AIRPORT_BUILDINGS, airportBuildingKey } from "../views/map3d/airportBui
 import { planAirportCrew, planCrewTrains } from "../views/map3d/airportCrew";
 import { COMMONS_KEY, COMMONS_NAME } from "../views/map3d/commonsPlan";
 import { PLAZA_KEY, PLAZA_NAME } from "../views/map3d/plazaPlan";
+import { CAFE_KEY, CAFE_NAME } from "../views/map3d/cafePlan";
 import { DEALERSHIP_KEY } from "../views/map3d/dealershipPlan";
+import { AIENG_KEY, AIENG_NAME, CLEARED_FOR_AIENG, presentAiEngineering } from "../views/map3d/aiEngineeringPlan";
+import { BOH_GROUNDS, BOH_KEY, BOH_NAME, CLEARED_FOR_BOH, SUPPLIER_HUB_KEY, SUPPLIER_HUB_NAME, presentBusinessHq } from "../views/map3d/businessHqPlan";
 import { planDistrictLife } from "../views/map3d/districtLifePlan";
 import { planDistrictWalkers } from "../views/map3d/districtWalkers";
-import { FINANCIAL_KEY, FINANCIAL_PARK_KEY, financialKey } from "../views/map3d/financialPlan";
+import { FINANCIAL_BUILDINGS, FINANCIAL_PARK_KEY, financialKey } from "../views/map3d/financialPlan";
 import { GALLERIA_KEY, GALLERIA_NAME } from "../views/map3d/galleriaPlan";
 import { planGalleriaLife } from "../views/map3d/galleriaLifePlan";
 import { HILLS_KEY } from "../views/map3d/hillsPlan";
@@ -31,6 +34,10 @@ import { STADIUM_KEY, STADIUM_NAME } from "../views/map3d/stadiumPlan";
 import { YACHT_KEY, YACHT_NAME } from "../views/map3d/yachtPlan";
 import { GOLD_JET_KEY, GOLD_JET_NAME } from "../views/map3d/goldJetIds";
 import { planStreetLights } from "../views/map3d/streetLighting";
+import { ISC_KEY, ISC_NAME, presentInnovationCenter } from "../views/map3d/innovationCenterPlan";
+import { COMMAND_CENTER_PROJECT } from "../views/map3d/commandCenterMove";
+import { presentTeamResidence } from "../views/map3d/teamResidence";
+import { presentCommunityCafe } from "../views/map3d/cafeSite";
 import { MAX_VEHICLES, planDealershipTraffic, planHighwayTraffic, planVehicles, type VehicleKind } from "../views/map3d/vehicles";
 
 // Everything on the Atlas map, as plain rows for the Atlas Data Inventory agent (an n8n workflow
@@ -58,7 +65,7 @@ export interface InventoryBuilding {
   area: string;
   organization: string;
   module: string;
-  /** Active, idle, paused, attention (catalog buildings), Planned (drawn places), Live status (the Automation Plaza), Retired or Vacant lot. */
+  /** Active, idle, paused, attention (catalog buildings), Planned (drawn places), Live status (the Automation Plaza), Simulated (the café's agent visits), Retired or Vacant lot. */
   status: string;
   /** Catalog project whose repository the building runs on, when there is one. */
   project: string;
@@ -160,25 +167,34 @@ function buildingsOf(catalog: Catalog, layout: Layout, scene: Scene3D): Inventor
     });
   };
 
+  // Nov 29 (Khaneil): Atlas Command Center moved into the Library building (the Galleria). It is listed once, as a project
+  // building there; its old tower is off the map and the Galleria is not listed as a building of its own.
+  const ccMoved = !!scene.galleria && scene.towers.some((t) => t.projectId === COMMAND_CENTER_PROJECT);
   for (const t of scene.towers) {
     const p = catalog.projects.find((x) => x.id === t.projectId);
+    if (ccMoved && t.projectId === COMMAND_CENTER_PROJECT) { add({ id: t.key, name: t.name, kind: "Project building", area: "Marketplace", organization: p?.organization ?? "", module: moduleName(p?.module), status: t.status, project: t.projectId, source: `${p?.file ? `catalog/${p.file}` : "catalog"} · src/views/map3d/commandCenterMove.ts` }); continue; }
     add({ id: t.key, name: t.name, kind: "Project building", area: area.get(t.projectId) ?? "", organization: p?.organization ?? "", module: moduleName(p?.module), status: t.status, project: t.projectId, source: p?.file ? `catalog/${p.file}` : "catalog" });
   }
   for (const k of scene.kiosks) add({ id: k.key, name: k.name, kind: "Tool office", area: area.get(k.projectId) ?? "", status: PLANNED, project: k.projectId, source: "catalog tools (src/catalog/roles.ts servicesOf)" });
   if (scene.financial) {
-    add({ id: FINANCIAL_KEY, name: "Financial District", kind: "Public space", area: "Financial District", status: PLANNED, project: "", source: "src/views/map3d/financialPlan.ts" });
     for (const b of scene.financial.buildings) add({ id: financialKey(b.id), name: b.name, kind: "Financial District building", area: "Financial District", status: PLANNED, project: "", source: "src/views/map3d/financialPlan.ts" });
     add({ id: FINANCIAL_PARK_KEY, name: "Financial Park", kind: "Public space", area: "Financial District", status: PLANNED, project: "", source: "src/views/map3d/financialPlan.ts" });
   }
   const stops = scene.communityRail?.loop?.stops ?? [];
   for (const s of stops) add({ id: s.id, name: s.name, kind: "Train station", area: "Perimeter rail loop", status: PLANNED, project: "", source: "src/views/map3d/perimeterRailPlan.ts" });
+  if (scene.businessHq) {
+    add({ id: BOH_KEY, name: BOH_NAME, kind: "Landmark", area: "Financial District", status: PLANNED, project: "benjaire-site", source: "src/views/map3d/businessHqPlan.ts" });
+    add({ id: SUPPLIER_HUB_KEY, name: SUPPLIER_HUB_NAME, kind: "Landmark", area: "Financial District", status: PLANNED, project: "", source: "src/views/map3d/businessHqPlan.ts" });
+  }
   if (scene.dealership) add({ id: DEALERSHIP_KEY, name: "Vantor Motors", kind: "Landmark", area: "Financial District", status: PLANNED, project: "", source: "src/views/map3d/dealershipPlan.ts" });
   if (scene.agency) add({ id: AGENCY_KEY, name: AGENCY_NAME, kind: "Landmark", area: "Bay", status: PLANNED, project: "", source: "src/views/map3d/marketingAgencyPlan.ts" });
   if (scene.mall) add({ id: MALL_KEY, name: "Atlas Marketplace", kind: "Landmark", area: "Marketplace", status: PLANNED, project: "", source: "src/views/map3d/mallPlan.ts" });
   if (scene.commons) add({ id: COMMONS_KEY, name: COMMONS_NAME, kind: "Public space", area: "Marketplace", status: PLANNED, project: "", source: "src/views/map3d/commonsPlan.ts" });
   // On the lawn in front of the Growth & Marketing Studio; its sign and rings show live automation status (src/plaza/plazaState.ts).
   if (scene.plaza) add({ id: PLAZA_KEY, name: PLAZA_NAME, kind: "Public space", area: "Bay", organization: "Atlas", status: "Live status", project: "", source: "src/views/map3d/plazaPlan.ts" });
-  if (scene.galleria) add({ id: GALLERIA_KEY, name: GALLERIA_NAME, kind: "Landmark", area: "Marketplace", status: PLANNED, project: "", source: "src/views/map3d/galleriaPlan.ts" });
+  // Planned on the square east of the plaza, then moved to the lawn block below (Nov 29); agents visit it in their free time (simulated visits, src/views/map3d/cafeVisits.ts).
+  if (scene.cafe) add({ id: CAFE_KEY, name: CAFE_NAME, kind: "Public space", area: "Bay", organization: "Atlas", status: "Simulated", project: "", source: "src/views/map3d/cafePlan.ts" });
+  if (scene.galleria && !ccMoved) add({ id: GALLERIA_KEY, name: GALLERIA_NAME, kind: "Landmark", area: "Marketplace", status: PLANNED, project: "", source: "src/views/map3d/galleriaPlan.ts" });
   if (scene.stadium) add({ id: STADIUM_KEY, name: STADIUM_NAME, kind: "Landmark", area: "Stadium", status: PLANNED, project: "", source: "src/views/map3d/stadiumPlan.ts" });
   // The Atlas yacht is berthed at the marina whenever the map has its harbour; she cruises out with her guests and can be
   // selected and entered wherever she is on her cruise (yachtRidePlan).
@@ -190,6 +206,28 @@ function buildingsOf(catalog: Catalog, layout: Layout, scene: Scene3D): Inventor
     add({ id: AIRPORT_KEY, name: "Atlas Airport", kind: "Landmark", area: "Airport", status: PLANNED, project: "", source: "src/views/map3d/airport.ts" });
     for (const b of AIRPORT_BUILDINGS) add({ id: airportBuildingKey(b.id), name: b.name, kind: "Airport building", area: "Airport", status: PLANNED, project: "", source: "src/views/map3d/airportBuildings.ts" });
   }
+  // Nov 24: the corner objects Business Operations HQ replaced. Only their map models are gone; their
+  // records, modules and agents stay, and the building that houses them is named here.
+  if (scene.businessHq) for (const id of CLEARED_FOR_BOH) {
+    if (out.some((b) => b.id === id)) continue;
+    const fin = FINANCIAL_BUILDINGS.find((b) => financialKey(b.id) === id), host = hostOf(id);
+    add({ id, name: fin?.name ?? "Vantor Motors", kind: fin ? "Financial District building" : "Landmark", area: `Inside ${plain(buildingDisplayName(host ?? BOH_KEY, BOH_NAME))}`, status: "Off the map", project: "", source: "src/views/map3d/businessHqPlan.ts CLEARED_FOR_BOH" });
+  }
+  // Nov 25: AI Engineering Center, and the four Financial District towers whose block it took (map models only).
+  {const ai = presentAiEngineering(scene);
+   if (ai.aiEngineering) {
+    add({ id: AIENG_KEY, name: AIENG_NAME, kind: "Landmark", area: "Financial District", status: PLANNED, project: "", source: "src/views/map3d/aiEngineeringPlan.ts" });
+    for (const id of CLEARED_FOR_AIENG) { const i = out.findIndex((b) => b.id === id); if (i >= 0) out[i] = { ...out[i], area: `Block of ${AIENG_NAME}`, status: "Off the map" }; }
+   }}
+  // Nov 29: Atlas Agent Innovation & Simulation Center on the parcel the towers left (innovationCenterPlan.ts).
+  {const isc = presentInnovationCenter(presentTeamResidence(presentAiEngineering(scene)));
+   if (isc.innovationCenter) add({ id: ISC_KEY, name: ISC_NAME, kind: "Landmark", area: "Waterfront, beside AI Engineering Center", status: PLANNED, project: "", source: "src/views/map3d/innovationCenterPlan.ts" });}
+  // Nov 29: the Team Residence Towers on the old Benjaire HQ lot, where the map's checked move puts them (teamResidence.ts).
+  {const moved = presentTeamResidence(presentAiEngineering(scene)), before = scene.financial?.buildings.find((b) => b.id === "circa"), after = moved.financial?.buildings.find((b) => b.id === "circa");
+   if (before && after && (before.x !== after.x || before.z !== after.z)) { const i = out.findIndex((b) => b.id === financialKey("circa")); if (i >= 0) out[i] = { ...out[i], area: "Business Operations block (old Benjaire HQ lot)", source: "src/views/map3d/teamResidence.ts" }; }}
+  // Nov 29: the Community Pavilion & Café on the lawn block west of the Team Residence Towers, where the checked move puts it (cafeSite.ts).
+  {const moved = presentCommunityCafe(presentTeamResidence(presentAiEngineering(scene)));
+   if (scene.cafe && moved.cafe && moved.cafe.lot.x !== scene.cafe.lot.x) { const i = out.findIndex((b) => b.id === CAFE_KEY); if (i >= 0) out[i] = { ...out[i], area: "Business Operations block (lawn west of the Team Residence Towers)", source: "src/views/map3d/cafeSite.ts" }; }}
   // Removed buildings: their lots stay so nothing else moves (src/views/mapLayout.ts).
   for (const id of OFF_MAP_PROJECTS) {
     const p = catalog.projects.find((x) => x.id === id);
@@ -247,6 +285,15 @@ function objectsOf(scene: Scene3D): { objects: InventoryObject[]; notes: string[
   vehicles(shuttles, "Travel loop shuttles", "src/views/map3d/travelLoops.ts planShuttle");
   vehicles(planHighwayTraffic(scene), "Highway", "src/views/map3d/vehicles.ts planHighwayTraffic");
   vehicles(planDealershipTraffic(scene), "Infrastructure Operations Hub", "src/views/map3d/vehicles.ts planDealershipTraffic");
+  // Business Operations HQ grounds (Khaneil, 2026-11-24): part of the HQ's Blender model, so they don't move.
+  if (scene.businessHq) {
+    const src = "assets/business-operations-hq/build_business_operations_hq.py", { garageCars, boxTrucks, semis } = BOH_GROUNDS.vehicles;
+    add({ category: "Road vehicles", kind: "Parked car", count: garageCars, area: "Business Operations Center parking garage", moves: false, source: src });
+    add({ category: "Road vehicles", kind: "Box truck (parked)", count: boxTrucks, area: "Vendor & Supplier Hub loading yard and lane", moves: false, source: src });
+    add({ category: "Road vehicles", kind: "Semi truck (parked)", count: semis, area: "Vendor & Supplier Hub loading yard", moves: false, source: src });
+    add({ category: "Parking", kind: "Parking garage (3 decks and a roof deck)", count: 1, area: "Business Operations Center", moves: false, source: src });
+    add({ category: "Parking", kind: "Loading yard with two dock doors", count: 1, area: "Vendor & Supplier Hub", moves: false, source: src });
+  }
   if (scene.freight) add({ category: "Road vehicles", kind: "Freight truck", count: 1, area: "Freight route to the airport", moves: true, source: "src/views/map3d/freight.ts planFreight" });
   const galleria = planGalleriaLife(scene);
   if (galleria) {
@@ -298,7 +345,8 @@ function objectsOf(scene: Scene3D): { objects: InventoryObject[]; notes: string[
 /** The whole map inventory, from a catalog: the same layout and scene the map draws by default. */
 export function mapInventory(catalog: Catalog): MapInventory {
   const layout = layoutMap(catalog, [], "district");
-  const scene = buildScene(layout);
+  // What the map draws: the corner objects Business Operations HQ replaced are left out.
+  const scene = presentBusinessHq(buildScene(layout));
   const buildings = buildingsOf(catalog, layout, scene);
   const agents = agentsOf(catalog, buildings);
   const byId = new Map(buildings.map((b) => [b.id, b]));

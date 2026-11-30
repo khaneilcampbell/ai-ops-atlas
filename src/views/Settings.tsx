@@ -16,6 +16,8 @@ import { IntelSettings } from "./IntelSettings";
 import { SyncSettings } from "./SyncSettings";
 import { BackupSetting } from "./BackupSetting";
 import "../styles/production.css";
+import { FLAGS, setFlag, useFlag, type FlagId } from "../lib/flags";
+import { GRAPHICS_PRESETS, setGraphicsPreset, useGraphics, type GraphicsPreset } from "../realism/graphics";
 
 /** Settings in two pages: Connections (accounts, keys, sync, write access) and Preferences. */
 export function SettingsView({ part }: { part: "connections" | "preferences" }) {
@@ -51,6 +53,7 @@ export function SettingsView({ part }: { part: "connections" | "preferences" }) 
       </> : part === "preferences" ? <>
       <TimeZoneSetting />
       <PowerSetting />
+      <LabsSetting />
       <NavigationSetting />
 
       <section className="card" style={{ marginBottom: 16 }}>
@@ -371,7 +374,60 @@ function PowerSetting() {
           </select>
         </label>
       </div>
+      <GraphicsSetting />
     </section>
+  );
+}
+
+/** Realism Engine graphics preset: how much realism the new scenes draw, capped by the setting above when needed. */
+function GraphicsSetting() {
+  const { chosen, preset } = useGraphics();
+  const current = GRAPHICS_PRESETS.find((g) => g.preset === chosen)!;
+  return (
+    <div className="setting">
+      <div className="grow">
+        <div className="label">Graphics quality</div>
+        <div className="muted small">{current.hint}</div>
+        {preset !== chosen && <div className="muted small">Drawing {GRAPHICS_PRESETS.find((g) => g.preset === preset)!.label} now, to keep Atlas smooth on this setting and machine.</div>}
+      </div>
+      <label className="field">
+        <select value={chosen} onChange={(e) => setGraphicsPreset(e.target.value as GraphicsPreset)} aria-label="Graphics quality">
+          {GRAPHICS_PRESETS.map((g) => (
+            <option key={g.preset} value={g.preset}>
+              {g.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+/** Work that ships switched off until Khaneil turns it on. */
+function LabsSetting() {
+  return (
+    <section className="card" style={{ marginBottom: 16 }}>
+      <div className="card-head">
+        <h2 className="grow">Labs</h2>
+      </div>
+      {(Object.keys(FLAGS) as FlagId[]).map((id) => (
+        <LabsFlag key={id} id={id} />
+      ))}
+    </section>
+  );
+}
+function LabsFlag({ id }: { id: FlagId }) {
+  const on = useFlag(id);
+  return (
+    <div className="setting">
+      <div className="grow">
+        <div className="label">{FLAGS[id].label}</div>
+        <div className="muted small">{FLAGS[id].hint}</div>
+      </div>
+      <label className="field">
+        <input type="checkbox" checked={on} onChange={(e) => setFlag(id, e.target.checked)} aria-label={FLAGS[id].label} />
+      </label>
+    </div>
   );
 }
 

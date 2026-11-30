@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { presentAiEngineering } from "./aiEngineeringPlan";
+import { presentBusinessHq } from "./businessHqPlan";
 import { catalog } from "../../catalog";
 import { ATLAS_PROJECT, endpointKey, liveLandmarkConnections } from "../../lib/connections";
 import { landmarkInstances } from "../../modules/instances";
 import { serviceKey } from "../../modules/names";
+import { onMapKey } from "../../modules/workspace";
 import { layoutMap } from "../mapLayout";
 import { landmarkMarksOf, liveLandmarks } from "./landmarkMarks";
 import { anchorsOf } from "./Map3D";
@@ -20,10 +23,12 @@ describe("live buildings connect to Atlas Command Center", () => {
     const live = liveLandmarks(instances, () => ({ health: "good", summary: "Live" }));
     expect(live.length).toBeGreaterThan(0);
     const layout = layoutMap(catalog, [], "district");
-    const anchors = anchorsOf(buildScene(layout), layout);
+    const anchors = anchorsOf(presentAiEngineering(presentBusinessHq(buildScene(layout))), layout);
     const links = ends(live);
     for (const l of live) {
       const key = serviceKey(l.id);
+      // Nov 29: Data Intelligence works inside Atlas Command Center itself, so it needs no line of its own on the map.
+      if (onMapKey(key) === COMMAND_CENTER) continue;
       expect(links.filter(([a, b]) => a === key && b === COMMAND_CENTER), `${l.name} has no line to Atlas Command Center`).toHaveLength(1);
       expect(anchors.has(key), `${l.name} (${key}) is not on the map`).toBe(true);
       expect(anchors.get(key)).not.toBe(anchors.get(COMMAND_CENTER));
@@ -31,10 +36,10 @@ describe("live buildings connect to Atlas Command Center", () => {
     expect(anchors.has(COMMAND_CENTER)).toBe(true);
   });
 
-  it("connects Growth & Marketing Studio once its live data answers", () => {
+  it("connects Product & Growth Studio once its live data answers", () => {
     const live = liveLandmarks(instances, (_, type) => (type === "growth-marketing-studio" ? { health: "good", summary: "Live" } : { health: "unknown", summary: "Not verified" }));
     expect(ends(live)).toEqual([["service:benjaire-marketing", COMMAND_CENTER]]);
-    expect(instances.find((l) => l.id === "benjaire-marketing")?.name).toBe("Growth & Marketing Studio");
+    expect(instances.find((l) => l.id === "benjaire-marketing")?.name).toBe("Product & Growth Studio");
   });
 
   it("draws no line for a building that is not live, and keeps the line and status dot in step", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { catalog } from "../catalog";
 import { agentJobs } from "../catalog/agentJobs";
 import { isAiAgent } from "../catalog/roles";
-import { projectOfficeAgents } from "../catalog/workplaces";
+import { landmarkWorkplace, projectOfficeAgents } from "../catalog/workplaces";
 import { identities } from "../registry/identity";
 import { FIGURE_SCALE, RIG } from "../views/map3d/agentFigures";
 import { FLOOR_BASE, towerTop } from "../views/map3d/models";
@@ -111,7 +111,8 @@ describe("desks", () => {
     const desks = [...defs.values()].flatMap((d) => d.desks);
     for (const a of catalog.agents.filter((x) => !isAiAgent(x))) {
       expect(desks.some((d) => d.agentId === a.id), a.id).toBe(false);
-      if (a.ownedBy && a.status !== "retired") expect(desks.find((d) => d.agentId === a.ownedBy)?.workflows, a.id).toContain(a.id);
+      // An owner that operates a landmark (workspace.yaml `agents`) has no headquarters desk: its workflows show there.
+      if (a.ownedBy && a.status !== "retired" && !landmarkWorkplace(a.ownedBy)) expect(desks.find((d) => d.agentId === a.ownedBy)?.workflows, a.id).toContain(a.id);
     }
     // One workflow run by an agent in another building still points at that agent's desk.
     const flow = [...defs.values()].flatMap((d) => d.workflows).find((w) => w.agentId === "github-merge-flow")!;
@@ -176,11 +177,12 @@ describe("the walk in", () => {
 
 describe("the Inside button", () => {
   it("opens where agents are at their desks now, on the floor with most of them", () => {
-    const benjaire = defs.get("project:benjaire-site")!;
+    // (Benjaire's tower lost its desks to Business Operations Center on Nov 24; any office with desks will do.)
+    const benjaire = [...defs.values()].find((d) => d.desks.length > 0)!;
     const low = [...benjaire.desks].sort((a, b) => a.floor - b.floor)[0];
     const positions = new Map<string, [number, number, number] | null>([[low.agentId, [low.seat.x, low.seat.y, low.seat.z]]]);
     expect(seatedNow(benjaire, positions).map((d) => d.agentId)).toEqual([low.agentId]);
-    expect(busiestOffice(defs, positions)).toMatchObject({ building: { id: "project:benjaire-site" }, floor: low.floor, seated: 1 });
+    expect(busiestOffice(defs, positions)).toMatchObject({ building: { id: benjaire.id }, floor: low.floor, seated: 1 });
   });
 
   it("does not count an agent walking past in the street", () => {
