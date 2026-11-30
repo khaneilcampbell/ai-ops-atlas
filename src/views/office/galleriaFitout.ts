@@ -1,6 +1,6 @@
 import type {Pt} from '../map3d/roads';
 import {ATLAS_STYLE as A} from '../map3d/atlasStyle';
-import {GALLERIA,GALLERIA_BASEMENT,GALLERIA_DOOR,GALLERIA_NOTCH,insidePoly,slabOutline,type GalleriaKind,type GalleriaUnit} from '../map3d/galleriaPlan';
+import {GALLERIA,GALLERIA_BASEMENT,GALLERIA_DOOR,GALLERIA_NOTCH,GALLERIA_UNITS,insidePoly,slabOutline,type GalleriaKind,type GalleriaUnit} from '../map3d/galleriaPlan';
 import {CC_DESK_ROOMS,ccDesks} from './commandCenterInteriorPlan';
 
 /**
@@ -69,6 +69,30 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly s
  }
  // Columns on the reference's 10 m grid that fall inside this unit.
  for(let px=10;px<80;px+=10)for(let py=10;py<60;py+=10){const [x,z]=toIn([px,py]);if(insidePoly(poly,[x,z])&&u.kind!=='market')out.push({p:[x,y,z],s:[.45,BASE[1]-BASE[0]-.3,.45],c:A.stone,...(real?{c:REAL_ROOM_COLUMN}:{})});}
+ return out;
+}
+
+/** Basement finishes with Command Center realism: sealed concrete, as the reference's car parks. */
+/** The atrium balustrade's walnut handrail and bronze shoe with realism, as the Strategy Center's walnut and bronze. */
+export const ATRIUM_HANDRAIL='#6b4a32',ATRIUM_SHOE='#8a6a44';
+export const BASEMENT_CONCRETE='#7b7d7a',BASEMENT_BAY='#6f726f',BASEMENT_SIGN='#1f3a2e',BASEMENT_LIGHT='#fff4dc',BASEMENT_STOP='#d9b44a',BASEMENT_EXIT='#3fae6a';
+/**
+ * Command Center realism's basement (Nov 30): forest-green wayfinding bands with a brass edge on every column of the
+ * 10 m grid, yellow wheel stops at the bay ends, linear lights over the drive aisles and green exit signs at the lift
+ * core and the stair. Only boxes, so it stays inside the floor's one instanced draw.
+ */
+export function basementDetail(y:number):B[]{
+ const out:B[]=[],[bx0,bz0]=toIn([0,0]),[bx1,bz1]=toIn([80,60]),x0=Math.min(bx0,bx1),x1=Math.max(bx0,bx1),z0=Math.min(bz0,bz1),z1=Math.max(bz0,bz1);
+ const h=GALLERIA_IN.heights[0];
+ for(let px=10;px<80;px+=10)for(let py=10;py<60;py+=10){const [x,z]=toIn([px,py]);out.push({p:[x,y+1.45,z],s:[.5,.3,.5],c:BASEMENT_SIGN},{p:[x,y+1.75,z],s:[.51,.03,.51],c:'#b08d57'});}
+ // Wheel stops at both ends of each parking unit's bay rows (the same rows fitout's bay lines use).
+ for(const u of GALLERIA_UNITS)if(u.floor===0&&u.kind==='parking'){const poly=u.poly.map(toIn),xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]),ux0=Math.min(...xs),ux1=Math.max(...xs),uz0=Math.min(...zs),uz1=Math.max(...zs);
+  for(let x=ux0+1.57;x<ux1-.6;x+=1.15)for(const z of [uz0+.6,uz1-.6])if(insidePoly(poly,[x,z]))out.push({p:[x,y,z],s:[.6,.06,.08],c:BASEMENT_STOP});
+  // Linear lights over the drive aisle down the middle of the unit.
+  for(let x=ux0+1;x<ux1-.5;x+=2.3)out.push({p:[x,y+h-.12,(uz0+uz1)/2],s:[1.2,.04,.08],c:BASEMENT_LIGHT});}
+ // Exit signs at the lift core and the stair foot.
+ const [lx,lz]=toIn([50,52]);out.push({p:[lx-1.05,y+2.2,lz],s:[.06,.18,.5],c:BASEMENT_EXIT});
+ out.push({p:[(x0+x1)/2,y+h-.3,z1-.2],s:[.6,.18,.04],c:BASEMENT_EXIT},{p:[(x0+x1)/2,y+h-.3,z0+.2],s:[.6,.18,.04],c:BASEMENT_EXIT});
  return out;
 }
 

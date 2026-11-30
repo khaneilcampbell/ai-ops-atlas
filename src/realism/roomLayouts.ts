@@ -213,11 +213,22 @@ export function officeLayout(unit: string): RoomLayout {
   return layout(unit, [piece("workstation", "mission-control", at(desks)), piece("task_chair", "mission-control", chairs)], seatsOf(chairs));
 }
 
+/** Ground floor café: coffee tables with a lounge chair either side, set on a loose grid. */
+export function cafeLayout(unit = "F1-cafe"): RoomLayout {
+  const C = FURN.coffee_table, L = FURN.lounge_chair, tables = gridIn(unit, [C.width + L.width * 2 + 1.0, 3.0], [C.width + L.width * 2 + 0.2, L.depth], 0.4);
+  const chairs = tables.flatMap(([x, z]) => [{ p: [x - C.width / 2 - L.width / 2 - 0.05, 0, z] as [number, number, number], yaw: -Math.PI / 2 }, { p: [x + C.width / 2 + L.width / 2 + 0.05, 0, z] as [number, number, number], yaw: Math.PI / 2 }]);
+  return layout(unit, [piece("coffee_table", "cc-furniture", at(tables)), piece("lounge_chair", "cc-furniture", chairs)], seatsOf(chairs));
+}
+/** Ground floor visitor desk: the reception desk, smaller room, centred at the back. */
+export function visitorDeskLayout(unit = "F1-bakery"): RoomLayout {
+  return layout(unit, [piece("reception_desk", "cc-furniture", [{ p: [0, 0, -unitHalf(unit)[1] + 1.6], yaw: 0 }])]);
+}
+
 /** Every furnished room in the building, by floor (GALLERIA_UNITS floor index): the cutaway draws these. */
 export function buildingLayouts(busy: { mission: number; workstations: number }): RoomLayout[] {
   return [
     // Ground floor
-    receptionLayout(), officeLayout("F1-fashion"), officeLayout("F1-jewellery"), readingLayout("F1-watches"),
+    receptionLayout(), officeLayout("F1-fashion"), officeLayout("F1-jewellery"), readingLayout("F1-watches"), cafeLayout(), readingLayout("F1-fastfood"), visitorDeskLayout(),
     // Floor 1
     stacksLayout(), readingLayout(), libraryLayout("F2-leather"), libraryLayout("F2-cosmetics"), libraryLayout("F2-market"),
     // Floor 2

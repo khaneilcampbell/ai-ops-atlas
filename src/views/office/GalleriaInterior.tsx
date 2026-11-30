@@ -22,7 +22,7 @@ import {preloadMissionAssets,preloadStrategyAssets} from '../../realism/assets';
 import {MISSION_NAME,MISSION_OFFICE_ID,MISSION_UNIT_ID} from '../../realism/missionControlPlan';
 import '../../styles/skyline.css';
 import '../../styles/strategy-center.css';
-import {BASE,COLUMN_IN,FINISH,GALLERIA_IN,centroid,fitout,galleriaRuns,lobbyDoor,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
+import {ATRIUM_HANDRAIL,ATRIUM_SHOE,BASE,BASEMENT_BAY,BASEMENT_CONCRETE,COLUMN_IN,FINISH,basementDetail,GALLERIA_IN,centroid,fitout,galleriaRuns,lobbyDoor,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
 export {GALLERIA_IN,fitout,galleriaRuns,toIn};
 export type {GalleriaRun} from './galleriaFitout';
 const ALL=99;
@@ -65,21 +65,25 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc,realRooms=NO_
  },[plate,atrium,y,floor,cc]);
  useEffect(()=>()=>{geo.slab.dispose();geo.glass?.dispose();geo.band?.dispose();},[geo]);
  const units=useMemo(()=>GALLERIA_UNITS.filter(u=>u.floor===floor),[floor]);
- const floors=useMemo(()=>units.map(u=>({id:u.id,c:realRooms.includes(u.id)?REAL_ROOM_FLOOR:FINISH[u.kind],geo:slabGeometry(u.poly.map(toIn),y,.02)})),[units,y,realRooms]);
+ // With realism on (cc), the basement is sealed concrete with darker bays, as in the reference car parks.
+ const basementReal=floor===0&&!!cc;
+ const floors=useMemo(()=>units.map(u=>({id:u.id,c:realRooms.includes(u.id)?REAL_ROOM_FLOOR:basementReal&&u.kind==='parking'?BASEMENT_BAY:FINISH[u.kind],geo:slabGeometry(u.poly.map(toIn),y,.02)})),[units,y,realRooms,basementReal]);
  useEffect(()=>()=>{for(const f of floors)f.geo.dispose();},[floors]);
  const boxes=useMemo(()=>{
   const out:B[]=[];
   for(const u of units)out.push(...fitout(u,y,cutaway&&centroid(u.poly.map(toIn))[1]>2,realRooms));
   // The lobby's front door and walkway in (GALLERIA_DOOR).
   if(floor===1)out.push(...lobbyDoor(y));
+  if(basementReal)out.push(...basementDetail(y));
   // Glass balustrade with a warm rail round the atrium.
-  if(atrium)atrium.forEach((a,i)=>{const b=atrium[(i+1)%atrium.length];out.push(seg(a,b,y,1,.04,skin.glassTop),seg(a,b,y+1,.05,.08,skin.rail));});
+  // With realism (cc) it is the reference atrium's: a bronze shoe, the glass, and a wide walnut handrail.
+  if(atrium)atrium.forEach((a,i)=>{const b=atrium[(i+1)%atrium.length];out.push(seg(a,b,y,1,.04,skin.glassTop),seg(a,b,y+1,.05,cc?.14:.08,cc?ATRIUM_HANDRAIL:skin.rail));if(cc)out.push(seg(a,b,y,.1,.1,ATRIUM_SHOE));});
   // Lift and stair core beside the north lobby (plan grid 6/F).
   const [lx,lz]=toIn([50,52]);out.push({p:[lx,y,lz],s:[1.8,GALLERIA_IN.heights[floor]-.2,1.6],c:'#b3beb8'});
   return out;
- },[units,y,cutaway,atrium,floor,skin,realRooms]);
+ },[units,y,cutaway,atrium,floor,skin,realRooms,basementReal,cc]);
  return <group>
-  <mesh geometry={geo.slab} receiveShadow castShadow><meshStandardMaterial color={floor===0?'#8a8f8b':skin.plate} roughness={.5}/></mesh>
+  <mesh geometry={geo.slab} receiveShadow castShadow><meshStandardMaterial color={floor===0?(basementReal?BASEMENT_CONCRETE:'#8a8f8b'):skin.plate} roughness={.5}/></mesh>
   {floors.map(f=><mesh key={f.id} geometry={f.geo} receiveShadow><meshStandardMaterial color={f.c} roughness={.75}/></mesh>)}
   {geo.glass&&(cc?<mesh geometry={geo.glass} material={cc.get('cutawayGlass')}/>:<mesh geometry={geo.glass}><meshStandardMaterial color={skin.glassTop} transparent opacity={.22} depthWrite={false} side={THREE.DoubleSide} emissive="#f0c27a" emissiveIntensity={night?.25:0}/></mesh>)}
   {geo.band&&cc&&<mesh geometry={geo.band} material={cc.get('bandGraphite')} castShadow/>}

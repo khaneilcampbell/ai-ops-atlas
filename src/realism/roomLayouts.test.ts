@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { insidePoly, GALLERIA_UNITS } from "../views/map3d/galleriaPlan";
-import { fitout, REAL_ROOM_WALL, toIn } from "../views/office/galleriaFitout";
+import { ATRIUM_HANDRAIL, ATRIUM_SHOE, BASE, BASEMENT_EXIT, BASEMENT_SIGN, BASEMENT_STOP, basementDetail, fitout, REAL_ROOM_FRONT, REAL_ROOM_WALL, toIn } from "../views/office/galleriaFitout";
 import { ccDesks } from "../views/office/commandCenterInteriorPlan";
 import { roomToInterior } from "../views/office/CutawayRooms";
 import { REAL_ROOM_UNITS, buildingLayouts, meetingLayout, missionLayout, quietLayout, reviewLayout, planToRoom, roomToPlan, strategyLayout, workstationsLayout } from "./roomLayouts";
@@ -96,5 +96,31 @@ describe("Shared furniture library (assets/cc-furniture, Blender pipeline)", asy
       for (const m of BUILD.assets[a].materials) expect(union, `${a}: ${m}`).toContain(`"${m}"`);
     }
     expect(bytes).toBeLessThan(300_000);
+  });
+});
+
+describe("ground floor, basement and atrium (unified building)", () => {
+  it("furnishes the café, break room and visitor desk from the shared furniture", () => {
+    const all = buildingLayouts({ mission: 0, workstations: 0 });
+    for (const unit of ["F1-cafe", "F1-fastfood", "F1-bakery"]) {
+      const l = all.find((x) => x.unit === unit);
+      expect(l, unit).toBeDefined();
+      expect(l!.pieces.every((p) => p.dir === "cc-furniture" || p.dir === "mission-control")).toBe(true);
+      expect(l!.pieces.reduce((n, p) => n + p.items.length, 0)).toBeGreaterThan(0);
+    }
+  });
+  it("puts a wayfinding band on every basement column and wheel stops inside the parking bays", () => {
+    const d = basementDetail(BASE[0]);
+    const bands = d.filter((b) => b.c === BASEMENT_SIGN);
+    expect(bands.length).toBe(7 * 5);
+    const stops = d.filter((b) => b.c === BASEMENT_STOP);
+    expect(stops.length).toBeGreaterThan(20);
+    const parking = GALLERIA_UNITS.filter((u) => u.floor === 0 && u.kind === "parking").map((u) => u.poly.map(toIn));
+    for (const s of stops) expect(parking.some((poly) => insidePoly(poly, [s.p[0], s.p[2]]))).toBe(true);
+    expect(d.some((b) => b.c === BASEMENT_EXIT)).toBe(true);
+  });
+  it("uses the walnut rooms' bronze for the atrium rail's shoe", () => {
+    expect(ATRIUM_SHOE).toBe(REAL_ROOM_FRONT);
+    expect(ATRIUM_HANDRAIL).not.toBe(ATRIUM_SHOE);
   });
 });
