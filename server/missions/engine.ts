@@ -30,6 +30,7 @@ import {
   workKind,
 } from "../../src/missions/departments";
 import {
+  allowedTools,
   authorizeMissionTask,
   gateBinding,
   missionBinding,
@@ -112,6 +113,44 @@ export interface Deps {
   now?: () => number;
   random?: () => string;
   dryRun?: DryRunScript;
+  /** Live dispatch (Phase 2): the n8n orchestrator. Absent or unconfigured, live tasks wait. */
+  adapter?: MissionAdapter;
+  /** ATLAS_MISSIONS_LIVE: Khaneil's switch for live missions. Off by default. */
+  live?: boolean;
+}
+
+/** What a live task is sent with. The nonce is sent once and only its hash is stored. */
+export interface MissionEnvelope {
+  schema_version: typeof SCHEMA_VERSION;
+  message_type: "task_assignment";
+  message_id: string;
+  mission_id: string;
+  mission_code: string;
+  task_id: string;
+  task_key: string;
+  title: string;
+  objective: string;
+  department: DepartmentId;
+  agent_id: string;
+  work: string;
+  deliverables: string[];
+  acceptance: string[];
+  findings_to_address: string[];
+  allowed_tools: string[];
+  max_cost_usd: number;
+  attempt: number;
+  idempotency_key: string;
+  nonce: string;
+  correlation_id: string;
+  callback_path: string;
+  deadline: string;
+}
+
+export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: string } | { state: "unknown"; error: string };
+
+export interface MissionAdapter {
+  configured: boolean;
+  dispatch(envelope: MissionEnvelope): Promise<DispatchAnswer>;
 }
 
 const nowOf = (d: Deps) => (d.now ? d.now() : Date.now());
@@ -191,6 +230,7 @@ interface TaskRow {
   run_if: unknown;
   authorizes: unknown;
   deliverables: unknown;
+  acceptance: unknown;
   state: MissionTaskState;
   outcome: "passed" | "changes_requested" | null;
   attempts: number;
@@ -214,7 +254,7 @@ interface TaskRow {
 
 const MISSION_COLS =
   "id, code, title, objective, desired_outcome, sponsor, coordinator, state, resume_state, state_reason, priority, autonomy, mode, budget_usd::float8 AS budget_usd, spent_usd::float8 AS spent_usd, deadline, constraints, template, plan, plan_problems, correlation_id, approval_id, partial, completed_at, created_at, updated_at";
-const TASK_COLS = `t.id, t.mission_id, t.plan_key, t.title, t.kind, t.department, t.work, t.agent_id, t.reviews, t.run_if, t.authorizes, t.deliverables, t.state, t.outcome, t.attempts, t.revisions, t.info_requests,
+const TASK_COLS = `t.id, t.mission_id, t.plan_key, t.title, t.kind, t.department, t.work, t.agent_id, t.reviews, t.run_if, t.authorizes, t.deliverables, t.acceptance, t.state, t.outcome, t.attempts, t.revisions, t.info_requests,
   t.max_cost_usd::float8 AS max_cost_usd, t.cost_usd::float8 AS cost_usd, t.findings, t.authorized_by, t.approval_id, t.lease_until, t.idempotency_key, t.nonce_hash, t.external_execution_id, t.blocked_reason, t.error, t.started_at, t.finished_at,
   (SELECT coalesce(jsonb_agg(p.plan_key ORDER BY p.plan_key), '[]'::jsonb) FROM atlas.mission_dependencies md JOIN atlas.mission_tasks p ON p.id = md.depends_on WHERE md.task_id = t.id) AS depends_on`;
 
@@ -414,11 +454,13 @@ export async function createMission(
   const v = validateMissionRequest(input, nowOf(d));
   if (!v.ok) throw new MissionRefusal(v.problems.join(" "), 400);
   const req = v.value;
-  if (req.mode === "live")
+  if (req.mode === "live" && !d.live)
     throw new MissionRefusal(
-      "Live missions open in Phase 2, once the department adapters exist and the agents hold their tool grants. Run it as a dry run for now.",
+      "Live missions are switched off (ATLAS_MISSIONS_LIVE). Khaneil turns them on once the department adapters are published and the agents hold their tool grants. Run it as a dry run for now.",
       400,
     );
+  if (req.mode === "live" && !d.adapter?.configured)
+    throw new MissionRefusal("Live missions need the mission orchestrator's n8n keys on the site. Run it as a dry run for now.", 400);
   const r = await rosterMaps(d);
   return d.db.tx(async (db) => {
     const [{ n }] = await db.query<{ n: number }>(
@@ -1247,6 +1289,46 @@ async function addDeliverable(
   );
 }
 
+/** Live: send the claimed attempt to the n8n orchestrator. A refusal counts as a failed attempt. */
+async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: string, lease: string): Promise<boolean> {
+  if (!d.live || !d.adapter?.configured) {
+    await failAttempt(d, db, m, t, "Live dispatch is switched off or the orchestrator's keys aren't set.", true);
+    return true;
+  }
+  const envelope: MissionEnvelope = {
+    schema_version: SCHEMA_VERSION,
+    message_type: "task_assignment",
+    message_id: `assign-${t.id}-${t.attempts}-${nonce.slice(0, 8)}`,
+    mission_id: m.id,
+    mission_code: m.code,
+    task_id: t.id,
+    task_key: t.plan_key,
+    title: t.title,
+    objective: m.objective,
+    department: t.department,
+    agent_id: t.agent_id,
+    work: t.work,
+    deliverables: json<string[]>(t.deliverables, []),
+    acceptance: json<string[]>(t.acceptance, []),
+    findings_to_address: json<string[]>(t.findings, []),
+    allowed_tools: allowedTools(t.work, t.agent_id),
+    max_cost_usd: t.max_cost_usd,
+    attempt: t.attempts,
+    idempotency_key: t.idempotency_key!,
+    nonce,
+    correlation_id: m.correlation_id,
+    callback_path: "/api/hooks/mission-message",
+    deadline: lease,
+  };
+  const answer = await d.adapter.dispatch(envelope);
+  if (answer.state === "refused") {
+    await failAttempt(d, db, m, t, answer.error, false);
+    return true;
+  }
+  await logEvent(db, { missionId: m.id, taskId: t.id, kind: answer.state === "accepted" ? "task.sent" : "task.send_unclear", actor: "n8n", detail: answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${t.attempts})` : answer.error });
+  return true;
+}
+
 /** Claim and send one attempt. In a dry run the "send" is a simulated report through the normal message path. */
 async function dispatch(
   d: Deps,
@@ -1278,7 +1360,7 @@ async function dispatch(
   t.state = "dispatching";
   t.attempts = attempt;
   t.idempotency_key = key;
-  if (m.mode !== "dry_run") return true; // Phase 2: the n8n adapter sends the envelope here.
+  if (m.mode !== "dry_run") return sendLive(d, db, m, t, nonce, lease);
   const script = d.dryRun ?? (() => ({ kind: "complete" as const }));
   const answer = script({
     key: t.plan_key,
