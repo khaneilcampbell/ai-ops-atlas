@@ -102,7 +102,7 @@ function gallery(k:number):Pt[]{
  * own height: strollers circle the gallery walk, shoppers step from it into a shop and back, one
  * member of staff stands in each unit, and in the basement drivers walk from the lift to the cars.
  */
-export function galleriaCrowd(floor:number,y:number):CrowdPerson[]{
+export function galleriaCrowd(floor:number,y:number,realRooms:readonly string[]=NO_ROOMS):CrowdPerson[]{
  const out:CrowdPerson[]=[],person=(id:string,path:[number,number,number][],dwell:number[],speed:number,phase:number,i:number):CrowdPerson=>({id,level:floor,color:SHIRTS[(i*5+floor)%SHIRTS.length],pose:path.length===1?'stand':'walk',path,dwell,speed,phase});
  const units=GALLERIA_UNITS.filter(u=>u.floor===floor);
  if(floor===0){
@@ -128,7 +128,8 @@ export function galleriaCrowd(floor:number,y:number):CrowdPerson[]{
  // On the ground floor some shoppers walk out through the main entrance and back in later.
  if(floor===1){const door=toIn(GALLERIA_DOOR.at),outside=toIn([12,25.6]);
   for(let i=0;i<3;i++){const start=ring[(i*4)%ring.length];out.push(person(`x${i}`,[start,[door[0],y,door[1]],[outside[0]+i*.6,y,outside[1]+(i-1)*.8],[door[0],y,door[1]]],[2,0,9,0],1.1,i*7,i+15));}}
- units.filter(u=>u.kind!=='service').forEach((u,i)=>{
+ // A room drawn from its real layout has its own seats (and agents at its desks), so no extra figure stands in its furniture.
+ units.filter(u=>u.kind!=='service'&&!realRooms.includes(u.id)).forEach((u,i)=>{
   const [x,z]=centroid(u.poly.map(toIn));
   out.push(person(`t${u.id}`,[[x+.6,y,z+.4]],[0],1,i,i+3));
   const [wx,wz]=walk.reduce((b,p)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(b[0]-x,b[1]-z)?p:b,walk[0]);
@@ -178,8 +179,8 @@ function Fins({floors,stacked,skin,cc}:{floors:number[];stacked:boolean;skin:Com
  return <Boxes items={items} material={cc?.get('finBronze')}/>;
 }
 
-function FloorCrowd({floor,animate}:{floor:number;animate:boolean}){
- const people=useMemo(()=>galleriaCrowd(floor,BASE[floor]),[floor]);
+function FloorCrowd({floor,animate,realRooms=NO_ROOMS}:{floor:number;animate:boolean;realRooms?:readonly string[]}){
+ const people=useMemo(()=>galleriaCrowd(floor,BASE[floor],realRooms),[floor,realRooms]);
  return <AgencyCrowd people={people} animate={animate}/>;
 }
 
@@ -242,7 +243,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
    {floors.map(f=><group key={f} position={[0,offset(f)-BASE[f],0]}>
     <Floor skin={skin} cc={cc} realRooms={realism?REAL_ROOM_UNITS:undefined} floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{if(strategy&&u.id===STRATEGY_UNIT_ID){enterBuilding(STRATEGY_OFFICE_ID,true);return;}if(realism&&u.id===MISSION_UNIT_ID){enterBuilding(MISSION_OFFICE_ID,true);return;}setAgentNote(null);setPicked(u);}}/>
     {realism&&f===3&&<CutawayRooms y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents}/>}
-    <FloorCrowd floor={f} animate={!reduced}/>
+    <FloorCrowd floor={f} animate={!reduced} realRooms={realism?REAL_ROOM_UNITS:undefined}/>
     <Runs floor={f}/>
     {seated.filter(s=>s.floor===f).map(s=>{const [x,z]=seatOf(s);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
     {mode===ALL&&<Html position={[-18,BASE[f]+.3,0]} center><span className="skyline-room-label building-floor-label">{GALLERIA_FLOORS[f].label}</span></Html>}

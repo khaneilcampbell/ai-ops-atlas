@@ -31,7 +31,7 @@ export const seg=(a:Pt,b:Pt,y:number,h:number,t:number,c:string):B=>({p:[(a[0]+b
  * cabinets, and parked cars between the basement columns.
  */
 /** Walnut and bronze for the walls of rooms drawn from their realistic layout (realism/roomLayouts.ts), as inside them. */
-export const REAL_ROOM_WALL='#5b3e2b',REAL_ROOM_FRONT='#8a6a44',REAL_ROOM_FLOOR='#2b2c2d';
+export const REAL_ROOM_WALL='#5b3e2b',REAL_ROOM_COLUMN='#2f3231',REAL_ROOM_FRONT='#8a6a44',REAL_ROOM_FLOOR='#2b2c2d';
 export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly string[]=[]):B[]{
  const real=realRooms.includes(u.id);
  const poly=u.poly.map(toIn),out:B[]=[];
@@ -68,7 +68,7 @@ export function fitout(u:GalleriaUnit,y:number,near:boolean,realRooms:readonly s
   case 'service':grid(1.8,(x,z)=>out.push({p:[x,y,z],s:[1.2,2,.6],c:'#c9cfc6'}));break;
  }
  // Columns on the reference's 10 m grid that fall inside this unit.
- for(let px=10;px<80;px+=10)for(let py=10;py<60;py+=10){const [x,z]=toIn([px,py]);if(insidePoly(poly,[x,z])&&u.kind!=='market')out.push({p:[x,y,z],s:[.45,BASE[1]-BASE[0]-.3,.45],c:A.stone});}
+ for(let px=10;px<80;px+=10)for(let py=10;py<60;py+=10){const [x,z]=toIn([px,py]);if(insidePoly(poly,[x,z])&&u.kind!=='market')out.push({p:[x,y,z],s:[.45,BASE[1]-BASE[0]-.3,.45],c:A.stone,...(real?{c:REAL_ROOM_COLUMN}:{})});}
  return out;
 }
 
