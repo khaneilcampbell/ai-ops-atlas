@@ -18,8 +18,12 @@ export type MissionAsset = (typeof MISSION_ASSETS)[number];
 /** The building's shared furniture library (assets/cc-furniture): lounge pieces for the quiet room, atrium and reception. */
 export const FURNITURE_ASSETS = ["lounge_chair", "sofa", "coffee_table", "side_table", "bookshelf", "bookshelf_lod1", "reading_table", "reception_desk"] as const;
 export type FurnitureAsset = (typeof FURNITURE_ASSETS)[number];
-/** The shared architectural kit (assets/atlas-kit): fluted wall panel (0.3 m), curtain-wall bay (2.8 m) and linear LED (1.2 m), each one module. */
-export const KIT_ASSETS = ["wall_panel", "window_bay", "ceiling_light"] as const;
+/**
+ * The shared architectural kit (assets/atlas-kit): fluted wall panel (0.3 m), curtain-wall bay (2.8 m) and linear LED
+ * (1.2 m), each one module; and the floor cutaway's pieces at its cut height: walnut partition (0.3 m), outer glazing
+ * (2.8 m), atrium glass front (1.4 m), bronze double door, and the area rug under seating groups.
+ */
+export const KIT_ASSETS = ["wall_panel", "window_bay", "ceiling_light", "partition_low", "glazing_low", "glass_front_low", "door_low", "area_rug"] as const;
 export type KitAsset = (typeof KIT_ASSETS)[number];
 /** Which folder a model lives in (public/models/<dir>/), built by that folder's Blender script. */
 export type AssetDir = "strategy-center" | "mission-control" | "cc-furniture" | "atlas-kit";

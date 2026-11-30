@@ -1,6 +1,47 @@
 {
  "_comment": "Atlas architectural kit: reusable components on the Strategy Center's standard (assets/strategy-center/plan.json gives heights, slat and window sizes). Rooms place them by module and stretch a run by at most a few percent so it fills a wall exactly.",
- "wallPanel": {"module": 0.3, "_module": "2 slats at the Strategy Center pitch (slat + gap, every other bay): small enough that even the short runs beside the door and the screen stretch under 3%"},
- "windowBay": {"module": 2.8, "_module": "GLASS_PANE_M in galleriaPlan.ts, the exterior curtain wall's pane width"},
- "ceilingLight": {"module": 1.2, "channel": 0.07, "channelDepth": 0.014}
+ "wallPanel": {
+  "module": 0.3,
+  "_module": "2 slats at the Strategy Center pitch (slat + gap, every other bay): small enough that even the short runs beside the door and the screen stretch under 3%"
+ },
+ "windowBay": {
+  "module": 2.8,
+  "_module": "GLASS_PANE_M in galleriaPlan.ts, the exterior curtain wall's pane width"
+ },
+ "ceilingLight": {
+  "module": 1.2,
+  "channel": 0.07,
+  "channelDepth": 0.014
+ },
+ "cutaway": {
+  "_comment": "Command Center floor cutaway (Nov 30, Blender pass): the rooms are cut at the cutaway's wall height so their furniture shows from above. 0.9 interior units at GALLERIA_IN.k = 0.42 is 2.14 m; every cutaway piece stops at this height with a section cap.",
+  "height": 2.14,
+  "partition": {
+   "module": 0.3,
+   "core": 0.1,
+   "cap": 0.035,
+   "capOver": 0.015,
+   "_module": "Two slats a face at the Strategy Center pitch, both faces fluted: a cutaway partition is seen from the room and from the corridor"
+  },
+  "glazing": {
+   "module": 2.8,
+   "_module": "GLASS_PANE_M: the exterior's pane width, so the rooms' outer glass shares the curtain wall's grid"
+  },
+  "glassFront": {
+   "module": 1.4,
+   "shoe": 0.08,
+   "_module": "Half a pane: the atrium-side shopfront glazing, with a bronze shoe"
+  },
+  "door": {
+   "width": 1.8,
+   "frame": 0.06,
+   "handle": 0.7,
+   "_width": "The Strategy Center's door width (assets/strategy-center/plan.json door.width)"
+  },
+  "rug": {
+   "width": 2.6,
+   "depth": 1.8,
+   "border": 0.06
+  }
+ }
 }

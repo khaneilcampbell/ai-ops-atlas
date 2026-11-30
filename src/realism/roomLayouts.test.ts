@@ -66,14 +66,12 @@ describe("One layout per room, drawn by the room and by the building cutaway (No
     expect(chairs[n - 1].yaw).toBeCloseTo(0.35);
   });
 
-  it("stops the cutaway drawing boxes in those rooms, and walls them in walnut instead", () => {
+  it("stops the cutaway drawing boxes in those rooms: only the building's columns are left, the walls come from the kit", () => {
     for (const id of REAL_ROOM_UNITS) {
       const u = unit(id), boxes = fitout(u, 0, false), real = fitout(u, 0, false, REAL_ROOM_UNITS);
       expect(real.length).toBeLessThan(boxes.length);
-      // Only walls (a wall's length runs along x before its turn) and the building's columns are left.
-      const walls = real.filter((b) => b.c === REAL_ROOM_WALL);
-      expect(walls.length).toBeGreaterThan(0);
-      for (const b of real) expect(b.s[1] >= 0.06 && (b.r !== undefined || b.s[0] === 0.45), `${id}`).toBe(true);
+      for (const b of real) expect(b.s[0] === 0.45 && b.r === undefined, `${id}`).toBe(true);
+      expect(real.some((b) => b.c === REAL_ROOM_WALL)).toBe(false);
     }
   });
 });

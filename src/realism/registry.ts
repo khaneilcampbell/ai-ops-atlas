@@ -58,4 +58,10 @@ export const ASSET_REGISTRY: Record<string, AssetEntry> = {
   wall_panel: { dir: "atlas-kit", category: "architecture", what: "Fluted walnut acoustic wall panel, 0.3 m module", cutaway: false, dims: "assets/atlas-kit/plan.json" },
   window_bay: { dir: "atlas-kit", category: "architecture", what: "Curtain-wall bay on the exterior pane grid, 2.8 m module", cutaway: false, dims: "assets/atlas-kit/plan.json" },
   ceiling_light: { dir: "atlas-kit", category: "lighting", what: "Recessed linear LED, 1.2 m module", cutaway: false, dims: "assets/atlas-kit/plan.json" },
+  // The floor cutaway's architecture (Nov 30, Blender pass): the Strategy Center's walls, glass and door at the cut height.
+  partition_low: { dir: "atlas-kit", category: "architecture", what: "Fluted walnut partition, both faces, brass-edged cap at the cut, 0.3 m module", cutaway: true, dims: "assets/atlas-kit/plan.json" },
+  glazing_low: { dir: "atlas-kit", category: "architecture", what: "A room's outer glass on the exterior pane grid, graphite mullions, sill and head, 2.8 m module", cutaway: true, dims: "assets/atlas-kit/plan.json" },
+  glass_front_low: { dir: "atlas-kit", category: "architecture", what: "Atrium-side glass front in graphite mullions on a bronze shoe, 1.4 m module", cutaway: true, dims: "assets/atlas-kit/plan.json" },
+  door_low: { dir: "atlas-kit", category: "architecture", what: "Bronze-framed double glass door with pull handles (the Strategy Center's door)", cutaway: true, dims: "assets/atlas-kit/plan.json" },
+  area_rug: { dir: "atlas-kit", category: "furniture", what: "Low-pile rug with a forest felt border, under seating groups", cutaway: true, dims: "assets/atlas-kit/plan.json" },
 };

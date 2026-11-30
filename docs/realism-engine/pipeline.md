@@ -10,7 +10,7 @@ and components.
 |---|---|---|
 | Blender 5.3.0 | Khaneil's Mac, `/Applications/Blender.app` (not on PATH) | Works headless (`--background --python`), glTF exporter available |
 | `bpy` 5.3.0 Python module | cloud sessions (`pip install bpy`) | Same build scripts run here |
-| Blender MCP (live editing) | Claude app on the Mac | Not connected: start the server from the Blender MCP add-on panel in Blender to use it. The pipeline doesn't need it |
+| Blender MCP (live editing) | Claude app on the Mac, Blender Lab "MCP" add-on 1.0.3 | Connected Nov 30 (starts with Blender, port 9876). Used to review builds; nothing shipped is edited by hand |
 | three 0.187, @react-three/fiber 8.18, drei 9.122, postprocessing 6.39 | `package.json` | Unchanged, nothing upgraded |
 | Pillow | Python | Texture resizing (`build_textures.py`) |
 | gltf-transform, meshoptimizer, Draco, KTX2/Basis | none | Not installed on purpose: see "Compression" |
@@ -24,7 +24,10 @@ and components.
 - **Production files**: `public/models/<set>/*.glb` and `public/textures/<slot>/<map>-<size>.jpg`. These are only
   ever written by the scripts.
 - **Sets**: `strategy-center` (the standard), `mission-control`, `cc-furniture` (the building's shared furniture),
-  `atlas-kit` (architectural components: `wall_panel` 0.3 m, `window_bay` 2.8 m, `ceiling_light` 1.2 m).
+  `atlas-kit` (architectural components: `wall_panel` 0.3 m, `window_bay` 2.8 m, `ceiling_light` 1.2 m, and the floor
+  cutaway's `partition_low` 0.3 m, `glazing_low` 2.8 m, `glass_front_low` 1.4 m, `door_low` and `area_rug`).
+- **Review scene**: `assets/command-center/build_review.py` builds a `.blend` of the whole building from the app's own
+  layouts (`src/realism/reviewScene.test.ts` writes them) and GLBs, with a camera per floor. It is for review only.
 - **Registry**: `src/realism/registry.ts` lists every model's category, folder, far model (LOD1), whether the
   cutaway draws it, its plan and where its interaction anchors come from.
 - **Licences**: `assets/LICENSES.json`, written by `build_textures.py`.

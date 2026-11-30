@@ -1,0 +1,1 @@
+- 2026-11-30 · Command Center floors now show every furnished room in the Strategy Center's look: fluted walnut walls, glass on the outside and toward the atrium with a bronze door, polished stone floors and rugs under the seating (Labs > Atlas Command Center realism)
