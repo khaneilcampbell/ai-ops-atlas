@@ -134,9 +134,11 @@ engine dispatch (claimed attempt, one-time nonce, idempotency key, lease)
   → server/missions/n8nAdapter.ts  POST {N8N_BASE_URL}/webhook/atlas-mission-orchestrator
       Bearer N8N_BRIDGE_TOKEN, idempotency-key header, 15 s timeout
       2xx accepted · 4xx refused (404 = orchestrator not published) → failed attempt · else unclear
-  → n8n "Atlas | Organizational Mission Orchestrator" (rCZxvlIzXlXCSr1c, UNPUBLISHED draft)
+  → n8n "Atlas | Organizational Mission Orchestrator" (rCZxvlIzXlXCSr1c, published; the
+      Business Operations step below is in its draft until Khaneil publishes it)
       checks the envelope (400 if bad), answers 202, routes by department
-      no department adapter exists yet → reports a failure_notification: "nothing ran"
+      Business Operations → one Claude call (below) → completion_report or failure_notification
+      every other department → failure_notification: "nothing ran"
   → POST /api/hooks/mission-message   Bearer ATLAS_MISSION_CALLBACK_TOKEN (its own key)
       → receiveMessage(role agent): right mission, task, attempt, assigned agent, correlation id,
         idempotency key and one-time nonce, or 403. Repeats are no-ops.
@@ -159,9 +161,28 @@ limit; an unclear answer keeps the task waiting for its report until the lease r
 results need evidence Atlas can check (URLs, n8n executions, files, commits), never only a task
 reference. The orchestrator posts as the assigned agent, so Atlas still checks the sender.
 
-Department adapters are not built: no lead has the grants for the work it leads yet, and each
-adapter is its own draft for Khaneil to publish. Until one exists, the orchestrator honestly
-reports every task as not run.
+### Business Operations, the first live department (2026-11-30)
+
+Khaneil chose Business Operations first. Grants (`src/intelligence/capabilities.ts`):
+
+| Lead                                     | Added                                                     | Work it can run live                  |
+| ---------------------------------------- | --------------------------------------------------------- | ------------------------------------- |
+| Leila Haddad (benjaire-product-lab)      | `research.web_search`, `model.light`                      | Market research, competitor analysis  |
+| Claire Dubois (benjaire-inquiry-manager) | memory, models, `handoff.report`, `decision.record` (new) | Customer requirements (no web access) |
+
+None of these changes anything outside Atlas: contacting customers, publishing, buying and
+deploying stay approval-only sensitive actions.
+
+The orchestrator's Business Operations step makes one `claude-sonnet-5-5` call per task, sized to
+the task's cost cap (`WORK_COST`): up to 5 web searches within 60% of the cap (each search counts
+as about $0.035, since its results add about 12k input tokens) and output tokens within a quarter
+of it. Test run 1203 (market research, $0.12 test cap, 3 searches) cost about $0.14 under the
+first sizing, which is why searches now count their input tokens. Web search is offered only when Atlas sent `research.web_search` in
+`allowed_tools`. The report keeps only sources the run's own search returned, lists what is still
+unknown, and states the model, tokens, searches and estimated cost (`cost_usd`, added to the
+mission's spend). With web search and no checkable source, it reports a failure instead.
+Customer feedback analysis is not built: Atlas has no customer feedback source connected, and
+the step will not invent feedback. Other departments still report every task as not run.
 
 ## Files
 
@@ -220,14 +241,16 @@ Executive engine still refuses work (Khaneil: "leave them").
    - make a random key of at least 32 characters and set it as the Pages secret
      `ATLAS_MISSION_CALLBACK_TOKEN`; in n8n create a Bearer credential "Atlas mission callback"
      with the same key and pick it on the orchestrator's "Report back to Atlas" step;
-   - approve tool grants per lead (`AGENT_GRANTS`), one pull request each;
-   - approve building and publishing each department adapter, then publish the orchestrator;
+   - approve tool grants per lead (`AGENT_GRANTS`), one pull request each (Business Operations:
+     done in the pull request that added the step above);
+   - publish the orchestrator after reviewing each new department step (Business Operations is
+     in the draft now);
    - set the Pages variable `ATLAS_MISSIONS_LIVE` to `true`. Remove it to switch live missions off.
 
 ## Next phases
 
-- **Phase 2** (this pull request): live dispatch, the callback route with its own key, and the
-  unpublished orchestrator draft. Still to do: one adapter per department, each after Khaneil
+- **Phase 2**: live dispatch, the callback route with its own key, the orchestrator, and the
+  Business Operations step. Still to do: one step per remaining department, each after Khaneil
   approves that lead's grants.
 - **Phase 3**: Organizational Missions in Mission Control (graph, handoffs, approvals, report).
 - **Phase 4**: living city states from mission activity (live missions only, no layout changes).
