@@ -340,3 +340,36 @@ The Blender-to-Atlas workflow, the asset registry, the licence manifest and the 
 [pipeline.md](pipeline.md). Pilot: the Strategy Center's walls, windows and linear lights now come from the shared
 architectural kit (`assets/atlas-kit`), and its wood, stone, leather, fabric and metal wear photographic textures on
 Balanced and Cinematic.
+
+## Milestone 6: every room in the Strategy Center's architecture, with Blender (Nov 30)
+
+Khaneil: "use blender to turn Atlas command center to look like the strategy center", then "finish up using blender".
+The prompt and audit are in [command-center-strategy-look.md](command-center-strategy-look.md).
+
+- **Blender pieces** (built by the scripts, never by hand): `assets/atlas-kit` gains the cutaway's walnut partition,
+  outer glazing on the 2.8 m pane grid, atrium glass front on a bronze shoe, bronze double door and a rug;
+  `assets/cc-service` (new) builds the walnut WC cubicle, limestone vanity, walnut storage shelving, server rack and a
+  low-poly sedan.
+- **Every furnished room**, the WCs, storage, lobby, deliveries, server room, archive and car park included, takes its
+  walls from its outline (`ccArchitecture.ts`): atrium side glass with the door in the middle, outer edges glass,
+  the rest walnut. Polished stone floors (concrete in the basement), rugs under seating, sedans in the bays the box
+  cutaway parked cars in. The stair is limestone with walnut stringers and a brass rail.
+- **Exterior**: the lit office behind the curtain-wall glass shows the walnut flutes and brass line.
+- **Draws**: the cutaway now draws each model once per floor (`floorFurniture`), not once per room.
+- **Review**: `assets/command-center/build_review.py` builds a `.blend` of the whole building from the app's layouts
+  and GLBs, a camera per floor.
+
+**Measured** (SwiftShader, 1512, Balanced; #563/#564 → this):
+
+| View | Draw calls | Triangles |
+|---|---|---|
+| Floor 2 | 246 → 210 | 455k → 510k |
+| Floor 1 | 140 → 136 | 436k → 491k |
+| Ground | 147 → 155 | 438k → 551k |
+| Basement | 79 → 90 | 396k → 495k |
+| All floors | 408 → 387 | 560k → 882k |
+| City map | 572 → 572 | unchanged |
+
+**Not done yet**: the map's quick Inside view (`centerCutawayPlan.ts`) still draws boxes, since it is part of every map
+frame's draw budget; Mission Control's room still builds its own walls in its Blender script (same walnut and
+graphite, not yet the kit modules); WCs have no sanitary detail beyond the WC, cistern and basins.
