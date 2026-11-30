@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { focusable } from "./materials";
 import type { Illumination } from "../office/activity";
 import type { useGeometries, useMaterials } from "./models";
-import { FLOOR_H, TERRACE_H, type House, type Tower } from "./scene";
+import { TERRACE_H, type House, type Tower } from "./scene";
 
 type G = ReturnType<typeof useGeometries>;
 type M = ReturnType<typeof useMaterials>;
@@ -113,7 +113,7 @@ function BuildingGlow({ b, tower, mask, state, g, reduced }: { b: Tower | House;
       // would hide them, so they light their plinth's edges and the ground halo instead.
       if (t.identity.landmark || isRibbonTower(t.projectId) || isCommerceTower(t.projectId) || isGithubTower(t.projectId) || isIntelligenceHub(t.projectId) || isPortfolioSite(t.projectId) || isSocLab(t.projectId)) return { floors: [], box: [t.x, TERRACE_H, t.z, t.size * 1.18, 0.17, t.size * 1.18] as const, shaped: true };
       const s = t.size * 1.006;
-      return { floors: Array.from({ length: t.floors }, (_, i) => [t.x, FLOOR_BASE + i * FLOOR_H, t.z, s, s] as const), box: [t.x, FLOOR_BASE, t.z, t.size + 0.06, t.floors * FLOOR_H, t.size + 0.06] as const };
+      return { floors: Array.from({ length: t.floors }, (_, i) => [t.x, FLOOR_BASE + i * (t.height / t.floors), t.z, s, s] as const), box: [t.x, FLOOR_BASE, t.z, t.size + 0.06, t.height, t.size + 0.06] as const };
     }
     const h = b as House;
     const y0 = TERRACE_H + 0.03;
@@ -123,7 +123,7 @@ function BuildingGlow({ b, tower, mask, state, g, reduced }: { b: Tower | House;
   return (
     <group ref={root} visible={false}>
       {parts.floors.map(([x, y, z, w, d], i) => (
-        <mesh key={i} geometry={g.box} material={mats.win} position={[x, y, z]} scale={[w, tower ? FLOOR_H : (parts.hh ?? 0), d]} raycast={noRaycast} renderOrder={2} />
+        <mesh key={i} geometry={g.box} material={mats.win} position={[x, y, z]} scale={[w, tower ? (b as Tower).height / (b as Tower).floors : (parts.hh ?? 0), d]} raycast={noRaycast} renderOrder={2} />
       ))}
       {!("shaped" in parts) && <mesh geometry={g.box} material={mats.tint} position={[bx, by, bz]} scale={[bw, bh, bd]} raycast={noRaycast} renderOrder={2} />}
       <lineSegments geometry={EDGES} material={mats.edge} position={[bx, by + bh / 2, bz]} scale={[bw, bh, bd]} raycast={noRaycast} />

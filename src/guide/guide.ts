@@ -25,13 +25,14 @@ export const PLACE_TEXT: Record<string, PlaceText> = {
   intel: { what: "What Atlas knows: this guide, project data, engineering reviews, repositories, activity and API spend.", how: "Use the tabs above. Everything here is read-only." },
   grid: { what: "All projects as a grid of cards, for a quick health check across everything.", how: "Scan for red or amber, then open the card." },
   settings: { what: "Connections (GitHub, website sync, n8n) and your preferences such as time zone and map navigation.", how: "Connect a service once here; every tab then reads from it." },
-  library: { what: "The Output Library: every report and file your agents produced.", how: "Open it from the Library button on the map toolbar, or inside the Knowledge & Research Center." },
+  library: { what: "The Output Library: every report and file your agents produced.", how: "Open it from the Library button on the map toolbar, or inside the Atlas Library." },
 };
 
 /** One sentence per tab of a section that has more than one tab. */
 export const TAB_TEXT: Record<string, string> = {
   overview: "What needs you today: failures, approvals waiting and what ran.",
   "command-center": "Two missions: the daily Atlas System Health Check (agent team, each n8n step's real state, the report it delivered) and Benjaire Product Discovery (a draft product brief from the public site, with your approval checkpoint).",
+  "career-studio": "Career Opportunity Research & Resume Studio: the job links it checked, the ranked shortlist, the master resume reference and what needs your review.",
   guide: "This guide.",
   intel: "Every project with its agents, automations, repositories and CI.",
   review: "Senior engineering reviews of the repositories, with recommendations you can hand to Claude.",

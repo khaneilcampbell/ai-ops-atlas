@@ -3,7 +3,8 @@ import { check, openAtlas, selectBuilding, settle, waitForScene } from "./atlas"
 
 /**
  * The map's Inside toggle (InsideView): headquarters open as cutaways without entering.
- * Day and night on a desktop, zoomed in on Atlas HQ so its office shows in full, and a phone.
+ * Day and night on a desktop, zoomed in on Agent Operations Center so its office shows in full (Atlas Command
+ * Center now works inside the Library building, opened with Enter building, not as a cutaway), and a phone.
  * Each case also checks that the toggle is a pressed button, that the choice is saved, and that
  * turning it off closes every building again.
  */
@@ -41,7 +42,7 @@ for (const light of ["day", "night"] as const)
     await waitForScene(page);
     const toggle = page.getByRole("button", { name: "Inside", exact: true });
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await selectBuilding(page, "Atlas Command Center");
+    await selectBuilding(page, "Agent Operations Center");
     await zoomIn(page, 4);
     // SHOTS=1 also keeps the same view before the toggle, for the pull request's before/after.
     if (process.env.SHOTS) await page.screenshot({ path: `visual/out/inside-${light}-before.png` });
@@ -91,9 +92,9 @@ test.describe("phone", () => {
     expect(Math.abs(box.x - (threeD.x + threeD.width))).toBeLessThan(2);
     await toggle.tap();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    // With nothing selected, the house button opens the office where agents are working
-    // (buildingDefinition.busiestOffice), so a building is selected now.
-    await expect(page.getByText("PROJECT BUILDING", { exact: false }).first()).toBeVisible();
+    // Nov 28 (inside.ts FLY_TO_BUSIEST off): the camera stays put and everything opens round the current view, so
+    // turning Inside on selects no building.
+    await expect(page.getByText("PROJECT BUILDING", { exact: false })).toHaveCount(0);
     await settle(page, 6);
     await expect.poll(async () => (await insideAfter(page)).open, { timeout: 60_000 }).toBeGreaterThan(0);
     await check(page, "inside-phone");

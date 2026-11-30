@@ -45,8 +45,9 @@ export const AGENCY_ROOMS:AgencyRoom[]=[
  room(0,'reception','Reception','reception',INTERIOR.atrium.x-1.9,INTERIOR.atrium.z-1.9,INTERIOR.atrium.x+1.9,INTERIOR.atrium.z+1.9,'Client Concierge','Welcomes visitors and books client meetings. Planned.'),
  room(0,'lobby','Lobby','lounge',EAST_EDGE,4.2,ex1-5.2,s1,'Client Concierge','Seating under the copper sweep, facing the reflecting pools.'),
  room(0,'cafe','Café','cafe',wx0,1.2,wx1,s1,'Café & Events Host','Coffee bar and tables on the plaza side.'),
- room(0,'shop','Brand shop','shop',wx0,n0,wx1,-1.2,'Merchandise Coordinator','Benjaire brand goods and printed work. No sales connected.'),
- room(0,'cloak','Cloakroom & services','services',ex1-5,n0,ex1,-4.6,'Facilities Coordinator','Cloakroom, washrooms and deliveries.'),
+ // Nov 28 (the revised blueprint's ground floor): the product showroom at the centre of the plan, the support core.
+ room(0,'shop','Product showroom','shop',wx0,n0,wx1,-1.2,'Merchandise Coordinator','Benjaire products and printed work on show. No sales connected.'),
+ room(0,'cloak','Support core','services',ex1-5,n0,ex1,-4.6,'Facilities Coordinator','Lifts, stairs, cloakroom, washrooms and deliveries.'),
  // Floor 1: studios.
  room(1,'content','Content studio','studio',wx0,n0,wx1,-1.2,'Content Producer','Photo, video and copy production.'),
  room(1,'social','Social & community desk','desk',wx0,1.2,wx1,s1,'Customer Insight Researcher','Benjaire Product Lab (n8n): personas, buyer pains and the cheapest reach channels. Configured, not verified. No social accounts connected.'),

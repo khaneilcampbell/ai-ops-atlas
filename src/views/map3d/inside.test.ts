@@ -109,8 +109,9 @@ describe("officeScale and stepCut", () => {
 });
 
 describe("keepsExterior", () => {
-  it("keeps the wave tower's curved glass with Inside on, and opens the others", () => {
-    expect(keepsExterior("commerce-pipeline")).toBe(true);
+  // Nov 28 (Khaneil: "show the interior of all Atlas buildings"): the wave tower opens too while Inside is on (OPEN_WAVE_TOWER).
+  it("opens every headquarters with Inside on, the wave tower included", () => {
+    expect(keepsExterior("commerce-pipeline")).toBe(false);
     expect(keepsExterior("ai-ops-atlas")).toBe(false);
   });
 });

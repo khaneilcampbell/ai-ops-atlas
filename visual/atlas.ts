@@ -89,7 +89,9 @@ export async function goTo(page: Page, name: string) {
 export async function selectBuilding(page: Page, name: string) {
   // Match the name boundary: a building name must never select a station named after it.
   const plaque = page.locator(`.m3-plaque[title^=${JSON.stringify(name + " ·")} i]`);
-  await plaque.first().dispatchEvent("click");
+  // A name that isn't drawn fails here within a minute instead of holding the test to its 5-minute limit,
+  // which used to push whole shards past their time limit.
+  await plaque.first().dispatchEvent("click", undefined, { timeout: 60_000 });
   await settle(page, 4);
 }
 

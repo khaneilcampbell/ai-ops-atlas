@@ -17,7 +17,7 @@ import {marinaSite} from './marinaPlan';
 import {planHarbourPlatform} from './harbourPlatform';
 import {plazaRings} from './streetGraph';
 import {cityEnvelope} from './citySpacing';
-import {planFinancial,financialParkPlanting,type FinancialPlan} from "./financialPlan";
+import {FINANCIAL,planFinancial,financialParkPlanting,type FinancialPlan} from "./financialPlan";
 import {sizeCustomTowers} from "./customTowers";
 import {sizeGithubTower} from "./githubTowerPlan";
 import {sizeIntelligenceHub} from "./intelligenceHubPlan";
@@ -33,6 +33,7 @@ import {planStadiumSite,type StadiumSite} from "./stadiumSite";
 import {planAgency,type AgencyPlan} from "./marketingAgencyPlan";
 import {planMall,type MallPlan} from "./mallPlan";
 import {planGalleria,type GalleriaPlan} from "./galleriaPlan";
+import type {BusinessHqPlan} from "./businessHqPlan";
 import {distanceToRoad,roadIntersections} from "./highway";
 import {STREET_CLEAR,streetHitTest} from "./streetAlign";
 import {districtConnections,type DistrictConnection} from "./connections";
@@ -66,6 +67,14 @@ const INNER_PATH_W = 0.32;
 const BROOK_W = 0.55;
 /** One headquarters storey: 0.32 grown by CITY_SCALE.hq.storey to sit with the Marketplace. */
 export const FLOOR_H = 0.32 * CITY_SCALE.hq.storey;
+/**
+ * Nov 29 (Khaneil: "resize all creations in Atlas to match based on the type of object it is", then "keep agents at
+ * today's look"): a headquarters storey is about 3 m against the agent figure (1.75 m = 0.365, so 3 m = 0.627), not
+ * 0.48 (2.3 m). Each tower keeps its height: the same height holds fewer, taller storeys (headquartersStoreys).
+ */
+export const HQ_STOREY = 0.627;
+/** How many 3 m storeys fill the height `floors` old storeys made, so every tower keeps its height and footprint. */
+export const headquartersStoreys = (floors: number) => Math.max(2, Math.round((floors * FLOOR_H) / HQ_STOREY));
 /** A fountain's basin radius at full size. */
 export const FOUNTAIN_R = 0.475;
 /** Most the Marketplace site may sit below the open lot (map units); keeps the two side by side. */
@@ -200,11 +209,17 @@ export interface Scene3D {
   commons?:CommonsPlan;
   /** Atlas Automation Plaza on the lawn in front of the Growth & Marketing Studio (plazaPlan.ts). */
   plaza?:PlazaPlan;
-  /** Community Pavilion & Café on the square the Intelligence Hub left, east of the plaza (cafePlan.ts). */
+  /** Community Pavilion & Café, planned on the square the Intelligence Hub left, east of the plaza (cafePlan.ts); the map moves it to the lawn block west of the Team Residence Towers (cafeSite.ts). */
   cafe?:CafePlan;
   mall?:MallPlan;
   /** Atlas Galleria, the shopping mall on the green behind the Marketplace (replaced the Marketplace Gardens). */
   galleria?:GalleriaPlan;
+  /** Business Operations HQ and its Vendor & Supplier Hub annex, added to the drawn scene only (businessHqPlan.ts). */
+  businessHq?:BusinessHqPlan;
+  /** AI Engineering Center (aiEngineeringPlan.ts presentAiEngineering), on the drawn scene only. */
+  aiEngineering?:{x:number;z:number};
+  /** Nov 29: Atlas Agent Innovation & Simulation Center on the vacated waterfront parcel (innovationCenterPlan.ts). */
+  innovationCenter?:{x:number;z:number;bridge:{x0:number;x1:number;z:number}|null};
   /**
    * Canva's freight route to the airport. Not built since Khaneil's 2026-11-07 road review: the Commerce
    * district keeps its own streets and grass, without a trunk road or truck lot cut through it.
@@ -293,7 +308,8 @@ export function districtGrove(d: { ox: number; oy: number; size: number; project
  * parcel south, and from the SOC's west edge to Business Operations HQ's own land, minus ground that is already land.
  */
 export function socLakeFill(terraces: Terrace[], land: Rect[]): Rect[] {
-  const soc = terraces.find(t => t.id === "soc-lab"), hq = terraces.find(t => t.id === "benjaire-site");
+  // The lake parcel: since Nov 25 a free reserve lot (the Security & Infrastructure Center is back in the south).
+  const soc = terraces.find(t => t.id === "park:cleared:street-reserve:soc-lab") ?? terraces.find(t => t.id === "soc-lab"), hq = terraces.find(t => t.id === "benjaire-site");
   if (!soc || !hq) return [];
   const x0 = soc.x, x1 = Math.max(...land.filter(r => r.w > 2 && r.x > soc.x + soc.w - 1e-6 && r.x <= hq.x && r.z < hq.z + hq.d && r.z + r.d > hq.z).map(r => r.x), soc.x + soc.w);
   const top = Math.min(hq.z, soc.z), north = land.filter(r => r.z + r.d <= top + 1e-6 && r.x <= x0 + 1e-6 && r.x + r.w >= x1 - 1e-6).map(r => r.z + r.d);
@@ -305,6 +321,19 @@ export function socLakeFill(terraces: Terrace[], land: Rect[]): Rect[] {
   if (south && south.x > x0) fill.push({ x: x0, z: z1, w: south.x - x0, d: south.d });
   const out: Rect[] = [];
   for (const r of fill) out.push(...uncoveredLand(r, [...land, soc, ...out]));
+  return out;
+}
+
+/**
+ * Nov 25 (Khaneil: "connect the land mass missing area, make it connect entirely"): the ground at street level from the
+ * district's front sidewalk to Product & Growth Studio's lot, so no sunken strip with an earth wall is left between them.
+ * The strip under the moved sidewalk, and on along the Studio's lot, the gap up to its plinth.
+ */
+export function frontStreetGround(financial:FinancialPlan|undefined,agency:{plinth:Rect[]}|undefined,under:Rect[]):Rect[]{
+  if(!financial)return [];
+  const out=[...under],edge=financial.z+financial.d,lot=agency?.plinth[0];
+  if(lot&&lot.z>edge-1e-6&&lot.z<edge+3){const x0=Math.max(lot.x,financial.x),x1=Math.min(lot.x+lot.w,financial.x+financial.w);
+    if(x1>x0)out.push(...uncoveredLand({x:x0,z:edge,w:x1-x0,d:lot.z-edge},out));}
   return out;
 }
 
@@ -368,7 +397,7 @@ function buildCity(layout: Layout): Scene3D {
       x: cx,
       z: cz,
       size,
-      floors,
+      floors: headquartersStoreys(floors),
       height: floors * FLOOR_H,
     });
     // Paved plaza around the tower, and paths out to each house.
@@ -478,6 +507,7 @@ function buildCity(layout: Layout): Scene3D {
     ];
   });
   const carBridges = planBridges(sites, roadsOf);
+  const bridgeSlabs = new Map<CarBridge, Slab[]>();
   const roadStart = paving.length;
   for (const br of carBridges)
     br.roads.forEach((road, end) =>
@@ -492,6 +522,7 @@ function buildCity(layout: Layout): Scene3D {
         const slab = strip(x0, z0, x1, z1, ROAD_W, top);
         paving.push(slab);
         pavedIn.get(br.ends[end])!.push(slab);
+        bridgeSlabs.set(br, [...(bridgeSlabs.get(br) ?? []), slab]);
       }),
     );
   const roadPaving = paving.slice(roadStart);
@@ -770,6 +801,9 @@ function buildCity(layout: Layout): Scene3D {
   const financial=planFinancial({stadium,land,towers,kiosks,airport,terraces,carBridges,paving,coreLand:cityLand});
   if(financial)alignOfficeScale(towers,financial.referenceHeight);
   if(financial)land.push({x:financial.x,z:financial.z,w:financial.w,d:financial.d});
+  // The moved front street's south sidewalk runs past the district's edge (STREET_SHIFT): ground under it.
+  const frontGround:Rect[]=[];
+  if(financial){const z0=financial.z+financial.d,z1=financial.z+FINANCIAL.promenadeZ+.45;if(z1>z0){const fill=uncoveredLand({x:financial.x,z:z0,w:financial.w,d:z1-z0},land);land.push(...fill);frontGround.push(...fill);}}
   if(financial?.circa){const c=financial.circa;land.push({x:c.x,z:c.z,w:c.w,d:c.d});}
   const community:CommunityPlan|undefined=undefined;
   // BMW takes the waterfront parcel east of the district; the train now stops in Financial Park.
@@ -1021,7 +1055,7 @@ function buildCity(layout: Layout): Scene3D {
     airportForecourt:forecourtLand[0],
     mall,
     galleria,
-    raisedLand:neighborhood.raised,
+    raisedLand:[...neighborhood.raised,...frontStreetGround(financial,agency,frontGround)],
     terraces,
     paving,
     steps,

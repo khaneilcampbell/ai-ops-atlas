@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { screenRadius } from "./farDetail";
 import { Instanced, type Inst, type PickHandlerSet, type useGeometries, type useMaterials } from "./models";
 import { CAFE, CAFE_GROUND, CAFE_KEY, CAFE_NAME, type CafePlan } from "./cafePlan";
+import {ATLAS_STYLE as A} from "./atlasStyle";
 
 /**
  * Community Pavilion & Café (cafePlan.ts): a low cream-stone pavilion with a forest-green hipped roof and
@@ -24,20 +25,20 @@ import { CAFE, CAFE_GROUND, CAFE_KEY, CAFE_NAME, type CafePlan } from "./cafePla
 const DETAIL_PX = 3;
 
 const C = {
-  stone: "#efe6d2",
+  stone: A.ivory,
   cream: "#f3ead6",
   plinth: "#ddd1b6",
   floor: "#d9c6a2",
   deck: "#e4d8bf",
   green: "#2f5a43",
   roof: "#335f47",
-  gold: "#c9a35a",
+  gold: A.gold,
   wood: "#b68c60",
   timber: "#b99467",
   iron: "#294237",
   marble: "#f4efe4",
   soil: "#4e5b3a",
-  leaf: "#5f8f45",
+  leaf: A.planter,
   canvas: "#f4ecd8",
   dark: "#3b3a36",
 } as const;

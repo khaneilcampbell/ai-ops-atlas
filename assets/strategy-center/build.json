@@ -1,0 +1,87 @@
+{
+ "assets": {
+  "exec_chair": {
+   "bytes": 74040,
+   "bytesRaw": 133600,
+   "materials": [
+    "chrome",
+    "planter",
+    "leather",
+    "leather_cognac"
+   ],
+   "triangles": 1512
+  },
+  "exec_chair_lod1": {
+   "bytes": 6288,
+   "bytesRaw": 9052,
+   "materials": [
+    "chrome",
+    "leather"
+   ],
+   "triangles": 80
+  },
+  "planter_tree": {
+   "bytes": 29420,
+   "bytesRaw": 46868,
+   "materials": [
+    "planter",
+    "soil",
+    "bark",
+    "leaf_light",
+    "leaf"
+   ],
+   "triangles": 896
+  },
+  "screen_frame": {
+   "bytes": 8960,
+   "bytesRaw": 12960,
+   "materials": [
+    "bronze",
+    "screen_black",
+    "walnut"
+   ],
+   "triangles": 116
+  },
+  "shell": {
+   "bytes": 317708,
+   "bytesRaw": 554188,
+   "materials": [
+    "stone_floor",
+    "walnut_dark",
+    "walnut",
+    "bronze",
+    "plaster",
+    "cove",
+    "rug"
+   ],
+   "triangles": 11984
+  },
+  "table": {
+   "bytes": 49260,
+   "bytesRaw": 85236,
+   "materials": [
+    "walnut",
+    "bronze",
+    "soil",
+    "walnut_dark",
+    "leather"
+   ],
+   "triangles": 1112
+  },
+  "table_planting": {
+   "bytes": 151228,
+   "bytesRaw": 267328,
+   "materials": [
+    "leaf",
+    "leaf_light"
+   ],
+   "triangles": 5340
+  }
+ },
+ "inputs": {
+  "../realism-kit/kit.py": "77fddb091d2c6768a33efef013d75edc95ebf8e37ce32952c0d137ee5c44e824",
+  "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
+  "build_strategy_center.py": "0e28a33d753bfbdf6d965373c3496a419b526f6a8bdf0f9d1898ed7f2076c41a",
+  "plan.json": "ba03a64a0f5c9932f32b2b0935896943462ff3d837626ed445a949bd185bbd5e"
+ }
+}
