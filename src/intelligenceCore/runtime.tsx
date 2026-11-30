@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAlerts } from "../alerts/state";
 import { useProposals } from "../approvals/state";
 import { useIntel } from "../intel/state";
+import { useIntel as useIntelligence } from "../intelligence/app";
 import { ciSummary } from "../lib/derive";
 import { syncStatus } from "../lib/syncStatus";
 import { fetchOutputs, libraryAvailability } from "../library/client";
@@ -161,6 +162,7 @@ export function CoreRuntime() {
   const { open: alerts } = useAlerts();
   const usageData = useUsageData({ push: false });
   const outputs = useRecentOutputs();
+  const knowledge = useIntelligence(catalog).file.memory;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => visible() && setNow(Date.now()), TICK_MS);
@@ -199,6 +201,7 @@ export function CoreRuntime() {
       alerts,
       usage,
       outputs,
+      knowledge,
     };
     const state = buildOperationalState(input);
     const l = coreLog();
@@ -206,6 +209,6 @@ export function CoreRuntime() {
     l.record(deriveEvents(l.fingerprint, fp, state.at), fp);
     snapshot.set({ state, atrium: atriumState(state) });
     if (missions.state === "ready") syncWithMissions(new Map(missions.value.missions.map((m) => [m.id, m.state])));
-  }, [now, catalog.agents, buildingName, statuses, live.state, live.checkedAt, live.message, tasks, missions, n8n, repositories, health, proposals, alerts, usage, outputs]);
+  }, [now, catalog.agents, buildingName, statuses, live.state, live.checkedAt, live.message, tasks, missions, n8n, repositories, health, proposals, alerts, usage, outputs, knowledge]);
   return null;
 }

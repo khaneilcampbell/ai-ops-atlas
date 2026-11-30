@@ -79,4 +79,11 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await page.screenshot({ path: `${out}/${w}-7-dispatch.png` });
     await disp.getByRole("article").nth(1).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${w}-8-dispatch-tasks.png` });
+      // Phase 4: Organizational Knowledge searches memory and outputs, with each source's state.
+    const know = panel.getByRole("region", { name: "Organizational Knowledge" });
+    await know.getByRole("textbox", { name: "Search organizational knowledge" }).fill("approval before publishing or deployment");
+    await know.getByRole("button", { name: "Search" }).click();
+    await settle(page, 2);
+    await know.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${out}/${w}-9-knowledge.png` });
   });

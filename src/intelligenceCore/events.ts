@@ -55,9 +55,11 @@ export interface Fingerprint {
   approvals: Record<string, string>;
   services: Record<string, { state: string; label: string; at: string }>;
   outputs: Record<string, { version: number; title: string; agent: string; task: string | null; at: string }>;
+  /** Device knowledge (Phase 4): memory records written or reviewed on this device. Optional in older logs. */
+  knowledge?: Record<string, { verification: string; title: string; retired: boolean; at: string }>;
 }
 
-export const EMPTY_FINGERPRINT: Fingerprint = { agents: {}, tasks: {}, missions: {}, runs: {}, approvals: {}, services: {}, outputs: {} };
+export const EMPTY_FINGERPRINT: Fingerprint = { agents: {}, tasks: {}, missions: {}, runs: {}, approvals: {}, services: {}, outputs: {}, knowledge: {} };
 
 /**
  * What the Core remembers from one read. A source that isn't readable right now keeps its previous
@@ -82,7 +84,10 @@ export function fingerprint(input: CoreInput, state: OperationalState, prev: Fin
       ? { ...prev.outputs, ...Object.fromEntries(input.outputs.outputs.map((o) => [o.id, { version: o.latest.version, title: o.latest.title, agent: o.latest.agent, task: o.latest.task, at: o.updatedAt }])) }
       : prev.outputs;
   const agents: Fingerprint["agents"] = Object.fromEntries(state.agents.lines.map((a) => [a.id, { working: a.working, building: a.buildingName, name: a.name }]));
-  return { agents, tasks, missions, runs, approvals, services, outputs };
+  const knowledge: Fingerprint["knowledge"] = input.knowledge
+    ? Object.fromEntries(input.knowledge.filter((r) => !r.seeded).map((r) => [r.id, { verification: r.verification, title: r.title, retired: !!r.retiredAt, at: r.verifiedAt ?? r.retiredAt ?? r.updatedAt }]))
+    : (prev.knowledge ?? {});
+  return { agents, tasks, missions, runs, approvals, services, outputs, knowledge };
 }
 
 const TERMINAL_MISSION = new Set(["COMPLETED"]);
@@ -153,6 +158,15 @@ export function deriveEvents(prev: Fingerprint | null, next: Fingerprint, nowIso
     if (was && was.version >= o.version) continue;
     push({ type: "artifact.generated", at: o.at, correlationId: o.task ?? id, subject: id, text: `${o.title} (v${o.version}) from ${o.agent}`, source: "outputs" }, `v${o.version}`);
   }
+
+  // A log saved before Phase 4 has no knowledge baseline: take this read as the baseline.
+  if (prev.knowledge)
+    for (const [id, k] of Object.entries(next.knowledge ?? {})) {
+      const was = prev.knowledge[id];
+      if (was && was.verification === k.verification && was.retired === k.retired) continue;
+      const what = !was ? "New memory" : k.retired && !was.retired ? "Retired memory" : `Memory ${k.verification}`;
+      push({ type: "knowledge.updated", at: k.at, correlationId: id, subject: id, text: `${what}: ${k.title}`, source: "knowledge" }, `${k.verification}:${k.retired ? "r" : "l"}`);
+    }
   return out;
 }
 
@@ -214,7 +228,7 @@ export class OpsEventLog {
       if (good.length !== p.events.length) this.recovered = true;
       this.events = good.slice(0, LOG_CAP);
       this.events.forEach((e) => this.seen.add(e.id));
-      this.last = p.fingerprint && typeof p.fingerprint === "object" ? { ...EMPTY_FINGERPRINT, ...p.fingerprint } : null;
+      this.last = p.fingerprint && typeof p.fingerprint === "object" ? { ...EMPTY_FINGERPRINT, knowledge: undefined, ...p.fingerprint } : null;
     } catch {
       this.recovered = true;
       this.events = [];
@@ -243,6 +257,11 @@ export class OpsEventLog {
     if (changed) this.store.write(JSON.stringify({ v: LOG_VERSION, events: this.events, fingerprint: this.last } satisfies Persisted));
     if (fresh.length) this.listeners.forEach((l) => l());
     return fresh;
+  }
+
+  /** Adds events that come from an action rather than a read (Khaneil remembering an output), keeping the fingerprint. */
+  append(events: readonly OpsEvent[]): OpsEvent[] {
+    return this.record(events, this.last ?? EMPTY_FINGERPRINT);
   }
 
   subscribe(fn: () => void): () => void {

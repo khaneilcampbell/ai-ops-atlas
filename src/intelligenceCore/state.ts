@@ -6,6 +6,7 @@ import type { OutputSummary } from "../library/model";
 import { pendingApprovals, summariseMissions, type MissionsState } from "../missions/client";
 import type { N8nState } from "../n8n/runs";
 import { HEALTH_THRESHOLDS, type HealthLoad, type HealthState } from "../observability/health";
+import type { MemoryRecord } from "../intelligence/types";
 import type { IdentityStatus } from "../registry/agentStatus";
 import type { StoredTask } from "../tasks/types";
 import type { UsageRecord } from "../usage/model";
@@ -40,6 +41,8 @@ export interface CoreInput {
   alerts: readonly Watch[];
   usage: UsageLoad;
   outputs: OutputsLoad;
+  /** Device knowledge records (the agent-intelligence store). Left out, knowledge changes aren't tracked. */
+  knowledge?: readonly MemoryRecord[];
 }
 
 const DAY = 86_400_000;

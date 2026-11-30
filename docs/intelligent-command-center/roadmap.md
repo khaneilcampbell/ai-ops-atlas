@@ -29,7 +29,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 1. Intelligence Core | Built, in review | #572 | none |
 | 2. Executive Intelligence | Built, in review | #578 (stacked on #572) | 1; Executive control plane (#508, merged); missions (#552-#560) |
 | 3. Intelligent agent dispatch | Built, in review | #581 (stacked on #578) | 1, 2; Task Center routing; capability grants |
-| 4. Organizational memory and knowledge | Not started | | Migration 0003 (applied); Output Library |
+| 4. Organizational memory and knowledge | Built, in review | Draft, stacked on #581 | Migration 0003 (applied); Output Library |
 | 5. Smart building interactions | Not started | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
 | 6. Strategy meetings | Not started | | 2, 3, 4, 5; Strategy Center chairs |
 | 7. Scenario planning | Not started | | 2, 4; missions engine |
@@ -116,8 +116,8 @@ changes, the atrium showing that state, and a dashboard.
   produces no events. Cross-device fan-out (a server event table) is deferred to Phase 9, because today's
   owning systems already persist their own records (PostgreSQL, D1, Task Center) and a second copy would
   duplicate them.
-- **`knowledge.updated`** is defined but not emitted yet: memory moves to PostgreSQL in Phase 4, and that
-  is where the event will come from.
+- **`knowledge.updated`** is emitted from Phase 4: device memory added, verified or retired, and outputs
+  Khaneil remembers as knowledge.
 - **Atrium.** A thin ring and faint pool at the funnel's foot, `MeshBasicMaterial`, shared geometry, no
   animation. It adds no architecture: the funnel, balustrades, floors, dome and exterior are unchanged, so
   the inside/outside consistency rule is unaffected. The canvas redraws only when the tone changes.
@@ -260,13 +260,58 @@ at 1512 and 390 use two Task Center tasks seeded as labelled screenshot fixtures
   nothing can only be picked by building or tools.
 - Missions keep their own planner's owners; using the dispatcher for mission steps is a later step.
 
-## Phases 4-9: plans
+## Phase 4: Organizational memory and knowledge
+
+Branch `claude/project-thread-l4tr5e-phase4`, stacked on Phase 3.
+
+### What was built
+
+- `src/intelligenceCore/knowledge.ts`: one search across the knowledge Atlas already keeps, without copying it:
+  - **Organization memory**: PostgreSQL `memory_items` (migration 0003) through the existing
+    `GET /api/data/memory/search`, which applies the access rules on the server.
+  - **This device**: the agent-intelligence store (seeded policies plus memory written on this device), scored
+    with the same retrieval rules agents use. Retired and disputed records are left out.
+  - **Output Library**: D1 metadata through the existing Library search (files stay in R2).
+- Ranking is fixed: trusted first (verified memory, approved outputs), then matching words, then newest.
+  Instruction-like text (the shared `injectionIn` guard) is shown last with "Not trusted until you verify it".
+- Outputs and the memory that cites them are linked both ways, by the output reference `output:<id>`, id, key
+  or link.
+- "Remember as knowledge": Khaneil keeps an approved output as project knowledge in organization memory.
+  It goes through the existing `POST /api/data/memory`, citing the output (`document` / `output:<id>`), with an
+  idempotency key per output version. Owner-written project knowledge is verified by the server's own rule.
+  Samples, outputs awaiting approval, rejected outputs and instruction-like text are refused.
+- `knowledge.updated` events: the Core fingerprints device memory (new, verified, retired; seeded records
+  never count) and records an event when Khaneil remembers an output. A log saved before Phase 4 takes its
+  first read as the baseline.
+- `src/views/core/KnowledgeConsole.tsx`: the Organizational Knowledge section, with each source's state
+  (read, unavailable with the reason, searching), trust labels, links and the Remember button.
+
+### Decisions
+
+- No new tables or migration: 0003 already holds organization memory, and its search and write routes
+  already enforce access, secrets refusal and verification. The Core only reads them.
+- No semantic or vector search: keyword plus metadata is enough for the volume Atlas has, as planned.
+- Moving device memory into PostgreSQL wholesale was not done: device memory is written by the device-side
+  agent tools and would need a sync design. Remembering outputs covers the main gap (outputs not reaching memory).
+- Organization memory search runs on the hosted web page only; the Mac app's site route is read-only overview,
+  and the section says so.
+
+### Testing (2026-11-30)
+
+Lint, typecheck: pass. `src/intelligenceCore`: 51 tests pass (13 new for knowledge). The draft for Remember
+is checked against the server's own `parseMemoryWrite`. Screenshots at 1512 and 390 show the local preview,
+where organization memory and the Library are honestly unavailable and device knowledge answers.
+
+### Limitations
+
+- Organization memory and Remember need the hosted page and migration 0003 (applied).
+- Device memory stays per device.
+- The Library search covers metadata (title, summary, agent), not file contents beyond what the Library indexes.
+
+## Phases 5-9: plans
 
 Each plan names what it reuses. Details are filled in when the phase starts.
 
-- **Phase 4, memory.** Move device memory to PostgreSQL (0003 tables), link Output Library versions to
-  memory items, keyword + metadata retrieval with the existing access rules; semantic search only if keyword
-  retrieval proves insufficient.
 - **Phase 5, smart building.** Extend the Interaction Engine object registry to the Command Center's
   objects on top of the realism stack branches (coordinate with that thread; files `src/interaction/*`,
   `GalleriaInterior.tsx`); room responses driven by Phase 1 events.

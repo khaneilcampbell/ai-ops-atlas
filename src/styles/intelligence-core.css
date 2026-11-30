@@ -118,3 +118,12 @@
 .icore-dispatch-why li.down b { color: var(--warn); }
 .icore-dispatch-team { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--on-dark-2); white-space: nowrap; }
 .icore-dispatch-team input { accent-color: var(--gold); }
+
+/* Organizational Knowledge (Phase 4) */
+.icore-know-origins li { display: flex; flex-direction: row; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }
+.icore-know-origin { font-size: var(--text-2xs); font-weight: 600; color: var(--on-dark-2); border: 1px solid var(--glass-line-strong); border-radius: var(--radius-pill); padding: 0 var(--space-3); white-space: nowrap; }
+.icore-know-origin.o-organization { color: var(--gold); border-color: currentColor; }
+.icore-know-trust { font-weight: 600; color: var(--on-dark); }
+.icore-know-trust.t-verified, .icore-know-trust.t-approved { color: var(--gold); }
+.icore-know-trust.t-disputed, .icore-know-trust.t-rejected { color: var(--warn); }
+.icore-know-hit a { color: var(--gold); }
