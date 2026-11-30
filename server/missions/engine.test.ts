@@ -22,10 +22,11 @@ import {
   type DryRunScript,
 } from "./engine";
 import { SCHEMA_VERSION } from "../../src/missions/protocol";
-import { forOwner } from "./api";
+import { forHook, forOwner } from "./api";
+import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
 
 // The mission engine against a real PostgreSQL (PGlite running migrations 0001-0005 for real).
-// Every mission here is a dry run: nothing calls n8n, a model or the network.
+// Dry runs call nothing outside; live missions here use a mock orchestrator, never n8n or the network.
 
 const MIG = (f: string) =>
   readFileSync(new URL(`../../db/migrations/${f}`, import.meta.url), "utf8");
@@ -217,12 +218,6 @@ describe("ATLAS-001 dry run", () => {
     ]);
     await advance(deps(), m.id);
     expect((await view(m.id)).state).toBe("CANCELLED");
-  });
-
-  it("refuses live missions in Phase 1", async () => {
-    await expect(
-      createMission(deps(), { ...ATLAS001, mode: "live" }, OWNER),
-    ).rejects.toThrow(/Phase 2/);
   });
 
   it("caps open missions at three", async () => {
@@ -567,5 +562,149 @@ describe("owner routes", () => {
       seams(),
     );
     expect(r.status).toBe(503);
+  });
+});
+
+describe("live dispatch (Phase 2)", () => {
+  type Sent = { task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; allowed_tools: string[]; callback_path: string; mission_id: string; correlation_id: string };
+  function mockAdapter(answers: Array<"accepted" | "refused" | "unknown"> = ["accepted"]) {
+    const sent: Sent[] = [];
+    let i = 0;
+    return {
+      sent,
+      adapter: {
+        configured: true,
+        dispatch: async (e: Sent) => {
+          sent.push(e);
+          const a = answers[Math.min(i++, answers.length - 1)];
+          return a === "accepted" ? { state: "accepted" as const } : { state: a, error: `n8n said ${a}` };
+        },
+      },
+    };
+  }
+  const LIVE = { ...ATLAS001, mode: "live" as const };
+
+  it("refuses a live mission while the switch is off or the keys aren't set", async () => {
+    await expect(createMission(deps(), LIVE, OWNER)).rejects.toThrow(/switched off/);
+    await expect(createMission(deps({ live: true }), LIVE, OWNER)).rejects.toThrow(/key/i);
+    await expect(createMission(deps({ live: true, adapter: { configured: false, dispatch: async () => ({ state: "accepted" }) } }), LIVE, OWNER)).rejects.toThrow(/key/i);
+  });
+
+  async function liveToMarketResearch(answers?: Array<"accepted" | "refused" | "unknown">) {
+    const mock = mockAdapter(answers);
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !mock.sent.length; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    return { m, d, mock };
+  }
+
+  it("sends the task to the orchestrator with only granted tools and a one-time nonce", async () => {
+    const { m, mock } = await liveToMarketResearch();
+    const t = await task(m.id, "market-research");
+    // Every ready task goes out at once; each gets its own attempt keys.
+    const e = mock.sent.find((x) => x.task_key === "market-research")!;
+    expect(new Set(mock.sent.map((x) => x.nonce)).size).toBe(mock.sent.length);
+    expect(e.agent_id).toBe("benjaire-product-lab");
+    expect(e.callback_path).toBe("/api/hooks/mission-message");
+    expect(e.nonce.length).toBeGreaterThanOrEqual(32);
+    for (const tool of e.allowed_tools) expect(AGENT_GRANTS["benjaire-product-lab"]).toContain(tool);
+    expect(t.state).toBe("dispatching");
+    // The nonce itself is never stored, only its hash.
+    const raw = JSON.stringify(await db.query("SELECT * FROM atlas.mission_tasks WHERE id = $1", [e.task_id]));
+    expect(raw).not.toContain(e.nonce);
+  });
+
+  it("counts a refusal as a failed attempt, and keeps an unclear answer waiting for the report", async () => {
+    const refused = await liveToMarketResearch(["refused"]);
+    const r = await task(refused.m.id, "market-research");
+    expect(["ready", "retry_wait", "failed"]).toContain(r.state);
+    const unclear = await liveToMarketResearch(["unknown"]);
+    expect((await task(unclear.m.id, "market-research")).state).toBe("dispatching");
+  });
+
+  it("accepts the orchestrator's honest no-adapter report as a failed attempt", async () => {
+    const { m, d, mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")!;
+    // The exact shape n8n "Atlas | Organizational Mission Orchestrator" sends while no adapter exists.
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION,
+      message_id: `orch-${e.idempotency_key.slice(-40)}-101`,
+      mission_id: e.mission_id,
+      task_id: e.task_id,
+      source_department: "business_operations",
+      source_agent: e.agent_id,
+      target_department: "agent_operations",
+      target_agent: "agent-operations-lead",
+      message_type: "failure_notification",
+      objective: "Research",
+      status: "failed",
+      summary: "No business_operations adapter is built in n8n yet, so nothing ran.",
+      findings: ["No business_operations adapter is built in n8n yet, so nothing ran."],
+      deliverable_ids: [],
+      evidence_refs: [{ kind: "n8n_execution", ref: "101" }],
+      dependencies: [],
+      approval_required: false,
+      correlation_id: e.correlation_id,
+      attempt: e.attempt,
+      idempotency_key: e.idempotency_key,
+      nonce: e.nonce,
+      dry_run: false,
+      sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    // A failed attempt is retried with fresh keys (until the attempt limit), never marked done.
+    const t = await task(m.id, "market-research");
+    expect(t.attempts).toBe(2);
+    expect(mock.sent.filter((x) => x.task_key === "market-research").map((x) => x.attempt)).toEqual([1, 2]);
+  });
+
+  it("takes the report back through the callback route with the right key and nonce", async () => {
+    const { m, mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")!;
+    const key = "k".repeat(40);
+    const env = { ATLAS_MISSION_CALLBACK_TOKEN: key };
+    const seams = { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: mock.adapter as unknown as Deps["adapter"] };
+    const body = {
+      schema_version: SCHEMA_VERSION,
+      message_id: "n8n-report-1",
+      mission_id: e.mission_id,
+      task_id: e.task_id,
+      source_department: "business_operations",
+      source_agent: "benjaire-product-lab",
+      target_department: "executive",
+      target_agent: "agent-operations-lead",
+      message_type: "completion_report",
+      objective: "Market research",
+      status: "completed",
+      summary: "Three opportunities with sources.",
+      findings: [],
+      deliverable_ids: ["market-research-pdf"],
+      evidence_refs: [{ kind: "url", ref: "https://example.com/source" }],
+      dependencies: [],
+      approval_required: false,
+      correlation_id: e.correlation_id,
+      attempt: e.attempt,
+      idempotency_key: e.idempotency_key,
+      nonce: e.nonce,
+      dry_run: false,
+      sent_at: new Date(clock).toISOString(),
+    };
+    const hook = (auth: string | null, b: unknown = body) =>
+      forHook(new Request("https://atlas.test/api/hooks/mission-message", { method: "POST", body: JSON.stringify(b), headers: auth ? { authorization: auth } : {} }), env, seams);
+    expect((await forHook(new Request("https://atlas.test/x", { method: "POST", body: "{}" }), {}, seams)).status).toBe(503);
+    expect((await hook(null)).status).toBe(401);
+    expect((await hook(`Bearer ${"x".repeat(40)}`)).status).toBe(401);
+    expect((await hook(`Bearer ${key}`, { ...body, message_id: "n8n-report-0", nonce: "wrong-nonce-wrong-nonce" })).status).toBe(403);
+    const ok = await hook(`Bearer ${key}`);
+    expect(ok.status).toBe(200);
+    expect(["completed", "in_review", "verifying"]).toContain((await task(m.id, "market-research")).state);
+    const again = await hook(`Bearer ${key}`);
+    expect(((await again.json()) as { duplicate?: boolean }).duplicate).toBe(true);
   });
 });

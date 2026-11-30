@@ -442,6 +442,8 @@ agents:
         url: https://khancam15.app.n8n.cloud/workflow/uNF4qBQDwVb37ygb
       - label: 'n8n workflow: Atlas · Executive Schedule (draft, reconciles every 30 minutes)'
         url: https://khancam15.app.n8n.cloud/workflow/J1bzNxcwUTPC9yw9
+      - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (draft, unpublished; live organizational missions, no department adapters yet)'
+        url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
     last_run: null
     permissions:
       - Create goals, plans and tasks in the Atlas database
@@ -450,6 +452,8 @@ agents:
     history:
       - at: 2026-11-22
         event: Built. Needs migration 0002 on the Atlas database and the two n8n workflows published before its first real run
+      - at: 2026-11-29
+        event: 'Organizational missions Phase 2: live mission tasks can go to the n8n draft "Atlas | Organizational Mission Orchestrator" (unpublished). No department adapter exists yet, so it reports every task back as not run. Live missions stay off until Khaneil sets ATLAS_MISSIONS_LIVE'
     registry:
       title: Central AI Orchestrator
       version: 1.0.0
