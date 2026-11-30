@@ -9,7 +9,8 @@ import type { AgentState, Posture } from "./types";
  */
 const NEXT: Record<AgentState, readonly AgentState[]> = {
   idle: ["navigating", "interacting", "traveling", "waiting", "sleeping", "blocked", "error_recovery"],
-  navigating: ["interacting", "idle", "blocked", "waiting", "error_recovery", "navigating"],
+  // A walk can end at a room's door and carry on as a trip to another room (Command Center floors, through the core).
+  navigating: ["interacting", "idle", "blocked", "waiting", "error_recovery", "navigating", "traveling"],
   // The in-between ends in a seated activity, on the agent's feet, or back walking (stood up to go elsewhere).
   interacting: ["sitting", "working", "attending_meeting", "relaxing", "sleeping", "standing", "waiting", "navigating", "error_recovery"],
   // Seated activities switch among themselves without standing (posture-compatible), or stand via interacting.

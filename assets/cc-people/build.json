@@ -1,74 +1,92 @@
 {
  "assets": {
   "npc_a": {
-   "bytes": 165344,
+   "bytes": 201640,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
     "stride_r",
-    "sit"
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
    ],
    "triangles": 2400
   },
   "npc_b": {
-   "bytes": 168560,
+   "bytes": 207968,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
     "stride_r",
-    "sit"
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
    ],
    "triangles": 2400
   },
   "npc_c": {
-   "bytes": 156768,
+   "bytes": 190980,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
     "stride_r",
-    "sit"
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
    ],
    "triangles": 2400
   },
   "npc_d": {
-   "bytes": 161312,
+   "bytes": 196044,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
     "stride_r",
-    "sit"
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
    ],
    "triangles": 2399
   },
   "npc_e": {
-   "bytes": 171720,
+   "bytes": 207952,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
     "stride_r",
-    "sit"
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
    ],
    "triangles": 2400
   },
   "npc_f": {
-   "bytes": 168164,
+   "bytes": 205460,
    "materials": [
     "npc"
    ],
    "morphTargets": [
     "stride_l",
     "stride_r",
-    "sit"
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
    ],
    "triangles": 2399
   }
@@ -76,7 +94,7 @@
  "inputs": {
   "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
   "SOURCES.json": "1c8b817cdf36e403018e293df35f7f81bf4cdfae7deeb3ae07192be28ddf701a",
-  "build_cc_people.py": "a58841d970628eecdec8973eaee8468f0584553896747f90ee31f94c645e9d12",
-  "plan.json": "f1dfcf57529f6eaf819d61120519f99413a1f8577e5e277277ba0fc62c8b8ad5"
+  "build_cc_people.py": "e31648700bc404cc10d0df141d4e0a63b3fcea6f867aa9fe405771856152c281",
+  "plan.json": "23b9c8aceb1300cc013e714103f267324b6043e308e77ec209dd8a4fed213568"
  }
 }
