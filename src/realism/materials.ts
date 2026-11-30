@@ -17,7 +17,9 @@ export type MaterialName =
   | "leaf" | "leaf_light" | "soil" | "planter" | "bark" | "screen_black" | "rug" | "graphite" | "fabric" | "felt"
   // The architectural overhaul (Nov 30, milestone 2): recessed linear LED, warm limestone, fabric-wrapped acoustic
   // backing, tablet glass, the charcoal of hardware and skirting, and the rooms' floor-to-ceiling glass.
-  | "led" | "limestone" | "acoustic" | "tablet_glass" | "charcoal" | "glass";
+  | "led" | "limestone" | "acoustic" | "tablet_glass" | "charcoal" | "glass"
+  // Command Center NPCs: their clothes and skin are baked into vertex colours (assets/cc-people).
+  | "npc";
 
 /** A small seeded generator, so a texture looks the same on every load and in screenshot checks. */
 export function rng(seed: number) {
@@ -200,6 +202,7 @@ export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "e
     charcoal: std({ color: "#1d1e20", roughness: 0.55, metalness: 0.35 }),
     // Floor-to-ceiling glass: nearly clear, with the sky's reflection. With the studio environment on, the scene's
     // environment wins (envMap null); on Performance the code-drawn sky stands in, so the glass never reads flat.
+    npc: std({ vertexColors: true, roughness: 0.75 }),
     glass: new THREE.MeshPhysicalMaterial({ color: "#c4d4cd", transparent: true, opacity: night ? 0.12 : 0.16, roughness: 0.04, metalness: 0.15, envMap: env ? null : sky, envMapIntensity: night ? 0.25 : 0.9, depthWrite: false, side: THREE.DoubleSide }),
   };
   const fallback = std({ color: "#888888" });

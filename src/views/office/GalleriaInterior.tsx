@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import * as THREE from 'three';
 import {Canvas,useThree} from '@react-three/fiber';
 import {Html,OrbitControls} from '@react-three/drei';
@@ -12,6 +12,7 @@ import {slabGeometry,wallGeometry} from '../map3d/Galleria';
 import {GLASS_PANE_M,GALLERIA_DOOR,GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
 import CityOutside from './CityOutside';
 import AgencyCrowd from './AgencyCrowd';
+import NpcCrowd from './NpcCrowd';
 import type {CrowdPerson} from './agencyCrowdPlan';
 import {useReducedMotion} from '../../lib/motion';
 import {lookHint,useInteriorTrackpad} from './useInteriorTrackpad';
@@ -100,6 +101,19 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc,realRooms=NO_
 function Runs({floor,real=false}:{floor:number;real?:boolean}){const items=useMemo(()=>galleriaRuns(floor).flatMap(r=>runBoxes(r,real)),[floor,real]);return <Boxes items={items}/>;}
 
 const SHIRTS=['#4f6b5d','#7a4b3a','#5d7a8c','#a1674a','#2f4a3a','#8c6a52','#3f5f86','#8c3b52'];
+/**
+ * Every person roaming the Command Center is a non-player character (Khaneil, 2026-11-30): visitors and staff who make
+ * the building feel used, never Atlas agents (the agents sit at their desks under their own names). What each one is
+ * doing comes from its path's id: b/st drivers, s strollers, e riders, x visitors, t staff, v visitors to a room.
+ */
+export function npcLabel(id:string){
+ if(id.startsWith('st')||id.startsWith('b'))return 'Driver';
+ if(id.startsWith('t'))return 'Staff';
+ if(id.startsWith('e'))return 'Taking the escalator';
+ if(id.startsWith('x'))return 'Visitor, coming and going';
+ if(id.startsWith('v'))return 'Visitor';
+ return 'Walking the gallery';
+}
 /** The atrium line pushed `k` plan metres outward: the gallery walk between the balustrade and the shopfronts. */
 function gallery(k:number):Pt[]{
  const l=GALLERIA_ATRIUM_LINE,[cx,cy]=centroid(l);
@@ -111,7 +125,7 @@ function gallery(k:number):Pt[]{
  * member of staff stands in each unit, and in the basement drivers walk from the lift to the cars.
  */
 export function galleriaCrowd(floor:number,y:number,realRooms:readonly string[]=NO_ROOMS):CrowdPerson[]{
- const out:CrowdPerson[]=[],person=(id:string,path:[number,number,number][],dwell:number[],speed:number,phase:number,i:number):CrowdPerson=>({id,level:floor,color:SHIRTS[(i*5+floor)%SHIRTS.length],pose:path.length===1?'stand':'walk',path,dwell,speed,phase});
+ const out:CrowdPerson[]=[],person=(id:string,path:[number,number,number][],dwell:number[],speed:number,phase:number,i:number):CrowdPerson=>({id,level:floor,color:SHIRTS[(i*5+floor)%SHIRTS.length],pose:path.length===1?'stand':'walk',path,dwell,speed,phase,role:'npc',label:npcLabel(id)});
  const units=GALLERIA_UNITS.filter(u=>u.floor===floor);
  if(floor===0){
   const [lx,lz]=toIn([50,52]);
@@ -187,9 +201,10 @@ function Fins({floors,stacked,skin,cc}:{floors:number[];stacked:boolean;skin:Com
  return <Boxes items={items} material={cc?.get('finBronze')}/>;
 }
 
-function FloorCrowd({floor,animate,realRooms=NO_ROOMS}:{floor:number;animate:boolean;realRooms?:readonly string[]}){
+function FloorCrowd({floor,animate,realRooms=NO_ROOMS,real=false}:{floor:number;animate:boolean;realRooms?:readonly string[];real?:boolean}){
  const people=useMemo(()=>galleriaCrowd(floor,BASE[floor],realRooms),[floor,realRooms]);
- return <AgencyCrowd people={people} animate={animate}/>;
+ // With Command Center realism the NPCs are the Blender-processed base people (assets/cc-people); else the simple figures.
+ return real?<Suspense fallback={<AgencyCrowd people={people} animate={animate}/>}><NpcCrowd people={people} floor={floor} animate={animate}/></Suspense>:<AgencyCrowd people={people} animate={animate}/>;
 }
 
 function GalleriaCamera({mode}:{mode:number}){
@@ -251,7 +266,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
    {floors.map(f=><group key={f} position={[0,offset(f)-BASE[f],0]}>
     <Floor skin={skin} cc={cc} realRooms={realism?REAL_ROOM_UNITS:undefined} floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{if(strategy&&u.id===STRATEGY_UNIT_ID){enterBuilding(STRATEGY_OFFICE_ID,true);return;}if(realism&&u.id===MISSION_UNIT_ID){enterBuilding(MISSION_OFFICE_ID,true);return;}setAgentNote(null);setPicked(u);}}/>
     {realism&&<CutawayRooms floor={f} y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents}/>}
-    <FloorCrowd floor={f} animate={!reduced} realRooms={realism?REAL_ROOM_UNITS:undefined}/>
+    <FloorCrowd floor={f} animate={!reduced} realRooms={realism?REAL_ROOM_UNITS:undefined} real={realism}/>
     <Runs floor={f} real={realism}/>
     {seated.filter(s=>s.floor===f).map(s=>{const [x,z]=seatOf(s);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
     {mode===ALL&&<Html position={[-18,BASE[f]+.3,0]} center><span className="skyline-room-label building-floor-label">{GALLERIA_FLOORS[f].label}</span></Html>}

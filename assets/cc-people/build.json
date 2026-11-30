@@ -1,0 +1,59 @@
+{
+ "assets": {
+  "npc_a": {
+   "bytes": 64508,
+   "bytesRaw": 112712,
+   "materials": [
+    "npc"
+   ],
+   "triangles": 2400
+  },
+  "npc_b": {
+   "bytes": 64508,
+   "bytesRaw": 112708,
+   "materials": [
+    "npc"
+   ],
+   "triangles": 2400
+  },
+  "npc_c": {
+   "bytes": 61768,
+   "bytesRaw": 107228,
+   "materials": [
+    "npc"
+   ],
+   "triangles": 2400
+  },
+  "npc_d": {
+   "bytes": 61728,
+   "bytesRaw": 107148,
+   "materials": [
+    "npc"
+   ],
+   "triangles": 2399
+  },
+  "npc_e": {
+   "bytes": 66132,
+   "bytesRaw": 115948,
+   "materials": [
+    "npc"
+   ],
+   "triangles": 2400
+  },
+  "npc_f": {
+   "bytes": 69108,
+   "bytesRaw": 121908,
+   "materials": [
+    "npc"
+   ],
+   "triangles": 2399
+  }
+ },
+ "inputs": {
+  "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
+  "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
+  "SOURCES.json": "1c8b817cdf36e403018e293df35f7f81bf4cdfae7deeb3ae07192be28ddf701a",
+  "build_cc_people.py": "a075807b51122aba925d1c96331506a3fac2c947c253f7c3b77fca7e86a77aa9",
+  "plan.json": "133b48875c87a52acd455f2ddd18b02037c084b85f05786199485c966d30f2c1"
+ }
+}

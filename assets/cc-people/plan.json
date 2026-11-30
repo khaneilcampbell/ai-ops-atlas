@@ -1,0 +1,12 @@
+{
+ "_comment": "Command Center NPCs (Khaneil, 2026-11-30: 'label all people roaming inside Atlas command center as npcs - a more realistic human design, low credit for each'). Six generic, fictional base people (SOURCES.json: Higgsfield z_image photo then sam_3_3d mesh, about 1.15 credits each). Every roaming figure reuses one of them with its own outfit tint, so no NPC costs a generation of its own. Metres; each faces -z with its origin on the floor between its feet.",
+ "triangles": 2400,
+ "people": [
+  {"id": "npc_a", "source": 0, "height": 1.80},
+  {"id": "npc_b", "source": 1, "height": 1.66},
+  {"id": "npc_c", "source": 2, "height": 1.68},
+  {"id": "npc_d", "source": 3, "height": 1.76},
+  {"id": "npc_e", "source": 4, "height": 1.64},
+  {"id": "npc_f", "source": 5, "height": 1.78}
+ ]
+}
