@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Html, useGLTF } from "@react-three/drei";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { buildFigureRig } from "../../../interaction/figureRig";
+import { buildClipRig, hasClipSet } from "../../../interaction/clipRig";
 import { interactionEngine, useInteraction } from "../../../interaction/store";
 import { STATE_LABEL } from "../../../interaction/types";
 import { useAtlas } from "../../../state";
@@ -14,6 +15,12 @@ import { cityFigureFor, type CityFigure } from "../../../registry/cityFigures";
 
 /** The office's rigged figure: the same file and loader options as the desks (views/office/models.tsx), one cache. */
 const AGENT_URL = `${import.meta.env.BASE_URL}models/office/agent.glb`;
+/**
+ * Agents with their own realistic rigged model (Meshy model, rigged and animated in Mixamo), by persona id. Each GLB
+ * carries walk, idle, sit and standToSit clips (interaction/clipRig.ts). Everyone else wears the office figure.
+ */
+export const REALISTIC_MODELS: Record<string, string> = {};
+const modelUrl = (personaId: string) => (REALISTIC_MODELS[personaId] ? `${import.meta.env.BASE_URL}${REALISTIC_MODELS[personaId]}` : null);
 /** Seated hips sit this far above the seat's top (the cushion gives a little). */
 const HIP_ABOVE_SEAT = 0.06;
 /** More figures than this in one room draw the closest ones only (animation pool). */
@@ -37,15 +44,25 @@ export function InteractionDriver() {
   return null;
 }
 
-function Figure({ agentId, accent, look, name, onPick, picked }: { agentId: string; accent: string; look: CityFigure | null; name: string; onPick: (id: string) => void; picked: boolean }) {
-  const gltf = useGLTF(AGENT_URL, false, false);
+function Figure({ agentId, accent, look, model, name, onPick, picked }: { agentId: string; accent: string; look: CityFigure | null; model: string | null; name: string; onPick: (id: string) => void; picked: boolean }) {
+  const gltf = useGLTF(model ?? AGENT_URL, false, false);
   const rig = useMemo(() => {
     const o = cloneSkinned(gltf.scene);
+    if (model && hasClipSet(gltf.animations)) {
+      o.traverse((c) => {
+        const m = c as THREE.Mesh;
+        if (m.isMesh) {
+          m.castShadow = true;
+          m.frustumCulled = false;
+        }
+      });
+      return buildClipRig(o, gltf.animations);
+    }
     // A named agent wears its own look (the same record as its city character and avatar); others get the accent shirt.
     if (look) dressFigure(o, look);
     else tintFigure(o, accent);
     return buildFigureRig(o, gltf.animations[0]);
-  }, [gltf, accent, look]);
+  }, [gltf, accent, look, model]);
   const group = useRef<THREE.Group>(null);
   const gait = useRef({ phase: 0, amp: 0, x: NaN, z: NaN, sit: -1, swing: 0 });
   const e = interactionEngine();
@@ -61,7 +78,7 @@ function Figure({ agentId, accent, look, name, onPick, picked }: { agentId: stri
     if (walking) k.phase = (k.phase + (moved / 0.7) * Math.PI) % (Math.PI * 2);
     const swing = Math.sin(k.phase) * k.amp;
     if (Math.abs(swing - k.swing) > 1e-3 || Math.abs(a.sit - k.sit) > 1e-4) {
-      rig.pose(a.sit, swing);
+      rig.pose(a.sit, swing, k);
       k.swing = swing;
       k.sit = a.sit;
     }
@@ -97,7 +114,7 @@ export function AgentFigures({ roomId, picked, onPick }: { roomId: string; picke
     <>
       {shown.map((a) => {
         const who = identityFor(a.agentId, catalog.agents);
-        return <Figure key={a.agentId} agentId={a.agentId} accent={who.accent} look={cityFigureFor(who.personaId)} name={who.name} onPick={onPick} picked={picked === a.agentId} />;
+        return <Figure key={a.agentId} agentId={a.agentId} accent={who.accent} look={cityFigureFor(who.personaId)} model={modelUrl(who.personaId)} name={who.name} onPick={onPick} picked={picked === a.agentId} />;
       })}
     </>
   );

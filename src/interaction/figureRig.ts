@@ -34,7 +34,8 @@ export interface FigureRig {
   /** Where the hips move when seated, in the figure's own frame (x right, z forward), and their height then. */
   sitShift: { x: number; z: number; hipY: number };
   standHipY: number;
-  pose(sit: number, swing: number): void;
+  /** `gait` (stride phase in radians, walk weight 0..1) drives a real walk clip where the model has one. */
+  pose(sit: number, swing: number, gait?: { phase: number; amp: number }): void;
   bones: number;
 }
 
