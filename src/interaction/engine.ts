@@ -193,6 +193,23 @@ export class InteractionEngine {
   }
 
   /**
+   * Starts an agent seated at an object, as a building opens with its people already at their places (the Command
+   * Center's agents at their own desks). Only for an agent the engine doesn't have yet, and only into a free seat: it is
+   * the agent's starting place, not a move, so nothing walks and no activity is filed.
+   */
+  seatAt(agentId: string, objectId: string, state: AgentState = "sitting"): Result {
+    if (this.agents.has(agentId)) return { ok: false, error: "That agent is already in the building." };
+    const o = this.objects.get(objectId);
+    if (!o) return { ok: false, error: "No such object." };
+    if (this.occupancy(objectId).used >= o.capacity) return { ok: false, error: `${o.label} is taken.` };
+    const why = o.permit?.(agentId);
+    if (why) return { ok: false, error: why };
+    this.agents.set(agentId, { agentId, roomId: o.roomId, state, posture: "sitting", x: o.anchor.position[0], z: o.anchor.position[1], heading: seatedHeading(o.anchor.yaw), sit: 1, speed: 0, objectId, targetId: null, activityId: null, plan: [], queue: [], mode: "manual", idleFor: 0, retries: 1 });
+    this.bump(true);
+    return { ok: true };
+  }
+
+  /**
    * Cancels an activity. Queued ones are dropped. An active one stops safely: a walk stops where the agent stands and
    * frees the reserved seat; a sit or stand already under way finishes so no one is left half seated; a seated
    * activity ends with the agent still sitting. A Work task keeps its own status in the Task Center.
@@ -409,9 +426,19 @@ export class InteractionEngine {
         return true;
       }
       case "pause": {
+        if (s.then === "travel" && s.t === 0 && me.state !== "traveling") { me.speed = 0; this.setState(me, "traveling"); }
         s.t += dt;
         if (s.t < s.dur) return true;
         me.plan.shift();
+        if (s.then === "travel" && s.roomId) {
+          const nav = this.rooms.get(s.roomId);
+          if (!nav) return this.recover(me, "The room it was going to closed.");
+          me.roomId = s.roomId;
+          me.x = nav.spawn[0];
+          me.z = nav.spawn[1];
+          this.bump();
+          return true;
+        }
         if (s.then === "recover") {
           this.setState(me, me.posture === "sitting" ? "sitting" : "idle");
           me.retries = 1;
@@ -530,12 +557,11 @@ export class InteractionEngine {
     const steps: Step[] = [];
     if (seatedAt) steps.push({ kind: "rise", objectId: seatedAt, t: 0, dur: MOTION.rise });
     if (me.roomId !== o.roomId) {
-      // Between rooms the walk happens off screen (Traveling), and the agent comes in at the new room's door.
-      this.setState(me, "traveling");
-      const nav = this.rooms.get(o.roomId)!;
-      me.roomId = o.roomId;
-      me.x = nav.spawn[0];
-      me.z = nav.spawn[1];
+      // Between rooms: on its feet first, out to this room's door (a Command Center floor's lift and stair core), then
+      // the trip itself off screen (Traveling), coming in at the new room's door.
+      const here = this.rooms.get(me.roomId);
+      if (here) steps.push({ kind: "walk", to: here.door, objectId: o.id, path: null, d: 0 });
+      steps.push({ kind: "pause", t: 0, dur: MOTION.travel, then: "travel", roomId: o.roomId });
     }
     steps.push({ kind: "walk", to: o.anchor.approach, objectId: o.id, path: null, d: 0 });
     steps.push({ kind: "turn", to: seatedHeading(o.anchor.yaw), t: 0, dur: 0 });

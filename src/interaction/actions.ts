@@ -40,7 +40,8 @@ export const ACTIONS: Record<ActionId, ActionDef> = {
 /** Which actions each kind of object can offer. A room's object may offer fewer, never others (validateObject). */
 export const OBJECT_ACTIONS: Record<ObjectType, readonly ActionId[]> = {
   chair: ["sit", "work", "meeting", "relax", "stand", "inspect"],
-  computer: ["work", "stand", "inspect"],
+  // Sit: back at one's own desk without filing work (the Command Center's agents return to their desks).
+  computer: ["sit", "work", "stand", "inspect"],
   sofa: ["sit", "relax", "sleep", "stand", "inspect"],
   bed: ["sleep", "stand", "inspect"],
   whiteboard: ["present", "meeting", "inspect"],

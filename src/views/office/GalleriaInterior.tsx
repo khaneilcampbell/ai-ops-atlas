@@ -12,7 +12,9 @@ import {slabGeometry,wallGeometry} from '../map3d/Galleria';
 import {GLASS_PANE_M,GALLERIA_DOOR,GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,insidePoly,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
 import {roomEdges} from '../../realism/ccArchitecture';
 import {useInteraction} from '../../interaction/store';
-import {commandCenterRooms} from '../../interaction/commandCenterObjects';
+import {ccRoomId,commandCenterRooms} from '../../interaction/commandCenterObjects';
+import {InteractionDriver} from './interaction/AgentFigures';
+import {CcAgentCard} from './CcAgentCard';
 import CityOutside from './CityOutside';
 import AgencyCrowd from './AgencyCrowd';
 import NpcCrowd,{SeatedAgents,type SeatedFigure} from './NpcCrowd';
@@ -249,6 +251,8 @@ export default function GalleriaInterior({light}:{light:LightMode}){
  const {spec}=useGraphics();
  const [picked,setPicked]=useState<GalleriaUnit|null>(null);
  const [agentNote,setAgentNote]=useState<string|null>(null);
+ // The agent picked in the cutaway (realism): its card offers the Interaction Engine's actions (phase 2).
+ const [agentPick,setAgentPick]=useState<string|null>(null);
  const {catalog}=useAtlas();
  const seated=useMemo(()=>seatCommandCenterAgents(catalog.agents),[catalog.agents]);
  // With Command Center realism, Floor 2's rooms are drawn from their real layouts (CutawayRooms), and each agent sits in
@@ -273,9 +277,12 @@ export default function GalleriaInterior({light}:{light:LightMode}){
  useEffect(()=>{
   if(!realism)return;
   let offs:(()=>void)[]=[];
-  const t=setTimeout(()=>{offs=commandCenterRooms(catalog.agents).map(r=>{const off=engine.registerRoom(r.roomId,r.nav,r.objects);engine.resume(r.roomId);return off;});},50);
+  const t=setTimeout(()=>{offs=commandCenterRooms(catalog.agents).map(r=>{const off=engine.registerRoom(r.roomId,r.nav,r.objects);engine.resume(r.roomId);return off;});
+   // Each Command Center agent starts at its own desk (phase 2), unless the engine already has it somewhere.
+   for(const r of CC_DESK_ROOMS){const floor=GALLERIA_UNITS.find(u=>u.id===r.unit)!.floor;seated.filter(q=>q.room===r.room).forEach((q,i)=>engine.seatAt(q.agent.id,`${ccRoomId(floor)}:${r.unit}-desk-${i}`));}
+  },50);
   return ()=>{clearTimeout(t);for(const off of offs)off();};
- },[engine,realism,catalog.agents]);
+ },[engine,realism,catalog.agents,seated]);
  const power=usePowerProfile(),visible=usePageVisible(),isNight=light==='night';
  const cc=useCcMaterials(realism,spec.textureSize,isNight);
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);
@@ -287,6 +294,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
  return <section className={`skyline-interior mall-interior galleria-interior ${isNight?'night':'day'}`} aria-label={`${shown()} interior`}>
   <Canvas style={{position:'absolute',inset:0,zIndex:0}} frameloop={visible?'demand':'never'} dpr={[1,power.maxDpr]} shadows="percentage" camera={{position:[26,24,30],fov:42}} onCreated={({gl})=>{gl.localClippingEnabled=true;}}>
    <FramePacer profile={power} running={!reduced}/>
+   {realism&&<InteractionDriver/>}
    <color attach="background" args={[isNight?'#101b2c':'#dbe2d8']}/>
    <hemisphereLight args={[isNight?'#91abd0':'#f4f7ee',isNight?'#1a2a22':'#8a9a82',isNight?.85:1.2]}/>
    <directionalLight position={[-14,30,18]} intensity={isNight?.5:1.6} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={22} shadow-camera-bottom={-22}/>
@@ -298,7 +306,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
     {realism&&<CutawayRooms floor={f} y={BASE[f]} spec={spec} night={isNight} agents={catalog.agents}/>}
     <FloorCrowd floor={f} animate={!reduced} realRooms={realism?REAL_ROOM_UNITS:undefined} real={realism}/>
     <Runs floor={f} real={realism}/>
-    {realism?<Suspense fallback={null}><SeatedAgents floor={f} animate={!reduced} seats={seated.filter(s=>s.floor===f).map((s):SeatedFigure=>{const [x,z]=seatOf(s);return {id:s.agent.id,x,y:BASE[f]+(f>0?RUG_Y*GALLERIA_IN.k:0),z,yaw:yawOf(s),color:SHIRTS[s.i%SHIRTS.length],name:s.agent.name,detail:`Agent · ${s.room}`};})} onPick={q=>{setPicked(null);setAgentNote(`${q.name} · ${seated.find(s=>s.agent.id===q.id)?.room}, ${GALLERIA_FLOORS[f].label}`);}}/></Suspense>
+    {realism?<Suspense fallback={null}><SeatedAgents floor={f} base={BASE[f]} animate={!reduced} seats={seated.filter(s=>s.floor===f).map((s):SeatedFigure=>{const [x,z]=seatOf(s);return {id:s.agent.id,x,y:BASE[f]+(f>0?RUG_Y*GALLERIA_IN.k:0),z,yaw:yawOf(s),color:SHIRTS[s.i%SHIRTS.length],name:s.agent.name,detail:`Agent · ${s.room}`};})} onPick={q=>{setPicked(null);setAgentPick(q.id);setAgentNote(`${q.name} · ${seated.find(s=>s.agent.id===q.id)?.room}, ${GALLERIA_FLOORS[f].label}`);}}/></Suspense>
     :seated.filter(s=>s.floor===f).map(s=>{const [x,z]=seatOf(s);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
     {mode===ALL&&<Html position={[-18,BASE[f]+.3,0]} center><span className="skyline-room-label building-floor-label">{GALLERIA_FLOORS[f].label}</span></Html>}
    </group>)}
@@ -310,6 +318,7 @@ export default function GalleriaInterior({light}:{light:LightMode}){
   <nav className="skyline-floor-picker" aria-label={`Choose ${shown()} floor`}><strong>Floor navigation</strong>
    {[ALL,3,2,1,0].map(n=><button key={n} aria-pressed={mode===n} onClick={()=>{setMode(n);setPicked(null);setAgentNote(null);}}>{n===ALL?'All floors':GALLERIA_FLOORS[n].label}</button>)}</nav>
   {(strategy||realism)&&(mode===3||mode===ALL)&&<div className="cc-realism-ctas">{realism&&<button className="residence-visit-cta" onPointerEnter={preloadMissionAssets} onFocus={preloadMissionAssets} onClick={()=>enterBuilding(MISSION_OFFICE_ID,true)}>Enter {MISSION_NAME} · Floor 2</button>}{strategy&&<button className="residence-visit-cta" onPointerEnter={preloadStrategyAssets} onFocus={preloadStrategyAssets} onClick={()=>enterBuilding(STRATEGY_OFFICE_ID,true)}>Enter {STRATEGY_NAME} · Floor 2</button>}</div>}
+  {realism&&agentPick&&<CcAgentCard agentId={agentPick} name={catalog.agents.find(a=>a.id===agentPick)?.name??agentPick} onClose={()=>{setAgentPick(null);setAgentNote(null);}}/>}
   <aside className="skyline-interior-note">{agentNote?<>{agentNote}<span>Agent desk · Runs and status are in the building panel.</span></>:picked?<>{picked.name}<span>{picked.note}</span></>:mode===ALL?<>Basement car park and three floors round a funnel atrium: the Command Center, the Knowledge Repository and Output Library, and offices · {lookHint()}<span>The rooms are visual; the agents at the desks are the Command Center's own, from the catalog.</span></>:<>{info!.summary}<span>Select a room to see what it is for.</span></>}</aside>
  </section>;
 }

@@ -30,8 +30,11 @@ describe("Atlas Command Center on the Interaction Engine (phase 1)", () => {
   it("covers every kind of room: desks, chairs, lounge seats, bookcases, screens, coffee, servers and cars", () => {
     const types = new Set(rooms.flatMap((r) => r.objects.map((o) => o.type)));
     for (const t of ["computer", "chair", "sofa", "bookshelf", "presentation_wall", "coffee_machine", "server_terminal", "vehicle"]) expect(types, t).toContain(t);
-    // The Strategy Center keeps its own room (strategyCenterObjects.ts): none of its chairs is registered twice.
-    expect(rooms.flatMap((r) => r.objects).some((o) => o.id.includes(STRATEGY_UNIT_ID))).toBe(false);
+    // The boardroom's chairs are on Floor 2's map too (agents walk there from their desks), with their own ids, never the
+    // immersive room's "strategy-center:" ids; Khaneil's head chair isn't offered.
+    const board = rooms.flatMap((r) => r.objects).filter((o) => o.id.includes(STRATEGY_UNIT_ID) && o.type === "chair");
+    expect(board.length).toBeGreaterThanOrEqual(10);
+    expect(board.every((o) => !o.id.startsWith("strategy-center:") && o.actions.includes("meeting"))).toBe(true);
     // Only a handful of objects hemmed in by their own furniture are left out.
     const all = [0, 1, 2, 3].reduce((n, f) => n + floorObjects(f, agents).length, 0), kept = rooms.reduce((n, r) => n + r.objects.length, 0);
     expect(all - kept).toBeLessThanOrEqual(5);

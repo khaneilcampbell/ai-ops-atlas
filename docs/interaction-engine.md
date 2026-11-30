@@ -153,3 +153,16 @@ Delivered in stacked PRs; this section grows with each.
   basement rooms have open doorways.
 - **Cost**: the engine ticks in about 0.07 ms a frame with every floor registered and six agents walking (Node, this
   Mac). No draws are added.
+
+### Step 2: agents walk from their desks
+
+- Each Command Center agent starts seated at its own desk (`engine.seatAt`, a starting place, not a move: nothing walks
+  and no activity is filed). The engine draws them: `SeatedAgents` (views/office/NpcCrowd.tsx) poses the realistic
+  people from the engine's position, heading and sit blend, plays their baked stride while they walk (stride phase by
+  distance) and hides an agent who is on another floor. Agents the engine doesn't have stay seated at their desks.
+- Tap an agent in the building view: its card offers **Attend meeting** (a free Strategy Center chair; the boardroom's
+  chairs are on Floor 2's map), **Get coffee** (the café's or break room's machine on the ground floor) and **Back to
+  desk**. All three are simulated: no AI call, no workflow, no task.
+- **Between floors**: an agent stands, walks to the floor's lift and stair core, is Traveling for 2.5 s, and comes in
+  at the other floor's core (the engine's room change now walks to the door first; the state machine allows walking
+  into a trip). A desk can always be sat at again (`computer` offers Sit), and stays its agent's while it is away.

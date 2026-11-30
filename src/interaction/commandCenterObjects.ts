@@ -21,8 +21,8 @@ import type { ActionId, InteractiveObject, ObjectType, XZ } from "./types";
  * interactive objects, and one walking map per floor, both built from the very data the cutaway draws.
  *
  * - **Rooms are floors.** The engine's rooms here are the building's floors ("command-center-f<n>"), so an agent walks
- *   corridor to door to seat on one map. The Strategy Center keeps its own room (strategyCenterObjects.ts); its unit is
- *   left out here so no chair is registered twice.
+ *   corridor to door to seat on one map, desk to boardroom included. The Strategy Center's immersive room keeps its own
+ *   room (strategyCenterObjects.ts), with its own ids; the two views are never open together.
  * - **Objects** come from `buildingLayouts` (roomLayouts.ts): each seat is a desk (a `computer`, at Mission Control,
  *   the workstations, the review room, the offices and the library), a `chair` (meeting and reading tables) or a lounge
  *   seat (a `sofa`: quiet room, reception, café, lobby); bookcases are `bookshelf`, the operations wall and screen frames
@@ -61,8 +61,12 @@ const ROUND: Record<string, number> = { task_chair: 0.3, task_chair_lod1: 0.3, e
 const origin = (l: FurnishedRoom): XZ => [40 - l.centre[0], l.centre[1] - 30];
 const toFloor = (l: FurnishedRoom, x: number, z: number): XZ => { const o = origin(l); return [o[0] + x, o[1] + z]; };
 
-/** The floor's furnished rooms, without the Strategy Center (it registers its own room). */
-const floorLayouts = (floor: number) => buildingLayouts({ mission: 0, workstations: 0 }).filter((l) => floorOf(l) === floor && l.unit !== STRATEGY_UNIT_ID);
+/**
+ * The floor's furnished rooms. The Strategy Center is one of them here (step 2: agents walk from their desks to the
+ * boardroom on the floor's map); its immersive room registers its own "strategy-center" room with its own ids, and the
+ * two are never open at once (entering the boardroom leaves the building view).
+ */
+const floorLayouts = (floor: number) => buildingLayouts({ mission: 0, workstations: 0 }).filter((l) => floorOf(l) === floor);
 
 /** Walls (thin rects along each kit module), furniture rects and chair circles for a floor's walking map. */
 export function floorObstacles(floor: number): { rects: Rect[]; circles: Circle[] } {
@@ -138,7 +142,7 @@ export function floorNavigator(floor: number): RoomNavigator & { grid: Grid; rea
 /** Seat kinds by room: desks, meeting or reading chairs, lounge seats. */
 const DESK_UNITS = new Set(["F3-market", "F3-office", "F3-jewellery", "F1-fashion", "F1-jewellery", "F2-leather", "F2-cosmetics", "F2-market"]);
 const LOUNGE_UNITS = new Set(["F3-leather", "F1-market", "F1-cafe", "F1-lobby"]);
-const MEETING_UNITS = new Set(["F3-arcade"]);
+const MEETING_UNITS = new Set(["F3-arcade", STRATEGY_UNIT_ID]);
 /** How far from an object its user stands to step in (seats: behind; shelves, walls, machines: in front). */
 const STEP = { seat: 0.75, front: 0.8, wall: 1.6, car: 1.1 };
 
@@ -161,11 +165,12 @@ export function floorObjects(floor: number, agents: readonly Pick<Agent, "id" | 
   for (const l of floorLayouts(floor)) {
     // Seats: the user faces (-sin yaw, -cos yaw); step in from behind, or the side or front when behind is blocked.
     l.seats.forEach((s, i) => {
+      if (l.unit === STRATEGY_UNIT_ID && i === 0) return;   // the head chair is Khaneil's
       const at = toFloor(l, s.at[0], s.at[1]), f: XZ = [-Math.sin(s.yaw), -Math.cos(s.yaw)], side: XZ = [f[1], -f[0]];
       const approach = pick([[at[0] - f[0] * STEP.seat, at[1] - f[1] * STEP.seat], [at[0] + side[0] * STEP.seat, at[1] + side[1] * STEP.seat], [at[0] - side[0] * STEP.seat, at[1] - side[1] * STEP.seat], [at[0] + f[0] * 0.95, at[1] + f[1] * 0.95]]);
       if (DESK_UNITS.has(l.unit)) {
         const holder = owner.get(`${l.unit}#${i}`), name = holder ? byId.get(holder)?.name ?? holder : null;
-        add(l, `desk-${i}`, "computer", `Desk ${i + 1}`, ["work", "stand", "inspect"], at, s.yaw, approach, {
+        add(l, `desk-${i}`, "computer", `Desk ${i + 1}`, ["sit", "work", "stand", "inspect"], at, s.yaw, approach, {
           permit: holder ? (id) => (id === holder ? anyAgent(id) : `Desk ${i + 1} is ${name}'s desk.`) : anyAgent,
           workflow: { workflows: "agent" }, note: holder ? `${name}'s desk.` : "A free desk.",
         });
