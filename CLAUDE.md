@@ -58,3 +58,17 @@ copies would stop updating.
 ## Rollback
 Revert the pull request. Update versions only go up, so the revert ships as a newer build and every
 Mac moves back. Never edit or delete `latest.json` on the `main-build` release by hand.
+
+## Working efficiently
+- Pick a depth with the `atlas-feature` skill: FAST (one module, `npm run check:fast`), STANDARD
+  (features, agents, data; `npm run check:changed`), DEEP (shared contracts, security, CI, signing,
+  incidents; `npm run check:full` and a rollback plan). Start FAST; escalate when shared code,
+  security, production behaviour or a contract is touched.
+- Look before reading: `git status` and `git diff`, then Grep for the symbol, then read line ranges.
+  Don't re-read unchanged files. Use an Explore subagent for wide searches and keep its summary.
+- Path rules in `.claude/rules/` load only for the files you touch (3D, agents, n8n, database,
+  security, testing, UI). `.ignore` keeps vendored glib, lockfiles and images out of searches.
+- CI: `npm run ci:diagnose` shows only the failing lines; the `atlas-ci` skill is the fix loop.
+  What runs for which change: `docs/development/ci.md`. Never re-run a red check without a cause.
+- Keep replies short: what changed, checks run, link. Don't paste whole files. Start a fresh session
+  for an unrelated task. Never put secrets in memory or notes.
