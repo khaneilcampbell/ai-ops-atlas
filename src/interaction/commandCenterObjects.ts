@@ -14,6 +14,7 @@ import FURN from "../../assets/cc-furniture/plan.json";
 import SVC from "../../assets/cc-service/plan.json";
 import KIT from "../../assets/atlas-kit/plan.json";
 import type { RoomNavigator } from "./navigation";
+import { isNpc } from "./engine";
 import type { ActionId, InteractiveObject, ObjectType, XZ } from "./types";
 
 /**
@@ -151,7 +152,11 @@ type Permit = (agentId: string) => string | null;
 /** Every interactive object on a floor, anchored on the layouts. `nav` picks a free approach point when one is given. */
 export function floorObjects(floor: number, agents: readonly Pick<Agent, "id" | "name" | "status" | "registry">[] = [], nav?: RoomNavigator & { reachable?: (p: XZ) => boolean }): InteractiveObject[] {
   const roomId = ccRoomId(floor), out: InteractiveObject[] = [], byId = new Map(agents.map((a) => [a.id, a]));
-  const anyAgent: Permit = (id) => { const a = byId.get(id); if (!a) return "That agent isn't in the Atlas catalog."; if (a.status === "retired") return `${a.name} is retired.`; if (!isAiAgent(a)) return `${a.name} is an automation, not an agent.`; return null; };
+  const agentOnly: Permit = (id) => { if (isNpc(id)) return "Kept for Atlas agents."; const a = byId.get(id); if (!a) return "That agent isn't in the Atlas catalog."; if (a.status === "retired") return `${a.name} is retired.`; if (!isAiAgent(a)) return `${a.name} is an automation, not an agent.`; return null; };
+  // Lounge seats, reading chairs, bookcases and coffee machines are shared with the NPCs (phase 3); desks, the meeting
+  // and boardroom chairs, screens, server racks and cars are the agents' only.
+  const anyone: Permit = (id) => (isNpc(id) ? null : agentOnly(id));
+  const anyAgent = agentOnly;
   // Desks the building already seats agents at, in desk order per room (as GalleriaInterior and the cutaway do).
   const seated = seatCommandCenterAgents(agents as Agent[]), owner = new Map<string, string>();
   for (const r of CC_DESK_ROOMS) seated.filter((s) => s.room === r.room).forEach((s, i) => owner.set(`${r.unit}#${i}`, s.agent.id));
@@ -174,11 +179,12 @@ export function floorObjects(floor: number, agents: readonly Pick<Agent, "id" | 
           permit: holder ? (id) => (id === holder ? anyAgent(id) : `Desk ${i + 1} is ${name}'s desk.`) : anyAgent,
           workflow: { workflows: "agent" }, note: holder ? `${name}'s desk.` : "A free desk.",
         });
-      } else if (LOUNGE_UNITS.has(l.unit)) add(l, `seat-${i}`, "sofa", `Lounge seat ${i + 1}`, ["sit", "relax", "stand", "inspect"], at, s.yaw, approach);
-      else add(l, `chair-${i}`, "chair", `Chair ${i + 1}`, MEETING_UNITS.has(l.unit) ? ["sit", "meeting", "relax", "stand", "inspect"] : ["sit", "work", "relax", "stand", "inspect"], at, s.yaw, approach, { workflow: { workflows: "agent" } });
+      } else if (LOUNGE_UNITS.has(l.unit)) add(l, `seat-${i}`, "sofa", `Lounge seat ${i + 1}`, ["sit", "relax", "stand", "inspect"], at, s.yaw, approach, { permit: anyone });
+      else if (MEETING_UNITS.has(l.unit)) add(l, `chair-${i}`, "chair", `Chair ${i + 1}`, ["sit", "meeting", "relax", "stand", "inspect"], at, s.yaw, approach);
+      else add(l, `chair-${i}`, "chair", `Chair ${i + 1}`, ["sit", "work", "relax", "stand", "inspect"], at, s.yaw, approach, { workflow: { workflows: "agent" }, permit: anyone });
     });
     // Things people use standing: in front of the piece (pieces face -z, so the user stands on their -z side, facing +z).
-    const front = (key: string, type: ObjectType, label: string, actions: ActionId[], step: number, names: string[]) => {
+    const front = (key: string, type: ObjectType, label: string, actions: ActionId[], step: number, names: string[], permit: Permit = anyAgent) => {
       let n = 0;
       for (const q of l.pieces.filter((p) => names.includes(p.name))) for (const it of q.items) {
         const yaw = it.yaw ?? 0, at = toFloor(l, it.p[0], it.p[2]), fwd: XZ = [-Math.sin(yaw), -Math.cos(yaw)];
@@ -190,12 +196,12 @@ export function floorObjects(floor: number, agents: readonly Pick<Agent, "id" | 
         const dirs = ([fwd, [-fwd[0], -fwd[1]], side, [-side[0], -side[1]]] as XZ[]).sort((p, q) => toMid(q) - toMid(p));
         const cands: XZ[] = [1, 1.4, 1.9, 2.6].flatMap((k) => dirs.map(([dx, dz]) => [at[0] + dx * step * k, at[1] + dz * step * k] as XZ));
         const stand = pick(cands), facing = Math.atan2(stand[0] - at[0], stand[1] - at[1]);   // the user faces the piece
-        add(l, `${key}-${n++}`, type, `${label} ${n}`, actions, stand, facing, stand);
+        add(l, `${key}-${n++}`, type, `${label} ${n}`, actions, stand, facing, stand, { permit });
       }
     };
-    front("shelf", "bookshelf", "Bookcase", ["browse", "inspect"], STEP.front, ["bookshelf"]);
+    front("shelf", "bookshelf", "Bookcase", ["browse", "inspect"], STEP.front, ["bookshelf"], anyone);
     front("wall", "presentation_wall", l.unit === "F3-market" ? "Operations wall" : "Presentation screen", ["present", "meeting", "inspect"], STEP.wall, ["screen_frame", "ops_wall_frame"]);
-    front("coffee", "coffee_machine", "Coffee machine", ["make_coffee", "inspect"], STEP.front, ["coffee_machine"]);
+    front("coffee", "coffee_machine", "Coffee machine", ["make_coffee", "inspect"], STEP.front, ["coffee_machine"], anyone);
     front("rack", "server_terminal", "Server rack", ["inspect"], STEP.front, ["server_rack"]);
     // Cars: the driver's door is on the car's left (its -x side).
     let c = 0;

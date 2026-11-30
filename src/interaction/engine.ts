@@ -56,6 +56,13 @@ const active = (a: Activity | undefined) => a?.status === "active" || a?.status 
 let seq = 0;
 const newId = () => `act-${Date.now().toString(36)}-${(seq++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
+/**
+ * Non-player characters (the Command Center's roaming people, phase 3) are engine agents too, so they share occupancy
+ * with the named agents, but they are never saved and can never file real work.
+ */
+export const NPC_PREFIX = "npc:";
+export const isNpc = (agentId: string) => agentId.startsWith(NPC_PREFIX);
+
 export class InteractionEngine {
   readonly objects = new Map<string, InteractiveObject>();
   readonly rooms = new Map<string, RoomNavigator>();
@@ -171,6 +178,7 @@ export class InteractionEngine {
     const o = this.objects.get(objectId)!;
     if (ACTIONS[action].kind === "ui") return { ok: false, error: "Inspect opens information; no agent moves." };
     let taskId: string | undefined;
+    if (action === "work" && isNpc(agentId)) return { ok: false, error: "NPCs don't do real work; only Atlas agents file Task Center tasks." };
     if (action === "work") {
       if (!opts.work) return { ok: false, error: "Work needs a task title." };
       const made = this.work!.create({ ...opts.work, agentId, object: o });
@@ -190,6 +198,13 @@ export class InteractionEngine {
     this.advance(me);
     this.bump(true);
     return { ok: true, activity: act };
+  }
+
+  /** Takes every NPC out (the building closed): they leave no trace, and nothing of theirs was ever saved. */
+  dropNpcs() {
+    for (const id of [...this.agents.keys()]) if (isNpc(id)) this.agents.delete(id);
+    for (const [id, a] of [...this.activities]) if (isNpc(a.agentId)) this.activities.delete(id);
+    this.bump();
   }
 
   /**
@@ -337,8 +352,35 @@ export class InteractionEngine {
         this.timed(me, h);
         this.autonomy(me, h);
       }
+      this.avoid(h);
     }
     return moving;
+  }
+
+  /** Two people walking closer than this (metres) step apart. */
+  static readonly GAP = 0.5;
+  /**
+   * Local avoidance (phase 3): walkers in the same room who come closer than GAP step aside, each half the overlap,
+   * across their way, and only onto free floor; someone seated or settling never moves. Their paths are unchanged,
+   * so they rejoin them, and nobody passes through anybody.
+   */
+  private avoid(dt: number) {
+    const walking = [...this.agents.values()].filter((a) => a.plan[0]?.kind === "walk" && a.speed > 0);
+    if (!walking.length) return;
+    const others = [...this.agents.values()];
+    for (const a of walking) {
+      const nav = this.rooms.get(a.roomId);
+      for (const b of others) {
+        if (b === a || b.roomId !== a.roomId) continue;
+        const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
+        if (d >= InteractionEngine.GAP || d < 1e-6) continue;
+        // Sidestep across the direction of travel, away from the other person, a little at a time.
+        const side = [Math.cos(a.heading), -Math.sin(a.heading)], away = Math.sign(dx * side[0] + dz * side[1]) || 1;
+        const push = Math.min((InteractionEngine.GAP - d) / (b.plan[0]?.kind === "walk" ? 2 : 1), 1.2 * dt);
+        const nx = a.x + side[0] * away * push, nz = a.z + side[1] * away * push;
+        if (!nav || nav.free([nx, nz])) { a.x = nx; a.z = nz; }
+      }
+    }
   }
 
   /** How many scenes are drawing and ticking the engine every frame (the background timer stands down meanwhile). */
@@ -625,8 +667,9 @@ export class InteractionEngine {
   snapshot(): EngineSnapshot {
     return {
       version: 1,
-      agents: [...this.agents.values()].map(({ plan: _plan, ...rest }) => ({ ...rest })),
-      activities: [...this.activities.values()].map((a) => ({ ...a })),
+      // NPCs' plans come from a fixed seed each time the building opens: only the agents are saved.
+      agents: [...this.agents.values()].filter((a) => !isNpc(a.agentId)).map(({ plan: _plan, ...rest }) => ({ ...rest })),
+      activities: [...this.activities.values()].filter((a) => !isNpc(a.agentId)).map((a) => ({ ...a })),
     };
   }
 

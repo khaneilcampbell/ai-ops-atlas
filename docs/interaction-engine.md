@@ -166,3 +166,35 @@ Delivered in stacked PRs; this section grows with each.
 - **Between floors**: an agent stands, walks to the floor's lift and stair core, is Traveling for 2.5 s, and comes in
   at the other floor's core (the engine's room change now walks to the door first; the state machine allows walking
   into a trip). A desk can always be sat at again (`computer` offers Sit), and stays its agent's while it is away.
+
+### Step 3: NPCs on the engine, and avoidance
+
+- **NPCs are engine agents** with `npc:` ids (`src/interaction/npcLife.ts`): up to 10 on the ground floor, 8 on Floor 1
+  and 6 on Floor 2. Each picks a nearby free thing to do (lounge seats: relax or sit; reading chairs: sit; bookcases:
+  browse; coffee machines: make coffee), walks there on the floor's map, uses it (sitting 20 to 60 s; timed actions end
+  by themselves) and moves on. They arrive from the lift and stair core, staggered.
+- **Shared occupancy, agents first**: desks, the meeting and boardroom chairs, screens, server racks and cars refuse
+  NPCs; everywhere else an NPC can't take a seat someone holds or is heading for.
+- **No real work, nothing saved**: the engine refuses Work for an `npc:` id; NPCs and their activities are left out of
+  the saved snapshot (`atlas:interaction` keeps only agents), and they leave with the building (`dropNpcs`). Their
+  choices come from a fixed seed, so the building's day plays the same each visit.
+- **Avoidance**: walkers in the same room closer than 0.5 m step aside across their way, half the overlap each, only
+  onto free floor; seated people never move. (Tested: walkers stay more than 0.3 m apart.)
+- **Cost**: the floor on screen decides every frame, the others once a second; the basement keeps its scripted drivers.
+  Draws are unchanged: NPCs are the same instanced base people.
+- The tag reads "NPC" and what each is doing (Relaxing, Browsing the shelves, Making coffee, Walking).
+
+### Step 4: action poses and panels
+
+- **Poses** (`assets/cc-people/build_cc_people.py`, baked by the same scripted rig as the walk and sit): `relax` (seated,
+  leaning back), `browse` (reaching toward a shelf) and `coffee` (holding a cup). The building view plays the action's
+  pose once a person has settled: Relax leans back, Browse reaches, Make Coffee holds the cup; walking still plays the
+  stride and sitting the sit pose. Still one instanced draw per base person (six morph targets now, about 200 KB a model).
+- **Panels** in the building view:
+  - Tap an agent: its card (Attend meeting, Get coffee, Back to desk), its queue with Cancel, and what it did last.
+  - Tap an NPC: its tag pins ("NPC" and what it is doing).
+  - Tap a piece of furniture that is an engine object: what it is, its room and floor, who is using it or on the way,
+    and its simulated actions for the agent you picked (each disabled with the reason when it isn't available). Work
+    stays the Task Center's.
+- **Review**: the Blender review file shows every floor's objects (a sphere where each is used, a cone where people step
+  in), alongside the NPCs.

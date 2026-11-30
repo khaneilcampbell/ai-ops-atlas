@@ -47,13 +47,14 @@ export function floorFurniture(layouts: readonly RoomLayout[]): { dir: AssetDir;
   return [...by.values()];
 }
 
-function FloorFurniture({ layouts, y, lib, shadow, lift }: { layouts: readonly RoomLayout[]; y: number; lib: ReturnType<typeof buildMaterialLibrary>; shadow: boolean; lift: number }) {
+function FloorFurniture({ layouts, y, lib, shadow, lift, onPiece }: { layouts: readonly RoomLayout[]; y: number; lib: ReturnType<typeof buildMaterialLibrary>; shadow: boolean; lift: number; onPiece?: (x: number, z: number) => void }) {
   const groups = useMemo(() => floorFurniture(layouts), [layouts]);
   return (
     // On the stone room floor, which stands RUG_Y proud of the plate (the audit found the furniture's feet 7 cm under it);
     // the basement keeps its concrete, so nothing is lifted there.
     <group position={[0, y + lift, 0]} scale={K} name="cutaway-furniture">
-      {groups.map((g) => <RealismAsset key={`${g.dir}/${g.name}`} dir={g.dir} name={g.name} items={g.items} lib={lib} cast={shadow && !NO_SHADOW.has(g.name)} receive={g.name === "area_rug"} />)}
+      {/* Tapping a piece opens its Interaction Engine object, if it is one (phase 4): its floor-metre position is passed up. */}
+      {groups.map((g) => <RealismAsset key={`${g.dir}/${g.name}`} dir={g.dir} name={g.name} items={g.items} lib={lib} cast={shadow && !NO_SHADOW.has(g.name)} receive={g.name === "area_rug"} onPick={onPiece && g.name !== "area_rug" ? (i) => onPiece(g.items[i].p[0], g.items[i].p[2]) : undefined} />)}
     </group>
   );
 }
@@ -104,7 +105,7 @@ export function busyDesks(agents: readonly Agent[]) {
   return { mission: of(CC_DESK_ROOMS[0].room), workstations: of(CC_DESK_ROOMS[1].room) };
 }
 
-export default function CutawayRooms({ floor, y, spec, night, agents }: { floor: number; y: number; spec: GraphicsSpec; night: boolean; agents: readonly Agent[] }) {
+export default function CutawayRooms({ floor, y, spec, night, agents, onPiece }: { floor: number; y: number; spec: GraphicsSpec; night: boolean; agents: readonly Agent[]; onPiece?: (floor: number, x: number, z: number) => void }) {
   const lib = useMemo(() => buildMaterialLibrary(spec, night), [spec, night]);
   useEffect(() => () => lib.dispose(), [lib]);
   const layouts = useMemo(() => {
@@ -114,7 +115,7 @@ export default function CutawayRooms({ floor, y, spec, night, agents }: { floor:
   return (
     <Suspense fallback={null}>
       <FloorArchitecture floor={floor} y={y} lib={lib} shadow={shadow} />
-      <FloorFurniture layouts={layouts} y={y} lib={lib} shadow={shadow} lift={floor > 0 ? RUG_Y * K : 0} />
+      <FloorFurniture layouts={layouts} y={y} lib={lib} shadow={shadow} lift={floor > 0 ? RUG_Y * K : 0} onPiece={onPiece ? (x, z) => onPiece(floor, x, z) : undefined} />
     </Suspense>
   );
 }
