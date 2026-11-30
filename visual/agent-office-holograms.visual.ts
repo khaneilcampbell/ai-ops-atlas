@@ -10,7 +10,7 @@ const OUT = join(import.meta.dirname, "out");
 async function run(page: Page, tag: string) {
   mkdirSync(OUT, { recursive: true });
   await openAtlas(page);
-  await selectBuilding(page, "Atlas Command Center");
+  await selectBuilding(page, "Agent Operations Center");
   await page.getByRole("button", { name: "Enter building", exact: true }).click();
   await settle(page, 2);
   await waitForOffice(page);

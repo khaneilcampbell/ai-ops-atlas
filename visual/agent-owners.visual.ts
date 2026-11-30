@@ -6,7 +6,7 @@ import {openAtlas,goTo,settle} from './atlas';
 test.use({deviceScaleFactor:1});
 for(const width of [1512,390]) test(`Agents own their automations ${width}`,async({page})=>{
  await page.setViewportSize({width,height:900});
- await openAtlas(page,{storage:{'registry-prefs-agents':{view:'all'}}}); // flat list; Essential roles is the default since 2026-11-17
+ await openAtlas(page,{storage:{'registry-prefs-agents':{view:'all'},'registry-prefs-automations':{sub:'directory',board:true}}}); // flat list; Essential roles is the default since 2026-11-17
  mkdirSync('docs/agent-owners',{recursive:true});
  await goTo(page,'Agents');
  // Since 2026-11-14 the Production Coordinator runs Merge Flow; Senior Engineering Reviewer's six were deleted or moved.
@@ -15,7 +15,7 @@ for(const width of [1512,390]) test(`Agents own their automations ${width}`,asyn
  await expect(page.getByRole('list',{name:'Automations run by Senior Engineering Reviewer'})).toHaveCount(0);
  await expect(page.getByRole('list',{name:'Automations run by Client Inquiry Manager'}).getByRole('button')).toHaveCount(6);
  await expect(page.getByRole('list',{name:'Automations run by Commerce Operations Manager'}).getByRole('button')).toHaveCount(6); // 6 since the Stripe sales feed was published (2026-11-16)
- await expect(page.getByRole('list',{name:'Automations run by Portfolio Web Developer'}).getByRole('button')).toHaveCount(4); // 4 with the Career Execution Agent (#371, live since 2026-11-19)
+ await expect(page.getByRole('list',{name:'Automations run by Portfolio Web Developer'}).getByRole('button')).toHaveCount(3); // 3 since the Career Execution Agent moved under the Career Studio Lead (#546)
  await page.locator('.reg-row[data-id="atlas-production-coordinator"]').scrollIntoViewIfNeeded();await settle(page,1);
  await page.locator('.reg-row[data-id="atlas-production-coordinator"]').evaluate(e=>e.scrollIntoView({block:'start'}));
  await page.screenshot({path:`docs/agent-owners/agents-${width}.png`});

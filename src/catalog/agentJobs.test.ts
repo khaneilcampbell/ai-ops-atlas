@@ -28,7 +28,7 @@ describe("agent jobs", () => {
   it("moves the city's named agents into Team Residence Towers first, then Client Success Center once it's full", () => {
     // Every named agent has its own apartment in the residence today.
     const named = jobs.filter((j) => catalog.agents.find((a) => a.id === j.agentId)?.registry?.identity && !j.offDuty);
-    expect(named.length).toBe(17);
+    expect(named.length).toBe(18);
     for (const j of named) expect(j.home.building, j.agentId).toBe(AGENT_RESIDENCE.id);
     // 24 apartments, then Client Success Center's suites; named agents are never the ones moved out.
     const ids = Array.from({ length: 30 }, (_, i) => `agent-${String(i).padStart(2, "0")}`);

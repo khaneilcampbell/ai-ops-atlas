@@ -1,20 +1,23 @@
+import { ATLAS_STYLE as A } from "./atlasStyle";
+
 /** Atlas HQ's colours, used by the airport so the two landmarks read as one family (Khaneil, 2026-10-31).
- * Values match the HQ tower: blue glass, a gold wing, cool white metal and grey roofs. */
+ * Nov 29 (shared Atlas style across the city): the shared palette's green-gray glass, ivory metal, bronze-gold trim and
+ * warm-gray roofs, instead of the old blue glass and cool white. Layout and night glow are unchanged. */
 export const ATLAS_HQ_COLORS = {
-  /** Blue glass, from light to deep. */
-  glassLight: "#c6deee",
-  glass: "#5f93bd",
-  glassDeep: "#40627f",
+  /** Green-gray glass, from light to deep. */
+  glassLight: A.glassTop,
+  glass: A.glass,
+  glassDeep: A.glassFoot,
   /** Podium rib glass. */
-  rib: "#86a9c2",
+  rib: A.glassTop,
   /** Gold wing and trim. */
-  gold: "#dcb978",
-  goldDeep: "#c29c62",
-  /** Cool white metal for shells, canopies and fins. */
-  white: "#eef1f2",
-  whiteBright: "#f4f6f6",
-  fin: "#e9eef0",
+  gold: A.gold,
+  goldDeep: A.bronze,
+  /** Ivory metal for shells, canopies and fins. */
+  white: A.ivory,
+  whiteBright: "#f6efdf",
+  fin: A.stone,
   /** Plinths and paving slabs. */
-  slab: "#d7dde0",
-  roof: "#9aa3a6",
+  slab: A.paving,
+  roof: A.roof,
 } as const;

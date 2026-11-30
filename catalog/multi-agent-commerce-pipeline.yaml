@@ -4,8 +4,8 @@ schema: atlas/v2
 
 project:
   id: commerce-pipeline
-  name: Commerce Operations Center
-  former_names: [Commerce Pipeline]
+  name: Product & Growth Tower
+  former_names: [Juniper House, Commerce Pipeline, Commerce Operations Center]
   summary: >-
     Product pipeline on n8n Cloud: Claude turns each idea into a Canva template
     and listing images, Khaneil approves it, Stripe sells it on the shop page and
@@ -28,6 +28,7 @@ agents:
       then has Claude make the product and six listing images in Canva and emails Khaneil an approval link.
     framework: n8n
     owned_by: commerce-operations-manager            # owning agent, added at Khaneil's request 2026-11-13
+    feeds: [shopify-publisher]   # verified 2026-11-24: its approval email links the approve form that Approve and Publish Product runs on
     model: claude-sonnet-5-5
     runtime: n8n Cloud
     status: active

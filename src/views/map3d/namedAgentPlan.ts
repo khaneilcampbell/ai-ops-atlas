@@ -2,9 +2,11 @@ import type { AgentJob } from "../../catalog/agentJobs";
 import type { Agent } from "../../catalog/types";
 import { cityFigureFor, type CityFigure } from "../../registry/cityFigures";
 import { identityFor, type ResolvedIdentity } from "../../registry/identity";
-import { agentAt, landmarkDoor, type AgentCommute, type CommutePlan } from "./agentCommutes";
+import { agentAt, type AgentCommute, type CommutePlan } from "./agentCommutes";
 import { ENTRANCE } from "./roads";
 import { TERRACE_H, type Scene3D } from "./scene";
+import { isBohName } from "./businessHqPlan";
+import { AIENG, AIENG_NAME } from "./aiEngineeringPlan";
 
 /**
  * Where each named agent stands in the city (NamedAgents.tsx). One character per identity: the
@@ -43,16 +45,15 @@ function doorOf(scene: Scene3D, job: AgentJob): Door | undefined {
     const t = scene.towers.find((x) => x.projectId === job.work.projectId);
     return t && { x: t.x, z: t.z + t.size / 2 + ENTRANCE / 2, out: [0, 1], y: TERRACE_H + SPOT.sidewalk };
   }
-  // A Financial District landmark that lists the agent (workspace.yaml): its own front path.
-  if (job.work.kind === "landmark") {
-    const p = landmarkDoor(scene, job.work.building);
-    return p && { x: p[0], z: p[1], out: [0, 1], y: TERRACE_H + SPOT.sidewalk };
-  }
   // The Marketing Agency's entrance under the copper sweep, facing away from the building.
   if (scene.agency && job.work.building === "Benjaire Marketing Agency") {
     const a = scene.agency, dx = a.entry[0] - a.cx, dz = a.entry[1] - a.cz, l = Math.hypot(dx, dz) || 1;
     return { x: a.entry[0], z: a.entry[1], out: [dx / l, dz / l], y: TERRACE_H + SPOT.plaza };
   }
+  // Business Operations Center: on the forecourt in front of its walk-in doorway, facing the street.
+  if (scene.businessHq && isBohName(job.work.building)) return { x: scene.businessHq.x, z: scene.businessHq.z + 3.1, out: [0, 1], y: TERRACE_H + SPOT.plaza };
+  // AI Engineering Center: on its entrance plaza, in front of the atrium doors.
+  if (scene.aiEngineering && job.work.building === AIENG_NAME) return { x: scene.aiEngineering.x, z: scene.aiEngineering.z + AIENG.tiers[0].r[3] + .6, out: [0, 1], y: TERRACE_H + SPOT.plaza };
   return undefined;
 }
 

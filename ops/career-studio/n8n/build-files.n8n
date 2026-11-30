@@ -1,0 +1,19 @@
+// ==== Build Files (n8n Code node, after the whole engine). Stages 2 to 6: job records from the listing
+// checks, dedupe, scores, the ranked workbook, the resume reference PDF and its source data, one Output
+// Library body each, plus the run record that Atlas reads.
+const prep = $('Normalize Profile').first().json.prep;
+const nowIso = new Date().toISOString();
+let res = [];
+try { res = $('Check job listing').all().map((i) => i.json); } catch (e) { res = []; }
+const pages = prep.checks.map((c, i) => {
+  const r = res[i];
+  if (!r) return { url: c.url, source: c.source, error: 'Not checked', checkedAt: nowIso };
+  const err = r.error ? String(r.error.message || r.error).slice(0, 200) : null;
+  return { url: c.url, source: c.source, statusCode: r.statusCode, body: typeof r.body === 'string' ? r.body : typeof r.data === 'string' ? r.data : '', error: err, checkedAt: nowIso };
+});
+const meta = { nowMs: Date.now(), execution: String($execution.id), runUrl: N8N_BASE + '/workflow/' + $workflow.id + '/executions/' + $execution.id };
+const run = buildRun(prep, pages, meta);
+const { items, failures } = libraryBodies(run, meta);
+const summary = runSummary(run, { failures });
+const runBody = { source: items.length ? items[0].body.source : { agent: OWNER, execution: run.runId, workflow: STUDIO, task: 'career-research', runUrl: meta.runUrl, project: 'portfolio-site', building: LIBRARY_BUILDING, producedAt: run.finishedAt, via: 'n8n' }, artifact: { id: FILES.run.id, outputKey: FILES.run.outputKey, title: FILES.run.title, mime: FILES.run.mime } };
+return items.map((x) => ({ json: { file: x.file, body: x.body, summary, runBody } }));

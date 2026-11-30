@@ -4,6 +4,7 @@ import { along, commuterRoute, type CommuterRoute } from "./railCommuters";
 import { ENTRANCE, type Pt3 } from "./roads";
 import type { Scene3D } from "./scene";
 import { buildStreetGraph, nearestStreet, streetLines, streetRoute, type StreetGraph } from "./streetGraph";
+import { BOH_ID, BOH_WING_ROOMS, businessHqApproach, isBohName } from "./businessHqPlan";
 
 /**
  * Each AI agent's simulated workday on the map: it leaves its Circa apartment, walks the city's
@@ -52,22 +53,17 @@ function homeDoor(scene: Scene3D, building: string): Pt3[] | undefined {
   const b = scene.financial?.buildings.find((x) => x.id === building && x.approach.length > 0);
   return b?.approach.map((p): Pt3 => [p[0], 0, p[1]]);
 }
-/** The front of a Financial District landmark ("financial:investments"): the start of its approach path. */
-export function landmarkDoor(scene: Scene3D, landmarkId: string): readonly [number, number] | undefined {
-  const id = landmarkId.replace(/^financial:/, "");
-  return scene.financial?.buildings.find((b) => b.id === id && b.approach.length > 0)?.approach[0];
-}
-
-function workDoor(scene: Scene3D, job: AgentJob): Pt3 | undefined {
+/** The walk from the street to the workplace, door last (a headquarters' front steps are on its street). */
+function workEntrance(scene: Scene3D, job: AgentJob): Pt3[] | undefined {
   if (job.work.kind === "headquarters") {
     const t = scene.towers.find((x) => x.projectId === job.work.projectId);
-    return t && [t.x, 0, t.z + t.size / 2 + ENTRANCE / 2];
+    return t && [[t.x, 0, t.z + t.size / 2 + ENTRANCE / 2]];
   }
-  if (job.work.kind === "landmark") {
-    const p = landmarkDoor(scene, job.work.building);
-    return p && [p[0], 0, p[1]];
-  }
-  // Workplace buildings (the Marketplace, the Agency) have no walk-up door on the map yet.
+  // Business Operations HQ: up the forecourt and in through its walk-in doorway (businessHqPlan BOH_ENTRANCE).
+  // A desk in the Investment Operations wing: in through the wing's own door on the garden court.
+  if (scene.businessHq && (isBohName(job.work.building) || job.work.building === BOH_ID))
+    return businessHqApproach(scene.businessHq, BOH_WING_ROOMS.some((r) => job.work.label.includes(r)) ? "wing" : "main");
+  // Other workplace buildings (the Marketplace, the Agency) have no walk-up door on the map yet.
   return undefined;
 }
 
@@ -77,13 +73,13 @@ export function planAgentCommutes(scene: Scene3D, jobs: AgentJob[], graph: Stree
     const skip = (reason: string) => skipped.push({ agentId: job.agentId, reason });
     if (job.offDuty) return skip(`${job.offDuty}: stays home`);
     if (job.deskOnly) return skip("works through its automations: stays at its desk");
-    const home = homeDoor(scene, job.home.building), door = workDoor(scene, job);
+    const home = homeDoor(scene, job.home.building), entrance = workEntrance(scene, job);
     if (!home) return skip(`${job.home.building} is not on this map layout`);
-    if (!door) return skip(`${job.work.label} is not on this map layout`);
-    if (nearestStreet(graph, door).d > AGENT_COMMUTE.maxDoorToStreet) return skip(`no street reaches ${job.work.label} yet`);
-    const streets = streetRoute(graph, home[home.length - 1], door);
+    if (!entrance) return skip(`${job.work.label} is not on this map layout`);
+    if (nearestStreet(graph, entrance[0]).d > AGENT_COMMUTE.maxDoorToStreet) return skip(`no street reaches ${job.work.label} yet`);
+    const streets = streetRoute(graph, home[home.length - 1], entrance[0]);
     if (!streets) return skip(`no street route to ${job.work.label}`);
-    const route = commuterRoute([...home, ...streets, door]);
+    const route = commuterRoute([...home, ...streets, ...entrance]);
     const pace = Math.max(AGENT_COMMUTE.pace, route.length / (AGENT_COMMUTE.commuteHours * SIM_HOUR_SECONDS));
     // Agents on the same shift and street set off a few minutes apart instead of in a clump.
     const early = (i % 4) * 0.2 * SIM_HOUR_SECONDS;

@@ -4,6 +4,7 @@ import { TIER_INFO } from "./taxonomy";
 import type { Agent, Catalog } from "./types";
 import type { TriggerType } from "../registry/types";
 import { buildingDisplayName } from "../modules/names";
+import { landmarkWorkplace } from "./workplaces";
 import { getAssignments, presenceAt, type PresenceAssignment, type PresencePlace } from "./agentPresence";
 import { financialBrand } from "../views/map3d/financialBrands";
 import { WORKSPACE } from "../modules/workspace";
@@ -48,9 +49,8 @@ export interface AgentJob {
   /** The person accountable for the agent's work and spend. */
   owner: Decided<string>;
   home: { building: string; unit: string; label: string };
-  /** Where it works: its project's headquarters, a declared workplace such as an OpenAI suite, or a
-   *  landmark that lists it in workspace.yaml (`building` is then the landmark id, such as "financial:investments"). */
-  work: { kind: "headquarters" | "workplace" | "landmark"; projectId: string; building: string; label: string };
+  /** Where it works: its project's headquarters, or a declared workplace such as an OpenAI suite. */
+  work: { kind: "headquarters" | "workplace"; projectId: string; building: string; label: string };
   /** Shift in hours of the simulated day, plus the schedule as the manifest writes it. */
   shift: Decided<{ start: number; end: number }> & { declared: string | null };
   budget: Decided<string>;
@@ -124,8 +124,7 @@ function offDutyOf(a: Agent): OffDuty | null {
 /** The job of every AI agent in the catalog (types A, B and F), in catalog order. Automations have no job card. */
 export function agentJobs(catalog: Catalog, assignments: Record<string, PresenceAssignment> = {}): AgentJob[] {
   const agents = catalog.agents.filter(isAiAgent);
-  // Agents a landmark lists in workspace.yaml work there; its `residents` live there too, so they take no apartment.
-  const landmarkOf = (id: string) => WORKSPACE.landmarks.find((l) => l.agents?.includes(id));
+  // A landmark's `residents` (workspace.yaml) live in that building, so they take no apartment.
   const residentOf = (id: string) => WORKSPACE.landmarks.find((l) => l.residents?.includes(id));
   const homes = apartments(agents.filter((a) => !residentOf(a.id)).map((a) => a.id), new Map(agents.flatMap((a) => { const o = offDutyOf(a); return o ? [[a.id, o] as const] : []; })), new Set(agents.filter((a) => a.registry?.identity).map((a) => a.id)));
   return agents.map((a) => {
@@ -147,7 +146,8 @@ export function agentJobs(catalog: Catalog, assignments: Record<string, Presence
     const budget = a.registry?.cost?.budget?.trim();
     const output = a.registry?.responsibilities?.outputs?.[0]?.trim();
     const offDuty = offDutyOf(a);
-    const landmark = landmarkOf(a.id);
+    // An agent that operates a landmark (workspace.yaml `agents`) works in it, or in the building that houses it.
+    const lw = landmarkWorkplace(a.id), landmark = lw && buildingDisplayName(lw.key, lw.name);
     return {
       agentId: a.id,
       title: a.name,
@@ -157,8 +157,8 @@ export function agentJobs(catalog: Catalog, assignments: Record<string, Presence
       work: a.workplace
         ? { kind: "workplace", projectId: a.projectId, building: a.workplace.building, label: `${a.workplace.building}, floor ${a.workplace.floor}, ${/^\d+$/.test(a.workplace.room) ? "suite" : "room"} ${a.workplace.room}` }
         : landmark
-          ? { kind: "landmark", projectId: a.projectId, building: landmark.id, label: buildingDisplayName(`service:${landmark.id}`, landmark.name) }
-          : { kind: "headquarters", projectId: a.projectId, building: a.projectId, label: `${project?.name ?? a.projectId} headquarters${a.officeFloor ? `, floor ${a.officeFloor}` : ""}` },
+        ? { kind: "workplace", projectId: a.projectId, building: landmark, label: landmark }
+        : { kind: "headquarters", projectId: a.projectId, building: a.projectId, label: `${project?.name ?? a.projectId} headquarters${a.officeFloor ? `, floor ${a.officeFloor}` : ""}` },
       shift: shiftOf(a),
       budget: budget ? declared(budget, "registry.cost.budget in the manifest") : inferred("Not documented", "no budget written in the manifest"),
       output: output ? declared(output, "first of registry.responsibilities.outputs") : inferred("Not documented", "no outputs written in the manifest"),

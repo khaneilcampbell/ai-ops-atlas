@@ -1,0 +1,78 @@
+{
+ "schema": "atlas/system-health-run-v1",
+ "mission": "atlas-system-health-check",
+ "execution": "1125",
+ "startedAt": "2026-11-29T06:11:49.928Z",
+ "finishedAt": "2026-11-29T06:11:57.465Z",
+ "mode": "manual",
+ "steps": {
+  "trigger": {
+   "state": "done",
+   "detail": "Run by hand"
+  },
+  "gather": {
+   "state": "done",
+   "detail": "4 of 4 sources read"
+  },
+  "analyze": {
+   "state": "done",
+   "detail": "6 findings (0 high)"
+  },
+  "fix": {
+   "state": "done",
+   "detail": "6 proposals awaiting Khaneil's OK, 0 applied"
+  },
+  "report": {
+   "state": "done",
+   "detail": "Claude claude-haiku-5-5, $0.0005"
+  },
+  "complete": {
+   "state": "done",
+   "detail": "All deliverables sent to the Output Library"
+  }
+ },
+ "sources": [
+  {
+   "id": "n8n",
+   "label": "n8n executions",
+   "state": "read",
+   "detail": "64 workflows, 187 recent executions"
+  },
+  {
+   "id": "github",
+   "label": "GitHub CI",
+   "state": "read",
+   "detail": "6 of 6 repositories read"
+  },
+  {
+   "id": "api",
+   "label": "API health",
+   "state": "read",
+   "detail": "Site health: degraded"
+  },
+  {
+   "id": "db",
+   "label": "Atlas DB",
+   "state": "read",
+   "detail": "Database check: healthy"
+  }
+ ],
+ "counts": {
+  "total": 6,
+  "high": 0,
+  "medium": 1,
+  "low": 5,
+  "workflowsAnalyzed": 29,
+  "proposals": 6,
+  "applied": 0,
+  "recommendations": 3
+ },
+ "claude": {
+  "used": true,
+  "model": "claude-haiku-5-5",
+  "inputTokens": 1436,
+  "outputTokens": 737,
+  "costUsd": 0.000512,
+  "capUsd": 0.05
+ }
+}
