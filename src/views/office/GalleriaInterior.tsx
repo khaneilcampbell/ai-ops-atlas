@@ -18,14 +18,17 @@ import {lookHint,useInteriorTrackpad} from './useInteriorTrackpad';
 import {enterBuilding,leaveBuilding,takeArrivalFloor} from './store';
 import {useFlag} from '../../lib/flags';
 import {STRATEGY_NAME,STRATEGY_OFFICE_ID,STRATEGY_UNIT_ID} from '../../realism/strategyCenterPlan';
-import {preloadStrategyAssets} from '../../realism/assets';
+import {preloadMissionAssets,preloadStrategyAssets} from '../../realism/assets';
+import {MISSION_NAME,MISSION_OFFICE_ID,MISSION_UNIT_ID} from '../../realism/missionControlPlan';
 import '../../styles/skyline.css';
+import '../../styles/strategy-center.css';
 import {BASE,COLUMN_IN,FINISH,GALLERIA_IN,centroid,fitout,galleriaRuns,lobbyDoor,plateOf,runBoxes,seg,toIn,type B,type P3} from './galleriaFitout';
 export {GALLERIA_IN,fitout,galleriaRuns,toIn};
 export type {GalleriaRun} from './galleriaFitout';
 const ALL=99;
 import {ATLAS_STYLE as A} from '../map3d/atlasStyle';
 import {buildingDisplayName} from '../../modules/names';
+import {commandCenterSkin,type CommandCenterSkin} from '../map3d/commandCenterSkin';
 import {useAtlas} from '../../state';
 import {SeatedPerson} from './InteriorPrimitives';
 import {roomTag,seatCommandCenterAgents} from './commandCenterInteriorPlan';
@@ -41,7 +44,7 @@ function Boxes({items}:{items:B[]}){
  if(!items.length)return null;
  return <instancedMesh key={items.length} ref={ref} args={[undefined,undefined,items.length]} castShadow receiveShadow><boxGeometry/><meshStandardMaterial roughness={.65}/></instancedMesh>;
 }
-function Floor({floor,y,labels,cutaway,night,picked,onPick}:{floor:number;y:number;labels:boolean;cutaway:boolean;night:boolean;picked?:string;onPick:(u:GalleriaUnit)=>void}){
+function Floor({floor,y,labels,cutaway,night,picked,onPick,skin}:{floor:number;y:number;labels:boolean;cutaway:boolean;night:boolean;picked?:string;onPick:(u:GalleriaUnit)=>void;skin:CommandCenterSkin}){
  const plate=useMemo(()=>plateOf(floor).map(toIn),[floor]);
  const atrium=useMemo(()=>floor>=2?GALLERIA_ATRIUM_LINE.map(toIn):undefined,[floor]);
  const geo=useMemo(()=>{
@@ -59,15 +62,15 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick}:{floor:number;y:numb
   // The lobby's front door and walkway in (GALLERIA_DOOR).
   if(floor===1)out.push(...lobbyDoor(y));
   // Glass balustrade with a warm rail round the atrium.
-  if(atrium)atrium.forEach((a,i)=>{const b=atrium[(i+1)%atrium.length];out.push(seg(a,b,y,1,.04,A.glassTop),seg(a,b,y+1,.05,.08,'#c9a35a'));});
+  if(atrium)atrium.forEach((a,i)=>{const b=atrium[(i+1)%atrium.length];out.push(seg(a,b,y,1,.04,skin.glassTop),seg(a,b,y+1,.05,.08,skin.rail));});
   // Lift and stair core beside the north lobby (plan grid 6/F).
   const [lx,lz]=toIn([50,52]);out.push({p:[lx,y,lz],s:[1.8,GALLERIA_IN.heights[floor]-.2,1.6],c:'#b3beb8'});
   return out;
- },[units,y,cutaway,atrium,floor]);
+ },[units,y,cutaway,atrium,floor,skin]);
  return <group>
-  <mesh geometry={geo.slab} receiveShadow castShadow><meshStandardMaterial color={floor===0?'#8a8f8b':'#ece5d6'} roughness={.5}/></mesh>
+  <mesh geometry={geo.slab} receiveShadow castShadow><meshStandardMaterial color={floor===0?'#8a8f8b':skin.plate} roughness={.5}/></mesh>
   {floors.map(f=><mesh key={f.id} geometry={f.geo} receiveShadow><meshStandardMaterial color={f.c} roughness={.75}/></mesh>)}
-  {geo.glass&&<mesh geometry={geo.glass}><meshStandardMaterial color={A.glassTop} transparent opacity={.22} depthWrite={false} side={THREE.DoubleSide} emissive="#f0c27a" emissiveIntensity={night?.25:0}/></mesh>}
+  {geo.glass&&<mesh geometry={geo.glass}><meshStandardMaterial color={skin.glassTop} transparent opacity={.22} depthWrite={false} side={THREE.DoubleSide} emissive="#f0c27a" emissiveIntensity={night?.25:0}/></mesh>}
   <Boxes items={boxes}/>
   {[-1,1].map(s=><pointLight key={s} position={[s*7,y+2.8,0]} color="#ffe5b4" intensity={night?24:3} distance={22} decay={2}/>)}
   {labels&&units.map(u=>{const [x,z]=centroid(u.poly.map(toIn));return <Html key={u.id} position={[x,y+3.2,z]} center><button className="skyline-room-label" aria-pressed={picked===u.id} title={u.name} onClick={()=>onPick(u)}>{u.name}<span>{roomTag(u)}</span></button></Html>;})}
@@ -128,14 +131,14 @@ export function galleriaCrowd(floor:number,y:number):CrowdPerson[]{
  * drops by the floor's base and is cut at its ceiling: a slim stem low down, flaring only near the roof, as it really is.
  */
 /** Nov 29 (concept): the same glass dome on bronze ribs as outside (galleriaDome), over the roof in the all-floors view. */
-function Dome({y,night}:{y:number;night:boolean}){
+function Dome({y,night,skin}:{y:number;night:boolean;skin:CommandCenterSkin}){
  const geo=useMemo(()=>{const d=galleriaDome(slabOutline(3).map(toIn),GALLERIA.dome.inset*GALLERIA_IN.k,GALLERIA.dome.rise*GALLERIA_IN.heights[3]/GALLERIA.storeys[2],GALLERIA.dome.rib*GALLERIA_IN.k);
   const surface=(arr:{positions:number[];indices:number[]})=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr.positions,3));g.setIndex(arr.indices);g.computeVertexNormals();return g;};
   return {dome:surface(d.glass),ribs:surface(d.ribs)};},[]);
  useEffect(()=>()=>{geo.dome.dispose();geo.ribs.dispose();},[geo]);
  return <group position={[0,y,0]}>
-  <mesh geometry={geo.dome}><meshStandardMaterial color={A.glassTop} transparent opacity={.22} depthWrite={false} roughness={.1} metalness={.3} side={THREE.DoubleSide} emissive={A.warm} emissiveIntensity={night?.25:0}/></mesh>
-  <mesh geometry={geo.ribs}><meshStandardMaterial color={A.bronze} roughness={.35} metalness={.35} side={THREE.DoubleSide}/></mesh>
+  <mesh geometry={geo.dome}><meshStandardMaterial color={skin.glassTop} transparent opacity={.22} depthWrite={false} roughness={.1} metalness={.3} side={THREE.DoubleSide} emissive={A.warm} emissiveIntensity={night?.25:0}/></mesh>
+  <mesh geometry={geo.ribs}><meshStandardMaterial color={skin.rib} roughness={.35} metalness={.35} side={THREE.DoubleSide}/></mesh>
  </group>;
 }
 function Atrium({top,night,shift=0,ceiling}:{top:number;night:boolean;shift?:number;ceiling?:number}){
@@ -154,11 +157,11 @@ function Atrium({top,night,shift=0,ceiling}:{top:number;night:boolean;shift?:num
 }
 
 /** White fins along the far side of each storey, so the cutaway still reads as the building outside. */
-function Fins({floors,stacked}:{floors:number[];stacked:boolean}){
+function Fins({floors,stacked,skin}:{floors:number[];stacked:boolean;skin:CommandCenterSkin}){
  const items=useMemo(()=>floors.filter(f=>f>=1).flatMap(f=>{
   const edge=slabOutline(f).map(toIn),y=stacked?BASE[f]:0,H=GALLERIA_IN.heights[f];
-  return edge.flatMap((a,i)=>{const b=edge[(i+1)%edge.length];if((a[1]+b[1])/2>1)return [];const h=H*(.35+.5*(.5+.5*Math.sin(i*.35+f*1.9)));return [{p:[a[0],y+H-h+.3,a[1]] as [number,number,number],s:[.06,h,.32] as [number,number,number],c:'#f7f7f0',r:-Math.atan2(b[1]-a[1],b[0]-a[0])}];});
- }),[floors,stacked]);
+  return edge.flatMap((a,i)=>{const b=edge[(i+1)%edge.length];if((a[1]+b[1])/2>1)return [];const h=H*(.35+.5*(.5+.5*Math.sin(i*.35+f*1.9)));return [{p:[a[0],y+H-h+.3,a[1]] as [number,number,number],s:[.06,h,.32] as [number,number,number],c:skin.innerFin,r:-Math.atan2(b[1]-a[1],b[0]-a[0])}];});
+ }),[floors,stacked,skin]);
  return <Boxes items={items}/>;
 }
 
@@ -189,6 +192,9 @@ export default function GalleriaInterior({light}:{light:LightMode}){
  const [mode,setMode]=useState(()=>takeArrivalFloor()??ALL);
  // Realism Engine pilot (Settings > Labs): the Briefing room on Floor 2 opens as Atlas Strategy Center.
  const strategy=useFlag('strategyCenter');
+ // Command Center realism (Labs, Nov 30): the flagship skin (shared with the exterior) and Mission Control on Floor 2.
+ const realism=useFlag('commandCenterRealism');
+ const skin=useMemo(()=>commandCenterSkin(realism,shown()),[realism]);
  const [picked,setPicked]=useState<GalleriaUnit|null>(null);
  const [agentNote,setAgentNote]=useState<string|null>(null);
  const {catalog}=useAtlas();
@@ -210,20 +216,20 @@ export default function GalleriaInterior({light}:{light:LightMode}){
    {/* The city on every floor: an upper floor is drawn at y 0, so the city drops by that floor's height to stay level with the street; the basement keeps the street at its own level, like the Marketplace. */}
    <CityOutside building={GALLERIA_NAME} span={34} clearSpan={44} scaleOverride={(s)=>s.galleria?GALLERIA_IN.k/s.galleria.s:undefined} anchorAt={s=>{if(!s.galleria)return;const [x,z]=s.galleria.toMap([40,30]);return {x,z};}} allFloors={mode===ALL} elevation={mode>=2&&mode!==ALL?BASE[mode]:0}/>
    {floors.map(f=><group key={f} position={[0,offset(f)-BASE[f],0]}>
-    <Floor floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{if(strategy&&u.id===STRATEGY_UNIT_ID){enterBuilding(STRATEGY_OFFICE_ID,true);return;}setAgentNote(null);setPicked(u);}}/>
+    <Floor skin={skin} floor={f} y={BASE[f]} labels={mode!==ALL} cutaway night={isNight} picked={picked?.id} onPick={u=>{if(strategy&&u.id===STRATEGY_UNIT_ID){enterBuilding(STRATEGY_OFFICE_ID,true);return;}if(realism&&u.id===MISSION_UNIT_ID){enterBuilding(MISSION_OFFICE_ID,true);return;}setAgentNote(null);setPicked(u);}}/>
     <FloorCrowd floor={f} animate={!reduced}/>
     <Runs floor={f}/>
     {seated.filter(s=>s.floor===f).map(s=>{const [x,z]=toIn(s.at);return <group key={s.agent.id} position={[0,BASE[f],0]} onClick={e=>{e.stopPropagation();setPicked(null);setAgentNote(`${s.agent.name} · ${s.room}, ${GALLERIA_FLOORS[f].label}`);}}><SeatedPerson x={x} z={z+.55} color={SHIRTS[s.i%SHIRTS.length]}/></group>;})}
     {mode===ALL&&<Html position={[-18,BASE[f]+.3,0]} center><span className="skyline-room-label building-floor-label">{GALLERIA_FLOORS[f].label}</span></Html>}
    </group>)}
-   {mode===ALL&&<Dome y={BASE[3]+GALLERIA_IN.heights[3]} night={isNight}/>}
+   {mode===ALL&&<Dome skin={skin} y={BASE[3]+GALLERIA_IN.heights[3]} night={isNight}/>}
    {mode!==0&&<Atrium top={BASE[3]+GALLERIA_IN.heights[3]+.6} night={isNight} shift={mode===ALL?0:BASE[mode]} ceiling={mode===ALL?undefined:GALLERIA_IN.heights[mode]-.05}/>}
-   <Fins floors={floors} stacked={mode===ALL}/>
+   <Fins skin={skin} floors={floors} stacked={mode===ALL}/>
   </Canvas>
   <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${shown()} and return to city`}>← Exit building</button><div><small>{shown().toUpperCase()} · {seated.length} AGENT DESKS</small><h2>{title}</h2></div><span/></header>
   <nav className="skyline-floor-picker" aria-label={`Choose ${shown()} floor`}><strong>Floor navigation</strong>
    {[ALL,3,2,1,0].map(n=><button key={n} aria-pressed={mode===n} onClick={()=>{setMode(n);setPicked(null);setAgentNote(null);}}>{n===ALL?'All floors':GALLERIA_FLOORS[n].label}</button>)}</nav>
-  {strategy&&(mode===3||mode===ALL)&&<button className="residence-visit-cta" onPointerEnter={preloadStrategyAssets} onFocus={preloadStrategyAssets} onClick={()=>enterBuilding(STRATEGY_OFFICE_ID,true)}>Enter {STRATEGY_NAME} · Floor 2</button>}
+  {(strategy||realism)&&(mode===3||mode===ALL)&&<div className="cc-realism-ctas">{realism&&<button className="residence-visit-cta" onPointerEnter={preloadMissionAssets} onFocus={preloadMissionAssets} onClick={()=>enterBuilding(MISSION_OFFICE_ID,true)}>Enter {MISSION_NAME} · Floor 2</button>}{strategy&&<button className="residence-visit-cta" onPointerEnter={preloadStrategyAssets} onFocus={preloadStrategyAssets} onClick={()=>enterBuilding(STRATEGY_OFFICE_ID,true)}>Enter {STRATEGY_NAME} · Floor 2</button>}</div>}
   <aside className="skyline-interior-note">{agentNote?<>{agentNote}<span>Agent desk · Runs and status are in the building panel.</span></>:picked?<>{picked.name}<span>{picked.note}</span></>:mode===ALL?<>Basement car park and three floors round a funnel atrium: the Command Center, the Knowledge Repository and Output Library, and offices · {lookHint()}<span>The rooms are visual; the agents at the desks are the Command Center's own, from the catalog.</span></>:<>{info!.summary}<span>Select a room to see what it is for.</span></>}</aside>
  </section>;
 }

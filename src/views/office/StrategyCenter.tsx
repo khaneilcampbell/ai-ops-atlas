@@ -1,27 +1,17 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Canvas, useThree } from "@react-three/fiber";
-import { ContactShadows, Environment, Html, Lightformer, MeshReflectorMaterial, OrbitControls } from "@react-three/drei";
-import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping } from "@react-three/postprocessing";
-import { ToneMappingMode } from "postprocessing";
+import { useThree } from "@react-three/fiber";
+import { ContactShadows, Html, MeshReflectorMaterial, OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { usePageVisible, wake } from "../../lib/power";
-import { useReducedMotion } from "../../lib/motion";
-import { relative } from "../../lib/time";
-import { FramePacer } from "../map3d/pacer";
+import { wake } from "../../lib/power";
 import type { LightMode } from "../map3d/living";
 import { night as cityNight } from "../map3d/materials";
 import { GALLERIA_NAME } from "../map3d/galleriaPlan";
 import { useAtlas } from "../../state";
-import { useIntel } from "../../intel/state";
-import { useN8nRuns } from "../../n8n/runs";
-import { useTasks } from "../../tasks/store";
-import { MISSION, MISSION_STATUS_LABEL, missionStatus } from "../../commandCenter/mission";
-import { agentStatuses, IDENTITY_STATUS_LABEL, type IdentityStatus } from "../../registry/agentStatus";
-import { buildRegistry } from "../../registry/registry";
+import type { IdentityStatus } from "../../registry/agentStatus";
 import { identityFor } from "../../registry/identity";
-import { AgentAvatar, useAgentIdentity } from "../../components/AgentIdentity";
-import { GRAPHICS_PRESETS, setGraphicsPreset, useGraphics, type GraphicsSpec } from "../../realism/graphics";
+import { useGraphics, type GraphicsSpec } from "../../realism/graphics";
+import { AgentCard, GraphicsPicker, RealismCanvas, StudioEnvironment, useLiveAtlas, type Former } from "../../realism/stage";
 import { buildMaterialLibrary, type MaterialLibrary } from "../../realism/materials";
 import { RealismAsset, type Placement } from "../../realism/assets";
 import { drawWall, WALL_TABS, wallModel, type WallTab } from "../../realism/presentationWall";
@@ -97,6 +87,14 @@ function Wall({ spec, tab, data, onClick }: { spec: GraphicsSpec; tab: WallTab; 
   );
 }
 
+/** Where daylight and the coffer sit, as soft boxes for the studio environment's reflections. */
+const FORMERS: Former[] = [
+  { position: [0, 1.8, -8], scale: [16, 3.4, 1], color: "#ffffff", day: 3.5, night: 1.5 },
+  { position: [9, 1.8, 0], rotation: [0, -Math.PI / 2, 0], scale: [10, 3.4, 1], color: "#fff4e6", day: 2.4, night: 1 },
+  { position: [0, 5, 0], rotation: [Math.PI / 2, 0, 0], scale: [10, 1, 1], color: "#ffd29a", day: 2.2, night: 2.2 },
+  { position: [0, 1.5, 8], rotation: [0, Math.PI, 0], scale: [16, 3.4, 1], color: "#7a5233", day: 0.6, night: 0.6 },
+];
+
 function Lights({ spec, night }: { spec: GraphicsSpec; night: boolean }) {
   const s = spec.shadowMap;
   // Without the studio environment (Performance) a brighter sky light stands in for its bounce.
@@ -112,14 +110,7 @@ function Lights({ spec, night }: { spec: GraphicsSpec; night: boolean }) {
       {[-3.2, 0, 3.2].map((x) => <pointLight key={x} position={[x, H - 0.4, 0]} color="#ffd29a" intensity={night ? 12 : 7} distance={10} decay={1.5} />)}
       <pointLight position={[-HX + 1.4, H - 0.5, 0]} color="#ffe0b0" intensity={night ? 7 : 4} distance={7} decay={1.6} />
       {[-4, 0, 4].map((x) => <pointLight key={`w${x}`} position={[x, H - 0.3, HZ - 0.7]} color="#ffc98a" intensity={night ? 6 : 3} distance={5} decay={1.7} />)}
-      {spec.environment && (
-        <Environment resolution={256} frames={1} environmentIntensity={night ? 0.35 : 0.7}>
-          <Lightformer form="rect" intensity={night ? 1.5 : 3.5} color="#ffffff" position={[0, 1.8, -8]} scale={[16, 3.4, 1]} />
-          <Lightformer form="rect" intensity={night ? 1 : 2.4} color="#fff4e6" position={[9, 1.8, 0]} rotation-y={-Math.PI / 2} scale={[10, 3.4, 1]} />
-          <Lightformer form="rect" intensity={2.2} color="#ffd29a" position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[10, 1, 1]} />
-          <Lightformer form="rect" intensity={0.6} color="#7a5233" position={[0, 1.5, 8]} rotation-y={Math.PI} scale={[16, 3.4, 1]} />
-        </Environment>
-      )}
+      <StudioEnvironment spec={spec} night={night} formers={FORMERS} />
     </>
   );
 }
@@ -165,21 +156,9 @@ function SeatTags({ seats, picked, onSeat }: { seats: SeatAssignment[]; picked: 
 }
 
 function SeatCard({ s, status, openTasks, onClose }: { s: SeatAssignment; status: IdentityStatus; openTasks: number; onClose: () => void }) {
-  const { setView, select } = useAtlas();
-  const agentId = s.holder.kind === "agent" ? s.holder.agentId : "";
-  const who = useAgentIdentity(agentId);
   if (s.holder.kind === "owner") return <aside className="sc-card"><button className="sc-x" onClick={onClose} aria-label="Close">×</button><b>Khaneil</b><span>Head of the table. The presentation wall faces this chair.</span></aside>;
   if (s.holder.kind === "open") return <aside className="sc-card"><button className="sc-x" onClick={onClose} aria-label="Close">×</button><b>Open seat</b><span>No agent is assigned here yet. Seats follow the essential roles and the Command Center team.</span></aside>;
-  return (
-    <aside className="sc-card">
-      <button className="sc-x" onClick={onClose} aria-label="Close">×</button>
-      <div className="sc-who"><AgentAvatar identity={who} size={48} status={status} /><div><b className="selectable">{who.name}</b><span>{s.holder.role}</span><small>{IDENTITY_STATUS_LABEL[status]} · {openTasks} open task{openTasks === 1 ? "" : "s"}</small></div></div>
-      <div className="sc-actions">
-        <button onClick={() => { select({ kind: "agent", id: agentId }); setView("agents"); }}>Open agent</button>
-        <button onClick={() => setView("tasks")}>Open Task Center</button>
-      </div>
-    </aside>
-  );
+  return <AgentCard agentId={s.holder.agentId} role={s.holder.role} status={status} openTasks={openTasks} onClose={onClose} />;
 }
 
 /**
@@ -190,14 +169,8 @@ function SeatCard({ s, status, openTasks, onClose }: { s: SeatAssignment; status
  */
 export default function StrategyCenter({ light }: { light: LightMode }) {
   const night = light === "night";
-  const reduced = useReducedMotion();
-  const visible = usePageVisible();
   const { spec, preset, chosen, power } = useGraphics();
-  const { catalog, repos } = useAtlas();
-  const { telemetry } = useIntel();
-  const n8n = useN8nRuns();
-  const tasks = useTasks();
-  const [now] = useState(() => Date.now());
+  const { catalog } = useAtlas();
   const [tab, setTab] = useState<WallTab>("overview");
   const [picked, setPicked] = useState<number | null>(null);
   const [wallOpen, setWallOpen] = useState(false);
@@ -205,37 +178,17 @@ export default function StrategyCenter({ light }: { light: LightMode }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); backToCommandCenter(); } }; window.addEventListener("keydown", k, true); return () => window.removeEventListener("keydown", k, true); }, []);
 
   const seats = useMemo(() => assignSeats(catalog.agents), [catalog.agents]);
-  const statuses = useMemo(() => agentStatuses(catalog.agents, new Map(buildRegistry(catalog, repos, telemetry).map((e) => [e.profile.id, e.telemetry]))), [catalog, repos, telemetry]);
-  const ms = missionStatus(n8n, now);
-  const lastRun = ms.workflow?.runs.find((r) => r.stoppedAt)?.stoppedAt ?? null;
-  const wall = useMemo(() => wallModel({
-    mission: ms.status === "not-connected" || ms.status === "loading" ? null : { name: MISSION.name, status: ms.status, statusLabel: MISSION_STATUS_LABEL[ms.status], lastRun: lastRun ? relative(lastRun) : null },
-    tasks: tasks.map((t) => ({ title: t.title, status: t.status, agentName: t.agentName, createdAt: t.createdAt })),
-    statuses: catalog.agents.filter((a) => a.status !== "retired").map((a) => statuses.get(a.id)?.status ?? "unknown"),
-    seated: seats.filter((s) => s.holder.kind === "agent").length,
-    asOf: new Date(now).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
-  }), [ms.status, lastRun, tasks, catalog.agents, statuses, seats, now]);
+  const live = useLiveAtlas(seats.filter((s) => s.holder.kind === "agent").length);
+  const wall = live.wall;
   const pickedSeat = picked === null ? null : seats[picked];
-  const seatStatus = pickedSeat?.holder.kind === "agent" ? statuses.get(pickedSeat.holder.agentId)?.status ?? "unknown" : "unknown";
-  const openTasks = pickedSeat?.holder.kind === "agent" ? tasks.filter((t) => t.agentId === (pickedSeat.holder as { agentId: string }).agentId && !["completed", "cancelled"].includes(t.status)).length : 0;
+  const seatStatus = pickedSeat?.holder.kind === "agent" ? live.statusOf(pickedSeat.holder.agentId) : "unknown";
+  const openTasks = pickedSeat?.holder.kind === "agent" ? live.openTasksOf(pickedSeat.holder.agentId) : 0;
   const unit = strategyUnit();
   const anchor = centroid(unit.poly);
-  const dpr = Math.min(power.maxDpr, preset === "performance" ? 1 : preset === "balanced" ? 1.5 : 2);
 
   return (
     <section className={`skyline-interior strategy-center ${night ? "night" : "day"}`} aria-label={`${STRATEGY_NAME} interior`} data-preset={preset}>
-      <Canvas
-        style={{ position: "absolute", inset: 0, zIndex: 0 }}
-        frameloop={visible ? "demand" : "never"}
-        dpr={[1, dpr]}
-        shadows={spec.shadowMap > 0}
-        camera={{ position: [6.3, 1.7, 2.2], fov: 52, near: 0.1, far: 900 }}
-        gl={{ antialias: !spec.post, powerPreference: "high-performance" }}
-        onCreated={({ gl }) => { gl.toneMapping = spec.post ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; gl.toneMappingExposure = night ? 1.0 : 1.15; }}
-      >
-        <FramePacer profile={power} running={!reduced} />
-        <color attach="background" args={[night ? "#0d1626" : "#cfdce6"]} />
-        <fog attach="fog" args={[night ? "#0d1626" : "#cfdce6", 120, 700]} />
+      <RealismCanvas night={night} spec={spec} preset={preset} power={power} camera={{ position: [6.3, 1.7, 2.2], fov: 52 }}>
         <Camera />
         <Lights spec={spec} night={night} />
         <Suspense fallback={null}>
@@ -247,15 +200,7 @@ export default function StrategyCenter({ light }: { light: LightMode }) {
         <CityOutside building={GALLERIA_NAME} span={P.room.width} clearSpan={70} elevation={STRATEGY_FLOOR_Y}
           scaleOverride={(s) => (s.galleria ? 1 / s.galleria.s : undefined)}
           anchorAt={(s) => { if (!s.galleria) return; const [x, z] = s.galleria.toMap(anchor as [number, number]); return { x, z }; }} />
-        {spec.post && (
-          <EffectComposer multisampling={4}>
-            <N8AO aoRadius={0.6} intensity={1.4} distanceFalloff={0.6} quality="medium" />
-            <Bloom luminanceThreshold={0.92} intensity={0.35} mipmapBlur />
-            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-            <SMAA />
-          </EffectComposer>
-        )}
-      </Canvas>
+      </RealismCanvas>
       <header className="skyline-interior-head">
         <button onClick={backToCommandCenter} aria-label="Back to Atlas Command Center, Floor 2">← Command Center</button>
         <div><small>ATLAS COMMAND CENTER · FLOOR 2</small><strong>{STRATEGY_NAME}</strong></div>
@@ -263,12 +208,7 @@ export default function StrategyCenter({ light }: { light: LightMode }) {
       <nav className="sc-wall-tabs" aria-label="Presentation wall">
         <strong>Presentation wall</strong>
         {WALL_TABS.map((t) => <button key={t.tab} aria-pressed={tab === t.tab} onClick={() => { setTab(t.tab); setWallOpen(true); setPicked(null); }}>{t.label}</button>)}
-        <label className="sc-preset">Graphics
-          <select value={chosen} onChange={(e) => setGraphicsPreset(e.target.value as typeof chosen)} aria-label="Graphics preset">
-            {GRAPHICS_PRESETS.map((g) => <option key={g.preset} value={g.preset}>{g.label}</option>)}
-          </select>
-          {preset !== chosen && <small>Drawing {GRAPHICS_PRESETS.find((g) => g.preset === preset)!.label} to keep Atlas smooth</small>}
-        </label>
+        <GraphicsPicker chosen={chosen} preset={preset} />
       </nav>
       {pickedSeat && <SeatCard s={pickedSeat} status={seatStatus} openTasks={openTasks} onClose={() => setPicked(null)} />}
       {wallOpen && !pickedSeat && <WallCard tab={tab} onClose={() => setWallOpen(false)} />}

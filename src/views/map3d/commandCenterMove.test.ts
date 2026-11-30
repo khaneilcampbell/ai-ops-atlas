@@ -54,7 +54,7 @@ describe("Atlas Command Center inside the Library building", () => {
   it("names the floors for the Command Center, the Knowledge Repository and the Output Library, on the building's own floors", () => {
     expect(GALLERIA_FLOORS.map((f) => f.label)).toEqual(["Basement", "Ground", "Floor 1", "Floor 2"]);
     const names = GALLERIA_UNITS.map((u) => u.name).join(" | ");
-    for (const n of ["Command Center lobby", "Operations floor", "Knowledge Repository", "Output Library", "Command Center offices"]) expect(names).toContain(n);
+    for (const n of ["Command Center lobby", "Mission Control", "Knowledge Repository", "Output Library", "Agent workstations", "Strategy Center"]) expect(names).toContain(n);
     expect(names).not.toMatch(/Supermarket|Fashion|Jewellery|Arcade/);
   });
 

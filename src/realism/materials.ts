@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CC_STYLE } from "./designSystem";
 import { STRATEGY_PLAN } from "./strategyCenterPlan";
 import type { GraphicsSpec } from "./graphics";
 
@@ -12,7 +13,7 @@ import type { GraphicsSpec } from "./graphics";
  */
 export type MaterialName =
   | "walnut" | "walnut_dark" | "stone_floor" | "leather" | "leather_cognac" | "chrome" | "bronze" | "cove" | "plaster"
-  | "leaf" | "leaf_light" | "soil" | "planter" | "bark" | "screen_black" | "rug";
+  | "leaf" | "leaf_light" | "soil" | "planter" | "bark" | "screen_black" | "rug" | "graphite" | "fabric" | "felt";
 
 /** A small seeded generator, so a texture looks the same on every load and in screenshot checks. */
 export function rng(seed: number) {
@@ -85,14 +86,14 @@ export function drawRug(ctx: CanvasRenderingContext2D, size: number, seed = 5) {
 }
 
 /** UVs from Blender are metres / uvScale + 0.5, so a texture that should repeat every `metres` repeats uvScale / metres times. */
-const repeatFor = (metres: number) => STRATEGY_PLAN.uvScale / metres;
+const repeatFor = (metres: number, uvScale: number) => uvScale / metres;
 
-function texture(draw: (ctx: CanvasRenderingContext2D, size: number) => void, size: number, metres: number, color = true) {
+function texture(draw: (ctx: CanvasRenderingContext2D, size: number) => void, size: number, metres: number, uvScale: number, color = true) {
   const [c, ctx] = canvas(size);
   draw(ctx, size);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.setScalar(repeatFor(metres));
+  t.repeat.setScalar(repeatFor(metres, uvScale));
   t.anisotropy = 8;
   if (color) t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -108,11 +109,15 @@ export interface MaterialLibrary {
 }
 
 /** Builds every material at the preset's texture size. The caller disposes it when the scene closes. */
-export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "environment" | "post">, night: boolean): MaterialLibrary {
+/**
+ * `uvScale` is the room's Blender UV scale (its plan.json): the Strategy Center packs 32 m into 0..1, Mission Control,
+ * a bigger room, 64 m, so the same wood grain and stone stay the same real size in both.
+ */
+export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "environment" | "post">, night: boolean, uvScale: number = STRATEGY_PLAN.uvScale): MaterialLibrary {
   const n = spec.textureSize;
-  const walnut = texture((c, s) => drawWalnut(c, s), n, 1.6);
-  const stone = texture((c, s) => drawStone(c, s), n, 4);
-  const rug = texture((c, s) => drawRug(c, s), Math.min(n, 512), 1.2);
+  const walnut = texture((c, s) => drawWalnut(c, s), n, 1.6, uvScale);
+  const stone = texture((c, s) => drawStone(c, s), n, 4, uvScale);
+  const rug = texture((c, s) => drawRug(c, s), Math.min(n, 512), 1.2, uvScale);
   const textures = [walnut, stone, rug];
   const env = spec.environment ? 1 : 0;
   const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: env, ...p });
@@ -133,6 +138,10 @@ export function buildMaterialLibrary(spec: Pick<GraphicsSpec, "textureSize" | "e
     bark: std({ color: "#5d5246", roughness: 0.9 }),
     screen_black: std({ color: "#07090c", roughness: 0.25 }),
     rug: std({ map: rug, roughness: 0.95 }),
+    // Command Center design system (designSystem.ts): graphite structure and furniture frames, mesh chair fabric, desk felt.
+    graphite: std({ color: CC_STYLE.graphite, roughness: 0.42, metalness: 0.6 }),
+    fabric: std({ color: "#2a2e30", roughness: 0.92 }),
+    felt: std({ color: CC_STYLE.forest, roughness: 0.95 }),
   };
   const fallback = std({ color: "#888888" });
   return {

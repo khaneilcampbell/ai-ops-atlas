@@ -11,6 +11,10 @@ export const FLAGS = {
     label: "Atlas Strategy Center (Realism Engine pilot)",
     hint: "An executive boardroom on Floor 2 of Atlas Command Center, built with the new realistic materials, lighting and Blender models. Open Command Center, pick Floor 2 and enter the Strategy Center.",
   },
+  commandCenterRealism: {
+    label: "Atlas Command Center realism (flagship preview)",
+    hint: "The Command Center in the new design system: graphite and glass exterior with brass trim and a lit sign, and Mission Control on Floor 2 with realistic agent workstations. Open Command Center, pick Floor 2 and enter Mission Control.",
+  },
 } as const;
 export type FlagId = keyof typeof FLAGS;
 

@@ -12,11 +12,20 @@ import type { MaterialLibrary } from "./materials";
  */
 export const STRATEGY_ASSETS = ["shell", "table", "table_planting", "exec_chair", "exec_chair_lod1", "screen_frame", "planter_tree"] as const;
 export type StrategyAsset = (typeof STRATEGY_ASSETS)[number];
-export const assetUrl = (name: StrategyAsset) => `${import.meta.env.BASE_URL}models/strategy-center/${name}.glb`;
+/** Mission Control's own models; its corner trees reuse the Strategy Center's planter_tree (one furniture library). */
+export const MISSION_ASSETS = ["mc_shell", "workstation", "task_chair", "task_chair_lod1", "ops_wall_frame"] as const;
+export type MissionAsset = (typeof MISSION_ASSETS)[number];
+/** Which room's folder a model lives in (public/models/<dir>/), built by that room's Blender script. */
+export type AssetDir = "strategy-center" | "mission-control";
+export const assetUrl = (name: string, dir: AssetDir = "strategy-center") => `${import.meta.env.BASE_URL}models/${dir}/${name}.glb`;
 
 /** Starts fetching the models before the scene opens (on hover or focus of the way in). */
 export function preloadStrategyAssets() {
   for (const a of STRATEGY_ASSETS) useGLTF.preload(assetUrl(a));
+}
+export function preloadMissionAssets() {
+  for (const a of MISSION_ASSETS) useGLTF.preload(assetUrl(a, "mission-control"));
+  useGLTF.preload(assetUrl("planter_tree"));
 }
 
 export interface Primitive { geometry: THREE.BufferGeometry; material: string; matrix: THREE.Matrix4 }
@@ -68,8 +77,8 @@ function InstancedPrimitive({ prim, items, lib, cast, receive, onPick }: { prim:
 }
 
 /** One Blender model at every placement given: one draw per material, whatever the number of placements. */
-export function RealismAsset({ name, items, lib, cast = true, receive = true, onPick }: { name: StrategyAsset; items: readonly Placement[]; lib: MaterialLibrary; cast?: boolean; receive?: boolean; onPick?: (i: number) => void }) {
-  const { scene } = useGLTF(assetUrl(name));
+export function RealismAsset({ name, dir, items, lib, cast = true, receive = true, onPick }: { name: StrategyAsset | MissionAsset; dir?: AssetDir; items: readonly Placement[]; lib: MaterialLibrary; cast?: boolean; receive?: boolean; onPick?: (i: number) => void }) {
+  const { scene } = useGLTF(assetUrl(name, dir));
   const prims = useMemo(() => primitivesOf(scene), [scene]);
   if (!items.length) return null;
   return <group name={`realism-${name}`}>{prims.map((p, i) => <InstancedPrimitive key={i} prim={p} items={items} lib={lib} cast={cast} receive={receive} onPick={onPick} />)}</group>;

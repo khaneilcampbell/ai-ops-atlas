@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { ATLAS_STYLE } from "./atlasStyle";
+import { commandCenterSkin } from "./commandCenterSkin";
+import { ATLAS_STYLE, ATLAS_STYLE as A } from "./atlasStyle";
 import { BOH_FINISH } from "./bohFinish";
 
 /** Khaneil, Nov 28: one architectural language across the island, each building keeping its own shape. */
@@ -13,7 +14,7 @@ describe("the shared Atlas style", () => {
     const files: Record<string, string[]> = {
       AtlasHq: ["white", "roof", "canopy"], RibbonTower: ["ribbon", "white", "pglass", "umbrella"], GithubTower: ["lobby"],
       IntelligenceHub: ["stone", "frames"], PortfolioSite: ["white", "dark", "lobby", "ceiling"], SocLab: ["steel"],
-      Galleria: ["slab", "paving", "roof", "glass", "planter"], Mall: ["slab", "roof", "glass", "edge", "stem"],
+      Galleria: ["paving", "planter"], Mall: ["slab", "roof", "glass", "edge", "stem"],
       Stadium: ["soffit", "steel", "glass", "podium"], CircaTowers: ["glass", "storefront", "floors", "finish", "lobby"],
     };
     for (const [f, mats] of Object.entries(files)) {
@@ -56,10 +57,14 @@ describe("shared style across the whole city (Nov 29, Khaneil: \"i dont see shar
 
 describe("Atlas Galleria on the shared style, outside, inside and Inside (Nov 29)", () => {
   it("wears bronze fins, green-gray glass, gold lettering and bronze gridshell ribs, with the interior and the cutaway's glass on the same token", () => {
+    // Nov 30: the Command Center's colours come from one skin (commandCenterSkin.ts) that the exterior and the
+    // interior both read. Off (the Labs switch), it is exactly the shared Atlas style it wore before.
+    const skin = commandCenterSkin(false, "Atlas Command Center");
+    expect([skin.fin, skin.glassTop, skin.glass, skin.glassFoot, skin.sign.color, skin.funnelRib, skin.slab, skin.roof]).toEqual([A.bronze, A.glassTop, A.glass, A.glassFoot, A.gold, A.bronze, A.ivory, A.paving]);
     const ext = readFileSync("src/views/map3d/Galleria.tsx", "utf8");
-    expect(ext).toMatch(/r:-f\.a,c:A\.bronze\}/); expect(ext).toMatch(/addColorStop\(0,A\.glassTop\);g\.addColorStop\(\.55,A\.glass\);g\.addColorStop\(1,A\.glassFoot\)/);
-    expect(ext).toMatch(/x\.fillStyle=A\.gold;/); expect(ext).toMatch(/strokeStyle=A\.bronze;/);
-    expect(readFileSync("src/views/office/GalleriaInterior.tsx", "utf8")).toMatch(/color=\{A\.glassTop\} transparent/);
+    expect(ext).toMatch(/r:-f\.a,c:k\.fin\}/); expect(ext).toMatch(/addColorStop\(0,k\.glassTop\);g\.addColorStop\(\.55,k\.glass\);g\.addColorStop\(1,k\.glassFoot\)/);
+    expect(ext).toMatch(/x\.fillStyle=k\.sign\.color;/); expect(ext).toMatch(/strokeStyle=k\.funnelRib;/);
+    expect(readFileSync("src/views/office/GalleriaInterior.tsx", "utf8")).toMatch(/color=\{skin\.glassTop\} transparent/);
     expect(readFileSync("src/views/office/galleriaFitout.ts", "utf8")).toMatch(/c:A\.stone/);
     expect(readFileSync("src/views/map3d/centerCutawayPlan.ts", "utf8")).toMatch(/GLASS_TOP = ATLAS_STYLE\.glassTop/);
   });

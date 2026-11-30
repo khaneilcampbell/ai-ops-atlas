@@ -79,8 +79,9 @@
   }
  },
  "inputs": {
-  "build_strategy_center.py": "bf9ec06ec5f622b1dd762361fcf00413323270167d938f671817ac212d795ea4",
-  "plan.json": "ba03a64a0f5c9932f32b2b0935896943462ff3d837626ed445a949bd185bbd5e",
-  "quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429"
+  "../realism-kit/kit.py": "77fddb091d2c6768a33efef013d75edc95ebf8e37ce32952c0d137ee5c44e824",
+  "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
+  "build_strategy_center.py": "0e28a33d753bfbdf6d965373c3496a419b526f6a8bdf0f9d1898ed7f2076c41a",
+  "plan.json": "ba03a64a0f5c9932f32b2b0935896943462ff3d837626ed445a949bd185bbd5e"
  }
 }

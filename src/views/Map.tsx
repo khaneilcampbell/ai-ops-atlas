@@ -82,6 +82,7 @@ import { interiorFloors } from "./office/circaFloors";
 import { closeLibrary, openLibrary, useLibraryOpen } from "../library/client";
 import "../styles/library.css";
 import { STRATEGY_OFFICE_ID } from "../realism/strategyCenterPlan";
+import { MISSION_OFFICE_ID } from "../realism/missionControlPlan";
 const OutputLibrary = lazy(() => import("./library/OutputLibrary").then((m) => ({ default: m.OutputLibrary })));
 const SkylineInterior = lazy(() => import("./office/SkylineInterior"));
 const AgencyInterior = lazy(() => import("./office/AgencyInterior"));
@@ -94,6 +95,7 @@ const MallInterior = lazy(() => import("./office/MallInterior"));
 const GalleriaInterior = lazy(() => import("./office/GalleriaInterior"));
 // Realism Engine pilot, behind Settings > Labs: its own chunk, so nothing of it loads until someone walks in.
 const StrategyCenter = lazy(() => import("./office/StrategyCenter"));
+const MissionControl = lazy(() => import("./office/MissionControl"));
 const StadiumInterior = lazy(() => import("./office/StadiumInterior"));
 const YachtInterior = lazy(() => import("./office/YachtInterior"));
 const GoldJetInterior = lazy(() => import("./office/GoldJetInterior"));
@@ -1097,7 +1099,7 @@ export function MapView({active=true}:{active?:boolean}) {
     <div className={`map-wrap ${!office.projectId&&(selection || pickedLink) ? "inspecting" : ""}`}>
       {active && office.projectId && (
         <Suspense fallback={null}>
-          {office.projectId === STRATEGY_OFFICE_ID ? <StrategyCenter light={light} /> : office.projectId === "atlas-marketplace" ? <MallInterior light={light} /> : office.projectId === "atlas-galleria" || office.projectId === "ai-ops-atlas" ? <GalleriaInterior light={light} /> : office.projectId === AGENCY_OFFICE_ID ? <AgencyInterior light={light} key={office.projectId} /> : office.projectId === BOH_OFFICE_ID ? <BusinessHqInterior light={light} key={office.projectId} /> : office.projectId === STATION_OFFICE_ID ? <StationInterior light={light} key={office.projectId} /> : office.projectId === ISC_OFFICE_ID ? <InnovationInterior light={light} key={office.projectId} /> : campusOf(office.projectId) ? <AiEngineeringInterior light={light} officeId={office.projectId} key={office.projectId} /> : office.projectId === STADIUM_OFFICE_ID ? <StadiumInterior light={light} key={office.projectId} /> : office.projectId === YACHT_OFFICE_ID ? <YachtInterior light={light} key={office.projectId} /> : office.projectId === GOLD_JET_OFFICE_ID ? <GoldJetInterior light={light} key={office.projectId} /> : office.projectId.startsWith("skyline-business:") ? <SkylineInterior maxFloor={interiorFloors(office.projectId)} light={light} key={office.projectId} building={office.projectId.slice(17)} /> : <OfficeLayer light={light} />}
+          {office.projectId === STRATEGY_OFFICE_ID ? <StrategyCenter light={light} /> : office.projectId === MISSION_OFFICE_ID ? <MissionControl light={light} /> : office.projectId === "atlas-marketplace" ? <MallInterior light={light} /> : office.projectId === "atlas-galleria" || office.projectId === "ai-ops-atlas" ? <GalleriaInterior light={light} /> : office.projectId === AGENCY_OFFICE_ID ? <AgencyInterior light={light} key={office.projectId} /> : office.projectId === BOH_OFFICE_ID ? <BusinessHqInterior light={light} key={office.projectId} /> : office.projectId === STATION_OFFICE_ID ? <StationInterior light={light} key={office.projectId} /> : office.projectId === ISC_OFFICE_ID ? <InnovationInterior light={light} key={office.projectId} /> : campusOf(office.projectId) ? <AiEngineeringInterior light={light} officeId={office.projectId} key={office.projectId} /> : office.projectId === STADIUM_OFFICE_ID ? <StadiumInterior light={light} key={office.projectId} /> : office.projectId === YACHT_OFFICE_ID ? <YachtInterior light={light} key={office.projectId} /> : office.projectId === GOLD_JET_OFFICE_ID ? <GoldJetInterior light={light} key={office.projectId} /> : office.projectId.startsWith("skyline-business:") ? <SkylineInterior maxFloor={interiorFloors(office.projectId)} light={light} key={office.projectId} building={office.projectId.slice(17)} /> : <OfficeLayer light={light} />}
         </Suspense>
       )}
       <div className="map-col">

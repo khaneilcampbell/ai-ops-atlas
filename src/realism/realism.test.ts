@@ -107,7 +107,7 @@ describe("Strategy Center assets (Blender pipeline)", () => {
   it("names only materials the app's material library defines", async () => {
     const { buildMaterialLibrary } = await import("./materials");
     expect(typeof buildMaterialLibrary).toBe("function");
-    const known = ["walnut", "walnut_dark", "stone_floor", "leather", "leather_cognac", "chrome", "bronze", "cove", "plaster", "leaf", "leaf_light", "soil", "planter", "bark", "screen_black", "rug"];
+    const known = ["walnut", "walnut_dark", "stone_floor", "leather", "leather_cognac", "chrome", "bronze", "cove", "plaster", "leaf", "leaf_light", "soil", "planter", "bark", "screen_black", "rug", "graphite", "fabric", "felt"];
     for (const a of STRATEGY_ASSETS) for (const m of BUILD.assets[a].materials) expect(known, `${a}: ${m}`).toContain(m);
   });
 });

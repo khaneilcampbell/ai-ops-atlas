@@ -22,125 +22,22 @@ Run (Blender 4.2+ or the `bpy` Python module):
   /Applications/Blender.app/Contents/MacOS/Blender --background --python assets/strategy-center/build_strategy_center.py
   python assets/strategy-center/build_strategy_center.py            # with `pip install bpy`
 Options after `--`:  --out <dir>   --samples <n>   --no-bake
+Shared pieces (Piece, materials, the bake, export, quantization) live in assets/realism-kit/kit.py.
 """
 import json, math, os, sys
-import bpy, bmesh
-from mathutils import Matrix, Vector
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-def opt(name, default):
-    return argv[argv.index(name) + 1] if name in argv else default
+sys.path.insert(0, os.path.join(ROOT, "assets", "realism-kit"))
+import kit   # imports bpy first, which bmesh needs
+import bmesh
+from kit import bake_ao, opt, BAKE
+
 OUT = os.path.abspath(opt("--out", os.path.join(ROOT, "public", "models", "strategy-center")))
-SAMPLES = int(opt("--samples", "48"))
-BAKE = "--no-bake" not in argv
-os.makedirs(OUT, exist_ok=True)
 PLAN = json.load(open(os.path.join(HERE, "plan.json")))
 UV = PLAN["uvScale"]
 
-# Base colours (linear-ish sRGB hex) and PBR factors; the app replaces them, but they keep the GLBs and the .blend
-# readable on their own (Blender's viewport, a glTF viewer).
-MATS = {
-    "walnut": ("#5a3a24", 0.42, 0.0), "walnut_dark": ("#3b2618", 0.5, 0.0), "stone_floor": ("#1d1f22", 0.18, 0.0),
-    "leather": ("#2a211d", 0.48, 0.0), "chrome": ("#d6d8da", 0.18, 1.0), "bronze": ("#9c7a4a", 0.32, 0.9),
-    "cove": ("#ffd9a0", 0.5, 0.0), "plaster": ("#e9e3d6", 0.85, 0.0), "leaf": ("#47703a", 0.7, 0.0),
-    "leaf_light": ("#6f9550", 0.7, 0.0), "soil": ("#2a2420", 0.95, 0.0), "planter": ("#2c2d2f", 0.4, 0.2),
-    "bark": ("#5d5246", 0.9, 0.0), "screen_black": ("#0b0d10", 0.3, 0.0), "leather_cognac": ("#8a5631", 0.45, 0.0),
-    "rug": ("#16181b", 0.95, 0.0),
-}
-
-def hex_rgb(h):
-    h = h.lstrip("#"); return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
-
-def material(name):
-    m = bpy.data.materials.get(name)
-    if m: return m
-    col, rough, metal = MATS[name]
-    m = bpy.data.materials.new(name); m.use_nodes = True
-    b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (*[c ** 2.2 for c in hex_rgb(col)], 1)
-    b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
-    if name == "cove":
-        b.inputs["Emission Color"].default_value = (1.0, 0.75, 0.45, 1); b.inputs["Emission Strength"].default_value = 4.0
-    return m
-
-class Piece:
-    """One asset: a bmesh with a material index per face, in plan coordinates (x, height, z)."""
-    def __init__(self, name):
-        self.name = name; self.bm = bmesh.new(); self.mats = []
-    def _mi(self, mat):
-        if mat not in self.mats: self.mats.append(mat)
-        return self.mats.index(mat)
-    def _place(self, geom, mat, smooth=False):
-        mi = self._mi(mat)
-        for f in {f for v in geom for f in v.link_faces}:
-            f.material_index = mi
-            if smooth: f.smooth = True
-    def box(self, x, y, z, w, h, d, mat, ry=0.0, rx=0.0, bevel=0.0, seg=2, pivot=None):
-        """A box centred at (x, z) on the plan from height y to y + h; turned rx about plan x (recline), then ry about up."""
-        before = set(self.bm.verts)
-        verts = bmesh.ops.create_cube(self.bm, size=1.0)["verts"]
-        bmesh.ops.scale(self.bm, vec=(w, d, h), verts=verts)
-        if bevel:   # soften every edge (cushions, pedestals); the bevel makes new vertices, so collect them afresh
-            edges = list({e for v in verts for e in v.link_edges})
-            bmesh.ops.bevel(self.bm, geom=verts + edges, offset=min(bevel, w / 2.2, h / 2.2, d / 2.2), segments=seg, affect="EDGES", profile=0.5)
-            verts = [v for v in self.bm.verts if v not in before]
-        bmesh.ops.translate(self.bm, vec=(0, 0, h / 2), verts=verts)
-        if rx: bmesh.ops.rotate(self.bm, verts=verts, cent=(0, 0, 0), matrix=Matrix.Rotation(-rx, 3, "X"))
-        if ry: bmesh.ops.rotate(self.bm, verts=verts, cent=(0, 0, 0), matrix=Matrix.Rotation(ry, 3, "Z"))
-        bmesh.ops.translate(self.bm, vec=(x, -z, y), verts=verts)
-        self._place(verts, mat)
-        return verts
-    def cyl(self, x, y, z, r, h, mat, seg=12, r2=None):
-        verts = bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=h)["verts"]
-        bmesh.ops.translate(self.bm, vec=(x, -z, y + h / 2), verts=verts)
-        self._place(verts, mat, smooth=True)
-        for f in {f for v in verts for f in v.link_faces}:
-            if abs(f.normal.z) > .9: f.smooth = False   # flat caps, round sides
-        return verts
-    def ball(self, x, y, z, r, mat, sub=1, sy=1.0):
-        verts = bmesh.ops.create_icosphere(self.bm, subdivisions=sub, radius=r)["verts"]
-        bmesh.ops.scale(self.bm, vec=(1, 1, sy), verts=verts)
-        bmesh.ops.translate(self.bm, vec=(x, -z, y), verts=verts)
-        self._place(verts, mat, smooth=True); return verts
-    def grid(self, x0, x1, z0, z1, y, nx, nz, mat, up=True):
-        """A flat subdivided rectangle (dense enough to hold baked occlusion in its vertex colours)."""
-        vs = [[self.bm.verts.new((x0 + (x1 - x0) * i / nx, -(z0 + (z1 - z0) * j / nz), y)) for j in range(nz + 1)] for i in range(nx + 1)]
-        mi = self._mi(mat)
-        for i in range(nx):
-            for j in range(nz):
-                q = [vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]]
-                f = self.bm.faces.new(q if not up else q[::-1]); f.material_index = mi
-        return [v for row in vs for v in row]
-    def wall(self, a, b, y0, y1, n_along, n_up, mat, inward):
-        """A vertical subdivided wall from plan point a to b, facing `inward` (a plan direction)."""
-        vs = [[self.bm.verts.new((a[0] + (b[0] - a[0]) * i / n_along, -(a[1] + (b[1] - a[1]) * i / n_along), y0 + (y1 - y0) * j / n_up))
-               for j in range(n_up + 1)] for i in range(n_along + 1)]
-        mi = self._mi(mat); faces = []
-        for i in range(n_along):
-            for j in range(n_up):
-                faces.append(self.bm.faces.new([vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]])); faces[-1].material_index = mi
-        bmesh.ops.recalc_face_normals(self.bm, faces=faces)
-        want = Vector((inward[0], -inward[1], 0))
-        for f in faces:
-            f.normal_update()
-            if f.normal.dot(want) < 0: f.normal_flip()
-    def finish(self):
-        bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
-        uv = self.bm.loops.layers.uv.new("UVMap")
-        for f in self.bm.faces:   # box projection in metres, packed into 0..1 by the plan's uvScale
-            n = f.normal; ax = max(range(3), key=lambda k: abs(n[k]))
-            for l in f.loops:
-                c = l.vert.co; u, v = ((c.y, c.z), (c.x, c.z), (c.x, c.y))[ax]
-                l[uv].uv = (u / UV + 0.5, v / UV + 0.5)
-        me = bpy.data.meshes.new(self.name); self.bm.to_mesh(me); self.bm.free()
-        for m in self.mats: me.materials.append(material(m))
-        ob = bpy.data.objects.new(self.name, me); bpy.context.scene.collection.objects.link(ob)
-        me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
-        me.color_attributes.active_color = me.color_attributes["Col"]
-        for c in me.color_attributes["Col"].data: c.color = (1, 1, 1, 1)
-        return ob
+class Piece(kit.Piece):
+    def __init__(self, name): super().__init__(name, UV)
 
 R, W, T, S = PLAN["room"], PLAN["windows"], PLAN["table"], PLAN["seats"]
 HX, HZ, H = R["width"] / 2, R["depth"] / 2, R["height"]
@@ -306,47 +203,13 @@ def planter_tree():
         p.ball(math.cos(a) * r, 1.55 + .1 * (k % 4), math.sin(a) * r, .26 + .05 * (k % 2), "leaf" if k % 2 else "leaf_light", sub=2, sy=.7)
     return p.finish()
 
-def bake_ao(objs, occluders=()):
-    """Cycles ambient occlusion into each object's vertex colours, kept between 0.4 and 1 so nothing goes black."""
-    scn = bpy.context.scene; scn.render.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = SAMPLES
-    if not scn.world: scn.world = bpy.data.worlds.new("World")
-    scn.world.light_settings.distance = 1.2
-    scn.render.bake.target = "VERTEX_COLORS"
-    for o in objs:
-        for x in bpy.context.scene.objects: x.hide_render = x not in (o, *occluders)
-        bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
-        bpy.ops.object.bake(type="AO")
-        for c in o.data.color_attributes["Col"].data:
-            v = .4 + .6 * c.color[0]; c.color = (v, v, v, 1)
-    for x in bpy.context.scene.objects: x.hide_render = False
-
-def export(ob):
-    path = os.path.join(OUT, f"{ob.name}.glb")
-    bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active = ob
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True,
-                              export_cameras=False, export_lights=False, export_animations=False, export_texcoords=True,
-                              export_normals=True, export_vertex_color="ACTIVE", export_image_format="NONE",
-                              export_materials="EXPORT")
-    return path
-
 if __name__ == "__main__":
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    kit.reset()
     built = {"shell": shell(), "table": table(), "table_planting": table_planting(), "exec_chair": exec_chair(0),
              "exec_chair_lod1": exec_chair(1), "screen_frame": screen_frame(), "planter_tree": planter_tree()}
     if BAKE:
         bake_ao([built["shell"]], occluders=(built["table"],))
         bake_ao([o for k, o in built.items() if k != "shell"])
-    sys.path.insert(0, HERE); from quantize_glb import quantize
-    report = {}
-    for name, ob in built.items():
-        path = export(ob); raw = os.path.getsize(path); quantize(path)
-        tris = sum(len(pg.vertices) - 2 for pg in ob.data.polygons)
-        report[name] = {"triangles": tris, "bytesRaw": raw, "bytes": os.path.getsize(path), "materials": [m.name for m in ob.data.materials]}
-        print(f"STRATEGY {name} triangles={tris} raw={raw} quantized={os.path.getsize(path)}")
-    bpy.context.preferences.filepaths.save_version = 0   # no .blend1 backup next to the source
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "strategy-center.blend"))
-    # Fingerprints of the inputs, so a test fails when plan.json or this script changes without a rebuild.
-    import hashlib
-    sha = lambda f: hashlib.sha256(open(os.path.join(HERE, f), "rb").read().replace(b"\r\n", b"\n")).hexdigest()
-    report = {"inputs": {f: sha(f) for f in ("plan.json", "build_strategy_center.py", "quantize_glb.py")}, "assets": report}
-    json.dump(report, open(os.path.join(HERE, "build.json"), "w"), indent=1, sort_keys=True)
+    # Fingerprints of the inputs, so a test fails when the plan, this script or the shared kit changes without a rebuild.
+    kit.export_all(built, HERE, OUT, "strategy-center.blend",
+                   ["plan.json", "build_strategy_center.py", "../realism-kit/kit.py", "../realism-kit/quantize_glb.py"], "STRATEGY")

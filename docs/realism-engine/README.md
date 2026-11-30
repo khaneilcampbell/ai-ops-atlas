@@ -29,7 +29,7 @@ assets/strategy-center/
   build_strategy_center.py     Blender (app or `bpy` module): models, materials, UVs, Cycles AO bake, GLB export
   quantize_glb.py              KHR_mesh_quantization rewrite (numpy only)
   build.json                   triangles, bytes, materials per asset + input fingerprints (test-checked)
-public/models/strategy-center/*.glb   7 quantized GLBs, 566 KB total
+public/models/strategy-center/*.glb   7 quantized GLBs, 637 KB total (1,109 KB before quantization)
 src/realism/
   strategyCenterPlan.ts        reads plan.json; seats; seat assignment from the registry
   graphics.ts                  Performance / Balanced / Cinematic specs, effectivePreset(), useGraphics()
@@ -64,7 +64,7 @@ Why this format, given the CSP:
   (256 / 512 / 1024). Zero download bytes, and the GPU texture budget scales with the preset.
 - **Quantization, not Draco or Meshopt.** Both decoders need WebAssembly or workers from `blob:`, which
   `script-src 'self'` blocks. `KHR_mesh_quantization` (16-bit positions and UVs, 8-bit normals and colours) needs no
-  decoder in three.js and keeps the data small on the GPU too. It cut the GLBs by 43% (raw 997 KB, now 566 KB).
+  decoder in three.js and keeps the data small on the GPU too. It cut the Strategy Center's GLBs by 43% (raw 1,109 KB, now 637 KB).
 - **GPU texture compression (KTX2/Basis)** needs a WebAssembly transcoder, so it is not used. Enabling it would mean
   adding `'wasm-unsafe-eval'` to the CSP, a security change for Khaneil to decide, not part of this pilot.
 
@@ -125,3 +125,67 @@ renderer and compare across machines; frame times on software WebGL are only com
 GPU is many times faster).
 
 See section 8 for the numbers.
+
+## 8. Command Center flagship (Nov 30)
+
+Khaneil, 2026-11-30: make Atlas Command Center the flagship of the Realism Engine, inside and out, without changing
+its footprint, wings, atrium, floors, room ids or agent assignments. Behind **Settings > Labs > Atlas Command Center
+realism** (`?labs=commandCenterRealism`), off by default.
+
+### Audit (what the building had)
+
+| Part | Before | Files |
+|---|---|---|
+| Exterior | Ivory slabs, bronze fins, green-gray glass texture, dotted rope lights, glass dome, a sign hard-coded "ATLAS GALLERIA" | `map3d/Galleria.tsx`, `galleriaPlan.ts` |
+| Rooms | 30 units over 4 floors, every room and its furniture drawn as coloured boxes by one shared fit-out, so the map's Inside cutaway and Enter building match | `galleriaPlan.ts` (units), `office/galleriaFitout.ts`, `GalleriaInterior.tsx` |
+| Agents | The Command Center's AI agents seated at desk grids, from the catalog | `office/commandCenterInteriorPlan.ts` |
+| Atrium | Steel funnel column with gridshell ribs, escalators, glass balustrade | `GalleriaInterior.tsx` (Atrium, Runs) |
+| Realistic rooms | Strategy Center only | `views/office/StrategyCenter.tsx`, `src/realism/` |
+
+### Floors (Khaneil's decision, Nov 30)
+
+| Level | Rooms (ids unchanged) |
+|---|---|
+| Floor 2 | **Mission Control** (F3-market, agent workstations and the operations wall), **Agent workstations** (F3-office), **Strategy Center** (F3-play, was Briefing room), meeting, review and quiet rooms |
+| Floor 1 | Knowledge Repository and Output Library (unchanged) |
+| Ground | Command Center lobby, **Reception and atrium lounge** (F1-market), **Organization directory** (F1-fashion), **Collaboration room** (F1-watches), **Workspace administration** (F1-jewellery), café, break room, visitor desk |
+| Basement | Parking, server and technical rooms, archive (unchanged) |
+
+The agents' desks moved from Ground to Floor 2 (`CC_DESK_ROOMS`). Incidents and alerts are part of Mission Control.
+
+### Design system
+
+`src/realism/designSystem.ts`: forest, brass, walnut, graphite, glass, warm-white LED. One skin function
+(`map3d/commandCenterSkin.ts`) gives the exterior and the cutaway the same colours, so a change outside is a change
+inside. The material library gains graphite, mesh fabric and forest felt; the Blender kit uses the same names.
+
+### Shared code (extracted, not copied)
+
+- `assets/realism-kit/kit.py`: Blender pieces, materials, AO bake, export, quantization and build reports, used by the
+  Strategy Center and Mission Control scripts (and the next rooms).
+- `src/realism/stage.tsx`: `RealismCanvas` (pixel ratio, shadows, tone mapping, post by preset), `StudioEnvironment`,
+  `useLiveAtlas` (statuses, tasks, wall model), `AgentCard`, `GraphicsPicker`.
+- `src/realism/assets.tsx`: one loader for every room's GLB folder; Mission Control reuses the Strategy Center's tree.
+
+### Mission Control (pilot workspace)
+
+The Floor 2 east hall at its own outline (`assets/mission-control/plan.json`, tested against `galleriaPlan.ts`).
+21 walnut and graphite workstations stand on the same desk grid the cutaway draws; each Command Center agent sits at
+the desk `seatCommandCenterAgents` gives them in every view. Their two monitors show the agent's name, role and
+registry status, and its open Task Center tasks (one shared screen atlas; a desk with no agent stays dark). The
+operations wall on the atrium side shows the same live wall views as the Strategy Center. Clicking a desk, chair,
+screen or name tag opens the agent card (Open agent, Open Task Center). Nothing in the room starts a workflow.
+
+### Exterior prototype
+
+Graphite slab edges and mullions, forest-green glass, walnut accent fins, the rope lights become a thin brass trim
+line that glows warm-white at night, graphite dome ribs, and the forecourt sign shows the building's own name on a
+forest ground. Footprint, wings, entrances, roads and agent paths are unchanged, and it adds no triangles or draws:
+only materials and textures change.
+
+### Next steps
+
+1. Khaneil reviews the exterior, Mission Control and the floor plan.
+2. Atrium: sculpture, glass balustrades, planting, directory and floor controls.
+3. Roll the kit out room by room: agent workstations, meeting/review/quiet rooms, reception, library, basement.
+4. Entrances with sliding glass doors and the plaza; Floor overview cutaway in the same materials.
