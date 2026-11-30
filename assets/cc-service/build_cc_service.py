@@ -4,9 +4,12 @@ public/models/cc-service/:
 
   wc_cubicle     walnut WC cubicle on charcoal legs: side panel, door with a bronze pull, white WC and cistern
   vanity         limestone counter on a walnut cabinet, two basins with chrome taps, a mirror with an LED line
-  storage_shelf  walnut shelving with charcoal uprights and limestone and plaster archive boxes
-  server_rack    graphite server rack with a dark front, status LEDs and a bronze handle
-  sedan          a simple low-poly sedan (graphite body, dark glass, charcoal wheels, chrome trim)
+  storage_shelf  walnut shelving with limestone archive boxes
+  server_rack    graphite server rack with status LEDs
+  sedan          a simple low-poly sedan (graphite body, dark glass, charcoal wheels)
+
+The basement pieces keep to two or three materials each: the cutaway draws a model once per material per floor, and
+the basement has the least draw budget to spare.
 
 Dimensions come from plan.json, which the app reads too. Same pipeline as every Atlas asset (assets/realism-kit/kit.py):
 named material slots, AO baked into vertex colours, quantized GLBs, build.json.
@@ -59,7 +62,7 @@ def vanity():
 def storage_shelf():
     c = PLAN["storage_shelf"]; w, d, h = c["width"], c["depth"], c["height"]
     p = Piece("storage_shelf")
-    for x in (-w / 2 + .02, w / 2 - .02): p.box(x, 0, 0, .04, h, d, "charcoal")
+    for x in (-w / 2 + .02, w / 2 - .02): p.box(x, 0, 0, .04, h, d, "walnut")
     n = c["shelves"]
     for k in range(n):
         y = .08 + k * (h - .14) / (n - 1)
@@ -67,7 +70,7 @@ def storage_shelf():
         if k < n - 1:
             x = -w / 2 + .14
             while x < w / 2 - .2:
-                p.box(x, y + .03, -.02, .22, .26, d - .12, "limestone" if int(x * 10) % 3 else "plaster")
+                p.box(x, y + .03, -.02, .22, .26 - .04 * (int(x * 10) % 3 == 0), d - .12, "limestone")
                 x += .26
     return p.finish()
 
@@ -75,10 +78,10 @@ def server_rack():
     c = PLAN["server_rack"]; w, d, h = c["width"], c["depth"], c["height"]
     p = Piece("server_rack")
     p.box(0, .05, 0, w, h - .05, d, "graphite", bevel=.01, seg=1)
-    p.box(0, 0, 0, w - .06, .05, d - .06, "charcoal")
-    p.box(0, .12, -d / 2 - .005, w - .08, h - .25, .01, "screen_black")                  # front door glass
+    p.box(0, 0, 0, w - .06, .05, d - .06, "graphite")
+    p.box(0, .12, -d / 2 - .005, w - .08, h - .25, .01, "graphite")                      # front door
     for k in range(10): p.box(-w / 2 + .1, .25 + k * .17, -d / 2 - .012, .03, .012, .004, "led")   # status LEDs
-    p.box(w / 2 - .07, .9, -d / 2 - .02, .02, .3, .02, "bronze")                          # handle
+    p.box(w / 2 - .07, .9, -d / 2 - .02, .02, .3, .02, "graphite")                        # handle
     return p.finish()
 
 def sedan():
@@ -90,8 +93,8 @@ def sedan():
     for s in (-1, 1):
         for z in (-l / 2 + .75, l / 2 - .78):
             p.cyl(s * (w / 2 - .1), r, z, r, .22, "charcoal", seg=12)                     # wheels (turned below)
-    p.box(0, r * .55 + .2, -l / 2 - .01, w - .3, .06, .02, "chrome")                      # grille trim
-    p.box(0, r * .55 + .28, l / 2 + .005, w - .2, .06, .02, "led")                        # rear light bar
+    p.box(0, r * .55 + .2, -l / 2 - .01, w - .3, .06, .02, "charcoal")                    # grille
+    p.box(0, r * .55 + .28, l / 2 + .005, w - .2, .06, .02, "tablet_glass")               # rear light bar
     return p.finish()
 
 def turn_wheels(ob):

@@ -132,6 +132,15 @@ describe("Service rooms, lobby and car park in the Strategy Center's language (B
     }
   });
 
+  it("keeps the basement inside its draw budget: at most 11 new draws (one per material per model) over its 79", async () => {
+    const KB = (await import("../../assets/atlas-kit/build.json")).default.assets as Record<string, { materials: string[] }>;
+    const mats = (dir: string, name: string) => (dir === "cc-service" ? (SB.assets as Record<string, { materials: string[] }>)[name] : KB[name]).materials.length;
+    const furniture = floorFurniture(layouts.filter((l) => GALLERIA_UNITS.find((u) => u.id === l.unit)!.floor === 0));
+    const arch = cutawayArchitecture(0, REAL_ROOM_UNITS).pieces.filter((q) => q.items.length);
+    const draws = furniture.reduce((n, g) => n + mats(g.dir, g.name), 0) + arch.reduce((n, q) => n + mats("atlas-kit", q.name), 0);
+    expect(draws).toBeLessThanOrEqual(11);
+  });
+
   it("builds the service pieces in Blender, small, in the library's materials", () => {
     const A = SB.assets as Record<string, { triangles: number; bytes: number }>;
     for (const n of ["wc_cubicle", "vanity", "storage_shelf", "server_rack", "sedan"]) {
