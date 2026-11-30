@@ -1,1 +1,1 @@
-- 2026-11-30 · Business Operations is the first department that can do real mission work: Leila researches markets and competitors with web search, Claire drafts customer requirements, both inside each task's spending cap. It still only runs once you switch live missions on (#PR)
+- 2026-11-30 · Business Operations is the first department that can do real mission work: Leila researches markets and competitors with web search, Claire drafts customer requirements, both inside each task's spending cap. It still only runs once you switch live missions on (#558)
