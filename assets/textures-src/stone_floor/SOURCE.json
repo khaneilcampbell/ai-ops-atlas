@@ -1,0 +1,17 @@
+{
+  "source": "ambientCG",
+  "asset_id": "Marble016",
+  "page_url": "https://ambientcg.com/view?id=Marble016",
+  "download_urls": [
+    "https://ambientcg.com/get?file=Marble016_1K-JPG.zip"
+  ],
+  "license": "CC0 1.0",
+  "author": "ambientCG (Lennart Demes)",
+  "download_date": "2026-11-30",
+  "resolution": "1K JPG",
+  "files": [
+    "Marble016_color_1k.jpg",
+    "Marble016_normal_gl_1k.jpg",
+    "Marble016_roughness_1k.jpg"
+  ]
+}

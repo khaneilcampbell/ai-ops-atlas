@@ -4,8 +4,8 @@ Builds the boardroom's architecture and furniture as small GLBs in public/models
 
   shell          stone floor; fluted walnut acoustic panelling with charcoal reveals and a shadow-gap skirting; the
                  limestone presentation-wall surround with an LED halo; walnut slat ceiling with a lit coffer, coves,
-                 recessed linear LED channels and wall-washing downlights; wall sconces; rug; graphite mullions on the
-                 exterior's pane width (overhaul milestone 2, Nov 30)
+                 wall-washing downlights; wall sconces; rug. Fluted walls, linear LED and window bays are the shared
+                 kit's components (assets/atlas-kit), placed by the app (pipeline pilot, Nov 30)
   table          boat-shaped walnut conference table with softened edges, blackened steel trapezoid legs, a planting
                  trough down its middle, and at every seat a leather pad, a tablet and a flush power lid
   table_planting the trough's planting (dropped on the Performance preset)
@@ -56,21 +56,14 @@ def shell():
     # backing, crossed by thin charcoal reveals, standing on a recessed charcoal skirting (a shadow gap at the floor).
     p.wall((-HX, HZ), (HX, HZ), 0, H, 32, 8, "acoustic", (0, -1))
     p.wall((-HX, -HZ), (-HX, HZ), 0, H, 20, 8, "acoustic", (1, 0))
-    p.box(0, 0, HZ - .015, R["width"], sk, .03, "charcoal"); p.box(-HX + .015, 0, 0, .03, sk, R["depth"], "charcoal")
+    # The fluted walls themselves are the shared kit's wall_panel (assets/atlas-kit), placed by the app along both walls
+    # (strategyArchitecture in roomLayouts.ts); the shell keeps only the slats above the door, which no module fits.
     def slat(x, z, w, d, y0, y1): p.box(x, y0, z, w, y1 - y0, d, "walnut")
     x = -HX + step / 2
     while x < HX - step / 2:
-        door = dr["x"] - dr["width"] / 2 - .05 < x < dr["x"] + dr["width"] / 2 + .05
-        slat(x, HZ - ws["depth"] / 2 - .01, ws["slat"], ws["depth"], dr["height"] if door else sk, H)
+        if dr["x"] - dr["width"] / 2 - .05 < x < dr["x"] + dr["width"] / 2 + .05: slat(x, HZ - ws["depth"] / 2 - .01, ws["slat"], ws["depth"], dr["height"], H)
         x += step * 2
     W2 = sc["width"] / 2 + ni["margin"]
-    z = -HZ + step / 2
-    while z < HZ - step / 2:
-        if abs(z) > W2 + .02: slat(-HX + ws["depth"] / 2 + .01, z, ws["depth"], ws["slat"], sk, H)
-        z += step * 2
-    for y in ws["reveals"]:   # the reveals: hairline charcoal strips across the slat line
-        p.box(0, y - gap / 2, HZ - ws["depth"] - .012, R["width"], gap, .006, "charcoal")
-        for s in (-1, 1): p.box(-HX + ws["depth"] + .012, y - gap / 2, s * (W2 + HZ) / 2, .006, gap, HZ - W2, "charcoal")
     # Door: a tall walnut leaf in a bronze frame, with a full-height bronze pull.
     p.box(dr["x"], 0, HZ - .03, dr["width"], dr["height"], .04, "walnut")
     for s in (-1, 1): p.box(dr["x"] + s * (dr["width"] / 2 + .03), 0, HZ - .04, .05, dr["height"] + .05, .06, "bronze")
@@ -103,9 +96,7 @@ def shell():
     for s in (-1, 1): p.box(0, H - .01, s * .7, cf["length"] * .7, .015, .04, "cove")
     # Recessed linear LED: charcoal channels hung just under the slats, each with a lit diffuser along its length.
     led = c["led"]
-    for z in led["lines"]:
-        p.box(0, H - sd - .014, z, R["width"] - .9, .014, .07, "charcoal")
-        p.box(0, H - sd - .0165, z, R["width"] - 1.0, .003, led["width"], "led")
+    # (the channels themselves are the kit's ceiling_light modules, placed by the app along led["lines"])
     # Downlights washing the walnut walls: a charcoal trim ring and a lit lens, every downlightStep round the room.
     def downlight(x, z):
         p.cyl(x, H - sd - .012, z, led["downlightR"] + .015, .012, "charcoal", 8)
@@ -125,12 +116,7 @@ def shell():
     p.grid(-T["length"] / 2 - 1.4, T["length"] / 2 + 1.4, -T["width"] / 2 - 1.5, T["width"] / 2 + 1.5, .012, 36, 16, "rug")
     # Floor-to-ceiling glass: graphite mullions on the exterior's own pane width (GLASS_PANE_M), so the grid inside
     # lines up with the curtain wall outside; a head and a sill track (the panes are the app's glass material).
-    n = round(R["width"] / W["mullionStep"])
-    for i in range(n + 1): p.box(-HX + i * R["width"] / n, 0, -HZ + .03, W["mullion"], H, .1, "graphite")
-    m = round(R["depth"] / W["mullionStep"])
-    for i in range(m + 1): p.box(HX - .03, 0, -HZ + i * R["depth"] / m, .1, H, W["mullion"], "graphite")
-    p.box(0, W["head"], -HZ + .03, R["width"], H - W["head"], .1, "graphite"); p.box(HX - .03, W["head"], 0, .1, H - W["head"], R["depth"], "graphite")
-    p.box(0, 0, -HZ + .04, R["width"], .05, .12, "graphite"); p.box(HX - .04, 0, 0, .12, .05, R["depth"], "graphite")
+    # (the mullions, head and sill are the kit's window_bay modules, placed by the app along both glass walls)
     return p.finish()
 
 def table_outline(n=72, inset=0.0):

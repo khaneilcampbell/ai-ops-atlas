@@ -30,6 +30,7 @@ import {
   closePartial,
   createMission,
   missionEvents,
+  missionDeliverables,
   missionHandoffs,
   MissionRefusal,
   missionView,
@@ -174,6 +175,7 @@ export async function forOwner(
               mission: await missionView(d.db, id, names),
               events: await missionEvents(d.db, id),
               handoffs: await missionHandoffs(d.db, id),
+              deliverables: await missionDeliverables(d.db, id),
             };
           }),
         );

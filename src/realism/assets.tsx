@@ -18,13 +18,27 @@ export type MissionAsset = (typeof MISSION_ASSETS)[number];
 /** The building's shared furniture library (assets/cc-furniture): lounge pieces for the quiet room, atrium and reception. */
 export const FURNITURE_ASSETS = ["lounge_chair", "sofa", "coffee_table", "side_table", "bookshelf", "bookshelf_lod1", "reading_table", "reception_desk"] as const;
 export type FurnitureAsset = (typeof FURNITURE_ASSETS)[number];
+/**
+ * The shared architectural kit (assets/atlas-kit): fluted wall panel (0.3 m), curtain-wall bay (2.8 m) and linear LED
+ * (1.2 m), each one module; and the floor cutaway's pieces at its cut height: walnut partition (0.3 m), outer glazing
+ * (2.8 m), atrium glass front (1.4 m), bronze double door, and the area rug under seating groups.
+ */
+export const KIT_ASSETS = ["wall_panel", "window_bay", "ceiling_light", "partition_low", "glazing_low", "glass_front_low", "door_low", "area_rug"] as const;
+export type KitAsset = (typeof KIT_ASSETS)[number];
+/** The service rooms and the car park (assets/cc-service): WC cubicle, vanity, storage shelving, server rack, sedan. */
+export const SERVICE_ASSETS = ["wc_cubicle", "vanity", "storage_shelf", "server_rack", "sedan", "coffee_machine"] as const;
+export type ServiceAsset = (typeof SERVICE_ASSETS)[number];
+/** The Command Center's NPCs (assets/cc-people): six generic base people, Higgsfield-generated, decimated and colour-baked in Blender. */
+export const PEOPLE_ASSETS = ["npc_a", "npc_b", "npc_c", "npc_d", "npc_e", "npc_f"] as const;
+export type PeopleAsset = (typeof PEOPLE_ASSETS)[number];
 /** Which folder a model lives in (public/models/<dir>/), built by that folder's Blender script. */
-export type AssetDir = "strategy-center" | "mission-control" | "cc-furniture";
+export type AssetDir = "strategy-center" | "mission-control" | "cc-furniture" | "atlas-kit" | "cc-service" | "cc-people";
 export const assetUrl = (name: string, dir: AssetDir = "strategy-center") => `${import.meta.env.BASE_URL}models/${dir}/${name}.glb`;
 
 /** Starts fetching the models before the scene opens (on hover or focus of the way in). */
 export function preloadStrategyAssets() {
   for (const a of STRATEGY_ASSETS) useGLTF.preload(assetUrl(a));
+  for (const a of KIT_ASSETS) useGLTF.preload(assetUrl(a, "atlas-kit"));
 }
 export function preloadMissionAssets() {
   for (const a of MISSION_ASSETS) useGLTF.preload(assetUrl(a, "mission-control"));
@@ -49,7 +63,8 @@ export function primitivesOf(root: THREE.Object3D): Primitive[] {
 /** Triangles a model draws once. */
 export const trianglesOf = (prims: readonly Primitive[]) => prims.reduce((n, p) => n + (p.geometry.index ? p.geometry.index.count : p.geometry.attributes.position.count) / 3, 0);
 
-export interface Placement { p: readonly [number, number, number]; yaw?: number }
+/** Where one copy stands: position, turn about y, and an optional scale (a kit module stretched to fill a wall run). */
+export interface Placement { p: readonly [number, number, number]; yaw?: number; s?: readonly [number, number, number] }
 
 function InstancedPrimitive({ prim, items, lib, cast, receive, onPick }: { prim: Primitive; items: readonly Placement[]; lib: MaterialLibrary; cast: boolean; receive: boolean; onPick?: (i: number) => void }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -60,7 +75,7 @@ function InstancedPrimitive({ prim, items, lib, cast, receive, onPick }: { prim:
     if (!mesh) return;
     const o = new THREE.Object3D(), m = new THREE.Matrix4();
     items.forEach((it, i) => {
-      o.position.set(...it.p); o.rotation.set(0, it.yaw ?? 0, 0); o.updateMatrix();
+      o.position.set(...it.p); o.rotation.set(0, it.yaw ?? 0, 0); o.scale.set(...(it.s ?? [1, 1, 1])); o.updateMatrix();
       m.multiplyMatrices(o.matrix, prim.matrix); mesh.setMatrixAt(i, m);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -80,7 +95,7 @@ function InstancedPrimitive({ prim, items, lib, cast, receive, onPick }: { prim:
 }
 
 /** One Blender model at every placement given: one draw per material, whatever the number of placements. */
-export function RealismAsset({ name, dir, items, lib, cast = true, receive = true, onPick }: { name: StrategyAsset | MissionAsset | FurnitureAsset; dir?: AssetDir; items: readonly Placement[]; lib: MaterialLibrary; cast?: boolean; receive?: boolean; onPick?: (i: number) => void }) {
+export function RealismAsset({ name, dir, items, lib, cast = true, receive = true, onPick }: { name: StrategyAsset | MissionAsset | FurnitureAsset | KitAsset | ServiceAsset; dir?: AssetDir; items: readonly Placement[]; lib: MaterialLibrary; cast?: boolean; receive?: boolean; onPick?: (i: number) => void }) {
   const { scene } = useGLTF(assetUrl(name, dir));
   const prims = useMemo(() => primitivesOf(scene), [scene]);
   if (!items.length) return null;
