@@ -41,6 +41,7 @@ import { usePropertyIncidents, usePropertyNotifications, usePropertyPolling } fr
 import { InstallHint } from "./components/InstallHint";
 import { formatDateTime, useTimeZone } from "./lib/timezone";
 import { ensureWorkspace } from "./views/product/ensureWorkspace";
+import { InteractionRuntime } from "./interaction/store";
 
 // Workspace and administration load only when opened, so the map's first paint doesn't wait on them.
 const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
@@ -95,6 +96,7 @@ export default function App() {
 
   return (
     <div className="shell">
+      <InteractionRuntime />
       <header className="header">
         <div className="brand">
           <div className="brand-mark">

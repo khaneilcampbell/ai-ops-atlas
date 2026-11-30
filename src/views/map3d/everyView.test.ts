@@ -25,8 +25,9 @@ it('shows the same buildings in every grouping',()=>{
  // The Atlas Galleria stands on the green behind the Marketplace. Only the district layout (the
  // default) leaves that lot; the other layouts butt the Marketplace against other land or put a
  // station stair there, so the Galleria is left out rather than squeezed onto it.
- // The Community Pavilion & Café takes the square the Intelligence Hub left below the Atlas
- // Automation Plaza, which only the district layout has; the others close that gap up.
+ // The Community Pavilion & Café is planned from the square the Intelligence Hub left below the Atlas
+ // Automation Plaza, which only the district layout has (the others close that gap up); the map then moves
+ // it to the lawn block west of the Team Residence Towers (cafeSite.ts).
  expect(all).toContain(CAFE_KEY);
  const only=new Set([GALLERIA_KEY,CAFE_KEY]);
  const rest=all.filter(k=>!only.has(k));

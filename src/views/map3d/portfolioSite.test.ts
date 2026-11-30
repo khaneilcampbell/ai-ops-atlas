@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {catalog} from '../../catalog';
 import {layoutMap} from '../mapLayout';
-import {buildScene,FLOOR_H} from './scene';
+import {buildScene,HQ_STOREY} from './scene';
 import {headquartersEnvelope} from './financialPlan';
 import {PORTFOLIO_SITE,planPortfolioSite,portfolioSiteReach,portfolioSiteTop} from './portfolioSitePlan';
 import {towerRing} from './roads';
@@ -13,10 +13,11 @@ const plan=planPortfolioSite();
 
 describe('Portfolio Site',()=>{
  it('is a ground floor plus eight floors of a believable height, a third under the Operations Center',()=>{
-  expect(PORTFOLIO_SITE.floors).toBe(8);
+  // Nov 29: six storeys of about 3 m against the agent figure (HQ_STOREY) in the height eight 2.4 m ones made.
+  expect(PORTFOLIO_SITE.floors).toBe(6);
   expect(plan.lines).toHaveLength(PORTFOLIO_SITE.floors+1);
-  expect(PORTFOLIO_SITE.storey).toBeGreaterThan(FLOOR_H*.95);
-  expect(PORTFOLIO_SITE.storey).toBeLessThan(FLOOR_H*1.15);
+  expect(PORTFOLIO_SITE.storey).toBeGreaterThan(HQ_STOREY*.95);
+  expect(PORTFOLIO_SITE.storey).toBeLessThan(HQ_STOREY*1.15);
   const hub=scene.towers.find(t=>t.projectId==='intelligence-hub')!.customHeight!,top=planPortfolioSite(tower.customHeight).top;
   expect(top).toBeLessThan(hub*.8);
   expect(top).toBeGreaterThan(hub*.55);

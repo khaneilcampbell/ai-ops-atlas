@@ -1,5 +1,7 @@
 import { writeFileSync } from "node:fs";
+import { GALLERIA_KEY } from "../views/map3d/galleriaPlan";
 import { describe, expect, it } from "vitest";
+import { presentBusinessHq } from "../views/map3d/businessHqPlan";
 import { catalog } from "../catalog";
 import { OFF_MAP_PROJECTS } from "../catalog/projects";
 import { anchorsOf } from "../views/map3d/Map3D";
@@ -12,10 +14,13 @@ const inv = mapInventory(catalog);
 describe("Atlas map inventory", () => {
   it("lists every clickable building on the map, once", () => {
     const layout = layoutMap(catalog, [], "district");
-    const onMap = [...anchorsOf(buildScene(layout), layout).keys()].filter((k) => !k.startsWith("agent:"));
+    // Nov 29: the Library building (the Galleria) is Atlas Command Center; clicking it opens the Command Center's row.
+    const onMap = [...anchorsOf(presentBusinessHq(buildScene(layout)), layout).keys()].filter((k) => !k.startsWith("agent:") && k !== GALLERIA_KEY);
     const ids = inv.buildings.map((b) => b.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const k of onMap) expect(ids, `missing ${k}`).toContain(k);
+    expect(inv.buildings.find((b) => b.id === "project:ai-ops-atlas")).toMatchObject({ name: "Atlas Command Center", area: "Marketplace" });
+    expect(ids).not.toContain(GALLERIA_KEY);
   });
 
   it("keeps removed buildings as Retired or Vacant lot rows", () => {

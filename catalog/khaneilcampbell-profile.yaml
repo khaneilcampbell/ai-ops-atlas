@@ -4,14 +4,17 @@ schema: atlas/v2
 
 project:
   id: github-profile
+  # Nov 25 (Khaneil: "move AI Engineering & Research Center all files data repos modules agents to the new ... building"):
+  # its module and agents now work in AI Engineering Center (workspace.yaml landmark service:ai-engineering-center).
+  # The project keeps its name ("change the name only of the building"); its map building is a filler grouped there.
   name: AI Engineering & Research Center
+  organization: Filler building
   former_names: [Profile Tower, Development Hub]
   summary: The profile README shown on github.com/khaneilcampbell, and the GitHub building's own agents, which keep pull requests across the ecosystem moving to production, scout money opportunities in what Atlas already runs, and keep Atlas on its design tokens.
   status: active
   repository: khaneilcampbell/khaneilcampbell
   tags: [profile]
   district: career-portfolio
-  module: development-repository-hub
   links:
     - label: GitHub profile
       url: https://github.com/khaneilcampbell

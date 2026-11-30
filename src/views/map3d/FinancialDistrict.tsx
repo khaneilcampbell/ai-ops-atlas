@@ -3,6 +3,7 @@ import {financialArchitecture,financialDimensions} from './financialArchitecture
 import {FinancialSigns} from "./FinancialSigns";
 import {financialBrand,financialSignPlacement,FINANCIAL_SIGN} from "./financialBrands";
 import {useEffect,useMemo} from 'react';
+import {BUSINESS_STATION} from "./businessStationPlan";
 import * as THREE from 'three';
 import {Instanced,type Inst,type PickHandlerSet,type useGeometries,type useMaterials} from './models';
 import {FINANCIAL as F,financialKey,FINANCIAL_PARK_KEY,type FinancialPlan} from './financialPlan';
@@ -11,10 +12,17 @@ import {intersectionParts,type financialJunctions} from './junctions';
 import {TERRACE_H} from './scene';
 import {CircaTowers} from './CircaTowers';
 import {CITY_SCALE,scaleFootprint} from './cityScale';
+import {ATLAS_STYLE as A} from './atlasStyle';
+/** Nov 28 (shared Atlas style): the windows' day tone is Atlas's green-gray glass; their night colour and glow are unchanged (PR #170's revert). */
+const DAY_WINDOW='#7f988e';
+/** The station's ivory and bronze, shared by the arrival garden's pergolas. */
+const STATION_FINISH=BUSINESS_STATION.colors;
 /** Static instanced skyline; shared windows switch with Atlas day/night preferences. */
-export function FinancialDistrict({plan:a,junctions,g,m,pick,night,moving=false}:{plan?:FinancialPlan;junctions?:ReturnType<typeof financialJunctions>;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:PickHandlerSet;night:boolean;moving?:boolean}){
- const materials=useMemo(()=>{const css=getComputedStyle(document.documentElement);return {ivory:css.getPropertyValue('--sage-50').trim()||'#f7f7f0',green:css.getPropertyValue('--forest-700').trim()||'#294237',gold:css.getPropertyValue('--gold').trim()||'#c9a35a',water:new THREE.MeshStandardMaterial({color:'#6daeb6',roughness:.35,emissive:'#225d67',emissiveIntensity:0}),window:new THREE.MeshStandardMaterial({color:'#72a7b3',roughness:.36,emissive:'#ffe0a6',emissiveIntensity:0})}},[]);
- useEffect(()=>{materials.window.color.set(night?'#e8d8a9':'#72a7b3');materials.window.emissiveIntensity=night?.65:0;materials.water.emissiveIntensity=night?.2:0},[night,materials]);
+export function FinancialDistrict({plan:a,junctions,g,m,pick,night,moving=false,ghost=false}:{plan?:FinancialPlan;
+ /** Nov 29: Inside on, the towers' shells turn to ghost glass over their fitted-out floors (CenterCutaways). Night lighting is unchanged when off. */
+ ghost?:boolean;junctions?:ReturnType<typeof financialJunctions>;g:ReturnType<typeof useGeometries>;m:ReturnType<typeof useMaterials>;pick:PickHandlerSet;night:boolean;moving?:boolean}){
+ const materials=useMemo(()=>{const css=getComputedStyle(document.documentElement);return {ivory:css.getPropertyValue('--sage-50').trim()||'#f7f7f0',green:css.getPropertyValue('--forest-700').trim()||'#294237',gold:css.getPropertyValue('--gold').trim()||'#c9a35a',water:new THREE.MeshStandardMaterial({color:'#6daeb6',roughness:.35,emissive:'#225d67',emissiveIntensity:0}),window:new THREE.MeshStandardMaterial({color:DAY_WINDOW,roughness:.36,emissive:'#ffe0a6',emissiveIntensity:0})}},[]);
+ useEffect(()=>{materials.window.color.set(night?'#e8d8a9':DAY_WINDOW);materials.window.emissiveIntensity=night?.65:0;materials.water.emissiveIntensity=night?.2:0},[night,materials]);
  useEffect(()=>()=>{materials.window.dispose();materials.water.dispose()},[materials]);
  const parts=useMemo(()=>{
  const solid:Inst[]=[],glass:Inst[]=[],clearGlass:Inst[]=[],tinted:Inst[]=[],tintedKeys:string[]=[],glow:Inst[]=[],clearKeys:string[]=[],bevelled:Inst[]=[],plants:Inst[]=[],lights:Inst[]=[],keys:string[]=[];if(!a)return {solid,glass,clearGlass,tinted,tintedKeys,glow,clearKeys,bevelled,plants,lights,keys};
@@ -110,7 +118,12 @@ export function FinancialDistrict({plan:a,junctions,g,m,pick,night,moving=false}
  const interiorGlow=useMemo(()=>new THREE.MeshStandardMaterial({color:'#eee4cb',emissive:'#ffe0a0',emissiveIntensity:0,roughness:.7}),[]);
  useEffect(()=>{interiorGlow.emissiveIntensity=night?.8:.02;},[night,interiorGlow]);
  useEffect(()=>()=>{curtain.dispose();interiorGlow.dispose();},[curtain,interiorGlow]);
- const lobbyGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:'#c8e2e7',transparent:true,opacity:.28,depthWrite:false,roughness:.18}),[]);
+ // Ghost shells for Inside: the same colours, faint and see-through; the lit windows keep their glow, faintly.
+ const ghostShell=useMemo(()=>new THREE.MeshStandardMaterial({transparent:true,opacity:.22,depthWrite:false,roughness:.5}),[]);
+ const ghostWindow=useMemo(()=>{const w=materials.window.clone();w.transparent=true;w.opacity=.22;w.depthWrite=false;return w;},[materials]);
+ useEffect(()=>{ghostWindow.emissiveIntensity=materials.window.emissiveIntensity;});
+ useEffect(()=>()=>{ghostShell.dispose();ghostWindow.dispose();},[ghostShell,ghostWindow]);
+ const lobbyGlass=useMemo(()=>new THREE.MeshStandardMaterial({color:A.glass,transparent:true,opacity:.28,depthWrite:false,roughness:.18}),[]);
  useEffect(()=>()=>lobbyGlass.dispose(),[lobbyGlass]);
  const foyer=useMemo(()=>{const items:Inst[]=[],keys:string[]=[];if(a)for(const b of a.buildings.filter(b=>financialBrand(b.id)&&financialBrand(b.id)?.architecture!=='twin')){const key=financialKey(b.id),x=a.x+b.x,z=a.z+b.z,size=financialDimensions(b.id);for(const side of [-1,1]){items.push({p:[x+side*.98*CITY_SCALE.financial.footprint,TERRACE_H+.2,z+size.depth/2+.025],s:[.72*CITY_SCALE.financial.footprint,.85,.025]},{p:[x+side*(size.width/2+.025),TERRACE_H+.2,z],s:[.025,.85,size.depth-.1]});keys.push(key,key);}}return {items,keys}},[a]);
  const parkParts=useMemo(()=>{
@@ -119,23 +132,25 @@ export function FinancialDistrict({plan:a,junctions,g,m,pick,night,moving=false}
  for(const path of a.park.paths)for(let i=1;i<path.length;i++){const u=path[i-1],v=path[i],length=Math.hypot(v[0]-u[0],v[1]-u[1]);solid.push({...box((u[0]+v[0])/2,.025,(u[1]+v[1])/2,.5,.045,length+.025,'#e5dfd0'),r:Math.atan2(v[0]-u[0],v[1]-u[1])});}
  // Plazas at the head and foot of the fountain axis, in a lighter stone than the paths.
  for(const r of a.park.plazas)solid.push(box(r.x+r.w/2,.026,r.z+r.d/2,r.w,.05,r.d,'#ece5d3'));
- // Stepped fountain (Khaneil, 2026-11-13: more realistic): four granite basins, each a little lower than the one
- // above, with a dark liner under the water, a bevelled coping, a tiered bowl and jet in the middle, and a thin
- // sheet of water spilling over the lip into the next basin.
- a.park.pools.forEach((q,i)=>{const cx=q.x+q.w/2,cz=q.z+q.d/2,next=a.park.pools[i+1];
-  solid.push(box(cx,.02,cz,q.w+.36,.03,q.d+.36,'#cdc6b4'),box(cx,.02,cz,q.w,q.rise-.05,q.d,'#4f5f63'));
-  water.push(box(cx,Math.max(q.rise-.035,.064),cz,q.w-.02,.02,q.d-.02,'#ffffff'));
-  // Coping: a wide flat cap over a slightly narrower plinth, all four sides.
-  for(const x of [q.x-.09,q.x+q.w+.09])solid.push(box(x,.02,cz,.14,q.rise+.02,q.d+.32,'#c6bfac'),box(x,q.rise+.04,cz,.19,.025,q.d+.36,'#e1dbcb'));
-  for(const z of [q.z-.09,q.z+q.d+.09])solid.push(box(cx,.02,z,q.w,q.rise+.02,.14,'#c6bfac'),box(cx,q.rise+.04,z,q.w+.36,.025,.19,'#e1dbcb'));
-  // Tiered bowl on a pedestal, with a jet rising out of it and a little crown of spray.
-  const top=q.rise+.02;solid.push(box(cx,top,cz,.07,.16,.07,'#d4cebe'));plants.push(box(cx,top+.17,cz,.1,.02,.1,'#d4cebe'));
-  water.push(box(cx,top+.185,cz,.16,.01,.16,'#ffffff'));solid.push(box(cx,top+.19,cz,.014,.3,.014,'#eef8fa'));
-  // Four small arcing jets from the bowl's rim back into the basin.
-  for(let k=0;k<4;k++){const t=k*Math.PI/2+Math.PI/4;solid.push({...box(cx+Math.sin(t)*.12,top+.08,cz+Math.cos(t)*.12,.012,.16,.012,'#eef8fa'),r:t,rx:-.6});}
-  // Spill sheet over the south lip into the next basin.
-  if(next)solid.push(box(cx,next.rise-.02,q.z+q.d+.17,q.w*.62,top-next.rise+.06,.012,'#dff1f4'));
- });
+ // Reflecting pools (Khaneil, 2026-11-25): still, shallow water on a dark liner inside a flush granite coping, one each
+ // side of the promenade, so the station canopy and the sky read in them.
+ for(const q of a.park.pools){const cx=q.x+q.w/2,cz=q.z+q.d/2;
+  solid.push(box(cx,.02,cz,q.w,q.rise-.045,q.d,'#34403f'));
+  water.push(box(cx,q.rise-.012,cz,q.w-.02,.012,q.d-.02,'#ffffff'));
+  for(const x of [q.x-.07,q.x+q.w+.07])solid.push(box(x,.02,cz,.14,q.rise+.01,q.d+.28,'#d8d1bf'));
+  for(const z of [q.z-.07,q.z+q.d+.07])solid.push(box(cx,.02,z,q.w,q.rise+.01,.14,'#d8d1bf'));
+ }
+ // Curved pergolas (blueprint: shaded seating): ivory posts in pairs along the arc, bronze beams on both edges and
+ // close-set bronze rafters across, so the canopy reads as one curved slatted roof in the station's finishes.
+ const seg=(x0:number,z0:number,x1:number,z1:number,y:number,h:number,w:number,c:string):Inst=>({...box((x0+x1)/2,y,(z0+z1)/2,w,h,Math.hypot(x1-x0,z1-z0)+.02,c),r:Math.atan2(x1-x0,z1-z0)});
+ for(const g of a.park.pergolas){const at=(r:number,t:number):[number,number]=>[g.x+Math.cos(t)*r,g.z+Math.sin(t)*r];
+  const length=g.r*(g.a1-g.a0),posts=Math.max(2,Math.round(length/.55)),rafters=Math.max(4,Math.round(length/.11)),H=.74;
+  for(const r of [g.r-g.depth/2,g.r+g.depth/2]){
+   for(let i=0;i<=posts;i++){const [x,z]=at(r,g.a0+(g.a1-g.a0)*i/posts);solid.push(box(x,.0,z,.11,.05,.11,'#cfc7b2'),box(x,.05,z,.055,H-.05,.055,STATION_FINISH.ivory));}
+   for(let i=0;i<posts*3;i++){const u=at(r,g.a0+(g.a1-g.a0)*i/(posts*3)),v=at(r,g.a0+(g.a1-g.a0)*(i+1)/(posts*3));solid.push(seg(u[0],u[1],v[0],v[1],H,.06,.05,STATION_FINISH.bronze));}
+  }
+  for(let i=0;i<=rafters;i++){const t=g.a0+(g.a1-g.a0)*i/rafters,u=at(g.r-g.depth/2-.06,t),v=at(g.r+g.depth/2+.06,t);solid.push(seg(u[0],u[1],v[0],v[1],H+.06,.025,.03,STATION_FINISH.bronze));}
+ }
  // Ring lawns are the city's own grass (the park slab), so no brighter disc of their own (Khaneil, 2026-11-13).
  for(const ring of a.park.rings){const n=14;
   for(let i=0;i<n;i++){const t0=i/n*Math.PI*2,t1=(i+1)/n*Math.PI*2,u:[number,number]=[ring.x+Math.cos(t0)*ring.r,ring.z+Math.sin(t0)*ring.r],v:[number,number]=[ring.x+Math.cos(t1)*ring.r,ring.z+Math.sin(t1)*ring.r];
@@ -149,14 +164,17 @@ export function FinancialDistrict({plan:a,junctions,g,m,pick,night,moving=false}
   for(let k=0;k<6;k++){const u=(k%2-.5)*.14,v=(Math.floor(k/2)-1)*b.d*.24;plants.push(box(cx+u,.15+(k%3)*.012,cz+v,.065,.04,.065,b.c));}}
  // The park's palms and shrubs are the city's planting, drawn by Landscape (financialParkPlanting, Khaneil 2026-11-13).
  // Park benches (Khaneil, 2026-11-13: more realistic): timber slats on cast-iron side frames, on a stone pad.
- for(const [x,z]of a.park.benches){solid.push(box(x,.015,z,1.3,.025,.75,'#d4cebe'));
-  for(const k of [-1.5,-.5,.5,1.5])solid.push(box(x,.2,z-.04+k*.07,.98,.025,.055,'#a9784c'));
-  for(const k of [0,1,2])solid.push({...box(x,.27+k*.085,z+.17+k*.012,.98,.055,.022,'#a9784c'),rx:-.18});
-  for(const side of [-1,1]){const sx=x+side*.44;
-   solid.push(box(sx,.04,z-.11,.035,.17,.035,materials.green),box(sx,.04,z+.13,.035,.47,.035,materials.green),box(sx,.185,z+.01,.035,.025,.3,materials.green),box(sx,.31,z-.04,.035,.02,.26,materials.green),box(sx,.21,z-.15,.035,.11,.03,materials.green));}}
+ for(const [x,z,turn=0]of a.park.benches){
+  // A bench in its own frame (seat along u, back toward +v), turned about its centre so its back faces away from the view.
+  const cos=Math.cos(turn),sin=Math.sin(turn),at=(u:number,y:number,v:number,w:number,h:number,d:number,c:string,rx=0):Inst=>({...box(x+u*cos+v*sin,y,z-u*sin+v*cos,w,h,d,c),r:turn,...(rx?{rx}:{})});
+  solid.push(at(0,.015,0,1.3,.025,.75,'#d4cebe'));
+  for(const k of [-1.5,-.5,.5,1.5])solid.push(at(0,.2,-.04+k*.07,.98,.025,.055,'#a9784c'));
+  for(const k of [0,1,2])solid.push(at(0,.27+k*.085,.17+k*.012,.98,.055,.022,'#a9784c',-.18));
+  for(const side of [-1,1]){const su=side*.44;
+   solid.push(at(su,.04,-.11,.035,.17,.035,materials.green),at(su,.04,.13,.035,.47,.035,materials.green),at(su,.185,.01,.035,.025,.3,materials.green),at(su,.31,-.04,.035,.02,.26,materials.green),at(su,.21,-.15,.035,.11,.03,materials.green));}}
  for(const [x,z]of a.park.lights){solid.push(box(x,.02,z,.05,.28,.05,materials.green));lights.push(box(x,.3,z,.07,.05,.07,'#ffffff'));}
  return {solid,plants,water,lights};
  },[a,materials]);
  if(!a)return null;
- return <><FinancialSigns plan={a} night={night} pick={pick}/><CircaTowers plan={a} g={g} m={m} night={night} pick={pick} moving={moving}/><Instanced items={foyer.items} geometry={g.box} material={lobbyGlass} pick={pick.of(foyer.keys)}/><Instanced items={a?[{p:[a.x+a.park.x+a.park.w/2,TERRACE_H+.01,a.z+a.park.z+a.park.d/2],s:[a.park.w,.012,a.park.d]}]:[]} geometry={g.box} material={m.terrace} pick={pick.of([FINANCIAL_PARK_KEY])}/><Instanced items={parkParts.solid} geometry={g.box} material={m.plain}/><Instanced items={parkParts.plants} geometry={g.ball} material={m.plain}/><Instanced items={parkParts.water} geometry={g.box} material={materials.water}/><Instanced items={parkParts.lights} geometry={g.bead} material={night?m.lamp:m.plain}/><Instanced items={[{p:[a.x+a.w/2,0,a.z+a.d/2],s:[a.w,TERRACE_H,a.d]}]} geometry={g.box} material={m.terrace}/><group name="amex-clear-facade"><Instanced items={parts.clearGlass} geometry={g.box} material={curtain} shadow={false} pick={pick.of(parts.clearKeys)}/><Instanced items={parts.tinted} geometry={g.box} material={officeGlass} shadow={false} pick={pick.of(parts.tintedKeys)}/></group><Instanced items={parts.glow} geometry={g.box} material={interiorGlow} shadow={false}/><Instanced items={parts.bevelled} geometry={bevelGeometry} material={m.plain}/><Instanced items={parts.solid} geometry={g.box} material={m.plain}/><Instanced items={windows} geometry={g.box} material={materials.window} pick={{...pick.of(parts.keys),keys:parts.keys}}/><Instanced items={parts.plants} geometry={g.ball} material={m.plain}/><Instanced items={parts.lights} geometry={g.bead} material={night?m.lamp:m.plain}/></>;
+ return <><FinancialSigns plan={a} night={night} pick={pick}/><CircaTowers plan={a} g={g} m={m} night={night} pick={pick} moving={moving} ghost={ghost?ghostShell:undefined}/><Instanced items={foyer.items} geometry={g.box} material={lobbyGlass} pick={pick.of(foyer.keys)}/><Instanced items={a?[{p:[a.x+a.park.x+a.park.w/2,TERRACE_H+.01,a.z+a.park.z+a.park.d/2],s:[a.park.w,.012,a.park.d]}]:[]} geometry={g.box} material={m.terrace} pick={pick.of([FINANCIAL_PARK_KEY])}/><Instanced items={parkParts.solid} geometry={g.box} material={m.plain}/><Instanced items={parkParts.plants} geometry={g.ball} material={m.plain}/><Instanced items={parkParts.water} geometry={g.box} material={materials.water}/><Instanced items={parkParts.lights} geometry={g.bead} material={night?m.lamp:m.plain}/><Instanced items={[{p:[a.x+a.w/2,0,a.z+a.d/2],s:[a.w,TERRACE_H,a.d]}]} geometry={g.box} material={m.terrace}/><group name="amex-clear-facade"><Instanced items={parts.clearGlass} geometry={g.box} material={curtain} shadow={false} pick={pick.of(parts.clearKeys)}/><Instanced items={parts.tinted} geometry={g.box} material={officeGlass} shadow={false} pick={pick.of(parts.tintedKeys)}/></group>{!ghost&&<Instanced items={parts.glow} geometry={g.box} material={interiorGlow} shadow={false}/>}<Instanced items={parts.bevelled} geometry={bevelGeometry} material={ghost?ghostShell:m.plain} shadow={!ghost}/><Instanced items={parts.solid} geometry={g.box} material={ghost?ghostShell:m.plain} shadow={!ghost}/><Instanced items={windows} geometry={g.box} material={ghost?ghostWindow:materials.window} pick={{...pick.of(parts.keys),keys:parts.keys}}/><Instanced items={parts.plants} geometry={g.ball} material={m.plain}/><Instanced items={parts.lights} geometry={g.bead} material={night?m.lamp:m.plain}/></>;
 }

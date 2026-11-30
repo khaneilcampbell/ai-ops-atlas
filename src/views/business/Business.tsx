@@ -69,7 +69,7 @@ export function BusinessView() {
     <div className="page business">
       <div className="page-head">
         <div className="grow">
-          <div className="eyebrow">Business Operations HQ</div>
+          <div className="eyebrow">Business Operations Center</div>
           <h1>How Benjaire is doing, from real records.</h1>
           <p className="lede">Goals, leads, customers, products, revenue and costs in one place. Every figure is worked out from records you enter or import; nothing is estimated by a model, and anything that can't be measured yet says so.</p>
         </div>

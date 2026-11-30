@@ -137,7 +137,7 @@ test("iMac: keys look and walk around inside a building", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await openAtlas(page, { light: "day" });
   await waitForScene(page);
-  await selectBuilding(page, "Atlas Command Center");
+  await selectBuilding(page, "Agent Operations Center");
   await settle(page, 2);
   await page.getByRole("button", { name: "Enter building", exact: true }).click();
   await settle(page, 4);

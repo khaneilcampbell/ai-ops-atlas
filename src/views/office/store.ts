@@ -26,8 +26,14 @@ function set(next: OfficeState) {
   listeners.forEach((l) => l());
 }
 
-export function enterBuilding(projectId: string, instant = false) {
+/** The floor to open on when arriving by a connection such as the station bridge. Set by every entry (undefined for
+ * a plain Enter building), so reading it has no side effect and survives React's double-run initializers. */
+let arrival: number | undefined;
+export function takeArrivalFloor(): number | undefined { return arrival; }
+
+export function enterBuilding(projectId: string, instant = false, floor?: number) {
   clearTimeout(timer);
+  arrival = floor;
   if (instant) return set({ projectId, phase: "inside" });
   set({ projectId, phase: "entering" });
   timer = setTimeout(() => set({ projectId, phase: "inside" }), ENTER_MS);

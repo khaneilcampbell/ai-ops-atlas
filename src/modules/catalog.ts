@@ -104,7 +104,7 @@ const TYPES: AtlasModuleType[] = [
   },
   // Business Operations
   {
-    id: "business-operations-hq", version: V, name: "Business Operations HQ", productDistrict: "business-operations",
+    id: "business-operations-hq", version: V, name: "Business Operations Center", productDistrict: "business-operations",
     description: "A connected business and the digital operations behind it.",
     capabilities: [
       on("projects", "Associated projects", "src/catalog/types.ts Project"),

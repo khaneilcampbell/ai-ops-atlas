@@ -1,12 +1,14 @@
 import {transportPlan} from './compact-city-plan';
 import {test,expect} from '@playwright/test';import {openAtlas,settle,selectBuilding,waitForScene} from './atlas';
 test.use({deviceScaleFactor:1});
+// The Business District Rail Station opens from the Workflow Automation Hub's connected stops (the
+// Financial District is no longer one selectable building, Nov 24).
 for(const light of ['day','night'] as const)test(`Compact connected city: ${light}`,async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await openAtlas(page,{light,storage:{powerMode:'saver'}});await waitForScene(page);await settle(page,2);
  await page.screenshot({path:`artifacts/compact-city/after-${light}.png`});
- await selectBuilding(page,'Financial District');await settle(page,2);await page.screenshot({path:`artifacts/compact-city/financial-${light}.png`});
- await page.getByRole('button',{name:'Financial District Station →',exact:true}).click();await settle(page,3);await expect(page.getByRole('heading',{name:'Financial District Station',exact:true})).toBeVisible();
+ await selectBuilding(page,'Workflow Automation Hub');await settle(page,2);await page.screenshot({path:`artifacts/compact-city/financial-${light}.png`});
+ await page.getByRole('button',{name:'Business District Rail Station →',exact:true}).click();await settle(page,3);await expect(page.getByRole('heading',{name:'Business District Rail Station',exact:true})).toBeVisible();
  await page.screenshot({path:`artifacts/compact-city/financial-station-${light}.png`});
  await page.getByRole('button',{name:'Workflow Automation Hub →',exact:true}).click();await settle(page,2);await expect(page.getByRole('heading',{name:'Workflow Automation Hub',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Back to Product Marketplace',exact:true}).click();await settle(page,2);await page.getByRole('button',{name:'Enter building',exact:true}).click();await settle(page,3);
@@ -16,8 +18,8 @@ for(const light of ['day','night'] as const)test(`Compact connected city: ${ligh
 });
 for(const light of ['day','night'] as const)test(`Final perimeter and local connections: ${light}`,async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await openAtlas(page,{light,storage:{powerMode:'saver'}});await waitForScene(page);await settle(page,2);await page.screenshot({path:`artifacts/compact-city/after-${light}.png`});
- await selectBuilding(page,'Financial District');await settle(page,2);await page.screenshot({path:`artifacts/compact-city/financial-${light}.png`});
- await page.getByRole('button',{name:'Financial District Station →',exact:true}).click();await settle(page,2);await page.screenshot({path:`artifacts/compact-city/financial-station-${light}.png`});
+ await selectBuilding(page,'Workflow Automation Hub');await settle(page,2);await page.screenshot({path:`artifacts/compact-city/financial-${light}.png`});
+ await page.getByRole('button',{name:'Business District Rail Station →',exact:true}).click();await settle(page,2);await page.screenshot({path:`artifacts/compact-city/financial-station-${light}.png`});
  await page.getByRole('button',{name:'Workflow Automation Hub →',exact:true}).click();await settle(page,2);await page.screenshot({path:`artifacts/compact-city/marketplace-connections-${light}.png`});expect(errors).toEqual([]);
 });
 for(const light of ['day','night'] as const)test(`Overview fit includes the railway: ${light}`,async({page})=>{

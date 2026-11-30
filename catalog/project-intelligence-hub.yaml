@@ -534,6 +534,8 @@ agents:
         event: Carries agent, task and goal incident tasks from Mission Control's Autonomous operations (Phase 9). Creates them on its own only at autonomy level 2 or above; at level 1 Khaneil creates them
       - at: 2026-11-29
         event: Atlas Ops on the Atlas Command Center mission screen, shown as starting and closing out the daily Atlas System Health Check (an n8n workflow owned by Atlas Health Monitor)
+      - at: 2026-11-29
+        event: Coordinates organizational missions (dry runs today). Live mission tasks would go through the unpublished n8n draft Atlas | Organizational Mission Orchestrator, which has no department adapters yet
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:

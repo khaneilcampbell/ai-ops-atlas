@@ -142,7 +142,17 @@ export function planCafe(s: Pick<Scene3D, "clearedLots" | "paving" | "transportC
   if (W < 4 || D < 3.3) return undefined;
   // The plaza is to the west; the plan below faces its entrance and terrace that way.
   if (s.plaza && s.plaza.cx > x0) return undefined;
+  return layoutCafe({ x: x0, z: z0, w: W, d: D });
+}
 
+/**
+ * The pavilion, terrace, seats, routes and planting laid out on a square: street to the north (the walk in
+ * lands on its north edge), terrace on the west, pavilion in the north-east. The same layout wherever the
+ * square is, so moving the café (cafeSite.ts) keeps every seat, door and route.
+ */
+export function layoutCafe(sq: Rect): CafePlan | undefined {
+  const x0 = sq.x, z0 = sq.z, W = sq.w, D = sq.d, z1 = z0 + D;
+  if (W < 4 || D < 3.3) return undefined;
   const X = (dx: number) => x0 + dx, Z = (dz: number) => z0 + dz;
   const G = CAFE_GROUND, F = CAFE.floor;
   // Pavilion in the square's north-east, clear of the path across its south-east corner.
