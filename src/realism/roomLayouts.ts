@@ -328,13 +328,28 @@ export function lobbyLayout(unit = "F1-lobby"): RoomLayout {
   return layout(unit, pieces);
 }
 
+/**
+ * A coffee point in a room (Interaction Engine, phase 1: the café's and break room's coffee machine): where it stands
+ * furthest from everything else in the room, its user's side turned toward the middle of the room.
+ */
+export function withCoffee(l: RoomLayout): RoomLayout {
+  const C = SVC.coffee_machine, items = l.pieces.flatMap((q) => q.items.map((it) => [it.p[0], it.p[2]] as Pt));
+  const spots = gridIn(l.unit, [0.3, 0.3], [C.length, C.depth], 0.35);
+  const far = (p: Pt) => Math.min(...items.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])), 99);
+  const s = spots.sort((a, b) => far(b) - far(a))[0];
+  if (!s) return l;
+  // The machine's user stands on its -z side: turn that side toward the room's middle.
+  const yaw = Math.atan2(s[0], s[1]);
+  return { ...l, pieces: [...l.pieces, piece("coffee_machine", "cc-service", [{ p: [s[0], 0, s[1]], yaw }])] };
+}
+
 /** Every furnished room in the building, by floor (GALLERIA_UNITS floor index): the cutaway draws these. */
 export function buildingLayouts(busy: { mission: number; workstations: number }): RoomLayout[] {
   return [
     // Basement: the car park, the server room and the archive
     parkingLayout("F0-parking"), parkingLayout("F0-staff"), serverLayout("F0-tech"), storageLayout("F0-store"),
     // Ground floor
-    receptionLayout(), officeLayout("F1-fashion"), officeLayout("F1-jewellery"), readingLayout("F1-watches"), cafeLayout(), readingLayout("F1-fastfood"), visitorDeskLayout(),
+    receptionLayout(), officeLayout("F1-fashion"), officeLayout("F1-jewellery"), readingLayout("F1-watches"), withCoffee(cafeLayout()), withCoffee(readingLayout("F1-fastfood")), visitorDeskLayout(),
     lobbyLayout(), wcLayout("F1-wc"), storageLayout("F1-goods"),
     // Floor 1
     stacksLayout(), readingLayout(), libraryLayout("F2-leather"), libraryLayout("F2-cosmetics"), libraryLayout("F2-market"), wcLayout("F2-wc", true),

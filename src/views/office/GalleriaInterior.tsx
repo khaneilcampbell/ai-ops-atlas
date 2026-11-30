@@ -11,6 +11,8 @@ import type {Pt} from '../map3d/roads';
 import {slabGeometry,wallGeometry} from '../map3d/Galleria';
 import {GLASS_PANE_M,GALLERIA_DOOR,GALLERIA_ATRIUM_LINE,GALLERIA_FLOORS,GALLERIA_KEY,GALLERIA_NAME,GALLERIA_UNITS,GALLERIA,galleriaDome,glassOutline,insidePoly,slabOutline,type GalleriaUnit} from '../map3d/galleriaPlan';
 import {roomEdges} from '../../realism/ccArchitecture';
+import {useInteraction} from '../../interaction/store';
+import {commandCenterRooms} from '../../interaction/commandCenterObjects';
 import CityOutside from './CityOutside';
 import AgencyCrowd from './AgencyCrowd';
 import NpcCrowd,{SeatedAgents,type SeatedFigure} from './NpcCrowd';
@@ -264,6 +266,16 @@ export default function GalleriaInterior({light}:{light:LightMode}){
   for(const r of CC_DESK_ROOMS)seated.filter(q=>q.room===r.room).forEach((q,i)=>order.set(q.agent.id,i));
   return (s:(typeof seated)[number])=>rooms[CC_DESK_ROOMS.findIndex(r=>r.room===s.room)]?.seats[order.get(s.agent.id)??-1]?.yaw??0;
  },[realism,seated]);
+ // Command Center on the Interaction Engine (phase 1): with realism on, each floor registers its objects (desks, chairs,
+ // lounge seats, bookcases, screens, coffee, servers, cars) and its walking map while the building is open. Built just
+ // after the interior first draws, so opening the building doesn't wait on it.
+ const engine=useInteraction();
+ useEffect(()=>{
+  if(!realism)return;
+  let offs:(()=>void)[]=[];
+  const t=setTimeout(()=>{offs=commandCenterRooms(catalog.agents).map(r=>{const off=engine.registerRoom(r.roomId,r.nav,r.objects);engine.resume(r.roomId);return off;});},50);
+  return ()=>{clearTimeout(t);for(const off of offs)off();};
+ },[engine,realism,catalog.agents]);
  const power=usePowerProfile(),visible=usePageVisible(),isNight=light==='night';
  const cc=useCcMaterials(realism,spec.textureSize,isNight);
  useEffect(()=>{cityNight.value=isNight?1:0;},[isNight]);

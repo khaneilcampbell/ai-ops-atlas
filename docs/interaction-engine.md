@@ -123,3 +123,33 @@ executive chairs are the first objects.
    task as the record.
 5. Schedules and meetings: an Attend Meeting that gathers several agents at one time, driven by the calendar or
    the mission engine.
+
+## Phase 2: Atlas Command Center (Nov 30, Khaneil's interaction prompt)
+
+Delivered in stacked PRs; this section grows with each.
+
+### Step 1: every room's objects and one walking map per floor
+
+- **Rooms are floors.** `src/interaction/commandCenterObjects.ts` registers each Command Center floor as an engine room
+  (`command-center-f0` to `-f3`) while the building is open with Labs > Atlas Command Center realism. The Strategy
+  Center keeps its own room; its chairs aren't registered twice.
+- **Objects** come from the layouts the cutaway draws (`realism/roomLayouts.ts`), so an anchor is exactly where the
+  model stands:
+
+  | Floor | Objects |
+  |---|---|
+  | Floor 2 | Mission Control and the agent workstations' desks (`computer`, each reserved for the agent seated there), review desks, meeting chairs (meeting), quiet room lounge seats (`sofa`), the operations wall and screens (`presentation_wall`) |
+  | Floor 1 | Knowledge Repository reading chairs, Output Library desks, 135 bookcases (`bookshelf`, browse) |
+  | Ground | Reception, café and lobby lounge seats, office desks, reading and break-room chairs, two coffee machines (`coffee_machine`, a new Blender piece in `assets/cc-service`) |
+  | Basement | 55 sedans (`vehicle`, drive), 60 server racks (`server_terminal`, inspect) |
+
+  Seats step in from behind, or from the side or front when behind is blocked; standing objects from the side that
+  faces the room. An object whose every approach is hemmed in by its own room's furniture isn't offered (four in all).
+- **Walking map** (floor metres on the shared 10 cm walk grid): the slab less the atrium, every wall, glass front and
+  outer glazing from `ccArchitecture.ts` (door gaps open), furniture footprints, columns, escalators and the lift and
+  stair core, where agents arrive. Reachability is one flood fill from the core; the slab and atrium are rasterised once
+  (building all four floors takes about half a second).
+- **Doors** now stand where the front is clear inside (Mission Control's used to sit behind its operations wall), and
+  basement rooms have open doorways.
+- **Cost**: the engine ticks in about 0.07 ms a frame with every floor registered and six agents walking (Node, this
+  Mac). No draws are added.

@@ -26,7 +26,7 @@ export type FurnitureAsset = (typeof FURNITURE_ASSETS)[number];
 export const KIT_ASSETS = ["wall_panel", "window_bay", "ceiling_light", "partition_low", "glazing_low", "glass_front_low", "door_low", "area_rug"] as const;
 export type KitAsset = (typeof KIT_ASSETS)[number];
 /** The service rooms and the car park (assets/cc-service): WC cubicle, vanity, storage shelving, server rack, sedan. */
-export const SERVICE_ASSETS = ["wc_cubicle", "vanity", "storage_shelf", "server_rack", "sedan"] as const;
+export const SERVICE_ASSETS = ["wc_cubicle", "vanity", "storage_shelf", "server_rack", "sedan", "coffee_machine"] as const;
 export type ServiceAsset = (typeof SERVICE_ASSETS)[number];
 /** The Command Center's NPCs (assets/cc-people): six generic base people, Higgsfield-generated, decimated and colour-baked in Blender. */
 export const PEOPLE_ASSETS = ["npc_a", "npc_b", "npc_c", "npc_d", "npc_e", "npc_f"] as const;
