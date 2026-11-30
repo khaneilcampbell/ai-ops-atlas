@@ -1,2 +1,2 @@
 - 2026-11-30 · Business Operations is the first department that can do real mission work: Leila researches markets and competitors with web search, Claire drafts customer requirements, both inside each task's spending cap. It still only runs once you switch live missions on (#558)
-- 2026-11-30 · Mission Control has a new Organizational Missions panel: plan a mission, approve it and each step, watch the departments work through the plan, read their reports with sources, and accept the result, all with buttons (#PR)
+- 2026-11-30 · Mission Control has a new Organizational Missions panel: plan a mission, approve it and each step, watch the departments work through the plan, read their reports with sources, and accept the result, all with buttons (#560)
