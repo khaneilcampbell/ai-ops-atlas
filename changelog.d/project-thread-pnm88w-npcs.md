@@ -1,1 +1,0 @@
-- 2026-11-30 · The people walking around inside the Command Center are now realistic NPCs: six generic base people (made for about one credit each) shared by every figure, each with its own outfit tint, and hovering or tapping one shows "NPC" and what it is doing (Labs > Atlas Command Center realism)
