@@ -1330,18 +1330,86 @@ agents:
         technical: docs/benjaire-finance.md#investment-operations-center
         runbook: docs/runbooks/ai-ops-atlas.md#investment-operations
         last_review: 2026-11-23
+  - id: investment-profile-study
+    name: Investment Profile Study
+    purpose: >-
+      Marcus Reid's read-only job. Reads the same allowlisted snapshot as Portfolio Sync and describes how Khaneil's money is spread: invested versus cash, the mix by asset class, the share in retirement accounts (IRA) versus taxable accounts, the largest holding and the top three, and any single holding above 25% of what is invested (the same symbol in two accounts counts once). Shows in the Investment Operations Center under each sync; the website shows it on invented preview data only. Facts about the snapshot, not investment advice; it never says buy, sell, hold or rebalance, never trades and never moves money.
+    framework: Atlas web app (fixed rules, no model)
+    owned_by: trade-desk
+    model: None
+    runtime: In the Atlas Mac app, when the Investment Operations Center opens or Refresh is pressed
+    status: idle
+    trigger: 'Each time the Investment Operations Center opens; needs a synced snapshot ("sync my investments" on the Mac), synthetic preview on the website'
+    source: src/finance/investmentProfile.ts
+    last_run: null
+    permissions:
+      - Reads the local snapshot Portfolio Sync already checked. No brokerage access, no files of its own
+    history:
+      - at: 2026-12-01
+        event: "Built at Khaneil's request as Marcus Reid's read-only job while trading stays off: studies the investment profile from the synced snapshot"
+    registry:
+      title: Investment Profile Study
+      tier: specialized
+      category: business
+      subcategory: Investment operations
+      automation_category: intelligence
+      classification:
+        type: B
+        confidence: verified
+        evidence: investmentProfile in src/finance/investmentProfile.ts, shown by src/components/InvestmentOperations.tsx, tested in investmentProfile.test.ts and InvestmentOperations.test.tsx. No model call.
+      mission:
+        problem: Khaneil can see each account but not how the whole portfolio is spread or how concentrated it is.
+        outcomes:
+          - One plain-words picture of the spread across accounts, asset classes and holdings
+          - Concentration named as a fact, never as advice
+        beneficiaries:
+          - Khaneil
+      responsibilities:
+        tasks: [Total invested and cash, Break down by asset class, Split retirement and taxable accounts, Name the largest and concentrated holdings]
+        tools: [Atlas finance data]
+        outputs: [Profile study in the Investment Operations Center]
+        inputs:
+          - The snapshot checked by Portfolio Sync
+        dependencies:
+          - investment-operations
+        limitations:
+          - Never recommends buying, selling, holding or rebalancing
+          - Only as fresh as the last sync; shows nothing of Khaneil's on the website
+          - No history across syncs yet
+      goals:
+        objective: Give Khaneil a clear picture of how the portfolio is spread after every sync.
+        review_frequency: Monthly
+        kpis:
+          - name: Study wording stays factual
+            kind: quality
+            target: No buy, sell, hold, rebalance or should wording
+            basis: Checked by investmentProfile.test.ts
+      execution:
+        trigger_type: manual
+        environment: Atlas web app and Mac app
+      governance:
+        autonomy: 0
+        autonomy_note: Reads and describes only.
+        risk: low
+        credential_owner: Not documented; no credential exists
+      cost:
+        budget: No model calls.
+      docs:
+        technical: docs/benjaire-finance.md#investment-operations-center
+        runbook: docs/runbooks/ai-ops-atlas.md#investment-operations
+        last_review: 2026-12-01
   # Trading team (2026-11-24, Khaneil approved the six seats). Trade Desk and Market Research
   # are AI agents with desks in Atlas HQ; the three automations show at Robin Exchange. Only the
   # Trade Desk may ever send an order, and only in the Agentic account; Atlas itself never trades.
   - id: trade-desk
     name: Trade Desk
     purpose: >-
-      The only trading seat: Claude Code run by Khaneil on the Mac. Places orders Khaneil directs, Agentic account only, within $80 a week.
+      Financial Intelligence Analyst. Today: studies Khaneil's investment profile after every sync (Investment Profile Study: spread by asset class and account type, cash, largest and concentrated holdings), read only and never advice. Also the only trading seat, off until Khaneil switches trading on: Claude Code run by Khaneil on the Mac, orders Khaneil directs, Agentic account only, within $80 a week.
     framework: Claude Code on Khaneil's Mac
     model: Claude, in Khaneil's Claude Code session
-    runtime: On Khaneil's Mac, only while Khaneil runs it
-    status: paused
-    trigger: 'Manual: Khaneil runs Claude Code on the Mac; off while the Robinhood order tools are denied in ~/.claude/settings.json'
+    runtime: In the Atlas Mac app (profile study); trading only in Khaneil's Claude Code session on the Mac
+    status: idle
+    trigger: 'Profile study each time the Investment Operations Center opens after a sync; trading off while the Robinhood order tools are denied in ~/.claude/settings.json'
     source: src/finance/tradingDesk.ts
     last_run: null
     permissions:
@@ -1352,11 +1420,13 @@ agents:
         event: Added as the trading team's only trading seat, with Khaneil's limit of $80 of agent trades a week; off until Khaneil switches trading on
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Trade Desk became Financial Intelligence Analyst, in the Financial Intelligence team. Its id, desk and building are unchanged"
+      - at: 2026-12-01
+        event: "New read-only job at Khaneil's request: Investment Profile Study. Status paused to idle; trading stays off"
     registry:
       identity:
         display_name: Marcus Reid
         accent: "#92400E"
-        intro: "I'm the only seat on the trading team that can send an order, and only one you name yourself, in the Agentic account. I check it against your $80 a week limit, show it to you first, and write it to the journal. I never pick trades or give advice."
+        intro: "After every sync I study how your money is spread: asset classes, IRA versus taxable, cash, and any single holding that's a big share. Facts, never advice. I'm also the only seat that can send an order, once you switch trading on: only one you name, in the Agentic account, within $80 a week."
         voice: "Short and exact: the order, the check, and what's left this week."
         appearance: "Man in his late 40s, medium brown skin, short salt-and-pepper hair, trimmed beard, charcoal quarter-zip over a light blue collared shirt"
         portrait:
@@ -1381,14 +1451,15 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Place orders Khaneil directs in the Agentic account, Run the Risk and Limits check before each order, Write each order to the trade journal]
+        tasks: [Study the investment profile after each sync, Place orders Khaneil directs in the Agentic account, Run the Risk and Limits check before each order, Write each order to the trade journal]
         tools: [Atlas finance data]
-        outputs: [Trade journal entries]
+        outputs: [Profile study in the Investment Operations Center, Trade journal entries]
         inputs:
           - Khaneil's instructions in Claude Code
           - The latest account snapshot
         dependencies:
           - investment-operations
+          - investment-profile-study
           - trading-risk-limits
           - trade-journal
           - trading-reporting

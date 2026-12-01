@@ -40,8 +40,10 @@ for (const width of [1512, 390])
     // Investment Operations and the five trading team seats are paused while trading is off (#518).
     // 13 since the Atlas System Health Check (n8n draft, #544) and Career Opportunity Studio (paused, #546);
     // 11 since Organizational missions (#552) switched the Atlas System Health Check and Atlas Security Sheet on.
-    await page.getByRole("tab", { name: /^Inactive 11/ }).click();
-    for (const id of ["atlas-executive", "atlas-engineer", "atlas-qa", "investment-operations", "trade-desk"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
+    // 10 since Marcus Reid (trade-desk) came back on duty with the Investment Profile Study (2026-12-01).
+    await page.getByRole("tab", { name: /^Inactive 10/ }).click();
+    await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="trade-desk"]')).toHaveCount(0);
+    for (const id of ["atlas-executive", "atlas-engineer", "atlas-qa", "investment-operations"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="agent-self-reports"]')).toHaveCount(0);
     await page.getByRole("tab", { name: "All entries" }).click();
     await expect(page.locator(".reg-row").first()).toBeVisible();
