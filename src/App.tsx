@@ -145,7 +145,7 @@ export default function App() {
         <ViewSwitch badge={attention.length + alerts.length} />
         <GlobalSearch />
         <button type="button" className="mc-open" onClick={() => setMissionControl(true)} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
-          Ask Atlas
+          Ask<span className="mc-open-long"> Atlas</span>
         </button>
         <div className={`refresh${syncFailing ? " sync-failing" : ""}`} title={syncTitle}>
           <button className="icon-btn" onClick={() => void refresh(true)} aria-label="Refresh GitHub data" disabled={refreshing}>
