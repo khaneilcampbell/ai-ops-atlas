@@ -60,6 +60,7 @@ import { TOOL_OFFICE_TOP } from "./toolBrand";
 import { Suspense, forwardRef, lazy, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useFlag } from "../../lib/flags";
 import { LEVELS, resetGovernor, useQualityLevel } from "../../lib/governor";
 import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import { residentsLabel } from "../../catalog/roles";
@@ -670,6 +671,8 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   // If the graphics driver drops the WebGL context (a frame took too long, or the GPU reset) and the
   // browser doesn't hand it back, start a fresh canvas instead of leaving the map blank.
   const [glKey, setGlKey] = useState(0);
+  // City realism builds its colour grade into the map's shaders, so the canvas starts afresh when it is switched.
+  const cityReal = useFlag("cityRealism");
   const [readyKey, setReadyKey] = useState(-1);
   useEffect(() => resetGovernor(), [power, glKey]);
   const glCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -691,7 +694,7 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   return (
     <div className="map3d" ref={wrapEl}>
       <MapGuard onRetry={() => setGlKey((k) => k + 1)}>
-      <Canvas key={glKey} onCreated={onGlCreated} shadows="percentage" dpr={readyKey !== glKey ? 1 : phone ? [1, Math.min(1.5, maxDpr)] : [1, maxDpr]} frameloop={drawing ? "demand" : "never"} camera={{ fov: FOV, near: 0.5, far: 800 }} gl={{ antialias: true }}>
+      <Canvas key={`${glKey}-${cityReal}`} onCreated={onGlCreated} shadows="percentage" dpr={readyKey !== glKey ? 1 : phone ? [1, Math.min(1.5, maxDpr)] : [1, maxDpr]} frameloop={drawing ? "demand" : "never"} camera={{ fov: FOV, near: 0.5, far: 800 }} gl={{ antialias: true }}>
         <FirstMapFrame key={glKey} ready={() => setReadyKey(glKey)}/>
         <FramePacer profile={power} running={drawing && !props.reduced} />
         <InstancePool>
