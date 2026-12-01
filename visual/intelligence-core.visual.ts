@@ -75,15 +75,13 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await page.screenshot({ path: `${out}/${w}-3-dashboard.png` });
     await panel.getByRole("region", { name: "Sources" }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${w}-4-dashboard-sources.png` });
-    // Phase 2: Executive Intelligence answers a question and drafts a mission.
-    const exec = panel.getByRole("region", { name: "Executive Intelligence" });
+    // Phase 2, now Mission Control: the same conversation box as the ⌘⇧K palette answers a question.
+    const exec = panel.getByRole("region", { name: "Mission Control" });
+    await exec.getByRole("tab", { name: "Ask" }).click();
     await exec.getByRole("button", { name: "Investigate failed workflows." }).click();
-    await exec.getByRole("button", { name: "Find opportunities for Benjaire." }).click();
     await settle(page, 1);
     await exec.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${w}-5-executive.png` });
-    await exec.getByRole("article").nth(1).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${out}/${w}-6-executive-answer.png` });
       // Phase 3: Agent Dispatch recommends agents for waiting tasks and previews a team.
     const disp = panel.getByRole("region", { name: "Agent Dispatch" });
     await disp.getByRole("textbox", { name: "Work to dispatch" }).fill("Review and verify the CI workflow repair");
