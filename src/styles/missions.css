@@ -1,0 +1,17 @@
+/* Mission Control > Organizational Missions (Phase 3). Builds on executive.css; existing tokens only. */
+.org-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.org-list > .text-btn { align-self: flex-start; }
+.org-graph { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.org-col { display: flex; flex-direction: column; gap: 8px; min-width: 190px; max-width: 240px; flex: 0 0 auto; }
+.org-col + .org-col { border-left: 1px dashed var(--sage-300); padding-left: 10px; }
+.org-node { max-width: none; }
+.org-node .btn { align-self: flex-start; margin-top: 2px; }
+.org-deliverables { display: flex; flex-direction: column; gap: 6px; }
+.org-deliverables summary { cursor: pointer; overflow-wrap: anywhere; }
+.org-summary { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.org-ok { color: var(--good); }
+@media (max-width: 760px) {
+  .org-graph { flex-direction: column; overflow-x: visible; }
+  .org-col { min-width: 0; max-width: none; }
+  .org-col + .org-col { border-left: 0; padding-left: 0; border-top: 1px dashed var(--sage-300); padding-top: 8px; }
+}

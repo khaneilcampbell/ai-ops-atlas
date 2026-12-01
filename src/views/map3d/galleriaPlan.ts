@@ -67,6 +67,12 @@ export const GALLERIA_DOOR={
  walkTo:[31,25.8] as Pt,walkWidth:3,
  colors:{frame:'#7a5a32',glass:'#a9cbc6',walk:'#cbbf9f',edge:'#8d7a58',mat:'#2f4a3a'},
 } as const;
+/**
+ * Curtain-wall pane width in plan metres (Nov 30 architectural realism): the mullion spacing outside on the map and
+ * inside the cutaway both come from this, so the two show one grid. With the realism switch off the map keeps its old
+ * 0.36-unit panes.
+ */
+export const GLASS_PANE_M=2.8;
 /** The main entrance: the apex of the V-notch on the ground floor outline, plan metres. */
 export const GALLERIA_NOTCH:Pt=[21,24.6];
 
@@ -412,9 +418,9 @@ export function galleriaPieceCount(p:GalleriaPlan){
  * Nov 29 (Higgsfield concept): the glass dome over the Galleria's roof, on bronze ribs. A shallow cap over `outline`
  * (pulled in by `inset` so the roof's planted lip stays outside it), rising `rise` at its middle (a paraboloid toward the
  * outline's centroid), as triangle arrays from y = 0; and its ribs, bronze ribbons `w` wide along every `every`-th
- * meridian and round the foot, laid just proud of the glass. The map and the interior both draw it from this.
+ * meridian and round the foot (and every `ringEvery`-th ring), laid just proud of the glass. The map and the interior both draw it from this.
  */
-export function galleriaDome(outline:readonly Pt[],inset:number,rise:number,w:number,rings=8,every=6){
+export function galleriaDome(outline:readonly Pt[],inset:number,rise:number,w:number,rings=8,every=6,ringEvery=0){
  const n=outline.length,cx=outline.reduce((s,p)=>s+p[0],0)/n,cz=outline.reduce((s,p)=>s+p[1],0)/n;
  const radius=outline.reduce((s,p)=>s+Math.hypot(p[0]-cx,p[1]-cz),0)/n,k0=Math.max(.5,1-inset/radius);
  const at=(i:number,r:number,lift=0):[number,number,number]=>{const s=k0*(1-r/rings),p=outline[i%n];return [cx+(p[0]-cx)*s,rise*(1-s*s/(k0*k0))+lift,cz+(p[1]-cz)*s];};
@@ -431,6 +437,7 @@ export function galleriaDome(outline:readonly Pt[],inset:number,rise:number,w:nu
   ribs.indices.push(b,b+1,b+2,b+1,b+3,b+2);};
  for(let i=0;i<n;i+=every){const dx=outline[i][0]-cx,dz=outline[i][1]-cz,l=Math.hypot(dx,dz)||1,side:[number,number]=[-dz/l,dx/l];
   for(let r=0;r<rings;r++)ribbon(at(i,r,.01),r<rings-1?at(i,r+1,.01):[cx,rise+.01,cz],side);}
- for(let i=0;i<n;i++){const p=at(i,0,.01),q=at(i+1,0,.01),dx=q[0]-p[0],dz=q[2]-p[2],l=Math.hypot(dx,dz)||1;ribbon(p,q,[-dz/l,dx/l]);}
+ // The foot ring, and (ringEvery > 0, Nov 30 realism) a ring beam every ringEvery rings, so the glazing reads as segments.
+ for(let r=0;r<rings;r+=ringEvery||rings)for(let i=0;i<n;i++){const p=at(i,r,.01),q=at(i+1,r,.01),dx=q[0]-p[0],dz=q[2]-p[2],l=Math.hypot(dx,dz)||1;ribbon(p,q,[-dz/l,dx/l]);}
  return {glass,ribs,centre:[cx,cz] as Pt};
 }

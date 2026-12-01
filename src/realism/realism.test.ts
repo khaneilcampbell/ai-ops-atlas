@@ -2,14 +2,21 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { catalog } from "../catalog";
-import { GALLERIA_UNITS } from "../views/map3d/galleriaPlan";
-import { assignSeats, strategySeats, strategyUnit, STRATEGY_PLAN as P, unitExtent } from "./strategyCenterPlan";
+import { GALLERIA_UNITS, GLASS_PANE_M } from "../views/map3d/galleriaPlan";
+import { assignSeats, chairAnchors, strategySeats, strategyUnit, STRATEGY_PLAN as P, unitExtent } from "./strategyCenterPlan";
+import { MISSION_PLAN } from "./missionControlPlan";
 import { effectivePreset, GRAPHICS_SPECS } from "./graphics";
 import { STRATEGY_ASSETS } from "./assets";
 import { wallModel } from "./presentationWall";
 import { flagOn } from "../lib/flags";
 
 const DIR = "assets/strategy-center";
+/** The material names the app's library defines (materials.ts MaterialName), read from its source. */
+const KNOWN_MATERIALS = (() => {
+  const src = readFileSync("src/realism/materials.ts", "utf8");
+  const union = src.slice(src.indexOf("export type MaterialName ="), src.indexOf(";", src.indexOf("export type MaterialName =")));
+  return [...union.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+})();
 const BUILD = JSON.parse(readFileSync(`${DIR}/build.json`, "utf8")) as { inputs: Record<string, string>; assets: Record<string, { triangles: number; bytes: number; materials: string[] }> };
 
 describe("Strategy Center plan", () => {
@@ -101,14 +108,56 @@ describe("Strategy Center assets (Blender pipeline)", () => {
       expect(json.images ?? [], a).toHaveLength(0);
       expect(BUILD.assets[a].triangles, a).toBeLessThan(a === "shell" ? 16_000 : 6_000);
     }
-    expect(bytes).toBeLessThan(800_000);
+    // 900 KB since the milestone 2 interior (slat walls, LED channels, sconces, limestone screen surround); was 800 KB.
+    expect(bytes).toBeLessThan(900_000);
   });
 
   it("names only materials the app's material library defines", async () => {
     const { buildMaterialLibrary } = await import("./materials");
     expect(typeof buildMaterialLibrary).toBe("function");
-    const known = ["walnut", "walnut_dark", "stone_floor", "leather", "leather_cognac", "chrome", "bronze", "cove", "plaster", "leaf", "leaf_light", "soil", "planter", "bark", "screen_black", "rug", "graphite", "fabric", "felt"];
-    for (const a of STRATEGY_ASSETS) for (const m of BUILD.assets[a].materials) expect(known, `${a}: ${m}`).toContain(m);
+    for (const a of STRATEGY_ASSETS) for (const m of BUILD.assets[a].materials) expect(KNOWN_MATERIALS, `${a}: ${m}`).toContain(m);
+  });
+
+  it("knows every material the shared Blender kit can name", () => {
+    const kit = readFileSync("assets/realism-kit/kit.py", "utf8");
+    const mats = kit.slice(kit.indexOf("MATS = {"), kit.indexOf("}\n", kit.indexOf("MATS = {")));
+    const names = [...mats.matchAll(/"([a-z_]+)": \(/g)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(20);
+    for (const n of names) expect(KNOWN_MATERIALS, n).toContain(n);
+  });
+});
+
+describe("Strategy Center inside matches the outside (architectural overhaul, milestone 2)", () => {
+  it("puts its mullions on the curtain wall's own pane width, as Mission Control does", () => {
+    for (const plan of [P, MISSION_PLAN]) expect(plan.windows.mullionStep).toBe(GLASS_PANE_M);
+    // The Blender build fits whole panes to the room, so each stays within half a metre of the exterior's.
+    for (const len of [P.room.width, P.room.depth]) expect(Math.abs(len / Math.round(len / P.windows.mullionStep) - GLASS_PANE_M)).toBeLessThan(0.5);
+  });
+});
+
+describe("Strategy Center chair anchors (Agent Interaction Engine)", () => {
+  const HX = P.room.width / 2, HZ = P.room.depth / 2;
+  const onTable = ([x, z]: [number, number]) => Math.abs(x) < P.table.length / 2 + 0.05 && Math.abs(z) < P.table.width / 2 + 0.05;
+  const seats = strategySeats();
+  it("gives every chair a seat, approach, stand and exit point inside the room and off the table", () => {
+    for (const s of seats) {
+      const a = chairAnchors(s);
+      expect(a.seat).toEqual(s.at);
+      expect(a.seatHeight).toBeCloseTo(0.53);
+      for (const p of [a.approach, a.stand, a.exit]) {
+        expect(Math.abs(p[0]), `chair ${s.index}`).toBeLessThan(HX - 0.3);
+        expect(Math.abs(p[1]), `chair ${s.index}`).toBeLessThan(HZ - 0.3);
+        expect(onTable(p), `chair ${s.index}`).toBe(false);
+      }
+    }
+  });
+  it("approaches from behind the chair, away from the table, and stands clear of the other chairs", () => {
+    for (const s of seats) {
+      const a = chairAnchors(s), f = [-Math.sin(s.yaw), -Math.cos(s.yaw)];
+      // Behind: the approach point lies against the direction the sitter faces.
+      expect((a.approach[0] - s.at[0]) * f[0] + (a.approach[1] - s.at[1]) * f[1]).toBeLessThan(-0.5);
+      for (const o of seats) if (o !== s) for (const p of [a.approach, a.stand, a.exit]) expect(Math.hypot(p[0] - o.at[0], p[1] - o.at[1]), `chair ${s.index} near ${o.index}`).toBeGreaterThan(0.45);
+    }
   });
 });
 

@@ -8,8 +8,9 @@
  "windows": {
   "sill": 0.0,
   "head": 3.35,
-  "mullionStep": 2.0,
-  "mullion": 0.06
+  "mullionStep": 2.8,
+  "mullion": 0.06,
+  "_mullionStep": "Matches the exterior curtain wall's pane width (GLASS_PANE_M in galleriaPlan.ts), so the mullions inside line up with the ones outside."
  },
  "door": {
   "x": -4.0,
@@ -24,12 +25,35 @@
    "length": 9.6,
    "width": 3.6,
    "rise": 0.25
+  },
+  "led": {
+   "lines": [
+    -4.0,
+    -2.6,
+    2.6,
+    4.0
+   ],
+   "width": 0.035,
+   "downlightStep": 1.4,
+   "downlightR": 0.045
   }
  },
  "wallSlats": {
   "slat": 0.045,
   "slatGap": 0.03,
-  "depth": 0.05
+  "depth": 0.05,
+  "skirting": 0.1,
+  "reveals": [
+   1.2,
+   2.4
+  ],
+  "revealGap": 0.014,
+  "sconces": [
+   -5.2,
+   -1.6,
+   1.6,
+   5.2
+  ]
  },
  "table": {
   "length": 8.4,
@@ -40,6 +64,26 @@
   "trough": {
    "length": 5.6,
    "width": 0.5
+  },
+  "edge": 0.025,
+  "power": {
+   "lid": [
+    0.3,
+    0.12
+   ],
+   "z": 0.45
+  },
+  "tablet": {
+   "size": [
+    0.25,
+    0.17,
+    0.008
+   ],
+   "tilt": 0.22
+  },
+  "legs": {
+   "spread": 0.62,
+   "plate": 0.05
   }
  },
  "seats": {
@@ -61,8 +105,20 @@
   "width": 5.6,
   "height": 3.15,
   "bottom": 0.32,
-  "inset": 0.12
+  "inset": 0.12,
+  "niche": {
+   "depth": 0.16,
+   "margin": 0.45,
+   "reveal": 0.03,
+   "halo": 0.02
+  }
  },
  "uvScale": 32,
- "unit": "F3-play"
+ "unit": "F3-play",
+ "anchors": {
+  "_comment": "Agent Interaction Engine anchors per chair, in metres: approach stands behind the chair, stand is beside it after getting up, exit is the aisle point toward the door.",
+  "approach": 0.75,
+  "stand": 0.6,
+  "seatHeight": 0.53
+ }
 }
