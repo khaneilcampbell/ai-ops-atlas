@@ -139,6 +139,8 @@ secrets. Retry, timeout and error wording can drift per caller.
   secrets and allowlist. No change to n8n itself.
 - Risk: medium; the "Intelligent Command Center" thread is changing executive dispatch now, so
   sequence after it.
+- Done (Dec 1): `server/n8nWebhook.ts` instead of a `server/n8n/` folder, which would sit beside
+  `server/n8n.ts`. The four callers use it with their wording unchanged.
 
 **M4. The first download keeps growing.**
 Main chunk `index-*.js` is 1,468 KB (427 KB gzipped), up from about 1.2 MB on 2026-11-20. Total JS

@@ -77,7 +77,9 @@ number arrive when that PR merges.
    cookie, the site's message). A request that changes something elsewhere keeps its own fetch with an
    idempotency key.
 5. **Server routes** reply through `server/http.ts`, check Access or a hook secret first, and write a
-   test next to the logic in `server/`.
+   test next to the logic in `server/`. Work sent to an n8n webhook with the bridge key goes through
+   `server/n8nWebhook.ts` (`sendToN8n`, or `postN8nWebhook` when the answer's body is needed), each
+   caller with its own fixed path.
 6. **Consequential actions** (money, outside messages, deletes, account changes) need Khaneil's
    approval in code, never only in a prompt. Agents can't approve their own requests or change a policy.
 7. **3D**: reuse shared materials and geometry (`views/map3d/materials.ts`); the shader program budget

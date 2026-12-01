@@ -19,7 +19,7 @@ import type { HandoffEnvelope } from "../src/execution/types";
 import { bearerOk, type D1 } from "./live";
 import { stopRefusal } from "./opsControl";
 import { reply } from "./http";
-import { instanceOf } from "./n8n";
+import { longEnough, sendToN8n } from "./n8nWebhook";
 
 export interface BridgeEnv {
   LIVE?: D1;
@@ -33,7 +33,6 @@ export interface BridgeEnv {
 }
 
 type Fetcher = typeof fetch;
-const TIMEOUT_MS = 15_000;
 const DAY_MS = 86_400_000;
 const READ_LIMIT = 100;
 
@@ -51,7 +50,6 @@ async function ensureSchema(db: D1) {
   ready.add(db);
 }
 
-const longEnough = (s?: string) => (s ?? "").trim().length >= 32;
 export const bridgeConfigured = (env: BridgeEnv) => !!env.LIVE && longEnough(env.N8N_BRIDGE_TOKEN) && longEnough(env.N8N_BRIDGE_CALLBACK_TOKEN);
 
 async function readBody(req: Request, max: number): Promise<{ ok: true; value: unknown } | { ok: false; res: Response }> {
@@ -105,20 +103,7 @@ export async function dispatchStep(req: Request, env: BridgeEnv, fetcher: Fetche
   // only one of them inserts the row.
   const claim = await db.prepare("INSERT OR IGNORE INTO n8n_dispatch (idem, run_id, node_id, attempt_id, created_at, state) VALUES (?, ?, ?, ?, ?, 'sending')").bind(env0.idempotencyKey, env0.runId, env0.nodeId, env0.attemptId!, new Date(now).toISOString()).run();
   if (changesOf(claim) === 0) return reply(200, { state: "unknown", error: "Another request is sending this step right now.", duplicate: true } satisfies DispatchAnswer);
-  let answer: DispatchAnswer;
-  try {
-    const r = await fetcher(`${instanceOf(env)}/webhook/${STEP_RUNNER_PATH}`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${env.N8N_BRIDGE_TOKEN!.trim()}`, "content-type": "application/json", "idempotency-key": env0.idempotencyKey },
-      body: JSON.stringify(env0),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (r.ok) answer = { state: "accepted" };
-    else if (r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429) answer = { state: "refused", error: `n8n refused the step (${r.status}).` };
-    else answer = { state: "unknown", error: `n8n answered ${r.status}; the step may or may not have started.` };
-  } catch (e) {
-    answer = { state: "unknown", error: `No clear answer from n8n: ${e instanceof Error ? e.message : String(e)}` };
-  }
+  const answer: DispatchAnswer = await sendToN8n(env, STEP_RUNNER_PATH, env0, env0.idempotencyKey, { thing: "step", started: "step" }, fetcher);
   await db.prepare("UPDATE n8n_dispatch SET state = ?, detail = ? WHERE idem = ?").bind(answer.state, answer.error ?? null, env0.idempotencyKey).run();
   return reply(200, answer);
 }
