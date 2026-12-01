@@ -1,8 +1,19 @@
 import {GALLERIA_FLOORS,GALLERIA_ID,GALLERIA_KEY,GALLERIA_NAME} from "../views/map3d/galleriaPlan";
+import {COMMAND_CENTER_PROJECT} from "../views/map3d/commandCenterMove";
+import {BOH_FLOORS,BOH_GROUND_FLOOR,BOH_GROUNDS_INFO,BOH_ID,SUPPLIER_HUB_ROOMS,BOH_KEY,BOH_NAME,SUPPLIER_HUB_ID,SUPPLIER_HUB_KEY,SUPPLIER_HUB_NAME} from "../views/map3d/businessHqPlan";
 import { AgentMemoryPanel } from "../views/tasks/MemoryPanels";
 import { RoutinePanel } from "../views/agents/RoutinePanel";
 import { BuildingInside } from "./BuildingInside";
+import { BOH_OFFICE_ID } from "../views/office/businessHqInteriorPlan";
+import { STATION_OFFICE_ID } from "../views/office/stationInteriorPlan";
+import { BUSINESS_STATION_KEY, BUSINESS_STATION_NAME } from "../views/map3d/businessStationPlan";
+import { ISC_ID, ISC_KEY, ISC_NAME, ISC_OFFICE_ID } from "../views/map3d/innovationCenterPlan";
+import { ISC_LEVEL_NAMES } from "../views/office/innovationInteriorPlan";
+import { ISC_WORKFLOW_OBJECTS } from "../views/office/workflowObjectRegistry";
+import { AIENG_ID, AIENG_KEY, AIENG_LEVELS, AIENG_NAME, AIENG_OFFICE_ID } from "../views/map3d/aiEngineeringPlan";
 import { AutomationPlazaPanel } from "./AutomationPlazaPanel";
+import { CommunityCafePanel } from "./CommunityCafePanel";
+import { CAFE_KEY, CAFE_NAME } from "../views/map3d/cafePlan";
 import { usePlazaSnapshot } from "../plaza/usePlaza";
 import { signText } from "../plaza/plazaState";
 import {LOOP_STATIONS} from '../views/map3d/perimeterRailPlan';
@@ -18,10 +29,14 @@ import {GOLD_JET_ID,GOLD_JET_KEY,GOLD_JET_NAME,GOLD_JET_OFFICE_ID,GOLD_JET_PASSE
 import {AGENCY_BUILDING,agencyRoom} from "../views/office/agencyWorkplaces";
 import {AIRPORT_BUILDINGS,airportBuilding} from "../views/map3d/airportBuildings";
 import {landmarkModuleStatus} from "../modules/lookup";
+import {WORKSPACE,hostOf,housedIn} from "../modules/workspace";
+import {moduleType} from "../modules/catalog";
+import type {Catalog} from "../catalog/types";
 import { AgentOutput } from "./AgentOutput";
 import { hasIntelligence, IntelligenceTab } from "../views/agents/IntelligenceTab";
 import { AgentPresence } from "../views/agents/PresenceEditor";
 import { BenjaireFinance } from "./BenjaireFinance";
+import { InvestmentOperations } from "./InvestmentOperations";
 import { buildingFinance } from "../finance/benjaire";
 import { RepositoryNotice } from "./RepositoryNotice";
 import {ClaudeReviewHandoff} from "./ClaudeReviewHandoff";
@@ -32,6 +47,8 @@ import { projectRepositories } from "../catalog/projects";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "./Icon";
 import { CopyValue, ExternalLink, HealthBadge, Indicator, LANG_COLORS, StatusPill } from "./bits";
+import { verifiedState } from "../lib/derive";
+import { buildingRepositories } from "../modules/buildingRepos";
 import { activityFeed, attentionItems, ciSuccess, effectiveLastRun, latestPerWorkflow, observedRun, overallHealth, repoData, repoHealth, type Health } from "../lib/derive";
 import { frameworkColor } from "../views/mapLayout";
 import { formatDate, relative } from "../lib/time";
@@ -51,7 +68,7 @@ import { formatDateTime } from "../lib/timezone";
 
 /** Details for the current selection: an overlay on list views, or docked beside the map. */
 export function DetailPanel({ docked = false }: { docked?: boolean }) {
-  const { selection, select } = useAtlas();
+  const { selection: picked, select } = useAtlas();
 
   useEffect(() => {
     // Escape closes the panel, unless it is meant for a text field (clearing the search box).
@@ -61,8 +78,11 @@ export function DetailPanel({ docked = false }: { docked?: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [select]);
 
-  if (!selection) return null;
-  const body = selection.kind === "agent" ? <AgentDetail key={selection.id} id={selection.id} /> : selection.kind === "service" ? <ServiceDetail key={selection.id} id={selection.id} /> : selection.kind === "project" ? <ProjectDetail key={selection.id} id={selection.id} /> : <RepoDetail key={selection.id} name={selection.id} />;
+  if (!picked) return null;
+  // Nov 29 (Khaneil): the Library building is Atlas Command Center, so a selection of it (search, an old link) opens the Command Center.
+  const selection = picked && picked.kind === "service" && picked.id === GALLERIA_ID ? { kind: "project" as const, id: COMMAND_CENTER_PROJECT } : picked;
+  const detail = selection.kind === "agent" ? <AgentDetail key={selection.id} id={selection.id} /> : selection.kind === "service" ? <ServiceDetail key={selection.id} id={selection.id} /> : selection.kind === "project" ? <ProjectDetail key={selection.id} id={selection.id} /> : <RepoDetail key={selection.id} name={selection.id} />;
+  const body = selection.kind === "project" || selection.kind === "service" ? <>{detail}{selection.id!==SUPPLIER_HUB_ID&&<PartOf building={`${selection.kind}:${selection.id}`}/>}</> : detail;
   if (docked)
     return (
       <aside className="panel docked" aria-label="Inspector">
@@ -147,19 +167,31 @@ function AirportCampusDirectory(){const {select}=useAtlas();return <section><div
 function FinancialDirectory(){const {select}=useAtlas();return <section><div className="section-title">Benjaire buildings</div><ul className="link-list">{FINANCIAL_BUILDINGS.map(b=><li key={b.id}><button className="text-btn" onClick={()=>select({kind:"service",id:`financial:${b.id}`})}>{buildingDisplayName(serviceKey(`financial:${b.id}`),b.name)} →</button><span className="muted small">{buildingFinance(serviceKey(`financial:${b.id}`))?.focus??b.role} · Not connected</span></li>)}</ul><button className="text-btn" onClick={()=>select({kind:"service",id:"financial-park"})}>Financial Park →</button><button className="text-btn" onClick={()=>select({kind:"service",id:"financial-station"})}>Financial District Station →</button></section>}
 /** The plaza's live status in the panel header, the same words as its sign. */
 function PlazaChip(){const s=usePlazaSnapshot();const t=signText(s);return <span className={`chip${t.tone==="attention"?" chip-warn":t.tone==="live"&&s.running.length?" chip-good":""}`}>{t.status}</span>;}
+/**
+ * Business District Rail Station (Khaneil, 2026-11-25): the Financial District stop, upgraded in place into a two-level
+ * station joined to Business Operations Center by an enclosed bridge (businessStationPlan.ts).
+ */
+function BusinessStationAbout(){
+ const {select}=useAtlas();
+ return <section><div className="section-title">The station</div>
+  <p>Two levels under a sweeping ivory canopy. Below, the sheltered platform beside the loop track, reached from Financial Park by the step-free ramp or through the glass entrance hall. Above, the concourse in green-gray glass with bronze framing: ticketing, an information point, waiting seats and planters. Glass lifts run from the street to the concourse and from the concourse to the platform, beside open stairs. Nothing crosses the tracks at grade.</p>
+  <ul><li><strong>Enclosed bridge</strong> · From the concourse to Business Operations Center's west wing at its Floor 2, accessible and weather-protected, over the Center's west service lane.</li><li><strong>Wayfinding</strong> · Lit totems at the entrance and an information point in the concourse.</li></ul>
+  <button className="text-btn" onClick={()=>select(selectionOf(BOH_KEY))}>Open {BOH_NAME} →</button></section>;
+}
 function ServiceDetail({id}:{id:string}) {
  const {select}=useAtlas();
+ if(id===CAFE_KEY.slice("service:".length))return <><Head eyebrow="Public space · Free time for Atlas agents" title={CAFE_NAME} organization="Atlas" building={CAFE_KEY}><span className="chip">Simulated visits</span></Head><div className="panel-body selectable"><CommunityCafePanel/></div></>;
  if(id==="automation-plaza")return <><Head eyebrow="Public space · Live automation status" title="Atlas Automation Plaza" organization="Atlas"><PlazaChip/></Head><div className="panel-body selectable"><AutomationPlazaPanel/></div></>;
- if(id==="atlas-commons")return <><Head eyebrow={`Public space · Beside ${marketplaceName()}`} title="Atlas Commons"><span className="chip">Planned · Static public park</span></Head><div className="panel-body selectable"><ModuleSection/><p>A landscaped neighborhood park between a vacant lot and {marketplaceName()}, with a planted pond, a continuous walking loop, two pedestrian bridges, an open-courtyard glass pavilion and amphitheater seating.</p><dl className="kv"><dt>Access</dt><dd>Existing approach from the vacant lot and Marketplace promenade</dd><dt>Amenities</dt><dd>Pond loop · Two footbridges · Garden pavilion · Amphitheater · Lawn and seating</dd><dt>Activity</dt><dd>Visual public space. No agents, bookings or services activated.</dd></dl><p>Sports courts are deferred to preserve open lawn and clear paths. The pavilion is an exterior landscape feature; no interior is connected.</p></div></>;
+ if(id==="atlas-commons")return <><Head eyebrow={`Public space · Beside ${marketplaceName()}`} title="Atlas Commons"><span className="chip">Planned · Static public park</span></Head><div className="panel-body selectable"><ModuleSection/><HousedBuildings host="service:atlas-commons"/><p>A landscaped neighborhood park between a vacant lot and {marketplaceName()}, with a planted pond, a continuous walking loop, two pedestrian bridges, an open-courtyard glass pavilion and amphitheater seating.</p><dl className="kv"><dt>Access</dt><dd>Existing approach from the vacant lot and Marketplace promenade</dd><dt>Amenities</dt><dd>Pond loop · Two footbridges · Garden pavilion · Amphitheater · Lawn and seating</dd><dt>Activity</dt><dd>Visual public space. No agents, bookings or services activated.</dd></dl><p>Sports courts are deferred to preserve open lawn and clear paths. The pavilion is an exterior landscape feature; no interior is connected.</p></div></>;
  if(id==="financial-park")return <><Head eyebrow="Financial District · Public space" title="Financial Park"><span className="chip">Planned · Static public park</span></Head><div className="panel-body selectable"><ModuleSection/><p>A landscaped center between the original skyline and its airport-side expansion, with a lawn, connected paths, shade trees, seating and a protected reflecting pool.</p><dl className="kv"><dt>Access</dt><dd>Connected to the tower sidewalk, marked crossings and waterfront promenade</dd><dt>Activity</dt><dd>Visual public space · No agents or services activated</dd></dl></div></>;
 
  if(id==="financial-district"||id.startsWith("financial:")){
  const b=FINANCIAL_BUILDINGS.find(b=>b.id===id.slice(10));const brand=b&&financialBrand(b.id);
- return <><Head eyebrow="Financial District · Planned waterfront" title={b?.name??"Financial District"} building={b?serviceKey(`financial:${b.id}`):undefined}><span className="chip">{b?"Benjaire · Planned":"Planned"} · Not connected</span>{b&&<EnterBuildingButton id={`skyline-business:${financialInteriorKey(b.id)}`}/>}</Head><div className="panel-body selectable"><ModuleSection/><p>{b?.purpose??"Benjaire's finance and operations buildings: waterfront high-rises arranged around Financial Park, connected by a local street and waterfront promenade. Each one has a defined place for a part of Benjaire's business finances. None is connected to real accounts yet."}</p><dl className="kv"><dt>Prepared role</dt><dd>{b?`${b.role} · Not active`:"No agents activated"}</dd><dt>Repositories / workflows</dt><dd>None linked</dd>{!b&&<><dt>Financial data</dt><dd>No accounts connected or statements imported</dd></>}<dt>Activity</dt><dd>Visual visitors · Not live agent activity · No model calls</dd></dl>{b&&<BenjaireFinance building={serviceKey(`financial:${b.id}`)}/>}<section><div className="section-title">Privacy and scope</div><p>Planned local CSV or statement imports, or approved read-only aggregated data. No bank logins, card numbers or access tokens are stored. No trading, payments or messaging.</p></section>{brand?.website&&<section><div className="section-title">Brand references</div><ul className="link-list"><li><a href={brand.website} target="_blank" rel="noreferrer">Benjaire website ↗</a></li>{brand.designSource&&<li><a href={brand.designSource} target="_blank" rel="noreferrer">Website repository design source ↗</a></li>}</ul><p>Design references only. This planned workspace has no financial data connection.</p></section>}{!b&&<FinancialDirectory/>}{b&&<p>The furnished lobby and four-floor interior are schematic, not a floor-by-floor model of the high-rise.</p>}</div></>;
+ return <><Head eyebrow="Financial District · Planned waterfront" title={b?.name??"Financial District"} building={b?serviceKey(`financial:${b.id}`):undefined}><span className="chip">{b?"Benjaire · Planned":"Planned"} · Not connected</span>{b&&<EnterBuildingButton id={`skyline-business:${financialInteriorKey(b.id)}`}/>}</Head><div className="panel-body selectable"><ModuleSection/><p>{b?.purpose??"Benjaire's finance and operations buildings: waterfront high-rises arranged around Financial Park, connected by a local street and waterfront promenade. Each one has a defined place for a part of Benjaire's business finances. None is connected to real accounts yet."}</p><dl className="kv"><dt>Prepared role</dt><dd>{b?`${b.role} · Not active`:"No agents activated"}</dd><dt>Repositories / workflows</dt><dd>None linked</dd>{!b&&<><dt>Financial data</dt><dd>No accounts connected or statements imported</dd></>}<dt>Activity</dt><dd>Visual visitors · Not live agent activity · No model calls</dd></dl>{b&&<BenjaireFinance building={serviceKey(`financial:${b.id}`)}/>}{b?.id==='investments'&&<InvestmentOperations/>}<section><div className="section-title">Privacy and scope</div><p>Planned local CSV or statement imports, or approved read-only aggregated data. No bank logins, card numbers or access tokens are stored. No trading, payments or messaging.</p></section>{brand?.website&&<section><div className="section-title">Brand references</div><ul className="link-list"><li><a href={brand.website} target="_blank" rel="noreferrer">Benjaire website ↗</a></li>{brand.designSource&&<li><a href={brand.designSource} target="_blank" rel="noreferrer">Website repository design source ↗</a></li>}</ul><p>Design references only. This planned workspace has no financial data connection.</p></section>}{!b&&<FinancialDirectory/>}{b&&<p>The furnished lobby and four-floor interior are schematic, not a floor-by-floor model of the high-rise.</p>}</div></>;
  }
- if(LOOP_STATIONS.some(s=>s.id===`service:${id}`)){const station=LOOP_STATIONS.find(s=>s.id===`service:${id}`)!;return <><Head eyebrow="Planned perimeter railway" title={station.name} building={station.id}><span className="chip">Planned · Visual simulation · Not connected</span></Head><div className="panel-body selectable"><ModuleSection/><p>One simulated train circles the landmass on a ground-level shore track and stops for 15 seconds at each platform. Doors open only while stopped. A short step-free ramp and public paths connect this stop to {currentBuildingName(station.district)}; walks that cross the track use a marked level crossing.{station.id==='service:stadium-station'&&' A second platform on the harbour side, where the train opens its doors on both sides, runs on as a boardwalk to a stair down to the yacht dock. From the station plaza, the Transit Gateway takes people over the track: a glass entrance lobby with a stair and a lift, an enclosed footbridge above the train, and a covered stair down to the boardwalk. No walk crosses the rails here.'}</p><section><div className="section-title">Connected stops</div><ul className="link-list">{LOOP_STATIONS.filter(s=>s.id!==station.id).map(s=><li key={s.id}><button className="text-btn" onClick={()=>select({kind:"service",id:s.id.slice(8)})}>{buildingDisplayName(s.id,s.name)} →</button></li>)}</ul></section><button className="text-btn" onClick={()=>select({kind:"service",id:"atlas-marketplace"})}>Back to {marketplaceName()}</button><p>Unnamed passengers are visual simulation, not live agent execution. Movement follows Traffic, reduced motion, Battery saver and map visibility controls. No external transit service is connected.</p></div></>;}
+ if(LOOP_STATIONS.some(s=>s.id===`service:${id}`)){const station=LOOP_STATIONS.find(s=>s.id===`service:${id}`)!;return <><Head eyebrow={station.id===BUSINESS_STATION_KEY?"Business District · Perimeter railway":"Planned perimeter railway"} title={station.name} building={station.id}><span className="chip">Planned · Visual simulation · Not connected</span>{station.id===BUSINESS_STATION_KEY&&<EnterBuildingButton id={STATION_OFFICE_ID} label="Enter station"/>}</Head><div className="panel-body selectable"><ModuleSection/>{station.id===BUSINESS_STATION_KEY&&<BusinessStationAbout/>}<p>One simulated train circles the landmass on a ground-level shore track and stops for 15 seconds at each platform. Doors open only while stopped. A short step-free ramp and public paths connect this stop to {currentBuildingName(station.district)}; walks that cross the track use a marked level crossing.{station.id==='service:stadium-station'&&' A second platform on the harbour side, where the train opens its doors on both sides, runs on as a boardwalk to a stair down to the yacht dock. From the station plaza, the Transit Gateway takes people over the track: a glass entrance lobby with a stair and a lift, an enclosed footbridge above the train, and a covered stair down to the boardwalk. No walk crosses the rails here.'}</p><section><div className="section-title">Connected stops</div><ul className="link-list">{LOOP_STATIONS.filter(s=>s.id!==station.id).map(s=><li key={s.id}><button className="text-btn" onClick={()=>select({kind:"service",id:s.id.slice(8)})}>{buildingDisplayName(s.id,s.name)} →</button></li>)}</ul></section><button className="text-btn" onClick={()=>select({kind:"service",id:"atlas-marketplace"})}>Back to {marketplaceName()}</button><p>Unnamed passengers are visual simulation, not live agent execution. Movement follows Traffic, reduced motion, Battery saver and map visibility controls. No external transit service is connected.</p></div></>;}
 
- if(id==="benjaire-marketing")return <><Head eyebrow="Marketing · On the bay below the Financial District" title={AGENCY_NAME} building={AGENCY_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={`skyline-business:${AGENCY_NAME}`}/></Head><div className="panel-body selectable"><ModuleSection/><p>A four-storey cream monolith cut by a diagonal glazed slot, wrapped in a diamond screen that fades from dense to open, with a copper-framed sweep of glass over the entrance and a reflecting-pool plaza on the water.</p><dl className="kv"><dt>Owning agent</dt><dd>Brand & Campaign Director · Planned, not running</dd><dt>Repository / workflows</dt><dd>khaneilcampbell/benjaire.com (site traffic and research briefs) · Benjaire Product Lab, an n8n agent</dd><dt>Campaigns</dt><dd>None. No ads, email or social accounts are connected.</dd><dt>Model usage</dt><dd>None in Atlas. Product Lab runs once a month in n8n on Claude Sonnet</dd></dl><AgencyAgents/><section><div className="section-title">Inside</div><ul><li>Lobby: reception in the round atrium, café and brand shop on the plaza</li><li>Floor 1: content studio, social desk, strategy and client review rooms</li><li>Floor 2: exhibition gallery, brand archive, insights lab, workshop</li><li>Floor 3: presentation hall for about 120 people, foyer and green room</li></ul><p>A curved stair climbs the atrium to every floor. Rooms with a Product Lab agent show it at a desk; every other room shows the role planned for it.</p></section></div></>;
+ if(id==="benjaire-marketing")return <><Head eyebrow="Marketing · On the bay below the Financial District" title={AGENCY_NAME} building={AGENCY_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={`skyline-business:${AGENCY_NAME}`}/></Head><div className="panel-body selectable"><ModuleSection/><HousedBuildings host={AGENCY_KEY}/><p>A four-storey cream monolith cut by a diagonal glazed slot, wrapped in a diamond screen that fades from dense to open, with a copper-framed sweep of glass over the entrance and a reflecting-pool plaza on the water.</p><dl className="kv"><dt>Owning agent</dt><dd>Brand & Campaign Director · Planned, not running</dd><dt>Repository / workflows</dt><dd>khaneilcampbell/benjaire.com (site traffic and research briefs) · Benjaire Product Lab, an n8n agent</dd><dt>Campaigns</dt><dd>None. No ads, email or social accounts are connected.</dd><dt>Model usage</dt><dd>None in Atlas. Product Lab runs once a month in n8n on Claude Sonnet</dd></dl><AgencyAgents/><section><div className="section-title">Inside</div><ul><li>Lobby: reception in the round atrium, café and brand shop on the plaza</li><li>Floor 1: content studio, social desk, strategy and client review rooms</li><li>Floor 2: exhibition gallery, brand archive, insights lab, workshop</li><li>Floor 3: presentation hall for about 120 people, foyer and green room</li></ul><p>A curved stair climbs the atrium to every floor. Rooms with a Product Lab agent show it at a desk; every other room shows the role planned for it.</p></section></div></>;
  if(id.startsWith("airport-building:"))return <AirportBuildingDetail id={id.slice(17)}/>;
   if(id === "atlas-marketplace") return <>
     <Head eyebrow="Products · Benjaire and Atlas" title="Atlas Marketplace" building={MALL_KEY}><span className="chip">Planned · Preview</span><EnterBuildingButton id="atlas-marketplace"/></Head>
@@ -168,12 +200,18 @@ function ServiceDetail({id}:{id:string}) {
       <dl className="kv"><dt>Commerce workers</dt><dd>Design Run · n8n Commerce workflow, desk on floor 1</dd><dt>Orders</dt><dd>Not read by Atlas yet. The catalog and orders stay planned.</dd><dt>Model usage</dt><dd>None in Atlas</dd></dl>
     </div>
   </>;
-  const galleriaModule=id===GALLERIA_ID?liveLandmarkModule(GALLERIA_ID):undefined;
+  if(id === BOH_ID) return <BusinessHqDetail/>;
+  if(id === SUPPLIER_HUB_ID) return <SupplierHubDetail/>;
+  if(id === AIENG_ID) return <AiEngineeringDetail/>;
+  if(id === ISC_ID) return <><Head eyebrow="Agent innovation · Beside AI Engineering Center" title={ISC_NAME} building={ISC_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={ISC_OFFICE_ID}/></Head>
+    <div className="panel-body selectable"><p>A three-level courtyard pavilion on the waterfront parcel the Team Residence Towers left: West, North and East wings and a south front round a landscaped Central Courtyard, in pale stone with sage and forest-green glass, planted terraces and green roofs, and an enclosed skybridge on Level 2 to AI Engineering Center.</p>
+      <section><div className="section-title">Floors</div><ul>{ISC_LEVEL_NAMES.map(n=><li key={n}>{n}</li>)}</ul></section>
+      <dl className="kv"><dt>Selectable workflow objects</dt><dd>{ISC_WORKFLOW_OBJECTS.length}, all unconfigured: no n8n workflow is linked or allow-listed for them yet</dd><dt>Assigned agents</dt><dd>None yet</dd><dt>Repository / workflow</dt><dd>Not documented</dd></dl></div></>;
   if(id === GALLERIA_ID) return <>
-    <Head eyebrow={`Shopping mall · Behind ${marketplaceName()}`} title={GALLERIA_NAME} building={GALLERIA_KEY}><span className="chip">{galleriaModule?`${galleriaModule.name} · ${galleriaModule.availability==="available"?"Available":"Partly available"}`:"Planned · Visual building"}</span><EnterBuildingButton id={GALLERIA_ID}/></Head>
+    <Head eyebrow={`Shopping mall · Behind ${marketplaceName()}`} title={GALLERIA_NAME} building={GALLERIA_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={GALLERIA_ID}/></Head>
     <div className="panel-body selectable"><ModuleSection/><p>A three-storey shopping mall over a basement car park. Two curved wings meet at a V-shaped entrance with a fountain forecourt, and a rounded supermarket fills the far side. The floors step in and out under wavy white fins, with rope lights and planted terraces, round a central atrium with a steel funnel column under a polycarbonate canopy.</p>
       <section><div className="section-title">Floors</div><ul>{GALLERIA_FLOORS.map(f=><li key={f.floor}><strong>{f.label}</strong> · {f.summary}</li>)}</ul></section>
-      <dl className="kv"><dt>Shops</dt><dd>Labelled by what they sell. None are open, selling or connected to payments.</dd><dt>Assigned workers</dt><dd>None</dd><dt>Model usage</dt><dd>None</dd><dt>Repository / workflow</dt><dd>{galleriaModule?`Reads ${galleriaModule.connectors.join(", ")}`:"Not connected"}</dd></dl>
+      <dl className="kv"><dt>Shops</dt><dd>Labelled by what they sell. None are open, selling or connected to payments.</dd><dt>Assigned workers</dt><dd>None</dd><dt>Model usage</dt><dd>None</dd><dt>Repository / workflow</dt><dd>Not connected</dd></dl>
     </div>
   </>;
   if(id === "bmw-dealership") return <>
@@ -222,26 +260,164 @@ function ToolDetail({ id }: { id: string }) {
   </>;
 }
 
+/** A building's name from its map key: a catalog project's name, else its configured display name. */
+function buildingName(key: string, catalog: Catalog) {
+  if (key.startsWith("project:")) return catalog.projects.find(p => p.id === key.slice(8))?.name ?? key.slice(8);
+  const id = key.slice(8), lm = WORKSPACE.landmarks.find(l => l.id === id), fin = FINANCIAL_BUILDINGS.find(b => `financial:${b.id}` === id);
+  const fallback = id === "financial-district" ? "Financial District" : id === "automation-plaza" ? "Atlas Automation Plaza" : id === "skyline-stadium" ? "Team Events Arena" : fin?.name ?? lm?.name ?? id;
+  return buildingDisplayName(key, fallback);
+}
+/** The module a building houses, by name, if any. */
+function buildingModule(key: string, catalog: Catalog) {
+  const type = key.startsWith("project:") ? catalog.projects.find(p => p.id === key.slice(8))?.module : WORKSPACE.landmarks.find(l => l.id === key.slice(8))?.moduleType;
+  return moduleType(type)?.name;
+}
+const selectionOf = (key: string) => ({ kind: key.startsWith("project:") ? "project" as const : "service" as const, id: key.slice(8) });
+
+/**
+ * The modules of the buildings grouped with this core building (workspace.yaml `merged`, Khaneil
+ * 2026-11-24). Those buildings stay on the map but house no module for now, so this one holds them.
+ */
+export function HousedBuildings({ host }: { host: string }) {
+  const { catalog, select } = useAtlas();
+  // The HQ's own annex has its own line in the HQ panel, so it is not listed as a filler building.
+  const grouped = housedIn(host).filter(key => key !== SUPPLIER_HUB_KEY);
+  // Nov 29: Atlas Command Center stands in the Library building (the Galleria), so the Galleria is this building
+  // itself, not a filler: its Knowledge Repository and Output Library show here as the building's own floors.
+  const housed = grouped.filter(key => key !== GALLERIA_KEY);
+  if (!grouped.length) return null;
+  // A grouped building whose module is the one this building already houses adds nothing new.
+  const own = buildingModule(host, catalog);
+  // Several grouped buildings can share one module (three finance towers); show that module once.
+  const seen = new Set<string>();
+  const withModule = grouped.filter(key => { const mod = buildingModule(key, catalog); if (!mod || mod === own || seen.has(mod)) return false; seen.add(mod); return true; });
+  return <>
+    {withModule.map(key => <ModuleSection key={key} of={selectionOf(key)} from={key === GALLERIA_KEY ? "the Library floors" : buildingName(key, catalog)}/>)}
+    {housed.length > 0 && <section><div className="section-title">Filler buildings grouped here</div><ul className="link-list">{housed.map(key => { const mod = buildingModule(key, catalog); return <li key={key}><button className="text-btn" onClick={() => select(selectionOf(key))}>{buildingName(key, catalog)} →</button><span className="muted small">{!mod ? "Filler building · No module" : mod === own ? `Filler building · Its ${mod} module is this building's` : `Filler building · Its ${mod} module is shown here`}</span></li>; })}</ul></section>}
+  </>;
+}
+
+/**
+ * Business Operations HQ in the Financial District's east corner (Khaneil, 2026-11-24). Budget &
+ * Forecasting and Governance & Compliance moved in as floors; their towers are no longer drawn.
+ */
+/** The catalog project the Center operates with (workspace.yaml `project`): the old Business Operations Tower's. */
+const centerProjectId = () => WORKSPACE.landmarks.find(l => l.id === BOH_ID)?.project;
+
+/**
+ * Nov 24 (Khaneil: "move all Business Operations Tower connection, telemetry etc. to Business Operations Center"):
+ * the tower's repositories and their CI health, its agents and automations with their live runs, its tasks and
+ * its links, shown on the Center.
+ */
+function CenterConnections() {
+  const { catalog } = useAtlas();
+  const project = catalog.projects.find(p => p.id === centerProjectId());
+  if (!project) return null;
+  return <section aria-label="Connections and telemetry"><div className="section-title">Connections and telemetry</div>
+    <p className="muted small">Moved here from {project.name}: its repositories, agents, automations, tasks and links.</p>
+    <BuildingTasks buildingId={project.id}/>
+    <LinkedRepositories project={project}/>
+    <ProjectOrganization project={project} agents={catalog.agents.filter(a => a.projectId === project.id)} />
+    {project.links.length > 0 && <div className="link-list">{project.links.map(link => <ExternalLink key={link.url} href={link.url}><Icon name="external" size={14} /> {link.label}</ExternalLink>)}</div>}
+  </section>;
+}
+
+function BusinessHqDetail() {
+  const { select } = useAtlas();
+  const live = liveLandmarkModule(BOH_ID);
+  return <><Head eyebrow="Business operations · Financial District corner" title={BOH_NAME} building={BOH_KEY}><span className="chip">{live?`${live.name} · ${live.availability==="available"?"Available":"Partly available"}`:"Planned · Visual building"}</span><EnterBuildingButton id={BOH_OFFICE_ID}/></Head>
+    <div className="panel-body selectable"><ModuleSection/><BusinessLink/>
+      <p>A green-glass and warm-stone mid-rise with rounded corners: through the glass you see the lit offices inside, and they glow at night. An open, full-height glass atrium framed by two stone pylons rises to a gold spire, with a lit lobby, planted balconies and hanging gold rings inside. The building steps up like a terraced pyramid: two-storey front wings with café terraces either side of the atrium, a three-storey block behind with planted terraces, a seven-storey lower tower tier, a planted step, a five-storey upper tier and a deep white cornice under the set-back top floor, with gold fins along the flanks. A lit double-height lobby sits under a gold canopy on stone columns; the roof has a planted terrace, a gold pergola and a dark green rooftop block; the plaza has a wide reflecting pool with the gold ring sculpture, lavender beds, purple flowering trees, benches and lit bollards. The smaller Vendor &amp; Supplier Hub annex stands beside it, joined by a covered walkway.</p>
+      <section><div className="section-title">Floors</div><ul>{BOH_FLOORS.map(f=><li key={f.floor}><strong>{f.label}</strong> · {f.summary}</li>)}</ul></section>
+      <section><div className="section-title">Investment Operations wing</div><p>The Investment Operations Center's module, agents and data now sit in the HQ's west wing, which stands where its tower was.</p><InvestmentOperations/></section>
+      <section><div className="section-title">Ground floor plan</div><ul>{BOH_GROUND_FLOOR.map(z=><li key={z.zone}><strong>{z.zone}</strong> · {z.where}</li>)}</ul></section>
+      <section><div className="section-title">Grounds</div><ul>{BOH_GROUNDS_INFO.map(g=><li key={g.label}><strong>{g.label}</strong> · {g.summary}</li>)}</ul></section>
+      <section><div className="section-title">Annex</div><button className="text-btn" onClick={()=>select(selectionOf(SUPPLIER_HUB_KEY))}>{SUPPLIER_HUB_NAME} →</button></section>
+      <CenterConnections/>
+      <HousedBuildings host={BOH_KEY}/>
+      <dl className="kv"><dt>Repository / workflow</dt><dd>{live?`Reads ${live.connectors.join(", ")}`:"Not connected"}</dd><dt>Model</dt><dd>Built in Blender (assets/business-operations-hq)</dd></dl>
+    </div></>;
+}
+
+/**
+ * Nov 25 (Khaneil: "move AI Engineering & Research Center all files data repos modules agents to the new building"):
+ * the project it operates with (workspace.yaml `project`), its repository and CI, its agents and links, shown here.
+ */
+function AiEngConnections() {
+  const { catalog, repos, select } = useAtlas();
+  const id = WORKSPACE.landmarks.find(l => `service:${l.id}` === AIENG_KEY)?.project, project = catalog.projects.find(p => p.id === id);
+  // Nov 25 (Khaneil: "repo connection and listing"): every repository the whole building answers for, its own project's
+  // and those of the buildings grouped into it, each with its CI status; the full list.
+  const list = buildingRepositories(AIENG_KEY, catalog), states = list.map(r => verifiedState(repos[r.name]));
+  const failing = states.filter(v => v.kind === "failing").length, passing = states.filter(v => v.kind === "passing").length;
+  return <section aria-label="Repositories and CI"><div className="section-title">Repositories and CI</div>
+    <p className="muted small">{list.length} connected {list.length === 1 ? "repository" : "repositories"} · {failing ? `${failing} failing CI` : passing === list.length && list.length ? "all CI passing" : passing ? `${passing} of ${list.length} passing CI` : "CI not verified yet"}. Includes the repositories of the buildings grouped here.</p>
+    <ul className="link-list" aria-label={`${AIENG_NAME} repositories`}>{list.map((r, i) => <li key={r.name} style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,marginBottom:8}}>
+      <span style={{flex:"1 1 100%",minWidth:0,overflowWrap:"anywhere",whiteSpace:"normal"}}><ExternalLink href={`https://github.com/${r.name}`}><Icon name="repos" size={14}/> {r.name}</ExternalLink></span>
+      <span className="muted small" style={{flex:"1 1 auto"}}>{states[i].label} · {r.project.name}</span>
+      <HealthBadge health={repoData(repos[r.name])?overallHealth(repoHealth(repoData(repos[r.name]),catalog.agents.filter(a=>a.repository===r.name).length)):"unknown"}/>
+      <button className="text-btn" aria-label={`Inspect repository ${r.name}`} onClick={()=>select({kind:"repo",id:r.name})}>Inspect →</button></li>)}</ul>
+    {project && <ProjectOrganization project={project} agents={catalog.agents.filter(a => a.projectId === project.id)} />}
+  </section>;
+}
+
+/** AI Engineering Center (Nov 25): a planned visual building west of the station, with its own interior. */
+function AiEngineeringDetail() {
+  const { select, catalog } = useAtlas();
+  return <><Head eyebrow="AI engineering · Beside Business District Rail Station" title={AIENG_NAME} building={AIENG_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={AIENG_OFFICE_ID}/></Head>
+    <div className="panel-body selectable"><ModuleSection/><HousedBuildings host={AIENG_KEY}/><AiEngConnections/><p>A stepped podium of planted glass terraces with ivory slab edges and bronze fins round a tall central glass tower in an ivory frame. A double-height public atrium with a swirl light sculpture faces the entrance plaza on the district's walk, a rooftop garden with a pergola crowns the tower, and an enclosed skybridge joins it to the rail station's concourse.</p>
+      <section><div className="section-title">Floors</div><ul>{AIENG_LEVELS.map(l=><li key={l.name}><strong>{l.name}</strong> · {l.floors}</li>)}</ul></section>
+      <section><div className="section-title">Connections</div><button className="text-btn" onClick={()=>select(selectionOf(BUSINESS_STATION_KEY))}>Skybridge to {BUSINESS_STATION_NAME} →</button></section>
+      <section><div className="section-title">On this block before</div><p className="muted small">It stands where four Financial District towers stood. Only their map models are gone: their records, modules and agents are unchanged.</p></section>
+      <dl className="kv"><dt>Repository / workflow</dt><dd>{buildingRepositories(AIENG_KEY, catalog).length} connected (Repositories and CI above)</dd></dl></div></>;
+}
+
+/** The HQ's Vendor & Supplier Hub annex: its own click target, grouped with the HQ. */
+function SupplierHubDetail() {
+  const { select } = useAtlas();
+  return <><Head eyebrow={`Annex · Part of ${BOH_NAME}`} title={SUPPLIER_HUB_NAME} building={SUPPLIER_HUB_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={BOH_OFFICE_ID} label="Enter with the HQ"/></Head>
+    <div className="panel-body selectable"><p>A two-storey stone and glass annex with receiving, storage and a work area, with a gold fin screen and a green roof, joined to the HQ podium by a covered walkway. Behind it is the loading yard, with box trucks at its two dock doors, and a service lane runs up its east side. Vendors and suppliers belong to Business Operations HQ, which shows its module and data.</p>
+      <section><div className="section-title">Rooms</div><ul>{SUPPLIER_HUB_ROOMS.map(r=><li key={r}>{r}</li>)}</ul></section>
+      <button className="text-btn" onClick={()=>select(selectionOf(BOH_KEY))}>Open {BOH_NAME} →</button>
+      <dl className="kv"><dt>Assigned workers</dt><dd>None</dd><dt>Repository / workflow</dt><dd>Not connected</dd></dl></div></>;
+}
+
+/** On a grouped building's own panel: which core building now holds its module. */
+function PartOf({ building }: { building: string }) {
+  const { catalog, select } = useAtlas();
+  const host = hostOf(building);
+  if (!host) return null;
+  // Nov 25: the AI Engineering & Research Center's work moved to AI Engineering Center; its old building says so.
+  if (building === "project:github-profile" && host === AIENG_KEY) return <div className="panel-body"><section><div className="section-title">Filler building</div><p className="muted small">The AI Engineering &amp; Research Center moved to {AIENG_NAME} on Nov 25: the Development &amp; Repository Hub module, its repository work and its agents. This building stays on the map with no module.</p><button className="text-btn" onClick={() => select(selectionOf(AIENG_KEY))}>Open {AIENG_NAME} →</button></section></div>;
+  return <div className="panel-body"><section><div className="section-title">Filler building</div><p className="muted small">No module for now. It is grouped with {buildingName(host, catalog)}, which shows this building's module. Its agents and records are unchanged.</p><button className="text-btn" onClick={() => select(selectionOf(host))}>Open {buildingName(host, catalog)} →</button></section></div>;
+}
+
 /** A project owns its building and agents; repositories are linked resources. */
 function ProjectDetail({ id }: { id: string }) {
-  const { catalog } = useAtlas();
+  const { catalog, select } = useAtlas();
   const project = catalog.projects.find(p => p.id === id);
   if (!project) return <Head eyebrow="Project" title="Not found" />;
   const repositories = projectRepositories(project, catalog.agents);
   return <>
     <Head eyebrow="Project building" title={project.name} organization={project.organization}>
       <div className="chips" style={{ marginTop: 10 }}><StatusPill status={project.status} /><span className="chip">{repositories.length} {repositories.length === 1 ? "repository" : "repositories"}</span></div>
-      <EnterBuildingButton id={project.id}/>
+      {/* Nov 29: Atlas Command Center stands in the Library building, so Enter building opens that building's floors. */}
+      <EnterBuildingButton id={project.id === COMMAND_CENTER_PROJECT ? GALLERIA_ID : project.id}/>
     </Head>
+    {project.id === centerProjectId() ? <div className="panel-body selectable">
+      <p style={{ margin: 0, fontSize: 14 }}>{project.summary}</p>
+      <section><div className="section-title">Moved to {BOH_NAME}</div><p className="muted small">This building's connections and telemetry (repositories and CI, agents, automations, tasks and links) and its agents' desks are in {BOH_NAME} now.</p><button className="text-btn" onClick={() => select(selectionOf(BOH_KEY))}>Open {BOH_NAME} →</button></section>
+    </div> :
     <div className="panel-body selectable"><ModuleSection/>
       <p style={{ margin: 0, fontSize: 14 }}>{project.summary}</p>
       <BuildingInside projectId={project.id}/>
       <BuildingTasks buildingId={project.id}/>
       {project.module === "business-operations-hq" && <BusinessLink/>}
+      <HousedBuildings host={`project:${project.id}`}/>
       <LinkedRepositories project={project}/>
       <ProjectOrganization project={project} agents={catalog.agents.filter(a => a.projectId === project.id)} />
       {project.links.length > 0 && <section><div className="section-title">Project links</div><div className="link-list">{project.links.map(link => <ExternalLink key={link.url} href={link.url}><Icon name="external" size={14} /> {link.label}</ExternalLink>)}</div></section>}
-    </div>
+    </div>}
   </>;
 }
 

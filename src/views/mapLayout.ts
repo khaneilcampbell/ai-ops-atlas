@@ -14,6 +14,10 @@ export const GAP = 2.25;
 /** These project sites share Commerce-sized land and one district selection rim. */
 export const OPERATIONS_DISTRICTS = new Set(["intelligence-hub", "ai-ops-atlas", "commerce-pipeline"]);
 const GROUP_GAP = 4.5;
+/** Security Operations Center sits this far south of Business Operations HQ's front, so its plaza road meets the street grid. */
+const SOC_LAKE_STEP = 2.5;
+/** Nov 25: the Security & Infrastructure Center is back on its reserve parcel in the south, freeing the lake parcel by the campus. */
+const SOC_BACK_SOUTH = true;
 /** Grid units per lot in the area for repositories without a manifest. */
 const STRAY_STEP = 3;
 
@@ -520,6 +524,27 @@ export function layoutMap(catalog: Catalog, uncataloged: string[] = [], groupBy:
       const hubZ = (hub.hq.gy + hub.hq.size / 2) + commerceLane.z0 - hubLane.z0;
       resize(hub, x, y, x + commerce.size / 2, hubZ);
       resize(operations, x + GAP, y + commerce.size + GAP, x + GAP + commerce.size / 2, y + commerce.size * 1.5 + GAP);
+      // Security Operations Center stands on the lake west of Business Operations HQ, one street
+      // gap away (Khaneil, 2026-11-24). Its old parcel stays as land, so streets and neighbours keep their place.
+      const soc = districts.find(d => d.project.id === "soc-lab")!, business = districts.find(d => d.project.id === "benjaire-site")!;
+      const reserve = "street-reserve:soc-lab";
+      cleared.push({ ...soc, project: { ...soc.project, id: reserve }, hq: { ...soc.hq }, lots: [], crew: [], kiosks: [] });
+      rects.push({ id: reserve, x: soc.ox, y: soc.oy, w: soc.size, h: soc.size });
+      move(soc, business.ox - GAP - soc.size - soc.ox, business.oy + SOC_LAKE_STEP - soc.oy);
+      // Ground under the new parcel, from Business Operations HQ's front to the canal, so no pond or bare pit is left round it.
+      // It stays inside the city's west edge, so the airport and everything planned off that edge keep their place.
+      const west = Math.max(soc.ox - g2, Math.min(...meadows.map(m => m.ox)));
+      meadows.push({ ox: west, oy: business.oy - g2, w: business.ox - g2 - west, h: soc.oy + soc.size + GAP - business.oy });
+      // Nov 25 (Khaneil, "move these buildings to make space for the design", for the AI Engineering Center campus): the
+      // Security & Infrastructure Center goes back to its own reserve parcel on the island's south side, with its
+      // agents, records and streets. The lake parcel it leaves keeps its ground and streets as a free reserve lot.
+      if (SOC_BACK_SOUTH) {
+        const reserveLot = cleared.find(d => d.project.id === reserve)!, rect = rects.find(r => r.id === reserve)!;
+        const back = { x: reserveLot.ox - soc.ox, y: reserveLot.oy - soc.oy }, lake = { ox: soc.ox, oy: soc.oy, hq: { ...soc.hq } };
+        move(soc, back.x, back.y);
+        reserveLot.ox = lake.ox; reserveLot.oy = lake.oy; reserveLot.hq = lake.hq;
+        Object.assign(rect, { x: lake.ox, y: lake.oy });
+      }
     }
   }
 
@@ -678,6 +703,16 @@ export function fitNeighborhoods(neighborhoods: Neighborhood[], districts: reado
     const back = [...own].sort((a, b) => a.oy - b.oy || a.ox - b.ox)[0];
     n.anchor = { x: back.ox + back.size / 2, y: back.oy };
   }
+}
+
+/**
+ * Where a group's name sits on the map: behind the back-most district whose building is still drawn (Nov 29: a project
+ * whose tower left the map, such as Benjaire's own tower now inside Business Operations Center, no longer pulls the
+ * label onto its empty lot). Falls back to the group's own anchor when none of its towers is drawn.
+ */
+export function groupLabelAnchor(n: Pick<Neighborhood, "key" | "ox" | "oy" | "w" | "anchor">, districts: readonly Pick<District, "group" | "ox" | "oy" | "size" | "project">[], drawn: ReadonlySet<string>) {
+  const own = districts.filter((d) => d.group === n.key && drawn.has(d.project.id)).sort((a, b) => a.oy - b.oy || a.ox - b.ox);
+  return own.length ? { x: own[0].ox + own[0].size / 2, y: own[0].oy } : (n.anchor ?? { x: n.ox + n.w / 2, y: n.oy });
 }
 
 /** Rough width of label text; good enough to keep pills from touching. */

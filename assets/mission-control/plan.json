@@ -1,0 +1,12 @@
+{
+  "_comment": "Atlas Mission Control (Command Center Floor 2, unit F3-market), Realism Engine room. Plan metres on the Galleria plan (galleriaPlan.ts) are turned into room metres the way the interior turns them: x = -(px - cx), z = py - cy, with (cx, cy) the unit's vertex average, so room +x faces the atrium (the plan's west edge) and the axes match the map. desks repeats CC_DESK_ROOMS[0] (commandCenterInteriorPlan.ts); a test keeps them equal, so the agents sit at the same desks in the cutaway and here.",
+  "unit": "F3-market",
+  "poly": [[59, 10], [72, 8], [77.5, 24], [76, 44], [66, 54], [59, 52]],
+  "room": { "height": 3.6, "floorY": 13 },
+  "windows": { "head": 3.35, "mullionStep": 2.8, "mullion": 0.06, "_mullionStep": "Matches the exterior curtain wall's pane width (GLASS_PANE_M in galleriaPlan.ts)." },
+  "desks": { "x0": 62, "x1": 73, "y0": 16, "y1": 46, "step": 5 },
+  "workstation": { "width": 1.6, "depth": 0.8, "top": 0.74, "screen": [0.54, 0.31], "screenY": 1.02, "screenBack": 0.22, "monitors": 3, "screenAngle": 0.32, "task": { "led": 0.012 } },
+  "opsWall": { "z0": -5.5, "z1": 5.5, "screen": [8.4, 2.6], "bottom": 0.55, "segments": 5, "sag": 0.45, "_segments": "The operations wall is five flat panels on an arc that bows toward the walnut wall by `sag` metres at its middle, so the wall wraps the room." },
+  "uvScale": 64,
+  "anchors": { "approach": 0.8, "stand": 0.6, "seatHeight": 0.47 }
+}

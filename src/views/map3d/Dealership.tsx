@@ -9,6 +9,7 @@ import {Instanced,type Inst,type Pick,type useGeometries,type useMaterials} from
 import {TERRACE_H} from './scene';
 import {DEALERSHIP as D,dealershipUpperFloors,DEALERSHIP_KEY,SHOWROOM_FRONT,type DealershipPlan} from './dealershipPlan';
 import {ROAD_W} from './roads';
+import {ATLAS_STYLE as A} from './atlasStyle';
 type Parts={solid:Inst[];round:Inst[];lights:Inst[];ceilings:Inst[];glass:Inst[]};
 /** Display cars use precisely the moving fleet's geometry, rotated toward the entrance. */
 function car(parts:Parts,x:number,y:number,z:number,color:string,suv:boolean){
@@ -33,7 +34,7 @@ export function Dealership({plan:a,g,m,pick,night=false,traffic=false,reduced=fa
  useEffect(()=>()=>glow.dispose(),[glow]);
  // Night mode (Khaneil, 2026-10-31, asked for dealership lights at night): every storey's ceiling glows a
  // clean showroom white through the glass, between the rejected full glow and the dim warm wash.
- const ceiling=useMemo(()=>new THREE.MeshStandardMaterial({color:'#eef0ee',emissive:'#fff3dc',emissiveIntensity:0,roughness:.7}),[]);
+ const ceiling=useMemo(()=>new THREE.MeshStandardMaterial({color:A.ivory,emissive:'#fff3dc',emissiveIntensity:0,roughness:.7}),[]);
  useEffect(()=>{ceiling.emissiveIntensity=night?.75:0;},[ceiling,night]);
  useEffect(()=>()=>ceiling.dispose(),[ceiling]);
  const glass=useMemo(()=>new THREE.MeshPhysicalMaterial(CLEAR_ARCHITECTURAL_GLASS),[]);

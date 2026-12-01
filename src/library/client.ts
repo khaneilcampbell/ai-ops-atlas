@@ -128,7 +128,7 @@ export async function saveOnMac(id: string, version: number, name: string, ask: 
   return (await ask("library_save", { id, version, name }).catch((e) => Promise.reject(appError(e)))) === true;
 }
 
-// --- Drawer open state, shared by the map toolbar and the Knowledge & Research Center. ---
+// --- Drawer open state, shared by the map toolbar and the Atlas Library. ---
 
 let open = false;
 let returnFocus: HTMLElement | null = null;

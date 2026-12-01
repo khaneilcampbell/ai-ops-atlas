@@ -5,9 +5,9 @@
 // browser. File storage state and approval state are separate: a file can be saved while it waits
 // for approval, and an approved output can still be missing its file.
 
-/** The Knowledge & Research Center on the map (catalog/workspace/buildings.yaml): where the Library lives. */
-export const LIBRARY_BUILDING = "service:financial:financial-planning";
-export const LIBRARY_BUILDING_NAME = "Knowledge & Research Center";
+/** The Atlas Library on the map (the Galleria, catalog/workspace/buildings.yaml): where the Output Library lives. */
+export const LIBRARY_BUILDING = "service:atlas-galleria";
+export const LIBRARY_BUILDING_NAME = "Atlas Library";
 
 export const STORAGE_STATES = ["pending", "saved", "failed"] as const;
 export type StorageState = (typeof STORAGE_STATES)[number];

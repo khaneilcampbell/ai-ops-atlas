@@ -60,7 +60,7 @@ describe("agent tiers", () => {
 
   it("makes orchestrators coordinators", () => {
     expect(tiers("coordinator")).toEqual([
-      "agent-operations-lead", "atlas-health-monitor", "atlas-release-manager", "benjaire-inquiry-manager", "benjaire-ops-monitor", "benjaire-product-lab", "benjaire-shop-manager", "commerce-loop", "commerce-operations-manager", "development-hub-lead", "documentation-lead", "site-builder", "soc-detection-lead",
+      "agent-operations-lead", "atlas-health-monitor", "atlas-release-manager", "benjaire-inquiry-manager", "benjaire-ops-monitor", "benjaire-product-lab", "benjaire-shop-manager", "career-studio-lead", "commerce-loop", "commerce-operations-manager", "development-hub-lead", "documentation-lead", "site-builder", "soc-detection-lead",
     ]);
   });
 
@@ -100,6 +100,8 @@ describe("automation categories", () => {
         "brand-strategist",
         "canva-mockups",
         "career-execution",
+        "career-opportunity-studio",
+        "career-studio-lead",
         "commerce-loop",
         "commerce-operations-manager",
         "copy-strategist",
@@ -107,15 +109,17 @@ describe("automation categories", () => {
         "github-opportunity-scout",
         "launch-planner",
         "market-analyst",
+        "market-research",
         "niche-scout",
         "order-delivery",
         "sales-sync",
         "seo-maintainer",
         "shopify-publisher",
+        "trade-desk",
           "visual-director",
       ],
-      monitoring: ["atlas-health-monitor", "benjaire-ops-monitor", "health-report"],
-      intelligence: ["agent-operations-lead", "atlas-agent-factory", "atlas-engineering-review", "atlas-executive", "atlas-production-coordinator", "atlas-release-coordinator", "atlas-step-runner", "atlas-task-writer", "development-hub-lead", "github-profile-manager", "repo-intelligence"],
+      monitoring: ["agent-self-reports", "atlas-health-monitor", "atlas-qa", "atlas-system-health-check", "benjaire-ops-monitor", "health-report", "investment-operations", "trade-journal", "trading-reporting", "trading-risk-limits"],
+      intelligence: ["agent-operations-lead", "atlas-agent-factory", "atlas-engineer", "atlas-engineering-review", "atlas-executive", "atlas-production-coordinator", "atlas-release-coordinator", "atlas-step-runner", "atlas-task-writer", "development-hub-lead", "github-profile-manager", "repo-intelligence"],
       maintenance: ["agent-registry-sync", "db-backup", "docs-builder", "documentation-lead", "github-design-consistency", "site-audit", "site-builder"],
     });
   });

@@ -1,0 +1,11 @@
+// ==== Run Summary (n8n Code node, no engine). Adds the upload results to the run summary that Build
+// Files made, and sends it as the run's record, which the Atlas Command Center reads.
+const built = $('Build Files').all().map((i) => i.json);
+const sent = $('Send to Output Library').all().map((i) => i.json);
+const s = built[0].summary, fails = s.steps.complete.state === 'partial' ? [s.steps.complete.detail] : [];
+sent.forEach((r, i) => { const code = Number(r.statusCode || 0); if (code < 200 || code >= 300) fails.push(built[i].file + ' not saved (HTTP ' + (code || 'no answer') + ')'); });
+s.steps.complete = fails.length ? { state: 'partial', detail: fails.join('; ') } : { state: 'done', detail: 'All deliverables sent to the Output Library' };
+s.finishedAt = new Date().toISOString();
+const k = s.counts, rb = built[0].runBody;
+const body = { source: rb.source, artifacts: [{ ...rb.artifact, summary: ('Run record · ' + k.total + ' findings (' + k.high + ' high), ' + k.proposals + ' fixes proposed, 0 applied.').slice(0, 2000), text: JSON.stringify(s, null, 2) }] };
+return [{ json: { body } }];

@@ -14,8 +14,8 @@ export async function railJourney(page:Page){
   const source=await(await fetch('/src/views/map3d/HillsCommunity.tsx')).text(),url=source.match(/from\s*["']([^"']*react-three_fiber[^"']*)["']/)?.[1];if(!url)throw new Error('Renderer import missing');
   const fiber:typeof import('@react-three/fiber')=await import(url),canvas=document.querySelector('canvas')!,store=fiber._roots.get(canvas)!.store,state=store.getState();
   const train=state.scene.getObjectByName('atlas-passenger-train');if(!train)throw new Error('Passenger train missing');
-  const [data,layout,planner,passengers]=await Promise.all(['/src/catalog/index.ts','/src/views/mapLayout.ts','/src/views/map3d/scene.ts','/src/views/map3d/travelLoops.ts'].map(u=>import(u)));
-  const scene=planner.buildScene(layout.layoutMap(data.catalog,[],'district')),loop=scene.communityRail.loop,riders=passengers.planTravel(scene).travellers;
+  const [data,layout,planner,passengers]=await Promise.all(['/src/catalog/index.ts','/src/views/mapLayout.ts','/src/views/map3d/mapScene.ts','/src/views/map3d/travelLoops.ts'].map(u=>import(u)));
+  const scene=planner.mapScene(layout.layoutMap(data.catalog,[],'district')),loop=scene.communityRail.loop,riders=passengers.planTravel(scene).travellers;
   // Travellers' torsos are drawn by the glowing-shirt mesh (HillsCommunity.tsx), in the same order as planTravel's list.
   const mesh=state.scene.getObjectByName('travel-glow-shirts') as import('three').InstancedMesh;if(!mesh)throw new Error('Traveller mesh missing');
   state.setFrameloop('never');const render=state.gl.render;state.gl.render=()=>{};

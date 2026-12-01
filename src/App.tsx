@@ -11,6 +11,8 @@ import { agentMatches, repoMatches, repoRows, prioritizeExact } from "./lib/sear
 import { relative } from "./lib/time";
 import { syncStatus } from "./lib/syncStatus";
 import { MissionControl } from "./views/MissionControl";
+import { CommandCenterView } from "./views/CommandCenter";
+import { CareerStudioView } from "./views/CareerStudio";
 import { GridView } from "./views/Grid";
 import { ActivityView } from "./views/Activity";
 import { ViewSwitch } from "./components/ViewSwitch";
@@ -21,6 +23,7 @@ import { SettingsView } from "./views/Settings";
 import { IntelligenceView } from "./views/Intelligence";
 import { ProjectsView } from "./views/Projects";
 import { AtlasApiView, AtlasIntelligenceView } from "./views/AtlasIntelligence";
+import { GuideView } from "./views/Guide";
 import { UsageView } from "./views/Usage";
 import { TaskCenterView } from "./views/tasks/TaskCenter";
 import { WorkflowIntelligenceView } from "./views/workflows/WorkflowIntelligence";
@@ -37,6 +40,7 @@ import { usePropertyIncidents, usePropertyNotifications, usePropertyPolling } fr
 import { InstallHint } from "./components/InstallHint";
 import { formatDateTime, useTimeZone } from "./lib/timezone";
 import { ensureWorkspace } from "./views/product/ensureWorkspace";
+import { InteractionRuntime } from "./interaction/store";
 
 // Workspace and administration load only when opened, so the map's first paint doesn't wait on them.
 const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
@@ -46,8 +50,8 @@ const PHONE_BAR: { view: View; label: string; icon: IconName }[] = [
   { view: "map", label: "Map", icon: "map" },
   { view: "agents", label: "Agents", icon: "agents" },
   { view: "overview", label: "Mission", icon: "overview" },
-  // Intel, as in the sidebar; Activity is one of its tabs.
-  { view: "intel", label: "Intel", icon: "spark" },
+  // Intel, as in the sidebar, opening on its first tab (the Overview guide); Activity is one of its tabs.
+  { view: "guide", label: "Intel", icon: "spark" },
 ];
 
 /** The page a section opens on remembers the tab used last this session. */
@@ -91,6 +95,7 @@ export default function App() {
 
   return (
     <div className="shell">
+      <InteractionRuntime />
       <header className="header">
         <div className="brand">
           <div className="brand-mark">
@@ -172,6 +177,8 @@ export default function App() {
         {/* Other pages still clear their own crashes when switching views. */}
         <ErrorBoundary key={view}>
           {view === "overview" && <MissionControl attention={attention} />}
+          {view === "command-center" && <CommandCenterView />}
+          {view === "career-studio" && <CareerStudioView />}
           {view === "tasks" && <TaskCenterView />}
           {view === "workflows" && <WorkflowIntelligenceView />}
           {view === "business" && <BusinessView />}
@@ -182,6 +189,7 @@ export default function App() {
           {view === "automations" && <AgentsView key="automations" kind="automations" />}
           {/* Intel → Repositories: repository intelligence, then the repositories read from GitHub. */}
           {view === "repos" && <><IntelligenceView /><ReposView /></>}
+          {view === "guide" && <GuideView />}
           {view === "intel" && <AtlasIntelligenceView />}
           {view === "intel-api" && <AtlasApiView />}
           {view === "review" && <IntelligenceView only="review" />}

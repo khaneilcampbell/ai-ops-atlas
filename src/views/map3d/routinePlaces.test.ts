@@ -8,6 +8,7 @@ import { planAgentCommutes } from "./agentCommutes";
 import { planNamedAgents } from "./namedAgentPlan";
 import { cabinAngle, cabinAtBottom, CityRoutes, planCityPlaces, riderPoint, routineEnv, WHEEL_TURN_MS } from "./routinePlaces";
 import { buildScene } from "./scene";
+import { businessHqApproach, presentBusinessHq } from "./businessHqPlan";
 
 const scene = buildScene(layoutMap(catalog));
 const jobs = agentJobs(catalog);
@@ -34,6 +35,22 @@ describe("city places for the routine", () => {
     }
     // Most headquarters agents have a desk in the Inside view's office plan.
     expect(seats.size).toBeGreaterThanOrEqual(10);
+  });
+
+  it("puts the daily self-report at Business Operations Center's own door, never in the free-time pool", () => {
+    // Nov 24: the Data Intelligence Center's tower came off the map; its module and the report walk are at the HQ,
+    // which only the drawn scene has.
+    const drawn = presentBusinessHq(scene), p = planCityPlaces(drawn, named.agents, jobs, catalog.projects, catalog.agents);
+    const r = p.report!;
+    expect(r).toMatchObject({ id: "report:business-operations-hq", kind: "district", label: "Reporting at the Business Operations Center", stay: [360, 360] });
+    const spot = p.spots.get(r.spot)!;
+    const door = businessHqApproach(drawn.businessHq!).at(-1)!;
+    expect([spot.path.at(-1)![0], spot.path.at(-1)![2]]).toEqual([door[0], door[2]]);
+    expect(spot.inside).toBe(true);
+    expect(p.leisure.some((o) => o.id === r.id)).toBe(false);
+    // Reachable on foot from a named agent's office.
+    const id = named.agents[0].personaId, rt = new CityRoutes(p);
+    expect(Number.isFinite(rt.travel({ spot: p.agents.get(id)!.office.id }, r.spot))).toBe(true);
   });
 
   it("offers every listed outing that this layout has", () => {

@@ -19,6 +19,8 @@ import { MissionFocus } from "./MissionFocus";
 import { CommandBrief } from "./CommandBrief";
 import { ExecutiveGoals } from "./executive/ExecutiveGoals";
 import { ExecutiveControl } from "./executive/ExecutiveControl";
+import { OrganizationalMissions } from "./missions/OrganizationalMissions";
+import { EngineeringOperations } from "./engineering/EngineeringOperations";
 import { AutonomousOperations } from "./operations/AutonomousOperations";
 import { WebsiteManagement } from "./WebsiteManagement";
 import { ProductionHealth } from "./ProductionHealth";
@@ -66,6 +68,10 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
       <CommandBrief attention={attention.length} />
 
       <ExecutiveControl />
+
+      <OrganizationalMissions />
+
+      <EngineeringOperations />
 
       <ExecutiveGoals />
 

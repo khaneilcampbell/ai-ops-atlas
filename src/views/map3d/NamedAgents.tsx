@@ -11,6 +11,8 @@ import { useAtlas } from "../../state";
 import { focusTasks } from "../../tasks/focus";
 import { useTasks } from "../../tasks/store";
 import type { StoredTask } from "../../tasks/types";
+import { useN8nRuns } from "../../n8n/runs";
+import { SELF_REPORTS, reportTimeOn, reportsLive } from "../../selfReports/selfReports";
 import { useFreeTimeRequests } from "../../routine/freeTime";
 import { activityText, planRoutine, segmentAt, type Routine, type RoutineEnv, type Segment } from "../../routine/routine";
 import type { OpRun } from "../../routine/operations";
@@ -22,6 +24,7 @@ import { selectCityAgent, useCityAgents } from "./cityAgentsStore";
 import { namedAgentAt, type NamedAgent, type NamedAgentPlan } from "./namedAgentPlan";
 import { routineEnv, type CityPlaces, type CityRoutes } from "./routinePlaces";
 import { routinePose } from "./routinePose";
+import { cafeVisits } from "./cafeVisits";
 import { hideGait, newGait, stepGait, type Gait } from "./walkerFigure";
 import { yachtLivePose } from "./yachtRidePlan";
 import { wake } from "../../lib/power";
@@ -207,16 +210,26 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
 
   // Each agent's day, recomputed when its runs change or the clock ticks (useRoutineOps, every 20 s while visible).
   const envs = useMemo(() => new Map<string, RoutineEnv | null>(ids.map((id) => [id, routes ? routineEnv(routes, id) : null])), [ids, routes]);
+  // Daily self-reports at Business Operations HQ (it houses the Data Intelligence Center module): walked only while the report workflow is published in n8n.
+  const n8n = useN8nRuns();
+  const reportPlace = routes?.places.report;
+  const reporting = !!reportPlace && reportsLive(SELF_REPORTS, n8n.value?.state === "ok" ? n8n.value.workflows : null);
   const routines = useMemo(() => {
     const out = new Map<string, Routine>();
     for (const id of ids) {
       const env = envs.get(id), o = ops.ops.get(id);
-      if (env && o) out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null }));
+      const at = reporting && reportPlace ? reportTimeOn(SELF_REPORTS, id, ops.now) : null;
+      const report = at !== null && reportPlace ? { at, option: reportPlace } : null;
+      if (env && o) out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report }));
     }
     return out;
-  }, [ids, envs, ops.ops, ops.now, held, freeTime]);
+  }, [ids, envs, ops.ops, ops.now, held, freeTime, reporting, reportPlace]);
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
+  // Café seats and counter places, shared out across everyone's visits so no two agents take one chair.
+  const cafe = useMemo(() => (places?.cafe ? cafeVisits(routines, places.cafe) : undefined), [routines, places]);
+  const cafeRef = useRef(cafe);
+  cafeRef.current = cafe;
   useEffect(() => publishRoutines(routines), [routines]);
   const openRef = useRef(insideOpen);
   openRef.current = insideOpen;
@@ -295,7 +308,7 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
       const rt = routineOverride.get(id) ?? routinesRef.current.get(id);
       const seg = rt ? segmentAt(rt, wall) : null;
       L.segs[i] = seg;
-      let pose = seg && places && routes ? routinePose(seg, { routes, places, personaId: id, slot: i, open: openRef.current, wall, yacht, scale: cityScale, roofMarker: roofMarked?.(id) ?? false }) : null;
+      let pose = seg && places && routes ? routinePose(seg, { routes, places, personaId: id, slot: i, open: openRef.current, wall, yacht, scale: cityScale, roofMarker: roofMarked?.(id) ?? false, cafe: cafeRef.current }) : null;
       if (!rt) {
         // No routine (no city places for this layout): stand at the workplace as before.
         const s = namedAgentAt(a, L.t, new Date(wall));

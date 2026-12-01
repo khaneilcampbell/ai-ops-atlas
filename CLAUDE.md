@@ -34,6 +34,21 @@ something in Atlas updates the data behind the tabs in the same pull request, so
 - `src/catalog/dashboardData.test.ts` guards this; the Workflow Automation Plant in the app lists
   any n8n workflow switched on but not in the catalog as "Not in Atlas yet".
 
+## Outside and inside change together
+
+Khaneil, 2026-11-24: "if I make a change outside or inside the building it's going to reflect on both
+ends." For any building with its own interior (Enter building), a change to its outside also changes its
+inside in the same pull request, and the other way round: shape (footprint, tiers and setbacks, atrium,
+doors, wings, links, storeys, roof), finishes (glass, stone, fins, mullions), rooms named in the panel,
+and circulation (lifts, stairs, ways through).
+- Keep each shared value in one place and read it from both sides. Business Operations Center: shape in
+  `assets/business-operations-hq/build_business_operations_hq.py`, mirrored in
+  `src/views/office/businessHqInteriorPlan.ts` `SHAPE`; finishes in `src/views/map3d/bohFinish.ts`.
+- A test ties the two sides and must fail when they drift (`bohConsistency.test.ts`,
+  `businessHqInteriorPlan.test.ts`, `businessHq.test.ts`). A new outside feature gets its inside
+  counterpart and a line in those tests. Never loosen them to get green.
+- Check both in the running app (the map, then Enter building) before saying it's done.
+
 ## High risk, say so in the PR
 Signing and release (`.github/`, `scripts/*signing*`, `src-tauri/tauri.conf.json`), secrets
 (`src-tauri/src/secrets.rs`, `handoff.rs`), the updater (`src/components/UpdateButton.tsx`), and write
@@ -43,3 +58,17 @@ copies would stop updating.
 ## Rollback
 Revert the pull request. Update versions only go up, so the revert ships as a newer build and every
 Mac moves back. Never edit or delete `latest.json` on the `main-build` release by hand.
+
+## Working efficiently
+- Pick a depth with the `atlas-feature` skill: FAST (one module, `npm run check:fast`), STANDARD
+  (features, agents, data; `npm run check:changed`), DEEP (shared contracts, security, CI, signing,
+  incidents; `npm run check:full` and a rollback plan). Start FAST; escalate when shared code,
+  security, production behaviour or a contract is touched.
+- Look before reading: `git status` and `git diff`, then Grep for the symbol, then read line ranges.
+  Don't re-read unchanged files. Use an Explore subagent for wide searches and keep its summary.
+- Path rules in `.claude/rules/` load only for the files you touch (3D, agents, n8n, database,
+  security, testing, UI). `.ignore` keeps vendored glib, lockfiles and images out of searches.
+- CI: `npm run ci:diagnose` shows only the failing lines; the `atlas-ci` skill is the fix loop.
+  What runs for which change: `docs/development/ci.md`. Never re-run a red check without a cause.
+- Keep replies short: what changed, checks run, link. Don't paste whole files. Start a fresh session
+  for an unrelated task. Never put secrets in memory or notes.

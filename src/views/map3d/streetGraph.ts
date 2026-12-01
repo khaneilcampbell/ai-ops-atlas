@@ -1,4 +1,5 @@
 import { crossing, ringPath, towerRing, type Pt, type Pt3, type Ring } from "./roads";
+import { isCommerceTower } from "./commerceTowerPlan";
 import type { Scene3D } from "./scene";
 
 /**
@@ -26,6 +27,8 @@ export const plazaSites = (s: Pick<Scene3D, "towers" | "clearedLots">) => [...s.
 export function plazaRings(scene: Pick<Scene3D, "towers" | "clearedLots" | "paving">): Map<string, Ring> {
   return new Map(
     plazaSites(scene).flatMap((t) => {
+      // A plain forecourt (the studio on the pond) is reached by its own drive, with no lane round it.
+      if ("plainPlaza" in t && t.plainPlaza) return [];
       const plaza = scene.paving
         .filter((p) => p.w > t.size && Math.abs(p.x + p.w / 2 - t.x) < 1e-6 && Math.abs(p.z + p.d / 2 - t.z) < 1e-6 && Math.abs(p.w - p.d) < 1e-6)
         .sort((a, b) => a.w - b.w)[0];
@@ -49,7 +52,7 @@ export function plazaLanes(scene: Pick<Scene3D, "towers" | "clearedLots" | "pavi
       ...(scene.transportConnections ?? []).flatMap((c) => [c.road[0], c.road[c.road.length - 1]]).filter((p) => onRing(g, p))])
       if (!entries.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-6)) entries.push(p);
     for (let a = 0; a < entries.length; a++) for (let b = a + 1; b < entries.length; b++) {
-      const path = [entries[a], ...ringPath(g, entries[a], entries[b])];
+      const path = [entries[a], ...ringPath(g, entries[a], entries[b], isCommerceTower(id))];
       for (let i = 1; i < path.length; i++) {
         const key = [path[i - 1].join(":"), path[i].join(":")].sort().join("|");
         if (!seen.has(key) && Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]) > 1e-6) { seen.add(key); out.push([path[i - 1], path[i]]); }
@@ -67,7 +70,7 @@ export function streetLines(scene: Scene3D, opts: { drive?: boolean } = {}): Pt3
     lines.push(flat(scene.financial.street), flat(scene.financial.road));
     if (scene.financial.circa) lines.push(flat(scene.financial.circa.street));
   }
-  for (const c of scene.transportConnections) lines.push(flat(c.road));
+  for (const c of scene.transportConnections) if (!(opts.drive && c.private)) lines.push(flat(c.road));
   for (const b of scene.carBridges) {
     // The centre of the drive, ramps included: the deck is not in the end roads.
     const lane = crossing(b, 0);

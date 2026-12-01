@@ -1,8 +1,12 @@
+import { InstancePool } from "./instancePool";
 import {StationFerrisWheel} from "./StationFerrisWheel";
 import {StationPlaza} from "./StationPlaza";
 import Commons from './Commons';
 import AutomationPlaza,{type PlazaView} from './AutomationPlaza';
 import {PLAZA,PLAZA_KEY,PLAZA_NAME} from './plazaPlan';
+import CommunityCafe from './CommunityCafe';
+import {CAFE,CAFE_KEY,CAFE_NAME} from './cafePlan';
+import {publishCafePlan} from './cafeVisits';
 import type {PlazaEffects} from '../../plaza/usePlaza';
 import {COMMONS_KEY,COMMONS_NAME} from './commonsPlan';
 import {marinaFootprint,marinaSite} from './marinaPlan';
@@ -23,11 +27,17 @@ import {StreetLights} from './StreetLights';
 import {CommunityRail} from './HillsCommunity';
 import {ATLAS_STATION_KEY,COMMUNITY} from './hillsCommunityPlan';
 import {FinancialDistrict} from "./FinancialDistrict";
-import {FINANCIAL,FINANCIAL_KEY,FINANCIAL_PARK_KEY,financialKey} from "./financialPlan";
+import {FINANCIAL,FINANCIAL_PARK_KEY,financialKey} from "./financialPlan";
 import {financialJunctions} from './junctions';
 import {AIRPORT_BUILDINGS,airportBuildingKey} from "./airportBuildings";
 import {Dealership} from "./Dealership";
 import {DEALERSHIP_KEY} from "./dealershipPlan";
+import {BOH_KEY,BOH_NAME,CLEARED_FOR_BOH,SUPPLIER_HUB_KEY,SUPPLIER_HUB_NAME,businessHqFootprints} from "./businessHqPlan";
+import {BohWaterfront,BusinessHq} from "./BusinessHq";
+import {AIENG_KEY,AIENG_NAME,CAMPUS_BUILDINGS,CLEARED_FOR_AIENG,aiEngFootprint} from "./aiEngineeringPlan";
+import {AiEngineeringCenter} from "./AiEngineeringCenter";
+import {BUSINESS_STATION_KEY,businessStationBox} from "./businessStationPlan";
+import {hostOf} from "../../modules/workspace";
 import {VenueBridge} from "./VenueBridge";
 import {Freight} from "./FreightModel";
 import {Stadium,STADIUM_KEY} from "./Stadium";
@@ -59,19 +69,20 @@ import { fogRange } from "./fogRange";
 import { depthRange, shadowBox } from "./viewFit";
 import { MapRenderer, Sky, Traffic, Vehicles, type LightMode } from "./living";
 import { statusLabel } from "../../components/bits";
-import { OPERATIONS_DISTRICTS, placeLabels, type Layout } from "../mapLayout";
+import { OPERATIONS_DISTRICTS, groupLabelAnchor, placeLabels, type Layout } from "../mapLayout";
 import { measure, SANS, wrap } from "../mapText";
 import type { ConnectionStatus } from "../../lib/connections";
 import type { ConnectionType } from "../../catalog/types";
 import { focus as focusLevel, focusCount, focusRects, FOCUS_MAX, time } from "./materials";
 import { Network, type NetLink } from "./network";
 import { AtlasHq } from "./AtlasHq";
+import { COMMAND_CENTER_KEY, drawnElsewhere } from "./commandCenterMove";
 import { RibbonTower } from "./RibbonTower";
 import { isRibbonTower } from "./ribbonTowerPlan";
 import { CommerceTower } from "./CommerceTower";
 import { CommerceAnnexes } from "./CommerceAnnexes";
 import { ANNEX, isCommerceAnnex } from "./commerceAnnexPlan";
-import { isCommerceTower } from "./commerceTowerPlan";
+import { COMMERCE_FLOOR, isCommerceTower } from "./commerceTowerPlan";
 import { GithubTower } from "./GithubTower";
 import { isGithubTower } from "./githubTowerPlan";
 import { districtRect, wholeBuilding, type Footprint } from "./buildingExtent";
@@ -82,7 +93,7 @@ import { isPortfolioSite } from "./portfolioSitePlan";
 import { SocLab } from "./SocLab";
 import { isSocLab } from "./socLabPlan";
 import { FLOOR_BASE, Bridges, Houses, Kiosks, Landscape, Terrain, Towers, towerTop, useGeometries, useMaterials, type Pick, type PickHandlerSet } from "./models";
-import { buildScene, TERRACE_H, WATER_Y, type Scene3D, type Tower } from "./scene";
+import { TERRACE_H, WATER_Y, type Scene3D, type Tower } from "./scene";
 import type { AgentJob } from "../../catalog/agentJobs";
 import { planAgentCommutes } from "./agentCommutes";
 import { planNamedAgents, type NamedAgentPlan } from "./namedAgentPlan";
@@ -94,6 +105,11 @@ import { occupancyMarker, useTick, type MarkerFace } from "./OccupancyMarker";
 import { routineOverride, useRoutines } from "../../routine/useRoutineOps";
 import { buildingDisplayName } from "../../modules/names";
 import { catalog as fullCatalog } from "../../catalog";
+import { mapScene } from "./mapScene";
+import { ISC_KEY, ISC_NAME, iscFootprint } from "./innovationCenterPlan";
+import { InnovationCenter } from "./InnovationCenter";
+import { CenterCutaways } from "./CenterCutaways";
+import { OPEN_CENTERS } from "./inside";
 import { ENTER_MS, LEAVE_MS, useOffice } from "../office/store";
 import { useBuildingActivity, type Illumination } from "../office/activity";
 import { ActivityGlow, WholeBuildingGlow } from "./activity";
@@ -223,19 +239,26 @@ export function anchorsOf(scene: Scene3D, layout: Layout) {
     m.set(gh.key, { ...a, whole: wholeBuilding(a, [...scene.githubAnnex.tiers, scene.githubAnnex.skybridge]) });
   }
   if(scene.airport)for(const b of AIRPORT_BUILDINGS)m.set(airportBuildingKey(b.id),{x:airportPoint(scene.airport,b.x,b.z)[0],z:scene.airport.z+b.z,y0:TERRACE_H,y1:TERRACE_H+b.h,w:b.w,d:b.d});
-  if(scene.financial){const f=scene.financial;m.set(FINANCIAL_KEY,{x:f.x+f.w/2,z:f.z+f.d/2,y0:TERRACE_H,y1:TERRACE_H+Math.max(...f.buildings.map(b=>b.height))+1.2,w:f.w,d:f.d});for(const b of f.buildings)m.set(financialKey(b.id),{x:f.x+b.x,z:f.z+b.z,y0:TERRACE_H,y1:TERRACE_H+b.height+1.2,w:financialDimensions(b.id).w,d:financialDimensions(b.id).d});m.set(FINANCIAL_PARK_KEY,{x:f.x+f.park.x+f.park.w/2,z:f.z+f.park.z+f.park.d/2,y0:TERRACE_H,y1:TERRACE_H+1.5,w:f.park.w,d:f.park.d});}
-  if(scene.communityRail?.loop)for(const stop of scene.communityRail.loop.stops){const [x,z]=stop.point;m.set(stop.id,{x,z,y0:TERRACE_H,y1:TERRACE_H+COMMUNITY.platformRise+1.5,w:8,d:8});}
+  // The Financial District is no longer one selectable building (Khaneil, 2026-11-24): its towers now belong to different core
+  // buildings, so only each tower and Financial Park can be selected.
+  if(scene.financial){const f=scene.financial;for(const b of f.buildings)m.set(financialKey(b.id),{x:f.x+b.x,z:f.z+b.z,y0:TERRACE_H,y1:TERRACE_H+b.height+1.2,w:financialDimensions(b.id).w,d:financialDimensions(b.id).d});m.set(FINANCIAL_PARK_KEY,{x:f.x+f.park.x+f.park.w/2,z:f.z+f.park.z+f.park.d/2,y0:TERRACE_H,y1:TERRACE_H+1.5,w:f.park.w,d:f.park.d});}
+  if(scene.communityRail?.loop)for(const stop of scene.communityRail.loop.stops){const [x,z]=stop.point;if(stop.id===BUSINESS_STATION_KEY){const b=businessStationBox(stop);m.set(stop.id,{x:b.x,z:b.z,y0:TERRACE_H,y1:TERRACE_H+b.top,w:b.w,d:b.d});continue;}m.set(stop.id,{x,z,y0:TERRACE_H,y1:TERRACE_H+COMMUNITY.platformRise+1.5,w:8,d:8});}
   else if(scene.communityRail){for(const [key,[x,z]]of [[ATLAS_STATION_KEY,scene.communityRail.hills],["service:financial-station",scene.communityRail.financial]] as const)m.set(key,{x,z,y0:TERRACE_H,y1:TERRACE_H+COMMUNITY.platformRise+1.5,w:8,d:8});}
   if(scene.airport)m.set(AIRPORT_KEY,{x:airportPoint(scene.airport,AIRPORT_LAYOUT.terminalX,AIRPORT_LAYOUT.terminalZ)[0],z:scene.airport.z+AIRPORT_LAYOUT.terminalZ,y0:TERRACE_H,y1:TERRACE_H+3.4,w:3.8,d:10.5});
   // The gold jet moves round the loop; selecting it frames its gate, where it boards (goldJetPlan).
   if(scene.airport)m.set(GOLD_JET_KEY,{x:airportPoint(scene.airport,GOLD_JET_GATE.x+.3,GOLD_JET_GATE.z)[0],z:scene.airport.z+GOLD_JET_GATE.z,y0:TERRACE_H,y1:TERRACE_H+1.2,w:3.6,d:3.8});
   if(scene.agency)m.set(AGENCY_KEY,{x:scene.agency.cx,z:scene.agency.cz,y0:TERRACE_H,y1:TERRACE_H+AGENCY.eastHigh,w:scene.agency.w,d:scene.agency.d});
   if(scene.mall)m.set(MALL_KEY,{x:scene.mall.cx,z:scene.mall.cz,y0:TERRACE_H,y1:TERRACE_H+MALL.levels*MALL.floor+.4,w:scene.mall.rx*2,d:scene.mall.rz*2});
+  if(scene.cafe){const c=scene.cafe;m.set(CAFE_KEY,{x:c.lot.x+c.lot.w/2,z:c.lot.z+c.lot.d/2,y0:TERRACE_H,y1:CAFE.floor+CAFE.ceiling+CAFE.slab+CAFE.fascia+CAFE.roofRise,w:c.lot.w,d:c.lot.d});}
   if(scene.plaza)m.set(PLAZA_KEY,{x:scene.plaza.cx,z:scene.plaza.cz,y0:TERRACE_H,y1:TERRACE_H+PLAZA.rise+PLAZA.enclosureHeight+PLAZA.crownRise,w:PLAZA.stepsOuter*2,d:PLAZA.stepsOuter*2});
   if(scene.commons){const r=scene.commons.rect;m.set(COMMONS_KEY,{x:r.x+r.w/2,z:r.z+r.d/2,y0:TERRACE_H,y1:TERRACE_H+1.3,w:r.w,d:r.d});}
   if(scene.galleria){const f=scene.galleria.footprint;m.set(GALLERIA_KEY,{x:f.x+f.w/2,z:f.z+f.d/2,y0:TERRACE_H,y1:TERRACE_H+scene.galleria.column.top+.2,w:f.w,d:f.d});}
   {const b=yachtBounds(yachtBerth(marinaSite(scene,TERRACE_H)));m.set(YACHT_KEY,b);}
   if(scene.stadium)m.set(STADIUM_KEY,{x:scene.stadium.x+scene.stadium.w/2,z:scene.stadium.z+scene.stadium.d/2,y0:TERRACE_H,y1:TERRACE_H+stadiumCrown(),w:scene.stadium.w,d:scene.stadium.d});
+  if(scene.businessHq){const f=businessHqFootprints(scene.businessHq),w=f.whole;m.set(BOH_KEY,{x:w.x,z:w.z,y0:TERRACE_H,y1:TERRACE_H+w.y1,w:w.w,d:w.d});m.set(SUPPLIER_HUB_KEY,{x:f.annex.x,z:f.annex.z,y0:TERRACE_H,y1:TERRACE_H+f.annex.y1,w:f.annex.w,d:f.annex.d});}
+  if(scene.aiEngineering){for(const b of CAMPUS_BUILDINGS){const f=aiEngFootprint(scene.aiEngineering,b.id);m.set(b.key,{x:f.x,z:f.z,y0:TERRACE_H,y1:TERRACE_H+f.y1,w:f.w,d:f.d});}for(const k of CLEARED_FOR_AIENG)m.set(k,m.get(AIENG_KEY)!);}
+  // Nov 29: Atlas Agent Innovation & Simulation Center's hover and pick box: the pavilion with its plaza.
+  if(scene.innovationCenter){const f=iscFootprint(scene.innovationCenter);m.set(ISC_KEY,{x:f.x,z:f.z,y0:TERRACE_H,y1:TERRACE_H+f.y1,w:f.w,d:f.d});}
   if(scene.dealership){const d=scene.dealership,r=d.showroom;m.set(DEALERSHIP_KEY,{x:d.x+r.cx,z:d.z+r.cz,y0:TERRACE_H,y1:TERRACE_H+r.height+.15,w:r.w+.25,d:r.d+.25});}
   // AI agents work inside their headquarters, so they share its anchor.
   for (const d of layout.districts) {
@@ -245,6 +268,9 @@ export function anchorsOf(scene: Scene3D, layout: Layout) {
   for (const h of scene.houses) m.set(h.key, { x: h.x, z: h.z, y0: TERRACE_H, y1: TERRACE_H + h.h + h.roofH + 0.03, w: h.w + 0.14, d: h.d + 0.16, project: h.projectId });
   for (const k of scene.kiosks) m.set(k.key, { x: k.x, z: k.z, y0: TERRACE_H, y1: TERRACE_H + (k.height ?? TOOL_OFFICE_TOP - 0.4) + 0.4, w: k.size, d: k.size * 0.8, project: k.projectId });
   for (const s of scene.strays) m.set(s.key, { x: s.x, z: s.z, y0: 0, y1: Math.max(2, Math.round(s.height / 0.3)) * 0.3 + 0.06, w: s.size, d: s.size });
+  // The corner objects Business Operations HQ replaced have no model of their own: links, search and the
+  // camera use the building that houses them (workspace.yaml `merged`).
+  if(scene.businessHq)for(const k of CLEARED_FOR_BOH)if(!m.has(k)){const h=m.get(hostOf(k)??BOH_KEY)??m.get(BOH_KEY);if(h)m.set(k,h);}
   return m;
 }
 
@@ -253,7 +279,10 @@ const FOLLOW_DIST = 9;
 
 const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   const { layout, jobs, selKey, selectedDistrict, focus, showAgentLabels, onSelect, tipFor, healthFor, links, linkSel, linkFocus, showLocal } = props;
-  const scene = useMemo(() => buildScene(layout), [layout]);
+  // The drawn scene: Business Operations Center added, and the ground under Business District Rail Station's bridge cleared.
+  const scene = useMemo(() => mapScene(layout), [layout]);
+  // The café's panel (outside the canvas) reads its seats and rooms from the plan drawn here.
+  useEffect(() => publishCafePlan(scene.cafe ?? null), [scene]);
   const agentCommutes = useMemo(() => (jobs ? planAgentCommutes(scene, jobs) : undefined), [scene, jobs]);
   // The named team, one character per identity at its real workplace (namedAgentPlan.ts).
   const namedAgents = useMemo(() => (jobs ? planNamedAgents(scene, fullCatalog.agents, jobs, agentCommutes) : undefined), [scene, jobs, agentCommutes]);
@@ -343,7 +372,11 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
     locate: (x, y, z) => api.current?.locate(x, y, z),
   }));
 
-  const select = (key: string) => {
+  const select = (raw: string) => {
+    // The corner objects the HQ replaced (an old link, a search hit) land on the building that now houses them.
+    // Nov 25: the four towers AI Engineering Center replaced land on it.
+    // Nov 29: the Library building is Atlas Command Center; clicking it opens the Command Center.
+    const key = raw === GALLERIA_KEY ? COMMAND_CENTER_KEY : scene.aiEngineering && CLEARED_FOR_AIENG.includes(raw) ? AIENG_KEY : CLEARED_FOR_BOH.includes(raw) ? (hostOf(raw) ?? BOH_KEY) : raw;
     const a = anchors.get(key);
     onSelect(selOf(key), a?.project);
   };
@@ -484,9 +517,10 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
     // grouping (see groupLabels). Districts are a fixed set and outrank project names; tag and status
     // groups give way to the project plaques.
     const hoods = new Map(layout.neighborhoods.map((n) => [n.key, n]));
+    const drawnTowers = new Set(scene.towers.map((t) => t.projectId));
     for (const g of groupLabels(props.displayNeighborhoods ?? layout.neighborhoods)) {
       const n = hoods.get(g.key)!;
-      const at = n.anchor ?? { x: n.ox + n.w / 2, y: n.oy };
+      const at = groupLabelAnchor(n, layout.districts, drawnTowers);
       out.push({ id: `nb:${g.key}`, key: g.key, pos: new THREE.Vector3(at.x, 0.2, at.y - 1.2), w: measure(g.text, 11.5, SANS, 500) + 34, h: 20, priority: g.district ? 1.5 : 4, className: "m3-pill hood district", node: g.text, title: g.title });
     }
     // Every other building and place uses the same nameplate (see plaques.tsx): one size, one
@@ -497,18 +531,23 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
       out.push(buildingPlaque({ ...p, ...(live ? { mark: live, title: `${p.name} · ${live.label}` } : {}), selKey, hover, onSelect: select }));
     };
     if(scene.financial){
-      const f=scene.financial,top=TERRACE_H+Math.max(...f.buildings.map(b=>b.height))+1.2;
-      plaque({id:FINANCIAL_KEY,select:FINANCIAL_KEY,name:"Financial District",x:f.x+f.w/2,roof:top,z:f.z+f.d/2,priority:2,mark:PLANNED,title:"Financial District · Planned waterfront"});
+      const f=scene.financial;
       for(const b of f.buildings)if(mapLabelVisible("building",near,selKey===financialKey(b.id),hover===financialKey(b.id)))plaque({id:financialKey(b.id),select:financialKey(b.id),name:b.name,x:f.x+b.x,roof:TERRACE_H+b.height+1.2,z:f.z+b.z,priority:3,mark:PLANNED,title:`${b.name} · Planned workspace`});
-      if(near==="near"||selKey===FINANCIAL_KEY||selKey===FINANCIAL_PARK_KEY)plaque({id:FINANCIAL_PARK_KEY,select:FINANCIAL_PARK_KEY,name:"Financial Park",x:f.x+f.park.x+f.park.w/2,roof:TERRACE_H+1.2,z:f.z+f.park.z+f.park.d/2,priority:7,mark:PLANNED,title:"Financial Park · Planned public space"});
+      if(near==="near"||selKey===FINANCIAL_PARK_KEY)plaque({id:FINANCIAL_PARK_KEY,select:FINANCIAL_PARK_KEY,name:"Financial Park",x:f.x+f.park.x+f.park.w/2,roof:TERRACE_H+1.2,z:f.z+f.park.z+f.park.d/2,priority:7,mark:PLANNED,title:"Financial Park · Planned public space"});
     }
     if(scene.communityRail?.loop)for(const stop of scene.communityRail.loop.stops)if(near==="near"||selKey===stop.id||stop.id===ATLAS_STATION_KEY){const [x,z]=stop.point;plaque({id:stop.id,select:stop.id,name:stop.name,x,roof:TERRACE_H+COMMUNITY.platformRise+1.2,z,priority:8,mark:PLANNED,title:`${stop.name} · ${currentBuildingName(stop.district)} · Visual simulation`});}
+    if(scene.businessHq){const f=businessHqFootprints(scene.businessHq);plaque({id:BOH_KEY,select:BOH_KEY,name:BOH_NAME,x:scene.businessHq.x,roof:TERRACE_H+f.hq.y1+.1,z:scene.businessHq.z,priority:1.2,mark:PLANNED,title:`${BOH_NAME} · Planned`});
+      if(mapLabelVisible("building",near,selKey===SUPPLIER_HUB_KEY,hover===SUPPLIER_HUB_KEY))plaque({id:SUPPLIER_HUB_KEY,select:SUPPLIER_HUB_KEY,name:SUPPLIER_HUB_NAME,x:f.annex.x,roof:TERRACE_H+f.annex.y1+.1,z:f.annex.z,priority:3,mark:PLANNED,title:`${SUPPLIER_HUB_NAME} · Part of ${BOH_NAME}`});}
+    if(scene.aiEngineering)for(const b of CAMPUS_BUILDINGS){const f=aiEngFootprint(scene.aiEngineering,b.id),anchor=b.id==='anchor';if(anchor||mapLabelVisible("building",near,selKey===b.key,hover===b.key))plaque({id:b.key,select:b.key,name:b.name,x:f.x,roof:TERRACE_H+f.y1+(anchor?.5:.3),z:f.z,priority:anchor?1.2:3,mark:PLANNED,title:anchor?`${b.name} · Planned`:`${b.name} · Part of ${AIENG_NAME}`});}
+    {const isc=scene.innovationCenter;if(isc){const f=iscFootprint(isc);plaque({id:ISC_KEY,select:ISC_KEY,name:ISC_NAME,x:f.x,roof:TERRACE_H+f.y1+.4,z:isc.z,priority:2,mark:PLANNED,title:`${ISC_NAME} · Planned`});}}
     if(scene.dealership)plaque({id:DEALERSHIP_KEY,select:DEALERSHIP_KEY,name:"Vantor Motors",x:scene.dealership.x+scene.dealership.showroom.cx,roof:TERRACE_H+scene.dealership.showroom.height+.2,z:scene.dealership.z+scene.dealership.showroom.cz,priority:2,mark:PLANNED,title:"Vantor Motors · Planned visual district"});
     if(scene.agency)plaque({id:AGENCY_KEY,select:AGENCY_KEY,name:AGENCY_NAME,x:scene.agency.cx,roof:TERRACE_H+AGENCY.eastHigh+.25,z:scene.agency.cz,priority:1.2,mark:PLANNED,title:`${AGENCY_NAME} · Planned`});
     if(scene.mall)plaque({id:MALL_KEY,select:MALL_KEY,name:"Atlas Marketplace",x:scene.mall.cx,roof:TERRACE_H+MALL.levels*MALL.floor+.4,z:scene.mall.cz,priority:1.2,mark:PLANNED,title:"Atlas Marketplace · Planned"});
     if(scene.plaza){const v=props.plaza?.view;plaque({id:PLAZA_KEY,select:PLAZA_KEY,name:PLAZA_NAME,x:scene.plaza.cx,roof:TERRACE_H+PLAZA.rise+PLAZA.enclosureHeight+PLAZA.crownRise+.15,z:scene.plaza.cz,priority:1.3,mark:plazaMark(v),title:`${PLAZA_NAME} · ${v?.sign.status??'Status unavailable'}`});}
+    if(scene.cafe){const c=scene.cafe,b=c.building;plaque({id:CAFE_KEY,select:CAFE_KEY,name:CAFE_NAME,x:b.x+b.w/2,roof:CAFE.floor+CAFE.ceiling+CAFE.slab+CAFE.fascia+CAFE.roofRise+.12,z:b.z+b.d/2,priority:2.5,mark:PLANNED,title:`${CAFE_NAME} · Simulated free-time destination`});}
     if(scene.commons){const r=scene.commons.rect;plaque({id:COMMONS_KEY,select:COMMONS_KEY,name:COMMONS_NAME,x:r.x+r.w/2,roof:TERRACE_H+1.4,z:r.z+r.d/2,priority:1.3,mark:PLANNED,title:"Atlas Commons · Planned public park"});}
-    if(scene.galleria){const gl=scene.galleria;plaque({id:GALLERIA_KEY,select:GALLERIA_KEY,name:GALLERIA_NAME,x:gl.column.x,roof:TERRACE_H+gl.column.top+.1,z:gl.column.z,priority:1.3,mark:PLANNED,title:`${GALLERIA_NAME} · Planned`});}
+    // Nov 29: the Library building carries Atlas Command Center's own nameplate (the tower loop above), not one of its own.
+    if(scene.galleria&&!scene.towers.some(drawnElsewhere)){const gl=scene.galleria;plaque({id:GALLERIA_KEY,select:GALLERIA_KEY,name:GALLERIA_NAME,x:gl.column.x,roof:TERRACE_H+gl.column.top+.1,z:gl.column.z,priority:1.3,mark:PLANNED,title:`${GALLERIA_NAME} · Planned`});}
     {const yb=yachtBerth(marinaSite(scene,TERRACE_H)),bb=yachtBounds(yb);plaque({id:YACHT_KEY,select:YACHT_KEY,name:YACHT_NAME,x:bb.x,roof:bb.y1+.1,z:bb.z,priority:2,mark:PLANNED,title:`${YACHT_NAME} · Planned yacht`});
       // Her nameplate sails with her: it follows her out to sea and back instead of staying at the mooring.
       const label=out[out.length-1],y=label.pos.y;label.follow=(pos)=>{const p=yachtLivePose();if(p)pos.set(p.x,y,p.z);};}
@@ -563,11 +602,15 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- select only reads anchors and onSelect
   }, [scene, layout, props.displayNeighborhoods, props.landmarkMarks, near, showAgentLabels, selKey, selectedDistrict, hover, hoverDistrict, focus, anchors, onSelect, healthFor, net.focusSet, roofOf, occupied, faces, peek, openSet, city]);
 
+  // One hover for every building (Khaneil, Nov 28: "make it consistent for all building"): the same highlight box (its
+  // whole-building anchor), the same tooltip where the building has one, and the pointer cursor, for headquarters,
+  // landmarks, tool buildings and every part of a merged building alike. Hover and click resolve the same key.
   const pick: PickHandlerSet = {
     of: (keys) => ({
       keys,
       over: (k, e) => {
         setHover(k);
+        if (wrapEl.current) wrapEl.current.style.cursor = "pointer";
         const r = wrapEl.current!.getBoundingClientRect();
         const t = tipFor(k);
         setTip(t ? { x: e.nativeEvent.clientX - r.left, y: e.nativeEvent.clientY - r.top, ...t } : null);
@@ -575,6 +618,7 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
       out: () => {
         setHover(null);
         setTip(null);
+        if (wrapEl.current) wrapEl.current.style.cursor = "";
       },
       click: (k, e) => {
         if (e.delta > 4) return;
@@ -582,14 +626,9 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
       },
     }),
   };
-  // Tool buildings are selected like project buildings; purpose belongs in the inspector.
-  const kioskPick: PickHandlerSet = {
-    of: (keys) => ({
-      ...pick.of(keys),
-      over: (key) => { setHover(key); setTip(null); },
-      click:(key,e)=>{if(e.delta>4)return;select(key);},
-    }),
-  };
+  // Tool buildings, landmarks and the Centers are selected like project buildings, and hover the same way (Nov 28: they
+  // had no tooltip and no cursor of their own before).
+  const kioskPick: PickHandlerSet = pick;
   const terracePick: Pick = {
     keys: scene.terraces.map((t) => t.id),
     over: (id) => !id.startsWith("park:") && setHover(`district:${id}`),
@@ -650,6 +689,7 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
       <Canvas key={glKey} onCreated={onGlCreated} shadows="percentage" dpr={readyKey !== glKey ? 1 : phone ? [1, Math.min(1.5, maxDpr)] : [1, maxDpr]} frameloop={drawing ? "demand" : "never"} camera={{ fov: FOV, near: 0.5, far: 800 }} gl={{ antialias: true }}>
         <FirstMapFrame key={glKey} ready={() => setReadyKey(glKey)}/>
         <FramePacer profile={power} running={drawing && !props.reduced} />
+        <InstancePool>
         <World
           drawing={drawing}
           namedAgents={namedAgents}
@@ -697,6 +737,7 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
           cover={props.cover ?? 0}
           surface={wrapEl}
         />
+        </InstancePool>
       </Canvas>
       </MapGuard>
       <div
@@ -854,6 +895,9 @@ function World({
   const harbourStop=useMemo(()=>{const loop=scene.communityRail?.loop,h=harbourPlan;return h&&loop?loop.stops.findIndex(s=>s.id===h.stopId):undefined;},[scene,harbourPlan]);
   const railWalks=useMemo(()=>scene.walks.map(w=>[[w.x0,w.z0],[w.x1,w.z1]] as [[number,number],[number,number]]),[scene]);
   const railKeepClear=useMemo(()=>[marinaFootprint(marina),yachtFootprint(berth)],[marina,berth]);
+  const businessStop=useMemo(()=>scene.communityRail?.loop?.stops.find((s)=>s.id===BUSINESS_STATION_KEY),[scene]);
+  // Towers whose own model the map draws: not the Command Center, which the Library building draws since Nov 29.
+  const drawnTowerModels=useMemo(()=>scene.towers.filter((t)=>!drawnElsewhere(t)),[scene]);
   const galleriaLife=useMemo(()=>planGalleriaLife(scene),[scene]),galleriaDrives=useMemo(()=>(galleriaLife?.driveways??[]).map(d=>[d.a,d.b] as [number,number][]),[galleriaLife]);
   // Decorative travel loops (train, shuttle cars, yacht) for the perimeter-loop layout: one plan shared by all three.
   const travel=useMemo(()=>travelPlan(scene),[scene]);
@@ -1495,21 +1539,28 @@ function World({
       {detailsReady && <><StationFerrisWheel plaza={scene.stationPlaza} reduced={reduced} /><StationPlaza plan={scene.stationPlaza} g={g} m={m} night={lightMode==="night"}/></>}
       <VenueBridge scene={scene} g={g} m={m} clearRoads={galleriaDrives}/>
       {detailsReady && <DistrictLife scene={scene} g={g} m={m} moving={!reduced&&traffic&&office.phase===null}/>}
-      {detailsReady && <FinancialDistrict plan={scene.financial} junctions={financialJunctionSpans} g={g} m={m} night={lightMode==="night"} pick={kioskPick} moving={!reduced}/>}
-      {detailsReady && <CommunityRail plan={scene.communityRail} travel={travel} community={scene.community} financial={scene.financial} roads={railRoads} clearRoads={galleriaDrives} keepClear={railKeepClear} land={scene.land} walks={railWalks} bothSides={harbourStop} g={g} m={m} pick={kioskPick} moving={drawing&&!reduced&&traffic} night={lightMode==="night"}/>}
+      {detailsReady && <FinancialDistrict ghost={!!inside && OPEN_CENTERS} plan={scene.financial} junctions={financialJunctionSpans} g={g} m={m} night={lightMode==="night"} pick={kioskPick} moving={!reduced}/>}
+      {detailsReady && <CommunityRail stationOpen={!!inside && OPEN_CENTERS} businessHq={scene.businessHq} aiEngineering={scene.aiEngineering} plan={scene.communityRail} travel={travel} community={scene.community} financial={scene.financial} roads={railRoads} clearRoads={galleriaDrives} keepClear={railKeepClear} land={scene.land} walks={railWalks} bothSides={harbourStop} g={g} m={m} pick={kioskPick} moving={drawing&&!reduced&&traffic} night={lightMode==="night"}/>}
       {detailsReady && namedAgents && <NamedAgents plan={namedAgents} places={city?.places} routes={city?.routes} open={insideOpen} moving={!reduced} drawing={drawing} roofMarked={roofMarked} />}
+      {/* Inside on (Nov 28): the two Centers give way to their own interiors at map scale (CenterCutaways); the tunnel x-ray stays. */}
+      {detailsReady && !(inside && OPEN_CENTERS) && <BusinessHq plan={scene.businessHq} night={lightMode==="night"} pick={kioskPick}/>}
+      {detailsReady && !(inside && OPEN_CENTERS) && <BohWaterfront plan={scene.businessHq} g={g} m={m} night={lightMode==="night"} pick={kioskPick}/>}
+      {detailsReady && <InnovationCenter plan={scene.innovationCenter} g={g} m={m} night={lightMode==="night"} pick={kioskPick}/>}
+      {detailsReady && <AiEngineeringCenter plan={scene.aiEngineering} g={g} m={m} night={lightMode==="night"} inside={!!inside} hidden={!!inside && OPEN_CENTERS} pick={kioskPick}/>}
+      {detailsReady && OPEN_CENTERS && <CenterCutaways on={!!inside} boh={scene.businessHq} ai={scene.aiEngineering} station={businessStop} agency={scene.agency} mall={scene.mall} galleria={scene.galleria} stadium={scene.stadium} financial={scene.financial} agents={fullCatalog.agents} base={TERRACE_H} nearDist={insideCaps.nearDist} g={g} m={m} night={lightMode==="night"} pick={kioskPick}/>}
       {detailsReady && <Dealership night={lightMode==="night"} traffic={traffic} reduced={reduced} plan={scene.dealership} g={g} m={m} pick={kioskPick.of([DEALERSHIP_KEY])}/>}
       {detailsReady && <Freight plan={scene.freight} g={g} m={m} moving={!reduced&&traffic} visible={traffic}/>}
       {detailsReady && <StreetLights scene={scene} g={g} m={m} night={lightMode==="night"}/>}
-      {detailsReady && <MarketingAgency night={lightMode==="night"} plan={scene.agency} g={g} m={m} pick={kioskPick.of([AGENCY_KEY])}/>}
+      {detailsReady && <MarketingAgency building={!(inside && OPEN_CENTERS)} night={lightMode==="night"} plan={scene.agency} g={g} m={m} pick={kioskPick.of([AGENCY_KEY])}/>}
       {detailsReady && harbourPlan && <TransitGateway plan={harbourPlan.gateway} g={g} m={m} pick={kioskPick} night={lightMode==="night"}/>}
       {detailsReady && <AtlasYacht berth={berth} marina={marina} travel={travel} night={lightMode==="night"} g={g} m={m} pick={kioskPick.of([YACHT_KEY])} moving={!reduced&&traffic&&(office.phase===null||ridingYacht)} exclusion={scene.pedestrianExclusion}/>}
       {detailsReady && ridingYacht && <Suspense fallback={null}><YachtRide night={lightMode==="night"} controls={controls} city={{ x: center.x, z: center.z }} /></Suspense>}
-      {detailsReady && <Stadium night={lightMode==="night"} plan={scene.stadium} site={scene.stadiumSite} g={g} m={m} pick={kioskPick.of([STADIUM_KEY])}/>}
+      {detailsReady && <Stadium building={!(inside && OPEN_CENTERS)} night={lightMode==="night"} plan={scene.stadium} site={scene.stadiumSite} g={g} m={m} pick={kioskPick.of([STADIUM_KEY])}/>}
+      {detailsReady && <CommunityCafe plan={scene.cafe} g={g} m={m} pick={kioskPick} night={lightMode==="night"} inside={inside}/>}
       {detailsReady && plaza && <AutomationPlaza plan={scene.plaza} night={lightMode==="night"} g={g} m={m} pick={kioskPick.of([PLAZA_KEY])} view={plaza.view} effects={plaza.effects} paths={plazaPaths} reduced={reduced}/>}
       {detailsReady && <Commons plan={scene.commons} night={lightMode==="night"} g={g} m={m} pick={kioskPick.of([COMMONS_KEY])}/>}
-      {detailsReady && <Mall night={lightMode==="night"} plan={scene.mall} g={g} m={m} pick={kioskPick.of([MALL_KEY])}/>}
-      {detailsReady && <Galleria night={lightMode==="night"} plan={scene.galleria} g={g} m={m} pick={kioskPick.of([GALLERIA_KEY])}/>}
+      {detailsReady && <Mall building={!(inside && OPEN_CENTERS)} night={lightMode==="night"} plan={scene.mall} g={g} m={m} pick={kioskPick.of([MALL_KEY])}/>}
+      {detailsReady && <Galleria building={!(inside && OPEN_CENTERS)} night={lightMode==="night"} plan={scene.galleria} g={g} m={m} pick={kioskPick.of([GALLERIA_KEY])}/>}
       {detailsReady && <GalleriaLife scene={scene} plan={galleriaLife} g={g} m={m} night={lightMode==="night"} moving={!reduced&&traffic&&office.phase===null}/>}
       {detailsReady && riding && scene.airport && <Suspense fallback={null}><GoldJetRide plan={scene.airport} night={lightMode==="night"} controls={controls} /></Suspense>}
       {detailsReady && <Airport night={lightMode==="night"} flightAltitude={safeFlight.altitude} obstacles={safeFlight.obstacles} bounds={scene.bounds} plan={scene.airport} g={g} m={m} moving={!reduced&&traffic} pick={kioskPick.of([AIRPORT_KEY,GOLD_JET_KEY])} />}
@@ -1517,16 +1568,16 @@ function World({
       <Houses houses={scene.houses} g={g} m={m} pick={pick} />
       <Kiosks kiosks={scene.kiosks.filter((k) => !isCommerceAnnex(k))} g={g} m={m} pick={kioskPick} night={lightMode==="night"} />
       <CommerceAnnexes kiosks={scene.kiosks.filter(isCommerceAnnex)} tower={scene.towers.find((t) => isCommerceTower(t.projectId))} base={TERRACE_H + ANNEX.plinthH} g={g} pick={kioskPick} night={lightMode === "night"} />
-      <Towers towers={scene.towers} strays={scene.strays} health={health} g={g} m={m} pick={pick} />
-      {scene.towers.filter((t) => t.identity.landmark).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><AtlasHq tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
+      <Towers towers={drawnTowerModels} strays={scene.strays} health={health} g={g} m={m} pick={pick} />
+      {drawnTowerModels.filter((t) => t.identity.landmark).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><AtlasHq tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isRibbonTower(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><RibbonTower tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
-      {scene.towers.filter((t) => isCommerceTower(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><CommerceTower tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
+      {scene.towers.filter((t) => isCommerceTower(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><CommerceTower tower={t} base={TERRACE_H + COMMERCE_FLOOR} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isGithubTower(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><GithubTower tower={t} annex={scene.githubAnnex} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isIntelligenceHub(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><IntelligenceHub tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isPortfolioSite(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><PortfolioSite tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
       {scene.towers.filter((t) => isSocLab(t.projectId)).map((t) => <WholeBuildingGlow key={t.key} state={activity.get(t.key) ?? "idle"} reduced={reduced}><SocLab tower={t} base={FLOOR_BASE} g={g} m={m} pick={pick.of([t.key])} night={lightMode === "night"} /></WholeBuildingGlow>)}
-      <InsideView on={inside} towers={scene.towers} offices={insideOffices} limits={insideCaps} reduced={reduced} night={lightMode === "night"} selected={selKey} onOpen={onInsideOpen} />
-      <ActivityGlow towers={scene.towers} houses={scene.houses} states={activity} g={g} m={m} reduced={reduced} />
+      <InsideView on={inside} towers={drawnTowerModels} offices={insideOffices} limits={insideCaps} reduced={reduced} night={lightMode === "night"} selected={selKey} onOpen={onInsideOpen} />
+      <ActivityGlow towers={drawnTowerModels} houses={scene.houses} states={activity} g={g} m={m} reduced={reduced} />
       <Outline a={hl(hover !== selKey ? hover : null)} color="#fff6d8" />
       <Outline a={hl(selKey)} color="#c9a35a" ring />
       {net.picked && <Outline a={hl(net.picked.a)} color="#c9a35a" />}

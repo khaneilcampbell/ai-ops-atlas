@@ -333,3 +333,68 @@ describe("free time sent from Atlas", () => {
     expect([...kept.keys()]).toEqual(["a"]);
   });
 });
+
+describe("the Community Pavilion & Café", () => {
+  const CAFE_OPT: LeisureOption = { id: "cafe", kind: "cafe", label: "At the Community Pavilion & Café", spot: "cafe", exit: "cafe", stay: [480, 1500], leave: 12 };
+  const cafeEnv = (): RoutineEnv => ({ ...env(), leisure: [...OPTIONS, CAFE_OPT] });
+  const now0 = Date.parse("2026-11-18T19:00:00Z"); // 2pm New York
+
+  it("is a free-time destination: an agent sent there walks over and stays", () => {
+    const r = planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(now0, [], new Map(), []), env: cafeEnv(), now: now0, outing: { kind: "cafe", at: now0 } });
+    const stay = r.segments.find((s) => s.kind === "stay" && s.option?.kind === "cafe")!;
+    expect(stay).toBeDefined();
+    expect(stay.activity).toBe("relaxing");
+    expect((stay.t1 - stay.t0) / 1000).toBeGreaterThanOrEqual(480);
+    const walk = r.segments[r.segments.indexOf(stay) - 1];
+    expect(walk.kind === "walk" && walk.to).toBe("cafe");
+  });
+
+  it("new work cuts the visit short, with just enough time to get out of the door, then the walk to the office", () => {
+    const sent = planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(now0, [], new Map(), []), env: cafeEnv(), now: now0, outing: { kind: "cafe", at: now0 } });
+    const stay = sent.segments.find((s) => s.kind === "stay" && s.option?.kind === "cafe")!;
+    const start = Math.floor((stay.t0 + 120_000) / 1000) * 1000; // two minutes into the visit
+    const l: Ledger = new Map();
+    const runs = [{ id: "88", status: "running" as const, mode: "webhook", startedAt: new Date(start).toISOString(), stoppedAt: null }];
+    observe(l, sightingsOf(opsWith(start, runs, l, []).runs), start);
+    const r = planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(start + 5000, runs, l, []), env: cafeEnv(), now: start + 5000, outing: { kind: "cafe", at: now0 } });
+    const cut = r.segments.find((s) => s.kind === "stay" && s.option?.kind === "cafe")!;
+    expect(cut.t1).toBeGreaterThanOrEqual(start);
+    expect(cut.t1).toBeLessThanOrEqual(start + 12_000);
+    expect(cut.note).toContain("leaving for the office");
+    const next = r.segments[r.segments.indexOf(cut) + 1];
+    expect(next.kind).toBe("walk");
+    expect(next.kind === "walk" && next.from).toEqual({ spot: "cafe" });
+    expect(next.phase).toBe("heading");
+    expect(r.segments.some((s) => s.phase === "working")).toBe(true);
+  });
+});
+
+describe("daily self-report walk", () => {
+  const REPORT: LeisureOption = { id: "report:residence", kind: "district", label: "Reporting at the Data Intelligence Center", spot: "report:residence", exit: "report:residence", stay: [360, 360] };
+  const now0 = Date.parse("2026-11-18T19:00:00Z"); // 2pm New York; its only schedule is daily 3pm
+  const plan = (now: number, report: { at: number; option: LeisureOption } | null) =>
+    planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(now, [], new Map(), []), env: env(), now, report });
+
+  it("walks to the report building at its time and stays, leaving the day before unchanged", () => {
+    const at = now0;
+    const without = plan(at + 30 * MIN, null);
+    const r = plan(at + 30 * MIN, { at, option: REPORT });
+    expect(r.segments.filter((s) => s.t1 < at)).toEqual(without.segments.filter((s) => s.t1 < at));
+    const walk = r.segments.find((s): s is Extract<Segment, { kind: "walk" }> => s.t0 >= at && s.kind === "walk")!;
+    expect(walk.t0).toBe(at);
+    expect(walk.to).toBe("report:residence");
+    expect(walk.note).toBe("Walking to the Data Intelligence Center for its daily self-report");
+    const stay = r.segments.find((s) => s.kind === "stay" && s.at === "report:residence")!;
+    expect(stay.t1 - stay.t0).toBe(360_000);
+    expect(plan(at + 30 * MIN, { at, option: REPORT }).segments).toEqual(r.segments);
+  });
+
+  it("is skipped while the agent works or at night, and without a report time nothing changes", () => {
+    const run = Date.parse("2026-11-18T20:00:00Z");
+    const busy = planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(run + MIN, []), env: env(), now: run + MIN, report: { at: run - 2 * MIN, option: REPORT } });
+    expect(busy.segments.some((s) => s.kind === "walk" && s.to === "report:residence")).toBe(false);
+    const night = Date.parse("2026-11-19T05:00:00Z");
+    expect(plan(night + MIN, { at: night, option: REPORT }).segments.some((s) => s.kind === "walk" && s.to === "report:residence")).toBe(false);
+    expect(plan(now0, null).segments).toEqual(planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(now0, [], new Map(), []), env: env(), now: now0 }).segments);
+  });
+});
