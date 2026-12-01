@@ -1,0 +1,1 @@
+- 2026-11-30 · Behind the scenes: removed three unused files and an unused library. Nothing changes on screen (#577)

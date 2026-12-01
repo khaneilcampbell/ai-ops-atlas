@@ -26,7 +26,7 @@ for (const width of [1512, 390])
     if (await coordinate.isVisible().catch(() => false)) {
       await coordinate.click();
       await settle(page, 1);
-      await expect(page.locator(".wf-exec-list")).toContainText("Agent Operations Lead · waiting on you");
+      await expect(page.locator(".wf-exec-list")).toContainText("Chief of Staff · waiting on you");
       await expect(page.locator(".wf-exec-report")).toContainText("Business outcome");
     }
     await page.locator(".wf-live").evaluate((e) => e.scrollIntoView({ block: "start" }));

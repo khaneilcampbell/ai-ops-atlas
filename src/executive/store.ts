@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { writeWithRoom } from "../lib/storage";
+import { localStorageBackend } from "../lib/storage";
 import type { Backend } from "../tasks/store";
 import type { Actor } from "../tasks/types";
 import { setLevelProblem } from "./autonomy";
@@ -13,21 +13,7 @@ const KEY = "atlas:executive";
 const MAX_GOALS = 200;
 const MAX_AUDIT = 300;
 
-export const localExecutiveBackend: Backend = {
-  read: () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  write: (raw) => writeWithRoom(KEY, raw),
-  watch: (fn) => {
-    const on = (e: StorageEvent) => e.key === KEY && fn();
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
-  },
-};
+export const localExecutiveBackend: Backend = localStorageBackend(KEY);
 
 export const emptyExecutive = (): ExecutiveFile => ({ version: 1, rev: 0, autonomy: DEFAULT_AUTONOMY, goals: [], routineRuns: {}, audit: [] });
 

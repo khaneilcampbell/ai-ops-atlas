@@ -497,7 +497,7 @@ describe("goal completion", () => {
     expect(rep.artifacts.length).toBeGreaterThan(0);
     expect(e.orch.recordOutcome(e.run.id, { state: "achieved", note: "Sold", metrics: [] }, KHANEIL).ok).toBe(false);
     expect(e.orch.recordOutcome(e.run.id, { state: "too_early", note: "Listed a day ago", metrics: [] }, AGENT).ok).toBe(false);
-    expect(e.orch.recordOutcome(e.run.id, { state: "too_early", note: "Listed a day ago", metrics: [] }, { kind: "agent", id: "benjaire-ops-monitor", name: "Business Operations Monitor" }).ok).toBe(true);
+    expect(e.orch.recordOutcome(e.run.id, { state: "too_early", note: "Listed a day ago", metrics: [] }, { kind: "agent", id: "benjaire-ops-monitor", name: "Business Performance Analyst" }).ok).toBe(true);
     expect(e.orch.recordOutcome(e.run.id, { state: "achieved", note: "First sales", metrics: [{ name: "orders", value: 3, source: "Stripe" }] }, KHANEIL).ok).toBe(true);
     expect(goalReport(e.run, tasks, e.ledger.get(e.run.id)).outcome).toBe("achieved");
   });

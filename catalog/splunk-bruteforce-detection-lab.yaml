@@ -320,6 +320,8 @@ agents:
         event: Added as the owning agent of Threat Detection Analyst, Security Case Documentation Specialist, Detection Quality Engineer, at Khaneil's request
       - at: 2026-11-22
         event: Owns the Atlas Security Sheet n8n workflow (unpublished draft), which records Atlas's GitHub security alerts, branch protection and CI in a Google Sheet and the Output Library
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Security Detection Lead became Cybersecurity Specialist, in the Reliability & Security team. Its id, desk and building are unchanged"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -335,7 +337,7 @@ agents:
           job_id: a704bcd2-b729-420e-96f3-46e3a4698fd3
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Security Detection Lead
+      title: Cybersecurity Specialist
       category: security
       subcategory: Threat detection
       tier: coordinator
