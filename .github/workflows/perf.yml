@@ -23,16 +23,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # On a pull request HEAD is GitHub's merge commit, so HEAD^1 is the base and two commits are
+          # enough (the full history took about 25 seconds to fetch).
+          fetch-depth: 2
           persist-credentials: false
       - name: Decide whether this change can affect the map
         id: scope
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -z "$BASE_SHA" ]; then echo "run=1" >> "$GITHUB_OUTPUT"; exit 0; fi
-          changed=$(git diff --name-only "$BASE_SHA" HEAD)
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then echo "run=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if ! changed=$(git diff --name-only HEAD^1 HEAD); then echo "run=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "$changed"
+          # Test files never reach the map bundle.
+          changed=$(echo "$changed" | grep -vE '\.test\.(ts|tsx|mjs)$' || true)
           if echo "$changed" | grep -qE '^(src/|public/|visual/perf\.visual\.ts$|visual/playwright\.config\.ts$|package(-lock)?\.json$|vite\.config\.ts$|index\.html$|\.github/workflows/perf\.yml$)'; then
             echo "run=1" >> "$GITHUB_OUTPUT"
           else
