@@ -1,0 +1,1 @@
+- 2026-11-30 · The Intelligence Core can compare six ways of doing an objective (low-cost to automated) with worst-case cost, your hours and how long it could take, each number labelled recorded, assumption or estimate, recommend one, save the plan as a PDF and turn it into a dry-run mission or tasks for you (#584)
