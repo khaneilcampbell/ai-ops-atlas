@@ -44,8 +44,8 @@ Known exceptions on `main` (audit H1/H2, being removed, not to be copied): `regi
 `buildings/buildingDefinition.ts`, `catalog/buildings.ts`, `lib/financialSearch.ts`,
 `inventory/mapInventory.ts` and `components/DetailPanel.tsx` import from `views/`.
 
-`src/lib/importCycles.test.ts` (#575) fails on any new runtime import cycle. The one existing cycle (22 city
-layout files) is listed by name and may only shrink.
+`src/lib/importCycles.test.ts` (#575) fails on any runtime import cycle; there are none. A building plan that
+needs a ground height reads `views/map3d/ground.ts`, never `scene.ts` (the scene imports every plan).
 
 ## 3. One source of truth per thing
 

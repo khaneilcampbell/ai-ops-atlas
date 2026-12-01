@@ -3,7 +3,7 @@ import type {PerimeterRailPlan} from './perimeterRailPlan';
 import {stationPoint} from './perimeterRailPlan';
 import type {MarinaSite} from './marinaPlan';
 import {COMMUNITY,type Point3} from './hillsCommunityPlan';
-import {TERRACE_H,WATER_Y} from './scene';
+import {TERRACE_H,WATER_Y} from './ground';
 import {planTransitGateway,gatewayRoute,type GatewayPlan,type Walkable} from './transitGateway';
 
 /**

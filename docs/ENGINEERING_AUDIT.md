@@ -86,6 +86,10 @@ joins it.
   them, keep old paths as re-exports for one release.
 - Dependencies: H1. Risk: **high collision** with the open map and Command Center PRs; do it only in a
   quiet window agreed with Khaneil. Appearance must not change (screenshot suite + map inventory).
+- Cycle done (Dec 1): only three edges held it together. Ground heights moved from `scene.ts` to
+  `map3d/ground.ts` (re-exported from `scene.ts`, so no other file changes), and `cityScale.ts`'s inline
+  `import('./scene')` type became `import type`. The test now allows no cycle at all. The folder move to
+  `src/world/layout/` is still open and is now optional tidying, not a fix.
 
 **H3. A few files carry too much.**
 | File | Lines | Why it matters |

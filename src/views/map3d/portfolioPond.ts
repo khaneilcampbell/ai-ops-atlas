@@ -1,5 +1,5 @@
 import type { Rect, Scene3D } from "./scene";
-import { TERRACE_H } from "./scene";
+import { TERRACE_H } from "./ground";
 import { uncoveredLand } from "./neighborhoodLinks";
 import { distanceToRoad } from "./highway";
 import type { Pt } from "./roads";
