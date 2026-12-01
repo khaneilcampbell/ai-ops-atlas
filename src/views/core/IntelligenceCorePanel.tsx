@@ -4,7 +4,7 @@ import { relative } from "../../lib/time";
 import { STATE_LABEL } from "../../observability/health";
 import { IDENTITY_STATUS_LABEL } from "../../registry/agentStatus";
 import { DispatchConsole } from "./DispatchConsole";
-import { ExecutiveConsole } from "./ExecutiveConsole";
+import { MissionConversation } from "./MissionControl";
 import { KnowledgeConsole } from "./KnowledgeConsole";
 import { MeetingsConsole } from "./MeetingsConsole";
 import { ScenarioConsole } from "./ScenarioConsole";
@@ -102,7 +102,13 @@ export function IntelligenceCorePanel({ phone }: { phone: boolean }) {
           </div>
 
           <div className="icore-grid">
-            <ExecutiveConsole state={snap.state} />
+            <section className="icore-card wide icore-exec" aria-label="Mission Control">
+              <header>
+                <h3>Mission Control</h3>
+                <span className="icore-fresh f-cached">⌘⇧K anywhere</span>
+              </header>
+              <MissionConversation compact />
+            </section>
             <DispatchConsole state={snap.state} />
             <KnowledgeConsole />
             <MeetingsConsole missions={snap.missions} />
