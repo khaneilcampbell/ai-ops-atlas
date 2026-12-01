@@ -524,10 +524,15 @@ migration and no external action.
 - **Infrastructure telemetry.** `infrastructureCoverage()` has one row per source the brief names.
   - Read from what the Core holds: service availability, n8n, GitHub CI, the database (with latency),
     AI API usage and sign-in.
-  - Cloudflare deployments and security events say where they are read instead (the Infrastructure
-    Operations Hub, the Security & Infrastructure Center).
-  - Hostinger, resource usage, backups and business tools say "Not connected", because Atlas has no
-    telemetry for them.
+  - Deployments come from each host's deploys (the same reads as the Infrastructure Operations Hub),
+    and security alerts from the GitHub alert counts (the Security & Infrastructure Center).
+  - Business tools come from the n8n node types of each published workflow (`toolsOf()` in
+    `server/n8n.ts`): which outside services they use, and their failed runs. Only the node type is
+    read; no credential or parameter.
+  - Hostinger is not listed: Khaneil stopped using it (the VPS was removed on 2026-10-28).
+  - Resource usage and backups say "Not connected". The hosts are managed (Cloudflare Pages, n8n Cloud,
+    GitHub) and don't report CPU or memory; Cloudflare request and error counts would need Account
+    Analytics: Read on the site's token. No backup setting is recorded.
   - Nothing unread is green.
 - **Incident lifecycle.** This is kept on the device (`atlas:core-incidents`).
   1. Detected and classified from the Core's incidents, with read-only diagnostics and a fixed recommended fix per source.

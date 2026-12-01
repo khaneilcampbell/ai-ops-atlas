@@ -7,7 +7,7 @@ import type { OutputSummary } from "../library/model";
 import type { UsageRecord } from "../usage/model";
 import { atriumState } from "./atrium";
 import { deriveEvents, EMPTY_FINGERPRINT, fingerprint, LOG_CAP, OpsEventLog, type LogStore, type OpsEvent } from "./events";
-import { buildOperationalState, N8N_STALE_MS, type CoreInput } from "./state";
+import { buildOperationalState, N8N_STALE_MS, toolLines, type CoreInput } from "./state";
 
 const NOW = Date.parse("2026-11-30T21:00:00Z");
 const iso = (minsAgo: number) => new Date(NOW - minsAgo * 60_000).toISOString();
@@ -199,5 +199,19 @@ describe("Event log", () => {
     const partly = new OpsEventLog(mem(JSON.stringify({ v: 1, events: [ev(1), { id: 3 }], fingerprint: null })));
     expect(partly.recovered).toBe(true);
     expect(partly.list()).toHaveLength(1);
+  });
+});
+
+describe("Core: business tools through n8n", () => {
+  it("adds up each tool across the published workflows that use it", () => {
+    const lines = toolLines([
+      { tools: ["Stripe", "Anthropic"], failures24h: 2, runs: [{ startedAt: "2026-11-30T10:00:00Z" }] },
+      { tools: ["Anthropic"], failures24h: 0, runs: [{ startedAt: "2026-11-30T12:00:00Z" }, { startedAt: null }] },
+      { failures24h: 5, runs: [] },
+    ]);
+    expect(lines).toEqual([
+      { name: "Anthropic", workflows: 2, failures24h: 2, lastRunAt: "2026-11-30T12:00:00Z" },
+      { name: "Stripe", workflows: 1, failures24h: 2, lastRunAt: "2026-11-30T10:00:00Z" },
+    ]);
   });
 });

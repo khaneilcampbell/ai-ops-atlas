@@ -82,7 +82,9 @@ describe("City: infrastructure telemetry", () => {
   it("shows unread and unconnected sources as such, never as healthy", () => {
     const rows = infrastructureCoverage(state());
     expect(rows.find((r) => r.id === "n8n")?.state).toBe("unavailable");
-    expect(rows.find((r) => r.id === "hostinger")?.state).toBe("not-connected");
+    expect(rows.find((r) => r.id === "hostinger")).toBeUndefined();
+    expect(rows.find((r) => r.id === "deploys")?.state).toBe("unavailable");
+    expect(rows.find((r) => r.id === "business-tools")?.state).toBe("unavailable");
     expect(rows.find((r) => r.id === "backups")?.line).toMatch(/Not documented/);
     expect(rows.some((r) => r.state === "ok")).toBe(false);
   });
@@ -92,6 +94,34 @@ describe("City: infrastructure telemetry", () => {
     expect(rows.find((r) => r.id === "database")).toMatchObject({ state: "warning", line: "Answered in 900 ms (slow)." });
     expect(rows.find((r) => r.id === "n8n")?.state).toBe("warning");
     expect(rows.find((r) => r.id === "availability")?.state).toBe("warning");
+  });
+});
+
+describe("City: deploys, security alerts and business tools", () => {
+  it("reads each host's deploys and calls out a failed one", () => {
+    const row = (hosts: { name: string; health: "live" | "failing" | "deploying" | "unknown" | null }[]) => infrastructureCoverage(state(), { hosts }).find((r) => r.id === "deploys")!;
+    expect(row([{ name: "Atlas web", health: "live" }, { name: "Atlas Mac app", health: "live" }]).state).toBe("ok");
+    expect(row([{ name: "Atlas web", health: "failing" }, { name: "Atlas Mac app", health: "live" }])).toMatchObject({ state: "problem", line: expect.stringContaining("last deploy failed: Atlas web") });
+    expect(row([{ name: "Atlas web", health: "live" }, { name: "Site", health: null }]).state).toBe("warning");
+    expect(row([{ name: "Atlas web", health: null }]).state).toBe("unavailable");
+  });
+
+  it("counts GitHub security alerts and treats critical alerts and exposed secrets as problems", () => {
+    const ok = { state: "ok" as const, open: 0, more: false, severity: {} };
+    const snap = (code: object, secrets: object = ok) => ({ state: "ready" as const, message: null, value: { state: "ok" as const, fetchedAt: "x", repos: [{ repo: "a/b", feeds: { dependabot: ok, "code-scanning": code, "secret-scanning": secrets } }] } }) as never;
+    const row = (s: never) => infrastructureCoverage(state(), { security: s }).find((r) => r.id === "security-events")!;
+    expect(row(snap(ok)).state).toBe("ok");
+    expect(row(snap({ state: "ok", open: 2, more: false, severity: { high: 2 } })).state).toBe("warning");
+    expect(row(snap({ state: "ok", open: 1, more: false, severity: { critical: 1 } })).state).toBe("problem");
+    expect(row(snap(ok, { state: "ok", open: 1, more: false, severity: {} }))).toMatchObject({ state: "problem", line: expect.stringContaining("1 exposed secret") });
+    expect(row({ state: "ready", message: null, value: { state: "not-configured", need: "A GitHub token." } } as never).state).toBe("not-connected");
+  });
+
+  it("lists the business tools the published n8n workflows use, with their failures", () => {
+    const wf = { published: 2, running: 0, failures24h: 1, recent: [], tools: [{ name: "Stripe", workflows: 1, failures24h: 1, lastRunAt: null }, { name: "Anthropic", workflows: 2, failures24h: 0, lastRunAt: null }] };
+    const row = infrastructureCoverage(state({ workflows: wf })).find((r) => r.id === "business-tools")!;
+    expect(row).toMatchObject({ state: "warning", line: "Stripe (1 workflow, 1 failed in 24 h), Anthropic (2 workflows)" });
+    expect(infrastructureCoverage(state({ workflows: { ...wf, tools: [] } })).find((r) => r.id === "business-tools")!.state).toBe("ok");
   });
 });
 

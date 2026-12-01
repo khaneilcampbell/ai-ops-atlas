@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_INSTANCE, instanceOf, intervalCron, n8nSnapshot, parseRun, readN8n, readN8nForApp, scheduleRules, summarize } from "./n8n";
+import { DEFAULT_INSTANCE, instanceOf, intervalCron, n8nSnapshot, parseRun, readN8n, readN8nForApp, scheduleRules, summarize, toolsOf } from "./n8n";
 import type { CheckCache } from "./properties";
 
 const NOW = Date.parse("2026-11-10T17:00:00Z");
@@ -123,5 +123,10 @@ describe("n8n schedules for the agents' routine", () => {
   it("carries the time zone and whether successful runs are kept", () => {
     const [w] = summarize([{ id: "a", name: "Inventory", active: true, nodes: [{ type: "n8n-nodes-base.scheduleTrigger", name: "Daily", parameters: { rule: { interval: [{ triggerAtHour: 7, triggerAtMinute: 20 }] } } }], settings: { timezone: "America/New_York", saveDataSuccessExecution: "none" } }], [], Date.parse("2026-11-18T12:00:00Z"));
     expect(w).toMatchObject({ schedules: [{ label: "Daily", cron: "20 7 * * *" }], timezone: "America/New_York", savesSuccess: false });
+  });
+  it("names the outside business tools from enabled node types only", () => {
+    expect(toolsOf([{ type: "n8n-nodes-base.stripe" }, { type: "@n8n/n8n-nodes-langchain.lmChatAnthropic" }, { type: "n8n-nodes-base.shopify", disabled: true }, { type: "n8n-nodes-base.set" }, { type: "n8n-nodes-base.stripeTrigger" }])).toEqual(["Anthropic", "Stripe"]);
+    expect(toolsOf(null)).toEqual([]);
+    expect(summarize([{ id: "a", name: "Shop", active: true, nodes: [{ type: "n8n-nodes-base.shopify" }] }], [], 0)[0].tools).toEqual(["Shopify"]);
   });
 });

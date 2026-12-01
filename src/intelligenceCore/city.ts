@@ -1,6 +1,8 @@
 import { moduleType } from "../modules/catalog";
 import type { ModuleTypeId } from "../modules/types";
 import type { MissionView } from "../missions/types";
+import type { HostHealth } from "../infra/hosts";
+import type { SecuritySnapshot } from "../security/types";
 import type { Incident, OperationalState, Severity, SourceId } from "./types";
 
 // City-wide coordination (Phase 9). The Command Center reads the workspace's own buildings from the
@@ -151,8 +153,21 @@ export interface CoverageRow {
   line: string;
 }
 
-/** Every telemetry source the brief names, with what Atlas actually reads. Unread sources are never green. */
-export function infrastructureCoverage(state: OperationalState): CoverageRow[] {
+/** One host's deploy state, as the Infrastructure Operations Hub reads it (src/infra/deploys.ts). */
+export interface HostReading {
+  name: string;
+  /** null while the host's deploys haven't been read. */
+  health: HostHealth | null;
+}
+
+/** Readings the Core panel adds from Atlas's own hooks, beyond the operational state. */
+export interface CoverageExtras {
+  hosts?: HostReading[];
+  security?: { state: "loading" | "ready" | "off" | "error"; message: string | null; value: SecuritySnapshot | null };
+}
+
+/** Every telemetry source Atlas uses, with what it actually reads. Unread sources are never green. */
+export function infrastructureCoverage(state: OperationalState, extras: CoverageExtras = {}): CoverageRow[] {
   const svc = (id: string) => state.services.find((s) => s.id === id);
   const fromHealth = (id: string, label: string, missing: string): CoverageRow => {
     const s = svc(id);
@@ -185,13 +200,56 @@ export function infrastructureCoverage(state: OperationalState): CoverageRow[] {
       : { id: "ai-usage", label: "AI API consumption", state: "unavailable", line: src("usage")?.detail ?? "Usage isn't read here." },
   );
   rows.push(fromHealth("access", "Security: sign-in", "The sign-in check isn't read here."));
-  rows.push({ id: "deploys", label: "Cloudflare deployments", state: "not-connected", line: "Not read by the Core. Each host's deploys are in the Infrastructure Operations Hub." });
-  rows.push({ id: "security-events", label: "Security events", state: "not-connected", line: "Not read by the Core. GitHub security alert counts are in the Security & Infrastructure Center." });
-  rows.push({ id: "hostinger", label: "Hostinger infrastructure", state: "not-connected", line: "No Hostinger telemetry is connected to Atlas." });
-  rows.push({ id: "resources", label: "Resource usage (CPU, memory, storage)", state: "not-connected", line: "No host reports resource usage to Atlas." });
-  rows.push({ id: "backups", label: "Backup status", state: "not-connected", line: "Not documented: no backup job reports to Atlas." });
-  rows.push({ id: "business-tools", label: "Connected business tools", state: "not-connected", line: "Stripe, Canva and Shopify are used inside n8n; Atlas reads only the n8n runs." });
+  rows.push(deploysRow(extras.hosts));
+  rows.push(securityRow(extras.security));
+  rows.push(businessToolsRow(state));
+  rows.push({ id: "resources", label: "Resource usage (CPU, memory, storage)", state: "not-connected", line: "Atlas runs on managed hosts (Cloudflare Pages, n8n Cloud, GitHub), which don't report CPU or memory. Cloudflare's request and error counts need Account Analytics: Read on the site's Cloudflare token." });
+  rows.push({ id: "backups", label: "Backup status", state: "not-connected", line: "Not documented: no backup job reports to Atlas, and the database provider's backup setting isn't recorded." });
   return rows;
+}
+
+function deploysRow(hosts: HostReading[] | undefined): CoverageRow {
+  const base = { id: "deploys", label: "Deployments (Cloudflare Pages, GitHub Releases, websites)" };
+  const read = (hosts ?? []).filter((h) => h.health !== null);
+  if (!read.length) return { ...base, state: "unavailable", line: hosts?.length ? "Reading each host's deploys." : "Deploys aren't read here." };
+  const failing = read.filter((h) => h.health === "failing").map((h) => h.name);
+  const unseen = read.filter((h) => h.health === "unknown").length;
+  const live = read.filter((h) => h.health === "live").length;
+  const line = `${live} of ${hosts!.length} hosts serving a successful deploy${failing.length ? `; last deploy failed: ${failing.join(", ")}` : ""}${unseen ? `; ${unseen} with no deploy seen` : ""}`;
+  return { ...base, state: failing.length ? "problem" : unseen || read.length < hosts!.length ? "warning" : "ok", line };
+}
+
+function securityRow(s: CoverageExtras["security"]): CoverageRow {
+  const base = { id: "security-events", label: "Security alerts (GitHub)" };
+  if (!s || s.state === "loading") return { ...base, state: "unavailable", line: "Reading GitHub security alerts." };
+  const v = s.value;
+  if (!v) return { ...base, state: "unavailable", line: s.message ?? "Security alerts aren't read here." };
+  if (v.state === "not-configured") return { ...base, state: "not-connected", line: v.need };
+  let critical = 0, high = 0, secrets = 0, open = 0, unread = 0;
+  for (const r of v.repos)
+    for (const [kind, f] of Object.entries(r.feeds)) {
+      if (f.state !== "ok") {
+        if (f.state !== "off") unread++;
+        continue;
+      }
+      open += f.open;
+      critical += f.severity.critical ?? 0;
+      high += f.severity.high ?? 0;
+      if (kind === "secret-scanning") secrets += f.open;
+    }
+  const parts = [`${open} open across ${v.repos.length} repositories`, critical ? `${critical} critical` : null, high ? `${high} high` : null, secrets ? `${secrets} exposed secret${secrets === 1 ? "" : "s"}` : null, unread ? `${unread} feed${unread === 1 ? "" : "s"} not readable` : null].filter(Boolean);
+  return { ...base, state: critical || secrets ? "problem" : high || unread ? "warning" : "ok", line: parts.join(" · ") };
+}
+
+function businessToolsRow(state: OperationalState): CoverageRow {
+  const base = { id: "business-tools", label: "Business tools (through n8n)" };
+  const tools = state.workflows?.tools;
+  if (!state.workflows) return { ...base, state: "unavailable", line: "n8n isn't read here, so the tools its workflows use aren't either." };
+  if (!tools) return { ...base, state: "unavailable", line: "The site hasn't reported which tools the workflows use yet." };
+  if (!tools.length) return { ...base, state: "ok", line: "No published workflow connects to an outside business tool." };
+  const failing = tools.filter((t) => t.failures24h);
+  const line = tools.map((t) => `${t.name} (${t.workflows} workflow${t.workflows === 1 ? "" : "s"}${t.failures24h ? `, ${t.failures24h} failed in 24 h` : ""})`).join(", ");
+  return { ...base, state: failing.length ? "warning" : "ok", line };
 }
 
 // ---------------------------------------------------------------------------------------------

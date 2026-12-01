@@ -19,9 +19,12 @@ import {
   type IncidentRecord,
 } from "../../intelligenceCore/city";
 import type { OperationalState } from "../../intelligenceCore/types";
+import { HOSTS, hostStatus } from "../../infra/hosts";
+import { useHostDeploys } from "../../infra/deploys";
 import { formatDateTime } from "../../lib/timezone";
 import type { MissionsState } from "../../missions/client";
 import { workspaceBuildings } from "../../modules/instances";
+import { securityRepos, useSecurityAlerts } from "../../security/alerts";
 import { useAtlas } from "../../state";
 import { taskService } from "../../tasks/store";
 import { KHANEIL } from "../../tasks/types";
@@ -130,7 +133,10 @@ export function CityConsole({ missions, state }: { missions: MissionsState; stat
   const buildings = useMemo(() => workspaceBuildings(catalog).map((b) => ({ id: b.id, name: b.name, moduleType: b.moduleType, enabled: b.enabled, projectId: b.projectId, ...("linked" in b && b.linked ? { linked: b.linked } : {}) })), [catalog]);
   const directory = useMemo(() => cityDirectory(buildings, state, list), [buildings, state, list]);
   const routes = useMemo(() => missionRoutes(list, state), [list, state]);
-  const coverage = useMemo(() => infrastructureCoverage(state), [state]);
+  const deploys = useHostDeploys();
+  const security = useSecurityAlerts(useMemo(() => securityRepos(catalog.projects.map((p) => p.repository)), [catalog]));
+  const hosts = useMemo(() => HOSTS.map((h) => { const d = deploys.get(h.id); return { name: h.name, health: d?.state === "ready" ? hostStatus(d.value ?? null).health : null }; }), [deploys]);
+  const coverage = useMemo(() => infrastructureCoverage(state, { hosts, security }), [state, hosts, security]);
   const incidentKey = state.incidents.map((i) => i.id).join("|");
 
   useEffect(() => {
