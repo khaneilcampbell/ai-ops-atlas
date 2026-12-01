@@ -1153,14 +1153,16 @@ agents:
     model: None (plain code, no AI step)
     runtime: n8n Cloud
     status: active
-    trigger: 'Published n8n workflow: daily at each agent''s report time (17 times from 8:30am to 8:30pm New York, catalog/workspace/self-reports.yaml), or run by hand'
+    trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand'
     source: catalog/workspace/self-reports.yaml
-    last_run: 2026-11-23T04:10:40Z
+    last_run: 2026-11-30T19:00:31Z
     history:
       - at: 2026-11-22
         event: 'Built at Khaneil''s request as an unpublished n8n draft. Hand runs 902 and 903 reported all 17 agents (818 runs seen, 11 failed, 18 recommendations), filled the Sheet and added the PDF and spreadsheet to the Output Library (run 903 added version 2 of each, no duplicates)'
       - at: 2026-11-24
         event: 'Khaneil published the n8n workflow, with the per-agent PDF and Excel work reports filed in the Knowledge & Research Center library'
+      - at: 2026-12-01
+        event: 'Fixed "No agent is due to report" error emails: Load Agents now reads every catalog file (10 agents had dropped out since Nov 24 and Nov 29), skips quietly when nobody is due, and the trigger gained 15:30, 17:00 and 21:00 for Trade Desk, Market Research and Career Studio. Khaneil published n8n version 462ddd80 (PR #589)'
     links:
       - label: 'n8n workflow: Data Intelligence · Agent Self-Reports'
         url: https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn
