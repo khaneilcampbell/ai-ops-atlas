@@ -6,7 +6,7 @@ the Data Intelligence Center's tower came off the map on 2026-11-24), at a time 
 what to improve in its workflow. Khaneil asked for this on 2026-11-22.
 
 - n8n workflow: [Data Intelligence · Agent Self-Reports](https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn)
-  (published by Khaneil on 2026-11-24; reports run daily at each agent's time)
+  (published by Khaneil on 2026-11-24, Load Agents fix published 2026-12-01; reports run daily at each agent's time)
 - Sheet: [Atlas Agent Self-Reports](https://docs.google.com/spreadsheets/d/1IJPNjdqPJ2OLhHZ_HI-pgai2dtPplq9oCx1Qw3DlR4s/edit)
   with Summary, Agents, Report Schedule, Recommendations and Run Log tabs
 - Output Library: a PDF, an Excel workbook and a table, owned by Priya Raman (Atlas Health Monitor).
