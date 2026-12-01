@@ -1,0 +1,1 @@
+- 2026-11-30 · Dependabot now updates both CodeQL steps together, so its security-scan update pull requests stop failing (#573)
