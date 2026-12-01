@@ -1442,7 +1442,7 @@
    "owned_by": "",
    "project": "github-profile",
    "runtime": "n8n Cloud",
-   "trigger": "Every 6 hours (New York time), task \"Sync profile README with recent repo changes\"",
+   "trigger": "Daily at 9 AM (New York time), task \"Sync profile README with recent repo changes\"",
    "source": ""
   },
   {
@@ -2277,6 +2277,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-01T01:50:18.783Z",
- "commit": "0a982cce2bb2744d7b1d04e29e7d66e09fbf3bf1"
+ "generated_at": "2026-12-01T01:59:52.367Z",
+ "commit": "ab5a61a95adb1ef23fa67c867b3c2ac3feec8f32"
 }
