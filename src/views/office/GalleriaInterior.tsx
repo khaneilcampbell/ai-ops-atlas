@@ -40,6 +40,8 @@ import {commandCenterSkin,type CommandCenterSkin} from '../map3d/commandCenterSk
 import {useAtlas} from '../../state';
 import {SeatedPerson} from './InteriorPrimitives';
 import {IntelligenceCoreRing} from './IntelligenceCoreRing';
+import {useRoomResponses} from './useRoomResponses';
+import {ROOM_TONE_COLOR} from '../../intelligenceCore/smartBuilding';
 import {IntelligenceCoreChip} from '../core/IntelligenceCoreChip';
 import {useGraphics} from '../../realism/graphics';
 import {useCcMaterials} from '../../realism/useCcMaterials';
@@ -63,7 +65,8 @@ function Boxes({items,material}:{items:B[];material?:THREE.Material}){
 }
 const NO_ROOMS:readonly string[]=[];
 function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc,realRooms=NO_ROOMS}:{floor:number;y:number;labels:boolean;cutaway:boolean;night:boolean;picked?:string;onPick:(u:GalleriaUnit)=>void;skin:CommandCenterSkin;cc:CcMaterials|null;realRooms?:readonly string[]}){
- const plate=useMemo(()=>plateOf(floor).map(toIn),[floor]);
+ const responses=useRoomResponses();
+const plate=useMemo(()=>plateOf(floor).map(toIn),[floor]);
  const atrium=useMemo(()=>floor>=2?GALLERIA_ATRIUM_LINE.map(toIn):undefined,[floor]);
  const geo=useMemo(()=>{
   const slab=slabGeometry(plate,y-.25,.25,atrium);
@@ -103,7 +106,8 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc,realRooms=NO_
   {geo.band&&cc&&<mesh geometry={geo.band} material={cc.get('bandGraphite')} castShadow/>}
   <Boxes items={boxes}/>
   {[-1,1].map(s=><pointLight key={s} position={[s*7,y+2.8,0]} color="#ffe5b4" intensity={night?24:3} distance={22} decay={2}/>)}
-  {labels&&units.map(u=>{const [x,z]=centroid(u.poly.map(toIn));return <Html key={u.id} position={[x,y+3.2,z]} center><button className="skyline-room-label" aria-pressed={picked===u.id} title={u.name} onClick={()=>onPick(u)}>{u.name}<span>{roomTag(u)}</span></button></Html>;})}
+  {/* Phase 5: responsive rooms add the Intelligence Core's line for them (useRoomResponses.ts). */}
+  {labels&&units.map(u=>{const [x,z]=centroid(u.poly.map(toIn));const r=responses.get(u.id);return <Html key={u.id} position={[x,y+3.2,z]} center><button className="skyline-room-label" aria-pressed={picked===u.id} title={r?`${u.name}: ${r.line}`:u.name} onClick={()=>onPick(u)}>{u.name}<span>{roomTag(u)}</span>{r&&<span className="room-core-line"><i style={{background:ROOM_TONE_COLOR[r.tone]}} aria-hidden/>{r.line}</span>}</button></Html>;})}
  </group>;
 }
 

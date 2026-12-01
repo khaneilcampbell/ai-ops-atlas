@@ -30,11 +30,11 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 2. Executive Intelligence | Built, in review | #578 (stacked on #572) | 1; Executive control plane (#508, merged); missions (#552-#560) |
 | 3. Intelligent agent dispatch | Built, in review | #581 (stacked on #578) | 1, 2; Task Center routing; capability grants |
 | 4. Organizational memory and knowledge | Built, in review | #582 (stacked on #581) | Migration 0003 (applied); Output Library |
-| 5. Smart building interactions | Waiting: realism stack #559-#570 still open | | Interaction Engine (#556 merged) and the Command Center realism stack (#559, #561-#569, open) |
-| 6. Strategy meetings | Built, in review (3D room waits for Phase 5) | #583 (stacked on #582) | 2, 3, 4, 5; Strategy Center chairs |
+| 5. Smart building interactions | Built, in review | (draft PR, stacked on #586) | Interaction Engine and the realism stack (on main as 9545d93) |
+| 6. Strategy meetings | Built, in review (3D wall: Phase 5) | #583 (stacked on #582) | 2, 3, 4, 5; Strategy Center chairs |
 | 7. Scenario planning | Built, in review | #584 (stacked on #583) | 2, 4; missions engine |
 | 8. Organizational learning | Built, in review (scheduled review in n8n needs Khaneil) | #585 (stacked on #584) | 4; evaluation and improvement (`src/intelligence/`) |
-| 9. City-wide coordination | Built, in review (map lighting for incidents waits for Phase 5) | #586 (stacked on #585) | 1-8 |
+| 9. City-wide coordination | Built, in review (map lighting: Phase 5) | #586 (stacked on #585) | 1-8 |
 
 ## Phase 0: architecture audit (2026-11-30, main at 81f8ee9)
 
@@ -573,11 +573,37 @@ Lint, typecheck: pass. `npm test`: 2998 pass, 1 fail (the known `scene.test.ts` 
 
 Screenshots at 1512 and 390.
 
-## Phase 5: plan
+## Phase 5: Smart building
 
-Each plan names what it reuses. Details are filled in when the phase starts.
+Branch `claude/project-thread-l4tr5e-phase5`, stacked on Phase 9 after main (with the realism stack, 9545d93)
+was merged into it.
 
-- **Phase 5, smart building.** Extend the Interaction Engine object registry to the Command Center's
-  objects on top of the realism stack branches (coordinate with that thread; files `src/interaction/*`,
-  `GalleriaInterior.tsx`); room responses driven by Phase 1 events; the 3D Strategy Center renders
-  `strategyRoom()`; city lighting for Core incidents uses `cityDirectory()` health.
+**Goal.** The Command Center and the city respond to the Core's state: the Strategy Center shows the real
+meeting, the rooms say what the Core knows about them, and the map lights buildings with open incidents.
+
+### What was built
+
+- **Strategy Center Meeting tab** (`src/intelligenceCore/smartBuilding.ts` `currentMeeting`, `meetingWall`;
+  `src/realism/presentationWall.ts`). The presentation wall gets a Meeting tab drawn from `strategyRoom()` of
+  the newest open meeting mission (otherwise the newest finished one): each agenda item with its agent and
+  status, the findings handed in with who said them, and spend against budget. It reads the Core's own
+  missions read; with no meeting it says "No meeting yet".
+- **Rooms that answer to the Core** (`roomResponses`, `src/views/office/useRoomResponses.ts`). Room labels
+  in the Command Center add a coloured line: Mission Control shows open incidents (critical in red), the
+  Strategy Center the meeting in session or the last one, the agent workstations how many agents are working,
+  and the review desks what waits for Khaneil's approval. If the Core isn't running they say so.
+- **City lighting for incidents** (`incidentIllumination`, `withIncidents`, `src/views/map3d/incidentLights.ts`).
+  A building the city directory marks critical or needing attention glows amber through the map's existing
+  activity glow. A building running work keeps its running light. This is behind the Labs switch "Light buildings
+  with open incidents", off by default, because it keeps the Core running while the map is open.
+
+### Decisions and limits
+
+- The chairs, desks and the rest of the room objects were already on the Interaction Engine in the realism stack;
+  Phase 5 adds responses, not a second object registry.
+- Nothing acts on a system. Room lines and lights only read the Core's snapshot.
+
+### Testing (2026-12-01)
+
+Lint, typecheck: pass. `npm test`: 3110 pass, 1 fail (the known `scene.test.ts` timing test). There are 9 new
+tests in `smartBuilding.test.ts`. Screenshots at 1512 and 390 (`visual/intelligence-core.visual.ts`, "Phase 5").

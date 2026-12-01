@@ -1,3 +1,5 @@
+import { useCoreDemand, useCoreSnapshot } from "../../intelligenceCore/runtime";
+import { currentMeeting, meetingWall } from "../../intelligenceCore/smartBuilding";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
@@ -226,7 +228,11 @@ export default function StrategyCenter({ light }: { light: LightMode }) {
     const r = engine.request(agent, chair.id, a);
     if (r.ok) setPicked(null);
   };
-  const live = useLiveAtlas(seats.filter((s) => s.holder.kind === "agent").length);
+  // Phase 5: the wall's Meeting tab shows the current meeting mission from the Intelligence Core's own missions read.
+  useCoreDemand();
+  const core = useCoreSnapshot();
+  const meeting = useMemo(() => meetingWall(core?.missions.state === "ready" ? currentMeeting(core.missions.value.missions) : null), [core?.missions]);
+  const live = useLiveAtlas(seats.filter((s) => s.holder.kind === "agent").length, meeting);
   const wall = live.wall;
   const unit = strategyUnit();
   const anchor = centroid(unit.poly);
@@ -274,6 +280,7 @@ function WallCard({ tab, onClose }: { tab: WallTab; onClose: () => void }) {
     tasks: "Every task by status and the latest five, from the Task Center.",
     agents: "Every agent's status from the agent registry, and who is seated here.",
     mission: "The Command Center's daily System Health Check mission and its last n8n run.",
+    meeting: "The current strategy meeting: each agent's agenda item and status, and the findings they hand in, from the meeting mission's own records.",
   };
   return (
     <aside className="sc-card">
