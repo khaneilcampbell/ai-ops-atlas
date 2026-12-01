@@ -51,11 +51,11 @@ jobs:
             echo "No $LANGUAGE files changed in this pull request; the scan runs on main after merge." >> "$GITHUB_STEP_SUMMARY"
           fi
       - if: steps.scope.outputs.scan == 'true'
-        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: none
       - if: steps.scope.outputs.scan == 'true'
-        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
