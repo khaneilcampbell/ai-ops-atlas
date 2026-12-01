@@ -1,0 +1,1 @@
+- 2026-12-01 · The site now sends work to n8n one shared way (research steps, Executive tasks, missions and the sales feed), so time limits and error messages can't drift apart; nothing changes on screen (#602)
