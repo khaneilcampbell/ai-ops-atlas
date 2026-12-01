@@ -3,7 +3,7 @@
 /* The plaza's keyboard stop on the map: hidden until focused, then a pill over the map's top left. */
 .plaza-a11y {
   position: absolute; left: 16px; top: 16px; z-index: 6;
-  background: var(--forest-800); color: var(--on-dark); border: 1px solid var(--gold); border-radius: 999px;
+  background: var(--forest-800); color: var(--on-dark); border: 1px solid var(--gold); border-radius: var(--radius-pill);
   font: 500 var(--text-sm) var(--sans); padding: 7px 12px;
   clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap;
 }
@@ -11,12 +11,12 @@
 
 .plaza-panel { display: grid; gap: 14px; }
 .plaza-summary { margin: 0; color: var(--ink-2); }
-.plaza-notice { border: 1px solid rgba(176, 131, 45, .45); background: rgba(176, 131, 45, .08); border-radius: 10px; padding: 10px 12px; font-size: var(--text-md); }
+.plaza-notice { border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); border-radius: 10px; padding: 10px 12px; font-size: var(--text-md); }
 .plaza-notice.preview { border-color: var(--gold); background: var(--gold-soft); }
 .plaza-notice p { margin: 6px 0 0; }
 .plaza-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .plaza-item { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--sage-200); border-radius: 10px; padding: 10px; background: var(--white); }
-.plaza-item.s-failed, .plaza-item.s-awaiting_approval, .plaza-item.s-blocked { border-color: rgba(176, 131, 45, .55); }
+.plaza-item.s-failed, .plaza-item.s-awaiting_approval, .plaza-item.s-blocked { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .plaza-avatar {
   flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
   background: var(--forest-700); color: var(--gold); font: 600 12px var(--sans); letter-spacing: .02em;
