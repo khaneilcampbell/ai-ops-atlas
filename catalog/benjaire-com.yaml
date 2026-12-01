@@ -1633,7 +1633,7 @@ agents:
   - id: benjaire-ops-monitor
     name: Business Operations Monitor
     purpose: >-
-      Business performance analyst for Benjaire: process optimization, business reporting and risk identification, on request. Since 2026-12-01 (Agent Organization 2.0) the site CI moved to Engineering & Release and the Flow failure alerts to Reliability & Security, so it owns no automation and runs nothing on its own yet.
+      Business performance analyst for Benjaire: process improvement, reporting and risks, on request. Owns no automation since 2026-12-01.
     framework: Atlas agent (on request; no automation of its own yet)
     model: None yet
     runtime: On request through Atlas missions and the Task Center

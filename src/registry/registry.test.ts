@@ -295,7 +295,7 @@ describe("directory", () => {
       ["bruteforce-detection", "connor-security-sheet", "security-check", "soc-case-notes", "soc-detection-lead"].sort(),
     );
     expect(filterEntries(entries, { ...EMPTY_FILTER, classification: "A", project: "commerce-pipeline" })).toHaveLength(7);
-    expect(filterEntries(entries, { ...EMPTY_FILTER, query: "site ci" }).map((e) => e.profile.id).sort()).toEqual(["atlas-release-manager", "atlas-system-health-check", "benjaire-ops-monitor", "benjaire-site-ci", "site-ci"]);
+    expect(filterEntries(entries, { ...EMPTY_FILTER, query: "site ci" }).map((e) => e.profile.id).sort()).toEqual(["atlas-release-manager", "atlas-system-health-check", "benjaire-site-ci", "site-ci"]);
     expect(filterEntries(entries, { ...EMPTY_FILTER, operational: "verified" }).map((e) => e.profile.id)).toEqual(["atlas-ci", "atlas-release-manager"]);
     // Atlas Release Manager owns Atlas CI, so Atlas CI's verified run verifies it too.
   });

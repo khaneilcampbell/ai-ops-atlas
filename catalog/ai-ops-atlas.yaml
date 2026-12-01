@@ -1333,7 +1333,7 @@ agents:
   - id: investment-profile-study
     name: Investment Profile Study
     purpose: >-
-      Marcus Reid's read-only job. Reads the same allowlisted snapshot as Portfolio Sync and describes how Khaneil's money is spread: invested versus cash, the mix by asset class, the share in retirement accounts (IRA) versus taxable accounts, the largest holding and the top three, and any single holding above 25% of what is invested (the same symbol in two accounts counts once). Shows in the Investment Operations Center under each sync; the website shows it on invented preview data only. Facts about the snapshot, not investment advice; it never says buy, sell, hold or rebalance, never trades and never moves money.
+      Marcus Reid's read-only study of how Khaneil's money is spread after each sync. Facts, never advice; never trades or moves money.
     framework: Atlas web app (fixed rules, no model)
     owned_by: trade-desk
     model: None
@@ -1404,7 +1404,7 @@ agents:
   - id: trade-desk
     name: Trade Desk
     purpose: >-
-      Financial Intelligence Analyst. Today: studies Khaneil's investment profile after every sync (Investment Profile Study: spread by asset class and account type, cash, largest and concentrated holdings), read only and never advice. Also the only trading seat, off until Khaneil switches trading on: Claude Code run by Khaneil on the Mac, orders Khaneil directs, Agentic account only, within $80 a week.
+      Studies Khaneil's investment profile after each sync, read only and never advice. Also the only trading seat, off until Khaneil switches trading on: Agentic account only, within $80 a week.
     framework: Claude Code on Khaneil's Mac
     model: Claude, in Khaneil's Claude Code session
     runtime: In the Atlas Mac app (profile study); trading only in Khaneil's Claude Code session on the Mac
@@ -1696,7 +1696,7 @@ agents:
   - id: market-research
     name: Market Research
     purpose: >-
-      Market and growth analyst for Benjaire: competitor intelligence, market sizing, audience and pricing research, on demand. Owns Opportunity Scout since 2026-12-01. Its own research runtime is not built yet; the earlier planned Trade Desk facts brief stays with the Investment Operations seat of the same name.
+      Market and growth analyst for Benjaire: competitors, market size, audience and pricing, on demand. Owns Opportunity Scout. Its own research runtime is not built yet.
     framework: Planned
     model: Planned to use Claude in Claude Code on the Mac
     runtime: Not built

@@ -410,7 +410,7 @@ agents:
   - id: development-hub-lead
     name: Development Hub Lead
     purpose: >-
-      Professional development specialist for Khaneil: learning plans, certifications and technical projects, on request. Since 2026-12-01 (Agent Organization 2.0) Design Consistency moved to the Engineering Quality Reviewer and Opportunity Scout to the Market & Growth Analyst, so it owns no automation and runs nothing on its own yet.
+      Professional development specialist for Khaneil: learning plans, certifications and projects, on request. Owns no automation since 2026-12-01.
     framework: Atlas agent (on request; no automation of its own yet)
     model: None yet
     runtime: On request through Atlas missions and the Task Center
