@@ -1,9 +1,13 @@
 name: Intelligence Hub CI
 
+# Checks only docs/intelligence-hub, so it runs only when that folder (or this file) changes.
+# Not a required check.
 on:
   pull_request:
+    paths: [docs/intelligence-hub/**, .github/workflows/hub-ci.yml]
   push:
     branches: [main]
+    paths: [docs/intelligence-hub/**, .github/workflows/hub-ci.yml]
   workflow_dispatch:
     inputs:
       documents:
