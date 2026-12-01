@@ -18,7 +18,7 @@ import { billboardTexture, facadeTexture, focusable, glowTexture, houseWallTextu
 import { ROAD_W, DECK_W, deckRise, dist, rampOf, type CarBridge } from "./roads";
 import { HQ, hqTop } from "./atlasHqPlan";
 import { bridgeStreetSidewalks } from "./streetPavement";
-import { laPlanting } from "./laPlanting";
+import { isPalmKind, laPlanting, laTreeKind, lawnGrowth } from "./laPlanting";
 import { PLAZA } from "./plazaPlan";
 import { airportSidewalkPalms, calmLawnPalms, clearForAvenues, palmZones, planStreetPalms } from "./streetPalms";
 import { LOBBY_DOOR, RIBBON, isRibbonTower, podiumRing, ribbonTop } from "./ribbonTowerPlan";
@@ -27,8 +27,9 @@ import { GITHUB_TOWER, githubTowerTop, isGithubTower } from "./githubTowerPlan";
 import { INTELLIGENCE_HUB, intelligenceHubTop, isIntelligenceHub } from "./intelligenceHubPlan";
 import { PORTFOLIO_SITE, isPortfolioSite, portfolioSiteTop } from "./portfolioSitePlan";
 import { SOC_LAB, isSocLab, socLabTop } from "./socLabPlan";
-import { plazaLanes } from "./streetGraph";
+import { plazaLanes, streetLines } from "./streetGraph";
 import { FLOOR_H, LAND_BOTTOM, LAND_TOP, TERRACE_H, WATER_Y, type House, type Kiosk, type Rect, type Scene3D, type StrayBuilding, type Tower } from "./scene";
+import { ATLAS_STYLE as A } from "./atlasStyle";
 import { passWidth, standingClearHeight } from "./agentBody";
 
 // Reusable models for the 3D map. Everything repeated is drawn with instancing, so hundreds of
@@ -532,7 +533,10 @@ export function avenuePlanting(scene: Scene3D) {
   // Nothing grows on the Automation Plaza's disc and steps, or right against them (Khaneil, 2026-11-18).
   const pz = scene.plaza, offPlaza = (p: { x: number; z: number }) => !pz || Math.hypot(p.x - pz.cx, p.z - pz.cz) > PLAZA.stepsOuter + 0.45;
   const palms = [...planStreetPalms(scene), ...(scene.airport ? airportSidewalkPalms(scene.airport) : [])].filter(clear).filter(offPlaza);
-  return [...clearForAvenues(calmLawnPalms(scene.trees, palmZones(scene)), palms), ...palms].filter(offPlaza);
+  // Nov 29: the lawn trees grow (LAWN_TREE) up to the street's edge, the palms keep their size (laPlanting.ts).
+  const lines = streetLines(scene), clearOf = (x: number, z: number) => Math.min(...lines.map((l) => distanceToRoad([x, z], l.map((q) => [q[0], q[2]] as [number, number])))) - ROAD_W / 2;
+  const grown = <T extends { x: number; z: number; s: number }>(t: T): T => (isPalmKind(laTreeKind(t as never)) ? t : { ...t, s: t.s * lawnGrowth(t.s, clearOf(t.x, t.z)) });
+  return [...clearForAvenues(calmLawnPalms(scene.trees, palmZones(scene)), palms), ...palms].filter(offPlaza).map(grown);
 }
 
 /** Forested hills far across the water (distantHills.ts): flat-shaded, shadowless and not clickable. */
@@ -670,17 +674,19 @@ export function Kiosks({ kiosks, g, m, pick, night = false }: { kiosks: Kiosk[];
     const one = (k: Kiosk) => {
       const OFFICE_H = k.height ?? TOOL_OFFICE_HEIGHT;
       const brand = toolBrand(k.name), w = k.size, d = w * 0.8, f = brand.facade;
-      const trim = f?.trim ?? brand.roof, glassFront = f?.glass[0] ?? "#e9efd9", glassSide = f?.glass[1] ?? "#c9d8c4"; // soft green-tinted glass (city artwork, 2026-11-17)
-      walls.push({ p: [k.x, y, k.z], s: [w, OFFICE_H, d], c: brand.wall });
-      slabs.push({ p: [k.x, y, k.z], s: [w * 1.08, 0.08, d * 1.1], c: brand.roof });
-      slabs.push({ p: [k.x, y + OFFICE_H, k.z], s: [w * 1.08, 0.1, d * 1.12], c: brand.roof });
+      // Nov 29 (shared Atlas style across the city): ivory stone walls, ivory slabs, Atlas's green-gray glass and bronze
+      // bands; each office keeps its brand colour in every other band, its sign and its interior's accents.
+      const trim = f?.trim ?? A.bronze, glassFront = A.glassTop, glassSide = A.glass;
+      walls.push({ p: [k.x, y, k.z], s: [w, OFFICE_H, d], c: A.stone });
+      slabs.push({ p: [k.x, y, k.z], s: [w * 1.08, 0.08, d * 1.1], c: A.ivory });
+      slabs.push({ p: [k.x, y + OFFICE_H, k.z], s: [w * 1.08, 0.1, d * 1.12], c: A.ivory });
       // Six office floors with a regular curtain-wall grid and branded cornices.
       const floorCount=OFFICE_H < 2 ? 3 : Math.max(6, Math.round((OFFICE_H-0.68)/0.36));
       const floorSpacing=Math.min(0.36,(OFFICE_H-0.68)/floorCount);
       // A facade override uses plain sky glass, so its blue reads true instead of tinting the warm office glass.
       const panes = f ? skyWindows : windows;
       for (let floor = 0; floor < floorCount; floor++) {
-        slabs.push({ p: [k.x, y + 0.48 + floor * floorSpacing, k.z], s: [w * 1.03, 0.035, d * 1.04], c: f ? f.bands[floor % 2] : floor % 2 ? brand.secondary : brand.primary });
+        slabs.push({ p: [k.x, y + 0.48 + floor * floorSpacing, k.z], s: [w * 1.03, 0.035, d * 1.04], c: floor % 2 ? A.bronze : f ? f.bands[0] : brand.primary });
         for (let col = 0; col < 3; col++) {
           panes.push({ p: [k.x + (col - 1) * w * 0.25, y + 0.58 + floor * floorSpacing, k.z + d / 2 + 0.008], s: [w * 0.17, 0.22, 0.018], c: glassFront });
           panes.push({ p: [k.x + w / 2 + 0.008, y + 0.58 + floor * floorSpacing, k.z + (col - 1) * d * 0.25], s: [0.018, 0.22, d * 0.17], c: glassSide });
@@ -781,8 +787,10 @@ const SPIRE_H = 1.1;
  */
 export function fitDoor(door: Door): Door {
   const [w, h, d] = door.s;
-  return { ...door, s: [Math.max(w, passWidth), Math.max(h, standingClearHeight), d] };
+  return { ...door, s: [Math.max(w, passWidth, DOOR_MIN.w), Math.max(h, standingClearHeight, DOOR_MIN.h), d] };
 }
+/** Nov 29 (real-world proportions against the agent figure, 1.75 m = 0.365): a door at least 2.2 m tall and 1 m wide. */
+export const DOOR_MIN = { h: (2.2 * 0.365) / 1.75, w: (1.0 * 0.365) / 1.75 } as const;
 
 /** Commerce's lobby doors: sliding glass set flush in the lobby's clear glass, inside CommerceTower's gold portal. */
 function commerceDoor(t: Tower): Door {
@@ -865,15 +873,17 @@ function towerParts(towers: Tower[], strays: StrayBuilding[]): TowerParts {
     P.plain.push({ p: [t.x, TERRACE_H, t.z], s: [plinth, isCommerceTower(t.projectId) ? COMMERCE_FLOOR : 0.15, plinth], c: t.identity.landmark || isRibbonTower(t.projectId) || isCommerceTower(t.projectId) ? "#d8d1c1" : (isGithubTower(t.projectId) || isIntelligenceHub(t.projectId) || isPortfolioSite(t.projectId) || isSocLab(t.projectId)) ? "#cfcdc6" : style === "tech" ? "#5d666e" : "#8d8a80" });
     // Atlas HQ, Benjaire HQ, Commerce and the GitHub HQ keep their plinths; the buildings are AtlasHq, RibbonTower, CommerceTower and GithubTower.
     if (t.identity.landmark || isRibbonTower(t.projectId) || isCommerceTower(t.projectId) || isGithubTower(t.projectId) || isIntelligenceHub(t.projectId) || isPortfolioSite(t.projectId) || isSocLab(t.projectId)) continue;
+    // Each storey is the tower's own (its height over its storeys: about 3 m since Nov 29).
+    const sh = t.height / t.floors;
     for (let i = 0; i < t.floors; i++) {
-      P.floors[style].push({ p: [t.x, FLOOR_BASE + i * FLOOR_H, t.z], s: [s, FLOOR_H, s] });
+      P.floors[style].push({ p: [t.x, FLOOR_BASE + i * sh, t.z], s: [s, sh, s] });
       P.floorKeys[style].push(t.key);
     }
     // Architectural trim: slim corner pilasters that catch the light, and a ledge every few floors.
     if (style !== "timber") {
       const trim = style === "tech" ? "#7d8790" : style === "secure" ? "#c9ccd2" : style === "classic" ? "#efe7d5" : "#dfe2dc";
       for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) P.plain.push({ p: [t.x + (dx * s) / 2, FLOOR_BASE, t.z + (dz * s) / 2], s: [0.05, t.height + 0.012, 0.05], c: trim });
-      if (style !== "tech") for (let i = 3; i < t.floors - 1; i += 3) P.plain.push({ p: [t.x, FLOOR_BASE + i * FLOOR_H - 0.012, t.z], s: [s * 1.025, 0.024, s * 1.025], c: trim });
+      if (style !== "tech") for (let i = 3; i < t.floors - 1; i += 3) P.plain.push({ p: [t.x, FLOOR_BASE + i * sh - 0.012, t.z], s: [s * 1.025, 0.024, s * 1.025], c: trim });
     }
 
     // Entrance: lit lobby on both visible faces, a canopy, stairs down to the plaza and

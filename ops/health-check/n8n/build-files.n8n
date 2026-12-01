@@ -1,0 +1,13 @@
+// ==== Build Files (n8n Code node, after the whole engine). Reads Claude's answer when it was asked,
+// builds the report PDF, the issue log workbook and three Markdown notes, one Output Library body each.
+const A = $('Analyze').first().json;
+let claude;
+if (!A.needsClaude) claude = { ok: false, skip: A.skip };
+else { let res = null; try { const j = $('Ask Claude').first().json; res = { statusCode: j.statusCode, body: j.body }; } catch (e) { res = null; } claude = claudeResult(res); }
+const meta = { nowMs: Date.now(), execution: String($execution.id), mode: A.mode, startedAt: A.startedAt, runUrl: N8N_BASE + '/workflow/' + $workflow.id + '/executions/' + $execution.id };
+const run = buildRun(A.analysis, claude, meta);
+const { items, failures } = libraryBodies(run, meta);
+const summary = run.summary({ uploadFailures: failures });
+const runBody = { source: { agent: OWNER, execution: 'n8n-' + meta.execution + '-run', workflow: MISSION, task: 'system-health-check', runUrl: meta.runUrl, project: 'ai-ops-atlas', building: LIBRARY_BUILDING, producedAt: new Date(meta.nowMs).toISOString(), via: 'n8n' },
+  artifact: { id: FILES.run.id, outputKey: FILES.run.outputKey, title: FILES.run.title, mime: FILES.run.mime } };
+return items.map((x) => ({ json: { file: x.file, body: x.body, summary, runBody } }));

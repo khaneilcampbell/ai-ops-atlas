@@ -9,20 +9,21 @@ import {compactGeometry} from './atlasHqGeometry';
 import {PORTFOLIO_SITE,planPortfolioSite,type Box,type Panel} from './portfolioSitePlan';
 import {useQualityLevel} from '../../lib/governor';
 import {packNormals} from './packGeometry';
+import {ATLAS_STYLE as A} from './atlasStyle';
 
 const canvas=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')!] as const;};
 const texture=(c:HTMLCanvasElement,repeat?:number)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;if(repeat){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/repeat,1/repeat);}return t;};
 
-/** Brown brick and timber slats, tiled in world units (one tile 0.24 wide). */
+/** Bronze fins over ivory stone (Nov 29, the shared Atlas style; was brown brick and timber), tiled in world units (one tile 0.24 wide). */
 function slatTexture(){
  const [c,g]=canvas(64,64);
- for(let i=0;i<8;i++){g.fillStyle=['#6e4330','#7a4a33','#653c2b','#734631'][i%4];g.fillRect(i*8,0,8,64);g.fillStyle='#3a2219';g.fillRect(i*8+6.5,0,1.5,64);}
+ for(let i=0;i<8;i++){g.fillStyle=[A.stone,A.ivory,A.stone,A.ivory][i%4];g.fillRect(i*8,0,8,64);g.fillStyle=A.bronze;g.fillRect(i*8+5,0,3,64);}
  return texture(c,.24);
 }
 /** A slatted balcony railing: bronze bars with gaps you can see through. */
 function railTexture(){
  const [c,g]=canvas(128,32);
- g.fillStyle='#4a2e20';g.fillRect(0,0,128,4);g.fillRect(0,29,128,3);
+ g.fillStyle=A.mullion;g.fillRect(0,0,128,4);g.fillRect(0,29,128,3);
  for(let x=0;x<128;x+=6)g.fillRect(x,0,3,32);
  return texture(c);
 }
@@ -31,7 +32,7 @@ function paneTextures(){
  const make=(lit:boolean)=>{
   const [c,g]=canvas(64,96);
   if(lit){g.fillStyle='#ffd79e';g.fillRect(0,0,64,96);g.fillStyle='#f6c27a';g.fillRect(44,0,20,96);g.fillStyle='#000';}
-  else{const grad=g.createLinearGradient(0,0,64,96);grad.addColorStop(0,'#dde6e8');grad.addColorStop(.45,'#a8b8bd');grad.addColorStop(.75,'#c9b49a');grad.addColorStop(1,'#a99278');g.fillStyle=grad;g.fillRect(0,0,64,96);g.fillStyle='#ece6da';g.fillRect(46,0,18,96);g.fillStyle='#2b241f';}
+  else{const grad=g.createLinearGradient(0,0,64,96);grad.addColorStop(0,A.glassTop);grad.addColorStop(.55,A.glass);grad.addColorStop(1,A.glassFoot);g.fillStyle=grad;g.fillRect(0,0,64,96);g.fillStyle='#ece6da';g.fillRect(46,0,18,96);g.fillStyle='#2b241f';}
   g.fillRect(0,0,64,3);g.fillRect(0,93,64,3);g.fillRect(0,0,3,96);g.fillRect(61,0,3,96);g.fillRect(31,0,2,96);
   return texture(c);
  };
@@ -40,16 +41,16 @@ function paneTextures(){
 /** The entrance gate: dark timber in a chevron pattern. */
 function gateTexture(){
  const [c,g]=canvas(64,128);
- g.fillStyle='#5a3424';g.fillRect(0,0,64,128);g.strokeStyle='#8a5638';g.lineWidth=3;
+ g.fillStyle=A.mullion;g.fillRect(0,0,64,128);g.strokeStyle=A.bronze;g.lineWidth=3;
  for(let y=-64;y<160;y+=10){g.beginPath();g.moveTo(0,y);g.lineTo(32,y+20);g.lineTo(64,y);g.stroke();}
- g.fillStyle='#2e1b13';g.fillRect(30.5,0,3,128);g.fillRect(0,0,64,3);g.fillRect(0,125,64,3);g.fillRect(0,0,3,128);g.fillRect(61,0,3,128);
+ g.fillStyle=A.glassFoot;g.fillRect(30.5,0,3,128);g.fillRect(0,0,64,3);g.fillRect(0,125,64,3);g.fillRect(0,0,3,128);g.fillRect(61,0,3,128);
  return texture(c);
 }
 /** The round terracotta name sign beside the gate. */
 function nameDisc(name:string){
  const [c,g]=canvas(256,256);
- g.fillStyle='#b5553a';g.beginPath();g.arc(128,128,124,0,Math.PI*2);g.fill();
- g.strokeStyle='#f3dccd';g.lineWidth=4;g.beginPath();g.arc(128,128,108,0,Math.PI*2);g.stroke();
+ g.fillStyle=A.mullion;g.beginPath();g.arc(128,128,124,0,Math.PI*2);g.fill();
+ g.strokeStyle=A.gold;g.lineWidth=4;g.beginPath();g.arc(128,128,108,0,Math.PI*2);g.stroke();
  g.fillStyle='#fbefe6';g.textAlign='center';g.textBaseline='middle';
  const words=name.split(' ');g.font='italic 600 46px Georgia, serif';
  words.forEach((w,i)=>g.fillText(w,128,128+(i-(words.length-1)/2)*50,200));
@@ -88,14 +89,14 @@ export function PortfolioSite({tower:t,base,g,m,pick,night=false}:{tower:Tower;b
   const slat=slatTexture(),rail=railTexture(),panes=paneTextures(),gate=gateTexture();
   return {
    textures:[slat,rail,panes.map,panes.glow,gate],
-   white:focusable(new THREE.MeshStandardMaterial({color:'#f2efe9',roughness:.85,metalness:0})),
+   white:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.85,metalness:0})),
    slats:focusable(new THREE.MeshStandardMaterial({map:slat,roughness:.8,metalness:0})),
    rail:focusable(new THREE.MeshStandardMaterial({map:rail,transparent:true,alphaTest:.4,side:THREE.DoubleSide,roughness:.6,metalness:.2})),
-   dark:focusable(new THREE.MeshStandardMaterial({color:'#2d2a27',roughness:.6,metalness:.3})),
-   lobby:focusable(new THREE.MeshStandardMaterial({color:'#2a3034',roughness:.2,metalness:.4,emissive:'#ffcf96',emissiveIntensity:0})),
+   dark:focusable(new THREE.MeshStandardMaterial({color:A.mullion,roughness:.6,metalness:.3})),
+   lobby:focusable(new THREE.MeshStandardMaterial({color:A.glassDark,roughness:.2,metalness:.4,emissive:'#ffcf96',emissiveIntensity:0})),
    glass:focusable(new THREE.MeshStandardMaterial({map:panes.map,emissiveMap:panes.glow,emissive:'#ffffff',emissiveIntensity:0,roughness:.12,metalness:.35})),
    gate:focusable(new THREE.MeshStandardMaterial({map:gate,emissiveMap:gate,emissive:'#ffffff',emissiveIntensity:0,roughness:.6})),
-   ceiling:focusable(new THREE.MeshStandardMaterial({color:'#efe8dc',roughness:.9,emissive:'#ffc98a',emissiveIntensity:0})),
+   ceiling:focusable(new THREE.MeshStandardMaterial({color:A.ivory,roughness:.9,emissive:'#ffc98a',emissiveIntensity:0})),
   };
  },[]);
  useEffect(()=>{

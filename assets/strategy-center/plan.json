@@ -1,0 +1,124 @@
+{
+ "comment": "Atlas Strategy Center boardroom, in metres: the Briefing room unit (F3-play, about 14 by 10 m) on Floor 2 of Atlas Command Center. One source for the Blender build (build_strategy_center.py) and the app (src/realism/strategyCenterPlan.ts). The room's axes are the map's: x along the table (the Command Center plan's x runs the other way, galleriaPlan.ts toMap), z across it (+z toward the slatted wall on the atrium side), y up. The building's outer glass is the north (-z) wall and the east (+x) end; the presentation wall is the west (-x) end.",
+ "room": {
+  "width": 14,
+  "depth": 10,
+  "height": 3.6
+ },
+ "windows": {
+  "sill": 0.0,
+  "head": 3.35,
+  "mullionStep": 2.8,
+  "mullion": 0.06,
+  "_mullionStep": "Matches the exterior curtain wall's pane width (GLASS_PANE_M in galleriaPlan.ts), so the mullions inside line up with the ones outside."
+ },
+ "door": {
+  "x": -4.0,
+  "width": 1.8,
+  "height": 2.7
+ },
+ "ceiling": {
+  "slat": 0.05,
+  "slatGap": 0.11,
+  "slatDepth": 0.12,
+  "coffer": {
+   "length": 9.6,
+   "width": 3.6,
+   "rise": 0.25
+  },
+  "led": {
+   "lines": [
+    -4.0,
+    -2.6,
+    2.6,
+    4.0
+   ],
+   "width": 0.035,
+   "downlightStep": 1.4,
+   "downlightR": 0.045
+  }
+ },
+ "wallSlats": {
+  "slat": 0.045,
+  "slatGap": 0.03,
+  "depth": 0.05,
+  "skirting": 0.1,
+  "reveals": [
+   1.2,
+   2.4
+  ],
+  "revealGap": 0.014,
+  "sconces": [
+   -5.2,
+   -1.6,
+   1.6,
+   5.2
+  ]
+ },
+ "table": {
+  "length": 8.4,
+  "width": 2.4,
+  "endWidth": 1.9,
+  "top": 0.75,
+  "thickness": 0.08,
+  "trough": {
+   "length": 5.6,
+   "width": 0.5
+  },
+  "edge": 0.025,
+  "power": {
+   "lid": [
+    0.3,
+    0.12
+   ],
+   "z": 0.45
+  },
+  "tablet": {
+   "size": [
+    0.25,
+    0.17,
+    0.008
+   ],
+   "tilt": 0.22
+  },
+  "legs": {
+   "spread": 0.62,
+   "plate": 0.05
+  }
+ },
+ "seats": {
+  "sideX": [
+   -3.125,
+   -1.875,
+   -0.625,
+   0.625,
+   1.875,
+   3.125
+  ],
+  "sideZ": 1.62,
+  "head": [
+   5.0,
+   0.0
+  ]
+ },
+ "screen": {
+  "width": 5.6,
+  "height": 3.15,
+  "bottom": 0.32,
+  "inset": 0.12,
+  "niche": {
+   "depth": 0.16,
+   "margin": 0.45,
+   "reveal": 0.03,
+   "halo": 0.02
+  }
+ },
+ "uvScale": 32,
+ "unit": "F3-play",
+ "anchors": {
+  "_comment": "Agent Interaction Engine anchors per chair, in metres: approach stands behind the chair, stand is beside it after getting up, exit is the aisle point toward the door.",
+  "approach": 0.75,
+  "stand": 0.6,
+  "seatHeight": 0.53
+ }
+}

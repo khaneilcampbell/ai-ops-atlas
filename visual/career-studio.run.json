@@ -1,0 +1,198 @@
+{
+  "schema": "atlas/career-run-v1",
+  "runId": "cr-20261129-dc21e2fc5c",
+  "execution": "2001",
+  "runUrl": "https://khancam15.app.n8n.cloud/workflow/qVPpxAMI6BvKuJEh/executions/2001",
+  "startedAt": "2026-11-29T15:00:00.000Z",
+  "finishedAt": "2026-11-29T15:00:00.000Z",
+  "status": "waiting-selection",
+  "stages": {
+    "profile": {
+      "state": "partial",
+      "detail": "3 roles, 9 skills, 1 certifications; 4 items to review"
+    },
+    "discover": {
+      "state": "done",
+      "detail": "10 links checked: 4 open, 3 closed, 2 status unverified, 1 duplicates"
+    },
+    "score": {
+      "state": "done",
+      "detail": "3 of 9 listings made the shortlist"
+    },
+    "spreadsheet": {
+      "state": "done",
+      "detail": "Ranked spreadsheet with 3 rows and a Method and sources sheet"
+    },
+    "resume": {
+      "state": "partial",
+      "detail": "Master resume reference PDF with 1 \"Review required\" items"
+    },
+    "selection": {
+      "state": "waiting",
+      "detail": "Choose one job from the shortlist"
+    },
+    "tailor": {
+      "state": "not-started",
+      "detail": "Starts only after a job is chosen"
+    }
+  },
+  "counts": {
+    "urls": 10,
+    "fromEmail": 0,
+    "checked": 10,
+    "open": 4,
+    "closed": 3,
+    "unverified": 2,
+    "duplicates": 1,
+    "excluded": 1,
+    "shortlisted": 3,
+    "review": 4,
+    "placeholders": 1
+  },
+  "warnings": [],
+  "problems": [],
+  "review": [
+    {
+      "field": "experience",
+      "kind": "conflict",
+      "detail": "Title at Northwind Health differs: \"IT Support Specialist\" (Resume: resume.pdf) vs \"IT Support Analyst\" (LinkedIn export: Positions.csv)"
+    },
+    {
+      "field": "experience",
+      "kind": "conflict",
+      "detail": "Dates at Northwind Health differ: Mar 2021 to Present (Resume: resume.pdf) vs Apr 2021 to Present (LinkedIn export: Positions.csv)"
+    },
+    {
+      "field": "experience",
+      "kind": "missing",
+      "detail": "Employer missing for Lab Assistant"
+    },
+    {
+      "field": "experience",
+      "kind": "ambiguous",
+      "detail": "Could not tell the job title from the employer in: \"Lab Assistant Jan 2017 - May 2018\""
+    }
+  ],
+  "themes": [
+    {
+      "id": "itsm",
+      "label": "IT service management and technical support",
+      "status": "supported",
+      "evidence": [
+        "service desk",
+        "help desk",
+        "itil",
+        "servicenow",
+        "it support"
+      ]
+    },
+    {
+      "id": "ai-solutions",
+      "label": "AI solutions engineering and AI operations",
+      "status": "not-found",
+      "evidence": []
+    },
+    {
+      "id": "automation",
+      "label": "AI workflow automation, orchestration and implementation",
+      "status": "supported",
+      "evidence": [
+        "workflow automation",
+        "automation",
+        "n8n",
+        "zapier",
+        "ai agents"
+      ]
+    },
+    {
+      "id": "deployment",
+      "label": "Deployment strategist / forward-deployed engineering",
+      "status": "not-found",
+      "evidence": []
+    },
+    {
+      "id": "security",
+      "label": "Security and systems (Security+, Splunk detection lab)",
+      "status": "supported",
+      "evidence": [
+        "security+",
+        "splunk",
+        "siem",
+        "detection",
+        "active directory"
+      ]
+    },
+    {
+      "id": "projects",
+      "label": "n8n, CrewAI, Claude and AI Ops Atlas project work",
+      "status": "supported",
+      "evidence": [
+        "n8n",
+        "claude",
+        "ai ops atlas"
+      ]
+    }
+  ],
+  "shortlist": [
+    {
+      "rank": 1,
+      "jobId": "job-90f519473a8a0232",
+      "score": 96,
+      "title": "AI Automation Engineer",
+      "company": "Acme AI",
+      "location": "New York, NY, US",
+      "workMode": "hybrid",
+      "salary": "$120,000 - $150,000",
+      "datePosted": "2026-11-20",
+      "checkedAt": "2026-11-29T15:00:00.000Z",
+      "status": "open",
+      "requisitionId": "REQ-111",
+      "sourceUrl": "https://boards.greenhouse.io/acme/jobs/111",
+      "why": "Skills and tools match (20/20): 5 of 5 named skills match. AI / automation relevance (20/20): Mentions ai, llm, automation, workflow, orchestration",
+      "gaps": []
+    },
+    {
+      "rank": 2,
+      "jobId": "job-6d29320055bb68c9",
+      "score": 72,
+      "title": "Service Desk Analyst",
+      "company": "Zeta",
+      "location": "White Plains, NY",
+      "workMode": "hybrid",
+      "salary": "$25 - $30 per hour",
+      "datePosted": "2026-11-20",
+      "checkedAt": "2026-11-29T15:00:00.000Z",
+      "status": "open",
+      "requisitionId": null,
+      "sourceUrl": "https://jobs.lever.co/zeta/888",
+      "why": "Skills and tools match (20/20): 3 of 3 named skills match. Seniority and career growth fit (10/10): Mid-level title; profile shows about 10 years",
+      "gaps": [
+        "AI / automation relevance: Mentions automation",
+        "Salary fit, when disclosed: Posted $25 - $30 per hour (annualized for comparison). Top of range $62,400 is below the floor $90,000"
+      ]
+    },
+    {
+      "rank": 3,
+      "jobId": "job-eabd15baabde544b",
+      "score": 48,
+      "title": "Forward Deployed Engineer",
+      "company": "Beta Labs",
+      "location": "Remote (USA)",
+      "workMode": "remote",
+      "salary": null,
+      "datePosted": "2026-11-20",
+      "checkedAt": "2026-11-29T15:00:00.000Z",
+      "status": "open",
+      "requisitionId": null,
+      "sourceUrl": "https://jobs.lever.co/beta/222",
+      "why": "Seniority and career growth fit (10/10): Mid-level title; profile shows about 10 years. Location and work-mode fit (9/10): U.S. remote",
+      "gaps": [
+        "Skills the job names that the profile does not: kubernetes, terraform, apis",
+        "Core responsibility and experience fit: Title fits \"Deployment strategist / forward-deployed engineering\", which the profile does not show yet; 2 of 7 role terms in the profile",
+        "AI / automation relevance: Mentions ai, automation",
+        "Salary fit, when disclosed: not listed"
+      ]
+    }
+  ],
+  "selection": null
+}

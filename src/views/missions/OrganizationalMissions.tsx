@@ -1,0 +1,486 @@
+import { useMemo, useState } from "react";
+import { decide } from "../../data/client";
+import { useAtlas } from "../../state";
+import { formatDateTime } from "../../lib/timezone";
+import { DEPARTMENTS, department } from "../../missions/departments";
+import {
+  canRetry,
+  canRunMissions,
+  checkMissionsNow,
+  createMission,
+  graphColumns,
+  missionAction,
+  missionButtons,
+  notLiveYet,
+  pendingApprovals,
+  retryMissionTask,
+  STARTERS,
+  summariseMissions,
+  useMissionDetail,
+  useMissions,
+  type MissionAction,
+} from "../../missions/client";
+import {
+  MISSION_AUTONOMY_LABEL,
+  MISSION_LIMITS,
+  MISSION_STATE_LABEL,
+  TERMINAL_MISSION_STATES,
+  type DeliverableView,
+  type HandoffView,
+  type MissionEventView,
+  type MissionMode,
+  type MissionsOverview,
+  type MissionTaskState,
+  type MissionTaskView,
+  type MissionView,
+} from "../../missions/types";
+import "../../styles/executive.css";
+import "../../styles/missions.css";
+
+// Mission Control > Organizational Missions (Phase 3). Khaneil starts a mission, approves it and
+// each gate, follows the execution graph and handoffs between departments, and accepts the report.
+// Everything comes from the Atlas database through /api/missions; the browser never calls n8n or a
+// model, and only the engine moves a mission (docs/organizational-missions.md).
+
+const TASK_STATE_LABEL: Record<MissionTaskState, string> = {
+  pending: "Waiting on earlier steps",
+  ready: "Ready",
+  dispatching: "Sending",
+  running: "Working",
+  awaiting_approval: "Waiting for you",
+  completed: "Done",
+  failed: "Failed",
+  blocked: "Blocked",
+  skipped: "Skipped",
+  cancelled: "Cancelled",
+};
+
+const ACTION_LABEL: Record<MissionAction, string> = {
+  start: "Start",
+  pause: "Pause",
+  resume: "Resume",
+  cancel: "Cancel mission",
+  accept: "Accept report",
+  "close-partial": "Close as partial",
+  advance: "Check",
+};
+
+
+const tone = (s: string) =>
+  s === "COMPLETED" || s === "completed"
+    ? "good"
+    : s === "FAILED" || s === "failed"
+      ? "bad"
+      : ["BLOCKED", "blocked", "AWAITING_APPROVAL", "awaiting_approval", "PAUSED", "REVIEW"].includes(s)
+        ? "warn"
+        : "";
+const usd = (n: number) => `$${n.toFixed(2)}`;
+const deptName = (id: string) => department(id)?.name ?? id;
+/** Department leads by their registry persona (Yusuf Demir, Leila Haddad), else the catalog name. */
+const PERSON = new Map(DEPARTMENTS.flatMap((d) => d.leads.map((l) => [l.agentId, l.person] as const)));
+const who = (agentId: string, fallback?: string) => PERSON.get(agentId) ?? fallback ?? agentId;
+
+type Run = (fn: () => Promise<{ ok: boolean; message: string }>) => void;
+
+export function OrganizationalMissions() {
+  const { data, refresh } = useMissions();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run: Run = async (fn) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fn();
+      setMsg(r.ok ? null : r.message);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  };
+
+  return (
+    <section className="card exec-ctl org-missions" aria-label="Organizational Missions">
+      <div className="card-head exec-head">
+        <h2 className="grow">Organizational Missions</h2>
+        {data.state === "ready" && <span className="muted small">{summariseMissions(data.value).line}</span>}
+        {data.state === "ready" && canRunMissions() && (
+          <button className="btn small" disabled={busy} onClick={() => run(() => checkMissionsNow())}>
+            Check now
+          </button>
+        )}
+      </div>
+      <p className="muted small exec-pad">
+        One objective, several departments. Yusuf Demir plans it from the department contracts, you approve it, and each department's lead does its part. A step is only done when Atlas has checked its report.
+      </p>
+      {msg && <p className="task-error exec-pad">{msg}</p>}
+      {data.state === "loading" && <p className="muted small exec-pad">Loading…</p>}
+      {(data.state === "off" || data.state === "not-configured" || data.state === "error") && <p className={`small exec-pad ${data.state === "error" ? "task-error" : "muted"}`}>{data.message}</p>}
+      {data.state === "ready" && <Ready o={data.value} busy={busy} run={run} />}
+    </section>
+  );
+}
+
+function Ready({ o, busy, run }: { o: MissionsOverview; busy: boolean; run: Run }) {
+  const s = useMemo(() => summariseMissions(o), [o]);
+  const [open, setOpen] = useState<string | null>(s.open[0]?.id ?? null);
+  const [showClosed, setShowClosed] = useState(false);
+  const editable = canRunMissions();
+  return (
+    <>
+      {o.emergencyStop && <p className="task-error exec-pad">{o.emergencyStop}. Nothing new is sent until it is turned off.</p>}
+      <p className="muted small exec-pad">
+        {o.live
+          ? o.orchestrator
+            ? "Live missions are on. Business Operations (market research, competitor research, customer requirements) does real work; other departments report that they didn't run."
+            : "Live missions are switched on, but the orchestrator's n8n keys aren't set on the site, so live missions are refused."
+          : "Live missions are off, so missions run as dry runs: simulated reports, no cost, nothing verified."}
+      </p>
+      <div className="exec-kpis exec-pad">
+        <Kpi label="Open missions" value={s.open.length} sub={`at most ${MISSION_LIMITS.maxActiveMissions}`} />
+        <Kpi label="Running" value={s.running} />
+        <Kpi label="Waiting for you" value={s.waiting} warn={s.waiting > 0} />
+        <Kpi label="Blocked" value={s.blocked} warn={s.blocked > 0} />
+        <Kpi label="Spent" value={usd(s.spentUsd)} sub="latest 20 missions" />
+        <Kpi label="Mode" value={o.live && o.orchestrator ? "Live" : "Dry run"} />
+      </div>
+      {editable && <NewMission busy={busy} run={run} canLive={o.live && o.orchestrator && !o.emergencyStop} openCount={s.open.length} />}
+      <div className="org-list exec-pad">
+        {s.open.length === 0 && <p className="muted small">No open missions.</p>}
+        {s.open.map((m) => (
+          <Mission key={m.id} m={m} open={open === m.id} toggle={() => setOpen(open === m.id ? null : m.id)} busy={busy} run={run} editable={editable} />
+        ))}
+        {s.closed.length > 0 && (
+          <button className="text-btn small" onClick={() => setShowClosed(!showClosed)} aria-expanded={showClosed}>
+            {showClosed ? "Hide" : "Show"} {s.closed.length} closed {s.closed.length === 1 ? "mission" : "missions"}
+          </button>
+        )}
+        {showClosed && s.closed.map((m) => <Mission key={m.id} m={m} open={open === m.id} toggle={() => setOpen(open === m.id ? null : m.id)} busy={busy} run={run} editable={editable} />)}
+      </div>
+    </>
+  );
+}
+
+function Kpi({ label, value, sub, warn }: { label: string; value: string | number; sub?: string; warn?: boolean }) {
+  return (
+    <div className={`exec-kpi${warn ? " warn" : ""}`}>
+      <div className="exec-kpi-num">{value}</div>
+      <div className="exec-kpi-label">{label}</div>
+      {sub && <div className="muted small">{sub}</div>}
+    </div>
+  );
+}
+
+function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run; canLive: boolean; openCount: number }) {
+  const [objective, setObjective] = useState("");
+  const [title, setTitle] = useState("");
+  const [budget, setBudget] = useState("1");
+  const [mode, setMode] = useState<MissionMode>("dry_run");
+  const full = openCount >= MISSION_LIMITS.maxActiveMissions;
+  return (
+    <form
+      className="exec-form task-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(async () => {
+          const r = await createMission({ objective: objective.trim(), title: title.trim() || undefined, mode: canLive ? mode : "dry_run", budgetUsd: Number(budget) || undefined });
+          if (r.ok) {
+            setObjective("");
+            setTitle("");
+          }
+          return r;
+        });
+      }}
+    >
+      <div className="chips">
+        {STARTERS.map((x) => (
+          <button
+            key={x.label}
+            type="button"
+            className="chip"
+            onClick={() => {
+              setObjective(x.objective);
+              setTitle(x.title);
+              setBudget(String(x.budgetUsd));
+            }}
+          >
+            {x.label}
+          </button>
+        ))}
+      </div>
+      <label className="task-field">
+        <span>Objective</span>
+        <textarea rows={2} maxLength={MISSION_LIMITS.maxObjectiveChars} value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="What should the organization get done? Name the work: research, requirements, a prototype, a review, pricing or a launch plan." />
+      </label>
+      <div className="task-row">
+        <label className="task-field">
+          <span>Title (optional)</span>
+          <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="task-field">
+          <span>Budget (USD, at most {MISSION_LIMITS.maxMissionBudgetUsd})</span>
+          <input type="number" min={0.1} max={MISSION_LIMITS.maxMissionBudgetUsd} step={0.1} value={budget} onChange={(e) => setBudget(e.target.value)} />
+        </label>
+        <label className="task-field">
+          <span>Mode</span>
+          <select value={canLive ? mode : "dry_run"} onChange={(e) => setMode(e.target.value as MissionMode)} disabled={!canLive}>
+            <option value="dry_run">Dry run (no cost)</option>
+            <option value="live">Live (real work, inside the budget)</option>
+          </select>
+        </label>
+      </div>
+      <div className="exec-actions">
+        <span className="muted small grow">
+          {full ? `${openCount} of ${MISSION_LIMITS.maxActiveMissions} missions open: close one first.` : "Nothing runs until you approve the plan."}
+        </span>
+        <button className="btn small primary" type="submit" disabled={busy || full || objective.trim().length < 12}>
+          Plan mission
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Mission({ m, open, toggle, busy, run, editable }: { m: MissionView; open: boolean; toggle: () => void; busy: boolean; run: Run; editable: boolean }) {
+  const pct = m.progress.total ? Math.round((m.progress.done / m.progress.total) * 100) : 0;
+  return (
+    <div className={`exec-goal pri-${m.priority}`}>
+      <button className="exec-goal-top" onClick={toggle} aria-expanded={open}>
+        <span className="exec-goal-title">
+          {m.code} · {m.title}
+        </span>
+        <span className="exec-goal-meta">
+          <span className={`chip ${tone(m.state)}`}>{MISSION_STATE_LABEL[m.state]}</span>
+          <span className="chip">{m.mode === "live" ? "Live" : "Dry run"}</span>
+          <span className="muted small">
+            {m.progress.done} of {m.progress.total} steps · {usd(m.spentUsd)} of {usd(m.budgetUsd)} · {formatDateTime(m.createdAt)}
+          </span>
+        </span>
+        <span className="exec-progress" aria-hidden="true">
+          <i style={{ width: `${pct}%` }} />
+        </span>
+      </button>
+      {open && <MissionBody m={m} busy={busy} run={run} editable={editable} />}
+    </div>
+  );
+}
+
+function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean; run: Run; editable: boolean }) {
+  const { setView } = useAtlas();
+  const detail = useMissionDetail(m.id, m.updatedAt);
+  const approvals = pendingApprovals(m);
+  const warn = notLiveYet(m);
+  const act = (a: MissionAction) => run(() => missionAction(m.id, a));
+  const decideAndAdvance = (id: string, d: "approve" | "reject") =>
+    run(async () => {
+      const r = await decide(id, d);
+      if (r.ok) await missionAction(m.id, "advance");
+      return r;
+    });
+  return (
+    <div className="exec-goal-body">
+      <p className="small">{m.objective}</p>
+      {m.stateReason && <p className="small exec-why">{m.stateReason}</p>}
+      {m.planProblems.length > 0 && (
+        <ul className="small exec-problems">
+          {m.planProblems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {warn.length > 0 && !TERMINAL_MISSION_STATES.has(m.state) && (
+        <p className="small exec-why">
+          {warn.length === 1 ? "One step goes" : `${warn.length} steps go`} to a department with no live step yet ({[...new Set(warn.map((t) => deptName(t.department)))].join(", ")}). {warn.length === 1 ? "It" : "They"} will report that nothing ran.
+        </p>
+      )}
+      <dl className="exec-facts">
+        <dt>Coordinator</dt>
+        <dd>{who(m.coordinator)}</dd>
+        <dt>Autonomy</dt>
+        <dd>{MISSION_AUTONOMY_LABEL[m.autonomy]}</dd>
+        <dt>Departments</dt>
+        <dd>{m.plan ? m.plan.departments.map(deptName).join(", ") : "Not planned"}</dd>
+        <dt>Estimate</dt>
+        <dd>{m.plan ? `${usd(m.plan.estimatedCostUsd)} · risk ${m.plan.risk.level}` : "—"}</dd>
+      </dl>
+
+      {approvals.length > 0 && (
+        <div className="org-approvals">
+          <h3 className="exec-h">Waiting for you</h3>
+          <ul className="list exec-box">
+            {approvals.map((a) => (
+              <li key={a.approvalId} className="list-row">
+                <div className="grow small">{a.label}</div>
+                {editable && (
+                  <div className="exec-actions">
+                    <button className="btn small primary" disabled={busy} onClick={() => decideAndAdvance(a.approvalId, "approve")}>
+                      Approve
+                    </button>
+                    <button className="btn small" disabled={busy} onClick={() => decideAndAdvance(a.approvalId, "reject")}>
+                      Reject
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <h3 className="exec-h">Execution graph</h3>
+      <Graph m={m} busy={busy} run={run} editable={editable} />
+
+      {detail?.state === "error" && <p className="small task-error">{detail.message}</p>}
+      {detail?.state === "ready" && (
+        <>
+          <Deliverables list={detail.value.deliverables} tasks={m.tasks} />
+          <Handoffs list={detail.value.handoffs} tasks={m.tasks} />
+          <details>
+            <summary className="small">History ({detail.value.events.length})</summary>
+            <Timeline events={detail.value.events} tasks={m.tasks} />
+          </details>
+        </>
+      )}
+
+      <div className="exec-actions">
+        <button className="btn small" onClick={() => setView("tasks")}>
+          Task Center
+        </button>
+        <span className="grow" />
+        {editable &&
+          missionButtons(m).map((a) => (
+            <button key={a} className={`btn small${a === "start" || a === "accept" ? " primary" : ""}`} disabled={busy} onClick={() => act(a)}>
+              {ACTION_LABEL[a]}
+            </button>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+function Graph({ m, busy, run, editable }: { m: MissionView; busy: boolean; run: Run; editable: boolean }) {
+  const cols = useMemo(() => graphColumns(m.tasks), [m.tasks]);
+  if (!m.tasks.length) return <p className="muted small">No steps yet.</p>;
+  return (
+    <div className="org-graph" aria-label="Execution graph">
+      {cols.map((col, i) => (
+        <div key={i} className="org-col">
+          {col.map((t) => (
+            <Node key={t.id} t={t} retry={editable && canRetry(m, t) ? () => run(() => retryMissionTask(m.id, t.id)) : null} busy={busy} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Node({ t, retry, busy }: { t: MissionTaskView; retry: (() => void) | null; busy: boolean }) {
+  return (
+    <div className={`exec-node org-node ${tone(t.state)}`}>
+      <b>{t.title}</b>
+      <span className="small">
+        {TASK_STATE_LABEL[t.state]}
+        {t.attempts > 1 ? ` · attempt ${t.attempts} of ${MISSION_LIMITS.maxAttempts}` : ""}
+        {t.revisions ? ` · revised ${t.revisions}×` : ""}
+      </span>
+      <span className="muted small">
+        {t.kind === "approval_gate" ? "Khaneil" : who(t.agentId, t.agentName)} · {deptName(t.department)}
+        {t.costUsd ? ` · ${usd(t.costUsd)}` : t.maxCostUsd ? ` · up to ${usd(t.maxCostUsd)}` : ""}
+      </span>
+      {(t.blockedReason || t.error) && <span className="small exec-why">{t.blockedReason ?? t.error}</span>}
+      {retry && (
+        <button className="btn small" disabled={busy} onClick={retry}>
+          Retry
+        </button>
+      )}
+    </div>
+  );
+}
+
+const isLink = (ref: string) => /^https:\/\//i.test(ref);
+
+function Deliverables({ list, tasks }: { list: DeliverableView[]; tasks: MissionTaskView[] }) {
+  if (!list.length) return null;
+  const by = new Map(tasks.map((t) => [t.id, t]));
+  return (
+    <div>
+      <h3 className="exec-h">Deliverables</h3>
+      <div className="org-deliverables">
+        {list.map((d) => (
+          <details key={d.key} className="exec-box" open={d.key === "executive-report"}>
+            <summary className="small">
+              <b>{d.title}</b> v{d.version} · <span className={d.dryRun ? "muted" : d.verified ? "org-ok" : "exec-why"}>{d.dryRun ? "simulated" : d.verified ? "checked by Atlas" : "not verified"}</span>
+              {d.taskId && by.get(d.taskId) ? ` · ${who(by.get(d.taskId)!.agentId, by.get(d.taskId)!.agentName)}` : ""}
+            </summary>
+            {d.summary && <p className="small org-summary">{d.summary}</p>}
+            {d.evidence.length > 0 && (
+              <ol className="small exec-sources">
+                {d.evidence.map((e, i) => (
+                  <li key={`${e.kind}-${i}`}>
+                    {isLink(e.ref) ? (
+                      <a href={e.ref} target="_blank" rel="noreferrer noopener">
+                        {e.title ?? e.ref}
+                      </a>
+                    ) : (
+                      <span>
+                        {e.kind === "n8n_execution" ? "n8n execution " : `${e.kind} `}
+                        {e.title ?? e.ref}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Handoffs({ list, tasks }: { list: HandoffView[]; tasks: MissionTaskView[] }) {
+  if (!list.length) return null;
+  const by = new Map(tasks.map((t) => [t.id, t]));
+  const title = (id: string | null) => (id ? (by.get(id)?.title ?? "a step") : "the mission");
+  return (
+    <details>
+      <summary className="small">Handoffs between departments ({list.length})</summary>
+      <ul className="list exec-box">
+        {list.map((h) => (
+          <li key={h.id} className="list-row">
+            <div className="grow small">
+              <b>{deptName(h.sourceDepartment)}</b> → <b>{deptName(h.targetDepartment)}</b>: {title(h.fromTask)} to {title(h.toTask)}
+              <div className="meta">
+                {h.messageType.replace(/_/g, " ")} · {h.status}
+                {h.deliverableIds.length ? ` · ${h.deliverableIds.join(", ")}` : ""}
+              </div>
+            </div>
+            <span className="muted small">{formatDateTime(h.at)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function Timeline({ events, tasks }: { events: MissionEventView[]; tasks: MissionTaskView[] }) {
+  if (!events.length) return <p className="muted small">No events yet.</p>;
+  const by = new Map(tasks.map((t) => [t.id, t]));
+  return (
+    <ul className="list exec-box exec-timeline">
+      {events.map((e) => (
+        <li key={e.id} className="list-row">
+          <div className="grow">
+            <div className="small">
+              <b>{e.taskId ? (by.get(e.taskId)?.title ?? e.kind) : e.kind}</b>
+              {e.toState ? ` → ${e.toState}` : ""} · {e.actor}
+            </div>
+            {e.detail && <div className="meta">{e.detail}</div>}
+          </div>
+          <span className="muted small">{formatDateTime(e.at)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

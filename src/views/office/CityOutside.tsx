@@ -14,6 +14,8 @@ import {layoutMap,keepRemovedLots,type GroupBy} from "../mapLayout";
 import {catalog as fullCatalog} from "../../catalog";
 import {buildScene} from "../map3d/scene";
 import {Traffic,Vehicles} from "../map3d/living";
+import {presentTeamResidence} from "../map3d/teamResidence";
+import {presentCommunityCafe} from "../map3d/cafeSite";
 import {Terrain,Landscape,Towers,Bridges,Kiosks,useGeometries,useMaterials,type PickHandlerSet} from "../map3d/models";
 export default function CityOutside({building="",projectId,span=16,clearSpan=span,elevation=0,allFloors=false,anchorAt,scaleOverride,extras}:{building?:string;projectId?:string;span?:number;
   /** Width of the interior to keep trees, rocks and paths out of, when it is wider than `span` (Circa's podium). */
@@ -28,7 +30,8 @@ export default function CityOutside({building="",projectId,span=16,clearSpan=spa
   const traffic=load<boolean>("mapTraffic",true);
   const {catalog,uncataloged}=useAtlas();
   const grouping=load<GroupBy>("mapProjectGrouping","district");
-  const source=useMemo(()=>buildScene(layoutMap(keepRemovedLots(catalog,fullCatalog),uncataloged,grouping)),[catalog,uncataloged,grouping]);
+  // Nov 29: the Team Residence Towers stand where the map draws them (teamResidence.ts), so their interior's city follows.
+  const source=useMemo(()=>presentCommunityCafe(presentTeamResidence(buildScene(layoutMap(keepRemovedLots(catalog,fullCatalog),uncataloged,grouping)))),[catalog,uncataloged,grouping]);
   const g=useGeometries(),m=useMaterials();
   const park=openLot(source.parks);
   const pick=useMemo<PickHandlerSet>(()=>({of:keys=>({keys,over:()=>{},out:()=>{},click:()=>{}})}),[]);

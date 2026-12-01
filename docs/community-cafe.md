@@ -1,9 +1,12 @@
 # Community Pavilion & Café
 
-A low public pavilion on the paved square the Intelligence Hub left, between the operations through
-street and the Marketplace boulevard, just east of the Atlas Automation Plaza. Atlas's agents spend
-free time there. It shows on the 3D map in the District grouping only (the other groupings close that
-square up).
+A low public pavilion on its own paved square on the lawn block west of the Team Residence Towers,
+south of the operations frontage street and across from the AI Engineering Center's garden (moved there
+Nov 29, `src/views/map3d/cafeSite.ts`; the square below the Atlas Automation Plaza it was first built on,
+the one the Intelligence Hub left, is an open paved square again). Atlas's agents spend free time
+there. It shows on the 3D map in the District grouping only (the café is planned from that first square,
+which the other groupings close up). The move happens only when the square clears every street, walk,
+building and park path; otherwise the café stays on its first square.
 
 ## What is built
 - Cream stone walls, a forest-green hipped roof with a gold fascia and ridge, and glass fronts on the

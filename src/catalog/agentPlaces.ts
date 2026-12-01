@@ -2,6 +2,7 @@ import { AGENT_RESIDENCE, agentJobs, type AgentJob } from "./agentJobs";
 import { buildingDisplayName } from "../modules/names";
 import { WORKSPACE } from "../modules/workspace";
 import type { Catalog } from "./types";
+import { landmarkWorkplace } from "./workplaces";
 
 /**
  * Where every catalog agent lives and works, for the hover card that names an agent wherever it
@@ -44,7 +45,7 @@ export function automationHomes(ids: string[]): Map<string, string> {
 /** Each landmark-operating agent's building, from workspace.yaml (`agents` on a landmark). */
 function landmarkWork(): Map<string, string> {
   const out = new Map<string, string>();
-  for (const l of WORKSPACE.landmarks) for (const id of l.agents ?? []) out.set(id, buildingDisplayName(`service:${l.id}`, l.name));
+  for (const l of WORKSPACE.landmarks) for (const id of l.agents ?? []) { const w = landmarkWorkplace(id)!; out.set(id, buildingDisplayName(w.key, w.name)); }
   return out;
 }
 

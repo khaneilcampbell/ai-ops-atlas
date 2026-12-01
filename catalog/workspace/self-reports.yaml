@@ -14,7 +14,7 @@
 # walks there. Once Khaneil publishes it, each agent with free time at its slot walks over and stays
 # a few minutes. Its real work always comes first.
 schema: atlas/self-reports-v1
-building: "service:financial:residence"   # Data Intelligence Center (buildings.yaml)
+building: "service:business-operations-hq"   # Business Operations Center (formerly Business Operations HQ), which houses the Data Intelligence Center module since its tower came off the map (Nov 24)
 n8n_workflow: SBtrX3tY3OKT8qzn
 time_zone: America/New_York
 stay_minutes: 6
@@ -40,3 +40,4 @@ report:
     benjaire-product-lab: "16:30"
     market-research: "17:00"
     development-hub-lead: "20:30"
+    career-studio-lead: "21:00"

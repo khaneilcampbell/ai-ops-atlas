@@ -22,9 +22,9 @@ async function shoot(page: Page, views: "each" | "groups", phone: boolean) {
       if (!state) throw new Error("Map renderer not found");
       const badges = state.scene.getObjectByName("named-agent-badges") as import("three").InstancedMesh | undefined;
       if (!badges) throw new Error("Named agents not drawn");
-      const [data, layout, planner, jobs, commute, named] = await Promise.all(["/src/catalog/index.ts", "/src/views/mapLayout.ts", "/src/views/map3d/scene.ts", "/src/catalog/agentJobs.ts", "/src/views/map3d/agentCommutes.ts", "/src/views/map3d/namedAgentPlan.ts"].map((u) => import(u)));
+      const [data, layout, planner, jobs, commute, named] = await Promise.all(["/src/catalog/index.ts", "/src/views/mapLayout.ts", "/src/views/map3d/mapScene.ts", "/src/catalog/agentJobs.ts", "/src/views/map3d/agentCommutes.ts", "/src/views/map3d/namedAgentPlan.ts"].map((u) => import(u)));
       const grouping = JSON.parse(localStorage.getItem("atlas:mapProjectGrouping") ?? '"district"');
-      const scene = planner.buildScene(layout.layoutMap(data.catalog, [], grouping));
+      const scene = planner.mapScene(layout.layoutMap(data.catalog, [], grouping));
       const j = jobs.agentJobs(data.catalog);
       const plan = named.planNamedAgents(scene, data.catalog.agents, j, commute.planAgentCommutes(scene, j));
       const e = badges.instanceMatrix.array;

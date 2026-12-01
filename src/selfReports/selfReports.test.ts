@@ -9,8 +9,9 @@ import { SELF_REPORTS, SELF_REPORT_ISSUES, parseSelfReports, reportTimeOn, repor
 describe("agent self-report schedule", () => {
   it("parses the workspace file with no problems: one named agent per half-hour slot", () => {
     expect(SELF_REPORT_ISSUES).toEqual([]);
-    expect(SELF_REPORTS.building).toBe("service:financial:residence");
-    expect(BUILDING_NAMES[SELF_REPORTS.building]?.displayName).toBe("Data Intelligence Center");
+    expect(SELF_REPORTS.building).toBe("service:business-operations-hq");
+    // Nov 24: the Data Intelligence Center's tower came off the map; its module and the report walk are at the HQ.
+    expect(BUILDING_NAMES[SELF_REPORTS.building]?.displayName).toBe("Business Operations Center");
     expect(SELF_REPORTS.workflowId).toBe("SBtrX3tY3OKT8qzn");
     const times = Object.values(SELF_REPORTS.slots);
     expect(new Set(times).size).toBe(times.length);

@@ -46,7 +46,7 @@ async function camera(page: Page): Promise<Cam> {
 }
 
 const BUILDINGS: { name: string; file: string; office: boolean }[] = [
-  { name: "Atlas Command Center", file: "office", office: true },
+  { name: "Agent Operations Center", file: "office", office: true },
   { name: "Commerce Operations Center", file: "commerce", office: true },
   { name: "Product Marketplace", file: "mall", office: false },
   { name: "Growth & Marketing Studio", file: "agency", office: false },
@@ -111,7 +111,7 @@ test("phone: the project interior still opens framed, touch unchanged", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await openAtlas(page, { light: "day" });
   await waitForScene(page);
-  await selectBuilding(page, "Atlas Command Center");
+  await selectBuilding(page, "Agent Operations Center");
   await settle(page, 2);
   await page.getByRole("button", { name: "Enter building", exact: true }).click();
   await settle(page, 4);

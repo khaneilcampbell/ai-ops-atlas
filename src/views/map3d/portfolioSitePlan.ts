@@ -24,11 +24,11 @@ export const PORTFOLIO_SITE={
   * Ground floor plus eight floors, as in the G+8 reference. It was twelve (Khaneil, 2026-11-08: taller);
   * Khaneil asked for it about a third shorter again on 2026-11-24, like the Development Hub.
   */
- floors:8,
+ floors:6,                                    // Nov 29: six 3 m storeys in the height eight 2.4 m ones made
  /** Floors it had when its roof was matched to the Operations Center; each floor keeps that height. */
  matchedFloors:12,
  ground:.66,
- storey:.5,
+ storey:.667,                                 // about 3.2 m against the agent figure (Nov 29; was 0.5)
  /** Roof terrace: the canopy's underside above the roof, its thickness, the parapet height. */
  canopy:{lift:.6,h:.06},
  parapet:.12,
