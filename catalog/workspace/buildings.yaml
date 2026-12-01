@@ -149,8 +149,3 @@ buildings:
   # Nov 24: filler buildings are named after the core building or place they are grouped with (workspace.yaml merged),
   # so the map reads by group. Nov 29: buildings that host a module again take that module's job as their name (Product Marketplace,
   # Atlas Library), and leftover filler names that repeated a core building got plain names (Ironwood Hall, Atlas Airport Cargo Hangar).
-  # Nov 24: Khaneil's new creative studios building on its own island west of the airport. Its
-  # desks are empty for now (Khaneil's choice), so it carries no module yet.
-  "service:creative-campus":
-    display_name: Atlas Creative Campus
-    organization: Atlas
