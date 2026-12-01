@@ -1,0 +1,1 @@
+- 2026-11-30 · Panels that read from the Atlas site (n8n runs, live feed, inquiries, reports, security, usage, website properties, health) now stop after 15 seconds with a clear message instead of loading forever (#579)

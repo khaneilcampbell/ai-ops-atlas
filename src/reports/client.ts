@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { onLiveEvents } from "../live/feed";
 import { validReport, type ReportAgent, type StoredReport } from "./model";
+import { fetchSite, siteFailure } from "../lib/http";
 
 // Reads an agent's stored reports from the site (server/reports.ts): the signed-in page through
 // /api/reports, the Mac app through its sync key. Refreshes when the live feed says a new one landed.
@@ -20,8 +21,8 @@ interface Page {
 
 async function fetchReports(agent: ReportAgent): Promise<Page | null> {
   if (isHostedWeb()) {
-    const r = await fetch(`/api/reports?agent=${encodeURIComponent(agent)}`, { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `The site answered ${r.status}.`);
+    const r = await fetchSite(`/api/reports?agent=${encodeURIComponent(agent)}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(await siteFailure(r));
     return (await r.json()) as Page;
   }
   if (isTauri()) {
