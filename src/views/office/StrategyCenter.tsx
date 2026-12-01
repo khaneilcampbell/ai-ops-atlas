@@ -14,6 +14,7 @@ import { GraphicsPicker, RealismCanvas, StudioEnvironment, useLiveAtlas, type Fo
 import { buildMaterialLibrary, type MaterialLibrary } from "../../realism/materials";
 import { RealismAsset, type Placement } from "../../realism/assets";
 import { drawWall, WALL_TABS, wallModel, type WallTab } from "../../realism/presentationWall";
+import { strategyLayout } from "../../realism/roomLayouts";
 import { assignSeats, strategyUnit, STRATEGY_NAME, STRATEGY_OFFICE_ID, STRATEGY_PLAN as P, type SeatAssignment } from "../../realism/strategyCenterPlan";
 import { useInteraction } from "../../interaction/store";
 import { chairId, strategyNavigator, strategyObjects } from "../../interaction/strategyCenterObjects";
@@ -52,10 +53,12 @@ function Camera() {
   return <OrbitControls ref={controls} makeDefault enablePan minDistance={1.5} maxDistance={HX + 2} maxPolarAngle={Math.PI * 0.62} minPolarAngle={Math.PI * 0.18} />;
 }
 
-/** The glass walls: barely tinted panes in the city's green-gray, which reflect the studio environment when it's on. */
-function Glass({ night }: { night: boolean }) {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#a9c2b8", transparent: true, opacity: night ? 0.1 : 0.14, roughness: 0.04, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }), [night]);
-  useEffect(() => () => mat.dispose(), [mat]);
+/**
+ * The glass walls, floor to ceiling: the library's room glass (materials.ts), which reflects the studio environment
+ * when it's on and the same code-drawn sky as the Command Center's exterior when it's off.
+ */
+function Glass({ lib }: { lib: MaterialLibrary }) {
+  const mat = lib.get("glass");
   return (
     <group>
       <mesh position={[0, P.windows.head / 2, -HZ + 0.03]} material={mat}><planeGeometry args={[P.room.width, P.windows.head]} /></mesh>
@@ -121,26 +124,34 @@ function Lights({ spec, night }: { spec: GraphicsSpec; night: boolean }) {
   );
 }
 
-function Room({ spec, night, seats, onSeat, wall, tab, onWall }: { spec: GraphicsSpec; night: boolean; seats: SeatAssignment[]; onSeat: (i: number) => void; wall: ReturnType<typeof wallModel>; tab: WallTab; onWall: () => void }) {
-  const lib = useMemo(() => buildMaterialLibrary(spec, night), [spec, night]);
+function Room({ spec, night, onSeat, wall, tab, onWall }: { spec: GraphicsSpec; night: boolean; seats: SeatAssignment[]; onSeat: (i: number) => void; wall: ReturnType<typeof wallModel>; tab: WallTab; onWall: () => void }) {
+  const lib = useMemo(() => buildMaterialLibrary(spec, night, undefined, true), [spec, night]);
+  // The photographic textures arrive after the first frame; redraw once they have.
+  const { invalidate: redraw } = useThree();
+  useEffect(() => { let live = true; lib.ready.then(() => { if (live) redraw(); }); return () => { live = false; }; }, [lib, redraw]);
   useEffect(() => () => lib.dispose(), [lib]);
   useEffect(() => { (window as unknown as { __strategyCenter?: object }).__strategyCenter = { textureBytes: lib.textureBytes }; }, [lib]);
   const shadow = spec.shadowMap > 0;
-  const chairs = useMemo<Placement[]>(() => seats.map((s) => ({ p: [s.seat.at[0], 0, s.seat.at[1]], yaw: s.seat.yaw })), [seats]);
+  // One layout for this room and the building cutaway (realism/roomLayouts.ts); the chairs keep their seat order for picking.
+  const layout = useMemo(() => strategyLayout(spec.decor === "all" ? "all" : "some"), [spec.decor]);
+  const piece = (name: string) => layout.pieces.find((q) => q.name === name)!.items as Placement[];
   const origin = useMemo<Placement[]>(() => [{ p: [0, 0, 0] }], []);
-  const frame = useMemo<Placement[]>(() => [{ p: [-HX + 0.12, 0, 0], yaw: Math.PI / 2 }], []);
-  const trees = useMemo<Placement[]>(() => spec.decor === "all" ? [{ p: [HX - 0.9, 0, HZ - 0.9] }, { p: [-HX + 0.9, 0, -HZ + 0.9] }, { p: [-HX + 0.9, 0, HZ - 0.9] }] : [{ p: [HX - 0.9, 0, HZ - 0.9] }], [spec.decor]);
   return (
     <group>
       <RealismAsset name="shell" items={origin} lib={lib} cast={false} receive={shadow} />
-      <RealismAsset name="table" items={origin} lib={lib} cast={shadow} receive={shadow} />
-      {spec.decor === "all" && <RealismAsset name="table_planting" items={origin} lib={lib} cast={false} receive={false} />}
-      <RealismAsset name={spec.lod === 0 ? "exec_chair" : "exec_chair_lod1"} items={chairs} lib={lib} cast={shadow} receive={shadow} onPick={onSeat} />
-      <RealismAsset name="screen_frame" items={frame} lib={lib} cast={false} receive={shadow} />
-      <RealismAsset name="planter_tree" items={trees} lib={lib} cast={shadow} receive={false} />
+      <RealismAsset name="table" items={piece("table")} lib={lib} cast={shadow} receive={shadow} />
+      {spec.decor === "all" && <RealismAsset name="table_planting" items={piece("table_planting")} lib={lib} cast={false} receive={false} />}
+      <RealismAsset name={spec.lod === 0 ? "exec_chair" : "exec_chair_lod1"} items={piece("exec_chair")} lib={lib} cast={shadow} receive={shadow} onPick={onSeat} />
+      <RealismAsset name="screen_frame" items={piece("screen_frame")} lib={lib} cast={false} receive={shadow} />
+      <RealismAsset name="planter_tree" items={piece("planter_tree")} lib={lib} cast={shadow} receive={false} />
+      {/* The room's walls, glazing and linear lights, from the shared architectural kit (assets/atlas-kit). */}
+      <RealismAsset name="wall_panel" dir="atlas-kit" items={piece("wall_panel")} lib={lib} cast={false} receive={shadow} />
+      <RealismAsset name="window_bay" dir="atlas-kit" items={piece("window_bay")} lib={lib} cast={false} receive={shadow} />
+      <RealismAsset name="ceiling_light" dir="atlas-kit" items={piece("ceiling_light")} lib={lib} cast={false} receive={false} />
       {spec.floorReflection && <ReflectiveFloor lib={lib} />}
       {spec.contactShadows && <ContactShadows frames={1} position={[0, 0.016, 0]} scale={[P.room.width, P.room.depth]} resolution={512} blur={2.6} opacity={0.55} far={1.2} color="#000000" />}
       <Wall spec={spec} tab={tab} data={wall} onClick={onWall} />
+      <Glass lib={lib} />
     </group>
   );
 }
@@ -232,7 +243,7 @@ export default function StrategyCenter({ light }: { light: LightMode }) {
         </Suspense>
         <InteractionDriver />
         {chair && panel === "menu" && <ActionRing object={chair} agentId={agent} onAction={act} />}
-        <Glass night={night} />
+        {/* The room's glass is drawn inside Room from the shared kit (PR #565), not here. */}
         <SeatTags seats={seats} picked={picked} onSeat={pickSeat} />
         {/* The live city outside, from this room's own place on Floor 2 (the Command Center's map footprint). */}
         <CityOutside building={GALLERIA_NAME} span={P.room.width} clearSpan={70} elevation={STRATEGY_FLOOR_Y}

@@ -3,9 +3,10 @@
   "unit": "F3-market",
   "poly": [[59, 10], [72, 8], [77.5, 24], [76, 44], [66, 54], [59, 52]],
   "room": { "height": 3.6, "floorY": 13 },
-  "windows": { "head": 3.35, "mullionStep": 1.5, "mullion": 0.06 },
+  "windows": { "head": 3.35, "mullionStep": 2.8, "mullion": 0.06, "_mullionStep": "Matches the exterior curtain wall's pane width (GLASS_PANE_M in galleriaPlan.ts)." },
   "desks": { "x0": 62, "x1": 73, "y0": 16, "y1": 46, "step": 5 },
-  "workstation": { "width": 1.6, "depth": 0.8, "top": 0.74, "screen": [0.62, 0.36], "screenY": 1.02, "screenBack": 0.22 },
-  "opsWall": { "z0": -5.5, "z1": 5.5, "screen": [8.4, 2.6], "bottom": 0.55 },
-  "uvScale": 64
+  "workstation": { "width": 1.6, "depth": 0.8, "top": 0.74, "screen": [0.54, 0.31], "screenY": 1.02, "screenBack": 0.22, "monitors": 3, "screenAngle": 0.32, "task": { "led": 0.012 } },
+  "opsWall": { "z0": -5.5, "z1": 5.5, "screen": [8.4, 2.6], "bottom": 0.55, "segments": 5, "sag": 0.45, "_segments": "The operations wall is five flat panels on an arc that bows toward the walnut wall by `sag` metres at its middle, so the wall wraps the room." },
+  "uvScale": 64,
+  "anchors": { "approach": 0.8, "stand": 0.6, "seatHeight": 0.47 }
 }

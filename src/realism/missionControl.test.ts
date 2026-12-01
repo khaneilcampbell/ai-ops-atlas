@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { catalog } from "../catalog";
 import { GALLERIA_UNITS, GALLERIA_FLOORS } from "../views/map3d/galleriaPlan";
 import { CC_DESK_ROOMS, seatCommandCenterAgents } from "../views/office/commandCenterInteriorPlan";
-import { ATRIUM_X, MISSION_PLAN as P, MISSION_POLY, insideRoom, missionDesks, missionUnit, opsWall, workstations } from "./missionControlPlan";
+import { ATRIUM_X, MISSION_PLAN as P, MISSION_POLY, deskAnchors, deskLocal, deskMonitors, insideRoom, missionDesks, missionUnit, opsWall, opsWallPanels, workstations } from "./missionControlPlan";
 import { MISSION_ASSETS } from "./assets";
 import { CC_STYLE, CC_SWATCHES } from "./designSystem";
 import { atlasSize, tileUv } from "./deskScreens";
@@ -60,12 +60,62 @@ describe("Mission Control plan", () => {
     const n = workstations().length, { w, h } = atlasSize(n);
     expect(w).toBeLessThanOrEqual(2048);
     expect(h).toBeLessThanOrEqual(2048);
-    const a = tileUv(0, n, 0), b = tileUv(0, n, 1), c = tileUv(n - 1, n, 1);
+    const a = tileUv(0, n, 0), b = tileUv(0, n, 1), c = tileUv(0, n, 2), d = tileUv(n - 1, n, 2);
     expect(b.u).toBeCloseTo(a.u + a.uw);
-    expect(c.v).toBeGreaterThanOrEqual(0);
+    expect(c.u).toBeCloseTo(b.u + b.uw);
+    expect(d.u + d.uw).toBeLessThanOrEqual(1 + 1e-9);
+    expect(d.v).toBeGreaterThanOrEqual(0);
   });
   it("ships switched off behind its own Labs flag", () => {
     expect(flagOn("commandCenterRealism")).toBe(false);
+  });
+});
+
+describe("Mission Control workstations and operations wall (architectural overhaul, milestone 2)", () => {
+  const desks = workstations();
+  it("fits three monitors on each desk's bar arm, the outer two turned in toward the user", () => {
+    const m = deskMonitors(), sw = P.workstation.screen[0];
+    expect(m).toHaveLength(P.workstation.monitors);
+    expect(m[0]).toEqual({ x: 0, z: expect.any(Number), turn: 0 });
+    for (const s of m.slice(1)) {
+      expect(Math.abs(s.x) + (Math.cos(s.turn) * sw) / 2).toBeLessThan(P.workstation.width / 2 + 0.05);
+      expect(Math.sign(s.turn)).toBe(-Math.sign(s.x));   // turned toward the middle
+      expect(s.z).toBeGreaterThan(m[0].z);                 // and forward, toward the user
+    }
+  });
+  it("curves the operations wall: joined flat panels, the middle where the wall was, the ends brought forward by the sag", () => {
+    const panels = opsWallPanels(), o = opsWall(), w = P.opsWall;
+    expect(panels).toHaveLength(w.segments);
+    expect(panels[0].u0).toBe(0);
+    expect(panels.at(-1)!.u1).toBe(1);
+    panels.slice(1).forEach((p, i) => expect(p.u0).toBe(panels[i].u1));
+    const total = panels.reduce((n, p) => n + p.width, 0);
+    expect(total).toBeLessThan(w.screen[0] * 1.06);
+    expect(total).toBeGreaterThan(w.screen[0]);
+    const mid = panels[Math.floor(panels.length / 2)];
+    expect(mid.x).toBeCloseTo(o.x, 1);
+    expect(Math.abs(mid.yaw + Math.PI / 2)).toBeLessThan(1e-6);   // the middle panel faces straight into the room
+    for (const p of [panels[0], panels.at(-1)!]) expect(o.x - p.x).toBeGreaterThan(w.sag * 0.5);
+    for (const p of panels) expect(insideRoom(p.x, p.z)).toBe(true);
+  });
+  it("leaves a walkway between the curved wall and the nearest desks", () => {
+    const panels = opsWallPanels(), hd = P.workstation.depth / 2;
+    for (const d of desks) for (const p of panels) {
+      if (Math.abs(p.z - d.at[1]) > P.workstation.width / 2 + p.width / 2) continue;
+      expect(p.x - (d.at[0] + hd), `desk ${d.index}`).toBeGreaterThan(0.9);
+    }
+  });
+  it("gives every workstation seat, approach, stand and exit anchors inside the room and clear of the other desks", () => {
+    for (const d of desks) {
+      const a = deskAnchors(d);
+      expect(a.seat).toEqual(deskLocal(d.at, d.yaw, 0, 0.55));
+      for (const p of [a.seat, a.approach, a.stand, a.exit]) {
+        expect(insideRoom(p[0], p[1]), `desk ${d.index}`).toBe(true);
+        for (const o of desks) if (o !== d) expect(Math.hypot(p[0] - o.at[0], p[1] - o.at[1]), `desk ${d.index} near ${o.index}`).toBeGreaterThan(1);
+      }
+      // The approach is behind the chair, away from the screens the sitter faces (+x).
+      expect(a.approach[0]).toBeLessThan(a.seat[0] - 0.5);
+    }
   });
 });
 

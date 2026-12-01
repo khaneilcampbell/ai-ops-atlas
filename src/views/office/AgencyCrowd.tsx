@@ -1,13 +1,15 @@
-import {useLayoutEffect,useMemo,useRef} from 'react';
+import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import {poseAt,type CrowdPerson} from './agencyCrowdPlan';
+import {NpcTag} from './NpcCrowd';
 
 const SKIN=['#c79875','#a8744f','#e0b48e','#8a5a3c','#d9a27c'];
 /**
  * One floor's people as two instanced meshes (bodies and heads), posed from agencyCrowdPlan's
  * scripted paths. It draws on the frames the interior's FramePacer already paces, so it adds no
- * render loop of its own; with `animate` off (reduced motion) everyone holds a still pose.
+ * render loop of its own; with `animate` off (reduced motion) everyone holds a still pose. A person marked as an NPC
+ * (the Command Center's crowd) shows "NPC" and what it is doing on hover or tap.
  */
 export default function AgencyCrowd({people,animate}:{people:CrowdPerson[];animate:boolean}){
  const body=useRef<THREE.InstancedMesh>(null),head=useRef<THREE.InstancedMesh>(null);
@@ -30,9 +32,12 @@ export default function AgencyCrowd({people,animate}:{people:CrowdPerson[];anima
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[people]);
  useFrame(state=>{if(animate)place(state.clock.elapsedTime);});
+ const [tag,setTag]=useState<{person:CrowdPerson;at:THREE.Vector3}|null>(null);
+ const pick=(i:number|undefined,hit:THREE.Vector3)=>{const p=i===undefined?undefined:people[i];setTag(p?.role==='npc'?{person:p,at:hit.clone().setY(hit.y+.7)}:null);};
  if(!people.length)return null;
  return <group>
-  <instancedMesh ref={body} args={[undefined,undefined,people.length]} castShadow frustumCulled={false}><cylinderGeometry args={[.16,.19,.65,10]}/><meshStandardMaterial roughness={.7}/></instancedMesh>
+  <instancedMesh ref={body} args={[undefined,undefined,people.length]} castShadow frustumCulled={false} onPointerOver={e=>{e.stopPropagation();pick(e.instanceId,e.point);}} onPointerOut={()=>setTag(null)} onClick={e=>{e.stopPropagation();pick(e.instanceId,e.point);}}><cylinderGeometry args={[.16,.19,.65,10]}/><meshStandardMaterial roughness={.7}/></instancedMesh>
   <instancedMesh ref={head} args={[undefined,undefined,people.length]} castShadow frustumCulled={false}><sphereGeometry args={[.18,12,9]}/><meshStandardMaterial roughness={.6}/></instancedMesh>
+  {tag&&<NpcTag person={tag.person} at={tag.at}/>}
  </group>;
 }
