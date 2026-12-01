@@ -3,6 +3,7 @@ import { CC_STYLE } from "./designSystem";
 import { drawBrushed, drawSky } from "./ccMaterials";
 import { STRATEGY_PLAN } from "./strategyCenterPlan";
 import type { GraphicsSpec } from "./graphics";
+import { rng } from "./rng";
 
 /**
  * The Realism Engine's material library: physically based materials for the names the Blender assets carry
@@ -21,11 +22,7 @@ export type MaterialName =
   // Command Center NPCs: their clothes and skin are baked into vertex colours (assets/cc-people).
   | "npc";
 
-/** A small seeded generator, so a texture looks the same on every load and in screenshot checks. */
-export function rng(seed: number) {
-  let s = seed >>> 0 || 1;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-}
+export { rng };
 
 function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");

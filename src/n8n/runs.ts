@@ -3,6 +3,7 @@ import type { Agent } from "../catalog/types";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { n8nWorkflowIds } from "./links";
 import { FAILED, type N8nSnapshot, type N8nWorkflowRuns } from "./types";
+import { fetchSite, siteFailure } from "../lib/http";
 
 // Recent n8n runs for the Workflow Automation Plant. The site reads n8n with Khaneil's read-only key
 // (server/n8n.ts); the page asks /api/n8n behind Access, the Mac app asks through its Rust shell
@@ -30,8 +31,8 @@ const subscribe = (w: () => void) => {
 
 async function fetchRuns(): Promise<N8nSnapshot | null> {
   if (isHostedWeb()) {
-    const r = await fetch("/api/n8n", { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `The site answered ${r.status}.`);
+    const r = await fetchSite("/api/n8n", { cache: "no-store" });
+    if (!r.ok) throw new Error(await siteFailure(r));
     return (await r.json()) as N8nSnapshot;
   }
   if (isTauri()) {

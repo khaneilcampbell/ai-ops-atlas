@@ -1,0 +1,1 @@
+- 2026-12-01 · Library and GitHub Actions updates bundled into one release, so Atlas updates once instead of six times (no visible change)
