@@ -1,0 +1,1 @@
+- 2026-12-01 · Fixed the Mac app showing Business Operations Center and the Vendor & Supplier Hub as plain green boxes: the app's security policy blocked it from loading its own bundled 3D models. It now allows its own files and still nothing from the internet (#601)
