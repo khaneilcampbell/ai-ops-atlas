@@ -319,6 +319,20 @@
    "automations": 0
   },
   {
+   "id": "service:creative-campus",
+   "name": "Atlas Creative Campus",
+   "kind": "Landmark",
+   "area": "Creative Campus island",
+   "status": "Planned",
+   "project": "",
+   "source": "src/views/map3d/creativeCampusPlan.ts",
+   "organization": "Atlas",
+   "module": "",
+   "agent_ids": [],
+   "ai_agents": 0,
+   "automations": 0
+  },
+  {
    "id": "service:atlas-marketplace",
    "name": "Product Marketplace",
    "kind": "Landmark",
@@ -2292,6 +2306,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-01T03:54:58.999Z",
- "commit": "7e86e4bc1b8282fbaa7463a0e03bc86ae760d3bf"
+ "generated_at": "2026-12-01T04:04:02.573Z",
+ "commit": "607a49edf33a0d675d76f47146a55848d95365a6"
 }
