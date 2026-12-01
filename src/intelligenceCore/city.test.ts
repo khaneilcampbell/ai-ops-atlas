@@ -85,7 +85,7 @@ describe("City: infrastructure telemetry", () => {
     expect(rows.find((r) => r.id === "hostinger")).toBeUndefined();
     expect(rows.find((r) => r.id === "deploys")?.state).toBe("unavailable");
     expect(rows.find((r) => r.id === "business-tools")?.state).toBe("unavailable");
-    expect(rows.find((r) => r.id === "backups")?.line).toMatch(/Not documented/);
+    expect(rows.find((r) => r.id === "backups")).toMatchObject({ state: "warning", line: expect.stringMatching(/no automatic backups/) });
     expect(rows.some((r) => r.state === "ok")).toBe(false);
   });
 

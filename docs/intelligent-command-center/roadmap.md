@@ -530,9 +530,11 @@ migration and no external action.
     `server/n8n.ts`): which outside services they use, and their failed runs. Only the node type is
     read; no credential or parameter.
   - Hostinger is not listed: Khaneil stopped using it (the VPS was removed on 2026-10-28).
-  - Resource usage and backups say "Not connected". The hosts are managed (Cloudflare Pages, n8n Cloud,
-    GitHub) and don't report CPU or memory; Cloudflare request and error counts would need Account
-    Analytics: Read on the site's token. No backup setting is recorded.
+  - Resource usage says "Not connected". The hosts are managed (Cloudflare Pages, n8n Cloud, GitHub)
+    and don't report CPU or memory; Cloudflare request and error counts would need Account Analytics:
+    Read on the site's token.
+  - Backups is a warning: the Atlas database is on Supabase's Free plan (checked 2026-11-30), which has
+    no automatic backups. `BACKUP_LINE` in `city.ts` says so and needs updating if that changes.
   - Nothing unread is green.
 - **Incident lifecycle.** This is kept on the device (`atlas:core-incidents`).
   1. Detected and classified from the Core's incidents, with read-only diagnostics and a fixed recommended fix per source.

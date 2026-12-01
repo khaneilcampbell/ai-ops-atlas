@@ -204,9 +204,16 @@ export function infrastructureCoverage(state: OperationalState, extras: Coverage
   rows.push(securityRow(extras.security));
   rows.push(businessToolsRow(state));
   rows.push({ id: "resources", label: "Resource usage (CPU, memory, storage)", state: "not-connected", line: "Atlas runs on managed hosts (Cloudflare Pages, n8n Cloud, GitHub), which don't report CPU or memory. Cloudflare's request and error counts need Account Analytics: Read on the site's Cloudflare token." });
-  rows.push({ id: "backups", label: "Backup status", state: "not-connected", line: "Not documented: no backup job reports to Atlas, and the database provider's backup setting isn't recorded." });
+  rows.push({ id: "backups", label: "Backup status (Atlas database on Supabase)", state: "warning", line: BACKUP_LINE });
   return rows;
 }
+
+/**
+ * The Atlas Postgres database is on Supabase (project "atlas", org Benjaire). Checked 2026-11-30: the
+ * org is on the Free plan, and Supabase only backs up Pro, Team and Enterprise projects
+ * (https://supabase.com/docs/guides/platform/backups). Update this when the plan or a backup job changes.
+ */
+export const BACKUP_LINE = "Supabase Free plan (checked 2026-11-30): no automatic backups. Pro adds daily backups kept 7 days; on Free, a scheduled supabase db dump to off-site storage is the alternative.";
 
 function deploysRow(hosts: HostReading[] | undefined): CoverageRow {
   const base = { id: "deploys", label: "Deployments (Cloudflare Pages, GitHub Releases, websites)" };
