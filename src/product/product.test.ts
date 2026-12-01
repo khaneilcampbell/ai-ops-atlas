@@ -398,6 +398,9 @@ describe("desktop and web build compatibility", () => {
     expect(tauri.build.frontendDist).toBe("../dist");
     expect(tauri.app.security.csp).toMatch(/default-src 'self'/);
     expect(tauri.app.security.csp).not.toMatch(/https?:\/\/(?!ipc\.localhost)/);
+    // The app fetches its own bundled 3D models (public/models, three.js FileLoader uses fetch). Without 'self' in
+    // connect-src the Mac app blocked them and showed the plain green stand-in boxes (Business Operations Center, Dec 1).
+    expect(tauri.app.security.csp).toMatch(/connect-src 'self' /);
     expect(tauri.plugins.updater.pubkey.length).toBeGreaterThan(40);
     expect(tauri.plugins.updater.endpoints[0]).toMatch(/^https:\/\/github\.com\/.+\/latest\.json$/);
   });
