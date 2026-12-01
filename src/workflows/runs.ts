@@ -7,7 +7,7 @@ import { ATLAS, type Actor } from "../tasks/types";
 import { resolveNode } from "./engine";
 import { definitionProblems, topoOrder, upstream } from "./graph";
 import type { Goal, WorkflowDefinition, WorkflowRun } from "./types";
-import { writeWithRoom } from "../lib/storage";
+import { localStorageBackend } from "../lib/storage";
 
 // Live workflow runs. A run is only a list of pointers: node -> Task Center task, plus a frozen copy
 // of the definition. Status, approvals and history stay in the Task Center, which also enforces
@@ -20,21 +20,7 @@ interface RunFile {
   runs: WorkflowRun[];
 }
 
-export const localRunBackend: Backend = {
-  read: () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  write: (raw) => writeWithRoom(KEY, raw),
-  watch: (fn) => {
-    const on = (e: StorageEvent) => e.key === KEY && fn();
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
-  },
-};
+export const localRunBackend: Backend = localStorageBackend(KEY);
 
 function parse(raw: string | null): WorkflowRun[] {
   if (!raw) return [];
