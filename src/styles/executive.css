@@ -33,7 +33,7 @@
 .exec-context ul { margin: 4px 0 0; padding-left: 18px; }
 .exec-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .exec-actions .grow { flex: 1; }
-.exec-actions select, .exec-note { border: 1px solid var(--sage-300); border-radius: 8px; padding: 3px 6px; font: inherit; font-size: var(--text-sm); background: var(--white); color: var(--ink); }
+.exec-actions select, .exec-note { border: 1px solid var(--sage-300); border-radius: var(--radius-sm); padding: 3px 6px; font: inherit; font-size: var(--text-sm); background: var(--white); color: var(--ink); }
 .exec-note { min-width: 180px; flex: 1; }
 .exec-closed { margin-top: 4px; }
 .exec-brief { border-top: 1px solid var(--sage-200); padding: 12px 20px 16px; }
