@@ -30,7 +30,7 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 2. Executive Intelligence | Built, in review | #578 (stacked on #572) | 1; Executive control plane (#508, merged); missions (#552-#560) |
 | 3. Intelligent agent dispatch | Built, in review | #581 (stacked on #578) | 1, 2; Task Center routing; capability grants |
 | 4. Organizational memory and knowledge | Built, in review | #582 (stacked on #581) | Migration 0003 (applied); Output Library |
-| 5. Smart building interactions | Built, in review | (draft PR, stacked on #586) | Interaction Engine and the realism stack (on main as 9545d93) |
+| 5. Smart building interactions | Built, in review | #590 (stacked on #586) | Interaction Engine and the realism stack (on main as 9545d93) |
 | 6. Strategy meetings | Built, in review (3D wall: Phase 5) | #583 (stacked on #582) | 2, 3, 4, 5; Strategy Center chairs |
 | 7. Scenario planning | Built, in review | #584 (stacked on #583) | 2, 4; missions engine |
 | 8. Organizational learning | Built, in review (scheduled review in n8n needs Khaneil) | #585 (stacked on #584) | 4; evaluation and improvement (`src/intelligence/`) |
