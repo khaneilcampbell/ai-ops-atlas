@@ -34,8 +34,8 @@ adds, what was tested, and what is still missing. Update it in the same pull req
 | 6. Strategy meetings | Built, in review (3D room waits for Phase 5) | #583 (stacked on #582) | 2, 3, 4, 5; Strategy Center chairs |
 | 7. Scenario planning | Built, in review | #584 (stacked on #583) | 2, 4; missions engine |
 | 8. Organizational learning | Built, in review (scheduled review in n8n needs Khaneil) | #585 (stacked on #584) | 4; evaluation and improvement (`src/intelligence/`) |
-| 9. City-wide coordination | Not started | | 1-8 |
-| Natural language Mission Control | Vertical slice built, in review; first live run waits for Khaneil ([doc](../natural-language-mission-control.md)) | #587 (stacked on #585) | 2, 3; missions engine; orchestrator Business Operations step |
+| 9. City-wide coordination | Built, in review (map lighting for incidents waits for Phase 5) | #586 (stacked on #585) | 1-8 |
+| Natural language Mission Control | Vertical slice built, in review; first live run waits for Khaneil ([doc](../natural-language-mission-control.md)) | #587 | 2, 3; missions engine; orchestrator Business Operations step |
 
 ## Phase 0: architecture audit (2026-11-30, main at 81f8ee9)
 
@@ -496,12 +496,89 @@ Lint, typecheck: pass. `npm test`: 2989 pass, 1 fail (the known `scene.test.ts` 
 
 Screenshots at 1512 and 390 use labelled fixture evaluations seeded only in the screenshot spec.
 
-## Phases 5 and 9: plans
+## Phase 9: City-wide coordination
+
+Branch `claude/project-thread-l4tr5e-phase9`, stacked on Phase 8. Read-only. There are no new routes, no
+migration and no external action.
+
+### What was built (`src/intelligenceCore/city.ts`, `src/views/core/CityConsole.tsx`)
+
+- **Organizational integration.** The City Operations section lists every enabled building that
+  houses a module, read from the module registry (`workspaceBuildings`: catalog projects with a module,
+  plus landmarks). It invents no building. For each building it shows:
+  - its agents and how many are working
+  - the open missions its agents work on
+  - the incidents of its module
+
+  Each building's health is one of:
+  - critical: a critical incident
+  - needs attention: an incident or a failing agent
+  - healthy: agents report and nothing is open
+  - not verified: nothing was read for it, and it is never shown as healthy
+
+  Not-verified buildings are folded behind a button.
+- **Cross-district missions.** `missionRoutes()` follows each open mission across buildings in plan
+  order, with the steps done at each stop, the hand-offs where a step depends on another building's
+  step, the spend against the budget, and the state. The missions engine already coordinates the example
+  mission's sequence (interpret, retrieve memory, dispatch, research, commercial, finance, engineering,
+  report, owner review). This is the city view of it.
+- **Infrastructure telemetry.** `infrastructureCoverage()` has one row per source the brief names.
+  - Read from what the Core holds: service availability, n8n, GitHub CI, the database (with latency),
+    AI API usage and sign-in.
+  - Deployments come from each host's deploys (the same reads as the Infrastructure Operations Hub),
+    and security alerts from the GitHub alert counts (the Security & Infrastructure Center).
+  - Business tools come from the n8n node types of each published workflow (`toolsOf()` in
+    `server/n8n.ts`): which outside services they use, and their failed runs. Only the node type is
+    read; no credential or parameter.
+  - Hostinger is not listed: Khaneil stopped using it (the VPS was removed on 2026-10-28).
+  - Resource usage says "Not connected". The hosts are managed (Cloudflare Pages, n8n Cloud, GitHub)
+    and don't report CPU or memory; Cloudflare request and error counts would need Account Analytics:
+    Read on the site's token.
+  - Backups is a warning: the Atlas database is on Supabase's Free plan (checked 2026-11-30), which has
+    no automatic backups. `BACKUP_LINE` in `city.ts` says so and needs updating if that changes.
+  - Nothing unread is green.
+- **Incident lifecycle.** This is kept on the device (`atlas:core-incidents`).
+  1. Detected and classified from the Core's incidents, with read-only diagnostics and a fixed recommended fix per source.
+  2. Assigned: the suggested assignee is an available agent in the module's building, otherwise Khaneil.
+  3. Fix approved: this creates a Task Center task that requires approval.
+  4. Resolved, either when Atlas's checks stop seeing the incident or when Khaneil marks it resolved.
+  5. Reviewed: a post-incident review note.
+
+  Nothing acts on a system.
+- **Opening the Core from anywhere.** Searching "intelligence", "core", "scenario", "incident" and
+  similar words in the header search offers the Intelligence Core. It also still opens from the Command
+  Center building and the Command Center tab.
+
+### Decisions and limits
+
+- City lighting: the map already lights buildings from verified agent runs (`useBuildingActivity`,
+  `ActivityGlow`). Lighting buildings for Core incidents would keep the Core running whenever the map is
+  open, and it touches the map the realism stack is changing. It is left for Phase 5, where the in-building
+  responses are built on that stack.
+- The lifecycle lives on the device, like the Task Center. A server incident table (`eng_incidents`) is the
+  path to sharing it between the Mac and the web page.
+- Remediation is never executed by Atlas. An approved fix is a task, which waits for approval again before
+  it runs.
+
+### Testing (2026-11-30)
+
+Lint, typecheck: pass. `npm test`: 2998 pass, 1 fail (the known `scene.test.ts` timing test). There are
+9 new tests:
+- the directory matches the registry
+- unknown is never healthy
+- incidents map to their module's building
+- mission route stops and hand-offs
+- coverage honesty
+- the lifecycle from detection to review
+- no duplicate incidents
+
+Screenshots at 1512 and 390.
+
+## Phase 5: plan
 
 Each plan names what it reuses. Details are filled in when the phase starts.
 
 - **Phase 5, smart building.** Extend the Interaction Engine object registry to the Command Center's
   objects on top of the realism stack branches (coordinate with that thread; files `src/interaction/*`,
-  `GalleriaInterior.tsx`); room responses driven by Phase 1 events.
-- **Phase 9, city-wide.** Server event table and fan-out; incident lifecycle on top of Phase 1 incidents
-  and `eng_incidents`; building lighting from verified state using existing nameplate and glow systems.
+  `GalleriaInterior.tsx`); room responses driven by Phase 1 events; the 3D Strategy Center renders
+  `strategyRoom()`; city lighting for Core incidents uses `cityDirectory()` health.

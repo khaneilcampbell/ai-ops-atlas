@@ -29,4 +29,5 @@
 /* Command Center Floor 2: the ways into the realistic rooms, stacked. */
 .cc-realism-ctas{position:absolute;left:18px;bottom:96px;z-index:31;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .cc-realism-ctas .residence-visit-cta{position:static}
-@media(max-width:650px){.cc-realism-ctas{left:10px;bottom:84px}}
+/* On a phone the floor buttons and the note fill the bottom, so the ways into the rooms sit under the title instead. */
+@media(max-width:650px){.cc-realism-ctas{left:10px;right:10px;bottom:auto;top:172px;flex-direction:row;flex-wrap:wrap;gap:6px}.cc-realism-ctas .residence-visit-cta{font-size:12px;padding:7px 11px}}

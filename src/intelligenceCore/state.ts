@@ -10,7 +10,7 @@ import type { MemoryRecord } from "../intelligence/types";
 import type { IdentityStatus } from "../registry/agentStatus";
 import type { StoredTask } from "../tasks/types";
 import type { UsageRecord } from "../usage/model";
-import type { AgentLine, ApprovalLine, Freshness, Incident, OperationalState, OutputLine, RunLine, SourceStatus, TaskLine, UsageSummary } from "./types";
+import type { AgentLine, ApprovalLine, Freshness, Incident, OperationalState, OutputLine, RunLine, SourceStatus, TaskLine, ToolLine, UsageSummary } from "./types";
 
 // Builds the Intelligence Core's operational state from what the owning systems already loaded.
 // Pure: the same input always gives the same state, so it is tested without a browser or network.
@@ -144,6 +144,22 @@ function missionsSection(input: CoreInput): { section: OperationalState["mission
   };
 }
 
+/** Each business service the published workflows use, with their failures and newest run. */
+export function toolLines(published: { tools?: string[]; failures24h: number; runs: { startedAt: string | null }[] }[]): ToolLine[] {
+  const by = new Map<string, ToolLine>();
+  for (const w of published) {
+    const newest = w.runs.map((r) => r.startedAt).filter((t): t is string => !!t).sort().pop() ?? null;
+    for (const name of w.tools ?? []) {
+      const t = by.get(name) ?? { name, workflows: 0, failures24h: 0, lastRunAt: null };
+      t.workflows += 1;
+      t.failures24h += w.failures24h;
+      if (newest && (!t.lastRunAt || newest > t.lastRunAt)) t.lastRunAt = newest;
+      by.set(name, t);
+    }
+  }
+  return [...by.values()].sort((a, b) => b.failures24h - a.failures24h || a.name.localeCompare(b.name));
+}
+
 function workflowsSection(input: CoreInput): { section: OperationalState["workflows"]; source: SourceStatus } {
   const n = input.n8n;
   if (n.state === "loading") return { section: null, source: { id: "workflows", label: "n8n workflows", freshness: "loading", asOf: null, detail: "Reading n8n." } };
@@ -164,6 +180,7 @@ function workflowsSection(input: CoreInput): { section: OperationalState["workfl
       running: v.workflows.reduce((s, w) => s + w.runs.filter((r) => r.status === "running").length, 0),
       failures24h: published.reduce((s, w) => s + w.failures24h, 0),
       recent,
+      tools: toolLines(published),
     },
     source: { id: "workflows", label: "n8n workflows", freshness, asOf: v.fetchedAt, detail: n.state === "error" ? `Showing the last answer; the latest read failed: ${n.message}.` : `Read-only from ${v.instance}.` },
   };

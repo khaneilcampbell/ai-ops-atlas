@@ -41,7 +41,7 @@ import { InstallHint } from "./components/InstallHint";
 import { formatDateTime, useTimeZone } from "./lib/timezone";
 import { ensureWorkspace } from "./views/product/ensureWorkspace";
 import { InteractionRuntime } from "./interaction/store";
-import { CoreRuntime, useCoreOpen, useCoreWanted } from "./intelligenceCore/runtime";
+import { CoreRuntime, openCore, useCoreOpen, useCoreWanted } from "./intelligenceCore/runtime";
 
 // Workspace and administration load only when opened, so the map's first paint doesn't wait on them.
 // The Intelligence Core dashboard loads only when opened (atrium, header chip or Command Center tab).
@@ -318,6 +318,8 @@ function PhoneNav({ attention, status }: { attention: number; status: PhoneStatu
   );
 }
 
+const CORE_WORDS = ["intelligence core", "intelligence", "core", "command center", "scenario", "learning", "incident", "dispatch", "strategy meeting", "executive"];
+
 function GlobalSearch() {
   const { catalog, repos, uncataloged, filters, setFilters, select, setView, view } = useAtlas();
   const [open, setOpen] = useState(false);
@@ -349,6 +351,13 @@ function GlobalSearch() {
     const landmarks=landmarkMatches(q).map(n=>({kind:"service" as const,id:n.key.slice(8),title:n.displayName,aliases:n.formerNames,meta:"Landmark · Planned"}));
     return prioritizeExact([...projects, ...landmarks, ...buildings, ...agents, ...rs],q).slice(0, 8);
   }, [q, catalog, repos, uncataloged]);
+  // The Intelligence Core opens from anywhere: searching for it (or its parts) offers it first.
+  const core = q.trim().length >= 4 && CORE_WORDS.some((w) => w.startsWith(q.trim().toLowerCase()) || q.trim().toLowerCase().startsWith(w));
+  const pick = (r: (typeof results)[number]) => select({ kind: r.kind, id: r.id });
+  const openFromSearch = () => {
+    setFilters({ query: "" });
+    openCore();
+  };
 
   // The list views filter in place, so the popover is only needed elsewhere.
   const showPopover = open && q.trim() && view !== "agents" && view !== "repos" && view !== "grid";
@@ -366,7 +375,8 @@ function GlobalSearch() {
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={(e) => {
             if (e.key === "Escape") setFilters({ query: "" });
-            if (e.key === "Enter" && results[0]) select({ kind: results[0].kind, id: results[0].id });
+            if (e.key === "Enter" && results[0]) pick(results[0]);
+            else if (e.key === "Enter" && core) openFromSearch();
           }}
           aria-label="Search"
         />
@@ -374,9 +384,20 @@ function GlobalSearch() {
       </label>
       {showPopover && (
         <div className="card" style={{ position: "absolute", top: 44, left: 0, right: 0, zIndex: 20, padding: 6 }}>
-          {results.length === 0 && <div className="empty small">No matches</div>}
+          {core && (
+            <button className="list-row" onMouseDown={(e) => e.preventDefault()} onClick={openFromSearch}>
+              <span className="kind-icon">
+                <Icon name="spark" size={14} />
+              </span>
+              <span className="grow">
+                <div className="title">Intelligence Core</div>
+                <div className="meta">Atlas Command Center · operations, dispatch, scenarios, learning, city</div>
+              </span>
+            </button>
+          )}
+          {results.length === 0 && !core && <div className="empty small">No matches</div>}
           {results.map((r) => (
-            <button key={`${r.kind}:${r.id}`} className="list-row" onMouseDown={(e) => e.preventDefault()} onClick={() => select({ kind: r.kind, id: r.id })}>
+            <button key={`${r.kind}:${r.id}`} className="list-row" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}>
               <span className="kind-icon">
                 <Icon name={r.kind === "agent" ? "agents" : "repos"} size={14} />
               </span>

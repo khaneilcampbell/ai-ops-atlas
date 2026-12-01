@@ -73,6 +73,17 @@ export interface MissionLine {
   dryRun: boolean;
 }
 
+/** An outside business service as seen through the n8n workflows that use it. */
+export interface ToolLine {
+  name: string;
+  /** Published workflows that use it. */
+  workflows: number;
+  /** Failed runs of those workflows in the last 24 hours. */
+  failures24h: number;
+  /** The newest run of any of those workflows, or null when none is in n8n's recent runs. */
+  lastRunAt: string | null;
+}
+
 export interface RunLine {
   workflowId: string;
   workflowName: string;
@@ -141,7 +152,7 @@ export interface OperationalState {
   agents: { total: number; working: number; available: number; unknown: number; lines: AgentLine[] };
   tasks: { running: number; queued: number; blocked: number; awaitingApproval: number; completed24h: number; failed24h: number; active: TaskLine[] } | null;
   missions: { open: number; running: number; waiting: number; blocked: number; spentUsd: number; live: boolean; emergencyStop: string | null; active: MissionLine[] } | null;
-  workflows: { published: number; running: number; failures24h: number; recent: RunLine[] } | null;
+  workflows: { published: number; running: number; failures24h: number; recent: RunLine[]; tools?: ToolLine[] } | null;
   repositories: { total: number; checked: number; passing: number; failing: string[] } | null;
   services: ServiceLine[];
   approvals: ApprovalLine[];
