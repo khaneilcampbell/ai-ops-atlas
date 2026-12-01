@@ -74,7 +74,7 @@ export function checkSend(i: SendCheckInput): SendCheck {
   const notes: string[] = [];
   if (!a.canSend) reasons.push(`Autonomy is ${a.label}: Atlas only advises at this level.`);
   if (i.mode === "live" && !a.canLive) reasons.push(`Autonomy is ${a.label}: live missions need Supervised execution or higher.`);
-  if (!i.site.reachable) reasons.push("The missions engine runs on the hosted Atlas web page; open it there to send.");
+  if (!i.site.reachable) reasons.push("This copy of Atlas can draft plans but not send them: the missions engine only runs on the hosted Atlas web page.");
   if (i.site.emergencyStop) reasons.push(`Emergency stop is on: ${i.site.emergencyStop}`);
   if (i.mode === "live") {
     if (!i.site.live) reasons.push("Live missions are switched off on the site (ATLAS_MISSIONS_LIVE).");

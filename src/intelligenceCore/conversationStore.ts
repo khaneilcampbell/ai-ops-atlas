@@ -83,7 +83,7 @@ export async function sendDraft(c: Conversation, fetcher: typeof fetch = fetch):
   const d = c.draft;
   if (!d) return { ok: false, message: "There's no plan to send." };
   if (c.missionId) return { ok: false, message: "This conversation already sent its mission." };
-  if (!canRunMissions()) return { ok: false, message: "Missions are sent from the hosted Atlas web page." };
+  if (!canRunMissions()) return { ok: false, message: "This copy of Atlas can draft plans but not send them: the missions engine only runs on the hosted Atlas web page." };
   // The level is read again from the settings Khaneil set, never from the draft.
   const level = AUTONOMY[currentAutonomy().level];
   if (!level.canSend || (d.mode === "live" && !level.canLive)) return { ok: false, message: `Autonomy is ${level.label}; raise it to send this.` };
