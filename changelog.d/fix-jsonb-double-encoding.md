@@ -1,1 +1,0 @@
-- 2026-12-01 · Planning a mission on the hosted page works again: the database now stores lists and records as lists and records, not as text (#PR)
