@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { Backend } from "../tasks/store";
 import type { Actor } from "../tasks/types";
 import { looksSecret } from "../lib/secretPatterns";
-import { writeWithRoom } from "../lib/storage";
+import { localStorageBackend } from "../lib/storage";
 
 // Workspaces: the owner's own configuration layer. Atlas is a private, single-owner command center;
 // a workspace is one of the owner's setups (a business, an engineering area, a personal area), never
@@ -270,21 +270,7 @@ export function existingWorkspace(src: MigrationSource, actor: Actor, at: string
 // ---------------------------------------------------------------------------------------------
 // The store.
 
-export const localProductBackend: Backend = {
-  read: () => {
-    try {
-      return localStorage.getItem(PRODUCT_KEY);
-    } catch {
-      return null;
-    }
-  },
-  write: (raw) => writeWithRoom(PRODUCT_KEY, raw),
-  watch: (fn) => {
-    const on = (e: StorageEvent) => e.key === PRODUCT_KEY && fn();
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
-  },
-};
+export const localProductBackend: Backend = localStorageBackend(PRODUCT_KEY);
 
 export class ProductStore {
   private file: ProductFile;

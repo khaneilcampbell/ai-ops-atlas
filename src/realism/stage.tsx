@@ -1,3 +1,4 @@
+import type { MeetingWall } from "../intelligenceCore/smartBuilding";
 import { useMemo, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
@@ -79,7 +80,7 @@ export function StudioEnvironment({ spec, night, formers }: { spec: GraphicsSpec
 }
 
 /** Live Atlas inputs shared by realistic rooms: every agent's status, the tasks, and the presentation wall model. */
-export function useLiveAtlas(seated: number) {
+export function useLiveAtlas(seated: number, meeting: MeetingWall | null = null) {
   const { catalog, repos } = useAtlas();
   const { telemetry } = useIntel();
   const n8n = useN8nRuns();
@@ -93,8 +94,9 @@ export function useLiveAtlas(seated: number) {
     tasks: tasks.map((t) => ({ title: t.title, status: t.status, agentName: t.agentName, createdAt: t.createdAt })),
     statuses: catalog.agents.filter((a) => a.status !== "retired").map((a) => statuses.get(a.id)?.status ?? "unknown"),
     seated,
+    meeting,
     asOf: new Date(now).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
-  }), [ms.status, lastRun, tasks, catalog.agents, statuses, seated, now]);
+  }), [ms.status, lastRun, tasks, catalog.agents, statuses, seated, meeting, now]);
   const statusOf = (id: string): IdentityStatus => statuses.get(id)?.status ?? "unknown";
   const openTasksOf = (id: string) => tasks.filter((t) => t.agentId === id && !["completed", "cancelled"].includes(t.status)).length;
   return { catalog, tasks, statuses, statusOf, openTasksOf, wall };

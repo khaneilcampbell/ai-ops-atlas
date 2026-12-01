@@ -1,5 +1,5 @@
 import type { Catalog } from "../catalog/types";
-import { writeWithRoom } from "../lib/storage";
+import { localStorageBackend } from "../lib/storage";
 import { SENSITIVITIES, type Sensitivity } from "../registry/types";
 import type { Backend } from "../tasks/store";
 import type { Actor } from "../tasks/types";
@@ -147,21 +147,7 @@ function parse(raw: string | null): IntelligenceFile {
   }
 }
 
-export const localIntelBackend: Backend = {
-  read: () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  write: (raw) => writeWithRoom(KEY, raw),
-  watch: (fn) => {
-    const on = (e: StorageEvent) => e.key === KEY && fn();
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
-  },
-};
+export const localIntelBackend: Backend = localStorageBackend(KEY);
 
 let seq = 0;
 export const intelId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;

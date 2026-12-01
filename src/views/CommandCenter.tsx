@@ -14,6 +14,7 @@ import { fetchHealth, type HealthLoad } from "../observability/health";
 import { agentStatuses, IDENTITY_STATUS_LABEL, type IdentityStatus } from "../registry/agentStatus";
 import { buildRegistry } from "../registry/registry";
 import { useAtlas } from "../state";
+import { IntelligenceCoreChip } from "./core/IntelligenceCoreChip";
 import {
   checklist,
   DELIVERABLE_STATE_LABEL,
@@ -126,6 +127,7 @@ export function CommandCenterView() {
       <header className="cc-head">
         <h1>Atlas Command Center</h1>
         <p>AI Agent Operations · Orchestration · Execution</p>
+        <IntelligenceCoreChip />
       </header>
       <div className="cc-mission-tabs" role="tablist" aria-label="Missions">
         {MISSIONS.map((m) => (

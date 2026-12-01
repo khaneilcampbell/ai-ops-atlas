@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { connectionState, dataQualityIssues, portfolioName, portfolioTotal, summarizeChange, SYNTHETIC_SNAPSHOTS, usd, type InvestmentSnapshot, type PortfolioKind } from "../finance/investments";
 import { disconnectLocalSnapshot, readLocalJournal, readLocalSnapshot, type LocalJournal, type LocalSnapshot } from "../finance/investmentsLocal";
 import { TradingDesk } from "./TradingDesk";
+import { investmentProfile } from "../finance/investmentProfile";
 import { formatDateTime } from "../lib/timezone";
 
 const STATE_LABEL = { "not-connected": "Not connected", synced: "Synced", stale: "Stale" } as const;
@@ -35,6 +36,16 @@ function Portfolios({ snapshot }: { snapshot: InvestmentSnapshot }) {
   );
 }
 
+/** Marcus Reid's profile study: how the money is spread, from the same snapshot. Facts, never advice. */
+function ProfileStudy({ snapshot }: { snapshot: InvestmentSnapshot }) {
+  return (
+    <div className="investment-profile" aria-label="Investment profile study">
+      <div className="small"><strong>Profile study</strong> <span className="muted">· Marcus Reid, Financial Intelligence Analyst</span></div>
+      <ul className="muted small">{investmentProfile(snapshot).lines.map((l) => <li key={l}>{l}</li>)}</ul>
+    </div>
+  );
+}
+
 function SyntheticPreview() {
   const [prev, cur] = SYNTHETIC_SNAPSHOTS;
   const issues = dataQualityIssues(cur, new Date(cur.as_of));
@@ -42,6 +53,7 @@ function SyntheticPreview() {
     <div className="investment-preview" data-synthetic="true">
       <div className="finance-row"><strong>Synthetic preview</strong><span className="chip">Invented data · not your account</span></div>
       <ul className="muted small">{summarizeChange(prev, cur).map((l) => <li key={l}>{l}</li>)}</ul>
+      <ProfileStudy snapshot={cur} />
       {issues.length > 0 && <><div className="small"><strong>Data checks</strong></div><ul className="muted small">{issues.map((l) => <li key={l}>{l}</li>)}</ul></>}
     </div>
   );
@@ -87,6 +99,7 @@ export function InvestmentOperations({ initial, initialJournal, initialTab = "ac
       {snapshot && <>
         <ul className="muted small">{summarizeChange(null, snapshot).map((l) => <li key={l}>{l}</li>)}</ul>
         <Portfolios snapshot={snapshot} />
+        <ProfileStudy snapshot={snapshot} />
         {issues.length > 0 && <><div className="small"><strong>Data checks</strong></div><ul className="muted small">{issues.map((l) => <li key={l}>{l}</li>)}</ul></>}
       </>}
       {onMac && <div className="finance-row">

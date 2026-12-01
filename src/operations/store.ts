@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { redact } from "../executive/store";
-import { writeWithRoom } from "../lib/storage";
+import { localStorageBackend } from "../lib/storage";
 import type { Backend } from "../tasks/store";
 import type { Actor } from "../tasks/types";
 import { defaultPolicies, PLAYBOOKS } from "./playbooks";
@@ -16,21 +16,7 @@ const KEY = "atlas:operations";
 export const MAX_AUDIT = 500;
 export const MAX_ATTEMPTS = 300;
 
-export const localOpsBackend: Backend = {
-  read: () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  write: (raw) => writeWithRoom(KEY, raw),
-  watch: (fn) => {
-    const on = (e: StorageEvent) => e.key === KEY && fn();
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
-  },
-};
+export const localOpsBackend: Backend = localStorageBackend(KEY);
 
 const zero = () => Object.fromEntries(METRICS.map((m) => [m, 0])) as Record<Metric, number>;
 export const emptyOps = (): OpsFile => ({ version: 1, rev: 0, stop: null, policies: defaultPolicies(), events: [], incidents: [], attempts: [], audit: [], counters: zero() });

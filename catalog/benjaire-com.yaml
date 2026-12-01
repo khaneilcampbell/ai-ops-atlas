@@ -276,7 +276,7 @@ agents:
     name: Site CI
     purpose: Builds and tests the Astro site on every pull request and push to main.
     framework: GitHub Actions
-    owned_by: benjaire-ops-monitor            # owning agent, added at Khaneil's request 2026-11-13
+    owned_by: atlas-release-manager            # Agent Organization 2.0, 2026-12-01: CI belongs with Engineering & Release
     runtime: GitHub-hosted runner
     status: active
     trigger: Push or pull request to main
@@ -284,6 +284,9 @@ agents:
     observe:
       github_workflow: site-ci.yml
     last_run: null
+    history:
+      - at: 2026-12-01
+        event: "Owner moved from benjaire-ops-monitor to atlas-release-manager (Agent Organization 2.0, at Khaneil's request): CI belongs with Engineering & Release"
     permissions:
       - 'GITHUB_TOKEN: contents read'
       - No repository secrets
@@ -368,6 +371,8 @@ agents:
         event: 'Leads Business Operations, the first live department in organizational missions: market research and competitor analysis with up to 5 web searches a task, inside each task''s cost cap. Runs only when live missions are switched on'
       - at: 2026-11-29
         event: Staffs the Benjaire Product Discovery Agent role in the Atlas Command Center's Benjaire Product Discovery mission (a draft brief from the public site for Khaneil's review). Its n8n workflow Benjaire · Product Discovery was imported as an unpublished draft (by hand only); hand run 1131 read 6 of 6 public pages and filed the brief, source log and run record (202, verified), awaiting Khaneil's review
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Product Lab Lead became Product Innovation Lead, in the Product & Growth team. Its id, desk and building are unchanged"
     permissions:
       - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
       - 'Gmail tool email_kc_report: sends only to benjaireco@gmail.com (n8n Gmail credential)'
@@ -386,7 +391,7 @@ agents:
           job_id: 793ebfb5-c40d-4708-87e3-0df6cfb83a7b
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Product Lab Lead
+      title: Product Innovation Lead
       category: business
       subcategory: Product research
       classification:
@@ -812,7 +817,7 @@ agents:
     purpose: >-
       When any Benjaire Flow, Shop or Commerce workflow fails, emails the ops address with the workflow, step, error and a link to the run, and posts a failed report for that workflow's agents to the Atlas feed (step and run id only).
     framework: n8n
-    owned_by: benjaire-ops-monitor            # owning agent, added at Khaneil's request 2026-11-13
+    owned_by: atlas-health-monitor            # Agent Organization 2.0, 2026-12-01: failure alerts are reliability work
     runtime: n8n Cloud
     status: active
     trigger: Error trigger from any Flow, Shop or Commerce workflow
@@ -820,6 +825,8 @@ agents:
     history:
       - at: 2026-11-16
         event: Now also posts each failed run to the Atlas feed for that workflow's agents (step and run id only, no customer data), so the agent turns red in Atlas
+      - at: 2026-12-01
+        event: "Owner moved from benjaire-ops-monitor to atlas-health-monitor (Agent Organization 2.0, at Khaneil's request): failure alerts are reliability work"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/F4A9rMTqPZunNoqb
@@ -1168,7 +1175,7 @@ agents:
     purpose: >-
       Emails ops when Shop follow ups, Reply reminders, the Monday digest or the weekly sales email have not run on time, and posts a daily heartbeat for each of them to the Atlas feed. No AI.
     framework: n8n
-    owned_by: benjaire-ops-monitor            # owning agent, added at Khaneil's request 2026-11-13
+    owned_by: atlas-health-monitor            # Agent Organization 2.0, 2026-12-01: missed-run checks are reliability work
     runtime: n8n Cloud
     status: active
     trigger: Daily at 11am ET
@@ -1184,6 +1191,8 @@ agents:
         event: Posts a daily heartbeat to the Atlas feed (on-time schedules ok, late ones failed) and now also watches the weekly sales email
       - at: 2026-11-11
         event: Switched on in n8n; scheduled runs succeed daily at 11am ET (checked read-only 2026-11-13)
+      - at: 2026-12-01
+        event: "Owner moved from benjaire-ops-monitor to atlas-health-monitor (Agent Organization 2.0, at Khaneil's request): missed-run checks are reliability work"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/u3B7KFesmHzyEimO
@@ -1459,6 +1468,8 @@ agents:
         event: Added as the owning agent of Inquiry Routing Coordinator, Client Intake Specialist, Client Reply Assistant, Flow Status Updates, Flow Reply Reminders, Flow Monday Digest, at Khaneil's request
       - at: 2026-11-30
         event: 'Drafts customer requirements in live organizational missions (Business Operations), one Claude call a task with no web access. Contacting clients stays Khaneil''s approval. Runs only when live missions are switched on'
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Client Inquiry Manager became Client Relations Specialist, in the Business Operations team. Its id, desk and building are unchanged"
     permissions:
       - 'Atlas missions: Claude drafts of customer requirements inside Atlas, no web access and no outside writes (AGENT_GRANTS)'
       - Otherwise none of its own; it acts through the permissions listed on each automation it owns
@@ -1475,7 +1486,7 @@ agents:
           job_id: 406afb79-3173-48a5-99f9-83d0b735a5ed
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Client Inquiry Manager
+      title: Client Relations Specialist
       category: business
       subcategory: Client inquiries
       tier: coordinator
@@ -1550,6 +1561,8 @@ agents:
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Shop Starter Delivery, Shop Buyer Follow Ups, at Khaneil's request
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Shop Order Manager became Commerce Specialist, in the Business Operations team. Its id, desk and building are unchanged"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -1565,7 +1578,7 @@ agents:
           job_id: c06f7285-2cc7-4b14-87f8-87ab7702e76e
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Shop Order Manager
+      title: Commerce Specialist
       category: business
       subcategory: Shop orders
       tier: coordinator
@@ -1626,16 +1639,18 @@ agents:
   - id: benjaire-ops-monitor
     name: Business Operations Monitor
     purpose: >-
-      Keeps the Benjaire site and its workflows working: tests the site on every change, emails ops when a Flow or Shop workflow fails, and flags scheduled workflows that missed a run. It has no model of its own yet; it works through the automations it owns.
-    framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
-    runtime: Through its automations
-    status: active
-    trigger: A pull request or push, a failed workflow, and a scheduled missed-run check
+      Business performance analyst for Benjaire: process improvement, reporting and risks, on request. Owns no automation since 2026-12-01.
+    framework: Atlas agent (on request; no automation of its own yet)
+    model: None yet
+    runtime: On request through Atlas missions and the Task Center
+    status: idle
+    trigger: On request through Atlas missions; owns no automation of its own yet
     last_run: null
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Website Quality Engineer, Flow Error Alerts, Flow Missed Run Check, at Khaneil's request
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Business Operations Monitor became Business Performance Analyst, in the Business Operations team. Its id, desk and building are unchanged"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -1651,7 +1666,7 @@ agents:
           job_id: 2bc7ba93-6938-4e11-b543-064d11c9dd93
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Business Operations Monitor
+      title: Business Performance Analyst
       category: infrastructure
       subcategory: Monitoring
       tier: coordinator
@@ -1670,20 +1685,16 @@ agents:
           - Khaneil
           - Benjaire customers
       responsibilities:
-        tasks: [Build and test the site on every change, Email ops when a Flow or Shop workflow fails, Flag scheduled workflows that did not run on time]
-        tools: [Its automations]
-        outputs: [The results of its automations]
+        tasks: [Report on Benjaire business performance on request, Identify process and revenue risks for the Business Operations Director]
+        tools: [None yet]
+        outputs: [Recommendations on request]
         inputs:
-          - Pull requests and pushes
-          - n8n error triggers
-          - n8n run history
+          - Sales and inquiry records Atlas already holds
         dependencies:
-          - benjaire-site-ci
-          - benjaire-flow-errors
-          - benjaire-flow-missed-runs
+          - commerce-operations-manager
         limitations:
-          - Acts only through the automations it owns; it has no model, schedule or credentials of its own
-          - Alerts Khaneil; it does not fix failures
+          - Owns no automation yet; it has no model, schedule or credentials of its own
+          - Recommends only
       goals:
         objective: Find every Benjaire failure before a customer does.
         review_frequency: Monthly

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { writeWithRoom } from "../lib/storage";
 import type { Backend } from "../tasks/store";
 import { EMPTY_DATA, type BusinessData, type Collection } from "./types";
 
@@ -19,7 +20,8 @@ export const localBusinessBackend: Backend = {
       return null;
     }
   },
-  write: (raw) => localStorage.setItem(KEY, raw),
+  // Like every other device store: when storage is full, drop the refetchable caches and try again.
+  write: (raw) => writeWithRoom(KEY, raw),
   watch: (fn) => {
     const on = (e: StorageEvent) => e.key === KEY && fn();
     window.addEventListener("storage", on);
