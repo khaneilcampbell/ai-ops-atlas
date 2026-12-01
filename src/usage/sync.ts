@@ -4,6 +4,7 @@ import { useIntel } from "../intel/state";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { readLocalUsage } from "./local";
 import { parseImport, recordsFromRuns, toSyncRows, type UsageRecord } from "./model";
+import { fetchSite } from "../lib/http";
 
 export { toSyncRows };
 
@@ -71,7 +72,7 @@ export interface WebSnapshot {
 /** The hosted site's copy of the Mac's records, read on open and on Refresh. */
 export async function fetchWebSnapshot(): Promise<WebSnapshot | null> {
   if (!isHostedWeb()) return null;
-  const r = await fetch("/api/usage", { credentials: "same-origin" });
+  const r = await fetchSite("/api/usage");
   if (!r.ok) throw new Error(`The site couldn't read synced usage (${r.status}).`);
   const body = (await r.json()) as { configured: boolean; snapshot: { pushed_at: string; records: unknown[] } | null };
   if (!body.snapshot) return { configured: body.configured, pushedAt: null, records: [] };

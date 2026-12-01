@@ -6,7 +6,7 @@ the Data Intelligence Center's tower came off the map on 2026-11-24), at a time 
 what to improve in its workflow. Khaneil asked for this on 2026-11-22.
 
 - n8n workflow: [Data Intelligence · Agent Self-Reports](https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn)
-  (published by Khaneil on 2026-11-24; reports run daily at each agent's time)
+  (published by Khaneil on 2026-11-24, Load Agents fix published 2026-12-01; reports run daily at each agent's time)
 - Sheet: [Atlas Agent Self-Reports](https://docs.google.com/spreadsheets/d/1IJPNjdqPJ2OLhHZ_HI-pgai2dtPplq9oCx1Qw3DlR4s/edit)
   with Summary, Agents, Report Schedule, Recommendations and Run Log tabs
 - Output Library: a PDF, an Excel workbook and a table, owned by Priya Raman (Atlas Health Monitor).
@@ -114,18 +114,35 @@ Times picked on 2026-11-22 (n8n execution 902):
 | 14:00 | Yusuf Demir (Agent Operations Lead) |
 | 14:30 | Samuel Asante (Repository Intelligence Agent) |
 | 15:00 | Claire Dubois (Client Inquiry Manager) |
+| 15:30 | Marcus Reid (Trade Desk) |
 | 16:00 | Andre Thompson (Business Operations Monitor) |
 | 16:30 | Leila Haddad (Benjaire Product Lab) |
+| 17:00 | Nadia Ferreira (Market Research) |
 | 20:30 | Elijah Brooks (Development Hub Lead) |
+| 21:00 | Grace Mwangi (Career Studio Lead) |
 
-To change a time, edit the yaml (one agent per slot) and add or move the matching rule in the
-workflow's "Agent Report Times" trigger.
+To change a time, edit the yaml (one agent per slot), add or move the matching rule in the
+workflow's "Agent Report Times" trigger, and update `FALLBACK_SLOTS` in
+`ops/self-reports/n8n/load-agents.n8n` (its test fails until the two agree).
 
 ## Schedule
 
 One Schedule Trigger rule per slot (America/New_York) plus Run by Hand. A slot run reports only the
 agents due then (within 14 minutes). The last slot of the day and every hand run read every agent and
 rebuild the PDF and workbook. No loops or polling; GitHub and n8n are read only.
+
+The Load Agents node's code lives in `ops/self-reports/n8n/load-agents.n8n` and is pasted into n8n as
+is. It reads every `catalog/*.yaml` the repo lists (GitHub contents API), every catalog file the map
+inventory mentions, and a saved list of files, so an agent never drops out because its building's
+map source changed. A scheduled run with no agent due stops quietly with no error email; a slot whose
+agent is no longer a named agent in the catalog still fails and names the agent.
+
+Until 2026-12-01 Load Agents used only map-inventory sources that were exactly one catalog file. When
+the Atlas Command Center's source gained a second file (Nov 29) and Benjaire's site building was
+cleared (Nov 24), the agents in `catalog/ai-ops-atlas.yaml` and `catalog/benjaire-com.yaml` dropped
+out and ten slots a day emailed "No agent is due to report". The trigger also lacked the 15:30, 17:00
+and 21:00 slots, so Trade Desk, Market Research and Career Studio never reported and, with 21:00 the
+last slot, the daily Library rebuild never ran.
 
 ## On the map
 
@@ -153,4 +170,4 @@ ever unpublished, set the catalog `status` back to `paused`, put "draft" in its 
 date in its history.
 
 Daytime slots only update the Sheet. The Library files (combined and per agent) are made by the last
-slot of the day (8:30 PM New York) and by every run by hand.
+slot of the day (9:00 PM New York) and by every run by hand.

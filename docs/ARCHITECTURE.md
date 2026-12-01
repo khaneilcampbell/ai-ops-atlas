@@ -1,0 +1,96 @@
+# Atlas architecture
+
+How Atlas is put together today, and the rules that keep it from growing second copies of itself.
+Find a specific feature in [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md); see what is wrong and the
+plan in [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md); compare speed against
+[PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md).
+
+## 1. Three runtimes, one React app
+
+```
+            ┌──────────────────────── src/ (React + Three.js, one codebase) ────────────────────────┐
+            │  views/ + components/  →  domain modules (registry, tasks, workflows, ...)  →  lib/   │
+            └───────────────┬─────────────────────────────────────────────┬──────────────────────┘
+                            │ Tauri invoke (Mac)                          │ fetch /api/* (web)
+                 ┌──────────▼───────────┐                      ┌──────────▼──────────────────────┐
+                 │ src-tauri/ (Rust)    │                      │ functions/api/** → server/**    │
+                 │ Keychain, GitHub     │── site sync key ────▶│ Cloudflare Pages, behind Access │
+                 │ GETs, write actions  │                      │ D1 (LIVE), Postgres (Hyperdrive) │
+                 └──────────┬───────────┘                      └──────────┬──────────────────────┘
+                            │                                             │
+                        GitHub API                         GitHub, n8n, Stripe, Cloudflare, email
+```
+
+- **Mac app**: the React app inside Tauri. Secrets stay in the Keychain behind Touch ID; the web view never
+  sees a token. GitHub reads go through an allowlist in Rust; writes (re-run, merge, agent config) are
+  off by default and need Touch ID each time.
+- **Web page**: the same React app on Cloudflare Pages. Every `/api/*` route checks the Access token in
+  code (`server/access.ts`); write routes also check the request came from the Atlas page
+  (`server/origin.ts`).
+- **Server**: `functions/api/**` files are thin routes; the logic and its tests live in `server/**`.
+
+## 2. Layers inside `src/`
+
+From the outside in. **A layer may import from layers below it, never above.**
+
+| Layer | Folders | Holds | May import |
+| --- | --- | --- | --- |
+| Screens | `views/`, `components/`, `App.tsx` | React components, 3D scenes, panels | everything below |
+| 3D world data | `views/map3d/*Plan.ts`, `views/office/*Plan.ts`, `mapLayout.ts` (moving to `src/world/` in a later phase) | positions, footprints, routes, building shapes as plain data | domain, shared |
+| Domain | `registry/`, `catalog/`, `tasks/`, `workflows/`, `execution/`, `missions/`, `executive/`, `operations/`, `business/`, `finance/`, `intel/`, `intelligence/`, `interaction/`, `routine/`, ... | rules and decisions as plain functions and small stores | other domain modules, shared |
+| Shared | `lib/` | storage, site requests, time, search, environment | nothing in `src/` above it |
+
+Known exceptions on `main` (audit H1/H2, being removed, not to be copied): `registry/agentStatus.ts`,
+`buildings/buildingDefinition.ts`, `catalog/buildings.ts`, `lib/financialSearch.ts`,
+`inventory/mapInventory.ts` and `components/DetailPanel.tsx` import from `views/`.
+
+`src/lib/importCycles.test.ts` (#575) fails on any new runtime import cycle. The one existing cycle (22 city
+layout files) is listed by name and may only shrink.
+
+## 3. One source of truth per thing
+
+Before adding a registry, store, client or list, extend the one named here. Helpers marked with a PR
+number arrive when that PR merges.
+
+| Thing | Source of truth | Read it through |
+| --- | --- | --- |
+| Projects, agents, automations, n8n links, owners | `catalog/*.yaml` | `catalog/reader.ts`, `registry/registry.ts` |
+| Building names, modules, desks | `catalog/workspace/buildings.yaml`, `workspace.yaml` | `modules/`, `catalog/buildings.ts` |
+| Map objects | `src/inventory/mapInventory.ts` (checked by CI) | n/a |
+| Building shape shared by outside and inside | per building, e.g. Business Operations Center `SHAPE` in `views/office/businessHqInteriorPlan.ts` + Blender script | consistency tests (see `CLAUDE.md`) |
+| Agent live status | GitHub runs, n8n runs, D1 reports | `registry/telemetry.ts`, `registry/agentStatus.ts` |
+| Hosting, spend caps | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | those modules |
+| Device-only records | one `localStorage` key per store (`atlas:tasks`, `atlas:workflow-runs`, ...) | each store's class over `lib/storage.ts` `localStorageBackend` |
+| Shared records | Postgres schema `atlas` (`db/migrations/`), D1 `LIVE` | `server/data/`, `server/*.ts`; page via `/api/*` |
+| Secrets | Mac Keychain; Pages secrets | `src-tauri/src/secrets.rs`; `env` in `server/` |
+| Design tokens | `src/styles/tokens.css` | CSS variables |
+
+## 4. Rules for new code
+
+1. **Logic is plain TypeScript, outside `views/`.** A rule a test can check without React or WebGL goes
+   in a domain module. Screens call it.
+2. **Animation is never evidence.** Agent poses, walks and routines (`interaction/`, `routine/`) are
+   simulation. Status shown as real must come from GitHub, n8n, D1 or Postgres records.
+3. **Device stores** use `localStorageBackend(key)` from `lib/storage.ts` (#580), keep a `version` in the file,
+   and never change a key or shape without a migration that reads the old one.
+4. **Site reads** from the page use `fetchSite` / `siteFailure` from `lib/http.ts` (#579) (time limit, Access
+   cookie, the site's message). A request that changes something elsewhere keeps its own fetch with an
+   idempotency key.
+5. **Server routes** reply through `server/http.ts`, check Access or a hook secret first, and write a
+   test next to the logic in `server/`.
+6. **Consequential actions** (money, outside messages, deletes, account changes) need Khaneil's
+   approval in code, never only in a prompt. Agents can't approve their own requests or change a policy.
+7. **3D**: reuse shared materials and geometry (`views/map3d/materials.ts`); the shader program budget
+   is nearly full (77 of 80).
+8. **No new dependency** without a line in the PR saying why the existing code can't do it.
+
+## 5. Where to put a new...
+
+| Adding | Put it in |
+| --- | --- |
+| Agent | its entry in `catalog/<project>.yaml`; a desk in its building, never a district resize |
+| Building | `catalog/workspace/buildings.yaml` + `workspace.yaml`, its plan module, map inventory, and its interior in the same PR |
+| Screen tab | `lib/sections.ts` and a component in `views/`; logic in a domain folder |
+| Web API route | `functions/api/<name>.ts` (route only) → `server/<name>.ts` (logic + test) |
+| Database table | a new numbered migration in `db/migrations/` with its `.down.sql` |
+| Mac command | `src-tauri/src/`, registered in `lib.rs`; high risk if it writes or touches secrets |

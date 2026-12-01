@@ -15,8 +15,9 @@ vi.stubGlobal("localStorage", {
   clear: () => data.clear(),
 });
 
-const { save, load, writeWithRoom } = await import("./storage");
+const { save, load, writeWithRoom, localStorageBackend, memoryBackend } = await import("./storage");
 const { trimEtags } = await import("../github/transport");
+const { localBusinessBackend } = await import("../business/store");
 
 describe("local storage when it is full", () => {
   beforeEach(() => {
@@ -41,6 +42,13 @@ describe("local storage when it is full", () => {
     expect(data.get("atlas:tasks")).toHaveLength(900);
   });
 
+  it("saves business records by dropping the GitHub caches, like the other stores", () => {
+    data.set("atlas:etags", "x".repeat(600));
+    localBusinessBackend.write("b".repeat(700));
+    expect(data.get("atlas:business")).toHaveLength(700);
+    expect(data.has("atlas:etags")).toBe(false);
+  });
+
   it("never drops the cache it is writing", () => {
     data.set("atlas:repoCache", "y".repeat(400));
     save("etags", { a: "z".repeat(700) });
@@ -55,5 +63,32 @@ describe("local storage when it is full", () => {
     expect(json.length).toBeLessThanOrEqual(2000);
     expect(cache["/repos/r49"]).toBeDefined();
     expect(cache["/repos/r0"]).toBeUndefined();
+  });
+});
+
+describe("the file behind a device store", () => {
+  beforeEach(() => {
+    data.clear();
+    limit = 1000;
+  });
+
+  it("reads and writes its own key, freeing the GitHub caches when full", () => {
+    const tasks = localStorageBackend("atlas:tasks");
+    expect(tasks.read()).toBeNull();
+    data.set("atlas:repoCache", "y".repeat(600));
+    tasks.write("t".repeat(700));
+    expect(tasks.read()).toHaveLength(700);
+    expect(data.has("atlas:repoCache")).toBe(false);
+  });
+
+  it("throws when it still can't save, so the store can tell the person", () => {
+    data.set("atlas:operations", "o".repeat(900));
+    expect(() => localStorageBackend("atlas:tasks").write("t".repeat(500))).toThrow();
+  });
+
+  it("keeps a copy in memory for tests", () => {
+    const m = memoryBackend("{}");
+    m.write("[]");
+    expect(m.read()).toBe("[]");
   });
 });

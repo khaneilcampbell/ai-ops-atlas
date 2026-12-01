@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { Backend } from "../tasks/store";
+import { localStorageBackend, type Backend } from "../lib/storage";
 import { EMPTY_DATA, type BusinessData, type Collection } from "./types";
 
 // Where business records are kept: this device's local storage, like the Task Center, behind the
@@ -11,21 +11,7 @@ import { EMPTY_DATA, type BusinessData, type Collection } from "./types";
 const KEY = "atlas:business";
 const VERSION = 1;
 
-export const localBusinessBackend: Backend = {
-  read: () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  write: (raw) => localStorage.setItem(KEY, raw),
-  watch: (fn) => {
-    const on = (e: StorageEvent) => e.key === KEY && fn();
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
-  },
-};
+export const localBusinessBackend: Backend = localStorageBackend(KEY);
 
 type Row = { id: string; rev: number };
 export type StoreResult = { ok: true } | { ok: false; error: string };

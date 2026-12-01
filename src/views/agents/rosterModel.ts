@@ -65,7 +65,7 @@ export function buildRoster(agents: Agent[], entries: ReadonlyMap<string, Regist
         id: a.id,
         name: a.name,
         person: identityFor(a.id, agents).name,
-        role: roleName.get(roles.get(a.id) ?? "") ?? "No owning role",
+        role: roleName.get(roles.get(a.id) ?? "") ?? "No owning team",
         skills: skillsOf.get(a.id) ?? [],
         operational,
         inactive,
