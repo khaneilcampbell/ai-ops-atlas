@@ -14,7 +14,7 @@
 import { MAX_FEED_BYTES, MAX_RANGE_DAYS, parseSalesFeed, SALES_FEED_PATH } from "../src/business/stripeFeed";
 import { bearerOk } from "./live";
 import { reply } from "./http";
-import { instanceOf } from "./n8n";
+import { longEnough, postN8nWebhook } from "./n8nWebhook";
 
 export interface SalesEnv {
   N8N_BASE_URL?: string;
@@ -32,7 +32,7 @@ export const N8N_NAMED_ACTIONS = {
 
 const TIMEOUT_MS = 30_000;
 const DAY_MS = 86_400_000;
-export const salesConfigured = (env: SalesEnv) => (env.N8N_BRIDGE_TOKEN ?? "").trim().length >= 32;
+export const salesConfigured = (env: SalesEnv) => longEnough(env.N8N_BRIDGE_TOKEN);
 
 /** Checks the range asked for. Only two dates come in; nothing else is passed to n8n. */
 export function rangeProblem(body: unknown, now = Date.now()): { since: string; until: string } | string {
@@ -61,12 +61,8 @@ export async function fetchSales(req: Request, env: SalesEnv, fetcher: Fetcher =
   if (typeof range === "string") return reply(400, { state: "error", error: range });
   let r: Response;
   try {
-    r = await fetcher(`${instanceOf(env)}/webhook/${N8N_NAMED_ACTIONS["stripe-sales"].path}`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${env.N8N_BRIDGE_TOKEN!.trim()}`, "content-type": "application/json" },
-      body: JSON.stringify(range),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    // No idempotency key: reading sales changes nothing, so a repeat is harmless.
+    r = await postN8nWebhook(env, N8N_NAMED_ACTIONS["stripe-sales"].path, range, { timeoutMs: TIMEOUT_MS }, fetcher);
   } catch (e) {
     return reply(200, { state: "error", error: `Couldn't reach n8n: ${e instanceof Error ? e.message : String(e)}` });
   }
