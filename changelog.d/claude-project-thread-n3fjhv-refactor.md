@@ -1,0 +1,1 @@
+- 2026-12-01 · Engineering clean-up landed as one release: audit docs, faster-failing site panels, safer saving, unused code removed (no visible change apart from panels no longer loading forever)
