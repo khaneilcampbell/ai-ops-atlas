@@ -121,7 +121,7 @@ export interface Activity {
 export type Step =
   | { kind: "rise"; objectId: string; t: number; dur: number }
   | { kind: "walk"; to: XZ; objectId: string; path: XZ[] | null; d: number }
-  | { kind: "pause"; t: number; dur: number; then: "retry" | "recover" | "travel" }
+  | { kind: "pause"; t: number; dur: number; then: "retry" | "recover" | "travel"; roomId?: string }
   | { kind: "turn"; to: number; t: number; dur: number }
   | { kind: "sit"; objectId: string; t: number; dur: number }
   | { kind: "settle"; state: AgentState };

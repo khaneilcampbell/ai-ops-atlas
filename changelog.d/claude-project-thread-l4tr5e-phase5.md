@@ -1,0 +1,1 @@
+- 2026-12-01 · The Strategy Center wall has a Meeting tab showing the live strategy meeting, Command Center rooms show what the Intelligence Core knows about them, and a new Labs switch lights map buildings that have open incidents (#590)

@@ -22,14 +22,14 @@ describe("Benjaire launch template", () => {
 
   it("names only real registry agents, active, under the expected titles", () => {
     const titles: Record<string, string> = {
-      intake: "Agent Operations Lead",
+      intake: "Chief of Staff",
       "market-research": "Market Research Analyst",
       "customer-research": "Customer Insight Researcher",
       "competitor-analysis": "Competitor Analyst",
       scoring: "Product Scoring Analyst",
       brief: "Product Brief Writer",
-      planning: "Product Lab Lead",
-      monitor: "Business Operations Monitor",
+      planning: "Product Innovation Lead",
+      monitor: "Business Performance Analyst",
     };
     for (const [id, title] of Object.entries(titles)) {
       const r = resolveNode(def.nodes.find((n) => n.id === id)!, catalog);

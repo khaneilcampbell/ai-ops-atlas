@@ -38,7 +38,7 @@ describe("one workflow-object registry (stabilization PR 1)", () => {
     expect(owned.length).toBeGreaterThan(0);
     expect(objectWorkflowIds(desk, agents)).toEqual([...new Set(owned)]);
     // Each resolved workflow names the agent that owns it.
-    for (const r of resolveObject(desk, agents, null, { configured: true }, NOW)) expect(r.owner).toBe("Shop Order Manager");
+    for (const r of resolveObject(desk, agents, null, { configured: true }, NOW)) expect(r.owner).toBe("Commerce Specialist");
   });
 
 });

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { onLiveEvents } from "../live/feed";
 import { validInquiry, type Inquiry } from "./model";
+import { fetchSite, siteFailure } from "../lib/http";
 
 // Reads the inquiry inbox from the site (server/inquiries.ts): the signed-in page through
 // /api/inquiries, the Mac app through its sync key. Refreshes when the live feed says one landed.
@@ -23,8 +24,8 @@ interface Page {
 
 async function fetchInquiries(): Promise<Page | null> {
   if (isHostedWeb()) {
-    const r = await fetch("/api/inquiries", { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `The site answered ${r.status}.`);
+    const r = await fetchSite("/api/inquiries", { cache: "no-store" });
+    if (!r.ok) throw new Error(await siteFailure(r));
     return (await r.json()) as Page;
   }
   if (isTauri()) {

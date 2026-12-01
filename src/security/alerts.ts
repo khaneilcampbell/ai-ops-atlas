@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { ALERT_KINDS, MAX_REPOS, REPO_RE, SEVERITIES, type AlertFeed, type RepoAlerts, type SecuritySnapshot, type Severity } from "./types";
+import { fetchSite, siteFailure } from "../lib/http";
 
 // Open GitHub security alerts for the Security Operations Center. The site counts them with its own
 // GitHub token (server/security.ts); the page asks /api/security behind Access, the Mac app asks
@@ -34,8 +35,8 @@ export function securityRepos(repos: (string | undefined | null)[]): string[] {
 
 async function fetchAlerts(repos: string[]): Promise<SecuritySnapshot | null> {
   if (isHostedWeb()) {
-    const r = await fetch(`/api/security?repos=${encodeURIComponent(repos.join(","))}`, { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `The site answered ${r.status}.`);
+    const r = await fetchSite(`/api/security?repos=${encodeURIComponent(repos.join(","))}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(await siteFailure(r));
     return (await r.json()) as SecuritySnapshot;
   }
   if (isTauri()) {

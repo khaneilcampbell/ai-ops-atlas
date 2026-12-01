@@ -136,3 +136,60 @@
   .cc-team ul { grid-template-columns: minmax(0, 1fr); }
   .cc-integrations { gap: var(--space-5); }
 }
+
+/* Mission switcher (System Health Check | Benjaire Product Discovery). */
+.cc-mission-tabs { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.cc-mission-tabs button { background: var(--forest-800); color: var(--on-dark-2); border: 1px solid var(--glass-line); border-radius: var(--radius-pill); padding: var(--space-3) var(--space-7); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.cc-mission-tabs button.on { color: var(--forest-900); background: var(--gold); border-color: var(--gold); font-weight: 600; }
+
+/* Benjaire Product Discovery (views/commandCenter/ProductDiscovery.tsx). */
+.cc-grid.pd {
+  grid-template-areas:
+    "mission mission team"
+    "flow flow flow"
+    "detail detail status"
+    "outputs sources review";
+}
+.pd .pd-detail { grid-area: detail; }
+.pd .pd-sources { grid-area: sources; }
+.pd .pd-review { grid-area: review; }
+.cc-team ul.pd-agent { grid-template-columns: minmax(0, 1fr); }
+.pd-agent-note { margin: var(--space-5) 0 0; }
+.pd-steps { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.pd-step { padding: 0; }
+.pd-step > button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-6); width: 100%; height: 100%; cursor: pointer; border-radius: inherit; }
+.pd-step > button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pd-step.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.pd-step.st-waiting .cc-step-state { color: var(--gold); }
+.pd-step.st-waiting .cc-step-n { background: var(--gold); color: var(--forest-900); }
+.pd-checkpoint { border-style: dashed; }
+.pd-handoff { margin-top: var(--space-3); font-size: var(--text-2xs); color: var(--gold); overflow-wrap: anywhere; }
+.pd-facts { margin: var(--space-6) 0 0; display: grid; gap: var(--space-4); }
+.pd-facts div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-4); font-size: var(--text-sm); }
+.pd-facts dt { color: var(--gold); font-weight: 600; }
+.pd-facts dd { margin: 0; color: var(--on-dark); overflow-wrap: anywhere; }
+.pd-sources ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.pd-sources li { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: var(--space-3); font-size: var(--text-sm); }
+.pd-sources li b { color: var(--gold); font-size: var(--text-xs); }
+.pd-sources li a { color: var(--on-dark); overflow-wrap: anywhere; }
+.pd-sources li small { grid-column: 2; color: var(--on-dark-2); font-size: var(--text-xs); }
+.pd-gated { list-style: none; margin: 0 0 var(--space-5); padding: 0; display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--text-sm); color: var(--on-dark-2); }
+.pd-gated li { display: flex; align-items: center; gap: var(--space-3); }
+.pd-gated li.open { color: var(--good); }
+.pd-review { border-color: var(--gold-soft); }
+.pd-review.st-not-sent, .pd-review.st-awaiting { border-color: var(--gold); }
+.pd-actions { display: flex; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.pd-error { color: var(--bad); margin-top: var(--space-4); }
+
+@media (max-width: 1100px) {
+  .cc-grid.pd { grid-template-areas: "mission team" "flow flow" "detail status" "outputs sources" "review review"; }
+  .pd-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pd-step:nth-child(3n)::after { display: block; }
+  .pd-step:nth-child(4n)::after { display: none; }
+}
+@media (max-width: 700px) {
+  .cc-grid.pd { grid-template-areas: "mission" "team" "flow" "detail" "status" "review" "outputs" "sources"; }
+  .pd-steps { grid-template-columns: minmax(0, 1fr); }
+  .pd-step:nth-child(4n)::after { display: none; }
+  .pd-facts div { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+}

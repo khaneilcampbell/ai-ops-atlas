@@ -117,6 +117,37 @@ export function scheduleRules(nodes: unknown): N8nSchedule[] {
 }
 
 /** Joins n8n's workflow list and recent executions into one row per workflow. Archived workflows are left out. */
+// Node types that reach an outside business service, matched on the node's type name. Only the type
+// is read: no credential, parameter or data from the workflow leaves n8n.
+const TOOL_NODES: readonly [RegExp, string][] = [
+  [/stripe/i, "Stripe"],
+  [/shopify/i, "Shopify"],
+  [/canva/i, "Canva"],
+  [/anthropic/i, "Anthropic"],
+  [/openAi|openai/i, "OpenAI"],
+  [/gmail/i, "Gmail"],
+  [/googleSheets/i, "Google Sheets"],
+  [/googleDrive/i, "Google Drive"],
+  [/googleCalendar/i, "Google Calendar"],
+  [/slack/i, "Slack"],
+  [/notion/i, "Notion"],
+  [/airtable/i, "Airtable"],
+  [/hubspot/i, "HubSpot"],
+  [/resend/i, "Resend"],
+  [/github/i, "GitHub"],
+  [/telegram/i, "Telegram"],
+];
+
+/** The outside services a workflow's enabled nodes connect to, by node type, sorted. */
+export function toolsOf(nodes: unknown): string[] {
+  const out = new Set<string>();
+  for (const n of Array.isArray(nodes) ? (nodes as J[]) : []) {
+    if (n?.disabled === true || typeof n?.type !== "string") continue;
+    for (const [re, name] of TOOL_NODES) if (re.test(n.type)) out.add(name);
+  }
+  return [...out].sort();
+}
+
 export function summarize(workflows: J[], executions: J[], now: number): N8nWorkflowRuns[] {
   const byWorkflow = new Map<string, N8nRun[]>();
   for (const e of executions) {
@@ -138,6 +169,7 @@ export function summarize(workflows: J[], executions: J[], now: number): N8nWork
         schedules: scheduleRules(w.nodes),
         timezone: typeof w.settings?.timezone === "string" && w.settings.timezone !== "DEFAULT" ? w.settings.timezone : null,
         savesSuccess: w.settings?.saveDataSuccessExecution !== "none",
+        tools: toolsOf(w.nodes),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

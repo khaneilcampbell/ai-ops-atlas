@@ -115,6 +115,8 @@ import { OPEN_CENTERS } from "./inside";
 import { ENTER_MS, LEAVE_MS, useOffice } from "../office/store";
 import { useBuildingActivity, type Illumination } from "../office/activity";
 import { ActivityGlow, WholeBuildingGlow } from "./activity";
+import { useIncidentLights } from "./incidentLights";
+import { withIncidents } from "../../intelligenceCore/smartBuilding";
 import { PHONE_QUERY, useMedia } from "../../lib/media";
 import { useOnBattery, usePageVisible, usePowerMode, usePowerProfile, wake, type PowerProfile } from "../../lib/power";
 import { InsideView, insideRoof, type InsideOffice } from "./InsideView";
@@ -653,7 +655,10 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   // Phones get a lighter scene: fewer pixels and a smaller shadow map keep frames steady.
   const phone = useMedia(PHONE_QUERY);
   // Buildings light up while their agents are observed working.
-  const activity = useBuildingActivity();
+  // Phase 5: with the Labs switch on, buildings with open Intelligence Core incidents glow amber too.
+  const runs = useBuildingActivity();
+  const incidents = useIncidentLights();
+  const activity = useMemo(() => (incidents.size ? withIncidents(runs, incidents) : runs), [runs, incidents]);
   // Frame rate, pixels and shadow detail follow the Performance setting.
   const power = usePowerProfile();
   // Inside view: how many buildings open follows the device and the Performance setting.

@@ -35,6 +35,8 @@ agents:
         event: Updated GitHub links to the khaneilcampbell username (#45)
       - at: 2026-10-24
         event: Rewrote home, About, Work and Contact copy (#36 to #43)
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Portfolio Web Developer became Personal Website Engineer, in the Personal & Career team. Its id, desk and building are unchanged"
     permissions:
       - 'GitHub: push branches and open pull requests through Claude Code; only Khaneil merges'
     registry:
@@ -50,7 +52,7 @@ agents:
           job_id: 0a224f04-13a6-4e15-9d29-107d4456ec16
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Portfolio Web Developer
+      title: Personal Website Engineer
       category: engineering
       subcategory: Repository maintenance
       classification:
@@ -326,6 +328,8 @@ agents:
     history:
       - at: 2026-11-29
         event: Added as the owning agent of Career Execution Agent and Career Opportunity Studio, at Khaneil's request; both moved from Claude Site Assistant
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Career Studio Lead became Personal & Career Strategist, in the Personal & Career team. Its id, desk and building are unchanged"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -341,7 +345,7 @@ agents:
           job_id: 5adc467a-664f-45ab-b284-91d588ecdb49
           prompt_version: 2
           generated_at: 2026-11-29
-      title: Career Studio Lead
+      title: Personal & Career Strategist
       category: business
       subcategory: Career applications
       tier: coordinator

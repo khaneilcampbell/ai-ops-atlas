@@ -64,3 +64,19 @@ export function assignSeats(agents: readonly Pick<Agent, "id" | "status" | "regi
   sides.forEach((seat, i) => out.push({ seat, holder: wanted[i] ? { kind: "agent", ...wanted[i] } : { kind: "open" } }));
   return out.sort((a, b) => a.seat.index - b.seat.index);
 }
+
+/**
+ * Agent Interaction Engine anchors for one chair (brief sections 5 and 12): where the agent sits, where it stands
+ * to pull the chair out (approach, straight behind it), where it stands after getting up (stand, behind and to one
+ * side, so it never steps into the next chair) and the aisle point it walks to on leaving (exit). Room metres, from
+ * the same plan the Blender chairs are placed by, so the anchors and the models can't drift. Points only: the chair's
+ * mesh is never the collider.
+ */
+export interface ChairAnchors { seat: [number, number]; approach: [number, number]; stand: [number, number]; exit: [number, number]; facing: number; seatHeight: number }
+export function chairAnchors(s: Pick<StrategySeat, "at" | "yaw">): ChairAnchors {
+  const A = PLAN.anchors;
+  const f: [number, number] = [-Math.sin(s.yaw), -Math.cos(s.yaw)];   // the way the sitter faces
+  const side: [number, number] = [f[1], -f[0]];
+  const at = (back: number, over = 0): [number, number] => [s.at[0] - f[0] * back + side[0] * over, s.at[1] - f[1] * back + side[1] * over];
+  return { seat: [s.at[0], s.at[1]], approach: at(A.approach), stand: at(A.approach * 0.6, A.stand), exit: at(A.approach + 0.5), facing: s.yaw, seatHeight: A.seatHeight };
+}

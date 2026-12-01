@@ -1,0 +1,44 @@
+{
+ "_comment": "Atlas Command Center service rooms and basement in the Strategy Center's language (Khaneil, 2026-11-30: finish the Command Center with Blender). WCs, storage, deliveries, the server room, the archive and the car park. Metres; each piece faces -z (a user stands on the -z side) with its origin on the floor at its footprint's centre. One source for build_cc_service.py and the app (src/realism/roomLayouts.ts).",
+ "uvScale": 32,
+ "wc_cubicle": {
+  "width": 1.0,
+  "depth": 1.6,
+  "height": 2.0,
+  "panel": 0.03,
+  "gap": 0.12,
+  "_": "A walnut cubicle on charcoal legs, its door on the -z side; cubicles stand side by side and share a side panel"
+ },
+ "vanity": {
+  "length": 2.4,
+  "depth": 0.55,
+  "height": 0.86,
+  "basins": 2,
+  "mirror": 0.9
+ },
+ "storage_shelf": {
+  "width": 1.8,
+  "depth": 0.5,
+  "height": 2.0,
+  "shelves": 5
+ },
+ "server_rack": {
+  "width": 0.6,
+  "depth": 1.1,
+  "height": 2.0
+ },
+ "sedan": {
+  "length": 4.3,
+  "width": 1.8,
+  "height": 1.42,
+  "wheel": 0.33,
+  "_": "A simple low-poly sedan, nose toward -z"
+ },
+ "coffee_machine": {
+  "length": 1.2,
+  "depth": 0.6,
+  "height": 0.92,
+  "machine": 0.5,
+  "_": "A coffee point: walnut base cabinet with a limestone top and a graphite espresso machine; its user stands on the -z side"
+ }
+}

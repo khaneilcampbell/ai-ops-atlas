@@ -1,0 +1,21 @@
+{
+  "source": "Poly Haven",
+  "asset_id": "brown_leather",
+  "page_url": "https://polyhaven.com/a/brown_leather",
+  "download_urls": [
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_albedo_1k.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_nor_gl_1k.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_rough_1k.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_ao_1k.jpg"
+  ],
+  "license": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "download_date": "2026-11-30",
+  "resolution": "1K JPG",
+  "files": [
+    "brown_leather_ao_1k.jpg",
+    "brown_leather_color_1k.jpg",
+    "brown_leather_normal_gl_1k.jpg",
+    "brown_leather_roughness_1k.jpg"
+  ]
+}

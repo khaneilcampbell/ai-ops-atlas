@@ -1,0 +1,1 @@
+- 2026-11-30 · Command Center agents now leave their desks: tap one in the building view and send it to a meeting in the Strategy Center, down to the café for coffee, or back to its desk; it stands up, walks the corridors, takes the lift and stair core between floors and sits down where it is going (Labs > Atlas Command Center realism) (#568)

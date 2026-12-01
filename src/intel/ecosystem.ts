@@ -1,6 +1,6 @@
 import type { Agent, Catalog } from "../catalog/types";
 import { REPORT_AGENTS } from "../reports/model";
-import { ACTION_AGENTS } from "../views/office/model";
+import { ACTION_AGENTS } from "../actions/types";
 import type { EcoContext, EcoReport, EcoReview, Rating, ReviewArea, Run } from "./types";
 
 /**
