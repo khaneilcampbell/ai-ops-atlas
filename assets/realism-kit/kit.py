@@ -36,6 +36,10 @@ MATS = {
     "rug": ("#16181b", 0.95, 0.0),
     # Added for the Command Center (Nov 30): graphite structure and furniture metal, mesh and felt fabric.
     "graphite": ("#2b2e31", 0.45, 0.6), "fabric": ("#25292b", 0.9, 0.0), "felt": ("#3a4a40", 0.95, 0.0),
+    # Added for the architectural overhaul (Nov 30, milestone 2): recessed linear LED, warm limestone, fabric-wrapped
+    # acoustic backing, tablet and monitor glass, and the charcoal of power outlets and small hardware.
+    "led": ("#fff1dc", 0.5, 0.0), "limestone": ("#cdbfa6", 0.7, 0.0), "acoustic": ("#1c201f", 0.97, 0.0),
+    "tablet_glass": ("#0c0f12", 0.08, 0.0), "charcoal": ("#1b1c1e", 0.5, 0.3),
 }
 
 def hex_rgb(h):
@@ -49,8 +53,9 @@ def material(name):
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (*[c ** 2.2 for c in hex_rgb(col)], 1)
     b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
-    if name == "cove":
-        b.inputs["Emission Color"].default_value = (1.0, 0.75, 0.45, 1); b.inputs["Emission Strength"].default_value = 4.0
+    if name in ("cove", "led"):
+        b.inputs["Emission Color"].default_value = (1.0, 0.75, 0.45, 1) if name == "cove" else (1.0, 0.93, 0.82, 1)
+        b.inputs["Emission Strength"].default_value = 4.0
     return m
 
 class Piece:
@@ -135,6 +140,26 @@ class Piece:
         for f in faces:
             f.normal_update()
             if f.normal.dot(want) < 0: f.normal_flip()
+    def rings(self, outline, profile, mat, cap_top=True, cap_bottom=True):
+        """A solid swept from a closed plan outline through `profile`, a list of (inset metres, height) pairs from
+        top to bottom: a table top with a softened edge, a bullnose, a stepped plinth. Inset moves each point toward
+        the outline's centre. Returns the rings of vertices, top first."""
+        cx = sum(x for x, _ in outline) / len(outline); cz = sum(z for _, z in outline) / len(outline)
+        def ring(k, y):
+            out = []
+            for (x, z) in outline:
+                dx, dz = x - cx, z - cz; L = math.hypot(dx, dz) or 1
+                out.append(self.bm.verts.new((x - dx / L * k, -(z - dz / L * k), y)))
+            return out
+        rs = [ring(k, y) for k, y in profile]; mi = self._mi(mat); n = len(outline)
+        for a, b in zip(rs, rs[1:]):
+            for i in range(n):
+                j = (i + 1) % n
+                f = self.bm.faces.new([a[i], b[i], b[j], a[j]]); f.material_index = mi; f.smooth = True
+        if cap_top: f = self.bm.faces.new(rs[0]); f.material_index = mi
+        if cap_bottom: f = self.bm.faces.new(rs[-1][::-1]); f.material_index = mi
+        bmesh.ops.recalc_face_normals(self.bm, faces=list({f for r in rs for v in r for f in v.link_faces}))
+        return rs
     def finish(self):
         bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
         uv = self.bm.loops.layers.uv.new("UVMap")

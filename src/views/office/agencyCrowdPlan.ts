@@ -10,6 +10,10 @@ import {AGENCY_ROOMS,EAST_EDGE,INTERIOR,SLOT_DOOR_Z,WEST_EDGE,around,entranceX,f
 export type CrowdPose='walk'|'stand'|'sit'|'present';
 export interface CrowdPerson{
  id:string;level:number;color:string;pose:CrowdPose;
+ /** Who this is: a non-player character (roaming visitors and staff, not an Atlas agent) shows "NPC" on hover or tap. */
+ role?:'npc';
+ /** What the NPC is doing, shown after "NPC" (for example "Visitor"). */
+ label?:string;
  /** Path in interior units, y relative to this person's floor. One point means standing still. */
  path:P3[];
  /** Seconds paused at each point (same length as path). */
