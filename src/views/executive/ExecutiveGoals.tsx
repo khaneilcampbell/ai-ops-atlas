@@ -114,7 +114,7 @@ export function ExecutiveGoals() {
         </button>
       </div>
       <p className="muted small exec-pad">
-        {AUTONOMY_INFO[file.autonomy].description} Agent Operations Lead plans each goal with registered agents; sensitive steps always wait for your approval.
+        {AUTONOMY_INFO[file.autonomy].description} The Chief of Staff plans each goal with registered agents; sensitive steps always wait for your approval.
       </p>
       {msg && <p className="task-error exec-pad">{msg}</p>}
       {showForm && <GoalIntake level={file.autonomy} onDone={(m) => (setMsg(m), m === null && setShowForm(false))} />}

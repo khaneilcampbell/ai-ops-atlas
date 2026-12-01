@@ -38,24 +38,25 @@ describe("bundled registry", () => {
   const { catalog, issues } = buildCatalog(files);
   const entries = buildRegistry(catalog, {}, null);
 
-  it("keeps all 7 projects and 85 agents discoverable with no manifest problems", () => {
+  it("keeps all 7 projects and 86 agents discoverable with no manifest problems", () => {
     expect(issues).toEqual([]);
     expect(catalog.projects).toHaveLength(7);
-    expect(entries).toHaveLength(85);
+    expect(entries).toHaveLength(86);
   });
 
 
-  it("lets the Production Coordinator own Merge Flow and work with the Release Coordinator (2026-11-14)", () => {
+  it("gives Merge Flow to Repository Intelligence and keeps the Production Coordinator with the Release Coordinator (2026-12-01)", () => {
     const agent = catalog.agents.find((a) => a.id === "atlas-production-coordinator")!;
     expect(agent.registry?.classification?.type).toBe("A");
-    expect(catalog.agents.find((a) => a.id === "github-merge-flow")?.ownedBy).toBe("atlas-production-coordinator");
-    expect(agent.registry?.responsibilities?.dependencies).toEqual(["github-merge-flow", "atlas-release-coordinator"]);
+    expect(catalog.agents.find((a) => a.id === "github-merge-flow")?.ownedBy).toBe("repo-intelligence");
+    expect(catalog.agents.find((a) => a.id === "repo-intelligence")?.registry?.responsibilities?.dependencies).toContain("github-merge-flow");
+    expect(agent.registry?.responsibilities?.dependencies).toEqual(["atlas-release-coordinator"]);
     expect(agent.observe?.githubWorkflow).toBe("benjaire-production.yml");
   });
 
   it("classifies every registered item", () => {
     const s = summarize(entries);
-    expect(s.byClass).toEqual({ A: 31, B: 15, C: 28, D: 10, E: 1, F: 0, unclassified: 0 });
+    expect(s.byClass).toEqual({ A: 31, B: 16, C: 28, D: 10, E: 1, F: 0, unclassified: 0 });
     expect(entries.every((e) => e.profile.category !== "uncategorized")).toBe(true);
   });
 
@@ -294,7 +295,7 @@ describe("directory", () => {
       ["bruteforce-detection", "connor-security-sheet", "security-check", "soc-case-notes", "soc-detection-lead"].sort(),
     );
     expect(filterEntries(entries, { ...EMPTY_FILTER, classification: "A", project: "commerce-pipeline" })).toHaveLength(7);
-    expect(filterEntries(entries, { ...EMPTY_FILTER, query: "site ci" }).map((e) => e.profile.id).sort()).toEqual(["atlas-system-health-check", "benjaire-site-ci", "site-ci"]);
+    expect(filterEntries(entries, { ...EMPTY_FILTER, query: "site ci" }).map((e) => e.profile.id).sort()).toEqual(["atlas-release-manager", "atlas-system-health-check", "benjaire-site-ci", "site-ci"]);
     expect(filterEntries(entries, { ...EMPTY_FILTER, operational: "verified" }).map((e) => e.profile.id)).toEqual(["atlas-ci", "atlas-release-manager"]);
     // Atlas Release Manager owns Atlas CI, so Atlas CI's verified run verifies it too.
   });
@@ -302,7 +303,7 @@ describe("directory", () => {
   it("groups by agent type in type order and by project", () => {
     const g = groupEntries(entries, "classification");
     expect(g.map((x) => x.key)).toEqual(["A", "B", "C", "D", "E"]);
-    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(85);
+    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(86);
   });
 
   it("sorts verified runs first and keeps the rest stable by title", () => {
@@ -323,8 +324,9 @@ describe("directory", () => {
     // 2026-11-23 count once between them here, as QA links the same dispatch run), 14 with n8n workflow links
     // (12 automations, including the Career Execution Agent, Career Opportunity Studio, Task Writer, Atlas Security Sheet and System Health Check drafts, Benjaire Product Lab,
     // which links its hand-off workflow, and Product Lab Market Research, which links Atlas · Executive
-    // Dispatch), and 12 owning agents through their automations (the Career Studio Lead since 2026-11-29).
-    expect(s.observable).toBe(65);
+    // Dispatch), and 12 owning agents through their automations (the Career Studio Lead since 2026-11-29). 64 since
+    // 2026-12-01: the Business Performance Analyst owns no automation (Agent Organization 2.0).
+    expect(s.observable).toBe(64);
   });
 });
 
