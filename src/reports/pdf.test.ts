@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { opportunityPdf, winAnsi, wrap } from "./pdf";
+import { markdownPdf, opportunityPdf, winAnsi, wrap } from "./pdf";
 import type { OpportunityReport } from "./model";
 
 const report = (): OpportunityReport => JSON.parse(readFileSync(new URL("../../ops/opportunity-scout/fixtures/report.json", import.meta.url), "utf8"));
@@ -42,5 +42,16 @@ describe("report PDF", () => {
     expect(winAnsi("Score ≈ 4 — café “ok” 🚀")).toBe('Score ~ 4 - café "ok" ?');
     for (const line of wrap("word ".repeat(200), 10, false)) expect(line.length).toBeLessThan(120);
     expect(wrap("x".repeat(400), 10, true).length).toBeGreaterThan(1);
+  });
+
+  it("turns a plain Markdown report into a PDF: headings, bullets and table rows", () => {
+    const pdf = text(markdownPdf("# Scenario: Launch\n\n## Comparison\n| Strategy | Cost |\n| --- | --- |\n| Manual | $0.00 |\n\n- One risk\nPlain line", "Scenario"));
+    expect(pdf.startsWith("%PDF-1.4")).toBe(true);
+    expect(pdf).toContain("/F2 18 Tf");
+    expect(pdf).toContain("(Scenario: Launch) Tj");
+    expect(pdf).toContain("(Manual \xB7 $0.00) Tj");
+    expect(pdf).not.toContain("---");
+    expect(pdf).toContain("(- One risk) Tj");
+    expect(pdf).toContain("/Title (Scenario)");
   });
 });
