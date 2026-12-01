@@ -28,18 +28,41 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Two commits: on a pull request HEAD is GitHub's merge commit and HEAD^1 the base, which
+          # scripts/ci-scope.mjs diffs. Pushes and manual runs always check everything.
+          fetch-depth: 2
           persist-credentials: false
+      # Documentation-only pull requests skip the app checks but still validate the changelog files.
+      # Anything the script is unsure about runs the full set. This job always reports a result.
+      - name: Decide what this change needs
+        id: scope
+        run: node scripts/ci-scope.mjs
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: python3 -m unittest discover -s ops/benjaire-production -p 'test_*.py'
-      - run: npm run build
-      - run: npm run build:web
+      - name: Check the changelog files (documentation-only change)
+        if: steps.scope.outputs.docs_only == 'true'
+        run: npx vitest run scripts/release-notes.test.mjs
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: npm run lint
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: npm run typecheck
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: npm test
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: python3 -m unittest discover -s ops/benjaire-production -p 'test_*.py'
+      # typecheck above already ran `tsc -b`, so both bundles go straight to Vite (npm run build and
+      # build:web run tsc first, then the same vite build).
+      - name: Build the app bundle
+        if: steps.scope.outputs.docs_only != 'true'
+        run: npx vite build
+      - name: Build the web bundle
+        if: steps.scope.outputs.docs_only != 'true'
+        run: npx vite build
+        env:
+          VITE_ATLAS_WEB: "1"
 
   rust:
     name: Desktop shell (Rust tests)
@@ -48,24 +71,43 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
+      # Most pull requests never touch the desktop shell. They pass here in seconds; the job still
+      # reports so the required check is never left pending. Pushes to main always run everything,
+      # and the macOS build that ships needs this job.
+      - name: Decide whether the desktop shell changed
+        id: scope
+        run: node scripts/ci-scope.mjs
+      - name: Skip (nothing the Rust shell is built from changed)
+        if: steps.scope.outputs.rust != 'true'
+        run: echo "No Rust, Tauri or compiled-in file changed; Rust checks skipped." >> "$GITHUB_STEP_SUMMARY"
       - name: Install Tauri system libraries
+        if: steps.scope.outputs.rust == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - if: steps.scope.outputs.rust == 'true'
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: steps.scope.outputs.rust == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
-      - run: mkdir -p dist && touch dist/index.html
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
-      - run: cargo fmt --manifest-path ops/security/glib-regression/Cargo.toml --check
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - if: steps.scope.outputs.rust == 'true'
+        run: mkdir -p dist && touch dist/index.html
+      - if: steps.scope.outputs.rust == 'true'
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - if: steps.scope.outputs.rust == 'true'
+        run: cargo fmt --manifest-path ops/security/glib-regression/Cargo.toml --check
+      - if: steps.scope.outputs.rust == 'true'
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - if: steps.scope.outputs.rust == 'true'
+        run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Test glib soundness backport with optimizations
+        if: steps.scope.outputs.rust == 'true'
         run: cargo test --manifest-path ops/security/glib-regression/Cargo.toml --release --locked
 
   audit:
