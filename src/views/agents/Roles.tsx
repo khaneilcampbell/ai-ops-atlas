@@ -34,7 +34,7 @@ export function Roles({ agents, projects, entries, view, query, current, pick, s
           <i className={`op-dot op-${e.operational}`} aria-hidden />
           <span className="grow">
             {identity.kind === "own" ? <AgentIdentityLine identity={identity} status={statuses?.get(id)?.status} size={30} /> : e.profile.title}
-            <span className="muted small role-meta">{memberKind(a)} · {where(a)}{withRole ? ` · ${a.status === "retired" ? "Archived" : (NAME.get(roles.get(id) ?? "") ?? "No owning role")}` : ""}</span>
+            <span className="muted small role-meta">{memberKind(a)} · {where(a)}{withRole ? ` · ${a.status === "retired" ? "Archived" : (NAME.get(roles.get(id) ?? "") ?? "No owning team")}` : ""}</span>
           </span>
           <span className="muted small">{OPERATIONAL_LABEL[e.operational]}{last ? ` · ${last.at.slice(0, 10)}` : ""}</span>
         </button>
@@ -60,7 +60,7 @@ export function Roles({ agents, projects, entries, view, query, current, pick, s
         return (
           <details key={r.id} className="role-card" open={!!query || undefined} data-role={r.id}>
             <summary>
-              <span className="title">{r.name} <span className="class-badge" title="An organizational grouping, not an AI runtime">Role</span></span>
+              <span className="title">{r.name} <span className="class-badge" title="An organizational grouping, not an AI runtime">Team</span></span>
               <span className="meta">{r.purpose}</span>
               <span className="muted small">Home: {where(byId.get(r.id)!)}</span>
               <span className="muted small">

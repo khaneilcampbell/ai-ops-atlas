@@ -39,6 +39,10 @@ import {buildingDisplayName} from '../../modules/names';
 import {commandCenterSkin,type CommandCenterSkin} from '../map3d/commandCenterSkin';
 import {useAtlas} from '../../state';
 import {SeatedPerson} from './InteriorPrimitives';
+import {IntelligenceCoreRing} from './IntelligenceCoreRing';
+import {useRoomResponses} from './useRoomResponses';
+import {ROOM_TONE_COLOR} from '../../intelligenceCore/smartBuilding';
+import {IntelligenceCoreChip} from '../core/IntelligenceCoreChip';
 import {useGraphics} from '../../realism/graphics';
 import {useCcMaterials} from '../../realism/useCcMaterials';
 import type {CcMaterials} from '../../realism/ccMaterials';
@@ -61,7 +65,8 @@ function Boxes({items,material}:{items:B[];material?:THREE.Material}){
 }
 const NO_ROOMS:readonly string[]=[];
 function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc,realRooms=NO_ROOMS}:{floor:number;y:number;labels:boolean;cutaway:boolean;night:boolean;picked?:string;onPick:(u:GalleriaUnit)=>void;skin:CommandCenterSkin;cc:CcMaterials|null;realRooms?:readonly string[]}){
- const plate=useMemo(()=>plateOf(floor).map(toIn),[floor]);
+ const responses=useRoomResponses();
+const plate=useMemo(()=>plateOf(floor).map(toIn),[floor]);
  const atrium=useMemo(()=>floor>=2?GALLERIA_ATRIUM_LINE.map(toIn):undefined,[floor]);
  const geo=useMemo(()=>{
   const slab=slabGeometry(plate,y-.25,.25,atrium);
@@ -101,7 +106,8 @@ function Floor({floor,y,labels,cutaway,night,picked,onPick,skin,cc,realRooms=NO_
   {geo.band&&cc&&<mesh geometry={geo.band} material={cc.get('bandGraphite')} castShadow/>}
   <Boxes items={boxes}/>
   {[-1,1].map(s=><pointLight key={s} position={[s*7,y+2.8,0]} color="#ffe5b4" intensity={night?24:3} distance={22} decay={2}/>)}
-  {labels&&units.map(u=>{const [x,z]=centroid(u.poly.map(toIn));return <Html key={u.id} position={[x,y+3.2,z]} center><button className="skyline-room-label" aria-pressed={picked===u.id} title={u.name} onClick={()=>onPick(u)}>{u.name}<span>{roomTag(u)}</span></button></Html>;})}
+  {/* Phase 5: responsive rooms add the Intelligence Core's line for them (useRoomResponses.ts). */}
+  {labels&&units.map(u=>{const [x,z]=centroid(u.poly.map(toIn));const r=responses.get(u.id);return <Html key={u.id} position={[x,y+3.2,z]} center><button className="skyline-room-label" aria-pressed={picked===u.id} title={r?`${u.name}: ${r.line}`:u.name} onClick={()=>onPick(u)}>{u.name}<span>{roomTag(u)}</span>{r&&<span className="room-core-line"><i style={{background:ROOM_TONE_COLOR[r.tone]}} aria-hidden/>{r.line}</span>}</button></Html>;})}
  </group>;
 }
 
@@ -349,9 +355,11 @@ export default function GalleriaInterior({light}:{light:LightMode}){
    </group>)}
    {mode===ALL&&<Dome skin={skin} cc={cc} y={BASE[3]+GALLERIA_IN.heights[3]} night={isNight}/>}
    {mode!==0&&<Atrium top={BASE[3]+GALLERIA_IN.heights[3]+.6} night={isNight} shift={mode===ALL?0:BASE[mode]} ceiling={mode===ALL?undefined:GALLERIA_IN.heights[mode]-.05}/>}
+   {/* Phase 1 Intelligence Core: a status ring at the funnel's foot on the ground floor (IntelligenceCoreRing.tsx). */}
+   {(mode===ALL||mode===1)&&<IntelligenceCoreRing/>}
    <Fins skin={skin} cc={cc} floors={floors} stacked={mode===ALL}/>
   </Canvas>
-  <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${shown()} and return to city`}>← Exit building</button><div><small>{shown().toUpperCase()} · {seated.length} AGENT DESKS</small><h2>{title}</h2></div><span/></header>
+  <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${shown()} and return to city`}>← Exit building</button><div><small>{shown().toUpperCase()} · {seated.length} AGENT DESKS</small><h2>{title}</h2></div><IntelligenceCoreChip/></header>
   <nav className="skyline-floor-picker" aria-label={`Choose ${shown()} floor`}><strong>Floor navigation</strong>
    {[ALL,3,2,1,0].map(n=><button key={n} aria-pressed={mode===n} onClick={()=>{setMode(n);setPicked(null);setAgentNote(null);}}>{n===ALL?'All floors':GALLERIA_FLOORS[n].label}</button>)}</nav>
   {(strategy||realism)&&(mode===3||mode===ALL)&&<div className="cc-realism-ctas">{realism&&<button className="residence-visit-cta" onPointerEnter={preloadMissionAssets} onFocus={preloadMissionAssets} onClick={()=>enterBuilding(MISSION_OFFICE_ID,true)}>Enter {MISSION_NAME} · Floor 2</button>}{strategy&&<button className="residence-visit-cta" onPointerEnter={preloadStrategyAssets} onFocus={preloadStrategyAssets} onClick={()=>enterBuilding(STRATEGY_OFFICE_ID,true)}>Enter {STRATEGY_NAME} · Floor 2</button>}</div>}

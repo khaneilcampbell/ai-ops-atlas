@@ -1,0 +1,134 @@
+# Atlas feature inventory
+
+Every Atlas capability on `main`, mapped to the code that implements it, where its state lives, which
+database tables hold its records, and which outside services it talks to. Written for the
+2026-11-30 architecture review (Phase 1) against `main` at `81f8ee9` (#556). Use it to find the
+existing implementation before building anything new: extend the module listed here instead of adding a
+second one.
+
+How to read it:
+
+- **UI**: the screen components. Paths are under `src/` unless they start with `server/`, `functions/`,
+  `src-tauri/` or `catalog/`.
+- **Logic**: the plain TypeScript that decides things (testable without React or Three.js).
+- **State**: where the data is kept on the device. `atlas:<key>` is a `localStorage` key; "context" is
+  the shared `AtlasProvider` in `state.tsx`.
+- **Records**: Postgres tables (schema `atlas`, migrations in `db/migrations/`) or D1 tables (`LIVE`
+  binding, created by `server/`).
+- **Outside**: the external service and the route or command that reaches it.
+
+Nothing in this file claims a feature works in production. Status of each agent and workflow lives in
+`catalog/*.yaml` and the live checks in Mission Control.
+
+## 1. Shell, navigation and settings
+
+| Capability | UI | Logic | State | Records / Outside |
+| --- | --- | --- | --- | --- |
+| App shell, sections and tabs (Map, Projects, Mission, Grid, Business, Tasks, Agents, Auto, Intel, Hub, Settings) | `App.tsx`, `components/ViewSwitch` | `lib/sections.ts` | context `view`; tab memory per session | none |
+| Global search | `App.tsx` `GlobalSearch` | `lib/search.ts`, `lib/financialSearch.ts` | context | none |
+| Catalog load (projects, agents, buildings) | n/a | `catalog/reader.ts`, `catalog/parse.ts`, `catalog/types.ts` | context `catalog` | `catalog/*.yaml`, `catalog/workspace/*.yaml` (bundled at build) |
+| GitHub sync (repos, runs, PRs, releases) and sync-health pill | header in `App.tsx` | `github/transport.ts`, `fetchRepo.ts`, `discover.ts`, `pulls.ts`, `lib/derive.ts`, `lib/syncStatus` | `atlas:repoCache`, `atlas:etags`, `atlas:discovery`, `atlas:uncataloged` | GitHub REST: Mac via Rust `github.rs` (allowlisted GETs), web via `functions/api/github` |
+| Settings: connections, preferences, time zone, graphics, power, data backup/restore | `views/Settings.tsx`, `SyncSettings`, `IntelSettings`, `ActionsSettings`, `BackupSetting` | `lib/storage.ts`, `lib/timezone.ts`, `lib/backup.ts` | `atlas:settings`, `atlas:timeZone`, `atlas:graphicsPreset`, `atlas:powerMode` | Keychain (Mac, `src-tauri/src/secrets.rs`) |
+| Mac updater | `components/UpdateButton.tsx` | n/a | none | `main-build` release `latest.json` (high risk, see CLAUDE.md) |
+| Phone layout | `App.tsx` `PHONE_BAR`, CSS | `lib/media.ts` | none | Cloudflare Pages + Access |
+
+## 2. The 3D city (Map)
+
+| Capability | UI | Logic | State | Records / Outside |
+| --- | --- | --- | --- | --- |
+| Map view, lenses, groupings, day/night, traffic, names on zoom | `views/Map.tsx` (1,860 lines), `views/map3d/Map3D.tsx` (1,685) | `views/mapLayout.ts`, `views/mapPresentation.ts`, `views/map3d/scene.ts` | `atlas:mapLens`, `mapLight`, `mapMode`, `mapTraffic`, `mapProjectGrouping`, `mapNamesOnZoom`, `mapNavigation` | none |
+| City layout: districts, roads, bridges, rail, airport, marina, parcels | `views/map3d/*.tsx` | about 50 `views/map3d/*Plan.ts` modules plus `roads.ts`, `routing.ts`, `highway.ts`, `citySpacing.ts`, `neighborhoodLinks.ts`, `compactLand.ts` | none (pure data) | none |
+| Buildings (towers, HQ, Business Operations Center, Financial District, Marketplace, stadium, mansion, ...) | `views/map3d/*` (e.g. `AtlasHq.tsx`, `BusinessHq.tsx`, `CircaTowers.tsx`), `models.tsx` (1,163) | `buildings/buildingDefinition.ts`, `catalog/buildings.ts`, `views/map3d/cityScale.ts`, `materials.ts` | none | `catalog/workspace/buildings.yaml`, `workspace.yaml`; Blender sources in `assets/` |
+| Building nameplates and labels | `views/map3d/plaques.tsx` | `views/mapText.ts`, `views/map3d/groupLabels.ts` | none | none |
+| Vehicles, trains, planes, yacht, crowds | `views/map3d/vehicles*`, `airport*`, `railCommuters`, `AtlasYacht.tsx`, `districtWalkers` | `views/map3d/travelLoops.ts`, `mapFleet.ts` | none | none |
+| Map inventory guard (every object accounted for) | n/a | `inventory/mapInventory.ts` | none | CI `map-inventory.yml` |
+| Performance governor, frame pacer, power mode | n/a | `views/map3d/pacer.ts`, `lib/governor.ts`, `views/map3d/webgl.ts` | `atlas:powerMode`, `atlas:graphicsPreset` | CI `perf.yml` budget (`visual/perf.visual.ts`) |
+| City realism stage (Labs) | `realism/stage.tsx`, `realism/assets.tsx` | `realism/designSystem.ts`, `materials.ts`, `graphics.ts` | `atlas:labs` | `@react-three/postprocessing` |
+
+## 3. Interiors and agent life
+
+| Capability | UI | Logic | State | Records / Outside |
+| --- | --- | --- | --- | --- |
+| Enter building, floors, cutaway, Inside toggle | `components/BuildingInside.tsx`, `views/office/*Interior.tsx`, `CenterCutaways.tsx` | `buildings/insideFloors.ts`, `views/office/*InteriorPlan.ts` | `views/office/store.ts` (in memory) | none |
+| Business Operations Center (outside and inside kept identical) | `views/map3d/BusinessHq.tsx`, `views/office/BusinessHqInterior.tsx` | `views/office/businessHqInteriorPlan.ts` `SHAPE`, `views/map3d/bohFinish.ts` | none | `assets/business-operations-hq/build_business_operations_hq.py`; tests `bohConsistency.test.ts`, `businessHqInteriorPlan.test.ts`, `businessHq.test.ts` |
+| Command Center rooms (Strategy Center, Mission Control) | `views/office/*`, `realism/presentationWall` | `realism/strategyCenterPlan.ts`, `missionControlPlan.ts`, `views/office/commandCenterInteriorPlan.ts` | none | open PRs #559, #561-#569 change this area |
+| Agent figures, identities, avatars, holograms, desks | `views/map3d/NamedAgents.tsx`, `AgentTag.tsx`, `CityFigures.tsx`, `views/office/AgentHologram.tsx` | `registry/identity.ts`, `registry/cityFigures.ts`, `catalog/agentPlaces.ts`, `catalog/agentPresence.ts` | none | `catalog/*.yaml` `registry.identity` |
+| Agent routine, free time, commute, cafe visits | `views/agents/RoutinePanel.tsx`, `components/CommunityCafePanel.tsx` | `routine/routine.ts`, `routine/freeTime.ts`, `routine/cron.ts`, `views/map3d/cafeVisits.ts`, `agentFollow` | `views/map3d/cityAgentsStore` (memory) | none (simulation only) |
+| Interaction engine (chairs, desks, objects, poses, state machine) | `interaction/store.ts` `InteractionRuntime` | `interaction/engine.ts`, `stateMachine.ts`, `navigation.ts`, `actions.ts`, `strategyCenterObjects.ts` | `atlas:interaction` | none (simulation only; never proof of real work) |
+| Workflow objects inside buildings | `views/office/BocWorkflowPanel.tsx` | `views/office/workflowObjectRegistry` | none | n8n run data via section 5 |
+
+## 4. Agents and registry
+
+| Capability | UI | Logic | State | Records / Outside |
+| --- | --- | --- | --- | --- |
+| Agents tab: roster, board, team, roles, goals, flows, live, portfolio | `views/Agents.tsx`, `views/agents/*` | `registry/registry.ts`, `registry/types.ts`, `catalog/organization.ts`, `catalog/roles.ts`, `catalog/essentialRoles.ts`, `catalog/taxonomy.ts` | context | `catalog/*.yaml` |
+| Agent detail panel / inspector | `components/DetailPanel.tsx` (865), `views/agents/Inspector.tsx` | `registry/profile.ts`, `registry/agentStatus.ts` | context `selection` | none |
+| Agent status and telemetry (last run, stale, mainline) | Agents, Mission Control | `registry/telemetry.ts`, `registry/agentStatus.ts`, `lib/activity.ts` | context | GitHub runs, n8n runs, D1 `agent_reports` |
+| Registry manifest checks | Mission Control attention list | `registry/manifest.ts`, `manage/manifest.ts` | context `manifestIssues` | `catalog/schema` |
+| Registry refresh (n8n Registry Sync) | `views/agents/RegistryRefresh.tsx` | `n8n/registryRefresh.ts` | none | `server/registryRefresh.ts` → `N8N_REGISTRY_WEBHOOK_URL` |
+| Agent memory and intelligence | `views/agents/IntelligenceTab.tsx`, `views/tasks/MemoryPanels.tsx` | `intelligence/*` (memory, retrieval, evaluation, guard, decisions) | `atlas:agent-intel` | Postgres `memory_items`, `memory_events`, `run_feedback` (`server/memory/service.ts`) |
+| Agent self-reports | Agents | `selfReports/selfReports.ts` | none | D1 `agent_reports`; `/api/hooks/*` with `PRODUCTION_AGENT_KEYS` |
+| Agent alerts (failure, silence) | `views/AgentAlerts.tsx` | `alerts/alerts.ts`, `alerts/notify.ts` | `alerts/state.ts` | D1 `alert_state`; Tauri notifications |
+| Agent config writes (Mac) | Agents > Manage | `src-tauri/src/actions/agent_config.rs`, `agents.rs` | n/a | GitHub contents API, Touch ID gated (high risk) |
+
+## 5. Workflows, automations and execution
+
+| Capability | UI | Logic | State | Records / Outside |
+| --- | --- | --- | --- | --- |
+| Automations tab (board, flows, live) | `views/Agents.tsx` kind `automations`, `views/map3d/AutomationPlaza.tsx` | `automations/board.ts`, `flows.ts`, `live.ts` | context | n8n API (read) |
+| Live n8n runs | Automations, Workflow Automation Plant | `n8n/runs.ts`, `n8n/links.ts`, `n8n/types.ts` | none | `server/n8n.ts` with `N8N_API_KEY` (Pages secret), Mac via site sync key |
+| Workflow Intelligence: designer, canvas, runs, output studio | `views/workflows/*` | `workflows/engine.ts`, `graph.ts`, `design.ts`, `selection.ts` | `atlas:workflow-drafts`, `atlas:workflow-runs` | none |
+| Execution orchestrator and ledger | `views/workflows/RunExecution.tsx` | `execution/orchestrator.ts`, `adapters.ts`, `policy.ts`, `handoff.ts` | `atlas:workflow-exec`, `atlas:n8n-steps-cursor` | D1 `n8n_dispatch`, `n8n_reports` via `server/n8nBridge.ts` |
+| Start an n8n workflow by form | `views/tasks/N8nStartForm.tsx` | `n8n/startClient.ts`, `n8n/startable.ts` | none | `server/n8nStart.ts` → `N8N_BASE_URL` + `N8N_START_SECRET` |
+| Outputs and Output Library | `views/library/OutputLibrary.tsx`, `views/workflows/OutputStudio.tsx` | `outputs/*`, `library/model.ts` | none | D1 `library_outputs`, `library_versions` (`server/outputs.ts`) |
+| Approvals inbox | Mission Control | `approvals/proposals.ts`, `approvals/state.ts` | `atlas:approvalsDismissed` | Postgres `approvals` |
+| Write actions: re-run failed jobs, merge from Atlas | `views/ActionsSettings.tsx`, Mission Control | `actions/rerun.ts`, `actions/merge.ts`, `src-tauri/src/actions/rerun.rs`, `merge.rs` | `actions/state.tsx` | GitHub Actions/PR APIs, per-repo tokens, Touch ID (high risk) |
+
+## 6. Mission, executive and operations
+
+| Capability | UI | Logic | State | Records / Outside |
+| --- | --- | --- | --- | --- |
+| Mission Control overview | `views/MissionControl.tsx`, `MissionFocus.tsx`, `CommandBrief.tsx` | `lib/derive.ts` `attentionItems`, `commandCenter/mission.ts` | context | aggregates others |
+| Command Center tab | `views/CommandCenter.tsx` | `product/commandCenter.ts` | none | System Health Check n8n draft |
+| Organizational missions | `views/missions/OrganizationalMissions.tsx` | `missions/*` (planner, graph, lifecycle, governance, departments) | none | Postgres `missions`, `mission_tasks`, `mission_dependencies`, `department_handoffs`, `mission_deliverables`, `mission_events`; `server/missions/engine.ts` (2,484 lines), `server/missions/n8nAdapter.ts` |
+| Executive agent (goals, plans, dispatch, control) | `views/executive/*` | `executive/*`, `executive/control/policy.ts` | `atlas:executive` | Postgres `exec_goals`, `exec_plans`, `exec_tasks`, `exec_artifacts`, `exec_events`; `server/executive/engine.ts`, `n8nAdapter.ts` |
+| Autonomous operations (incidents, playbooks, recovery) | `views/operations/AutonomousOperations.tsx` | `operations/*` (engine, policy, playbooks, recovery) | `atlas:operations` | D1 `ops_control`, `ops_control_log` (`server/opsControl.ts`) |
+| Engineering division | `views/engineering/EngineeringOperations.tsx`, `views/EngineeringReview.tsx` | `engineering/*` | none | Postgres `eng_repo_state`, `eng_incidents`, `eng_executions` |
+| Production health | `views/ProductionHealth.tsx` | `observability/*`, `production/model.ts` | none | `GET /api/health`, `/api/hooks/health` (`server/health.ts`) |
+
+## 7. Tasks, business and finance
+
+| Capability | UI | Logic | State | Records / Outside |
+| --- | --- | --- | --- | --- |
+| Task Center | `views/tasks/TaskCenter.tsx` (828), `TaskForm.tsx` | `tasks/*` (registry, routing, lifecycle, intake) | `atlas:tasks`, `atlas:tasksAutoIntake` | Postgres `tasks`, `goals`, `projects`, `decisions`, `documents`, `agent_runs`, `ai_notes`, `idempotency_keys` (`server/data/api.ts`) |
+| Atlas database card | `views/tasks/DatabaseCard.tsx` | `data/client.ts`, `data/records.ts` | none | `/api/data/*` (Hyperdrive), Mac `/api/hooks/data-overview` |
+| Business tab (overview, pipeline, products, goals, finance, impact, advisor) | `views/business/*` | `business/*` (access, revenue, goals, kpis, advisor) | `atlas:business`, `atlas:businessMode`, `atlas:businessTab` | Stripe via `business/stripeClient.ts`, `server/stripeSales.ts` |
+| Workspace / Hub | `views/product/Workspace.tsx` (951) | `product/*` | `atlas:product`, `atlas:workspaceTab` | none |
+| Spend caps and finance tower | building panel | `finance/caps.ts`, `finance/benjaire.ts` | none | `catalog/workspace/finance.yaml` |
+| Investment Operations (trade desk, research) | building panel | `finance/investments.ts`, `tradingDesk.ts` | none | Rust `investments.rs` |
+| API usage | `views/Usage.tsx` (745) | `usage/*` | `atlas:usage`, `atlas:usagePeriod` | D1 `agent_usage`; `/api/usage/push` with `USAGE_SYNC_TOKEN`; Rust `local_usage.rs`, `usage_sync.rs` |
+| Client inquiries | `views/ClientInquiries.tsx` | `inquiries/*` | `inquiries/state.ts` | D1 `inquiries`, `inquiry_replies`; `server/inquiryReply.ts` (email) |
+| Career Studio | `views/CareerStudio.tsx` | `career/studio.ts` | none | n8n Career Execution draft |
+
+## 8. Intelligence, properties and infrastructure
+
+| Capability | UI | Logic | State | Records / Outside |
+| --- | --- | --- | --- | --- |
+| Atlas Intelligence, insights, engineering review | `views/AtlasIntelligence.tsx`, `Intelligence.tsx`, `EngineeringReview.tsx` | `intel/*` | `intel/state.tsx` | Rust `intel/jobs.rs` (2,076), `review.rs` (1,913), `collect.rs` |
+| Repositories and projects | `views/Repos.tsx`, `Projects.tsx`, `Grid.tsx` | `catalog/projects`, `lib/derive.ts` | `atlas:gridSort`, `atlas:deletedRepos` | GitHub |
+| Activity feed | `views/Activity.tsx` | `lib/activity.ts` | `atlas:activityRange` | GitHub + D1 `events` (`server/live.ts`, `live/feed.ts`) |
+| Website properties (deploys, incidents) | `views/WebsiteManagement.tsx` | `properties/*` | `properties/state.ts` | Cloudflare API (`server/cloudflare.ts`, `server/properties.ts`) |
+| Security alerts and SOC incidents | building panel | `security/*` | none | GitHub security alerts (`server/security.ts`) |
+| Infrastructure hub (hosts, deploys) | building panel | `infra/hosts.ts`, `deploys.ts`, `incidents.ts` | none | none |
+| Building modules and workspaces | `components/ModuleWorkspaceLists.tsx` (840) | `modules/*` | none | `catalog/workspace/workspace.yaml` |
+| Vendors, growth studio, model lab, product lab, reports (PDF) | building panels | `vendors/`, `growth/`, `models/`, `reports/` | none | D1/Pages `reports` (`server/reports.ts`) |
+
+## 9. Platform
+
+| Capability | Where |
+| --- | --- |
+| Web API routes | `functions/api/**` (thin) → `server/**` (logic); Access check `server/access.ts`, origin check `server/origin.ts`, logging `server/middleware.ts`, `server/log.ts`, replies `server/http.ts` |
+| Mac shell | `src-tauri/src/lib.rs` commands; secrets `secrets.rs`, `handoff.rs`; GitHub `github.rs`; capabilities `src-tauri/capabilities/default.json` |
+| Database migrations | `db/migrations/0001`-`0005` (each with `.down.sql`), `scripts/db-migrate.mjs`, roles `db/roles.sql` |
+| CI and release | `.github/workflows/ci.yml` (lint, types, tests, builds, audits, signing on `main`), `visual.yml`, `perf.yml`, `codeql.yml`, `map-inventory.yml`, `release.yml` |
+| Tests | 344 Vitest files (2,892 tests), 130 Playwright visual specs, Rust `#[test]`s in `src-tauri/src` |

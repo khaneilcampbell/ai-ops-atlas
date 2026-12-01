@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { openAtlas, goTo, settle } from "./atlas";
-// The Agents tab opens on eight essential roles, each with its agents and automations nested
-// underneath (2026-11-17). Inactive, Archived and All entries stay one tab away.
+// The Agents tab opens on seven teams (Agent Organization 2.0, 2026-12-01; eight essential roles from
+// 2026-11-17), each with its agents and automations nested underneath. Inactive, Archived and All entries stay one tab away.
 test.use({ deviceScaleFactor: 1 });
 const out = process.env.ROLE_SHOTS ?? "docs/essential-roles";
 for (const width of [1512, 390])
@@ -11,19 +11,20 @@ for (const width of [1512, 390])
     await openAtlas(page);
     mkdirSync(out, { recursive: true });
     await goTo(page, "Agents");
-    await expect(page.locator(".role-card")).toHaveCount(8);
+    await expect(page.locator(".role-card")).toHaveCount(7);
     await settle(page, 1);
     await page.screenshot({ path: `${out}/overview-${width}.png` });
     await page.locator('.role-card[data-role="benjaire-product-lab"] > summary').click();
-    await expect(page.getByRole("list", { name: "Product Research Lead members" }).getByRole("button")).toHaveCount(6);
-    await page.locator('.role-card[data-role="benjaire-inquiry-manager"] > summary').click();
-    await expect(page.getByRole("list", { name: "Automations run by Client Inquiry Manager" }).getByRole("button")).toHaveCount(6);
-    await page.locator('.role-card[data-role="benjaire-inquiry-manager"]').evaluate((e) => e.scrollIntoView({ block: "start" }));
+    // Leila, her five Product Lab skills and Opportunity Scout (owned by Nadia, who is paused until built).
+    await expect(page.getByRole("list", { name: "Product & Growth members" }).getByRole("button")).toHaveCount(7);
+    await page.locator('.role-card[data-role="commerce-operations-manager"] > summary').click();
+    await expect(page.getByRole("list", { name: "Automations run by Client Relations Specialist" }).getByRole("button")).toHaveCount(6);
+    await page.locator('.role-card[data-role="commerce-operations-manager"]').evaluate((e) => e.scrollIntoView({ block: "start" }));
     await settle(page, 1);
     await page.screenshot({ path: `${out}/roles-${width}.png` });
     await page.getByLabel("Search roles").fill("benjaire-flow-digest");
     await expect(page.locator(".role-card")).toHaveCount(1);
-    await expect(page.locator('.role-card[data-role="benjaire-inquiry-manager"] [data-id="benjaire-flow-digest"]')).toBeVisible();
+    await expect(page.locator('.role-card[data-role="commerce-operations-manager"] [data-id="benjaire-flow-digest"]')).toBeVisible();
     await page.locator('[data-id="benjaire-flow-digest"]').click();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/search-${width}.png` });
@@ -39,8 +40,10 @@ for (const width of [1512, 390])
     // Investment Operations and the five trading team seats are paused while trading is off (#518).
     // 13 since the Atlas System Health Check (n8n draft, #544) and Career Opportunity Studio (paused, #546);
     // 11 since Organizational missions (#552) switched the Atlas System Health Check and Atlas Security Sheet on.
-    await page.getByRole("tab", { name: /^Inactive 11/ }).click();
-    for (const id of ["atlas-executive", "atlas-engineer", "atlas-qa", "investment-operations", "trade-desk"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
+    // 10 since Marcus Reid (trade-desk) came back on duty with the Investment Profile Study (2026-12-01).
+    await page.getByRole("tab", { name: /^Inactive 10/ }).click();
+    await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="trade-desk"]')).toHaveCount(0);
+    for (const id of ["atlas-executive", "atlas-engineer", "atlas-qa", "investment-operations"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="agent-self-reports"]')).toHaveCount(0);
     await page.getByRole("tab", { name: "All entries" }).click();
     await expect(page.locator(".reg-row").first()).toBeVisible();

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { writeWithRoom } from "../lib/storage";
+import { localStorageBackend } from "../lib/storage";
 import type { Backend } from "../tasks/store";
 import type { WorkflowDraft } from "./design";
 
@@ -14,21 +14,7 @@ interface DraftFile {
   drafts: Record<string, WorkflowDraft>;
 }
 
-export const localDraftBackend: Backend = {
-  read: () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  write: (raw) => writeWithRoom(KEY, raw),
-  watch: (fn) => {
-    const on = (e: StorageEvent) => e.key === KEY && fn();
-    window.addEventListener("storage", on);
-    return () => window.removeEventListener("storage", on);
-  },
-};
+export const localDraftBackend: Backend = localStorageBackend(KEY);
 
 const isDraft = (d: unknown): d is WorkflowDraft => {
   const x = d as Partial<WorkflowDraft> | null;

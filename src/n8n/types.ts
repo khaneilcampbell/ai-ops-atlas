@@ -34,6 +34,8 @@ export interface N8nWorkflowRuns {
    * production executions: Do not save"): its successes never appear in the run list, only failures.
    */
   savesSuccess?: boolean;
+  /** Outside services its nodes connect to (Stripe, Shopify, Anthropic…), from the node types only. Absent from older summaries. */
+  tools?: string[];
 }
 
 /**

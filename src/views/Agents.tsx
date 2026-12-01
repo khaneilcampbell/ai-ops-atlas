@@ -178,7 +178,7 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
 
       {prefs.sub === "directory" && kind === "agents" && (
         <div className="seg role-views" role="tablist" aria-label="Directory views">
-          {([["roles", `Essential roles ${counts.roles}`], ["inactive", `Inactive ${counts.inactive}`], ["archived", `Archived ${counts.archived}`], ["all", "All entries"]] as const).map(([v, label]) => (
+          {([["roles", `Teams ${counts.roles}`], ["inactive", `Inactive ${counts.inactive}`], ["archived", `Archived ${counts.archived}`], ["all", "All entries"]] as const).map(([v, label]) => (
             <button key={v} role="tab" aria-selected={prefs.view === v} className={prefs.view === v ? "on" : ""} onClick={() => set({ view: v })}>{label}</button>
           ))}
           <span className="muted small">{counts.aiAgents} agents · {counts.automations} automations in use</span>
@@ -193,7 +193,7 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
             </label>
           </div>
           <div className="agents-split">
-            <div className="card agent-list reg-list-pane" aria-label="Essential roles">
+            <div className="card agent-list reg-list-pane" aria-label="Teams">
               <Roles agents={allCatalog.agents} projects={allCatalog.projects} entries={allEntries} view={prefs.view as RoleView} query={filters.query} current={current?.profile.id} pick={(id) => select({ kind: "agent", id })} statuses={statuses} />
             </div>
             {current ? <Inspector key={current.profile.id} entry={current} status={statuses.get(current.profile.id)} /> : <div className="card empty">Open a role and pick an agent or automation to see its details.</div>}

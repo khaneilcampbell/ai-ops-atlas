@@ -1,0 +1,1 @@
+- 2026-12-01 · GitHub Profile Manager card matches n8n again (daily 9 AM, Haiku), and a deleted repository no longer shows as "Latest run failed"

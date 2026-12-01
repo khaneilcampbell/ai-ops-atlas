@@ -4,6 +4,7 @@ import { isHostedWeb, isTauri } from "../lib/env";
 import type { Run } from "../intel/types";
 import { load, save } from "../lib/storage";
 import { describe, mergeAgentRuns, toAgentRun, upsertIntelRun, type AgentRun, type LiveEvent } from "./apply";
+import { fetchSite, siteFailure } from "../lib/http";
 
 // The live feed. GitHub webhooks and the Mac app's own agent runs are collected by the site
 // (server/live.ts); this polls for anything newer than the last event seen, only while the
@@ -75,8 +76,8 @@ export function useLiveStatus(): LiveStatus {
 
 async function fetchPage(after: number | null): Promise<FeedPage | null> {
   if (isHostedWeb()) {
-    const r = await fetch(`/api/events${after == null ? "" : `?after=${after}`}`, { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `The site answered ${r.status}.`);
+    const r = await fetchSite(`/api/events${after == null ? "" : `?after=${after}`}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(await siteFailure(r));
     return (await r.json()) as FeedPage;
   }
   if (isTauri()) {

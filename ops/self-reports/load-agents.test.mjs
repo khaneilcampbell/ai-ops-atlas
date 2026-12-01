@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { loaderCode } from "./build-n8n.mjs";
+
+// Runs the workflow's Load Agents Code node against the catalog in this checkout, with GitHub
+// stood in by local files. Nothing leaves the process.
+const root = new URL("../../", import.meta.url);
+const local = (p) => readFileSync(new URL(p, root), "utf8");
+const catalogFiles = readdirSync(new URL("catalog/", root)).filter((f) => /\.ya?ml$/.test(f)).map((f) => "catalog/" + f).sort();
+const yamlSlots = Object.fromEntries([...local("catalog/workspace/self-reports.yaml").matchAll(/^\s{4}([\w-]+):\s*["']?(\d{2}:\d{2})["']?\s*$/gm)].map((m) => [m[1], m[2]]));
+
+// The map inventory as it was on 2026-12-01: Atlas Command Center's source names two files and
+// benjaire-com.yaml is not listed at all. That is what made ten agents drop out.
+const INVENTORY = JSON.stringify({ buildings: [
+  { id: "project:ai-ops-atlas", source: "catalog/ai-ops-atlas.yaml · src/views/map3d/commandCenterMove.ts" },
+  { id: "project:benjaire-site", source: "src/views/map3d/businessHqPlan.ts CLEARED_FOR_BOH" },
+  ...["khaneilcampbell-com", "khaneilcampbell-profile", "multi-agent-commerce-pipeline", "project-intelligence-hub", "splunk-bruteforce-detection-lab"].map((p) => ({ id: "project:" + p, source: "catalog/" + p + ".yaml" })),
+] });
+
+function runAt(hhmm, { mode = "trigger", listing = "fail", overrides = {} } = {}) {
+  const [hour, minute] = hhmm.split(":").map(Number);
+  const zoned = { hour, minute, toFormat: (f) => (f === "HH:mm" ? hhmm : "Mon 30 Nov 2026, " + hhmm), toUTC: () => ({ toISO: () => "2026-11-30T00:00:00.000Z" }) };
+  const DateTime = { now: () => ({ setZone: () => zoned }) };
+  const httpRequest = async ({ url }) => {
+    if (url.startsWith("https://api.github.com/")) {
+      if (listing === "fail") throw new Error("403 rate limit");
+      return catalogFiles.map((path) => ({ type: "file", path }));
+    }
+    const m = url.match(/^https:\/\/raw\.githubusercontent\.com\/khaneilcampbell\/ai-ops-atlas\/([\w-]+)\/(.+)$/);
+    if (!m) throw new Error("unexpected url " + url);
+    const [, branch, path] = m;
+    if (path in overrides) { if (overrides[path] === null) throw new Error("404"); return overrides[path]; }
+    if (branch === "atlas-inventory") return INVENTORY;
+    return local(path);
+  };
+  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+  const fn = new AsyncFunction("$", "$execution", "DateTime", loaderCode());
+  return fn.call({ helpers: { httpRequest } }, () => ({ isExecuted: mode === "manual" }), { mode }, DateTime).then((items) => items.map((i) => i.json));
+}
+
+describe("Load Agents (n8n Code node)", () => {
+  it("keeps its saved times and files in step with the repo", () => {
+    const src = loaderCode();
+    expect(JSON.parse(src.match(/const FALLBACK_SLOTS = (\{.*\});/)[1])).toEqual(yamlSlots);
+    expect(JSON.parse(src.match(/const FALLBACK_FILES = (\[.*\]);/)[1])).toEqual(catalogFiles);
+  });
+  it("finds every agent with a report time, even when the inventory and the GitHub listing miss files", async () => {
+    const [out] = await runAt("12:00", { mode: "manual" });
+    expect(out.due.sort()).toEqual(Object.keys(yamlSlots).sort());
+    for (const a of out.agents) if (yamlSlots[a.id]) expect(a.slot).toBe(yamlSlots[a.id]);
+  });
+  it.each(Object.entries(yamlSlots))("a scheduled run at %s's time reports it", async (id, time) => {
+    const [out] = await runAt(time);
+    expect(out.due).toEqual([id]);
+  });
+  it("the last time of the day rebuilds the Library files", async () => {
+    const last = Object.values(yamlSlots).sort().at(-1);
+    expect((await runAt(last))[0].fullRebuild).toBe(true);
+    expect((await runAt(Object.values(yamlSlots).sort()[0]))[0].fullRebuild).toBe(false);
+  });
+  it("a run with no report time stops quietly instead of failing", async () => {
+    expect(await runAt("03:00")).toEqual([]);
+  });
+  it("a report time whose agent left the catalog fails and names it", async () => {
+    const y = local("catalog/workspace/self-reports.yaml").replace(/^(\s{4})github-profile-manager:/m, "$1ghost-agent:");
+    await expect(runAt("08:30", { overrides: { "catalog/workspace/self-reports.yaml": y } })).rejects.toThrow(/belongs to ghost-agent \(08:30\)/);
+  });
+  it("skips a saved catalog file that no longer exists", async () => {
+    const [out] = await runAt("12:00", { mode: "manual", listing: "ok", overrides: { "catalog/benjaire-com.yaml": null } });
+    expect(out.due).not.toContain("benjaire-shop-manager");
+    expect(out.due).toContain("atlas-release-manager");
+  });
+});
