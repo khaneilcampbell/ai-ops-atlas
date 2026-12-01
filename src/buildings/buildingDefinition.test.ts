@@ -116,7 +116,7 @@ describe("desks", () => {
     }
     // One workflow run by an agent in another building still points at that agent's desk.
     const flow = [...defs.values()].flatMap((d) => d.workflows).find((w) => w.agentId === "github-merge-flow")!;
-    expect(flow).toMatchObject({ ownerId: "atlas-production-coordinator", ownerBuilding: "project:ai-ops-atlas" });
+    expect(flow).toMatchObject({ ownerId: "repo-intelligence", ownerBuilding: "project:ai-ops-atlas" });
     expect(locateAgent(defs, "github-merge-flow")?.building.id).toBe("project:ai-ops-atlas");
   });
 
