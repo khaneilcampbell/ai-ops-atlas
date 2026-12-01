@@ -178,6 +178,29 @@ export function opportunityPdf(r: OpportunityReport, storedAt: string): Uint8Arr
   return assemble(paginate(b), `Opportunity Scout report ${storedAt.slice(0, 10)}`);
 }
 
+/**
+ * A plain Markdown report (headings, bullets, simple tables, paragraphs) as a PDF, for reports Atlas
+ * writes itself such as scenario plans. Table rows become "a · b · c" lines; nothing is fetched.
+ */
+export function markdownPdf(md: string, title: string): Uint8Array {
+  const b: Block[] = [];
+  let inTable = false;
+  for (const raw of md.split("\n")) {
+    const line = raw.trimEnd();
+    if (!line.trim() || /^\|(\s*-+\s*\|)+$/.test(line)) continue;
+    const header = line.startsWith("|") && !inTable;
+    inTable = line.startsWith("|");
+    if (line.startsWith("# ")) b.push({ text: line.slice(2), size: 18, bold: true, before: b.length ? 12 : 0 });
+    else if (line.startsWith("## ")) b.push({ text: line.slice(3), size: 13, bold: true, before: 14 });
+    else if (line.startsWith("|")) {
+      const cells = line.slice(1, -1).split("|").map((c) => c.trim());
+      b.push({ text: cells.join(" · "), before: 3, indent: 8, bold: header });
+    } else if (line.startsWith("- ")) b.push({ text: `- ${line.slice(2)}`, before: 3, indent: 8 });
+    else b.push({ text: line, before: 6 });
+  }
+  return assemble(paginate(b), title);
+}
+
 /** Hands the PDF to the browser's download, or to the Mac app's save dialog. False when cancelled. */
 export async function savePdf(name: string, bytes: Uint8Array): Promise<boolean> {
   const { isTauri } = await import("../lib/env");
