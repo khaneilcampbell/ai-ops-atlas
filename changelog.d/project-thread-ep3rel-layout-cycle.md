@@ -1,1 +1,1 @@
-- 2026-12-01 · Untangled the city map's building plans so they no longer load each other in a loop; nothing changes on screen (#PR)
+- 2026-12-01 · Untangled the city map's building plans so they no longer load each other in a loop; nothing changes on screen (#603)
