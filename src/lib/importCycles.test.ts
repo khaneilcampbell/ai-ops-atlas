@@ -6,19 +6,10 @@ import { describe, expect, it } from "vitest";
 // (docs/ENGINEERING_AUDIT.md, H1/H2). This fails when a new cycle appears in src/ or server/.
 // Type-only imports are erased at build time, so they don't count.
 //
-// One known cycle is allowed while it is being taken apart: the city layout modules in
-// src/views/map3d and src/views/mapLayout.ts import each other (H2). It may shrink, never grow.
-// When a file leaves it,
-// remove the file from KNOWN_LAYOUT_CYCLE.
-const KNOWN_LAYOUT_CYCLE = new Set([
-  ...[
-    "circaPlan", "cityScale", "compactLand", "customTowers", "dealershipPlan", "financialArchitecture",
-    "financialPlan", "githubAnnex", "githubTowerPlan", "harbourPlatform", "hillsCommunityPlan",
-    "intelligenceHubPlan", "marinaPlan", "marketingAgencyPlan", "neighborhoodLinks", "perimeterRailPlan",
-    "portfolioPond", "portfolioSitePlan", "scene", "socLabPlan", "transitGateway",
-  ].map((n) => `src/views/map3d/${n}.ts`),
-  "src/views/mapLayout.ts",
-]);
+// The city layout cycle (22 files around src/views/map3d/scene.ts, H2) was taken apart on
+// 2026-12-01: ground heights moved to map3d/ground.ts, and cityScale.ts's inline import('./scene')
+// type became an `import type`. Note that an inline `import('./x').T` type counts as a runtime edge
+// here; write `import type` instead.
 
 const ROOT = resolve(__dirname, "../..");
 
@@ -94,9 +85,8 @@ describe("import cycles", () => {
     expect(importGraph().size).toBeGreaterThan(500);
   });
 
-  it("has no runtime import cycle outside the known city layout cycle, and that one does not grow", () => {
+  it("has no runtime import cycle", () => {
     const found = cycles(importGraph());
-    const unexpected = found.filter((c) => c.some((f) => !KNOWN_LAYOUT_CYCLE.has(f)));
-    expect(unexpected, `New import cycle(s):\n${unexpected.map((c) => c.join(", ")).join("\n")}`).toEqual([]);
+    expect(found, `Import cycle(s):\n${found.map((c) => c.join(", ")).join("\n")}`).toEqual([]);
   });
 });

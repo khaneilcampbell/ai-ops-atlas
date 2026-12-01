@@ -50,12 +50,9 @@ import { OPEN_LOT_LABEL, VACANT_LOT_LABEL, openLot } from "./openLot";
 // The 3D map reuses the 2D layout: grid x becomes world x and grid y becomes world z, so the
 // camera looking from +x+z sees the same arrangement as the isometric map.
 
-/** Height of a district terrace above the meadow, and how far it overhangs its lot. */
-export const TERRACE_H = 0.6;
-export const TERRACE_M = 0.35;
-/** The sea sits this far below the meadow; the cliffs fill the gap. */
-export const WATER_Y = -1.4;
-export const LAND_BOTTOM = -1.8;
+// Ground heights live in ./ground so plans can read them without importing the whole scene.
+export { LAND_BOTTOM, TERRACE_H, TERRACE_M, WATER_Y } from "./ground";
+import { TERRACE_H, TERRACE_M, WATER_Y } from "./ground";
 /**
  * Atlas stands on one ground plane (Khaneil, 2026-11-07): open land is level with the district terraces,
  * streets, bridges' landings and stations, instead of a meadow 0.6 below them. It sits a hair under

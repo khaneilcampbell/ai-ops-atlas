@@ -1,4 +1,5 @@
 import type {Inst} from './models';
+import type {Tower} from './scene';
 
 /**
  * One scale table for the city's buildings, set against the Atlas Marketplace mall (about 12 x 11.6
@@ -50,6 +51,6 @@ export function scaleFootprint(items:Inst[],k:number):Inst[]{
 }
 
 /** Mid-rise offices share the frozen Financial reference; footprints and human-scale doors stay clear. */
-export function alignOfficeScale(towers:import('./scene').Tower[],reference:number){
+export function alignOfficeScale(towers:Tower[],reference:number){
  for(const t of towers)if(t.customHeight===undefined)t.height=Math.max(t.height,reference*.7);
 }
