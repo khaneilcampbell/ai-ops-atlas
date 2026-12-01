@@ -93,3 +93,6 @@ export interface ConfigOutcome extends Outcome {
   before: string | null;
   after: string | null;
 }
+
+/** Catalog agents that are Atlas's own write actions, mapped to the action each one runs. */
+export const ACTION_AGENTS: Record<string, string> = { "atlas-rerun-failed": "rerun_failed_jobs", "atlas-merge-pr": "merge_pull_request" };

@@ -1,0 +1,1 @@
+- 2026-12-01 · Removed the Atlas Creative Campus and its island west of the airport, with its road bridge, label and inside floors. No agents worked there, and nothing else on the map moved (#600)

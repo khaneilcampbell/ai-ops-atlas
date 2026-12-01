@@ -1,0 +1,1 @@
+- 2026-11-29 · Command Center: new Benjaire Product Discovery mission. It reads the public Benjaire site, files a draft product brief with its sources, and waits at an approval checkpoint for you to approve or reject it. Its n8n workflow is an unpublished draft you run by hand; the first run recommends a Flow CRM Bridge add-on with low confidence (#545)

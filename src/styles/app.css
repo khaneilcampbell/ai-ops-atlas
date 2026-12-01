@@ -55,6 +55,9 @@ input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-sele
   border: 1px solid rgba(201, 163, 90, 0.5); color: var(--on-dark); font-size: 12.5px; white-space: nowrap;
 }
 .pill-mode .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+/* Mission Control opener (views/core/MissionControl.tsx), beside the search box. */
+.mc-open { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold); background: none; color: var(--gold); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.mc-open:hover { background: rgba(201, 163, 90, 0.12); }
 .ci-pill { background: none; font: inherit; font-size: 12.5px; cursor: pointer; }
 .ci-pill:hover { background: rgba(201, 163, 90, 0.12); }
 .ci-pill.good .dot { background: var(--good); }

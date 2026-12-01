@@ -56,3 +56,40 @@ export function remove(key: string) {
     /* ignore */
   }
 }
+
+/** Where a device store keeps its file: local storage on this device, or memory in tests. */
+export interface Backend {
+  read(): string | null;
+  write(raw: string): void;
+  /** Calls back when another window changed the stored data. */
+  watch?(fn: () => void): () => void;
+}
+
+/**
+ * The local-storage file behind a device store (tasks, workflow runs, executive, operations, ...).
+ * Reads never throw; writes free the refetchable caches when storage is full, then throw if it is
+ * still full so the store can tell the person; another window's change calls `watch`.
+ */
+export function localStorageBackend(fullKey: string): Backend {
+  return {
+    read: () => {
+      try {
+        return localStorage.getItem(fullKey);
+      } catch {
+        return null;
+      }
+    },
+    write: (raw) => writeWithRoom(fullKey, raw),
+    watch: (fn) => {
+      const on = (e: StorageEvent) => e.key === fullKey && fn();
+      window.addEventListener("storage", on);
+      return () => window.removeEventListener("storage", on);
+    },
+  };
+}
+
+/** A store file kept in memory, for tests and previews. */
+export function memoryBackend(initial: string | null = null): Backend {
+  let raw = initial;
+  return { read: () => raw, write: (r) => void (raw = r) };
+}

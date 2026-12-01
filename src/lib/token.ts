@@ -1,4 +1,5 @@
 import { isHostedWeb, isTauri } from "./env";
+import { fetchSite } from "./http";
 
 // The token is handed to the Rust side once and stored in the macOS Keychain.
 // The web view can ask whether one exists, but can never read it back.
@@ -9,7 +10,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 
 // The hosted web build keeps its token in a Cloudflare secret and only reports whether one is set.
 async function webStatus(): Promise<boolean> {
-  const r = await fetch("/api/status", { credentials: "same-origin" });
+  const r = await fetchSite("/api/status");
   if (!r.ok) return false;
   return ((await r.json()) as { token?: boolean }).token === true;
 }

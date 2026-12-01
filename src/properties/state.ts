@@ -9,6 +9,7 @@ import { fetchDeploys, type Deploy } from "./deploys";
 import { incidentsFor, type Incident } from "./incidents";
 import { PROPERTIES, type WebProperty } from "./registry";
 import type { SiteSnapshot } from "./types";
+import { fetchSite as fetchFromSite, siteFailure } from "../lib/http";
 
 // One shared store for the website dashboards, so the header pill and an open building panel
 // read the same answers. Site checks come from the site (cached there); deploys from GitHub.
@@ -56,8 +57,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function fetchSite(p: WebProperty): Promise<SiteSnapshot | null> {
   const q = `domain=${encodeURIComponent(p.domain)}`;
   if (isHostedWeb()) {
-    const r = await fetch(`/api/properties?${q}`, { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `The site answered ${r.status}.`);
+    const r = await fetchFromSite(`/api/properties?${q}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(await siteFailure(r));
     return (await r.json()) as SiteSnapshot;
   }
   if (isTauri()) {

@@ -1,3 +1,4 @@
+import { meetingBudget, meetingPlan, MEETINGS } from "./meetings";
 import {
   MISSION_COORDINATOR,
   type DepartmentId,
@@ -418,6 +419,14 @@ export function atlas001(): MissionPlan {
   };
 }
 
+/** Strategy meetings (meetings.ts): each meeting type is a mission template with a fixed, bounded shape. */
+const MEETING_TEMPLATES = Object.fromEntries(
+  MEETINGS.map((m) => {
+    const build = () => meetingPlan(m, WORK_COST, DELIVERABLES);
+    return [m.template, { title: m.label, objective: m.objective, budgetUsd: meetingBudget(build()), build }];
+  }),
+);
+
 export const TEMPLATES: Readonly<
   Record<
     string,
@@ -436,4 +445,5 @@ export const TEMPLATES: Readonly<
     budgetUsd: 5,
     build: atlas001,
   },
+  ...MEETING_TEMPLATES,
 };

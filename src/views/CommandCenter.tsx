@@ -3,6 +3,7 @@ import "../styles/command-center.css";
 import { AgentAvatar, useAgentIdentity } from "../components/AgentIdentity";
 import { ExternalLink } from "../components/bits";
 import { Icon } from "../components/Icon";
+import { ProductDiscoveryMission } from "./commandCenter/ProductDiscovery";
 import { useIntel } from "../intel/state";
 import { fetchOutputs, fetchTextPreview, fileUrl, libraryAvailability, openLibrary, openOnMac } from "../library/client";
 import { safeFilename, type OutputSummary } from "../library/model";
@@ -13,6 +14,7 @@ import { fetchHealth, type HealthLoad } from "../observability/health";
 import { agentStatuses, IDENTITY_STATUS_LABEL, type IdentityStatus } from "../registry/agentStatus";
 import { buildRegistry } from "../registry/registry";
 import { useAtlas } from "../state";
+import { IntelligenceCoreChip } from "./core/IntelligenceCoreChip";
 import {
   checklist,
   DELIVERABLE_STATE_LABEL,
@@ -33,7 +35,7 @@ import {
   type TeamRole,
 } from "../commandCenter/mission";
 
-// The Atlas Command Center: one mission (the daily Atlas System Health Check), the four catalog
+// The Atlas Command Center: two missions. The daily Atlas System Health Check (below), the four catalog
 // agents on it, its n8n workflow step by step, and what it delivered. Every state is read from
 // n8n, the Output Library and the site's health report; "No run yet" until a run has happened.
 
@@ -112,7 +114,34 @@ function TeamMember({ role, status }: { role: TeamRole; status: IdentityStatus }
   );
 }
 
+const MISSIONS = [
+  { id: "health", label: "System Health Check" },
+  { id: "discovery", label: "Benjaire Product Discovery" },
+] as const;
+type MissionTab = (typeof MISSIONS)[number]["id"];
+
 export function CommandCenterView() {
+  const [tab, setTab] = useState<MissionTab>("health");
+  return (
+    <div className="cc">
+      <header className="cc-head">
+        <h1>Atlas Command Center</h1>
+        <p>AI Agent Operations · Orchestration · Execution</p>
+        <IntelligenceCoreChip />
+      </header>
+      <div className="cc-mission-tabs" role="tablist" aria-label="Missions">
+        {MISSIONS.map((m) => (
+          <button key={m.id} type="button" role="tab" aria-selected={tab === m.id} className={tab === m.id ? "on" : ""} onClick={() => setTab(m.id)}>
+            {m.label}
+          </button>
+        ))}
+      </div>
+      {tab === "health" ? <HealthCheckMission /> : <ProductDiscoveryMission />}
+    </div>
+  );
+}
+
+function HealthCheckMission() {
   const { catalog, repos, setView } = useAtlas();
   const { telemetry: intel } = useIntel();
   const n8n = useN8nRuns();
@@ -136,12 +165,7 @@ export function CommandCenterView() {
   const memberStatus = (agentId: string): IdentityStatus => statuses.get(agentId)?.status ?? "unknown";
 
   return (
-    <div className="cc">
-      <header className="cc-head">
-        <h1>Atlas Command Center</h1>
-        <p>AI Agent Operations · Orchestration · Execution</p>
-      </header>
-
+    <>
       <div className="cc-grid">
         <section className="cc-card cc-mission" aria-label="Mission">
           <div className="cc-card-title">
@@ -265,6 +289,6 @@ export function CommandCenterView() {
           ))}
         </ul>
       </section>
-    </div>
+    </>
   );
 }
