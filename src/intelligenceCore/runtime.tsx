@@ -15,6 +15,7 @@ import { useAtlas } from "../state";
 import { useTasks } from "../tasks/store";
 import { useUsageData } from "../usage/data";
 import { atriumState, type AtriumState, type AtriumTone } from "./atrium";
+import { syncWithMissions } from "./executiveStore";
 import { deriveEvents, fingerprint, OpsEventLog, type OpsEvent } from "./events";
 import { buildOperationalState, type OutputsLoad, type UsageLoad } from "./state";
 import type { OperationalState } from "./types";
@@ -204,6 +205,7 @@ export function CoreRuntime() {
     const fp = fingerprint(input, state, l.fingerprint ?? undefined);
     l.record(deriveEvents(l.fingerprint, fp, state.at), fp);
     snapshot.set({ state, atrium: atriumState(state) });
+    if (missions.state === "ready") syncWithMissions(new Map(missions.value.missions.map((m) => [m.id, m.state])));
   }, [now, catalog.agents, buildingName, statuses, live.state, live.checkedAt, live.message, tasks, missions, n8n, repositories, health, proposals, alerts, usage, outputs]);
   return null;
 }
