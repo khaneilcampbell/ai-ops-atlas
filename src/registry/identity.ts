@@ -68,7 +68,7 @@ function own(agent: Agent, idn: AgentIdentityManifest, base?: string): ResolvedI
     agentId: agent.id,
     personaId: agent.id,
     name: idn.displayName,
-    role: agent.name,
+    role: agent.registry?.title ?? agent.name,
     accent: idn.accent ?? NEUTRAL_ACCENT,
     portrait: portraitUrl(idn.portrait?.path, base),
     initials: initialsOf(idn.displayName),

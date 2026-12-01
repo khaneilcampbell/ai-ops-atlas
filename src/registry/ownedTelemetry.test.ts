@@ -52,7 +52,7 @@ describe("owning agents run through their automations", () => {
     const t = agentTelemetry(catalog, agent("agent-operations-lead"), {}, intel(ok));
     expect(t.source).toBe("automations");
     expect(t.loaded).toBe(true);
-    expect(t.via).toEqual(["atlas-executive", "atlas-qa", "agent-registry-sync", "atlas-agent-factory", "atlas-step-runner", "atlas-task-writer"].map((id) => agent(id).name));
+    expect(t.via).toEqual(["atlas-executive", "agent-registry-sync", "atlas-agent-factory", "atlas-step-runner", "atlas-task-writer"].map((id) => agent(id).name));
     expect(t.executions[0].label.startsWith(agent("agent-registry-sync").name)).toBe(true);
     const r = runtimeFor(agent("agent-operations-lead"), t, undefined, 0, NOW);
     expect(r.state).toBe("idle");
@@ -71,8 +71,9 @@ describe("owning agents run through their automations", () => {
     const { owned } = ownership(catalog);
     const leftOut = [...owned.entries()].filter(([, autos]) => autos.some((a) => byId.get(a.id)!.source)).filter(([id]) => !byId.get(id)!.source).map(([id]) => id);
     expect(leftOut).toEqual([]);
-    // The ten owning agents from 2026-11-13 all own automations with a live source.
-    for (const id of ["agent-operations-lead", "atlas-release-manager", "atlas-health-monitor", "benjaire-inquiry-manager", "benjaire-shop-manager", "benjaire-ops-monitor", "development-hub-lead", "commerce-operations-manager", "documentation-lead", "soc-detection-lead"]) {
+    // The owning agents from 2026-11-13 still own automations with a live source. The Business Performance
+    // Analyst and Professional Development Specialist own none since Agent Organization 2.0 (2026-12-01).
+    for (const id of ["agent-operations-lead", "atlas-release-manager", "atlas-health-monitor", "benjaire-inquiry-manager", "benjaire-shop-manager", "commerce-operations-manager", "documentation-lead", "soc-detection-lead"]) {
       expect(byId.get(id)?.source, id).toBeTruthy();
     }
   });

@@ -75,15 +75,13 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await page.screenshot({ path: `${out}/${w}-3-dashboard.png` });
     await panel.getByRole("region", { name: "Sources" }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${w}-4-dashboard-sources.png` });
-    // Phase 2: Executive Intelligence answers a question and drafts a mission.
-    const exec = panel.getByRole("region", { name: "Executive Intelligence" });
+    // Phase 2, now Mission Control: the same conversation box as the ⌘⇧K palette answers a question.
+    const exec = panel.getByRole("region", { name: "Mission Control" });
+    await exec.getByRole("tab", { name: "Ask" }).click();
     await exec.getByRole("button", { name: "Investigate failed workflows." }).click();
-    await exec.getByRole("button", { name: "Find opportunities for Benjaire." }).click();
     await settle(page, 1);
     await exec.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${w}-5-executive.png` });
-    await exec.getByRole("article").nth(1).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${out}/${w}-6-executive-answer.png` });
       // Phase 3: Agent Dispatch recommends agents for waiting tasks and previews a team.
     const disp = panel.getByRole("region", { name: "Agent Dispatch" });
     await disp.getByRole("textbox", { name: "Work to dispatch" }).fill("Review and verify the CI workflow repair");
@@ -133,4 +131,29 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await city.getByRole("list", { name: "Infrastructure telemetry" }).scrollIntoViewIfNeeded();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/${w}-16-city-telemetry.png` });
+  });
+
+// Phase 5, smart building: the Command Center's room labels carry the Core's line, and the Strategy
+// Center's presentation wall has a Meeting tab. Nothing here is a fixture: with no meeting read, the
+// wall says so.
+for (const [w, h] of [[1512, 900], [390, 844]] as const)
+  test(`Phase 5 smart building at ${w}`, async ({ page }) => {
+    test.setTimeout(900_000);
+    mkdirSync(out, { recursive: true });
+    await page.setViewportSize({ width: w, height: h });
+    await openAtlas(page, { light: "day", storage: { labs: { strategyCenter: true, cityIncidentLights: true }, graphicsPreset: "balanced" } });
+    await waitForScene(page);
+    await page.screenshot({ path: `${out}/${w}-17-map-incident-lights.png` });
+    const nav = await intoGround(page);
+    await nav.getByRole("button", { name: "Floor 2", exact: true }).click();
+    await settle(page, 4);
+    await waitForScene(page);
+    await page.screenshot({ path: `${out}/${w}-18-floor2-room-lines.png` });
+    if (process.env.BEFORE) return;
+    await page.getByRole("button", { name: /Enter Atlas Strategy Center/ }).click();
+    await settle(page, 6);
+    await waitForScene(page);
+    await page.getByRole("navigation", { name: "Presentation wall" }).getByRole("button", { name: "Meeting", exact: true }).click();
+    await settle(page, 3);
+    await page.screenshot({ path: `${out}/${w}-19-strategy-wall-meeting.png` });
   });

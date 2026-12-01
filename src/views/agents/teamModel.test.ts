@@ -24,8 +24,9 @@ describe("Agents > Team", () => {
 
   it("draws Leila Haddad as one agent with five skills, not six agents", () => {
     const lab = team.roles.find((r) => r.id === "benjaire-product-lab")!;
-    expect(lab.aiAgents).toBe(1);
-    expect(lab.members).toEqual([]);
+    // Leila plus Nadia Ferreira, the Market & Growth Analyst (Agent Organization 2.0); the five skills stay Leila's.
+    expect(lab.aiAgents).toBe(2);
+    expect(lab.members).toEqual(["market-research"]);
     expect(lab.skills).toHaveLength(5);
     expect(team.counts.skills).toBe(5);
     for (const id of ["benjaire-product-lab-research", "benjaire-product-lab-brief"]) expect(team.lifecycle.active).not.toContain(id);

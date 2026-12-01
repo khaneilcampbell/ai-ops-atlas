@@ -32,6 +32,7 @@ import { useAutoPush } from "./usage/sync";
 import { useLiveFeed } from "./live/feed";
 import { LivePill } from "./components/LivePill";
 import { UpdateButton } from "./components/UpdateButton";
+import { RadioButton } from "./components/radio/RadioButton";
 import { VaultLockedPill } from "./components/VaultGate";
 import { PHONE_QUERY, useMedia } from "./lib/media";
 import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state";
@@ -45,6 +46,7 @@ import { CoreRuntime, openCore, useCoreOpen, useCoreWanted } from "./intelligenc
 
 // Workspace and administration load only when opened, so the map's first paint doesn't wait on them.
 // The Intelligence Core dashboard loads only when opened (atrium, header chip or Command Center tab).
+const MissionControlPalette = lazy(() => import("./views/core/MissionControl").then((m) => ({ default: m.MissionControlPalette })));
 const IntelligenceCorePanel = lazy(() => import("./views/core/IntelligenceCorePanel").then((m) => ({ default: m.IntelligenceCorePanel })));
 const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
 
@@ -72,6 +74,18 @@ export default function App() {
   const phone = useMedia(PHONE_QUERY);
   const coreWanted = useCoreWanted();
   const coreOpen = useCoreOpen();
+  const [missionControl, setMissionControl] = useState(false);
+  useEffect(() => {
+    // ⌘⇧K / Ctrl+Shift+K opens Mission Control from anywhere (⌘K stays the search box).
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setMissionControl((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useAutoPush();
   useLiveFeed();
   // Re-render every date and time when the zone changes in Settings.
@@ -109,6 +123,13 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       )}
+      {missionControl && (
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <MissionControlPalette phone={phone} onClose={() => setMissionControl(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <header className="header">
         <div className="brand">
           <div className="brand-mark">
@@ -124,6 +145,9 @@ export default function App() {
         <div className="spacer" />
         <ViewSwitch badge={attention.length + alerts.length} />
         <GlobalSearch />
+        <button type="button" className="mc-open" onClick={() => setMissionControl(true)} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
+          Ask<span className="mc-open-long"> Atlas</span>
+        </button>
         <div className={`refresh${syncFailing ? " sync-failing" : ""}`} title={syncTitle}>
           <button className="icon-btn" onClick={() => void refresh(true)} aria-label="Refresh GitHub data" disabled={refreshing}>
             <Icon name="refresh" size={16} className={refreshing ? "spin" : undefined} />
@@ -131,6 +155,7 @@ export default function App() {
           <span className="sync-evidence"><b>{refreshing ? "Refreshing…" : lastFetched ? `Latest ${relative(lastFetched)}` : "Not synced"}</b><small>{syncFailing ? `${sync.failing.length}/${trackedRepositories.size} failed to sync` : `${loadedRepositories}/${trackedRepositories.size} repositories loaded`}</small></span>
         </div>
         {platform !== "Desktop" && <span className="platform-label" title={platform === "Local preview" ? "Local preview · public GitHub data only. Private repository access is configured in the desktop app or hosted server." : `${platform} · connection settings apply to this version`}>{platform}</span>}
+        <RadioButton />
         <LivePill />
         <AlertPill open={alerts} />
         <VaultLockedPill />

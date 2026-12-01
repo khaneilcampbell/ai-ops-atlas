@@ -60,6 +60,7 @@ import { TOOL_OFFICE_TOP } from "./toolBrand";
 import { Suspense, forwardRef, lazy, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useFlag } from "../../lib/flags";
 import { LEVELS, resetGovernor, useQualityLevel } from "../../lib/governor";
 import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import { residentsLabel } from "../../catalog/roles";
@@ -113,6 +114,8 @@ import { OPEN_CENTERS } from "./inside";
 import { ENTER_MS, LEAVE_MS, useOffice } from "../office/store";
 import { useBuildingActivity, type Illumination } from "../office/activity";
 import { ActivityGlow, WholeBuildingGlow } from "./activity";
+import { useIncidentLights } from "./incidentLights";
+import { withIncidents } from "../../intelligenceCore/smartBuilding";
 import { PHONE_QUERY, useMedia } from "../../lib/media";
 import { useOnBattery, usePageVisible, usePowerMode, usePowerProfile, wake, type PowerProfile } from "../../lib/power";
 import { InsideView, insideRoof, type InsideOffice } from "./InsideView";
@@ -649,7 +652,10 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   // Phones get a lighter scene: fewer pixels and a smaller shadow map keep frames steady.
   const phone = useMedia(PHONE_QUERY);
   // Buildings light up while their agents are observed working.
-  const activity = useBuildingActivity();
+  // Phase 5: with the Labs switch on, buildings with open Intelligence Core incidents glow amber too.
+  const runs = useBuildingActivity();
+  const incidents = useIncidentLights();
+  const activity = useMemo(() => (incidents.size ? withIncidents(runs, incidents) : runs), [runs, incidents]);
   // Frame rate, pixels and shadow detail follow the Performance setting.
   const power = usePowerProfile();
   // Inside view: how many buildings open follows the device and the Performance setting.
@@ -665,6 +671,8 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   // If the graphics driver drops the WebGL context (a frame took too long, or the GPU reset) and the
   // browser doesn't hand it back, start a fresh canvas instead of leaving the map blank.
   const [glKey, setGlKey] = useState(0);
+  // City realism builds its colour grade into the map's shaders, so the canvas starts afresh when it is switched.
+  const cityReal = useFlag("cityRealism");
   const [readyKey, setReadyKey] = useState(-1);
   useEffect(() => resetGovernor(), [power, glKey]);
   const glCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -686,7 +694,7 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   return (
     <div className="map3d" ref={wrapEl}>
       <MapGuard onRetry={() => setGlKey((k) => k + 1)}>
-      <Canvas key={glKey} onCreated={onGlCreated} shadows="percentage" dpr={readyKey !== glKey ? 1 : phone ? [1, Math.min(1.5, maxDpr)] : [1, maxDpr]} frameloop={drawing ? "demand" : "never"} camera={{ fov: FOV, near: 0.5, far: 800 }} gl={{ antialias: true }}>
+      <Canvas key={`${glKey}-${cityReal}`} onCreated={onGlCreated} shadows="percentage" dpr={readyKey !== glKey ? 1 : phone ? [1, Math.min(1.5, maxDpr)] : [1, maxDpr]} frameloop={drawing ? "demand" : "never"} camera={{ fov: FOV, near: 0.5, far: 800 }} gl={{ antialias: true }}>
         <FirstMapFrame key={glKey} ready={() => setReadyKey(glKey)}/>
         <FramePacer profile={power} running={drawing && !props.reduced} />
         <InstancePool>

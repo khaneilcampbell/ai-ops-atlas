@@ -6,6 +6,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { renderMapFrame } from "./mapViewport";
+import { useFlag } from "../../lib/flags";
+import { useGraphics } from "../../realism/graphics";
+import { CITY_DAY_REAL, CITY_NIGHT_ENV, gradeColor, skyEnvironment, withCityGrade, type CityLight } from "./cityRealism";
 import { wake } from "../../lib/power";
 import { focusable, night } from "./materials";
 import { Instanced, type Inst, type useGeometries, type useMaterials } from "./models";
@@ -26,7 +29,7 @@ export type LightMode = "day" | "night";
 const c = (hex: string) => new THREE.Color(hex);
 // Day is late afternoon, about an hour before golden hour (Khaneil's city artwork, 2026-11-17):
 // a warm low sun, a soft warm haze and a slightly cooler sky fill, so shadows stay readable.
-const DAY = { bg: c("#dde2d3"), sky: c("#f6f1e2"), ground: c("#5f7a47"), hemi: 1.15, amb: c("#fff4e2"), ambI: 0.2, sun: c("#ffdcaa"), sunI: 2.85 };
+const DAY: Omit<CityLight, "env"> = { bg: c("#dde2d3"), sky: c("#f6f1e2"), ground: c("#5f7a47"), hemi: 1.15, amb: c("#fff4e2"), ambI: 0.2, sun: c("#ffdcaa"), sunI: 2.85 };
 // Night after a realism pass (Khaneil, 2026-11-24, from a relit reference of the map): far less blue
 // fill, so facades fall to charcoal and the lit windows, lamps and the gold ribbon carry the scene.
 const NIGHT = { bg: c("#0a1120"), sky: c("#5e6f97"), ground: c("#131a1c"), hemi: 0.3, amb: c("#53668f"), ambI: 0.08, sun: c("#a9bcff"), sunI: 0.22 };
@@ -40,7 +43,12 @@ export function Sky({ mode, reduced, m, sun, fog }: { mode: LightMode; reduced: 
   const hemi = useRef<THREE.HemisphereLight>(null);
   const moon = useRef<THREE.DirectionalLight>(null);
   const amb = useRef<THREE.AmbientLight>(null);
-  const { scene } = useThree();
+  const { scene, gl } = useThree();
+  // City realism (Labs): a real afternoon's light, and sky reflections on Balanced and Cinematic (cityRealism.ts).
+  const real = useFlag("cityRealism");
+  const { spec } = useGraphics();
+  const reflections = real && spec.environment;
+  const D = real ? CITY_DAY_REAL : DAY;
   const bg = useMemo(() => DAY.bg.clone(), []);
   const first = useRef(true);
   const last = useRef(-1);
@@ -50,6 +58,21 @@ export function Sky({ mode, reduced, m, sun, fog }: { mode: LightMode; reduced: 
       scene.background = null;
     };
   }, [scene, bg]);
+  useEffect(() => {
+    if (!reflections) return;
+    const target = skyEnvironment(gl);
+    scene.environment = target.texture;
+    last.current = -1;
+    wake();
+    return () => {
+      scene.environment = null;
+      target.dispose();
+    };
+  }, [reflections, gl, scene]);
+  useEffect(() => {
+    last.current = -1;
+    wake();
+  }, [real]);
 
   useFrame((_, dt) => {
     const target = mode === "night" ? 1 : 0;
@@ -64,15 +87,18 @@ export function Sky({ mode, reduced, m, sun, fog }: { mode: LightMode; reduced: 
     const k = night.value;
     if (k === last.current || !hemi.current || !amb.current || !sun.current || !moon.current) return;
     last.current = k;
-    bg.lerpColors(DAY.bg, NIGHT.bg, k);
+    bg.lerpColors(D.bg, NIGHT.bg, k);
     fog.color.copy(bg);
-    hemi.current.color.lerpColors(DAY.sky, NIGHT.sky, k);
-    hemi.current.groundColor.lerpColors(DAY.ground, NIGHT.ground, k);
-    hemi.current.intensity = lerp(DAY.hemi, NIGHT.hemi, k);
-    amb.current.color.lerpColors(DAY.amb, NIGHT.amb, k);
-    amb.current.intensity = lerp(DAY.ambI, NIGHT.ambI, k);
-    sun.current.color.lerpColors(DAY.sun, NIGHT.sun, k);
-    sun.current.intensity = lerp(DAY.sunI, NIGHT.sunI, k);
+    // The sky is cleared, not shaded, so it takes the grade here; fog fades the graded city into the same colour.
+    if (real) gradeColor(bg);
+    hemi.current.color.lerpColors(D.sky, NIGHT.sky, k);
+    hemi.current.groundColor.lerpColors(D.ground, NIGHT.ground, k);
+    hemi.current.intensity = lerp(D.hemi, NIGHT.hemi, k);
+    amb.current.color.lerpColors(D.amb, NIGHT.amb, k);
+    amb.current.intensity = lerp(D.ambI, NIGHT.ambI, k);
+    sun.current.color.lerpColors(D.sun, NIGHT.sun, k);
+    sun.current.intensity = lerp(D.sunI, NIGHT.sunI, k);
+    if (real) scene.environmentIntensity = lerp(CITY_DAY_REAL.env, CITY_NIGHT_ENV, k);
     // A cool moonlight from the side, so the faces of each building read apart at night.
     moon.current.intensity = k * 0.6;
     moon.current.visible = k > 0.01;
@@ -270,8 +296,10 @@ export function Traffic({ scene, g, m, moving }: { scene: Scene3D; g: G; m: M; m
 export function MapRenderer() {
   const { gl, scene, camera } = useThree();
   const frameSize = useMemo(() => new THREE.Vector2(), []);
+  // City realism compiles its colour grade into the map's shaders (cityRealism.ts); it adds no pass.
+  const graded = useFlag("cityRealism");
   // Priority 1 owns rendering, with no offscreen compositor or night-only render targets.
-  useFrame(() => renderMapFrame(gl, scene, camera, frameSize), 1);
+  useFrame(() => withCityGrade(graded, () => renderMapFrame(gl, scene, camera, frameSize)), 1);
   return null;
 }
 

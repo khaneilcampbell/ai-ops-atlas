@@ -1,0 +1,1 @@
+- 2026-12-01 · Business records now use the same storage helper as every other device store; nothing changes on screen (#598)
