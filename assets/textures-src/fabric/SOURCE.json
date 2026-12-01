@@ -1,0 +1,21 @@
+{
+  "source": "Poly Haven",
+  "asset_id": "rough_linen",
+  "page_url": "https://polyhaven.com/a/rough_linen",
+  "download_urls": [
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_nor_gl_1k.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_rough_1k.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_ao_1k.jpg"
+  ],
+  "license": "CC0 1.0",
+  "author": "colormass, Rico Cilliers",
+  "download_date": "2026-11-30",
+  "resolution": "1K JPG",
+  "files": [
+    "rough_linen_ao_1k.jpg",
+    "rough_linen_color_1k.jpg",
+    "rough_linen_normal_gl_1k.jpg",
+    "rough_linen_roughness_1k.jpg"
+  ]
+}

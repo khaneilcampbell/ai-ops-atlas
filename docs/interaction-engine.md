@@ -123,3 +123,78 @@ executive chairs are the first objects.
    task as the record.
 5. Schedules and meetings: an Attend Meeting that gathers several agents at one time, driven by the calendar or
    the mission engine.
+
+## Phase 2: Atlas Command Center (Nov 30, Khaneil's interaction prompt)
+
+Delivered in stacked PRs; this section grows with each.
+
+### Step 1: every room's objects and one walking map per floor
+
+- **Rooms are floors.** `src/interaction/commandCenterObjects.ts` registers each Command Center floor as an engine room
+  (`command-center-f0` to `-f3`) while the building is open with Labs > Atlas Command Center realism. The Strategy
+  Center keeps its own room; its chairs aren't registered twice.
+- **Objects** come from the layouts the cutaway draws (`realism/roomLayouts.ts`), so an anchor is exactly where the
+  model stands:
+
+  | Floor | Objects |
+  |---|---|
+  | Floor 2 | Mission Control and the agent workstations' desks (`computer`, each reserved for the agent seated there), review desks, meeting chairs (meeting), quiet room lounge seats (`sofa`), the operations wall and screens (`presentation_wall`) |
+  | Floor 1 | Knowledge Repository reading chairs, Output Library desks, 135 bookcases (`bookshelf`, browse) |
+  | Ground | Reception, café and lobby lounge seats, office desks, reading and break-room chairs, two coffee machines (`coffee_machine`, a new Blender piece in `assets/cc-service`) |
+  | Basement | 55 sedans (`vehicle`, drive), 60 server racks (`server_terminal`, inspect) |
+
+  Seats step in from behind, or from the side or front when behind is blocked; standing objects from the side that
+  faces the room. An object whose every approach is hemmed in by its own room's furniture isn't offered (four in all).
+- **Walking map** (floor metres on the shared 10 cm walk grid): the slab less the atrium, every wall, glass front and
+  outer glazing from `ccArchitecture.ts` (door gaps open), furniture footprints, columns, escalators and the lift and
+  stair core, where agents arrive. Reachability is one flood fill from the core; the slab and atrium are rasterised once
+  (building all four floors takes about half a second).
+- **Doors** now stand where the front is clear inside (Mission Control's used to sit behind its operations wall), and
+  basement rooms have open doorways.
+- **Cost**: the engine ticks in about 0.07 ms a frame with every floor registered and six agents walking (Node, this
+  Mac). No draws are added.
+
+### Step 2: agents walk from their desks
+
+- Each Command Center agent starts seated at its own desk (`engine.seatAt`, a starting place, not a move: nothing walks
+  and no activity is filed). The engine draws them: `SeatedAgents` (views/office/NpcCrowd.tsx) poses the realistic
+  people from the engine's position, heading and sit blend, plays their baked stride while they walk (stride phase by
+  distance) and hides an agent who is on another floor. Agents the engine doesn't have stay seated at their desks.
+- Tap an agent in the building view: its card offers **Attend meeting** (a free Strategy Center chair; the boardroom's
+  chairs are on Floor 2's map), **Get coffee** (the café's or break room's machine on the ground floor) and **Back to
+  desk**. All three are simulated: no AI call, no workflow, no task.
+- **Between floors**: an agent stands, walks to the floor's lift and stair core, is Traveling for 2.5 s, and comes in
+  at the other floor's core (the engine's room change now walks to the door first; the state machine allows walking
+  into a trip). A desk can always be sat at again (`computer` offers Sit), and stays its agent's while it is away.
+
+### Step 3: NPCs on the engine, and avoidance
+
+- **NPCs are engine agents** with `npc:` ids (`src/interaction/npcLife.ts`): up to 10 on the ground floor, 8 on Floor 1
+  and 6 on Floor 2. Each picks a nearby free thing to do (lounge seats: relax or sit; reading chairs: sit; bookcases:
+  browse; coffee machines: make coffee), walks there on the floor's map, uses it (sitting 20 to 60 s; timed actions end
+  by themselves) and moves on. They arrive from the lift and stair core, staggered.
+- **Shared occupancy, agents first**: desks, the meeting and boardroom chairs, screens, server racks and cars refuse
+  NPCs; everywhere else an NPC can't take a seat someone holds or is heading for.
+- **No real work, nothing saved**: the engine refuses Work for an `npc:` id; NPCs and their activities are left out of
+  the saved snapshot (`atlas:interaction` keeps only agents), and they leave with the building (`dropNpcs`). Their
+  choices come from a fixed seed, so the building's day plays the same each visit.
+- **Avoidance**: walkers in the same room closer than 0.5 m step aside across their way, half the overlap each, only
+  onto free floor; seated people never move. (Tested: walkers stay more than 0.3 m apart.)
+- **Cost**: the floor on screen decides every frame, the others once a second; the basement keeps its scripted drivers.
+  Draws are unchanged: NPCs are the same instanced base people.
+- The tag reads "NPC" and what each is doing (Relaxing, Browsing the shelves, Making coffee, Walking).
+
+### Step 4: action poses and panels
+
+- **Poses** (`assets/cc-people/build_cc_people.py`, baked by the same scripted rig as the walk and sit): `relax` (seated,
+  leaning back), `browse` (reaching toward a shelf) and `coffee` (holding a cup). The building view plays the action's
+  pose once a person has settled: Relax leans back, Browse reaches, Make Coffee holds the cup; walking still plays the
+  stride and sitting the sit pose. Still one instanced draw per base person (six morph targets now, about 200 KB a model).
+- **Panels** in the building view:
+  - Tap an agent: its card (Attend meeting, Get coffee, Back to desk), its queue with Cancel, and what it did last.
+  - Tap an NPC: its tag pins ("NPC" and what it is doing).
+  - Tap a piece of furniture that is an engine object: what it is, its room and floor, who is using it or on the way,
+    and its simulated actions for the agent you picked (each disabled with the reason when it isn't available). Work
+    stays the Task Center's.
+- **Review**: the Blender review file shows every floor's objects (a sphere where each is used, a cone where people step
+  in), alongside the NPCs.

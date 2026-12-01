@@ -1,0 +1,48 @@
+{
+ "generated": "2026-11-30",
+ "tool": "Higgsfield: z_image (photo, 0.15 credits) then sam_3_3d (3D, 1 credit), Khaneil's account",
+ "people": [
+  {
+   "id": 0,
+   "image_job": "fd87838c-1dbb-41fb-8bbc-fc3c8b034b5a",
+   "mesh_job": "c8ad9be1-ea2c-48ee-9031-daaf1a1f44c2",
+   "what": "man, 30s, navy blazer, grey trousers"
+  },
+  {
+   "id": 1,
+   "image_job": "f815907e-3056-4798-a7eb-56c2b64fbcc3",
+   "mesh_job": "9c5c3f88-d85c-4175-bb4a-9c987d71e721",
+   "what": "woman, 40s, charcoal dress, cream cardigan"
+  },
+  {
+   "id": 2,
+   "image_job": "3c0a6f9f-12bc-42c3-bf63-56276f06d863",
+   "mesh_job": "2001b573-339d-4c5f-b4e7-5b93e0b87ebc",
+   "what": "woman, 20s, forest green sweater, beige chinos"
+  },
+  {
+   "id": 3,
+   "image_job": "a4eac1ea-a0a6-49ba-ad84-02e77ffbcfab",
+   "mesh_job": "c219a060-241d-4348-a891-94f8782f42bf",
+   "what": "man, 60s, camel sweater, blue shirt"
+  },
+  {
+   "id": 4,
+   "image_job": "031505c5-7246-4dab-ae05-dd6e444e3688",
+   "mesh_job": "cd0c60d4-ab7e-41f5-9fce-f6edc717c17a",
+   "what": "woman, 30s, black trouser suit"
+  },
+  {
+   "id": 5,
+   "image_job": "fb8a5efb-5dc8-47a5-b5bb-505925e5a631",
+   "mesh_job": "d860d416-f516-4dc0-bade-2aaaf10e5660",
+   "what": "man, 20s, grey hoodie, jeans"
+  }
+ ],
+ "credits": {
+  "images": 0.9,
+  "meshes": 6,
+  "total": 6.9
+ },
+ "note": "Generic, fictional people from text prompts; no real person's likeness was used."
+}
