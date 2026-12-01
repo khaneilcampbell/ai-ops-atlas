@@ -1,0 +1,21 @@
+# Search noise. ripgrep (and so Claude Code's Grep and Glob) skips these; git, builds and tests don't.
+# Open a file here directly when you really need it.
+
+# Vendored glib backport (about 30,000 lines). See docs/glib-codeql-review.md.
+src-tauri/vendor/
+
+# Lockfiles and generated data
+package-lock.json
+src-tauri/Cargo.lock
+atlas-inventory.json
+
+# Screenshots, baselines and binary assets
+visual/baselines/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.glb
+*.blend
+*.icns
+*.ico

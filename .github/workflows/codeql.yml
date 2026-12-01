@@ -29,11 +29,33 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+      # The Rust scan takes about 8 minutes and was the slowest required check, yet about 9 in 10 pull
+      # requests change no Rust. On a pull request, Rust and Actions are scanned only when their files
+      # changed (scripts/ci-scope.mjs; unsure means scan). JavaScript/TypeScript is always scanned.
+      # Pushes to main and the weekly run scan every language, so main's results stay complete.
+      - name: Decide whether this language changed
+        id: scope
+        env:
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          node scripts/ci-scope.mjs
+          case "$LANGUAGE" in
+            rust) key=rust ;;
+            actions) key=workflows ;;
+            *) echo "scan=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          if grep -qx "$key=true" "$GITHUB_OUTPUT"; then echo "scan=true" >> "$GITHUB_OUTPUT"; else
+            echo "scan=false" >> "$GITHUB_OUTPUT"
+            echo "No $LANGUAGE files changed in this pull request; the scan runs on main after merge." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.scope.outputs.scan == 'true'
+        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+      - if: steps.scope.outputs.scan == 'true'
+        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           category: /language:${{ matrix.language }}
