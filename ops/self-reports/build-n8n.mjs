@@ -9,6 +9,8 @@ const compact = (src) => src.split('\n').map((l) => l.trim()).filter((l) => l &&
 const HEADER = '// Generated from ops/self-reports/engine.cjs and ops/self-reports/n8n/ in the Atlas repo (node ops/self-reports/build-n8n.mjs).\n// Edit there, not here: the tests run that code. No AI, no network calls in this node.\n';
 export const NODES = { 'Build Reports': 'build-reports.n8n' };
 export const PLAIN = { 'Library Entry': 'library-entry.n8n', 'Run Log Row': 'run-log.n8n' };
+/** Load Agents reads the catalog over the network, so it is pasted into n8n as is and tested on its own (load-agents.test.mjs). */
+export const loaderCode = () => here('./n8n/load-agents.n8n');
 export function n8nCode() {
   const out = {};
   for (const [name, file] of Object.entries(NODES)) out[name] = HEADER + compact(engineForN8n() + '\n' + here('./n8n/' + file)) + '\n';
