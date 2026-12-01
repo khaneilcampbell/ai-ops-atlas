@@ -1,0 +1,80 @@
+// Load Agents: no AI. Reads Atlas's catalog from public raw files on main, finds the named agents and
+// every automation they own, and the report times in catalog/workspace/self-reports.yaml (falls back
+// to the times saved below). A manual run reports every agent; a scheduled run reports only the
+// agents whose time it is (within 14 minutes), so each agent reports once a day at its own time.
+// Source of truth: ops/self-reports/n8n/load-agents.n8n in the Atlas repo (tested there).
+//
+// Catalog files: every catalog/*.yaml the repo lists, plus any the map inventory mentions, plus the
+// files saved below. (Until 2026-12-01 this used only map-inventory sources that were exactly one
+// catalog file, so agents in catalog/ai-ops-atlas.yaml and catalog/benjaire-com.yaml dropped out when
+// those buildings' sources changed, and their slots emailed "No agent is due".)
+// A scheduled run with no slot at this time stops quietly (no items, no error email). A slot whose
+// agent is not in the catalog still fails, naming the agent, because that is real drift to fix.
+const TZ = 'America/New_York';
+const FALLBACK_SLOTS = {"github-profile-manager": "08:30", "soc-detection-lead": "09:00", "atlas-release-coordinator": "09:30", "benjaire-shop-manager": "10:00", "atlas-engineering-review": "10:30", "atlas-health-monitor": "11:00", "site-builder": "11:30", "atlas-release-manager": "12:00", "documentation-lead": "12:30", "commerce-operations-manager": "13:00", "atlas-production-coordinator": "13:30", "agent-operations-lead": "14:00", "repo-intelligence": "14:30", "benjaire-inquiry-manager": "15:00", "trade-desk": "15:30", "benjaire-ops-monitor": "16:00", "benjaire-product-lab": "16:30", "market-research": "17:00", "development-hub-lead": "20:30", "career-studio-lead": "21:00"};
+const FALLBACK_FILES = ["catalog/ai-ops-atlas.yaml", "catalog/benjaire-com.yaml", "catalog/khaneilcampbell-com.yaml", "catalog/khaneilcampbell-profile.yaml", "catalog/multi-agent-commerce-pipeline.yaml", "catalog/project-intelligence-hub.yaml", "catalog/splunk-bruteforce-detection-lab.yaml"];
+const REPO = 'khaneilcampbell/ai-ops-atlas';
+const UA = { 'User-Agent': 'atlas-agent-self-reports' };
+const get = async (url, json = false) => this.helpers.httpRequest({ method: 'GET', url, headers: UA, timeout: 20000, json });
+const raw = async (path, branch = 'main') => { const v = await get('https://raw.githubusercontent.com/' + REPO + '/' + branch + '/' + path); return typeof v === 'string' ? v : JSON.stringify(v); };
+const CATALOG_FILE = /catalog\/[\w.-]+\.ya?ml/g;
+const found = new Set();
+try {
+  const list = await get('https://api.github.com/repos/' + REPO + '/contents/catalog?ref=main', true);
+  for (const f of (Array.isArray(list) ? list : [])) if (f && f.type === 'file' && /^catalog\/[\w.-]+\.ya?ml$/.test(f.path || '')) found.add(f.path);
+} catch (e) { /* listing is a convenience; the inventory and saved files below still cover it */ }
+try { for (const m of (await raw('atlas-inventory.json', 'atlas-inventory')).matchAll(CATALOG_FILE)) found.add(m[0]); } catch (e) { /* inventory branch unreachable */ }
+for (const f of FALLBACK_FILES) found.add(f);
+const files = [...found].sort();
+const clean = (v) => v == null ? '' : String(v).replace(/\s+#.*$/, '').trim().replace(/^['"]|['"]$/g, '').replace(/''/g, "'");
+const entries = [];
+const unread = [];
+for (const f of files) {
+  let text;
+  try { text = await raw(f); } catch (e) { unread.push(f); continue; }
+  const projRepo = clean((text.match(/^project:[\s\S]*?^  repository:\s*(.+)$/m) || [])[1]);
+  const projId = clean((text.match(/^project:\s*\n\s+id:\s*(.+)$/m) || [])[1]) || f;
+  const sec = (text.split(/^agents:\s*$/m)[1] || '').split(/^\S/m)[0];
+  for (const block of sec.split(/^  - id: /m).slice(1)) {
+    const id = clean(block.split('\n')[0]);
+    const field = (k) => clean((block.match(new RegExp('^    ' + k + ':\\s*(.+)$', 'm')) || [])[1]);
+    const display = clean((block.match(/^\s+display_name:\s*(.+)$/m) || [])[1]);
+    const src = field('source');
+    const ghFile = clean((block.match(/^\s+github_workflow:\s*(\S+)/m) || [])[1]) || ((src.match(/^\.github\/workflows\/([\w.-]+\.ya?ml)$/) || [])[1] || '');
+    const n8n = [...new Set([...block.matchAll(/khancam15\.app\.n8n\.cloud\/workflow\/([A-Za-z0-9]+)/g)].map((m) => m[1]))];
+    entries.push({ id, name: field('name') || id, display, file: f, project: projId, status: field('status'), trigger: field('trigger'), ownedBy: field('owned_by'),
+      lastRun: field('last_run'), budget: clean((block.match(/^\s+budget:\s*(.+)$/m) || [])[1]), repo: field('repository') || projRepo, ghFile, n8n });
+  }
+}
+const named = entries.filter((e) => e.display && e.status !== 'retired');
+if (named.length < 5) throw new Error('Found only ' + named.length + ' named agents in the catalog' + (unread.length ? ' (could not read ' + unread.join(', ') + ')' : ''));
+let slots = {}, slotSource = 'catalog/workspace/self-reports.yaml on main';
+try {
+  const y = await raw('catalog/workspace/self-reports.yaml');
+  for (const m of y.matchAll(/^\s{4}([\w-]+):\s*["']?(\d{2}:\d{2})["']?\s*$/gm)) slots[m[1]] = m[2];
+} catch (e) { /* not reachable */ }
+if (!Object.keys(slots).length) { slots = FALLBACK_SLOTS; slotSource = 'times saved in this workflow (self-reports.yaml not reachable)'; }
+const agents = named.map((a) => {
+  const owned = entries.filter((e) => e.ownedBy === a.id && e.status !== 'retired');
+  const work = [a, ...owned];
+  const n8n = [...new Set(work.flatMap((e) => e.n8n))];
+  const gh = [...new Map(work.filter((e) => e.ghFile && e.repo).map((e) => [e.repo + '/' + e.ghFile, { repo: e.repo, file: e.ghFile, entry: e.id }])).values()];
+  return { id: a.id, name: a.display, role: a.name, project: a.project, status: a.status, trigger: a.trigger, lastRun: a.lastRun, budget: [a, ...owned].map((e) => e.budget).filter(Boolean).join(' · '),
+    owned: owned.map((e) => ({ id: e.id, name: e.name, status: e.status, trigger: e.trigger, n8n: e.n8n, ghFile: e.ghFile })), n8n, gh, slot: slots[a.id] || '' };
+});
+const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted;
+const now = DateTime.now().setZone(TZ);
+const nowMin = now.hour * 60 + now.minute;
+const toMin = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
+const near = (s) => Math.abs(toMin(s) - nowMin) <= 14;
+const due = isManual ? agents.map((a) => a.id) : agents.filter((a) => a.slot && near(a.slot)).map((a) => a.id);
+const allSlots = Object.values(slots).filter(Boolean).sort();
+const lastSlot = allSlots[allSlots.length - 1] || '';
+const fullRebuild = isManual || (lastSlot && near(lastSlot));
+if (!due.length) {
+  const known = new Set(agents.map((a) => a.id));
+  const lost = Object.entries(slots).filter(([id, t]) => near(t) && !known.has(id)).map(([id, t]) => id + ' (' + t + ')');
+  if (lost.length) throw new Error('Report time ' + now.toFormat('HH:mm') + ' New York belongs to ' + lost.join(', ') + ', which is not a named agent in the catalog on main (retired or renamed?). Remove or move its slot in catalog/workspace/self-reports.yaml' + (unread.length ? '; could not read ' + unread.join(', ') : ''));
+  return [];
+}
+return [{ json: { agents, due, isManual, fullRebuild: !!fullRebuild, slotSource, catalogFiles: files, now: now.toUTC().toISO(), nowLocal: now.toFormat('ccc d LLL yyyy, h:mm a') + ' New York' } }];

@@ -1,0 +1,100 @@
+{
+ "assets": {
+  "npc_a": {
+   "bytes": 201640,
+   "materials": [
+    "npc"
+   ],
+   "morphTargets": [
+    "stride_l",
+    "stride_r",
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
+   ],
+   "triangles": 2400
+  },
+  "npc_b": {
+   "bytes": 207968,
+   "materials": [
+    "npc"
+   ],
+   "morphTargets": [
+    "stride_l",
+    "stride_r",
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
+   ],
+   "triangles": 2400
+  },
+  "npc_c": {
+   "bytes": 190980,
+   "materials": [
+    "npc"
+   ],
+   "morphTargets": [
+    "stride_l",
+    "stride_r",
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
+   ],
+   "triangles": 2400
+  },
+  "npc_d": {
+   "bytes": 196044,
+   "materials": [
+    "npc"
+   ],
+   "morphTargets": [
+    "stride_l",
+    "stride_r",
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
+   ],
+   "triangles": 2399
+  },
+  "npc_e": {
+   "bytes": 207952,
+   "materials": [
+    "npc"
+   ],
+   "morphTargets": [
+    "stride_l",
+    "stride_r",
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
+   ],
+   "triangles": 2400
+  },
+  "npc_f": {
+   "bytes": 205460,
+   "materials": [
+    "npc"
+   ],
+   "morphTargets": [
+    "stride_l",
+    "stride_r",
+    "sit",
+    "relax",
+    "browse",
+    "coffee"
+   ],
+   "triangles": 2399
+  }
+ },
+ "inputs": {
+  "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
+  "SOURCES.json": "1c8b817cdf36e403018e293df35f7f81bf4cdfae7deeb3ae07192be28ddf701a",
+  "build_cc_people.py": "e31648700bc404cc10d0df141d4e0a63b3fcea6f867aa9fe405771856152c281",
+  "plan.json": "23b9c8aceb1300cc013e714103f267324b6043e308e77ec209dd8a4fed213568"
+ }
+}
