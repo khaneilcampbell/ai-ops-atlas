@@ -896,7 +896,7 @@
    "owned_by": "atlas-health-monitor",
    "project": "ai-ops-atlas",
    "runtime": "n8n Cloud",
-   "trigger": "Published n8n workflow: daily at each agent's report time (17 times from 8:30am to 8:30pm New York, catalog/workspace/self-reports.yaml), or run by hand",
+   "trigger": "Published n8n workflow: daily at each agent's report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand",
    "source": "catalog/workspace/self-reports.yaml"
   },
   {
@@ -2277,6 +2277,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-01T01:23:20.320Z",
- "commit": "9545d93d853faa055a0329147b28996b48ecff00"
+ "generated_at": "2026-12-01T01:41:27.228Z",
+ "commit": "a4a94ffdd78f2d4ecf82aa93a0d7bef0815b9c03"
 }
