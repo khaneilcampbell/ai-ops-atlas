@@ -2,6 +2,7 @@
 // Unknown is its own state and never counts as healthy.
 
 import { isHostedWeb, isTauri } from "../lib/env";
+import { fetchSite, siteFailure } from "../lib/http";
 
 export type HealthState = "healthy" | "degraded" | "unavailable" | "unknown";
 
@@ -73,8 +74,8 @@ export type HealthLoad = { kind: "idle" } | { kind: "loading" } | { kind: "ok"; 
 export async function fetchHealth(): Promise<HealthLoad> {
   try {
     if (isHostedWeb()) {
-      const r = await fetch("/api/health", { credentials: "same-origin", cache: "no-store" });
-      if (!r.ok) return { kind: "error", message: ((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `The site answered ${r.status}.` };
+      const r = await fetchSite("/api/health", { cache: "no-store" });
+      if (!r.ok) return { kind: "error", message: await siteFailure(r) };
       return { kind: "ok", report: (await r.json()) as HealthReport };
     }
     if (isTauri()) {
