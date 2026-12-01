@@ -1,1 +1,1 @@
-- 2026-12-01 · Agent Self-Reports finds every agent again, so the "No agent is due to report" emails stop, and Trade Desk, Market Research and Career Studio get their daily report (#PR)
+- 2026-12-01 · Agent Self-Reports finds every agent again, so the "No agent is due to report" emails stop, and Trade Desk, Market Research and Career Studio get their daily report (#589)
