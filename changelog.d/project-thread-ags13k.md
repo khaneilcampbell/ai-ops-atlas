@@ -1,0 +1,2 @@
+- 2026-11-30 · New Ask Atlas button (or ⌘⇧K): tell Atlas the outcome you want in plain words. It asks only what it must, shows the plan with the agents and cost, sends it for your approval, and checks the result really ran in n8n before calling it done. Autonomy levels 1 to 4, default Supervised (#587)
+- 2026-12-01 · Planning a mission on the hosted page works again: the database now stores lists and records as lists and records, not as text (#587)

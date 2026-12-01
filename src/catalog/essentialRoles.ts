@@ -5,32 +5,34 @@ import { buildingDisplayName } from "../modules/names";
 import { WORKSPACE, hostOf } from "../modules/workspace";
 import type { Operational } from "../registry/types";
 
-// The Agents tab groups every entry under one of a few essential roles (Khaneil, 2026-11-17). A role
-// is an organizational grouping for the directory only: it is not a new runtime, never runs anything
-// and changes no catalog record. Each role reuses an existing agent id as its anchor. Agents join a
-// role through ROLE_AGENTS below; an automation follows its `owned_by` agent, so it has exactly one
-// owner. Grouping lives in code, so a registry refresh or sheet sync cannot undo it.
+// The Agents tab groups every entry under one of seven teams: Agent Organization 2.0 (Khaneil,
+// 2026-12-01), which replaced the eight essential roles of 2026-11-17. A team is an organizational
+// grouping only: it is not a new runtime, never runs anything, and never moves a desk or a building.
+// Each team reuses its lead's agent id as its anchor and id, so ids saved against the old roles that
+// kept their lead (agent-operations-lead, benjaire-product-lab, atlas-release-manager,
+// atlas-health-monitor) still resolve. Agents join a team through `agents` below; an automation
+// follows its `owned_by` agent, so it has exactly one owner. Grouping lives in code, so a registry
+// refresh or sheet sync cannot undo it. The names keep "role" for the code that already reads them.
 
 export interface EssentialRole {
   id: string;
   name: string;
   purpose: string;
-  /** Existing agent ids in this role, anchor (the role's stable identity) first. */
+  /** Existing agent ids in this team, lead (the team's stable identity) first. */
   agents: string[];
   /** Catalog entries that run inside the anchor agent as its skills (the Product Lab research steps).
-   *  They belong to the role but are not agents of their own: never counted or drawn as agents. */
+   *  They belong to the team but are not agents of their own: never counted or drawn as agents. */
   skills?: string[];
 }
 
 export const ESSENTIAL_ROLES: EssentialRole[] = [
-  { id: "agent-operations-lead", name: "Atlas Operations Lead", purpose: "Agent registry, new-agent proposals and coordination of goals.", agents: ["agent-operations-lead"] },
-  { id: "atlas-release-manager", name: "Engineering & Release Lead", purpose: "Engineering reviews, documentation and release preparation.", agents: ["atlas-release-manager", "atlas-production-coordinator", "atlas-release-coordinator", "atlas-engineering-review", "repo-intelligence", "documentation-lead"] },
-  { id: "atlas-health-monitor", name: "Health & Security Lead", purpose: "Production health, failures and operational security findings.", agents: ["atlas-health-monitor", "benjaire-ops-monitor"] },
-  { id: "benjaire-product-lab", name: "Product Research Lead", purpose: "Product Lab research, competitors, customer insights, scoring and brief writing.", agents: ["benjaire-product-lab"], skills: ["benjaire-product-lab-research", "benjaire-product-lab-competitors", "benjaire-product-lab-customers", "benjaire-product-lab-scoring", "benjaire-product-lab-brief"] },
-  { id: "benjaire-inquiry-manager", name: "Client Operations Lead", purpose: "Inquiries, reply preparation, reminders and digests.", agents: ["benjaire-inquiry-manager"] },
-  { id: "commerce-operations-manager", name: "Commerce Operations Lead", purpose: "Product publishing, fulfillment and sales reporting.", agents: ["commerce-operations-manager", "benjaire-shop-manager"] },
-  { id: "development-hub-lead", name: "Development & Portfolio Lead", purpose: "Development opportunities, portfolio and career work.", agents: ["development-hub-lead", "site-builder", "github-profile-manager", "career-studio-lead"] },
-  { id: "soc-detection-lead", name: "Security Lab Specialist", purpose: "On-demand detection and lab work.", agents: ["soc-detection-lead"] },
+  { id: "agent-operations-lead", name: "Atlas Command Center", purpose: "Turns Khaneil's goals into plans, delegates them to team leads and consolidates the results.", agents: ["agent-operations-lead"] },
+  { id: "career-studio-lead", name: "Personal & Career", purpose: "Career opportunities, professional development, professional brand and the personal website.", agents: ["career-studio-lead", "development-hub-lead", "github-profile-manager", "site-builder"] },
+  { id: "commerce-operations-manager", name: "Business Operations", purpose: "Benjaire revenue, business performance, client relations and commerce.", agents: ["commerce-operations-manager", "benjaire-ops-monitor", "benjaire-inquiry-manager", "benjaire-shop-manager"] },
+  { id: "benjaire-product-lab", name: "Product & Growth", purpose: "Product discovery and validation, competitor and market research.", agents: ["benjaire-product-lab", "market-research"], skills: ["benjaire-product-lab-research", "benjaire-product-lab-competitors", "benjaire-product-lab-customers", "benjaire-product-lab-scoring", "benjaire-product-lab-brief"] },
+  { id: "atlas-release-manager", name: "Engineering & Release", purpose: "Repository intelligence, code quality, CI, releases, production operations and documentation.", agents: ["atlas-release-manager", "repo-intelligence", "atlas-engineering-review", "atlas-release-coordinator", "atlas-production-coordinator", "documentation-lead"] },
+  { id: "atlas-health-monitor", name: "Reliability & Security", purpose: "Service and agent health, workflow failures, incidents and security findings.", agents: ["atlas-health-monitor", "soc-detection-lead"] },
+  { id: "trade-desk", name: "Financial Intelligence", purpose: "Personal and business financial visibility. Read-only or recommend-only; every trade or transfer needs Khaneil.", agents: ["trade-desk"] },
 ];
 
 type Item = Pick<Agent, "id" | "status" | "ownedBy" | "trigger" | "registry">;
