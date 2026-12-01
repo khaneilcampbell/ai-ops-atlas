@@ -4,6 +4,7 @@ import { moduleType } from "../modules/catalog";
 import { buildingDisplayName } from "../modules/names";
 import { WORKSPACE, hostOf } from "../modules/workspace";
 import type { Operational } from "../registry/types";
+import { landmarkWorkplace } from "./workplaces";
 
 // The Agents tab groups every entry under one of seven teams: Agent Organization 2.0 (Khaneil,
 // 2026-12-01), which replaced the eight essential roles of 2026-11-17. A team is an organizational
@@ -109,7 +110,10 @@ export function roleActivity(entries: { operational: Operational; lastVerifiedAt
 
 /** Where an entry works: its project's building and that building's module, both read from the
  *  catalog and never changed by its role. Module is null where the building houses none. */
-export function placement(a: Pick<Agent, "projectId">, projects: Pick<Project, "id" | "name" | "module">[]) {
+export function placement(a: Pick<Agent, "id" | "projectId">, projects: Pick<Project, "id" | "name" | "module">[]) {
+  // An entry a landmark lists in workspace.yaml works in that building (or the one it is grouped with), not its project's headquarters.
+  const lw = landmarkWorkplace(a.id), lm = lw && WORKSPACE.landmarks.find((x) => `service:${x.id}` === lw.key);
+  if (lm) return { building: buildingDisplayName(lw.key, lw.name), module: moduleType(lm.moduleType)?.name ?? null };
   const p = projects.find((x) => x.id === a.projectId);
   // A project building with no module of its own, grouped with a core landmark building (workspace.yaml
   // `merged`, e.g. Benjaire's tower with Business Operations HQ): its agents work for that building's module.

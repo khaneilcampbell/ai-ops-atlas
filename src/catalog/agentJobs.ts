@@ -7,6 +7,7 @@ import { buildingDisplayName } from "../modules/names";
 import { landmarkWorkplace } from "./workplaces";
 import { getAssignments, presenceAt, type PresenceAssignment, type PresencePlace } from "./agentPresence";
 import { financialBrand } from "../views/map3d/financialBrands";
+import { WORKSPACE } from "../modules/workspace";
 
 // Each AI agent's job: a role, an owner, a home, a workplace, a shift, a budget and the output it
 // owes at the end of the day. Everything is read from the agent's manifest or worked out by the
@@ -123,7 +124,9 @@ function offDutyOf(a: Agent): OffDuty | null {
 /** The job of every AI agent in the catalog (types A, B and F), in catalog order. Automations have no job card. */
 export function agentJobs(catalog: Catalog, assignments: Record<string, PresenceAssignment> = {}): AgentJob[] {
   const agents = catalog.agents.filter(isAiAgent);
-  const homes = apartments(agents.map((a) => a.id), new Map(agents.flatMap((a) => { const o = offDutyOf(a); return o ? [[a.id, o] as const] : []; })), new Set(agents.filter((a) => a.registry?.identity).map((a) => a.id)));
+  // A landmark's `residents` (workspace.yaml) live in that building, so they take no apartment.
+  const residentOf = (id: string) => WORKSPACE.landmarks.find((l) => l.residents?.includes(id));
+  const homes = apartments(agents.filter((a) => !residentOf(a.id)).map((a) => a.id), new Map(agents.flatMap((a) => { const o = offDutyOf(a); return o ? [[a.id, o] as const] : []; })), new Set(agents.filter((a) => a.registry?.identity).map((a) => a.id)));
   return agents.map((a) => {
     const job = baseJob(a);
     const p = assignments[a.id], at = p && catalog.projects.find((x) => x.id === p.work);
@@ -132,6 +135,11 @@ export function agentJobs(catalog: Catalog, assignments: Record<string, Presence
     const home = p.home === job.home.building ? job.home : { building: p.home, unit: "", label: homeLabel(p.home) };
     return { ...job, presence: p, deskOnly: undefined, home, work: { kind: "headquarters", projectId: at.id, building: at.id, label: `${at.name} headquarters` } };
   });
+  /** A resident's home: the landmark itself. Home ids are Financial District ids ("investments"). */
+  function residentHome(id: string): AgentJob["home"] | undefined {
+    const l = residentOf(id);
+    return l && { building: l.id.replace(/^financial:/, ""), unit: "", label: buildingDisplayName(`service:${l.id}`, l.name) };
+  }
   function baseJob(a: Agent): AgentJob {
     const project = catalog.projects.find((p) => p.id === a.projectId);
     const tier = tierOf(a, catalog);
@@ -145,7 +153,7 @@ export function agentJobs(catalog: Catalog, assignments: Record<string, Presence
       title: a.name,
       role: { ...tier, value: TIER_INFO[tier.value].label },
       owner: ownerOf(a),
-      home: homes.get(a.id)!,
+      home: residentHome(a.id) ?? homes.get(a.id)!,
       work: a.workplace
         ? { kind: "workplace", projectId: a.projectId, building: a.workplace.building, label: `${a.workplace.building}, floor ${a.workplace.floor}, ${/^\d+$/.test(a.workplace.room) ? "suite" : "room"} ${a.workplace.room}` }
         : landmark
