@@ -62,7 +62,7 @@ describe("Atlas Galleria on the shared style, outside, inside and Inside (Nov 29
     const skin = commandCenterSkin(false, "Atlas Command Center");
     expect([skin.fin, skin.glassTop, skin.glass, skin.glassFoot, skin.sign.color, skin.funnelRib, skin.slab, skin.roof]).toEqual([A.bronze, A.glassTop, A.glass, A.glassFoot, A.gold, A.bronze, A.ivory, A.paving]);
     const ext = readFileSync("src/views/map3d/Galleria.tsx", "utf8");
-    expect(ext).toMatch(/r:-f\.a,c:k\.fin\}/); expect(ext).toMatch(/addColorStop\(0,k\.glassTop\);g\.addColorStop\(\.55,k\.glass\);g\.addColorStop\(1,k\.glassFoot\)/);
+    expect(ext).toMatch(/r:-f\.a,c:cc\?tint\[[^\]]+\]:k\.fin\}/); expect(ext).toMatch(/addColorStop\(0,k\.glassTop\);g\.addColorStop\(\.55,k\.glass\);g\.addColorStop\(1,k\.glassFoot\)/);
     expect(ext).toMatch(/x\.fillStyle=k\.sign\.color;/); expect(ext).toMatch(/strokeStyle=k\.funnelRib;/);
     expect(readFileSync("src/views/office/GalleriaInterior.tsx", "utf8")).toMatch(/color=\{skin\.glassTop\} transparent/);
     expect(readFileSync("src/views/office/galleriaFitout.ts", "utf8")).toMatch(/c:A\.stone/);
