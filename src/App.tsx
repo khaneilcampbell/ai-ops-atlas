@@ -32,6 +32,7 @@ import { useAutoPush } from "./usage/sync";
 import { useLiveFeed } from "./live/feed";
 import { LivePill } from "./components/LivePill";
 import { UpdateButton } from "./components/UpdateButton";
+import { RadioButton } from "./components/radio/RadioButton";
 import { VaultLockedPill } from "./components/VaultGate";
 import { PHONE_QUERY, useMedia } from "./lib/media";
 import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state";
@@ -154,6 +155,7 @@ export default function App() {
           <span className="sync-evidence"><b>{refreshing ? "Refreshing…" : lastFetched ? `Latest ${relative(lastFetched)}` : "Not synced"}</b><small>{syncFailing ? `${sync.failing.length}/${trackedRepositories.size} failed to sync` : `${loadedRepositories}/${trackedRepositories.size} repositories loaded`}</small></span>
         </div>
         {platform !== "Desktop" && <span className="platform-label" title={platform === "Local preview" ? "Local preview · public GitHub data only. Private repository access is configured in the desktop app or hosted server." : `${platform} · connection settings apply to this version`}>{platform}</span>}
+        <RadioButton />
         <LivePill />
         <AlertPill open={alerts} />
         <VaultLockedPill />

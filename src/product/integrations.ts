@@ -34,7 +34,7 @@ export type SetupKind = "keychain-github" | "keychain-anthropic" | "site-secret"
 export interface IntegrationDef {
   id: string;
   label: string;
-  category: "code" | "automation" | "hosting" | "ai-model" | "payments" | "notifications" | "atlas";
+  category: "code" | "automation" | "hosting" | "ai-model" | "payments" | "notifications" | "media" | "atlas";
   description: string;
   /** What Atlas may do with it. Every integration is read-only unless a line says otherwise. */
   permissions: string[];
@@ -124,6 +124,18 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
       web: { kind: "site-secret", steps: [`Add RESEND_API_KEY and ALERT_EMAIL_TO in ${SITE_SECRETS}.`] },
     },
     adapter: "server/alerts.ts",
+  },
+  {
+    id: "apple-music",
+    label: "Apple Music (Atlas Radio)",
+    category: "media",
+    description: "Atlas Radio: your Apple Music playlists, catalog search and playback in the header's music panel. Separate from agents and n8n.",
+    permissions: ["Read your library playlists and search the catalog, after you connect your own account", "Play music in this window; nothing is downloaded or stored", "The site's key only signs 12-hour developer tokens"],
+    platforms: ["web"],
+    setup: {
+      web: { kind: "site-secret", steps: ["Create a MusicKit Media ID and private key in your Apple Developer account.", `Add APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_KEY_ID and APPLE_MUSIC_PRIVATE_KEY in ${SITE_SECRETS}.`, "Redeploy, then connect your account from the music button."] },
+    },
+    adapter: "src/radio/musickit.ts, server/appleMusic.ts",
   },
   {
     id: "atlas-site",
@@ -249,6 +261,12 @@ export function integrationState(def: IntegrationDef, p: ProbeInput): Integratio
       if (u) return { ...base, ...u };
       if (!credOf(r, "alerts")) return { ...base, status: "configuration_required", detail: "RESEND_API_KEY or ALERT_EMAIL_TO isn't set on the site." };
       return { ...base, status: "connected", detail: "Set. Atlas doesn't send a test email to verify it." };
+    }
+    case "apple-music": {
+      const u = siteUnknown(p);
+      if (u) return { ...base, ...u };
+      if (!credOf(r, "apple-music")) return { ...base, status: "configuration_required", detail: "The Apple Music key isn't set on the site, so Atlas Radio can't reach Apple Music." };
+      return { ...base, status: "connected", detail: "Key set. It's verified when you connect your account in Atlas Radio." };
     }
     case "atlas-site": {
       if (p.siteLinked === null) return { ...base, status: "configuration_required", detail: "Checking…" };
