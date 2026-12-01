@@ -1,72 +1,83 @@
 {
  "assets": {
   "exec_chair": {
-   "bytes": 74040,
-   "bytesRaw": 133600,
+   "bytes": 88004,
+   "bytesRaw": 158760,
    "materials": [
     "chrome",
-    "planter",
+    "charcoal",
+    "graphite",
     "leather",
-    "leather_cognac"
+    "fabric"
    ],
-   "triangles": 1512
+   "triangles": 1772
   },
   "exec_chair_lod1": {
-   "bytes": 6288,
-   "bytesRaw": 9052,
+   "bytes": 8540,
+   "bytesRaw": 11228,
    "materials": [
     "chrome",
-    "leather"
+    "leather",
+    "fabric",
+    "graphite"
    ],
    "triangles": 80
   },
   "planter_tree": {
-   "bytes": 29420,
-   "bytesRaw": 46868,
+   "bytes": 59856,
+   "bytesRaw": 101168,
    "materials": [
+    "charcoal",
     "planter",
     "soil",
+    "limestone",
     "bark",
     "leaf_light",
     "leaf"
    ],
-   "triangles": 896
+   "triangles": 1596
   },
   "screen_frame": {
-   "bytes": 8960,
-   "bytesRaw": 12960,
+   "bytes": 15564,
+   "bytesRaw": 22956,
    "materials": [
     "bronze",
     "screen_black",
-    "walnut"
+    "walnut",
+    "charcoal",
+    "limestone"
    ],
-   "triangles": 116
+   "triangles": 208
   },
   "shell": {
-   "bytes": 317708,
-   "bytesRaw": 554188,
+   "bytes": 366388,
+   "bytesRaw": 647480,
    "materials": [
     "stone_floor",
-    "walnut_dark",
+    "acoustic",
     "walnut",
     "bronze",
+    "limestone",
+    "charcoal",
+    "led",
     "plaster",
     "cove",
     "rug"
    ],
-   "triangles": 11984
+   "triangles": 12052
   },
   "table": {
-   "bytes": 49260,
-   "bytesRaw": 85236,
+   "bytes": 82492,
+   "bytesRaw": 143328,
    "materials": [
     "walnut",
     "bronze",
     "soil",
-    "walnut_dark",
-    "leather"
+    "charcoal",
+    "leather",
+    "tablet_glass"
    ],
-   "triangles": 1112
+   "triangles": 2140
   },
   "table_planting": {
    "bytes": 151228,
@@ -79,9 +90,9 @@
   }
  },
  "inputs": {
-  "../realism-kit/kit.py": "77fddb091d2c6768a33efef013d75edc95ebf8e37ce32952c0d137ee5c44e824",
+  "../realism-kit/kit.py": "113e7d27cbbef1f2fdc238ab6afb4e0dceef2396f749bcfb8fed75b4f0ef31d7",
   "../realism-kit/quantize_glb.py": "f64578150561ebe27aaf6b5bd552071012cfb52b98e1d19d5b159c314c25a429",
-  "build_strategy_center.py": "0e28a33d753bfbdf6d965373c3496a419b526f6a8bdf0f9d1898ed7f2076c41a",
-  "plan.json": "ba03a64a0f5c9932f32b2b0935896943462ff3d837626ed445a949bd185bbd5e"
+  "build_strategy_center.py": "f92691f03defcdb69ff6ab9a67e145b6ad16e48a696ec72e3d384ed884a01a42",
+  "plan.json": "e431fded30fa079a18493447f9ef9b3af4d54b9f6c2db95498510f4b97e4b863"
  }
 }

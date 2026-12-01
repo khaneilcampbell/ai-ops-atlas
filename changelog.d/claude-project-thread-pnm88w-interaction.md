@@ -1,0 +1,1 @@
+- 2026-11-30 · Atlas Command Center joins the Agent Interaction Engine: every room's desks, chairs, lounge seats, bookcases, screens, coffee machines, server racks and cars are now objects agents can walk to, on one walking map per floor, with each agent's own desk reserved and doors placed where they can be reached (Labs > Atlas Command Center realism) (#567)

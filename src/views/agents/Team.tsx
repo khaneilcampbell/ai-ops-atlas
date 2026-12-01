@@ -9,7 +9,7 @@ import "../../styles/team.css";
 
 const FACTORY = "atlas-agent-factory";
 
-/** Agents > Team: the essential roles as an org chart, with what needs Khaneil. Read-only. */
+/** Agents > Team: the seven teams (Agent Organization 2.0) as an org chart, with what needs Khaneil. Read-only. */
 export function Team({ agents, projects, entries, statuses, verified, open, openRoles }: {
   agents: Agent[];
   projects: Project[];
@@ -48,7 +48,7 @@ export function Team({ agents, projects, entries, statuses, verified, open, open
   return (
     <div className="team">
       <div className="team-kpis">
-        <div className="card team-kpi"><div className="eyebrow">AI agents</div><b>{team.counts.aiAgents}</b><span>{team.roles.length + 1} roles · {team.counts.unassigned} without a role{team.counts.skills ? ` · plus ${team.counts.skills} Product Lab skills` : ""}</span></div>
+        <div className="card team-kpi"><div className="eyebrow">AI agents</div><b>{team.counts.aiAgents}</b><span>{team.roles.length + 1} teams · {team.counts.unassigned} without a team{team.counts.skills ? ` · plus ${team.counts.skills} Product Lab skills` : ""}</span></div>
         <div className="card team-kpi"><div className="eyebrow">Verified running</div><b>{verified}</b><span>Seen running in live data</span></div>
         <div className="card team-kpi"><div className="eyebrow">Automations they own</div><b>{team.counts.automations}</b><span>Each one has an owning agent</span></div>
         <div className={`card team-kpi ${waiting ? "gold" : ""}`}><div className="eyebrow">Waiting on you</div><b>{waiting}</b><span>{waiting ? "Failing, drafts and inactive agents" : "Nothing right now"}</span></div>
@@ -58,13 +58,13 @@ export function Team({ agents, projects, entries, statuses, verified, open, open
       <div className="team-grid">
         <div className="team-main">
           <section className="card team-org" aria-label="Organisation">
-            <div className="team-org-head"><h2>Organisation</h2><button className="link" onClick={openRoles}>Open the role directory</button></div>
+            <div className="team-org-head"><h2>Organisation</h2><button className="link" onClick={openRoles}>Open the team directory</button></div>
             <div className="team-owner"><span className="team-owner-mark" aria-hidden>K</span><div><b>You</b><span>Owner · approve goals, merges and new agents</span></div></div>
             <div className="team-vline" />
             <div className="team-coord" data-role={team.coordinator.id}>
               {lead(team.coordinator, 56)}
               <div className="team-coord-meta">
-                <div className="eyebrow">{team.coordinator.name} · coordinates every role</div>
+                <div className="eyebrow">{team.coordinator.name} · coordinates every team</div>
                 <span className="muted small">{count(team.coordinator)}</span>
                 {health(team.coordinator)}
               </div>

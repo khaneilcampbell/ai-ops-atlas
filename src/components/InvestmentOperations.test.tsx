@@ -17,6 +17,8 @@ it("shows each account by label and last four, marks the agent trading account, 
   expect(html).toContain("Disconnect");
   expect(html).not.toContain("Synthetic preview");
   expect(html).toContain("not investment advice");
+  expect(html).toContain("Profile study");
+  expect(html).toContain("Largest holding: DEMOA at 100% of what is invested");
 });
 
 it("keeps the website on the labelled synthetic preview", () => {

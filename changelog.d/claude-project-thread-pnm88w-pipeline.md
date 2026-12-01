@@ -1,0 +1,1 @@
+- 2026-11-30 · Strategy Center: real photographed wood, marble, leather and fabric textures (free CC0 sets), and its walls, windows and ceiling lights rebuilt from a shared set of building parts other rooms can reuse (#564)

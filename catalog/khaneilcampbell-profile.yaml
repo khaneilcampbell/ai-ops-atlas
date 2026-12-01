@@ -24,7 +24,7 @@ agents:
     name: Merge Flow
     purpose: Sorts every open pull request across Khaneil's repositories into one lane (ready, failing, behind, conflicts and so on) and names the next move that gets it merged to production sooner. Read-only; Khaneil still says "merge".
     framework: GitHub Actions + Claude
-    owned_by: atlas-production-coordinator    # owning agent, moved at Khaneil's request 2026-11-14 (was development-hub-lead)
+    owned_by: repo-intelligence            # Agent Organization 2.0, 2026-12-01: routine pull request and CI monitoring is repository intelligence
     model: Claude Opus 5.5 (Anthropic API), only when the triage changed
     runtime: GitHub-hosted runner
     status: active
@@ -35,6 +35,9 @@ agents:
       github_workflow: merge-flow.yml
       agent_feed: true
     last_run: null
+    history:
+      - at: 2026-12-01
+        event: "Owner moved from atlas-production-coordinator to repo-intelligence (Agent Organization 2.0, at Khaneil's request): routine pull request and CI monitoring is repository intelligence"
     capabilities:
       - Read open and recently merged pull requests of 11 repositories in one GraphQL request
       - Sort each pull request into one lane from GitHub's own merge state, review decision and checks
@@ -108,7 +111,7 @@ agents:
     name: Opportunity Scout
     purpose: Reads Atlas's agent registry and, only when it changed, proposes up to 3 scored ways to make money from the agents and repositories Khaneil already has, plus a build-ready spec for the best one. Recommend-only; Khaneil decides what gets built.
     framework: GitHub Actions + Claude
-    owned_by: development-hub-lead            # owning agent, added at Khaneil's request 2026-11-13
+    owned_by: market-research            # Agent Organization 2.0, 2026-12-01: earning ideas are market and growth research
     model: Claude Opus 5.5 (Anthropic API), only when the registry changed
     runtime: GitHub-hosted runner
     status: active
@@ -119,6 +122,9 @@ agents:
       github_workflow: opportunity-scout.yml
       agent_feed: true
     last_run: null
+    history:
+      - at: 2026-12-01
+        event: "Owner moved from development-hub-lead to market-research (Agent Organization 2.0, at Khaneil's request): earning ideas are market and growth research"
     capabilities:
       - Read every project and agent in the registry from the checkout, with no API reads
       - Skip the model entirely when the registry and prompt are unchanged
@@ -192,7 +198,7 @@ agents:
     name: Design Consistency
     purpose: Checks Atlas's stylesheets and building and agent names against one design-tokens file and, when something drifted, opens one small pull request that brings it back, with before and after screenshots. Plain code for the check and exact swaps; Claude only for judgment calls. Never merges; Khaneil says "merge".
     framework: GitHub Actions + Claude
-    owned_by: development-hub-lead            # owning agent, added at Khaneil's request 2026-11-13
+    owned_by: atlas-engineering-review            # Agent Organization 2.0, 2026-12-01: design and code quality review
     model: Claude Opus 5.5 (Anthropic API), only for findings that need judgment
     runtime: GitHub-hosted runner
     status: active
@@ -203,6 +209,9 @@ agents:
       github_workflow: design-consistency.yml
       agent_feed: true
     last_run: null
+    history:
+      - at: 2026-12-01
+        event: "Owner moved from development-hub-lead to atlas-engineering-review (Agent Organization 2.0, at Khaneil's request): design and code quality review"
     capabilities:
       - Read the tokens in src/styles/tokens.css and check every stylesheet against them, with no API reads
       - Flag hard-coded colors, off-scale spacing and type sizes, font stacks, radii and inline style colors
@@ -281,13 +290,13 @@ agents:
     purpose: >-
       Keeps Khaneil's GitHub profile README (the khaneilcampbell/khaneilcampbell repository) current with recent
       project work, presented for Forward Deployed Engineer roles. Published in n8n as
-      "Development Hub – GitHub Profile Manager"; it checks for changes every 6 hours.
+      "Development Hub – GitHub Profile Manager"; it checks for changes once a day at 9 AM New York time.
     framework: n8n Agent
-    model: Claude (claude-sonnet-5)
+    model: Claude Haiku 5.5 (anthropic/claude-haiku-5-5)
     runtime: n8n Cloud
     status: active
-    trigger: Every 6 hours (New York time), task "Sync profile README with recent repo changes"
-    last_run: null
+    trigger: Daily at 9 AM (New York time), task "Sync profile README with recent repo changes"
+    last_run: 2026-11-30T14:00:00Z
     history:
       - at: 2026-11-08
         event: Created as an unpublished n8n agent draft with one scheduled task
@@ -295,6 +304,12 @@ agents:
         event: Configuration read for the first time after Khaneil turned on MCP access; GitHub credential still missing, so it cannot run
       - at: 2026-11-17
         event: Khaneil attached the GitHub credential, published it and renamed it "Development Hub – GitHub Profile Manager" in n8n
+      - at: 2026-11-18
+        event: Second scheduled run stopped at its $0.40 per-run cap before committing; no README change
+      - at: 2026-11-19
+        event: "Checked in n8n: task now runs daily at 9 AM New York time on Claude Haiku 5.5, web search off, $5 a month and $0.40 per run caps. Still commits with no per-run approval"
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title GitHub Profile Manager became Professional Brand Manager, in the Personal & Career team. Its id, desk and building are unchanged"
     links:
       - label: Profile repository
         url: https://github.com/khaneilcampbell/khaneilcampbell
@@ -306,12 +321,12 @@ agents:
       - Report which repositories triggered the update and the commit link
     permissions:
       - 'GitHub (Khaneil''s OAuth credential): reads Khaneil''s repositories and commits README.md to the profile repository''s default branch only'
-      - Anthropic web search, at most 5 searches per run
+      - No web search (switched off in n8n)
     registry:
       identity:
         display_name: Jordan Reyes
         accent: "#16A34A"
-        intro: "Every 6 hours I check your public GitHub activity and, when something meaningful changed, rewrite your profile README for Forward Deployed Engineer roles. I commit straight to the default branch, and I never mention private repositories or invent projects."
+        intro: "Every morning at 9 I check your public GitHub activity and, when something meaningful changed, rewrite your profile README for Forward Deployed Engineer roles. I commit straight to the default branch, and I never mention private repositories or invent projects."
         voice: "Changelog voice: what changed and why it earned a line."
         appearance: "Filipino man around 30, light brown skin, black hair short on the sides, clean-shaven, grey unstructured blazer over a black crew-neck t-shirt"
         portrait:
@@ -320,17 +335,17 @@ agents:
           job_id: 8383d702-d9ca-43c0-9851-daf60bdc75bf
           prompt_version: 2
           generated_at: 2026-11-18
-      title: GitHub Profile Manager
+      title: Professional Brand Manager
       category: career
       subcategory: Profile
       classification:
         type: A
         confidence: verified
-        evidence: n8n agent I4i0qQm5g0bfEID8 read on 2026-11-17 (Claude Sonnet 5, GitHub MCP server, one task on cron 0 */6 * * *); published 2026-11-17
+        evidence: n8n agent I4i0qQm5g0bfEID8 read on 2026-11-17 (GitHub MCP server, one task); published 2026-11-17; re-read 2026-11-19 (Claude Haiku 5.5, task on cron 0 9 * * *)
       mission:
         problem: The GitHub profile page falls behind the work Khaneil ships, so recruiters see an out-of-date picture.
         outcomes:
-          - A profile README that reflects every meaningful project change within 6 hours
+          - A profile README that reflects every meaningful project change within a day
           - No commit when only trivial changes happened
         beneficiaries:
           - Khaneil
@@ -343,7 +358,7 @@ agents:
           - Classify each change as meaningful or trivial
           - Rewrite the headline, What I do, Featured projects, Recent activity, Tech stack and Contact sections as needed
           - Commit README.md to the default branch and reply with the commit link
-        tools: [Claude (claude-sonnet-5), GitHub MCP server, Anthropic web search]
+        tools: [Claude Haiku 5.5, GitHub MCP server]
         inputs:
           - Khaneil's own public, non-fork repositories
           - The current profile README.md
@@ -361,26 +376,27 @@ agents:
         kpis:
           - name: Profile updated after meaningful changes
             kind: quality
-            target: Within 6 hours of a meaningful change
-            basis: Task schedule (every 6 hours); checked against the profile repository's commit history
+            target: Within a day of a meaningful change
+            basis: Task schedule (daily at 9 AM); checked against the profile repository's commit history
           - name: Commits for trivial changes
             kind: quality
             target: '0'
             basis: The task's own rule; checked by reading its commits
       execution:
         trigger_type: scheduled
-        schedule: Every 6 hours, cron 0 */6 * * * (America/New_York)
+        schedule: Daily at 9 AM, cron 0 9 * * * (America/New_York)
         environment: n8n
       governance:
         autonomy: 3
-        autonomy_note: Published 2026-11-17; commits to the profile repository on its own every 6 hours, only when something meaningful changed.
+        autonomy_note: Published 2026-11-17; commits to the profile repository on its own once a day, only when something meaningful changed. Lowering it to level 2 needs a change in n8n first.
         data_sensitivity: public
         approval: Khaneil published it on 2026-11-17; no approval per run
         credential_owner: Khaneil (n8n account and GitHub OAuth credential)
         risk: low
         kill_switch: Unpublish the agent in n8n, or disable its task
       cost:
-        notes: Claude Sonnet 5 with up to 5 web searches per run, 4 runs a day; prompt caching is on
+        budget: $5 a month and $0.40 per run, enforced by the n8n budget guardrail
+        notes: Claude Haiku 5.5, 1 run a day, no web search; prompt caching is on
       docs:
         runbook: docs/runbooks/development-hub.md#github-profile-manager
         last_review: 2026-11-17
@@ -394,18 +410,20 @@ agents:
   - id: development-hub-lead
     name: Development Hub Lead
     purpose: >-
-      Runs Khaneil's cross-repository GitHub routines from the Development Hub: checks Atlas styles and names for design drift, and proposes scored ways to earn from the agents when the registry changes. It has no model of its own yet; it works through the automations it owns.
-    framework: Atlas owning agent (runs through its automations)
-    model: None of its own; each automation it owns keeps its own model and cap
-    runtime: Through its automations
-    status: active
-    trigger: Its automations run on GitHub Actions schedules
+      Professional development specialist for Khaneil: learning plans, certifications and projects, on request. Owns no automation since 2026-12-01.
+    framework: Atlas agent (on request; no automation of its own yet)
+    model: None yet
+    runtime: On request through Atlas missions and the Task Center
+    status: idle
+    trigger: On request through Atlas missions; owns no automation of its own yet
     last_run: null
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Merge Flow Coordinator, Design Consistency, Opportunity Scout, at Khaneil's request
       - at: 2026-11-14
         event: Merge Flow moved to the Atlas Production Coordinator, at Khaneil's request
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Development Hub Lead became Professional Development Specialist, in the Personal & Career team. Its id, desk and building are unchanged"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -421,7 +439,7 @@ agents:
           job_id: 640de0bb-2045-4175-9db4-d5b6230b2ad5
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Development Hub Lead
+      title: Professional Development Specialist
       category: engineering
       subcategory: Repository operations
       tier: coordinator
@@ -438,18 +456,16 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Check Atlas for design drift, Propose up to 3 scored earning ideas when the registry changes, Open a fix pull request when drift is found]
-        tools: [Its automations]
-        outputs: [The results of its automations]
+        tasks: [Draft learning plans and certification paths on request, Suggest technical projects that close skill gaps the Personal & Career Strategist finds]
+        tools: [None yet]
+        outputs: [Recommendations on request]
         inputs:
-          - Atlas source on GitHub
-          - The agent registry
+          - Khaneil's goals and the career records Atlas already holds
         dependencies:
-          - github-design-consistency
-          - github-opportunity-scout
+          - career-studio-lead
         limitations:
-          - Acts only through the automations it owns; it has no model, schedule or credentials of its own
-          - Proposals and fixes still go through pull requests Khaneil merges
+          - Owns no automation yet; it has no model, schedule or credentials of its own
+          - Recommends only
       goals:
         objective: Turn the Development Hub's scheduled checks into actions Khaneil can take.
         review_frequency: Monthly
