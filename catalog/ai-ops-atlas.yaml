@@ -113,6 +113,8 @@ agents:
     history:
       - at: 2026-11-29
         event: Insights & Reporting on the Atlas Command Center mission screen. The mission's report is written by the Atlas System Health Check workflow's capped Claude step, not by this agent's own runs
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Repository Intelligence Analyst became Repository Intelligence Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
     permissions:
       - 'GitHub REST API: GET only, allowlisted paths, the selected repository only'
       - Anthropic Messages API (key in the macOS Keychain)
@@ -130,7 +132,7 @@ agents:
           job_id: bfe4e2a7-7f0f-4c9b-9a8e-30704a9f9465
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Repository Intelligence Analyst
+      title: Repository Intelligence Specialist
       category: data
       subcategory: Repository intelligence
       classification:
@@ -142,12 +144,13 @@ agents:
         outcomes: [A health report with verified facts kept separate from AI recommendations]
         beneficiaries: [Khaneil]
       responsibilities:
-        tasks: [Collect repository facts from GitHub read-only, Ask Claude for a structured assessment with its fixed instructions cached, Reuse the last assessment when the repository data is unchanged, Validate citations and drop ungrounded claims]
-        tools: [GitHub REST API (read-only), Anthropic Messages API]
+        tasks: [Own Merge Flow, which sorts open pull requests into lanes every 4 hours and after CI, Collect repository facts from GitHub read-only, Ask Claude for a structured assessment with its fixed instructions cached, Reuse the last assessment when the repository data is unchanged, Validate citations and drop ungrounded claims]
+        tools: [GitHub REST API (read-only), Anthropic Messages API, Merge Flow]
         inputs: [One selected repository, GitHub token from Keychain, Anthropic API key from Keychain]
         outputs: [Saved report shown in the Intel view]
         limitations: [Reads one repository per run, Sends repository data to Anthropic when run]
         dependencies:
+          - github-merge-flow
           - GitHub REST API (read-only token in Keychain)
           - Anthropic API key in Keychain
       goals:
@@ -214,6 +217,8 @@ agents:
     history:
       - at: 2026-11-29
         event: Automation Engineer on the Atlas Command Center mission screen. Fixes from the Atlas System Health Check are proposals in the Output Library that wait for Khaneil's OK; nothing is applied automatically
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Senior Engineering Reviewer became Engineering Quality Reviewer, in the Engineering & Release team. Its id, desk and building are unchanged"
     permissions: [GitHub read-only (GET through the app's allowlist), Anthropic API key from Keychain]
     registry:
       identity:
@@ -228,7 +233,7 @@ agents:
           job_id: ddf918d0-1502-4812-bfb0-d149395e964e
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Senior Engineering Reviewer
+      title: Engineering Quality Reviewer
       category: engineering
       subcategory: Architecture and security review
       classification:
@@ -240,13 +245,15 @@ agents:
         outcomes: [A ranked list of improvements across the ecosystem, with verified facts kept separate from Claude's recommendations]
         beneficiaries: [Khaneil]
       responsibilities:
-        tasks: [Gather facts for every catalog repository, reusing saved Repository Intelligence reports, Check Dependabot config, CODEOWNERS, branch rules and workflow files, Reuse the last review without calling Claude when only daily activity such as commit counts and push dates changed, Ask Claude for one structured review with its instructions and catalog cached, Validate citations and drop invented repositories or agents]
+        tasks: [Own Design Consistency and Atlas QA, Gather facts for every catalog repository, reusing saved Repository Intelligence reports, Check Dependabot config, CODEOWNERS, branch rules and workflow files, Reuse the last review without calling Claude when only daily activity such as commit counts and push dates changed, Ask Claude for one structured review with its instructions and catalog cached, Validate citations and drop invented repositories or agents]
         tools: [GitHub REST API (read-only), Anthropic Messages API]
         inputs: [The Atlas catalog, Saved repository reports, GitHub token from Keychain, Anthropic API key from Keychain]
         outputs: [Saved review shown in Intel → Engineering review]
         limitations: [Recommends only and changes nothing, Reads at most 30 repositories and 6 workflow files each, Sends catalog and repository facts to Anthropic when run]
         dependencies:
           - repo-intelligence
+          - github-design-consistency
+          - atlas-qa
           - GitHub REST API (read-only token in Keychain)
           - Anthropic API key in Keychain
       goals:
@@ -520,7 +527,7 @@ agents:
       Autonomous Software Engineer in the Engineering Division, reporting to Atlas Executive. When CI fails on main in an allowlisted repository (today only this one) with a lint, type or unit test failure, it repairs it: Claude Code edits a fresh checkout of the failing commit in a throwaway GitHub Actions job with no shell, a separate job with no secrets runs the checks, and the change goes to Atlas QA before any pull request. Bounded: one job per repository, 3 automatic repairs a day, 10 files and 400 lines per change, $1 of model spend per attempt, at most 2 repairs after QA rejects it. Never merges, deploys, changes credentials or edits release, signing, updater or policy files.
     model: Claude Code with sonnet for routine fixes and opus for test failures and repairs (aliases, set by ATLAS_ENGINEERING_MODELS)
     framework: Atlas Executive engine + GitHub Actions runner (Claude Code headless) + n8n dispatch
-    owned_by: agent-operations-lead            # same owner as Atlas Executive, its supervisor
+    owned_by: atlas-release-manager            # Agent Organization 2.0, 2026-12-01: engineering fixes belong to Engineering; the Chief of Staff delegates, not owns
     feeds: [atlas-qa]   # verified 2026-11-24: QA checks every change Engineering makes before a pull request exists
     runtime: GitHub Actions (.github/workflows/atlas-engineer.yml), started by n8n for Atlas
     status: paused
@@ -542,6 +549,8 @@ agents:
     history:
       - at: 2026-11-23
         event: Built (Phase 2). Needs migrations 0002 and 0004, the two n8n drafts published, the runner's repository secret and variables, and ATLAS_ENGINEERING_ENABLED before its first real run
+      - at: 2026-12-01
+        event: "Owner moved from agent-operations-lead to atlas-release-manager (Agent Organization 2.0, at Khaneil's request): engineering fixes belong to Engineering; the Chief of Staff delegates, not owns"
     registry:
       title: Autonomous Software Engineer
       version: 1.0.0
@@ -606,7 +615,7 @@ agents:
       Independent Quality Verification in the Engineering Division, reporting to Atlas Executive. Checks every change Atlas Engineering makes before a pull request exists, from GitHub's own records rather than Engineering's report: the runner run is genuine, each approved check passed in the clean job, the branch holds exactly the reported commit on the failing base, the change is small, no protected file, deleted test or silenced check. Passes, fails with feedback for a repair (at most 2), blocks when the evidence can't be read, or sends dependency and security-relevant changes to Khaneil. It uses no model.
     model: None; deterministic checks in src/engineering/qa.ts
     framework: Atlas Executive engine (runs inside the Atlas site)
-    owned_by: agent-operations-lead            # same owner as Atlas Executive, its supervisor
+    owned_by: atlas-engineering-review            # Agent Organization 2.0, 2026-12-01: quality gate on engineering changes
     runtime: Atlas web site functions, reading GitHub with the site's read-only token
     status: paused
     trigger: 'After each Atlas Engineering change, once the division is switched on; migration 0004 is not applied'
@@ -621,6 +630,8 @@ agents:
     history:
       - at: 2026-11-23
         event: Built (Phase 2). Runs with Atlas Engineering once the division is switched on
+      - at: 2026-12-01
+        event: "Owner moved from agent-operations-lead to atlas-engineering-review (Agent Organization 2.0, at Khaneil's request): quality gate on engineering changes"
     registry:
       title: Independent Quality Verification
       version: 1.0.0
@@ -691,6 +702,8 @@ agents:
     history:
       - at: 2026-11-14
         event: Took over Merge Flow and works with the Release Coordinator, at Khaneil's request. System Improvements, Reliability Reviewer, Performance Reviewer, AI UI Improvement Designer and GitHub Steward were deleted the same day
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Atlas Production Coordinator became Production Operations Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
     registry:
       identity:
         display_name: Tomás Herrera
@@ -704,7 +717,7 @@ agents:
           job_id: 1286b3d1-e5d9-4f57-8228-e228513334fa
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Atlas Production Coordinator
+      title: Production Operations Specialist
       version: 1.0.0
       tier: specialized
       category: engineering
@@ -722,17 +735,17 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Sort open pull requests into lanes through Merge Flow, Answer release questions with the Release Coordinator, Recommend the next safe step to an installed update on request]
-        tools: [Merge Flow, Release Coordinator, Claude Code on request]
-        dependencies: [github-merge-flow, atlas-release-coordinator]
-        outputs: [Merge Flow lane summaries, Manual production review reports]
+        tasks: [Verify a deployment and the installed update on request, Answer release questions with the Release Specialist, Read Merge Flow lanes from Repository Intelligence instead of polling GitHub]
+        tools: [Release Coordinator, Claude Code on request]
+        dependencies: [atlas-release-coordinator]
+        outputs: [Manual production review reports]
         inputs:
-          - Open pull requests and their checks (through Merge Flow)
+          - Merge Flow lane summaries (owned by Repository Intelligence)
           - Evidence Khaneil supplies
         limitations:
           - Runs only when Khaneil asks; no schedule
           - Cannot merge or release on its own; Khaneil approves each step
-          - Acts only through the automations it owns; it has no model, schedule or credentials of its own
+          - Owns no automation since 2026-12-01; it has no model, schedule or credentials of its own
       goals:
         objective: Shorten the time from merge to installed update without skipping a gate.
         review_frequency: Monthly
@@ -775,6 +788,8 @@ agents:
         event: Now works with the Atlas Production Coordinator, at Khaneil's request
       - at: 2026-11-17
         event: Renamed in n8n to "Atlas Command Center – Release Coordinator" at Khaneil's request (same agent id)
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Release Coordinator became Release Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
     permissions:
       - 'None: the n8n agent has no tools; it answers in chat only'
     registry:
@@ -790,7 +805,7 @@ agents:
           job_id: 9c93621d-28cb-439b-a326-2e19fe86f0c3
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Release Coordinator
+      title: Release Specialist
       category: engineering
       subcategory: Release
       tier: specialized
@@ -1244,7 +1259,7 @@ agents:
     purpose: >-
       Read-only operations assistant for the Investment Operations Center. In the Mac app it reads one snapshot file that Claude Code writes on Khaneil's "sync my investments" (Robinhood connector with every trading tool denied), checks it against a fixed allowlist (account label, kind, last four characters, cash, symbol, asset class, value, time), refuses anything that looks like a full account number, credential or order, and shows each account with plain-words data checks. Disconnect deletes the file. The website shows only invented preview data. Operational summaries, not investment advice; it never places, changes or cancels orders and never moves money.
     framework: Atlas web app (fixed rules, no model)
-    owned_by: atlas-health-monitor            # reports data health, like the other automations it owns
+    owned_by: trade-desk            # Agent Organization 2.0, 2026-12-01: trading data is financial intelligence
     model: None
     runtime: In the Atlas Mac app, when the building is opened or Refresh is pressed
     status: paused
@@ -1260,6 +1275,8 @@ agents:
         event: Per-account read-only view in the Mac app from a local snapshot synced by Claude Code with Robinhood trading tools denied; account numbers kept to the last four; Disconnect deletes the file
       - at: 2026-11-24
         event: Renamed Portfolio Sync as one of the six trading team seats in Robin Exchange
+      - at: 2026-12-01
+        event: "Owner moved from atlas-health-monitor to trade-desk (Agent Organization 2.0, at Khaneil's request): trading data is financial intelligence"
     registry:
       title: Portfolio Sync
       tier: specialized
@@ -1331,6 +1348,8 @@ agents:
     history:
       - at: 2026-11-24
         event: Added as the trading team's only trading seat, with Khaneil's limit of $80 of agent trades a week; off until Khaneil switches trading on
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Trade Desk became Financial Intelligence Analyst, in the Financial Intelligence team. Its id, desk and building are unchanged"
     registry:
       identity:
         display_name: Marcus Reid
@@ -1344,7 +1363,7 @@ agents:
           job_id: b6d81f1b-778c-44c1-bdfe-11134e22e56e
           prompt_version: 2
           generated_at: 2026-11-24
-      title: Trade Desk
+      title: Financial Intelligence Analyst
       tier: specialized
       category: business
       subcategory: Investment operations
@@ -1367,8 +1386,10 @@ agents:
           - Khaneil's instructions in Claude Code
           - The latest account snapshot
         dependencies:
+          - investment-operations
           - trading-risk-limits
           - trade-journal
+          - trading-reporting
         limitations:
           - Never trades outside the Agentic account
           - Never exceeds $80 of agent trades in 7 days, stocks and ETFs only
@@ -1401,7 +1422,7 @@ agents:
     purpose: >-
       Checks each proposed agent trade against Khaneil's limits. Can block an order, never place one.
     framework: Atlas web app (fixed rules, no model)
-    owned_by: atlas-health-monitor
+    owned_by: trade-desk            # Agent Organization 2.0, 2026-12-01: trading data is financial intelligence
     model: None
     runtime: In the Atlas Mac app and in the Trade Desk's check before each order
     status: paused
@@ -1413,6 +1434,8 @@ agents:
     history:
       - at: 2026-11-24
         event: Added with Khaneil's limit of $80 of agent trades a week, stocks and ETFs only, Agentic account only
+      - at: 2026-12-01
+        event: "Owner moved from atlas-health-monitor to trade-desk (Agent Organization 2.0, at Khaneil's request): trading data is financial intelligence"
     registry:
       title: Risk and Limits
       tier: specialized
@@ -1468,7 +1491,7 @@ agents:
     purpose: >-
       Records every agent order and its check and result, shown in the Trading desk. Mac only.
     framework: Atlas web app (fixed rules, no model)
-    owned_by: atlas-health-monitor
+    owned_by: trade-desk            # Agent Organization 2.0, 2026-12-01: trading data is financial intelligence
     model: None
     runtime: In the Atlas Mac app, when the building is opened or Refresh is pressed
     status: paused
@@ -1480,6 +1503,8 @@ agents:
     history:
       - at: 2026-11-24
         event: Added; reads investments/journal.json in the Mac app through an allowlist, website shows invented entries only
+      - at: 2026-12-01
+        event: "Owner moved from atlas-health-monitor to trade-desk (Agent Organization 2.0, at Khaneil's request): trading data is financial intelligence"
     registry:
       title: Trade Journal
       tier: specialized
@@ -1533,7 +1558,7 @@ agents:
     purpose: >-
       Totals the last 7 days of agent trades from the journal.
     framework: Atlas web app (fixed rules, no model)
-    owned_by: atlas-health-monitor
+    owned_by: trade-desk            # Agent Organization 2.0, 2026-12-01: trading data is financial intelligence
     model: None
     runtime: In the Atlas Mac app, when the Trading desk opens
     status: paused
@@ -1545,6 +1570,8 @@ agents:
     history:
       - at: 2026-11-24
         event: Added with the weekly totals in the Trading desk; PDF and sheet not built
+      - at: 2026-12-01
+        event: "Owner moved from atlas-health-monitor to trade-desk (Agent Organization 2.0, at Khaneil's request): trading data is financial intelligence"
     registry:
       title: Trading Reporting
       tier: specialized
@@ -1596,18 +1623,20 @@ agents:
   - id: market-research
     name: Market Research
     purpose: >-
-      Planned daily facts brief for the Trade Desk: quotes, earnings dates, news. No picks.
+      Market and growth analyst for Benjaire: competitor intelligence, market sizing, audience and pricing research, on demand. Owns Opportunity Scout since 2026-12-01. Its own research runtime is not built yet; the earlier planned Trade Desk facts brief stays with the Investment Operations seat of the same name.
     framework: Planned
     model: Planned to use Claude in Claude Code on the Mac
     runtime: Not built
     status: paused
-    trigger: 'Planned: not built yet'
+    trigger: 'Planned: on-demand research, not built yet; owns Opportunity Scout'
     last_run: null
     permissions:
       - None yet; planned to use Robinhood read tools only
     history:
       - at: 2026-11-24
         event: Planned as part of the trading team; not built
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Market Research became Market & Growth Analyst, in the Product & Growth team. Its id, desk and building are unchanged"
     registry:
       identity:
         display_name: Nadia Ferreira
@@ -1621,7 +1650,7 @@ agents:
           job_id: d6961f33-a0a1-41d1-aa98-ad4c5b5046fc
           prompt_version: 2
           generated_at: 2026-11-24
-      title: Market Research
+      title: Market & Growth Analyst
       tier: specialized
       category: business
       subcategory: Investment operations
@@ -1636,13 +1665,13 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Collect watchlist quotes, List earnings dates, Summarize news]
+        tasks: [Own Opportunity Scout (scored earning ideas when the catalog changes), Research competitors, market size, audiences and pricing on request (not built yet)]
         tools: [Atlas finance data]
         outputs: [Daily brief]
         inputs:
           - Robinhood quotes, earnings and news through read tools in Claude on the Mac
         dependencies:
-          - The Robinhood connector in Claude on the Mac (read tools only)
+          - github-opportunity-scout
         limitations:
           - Facts only; never recommends buying, selling or holding
           - Can never place orders
@@ -1680,6 +1709,8 @@ agents:
         event: Added as the owning agent of Build and Release Engineer, CI Recovery Specialist, Pull Request Integration Coordinator, Marketplace Steward, at Khaneil's request
       - at: 2026-11-18
         event: Marketplace Steward deleted at Khaneil's request; it now owns three automations
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Atlas Release Manager became Engineering Director, in the Engineering & Release team. Its id, desk and building are unchanged"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -1695,7 +1726,7 @@ agents:
           job_id: 24b50ca5-6aef-4f96-9caf-38bf77bbc4e3
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Atlas Release Manager
+      title: Engineering Director
       category: engineering
       subcategory: Release
       tier: coordinator
@@ -1712,7 +1743,7 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Test every pull request and push, Re-run failed jobs when Khaneil asks, Merge a ready pull request when Khaneil asks]
+        tasks: [Test every pull request and push, Build and test the Benjaire site on every change, Re-run failed jobs when Khaneil asks, Merge a ready pull request when Khaneil asks, Own Atlas Engineer for CI repairs once it is switched on]
         tools: [Its automations]
         outputs: [The results of its automations]
         inputs:
@@ -1722,6 +1753,7 @@ agents:
           - atlas-ci
           - atlas-rerun-failed
           - atlas-merge-pr
+          - benjaire-site-ci
         limitations:
           - Acts only through the automations it owns; it has no model, schedule or credentials of its own
           - Every merge and signed release still needs Khaneil
@@ -1776,6 +1808,8 @@ agents:
         event: Also owns the trading team's Risk and Limits, Trade Journal and Trading Reporting automations (all paused while trading is off); Investment Operations renamed Portfolio Sync
       - at: 2026-11-29
         event: System Analyst on the Atlas Command Center mission. Owns the Atlas System Health Check n8n workflow (unpublished draft), which gathers and analyzes Atlas's health once a day
+      - at: 2026-12-01
+        event: "Agent Organization 2.0, at Khaneil's request: title Atlas Health Monitor became Reliability & Security Director, in the Reliability & Security team. Its id, desk and building are unchanged"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -1791,7 +1825,7 @@ agents:
           job_id: b288c85b-4f63-41cf-80d5-0da09c0b1c6e
           prompt_version: 2
           generated_at: 2026-11-18
-      title: Atlas Health Monitor
+      title: Reliability & Security Director
       category: infrastructure
       subcategory: Monitoring
       tier: coordinator
@@ -1808,7 +1842,7 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Count catalog data every 3 hours, Keep the map inventory list current, Group verified operational events into incidents, Run and verify approved read-only recovery playbooks]
+        tasks: [Email ops when a Flow or Shop workflow fails, Flag scheduled workflows that did not run on time, Count catalog data every 3 hours, Keep the map inventory list current, Group verified operational events into incidents, Run and verify approved read-only recovery playbooks]
         tools: [Its automations]
         outputs: [The results of its automations, Incidents and recovery logs in Mission Control]
         inputs:
@@ -1816,10 +1850,8 @@ agents:
         dependencies:
           - dataset-census
           - atlas-data-inventory
-          - investment-operations
-          - trading-risk-limits
-          - trade-journal
-          - trading-reporting
+          - benjaire-flow-errors
+          - benjaire-flow-missed-runs
         limitations:
           - Acts only through the automations it owns; it has no model, schedule or credentials of its own
           - Reports health; it does not repair anything

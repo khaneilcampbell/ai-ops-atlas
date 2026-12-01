@@ -87,7 +87,7 @@ describe("agent identities in the catalog", () => {
 describe("identityFor", () => {
   it("returns the agent's own identity with its role and portrait", () => {
     const i = identityFor("atlas-release-manager", catalog.agents, undefined, "/");
-    expect(i).toMatchObject({ name: "Daniel Okafor", role: "Atlas Release Manager", kind: "own", portrait: "/agents/atlas-release-manager.webp", initials: "DO", via: null });
+    expect(i).toMatchObject({ name: "Daniel Okafor", role: "Engineering Director", kind: "own", portrait: "/agents/atlas-release-manager.webp", initials: "DO", via: null });
   });
 
   it("shows an automation under its owning agent, via the automation", () => {
