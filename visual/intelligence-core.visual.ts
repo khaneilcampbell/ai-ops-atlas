@@ -132,3 +132,28 @@ for (const [w, h] of [[1512, 900], [390, 844]] as const)
     await settle(page, 1);
     await page.screenshot({ path: `${out}/${w}-16-city-telemetry.png` });
   });
+
+// Phase 5, smart building: the Command Center's room labels carry the Core's line, and the Strategy
+// Center's presentation wall has a Meeting tab. Nothing here is a fixture: with no meeting read, the
+// wall says so.
+for (const [w, h] of [[1512, 900], [390, 844]] as const)
+  test(`Phase 5 smart building at ${w}`, async ({ page }) => {
+    test.setTimeout(900_000);
+    mkdirSync(out, { recursive: true });
+    await page.setViewportSize({ width: w, height: h });
+    await openAtlas(page, { light: "day", storage: { labs: { strategyCenter: true, cityIncidentLights: true }, graphicsPreset: "balanced" } });
+    await waitForScene(page);
+    await page.screenshot({ path: `${out}/${w}-17-map-incident-lights.png` });
+    const nav = await intoGround(page);
+    await nav.getByRole("button", { name: "Floor 2", exact: true }).click();
+    await settle(page, 4);
+    await waitForScene(page);
+    await page.screenshot({ path: `${out}/${w}-18-floor2-room-lines.png` });
+    if (process.env.BEFORE) return;
+    await page.getByRole("button", { name: /Enter Atlas Strategy Center/ }).click();
+    await settle(page, 6);
+    await waitForScene(page);
+    await page.getByRole("navigation", { name: "Presentation wall" }).getByRole("button", { name: "Meeting", exact: true }).click();
+    await settle(page, 3);
+    await page.screenshot({ path: `${out}/${w}-19-strategy-wall-meeting.png` });
+  });
