@@ -1,5 +1,6 @@
 import { isHostedWeb, isTauri } from "../lib/env";
 import { parseImport, type UsageRecord } from "./model";
+import { fetchSite } from "../lib/http";
 
 // Model usage the GitHub-run agents reported to the site (server/agentUsage.ts): the signed-in
 // page reads /api/usage/agents, the Mac app reads it through its sync key. Read on open and on
@@ -26,7 +27,7 @@ export function agentRecords(page: Page): UsageRecord[] {
 export async function fetchAgentUsage(): Promise<AgentUsage | null> {
   let page: Page | null = null;
   if (isHostedWeb()) {
-    const r = await fetch("/api/usage/agents", { credentials: "same-origin", cache: "no-store" });
+    const r = await fetchSite("/api/usage/agents", { cache: "no-store" });
     if (!r.ok) throw new Error(`The site couldn't read agent usage (${r.status}).`);
     page = (await r.json()) as Page;
   } else if (isTauri()) {

@@ -65,11 +65,12 @@ export function coreLog(): OpsEventLog {
 }
 
 /** Keeps the Core running while the calling component is mounted. */
-export function useCoreDemand() {
+export function useCoreDemand(on = true) {
   useEffect(() => {
+    if (!on) return;
     demand.set(demand.get() + 1);
     return () => demand.set(demand.get() - 1);
-  }, []);
+  }, [on]);
 }
 
 export function useCoreWanted(): boolean {

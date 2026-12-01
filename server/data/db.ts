@@ -44,6 +44,19 @@ export class DbUnavailable extends Error {}
 
 type Sql = ReturnType<typeof postgres>;
 
+/**
+ * Every caller sends JSON already as text (JSON.stringify) for a `$n::jsonb` parameter. postgres.js
+ * would stringify that text a second time, storing a JSON string ("[...]") instead of the array or
+ * object, which broke check constraints such as missions.constraints being an array. Text passes
+ * through as it is; any other value is stringified once.
+ */
+export const JSON_TYPE = {
+  to: 114,
+  from: [114, 3802],
+  serialize: (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x)),
+  parse: (x: string) => JSON.parse(x) as unknown,
+};
+
 function wrap(sql: Sql | postgres.TransactionSql): Db {
   return {
     query: async <T,>(text: string, params: unknown[] = []) => (await sql.unsafe(text, params as postgres.ParameterOrJSON<never>[])) as unknown as T[],
@@ -65,7 +78,7 @@ function wrap(sql: Sql | postgres.TransactionSql): Db {
 export async function withDb<T>(env: DbEnv, fn: (db: Db) => Promise<T>): Promise<T> {
   const url = connectionStringOf(env);
   if (!url) throw new DbUnavailable("No database is configured.");
-  const sql = postgres(url, { max: 2, fetch_types: false, connect_timeout: 5, idle_timeout: 5, prepare: true, onnotice: () => {} });
+  const sql = postgres(url, { max: 2, fetch_types: false, connect_timeout: 5, idle_timeout: 5, prepare: true, onnotice: () => {}, types: { json: JSON_TYPE } });
   try {
     return await withTimeout(fn(wrap(sql)));
   } finally {

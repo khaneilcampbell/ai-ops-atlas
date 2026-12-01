@@ -1,5 +1,5 @@
 import type { Agent, Project } from "../../catalog/types";
-import type { AuditRecord, ActionsStatus } from "../../actions/types";
+import { ACTION_AGENTS, type AuditRecord, type ActionsStatus } from "../../actions/types";
 import { describeRecord, latestPerAttempt, STAGE_LABEL } from "../../actions/rerun";
 import type { ExecutionRecord, Telemetry } from "../../registry/types";
 import { AUTOMATIONS_SOURCE, mainline, N8N_SOURCE } from "../../registry/telemetry";
@@ -110,7 +110,7 @@ export function planOffice(project: Pick<Project, "id" | "repository">, agents: 
  * Agents whose live record is the desktop app's action audit log rather than a workflow or
  * run log. Keyed by agent id, valued by the audit `action` name.
  */
-export const ACTION_AGENTS: Record<string, string> = { "atlas-rerun-failed": "rerun_failed_jobs", "atlas-merge-pr": "merge_pull_request" };
+export { ACTION_AGENTS };
 
 /** Whether an action's switch is on in Settings. */
 function actionEnabled(action: string, status: ActionsStatus): boolean {

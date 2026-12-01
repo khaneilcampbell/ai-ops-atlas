@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CC_STYLE } from "./designSystem";
-import { rng } from "./materials";
+import { rng } from "./rng";
 
 /**
  * The Atlas Command Center material library (Khaneil, 2026-11-30, "Architectural Realism Overhaul"): one set of

@@ -40,6 +40,9 @@
   .refresh .sync-evidence { display: none; }
   .refresh .icon-btn { width: 40px; height: 40px; }
   .live-pill { padding: 5px 9px; font-size: 11px; }
+  /* Ask Atlas stays reachable but gives the search its room: "Ask", a little narrower. */
+  .mc-open { flex-shrink: 0; padding: 6px 10px; }
+  .mc-open-long { display: none; }
 
   /* Sidebar → bottom tab bar. */
   .sidebar {

@@ -1,6 +1,7 @@
 import type { IdentityStatus } from "../registry/agentStatus";
 import type { TaskStatus } from "../tasks/types";
 import { TASK_STATUSES } from "../tasks/types";
+import type { MeetingWall } from "../intelligenceCore/smartBuilding";
 
 /**
  * The Strategy Center's business intelligence wall: what it shows, worked out from Atlas's own live data (the
@@ -8,12 +9,13 @@ import { TASK_STATUSES } from "../tasks/types";
  * drawn onto a canvas that lights the wall in 3D. Nothing here is invented: a number the app doesn't have shows
  * as "Not connected" rather than a placeholder figure. Read-only; actions open the existing tabs.
  */
-export type WallTab = "overview" | "tasks" | "agents" | "mission";
+export type WallTab = "overview" | "tasks" | "agents" | "mission" | "meeting";
 export const WALL_TABS: { tab: WallTab; label: string }[] = [
   { tab: "overview", label: "Overview" },
   { tab: "tasks", label: "Task Center" },
   { tab: "agents", label: "Agents" },
   { tab: "mission", label: "Mission" },
+  { tab: "meeting", label: "Meeting" },
 ];
 
 export interface WallInput {
@@ -22,6 +24,8 @@ export interface WallInput {
   statuses: readonly IdentityStatus[];
   seated: number;
   asOf: string;
+  /** Phase 5: the Strategy Center's current meeting (smartBuilding.ts meetingWall), null when none. */
+  meeting?: MeetingWall | null;
 }
 
 export interface WallData {
@@ -30,6 +34,7 @@ export interface WallData {
   agentRing: { label: string; value: number; color: string }[];
   recent: { title: string; status: string; who: string }[];
   mission: WallInput["mission"];
+  meeting: MeetingWall | null;
   seated: number;
   asOf: string;
 }
@@ -58,6 +63,7 @@ export function wallModel(input: WallInput): WallData {
     agentRing: AGENT_GROUPS.map((g) => ({ label: g.label, color: g.color, value: input.statuses.filter((s) => g.of.includes(s)).length })),
     recent: [...input.tasks].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5).map((t) => ({ title: t.title, status: TASK_LABEL[t.status], who: t.agentName ?? "Unassigned" })),
     mission: input.mission,
+    meeting: input.meeting ?? null,
     seated: input.seated,
     asOf: input.asOf,
   };
@@ -107,6 +113,11 @@ export function drawWall(ctx: CanvasRenderingContext2D, w: number, h: number, d:
     const m = d.mission;
     list(ctx, 48 * u, y2, leftW, ch, m ? [m.name, `Status: ${m.statusLabel}`, m.lastRun ? `Last run ${m.lastRun}` : "No run yet"] : ["n8n is not connected on this device"], "Command Center mission", u, font);
     list(ctx, rightX, y2, rightW, ch, d.recent.length ? d.recent.map((r) => `${r.title} · ${r.status}`) : ["No tasks yet"], "Latest tasks", u, font);
+  }
+  if (tab === "meeting") {
+    const m = d.meeting;
+    list(ctx, 48 * u, y2, leftW, ch, m ? [m.title, m.status, ...m.agenda] : ["No meeting yet. Start one from the Intelligence Core's Meetings section."], "Meeting agenda", u, font);
+    list(ctx, rightX, y2, rightW, ch, m ? [...m.findings, `Spent ${m.budget}`] : ["Findings appear here as agents hand them in"], "Findings", u, font);
   }
 }
 
