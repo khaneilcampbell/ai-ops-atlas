@@ -1,5 +1,5 @@
 import type {Agent} from '../../catalog/types';
-import {AgentDetail} from '../../components/DetailPanel';
+import {AgentDetail} from '../../components/AgentDetail';
 import {AGENCY_BUILDING,agencyRoom} from './agencyWorkplaces';
 import {AgentReportSummary} from '../../components/AgentReports';
 import {isReportAgent,type ReportAgent} from '../../reports/model';
