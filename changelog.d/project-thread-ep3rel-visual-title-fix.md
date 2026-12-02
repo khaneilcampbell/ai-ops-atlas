@@ -1,1 +1,1 @@
-- 2026-12-02 · Fixed a screenshot check that still looked for two agents by their old titles after the team rename (#PR)
+- 2026-12-02 · Fixed a screenshot check that still looked for two agents by their old titles after the team rename (#612)
