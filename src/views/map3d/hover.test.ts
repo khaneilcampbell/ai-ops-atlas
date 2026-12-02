@@ -8,7 +8,7 @@ import { AIENG, ANNEX, HALL, aiEngFootprint, presentAiEngineering } from "./aiEn
 import { BUSINESS_STATION, BUSINESS_STATION_KEY, businessStationBox } from "./businessStationPlan";
 
 /** Khaneil, Nov 28: "fix selection when mouse hover over building make it consistent for all building". */
-const map = readFileSync("src/views/map3d/Map3D.tsx", "utf8");
+const map = ['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync('src/views/map3d/'+f,'utf8')).join('\n');
 describe("one hover for every building", () => {
   it("uses the same handler, tooltip and pointer cursor for headquarters, landmarks, tool buildings and the Centers", () => {
     expect(map).toMatch(/const kioskPick: PickHandlerSet = pick;/);
