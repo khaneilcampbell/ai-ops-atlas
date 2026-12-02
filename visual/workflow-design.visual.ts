@@ -38,8 +38,8 @@ for (const width of [1512, 390])
 
     // Assign an agent to the two steps the template leaves without one.
     for (const [step, who] of [
-      ["Product development", /Development Hub Lead/],
-      ["Quality checks", /Engineering Review/],
+      ["Product development", /Professional Development Specialist|Development Hub Lead/], // titles since Agent Organization 2.0 (#594)
+      ["Quality checks", /Engineering Quality Reviewer|Engineering Review/],
     ] as const) {
       await page.locator(".wf-design-steps li", { hasText: step }).first().locator("button").first().click();
       const agent = page.locator(".wf-step-edit select").first();
