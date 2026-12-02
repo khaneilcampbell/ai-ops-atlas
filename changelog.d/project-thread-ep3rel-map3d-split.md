@@ -1,1 +1,1 @@
-- 2026-12-02 · Split the 3D map's code into smaller files (city scene, click areas, outlines); nothing changes on screen (#PR)
+- 2026-12-02 · Split the 3D map's code into smaller files (city scene, click areas, outlines); nothing changes on screen (#610)
