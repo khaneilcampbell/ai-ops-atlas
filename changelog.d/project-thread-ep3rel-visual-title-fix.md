@@ -1,1 +1,1 @@
-- 2026-12-02 · Fixed a screenshot check that still looked for two agents by their old titles after the team rename (#612)
+- 2026-12-02 · Fixed three screenshot checks that still expected the old agent titles and automation owners from before the team rename (#612)
