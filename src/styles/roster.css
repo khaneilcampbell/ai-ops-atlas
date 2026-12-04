@@ -4,7 +4,7 @@
 .roster .autonomy { font-size: 0; }
 .roster-filters { flex-wrap: wrap; }
 .roster-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.roster-chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--sage-200); background: var(--sage-50); font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.roster-chip { padding: 5px 12px; border-radius: var(--radius-pill); border: 1px solid var(--sage-200); background: var(--sage-50); font-size: 12px; color: var(--ink-2); cursor: pointer; }
 .roster-chip.on { background: var(--forest-800); border-color: var(--forest-800); color: var(--on-dark); }
 .roster-pane { overflow-x: auto; }
 table.roster { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -21,11 +21,11 @@ table.roster { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .roster-who { all: unset; display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .roster-who b { display: block; font-weight: 600; font-size: 13px; }
 .roster-who .muted { display: block; }
-.roster-who .roster-skills { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--sage-200); font-size: 11px; color: var(--ink-3); }
+.roster-who .roster-skills { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: var(--radius-pill); border: 1px solid var(--sage-200); font-size: 11px; color: var(--ink-3); }
 .roster-who:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
 .roster-health { display: inline-flex; align-items: center; gap: 6px; }
 .roster-autos { display: inline-flex; align-items: center; gap: 6px; }
-.roster-seg { display: flex; gap: 2px; width: 64px; height: 6px; border-radius: 999px; overflow: hidden; background: var(--sage-100); }
+.roster-seg { display: flex; gap: 2px; width: 64px; height: 6px; border-radius: var(--radius-pill); overflow: hidden; background: var(--sage-100); }
 .roster-seg i { display: block; height: 100%; }
 .roster-seg .live { background: var(--good); }
 .roster-seg .paused { background: var(--warn); }
