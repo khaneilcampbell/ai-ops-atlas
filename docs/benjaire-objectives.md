@@ -57,7 +57,7 @@ observations. Only Khaneil activates one.
 BJR-002 covers Benjaire Flow, the product sold on benjaire.com: an n8n workflow kit that sorts
 website inquiries with AI, sends one-tap alerts and reminds before leads go cold, with paid tiers
 (the site's product data, as read by Product Discovery). Benjaire's own inquiry intake in n8n shares
-the name; it is the kit running for Benjaire, not a second product (Khaneil confirmed "for now",
+the name; it is the kit running for Benjaire, not a second product (recommended to Khaneil "for now",
 2026-12-04).
 
 ## Rules the code enforces
