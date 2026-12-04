@@ -65,24 +65,29 @@ box("ENV_left_wall", (-W / 2, 0, H / 2), (0.12, D, H), "wall")
 for i in range(40):
     x = -3.3 + i * (6.6 / 39)
     box(f"ENV_flute_{i}", (x, WALL_Y - 0.02, 1.4), (0.12, 0.05, 2.5), "walnut")
-# glass partition with slim black mullions on the right; the entrance door is in its front bay
-for i, y in enumerate([-0.6, 0.9, 2.4]):
+# glass partition with slim black mullions along the right side, closed from the back wall to the front corner
+for i, y in enumerate([-2.1, -0.6, 0.9, 2.4]):
     box(f"ENV_glass_{i}", (W / 2, y, 1.25), (0.02, 1.46, 2.4), "glass")
-for i, y in enumerate([-1.35, 0.15, 1.65, 2.94]):
+for i, y in enumerate([-2.97, -1.35, 0.15, 1.65, 2.94]):
     box(f"ENV_mullion_{i}", (W / 2, y, 1.25), (0.05, 0.05, 2.5), "metal")
-box("ENV_glass_head", (W / 2, 0.8, 2.47), (0.06, 4.4, 0.06), "metal")
+box("ENV_glass_head", (W / 2, 0, 2.47), (0.06, D, 0.06), "metal")
 box("ENV_rug_desk", (0, 0.7, 0.025), (4.2, 2.8, 0.01), "rug")
-# entrance (Khaneil, Dec 4: "add glass door for entrance"): a framed glass door with a fixed sidelight and
-# transom in the front opening of the glass wall, bar handles on both faces
-DOOR_Y, DOOR_W, DOOR_H = -1.83, 0.88, 2.2
-box("ENV_door_leaf", (W / 2, DOOR_Y, 0.02 + DOOR_H / 2), (0.02, DOOR_W, DOOR_H - 0.04), "glass")
-for z in (0.04, DOOR_H): box(f"ENV_door_rail_{z}", (W / 2, DOOR_Y, z), (0.05, DOOR_W, 0.06), "metal")
-for sx in (-1, 1): box(f"ENV_door_handle_{sx}", (W / 2 + sx * 0.05, DOOR_Y - DOOR_W / 2 + 0.1, 1.05), (0.025, 0.025, 0.8), "metal")
-box("ENV_door_mullion", (W / 2, DOOR_Y - DOOR_W / 2 - 0.02, 1.25), (0.05, 0.05, 2.5), "metal")
-box("ENV_corner_mullion", (W / 2, -D / 2 + 0.03, 1.25), (0.05, 0.05, 2.5), "metal")
-box("ENV_sidelight", (W / 2, -2.625, 1.25), (0.02, 0.6, 2.4), "glass")
-box("ENV_transom", (W / 2, DOOR_Y, 2.34), (0.02, DOOR_W, 0.2), "glass")
-box("ENV_glass_head_front", (W / 2, -2.2, 2.47), (0.06, 1.62, 0.06), "metal")
+# entrance on the lobby side, facing the lift (Khaneil, Dec 4: "add glass door for entrance", then "move door
+# to lobby side where elvator is"): a glass front wall along the front edge with a pair of framed glass doors in
+# the middle, a transom over them and bar handles on both faces. The lift landing is in front of x = 0.
+DOOR_X, DOOR_W, DOOR_H = 0.0, 1.6, 2.2
+FRONT_Y = -D / 2 + 0.03
+for sx in (-1, 1):
+    for k, x in enumerate((1.6, 3.2)):  # two fixed panes each side of the doors
+        box(f"ENV_front_glass_{sx}_{k}", (DOOR_X + sx * x, FRONT_Y, 1.25), (1.5, 0.02, 2.4), "glass")
+    for k, x in enumerate((DOOR_W / 2 + 0.02, 2.4)):
+        box(f"ENV_front_mullion_{sx}_{k}", (DOOR_X + sx * x, FRONT_Y, 1.25), (0.05, 0.05, 2.5), "metal")
+    box(f"ENV_door_leaf_{sx}", (DOOR_X + sx * DOOR_W / 4, FRONT_Y, 0.02 + DOOR_H / 2), (DOOR_W / 2 - 0.02, 0.02, DOOR_H - 0.04), "glass")
+    box(f"ENV_door_stile_{sx}", (DOOR_X + sx * 0.03, FRONT_Y, 0.02 + DOOR_H / 2), (0.03, 0.04, DOOR_H - 0.04), "metal")
+    for f in (-1, 1): box(f"ENV_door_handle_{sx}_{f}", (DOOR_X + sx * 0.12, FRONT_Y + f * 0.05, 1.05), (0.025, 0.025, 0.8), "metal")
+for z in (0.04, DOOR_H): box(f"ENV_door_rail_{z}", (DOOR_X, FRONT_Y, z), (DOOR_W, 0.05, 0.06), "metal")
+box("ENV_transom", (DOOR_X, FRONT_Y, 2.34), (DOOR_W, 0.02, 0.2), "glass")
+box("ENV_front_head", (0, FRONT_Y, 2.47), (W, 0.06, 0.06), "metal")
 
 # --- media wall: five screens (Atlas draws live status on them) over a stone-topped walnut credenza
 for i, (x, z) in enumerate(SCREENS):
@@ -145,7 +150,7 @@ for sx in (-1, 1):
     for sy in (-1, 1): box(f"MID_ct_leg_{sx}{sy}", (2.5 + sx * 0.22, 1.0 + sy * 0.5, 0.09), (0.03, 0.03, 0.18), "metal")
 
 # --- plants in the corners
-for k, (x, y) in enumerate([(-3.5, 2.5), (3.55, 2.5), (-3.5, -2.55)]):
+for k, (x, y) in enumerate([(-3.5, 2.5), (3.55, 2.5), (-3.5, -2.4)]):
     cyl(f"BG_pot_{k}", (x, y, 0.25), 0.22, 0.5, "stone", 16)
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.45, location=(x, y, 1.0))
     p = bpy.context.object; p.name = f"BG_plant_{k}"; p.scale = (1, 1, 1.35); p.data.materials.append(M["plant"])

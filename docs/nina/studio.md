@@ -8,8 +8,8 @@ drawn by `WebsiteStudio` in `src/views/office/OfficeScene.tsx`.
 **Nina's private office (Dec 4, Khaneil: "make it like a corporate office just for her").** The floor is
 one corporate office modelled in Blender through Higgsfield 3D Jutsu (free hosted scene, project "Atlas:
 Nina Petrova private office"): a fluted walnut media wall with five screens over a stone-topped credenza,
-her executive desk with twin monitors facing it, a meeting nook, bookshelves, a lounge along a glass partition
-with a framed glass entrance door (sidelight and transom, bar handles), and plants. Source `assets/nina-office/build_nina_office.py`, model `public/models/nina-office/office.glb`
+her executive desk with twin monitors facing it, a meeting nook, bookshelves, a lounge along a glass partition,
+a glass front wall on the lobby side with a pair of framed glass doors facing the lift, and plants. Source `assets/nina-office/build_nina_office.py`, model `public/models/nina-office/office.glb`
 (226 KB, one mesh per material: 19 draws, fewer than the five separate desks it replaces). Atlas draws each
 station live on one media-wall screen; `src/nina/officeLayout.ts` mirrors the script's screen positions and
 `officeLayout.test.ts` fails if the script, the model and Atlas drift. The stations are Nina's own systems,

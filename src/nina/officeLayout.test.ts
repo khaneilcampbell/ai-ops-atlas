@@ -20,14 +20,19 @@ describe("Nina's private office model", () => {
     expect(NINA_OFFICE.screens.length).toBe(STUDIO_STATIONS.length);
   });
 
-  it("has the glass entrance door where Atlas expects it, with the way in clear of furniture", () => {
-    const [y, w, h] = /DOOR_Y, DOOR_W, DOOR_H = (-?[\d.]+), ([\d.]+), ([\d.]+)/.exec(SCRIPT)!.slice(1).map(Number);
-    expect([-y, w, h]).toEqual([NINA_OFFICE.door.z, NINA_OFFICE.door.w, NINA_OFFICE.door.h]);
-    expect(SCRIPT).toMatch(/box\("ENV_door_leaf".*"glass"\)/);
-    // Nothing on the floor in front of the door: every sofa or table piece sits behind the bay (script y > -1.3).
-    const lounge = [...SCRIPT.matchAll(/box\("MID_(?:sofa|coffee)[^,]*, \((-?[\d.]+)[^,]*, (-?[\d.]+)/g)];
-    expect(lounge.length).toBeGreaterThanOrEqual(3);
-    for (const m of lounge) expect(Number(m[2]), m[0]).toBeGreaterThan(-1.3);
+  it("has its glass entrance on the lobby side, facing the lift, with the way in clear of furniture", () => {
+    const [x, w, h] = /DOOR_X, DOOR_W, DOOR_H = (-?[\d.]+), ([\d.]+), ([\d.]+)/.exec(SCRIPT)!.slice(1).map(Number);
+    expect([x, w, h]).toEqual([NINA_OFFICE.door.x, NINA_OFFICE.door.w, NINA_OFFICE.door.h]);
+    // The front wall is the floor's lobby side (+z in Atlas, -Y in Blender), where the lift lands at x = 0.
+    expect(SCRIPT).toMatch(/FRONT_Y = -D \/ 2 \+ 0\.03/);
+    expect(NINA_OFFICE.door.z).toBeCloseTo(NINA_OFFICE.d / 2 - 0.03, 5);
+    expect(SCRIPT).toMatch(/box\(f"ENV_door_leaf_\{sx\}".*"glass"\)/);
+    // Nothing stands in the walk from the doors to the desk: no furniture centre within 1 m of x = 0 in front of y = -1.
+    for (const m of SCRIPT.matchAll(/box\("(?:MID|BG)_[^"]*", \((-?[\d.]+), (-?[\d.]+)/g)) {
+      const [px, py] = [Number(m[1]), Number(m[2])];
+      expect(Math.abs(px) < 1 && py < -1, m[0]).toBe(false);
+    }
+    expect(/cyl\("MID_meet_top", \((-?[\d.]+)/.exec(SCRIPT)![1]).toBe("-2.5");
   });
 
   it("the exported model has the screen frames where Atlas draws the live screens", () => {
