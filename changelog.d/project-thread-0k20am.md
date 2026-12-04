@@ -1,0 +1,1 @@
+- 2026-12-04 · Nina Petrova's website engineer upgrade, step 1: an audit of khaneilcampbell.com and the plan, and Nina's tab data now lists the three site checks that were live but missing (#PR)

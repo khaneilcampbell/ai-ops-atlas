@@ -37,6 +37,8 @@ agents:
         event: Rewrote home, About, Work and Contact copy (#36 to #43)
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Portfolio Web Developer became Personal Website Engineer, in the Personal & Career team. Its id, desk and building are unchanged"
+      - at: 2026-12-04
+        event: "Website engineer upgrade, Phase 0 at Khaneil's request: audited the site and its repository. Three site workflows that were live but missing from Atlas (Site Checks, CodeQL, Workflow Lint) are now listed under Nina, and fixed issues were cleared. No new permissions"
     permissions:
       - 'GitHub: push branches and open pull requests through Claude Code; only Khaneil merges'
     registry:
@@ -72,6 +74,9 @@ agents:
           - site-ci
           - security-check
           - site-audit
+          - site-checks
+          - site-codeql
+          - site-workflow-lint
         limitations:
           - Works only when Khaneil asks
           - Opens pull requests; Khaneil reviews and merges them
@@ -117,11 +122,14 @@ agents:
     owned_by: site-builder            # owning agent, confirmed by Khaneil 2026-11-12
     runtime: Local
     status: idle
-    trigger: Manual, python scripts/site_audit.py
+    trigger: In Site CI and Site Checks on every push and pull request, Mondays 13:00 UTC, or by hand with python scripts/site_audit.py
     source: scripts/site_audit.py
     last_run: null
     permissions:
       - Reads the site folder; writes nothing and makes no network calls
+    history:
+      - at: 2026-12-04
+        event: "Checked by Nina's Phase 0 audit: runs in Site CI and Site Checks, not only by hand; 14 pages, 0 failures, 0 warnings on main (d8b4543)"
     registry:
       title: "Portfolio · Page Quality Audit"
       category: engineering
@@ -142,8 +150,7 @@ agents:
         dependencies:
           - Python 3 on the machine running it
         limitations:
-          - Runs only by hand
-          - Checks the _headers file, which GitHub Pages ignores
+          - Checks the repository's pages, not the headers the live site sends
           - No AI model, so it cannot judge content; it only follows its fixed rules
       goals:
         review_frequency: Quarterly
@@ -169,7 +176,7 @@ agents:
         technical: README.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/khaneilcampbell-com.md#site-audit
         known_issues:
-          - It checks the _headers file, which GitHub Pages ignores; the CSP meta tags are what is in force on the live site
+          - The _headers file is kept for a future host; GitHub Pages ignores it, so the CSP meta tags are what is in force (documented in _headers since #47)
           - No KPI is defined yet
         improvements:
           - Check the headers the live site actually sends
@@ -190,7 +197,7 @@ agents:
       github_workflow: security-check.yml
     last_run: null
     permissions:
-      - GITHUB_TOKEN with the repository's default permissions (the workflow sets none)
+      - 'GITHUB_TOKEN: contents read'
       - No repository secrets
     registry:
       title: "Portfolio · Security Policy Check"
@@ -213,7 +220,6 @@ agents:
           - GitHub Actions runners
         limitations:
           - Checks only pages at the repository root
-          - No permissions block, so the token gets the repository default
       goals:
         objective: No page ships without its security policy.
         kpis:
@@ -236,12 +242,10 @@ agents:
         technical: README.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/khaneilcampbell-com.md#security-check-workflow
         known_issues:
-          - No permissions block, so the token gets the repository default
           - Checks only pages at the repository root
           - Requires _headers although GitHub Pages ignores that file
           - Inline event handlers only warn
         improvements:
-          - 'Add permissions: contents: read'
           - Move these checks into scripts/site_audit.py so one script owns them
         last_review: 2026-10-28
 
@@ -280,7 +284,6 @@ agents:
         dependencies:
           - GitHub Actions runners
         limitations:
-          - Actions are pinned by version tag, not commit
           - Checks code and links, not how pages look
       goals:
         objective: Block merges that break the published site.
@@ -303,11 +306,199 @@ agents:
       docs:
         technical: README.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/khaneilcampbell-com.md#site-ci
-        known_issues:
-          - Actions are pinned by major version tag (checkout@v4, setup-python@v5), not commit
-        improvements:
-          - Pin actions to commit SHAs and let Dependabot bump them
-        last_review: 2026-10-28
+        last_review: 2026-12-04
+
+  - id: site-checks
+    name: Site Checks
+    purpose: >-
+      Checks every page against the shared header and footer, runs the site and security audits, checks every link and holds the Lighthouse accessibility score at 100.
+    framework: GitHub Actions
+    owned_by: site-builder            # Nina's Phase 0 audit, 2026-12-04: live on main since #47
+    runtime: GitHub-hosted runner
+    status: active
+    trigger: Push or pull request to main, Mondays 13:00 UTC, or manual
+    source: .github/workflows/site-checks.yml
+    observe:
+      github_workflow: site-checks.yml
+    last_run: null
+    history:
+      - at: 2026-10-28
+        event: Added with the workflow hardening (#47)
+      - at: 2026-12-04
+        event: Listed in Atlas under Nina after the Phase 0 audit found it live but missing; recent runs on main succeeded
+    permissions:
+      - 'GITHUB_TOKEN: contents read'
+      - No repository secrets
+    registry:
+      title: "Portfolio · Links and Accessibility"
+      category: engineering
+      subcategory: Code quality
+      classification:
+        type: D
+        confidence: verified
+        evidence: .github/workflows/site-checks.yml runs build.py --check, site_audit.py, security-check.sh, lychee and Lighthouse CI; no AI model
+      mission:
+        problem: Broken links and accessibility slips reach visitors when nobody looks between changes.
+        outcomes: ["A failed check when a link breaks or accessibility drops below 100"]
+        beneficiaries: [Khaneil, Site visitors]
+      responsibilities:
+        tasks: [Check pages match the shared partials, Run the site and security audits, Check internal and external links, Score accessibility with Lighthouse]
+        tools: [GitHub Actions, Python, lychee, Lighthouse CI]
+        inputs: [Pushes and pull requests to main, Its weekly schedule]
+        outputs: [Check results, Lighthouse reports kept 14 days]
+        dependencies:
+          - GitHub Actions runners
+        limitations: [Lighthouse scores accessibility only, not performance or SEO, External links are checked weekly so a dead link can sit up to a week]
+      goals:
+        objective: Keep every link working and accessibility at 100.
+        kpis:
+          - name: Run success rate
+            kind: reliability
+            measure: run_success_rate
+            basis: Observed from GitHub Actions; target proposed 2026-12-04 to match the other site workflows, Khaneil can change it
+            target: At least 90% of runs succeed
+        review_frequency: Monthly
+      execution:
+        trigger_type: event
+        environment: GitHub-hosted runner
+      governance:
+        autonomy: 0
+        data_sensitivity: public
+        risk: low
+        audit_log: GitHub Actions run history
+        credential_owner: Khaneil (GitHub repository settings)
+      docs:
+        technical: README.md
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/phase-0-audit.md
+        last_review: 2026-12-04
+
+  - id: site-codeql
+    name: Site CodeQL
+    purpose: >-
+      Static analysis of the site's workflows and its one script, with results in GitHub code scanning.
+    framework: GitHub Actions
+    owned_by: site-builder            # Nina's Phase 0 audit, 2026-12-04: live on main since #47
+    runtime: GitHub-hosted runner
+    status: active
+    trigger: Push or pull request to main, Wednesdays 13:00 UTC, or manual
+    source: .github/workflows/codeql.yml
+    observe:
+      github_workflow: codeql.yml
+    last_run: null
+    history:
+      - at: 2026-10-28
+        event: Added with the workflow hardening (#47)
+      - at: 2026-12-04
+        event: Listed in Atlas under Nina after the Phase 0 audit found it live but missing; recent runs on main succeeded
+    permissions:
+      - 'GITHUB_TOKEN: contents read'
+      - No repository secrets
+    registry:
+      title: "Portfolio · Code Scanning"
+      category: security
+      subcategory: Security configuration auditing
+      classification:
+        type: D
+        confidence: verified
+        evidence: .github/workflows/codeql.yml runs GitHub CodeQL on the workflows and assets/site.js; no AI model
+      mission:
+        problem: Workflow injection or an over-broad token could slip in through a small change.
+        outcomes: ["Code scanning results for every change to main"]
+        beneficiaries: [Khaneil, Site visitors]
+      responsibilities:
+        tasks: [Analyze workflows for injection and token scope, Analyze assets/site.js]
+        tools: [GitHub Actions, CodeQL]
+        inputs: [Pushes and pull requests to main, Its weekly schedule]
+        outputs: [Code scanning alerts in GitHub]
+        dependencies:
+          - GitHub Actions runners
+        limitations: [Atlas can't read the code scanning alerts yet (the GitHub access it has is refused), so open alerts are Not documented]
+      goals:
+        objective: No workflow or script weakness ships unnoticed.
+        kpis:
+          - name: Run success rate
+            kind: reliability
+            measure: run_success_rate
+            basis: Observed from GitHub Actions; target proposed 2026-12-04 to match the other site workflows, Khaneil can change it
+            target: At least 90% of runs succeed
+        review_frequency: Monthly
+      execution:
+        trigger_type: event
+        environment: GitHub-hosted runner
+      governance:
+        autonomy: 0
+        data_sensitivity: public
+        risk: low
+        audit_log: GitHub Actions run history
+        credential_owner: Khaneil (GitHub repository settings)
+      docs:
+        technical: README.md
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/phase-0-audit.md
+        last_review: 2026-12-04
+
+  - id: site-workflow-lint
+    name: Site Workflow Lint
+    purpose: >-
+      Audits every workflow and dependabot.yml with zizmor for unpinned actions, credential leaks, template injection and over-broad permissions.
+    framework: GitHub Actions
+    owned_by: site-builder            # Nina's Phase 0 audit, 2026-12-04: live on main since #47
+    runtime: GitHub-hosted runner
+    status: active
+    trigger: Push or pull request to main, or manual
+    source: .github/workflows/workflow-lint.yml
+    observe:
+      github_workflow: workflow-lint.yml
+    last_run: null
+    history:
+      - at: 2026-10-28
+        event: Added with the workflow hardening (#47)
+      - at: 2026-12-04
+        event: Listed in Atlas under Nina after the Phase 0 audit found it live but missing; recent runs on main succeeded
+    permissions:
+      - 'GITHUB_TOKEN: contents read'
+      - No repository secrets
+    registry:
+      title: "Portfolio · Workflow Lint"
+      category: security
+      subcategory: Security configuration auditing
+      classification:
+        type: D
+        confidence: verified
+        evidence: .github/workflows/workflow-lint.yml runs zizmor 1.31.1; no AI model
+      mission:
+        problem: A workflow change could unpin an action or widen a token without anyone noticing.
+        outcomes: ["A failed check when a workflow breaks the pinning or permission rules"]
+        beneficiaries: [Khaneil, Site visitors]
+      responsibilities:
+        tasks: [Audit workflows for unpinned actions and injection, Audit dependabot.yml]
+        tools: [GitHub Actions, zizmor]
+        inputs: [Pushes and pull requests to main, Its weekly schedule]
+        outputs: [Check results]
+        dependencies:
+          - GitHub Actions runners
+        limitations: [Findings show only in the run log, not in code scanning]
+      goals:
+        objective: Keep the site's workflows pinned and least-privilege.
+        kpis:
+          - name: Run success rate
+            kind: reliability
+            measure: run_success_rate
+            basis: Observed from GitHub Actions; target proposed 2026-12-04 to match the other site workflows, Khaneil can change it
+            target: At least 90% of runs succeed
+        review_frequency: Monthly
+      execution:
+        trigger_type: event
+        environment: GitHub-hosted runner
+      governance:
+        autonomy: 0
+        data_sensitivity: public
+        risk: low
+        audit_log: GitHub Actions run history
+        credential_owner: Khaneil (GitHub repository settings)
+      docs:
+        technical: README.md
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/phase-0-audit.md
+        last_review: 2026-12-04
 
   # Career Studio Lead (2026-11-29, Khaneil asked for a full profile agent for the career work).
   # An owning agent with a desk in Projects & Portfolio Studio; it works only through its two
