@@ -55,6 +55,7 @@ export const PAGE_TAB_TEXT: Record<string, { text: string; on: "agents" | "autom
   directory: { text: "The full list, with filters, grouping and a detail panel.", on: "both" },
   portfolio: { text: "Coverage by category and how much is verified from live data.", on: "both" },
   goals: { text: "Each agent's goals and how it is performing against them.", on: "both" },
+  sheet: { text: "Your Atlas Agent Registry Google Sheet, read-only, as n8n last sent it: tabs, sort, search and a row panel.", on: "agents" },
   manage: { text: "Switch managed GitHub workflows on or off, with your approval.", on: "automations" },
 };
 

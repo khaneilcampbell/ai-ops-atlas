@@ -26,6 +26,7 @@ import { AgentAvatar, AgentStatusPill, AiAgentLabel } from "../../components/Age
 import { identityFor } from "../../registry/identity";
 import type { IdentityStatus } from "../../registry/agentStatus";
 import { hasIntelligence, IntelligenceTab } from "./IntelligenceTab";
+import { RunButton } from "../../components/RunSheet";
 import { AgentMemoryPanel } from "../tasks/MemoryPanels";
 
 type Tab = "report" | "output" | "overview" | "workday" | "goals" | "workflow" | "intelligence" | "operations" | "governance" | "docs";
@@ -126,6 +127,7 @@ export function Inspector({ entry, status }: { entry: RegistryEntry; status?: { 
             <span className="chip">{p.framework}</span>
           </div>
         </div>
+        <RunButton agent={agent} />
       </header>
 
       {/* The four sections Khaneil wants most visible, always on screen above the tabs. */}
