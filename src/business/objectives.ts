@@ -192,11 +192,12 @@ export const BENJAIRE_OBJECTIVES: readonly StrategicObjective[] = [
     automationIds: ["benjaire-shop-delivery", "order-delivery"],
     homeModules: ["commerce-product-marketplace", "growth-marketing-studio", "development-repository-hub"],
     priority: "high",
-    kpi: kpi("Readiness checks passed", "readiness_checks_passed", "count", 7, "Readiness checks Khaneil confirmed in Atlas, one per task"),
+    kpi: kpi("Readiness checks passed", "readiness_checks_passed", "count", 8, "Readiness checks Khaneil confirmed in Atlas, one per task"),
     missionTemplates: [],
     dependsOn: [],
     approvalsRequired: ["change_prices", "publish_products", "modify_website"],
     tasks: [
+      "Confirm which digital product this covers: list what Benjaire sells today from benjaire.com and Stripe, for Khaneil to choose.",
       "Audit product positioning.",
       "Review pricing and competitors.",
       "Test onboarding and installation documentation.",
@@ -207,7 +208,7 @@ export const BENJAIRE_OBJECTIVES: readonly StrategicObjective[] = [
     ],
     deliverables: ["Positioning and pricing review", "Onboarding test report", "Checkout and fulfillment review", "Product improvement backlog"],
     acceptance: ["Each readiness check has a dated finding and evidence", "No custom consulting or implementation service is added"],
-    risks: ["The catalog describes Benjaire Flow as the n8n inquiry intake; which sellable product it means needs Khaneil's confirmation"],
+    risks: ["The product isn't chosen yet (Khaneil, 2026-12-04: not sure). The catalog's Benjaire Flow is the n8n inquiry intake, so the first task finds what is actually sold before anything else runs"],
   },
   {
     ...proposal(),
