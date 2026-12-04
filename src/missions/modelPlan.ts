@@ -13,7 +13,7 @@
 import { estimateUsd, MODEL_PRICES } from "../intelligence/routing";
 import { WORK_KINDS, workKind } from "./departments";
 import { screenUntrusted } from "./governance";
-import type { MissionRequest } from "./types";
+import type { MissionClassification, MissionRequest } from "./types";
 
 /** Off unless the site sets ATLAS_DIRECTOR_MODEL_PLANNING=true (Khaneil's approval of the spend). */
 export const modelPlanningOn = (env: { ATLAS_DIRECTOR_MODEL_PLANNING?: string }): boolean =>
@@ -33,7 +33,7 @@ export const PLANNER_LIMITS = {
 export const plannerCallCostUsd = (): number =>
   estimateUsd(PLANNER_MODEL, PLANNER_LIMITS.maxInputTokens, PLANNER_LIMITS.maxOutputTokens);
 
-export type Classification = "business" | "personal";
+export type Classification = MissionClassification;
 
 export interface PlanSuggestion {
   schema: "atlas-plan-suggestion/1";
@@ -112,6 +112,7 @@ export function withSuggestion(req: MissionRequest, s: PlanSuggestion | null): M
   if (!s) return req;
   return {
     ...req,
+    classification: req.classification ?? s.classification,
     suggestedWork: [...new Set([...(req.suggestedWork ?? []), ...s.work])],
     deliverables: req.deliverables?.length ? req.deliverables : s.deliverables,
     desiredOutcome: req.desiredOutcome || (s.successCriteria.length ? s.successCriteria.join(" ") : undefined),

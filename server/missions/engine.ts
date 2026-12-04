@@ -1637,6 +1637,24 @@ async function receiveIn(
       "UPDATE atlas.mission_tasks SET external_execution_id = $2 WHERE id = $1",
       [t.id, short(msg.execution_id, 60)],
     );
+  // Model usage goes to the append-only event log, so estimated (max_cost_usd) and actual cost,
+  // calls and tokens can be compared per task without a schema change.
+  if (msg.model_calls !== undefined || msg.input_tokens !== undefined || msg.output_tokens !== undefined)
+    await logEvent(db, {
+      missionId: m.id,
+      taskId: t.id,
+      kind: "task.usage",
+      actor: t.agent_id,
+      key: `usage:${t.id}:${msg.attempt ?? t.attempts}:${msg.message_type}`,
+      detail: JSON.stringify({
+        attempt: msg.attempt ?? t.attempts,
+        model_calls: msg.model_calls ?? null,
+        input_tokens: msg.input_tokens ?? null,
+        output_tokens: msg.output_tokens ?? null,
+        cost_usd: msg.cost_usd ?? null,
+        estimated_max_usd: t.max_cost_usd,
+      }),
+    });
   const cost = msg.cost_usd ?? 0;
   if (cost > 0) {
     await db.query(

@@ -24,10 +24,28 @@ in the PR) lists what exists and what is missing.
   `ATLAS_DIRECTOR_MODEL_PLANNING=true`. The n8n transport for the call is a later step and needs
   Khaneil's OK to publish.
 
+- **Usage and classification without a migration.** When a workflow report carries `model_calls`,
+  `input_tokens` or `output_tokens`, the engine writes a `task.usage` event. The event also holds the
+  reported cost and the task's estimated maximum, so estimated and actual cost can be compared per
+  task. A plan now carries `classification` (business or personal), from Khaneil's request or the
+  planner's suggestion. It is stored in the existing plan JSON; older plans have none and read as
+  business.
+
+## Autonomy: how the brief's principles map onto what exists
+
+| Brief | Mission Control level (client ceiling) | Mission autonomy (server) |
+|---|---|---|
+| Observe | 1 Advisory | none: no mission is drafted |
+| Recommend | 2 Planning (dry runs only) | 1 Advisory |
+| Approved execution | 3 Supervised execution | 2 Supervised |
+| Bounded autonomy, organizational orchestration | 4 Delegated autonomy | 3 Controlled |
+
+The server enforces mission autonomy, grants, budgets, limits and approvals. The Mission Control
+level is a ceiling kept on the device. Moving it to the server is a later step.
+
 ## Not yet
 
-- Additive migration for mission classification and per-task tokens.
-- One autonomy mapping across the five scales.
+- The Mission Control autonomy level enforced on the server.
 - More department adapters, Output Library and XLSX reports, Task Center and Workflow Visualizer
   views, Command Center stations.
 

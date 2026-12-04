@@ -12,6 +12,7 @@ import {
   PRIORITIES,
   type DepartmentId,
   type MissionAutonomy,
+  type MissionClassification,
   type MissionMode,
   type MissionPlan,
   type MissionRequest,
@@ -42,6 +43,7 @@ export interface ValidRequest {
   mode: MissionMode;
   /** Known, non-local work kinds a planning model suggested; [] when none. */
   suggestedWork: string[];
+  classification: MissionClassification;
 }
 
 /** The request itself, before any plan. */
@@ -151,6 +153,7 @@ export function validateMissionRequest(
           template,
           mode,
           suggestedWork,
+          classification: o.classification === "personal" ? "personal" : "business",
         },
       };
 }
@@ -186,7 +189,7 @@ export function planMission(
     const plan = TEMPLATES[req.template].build();
     return {
       ok: true,
-      value: { plan: withHeld(plan, heldForOwner), heldForOwner },
+      value: { plan: { ...withHeld(plan, heldForOwner), classification: req.classification }, heldForOwner },
     };
   }
   const want = new Set([
@@ -347,6 +350,7 @@ export function planMission(
   const composed: MissionPlan = {
     schema: "atlas-mission-plan/1",
     template: null,
+    classification: req.classification,
     summary:
       `Yusuf involves ${names.length ? names.join(", ") : "no other department"} for this objective, in dependency order${gates ? `, with ${gates} approval gate${gates > 1 ? "s" : ""} for you` : ""}. Departments not needed stay out. Nothing outside Atlas is published, bought, deployed or sent.`.slice(
         0,

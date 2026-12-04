@@ -57,7 +57,18 @@ describe("Director model planning step", () => {
     expect(work).toContain("research.market");
     expect(work).toContain("research.competitors");
     expect(work[0]).toBe("mission.plan");
+    expect(p.value.plan.classification).toBe("business");
   });
+  it("carries a personal classification into the plan", () => {
+    const s = parsePlanSuggestion({ ...good, classification: "personal" });
+    if (!s.ok) throw new Error(s.reason);
+    const v = validateMissionRequest(withSuggestion({ objective: "Research the market for my career move into AI operations." }, s.value), NOW);
+    if (!v.ok) throw new Error(v.problems.join("; "));
+    const p = planMission(v.value);
+    if (!p.ok) throw new Error(p.reason);
+    expect(p.value.plan.classification).toBe("personal");
+  });
+
   it("never lets the suggestion override what the founder wrote", () => {
     const s = parsePlanSuggestion(good);
     if (!s.ok) throw new Error(s.reason);

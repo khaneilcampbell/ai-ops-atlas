@@ -168,9 +168,14 @@ export interface MissionTaskPlan {
   maxCostUsd: number;
 }
 
+/** Personal objectives are kept away from business agents' context, and the reverse. */
+export type MissionClassification = "business" | "personal";
+
 export interface MissionPlan {
   schema: "atlas-mission-plan/1";
   template: string | null;
+  /** Absent on plans made before 2026-12-04, which were all business. */
+  classification?: MissionClassification;
   /** Yusuf's one-paragraph summary of the plan. */
   summary: string;
   departments: DepartmentId[];
@@ -205,6 +210,7 @@ export interface MissionRequest {
    * deterministic planner still decides order, gates, agents and costs.
    */
   suggestedWork?: string[];
+  classification?: MissionClassification;
 }
 
 // ---- Limits ------------------------------------------------------------------------------------

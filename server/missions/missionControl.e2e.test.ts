@@ -159,6 +159,16 @@ describe("Mission Control vertical slice", () => {
     expect(dd.mission.spentUsd).toBeCloseTo(0.28);
   });
 
+  it("records reported model calls and tokens next to the estimated cost in the event log", async () => {
+    const { m, d, sent } = await sendFromConversation();
+    await finish(m, d, sent, () => ({ model_calls: 1, input_tokens: 3200, output_tokens: 900 }));
+    const usage = (await detail(m.id)).events.filter((e) => e.kind === "task.usage");
+    expect(usage.length).toBe(2);
+    const u = JSON.parse(usage[0].detail!);
+    expect(u).toMatchObject({ model_calls: 1, input_tokens: 3200, output_tokens: 900, cost_usd: 0.14 });
+    expect(u.estimated_max_usd).toBeGreaterThan(0);
+  });
+
   it("does not validate a result whose reports carry no outside evidence", async () => {
     const { m, d, sent } = await sendFromConversation();
     await finish(m, d, sent, (e) => ({ evidence_refs: [{ kind: "n8n_execution", ref: `12${e.attempt}0` }] }));
