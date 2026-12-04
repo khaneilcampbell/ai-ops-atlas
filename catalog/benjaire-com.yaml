@@ -99,6 +99,7 @@ agents:
           - No KPI is defined yet; Atlas sees each request's result through the run feed once ATLAS_FEED_URL and ATLAS_FEED_TOKEN are set
         improvements:
           - Retry the Flow forward on 429 and 5xx with an inquiry id so n8n can drop duplicates
+          - 'Prove CONTACT_PAUSED and CHECKOUT_PAUSED work: a Worker test for each in benjaire.com and one live check on production (Intel review 2026-12-04 kept level 3 on that condition). Not documented as tested yet'
         last_review: 2026-10-28
 
   - id: benjaire-flow-intake

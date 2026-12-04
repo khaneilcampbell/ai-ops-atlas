@@ -1,7 +1,7 @@
 # Atlas Executive (Phase 1 control plane)
 
 Atlas Executive (`atlas-executive`, Central AI Orchestrator, Atlas Headquarters, default autonomy
-level 2) turns a goal into a checked plan, assigns registered agents, sends outside work to n8n and
+level 2 in code; recorded at level 1 since 2026-12-04) turns a goal into a checked plan, assigns registered agents, sends outside work to n8n and
 completes the goal only when Atlas itself has verified the result. This page is the architecture
 audit, the design and the setup steps.
 
