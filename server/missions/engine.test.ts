@@ -761,5 +761,12 @@ describe("live dispatch (Phase 2)", () => {
     expect(["completed", "in_review", "verifying"]).toContain((await task(m.id, "market-research")).state);
     const again = await hook(`Bearer ${key}`);
     expect(((await again.json()) as { duplicate?: boolean }).duplicate).toBe(true);
+    // The schedule's reconciliation pass: same key, no body, never creates work.
+    const tick = (auth: string | null) =>
+      forHook(new Request("https://atlas.test/api/hooks/mission-tick", { method: "POST", headers: auth ? { authorization: auth } : {} }), env, seams, "tick");
+    expect((await tick(null)).status).toBe(401);
+    const ticked = await tick(`Bearer ${key}`);
+    expect(ticked.status).toBe(200);
+    expect(typeof ((await ticked.json()) as { checked: number }).checked).toBe("number");
   });
 });

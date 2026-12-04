@@ -39,6 +39,12 @@ in the PR) lists what exists and what is missing.
   planner's suggestion. It is stored in the existing plan JSON; older plans have none and read as
   business.
 
+- **Scheduled reconciliation (step 2.2).** `/api/hooks/mission-tick` runs the existing `tickAll`
+  pass (expired leases become Retry or Failed, decided approvals are picked up, the emergency stop is
+  applied) with the orchestrator's key `ATLAS_MISSION_CALLBACK_TOKEN`; it creates no work. The n8n
+  draft "Atlas · Mission Reconciliation" (`KVKqPrbPxAfB0V3u`, `ops/n8n/atlas-mission-reconciliation.sdk.js`)
+  calls it every 15 minutes and saves every run. It is **unpublished**; publishing it is Khaneil's call.
+
 ## Autonomy: how the brief's principles map onto what exists
 
 | Brief | Mission Control level (client ceiling) | Mission autonomy (server) |

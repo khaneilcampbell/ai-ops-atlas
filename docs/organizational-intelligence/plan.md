@@ -17,7 +17,7 @@ migration or spend without Khaneil's explicit OK.
 | Live dispatch to n8n (bridge token) and signed callback | Configured but unverified | `n8nAdapter.ts`, `/api/hooks/mission-message`; key proven by n8n exec 1198 (Nov 30), but the orchestrator `rCZxvlIzXlXCSr1c` has **0 production runs**; ATLAS-002 is waiting on approvals |
 | Business Operations adapter (market, competitors, customer requirements) | Configured but unverified | Published version `070535a1`; one manual test (exec 1203, ~$0.14) |
 | Other department adapters | Missing | n8n reports "not run"; #613 now marks them Unavailable before sending |
-| Reconciliation of expired leases / stuck tasks | Partially implemented | `tickAll` exists but runs only when Khaneil calls `/api/missions/tick`; no schedule (the executive engine has a tick hook, missions has none) |
+| Reconciliation of expired leases / stuck tasks | Partially implemented | `tickAll` ran only when Khaneil called `/api/missions/tick`. #613 adds `/api/hooks/mission-tick` (orchestrator's key) and the n8n draft "Atlas · Mission Reconciliation" `KVKqPrbPxAfB0V3u` (every 15 min, unpublished) |
 | Supabase / D1 / n8n reconciliation | Missing | No job compares mission tasks with n8n executions or the Output Library |
 | Mission deliverables to Output Library | Missing | `mission_deliverables` stores links; nothing copies a report into the Library (D1/R2) |
 | Organizational memory | Partially implemented | `atlas.memory_items` (0003) has provenance, scope, sensitivity, verification; no mission or department scope, no confidence or review status |
@@ -98,7 +98,7 @@ the pilot needs no designs; Priya's health watch needs a mission adapter.
 | Step | What | Depends on | Acceptance | Needs Khaneil |
 |---|---|---|---|---|
 | 2.1 (#613, draft) | Adapter list, limits, usage, classification, Director planner (off) | — | Unverified work never sent; tests green | Merge; later publish planner + set variable |
-| 2.2 | ATLAS-002 trace recorded; mission reconciliation on a schedule (tick hook + n8n schedule as draft) comparing tasks with n8n executions | ATLAS-002 run | Expired lease or lost callback is found within 15 min and marked Retrying/Failed | Publish the schedule |
+| 2.2 | Scheduled reconciliation: tick hook + n8n draft (done on #613). Then compare tasks with n8n executions and record the ATLAS-002 trace | ATLAS-002 run for the second half | Expired lease or lost callback is found within 15 min and marked Retrying/Failed | Publish `KVKqPrbPxAfB0V3u` |
 | 2.3 | Lifecycle names from 1B shown on top of existing states (Assigned, Validating, Retrying, Needs Review) with server-side transition table | 2.1 | Illegal transition refused in a test; no migration | Merge |
 | 3 | Seven departments as named; Personal & Career and Financial Intelligence contracts; grants for Marcus (read-only) and Nadia | 2.3 | Planner routes to all 7; map unchanged (tests) | Grants PR merge |
 | 4 | Readiness registry: one computed status per agent from catalog + n8n runs + grants, on the Agents tab and to the planner | 3 | Planner refuses Unconfigured/Paused agents | Merge |

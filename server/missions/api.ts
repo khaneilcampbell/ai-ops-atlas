@@ -10,6 +10,7 @@
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
 //   /api/hooks/mission-message   n8n, with ATLAS_MISSION_CALLBACK_TOKEN (forHook below)
+//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key (forHook "tick")
 
 import { isUuid } from "../../src/data/records";
 import {
@@ -257,10 +258,20 @@ const MAX_MESSAGE = 64_000;
  * engine checks it is for a task Atlas sent, from its assigned agent, with that attempt's keys and
  * one-time nonce. A repeated message is a no-op.
  */
-export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}): Promise<Response> {
+export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, which: "message" | "tick" = "message"): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
   if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
   if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  if (which === "tick") {
+    // /api/hooks/mission-tick: a schedule's reconciliation pass (expired leases become Retry or
+    // Failed, decided approvals are picked up, the emergency stop is applied). It never creates
+    // work and takes no body; the same key as the orchestrator's reports.
+    try {
+      return reply(200, await withDeps(env, seams, (d) => tickAll(d, "n8n schedule")));
+    } catch (e) {
+      return failure(e);
+    }
+  }
   if (Number(req.headers.get("content-length") ?? 0) > MAX_MESSAGE) return reply(413, { message: "Payload too large." });
   const text = await req.text();
   if (text.length > MAX_MESSAGE) return reply(413, { message: "Payload too large." });
