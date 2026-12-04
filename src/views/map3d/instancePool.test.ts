@@ -27,6 +27,22 @@ const at = (m: THREE.InstancedMesh, i: number) => {
 };
 
 describe("instance pool", () => {
+  it("never draws past the end of a mesh the bucket has outgrown (Safari skips such a draw)", () => {
+    const scene = new THREE.Scene();
+    const store = new InstancePoolStore();
+    store.add(entry([{ p: [0, 0, 0], s: [1, 1, 1] }], scene));
+    const b = [...store.buckets.values()][0];
+    const small = new THREE.InstancedMesh(b.geometry, b.material, 2);
+    store.add(entry(Array.from({ length: 5 }, (_, i) => ({ p: [i, 0, 0], s: [1, 1, 1] }) as Inst), scene));
+    expect(b.capacity).toBeGreaterThanOrEqual(6);
+    // The old, smaller mesh is still mounted for a frame: it draws only what it holds and asks to refill.
+    expect(fillBucket(small, b)).toBe(false);
+    expect(small.count).toBe(2);
+    const big = new THREE.InstancedMesh(b.geometry, b.material, b.capacity);
+    expect(fillBucket(big, b)).toBe(true);
+    expect(big.count).toBe(6);
+  });
+
   it("draws parts from many groups with the same shape and material as one mesh", () => {
     const scene = new THREE.Scene();
     const store = new InstancePoolStore();
