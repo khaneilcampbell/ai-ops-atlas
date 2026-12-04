@@ -104,3 +104,8 @@
 .biz-obj-missions .biz-list code { margin-right: var(--space-2); }
 .biz-obj-plan textarea { width: 100%; resize: vertical; font: inherit; }
 .biz-obj-plan { margin-top: var(--space-3); }
+.biz-factory details { margin: var(--space-2) 0; }
+.biz-factory-stages { list-style: none; padding: 0; margin: var(--space-2) 0; display: grid; gap: var(--space-1); }
+.biz-factory-stages li { color: var(--ink-3); }
+.biz-factory-stages li.done { color: var(--ink); }
+.biz-factory-review { margin-top: var(--space-3); }

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { useAgentReports } from "../../reports/client";
 import { PRODUCT_LAB_AGENT } from "../../reports/productLab";
 import type { BusinessFilter } from "../../business/dashboard";
 import { productRevenue } from "../../business/finance";
+import { briefFor, COMMERCIAL_CRITERIA, commercialScorecard, factoryView, founderReview, researchEvidence, type ProductBrief } from "../../business/discoveryFactory";
 import { addFeedback, addListingVersion, approveListing, draftProduct, milestones, moveProduct, nextStages, productFromBrief, recordPublished } from "../../business/products";
 import { money } from "../../business/revenue";
 import { businessStore } from "../../business/store";
@@ -67,7 +68,7 @@ export function ProductsTab({ data, filter }: { data: BusinessData; filter: Busi
         </div>
       ) : <Empty title="No product opportunities yet"><p className="muted">Add one from a Product Lab brief, or by hand.</p></Empty>}
       {form && <ProductForm data={data} testMode={filter.provenance === "test"} onClose={() => setForm(false)} />}
-      {product && <ProductDetail product={product} data={data} onClose={() => setOpen(null)} />}
+      {product && <ProductDetail product={product} data={data} brief={briefFor(product, briefs.reports)} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -109,7 +110,7 @@ function ListAdd({ label, items, onAdd }: { label: string; items: string[]; onAd
   );
 }
 
-function ProductDetail({ product: p, data, onClose }: { product: ProductOpportunity; data: BusinessData; onClose: () => void }) {
+function ProductDetail({ product: p, data, brief, onClose }: { product: ProductOpportunity; data: BusinessData; brief: ProductBrief | null; onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [desc, setDesc] = useState(p.listing.versions[p.listing.versions.length - 1]?.description ?? "");
@@ -131,6 +132,7 @@ function ProductDetail({ product: p, data, onClose }: { product: ProductOpportun
         {p.researchScore !== undefined && <><dt>Research score</dt><dd>{p.researchScore.toFixed(2)} of 5 (Product Lab {p.researchMonth})</dd></>}
         <dt>Approvals</dt><dd>{p.approvals.length ? p.approvals.map((a) => `${PRODUCT_STAGE_LABEL[a.stage]} by ${a.actor.name} ${a.at.slice(0, 10)}`).join(" · ") : "None yet"}</dd>
       </dl>
+      <DiscoveryFactory p={p} brief={brief} />
       <section>
         <div className="section-title">Move</div>
         <div className="task-artifact-form">
@@ -180,5 +182,70 @@ function ProductDetail({ product: p, data, onClose }: { product: ProductOpportun
       </section>
       <ErrorLine error={error} />
     </Panel>
+  );
+}
+
+/**
+ * The Product Discovery Factory for one product: which of the twelve stages it has passed, what the
+ * next one needs, the research evidence against what the program asks for, the commercial scorecard
+ * (agent estimates labelled as such, the rest Unknown) and, once it's a concept, the proposal for
+ * Khaneil's review. The decision is the existing Approve: Build button below.
+ */
+function DiscoveryFactory({ p, brief }: { p: ProductOpportunity; brief: ProductBrief | null }) {
+  const view = factoryView(p, brief);
+  const card = commercialScorecard(p, brief);
+  const evidence = researchEvidence(brief);
+  const review = founderReview(p, brief);
+  const showReview = p.stage === "evaluate" || p.stage === "approve";
+  return (
+    <section className="biz-factory">
+      <div className="section-title">Discovery factory</div>
+      <p className="small">
+        <b>{view.current ? view.current.label : "Not started"}</b>
+        {view.next && <span className="muted"> · Next: {view.next.stage.label} still needs: {view.next.missing.join("; ")}</span>}
+      </p>
+      <details>
+        <summary className="small">All twelve stages</summary>
+        <ol className="biz-factory-stages">
+          {view.stages.map((st) => (
+            <li key={st.stage.id} className={st.done ? "done" : ""}>
+              <Icon name={st.done ? "check" : "circle"} size={12} /> {st.stage.label}
+              {!st.done && st.missing.length > 0 && <span className="muted small"> · needs: {st.missing.join("; ")}</span>}
+            </li>
+          ))}
+        </ol>
+      </details>
+
+      <div className="section-title">Commercial scorecard</div>
+      <dl className="biz-dl biz-factory-score">
+        {COMMERCIAL_CRITERIA.map((k) => {
+          const v = card[k];
+          return (
+            <Fragment key={k}>
+              <dt>{k}</dt>
+              <dd>{v.kind === "unknown" ? <span className="na" title={v.reason}>Unknown</span> : <span title={v.basis}>{v.text} <small className="muted">{v.kind === "estimate" ? "estimate" : "yours"}</small></span>}</dd>
+            </Fragment>
+          );
+        })}
+      </dl>
+
+      <details>
+        <summary className="small">Research evidence ({evidence.filter((e) => e.present).length} of {evidence.length})</summary>
+        <ul className="biz-list">
+          {evidence.map((e) => <li key={e.label}><Icon name={e.present ? "check" : "circle"} size={12} /> {e.label} <span className="muted small">{e.detail}</span></li>)}
+        </ul>
+      </details>
+
+      {showReview && (
+        <div className="task-callout biz-factory-review" role="note">
+          <b>{review.ready ? "Ready for your review" : "Not ready for your review yet"}</b>
+          {review.recommendation && <span>Recommendation: {review.recommendation}</span>}
+          <span className="muted small">Evidence: {review.evidence}. Unknown: {review.unknownCriteria.length ? review.unknownCriteria.join(", ") : "none"}.</span>
+          {review.risk && <span className="muted small">Risk: {review.risk}</span>}
+          {review.blockers.length > 0 && <span className="muted small">Still needs: {review.blockers.join("; ")}.</span>}
+          <span className="muted small">{review.decision}</span>
+        </div>
+      )}
+    </section>
   );
 }

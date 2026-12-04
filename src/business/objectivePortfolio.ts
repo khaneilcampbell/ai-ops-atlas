@@ -76,7 +76,7 @@ export function nextAction(o: StrategicObjective, all: readonly StrategicObjecti
   }
 }
 
-export function objectiveCard(o: StrategicObjective, data: Pick<BusinessData, "sales">, agentName: (id: string) => string, at: string, all: readonly StrategicObjective[] = BENJAIRE_OBJECTIVES): ObjectiveCard {
+export function objectiveCard(o: StrategicObjective, data: Pick<BusinessData, "sales"> & Partial<Pick<BusinessData, "products">>, agentName: (id: string) => string, at: string, all: readonly StrategicObjective[] = BENJAIRE_OBJECTIVES): ObjectiveCard {
   const since = o.activatedOn ?? (o.kpi.baseline.kind === "observed" ? o.kpi.baseline.at.slice(0, 10) : null);
   const observed = o.status === "active" ? observeKpi(o, data, since, at) : o.kpi.observed;
   const kpi = { ...o.kpi, observed };

@@ -95,7 +95,20 @@ the name; it is the kit running for Benjaire, not a second product (recommended 
    mission is always a dry run; it is planned (Director planner when switched on, then department
    contracts), filed for approval in the Task Center and followed in Mission Control. The panel and
    the overview's "Business missions" tile list the missions linked to each objective.
-5. **Phase 4**: Product Discovery Factory (Scout to Product Lab lifecycle with evidence fields).
+5. **Phase 4**: Product Discovery Factory (`src/business/discoveryFactory.ts`). There's no second lifecycle:
+   the program's twelve stages (Opportunity discovered → Research pending → Research completed →
+   Commercial evaluation → Product concept → Founder review → Approved for development → Development
+   → Launch readiness → Founder launch approval → Published → Performance review) are laid on the
+   existing product stages, each with explicit checks that pass in order. A product's detail panel on
+   Business > Products shows the stage it has reached and what the next stage needs. It also shows the
+   research evidence the program asks for against what the Product Lab brief holds (contradictory
+   evidence and assumptions are named as missing from the brief format), and the BJR-003 commercial
+   scorecard. That scorecard maps a brief's 1-5 scores only where they mean the same thing, labels
+   them as agent estimates, labels a person's MVP hours as theirs, and leaves the rest Unknown. In
+   Evaluate and Approve it shows the founder-review proposal. Approving still means the existing
+   Approve: Build gate, which only a person can pass. Once BJR-003 or BJR-004 is active, its KPI is
+   measured from product records: real opportunities from a Product Lab brief that Khaneil moved to
+   Evaluate, and concepts Khaneil approved for Build, counted from the activation day.
 6. **Phase 5**: revenue and finance against objectives (refunds, stale sync, missing costs).
 7. **Phase 6-7**: commerce readiness checks; weekly executive business review.
 
