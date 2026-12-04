@@ -1,0 +1,27 @@
+# Atlas Living City
+
+Khaneil, 2026-12-04: agents live a full day in the city, not only work and go home. The Living City is a
+layer on top of the daily routine planner (`src/routine/routine.ts`), not a second scheduler.
+
+Plan and audit: the project doc "Atlas Living City: audit and phased plan".
+
+## Phase 1: the Agent Lifestyle Engine (`src/lifestyle/`)
+
+Pure logic, no screens, no timers, no storage, no AI calls.
+
+- `states.ts`: the 13 lifestyle states (Working, Available, Commuting, Exploring, Socializing, Dining,
+  Exercising, Shopping, Relaxing, Attending an event, Recreational travel, Resting, Returning home), read
+  from a routine segment. Working is shown only while a verified run is running (`runWorking`).
+- `profile.ts`: traits, social style, favourite outings (the routine's own `preferences()`), daily rhythm,
+  preferred transport and how fast needs change. Seeded from the agent id, so nothing is saved.
+- `needs.ts`: simulated energy, recreation and social satisfaction, 0 to 100, worked out from the day plan
+  since 3 AM. A reload always gives the same values.
+- `labels.ts`: the hover line ("Enjoying coffee", "Walking to the Commons", "Socializing with Eleanor").
+- `engine.ts`: `lifestyleAt(routine, t)` returns state, label, place, next outing, next desk time, needs,
+  work availability and recent outings.
+
+## Rules
+
+- Lifestyle is a simulation. It never starts a workflow, sends a message, buys anything or moves money.
+- Real work still comes only from verified runs, and the routine still calls an agent back from any outing.
+- Needs and profiles are derived, never stored. Saved choices keep the routine's existing storage keys.

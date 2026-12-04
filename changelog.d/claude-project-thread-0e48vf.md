@@ -1,0 +1,1 @@
+- 2026-12-04 · Living City, step 1: Atlas can now tell what each agent is doing in its free time (dining, relaxing, exercising and more), with simulated energy, recreation and social levels worked out from its day. Nothing on screen changes yet (#PR)
