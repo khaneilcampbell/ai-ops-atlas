@@ -28,6 +28,7 @@ import type { IdentityStatus } from "../../registry/agentStatus";
 import { hasIntelligence, IntelligenceTab } from "./IntelligenceTab";
 import { RunButton } from "../../components/RunSheet";
 import { AgentMemoryPanel } from "../tasks/MemoryPanels";
+import { NinaDashboard } from "../../components/NinaDashboard";
 
 type Tab = "report" | "output" | "overview" | "workday" | "goals" | "workflow" | "intelligence" | "operations" | "governance" | "docs";
 const ALL_TABS: { id: Tab; label: string }[] = [
@@ -216,6 +217,7 @@ export function Inspector({ entry, status }: { entry: RegistryEntry; status?: { 
 
         {tab !== "output" && <ClaudeReviewHandoff agent={agent}/>}
         {tab === "output" && <AgentOutput agent={agent}/>}
+        {tab === "overview" && <NinaDashboard agentId={p.id} />}
         {tab === "overview" && (
           <div className="reg-cols">
             <dl className="kv">

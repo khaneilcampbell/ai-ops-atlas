@@ -17,6 +17,7 @@ import type { Agent } from "../catalog/types";
 import { AgentOrganizationRows } from "./Organization";
 import { BuildingTasks } from "./BuildingTasks";
 import { Head } from "./DetailHead";
+import { NinaDashboard } from "./NinaDashboard";
 
 function githubFileUrl(agent: Agent, branch = "HEAD") {
   return agent.source ? `https://github.com/${agent.repository}/blob/${branch}/${agent.source}` : undefined;
@@ -59,6 +60,7 @@ export function AgentDetail({ id, onClose }: { id: string; onClose?:()=>void }) 
         <p style={{ margin: 0, fontSize: 14 }}>{agent.purpose}</p>
         <ClaudeReviewHandoff agent={agent}/>
         <BuildingTasks agentId={agent.id}/>
+        <NinaDashboard agentId={agent.id}/>
         <dl className="kv">
           <dt>Project</dt>
           <dd>{project?.name}</dd>
