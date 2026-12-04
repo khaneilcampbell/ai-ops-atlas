@@ -103,7 +103,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Task Center | `views/tasks/TaskCenter.tsx` (828), `TaskForm.tsx` | `tasks/*` (registry, routing, lifecycle, intake) | `atlas:tasks`, `atlas:tasksAutoIntake` | Postgres `tasks`, `goals`, `projects`, `decisions`, `documents`, `agent_runs`, `ai_notes`, `idempotency_keys` (`server/data/api.ts`) |
 | Atlas database card | `views/tasks/DatabaseCard.tsx` | `data/client.ts`, `data/records.ts` | none | `/api/data/*` (Hyperdrive), Mac `/api/hooks/data-overview` |
 | Business tab (overview, pipeline, products, goals, finance, impact, advisor) | `views/business/*` | `business/*` (access, revenue, goals, kpis, advisor) | `atlas:business`, `atlas:businessMode`, `atlas:businessTab` | Stripe via `business/stripeClient.ts`, `server/stripeSales.ts` |
-| Benjaire strategic objectives (BJR-001..008, inactive proposals; no screen yet) | none yet (Business tab, Phase 2) | `business/objectives.ts` | none (code-defined; activation goes to Postgres `goals`) | `docs/benjaire-objectives.md` |
+| Benjaire strategic objectives (BJR-001..008, inactive proposals) | `views/business/ObjectivesTab.tsx` (Business tab, Strategic objectives) | `business/objectives.ts`, `business/objectivePortfolio.ts` | none (code-defined; activation goes to Postgres `goals`) | `docs/benjaire-objectives.md` |
 | Workspace / Hub | `views/product/Workspace.tsx` (951) | `product/*` | `atlas:product`, `atlas:workspaceTab` | none |
 | Spend caps and finance tower | building panel | `finance/caps.ts`, `finance/benjaire.ts` | none | `catalog/workspace/finance.yaml` |
 | Investment Operations (trade desk, research) | building panel | `finance/investments.ts`, `tradingDesk.ts` | none | Rust `investments.rs` |

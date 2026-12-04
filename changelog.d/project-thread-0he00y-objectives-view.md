@@ -1,0 +1,1 @@
+- 2026-12-04 · New Strategic objectives tab in Business: Benjaire's eight objectives with their targets, what's actually been measured, who works on each, and the next decision for you. Everything shows Unknown until real records exist, and nothing runs until you activate an objective.
