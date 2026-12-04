@@ -13,13 +13,13 @@ const wf = new Map(), execs = new Map(), n8nErr = new Map(), ghRuns = new Map(),
 for (const c of pairs('Plan n8n Reads', 'Read n8n (read only)')) {
   if (c.kind === 'none') continue;
   if (!(c.res.statusCode === 200 && c.res.body)) { n8nErr.set(c.id, why(c.res)); continue; }
-  if (c.kind === 'workflow') wf.set(c.id, c.res.body); else execs.set(c.id, (c.res.body.data || []).map((e) => ({ startedAt: e.startedAt, stoppedAt: e.stoppedAt, status: e.status, mode: e.mode })));
+  if (c.kind === 'workflow') wf.set(c.id, c.res.body); else execs.set(c.id, (c.res.body.data || []).map((e) => ({ id: e.id, startedAt: e.startedAt, stoppedAt: e.stoppedAt, status: e.status, mode: e.mode })));
 }
 for (const c of pairs('Plan GitHub Reads', 'Read GitHub (read only)')) {
   if (c.kind === 'none') continue;
   if (!(c.res.statusCode === 200 && c.res.body)) { if (c.kind === 'runs') ghErr.set(c.key, why(c.res)); continue; }
   if (c.kind === 'runs') ghTotal.set(c.key, Number(c.res.body.total_count) || 0);
-  if (c.kind === 'runs') ghRuns.set(c.key, (c.res.body.workflow_runs || []).map((r) => ({ run_started_at: r.run_started_at, created_at: r.created_at, updated_at: r.updated_at, status: r.status, conclusion: r.conclusion, event: r.event })));
+  if (c.kind === 'runs') ghRuns.set(c.key, (c.res.body.workflow_runs || []).map((r) => ({ id: r.id, run_started_at: r.run_started_at, created_at: r.created_at, updated_at: r.updated_at, status: r.status, conclusion: r.conclusion, event: r.event })));
   else { const txt = Buffer.from(String(c.res.body.content || ''), 'base64').toString('utf8'); ghCron.set(c.key, [...txt.matchAll(/cron:\s*['"]([^'"]+)['"]/g)].map((m) => m[1])); }
 }
 const atlasRes = $('Read Atlas Records').first().json || {};
@@ -37,6 +37,9 @@ const inCycle = L.agents.filter((a) => L.fullRebuild || due.has(a.id));
 const cycle = buildCycle(inCycle, ctx, { pick: L.isManual, mode: L.isManual ? 'Run by hand (every agent)' : 'Scheduled', scheduleState,
   slotSource: L.slotSource, teamsSource: L.teamsSource, sheetUrl: $('Sheet Ready').first().json.sheetUrl });
 const nowIso = new Date(nowMs).toISOString();
+// Every run read this cycle, for every agent (not only those due), in batches for the Atlas database. The
+// Plan Run Mirror and Record Runs in Atlas nodes post them; this node makes no network calls.
+const mirror = mirrorRunsOf(L.agents, ctx);
 // Files (hand run and last slot only): PDF and Excel workbook, each built on its own so one failing
 // never stops the other; the failure is logged in Run Log with a retry note.
 const attempt = (label, make) => { try { const b = make(); return { ok: true, bytes: b.length, base64: b.toString('base64') }; } catch (e) { return { ok: false, error: label + ' not built: ' + String((e && e.message) || e).slice(0, 200) }; } };
@@ -46,4 +49,4 @@ if (files) files.pdf.pages = pages;
 const rows = cycle.agents.filter((r) => due.has(r.agent_id)).map((r) => ({ ...r, last_reported_at: nowIso, execution: String($execution.id) }));
 return [{ json: { now: nowIso, nowLocal: cycle.stamp + ' New York', isManual: L.isManual, fullRebuild: L.fullRebuild, slotSource: L.slotSource, atlasNote: atlas.note, scheduleState,
   feedErrors: [...[...n8nErr].map(([id, e]) => 'n8n ' + id + ': ' + e), ...[...ghErr].map(([k, e]) => 'GitHub ' + k + ': ' + e)],
-  rows, dueIds: [...due], recRows: cycle.recs.filter((r) => due.has(r.agent_id)), schedule: cycle.schedule, sources: cycle.sources, conflicts: cycle.conflicts, cycle, files } }];
+  rows, mirror, dueIds: [...due], recRows: cycle.recs.filter((r) => due.has(r.agent_id)), schedule: cycle.schedule, sources: cycle.sources, conflicts: cycle.conflicts, cycle, files } }];
