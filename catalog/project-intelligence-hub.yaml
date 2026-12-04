@@ -436,24 +436,27 @@ agents:
   - id: atlas-task-writer
     name: Atlas Task Writer
     purpose: >-
-      n8n workflow that writes the Workflows by Agent tab of the Atlas Agent Registry sheet (every n8n
-      workflow listed under the Atlas agent that runs it), then records its run and files one low-priority
-      review task in the Atlas database through the data API with the task-writer key. No AI step; it can
-      only write tasks in the business, projects and career areas.
+      n8n workflow (the Atlas · Task desk). Every morning at 7:30 New York it files Atlas tasks for failed n8n
+      runs (one per workflow a week) and open Agent Factory proposals, at most 10, and other workflows can file
+      tasks through it. Run by hand, it also writes the Workflows by Agent tab of the Atlas Agent Registry sheet.
+      It uses the data API's task-writer key: no AI step, and it can only write tasks in the business,
+      projects and career areas.
     framework: n8n
     owned_by: agent-operations-lead
     model: None (plain code, no AI step)
     runtime: n8n Cloud
-    status: paused
-    trigger: Run by hand in n8n (unpublished draft)
-    last_run: 2026-11-20T13:34:24Z
+    status: active
+    trigger: Daily 7:30am New York (n8n schedule, published); other n8n workflows can also file tasks through it
+    last_run: 2026-12-04T09:56:55Z
     history:
       - at: 2026-11-19
         event: Built as an unpublished n8n draft that writes the Workflows by Agent sheet tab; its database steps were skipped until the data key was added in n8n
       - at: 2026-11-20
         event: Khaneil added the data key in n8n and Cloudflare; a hand run recorded its run and filed the first task in the Atlas database
+      - at: 2026-12-04
+        event: "Published at Khaneil's request as the Atlas · Task desk: daily 7:30am New York it files tasks for failed n8n runs (one per workflow a week) and open Agent Factory proposals, at most 10. Its task step had the wrong key and was refused (run 1603); fixed to the Atlas data key, run 1605 filed 2 tasks"
     links:
-      - label: n8n workflow (Task writer)
+      - label: n8n workflow (Atlas · Task desk)
         url: https://khancam15.app.n8n.cloud/workflow/aYk4xDGoE4HgAi2G
     permissions:
       - 'Atlas data API key "task-writer" (ATLAS_DATA_KEYS): reads goals, projects, tasks, decisions and shared or internal documents; writes tasks only, in the business, projects and career areas'
@@ -467,7 +470,7 @@ agents:
       classification:
         type: B
         confidence: verified
-        evidence: n8n workflow aYk4xDGoE4HgAi2G (unpublished draft) run 842 on 2026-11-20 got status ok from /api/hooks/data/status, recorded its run and created one task (201)
+        evidence: n8n workflow aYk4xDGoE4HgAi2G (published 2026-12-04) run 1605 on 2026-12-04 filed 2 tasks and recorded its run; earlier run 842 on 2026-11-20 got status ok from /api/hooks/data/status, recorded its run and created one task (201)
       mission:
         problem: Atlas's database needs a safe, tested way for n8n to file tasks, and Khaneil needs a list of which agent runs each n8n workflow.
         outcomes:
@@ -476,7 +479,7 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Write the Workflows by Agent sheet tab, Record its run in the Atlas database, File one review task per day]
+        tasks: [File tasks for failed n8n runs and open Agent Factory proposals each morning, File tasks other workflows send it, Write the Workflows by Agent sheet tab when run by hand, Record its runs in the Atlas database]
         tools: [Google Sheets, Atlas data API]
         inputs: [The catalog on GitHub, The Agent Registry sheet, The n8n workflow list]
         outputs: [Workflows by Agent sheet tab, A run and a task in the Atlas database]
@@ -486,19 +489,19 @@ agents:
         limitations:
           - Writes tasks only; it cannot change goals, projects, decisions or documents
           - A change to a task Khaneil owns waits for his approval
-          - Runs only when started by hand
+          - At most 10 tasks a run; never reopens a task Khaneil closed
       goals:
-        objective: Keep the workflow list current and prove the n8n to database path works.
+        objective: Turn n8n failures and Agent Factory proposals into Atlas tasks without duplicates.
         review_frequency: Monthly
         kpis:
           - name: Run success rate
             kind: reliability
-            target: Every hand run records its run and task
+            target: Every run records its run and files its tasks
             target_value: 100
             direction: min
             basis: A failed write means the data key or the site needs attention
       execution:
-        trigger_type: manual
+        trigger_type: scheduled
         environment: n8n
       governance:
         autonomy: 1

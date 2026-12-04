@@ -506,12 +506,14 @@ agents:
     owned_by: career-studio-lead      # with the Career Execution Agent, under the Career Studio Lead
     model: none (plain code scoring; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: n8n form behind an n8n sign-in, on demand (draft, not published yet)
+    status: active
+    trigger: n8n form behind an n8n sign-in, on demand (published)
     last_run: null
     history:
       - at: 2026-11-29
         event: Built as an unpublished n8n draft; engine and workflow nodes tested on synthetic profiles and job pages, no real run yet
+      - at: 2026-12-04
+        event: "Checked in n8n: it is published (live version = current version), so Atlas now shows it as active at Khaneil's request. No real run yet; it runs when Khaneil fills in the form"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/qVPpxAMI6BvKuJEh
@@ -558,7 +560,7 @@ agents:
       governance:
         autonomy: 1
         autonomy_note: Research and drafts only. No AI calls, no emails, nothing sent to a company or recruiter. Khaneil reviews every file.
-        approval: Built as a draft; Khaneil publishes it in n8n
+        approval: Published in n8n; Khaneil fills in the form and reviews every file
         data_sensitivity: confidential
         credential_owner: Khaneil (n8n credentials)
         risk: low
@@ -566,7 +568,7 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/career-studio.md
         known_issues:
-          - Not published yet, so it has no real run
+          - Published, but no real run yet
         improvements:
           - Choose a job in Atlas and build tailored resume and cover letter drafts
           - Remove files from the Output Library from Atlas

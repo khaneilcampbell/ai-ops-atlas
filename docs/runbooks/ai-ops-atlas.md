@@ -128,3 +128,18 @@ Trading Reporting (automations at Robin Exchange, owned by Atlas Health Monitor)
 - **Stop it:** keep (or put back) the Robinhood order tools in the deny list in
   `~/.claude/settings.json` on the Mac; with Robinhood trade approvals on, every order also waits for
   Khaneil in the Robinhood app. Disconnect in the panel deletes the snapshot and journal.
+
+## Tech accessories price watch
+
+Nadia Ferreira's weekly n8n workflow (Market & Growth Analyst), no AI:
+[Nadia · Tech accessories price watch](https://khancam15.app.n8n.cloud/workflow/cXim3QOlgozbm4VW).
+Mondays 8am New York it reads the public product lists of 7 accessory brands and saves a brief and a
+price spreadsheet to the Output Library.
+
+- **Healthy:** the newest "Tech accessories price watch" in the Output Library is from this week and
+  its Stores section lists all 7 brands as read.
+- **When it fails:** a brand that stops answering shows as "not read" in the brief; remove it from
+  `STORES` in the Read store prices node or swap in another brand. A Library save error is the
+  "Atlas reports" credential or the Atlas site.
+- **Stop it:** unpublish the workflow in n8n. It buys nothing and contacts no one; at most it files one
+  low-priority task a week through the Task desk.
