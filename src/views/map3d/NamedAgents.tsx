@@ -13,6 +13,7 @@ import { useTasks } from "../../tasks/store";
 import type { StoredTask } from "../../tasks/types";
 import { useN8nRuns } from "../../n8n/runs";
 import { SELF_REPORTS, reportTimeOn, reportsLive } from "../../selfReports/selfReports";
+import { lifestyleWeigher } from "../../lifestyle/utility";
 import { useFreeTimeRequests } from "../../routine/freeTime";
 import { activityText, planRoutine, segmentAt, type Routine, type RoutineEnv, type Segment } from "../../routine/routine";
 import type { OpRun } from "../../routine/operations";
@@ -220,7 +221,7 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
       const env = envs.get(id), o = ops.ops.get(id);
       const at = reporting && reportPlace ? reportTimeOn(SELF_REPORTS, id, ops.now) : null;
       const report = at !== null && reportPlace ? { at, option: reportPlace } : null;
-      if (env && o) out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report }));
+      if (env && o) out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report, weigh: lifestyleWeigher(id) }));
     }
     return out;
   }, [ids, envs, ops.ops, ops.now, held, freeTime, reporting, reportPlace]);

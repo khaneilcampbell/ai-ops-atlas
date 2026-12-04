@@ -283,6 +283,21 @@ export function anchorAt(seg: Segment, t: number): Anchor {
   return { spot: seg.at };
 }
 
+/** What a free-time weigher sees when the planner picks the next outing (Living City, src/lifestyle/utility.ts). */
+export interface OutingContext {
+  /** When the pick is made (ms). */
+  t: number;
+  timeZone: string;
+  /** The weight the planner would use on its own (its likes, or the outside-own-building share). */
+  base: number;
+  /** Walking seconds from where the agent is to the outing. */
+  travelSecs: number;
+  /** The day planned so far, before this pick. */
+  segments: readonly Segment[];
+}
+/** Re-weighs a free-time outing. Must be pure: the same inputs give the same weight, so the day stays reload-safe. */
+export type OutingWeigher = (option: LeisureOption, ctx: OutingContext) => number;
+
 export interface RoutineInput {
   personaId: string;
   ops: AgentOps;
@@ -297,6 +312,8 @@ export interface RoutineInput {
    * "any" picks one it likes. Only the picture changes: work still calls it in as usual.
    */
   outing?: { kind: LeisureKind | "any"; at: number } | null;
+  /** Living City: re-weighs ordinary free-time picks by simulated needs, distance and recent visits. Without it, likes alone. */
+  weigh?: OutingWeigher | null;
   /**
    * Its daily self-report (selfReports.ts): at `at`, if the agent is in its free time, it walks to
    * `option` (the Data Intelligence Center) and stays a few minutes. Passed only while the report
@@ -463,7 +480,9 @@ export function planRoutine(input: RoutineInput): Routine {
         // found there or at their desks, with an outing now and then.
         const others = pool.reduce((s, o) => s + (o.kind === "office" ? 0 : likes[o.kind]), 0);
         const near = others > 0 ? (others * ROUTINE.nearOffice) / (1 - ROUTINE.nearOffice) : 1;
-        const weight = (o: LeisureOption) => (o.kind === "office" ? near : likes[o.kind]);
+        const plain = (o: LeisureOption) => (o.kind === "office" ? near : likes[o.kind]);
+        const weigh = input.weigh;
+        const weight = weigh ? (o: LeisureOption) => Math.max(0, weigh(o, { t: cur.t, timeZone: tz, base: plain(o), travelSecs: env.travel(cur.at, o.spot), segments })) : plain;
         const total = pool.reduce((s, o) => s + weight(o), 0);
         let r = rand(seed) * total;
         for (const o of pool) {

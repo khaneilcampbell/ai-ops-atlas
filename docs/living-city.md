@@ -25,3 +25,17 @@ Pure logic, no screens, no timers, no storage, no AI calls.
 - Lifestyle is a simulation. It never starts a workflow, sends a message, buys anything or moves money.
 - Real work still comes only from verified runs, and the routine still calls an agent back from any outing.
 - Needs and profiles are derived, never stored. Saved choices keep the routine's existing storage keys.
+
+## Phase 2: utility-based free-time choice (`src/lifestyle/utility.ts`)
+
+The planner still makes its seeded, weighted pick, so the same day always plays out the same way. The map
+passes `weigh: lifestyleWeigher(id)` to `planRoutine`, which re-weighs each ordinary free-time outing by:
+
+- simulated needs (low social favours the café, low recreation the yacht, park or arena; a tired agent skips the arena),
+- traits (quiet agents lean to calm places, sociable and active ones to busy places),
+- its lunch break (the café, at a time that differs per agent),
+- the walk there (weight halves at 8 minutes, never zero),
+- cooldowns (the same place within 90 minutes, the same kind within 45).
+
+Manual Free time requests are unchanged. Occupancy, friends present and city events join the score in
+later phases.
