@@ -82,6 +82,8 @@
 
 /* Strategic objectives (BJR-001..008) */
 .biz-obj-note { margin-bottom: var(--space-6); }
+.biz-obj-note > .btn { align-self: flex-start; margin-top: var(--space-2); }
+.biz-review + .biz-review { margin-top: var(--space-4); }
 .biz-obj { display: flex; flex-direction: column; gap: var(--space-3); }
 .biz-obj h3 { margin: 0; }
 .biz-obj p { margin: 0; }

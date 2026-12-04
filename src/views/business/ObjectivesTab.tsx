@@ -11,6 +11,10 @@ import { approvalCategories, BENJAIRE_OBJECTIVES } from "../../business/objectiv
 import { AUTONOMY_INFO } from "../../executive/types";
 import type { BusinessData } from "../../business/types";
 import { dayKey } from "../../lib/timezone";
+import { useAgentReports } from "../../reports/client";
+import { PRODUCT_LAB_AGENT } from "../../reports/productLab";
+import { briefFor } from "../../business/discoveryFactory";
+import { reviewMarkdown, weeklyReview } from "../../business/weeklyReview";
 import { CATEGORY_LABEL } from "../../tasks/types";
 import { ErrorLine, Field, nowIso, pct, Panel, Tile } from "./parts";
 
@@ -32,6 +36,7 @@ export function ObjectivesTab({ data, agentName }: { data: BusinessData; agentNa
   const cards = useMemo(() => objectives.map((o) => objectiveCard(o, data, agentName, at, objectives)), [objectives, data, agentName, at]);
   const ov = useMemo(() => objectivesOverview(objectives, data), [objectives, data]);
   const selected = cards.find((c) => c.objective.id === open);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   return (
     <>
@@ -39,6 +44,7 @@ export function ObjectivesTab({ data, agentName }: { data: BusinessData; agentNa
         <b>{ov.active === 0 ? "All eight objectives are proposals." : `${ov.active} active · ${ov.proposed} proposed.`}</b>
         <span>Nothing runs until you activate an objective with a target date and an approved budget. Agents recommend; you decide. Figures come from verified records only, and anything not measured yet says Unknown.</span>
         <StatusSource goals={goals} />
+        <button className="btn" onClick={() => setReviewOpen(true)}><Icon name="pulse" size={14} /> Weekly business review</button>
       </div>
 
       <div className="tiles biz-kpis">
@@ -62,6 +68,7 @@ export function ObjectivesTab({ data, agentName }: { data: BusinessData; agentNa
           <ObjectiveMissions c={selected} missionsState={missionsState} missions={missions} onPlanned={refreshMissions} />
         </ObjectiveDetail>
       )}
+      {reviewOpen && <WeeklyReviewPanel cards={cards} data={data} missions={missionsState.state === "ready" ? missions : null} onClose={() => setReviewOpen(false)} />}
     </>
   );
 }
@@ -335,5 +342,46 @@ function ObjectiveFinance({ c, data }: { c: ObjectiveCard; data: BusinessData })
         {f.freshness.state === "stale" && <Icon name="alert" size={12} />} {freshnessLine(f.freshness)}
       </p>
     </section>
+  );
+}
+
+/**
+ * BJR-008's weekly executive business review, built on demand from the records this tab already
+ * reads. Nothing is stored, sent or scheduled: copying the Markdown is the only way it leaves.
+ */
+function WeeklyReviewPanel({ cards, data, missions, onClose }: { cards: readonly ObjectiveCard[]; data: BusinessData; missions: readonly MissionView[] | null; onClose: () => void }) {
+  const briefs = useAgentReports(PRODUCT_LAB_AGENT);
+  const [copied, setCopied] = useState(false);
+  const review = useMemo(() => {
+    const now = Date.now();
+    return weeklyReview({
+      weekEnding: dayKey(now),
+      cards,
+      week: financeView(data, dayKey(now - 6 * 86_400_000), now),
+      allTime: financeView(data, null, now),
+      products: data.products.filter((p) => p.provenance === "real"),
+      briefFor: (p) => briefFor(p, briefs.reports),
+      missions,
+    });
+  }, [cards, data, missions, briefs.reports]);
+  const copy = async () => {
+    await navigator.clipboard.writeText(reviewMarkdown(review));
+    setCopied(true);
+  };
+  return (
+    <Panel title="Weekly business review" eyebrow={`Week ending ${review.weekEnding}`} onClose={onClose}>
+      <p className="muted small">Built by Atlas from verified records only, the moment you open it. Unknown means not measured, never zero. Missions are judged by what changed in their objective, not by how busy they were.</p>
+      {review.sections.map((sec) => (
+        <section key={sec.heading} className="biz-review">
+          <div className="section-title">{sec.heading}</div>
+          <ul className="biz-list">
+            {sec.lines.map((l) => <li key={l}>{l}</li>)}
+          </ul>
+        </section>
+      ))}
+      <div className="row">
+        <button className="btn" onClick={() => void copy()}>{copied ? "Copied" : "Copy as Markdown"}</button>
+      </div>
+    </Panel>
   );
 }
