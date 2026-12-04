@@ -130,7 +130,16 @@ the name; it is the kit running for Benjaire, not a second product (recommended 
    means not verified. Refund handling has no workflow, so it says so and the product can't show
    "ready". Nothing is published or switched on. Existing Stripe-triggered workflows are untouched, and
    launching stays the person-only Launch gate.
-8. **Phase 7**: weekly executive business review.
+8. **Phase 7**: weekly executive business review (`src/business/weeklyReview.ts`, BJR-008). The
+   Weekly business review button on Strategic objectives builds the review on demand from the same
+   records the tab reads: revenue (verified Stripe sales, this week and all time, plus import
+   freshness), objective progress and missed target dates, product opportunities by factory stage,
+   operational risks and missing evidence, mission performance per objective (missions completed set
+   against the objective's verified change, never activity counts), invoiced AI and hosting costs,
+   commercial blockers, your decisions in priority order and next actions. It recommends the next
+   objective to activate: the highest-priority proposal whose dependencies are active. It can be
+   copied as Markdown. Nothing is stored, sent or scheduled. Saving reviews to the Output Library or
+   generating them on a schedule (n8n) is a write action and waits for Khaneil's OK.
 
 Blockers outside code: the n8n bridge key (ATLAS-002 403) must be fixed before any live dispatch or
 Stripe read is trusted.
