@@ -23,6 +23,7 @@
 //   POST memory/<id>/review           verify, dispute, revise or retire (Khaneil only)
 //   POST memory/<id>/share|unshare    share verified memory with a department (Khaneil only; 0009)
 //   GET  knowledge/departments        shared knowledge per department (Khaneil only; 0009)
+//   GET  memory/learning              which memories helped runs pass; verify/review suggestions (Khaneil only)
 //   GET  memory/agents/<agentId>      one agent's memory, runs and performance
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST maintenance/sweep            mark stale runs timed out, expire working memory (Khaneil only)
@@ -56,6 +57,7 @@ import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, withRetry, type Db, type DbEnv } from "./db";
 import { departmentKnowledge, shareMemory } from "../memory/knowledge";
+import { memoryLearning } from "../memory/learning";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports } from "./agentReports";
 import { dataHealth, windowHoursOf } from "./health";
@@ -299,6 +301,7 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b === "prepare" && !c) return mem("memory.prepare", prepare);
     if (method === "GET" && b === "search" && !c) return mem("memory.search", search);
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
+    if (method === "GET" && b === "learning" && !c) return mem("memory.learning", memoryLearning, { ownerOnly: true });
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
     if (method === "POST" && b && c === "review" && !d) return mem("memory.review", reviewMemory, { ownerOnly: true, idempotent: true });
     if (method === "POST" && b && (c === "share" || c === "unshare") && !d) return mem(`memory.${c}`, (ctx) => shareMemory(ctx, c === "share"), { ownerOnly: true, idempotent: true });
