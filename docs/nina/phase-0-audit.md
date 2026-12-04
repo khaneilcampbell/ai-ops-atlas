@@ -45,7 +45,7 @@ runs, no delegation. Everything Nina has done is the pull request history on the
 | SEO basics | Title, meta description, canonical URL, 9 Open Graph and 4 Twitter tags, JSON-LD `Person` graph, `lang="en"`, one `h1`, no image without `alt` |
 | Sitemap and robots | `robots.txt` allows all and names the sitemap. Sitemap lists 13 URLs, every page except `404.html` |
 | Repo checks on `main` (d8b4543) | `build.py --check` pass, `site_audit.py` 14 pages 0 failures 0 warnings, `security-check.sh` 133 pass 0 fail |
-| Response headers, TLS certificate expiry, DNS records | **Not documented.** The cloud sandbox's network refuses the site and the page's own CSP blocks script requests. NINA-001 will measure these from n8n |
+| Response headers, TLS certificate expiry, DNS records | **Not documented.** The cloud sandbox's network refuses the site and the page's own CSP blocks script requests. Atlas's existing website checks measure certificate and DNS on the live site, and NINA-001 records them |
 | Code scanning and Dependabot alerts | **Not documented.** Atlas's GitHub access is refused on those APIs |
 | Lighthouse performance and SEO scores | Not documented. CI scores accessibility only |
 
@@ -58,7 +58,7 @@ runs, no delegation. Everything Nina has done is the pull request history on the
 | Tasks and delegation | Postgres `tasks`, `mission_tasks`, `mission_dependencies`, `department_handoffs`; `src/tasks/*`, `src/missions/*` with delegation depth limits | Real |
 | Approvals | Postgres `approvals`; `src/approvals/*`; `src/missions/governance.ts` `SENSITIVE_ACTIONS` (deploy, publish, money...) always wait for Khaneil | Real |
 | Strategic initiative with measurable objectives | Postgres `goals`, `goal_measurements`, `goal_dependencies`; `src/strategy/*` (drafts in `seeds.ts`) | Real schema, Phase 1 merged (#617) |
-| Website incidents and deploys | `src/properties/*` already lists khaneilcampbell.com with GitHub Pages deployments; Website Management view | Real (read only) |
+| Website checks, incidents and deploys | `server/properties.ts` already checks khaneilcampbell.com's DNS (DoH), certificate (crt.sh), registration (RDAP), reachability and PageSpeed, cached per check; `src/properties/incidents.ts` turns them into incidents; Website Management view | Real (read only). NINA-001 reuses all of it |
 | Natural-language commands | Natural language Mission Control (#587, merged): plan, autonomy level, validated results | Real |
 | Run now / command actions | On-demand Run step 1 (#623, merged): task picker and dry run. Live runs are step 2, not started | Partial |
 | n8n patterns | Atlas · System Health Check (`dNjG5zzqCdRsxTbM`, active): fixed rules first, optional capped model call, files to the Output Library | Real, the model for NINA-001 |
@@ -83,9 +83,9 @@ The spec's titles don't all match the catalog. Relationships will use the catalo
 
 ## 5. Gaps and decisions for Khaneil
 
-1. **Visitor analytics (NINA-007).** The privacy page promises none. Options: keep the promise and report the
-   gap; add cookieless Cloudflare Web Analytics (changes the privacy page and CSP); or rely on Search Console,
-   which needs no script on the site. Asked on a decision card.
+1. **Visitor analytics (NINA-007). Decided 2026-12-04: keep the no-analytics promise.** No tracking script is
+   added. NINA-007 reports visitor data as an integration gap and uses Search Console (no script on the site)
+   once it is connected.
 2. **Search Console** must be connected for NINA-003's search data. Until then NINA-003 checks only what the
    pages themselves show.
 3. **LinkedIn**: only an export Khaneil supplies; no scraping.
@@ -97,9 +97,9 @@ The spec's titles don't all match the catalog. Relationships will use the catalo
 | Step | Delivers | Spec phases | Depends on |
 | --- | --- | --- | --- |
 | 1 (this PR) | Audit, plan, catalog matches what is live | 0 | none |
-| 2 | **NINA-001 Website Reliability Monitor**: plain-code checks (HTTP, latency, TLS expiry, DNS, sitemap pages, GitHub Pages deploy status), Atlas incident on failure, n8n workflow as an unpublished draft, no model calls | 2, 9 | `recordAgentRun` for run records |
+| 2 (this PR) | **NINA-001 Website Reliability Monitor**: `/api/hooks/website-health` reuses the property checks and incident rules and adds every sitemap page; n8n draft records changes in the Output Library; no model calls. Runbook: [website-reliability.md](website-reliability.md) | 2, 9 | none (moves to `recordAgentRun` once it merges) |
 | 3 | **Security and SEO checks in the site repo** (NINA-003, NINA-006 deterministic part): sitemap integrity, canonical and meta checks, exposed-file checks, added to Site Checks so they run free on GitHub | 2 | none |
-| 4 | **Nina's knowledge** as typed records in the shared memory store (architecture, decisions, fixes, brand rules, owner preferences, approved and rejected recommendations), with retrieval by task | 1 | #626 memory engine |
+| 4 | **Nina's knowledge** as records in the shared memory store (migration 0003, `server/memory/service.ts`, `docs/agent-memory.md`): kinds fact, procedure, lesson, context; scoped by `agent_id: site-builder`, `project_id: portfolio-site`; pre-run `memory/prepare` by task key for budgeted retrieval. Needs Nina's own agent key and policy entry in `server/data/policy.ts` | 1 | none (store is on `main`) |
 | 5 | **Project Digital Authority** as a draft goal with objectives and measures in `atlas.goals`, backlog linked to the Task Center; becomes active when Khaneil confirms | 4 | Life Strategy Center (#617) |
 | 6 | **Nina's dashboard** inside the existing agent panel (no new tab): website health, engineering, knowledge, delegations, costs, each metric labelled live, stale, unavailable or simulated | 6 | 2 |
 | 7 | **Collaboration**: delegations to the six agents through `mission_tasks` and `department_handoffs`, with the existing depth and duplicate limits | 3 | 4 |

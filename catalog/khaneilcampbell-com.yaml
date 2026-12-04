@@ -77,6 +77,7 @@ agents:
           - site-checks
           - site-codeql
           - site-workflow-lint
+          - nina-website-reliability
         limitations:
           - Works only when Khaneil asks
           - Opens pull requests; Khaneil reviews and merges them
@@ -498,6 +499,83 @@ agents:
       docs:
         technical: README.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/phase-0-audit.md
+        last_review: 2026-12-04
+
+  # NINA-001 (2026-12-04, Nina's website engineer upgrade, step 2). Plain-code checks; unpublished n8n draft.
+  - id: nina-website-reliability
+    name: Website Reliability Monitor
+    purpose: >-
+      n8n workflow that asks Atlas every 30 minutes whether khaneilcampbell.com is healthy (reachability, DNS,
+      certificate, registration, PageSpeed and every sitemap page, all plain code) and records a run in the
+      Output Library when an incident opens or closes, the verdict changes, or once a day. A new critical
+      incident waits there for Khaneil. It fixes nothing and calls no model.
+    framework: n8n
+    owned_by: site-builder
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Every 30 minutes once published (unpublished draft); run by hand in n8n
+    source: ops/website-reliability/engine.cjs
+    last_run: null
+    history:
+      - at: 2026-12-04
+        event: Built as an unpublished n8n draft with the Atlas website-health hook (server/websiteHealth.ts); engine and hook tested on fixtures, no real run yet. Publishing waits for Khaneil
+    links:
+      - label: n8n workflow
+        url: https://khancam15.app.n8n.cloud/workflow/TabixgdIOwQocr2R
+    permissions:
+      - 'Atlas website-health hook: read only, through the existing "Atlas Sync" credential'
+      - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+    registry:
+      title: "Portfolio · Website Reliability Monitor"
+      tier: specialized
+      category: engineering
+      subcategory: Site reliability
+      automation_category: monitoring
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow; the verdict is plain code in server/websiteHealth.ts and the record rules in ops/website-reliability/engine.cjs; no model calls
+      mission:
+        problem: Nobody notices when the portfolio site, a page, its certificate or its domain breaks until a recruiter does.
+        outcomes:
+          - An incident record within 30 minutes of a site, page, certificate or domain problem
+          - A recovery record when it clears
+        beneficiaries: [Khaneil, Site visitors]
+      responsibilities:
+        tasks: [Ask Atlas for the site's health verdict, Compare open incidents with the last run, Record changes and a daily heartbeat in the Output Library, Flag new critical incidents for Khaneil]
+        tools: [Atlas website-health hook, Output Library]
+        inputs: [Its 30-minute schedule]
+        outputs: [Website reliability run record in the Output Library]
+        dependencies:
+          - n8n Cloud, with the Atlas Sync and Atlas reports credentials
+          - Atlas site with USAGE_SYNC_TOKEN set
+        limitations:
+          - A check Atlas can't run makes the verdict unknown, never healthy
+          - Response headers beyond HSTS and the GitHub Pages deploy state are not checked yet
+          - Critical incidents wait in the Output Library; no email or phone alert yet
+      goals:
+        objective: Know about any site outage, broken page or expiring certificate within 30 minutes.
+        review_frequency: Monthly
+        kpis:
+          - name: Time to detect
+            kind: reliability
+            target: Within 30 minutes of a problem
+            basis: The schedule interval
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+        stages: [Read verdict, Decide, Record]
+      governance:
+        autonomy: 0
+        autonomy_note: Observes and records only. No fixes, deploys or messages.
+        approval: Khaneil publishes the workflow
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/website-reliability.md
         last_review: 2026-12-04
 
   # Career Studio Lead (2026-11-29, Khaneil asked for a full profile agent for the career work).

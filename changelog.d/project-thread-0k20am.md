@@ -1,1 +1,1 @@
-- 2026-12-04 · Nina Petrova's website engineer upgrade, step 1: an audit of khaneilcampbell.com and the plan, and Nina's tab data now lists the three site checks that were live but missing (#628)
+- 2026-12-04 · Nina Petrova's website engineer upgrade, steps 1 and 2: an audit of khaneilcampbell.com and the plan, the three site checks that were missing from Nina's tab data, and a website reliability monitor that checks the site, its certificate and every page (an n8n draft until you publish it) (#628)
