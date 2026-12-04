@@ -172,7 +172,7 @@ function activityOf(seg: Segment): string {
   if (seg.phase === "to_desk") return "Going to desk";
   if (seg.phase === "leaving") return "Leaving office";
   if (seg.phase === "completed") return "Task completed";
-  return seg.activity === "at_home" ? "At home" : seg.activity === "commuting" ? "Commuting" : seg.activity === "walking" ? "Walking" : seg.activity === "visiting" ? "Visiting" : "Relaxing";
+  return seg.activity === "at_home" ? "At home" : seg.activity === "commuting" ? "Commuting" : seg.activity === "walking" ? "Walking" : seg.activity === "visiting" ? "Visiting" : seg.activity === "waiting" ? "Waiting for a ride" : "Relaxing";
 }
 
 /** The roster line for an outing (café, marketplace and waterfront named; anything unknown is "outside its building"). */
@@ -198,6 +198,8 @@ export function leisureText(kind: string): string {
       return "Browsing the marketplace (simulated)";
     case "waterfront":
       return "Walking along the waterfront";
+    case "car":
+      return "Riding in an Atlas car";
     case "home":
       return "At home";
     default:

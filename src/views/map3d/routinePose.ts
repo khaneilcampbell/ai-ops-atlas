@@ -7,6 +7,8 @@ import type { Pt3 } from "./roads";
 import { goldJetRide } from "./goldJetIds";
 import { GOLD_JET_NAME, airportClockAt, goldJetLive, goldJetMapPose, goldJetState } from "./goldJetPlan";
 import { riderPoint, type CityPlaces, type CityRoutes } from "./routinePlaces";
+import { carRiderPoint } from "./agentRides";
+import { trainRide } from "./trainRide";
 import { TERRACE_H } from "./scene";
 import { AGENT_BODY, passWidth, seatedOrigin } from "./agentBody";
 import { YACHT_SCALE } from "./yachtPlan";
@@ -190,11 +192,18 @@ export function routinePose(seg: Segment, c: PoseContext): DrawnPose | null {
       // In the terminal: the airport's "agents inside" marker shows it when the map has one.
     return { x: stand[0], y: stand[1], z: stand[2], yaw: spot.yaw, figure: false, badge: c.roofMarker ? null : [stand[0], stand[1] + 0.55, stand[2]], ...(c.roofMarker ? { marked: true } : {}), sit: 0, typing: false, walking: false, officeScale: null, place: where };
     }
+    if (kind === "car") {
+      // In an Atlas car between getting in and getting out: its badge rides on the car's roof.
+      const q = c.wall >= seg.times.board - 1000 ? carRiderPoint(c.personaId, c.wall) : null;
+      if (!q) return at(stand[0], stand[1], stand[2], spot.yaw, { place: spot.label });
+      return { x: q[0], y: q[1], z: q[2], yaw: 0, figure: false, badge: [q[0], q[1] + 0.3, q[2]], sit: 1, typing: false, walking: false, officeScale: null, place: seg.note };
+    }
     const p = riderPoint(c.places, kind, c.personaId, c.wall, c.yacht);
     if (!p) return at(stand[0], stand[1], stand[2], spot.yaw, { place: spot.label });
     // Seated in its cabin: hips on the bench (p is the seat surface), facing out of the wheel.
     if (kind === "wheel") return at(p[0], seatedOrigin(p[1], c.scale), p[2], 0, { sit: 1, place: `${spot.label}, ${seg.times.seat ?? "a cabin"}` });
-    if (kind === "train") return { x: p[0], y: p[1], z: p[2], yaw: 0, figure: false, badge: [p[0], p[1] + 0.35, p[2]], sit: 1, typing: false, walking: false, officeScale: null, place: `On the train, ${seg.times.seat ?? "a carriage"}` };
+    // While you ride the train yourself its carriages show the riders seated (TrainRide), so the badge is left out then.
+    if (kind === "train") return { x: p[0], y: p[1], z: p[2], yaw: 0, figure: false, badge: trainRide.active ? null : [p[0], p[1] + 0.35, p[2]], sit: 1, typing: false, walking: false, officeScale: null, place: seg.option.id.startsWith("trip:") ? `${seg.note}, ${seg.times.seat ?? "a carriage"}` : `On the train, ${seg.times.seat ?? "a carriage"}` };
     // Riding the yacht yourself: her decks (office/YachtRide.tsx) seat the agents aboard, so the map leaves them out then.
     if (kind === "yacht" && yachtRide.active) return { x: p[0], y: p[1], z: p[2], yaw: 0, figure: false, badge: null, sit: 1, typing: false, walking: false, officeScale: null, place: "Aboard the Atlas yacht" };
     // The yacht: on her aft deck wherever she is (never on the water), on the sofa or at the stern rail.

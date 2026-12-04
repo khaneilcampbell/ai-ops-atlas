@@ -24,6 +24,7 @@ import { AgentTaskCard } from "./AgentTaskCard";
 import { selectCityAgent, useCityAgents } from "./cityAgentsStore";
 import { namedAgentAt, type NamedAgent, type NamedAgentPlan } from "./namedAgentPlan";
 import { routineEnv, type CityPlaces, type CityRoutes } from "./routinePlaces";
+import { CityRides, withTrips } from "./agentRides";
 import { routinePose } from "./routinePose";
 import { cafeVisits } from "./cafeVisits";
 import { hideGait, newGait, stepGait, type Gait } from "./walkerFigure";
@@ -210,7 +211,12 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
   const [, setCardTick] = useState(0);
 
   // Each agent's day, recomputed when its runs change or the clock ticks (useRoutineOps, every 20 s while visible).
-  const envs = useMemo(() => new Map<string, RoutineEnv | null>(ids.map((id) => [id, routes ? routineEnv(routes, id) : null])), [ids, routes]);
+  // Trips by car and train share one set of Atlas cars and kerbs for the whole team (agentRides.ts).
+  const rides = useMemo(() => (routes ? new CityRides(routes, routes.places.roads) : null), [routes]);
+  const envs = useMemo(() => new Map<string, RoutineEnv | null>(ids.map((id) => {
+    const env = routes ? routineEnv(routes, id) : null;
+    return [id, env && rides ? withTrips(env, rides, id) : env];
+  })), [ids, routes, rides]);
   // Daily self-reports at Business Operations HQ (it houses the Data Intelligence Center module): walked only while the report workflow is published in n8n.
   const n8n = useN8nRuns();
   const reportPlace = routes?.places.report;
@@ -221,10 +227,13 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
       const env = envs.get(id), o = ops.ops.get(id);
       const at = reporting && reportPlace ? reportTimeOn(SELF_REPORTS, id, ops.now) : null;
       const report = at !== null && reportPlace ? { at, option: reportPlace } : null;
-      if (env && o) out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report, weigh: lifestyleWeigher(id) }));
+      if (!env || !o) continue;
+      rides?.beginPlan(id);
+      out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report, weigh: lifestyleWeigher(id) }));
+      rides?.endPlan(id);
     }
     return out;
-  }, [ids, envs, ops.ops, ops.now, held, freeTime, reporting, reportPlace]);
+  }, [ids, envs, rides, ops.ops, ops.now, held, freeTime, reporting, reportPlace]);
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
   // Café seats and counter places, shared out across everyone's visits so no two agents take one chair.

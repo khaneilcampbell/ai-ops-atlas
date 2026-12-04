@@ -56,6 +56,8 @@ const STAY_STATE: Record<LeisureKind, LifestyleState> = {
   marketplace: "shopping",
   waterfront: "relaxing",
   home: "resting",
+  // A trip by Atlas car (agentRides.ts) is a way of getting somewhere.
+  car: "commuting",
 };
 
 /** Who else shares the moment, and whether it is part of a city event. Both optional: later phases fill them. */
@@ -89,6 +91,8 @@ export function stateOf(seg: Segment | null, ctx: StateContext = {}): LifestyleS
   }
   // stay or ride
   if (seg.activity === "at_home") return "resting";
+  // Waiting at the kerb or on the platform, or riding a car or train to somewhere (agentRides.ts trips): on the way.
+  if (seg.activity === "waiting" || optionOf(seg)?.id.startsWith("trip:")) return "commuting";
   if (optionOf(seg) && isReport(seg)) return "available";
   if (ctx.event) return "attending_event";
   const o = optionOf(seg);

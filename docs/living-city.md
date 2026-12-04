@@ -66,3 +66,30 @@ One module answers "who is there now" from the published routines, and both side
 - Every figure is drawn by `AgentFigure` with the agent's own city look (`cityFigureFor`), as on the map and in
   Circa Residences. All of it stays simulation: no tickets, bookings or purchases exist.
 - `outingPresence.test.ts` ties the two sides (same people, seats inside the hull, out of the aisles).
+
+## Getting around: Atlas cars and the train (`src/views/map3d/agentRides.ts`)
+
+The day plan (`routine/routine.ts`) asks `env.trip` how to reach each outing. `CityRides` answers for every agent at
+once, so two agents never share a car at the same time:
+
+- **Auto** (the default, and what agents use for outings they pick themselves) walks short hops and books an Atlas car
+  or the Atlas Loop train for longer ones. Free time requests can force **Walk**, **Car** or **Train** ("Travel by" in
+  the Free time picker, `routine/freeTime.ts` `TRAVEL_CHOICES`).
+- A trip is: walk to the kerb or platform, a short "Waiting for a ride" stay, the ride, then "Walking on to …". Lifestyle
+  counts all of it as commuting.
+- The first four city cars (`ATLAS_CARS` in `vehicles.ts`) are Atlas cars. A booked car leaves its loop for the trip
+  (`DETOURS`), and the agent's badge rides on it. Cars only run while the map is moving and the window is focused; a
+  replanned day lets go of trips it no longer takes (`beginPlan`/`endPlan`).
+- All of it is simulation. No taxis, tickets or bookings exist.
+
+## Inside the train (`src/views/map3d/trainShape.ts`)
+
+Every station panel has **Enter train**. The map keeps drawing and its camera rides with the three carriages
+(`views/office/TrainRide.tsx`), drawn open on the near side like the Gold Jet so you can see in.
+
+- Outside and inside read one shape: `trainShape.ts` (`CARRIAGE`, `TRAIN_COLORS`, `TRAIN_CARRIAGES`). The map train in
+  `HillsCommunity.tsx` and the cabin both use it; `trainInterior.test.ts` fails if they drift.
+- Seats (`views/office/trainInteriorPlan.ts`) put a seated head in the window band and stay clear of the doors.
+- Who is aboard comes from `outingPresence.ts` `trainAboard`, the same source the map badges use, so the note ("Carriage
+  2: Sofia") and the seated figures match the map. Unnamed riders fill a few seats when the train carries riders.
+- **Window seat view** looks down the aisle of carriage 2 and out of the far windows.

@@ -36,6 +36,7 @@ const SERVES: Record<LeisureKind, Needs> = {
   marketplace: { energy: 0, recreation: 0.8, social: 0.3 },
   waterfront: { energy: 0.5, recreation: 0.8, social: 0.1 },
   home: { energy: 1, recreation: 0.2, social: 0 },
+  car: { energy: 0, recreation: 0, social: 0 },
 };
 
 /** Quiet agents lean to calm places, sociable ones to busy ones. */

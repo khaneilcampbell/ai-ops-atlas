@@ -49,3 +49,32 @@ export function aboardYacht(seg: Segment | null, wall: number): boolean {
 export function yachtAboard(routines: ReadonlyMap<string, Routine>, wall: number): string[] {
   return [...routines].filter(([, r]) => aboardYacht(segmentAt(r, wall), wall)).map(([id]) => id).sort();
 }
+
+/** On the Atlas Loop train at `wall` (a ride on it, for fun or as the way to somewhere), between boarding and getting off. */
+export function aboardTrain(seg: Segment | null, wall: number): boolean {
+  return !!seg && seg.kind === "ride" && seg.option.kind === "train" && wall >= seg.times.board && wall < seg.times.alight;
+}
+
+/** Which carriage (0 to 2) a train ride's seat names ("carriage 2"); the middle one when it names none. */
+export function carriageOf(seat: string | undefined, carriages = 3): number {
+  const n = Number(/carriage\s+(\d+)/i.exec(seat ?? "")?.[1]);
+  return Number.isFinite(n) && n >= 1 ? Math.min(carriages, n) - 1 : Math.floor(carriages / 2);
+}
+
+/**
+ * Agents on the train now with their carriage and a seat in it (the first free seat in that carriage, by id order), as
+ * the train interior seats them. More than a carriage holds wait in the next carriage with room.
+ */
+export function trainAboard(routines: ReadonlyMap<string, Routine>, wall: number, seatsPerCarriage: number, carriages = 3): { id: string; carriage: number; seat: number }[] {
+  const used = Array.from({ length: carriages }, () => 0);
+  const out: { id: string; carriage: number; seat: number }[] = [];
+  for (const [id, r] of [...routines].sort(([a], [b]) => a.localeCompare(b))) {
+    const seg = segmentAt(r, wall);
+    if (!aboardTrain(seg, wall) || seg?.kind !== "ride") continue;
+    let c = carriageOf(seg.times.seat, carriages);
+    for (let k = 0; k < carriages && used[c] >= seatsPerCarriage; k++) c = (c + 1) % carriages;
+    if (used[c] >= seatsPerCarriage) continue;
+    out.push({ id, carriage: c, seat: used[c]++ });
+  }
+  return out;
+}
