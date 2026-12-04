@@ -3,11 +3,11 @@
 Owner: Nina Petrova (`site-builder`). Step 10 of [phase-0-audit.md](phase-0-audit.md). NINA-001 has its own
 runbook: [website-reliability.md](website-reliability.md).
 
-All six are **unpublished n8n drafts** until Khaneil publishes each one. They read public pages and the GitHub API,
+All six are **published** in n8n (Khaneil, 2026-12-04), after a last run by hand with the current code (executions 1744 to 1749). They read public pages and the GitHub API,
 decide with plain code, and write one run record to the Output Library. They call no model, fix nothing, open no
 pull requests and send no messages, so they keep running while the Anthropic spend limit is reached.
 
-| Job | Catalog id | n8n workflow | When (New York, once published) | Reads |
+| Job | Catalog id | n8n workflow | When (New York) | Reads |
 | --- | --- | --- | --- | --- |
 | NINA-002 Engineering Operations | `nina-engineering-operations` | [Edd9PMD5pBMIg3uf](https://khancam15.app.n8n.cloud/workflow/Edd9PMD5pBMIg3uf) | Every day at 8 AM | Site repo open pull requests, latest workflow runs on main |
 | NINA-004 Portfolio Synchronization | `nina-portfolio-sync` | [uAWUFkyH9tHFTHmW](https://khancam15.app.n8n.cloud/workflow/uAWUFkyH9tHFTHmW) | Mondays at 8:15 AM | Public repositories, projects and labs pages |
@@ -40,12 +40,11 @@ pull requests and send no messages, so they keep running while the Anthropic spe
   (`ROLE_REQUIREMENTS` in the engine); until then it is reported as not checked, never guessed.
 - Any change to the site: suggestions only. A change is a pull request Khaneil merges.
 
-## Turning one on
+## Changing one
 
-First re-paste the job's Decide node from its `ops/n8n/nina-*.sdk.js` file if the engine changed since the draft
-was last updated (the drafts in n8n were made from commit 11616bb; the CodeQL fixes after it change `text()` and the
-NINA-009 website check). Then Khaneil publishes the workflow in n8n. In the same pull request, its catalog entry moves to `status: active` with
-"published" in the trigger and its last run filled in.
+Edit `ops/nina-jobs/engine.cjs`, run `node ops/nina-jobs/build-sdk.mjs`, and paste the job's Decide node from its
+`ops/n8n/nina-*.sdk.js` file into the published workflow; publish the new version. The catalog entry keeps
+`status: active`.
 
 ## Stopping one
 

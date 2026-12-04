@@ -594,11 +594,13 @@ agents:
     owned_by: site-builder
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: Every day at 8 AM once published (unpublished draft); run by hand in n8n
+    status: active
+    trigger: Every day at 8 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: null
+    last_run: 2026-12-04T22:49:50Z
     history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1744)
       - at: 2026-12-04
         event: 'Built as an unpublished n8n draft; test-run by hand on 2026-12-04 (n8n executions 1669 and 1670) and recorded in the Output Library. First run found pull requests #7, #42 and #49 open over 30 days. Publishing waits for Khaneil'
     links:
@@ -643,7 +645,7 @@ agents:
       governance:
         autonomy: 0
         autonomy_note: Observes and records only. No fixes, deploys or messages.
-        approval: Khaneil publishes the workflow
+        approval: Khaneil published the workflow (2026-12-04)
         data_sensitivity: public
         credential_owner: Khaneil (n8n credentials)
         risk: low
@@ -659,11 +661,13 @@ agents:
     owned_by: site-builder
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: Mondays at 8:15 AM once published (unpublished draft); run by hand in n8n
+    status: active
+    trigger: Mondays at 8:15 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: null
+    last_run: 2026-12-04T22:49:50Z
     history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1745)
       - at: 2026-12-04
         event: 'Built as an unpublished n8n draft; test-run by hand on 2026-12-04 (n8n execution 1671). Publishing waits for Khaneil'
     links:
@@ -709,7 +713,7 @@ agents:
       governance:
         autonomy: 0
         autonomy_note: Observes and records only. No fixes, deploys or messages.
-        approval: Khaneil publishes the workflow
+        approval: Khaneil published the workflow (2026-12-04)
         data_sensitivity: public
         credential_owner: Khaneil (n8n credentials)
         risk: low
@@ -725,11 +729,13 @@ agents:
     owned_by: site-builder
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: Mondays at 8:20 AM once published (unpublished draft); run by hand in n8n
+    status: active
+    trigger: Mondays at 8:20 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: null
+    last_run: 2026-12-04T22:49:51Z
     history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1746)
       - at: 2026-12-04
         event: 'Built as an unpublished n8n draft; test-run by hand on 2026-12-04 (n8n executions 1672 to 1674). Publishing waits for Khaneil'
     links:
@@ -774,7 +780,7 @@ agents:
       governance:
         autonomy: 0
         autonomy_note: Observes and records only. No fixes, deploys or messages.
-        approval: Khaneil publishes the workflow
+        approval: Khaneil published the workflow (2026-12-04)
         data_sensitivity: public
         credential_owner: Khaneil (n8n credentials)
         risk: low
@@ -790,11 +796,13 @@ agents:
     owned_by: site-builder
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: Mondays at 8:25 AM once published (unpublished draft); run by hand in n8n
+    status: active
+    trigger: Mondays at 8:25 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: null
+    last_run: 2026-12-04T22:49:51Z
     history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1747)
       - at: 2026-12-04
         event: 'Built as an unpublished n8n draft on 2026-12-04; test-run by hand (n8n execution 1676). Publishing waits for Khaneil'
     links:
@@ -839,7 +847,7 @@ agents:
       governance:
         autonomy: 0
         autonomy_note: Observes and records only. No fixes, deploys or messages.
-        approval: Khaneil publishes the workflow
+        approval: Khaneil published the workflow (2026-12-04)
         data_sensitivity: public
         credential_owner: Khaneil (n8n credentials)
         risk: low
@@ -855,11 +863,13 @@ agents:
     owned_by: site-builder
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: Mondays at 8:30 AM once published (unpublished draft); run by hand in n8n
+    status: active
+    trigger: Mondays at 8:30 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: null
+    last_run: 2026-12-04T22:49:52Z
     history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1748)
       - at: 2026-12-04
         event: 'Built as an unpublished n8n draft on 2026-12-04; test-run by hand (n8n execution 1675). Publishing waits for Khaneil'
     links:
@@ -905,7 +915,7 @@ agents:
       governance:
         autonomy: 0
         autonomy_note: Observes and records only. No fixes, deploys or messages.
-        approval: Khaneil publishes the workflow
+        approval: Khaneil published the workflow (2026-12-04)
         data_sensitivity: public
         credential_owner: Khaneil (n8n credentials)
         risk: low
@@ -921,11 +931,13 @@ agents:
     owned_by: site-builder
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: Mondays at 9 AM once published (unpublished draft); run by hand in n8n
+    status: active
+    trigger: Mondays at 9 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: null
+    last_run: 2026-12-04T22:49:55Z
     history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1749)
       - at: 2026-12-04
         event: 'Built as an unpublished n8n draft on 2026-12-04. Publishing waits for Khaneil'
     links:
@@ -970,7 +982,7 @@ agents:
       governance:
         autonomy: 0
         autonomy_note: Observes and records only. No fixes, deploys or messages.
-        approval: Khaneil publishes the workflow
+        approval: Khaneil published the workflow (2026-12-04)
         data_sensitivity: public
         credential_owner: Khaneil (n8n credentials)
         risk: low
