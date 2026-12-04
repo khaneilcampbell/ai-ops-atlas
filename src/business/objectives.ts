@@ -4,6 +4,7 @@ import type { ModuleTypeId } from "../modules/types";
 import type { SensitiveCategory } from "../tasks/types";
 import type { BusinessData, EvidenceRef } from "./types";
 import { approvedConcepts, evidencedOpportunities } from "./discoveryFactory";
+import { FINANCE_MEASURES, financeView } from "./objectiveFinance";
 
 // Benjaire's strategic business objectives (Khaneil's Strategic Business Execution Program,
 // 2026-12-04). An objective is the business outcome; Organizational Missions do the work toward it,
@@ -405,7 +406,7 @@ export function dependencyOrder(objectives: readonly Pick<StrategicObjective, "i
  * measured. Revenue counts only real sales a person recorded as verified, in USD, on or after the
  * activation date, gross before refunds and fees (which are reported separately, never netted here).
  */
-export function observeKpi(o: Pick<StrategicObjective, "status" | "kpi">, data: Pick<BusinessData, "sales"> & Partial<Pick<BusinessData, "products">>, since: string | null, at: string): Observation {
+export function observeKpi(o: Pick<StrategicObjective, "status" | "kpi">, data: Pick<BusinessData, "sales"> & Partial<Pick<BusinessData, "products" | "expenses">>, since: string | null, at: string): Observation {
   if (o.status !== "active") return unknown(NOT_ACTIVE);
   if (o.kpi.metric === "evidenced_opportunities" || o.kpi.metric === "approved_concepts") {
     if (!data.products) return unknown("Product records aren't available here.");
@@ -418,6 +419,12 @@ export function observeKpi(o: Pick<StrategicObjective, "status" | "kpi">, data: 
       at,
       source: evidenced ? `${found.length} Product Lab opportunit${found.length === 1 ? "y" : "ies"} you moved to Evaluate (Products tab)` : `${found.length} product${found.length === 1 ? "" : "s"} you approved for Build (Products tab)`,
     };
+  }
+  if (o.kpi.metric === "finance_measures_sourced") {
+    if (!data.products || !data.expenses) return unknown("Finance records aren't available here.");
+    const f = financeView({ sales: data.sales, expenses: data.expenses, products: data.products }, since, Date.parse(at));
+    if (f.sourced === 0) return unknown("No finance measure rests on verified sales or invoiced costs yet.");
+    return { kind: "observed", value: f.sourced, at, source: `${f.sourced} of ${FINANCE_MEASURES.length} finance measures backed by verified sales or invoiced costs` };
   }
   if (o.kpi.metric !== "verified_gross_revenue") return unknown("Atlas doesn't measure this yet; it needs a recorded check with evidence.");
   const verified = data.sales.filter((s) => s.provenance === "real" && s.verification === "verified" && s.currency === "USD" && (!since || s.date >= since));
