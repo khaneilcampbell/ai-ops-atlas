@@ -287,6 +287,24 @@ describe("free time sent from Atlas", () => {
     expect(plan(at + 5 * MIN, { kind: "wheel", at }).segments).toEqual(r.segments);
   });
 
+  it("goes to the very spot picked from the city object registry and says what it does there", () => {
+    const far: LeisureOption = { id: "park:2", kind: "park", label: "Relaxing in the far park", spot: "park2", exit: "park2", stay: [300, 600] };
+    const e: RoutineEnv = { ...env(), leisure: [...OPTIONS, far] };
+    const at = now0;
+    const stayAfter = (r: ReturnType<typeof planRoutine>) => r.segments.find((s): s is Extract<Segment, { kind: "stay" }> => s.t0 >= at && s.kind === "stay")!;
+    const go = (option?: string) => planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(at + MIN, [], new Map(), []), env: e, now: at + MIN, outing: { kind: "park", at, option, doing: "Relaxing on Commons bench 3" } });
+    // Without a pick, the nearest park; with one, that spot even though it is further.
+    expect(stayAfter(go()).option?.id).toBe("park");
+    const stay = stayAfter(go("park:2"));
+    expect(stay.option?.id).toBe("park:2");
+    expect(stay.note).toBe("Relaxing on Commons bench 3");
+    expect(stay.doing).toBe("Relaxing on Commons bench 3");
+    // A spot that isn't on the map falls back to the nearest of its kind, with the place's own label.
+    const gone = stayAfter(go("park:9"));
+    expect(gone.option?.id).toBe("park");
+    expect(gone.note).toBe("Relaxing in the park");
+  });
+
   it("gets off a ride safely before going", () => {
     let found: Segment | null = null;
     for (let h = 0; h < 48 && !found; h++) {

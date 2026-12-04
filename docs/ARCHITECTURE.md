@@ -37,7 +37,7 @@ From the outside in. **A layer may import from layers below it, never above.**
 | --- | --- | --- | --- |
 | Screens | `views/`, `components/`, `App.tsx` | React components, 3D scenes, panels | everything below |
 | 3D world data | `views/map3d/*Plan.ts`, `views/office/*Plan.ts`, `mapLayout.ts` (moving to `src/world/` in a later phase) | positions, footprints, routes, building shapes as plain data | domain, shared |
-| Domain | `registry/`, `catalog/`, `tasks/`, `workflows/`, `execution/`, `missions/`, `executive/`, `operations/`, `business/`, `finance/`, `intel/`, `intelligence/`, `interaction/`, `routine/`, ... | rules and decisions as plain functions and small stores | other domain modules, shared |
+| Domain | `registry/`, `catalog/`, `tasks/`, `workflows/`, `execution/`, `missions/`, `executive/`, `operations/`, `business/`, `finance/`, `intel/`, `intelligence/`, `interaction/`, `routine/`, `lifestyle/`, ... | rules and decisions as plain functions and small stores | other domain modules, shared |
 | Shared | `lib/` | storage, site requests, time, search, environment | nothing in `src/` above it |
 
 Known exceptions on `main` (audit H1/H2, being removed, not to be copied): `registry/agentStatus.ts`,
@@ -70,7 +70,7 @@ number arrive when that PR merges.
 
 1. **Logic is plain TypeScript, outside `views/`.** A rule a test can check without React or WebGL goes
    in a domain module. Screens call it.
-2. **Animation is never evidence.** Agent poses, walks and routines (`interaction/`, `routine/`) are
+2. **Animation is never evidence.** Agent poses, walks and routines (`interaction/`, `routine/`, `lifestyle/`) are
    simulation. Status shown as real must come from GitHub, n8n, D1 or Postgres records.
 3. **Device stores** use `localStorageBackend(key)` from `lib/storage.ts` (#580), keep a `version` in the file,
    and never change a key or shape without a migration that reads the old one.
