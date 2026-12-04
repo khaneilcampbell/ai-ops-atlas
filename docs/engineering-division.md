@@ -2,7 +2,7 @@
 
 Two agents under Atlas Executive turn a red CI check on `main` into a pull request Khaneil can review:
 
-- **Atlas Engineering** (`atlas-engineer`, Autonomous Software Engineer, level 3 conditional autonomy).
+- **Atlas Engineering** (`atlas-engineer`, Autonomous Software Engineer, recorded at level 2 since 2026-12-04, was 3; the code still allows level 3 repairs until `autoRepair` is set to false).
   Claude Code edits a fresh checkout of the failing commit in a throwaway GitHub Actions job.
 - **Atlas Quality Assurance** (`atlas-qa`, Independent Quality Verification). Checks every change from
   GitHub's own records before a pull request exists. No model.
