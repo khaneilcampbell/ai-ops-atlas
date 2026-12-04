@@ -1927,38 +1927,6 @@
  "objects": [
   {
    "category": "Road vehicles",
-   "kind": "Taxi",
-   "count": 2,
-   "area": "City streets",
-   "moves": true,
-   "source": "src/views/map3d/vehicles.ts planVehicles"
-  },
-  {
-   "category": "Road vehicles",
-   "kind": "Pickup truck",
-   "count": 2,
-   "area": "City streets",
-   "moves": true,
-   "source": "src/views/map3d/vehicles.ts planVehicles"
-  },
-  {
-   "category": "Road vehicles",
-   "kind": "Semi truck",
-   "count": 2,
-   "area": "City streets",
-   "moves": true,
-   "source": "src/views/map3d/vehicles.ts planVehicles"
-  },
-  {
-   "category": "Road vehicles",
-   "kind": "SUV",
-   "count": 1,
-   "area": "City streets",
-   "moves": true,
-   "source": "src/views/map3d/vehicles.ts planVehicles"
-  },
-  {
-   "category": "Road vehicles",
    "kind": "Atlas sedan",
    "count": 1,
    "area": "City streets",
@@ -2028,6 +1996,38 @@
    "area": "City streets",
    "moves": true,
    "source": "src/views/map3d/vehicles.ts planVehicles"
+  },
+  {
+   "category": "Road vehicles",
+   "kind": "Taxi",
+   "count": 1,
+   "area": "City streets",
+   "moves": true,
+   "source": "src/views/map3d/vehicles.ts planVehicles"
+  },
+  {
+   "category": "Road vehicles",
+   "kind": "Pickup truck",
+   "count": 1,
+   "area": "City streets",
+   "moves": true,
+   "source": "src/views/map3d/vehicles.ts planVehicles"
+  },
+  {
+   "category": "Road vehicles",
+   "kind": "Semi truck",
+   "count": 1,
+   "area": "City streets",
+   "moves": true,
+   "source": "src/views/map3d/vehicles.ts planVehicles"
+  },
+  {
+   "category": "Road vehicles",
+   "kind": "Atlas car (glass cabin, agents ride inside)",
+   "count": 4,
+   "area": "City streets (Atlas cars that pick agents up)",
+   "moves": true,
+   "source": "src/views/map3d/agentRides.ts"
   },
   {
    "category": "Road vehicles",
@@ -2307,6 +2307,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-04T16:16:41.537Z",
- "commit": "173d8974426a2a8b56afe2d9b030bfac04213ae0"
+ "generated_at": "2026-12-04T23:07:52.024Z",
+ "commit": "eb9c3e1ef6eadc43a947999147fe615d3543e98b"
 }
