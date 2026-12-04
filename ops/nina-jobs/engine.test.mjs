@@ -133,6 +133,16 @@ describe("NINA-009 brand consistency", () => {
     const r = E.brandConsistency(ok({ ...user, name: "K. Campbell", blog: "", bio: "Hello world" }), page(ld({ name: "Khaneil Campbell", jobTitle: "AI Solutions Engineer", sameAs: [] })).replace('<meta property="og:image" content="x.png">', ""));
     expect(r.findings.map((f) => f.key)).toEqual(["gh-blog", "name", "og-image", "sameas-gh", "headline"]);
   });
+  it("accepts only the site's own host as the GitHub website", () => {
+    const keys = (blog) => E.brandConsistency(ok({ ...user, blog }), page(ld({ name: "Khaneil Campbell", jobTitle: "AI Solutions Engineer", sameAs: ["https://github.com/khaneilcampbell"] }))).findings.map((f) => f.key);
+    expect(keys("khaneilcampbell.com")).not.toContain("gh-blog");
+    expect(keys("https://www.khaneilcampbell.com/")).not.toContain("gh-blog");
+    expect(keys("https://khaneilcampbell.com.example.net")).toContain("gh-blog");
+    expect(keys("https://example.net/khaneilcampbell.com")).toContain("gh-blog");
+  });
+  it("drops script text even when the end tag has a space", () => {
+    expect(E.text("<p>a</p><script>var x = 1;</script ><p>b</p>")).toBe("a b");
+  });
 });
 
 describe("NINA-010 weekly report", () => {

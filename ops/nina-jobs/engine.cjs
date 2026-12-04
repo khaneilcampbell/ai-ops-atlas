@@ -38,7 +38,7 @@ function bodyOf(res, label) {
 }
 
 const days = (fromIso, nowMs) => Math.floor((nowMs - Date.parse(fromIso)) / DAY_MS);
-const text = (html) => String(html || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const text = (html) => String(html || '').replace(/<script\b[\s\S]*?<\/script[^>]*>|<style\b[\s\S]*?<\/style[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const tagAll = (html, tag) => String(html || '').match(new RegExp('<' + tag + '\\b[^>]*>', 'gi')) || [];
 const attr = (tag, name) => { const m = String(tag).match(new RegExp('\\s' + name + '\\s*=\\s*("([^"]*)"|\'([^\']*)\')', 'i')); return m ? (m[2] !== undefined ? m[2] : m[3]) : null; };
 function meta(html, key) {
@@ -272,8 +272,9 @@ function brandConsistency(userRes, homeHtml) {
   if (user.ok && user.body) {
     const u = user.body;
     facts.github = { name: u.name || null, bio: u.bio || null, blog: u.blog || null, company: u.company || null };
-    const blog = String(u.blog || '').toLowerCase();
-    if (!blog.includes('khaneilcampbell.com')) findings.push(finding('medium', 'gh-blog', 'The GitHub profile does not link to khaneilcampbell.com', 'Its website field says "' + (u.blog || 'nothing') + '".'));
+    let blogHost = '';
+    try { blogHost = new URL(/^https?:\/\//i.test(String(u.blog || '')) ? String(u.blog) : 'https://' + String(u.blog || '')).hostname.toLowerCase(); } catch (e) { blogHost = ''; }
+    if (blogHost !== 'khaneilcampbell.com' && blogHost !== 'www.khaneilcampbell.com') findings.push(finding('medium', 'gh-blog', 'The GitHub profile does not link to khaneilcampbell.com', 'Its website field says "' + (u.blog || 'nothing') + '".'));
     if (!u.bio) findings.push(finding('low', 'gh-bio', 'The GitHub profile has no bio', 'One line matching the site headline helps recruiters who land there first.'));
     if (p) {
       facts.site = { name: p.name || null, jobTitle: p.jobTitle || null, sameAs: [].concat(p.sameAs || []) };
@@ -342,5 +343,5 @@ function isoWeek(nowMs) {
 }
 
 // @export-start
-module.exports = { JOBS, SITE, TARGET_ROLE, ROLE_REQUIREMENTS, DAY_MS, bodyOf, gate, fingerprint, runRecord, sitemapUrls, person, pageChecks, engineeringOps, portfolioSync, careerAlignment, websiteExperience, brandConsistency, weeklyReport, isoWeek };
+module.exports = { JOBS, SITE, TARGET_ROLE, ROLE_REQUIREMENTS, DAY_MS, bodyOf, text, gate, fingerprint, runRecord, sitemapUrls, person, pageChecks, engineeringOps, portfolioSync, careerAlignment, websiteExperience, brandConsistency, weeklyReport, isoWeek };
 // @export-end

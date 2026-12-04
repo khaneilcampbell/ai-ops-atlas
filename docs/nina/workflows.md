@@ -42,7 +42,9 @@ pull requests and send no messages, so they keep running while the Anthropic spe
 
 ## Turning one on
 
-Khaneil publishes the workflow in n8n. In the same pull request, its catalog entry moves to `status: active` with
+First re-paste the job's Decide node from its `ops/n8n/nina-*.sdk.js` file if the engine changed since the draft
+was last updated (the drafts in n8n were made from commit 11616bb; the CodeQL fixes after it change `text()` and the
+NINA-009 website check). Then Khaneil publishes the workflow in n8n. In the same pull request, its catalog entry moves to `status: active` with
 "published" in the trigger and its last run filled in.
 
 ## Stopping one
