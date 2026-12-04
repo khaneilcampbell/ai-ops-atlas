@@ -1,0 +1,1 @@
+- 2026-12-02 · Split the side panel's code into smaller files (agent, repository and header pieces); nothing changes on screen (#609)

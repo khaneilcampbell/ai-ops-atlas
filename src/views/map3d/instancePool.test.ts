@@ -151,7 +151,7 @@ describe("instance pool", () => {
   });
 
   it("is wired around the 3D map's world", () => {
-    const map = readFileSync(new URL("./Map3D.tsx", import.meta.url), "utf8");
+    const map = ['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync(new URL('./'+f, import.meta.url),'utf8')).join('\n');
     expect(map).toMatch(/<InstancePool>\s*<World/);
   });
 });
