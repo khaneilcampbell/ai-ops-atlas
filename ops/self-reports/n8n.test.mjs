@@ -8,7 +8,7 @@ const { synthetic } = require("./fixtures/synthetic.cjs");
 
 // Runs the workflow's Code nodes in order against synthetic read answers, with a stand-in for n8n's
 // `$()` lookups. Nothing leaves the process.
-function runNodes({ uploadStatus = () => 202, breakPdf = false } = {}) {
+function runNodes({ uploadStatus = () => 202, breakPdf = false, mirrorStatus = null } = {}) {
   const { agents, ctx } = synthetic();
   const code = n8nCode();
   const out = {};
@@ -28,6 +28,8 @@ function runNodes({ uploadStatus = () => 202, breakPdf = false } = {}) {
   out["Read GitHub (read only)"] = [{ statusCode: 200, body: { workflow_runs: ctx.ghRuns.get("demo/app/build.yml") } }, { statusCode: 200, body: { content: Buffer.from("on:\n  schedule:\n    - cron: '0 9 * * *'\n").toString("base64") } }];
   out["Read Atlas Records"] = [{ statusCode: 404, body: { message: "Not found" } }];
   run("Build Reports", breakPdf ? code["Build Reports"].replace("const p = buildPdf(cycle)", "const p = (() => { throw new Error('synthetic break'); })()") : code["Build Reports"]);
+  const batches = run("Plan Run Mirror", code["Plan Run Mirror"]);
+  if (mirrorStatus) out["Record Runs in Atlas"] = batches.map(() => (mirrorStatus === 200 ? { statusCode: 200, body: { result: "mirrored", recorded: 1, refused: [] } } : { statusCode: mirrorStatus, body: { message: "synthetic refusal" } }));
   const sent = run("Library Entry", code["Library Entry"]);
   out["Add to Atlas Library"] = sent.map((s) => { const st = uploadStatus(s.file); return st === 202 ? { statusCode: 202, body: { results: [{ outputId: "out_" + s.file }] } } : { statusCode: st, body: { message: "synthetic failure" } }; });
   run("Run Log Row", code["Run Log Row"]);
@@ -39,7 +41,7 @@ describe("n8n Code nodes", () => {
     const code = n8nCode();
     expect(engineForN8n()).not.toContain("module.exports");
     for (const src of Object.values(code)) expect(src).not.toMatch(/httpRequest|fetch\(|require\(/);
-    expect(Object.keys(code)).toEqual(["Build Reports", "Library Entry", "Run Log Row"]);
+    expect(Object.keys(code)).toEqual(["Build Reports", "Plan Run Mirror", "Library Entry", "Run Log Row"]);
   });
   it("a hand run reports every agent and sends three cycle files plus a PDF and workbook per agent, each on its own", () => {
     const out = runNodes();
@@ -63,6 +65,20 @@ describe("n8n Code nodes", () => {
     expect(wb).toMatchObject({ id: "atlas-agent-self-reports.xlsx", outputKey: "atlas-health-monitor:agent-self-reports-workbook" });
     expect(strFromU8(unzipSync(new Uint8Array(Buffer.from(wb.base64, "base64")))["xl/workbook.xml"])).toContain('name="Sources"');
     expect(out["Run Log Row"][0]).toMatchObject({ problems: "None", retry: "", engine: fingerprint(code["Build Reports"]) });
+  });
+  it("plans every run read this cycle for the Atlas database, status and times only", () => {
+    const out = runNodes({ mirrorStatus: 200 });
+    const runs = out["Plan Run Mirror"].flatMap((b) => b.runs);
+    expect(out["Plan Run Mirror"]).toHaveLength(1);
+    expect(runs).toHaveLength(8 + 6 + 4);
+    for (const r of runs) expect(Object.keys(r).sort()).toEqual(["catalogId", "externalId", "finishedAt", "source", "startedAt", "status", "workflowId"]);
+    expect(new Set(runs.filter((r) => r.source === "github").map((r) => r.catalogId))).toEqual(new Set(["flaky-builder"]));
+    expect(out["Run Log Row"][0].problems).toBe("None");
+  });
+  it("a refused batch of runs is logged as a problem", () => {
+    const out = runNodes({ mirrorStatus: 401 });
+    expect(out["Run Log Row"][0].problems).toMatch(/Atlas runs batch 1 not recorded \(401: synthetic refusal\)/);
+    expect(out["Run Log Row"][0].retry).toMatch(/Execute workflow/);
   });
   it("a failed upload keeps the others and logs a retry", () => {
     const out = runNodes({ uploadStatus: (f) => (f === "workbook" ? 500 : 202) });

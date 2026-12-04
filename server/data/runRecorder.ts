@@ -65,6 +65,7 @@ export interface RecordResult {
 const CATALOG_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const EXTERNAL_ID = /^[A-Za-z0-9._:-]{1,120}$/;
 const WORKFLOW_ID = /^[A-Za-z0-9._:/-]{1,120}$/;
+// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const KEYS = ["catalogId", "source", "externalId", "status", "startedAt", "finishedAt", "workflowId", "model", "inputTokens", "outputTokens", "costUsd", "resultSummary", "error"];
 

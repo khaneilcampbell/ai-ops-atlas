@@ -2,8 +2,9 @@
 // payloads. One agent per case the report must tell apart (docs/agent-self-reports.md).
 const NOW = Date.UTC(2026, 10, 23, 16, 0); // 23 Nov 2026, 11:00 AM New York
 const iso = (daysAgo, hourUtc, min) => new Date(Date.UTC(2026, 10, 23 - daysAgo, hourUtc, min || 0)).toISOString();
-const exec = (daysAgo, hourUtc, seconds, status, mode) => ({ startedAt: iso(daysAgo, hourUtc), stoppedAt: new Date(Date.parse(iso(daysAgo, hourUtc)) + seconds * 1000).toISOString(), status, mode });
-const ghRun = (daysAgo, hourUtc, seconds, conclusion, event) => ({ run_started_at: iso(daysAgo, hourUtc), created_at: iso(daysAgo, hourUtc), updated_at: new Date(Date.parse(iso(daysAgo, hourUtc)) + seconds * 1000).toISOString(), status: 'completed', conclusion, event });
+let nextId = 7000;
+const exec = (daysAgo, hourUtc, seconds, status, mode) => ({ id: String(nextId++), startedAt: iso(daysAgo, hourUtc), stoppedAt: new Date(Date.parse(iso(daysAgo, hourUtc)) + seconds * 1000).toISOString(), status, mode });
+const ghRun = (daysAgo, hourUtc, seconds, conclusion, event) => ({ id: nextId++, run_started_at: iso(daysAgo, hourUtc), created_at: iso(daysAgo, hourUtc), updated_at: new Date(Date.parse(iso(daysAgo, hourUtc)) + seconds * 1000).toISOString(), status: 'completed', conclusion, event });
 const sched = (hour) => ({ type: 'n8n-nodes-base.scheduleTrigger', parameters: { rule: { interval: [{ field: 'days', triggerAtHour: hour, triggerAtMinute: 0 }] } } });
 
 function synthetic(overrides) {

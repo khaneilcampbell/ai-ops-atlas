@@ -25,8 +25,8 @@ beforeEach(async () => {
 });
 const deps = () => ({ db, sink: () => {} });
 const post = async (key: string | null, body: unknown) => {
-  const init = { method: "POST", body: JSON.stringify(body), headers: key ? { authorization: `Bearer ${key}` } : { "cf-access-authenticated-user-email": "k@example.com" } };
-  const req = new Request("https://atlas.test/api/hooks/data/runs/mirror", init);
+  const headers: Record<string, string> = key ? { authorization: `Bearer ${key}` } : { "cf-access-authenticated-user-email": "k@example.com" };
+  const req = new Request("https://atlas.test/api/hooks/data/runs/mirror", { method: "POST", body: JSON.stringify(body), headers });
   const res = key ? await forAgent(req, ENV, "runs/mirror", deps()) : await forOwner(req, ENV, "runs/mirror", deps());
   return { status: res.status, json: (await res.json()) as Record<string, unknown> };
 };
