@@ -101,3 +101,6 @@
 .biz-obj-unknown small { font-family: var(--sans); font-size: var(--text-xs, 11px); font-weight: 400; letter-spacing: normal; text-transform: none; line-height: 1.35; color: var(--ink-2); white-space: normal; }
 .biz-obj-activate { margin-top: var(--space-4); }
 .biz-obj-activate-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
+.biz-obj-missions .biz-list code { margin-right: var(--space-2); }
+.biz-obj-plan textarea { width: 100%; resize: vertical; font: inherit; }
+.biz-obj-plan { margin-top: var(--space-3); }

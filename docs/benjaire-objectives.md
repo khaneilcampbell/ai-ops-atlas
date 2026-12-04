@@ -19,7 +19,7 @@ Status words: **verified** (implemented and seen working in production), **not r
 | Business goals with real-record metrics, work vs outcome progress, person-only confirmation | `src/business/goals.ts`, `views/business/GoalsTab.tsx` | Implemented, not runtime-verified. Records are **device-only** (`localStorage` `atlas:business`) | Metric rules (real records only, no target counted as progress) reused; objectives are not stored there because they are shared records |
 | Shared goals table | Postgres `atlas.goals` (0001), `server/data/api.ts` | Implemented; status `proposed/active/paused/achieved/dropped` | An activated objective becomes one `goals` row (`area = business`, `origin = system`), so **no migration** is needed |
 | Organizational Missions (plans, tasks, dependencies, approvals, budgets, n8n dispatch, callbacks) | `src/missions/*`, `server/missions/*`, 0005 | Implemented. First live mission ATLAS-002 hit a 403 (bridge key mismatch), being fixed in the missions thread | Objectives point at missions (`atlas.missions.goal_id`); never a second mission store |
-| Executive Director (natural-language planning, departments, limits, reconciliation) | draft PR #613 | Partial, not on `main`; planner switched off | Phase 3 calls its planner and engine; scope split agreed with that thread |
+| Executive Director (natural-language planning, departments, limits, reconciliation) | `server/missions/directorPlanner.ts` (#613, merged) | On `main`; planner switched off until Khaneil sets `ATLAS_DIRECTOR_MODEL_PLANNING` | Phase 3 sends objective missions through the same engine and planner |
 | Executive Agent (device-only plans, templates, autonomy 0-3) | `src/executive/*` | Implemented; catalog `atlas-executive` **paused** | Autonomy scale reused (objectives default Level 1); no competing executive |
 | Stripe sales read | `server/stripeSales.ts` (n8n "Atlas · Sales feed"), `business/stripeFeed.ts` | Implemented; shares the bridge key that caused ATLAS-002's 403, so not runtime-verified | BJR-001 counts only sales a person recorded as `verified` |
 | Finance statement, AI cost, product revenue | `business/finance.ts`, `finance/caps.ts`, `catalog/workspace/finance.yaml` | Implemented on device data | BJR-006 measures; cost of goods and operating expenses have **no automatic source** |
@@ -85,11 +85,19 @@ the name; it is the kit running for Benjaire, not a second product (recommended 
    sales from the activation day. Activating dispatches no agent and starts no workflow.
 3. **Phase 2**: Strategic Objectives view in the Business tab (overview, portfolio, detail), unknowns
    shown as unknown; Mac, web and iPhone widths.
-4. **Phase 3**: natural-language objective requests through #613's planner and the missions engine,
-   after #613 merges.
+4. **Phase 3**: natural-language missions for an objective. Step 1: an active objective's detail
+   panel has a "Plan a mission" box. Khaneil writes what he wants; the page sends it to the mission
+   engine (`POST /api/missions/missions`) with `goalCode: "BJR-00x"`. The engine finds the active
+   `atlas.goals` row for that code and sets `atlas.missions.goal_id`; it refuses an objective that
+   isn't active or whose target date has passed. The mission defaults to Level 1, is due by the end of
+   the objective's target date (New York), and a live mission can't hold more than what is left of the
+   objective's approved budget (dry runs cost nothing, so they aren't counted). From this panel a
+   mission is always a dry run; it is planned (Director planner when switched on, then department
+   contracts), filed for approval in the Task Center and followed in Mission Control. The panel and
+   the overview's "Business missions" tile list the missions linked to each objective.
 5. **Phase 4**: Product Discovery Factory (Scout to Product Lab lifecycle with evidence fields).
 6. **Phase 5**: revenue and finance against objectives (refunds, stale sync, missing costs).
 7. **Phase 6-7**: commerce readiness checks; weekly executive business review.
 
 Blockers outside code: the n8n bridge key (ATLAS-002 403) must be fixed before any live dispatch or
-Stripe read is trusted; #613 must merge before Phase 3.
+Stripe read is trusted.

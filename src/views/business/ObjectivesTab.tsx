@@ -3,6 +3,9 @@ import { Icon } from "../../components/Icon";
 import { objectiveCard, objectivesOverview, PRIORITY_LABEL, STATUS_LABEL, type Figure, type ObjectiveCard } from "../../business/objectivePortfolio";
 import { MAX_ACTIVATION_BUDGET_USD, parseActivation, withGoalRows } from "../../business/objectiveActivation";
 import { activate, canActivate, useObjectiveGoals, type ObjectiveGoalsState } from "../../business/objectiveClient";
+import { canPlanFor, missionsFor, suggestedBrief, withMissions } from "../../business/objectiveMissions";
+import { canRunMissions, createMission, useMissions, type MissionsState } from "../../missions/client";
+import type { MissionView } from "../../missions/types";
 import { approvalCategories, BENJAIRE_OBJECTIVES } from "../../business/objectives";
 import { AUTONOMY_INFO } from "../../executive/types";
 import type { BusinessData } from "../../business/types";
@@ -21,8 +24,10 @@ function Fig({ f }: { f: Figure }) {
 export function ObjectivesTab({ data, agentName }: { data: BusinessData; agentName: (id: string) => string }) {
   const [open, setOpen] = useState<string | null>(null);
   const { goals, refresh } = useObjectiveGoals();
+  const { data: missionsState, refresh: refreshMissions } = useMissions();
   const at = nowIso();
-  const objectives = useMemo(() => (goals.state === "ready" ? withGoalRows(goals.rows) : BENJAIRE_OBJECTIVES), [goals]);
+  const missions = useMemo(() => (missionsState.state === "ready" ? missionsState.value.missions : []), [missionsState]);
+  const objectives = useMemo(() => withMissions(goals.state === "ready" ? withGoalRows(goals.rows) : BENJAIRE_OBJECTIVES, missions), [goals, missions]);
   const cards = useMemo(() => objectives.map((o) => objectiveCard(o, data, agentName, at, objectives)), [objectives, data, agentName, at]);
   const ov = useMemo(() => objectivesOverview(objectives, data), [objectives, data]);
   const selected = cards.find((c) => c.objective.id === open);
@@ -50,7 +55,11 @@ export function ObjectivesTab({ data, agentName }: { data: BusinessData; agentNa
         {cards.map((c) => <ObjectiveTile key={c.objective.id} c={c} onOpen={() => setOpen(c.objective.id)} />)}
       </div>
 
-      {selected && <ObjectiveDetail c={selected} goals={goals} onActivated={refresh} onClose={() => setOpen(null)} />}
+      {selected && (
+        <ObjectiveDetail c={selected} goals={goals} onActivated={refresh} onClose={() => setOpen(null)}>
+          <ObjectiveMissions c={selected} missionsState={missionsState} missions={missions} onPlanned={refreshMissions} />
+        </ObjectiveDetail>
+      )}
     </>
   );
 }
@@ -100,7 +109,7 @@ function ObjectiveTile({ c, onOpen }: { c: ObjectiveCard; onOpen: () => void }) 
   );
 }
 
-function ObjectiveDetail({ c, goals, onActivated, onClose }: { c: ObjectiveCard; goals: ObjectiveGoalsState; onActivated: () => void; onClose: () => void }) {
+function ObjectiveDetail({ c, goals, onActivated, onClose, children }: { c: ObjectiveCard; goals: ObjectiveGoalsState; onActivated: () => void; onClose: () => void; children?: React.ReactNode }) {
   const o = c.objective;
   return (
     <Panel title={o.title} eyebrow={`Strategic objective · ${o.id}`} onClose={onClose}>
@@ -151,10 +160,7 @@ function ObjectiveDetail({ c, goals, onActivated, onClose }: { c: ObjectiveCard;
         <ul className="biz-list">{o.risks.map((r) => <li key={r}>{r}</li>)}</ul>
       </section>
 
-      <section>
-        <div className="section-title">Missions, workflow runs and reports</div>
-        <p className="muted small">None yet. Missions, runs, reports and metric history appear here once the objective is active and work has started.</p>
-      </section>
+      {children}
 
       <ActivateForm c={c} goals={goals} onActivated={onActivated} />
     </Panel>
@@ -211,5 +217,78 @@ function ActivateForm({ c, goals, onActivated }: { c: ObjectiveCard; goals: Obje
         <button className="btn primary" disabled={busy} onClick={() => void submit()}>{busy ? "Saving…" : resume ? "Resume" : "Activate"}</button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Missions working towards this objective, and a box to plan a new one in plain words. The mission
+ * engine plans it (the Executive Director, then department contracts), links it to the objective and
+ * files it for Khaneil's approval. From here a mission is always a dry run at Level 1: nothing leaves
+ * Atlas and nothing is spent. Live runs are started from Mission Control.
+ */
+function ObjectiveMissions({ c, missionsState, missions, onPlanned }: { c: ObjectiveCard; missionsState: MissionsState; missions: readonly MissionView[]; onPlanned: () => void }) {
+  const o = c.objective;
+  const linked = missionsFor(o, missions);
+  return (
+    <section className="biz-obj-missions">
+      <div className="section-title">Missions</div>
+      {linked.length > 0 ? (
+        <ul className="biz-list">
+          {linked.map((m) => (
+            <li key={m.id}>
+              <code>{m.code}</code> {m.title}{" "}
+              <span className="muted small">
+                {m.lifecycle ?? m.state} · {m.progress.done}/{m.progress.total} steps · {m.mode === "live" ? "live" : "dry run"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">{missionsNote(o.status, missionsState)}</p>
+      )}
+      {canPlanFor(o) && <PlanMission c={c} missionsState={missionsState} onPlanned={onPlanned} />}
+    </section>
+  );
+}
+
+function missionsNote(status: string, s: MissionsState): string {
+  if (status !== "active") return "Missions start once the objective is active. Activate it below with a target date and budget.";
+  if (s.state === "loading") return "Reading missions…";
+  if (s.state !== "ready") return `Missions can't be read here: ${s.message}`;
+  return "No mission works towards this objective yet.";
+}
+
+function PlanMission({ c, missionsState, onPlanned }: { c: ObjectiveCard; missionsState: MissionsState; onPlanned: () => void }) {
+  const o = c.objective;
+  const [brief, setBrief] = useState(() => suggestedBrief(o));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  if (!canRunMissions()) return <p className="muted small">Plan missions on the hosted Atlas page, where you're signed in.</p>;
+  if (missionsState.state !== "ready" && missionsState.state !== "loading") return null;
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await createMission({ objective: brief.trim(), mode: "dry_run", goalCode: o.id });
+    setBusy(false);
+    if (!r.ok) return setError(r.message);
+    setDone("Mission planned.");
+    onPlanned();
+  };
+
+  return (
+    <div className="biz-obj-plan">
+      <Field label="Plan a mission" hint="Say what you want done, in your own words. Yusuf plans it with the departments, and it waits for your approval.">
+        <textarea rows={3} value={brief} maxLength={600} onChange={(e) => { setBrief(e.target.value); setDone(null); }} aria-label="What the mission should do" />
+      </Field>
+      <p className="muted small">Dry run at {AUTONOMY_INFO[1].name}: nothing leaves Atlas and nothing is spent. Due by the objective's deadline ({c.deadline}).</p>
+      <ErrorLine error={error} />
+      {done && <p className="small"><Icon name="check" size={12} /> {done} Approve it in the Task Center, then follow it in Mission Control.</p>}
+      <div className="task-actions">
+        <button className="btn primary" disabled={busy || brief.trim().length < 12} onClick={() => void submit()}>{busy ? "Planning…" : "Plan mission"}</button>
+      </div>
+    </div>
   );
 }
