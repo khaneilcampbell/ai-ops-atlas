@@ -20,7 +20,7 @@ for (const width of [1512, 390])
     const tab = page.getByRole("tab", { name: "Work report" });
     await expect(tab).toHaveAttribute("aria-selected", "false");
     await tab.click();
-    await expect(page.locator(".wr-tiles")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".wr-tiles").first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("To improve", { exact: false })).toBeVisible();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/${agent}-${width}.png` });

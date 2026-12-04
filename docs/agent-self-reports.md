@@ -114,6 +114,25 @@ A hand run and the last slot of the day read every agent and build, each on its 
   schema `atlas.work-report/1`, built by `agentData`): the row, suggestions, detail and sources, without
   the picture. Atlas draws it in the agent's **Work report** tab (below).
 
+### Atlas database, agent memory and autonomy (Khaneil, 2026-12-04)
+
+Each report has two more sections, in the PDF, the workbook (sheets **Atlas Database** and **Autonomy**) and
+the data file:
+
+- **Atlas database and agent memory**: from `GET /api/hooks/data/reports/agents`
+  (`server/data/agentReports.ts`), for the agent and the automations it owns: runs, failures, tokens, cost,
+  memories, how many Khaneil verified, how many wait to be checked, trusted (verified) procedures, lessons,
+  and reviews passed. Counts only: no memory text leaves through the report key. Not connected says why and
+  never reads as 0. In Atlas, the Work report tab also has **memory and runs now**, the same live panel as
+  the agent's Operations tab, which reads the database with Khaneil's own session (titles, confidence,
+  source task).
+- **Autonomy**: the level from `registry.governance.autonomy` (0 Observe to 4 Advanced orchestration, as
+  `AUTONOMY_INFO`), its note, risk, kill switch and caps, and eight fixed checks for the next level (at least
+  10 runs, 95% succeeded, latest run succeeded, successes kept, a documented stop, documented limits, runs
+  recorded in the Atlas database, a team lead). Each is Met, Not met or Unknown with its evidence. Atlas
+  never raises a level: the verdict is evidence for Khaneil's decision. Thresholds: `AUTONOMY_MIN_RUNS`,
+  `AUTONOMY_MIN_RATE` in `engine.cjs`.
+
 ### Work report tab in Atlas (Khaneil, 2026-12-04)
 
 Agents with a report time (`catalog/workspace/self-reports.yaml`) get a **Work report** tab, first in the

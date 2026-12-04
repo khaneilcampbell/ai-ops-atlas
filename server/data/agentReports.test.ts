@@ -58,8 +58,11 @@ describe("reports/agents", () => {
     await db.query("INSERT INTO atlas.schema_migrations (version, name) VALUES (3, 'agent_memory')");
     await run("task-writer", "succeeded", null, "run-key-0004");
     await db.query("INSERT INTO atlas.memory_items (category, title, content, area, agent_id, source_kind, source_ref, origin, created_by, updated_by) VALUES ('operational', 'Lesson', 'Do X first', 'projects', 'task-writer', 'run', 'run-1', 'agent', 'task-writer', 'task-writer')");
+    await db.query("INSERT INTO atlas.memory_items (category, kind, title, content, area, agent_id, source_kind, source_ref, origin, created_by, updated_by, verification, verified_by, verified_at) VALUES ('operational', 'procedure', 'Method', 'Check Y', 'projects', 'task-writer', 'run', 'run-2', 'owner', 'owner', 'owner', 'verified', 'owner', now())");
     const { json } = await get(REPORTS);
-    expect(json.agents!.find((a) => a.catalogId === "atlas-task-writer")).toMatchObject({ runs: 1, memoryItems: 1 });
+    const r = json.agents!.find((a) => a.catalogId === "atlas-task-writer");
+    expect(r).toMatchObject({ runs: 1, memoryItems: 2, memoryVerified: 1, memoryToCheck: 1, memoryProcedures: 1, memoryLessons: 0 });
+    expect(Number.isFinite(Date.parse(String(r!.memoryUpdatedAt)))).toBe(true);
   });
 
   it("refuses agent keys without agent reports, and lets Khaneil read it", async () => {

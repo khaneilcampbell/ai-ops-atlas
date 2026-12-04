@@ -7,8 +7,9 @@ import { safeFilename, type OutputDetail, type OutputVersion } from "../../libra
 import { useAtlas } from "../../state";
 import {
   barMax, countOf, firstName, parseWorkReport, readable, sameRun, WORK_REPORT_TASK, workReportFiles,
-  type WorkReport as Report, type WorkReportDay, type WorkReportDetail, type WorkReportOrg,
+  type WorkReport as Report, type WorkReportAutonomy, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportOrg,
 } from "../../selfReports/workReport";
+import { AgentMemoryPanel } from "../tasks/MemoryPanels";
 import "../../styles/workReport.css";
 
 // The agent's daily work report inside Atlas (Khaneil, 2026-12-04): the same report the Data Intelligence
@@ -174,8 +175,14 @@ function ReportBody({ r }: { r: Report }) {
               </div>
             </div>
           )}
+          {d.autonomy && <AutonomyCard a={d.autonomy} name={name} />}
+          {d.database && <DatabaseCard db={d.database} />}
         </>
       )}
+      <details className="wr-card wr-live">
+        <summary className="wr-t">{name}'s memory and runs now · live from the Atlas database</summary>
+        <AgentMemoryPanel agentId={r.agentId} />
+      </details>
       <div className="wr-card">
         <div className="wr-t">To improve {name}'s workflow · suggestions, nothing applied</div>
         {r.recs.length === 0 && <p className="muted small">No suggestions in this report.</p>}
@@ -196,6 +203,87 @@ function ReportBody({ r }: { r: Report }) {
         </details>
       )}
     </>
+  );
+}
+
+const CHECK_CLASS: Record<string, string> = { Met: "good", "Not met": "bad", Unknown: "unknown" };
+
+function AutonomyCard({ a, name }: { a: WorkReportAutonomy; name: string }) {
+  return (
+    <div className="wr-card">
+      <div className="wr-t">Autonomy · how much {name} may do alone</div>
+      <div className="wr-levels" role="img" aria-label={a.level == null ? "Autonomy level not documented" : `Level ${a.level} of 4: ${a.label}`}>
+        {[0, 1, 2, 3, 4].map((l) => (
+          <span key={l} className={`wr-level${l === a.level ? " me" : a.level != null && l < a.level ? " past" : l === a.next ? " next" : ""}`}>{l}</span>
+        ))}
+        <span className="wr-level-label">
+          <strong>{a.level == null ? "Not documented" : `Level ${a.level} · ${a.label}`}</strong>
+          {a.next != null && <span className="wr-small"> · next: {a.next} · {a.nextLabel}</span>}
+        </span>
+      </div>
+      {a.note && <p className="wr-small wr-block">{a.note}</p>}
+      <dl className="wr-links">
+        <dt>Risk</dt><dd>{a.risk || "Not documented"}</dd>
+        <dt>Stop it</dt><dd>{a.killSwitch || "Not documented"}</dd>
+        <dt>Limits</dt><dd>{a.caps || "Not documented"}</dd>
+      </dl>
+      {a.next != null && a.checks.length > 0 && (
+        <div className="wr-scroll">
+          <table>
+            <thead><tr><th>Before level {a.next}</th><th>Status</th><th>Evidence</th></tr></thead>
+            <tbody>
+              {a.checks.map((c) => (
+                <tr key={c.id || c.label}><td>{c.label}</td><td className={`wr-state ${CHECK_CLASS[c.state]}`}>{c.state}</td><td className="wr-small">{c.evidence}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="wr-verdict">{a.verdict}</p>
+      <p className="wr-small">Atlas never raises a level by itself. These checks are evidence for Khaneil's decision.</p>
+    </div>
+  );
+}
+
+const money = (n: number) => `$${n.toFixed(2)}`;
+const tokens = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+
+function DatabaseCard({ db }: { db: WorkReportDatabase }) {
+  if (!db.connected)
+    return (
+      <div className="wr-card">
+        <div className="wr-t">Atlas database and agent memory · in this report</div>
+        <p className="muted small">{db.note}. Runs, cost and memory recorded in Atlas are unknown in this report, not zero. The live view below reads the database directly.</p>
+      </div>
+    );
+  return (
+    <div className="wr-card">
+      <div className="wr-t">Atlas database and agent memory · last {db.windowDays} days, in this report</div>
+      <div className="wr-tiles">
+        <Tile value={db.runs} label="Runs recorded" missing="" bad={!!db.failed} />
+        <Tile value={db.memoryItems} label="Memories" missing="" />
+        <Tile value={db.memoryVerified} label="Verified" missing="" />
+        <Tile value={db.memoryToCheck} label="To check" missing="" />
+        <Tile value={db.memoryProcedures} label="Trusted procedures" missing="" />
+      </div>
+      <div className="wr-small wr-block">
+        {db.failed} failed · {tokens(db.inputTokens + db.outputTokens)} tokens · {money(db.costUsd)} · {db.memoryLessons} lessons · reviews {db.feedback ? `${db.feedbackPassed} of ${db.feedback} passed` : "none recorded"}
+        {db.memoryUpdatedAt && ` · memory updated ${formatDateTime(db.memoryUpdatedAt)}`}
+      </div>
+      {db.entries.length > 1 && (
+        <div className="wr-scroll">
+          <table>
+            <thead><tr><th>Recorded for</th><th>Runs</th><th>Failed</th><th>Cost</th><th>Memories</th><th>To check</th></tr></thead>
+            <tbody>
+              {db.entries.map((e) => (
+                <tr key={e.id}><td>{e.name}</td><td>{e.runs}</td><td>{e.failed}</td><td>{money(e.costUsd)}</td><td>{e.memoryItems}</td><td>{e.memoryToCheck}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {!db.entries.length && <p className="muted small">The database holds no runs, memory or reviews for this agent or the automations it owns.</p>}
+    </div>
   );
 }
 

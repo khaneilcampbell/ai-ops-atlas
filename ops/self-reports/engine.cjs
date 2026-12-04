@@ -233,6 +233,60 @@ function workflowsOf(agent, ctx) {
   }
   return out;
 }
+/**
+ * What the Atlas database (the memory service, server/data/agentReports.ts) recorded for an agent and the
+ * automations it owns, counts only, over its window. Not connected says why; it never reads as zero.
+ */
+const DB_KEYS = ['runs', 'succeeded', 'failed', 'running', 'inputTokens', 'outputTokens', 'costUsd', 'memoryItems', 'memoryVerified', 'memoryToCheck', 'memoryProcedures', 'memoryLessons', 'feedback', 'feedbackPassed'];
+function databaseOf(agent, ctx) {
+  const atlas = ctx.atlas || { connected: false, note: 'Not connected', by: new Map() };
+  if (!atlas.connected) return { connected: false, note: atlas.note || 'Not connected', windowDays: null };
+  const ids = [agent.id, ...(agent.owned || []).map((o) => o.id)];
+  const later = (a, b) => (!a ? b || null : !b ? a : a > b ? a : b);
+  const entries = ids.map((id) => [id, atlas.by.get(id)]).filter(([, x]) => x).map(([id, x]) => ({ id, name: id === agent.id ? agent.name : ((agent.owned || []).find((o) => o.id === id) || {}).name || id,
+    ...Object.fromEntries(DB_KEYS.map((k) => [k, Number(x[k]) || 0])), lastRunAt: x.lastRunAt || null, lastFailureAt: x.lastFailureAt || null, memoryUpdatedAt: x.memoryUpdatedAt || null }));
+  const total = Object.fromEntries(DB_KEYS.map((k) => [k, entries.reduce((n, e) => n + e[k], 0)]));
+  total.costUsd = Math.round(total.costUsd * 10000) / 10000;
+  return { connected: true, note: 'Connected', windowDays: atlas.windowDays || 30, ...total,
+    lastRunAt: entries.reduce((m, e) => later(m, e.lastRunAt), null), lastFailureAt: entries.reduce((m, e) => later(m, e.lastFailureAt), null), memoryUpdatedAt: entries.reduce((m, e) => later(m, e.memoryUpdatedAt), null), entries };
+}
+/** Levels from src/registry/types.ts AUTONOMY_INFO (keep the labels in step). */
+const AUTONOMY_LEVELS = ['Observe', 'Recommend', 'Approval required', 'Limited autonomous execution', 'Advanced orchestration'];
+/** Evidence an agent needs before Khaneil considers a higher autonomy level. Fixed numbers, never a model's opinion. */
+const AUTONOMY_MIN_RUNS = 10, AUTONOMY_MIN_RATE = 95;
+/**
+ * Where an agent stands on autonomy (Khaneil, 2026-12-04: "know more data when these agents become
+ * autonomous"): its level and limits from the catalog, and a readiness checklist for the next level from
+ * this cycle's evidence. Each check is Met, Not met or Unknown with its evidence. It never raises a level:
+ * that stays Khaneil's decision.
+ */
+function autonomyOf(agent, f) {
+  const level = Number.isInteger(agent.autonomy) && agent.autonomy >= 0 && agent.autonomy <= 4 ? agent.autonomy : null;
+  const check = (id, label, state, evidence) => ({ id, label, state, evidence });
+  const db = f.database || {};
+  const checks = [
+    !f.readable ? check('runs', 'At least ' + AUTONOMY_MIN_RUNS + ' runs seen', 'Unknown', f.linked ? 'Run source not read this cycle' : 'No workflow linked, so no runs can be counted')
+      : check('runs', 'At least ' + AUTONOMY_MIN_RUNS + ' runs seen', f.runs >= AUTONOMY_MIN_RUNS ? 'Met' : 'Not met', plural(f.runs, 'run') + ' in the window'),
+    f.successRate == null ? check('success', AUTONOMY_MIN_RATE + '% or more of finished runs succeeded', 'Unknown', f.readable ? 'No finished runs' : 'Runs not read')
+      : check('success', AUTONOMY_MIN_RATE + '% or more of finished runs succeeded', f.successRate >= AUTONOMY_MIN_RATE ? 'Met' : 'Not met', f.successRate + '% succeeded'),
+    !f.lastStatus ? check('latest', 'Latest run succeeded', 'Unknown', 'No run seen') : check('latest', 'Latest run succeeded', f.lastStatus === 'succeeded' ? 'Met' : 'Not met', 'Latest run ' + f.lastStatus),
+    check('successes-kept', 'Successful runs are kept, so health can be proven', f.notKept.length ? 'Not met' : f.readable ? 'Met' : 'Unknown', f.notKept.length ? 'Not kept on ' + f.notKept.join(', ') : f.readable ? 'Successes visible' : 'Runs not read'),
+    check('kill-switch', 'A documented way to stop it', agent.killSwitch ? 'Met' : 'Not met', agent.killSwitch ? String(agent.killSwitch).slice(0, 160) : 'kill_switch not in its catalog entry'),
+    check('limits', 'Documented limits (caps or budget)', agent.caps || agent.budget ? 'Met' : 'Not met', String(agent.caps || agent.budget || 'caps and budget not in its catalog entry').slice(0, 160)),
+    !db.connected ? check('records', 'Runs recorded in the Atlas database', 'Unknown', db.note || 'Atlas database not connected')
+      : check('records', 'Runs recorded in the Atlas database', db.runs > 0 ? 'Met' : 'Not met', plural(db.runs, 'run') + ' recorded in ' + db.windowDays + ' days' + (db.feedback ? '; ' + db.feedbackPassed + ' of ' + db.feedback + ' reviews passed' : '')),
+    check('team', 'A team lead reviews its work', f.team && !/^No team|not read/i.test(f.team) ? 'Met' : f.team === 'Team not read' ? 'Unknown' : 'Not met', f.team || 'Team not read'),
+  ];
+  const met = checks.filter((c) => c.state === 'Met').length, unknown = checks.filter((c) => c.state === 'Unknown').length;
+  const next = level == null || level >= 4 ? null : level + 1;
+  const verdict = level == null ? 'Autonomy level not documented in the catalog'
+    : next == null ? 'Already at the highest level'
+    : met === checks.length ? 'Evidence supports considering level ' + next + ' (' + AUTONOMY_LEVELS[next] + '). Khaneil decides.'
+    : unknown ? met + ' of ' + checks.length + ' checks met, ' + unknown + ' unknown: not enough evidence for level ' + next + ' yet'
+    : met + ' of ' + checks.length + ' checks met: stay at level ' + level + ' for now';
+  return { level, label: level == null ? 'Not documented' : AUTONOMY_LEVELS[level], note: agent.autonomyNote || '', risk: agent.risk || '', killSwitch: agent.killSwitch || '', caps: agent.caps || '', budget: agent.budget || '',
+    next, nextLabel: next == null ? '' : AUTONOMY_LEVELS[next], checks, met, unknown, verdict };
+}
 /** Runs per day for the last CHART_DAYS days and per hour of day, in the Atlas time zone. */
 function seriesOf(runs, nowMs, tz) {
   const keyOf = (ms) => { const z = zonedParts(ms, tz); return z.y + '-' + z.mo + '-' + z.d; };
@@ -357,7 +411,8 @@ function agentReport(agent, ctx) {
   const series = seriesOf(runs, now, tz);
   const detail = { title: agent.title || agent.role, purpose: agent.purpose || '', problem: agent.problem || '', tasks: agent.tasks || [], tools: agent.tools || [], inputs: agent.inputs || [], outputs: agent.outputs || [],
     model: agent.model || '', runtime: agent.runtime || '', trigger: agent.trigger || '', org, workflows: workflowsOf(agent, ctx), days: series.days, hours: series.hours, readable: !!readable, state,
-    mix: { scheduled, event, manual, other: runs.length - scheduled - event - manual } };
+    mix: { scheduled, event, manual, other: runs.length - scheduled - event - manual }, database: databaseOf(agent, ctx) };
+  detail.autonomy = autonomyOf(agent, { readable: !!readable, linked, runs: runs.length, successRate, lastStatus: lastRun ? lastRun.status : '', notKept, database: detail.database, team: row.team });
   return { row, recs, runs, schedules, busy: busyOf(runs, schedules, tz), detail };
 }
 
@@ -643,6 +698,28 @@ function buildPdf(c) {
     para('Schedules: ' + a.schedules_et, 7.5, false, '#374151');
     para('Memory service: ' + a.memory_service + ' · Budget: ' + a.budget, 7.5, false, P.grey);
     if (a.stale_flags && a.stale_flags !== 'None') para('Stale-data warnings: ' + a.stale_flags, 7.5, true, P.warn);
+    if (d && d.database) {
+      const db = d.database;
+      sub('Atlas database and agent memory' + (db.connected ? ' (last ' + db.windowDays + ' days)' : ''), 40);
+      if (!db.connected) para(db.note + '. Runs, cost and memory recorded in Atlas are unknown, not zero.', 8, false, P.grey);
+      else if (!db.entries.length) para('Connected, but the database holds no runs, memory or reviews for it or the automations it owns.', 8, false, P.grey);
+      else {
+        table([{ x: X0, w: 150, t: 'Recorded for' }, { x: X0 + 150, w: 44, t: 'Runs' }, { x: X0 + 194, w: 44, t: 'Failed' }, { x: X0 + 238, w: 64, t: 'Tokens' }, { x: X0 + 302, w: 50, t: 'Cost' }, { x: X0 + 352, w: 54, t: 'Memories' }, { x: X0 + 406, w: X1 - X0 - 406, t: 'Verified / to check / procedures' }],
+          db.entries.map((e) => Object.assign([e.name, e.runs, e.failed, e.inputTokens + e.outputTokens, '$' + e.costUsd.toFixed(2), e.memoryItems, e.memoryVerified + ' / ' + e.memoryToCheck + ' / ' + e.memoryProcedures], { colors: [null, null, e.failed ? P.bad : null, null, null, null, e.memoryToCheck ? P.warn : null] })));
+        para('Reviews of its runs: ' + (db.feedback ? db.feedbackPassed + ' of ' + db.feedback + ' passed' : 'none recorded') + ' · Lessons learned: ' + db.memoryLessons + (db.memoryUpdatedAt ? ' · Memory last updated ' + fmtLocal(db.memoryUpdatedAt, tz) : '') + '. Only Khaneil verifies memory; what agents write stays unverified until then.', 7.5, false, '#374151');
+      }
+    }
+    if (d && d.autonomy) {
+      const au = d.autonomy;
+      sub('Autonomy: level ' + (au.level == null ? '?' : au.level) + ', ' + au.label, 40);
+      if (au.note) para(au.note, 8, false, '#374151');
+      para([au.risk ? 'Risk: ' + au.risk : '', au.killSwitch ? 'Stop it: ' + au.killSwitch : '', au.caps ? 'Limits: ' + au.caps : ''].filter(Boolean).join(' · ') || 'Risk, stop switch and limits: not documented', 7.5, false, P.grey);
+      if (au.next != null) {
+        table([{ x: X0, w: 230, t: 'Before level ' + au.next + ' (' + au.nextLabel + ')' }, { x: X0 + 230, w: 54, t: 'Status' }, { x: X0 + 284, w: X1 - X0 - 284, t: 'Evidence' }],
+          au.checks.map((k) => Object.assign([k.label, k.state, k.evidence], { colors: [null, k.state === 'Met' ? P.ok : k.state === 'Not met' ? P.bad : P.grey, null] })));
+      }
+      para(au.verdict, 8, true, P.deep);
+    }
     const rs = recsBy.get(a.agent_id) || [];
     sub(rs.length ? 'To improve its workflow (suggestions, not applied)' : 'To improve its workflow: no rule matched', 24);
     for (const r of rs) {
@@ -787,6 +864,25 @@ function dailyRows(c) {
     if (!d) return row; d.days.forEach((v, i) => { row['d' + i] = d.readable ? v.ok + v.bad + v.other : ''; }); row.failed_14 = d.readable ? d.days.reduce((s2, v) => s2 + v.bad, 0) : ''; return row; });
 }
 /** The four workbook sheets Khaneil asked for (2026-11-23). */
+/** One row per database entry an agent's numbers come from; a not-connected agent gets one row saying why. */
+function databaseRows(c) {
+  return c.agents.flatMap((a) => {
+    const db = ((c.details || {})[a.agent_id] || {}).database;
+    if (!db || !db.connected) return [{ agent: a.agent, recorded_for: a.agent, state: db ? db.note : 'Not read' }];
+    if (!db.entries.length) return [{ agent: a.agent, recorded_for: a.agent, state: 'Connected: nothing recorded' }];
+    return db.entries.map((e) => ({ agent: a.agent, recorded_for: e.name, state: 'Connected · ' + db.windowDays + ' days', runs: e.runs, succeeded: e.succeeded, failed: e.failed, tokens: e.inputTokens + e.outputTokens, cost_usd: e.costUsd,
+      memories: e.memoryItems, verified: e.memoryVerified, to_check: e.memoryToCheck, procedures: e.memoryProcedures, lessons: e.memoryLessons, reviews: e.feedback ? e.feedbackPassed + ' of ' + e.feedback : 'None', last_run: e.lastRunAt || 'None' }));
+  });
+}
+/** One row per readiness check, so each agent's evidence for the next autonomy level can be filtered. */
+function autonomyRows(c) {
+  return c.agents.flatMap((a) => {
+    const au = ((c.details || {})[a.agent_id] || {}).autonomy;
+    if (!au) return [];
+    const base = { agent: a.agent, level: au.level == null ? '' : au.level, label: au.label, next: au.next == null ? 'None' : au.next + ' · ' + au.nextLabel, verdict: au.verdict };
+    return au.next == null ? [base] : au.checks.map((k) => ({ ...base, check: k.label, state: k.state, evidence: k.evidence }));
+  });
+}
 function workbookSheets(c) {
   const k = c.counts;
   const overview = [
@@ -810,6 +906,8 @@ function workbookSheets(c) {
     { name: 'Workflows', tab: 'FF15803D', columns: [COL('agent', 'Agent', 20), COL('workflow', 'Workflow', 36), COL('run_for', 'Run for', 28), COL('source', 'Source', 10), COL('state', 'State', 22), COL('runs_total', 'Runs', 8), COL('succeeded', 'Succeeded', 10), COL('failed', 'Failed', 8), COL('success_rate', 'Success rate', 13), COL('last_run', 'Last run', 34)], rows: workflowRows(c) },
     { name: 'Organization', tab: 'FF7C3AED', columns: [COL('agent', 'Agent', 20), COL('title', 'Title', 30), COL('team', 'Team', 22), COL('team_lead', 'Team lead', 20), COL('is_lead', 'Leads the team', 13), COL('teammates', 'Teammates', 40), COL('depends_on', 'Depends on (owner, team, health)', 70), COL('relied_on_by', 'Relied on by (owner, team)', 60), COL('also_needs', 'Also needs (outside the catalog)', 50), COL('skills', 'Its skills', 40), COL('cross_team', 'Cross-team links', 14)], rows: orgRows(c) },
     { name: 'Daily Runs', tab: 'FF0F3D2E', columns: [COL('agent', 'Agent', 20), COL('data_state', 'Data', 13), ...((Object.values(c.details || {})[0] || { days: [] }).days.map((d, i) => COL('d' + i, d.label, 8))), COL('failed_14', 'Failed (14 days)', 14)], rows: dailyRows(c) },
+    { name: 'Atlas Database', tab: 'FF0F766E', columns: [COL('agent', 'Agent', 20), COL('recorded_for', 'Recorded for', 30), COL('state', 'Database', 30), COL('runs', 'Runs', 8), COL('succeeded', 'Succeeded', 10), COL('failed', 'Failed', 8), COL('tokens', 'Tokens', 10), COL('cost_usd', 'Cost (USD)', 11), COL('memories', 'Memories', 10), COL('verified', 'Verified', 9), COL('to_check', 'To check', 9), COL('procedures', 'Trusted procedures', 12), COL('lessons', 'Lessons', 9), COL('reviews', 'Reviews passed', 14), COL('last_run', 'Last run (UTC)', 24)], rows: databaseRows(c) },
+    { name: 'Autonomy', tab: 'FF7C3AED', columns: [COL('agent', 'Agent', 20), COL('level', 'Level', 7), COL('label', 'Now', 26), COL('next', 'Next level', 26), COL('check', 'Check', 44), COL('state', 'Status', 10), COL('evidence', 'Evidence', 50), COL('verdict', 'Where it stands', 60)], rows: autonomyRows(c) },
     { name: 'Sources', tab: 'FF1E40AF', columns: [COL('source', 'Source', 28), COL('holds', 'What it holds', 44), COL('collected_at', 'Collected at (UTC)', 24), COL('coverage', 'Coverage window', 30), COL('retention', 'Retention', 40), COL('availability', 'Availability', 24), COL('note', 'Note', 50)], rows: c.sources },
   ];
 }
@@ -899,5 +997,5 @@ function agentFiles(c) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA };
+module.exports = { databaseRows, autonomyRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA };
 // @export-end

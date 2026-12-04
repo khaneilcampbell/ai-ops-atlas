@@ -86,6 +86,10 @@ describe("Load Agents (n8n Code node)", () => {
     expect(new Map(out.teams.flatMap((t) => t.skills.map((id) => [id, t.agents[0]])))).toEqual(new Map(SKILL_OF));
     for (const a of out.agents) expect(out.teams.some((t) => t.agents.includes(a.id)), a.id + " has a team").toBe(true);
     expect(out.catalog.some((e) => !e.agent && e.ownedBy)).toBe(true);
+    // Autonomy and its limits (registry governance), for the report's Autonomy section. Unset stays null.
+    for (const a of out.agents) expect(a.autonomy === null || [0, 1, 2, 3, 4].includes(a.autonomy), a.id).toBe(true);
+    expect(out.agents.filter((a) => a.autonomy != null).length).toBeGreaterThan(0);
+    expect(out.agents.filter((a) => a.killSwitch).every((a) => !/^['"]/.test(a.killSwitch))).toBe(true);
   });
   it("has a report picture for every named agent", async () => {
     const [out] = await runAt("12:00", { mode: "manual" });

@@ -59,6 +59,27 @@ describe("work report data for the Work report tab", () => {
   });
 });
 
+describe("database and autonomy sections", () => {
+  it("reads the autonomy level and checks, and keeps a not-connected database unknown", () => {
+    const r = parseWorkReport(dataOf("steady-scheduler"));
+    expect(r.detail?.autonomy).toMatchObject({ level: 2, label: "Approval required", next: 3, killSwitch: "Unpublish wfSteady01 in n8n" });
+    expect(r.detail?.autonomy?.checks.length).toBe(8);
+    expect(r.detail?.database).toEqual({ connected: false, note: "Not connected yet: the report key is not set up" });
+    expect(parseWorkReport(dataOf("on-request")).detail?.autonomy).toMatchObject({ level: null, label: "Not documented", next: null });
+  });
+
+  it("reads database counts and never upgrades an unknown check to met", () => {
+    const r = parseWorkReport(JSON.stringify({ schema: WORK_REPORT_SCHEMA, detail: {
+      database: { connected: true, windowDays: 30, runs: 3, memoryItems: 9, memoryToCheck: 9, entries: [{ id: "x", name: "X", runs: 3, memoryItems: "9" }] },
+      autonomy: { level: 7, checks: [{ label: "A", state: "Yes" }, { label: "B", state: "Met" }] } } }));
+    expect(r.detail?.database).toMatchObject({ connected: true, runs: 3, memoryItems: 9, memoryToCheck: 9, memoryVerified: 0 });
+    expect(r.detail?.database?.connected && r.detail.database.entries[0].memoryItems).toBe(0);
+    expect(r.detail?.autonomy?.level).toBeNull();
+    expect(r.detail?.autonomy?.checks.map((c) => c.state)).toEqual(["Unknown", "Met"]);
+    expect(parseWorkReport(JSON.stringify({ schema: WORK_REPORT_SCHEMA, detail: {} })).detail).toMatchObject({ database: null, autonomy: null });
+  });
+});
+
 describe("finding the files in the Library", () => {
   const summary = (outputKey: string): OutputSummary => ({ id: outputKey.replace(/:/g, "-"), outputKey, latest: version({}), versions: 1, updatedAt: "" });
   it("picks the agent's three outputs by key, never another agent's", () => {

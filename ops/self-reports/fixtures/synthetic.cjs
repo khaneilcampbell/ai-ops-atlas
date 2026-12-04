@@ -18,8 +18,8 @@ function synthetic(overrides) {
   ];
   // Registry details, teams and links, as Load Agents reads them from the catalog and essentialRoles.ts.
   const more = {
-    'steady-scheduler': { title: 'Daily Report Lead', purpose: 'Writes the daily demo report every morning.', problem: 'Nobody had to compile the report by hand.', tasks: ['Collect the numbers', 'Write the report'], tools: ['n8n'], inputs: ['Demo sales feed'], outputs: ['Daily report'], deps: ['flaky-builder'], trigger: 'Schedule, 7 AM daily', model: 'claude-haiku (summary step)', lastRun: '2026-11-10T12:00:00Z' },
-    'flaky-builder': { title: 'Build Engineer', purpose: 'Builds and tests the demo app on every push.', tasks: ['Build', 'Test'], tools: ['GitHub Actions'], inputs: ['Pushes to main'], outputs: ['Build status'], deps: [], trigger: 'On push and daily' },
+    'steady-scheduler': { title: 'Daily Report Lead', purpose: 'Writes the daily demo report every morning.', problem: 'Nobody had to compile the report by hand.', tasks: ['Collect the numbers', 'Write the report'], tools: ['n8n'], inputs: ['Demo sales feed'], outputs: ['Daily report'], deps: ['flaky-builder'], trigger: 'Schedule, 7 AM daily', model: 'claude-haiku (summary step)', lastRun: '2026-11-10T12:00:00Z', autonomy: 2, autonomyNote: 'Writes the report; Khaneil approves before it is sent.', risk: 'low', killSwitch: 'Unpublish wfSteady01 in n8n', caps: '1 report a day' },
+    'flaky-builder': { title: 'Build Engineer', purpose: 'Builds and tests the demo app on every push.', tasks: ['Build', 'Test'], tools: ['GitHub Actions'], inputs: ['Pushes to main'], outputs: ['Build status'], deps: [], trigger: 'On push and daily', autonomy: 1 },
     'quiet-watcher': { title: 'Uptime Watcher', purpose: 'Answers uptime pings.', inputs: ['Webhook pings'], outputs: [], deps: [], trigger: 'Webhook' },
     'on-request': { title: 'Helper', purpose: 'Helps when asked.', deps: ['steady-scheduler'], outputs: ['Answers'], trigger: 'On request' },
     'hand-runner': { title: 'Sync Operator', purpose: 'Syncs demo records.', inputs: ['Demo records'], outputs: ['Synced table'], deps: [], trigger: 'By hand' },

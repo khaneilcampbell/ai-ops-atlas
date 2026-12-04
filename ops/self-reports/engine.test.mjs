@@ -196,15 +196,15 @@ describe("Excel workbook", () => {
   const files = unzipSync(new Uint8Array(E.buildXlsx(E.workbookSheets(c))));
   const xml = (n) => strFromU8(files[n]);
   it("has its sheets in order", () => {
-    expect([...xml("xl/workbook.xml").matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1])).toEqual(["Overview", "Agent Reports", "Workflow Recommendations", "Workflows", "Organization", "Daily Runs", "Sources"]);
-    for (let i = 1; i <= 7; i++) expect(files[`xl/worksheets/sheet${i}.xml`]).toBeTruthy();
+    expect([...xml("xl/workbook.xml").matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1])).toEqual(["Overview", "Agent Reports", "Workflow Recommendations", "Workflows", "Organization", "Daily Runs", "Atlas Database", "Autonomy", "Sources"]);
+    for (let i = 1; i <= 9; i++) expect(files[`xl/worksheets/sheet${i}.xml`]).toBeTruthy();
     expect(xml("[Content_Types].xml")).toContain("spreadsheetml.sheet.main+xml");
   });
   it("one Agent Reports row per agent and one recommendation row per suggestion", () => {
     expect((xml("xl/worksheets/sheet2.xml").match(/<row /g) || []).length).toBe(c.agents.length + 1);
     expect((xml("xl/worksheets/sheet3.xml").match(/<row /g) || []).length).toBe(c.recs.length + 1);
     expect(xml("xl/worksheets/sheet3.xml")).toContain("Review status");
-    expect(xml("xl/worksheets/sheet7.xml")).toContain("Coverage window");
+    expect(xml("xl/worksheets/sheet9.xml")).toContain("Coverage window");
   });
   it("leaves unknown numbers blank instead of writing 0", () => {
     const sheet = xml("xl/worksheets/sheet2.xml");
@@ -439,5 +439,74 @@ describe("dependencies outside the catalog", () => {
     expect(o.dependsOn.map((x) => x.id)).toEqual(["steady-scheduler"]);
     expect(o.needs).toEqual(["Python 3 on the runner"]);
     expect(E.orgRows(c).find((r) => r.agent === "Drew Lake").also_needs).toBe("Python 3 on the runner");
+  });
+});
+
+describe("Atlas database and agent memory in each report", () => {
+  const rec = (o) => ({ runs: 0, succeeded: 0, failed: 0, running: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, memoryItems: 0, memoryVerified: 0, memoryToCheck: 0, memoryProcedures: 0, memoryLessons: 0, feedback: 0, feedbackPassed: 0, lastRunAt: null, lastFailureAt: null, memoryUpdatedAt: null, ...o });
+  const connected = () => cycleOf((agents, ctx) => {
+    ctx.atlas = { connected: true, note: "Connected", windowDays: 30, by: new Map([
+      ["steady-scheduler", rec({ runs: 8, succeeded: 8, inputTokens: 1000, outputTokens: 200, costUsd: 0.12, memoryItems: 9, memoryVerified: 2, memoryToCheck: 7, memoryProcedures: 1, memoryLessons: 3, feedback: 4, feedbackPassed: 3, lastRunAt: "2026-12-01T12:00:00.000Z", memoryUpdatedAt: "2026-12-03T10:00:00.000Z" })],
+      ["hand-runner-sync", rec({ runs: 2, failed: 1, memoryItems: 1, memoryToCheck: 1, lastRunAt: "2026-12-02T18:00:00.000Z" })],
+    ]) };
+  });
+  it("keeps not connected as unknown, never zero", () => {
+    const db = cycleOf().details["steady-scheduler"].database;
+    expect(db).toEqual({ connected: false, note: "Not connected yet: the report key is not set up", windowDays: null });
+    expect(E.databaseRows(cycleOf()).find((r) => r.agent === "Ari Moss" || r.recorded_for)).not.toHaveProperty("runs");
+  });
+  it("adds the agent's memory counts and the automations it owns", () => {
+    const c = connected();
+    const db = c.details["steady-scheduler"].database;
+    expect(db).toMatchObject({ connected: true, runs: 8, memoryItems: 9, memoryVerified: 2, memoryToCheck: 7, memoryProcedures: 1, memoryLessons: 3, memoryUpdatedAt: "2026-12-03T10:00:00.000Z" });
+    const hand = c.details["hand-runner"].database;
+    expect(hand.entries.map((e) => e.name)).toEqual(["Demo Record Sync"]);
+    expect(hand).toMatchObject({ runs: 2, failed: 1, memoryToCheck: 1 });
+    expect(c.details["on-request"].database).toMatchObject({ connected: true, entries: [] });
+  });
+  it("prints a database section in the PDF and a sheet in the workbook", () => {
+    const c = connected();
+    const f = E.agentFiles(c).find((x) => x.agentId === "steady-scheduler" && x.format === "pdf");
+    const pdf = Buffer.from(f.base64, "base64").toString("latin1");
+    expect(pdf).toContain("Atlas database and agent memory \\(last 30 days\\)");
+    expect(pdf).toContain("Reviews of its runs: 3 of 4 passed");
+    const rows = E.databaseRows(c);
+    expect(rows.find((r) => r.recorded_for === "Demo Record Sync")).toMatchObject({ runs: 2, to_check: 1 });
+    expect(E.workbookSheets(c).map((s) => s.name)).toEqual(expect.arrayContaining(["Atlas Database", "Autonomy"]));
+  });
+});
+
+describe("autonomy: level, limits and evidence for the next level", () => {
+  it("reads the level and its limits from the catalog", () => {
+    const au = cycleOf().details["steady-scheduler"].autonomy;
+    expect(au).toMatchObject({ level: 2, label: "Approval required", next: 3, nextLabel: "Limited autonomous execution", killSwitch: "Unpublish wfSteady01 in n8n", caps: "1 report a day" });
+    expect(au.checks.find((k) => k.id === "kill-switch").state).toBe("Met");
+    expect(au.checks.find((k) => k.id === "records").state).toBe("Unknown");
+    expect(au.verdict).toMatch(/not enough evidence for level 3 yet/);
+  });
+  it("marks failures and missing limits as not met, with the evidence", () => {
+    const au = cycleOf().details["flaky-builder"].autonomy;
+    expect(au.level).toBe(1);
+    const by = Object.fromEntries(au.checks.map((k) => [k.id, k]));
+    expect(by.success).toMatchObject({ state: "Not met", evidence: "50% succeeded" });
+    expect(by.runs.state).toBe("Not met");
+    expect(by["kill-switch"].state).toBe("Not met");
+  });
+  it("never guesses an undocumented level, and never says met without evidence", () => {
+    const au = cycleOf().details["on-request"].autonomy;
+    expect(au).toMatchObject({ level: null, label: "Not documented", next: null, verdict: "Autonomy level not documented in the catalog" });
+    expect(au.checks.find((k) => k.id === "runs").state).toBe("Unknown");
+  });
+  it("supports considering the next level only when every check is met, and leaves the decision to Khaneil", () => {
+    const au = E.autonomyOf({ autonomy: 1, killSwitch: "Unpublish it", caps: "5 a day" }, { readable: true, linked: true, runs: 20, successRate: 100, lastStatus: "succeeded", notKept: [], database: { connected: true, runs: 20, windowDays: 30, feedback: 0 }, team: "Demo Command" });
+    expect(au.met).toBe(au.checks.length);
+    expect(au.verdict).toBe("Evidence supports considering level 2 (Approval required). Khaneil decides.");
+    expect(au.level).toBe(1);
+  });
+  it("lists each check in the workbook and the PDF", () => {
+    const c = cycleOf();
+    expect(E.autonomyRows(c).filter((r) => r.agent === "Blake Fern").length).toBe(8);
+    const f = E.agentFiles(c).find((x) => x.agentId === "steady-scheduler" && x.format === "pdf");
+    expect(Buffer.from(f.base64, "base64").toString("latin1")).toContain("Autonomy: level 2, Approval required");
   });
 });

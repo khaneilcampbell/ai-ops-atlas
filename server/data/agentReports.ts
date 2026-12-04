@@ -1,6 +1,6 @@
 // GET reports/agents: per-agent counts for the Data Intelligence Center's daily agent self-reports
 // (n8n "Data Intelligence · Agent Self-Reports", docs/agent-self-reports.md). Counts only: no run
-// summaries, errors, inputs or memory content ever leave here, so the key that reads it needs no
+// summaries, errors, inputs or memory content ever leave here (memory is counted by verification and kind), so the key that reads it needs no
 // areas or tables. Each row is keyed by the catalog agent it belongs to: an agent key's runs count
 // for the catalog entry its policy names (task-writer -> atlas-task-writer); a run recorded under a
 // catalog id counts for that id.
@@ -20,6 +20,12 @@ export interface AgentReportRow {
   outputTokens: number;
   costUsd: number;
   memoryItems: number;
+  /** Of memoryItems: verified by Khaneil, waiting to be checked, and verified procedures (trusted methods). */
+  memoryVerified: number;
+  memoryToCheck: number;
+  memoryProcedures: number;
+  memoryLessons: number;
+  memoryUpdatedAt: string | null;
   feedback: number;
   feedbackPassed: number;
 }
@@ -43,7 +49,13 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
     [REPORT_WINDOW_DAYS],
   );
   const memory = memoryReady
-    ? await db.query<Record<string, unknown>>("SELECT agent_id, count(*)::int AS n FROM atlas.memory_items WHERE agent_id IS NOT NULL AND retired_at IS NULL AND (expires_at IS NULL OR expires_at > now()) GROUP BY agent_id")
+    ? await db.query<Record<string, unknown>>(`SELECT agent_id, count(*)::int AS n,
+              count(*) FILTER (WHERE verification = 'verified')::int AS verified,
+              count(*) FILTER (WHERE verification = 'unverified')::int AS to_check,
+              count(*) FILTER (WHERE kind = 'procedure' AND verification = 'verified')::int AS procedures,
+              count(*) FILTER (WHERE kind = 'lesson')::int AS lessons,
+              max(updated_at) AS updated
+         FROM atlas.memory_items WHERE agent_id IS NOT NULL AND retired_at IS NULL AND (expires_at IS NULL OR expires_at > now()) GROUP BY agent_id`)
     : [];
   const feedback = memoryReady
     ? await db.query<Record<string, unknown>>("SELECT agent_id, count(*)::int AS n, count(*) FILTER (WHERE verdict = 'passed')::int AS passed FROM atlas.run_feedback WHERE created_at > now() - make_interval(days => $1) GROUP BY agent_id", [REPORT_WINDOW_DAYS])
@@ -52,7 +64,7 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
   const row = (agentId: string) => {
     const id = catalogOf(String(agentId));
     let r = rows.get(id);
-    if (!r) rows.set(id, (r = { catalogId: id, runs: 0, succeeded: 0, failed: 0, running: 0, lastRunAt: null, lastFailureAt: null, inputTokens: 0, outputTokens: 0, costUsd: 0, memoryItems: 0, feedback: 0, feedbackPassed: 0 }));
+    if (!r) rows.set(id, (r = { catalogId: id, runs: 0, succeeded: 0, failed: 0, running: 0, lastRunAt: null, lastFailureAt: null, inputTokens: 0, outputTokens: 0, costUsd: 0, memoryItems: 0, memoryVerified: 0, memoryToCheck: 0, memoryProcedures: 0, memoryLessons: 0, memoryUpdatedAt: null, feedback: 0, feedbackPassed: 0 }));
     return r;
   };
   const later = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
@@ -63,7 +75,11 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
     r.inputTokens += Number(x.input_tokens); r.outputTokens += Number(x.output_tokens);
     r.costUsd = Math.round((r.costUsd + Number(x.cost)) * 10000) / 10000;
   }
-  for (const x of memory) row(x.agent_id as string).memoryItems += Number(x.n);
+  for (const x of memory) {
+    const r = row(x.agent_id as string);
+    r.memoryItems += Number(x.n); r.memoryVerified += Number(x.verified ?? 0); r.memoryToCheck += Number(x.to_check ?? 0);
+    r.memoryProcedures += Number(x.procedures ?? 0); r.memoryLessons += Number(x.lessons ?? 0); r.memoryUpdatedAt = later(r.memoryUpdatedAt, iso(x.updated));
+  }
   for (const x of feedback) { const r = row(x.agent_id as string); r.feedback += Number(x.n); r.feedbackPassed += Number(x.passed); }
   return { windowDays: REPORT_WINDOW_DAYS, agents: [...rows.values()].sort((a, b) => a.catalogId.localeCompare(b.catalogId)) };
 }

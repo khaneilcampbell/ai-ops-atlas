@@ -30,10 +30,27 @@ export interface WorkReportOrg {
   /** Skills that run inside this agent's own runs (essentialRoles.ts). */
   skills: string[];
 }
+/** What the Atlas database recorded for the agent and the automations it owns (counts only). */
+export interface WorkReportDbCounts {
+  runs: number; succeeded: number; failed: number; inputTokens: number; outputTokens: number; costUsd: number;
+  memoryItems: number; memoryVerified: number; memoryToCheck: number; memoryProcedures: number; memoryLessons: number; feedback: number; feedbackPassed: number;
+}
+export interface WorkReportDbEntry extends WorkReportDbCounts { id: string; name: string; lastRunAt: string }
+export type WorkReportDatabase =
+  | { connected: false; note: string }
+  | ({ connected: true; windowDays: number; lastRunAt: string; memoryUpdatedAt: string; entries: WorkReportDbEntry[] } & WorkReportDbCounts);
+export interface WorkReportCheck { id: string; label: string; state: "Met" | "Not met" | "Unknown"; evidence: string }
+/** Autonomy level from the catalog and the evidence for the next one. The decision stays Khaneil's. */
+export interface WorkReportAutonomy {
+  level: number | null; label: string; note: string; risk: string; killSwitch: string; caps: string;
+  next: number | null; nextLabel: string; checks: WorkReportCheck[]; met: number; verdict: string;
+}
 export interface WorkReportDetail {
   title: string; purpose: string; problem: string; tasks: string[]; tools: string[]; inputs: string[]; outputs: string[];
   model: string; runtime: string; trigger: string; org: WorkReportOrg | null; workflows: WorkReportWorkflow[];
   days: WorkReportDay[]; hours: number[]; readable: boolean; state: string; mix: { scheduled: number; event: number; manual: number; other: number };
+  /** Absent in reports written before Dec 4, 2026. */
+  database: WorkReportDatabase | null; autonomy: WorkReportAutonomy | null;
 }
 /** The report's row: numbers are blank strings (never 0) when nothing could be counted. */
 export type WorkReportRow = Record<string, string | number>;
@@ -51,6 +68,29 @@ const objs = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
 
 function link(o: Obj): WorkReportLink {
   return { id: str(o.id), name: str(o.name), owner: str(o.owner), team: str(o.team), crossTeam: o.crossTeam === true, health: str(o.health) || undefined, failing: o.failing === true, on: strs(o.on) };
+}
+
+const DB_COUNTS = ["runs", "succeeded", "failed", "inputTokens", "outputTokens", "costUsd", "memoryItems", "memoryVerified", "memoryToCheck", "memoryProcedures", "memoryLessons", "feedback", "feedbackPassed"] as const;
+const countsOf = (o: Obj) => Object.fromEntries(DB_COUNTS.map((k) => [k, num(o[k])])) as unknown as WorkReportDbCounts;
+
+function databaseOf(v: unknown): WorkReportDatabase | null {
+  if (!isObj(v)) return null;
+  if (v.connected !== true) return { connected: false, note: str(v.note) || "Not connected" };
+  return { connected: true, windowDays: num(v.windowDays) || 30, lastRunAt: str(v.lastRunAt), memoryUpdatedAt: str(v.memoryUpdatedAt), ...countsOf(v),
+    entries: objs(v.entries).map((e) => ({ id: str(e.id), name: str(e.name) || str(e.id), lastRunAt: str(e.lastRunAt), ...countsOf(e) })) };
+}
+
+const CHECK_STATES = new Set(["Met", "Not met", "Unknown"]);
+function autonomyOf(v: unknown): WorkReportAutonomy | null {
+  if (!isObj(v)) return null;
+  const level = typeof v.level === "number" && Number.isInteger(v.level) && v.level >= 0 && v.level <= 4 ? v.level : null;
+  const next = typeof v.next === "number" && Number.isInteger(v.next) && v.next >= 1 && v.next <= 4 ? v.next : null;
+  return {
+    level, label: str(v.label) || "Not documented", note: str(v.note), risk: str(v.risk), killSwitch: str(v.killSwitch), caps: str(v.caps), next, nextLabel: str(v.nextLabel),
+    // A check with a state Atlas doesn't know reads as Unknown, never as met.
+    checks: objs(v.checks).map((c) => ({ id: str(c.id), label: str(c.label), state: (CHECK_STATES.has(str(c.state)) ? str(c.state) : "Unknown") as WorkReportCheck["state"], evidence: str(c.evidence) })).filter((c) => c.label),
+    met: num(v.met), verdict: str(v.verdict),
+  };
 }
 
 function detailOf(v: unknown): WorkReportDetail | null {
@@ -72,6 +112,7 @@ function detailOf(v: unknown): WorkReportDetail | null {
     hours: Array.isArray(v.hours) && v.hours.length === 24 ? v.hours.map(num) : [],
     readable: v.readable === true, state: str(v.state),
     mix: { scheduled: num(mix.scheduled), event: num(mix.event), manual: num(mix.manual), other: num(mix.other) },
+    database: databaseOf(v.database), autonomy: autonomyOf(v.autonomy),
   };
 }
 
