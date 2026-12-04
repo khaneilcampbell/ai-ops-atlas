@@ -93,3 +93,20 @@ Every station panel has **Enter train**. The map keeps drawing and its camera ri
 - Who is aboard comes from `outingPresence.ts` `trainAboard`, the same source the map badges use, so the note ("Carriage
   2: Sofia") and the seated figures match the map. Unnamed riders fill a few seats when the train carries riders.
 - **Window seat view** looks down the aisle of carriage 2 and out of the far windows.
+
+## City object registry (`src/views/map3d/cityObjects.ts`)
+
+Step 4. Every bench, the café's seats, the arena stands, the yacht's aft deck, the marketplace displays and the
+waterfront in one list, typed with the Interaction Engine's own object types and actions (`src/interaction/`: the city
+adds `bench`, `display`, `grandstand` and `deck` to `OBJECT_TYPES`, with their actions in `OBJECT_ACTIONS`).
+
+- Each object is one of the routine's free-time places, so there is no second list of places: `cityObjects(places)`
+  reads `routinePlaces.ts`, and the map publishes it once laid out (`publishCityObjects`).
+- **City spots** in the City agents panel: pick a spot (with how many are there now), pick an agent in its free time,
+  choose Relax, Sit Down or Browse. That is a free-time request for that exact place (`freeTime.ts` `option` and
+  `doing`), worked into the agent's day like any other; its card reads "Relaxing on Commons bench 3".
+- Capacities match the insides: café seats from the café plan, the yacht's deck places (`YACHT_PLACES`), the arena's
+  visitor seats (`ARENA_CAPACITY`). A full spot can't take another agent.
+- Who is there comes from the day plan (`objectOccupants`), the same source the map draws. If the spot can't be
+  reached before work, the agent goes to the nearest place of the same kind instead.
+- Simulated only: no object starts work, sends a message or buys anything.

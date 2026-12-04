@@ -165,6 +165,7 @@ export function rosterRow(i: RowInput): RosterRow {
 }
 
 function activityOf(seg: Segment): string {
+  if (seg.kind === "stay" && seg.doing && seg.phase === null) return seg.doing;
   if (seg.kind === "ride" || (seg.kind === "stay" && seg.option && seg.phase === null)) return seg.option ? leisureText(seg.option.kind) : "Riding";
   if (seg.kind === "inside") return seg.phase === "working" && !runWorking(seg) ? "At desk" : seg.phase === "working" ? "Working at desk" : seg.phase === "completed" ? "Finishing up at desk" : "At desk";
   if (seg.phase === "heading") return "Heading to office";

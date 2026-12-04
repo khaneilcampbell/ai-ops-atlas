@@ -99,7 +99,7 @@ export interface RoutineEnv {
 
 export type Segment =
   | { kind: "walk"; t0: number; t1: number; from: Anchor; to: SpotId; activity: CityActivity; phase: WorkPhase | null; note: string; option?: LeisureOption; /** A walk cut short: it covers this share of the route by t1. */ f1?: number }
-  | { kind: "stay"; t0: number; t1: number; at: SpotId; activity: CityActivity; phase: WorkPhase | null; note: string; option?: LeisureOption }
+  | { kind: "stay"; t0: number; t1: number; at: SpotId; activity: CityActivity; phase: WorkPhase | null; note: string; option?: LeisureOption; /** What it was sent to do at a spot picked from the city object registry ("Relaxing on Commons bench 3"). */ doing?: string }
   | { kind: "ride"; t0: number; t1: number; at: SpotId; activity: "riding"; phase: null; note: string; option: LeisureOption; times: RideTimes }
   | { kind: "inside"; t0: number; t1: number; at: SpotId; activity: "at_desk"; phase: WorkPhase; note: string; work: WorkRef };
 
@@ -337,7 +337,16 @@ export interface RoutineInput {
    * it drops what it's doing (getting safely off a ride first) and goes to this kind of outing.
    * "any" picks one it likes. Only the picture changes: work still calls it in as usual.
    */
-  outing?: { kind: LeisureKind | "any"; at: number; /** How it travels there (default "auto"). */ travel?: TravelMode } | null;
+  outing?: {
+    kind: LeisureKind | "any";
+    at: number;
+    /** How it travels there (default "auto"). */
+    travel?: TravelMode;
+    /** A particular place picked from the city object registry (a leisure option id, e.g. "park:commons:2"). */
+    option?: string;
+    /** What it does there, for its note ("Relaxing on Commons bench 3"). Without it, the place's own label. */
+    doing?: string;
+  } | null;
   /** Living City: re-weighs ordinary free-time picks by simulated needs, distance and recent visits. Without it, likes alone. */
   weigh?: OutingWeigher | null;
   /**
@@ -408,13 +417,13 @@ export function planRoutine(input: RoutineInput): Routine {
       // Still free at that moment (not already set to head in for a scheduled run): go.
       if (!freeLoop(outing.at, scheduled)) {
         interrupt(outing.at);
-        goOuting(outing.kind, scheduled, outing.travel ?? "auto");
+        goOuting(outing.kind, scheduled, outing.travel ?? "auto", outing.option, outing.doing);
       }
     }
     freeLoop(stopAt, scheduled);
   };
   /** The outing asked for from Atlas, chosen among the places of that kind (nearest that fits first). */
-  const goOuting = (kind: LeisureKind | "any", scheduled: number | null, travel: TravelMode) => {
+  const goOuting = (kind: LeisureKind | "any", scheduled: number | null, travel: TravelMode, option?: string, doing?: string) => {
     const limit = scheduled !== null ? scheduled - leadFrom(cur.at) : Infinity;
     const left = limit - cur.t;
     const reach = env.leisure.filter((o) => (kind === "any" ? o.kind !== "office" && o.kind !== "home" : o.kind === kind) && Number.isFinite(env.travel(cur.at, o.spot)));
@@ -428,6 +437,9 @@ export function planRoutine(input: RoutineInput): Routine {
       const total = fits.reduce((s, o) => s + likes[o.kind], 0);
       let r = rand(seed) * total;
       pick = fits.find((o) => (r -= likes[o.kind]) <= 0) ?? fits[fits.length - 1];
+    } else if (option && fits.some((o) => o.id === option)) {
+      // The place picked from the object registry, when it can be reached and fits before work.
+      pick = fits.find((o) => o.id === option)!;
     } else if (fits.length) {
       pick = [...fits].sort((a, b) => env.travel(cur.at, a.spot) - env.travel(cur.at, b.spot))[0];
     }
@@ -439,7 +451,7 @@ export function planRoutine(input: RoutineInput): Routine {
       cur.t = Math.max(cur.t, t1);
       return;
     }
-    doOuting(pick, seed, scheduled, "Off on free time from Atlas: walking to", undefined, travel);
+    doOuting(pick, seed, scheduled, "Off on free time from Atlas: walking to", undefined, travel, pick.id === option ? doing : undefined);
   };
   /**
    * Get to a spot by car or train when the map offers a trip for the mode (walk to the kerb or platform, wait, ride,
@@ -462,7 +474,7 @@ export function planRoutine(input: RoutineInput): Routine {
     walkTo(to, "walking", null, walkNote.replace(/^.*?walking to/i, "Walking on to"), option);
   };
   /** Walk to an outing and spend it: a ride (queue, ride, off at its exit) or a stay. */
-  const doOuting = (pick: LeisureOption, seed: string, scheduled: number | null, walking = "Walking to", walkNote?: string, travel: TravelMode = "walk") => {
+  const doOuting = (pick: LeisureOption, seed: string, scheduled: number | null, walking = "Walking to", walkNote?: string, travel: TravelMode = "walk", doing?: string) => {
     travelTo(pick.spot, travel, walkNote ?? `${walking} ${pick.label.toLowerCase()}`, pick);
     const room = scheduled !== null ? scheduled - cur.t - leadFrom({ spot: pick.exit }) : Infinity;
     if (pick.kind === "train" || pick.kind === "flight" || pick.kind === "yacht" || pick.kind === "wheel") {
@@ -483,7 +495,7 @@ export function planRoutine(input: RoutineInput): Routine {
     const lo = pick.stay[0], hi = pick.stay[1];
     const stay = Math.min((lo + rand(`${seed}:stay`) * (hi - lo)) * S, Math.max(room, 30 * S));
     const activity: CityActivity = pick.kind === "home" ? "at_home" : pick.kind === "park" || pick.kind === "office" || pick.kind === "cafe" || pick.kind === "waterfront" ? "relaxing" : "visiting";
-    push({ kind: "stay", t0: cur.t, t1: cur.t + stay, at: pick.spot, activity, phase: null, note: pick.label, option: pick });
+    push({ kind: "stay", t0: cur.t, t1: cur.t + stay, at: pick.spot, activity, phase: null, note: doing ?? pick.label, option: pick, ...(doing ? { doing } : {}) });
     cur.t += stay;
     cur.at = { spot: pick.exit };
   };

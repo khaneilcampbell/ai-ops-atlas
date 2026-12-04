@@ -17,6 +17,7 @@ import { focusTasks } from "../../tasks/focus";
 import { TaskForm } from "../tasks/TaskForm";
 import { agentPositions, setFollowedAgent, useFollowedAgent, viewOffice } from "./agentFollow";
 import { selectCityAgent, useCityAgents } from "./cityAgentsStore";
+import { CitySpots } from "./CitySpots";
 import { FILTER_LABEL, filterCounts, locateTarget, matchRow, rosterAgents, rosterRow, scheduleText, whenText, zoneAbbr, zoneName, type DeskInfo, type RosterFilter, type RosterRow } from "./cityRoster";
 import "../../styles/tasks.css";
 
@@ -103,6 +104,7 @@ export function CityAgentsPanel(p: CityAgentsPanelProps) {
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [freeOpen, setFreeOpen] = useState(false);
+  const [spotsOpen, setSpotsOpen] = useState(false);
   const [freeNote, setFreeNote] = useState<{ id: string; text: string } | null>(null);
   const actions = useActions();
   useEffect(() => {
@@ -260,7 +262,11 @@ export function CityAgentsPanel(p: CityAgentsPanelProps) {
         <div className="ca-freeall">
           <button type="button" onClick={sendAllFree} disabled={!idle.length || !p.mapOn} title={p.mapOn ? "Send every agent in its free time to the Ferris wheel, yacht, train, parks and more. Map picture only." : "Switch on the 3D map to send agents on free time"}>
             <Icon name="sun" size={14} /> Free time for idle agents <span className="n">{idle.length}</span>
+          </button>{" "}
+          <button type="button" onClick={() => setSpotsOpen((o) => !o)} aria-expanded={spotsOpen} disabled={!p.mapOn} title={p.mapOn ? "Pick a bench, seat or display, pick an agent, choose what it does there. Map picture only." : "Switch on the 3D map to use city spots"}>
+            <Icon name="locate" size={14} /> City spots
           </button>
+          {spotsOpen && p.mapOn && <CitySpots idle={idle} rows={rows} routines={routines} now={now} onSent={(text) => setFreeNote({ id: "*", text })} />}
           {freeNote?.id === "*" && (
             <p className="ca-note" role="status">
               {freeNote.text}

@@ -43,13 +43,19 @@ export interface FreeTimeRequest {
   at: number;
   /** How it travels there; missing on older requests (auto, like the outings it picks itself). */
   travel?: TravelMode;
+  /** A particular place from the city object registry (views/map3d/cityObjects.ts), e.g. "park:commons:2". */
+  option?: string;
+  /** What it does there, for its note: "Relaxing on Commons bench 3". */
+  doing?: string;
 }
+
+const shortText = (v: unknown, max: number) => v === undefined || (typeof v === "string" && v.length > 0 && v.length <= max);
 
 /** A request older than this is history: the day has moved on. */
 export const FREE_TIME_KEEP_MS = 6 * 60 * 60_000;
 const KEY = "routine-free-time";
 
-const valid = (v: unknown): v is FreeTimeRequest => !!v && typeof v === "object" && Number.isFinite((v as FreeTimeRequest).at) && FREE_TIME_CHOICES.some((c) => c.kind === (v as FreeTimeRequest).kind) && ((v as FreeTimeRequest).travel === undefined || TRAVEL_CHOICES.some((c) => c.mode === (v as FreeTimeRequest).travel));
+const valid = (v: unknown): v is FreeTimeRequest => !!v && typeof v === "object" && Number.isFinite((v as FreeTimeRequest).at) && FREE_TIME_CHOICES.some((c) => c.kind === (v as FreeTimeRequest).kind) && ((v as FreeTimeRequest).travel === undefined || TRAVEL_CHOICES.some((c) => c.mode === (v as FreeTimeRequest).travel)) && shortText((v as FreeTimeRequest).option, 80) && shortText((v as FreeTimeRequest).doing, 120);
 
 /** Drops requests the day has left behind. */
 export function freshRequests(all: Record<string, unknown>, now: number): Map<string, FreeTimeRequest> {
@@ -73,10 +79,13 @@ export function freeTimeAvailability(seg: Segment | null, held: boolean): { ok: 
 let requests = freshRequests(load<Record<string, unknown>>(KEY, {}), Date.now());
 const watchers = new Set<() => void>();
 
-/** Sends these agents off on free time from now. Replaces any earlier request for them. */
-export function requestFreeTime(personaIds: readonly string[], kind: FreeTimeChoice, now = Date.now(), travel: TravelMode = "auto") {
+/**
+ * Sends these agents off on free time from now. Replaces any earlier request for them. `place` names one spot from the
+ * city object registry and what to do there (pick a bench, pick an agent, choose Relax).
+ */
+export function requestFreeTime(personaIds: readonly string[], kind: FreeTimeChoice, now = Date.now(), travel: TravelMode = "auto", place?: { option: string; doing: string }) {
   const next = freshRequests(Object.fromEntries(requests), now);
-  for (const id of personaIds) next.set(id, { kind, at: now, travel });
+  for (const id of personaIds) next.set(id, place ? { kind, at: now, travel, option: place.option, doing: place.doing } : { kind, at: now, travel });
   requests = next;
   save(KEY, Object.fromEntries(next));
   watchers.forEach((w) => w());

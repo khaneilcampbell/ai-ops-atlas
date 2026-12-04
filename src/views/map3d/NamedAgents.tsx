@@ -30,6 +30,7 @@ import { cafeVisits } from "./cafeVisits";
 import { hideGait, newGait, stepGait, type Gait } from "./walkerFigure";
 import { yachtLivePose } from "./yachtRidePlan";
 import { wake } from "../../lib/power";
+import { cityObjects, publishCityObjects } from "./cityObjects";
 
 /**
  * The 17 named agents as characters in the city, each built from its illustrated avatar
@@ -213,6 +214,8 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
   // Each agent's day, recomputed when its runs change or the clock ticks (useRoutineOps, every 20 s while visible).
   // Trips by car and train share one set of Atlas cars and kerbs for the whole team (agentRides.ts).
   const rides = useMemo(() => (routes ? new CityRides(routes, routes.places.roads) : null), [routes]);
+  // The city object registry (benches, café seats, arena stands, yacht deck, marketplace displays) from the same places.
+  useEffect(() => publishCityObjects(routes ? cityObjects(routes.places) : []), [routes]);
   const envs = useMemo(() => new Map<string, RoutineEnv | null>(ids.map((id) => {
     const env = routes ? routineEnv(routes, id) : null;
     return [id, env && rides ? withTrips(env, rides, id) : env];
