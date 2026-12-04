@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { goTo, openAtlas, settle } from "./atlas";
+import { goTo, openAtlas, selectBuilding, settle, waitForOffice } from "./atlas";
 
 // Nina's dashboard inside her agent panel (2026-12-04). Review shots only, not baselines; runs only when
 // asked: NINA_SHOTS=visual/out/nina npx playwright test -c visual visual/nina-dashboard.visual.ts
@@ -26,4 +26,27 @@ for (const width of [1512, 390])
       await page.screenshot({ path: `${out}/dashboard-${width}.png` });
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  });
+
+// The Website Operations Studio inside the Projects & Portfolio Studio: the building panel names it, then Floor 2.
+for (const width of [1512, 390])
+  test(`Website Operations Studio ${width}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    mkdirSync(out, { recursive: true });
+    await page.setViewportSize({ width, height: 1000 });
+    await openAtlas(page);
+    await selectBuilding(page, "Projects & Portfolio Studio");
+    await settle(page, 2);
+    const named = page.getByLabel("Website Operations Studio");
+    if (await named.isVisible().catch(() => false)) {
+      await named.evaluate((e) => e.scrollIntoView({ block: "start" }));
+      await settle(page, 1);
+    }
+    await page.screenshot({ path: `${out}/building-panel-${width}.png` });
+    await page.getByRole("button", { name: "Enter building" }).first().click();
+    await settle(page, 4);
+    await waitForOffice(page);
+    await page.getByRole("button", { name: "Floor 2", exact: true }).click();
+    await settle(page, 4);
+    await page.screenshot({ path: `${out}/studio-floor-${width}.png` });
   });

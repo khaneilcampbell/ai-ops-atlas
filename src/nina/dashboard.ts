@@ -18,6 +18,8 @@ import { NINA_AGENT_ID } from "./knowledge";
 export type Freshness = "live" | "stale" | "draft" | "off";
 
 export interface DashRow {
+  /** The catalog id, for rows about one automation. */
+  id?: string;
   label: string;
   value: string;
   /** Where the value came from. */
@@ -79,9 +81,10 @@ function automationRows(agents: readonly Agent[], snap: RepoSnapshot | undefined
     .map((a) => {
       const run = observedRun(a, snap);
       const at = effectiveLastRun(a, snap);
-      if (a.status === "paused") return { label: a.name, value: `Paused: ${a.trigger ?? "not switched on"}`, source: "Atlas catalog", at, freshness: "off" as const };
+      if (a.status === "paused") return { id: a.id, label: a.name, value: `Paused: ${a.trigger ?? "not switched on"}`, source: "Atlas catalog", at, freshness: "off" as const };
       const value = run ? `${run.conclusion === "success" ? "Passed" : run.conclusion === "failure" ? "Failed" : (run.conclusion ?? run.status)}` : at ? "Ran" : "No run recorded";
       return {
+        id: a.id,
         label: a.name,
         value,
         source: run ? "GitHub Actions" : "Atlas catalog",
