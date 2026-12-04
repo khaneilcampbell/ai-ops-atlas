@@ -50,3 +50,19 @@ Two new kinds of outing, `marketplace` and `waterfront`, on the same place list 
 
 Both are in the Free time picker too, and the roster and agent card name them (the café was shown as
 "Outside its building" before; it now says "At the café"). No building, road or district changed.
+
+## Inside matches outside (`src/views/map3d/outingPresence.ts`)
+
+Khaneil, 2026-12-04: "make sure system of agents matches exterior and interior of each building yacht plane etc."
+One module answers "who is there now" from the published routines, and both sides read it:
+
+- Gold Jet: `goldJetAboard` (from boarding until just before landing). The map hides them in the jet; the cabin
+  seats them first in `JET_SEATS` with name tags, then fills the rest with unnamed passengers (`jetSeating`).
+  The note names everyone aboard, even past the six passenger seats.
+- Yacht: `yachtAboard` (the sailing). The map hides them while you ride; the main deck seats them on the aft
+  deck at `YACHT_PLACES`, the same spots the map uses when you are not aboard. The note names them.
+- Arena: `agentsInside(…, 'arena')` (a stay in progress). The map marks the building; the bowl seats them in
+  the lower tier (`visitorSeats`), with clickable name tags.
+- Every figure is drawn by `AgentFigure` with the agent's own city look (`cityFigureFor`), as on the map and in
+  Circa Residences. All of it stays simulation: no tickets, bookings or purchases exist.
+- `outingPresence.test.ts` ties the two sides (same people, seats inside the hull, out of the aisles).

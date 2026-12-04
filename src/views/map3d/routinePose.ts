@@ -10,6 +10,8 @@ import { riderPoint, type CityPlaces, type CityRoutes } from "./routinePlaces";
 import { TERRACE_H } from "./scene";
 import { AGENT_BODY, passWidth, seatedOrigin } from "./agentBody";
 import { YACHT_SCALE } from "./yachtPlan";
+import { aboardGoldJet } from "./outingPresence";
+import { yachtRide } from "./yachtRide";
 import { cafeMoment, type CafeVisit } from "./cafeVisits";
 import { CAFE_NAME } from "./cafePlan";
 
@@ -78,8 +80,8 @@ const BADGE_LIFT = 0.075;
  * rail. All are aft of the bridge deck's overhang, which leaves too little headroom to stand under
  * (agentBody.ts standingClearHeight), and clear of the stairs up each side.
  */
-const YACHT_SOFA = { x: -2.75, seat: 0.075 } as const;
-const YACHT_PLACES: { x: number; z: number; sit: boolean }[] = [
+export const YACHT_SOFA = { x: -2.75, seat: 0.075 } as const;
+export const YACHT_PLACES: { x: number; z: number; sit: boolean }[] = [
   ...[-0.16, 0, 0.16].map((z) => ({ x: YACHT_SOFA.x, z, sit: true })),
   ...[-0.19, 0, 0.19].map((z) => ({ x: -2.92, z, sit: false })),
 ];
@@ -177,7 +179,7 @@ export function routinePose(seg: Segment, c: PoseContext): DrawnPose | null {
     const kind = seg.option.kind;
     if (kind === "flight") {
       // Aboard the Atlas Gold Jet between stepping on and walking off: its badge rides the jet wherever it is.
-      const aboard = seg.times.seat === GOLD_JET_NAME && c.places.jet && c.wall >= seg.times.board && c.wall < seg.times.alight - 4000;
+      const aboard = aboardGoldJet(seg, c.wall) && c.places.jet;
       if (aboard && c.places.jet) {
         const clock = c.jet?.clock ?? airportClockAt(c.wall), circuit = c.jet ? c.jet.circuit : goldJetLive.circuit;
         const p = goldJetMapPose(c.places.jet, clock, circuit), y = TERRACE_H + p.y + 1.05;
@@ -193,6 +195,8 @@ export function routinePose(seg: Segment, c: PoseContext): DrawnPose | null {
     // Seated in its cabin: hips on the bench (p is the seat surface), facing out of the wheel.
     if (kind === "wheel") return at(p[0], seatedOrigin(p[1], c.scale), p[2], 0, { sit: 1, place: `${spot.label}, ${seg.times.seat ?? "a cabin"}` });
     if (kind === "train") return { x: p[0], y: p[1], z: p[2], yaw: 0, figure: false, badge: [p[0], p[1] + 0.35, p[2]], sit: 1, typing: false, walking: false, officeScale: null, place: `On the train, ${seg.times.seat ?? "a carriage"}` };
+    // Riding the yacht yourself: her decks (office/YachtRide.tsx) seat the agents aboard, so the map leaves them out then.
+    if (kind === "yacht" && yachtRide.active) return { x: p[0], y: p[1], z: p[2], yaw: 0, figure: false, badge: null, sit: 1, typing: false, walking: false, officeScale: null, place: "Aboard the Atlas yacht" };
     // The yacht: on her aft deck wherever she is (never on the water), on the sofa or at the stern rail.
     const yaw = c.yacht?.yaw ?? spot.yaw, cos = Math.cos(yaw), sin = Math.sin(yaw);
     const seat = YACHT_PLACES[c.slot % YACHT_PLACES.length], lx = seat.x * YACHT_SCALE, lz = seat.z * YACHT_SCALE;
