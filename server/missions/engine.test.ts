@@ -758,6 +758,41 @@ describe("live dispatch (Phase 2)", () => {
     expect(mock.sent.filter((x) => x.task_key === "market-research").map((x) => x.attempt)).toEqual([1, 2]);
   });
 
+  it("finishes the step after the report when n8n's first call was cut off, and its retry moves the mission on", async () => {
+    // ATLAS-002 (2026-12-04): the competitor report was stored, the step after it never ran, and
+    // n8n's retry got "duplicate". The report step stayed pending.
+    const mock = mockAdapter();
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, { objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !mock.sent.length; n++) { await approvePending(); await advance(d, m.id); }
+    const e = mock.sent.find((x) => x.task_key === "competitors")!;
+    const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+    const report = {
+      schema_version: SCHEMA_VERSION, message_id: "orch-competitors-1590", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "business_operations", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      message_type: "completion_report", objective: "Competitor research", status: "completed", summary: "Five paid products lead this market.", findings: [], deliverable_ids: deliverables,
+      evidence_refs: [{ kind: "url", ref: "https://example.com/source" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    };
+    // First call: the report is stored, then moving the mission on fails.
+    let txs = 0;
+    const flaky = { ...db, tx: <T,>(fn: (x: typeof db) => Promise<T>) => (++txs === 2 ? Promise.reject(new Error("connection lost")) : db.tx(fn)) };
+    const first = await receiveMessage({ ...d, db: flaky as typeof db }, report, { role: "agent" });
+    expect(first).toMatchObject({ status: 200, body: { applied: true, advanced: false } });
+    expect((await task(m.id, "competitors")).state).toBe("completed");
+    expect((await task(m.id, "report")).state).toBe("pending");
+    const [ev] = await db.query<{ detail: string }>("SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'mission.advance_failed'", [m.id]);
+    expect(ev.detail).toMatch(/report was stored.*connection lost/);
+    // n8n's retry is a duplicate, and it finishes the step.
+    const retry = await receiveMessage(d, report, { role: "agent" });
+    expect(retry.body.duplicate).toBe(true);
+    expect((await task(m.id, "report")).state).toBe("completed");
+    expect((await view(m.id)).state).toBe("REVIEW");
+  });
+
   it("takes the report back through the callback route with the right key and nonce", async () => {
     const { m, mock } = await liveToMarketResearch();
     const e = mock.sent.find((x) => x.task_key === "market-research")!;

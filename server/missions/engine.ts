@@ -1548,8 +1548,25 @@ export async function receiveMessage(
       };
     return receiveIn(d, db, m, parsed.value, sender.role, parsed.suspicious);
   });
-  if (out.status === 200 && out.body.applied)
-    await advance(d, parsed.value.mission_id);
+  // Move the mission on. A repeat of an applied report moves it on too: n8n retries when its first
+  // call was cut off, and that first call may have stored the report but not finished this step
+  // (ATLAS-002, 2026-12-04: the report step stayed pending). The report is already stored, so a
+  // failure here doesn't turn the answer into an error; it is recorded, and the scheduled
+  // reconciliation (or Check now) moves the mission on.
+  if (out.status === 200 && (out.body.applied || out.body.duplicate)) {
+    try {
+      await advance(d, parsed.value.mission_id);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      await d.db
+        .query(
+          "INSERT INTO atlas.mission_events (mission_id, kind, actor, detail) VALUES ($1, 'mission.advance_failed', 'Atlas', $2)",
+          [parsed.value.mission_id, short(`The report was stored, but moving the mission on failed: ${why}`, 500)],
+        )
+        .catch(() => undefined);
+      return { status: 200, body: { ...out.body, advanced: false } };
+    }
+  }
   return out;
 }
 
