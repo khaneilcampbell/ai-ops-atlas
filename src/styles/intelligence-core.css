@@ -160,7 +160,7 @@
 .icore-exec .icore-scn-row.on { border-color: var(--gold); background: rgba(212, 175, 55, 0.08); }
 .icore-scn-row .ok { color: var(--good); }
 .icore-scn-row .no { color: var(--warn); }
-.icore-scn-tag { display: inline-block; margin-left: var(--space-2); font-style: normal; font-size: 10px; color: var(--forest-900); background: var(--gold); border-radius: 999px; padding: 0 var(--space-3); }
+.icore-scn-tag { display: inline-block; margin-left: var(--space-2); font-style: normal; font-size: 10px; color: var(--forest-900); background: var(--gold); border-radius: var(--radius-pill); padding: 0 var(--space-3); }
 .icore-scn-fig { display: inline-flex; flex-direction: column; line-height: 1.2; }
 .icore-scn-fig small { font-size: 9px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--on-dark-2); }
 .icore-scn-fig.b-estimate small { color: #c9b77a; }
@@ -222,7 +222,7 @@
 .icore-inc.closed { opacity: 0.85; border-left-color: var(--good); }
 .icore-inc header { display: flex; justify-content: space-between; gap: var(--space-3); }
 .icore-inc-stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.icore-inc-stages li { padding: 1px var(--space-3); border-radius: 999px; border: 1px solid var(--glass-line); color: var(--on-dark-2); font-size: 10px; }
+.icore-inc-stages li { padding: 1px var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--glass-line); color: var(--on-dark-2); font-size: 10px; }
 .icore-inc-stages li.on { border-color: var(--gold); color: var(--gold); }
 .icore-inc details ul { margin: var(--space-2) 0; padding-left: var(--space-7); color: var(--on-dark-2); }
 .icore-inc details p { margin: 0; }
