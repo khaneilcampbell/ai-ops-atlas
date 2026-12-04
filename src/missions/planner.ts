@@ -40,6 +40,8 @@ export interface ValidRequest {
   constraints: string[];
   template: string | null;
   mode: MissionMode;
+  /** Known, non-local work kinds a planning model suggested; [] when none. */
+  suggestedWork: string[];
 }
 
 /** The request itself, before any plan. */
@@ -129,6 +131,9 @@ export function validateMissionRequest(
     else problems.push("Autonomy must be level 1, 2 or 3.");
   }
   const mode: MissionMode = o.mode === "live" ? "live" : "dry_run";
+  const suggestedWork = Array.isArray(o.suggestedWork)
+    ? [...new Set(o.suggestedWork.filter((w): w is string => typeof w === "string" && !!workKind(w) && !workKind(w)!.local))].slice(0, 8)
+    : [];
   return problems.length
     ? { ok: false, problems }
     : {
@@ -145,6 +150,7 @@ export function validateMissionRequest(
           constraints,
           template,
           mode,
+          suggestedWork,
         },
       };
 }
@@ -183,9 +189,10 @@ export function planMission(
       value: { plan: withHeld(plan, heldForOwner), heldForOwner },
     };
   }
-  const want = new Set(
-    WORK_KINDS.filter((w) => !w.local && w.signals.test(text)).map((w) => w.id),
-  );
+  const want = new Set([
+    ...WORK_KINDS.filter((w) => !w.local && w.signals.test(text)).map((w) => w.id),
+    ...req.suggestedWork,
+  ]);
   // Asked-for deliverables pull in the work that produces them.
   for (const d of req.deliverables) {
     const hit = Object.entries(DELIVERABLES).find(

@@ -200,6 +200,11 @@ export interface MissionRequest {
   /** Reusable template id (ATLAS-001). Without one Yusuf composes the plan from department contracts. */
   template?: string;
   mode?: MissionMode;
+  /**
+   * Work kinds a planning model suggested (modelPlan.ts). Only known department work is kept, and the
+   * deterministic planner still decides order, gates, agents and costs.
+   */
+  suggestedWork?: string[];
 }
 
 // ---- Limits ------------------------------------------------------------------------------------
