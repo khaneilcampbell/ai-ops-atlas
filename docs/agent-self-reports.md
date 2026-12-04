@@ -126,7 +126,9 @@ suggestions. A date list picks an earlier report. **Open PDF** and **Excel** ope
 run (matched by the run's time, never the nearest one); in the Mac app they open in Preview and Excel.
 **All reports in Library** opens the Library filtered to that agent. Until the first run after this change,
 the tab says no work report yet (older runs filed only the PDF and workbook). Preview:
-`LIBRARY_PREVIEW_WORK_REPORTS=<folder> npm run preview:library` files the engine's output from a folder;
+`node ops/self-reports/preview-local.mjs <folder> [ops/self-reports/fixtures/n8n-snapshot-2026-12-04.txt]` builds every
+agent's report from this checkout (GitHub runs through `gh`, n8n runs only from a snapshot of times and
+statuses), then `LIBRARY_PREVIEW_WORK_REPORTS=<folder> npm run preview:library` files that folder;
 without it a made-up example sits under site-builder. Screenshots: `npx playwright test -c visual/work-report.config.ts`.
 
 Each file is uploaded to the Output Library in its own request, filed in the Knowledge & Research Center
