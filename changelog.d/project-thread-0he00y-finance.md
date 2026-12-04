@@ -1,1 +1,1 @@
-- 2026-12-04 · Strategic objectives: First Revenue and Financial Intelligence now show ten finance measures from verified Stripe sales and invoiced costs only, say what was left out, and warn when the Stripe import is more than a week old (#PR)
+- 2026-12-04 · Strategic objectives: First Revenue and Financial Intelligence now show ten finance measures from verified Stripe sales and invoiced costs only, say what was left out, and warn when the Stripe import is more than a week old (#633)
