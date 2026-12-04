@@ -6,7 +6,7 @@ import { screenUntrusted, SENSITIVE_ACTIONS, sensitiveActionsIn } from "./govern
 
 // On-demand Run, step 1 (Khaneil, 2026-12-04): the tasks Khaneil can pick for one agent, and the
 // preview Atlas shows before anything starts. Everything is read from the catalog on main and
-// decided by the fixed rules below; no model is asked. Step 1 never starts anything: a dry run
+// decided by the fixed rules below; no model is asked. Step 1 never starts anything: a preview
 // lays out the plan, and live runs come with the mission engine dispatch in a later step.
 
 export type RunTaskSource = "automation" | "responsibility";
@@ -109,7 +109,7 @@ export interface RunPreview {
   tools: string;
   cost: string;
   approval: string;
-  /** What a dry run lays out, in order. */
+  /** What a preview lays out, in order. */
   plan: string[];
   /** Things worth knowing that don't change the verdict. */
   notes: string[];
@@ -137,7 +137,7 @@ export function previewRun(r: RunRequest): RunPreview {
     task?.usesModel === false
       ? "No model calls, so no model spend"
       : mode === "dry_run"
-        ? "Dry run: $0, nothing is sent anywhere"
+        ? "Preview: $0, nothing is sent anywhere"
         : "Estimated by the mission engine before it starts";
 
   const base = { readiness, work, tools, cost };
@@ -171,12 +171,12 @@ export function previewRun(r: RunRequest): RunPreview {
   ];
   const notes = [
     levelText,
-    ...(mode === "live" ? ["Live runs aren't switched on yet. Dry run shows the full plan without sending anything."] : []),
+    ...(mode === "live" ? ["Running for real isn't switched on yet. Preview shows the full plan without sending anything."] : []),
   ];
 
   if (reasons.length || levelZeroAsk) {
     const why = levelZeroAsk ? [`${name} only observes (level 0)`] : reasons;
     return { ...base, verdict: "needs_approval", headline: `Waits for your approval: ${why.join(", ")}.`, approval: `Yes: ${why.join(", ")}`, plan, notes };
   }
-  return { ...base, verdict: "ready", headline: mode === "dry_run" ? "Ready for a dry run." : "Ready once live runs are switched on.", approval: "Not needed: read and report only", plan, notes };
+  return { ...base, verdict: "ready", headline: mode === "dry_run" ? "Ready to preview." : "Ready once live runs are switched on.", approval: "Not needed: read and report only", plan, notes };
 }

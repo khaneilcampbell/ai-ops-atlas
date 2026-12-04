@@ -69,7 +69,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Agent memory and intelligence | `views/agents/IntelligenceTab.tsx`, `views/tasks/MemoryPanels.tsx` | `intelligence/*` (memory, retrieval, evaluation, guard, decisions) | `atlas:agent-intel` | Postgres `memory_items`, `memory_events`, `run_feedback` (`server/memory/service.ts`) |
 | Agent self-reports | Agents | `selfReports/selfReports.ts` | none | D1 `agent_reports`; `/api/hooks/*` with `PRODUCTION_AGENT_KEYS` |
 | Agent alerts (failure, silence) | `views/AgentAlerts.tsx` | `alerts/alerts.ts`, `alerts/notify.ts` | `alerts/state.ts` | D1 `alert_state`; Tauri notifications |
-| On-demand Run (step 1: task picker and dry run, nothing starts) | `components/RunSheet.tsx` (Run button in the agent panel and inspector) | `missions/onDemand.ts` (runnable tasks from owned automations and responsibilities; preview via `agentReadiness`, `governance`) | none | none yet; live runs go through the mission engine later |
+| On-demand Run (step 1: task picker and preview, nothing starts) | `components/RunSheet.tsx` (Run button in the agent panel and inspector) | `missions/onDemand.ts` (runnable tasks from owned automations and responsibilities; preview via `agentReadiness`, `governance`) | none | none yet; live runs go through the mission engine later |
 | Agent config writes (Mac) | Agents > Manage | `src-tauri/src/actions/agent_config.rs`, `agents.rs` | n/a | GitHub contents API, Touch ID gated (high risk) |
 
 ## 5. Workflows, automations and execution

@@ -44,7 +44,7 @@ describe("previewRun", () => {
   const tasks = runnableTasks(priya, catalog);
   const health = tasks.find((t) => t.automationId === "atlas-system-health-check")!;
 
-  it("is ready for a dry run of a read-only task and costs nothing", () => {
+  it("is ready for a preview of a read-only task and costs nothing", () => {
     const p = previewRun({ agent: priya, catalog, task: health, text: "", mode: "dry_run" });
     expect(p.verdict).toBe("ready");
     expect(p.cost).toMatch(/\$0|no model spend/i);
@@ -92,6 +92,6 @@ describe("previewRun", () => {
 
   it("says live runs aren't on yet", () => {
     const p = previewRun({ agent: priya, catalog, task: health, text: "", mode: "live" });
-    expect(p.notes.join(" ")).toMatch(/Live runs aren't switched on yet/);
+    expect(p.notes.join(" ")).toMatch(/Running for real isn't switched on yet/);
   });
 });

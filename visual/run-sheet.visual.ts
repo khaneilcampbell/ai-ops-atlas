@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { goTo, openAtlas, settle } from "./atlas";
 
 // On-demand Run, step 1 (2026-12-04): the Run button on Priya Raman's profile and the sheet it opens
-// (her tasks, a task's options, the dry run plan, Ask anything). Screenshots only, into
+// (her tasks, a task's options, the preview, Ask anything). Screenshots only, into
 // visual/out/run-sheet/ (RUN_SHOTS overrides), not baselines.
 test.use({ deviceScaleFactor: 1 });
 const out = process.env.RUN_SHOTS ?? "visual/out/run-sheet";
@@ -28,7 +28,7 @@ for (const width of [1512, 390])
     await sheet.getByRole("button", { name: /Next: options/ }).click();
     await expect(sheet.getByText("Before it starts")).toBeVisible();
     await page.screenshot({ path: `${out}/${width}-3-options.png` });
-    await sheet.getByRole("button", { name: "Start dry run" }).click();
+    await sheet.getByRole("button", { name: "Show preview" }).click();
     await expect(sheet.getByText(/Nothing was sent, started or spent/)).toBeVisible();
     await page.screenshot({ path: `${out}/${width}-4-plan.png` });
     await sheet.getByRole("button", { name: "Back", exact: true }).click();
