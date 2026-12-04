@@ -16,6 +16,8 @@ export interface LiveAdapter {
   publishedVersion: string;
   /** When it was checked, ISO date. */
   verifiedOn: string;
+  /** Model calls one attempt makes (the Business Operations step makes one Claude call). */
+  modelCallsPerAttempt: number;
 }
 
 const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
@@ -23,9 +25,9 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
 const BUSINESS_OPS_VERSION = "070535a1-76e5-47ae-aa83-e2f505fd4108";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
-  { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04" },
-  { work: "research.competitors", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04" },
-  { work: "requirements.customer", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04" },
+  { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
+  { work: "research.competitors", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
+  { work: "requirements.customer", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
 ];
 
 /** Every other department reports "not run" from n8n, which would fail the task. */
@@ -36,3 +38,28 @@ export const hasLiveAdapter = (work: string): boolean => LIVE_WORK.has(work);
 /** Why a live task was not sent. Shown on the task and in the mission history. */
 export const unavailableReason = (work: string, department: string): string =>
   `Unavailable: no verified ${department.replace(/_/g, " ")} adapter runs "${work}" in n8n yet, so Atlas did not send it. Nothing was spent.`;
+
+/** Model calls one attempt of this work makes. Work without a listed adapter counts as one. */
+export const modelCallsFor = (work: string): number =>
+  LIVE_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 1;
+
+/**
+ * Why a live task may not be sent under the mission-wide limits, or null when it may.
+ * attemptsSent: (work, attempts) of every task already sent live in this mission.
+ */
+export function missionLimitRefusal(a: {
+  work: string;
+  attemptsSent: { work: string; attempts: number }[];
+  createdAtMs: number;
+  nowMs: number;
+  maxModelCalls: number;
+  maxHours: number;
+}): string | null {
+  if (a.nowMs - a.createdAtMs > a.maxHours * 3_600_000)
+    return `The mission is older than its ${a.maxHours}-hour limit, so Atlas sends nothing new. Close it or start a new mission.`;
+  const used = a.attemptsSent.reduce((s, t) => s + t.attempts * modelCallsFor(t.work), 0);
+  const next = modelCallsFor(a.work);
+  if (used + next > a.maxModelCalls)
+    return `This would take the mission to ${used + next} model calls, over its limit of ${a.maxModelCalls}. Nothing was sent.`;
+  return null;
+}

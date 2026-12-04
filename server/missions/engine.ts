@@ -63,7 +63,7 @@ import {
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
-import { unavailableReason } from "../../src/missions/adapters";
+import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
 import {
   EXECUTIVE_OWNER,
   MISSION_COORDINATOR,
@@ -1007,6 +1007,21 @@ async function step(
       await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
       moved = true;
       continue;
+    }
+    if (m.mode === "live") {
+      const limit = missionLimitRefusal({
+        work: t.work,
+        attemptsSent: fresh.filter((x) => !workKind(x.work)?.local && x.kind !== "approval_gate").map((x) => ({ work: x.work, attempts: x.attempts })),
+        createdAtMs: Date.parse(String(ts(m.created_at))),
+        nowMs: nowOf(d),
+        maxModelCalls: MISSION_LIMITS.maxModelCallsPerMission,
+        maxHours: MISSION_LIMITS.maxMissionHours,
+      });
+      if (limit) {
+        await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(limit, 1000) }, limit);
+        moved = true;
+        continue;
+      }
     }
     const spent = fresh.reduce((s, x) => s + x.cost_usd, 0);
     const reserved = fresh

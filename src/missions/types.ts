@@ -227,6 +227,10 @@ export const MISSION_LIMITS = {
   /** Output tokens one task's model calls may use (Phase 2 adapters enforce it per call). */
   maxTaskOutputTokens: 8000,
   approvalTtlHours: 72,
+  /** Model calls one live mission may make, counted per dispatched attempt (adapters.ts). */
+  maxModelCallsPerMission: 12,
+  /** Hours from creation after which a live mission sends nothing new. */
+  maxMissionHours: 72,
 } as const;
 
 // ---- Views (what the API returns) --------------------------------------------------------------
