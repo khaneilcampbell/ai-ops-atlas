@@ -110,6 +110,11 @@ key or agent key is ever in the app.
 | --- | --- | --- |
 | `GET status` | both | `{ state: "ok", schemaVersion, agentKeys }`, or `not-configured` / `error` with a reason |
 | `GET overview` | Khaneil | Recent runs, pending approvals, active goals and projects, recent tasks, counts |
+| `GET health?hours=` | Khaneil | Data health baseline: latency, applied vs expected migrations, each table's rows and last write, runs per agent in the window (with how many reported cost, tokens and an external id), memory by lifecycle stage, pgvector. Counts only. See `docs/data-intelligence/plan.md` |
+| `GET metrics/agents?days=` | Khaneil | Per catalog agent: success rate, median and 90th percentile run length, reported cost and cost per success (only when every run reported a cost), validation results, approvals, each with its limits (`src/data/metrics.ts`) |
+| `GET memory/learning` | Khaneil | Memory given to runs joined with their validation verdicts, and verify/review suggestions (`src/data/learning.ts`). Titles only |
+| `POST memory/<id>/share`, `POST memory/<id>/unshare` | Khaneil | `{ department, note? }`: share verified memory with a mission department (migration 0009) |
+| `GET knowledge/departments` | Khaneil | Shared, due for review, no longer verified, possible conflicts and owned items per department (0009) |
 | `GET context?project=<id>` (or `goal=`, `task=`), `&q=`, `&limit=` (1–25, default 10) | both | A small, related set of records for one job (below) |
 | `GET records/<table>/<id>` | both | One record |
 | `POST records/<table>` | both | Create, or create-or-update by `id` |
@@ -201,6 +206,17 @@ for callers that have them. Nothing else is accepted: no inputs, prompts, output
 - Server code uses the same path: `recordAgentRun(db, run, { memoryReady })` in
   `server/data/runRecorder.ts` (the on-demand Run button records its runs as `source: "on-demand"`).
   `runLinkOf` turns a stored run back into its n8n or GitHub link.
+- Provenance (migration 0008, Data & Intelligence Center Phase 2): a run may also carry
+  `triggerType` (schedule, manual, webhook, run-now, mission, retry, event), `workflowVersion`,
+  `departmentId`, `parentRunId` and `correlationId` (multi-agent work), `missionId`, `outputRef` (where
+  the output is, never the output), `errorClass` and `costBasis` (measured or estimated; needs
+  `costUsd`). A parent run or mission that doesn't exist is dropped, not refused. Later posts without
+  these fields never wipe them. Until 0008 is applied they are accepted and dropped (the answer counts
+  them as `provenanceDropped`) and the run records as before.
+- Source coverage (0008): each call widens `atlas.run_source_coverage` per source and per workflow
+  (earliest start, latest start, new rows). `GET health` shows it as "Mirrored run history" and says
+  that runs before that date are not recorded. Runs Atlas started itself or an agent key recorded have
+  no `source` (NULL).
 
 ### Context
 

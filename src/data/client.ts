@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { isHostedWeb, isTauri } from "../lib/env";
+import type { DataHealth } from "./health";
 import type { AgentMemory } from "./memory";
 import type { DataOverview } from "./records";
 
@@ -121,4 +122,68 @@ export async function reviewMemory(id: string, action: "verify" | "dispute" | "r
   const body = await answerOf(r);
   if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
   return { ok: true, message: action === "verify" ? "Verified." : action === "dispute" ? "Marked wrong." : "Retired." };
+}
+
+export type DataHealthState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: DataHealth };
+
+/** The data health baseline (GET /api/data/health, Khaneil only). The web page only: the Mac app's sync key reads the overview alone. */
+export async function fetchDataHealth(fetcher: typeof fetch = fetch): Promise<DataHealthState> {
+  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "Data health shows on the Atlas web page." : "Data health shows on the hosted Atlas page." };
+  const r = await fetcher("/api/data/health", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  return { state: "ready", value: body as unknown as DataHealth };
+}
+
+export type OwnerDataState<T> = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: T };
+
+/**
+ * One owner-only read from /api/data (Data Intelligence Center panels: metrics/agents, memory/learning,
+ * knowledge/departments). Web page only, like data health. A 503 (database or migration missing) is
+ * "off" with the server's reason, not an error.
+ */
+export async function fetchOwnerData<T>(path: string, fetcher: typeof fetch = fetch): Promise<OwnerDataState<T>> {
+  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "This shows on the Atlas web page." : "This shows on the hosted Atlas page." };
+  const r = await fetcher(`/api/data/${path}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  return { state: "ready", value: body as unknown as T };
+}
+
+/** Reads `path` once when `open` first turns true, and again on `refresh`. */
+export function useOwnerData<T>(path: string, open: boolean): { data: OwnerDataState<T>; refresh: () => void } {
+  const [data, setData] = useState<OwnerDataState<T>>({ state: "loading" });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setData({ state: "loading" });
+    fetchOwnerData<T>(path)
+      .then((d) => live && setData(d))
+      .catch((e: unknown) => live && setData({ state: "error", message: e instanceof Error ? e.message : String(e) }));
+    return () => {
+      live = false;
+    };
+  }, [path, open, tick]);
+  return { data, refresh: useCallback(() => setTick((t) => t + 1), []) };
+}
+
+/** Reads data health once when `open` first turns true, and again on `refresh`. */
+export function useDataHealth(open: boolean): { data: DataHealthState; refresh: () => void } {
+  const [data, setData] = useState<DataHealthState>({ state: "loading" });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setData({ state: "loading" });
+    fetchDataHealth()
+      .then((d) => live && setData(d))
+      .catch((e: unknown) => live && setData({ state: "error", message: e instanceof Error ? e.message : String(e) }));
+    return () => {
+      live = false;
+    };
+  }, [open, tick]);
+  return { data, refresh: useCallback(() => setTick((t) => t + 1), []) };
 }

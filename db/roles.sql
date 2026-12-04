@@ -32,3 +32,13 @@ GRANT SELECT, INSERT ON atlas.run_feedback, atlas.memory_events TO atlas_app;
 -- After migration 0004 (Engineering Division). Incidents and executions are updated in place; the
 -- audit trail stays in atlas.exec_events, which is append-only.
 GRANT SELECT, INSERT, UPDATE ON atlas.eng_repo_state, atlas.eng_incidents, atlas.eng_executions TO atlas_app;
+
+-- After migration 0007 (Life Strategy Center; also granted by that migration when the role exists).
+GRANT SELECT, INSERT, DELETE ON atlas.goal_dependencies TO atlas_app;
+GRANT SELECT, INSERT, UPDATE ON atlas.goal_measurements TO atlas_app;
+
+-- After migration 0008 (run provenance; also granted by that migration when the role exists).
+GRANT SELECT, INSERT, UPDATE ON atlas.run_source_coverage TO atlas_app;
+
+-- After migration 0009 (knowledge sharing; also granted by that migration when the role exists).
+GRANT SELECT, INSERT, DELETE ON atlas.knowledge_shares TO atlas_app;

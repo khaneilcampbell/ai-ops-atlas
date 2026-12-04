@@ -86,3 +86,45 @@ export async function withDb<T>(env: DbEnv, fn: (db: Db) => Promise<T>): Promise
     void sql.end({ timeout: 1 }).catch(() => {});
   }
 }
+
+// ---- Bounded retry (Data & Intelligence Center slice 3) ---------------------------------------------
+// A dropped connection or a serialization failure is retried at most twice more, after about 100 ms
+// and 400 ms (with jitter), inside the request's 8-second limit. Never anything else: a refused or
+// wrong request fails at once.
+//   - Serialization failure or deadlock: the transaction was rolled back, so running it again is safe.
+//   - Lost connection: the transaction may have committed before the answer was lost, so only reads
+//     and writes with an idempotency key (which replay their first answer) are retried.
+
+/** PostgreSQL codes for a transaction that was rolled back and can simply run again. */
+const ROLLED_BACK = new Set(["40001", "40P01"]);
+/** PostgreSQL codes and postgres.js errors for a lost or refused connection. */
+const CONNECTION = new Set(["08000", "08003", "08006", "08001", "08004", "57P01", "57P03", "CONNECTION_CLOSED", "CONNECTION_ENDED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT", "ECONNRESET", "ECONNREFUSED", "EPIPE"]);
+export const RETRY_DELAYS_MS = [100, 400] as const;
+
+export type RetryKind = "rolled-back" | "connection" | null;
+export function retryKindOf(e: unknown): RetryKind {
+  const code = typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : "";
+  if (ROLLED_BACK.has(code)) return "rolled-back";
+  if (CONNECTION.has(code)) return "connection";
+  return null;
+}
+
+/**
+ * Runs work, retrying as described above. `safeToRepeat` says whether the work may run again after a
+ * lost connection (a read, or a write with an idempotency key). `sleep` is for tests.
+ */
+export async function withRetry<T>(work: (attempt: number) => Promise<T>, opts: { safeToRepeat: boolean; sleep?: (ms: number) => Promise<void>; random?: () => number }): Promise<T> {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const random = opts.random ?? Math.random;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await work(attempt);
+    } catch (e) {
+      const kind = retryKindOf(e);
+      const retryable = kind === "rolled-back" || (kind === "connection" && opts.safeToRepeat);
+      if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw e;
+      const base = RETRY_DELAYS_MS[attempt];
+      await sleep(Math.round(base * (0.75 + random() * 0.5)));
+    }
+  }
+}

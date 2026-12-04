@@ -21,6 +21,9 @@
 //   GET  memory/search?taskKey=&workflow=&project=&agent=&q=   prior runs and memory
 //   POST memory                       working or operational memory (Idempotency-Key header)
 //   POST memory/<id>/review           verify, dispute, revise or retire (Khaneil only)
+//   POST memory/<id>/share|unshare    share verified memory with a department (Khaneil only; 0009)
+//   GET  knowledge/departments        shared knowledge per department (Khaneil only; 0009)
+//   GET  memory/learning              which memories helped runs pass; verify/review suggestions (Khaneil only)
 //   GET  memory/agents/<agentId>      one agent's memory, runs and performance
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST maintenance/sweep            mark stale runs timed out, expire working memory (Khaneil only)
@@ -52,10 +55,14 @@ import {
 import { reply } from "../http";
 import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
-import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
+import { connectionStringOf, DbUnavailable, withDb, withRetry, type Db, type DbEnv } from "./db";
+import { departmentKnowledge, shareMemory } from "../memory/knowledge";
+import { memoryLearning } from "../memory/learning";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports } from "./agentReports";
-import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { dataHealth, windowHoursOf } from "./health";
+import { agentMetrics, windowDaysOf } from "./metrics";
+import { MAX_RUNS_PER_CALL, provenanceReady, recordAgentRuns } from "./runRecorder";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 
 export interface DataEnv extends DbEnv {
@@ -126,6 +133,8 @@ export interface Deps {
   /** Tests pass a database here; the site opens one per request from the environment. */
   db?: Db;
   sink?: Sink;
+  /** Tests pass a no-wait sleep for the retry delays. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 function log(deps: Deps, e: { event: string; severity: "info" | "warn" | "error"; [k: string]: unknown }) {
@@ -163,7 +172,10 @@ async function handle(req: Request, env: DataEnv, actor: Actor, rawPath: string,
   const started = Date.now();
   try {
     const run = (db: Db) => route.run({ db, actor, parts, url, body, env });
-    const answer = await (deps.db ? runIn(deps.db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null) : withDb(env, (db) => runIn(db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null)));
+    const idem = route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null;
+    // Retry a rolled-back transaction always; a lost connection only for reads and keyed writes (db.ts).
+    const once = (db: Db) => withRetry(() => runIn(db, run, idem), { safeToRepeat: method === "GET" || !!idemKey, sleep: deps.sleep });
+    const answer = await (deps.db ? once(deps.db) : withDb(env, once));
     log(deps, { event: `data.${route.name}`, severity: answer.status >= 400 ? "warn" : "info", status: answer.status, agentId: actor.kind === "agent" ? actor.id : undefined, table: route.table?.(parts), durationMs: Date.now() - started });
     return reply(answer.status, answer.body);
   } catch (e) {
@@ -272,6 +284,7 @@ function routeOf(method: string, p: string[]): Route | null {
   const [a, b, c, d] = p;
   if (method === "GET" && a === "status" && !b) return { name: "status", run: async ({ db, env }) => ok(await statusOf(env, db)) };
   if (method === "GET" && a === "overview" && !b) return { name: "overview", ownerOnly: true, run: overview };
+  if (method === "GET" && a === "health" && !b) return { name: "health", ownerOnly: true, run: async ({ db, url }) => ok(await dataHealth(db, { windowHours: windowHoursOf(url.searchParams.get("hours")) })) };
   if (method === "GET" && a === "context" && !b) return { name: "context", run: context };
   if (a === "records" && b && isFactTable(b)) {
     if (method === "GET" && c && !d) return { name: "record.read", table: () => b, run: readRecord };
@@ -279,6 +292,7 @@ function routeOf(method: string, p: string[]): Route | null {
   }
   if (method === "POST" && a === "runs" && !b) return { name: "run.write", run: writeRun };
   if (method === "POST" && a === "runs" && b === "mirror" && !c) return { name: "run.mirror", run: mirrorRuns };
+  if (method === "GET" && a === "metrics" && b === "agents" && !c) return { name: "metrics.agents", ownerOnly: true, run: async ({ db, url }) => ok(await agentMetrics(db, { windowDays: windowDaysOf(url.searchParams.get("days")) })) };
   if (method === "GET" && a === "reports" && b === "agents" && !c)
     return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db))) : no(403, "This key can't read agent reports.")) };
   if (method === "POST" && a === "notes" && !b) return { name: "note.write", idempotent: true, run: writeNote };
@@ -287,9 +301,12 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b === "prepare" && !c) return mem("memory.prepare", prepare);
     if (method === "GET" && b === "search" && !c) return mem("memory.search", search);
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
+    if (method === "GET" && b === "learning" && !c) return mem("memory.learning", memoryLearning, { ownerOnly: true });
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
     if (method === "POST" && b && c === "review" && !d) return mem("memory.review", reviewMemory, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b && (c === "share" || c === "unshare") && !d) return mem(`memory.${c}`, (ctx) => shareMemory(ctx, c === "share"), { ownerOnly: true, idempotent: true });
   }
+  if (method === "GET" && a === "knowledge" && b === "departments" && !c) return mem("knowledge.departments", departmentKnowledge, { ownerOnly: true });
   if (method === "POST" && a === "feedback" && !b) return mem("feedback.write", writeFeedback, { idempotent: true });
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
   if (a === "approvals") {
@@ -602,8 +619,8 @@ async function mirrorRuns({ db, actor, body }: Ctx): Promise<Answer> {
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((k) => k !== "runs")) return no(400, 'The body must be { "runs": [...] }.');
   if (!Array.isArray(runs) || !runs.length) return no(400, "runs must be a list of at least one run.");
   if (runs.length > MAX_RUNS_PER_CALL) return no(413, `Send at most ${MAX_RUNS_PER_CALL} runs per call.`);
-  const r = await recordAgentRuns(db, runs, { memoryReady: await memoryReady(db) });
-  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, refused: r.refused });
+  const r = await recordAgentRuns(db, runs, { memoryReady: await memoryReady(db), provenanceReady: await provenanceReady(db) });
+  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, refused: r.refused, provenanceDropped: r.provenanceDropped });
 }
 
 async function writeNote({ db, actor, body }: Ctx): Promise<Answer> {

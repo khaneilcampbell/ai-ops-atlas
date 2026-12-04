@@ -6,6 +6,7 @@
 // results and the reverse. Keys live only on the site and in n8n.
 
 import { longEnough, sendToN8n } from "../n8nWebhook";
+import { hasLiveAdapter } from "../../src/missions/adapters";
 import type { DispatchAnswer, MissionAdapter, MissionEnvelope } from "./engine";
 
 export interface MissionN8nEnv {
@@ -23,6 +24,7 @@ export const missionsLive = (env: MissionN8nEnv) => (env.ATLAS_MISSIONS_LIVE ?? 
 export function missionAdapter(env: MissionN8nEnv, fetcher: typeof fetch = fetch): MissionAdapter {
   return {
     configured: missionKeysConfigured(env),
+    supports: hasLiveAdapter,
     dispatch: (envelope: MissionEnvelope): Promise<DispatchAnswer> =>
       sendToN8n(env, ORCHESTRATOR_PATH, envelope, envelope.idempotency_key, { thing: "task", started: "task", workflow: "Mission Orchestrator" }, fetcher),
   };

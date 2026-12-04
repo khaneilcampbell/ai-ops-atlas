@@ -58,6 +58,7 @@ number arrive when that PR merges.
 | Building names, modules, desks | `catalog/workspace/buildings.yaml`, `workspace.yaml` | `modules/`, `catalog/buildings.ts` |
 | Map objects | `src/inventory/mapInventory.ts` (checked by CI) | n/a |
 | Building shape shared by outside and inside | per building, e.g. Business Operations Center `SHAPE` in `views/office/businessHqInteriorPlan.ts` + Blender script | consistency tests (see `CLAUDE.md`) |
+| Strategic goals (life vision → domains → objectives → milestones → initiatives) | Postgres `atlas.goals` (0001 + 0007), drafts in `src/strategy/seeds.ts` | `src/strategy/` |
 | Agent live status | GitHub runs, n8n runs, D1 reports | `registry/telemetry.ts`, `registry/agentStatus.ts` |
 | Hosting, spend caps | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | those modules |
 | Device-only records | one `localStorage` key per store (`atlas:tasks`, `atlas:workflow-runs`, ...) | each store's class over `lib/storage.ts` `localStorageBackend` |

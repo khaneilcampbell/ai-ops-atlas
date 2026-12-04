@@ -18,7 +18,10 @@ export interface AgentReportRow {
   lastFailureAt: string | null;
   inputTokens: number;
   outputTokens: number;
+  /** Sum of reported costs; runs without one add nothing. Read with costReportedRuns: unknown is not free. */
   costUsd: number;
+  /** Runs in the window that reported a cost. */
+  costReportedRuns: number;
   memoryItems: number;
   /** Of memoryItems: verified by Khaneil, waiting to be checked, and verified procedures (trusted methods). */
   memoryVerified: number;
@@ -44,7 +47,7 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
             count(*) FILTER (WHERE status IN ('queued', 'running'))::int AS running,
             max(started_at) AS last_run, max(started_at) FILTER (WHERE status = 'failed') AS last_failure,
             coalesce(sum(input_tokens), 0)::bigint AS input_tokens, coalesce(sum(output_tokens), 0)::bigint AS output_tokens,
-            coalesce(sum(cost_usd), 0)::float8 AS cost
+            coalesce(sum(cost_usd), 0)::float8 AS cost, count(cost_usd)::int AS cost_runs
        FROM atlas.agent_runs WHERE started_at > now() - make_interval(days => $1) GROUP BY agent_id`,
     [REPORT_WINDOW_DAYS],
   );
@@ -64,7 +67,7 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
   const row = (agentId: string) => {
     const id = catalogOf(String(agentId));
     let r = rows.get(id);
-    if (!r) rows.set(id, (r = { catalogId: id, runs: 0, succeeded: 0, failed: 0, running: 0, lastRunAt: null, lastFailureAt: null, inputTokens: 0, outputTokens: 0, costUsd: 0, memoryItems: 0, memoryVerified: 0, memoryToCheck: 0, memoryProcedures: 0, memoryLessons: 0, memoryUpdatedAt: null, feedback: 0, feedbackPassed: 0 }));
+    if (!r) rows.set(id, (r = { catalogId: id, runs: 0, succeeded: 0, failed: 0, running: 0, lastRunAt: null, lastFailureAt: null, inputTokens: 0, outputTokens: 0, costUsd: 0, costReportedRuns: 0, memoryItems: 0, memoryVerified: 0, memoryToCheck: 0, memoryProcedures: 0, memoryLessons: 0, memoryUpdatedAt: null, feedback: 0, feedbackPassed: 0 }));
     return r;
   };
   const later = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
@@ -74,6 +77,7 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
     r.lastRunAt = later(r.lastRunAt, iso(x.last_run)); r.lastFailureAt = later(r.lastFailureAt, iso(x.last_failure));
     r.inputTokens += Number(x.input_tokens); r.outputTokens += Number(x.output_tokens);
     r.costUsd = Math.round((r.costUsd + Number(x.cost)) * 10000) / 10000;
+    r.costReportedRuns += Number(x.cost_runs);
   }
   for (const x of memory) {
     const r = row(x.agent_id as string);

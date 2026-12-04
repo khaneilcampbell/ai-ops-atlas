@@ -33,6 +33,30 @@ The Agents page is a registry of every agent, automation and pipeline in the cat
 | `src/registry/portfolioReview.ts` | Read-only portfolio review: rules, recommendations, Claude brief |
 | `src/views/agents/PortfolioReview.tsx` | Agents > Review, coordinated by the Agent Operations Lead |
 | `src/views/agents/Inspector.tsx` | Six-tab agent inspector |
+| `src/views/agents/Sheet.tsx`, `src/registry/sheet*.ts`, `server/registrySheet.ts` | Agents > Sheet: the registry Google Sheet, read-only |
+
+## Agents > Sheet
+
+The Sheet tab (Agents only) shows the Google Sheet **Atlas Agent Registry** inside Atlas, laid out like
+a spreadsheet: a summary strip for the chosen tab, search, status and kind filter chips, sortable
+columns, a sticky name column, a Columns menu (ids and test bookkeeping start hidden), a row panel with
+every column, and the sheet's tabs along the bottom. It is read-only; edits happen in Google Sheets.
+
+```
+n8n Atlas · Agent Registry (every 4 h, Refresh button)
+  └─ after its sheet writes: Sheets values:batchGet (7 agent tabs, read-only)
+       └─ POST /api/hooks/registry-sheet  (Bearer AGENT_FEED_TOKEN, add-only)
+            └─ D1 registry_sheet (one row: the newest copy)
+                 ├─ GET /api/registry/sheet        (web page, behind Access)
+                 └─ GET /api/hooks/registry-sheet  (Mac app, sync key, live_registry_sheet)
+```
+
+- Tabs shown: `SHEET_TABS` in `src/registry/sheet.ts` (Registry, Business Structure, Workflows by
+  Agent, Agents by Building, By district, Top 10 Agents, Retired). Others are dropped.
+- The site checks every copy before storing it and the app again before showing it: at most 12 tabs,
+  600 rows, 40 columns, 2,000 characters a cell, 1.5 MB in all.
+- Until n8n has sent a copy the tab says so and links to the sheet; it never shows sample rows.
+- Local check with stubbed answers: `npx playwright test -c visual/agent-sheet.config.ts`.
 
 ## Portfolio review
 

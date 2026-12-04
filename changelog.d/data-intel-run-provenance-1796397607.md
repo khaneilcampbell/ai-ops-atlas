@@ -1,0 +1,3 @@
+- 2026-12-04 · Agent runs can now record what started them, their department, the run that started them, where their output is, a short error type and whether their cost was measured or estimated; Data health shows from when n8n and GitHub run history is in Atlas. Needs database migration 0008, which is not applied yet (#631)
+- 2026-12-04 · Atlas Command Center building: new Agent metrics, Learning loop and Department knowledge panels, read from the Atlas database, with unknown costs shown as unknown and every number's limits spelled out (#631)
+- 2026-12-04 · You can share a verified memory with a department, and plan a mission straight from a goal without any model call; sharing needs database migration 0009, which is not applied yet (#631)

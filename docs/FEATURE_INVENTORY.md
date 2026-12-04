@@ -66,9 +66,11 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Agent status and telemetry (last run, stale, mainline) | Agents, Mission Control | `registry/telemetry.ts`, `registry/agentStatus.ts`, `lib/activity.ts` | context | GitHub runs, n8n runs, D1 `agent_reports` |
 | Registry manifest checks | Mission Control attention list | `registry/manifest.ts`, `manage/manifest.ts` | context `manifestIssues` | `catalog/schema` |
 | Registry refresh (n8n Registry Sync) | `views/agents/RegistryRefresh.tsx` | `n8n/registryRefresh.ts` | none | `server/registryRefresh.ts` → `N8N_REGISTRY_WEBHOOK_URL` |
+| Agent sheet (Agents > Sheet, read-only copy of the registry Google Sheet) | `views/agents/Sheet.tsx` | `registry/sheet.ts`, `registry/sheetView.ts`, `registry/sheetClient.ts` | `live_registry_sheet` | `server/registrySheet.ts` (D1 `registry_sheet`, n8n posts with `AGENT_FEED_TOKEN`) |
 | Agent memory and intelligence | `views/agents/IntelligenceTab.tsx`, `views/tasks/MemoryPanels.tsx` | `intelligence/*` (memory, retrieval, evaluation, guard, decisions) | `atlas:agent-intel` | Postgres `memory_items`, `memory_events`, `run_feedback` (`server/memory/service.ts`) |
 | Agent self-reports (and each agent's Work report tab) | Agents | `selfReports/selfReports.ts`, `selfReports/workReport.ts`, `views/agents/WorkReport.tsx` | none | D1 `agent_reports`; `/api/hooks/*` with `PRODUCTION_AGENT_KEYS` |
 | Agent alerts (failure, silence) | `views/AgentAlerts.tsx` | `alerts/alerts.ts`, `alerts/notify.ts` | `alerts/state.ts` | D1 `alert_state`; Tauri notifications |
+| On-demand Run (step 1: task picker and preview, nothing starts) | `components/RunSheet.tsx` (Run button in the agent panel and inspector) | `missions/onDemand.ts` (runnable tasks from owned automations and responsibilities; preview via `agentReadiness`, `governance`) | none | none yet; live runs go through the mission engine later |
 | Agent config writes (Mac) | Agents > Manage | `src-tauri/src/actions/agent_config.rs`, `agents.rs` | n/a | GitHub contents API, Touch ID gated (high risk) |
 
 ## 5. Workflows, automations and execution
@@ -92,6 +94,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Command Center tab | `views/CommandCenter.tsx` | `product/commandCenter.ts` | none | System Health Check n8n draft |
 | Organizational missions | `views/missions/OrganizationalMissions.tsx` | `missions/*` (planner, graph, lifecycle, governance, departments) | none | Postgres `missions`, `mission_tasks`, `mission_dependencies`, `department_handoffs`, `mission_deliverables`, `mission_events`; `server/missions/engine.ts` (2,484 lines), `server/missions/n8nAdapter.ts` |
 | Executive agent (goals, plans, dispatch, control) | `views/executive/*` | `executive/*`, `executive/control/policy.ts` | `atlas:executive` | Postgres `exec_goals`, `exec_plans`, `exec_tasks`, `exec_artifacts`, `exec_events`; `server/executive/engine.ts`, `n8nAdapter.ts` |
+| Life Strategy Center (goal hierarchy, six life domains, 11 draft objectives; no screen yet) | none yet (Life Strategy section, Phase 2) | `strategy/*` (types, domains, goals, seeds) | none (drafts in code; confirmed goals go to Postgres) | Postgres `goals` (0007 columns), `goal_dependencies`, `goal_measurements`; `docs/life-strategy/plan.md` |
 | Autonomous operations (incidents, playbooks, recovery) | `views/operations/AutonomousOperations.tsx` | `operations/*` (engine, policy, playbooks, recovery) | `atlas:operations` | D1 `ops_control`, `ops_control_log` (`server/opsControl.ts`) |
 | Engineering division | `views/engineering/EngineeringOperations.tsx`, `views/EngineeringReview.tsx` | `engineering/*` | none | Postgres `eng_repo_state`, `eng_incidents`, `eng_executions` |
 | Production health | `views/ProductionHealth.tsx` | `observability/*`, `production/model.ts` | none | `GET /api/health`, `/api/hooks/health` (`server/health.ts`) |

@@ -28,7 +28,7 @@ function pgliteDb(p: Pick<PGlite, "query">, top?: PGlite): Db {
 async function engineData() {
   const pg = new PGlite();
   const mig = (f: string) => readFileSync(join(import.meta.dirname, "..", "db", "migrations", f), "utf8");
-  for (const f of ["0001_atlas_core.sql", "0002_executive.sql", "0003_agent_memory.sql", "0004_engineering.sql", "0005_missions.sql"]) await pg.exec(mig(f));
+  for (const f of ["0001_atlas_core.sql", "0002_executive.sql", "0003_agent_memory.sql", "0004_engineering.sql", "0005_missions.sql", "0006_departments.sql"]) await pg.exec(mig(f));
   const dir = join(import.meta.dirname, "..", "catalog");
   const files = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith(".yaml")).map((f) => [f, readFileSync(join(dir, f), "utf8")]));
   const roster = rosterFromFiles(files);

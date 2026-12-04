@@ -106,8 +106,25 @@ export async function sweep(db: Db, by: string): Promise<SweepResult> {
 const MEMORY_COLUMNS =
   "m.id, m.category, m.kind, m.title, m.content, m.tags, m.area, m.agent_id, m.task_key, m.workflow_id, m.error_class, m.source_kind, m.source_ref, m.source_url, m.run_id, m.verification, m.verified_by, m.verified_at, m.suspicious, m.supersedes, m.expires_at, m.review_at, m.use_count, m.last_used_at, m.created_by, m.created_at, m.updated_at, m.version, m.project_id";
 
+/**
+ * The department whose shared knowledge this caller also sees (migration 0009): the key's department
+ * from its policy, or null before 0009 or for a key without one. Khaneil sees everything anyway.
+ */
+export async function sharedDepartmentOf(db: Db, actor: Actor): Promise<string | null> {
+  if (actor.kind !== "agent" || !actor.policy.department) return null;
+  const [row] = await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.knowledge_shares') IS NOT NULL AS ok");
+  return row?.ok ? actor.policy.department : null;
+}
+
+/** SQL: memory item m was shared with the department (verified items only). */
+function sharedWith(dept: string | null, params: unknown[]): string {
+  if (!dept) return "FALSE";
+  params.push(dept);
+  return `(m.verification = 'verified' AND EXISTS (SELECT 1 FROM atlas.knowledge_shares k WHERE k.memory_id = m.id AND k.department = $${params.length}))`;
+}
+
 /** SQL limiting memory_items (alias m) to what the caller may read. Live rows only. */
-function memoryVisibility(actor: Actor, params: unknown[]): string {
+function memoryVisibility(actor: Actor, params: unknown[], dept: string | null = null): string {
   const live = "m.retired_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > now())";
   if (actor.kind === "owner") return live;
   params.push(areasOf(actor)!.join(","));
@@ -115,7 +132,7 @@ function memoryVisibility(actor: Actor, params: unknown[]): string {
   params.push(documentCategoriesOf(actor)!.join(","));
   const cats = `m.sensitivity = ANY(string_to_array($${params.length}::text, ','))`;
   params.push(actor.id);
-  const mine = `(m.agent_id IS NULL OR m.agent_id = $${params.length})`;
+  const mine = `(m.agent_id IS NULL OR m.agent_id = $${params.length} OR ${sharedWith(dept, params)})`;
   return `${live} AND ${areas} AND ${cats} AND ${mine} AND m.sensitivity <> 'restricted' AND m.verification <> 'disputed' AND (m.suspicious IS NULL OR m.verification = 'verified')`;
 }
 
@@ -356,7 +373,7 @@ export async function prepare({ db, actor, body }: MemoryCtx): Promise<Answer> {
   let context: PrepareAnswer["context"] = { note: NOTE, items: [], usedTokens: 0, budgetTokens: p.budgetTokens, dropped: {} };
   if (verdict.decision !== "skip" && verdict.decision !== "wait" && p.budgetTokens > 0) {
     const params: unknown[] = [p.taskKey, p.workflowId, p.projectId, p.area, errorClasses.join(",")];
-    const where = memoryVisibility(actor, params);
+    const where = memoryVisibility(actor, params, await sharedDepartmentOf(db, actor));
     const rows = (
       await db.query(
         `SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m
@@ -418,7 +435,9 @@ export async function search({ db, actor, url }: MemoryCtx): Promise<Answer> {
   if (!taskKey && !workflowId && !projectId && !words.trim() && !agentId) return no(400, "Search by taskKey, workflow, project, agent or q.");
 
   const params: unknown[] = [taskKey, workflowId, projectId];
-  const where = memoryVisibility(actor, params);
+  const dept = await sharedDepartmentOf(db, actor);
+  const where = memoryVisibility(actor, params, dept);
+  const shared = sharedWith(dept, params);
   const like = words.trim() ? `%${words.trim().replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
   params.push(like, agentId);
   const rows = (
@@ -428,7 +447,7 @@ export async function search({ db, actor, url }: MemoryCtx): Promise<Answer> {
          AND ($2::text IS NULL OR m.workflow_id = $2)
          AND ($3::uuid IS NULL OR m.project_id = $3::uuid)
          AND ($${params.length - 1}::text IS NULL OR m.title ILIKE $${params.length - 1} OR m.content ILIKE $${params.length - 1} OR m.tags ILIKE $${params.length - 1})
-         AND ($${params.length}::text IS NULL OR m.agent_id IS NULL OR m.agent_id = $${params.length})
+         AND ($${params.length}::text IS NULL OR m.agent_id IS NULL OR m.agent_id = $${params.length} OR ${shared})
        ORDER BY (m.verification = 'verified') DESC, m.updated_at DESC LIMIT ${limit}`,
       params,
     )
@@ -583,7 +602,7 @@ export async function writeFeedback({ db, actor, body }: MemoryCtx): Promise<Ans
   if (run.status !== "succeeded" && verdict === "passed") return no(409, `A ${run.status} run can't pass its checks.`);
   const ms = run.ms == null ? null : Math.round(n(run.ms));
   const params: unknown[] = [f.memoryIds.join(",")];
-  const visible = f.memoryIds.length ? (await db.query<{ id: string }>(`SELECT m.id FROM atlas.memory_items m WHERE m.id = ANY(string_to_array($1::text, ',')::uuid[]) AND ${memoryVisibility(actor, params)}`, params)).map((r) => r.id) : [];
+  const visible = f.memoryIds.length ? (await db.query<{ id: string }>(`SELECT m.id FROM atlas.memory_items m WHERE m.id = ANY(string_to_array($1::text, ',')::uuid[]) AND ${memoryVisibility(actor, params, await sharedDepartmentOf(db, actor))}`, params)).map((r) => r.id) : [];
   const inserted = await db.query(
     `INSERT INTO atlas.run_feedback (run_id, agent_id, task_key, verdict, checks, quality_score, error_class, retryable, duration_ms, memory_ids, note, created_by)
      VALUES ($1, $2, $3, $4, $5::text::jsonb, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (run_id) DO NOTHING RETURNING id`,
