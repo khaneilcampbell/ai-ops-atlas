@@ -14,6 +14,9 @@ describe("Nina · Website Reliability Monitor decisions", () => {
   it("never reads a failed Atlas answer as healthy", () => {
     expect(readVerdict({ statusCode: 401, body: { message: "The sync key doesn't match" } })).toMatchObject({ verdict: "unknown", fingerprint: "atlas-unreachable" });
     expect(readVerdict(undefined).verdict).toBe("unknown");
+    // Live finding 2026-12-04 (n8n execution 1660): before the hook ships, the site answers 200 with its HTML page.
+    expect(readVerdict({ statusCode: 200, body: "<!doctype html><html></html>" })).toMatchObject({ verdict: "unknown", fingerprint: "atlas-hook-missing" });
+    expect(readVerdict({ statusCode: 200, body: "<html>" }).summary).toContain("not live yet");
     expect(readVerdict({ statusCode: 200, body: healthy }).verdict).toBe("healthy");
   });
 

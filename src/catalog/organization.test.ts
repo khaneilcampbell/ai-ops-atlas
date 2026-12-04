@@ -111,6 +111,7 @@ describe("automation categories", () => {
         "market-analyst",
         "market-research",
         "niche-scout",
+        "nina-career-alignment",
         "order-delivery",
         "sales-sync",
         "seo-maintainer",
@@ -119,9 +120,9 @@ describe("automation categories", () => {
         "trade-desk",
           "visual-director",
       ],
-      monitoring: ["agent-self-reports", "atlas-health-monitor", "atlas-qa", "atlas-system-health-check", "benjaire-ops-monitor", "health-report", "investment-operations", "nina-website-reliability", "trade-journal", "trading-reporting", "trading-risk-limits"],
-      intelligence: ["agent-operations-lead", "atlas-agent-factory", "atlas-engineer", "atlas-engineering-review", "atlas-executive", "atlas-production-coordinator", "atlas-release-coordinator", "atlas-step-runner", "atlas-task-writer", "development-hub-lead", "github-profile-manager", "investment-profile-study", "repo-intelligence"],
-      maintenance: ["agent-registry-sync", "db-backup", "docs-builder", "documentation-lead", "github-design-consistency", "site-audit", "site-builder"],
+      monitoring: ["agent-self-reports", "atlas-health-monitor", "atlas-qa", "atlas-system-health-check", "benjaire-ops-monitor", "health-report", "investment-operations", "nina-engineering-operations", "nina-website-reliability", "nina-weekly-report", "trade-journal", "trading-reporting", "trading-risk-limits"],
+      intelligence: ["agent-operations-lead", "atlas-agent-factory", "atlas-engineer", "atlas-engineering-review", "atlas-executive", "atlas-production-coordinator", "atlas-release-coordinator", "atlas-step-runner", "atlas-task-writer", "development-hub-lead", "github-profile-manager", "investment-profile-study", "nina-brand-consistency", "repo-intelligence"],
+      maintenance: ["agent-registry-sync", "db-backup", "docs-builder", "documentation-lead", "github-design-consistency", "nina-portfolio-sync", "nina-website-experience", "site-audit", "site-builder"],
     });
   });
 

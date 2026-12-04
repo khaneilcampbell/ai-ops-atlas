@@ -14,8 +14,10 @@ const HEARTBEAT_MS = 24 * 3600 * 1000;
 /** What the Atlas hook answered, or why there is no verdict. A failed read is "unknown", never healthy. */
 function readVerdict(res) {
   if (res && res.statusCode === 200 && res.body && typeof res.body.verdict === 'string') return res.body;
-  const why = !res ? 'no answer' : res.statusCode ? 'Atlas answered HTTP ' + res.statusCode + (res.body && res.body.message ? ': ' + res.body.message : '') : 'no answer from Atlas';
-  return { domain: DOMAIN, verdict: 'unknown', fingerprint: 'atlas-unreachable', incidents: [], checks: [], summary: 'The health check could not run: ' + why + '.', checkedAt: null };
+  // A 200 without a verdict is the web app's page, not the hook: the hook isn't on the live site yet.
+  const page = res && res.statusCode === 200;
+  const why = !res ? 'no answer' : page ? 'Atlas answered with a page instead of a verdict, so the website-health hook is not live yet (it ships when PR #628 merges)' : res.statusCode ? 'Atlas answered HTTP ' + res.statusCode + (res.body && res.body.message ? ': ' + res.body.message : '') : 'no answer from Atlas';
+  return { domain: DOMAIN, verdict: 'unknown', fingerprint: page ? 'atlas-hook-missing' : 'atlas-unreachable', incidents: [], checks: [], summary: 'The health check could not run: ' + why + '.', checkedAt: null };
 }
 
 /**

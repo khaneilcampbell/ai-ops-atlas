@@ -1,8 +1,9 @@
 # NINA-001 Website Reliability Monitor (runbook)
 
 Owner: Nina Petrova (`site-builder`). Catalog entry: `nina-website-reliability`. n8n:
-[Nina · Website Reliability Monitor](https://khancam15.app.n8n.cloud/workflow/TabixgdIOwQocr2R), an **unpublished
-draft** until Khaneil publishes it.
+[Nina · Website Reliability Monitor](https://khancam15.app.n8n.cloud/workflow/TabixgdIOwQocr2R), **published**
+(runs every 30 minutes). Until `/api/hooks/website-health` reaches main with PR #628, Atlas answers with a page
+instead of a verdict, so each run records the verdict as unknown ("the website-health hook is not live yet").
 
 ## How it works
 

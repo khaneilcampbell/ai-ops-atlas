@@ -105,7 +105,7 @@ The spec's titles don't all match the catalog. Relationships will use the catalo
 | 7 (this PR, [delegation.md](delegation.md)) | **Collaboration**: delegations to the six agents through `mission_tasks` and `department_handoffs`, with the existing depth and duplicate limits | 3 | 4 |
 | 8 | **Natural-language commands** for Nina's objectives through Mission Control (#587), plan shown before anything runs | 7 | 6, 7 |
 | 9 (this PR, [studio.md](studio.md)) | **Website Operations Studio** inside the Projects & Portfolio Studio: workstations tied to real capability ids, no decorative controls; outside unchanged, so interior and exterior stay consistent | 5 | 2, 6; Living City (#622) for movement |
-| 10 | Remaining workflows (NINA-002, 004, 005, 008, 009, 010) as drafts, model steps optional and off until the spend limit resets | 2 | 2 to 8 |
+| 10 (this PR, [workflows.md](workflows.md)) | Remaining workflows (NINA-002, 004, 005, 008, 009, 010) as unpublished n8n drafts, plain code with no model steps, each test-run once by hand | 2 | 2 to 8 |
 | 11 | Governance: Nina's level 3 policy (branches and pull requests only), budgets and stop control, after testing and Khaneil's OK | 8 | all |
 
 Nothing in these steps publishes an n8n workflow, turns on a schedule, deploys, publishes content or changes a
