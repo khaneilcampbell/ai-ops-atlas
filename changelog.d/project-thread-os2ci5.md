@@ -1,0 +1,1 @@
+- 2026-12-04 · The Task desk is live: every morning at 7:30 it files tasks for failed n8n runs and new Agent Factory ideas. Career Studio now shows as live, and the Software Engineer shows as switched off instead of a draft (#PR)
