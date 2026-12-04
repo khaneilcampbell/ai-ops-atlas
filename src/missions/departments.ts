@@ -217,14 +217,20 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
         person: "Grace Mwangi",
         role: "Career strategy and job search",
       },
+      {
+        agentId: "site-builder",
+        person: "Nina Petrova",
+        role: "Personal website engineering (khaneilcampbell.com)",
+      },
     ],
     responsibilities: [
       "Career and job-market research",
       "Applications and interview preparation",
       "Portfolio and profile presence",
       "Personal missions (classification: personal)",
+      "khaneilcampbell.com: audits and draft pull requests Khaneil reviews",
     ],
-    work: ["career.research"],
+    work: ["career.research", "website.audit", "website.change"],
   },
   {
     id: "financial_intelligence",
@@ -528,6 +534,31 @@ export const WORK_KINDS: readonly WorkKind[] = [
     tools: RESEARCH_TOOLS,
     evidence: true,
     signals: /\b(career|jobs?|r[eé]sum[eé]|interviews?|job search|employers?)\b/i,
+  },
+  // Nina's website work (docs/nina/delegation.md). Template-only (WEB-001): no signals, so Yusuf never
+  // adds it to a plan he composes. A change is a draft pull request on the website repo; merging and
+  // publishing stay Khaneil's (governance.ts sensitive actions), never a work kind.
+  {
+    id: "website.audit",
+    department: "personal_career",
+    label: "Website audit (khaneilcampbell.com)",
+    kinds: ["work"],
+    lead: "site-builder",
+    level: 1,
+    tools: [...READ_TOOLS, "memory.write_working"],
+    evidence: true,
+    signals: /$^/,
+  },
+  {
+    id: "website.change",
+    department: "personal_career",
+    label: "Website change as a draft pull request",
+    kinds: ["work"],
+    lead: "site-builder",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: true,
+    signals: /$^/,
   },
   {
     id: "finance.unit_economics",
