@@ -44,6 +44,7 @@ export interface ValidRequest {
   /** Known, non-local work kinds a planning model suggested; [] when none. */
   suggestedWork: string[];
   classification: MissionClassification;
+  goalId: string | null;
 }
 
 /** The request itself, before any plan. */
@@ -133,6 +134,8 @@ export function validateMissionRequest(
     else problems.push("Autonomy must be level 1, 2 or 3.");
   }
   const mode: MissionMode = o.mode === "live" ? "live" : "dry_run";
+  const goalId = typeof o.goalId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(o.goalId) ? o.goalId.toLowerCase() : null;
+  if (o.goalId != null && !goalId) problems.push("The goal id isn't valid.");
   const suggestedWork = Array.isArray(o.suggestedWork)
     ? [...new Set(o.suggestedWork.filter((w): w is string => typeof w === "string" && !!workKind(w) && !workKind(w)!.local))].slice(0, 8)
     : [];
@@ -154,6 +157,7 @@ export function validateMissionRequest(
           mode,
           suggestedWork,
           classification: o.classification === "personal" ? "personal" : "business",
+          goalId,
         },
       };
 }

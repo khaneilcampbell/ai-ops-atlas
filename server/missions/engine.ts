@@ -487,8 +487,8 @@ export async function createMission(
         `${n} missions are already open; the limit is ${MISSION_LIMITS.maxActiveMissions}. Finish or cancel one first.`,
       );
     const [{ id }] = await db.query<{ id: string }>(
-      `INSERT INTO atlas.missions (title, objective, desired_outcome, sponsor, priority, autonomy, mode, budget_usd, deadline, constraints, requested_deliverables, template, correlation_id, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14) RETURNING id`,
+      `INSERT INTO atlas.missions (title, objective, desired_outcome, sponsor, priority, autonomy, mode, budget_usd, deadline, constraints, requested_deliverables, template, correlation_id, created_by, goal_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14, (SELECT g.id FROM atlas.goals g WHERE g.id = $15::uuid)) RETURNING id`,
       [
         req.title,
         req.objective,
@@ -504,6 +504,7 @@ export async function createMission(
         req.template,
         `mission-${randomHex(d)}`,
         short(owner, 120),
+        req.goalId,
       ],
     );
     const m = await missionRow(db, id, true);

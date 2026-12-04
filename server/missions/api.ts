@@ -48,6 +48,7 @@ import {
 } from "./engine";
 import { missionAdapter, missionsLive, type MissionN8nEnv } from "./n8nAdapter";
 import { suggestPlan, suggestionEvent, type DirectorPlanEnv, type SuggestionResult } from "./directorPlanner";
+import { goalRefusal, missionRequestFromGoal, type GoalForMission } from "../../src/missions/goalPlan";
 import { withSuggestion } from "../../src/missions/modelPlan";
 import type { MissionRequest } from "../../src/missions/types";
 
@@ -208,6 +209,21 @@ export async function forOwner(
             await recordMissionEvent(d.db, m.id, suggestion.state === "used" ? "plan.suggested" : "plan.suggestion_skipped", "atlas-executive", suggestionEvent(suggestion));
           return m;
         }),
+      });
+    }
+    if (path === "from-goal") {
+      // Goal-driven operations (src/missions/goalPlan.ts): deterministic, no model call.
+      const goalId = (body.value as { goalId?: unknown }).goalId;
+      if (typeof goalId !== "string" || !isUuid(goalId)) return reply(400, { message: "goalId must be a goal id (UUID)." });
+      return withDeps(env, seams, async (d) => {
+        const [g] = await d.db.query<Record<string, unknown>>("SELECT id, title, description, area, priority, status, target_date::text AS target, origin, owner_confirmed_at IS NOT NULL AS confirmed FROM atlas.goals WHERE id = $1", [goalId.toLowerCase()]);
+        if (!g) return reply(404, { message: "No such goal." });
+        const goal: GoalForMission = { id: String(g.id), title: String(g.title), description: (g.description as string | null) ?? null, area: String(g.area), priority: String(g.priority), status: String(g.status), targetDate: (g.target as string | null) ?? null, origin: String(g.origin), ownerConfirmed: !!g.confirmed };
+        const refusal = goalRefusal(goal, d.now ? d.now() : Date.now());
+        if (refusal) return reply(409, { message: refusal });
+        const m = await createMission(d, missionRequestFromGoal(goal), owner);
+        await recordMissionEvent(d.db, m.id, "plan.from_goal", owner, `Planned from goal ${goal.id}`);
+        return reply(201, { mission: m, goalId: goal.id });
       });
     }
     if (path === "tick")

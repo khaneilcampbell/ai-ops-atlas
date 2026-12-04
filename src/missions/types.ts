@@ -214,6 +214,8 @@ export interface MissionRequest {
    */
   suggestedWork?: string[];
   classification?: MissionClassification;
+  /** The Atlas goal (atlas.goals id) this mission works toward; kept only when the goal exists. */
+  goalId?: string;
 }
 
 // ---- Limits ------------------------------------------------------------------------------------
