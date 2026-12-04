@@ -10,6 +10,7 @@ import {
   cancelMission,
   closePartial,
   createMission,
+  endOfDayNy,
   missionDeliverables,
   missionHandoffs,
   missionView,
@@ -842,5 +843,74 @@ describe("live dispatch (Phase 2)", () => {
     const ticked = await tick(`Bearer ${key}`);
     expect(ticked.status).toBe(200);
     expect(typeof ((await ticked.json()) as { checked: number }).checked).toBe("number");
+  });
+});
+
+describe("missions for a strategic objective", () => {
+  // Phase 3 of the Benjaire program: a mission works towards an active objective (an atlas.goals row
+  // with a code, migration 0007). The objective's date and approved budget bound it.
+  const objective = (over: Record<string, unknown> = {}) => ({ objective: "Research the market for Benjaire Flow and recommend three customer segments.", goalCode: "BJR-003", ...over });
+  async function activeGoal(code = "BJR-003", { status = "active", target = "2027-03-31", budget = 20 } = {}) {
+    await pg.exec(MIG("0007_life_strategy.sql"));
+    const [g] = await db.query<{ id: string }>(
+      "INSERT INTO atlas.goals (code, title, area, level, domain, status, target_date, budget_limit_usd, origin, created_by, updated_by) VALUES ($1, 'First customers', 'business', 'annual', 'business', $2, $3, $4, 'owner', 'owner', 'owner') RETURNING id",
+      [code, status, target, budget],
+    );
+    return g.id;
+  }
+
+  it("links the mission to the objective, at Level 1, due on the objective's date", async () => {
+    const id = await activeGoal();
+    const m = await createMission(deps(), objective(), OWNER);
+    expect(m.goalId).toBe(id);
+    expect(m.autonomy).toBe(1);
+    expect(m.deadline).toBe("2027-04-01T03:59:59.000Z"); // 23:59:59 New York (EDT) on Mar 31
+    expect((await view(m.id)).goalId).toBe(id);
+    // Khaneil can still pick another level.
+    expect((await createMission(deps(), objective({ autonomy: 2 }), OWNER)).autonomy).toBe(2);
+  });
+
+  it("refuses an objective that isn't active, isn't stored or isn't a code", async () => {
+    await activeGoal("BJR-004", { status: "paused" });
+    await expect(createMission(deps(), objective({ goalCode: "BJR-004" }), OWNER)).rejects.toThrow(/paused, not active/);
+    await expect(createMission(deps(), objective({ goalCode: "BJR-005" }), OWNER)).rejects.toThrow(/Activate it/);
+    await expect(createMission(deps(), objective({ goalCode: "bjr 5" }), OWNER)).rejects.toThrow(/objective code/);
+    expect((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.missions"))[0].n).toBe(0);
+  });
+
+  it("keeps the deadline inside the objective's target date", async () => {
+    await activeGoal("BJR-003", { target: "2026-12-15" });
+    await expect(createMission(deps(), objective({ deadline: "2027-01-10T00:00:00Z" }), OWNER)).rejects.toThrow(/after BJR-003's target date/);
+    clock = Date.parse("2026-12-20T12:00:00Z");
+    await expect(createMission(deps(), objective(), OWNER)).rejects.toThrow(/has passed/);
+  });
+
+  it("holds live missions to the objective's approved budget; dry runs cost nothing", async () => {
+    await activeGoal("BJR-003", { budget: 5 });
+    const d = deps({ live: true, adapter: { configured: true, dispatch: async () => ({ state: "accepted" }) } });
+    await createMission(d, objective({ mode: "live", budgetUsd: 3 }), OWNER);
+    await expect(createMission(d, objective({ mode: "live", budgetUsd: 3 }), OWNER)).rejects.toThrow(/\$2\.00 of its approved budget left/);
+    expect((await createMission(d, objective({ budgetUsd: 3 }), OWNER)).mode).toBe("dry_run");
+  });
+
+  it("refuses a live mission for an objective approved with no budget", async () => {
+    await activeGoal("BJR-003", { budget: 0 });
+    const d = deps({ live: true, adapter: { configured: true, dispatch: async () => ({ state: "accepted" }) } });
+    await expect(createMission(d, objective({ mode: "live", budgetUsd: 1 }), OWNER)).rejects.toThrow(/no approved budget left/);
+  });
+
+  it("says migration 0007 is needed when it isn't applied", async () => {
+    await expect(createMission(deps(), objective(), OWNER)).rejects.toThrow(/migration 0007/);
+  });
+
+  it("ends the day in New York in winter and summer", () => {
+    expect(endOfDayNy("2026-12-15")).toBe("2026-12-16T04:59:59.000Z");
+    expect(endOfDayNy("2027-07-04")).toBe("2027-07-05T03:59:59.000Z");
+  });
+
+  it("leaves missions without an objective as they were", async () => {
+    const m = await createMission(deps(), ATLAS001, OWNER);
+    expect(m.goalId).toBeNull();
+    expect(m.autonomy).toBe(2);
   });
 });
