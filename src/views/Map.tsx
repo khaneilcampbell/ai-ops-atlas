@@ -2,20 +2,18 @@ import { catalog as fullCatalog } from "../catalog";
 import { LEAVE_INSIDE_EVENT, VIEW_OFFICE_EVENT, agentPositions, setFollowedAgent, type ViewOfficeDetail } from "./map3d/agentFollow";
 import { mapBuildings, pickFloor, setInsideShown } from "../buildings/insideFloors";
 import { busiestOffice } from "../buildings/buildingDefinition";
-import {districtHeadings} from "./mapPresentation";
-import { toolWorkflowRoads } from "./toolWorkflowLayout";
+import { districtHeadings } from "./mapPresentation";
 import { toolBrand } from "./map3d/toolBrand";
-import { SYMBOLS } from "./map3d/symbols";
 import { projectRepositories } from "../catalog/projects";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { directoryItems, isAiAgent, residentsLabel } from "../catalog/roles";
 import { agentJobs } from "../catalog/agentJobs";
 import { usePresenceAssignments } from "../catalog/agentPresence";
-import { CONNECTION_TYPES, type Agent, type ConnectionType, type Status } from "../catalog/types";
+import { CONNECTION_TYPES, type ConnectionType } from "../catalog/types";
 import { ConnectionPanel } from "../components/ConnectionPanel";
 import { DetailPanel } from "../components/DetailPanel";
-import { Icon, type IconName } from "../components/Icon";
-import { StatusPill, statusLabel } from "../components/bits";
+import { Icon } from "../components/Icon";
+import { statusLabel } from "../components/bits";
 import { MapSelect } from "../components/MapSelect";
 import { usePlazaEffects, usePlazaSnapshot } from "../plaza/usePlaza";
 import { plazaSummary, signText } from "../plaza/plazaState";
@@ -23,7 +21,7 @@ import { n8nWorkflowIds } from "../n8n/runs";
 import { PLAZA_KEY } from "./map3d/plazaPlan";
 import type { PlazaProps } from "./map3d/Map3D";
 import type { LightMode } from "./map3d/living";
-import { buildConnections, liveLandmarkConnections, flowConnections, CONNECTION_LABEL, CONNECTION_STATUS_LABEL, endpointKey, LINK_COLORS, projectOfEndpoint } from "../lib/connections";
+import { buildConnections, liveLandmarkConnections, flowConnections, CONNECTION_LABEL, CONNECTION_STATUS_LABEL, endpointKey, projectOfEndpoint } from "../lib/connections";
 import { useRuntimes } from "./office/activity";
 import { effectiveLastRun, overallHealth, repoData, repoHealth, verifiedState } from "../lib/derive";
 import { LENS_INFO, LENS_TYPES, lensLinks, lensNeeds3d, MAP_LENSES, type MapLens } from "../lib/lenses";
@@ -35,42 +33,16 @@ import { useReducedMotion } from "../lib/motion";
 import { PHONE_QUERY, useMedia } from "../lib/media";
 import { useAtlas } from "../state";
 import { landmarkMarksOf, useLiveLandmarks } from "./map3d/landmarkMarks";
-import {
-  hash,
-  TH,
-  iso,
-  layoutMap,
-  keepRemovedLots,
-  OPERATIONS_DISTRICTS,
-  placeLabels,
-  treeSpots,
-  TW,
-  type District,
-  type GroupBy,
-  type LabelBox,
-  type Neighborhood,
-  type Meadow,
-  type Park,
-  type Walk,
-} from "./mapLayout";
-import { measure, SANS, SERIF, wrap } from "./mapText";
+import { TH, iso, layoutMap, keepRemovedLots, OPERATIONS_DISTRICTS, placeLabels, treeSpots, type District, type GroupBy, type LabelBox, type Walk } from "./mapLayout";
 import type { Map3DApi, MapLink } from "./map3d/Map3D";
 import { ControlsHelp } from "./map3d/ControlsHelp";
 import { webglAvailable } from "./map3d/webgl";
 import { selectCityAgent, setCityAgentsPanel, useCityAgents } from "./map3d/cityAgentsStore";
 import { rosterAgents } from "./map3d/cityRoster";
 import { identityFor } from "../registry/identity";
-const CityAgentsPanel = lazy(() => import("./map3d/CityAgentsPanel").then((m) => ({ default: m.CityAgentsPanel })));
 import { leaveBuilding, useOffice } from "./office/store";
-
-// three.js only loads when the 3D map is shown.
-// Begin loading the default view while the app initializes, rather than after React mounts it.
-const cityModule = import("./map3d/Map3D");
-const Map3D = lazy(() => cityModule);
-// The virtual office loads only when a building is entered.
 import { AGENCY_OFFICE_ID } from "./office/agencyInteriorPlan";
 import { BOH_OFFICE_ID } from "./office/businessHqInteriorPlan";
-import { projectDisplayName } from "./map3d/businessHqPlan";
 import { STATION_OFFICE_ID } from "./office/stationInteriorPlan";
 import { ISC_OFFICE_ID } from "./map3d/innovationCenterPlan";
 import { AIENG_KEY, AIENG_NAME, campusOf } from "./map3d/aiEngineeringPlan";
@@ -80,9 +52,22 @@ import { YACHT_OFFICE_ID } from "./map3d/yachtPlan";
 import { GOLD_JET_OFFICE_ID } from "./map3d/goldJetIds";
 import { interiorFloors } from "./office/circaFloors";
 import { closeLibrary, openLibrary, useLibraryOpen } from "../library/client";
-import "../styles/library.css";
 import { STRATEGY_OFFICE_ID } from "../realism/strategyCenterPlan";
 import { MISSION_OFFICE_ID } from "../realism/missionControlPlan";
+import { type Pt, type Cam, Box, Tree, Bush, MapDefs, pillWidth, PILL_H, Label, plaque, DistrictLabel, short, repoShort, anchors } from "./map2d/shapes";
+import { Meadows, Ground, Connections, ParkTile, NeighborhoodPlate, NeighborhoodLabel, ProjectBar } from "./map2d/ground";
+import { type LinkPrefs, LINK_DEFAULTS, ConnectionsMenu } from "./map2d/ConnectionsMenu";
+
+const CityAgentsPanel = lazy(() => import("./map3d/CityAgentsPanel").then((m) => ({ default: m.CityAgentsPanel })));
+
+// three.js only loads when the 3D map is shown.
+// Begin loading the default view while the app initializes, rather than after React mounts it.
+const cityModule = import("./map3d/Map3D");
+const Map3D = lazy(() => cityModule);
+// The virtual office loads only when a building is entered.
+
+import "../styles/library.css";
+
 const OutputLibrary = lazy(() => import("./library/OutputLibrary").then((m) => ({ default: m.OutputLibrary })));
 const SkylineInterior = lazy(() => import("./office/SkylineInterior"));
 const AgencyInterior = lazy(() => import("./office/AgencyInterior"));
@@ -99,361 +84,6 @@ const MissionControl = lazy(() => import("./office/MissionControl"));
 const StadiumInterior = lazy(() => import("./office/StadiumInterior"));
 const YachtInterior = lazy(() => import("./office/YachtInterior"));
 const GoldJetInterior = lazy(() => import("./office/GoldJetInterior"));
-
-type Pt = { x: number; y: number };
-type Cam = { x: number; y: number; k: number };
-const pts = (p: Pt[]) => p.map((q) => `${q.x},${q.y}`).join(" ");
-const up = (p: Pt, h: number) => ({ x: p.x, y: p.y - h });
-
-function shade(hex: string, f: number) {
-  const n = parseInt(hex.slice(1), 16);
-  const c = (s: number) => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * f)));
-  return `rgb(${c(16)},${c(8)},${c(0)})`;
-}
-
-type Kind = "house" | "tower" | "plain";
-
-/** A point on a wall face: u runs along the bottom edge from a to b, v is height above the ground. */
-const onFace = (a: Pt, b: Pt, u: number, v: number) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u - v });
-const quad = (a: Pt, b: Pt, u0: number, u1: number, v0: number, v1: number) => pts([onFace(a, b, u0, v0), onFace(a, b, u1, v0), onFace(a, b, u1, v1), onFace(a, b, u0, v1)]);
-
-function Box({ id, gx, gy, w, h, wall, roof, kind = "plain", onClick, onEnter, onLeave, selected, hovered, windows, worker }: {
-  id: string; gx: number; gy: number; w: number; h: number; wall: string; roof: string; worker?: "agent" | "automation"; kind?: Kind; selected?: boolean; hovered?: boolean; windows?: boolean;
-  onClick?: () => void; onEnter?: (e: React.MouseEvent) => void; onLeave?: () => void;
-}) {
-  const A = iso(gx, gy + w), B = iso(gx + w, gy + w), C = iso(gx + w, gy), D = iso(gx, gy);
-  const base = iso(gx + w / 2, gy + w / 2);
-  const front = shade(wall, 0.97);
-  const side = shade(wall, 0.8);
-  const edge = selected ? "#c9a35a" : hovered ? "#fffbe9" : "rgba(255,255,255,0.45)";
-  const edgeW = selected ? 3 : hovered ? 2 : 1;
-  const faceLen = Math.hypot(B.x - A.x, B.y - A.y);
-
-  // Lit and unlit windows, decided per building so they do not flicker between renders.
-  const lit = (i: number) => hash(`${id}:${i}`) > 0.55;
-  // Towers keep their ground floor for the entrance.
-  const firstRow = kind === "tower" ? 26 : 10;
-  const windowRows = (a: Pt, b: Pt, face: string) => {
-    if (!windows) return null;
-    const rows = Math.max(1, Math.floor((h - firstRow - 4) / 13));
-    const cols = Math.max(1, Math.floor(faceLen / 18));
-    const out: React.ReactNode[] = [];
-    for (let r = 0; r < rows; r++)
-      for (let c = 0; c < cols; c++) {
-        const u0 = (c + 0.25) / cols;
-        const u1 = (c + 0.75) / cols;
-        const v0 = firstRow + r * 13;
-        out.push(<polygon key={`${face}${r}:${c}`} points={quad(a, b, u0, u1, v0, v0 + 7)} fill={lit(r * 31 + c + (face === "s" ? 500 : 0)) ? "#f6dc8f" : "rgba(52,74,62,0.55)"} />);
-      }
-    return out;
-  };
-  // Darker band where the walls meet the ground, so buildings sit on the grass instead of floating.
-  const footing = (
-    <>
-      <polygon points={quad(A, B, 0, 1, 0, 4)} fill="rgba(40,52,32,0.16)" />
-      <polygon points={quad(B, C, 0, 1, 0, 4)} fill="rgba(40,52,32,0.24)" />
-    </>
-  );
-
-  let body: React.ReactNode;
-  if (kind === "house") {
-    // Gable or hip roof, chosen per agent so a street of houses is not a row of copies.
-    const rh = Math.max(10, w * 13);
-    const o = 0.1;
-    const hip = hash(`${id}:roof`) > 0.5;
-    const tA = up(iso(gx - o, gy + w + o), h), tB = up(iso(gx + w + o, gy + w + o), h), tC = up(iso(gx + w + o, gy - o), h), tD = up(iso(gx - o, gy - o), h);
-    const ri = hip ? w * 0.3 : -o;
-    const m1 = up(iso(gx + ri, gy + w / 2), h + rh), m2 = up(iso(gx + w - ri, gy + w / 2), h + rh);
-    const g1 = up(B, h), g2 = up(C, h), gm = up(iso(gx + w, gy + w / 2), h + rh);
-    // A chimney on the front slope of gabled houses.
-    const cs = w * 0.13, cx = gx + w * 0.22, cy = gy + w * 0.62;
-    const cv0 = h + rh * 0.45, cv1 = h + rh + 4;
-    const ch = [iso(cx, cy + cs), iso(cx + cs, cy + cs), iso(cx + cs, cy)];
-    body = (
-      <>
-        <polygon points={pts([A, B, up(B, h), up(A, h)])} fill={front} />
-        <polygon points={pts([B, C, up(C, h), up(B, h)])} fill={side} />
-        {footing}
-        {!hip && <polygon points={pts([g1, g2, gm])} fill={side} />}
-        <polygon points={quad(A, B, 0.42, 0.6, 0, Math.min(h - 4, 14))} fill="#5d4a36" />
-        <polygon points={quad(A, B, 0.38, 0.64, Math.min(h - 4, 14), Math.min(h - 4, 14) + 2.5)} fill={shade(roof, 0.85)} />
-        {windows && (
-          <g stroke="#fffaf0" strokeWidth={0.8}>
-            <polygon points={quad(A, B, 0.12, 0.3, h * 0.45, h * 0.45 + 8)} fill={lit(1) ? "#f6dc8f" : "#7d9488"} />
-            <polygon points={quad(A, B, 0.72, 0.9, h * 0.45, h * 0.45 + 8)} fill={lit(2) ? "#f6dc8f" : "#7d9488"} />
-            <polygon points={quad(B, C, 0.35, 0.65, h * 0.45, h * 0.45 + 8)} fill={lit(3) ? "#f6dc8f" : "#7d9488"} />
-          </g>
-        )}
-        <polygon points={pts([tD, tC, m2, m1])} fill={shade(roof, 0.78)} />
-        {hip && <polygon points={pts([tB, tC, m2])} fill={shade(roof, 0.68)} />}
-        <polygon points={pts([tA, tB, m2, m1])} fill={roof} stroke={edge} strokeWidth={edgeW} strokeLinejoin="round" />
-        <line x1={tA.x} y1={tA.y} x2={tB.x} y2={tB.y} stroke={shade(roof, 0.6)} strokeWidth={2} strokeLinecap="round" />
-        <line x1={m1.x} y1={m1.y} x2={m2.x} y2={m2.y} stroke={shade(roof, 1.25)} strokeWidth={1.5} />
-        {!hip && (
-          <>
-            <polygon points={pts([up(ch[0], cv0), up(ch[1], cv0), up(ch[1], cv1), up(ch[0], cv1)])} fill="#b9a487" />
-            <polygon points={pts([up(ch[1], cv0), up(ch[2], cv0), up(ch[2], cv1), up(ch[1], cv1)])} fill="#9a856a" />
-            <polygon points={pts([up(ch[0], cv1), up(ch[1], cv1), up(ch[2], cv1), up(iso(cx, cy), cv1)])} fill="#6b5a48" />
-          </>
-        )}
-      </>
-    );
-  } else {
-    const top = [up(D, h), up(C, h), up(B, h), up(A, h)];
-    const inset = (p: Pt, f: number) => ({ x: base.x + (p.x - base.x) * f, y: base.y - h + (p.y - (base.y - h)) * f });
-    const mast = up(inset(top[0], 0.5), 9);
-    body = (
-      <>
-        <polygon points={pts([A, B, up(B, h), up(A, h)])} fill={front} />
-        <polygon points={pts([B, C, up(C, h), up(B, h)])} fill={side} />
-        {kind === "tower" && <polygon points={quad(A, B, 0, 1, 0, 6)} fill={shade(wall, 0.85)} />}
-        {kind === "tower" && <polygon points={quad(B, C, 0, 1, 0, 6)} fill={shade(wall, 0.7)} />}
-        {footing}
-        {windowRows(A, B, "f")}
-        {windowRows(B, C, "s")}
-        {kind === "tower" && (
-          <>
-            {/* Lit glass entrance under a small canopy. */}
-            <polygon points={quad(A, B, 0.37, 0.63, 0, 17)} fill="#2f4535" />
-            <polygon points={quad(A, B, 0.41, 0.59, 0, 14)} fill="#f3dc95" opacity={0.9} />
-            <polygon points={quad(A, B, 0.32, 0.68, 17, 20)} fill={shade(roof, 1.15)} />
-            <line x1={B.x} y1={B.y - 6} x2={B.x} y2={B.y - h} stroke="rgba(255,255,255,0.55)" strokeWidth={1.2} />
-          </>
-        )}
-        <polygon points={pts(top)} fill={roof} stroke={edge} strokeWidth={edgeW} />
-        {kind === "tower" && (
-          <>
-            <polygon points={pts(top.map((p) => inset(p, 0.78)))} fill={shade(roof, 0.82)} />
-            <polygon points={pts(top.map((p) => up(inset(p, 0.3), 9)))} fill={shade(roof, 1.2)} />
-            <polygon points={pts([up(inset(top[3], 0.3), 0), up(inset(top[2], 0.3), 0), up(inset(top[2], 0.3), 9), up(inset(top[3], 0.3), 9)])} fill={shade(wall, 0.9)} />
-            <polygon points={pts([up(inset(top[2], 0.3), 0), up(inset(top[1], 0.3), 0), up(inset(top[1], 0.3), 9), up(inset(top[2], 0.3), 9)])} fill={shade(wall, 0.75)} />
-            {hash(`${id}:mast`) > 0.4 && (
-              <>
-                <line x1={mast.x} y1={mast.y} x2={mast.x} y2={mast.y - 16} stroke="#46584b" strokeWidth={1.5} />
-                <circle cx={mast.x} cy={mast.y - 16} r={2} fill="#e2c27a" />
-              </>
-            )}
-          </>
-        )}
-      </>
-    );
-  }
-
-  return (
-    <g onClick={onClick} onMouseEnter={onEnter} onMouseLeave={onLeave} style={{ cursor: onClick ? "pointer" : undefined }}>
-      <polygon points={pts([B, C, { x: C.x + w * 22, y: C.y + w * 4 }, { x: B.x + w * 22, y: B.y + w * 4 }])} fill="rgba(36,58,30,0.16)" />
-      {(selected || hovered) && <ellipse className={selected ? "sel-glow" : "hover-glow"} cx={base.x} cy={base.y} rx={w * 62 + 18} ry={w * 31 + 9} />}
-      {selected && <ellipse className="sel-ring" cx={base.x} cy={base.y} rx={w * 48 + 10} ry={w * 24 + 5} />}
-      <g className={`bldg ${hovered ? "hover" : ""} ${selected ? "selected" : ""}`}>{body}</g>
-      {worker && <g transform={`translate(${base.x - 9},${base.y - h - 21})`} pointerEvents="none"><rect width={18} height={18} rx={worker === "agent" ? 4 : 9} fill="#263c32" stroke="#c7d0bd"/><g transform="translate(2,2) scale(.58)" fill="none" stroke="#eff0df" strokeWidth={1.7}>{SYMBOLS[worker].stroke.map(d => <path key={d} d={d}/>)}</g></g>}
-    </g>
-  );
-}
-
-/** Round, conifer or (rarely) blossom tree, picked from its position so the choice is stable. */
-function Tree({ gx, gy, r: r0 }: { gx: number; gy: number; r: number }) {
-  const p = iso(gx, gy);
-  const r = r0 * 1.35;
-  const t = 6 + r * 0.5;
-  const pick = hash(`${gx.toFixed(2)}:${gy.toFixed(2)}`);
-  if (pick < 0.24) {
-    const hh = r * 2.6;
-    return (
-      <g>
-        <ellipse cx={p.x + r * 0.5} cy={p.y} rx={r * 0.9} ry={r * 0.36} fill="rgba(30,52,26,0.2)" />
-        <rect x={p.x - 1.5} y={p.y - 6} width={3} height={6} fill="#6b523a" />
-        <polygon points={pts([{ x: p.x - r * 0.95, y: p.y - 5 }, { x: p.x + r * 0.95, y: p.y - 5 }, { x: p.x, y: p.y - 5 - hh * 0.62 }])} fill="#3f6b3f" />
-        <polygon points={pts([{ x: p.x - r * 0.75, y: p.y - 5 - hh * 0.32 }, { x: p.x + r * 0.75, y: p.y - 5 - hh * 0.32 }, { x: p.x, y: p.y - 5 - hh }])} fill="#55834c" />
-        <polygon points={pts([{ x: p.x, y: p.y - 5 - hh }, { x: p.x + r * 0.75, y: p.y - 5 - hh * 0.32 }, { x: p.x, y: p.y - 5 - hh * 0.32 }])} fill="rgba(20,40,20,0.18)" />
-      </g>
-    );
-  }
-  const blossom = pick > 0.95;
-  return (
-    <g>
-      <ellipse cx={p.x + r * 0.5} cy={p.y} rx={r * 1.05} ry={r * 0.42} fill="rgba(30,52,26,0.2)" />
-      <rect x={p.x - 1.8} y={p.y - t} width={3.6} height={t} rx={1} fill="#7a5f42" />
-      <circle cx={p.x} cy={p.y - t - r * 0.6} r={r} fill={blossom ? "#c99aa4" : "url(#tree-dark)"} />
-      <circle cx={p.x - r * 0.42} cy={p.y - t - r * 0.95} r={r * 0.62} fill={blossom ? "#e0b7bf" : "url(#tree-mid)"} />
-      <circle cx={p.x + r * 0.32} cy={p.y - t - r * 1.2} r={r * 0.55} fill={blossom ? "#efd3d7" : "url(#tree-light)"} />
-    </g>
-  );
-}
-
-function Bush({ gx, gy, r }: { gx: number; gy: number; r: number }) {
-  const p = iso(gx, gy);
-  // Every third bush flowers in cream and gold.
-  const flowers = hash(`${gx.toFixed(2)}:${gy.toFixed(2)}:f`) > 0.66;
-  return (
-    <g>
-      <ellipse cx={p.x} cy={p.y - r * 0.4} rx={r * 1.3} ry={r * 0.8} fill="#5f8b44" />
-      <ellipse cx={p.x - r * 0.3} cy={p.y - r * 0.7} rx={r * 0.7} ry={r * 0.5} fill="#86b25f" />
-      {flowers && (
-        <>
-          <circle cx={p.x - r * 0.6} cy={p.y - r * 0.6} r={1.6} fill="#f6efd8" />
-          <circle cx={p.x + r * 0.2} cy={p.y - r * 0.9} r={1.6} fill="#e9c97a" />
-          <circle cx={p.x + r * 0.7} cy={p.y - r * 0.4} r={1.6} fill="#f6efd8" />
-        </>
-      )}
-    </g>
-  );
-}
-
-/** Gradients and the glow filter shared by every district. */
-function MapDefs() {
-  return (
-    <defs>
-      <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#b9d38c" />
-        <stop offset="1" stopColor="#97bd6b" />
-      </linearGradient>
-      <linearGradient id="grass-hot" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#c8dd97" />
-        <stop offset="1" stopColor="#a4c776" />
-      </linearGradient>
-      <linearGradient id="soil-l" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#7aa356" />
-        <stop offset="0.22" stopColor="#7aa356" />
-        <stop offset="0.24" stopColor="#8f7151" />
-        <stop offset="1" stopColor="#6e563d" />
-      </linearGradient>
-      <linearGradient id="soil-r" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#668e45" />
-        <stop offset="0.22" stopColor="#668e45" />
-        <stop offset="0.24" stopColor="#755b41" />
-        <stop offset="1" stopColor="#5a4632" />
-      </linearGradient>
-      <radialGradient id="tree-dark" cx="0.4" cy="0.35" r="0.75">
-        <stop offset="0" stopColor="#6e9d4a" />
-        <stop offset="1" stopColor="#3f6b33" />
-      </radialGradient>
-      <radialGradient id="tree-mid" cx="0.4" cy="0.35" r="0.75">
-        <stop offset="0" stopColor="#8fbb5e" />
-        <stop offset="1" stopColor="#5a8a40" />
-      </radialGradient>
-      <radialGradient id="tree-light" cx="0.4" cy="0.3" r="0.75">
-        <stop offset="0" stopColor="#b5d77a" />
-        <stop offset="1" stopColor="#77a64f" />
-      </radialGradient>
-      <radialGradient id="aura" cx="0.5" cy="0.5" r="0.5">
-        <stop offset="0" stopColor="#fbe7a6" stopOpacity="0.95" />
-        <stop offset="0.55" stopColor="#efd48a" stopOpacity="0.4" />
-        <stop offset="1" stopColor="#e9cf86" stopOpacity="0" />
-      </radialGradient>
-      <pattern id="grass-tex" width="26" height="13" patternUnits="userSpaceOnUse">
-        <path d="M4 9 l1 -3 M6.5 9 l-0.8 -2.6 M17 3.5 l1 -3 M19.5 3.5 l-0.8 -2.4" stroke="rgba(62,100,44,0.28)" strokeWidth="1" strokeLinecap="round" />
-        <circle cx="11" cy="11" r="0.9" fill="rgba(255,255,235,0.35)" />
-      </pattern>
-    </defs>
-  );
-}
-
-const PILL_FONT = 12;
-const pillWidth = (text: string) => Math.max(40, measure(text, PILL_FONT, SANS, 500) + 20);
-const PILL_H = 22;
-
-function Label({ x, y, text, tone, onClick, scale = 1, state = "idle" }: { x: number; y: number; text: string; tone: "dark" | "light" | "gold"; onClick?: () => void; scale?: number; state?: "idle" | "hover" | "selected" }) {
-  const w = pillWidth(text);
-  const fill = tone === "dark" ? "#1d2b22" : tone === "gold" ? "#6e5323" : "#f6f5ec";
-  const color = tone === "light" ? "#1d2620" : "#f1f2ea";
-  const stroke = state !== "idle" || tone === "gold" ? "#c9a35a" : tone === "dark" ? "rgba(201,163,90,0.35)" : "rgba(29,43,34,0.16)";
-  return (
-    <g className={`map-label ${state}`} transform={`translate(${x},${y}) scale(${scale})`} onClick={onClick} style={{ cursor: onClick ? "pointer" : undefined }}>
-      <g className="lift">
-        <rect x={-w / 2} y={-PILL_H / 2 + 2} width={w} height={PILL_H} rx={PILL_H / 2} fill="rgba(22,33,26,0.16)" />
-        <rect className="plate" x={-w / 2} y={-PILL_H / 2} width={w} height={PILL_H} rx={PILL_H / 2} fill={fill} stroke={stroke} strokeWidth={state === "selected" ? 2 : 1} />
-        <text textAnchor="middle" y={4.2} fontSize={PILL_FONT} fontWeight={500} fill={color} fontFamily={SANS}>
-          {text}
-        </text>
-      </g>
-    </g>
-  );
-}
-
-const STATUS_DOT: Record<Status, string> = { active: "#7fbf7a", idle: "#a9b4a0", paused: "#c4b07c", attention: "#e2b55a", retired: "#7d857a" };
-const TITLE_FONT = 14;
-const TITLE_LINE = 17;
-const TITLE_MAX = 190;
-
-interface Plaque {
-  lines: string[];
-  sub: string;
-  w: number;
-  /** Height of the plate, not counting the pointer below it. */
-  h: number;
-}
-
-const plaques = new Map<string, Plaque>();
-/** Plaque geometry, cached because labels are re-placed on every hover. */
-function plaque(name: string, sub: string): Plaque {
-  const key = `${name}\n${sub}`;
-  const hit = plaques.get(key);
-  if (hit) return hit;
-  const p = measurePlaque(name, sub);
-  plaques.set(key, p);
-  return p;
-}
-
-function measurePlaque(name: string, sub: string): Plaque {
-  const lines = wrap(name, TITLE_FONT, SERIF, TITLE_MAX);
-  const titleW = Math.max(...lines.map((l) => measure(l, TITLE_FONT, SERIF)));
-  const subW = measure(sub, 10.5, SANS) + 14;
-  return { lines, sub, w: Math.max(titleW, subW) + 26, h: lines.length * TITLE_LINE + 26 };
-}
-
-/** Compact plaque above a repository tower: full project name, then a status dot and agent count. The pointer tip sits at (x, y). */
-function DistrictLabel({ x, y, p, status, state, onClick, onEnter, onLeave, scale }: {
-  x: number; y: number; p: Plaque; status: Status; state: "idle" | "hover" | "selected"; onClick: () => void; onEnter: () => void; onLeave: () => void; scale: number;
-}) {
-  const y0 = -7 - p.h;
-  const subW = measure(p.sub, 10.5, SANS);
-  const subY = y0 + 8 + p.lines.length * TITLE_LINE + 9;
-  return (
-    <g className={`map-label plaque ${state}`} transform={`translate(${x},${y}) scale(${scale})`} onClick={onClick} onMouseEnter={onEnter} onMouseLeave={onLeave} style={{ cursor: "pointer" }}>
-      <g className="lift">
-        <rect x={-p.w / 2 + 1} y={y0 + 3} width={p.w} height={p.h} rx={9} fill="rgba(22,33,26,0.22)" />
-        <path className="plate" d={`M-6 -8 L0 0 L6 -8 Z`} fill="#1d2b22" />
-        <rect className="plate" x={-p.w / 2} y={y0} width={p.w} height={p.h} rx={9} fill="#1d2b22" stroke={state === "idle" ? "rgba(201,163,90,0.3)" : "#c9a35a"} strokeWidth={state === "selected" ? 2 : 1} />
-        {p.lines.map((l, i) => (
-          <text key={i} textAnchor="middle" y={y0 + 21 + i * TITLE_LINE} fontSize={TITLE_FONT} fill="#f1f2ea" fontFamily={SERIF}>
-            {l}
-          </text>
-        ))}
-        <circle className={status === "attention" ? "dot-pulse" : undefined} cx={-subW / 2 - 4} cy={subY - 3.5} r={3.2} fill={STATUS_DOT[status]} />
-        <text textAnchor="middle" x={5} y={subY} fontSize={10.5} fill={state === "selected" ? "#e2c27a" : "#a9b3a5"} fontFamily={SANS} letterSpacing={0.2}>
-          {p.sub}
-        </text>
-      </g>
-    </g>
-  );
-}
-
-const STATUS_ICON: Record<Status, IconName> = { active: "play", idle: "circle", paused: "pause", attention: "alert", retired: "close" };
-const short = (s: string, n = 24) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-const repoShort = (name: string) => name.split("/")[1] ?? name;
-
-/** Where things sit in world space, for camera moves, hit lookups and keyboard navigation. */
-function anchors(districts: District[], parks: Park[]) {
-  const m = new Map<string, Pt & { district?: string }>();
-  for (const d of districts) {
-    const c = iso(d.hq.gx + d.hq.size / 2, d.hq.gy + d.hq.size / 2);
-    const hq = { x: c.x, y: c.y - d.hq.height / 2, district: d.project.id };
-    m.set(`project:${d.project.id}`, hq);
-    for (const name of projectRepositories(d.project)) m.set(`repo:${name}`, hq);
-    for (const k of d.kiosks) {
-      const point = iso(k.gx + k.size / 2, k.gy + k.size / 2);
-      m.set(`service:${d.project.id}:${k.service.id}`, { ...point, district: d.project.id });
-    }
-    // All workers are inside the project building.
-    for (const a of d.crew) m.set(`agent:${a.id}`, hq);
-    for (const l of d.lots) {
-      const p = iso(l.gx + l.size / 2, l.gy + l.size / 2);
-      m.set(`agent:${l.agent.id}`, { x: p.x, y: p.y - l.height / 2, district: d.project.id });
-    }
-  }
-  for (const p of parks) for (const s of p.strays) m.set(`repo:${s.name}`, iso(s.gx + s.size / 2, s.gy + s.size / 2));
-  return m;
-}
 
 export function MapView({active=true}:{active?:boolean}) {
   const { catalog, repos, uncataloged, select, selection: appSelection, setView } = useAtlas();
@@ -1531,317 +1161,6 @@ export function MapView({active=true}:{active?:boolean}) {
       </div>
 
       {!office.projectId && (pickedLink ? <ConnectionPanel c={pickedLink} onClose={() => setLinkSel(null)} /> : selection && <DetailPanel docked />)}
-    </div>
-  );
-}
-
-interface LinkPrefs {
-  on: boolean;
-  types: Record<ConnectionType, boolean>;
-  /** Selecting a building fades everything but it and its connections. */
-  focus: boolean;
-  paused: boolean;
-}
-const LINK_DEFAULTS: LinkPrefs = { on: false, types: { github: true, agent: true, n8n: true, dependency: true }, focus: true, paused: false };
-
-/** The toolbar's Connections popover: what to draw, focus mode and animation. */
-function ConnectionsMenu({ prefs, counts, types, picked, onChange, onClear, onClose }: {
-  prefs: LinkPrefs;
-  counts: Record<ConnectionType, number>;
-  /** The colors this view draws; the key shows only these, plus red for failures. */
-  types: readonly ConnectionType[];
-  picked: boolean;
-  onChange: (p: Partial<LinkPrefs>) => void;
-  onClear: () => void;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const away = (e: PointerEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("pointerdown", away);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("pointerdown", away);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [onClose]);
-  const missing = types.filter((t) => !counts[t]);
-  return (
-    <div className="map-menu" ref={ref} role="dialog" aria-label="Connections">
-      <label className="row strong">
-        <input type="checkbox" checked={prefs.on} onChange={(e) => onChange({ on: e.target.checked })} />
-        Show all connections in this view
-      </label>
-      <div className="group">
-        {types.map((t) => (
-          <label key={t} className="row">
-            <input type="checkbox" checked={prefs.types[t]} onChange={(e) => onChange({ types: { ...prefs.types, [t]: e.target.checked } })} />
-            <i className="swatch" style={{ background: LINK_COLORS[t].day }} />
-            {CONNECTION_LABEL[t]}
-            <span className="count">{counts[t] || "None yet"}</span>
-          </label>
-        ))}
-        <div className="row key">
-          <i className="swatch" style={{ background: LINK_COLORS.unhealthy.day }} />
-          Failing, any kind
-        </div>
-      </div>
-      <label className="row">
-        <input type="checkbox" checked={prefs.focus} onChange={(e) => onChange({ focus: e.target.checked })} />
-        Selected building only
-      </label>
-      <label className="row">
-        <input type="checkbox" checked={prefs.paused} onChange={(e) => onChange({ paused: e.target.checked })} />
-        Pause animation
-      </label>
-      <button className="text-btn" disabled={!picked} onClick={onClear}>
-        Clear connection selection
-      </button>
-      <p className="note">
-        Drawn only from catalog manifests and GitHub data. Moving dots mean recently verified activity; faint lines have no live data. Red needs a real failure.
-        {missing.length > 0 &&
-          ` Not declared yet: ${missing.map((t) => CONNECTION_LABEL[t]).join(", ")}. To add one, list agent ids under registry.responsibilities.dependencies, or add connections to a project, in catalog/*.yaml.`}
-      </p>
-    </div>
-  );
-}
-
-/** Islands stand this far above the meadow. */
-const ISLAND = 26;
-/** The meadow surface sits this far below the island tops, so islands keep a strip of soil above it. */
-const DROP = 20;
-const PATH_HW = 0.15;
-const RAMP = 0.7;
-const below = (p: Pt, h = DROP) => ({ x: p.x, y: p.y + h });
-
-/** One low landmass under every island in a neighborhood, with stone walkways between the islands. */
-function Meadows({ meadows, walks, visible, texture }: { meadows: Meadow[]; walks: Walk[]; visible: (ox: number, oy: number, w: number, h: number) => boolean; texture: boolean }) {
-  const shown = meadows.filter((m) => visible(m.ox, m.oy, m.w, m.h));
-  const top = (m: Meadow) => [iso(m.ox, m.oy), iso(m.ox + m.w, m.oy), iso(m.ox + m.w, m.oy + m.h), iso(m.ox, m.oy + m.h)].map((p) => below(p));
-  const SOIL = 30;
-  return (
-    <g pointerEvents="none">
-      {/* Sides first, then every top: a side only shows where no neighboring patch covers it, which is the shoreline. */}
-      {shown.map((m, i) => {
-        const t = top(m);
-        return (
-          <g key={`s${i}`}>
-            <polygon points={pts([t[3], t[2], below(t[2], SOIL), below(t[3], SOIL)])} fill="url(#soil-l)" />
-            <polygon points={pts([t[2], t[1], below(t[1], SOIL), below(t[2], SOIL)])} fill="url(#soil-r)" />
-          </g>
-        );
-      })}
-      {shown.map((m, i) => (
-        <polygon key={`t${i}`} points={pts(top(m))} fill="#9fbd79" stroke="#9fbd79" strokeWidth={1.5} strokeLinejoin="round" />
-      ))}
-      {texture && shown.map((m, i) => <polygon key={`x${i}`} points={pts(top(m))} fill="url(#grass-tex)" />)}
-      {walks.map((w, i) => {
-        const along = w.axis === "x";
-        const a = along ? { gx: w.a.gx + RAMP, gy: w.a.gy } : { gx: w.a.gx, gy: w.a.gy + RAMP };
-        if (!visible(Math.min(a.gx, w.b.gx) - 1, Math.min(a.gy, w.b.gy) - 1, 2 + Math.abs(w.b.gx - a.gx), 2 + Math.abs(w.b.gy - a.gy))) return null;
-        const q = along
-          ? [iso(a.gx, a.gy - PATH_HW), iso(w.b.gx, a.gy - PATH_HW), iso(w.b.gx, a.gy + PATH_HW), iso(a.gx, a.gy + PATH_HW)]
-          : [iso(a.gx - PATH_HW, a.gy), iso(a.gx + PATH_HW, a.gy), iso(a.gx + PATH_HW, w.b.gy), iso(a.gx - PATH_HW, w.b.gy)];
-        const mid = iso((a.gx + w.b.gx) / 2, (a.gy + w.b.gy) / 2);
-        return (
-          <g key={`w${i}`}>
-            <polygon points={pts(q.map((p) => below(p, DROP + 2)))} fill="rgba(60,80,45,0.22)" />
-            <polygon points={pts(q.map((p) => below(p)))} fill="#ece5cf" stroke="#c8bd9b" strokeWidth={1} strokeLinejoin="round" />
-            {/* A lamp post halfway along each walk. */}
-            {texture && (
-              <g>
-                <line x1={mid.x + 14} y1={mid.y + DROP - 2} x2={mid.x + 14} y2={mid.y + DROP - 20} stroke="#3c4c40" strokeWidth={1.4} />
-                <circle cx={mid.x + 14} cy={mid.y + DROP - 21} r={2.4} fill="#f3dc95" />
-              </g>
-            )}
-          </g>
-        );
-      })}
-    </g>
-  );
-}
-
-/** Stone steps from an island's edge down to the meadow, on the two faces the viewer can see. */
-function Ramps({ ramps, m }: { ramps?: Walk[]; m: number }) {
-  if (!ramps?.length) return null;
-  return (
-    <g pointerEvents="none">
-      {ramps.map((w, i) => {
-        const x = w.axis === "x";
-        // u runs across the stair, v down it; corners at the island top (v=0) and on the meadow (v=1).
-        const at = (u: number, v: number) => {
-          const p = x ? iso(w.a.gx + m + v * (RAMP - m), w.a.gy + u) : iso(w.a.gx + u, w.a.gy + m + v * (RAMP - m));
-          return below(p, v * DROP);
-        };
-        const hw = PATH_HW;
-        const steps = [0.25, 0.5, 0.75];
-        return (
-          <g key={i}>
-            <polygon points={pts([at(hw, 0), at(hw, 1), below(at(hw, 1), 6), below(at(hw, 0), ISLAND - 2)])} fill="#9b8a6d" />
-            <polygon points={pts([at(-hw, 0), at(hw, 0), at(hw, 1), at(-hw, 1)])} fill="#e4dcc4" stroke="#b3a684" strokeWidth={1} strokeLinejoin="round" />
-            {steps.map((v) => {
-              const p = at(-hw, v), q = at(hw, v);
-              return <line key={v} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="#b3a684" strokeWidth={1} />;
-            })}
-          </g>
-        );
-      })}
-    </g>
-  );
-}
-
-function Ground({ d, ramps, focused, hovered, selected, detail, onFocus, onEnter, onLeave }: {
-  d: District; ramps?: Walk[]; focused: boolean; hovered: boolean; selected: boolean; detail: boolean; onFocus: () => void; onEnter: () => void; onLeave: () => void;
-}) {
-  // A raised grass plateau on the meadow: soil on the two visible sides, a contact shadow and a glow when active.
-  const m = 0.45;
-  const top = [iso(d.ox - m, d.oy - m), iso(d.ox + d.size + m, d.oy - m), iso(d.ox + d.size + m, d.oy + d.size + m), iso(d.ox - m, d.oy + d.size + m)];
-  const c = iso(d.ox + d.size / 2, d.oy + d.size / 2);
-  const span = (d.size + 2 * m) * TW;
-  const lit = selected || hovered || focused;
-  return (
-    <g onClick={onFocus} onMouseEnter={onEnter} onMouseLeave={onLeave} className={`ground ${hovered ? "hover" : ""}`}>
-      <polygon points={pts(top.map((p) => ({ x: p.x + 16, y: p.y + DROP + 4 })))} fill="rgba(38,60,30,0.22)" />
-      {lit && <ellipse className={selected ? "district-aura on" : "district-aura"} cx={c.x} cy={c.y} rx={span * 1.15} ry={span * 0.6} fill="url(#aura)" />}
-      <polygon points={pts([top[3], top[2], up(top[2], -ISLAND), up(top[3], -ISLAND)])} fill="url(#soil-l)" />
-      <polygon points={pts([top[2], top[1], up(top[1], -ISLAND), up(top[2], -ISLAND)])} fill="url(#soil-r)" />
-      <polygon
-        points={pts(top)}
-        fill={lit ? "url(#grass-hot)" : "url(#grass)"}
-        stroke={selected || focused ? "#e2c27a" : hovered ? "rgba(246,226,160,0.8)" : "rgba(255,255,255,0.25)"}
-        strokeWidth={selected || focused ? 3 : hovered ? 2 : 1}
-        strokeLinejoin="round"
-      />
-      {detail && <polygon points={pts(top)} fill="url(#grass-tex)" pointerEvents="none" />}
-      {detail &&
-        treeSpots(`${d.project.id}:tuft`, d.ox, d.oy, d.size, Math.round(d.size * 3)).map((t, i) => {
-          const q = iso(t.gx, t.gy);
-          return <ellipse key={i} cx={q.x} cy={q.y} rx={t.r * 1.4} ry={t.r * 0.5} fill={i % 2 ? "rgba(255,255,230,0.14)" : "rgba(70,110,50,0.14)"} />;
-        })}
-      <Ramps ramps={ramps} m={m} />
-    </g>
-  );
-}
-
-function Connections({ d, exits }: { d: District; exits?: { gx: number; gy: number }[] }) {
-  // Pale stone paths from the repository HQ to each agent house, and out to the walkways at the island's edge.
-  const hc = { gx: d.hq.gx + d.hq.size / 2, gy: d.hq.gy + d.hq.size / 2 };
-  const lines = d.lots.map((l) => {
-    const lc = { gx: l.gx + l.size / 2, gy: l.gy + l.size / 2 };
-    return { id: l.agent.id, p: pts([iso(hc.gx, hc.gy), iso(lc.gx, hc.gy), iso(lc.gx, lc.gy)]) };
-  });
-  toolWorkflowRoads(d.hq, d.kiosks).forEach((path, i) => lines.push({ id: `tool-flow:${i}`, p: pts(path.map(p => iso(p.gx, p.gy))) }));
-  d.kiosks.forEach((k, i) => lines.push({ id: `tool-door:${i}`, p: pts([iso(k.gx+k.size/2,k.gy+k.size), iso(k.gx+k.size/2,k.gy+k.size+0.25)]) }));
-  // Clamp to the island top (which overhangs the lot by its margin) so paths meet the steps.
-  const m = 0.45;
-  const clamp = (v: number, lo: number) => Math.min(lo + d.size + m, Math.max(lo - m, v));
-  for (const [i, e] of (exits ?? []).entries()) {
-    const ex = { gx: clamp(e.gx, d.ox), gy: clamp(e.gy, d.oy) };
-    const onX = e.gx <= d.ox || e.gx >= d.ox + d.size;
-    const corner = onX ? iso(hc.gx, ex.gy) : iso(ex.gx, hc.gy);
-    lines.push({ id: `exit${i}`, p: pts([iso(hc.gx, hc.gy), corner, iso(ex.gx, ex.gy)]) });
-  }
-  return (
-    <g pointerEvents="none" fill="none" strokeLinecap="round" strokeLinejoin="round">
-      {lines.map((l) => <polyline key={`u${l.id}`} points={l.p} stroke="#b9b29a" strokeWidth={13} />)}
-      {lines.map((l) => <polyline key={l.id} points={l.p} stroke="#efe9d6" strokeWidth={10} />)}
-    </g>
-  );
-}
-
-function ParkTile({ p, ramps, textScale, trees }: { p: Park; ramps?: Walk[]; textScale: number; trees: boolean }) {
-  const { ox, oy, w, h } = p;
-  const hasStrays = p.strays.length > 0;
-  const ground = [iso(ox, oy), iso(ox + w, oy), iso(ox + w, oy + h), iso(ox, oy + h)];
-  const pond = [iso(ox + w * 0.35, oy + h * 0.3), iso(ox + w * 0.75, oy + h * 0.3), iso(ox + w * 0.75, oy + h * 0.7), iso(ox + w * 0.35, oy + h * 0.7)];
-  const front = iso(ox + w, oy + h);
-  return (
-    <g pointerEvents="none">
-      <polygon points={pts(ground.map((q) => ({ x: q.x + 16, y: q.y + DROP + 4 })))} fill="rgba(38,60,30,0.22)" />
-      <polygon points={pts([ground[3], ground[2], up(ground[2], -ISLAND), up(ground[3], -ISLAND)])} fill="url(#soil-l)" />
-      <polygon points={pts([ground[2], ground[1], up(ground[1], -ISLAND), up(ground[2], -ISLAND)])} fill="url(#soil-r)" />
-      <polygon points={pts(ground)} fill="url(#grass)" />
-      {trees && <polygon points={pts(ground)} fill="url(#grass-tex)" />}
-      {!hasStrays && <polygon points={pts(pond)} fill="#8fb3a8" stroke="#a9c7bc" strokeWidth={3} />}
-      <Ramps ramps={ramps} m={0} />
-      {trees && treeSpots(`park:${ox}:${oy}`, ox, oy, w, Math.min(40, Math.round((w + h) * 0.9)), h).map((t, i) => <Tree key={i} {...t} />)}
-      {hasStrays ? (
-        <text x={front.x} y={front.y + DROP + 40 + 26 * textScale} textAnchor="middle" fontFamily={SERIF} fontSize={26 * textScale} fill="#1d2b22">
-          {`Not in the catalog yet (${p.strays.length})`}
-        </text>
-      ) : (
-        <Label x={iso(ox + w / 2, oy + h / 2).x} y={iso(ox + w / 2, oy + h / 2).y} text="Room for the next project" tone="light" scale={textScale} />
-      )}
-    </g>
-  );
-}
-
-function NeighborhoodPlate({ n }: { n: Neighborhood }) {
-  const m = 2;
-  const c = [iso(n.ox - m, n.oy - m), iso(n.ox + n.w + m, n.oy - m), iso(n.ox + n.w + m, n.oy + n.h + m), iso(n.ox - m, n.oy + n.h + m)];
-  return <polygon points={pts(c)} fill="rgba(241,242,234,0.18)" stroke="rgba(29,43,34,0.22)" strokeWidth={2} strokeDasharray="14 10" pointerEvents="none" />;
-}
-
-function NeighborhoodLabel({ n, scale }: { n: Neighborhood; scale: number }) {
-  const p = iso(n.ox - 2, n.oy - 2);
-  return (
-    <text x={p.x} y={p.y - 24 * scale} textAnchor="middle" fontSize={15 * scale} letterSpacing={3 * scale} fill="#47524a" pointerEvents="none" fontFamily="-apple-system, system-ui, sans-serif">
-      {`${n.label.toUpperCase()} · ${n.count}`}
-    </text>
-  );
-}
-
-function ProjectBar({ d, title, onOpenList }: { d: Pick<District,"project"|"crew"|"lots">; title?: string; onOpenList: () => void }) {
-  const { repos, select, setFilters, clearFilters } = useAtlas();
-  const agents: Agent[] = [...d.crew, ...d.lots.map((l) => l.agent)];
-  const snap = repoData(repos[d.project.repository]);
-  const health = overallHealth(repoHealth(snap, agents.length));
-  return (
-    <div className="map-bar">
-      <div className="row">
-        <span className="brand-mark" style={{ width: 44, height: 44, borderRadius: 12 }}>
-          <Icon name="repos" size={20} />
-        </span>
-        <div>
-          <div className="eyebrow">
-            {d.project.repository} · {residentsLabel(d.crew.filter(isAiAgent).length, d.crew.filter(a => !isAiAgent(a)).length + d.lots.length)}
-          </div>
-          <h3>{title ?? projectDisplayName(d.project)}</h3>
-        </div>
-        <span className="grow" />
-        <StatusPill status={d.project.status} />
-        <span className="health" style={{ color: "var(--on-dark-2)" }}>
-          <i className={`h-${health}`} /> Repo {health === "good" ? "healthy" : health === "unknown" ? "not synced" : health === "warn" ? "needs a look" : "failing"}
-        </span>
-        <button className="ghost-btn" onClick={() => select({ kind: "project", id: d.project.id })}>
-          <Icon name="repos" size={15} /> Inspect
-        </button>
-        <button
-          className="ghost-btn"
-          onClick={() => {
-            clearFilters();
-            setFilters({ project: d.project.id });
-            onOpenList();
-          }}
-        >
-          <Icon name="agents" size={15} /> List agents
-        </button>
-      </div>
-      <div className="steps" aria-label={`Agents in ${d.project.name}`}>
-        {agents.map((a, i) => (
-          <div key={a.id} style={{ display: "flex", alignItems: "center" }}>
-            {i > 0 && <span className="step-line" />}
-            <button className={`step s-${a.status}`} onClick={() => select({ kind: "agent", id: a.id })} title={`${a.name}: ${statusLabel(a.status)}`}>
-              <span className="ring">
-                <Icon name={STATUS_ICON[a.status]} size={12} />
-              </span>
-              {short(a.name, 22)}
-            </button>
-          </div>
-        ))}
-        {agents.length === 0 && <span className="muted">No agents registered for this project</span>}
-      </div>
     </div>
   );
 }

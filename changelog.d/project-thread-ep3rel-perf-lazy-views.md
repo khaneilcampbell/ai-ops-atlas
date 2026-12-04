@@ -1,0 +1,1 @@
+- 2026-12-04 · Atlas opens faster: only the map loads at start, and every other page loads the first time you open it (#615)
