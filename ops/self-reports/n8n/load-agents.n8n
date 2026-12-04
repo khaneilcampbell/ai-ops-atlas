@@ -39,7 +39,7 @@ const scalar = (block, k, indent) => {
 const listOf = (block, k) => {
   const m = block.match(new RegExp('^( +)' + k + ':[ \\t]*(.*)$', 'm')); if (!m) return [];
   const v = m[2].replace(/\s+#.*$/, '').trim();
-  if (v.startsWith('[')) return [...v.replace(/^\[|\]$/g, '').matchAll(/"([^"]*)"|'([^']*)'|([^,]+)/g)].map((x) => (x[1] ?? x[2] ?? x[3]).trim()).filter(Boolean).slice(0, 12);
+  if (v.startsWith('[')) return [...v.replace(/^\[|\]$/g, '').matchAll(/\s*(?:"([^"]*)"|'((?:[^']|'')*)'|([^,]+))/g)].map((x) => (x[1] ?? (x[2] != null ? x[2].replace(/''/g, "'") : x[3])).trim()).filter(Boolean).slice(0, 12);
   if (v) return [clean(v)];
   const out = [];
   for (const l of block.slice(m.index + m[0].length + 1).split('\n')) { const d = l.match(/^( +)- (.+)$/); if (!d || d[1].length <= m[1].length) break; out.push(clean(d[2])); }

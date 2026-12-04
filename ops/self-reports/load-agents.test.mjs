@@ -78,6 +78,8 @@ describe("Load Agents (n8n Code node)", () => {
     expect(nina.tasks.length).toBeGreaterThan(0);
     expect(Buffer.from(nina.portrait, "base64").subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
     expect(out.teams.map((t) => t.name)).toHaveLength(7);
+    // A single-quoted list item keeps its commas and its doubled quote reads as one.
+    expect(out.agents.find((a) => a.id === "benjaire-product-lab").outputs).toContain("Product Opportunity Brief from the Command Center's Product Discovery mission (draft, waits for Khaneil's approval)");
     expect(out.teams.find((t) => t.agents.includes("site-builder")).name).toBe("Personal & Career");
     // Skills (essentialRoles.ts EssentialRole.skills) come with their team, so the lead's report counts them as its own work.
     const { SKILL_OF } = await import("../../src/catalog/essentialRoles.ts");
