@@ -55,7 +55,7 @@ import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports } from "./agentReports";
-import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { MAX_RUNS_PER_CALL, provenanceReady, recordAgentRuns } from "./runRecorder";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 
 export interface DataEnv extends DbEnv {
@@ -602,8 +602,8 @@ async function mirrorRuns({ db, actor, body }: Ctx): Promise<Answer> {
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((k) => k !== "runs")) return no(400, 'The body must be { "runs": [...] }.');
   if (!Array.isArray(runs) || !runs.length) return no(400, "runs must be a list of at least one run.");
   if (runs.length > MAX_RUNS_PER_CALL) return no(413, `Send at most ${MAX_RUNS_PER_CALL} runs per call.`);
-  const r = await recordAgentRuns(db, runs, { memoryReady: await memoryReady(db) });
-  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, refused: r.refused });
+  const r = await recordAgentRuns(db, runs, { memoryReady: await memoryReady(db), provenanceReady: await provenanceReady(db) });
+  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, refused: r.refused, provenanceDropped: r.provenanceDropped });
 }
 
 async function writeNote({ db, actor, body }: Ctx): Promise<Answer> {
