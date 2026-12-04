@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -127,8 +127,8 @@ const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 const WORK_FILES = [["json", "application/json", "data for Atlas"], ["pdf", "application/pdf", "PDF"], ["xlsx", XLSX, "Excel workbook"]] as const;
 
 /** One agent's three work-report files, as the self-reports workflow's Library Entry sends them. */
-function workReportBodies(agentId: string, agent: string, producedAt: string, run: string, read: (ext: string) => Buffer): IngestBody[] {
-  return WORK_FILES.map(([ext, mime, label]) => ({
+function workReportBodies(agentId: string, agent: string, producedAt: string, run: string, read: (ext: string) => Buffer, has: (ext: string) => boolean = () => true): IngestBody[] {
+  return WORK_FILES.filter(([ext]) => has(ext)).map(([ext, mime, label]) => ({
     source: { agent: agentId, execution: `${run}-agent-${agentId}-${ext}`, workflow: "agent-self-reports", task: "work-report", project: "ai-ops-atlas", building: "service:financial:financial-planning", producedAt, via: "n8n" },
     artifacts: [{ id: `${agentId}-work-report.${ext}`, outputKey: `${agentId}:work-report-${ext}`, title: `${agent} work report (${label})`, mime, summary: "Development example of an agent work report.", base64: read(ext).toString("base64") }],
   }));
@@ -136,7 +136,7 @@ function workReportBodies(agentId: string, agent: string, producedAt: string, ru
 
 /**
  * Work reports for the preview. LIBRARY_PREVIEW_WORK_REPORTS=<folder> loads every
- * `<agent>-work-report.{json,pdf,xlsx}` the engine wrote there (for example from the real catalog);
+ * `<agent>-work-report.{json,pdf,xlsx}` the engine wrote there (the PDF and workbook are optional);
  * otherwise the engine's made-up agents are filed under Nina Petrova's id (site-builder), two days running,
  * so the tab and its date list have something to show.
  */
@@ -145,7 +145,7 @@ export function workReportSamples(now: number, dir = process.env.LIBRARY_PREVIEW
     return readdirSync(dir).filter((f) => f.endsWith("-work-report.json")).flatMap((f) => {
       const id = f.replace(/-work-report\.json$/, "");
       const data = JSON.parse(readFileSync(join(dir, f), "utf8")) as { agent: string; generatedAt: string };
-      return workReportBodies(id, data.agent, data.generatedAt, "dev-work-report", (ext) => readFileSync(join(dir, `${id}-work-report.${ext}`))).map((body) => ({ body }));
+      return workReportBodies(id, data.agent, data.generatedAt, "dev-work-report", (ext) => readFileSync(join(dir, `${id}-work-report.${ext}`)), (ext) => existsSync(join(dir, `${id}-work-report.${ext}`))).map((body) => ({ body }));
     });
   }
   const require = createRequire(import.meta.url);
