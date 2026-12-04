@@ -51,6 +51,8 @@ stored deliverable and panel state get recorded here (the missions thread owns t
 
 ## Seven departments, as named in the spec
 
+**Done on #613 (Khaneil chose "Yes, seven departments", 2026-12-04):** display names below, two new ids `personal_career` and `financial_intelligence` with work `career.research` and `finance.unit_economics`, and migration `0006_departments.sql` (widens one CHECK). Apply 0006 before #613 merges. Ids and buildings are unchanged; AI Engineering keeps its building and shows as "Engineering & Release: AI Engineering". Priya stays a lead in the Engineering & Release building for now (leads must work in their department's building; moving her would move her desk).
+
 The map stays as it is: departments are existing buildings and agents get desks, nothing resizes or moves.
 
 | Spec department | Today (`src/missions/departments.ts`) | Leads | Gap |
@@ -102,7 +104,7 @@ the pilot needs no designs; Priya's health watch needs a mission adapter.
 | 2.1 (#613, draft) | Adapter list, limits, usage, classification, Director planner (off) | — | Unverified work never sent; tests green | Merge; later publish planner + set variable |
 | 2.2 | Scheduled reconciliation: tick hook + n8n draft (done on #613). Then compare tasks with n8n executions and record the ATLAS-002 trace | ATLAS-002 run for the second half | Expired lease or lost callback is found within 15 min and marked Retrying/Failed | Publish `KVKqPrbPxAfB0V3u` |
 | 2.3 (done on #613) | Lifecycle names from 1B read from the existing states; the server's transition tables already refuse illegal moves | 2.1 | Every state has a spec label; illegal transition refused in a test; no migration | Merge |
-| 3 | Seven departments as named; Personal & Career and Financial Intelligence contracts; grants for Marcus (read-only) and Nadia | 2.3 | Planner routes to all 7; map unchanged (tests) | Grants PR merge |
+| 3 (done on #613) | Seven departments as named; Personal & Career and Financial Intelligence contracts. Grants for Grace, Marcus (read-only) and Nadia come with their n8n steps | 2.3 | Planner routes to all 7; map unchanged (tests) | **Apply migration 0006**, then merge |
 | 4 | Readiness registry: one computed status per agent from catalog + n8n runs + grants, on the Agents tab and to the planner | 3 | Planner refuses Unconfigured/Paused agents | Merge |
 | 5 | Memory scopes (executive, department, agent, mission) with confidence and review status on `memory_items` | 4 | Agent only retrieves its scopes (tests) | **Migration 0006 approval** |
 | 6 | Reliability and recovery loop (Detection→Closure) with Priya, Connor, Engineering & Release; evaluation scores per mission | 2.2, 4 | A forced failure opens, recovers and closes an incident in a test | Publish any n8n step |

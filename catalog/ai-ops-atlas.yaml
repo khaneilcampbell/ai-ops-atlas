@@ -1430,6 +1430,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Trade Desk became Financial Intelligence Analyst, in the Financial Intelligence team. Its id, desk and building are unchanged"
       - at: 2026-12-01
         event: "New read-only job at Khaneil's request: Investment Profile Study. Status paused to idle; trading stays off"
+      - at: 2026-12-04
+        event: 'Leads the new Financial Intelligence mission department, read-only (Khaneil''s seven departments). Missions can plan unit economics for Marcus; live runs wait for grants and a verified n8n step; trading stays off. Desk and building unchanged'
     registry:
       identity:
         display_name: Marcus Reid

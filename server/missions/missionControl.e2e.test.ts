@@ -38,7 +38,7 @@ beforeAll(async () => {
 afterAll(async () => pg.close());
 beforeEach(async () => {
   await db.query("DROP SCHEMA IF EXISTS atlas CASCADE");
-  for (const f of ["0001_atlas_core.sql", "0002_executive.sql", "0003_agent_memory.sql", "0004_engineering.sql", "0005_missions.sql"]) await pg.exec(MIG(f));
+  for (const f of ["0001_atlas_core.sql", "0002_executive.sql", "0003_agent_memory.sql", "0004_engineering.sql", "0005_missions.sql", "0006_departments.sql"]) await pg.exec(MIG(f));
 });
 
 type Sent = { task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; mission_id: string; correlation_id: string };

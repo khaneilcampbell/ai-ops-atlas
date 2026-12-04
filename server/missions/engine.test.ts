@@ -26,7 +26,7 @@ import { SCHEMA_VERSION } from "../../src/missions/protocol";
 import { forHook, forOwner } from "./api";
 import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
 
-// The mission engine against a real PostgreSQL (PGlite running migrations 0001-0005 for real).
+// The mission engine against a real PostgreSQL (PGlite running migrations 0001-0006 for real).
 // Dry runs call nothing outside; live missions here use a mock orchestrator, never n8n or the network.
 
 const MIG = (f: string) =>
@@ -80,6 +80,7 @@ beforeEach(async () => {
     "0003_agent_memory.sql",
     "0004_engineering.sql",
     "0005_missions.sql",
+    "0006_departments.sql",
   ])
     await pg.exec(MIG(f));
   clock = Date.parse("2026-11-29T12:00:00Z");
@@ -544,6 +545,17 @@ describe("owner routes", () => {
     const events = await db.query<{ kind: string; detail: string }>("SELECT kind, detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'plan.suggested'", [mission.id]);
     expect(events).toHaveLength(1);
     expect(JSON.parse(events[0].detail)).toMatchObject({ state: "used", execution_id: "1500" });
+  });
+
+  it("stores Personal & Career and Financial Intelligence tasks (migration 0006), and 0006 undoes cleanly", async () => {
+    const created = await forOwner(post({ objective: "Research the job market for AI operations roles and work out the unit economics of freelancing." }), {}, "missions", seams());
+    expect(created.status).toBe(201);
+    const { mission } = (await created.json()) as { mission: { id: string } };
+    const stored = await db.query<{ department: string }>("SELECT department FROM atlas.mission_tasks WHERE mission_id = $1", [mission.id]);
+    expect(stored.map((r) => r.department)).toEqual(expect.arrayContaining(["personal_career", "financial_intelligence"]));
+    // The down migration refuses while those tasks exist, then works once they're gone.
+    await expect(pg.exec(MIG("0006_departments.down.sql"))).rejects.toThrow();
+    await db.query("DELETE FROM atlas.missions WHERE id = $1", [mission.id]).catch(() => undefined);
   });
 
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {

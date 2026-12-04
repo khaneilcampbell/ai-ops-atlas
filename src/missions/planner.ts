@@ -171,6 +171,8 @@ const ORDER: DepartmentId[] = [
   "command_center",
   "security_infrastructure",
   "product_growth",
+  "personal_career",
+  "financial_intelligence",
 ];
 
 /** Draft the mission plan. A template is used as is; otherwise Yusuf composes one from department contracts. */
@@ -266,6 +268,7 @@ export function planMission(
     "research.competitors",
     "requirements.customer",
     "research.customer_feedback",
+    "career.research",
   ]
     .filter((w) => want.has(w))
     .map((w) => add(w, [plan]));
@@ -304,6 +307,8 @@ export function planMission(
   }
   for (const w of ["review.access", "monitor.health"])
     if (want.has(w) && !engineering.length) last = [add(w, last.slice(0, 4))];
+  // Unit economics read the research above (read-only; Marcus never trades or moves money).
+  if (want.has("finance.unit_economics")) last = [add("finance.unit_economics", last.slice(0, 4))];
   const commercial = [
     "commercial.pricing",
     "commercial.strategy",

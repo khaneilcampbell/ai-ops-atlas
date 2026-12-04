@@ -95,6 +95,9 @@ export const DEPARTMENT_IDS = [
   "ai_engineering",
   "product_growth",
   "security_infrastructure",
+  // Khaneil's seven departments (2026-12-04): need migration 0006 on the database.
+  "personal_career",
+  "financial_intelligence",
 ] as const;
 export type DepartmentId = (typeof DEPARTMENT_IDS)[number];
 
