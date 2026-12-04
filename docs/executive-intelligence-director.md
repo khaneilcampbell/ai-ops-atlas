@@ -21,8 +21,16 @@ in the PR) lists what exists and what is missing.
   success criteria and deliverables (`suggestedWork`). The deterministic planner still decides order,
   gates, agents and costs, and Khaneil approves the plan. One light-model call per objective is
   capped at $0.05 and falls back to the rules on any bad answer. It stays **off** until the site sets
-  `ATLAS_DIRECTOR_MODEL_PLANNING=true`. The n8n transport for the call is a later step and needs
-  Khaneil's OK to publish.
+  `ATLAS_DIRECTOR_MODEL_PLANNING=true`.
+- **Transport.** `server/missions/directorPlanner.ts` posts the objective to the n8n webhook
+  `atlas-director-plan` (bridge token, 30 s timeout) only when the switch is on and Khaneil gave no
+  template. The n8n workflow "Atlas · Director Planner" (`aBSaGBj7FOq8oV5T`) is saved as an
+  **unpublished draft** and has never run: it pins the light model and 600 output tokens, calls the
+  Anthropic credential once, and returns the text and usage. Any failure (404 while unpublished,
+  timeout, bad answer) falls back to the rules. The mission log records `plan.suggested` or
+  `plan.suggestion_skipped`. Work a browser sends as `suggestedWork` is ignored.
+- **To switch it on (Khaneil's OK):** publish `aBSaGBj7FOq8oV5T`, then set
+  `ATLAS_DIRECTOR_MODEL_PLANNING=true` on the Pages site. To switch off, remove the variable.
 
 - **Usage and classification without a migration.** When a workflow report carries `model_calls`,
   `input_tokens` or `output_tokens`, the engine writes a `task.usage` event. The event also holds the
@@ -51,5 +59,5 @@ level is a ceiling kept on the device. Moving it to the server is a later step.
 
 ## Rollback
 
-Revert the PR. No migration, no n8n change and no new secret are involved. A task the new check
+Revert the PR and leave (or archive) the unpublished n8n draft. No migration and no new secret are involved. A task the new check
 blocked stays blocked with its reason; after the revert, Retry sends it as before.
