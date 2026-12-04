@@ -4,6 +4,7 @@ import { canDecide, decide, reviewMemory, useDataOverview, type OverviewState } 
 import { APPROVAL_KIND_LABEL, AREA_LABEL, type ApprovalRow, type DataOverview, type FactTable, type LinkRow, type RunRow } from "../../data/records";
 import { relative } from "../../lib/time";
 import { formatDateTime } from "../../lib/timezone";
+import { DataHealthSection } from "./DataHealth";
 import { DbSource, MemorySection } from "./MemoryPanels";
 
 // The Atlas database in the Task Center: is it connected, what agents did lately, what waits for
@@ -161,6 +162,7 @@ function Ready({ value, refresh, onDecide, onReview }: { value: DataOverview; re
         </div>
       </div>
       {value.memory && <MemorySection memory={value.memory} refresh={refresh} onReview={onReview} />}
+      <DataHealthSection />
     </>
   );
 }
