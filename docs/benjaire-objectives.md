@@ -109,7 +109,15 @@ the name; it is the kit running for Benjaire, not a second product (recommended 
    Approve: Build gate, which only a person can pass. Once BJR-003 or BJR-004 is active, its KPI is
    measured from product records: real opportunities from a Product Lab brief that Khaneil moved to
    Evaluate, and concepts Khaneil approved for Build, counted from the activation day.
-6. **Phase 5**: revenue and finance against objectives (refunds, stale sync, missing costs).
+6. **Phase 5**: revenue and finance against objectives (`src/business/objectiveFinance.ts`). BJR-001 and
+   BJR-006 panels show the ten BJR-006 measures (gross sales, net sales, refunds, fees, cost of goods,
+   gross profit, contribution margin, operating expenses, AI infrastructure costs, product-level
+   profitability). They're counted from the activation day, or over all history while the objective is
+   a proposal, and use only verified USD Stripe sales and invoiced (actual) expenses. Cost of goods
+   means invoiced costs recorded against a product. Every measure without that backing is Unknown
+   with its reason. The panel also counts unverified sales and estimated expenses that were left out,
+   and warns when the newest Stripe import is more than 7 days old (syncing is the Sync from Stripe
+   button on Revenue & costs). BJR-006's KPI is the number of measures with a verified source.
 7. **Phase 6-7**: commerce readiness checks; weekly executive business review.
 
 Blockers outside code: the n8n bridge key (ATLAS-002 403) must be fixed before any live dispatch or

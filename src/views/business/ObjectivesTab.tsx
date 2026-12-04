@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { objectiveCard, objectivesOverview, PRIORITY_LABEL, STATUS_LABEL, type Figure, type ObjectiveCard } from "../../business/objectivePortfolio";
 import { MAX_ACTIVATION_BUDGET_USD, parseActivation, withGoalRows } from "../../business/objectiveActivation";
 import { activate, canActivate, useObjectiveGoals, type ObjectiveGoalsState } from "../../business/objectiveClient";
 import { canPlanFor, missionsFor, suggestedBrief, withMissions } from "../../business/objectiveMissions";
+import { FINANCE_MEASURES, financeView, freshnessLine } from "../../business/objectiveFinance";
 import { canRunMissions, createMission, useMissions, type MissionsState } from "../../missions/client";
 import type { MissionView } from "../../missions/types";
 import { approvalCategories, BENJAIRE_OBJECTIVES } from "../../business/objectives";
@@ -57,6 +58,7 @@ export function ObjectivesTab({ data, agentName }: { data: BusinessData; agentNa
 
       {selected && (
         <ObjectiveDetail c={selected} goals={goals} onActivated={refresh} onClose={() => setOpen(null)}>
+          <ObjectiveFinance c={selected} data={data} />
           <ObjectiveMissions c={selected} missionsState={missionsState} missions={missions} onPlanned={refreshMissions} />
         </ObjectiveDetail>
       )}
@@ -290,5 +292,48 @@ function PlanMission({ c, missionsState, onPlanned }: { c: ObjectiveCard; missio
         <button className="btn primary" disabled={busy || brief.trim().length < 12} onClick={() => void submit()}>{busy ? "Planning…" : "Plan mission"}</button>
       </div>
     </div>
+  );
+}
+
+/** Objectives measured by money (BJR-001 First Revenue, BJR-006 Financial Intelligence). */
+const FINANCE_METRICS = new Set(["verified_gross_revenue", "finance_measures_sourced"]);
+
+/**
+ * Revenue and finance for an objective measured by money: the ten BJR-006 measures from verified
+ * sales and invoiced costs since the objective started (or all records while it's a proposal),
+ * what was left out and why, and how fresh the Stripe import is.
+ */
+function ObjectiveFinance({ c, data }: { c: ObjectiveCard; data: BusinessData }) {
+  const o = c.objective;
+  if (!FINANCE_METRICS.has(o.kpi.metric)) return null;
+  const since = o.status === "active" ? o.activatedOn ?? null : null;
+  const f = financeView(data, since, Date.now());
+  return (
+    <section className="biz-obj-finance">
+      <div className="section-title">Revenue and finance</div>
+      <p className="muted small">
+        {since ? `Since you activated it (${since}). ` : "All recorded history, since the objective isn't active. "}Verified Stripe sales and invoiced costs only, in USD.
+      </p>
+      <dl className="biz-dl">
+        {FINANCE_MEASURES.map((k) => {
+          const m = f.measures[k];
+          return (
+            <Fragment key={k}>
+              <dt>{k}</dt>
+              <dd>{m.kind === "known" ? <span title={m.source}>{m.text}</span> : <span className="na" title={m.reason}>Unknown</span>}</dd>
+            </Fragment>
+          );
+        })}
+      </dl>
+      <p className="small">{f.sourced} of {FINANCE_MEASURES.length} measures have a verified source.</p>
+      {(f.unverifiedSales > 0 || f.estimatedExpenses > 0) && (
+        <p className="muted small">
+          Left out: {[f.unverifiedSales > 0 && `${f.unverifiedSales} sale${f.unverifiedSales === 1 ? "" : "s"} not yet verified with Stripe`, f.estimatedExpenses > 0 && `${f.estimatedExpenses} estimated expense${f.estimatedExpenses === 1 ? "" : "s"}`].filter(Boolean).join(" and ")}.
+        </p>
+      )}
+      <p className={`small${f.freshness.state === "stale" ? " biz-obj-risk" : " muted"}`}>
+        {f.freshness.state === "stale" && <Icon name="alert" size={12} />} {freshnessLine(f.freshness)}
+      </p>
+    </section>
   );
 }
