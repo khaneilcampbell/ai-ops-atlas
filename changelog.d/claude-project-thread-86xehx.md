@@ -1,1 +1,1 @@
-- 2026-12-04 · Agent work reports now show each agent's picture, team and place in the Atlas organization, a diagram of how its work flows, charts of its runs and sharper suggestions, and Atlas records can connect with their own key (#PR)
+- 2026-12-04 · Agent work reports now show each agent's picture, team and place in the Atlas organization, a diagram of how its work flows, charts of its runs and sharper suggestions, and Atlas records can connect with their own key (#619)
