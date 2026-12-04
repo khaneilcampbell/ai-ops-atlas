@@ -16,7 +16,7 @@ export type Transport = "walk" | "train" | "car";
 export const TRANSPORT_LABEL: Record<Transport, string> = { walk: "Walking", train: "Public transport", car: "City car" };
 
 /** Which trait an outing it likes most suggests. */
-const TRAIT_OF: Partial<Record<LeisureKind, Trait>> = { cafe: "foodie", arena: "active", park: "calm", district: "curious", flight: "adventurous", train: "curious", yacht: "calm", wheel: "adventurous" };
+const TRAIT_OF: Partial<Record<LeisureKind, Trait>> = { marketplace: "creative", waterfront: "calm", cafe: "foodie", arena: "active", park: "calm", district: "curious", flight: "adventurous", train: "curious", yacht: "calm", wheel: "adventurous" };
 
 export interface DailyRhythm {
   /** Local hours, 0-24. Night at home comes from the routine (ROUTINE.night). */
@@ -42,7 +42,7 @@ export interface LifestyleProfile {
   pace: { energy: number; recreation: number; social: number };
 }
 
-const OUTINGS: LeisureKind[] = ["park", "district", "train", "flight", "yacht", "wheel", "arena", "cafe"];
+const OUTINGS: LeisureKind[] = ["park", "district", "train", "flight", "yacht", "wheel", "arena", "cafe", "marketplace", "waterfront"];
 
 export function lifestyleProfile(personaId: string): LifestyleProfile {
   const r = (k: string) => rand(`${personaId}:lifestyle:${k}`);

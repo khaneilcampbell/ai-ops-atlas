@@ -33,12 +33,14 @@ const SERVES: Record<LeisureKind, Needs> = {
   wheel: { energy: 0.4, recreation: 0.8, social: 0.3 },
   arena: { energy: 0, recreation: 1, social: 0.5 },
   cafe: { energy: 0.9, recreation: 0.4, social: 0.9 },
+  marketplace: { energy: 0, recreation: 0.8, social: 0.3 },
+  waterfront: { energy: 0.5, recreation: 0.8, social: 0.1 },
   home: { energy: 1, recreation: 0.2, social: 0 },
 };
 
 /** Quiet agents lean to calm places, sociable ones to busy ones. */
-const QUIET: ReadonlySet<LeisureKind> = new Set(["park", "yacht", "district", "home"]);
-const BUSY: ReadonlySet<LeisureKind> = new Set(["cafe", "arena", "wheel"]);
+const QUIET: ReadonlySet<LeisureKind> = new Set(["park", "yacht", "district", "waterfront", "home"]);
+const BUSY: ReadonlySet<LeisureKind> = new Set(["cafe", "arena", "wheel", "marketplace"]);
 
 const MIN = 60_000;
 

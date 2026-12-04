@@ -48,6 +48,7 @@ buildings:
     display_name: Investment Operations Center
     organization: Benjaire
     former_names: [Robin Exchange, Integration Exchange]
+  # Dec 4: agents browse its forecourt in their free time (Living City; simulated shopping, nothing is ever bought).
   "service:atlas-marketplace":
     display_name: Product Marketplace
     organization: Benjaire

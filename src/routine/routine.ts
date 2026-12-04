@@ -24,8 +24,8 @@ export const ACTIVITY_LABEL: Record<CityActivity, string> = { walking: "Walking"
 export type WorkPhase = "heading" | "entering" | "to_desk" | "working" | "completed" | "leaving";
 export const PHASE_LABEL: Record<WorkPhase, string> = { heading: "Heading to office", entering: "Entering building", to_desk: "Going to desk", working: "Working", completed: "Task completed", leaving: "Leaving office" };
 
-export type LeisureKind = "office" | "park" | "district" | "train" | "flight" | "yacht" | "wheel" | "arena" | "cafe" | "home";
-export const LEISURE_LABEL: Record<LeisureKind, string> = { office: "Outside its own building", park: "Relaxing in the park", district: "Visiting another district", train: "Riding the train", flight: "Flying on the Atlas Gold Jet", yacht: "On a yacht ride", wheel: "Riding the Ferris wheel", arena: "At the arena", cafe: "At the Community Pavilion & Café", home: "At home" };
+export type LeisureKind = "office" | "park" | "district" | "train" | "flight" | "yacht" | "wheel" | "arena" | "cafe" | "marketplace" | "waterfront" | "home";
+export const LEISURE_LABEL: Record<LeisureKind, string> = { office: "Outside its own building", park: "Relaxing in the park", district: "Visiting another district", train: "Riding the train", flight: "Flying on the Atlas Gold Jet", yacht: "On a yacht ride", wheel: "Riding the Ferris wheel", arena: "At the arena", cafe: "At the Community Pavilion & Café", marketplace: "Browsing the Product Marketplace (simulated)", waterfront: "Walking along the waterfront", home: "At home" };
 
 /** A place the agent can be: a door, a park bench, a platform. The map turns these into coordinates. */
 export type SpotId = string;
@@ -158,7 +158,7 @@ export const rand = (seed: string) => hashOf(seed) / 4294967296;
 
 /** Each agent's liking for each kind of outing, 0.2 to 1.2, fixed per agent. */
 export function preferences(personaId: string): Record<LeisureKind, number> {
-  const kinds: LeisureKind[] = ["park", "district", "train", "flight", "yacht", "wheel", "arena", "cafe", "home"];
+  const kinds: LeisureKind[] = ["park", "district", "train", "flight", "yacht", "wheel", "arena", "cafe", "marketplace", "waterfront", "home"];
   // "office" (outside its own building) is weighted in `free()` against the whole pool instead.
   return { office: 0, ...Object.fromEntries(kinds.map((k) => [k, 0.2 + rand(`${personaId}:likes:${k}`)])) } as Record<LeisureKind, number>;
 }
@@ -436,7 +436,7 @@ export function planRoutine(input: RoutineInput): Routine {
     }
     const lo = pick.stay[0], hi = pick.stay[1];
     const stay = Math.min((lo + rand(`${seed}:stay`) * (hi - lo)) * S, Math.max(room, 30 * S));
-    const activity: CityActivity = pick.kind === "home" ? "at_home" : pick.kind === "park" || pick.kind === "office" || pick.kind === "cafe" ? "relaxing" : "visiting";
+    const activity: CityActivity = pick.kind === "home" ? "at_home" : pick.kind === "park" || pick.kind === "office" || pick.kind === "cafe" || pick.kind === "waterfront" ? "relaxing" : "visiting";
     push({ kind: "stay", t0: cur.t, t1: cur.t + stay, at: pick.spot, activity, phase: null, note: pick.label, option: pick });
     cur.t += stay;
     cur.at = { spot: pick.exit };

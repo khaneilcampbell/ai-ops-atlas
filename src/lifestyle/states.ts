@@ -53,6 +53,8 @@ const STAY_STATE: Record<LeisureKind, LifestyleState> = {
   wheel: "relaxing",
   arena: "exercising",
   cafe: "dining",
+  marketplace: "shopping",
+  waterfront: "relaxing",
   home: "resting",
 };
 

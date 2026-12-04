@@ -24,6 +24,8 @@ export const FREE_TIME_CHOICES: { kind: FreeTimeChoice; label: string; going: st
   { kind: "cafe", label: "Café", going: "the Community Pavilion & Café" },
   { kind: "park", label: "Park bench", going: "a park bench" },
   { kind: "arena", label: "Arena", going: "the arena" },
+  { kind: "marketplace", label: "Marketplace", going: "the Product Marketplace (browsing only)" },
+  { kind: "waterfront", label: "Waterfront walk", going: "the waterfront" },
   { kind: "district", label: "Visit a district", going: "another district" },
 ];
 

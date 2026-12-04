@@ -175,7 +175,8 @@ function activityOf(seg: Segment): string {
   return seg.activity === "at_home" ? "At home" : seg.activity === "commuting" ? "Commuting" : seg.activity === "walking" ? "Walking" : seg.activity === "visiting" ? "Visiting" : "Relaxing";
 }
 
-function leisureText(kind: string): string {
+/** The roster line for an outing (café, marketplace and waterfront named; anything unknown is "outside its building"). */
+export function leisureText(kind: string): string {
   switch (kind) {
     case "park":
       return "Relaxing at the park";
@@ -191,6 +192,12 @@ function leisureText(kind: string): string {
       return "Riding the Ferris wheel";
     case "arena":
       return "At the arena";
+    case "cafe":
+      return "At the café";
+    case "marketplace":
+      return "Browsing the marketplace (simulated)";
+    case "waterfront":
+      return "Walking along the waterfront";
     case "home":
       return "At home";
     default:

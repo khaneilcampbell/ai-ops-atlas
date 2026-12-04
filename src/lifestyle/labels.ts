@@ -10,6 +10,8 @@ const names = (list: readonly string[]) => (list.length <= 1 ? list.join("") : l
 
 const STAY_LINE: Record<string, string> = {
   cafe: "Enjoying coffee",
+  marketplace: "Browsing the marketplace",
+  waterfront: "Walking along the waterfront",
   arena: "Exercising at the arena",
   yacht: "Relaxing aboard Atlas Yacht",
   flight: "Flying on the Atlas Gold Jet (simulated trip)",

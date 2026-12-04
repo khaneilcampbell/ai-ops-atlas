@@ -39,3 +39,14 @@ passes `weigh: lifestyleWeigher(id)` to `planRoutine`, which re-weighs each ordi
 
 Manual Free time requests are unchanged. Occupancy, friends present and city events join the score in
 later phases.
+
+## Phase 3: Product Marketplace and waterfront (`src/views/map3d/routinePlaces.ts`)
+
+Two new kinds of outing, `marketplace` and `waterfront`, on the same place list as the café and the Commons:
+
+- Product Marketplace: agents browse on the forecourt plaza beside the fountain for 7 to 18 minutes. It is
+  simulated shopping: nothing is bought, and no Stripe, Shopify or other write tool is involved.
+- Waterfront: agents stroll at the top of the marina boardwalk by the Transit Gateway for 5 to 12 minutes.
+
+Both are in the Free time picker too, and the roster and agent card name them (the café was shown as
+"Outside its building" before; it now says "At the café"). No building, road or district changed.

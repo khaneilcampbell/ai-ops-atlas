@@ -19,6 +19,7 @@ import { marinaSite } from "./marinaPlan";
 import { COMMONS_BENCH } from "./commonsPlan";
 import { boardingRoute } from "./yachtPlan";
 import { CAFE_NAME, type CafePlan } from "./cafePlan";
+import { MALL_KEY } from "./mallPlan";
 import { buildingDisplayName } from "../../modules/names";
 import { SELF_REPORTS, type SelfReportPlan } from "../../selfReports/selfReports";
 import { BOH_KEY, BOH_NAME, businessHqApproach } from "./businessHqPlan";
@@ -223,6 +224,23 @@ export function planCityPlaces(scene: Scene3D, named: readonly NamedAgent[], job
     const a = { id: "train:board", label: loop.stops[from].name, path: platform(from), yaw: loop.stops[from].yaw, inside: false, spread: 0.2 };
     const b = { id: "train:exit", label: loop.stops[to].name, path: platform(to), yaw: loop.stops[to].yaw, inside: false, spread: 0.2 };
     opt({ id: "train", kind: "train", label: `Riding the train to ${loop.stops[to].name}`, spot: a.id, exit: b.id, stay: [0, 0] }, a, b);
+  }
+
+  // Living City (Khaneil, 2026-12-04): browsing the Product Marketplace from its forecourt plaza, beside the fountain
+  // (simulated shopping: nothing is ever bought), and a walk along the waterfront to the top of the marina stair.
+  const mall = scene.mall;
+  if (mall) {
+    const f = mall.fountain, front = mall.forecourtZ1 ?? mall.plaza.z + mall.plaza.d;
+    const id = "marketplace";
+    opt({ id, kind: "marketplace", label: `Browsing the ${buildingDisplayName(MALL_KEY, "Product Marketplace")} (simulated)`, spot: id, exit: id, stay: [420, 1080] }, { id, label: buildingDisplayName(MALL_KEY, "Product Marketplace"), path: [street([f.x, front]), [f.x, STREET_Y - 0.075, f.z + f.r + 0.35]], yaw: Math.PI, inside: false, spread: 0.3 });
+  }
+
+  {
+    const m = marinaSite(scene, TERRACE_H);
+    if (Number.isFinite(m.x) && Number.isFinite(m.cityWalkZ)) {
+      const id = "waterfront";
+      opt({ id, kind: "waterfront", label: "Walking along the waterfront", spot: id, exit: id, stay: [300, 720] }, { id, label: "The waterfront", path: [street([m.x, m.cityWalkZ - 0.6])], yaw: Math.PI, inside: false, spread: 0.35 });
+    }
   }
 
   // The yacht: down the marina stair, along the pontoon to her gangway; aboard before she casts off, off once she's back.
