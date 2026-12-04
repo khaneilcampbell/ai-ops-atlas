@@ -636,6 +636,24 @@ describe("live dispatch (Phase 2)", () => {
     expect(raw).not.toContain(e.nonce);
   });
 
+  it("marks work with no verified department adapter unavailable instead of sending it", async () => {
+    const mock = mockAdapter();
+    const adapter = { ...mock.adapter, supports: (work: string) => work !== "research.market" };
+    const d = deps({ live: true, adapter: adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/no verified .*adapter.*Nothing was spent/);
+    expect(mock.sent.some((x) => x.task_key === "market-research")).toBe(false);
+  });
+
   it("counts a refusal as a failed attempt, and keeps an unclear answer waiting for the report", async () => {
     const refused = await liveToMarketResearch(["refused"]);
     const r = await task(refused.m.id, "market-research");

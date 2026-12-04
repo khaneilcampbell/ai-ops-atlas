@@ -63,6 +63,7 @@ import {
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { unavailableReason } from "../../src/missions/adapters";
 import {
   EXECUTIVE_OWNER,
   MISSION_COORDINATOR,
@@ -152,6 +153,8 @@ export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: 
 
 export interface MissionAdapter {
   configured: boolean;
+  /** Whether a verified department step runs this work. Absent: the adapter takes any work (tests). */
+  supports?: (work: string) => boolean;
   dispatch(envelope: MissionEnvelope): Promise<DispatchAnswer>;
 }
 
@@ -994,6 +997,14 @@ async function step(
     const w = workKind(t.work);
     if (w?.local) {
       await runLocal(db, m, t, fresh);
+      moved = true;
+      continue;
+    }
+    // A live task whose department has no verified adapter is marked unavailable before anything is
+    // sent or reserved, instead of failing after approval with a "not run" report.
+    if (m.mode === "live" && d.adapter?.supports && !d.adapter.supports(t.work)) {
+      const reason = unavailableReason(t.work, t.department);
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
       moved = true;
       continue;
     }
