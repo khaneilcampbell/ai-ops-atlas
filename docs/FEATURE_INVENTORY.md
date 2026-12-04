@@ -66,6 +66,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Agent status and telemetry (last run, stale, mainline) | Agents, Mission Control | `registry/telemetry.ts`, `registry/agentStatus.ts`, `lib/activity.ts` | context | GitHub runs, n8n runs, D1 `agent_reports` |
 | Registry manifest checks | Mission Control attention list | `registry/manifest.ts`, `manage/manifest.ts` | context `manifestIssues` | `catalog/schema` |
 | Registry refresh (n8n Registry Sync) | `views/agents/RegistryRefresh.tsx` | `n8n/registryRefresh.ts` | none | `server/registryRefresh.ts` → `N8N_REGISTRY_WEBHOOK_URL` |
+| Agent sheet (Agents > Sheet, read-only copy of the registry Google Sheet) | `views/agents/Sheet.tsx` | `registry/sheet.ts`, `registry/sheetView.ts`, `registry/sheetClient.ts` | `live_registry_sheet` | `server/registrySheet.ts` (D1 `registry_sheet`, n8n posts with `AGENT_FEED_TOKEN`) |
 | Agent memory and intelligence | `views/agents/IntelligenceTab.tsx`, `views/tasks/MemoryPanels.tsx` | `intelligence/*` (memory, retrieval, evaluation, guard, decisions) | `atlas:agent-intel` | Postgres `memory_items`, `memory_events`, `run_feedback` (`server/memory/service.ts`) |
 | Agent self-reports | Agents | `selfReports/selfReports.ts` | none | D1 `agent_reports`; `/api/hooks/*` with `PRODUCTION_AGENT_KEYS` |
 | Agent alerts (failure, silence) | `views/AgentAlerts.tsx` | `alerts/alerts.ts`, `alerts/notify.ts` | `alerts/state.ts` | D1 `alert_state`; Tauri notifications |

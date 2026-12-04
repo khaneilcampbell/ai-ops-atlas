@@ -1,0 +1,1 @@
+- 2026-12-04 · New Sheet tab on Agents: your Atlas Agent Registry Google Sheet inside Atlas, laid out like a spreadsheet with tabs, search, filters, sorting and a row panel. Read-only (#PR)
