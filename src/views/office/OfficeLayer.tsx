@@ -156,7 +156,7 @@ export default function OfficeLayer({ light }: { light: LightMode }) {
           <div>
             <div className="eyebrow">Headquarters · {project.repository}</div>
             <h2>{project.name}</h2>
-            <div className="muted small">{`${floor===-1?"All floors · Lobby, hallways & elevator":floor===0?"Lobby":`Floor ${floor}`} · ${floor===4||floor===-1?"Agents by assigned floor":floor===3&&projectId==="ai-ops-atlas"?"Atlas system production":studio?.floor===floor?`${studio.name}: ${studio.stations.length} stations, from Nina's dashboard`:"Shared spaces"}`}</div>
+            <div className="muted small">{`${floor===-1?"All floors · Lobby, hallways & elevator":floor===0?"Lobby":`Floor ${floor}`} · ${floor===4||floor===-1?"Agents by assigned floor":floor===3&&projectId==="ai-ops-atlas"?"Atlas system production":studio?.floor===floor?`${studio.name}: Nina's private office, ${studio.stations.length} live screens from her dashboard`:"Shared spaces"}`}</div>
           </div>
           {pending.some((p) => agents.some((a) => a.id === p.agentId)) && (
             <button className="office-awaiting" onClick={() => {setFloor(4);setPicked(pending.find((p) => agents.some((a) => a.id === p.agentId))!.agentId);}}>
