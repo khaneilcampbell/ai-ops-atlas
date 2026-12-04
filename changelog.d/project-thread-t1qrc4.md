@@ -1,1 +1,2 @@
 - 2026-12-04 · Data & Intelligence Center groundwork: an audit and plan, and a data health check that shows what the Atlas database holds, how fresh it is, and which agents have recorded runs (only 1 of 86 so far). Read-only, nothing changes in the database (#626)
+- 2026-12-04 · Task Center: a Data health section in the Atlas database card shows database speed, migrations, how fresh each table is, which agents have recorded runs, and memory waiting for your review (#626)

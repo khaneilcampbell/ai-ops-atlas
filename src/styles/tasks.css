@@ -154,3 +154,15 @@
 .agent-memory { margin-top: var(--space-8); }
 .agent-memory .db-list { max-height: none; }
 .agent-memory .section-title { margin-top: var(--space-5); }
+/* Data health (Data Operations) inside the Atlas database card */
+.db-health { border-top: 1px solid var(--sage-200); margin-top: var(--space-4); }
+.db-health > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4); padding: var(--space-5) 20px; cursor: pointer; }
+.db-health > summary .section-title { padding: 0; }
+.db-findings { list-style: none; margin: 0; padding: 0 20px var(--space-5); display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.db-findings li { padding-left: var(--space-5); position: relative; color: var(--ink-2); }
+.db-findings li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.db-findings li.bad::before { background: var(--bad); }
+.db-findings li.warn::before { background: var(--gold-deep); }
+.db-findings li.good::before { background: var(--good); }
+.db-stale { color: var(--gold-deep); }
+.db-more { margin: var(--space-3) 8px 0; }

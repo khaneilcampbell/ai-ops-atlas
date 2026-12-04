@@ -126,3 +126,39 @@ export function hoursSince(iso: string | null, now: Date): number | null {
   const t = Date.parse(iso);
   return Number.isNaN(t) ? null : Math.max(0, Math.floor((now.getTime() - t) / 3_600_000));
 }
+
+export interface HealthFinding {
+  tone: "good" | "warn" | "bad";
+  text: string;
+}
+
+/** Tables older than this with rows count as stale in the freshness list. */
+export const STALE_HOURS = 72;
+
+/**
+ * Plain-words findings, worst first. Each one is read straight off the health answer and the
+ * coverage, so nothing here is a guess.
+ */
+export function healthFindings(h: DataHealth, c: Coverage): HealthFinding[] {
+  const out: HealthFinding[] = [];
+  if (h.schema.missing.length) out.push({ tone: "bad", text: `Migration${h.schema.missing.length === 1 ? "" : "s"} ${h.schema.missing.join(", ")} not applied yet.` });
+  if (h.schema.ahead.length) out.push({ tone: "warn", text: `The database has migration${h.schema.ahead.length === 1 ? "" : "s"} ${h.schema.ahead.join(", ")}, newer than this build knows.` });
+  if (c.total) out.push({ tone: c.covered === c.total ? "good" : c.covered ? "warn" : "bad", text: `${c.covered} of ${c.total} catalog agents have recorded runs in the last ${windowLabel(h.runs.windowHours)}. The rest have no evidence in Atlas yet.` });
+  if (c.unmapped.length) out.push({ tone: "warn", text: `Runs recorded under ${c.unmapped.length === 1 ? "an id" : "ids"} no catalog agent has: ${c.unmapped.join(", ")}.` });
+  const runs = h.runs.total;
+  if (runs) {
+    const cost = h.runs.agents.reduce((n, a) => n + a.costReportedRuns, 0);
+    const tokens = h.runs.agents.reduce((n, a) => n + a.tokensReportedRuns, 0);
+    if (cost < runs) out.push({ tone: "warn", text: `${cost} of ${runs} runs reported a cost; the rest are unknown, not free.` });
+    if (tokens < runs) out.push({ tone: "warn", text: `${tokens} of ${runs} runs reported token use.` });
+    if (h.runs.failed) out.push({ tone: "bad", text: `${h.runs.failed} of ${runs} runs failed.` });
+    if (h.runs.timedOut) out.push({ tone: "bad", text: `${h.runs.timedOut} run${h.runs.timedOut === 1 ? "" : "s"} stopped reporting.` });
+  }
+  if (h.memory && h.memory.pendingReview + h.memory.held > 0) out.push({ tone: "warn", text: `${h.memory.pendingReview + h.memory.held} memory item${h.memory.pendingReview + h.memory.held === 1 ? "" : "s"} waiting for your review; agents can't treat ${h.memory.pendingReview + h.memory.held === 1 ? "it" : "them"} as verified.` });
+  const rank = { bad: 0, warn: 1, good: 2 } as const;
+  return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
+}
+
+export function windowLabel(hours: number): string {
+  return hours % 24 === 0 ? `${hours / 24} day${hours === 24 ? "" : "s"}` : `${hours} hour${hours === 1 ? "" : "s"}`;
+}

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { coverageOf, hoursSince } from "../../src/data/health";
+import { coverageOf, healthFindings, hoursSince, windowLabel } from "../../src/data/health";
 import { forAgent, forOwner, type DataEnv } from "./api";
 import type { Db } from "./db";
 import { dataHealth, EXPECTED_SCHEMA_VERSION, HEALTH_TABLES, HEALTH_WINDOW_HOURS, HEALTH_WINDOW_MAX_HOURS, windowHoursOf } from "./health";
@@ -132,5 +132,27 @@ describe("coverageOf", () => {
     expect(hoursSince("2026-12-04T09:30:00Z", NOW)).toBe(2);
     expect(hoursSince(null, NOW)).toBeNull();
     expect(hoursSince("nope", NOW)).toBeNull();
+  });
+});
+
+describe("healthFindings", () => {
+  it("states gaps from the answer, worst first, with unknown cost never read as free", async () => {
+    await run("task-writer", "succeeded", "2026-12-04T10:00:00Z", { external: "1" });
+    await run("task-writer", "failed", "2026-12-03T10:00:00Z", { cost: 0.01 });
+    const h = await dataHealth(db, { now: NOW });
+    const f = healthFindings(h, coverageOf(["atlas-task-writer", "site-builder"], h.runs.agents));
+    expect(f.map((x) => x.tone)).toEqual(["bad", "bad", "warn", "warn", "warn"]);
+    expect(f.map((x) => x.text)).toEqual([
+      "Migrations 2, 3, 4, 5, 6, 7 not applied yet.",
+      "1 of 2 runs failed.",
+      "1 of 2 catalog agents have recorded runs in the last 7 days. The rest have no evidence in Atlas yet.",
+      "1 of 2 runs reported a cost; the rest are unknown, not free.",
+      "0 of 2 runs reported token use.",
+    ]);
+  });
+  it("labels windows in days or hours", () => {
+    expect(windowLabel(24)).toBe("1 day");
+    expect(windowLabel(168)).toBe("7 days");
+    expect(windowLabel(6)).toBe("6 hours");
   });
 });

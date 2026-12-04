@@ -114,7 +114,7 @@ P10/P11/P12 run alongside each slice (tests, grants, indexes, budgets)
 | # | Slice | Depends on | Migration | Status |
 | --- | --- | --- | --- | --- |
 | 1 | `GET /api/data/health` (owner): latency, applied vs expected migrations, table rows and last write, runs per agent with reported-cost/token/external-id counts, memory lifecycle, pgvector; `coverageOf()` for the page | none | none | **This PR** |
-| 2 | Data Operations panel inside an existing tab (Task Center Database card or Intel > Intelligence) and the Data Intelligence Center module panel, reading slice 1 | 1 | none | next |
+| 2 | Data Operations panel inside an existing tab (Task Center Database card or Intel > Intelligence) and the Data Intelligence Center module panel, reading slice 1 | 1 | none | **Panel done in #626** (Task Center → Atlas database card → Data health); Data Intelligence Center module panel still to do |
 | 3 | Bounded retry (3 tries, 100/400/1600 ms + jitter) for connect errors and serialization failures, reads and idempotent writes only; retention sweep for `idempotency_keys` (30 d) and event tables (180 d), owner-run | none | none | after 2 |
 | 4 | Run recorder hookup + additive run-fields migration 0008 + n8n backfill (coverage marked incomplete before first mirrored execution) | Khaneil's pick | 0008 (needs OK to apply) | blocked |
 | 5 | Server-side agent metrics (success/failure rate, duration, cost per success with unknowns, feedback pass rate, human approvals), each with evidence and limits | 4 | none or a view | later |
