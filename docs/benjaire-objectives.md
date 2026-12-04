@@ -118,7 +118,19 @@ the name; it is the kit running for Benjaire, not a second product (recommended 
    with its reason. The panel also counts unverified sales and estimated expenses that were left out,
    and warns when the newest Stripe import is more than 7 days old (syncing is the Sync from Stripe
    button on Revenue & costs). BJR-006's KPI is the number of measures with a verified source.
-7. **Phase 6-7**: commerce readiness checks; weekly executive business review.
+7. **Phase 6**: commerce readiness (`src/business/commerceReadiness.ts`). A product in Build, Test or
+   Launch shows readiness checks. The product record checks are: approved for Build by a person,
+   requirements, priced listing, approved listing, and a product reference for sales. Then each step
+   of BJR-007's lifecycle is checked against what Atlas last observed for the catalog workflow doing
+   it, using the Commerce module's pipeline rules. The steps and workflows are: product
+   approval/publishing (Approve and Publish), checkout (Shop Order Manager), payment verification
+   (Atlas Sales Feed), delivery (Order Delivery, Shop Starter Delivery), support (Client Inquiry
+   Manager), fulfillment reporting (Shop Page and Weekly Sales), failure detection (Pipeline Tests) and
+   escalation (Commerce Operations Manager). A failing or silent workflow fails its step. No run seen
+   means not verified. Refund handling has no workflow, so it says so and the product can't show
+   "ready". Nothing is published or switched on. Existing Stripe-triggered workflows are untouched, and
+   launching stays the person-only Launch gate.
+8. **Phase 7**: weekly executive business review.
 
 Blockers outside code: the n8n bridge key (ATLAS-002 403) must be fixed before any live dispatch or
 Stripe read is trusted.

@@ -109,3 +109,5 @@
 .biz-factory-stages li { color: var(--ink-3); }
 .biz-factory-stages li.done { color: var(--ink); }
 .biz-factory-review { margin-top: var(--space-3); }
+.biz-ready li[data-state="fail"] { color: var(--bad); }
+.biz-ready { list-style: none; padding-left: 0; }

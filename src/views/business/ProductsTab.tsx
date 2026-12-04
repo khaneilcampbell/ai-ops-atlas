@@ -1,9 +1,15 @@
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { useAgentReports } from "../../reports/client";
 import { PRODUCT_LAB_AGENT } from "../../reports/productLab";
 import type { BusinessFilter } from "../../business/dashboard";
 import { productRevenue } from "../../business/finance";
+import { commerceReadiness, needsReadiness, type AgentObservation, type ReadinessCheck } from "../../business/commerceReadiness";
+import { pipelineStage } from "../../commerce/pipeline";
+import { useIntel } from "../../intel/state";
+import { useLiveStatus } from "../../live/feed";
+import { buildRegistry } from "../../registry/registry";
+import { useAtlas } from "../../state";
 import { briefFor, COMMERCIAL_CRITERIA, commercialScorecard, factoryView, founderReview, researchEvidence, type ProductBrief } from "../../business/discoveryFactory";
 import { addFeedback, addListingVersion, approveListing, draftProduct, milestones, moveProduct, nextStages, productFromBrief, recordPublished } from "../../business/products";
 import { money } from "../../business/revenue";
@@ -133,6 +139,7 @@ function ProductDetail({ product: p, data, brief, onClose }: { product: ProductO
         <dt>Approvals</dt><dd>{p.approvals.length ? p.approvals.map((a) => `${PRODUCT_STAGE_LABEL[a.stage]} by ${a.actor.name} ${a.at.slice(0, 10)}`).join(" · ") : "None yet"}</dd>
       </dl>
       <DiscoveryFactory p={p} brief={brief} />
+      {needsReadiness(p) && <CommerceReadiness p={p} />}
       <section>
         <div className="section-title">Move</div>
         <div className="task-artifact-form">
@@ -246,6 +253,60 @@ function DiscoveryFactory({ p, brief }: { p: ProductOpportunity; brief: ProductB
           <span className="muted small">{review.decision}</span>
         </div>
       )}
+    </section>
+  );
+}
+
+/** What Atlas last observed for any catalog agent, with the Commerce module's own rules. */
+function useAgentObserver(): (agentId: string) => AgentObservation {
+  const { catalog, repos } = useAtlas();
+  const { telemetry } = useIntel();
+  const feedLive = useLiveStatus().state === "live";
+  return useMemo(() => {
+    const entries = new Map(buildRegistry(catalog, repos, telemetry).map((e) => [e.profile.id, e]));
+    const agents = new Map(catalog.agents.filter((a) => a.status !== "retired").map((a) => [a.id, a]));
+    const now = Date.now();
+    return (id: string) => {
+      const a = agents.get(id);
+      if (!a) return null;
+      const st = pipelineStage(a, entries.get(id), now, feedLive);
+      return { name: a.name, state: st.state, detail: st.detail };
+    };
+  }, [catalog, repos, telemetry, feedLive]);
+}
+
+const CHECK_ICON = { pass: "check", fail: "alert", unverified: "circle" } as const;
+const CHECK_WORD = { pass: "Passes", fail: "Fails", unverified: "Not verified" } as const;
+
+/**
+ * Commerce readiness for a product on its way to launch: its own record, then each step of the
+ * commerce lifecycle as Atlas last observed the workflow doing it. Read only: nothing here
+ * publishes or switches a workflow on, and launching stays the Launch approval above.
+ */
+function CommerceReadiness({ p }: { p: ProductOpportunity }) {
+  const observe = useAgentObserver();
+  const r = commerceReadiness(p, observe);
+  const list = (checks: ReadinessCheck[]) => (
+    <ul className="biz-list biz-ready">
+      {checks.map((c) => (
+        <li key={c.label} data-state={c.state}>
+          <Icon name={CHECK_ICON[c.state]} size={12} /> {c.label} <span className="muted small">{CHECK_WORD[c.state]} · {c.detail}</span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section className="biz-factory">
+      <div className="section-title">Commerce readiness</div>
+      <p className="small">
+        <b>{r.ready ? "Ready for your launch decision" : `${r.passed} of ${r.total} checks pass`}</b>
+        <span className="muted"> · Launching is still your approval. Atlas doesn't publish, charge or message anyone.</span>
+      </p>
+      {list(r.product)}
+      <details>
+        <summary className="small">Commerce operations ({r.operations.filter((c) => c.state === "pass").length} of {r.operations.length} verified)</summary>
+        {list(r.operations)}
+      </details>
     </section>
   );
 }
