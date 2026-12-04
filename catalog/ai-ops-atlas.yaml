@@ -1792,7 +1792,7 @@ agents:
     purpose: >-
       n8n workflow, no AI. Every Monday at 8am New York it reads the public product lists of tech accessory
       brands (Satechi, ESR, Native Union, Twelve South, Mous, Spigen, Burga), sorts their accessories into
-      categories and writes a brief of price ranges and week-on-week price changes, with a price spreadsheet,
+      categories and writes a brief of price ranges and week-on-week price changes, with an Excel workbook,
       to the Output Library. When prices move it files one low-priority task through the Task desk. Facts only,
       for Khaneil's plan to sell tech accessories; it never buys, sells or contacts anyone.
     framework: n8n
@@ -1801,8 +1801,10 @@ agents:
     runtime: n8n Cloud
     status: paused
     trigger: Mondays 8am New York (n8n draft, not published yet)
-    last_run: 2026-12-04T10:21:00Z
+    last_run: 2026-12-04T10:45:12Z
     history:
+      - at: 2026-12-04
+        event: "At Khaneil's request the plain price file became a formatted Excel workbook with five tabs: Summary, Median by brand, Changes, All products and Brands. Hand run 1613 read all 7 brands (1,202 accessories) and saved the brief and workbook to the Output Library"
       - at: 2026-12-04
         event: "Built at Khaneil's request as Nadia's first workflow. Hand run 1608 read 8 of 14 brands; six have no public product list and Ugreen's store lists placeholder prices, so 7 brands are kept. The brief and price spreadsheet were saved to the Output Library"
     links:
@@ -1810,7 +1812,7 @@ agents:
         url: https://khancam15.app.n8n.cloud/workflow/cXim3QOlgozbm4VW
     permissions:
       - Reads public store product lists (/products.json) with a plain GET; no logins, no keys
-      - 'Atlas Output Library: saves the brief and price spreadsheet through the existing "Atlas reports" credential'
+      - 'Atlas Output Library: saves the brief and price workbook through the existing "Atlas reports" credential'
       - 'Atlas Task desk: files at most one low-priority task a week through the Task desk sub-workflow'
     registry:
       title: "Market & Growth · Tech Accessories Price Watch"
@@ -1828,10 +1830,10 @@ agents:
           - Week-on-week price changes and new products, with links to each product
         beneficiaries: [Khaneil]
       responsibilities:
-        tasks: [Read each brand's public product list, Sort accessories into categories, Work out price ranges and sales, Compare with last week, Save the brief and spreadsheet, File a task when prices move]
+        tasks: [Read each brand's public product list, Sort accessories into categories, Work out price ranges and sales, Compare with last week, Save the brief and workbook, File a task when prices move]
         tools: [Output Library]
         inputs: [Public product lists of 7 tech accessory brands]
-        outputs: [Tech accessories price watch brief, Tech accessories prices spreadsheet, A low-priority Atlas task when prices move]
+        outputs: [Tech accessories price watch brief, Tech accessories prices workbook (Excel), A low-priority Atlas task when prices move]
         dependencies:
           - n8n Cloud, with the Atlas reports credential
           - atlas-task-writer
