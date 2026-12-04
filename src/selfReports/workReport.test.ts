@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import type { OutputSummary, OutputVersion } from "../library/model";
-import { DATABASE_HOST } from "../data/records";
+import { DATABASE_HOST, DATABASE_URL } from "../data/records";
 import { SELF_REPORTS } from "./selfReports";
 import { barMax, countOf, hasWorkReport, parseWorkReport, sameRun, WORK_REPORT_SCHEMA, workReportFiles, workReportKeys } from "./workReport";
 
@@ -71,6 +71,7 @@ describe("database and autonomy sections", () => {
 
   it("names the same database host as the app's database views", () => {
     expect(E.DATABASE_HOST).toBe(DATABASE_HOST);
+    expect(E.DATABASE_URL).toBe(DATABASE_URL);
   });
 
   it("reads database counts and never upgrades an unknown check to met", () => {

@@ -252,6 +252,8 @@ function databaseOf(agent, ctx) {
 }
 /** Same text as src/data/records.ts DATABASE_HOST (a test keeps them equal). */
 const DATABASE_HOST = 'Supabase Postgres · project "atlas" · via Cloudflare Hyperdrive';
+/** Same link as src/data/records.ts DATABASE_URL: the Atlas project in the Supabase dashboard (sign-in required). */
+const DATABASE_URL = 'https://supabase.com/dashboard/project/rbpvyoaggwysyrxwmndm';
 /** Levels from src/registry/types.ts AUTONOMY_INFO (keep the labels in step). */
 const AUTONOMY_LEVELS = ['Observe', 'Recommend', 'Approval required', 'Limited autonomous execution', 'Advanced orchestration'];
 /** Evidence an agent needs before Khaneil considers a higher autonomy level. Fixed numbers, never a model's opinion. */
@@ -496,6 +498,8 @@ function buildPdf(c) {
     else { dot(cx, cy, r, P.teal); textC(cx, cy - r * 0.28, initials(name), r * 0.8, true, '#FFFFFF'); }
   };
   const footer = () => { text(X0, 24, 'Atlas · Data Intelligence Center · agent self-reports · ' + c.stamp + '. Deterministic counts, no AI. Recommendations are suggestions; nothing was changed.', 6.5, false, P.grey); text(X1 - 30, 24, 'Page ' + (pages.length + 1), 7, false, P.grey); };
+  const links = []; // [page index, x, y, w, h, uri]: clickable areas, written as Link annotations
+  const link = (x, yy, w, h, uri) => links.push([pages.length, x, yy, w, h, uri]);
   const newPage = () => { if (ops.length) { footer(); pages.push(ops.join('\n')); } ops = []; y = H - 50; };
   const need = (h) => { if (y - h < 48) newPage(); };
   const para = (s, size, bold, color, x, maxW) => { size = size || 9; x = x == null ? X0 : x; maxW = maxW || X1 - x; for (const l of wrap(s, size, maxW, bold)) { need(size * 1.35); text(x, y, l, size, bold, color); y -= size * 1.35; } };
@@ -710,7 +714,7 @@ function buildPdf(c) {
           db.entries.map((e) => Object.assign([e.name, e.runs, e.failed, e.inputTokens + e.outputTokens, '$' + e.costUsd.toFixed(2), e.memoryItems, e.memoryVerified + ' / ' + e.memoryToCheck + ' / ' + e.memoryProcedures], { colors: [null, null, e.failed ? P.bad : null, null, null, null, e.memoryToCheck ? P.warn : null] })));
         para('Reviews of its runs: ' + (db.feedback ? db.feedbackPassed + ' of ' + db.feedback + ' passed' : 'none recorded') + ' · Lessons learned: ' + db.memoryLessons + (db.memoryUpdatedAt ? ' · Memory last updated ' + fmtLocal(db.memoryUpdatedAt, tz) : '') + '. Only Khaneil verifies memory; what agents write stays unverified until then.', 7.5, false, '#374151');
       }
-      need(10); { const t = 'Source: ' + DATABASE_HOST; text(X1 - widthOf(lat(t), 6.5) - 2, y, t, 6.5, false, P.grey); } y -= 10;
+      need(10); { const t = 'Source: ' + DATABASE_HOST, w = widthOf(lat(t), 6.5); text(X1 - w - 2, y, t, 6.5, false, P.info); link(X1 - w - 2, y - 2, w, 9, DATABASE_URL); } y -= 10;
     }
     if (d && d.autonomy) {
       const au = d.autonomy;
@@ -746,8 +750,10 @@ function buildPdf(c) {
   const first = 5 + images.length;
   const kids = [];
   pages.forEach((p, i) => { const pid = first + i * 2, cid = pid + 1; kids.push(pid + ' 0 R');
-    objs[pid] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + xobj + ' >> /Contents ' + cid + ' 0 R >>';
+    objs[pid] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + xobj + ' >> /Contents ' + cid + ' 0 R ANNOTS' + i + ' >>';
     objs[cid] = '<< /Length ' + Buffer.byteLength(p, 'latin1') + ' >>\nstream\n' + p + '\nendstream'; });
+  pages.forEach((p, i) => { const ids = links.filter((l) => l[0] === i).map(([, x, yy, w, h, uri]) => { const id = objs.length; objs[id] = '<< /Type /Annot /Subtype /Link /Rect [' + [x, yy, x + w, yy + h].map(n1).join(' ') + '] /Border [0 0 0] /A << /S /URI /URI (' + esc(uri) + ') >> >>'; return id + ' 0 R'; });
+    const pid = first + i * 2; objs[pid] = objs[pid].replace(' ANNOTS' + i, ids.length ? ' /Annots [' + ids.join(' ') + ']' : ''); });
   objs[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pages.length + ' >>';
   objs[objs.length] = '<< /Title (' + esc(c.title || 'Atlas Agent Self-Reports') + ') /Producer (Atlas Data Intelligence Center) >>';
   const infoId = objs.length - 1;
@@ -1000,5 +1006,5 @@ function agentFiles(c) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { DATABASE_HOST, databaseRows, autonomyRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA };
+module.exports = { DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA };
 // @export-end

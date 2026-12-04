@@ -471,6 +471,9 @@ describe("Atlas database and agent memory in each report", () => {
     expect(pdf).toContain("Atlas database and agent memory \\(last 30 days\\)");
     expect(pdf).toContain("Reviews of its runs: 3 of 4 passed");
     expect(pdf).toContain("Source: Supabase Postgres");
+    expect(pdf).toMatch(/\/Subtype \/Link \/Rect \[[\d. ]+\] \/Border \[0 0 0\] \/A << \/S \/URI \/URI \(https:\/\/supabase\.com\/dashboard\/project\/\w+\) >>/);
+    expect(pdf).toMatch(/\/Annots \[\d+ 0 R\]/);
+    expect(pdf).not.toContain("ANNOTS");
     const rows = E.databaseRows(c);
     expect(rows.find((r) => r.recorded_for === "Demo Record Sync")).toMatchObject({ runs: 2, to_check: 1 });
     expect(E.workbookSheets(c).map((s) => s.name)).toEqual(expect.arrayContaining(["Atlas Database", "Autonomy"]));

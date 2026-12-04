@@ -9,6 +9,8 @@ import type { MemoryOverview } from "./memory";
 
 /** Where the Atlas database lives (server/data/db.ts; Supabase project "atlas"). Shown in fine print under each database view. */
 export const DATABASE_HOST = 'Supabase Postgres · project "atlas" · via Cloudflare Hyperdrive';
+/** The Atlas project in the Supabase dashboard (opens only for someone signed in to its Supabase organization). */
+export const DATABASE_URL = "https://supabase.com/dashboard/project/rbpvyoaggwysyrxwmndm";
 
 export const AREAS = ["business", "projects", "career", "life", "finance"] as const;
 export type Area = (typeof AREAS)[number];
