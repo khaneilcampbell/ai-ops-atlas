@@ -46,7 +46,7 @@ observations. Only Khaneil activates one.
 | Id | Objective | Department | KPI target (proposal) | Measured today? |
 | --- | --- | --- | --- | --- |
 | BJR-001 | First Revenue | Business Operations | $1,000 verified gross | Yes, from verified Stripe sales in Atlas |
-| BJR-002 | Benjaire Flow Commercial Readiness | Product & Growth | 8 readiness checks | No, needs recorded checks |
+| BJR-002 | Benjaire Flow Commercial Readiness | Product & Growth | 7 readiness checks | No, needs recorded checks |
 | BJR-003 | Consumer Product Discovery | Business Operations | 10 evidenced opportunities | No |
 | BJR-004 | Digital Product Expansion | Business Operations | 3 approved concepts | No |
 | BJR-005 | Supplier Qualification | Business Operations | 5 qualified suppliers | No |
@@ -54,9 +54,11 @@ observations. Only Khaneil activates one.
 | BJR-007 | Commerce Operations | Product & Growth | 10 verified lifecycle stages | No |
 | BJR-008 | Executive Business Intelligence | Agent Operations | 4 weekly reviews | No |
 
-BJR-002's product isn't chosen yet (Khaneil, 2026-12-04: "not sure"). The catalog's "Benjaire Flow"
-is the n8n inquiry intake, so the objective's first task lists what Benjaire actually sells (from
-benjaire.com and Stripe) for Khaneil to pick before any other readiness work.
+BJR-002 covers Benjaire Flow, the product sold on benjaire.com: an n8n workflow kit that sorts
+website inquiries with AI, sends one-tap alerts and reminds before leads go cold, with paid tiers
+(the site's product data, as read by Product Discovery). Benjaire's own inquiry intake in n8n shares
+the name; it is the kit running for Benjaire, not a second product (Khaneil confirmed "for now",
+2026-12-04).
 
 ## Rules the code enforces
 
