@@ -1,1 +1,1 @@
-- 2026-12-04 · Agents have a gold Run button: pick one of the agent's own tasks or type a request, and Atlas shows what would happen, what it may cost and whether it needs your approval. Dry run only for now; nothing starts yet.
+- 2026-12-04 · Agents have a gold Run button: pick one of the agent's own tasks or type a request, and Atlas shows what would happen, what it may cost and whether it needs your approval. Dry run only for now; nothing starts yet. (#623)
