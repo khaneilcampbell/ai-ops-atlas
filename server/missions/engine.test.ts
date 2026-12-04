@@ -240,6 +240,23 @@ describe("ATLAS-001 dry run", () => {
 });
 
 describe("failures, revisions and recovery", () => {
+  it("refuses to plan for a Paused agent, and holds a task whose agent is paused after approval", async () => {
+    const pausing = (id: string) => async () =>
+      ROSTER.map((a) => (a.id === id ? { ...a, status: "paused" } : a));
+    const m = await createMission(deps(), ATLAS001, OWNER);
+    const lead = m.tasks.find((t) => t.key === "market-research")!.agentId;
+    await approvePending();
+    await advance(deps(), m.id);
+    await startMission(deps({ roster: pausing(lead) }), m.id, OWNER);
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/Paused.*didn't send this task/);
+
+    const refused = await createMission(deps({ roster: pausing(lead) }), ATLAS001, OWNER);
+    expect(refused.state).toBe("DRAFT");
+    expect(refused.planProblems.join(" ")).toMatch(new RegExp(`${lead} is Paused`));
+  });
+
   it("retries a failed task up to three attempts, then blocks the mission", async () => {
     script = (t) =>
       t.key === "market-research"

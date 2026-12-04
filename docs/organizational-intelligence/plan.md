@@ -23,7 +23,7 @@ migration or spend without Khaneil's explicit OK.
 | Supabase / D1 / n8n reconciliation | Missing | No job compares mission tasks with n8n executions or the Output Library |
 | Mission deliverables to Output Library | Missing | `mission_deliverables` stores links; nothing copies a report into the Library (D1/R2) |
 | Organizational memory | Partially implemented | `atlas.memory_items` (0003) has provenance, scope, sensitivity, verification; no mission or department scope, no confidence or review status |
-| Agent capability registry | Partially implemented | `AGENT_GRANTS` + catalog `registry`; no readiness status, health, cost or eval fields |
+| Agent capability registry | Partially implemented | `AGENT_GRANTS` + catalog `registry`. #613 adds one readiness status per agent in the spec's words (`src/missions/agentReadiness.ts`), on Agents > Roster; cost and eval fields still missing |
 | Incidents and recovery | Partially implemented | `eng_incidents` (0004, engineering only), autonomous-operations playbooks (device), n8n Error Alerts + Missed Run Check feed |
 | Evaluation framework | Partially implemented | `run_feedback` (0003), `src/intelligence` evals; nothing scores missions |
 | Executive view | Partially implemented | Mission Control > Organizational Missions panel (web only); no stale/degraded states, no Mac path |
@@ -105,7 +105,7 @@ the pilot needs no designs; Priya's health watch needs a mission adapter.
 | 2.2 | Scheduled reconciliation: tick hook + n8n draft (done on #613). Then compare tasks with n8n executions and record the ATLAS-002 trace | ATLAS-002 run for the second half | Expired lease or lost callback is found within 15 min and marked Retrying/Failed | Publish `KVKqPrbPxAfB0V3u` |
 | 2.3 (done on #613) | Lifecycle names from 1B read from the existing states; the server's transition tables already refuse illegal moves | 2.1 | Every state has a spec label; illegal transition refused in a test; no migration | Merge |
 | 3 (done on #613) | Seven departments as named; Personal & Career and Financial Intelligence contracts. Grants for Grace, Marcus (read-only) and Nadia come with their n8n steps | 2.3 | Planner routes to all 7; map unchanged (tests) | **Apply migration 0006**, then merge |
-| 4 | Readiness registry: one computed status per agent from catalog + n8n runs + grants, on the Agents tab and to the planner | 3 | Planner refuses Unconfigured/Paused agents | Merge |
+| 4 (done on #613) | Readiness status per agent computed from the catalog on main and observed runs, shown in Agents > Roster; the engine refuses Paused/Unconfigured agents at planning, at send time and on reassignment | 3 | Planner refuses Unconfigured/Paused agents (tests) | Merge |
 | 5 | Memory scopes (executive, department, agent, mission) with confidence and review status on `memory_items` | 4 | Agent only retrieves its scopes (tests) | **Migration 0006 approval** |
 | 6 | Reliability and recovery loop (Detection→Closure) with Priya, Connor, Engineering & Release; evaluation scores per mission | 2.2, 4 | A forced failure opens, recovers and closes an incident in a test | Publish any n8n step |
 | 7 | Executive Intelligence Center on real data (loading, empty, stale, degraded), Output Library PDF/XLSX for mission reports | 2.2, 6 | Screenshots desktop + iPhone on localhost; report lands in Library | Merge |

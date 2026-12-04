@@ -21,6 +21,7 @@
 // dry run, costing nothing, and never filed as verified work or knowledge. Live dispatch to n8n
 // adapters is Phase 2.
 
+import { agentReadiness, mayTakeWork, type AgentReadinessResult } from "../../src/missions/agentReadiness";
 import type { Db } from "../data/db";
 import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
@@ -453,7 +454,10 @@ async function rosterMaps(d: Deps) {
     roster,
     projects: new Map(roster.map((a) => [a.id, a.projectId])),
     names: new Map(roster.map((a) => [a.id, a.name])),
-    status: new Map(roster.map((a) => [a.id, a.status])),
+    readiness: (id: string) => {
+      const a = roster.find((x) => x.id === id);
+      return agentReadiness({ catalogStatus: a?.status, trigger: a?.trigger });
+    },
   };
 }
 
@@ -558,18 +562,16 @@ export async function createMission(
       return missionView(db, id, r.names);
     }
     const plan = checked.value;
-    // Registry status: a lead who isn't active or idle can't be assigned work.
+    // Readiness (src/missions/agentReadiness.ts): a Paused or Unconfigured agent can't be assigned work.
     const unavailable = plan.tasks.filter(
-      (t) =>
-        t.kind !== "approval_gate" &&
-        !["active", "idle"].includes(r.status.get(t.agentId) ?? "missing"),
+      (t) => t.kind !== "approval_gate" && !mayTakeWork(r.readiness(t.agentId).status),
     );
     if (unavailable.length) {
       const why = unavailable
-        .map(
-          (t) =>
-            `${t.agentId} is ${r.status.get(t.agentId) ?? "not in the registry"}`,
-        )
+        .map((t) => {
+          const x = r.readiness(t.agentId);
+          return `${t.agentId} is ${x.status} (${x.reason})`;
+        })
         .join("; ");
       await db.query(
         "UPDATE atlas.missions SET plan = $2::jsonb, plan_problems = $3::jsonb WHERE id = $1",
@@ -831,7 +833,7 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
     }
     // Bounded: each pass settles at least one task or stops.
     for (let pass = 0; pass < 60; pass++)
-      if (!(await step(d, db, m, r.projects))) break;
+      if (!(await step(d, db, m, r.projects, r.readiness))) break;
     const tasks = await tasksOf(db, m.id);
     const status = graphStatus(graphOf(tasks));
     if (status.settled) {
@@ -879,6 +881,7 @@ async function step(
   db: Db,
   m: MissionRow,
   projects: ReadonlyMap<string, string>,
+  readiness: (agentId: string) => AgentReadinessResult,
 ): Promise<boolean> {
   const tasks = await tasksOf(db, m.id);
   const byKey = new Map(tasks.map((t) => [t.plan_key, t]));
@@ -1004,6 +1007,14 @@ async function step(
     const w = workKind(t.work);
     if (w?.local) {
       await runLocal(db, m, t, fresh);
+      moved = true;
+      continue;
+    }
+    // The agent may have been paused (or retired) in the registry after the plan was approved.
+    const ready = readiness(t.agent_id);
+    if (!mayTakeWork(ready.status)) {
+      const reason = `${t.agent_id} is ${ready.status} (${ready.reason}), so Atlas didn't send this task.`;
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
       moved = true;
       continue;
     }
@@ -2171,11 +2182,9 @@ export async function retryTask(
           `${opts.reassignTo} doesn't work in ${dep.name}.`,
           400,
         );
-      if (!["active", "idle"].includes(r.status.get(opts.reassignTo) ?? ""))
-        throw new MissionRefusal(
-          `${opts.reassignTo} is ${r.status.get(opts.reassignTo) ?? "not in the registry"}.`,
-          400,
-        );
+      const ready = r.readiness(opts.reassignTo);
+      if (!mayTakeWork(ready.status))
+        throw new MissionRefusal(`${opts.reassignTo} is ${ready.status}: ${ready.reason}`, 400);
       patch.agent_id = opts.reassignTo;
       patch.authorized_by = null; // an approval for one agent never covers another
     }

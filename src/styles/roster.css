@@ -24,6 +24,11 @@ table.roster { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .roster-who .roster-skills { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--sage-200); font-size: 11px; color: var(--ink-3); }
 .roster-who:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
 .roster-health { display: inline-flex; align-items: center; gap: 6px; }
+.roster-ready { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+.roster-ready::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--sage-300); }
+.roster-ready.ready-available::before, .roster-ready.ready-running::before { background: var(--good); }
+.roster-ready.ready-degraded::before, .roster-ready.ready-paused::before { background: var(--warn); }
+.roster-ready.ready-failed::before, .roster-ready.ready-unconfigured::before { background: var(--bad); }
 .roster-autos { display: inline-flex; align-items: center; gap: 6px; }
 .roster-seg { display: flex; gap: 2px; width: 64px; height: 6px; border-radius: 999px; overflow: hidden; background: var(--sage-100); }
 .roster-seg i { display: block; height: 100%; }
