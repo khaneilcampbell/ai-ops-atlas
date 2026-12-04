@@ -65,13 +65,24 @@ box("ENV_left_wall", (-W / 2, 0, H / 2), (0.12, D, H), "wall")
 for i in range(40):
     x = -3.3 + i * (6.6 / 39)
     box(f"ENV_flute_{i}", (x, WALL_Y - 0.02, 1.4), (0.12, 0.05, 2.5), "walnut")
-# glass partition with slim black mullions on the right, a door gap at the front
+# glass partition with slim black mullions on the right; the entrance door is in its front bay
 for i, y in enumerate([-0.6, 0.9, 2.4]):
     box(f"ENV_glass_{i}", (W / 2, y, 1.25), (0.02, 1.46, 2.4), "glass")
 for i, y in enumerate([-1.35, 0.15, 1.65, 2.94]):
     box(f"ENV_mullion_{i}", (W / 2, y, 1.25), (0.05, 0.05, 2.5), "metal")
 box("ENV_glass_head", (W / 2, 0.8, 2.47), (0.06, 4.4, 0.06), "metal")
 box("ENV_rug_desk", (0, 0.7, 0.025), (4.2, 2.8, 0.01), "rug")
+# entrance (Khaneil, Dec 4: "add glass door for entrance"): a framed glass door with a fixed sidelight and
+# transom in the front opening of the glass wall, bar handles on both faces
+DOOR_Y, DOOR_W, DOOR_H = -1.83, 0.88, 2.2
+box("ENV_door_leaf", (W / 2, DOOR_Y, 0.02 + DOOR_H / 2), (0.02, DOOR_W, DOOR_H - 0.04), "glass")
+for z in (0.04, DOOR_H): box(f"ENV_door_rail_{z}", (W / 2, DOOR_Y, z), (0.05, DOOR_W, 0.06), "metal")
+for sx in (-1, 1): box(f"ENV_door_handle_{sx}", (W / 2 + sx * 0.05, DOOR_Y - DOOR_W / 2 + 0.1, 1.05), (0.025, 0.025, 0.8), "metal")
+box("ENV_door_mullion", (W / 2, DOOR_Y - DOOR_W / 2 - 0.02, 1.25), (0.05, 0.05, 2.5), "metal")
+box("ENV_corner_mullion", (W / 2, -D / 2 + 0.03, 1.25), (0.05, 0.05, 2.5), "metal")
+box("ENV_sidelight", (W / 2, -2.625, 1.25), (0.02, 0.6, 2.4), "glass")
+box("ENV_transom", (W / 2, DOOR_Y, 2.34), (0.02, DOOR_W, 0.2), "glass")
+box("ENV_glass_head_front", (W / 2, -2.2, 2.47), (0.06, 1.62, 0.06), "metal")
 
 # --- media wall: five screens (Atlas draws live status on them) over a stone-topped walnut credenza
 for i, (x, z) in enumerate(SCREENS):
@@ -125,13 +136,13 @@ for k in range(2):
                 h = 0.26 + ((b * 7 + r * 3) % 5) * 0.03
                 box(f"MID_book_{k}_{r}_{b}", (-W / 2 + 0.27, y - 0.6 + b * 0.14, z + 0.015 + h / 2), (0.24, 0.05, h), "book_a" if (b + r) % 3 else "book_b")
 
-# --- lounge, front right: sofa and low table by the glass
-box("MID_sofa_base", (2.6, -1.9, 0.22), (2.0, 0.85, 0.38), "fabric")
-box("MID_sofa_back", (2.6, -2.27, 0.6), (2.0, 0.18, 0.5), "fabric")
-for sx in (-1, 1): box(f"MID_sofa_arm_{sx}", (2.6 + sx * 0.95, -1.9, 0.48), (0.14, 0.85, 0.28), "fabric")
-box("MID_coffee_table", (2.6, -0.95, 0.2), (1.1, 0.55, 0.04), "stone")
+# --- lounge along the glass wall, behind the desk return, so the way in from the door stays clear
+box("MID_sofa_base", (3.43, 1.0, 0.22), (0.85, 2.0, 0.38), "fabric")
+box("MID_sofa_back", (3.8, 1.0, 0.6), (0.18, 2.0, 0.5), "fabric")
+for sy in (-1, 1): box(f"MID_sofa_arm_{sy}", (3.43, 1.0 + sy * 0.95, 0.48), (0.85, 0.14, 0.28), "fabric")
+box("MID_coffee_table", (2.5, 1.0, 0.2), (0.55, 1.1, 0.04), "stone")
 for sx in (-1, 1):
-    for sy in (-1, 1): box(f"MID_ct_leg_{sx}{sy}", (2.6 + sx * 0.5, -0.95 + sy * 0.22, 0.09), (0.03, 0.03, 0.18), "metal")
+    for sy in (-1, 1): box(f"MID_ct_leg_{sx}{sy}", (2.5 + sx * 0.22, 1.0 + sy * 0.5, 0.09), (0.03, 0.03, 0.18), "metal")
 
 # --- plants in the corners
 for k, (x, y) in enumerate([(-3.5, 2.5), (3.55, 2.5), (-3.5, -2.55)]):

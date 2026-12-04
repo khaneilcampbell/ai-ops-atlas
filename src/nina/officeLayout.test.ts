@@ -20,6 +20,16 @@ describe("Nina's private office model", () => {
     expect(NINA_OFFICE.screens.length).toBe(STUDIO_STATIONS.length);
   });
 
+  it("has the glass entrance door where Atlas expects it, with the way in clear of furniture", () => {
+    const [y, w, h] = /DOOR_Y, DOOR_W, DOOR_H = (-?[\d.]+), ([\d.]+), ([\d.]+)/.exec(SCRIPT)!.slice(1).map(Number);
+    expect([-y, w, h]).toEqual([NINA_OFFICE.door.z, NINA_OFFICE.door.w, NINA_OFFICE.door.h]);
+    expect(SCRIPT).toMatch(/box\("ENV_door_leaf".*"glass"\)/);
+    // Nothing on the floor in front of the door: every sofa or table piece sits behind the bay (script y > -1.3).
+    const lounge = [...SCRIPT.matchAll(/box\("MID_(?:sofa|coffee)[^,]*, \((-?[\d.]+)[^,]*, (-?[\d.]+)/g)];
+    expect(lounge.length).toBeGreaterThanOrEqual(3);
+    for (const m of lounge) expect(Number(m[2]), m[0]).toBeGreaterThan(-1.3);
+  });
+
   it("the exported model has the screen frames where Atlas draws the live screens", () => {
     const frames = gltf().nodes.filter((n) => n.name.startsWith("SCREEN_")).sort((a, b) => a.name.localeCompare(b.name));
     expect(frames.length).toBe(NINA_OFFICE.screens.length);

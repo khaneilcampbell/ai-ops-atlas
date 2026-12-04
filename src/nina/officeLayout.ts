@@ -13,6 +13,8 @@ export const NINA_OFFICE = {
   /** Screen centres on the media wall, front face of each frame (script SCREENS, WALL_Y). */
   screens: [-2.6, -1.3, 0, 1.3, 2.6].map((x) => ({ x, y: 1.62, z: -2.84 })),
   screen: { w: 1.16, h: 0.68 },
+  /** The glass entrance door in the front bay of the glass wall on the right (script DOOR_Y, DOOR_W, DOOR_H). */
+  door: { x: 4, z: 1.83, w: 0.88, h: 2.2 },
 } as const;
 
 /** The room scaled to fit inside a floor of w by d with a margin, never stretched. */
