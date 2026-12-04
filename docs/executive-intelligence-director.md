@@ -45,6 +45,13 @@ in the PR) lists what exists and what is missing.
   draft "Atlas · Mission Reconciliation" (`KVKqPrbPxAfB0V3u`, `ops/n8n/atlas-mission-reconciliation.sdk.js`)
   calls it every 15 minutes and saves every run. It is **unpublished**; publishing it is Khaneil's call.
 
+- **Lifecycle names (step 2.3).** The engine's state machines (`src/missions/lifecycle.ts`) already
+  refuse any move not in their tables. `missionLifecycle` and `taskLifecycle` read Khaneil's names
+  from those states: Draft, Planned, Assigned, Running, Awaiting Approval, Validating, Completed,
+  Failed, Blocked, Cancelled, Retrying and Needs Review. A running mission shows what it waits on
+  first (approval, then review, then a retry). The API returns them as `lifecycle`; nothing is stored
+  twice. The Missions panel shows them in a later step.
+
 ## Autonomy: how the brief's principles map onto what exists
 
 | Brief | Mission Control level (client ceiling) | Mission autonomy (server) |

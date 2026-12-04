@@ -244,6 +244,23 @@ export const MISSION_LIMITS = {
   maxMissionHours: 72,
 } as const;
 
+/** Khaneil's lifecycle names (spec 1B), read from the state machines in lifecycle.ts. */
+export const LIFECYCLE = [
+  "Draft",
+  "Planned",
+  "Assigned",
+  "Running",
+  "Awaiting Approval",
+  "Validating",
+  "Completed",
+  "Failed",
+  "Blocked",
+  "Cancelled",
+  "Retrying",
+  "Needs Review",
+] as const;
+export type Lifecycle = (typeof LIFECYCLE)[number];
+
 // ---- Views (what the API returns) --------------------------------------------------------------
 
 export interface MissionTaskView {
@@ -272,6 +289,8 @@ export interface MissionTaskView {
   deliverables: string[];
   startedAt: string | null;
   finishedAt: string | null;
+  /** Khaneil's lifecycle name for the task (lifecycle.ts taskLifecycle). */
+  lifecycle?: Lifecycle;
 }
 
 export interface MissionView {
@@ -283,6 +302,8 @@ export interface MissionView {
   sponsor: string;
   coordinator: string;
   state: MissionState;
+  /** Khaneil's lifecycle name for the mission (lifecycle.ts missionLifecycle). */
+  lifecycle?: Lifecycle;
   stateReason: string | null;
   priority: Priority;
   autonomy: MissionAutonomy;

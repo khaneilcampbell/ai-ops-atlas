@@ -536,7 +536,11 @@ describe("owner routes", () => {
     });
     const created = await forOwner(post({ objective }), {}, "missions", { ...seams(), suggest });
     const { mission } = (await created.json()) as { mission: { id: string } };
-    expect((await view(mission.id)).tasks.map((t) => t.work)).toContain("research.competitors");
+    const v = await view(mission.id);
+    expect(v.tasks.map((t) => t.work)).toContain("research.competitors");
+    // Khaneil's lifecycle names come back with the view, read from the stored states.
+    expect(v.lifecycle).toBe("Planned");
+    expect(v.tasks.every((t) => typeof t.lifecycle === "string")).toBe(true);
     const events = await db.query<{ kind: string; detail: string }>("SELECT kind, detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'plan.suggested'", [mission.id]);
     expect(events).toHaveLength(1);
     expect(JSON.parse(events[0].detail)).toMatchObject({ state: "used", execution_id: "1500" });

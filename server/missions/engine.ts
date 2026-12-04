@@ -50,7 +50,9 @@ import {
   canMoveMission,
   canMoveTask,
   isTerminalMission,
+  missionLifecycle,
   type MissionEvent,
+  taskLifecycle,
 } from "../../src/missions/lifecycle";
 import {
   planMission,
@@ -2352,6 +2354,7 @@ export async function missionView(
       .map((x) => x.deliverable_key),
     startedAt: ts(t.started_at),
     finishedAt: ts(t.finished_at),
+    lifecycle: taskLifecycle(t),
   }));
   return {
     id: m.id,
@@ -2362,6 +2365,7 @@ export async function missionView(
     sponsor: m.sponsor,
     coordinator: m.coordinator,
     state: m.state,
+    lifecycle: missionLifecycle(m.state, tasks),
     stateReason: m.state_reason,
     priority: m.priority,
     autonomy: m.autonomy,
