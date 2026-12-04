@@ -106,7 +106,7 @@ describe('selecting the moving gold jet',()=>{
   }
  });
  it('draws the selection outline and frames the camera on the live jet',()=>{
-  const map=readFileSync(join(__dirname,'Map3D.tsx'),'utf8');
+  const map=['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync(join(__dirname,f),'utf8')).join('\n');
   expect(map).toContain('if (key === GOLD_JET_KEY && scene.airport) return goldJetOutline(scene.airport);');
   expect(map).toContain('if (a?.track && groupRef.current) a.track(groupRef.current);');
   expect(map).toContain('goldJetBounds(live, scene.airport?.west)');

@@ -125,7 +125,7 @@ describe("Atlas Stadium",()=>{
   });
   it("is named Atlas Stadium on the plaque, at the roof's crown",()=>{
     expect(STADIUM_NAME).toBe("Atlas Stadium");
-    const map=readFileSync(join(__dirname,"Map3D.tsx"),"utf8");
+    const map=['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync(join(__dirname,f),'utf8')).join('\n');
     expect(map).toMatch(/plaque\(\{id:STADIUM_KEY,select:STADIUM_KEY,name:STADIUM_NAME,[^}]*roof:TERRACE_H\+stadiumCrown\(\)/);
     const panel=readFileSync(join(__dirname,"../../components/DetailPanel.tsx"),"utf8");
     expect(panel).toContain('title="Atlas Stadium"');

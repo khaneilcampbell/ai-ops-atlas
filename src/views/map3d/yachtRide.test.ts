@@ -43,7 +43,7 @@ describe('the yacht can be selected wherever she is',()=>{
   expect(yachtLive.berth).toBe(berth);
  });
  it('moves her nameplate and outline with her and frames her live pose',()=>{
-  const map=read('Map3D.tsx');
+  const map=['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>read(f)).join('\n');
   expect(map).toContain('label.follow=');
   expect(map).toContain('if (key === YACHT_KEY) return yachtOutline();');
   expect(map).toContain('sailing ? yachtBoundsAt(sailing)');
@@ -95,7 +95,7 @@ describe('riding the yacht on the map',()=>{
   expect(openSide(at(Math.PI/2),1)).toBe(1);expect(openSide(at(Math.PI/2),-1)).toBe(-1);
  });
  it('follows the gold jet design rules inside: see-through overlay, map draws, quiet tags, no out-of-date panel text',()=>{
-  const overlay=read('../office/YachtInterior.tsx'),ride=read('../office/YachtRide.tsx'),css=read('../../styles/yachtRide.css'),map=read('Map3D.tsx'),panel=read('../../components/DetailPanel.tsx');
+  const overlay=read('../office/YachtInterior.tsx'),ride=read('../office/YachtRide.tsx'),css=read('../../styles/yachtRide.css'),map=['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>read(f)).join('\n'),panel=read('../../components/DetailPanel.tsx');
   expect(overlay).toContain('yacht-interior riding');expect(overlay).not.toContain('<Canvas');
   expect(css).toMatch(/\.yacht-interior\.riding[^{]*\{[^}]*background:transparent/);
   expect(ride).toContain('className="ride-room-tag yacht"');expect(css).toMatch(/\.ride-room-tag\.yacht\{[^}]*pointer-events:none/);

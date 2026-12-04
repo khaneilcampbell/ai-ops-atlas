@@ -1,0 +1,1 @@
+- 2026-12-02 · Split the 2D map's code into smaller files (drawing pieces, ground, Connections menu); nothing changes on screen (#611)
