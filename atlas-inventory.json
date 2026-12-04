@@ -776,7 +776,7 @@
   },
   {
    "id": "atlas-executive",
-   "name": "Central AI Orchestrator",
+   "name": "Executive Intelligence Director",
    "kind": "Automation",
    "status": "paused",
    "building_id": "project:ai-ops-atlas",
@@ -785,7 +785,7 @@
    "owned_by": "agent-operations-lead",
    "project": "ai-ops-atlas",
    "runtime": "Atlas web site functions; n8n Cloud for dispatched tasks",
-   "trigger": "Goal from Khaneil in Mission Control, once its n8n workflows are published; both are drafts today (Atlas · Executive Dispatch, Atlas · Executive Schedule every 30 minutes)",
+   "trigger": "Goal from Khaneil in Mission Control. Held paused in Atlas by Khaneil (2026-11-29) although Atlas · Executive Dispatch and Atlas · Executive Schedule (every 30 minutes) are published in n8n (checked 2026-12-04)",
    "source": "server/executive/engine.ts"
   },
   {
@@ -2292,6 +2292,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-04T08:41:36.117Z",
- "commit": "e5cf1cb39f4aa91b87a46706d41eaeec86aac00f"
+ "generated_at": "2026-12-04T08:48:06.878Z",
+ "commit": "ddadc5473e2cb81c1ddaf70b64e72ebb1a951987"
 }
