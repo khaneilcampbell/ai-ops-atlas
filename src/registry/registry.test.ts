@@ -38,10 +38,10 @@ describe("bundled registry", () => {
   const { catalog, issues } = buildCatalog(files);
   const entries = buildRegistry(catalog, {}, null);
 
-  it("keeps all 7 projects and 86 agents discoverable with no manifest problems", () => {
+  it("keeps all 7 projects and 87 agents discoverable with no manifest problems", () => {
     expect(issues).toEqual([]);
     expect(catalog.projects).toHaveLength(7);
-    expect(entries).toHaveLength(86);
+    expect(entries).toHaveLength(87);
   });
 
 
@@ -56,7 +56,7 @@ describe("bundled registry", () => {
 
   it("classifies every registered item", () => {
     const s = summarize(entries);
-    expect(s.byClass).toEqual({ A: 31, B: 16, C: 28, D: 10, E: 1, F: 0, unclassified: 0 });
+    expect(s.byClass).toEqual({ A: 31, B: 16, C: 29, D: 10, E: 1, F: 0, unclassified: 0 });
     expect(entries.every((e) => e.profile.category !== "uncategorized")).toBe(true);
   });
 
@@ -303,7 +303,7 @@ describe("directory", () => {
   it("groups by agent type in type order and by project", () => {
     const g = groupEntries(entries, "classification");
     expect(g.map((x) => x.key)).toEqual(["A", "B", "C", "D", "E"]);
-    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(86);
+    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(87);
   });
 
   it("sorts verified runs first and keeps the rest stable by title", () => {
@@ -327,8 +327,9 @@ describe("directory", () => {
     // Dispatch), and 12 owning agents through their automations (the Career Studio Lead since 2026-11-29). 64 since
     // 2026-12-01: the Business Performance Analyst owns no automation (Agent Organization 2.0). 65 since
     // 2026-12-04: Atlas Engineering dropped from level 3 to 2 (Intel review), so its GitHub runner
-    // workflow now counts as its source; level 3 agents count only through production reports.
-    expect(s.observable).toBe(65);
+    // workflow now counts as its source; level 3 agents count only through production reports. 66 since
+    // 2026-12-04: Nadia's Tech Accessories Price Watch links its n8n workflow.
+    expect(s.observable).toBe(66);
   });
 });
 

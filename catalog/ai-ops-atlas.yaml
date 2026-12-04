@@ -1787,6 +1787,83 @@ agents:
         technical: docs/benjaire-finance.md#trading-desk
         runbook: docs/runbooks/ai-ops-atlas.md#trading-desk
         last_review: 2026-11-24
+  - id: tech-accessories-price-watch
+    name: Tech Accessories Price Watch
+    purpose: >-
+      n8n workflow, no AI. Every Monday at 8am New York it reads the public product lists of tech accessory
+      brands (Satechi, ESR, Native Union, Twelve South, Mous, Spigen, Burga), sorts their accessories into
+      categories and writes a brief of price ranges and week-on-week price changes, with a price spreadsheet,
+      to the Output Library. When prices move it files one low-priority task through the Task desk. Facts only,
+      for Khaneil's plan to sell tech accessories; it never buys, sells or contacts anyone.
+    framework: n8n
+    owned_by: market-research            # Nadia Ferreira's own workflow, at Khaneil's request 2026-12-04
+    model: None (plain code, no AI step)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Mondays 8am New York (n8n draft, not published yet)
+    last_run: 2026-12-04T10:21:00Z
+    history:
+      - at: 2026-12-04
+        event: "Built at Khaneil's request as Nadia's first workflow. Hand run 1608 read 8 of 14 brands; six have no public product list and Ugreen's store lists placeholder prices, so 7 brands are kept. The brief and price spreadsheet were saved to the Output Library"
+    links:
+      - label: n8n workflow (Nadia · Tech accessories price watch)
+        url: https://khancam15.app.n8n.cloud/workflow/cXim3QOlgozbm4VW
+    permissions:
+      - Reads public store product lists (/products.json) with a plain GET; no logins, no keys
+      - 'Atlas Output Library: saves the brief and price spreadsheet through the existing "Atlas reports" credential'
+      - 'Atlas Task desk: files at most one low-priority task a week through the Task desk sub-workflow'
+    registry:
+      title: "Market & Growth · Tech Accessories Price Watch"
+      tier: specialized
+      category: business
+      subcategory: Market research
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow cXim3QOlgozbm4VW; reading, sorting and comparing prices is plain code with no model calls. Hand run 1608 on 2026-12-04 saved both files to the Output Library
+      mission:
+        problem: Khaneil plans to sell tech accessories and needs to know what comparable brands charge and when they change prices.
+        outcomes:
+          - A weekly brief of price ranges by accessory category
+          - Week-on-week price changes and new products, with links to each product
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Read each brand's public product list, Sort accessories into categories, Work out price ranges and sales, Compare with last week, Save the brief and spreadsheet, File a task when prices move]
+        tools: [Output Library]
+        inputs: [Public product lists of 7 tech accessory brands]
+        outputs: [Tech accessories price watch brief, Tech accessories prices spreadsheet, A low-priority Atlas task when prices move]
+        dependencies:
+          - n8n Cloud, with the Atlas reports credential
+          - atlas-task-writer
+        limitations:
+          - Only brands whose stores publish a public product list; Anker, Nomad, dbrand, Rhinoshield, PopSockets and Peak Design don't
+          - Lowest variant price in each store's own currency; no shipping or tax
+          - Categories come from product names and tags, so a few products can land in the wrong one
+          - Changes start from the second Monday run; hand runs never move the comparison snapshot
+      goals:
+        objective: Show Khaneil what tech accessories cost and how prices move, every week, at no running cost.
+        review_frequency: Monthly
+        kpis:
+          - name: Brands read
+            kind: reliability
+            target: All 7 brands read each week
+            basis: The Stores section of each brief
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Facts only. No AI, no purchases, no messages to anyone; it files at most one low-priority task a week.
+        approval: Built as a draft; Khaneil publishes it in n8n
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      cost:
+        budget: No model calls
+      docs:
+        runbook: docs/runbooks/ai-ops-atlas.md#tech-accessories-price-watch
+        last_review: 2026-12-04
   - id: atlas-release-manager
     name: Atlas Release Manager
     purpose: >-
