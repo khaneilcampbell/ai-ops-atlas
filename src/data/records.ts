@@ -7,6 +7,9 @@
 import { TASK_PRIORITIES, TASK_SOURCES, TASK_STATUSES } from "../tasks/types";
 import type { MemoryOverview } from "./memory";
 
+/** Where the Atlas database lives (server/data/db.ts; Supabase project "atlas"). Shown in fine print under each database view. */
+export const DATABASE_HOST = 'Supabase Postgres · project "atlas" · via Cloudflare Hyperdrive';
+
 export const AREAS = ["business", "projects", "career", "life", "finance"] as const;
 export type Area = (typeof AREAS)[number];
 export const AREA_LABEL: Record<Area, string> = { business: "Business", projects: "Projects", career: "Career", life: "Life", finance: "Finance" };

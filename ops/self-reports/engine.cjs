@@ -250,6 +250,8 @@ function databaseOf(agent, ctx) {
   return { connected: true, note: 'Connected', windowDays: atlas.windowDays || 30, ...total,
     lastRunAt: entries.reduce((m, e) => later(m, e.lastRunAt), null), lastFailureAt: entries.reduce((m, e) => later(m, e.lastFailureAt), null), memoryUpdatedAt: entries.reduce((m, e) => later(m, e.memoryUpdatedAt), null), entries };
 }
+/** Same text as src/data/records.ts DATABASE_HOST (a test keeps them equal). */
+const DATABASE_HOST = 'Supabase Postgres · project "atlas" · via Cloudflare Hyperdrive';
 /** Levels from src/registry/types.ts AUTONOMY_INFO (keep the labels in step). */
 const AUTONOMY_LEVELS = ['Observe', 'Recommend', 'Approval required', 'Limited autonomous execution', 'Advanced orchestration'];
 /** Evidence an agent needs before Khaneil considers a higher autonomy level. Fixed numbers, never a model's opinion. */
@@ -708,6 +710,7 @@ function buildPdf(c) {
           db.entries.map((e) => Object.assign([e.name, e.runs, e.failed, e.inputTokens + e.outputTokens, '$' + e.costUsd.toFixed(2), e.memoryItems, e.memoryVerified + ' / ' + e.memoryToCheck + ' / ' + e.memoryProcedures], { colors: [null, null, e.failed ? P.bad : null, null, null, null, e.memoryToCheck ? P.warn : null] })));
         para('Reviews of its runs: ' + (db.feedback ? db.feedbackPassed + ' of ' + db.feedback + ' passed' : 'none recorded') + ' · Lessons learned: ' + db.memoryLessons + (db.memoryUpdatedAt ? ' · Memory last updated ' + fmtLocal(db.memoryUpdatedAt, tz) : '') + '. Only Khaneil verifies memory; what agents write stays unverified until then.', 7.5, false, '#374151');
       }
+      need(10); { const t = 'Source: ' + DATABASE_HOST; text(X1 - widthOf(lat(t), 6.5) - 2, y, t, 6.5, false, P.grey); } y -= 10;
     }
     if (d && d.autonomy) {
       const au = d.autonomy;
@@ -997,5 +1000,5 @@ function agentFiles(c) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { databaseRows, autonomyRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA };
+module.exports = { DATABASE_HOST, databaseRows, autonomyRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA };
 // @export-end

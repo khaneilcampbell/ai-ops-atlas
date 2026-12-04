@@ -9,7 +9,7 @@ import {
   barMax, countOf, firstName, parseWorkReport, readable, sameRun, WORK_REPORT_TASK, workReportFiles,
   type WorkReport as Report, type WorkReportAutonomy, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportOrg,
 } from "../../selfReports/workReport";
-import { AgentMemoryPanel } from "../tasks/MemoryPanels";
+import { AgentMemoryPanel, DbSource } from "../tasks/MemoryPanels";
 import "../../styles/workReport.css";
 
 // The agent's daily work report inside Atlas (Khaneil, 2026-12-04): the same report the Data Intelligence
@@ -254,6 +254,7 @@ function DatabaseCard({ db }: { db: WorkReportDatabase }) {
       <div className="wr-card">
         <div className="wr-t">Atlas database and agent memory · in this report</div>
         <p className="muted small">{db.note}. Runs, cost and memory recorded in Atlas are unknown in this report, not zero. The live view below reads the database directly.</p>
+        <DbSource />
       </div>
     );
   return (
@@ -283,6 +284,7 @@ function DatabaseCard({ db }: { db: WorkReportDatabase }) {
         </div>
       )}
       {!db.entries.length && <p className="muted small">The database holds no runs, memory or reviews for this agent or the automations it owns.</p>}
+      <DbSource />
     </div>
   );
 }

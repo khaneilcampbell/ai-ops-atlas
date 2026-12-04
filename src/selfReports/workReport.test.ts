@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import type { OutputSummary, OutputVersion } from "../library/model";
+import { DATABASE_HOST } from "../data/records";
 import { SELF_REPORTS } from "./selfReports";
 import { barMax, countOf, hasWorkReport, parseWorkReport, sameRun, WORK_REPORT_SCHEMA, workReportFiles, workReportKeys } from "./workReport";
 
@@ -66,6 +67,10 @@ describe("database and autonomy sections", () => {
     expect(r.detail?.autonomy?.checks.length).toBe(8);
     expect(r.detail?.database).toEqual({ connected: false, note: "Not connected yet: the report key is not set up" });
     expect(parseWorkReport(dataOf("on-request")).detail?.autonomy).toMatchObject({ level: null, label: "Not documented", next: null });
+  });
+
+  it("names the same database host as the app's database views", () => {
+    expect(E.DATABASE_HOST).toBe(DATABASE_HOST);
   });
 
   it("reads database counts and never upgrades an unknown check to met", () => {

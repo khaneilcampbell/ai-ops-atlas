@@ -470,6 +470,7 @@ describe("Atlas database and agent memory in each report", () => {
     const pdf = Buffer.from(f.base64, "base64").toString("latin1");
     expect(pdf).toContain("Atlas database and agent memory \\(last 30 days\\)");
     expect(pdf).toContain("Reviews of its runs: 3 of 4 passed");
+    expect(pdf).toContain("Source: Supabase Postgres");
     const rows = E.databaseRows(c);
     expect(rows.find((r) => r.recorded_for === "Demo Record Sync")).toMatchObject({ runs: 2, to_check: 1 });
     expect(E.workbookSheets(c).map((s) => s.name)).toEqual(expect.arrayContaining(["Atlas Database", "Autonomy"]));
