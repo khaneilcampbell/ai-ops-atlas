@@ -110,3 +110,10 @@ adds `bench`, `display`, `grandstand` and `deck` to `OBJECT_TYPES`, with their a
 - Who is there comes from the day plan (`objectOccupants`), the same source the map draws. If the spot can't be
   reached before work, the agent goes to the nearest place of the same kind instead.
 - Simulated only: no object starts work, sends a message or buys anything.
+
+## Seeing riders through the car windows (`src/views/map3d/atlasPod.ts`)
+
+The four Atlas cars are glass-cabin pods: corner pillars, a glass roof and glass on every side (`atlasPodGlass`, drawn
+see-through in `living.tsx`), with one bench at the back. The agent riding sits on that bench, scaled to fit under the
+roof (`ATLAS_POD.figure`), facing the way the car goes (`agentRides.ts` `carSeatAt`, `routinePose.ts`). One shape for
+both: `atlasPod.test.ts` fails if the rider would stop fitting or anything opaque would block the windows.

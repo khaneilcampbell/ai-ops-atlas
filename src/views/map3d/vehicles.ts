@@ -1,6 +1,7 @@
 import {TRANSPORT} from "./transportScale";
 import {lanePath} from "./highway";
 import { hash } from "../mapLayout";
+import { ATLAS_POD } from "./atlasPod";
 import { LANE_OFF, ROAD_W, type Pt, type Pt3, type Ring } from "./roads";
 import { buildStreetGraph, plazaRings, streetLines } from "./streetGraph";
 import type { Scene3D } from "./scene";
@@ -9,7 +10,7 @@ import type { Scene3D } from "./scene";
 // in the right-hand lane with a stop before every junction. Pure data, so the routes can be checked
 // against the map without rendering anything.
 
-export type VehicleKind = "sedan" | "van" | "service" | "sports" | "delivery" | "parcel" | "bus" | "taxi" | "pickup" | "semi" | "gwagon" | "bmw" | "convertible";
+export type VehicleKind = "atlas" | "sedan" | "van" | "service" | "sports" | "delivery" | "parcel" | "bus" | "taxi" | "pickup" | "semi" | "gwagon" | "bmw" | "convertible";
 
 export type { Pt };
 
@@ -126,7 +127,7 @@ export function planVehicles(scene: Scene3D): VehiclePlan[] {
     const period = legs.reduce((n, l) => n + l.dur, 0);
     const base = { id: `city:traffic:${k}`, ...FLEET[k % FLEET.length], legs, period, offset: ((hash(`city:${k % loops.length}:offset`) + share * 0.37) % 1) * period };
     // The first few keep to a timetable (so where they'll be is known ahead) and can be called to pick an agent up.
-    return k < ATLAS_CARS && loops.length >= ATLAS_CARS ? { ...base, scheduled: true, atlasCar: { route: order } } : base;
+    return k < ATLAS_CARS && loops.length >= ATLAS_CARS ? { ...base, kind: "atlas" as const, color: ATLAS_POD.color, scheduled: true, atlasCar: { route: order } } : base;
   });
 }
 

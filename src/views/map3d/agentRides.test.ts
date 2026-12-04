@@ -5,7 +5,10 @@ import { agentOps } from "../../routine/operations";
 import { planRoutine, segmentAt, type Segment } from "../../routine/routine";
 import { layoutMap } from "../mapLayout";
 import { planAgentCommutes } from "./agentCommutes";
-import { CAR_BOOKINGS, CityRides, RIDE, bookingsOf, carRiderPoint, laneLine, withTrips } from "./agentRides";
+import { CAR_BOOKINGS, CityRides, RIDE, bookingsOf, carRiderPoint, carSeatAt, laneLine, withTrips } from "./agentRides";
+import { ATLAS_POD } from "./atlasPod";
+import { FIGURE_SCALE } from "./agentFigures";
+import { SCALE } from "./vehicleModels";
 import { planNamedAgents } from "./namedAgentPlan";
 import { CityRoutes, planCityPlaces, routineEnv } from "./routinePlaces";
 import { routinePose } from "./routinePose";
@@ -186,17 +189,21 @@ describe("agents travelling by car and train", () => {
     expect(bookingsOf(ids[0]).length).toBe(0);
   });
 
-  it("hides a rider and puts its badge on the car (never a figure in the road)", () => {
+  it("seats a rider inside the car, seen through its windows, with its badge above the roof (never a figure in the road)", () => {
     const routes = new CityRoutes(places);
     const rides = new CityRides(routes, places.roads, () => NOW);
     const r = dayFor(rides, routes, ids[0], "car");
     const b = asked(ids[0]);
     const wall = (b.times.board + b.times.alight) / 2;
     const pose = routinePose(segmentAt(r, wall)!, { routes, places, personaId: ids[0], slot: 0, open: new Set(), wall, scale: 1 })!;
-    expect(pose.figure).toBe(false);
-    const car = carRiderPoint(ids[0], wall)!;
-    expect(pose.badge![0]).toBeCloseTo(car[0]);
-    expect(pose.badge![2]).toBeCloseTo(car[2]);
+    // Seated inside on the back bench, small enough for the cabin, so it shows through the windows (atlasPod.ts).
+    expect(pose.figure).toBe(true);
+    expect(pose.sit).toBe(1);
+    expect(pose.officeScale).toBeCloseTo(FIGURE_SCALE * ATLAS_POD.figure);
+    const car = carRiderPoint(ids[0], wall)!, seat = carSeatAt(ids[0], wall)!;
+    expect(Math.hypot(seat.x - car[0], seat.z - car[2])).toBeCloseTo(Math.abs(ATLAS_POD.seatX) * SCALE, 5);
+    expect(pose.badge![0]).toBeCloseTo(seat.x);
+    expect(pose.badge![2]).toBeCloseTo(seat.z);
     expect(pose.place).toMatch(/^Riding in an Atlas car to /);
   });
 });

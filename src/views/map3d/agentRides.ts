@@ -3,6 +3,9 @@ import { LANE_OFF, ROAD_W, type Pt3 } from "./roads";
 import { PERIMETER_RAIL } from "./perimeterRailPlan";
 import { STREET_Y, trainClockAt, wallOfTrain, type CityRoutes, type CitySpot } from "./routinePlaces";
 import { drive, TRAVEL_CLOCK } from "./travelLoops";
+import { ATLAS_POD } from "./atlasPod";
+import { TERRACE_H } from "./scene";
+import { SCALE } from "./vehicleModels";
 import { CAR_POSES, DETOURS, legsAt, vehicleAt, type Detour, type Leg, type VehiclePlan } from "./vehicles";
 
 /**
@@ -95,6 +98,20 @@ export function carRiderPoint(personaId: string, wall: number): Pt3 | null {
   // Where the car is drawn (after car following), or where its timetable puts it when the map isn't drawing.
   const p = CAR_POSES.get(b.car.id) ?? vehicleAt(b.car, trainClockAt(wall));
   return [p.x, STREET_Y + p.y + 0.2, p.z];
+}
+
+/**
+ * The seat an agent rides on in an Atlas car at `wall`: on the back bench, facing the way the car goes, at the height
+ * the car's cabin is drawn (atlasPod.ts), so it shows through the windows. Null when it isn't in one.
+ */
+export function carSeatAt(personaId: string, wall: number): { x: number; y: number; z: number; yaw: number } | null {
+  const b = carTripAt(personaId, wall);
+  if (!b) return null;
+  const p = CAR_POSES.get(b.car.id) ?? vehicleAt(b.car, trainClockAt(wall));
+  const len = Math.hypot(p.dx, p.dz) || 1, fx = p.dx / len, fz = p.dz / len;
+  const back = ATLAS_POD.seatX * SCALE;
+  // Vehicles stand on the paving just above the terrace (living.tsx Vehicles y0).
+  return { x: p.x + fx * back, y: TERRACE_H + 0.03 + p.y + ATLAS_POD.seatTop * SCALE, z: p.z + fz * back, yaw: Math.atan2(fx, fz) };
 }
 
 /** Right-hand lane of an open drive: each point moved right of the way the car is going (vehicles.ts keepRightLoop, open ends). */

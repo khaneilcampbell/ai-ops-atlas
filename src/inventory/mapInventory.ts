@@ -124,6 +124,7 @@ const WORKPLACE_KEYS: Record<string, string> = { "Atlas Marketplace": MALL_KEY, 
 const REMOVED_NAMES: Record<string, string> = { skyline: "Skyline" };
 
 const VEHICLE_NAMES: Record<VehicleKind, string> = {
+  atlas: "Atlas car (glass cabin, agents ride inside)",
   sedan: "Sedan",
   van: "Van",
   service: "Service van",

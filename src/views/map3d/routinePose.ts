@@ -7,7 +7,10 @@ import type { Pt3 } from "./roads";
 import { goldJetRide } from "./goldJetIds";
 import { GOLD_JET_NAME, airportClockAt, goldJetLive, goldJetMapPose, goldJetState } from "./goldJetPlan";
 import { riderPoint, type CityPlaces, type CityRoutes } from "./routinePlaces";
-import { carRiderPoint } from "./agentRides";
+import { carSeatAt } from "./agentRides";
+import { ATLAS_POD } from "./atlasPod";
+import { SCALE } from "./vehicleModels";
+import { FIGURE_SCALE } from "./agentFigures";
 import { trainRide } from "./trainRide";
 import { TERRACE_H } from "./scene";
 import { AGENT_BODY, passWidth, seatedOrigin } from "./agentBody";
@@ -193,10 +196,12 @@ export function routinePose(seg: Segment, c: PoseContext): DrawnPose | null {
     return { x: stand[0], y: stand[1], z: stand[2], yaw: spot.yaw, figure: false, badge: c.roofMarker ? null : [stand[0], stand[1] + 0.55, stand[2]], ...(c.roofMarker ? { marked: true } : {}), sit: 0, typing: false, walking: false, officeScale: null, place: where };
     }
     if (kind === "car") {
-      // In an Atlas car between getting in and getting out: its badge rides on the car's roof.
-      const q = c.wall >= seg.times.board - 1000 ? carRiderPoint(c.personaId, c.wall) : null;
+      // In an Atlas car between getting in and getting out: seated on its back bench, small enough to fit under the
+      // roof, so you see it through the windows (atlasPod.ts); its badge rides just above the roof.
+      const q = c.wall >= seg.times.board - 1000 ? carSeatAt(c.personaId, c.wall) : null;
       if (!q) return at(stand[0], stand[1], stand[2], spot.yaw, { place: spot.label });
-      return { x: q[0], y: q[1], z: q[2], yaw: 0, figure: false, badge: [q[0], q[1] + 0.3, q[2]], sit: 1, typing: false, walking: false, officeScale: null, place: seg.note };
+      const k = ATLAS_POD.figure;
+      return at(q.x, seatedOrigin(q.y, c.scale * k), q.z, q.yaw, { sit: 1, officeScale: FIGURE_SCALE * k, badge: [q.x, q.y + (ATLAS_POD.roof - ATLAS_POD.seatTop) * SCALE + 0.22, q.z], place: seg.note });
     }
     const p = riderPoint(c.places, kind, c.personaId, c.wall, c.yacht);
     if (!p) return at(stand[0], stand[1], stand[2], spot.yaw, { place: spot.label });

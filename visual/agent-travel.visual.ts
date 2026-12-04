@@ -1,10 +1,10 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { openAtlas, settle, waitForScene } from "./atlas";
 
 // Agents travelling by car or train (agentRides.ts, Khaneil 2026-11-19): the Travel by choice in the Free time picker,
-// an agent waiting at the kerb for an Atlas car, and riding in it (badge on the car). Map picture only: nothing is run.
+// an agent waiting at the kerb for an Atlas car, and riding in it, seen through the car's glass cabin (close-ups). Map picture only: nothing is run.
 // Review shots, not baselines:
 // TRAVEL_SHOTS=<dir> npx playwright test -c visual/local-chromium.config.ts visual/agent-travel.visual.ts
 const out = process.env.TRAVEL_SHOTS ?? "";
@@ -60,7 +60,30 @@ for (const width of process.env.TRAVEL_WIDTH ? [Number(process.env.TRAVEL_WIDTH)
       if (step && !seen.has(step)) {
         seen.add(step);
         await settle(page, 2);
-        await page.screenshot({ path: join(out, `${width}-${step}.png`) });
+        if (step === "4-riding") {
+          await page.screenshot({ path: join(out, `${width}-${step}.png`) });
+          for (const [tag, d, side] of [["5-close", 0.9, 1], ["6-side", 0.8, -1]] as const) {
+            const png = await page.evaluate(async ({ d, side }) => {
+              const source = await (await fetch("/src/views/map3d/HillsCommunity.tsx")).text();
+              const fiber: typeof import("@react-three/fiber") = await import(source.match(/from\s*["']([^"']*react-three_fiber[^"']*)["']/)![1]);
+              const canvas = document.querySelector("canvas")!, state = fiber._roots.get(canvas)!.store.getState();
+              const badges = state.scene.getObjectByName("named-agent-badges") as import("three").InstancedMesh;
+              const me = (badges.userData.routine as { at: { x: number; y: number; z: number } | null; seg: { note: string } | null }[]).find((a) => a.at && /Riding in an Atlas car/.test(a.seg?.note ?? ""));
+              if (!me?.at) return null;
+              const cam = state.camera as import("three").PerspectiveCamera, keep = { near: cam.near, pos: cam.position.clone(), q: cam.quaternion.clone() };
+              cam.near = 0.01; cam.updateProjectionMatrix();
+              const { x, y, z } = me.at;
+              cam.position.set(x + d * 0.7 * side, y + d * 0.55, z + d * 0.7);
+              cam.lookAt(x, y - 0.35, z);
+              cam.updateMatrixWorld();
+              state.gl.render(state.scene, cam);
+              const png = canvas.toDataURL("image/png");
+              cam.near = keep.near; cam.position.copy(keep.pos); cam.quaternion.copy(keep.q); cam.updateProjectionMatrix();
+              return png;
+            }, { d, side });
+            if (png) writeFileSync(join(out, `${width}-${tag}.png`), Buffer.from(png.split(",")[1], "base64"));
+          }
+        } else await page.screenshot({ path: join(out, `${width}-${step}.png`) });
       }
     }
     expect(seen.size).toBeGreaterThan(0);
