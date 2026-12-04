@@ -129,6 +129,8 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "commercial.strategy": 0.5,
   "commercial.launch_materials": 0.4,
   "commercial.metrics": 0.2,
+  "career.research": 0.5,
+  "finance.unit_economics": 0.3,
 };
 
 type T = MissionTaskPlan;

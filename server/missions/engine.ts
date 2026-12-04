@@ -21,6 +21,7 @@
 // dry run, costing nothing, and never filed as verified work or knowledge. Live dispatch to n8n
 // adapters is Phase 2.
 
+import { agentReadiness, mayTakeWork, type AgentReadinessResult } from "../../src/missions/agentReadiness";
 import type { Db } from "../data/db";
 import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
@@ -50,7 +51,9 @@ import {
   canMoveMission,
   canMoveTask,
   isTerminalMission,
+  missionLifecycle,
   type MissionEvent,
+  taskLifecycle,
 } from "../../src/missions/lifecycle";
 import {
   planMission,
@@ -63,6 +66,7 @@ import {
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
 import {
   EXECUTIVE_OWNER,
   MISSION_COORDINATOR,
@@ -152,6 +156,8 @@ export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: 
 
 export interface MissionAdapter {
   configured: boolean;
+  /** Whether a verified department step runs this work. Absent: the adapter takes any work (tests). */
+  supports?: (work: string) => boolean;
   dispatch(envelope: MissionEnvelope): Promise<DispatchAnswer>;
 }
 
@@ -322,6 +328,11 @@ async function logEvent(
   return r.length > 0;
 }
 
+/** Adds one line to a mission's event log from outside the engine (the Director's plan suggestion). */
+export async function recordMissionEvent(db: Db, missionId: string, kind: string, actor: string, detail: string): Promise<void> {
+  await logEvent(db, { missionId, kind, actor, detail });
+}
+
 async function moveMission(
   db: Db,
   m: MissionRow,
@@ -443,7 +454,10 @@ async function rosterMaps(d: Deps) {
     roster,
     projects: new Map(roster.map((a) => [a.id, a.projectId])),
     names: new Map(roster.map((a) => [a.id, a.name])),
-    status: new Map(roster.map((a) => [a.id, a.status])),
+    readiness: (id: string) => {
+      const a = roster.find((x) => x.id === id);
+      return agentReadiness({ catalogStatus: a?.status, trigger: a?.trigger });
+    },
   };
 }
 
@@ -548,18 +562,16 @@ export async function createMission(
       return missionView(db, id, r.names);
     }
     const plan = checked.value;
-    // Registry status: a lead who isn't active or idle can't be assigned work.
+    // Readiness (src/missions/agentReadiness.ts): a Paused or Unconfigured agent can't be assigned work.
     const unavailable = plan.tasks.filter(
-      (t) =>
-        t.kind !== "approval_gate" &&
-        !["active", "idle"].includes(r.status.get(t.agentId) ?? "missing"),
+      (t) => t.kind !== "approval_gate" && !mayTakeWork(r.readiness(t.agentId).status),
     );
     if (unavailable.length) {
       const why = unavailable
-        .map(
-          (t) =>
-            `${t.agentId} is ${r.status.get(t.agentId) ?? "not in the registry"}`,
-        )
+        .map((t) => {
+          const x = r.readiness(t.agentId);
+          return `${t.agentId} is ${x.status} (${x.reason})`;
+        })
         .join("; ");
       await db.query(
         "UPDATE atlas.missions SET plan = $2::jsonb, plan_problems = $3::jsonb WHERE id = $1",
@@ -821,7 +833,7 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
     }
     // Bounded: each pass settles at least one task or stops.
     for (let pass = 0; pass < 60; pass++)
-      if (!(await step(d, db, m, r.projects))) break;
+      if (!(await step(d, db, m, r.projects, r.readiness))) break;
     const tasks = await tasksOf(db, m.id);
     const status = graphStatus(graphOf(tasks));
     if (status.settled) {
@@ -869,6 +881,7 @@ async function step(
   db: Db,
   m: MissionRow,
   projects: ReadonlyMap<string, string>,
+  readiness: (agentId: string) => AgentReadinessResult,
 ): Promise<boolean> {
   const tasks = await tasksOf(db, m.id);
   const byKey = new Map(tasks.map((t) => [t.plan_key, t]));
@@ -996,6 +1009,37 @@ async function step(
       await runLocal(db, m, t, fresh);
       moved = true;
       continue;
+    }
+    // The agent may have been paused (or retired) in the registry after the plan was approved.
+    const ready = readiness(t.agent_id);
+    if (!mayTakeWork(ready.status)) {
+      const reason = `${t.agent_id} is ${ready.status} (${ready.reason}), so Atlas didn't send this task.`;
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
+      moved = true;
+      continue;
+    }
+    // A live task whose department has no verified adapter is marked unavailable before anything is
+    // sent or reserved, instead of failing after approval with a "not run" report.
+    if (m.mode === "live" && d.adapter?.supports && !d.adapter.supports(t.work)) {
+      const reason = unavailableReason(t.work, t.department);
+      await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(reason, 1000) }, reason);
+      moved = true;
+      continue;
+    }
+    if (m.mode === "live") {
+      const limit = missionLimitRefusal({
+        work: t.work,
+        attemptsSent: fresh.filter((x) => !workKind(x.work)?.local && x.kind !== "approval_gate").map((x) => ({ work: x.work, attempts: x.attempts })),
+        createdAtMs: Date.parse(String(ts(m.created_at))),
+        nowMs: nowOf(d),
+        maxModelCalls: MISSION_LIMITS.maxModelCallsPerMission,
+        maxHours: MISSION_LIMITS.maxMissionHours,
+      });
+      if (limit) {
+        await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { blocked_reason: short(limit, 1000) }, limit);
+        moved = true;
+        continue;
+      }
     }
     const spent = fresh.reduce((s, x) => s + x.cost_usd, 0);
     const reserved = fresh
@@ -1324,7 +1368,8 @@ async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: strin
   };
   const answer = await d.adapter.dispatch(envelope);
   if (answer.state === "refused") {
-    await failAttempt(d, db, m, t, answer.error, false);
+    // readAnswer only calls a 4xx other than 408/429 a refusal: the same send would be refused again.
+    await failAttempt(d, db, m, t, answer.error, false, true);
     return true;
   }
   await logEvent(db, { missionId: m.id, taskId: t.id, kind: answer.state === "accepted" ? "task.sent" : "task.send_unclear", actor: "n8n", detail: answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${t.attempts})` : answer.error });
@@ -1503,8 +1548,25 @@ export async function receiveMessage(
       };
     return receiveIn(d, db, m, parsed.value, sender.role, parsed.suspicious);
   });
-  if (out.status === 200 && out.body.applied)
-    await advance(d, parsed.value.mission_id);
+  // Move the mission on. A repeat of an applied report moves it on too: n8n retries when its first
+  // call was cut off, and that first call may have stored the report but not finished this step
+  // (ATLAS-002, 2026-12-04: the report step stayed pending). The report is already stored, so a
+  // failure here doesn't turn the answer into an error; it is recorded, and the scheduled
+  // reconciliation (or Check now) moves the mission on.
+  if (out.status === 200 && (out.body.applied || out.body.duplicate)) {
+    try {
+      await advance(d, parsed.value.mission_id);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      await d.db
+        .query(
+          "INSERT INTO atlas.mission_events (mission_id, kind, actor, detail) VALUES ($1, 'mission.advance_failed', 'Atlas', $2)",
+          [parsed.value.mission_id, short(`The report was stored, but moving the mission on failed: ${why}`, 500)],
+        )
+        .catch(() => undefined);
+      return { status: 200, body: { ...out.body, advanced: false } };
+    }
+  }
   return out;
 }
 
@@ -1611,6 +1673,24 @@ async function receiveIn(
       "UPDATE atlas.mission_tasks SET external_execution_id = $2 WHERE id = $1",
       [t.id, short(msg.execution_id, 60)],
     );
+  // Model usage goes to the append-only event log, so estimated (max_cost_usd) and actual cost,
+  // calls and tokens can be compared per task without a schema change.
+  if (msg.model_calls !== undefined || msg.input_tokens !== undefined || msg.output_tokens !== undefined)
+    await logEvent(db, {
+      missionId: m.id,
+      taskId: t.id,
+      kind: "task.usage",
+      actor: t.agent_id,
+      key: `usage:${t.id}:${msg.attempt ?? t.attempts}:${msg.message_type}`,
+      detail: JSON.stringify({
+        attempt: msg.attempt ?? t.attempts,
+        model_calls: msg.model_calls ?? null,
+        input_tokens: msg.input_tokens ?? null,
+        output_tokens: msg.output_tokens ?? null,
+        cost_usd: msg.cost_usd ?? null,
+        estimated_max_usd: t.max_cost_usd,
+      }),
+    });
   const cost = msg.cost_usd ?? 0;
   if (cost > 0) {
     await db.query(
@@ -1839,12 +1919,13 @@ async function failAttempt(
   t: TaskRow,
   error: string,
   transient: boolean,
+  /** A refusal that retrying can't fix (a wrong key, an unpublished workflow): fail now, keep the other attempts. */
+  permanent = false,
 ): Promise<void> {
-  const limit =
-    m.mode === "dry_run"
-      ? MISSION_LIMITS.maxAttempts
-      : MISSION_LIMITS.maxAttempts;
-  if (t.attempts < limit) {
+  const limit = MISSION_LIMITS.maxAttempts;
+  if (permanent)
+    error = `${error} Atlas didn't retry: this needs a fix (key or published workflow) first, then press Retry.`;
+  if (!permanent && t.attempts < limit) {
     await moveTask(
       db,
       m,
@@ -1863,7 +1944,7 @@ async function failAttempt(
     "failed",
     MISSION_COORDINATOR,
     { error: short(error, 1000), lease_until: null },
-    `Failed after ${t.attempts} attempts`,
+    permanent ? `Refused on attempt ${t.attempts}; not retried` : `Failed after ${t.attempts} attempts`,
   );
   if (m.mode === "live") {
     const l = lessonFromFailure({
@@ -2118,11 +2199,9 @@ export async function retryTask(
           `${opts.reassignTo} doesn't work in ${dep.name}.`,
           400,
         );
-      if (!["active", "idle"].includes(r.status.get(opts.reassignTo) ?? ""))
-        throw new MissionRefusal(
-          `${opts.reassignTo} is ${r.status.get(opts.reassignTo) ?? "not in the registry"}.`,
-          400,
-        );
+      const ready = r.readiness(opts.reassignTo);
+      if (!mayTakeWork(ready.status))
+        throw new MissionRefusal(`${opts.reassignTo} is ${ready.status}: ${ready.reason}`, 400);
       patch.agent_id = opts.reassignTo;
       patch.authorized_by = null; // an approval for one agent never covers another
     }
@@ -2303,6 +2382,7 @@ export async function missionView(
       .map((x) => x.deliverable_key),
     startedAt: ts(t.started_at),
     finishedAt: ts(t.finished_at),
+    lifecycle: taskLifecycle(t),
   }));
   return {
     id: m.id,
@@ -2313,6 +2393,7 @@ export async function missionView(
     sponsor: m.sponsor,
     coordinator: m.coordinator,
     state: m.state,
+    lifecycle: missionLifecycle(m.state, tasks),
     stateReason: m.state_reason,
     priority: m.priority,
     autonomy: m.autonomy,

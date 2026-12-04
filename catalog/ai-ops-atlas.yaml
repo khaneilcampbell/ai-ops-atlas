@@ -434,23 +434,27 @@ agents:
         last_review: 2026-10-28
 
   - id: atlas-executive
-    name: Atlas Executive
+    name: Executive Intelligence Director
     purpose: >-
-      Central orchestrator in Atlas Headquarters. Takes a goal Khaneil writes in Mission Control, turns it into a checked plan from a fixed template, assigns each task to a registered agent by capability, health, workload and reliability, dispatches outside work through one n8n workflow, and marks the goal complete only after Atlas itself verifies the result. Bounded: at most 8 tasks, 5 open goals, 10 dispatches a day and a $1 default budget per goal; level 4 actions (publish, spend, send, merge, delete) always wait for Khaneil.
+      Executive Intelligence Director in the Atlas Command Center, reporting to Khaneil. Converts natural language objectives into governed organizational missions and coordinates the existing department agents rather than doing their work itself; it never grants itself permissions. Its single-goal control plane takes a goal Khaneil writes in Mission Control, turns it into a checked plan from a fixed template, assigns each task to a registered agent by capability, health, workload and reliability, dispatches outside work through one n8n workflow, and marks the goal complete only after Atlas itself verifies the result. Bounded: at most 8 tasks, 5 open goals, 10 dispatches a day and a $1 default budget per goal; level 4 actions (publish, spend, send, merge, delete) always wait for Khaneil.
     model: None of its own; research tasks use claude-sonnet-5-5 inside the n8n dispatch workflow
     framework: Atlas server engine (Cloudflare Pages Functions + PostgreSQL) + n8n dispatch
     owned_by: agent-operations-lead            # same owner as Atlas Step Runner, the other goal-to-n8n bridge
     runtime: Atlas web site functions; n8n Cloud for dispatched tasks
     status: paused
-    trigger: 'Goal from Khaneil in Mission Control, once its n8n workflows are published; both are drafts today (Atlas · Executive Dispatch, Atlas · Executive Schedule every 30 minutes)'
+    trigger: 'Goal from Khaneil in Mission Control. Held paused in Atlas by Khaneil (2026-11-29) although Atlas · Executive Dispatch and Atlas · Executive Schedule (every 30 minutes) are published in n8n (checked 2026-12-04)'
     source: server/executive/engine.ts
     links:
-      - label: 'n8n workflow: Atlas · Executive Dispatch (draft, runs dispatched tasks)'
+      - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
         url: https://khancam15.app.n8n.cloud/workflow/uNF4qBQDwVb37ygb
-      - label: 'n8n workflow: Atlas · Executive Schedule (draft, reconciles every 30 minutes)'
+      - label: 'n8n workflow: Atlas · Executive Schedule (published, reconciles every 30 minutes; keeps no run history)'
         url: https://khancam15.app.n8n.cloud/workflow/J1bzNxcwUTPC9yw9
-      - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; live organizational missions; Business Operations step in its draft until Khaneil publishes)'
+      - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published with the Business Operations step; other departments report not run)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
+      - label: 'n8n workflow: Atlas · Director Planner (draft, unpublished; one capped planning call once Khaneil switches it on)'
+        url: https://khancam15.app.n8n.cloud/workflow/aBSaGBj7FOq8oV5T
+      - label: 'n8n workflow: Atlas · Mission Reconciliation (draft, unpublished; re-checks open missions every 15 minutes)'
+        url: https://khancam15.app.n8n.cloud/workflow/KVKqPrbPxAfB0V3u
     last_run: null
     permissions:
       - Create goals, plans and tasks in the Atlas database
@@ -463,8 +467,12 @@ agents:
         event: 'Organizational missions Phase 2: live mission tasks can go to the n8n draft "Atlas | Organizational Mission Orchestrator" (unpublished). No department adapter exists yet, so it reports every task back as not run. Live missions stay off until Khaneil sets ATLAS_MISSIONS_LIVE'
       - at: 2026-11-30
         event: 'Organizational missions: Business Operations goes live first. Leila gets web search, Claire gets draft tools, and the orchestrator (now published in n8n) has a Business Operations step in its draft, one Claude call per task. Live missions stay off until Khaneil sets ATLAS_MISSIONS_LIVE'
+      - at: 2026-12-04
+        event: 'Renamed Executive Intelligence Director (Command Center). Live mission work with no verified department adapter is now marked unavailable before it is sent. Still paused; no model planning step is switched on'
+      - at: 2026-12-04
+        event: 'Two n8n drafts added, both unpublished and never run: Atlas · Director Planner (one capped planning call, off until Khaneil sets ATLAS_DIRECTOR_MODEL_PLANNING) and Atlas · Mission Reconciliation (every 15 minutes, no model call, creates no work)'
     registry:
-      title: Central AI Orchestrator
+      title: Executive Intelligence Director
       version: 1.0.0
       tier: central
       category: engineering
@@ -1422,6 +1430,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Trade Desk became Financial Intelligence Analyst, in the Financial Intelligence team. Its id, desk and building are unchanged"
       - at: 2026-12-01
         event: "New read-only job at Khaneil's request: Investment Profile Study. Status paused to idle; trading stays off"
+      - at: 2026-12-04
+        event: 'Leads the new Financial Intelligence mission department, read-only (Khaneil''s seven departments). Missions can plan unit economics for Marcus; live runs wait for grants and a verified n8n step; trading stays off. Desk and building unchanged'
     registry:
       identity:
         display_name: Marcus Reid

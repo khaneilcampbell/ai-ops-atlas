@@ -21,6 +21,7 @@ const FILTERS: { id: RosterFilter; label: string }[] = [
 const COLS: { id: RosterSort | null; label: string }[] = [
   { id: "name", label: "Agent" },
   { id: "role", label: "Role" },
+  { id: null, label: "Readiness" },
   { id: "health", label: "Health" },
   { id: "automations", label: "Automations" },
   { id: "verified", label: "Last verified" },
@@ -44,7 +45,7 @@ export function Roster({ agents, entries, statuses, query, setQuery, prefs, setP
   detail: ReactNode;
 }) {
   const byId = useMemo(() => new Map(entries.map((e) => [e.profile.id, e])), [entries]);
-  const all = useMemo(() => buildRoster(agents, byId), [agents, byId]);
+  const all = useMemo(() => buildRoster(agents, byId, statuses), [agents, byId, statuses]);
   const counts = useMemo(() => rosterCounts(all), [all]);
   const rows = useMemo(() => sortRoster(filterRoster(all, prefs.filter, query), prefs.sort, prefs.desc), [all, prefs, query]);
   // Spend shows only once Atlas tracks it for some agent; a column of "Not tracked" says nothing.
@@ -120,6 +121,7 @@ export function Roster({ agents, entries, statuses, query, setQuery, prefs, setP
                       </button>
                     </td>
                     <td className="small">{r.role}</td>
+                    <td><span className={`roster-ready ready-${r.readiness.status.toLowerCase().replace(" ", "-")}`} title={r.readiness.reason}>{r.readiness.status}</span></td>
                     <td><span className="roster-health"><i className={`op-dot op-${r.operational}`} aria-hidden />{r.inactive ? "Inactive" : OPERATIONAL_LABEL[r.operational]}</span></td>
                     <td>{automations(r)}</td>
                     <td className="small">{r.lastVerifiedAt ? relative(r.lastVerifiedAt) : <span className="muted">No verified run</span>}</td>
