@@ -99,3 +99,5 @@
 .biz-obj-accept { list-style: none; padding-left: 0; }
 .biz-obj-unknown { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 .biz-obj-unknown small { font-family: var(--sans); font-size: var(--text-xs, 11px); font-weight: 400; letter-spacing: normal; text-transform: none; line-height: 1.35; color: var(--ink-2); white-space: normal; }
+.biz-obj-activate { margin-top: var(--space-4); }
+.biz-obj-activate-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }

@@ -118,6 +118,8 @@ key or agent key is ever in the app.
 | `POST approvals` | both | Ask Khaneil before something consequential |
 | `GET approvals/<id>` | both (agents: their own) | Is it still pending, approved, rejected or expired |
 | `POST approvals/<id>/decision` | Khaneil | `{ "decision": "approve" \| "reject", "note"? }` |
+| `GET objectives` | Khaneil | Benjaire's stored objectives (`BJR-…` goal rows): status, target date, budget, day activated. Needs migration 0007 |
+| `POST objectives/<code>/activate` | Khaneil | `{ "targetDate": "YYYY-MM-DD", "budgetUsd": n }`: store the objective as an active Business goal. Target, unit and owner come from `src/business/objectives.ts`, never the request |
 
 `<table>` is one of `goals`, `projects`, `tasks`, `decisions`, `documents`.
 

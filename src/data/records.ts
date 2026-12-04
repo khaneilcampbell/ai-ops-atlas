@@ -397,4 +397,17 @@ export interface DataOverview {
   counts: { runsFailed24h: number; runs24h: number; approvalsPending: number; tasksOpen: number };
   /** Agent memory (migration 0003); null until that migration is applied. */
   memory?: MemoryOverview | null;
+  /** Benjaire's stored objectives (migration 0007), so the Mac app shows what was activated on the web. */
+  objectives?: ObjectiveGoalRow[] | null;
+}
+
+/** A Benjaire objective stored as an atlas.goals row (src/business/objectiveActivation.ts). */
+export interface ObjectiveGoalRow {
+  id: string;
+  code: string;
+  status: string;
+  target_date: string | null;
+  budget_limit_usd: string | number | null;
+  /** YYYY-MM-DD in New York when Khaneil activated it. */
+  activated_on?: string | null;
 }
