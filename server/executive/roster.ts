@@ -1,7 +1,7 @@
 // The Agent Registry as it is on main, for agent selection. Atlas's rule is that only what is on
 // main counts, so the site reads the catalog files from the public repository (the same files the
 // app bundles). No second registry exists: this is a read of the one in catalog/*.yaml, taking only
-// what selection needs (id, name, status, building). The app's full parser (src/catalog/parse.ts)
+// what selection needs (id, name, status, building, trigger). The app's full parser (src/catalog/parse.ts)
 // pulls in Vite-only imports, so a Pages Function can't bundle it; a test checks both agree.
 // Cached for 10 minutes per worker; a failed read throws, and the engine blocks the goal with the
 // reason instead of guessing.
@@ -36,7 +36,8 @@ export function rosterFromFiles(files: Record<string, string>): RosterAgent[] {
     for (const a of d.agents as Record<string, unknown>[]) {
       const id = str(a?.id);
       if (!ID.test(id)) continue;
-      out.push({ id, name: str(a.name) || id, status: str(a.status) || "unknown", projectId });
+      const trigger = str(a.trigger);
+      out.push({ id, name: str(a.name) || id, status: str(a.status) || "unknown", projectId, ...(trigger ? { trigger } : {}) });
     }
   }
   return out;

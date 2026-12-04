@@ -27,16 +27,9 @@ export type DetailState =
   | { state: "error"; message: string }
   | { state: "ready"; value: MissionDetail };
 
-/**
- * Work the published orchestrator really does in a live mission (n8n rCZxvlIzXlXCSr1c,
- * Business Operations step, published 2026-11-30). Every other department reports "not run",
- * which fails that task. Update this with each department step Khaneil publishes.
- */
-export const LIVE_WORK: ReadonlySet<string> = new Set([
-  "research.market",
-  "research.competitors",
-  "requirements.customer",
-]);
+/** Moved to adapters.ts so the engine reads the same list. Re-exported for existing imports. */
+export { LIVE_WORK } from "./adapters";
+import { LIVE_WORK } from "./adapters";
 
 /**
  * One-click objectives for the new-mission form. Each plans to Business Operations work only and

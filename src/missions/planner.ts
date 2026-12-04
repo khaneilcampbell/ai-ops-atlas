@@ -12,6 +12,7 @@ import {
   PRIORITIES,
   type DepartmentId,
   type MissionAutonomy,
+  type MissionClassification,
   type MissionMode,
   type MissionPlan,
   type MissionRequest,
@@ -40,6 +41,9 @@ export interface ValidRequest {
   constraints: string[];
   template: string | null;
   mode: MissionMode;
+  /** Known, non-local work kinds a planning model suggested; [] when none. */
+  suggestedWork: string[];
+  classification: MissionClassification;
 }
 
 /** The request itself, before any plan. */
@@ -129,6 +133,9 @@ export function validateMissionRequest(
     else problems.push("Autonomy must be level 1, 2 or 3.");
   }
   const mode: MissionMode = o.mode === "live" ? "live" : "dry_run";
+  const suggestedWork = Array.isArray(o.suggestedWork)
+    ? [...new Set(o.suggestedWork.filter((w): w is string => typeof w === "string" && !!workKind(w) && !workKind(w)!.local))].slice(0, 8)
+    : [];
   return problems.length
     ? { ok: false, problems }
     : {
@@ -145,6 +152,8 @@ export function validateMissionRequest(
           constraints,
           template,
           mode,
+          suggestedWork,
+          classification: o.classification === "personal" ? "personal" : "business",
         },
       };
 }
@@ -162,6 +171,8 @@ const ORDER: DepartmentId[] = [
   "command_center",
   "security_infrastructure",
   "product_growth",
+  "personal_career",
+  "financial_intelligence",
 ];
 
 /** Draft the mission plan. A template is used as is; otherwise Yusuf composes one from department contracts. */
@@ -180,12 +191,13 @@ export function planMission(
     const plan = TEMPLATES[req.template].build();
     return {
       ok: true,
-      value: { plan: withHeld(plan, heldForOwner), heldForOwner },
+      value: { plan: { ...withHeld(plan, heldForOwner), classification: req.classification }, heldForOwner },
     };
   }
-  const want = new Set(
-    WORK_KINDS.filter((w) => !w.local && w.signals.test(text)).map((w) => w.id),
-  );
+  const want = new Set([
+    ...WORK_KINDS.filter((w) => !w.local && w.signals.test(text)).map((w) => w.id),
+    ...req.suggestedWork,
+  ]);
   // Asked-for deliverables pull in the work that produces them.
   for (const d of req.deliverables) {
     const hit = Object.entries(DELIVERABLES).find(
@@ -256,6 +268,7 @@ export function planMission(
     "research.competitors",
     "requirements.customer",
     "research.customer_feedback",
+    "career.research",
   ]
     .filter((w) => want.has(w))
     .map((w) => add(w, [plan]));
@@ -294,6 +307,8 @@ export function planMission(
   }
   for (const w of ["review.access", "monitor.health"])
     if (want.has(w) && !engineering.length) last = [add(w, last.slice(0, 4))];
+  // Unit economics read the research above (read-only; Marcus never trades or moves money).
+  if (want.has("finance.unit_economics")) last = [add("finance.unit_economics", last.slice(0, 4))];
   const commercial = [
     "commercial.pricing",
     "commercial.strategy",
@@ -340,6 +355,7 @@ export function planMission(
   const composed: MissionPlan = {
     schema: "atlas-mission-plan/1",
     template: null,
+    classification: req.classification,
     summary:
       `Yusuf involves ${names.length ? names.join(", ") : "no other department"} for this objective, in dependency order${gates ? `, with ${gates} approval gate${gates > 1 ? "s" : ""} for you` : ""}. Departments not needed stay out. Nothing outside Atlas is published, bought, deployed or sent.`.slice(
         0,

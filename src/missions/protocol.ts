@@ -88,6 +88,10 @@ export interface MissionMessage {
   nonce?: string;
   execution_id?: string;
   cost_usd?: number;
+  /** Model usage the workflow reports for this attempt (recorded in the mission's event log). */
+  model_calls?: number;
+  input_tokens?: number;
+  output_tokens?: number;
   dry_run?: boolean;
   sent_at: string;
 }
@@ -96,6 +100,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AGENT = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const isObj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
+/** A whole number from 0 to max, or null. */
+const int = (v: unknown, max: number): number | null =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
 const str = (v: unknown, max: number, min = 1): v is string =>
   typeof v === "string" && v.length >= min && v.length <= max;
 const DEPTS = new Set<string>([...DEPARTMENT_IDS, "executive"]);
@@ -214,6 +221,9 @@ export function parseMessage(
     raw.cost_usd < 100
       ? { cost_usd: raw.cost_usd }
       : {}),
+    ...(int(raw.model_calls, 50) !== null ? { model_calls: int(raw.model_calls, 50)! } : {}),
+    ...(int(raw.input_tokens, 2_000_000) !== null ? { input_tokens: int(raw.input_tokens, 2_000_000)! } : {}),
+    ...(int(raw.output_tokens, 2_000_000) !== null ? { output_tokens: int(raw.output_tokens, 2_000_000)! } : {}),
     ...(raw.dry_run === true ? { dry_run: true } : {}),
     sent_at: new Date(raw.sent_at).toISOString(),
   };

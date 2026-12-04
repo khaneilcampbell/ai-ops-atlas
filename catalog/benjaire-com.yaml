@@ -99,6 +99,7 @@ agents:
           - No KPI is defined yet; Atlas sees each request's result through the run feed once ATLAS_FEED_URL and ATLAS_FEED_TOKEN are set
         improvements:
           - Retry the Flow forward on 429 and 5xx with an inquiry id so n8n can drop duplicates
+          - 'Prove CONTACT_PAUSED and CHECKOUT_PAUSED work: a Worker test for each in benjaire.com and one live check on production (Intel review 2026-12-04 kept level 3 on that condition). Not documented as tested yet'
         last_review: 2026-10-28
 
   - id: benjaire-flow-intake
@@ -463,7 +464,7 @@ agents:
     trigger: Runs inside the Benjaire Product Lab agent (monthly task, or when Khaneil asks it in chat)
     last_run: null
     links:
-      - label: 'n8n workflow: Atlas · Executive Dispatch (draft, opportunity reports for the Atlas Executive)'
+      - label: 'n8n workflow: Atlas · Executive Dispatch (published, opportunity reports for the Executive Intelligence Director)'
         url: https://khancam15.app.n8n.cloud/workflow/uNF4qBQDwVb37ygb
     permissions:
       - 'Anthropic web search, shared with the Product Lab agent (at most 5 per run)'

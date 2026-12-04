@@ -20,6 +20,7 @@ import { Portfolio } from "./agents/Portfolio";
 import { PortfolioReview } from "./agents/PortfolioReview";
 import { Team } from "./agents/Team";
 import { Roster, type RosterPrefs } from "./agents/Roster";
+import { Sheet } from "./agents/Sheet";
 import { RegistryRefresh } from "./agents/RegistryRefresh";
 import { Roles, type RoleView } from "./agents/Roles";
 import { roleDirectory, SKILL_OF } from "../catalog/essentialRoles";
@@ -29,7 +30,7 @@ import { identityFor } from "../registry/identity";
 import { catalog as bundledCatalog } from "../catalog";
 import { agentStatuses, type IdentityStatus } from "../registry/agentStatus";
 
-type Sub = "board" | "live" | "flows" | "team" | "roster" | "directory" | "portfolio" | "review" | "goals" | "manage";
+type Sub = "board" | "live" | "flows" | "team" | "roster" | "directory" | "portfolio" | "review" | "goals" | "sheet" | "manage";
 const SUBS: { id: Sub; label: string }[] = [
   { id: "board", label: "Board" },
   { id: "live", label: "Live" },
@@ -40,6 +41,7 @@ const SUBS: { id: Sub; label: string }[] = [
   { id: "portfolio", label: "Portfolio" },
   { id: "review", label: "Review" },
   { id: "goals", label: "Goals & performance" },
+  { id: "sheet", label: "Sheet" },
   { id: "manage", label: "Manage automations" },
 ];
 
@@ -71,9 +73,9 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
     // A saved filter from the former mixed directory must not hide the newly separated list.
     const types = kind === "agents" ? ["A", "F"] : ["B", "C", "D", "E"];
     // Manage moved from Agents to Automations (2026-11-18): the managed GitHub workflows are automations.
-    // The Board (2026-11-24) is Automations only, and where Automations opens. Team, Roster and Review (2026-11-24) are Agents views only.
+    // The Board (2026-11-24) is Automations only, and where Automations opens. Team, Roster and Review (2026-11-24) and Sheet (2026-12-04) are Agents views only.
     const AUTO_ONLY = ["manage", "board", "live", "flows"];
-    const AGENT_ONLY = ["team", "roster", "review"];
+    const AGENT_ONLY = ["team", "roster", "review", "sheet"];
     const sub = kind === "agents" ? (AUTO_ONLY.includes(saved.sub) ? "directory" : saved.sub) : saved.board ? (AGENT_ONLY.includes(saved.sub) ? "directory" : saved.sub) : "board";
     return { ...saved, sub, board: kind === "automations" || saved.board, classification: types.includes(saved.classification) ? saved.classification : "" };
   });
@@ -140,10 +142,10 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
             </p>
           )}
           <p className="muted">{kind === "agents" ? "Agents use model-driven reasoning or own automations that do the work; planned agents are labeled separately. Fixed workflows are listed under Automations." : "Predefined workflows, including those with AI steps. Listed here does not mean enabled or running."}</p>
-          {kind === "agents" && <RegistryRefresh />}
+          {kind === "agents" && prefs.sub !== "sheet" && <RegistryRefresh />}
         </div>
         <div className="seg" role="tablist" aria-label="Registry views">
-          {SUBS.filter((s) => (!["manage", "board", "live", "flows"].includes(s.id) || kind === "automations") && (!["team", "roster", "review"].includes(s.id) || kind === "agents")).map((s) => (
+          {SUBS.filter((s) => (!["manage", "board", "live", "flows"].includes(s.id) || kind === "automations") && (!["team", "roster", "review", "sheet"].includes(s.id) || kind === "agents")).map((s) => (
             <button key={s.id} role="tab" aria-selected={prefs.sub === s.id} className={prefs.sub === s.id ? "on" : ""} onClick={() => set({ sub: s.id })}>
               {s.label}
             </button>
@@ -174,6 +176,7 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
       {prefs.sub === "portfolio" && <Portfolio entries={entries} summary={summary} open={open} />}
       {prefs.sub === "review" && kind === "agents" && <PortfolioReview catalog={allCatalog} entries={allEntries} open={open} />}
       {prefs.sub === "goals" && <Goals entries={rows} open={open} />}
+      {prefs.sub === "sheet" && kind === "agents" && <Sheet />}
       {prefs.sub === "manage" && kind === "automations" && <Manage open={open} />}
 
       {prefs.sub === "directory" && kind === "agents" && (
