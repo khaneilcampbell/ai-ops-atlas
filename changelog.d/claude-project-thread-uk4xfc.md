@@ -1,0 +1,1 @@
+- 2026-12-04 · Lowered three agents' autonomy after the Intel review: Executive Intelligence Director 2 → 1, Atlas Engineering 3 → 2, Trade Desk 1 → 0. The Director and Engineering now have their kill switches written down; the Contact Form Worker stays at 3 with a note to prove its CONTACT_PAUSED and CHECKOUT_PAUSED switches (#PR)

@@ -85,7 +85,7 @@ describe("bundled registry", () => {
       expect(action.profile.governance.approval).toBeTruthy();
       expect(action.profile.governance.permissions.length).toBeGreaterThan(0);
     }
-    expect(entries.filter((e) => (e.profile.governance.autonomy ?? 0) >= 2 && catalog.agents.some(a => a.id === e.profile.id && a.projectId === "ai-ops-atlas")).map((e) => e.profile.id)).toEqual(["atlas-ci", "atlas-rerun-failed", "atlas-merge-pr", "atlas-executive", "atlas-engineer", "atlas-qa"]);
+    expect(entries.filter((e) => (e.profile.governance.autonomy ?? 0) >= 2 && catalog.agents.some(a => a.id === e.profile.id && a.projectId === "ai-ops-atlas")).map((e) => e.profile.id)).toEqual(["atlas-ci", "atlas-rerun-failed", "atlas-merge-pr", "atlas-engineer", "atlas-qa"]);
   });
 });
 
@@ -325,8 +325,10 @@ describe("directory", () => {
     // (12 automations, including the Career Execution Agent, Career Opportunity Studio, Task Writer, Atlas Security Sheet and System Health Check drafts, Benjaire Product Lab,
     // which links its hand-off workflow, and Product Lab Market Research, which links Atlas · Executive
     // Dispatch), and 12 owning agents through their automations (the Career Studio Lead since 2026-11-29). 64 since
-    // 2026-12-01: the Business Performance Analyst owns no automation (Agent Organization 2.0).
-    expect(s.observable).toBe(64);
+    // 2026-12-01: the Business Performance Analyst owns no automation (Agent Organization 2.0). 65 since
+    // 2026-12-04: Atlas Engineering dropped from level 3 to 2 (Intel review), so its GitHub runner
+    // workflow now counts as its source; level 3 agents count only through production reports.
+    expect(s.observable).toBe(65);
   });
 });
 
