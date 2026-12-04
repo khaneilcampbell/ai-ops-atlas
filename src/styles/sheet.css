@@ -33,17 +33,34 @@
 .sheet-grid th, .sheet-grid td { border-right: 1px solid var(--sage-200); border-bottom: 1px solid var(--sage-200); padding: 7px 10px; text-align: left; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; background: var(--sage-50); }
 .sheet-grid thead th { position: sticky; z-index: 2; background: var(--sage-100); }
 .sheet-grid thead tr.letters th { top: 0; height: 22px; padding: 2px 10px; font-size: 10px; font-weight: 500; color: var(--ink-3); text-align: center; }
-.sheet-grid thead tr:not(.letters) th { top: 22px; font-weight: 600; color: var(--ink); }
+.sheet-grid thead tr:not(.letters) th { top: 22px; font-weight: 600; color: var(--forest-800); background: color-mix(in srgb, var(--good) 15%, var(--sage-50)); border-bottom: 2px solid color-mix(in srgb, var(--good) 45%, var(--sage-200)); }
 .sheet-grid thead th button { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
 .sheet-grid .arrow { font-size: 9px; color: var(--gold-deep); }
 .sheet-grid .rn { position: sticky; left: 0; z-index: 1; width: 44px; min-width: 44px; text-align: center; color: var(--ink-3); background: var(--sage-100); font-size: 11px; }
 .sheet-grid thead .rn { z-index: 3; }
 .sheet-grid tbody tr { cursor: pointer; }
-.sheet-grid tbody tr:hover td { background: color-mix(in srgb, var(--gold) 7%, var(--sage-50)); }
-.sheet-grid tbody tr.on td { background: color-mix(in srgb, var(--gold) 14%, var(--sage-50)); }
+/* Banded rows, like an Excel table. */
+.sheet-grid tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--sage-200) 55%, var(--sage-50)); }
+/* District, area and kind: one soft colour per value, so groups stand out like a colour-coded sheet. */
+.sheet-grid tbody tr td.band-0 { background: color-mix(in srgb, var(--gold) 22%, var(--sage-50)); }
+.sheet-grid tbody tr td.band-1 { background: color-mix(in srgb, var(--good) 18%, var(--sage-50)); }
+.sheet-grid tbody tr td.band-2 { background: color-mix(in srgb, var(--forest-600) 15%, var(--sage-50)); }
+.sheet-grid tbody tr td.band-3 { background: color-mix(in srgb, var(--warn) 19%, var(--sage-50)); }
+.sheet-grid tbody tr td.band-4 { background: color-mix(in srgb, var(--sage-400) 32%, var(--sage-50)); }
+.sheet-grid tbody tr td.band-5 { background: color-mix(in srgb, var(--gold-deep) 15%, var(--sage-50)); }
+/* Status and health cells: a light fill by value, like Excel conditional formatting. */
+.sheet-grid tbody td.fill { font-weight: 600; }
+.sheet-grid tbody tr td.fill-good { background: color-mix(in srgb, var(--good) 22%, var(--sage-50)); color: var(--good); }
+.sheet-grid tbody tr td.fill-warn { background: color-mix(in srgb, var(--warn) 26%, var(--sage-50)); color: var(--gold-deep); }
+.sheet-grid tbody tr td.fill-bad { background: color-mix(in srgb, var(--bad) 20%, var(--sage-50)); color: var(--bad); }
+.sheet-grid tbody tr td.fill-gray { background: color-mix(in srgb, var(--sage-300) 40%, var(--sage-50)); color: var(--ink-2); }
+.sheet-grid tbody tr:hover td:not(.fill):not(.band) { background: color-mix(in srgb, var(--gold) 9%, var(--sage-50)); }
+.sheet-grid tbody tr.on td:not(.fill):not(.band) { background: color-mix(in srgb, var(--gold) 16%, var(--sage-50)); }
+.sheet-grid tbody tr.on td { box-shadow: inset 0 1px 0 var(--gold), inset 0 -1px 0 var(--gold); }
 .sheet-grid tbody tr:hover .rn, .sheet-grid tbody tr.on .rn { background: color-mix(in srgb, var(--gold) 18%, var(--sage-100)); color: var(--ink); }
 /* The first data column (the row's name) stays in view while scrolling sideways. */
 .sheet-grid tr > :nth-child(2) { position: sticky; left: 44px; z-index: 1; box-shadow: 1px 0 0 var(--sage-300); font-weight: 600; }
+.sheet-grid tbody tr.on > :nth-child(2) { box-shadow: 1px 0 0 var(--sage-300), inset 0 1px 0 var(--gold), inset 0 -1px 0 var(--gold); }
 .sheet-grid thead tr > :nth-child(2) { z-index: 3; }
 .sheet-grid td.k-number { text-align: right; font-variant-numeric: tabular-nums; }
 .sheet-grid td.k-time { font-variant-numeric: tabular-nums; color: var(--ink-2); }

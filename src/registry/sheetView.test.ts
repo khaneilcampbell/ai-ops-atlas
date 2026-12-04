@@ -80,3 +80,15 @@ describe("the grid", () => {
     ]);
   });
 });
+
+describe("Excel-style colour bands", () => {
+  it("gives the same value the same band, and only district, area and kind columns get one", async () => {
+    const { bandOf, BAND_COLS, BAND_COUNT, FRONT_COLS } = await import("./sheetView");
+    expect(bandOf("AI Engineering")).toBe(bandOf("ai engineering "));
+    expect(bandOf("AI Operations")).toBeGreaterThanOrEqual(0);
+    expect(bandOf("AI Operations")).toBeLessThan(BAND_COUNT);
+    expect(BAND_COLS.test("district")).toBe(true);
+    expect(BAND_COLS.test("building")).toBe(false);
+    expect(FRONT_COLS.test("health")).toBe(true);
+  });
+});

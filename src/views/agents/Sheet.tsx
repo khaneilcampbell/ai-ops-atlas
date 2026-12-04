@@ -6,7 +6,7 @@ import { useTimeZone } from "../../lib/timezone";
 import { REGISTRY_SHEET_URL } from "../../n8n/registryRefresh";
 import { SHEET_TABS, type SheetTab, type SheetTabName } from "../../registry/sheet";
 import { useRegistrySheet } from "../../registry/sheetClient";
-import { chipColumns, HIDDEN_BY_DEFAULT, kindOf, labelOf, linksOf, summarizeTab, timeText, toneOf, viewRows, type SortState } from "../../registry/sheetView";
+import { bandOf, BAND_COLS, chipColumns, FRONT_COLS, HIDDEN_BY_DEFAULT, keyOf, kindOf, labelOf, linksOf, summarizeTab, timeText, toneOf, viewRows, type SortState } from "../../registry/sheetView";
 import { RegistryRefresh } from "./RegistryRefresh";
 import "../../styles/sheet.css";
 
@@ -22,6 +22,9 @@ interface SheetPrefs {
 const PREFS_KEY = "agent-sheet-prefs";
 const NAME_COL = /^(name|agent|agent_name)$/i;
 const DEFAULT: SheetPrefs = { tab: "Registry", shown: {}, hidden: {} };
+/** Excel-style light fill for a status or health cell: green, amber, red or grey by its value. */
+const fillOf = (header: string, value: string) =>
+  !value.trim() ? "" : kindOf(header) === "status" ? ` fill fill-${toneOf(value)}` : BAND_COLS.test(keyOf(header)) ? ` band band-${bandOf(value)}` : "";
 const letter = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(64 + Math.floor(i / 26)) + String.fromCharCode(65 + (i % 26)));
 
 export function Sheet() {
@@ -50,8 +53,11 @@ export function Sheet() {
     const off = new Set(prefs.hidden[tab.name] ?? []);
     const cols = tab.header.map((h, i) => ({ h, i })).filter(({ h }) => (on.has(h) ? true : off.has(h) ? false : !HIDDEN_BY_DEFAULT.test(h.trim())));
     // The row's name goes first, so it stays pinned while scrolling sideways; letters keep the sheet's order.
-    const name = cols.findIndex(({ h }) => NAME_COL.test(h.trim()));
-    return name > 0 ? [cols[name], ...cols.slice(0, name), ...cols.slice(name + 1)] : cols;
+    // Status and health come right after it, so their colours show without scrolling.
+    const pick = ["name", "agent", "agent_name"].map((n) => cols.find(({ h }) => keyOf(h) === n)).find(Boolean);
+    const first = pick ? [pick] : [];
+    const front = cols.filter(({ h }) => FRONT_COLS.test(keyOf(h)));
+    return [...first, ...front, ...cols.filter((c) => !first.includes(c) && !front.includes(c))];
   }, [tab, prefs]);
   const rows = useMemo(() => (tab ? viewRows(tab, query, filters, sort) : []), [tab, query, filters, sort]);
   const summary = useMemo(() => (tab ? summarizeTab(tab, zone) : []), [tab, zone]);
@@ -71,10 +77,11 @@ export function Sheet() {
     });
   const sortBy = (col: number) => setSort((s) => (s?.col !== col ? { col, desc: false } : s.desc ? null : { col, desc: true }));
 
-  const cell = (header: string, value: string) => {
+  // In the grid a status cell is filled like an Excel conditional format (fillOf); the row panel shows a pill.
+  const cell = (header: string, value: string, inGrid = false) => {
     const kind = kindOf(header);
     if (!value.trim()) return <span className="sheet-blank">—</span>;
-    if (kind === "status") return <span className={`sheet-pill ${toneOf(value)}`}>{value}</span>;
+    if (kind === "status") return inGrid ? <span>{value}</span> : <span className={`sheet-pill ${toneOf(value)}`}>{value}</span>;
     if (kind === "link") {
       const links = linksOf(value);
       return links.length ? (
@@ -201,8 +208,8 @@ export function Sheet() {
                 <tr key={n} className={open === n ? "on" : ""} onClick={() => setOpen(open === n ? null : n)}>
                   <td className="rn">{n + 2}</td>
                   {visible.map(({ h, i }) => (
-                    <td key={i} className={`k-${kindOf(h)}`}>
-                      {cell(h, r[i])}
+                    <td key={i} className={`k-${kindOf(h)}${fillOf(h, r[i])}`}>
+                      {cell(h, r[i], true)}
                     </td>
                   ))}
                 </tr>

@@ -152,3 +152,17 @@ export function summarizeTab(tab: SheetTab, timeZone = getTimeZone()): TabSummar
   if (building >= 0 && out.length < 5) out.push({ label: "Buildings", value: String(new Set(tab.rows.map((r) => r[building]).filter(Boolean)).size), sub: "with a row here" });
   return out;
 }
+
+/** Columns whose values get a soft colour band per value (Excel-style grouping): district, area, kind. */
+export const BAND_COLS = /^(district|area|kind)$/i;
+export const BAND_COUNT = 6;
+
+/** The same value always gets the same band, 0..BAND_COUNT-1. */
+export function bandOf(value: string): number {
+  let h = 0;
+  for (const ch of value.trim().toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % BAND_COUNT;
+}
+
+/** Status and health first after the name, so the colour reads at a glance without scrolling sideways. */
+export const FRONT_COLS = /^(status|health|workflow_status)$/i;
