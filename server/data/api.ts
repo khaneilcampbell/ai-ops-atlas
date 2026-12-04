@@ -52,7 +52,7 @@ import {
 import { reply } from "../http";
 import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
-import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
+import { connectionStringOf, DbUnavailable, withDb, withRetry, type Db, type DbEnv } from "./db";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports } from "./agentReports";
 import { dataHealth, windowHoursOf } from "./health";
@@ -127,6 +127,8 @@ export interface Deps {
   /** Tests pass a database here; the site opens one per request from the environment. */
   db?: Db;
   sink?: Sink;
+  /** Tests pass a no-wait sleep for the retry delays. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 function log(deps: Deps, e: { event: string; severity: "info" | "warn" | "error"; [k: string]: unknown }) {
@@ -164,7 +166,10 @@ async function handle(req: Request, env: DataEnv, actor: Actor, rawPath: string,
   const started = Date.now();
   try {
     const run = (db: Db) => route.run({ db, actor, parts, url, body, env });
-    const answer = await (deps.db ? runIn(deps.db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null) : withDb(env, (db) => runIn(db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null)));
+    const idem = route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null;
+    // Retry a rolled-back transaction always; a lost connection only for reads and keyed writes (db.ts).
+    const once = (db: Db) => withRetry(() => runIn(db, run, idem), { safeToRepeat: method === "GET" || !!idemKey, sleep: deps.sleep });
+    const answer = await (deps.db ? once(deps.db) : withDb(env, once));
     log(deps, { event: `data.${route.name}`, severity: answer.status >= 400 ? "warn" : "info", status: answer.status, agentId: actor.kind === "agent" ? actor.id : undefined, table: route.table?.(parts), durationMs: Date.now() - started });
     return reply(answer.status, answer.body);
   } catch (e) {
