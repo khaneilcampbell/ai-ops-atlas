@@ -27,6 +27,7 @@ import { pipelineCounts, pipelineStages, type StageState } from "../commerce/pip
 import { growthSites, RESEARCH_AGENT, researchBriefs, siteTraffic, studioHealth, type TrafficState } from "../growth/studio";
 import { useAgentReports } from "../reports/client";
 import { HealthBadge } from "./bits";
+import { AgentMetricsPanel, DepartmentKnowledgePanel, LearningPanel } from "./DataIntelligencePanels";
 import { signalCounts, signalRows, type SignalState } from "../observability/signals";
 import { documentCount, documentInventory } from "../knowledge/docs";
 import { assignmentCounts, automationAssignments, businessBuildings, type AssignmentState } from "../business/assignments";
@@ -56,7 +57,12 @@ export const WORKSPACE_PANELS: Partial<Record<ModuleTypeId, readonly WorkspacePa
     { capability: "n8n", label: "Live n8n runs", component: N8nRuns },
     { capability: "dependencies", label: "Workflow map", component: WorkflowMap },
   ],
-  "data-intelligence-center": [{ capability: "datasets", label: "Dataset inventory", component: Datasets }],
+  "data-intelligence-center": [
+    { capability: "datasets", label: "Dataset inventory", component: Datasets },
+    { capability: "metrics", label: "Agent metrics", component: AgentMetricsPanel },
+    { capability: "learning", label: "Learning loop", component: LearningPanel },
+    { capability: "knowledge", label: "Department knowledge", component: DepartmentKnowledgePanel },
+  ],
   "finance-analytics-tower": [{ capability: "caps", label: "Spend against caps", component: SpendCaps }],
   "infrastructure-control-tower": [
     { capability: "incidents", label: "Infrastructure incidents", component: InfraIncidents },

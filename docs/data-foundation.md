@@ -111,6 +111,10 @@ key or agent key is ever in the app.
 | `GET status` | both | `{ state: "ok", schemaVersion, agentKeys }`, or `not-configured` / `error` with a reason |
 | `GET overview` | Khaneil | Recent runs, pending approvals, active goals and projects, recent tasks, counts |
 | `GET health?hours=` | Khaneil | Data health baseline: latency, applied vs expected migrations, each table's rows and last write, runs per agent in the window (with how many reported cost, tokens and an external id), memory by lifecycle stage, pgvector. Counts only. See `docs/data-intelligence/plan.md` |
+| `GET metrics/agents?days=` | Khaneil | Per catalog agent: success rate, median and 90th percentile run length, reported cost and cost per success (only when every run reported a cost), validation results, approvals, each with its limits (`src/data/metrics.ts`) |
+| `GET memory/learning` | Khaneil | Memory given to runs joined with their validation verdicts, and verify/review suggestions (`src/data/learning.ts`). Titles only |
+| `POST memory/<id>/share`, `POST memory/<id>/unshare` | Khaneil | `{ department, note? }`: share verified memory with a mission department (migration 0009) |
+| `GET knowledge/departments` | Khaneil | Shared, due for review, no longer verified, possible conflicts and owned items per department (0009) |
 | `GET context?project=<id>` (or `goal=`, `task=`), `&q=`, `&limit=` (1–25, default 10) | both | A small, related set of records for one job (below) |
 | `GET records/<table>/<id>` | both | One record |
 | `POST records/<table>` | both | Create, or create-or-update by `id` |

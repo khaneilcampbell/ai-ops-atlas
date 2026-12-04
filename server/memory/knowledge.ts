@@ -8,6 +8,7 @@
 
 import { isUuid } from "../../src/data/records";
 import { DEPARTMENT_IDS } from "../../src/missions/types";
+import type { DepartmentKnowledge } from "../../src/data/knowledge";
 import type { Db } from "../data/db";
 import type { Answer, MemoryCtx } from "./service";
 
@@ -55,20 +56,6 @@ export async function shareMemory({ db, actor, parts, body }: MemoryCtx, share: 
   const added = await db.query("INSERT INTO atlas.knowledge_shares (memory_id, department, shared_by, note) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING memory_id", [m.id, p.department, actor.name.slice(0, 120), p.note]);
   if (added.length) await db.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('share', $1, 'owner', $2)", [m.id, `${p.department}${p.note ? `: ${p.note}` : ""}`.slice(0, 300)]);
   return ok({ result: added.length ? "shared" : "already-shared", memoryId: m.id, department: p.department }, added.length ? 201 : 200);
-}
-
-export interface DepartmentKnowledge {
-  department: string;
-  /** Live items shared with the department, of which past their review date, and still verified. */
-  shared: number;
-  dueForReview: number;
-  /** Shared items no longer verified (disputed or revised since): agents no longer see them. */
-  notVerified: number;
-  /** Pairs of shared items for the same task with different content: worth a look. */
-  possibleConflicts: number;
-  /** Items that belong to the department (memory_items.department). */
-  owned: number;
-  lastSharedAt: string | null;
 }
 
 export async function departmentKnowledge({ db, actor }: MemoryCtx): Promise<Answer> {

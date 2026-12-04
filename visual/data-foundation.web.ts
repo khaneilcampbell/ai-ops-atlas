@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openAtlas, settle } from "./atlas";
+import { goTo, openAtlas, selectBuilding, settle, waitForScene } from "./atlas";
 import { answer, NOW } from "./github";
 
 // The Atlas database card at the bottom of the Task Center, as the hosted page shows it with the
@@ -228,6 +228,62 @@ for (const width of [1512, 390]) {
     await section.scrollIntoViewIfNeeded();
     await settle(page, 1);
     await section.screenshot({ path: join(OUT, `data-health-${width}.png`) });
+    expect(await noHorizontalScroll(page)).toBe(true);
+  });
+}
+
+// Data Intelligence Center panels in the Atlas Command Center building panel (slice 9), with the
+// site's answers stubbed by synthetic data shaped like the live database after a first week of runs.
+const metrics = () => ({
+  checkedAt: new Date(NOW).toISOString(),
+  windowDays: 30,
+  agents: [
+    { catalogId: "atlas-task-writer", runs: 5, succeeded: 4, failed: 1, timedOut: 0, cancelled: 0, live: 0, successRate: 0.8, timedRuns: 5, medianSeconds: 14, p90Seconds: 40, costReportedRuns: 0, costUsd: null, costPerSuccessUsd: null, tokensReportedRuns: 0, feedback: { total: 0, passed: 0, partial: 0, failed: 0 }, approvals: { requested: 1, approved: 1, rejected: 0, pending: 0 }, firstRunAt: ago(9000), lastRunAt: ago(90) },
+    { catalogId: "dataset-census", runs: 7, succeeded: 7, failed: 0, timedOut: 0, cancelled: 0, live: 0, successRate: 1, timedRuns: 7, medianSeconds: 220, p90Seconds: 300, costReportedRuns: 7, costUsd: 0.21, costPerSuccessUsd: 0.03, tokensReportedRuns: 7, feedback: { total: 7, passed: 6, partial: 1, failed: 0 }, approvals: { requested: 0, approved: 0, rejected: 0, pending: 0 }, firstRunAt: ago(9500), lastRunAt: ago(400) },
+  ],
+});
+const learning = () => ({
+  outcomes: [
+    { memoryId: "m1", title: "Wait 60 s after an n8n rate limit", kind: "lesson", verification: "unverified", agentId: "dataset-census", given: 6, judged: 5, passed: 5, partial: 0, failed: 0, lastUsedAt: ago(400) },
+    { memoryId: "m2", title: "Old sheet column order", kind: "procedure", verification: "verified", agentId: "atlas-task-writer", given: 4, judged: 3, passed: 1, partial: 0, failed: 2, lastUsedAt: ago(90) },
+  ],
+  evidence: { feedback: 9, feedbackWithMemory: 8 },
+});
+const knowledge = () => ({
+  departments: ["agent_operations", "command_center", "business_operations", "ai_engineering", "product_growth", "security_infrastructure", "personal_career", "financial_intelligence"].map((d, i) => ({ department: d, shared: i === 3 ? 2 : i === 0 ? 1 : 0, dueForReview: 0, notVerified: 0, possibleConflicts: i === 3 ? 1 : 0, owned: 0, lastSharedAt: i === 3 ? ago(300) : null })),
+});
+
+for (const width of [1512, 390]) {
+  test(`data intelligence panels ${width}`, async ({ page }) => {
+    test.setTimeout(300_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/**", async (route) => {
+      const u = new URL(route.request().url());
+      const json = u.pathname === "/api/data/metrics/agents" ? metrics() : u.pathname === "/api/data/memory/learning" ? learning() : u.pathname === "/api/data/knowledge/departments" ? knowledge() : null;
+      if (json) return route.fulfill({ status: 200, json });
+      if (u.pathname.startsWith("/api/github")) {
+        const body = answer(u.pathname.slice("/api/github".length) + u.search);
+        return route.fulfill({ status: body == null ? 404 : 200, json: body ?? { message: "Not Found" } });
+      }
+      return route.fulfill({ status: 404, json: { message: "Not in this check." } });
+    });
+    await openAtlas(page, { light: "day" });
+    await waitForScene(page);
+    await selectBuilding(page, "Atlas Command Center");
+    for (const [label, text] of [
+      ["Agent metrics", "80% succeeded"],
+      ["Learning loop", "Suggest verifying."],
+      ["Department knowledge", "1 possible conflict"],
+    ] as const) {
+      const d = page.getByRole("group", { name: label });
+      await d.locator("summary").click();
+      await expect(d).toContainText(text);
+    }
+    const first = page.getByRole("group", { name: "Agent metrics" });
+    await first.scrollIntoViewIfNeeded();
+    await settle(page, 1);
+    await page.screenshot({ path: join(OUT, `data-intelligence-panels-${width}.png`) });
     expect(await noHorizontalScroll(page)).toBe(true);
   });
 }

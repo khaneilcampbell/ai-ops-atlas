@@ -149,7 +149,7 @@ const TYPES: AtlasModuleType[] = [
   {
     id: "data-intelligence-center", version: V, name: "Data Intelligence Center", productDistrict: "data-intelligence",
     description: "Analysis and recommendations across the workspace.",
-    capabilities: [on("insights", "Insights and engineering review", "src/views/Intelligence.tsx"), on("datasets", "Dataset inventory", "src/modules/inventory.ts datasetInventory")],
+    capabilities: [on("insights", "Insights and engineering review", "src/views/Intelligence.tsx"), on("datasets", "Dataset inventory", "src/modules/inventory.ts datasetInventory"), on("metrics", "Agent metrics from recorded runs", "server/data/metrics.ts agentMetrics"), on("learning", "Learning loop: memory outcomes and suggestions", "server/memory/learning.ts memoryLearning"), on("knowledge", "Knowledge shared between departments", "server/memory/knowledge.ts departmentKnowledge")],
     connectors: ["atlas-intel"], views: ["intel"], actions: [], permissions: [],
   },
   {
