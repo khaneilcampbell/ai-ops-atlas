@@ -19,6 +19,7 @@ migration or spend without Khaneil's explicit OK.
 | Business Operations adapter (market, competitors, customer requirements) | Configured but unverified | Published version `070535a1`; one manual test (exec 1203, ~$0.14) |
 | Other department adapters | Missing | n8n reports "not run"; #613 now marks them Unavailable before sending |
 | Reconciliation of expired leases / stuck tasks | Partially implemented | `tickAll` ran only when Khaneil called `/api/missions/tick`. #613 adds `/api/hooks/mission-tick` (orchestrator's key) and the n8n draft "Atlas · Mission Reconciliation" `KVKqPrbPxAfB0V3u` (every 15 min, unpublished) |
+| Retrying a refusal | Broken, fixed in #613 | ATLAS-002 (Dec 4) spent all 3 attempts on a 403 (webhook key mismatch). A refusal (4xx other than 408/429) now fails at once with "Atlas didn't retry"; timeouts and unclear answers still retry |
 | Supabase / D1 / n8n reconciliation | Missing | No job compares mission tasks with n8n executions or the Output Library |
 | Mission deliverables to Output Library | Missing | `mission_deliverables` stores links; nothing copies a report into the Library (D1/R2) |
 | Organizational memory | Partially implemented | `atlas.memory_items` (0003) has provenance, scope, sensitivity, verification; no mission or department scope, no confidence or review status |

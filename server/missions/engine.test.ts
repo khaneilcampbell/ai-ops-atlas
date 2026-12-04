@@ -679,10 +679,16 @@ describe("live dispatch (Phase 2)", () => {
     expect(mock.sent.some((x) => x.task_key === "market-research")).toBe(false);
   });
 
-  it("counts a refusal as a failed attempt, and keeps an unclear answer waiting for the report", async () => {
+  it("fails a refusal at once without retrying, and keeps an unclear answer waiting for the report", async () => {
+    // ATLAS-002 (2026-12-04): a wrong webhook key got 403 three times. A refusal can't fix itself.
     const refused = await liveToMarketResearch(["refused"]);
+    await advance(refused.d, refused.m.id);
+    await advance(refused.d, refused.m.id);
     const r = await task(refused.m.id, "market-research");
-    expect(["ready", "retry_wait", "failed"]).toContain(r.state);
+    expect(r.state).toBe("failed");
+    expect(r.attempts).toBe(1);
+    expect(r.error).toMatch(/didn't retry/);
+    expect(refused.mock.sent.filter((x) => x.task_key === "market-research")).toHaveLength(1);
     const unclear = await liveToMarketResearch(["unknown"]);
     expect((await task(unclear.m.id, "market-research")).state).toBe("dispatching");
   });

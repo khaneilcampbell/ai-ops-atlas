@@ -1357,7 +1357,8 @@ async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: strin
   };
   const answer = await d.adapter.dispatch(envelope);
   if (answer.state === "refused") {
-    await failAttempt(d, db, m, t, answer.error, false);
+    // readAnswer only calls a 4xx other than 408/429 a refusal: the same send would be refused again.
+    await failAttempt(d, db, m, t, answer.error, false, true);
     return true;
   }
   await logEvent(db, { missionId: m.id, taskId: t.id, kind: answer.state === "accepted" ? "task.sent" : "task.send_unclear", actor: "n8n", detail: answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${t.attempts})` : answer.error });
@@ -1890,12 +1891,13 @@ async function failAttempt(
   t: TaskRow,
   error: string,
   transient: boolean,
+  /** A refusal that retrying can't fix (a wrong key, an unpublished workflow): fail now, keep the other attempts. */
+  permanent = false,
 ): Promise<void> {
-  const limit =
-    m.mode === "dry_run"
-      ? MISSION_LIMITS.maxAttempts
-      : MISSION_LIMITS.maxAttempts;
-  if (t.attempts < limit) {
+  const limit = MISSION_LIMITS.maxAttempts;
+  if (permanent)
+    error = `${error} Atlas didn't retry: this needs a fix (key or published workflow) first, then press Retry.`;
+  if (!permanent && t.attempts < limit) {
     await moveTask(
       db,
       m,
@@ -1914,7 +1916,7 @@ async function failAttempt(
     "failed",
     MISSION_COORDINATOR,
     { error: short(error, 1000), lease_until: null },
-    `Failed after ${t.attempts} attempts`,
+    permanent ? `Refused on attempt ${t.attempts}; not retried` : `Failed after ${t.attempts} attempts`,
   );
   if (m.mode === "live") {
     const l = lessonFromFailure({
