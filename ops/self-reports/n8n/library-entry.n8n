@@ -1,7 +1,7 @@
 // ==== Library Entry (n8n Code node). One upload per file, so one failing never
 // stops the others. The three cycle files are Priya Raman's (atlas-health-monitor); each agent also gets its
 // own work report under its own id. All are filed in the Knowledge & Research Center, where the Library
-// lives. Each agent's work report comes as a PDF and an Excel workbook. Output keys are fixed, so each run adds a version to the same items.
+// lives. Each agent's work report comes as a PDF, an Excel workbook and a data file. Output keys are fixed, so each run adds a version to the same items.
 const B = $('Build Reports').first().json, sheet = $('Sheet Ready').first().json, c = B.cycle, k = c.counts;
 const built = B.files || {}, pdf = built.pdf || {}, wb = built.workbook || {}, FILES = built.meta;
 const esc = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };

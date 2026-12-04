@@ -90,7 +90,7 @@ const catalog = entries.filter((e) => e.status !== 'retired').map((e) => ({ id: 
 let teams = [], teamsSource = 'src/catalog/essentialRoles.ts on main';
 try {
   const t = await raw('src/catalog/essentialRoles.ts');
-  for (const m of t.matchAll(/\{ id: "([\w-]+)", name: "([^"]+)", purpose: "([^"]+)", agents: \[([^\]]*)\]/g)) teams.push({ id: m[1], name: m[2], purpose: m[3], agents: [...m[4].matchAll(/"([\w-]+)"/g)].map((x) => x[1]) });
+  for (const m of t.matchAll(/\{ id: "([\w-]+)", name: "([^"]+)", purpose: "([^"]+)", agents: \[([^\]]*)\](?:, skills: \[([^\]]*)\])?/g)) teams.push({ id: m[1], name: m[2], purpose: m[3], agents: [...m[4].matchAll(/"([\w-]+)"/g)].map((x) => x[1]), skills: [...(m[5] || '').matchAll(/"([\w-]+)"/g)].map((x) => x[1]) });
 } catch (e) { /* not reachable: reports say the team is unknown */ }
 if (!teams.length) teamsSource = 'Not read: src/catalog/essentialRoles.ts was not reachable';
 const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted;

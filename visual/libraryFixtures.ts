@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import type { IngestBody } from "../src/library/model";
 
@@ -116,4 +119,49 @@ export function librarySamples(now: number): LibrarySample[] {
       },
     },
   ];
+}
+
+// --- Agent work reports (the Work report tab in an agent's panel) ---
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const WORK_FILES = [["json", "application/json", "data for Atlas"], ["pdf", "application/pdf", "PDF"], ["xlsx", XLSX, "Excel workbook"]] as const;
+
+/** One agent's three work-report files, as the self-reports workflow's Library Entry sends them. */
+function workReportBodies(agentId: string, agent: string, producedAt: string, run: string, read: (ext: string) => Buffer): IngestBody[] {
+  return WORK_FILES.map(([ext, mime, label]) => ({
+    source: { agent: agentId, execution: `${run}-agent-${agentId}-${ext}`, workflow: "agent-self-reports", task: "work-report", project: "ai-ops-atlas", building: "service:financial:financial-planning", producedAt, via: "n8n" },
+    artifacts: [{ id: `${agentId}-work-report.${ext}`, outputKey: `${agentId}:work-report-${ext}`, title: `${agent} work report (${label})`, mime, summary: "Development example of an agent work report.", base64: read(ext).toString("base64") }],
+  }));
+}
+
+/**
+ * Work reports for the preview. LIBRARY_PREVIEW_WORK_REPORTS=<folder> loads every
+ * `<agent>-work-report.{json,pdf,xlsx}` the engine wrote there (for example from the real catalog);
+ * otherwise the engine's made-up agents are filed under Nina Petrova's id (site-builder), two days running,
+ * so the tab and its date list have something to show.
+ */
+export function workReportSamples(now: number, dir = process.env.LIBRARY_PREVIEW_WORK_REPORTS): LibrarySample[] {
+  if (dir) {
+    return readdirSync(dir).filter((f) => f.endsWith("-work-report.json")).flatMap((f) => {
+      const id = f.replace(/-work-report\.json$/, "");
+      const data = JSON.parse(readFileSync(join(dir, f), "utf8")) as { agent: string; generatedAt: string };
+      return workReportBodies(id, data.agent, data.generatedAt, "dev-work-report", (ext) => readFileSync(join(dir, `${id}-work-report.${ext}`))).map((body) => ({ body }));
+    });
+  }
+  const require = createRequire(import.meta.url);
+  const E = require("../ops/self-reports/engine.cjs");
+  const { synthetic } = require("../ops/self-reports/fixtures/synthetic.cjs");
+  return [2, 1].flatMap((daysAgo) => {
+    const { agents, ctx } = synthetic();
+    const subject = agents.find((a: { id: string }) => a.id === "flaky-builder");
+    const cycle = E.buildCycle(agents, ctx);
+    const files = (E.agentFiles(cycle) as { agentId: string; format: string; base64: string }[]).filter((f) => f.agentId === subject.id);
+    const bytes = (ext: string) => {
+      const f = files.find((x) => x.format === (ext === "json" ? "data" : ext === "pdf" ? "pdf" : "spreadsheet"))!;
+      if (ext !== "json") return Buffer.from(f.base64, "base64");
+      const d = JSON.parse(Buffer.from(f.base64, "base64").toString("utf8"));
+      return Buffer.from(JSON.stringify({ ...d, agentId: "site-builder", note: "Development example: made-up runs from the self-reports test fixture." }));
+    };
+    return workReportBodies("site-builder", subject.name, new Date(now - daysAgo * 86_400_000).toISOString(), `dev-work-report-${daysAgo}`, bytes).map((body) => ({ body }));
+  });
 }

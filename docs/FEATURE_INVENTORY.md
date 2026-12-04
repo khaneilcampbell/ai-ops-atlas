@@ -67,7 +67,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Registry manifest checks | Mission Control attention list | `registry/manifest.ts`, `manage/manifest.ts` | context `manifestIssues` | `catalog/schema` |
 | Registry refresh (n8n Registry Sync) | `views/agents/RegistryRefresh.tsx` | `n8n/registryRefresh.ts` | none | `server/registryRefresh.ts` → `N8N_REGISTRY_WEBHOOK_URL` |
 | Agent memory and intelligence | `views/agents/IntelligenceTab.tsx`, `views/tasks/MemoryPanels.tsx` | `intelligence/*` (memory, retrieval, evaluation, guard, decisions) | `atlas:agent-intel` | Postgres `memory_items`, `memory_events`, `run_feedback` (`server/memory/service.ts`) |
-| Agent self-reports | Agents | `selfReports/selfReports.ts` | none | D1 `agent_reports`; `/api/hooks/*` with `PRODUCTION_AGENT_KEYS` |
+| Agent self-reports (and each agent's Work report tab) | Agents | `selfReports/selfReports.ts`, `selfReports/workReport.ts`, `views/agents/WorkReport.tsx` | none | D1 `agent_reports`; `/api/hooks/*` with `PRODUCTION_AGENT_KEYS` |
 | Agent alerts (failure, silence) | `views/AgentAlerts.tsx` | `alerts/alerts.ts`, `alerts/notify.ts` | `alerts/state.ts` | D1 `alert_state`; Tauri notifications |
 | Agent config writes (Mac) | Agents > Manage | `src-tauri/src/actions/agent_config.rs`, `agents.rs` | n/a | GitHub contents API, Touch ID gated (high risk) |
 

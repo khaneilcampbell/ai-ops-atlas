@@ -110,6 +110,24 @@ A hand run and the last slot of the day read every agent and build, each on its 
   them. Both come from the same row. An agent with no runs gets "No data in window" in both, with the
   reason (no workflow linked, source unreadable, or no runs). Nothing is invented.
   Built by `agentFiles` in the engine.
+- The same report as data (`<agent id>-work-report.json`, output key `<agent id>:work-report-json`,
+  schema `atlas.work-report/1`, built by `agentData`): the row, suggestions, detail and sources, without
+  the picture. Atlas draws it in the agent's **Work report** tab (below).
+
+### Work report tab in Atlas (Khaneil, 2026-12-04)
+
+Agents with a report time (`catalog/workspace/self-reports.yaml`) get a **Work report** tab, first in the
+agent's panel on the Agents tab (`src/views/agents/Inspector.tsx`) and after Overview in the map's agent panel
+(`src/components/AgentDetail.tsx`, which the iPhone uses). `src/views/agents/WorkReport.tsx` reads the
+agent's data file from the Output Library (`src/selfReports/workReport.ts`), on the web page through
+`/api/outputs` and in the Mac app through website sync, exactly like the Library drawer. It shows the tiles,
+runs per day and by hour, where the agent sits in the organization, how its work flows, each workflow and the
+suggestions. A date list picks an earlier report. **Open PDF** and **Excel** open the files from the same
+run (matched by the run's time, never the nearest one); in the Mac app they open in Preview and Excel.
+**All reports in Library** opens the Library filtered to that agent. Until the first run after this change,
+the tab says no work report yet (older runs filed only the PDF and workbook). Preview:
+`LIBRARY_PREVIEW_WORK_REPORTS=<folder> npm run preview:library` files the engine's output from a folder;
+without it a made-up example sits under site-builder. Screenshots: `npx playwright test -c visual/work-report.config.ts`.
 
 Each file is uploaded to the Output Library in its own request, filed in the Knowledge & Research Center
 (`service:financial:financial-planning`), where the Library lives. If one fails to build or upload, the others still go, and the Run Log

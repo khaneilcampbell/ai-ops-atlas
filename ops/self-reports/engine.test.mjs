@@ -234,15 +234,17 @@ describe("safety", () => {
   });
 });
 
-describe("a PDF and an Excel work report per agent for the Knowledge & Research Center", () => {
+describe("a PDF, an Excel workbook and data per agent for the Knowledge & Research Center", () => {
   const c = cycleOf();
-  const files = E.agentFiles(c);
-  it("every agent gets exactly a PDF and a workbook, under its own id and keys", () => {
-    expect(files).toHaveLength(c.agents.length * 2);
+  const all = E.agentFiles(c);
+  const files = all.filter((f) => f.format !== "data");
+  it("every agent gets exactly a PDF, a workbook and a data file, under its own id and keys", () => {
+    expect(all).toHaveLength(c.agents.length * 3);
+    for (const row of c.agents) expect(all.filter((f) => f.agentId === row.agent_id).map((f) => f.outputKey)).toEqual(["pdf", "xlsx", "json"].map((x) => `${row.agent_id}:work-report-${x}`));
+    expect(new Set(all.map((f) => f.outputKey)).size).toBe(all.length);
     for (const row of c.agents) {
       const mine = files.filter((f) => f.agentId === row.agent_id);
       expect(mine.map((f) => f.format)).toEqual(["pdf", "spreadsheet"]);
-      expect(mine.map((f) => f.outputKey)).toEqual([`${row.agent_id}:work-report-pdf`, `${row.agent_id}:work-report-xlsx`]);
     }
     expect(new Set(files.map((f) => f.outputKey)).size).toBe(files.length);
     for (const f of files) expect(f.ok).toBe(true);
@@ -265,6 +267,20 @@ describe("a PDF and an Excel work report per agent for the Knowledge & Research 
       if (f.noData) expect(text).toContain("No data in window");
       else expect(text).not.toContain("No data in window");
     }
+  });
+  it("the data file is the same report for the Work report tab, without the picture", () => {
+    for (const f of all.filter((x) => x.format === "data")) {
+      expect(f).toMatchObject({ ok: true, mime: "application/json", fileName: `${f.agentId}-work-report.json` });
+      const d = JSON.parse(Buffer.from(f.base64, "base64").toString("utf8"));
+      const row = rowOf(c, f.agentId);
+      expect(d).toMatchObject({ schema: E.REPORT_SCHEMA, agentId: row.agent_id, agent: row.agent, stamp: c.stamp, row });
+      expect(d.recs.map((r) => r.rule)).toEqual(c.recs.filter((r) => r.agent_id === row.agent_id).map((r) => r.rule));
+      expect(d.detail).toEqual(JSON.parse(JSON.stringify(c.details[row.agent_id])));
+      expect(JSON.stringify(d)).not.toMatch(/portrait|\/9j\//);
+      expect(d.sources.map((x) => x.source)).toContain("Atlas records (memory service)");
+      if (f.noData) expect(d.note).toMatch(/^No data in window/);
+    }
+    expect(E.REPORT_SCHEMA).toBe("atlas.work-report/1");
   });
   it("says why there is no data instead of showing 0", () => {
     expect(files.find((f) => f.agentId === "on-request").summary).toMatch(/^No data in window: no workflow is linked/);
@@ -363,6 +379,21 @@ describe("new improvement rules", () => {
   it("every rule is listed in the docs table", () => {
     const doc = readFileSync(new URL("../../docs/agent-self-reports.md", import.meta.url), "utf8");
     for (const r of E.RULES) expect(doc, r.id).toContain("| " + r.id + " |");
+  });
+});
+
+describe("skills run inside their lead's own work", () => {
+  const c = cycleOf();
+  it("lists the skill as the lead's own, never as someone relying on it", () => {
+    const o = c.details["flaky-builder"].org;
+    expect(o.skills).toEqual(["Demo Lint Step"]);
+    expect(o.dependents.map((d) => d.name)).not.toContain("Demo Lint Step");
+    expect(c.details["steady-scheduler"].org.skills).toEqual([]);
+  });
+  it("the PDF and workbook show it", () => {
+    const pdf = Buffer.from(E.agentFiles(c).find((f) => f.agentId === "flaky-builder" && f.format === "pdf").base64, "base64").toString("latin1");
+    expect(pdf).toContain("Its skills \\(run inside its own runs\\): Demo Lint Step");
+    expect(E.orgRows(c).find((r) => r.agent === "Blake Fern").skills).toBe("Demo Lint Step");
   });
 });
 

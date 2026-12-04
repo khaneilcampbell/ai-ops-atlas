@@ -79,6 +79,9 @@ describe("Load Agents (n8n Code node)", () => {
     expect(Buffer.from(nina.portrait, "base64").subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
     expect(out.teams.map((t) => t.name)).toHaveLength(7);
     expect(out.teams.find((t) => t.agents.includes("site-builder")).name).toBe("Personal & Career");
+    // Skills (essentialRoles.ts EssentialRole.skills) come with their team, so the lead's report counts them as its own work.
+    const { SKILL_OF } = await import("../../src/catalog/essentialRoles.ts");
+    expect(new Map(out.teams.flatMap((t) => t.skills.map((id) => [id, t.agents[0]])))).toEqual(new Map(SKILL_OF));
     for (const a of out.agents) expect(out.teams.some((t) => t.agents.includes(a.id)), a.id + " has a team").toBe(true);
     expect(out.catalog.some((e) => !e.agent && e.ownedBy)).toBe(true);
   });

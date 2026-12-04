@@ -1,0 +1,1 @@
+- 2026-12-04 · Each agent's daily work report now opens inside Atlas: a Work report tab in the agent's panel shows its runs, charts, team, how its work flows and suggestions, with buttons for the PDF and Excel files (#PR)

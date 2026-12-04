@@ -51,14 +51,14 @@ describe("n8n Code nodes", () => {
     expect(B.scheduleState).toMatch(/Run by hand/);
     expect(B.cycle.scheduleState).not.toMatch(/Draft|unpublished/);
     const agentIds = B.rows.map((r) => r.agent_id);
-    expect(out["Library Entry"].map((x) => x.file)).toEqual(["pdf", "workbook", "csv", ...agentIds.flatMap((id) => ["agent:" + id + ":pdf", "agent:" + id + ":spreadsheet"])]);
+    expect(out["Library Entry"].map((x) => x.file)).toEqual(["pdf", "workbook", "csv", ...agentIds.flatMap((id) => ["agent:" + id + ":pdf", "agent:" + id + ":spreadsheet", "agent:" + id + ":data"])]);
     for (const x of out["Library Entry"]) expect(x.body.artifacts).toHaveLength(1);
     for (const x of out["Library Entry"]) expect(x.body.source.building).toBe("service:financial:financial-planning");
-    expect(new Set(out["Library Entry"].map((x) => x.body.source.execution)).size).toBe(3 + 2 * agentIds.length);
+    expect(new Set(out["Library Entry"].map((x) => x.body.source.execution)).size).toBe(3 + 3 * agentIds.length);
     const perAgent = out["Library Entry"].filter((x) => x.file.startsWith("agent:"));
-    expect(perAgent.map((x) => x.body.source.agent)).toEqual(agentIds.flatMap((id) => [id, id]));
-    for (const x of perAgent) expect(x.body.artifacts[0].outputKey).toMatch(new RegExp("^" + x.body.source.agent + ":work-report-(pdf|xlsx)$"));
-    expect(perAgent.filter((x) => x.body.source.agent === "on-request").map((x) => x.body.artifacts[0].mime)).toEqual(["application/pdf", expect.stringMatching(/spreadsheetml/)]);
+    expect(perAgent.map((x) => x.body.source.agent)).toEqual(agentIds.flatMap((id) => [id, id, id]));
+    for (const x of perAgent) expect(x.body.artifacts[0].outputKey).toMatch(new RegExp("^" + x.body.source.agent + ":work-report-(pdf|xlsx|json)$"));
+    expect(perAgent.filter((x) => x.body.source.agent === "on-request").map((x) => x.body.artifacts[0].mime)).toEqual(["application/pdf", expect.stringMatching(/spreadsheetml/), "application/json"]);
     const wb = out["Library Entry"].find((x) => x.file === "workbook").body.artifacts[0];
     expect(wb).toMatchObject({ id: "atlas-agent-self-reports.xlsx", outputKey: "atlas-health-monitor:agent-self-reports-workbook" });
     expect(strFromU8(unzipSync(new Uint8Array(Buffer.from(wb.base64, "base64")))["xl/workbook.xml"])).toContain('name="Sources"');
@@ -74,7 +74,7 @@ describe("n8n Code nodes", () => {
   it("a PDF that fails to build still sends the workbook and table", () => {
     const out = runNodes({ breakPdf: true });
     expect(out["Library Entry"].map((x) => x.file).slice(0, 2)).toEqual(["workbook", "csv"]);
-    expect(out["Library Entry"]).toHaveLength(2 + 2 * 7);
+    expect(out["Library Entry"]).toHaveLength(2 + 3 * 7);
     expect(out["Run Log Row"][0].problems).toMatch(/PDF not built: synthetic break/);
   });
   it("carries no credentials into what it sends", () => {

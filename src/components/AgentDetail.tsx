@@ -1,4 +1,4 @@
-// An agent's detail panel (overview, output, intelligence, workday). Moved out of DetailPanel.tsx.
+// An agent's detail panel (overview, work report, output, intelligence, workday). Moved out of DetailPanel.tsx.
 import { AgentMemoryPanel } from "../views/tasks/MemoryPanels";
 import { RoutinePanel } from "../views/agents/RoutinePanel";
 import { AgentOutput } from "./AgentOutput";
@@ -16,16 +16,19 @@ import type { Agent } from "../catalog/types";
 import { AgentOrganizationRows } from "./Organization";
 import { BuildingTasks } from "./BuildingTasks";
 import { Head } from "./DetailHead";
+import { hasWorkReport } from "../selfReports/workReport";
+import { WorkReport } from "../views/agents/WorkReport";
+import { identityFor } from "../registry/identity";
 
 function githubFileUrl(agent: Agent, branch = "HEAD") {
   return agent.source ? `https://github.com/${agent.repository}/blob/${branch}/${agent.source}` : undefined;
 }
 
 export function AgentDetail({ id, onClose }: { id: string; onClose?:()=>void }) {
-  const [tab, setTab] = useState<"overview" | "output" | "intelligence" | "workday">("overview");
+  const [tab, setTab] = useState<"overview" | "work" | "output" | "intelligence" | "workday">("overview");
   const { catalog, repos, select } = useAtlas();
   const agent = catalog.agents.find((a) => a.id === id);
-  const tabs = (["overview", "output", ...(hasIntelligence(id) ? ["intelligence"] : []), ...(agent && isAiAgent(agent) ? ["workday"] : [])] as const) as readonly ("overview" | "output" | "intelligence" | "workday")[];
+  const tabs = (["overview", ...(hasWorkReport(id) ? ["work"] : []), "output", ...(hasIntelligence(id) ? ["intelligence"] : []), ...(agent && isAiAgent(agent) ? ["workday"] : [])] as const) as readonly ("overview" | "work" | "output" | "intelligence" | "workday")[];
   const history = useMemo(() => activityFeed(catalog, repos, { agent: id }), [catalog, repos, id]);
   if (!agent) return <Head eyebrow="Agent" title="Not found" />;
   const itemLabel = isAiAgent(agent) ? "Agent" : "Automation";
@@ -50,10 +53,10 @@ export function AgentDetail({ id, onClose }: { id: string; onClose?:()=>void }) 
           const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[tabs.length - 1] : tabs[(i + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
           setTab(next);
           document.getElementById(`agent-${id}-${next}-tab`)?.focus();
-        }}>{name === "overview" ? "Overview" : name === "output" ? "Output" : name === "workday" ? "Workday" : "Intelligence"}</button>)}
+        }}>{name === "overview" ? "Overview" : name === "work" ? "Work report" : name === "output" ? "Output" : name === "workday" ? "Workday" : "Intelligence"}</button>)}
       </div>
       <div className="panel-body selectable" id={`agent-${id}-panel`} role="tabpanel" aria-labelledby={`agent-${id}-${tab}-tab`}>
-        {tab === "workday" ? <><RoutinePanel agentId={agent.id}/><AgentPresence agentId={agent.id}/></> : tab === "intelligence" ? <IntelligenceTab agentId={agent.id}/> : tab === "output" ? <AgentOutput agent={agent}/> : <>
+        {tab === "work" ? <WorkReport agentId={agent.id} agentName={identityFor(agent.id, catalog.agents).name} /> : tab === "workday" ? <><RoutinePanel agentId={agent.id}/><AgentPresence agentId={agent.id}/></> : tab === "intelligence" ? <IntelligenceTab agentId={agent.id}/> : tab === "output" ? <AgentOutput agent={agent}/> : <>
         <p style={{ margin: 0, fontSize: 14 }}>{agent.purpose}</p>
         <ClaudeReviewHandoff agent={agent}/>
         <BuildingTasks agentId={agent.id}/>

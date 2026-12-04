@@ -28,9 +28,10 @@ function synthetic(overrides) {
   agents.find((a) => a.id === 'hand-runner').owned[0] = { id: 'hand-runner-sync', name: 'Demo Record Sync', status: 'active', n8n: [], deps: ['steady-scheduler'] };
   const teams = [
     { id: 'steady-scheduler', name: 'Demo Command', purpose: 'Runs the demo organization.', agents: ['steady-scheduler', 'on-request'] },
-    { id: 'flaky-builder', name: 'Demo Engineering', purpose: 'Builds and ships the demo app.', agents: ['flaky-builder', 'quiet-watcher', 'hand-runner', 'draft-keeper'] },
+    { id: 'flaky-builder', name: 'Demo Engineering', purpose: 'Builds and ships the demo app.', agents: ['flaky-builder', 'quiet-watcher', 'hand-runner', 'draft-keeper'], skills: ['flaky-builder-lint'] },
   ];
-  const catalog = [...agents.map((a) => ({ id: a.id, name: a.name, agent: true, status: a.status, deps: a.deps })), { id: 'hand-runner-sync', name: 'Demo Record Sync', agent: false, ownedBy: 'hand-runner', status: 'active', deps: ['steady-scheduler'] }];
+  const catalog = [...agents.map((a) => ({ id: a.id, name: a.name, agent: true, status: a.status, deps: a.deps })), { id: 'hand-runner-sync', name: 'Demo Record Sync', agent: false, ownedBy: 'hand-runner', status: 'active', deps: ['steady-scheduler'] },
+    { id: 'flaky-builder-lint', name: 'Demo Lint Step', agent: false, status: 'active', deps: ['flaky-builder'] }];
   const wf = new Map([
     ['wfSteady01', { id: 'wfSteady01', name: 'Steady report', active: true, settings: {}, nodes: [sched(7)] }],
     ['wfQuiet001', { id: 'wfQuiet001', name: 'Quiet check', active: true, settings: { saveDataSuccessExecution: 'none' }, nodes: [{ type: 'n8n-nodes-base.webhook', parameters: {} }] }],

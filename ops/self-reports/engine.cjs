@@ -166,12 +166,14 @@ const ownN8n = (a) => a.n8nOwn || (a.n8n || []).filter((id) => !(a.owned || []).
 function orgOf(agents, ctx) {
   const teams = ctx.teams || [], catalog = ctx.catalog || [];
   const teamOf = new Map(); for (const t of teams) for (const id of t.agents || []) if (!teamOf.has(id)) teamOf.set(id, t);
+  // Skills run inside their team lead's run (essentialRoles.ts EssentialRole.skills): part of the lead's own work.
+  const skillOf = new Map(); for (const t of teams) for (const id of t.skills || []) if (t.agents && t.agents[0]) skillOf.set(id, t.agents[0]);
   const entry = new Map(catalog.map((e) => [e.id, e]));
   for (const a of agents) { if (!entry.has(a.id)) entry.set(a.id, { id: a.id, name: a.name, agent: true, status: a.status, deps: a.deps || [] });
     for (const o of a.owned || []) if (!entry.has(o.id)) entry.set(o.id, { id: o.id, name: o.name, agent: false, ownedBy: a.id, status: o.status, deps: o.deps || [] }); }
-  const ownerOf = (id) => { const e = entry.get(id); return !e ? null : e.agent ? e.id : e.ownedBy || null; };
+  const ownerOf = (id) => { if (skillOf.has(id)) return skillOf.get(id); const e = entry.get(id); return !e ? null : e.agent ? e.id : e.ownedBy || null; };
   const nameOf = (id) => { const a = agents.find((x) => x.id === id); if (a) return a.name; const e = entry.get(id); return e ? e.name : id; };
-  return { teams, teamsRead: teams.length > 0, catalogRead: catalog.length > 0, teamOf, entry, ownerOf, nameOf, agents };
+  return { teams, teamsRead: teams.length > 0, catalogRead: catalog.length > 0, teamOf, skillOf, entry, ownerOf, nameOf, agents };
 }
 /** Runs of one catalog entry's own workflows (an agent or an automation it owns), when they were read this cycle. */
 function entryRuns(agents, id, ctx) {
@@ -198,7 +200,8 @@ function healthOf(st, tz) {
 function orgDetail(agent, org, ctx) {
   const tz = ctx.tz || DEFAULT_TZ;
   const team = org.teamOf.get(agent.id) || null;
-  const work = new Set([agent.id, ...(agent.owned || []).map((o) => o.id)]);
+  const skills = [...(org.skillOf || new Map()).entries()].filter(([, lead]) => lead === agent.id).map(([id]) => id);
+  const work = new Set([agent.id, ...(agent.owned || []).map((o) => o.id), ...skills]);
   const teamName = (id) => { const t = org.teamOf.get(org.ownerOf(id)); return t ? t.name : org.teamsRead ? 'No team' : 'Team not read'; };
   const deps = [...new Set([...(agent.deps || []), ...(agent.owned || []).flatMap((o) => o.deps || [])])].filter((id) => !work.has(id));
   // Free-text dependencies (a runner, a token, a person) are not catalog entries: listed apart, never given a health.
@@ -210,7 +213,7 @@ function orgDetail(agent, org, ctx) {
   const lead = team ? team.agents[0] : null;
   return { team: team ? team.name : org.teamsRead ? 'No team' : 'Team not read', teamPurpose: team ? team.purpose : '', lead: lead ? org.nameOf(lead) : '', isLead: lead === agent.id,
     members: team ? team.agents.filter((id) => id !== agent.id).map((id) => org.nameOf(id)) : [], commandLead: org.teams[0] ? org.nameOf(org.teams[0].agents[0]) : '', commandTeam: org.teams[0] ? org.teams[0].name : '',
-    dependsOn, dependents, needs };
+    dependsOn, dependents, needs, skills: skills.map((id) => org.nameOf(id)) };
 }
 /** Runs per workflow, for the report's workflow table and flow diagram. */
 function workflowsOf(agent, ctx) {
@@ -610,6 +613,7 @@ function buildPdf(c) {
         if (d.org.dependsOn.length) table([{ x: X0, w: 150, t: 'Depends on' }, { x: X0 + 150, w: 100, t: 'Owner' }, { x: X0 + 250, w: 100, t: 'Team' }, { x: X0 + 350, w: X1 - X0 - 350, t: 'Health this cycle' }],
           d.org.dependsOn.slice(0, 10).map((x) => Object.assign([x.name, x.owner, x.team + (x.crossTeam ? ' (other team)' : ''), x.health], { colors: [null, null, x.crossTeam ? P.info : null, x.failing ? P.bad : /^Not/.test(x.health) ? P.grey : null] })));
         else para('Depends on: no other catalog entry.', 7.5, false, P.grey);
+        if (d.org.skills && d.org.skills.length) para('Its skills (run inside its own runs): ' + d.org.skills.join(', '), 7.5, false, '#374151');
         if (d.org.needs && d.org.needs.length) para('Also needs (outside the catalog): ' + d.org.needs.join(', '), 7.5, false, '#374151');
         if (d.org.dependents.length) table([{ x: X0, w: 150, t: 'Relied on by' }, { x: X0 + 150, w: 100, t: 'Owner' }, { x: X0 + 250, w: 100, t: 'Team' }, { x: X0 + 350, w: X1 - X0 - 350, t: 'Uses' }],
           d.org.dependents.slice(0, 10).map((x) => Object.assign([x.name, x.owner, x.team + (x.crossTeam ? ' (other team)' : ''), x.on.join(', ')], { colors: [null, null, x.crossTeam ? P.info : null, null] })));
@@ -773,7 +777,7 @@ function orgRows(c) {
     if (!o) return { agent: a.agent, title: a.role, team: 'Team not read', team_lead: '', is_lead: '', teammates: '', depends_on: 'Not read', relied_on_by: 'Not read', cross_team: '' };
     return { agent: a.agent, title: ((c.details || {})[a.agent_id] || {}).title || a.role, team: o.team, team_lead: o.lead, is_lead: o.isLead ? 'Yes' : 'No', teammates: o.members.join(', ') || 'None',
       depends_on: o.dependsOn.map((x) => x.name + ' (' + x.owner + ', ' + x.team + ', ' + x.health + ')').join('; ') || 'Nothing listed',
-      also_needs: (o.needs || []).join(', ') || 'Nothing listed',
+      also_needs: (o.needs || []).join(', ') || 'Nothing listed', skills: (o.skills || []).join(', ') || 'None',
       relied_on_by: o.dependents.map((x) => x.name + ' (' + x.owner + ', ' + x.team + ')').join('; ') || 'Nothing listed',
       cross_team: o.dependsOn.filter((x) => x.crossTeam).length + o.dependents.filter((x) => x.crossTeam).length }; });
 }
@@ -804,7 +808,7 @@ function workbookSheets(c) {
       COL('budget', 'Budget / limits', 40), COL('stale_flags', 'Stale-data warnings', 50), COL('recommendations', 'Suggestions', 11)], rows: c.agents },
     { name: 'Workflow Recommendations', tab: 'FFB45309', columns: [COL('agent', 'Agent', 20), COL('agent_id', 'Agent id', 26), COL('priority', 'Priority', 10), COL('rule', 'Rule', 22), COL('condition', 'Condition', 44), COL('evidence', 'Evidence', 50), COL('suggested_change', 'Suggested change', 60), COL('review_status', 'Review status', 36), COL('last_seen', 'Last seen (UTC)', 24)], rows: c.recs },
     { name: 'Workflows', tab: 'FF15803D', columns: [COL('agent', 'Agent', 20), COL('workflow', 'Workflow', 36), COL('run_for', 'Run for', 28), COL('source', 'Source', 10), COL('state', 'State', 22), COL('runs_total', 'Runs', 8), COL('succeeded', 'Succeeded', 10), COL('failed', 'Failed', 8), COL('success_rate', 'Success rate', 13), COL('last_run', 'Last run', 34)], rows: workflowRows(c) },
-    { name: 'Organization', tab: 'FF7C3AED', columns: [COL('agent', 'Agent', 20), COL('title', 'Title', 30), COL('team', 'Team', 22), COL('team_lead', 'Team lead', 20), COL('is_lead', 'Leads the team', 13), COL('teammates', 'Teammates', 40), COL('depends_on', 'Depends on (owner, team, health)', 70), COL('relied_on_by', 'Relied on by (owner, team)', 60), COL('also_needs', 'Also needs (outside the catalog)', 50), COL('cross_team', 'Cross-team links', 14)], rows: orgRows(c) },
+    { name: 'Organization', tab: 'FF7C3AED', columns: [COL('agent', 'Agent', 20), COL('title', 'Title', 30), COL('team', 'Team', 22), COL('team_lead', 'Team lead', 20), COL('is_lead', 'Leads the team', 13), COL('teammates', 'Teammates', 40), COL('depends_on', 'Depends on (owner, team, health)', 70), COL('relied_on_by', 'Relied on by (owner, team)', 60), COL('also_needs', 'Also needs (outside the catalog)', 50), COL('skills', 'Its skills', 40), COL('cross_team', 'Cross-team links', 14)], rows: orgRows(c) },
     { name: 'Daily Runs', tab: 'FF0F3D2E', columns: [COL('agent', 'Agent', 20), COL('data_state', 'Data', 13), ...((Object.values(c.details || {})[0] || { days: [] }).days.map((d, i) => COL('d' + i, d.label, 8))), COL('failed_14', 'Failed (14 days)', 14)], rows: dailyRows(c) },
     { name: 'Sources', tab: 'FF1E40AF', columns: [COL('source', 'Source', 28), COL('holds', 'What it holds', 44), COL('collected_at', 'Collected at (UTC)', 24), COL('coverage', 'Coverage window', 30), COL('retention', 'Retention', 40), COL('availability', 'Availability', 24), COL('note', 'Note', 50)], rows: c.sources },
   ];
@@ -863,16 +867,30 @@ function agentCycle(c, row) {
     title: row.agent + ' · work report', subtitle: ((d && d.title) || row.role) + (d && d.org ? ' · ' + d.org.team : '') + ' · filed in the Knowledge & Research Center library',
     note: agentNoData(row) ? 'No data in window: ' + (row.data_state === 'No data' ? 'no workflow is linked to this agent' : row.data_state === 'Not connected' ? 'its run source could not be read' : 'no runs in ' + row.window) + '.' : '' };
 }
+/** Version of the work-report data file; src/selfReports/workReport.ts reads this version. */
+const REPORT_SCHEMA = 'atlas.work-report/1';
 /**
- * Two Output Library files per agent (Khaneil, 2026-11-24): a PDF to read and an Excel workbook to sort and
- * filter, from the same row, so they always agree. Each is built on its own so one failing never stops the rest.
+ * The same agent report as data, for the Work report tab in Atlas (Khaneil, 2026-12-04). It carries the row,
+ * suggestions and detail the PDF draws, so the tab and the files always agree. No picture: the app has its own.
+ */
+function agentData(sub) {
+  const row = sub.agents[0], d = (sub.details || {})[row.agent_id] || null;
+  return { schema: REPORT_SCHEMA, agentId: row.agent_id, agent: row.agent, generatedAt: new Date(sub.nowMs).toISOString(), stamp: sub.stamp, tz: sub.tz,
+    mode: sub.mode, scheduleState: sub.scheduleState, memory: sub.memory, note: sub.note || '', row,
+    recs: sub.recs.map((r) => ({ rule: r.rule, priority: r.priority, text: r.suggested_change, evidence: r.evidence, condition: r.condition, status: r.review_status })),
+    detail: d, sources: (sub.sources || []).map((x) => ({ source: x.source, availability: x.availability, coverage: x.coverage, note: x.note })) };
+}
+/**
+ * Three Output Library files per agent: a PDF to read and an Excel workbook to sort and filter (Khaneil,
+ * 2026-11-24), and the same report as data for the Work report tab in Atlas (2026-12-04), from the same row, so they always agree. Each is built on its own so one failing never stops the rest.
  */
 function agentFiles(c) {
   return c.agents.flatMap((row) => {
     const sub = agentCycle(c, row), noData = agentNoData(row);
     const summary = (noData ? sub.note + ' ' : row.runs_total + ' runs, ' + row.failed + ' failed, success ' + row.success_rate + ', last run ' + row.last_run + '. ') + plural(row.recommendations, 'suggestion') + ', none applied.';
-    return [['pdf', 'application/pdf', 'PDF', () => buildPdf(sub).bytes], ['spreadsheet', XLSX_MIME, 'Excel workbook', () => buildXlsx(workbookSheets(sub))]].map(([format, mime, label, make]) => {
-      const ext = format === 'pdf' ? 'pdf' : 'xlsx';
+    return [['pdf', 'application/pdf', 'PDF', () => buildPdf(sub).bytes], ['spreadsheet', XLSX_MIME, 'Excel workbook', () => buildXlsx(workbookSheets(sub))],
+      ['data', 'application/json', 'data for Atlas', () => Buffer.from(JSON.stringify(agentData(sub)), 'utf8')]].map(([format, mime, label, make]) => {
+      const ext = format === 'pdf' ? 'pdf' : format === 'data' ? 'json' : 'xlsx';
       const meta = { agentId: row.agent_id, agent: row.agent, format, noData, outputKey: row.agent_id + ':work-report-' + ext, fileName: row.agent_id + '-work-report.' + ext, mime, title: row.agent + ' work report (' + label + ')', summary };
       try { return { ...meta, ok: true, base64: make().toString('base64') }; }
       catch (e) { return { ...meta, ok: false, error: row.agent + ' ' + label + ' not built: ' + String((e && e.message) || e).slice(0, 200) }; }
@@ -881,5 +899,5 @@ function agentFiles(c) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles };
+module.exports = { CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA };
 // @export-end
