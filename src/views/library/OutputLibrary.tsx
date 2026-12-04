@@ -8,7 +8,7 @@ import { focusTasks } from "../../tasks/focus";
 import { formatDateTime } from "../../lib/timezone";
 import { relative } from "../../lib/time";
 import { SafeMarkdown } from "../workflows/OutputRenderers";
-import { canChangeLibrary, canOpenOnMac, closeLibrary, fetchOutput, fetchOutputs, fetchTextPreview, fileUrl, imageSource, libraryAvailability, openOnMac, reconcileReportsOnce, retryOutput, saveOnMac } from "../../library/client";
+import { canChangeLibrary, canOpenOnMac, closeLibrary, fetchOutput, fetchOutputs, fetchTextPreview, fileUrl, imageSource, libraryAvailability, libraryOpenedFor, openOnMac, reconcileReportsOnce, retryOutput, saveOnMac } from "../../library/client";
 import { isTauri } from "../../lib/env";
 import {
   APPROVAL_LABEL,
@@ -66,7 +66,7 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState<OutputFormat | "">("");
-  const [agent, setAgent] = useState("");
+  const [agent, setAgent] = useState(libraryOpenedFor);
   const [project, setProject] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [page, setPage] = useState(1);

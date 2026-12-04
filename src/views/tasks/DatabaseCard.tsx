@@ -4,7 +4,7 @@ import { canDecide, decide, reviewMemory, useDataOverview, type OverviewState } 
 import { APPROVAL_KIND_LABEL, AREA_LABEL, type ApprovalRow, type DataOverview, type FactTable, type LinkRow, type RunRow } from "../../data/records";
 import { relative } from "../../lib/time";
 import { formatDateTime } from "../../lib/timezone";
-import { MemorySection } from "./MemoryPanels";
+import { DbSource, MemorySection } from "./MemoryPanels";
 
 // The Atlas database in the Task Center: is it connected, what agents did lately, what waits for
 // Khaneil, and the goals, projects and tasks those point at. Read from the site's /api/data; no
@@ -33,6 +33,7 @@ export function DatabaseCardView({ data, refresh, onDecide = decide, onReview = 
         )}
       </div>
       <Body data={data} refresh={refresh} onDecide={readOnly ? null : onDecide} onReview={readOnly ? null : onReview} />
+      <DbSource />
     </section>
   );
 }

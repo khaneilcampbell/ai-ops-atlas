@@ -31,6 +31,15 @@ const run = (agent: string, status: string, cost: number | null, key: string) =>
   db.query("INSERT INTO atlas.agent_runs (agent_id, idempotency_key, status, cost_usd, input_tokens, output_tokens, result_summary) VALUES ($1, $2, $3, $4, 10, 5, 'secret summary')", [agent, key, status, cost]);
 
 describe("reports/agents", () => {
+  it("accepts the self-reports key from its own secret, next to the other agent keys", async () => {
+    const env: DataEnv = { ATLAS_DATA_KEYS: `task-writer:${WRITER}`, ATLAS_SELF_REPORTS_KEY: ` ${REPORTS}\n` };
+    const ask = (key: string) => forAgent(new Request("https://atlas.test/api/hooks/data/reports/agents", { headers: { authorization: `Bearer ${key}` } }), env, "reports/agents", deps());
+    expect((await ask(REPORTS)).status).toBe(200);
+    expect((await ask(WRITER)).status).toBe(403);
+    expect((await ask("x".repeat(40))).status).toBe(401);
+    const short: DataEnv = { ATLAS_SELF_REPORTS_KEY: "too-short" };
+    expect((await forAgent(new Request("https://atlas.test/api/hooks/data/reports/agents", { headers: { authorization: "Bearer too-short" } }), short, "reports/agents", deps())).status).toBe(401);
+  });
   it("counts runs per catalog agent and maps an agent key to its catalog entry", async () => {
     await run("task-writer", "succeeded", 0.02, "run-key-0001");
     await run("task-writer", "failed", null, "run-key-0002");
@@ -49,8 +58,11 @@ describe("reports/agents", () => {
     await db.query("INSERT INTO atlas.schema_migrations (version, name) VALUES (3, 'agent_memory')");
     await run("task-writer", "succeeded", null, "run-key-0004");
     await db.query("INSERT INTO atlas.memory_items (category, title, content, area, agent_id, source_kind, source_ref, origin, created_by, updated_by) VALUES ('operational', 'Lesson', 'Do X first', 'projects', 'task-writer', 'run', 'run-1', 'agent', 'task-writer', 'task-writer')");
+    await db.query("INSERT INTO atlas.memory_items (category, kind, title, content, area, agent_id, source_kind, source_ref, origin, created_by, updated_by, verification, verified_by, verified_at) VALUES ('operational', 'procedure', 'Method', 'Check Y', 'projects', 'task-writer', 'run', 'run-2', 'owner', 'owner', 'owner', 'verified', 'owner', now())");
     const { json } = await get(REPORTS);
-    expect(json.agents!.find((a) => a.catalogId === "atlas-task-writer")).toMatchObject({ runs: 1, memoryItems: 1 });
+    const r = json.agents!.find((a) => a.catalogId === "atlas-task-writer");
+    expect(r).toMatchObject({ runs: 1, memoryItems: 2, memoryVerified: 1, memoryToCheck: 1, memoryProcedures: 1, memoryLessons: 0 });
+    expect(Number.isFinite(Date.parse(String(r!.memoryUpdatedAt)))).toBe(true);
   });
 
   it("refuses agent keys without agent reports, and lets Khaneil read it", async () => {

@@ -55,11 +55,14 @@ import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports } from "./agentReports";
-import { agentFor, areasOf, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
+import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 
 export interface DataEnv extends DbEnv {
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
   ATLAS_DATA_KEYS?: string;
+  /** The self-reports key on its own, so it can be added without retyping the other keys (read as "self-reports:<key>"). */
+  ATLAS_SELF_REPORTS_KEY?: string;
   /** The website sync key the Mac app already holds (Settings → Website sync); reads the overview only. */
   USAGE_SYNC_TOKEN?: string;
 }
@@ -68,6 +71,10 @@ export const MAX_BODY_BYTES = 64 * 1024;
 export const CONTEXT_LIMIT = 10;
 export const CONTEXT_MAX = 25;
 const SERVICE = "atlas-data";
+
+/** Every agent key the site accepts: ATLAS_DATA_KEYS plus the self-reports key kept in its own secret. */
+export const dataKeysOf = (env: DataEnv): string =>
+  [env.ATLAS_DATA_KEYS ?? "", env.ATLAS_SELF_REPORTS_KEY?.trim() ? `self-reports:${env.ATLAS_SELF_REPORTS_KEY.trim()}` : ""].filter(Boolean).join(",");
 
 type Answer = { status: number; body: unknown };
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
@@ -92,7 +99,7 @@ export function forOwner(req: Request, env: DataEnv, path: string, deps: Deps = 
 
 /** /api/hooks/data/*: an agent key from ATLAS_DATA_KEYS, or nothing. */
 export async function forAgent(req: Request, env: DataEnv, path: string, deps: Deps = {}): Promise<Response> {
-  const actor = agentFor(req, env.ATLAS_DATA_KEYS);
+  const actor = agentFor(req, dataKeysOf(env));
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
     return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });
@@ -271,6 +278,7 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && !c) return { name: "record.write", idempotent: true, table: () => b, run: writeRecord };
   }
   if (method === "POST" && a === "runs" && !b) return { name: "run.write", run: writeRun };
+  if (method === "POST" && a === "runs" && b === "mirror" && !c) return { name: "run.mirror", run: mirrorRuns };
   if (method === "GET" && a === "reports" && b === "agents" && !c)
     return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db))) : no(403, "This key can't read agent reports.")) };
   if (method === "POST" && a === "notes" && !b) return { name: "note.write", idempotent: true, run: writeNote };
@@ -296,7 +304,7 @@ function routeOf(method: string, p: string[]): Route | null {
 
 export async function statusOf(env: DataEnv, db?: Db): Promise<DataStatus> {
   if (!db && !connectionStringOf(env)) return { state: "not-configured", need: "Bind the Hyperdrive config as ATLAS_DB on the Pages project (docs/data-foundation.md)." };
-  const agentKeys = parseKeys(env.ATLAS_DATA_KEYS).length;
+  const agentKeys = parseKeys(dataKeysOf(env)).length;
   const check = async (d: Db) => {
     const [row] = await d.query<{ v: number | null }>("SELECT max(version) AS v FROM atlas.schema_migrations");
     return { state: "ok" as const, schemaVersion: Number(row?.v ?? 0), agentKeys };
@@ -585,6 +593,17 @@ async function writeRun({ db, actor, body }: Ctx): Promise<Answer> {
   if (final) sets.push("finished_at = now()");
   const [run] = await db.query(`UPDATE atlas.agent_runs SET ${sets.join(", ")} WHERE id = $1 RETURNING ${RUN_COLUMNS}${v3 ? ", task_key, attempt, heartbeat_at, lease_until" : ""}`, params);
   return ok({ result: inserted.length ? "recorded" : "updated", run }, inserted.length ? 201 : 200);
+}
+
+/** POST runs/mirror: { runs: [...] } from the self-reports workflow (server/data/runRecorder.ts). */
+async function mirrorRuns({ db, actor, body }: Ctx): Promise<Answer> {
+  if (!canMirrorRuns(actor)) return no(403, "This key can't record other agents' runs.");
+  const runs = (body as { runs?: unknown } | null)?.runs;
+  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((k) => k !== "runs")) return no(400, 'The body must be { "runs": [...] }.');
+  if (!Array.isArray(runs) || !runs.length) return no(400, "runs must be a list of at least one run.");
+  if (runs.length > MAX_RUNS_PER_CALL) return no(413, `Send at most ${MAX_RUNS_PER_CALL} runs per call.`);
+  const r = await recordAgentRuns(db, runs, { memoryReady: await memoryReady(db) });
+  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, refused: r.refused });
 }
 
 async function writeNote({ db, actor, body }: Ctx): Promise<Answer> {

@@ -154,3 +154,9 @@
 .agent-memory { margin-top: var(--space-8); }
 .agent-memory .db-list { max-height: none; }
 .agent-memory .section-title { margin-top: var(--space-5); }
+
+/* Fine print naming the database a view reads (MemoryPanels DbSource). */
+.db-source { margin: 0; padding: 4px 20px 10px; text-align: right; font-size: var(--text-xs); color: var(--ink-3); }
+.wr .db-source, .agent-memory .db-source { padding: 6px 0 0; }
+.db-source a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.db-source a:hover { color: var(--ink); }

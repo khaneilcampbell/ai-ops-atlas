@@ -106,11 +106,11 @@ describe("missing, unconnected and stale data are never zero", () => {
 describe("recommendation rules", () => {
   const c = cycleOf();
   it("fires exactly the rule each synthetic agent is built for", () => {
-    expect(recsOf(c, "steady-scheduler")).toEqual(["slow-run"]);
+    expect(recsOf(c, "steady-scheduler")).toEqual(["dependency-failing", "slow-run", "catalog-behind"]);
     expect(recsOf(c, "flaky-builder")).toEqual(["failed-runs"]);
-    expect(recsOf(c, "quiet-watcher")).toEqual(["successes-not-kept", "active-but-quiet"]);
+    expect(recsOf(c, "quiet-watcher")).toEqual(["successes-not-kept", "active-but-quiet", "outputs-undocumented"]);
     expect(recsOf(c, "on-request")).toEqual(["no-workflow"]);
-    expect(recsOf(c, "unreachable")).toEqual(["source-unavailable"]);
+    expect(recsOf(c, "unreachable")).toEqual(["source-unavailable", "no-team"]);
     expect(recsOf(c, "draft-keeper")).toEqual(["drafts-as-operational"]);
     expect(recsOf(c, "hand-runner")).toEqual(["mostly-manual"]);
   });
@@ -129,7 +129,7 @@ describe("recommendation rules", () => {
   });
   it("an idle agent with no runs is not told to fix its trigger", () => {
     const d = cycleOf((agents) => { agents.find((a) => a.id === "quiet-watcher").status = "idle"; });
-    expect(recsOf(d, "quiet-watcher")).toEqual(["successes-not-kept"]);
+    expect(recsOf(d, "quiet-watcher")).toEqual(["successes-not-kept", "outputs-undocumented"]);
   });
 });
 
@@ -195,16 +195,16 @@ describe("Excel workbook", () => {
   const c = cycleOf();
   const files = unzipSync(new Uint8Array(E.buildXlsx(E.workbookSheets(c))));
   const xml = (n) => strFromU8(files[n]);
-  it("has the four sheets in order", () => {
-    expect([...xml("xl/workbook.xml").matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1])).toEqual(["Overview", "Agent Reports", "Workflow Recommendations", "Sources"]);
-    for (let i = 1; i <= 4; i++) expect(files[`xl/worksheets/sheet${i}.xml`]).toBeTruthy();
+  it("has its sheets in order", () => {
+    expect([...xml("xl/workbook.xml").matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1])).toEqual(["Overview", "Agent Reports", "Workflow Recommendations", "Workflows", "Organization", "Daily Runs", "Atlas Database", "Autonomy", "Sources"]);
+    for (let i = 1; i <= 9; i++) expect(files[`xl/worksheets/sheet${i}.xml`]).toBeTruthy();
     expect(xml("[Content_Types].xml")).toContain("spreadsheetml.sheet.main+xml");
   });
   it("one Agent Reports row per agent and one recommendation row per suggestion", () => {
     expect((xml("xl/worksheets/sheet2.xml").match(/<row /g) || []).length).toBe(c.agents.length + 1);
     expect((xml("xl/worksheets/sheet3.xml").match(/<row /g) || []).length).toBe(c.recs.length + 1);
     expect(xml("xl/worksheets/sheet3.xml")).toContain("Review status");
-    expect(xml("xl/worksheets/sheet4.xml")).toContain("Coverage window");
+    expect(xml("xl/worksheets/sheet9.xml")).toContain("Coverage window");
   });
   it("leaves unknown numbers blank instead of writing 0", () => {
     const sheet = xml("xl/worksheets/sheet2.xml");
@@ -234,15 +234,17 @@ describe("safety", () => {
   });
 });
 
-describe("a PDF and an Excel work report per agent for the Knowledge & Research Center", () => {
+describe("a PDF, an Excel workbook and data per agent for the Knowledge & Research Center", () => {
   const c = cycleOf();
-  const files = E.agentFiles(c);
-  it("every agent gets exactly a PDF and a workbook, under its own id and keys", () => {
-    expect(files).toHaveLength(c.agents.length * 2);
+  const all = E.agentFiles(c);
+  const files = all.filter((f) => f.format !== "data");
+  it("every agent gets exactly a PDF, a workbook and a data file, under its own id and keys", () => {
+    expect(all).toHaveLength(c.agents.length * 3);
+    for (const row of c.agents) expect(all.filter((f) => f.agentId === row.agent_id).map((f) => f.outputKey)).toEqual(["pdf", "xlsx", "json"].map((x) => `${row.agent_id}:work-report-${x}`));
+    expect(new Set(all.map((f) => f.outputKey)).size).toBe(all.length);
     for (const row of c.agents) {
       const mine = files.filter((f) => f.agentId === row.agent_id);
       expect(mine.map((f) => f.format)).toEqual(["pdf", "spreadsheet"]);
-      expect(mine.map((f) => f.outputKey)).toEqual([`${row.agent_id}:work-report-pdf`, `${row.agent_id}:work-report-xlsx`]);
     }
     expect(new Set(files.map((f) => f.outputKey)).size).toBe(files.length);
     for (const f of files) expect(f.ok).toBe(true);
@@ -265,6 +267,20 @@ describe("a PDF and an Excel work report per agent for the Knowledge & Research 
       if (f.noData) expect(text).toContain("No data in window");
       else expect(text).not.toContain("No data in window");
     }
+  });
+  it("the data file is the same report for the Work report tab, without the picture", () => {
+    for (const f of all.filter((x) => x.format === "data")) {
+      expect(f).toMatchObject({ ok: true, mime: "application/json", fileName: `${f.agentId}-work-report.json` });
+      const d = JSON.parse(Buffer.from(f.base64, "base64").toString("utf8"));
+      const row = rowOf(c, f.agentId);
+      expect(d).toMatchObject({ schema: E.REPORT_SCHEMA, agentId: row.agent_id, agent: row.agent, stamp: c.stamp, row });
+      expect(d.recs.map((r) => r.rule)).toEqual(c.recs.filter((r) => r.agent_id === row.agent_id).map((r) => r.rule));
+      expect(d.detail).toEqual(JSON.parse(JSON.stringify(c.details[row.agent_id])));
+      expect(JSON.stringify(d)).not.toMatch(/portrait|\/9j\//);
+      expect(d.sources.map((x) => x.source)).toContain("Atlas records (memory service)");
+      if (f.noData) expect(d.note).toMatch(/^No data in window/);
+    }
+    expect(E.REPORT_SCHEMA).toBe("atlas.work-report/1");
   });
   it("says why there is no data instead of showing 0", () => {
     expect(files.find((f) => f.agentId === "on-request").summary).toMatch(/^No data in window: no workflow is linked/);
@@ -292,5 +308,234 @@ describe("workbook styling", () => {
     expect(strFromU8(zip["xl/worksheets/sheet1.xml"])).toContain('<tabColor rgb="FF0F3D2E"/>');
     const sheet = strFromU8(zip["xl/worksheets/sheet3.xml"]);
     expect(sheet).toMatch(/<c r="C\d+" t="inlineStr" s="5"><is><t xml:space="preserve">High</);
+  });
+});
+
+describe("team, organization and how the work flows (Khaneil, 2026-12-04)", () => {
+  const c = cycleOf();
+  const d = (id) => c.details[id];
+  it("names each agent's team, lead and teammates from the teams file", () => {
+    expect(d("steady-scheduler").org).toMatchObject({ team: "Demo Command", lead: "Avery Stone", isLead: true, members: ["Drew Lake"] });
+    expect(d("quiet-watcher").org).toMatchObject({ team: "Demo Engineering", lead: "Blake Fern", isLead: false });
+    expect(rowOf(c, "unreachable").team).toBe("No team");
+  });
+  it("lists what an agent depends on and who relies on it, marking cross-team links", () => {
+    const o = d("steady-scheduler").org;
+    expect(o.dependsOn).toEqual([expect.objectContaining({ id: "flaky-builder", owner: "Blake Fern", team: "Demo Engineering", crossTeam: true, failing: true })]);
+    expect(o.dependents.map((x) => [x.name, x.owner, x.crossTeam])).toEqual([["Drew Lake", "Drew Lake", false], ["Demo Record Sync", "Gray Holt", true]]);
+  });
+  it("never guesses a dependency's health: unread, unlinked and no runs are said as such", () => {
+    const one = cycleOf((agents) => ({ agents: agents.filter((a) => a.id === "steady-scheduler") }));
+    expect(one.details["steady-scheduler"].org.dependsOn[0].health).toBe("Not read this cycle");
+    expect(d("on-request").org.dependsOn[0].health).toMatch(/^8 runs, 0 failed/);
+    const locked = cycleOf((agents) => { agents.find((a) => a.id === "on-request").deps = ["unreachable", "quiet-watcher"]; });
+    expect(locked.details["on-request"].org.dependsOn.map((x) => x.health)).toEqual(["Not connected", "No runs in the window"]);
+  });
+  it("says the team is not read when the teams file could not be read, and fires no team rule", () => {
+    const blind = cycleOf((agents, ctx) => { ctx.teams = []; });
+    expect(blind.details["steady-scheduler"].org.team).toBe("Team not read");
+    expect(blind.recs.some((r) => r.rule === "no-team")).toBe(false);
+    expect(blind.sources.find((s) => s.source === "Teams and links").availability).toBe("Not connected");
+  });
+  it("breaks runs down per workflow and leaves unread workflows without numbers", () => {
+    expect(d("hand-runner").workflows).toEqual([expect.objectContaining({ name: "Manual sync", source: "n8n", state: "Published", runs: 6, bad: 0, rate: "100%" })]);
+    expect(d("unreachable").workflows).toEqual([expect.objectContaining({ state: "Not connected (HTTP 401)", read: false })]);
+    expect(d("unreachable").workflows[0].runs).toBeUndefined();
+    const rows = E.workflowRows(c);
+    expect(rows.find((r) => r.agent === "Emery Vale")).toMatchObject({ runs_total: "", failed: "", success_rate: "Not connected", last_run: "Unknown" });
+  });
+  it("charts count only runs that were read, by day and by hour in New York", () => {
+    const s = d("steady-scheduler");
+    expect(s.days).toHaveLength(E.CHART_DAYS);
+    expect(s.days.reduce((n, v) => n + v.ok + v.bad + v.other, 0)).toBe(8);
+    expect(s.hours[7]).toBe(8);
+    const daily = E.dailyRows(c);
+    expect(daily.find((r) => r.agent === "Emery Vale").d0).toBe("");
+    expect(daily.find((r) => r.agent === "Avery Stone").failed_14).toBe(0);
+  });
+  it("organization rows say who works with whom", () => {
+    const r = E.orgRows(c).find((x) => x.agent === "Avery Stone");
+    expect(r).toMatchObject({ team: "Demo Command", is_lead: "Yes", cross_team: 2 });
+    expect(r.depends_on).toContain("Blake Fern (Blake Fern, Demo Engineering, Latest run failed");
+  });
+});
+
+describe("new improvement rules", () => {
+  it("warns about a failing dependency with its owner and team", () => {
+    const r = cycleOf().recs.find((x) => x.agent_id === "steady-scheduler" && x.rule === "dependency-failing");
+    expect(r.suggested_change).toMatch(/Blake Fern \(owned by Blake Fern, Demo Engineering\)/);
+    expect(r.evidence).toMatch(/cross-team/);
+  });
+  it("asks for proof when others rely on an agent whose successes cannot be seen", () => {
+    const c = cycleOf((agents, ctx) => { agents.find((a) => a.id === "on-request").deps = ctx.catalog.find((e) => e.id === "on-request").deps = ["quiet-watcher"]; });
+    expect(recsOf(c, "quiet-watcher")).toContain("relied-on-unproven");
+    expect(c.recs.find((r) => r.rule === "relied-on-unproven").suggested_change).toMatch(/^1 catalog entry depends on its work \(Drew Lake\)/);
+  });
+  it("flags a model with no spend cap, and a catalog last_run behind the real runs", () => {
+    const c = cycleOf((agents) => { agents.find((a) => a.id === "steady-scheduler").budget = ""; });
+    expect(recsOf(c, "steady-scheduler")).toEqual(expect.arrayContaining(["model-without-cap", "catalog-behind"]));
+    expect(c.recs.find((r) => r.rule === "catalog-behind").suggested_change).toMatch(/23 Nov 2026/);
+  });
+  it("every rule is listed in the docs table", () => {
+    const doc = readFileSync(new URL("../../docs/agent-self-reports.md", import.meta.url), "utf8");
+    for (const r of E.RULES) expect(doc, r.id).toContain("| " + r.id + " |");
+  });
+});
+
+describe("skills run inside their lead's own work", () => {
+  const c = cycleOf();
+  it("lists the skill as the lead's own, never as someone relying on it", () => {
+    const o = c.details["flaky-builder"].org;
+    expect(o.skills).toEqual(["Demo Lint Step"]);
+    expect(o.dependents.map((d) => d.name)).not.toContain("Demo Lint Step");
+    expect(c.details["steady-scheduler"].org.skills).toEqual([]);
+  });
+  it("the PDF and workbook show it", () => {
+    const pdf = Buffer.from(E.agentFiles(c).find((f) => f.agentId === "flaky-builder" && f.format === "pdf").base64, "base64").toString("latin1");
+    expect(pdf).toContain("Its skills \\(run inside its own runs\\): Demo Lint Step");
+    expect(E.orgRows(c).find((r) => r.agent === "Blake Fern").skills).toBe("Demo Lint Step");
+  });
+});
+
+describe("work report PDF with picture, diagrams and charts", () => {
+  const c = cycleOf();
+  const files = E.agentFiles(c);
+  const pdfOf = (id) => Buffer.from(files.find((f) => f.agentId === id && f.format === "pdf").base64, "base64").toString("latin1");
+  it("reads a JPEG's size", () => {
+    const jpg = readFileSync(new URL("./portraits/site-builder.jpg", import.meta.url));
+    expect(E.jpegInfo(jpg)).toEqual({ w: 192, h: 192, comps: 3 });
+    expect(E.jpegInfo(Buffer.from("not a jpeg"))).toBeNull();
+  });
+  it("embeds the agent's picture once, clipped to a circle", () => {
+    const pdf = pdfOf("steady-scheduler");
+    expect((pdf.match(/\/Subtype \/Image/g) || []).length).toBe(1);
+    expect(pdf).toMatch(/\/Filter \/DCTDecode/);
+    expect(pdf).toMatch(/ W n [\d.]+ 0 0 [\d.]+ [\d.]+ [\d.]+ cm \/Im1 Do/);
+  });
+  it("draws initials when there is no picture, and still makes a valid file", () => {
+    const pdf = pdfOf("on-request");
+    expect(pdf).not.toMatch(/\/Subtype \/Image/);
+    expect(pdf).toContain("(DL) Tj");
+    expect(pdf.trimEnd().endsWith("%%EOF")).toBe(true);
+  });
+  it("has the new sections, and says why a chart is empty instead of drawing zeros", () => {
+    const pdf = pdfOf("on-request");
+    for (const s of ["Role and mission", "Where it sits in the Atlas organization", "How its work flows", "Works with", "Activity charts", "No data: no workflow linked"]) expect(pdf).toContain(s);
+    expect(pdfOf("unreachable")).toContain("Not connected: runs unknown");
+    expect(pdfOf("unreachable")).toContain("No team lists this agent yet");
+  });
+  it("the cycle PDF has an organization overview with a page per agent", () => {
+    const pdf = E.buildPdf(c);
+    expect(pdf.bytes.toString("latin1")).toContain("The Atlas organization");
+    expect(pdf.pages).toBeGreaterThanOrEqual(c.agents.length + 1);
+    expect((pdf.bytes.toString("latin1").match(/\/Subtype \/Image/g) || []).length).toBe(2);
+  });
+});
+
+describe("dependencies outside the catalog", () => {
+  it("lists a runner or a token apart, with no owner or health invented", () => {
+    const c = cycleOf((agents) => { agents.find((a) => a.id === "on-request").deps = ["steady-scheduler", "Python 3 on the runner"]; });
+    const o = c.details["on-request"].org;
+    expect(o.dependsOn.map((x) => x.id)).toEqual(["steady-scheduler"]);
+    expect(o.needs).toEqual(["Python 3 on the runner"]);
+    expect(E.orgRows(c).find((r) => r.agent === "Drew Lake").also_needs).toBe("Python 3 on the runner");
+  });
+});
+
+describe("Atlas database and agent memory in each report", () => {
+  const rec = (o) => ({ runs: 0, succeeded: 0, failed: 0, running: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, memoryItems: 0, memoryVerified: 0, memoryToCheck: 0, memoryProcedures: 0, memoryLessons: 0, feedback: 0, feedbackPassed: 0, lastRunAt: null, lastFailureAt: null, memoryUpdatedAt: null, ...o });
+  const connected = () => cycleOf((agents, ctx) => {
+    ctx.atlas = { connected: true, note: "Connected", windowDays: 30, by: new Map([
+      ["steady-scheduler", rec({ runs: 8, succeeded: 8, inputTokens: 1000, outputTokens: 200, costUsd: 0.12, memoryItems: 9, memoryVerified: 2, memoryToCheck: 7, memoryProcedures: 1, memoryLessons: 3, feedback: 4, feedbackPassed: 3, lastRunAt: "2026-12-01T12:00:00.000Z", memoryUpdatedAt: "2026-12-03T10:00:00.000Z" })],
+      ["hand-runner-sync", rec({ runs: 2, failed: 1, memoryItems: 1, memoryToCheck: 1, lastRunAt: "2026-12-02T18:00:00.000Z" })],
+    ]) };
+  });
+  it("keeps not connected as unknown, never zero", () => {
+    const db = cycleOf().details["steady-scheduler"].database;
+    expect(db).toEqual({ connected: false, note: "Not connected yet: the report key is not set up", windowDays: null });
+    expect(E.databaseRows(cycleOf()).find((r) => r.agent === "Ari Moss" || r.recorded_for)).not.toHaveProperty("runs");
+  });
+  it("adds the agent's memory counts and the automations it owns", () => {
+    const c = connected();
+    const db = c.details["steady-scheduler"].database;
+    expect(db).toMatchObject({ connected: true, runs: 8, memoryItems: 9, memoryVerified: 2, memoryToCheck: 7, memoryProcedures: 1, memoryLessons: 3, memoryUpdatedAt: "2026-12-03T10:00:00.000Z" });
+    const hand = c.details["hand-runner"].database;
+    expect(hand.entries.map((e) => e.name)).toEqual(["Demo Record Sync"]);
+    expect(hand).toMatchObject({ runs: 2, failed: 1, memoryToCheck: 1 });
+    expect(c.details["on-request"].database).toMatchObject({ connected: true, entries: [] });
+  });
+  it("prints a database section in the PDF and a sheet in the workbook", () => {
+    const c = connected();
+    const f = E.agentFiles(c).find((x) => x.agentId === "steady-scheduler" && x.format === "pdf");
+    const pdf = Buffer.from(f.base64, "base64").toString("latin1");
+    expect(pdf).toContain("Atlas database and agent memory \\(last 30 days\\)");
+    expect(pdf).toContain("Reviews of its runs: 3 of 4 passed");
+    expect(pdf).toContain("Source: Supabase Postgres");
+    expect(pdf).toMatch(/\/Subtype \/Link \/Rect \[[\d. ]+\] \/Border \[0 0 0\] \/A << \/S \/URI \/URI \(https:\/\/supabase\.com\/dashboard\/project\/\w+\) >>/);
+    expect(pdf).toMatch(/\/Annots \[\d+ 0 R\]/);
+    expect(pdf).not.toContain("ANNOTS");
+    const rows = E.databaseRows(c);
+    expect(rows.find((r) => r.recorded_for === "Demo Record Sync")).toMatchObject({ runs: 2, to_check: 1 });
+    expect(E.workbookSheets(c).map((s) => s.name)).toEqual(expect.arrayContaining(["Atlas Database", "Autonomy"]));
+  });
+});
+
+describe("autonomy: level, limits and evidence for the next level", () => {
+  it("reads the level and its limits from the catalog", () => {
+    const au = cycleOf().details["steady-scheduler"].autonomy;
+    expect(au).toMatchObject({ level: 2, label: "Approval required", next: 3, nextLabel: "Limited autonomous execution", killSwitch: "Unpublish wfSteady01 in n8n", caps: "1 report a day" });
+    expect(au.checks.find((k) => k.id === "kill-switch").state).toBe("Met");
+    expect(au.checks.find((k) => k.id === "records").state).toBe("Unknown");
+    expect(au.verdict).toMatch(/not enough evidence for level 3 yet/);
+  });
+  it("marks failures and missing limits as not met, with the evidence", () => {
+    const au = cycleOf().details["flaky-builder"].autonomy;
+    expect(au.level).toBe(1);
+    const by = Object.fromEntries(au.checks.map((k) => [k.id, k]));
+    expect(by.success).toMatchObject({ state: "Not met", evidence: "50% succeeded" });
+    expect(by.runs.state).toBe("Not met");
+    expect(by["kill-switch"].state).toBe("Not met");
+  });
+  it("never guesses an undocumented level, and never says met without evidence", () => {
+    const au = cycleOf().details["on-request"].autonomy;
+    expect(au).toMatchObject({ level: null, label: "Not documented", next: null, verdict: "Autonomy level not documented in the catalog" });
+    expect(au.checks.find((k) => k.id === "runs").state).toBe("Unknown");
+  });
+  it("supports considering the next level only when every check is met, and leaves the decision to Khaneil", () => {
+    const au = E.autonomyOf({ autonomy: 1, killSwitch: "Unpublish it", caps: "5 a day" }, { readable: true, linked: true, runs: 20, successRate: 100, lastStatus: "succeeded", notKept: [], database: { connected: true, runs: 20, windowDays: 30, feedback: 0 }, team: "Demo Command" });
+    expect(au.met).toBe(au.checks.length);
+    expect(au.verdict).toBe("Evidence supports considering level 2 (Approval required). Khaneil decides.");
+    expect(au.level).toBe(1);
+  });
+  it("lists each check in the workbook and the PDF", () => {
+    const c = cycleOf();
+    expect(E.autonomyRows(c).filter((r) => r.agent === "Blake Fern").length).toBe(8);
+    const f = E.agentFiles(c).find((x) => x.agentId === "steady-scheduler" && x.format === "pdf");
+    expect(Buffer.from(f.base64, "base64").toString("latin1")).toContain("Autonomy: level 2, Approval required");
+  });
+});
+
+describe("runs for the Atlas database", () => {
+  it("files each run under the catalog entry that links its workflow, keyed by source and run id", () => {
+    const { agents, ctx } = synthetic();
+    const hand = agents.find((a) => a.id === "hand-runner");
+    hand.owned[0].n8n = ["wfManual01"];
+    const runs = E.mirrorRunsOf(agents, ctx).flat();
+    expect(runs.filter((r) => r.workflowId === "wfManual01").every((r) => r.catalogId === "hand-runner-sync")).toBe(true);
+    expect(runs.filter((r) => r.catalogId === "steady-scheduler")).toHaveLength(8);
+    const gh = runs.filter((r) => r.source === "github");
+    expect(gh.map((r) => r.status)).toEqual(["failed", "succeeded", "failed", "succeeded"]);
+    expect(gh[0]).toMatchObject({ catalogId: "flaky-builder", workflowId: "demo/app/build.yml" });
+    expect(runs.every((r) => typeof r.externalId === "string" && r.finishedAt)).toBe(true);
+    for (let i = 1; i < runs.length; i++) expect(Date.parse(runs[i - 1].startedAt)).toBeGreaterThanOrEqual(Date.parse(runs[i].startedAt));
+  });
+  it("leaves out runs with no id or an unknown status, keeps running ones open, and splits into batches", () => {
+    const { agents, ctx } = synthetic();
+    const many = Array.from({ length: E.MIRROR_BATCH + 5 }, (_, i) => ({ id: "x" + i, startedAt: new Date(NOW - i * 60000).toISOString(), stoppedAt: null, status: i === 0 ? "running" : "success", mode: "trigger" }));
+    ctx.execs.set("wfSteady01", [...many, { startedAt: new Date(NOW).toISOString(), status: "success" }, { id: "odd", startedAt: new Date(NOW).toISOString(), status: "unknown" }]);
+    const batches = E.mirrorRunsOf(agents.filter((a) => a.id === "steady-scheduler"), ctx);
+    expect(batches.map((b) => b.length)).toEqual([E.MIRROR_BATCH, 5]);
+    expect(batches[0][0]).toMatchObject({ externalId: "x0", status: "running", finishedAt: null });
+    expect(batches.flat().some((r) => r.externalId === "odd")).toBe(false);
   });
 });
