@@ -138,3 +138,73 @@ describe("helpers", () => {
     expect(parseRunRecord({ catalogId: "a", source: "n8n", externalId: "1", status: "running", startedAt: new Date(Date.now() + 3_600_000).toISOString() })).toMatchObject({ ok: false });
   });
 });
+
+describe("run provenance (migration 0008)", () => {
+  const MIGRATIONS = new URL("../../db/migrations/", import.meta.url);
+  const all = ["0002_executive", "0003_agent_memory", "0004_engineering", "0005_missions", "0006_departments", "0007_life_strategy", "0008_run_provenance"];
+  const migrate = async (upTo = all.length, from = 0) => {
+    for (const f of all.slice(from, upTo)) await pg.exec(readFileSync(new URL(`${f}.sql`, MIGRATIONS), "utf8"));
+  };
+  const prov = (extra: Record<string, unknown> = {}) => n8n("701", "failed", { finishedAt: ago(29), triggerType: "schedule", workflowVersion: "v-3f2a", departmentId: "product", correlationId: "op-42", outputRef: "library:reports/42", errorClass: "rate-limit", costUsd: 0.12, costBasis: "measured", ...extra });
+  const one = async (key: string) => (await db.query<Record<string, unknown>>("SELECT source, trigger_type, workflow_version, department_id, parent_run_id::text AS parent, correlation_id, mission_id::text AS mission, output_ref, error_class, cost_basis FROM atlas.agent_runs WHERE external_run_id = $1", [key]))[0];
+
+  it("checks provenance fields and refuses bad ones", () => {
+    expect(parseRunRecord(prov()).ok).toBe(true);
+    expect(parseRunRecord(prov({ triggerType: "cron" }))).toMatchObject({ ok: false, error: expect.stringContaining("triggerType") });
+    expect(parseRunRecord(prov({ parentRunId: "not-a-uuid" }))).toMatchObject({ ok: false, error: expect.stringContaining("parentRunId") });
+    expect(parseRunRecord(prov({ errorClass: "Rate Limit!" }))).toMatchObject({ ok: false, error: expect.stringContaining("errorClass") });
+    expect(parseRunRecord(prov({ costUsd: null }))).toMatchObject({ ok: false, error: "costBasis needs costUsd." });
+    expect(parseRunRecord(prov({ outputRef: "x".repeat(501) }))).toMatchObject({ ok: false });
+  });
+
+  it("before 0008, records the run and drops provenance, counting what it dropped", async () => {
+    const r = await recordAgentRuns(db, [prov(), n8n("702", "running")], { memoryReady: false, provenanceReady: false });
+    expect(r).toMatchObject({ recorded: 2, provenanceDropped: 1, refused: [] });
+  });
+
+  it("after 0008, stores source and provenance, and keeps them on later updates", async () => {
+    await migrate();
+    const parent = await recordAgentRun(db, { catalogId: "benjaire-product-lab", source: "on-demand", externalId: "run-1", status: "succeeded", startedAt: ago(40), finishedAt: ago(39) }, { memoryReady: true, provenanceReady: true });
+    const r = await recordAgentRuns(db, [prov({ parentRunId: parent.runId })], { memoryReady: true, provenanceReady: true });
+    expect(r).toMatchObject({ recorded: 1, provenanceDropped: 0 });
+    expect(await one("701")).toEqual({ source: "n8n", trigger_type: "schedule", workflow_version: "v-3f2a", department_id: "product", parent: parent.runId, correlation_id: "op-42", mission: null, output_ref: "library:reports/42", error_class: "rate-limit", cost_basis: "measured" });
+    // Sent again without provenance: nothing changes and nothing is wiped.
+    const again = await recordAgentRuns(db, [n8n("701", "failed", { finishedAt: ago(29) })], { memoryReady: true, provenanceReady: true });
+    expect(again).toMatchObject({ unchanged: 1, updated: 0 });
+    expect(await one("701")).toMatchObject({ trigger_type: "schedule", correlation_id: "op-42", cost_basis: "measured" });
+  });
+
+  it("drops a parent run or mission that doesn't exist instead of failing the call", async () => {
+    await migrate();
+    const r = await recordAgentRuns(db, [prov({ parentRunId: "00000000-0000-4000-8000-000000000000", missionId: "00000000-0000-4000-8000-000000000001" })], { memoryReady: true, provenanceReady: true });
+    expect(r).toMatchObject({ recorded: 1, refused: [] });
+    expect(await one("701")).toMatchObject({ parent: null, mission: null });
+  });
+
+  it("widens source coverage: earliest start, latest start, and new rows only", async () => {
+    await migrate();
+    await recordAgentRuns(db, [n8n("801", "succeeded", { startedAt: ago(60), finishedAt: ago(59) }), n8n("802", "running", { startedAt: ago(10) })], { memoryReady: true, provenanceReady: true });
+    await recordAgentRuns(db, [n8n("802", "succeeded", { startedAt: ago(10), finishedAt: ago(5) }), n8n("800", "succeeded", { startedAt: ago(120), finishedAt: ago(119) })], { memoryReady: true, provenanceReady: true });
+    const cov = await db.query<{ source: string; workflow_id: string; covered_from: Date; last_run_at: Date; runs_seen: number }>("SELECT source, workflow_id, covered_from, last_run_at, runs_seen FROM atlas.run_source_coverage ORDER BY workflow_id");
+    expect(cov.map((c) => [c.source, c.workflow_id, c.runs_seen])).toEqual([
+      ["n8n", "", 3],
+      ["n8n", "Zkzfy1DfHeExIJ97", 3],
+    ]);
+    expect(new Date(cov[0].covered_from).toISOString()).toBe(ago(120));
+    expect(new Date(cov[0].last_run_at).toISOString()).toBe(ago(10));
+  });
+
+  it("backfills source and coverage for runs recorded before 0008, and the down migration removes it all", async () => {
+    await migrate(all.length - 1);
+    await recordAgentRuns(db, [n8n("901", "succeeded", { finishedAt: ago(29) })], { memoryReady: true });
+    await migrate(all.length, all.length - 1);
+    expect(await one("901")).toMatchObject({ source: "n8n" });
+    expect(await db.query("SELECT source, workflow_id, runs_seen FROM atlas.run_source_coverage ORDER BY workflow_id")).toEqual([
+      { source: "n8n", workflow_id: "", runs_seen: 1 },
+      { source: "n8n", workflow_id: "Zkzfy1DfHeExIJ97", runs_seen: 1 },
+    ]);
+    await pg.exec(readFileSync(new URL("0008_run_provenance.down.sql", MIGRATIONS), "utf8"));
+    expect((await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.run_source_coverage') IS NULL AS ok"))[0].ok).toBe(true);
+    expect(await db.query("SELECT count(*)::int AS n FROM atlas.agent_runs")).toEqual([{ n: 1 }]);
+  });
+});

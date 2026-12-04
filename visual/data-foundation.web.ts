@@ -175,7 +175,7 @@ const health = () => ({
   checkedAt: new Date(NOW).toISOString(),
   latencyMs: 11.4,
   postgresVersion: "17.12",
-  schema: { applied: [1, 2, 3, 4, 5, 6, 7], expected: 7, missing: [], ahead: [] },
+  schema: { applied: [1, 2, 3, 4, 5, 6, 7, 8], expected: 8, missing: [], ahead: [] },
   tables: [
     { table: "agent_runs", present: true, rows: 5, lastWriteAt: ago(90) },
     { table: "run_feedback", present: true, rows: 0, lastWriteAt: null },
@@ -199,6 +199,8 @@ const health = () => ({
   },
   memory: { pendingReview: 9, held: 0, verified: 0, disputed: 0, superseded: 0, archived: 0, trustedProcedures: 0, lessons: 4 },
   vector: { available: "0.8.2", installed: null },
+  // As it would read after migration 0008 and a first mirror from the self-reports workflow (synthetic).
+  sources: [{ source: "n8n", coveredFrom: "2026-12-04T14:00:00.000Z", lastRunAt: ago(90), lastSyncedAt: ago(30), runsSeen: 14, workflows: 6 }],
 });
 
 for (const width of [1512, 390]) {
@@ -220,6 +222,8 @@ for (const width of [1512, 390]) {
     await expect(section).toContainText("agents with runs (7 days)");
     await expect(section).toContainText("0 of 3 runs reported a cost; the rest are unknown, not free.");
     await expect(section).toContainText("Available (0.8.2), not installed");
+    await expect(section).toContainText("n8n runs are in Atlas from 12/4/2026; anything earlier is not recorded.");
+    await expect(section).toContainText("n8n: from 12/4/2026 · 14 runs · 6 workflows");
     expect(asked).toBe(1);
     await section.scrollIntoViewIfNeeded();
     await settle(page, 1);

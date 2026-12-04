@@ -8,12 +8,12 @@
 // though the atlas-db Hyperdrive config has query caching on. Times are passed in as parameters
 // anyway, so a later cacheable read path can reuse these queries without serving stale windows.
 
-import type { AgentRunCoverage, DataHealth, MemoryLifecycle, TableHealth } from "../../src/data/health";
+import type { AgentRunCoverage, DataHealth, MemoryLifecycle, SourceCoverage, TableHealth } from "../../src/data/health";
 import type { Db } from "./db";
 import { AGENT_POLICIES } from "./policy";
 
 /** Highest migration in db/migrations/. health.test.ts fails when a new migration doesn't bump it. */
-export const EXPECTED_SCHEMA_VERSION = 7;
+export const EXPECTED_SCHEMA_VERSION = 8;
 
 /** Default and longest run window, in hours. */
 export const HEALTH_WINDOW_HOURS = 24 * 7;
@@ -25,6 +25,7 @@ export const HEALTH_WINDOW_MAX_HOURS = 24 * 90;
  */
 export const HEALTH_TABLES: readonly (readonly [table: string, column: string])[] = [
   ["agent_runs", "updated_at"],
+  ["run_source_coverage", "last_synced_at"],
   ["run_feedback", "created_at"],
   ["memory_items", "updated_at"],
   ["memory_events", "at"],
@@ -143,6 +144,16 @@ export async function dataHealth(db: Db, opts: { now?: Date; windowHours?: numbe
     "SELECT max(default_version) AS available, max(installed_version) AS installed FROM pg_available_extensions WHERE name = 'vector'",
   );
 
+  let sources: SourceCoverage[] | null = null;
+  if (present.has("run_source_coverage")) {
+    const rows = await db.query<{ source: string; covered_from: unknown; last_run_at: unknown; last_synced_at: unknown; runs_seen: number; workflows: number }>(
+      `SELECT c.source, c.covered_from, c.last_run_at, c.last_synced_at, c.runs_seen,
+              (SELECT count(*)::int FROM atlas.run_source_coverage w WHERE w.source = c.source AND w.workflow_id <> '') AS workflows
+         FROM atlas.run_source_coverage c WHERE c.workflow_id = '' ORDER BY c.source`,
+    );
+    sources = rows.map((r) => ({ source: r.source, coveredFrom: iso(r.covered_from)!, lastRunAt: iso(r.last_run_at)!, lastSyncedAt: iso(r.last_synced_at)!, runsSeen: Number(r.runs_seen), workflows: Number(r.workflows) }));
+  }
+
   return {
     checkedAt: now.toISOString(),
     latencyMs,
@@ -167,5 +178,6 @@ export async function dataHealth(db: Db, opts: { now?: Date; windowHours?: numbe
     },
     memory,
     vector: { available: vec?.available ?? null, installed: vec?.installed ?? null },
+    sources,
   };
 }

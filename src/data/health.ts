@@ -6,6 +6,8 @@
 // Never fills a gap with a guess: a run without a recorded cost or token count is counted as
 // "unknown", not as zero, and an agent with no recorded run is "no recorded runs", not "idle".
 
+import { formatDay } from "../lib/timezone";
+
 /** One table's size and last write. `rows` and `lastWriteAt` are null when the table isn't there yet. */
 export interface TableHealth {
   table: string;
@@ -52,6 +54,17 @@ export interface MemoryLifecycle {
   lessons: number;
 }
 
+/** From when one source's runs have been mirrored into Atlas (migration 0008). Earlier runs are not recorded. */
+export interface SourceCoverage {
+  source: string;
+  coveredFrom: string;
+  lastRunAt: string;
+  lastSyncedAt: string;
+  runsSeen: number;
+  /** Workflows from this source with mirrored runs. */
+  workflows: number;
+}
+
 export interface DataHealth {
   checkedAt: string;
   /** Round trip of one trivial query through the same connection, in milliseconds. */
@@ -75,7 +88,12 @@ export interface DataHealth {
   memory: MemoryLifecycle | null;
   /** pgvector: available on the server, and installed in the database or not. */
   vector: { available: string | null; installed: string | null };
+  /** Mirrored run history per source; null until migration 0008 (run provenance) is applied. */
+  sources: SourceCoverage[] | null;
 }
+
+/** The sources the run recorder mirrors (server/data/runRecorder.ts RUN_SOURCES), in plain words. */
+export const SOURCE_LABELS: Record<string, string> = { n8n: "n8n", github: "GitHub Actions", "on-demand": "Run button" };
 
 export type CoverageState = "recorded" | "no-recorded-runs";
 
@@ -153,6 +171,11 @@ export function healthFindings(h: DataHealth, c: Coverage): HealthFinding[] {
     if (tokens < runs) out.push({ tone: "warn", text: `${tokens} of ${runs} runs reported token use.` });
     if (h.runs.failed) out.push({ tone: "bad", text: `${h.runs.failed} of ${runs} runs failed.` });
     if (h.runs.timedOut) out.push({ tone: "bad", text: `${h.runs.timedOut} run${h.runs.timedOut === 1 ? "" : "s"} stopped reporting.` });
+  }
+  if (h.sources) {
+    const mirrored = h.sources.filter((s) => s.source !== "on-demand");
+    if (!mirrored.length) out.push({ tone: "warn", text: "No n8n or GitHub run history has been mirrored yet, so those runs are not in Atlas." });
+    for (const s of mirrored) out.push({ tone: "warn", text: `${SOURCE_LABELS[s.source] ?? s.source} runs are in Atlas from ${formatDay(s.coveredFrom)}; anything earlier is not recorded.` });
   }
   if (h.memory && h.memory.pendingReview + h.memory.held > 0) out.push({ tone: "warn", text: `${h.memory.pendingReview + h.memory.held} memory item${h.memory.pendingReview + h.memory.held === 1 ? "" : "s"} waiting for your review; agents can't treat ${h.memory.pendingReview + h.memory.held === 1 ? "it" : "them"} as verified.` });
   const rank = { bad: 0, warn: 1, good: 2 } as const;

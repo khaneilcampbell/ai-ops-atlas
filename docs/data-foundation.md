@@ -202,6 +202,17 @@ for callers that have them. Nothing else is accepted: no inputs, prompts, output
 - Server code uses the same path: `recordAgentRun(db, run, { memoryReady })` in
   `server/data/runRecorder.ts` (the on-demand Run button records its runs as `source: "on-demand"`).
   `runLinkOf` turns a stored run back into its n8n or GitHub link.
+- Provenance (migration 0008, Data & Intelligence Center Phase 2): a run may also carry
+  `triggerType` (schedule, manual, webhook, run-now, mission, retry, event), `workflowVersion`,
+  `departmentId`, `parentRunId` and `correlationId` (multi-agent work), `missionId`, `outputRef` (where
+  the output is, never the output), `errorClass` and `costBasis` (measured or estimated; needs
+  `costUsd`). A parent run or mission that doesn't exist is dropped, not refused. Later posts without
+  these fields never wipe them. Until 0008 is applied they are accepted and dropped (the answer counts
+  them as `provenanceDropped`) and the run records as before.
+- Source coverage (0008): each call widens `atlas.run_source_coverage` per source and per workflow
+  (earliest start, latest start, new rows). `GET health` shows it as "Mirrored run history" and says
+  that runs before that date are not recorded. Runs Atlas started itself or an agent key recorded have
+  no `source` (NULL).
 
 ### Context
 

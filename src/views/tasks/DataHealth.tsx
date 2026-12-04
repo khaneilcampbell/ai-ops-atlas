@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useDataHealth, type DataHealthState } from "../../data/client";
-import { coverageOf, healthFindings, hoursSince, STALE_HOURS, windowLabel, type DataHealth } from "../../data/health";
+import { coverageOf, healthFindings, hoursSince, SOURCE_LABELS, STALE_HOURS, windowLabel, type DataHealth } from "../../data/health";
 import { relative } from "../../lib/time";
-import { formatDateTime } from "../../lib/timezone";
+import { formatDateTime, formatDay } from "../../lib/timezone";
 import { useAtlas } from "../../state";
 
 // Data Operations, inside the Task Center's Atlas database card: the data health baseline from
@@ -184,6 +184,23 @@ function Ready({ h, refresh, agents }: { h: DataHealth; refresh: () => void; age
               <span className="grow">
                 <span className="title">Earliest recorded run</span>
                 <div className="meta">{h.runs.firstEverAt ? `${formatDateTime(h.runs.firstEverAt)}. Nothing before this is in Atlas.` : "None yet"}</div>
+              </span>
+            </li>
+            <li className="list-row">
+              <span className="grow">
+                <span className="title">Mirrored run history</span>
+                {h.sources == null ? (
+                  <div className="meta">Needs database migration 0008.</div>
+                ) : h.sources.length ? (
+                  h.sources.map((src) => (
+                    <div key={src.source} className="meta" title={`Last synced ${formatDateTime(src.lastSyncedAt)}`}>
+                      {SOURCE_LABELS[src.source] ?? src.source}: from {formatDay(src.coveredFrom)} · {src.runsSeen} {src.runsSeen === 1 ? "run" : "runs"}
+                      {src.workflows ? ` · ${src.workflows} ${src.workflows === 1 ? "workflow" : "workflows"}` : ""} · last {relative(src.lastRunAt)}
+                    </div>
+                  ))
+                ) : (
+                  <div className="meta">Nothing mirrored yet. n8n and GitHub runs are not in Atlas.</div>
+                )}
               </span>
             </li>
           </ul>

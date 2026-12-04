@@ -43,7 +43,7 @@ describe("schema version", () => {
 
   it("reports which migrations are missing", async () => {
     const h = await dataHealth(db, { now: NOW });
-    expect(h.schema).toEqual({ applied: [1], expected: EXPECTED_SCHEMA_VERSION, missing: [2, 3, 4, 5, 6, 7], ahead: [] });
+    expect(h.schema).toEqual({ applied: [1], expected: EXPECTED_SCHEMA_VERSION, missing: [2, 3, 4, 5, 6, 7, 8], ahead: [] });
   });
 });
 
@@ -102,6 +102,27 @@ describe("dataHealth", () => {
   });
 });
 
+describe("source coverage (migration 0008)", () => {
+  const all = ["0002_executive", "0003_agent_memory", "0004_engineering", "0005_missions", "0006_departments", "0007_life_strategy", "0008_run_provenance"];
+  it("is null before 0008, then shows from when each source was mirrored, as findings too", async () => {
+    expect((await dataHealth(db, { now: NOW })).sources).toBeNull();
+    for (const f of all) await pg.exec(sql(`${f}.sql`));
+    expect((await dataHealth(db, { now: NOW })).sources).toEqual([]);
+    expect(healthFindings(await dataHealth(db, { now: NOW }), coverageOf([], [])).map((f) => f.text)).toContain("No n8n or GitHub run history has been mirrored yet, so those runs are not in Atlas.");
+    await db.query(
+      "INSERT INTO atlas.run_source_coverage (source, workflow_id, covered_from, last_run_at, last_synced_at, runs_seen) VALUES ('n8n', '', '2026-12-01T15:00:00Z', '2026-12-04T10:00:00Z', '2026-12-04T11:00:00Z', 12), ('n8n', 'Zkzfy1DfHeExIJ97', '2026-12-01T15:00:00Z', '2026-12-04T10:00:00Z', '2026-12-04T11:00:00Z', 12), ('on-demand', '', '2026-12-04T09:00:00Z', '2026-12-04T09:00:00Z', '2026-12-04T09:00:00Z', 1)",
+    );
+    const h = await dataHealth(db, { now: NOW });
+    expect(h.sources).toEqual([
+      { source: "n8n", coveredFrom: "2026-12-01T15:00:00.000Z", lastRunAt: "2026-12-04T10:00:00.000Z", lastSyncedAt: "2026-12-04T11:00:00.000Z", runsSeen: 12, workflows: 1 },
+      { source: "on-demand", coveredFrom: "2026-12-04T09:00:00.000Z", lastRunAt: "2026-12-04T09:00:00.000Z", lastSyncedAt: "2026-12-04T09:00:00.000Z", runsSeen: 1, workflows: 0 },
+    ]);
+    const texts = healthFindings(h, coverageOf([], [])).map((f) => f.text);
+    expect(texts).toContain("n8n runs are in Atlas from 12/1/2026; anything earlier is not recorded.");
+    expect(texts.some((t) => t.startsWith("Run button"))).toBe(false);
+  });
+});
+
 describe("GET health route", () => {
   const deps = () => ({ db, sink: () => {} });
   it("answers Khaneil and refuses agent keys", async () => {
@@ -143,7 +164,7 @@ describe("healthFindings", () => {
     const f = healthFindings(h, coverageOf(["atlas-task-writer", "site-builder"], h.runs.agents));
     expect(f.map((x) => x.tone)).toEqual(["bad", "bad", "warn", "warn", "warn"]);
     expect(f.map((x) => x.text)).toEqual([
-      "Migrations 2, 3, 4, 5, 6, 7 not applied yet.",
+      "Migrations 2, 3, 4, 5, 6, 7, 8 not applied yet.",
       "1 of 2 runs failed.",
       "1 of 2 catalog agents have recorded runs in the last 7 days. The rest have no evidence in Atlas yet.",
       "1 of 2 runs reported a cost; the rest are unknown, not free.",
