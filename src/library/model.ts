@@ -5,6 +5,8 @@
 // browser. File storage state and approval state are separate: a file can be saved while it waits
 // for approval, and an approved output can still be missing its file.
 
+import type { ArtifactCategory } from "./taxonomy";
+
 /** The Atlas Library on the map (the Galleria, catalog/workspace/buildings.yaml): where the Output Library lives. */
 export const LIBRARY_BUILDING = "service:atlas-galleria";
 export const LIBRARY_BUILDING_NAME = "Atlas Library";
@@ -206,6 +208,17 @@ export interface OutputVersion {
   createdAt: string;
   /** Development example from the local preview; never set on the hosted site. */
   sample: boolean;
+  /**
+   * Intelligence Library fields, derived by the site from the metadata above (src/library/taxonomy.ts,
+   * src/library/bundles.ts); nothing new is stored. Optional so older answers (an older site, the Mac
+   * app reading an older deploy) still parse.
+   */
+  category?: ArtifactCategory;
+  subtype?: string;
+  categoryReason?: string;
+  extension?: string;
+  /** One agent's outputs from one recorded run share this key; null when no run was recorded. */
+  bundle?: string | null;
 }
 
 export interface OutputSummary {
@@ -223,6 +236,7 @@ export interface OutputDetail extends OutputSummary {
 export interface ListQuery {
   q?: string;
   format?: OutputFormat | "";
+  category?: ArtifactCategory | "";
   agent?: string;
   project?: string;
   approval?: Approval | "";
@@ -241,6 +255,8 @@ export interface ListPage {
   pageSize: number;
   outputs: OutputSummary[];
   facets: { agents: string[]; projects: string[] };
+  /** Outputs per category across the whole Library (before filters). Absent on older sites. */
+  categories?: Partial<Record<ArtifactCategory, number>>;
 }
 
 export function listParams(q: ListQuery): URLSearchParams {

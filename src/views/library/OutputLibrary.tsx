@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import "../../styles/library.css";
 import { useAtlas } from "../../state";
 import { Icon } from "../../components/Icon";
@@ -7,16 +7,16 @@ import { identityFor } from "../../registry/identity";
 import { focusTasks } from "../../tasks/focus";
 import { formatDateTime } from "../../lib/timezone";
 import { relative } from "../../lib/time";
-import { SafeMarkdown } from "../workflows/OutputRenderers";
-import { canChangeLibrary, canOpenOnMac, closeLibrary, fetchOutput, fetchOutputs, fetchTextPreview, fileUrl, imageSource, libraryAvailability, openOnMac, reconcileReportsOnce, retryOutput, saveOnMac } from "../../library/client";
+import { canChangeLibrary, canOpenOnMac, closeLibrary, fetchOutput, fetchOutputs, fileUrl, libraryAvailability, openOnMac, reconcileReportsOnce, retryOutput, saveOnMac } from "../../library/client";
+import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library/taxonomy";
+import { groupBundles, type Bundle } from "../../library/bundles";
+import { viewerFor } from "../../library/viewers";
 import { isTauri } from "../../lib/env";
 import {
   APPROVAL_LABEL,
   FORMAT_LABEL,
   FORMATS,
   LIBRARY_BUILDING_NAME,
-  parseDelimited,
-  previewKind,
   safeFilename,
   sizeLabel,
   STORAGE_LABEL,
@@ -29,6 +29,9 @@ import {
   type StorageState,
 } from "../../library/model";
 
+// The native viewers load only when a file is opened, so the map never carries them.
+const ArtifactViewer = lazy(() => import("./viewers/ArtifactViewer"));
+
 // The Output Library drawer: every deliverable agents and workflows produced, kept in the site's
 // database and private file storage (server/outputs.ts). It opens over the right side of the map
 // (a bottom sheet on a phone) without moving the map, from the toolbar's Library button or the
@@ -38,14 +41,15 @@ import {
 type StatusFilter = "" | `approval:${Approval}` | `storage:${StorageState}`;
 const FORMAT_GLYPH: Record<OutputFormat, string> = { report: "RPT", text: "TXT", image: "IMG", pdf: "PDF", spreadsheet: "XLS", document: "DOC", data: "JSON", other: "FILE" };
 
-function FormatIcon({ format }: { format: OutputFormat }) {
+function FormatIcon({ format, ext }: { format: OutputFormat; ext?: string }) {
+  const glyph = ext && ext.length <= 4 ? ext.toUpperCase() : FORMAT_GLYPH[format];
   return (
     <span className={`lib-format f-${format}`} aria-hidden>
       <svg viewBox="0 0 24 30" width="24" height="30">
         <path d="M2 2h13l7 7v19H2z" fill="currentColor" opacity="0.16" />
         <path d="M2 2h13l7 7v19H2zM15 2v7h7" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
       </svg>
-      <b>{FORMAT_GLYPH[format]}</b>
+      <b>{glyph}</b>
     </span>
   );
 }
@@ -66,6 +70,7 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState<OutputFormat | "">("");
+  const [category, setCategory] = useState<ArtifactCategory | "">("");
   const [agent, setAgent] = useState("");
   const [project, setProject] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
@@ -84,7 +89,7 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
     const t = setTimeout(() => setQuery(q.trim()), 250);
     return () => clearTimeout(t);
   }, [q]);
-  useEffect(() => setPage(1), [query, format, agent, project, status]);
+  useEffect(() => setPage(1), [query, format, category, agent, project, status]);
 
   const projectAgents = useMemo(() => (project ? catalog.agents.filter((a) => a.projectId === project).map((a) => a.id) : []), [catalog.agents, project]);
   useEffect(() => {
@@ -92,7 +97,7 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
     const ac = new AbortController();
     setState("loading");
     const [kind, value] = status ? status.split(":") : ["", ""];
-    fetchOutputs({ q: query, format, agent, project, page, projectAgents, approval: kind === "approval" ? (value as Approval) : "", storage: kind === "storage" ? (value as StorageState) : "" }, ac.signal)
+    fetchOutputs({ q: query, format, category, agent, project, page, projectAgents, approval: kind === "approval" ? (value as Approval) : "", storage: kind === "storage" ? (value as StorageState) : "" }, ac.signal)
       .then((d) => {
         setData(d);
         setState("ready");
@@ -104,7 +109,7 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
         setError(e instanceof Error ? e.message : String(e));
       });
     return () => ac.abort();
-  }, [availability.ok, query, format, agent, project, status, page, projectAgents, tick]);
+  }, [availability.ok, query, format, category, agent, project, status, page, projectAgents, tick]);
 
   // Reports stored before the Library existed (or while storage was off) are archived automatically
   // the first time the Library opens with storage connected.
@@ -161,7 +166,9 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
   const total = data?.total ?? 0;
   const from = total ? (page - 1) * (data?.pageSize ?? 20) + 1 : 0;
   const to = Math.min(total, page * (data?.pageSize ?? 20));
-  const filtered = !!(query || format || agent || project || status);
+  const filtered = !!(query || format || category || agent || project || status);
+  const entries = useMemo(() => groupBundles(data?.outputs ?? []), [data?.outputs]);
+  const counts = data?.categories;
   const showDetail = !!selected;
 
   return (
@@ -208,15 +215,23 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
                 <Icon name="search" size={15} />
                 <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, agent, task or text" aria-label="Search outputs by title, agent, task or text" />
               </div>
-              <div className="lib-chips" role="group" aria-label="File type">
-                <button type="button" className={format === "" ? "on" : ""} aria-pressed={format === ""} onClick={() => setFormat("")}>All</button>
-                {FORMATS.filter((f) => f !== "other").map((f) => (
-                  <button type="button" key={f} className={format === f ? "on" : ""} aria-pressed={format === f} onClick={() => setFormat(format === f ? "" : f)}>
-                    {FORMAT_LABEL[f]}
+              <div className="lib-chips" role="group" aria-label="Category">
+                <button type="button" className={category === "" ? "on" : ""} aria-pressed={category === ""} onClick={() => setCategory("")}>All</button>
+                {CATEGORIES.filter((c) => (counts ? (counts[c] ?? 0) > 0 || category === c : c !== "archived")).map((c) => (
+                  <button type="button" key={c} className={category === c ? "on" : ""} aria-pressed={category === c} onClick={() => setCategory(category === c ? "" : c)}>
+                    {CATEGORY_LABEL[c]}
+                    {counts?.[c] ? <span className="lib-chip-n">{counts[c]}</span> : null}
                   </button>
                 ))}
               </div>
               <div className="lib-filters">
+                <label>
+                  <span className="sr-only">File type</span>
+                  <select value={format} onChange={(e) => setFormat(e.target.value as OutputFormat | "")} aria-label="Filter by file type">
+                    <option value="">Any file type</option>
+                    {FORMATS.filter((f) => f !== "other").map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
+                  </select>
+                </label>
                 <label>
                   <span className="sr-only">Agent</span>
                   <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Filter by agent">
@@ -251,14 +266,20 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
                 </div>
               )}
               <ul ref={listRef} className="lib-list" aria-label="Outputs" aria-busy={state === "loading"} onKeyDown={onListKey}>
-                {data?.outputs.map((o) => <OutputRow key={o.id} o={o} selected={o.id === selected} onSelect={() => setSelected(o.id)} />)}
+                {entries.map((e) =>
+                  e.kind === "single" ? (
+                    <OutputRow key={e.output.id} o={e.output} selected={e.output.id === selected} onSelect={() => setSelected(e.output.id)} />
+                  ) : (
+                    <BundleRow key={e.key} b={e} selected={selected} onSelect={setSelected} />
+                  ),
+                )}
               </ul>
               {state === "ready" && data && data.outputs.length === 0 && (
                 <div className="lib-empty">
                   {filtered ? (
                     <>
                       <p>No outputs match these filters.</p>
-                      <button type="button" className="lib-link" onClick={() => { setQ(""); setFormat(""); setAgent(""); setProject(""); setStatus(""); }}>Clear filters</button>
+                      <button type="button" className="lib-link" onClick={() => { setQ(""); setFormat(""); setCategory(""); setAgent(""); setProject(""); setStatus(""); }}>Clear filters</button>
                     </>
                   ) : (
                     <p>No outputs yet. Reports and files appear here as agents and workflows save them.</p>
@@ -301,22 +322,68 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
   );
 }
 
-function OutputRow({ o, selected, onSelect }: { o: OutputSummary; selected: boolean; onSelect: () => void }) {
+/**
+ * One agent's outputs from one recorded workflow run, folded into one row (src/library/bundles.ts).
+ * Opens to its files; formed only from a recorded run link or shared execution id, never guessed.
+ */
+function BundleRow({ b, selected, onSelect }: { b: Bundle; selected: string | null; onSelect: (id: string) => void }) {
+  const { catalog } = useAtlas();
+  const holdsSelected = b.outputs.some((o) => o.id === selected);
+  const [open, setOpen] = useState(holdsSelected);
+  const who = identityFor(b.agent, catalog.agents);
+  const id = b.task ?? b.workflow;
+  const title = id ? id.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase()) : "Workflow run";
+  return (
+    <li className={`lib-bundle${open ? " open" : ""}`}>
+      <button type="button" className={`lib-item lib-bundle-head${holdsSelected && !open ? " on" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="lib-bundle-glyph" aria-hidden="true">
+          <Icon name="layers" size={16} />
+          <b>{b.outputs.length}</b>
+        </span>
+        <span className="lib-item-main">
+          <span className="lib-item-title">{title}</span>
+          <span className="lib-item-meta">
+            <AgentAvatar identity={who} size={18} />
+            <span>{who.name} · {b.outputs.length} files</span>
+            <span aria-hidden>·</span>
+            <time dateTime={b.producedAt} title={`${formatDateTime(b.producedAt)} · ${b.runLabel}`}>{relative(b.producedAt)}</time>
+          </span>
+        </span>
+        <span className="lib-item-side">
+          {b.awaiting > 0 && <span className="lib-pill a-awaiting">{b.awaiting} awaiting</span>}
+          <span className="lib-bundle-caret" aria-hidden="true">{open ? "▾" : "▸"}</span>
+        </span>
+      </button>
+      {open && (
+        <ul className="lib-bundle-items" aria-label={`Files from ${b.runLabel}`}>
+          {b.outputs.map((o) => <OutputRow key={o.id} o={o} selected={o.id === selected} onSelect={() => onSelect(o.id)} nested />)}
+          {b.runUrl && (
+            <li className="lib-bundle-run">
+              <a href={b.runUrl} target="_blank" rel="noreferrer noopener">Open {b.runLabel} <Icon name="external" size={11} /></a>
+            </li>
+          )}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function OutputRow({ o, selected, onSelect, nested }: { o: OutputSummary; selected: boolean; onSelect: () => void; nested?: boolean }) {
   const { catalog } = useAtlas();
   const v = o.latest;
   const who = identityFor(v.agent, catalog.agents);
   return (
     <li>
-      <button type="button" className={`lib-item ${selected ? "on" : ""}`} aria-current={selected || undefined} onClick={onSelect}>
-        <FormatIcon format={v.format} />
+      <button type="button" className={`lib-item ${selected ? "on" : ""}${nested ? " nested" : ""}`} aria-current={selected || undefined} onClick={onSelect}>
+        <FormatIcon format={v.format} ext={v.extension} />
         <span className="lib-item-main">
           <span className="lib-item-title">{v.title}</span>
           <span className="lib-item-meta">
-            <AgentAvatar identity={who} size={18} />
-            <span>{who.name}</span>
+            {!nested && <AgentAvatar identity={who} size={18} />}
+            <span>{nested ? (v.category ? CATEGORY_LABEL[v.category] : FORMAT_LABEL[v.format]) : who.name}</span>
             <span aria-hidden>·</span>
             <time dateTime={v.producedAt} title={formatDateTime(v.producedAt)}>{relative(v.producedAt)}</time>
-            {o.versions > 1 && <span className="lib-ver">v{v.version}</span>}
+            {o.versions > 1 && <span className="lib-ver" title={`Latest of ${o.versions} versions`}>v{v.version}</span>}
             {v.sample && <span className="lib-sample">Example</span>}
           </span>
         </span>
@@ -350,7 +417,7 @@ function OutputDetailPane({
   const [detail, setDetail] = useState<OutputDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [version, setVersion] = useState<number | null>(null);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(true);
   const [retrying, setRetrying] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [macBusy, setMacBusy] = useState(false);
@@ -378,7 +445,7 @@ function OutputDetailPane({
   const who = identityFor(v.agent, catalog.agents);
   const project = projectOf(v);
   const canFile = v.storage === "saved";
-  const kind = previewKind(v.mime);
+  const choice = viewerFor(v.mime, v.title);
   const building = v.building ? (catalog.projects.find((p) => p.id === v.building)?.name ?? v.building) : null;
   const fileName = safeFilename(v.title, v.mime);
   // The Mac app opens files in their default app or saves them where Khaneil picks.
@@ -402,10 +469,13 @@ function OutputDetailPane({
         </button>
       )}
       <div className="lib-detail-head">
-        <FormatIcon format={v.format} />
+        <FormatIcon format={v.format} ext={v.extension} />
         <div>
           <h3 id="lib-detail-title" ref={heading} tabIndex={-1}>{v.title}</h3>
-          <p className="lib-sub">{FORMAT_LABEL[v.format]} · {v.mime} · {sizeLabel(v.size)} · version {v.version} of {detail.versions}</p>
+          <p className="lib-sub">
+            {v.category && <span className="lib-cat" title={v.categoryReason ? `Classified from: ${v.categoryReason}` : undefined}>{CATEGORY_LABEL[v.category]}</span>}
+            {FORMAT_LABEL[v.format]} · {sizeLabel(v.size)} · version {v.version} of {detail.versions}{v.version === detail.latest.version ? " (latest)" : ""}
+          </p>
         </div>
       </div>
       {v.sample && <p className="lib-banner dev">Development example, not production data.</p>}
@@ -441,8 +511,8 @@ function OutputDetailPane({
       )}
 
       <div className="lib-actions">
-        <button type="button" className="lib-btn" disabled={!canFile || kind === "none"} aria-expanded={preview} onClick={() => setPreview(!preview)} title={kind === "none" ? "This format downloads instead" : undefined}>
-          <Icon name="focus" size={14} /> {preview ? "Hide preview" : "Preview"}
+        <button type="button" className="lib-btn" disabled={!canFile} aria-expanded={preview} onClick={() => setPreview(!preview)} title={choice.planned ? `${choice.planned.label} is coming later; this shows the file's details` : choice.viewer.label}>
+          <Icon name="focus" size={14} /> {preview ? "Hide viewer" : "View"}
         </button>
         {canFile && mac ? (
           <>
@@ -471,7 +541,17 @@ function OutputDetailPane({
 
       {macNote && <p className={`lib-sub lib-mac-note${macNote.bad ? " bad" : ""}`} role={macNote.bad ? "alert" : "status"}>{macNote.text}</p>}
 
-      {preview && canFile && <Preview id={detail.id} v={v} onOpen={mac && canOpenOnMac(fileName) ? () => onMac("open") : undefined} />}
+      {preview && canFile && (
+        <Suspense fallback={<p className="lib-empty">Opening viewer…</p>}>
+          <ArtifactViewer
+            id={detail.id}
+            v={v}
+            onOpen={mac && canOpenOnMac(fileName) ? () => onMac("open") : undefined}
+            downloadHref={mac ? null : fileUrl(detail.id, v.version, "download")}
+            onSave={mac ? () => onMac("save") : undefined}
+          />
+        </Suspense>
+      )}
 
       {v.summary && <p className="lib-summary">{v.summary}</p>}
 
@@ -523,7 +603,7 @@ function OutputDetailPane({
       <ol className="lib-versions">
         {detail.history.map((h) => (
           <li key={h.version}>
-            <button type="button" className={h.version === v.version ? "on" : ""} aria-current={h.version === v.version || undefined} onClick={() => { setVersion(h.version); setPreview(false); setMacNote(null); }}>
+            <button type="button" className={h.version === v.version ? "on" : ""} aria-current={h.version === v.version || undefined} onClick={() => { setVersion(h.version); setMacNote(null); }}>
               <span>v{h.version}</span>
               <span className="lib-sub">{formatDateTime(h.producedAt)} · {sizeLabel(h.size)}</span>
               <span className={`lib-dot s-${h.storage === "saved" && h.verifiedAt ? "verified" : h.storage}`} aria-label={h.storage === "saved" && h.verifiedAt ? "Retrieval verified" : STORAGE_LABEL[h.storage]} />
@@ -533,60 +613,4 @@ function OutputDetailPane({
       </ol>
     </section>
   );
-}
-
-/** Previews from the authorized file route. Text is read as text (first 256 KB) and drawn as React text. */
-function Preview({ id, v, onOpen }: { id: string; v: OutputVersion; onOpen?: () => void }) {
-  const kind = previewKind(v.mime);
-  const [text, setText] = useState<{ text: string; truncatedFrom: number | null } | null>(null);
-  const [img, setImg] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const textual = kind === "text" || kind === "markdown" || kind === "table";
-  const mac = isTauri();
-  useEffect(() => {
-    if (!textual && kind !== "image") return;
-    const ac = new AbortController();
-    const fail = (e: unknown) => !ac.signal.aborted && setErr(e instanceof Error ? e.message : String(e));
-    if (kind === "image") imageSource(id, v.version, ac.signal).then(setImg).catch(fail);
-    else fetchTextPreview(id, v.version, ac.signal).then(setText).catch(fail);
-    return () => ac.abort();
-  }, [id, v.version, textual, kind]);
-
-  // The Mac app's window can't frame a PDF, so it opens in Preview instead.
-  if (kind === "pdf" && mac)
-    return (
-      <div className="lib-preview lib-preview-mac">
-        <p>PDFs open in Preview on your Mac.</p>
-        {onOpen && <button type="button" className="lib-btn" onClick={onOpen}><Icon name="external" size={14} /> Open in Preview</button>}
-      </div>
-    );
-  if (kind === "pdf") return <figure className="lib-preview pdf"><iframe src={fileUrl(id, v.version, "inline")} title={`Preview of ${v.title}`} /></figure>;
-  if (err) return <p className="lib-banner bad">Couldn't load the preview: {err}</p>;
-  if (kind === "image") return img ? <figure className="lib-preview"><img src={img} alt={`Preview of ${v.title}`} /></figure> : <p className="lib-empty">Loading preview…</p>;
-  if (!text) return <p className="lib-empty">Loading preview…</p>;
-  const cut = text.truncatedFrom ? <p className="lib-sub">Showing the first {sizeLabel(text.text.length)} of {sizeLabel(text.truncatedFrom)}. Download for the whole file.</p> : null;
-  if (kind === "table") {
-    const rows = parseDelimited(text.text, v.mime.includes("tab-separated") ? "\t" : ",", 101);
-    const [head, ...body] = rows;
-    return (
-      <div className="lib-preview table">
-        <table>
-          <thead><tr>{head?.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
-          <tbody>{body.slice(0, 100).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
-        </table>
-        {body.length > 100 && <p className="lib-sub">First 100 rows.</p>}
-        {cut}
-      </div>
-    );
-  }
-  if (kind === "markdown") return <div className="lib-preview md"><SafeMarkdown text={text.text} links={false} />{cut}</div>;
-  let shown = text.text;
-  if (v.mime.startsWith("application/json") && !text.truncatedFrom) {
-    try {
-      shown = JSON.stringify(JSON.parse(text.text), null, 2);
-    } catch {
-      // Not valid JSON: show it as it came.
-    }
-  }
-  return <div className="lib-preview"><pre>{shown}</pre>{cut}</div>;
 }

@@ -310,3 +310,64 @@ describe("Agent reports are captured automatically", () => {
     expect(r.status).toBe(409);
   });
 });
+
+describe("Intelligence Library: categories and execution bundles (derived, nothing stored)", () => {
+  const health = (part: string, title: string, mime: string, text: string) => ({
+    source: { agent: "atlas-health-monitor", execution: `n8n-1625-${part}`, workflow: "atlas-system-health-check", task: "system-health-check", runUrl: "https://khaneil.app.n8n.cloud/workflow/dNjG5zzqCdRsxTbM/executions/1625", via: "n8n" },
+    artifacts: [{ id: part, title, mime, text, outputKey: `atlas-health-monitor:system-health-${part}` }],
+  });
+
+  it("classifies each output by purpose, bundles one run's files by its run link, and filters by category", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(health("run", "System Health Check run", "application/json", "{}")), env, noSleep);
+    await receiveOutputs(hook(health("nextSteps", "Next Steps (Action Plan)", "text/markdown", "- [ ] x")), env, noSleep);
+    await receiveOutputs(hook(health("recommendations", "Optimization Recommendations", "text/markdown", "# r")), env, noSleep);
+    await receiveOutputs(hook(body()), env, noSleep);
+    const all = await list(env);
+    const by = (t: string) => all.outputs.find((o) => o.latest.title === t)!.latest;
+    expect(by("System Health Check run").category).toBe("execution-logs");
+    expect(by("Next Steps (Action Plan)").category).toBe("action-plans");
+    expect(by("Optimization Recommendations").category).toBe("recommendations");
+    expect(by("Cover image").category).toBe("media");
+    // Different execution ids, one run link: one bundle. The other call's files share their execution id.
+    const keys = new Set(["System Health Check run", "Next Steps (Action Plan)", "Optimization Recommendations"].map((t) => by(t).bundle));
+    expect([...keys]).toEqual(["n8n:dNjG5zzqCdRsxTbM:1625|atlas-health-monitor"]);
+    expect(by("Cover image").bundle).toBe("exec:n8n-exec-4812|benjaire-product-lab");
+    expect(all.categories).toMatchObject({ "execution-logs": 1, "action-plans": 1, recommendations: 1, media: 1 });
+
+    const plans = await list(env, "category=action-plans");
+    expect(plans.total).toBe(1);
+    expect(plans.outputs.map((o) => o.latest.title)).toEqual(["Next Steps (Action Plan)"]);
+    // An unknown category is ignored rather than emptying the list.
+    expect((await list(env, "category=nope")).total).toBe(all.total);
+    // Detail carries the same derived fields for every version.
+    const detail = (await (await routeOutputs(api(`/${all.outputs.find((o) => o.latest.title === "Optimization Recommendations")!.id}`), env)).json()) as { history: { category: string }[] };
+    expect(detail.history[0].category).toBe("recommendations");
+  });
+
+  it("adds no column or table: the stored schema is unchanged until migration 0002 is approved", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const cols = await env.LIVE!.prepare("SELECT name FROM pragma_table_info('library_versions')").all<{ name: string }>();
+    expect(cols.results.map((c) => c.name)).not.toContain("category");
+    expect(readFileSync(new URL("./outputs.ts", import.meta.url), "utf8")).not.toMatch(/ALTER TABLE/);
+  });
+
+  it("migration 0002 is additive and reversible on the real schema, keeping every row", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const db = new DatabaseSync(":memory:");
+    // The live schema, as the site creates it, with the rows the hook just wrote.
+    const schema = (await env.LIVE!.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name LIKE 'library_%'").all<{ sql: string }>()).results.map((r) => r.sql);
+    for (const sql of schema) db.exec(sql);
+    const rows = (await env.LIVE!.prepare("SELECT * FROM library_versions").all<Record<string, unknown>>()).results;
+    for (const r of rows) db.prepare(`INSERT INTO library_versions (${Object.keys(r).join(",")}) VALUES (${Object.keys(r).map(() => "?").join(",")})`).run(...(Object.values(r) as never[]));
+    const before = db.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all();
+    db.exec(readFileSync(new URL("../db/d1/library/0002_intelligence.sql", import.meta.url), "utf8"));
+    const after = db.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all() as Record<string, unknown>[];
+    expect(after.map((r) => r.confidentiality)).toEqual(["internal", "internal"]);
+    for (const [i, r] of before.entries()) expect(after[i]).toMatchObject(r as object);
+    db.exec(readFileSync(new URL("../db/d1/library/0002_intelligence.down.sql", import.meta.url), "utf8"));
+    expect(db.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all()).toEqual(before);
+  });
+});

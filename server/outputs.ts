@@ -37,6 +37,8 @@ import {
   type OutputVersion,
   type StorageState,
 } from "../src/library/model";
+import { classify, extensionOf, isCategory, type ArtifactCategory } from "../src/library/taxonomy";
+import { bundleKeyOf } from "../src/library/bundles";
 import { reportLine, validReport, type AgentReport } from "../src/reports/model";
 import { bearerOk, type D1, type LiveEnv } from "./live";
 import { reply } from "./http";
@@ -144,8 +146,8 @@ const COLS = "v.output_id, v.version, v.ingest_key, v.title, v.format, v.mime, v
 
 const pick = <T extends string>(all: readonly T[], v: string, fallback: T): T => ((all as readonly string[]).includes(v) ? (v as T) : fallback);
 
-function toVersion(r: Row): OutputVersion {
-  return {
+function toVersion(r: Row, outputKey?: string): OutputVersion {
+  const v: OutputVersion = {
     version: r.version,
     title: r.title,
     format: pick(FORMATS, r.format, "other"),
@@ -171,7 +173,21 @@ function toVersion(r: Row): OutputVersion {
     createdAt: r.created_at,
     sample: !!r.sample,
   };
+  return withIntelligence(v, outputKey);
 }
+
+/** Adds the Intelligence Library's derived fields (category, extension, bundle). Stores nothing. */
+export function withIntelligence(v: OutputVersion, outputKey?: string | null): OutputVersion {
+  const c = classify({ title: v.title, mime: v.mime, format: v.format, outputKey, workflow: v.workflow, via: v.via });
+  return { ...v, category: c.category, subtype: c.subtype, categoryReason: c.reason, extension: extensionOf(v.title, v.mime), bundle: bundleKeyOf(v) };
+}
+
+/**
+ * Category filtering and counts classify in code, from metadata only (never file bytes), because the
+ * category isn't a stored column until migration db/d1/library/0002 is applied. Bounded so a very
+ * large Library degrades to "first CLASSIFY_LIMIT outputs" instead of a slow page.
+ */
+export const CLASSIFY_LIMIT = 5000;
 
 async function versionByKey(db: D1, ingestKey: string): Promise<Row | null> {
   const { results } = await db.prepare(`SELECT ${COLS} FROM library_versions v WHERE v.ingest_key = ?`).bind(ingestKey).all<Row>();
@@ -450,27 +466,46 @@ export async function listOutputs(url: URL, env: OutputsEnv): Promise<Response> 
     args.push(project, JSON.stringify(agents));
   }
   const page = Math.max(1, Math.min(1000, Number(p.get("page")) || 1));
+  const category = p.get("category");
+  const byCategory = isCategory(category) ? category : null;
   const latest = "JOIN library_versions v ON v.output_id = o.id AND v.version = (SELECT MAX(version) FROM library_versions WHERE output_id = o.id)";
   const filter = where.join(" AND ");
-  const [{ results: rows }, { results: count }, { results: agents }, { results: projects }] = await Promise.all([
-    db
-      .prepare(`SELECT o.output_key, o.updated_at AS o_updated, (SELECT COUNT(*) FROM library_versions c WHERE c.output_id = o.id) AS n, ${COLS} FROM library_outputs o ${latest} WHERE ${filter} ORDER BY o.updated_at DESC, o.id LIMIT ? OFFSET ?`)
-      .bind(...args, PAGE_SIZE, (page - 1) * PAGE_SIZE)
-      .all<Row & { output_key: string; o_updated: string; n: number }>(),
+  type ListRow = Row & { output_key: string; o_updated: string; n: number };
+  const listSql = `SELECT o.output_key, o.updated_at AS o_updated, (SELECT COUNT(*) FROM library_versions c WHERE c.output_id = o.id) AS n, ${COLS} FROM library_outputs o ${latest} WHERE ${filter} ORDER BY o.updated_at DESC, o.id LIMIT ? OFFSET ?`;
+  const [{ results: pageRows }, { results: count }, { results: agents }, { results: projects }, { results: all }] = await Promise.all([
+    // With a category filter every matching output is read (metadata only) and classified here.
+    db.prepare(listSql).bind(...args, byCategory ? CLASSIFY_LIMIT : PAGE_SIZE, byCategory ? 0 : (page - 1) * PAGE_SIZE).all<ListRow>(),
     db.prepare(`SELECT COUNT(*) AS total FROM library_outputs o ${latest} WHERE ${filter}`).bind(...args).all<{ total: number }>(),
     db.prepare(`SELECT DISTINCT agent FROM library_versions v WHERE ${where[0]} ORDER BY agent`).all<{ agent: string }>(),
     db.prepare(`SELECT DISTINCT project FROM library_versions v WHERE ${where[0]} AND project IS NOT NULL ORDER BY project`).all<{ project: string }>(),
+    db
+      .prepare(`SELECT o.output_key, v.title, v.mime, v.format, v.via, v.workflow FROM library_outputs o ${latest} WHERE ${where[0]} LIMIT ?`)
+      .bind(CLASSIFY_LIMIT)
+      .all<{ output_key: string; title: string; mime: string; format: string; via: string | null; workflow: string | null }>(),
   ]);
-  const outputs: OutputSummary[] = rows.map((r) => ({ id: r.output_id, outputKey: r.output_key, latest: toVersion(r), versions: Number(r.n), updatedAt: r.o_updated }));
+  const toSummary = (r: ListRow): OutputSummary => ({ id: r.output_id, outputKey: r.output_key, latest: toVersion(r, r.output_key), versions: Number(r.n), updatedAt: r.o_updated });
+  let outputs = pageRows.map(toSummary);
+  let total = Number(count[0]?.total ?? 0);
+  if (byCategory) {
+    const matched = outputs.filter((o) => o.latest.category === byCategory);
+    total = matched.length;
+    outputs = matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  }
+  const categories: Partial<Record<ArtifactCategory, number>> = {};
+  for (const r of all) {
+    const c = classify({ title: r.title, mime: r.mime, format: pick(FORMATS, r.format, "other"), outputKey: r.output_key, workflow: r.workflow, via: r.via }).category;
+    categories[c] = (categories[c] ?? 0) + 1;
+  }
   return reply(200, {
     configured: true,
     storageConnected: !!env.OUTPUTS,
     environment,
-    total: Number(count[0]?.total ?? 0),
+    total,
     page,
     pageSize: PAGE_SIZE,
     outputs,
     facets: { agents: agents.map((a) => a.agent), projects: projects.map((x) => x.project) },
+    categories,
   } satisfies ListPage);
 }
 
@@ -481,7 +516,7 @@ export async function outputDetail(env: OutputsEnv, outputId: string): Promise<R
   const { results: o } = await env.LIVE.prepare("SELECT id, output_key, updated_at, sample FROM library_outputs WHERE id = ?").bind(outputId).all<{ id: string; output_key: string; updated_at: string; sample: number }>();
   if (!o[0] || (o[0].sample && !sampleOk)) return reply(404, { message: "No such output." });
   const { results } = await env.LIVE.prepare(`SELECT ${COLS} FROM library_versions v WHERE v.output_id = ? ORDER BY v.version DESC`).bind(outputId).all<Row>();
-  const history = results.map(toVersion);
+  const history = results.map((r) => toVersion(r, o[0].output_key));
   return reply(200, { id: o[0].id, outputKey: o[0].output_key, latest: history[0], versions: history.length, updatedAt: o[0].updated_at, history } satisfies OutputDetail);
 }
 

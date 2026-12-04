@@ -1,5 +1,8 @@
 # Output Library
 
+> Growing into the **Atlas Intelligence Library**: categories, execution bundles and native viewers.
+> Assessment, migration and phase tracker: [intelligence-library.md](intelligence-library.md).
+
 Every deliverable agents and workflows produce (reports, text, images, spreadsheets, documents, PDFs)
 kept in one place, with where it came from. Open it from the **Library** button in the map toolbar,
 or from the **Knowledge & Research Center** building (`service:financial:financial-planning`, module

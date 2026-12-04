@@ -108,6 +108,18 @@ export function librarySamples(now: number): LibrarySample[] {
         artifacts: [{ id: "orders.xlsx", title: "Orders export (example)", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", summary: "Example spreadsheet: downloads, no in-browser preview.", base64: Buffer.from("PK example bytes, not a real workbook").toString("base64") }],
       },
     },
+    // An execution bundle shaped like the live System Health Check: n8n sends each file with its own
+    // execution id, and the run link (the same for all six) is what ties them together.
+    ...healthBundle(at(0.5)),
+    {
+      body: {
+        source: src("site-builder", "dev-n8n-exec-1640", 2, { workflow: "nina-website-reliability", runUrl: "https://example.app.n8n.cloud/workflow/devNinaWf/executions/1640" }),
+        artifacts: [
+          { id: "reliability.rpt", title: "Website reliability assessment (example).rpt", mime: "text/plain", summary: "Example structured-text report (.rpt): availability, findings and recommendations.", text: RPT_EXAMPLE },
+          { id: "uptime.txt", title: "Uptime check notes (example)", mime: "text/plain", summary: "Example plain-text notes.", text: TXT_EXAMPLE },
+        ],
+      },
+    },
     {
       failStorage: true,
       body: {
@@ -116,4 +128,48 @@ export function librarySamples(now: number): LibrarySample[] {
       },
     },
   ];
+}
+
+const RPT_EXAMPLE = `WEBSITE RELIABILITY ASSESSMENT
+==============================
+Development example, not production data.
+
+EXECUTIVE SUMMARY
+The site answered 287 of 288 checks this week (99.7%). One slow page and one
+missing security header were found. No outage.
+
+KEY METRICS
+| Metric | Value | Target |
+| --- | --- | --- |
+| Availability | 99.7% | 99.5% |
+| Median response | 412 ms | 800 ms |
+| Largest page | 1.8 MB | 2.0 MB |
+
+FINDINGS
+1. The /projects page took 3.1 s on mobile once (cold cache).
+2. The Permissions-Policy header is missing.
+
+RECOMMENDATIONS
+1. Preload the hero image on /projects.
+2. Add a Permissions-Policy header in the Pages _headers file.
+`;
+
+const TXT_EXAMPLE = Array.from({ length: 48 }, (_, i) => `${String(i * 30).padStart(4, "0")}s  GET / 200  ${380 + ((i * 37) % 90)} ms${i === 31 ? "  slow: cold cache" : ""}`).join("\n");
+
+function healthBundle(producedAt: string): LibrarySample[] {
+  const runUrl = "https://example.app.n8n.cloud/workflow/devHealthWf/executions/1625";
+  const parts: { id: string; title: string; mime: string; text?: string; base64?: string; summary: string }[] = [
+    { id: "run", title: "System Health Check run (example)", mime: "application/json", summary: "Example run record.", text: JSON.stringify({ example: true, executive_summary: "Example: 14 checks ran, 12 passed, 2 need attention. One fix was applied automatically.", status: "attention", checks: [{ name: "Pages deploy", status: "pass", ms: 820 }, { name: "D1 reachable", status: "pass", ms: 41 }, { name: "n8n schedule drift", status: "warn", ms: 1200 }, { name: "R2 read-back", status: "fail", ms: 0 }], applied: ["Restarted the stalled self-reports schedule"] }, null, 2) },
+    { id: "report", title: "System Health Report (example)", mime: "application/pdf", summary: "Example PDF report.", base64: pdf() },
+    { id: "issues", title: "System Health Issue Log (example)", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", summary: "Example workbook (the spreadsheet viewer comes in Phase 3).", base64: Buffer.from("PK example bytes, not a real workbook").toString("base64") },
+    { id: "fixes", title: "Applied Fixes Summary (example)", mime: "text/markdown", summary: "Example of what was changed.", text: "# Applied fixes\n\n_Development example._\n\n| Fix | Result |\n| --- | --- |\n| Restarted self-reports schedule | Ran at 07:00 |\n\n```json\n{ \"restarted\": true }\n```\n" },
+    { id: "recommendations", title: "Optimization Recommendations (example)", mime: "text/markdown", summary: "Example recommendations.", text: "# Optimization recommendations\n\n## Storage\n- Verify R2 read-back daily\n- Alert after two failed read-backs\n\n## Schedules\n1. Move the self-reports run off the hour\n2. Cap retries at 3\n\nSee [Cloudflare R2 docs](https://developers.cloudflare.com/r2/) and [this unsafe link](javascript:alert(1)).\n" },
+    { id: "nextSteps", title: "Next Steps (Action Plan) (example)", mime: "text/markdown", summary: "Example action plan.", text: "# Next steps\n\n- [x] Restart the schedule\n- [ ] Check R2 read-back tomorrow\n- [ ] Review retry cap with Khaneil\n" },
+  ];
+  return parts.map((a) => ({
+    body: {
+      source: { agent: "atlas-health-monitor", execution: `dev-n8n-1625-${a.id}`, workflow: "atlas-system-health-check", task: "system-health-check", runUrl, producedAt, via: "n8n" },
+      artifacts: [{ ...a, outputKey: `atlas-health-monitor:dev-system-health-${a.id}` }],
+    },
+  }));
 }
