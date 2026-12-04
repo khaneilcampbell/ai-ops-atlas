@@ -1,8 +1,6 @@
-import {GALLERIA_FLOORS,GALLERIA_ID,GALLERIA_KEY,GALLERIA_NAME} from "../views/map3d/galleriaPlan";
-import {COMMAND_CENTER_PROJECT} from "../views/map3d/commandCenterMove";
-import {BOH_FLOORS,BOH_GROUND_FLOOR,BOH_GROUNDS_INFO,BOH_ID,SUPPLIER_HUB_ROOMS,BOH_KEY,BOH_NAME,SUPPLIER_HUB_ID,SUPPLIER_HUB_KEY,SUPPLIER_HUB_NAME} from "../views/map3d/businessHqPlan";
-import { AgentMemoryPanel } from "../views/tasks/MemoryPanels";
-import { RoutinePanel } from "../views/agents/RoutinePanel";
+import { GALLERIA_FLOORS, GALLERIA_ID, GALLERIA_KEY, GALLERIA_NAME } from "../views/map3d/galleriaPlan";
+import { COMMAND_CENTER_PROJECT } from "../views/map3d/commandCenterMove";
+import { BOH_FLOORS, BOH_GROUND_FLOOR, BOH_GROUNDS_INFO, BOH_ID, SUPPLIER_HUB_ROOMS, BOH_KEY, BOH_NAME, SUPPLIER_HUB_ID, SUPPLIER_HUB_KEY, SUPPLIER_HUB_NAME } from "../views/map3d/businessHqPlan";
 import { BuildingInside } from "./BuildingInside";
 import { BOH_OFFICE_ID } from "../views/office/businessHqInteriorPlan";
 import { STATION_OFFICE_ID } from "../views/office/stationInteriorPlan";
@@ -16,55 +14,47 @@ import { CommunityCafePanel } from "./CommunityCafePanel";
 import { CAFE_KEY, CAFE_NAME } from "../views/map3d/cafePlan";
 import { usePlazaSnapshot } from "../plaza/usePlaza";
 import { signText } from "../plaza/plazaState";
-import {LOOP_STATIONS} from '../views/map3d/perimeterRailPlan';
-import {MALL_KEY,MALL_SHOPS} from "../views/map3d/mallPlan";
-import {financialBrand,financialInteriorKey} from "../views/map3d/financialBrands";
-import {FINANCIAL_BUILDINGS} from "../views/map3d/financialPlan";
-import {AGENCY_KEY,AGENCY_NAME} from "../views/map3d/marketingAgencyPlan";
-import {DEALERSHIP_KEY} from "../views/map3d/dealershipPlan";
-import {buildingDisplayName,buildingOrganization,currentBuildingName,serviceKey} from "../modules/names";
-import {STADIUM_KEY,STADIUM_OFFICE_ID} from "../views/map3d/stadiumPlan";
-import {YACHT_ID,YACHT_KEY,YACHT_OFFICE_ID} from "../views/map3d/yachtPlan";
-import {GOLD_JET_ID,GOLD_JET_KEY,GOLD_JET_NAME,GOLD_JET_OFFICE_ID,GOLD_JET_PASSENGERS} from "../views/map3d/goldJetIds";
-import {AGENCY_BUILDING,agencyRoom} from "../views/office/agencyWorkplaces";
-import {AIRPORT_BUILDINGS,airportBuilding} from "../views/map3d/airportBuildings";
-import {landmarkModuleStatus} from "../modules/lookup";
-import {WORKSPACE,hostOf,housedIn} from "../modules/workspace";
-import {moduleType} from "../modules/catalog";
-import type {Catalog} from "../catalog/types";
-import { AgentOutput } from "./AgentOutput";
-import { hasIntelligence, IntelligenceTab } from "../views/agents/IntelligenceTab";
-import { AgentPresence } from "../views/agents/PresenceEditor";
+import { LOOP_STATIONS } from "../views/map3d/perimeterRailPlan";
+import { MALL_KEY, MALL_SHOPS } from "../views/map3d/mallPlan";
+import { financialBrand, financialInteriorKey } from "../views/map3d/financialBrands";
+import { FINANCIAL_BUILDINGS } from "../views/map3d/financialPlan";
+import { AGENCY_KEY, AGENCY_NAME } from "../views/map3d/marketingAgencyPlan";
+import { DEALERSHIP_KEY } from "../views/map3d/dealershipPlan";
+import { buildingDisplayName, currentBuildingName, serviceKey } from "../modules/names";
+import { STADIUM_KEY, STADIUM_OFFICE_ID } from "../views/map3d/stadiumPlan";
+import { YACHT_ID, YACHT_KEY, YACHT_OFFICE_ID } from "../views/map3d/yachtPlan";
+import { GOLD_JET_ID, GOLD_JET_KEY, GOLD_JET_NAME, GOLD_JET_OFFICE_ID, GOLD_JET_PASSENGERS } from "../views/map3d/goldJetIds";
+import { AGENCY_BUILDING, agencyRoom } from "../views/office/agencyWorkplaces";
+import { AIRPORT_BUILDINGS, airportBuilding } from "../views/map3d/airportBuildings";
+import { landmarkModuleStatus } from "../modules/lookup";
+import { WORKSPACE, hostOf, housedIn } from "../modules/workspace";
+import { moduleType } from "../modules/catalog";
+import type { Catalog } from "../catalog/types";
 import { BenjaireFinance } from "./BenjaireFinance";
 import { InvestmentOperations } from "./InvestmentOperations";
 import { buildingFinance } from "../finance/benjaire";
-import { RepositoryNotice } from "./RepositoryNotice";
-import {ClaudeReviewHandoff} from "./ClaudeReviewHandoff";
 import { orderToolsForWorkflow } from "../views/toolWorkflowLayout";
 import { ToolWorkflow } from "./ToolWorkflow";
-import { isAiAgent, residentsLabel, servicesOf, SERVICE_PURPOSE } from "../catalog/roles";
+import { servicesOf, SERVICE_PURPOSE } from "../catalog/roles";
 import { projectRepositories } from "../catalog/projects";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect } from "react";
 import { Icon } from "./Icon";
-import { CopyValue, ExternalLink, HealthBadge, Indicator, LANG_COLORS, StatusPill } from "./bits";
+import { ExternalLink, HealthBadge, StatusPill } from "./bits";
 import { verifiedState } from "../lib/derive";
 import { buildingRepositories } from "../modules/buildingRepos";
-import { activityFeed, attentionItems, ciSuccess, effectiveLastRun, latestPerWorkflow, observedRun, overallHealth, repoData, repoHealth, type Health } from "../lib/derive";
-import { frameworkColor } from "../views/mapLayout";
-import { formatDate, relative } from "../lib/time";
+import { overallHealth, repoData, repoHealth } from "../lib/derive";
 import { useAtlas } from "../state";
-import type { Agent, Project } from "../catalog/types";
-import { IntelPanel } from "./IntelPanel";
-import { RerunButton } from "./RerunButton";
-import { PullRequests } from "./PullRequests";
+import type { Project } from "../catalog/types";
 import { useReducedMotion } from "../lib/motion";
 import { webglAvailable } from "../views/map3d/webgl";
 import { enterBuilding } from "../views/office/store";
-import { AgentOrganizationRows, GroupedAgents, ProjectOrganization } from "./Organization";
+import { ProjectOrganization } from "./Organization";
 import { ModuleSection } from "./ModuleSection";
 import { BusinessLink } from "./BusinessLink";
 import { BuildingTasks } from "./BuildingTasks";
-import { formatDateTime } from "../lib/timezone";
+import { Head } from "./DetailHead";
+import { AgentDetail } from "./AgentDetail";
+import { RepoDetail } from "./RepoDetail";
 
 /** Details for the current selection: an overlay on list views, or docked beside the map. */
 export function DetailPanel({ docked = false }: { docked?: boolean }) {
@@ -102,27 +92,6 @@ export function DetailPanel({ docked = false }: { docked?: boolean }) {
 /** The marketplace's current display name, for text that mentions it. */
 const marketplaceName=()=>buildingDisplayName(MALL_KEY,"Atlas Marketplace");
 
-/**
- * Panel header. `building` is the stable id of the building the panel shows: its configured
- * display name replaces the map's own name (`title`), and its organization shows under it.
- */
-function Head({ eyebrow, title, children, onClose, building, organization }: { eyebrow: string; title: string; children?: React.ReactNode; onClose?:()=>void; building?: string; organization?: string }) {
-  const { select } = useAtlas();
-  const org = organization ?? (building ? buildingOrganization(building) : undefined);
-  return (
-    <div className="panel-head">
-      <div className="grow">
-        <div className="eyebrow">{eyebrow}</div>
-        <h2>{building ? buildingDisplayName(building, title) : title}</h2>
-        {org && <div className="muted small building-org">Organization · {org}</div>}
-        {children}
-      </div>
-      <button className="icon-btn" onClick={onClose??(() => select(null))} aria-label="Close details" style={{ color: "var(--ink-2)" }}>
-        <Icon name="close" />
-      </button>
-    </div>
-  );
-}
 
 function EnterBuildingButton({id,label="Enter building"}:{id:string;label?:string}) {
   const {view}=useAtlas();
@@ -419,447 +388,4 @@ function ProjectDetail({ id }: { id: string }) {
       {project.links.length > 0 && <section><div className="section-title">Project links</div><div className="link-list">{project.links.map(link => <ExternalLink key={link.url} href={link.url}><Icon name="external" size={14} /> {link.label}</ExternalLink>)}</div></section>}
     </div>}
   </>;
-}
-
-function githubFileUrl(agent: Agent, branch = "HEAD") {
-  return agent.source ? `https://github.com/${agent.repository}/blob/${branch}/${agent.source}` : undefined;
-}
-
-export function AgentDetail({ id, onClose }: { id: string; onClose?:()=>void }) {
-  const [tab, setTab] = useState<"overview" | "output" | "intelligence" | "workday">("overview");
-  const { catalog, repos, select } = useAtlas();
-  const agent = catalog.agents.find((a) => a.id === id);
-  const tabs = (["overview", "output", ...(hasIntelligence(id) ? ["intelligence"] : []), ...(agent && isAiAgent(agent) ? ["workday"] : [])] as const) as readonly ("overview" | "output" | "intelligence" | "workday")[];
-  const history = useMemo(() => activityFeed(catalog, repos, { agent: id }), [catalog, repos, id]);
-  if (!agent) return <Head eyebrow="Agent" title="Not found" />;
-  const itemLabel = isAiAgent(agent) ? "Agent" : "Automation";
-  const project = catalog.projects.find((p) => p.id === agent.projectId);
-  const snap = repoData(repos[agent.repository]);
-  const last = effectiveLastRun(agent, snap);
-  const run = observedRun(agent, snap);
-  const source = githubFileUrl(agent, snap?.defaultBranch);
-
-  return (
-    <>
-      <Head eyebrow={`${itemLabel} · ${project?.name ?? agent.projectId}`} title={agent.name} onClose={onClose}>
-        <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <StatusPill status={agent.status} />
-          <span className="chip">{agent.framework}</span>
-        </div>
-      </Head>
-      <div className="panel-tabs" role="tablist" aria-label={`${itemLabel} sections`}>
-        {tabs.map((name, i) => <button key={name} id={`agent-${id}-${name}-tab`} role="tab" aria-selected={tab === name} aria-controls={`agent-${id}-panel`} tabIndex={tab === name ? 0 : -1} className={tab === name ? "on" : ""} onClick={() => setTab(name)} onKeyDown={event => {
-          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-          event.preventDefault();
-          const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[tabs.length - 1] : tabs[(i + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
-          setTab(next);
-          document.getElementById(`agent-${id}-${next}-tab`)?.focus();
-        }}>{name === "overview" ? "Overview" : name === "output" ? "Output" : name === "workday" ? "Workday" : "Intelligence"}</button>)}
-      </div>
-      <div className="panel-body selectable" id={`agent-${id}-panel`} role="tabpanel" aria-labelledby={`agent-${id}-${tab}-tab`}>
-        {tab === "workday" ? <><RoutinePanel agentId={agent.id}/><AgentPresence agentId={agent.id}/></> : tab === "intelligence" ? <IntelligenceTab agentId={agent.id}/> : tab === "output" ? <AgentOutput agent={agent}/> : <>
-        <p style={{ margin: 0, fontSize: 14 }}>{agent.purpose}</p>
-        <ClaudeReviewHandoff agent={agent}/>
-        <BuildingTasks agentId={agent.id}/>
-        <dl className="kv">
-          <dt>Project</dt>
-          <dd>{project?.name}</dd>
-          <AgentOrganizationRows id={agent.id} />
-          <dt>Repository</dt>
-          <dd>
-            <button className="text-btn" style={{ padding: 0 }} onClick={() => select({ kind: "repo", id: agent.repository })}>
-              {agent.repository}
-            </button>
-          </dd>
-          {agent.model && (
-            <>
-              <dt>Model</dt>
-              <dd>{agent.model}</dd>
-            </>
-          )}
-          {agent.runtime && (
-            <>
-              <dt>Runtime</dt>
-              <dd>{agent.runtime}</dd>
-            </>
-          )}
-          {agent.trigger && (
-            <>
-              <dt>Trigger</dt>
-              <dd>{agent.trigger}</dd>
-            </>
-          )}
-          {agent.source && (
-            <>
-              <dt>Source</dt>
-              <dd className="mono">
-                <CopyValue value={agent.source} title="Copy source path" />
-              </dd>
-            </>
-          )}
-          <dt>Last run</dt>
-          <dd>
-            {last ? `${formatDate(last)} (${relative(last)})` : <span className="muted">Not recorded in the manifest</span>}
-            {run && <div className="muted small">From GitHub Actions: {run.conclusion ?? run.status}</div>}
-          </dd>
-        </dl>
-        <div>
-          <div className="section-title">Links</div>
-          <div className="links">
-            {source && (
-              <ExternalLink href={source}>
-                <Icon name="external" size={14} /> Source on GitHub
-              </ExternalLink>
-            )}
-            <ExternalLink href={`https://github.com/${agent.repository}`}>
-              <Icon name="external" size={14} /> Repository
-            </ExternalLink>
-            {agent.links.map((l) => (
-              <ExternalLink key={l.url} href={l.url}>
-                <Icon name="external" size={14} /> {l.label}
-              </ExternalLink>
-            ))}
-          </div>
-        </div>
-        <div>
-          <div className="section-title">Activity history</div>
-          {history.length === 0 ? (
-            <div className="muted small">No history recorded yet. Live run history arrives with the n8n and local adapters in the next phase.</div>
-          ) : (
-            <ul className="timeline">
-              {history.map((h) => (
-                <li key={h.id} className={`k-${h.kind}`}>
-                  <div className="small">{h.url ? <ExternalLink href={h.url}>{h.title}</ExternalLink> : h.title}</div>
-                  <div className="muted small">
-                    {formatDate(h.at)} · {h.subtitle}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <AgentMemoryPanel agentId={agent.id} />
-        </>}
-      </div>
-    </>
-  );
-}
-
-const CONCLUSION_HEALTH: Record<string, Health> = { success: "good", failure: "bad", timed_out: "bad", cancelled: "warn", action_required: "warn" };
-
-type RepoTab = "overview" | "pulls" | "agents" | "activity" | "insights";
-const REPO_TABS: { id: RepoTab; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "pulls", label: "PRs" },
-  { id: "agents", label: "Agents & automations" },
-  { id: "activity", label: "Activity" },
-  { id: "insights", label: "Insights" },
-];
-
-function RepoDetail({ name }: { name: string }) {
-  const { catalog, repos, refreshing, select, setView, setFilters, clearFilters } = useAtlas();
-  const [more, setMore] = useState(false);
-  const [tab, setTab] = useState<RepoTab>("overview");
-  const state = repos[name];
-  const snap = repoData(state);
-  const project = catalog.projects.find((p) => projectRepositories(p, catalog.agents).includes(name));
-  const agents = catalog.agents.filter((a) => a.repository === name);
-  const history = useMemo(() => activityFeed(catalog, repos, { repo: name }), [catalog, repos, name]);
-  const indicators = repoHealth(snap, agents.length);
-  const workflows = snap ? latestPerWorkflow(snap.runs) : [];
-  const languages = snap ? Object.entries(snap.languages).sort((a, b) => b[1] - a[1]) : [];
-  const total = languages.reduce((s, [, v]) => s + v, 0);
-  const frameworks = [...new Set(agents.map((a) => a.framework))];
-  const models = [...new Set(agents.flatMap((a) => (a.model ? [a.model] : [])))];
-
-  return (
-    <>
-      <Head eyebrow={project ? "Repository · Project resource" : "Repository · Not in the catalog yet"} title={name.split("/")[1]}>
-        <div className="mono muted" style={{ marginTop: 4 }}>
-          <CopyValue value={name} title="Copy repository name" />
-        </div>
-        <div className="chips" style={{ marginTop: 10 }}>
-          {project && <StatusPill status={project.status} />}
-          <HealthBadge health={snap ? overallHealth(indicators) : "unknown"} />
-          {snap && <span className="chip">{snap.visibility}</span>}
-          {snap?.archived && <span className="chip">Archived</span>}
-        </div>
-        {project && <button className="ghost-btn" style={{ marginTop: 12 }} onClick={() => select({ kind: "project", id: project.id })}><Icon name="map" size={15} /> Back to {project.name}</button>}
-      </Head>
-      <div className="panel-tabs" role="tablist" aria-label="Inspector sections">
-        {REPO_TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
-            {t.label}
-            {t.id === "agents" && agents.length > 0 && <span className="count">{agents.length}</span>}
-          </button>
-        ))}
-      </div>
-      <div className="panel-body selectable" role="tabpanel">
-        {tab === "overview" && (
-          <>
-          {state?.kind === "error" && (
-            <RepositoryNotice message={state.message}/>
-          )}
-          {!snap && state?.kind !== "error" && (refreshing ? <p className="muted small">Checking GitHub…</p> : <RepositoryNotice message="No repository snapshot"/>)}
-          {(snap?.description ?? project?.summary) && <p style={{ margin: 0, fontSize: 14 }}>{snap?.description ?? project?.summary}</p>}
-
-          {project && <ProjectOrganization project={project} agents={agents} latest={history[0]} />}
-
-          <section>
-            <div className="section-head">
-              <div className="section-title">Verified health</div>
-              <span className="source">{snap ? `GitHub · synced ${relative(snap.fetchedAt)}` : "Not synced yet"}</span>
-            </div>
-            <div className="health-grid">
-              {indicators.map((i) => (
-                <Indicator key={i.key} ind={i} />
-              ))}
-            </div>
-            {workflows.length > 0 && (
-              <ul className="runs">
-                {workflows.map((r) => (
-                  <li key={r.name}>
-                    <i className={`h-${r.status !== "completed" ? "unknown" : (CONCLUSION_HEALTH[r.conclusion ?? ""] ?? "unknown")}`} />
-                    <span className="grow">
-                      <ExternalLink href={r.url}>{r.name}</ExternalLink>
-                      <span className="muted"> · {r.status !== "completed" ? r.status.replace("_", " ") : r.conclusion}</span>
-                    </span>
-                    <span className="muted small" title={formatDateTime(r.createdAt)}>
-                      {relative(r.createdAt)}
-                    </span>
-                    <RerunButton repo={name} run={r} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section>
-            <div className="section-title">Tech stack</div>
-            {total > 0 ? (
-              <>
-                <div className="lang-bar" role="img" aria-label={languages.map(([l, v]) => `${l} ${Math.round((v / total) * 100)}%`).join(", ")}>
-                  {languages.map(([l, v]) => (
-                    <i key={l} style={{ flexGrow: v, background: LANG_COLORS[l] ?? "var(--sage-400)" }} />
-                  ))}
-                </div>
-                <div className="lang-legend">
-                  {languages.slice(0, 5).map(([l, v]) => (
-                    <span key={l} className="health">
-                      <i className="lang-dot" style={{ background: LANG_COLORS[l] ?? "var(--sage-400)" }} />
-                      {l} <span className="muted">{Math.round((v / total) * 100)}%</span>
-                    </span>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="muted small">{snap ? "GitHub reports no languages for this repository." : "Languages appear after the first sync."}</div>
-            )}
-            {(frameworks.length > 0 || models.length > 0 || (project?.tags.length ?? 0) > 0) && (
-              <div className="chips" style={{ marginTop: 10 }}>
-                {frameworks.map((f) => (
-                  <span key={f} className="chip">
-                    <i className="swatch" style={{ background: frameworkColor(f) }} />
-                    {f}
-                  </span>
-                ))}
-                {models.map((m) => (
-                  <span key={m} className="chip">
-                    {m}
-                  </span>
-                ))}
-                {project?.tags.map((t) => (
-                  <span key={t} className="chip muted-chip">
-                    #{t}
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <dl className="kv">
-            <dt>Default branch</dt>
-            <dd className="mono">{snap?.defaultBranch ?? "–"}</dd>
-            <dt>Last push</dt>
-            <dd>{snap?.pushedAt ? `${formatDate(snap.pushedAt)} (${relative(snap.pushedAt)})` : "–"}</dd>
-            <dt>Stars</dt>
-            <dd>{snap ? snap.stars : "–"}</dd>
-            <dt>License</dt>
-            <dd>{snap ? (snap.license ?? "None") : "–"}</dd>
-          </dl>
-          <div>
-            <div className="section-title">Links</div>
-            <div className="links">
-              <ExternalLink href={`https://github.com/${name}`}>
-                <Icon name="external" size={14} /> Open on GitHub
-              </ExternalLink>
-              {snap?.homepage && (
-                <ExternalLink href={snap.homepage}>
-                  <Icon name="external" size={14} /> {snap.homepage.replace(/^https?:\/\//, "")}
-                </ExternalLink>
-              )}
-              {project?.links.map((l) => (
-                <ExternalLink key={l.url} href={l.url}>
-                  <Icon name="external" size={14} /> {l.label}
-                </ExternalLink>
-              ))}
-              {project && agents.length > 0 && (
-                <button
-                  className="text-btn link-row"
-                  onClick={() => {
-                    clearFilters();
-                    setFilters({ project: project.id });
-                    setView("agents");
-                  }}
-                >
-                  <Icon name="agents" size={14} /> List these agents
-                </button>
-              )}
-              <button className="text-btn link-row" onClick={() => setView("repos")}>
-                <Icon name="repos" size={14} /> All repositories
-              </button>
-            </div>
-          </div>
-          </>
-        )}
-        {tab === "agents" && (
-          <>
-            {agents.length === 0 ? (
-              <section>
-                <div className="section-title">Agents (0)</div>
-                <div className="muted small">{project ? "No agents are registered for this project." : "Add a manifest in catalog/ to register this repository's agents."}</div>
-              </section>
-            ) : (
-              <GroupedAgents agents={agents} onPick={(id) => select({ kind: "agent", id })} />
-            )}
-          </>
-        )}
-        {tab === "activity" && (
-          <>
-          <div>
-            <div className="section-title">Recent activity</div>
-            {history.length === 0 ? (
-              <div className="muted small">{snap ? "No commits or workflow runs in the synced window." : "Activity appears after the first sync."}</div>
-            ) : (
-              <>
-                <ul className="timeline">
-                  {history.slice(0, more ? 20 : 6).map((h) => (
-                    <li key={h.id} className={`k-${h.kind}`}>
-                      <div className="small">{h.url ? <ExternalLink href={h.url}>{h.title}</ExternalLink> : h.title}</div>
-                      <div className="muted small" title={formatDateTime(h.at)}>
-                        {relative(h.at)} · {h.subtitle}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                {history.length > 6 && (
-                  <button className="text-btn small" onClick={() => setMore((m) => !m)}>
-                    {more ? "Show less" : `Show ${Math.min(20, history.length) - 6} more`}
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-          </>
-        )}
-        {tab === "pulls" && <PullRequests repo={name} />}
-        {tab === "insights" && <RepoInsights name={name} />}
-      </div>
-      <div className="panel-foot">
-        <ExternalLink href={`https://github.com/${name}`} className="btn primary">
-          <Icon name="external" size={14} /> Open repository
-        </ExternalLink>
-        {project && agents.length > 0 ? (
-          <button className="btn" onClick={() => {
-    if (!project) return;
-    clearFilters();
-    setFilters({ project: project.id });
-    setView("agents");
-  }}>
-            <Icon name="agents" size={14} /> View agents & automations
-          </button>
-        ) : (
-          <button className="btn" onClick={() => setView("repos")}>
-            <Icon name="repos" size={14} /> All repositories
-          </button>
-        )}
-      </div>
-    </>
-  );
-}
-
-/** Facts computed from what Atlas has synced for one repository; nothing here is estimated. */
-function RepoInsights({ name }: { name: string }) {
-  const { catalog, repos, uncataloged, select } = useAtlas();
-  const snap = repoData(repos[name]);
-  const agents = catalog.agents.filter((a) => a.repository === name);
-  const flags = useMemo(
-    () => attentionItems(catalog, repos, [], Date.now(), uncataloged).filter((i) => i.target && (i.target.id === name || agents.some((a) => a.id === i.target!.id))),
-    [catalog, repos, uncataloged, name, agents],
-  );
-  if (!snap)
-    return (
-      <>
-        <div className="muted small">Insights appear after the first sync with GitHub.</div>
-        <IntelPanel repo={name} />
-      </>
-    );
-  const ci = ciSuccess(snap.runs);
-  const branch = snap.defaultBranch ?? "the default branch";
-  const ciNote = ci.counted
-    ? `${ci.ok} of ${ci.counted} finished runs on ${branch}${ci.ignored ? ` · ${ci.ignored} skipped or cancelled, not counted` : ""}`
-    : ci.ignored
-      ? `Only skipped or cancelled runs on ${branch}`
-      : `No finished runs on ${branch} synced`;
-  const since = Date.now() - 14 * 86_400_000;
-  const recentCommits = snap.commits.filter((c) => Date.parse(c.date) >= since).length;
-  const authors = new Set(snap.commits.map((c) => c.author)).size;
-  const tiles = [
-    { label: "CI success", value: ci.counted ? `${Math.round((ci.ok / ci.counted) * 100)}%` : "Unknown", note: ciNote },
-    { label: "Commits, 14 days", value: snap.commits.length ? String(recentCommits) : "Unknown", note: snap.commits.length ? `of the latest ${snap.commits.length} synced` : "No commits synced" },
-    { label: "Last push", value: snap.pushedAt ? relative(snap.pushedAt) : "Unknown", note: snap.pushedAt ? formatDate(snap.pushedAt) : "GitHub didn't report it" },
-    { label: "Contributors", value: snap.commits.length ? String(authors) : "Unknown", note: snap.commits.length ? "in the synced commits" : "No commits synced" },
-    { label: "Open issues + PRs", value: String(snap.openIssues), note: "Reported by GitHub" },
-    { label: "Agents & automations", value: String(agents.length), note: residentsLabel(agents.filter(isAiAgent).length, agents.filter(a => !isAiAgent(a)).length) },
-  ];
-  return (
-    <>
-      <section>
-        <div className="section-head">
-          <div className="section-title">At a glance</div>
-          <span className="source">GitHub · synced {relative(snap.fetchedAt)}</span>
-        </div>
-        <div className="insight-grid">
-          {tiles.map((t) => (
-            <div key={t.label} className="insight">
-              <div className="label">{t.label}</div>
-              <div className="value">{t.value}</div>
-              <div className="note">{t.note}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section>
-        <div className="section-title">Worth a look</div>
-        {flags.length === 0 ? (
-          <div className="muted small">Nothing flagged for this repository or its agents.</div>
-        ) : (
-          <ul className="list" style={{ padding: 0 }}>
-            {flags.map((f) => (
-              <li key={f.id}>
-                <button className="list-row" onClick={() => f.target && select(f.target)}>
-                  <i className={`sev ${f.severity}`} />
-                  <span className="grow">
-                    <div className="title">{f.title}</div>
-                    <div className="meta">{f.detail}</div>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <IntelPanel repo={name} />
-    </>
-  );
 }
