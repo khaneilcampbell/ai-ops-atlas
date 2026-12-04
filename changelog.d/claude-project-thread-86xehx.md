@@ -1,1 +1,2 @@
 - 2026-12-04 · Agent work reports now show each agent's picture, team and place in the Atlas organization, a diagram of how its work flows, charts of its runs and sharper suggestions, and Atlas records can connect with their own key (#619)
+- 2026-12-04 · Each agent's daily work report now opens inside Atlas: a Work report tab in the agent's panel shows its runs, charts, team, how its work flows and suggestions, with buttons for the PDF and Excel files (#619)
