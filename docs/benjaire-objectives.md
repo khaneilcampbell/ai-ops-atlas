@@ -50,7 +50,7 @@ observations. Only Khaneil activates one.
 | BJR-003 | Consumer Product Discovery | Business Operations | 10 evidenced opportunities | No |
 | BJR-004 | Digital Product Expansion | Business Operations | 3 approved concepts | No |
 | BJR-005 | Supplier Qualification | Business Operations | 5 qualified suppliers | No |
-| BJR-006 | Financial Intelligence | Product & Growth (moves to Financial Intelligence once #613 merges) | 10 sourced finance measures | No |
+| BJR-006 | Financial Intelligence | Financial Intelligence | 10 sourced finance measures | No |
 | BJR-007 | Commerce Operations | Product & Growth | 10 verified lifecycle stages | No |
 | BJR-008 | Executive Business Intelligence | Agent Operations | 4 weekly reviews | No |
 
@@ -75,8 +75,14 @@ the name; it is the kit running for Benjaire, not a second product (recommended 
 
 1. **Phase 1, this PR**: objective list, relationships, measurement rules, tests. No dispatch, no
    migration, nothing on screen.
-2. **Phase 1b**: activate an objective as an `atlas.goals` row through the existing data API
-   (person only), keeping the BJR id; read it back.
+2. **Phase 1b** (stacked on Phase 2): Activate in the objective's detail panel. Khaneil sets a target
+   date and an approved budget (up to $10,000) on the signed-in web page; `POST
+   /api/data/objectives/<code>/activate` (owner only, `server/data/objectives.ts`) stores it as an
+   active, owner-confirmed `atlas.goals` row with code `BJR-00x`, level `annual`, domain `business`,
+   under `LSD-002` once that row exists, with dependencies in `atlas.goal_dependencies`. The target,
+   unit and owner come from the definition, not the request. The Business tab reads the rows back
+   (`GET objectives` on the web, the Task Center overview on the Mac) and revenue counts verified
+   sales from the activation day. Activating dispatches no agent and starts no workflow.
 3. **Phase 2**: Strategic Objectives view in the Business tab (overview, portfolio, detail), unknowns
    shown as unknown; Mac, web and iPhone widths.
 4. **Phase 3**: natural-language objective requests through #613's planner and the missions engine,

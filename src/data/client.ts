@@ -34,7 +34,7 @@ export async function fetchOverview(fetcher: typeof fetch = fetch, ask: (command
   return { state: "ready", value: body as unknown as DataOverview };
 }
 
-async function invokeCommand(command: string): Promise<unknown> {
+export async function invokeCommand(command: string): Promise<unknown> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke(command);
 }

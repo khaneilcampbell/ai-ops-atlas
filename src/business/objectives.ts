@@ -116,6 +116,8 @@ export interface StrategicObjective {
   evidence: EvidenceRef[];
   risks: string[];
   lastVerifiedAt: string | null;
+  /** YYYY-MM-DD Khaneil activated it (atlas.goals owner_confirmed_at); measurement counts from here. */
+  activatedOn?: string | null;
 }
 
 const unknown = (reason: string): Observation => ({ kind: "unknown", reason });
@@ -286,7 +288,7 @@ export const BENJAIRE_OBJECTIVES: readonly StrategicObjective[] = [
     division: "finance",
     title: "Financial Intelligence",
     purpose: "Establish reliable commercial performance measurement.",
-    department: "product_growth",
+    department: "financial_intelligence",
     supportingAgentIds: ["commerce-operations-manager", "benjaire-ops-monitor"],
     automationIds: ["sales-sync", "atlas-sales-feed"],
     homeModules: ["finance-analytics-tower", "business-operations-hq"],

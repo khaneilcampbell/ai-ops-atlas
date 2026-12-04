@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { objectiveCard, objectivesOverview, PRIORITY_LABEL, STATUS_LABEL, type Figure, type ObjectiveCard } from "../../business/objectivePortfolio";
+import { MAX_ACTIVATION_BUDGET_USD, parseActivation, withGoalRows } from "../../business/objectiveActivation";
+import { activate, canActivate, useObjectiveGoals, type ObjectiveGoalsState } from "../../business/objectiveClient";
 import { approvalCategories, BENJAIRE_OBJECTIVES } from "../../business/objectives";
 import { AUTONOMY_INFO } from "../../executive/types";
 import type { BusinessData } from "../../business/types";
+import { dayKey } from "../../lib/timezone";
 import { CATEGORY_LABEL } from "../../tasks/types";
-import { nowIso, pct, Panel, Tile } from "./parts";
+import { ErrorLine, Field, nowIso, pct, Panel, Tile } from "./parts";
 
 // Strategic Objectives: Benjaire's eight business objectives, what each is measured by, who works on
 // it and what Khaneil decides next. Proposals stay proposals until Khaneil activates them; the screen
@@ -17,16 +20,19 @@ function Fig({ f }: { f: Figure }) {
 
 export function ObjectivesTab({ data, agentName }: { data: BusinessData; agentName: (id: string) => string }) {
   const [open, setOpen] = useState<string | null>(null);
+  const { goals, refresh } = useObjectiveGoals();
   const at = nowIso();
-  const cards = useMemo(() => BENJAIRE_OBJECTIVES.map((o) => objectiveCard(o, data, agentName, at)), [data, agentName, at]);
-  const ov = useMemo(() => objectivesOverview(BENJAIRE_OBJECTIVES, data), [data]);
+  const objectives = useMemo(() => (goals.state === "ready" ? withGoalRows(goals.rows) : BENJAIRE_OBJECTIVES), [goals]);
+  const cards = useMemo(() => objectives.map((o) => objectiveCard(o, data, agentName, at, objectives)), [objectives, data, agentName, at]);
+  const ov = useMemo(() => objectivesOverview(objectives, data), [objectives, data]);
   const selected = cards.find((c) => c.objective.id === open);
 
   return (
     <>
       <div className="task-callout biz-obj-note" role="note">
-        <b>All eight objectives are proposals.</b>
-        <span>Nothing runs until you activate one, set its target date and approve its budget. Agents recommend; you decide. Figures come from verified records only, and anything not measured yet says Unknown.</span>
+        <b>{ov.active === 0 ? "All eight objectives are proposals." : `${ov.active} active · ${ov.proposed} proposed.`}</b>
+        <span>Nothing runs until you activate an objective with a target date and an approved budget. Agents recommend; you decide. Figures come from verified records only, and anything not measured yet says Unknown.</span>
+        <StatusSource goals={goals} />
       </div>
 
       <div className="tiles biz-kpis">
@@ -44,9 +50,15 @@ export function ObjectivesTab({ data, agentName }: { data: BusinessData; agentNa
         {cards.map((c) => <ObjectiveTile key={c.objective.id} c={c} onOpen={() => setOpen(c.objective.id)} />)}
       </div>
 
-      {selected && <ObjectiveDetail c={selected} onClose={() => setOpen(null)} />}
+      {selected && <ObjectiveDetail c={selected} goals={goals} onActivated={refresh} onClose={() => setOpen(null)} />}
     </>
   );
+}
+
+/** Where the active / proposed status comes from, when it isn't the database. */
+function StatusSource({ goals }: { goals: ObjectiveGoalsState }) {
+  if (goals.state === "ready" || goals.state === "loading") return null;
+  return <span className="muted small">Status not read from the database: {goals.message}</span>;
 }
 
 function Measure({ c }: { c: ObjectiveCard }) {
@@ -88,7 +100,7 @@ function ObjectiveTile({ c, onOpen }: { c: ObjectiveCard; onOpen: () => void }) 
   );
 }
 
-function ObjectiveDetail({ c, onClose }: { c: ObjectiveCard; onClose: () => void }) {
+function ObjectiveDetail({ c, goals, onActivated, onClose }: { c: ObjectiveCard; goals: ObjectiveGoalsState; onActivated: () => void; onClose: () => void }) {
   const o = c.objective;
   return (
     <Panel title={o.title} eyebrow={`Strategic objective · ${o.id}`} onClose={onClose}>
@@ -144,10 +156,60 @@ function ObjectiveDetail({ c, onClose }: { c: ObjectiveCard; onClose: () => void
         <p className="muted small">None yet. Missions, runs, reports and metric history appear here once the objective is active and work has started.</p>
       </section>
 
-      <div className="task-actions">
-        <button className="btn primary" disabled title="Activation comes in the next step">Activate</button>
-        <span className="muted small">Activating with a target date and budget comes in the next step.</span>
-      </div>
+      <ActivateForm c={c} goals={goals} onActivated={onActivated} />
     </Panel>
+  );
+}
+
+/**
+ * Khaneil's go-ahead: a target date and an approved budget, stored as an atlas.goals row. Only
+ * proposed or paused objectives can be activated, only on the signed-in web page, and only once
+ * their status has been read from the database, so an active objective can't be activated twice.
+ */
+function ActivateForm({ c, goals, onActivated }: { c: ObjectiveCard; goals: ObjectiveGoalsState; onActivated: () => void }) {
+  const o = c.objective;
+  const [targetDate, setTargetDate] = useState("");
+  const [budget, setBudget] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  if (done) return <p className="small biz-obj-activate"><Icon name="check" size={12} /> {done}</p>;
+  if (o.status !== "proposed" && o.status !== "paused") return null;
+  if (!canActivate()) return <p className="muted small biz-obj-activate">Activate objectives on the hosted Atlas page, where you're signed in. The Mac app shows their status read-only.</p>;
+  if (goals.state !== "ready") return <p className="muted small biz-obj-activate">{goals.state === "loading" ? "Reading objective status…" : `Activation is off: ${goals.message}`}</p>;
+
+  const today = dayKey(Date.now());
+  const resume = o.status === "paused";
+  const submit = async () => {
+    const input = parseActivation({ targetDate, budgetUsd: budget.trim() === "" ? NaN : Number(budget) }, today);
+    if (!input.ok) return setError(input.error);
+    setBusy(true);
+    setError(null);
+    const r = await activate(o.id, input.value);
+    setBusy(false);
+    if (!r.ok) return setError(r.message);
+    setDone(r.message);
+    onActivated();
+  };
+
+  return (
+    <section className="biz-obj-activate">
+      <div className="section-title">{resume ? "Resume" : "Activate"}</div>
+      <p className="muted small">
+        Activating stores {o.id} as an active Business goal at {AUTONOMY_INFO[1].name}: agents prepare and recommend, and every checkpoint above still waits for you.
+        {c.waitingOn.length > 0 && ` It's best started after ${c.waitingOn.join(", ")}.`}
+      </p>
+      <div className="biz-obj-activate-fields">
+        <Field label="Target date"><input type="date" value={targetDate} min={today} onChange={(e) => setTargetDate(e.target.value)} aria-label="Target date" /></Field>
+        <Field label="Approved budget (USD)" hint={`$0 means no spending. Up to $${MAX_ACTIVATION_BUDGET_USD.toLocaleString("en-US")}.`}>
+          <input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="0" aria-label="Approved budget in US dollars" />
+        </Field>
+      </div>
+      <ErrorLine error={error} />
+      <div className="task-actions">
+        <button className="btn primary" disabled={busy} onClick={() => void submit()}>{busy ? "Saving…" : resume ? "Resume" : "Activate"}</button>
+      </div>
+    </section>
   );
 }

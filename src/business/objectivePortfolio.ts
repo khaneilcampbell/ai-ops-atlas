@@ -4,7 +4,6 @@ import {
   BENJAIRE_OBJECTIVES,
   FOUNDER_ACTIONS,
   kpiProgress,
-  objectiveById,
   observeKpi,
   type Observation,
   type StrategicObjective,
@@ -30,6 +29,9 @@ export type Figure = { kind: "known"; text: string; source: string } | { kind: "
 
 /** Whole dollars without cents ($1,000), otherwise two decimals ($12.50). */
 const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", cents % 100 === 0 ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** A calendar date as "Mar 31, 2027". A date has no time of day, so no time zone applies. */
+const calendarDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
 
 export function formatKpiValue(o: Pick<StrategicObjective, "kpi">, value: number): string {
   return o.kpi.unit === "usd_cents" ? usd(value) : `${value}`;
@@ -75,7 +77,8 @@ export function nextAction(o: StrategicObjective, all: readonly StrategicObjecti
 }
 
 export function objectiveCard(o: StrategicObjective, data: Pick<BusinessData, "sales">, agentName: (id: string) => string, at: string, all: readonly StrategicObjective[] = BENJAIRE_OBJECTIVES): ObjectiveCard {
-  const observed = o.status === "active" ? observeKpi(o, data, o.kpi.baseline.kind === "observed" ? o.kpi.baseline.at.slice(0, 10) : null, at) : o.kpi.observed;
+  const since = o.activatedOn ?? (o.kpi.baseline.kind === "observed" ? o.kpi.baseline.at.slice(0, 10) : null);
+  const observed = o.status === "active" ? observeKpi(o, data, since, at) : o.kpi.observed;
   const kpi = { ...o.kpi, observed };
   return {
     objective: o,
@@ -88,12 +91,12 @@ export function objectiveCard(o: StrategicObjective, data: Pick<BusinessData, "s
     observed,
     observedText: observed.kind === "observed" ? formatKpiValue(o, observed.value) : null,
     progress: kpiProgress(kpi),
-    deadline: o.targetDate ?? "Set when activated",
-    budget: o.approvedBudgetUsd === null ? "Not approved" : `$${o.approvedBudgetUsd.toFixed(2)}`,
-    cost: o.actualCostUsd === null ? "Not recorded" : `$${o.actualCostUsd.toFixed(2)}`,
+    deadline: o.targetDate ? calendarDate(o.targetDate) : "Set when activated",
+    budget: o.approvedBudgetUsd === null ? "Not approved" : usd(Math.round(o.approvedBudgetUsd * 100)),
+    cost: o.actualCostUsd === null ? "Not recorded" : usd(Math.round(o.actualCostUsd * 100)),
     approvals: o.approvalsRequired.map((a) => FOUNDER_ACTIONS[a].label),
     waitingOn: o.dependsOn.filter((id) => {
-      const d = objectiveById(id);
+      const d = all.find((x) => x.id === id);
       return !d || (d.status !== "active" && d.status !== "achieved");
     }),
     nextAction: nextAction(o, all),
