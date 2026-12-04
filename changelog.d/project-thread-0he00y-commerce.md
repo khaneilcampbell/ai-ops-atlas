@@ -1,0 +1,1 @@
+- 2026-12-04 · Products: a product approved for development now shows commerce readiness: its own launch checks, plus whether each commerce workflow it relies on (publishing, checkout, payment, delivery, support, refunds, reporting, failure alerts, escalation) was last seen healthy. Atlas still publishes nothing; launching is your approval (#PR)
