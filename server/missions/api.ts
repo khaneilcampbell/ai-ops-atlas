@@ -41,12 +41,16 @@ import {
   startMission,
   tickAll,
   receiveMessage,
+  recordMissionEvent,
   type Deps,
   type MissionAdapter,
 } from "./engine";
 import { missionAdapter, missionsLive, type MissionN8nEnv } from "./n8nAdapter";
+import { suggestPlan, suggestionEvent, type DirectorPlanEnv, type SuggestionResult } from "./directorPlanner";
+import { withSuggestion } from "../../src/missions/modelPlan";
+import type { MissionRequest } from "../../src/missions/types";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv {
   LIVE?: D1;
 }
 
@@ -57,6 +61,8 @@ export interface Seams {
   now?: () => number;
   adapter?: MissionAdapter;
   live?: boolean;
+  /** The Director's planning call (directorPlanner.ts); tests replace it. */
+  suggest?: (objective: string) => Promise<SuggestionResult>;
 }
 
 const MAX_BODY = 8_000;
@@ -186,12 +192,23 @@ export async function forOwner(
       return reply(405, { message: "Use GET or POST." });
     const body = await readJson(req);
     if (!body.ok) return body.res;
-    if (path === "missions")
+    if (path === "missions") {
+      // Only the server's own planning call may add suggested work; a client-sent list is dropped.
+      const { suggestedWork: _ignored, ...input } = body.value as MissionRequest & Record<string, unknown>;
+      void _ignored;
+      let suggestion: SuggestionResult = { state: "off" };
+      if (!input.template && typeof input.objective === "string" && input.objective.trim())
+        suggestion = await (seams.suggest ?? ((o: string) => suggestPlan(env, o, `plan-${crypto.randomUUID()}`)))(input.objective);
+      const request = suggestion.state === "used" ? withSuggestion(input, suggestion.suggestion) : input;
       return reply(201, {
-        mission: await withDeps(env, seams, (d) =>
-          createMission(d, body.value, owner),
-        ),
+        mission: await withDeps(env, seams, async (d) => {
+          const m = await createMission(d, request, owner);
+          if (suggestion.state !== "off")
+            await recordMissionEvent(d.db, m.id, suggestion.state === "used" ? "plan.suggested" : "plan.suggestion_skipped", "atlas-executive", suggestionEvent(suggestion));
+          return m;
+        }),
       });
+    }
     if (path === "tick")
       return reply(200, await withDeps(env, seams, (d) => tickAll(d, owner)));
     if (parts.length >= 2 && isUuid(parts[0])) {

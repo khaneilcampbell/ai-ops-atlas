@@ -325,6 +325,11 @@ async function logEvent(
   return r.length > 0;
 }
 
+/** Adds one line to a mission's event log from outside the engine (the Director's plan suggestion). */
+export async function recordMissionEvent(db: Db, missionId: string, kind: string, actor: string, detail: string): Promise<void> {
+  await logEvent(db, { missionId, kind, actor, detail });
+}
+
 async function moveMission(
   db: Db,
   m: MissionRow,

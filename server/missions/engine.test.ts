@@ -521,6 +521,27 @@ describe("owner routes", () => {
       body: JSON.stringify(body),
       headers: { "cf-access-authenticated-user-email": OWNER },
     });
+  it("adds the Director's suggested work, records it, and ignores work a client sends", async () => {
+    const objective = "Write the customer requirements for a scheduling tool for small clinics.";
+    // Without a suggestion, a client-sent list must not add engineering work.
+    const plain = await forOwner(post({ objective, suggestedWork: ["engineering.prototype"] }), {}, "missions", seams());
+    const p = (await plain.json()) as { mission: { id: string } };
+    expect((await view(p.mission.id)).tasks.map((t) => t.work)).not.toContain("engineering.prototype");
+    const suggest = async () => ({
+      state: "used" as const,
+      suggestion: { schema: "atlas-plan-suggestion/1" as const, classification: "business" as const, work: ["research.competitors"], successCriteria: [], deliverables: [], rationale: "" },
+      dropped: [],
+      usage: { model: "claude-haiku-5-5", modelCalls: 1, inputTokens: 900, outputTokens: 100, costUsd: 0.0001 },
+      executionId: "1500",
+    });
+    const created = await forOwner(post({ objective }), {}, "missions", { ...seams(), suggest });
+    const { mission } = (await created.json()) as { mission: { id: string } };
+    expect((await view(mission.id)).tasks.map((t) => t.work)).toContain("research.competitors");
+    const events = await db.query<{ kind: string; detail: string }>("SELECT kind, detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'plan.suggested'", [mission.id]);
+    expect(events).toHaveLength(1);
+    expect(JSON.parse(events[0].detail)).toMatchObject({ state: "used", execution_id: "1500" });
+  });
+
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {
     const created = await forOwner(post(ATLAS001), {}, "missions", seams());
     expect(created.status).toBe(201);
