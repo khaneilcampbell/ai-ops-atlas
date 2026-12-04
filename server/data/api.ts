@@ -56,6 +56,7 @@ import { connectionStringOf, DbUnavailable, withDb, withRetry, type Db, type DbE
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports } from "./agentReports";
 import { dataHealth, windowHoursOf } from "./health";
+import { agentMetrics, windowDaysOf } from "./metrics";
 import { MAX_RUNS_PER_CALL, provenanceReady, recordAgentRuns } from "./runRecorder";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 
@@ -286,6 +287,7 @@ function routeOf(method: string, p: string[]): Route | null {
   }
   if (method === "POST" && a === "runs" && !b) return { name: "run.write", run: writeRun };
   if (method === "POST" && a === "runs" && b === "mirror" && !c) return { name: "run.mirror", run: mirrorRuns };
+  if (method === "GET" && a === "metrics" && b === "agents" && !c) return { name: "metrics.agents", ownerOnly: true, run: async ({ db, url }) => ok(await agentMetrics(db, { windowDays: windowDaysOf(url.searchParams.get("days")) })) };
   if (method === "GET" && a === "reports" && b === "agents" && !c)
     return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db))) : no(403, "This key can't read agent reports.")) };
   if (method === "POST" && a === "notes" && !b) return { name: "note.write", idempotent: true, run: writeNote };
