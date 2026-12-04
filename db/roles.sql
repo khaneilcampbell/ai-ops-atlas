@@ -39,3 +39,6 @@ GRANT SELECT, INSERT, UPDATE ON atlas.goal_measurements TO atlas_app;
 
 -- After migration 0008 (run provenance; also granted by that migration when the role exists).
 GRANT SELECT, INSERT, UPDATE ON atlas.run_source_coverage TO atlas_app;
+
+-- After migration 0009 (knowledge sharing; also granted by that migration when the role exists).
+GRANT SELECT, INSERT, DELETE ON atlas.knowledge_shares TO atlas_app;

@@ -21,6 +21,8 @@
 //   GET  memory/search?taskKey=&workflow=&project=&agent=&q=   prior runs and memory
 //   POST memory                       working or operational memory (Idempotency-Key header)
 //   POST memory/<id>/review           verify, dispute, revise or retire (Khaneil only)
+//   POST memory/<id>/share|unshare    share verified memory with a department (Khaneil only; 0009)
+//   GET  knowledge/departments        shared knowledge per department (Khaneil only; 0009)
 //   GET  memory/agents/<agentId>      one agent's memory, runs and performance
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST maintenance/sweep            mark stale runs timed out, expire working memory (Khaneil only)
@@ -53,6 +55,7 @@ import { reply } from "../http";
 import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, withRetry, type Db, type DbEnv } from "./db";
+import { departmentKnowledge, shareMemory } from "../memory/knowledge";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports } from "./agentReports";
 import { dataHealth, windowHoursOf } from "./health";
@@ -298,7 +301,9 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
     if (method === "POST" && b && c === "review" && !d) return mem("memory.review", reviewMemory, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b && (c === "share" || c === "unshare") && !d) return mem(`memory.${c}`, (ctx) => shareMemory(ctx, c === "share"), { ownerOnly: true, idempotent: true });
   }
+  if (method === "GET" && a === "knowledge" && b === "departments" && !c) return mem("knowledge.departments", departmentKnowledge, { ownerOnly: true });
   if (method === "POST" && a === "feedback" && !b) return mem("feedback.write", writeFeedback, { idempotent: true });
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
   if (a === "approvals") {

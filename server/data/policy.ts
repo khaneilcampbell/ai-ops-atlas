@@ -23,6 +23,8 @@ export interface AgentPolicy {
    * for no memory access. Only Khaneil verifies, revises or retires memory.
    */
   memory?: "read" | "write";
+  /** Mission department (src/missions/types.ts DEPARTMENT_IDS) this key works for: it also sees verified knowledge Khaneil shared with that department (migration 0009). */
+  department?: string;
   /** The catalog agent (catalog/*.yaml id) this key runs for, so its agent page shows the key's runs and memory. */
   catalogId?: string;
   /**

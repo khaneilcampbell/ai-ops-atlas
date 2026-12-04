@@ -13,7 +13,7 @@ import type { Db } from "./db";
 import { AGENT_POLICIES } from "./policy";
 
 /** Highest migration in db/migrations/. health.test.ts fails when a new migration doesn't bump it. */
-export const EXPECTED_SCHEMA_VERSION = 8;
+export const EXPECTED_SCHEMA_VERSION = 9;
 
 /** Default and longest run window, in hours. */
 export const HEALTH_WINDOW_HOURS = 24 * 7;
@@ -29,6 +29,7 @@ export const HEALTH_TABLES: readonly (readonly [table: string, column: string])[
   ["run_feedback", "created_at"],
   ["memory_items", "updated_at"],
   ["memory_events", "at"],
+  ["knowledge_shares", "created_at"],
   ["tasks", "updated_at"],
   ["goals", "updated_at"],
   ["goal_measurements", "created_at"],

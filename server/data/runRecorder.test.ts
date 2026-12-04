@@ -145,7 +145,7 @@ describe("run provenance (migration 0008)", () => {
   const migrate = async (upTo = all.length, from = 0) => {
     for (const f of all.slice(from, upTo)) await pg.exec(readFileSync(new URL(`${f}.sql`, MIGRATIONS), "utf8"));
   };
-  const prov = (extra: Record<string, unknown> = {}) => n8n("701", "failed", { finishedAt: ago(29), triggerType: "schedule", workflowVersion: "v-3f2a", departmentId: "product", correlationId: "op-42", outputRef: "library:reports/42", errorClass: "rate-limit", costUsd: 0.12, costBasis: "measured", ...extra });
+  const prov = (extra: Record<string, unknown> = {}) => n8n("701", "failed", { finishedAt: ago(29), triggerType: "schedule", workflowVersion: "v-3f2a", departmentId: "product_growth", correlationId: "op-42", outputRef: "library:reports/42", errorClass: "rate-limit", costUsd: 0.12, costBasis: "measured", ...extra });
   const one = async (key: string) => (await db.query<Record<string, unknown>>("SELECT source, trigger_type, workflow_version, department_id, parent_run_id::text AS parent, correlation_id, mission_id::text AS mission, output_ref, error_class, cost_basis FROM atlas.agent_runs WHERE external_run_id = $1", [key]))[0];
 
   it("checks provenance fields and refuses bad ones", () => {
@@ -167,7 +167,7 @@ describe("run provenance (migration 0008)", () => {
     const parent = await recordAgentRun(db, { catalogId: "benjaire-product-lab", source: "on-demand", externalId: "run-1", status: "succeeded", startedAt: ago(40), finishedAt: ago(39) }, { memoryReady: true, provenanceReady: true });
     const r = await recordAgentRuns(db, [prov({ parentRunId: parent.runId })], { memoryReady: true, provenanceReady: true });
     expect(r).toMatchObject({ recorded: 1, provenanceDropped: 0 });
-    expect(await one("701")).toEqual({ source: "n8n", trigger_type: "schedule", workflow_version: "v-3f2a", department_id: "product", parent: parent.runId, correlation_id: "op-42", mission: null, output_ref: "library:reports/42", error_class: "rate-limit", cost_basis: "measured" });
+    expect(await one("701")).toEqual({ source: "n8n", trigger_type: "schedule", workflow_version: "v-3f2a", department_id: "product_growth", parent: parent.runId, correlation_id: "op-42", mission: null, output_ref: "library:reports/42", error_class: "rate-limit", cost_basis: "measured" });
     // Sent again without provenance: nothing changes and nothing is wiped.
     const again = await recordAgentRuns(db, [n8n("701", "failed", { finishedAt: ago(29) })], { memoryReady: true, provenanceReady: true });
     expect(again).toMatchObject({ unchanged: 1, updated: 0 });

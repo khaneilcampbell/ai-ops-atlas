@@ -108,7 +108,7 @@ const WORKFLOW_ID = /^[A-Za-z0-9._:/-]{1,120}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DEPARTMENT_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+const DEPARTMENT_ID = /^[a-z0-9][a-z0-9_-]{0,59}$/;
 const ERROR_CLASS = /^[a-z][a-z0-9-]{0,39}$/;
 const VERSION = /^[A-Za-z0-9._:/-]{1,80}$/;
 const KEYS = ["catalogId", "source", "externalId", "status", "startedAt", "finishedAt", "workflowId", "model", "inputTokens", "outputTokens", "costUsd", "resultSummary", "error", ...PROVENANCE_KEYS] as string[];
@@ -179,7 +179,7 @@ function provenanceOf(v: Record<string, unknown>, out: AgentRunRecord): Checked<
     if (trigger) out.triggerType = trigger as TriggerType;
     const version = pick("workflowVersion", (x) => VERSION.test(x), "workflowVersion must be 1–80 letters, digits or . _ : / -");
     if (version) out.workflowVersion = version;
-    const dept = pick("departmentId", (x) => DEPARTMENT_ID.test(x), "departmentId must be a department id (lower-case letters, digits and dashes).");
+    const dept = pick("departmentId", (x) => DEPARTMENT_ID.test(x), "departmentId must be a department id such as product_growth.");
     if (dept) out.departmentId = dept;
     const parent = pick("parentRunId", (x) => UUID.test(x), "parentRunId must be an Atlas run id (uuid).");
     if (parent) out.parentRunId = parent.toLowerCase();

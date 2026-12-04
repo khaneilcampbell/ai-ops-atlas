@@ -17,7 +17,7 @@ ALTER TABLE atlas.agent_runs
   -- n8n workflow version id or git commit the run used, when the source reports one.
   ADD COLUMN workflow_version text CHECK (char_length(workflow_version) <= 80),
   -- Department (src/catalog department id) the agent worked for on this run.
-  ADD COLUMN department_id text CHECK (department_id ~ '^[a-z0-9][a-z0-9-]{0,59}$'),
+  ADD COLUMN department_id text CHECK (department_id ~ '^[a-z0-9][a-z0-9_-]{0,59}$'),
   -- A multi-agent operation: the run that started this one, and one id shared by every run in it.
   ADD COLUMN parent_run_id uuid REFERENCES atlas.agent_runs (id) ON DELETE SET NULL,
   ADD COLUMN correlation_id text CHECK (correlation_id ~ '^[A-Za-z0-9._:-]{1,120}$'),
