@@ -55,6 +55,7 @@ import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports } from "./agentReports";
+import { dataHealth, windowHoursOf } from "./health";
 import { agentFor, areasOf, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 
 export interface DataEnv extends DbEnv {
@@ -265,6 +266,7 @@ function routeOf(method: string, p: string[]): Route | null {
   const [a, b, c, d] = p;
   if (method === "GET" && a === "status" && !b) return { name: "status", run: async ({ db, env }) => ok(await statusOf(env, db)) };
   if (method === "GET" && a === "overview" && !b) return { name: "overview", ownerOnly: true, run: overview };
+  if (method === "GET" && a === "health" && !b) return { name: "health", ownerOnly: true, run: async ({ db, url }) => ok(await dataHealth(db, { windowHours: windowHoursOf(url.searchParams.get("hours")) })) };
   if (method === "GET" && a === "context" && !b) return { name: "context", run: context };
   if (a === "records" && b && isFactTable(b)) {
     if (method === "GET" && c && !d) return { name: "record.read", table: () => b, run: readRecord };

@@ -168,3 +168,62 @@ for (const width of [1512, 390]) {
     await card.screenshot({ path: join(OUT, `mac-sync-off-${width}.png`) });
   });
 }
+
+// Data health (Data Operations) inside the card: closed by default, opened it reads /api/data/health.
+// Synthetic answer shaped like the live baseline of 4 Dec 2026 (one agent with runs, no cost reported).
+const health = () => ({
+  checkedAt: new Date(NOW).toISOString(),
+  latencyMs: 11.4,
+  postgresVersion: "17.12",
+  schema: { applied: [1, 2, 3, 4, 5, 6, 7], expected: 7, missing: [], ahead: [] },
+  tables: [
+    { table: "agent_runs", present: true, rows: 5, lastWriteAt: ago(90) },
+    { table: "run_feedback", present: true, rows: 0, lastWriteAt: null },
+    { table: "memory_items", present: true, rows: 9, lastWriteAt: ago(240) },
+    { table: "memory_events", present: true, rows: 31, lastWriteAt: ago(60) },
+    { table: "tasks", present: true, rows: 6, lastWriteAt: ago(5000) },
+    { table: "goals", present: true, rows: 1, lastWriteAt: ago(900) },
+    { table: "approvals", present: true, rows: 1, lastWriteAt: ago(7000) },
+    { table: "missions", present: true, rows: 1, lastWriteAt: ago(1200) },
+  ],
+  runs: {
+    windowHours: 168,
+    total: 3,
+    succeeded: 2,
+    failed: 1,
+    live: 0,
+    timedOut: 0,
+    agents: [{ catalogId: "atlas-task-writer", runs: 3, succeeded: 2, failed: 1, live: 0, timedOut: 0, firstRunAt: ago(5000), lastRunAt: ago(90), costReportedRuns: 0, costUsd: null, tokensReportedRuns: 0, externalIdRuns: 3 }],
+    firstEverAt: "2026-11-20T13:34:36.000Z",
+    lastEverAt: ago(90),
+  },
+  memory: { pendingReview: 9, held: 0, verified: 0, disputed: 0, superseded: 0, archived: 0, trustedProcedures: 0, lessons: 4 },
+  vector: { available: "0.8.2", installed: null },
+});
+
+for (const width of [1512, 390]) {
+  test(`data health ${width}`, async ({ page }) => {
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height: 900 });
+    let asked = 0;
+    const card = await open(page, (u) => {
+      if (u.pathname === "/api/data/health") {
+        asked++;
+        return { status: 200, json: health() };
+      }
+      return { status: 200, json: overview(false) };
+    });
+    const section = card.locator(".db-health");
+    await expect(section).toContainText("Data health");
+    expect(asked).toBe(0);
+    await section.locator("summary").click();
+    await expect(section).toContainText("agents with runs (7 days)");
+    await expect(section).toContainText("0 of 3 runs reported a cost; the rest are unknown, not free.");
+    await expect(section).toContainText("Available (0.8.2), not installed");
+    expect(asked).toBe(1);
+    await section.scrollIntoViewIfNeeded();
+    await settle(page, 1);
+    await section.screenshot({ path: join(OUT, `data-health-${width}.png`) });
+    expect(await noHorizontalScroll(page)).toBe(true);
+  });
+}
