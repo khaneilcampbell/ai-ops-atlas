@@ -25,11 +25,12 @@
     "atlas-system-health-check",
     "trade-desk",
     "market-research",
+    "tech-accessories-price-watch",
     "atlas-release-manager",
     "atlas-health-monitor"
    ],
    "ai_agents": 8,
-   "automations": 7
+   "automations": 8
   },
   {
    "id": "project:commerce-pipeline",
@@ -799,7 +800,7 @@
    "owned_by": "atlas-release-manager",
    "project": "ai-ops-atlas",
    "runtime": "GitHub Actions (.github/workflows/atlas-engineer.yml), started by n8n for Atlas",
-   "trigger": "CI failure on main picked up by Atlas, once switched on; Atlas · Engineering Dispatch is a draft, ATLAS_ENGINEERING_ENABLED is off and migration 0004 is not applied",
+   "trigger": "CI failure on main picked up by Atlas, once switched on; switched off on the site (ATLAS_ENGINEERING_ENABLED is off, migration 0004 is not applied). Its two n8n workflows are published but get no tasks while it is off",
    "source": "server/engineering/handlers.ts"
   },
   {
@@ -996,6 +997,20 @@
    "project": "ai-ops-atlas",
    "runtime": "Not built",
    "trigger": "Planned: on-demand research, not built yet; owns Opportunity Scout",
+   "source": ""
+  },
+  {
+   "id": "tech-accessories-price-watch",
+   "name": "Market & Growth · Tech Accessories Price Watch",
+   "kind": "Automation",
+   "status": "paused",
+   "building_id": "project:ai-ops-atlas",
+   "building_name": "Atlas Command Center",
+   "placement": "Runs from its project building",
+   "owned_by": "market-research",
+   "project": "ai-ops-atlas",
+   "runtime": "n8n Cloud",
+   "trigger": "Mondays 8am New York (n8n draft, not published yet)",
    "source": ""
   },
   {
@@ -1394,14 +1409,14 @@
    "id": "career-opportunity-studio",
    "name": "Career Opportunity Researcher",
    "kind": "Automation",
-   "status": "paused",
+   "status": "active",
    "building_id": "project:portfolio-site",
    "building_name": "Projects & Portfolio Studio",
    "placement": "Runs from its project building",
    "owned_by": "career-studio-lead",
    "project": "portfolio-site",
    "runtime": "n8n Cloud",
-   "trigger": "n8n form behind an n8n sign-in, on demand (draft, not published yet)",
+   "trigger": "n8n form behind an n8n sign-in, on demand (published)",
    "source": ""
   },
   {
@@ -1800,14 +1815,14 @@
    "id": "atlas-task-writer",
    "name": "Agent Ops · Database Task Writer",
    "kind": "Automation",
-   "status": "paused",
+   "status": "active",
    "building_id": "project:intelligence-hub",
    "building_name": "Agent Operations Center",
    "placement": "Runs from its project building",
    "owned_by": "agent-operations-lead",
    "project": "intelligence-hub",
    "runtime": "n8n Cloud",
-   "trigger": "Run by hand in n8n (unpublished draft)",
+   "trigger": "Daily 7:30am New York (n8n schedule, published); other n8n workflows can also file tasks through it",
    "source": ""
   },
   {
@@ -2292,6 +2307,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-04T10:35:20.332Z",
- "commit": "62b90b69aba908fd9df662f21babb8fbb5654d67"
+ "generated_at": "2026-12-04T11:04:05.281Z",
+ "commit": "3f689f690abf51f9419f980c97fe7fc4722ddcef"
 }
