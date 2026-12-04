@@ -83,7 +83,7 @@ const achieved = (g: Pick<StrategyGoal, "status" | "ownerConfirmedAt">) => g.sta
  * lost) works the same way: progress is the share of the distance from baseline to target covered.
  */
 export function goalProgress(goal: StrategyGoal, goals: readonly StrategyGoal[], measurements: readonly GoalMeasurement[]): Progress {
-  if (goal.status === "proposed") return { kind: "unknown", reason: "Draft: Khaneil hasn't confirmed this goal." };
+  if (goal.status === "proposed") return { kind: "unknown", reason: "Draft: not confirmed yet." };
   if (achieved(goal)) return { kind: "measured", fraction: 1, basis: "Khaneil confirmed it achieved", current: null, at: goal.ownerConfirmedAt };
   switch (goal.progressMethod) {
     case "owner_confirmation":

@@ -114,3 +114,18 @@ it and keeps goal rows (tested).
 - Tests: `src/strategy/strategy.test.ts`, `server/data/lifeStrategy.test.ts` (PGlite: drafts insert,
   checks refuse bad shapes, append only, down migration).
 - Nothing on screen, no agent or catalog change, no workflow, no spend.
+
+## 5. Phase 2 result
+
+- Sidebar entry **Life Strategy** (`lib/sections.ts`, view `life-strategy`), lazy page
+  `views/strategy/LifeStrategy.tsx` + `StrategyTabs.tsx`, styles `styles/life-strategy.css` on the
+  Command Center's dark forest panel (existing tokens; Atlas's theme is forest and gold, so no navy).
+- Pages: Overview (greeting, date, facts-only briefing with sources and time, 10 KPI cards, six
+  domains, agent execution, milestones, decision queue), Life Vision, Objectives, Intelligence,
+  Decisions, Agent Operations, Reports, Timeline, Settings. Pages whose work is later say which phase.
+- Logic in `strategy/dashboard.ts` (KPI cards, domain summaries, agent alignment, briefing) and
+  `strategy/settings.ts` (device key `atlas:life-strategy`: hidden cards, mask personal figures).
+- Data used: drafts, Business records (verified real sales and real expenses only), Task Center,
+  agent catalog. No measurements yet (Phase 3 reads them from the database), no model, no network.
+- Known limits: the briefing is facts only (AI off while spend is paused); KPI history exists only for
+  business revenue and profit; nothing can be confirmed or edited until Phase 3.
