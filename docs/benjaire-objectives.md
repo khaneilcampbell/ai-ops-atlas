@@ -1,0 +1,89 @@
+# Benjaire strategic objectives
+
+Khaneil's Strategic Business Execution Program (2026-12-04) turns Atlas from an agent command
+center into a place that executes measurable business objectives for Benjaire. This page is the
+Phase 0 assessment (checked against `main` at e9ac6dc, which is the reference commit in the brief)
+and the plan the later phases follow.
+
+Code: `src/business/objectives.ts` (the one list of objectives), tested by
+`src/business/objectives.test.ts`.
+
+## Phase 0: what already exists
+
+Status words: **verified** (implemented and seen working in production), **not runtime-verified**
+(implemented and tested, no production run seen), **partial**, **configured, not running**,
+**planned**, **missing integration**.
+
+| Capability | Where | Status | Reuse for objectives |
+| --- | --- | --- | --- |
+| Business goals with real-record metrics, work vs outcome progress, person-only confirmation | `src/business/goals.ts`, `views/business/GoalsTab.tsx` | Implemented, not runtime-verified. Records are **device-only** (`localStorage` `atlas:business`) | Metric rules (real records only, no target counted as progress) reused; objectives are not stored there because they are shared records |
+| Shared goals table | Postgres `atlas.goals` (0001), `server/data/api.ts` | Implemented; status `proposed/active/paused/achieved/dropped` | An activated objective becomes one `goals` row (`area = business`, `origin = system`), so **no migration** is needed |
+| Organizational Missions (plans, tasks, dependencies, approvals, budgets, n8n dispatch, callbacks) | `src/missions/*`, `server/missions/*`, 0005 | Implemented. First live mission ATLAS-002 hit a 403 (bridge key mismatch), being fixed in the missions thread | Objectives point at missions (`atlas.missions.goal_id`); never a second mission store |
+| Executive Director (natural-language planning, departments, limits, reconciliation) | draft PR #613 | Partial, not on `main`; planner switched off | Phase 3 calls its planner and engine; scope split agreed with that thread |
+| Executive Agent (device-only plans, templates, autonomy 0-3) | `src/executive/*` | Implemented; catalog `atlas-executive` **paused** | Autonomy scale reused (objectives default Level 1); no competing executive |
+| Stripe sales read | `server/stripeSales.ts` (n8n "Atlas · Sales feed"), `business/stripeFeed.ts` | Implemented; shares the bridge key that caused ATLAS-002's 403, so not runtime-verified | BJR-001 counts only sales a person recorded as `verified` |
+| Finance statement, AI cost, product revenue | `business/finance.ts`, `finance/caps.ts`, `catalog/workspace/finance.yaml` | Implemented on device data | BJR-006 measures; cost of goods and operating expenses have **no automatic source** |
+| Product Discovery mission (public site to draft brief) | `src/commandCenter/discovery.ts`, n8n Zkzfy1DfHeExIJ97 | Configured, not running (n8n draft unpublished) | Phase 4 Product Discovery Factory |
+| Opportunity Scout | `ops/opportunity-scout/`, `.github/workflows/opportunity-scout.yml` | Implemented; reports go to Atlas `/api/hooks/reports` (private) | Phase 4 feeds Product Lab; estimates stay estimates |
+| Product Lab (research, competitors, customers, scoring, brief) | `catalog/benjaire-com.yaml` | Catalog `active` | BJR-003, BJR-004, BJR-005 |
+| Commerce pipeline (commerce loop, Shopify publisher, order delivery, sales sync, sales feed) | `catalog/multi-agent-commerce-pipeline.yaml` | Catalog `active`, owned by `commerce-operations-manager` | BJR-007; no parallel order system |
+| Approval gates for sensitive actions | `tasks/types.ts` `SENSITIVE_CATEGORIES`, `executive/autonomy.ts`, `atlas.approvals` | Implemented | Founder-only actions map onto these categories |
+| Supplier research agent | none | **Missing**: documented gap for BJR-005 | Product Lab research covers public listings; a new agent only with Khaneil's OK and a full spec |
+| Weekly executive business review | reports infrastructure (`server/reports.ts`) | Planned | BJR-008, Phase 7 |
+
+### Workforce check (catalog, `main`)
+
+All agents the objectives use exist and none is retired. `benjaire-ops-monitor` (proposed
+coordinator) is **idle** with no automation and no runs (`last_run: null`), so it can coordinate on
+request but nothing it "does" counts as evidence yet. `atlas-executive` is paused and is not used.
+Automations are listed under the agent that owns them (`owned_by`), and the test enforces it.
+
+## Objectives
+
+All eight start **proposed** (inactive), Level 1 · Recommend, with no target date, no budget, no
+observations. Only Khaneil activates one.
+
+| Id | Objective | Department | KPI target (proposal) | Measured today? |
+| --- | --- | --- | --- | --- |
+| BJR-001 | First Revenue | Business Operations | $1,000 verified gross | Yes, from verified Stripe sales in Atlas |
+| BJR-002 | Benjaire Flow Commercial Readiness | Product & Growth | 7 readiness checks | No, needs recorded checks |
+| BJR-003 | Consumer Product Discovery | Business Operations | 10 evidenced opportunities | No |
+| BJR-004 | Digital Product Expansion | Business Operations | 3 approved concepts | No |
+| BJR-005 | Supplier Qualification | Business Operations | 5 qualified suppliers | No |
+| BJR-006 | Financial Intelligence | Product & Growth (moves to Financial Intelligence once #613 merges) | 10 sourced finance measures | No |
+| BJR-007 | Commerce Operations | Product & Growth | 10 verified lifecycle stages | No |
+| BJR-008 | Executive Business Intelligence | Agent Operations | 4 weekly reviews | No |
+
+BJR-002 covers Benjaire Flow, the product sold on benjaire.com: an n8n workflow kit that sorts
+website inquiries with AI, sends one-tap alerts and reminds before leads go cold, with paid tiers
+(the site's product data, as read by Product Discovery). Benjaire's own inquiry intake in n8n shares
+the name; it is the kit running for Benjaire, not a second product (recommended to Khaneil "for now",
+2026-12-04).
+
+## Rules the code enforces
+
+- A target is never an observation. An unmeasured value is `unknown` with a reason, never zero.
+- Revenue counts only real sales recorded as `verified`, in USD, since activation, gross before
+  refunds and fees (reported separately).
+- Founder-only actions (spend, inventory, supplier contact, customer messages, prices, publishing,
+  website changes, refunds, restricted financials, commitments) map onto the existing sensitive
+  categories, so the existing approval gates enforce them at every level.
+- A proposed objective can't carry a budget, target date or goal id; above Level 1 needs an
+  approved budget. Dependencies between objectives must be acyclic.
+
+## Backlog (one small pull request each)
+
+1. **Phase 1, this PR**: objective list, relationships, measurement rules, tests. No dispatch, no
+   migration, nothing on screen.
+2. **Phase 1b**: activate an objective as an `atlas.goals` row through the existing data API
+   (person only), keeping the BJR id; read it back.
+3. **Phase 2**: Strategic Objectives view in the Business tab (overview, portfolio, detail), unknowns
+   shown as unknown; Mac, web and iPhone widths.
+4. **Phase 3**: natural-language objective requests through #613's planner and the missions engine,
+   after #613 merges.
+5. **Phase 4**: Product Discovery Factory (Scout to Product Lab lifecycle with evidence fields).
+6. **Phase 5**: revenue and finance against objectives (refunds, stale sync, missing costs).
+7. **Phase 6-7**: commerce readiness checks; weekly executive business review.
+
+Blockers outside code: the n8n bridge key (ATLAS-002 403) must be fixed before any live dispatch or
+Stripe read is trusted; #613 must merge before Phase 3.
