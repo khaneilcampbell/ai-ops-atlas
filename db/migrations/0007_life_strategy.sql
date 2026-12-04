@@ -94,3 +94,13 @@ END;
 $$;
 CREATE TRIGGER goal_measurements_append_only BEFORE UPDATE ON atlas.goal_measurements
   FOR EACH ROW EXECUTE FUNCTION atlas.goal_measurement_append_only();
+
+-- The site's role (db/roles.sql). Dependencies can be removed; measurements are never deleted by the
+-- app, only verified (the trigger above allows nothing else).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'atlas_app') THEN
+    GRANT SELECT, INSERT, DELETE ON atlas.goal_dependencies TO atlas_app;
+    GRANT SELECT, INSERT, UPDATE ON atlas.goal_measurements TO atlas_app;
+  END IF;
+END $$;
