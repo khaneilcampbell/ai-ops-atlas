@@ -1,0 +1,22 @@
+{
+  "spreadsheetId": "1OcCD-k4ob_9lwpiQN3CazE7mkgQz0ExCzqLtHXrPAQA",
+  "sent_at": "2026-12-04T05:00:58Z",
+  "valueRanges": [
+    {
+      "range": "Registry!A1:W5",
+      "values": [
+        ["agent_id", "name", "agent_name", "kind", "type", "building", "district", "where_it_runs", "status", "schedule", "last_run", "health", "cost_cap", "model", "links", "source", "first_seen", "last_changed", "retired_on", "tested_at", "test_result", "last_real_run", "test_note"],
+        ["atlas:example-docs", "Example Docs", "Test Person A", "Automation", "Python script", "Agent Operations Center", "AI Engineering", "Local", "Configured", "Manual", "", "No recent runs", "No model spend", "", "https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/catalog/x.yaml | https://example.com/doc", "Atlas catalog", "2026-11-12T12:44:40Z", "2026-11-20T14:29:39Z", "", "2026-11-12T13:25Z", "No data", "", "Synthetic row"],
+        ["atlas:example-ci", "Example CI", "Test Person A", "Automation", "GitHub Actions", "Agent Operations Center", "AI Engineering", "GitHub-hosted runner", "Live", "Push", "2026-12-01T00:54:12Z", "Healthy", "No model spend", "", "https://github.com/khaneilcampbell/ai-ops-atlas", "Atlas catalog", "2026-11-12T12:44:40Z", "2026-12-01T05:00:59Z", "", "", "Pass", "", ""],
+        ["n8n:exampleflow", "Example Flow", "Test Person B", "Automation", "n8n workflow", "Business Operations Center", "Business Operations", "n8n", "Draft", "Manual", "2026-11-30T13:00:00Z", "Failed", "", "", "https://khancam15.app.n8n.cloud/workflow/exampleflow", "n8n", "", "", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]
+      ]
+    },
+    {
+      "range": "'By district'!A1:C3",
+      "values": [["District", "Building", "Agent"], ["AI Engineering", "Agent Operations Center", "Example Docs"], ["AI Engineering", "Agent Operations Center"]]
+    },
+    { "range": "Buildings!A1:B2", "values": [["area", "building"], ["x", "y"]] },
+    { "range": "Retired!A1:B1", "values": [["District", "Building"]] }
+  ]
+}

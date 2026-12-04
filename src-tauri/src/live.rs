@@ -22,6 +22,7 @@ pub const DATA_OVERVIEW_PATH: &str = "/api/hooks/data-overview";
 pub const N8N_STEPS_PATH: &str = "/api/hooks/n8n-steps";
 pub const N8N_SALES_PATH: &str = "/api/hooks/n8n-sales";
 pub const N8N_START_PATH: &str = "/api/hooks/n8n-start";
+pub const REGISTRY_SHEET_PATH: &str = "/api/hooks/registry-sheet";
 /// The websites the site checks (src/properties/registry.ts PROPERTIES); the site refuses others too.
 const PROPERTY_DOMAINS: &[&str] = &["benjaire.com", "khaneilcampbell.com"];
 /// Agents whose full reports the site stores (src/reports/model.ts REPORT_AGENTS).
@@ -354,6 +355,33 @@ pub async fn live_data_overview(
             .await
             .map(Some)
             .map_err(|e| format!("The site's database overview wasn't readable: {e}")),
+        Ok(r) => Err(refused(r, "/api/hooks/*").await),
+        Err(e) => Err(format!("Couldn't reach the site: {e}")),
+    }
+}
+
+/// Agents > Sheet: the site's newest copy of the Atlas Agent Registry Google Sheet
+/// (server/registrySheet.ts), or `None` when website sync isn't set up. Read-only: n8n posts the
+/// copy to the site; the app only reads it with its sync key and never talks to Google.
+#[tauri::command]
+pub async fn live_registry_sheet(
+    sync: tauri::State<'_, UsageSync>,
+) -> Result<Option<serde_json::Value>, String> {
+    let (Some(url), Some(key)) = (sync.url(), secrets::read_usage_sync_key()) else {
+        return Ok(None);
+    };
+    match sync
+        .http()
+        .get(format!("{url}{REGISTRY_SHEET_PATH}"))
+        .bearer_auth(key)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r
+            .json::<serde_json::Value>()
+            .await
+            .map(Some)
+            .map_err(|e| format!("The site's sheet copy wasn't readable: {e}")),
         Ok(r) => Err(refused(r, "/api/hooks/*").await),
         Err(e) => Err(format!("Couldn't reach the site: {e}")),
     }
