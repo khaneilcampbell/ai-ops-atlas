@@ -171,7 +171,7 @@ export function previewRun(r: RunRequest): RunPreview {
   ];
   const notes = [
     levelText,
-    ...(mode === "live" ? ["Running for real isn't switched on yet. Preview shows the full plan without sending anything."] : []),
+    ...(mode === "live" ? ["Run now isn't switched on yet. Preview shows the full plan without sending anything."] : []),
   ];
 
   if (reasons.length || levelZeroAsk) {

@@ -92,6 +92,6 @@ describe("previewRun", () => {
 
   it("says live runs aren't on yet", () => {
     const p = previewRun({ agent: priya, catalog, task: health, text: "", mode: "live" });
-    expect(p.notes.join(" ")).toMatch(/Running for real isn't switched on yet/);
+    expect(p.notes.join(" ")).toMatch(/Run now isn't switched on yet/);
   });
 });

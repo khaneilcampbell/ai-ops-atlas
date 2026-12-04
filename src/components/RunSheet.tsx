@@ -10,7 +10,7 @@ import "../styles/runSheet.css";
 
 // On-demand Run, step 1: a Run button in an agent's header opens this sheet. Khaneil picks one of
 // the agent's own tasks or types a request, and Atlas shows what would happen before anything
-// starts. Preview only: nothing is sent, started or spent here. Running for real arrives with the mission
+// starts. Preview only: nothing is sent, started or spent here. Run now arrives with the mission
 // engine dispatch in a later step.
 
 type View = { kind: "list" } | { kind: "task"; task: RunTask } | { kind: "ask" } | { kind: "plan"; task: RunTask | null; text: string };
@@ -137,7 +137,7 @@ export function RunSheet({ agent, onClose }: { agent: Agent; onClose: () => void
               {preview.plan.map((s) => <li key={s}>{s}</li>)}
             </ol>
             {preview.verdict === "needs_approval" && <p className="run-warn">{preview.headline}</p>}
-            <p className="muted small">Running for real isn't switched on yet. It comes next, through the mission engine with its budgets, approvals and emergency stop.</p>
+            <p className="muted small">Run now isn't switched on yet. It comes next, through the mission engine with its budgets, approvals and emergency stop.</p>
             <div className="run-foot">
               <button type="button" className="btn" onClick={() => setView(view.task ? { kind: "task", task: view.task } : { kind: "ask" })}>Back</button>
               <button type="button" className="btn primary" onClick={onClose}>Done</button>
@@ -160,7 +160,7 @@ function Options({ mode, setMode }: { mode: RunMode; setMode: (m: RunMode) => vo
   return (
     <div className="run-mode" role="radiogroup" aria-label="Mode">
       <button type="button" role="radio" aria-checked={mode === "dry_run"} className={mode === "dry_run" ? "on" : ""} onClick={() => setMode("dry_run")}>Preview</button>
-      <button type="button" role="radio" aria-checked={mode === "live"} className={mode === "live" ? "on" : ""} onClick={() => setMode("live")}>Run for real</button>
+      <button type="button" role="radio" aria-checked={mode === "live"} className={mode === "live" ? "on" : ""} onClick={() => setMode("live")}>Run now</button>
     </div>
   );
 }
@@ -182,7 +182,7 @@ function Preview({ p }: { p: ReturnType<typeof previewRun> }) {
 }
 
 function StartButton({ verdict, mode, onStart }: { verdict: string; mode: RunMode; onStart: () => void }) {
-  if (mode === "live") return <button type="button" className="btn primary" disabled title="Running for real isn't switched on yet">Run for real</button>;
+  if (mode === "live") return <button type="button" className="btn primary" disabled title="Run now isn't switched on yet">Run now</button>;
   return (
     <button type="button" className="btn primary" disabled={verdict === "refused"} onClick={onStart}>
       Show preview
