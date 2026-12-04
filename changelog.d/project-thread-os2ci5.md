@@ -1,0 +1,2 @@
+- 2026-12-04 · The Task desk is live: every morning at 7:30 it files tasks for failed n8n runs and new Agent Factory ideas. Career Studio now shows as live, and the Software Engineer shows as switched off instead of a draft (#625)
+- 2026-12-04 · Nadia has her first workflow: a weekly price watch of tech accessory brands, with a brief and an Excel workbook of price ranges and changes saved to the Output Library. It's a draft until you publish it (#625)
