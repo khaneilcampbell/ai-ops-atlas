@@ -26,7 +26,9 @@ the same file. Every figure is counted from:
 | n8n executions and workflow settings (read-only key) | From the oldest execution n8n still keeps to now | About 7 days | "Not connected" for that workflow |
 | GitHub Actions runs and cron lines (GET only) | Last 30 days | GitHub keeps longer; 30 days are read | "Not connected" for that file |
 | The catalog on main | Current | Git history | The run stops |
-| Atlas records, `GET /api/hooks/data/reports/agents` (counts only) | Last 30 days | Database | "Not connected yet" until the key is set up |
+| Atlas records, `GET /api/hooks/data/reports/agents` (counts only) | Last 30 days | Database | "Not connected" with the reason (wrong key, unknown key, database down) |
+| Teams (`src/catalog/essentialRoles.ts`) and catalog `dependencies` | Current main | Git history | "Team not read"; no team or link is guessed |
+| Portraits, `ops/self-reports/portraits/<agent id>.jpg` | Current main | Git history | Initials in a circle |
 
 Windows differ by source and every figure is labelled with its own. Three states are never mixed up:
 **No data** (no workflow linked, numbers left blank), **Not connected** (a source could not be read,
@@ -39,6 +41,34 @@ runs, median and longest run, last run and last failure with time and source, sc
 counts, busiest hours (New York), GitHub workflows, published and draft n8n workflows, schedules, Atlas
 runs and memory items, memory-service state, budget ("Not documented" when the catalog has none),
 stale-data warnings and the suggestions below.
+
+### Each agent's work report (Khaneil, 2026-12-04)
+
+Each agent's PDF opens with its picture, title and team, then:
+
+- **Role and mission**: purpose, why it exists, its tasks, tools, model and runtime, from its catalog
+  entry's `registry`.
+- **Where it sits in the Atlas organization**: a chart from Khaneil to the Atlas Command Center, its team
+  and lead, and its teammates, with this agent highlighted. Teams come from `src/catalog/essentialRoles.ts`
+  on main (Load Agents reads it), so the report always matches the Agents tab.
+- **How its work flows**: inputs, the agent and its trigger, each workflow it runs (its own and the
+  automations it owns, coloured published, draft, latest run failed or not read), and outputs.
+- **Works with**: what it depends on (owner, team, other-team flag and that entry's health this cycle)
+  and what depends on it, from the catalog's `dependencies`. Health is only stated for workflows read
+  this cycle; anything else says "Not read this cycle", "Not connected" or "No runs in the window".
+- **Each workflow**: runs, failures, success rate and last run per workflow.
+- **Activity charts**: runs per day for the last 14 days (succeeded, failed, other), runs by hour of day
+  and how runs start. With no workflow linked or a source unread, the chart frame says so; it never
+  draws zeros for unknown numbers.
+- The numbers, sources, stale-data warnings and suggestions, as before.
+
+The cycle PDF adds "The Atlas organization": runs and failures per team, with unread agents counted
+as unknown. The workbooks add **Workflows**, **Organization** and **Daily Runs** sheets and a Team column.
+
+Portraits are 192 px JPEG copies of `public/agents/<id>.webp`, kept in `ops/self-reports/portraits/` so
+the PDF can embed them without a library. A new agent's picture: `convert public/agents/<id>.webp -resize
+192x192^ -gravity north -extent 192x192 -strip -quality 80 ops/self-reports/portraits/<id>.jpg`
+(`load-agents.test.mjs` fails until every named agent has one).
 
 ### Suggestions ("To improve its workflow")
 
@@ -57,6 +87,12 @@ applied from them.
 | slow-run | Longest run over 60 s and over 3 times the median | Low |
 | mostly-manual | 5 or more runs, over half started by hand | Low |
 | memory-empty | Atlas memory connected and 0 memory items | Low |
+| dependency-failing | Something its work depends on (catalog `dependencies`) failed its latest run this cycle | Medium |
+| relied-on-unproven | Other catalog entries depend on it, but no successful run of it can be seen | Medium |
+| no-team | The teams were read and no team in `src/catalog/essentialRoles.ts` lists it | Medium |
+| catalog-behind | Newest run seen is over 2 days after the `last_run` its catalog entries record | Low |
+| model-without-cap | The catalog names an AI model but documents no budget | Low |
+| outputs-undocumented | `registry.responsibilities.outputs` is empty | Low |
 
 ### Files each cycle makes
 
@@ -155,13 +191,19 @@ carries on with its day. Work comes first: at its desk or heading in, it skips t
 
 ## Setup
 
-The Atlas records part needs its own data key; until then the reports say "Not connected yet".
+The Atlas records part needs its own data key; until then the reports say "Not connected" and why.
 
-1. Add `self-reports:<random 32+ characters>` to the `ATLAS_DATA_KEYS` secret of the Pages project
-   (Cloudflare → Workers & Pages → ai-ops-atlas → Settings → Variables and Secrets), comma-separated
-   from the existing keys.
-2. In n8n, create a Bearer Auth credential "Atlas self-reports key" with the same value and choose it
-   on the workflow's "Read Atlas Records" node.
+1. Make a key on the Mac: `openssl rand -hex 24 | pbcopy` (48 characters, copied without showing).
+2. In n8n, put it in the Bearer Auth credential **Atlas reports** and choose that credential on the
+   workflow's "Read Atlas Records" node. (Until 2026-12-04 the node sent "Atlas data key", the task
+   writer's key, so the site answered 403 "This key can't read agent reports".)
+3. In Cloudflare (Workers & Pages → ai-ops-atlas → Settings → Variables and Secrets), add a secret
+   `ATLAS_SELF_REPORTS_KEY` with the same key, for Production, then redeploy. The site reads it as
+   `self-reports:<key>` next to `ATLAS_DATA_KEYS` (`dataKeysOf` in `server/data/api.ts`), so the other
+   agents' keys never need retyping. `self-reports:<key>` inside `ATLAS_DATA_KEYS` still works too.
+
+What the report says when it fails: 401, the site does not know the key (step 3 missing or different);
+403, the node sends another agent's key (step 2); 503, the database is not reachable.
 
 ## Publish
 

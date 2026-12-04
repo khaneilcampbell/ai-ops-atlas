@@ -8,7 +8,7 @@ const esc = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(
 const cols = ['agent', 'role', 'reports_at_et', 'catalog_status', 'live_state', 'data_state', 'window', 'runs_total', 'succeeded', 'failed', 'success_rate', 'median_duration', 'last_run', 'last_failure', 'stale_flags', 'recommendations'];
 const csv = [cols.join(','), ...c.agents.map((r) => cols.map((x) => esc(r[x])).join(','))].join('\n') + '\n';
 const summary = (k.agents + ' agents reported to the Data Intelligence Center. Run data read for ' + k.read + ', ' + k.noData + ' with no workflow linked, ' + k.notConnected + ' not connected. ' + k.runs + ' runs seen, ' + k.failed + ' failed'
-  + (k.successRate == null ? '' : ' (' + k.successRate + '% of finished runs succeeded)') + '. ' + k.recs + ' suggestions (' + k.high + ' high), none applied. Draft until published.').slice(0, 2000);
+  + (k.successRate == null ? '' : ' (' + k.successRate + '% of finished runs succeeded)') + '. ' + k.recs + ' suggestions (' + k.high + ' high), none applied.').slice(0, 2000);
 const runUrl = 'https://khancam15.app.n8n.cloud/workflow/' + $workflow.id + '/executions/' + $execution.id;
 const source = (id) => ({ agent: 'atlas-health-monitor', execution: 'n8n-' + $execution.id + '-' + id, workflow: 'agent-self-reports', runUrl, project: 'ai-ops-atlas', building: 'service:financial:financial-planning', producedAt: B.now, via: 'n8n' });
 const items = [], failures = [];

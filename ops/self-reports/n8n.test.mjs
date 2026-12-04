@@ -47,7 +47,9 @@ describe("n8n Code nodes", () => {
     const B = out["Build Reports"][0];
     expect(B.rows).toHaveLength(7);
     expect(B.cycle.counts.notConnected).toBe(1);
-    expect(B.atlasNote).toMatch(/Not connected yet \(HTTP 404\)/);
+    expect(B.atlasNote).toMatch(/Not connected \(HTTP 404\)/);
+    expect(B.scheduleState).toMatch(/Run by hand/);
+    expect(B.cycle.scheduleState).not.toMatch(/Draft|unpublished/);
     const agentIds = B.rows.map((r) => r.agent_id);
     expect(out["Library Entry"].map((x) => x.file)).toEqual(["pdf", "workbook", "csv", ...agentIds.flatMap((id) => ["agent:" + id + ":pdf", "agent:" + id + ":spreadsheet"])]);
     for (const x of out["Library Entry"]) expect(x.body.artifacts).toHaveLength(1);

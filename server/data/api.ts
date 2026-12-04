@@ -60,6 +60,8 @@ import { agentFor, areasOf, canRead, canReadAgentReports, canWrite, documentCate
 export interface DataEnv extends DbEnv {
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
   ATLAS_DATA_KEYS?: string;
+  /** The self-reports key on its own, so it can be added without retyping the other keys (read as "self-reports:<key>"). */
+  ATLAS_SELF_REPORTS_KEY?: string;
   /** The website sync key the Mac app already holds (Settings → Website sync); reads the overview only. */
   USAGE_SYNC_TOKEN?: string;
 }
@@ -68,6 +70,10 @@ export const MAX_BODY_BYTES = 64 * 1024;
 export const CONTEXT_LIMIT = 10;
 export const CONTEXT_MAX = 25;
 const SERVICE = "atlas-data";
+
+/** Every agent key the site accepts: ATLAS_DATA_KEYS plus the self-reports key kept in its own secret. */
+export const dataKeysOf = (env: DataEnv): string =>
+  [env.ATLAS_DATA_KEYS ?? "", env.ATLAS_SELF_REPORTS_KEY?.trim() ? `self-reports:${env.ATLAS_SELF_REPORTS_KEY.trim()}` : ""].filter(Boolean).join(",");
 
 type Answer = { status: number; body: unknown };
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
@@ -92,7 +98,7 @@ export function forOwner(req: Request, env: DataEnv, path: string, deps: Deps = 
 
 /** /api/hooks/data/*: an agent key from ATLAS_DATA_KEYS, or nothing. */
 export async function forAgent(req: Request, env: DataEnv, path: string, deps: Deps = {}): Promise<Response> {
-  const actor = agentFor(req, env.ATLAS_DATA_KEYS);
+  const actor = agentFor(req, dataKeysOf(env));
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
     return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });
@@ -296,7 +302,7 @@ function routeOf(method: string, p: string[]): Route | null {
 
 export async function statusOf(env: DataEnv, db?: Db): Promise<DataStatus> {
   if (!db && !connectionStringOf(env)) return { state: "not-configured", need: "Bind the Hyperdrive config as ATLAS_DB on the Pages project (docs/data-foundation.md)." };
-  const agentKeys = parseKeys(env.ATLAS_DATA_KEYS).length;
+  const agentKeys = parseKeys(dataKeysOf(env)).length;
   const check = async (d: Db) => {
     const [row] = await d.query<{ v: number | null }>("SELECT max(version) AS v FROM atlas.schema_migrations");
     return { state: "ok" as const, schemaVersion: Number(row?.v ?? 0), agentKeys };

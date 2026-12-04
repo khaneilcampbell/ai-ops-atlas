@@ -39,7 +39,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
 function fmtDur(s) { if (s == null) return ''; return s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h'; }
 function median(xs) { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
 const hashOf = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
-const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+const plural = (n, word) => n + ' ' + (n === 1 ? word : /[^aeiou]y$/.test(word) ? word.slice(0, -1) + 'ies' : word + 's');
 
 // ---------------------------------------------------------------- schedules and report times
 
@@ -142,9 +142,102 @@ const RULES = [
   { id: 'slow-run', condition: 'Longest run over 60 s and more than 3 times the median' },
   { id: 'mostly-manual', condition: 'At least 5 runs and more than half started by hand' },
   { id: 'memory-empty', condition: 'Atlas memory is connected and holds no lessons for its runs' },
+  { id: 'dependency-failing', condition: 'Something its work depends on (another entry in the catalog) failed its latest run this cycle' },
+  { id: 'relied-on-unproven', condition: 'Other entries depend on its work, but its successful runs cannot be seen (none in view, or successes not kept)' },
+  { id: 'no-team', condition: 'The teams were read and no team lists this agent (src/catalog/essentialRoles.ts)' },
+  { id: 'catalog-behind', condition: 'The newest run seen is more than 2 days after the last_run its catalog entries record' },
+  { id: 'model-without-cap', condition: 'The catalog names an AI model for it but documents no budget or spend cap' },
+  { id: 'outputs-undocumented', condition: 'Its registry entry lists no outputs, so its team lead cannot check what it delivers' },
 ];
 const PRIORITY = { High: 0, Medium: 1, Low: 2 };
 const ruleOf = (id) => RULES.find((r) => r.id === id);
+
+// ---------------------------------------------------------------- team, organization and how the work flows
+
+const CHART_DAYS = 14;
+const AI_MODEL = /claude|sonnet|opus|haiku|gpt|gemini|llama|mistral/i;
+/** The n8n workflows linked on the agent's own entry (not the automations it owns). */
+const ownN8n = (a) => a.n8nOwn || (a.n8n || []).filter((id) => !(a.owned || []).some((o) => (o.n8n || []).includes(id)));
+/**
+ * Who works with whom, from the catalog and the teams in src/catalog/essentialRoles.ts (Agent Organization
+ * 2.0). ctx.teams: [{ id (lead's agent id), name, purpose, agents }]; ctx.catalog: [{ id, name, agent, ownedBy,
+ * status, deps }]. Both are optional: without them the report says the team and links are not read.
+ */
+function orgOf(agents, ctx) {
+  const teams = ctx.teams || [], catalog = ctx.catalog || [];
+  const teamOf = new Map(); for (const t of teams) for (const id of t.agents || []) if (!teamOf.has(id)) teamOf.set(id, t);
+  const entry = new Map(catalog.map((e) => [e.id, e]));
+  for (const a of agents) { if (!entry.has(a.id)) entry.set(a.id, { id: a.id, name: a.name, agent: true, status: a.status, deps: a.deps || [] });
+    for (const o of a.owned || []) if (!entry.has(o.id)) entry.set(o.id, { id: o.id, name: o.name, agent: false, ownedBy: a.id, status: o.status, deps: o.deps || [] }); }
+  const ownerOf = (id) => { const e = entry.get(id); return !e ? null : e.agent ? e.id : e.ownedBy || null; };
+  const nameOf = (id) => { const a = agents.find((x) => x.id === id); if (a) return a.name; const e = entry.get(id); return e ? e.name : id; };
+  return { teams, teamsRead: teams.length > 0, catalogRead: catalog.length > 0, teamOf, entry, ownerOf, nameOf, agents };
+}
+/** Runs of one catalog entry's own workflows (an agent or an automation it owns), when they were read this cycle. */
+function entryRuns(agents, id, ctx) {
+  for (const a of agents) {
+    const own = a.id === id ? { n8n: ownN8n(a), gh: (a.gh || []).filter((g) => (g.entry || a.id) === id) } : (() => { const o = (a.owned || []).find((x) => x.id === id); return o ? { n8n: o.n8n || [], gh: (a.gh || []).filter((g) => g.entry === id) } : null; })();
+    if (!own) continue;
+    const runs = []; let read = 0, linked = 0;
+    for (const w of own.n8n) { linked++; if (ctx.n8nErr && ctx.n8nErr.has(w)) continue; if (!ctx.execs.has(w) && !ctx.wf.has(w)) continue; read++; for (const e of ctx.execs.get(w) || []) if (e.startedAt) runs.push(n8nRun(e, w)); }
+    for (const g of own.gh) { linked++; const k = g.repo + '/' + g.file; if ((ctx.ghErr && ctx.ghErr.has(k)) || !ctx.ghRuns.has(k)) continue; read++; for (const r of ctx.ghRuns.get(k) || []) runs.push(githubRun(r, g.file)); }
+    runs.sort((x, y) => Date.parse(y.startedAt) - Date.parse(x.startedAt));
+    return { linked, read, runs, failed: runs.filter((r) => r.status === 'failed').length, last: runs[0] || null };
+  }
+  return null;
+}
+/** One line about a linked entry's health this cycle, never a guess: unread entries say so. */
+function healthOf(st, tz) {
+  if (!st) return 'Not read this cycle';
+  if (!st.linked) return 'No workflow linked';
+  if (!st.read) return 'Not connected';
+  if (!st.runs.length) return 'No runs in the window';
+  return st.last.status === 'failed' ? 'Latest run failed ' + fmtLocal(st.last.startedAt, tz) : plural(st.runs.length, 'run') + ', ' + st.failed + ' failed, latest ' + st.last.status + ' ' + fmtLocal(st.last.startedAt, tz);
+}
+/** Team, place in the organization and cross-team links of one agent. */
+function orgDetail(agent, org, ctx) {
+  const tz = ctx.tz || DEFAULT_TZ;
+  const team = org.teamOf.get(agent.id) || null;
+  const work = new Set([agent.id, ...(agent.owned || []).map((o) => o.id)]);
+  const teamName = (id) => { const t = org.teamOf.get(org.ownerOf(id)); return t ? t.name : org.teamsRead ? 'No team' : 'Team not read'; };
+  const deps = [...new Set([...(agent.deps || []), ...(agent.owned || []).flatMap((o) => o.deps || [])])].filter((id) => !work.has(id));
+  // Free-text dependencies (a runner, a token, a person) are not catalog entries: listed apart, never given a health.
+  const needs = org.catalogRead ? deps.filter((id) => !org.entry.has(id)) : [];
+  const dependsOn = deps.filter((id) => !needs.includes(id)).map((id) => { const owner = org.ownerOf(id), st = entryRuns(org.agents, id, ctx);
+    return { id, name: org.nameOf(id), owner: owner ? org.nameOf(owner) : 'No owner in the catalog', team: org.entry.has(id) ? teamName(id) : 'Not in the catalog', crossTeam: !!(team && org.teamOf.get(owner) && org.teamOf.get(owner) !== team), status: (org.entry.get(id) || {}).status || '', health: healthOf(st, tz), failing: !!(st && st.last && st.last.status === 'failed'), lastFail: st && st.last && st.last.status === 'failed' ? st.last.startedAt : null }; });
+  const dependents = [...org.entry.values()].filter((e) => !work.has(e.id) && e.status !== 'retired' && (e.deps || []).some((d) => work.has(d)))
+    .map((e) => { const owner = org.ownerOf(e.id); return { id: e.id, name: e.name, owner: owner ? org.nameOf(owner) : 'No owner in the catalog', team: teamName(e.id), on: (e.deps || []).filter((d) => work.has(d)).map((d) => org.nameOf(d)), crossTeam: !!(team && org.teamOf.get(owner) && org.teamOf.get(owner) !== team) }; });
+  const lead = team ? team.agents[0] : null;
+  return { team: team ? team.name : org.teamsRead ? 'No team' : 'Team not read', teamPurpose: team ? team.purpose : '', lead: lead ? org.nameOf(lead) : '', isLead: lead === agent.id,
+    members: team ? team.agents.filter((id) => id !== agent.id).map((id) => org.nameOf(id)) : [], commandLead: org.teams[0] ? org.nameOf(org.teams[0].agents[0]) : '', commandTeam: org.teams[0] ? org.teams[0].name : '',
+    dependsOn, dependents, needs };
+}
+/** Runs per workflow, for the report's workflow table and flow diagram. */
+function workflowsOf(agent, ctx) {
+  const tz = ctx.tz || DEFAULT_TZ, out = [];
+  const ownerName = (id) => { if (ownN8n(agent).includes(id)) return agent.name; const o = (agent.owned || []).find((x) => (x.n8n || []).includes(id)); return o ? o.name : agent.name; };
+  const stat = (runs) => { const ok = runs.filter((r) => r.status === 'succeeded').length, bad = runs.filter((r) => r.status === 'failed').length; return { runs: runs.length, ok, bad, rate: ok + bad ? Math.round((ok / (ok + bad)) * 100) + '%' : '', last: runs[0] ? fmtLocal(runs[0].startedAt, tz) + ' · ' + runs[0].status : '', lastStatus: runs[0] ? runs[0].status : '' }; };
+  for (const id of agent.n8n || []) {
+    if (ctx.n8nErr && ctx.n8nErr.has(id)) { out.push({ name: 'n8n ' + id, source: 'n8n', owner: ownerName(id), state: 'Not connected (' + ctx.n8nErr.get(id) + ')', read: false }); continue; }
+    const wf = ctx.wf.get(id), runs = (ctx.execs.get(id) || []).filter((e) => e.startedAt).map((e) => n8nRun(e, id)).sort((x, y) => Date.parse(y.startedAt) - Date.parse(x.startedAt));
+    out.push({ name: wf ? wf.name : 'n8n ' + id, source: 'n8n', owner: ownerName(id), state: !wf ? 'Not read this cycle' : wf.active ? 'Published' : 'Draft', read: !!wf, ...(wf ? stat(runs) : {}) });
+  }
+  for (const g of agent.gh || []) {
+    const k = g.repo + '/' + g.file, o = (agent.owned || []).find((x) => x.id === g.entry);
+    if (ctx.ghErr && ctx.ghErr.has(k)) { out.push({ name: g.file, source: 'GitHub', owner: o ? o.name : agent.name, state: 'Not connected (' + ctx.ghErr.get(k) + ')', read: false }); continue; }
+    const runs = (ctx.ghRuns.get(k) || []).map((r) => githubRun(r, g.file)).sort((x, y) => Date.parse(y.startedAt) - Date.parse(x.startedAt));
+    out.push({ name: g.file, source: 'GitHub', owner: o ? o.name : agent.name, state: ctx.ghRuns.has(k) ? 'Active' : 'Not read this cycle', read: ctx.ghRuns.has(k), ...(ctx.ghRuns.has(k) ? stat(runs) : {}) });
+  }
+  return out;
+}
+/** Runs per day for the last CHART_DAYS days and per hour of day, in the Atlas time zone. */
+function seriesOf(runs, nowMs, tz) {
+  const keyOf = (ms) => { const z = zonedParts(ms, tz); return z.y + '-' + z.mo + '-' + z.d; };
+  const days = []; for (let i = CHART_DAYS - 1; i >= 0; i--) { const ms = nowMs - i * 86400000, z = zonedParts(ms, tz); days.push({ key: keyOf(ms), label: z.d + ' ' + MONTHS[z.mo - 1], ok: 0, bad: 0, other: 0 }); }
+  const byKey = new Map(days.map((d) => [d.key, d])), hours = new Array(24).fill(0);
+  for (const r of runs) { const ms = Date.parse(r.startedAt); hours[zonedParts(ms, tz).h]++; const d = byKey.get(keyOf(ms)); if (d) d[r.status === 'succeeded' ? 'ok' : r.status === 'failed' ? 'bad' : 'other']++; }
+  return { days, hours };
+}
 
 // ---------------------------------------------------------------- one agent's report
 
@@ -225,6 +318,16 @@ function agentReport(agent, ctx) {
   if (!linked) rec('no-workflow', 'Low', 'Link the automation it runs in the catalog, or document that it works only on request.', 'No n8n or GitHub workflow linked');
   if (md != null && mx > 60 && mx > 3 * md) rec('slow-run', 'Low', 'Review slow steps or timeouts: one run took ' + fmtDur(mx) + ' against a usual ' + fmtDur(md) + '.', 'Longest ' + fmtDur(mx) + ', median ' + fmtDur(md) + ' over ' + plural(durs.length, 'run'));
   if (runs.length >= 5 && manual / runs.length > 0.5) rec('mostly-manual', 'Low', 'Consider a schedule or event trigger: most runs were started by hand.', manual + ' of ' + runs.length + ' runs manual');
+  // Organization and work-flow rules (need the teams and catalog, which a full cycle reads).
+  const org = ctx.org ? orgDetail(agent, ctx.org, ctx) : null;
+  const failingDep = org && org.dependsOn.find((d) => d.failing);
+  if (failingDep) rec('dependency-failing', 'Medium', 'Its work depends on ' + failingDep.name + ' (owned by ' + failingDep.owner + ', ' + failingDep.team + '), whose latest run failed. Ask ' + failingDep.owner + ' to fix it first, or have this agent check it before relying on its output.', failingDep.name + ': latest run failed ' + fmtLocal(failingDep.lastFail, tz) + (failingDep.crossTeam ? '; a cross-team dependency' : ''));
+  if (org && org.dependents.length && readable && (notKept.length || !ok.length)) rec('relied-on-unproven', 'Medium', plural(org.dependents.length, 'catalog entry') + (org.dependents.length === 1 ? ' depends' : ' depend') + ' on its work (' + org.dependents.slice(0, 3).map((d) => d.name).join(', ') + (org.dependents.length > 3 ? ', ...' : '') + '), but no successful run of it can be seen. ' + (notKept.length ? 'Keep successful executions in n8n' : 'Confirm it still runs') + ' so they can trust its output.', org.dependents.length + ' dependents; ' + (notKept.length ? 'successes not kept on ' + notKept.join(', ') : 'no successful run in the window'));
+  if (ctx.org && ctx.org.teamsRead && org && org.team === 'No team') rec('no-team', 'Medium', 'Add it to a team in src/catalog/essentialRoles.ts so a team lead reviews its work.', 'Not listed in any of the ' + ctx.org.teams.length + ' teams');
+  const recorded = [agent.lastRun, ...(agent.owned || []).map((o) => o.lastRun)].filter((v) => v && Number.isFinite(Date.parse(v))).map((v) => Date.parse(v));
+  if (lastRun && recorded.length && Date.parse(lastRun.startedAt) - Math.max(...recorded) > 2 * 86400000) rec('catalog-behind', 'Low', 'Update last_run (and history) in its catalog entries to ' + fmtDay(Date.parse(lastRun.startedAt), tz) + ', so the dashboard tabs show its real activity.', 'Newest run seen ' + fmtLocal(lastRun.startedAt, tz) + '; catalog records ' + fmtDay(Math.max(...recorded), tz));
+  if (agent.model && AI_MODEL.test(agent.model) && !agent.budget) rec('model-without-cap', 'Low', 'Document its spend cap in the catalog (budget), so Atlas can show it and the agent stops when it is reached.', 'Model: ' + String(agent.model).slice(0, 80) + '; budget not documented');
+  if (Array.isArray(agent.outputs) && !agent.outputs.length) rec('outputs-undocumented', 'Low', 'List what it delivers under registry.responsibilities.outputs, so its team lead can check each output.', 'No outputs in its registry entry');
   if (ctx.atlas.connected && readable && runs.length && sum('memoryItems') === 0) rec('memory-empty', 'Low', 'Record a lesson in Atlas memory after a failure or a fix, so the next run starts from it.', '0 memory items for its runs');
   recs.sort((x, y) => PRIORITY[x.priority] - PRIORITY[y.priority]);
 
@@ -247,7 +350,12 @@ function agentReport(agent, ctx) {
     memory_service: ctx.atlas.connected ? 'Connected' : ctx.atlas.note,
     budget: agent.budget || NOT_DOCUMENTED, stale_flags: stale.join(' · ') || 'None', recommendations: recs.length,
   };
-  return { row, recs, runs, schedules, busy: busyOf(runs, schedules, tz) };
+  row.team = org ? org.team : 'Team not read';
+  const series = seriesOf(runs, now, tz);
+  const detail = { title: agent.title || agent.role, purpose: agent.purpose || '', problem: agent.problem || '', tasks: agent.tasks || [], tools: agent.tools || [], inputs: agent.inputs || [], outputs: agent.outputs || [],
+    model: agent.model || '', runtime: agent.runtime || '', trigger: agent.trigger || '', org, workflows: workflowsOf(agent, ctx), days: series.days, hours: series.hours, readable: !!readable, state,
+    mix: { scheduled, event, manual, other: runs.length - scheduled - event - manual } };
+  return { row, recs, runs, schedules, busy: busyOf(runs, schedules, tz), detail };
 }
 
 // ---------------------------------------------------------------- the cycle
@@ -263,6 +371,7 @@ function sourcesOf(ctx, agents, extra) {
     { source: 'n8n executions', holds: 'Runs, durations, modes; workflow published or draft, schedules, saving settings', collected_at: at, coverage: ctx.n8nFrom ? fmtDay(Date.parse(ctx.n8nFrom), tz) + ' to ' + to : 'No executions seen', retention: ctx.n8nFrom ? 'About ' + Math.max(1, Math.round((ctx.nowMs - Date.parse(ctx.n8nFrom)) / 86400000)) + ' days (oldest execution n8n still keeps)' : 'Unknown', availability: avail(n8nIds.length, n8nBad), note: plural(n8nIds.length, 'workflow') + ' read with a read-only key; workflows that do not save successes show only failures' },
     { source: 'GitHub Actions', holds: 'Workflow runs and cron schedules', collected_at: at, coverage: fmtDay(ctx.nowMs - GITHUB_DAYS * 86400000, tz) + ' to ' + to, retention: 'Last ' + GITHUB_DAYS + ' days read (GitHub keeps longer)', availability: avail(ghKeys.length, ghBad), note: plural(ghKeys.length, 'workflow file') + ', read only, newest 100 runs per file' + (ctx.ghTotal ? ' (' + ghKeys.filter((k) => (ctx.ghTotal.get(k) || 0) > (ctx.ghRuns.get(k) || []).length).length + ' cut short)' : '') },
     { source: 'Atlas records (memory service)', holds: 'Runs, failures, tokens, cost, memory items and feedback per agent (counts only)', collected_at: at, coverage: ctx.atlas.connected ? 'Last ' + (ctx.atlas.windowDays || 30) + ' days' : 'None', retention: ctx.atlas.connected ? 'Database (permanent)' : 'Unknown until connected', availability: ctx.atlas.connected ? 'Available' : 'Not connected', note: ctx.atlas.note },
+    { source: 'Teams and links', holds: 'Each agent\'s team and lead (src/catalog/essentialRoles.ts), and who depends on whom (catalog dependencies)', collected_at: at, coverage: 'Current main branch', retention: 'Git history', availability: (ctx.teams || []).length ? 'Available' : 'Not connected', note: (ctx.teams || []).length ? plural(ctx.teams.length, 'team') + ', ' + plural((ctx.catalog || []).length, 'catalog entry') : 'Teams not read: team, lead and cross-team links show as not read' },
     { source: 'Report times', holds: 'Each agent\'s daily report time', collected_at: at, coverage: 'Current', retention: 'Git history', availability: 'Available', note: (extra && extra.slotSource) || 'catalog/workspace/self-reports.yaml' },
   ];
   return rows;
@@ -283,53 +392,238 @@ function recRows(reports, nowIso) {
 
 // ---------------------------------------------------------------- PDF (Helvetica, Letter, no outside service)
 
+/** Width and height of a baseline or progressive JPEG, and its colour components; null if it is not one. */
+function jpegInfo(buf) {
+  if (!buf || buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) { i++; continue; }
+    const m = buf[i + 1], len = buf.readUInt16BE(i + 2);
+    if (m >= 0xc0 && m <= 0xc2) return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7), comps: buf[i + 9] };
+    i += 2 + len;
+  }
+  return null;
+}
+const PALETTE = { ink: '#1F2933', deep: '#0F3D2E', teal: '#0F766E', mint: '#ECFDF5', pale: '#E6F4EE', grey: '#6B7280', line: '#D1D5DB', soft: '#F3F4F6', ok: '#15803D', bad: '#B91C1C', warn: '#B45309', info: '#1D4ED8', other: '#9CA3AF' };
+
 function buildPdf(c) {
-  const tz = c.tz || DEFAULT_TZ;
+  const tz = c.tz || DEFAULT_TZ, P = PALETTE;
   const W = 612, H = 792, X0 = 44, X1 = W - 44;
   const pages = []; let ops = [], y = 0;
   const lat = (s) => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/→/g, '->').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
   const esc = (s) => lat(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
   const rgb = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(' ');
+  const n1 = (v) => v.toFixed(1);
   const widthOf = (s, size, bold) => lat(s).length * size * (bold ? 0.56 : 0.5);
-  const text = (x, yy, s, size, bold, color) => ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + rgb(color || '#1F2933') + ' rg ' + x.toFixed(1) + ' ' + yy.toFixed(1) + ' Td (' + esc(s) + ') Tj ET');
-  const rect = (x, yy, w, h, color) => ops.push(rgb(color) + ' rg ' + [x, yy, w, h].map((v) => v.toFixed(1)).join(' ') + ' re f');
+  const fit = (s, size, maxW, bold) => { let t = lat(s); if (widthOf(t, size, bold) <= maxW) return t; while (t.length > 1 && widthOf(t + '...', size, bold) > maxW) t = t.slice(0, -1); return t + '...'; };
+  const text = (x, yy, s, size, bold, color) => ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + rgb(color || P.ink) + ' rg ' + n1(x) + ' ' + n1(yy) + ' Td (' + esc(s) + ') Tj ET');
+  const textC = (cx, yy, s, size, bold, color) => text(cx - widthOf(s, size, bold) / 2, yy, s, size, bold, color);
+  const rect = (x, yy, w, h, color) => ops.push(rgb(color) + ' rg ' + [x, yy, w, h].map(n1).join(' ') + ' re f');
+  const box = (x, yy, w, h, stroke, fill, lw) => ops.push((fill ? rgb(fill) + ' rg ' : '') + rgb(stroke) + ' RG ' + (lw || 0.8) + ' w ' + [x, yy, w, h].map(n1).join(' ') + ' re ' + (fill ? 'B' : 'S'));
+  const line = (x1, y1, x2, y2, color, lw, dash) => ops.push('q ' + rgb(color) + ' RG ' + (lw || 0.8) + ' w ' + (dash ? '[2 2] 0 d ' : '') + [x1, y1].map(n1).join(' ') + ' m ' + [x2, y2].map(n1).join(' ') + ' l S Q');
+  const arrow = (x1, y1, x2, y2, color) => { line(x1, y1, x2, y2, color, 0.9); const a = Math.atan2(y2 - y1, x2 - x1), L = 5; ops.push(rgb(color) + ' rg ' + [x2, y2].map(n1).join(' ') + ' m ' + [x2 - L * Math.cos(a - 0.45), y2 - L * Math.sin(a - 0.45)].map(n1).join(' ') + ' l ' + [x2 - L * Math.cos(a + 0.45), y2 - L * Math.sin(a + 0.45)].map(n1).join(' ') + ' l f'); };
+  const circlePath = (cx, cy, r) => { const k = 0.5523 * r; return [cx + r, cy].map(n1).join(' ') + ' m ' + [cx + r, cy + k, cx + k, cy + r, cx, cy + r].map(n1).join(' ') + ' c ' + [cx - k, cy + r, cx - r, cy + k, cx - r, cy].map(n1).join(' ') + ' c ' + [cx - r, cy - k, cx - k, cy - r, cx, cy - r].map(n1).join(' ') + ' c ' + [cx + k, cy - r, cx + r, cy - k, cx + r, cy].map(n1).join(' ') + ' c'; };
+  const dot = (cx, cy, r, color) => ops.push(rgb(color) + ' rg ' + circlePath(cx, cy, r) + ' f');
   const wrap = (s, size, maxW, bold) => { const words = lat(s).split(/\s+/), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (widthOf(t, size, bold) > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines.length ? lines : ['']; };
-  const footer = () => { text(X0, 24, 'Atlas · Data Intelligence Center · agent self-reports · ' + c.stamp + '. Deterministic counts, no AI. Recommendations are suggestions; nothing was changed.', 6.5, false, '#6B7280'); text(X1 - 30, 24, 'Page ' + (pages.length + 1), 7, false, '#6B7280'); };
+  // Portraits: one image object each, drawn in a circle; initials when there is no picture.
+  const images = [];
+  const imageOf = {};
+  for (const [id, b64] of Object.entries(c.portraits || {})) { try { const buf = Buffer.from(String(b64), 'base64'), info = jpegInfo(buf); if (info && (info.comps === 3 || info.comps === 1)) { imageOf[id] = 'Im' + (images.length + 1); images.push({ name: imageOf[id], buf, ...info }); } } catch (e) { /* no picture */ } }
+  const initials = (name) => lat(name).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const portrait = (id, name, cx, cy, r) => {
+    dot(cx, cy, r + 2, '#FFFFFF');
+    if (imageOf[id]) ops.push('q ' + circlePath(cx, cy, r) + ' W n ' + n1(2 * r) + ' 0 0 ' + n1(2 * r) + ' ' + n1(cx - r) + ' ' + n1(cy - r) + ' cm /' + imageOf[id] + ' Do Q');
+    else { dot(cx, cy, r, P.teal); textC(cx, cy - r * 0.28, initials(name), r * 0.8, true, '#FFFFFF'); }
+  };
+  const footer = () => { text(X0, 24, 'Atlas · Data Intelligence Center · agent self-reports · ' + c.stamp + '. Deterministic counts, no AI. Recommendations are suggestions; nothing was changed.', 6.5, false, P.grey); text(X1 - 30, 24, 'Page ' + (pages.length + 1), 7, false, P.grey); };
   const newPage = () => { if (ops.length) { footer(); pages.push(ops.join('\n')); } ops = []; y = H - 50; };
   const need = (h) => { if (y - h < 48) newPage(); };
   const para = (s, size, bold, color, x, maxW) => { size = size || 9; x = x == null ? X0 : x; maxW = maxW || X1 - x; for (const l of wrap(s, size, maxW, bold)) { need(size * 1.35); text(x, y, l, size, bold, color); y -= size * 1.35; } };
-  const heading = (s) => { need(30); y -= 10; para(s, 13, true, '#0F3D2E'); y -= 4; };
+  const heading = (s, keep) => { need(30 + (keep || 0)); y -= 10; para(s, 13, true, P.deep); y -= 4; };
+  const sub = (s, keep) => { need(18 + (keep || 0)); y -= 4; para(s, 9.5, true, P.deep); y -= 2; };
+  const bullets = (items, size) => { for (const it of items) { const ls = wrap(it, size || 8, X1 - X0 - 14); need(ls.length * 10.5); dot(X0 + 4, y + 2.5, 1.4, P.teal); ls.forEach((l, j) => text(X0 + 12, y - j * 10.5, l, size || 8)); y -= ls.length * 10.5; } };
+
+  // ------------------------------------------------------------ charts (drawn, never filled in with guesses)
+  /** Stacked bars of runs per day: green succeeded, red failed, grey other. Unread or no data draws an empty frame that says why. */
+  const dayChart = (d, x, top, w, h, empty) => {
+    text(x, top, 'Runs per day, last ' + d.days.length + ' days (New York)', 8, true, P.deep);
+    const y0 = top - h - 14, ch = h - 14;
+    const max = Math.max(0, ...d.days.map((v) => v.ok + v.bad + v.other));
+    line(x, y0, x + w, y0, P.line, 0.6);
+    if (empty || !max) { textC(x + w / 2, y0 + ch / 2, empty || 'No runs in the last ' + d.days.length + ' days', 8, false, P.grey); }
+    const top1 = Math.max(1, max), bw = w / d.days.length;
+    if (max) { for (const g of [0.5, 1]) { const gy = y0 + ch * g; line(x, gy, x + w, gy, P.soft, 0.4); text(x - 14, gy - 2, String(Math.round(top1 * g)), 6, false, P.grey); } }
+    d.days.forEach((v, i) => {
+      const bx = x + i * bw + bw * 0.18, bwi = bw * 0.64; let yy = y0;
+      if (!empty) for (const [n, col] of [[v.ok, P.ok], [v.bad, P.bad], [v.other, P.other]]) { if (!n) continue; const hh = (n / top1) * ch; rect(bx, yy, bwi, hh, col); yy += hh; }
+      if (i % 2 === 0 || d.days.length <= 7) textC(x + i * bw + bw / 2, y0 - 9, v.label.split(' ')[0], 6, false, P.grey);
+    });
+    let lx = x; for (const [lab, col] of [['Succeeded', P.ok], ['Failed', P.bad], ['Other', P.other]]) { rect(lx, y0 - 21, 6, 6, col); text(lx + 9, y0 - 20, lab, 6.5, false, P.grey); lx += 52; }
+  };
+  /** Runs by hour of day (24 bars). */
+  const hourChart = (d, x, top, w, h, empty) => {
+    text(x, top, 'When it runs: runs by hour of day (New York)', 8, true, P.deep);
+    const y0 = top - h - 14, ch = h - 14, max = Math.max(0, ...d.hours), bw = w / 24;
+    line(x, y0, x + w, y0, P.line, 0.6);
+    if (empty || !max) textC(x + w / 2, y0 + ch / 2, empty || 'No runs to place', 8, false, P.grey);
+    if (!empty && max) d.hours.forEach((n, i) => { if (n) rect(x + i * bw + bw * 0.15, y0, bw * 0.7, (n / max) * ch, P.teal); });
+    for (const hh of [0, 6, 12, 18]) text(x + hh * bw, y0 - 9, hourLabel(hh), 6, false, P.grey);
+    if (!empty && max) text(x + w - 40, top, 'peak ' + max, 6.5, false, P.grey);
+  };
+  /** One bar split by how runs started. */
+  const mixBar = (d, x, top, w, empty) => {
+    text(x, top, 'How runs start', 8, true, P.deep);
+    const m = d.mix, total = m.scheduled + m.event + m.manual + m.other, by = top - 20;
+    if (empty || !total) { box(x, by, w, 10, P.line); textC(x + w / 2, by + 2, empty || 'No runs', 7, false, P.grey); return; }
+    let xx = x; const parts = [['Scheduled', m.scheduled, P.teal], ['Event', m.event, P.info], ['By hand', m.manual, P.warn], ['Other', m.other, P.other]];
+    for (const [, n, col] of parts) { if (!n) continue; const ww = (n / total) * w; rect(xx, by, ww, 10, col); xx += ww; }
+    let lx = x; for (const [lab, n, col] of parts) { if (!n) continue; rect(lx, by - 12, 6, 6, col); const t = lab + ' ' + n; text(lx + 9, by - 11, t, 6.5, false, P.grey); lx += widthOf(t, 6.5) + 20; }
+  };
+
+  // ------------------------------------------------------------ diagrams
+  const stateColor = (st, last) => (/^Not/.test(st) ? P.other : last === 'failed' ? P.bad : st === 'Draft' ? P.warn : P.ok);
+  /** Khaneil -> Command Center -> team (lead) -> members, with this agent highlighted. */
+  const orgDiagram = (a, d) => {
+    const o = d.org, h = 128; need(h + 20); const top = y;
+    const bw = 150, bh = 26, cx = (X0 + X1) / 2;
+    const node = (x, yy, w, title, sub2, hl) => { box(x, yy, w, bh, hl ? P.teal : P.line, hl ? P.mint : '#FFFFFF', hl ? 1.6 : 0.8); textC(x + w / 2, yy + 15, fit(title, 8, w - 8, true), 8, true, P.deep); if (sub2) textC(x + w / 2, yy + 5, fit(sub2, 6.5, w - 8), 6.5, false, P.grey); };
+    if (!o || o.team === 'Team not read') { para('Team not read this cycle: the organization chart needs src/catalog/essentialRoles.ts on main.', 8, false, P.grey); return; }
+    if (o.team === 'No team') { para('No team lists this agent yet, so no team lead reviews its work (see its suggestions).', 8, true, P.warn); return; }
+    // Khaneil -> Command Center on the top row; the agent's team below it (or the Command Center itself).
+    const inCommand = o.team === o.commandTeam;
+    const y1 = top - bh, y2 = inCommand ? y1 : y1 - 40, y3 = y2 - 40;
+    node(cx - bw / 2 - 90, y1, bw - 30, 'Khaneil', 'Owner: approves and merges', false);
+    node(cx - bw / 2 + 80, y1, bw + 20, o.commandTeam || 'Atlas Command Center', o.commandLead ? 'Led by ' + o.commandLead + (inCommand ? ' · this team' : '') : '', inCommand && o.isLead);
+    arrow(cx - bw / 2 + 30, y1 + bh / 2, cx - bw / 2 + 78, y1 + bh / 2, P.grey);
+    const tcx = inCommand ? cx - bw / 2 + 80 + (bw + 20) / 2 : cx;
+    if (!inCommand) { node(cx - bw / 2, y2, bw, o.team, o.lead ? 'Team lead: ' + o.lead : '', o.isLead); arrow(cx + 5, y1, cx, y2 + bh + 1, P.grey); }
+    const people = o.isLead ? o.members : [o.lead, ...o.members.filter((m) => m !== o.lead), a.agent].filter((v, i, arr) => v && arr.indexOf(v) === i);
+    const show = (o.isLead ? [a.agent, ...people] : people).slice(0, 6), mw = Math.min(110, (X1 - X0 - (show.length - 1) * 8) / Math.max(1, show.length));
+    const startX = Math.max(X0, Math.min(X1 - (show.length * mw + (show.length - 1) * 8), tcx - (show.length * mw + (show.length - 1) * 8) / 2));
+    show.forEach((nm, i) => { const x = startX + i * (mw + 8); node(x, y3, mw, nm, nm === a.agent ? 'This report' : nm === o.lead ? 'Lead' : 'Teammate', nm === a.agent); line(x + mw / 2, y3 + bh, tcx, y2, P.line, 0.6); });
+    y = y3 - 12;
+    para(o.team + ': ' + o.teamPurpose, 7.5, false, '#374151');
+  };
+  /** Inputs -> the agent (trigger) -> each workflow (coloured by state) -> outputs. */
+  const flowDiagram = (a, d) => {
+    const wfs = d.workflows.slice(0, 7), extra = d.workflows.length - wfs.length;
+    const rows = Math.max(1, wfs.length), bh = 22, gap = 6, h = Math.max(70, rows * (bh + gap) + 10);
+    need(h + 30); const top = y;
+    const colW = (X1 - X0 - 3 * 22) / 4, xs = [0, 1, 2, 3].map((i) => X0 + i * (colW + 22));
+    const midY = top - h / 2;
+    const listBox = (x, title, items, empty) => { const its = items.length ? items.slice(0, 5) : [empty]; const bhh = 16 + its.length * 10; const yy = midY - bhh / 2; box(x, yy, colW, bhh, P.line, P.soft); text(x + 6, yy + bhh - 11, title, 7.5, true, P.deep); its.forEach((t, i) => text(x + 6, yy + bhh - 22 - i * 10, fit(t, 7, colW - 12), 7, false, items.length ? P.ink : P.grey)); return yy; };
+    listBox(xs[0], 'Inputs', d.inputs, 'Not documented');
+    const ah = 44; box(xs[1], midY - ah / 2, colW, ah, P.teal, P.mint, 1.4); textC(xs[1] + colW / 2, midY + 8, fit(a.agent, 8.5, colW - 8, true), 8.5, true, P.deep);
+    textC(xs[1] + colW / 2, midY - 3, fit(d.title || a.role, 6.5, colW - 8), 6.5, false, P.grey); textC(xs[1] + colW / 2, midY - 13, fit('Trigger: ' + (d.trigger || 'Not documented'), 6.5, colW - 8), 6.5, false, P.grey);
+    arrow(xs[0] + colW + 2, midY, xs[1] - 2, midY, P.grey);
+    const startY = midY + (rows * (bh + gap) - gap) / 2 - bh;
+    if (!wfs.length) { box(xs[2], midY - bh / 2, colW, bh, P.line, '#FFFFFF'); textC(xs[2] + colW / 2, midY - 2, 'No workflow linked', 7, false, P.grey); arrow(xs[1] + colW + 2, midY, xs[2] - 2, midY, P.grey); }
+    wfs.forEach((w, i) => { const yy = startY - i * (bh + gap), col = stateColor(w.state, w.lastStatus);
+      box(xs[2], yy, colW, bh, col, '#FFFFFF', 1); rect(xs[2], yy, 3, bh, col);
+      text(xs[2] + 7, yy + 12, fit(w.name, 7, colW - 12, true), 7, true, P.ink);
+      text(xs[2] + 7, yy + 4, fit(w.source + ' · ' + w.state + (w.read && w.runs != null ? ' · ' + plural(w.runs, 'run') + (w.bad ? ', ' + w.bad + ' failed' : '') : ''), 6, colW - 12), 6, false, P.grey);
+      arrow(xs[1] + colW + 2, midY, xs[2] - 2, yy + bh / 2, P.grey); arrow(xs[2] + colW + 2, yy + bh / 2, xs[3] - 2, midY, P.line); });
+    listBox(xs[3], 'Outputs', d.outputs, 'Not documented');
+    y = top - h - 6;
+    if (extra > 0) para('+ ' + extra + ' more workflows in the table below.', 7, false, P.grey);
+    let lx = X0; for (const [lab, col] of [['Published or active', P.ok], ['Latest run failed', P.bad], ['Draft', P.warn], ['Not read', P.other]]) { rect(lx, y - 1, 6, 6, col); text(lx + 9, y, lab, 6.5, false, P.grey); lx += widthOf(lab, 6.5) + 22; }
+    y -= 12;
+  };
+  const table = (cols, rows) => {
+    need(18 + Math.min(rows.length, 3) * 12); rect(X0, y - 5, X1 - X0, 15, P.deep); cols.forEach((col) => text(col.x + 3, y - 1, col.t, 7, true, '#FFFFFF')); y -= 16;
+    rows.forEach((r, i) => { need(12); if (i % 2) rect(X0, y - 4, X1 - X0, 12, P.soft); cols.forEach((col, j) => text(col.x + 3, y - 1, fit(r[j] == null ? '' : r[j], 7, col.w - 6, j === 0), 7, j === 0, r.colors && r.colors[j] ? r.colors[j] : P.ink)); y -= 12; });
+    y -= 4;
+  };
+
+  // ------------------------------------------------------------ the pages
   newPage();
-  rect(0, H - 120, W, 120, '#0F3D2E');
-  text(X0, H - 62, c.title || 'Atlas Agent Self-Reports', 24, true, '#FFFFFF');
-  text(X0, H - 84, c.subtitle || 'Operational review of every agent, reported to the Data Intelligence Center', 11, false, '#D1FAE5');
-  text(X0, H - 102, 'Collected ' + c.stamp + ' (' + (tz === DEFAULT_TZ ? 'New York' : tz) + ') · ' + c.mode + ' · ' + c.scheduleState, 8, false, '#A7F3D0');
-  y = H - 150;
+  const solo = c.single && c.agents.length === 1 ? c.agents[0] : null;
+  const soloD = solo ? (c.details || {})[solo.agent_id] : null;
+  rect(0, H - 130, W, 130, P.deep);
+  const tx = solo ? X0 + 112 : X0;
+  if (solo) portrait(solo.agent_id, solo.agent, X0 + 46, H - 66, 44);
+  text(tx, H - 58, fit(c.title || 'Atlas Agent Self-Reports', 24, X1 - tx, true), 24, true, '#FFFFFF');
+  for (const [i, l] of wrap(c.subtitle || 'Operational review of every agent, reported to the Data Intelligence Center', 10.5, X1 - tx).slice(0, 2).entries()) text(tx, H - 78 - i * 13, l, 10.5, false, '#D1FAE5');
+  for (const [i, l] of wrap('Collected ' + c.stamp + ' (' + (tz === DEFAULT_TZ ? 'New York' : tz) + ') · ' + c.mode + ' · ' + c.scheduleState, 7.5, X1 - tx).slice(0, 2).entries()) text(tx, H - 106 - i * 10, l, 7.5, false, '#A7F3D0');
+  y = H - 158;
   const k = c.counts;
-  const tiles = [['Agents', k.agents], ['With run data', k.read], ['Runs seen', k.runs], ['Failed', k.failed], ['Suggestions', k.recs]];
+  const tiles = solo ? [['Runs seen', solo.data_state === 'No data' || solo.data_state === 'Not connected' ? solo.data_state : k.runs], ['Failed', solo.failed === '' ? 'Unknown' : solo.failed], ['Success rate', /%$/.test(String(solo.success_rate)) ? solo.success_rate : '-'], ['Workflows', soloD ? soloD.workflows.length : '-'], ['Suggestions', k.recs]]
+    : [['Agents', k.agents], ['With run data', k.read], ['Runs seen', k.runs], ['Failed', k.failed], ['Suggestions', k.recs]];
   const tw = (X1 - X0 - 4 * 8) / 5;
-  tiles.forEach(([label, v], i) => { const x = X0 + i * (tw + 8); rect(x, y - 46, tw, 52, '#ECFDF5'); text(x + 10, y - 14, c.note && (label === 'Runs seen' || label === 'Failed') ? 'No data' : String(v), 18, true, '#0F3D2E'); text(x + 10, y - 34, label, 8, false, '#4B5563'); });
+  tiles.forEach(([label, v], i) => { const x = X0 + i * (tw + 8); rect(x, y - 46, tw, 52, P.mint); const s = String(v); text(x + 10, y - 14, fit(s, s.length > 6 ? 11 : 18, tw - 16, true), s.length > 6 ? 11 : 18, true, P.deep); text(x + 10, y - 34, label, 8, false, '#4B5563'); });
   y -= 72;
   heading('Executive summary');
-  if (c.note) para(c.note, 9.5, true, '#B45309');
-  para((c.title ? plural(k.agents, 'agent') + ' in this report' : k.agents + ' agents in the catalog') + '. Run data was read for ' + k.read + '; ' + k.noData + ' have no workflow linked (no data, not zero runs)' + (k.notConnected ? ' and ' + k.notConnected + ' could not be read (not connected)' : '') + '. ' + k.runs + ' runs seen, ' + k.failed + ' failed' + (k.successRate == null ? '' : ' (' + k.successRate + '% of finished runs succeeded)') + '. Windows differ by source: see Sources at the end.', 9);
-  para(k.recs + ' suggestions (' + k.high + ' high, ' + k.medium + ' medium, ' + k.low + ' low) for ' + new Set(c.recs.map((r) => r.agent_id)).size + ' agents. ' + k.stale + ' agents carry stale-data warnings. Atlas memory service: ' + c.memory + '.', 9);
-  if (c.failures && c.failures.length) para('Not completed this cycle: ' + c.failures.join('; ') + '. Retry by running the workflow by hand.', 8.5, true, '#B91C1C');
-  if (c.sheetUrl) para('Live sheet: ' + c.sheetUrl, 8, false, '#0F766E');
+  if (c.note) para(c.note, 9.5, true, P.warn);
+  if (solo) {
+    const o = soloD && soloD.org;
+    para(solo.agent + ' is the ' + ((soloD && soloD.title) || solo.role) + (o && o.team !== 'Team not read' ? (o.isLead ? ', leading the ' + o.team + ' team' : ' in the ' + o.team + ' team, led by ' + o.lead) : '') + '. Catalog status ' + solo.catalog_status + '; live state: ' + solo.live_state + '. ' + (solo.data_state === 'No data' || solo.data_state === 'Not connected' ? solo.runs_seen + '.' : solo.runs_seen + ' (' + solo.window + '), ' + solo.failed + ' failed' + (/%$/.test(String(solo.success_rate)) ? ', ' + solo.success_rate + ' of finished runs succeeded' : '') + '. Last run: ' + solo.last_run + '.'), 9);
+    if (o) para('Works with: depends on ' + plural(o.dependsOn.length, 'catalog entry') + (o.dependsOn.filter((x) => x.crossTeam).length ? ' (' + o.dependsOn.filter((x) => x.crossTeam).length + ' in other teams)' : '') + '; ' + plural(o.dependents.length, 'entry') + (o.dependents.length === 1 ? ' depends' : ' depend') + ' on its work.', 9);
+    para(plural(k.recs, 'suggestion') + ' (' + k.high + ' high, ' + k.medium + ' medium, ' + k.low + ' low). Atlas records: ' + c.memory + '.', 9);
+  } else {
+    para(k.agents + ' agents in the catalog. Run data was read for ' + k.read + '; ' + k.noData + ' have no workflow linked (no data, not zero runs)' + (k.notConnected ? ' and ' + k.notConnected + ' could not be read (not connected)' : '') + '. ' + k.runs + ' runs seen, ' + k.failed + ' failed' + (k.successRate == null ? '' : ' (' + k.successRate + '% of finished runs succeeded)') + '. Windows differ by source: see Sources at the end.', 9);
+    para(k.recs + ' suggestions (' + k.high + ' high, ' + k.medium + ' medium, ' + k.low + ' low) for ' + new Set(c.recs.map((r) => r.agent_id)).size + ' agents. ' + k.stale + ' agents carry stale-data warnings. Atlas memory service: ' + c.memory + '.', 9);
+  }
+  if (c.failures && c.failures.length) para('Not completed this cycle: ' + c.failures.join('; ') + '. Retry by running the workflow by hand.', 8.5, true, P.bad);
+  if (c.sheetUrl) para('Live sheet: ' + c.sheetUrl, 8, false, P.teal);
+
+  if (!solo && (c.teams || []).length) {
+    heading('The Atlas organization', 150);
+    para('Seven teams (Agent Organization 2.0). Runs and failures are summed over the agents read this cycle; unread agents count as unknown, not zero.', 8, false, '#374151');
+    const byTeam = c.teams.map((t) => { const rows = c.agents.filter((r) => (t.agents || []).includes(r.agent_id)); const num = (kk) => rows.reduce((s2, r) => s2 + (typeof r[kk] === 'number' ? r[kk] : 0), 0);
+      return { t, rows, runs: num('runs_total'), failed: num('failed'), recs: c.recs.filter((r) => rows.some((x) => x.agent_id === r.agent_id)).length, unread: rows.filter((r) => typeof r.runs_total !== 'number').length }; });
+    const max = Math.max(1, ...byTeam.map((b) => b.runs)), labelW = 150, barW = X1 - X0 - labelW - 110;
+    need(byTeam.length * 16 + 20);
+    for (const b of byTeam) { text(X0, y, fit(b.t.name, 8, labelW - 6, true), 8, true, P.deep); text(X0, y - 8, fit('Lead ' + b.t.lead + ' · ' + plural(b.rows.length, 'agent'), 6.5, labelW - 6), 6.5, false, P.grey);
+      const okW = ((b.runs - b.failed) / max) * barW, badW = (b.failed / max) * barW; rect(X0 + labelW, y - 6, okW, 9, P.ok); rect(X0 + labelW + okW, y - 6, badW, 9, P.bad);
+      text(X0 + labelW + okW + badW + 5, y - 4, b.runs + ' runs, ' + b.failed + ' failed' + (b.unread ? ', ' + b.unread + ' unread' : '') + ' · ' + b.recs + ' suggestions', 7, false, '#374151'); y -= 19; }
+    y -= 4;
+  }
+
   heading('Report schedule (every day)');
   const cols = [[X0, 'Time'], [X0 + 50, 'Agent'], [X0 + 170, 'Why this time']];
-  need(18); rect(X0, y - 5, X1 - X0, 16, '#0F3D2E'); cols.forEach(([x, h]) => text(x + 4, y, h, 8, true, '#FFFFFF')); y -= 18;
-  c.schedule.forEach((s, i) => { const lines = wrap(s.why || s.state || '', 8, X1 - X0 - 176); const h = 12 * lines.length + 2; need(h); if (i % 2) rect(X0, y - h + 9, X1 - X0, h, '#F3F4F6');
-    text(X0 + 4, y, s.reports_at_et || '-', 8, true); text(X0 + 54, y, s.agent, 8); lines.forEach((l, j) => text(X0 + 174, y - j * 12, l, 8, false, '#374151')); y -= h; });
+  need(18); rect(X0, y - 5, X1 - X0, 16, P.deep); cols.forEach(([x, hh]) => text(x + 4, y, hh, 8, true, '#FFFFFF')); y -= 18;
+  c.schedule.forEach((s, i) => { const lines = wrap(s.why || s.state || '', 8, X1 - X0 - 176); const hh = 12 * lines.length + 2; need(hh); if (i % 2) rect(X0, y - hh + 9, X1 - X0, hh, P.soft);
+    text(X0 + 4, y, s.reports_at_et || '-', 8, true); text(X0 + 54, y, s.agent, 8); lines.forEach((l, j) => text(X0 + 174, y - j * 12, l, 8, false, '#374151')); y -= hh; });
   y -= 10;
   const recsBy = new Map(); for (const r of c.recs) { if (!recsBy.has(r.agent_id)) recsBy.set(r.agent_id, []); recsBy.get(r.agent_id).push(r); }
   const colW = (X1 - X0) / 2;
   for (const a of c.agents) {
-    need(170);
-    rect(X0, y - 8, X1 - X0, 24, '#E6F4EE'); rect(X0, y - 8, 4, 24, '#0F766E');
-    text(X0 + 12, y, a.agent + ' · ' + a.role, 11, true, '#0F3D2E');
-    text(X1 - 130, y, 'Reports at ' + (a.reports_at_et || '-'), 8, true, '#0F766E');
-    y -= 28;
+    const d = (c.details || {})[a.agent_id];
+    if (!solo) newPage(); else need(170);
+    rect(X0, y - 12, X1 - X0, 32, P.pale); rect(X0, y - 12, 4, 32, P.teal);
+    if (!solo) portrait(a.agent_id, a.agent, X0 + 22, y + 4, 13);
+    const nx = solo ? X0 + 12 : X0 + 42;
+    text(nx, y + 4, fit(a.agent + ' · ' + ((d && d.title) || a.role), 11, X1 - nx - 140, true), 11, true, P.deep);
+    text(nx, y - 7, fit((d && d.org ? d.org.team + (d.org.lead && !d.org.isLead ? ' · lead ' + d.org.lead : d.org.isLead ? ' · team lead' : '') : a.works_in), 7.5, X1 - nx - 140), 7.5, false, P.grey);
+    text(X1 - 130, y + 4, 'Reports at ' + (a.reports_at_et || '-'), 8, true, P.teal);
+    y -= 30;
+    if (d) {
+      sub('Role and mission');
+      if (d.purpose) para(d.purpose, 8.5);
+      if (d.problem) para('Why it exists: ' + d.problem, 8, false, '#374151');
+      if (d.tasks.length) bullets(d.tasks.slice(0, 6));
+      para([d.tools.length ? 'Tools: ' + d.tools.join(', ') : '', d.model ? 'Model: ' + d.model : '', d.runtime ? 'Runs on: ' + d.runtime : ''].filter(Boolean).join(' · ') || 'Tools, model and runtime: not documented', 7.5, false, P.grey);
+      sub('Where it sits in the Atlas organization', 130); orgDiagram(a, d);
+      sub('How its work flows', 90); flowDiagram(a, d);
+      if (d.org) {
+        sub('Works with (from catalog dependencies)', 30);
+        if (d.org.dependsOn.length) table([{ x: X0, w: 150, t: 'Depends on' }, { x: X0 + 150, w: 100, t: 'Owner' }, { x: X0 + 250, w: 100, t: 'Team' }, { x: X0 + 350, w: X1 - X0 - 350, t: 'Health this cycle' }],
+          d.org.dependsOn.slice(0, 10).map((x) => Object.assign([x.name, x.owner, x.team + (x.crossTeam ? ' (other team)' : ''), x.health], { colors: [null, null, x.crossTeam ? P.info : null, x.failing ? P.bad : /^Not/.test(x.health) ? P.grey : null] })));
+        else para('Depends on: no other catalog entry.', 7.5, false, P.grey);
+        if (d.org.needs && d.org.needs.length) para('Also needs (outside the catalog): ' + d.org.needs.join(', '), 7.5, false, '#374151');
+        if (d.org.dependents.length) table([{ x: X0, w: 150, t: 'Relied on by' }, { x: X0 + 150, w: 100, t: 'Owner' }, { x: X0 + 250, w: 100, t: 'Team' }, { x: X0 + 350, w: X1 - X0 - 350, t: 'Uses' }],
+          d.org.dependents.slice(0, 10).map((x) => Object.assign([x.name, x.owner, x.team + (x.crossTeam ? ' (other team)' : ''), x.on.join(', ')], { colors: [null, null, x.crossTeam ? P.info : null, null] })));
+        else para('Relied on by: no other catalog entry lists it as a dependency.', 7.5, false, P.grey);
+      }
+      if (d.workflows.length) { sub('Each workflow', 30); table([{ x: X0, w: 150, t: 'Workflow' }, { x: X0 + 150, w: 100, t: 'Run for' }, { x: X0 + 250, w: 70, t: 'State' }, { x: X0 + 320, w: 34, t: 'Runs' }, { x: X0 + 354, w: 38, t: 'Failed' }, { x: X0 + 392, w: 42, t: 'Success' }, { x: X0 + 434, w: X1 - X0 - 434, t: 'Last run' }],
+        d.workflows.map((w) => Object.assign([w.name, w.owner, w.source + ' ' + w.state, w.read ? w.runs : '-', w.read ? w.bad : '-', w.rate || '-', w.last || (w.read ? 'None in window' : 'Unknown')], { colors: [null, null, stateColor(w.state, w.lastStatus), null, w.bad ? P.bad : null, null, w.lastStatus === 'failed' ? P.bad : null] }))); }
+      sub('Activity charts', 130);
+      const empty = d.state === 'no-workflow' ? 'No data: no workflow linked' : d.state === 'not-connected' ? 'Not connected: runs unknown' : '';
+      need(120); const top = y; const half = (X1 - X0 - 24) / 2;
+      dayChart(d, X0 + 14, top, half - 14, 86, empty); hourChart(d, X0 + half + 24, top, half, 86, empty);
+      y = top - 136; mixBar(d, X0, y, X1 - X0, empty); y -= 42;
+    }
+    sub('Numbers and sources');
     const show = (v, unit) => (v === '' || v == null ? 'Unknown' : String(v) + (unit || ''));
     const facts = [['Catalog status', a.catalog_status], ['Live state', a.live_state], ['Data', a.data_state + ' · ' + a.window], ['Runs seen', a.runs_seen],
       ['Succeeded / failed', a.data_state === 'No data' ? 'No data' : show(a.succeeded) + ' / ' + show(a.failed) + (a.success_rate ? ' (' + a.success_rate + ')' : '')], ['Median / longest', (a.median_duration || '-') + ' / ' + (a.longest_duration || '-')],
@@ -338,34 +632,37 @@ function buildPdf(c) {
       ['GitHub workflows', a.github_workflows], ['n8n published', a.n8n_published], ['n8n drafts', a.n8n_drafts], ['Atlas runs / memory', a.atlas_runs + ' / ' + a.atlas_memory_items]];
     for (let i = 0; i < facts.length; i += 2) {
       const cells = [facts[i], facts[i + 1]].filter(Boolean).map(([key, v], j) => ({ key, lines: wrap(String(v ?? ''), 8, colW - 112), x: X0 + j * colW }));
-      const h = Math.max(...cells.map((x) => x.lines.length)) * 10 + 3; need(h);
-      for (const cell of cells) { text(cell.x, y, cell.key, 7.5, false, '#6B7280'); cell.lines.forEach((l, j) => text(cell.x + 104, y - j * 10, l, 8)); }
-      y -= h;
+      const hh = Math.max(...cells.map((x) => x.lines.length)) * 10 + 3; need(hh);
+      for (const cell of cells) { text(cell.x, y, cell.key, 7.5, false, P.grey); cell.lines.forEach((l, j) => text(cell.x + 104, y - j * 10, l, 8)); }
+      y -= hh;
     }
     para('Schedules: ' + a.schedules_et, 7.5, false, '#374151');
-    para('Memory service: ' + a.memory_service + ' · Budget: ' + a.budget, 7.5, false, '#6B7280');
-    if (a.stale_flags && a.stale_flags !== 'None') para('Stale-data warnings: ' + a.stale_flags, 7.5, true, '#B45309');
+    para('Memory service: ' + a.memory_service + ' · Budget: ' + a.budget, 7.5, false, P.grey);
+    if (a.stale_flags && a.stale_flags !== 'None') para('Stale-data warnings: ' + a.stale_flags, 7.5, true, P.warn);
     const rs = recsBy.get(a.agent_id) || [];
-    y -= 2; para(rs.length ? 'To improve its workflow (suggestions, not applied)' : 'To improve its workflow: no rule matched', 8.5, true, '#0F3D2E');
+    sub(rs.length ? 'To improve its workflow (suggestions, not applied)' : 'To improve its workflow: no rule matched', 24);
     for (const r of rs) {
-      const col = r.priority === 'High' ? '#B91C1C' : r.priority === 'Medium' ? '#B45309' : '#1D4ED8';
+      const col = r.priority === 'High' ? P.bad : r.priority === 'Medium' ? P.warn : P.info;
       need(24); text(X0 + 6, y, r.priority, 7.5, true, col);
       const ls = wrap(r.suggested_change, 8, X1 - X0 - 60); ls.forEach((l, j) => { if (j) { y -= 10; need(10); } text(X0 + 52, y, l, 8); }); y -= 10;
-      para('Evidence: ' + r.evidence + ' · Rule: ' + r.condition, 7, false, '#6B7280', X0 + 52); y -= 2;
+      para('Evidence: ' + r.evidence + ' · Rule: ' + r.condition, 7, false, P.grey, X0 + 52); y -= 2;
     }
     y -= 10;
   }
   heading('Sources and retention');
-  for (const s of c.sources) { need(30); para(s.source + ' · ' + s.availability, 9, true, s.availability === 'Available' ? '#0F3D2E' : '#B45309'); para('Covers ' + s.coverage + ' · Retention: ' + s.retention + ' · Collected ' + fmtLocal(s.collected_at, tz) + (s.note ? ' · ' + s.note : ''), 7.5, false, '#374151'); y -= 3; }
-  para('Figures from different sources cover different windows and are labelled with them. A workflow with no failures in view is not proven healthy, above all when it does not keep its successful runs.', 7.5, false, '#6B7280');
+  for (const s of c.sources) { need(30); para(s.source + ' · ' + s.availability, 9, true, s.availability === 'Available' ? P.deep : P.warn); para('Covers ' + s.coverage + ' · Retention: ' + s.retention + ' · Collected ' + fmtLocal(s.collected_at, tz) + (s.note ? ' · ' + s.note : ''), 7.5, false, '#374151'); y -= 3; }
+  para('Figures from different sources cover different windows and are labelled with them. A workflow with no failures in view is not proven healthy, above all when it does not keep its successful runs. Diagrams come from the catalog and the teams file on main; charts only draw runs that were read.', 7.5, false, P.grey);
   footer(); pages.push(ops.join('\n'));
   const objs = [];
   objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
   objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
   objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  const imgIds = images.map((im, i) => { const id = 5 + i; objs[id] = '<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /' + (im.comps === 1 ? 'DeviceGray' : 'DeviceRGB') + ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.buf.length + ' >>\nstream\n' + im.buf.toString('latin1') + '\nendstream'; return id; });
+  const xobj = images.length ? ' /XObject << ' + images.map((im, i) => '/' + im.name + ' ' + imgIds[i] + ' 0 R').join(' ') + ' >>' : '';
+  const first = 5 + images.length;
   const kids = [];
-  pages.forEach((p, i) => { const pid = 5 + i * 2, cid = pid + 1; kids.push(pid + ' 0 R');
-    objs[pid] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + cid + ' 0 R >>';
+  pages.forEach((p, i) => { const pid = first + i * 2, cid = pid + 1; kids.push(pid + ' 0 R');
+    objs[pid] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + xobj + ' >> /Contents ' + cid + ' 0 R >>';
     objs[cid] = '<< /Length ' + Buffer.byteLength(p, 'latin1') + ' >>\nstream\n' + p + '\nendstream'; });
   objs[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pages.length + ' >>';
   objs[objs.length] = '<< /Title (' + esc(c.title || 'Atlas Agent Self-Reports') + ') /Producer (Atlas Data Intelligence Center) >>';
@@ -465,6 +762,26 @@ function buildXlsx(sheets) {
   ]);
 }
 const COL = (key, title, width) => ({ key, title, width });
+/** One row per workflow an agent runs (its own and the automations it owns). Unread workflows keep blank numbers. */
+function workflowRows(c) {
+  return c.agents.flatMap((a) => (((c.details || {})[a.agent_id] || {}).workflows || []).map((w) => ({ agent: a.agent, workflow: w.name, run_for: w.owner, source: w.source, state: w.state,
+    runs_total: w.read ? w.runs : '', succeeded: w.read ? w.ok : '', failed: w.read ? w.bad : '', success_rate: w.rate || (w.read ? (w.runs ? 'No finished runs' : 'No runs in the window') : 'Not connected'), last_run: w.last || (w.read ? 'None in the window' : 'Unknown') })));
+}
+/** Team, lead and links for each agent. */
+function orgRows(c) {
+  return c.agents.map((a) => { const o = ((c.details || {})[a.agent_id] || {}).org;
+    if (!o) return { agent: a.agent, title: a.role, team: 'Team not read', team_lead: '', is_lead: '', teammates: '', depends_on: 'Not read', relied_on_by: 'Not read', cross_team: '' };
+    return { agent: a.agent, title: ((c.details || {})[a.agent_id] || {}).title || a.role, team: o.team, team_lead: o.lead, is_lead: o.isLead ? 'Yes' : 'No', teammates: o.members.join(', ') || 'None',
+      depends_on: o.dependsOn.map((x) => x.name + ' (' + x.owner + ', ' + x.team + ', ' + x.health + ')').join('; ') || 'Nothing listed',
+      also_needs: (o.needs || []).join(', ') || 'Nothing listed',
+      relied_on_by: o.dependents.map((x) => x.name + ' (' + x.owner + ', ' + x.team + ')').join('; ') || 'Nothing listed',
+      cross_team: o.dependsOn.filter((x) => x.crossTeam).length + o.dependents.filter((x) => x.crossTeam).length }; });
+}
+/** Runs per day for the chart window; blank (unknown) when the agent's runs could not be read. */
+function dailyRows(c) {
+  return c.agents.map((a) => { const d = (c.details || {})[a.agent_id]; const row = { agent: a.agent, data_state: a.data_state };
+    if (!d) return row; d.days.forEach((v, i) => { row['d' + i] = d.readable ? v.ok + v.bad + v.other : ''; }); row.failed_14 = d.readable ? d.days.reduce((s2, v) => s2 + v.bad, 0) : ''; return row; });
+}
 /** The four workbook sheets Khaneil asked for (2026-11-23). */
 function workbookSheets(c) {
   const k = c.counts;
@@ -480,12 +797,15 @@ function workbookSheets(c) {
   ].map(([item, value]) => ({ item, value }));
   return [
     { name: 'Overview', tab: 'FF0F3D2E', columns: [COL('item', 'Item', 44), COL('value', 'Value', 70)], rows: overview },
-    { name: 'Agent Reports', tab: 'FF0F766E', columns: [COL('agent', 'Agent', 20), COL('role', 'Role', 28), COL('agent_id', 'Agent id', 26), COL('reports_at_et', 'Reports at', 11), COL('catalog_status', 'Catalog status', 13), COL('live_state', 'Live state', 22), COL('data_state', 'Data', 13), COL('window', 'Window', 40),
+    { name: 'Agent Reports', tab: 'FF0F766E', columns: [COL('agent', 'Agent', 20), COL('role', 'Role', 28), COL('team', 'Team', 22), COL('agent_id', 'Agent id', 26), COL('reports_at_et', 'Reports at', 11), COL('catalog_status', 'Catalog status', 13), COL('live_state', 'Live state', 22), COL('data_state', 'Data', 13), COL('window', 'Window', 40),
       COL('runs_seen', 'Runs seen', 30), COL('runs_total', 'Runs', 8), COL('succeeded', 'Succeeded', 10), COL('failed', 'Failed', 8), COL('success_rate', 'Success rate', 13), COL('median_duration', 'Median', 10), COL('longest_duration', 'Longest', 10),
       COL('last_run', 'Last run', 40), COL('last_failure', 'Last failure', 40), COL('scheduled_runs', 'Scheduled', 10), COL('event_runs', 'Event', 8), COL('manual_runs', 'Manual', 8), COL('busiest_hours_et', 'Busiest hours', 26),
       COL('schedules_et', 'Schedules', 40), COL('github_workflows', 'GitHub workflows', 26), COL('n8n_published', 'n8n published', 34), COL('n8n_drafts', 'n8n drafts', 30), COL('memory_service', 'Memory service', 30), COL('atlas_runs', 'Atlas runs', 12), COL('atlas_memory_items', 'Memory items', 12),
       COL('budget', 'Budget / limits', 40), COL('stale_flags', 'Stale-data warnings', 50), COL('recommendations', 'Suggestions', 11)], rows: c.agents },
     { name: 'Workflow Recommendations', tab: 'FFB45309', columns: [COL('agent', 'Agent', 20), COL('agent_id', 'Agent id', 26), COL('priority', 'Priority', 10), COL('rule', 'Rule', 22), COL('condition', 'Condition', 44), COL('evidence', 'Evidence', 50), COL('suggested_change', 'Suggested change', 60), COL('review_status', 'Review status', 36), COL('last_seen', 'Last seen (UTC)', 24)], rows: c.recs },
+    { name: 'Workflows', tab: 'FF15803D', columns: [COL('agent', 'Agent', 20), COL('workflow', 'Workflow', 36), COL('run_for', 'Run for', 28), COL('source', 'Source', 10), COL('state', 'State', 22), COL('runs_total', 'Runs', 8), COL('succeeded', 'Succeeded', 10), COL('failed', 'Failed', 8), COL('success_rate', 'Success rate', 13), COL('last_run', 'Last run', 34)], rows: workflowRows(c) },
+    { name: 'Organization', tab: 'FF7C3AED', columns: [COL('agent', 'Agent', 20), COL('title', 'Title', 30), COL('team', 'Team', 22), COL('team_lead', 'Team lead', 20), COL('is_lead', 'Leads the team', 13), COL('teammates', 'Teammates', 40), COL('depends_on', 'Depends on (owner, team, health)', 70), COL('relied_on_by', 'Relied on by (owner, team)', 60), COL('also_needs', 'Also needs (outside the catalog)', 50), COL('cross_team', 'Cross-team links', 14)], rows: orgRows(c) },
+    { name: 'Daily Runs', tab: 'FF0F3D2E', columns: [COL('agent', 'Agent', 20), COL('data_state', 'Data', 13), ...((Object.values(c.details || {})[0] || { days: [] }).days.map((d, i) => COL('d' + i, d.label, 8))), COL('failed_14', 'Failed (14 days)', 14)], rows: dailyRows(c) },
     { name: 'Sources', tab: 'FF1E40AF', columns: [COL('source', 'Source', 28), COL('holds', 'What it holds', 44), COL('collected_at', 'Collected at (UTC)', 24), COL('coverage', 'Coverage window', 30), COL('retention', 'Retention', 40), COL('availability', 'Availability', 24), COL('note', 'Note', 50)], rows: c.sources },
   ];
 }
@@ -500,6 +820,7 @@ function workbookSheets(c) {
 function buildCycle(agents, ctx, opts) {
   opts = opts || {};
   const tz = ctx.tz || DEFAULT_TZ, nowIso = new Date(ctx.nowMs).toISOString();
+  ctx = { ...ctx, org: orgOf(agents, ctx) };
   const first = agents.map((a) => ({ a, r: agentReport(a, ctx) }));
   const picked = opts.pick ? pickSlots(first.map(({ a, r }) => ({ id: a.id, busy: r.busy }))) : {};
   const reports = first.map(({ a, r }) => {
@@ -514,8 +835,10 @@ function buildCycle(agents, ctx, opts) {
   const schedule = reports.map((r) => ({ agent_id: r.row.agent_id, agent: r.row.agent, reports_at_et: r.row.reports_at_et === 'Not set' ? '' : r.row.reports_at_et, why: r.why }))
     .sort((x, y) => (x.reports_at_et || '99').localeCompare(y.reports_at_et || '99') || x.agent.localeCompare(y.agent));
   const conflicts = slotConflicts(Object.fromEntries(schedule.map((s) => [s.agent_id, s.reports_at_et])));
-  return { nowMs: ctx.nowMs, tz, stamp: fmtStamp(ctx.nowMs, tz), mode: opts.mode || 'Run by hand', scheduleState: opts.scheduleState || 'Draft: not published in n8n',
-    memory: opts.memory || (ctx.atlas.connected ? 'Connected' : ctx.atlas.note), failures: opts.failures || [], sheetUrl: opts.sheetUrl || '', agents: rows, recs, sources, counts, schedule, conflicts };
+  return { nowMs: ctx.nowMs, tz, stamp: fmtStamp(ctx.nowMs, tz), mode: opts.mode || 'Run by hand', scheduleState: opts.scheduleState || 'Schedule state not given',
+    memory: opts.memory || (ctx.atlas.connected ? 'Connected' : ctx.atlas.note), failures: opts.failures || [], sheetUrl: opts.sheetUrl || '', agents: rows, recs, sources, counts, schedule, conflicts,
+    details: Object.fromEntries(reports.map((r) => [r.row.agent_id, r.detail])), portraits: Object.fromEntries(agents.filter((a) => a.portrait).map((a) => [a.id, a.portrait])),
+    teams: ctx.org.teams.map((t) => ({ id: t.id, name: t.name, purpose: t.purpose, lead: ctx.org.nameOf(t.agents[0]), agents: t.agents })), teamsSource: opts.teamsSource || (ctx.org.teamsRead ? 'src/catalog/essentialRoles.ts' : 'Not read') };
 }
 /** Predictable Output Library files for one cycle. */
 const FILES = {
@@ -534,8 +857,10 @@ const agentNoData = (row) => !(Number(row.runs_total) > 0);
 /** The cycle cut down to one agent, so buildPdf and workbookSheets draw just that agent. */
 function agentCycle(c, row) {
   const recs = c.recs.filter((r) => r.agent_id === row.agent_id);
-  return { ...c, agents: [row], recs, schedule: c.schedule.filter((s) => s.agent_id === row.agent_id), conflicts: [], counts: countsOf([row], recs),
-    title: row.agent + ' · work report', subtitle: row.role + ' · filed in the Knowledge & Research Center library',
+  const d = (c.details || {})[row.agent_id];
+  return { ...c, agents: [row], recs, schedule: c.schedule.filter((s) => s.agent_id === row.agent_id), conflicts: [], counts: countsOf([row], recs), single: true,
+    details: d ? { [row.agent_id]: d } : {}, portraits: (c.portraits || {})[row.agent_id] ? { [row.agent_id]: c.portraits[row.agent_id] } : {},
+    title: row.agent + ' · work report', subtitle: ((d && d.title) || row.role) + (d && d.org ? ' · ' + d.org.team : '') + ' · filed in the Knowledge & Research Center library',
     note: agentNoData(row) ? 'No data in window: ' + (row.data_state === 'No data' ? 'no workflow is linked to this agent' : row.data_state === 'Not connected' ? 'its run source could not be read' : 'no runs in ' + row.window) + '.' : '' };
 }
 /**
@@ -556,5 +881,5 @@ function agentFiles(c) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles };
+module.exports = { CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles };
 // @export-end

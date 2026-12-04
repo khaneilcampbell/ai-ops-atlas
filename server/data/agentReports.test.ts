@@ -31,6 +31,15 @@ const run = (agent: string, status: string, cost: number | null, key: string) =>
   db.query("INSERT INTO atlas.agent_runs (agent_id, idempotency_key, status, cost_usd, input_tokens, output_tokens, result_summary) VALUES ($1, $2, $3, $4, 10, 5, 'secret summary')", [agent, key, status, cost]);
 
 describe("reports/agents", () => {
+  it("accepts the self-reports key from its own secret, next to the other agent keys", async () => {
+    const env: DataEnv = { ATLAS_DATA_KEYS: `task-writer:${WRITER}`, ATLAS_SELF_REPORTS_KEY: ` ${REPORTS}\n` };
+    const ask = (key: string) => forAgent(new Request("https://atlas.test/api/hooks/data/reports/agents", { headers: { authorization: `Bearer ${key}` } }), env, "reports/agents", deps());
+    expect((await ask(REPORTS)).status).toBe(200);
+    expect((await ask(WRITER)).status).toBe(403);
+    expect((await ask("x".repeat(40))).status).toBe(401);
+    const short: DataEnv = { ATLAS_SELF_REPORTS_KEY: "too-short" };
+    expect((await forAgent(new Request("https://atlas.test/api/hooks/data/reports/agents", { headers: { authorization: "Bearer too-short" } }), short, "reports/agents", deps())).status).toBe(401);
+  });
   it("counts runs per catalog agent and maps an agent key to its catalog entry", async () => {
     await run("task-writer", "succeeded", 0.02, "run-key-0001");
     await run("task-writer", "failed", null, "run-key-0002");
