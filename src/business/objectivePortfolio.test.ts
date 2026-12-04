@@ -40,7 +40,7 @@ describe("objective cards", () => {
 
   it("names departments, buildings and agents, and keeps proposals unmeasured", () => {
     const c = objectiveCard(revenue, { sales: [sale({})] }, name, AT);
-    expect(c.department).toBe("Business Operations Tower");
+    expect(c.department).toBe("Business Operations");
     expect(c.buildings).toContain("Business Operations Center");
     expect(c.coordinator).toBe("name:benjaire-ops-monitor");
     expect(c.target).toBe("$1,000");
