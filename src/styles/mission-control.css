@@ -94,3 +94,10 @@
   .mc-col { min-width: 150px; }
   .mc-turn.you > p { max-width: 100%; }
 }
+
+/* Atlas Intelligence 2.0, Phase 1: the objective behind a plan, inside the plan card. */
+.mc-objective { display: flex; flex-direction: column; gap: var(--space-3); border-top: 1px solid var(--glass-line); padding-top: var(--space-4); min-width: 0; }
+.mc-objective header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.mc-objective details { font-size: var(--text-xs); color: var(--on-dark-2); }
+.mc-objective summary { cursor: pointer; font-weight: 600; color: var(--on-dark); }
+.mc-objective ul, .mc-objective ol { margin: var(--space-2) 0 0; padding-left: var(--space-8); display: flex; flex-direction: column; gap: var(--space-2); }

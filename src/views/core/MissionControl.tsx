@@ -14,6 +14,8 @@ import { MODE_LABEL, MODE_NOTE, MODES, type Mode, type ReferenceIndex } from "..
 import { checkResult } from "../../intelligenceCore/resultCheck";
 import { useCoreDemand, useCoreSnapshot } from "../../intelligenceCore/runtime";
 import { FRESHNESS_LABEL } from "../../intelligenceCore/types";
+import type { AgentFact } from "../../objectives/goalEngine";
+import { ObjectivePanel } from "./ObjectivePanel";
 
 // Natural language Mission Control: one conversation box for Atlas, opened with ⌘⇧K (Ctrl+Shift+K)
 // from anywhere, and shown in the Intelligence Core in place of the old single-shot box. Khaneil
@@ -41,6 +43,8 @@ function useContext(): { ctx: Context; missions: MissionView[]; refresh: () => v
     }),
     [catalog.agents, snap, data],
   );
+  // Catalog facts on main for the goal engine's capability matching (readiness, recorded history).
+  const agents: AgentFact[] = useMemo(() => catalog.agents.map((a) => ({ id: a.id, name: a.name, status: a.status, trigger: a.trigger, lastRun: a.lastRun, history: a.history })), [catalog.agents]);
   const ov = data.state === "ready" ? data.value : null;
   const missions = ov?.missions ?? [];
   // Follow running missions closely while Mission Control is open: every 10 seconds.
@@ -60,6 +64,7 @@ function useContext(): { ctx: Context; missions: MissionView[]; refresh: () => v
       index,
       settings,
       now: Date.now(),
+      agents,
     },
   };
 }
@@ -115,6 +120,7 @@ function Plan({ conv, draft, refresh }: { conv: Conversation; draft: MissionDraf
           </div>
         ))}
       </div>
+      {draft.objectiveRecord && <ObjectivePanel o={draft.objectiveRecord} />}
       {draft.constraints.length > 0 && <p className="mc-meta">Constraints: {draft.constraints.join("; ")}.</p>}
       {draft.held.length > 0 && <p className="mc-warn">Not planned, left for you: {draft.held.join(", ")}.</p>}
       {draft.gaps.map((g, i) => (

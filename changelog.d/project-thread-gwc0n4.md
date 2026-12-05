@@ -1,0 +1,1 @@
+- 2026-12-05 · Mission Control now shows the objective behind every plan: how success is measured, what Atlas assumed or doesn't know, the milestones, why each agent is on the team, and exactly what you approve. Dry run only (#PR)
