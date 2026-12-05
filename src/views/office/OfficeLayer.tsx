@@ -30,6 +30,8 @@ import { useProposals } from "../../approvals/state";
 import type { Proposal } from "../../approvals/proposals";
 import { ACTION_AGENTS, accentFor, planOffice, RUNTIME_LABEL, toolIcon } from "./model";
 import OfficeScene, { type DeskData, type OfficeApi } from "./OfficeScene";
+import { useNinaSections } from "../../components/NinaDashboard";
+import { studioFloor, studioStations, WEBSITE_STUDIO } from "../../nina/studio";
 import { officeRows, type OfficeRow } from "./officeRows";
 import { leaveBuilding, useOffice } from "./store";
 import { STATE_COLOR } from "./textures";
@@ -101,6 +103,15 @@ export default function OfficeLayer({ light }: { light: LightMode }) {
     [plan, rows, agents, pending, places, routines, tick],
   );
 
+  // Nina's Website Operations Studio on a shared floor of her building (src/nina/studio.ts).
+  const isStudio = projectId === WEBSITE_STUDIO.projectId;
+  const ninaSections = useNinaSections(isStudio);
+  const studio = useMemo(() => {
+    if (!isStudio) return undefined;
+    const at = studioFloor(desks.map((d) => d.floor ?? 4));
+    return at === null ? undefined : { floor: at, name: WEBSITE_STUDIO.name, stations: studioStations(ninaSections) };
+  }, [isStudio, desks, ninaSections]);
+
   // Escape closes the inspector, then leaves the building. Captured first so the map's own
   // Escape handler (which clears the map selection) does not also fire.
   const exit = useCallback(() => leaveBuilding(reduced), [reduced]);
@@ -135,6 +146,7 @@ export default function OfficeLayer({ light }: { light: LightMode }) {
           selected={picked}
           onSelect={setPicked}
           api={api}
+          studio={studio}
         />
         <nav className="skyline-floor-picker office-floor-nav" aria-label="Building floor navigation"><strong>Floor navigation</strong>{[-1,4,3,2,1,0].map(n=><button key={n} aria-pressed={floor===n} onClick={()=>{setFloor(n);setPicked(null);}}>{n===-1?"All floors":n===0?"Lobby":`Floor ${n}`}</button>)}</nav>
         <div className="office-head">
@@ -144,7 +156,7 @@ export default function OfficeLayer({ light }: { light: LightMode }) {
           <div>
             <div className="eyebrow">Headquarters · {project.repository}</div>
             <h2>{project.name}</h2>
-            <div className="muted small">{`${floor===-1?"All floors · Lobby, hallways & elevator":floor===0?"Lobby":`Floor ${floor}`} · ${floor===4||floor===-1?"Agents by assigned floor":floor===3&&projectId==="ai-ops-atlas"?"Atlas system production":"Shared spaces"}`}</div>
+            <div className="muted small">{`${floor===-1?"All floors · Lobby, hallways & elevator":floor===0?"Lobby":`Floor ${floor}`} · ${floor===4||floor===-1?"Agents by assigned floor":floor===3&&projectId==="ai-ops-atlas"?"Atlas system production":studio?.floor===floor?`${studio.name}: Nina's private office, ${studio.stations.length} live screens from her dashboard`:"Shared spaces"}`}</div>
           </div>
           {pending.some((p) => agents.some((a) => a.id === p.agentId)) && (
             <button className="office-awaiting" onClick={() => {setFloor(4);setPicked(pending.find((p) => agents.some((a) => a.id === p.agentId))!.agentId);}}>

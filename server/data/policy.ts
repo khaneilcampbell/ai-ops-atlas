@@ -42,6 +42,9 @@ export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   "task-writer": { name: "Task writer (n8n)", areas: ["business", "projects", "career"], read: ["goals", "projects", "tasks", "decisions", "documents"], write: ["tasks"], documents: ["shared", "internal"], memory: "write", catalogId: "atlas-task-writer" },
   // n8n "Data Intelligence · Agent Self-Reports": counts about each agent for its daily self-report.
   // No areas, tables, documents or memory content: only GET reports/agents.
+  // Nina Petrova (site-builder), website engineer: reads project and career context and her own memory, records
+  // unverified operational memory and her runs. Files nothing; Khaneil approves anything she proposes.
+  nina: { name: "Nina Petrova, website engineer (n8n)", areas: ["projects", "career"], read: ["goals", "projects", "tasks", "decisions", "documents"], write: [], documents: ["shared", "internal"], memory: "write", catalogId: "site-builder" },
   "self-reports": { name: "Agent self-reports (n8n)", areas: [], read: [], write: [], documents: [], agentReports: true, catalogId: "agent-self-reports" },
 };
 

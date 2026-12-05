@@ -58,7 +58,8 @@ const FONT = "Inter, -apple-system, 'Segoe UI', sans-serif";
  * A monitor screen: the agent's icon and name, its state, and the task line from the execution
  * the state is based on. With no verified task it says so instead of inventing one.
  */
-export function screenTexture(o: { name: string; icon: ToolIcon; accent: string; state: RuntimeState; task: string | null; when: string | null }) {
+/** `label` and `color` replace the runtime wording for screens that are not an agent (the Website Operations Studio). */
+export function screenTexture(o: { name: string; icon: ToolIcon; accent: string; state: RuntimeState; task: string | null; when: string | null; label?: string; color?: string }) {
   const [c, ctx] = canvas(320, 200);
   const dim = o.state === "offline";
   const g = ctx.createLinearGradient(0, 0, 0, 200);
@@ -78,13 +79,13 @@ export function screenTexture(o: { name: string; icon: ToolIcon; accent: string;
   ctx.fillStyle = "#e9ecdf";
   ctx.font = `600 17px ${FONT}`;
   ctx.fillText(fit(ctx, o.name, 250), 56, 39);
-  const col = STATE_COLOR[o.state];
+  const col = o.color ?? STATE_COLOR[o.state];
   ctx.fillStyle = col;
   ctx.beginPath();
   ctx.arc(26, 82, 6, 0, Math.PI * 2);
   ctx.fill();
   ctx.font = `600 16px ${FONT}`;
-  ctx.fillText(RUNTIME_LABEL[o.state], 42, 88);
+  ctx.fillText(o.label ?? RUNTIME_LABEL[o.state], 42, 88);
   ctx.fillStyle = "rgba(233,236,223,0.12)";
   ctx.fillRect(18, 104, 284, 1);
   ctx.font = `14px ${FONT}`;
