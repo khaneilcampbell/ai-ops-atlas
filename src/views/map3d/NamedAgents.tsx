@@ -13,9 +13,11 @@ import { useTasks } from "../../tasks/store";
 import type { StoredTask } from "../../tasks/types";
 import { useN8nRuns } from "../../n8n/runs";
 import { SELF_REPORTS, reportTimeOn, reportsLive } from "../../selfReports/selfReports";
+import { DEFAULT_TIME_ZONE } from "../../lib/timezone";
 import { lifestyleWeigher } from "../../lifestyle/utility";
+import { dailyMeetups, meetupGatherings, socialGraph } from "../../lifestyle/social";
 import { useFreeTimeRequests } from "../../routine/freeTime";
-import { activityText, planRoutine, segmentAt, type Routine, type RoutineEnv, type Segment } from "../../routine/routine";
+import { activityText, dayStart, planRoutine, segmentAt, type Routine, type RoutineEnv, type Segment } from "../../routine/routine";
 import type { OpRun } from "../../routine/operations";
 import { publishRoutines, publishWhere, routineOverride, useRoutineHeld, useRoutineOps } from "../../routine/useRoutineOps";
 import { figureParts, partMatrix, poseBones, FIGURE_SCALE, RIG, type FigurePart } from "./agentFigures";
@@ -30,7 +32,8 @@ import { cafeVisits } from "./cafeVisits";
 import { hideGait, newGait, stepGait, type Gait } from "./walkerFigure";
 import { yachtLivePose } from "./yachtRidePlan";
 import { wake } from "../../lib/power";
-import { cityObjects, publishCityObjects } from "./cityObjects";
+import { cityObjects, meetupSpots, publishCityObjects } from "./cityObjects";
+import { publishCitySocial } from "./citySocial";
 
 /**
  * The 17 named agents as characters in the city, each built from its illustrated avatar
@@ -215,7 +218,16 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
   // Trips by car and train share one set of Atlas cars and kerbs for the whole team (agentRides.ts).
   const rides = useMemo(() => (routes ? new CityRides(routes, routes.places.roads) : null), [routes]);
   // The city object registry (benches, café seats, arena stands, yacht deck, marketplace displays) from the same places.
-  useEffect(() => publishCityObjects(routes ? cityObjects(routes.places) : []), [routes]);
+  const objects = useMemo(() => (routes ? cityObjects(routes.places) : []), [routes]);
+  useEffect(() => publishCityObjects(objects), [objects]);
+  // Friendships and today's meetups for the whole team (Living City step 5), worked out once and shared with every planner.
+  const members = useMemo(() => agents.map((a) => ({ id: a.personaId, name: a.identity.name, building: a.workLabel })), [agents]);
+  const graph = useMemo(() => socialGraph(members), [members]);
+  const names = useMemo(() => new Map(members.map((m) => [m.id, m.name])), [members]);
+  const today = dayStart(ops.now, DEFAULT_TIME_ZONE);
+  const meetups = useMemo(() => dailyMeetups({ members, graph, spots: meetupSpots(objects), now: today, timeZone: DEFAULT_TIME_ZONE }), [members, graph, objects, today]);
+  const gatherings = useMemo(() => meetupGatherings(meetups, names), [meetups, names]);
+  useEffect(() => publishCitySocial({ graph, meetups, names }), [graph, meetups, names]);
   const envs = useMemo(() => new Map<string, RoutineEnv | null>(ids.map((id) => {
     const env = routes ? routineEnv(routes, id) : null;
     return [id, env && rides ? withTrips(env, rides, id) : env];
@@ -232,11 +244,11 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
       const report = at !== null && reportPlace ? { at, option: reportPlace } : null;
       if (!env || !o) continue;
       rides?.beginPlan(id);
-      out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report, weigh: lifestyleWeigher(id) }));
+      out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report, weigh: lifestyleWeigher(id), gatherings: gatherings.get(id) ?? null }));
       rides?.endPlan(id);
     }
     return out;
-  }, [ids, envs, rides, ops.ops, ops.now, held, freeTime, reporting, reportPlace]);
+  }, [ids, envs, rides, ops.ops, ops.now, held, freeTime, reporting, reportPlace, gatherings]);
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
   // Café seats and counter places, shared out across everyone's visits so no two agents take one chair.

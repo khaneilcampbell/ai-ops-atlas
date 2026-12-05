@@ -305,6 +305,24 @@ describe("free time sent from Atlas", () => {
     expect(gone.note).toBe("Relaxing in the park");
   });
 
+  it("goes to a meetup at its time, stays until it ends with the group", () => {
+    const at = now0;
+    const g = { key: "meetup:1:host", kind: "meetup" as const, title: "Ada's meetup at the park", host: "host", at, until: at + 25 * MIN, option: "park", doing: "With friends at the park: Ada's invite" };
+    const plan2 = (gatherings: (typeof g)[], schedules?: { label: string; cron: string }[]) => planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(at + MIN, [], new Map(), schedules), env: env(), now: at + MIN, gatherings });
+    const stay = plan2([g]).segments.find((s): s is Extract<Segment, { kind: "stay" }> => s.kind === "stay" && s.gathering?.key === g.key)!;
+    expect(stay.option?.id).toBe("park");
+    expect(stay.t1).toBe(g.until);
+    expect(stay.note).toBe(g.doing);
+    expect(stay.gathering).toEqual({ key: g.key, kind: "meetup", title: g.title, host: "host" });
+    // The walk there (if it isn't already at that spot) names the meetup.
+    const walk = plan2([g]).segments.find((s) => s.kind === "walk" && s.t1 === stay.t0);
+    if (walk) expect(walk.note).toMatch(/meetup/);
+    // Reload-safe: the same inputs give the same day.
+    expect(plan2([g]).segments).toEqual(plan2([g]).segments);
+    // A spot that isn't on the map is simply skipped.
+    expect(plan2([{ ...g, option: "nowhere" }]).segments.some((s) => s.kind === "stay" && !!s.gathering)).toBe(false);
+  });
+
   it("gets off a ride safely before going", () => {
     let found: Segment | null = null;
     for (let h = 0; h < 48 && !found; h++) {
