@@ -46,9 +46,10 @@ export function Team({ agents, projects, entries, statuses, ops, open, openRoles
   // Team health from the canonical state: agents and automations are counted apart, never under one label.
   const health = (r: TeamRole) => {
     const t = ops.teams.find((x) => x.id === r.id);
-    return t ? <span className={`team-health ${t.tone}`} title="Verified = a current run record backs it, judged against its own schedule"><i />{t.label}</span> : <span className={`team-health ${r.health.tone}`}><i />{r.health.label}</span>;
+    return t ? <span className={`team-health ${t.tone}`} title={`${t.label}. Verified = a current run record backs it, judged against its own schedule.`}><i />{t.short}</span> : <span className={`team-health ${r.health.tone}`}><i />{r.health.label}</span>;
   };
-  const count = (r: TeamRole) => [`${r.aiAgents} AI agent${r.aiAgents === 1 ? "" : "s"}`, r.skills.length ? `${r.skills.length} Product Lab skill${r.skills.length === 1 ? "" : "s"}` : "", `${r.automations} automation${r.automations === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  const autosVerified = (r: TeamRole) => ops.teams.find((x) => x.id === r.id)?.automations.verified;
+  const count = (r: TeamRole) => [`${r.aiAgents} AI agent${r.aiAgents === 1 ? "" : "s"}`, r.skills.length ? `${r.skills.length} Product Lab skill${r.skills.length === 1 ? "" : "s"}` : "", `${r.automations} automation${r.automations === 1 ? "" : "s"}${r.automations && autosVerified(r) != null ? ` (${autosVerified(r)} verified)` : ""}`].filter(Boolean).join(" · ");
   const waiting = team.needs.length;
 
   return (

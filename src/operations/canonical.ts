@@ -110,6 +110,8 @@ export interface TeamOps {
   runs7d: { ok: number; failed: number };
   /** e.g. "2 of 3 agents · 4 of 6 automations verified". Agents and automations never share a number. */
   label: string;
+  /** Fits a pill: failures first, else agent coverage ("2 of 4 agents verified"). */
+  short: string;
   tone: "good" | "bad" | "warn" | "unknown";
 }
 
@@ -305,6 +307,7 @@ function teamsOf(entries: readonly OpsEntry[]): TeamOps[] {
     const tone = failed ? "bad" : agents.stale + automations.stale ? "warn" : agents.verified + automations.verified ? "good" : "unknown";
     const own = mine.filter((e) => !e.via.length);
     const runs7d = { ok: own.reduce((n, e) => n + e.runs7d.ok, 0), failed: own.reduce((n, e) => n + e.runs7d.failed, 0) };
-    return { id: r.id, name: r.name, lead: r.agents[0], agents, automations, runs7d, label, tone };
+    const short = failed ? `${failed} failed` : `${agents.verified} of ${agents.total} agent${agents.total === 1 ? "" : "s"} verified`;
+    return { id: r.id, name: r.name, lead: r.agents[0], agents, automations, runs7d, label, short, tone };
   });
 }
