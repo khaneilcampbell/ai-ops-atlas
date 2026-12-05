@@ -1,0 +1,69 @@
+# n8n runs copied from n8n on 2026-12-04 09:20 UTC (back to 28 Nov), for the local work report preview.
+#name JCjTTvb7qZLpVXhs=Atlas · Agent Registry
+#name SBtrX3tY3OKT8qzn=Data Intelligence · Agent Self-Reports
+#name KVKqPrbPxAfB0V3u=Atlas · Mission Reconciliation
+#name aBSaGBj7FOq8oV5T=Atlas · Director Planner
+#name rCZxvlIzXlXCSr1c=Atlas | Organizational Mission Orchestrator
+#name Zkzfy1DfHeExIJ97=Benjaire · Product Discovery
+#name qVPpxAMI6BvKuJEh=Career · Opportunity Research & Resume Studio
+#name dNjG5zzqCdRsxTbM=Atlas · System Health Check
+#name 1k0B7tA9PACRgOMI=Atlas · GitHub PR Delivery
+#name IAtPkKS8fhFFsRWP=Atlas · Engineering Dispatch
+#name ArdLbnah1KgzAh7B=Connor Walsh · Security Sheet
+#name J1bzNxcwUTPC9yw9=Atlas · Executive Schedule
+#name uNF4qBQDwVb37ygb=Atlas · Executive Dispatch
+#name aYk4xDGoE4HgAi2G=Atlas · Task desk
+#name Hua0wdGB5WSDjSGB=Atlas · Data Inventory
+#name iY7mu26VL0xYElAP=Atlas · Business Structure
+#name 1Dc7L3hYKdbTWL2F=Commerce · Add product idea
+#name Zd379gPsiCcBQfwo=Career · Execution Agent
+#name pjj7ORgRjeGGTIFL=Shop · Flow Starter delivery
+#name 1QdoYrF1XVxT4Xyu=Shop · Flow follow ups
+#name u3B7KFesmHzyEimO=Flow · 5 Missed run check
+#name WWLpiSncbo2SLS5M=Flow · 4 Monday digest
+#name FXEm2O630Yw6h1iw=Flow · 3 Reply reminders
+#name 7ccL2o9ta9CNY3gj=Flow · 2 Status updates
+#name iQdSJGMQi6TBHlar=Flow · 1 Intake
+#name F4A9rMTqPZunNoqb=Flow · 0 Error alerts
+#name ORa0g93GhM4CdKTu=Commerce · Shop page and weekly sales
+#name ABtXhTwIRF9FkNGv=Commerce · Product Lab hand-off
+#name Pu57gD8f9Dz9gIbq=Commerce · Design product
+#name nbjCeZ80noaGMzXr=Commerce · Approve product
+#name bgebM33jnVhLPSTF=Atlas · Top 10 Agent Ideas
+#name mlS4G62If6tl4TGv=Atlas · Sales feed
+#name tGYMec2rp0twZFxv=Atlas · Step Runner
+#name FTCanpGAYPIr3OGe=Atlas · Agent Factory
+JCjTTvb7qZLpVXhs*
+SBtrX3tY3OKT8qzn* 040844:12:s:m 040200:24:s:t 040130:14:s:t 032200:26:s:t 032130:14:s:t 032100:14:s:t 032030:15:s:t 032000:15:s:t 031930:17:s:t 031900:15:s:t 031830:14:s:t 031800:18:s:t 031730:16:s:t 031700:44:s:t 031630:15:s:t 031600:42:s:t 031530:22:s:t 031500:34:s:t 031430:16:s:t 031400:45:s:t 031330:16:s:t 030200:29:s:t 030130:14:s:t 022200:20:s:t 022130:14:s:t 022100:15:s:t 022030:15:s:t 022000:27:s:t 021930:16:s:t 021900:16:s:t 021830:15:s:t 021800:16:s:t 021730:19:s:t 021700:26:s:t 021630:19:s:t 021600:17:s:t 021530:19:s:t 021500:35:e:t 021430:22:s:t 021400:42:s:t 021330:19:s:t 020200:24:s:t 020130:14:s:t 012200:17:s:t 012130:14:s:t 012100:14:s:t 012030:14:s:t 012000:16:s:t 011930:17:s:t 011900:25:s:t 011830:15:s:t 011800:15:s:t 011730:18:s:t 011700:37:s:t 011630:16:s:t 011600:15:s:t 011530:19:s:t 011500:37:s:t 011430:28:s:t 011400:48:s:t 011330:21:s:t 010200:24:s:t 010130:15:s:t 302130:3:e:t 302100:3:e:t 302000:3:e:t 301930:3:e:t 301900:17:s:t 301830:3:e:t 301800:16:s:t 301730:39:s:t 301700:3:e:t 301630:17:s:t 301600:4:e:t 301530:3:e:t 301500:1:e:t 301430:3:e:t 301400:55:s:t 301330:26:s:t 300130:16:s:t 292130:14:s:t 292100:15:s:t 292000:15:s:t 291930:15:s:t 291900:15:s:t 291830:17:s:t 291800:18:s:t 291730:16:s:t 291700:23:s:t 291630:18:s:t 291600:17:s:t 291530:20:s:t 291500:16:s:t 291430:18:s:t 291400:17:s:t 291330:15:s:t 290130:24:s:t 282130:15:s:t 282100:16:s:t
+KVKqPrbPxAfB0V3u* 040901:6:s:t 040846:0:e:t
+aBSaGBj7FOq8oV5T*
+rCZxvlIzXlXCSr1c* 040759:57:s:w 040705:2:s:w 300308:44:e:m 300237:14:e:m 300150:14:e:m
+Zkzfy1DfHeExIJ97 040912:10:s:m 010210:8:s:m 010210b:9:s:m 291648:10:s:m 291020:10:s:m 291017:4:s:m 291012:2:e:m
+qVPpxAMI6BvKuJEh*
+dNjG5zzqCdRsxTbM* 031215:14:s:t 021215:14:s:t 011215:14:s:t 301215:13:s:t 291704:12:s:m 291215:14:s:t 290611:13:s:m
+1k0B7tA9PACRgOMI*
+IAtPkKS8fhFFsRWP*
+ArdLbnah1KgzAh7B* 031200:22:s:t 021200:20:s:t 011200:53:s:t 301200:21:s:t 291704:19:s:m 291200:22:s:t
+J1bzNxcwUTPC9yw9*
+uNF4qBQDwVb37ygb*
+aYk4xDGoE4HgAi2G
+Hua0wdGB5WSDjSGB*
+iY7mu26VL0xYElAP*
+1Dc7L3hYKdbTWL2F*
+Zd379gPsiCcBQfwo* 031500:2:s:t 021500:2:s:t 011500:2:s:t 301500:2:s:t 301400:3:s:t 291500:2:s:t
+pjj7ORgRjeGGTIFL*
+1QdoYrF1XVxT4Xyu* 040900:2:s:t 040500:2:s:t 040100:2:s:t 032100:0:s:t 031700:0:s:t 031300:2:s:t 030900:2:s:t 030500:2:s:t 030100:2:s:t 022100:0:s:t 021700:0:s:t 021300:2:s:t 020900:2:s:t 020500:2:s:t 020100:2:s:t 012100:0:s:t 011700:0:s:t 011300:2:s:t 010900:2:s:t 010500:2:s:t 010100:2:s:t 302100:0:s:t 301700:0:s:t 301300:2:s:t 300900:2:s:t 300500:2:s:t 300100:2:s:t 292100:0:s:t 291700:0:s:t 291300:2:s:t 290900:2:s:t 290500:2:s:t 290100:2:s:t 282100:0:s:t
+u3B7KFesmHzyEimO* 031600:1:s:t 021600:2:s:t 011600:1:s:t 301600:2:s:t 291600:1:s:t
+WWLpiSncbo2SLS5M* 301300:3:s:t
+FXEm2O630Yw6h1iw* 032200:0:s:t 031800:0:s:t 031400:0:s:t 022200:0:s:t 021800:0:s:t 021400:0:s:t 012200:0:s:t 011800:0:s:t 011400:0:s:t 302200:0:s:t 301800:0:s:t 301400:1:s:t
+7ccL2o9ta9CNY3gj*
+iQdSJGMQi6TBHlar*
+F4A9rMTqPZunNoqb* 021501:3:s:x 302130:1:s:x 302100:1:s:x 302000:1:s:x 301930:1:s:x 301830:1:s:x 301700:1:s:x 301600:1:s:x 301530:1:s:x 301500:1:s:x 301430:1:s:x
+ORa0g93GhM4CdKTu* 301400:3:s:t
+ABtXhTwIRF9FkNGv*
+Pu57gD8f9Dz9gIbq* 031500:2:s:t 301500:68:s:t
+nbjCeZ80noaGMzXr*
+bgebM33jnVhLPSTF* 291400:1:s:t
+mlS4G62If6tl4TGv*
+tGYMec2rp0twZFxv*
+FTCanpGAYPIr3OGe* 301300:6:s:t

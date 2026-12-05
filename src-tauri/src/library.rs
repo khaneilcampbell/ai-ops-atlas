@@ -26,6 +26,11 @@ const LIST_KEYS: &[&str] = &[
     "approval",
     "storage",
     "page",
+    "category",
+    "collection",
+    "archived",
+    "sort",
+    "ids",
 ];
 /// Formats opened in their default Mac app. HTML, SVG and anything else stay save-only, because
 /// they could run scripts when opened from disk.
@@ -353,12 +358,14 @@ mod tests {
             ("page".into(), "2".into()),
             ("method".into(), "POST".into()),
             ("format".into(), "x".repeat(5000)),
+            ("category".into(), "reports".into()),
         ]);
         assert_eq!(
             q,
             vec![
                 ("q".to_string(), "brief".to_string()),
-                ("page".to_string(), "2".to_string())
+                ("page".to_string(), "2".to_string()),
+                ("category".to_string(), "reports".to_string())
             ]
         );
     }

@@ -1,0 +1,41 @@
+/* Social Intelligence section (Intel → Intelligence), Journey layout + Library option B colors (dark forest, gold stripe). */
+.si { position: relative; overflow: hidden; margin-top: var(--space-6); }
+.si-stripe { height: 4px; background: linear-gradient(90deg, var(--gold), var(--gold-deep)); }
+.si-body { display: flex; flex-direction: column; gap: var(--space-5); padding: 0 var(--space-6) var(--space-6); min-width: 0; }
+.si-chip { font-size: var(--text-2xs); color: var(--ink-2); border: 1px solid var(--ivory-line); border-radius: var(--radius-pill); padding: 2px var(--space-3); }
+.si-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.si-tile { display: flex; flex-direction: column; gap: var(--space-1); background: var(--forest-900); border: 1px solid var(--forest-line); border-radius: var(--radius-sm); padding: var(--space-5) var(--space-6); min-width: 0; }
+.si-tile small, .si-tile span { font-size: var(--text-xs); color: var(--on-dark-2); }
+.si-tile b { font-size: var(--text-2xl); color: var(--on-dark); }
+.si-tile.todo { border-color: var(--gold-deep); background: var(--gold-soft); }
+.si-tile.todo small, .si-tile.todo b, .si-tile.todo span { color: var(--ink); }
+.si-plan { display: flex; flex-direction: column; gap: var(--space-4); background: var(--forest-900); border-radius: var(--radius-sm); padding: var(--space-5) var(--space-6); color: var(--on-dark-2); }
+.si-plan > b { color: var(--on-dark); font-size: var(--text-sm); display: flex; gap: var(--space-3); align-items: center; }
+.si-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-5); }
+.si-steps li { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-xs); min-width: 0; overflow-wrap: anywhere; }
+.si-steps li b { font-size: var(--text-sm); color: var(--on-dark); }
+.si-num { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--gold); color: var(--gold); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: var(--text-xs); box-sizing: border-box; margin-bottom: var(--space-2); }
+.si-steps .tone-good { color: var(--sage-300); }
+.si-steps .tone-warn { color: var(--gold); }
+.si-steps .tone-muted { color: var(--on-dark-2); }
+.si-example { font-size: var(--text-2xs); font-weight: 600; color: var(--forest-900); background: var(--gold); border-radius: var(--radius-pill); padding: 1px var(--space-3); white-space: nowrap; }
+.si-details > summary { cursor: pointer; font-size: var(--text-sm); font-weight: 600; color: var(--ink); padding: var(--space-2) 0; }
+.si-details[open] { display: flex; flex-direction: column; gap: var(--space-3); }
+.si-feed, .si-opp { border: 1px solid var(--ivory-line); border-left: 3px solid var(--sage-300); border-radius: var(--radius-sm); padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.si-feed.deterministic { border-left-color: var(--good); }
+.si-feed.model { border-left-color: var(--gold); }
+.si-opp { border-left-color: var(--gold); }
+.si-opp-head { display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }
+.si-pill { font-size: var(--text-2xs); border-radius: var(--radius-pill); padding: 1px var(--space-3); white-space: nowrap; background: var(--sage-100); color: var(--ink-2); }
+.si-pill.deterministic, .si-pill.evidence_backed, .si-pill.accepted { background: var(--good); color: var(--white); }
+.si-pill.model, .si-pill.hypothesis { background: var(--gold-soft); color: var(--ink); }
+.si-pill.dismissed, .si-pill.archived { background: var(--ivory-2); color: var(--ink-3); }
+.si-list { margin: 0; padding-left: var(--space-8); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-xs); color: var(--ink-2); }
+.si-actions { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+.si-net { width: 100%; max-width: 420px; height: auto; }
+.si-net line { stroke: var(--gold-deep); opacity: 0.7; }
+.si-net text { font-size: 10px; fill: var(--ink-2); paint-order: stroke; stroke: var(--ivory); stroke-width: 3px; }
+@media (max-width: 640px) {
+  .si-answers { grid-template-columns: minmax(0, 1fr); }
+  .si-body { padding: 0 var(--space-4) var(--space-4); }
+}

@@ -29,9 +29,12 @@ import { hasIntelligence, IntelligenceTab } from "./IntelligenceTab";
 import { RunButton } from "../../components/RunSheet";
 import { AgentMemoryPanel } from "../tasks/MemoryPanels";
 import { NinaDashboard } from "../../components/NinaDashboard";
+import { hasWorkReport } from "../../selfReports/workReport";
+import { WorkReport } from "./WorkReport";
 
-type Tab = "report" | "output" | "overview" | "workday" | "goals" | "workflow" | "intelligence" | "operations" | "governance" | "docs";
+type Tab = "work" | "report" | "output" | "overview" | "workday" | "goals" | "workflow" | "intelligence" | "operations" | "governance" | "docs";
 const ALL_TABS: { id: Tab; label: string }[] = [
+  { id: "work", label: "Work report" },
   { id: "report", label: "Reports" },
   { id: "overview", label: "Overview" },
   { id: "output", label: "Output" },
@@ -55,7 +58,8 @@ export function Inspector({ entry, status }: { entry: RegistryEntry; status?: { 
   const reports = isReportAgent(p.id) ? p.id : null;
   const assignments = usePresenceAssignments();
   const job = useMemo(() => agentJobs(catalog, assignments).find((j) => j.agentId === p.id), [catalog, assignments, p.id]);
-  const TABS = ALL_TABS.filter((x) => (x.id !== "report" || reports) && (x.id !== "workday" || job) && (x.id !== "intelligence" || hasIntelligence(p.id)));
+  const work = hasWorkReport(p.id);
+  const TABS = ALL_TABS.filter((x) => (x.id !== "work" || work) && (x.id !== "report" || reports) && (x.id !== "workday" || job) && (x.id !== "intelligence" || hasIntelligence(p.id)));
   const [tab, setTab] = useState<Tab>(reports ? "report" : "overview");
   const agent = catalog.agents.find((a) => a.id === p.id)!;
   const itemLabel = isAiAgent(agent) ? "Agent" : "Automation";
@@ -213,6 +217,7 @@ export function Inspector({ entry, status }: { entry: RegistryEntry; status?: { 
       </div>
 
       <div className="ap-body selectable" role="tabpanel" id={`reg-panel-${tab}`} aria-labelledby={`reg-tab-${tab}`}>
+        {tab === "work" && work && <WorkReport agentId={p.id} agentName={identity.name} />}
         {tab === "report" && reports && <AgentReports agent={reports} />}
 
         {tab !== "output" && <ClaudeReviewHandoff agent={agent}/>}
