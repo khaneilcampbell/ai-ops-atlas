@@ -1,0 +1,1 @@
+- 2026-12-05 · Social intelligence, step 1: when agents meet in the city, Atlas now checks whether they have verified findings worth sharing (no AI calls, no cost). See it under Intel → Intelligence, and set it under City life → City intelligence (#PR)

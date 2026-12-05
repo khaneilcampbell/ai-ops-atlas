@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { PACE_CHOICES, setCityLife, useCityLife } from "../../lifestyle/citySettings";
 import { useReducedMotion } from "../../lib/motion";
+import { CityIntelligenceSettings } from "./CityIntelligenceSettings";
 
 /** City life settings (Living City step 8): pace of free time and a calm, non-animated map. This device only. */
 export function CityLifeSettings() {
@@ -25,6 +26,7 @@ export function CityLifeSettings() {
       </label>
       {system && <p className="sub hint">On because Reduce motion is on in your system settings.</p>}
       <p className="sub hint">Saved on this device only.</p>
+      <CityIntelligenceSettings />
     </div>
   );
 }
