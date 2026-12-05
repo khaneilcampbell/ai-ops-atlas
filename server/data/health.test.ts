@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { coverageOf, healthFindings, hoursSince, windowLabel } from "../../src/data/health";
 import { forAgent, forOwner, type DataEnv } from "./api";
 import type { Db } from "./db";
-import { dataHealth, EXPECTED_SCHEMA_VERSION, HEALTH_TABLES, HEALTH_WINDOW_HOURS, HEALTH_WINDOW_MAX_HOURS, windowHoursOf } from "./health";
+import { dataHealth, EXPECTED_SCHEMA_VERSION, HEALTH_TABLES, MIGRATION_VERSIONS, HEALTH_WINDOW_HOURS, HEALTH_WINDOW_MAX_HOURS, windowHoursOf } from "./health";
 
 // Synthetic test data only, in an in-memory PGlite database. Nothing here touches production.
 const MIGRATIONS = new URL("../../db/migrations/", import.meta.url);
@@ -39,11 +39,12 @@ describe("schema version", () => {
   it("matches the highest migration in db/migrations, so a new migration must bump it", () => {
     const versions = readdirSync(MIGRATIONS).filter((f) => /^\d{4}_.*(?<!\.down)\.sql$/.test(f)).map((f) => Number(f.slice(0, 4)));
     expect(Math.max(...versions)).toBe(EXPECTED_SCHEMA_VERSION);
+    expect([...versions].sort((a, b) => a - b)).toEqual(MIGRATION_VERSIONS);
   });
 
   it("reports which migrations are missing", async () => {
     const h = await dataHealth(db, { now: NOW });
-    expect(h.schema).toEqual({ applied: [1], expected: EXPECTED_SCHEMA_VERSION, missing: [2, 3, 4, 5, 6, 7, 8, 9], ahead: [] });
+    expect(h.schema).toEqual({ applied: [1], expected: EXPECTED_SCHEMA_VERSION, missing: MIGRATION_VERSIONS.filter((v) => v !== 1), ahead: [] });
   });
 });
 
@@ -164,7 +165,7 @@ describe("healthFindings", () => {
     const f = healthFindings(h, coverageOf(["atlas-task-writer", "site-builder"], h.runs.agents));
     expect(f.map((x) => x.tone)).toEqual(["bad", "bad", "warn", "warn", "warn"]);
     expect(f.map((x) => x.text)).toEqual([
-      "Migrations 2, 3, 4, 5, 6, 7, 8, 9 not applied yet.",
+      "Migrations 2, 3, 4, 5, 6, 7, 8, 9, 10 not applied yet.",
       "1 of 2 runs failed.",
       "1 of 2 catalog agents have recorded runs in the last 7 days. The rest have no evidence in Atlas yet.",
       "1 of 2 runs reported a cost; the rest are unknown, not free.",

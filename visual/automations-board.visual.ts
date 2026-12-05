@@ -16,7 +16,8 @@ for(const width of [1512,390]) test(`Automations board ${width}`,async({page})=>
  // Lane order follows what needs Khaneil, so it shifts as agents change: check the open lanes, not one name.
  await expect(page.locator('.board-lane').first().locator('.board-card').first()).toBeVisible();
  await expect(page.getByRole('region',{name:/^Automations run by /})).not.toHaveCount(0);
- await expect(page.getByRole('complementary',{name:'Needs you'})).toContainText('Publish Database Task Writer');
+ // What waits on Khaneil changes as drafts go live (Database Task Writer went live in #625): check the panel, not one name.
+ await expect(page.getByRole('complementary',{name:'Needs you'})).toBeVisible();
  await page.screenshot({path:`${out}/after-${width}.png`,fullPage:true});
  await page.locator('.board-lane').first().evaluate(e=>e.scrollIntoView({block:'start'}));await settle(page,1);
  await page.screenshot({path:`${out}/lanes-${width}.png`});

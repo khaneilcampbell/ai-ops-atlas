@@ -135,3 +135,36 @@
 .ca-freechoices { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .ca-freechoices button { min-height: 32px; padding: 0 var(--space-5); border: 1px solid var(--sage-300); border-radius: var(--radius-pill); background: var(--sage-50); color: var(--ink); font: 600 var(--text-sm) var(--sans); cursor: pointer; }
 .ca-freechoices button:hover { border-color: var(--gold); background: var(--gold-soft); }
+/* Travel by: one segmented row (Auto, Walk, Car, Train); the hint under it says what the choice does. */
+.ca-travel { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--sage-300); border-radius: var(--radius-pill); overflow: hidden; background: var(--sage-50); }
+.ca-travel button { min-height: 32px; padding: 0 var(--space-3); border: 0; border-left: 1px solid var(--sage-300); background: transparent; color: var(--ink); font: 600 var(--text-sm) var(--sans); cursor: pointer; }
+.ca-travel button:first-child { border-left: 0; }
+.ca-travel button:hover { background: var(--gold-soft); }
+.ca-travel button.on { background: var(--forest-800); color: var(--on-dark); }
+.ca-travel + .hint { margin: var(--space-2) 0 var(--space-5); }
+/* City spots (Living City step 4): pick a spot, pick an agent, choose what it does. */
+.ca-spots { display: grid; gap: var(--space-3); margin-top: var(--space-4); font-size: var(--text-sm); }
+.ca-spots .sub { margin: 0; color: var(--ink-2); }
+.ca-spots .hint { font-size: var(--text-xs); }
+.ca-spots select { min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--sage-300); border-radius: var(--radius-sm); background: var(--sage-50); color: var(--ink); font: 500 var(--text-sm) var(--sans); }
+.ca-spots select:disabled { opacity: 0.5; }
+.ca-spots .ca-freechoices button:disabled { opacity: 0.5; cursor: not-allowed; }
+.ca-invite { display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3); border: 1px solid var(--sage-300); border-radius: var(--radius-sm); }
+.ca-invite legend { padding: 0 var(--space-1); }
+.ca-invite label { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; }
+.ca-invite label .hint { color: var(--ink-2); }
+.ca-feed { display: grid; gap: var(--space-2); margin-top: var(--space-3); font-size: var(--text-sm); }
+.ca-feed ol { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ca-feed li { display: grid; grid-template-columns: 64px 1fr; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--sage-300); border-radius: var(--radius-sm); background: var(--sage-50); }
+.ca-feed li.done { opacity: 0.6; }
+.ca-feed li.now { border-color: var(--gold); }
+.ca-feed .t { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ca-feed .tag { font-size: var(--text-xs); color: var(--ink-2); }
+.ca-feed .sub { display: block; margin: 0; color: var(--ink-2); }
+.ca-feed .hint { font-size: var(--text-xs); }
+.ca-life { display: grid; gap: var(--space-2); margin-top: var(--space-3); font-size: var(--text-sm); }
+.ca-life fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.ca-life .sub { margin: 0; color: var(--ink-2); }
+.ca-life .hint { font-size: var(--text-xs); }
+.ca-life .ca-freechoices label { display: inline-flex; align-items: center; gap: var(--space-1); }
+.ca-life-calm { display: flex; align-items: center; gap: var(--space-2); }

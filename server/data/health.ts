@@ -12,8 +12,12 @@ import type { AgentRunCoverage, DataHealth, MemoryLifecycle, SourceCoverage, Tab
 import type { Db } from "./db";
 import { AGENT_POLICIES } from "./policy";
 
-/** Highest migration in db/migrations/. health.test.ts fails when a new migration doesn't bump it. */
-export const EXPECTED_SCHEMA_VERSION = 9;
+/**
+ * Every migration number in db/migrations/, and the highest. They could have gaps while another pull
+ * request held a number, so the health check only expects the ones listed here. health.test.ts fails when a new migration isn't listed.
+ */
+export const MIGRATION_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+export const EXPECTED_SCHEMA_VERSION = Math.max(...MIGRATION_VERSIONS);
 
 /** Default and longest run window, in hours. */
 export const HEALTH_WINDOW_HOURS = 24 * 7;
@@ -64,7 +68,7 @@ export async function dataHealth(db: Db, opts: { now?: Date; windowHours?: numbe
   const latencyMs = Math.round((performance.now() - t0) * 10) / 10;
 
   const applied = (await db.query<{ version: number }>("SELECT version FROM atlas.schema_migrations ORDER BY version")).map((r) => Number(r.version));
-  const expectedAll = Array.from({ length: EXPECTED_SCHEMA_VERSION }, (_, i) => i + 1);
+  const expectedAll = [...MIGRATION_VERSIONS];
 
   const present = new Set(
     (await db.query<{ name: string }>("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'atlas'")).map((r) => r.name),

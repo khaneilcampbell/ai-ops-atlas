@@ -175,7 +175,7 @@ const health = () => ({
   checkedAt: new Date(NOW).toISOString(),
   latencyMs: 11.4,
   postgresVersion: "17.12",
-  schema: { applied: [1, 2, 3, 4, 5, 6, 7, 8, 9], expected: 9, missing: [], ahead: [] },
+  schema: { applied: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], expected: 10, missing: [], ahead: [] },
   tables: [
     { table: "agent_runs", present: true, rows: 5, lastWriteAt: ago(90) },
     { table: "run_feedback", present: true, rows: 0, lastWriteAt: null },
