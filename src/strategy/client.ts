@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invokeCommand } from "../data/client";
 import type { DataOverview } from "../data/records";
 import { isHostedWeb, isTauri } from "../lib/env";
+import type { DecisionInput, OutcomeInput, PendingApprovalRow, StoredDecisionRow } from "./decisions";
 import type { ConfirmInput, MeasurementInput, StatusAction, StoredGoalRow, StoredMeasurementRow } from "./stored";
 
 // What the database holds about Khaneil's Life Strategy goals, and his changes to them. The web page
@@ -13,7 +14,7 @@ export type StoredStrategyState =
   | { state: "loading" }
   | { state: "off"; message: string }
   | { state: "error"; message: string }
-  | { state: "ready"; goals: StoredGoalRow[]; measurements: StoredMeasurementRow[] };
+  | { state: "ready"; goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null };
 
 /** Writes are Khaneil's own, so only the signed-in web page makes them. */
 export const canEditStrategy = (): boolean => isHostedWeb();
@@ -29,9 +30,9 @@ export async function fetchStoredStrategy(fetcher: typeof fetch = fetch, ask: (c
     }
     if (!isHostedWeb()) return { state: "off", message: "Confirmed objectives come from the database, read by the hosted Atlas page and the Mac app." };
     const r = await fetcher("/api/data/strategy", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
-    const body = ((await r.json().catch(() => null)) ?? {}) as { goals?: StoredGoalRow[]; measurements?: StoredMeasurementRow[]; message?: string };
+    const body = ((await r.json().catch(() => null)) ?? {}) as { goals?: StoredGoalRow[]; measurements?: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null; message?: string };
     if (!r.ok) return { state: r.status === 503 ? "off" : "error", message: body.message ?? `The site answered ${r.status}.` };
-    return { state: "ready", goals: body.goals ?? [], measurements: body.measurements ?? [] };
+    return { state: "ready", goals: body.goals ?? [], measurements: body.measurements ?? [], approvals: body.approvals ?? [], decisions: body.decisions ?? null };
   } catch (e) {
     return { state: "error", message: message(e) };
   }
@@ -68,3 +69,5 @@ const keyOf = (prefix: string, body: unknown) => `${prefix}-${Array.from(JSON.st
 export const confirmGoal = (code: string, input: Partial<ConfirmInput>, fetcher: typeof fetch = fetch) => post(`${encodeURIComponent(code)}/confirm`, input, keyOf(`confirm-${code}`, input), fetcher);
 export const changeGoalStatus = (code: string, status: StatusAction, fetcher: typeof fetch = fetch) => post(`${encodeURIComponent(code)}/status`, { status }, `status-${code}-${status}-${Date.now()}`, fetcher);
 export const recordMeasurement = (code: string, input: MeasurementInput, fetcher: typeof fetch = fetch) => post(`${encodeURIComponent(code)}/measurements`, input, keyOf(`measure-${code}`, input), fetcher);
+export const journalDecision = (input: DecisionInput, fetcher: typeof fetch = fetch) => post("decisions", input, keyOf("decision", input), fetcher);
+export const journalOutcome = (id: string, input: OutcomeInput, fetcher: typeof fetch = fetch) => post(`decisions/${encodeURIComponent(id)}/outcome`, input, keyOf(`outcome-${id}`, input), fetcher);

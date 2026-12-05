@@ -5,6 +5,7 @@
 // checked here for required fields, allowed values, lengths and ids, and unknown fields are refused.
 
 import { TASK_PRIORITIES, TASK_SOURCES, TASK_STATUSES } from "../tasks/types";
+import type { PendingApprovalRow, StoredDecisionRow } from "../strategy/decisions";
 import type { StoredGoalRow, StoredMeasurementRow } from "../strategy/stored";
 import type { MemoryOverview } from "./memory";
 
@@ -399,5 +400,5 @@ export interface DataOverview {
   /** Agent memory (migration 0003); null until that migration is applied. */
   memory?: MemoryOverview | null;
   /** Life Strategy goals and measurements (migration 0007), so the Mac app shows what was confirmed on the web. */
-  strategy?: { goals: StoredGoalRow[]; measurements: StoredMeasurementRow[] } | null;
+  strategy?: { goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null } | null;
 }

@@ -97,7 +97,8 @@ describe("domains, agents and briefing", () => {
     const b = briefing(input({ tasks: [task({ status: "awaiting_approval" })] }));
     expect(b.generatedAt).toBe(AT);
     expect(b.facts.every((f) => f.source.length > 0)).toBe(true);
-    expect(b.facts.find((f) => f.section === "Decisions")!.text).toBe("1 task waiting for your approval.");
+    expect(b.facts.find((f) => f.section === "Decisions")!.text).toBe("1 item waiting for your approval.");
+    expect(b.preparedBy).toBe("Yusuf Demir");
     expect(b.facts.find((f) => f.section === "Benjaire")!.text).toMatch(/No verified sales/);
     expect(b.recommendations.state).toBe("off");
   });
@@ -110,7 +111,7 @@ describe("domains, agents and briefing", () => {
 describe("settings", () => {
   it("fall back to defaults and drop unknown cards", () => {
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
-    expect(parseSettings({ hiddenKpis: ["debt", "nope", "debt"], maskPersonal: false })).toEqual({ version: 1, hiddenKpis: ["debt"], maskPersonal: false });
+    expect(parseSettings({ hiddenKpis: ["debt", "nope", "debt"], maskPersonal: false })).toEqual({ version: 1, hiddenKpis: ["debt"], maskPersonal: false, domainWeights: DEFAULT_SETTINGS.domainWeights });
     expect(parseSettings({ maskPersonal: "yes" }).maskPersonal).toBe(true);
   });
 });

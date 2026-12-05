@@ -28,9 +28,22 @@ beforeAll(async () => {
   await pg.exec(MIG("0001_atlas_core.sql"));
   await pg.exec(MIG("0007_life_strategy.sql"));
   db = pgliteDb(pg, pg);
+  // Before 0010 the journal answers 503 and the snapshot has no decisions.
+  expect((await owner("POST", "strategy/decisions", DECISION)).status).toBe(503);
+  expect((await owner("GET", "strategy")).json.decisions).toBeNull();
+  await pg.exec(MIG("0010_decision_journal.sql"));
 });
 afterAll(async () => pg.close());
 
+const DECISION = {
+  goalCode: "LS-002",
+  decision: "Price the first Benjaire product at $49",
+  options: [{ label: "$29", costUsd: 0, risk: "Too cheap to signal quality" }, { label: "$49", risk: "Fewer buyers", evidence: "Three comparable products sell at $45 to $59" }],
+  chosenOption: "$49",
+  recommendation: "Recommendation (Chief of Staff): $49, from the comparable prices.",
+  expectedOutcome: "At least 10 sales in the first month.",
+  reviewOn: "2027-01-31",
+};
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let n = 0;
 async function owner(method: string, path: string, body?: unknown): Promise<{ status: number; json: J }> {
@@ -100,6 +113,37 @@ describe("Life Strategy routes", () => {
     expect((await owner("POST", "strategy/LS-004/status", { status: "active" })).status).toBe(409);
     expect((await owner("POST", "strategy/LS-004/status", { status: "archived" })).json.goal.archived_at).toBeTruthy();
     expect((await owner("POST", "strategy/LS-004/status", { status: "archived" })).status).toBe(409);
+  });
+
+  it("journal a decision with its options, then record what happened once", async () => {
+    expect(await agent("POST", "strategy/decisions", DECISION)).toBe(403);
+    expect((await owner("POST", "strategy/decisions", { ...DECISION, chosenOption: "$99" })).status).toBe(400);
+    expect((await owner("POST", "strategy/decisions", { ...DECISION, options: [DECISION.options[0]] })).status).toBe(400);
+    const r = await owner("POST", "strategy/decisions", DECISION);
+    expect(r.status).toBe(201);
+    const s = await owner("GET", "strategy");
+    expect(s.json.decisions[0]).toMatchObject({ goal_code: "LS-002", area: "finance", chosen_option: "$49", review_on: "2027-01-31", outcome: null });
+    expect(s.json.decisions[0].options).toHaveLength(2);
+    const personal = await owner("POST", "strategy/decisions", { ...DECISION, goalCode: null, decision: "Take a week off in March" });
+    expect(personal.status).toBe(201);
+    const [row] = await db.query<{ area: string }>("SELECT area FROM atlas.decisions WHERE id = $1", [personal.json.id]);
+    expect(row.area).toBe("life");
+    expect((await owner("POST", `strategy/decisions/${r.json.id}/outcome`, { outcome: "12 sales", lessons: "Comparable prices were a good guide." })).status).toBe(200);
+    expect((await owner("POST", `strategy/decisions/${r.json.id}/outcome`, { outcome: "again" })).status).toBe(409);
+  });
+
+  it("list pending approvals for the decision queue", async () => {
+    await db.query("INSERT INTO atlas.approvals (kind, proposed_action, area, requested_by) VALUES ('financial', 'Buy a domain for $12', 'business', 'agent:task-writer')");
+    const s = await owner("GET", "strategy");
+    expect(s.json.approvals).toEqual([expect.objectContaining({ kind: "financial", proposed_action: "Buy a domain for $12", goal_code: null })]);
+  });
+
+  it("undo 0010 and keep every decision's 0001 columns", async () => {
+    await pg.exec(MIG("0010_decision_journal.down.sql"));
+    const [n] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.decisions");
+    expect(n.n).toBe(2);
+    expect((await owner("GET", "strategy")).json.decisions).toBeNull();
+    await pg.exec(MIG("0010_decision_journal.sql"));
   });
 
   it("show stored goals in the overview for the Mac app", async () => {

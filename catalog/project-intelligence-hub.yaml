@@ -543,6 +543,8 @@ agents:
         event: Coordinates organizational missions (dry runs today). Live mission tasks would go through the unpublished n8n draft Atlas | Organizational Mission Orchestrator, which has no department adapters yet
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Agent Operations Lead became Chief of Staff, in the Atlas Command Center team. Its id, desk and building are unchanged"
+      - at: 2026-12-05
+        event: "Life Strategy Center (Phase 4): prepares the facts-only daily executive brief and keeps the decision queue and decision journal in Life Strategy. Plain rules over Atlas records, no model; AI recommendations stay off while the Anthropic spend limit is reached"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -576,9 +578,9 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Turn Khaneil's goals into plans and delegate them to team leads, Keep the Agent Registry sheet current, Propose at most one new agent a week, Plan executive goals with registered agents, Delegate approved goal plans to the Task Center, Build executive briefings from Atlas records, "Carry agent, task and goal incident tasks", Review the agent portfolio and propose improvements (read-only)]
+        tasks: [Turn Khaneil's goals into plans and delegate them to team leads, Keep the Agent Registry sheet current, Propose at most one new agent a week, Plan executive goals with registered agents, Delegate approved goal plans to the Task Center, Build executive briefings from Atlas records, "Carry agent, task and goal incident tasks", Review the agent portfolio and propose improvements (read-only), Prepare the Life Strategy daily brief from records (facts only), Rank the Life Strategy decision queue and keep the decision journal]
         tools: [Its automations]
-        outputs: [The results of its automations, Executive goal plans, Executive briefings, Portfolio review recommendations in the Agents tab]
+        outputs: [The results of its automations, Executive goal plans, Executive briefings, Portfolio review recommendations in the Agents tab, Life Strategy daily brief and decision queue]
         inputs:
           - The catalog
           - n8n runs

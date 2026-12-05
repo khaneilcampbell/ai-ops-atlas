@@ -90,3 +90,15 @@
 .ls-edit-where { margin: var(--space-3) 0 0; }
 .ls-objective-controls { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
 .ls-source-state { margin: 0 0 var(--space-6); }
+
+/* Phase 4: decision queue and journal (views/strategy/DecisionsTab.tsx). */
+.ls-queue { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-6); }
+.ls-queue-item { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: var(--space-6); align-items: start; border-top: 1px solid var(--forest-line); padding-top: var(--space-6); }
+.ls-queue-item:first-child { border-top: 0; padding-top: 0; }
+.ls-queue-score { font-family: var(--serif); font-size: var(--text-3xl); color: var(--gold); text-align: center; border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-2) 0; }
+.ls-queue-body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; color: var(--on-dark); }
+.ls-queue-body .cc-meta { margin: 0; }
+.ls-queue-why { font-size: var(--text-xs); color: var(--sage-400); }
+.ls-options { border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); }
+.ls-options legend { font-size: var(--text-xs); color: var(--on-dark-2); padding: 0 var(--space-2); }
+.ls-checks input[type="range"] { flex: 1; accent-color: var(--gold); }

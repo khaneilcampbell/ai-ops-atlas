@@ -5,6 +5,7 @@ import type { Agent } from "../catalog/types";
 import type { StoredTask } from "../tasks/types";
 import { CHIEF_OF_STAFF_AGENT_ID, LIFE_DOMAINS, type LifeDomain } from "./domains";
 import { goalProgress, isVerified, verifiedCurrent } from "./goals";
+import { dueForReview, type PendingApprovalRow, type StoredDecisionRow } from "./decisions";
 import type { StrategySeed } from "./seeds";
 import type { GoalMeasurement, LifeDomainId, Progress } from "./types";
 
@@ -57,6 +58,10 @@ export interface DashboardInput {
   tasks: readonly StoredTask[];
   agents: readonly Agent[];
   now: Date;
+  /** Pending database approvals (GET strategy); absent off the web page and Mac app. */
+  approvals?: readonly PendingApprovalRow[];
+  /** The decision journal; null before migration 0010. */
+  decisions?: readonly StoredDecisionRow[] | null;
 }
 
 const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
@@ -296,6 +301,8 @@ export interface BriefingFact {
 
 export interface Briefing {
   generatedAt: string;
+  /** Who prepares it: the Chief of Staff's display name, from the catalog. */
+  preparedBy: string;
   facts: BriefingFact[];
   /** AI-written recommendations, kept apart from facts. Off while AI spend is paused. */
   recommendations: { state: "off"; reason: string };
@@ -310,20 +317,43 @@ export function briefing(input: DashboardInput): Briefing {
   const drafts = objectives.filter((s) => s.status === "proposed");
   const top = drafts.filter((s) => s.priority === "critical" || s.priority === "high");
   if (drafts.length) facts.push({ section: "Priorities", text: `${plural(drafts.length, "objective")} wait for your confirmation; ${top.length} are high priority or critical, starting with "${top[0]?.title ?? drafts[0].title}".`, source: "Life Strategy drafts" });
+  const today = input.now.toISOString().slice(0, 10);
+  const in30 = new Date(input.now.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const due = objectives.filter((s) => s.ownerConfirmedAt && s.status === "active" && s.targetDate && s.targetDate <= in30);
+  if (due.length) facts.push({ section: "Priorities", text: `${plural(due.length, "confirmed objective")} due within 30 days: ${due.map((d) => d.code).join(", ")}.`, source: "Confirmed objectives (target dates)" });
   const career = domainSummaries(input).find((d) => d.domain.id === "career")!;
   facts.push({ section: "Career", text: career.openTasks ? `${plural(career.openTasks, "open career task")} assigned to career agents.` : "No open career tasks in the Task Center.", source: "Task Center" });
   const bjr = BENJAIRE_OBJECTIVES.filter((o) => o.status === "active").length;
   const month = businessMonth(input.business, input.tasks, lastMonths(input.now, 1)[0]);
   facts.push({ section: "Benjaire", text: `${bjr} of ${BENJAIRE_OBJECTIVES.length} Benjaire objectives active. ${month ? `${usd(month.netCents)} verified net revenue from ${plural(month.orders, "order")} this month.` : "No verified sales recorded this month."}`, source: "Benjaire objectives; Business records" });
-  facts.push({ section: "Finance", text: "No personal income, debt or savings figures are recorded yet, so nothing can be compared.", source: "Life Strategy measurements" });
+  // Personal money figures are never written into the brief, only whether they're current.
+  const personalCodes = new Set(objectives.filter((s) => s.domain === "finance").map((s) => s.code));
+  const recent = input.measurements.filter((m) => personalCodes.has(m.goalCode) && isVerified(m) && Date.parse(m.measuredAt) >= input.now.getTime() - 31 * 86_400_000);
+  facts.push({
+    section: "Finance",
+    text: recent.length ? `${plural(new Set(recent.map((m) => m.goalCode)).size, "finance goal")} updated with verified figures in the last month (figures stay on the Overview, hidden until you tap).` : "No personal income, debt or savings figures verified in the last month, so nothing can be compared.",
+    source: "Life Strategy measurements",
+  });
   const align = agentAlignment(input);
   const done = align.agents.reduce((n, a) => n + a.completed30d, 0);
   const failed = align.agents.reduce((n, a) => n + a.failed30d, 0);
   facts.push({ section: "Agents", text: `Supporting agents finished ${plural(done, "task")} in the last 30 days${failed ? ` and ${failed} failed` : ""}.`, source: "Task Center" });
-  facts.push({ section: "Decisions", text: align.awaitingApproval.length ? `${plural(align.awaitingApproval.length, "task")} waiting for your approval.` : "Nothing waiting for your approval.", source: "Task Center approvals" });
+  const approvals = input.approvals?.length ?? 0;
+  const waiting = align.awaitingApproval.length + approvals;
+  const reviews = input.decisions ? dueForReview(input.decisions, today).length : 0;
+  facts.push({
+    section: "Decisions",
+    text: `${waiting ? `${plural(waiting, "item")} waiting for your approval` : "Nothing waiting for your approval"}${approvals ? ` (${approvals} from agents in the database)` : ""}.${reviews ? ` ${plural(reviews, "past decision")} due for review.` : ""}`,
+    source: input.approvals ? "Task Center approvals; database approvals; decision journal" : "Task Center approvals",
+  });
+  const stale = objectives.filter((s) => s.ownerConfirmedAt && s.status === "active" && s.progressMethod === "verified_measurement" && !input.measurements.some((m) => m.goalCode === s.code && isVerified(m) && Date.parse(m.measuredAt) >= input.now.getTime() - 31 * 86_400_000));
+  if (stale.length) facts.push({ section: "Risks", text: `No verified number in a month for ${stale.map((s) => s.code).join(", ")}.`, source: "Life Strategy measurements" });
+  const late = objectives.filter((s) => s.ownerConfirmedAt && s.status === "active" && s.targetDate && s.targetDate < today);
+  if (late.length) facts.push({ section: "Risks", text: `Past the target date and not marked achieved: ${late.map((s) => s.code).join(", ")}.`, source: "Confirmed objectives (target dates)" });
   if (align.unaligned) facts.push({ section: "Risks", text: `${align.unaligned} of ${plural(align.openTotal, "open task")} name no strategic objective.`, source: "Task Center" });
   return {
     generatedAt: input.now.toISOString(),
+    preparedBy: input.agents.find((a) => a.id === CHIEF_OF_STAFF_AGENT_ID)?.registry?.identity?.displayName ?? "Chief of Staff",
     facts,
     recommendations: { state: "off", reason: "AI recommendations are off: the Anthropic spend limit for Atlas agents is reached until you raise it. Facts above are worked out from records, with no model." },
   };

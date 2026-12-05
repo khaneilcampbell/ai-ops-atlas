@@ -12,7 +12,8 @@ import { loadSettings, saveSettings, type StrategySettings } from "../../strateg
 import { measurementsOf, withStoredGoals } from "../../strategy/stored";
 import { useTasks } from "../../tasks/store";
 import type { EditContext } from "./GoalEditor";
-import { AgentOperationsTab, DecisionsTab, IntelligenceTab, LifeVisionTab, ObjectivesTab, ReportsTab, SettingsTab, TimelineTab } from "./StrategyTabs";
+import { DecisionsTab } from "./DecisionsTab";
+import { AgentOperationsTab, IntelligenceTab, LifeVisionTab, ObjectivesTab, ReportsTab, SettingsTab, TimelineTab } from "./StrategyTabs";
 
 // The Life Strategy Center (Phase 2): an executive overview of Khaneil's life objectives, KPIs,
 // domains, agent work and decisions. Read only. Every figure comes from src/strategy/dashboard.ts,
@@ -32,6 +33,8 @@ export function useStrategyInput(): { input: DashboardInput; stored: StoredStrat
     return {
       seeds: ready ? withStoredGoals(LIFE_STRATEGY_SEEDS, stored.goals) : LIFE_STRATEGY_SEEDS,
       measurements: ready ? measurementsOf(stored.measurements) : [],
+      approvals: ready ? stored.approvals : undefined,
+      decisions: ready ? stored.decisions : null,
       business,
       tasks,
       agents: catalog.agents,
@@ -122,8 +125,8 @@ function Overview({ input, settings, go }: { input: DashboardInput; settings: St
           <span className="cc-meta ls-stamp">Worked out {formatTime(brief.generatedAt, { hour: "numeric", minute: "2-digit" })} from Atlas records</span>
         </div>
         <ul className="ls-facts">
-          {brief.facts.map((f) => (
-            <li key={f.section}>
+          {brief.facts.map((f, i) => (
+            <li key={`${f.section}-${i}`}>
               <span className="ls-fact-tag">{f.section}</span>
               <span>{f.text}</span>
               <span className="ls-src">Source: {f.source}</span>
@@ -252,7 +255,7 @@ export function LifeStrategyView() {
       {tab === "Life Vision" && <LifeVisionTab input={input} edit={edit} />}
       {tab === "Objectives" && <ObjectivesTab input={input} edit={edit} />}
       {tab === "Intelligence" && <IntelligenceTab input={input} />}
-      {tab === "Decisions" && <DecisionsTab input={input} />}
+      {tab === "Decisions" && <DecisionsTab input={input} settings={settings} edit={edit} />}
       {tab === "Agent Operations" && <AgentOperationsTab input={input} />}
       {tab === "Reports" && <ReportsTab input={input} />}
       {tab === "Timeline" && <TimelineTab input={input} />}

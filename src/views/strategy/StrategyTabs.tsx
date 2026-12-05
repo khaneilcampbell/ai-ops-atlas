@@ -114,34 +114,15 @@ export function IntelligenceTab({ input }: { input: DashboardInput }) {
   const brief = useMemo(() => briefing(input), [input]);
   return (
     <section className="cc-card">
-      <span className="cc-eyebrow">Daily executive brief</span>
+      <span className="cc-eyebrow">Daily executive brief · {brief.preparedBy}</span>
       <p className="cc-meta">Generated {formatDay(brief.generatedAt, { weekday: "long", hour: "numeric", minute: "2-digit" })}. Facts come from Atlas records and name their source; AI recommendations are always labelled and kept apart.</p>
       <h3 className="ls-h3">Facts</h3>
       <ul className="ls-facts">
-        {brief.facts.map((f) => <li key={f.section}><span className="ls-fact-tag">{f.section}</span><span>{f.text}</span><span className="ls-src">Source: {f.source}</span></li>)}
+        {brief.facts.map((f, i) => <li key={`${f.section}-${i}`}><span className="ls-fact-tag">{f.section}</span><span>{f.text}</span><span className="ls-src">Source: {f.source}</span></li>)}
       </ul>
       <h3 className="ls-h3">Recommendations</h3>
       <p className="cc-meta">{brief.recommendations.reason}</p>
-      <Later phase={4}>Your Chief of Staff (Yusuf) prepares the daily brief and the weekly and monthly reviews, and you can ask questions in plain words.</Later>
-    </section>
-  );
-}
-
-export function DecisionsTab({ input }: { input: DashboardInput }) {
-  const { setView } = useAtlas();
-  const waiting = useMemo(() => agentAlignment(input).awaitingApproval, [input]);
-  return (
-    <section className="cc-card">
-      <div className="cc-card-title">
-        <span className="cc-eyebrow">Waiting for your approval</span>
-        <button type="button" className="cc-link" onClick={() => setView("tasks")}>Open the Task Center</button>
-      </div>
-      {waiting.length ? (
-        <ul className="ls-rows">{waiting.map((t) => <li key={t.id}><b>{t.title}</b><span className="cc-meta">{t.agentName ?? "Unassigned"} · {t.categories.join(", ") || "approval"}</span></li>)}</ul>
-      ) : (
-        <p className="cc-meta">Nothing is waiting for your approval.</p>
-      )}
-      <Later phase={4}>Each decision gets its options, evidence, costs, risks, the agent's recommendation and the objectives it affects, and a journal records what you decided and how it turned out.</Later>
+      <p className="ls-later">Prepared by {brief.preparedBy}, your Chief of Staff, from records only. Weekly and monthly reviews follow the same rules (Phase 5 workflows, off until you publish them).</p>
     </section>
   );
 }
@@ -168,7 +149,7 @@ export function AgentOperationsTab({ input }: { input: DashboardInput }) {
         </table>
       </div>
       <p className="cc-meta">{a.unaligned} of {a.openTotal} open tasks name no strategic objective.</p>
-      <Later phase={4}>A Strategic Impact Score helps rank tasks by goal alignment, impact, urgency, cost, confidence and risk, with weights you set.</Later>
+      <p className="cc-meta">Tasks waiting for approval are ranked by strategic impact on the Decisions page, with the weights you set in Settings.</p>
     </section>
   );
 }
@@ -220,6 +201,19 @@ export function SettingsTab({ settings, onChange, kpis }: { settings: StrategySe
       <label className="ls-check-line">
         <input type="checkbox" checked={settings.maskPersonal} onChange={() => onChange({ ...settings, maskPersonal: !settings.maskPersonal })} /> Hide personal money figures (income, debt, savings) until tapped
       </label>
+      <span className="cc-eyebrow">Strategic impact weights</span>
+      <p className="cc-meta">How much each domain counts when the decision queue is ranked (0 ignores it, 3 counts it most).</p>
+      <ul className="ls-checks">
+        {LIFE_DOMAINS.map((d) => (
+          <li key={d.id}>
+            <label>
+              {d.label}
+              <input type="range" min={0} max={3} step={1} value={settings.domainWeights[d.id]} aria-valuetext={`${settings.domainWeights[d.id]} of 3`} onChange={(e) => onChange({ ...settings, domainWeights: { ...settings.domainWeights, [d.id]: Number(e.target.value) } })} />
+              <span className="cc-meta ls-stamp">{settings.domainWeights[d.id]}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
       <p className="cc-meta">These choices stay on this device. Health and personal goals are never shown to any agent, whatever you pick here.</p>
     </section>
   );

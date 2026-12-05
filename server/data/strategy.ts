@@ -5,6 +5,11 @@
 //                                          store a draft as an active goal (vision and domain rows too)
 //   POST strategy/<code>/status            {status: active|paused|achieved|dropped|archived}
 //   POST strategy/<code>/measurements      {value, measuredAt, source, evidenceUrl?} a verified value
+//   POST strategy/decisions                {goalCode?, decision, options[], chosenOption, ...} journal entry
+//   POST strategy/decisions/<id>/outcome   {outcome, lessons?} what happened, at the review date
+//
+// GET strategy also returns the decision queue's database half (pending approvals, decided through
+// the existing approvals/<id>/decision route) and the journal (needs migration 0010).
 //
 // The goal's wording, unit, domain, sensitivity and owner come from the draft (src/strategy/seeds.ts),
 // never from the request. Personal figures Khaneil types (income, debt, savings) are stored here and
@@ -14,6 +19,8 @@
 // Needs migration 0007.
 
 import { confirmedGoalRow, parseConfirm, parseMeasurement, parseStatus, statusProblem, strategySeed, structureRow, type StoredGoalRow, type StoredMeasurementRow } from "../../src/strategy/stored";
+import { parseDecision, parseOutcome, type PendingApprovalRow, type StoredDecisionRow } from "../../src/strategy/decisions";
+import { DOMAIN_AREA } from "../../src/strategy/types";
 import { seedByCode, type StrategySeed } from "../../src/strategy/seeds";
 import type { Db } from "./db";
 
@@ -34,7 +41,14 @@ const migrated = async (db: Db) =>
 export interface StrategySnapshot {
   goals: StoredGoalRow[];
   measurements: StoredMeasurementRow[];
+  /** Pending approvals, newest first (at most 50). */
+  approvals?: PendingApprovalRow[];
+  /** Strategic decisions (with options), newest first; null before migration 0010. */
+  decisions?: StoredDecisionRow[] | null;
 }
+
+const journalReady = async (db: Db) =>
+  (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = 'atlas' AND table_name = 'decisions' AND column_name = 'options'"))[0]?.n === 1;
 
 /** Stored Life Strategy goals and their measurements (newest 500), or null before migration 0007. */
 export async function strategySnapshot(db: Db): Promise<StrategySnapshot | null> {
@@ -45,7 +59,20 @@ export async function strategySnapshot(db: Db): Promise<StrategySnapshot | null>
        FROM atlas.goal_measurements m JOIN atlas.goals g ON g.id = m.goal_id
       WHERE ${CODES.replaceAll("code", "g.code")} ORDER BY m.measured_at DESC LIMIT 500`,
   );
-  return { goals, measurements };
+  const approvals = await db.query<PendingApprovalRow>(
+    `SELECT a.id, a.kind, a.proposed_action, a.context, a.area, a.requested_by, g.code AS goal_code, a.created_at, a.expires_at
+       FROM atlas.approvals a LEFT JOIN atlas.goals g ON g.id = a.goal_id
+      WHERE a.status = 'pending' ORDER BY a.created_at DESC LIMIT 50`,
+  );
+  const decisions = (await journalReady(db))
+    ? await db.query<StoredDecisionRow>(
+        `SELECT d.id, d.decision, d.rationale, d.area, d.decided_on::text AS decided_on, g.code AS goal_code, d.options, d.chosen_option, d.recommendation,
+                d.expected_outcome, d.review_on::text AS review_on, d.outcome, d.lessons, d.outcome_recorded_at
+           FROM atlas.decisions d LEFT JOIN atlas.goals g ON g.id = d.goal_id
+          WHERE d.options IS NOT NULL ORDER BY d.decided_on DESC, d.created_at DESC LIMIT 100`,
+      )
+    : null;
+  return { goals, measurements, approvals, decisions };
 }
 
 export async function readStrategy(db: Db): Promise<Answer> {
@@ -138,4 +165,36 @@ export async function recordMeasurement(db: Db, code: string, body: unknown, now
     [g.id, m.value.value, seed.metricUnit, m.value.measuredAt, m.value.source, m.value.evidenceUrl, by],
   );
   return ok({ result: "recorded" }, 201);
+}
+
+export const JOURNAL_NOT_MIGRATED = no(503, "The database needs migration 0010 (decision journal) before decisions can be recorded.");
+
+export async function recordDecision(db: Db, body: unknown, today = todayIn()): Promise<Answer> {
+  const d = parseDecision(body, today);
+  if (!d.ok) return no(400, d.error);
+  if (!(await migrated(db)) || !(await journalReady(db))) return JOURNAL_NOT_MIGRATED;
+  const seed = d.value.goalCode ? strategySeed(d.value.goalCode) : undefined;
+  if (d.value.goalCode && !seed) return no(404, "No such Life Strategy goal.");
+  const [goal] = seed ? await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = $1 AND archived_at IS NULL", [seed.code]) : [];
+  // A decision is filed in its goal's area; one with no goal is personal, under life.
+  const area = seed?.domain ? DOMAIN_AREA[seed.domain] : "life";
+  const options = d.value.options.map((o) => ({ label: o.label, cost_usd: o.costUsd, risk: o.risk, evidence: o.evidence }));
+  const [row] = await db.query<{ id: string }>(
+    `INSERT INTO atlas.decisions (decision, rationale, area, goal_id, options, chosen_option, recommendation, expected_outcome, review_on, origin, created_by, updated_by, owner_confirmed_at)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, 'owner', 'owner', 'owner', now()) RETURNING id`,
+    [d.value.decision, d.value.rationale, area, goal?.id ?? null, JSON.stringify(options), d.value.chosenOption, d.value.recommendation, d.value.expectedOutcome, d.value.reviewOn],
+  );
+  return ok({ result: "recorded", id: row.id }, 201);
+}
+
+export async function recordOutcome(db: Db, id: string, body: unknown): Promise<Answer> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return no(404, "No such decision.");
+  const o = parseOutcome(body);
+  if (!o.ok) return no(400, o.error);
+  if (!(await journalReady(db))) return JOURNAL_NOT_MIGRATED;
+  const [d] = await db.query<{ id: string; outcome: string | null; options: unknown }>("SELECT id, outcome, options FROM atlas.decisions WHERE id = $1 FOR UPDATE", [id]);
+  if (!d || d.options === null) return no(404, "No such decision.");
+  if (d.outcome) return no(409, "The outcome is already recorded.");
+  await db.query("UPDATE atlas.decisions SET outcome = $2, lessons = $3, outcome_recorded_at = now(), updated_by = 'owner' WHERE id = $1", [id, o.value.outcome, o.value.lessons]);
+  return ok({ result: "recorded" });
 }
