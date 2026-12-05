@@ -46,6 +46,9 @@ export interface AgentPolicy {
 export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // The example n8n flow in docs/data-foundation.md: reads project context, files tasks, logs runs.
   "task-writer": { name: "Task writer (n8n)", areas: ["business", "projects", "career"], read: ["goals", "projects", "tasks", "decisions", "documents"], write: ["tasks"], documents: ["shared", "internal"], memory: "write", catalogId: "atlas-task-writer" },
+  // Nina Petrova (site-builder), website engineer: reads project and career context and her own memory, records
+  // unverified operational memory and her runs. Files nothing; Khaneil approves anything she proposes.
+  nina: { name: "Nina Petrova, website engineer (n8n)", areas: ["projects", "career"], read: ["goals", "projects", "tasks", "decisions", "documents"], write: [], documents: ["shared", "internal"], memory: "write", catalogId: "site-builder" },
   // n8n "Data Intelligence · Agent Self-Reports": counts about each agent for its daily self-report.
   // No areas, tables, documents or memory content: only GET reports/agents, and POST runs/mirror to
   // record the runs it read for every agent.

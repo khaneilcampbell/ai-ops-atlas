@@ -37,6 +37,8 @@ agents:
         event: Rewrote home, About, Work and Contact copy (#36 to #43)
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Portfolio Web Developer became Personal Website Engineer, in the Personal & Career team. Its id, desk and building are unchanged"
+      - at: 2026-12-04
+        event: "Website engineer upgrade, Phase 0 at Khaneil's request: audited the site and its repository. Three site workflows that were live but missing from Atlas (Site Checks, CodeQL, Workflow Lint) are now listed under Nina, and fixed issues were cleared. No new permissions"
     permissions:
       - 'GitHub: push branches and open pull requests through Claude Code; only Khaneil merges'
     registry:
@@ -72,6 +74,16 @@ agents:
           - site-ci
           - security-check
           - site-audit
+          - site-checks
+          - site-codeql
+          - site-workflow-lint
+          - nina-website-reliability
+          - nina-engineering-operations
+          - nina-portfolio-sync
+          - nina-career-alignment
+          - nina-website-experience
+          - nina-brand-consistency
+          - nina-weekly-report
         limitations:
           - Works only when Khaneil asks
           - Opens pull requests; Khaneil reviews and merges them
@@ -117,11 +129,14 @@ agents:
     owned_by: site-builder            # owning agent, confirmed by Khaneil 2026-11-12
     runtime: Local
     status: idle
-    trigger: Manual, python scripts/site_audit.py
+    trigger: In Site CI and Site Checks on every push and pull request, Mondays 13:00 UTC, or by hand with python scripts/site_audit.py
     source: scripts/site_audit.py
     last_run: null
     permissions:
       - Reads the site folder; writes nothing and makes no network calls
+    history:
+      - at: 2026-12-04
+        event: "Checked by Nina's Phase 0 audit: runs in Site CI and Site Checks, not only by hand; 14 pages, 0 failures, 0 warnings on main (d8b4543)"
     registry:
       title: "Portfolio · Page Quality Audit"
       category: engineering
@@ -142,8 +157,7 @@ agents:
         dependencies:
           - Python 3 on the machine running it
         limitations:
-          - Runs only by hand
-          - Checks the _headers file, which GitHub Pages ignores
+          - Checks the repository's pages, not the headers the live site sends
           - No AI model, so it cannot judge content; it only follows its fixed rules
       goals:
         review_frequency: Quarterly
@@ -169,7 +183,7 @@ agents:
         technical: README.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/khaneilcampbell-com.md#site-audit
         known_issues:
-          - It checks the _headers file, which GitHub Pages ignores; the CSP meta tags are what is in force on the live site
+          - The _headers file is kept for a future host; GitHub Pages ignores it, so the CSP meta tags are what is in force (documented in _headers since #47)
           - No KPI is defined yet
         improvements:
           - Check the headers the live site actually sends
@@ -190,7 +204,7 @@ agents:
       github_workflow: security-check.yml
     last_run: 2026-12-04T13:18:52Z
     permissions:
-      - GITHUB_TOKEN with the repository's default permissions (the workflow sets none)
+      - 'GITHUB_TOKEN: contents read'
       - No repository secrets
     registry:
       title: "Portfolio · Security Policy Check"
@@ -213,7 +227,6 @@ agents:
           - GitHub Actions runners
         limitations:
           - Checks only pages at the repository root
-          - No permissions block, so the token gets the repository default
       goals:
         objective: No page ships without its security policy.
         kpis:
@@ -236,12 +249,10 @@ agents:
         technical: README.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/khaneilcampbell-com.md#security-check-workflow
         known_issues:
-          - No permissions block, so the token gets the repository default
           - Checks only pages at the repository root
           - Requires _headers although GitHub Pages ignores that file
           - Inline event handlers only warn
         improvements:
-          - 'Add permissions: contents: read'
           - Move these checks into scripts/site_audit.py so one script owns them
         last_review: 2026-10-28
 
@@ -280,7 +291,6 @@ agents:
         dependencies:
           - GitHub Actions runners
         limitations:
-          - Actions are pinned by version tag, not commit
           - Checks code and links, not how pages look
       goals:
         objective: Block merges that break the published site.
@@ -303,11 +313,683 @@ agents:
       docs:
         technical: README.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/khaneilcampbell-com.md#site-ci
-        known_issues:
-          - Actions are pinned by major version tag (checkout@v4, setup-python@v5), not commit
-        improvements:
-          - Pin actions to commit SHAs and let Dependabot bump them
-        last_review: 2026-10-28
+        last_review: 2026-12-04
+
+  - id: site-checks
+    name: Site Checks
+    purpose: >-
+      Checks every page against the shared header and footer, runs the site and security audits, checks every link and holds the Lighthouse accessibility score at 100.
+    framework: GitHub Actions
+    owned_by: site-builder            # Nina's Phase 0 audit, 2026-12-04: live on main since #47
+    runtime: GitHub-hosted runner
+    status: active
+    trigger: Push or pull request to main, Mondays 13:00 UTC, or manual
+    source: .github/workflows/site-checks.yml
+    observe:
+      github_workflow: site-checks.yml
+    last_run: null
+    history:
+      - at: 2026-10-28
+        event: Added with the workflow hardening (#47)
+      - at: 2026-12-04
+        event: Listed in Atlas under Nina after the Phase 0 audit found it live but missing; recent runs on main succeeded
+    permissions:
+      - 'GITHUB_TOKEN: contents read'
+      - No repository secrets
+    registry:
+      title: "Portfolio · Links and Accessibility"
+      category: engineering
+      subcategory: Code quality
+      classification:
+        type: D
+        confidence: verified
+        evidence: .github/workflows/site-checks.yml runs build.py --check, site_audit.py, security-check.sh, lychee and Lighthouse CI; no AI model
+      mission:
+        problem: Broken links and accessibility slips reach visitors when nobody looks between changes.
+        outcomes: ["A failed check when a link breaks or accessibility drops below 100"]
+        beneficiaries: [Khaneil, Site visitors]
+      responsibilities:
+        tasks: [Check pages match the shared partials, Run the site and security audits, Check internal and external links, Score accessibility with Lighthouse]
+        tools: [GitHub Actions, Python, lychee, Lighthouse CI]
+        inputs: [Pushes and pull requests to main, Its weekly schedule]
+        outputs: [Check results, Lighthouse reports kept 14 days]
+        dependencies:
+          - GitHub Actions runners
+        limitations: [Lighthouse scores accessibility only, not performance or SEO, External links are checked weekly so a dead link can sit up to a week]
+      goals:
+        objective: Keep every link working and accessibility at 100.
+        kpis:
+          - name: Run success rate
+            kind: reliability
+            measure: run_success_rate
+            basis: Observed from GitHub Actions; target proposed 2026-12-04 to match the other site workflows, Khaneil can change it
+            target: At least 90% of runs succeed
+        review_frequency: Monthly
+      execution:
+        trigger_type: event
+        environment: GitHub-hosted runner
+      governance:
+        autonomy: 0
+        data_sensitivity: public
+        risk: low
+        audit_log: GitHub Actions run history
+        credential_owner: Khaneil (GitHub repository settings)
+      docs:
+        technical: README.md
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/phase-0-audit.md
+        last_review: 2026-12-04
+
+  - id: site-codeql
+    name: Site CodeQL
+    purpose: >-
+      Static analysis of the site's workflows and its one script, with results in GitHub code scanning.
+    framework: GitHub Actions
+    owned_by: site-builder            # Nina's Phase 0 audit, 2026-12-04: live on main since #47
+    runtime: GitHub-hosted runner
+    status: active
+    trigger: Push or pull request to main, Wednesdays 13:00 UTC, or manual
+    source: .github/workflows/codeql.yml
+    observe:
+      github_workflow: codeql.yml
+    last_run: null
+    history:
+      - at: 2026-10-28
+        event: Added with the workflow hardening (#47)
+      - at: 2026-12-04
+        event: Listed in Atlas under Nina after the Phase 0 audit found it live but missing; recent runs on main succeeded
+    permissions:
+      - 'GITHUB_TOKEN: contents read'
+      - No repository secrets
+    registry:
+      title: "Portfolio · Code Scanning"
+      category: security
+      subcategory: Security configuration auditing
+      classification:
+        type: D
+        confidence: verified
+        evidence: .github/workflows/codeql.yml runs GitHub CodeQL on the workflows and assets/site.js; no AI model
+      mission:
+        problem: Workflow injection or an over-broad token could slip in through a small change.
+        outcomes: ["Code scanning results for every change to main"]
+        beneficiaries: [Khaneil, Site visitors]
+      responsibilities:
+        tasks: [Analyze workflows for injection and token scope, Analyze assets/site.js]
+        tools: [GitHub Actions, CodeQL]
+        inputs: [Pushes and pull requests to main, Its weekly schedule]
+        outputs: [Code scanning alerts in GitHub]
+        dependencies:
+          - GitHub Actions runners
+        limitations: [Atlas can't read the code scanning alerts yet (the GitHub access it has is refused), so open alerts are Not documented]
+      goals:
+        objective: No workflow or script weakness ships unnoticed.
+        kpis:
+          - name: Run success rate
+            kind: reliability
+            measure: run_success_rate
+            basis: Observed from GitHub Actions; target proposed 2026-12-04 to match the other site workflows, Khaneil can change it
+            target: At least 90% of runs succeed
+        review_frequency: Monthly
+      execution:
+        trigger_type: event
+        environment: GitHub-hosted runner
+      governance:
+        autonomy: 0
+        data_sensitivity: public
+        risk: low
+        audit_log: GitHub Actions run history
+        credential_owner: Khaneil (GitHub repository settings)
+      docs:
+        technical: README.md
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/phase-0-audit.md
+        last_review: 2026-12-04
+
+  - id: site-workflow-lint
+    name: Site Workflow Lint
+    purpose: >-
+      Audits every workflow and dependabot.yml with zizmor for unpinned actions, credential leaks, template injection and over-broad permissions.
+    framework: GitHub Actions
+    owned_by: site-builder            # Nina's Phase 0 audit, 2026-12-04: live on main since #47
+    runtime: GitHub-hosted runner
+    status: active
+    trigger: Push or pull request to main, or manual
+    source: .github/workflows/workflow-lint.yml
+    observe:
+      github_workflow: workflow-lint.yml
+    last_run: null
+    history:
+      - at: 2026-10-28
+        event: Added with the workflow hardening (#47)
+      - at: 2026-12-04
+        event: Listed in Atlas under Nina after the Phase 0 audit found it live but missing; recent runs on main succeeded
+    permissions:
+      - 'GITHUB_TOKEN: contents read'
+      - No repository secrets
+    registry:
+      title: "Portfolio · Workflow Lint"
+      category: security
+      subcategory: Security configuration auditing
+      classification:
+        type: D
+        confidence: verified
+        evidence: .github/workflows/workflow-lint.yml runs zizmor 1.31.1; no AI model
+      mission:
+        problem: A workflow change could unpin an action or widen a token without anyone noticing.
+        outcomes: ["A failed check when a workflow breaks the pinning or permission rules"]
+        beneficiaries: [Khaneil, Site visitors]
+      responsibilities:
+        tasks: [Audit workflows for unpinned actions and injection, Audit dependabot.yml]
+        tools: [GitHub Actions, zizmor]
+        inputs: [Pushes and pull requests to main, Its weekly schedule]
+        outputs: [Check results]
+        dependencies:
+          - GitHub Actions runners
+        limitations: [Findings show only in the run log, not in code scanning]
+      goals:
+        objective: Keep the site's workflows pinned and least-privilege.
+        kpis:
+          - name: Run success rate
+            kind: reliability
+            measure: run_success_rate
+            basis: Observed from GitHub Actions; target proposed 2026-12-04 to match the other site workflows, Khaneil can change it
+            target: At least 90% of runs succeed
+        review_frequency: Monthly
+      execution:
+        trigger_type: event
+        environment: GitHub-hosted runner
+      governance:
+        autonomy: 0
+        data_sensitivity: public
+        risk: low
+        audit_log: GitHub Actions run history
+        credential_owner: Khaneil (GitHub repository settings)
+      docs:
+        technical: README.md
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/phase-0-audit.md
+        last_review: 2026-12-04
+
+  # NINA-001 (2026-12-04, Nina's website engineer upgrade, step 2). Plain-code checks; unpublished n8n draft.
+  - id: nina-website-reliability
+    name: Website Reliability Monitor
+    purpose: >-
+      n8n workflow that asks Atlas every 30 minutes whether khaneilcampbell.com is healthy (reachability, DNS,
+      certificate, registration, PageSpeed and every sitemap page, all plain code) and records a run in the
+      Output Library when an incident opens or closes, the verdict changes, or once a day. A new critical
+      incident waits there for Khaneil. It fixes nothing and calls no model.
+    framework: n8n
+    owned_by: site-builder
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: active
+    trigger: Every 30 minutes (published in n8n)
+    source: ops/website-reliability/engine.cjs
+    last_run: 2026-12-04T16:30:03Z
+    history:
+      - at: 2026-12-04
+        event: Published in n8n; scheduled runs since (n8n executions 1660 and 1666). Until the website-health hook reaches main with PR #628, Atlas answers with a page instead of a verdict, so each run records the verdict as unknown
+      - at: 2026-12-04
+        event: Built as an unpublished n8n draft with the Atlas website-health hook (server/websiteHealth.ts); engine and hook tested on fixtures, no real run yet. Publishing waits for Khaneil
+    links:
+      - label: n8n workflow
+        url: https://khancam15.app.n8n.cloud/workflow/TabixgdIOwQocr2R
+    permissions:
+      - 'Atlas website-health hook: read only, through the existing "Atlas Sync" credential'
+      - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+    registry:
+      title: "Portfolio · Website Reliability Monitor"
+      tier: specialized
+      category: engineering
+      subcategory: Site reliability
+      automation_category: monitoring
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow; the verdict is plain code in server/websiteHealth.ts and the record rules in ops/website-reliability/engine.cjs; no model calls
+      mission:
+        problem: Nobody notices when the portfolio site, a page, its certificate or its domain breaks until a recruiter does.
+        outcomes:
+          - An incident record within 30 minutes of a site, page, certificate or domain problem
+          - A recovery record when it clears
+        beneficiaries: [Khaneil, Site visitors]
+      responsibilities:
+        tasks: [Ask Atlas for the site's health verdict, Compare open incidents with the last run, Record changes and a daily heartbeat in the Output Library, Flag new critical incidents for Khaneil]
+        tools: [Atlas website-health hook, Output Library]
+        inputs: [Its 30-minute schedule]
+        outputs: [Website reliability run record in the Output Library]
+        dependencies:
+          - n8n Cloud, with the Atlas Sync and Atlas reports credentials
+          - Atlas site with USAGE_SYNC_TOKEN set
+        limitations:
+          - A check Atlas can't run makes the verdict unknown, never healthy
+          - Response headers beyond HSTS and the GitHub Pages deploy state are not checked yet
+          - Critical incidents wait in the Output Library; no email or phone alert yet
+      goals:
+        objective: Know about any site outage, broken page or expiring certificate within 30 minutes.
+        review_frequency: Monthly
+        kpis:
+          - name: Time to detect
+            kind: reliability
+            target: Within 30 minutes of a problem
+            basis: The schedule interval
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+        stages: [Read verdict, Decide, Record]
+      governance:
+        autonomy: 0
+        autonomy_note: Observes and records only. No fixes, deploys or messages.
+        approval: Khaneil publishes the workflow
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/website-reliability.md
+        last_review: 2026-12-04
+
+  - id: nina-engineering-operations
+    name: Engineering Operations
+    purpose: >-
+      n8n workflow that each morning reads the website repo's open pull requests and the latest run of each site workflow on main from GitHub, and records a run in the Output Library when a workflow fails, a pull request goes stale or conflicts, or a scheduled workflow goes quiet (and weekly otherwise). Plain code, no model calls; it changes nothing.
+    framework: n8n
+    owned_by: site-builder
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: active
+    trigger: Every day at 8 AM (published in n8n)
+    source: ops/nina-jobs/engine.cjs
+    last_run: 2026-12-04T22:49:50Z
+    history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1744)
+      - at: 2026-12-04
+        event: 'Built as an unpublished n8n draft; test-run by hand on 2026-12-04 (n8n executions 1669 and 1670) and recorded in the Output Library. First run found pull requests #7, #42 and #49 open over 30 days. Publishing waits for Khaneil'
+    links:
+      - label: n8n workflow
+        url: https://khancam15.app.n8n.cloud/workflow/Edd9PMD5pBMIg3uf
+    permissions:
+      - 'GitHub: read the site repo pull requests and workflow runs, through the existing "GitHub account" credential (GET only)'
+      - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+    registry:
+      title: 'Portfolio · Engineering Operations'
+      tier: specialized
+      category: engineering
+      subcategory: Site engineering
+      automation_category: monitoring
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow (NINA-002); the checks are plain code in ops/nina-jobs/engine.cjs, tested in ops/nina-jobs/engine.test.mjs; no model calls
+      mission:
+        problem: 'A failing site check or a forgotten pull request sits unnoticed until the next manual look.'
+        outcomes: ['A record the morning after a site workflow fails on main', 'Stale and conflicting pull requests listed with their age']
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: ['Read open pull requests on the site repo', 'Read the latest run of each site workflow on main', 'Record changes and a weekly heartbeat in the Output Library']
+        tools: ['GitHub API (read only)', 'Output Library']
+        inputs: ['Its daily schedule']
+        outputs: ['Engineering operations run record in the Output Library']
+        dependencies: ['n8n Cloud, with the GitHub account, Atlas reports credentials']
+        limitations: ['Reads GitHub only; code scanning and Dependabot alerts stay unchecked (Atlas has no access to those APIs)', 'Dependabot update jobs are ignored; only scheduled workflows can be flagged as quiet']
+      goals:
+        objective: 'Know within a day when a site check fails on main or a pull request is left behind.'
+        review_frequency: Monthly
+        kpis:
+          - name: 'Time to notice a red site check'
+            kind: reliability
+            target: 'Within one day'
+            basis: 'The daily schedule'
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+        stages: ['Read pull requests', 'Read workflow runs', 'Decide', 'Record']
+      governance:
+        autonomy: 0
+        autonomy_note: Observes and records only. No fixes, deploys or messages.
+        approval: Khaneil published the workflow (2026-12-04)
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/workflows.md
+        last_review: 2026-12-04
+  - id: nina-portfolio-sync
+    name: Portfolio Synchronization
+    purpose: >-
+      n8n workflow that each Monday compares Khaneil's public GitHub repositories with the site's Work and Labs pages and records which recently active repositories the site doesn't show, archived repositories it still links, and links to repositories that are gone. Suggestions only; Khaneil decides what is shown. Plain code, no model calls.
+    framework: n8n
+    owned_by: site-builder
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: active
+    trigger: Mondays at 8:15 AM (published in n8n)
+    source: ops/nina-jobs/engine.cjs
+    last_run: 2026-12-04T22:49:50Z
+    history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1745)
+      - at: 2026-12-04
+        event: 'Built as an unpublished n8n draft; test-run by hand on 2026-12-04 (n8n execution 1671). Publishing waits for Khaneil'
+    links:
+      - label: n8n workflow
+        url: https://khancam15.app.n8n.cloud/workflow/uAWUFkyH9tHFTHmW
+    permissions:
+      - 'GitHub: read public repositories, through the existing "GitHub account" credential (GET only)'
+      - 'khaneilcampbell.com: read public pages'
+      - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+    registry:
+      title: 'Portfolio · Portfolio Synchronization'
+      tier: specialized
+      category: engineering
+      subcategory: Portfolio content
+      automation_category: maintenance
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow (NINA-004); the checks are plain code in ops/nina-jobs/engine.cjs, tested in ops/nina-jobs/engine.test.mjs; no model calls
+      mission:
+        problem: 'New work on GitHub never reaches the portfolio, and old links rot.'
+        outcomes: ['A weekly list of active repositories not on the site', 'Dead or archived repository links flagged']
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: ['Read public repositories', 'Read the Work and Labs pages', 'Compare and record suggestions']
+        tools: ['GitHub API (read only)', 'khaneilcampbell.com pages', 'Output Library']
+        inputs: ['Its weekly schedule']
+        outputs: ['Portfolio sync run record in the Output Library']
+        dependencies: ['n8n Cloud, with the GitHub account, Atlas reports credentials']
+        limitations: ['Matches repositories to pages by name and case-study file name; a project described under another name shows as missing', 'Never writes a case study; any page change is a pull request Khaneil merges']
+      goals:
+        objective: 'Keep the portfolio in step with the work on GitHub.'
+        review_frequency: Monthly
+        kpis:
+          - name: 'Active repositories not on the site'
+            kind: quality
+            target: 'Reviewed weekly'
+            basis: 'The weekly run record'
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+        stages: ['Read repositories', 'Read pages', 'Decide', 'Record']
+      governance:
+        autonomy: 0
+        autonomy_note: Observes and records only. No fixes, deploys or messages.
+        approval: Khaneil published the workflow (2026-12-04)
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/workflows.md
+        last_review: 2026-12-04
+  - id: nina-career-alignment
+    name: Career Opportunity Optimization
+    purpose: >-
+      n8n workflow that each Monday reads the home, about and contact pages and checks them against Khaneil's target role (AI Solutions Engineer, from Project Digital Authority): structured data jobTitle, title and description wording, résumé, LinkedIn and a way to get in touch. Coverage of the role's requirements waits for a requirements list from Khaneil or Career Studio and is never guessed. Plain code, no model calls.
+    framework: n8n
+    owned_by: site-builder
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: active
+    trigger: Mondays at 8:20 AM (published in n8n)
+    source: ops/nina-jobs/engine.cjs
+    last_run: 2026-12-04T22:49:51Z
+    history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1746)
+      - at: 2026-12-04
+        event: 'Built as an unpublished n8n draft; test-run by hand on 2026-12-04 (n8n executions 1672 to 1674). Publishing waits for Khaneil'
+    links:
+      - label: n8n workflow
+        url: https://khancam15.app.n8n.cloud/workflow/oY1ElvoHOBnrAScL
+    permissions:
+      - 'khaneilcampbell.com: read public pages'
+      - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+    registry:
+      title: 'Portfolio · Career Opportunity Optimization'
+      tier: specialized
+      category: engineering
+      subcategory: Career alignment
+      automation_category: business
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow (NINA-005); the checks are plain code in ops/nina-jobs/engine.cjs, tested in ops/nina-jobs/engine.test.mjs; no model calls
+      mission:
+        problem: 'The site can drift from the role Khaneil is applying for without anyone noticing.'
+        outcomes: ['A weekly list of wording and contact gaps against the target role']
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: ['Read the home, about and contact pages', 'Check them against the target role', 'Record findings and the requirements gap']
+        tools: ['khaneilcampbell.com pages', 'Output Library']
+        inputs: ['Its weekly schedule']
+        outputs: ['Career alignment run record in the Output Library']
+        dependencies: ['n8n Cloud, with the Atlas reports credential']
+        limitations: ['No requirements list for the target role yet, so requirement coverage (PDA-009) is reported as not checked', 'Suggests wording only; Khaneil decides it']
+      goals:
+        objective: 'Show recruiters for AI Solutions Engineer roles what they look for on the first visit.'
+        review_frequency: Monthly
+        kpis:
+          - name: 'Requirement coverage'
+            kind: quality
+            target: 'Set by Khaneil'
+            basis: 'PDA-009 in Project Digital Authority'
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+        stages: ['Read pages', 'Decide', 'Record']
+      governance:
+        autonomy: 0
+        autonomy_note: Observes and records only. No fixes, deploys or messages.
+        approval: Khaneil published the workflow (2026-12-04)
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/workflows.md
+        last_review: 2026-12-04
+  - id: nina-website-experience
+    name: Website Experience Engineering
+    purpose: >-
+      n8n workflow that each Monday reads every page in the sitemap and checks mobile viewport, language, title and description length, headings, image alt text and sizes, page weight and vague link text. Plain code, no model calls; it changes nothing.
+    framework: n8n
+    owned_by: site-builder
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: active
+    trigger: Mondays at 8:25 AM (published in n8n)
+    source: ops/nina-jobs/engine.cjs
+    last_run: 2026-12-04T22:49:51Z
+    history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1747)
+      - at: 2026-12-04
+        event: 'Built as an unpublished n8n draft on 2026-12-04; test-run by hand (n8n execution 1676). Publishing waits for Khaneil'
+    links:
+      - label: n8n workflow
+        url: https://khancam15.app.n8n.cloud/workflow/TedKc542tPxrUHmC
+    permissions:
+      - 'khaneilcampbell.com: read public pages'
+      - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+    registry:
+      title: 'Portfolio · Website Experience Engineering'
+      tier: specialized
+      category: engineering
+      subcategory: Site experience
+      automation_category: maintenance
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow (NINA-008); the checks are plain code in ops/nina-jobs/engine.cjs, tested in ops/nina-jobs/engine.test.mjs; no model calls
+      mission:
+        problem: 'Small experience regressions on one page go unnoticed between redesigns.'
+        outcomes: ['A weekly per-page list of experience findings']
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: ['Read the sitemap', 'Read every page', 'Check each page and record findings']
+        tools: ['khaneilcampbell.com pages', 'Output Library']
+        inputs: ['Its weekly schedule']
+        outputs: ['Website experience run record in the Output Library']
+        dependencies: ['n8n Cloud, with the Atlas reports credential']
+        limitations: ['Reads HTML only; real-browser speed and layout shift stay with Lighthouse in the site repo and PageSpeed in NINA-001', 'At most 60 pages a run']
+      goals:
+        objective: 'Keep every page usable on a phone and readable by a screen reader.'
+        review_frequency: Monthly
+        kpis:
+          - name: 'High findings open'
+            kind: quality
+            target: '0'
+            basis: 'The weekly run record'
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+        stages: ['Read sitemap', 'Read pages', 'Decide', 'Record']
+      governance:
+        autonomy: 0
+        autonomy_note: Observes and records only. No fixes, deploys or messages.
+        approval: Khaneil published the workflow (2026-12-04)
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/workflows.md
+        last_review: 2026-12-04
+  - id: nina-brand-consistency
+    name: Professional Brand Intelligence
+    purpose: >-
+      n8n workflow that each Monday compares Khaneil's GitHub profile with the site's Person data: name, website link, headline, the GitHub link in sameAs, and link-preview tags. LinkedIn is only ever read from an export Khaneil supplies, never scraped. Plain code, no model calls.
+    framework: n8n
+    owned_by: site-builder
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: active
+    trigger: Mondays at 8:30 AM (published in n8n)
+    source: ops/nina-jobs/engine.cjs
+    last_run: 2026-12-04T22:49:52Z
+    history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1748)
+      - at: 2026-12-04
+        event: 'Built as an unpublished n8n draft on 2026-12-04; test-run by hand (n8n execution 1675). Publishing waits for Khaneil'
+    links:
+      - label: n8n workflow
+        url: https://khancam15.app.n8n.cloud/workflow/fSyuSY2MEBwcCsQF
+    permissions:
+      - 'GitHub: read the public profile, through the existing "GitHub account" credential (GET only)'
+      - 'khaneilcampbell.com: read public pages'
+      - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+    registry:
+      title: 'Portfolio · Professional Brand Intelligence'
+      tier: specialized
+      category: engineering
+      subcategory: Brand consistency
+      automation_category: intelligence
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow (NINA-009); the checks are plain code in ops/nina-jobs/engine.cjs, tested in ops/nina-jobs/engine.test.mjs; no model calls
+      mission:
+        problem: 'The site, GitHub and LinkedIn tell slightly different stories about Khaneil.'
+        outcomes: ['A weekly list of consistency findings between the site and GitHub']
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: ['Read the GitHub profile', 'Read the home page', 'Compare and record findings']
+        tools: ['GitHub API (read only)', 'khaneilcampbell.com pages', 'Output Library']
+        inputs: ['Its weekly schedule']
+        outputs: ['Brand consistency run record in the Output Library']
+        dependencies: ['n8n Cloud, with the GitHub account, Atlas reports credentials']
+        limitations: ['LinkedIn not checked until Khaneil supplies an export', 'Never edits a profile; changes are Khaneil''s']
+      goals:
+        objective: 'Keep the site and GitHub telling the same professional story.'
+        review_frequency: Monthly
+        kpis:
+          - name: 'Open consistency findings'
+            kind: quality
+            target: 'Set by Khaneil'
+            basis: 'PDA-006 in Project Digital Authority'
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+        stages: ['Read profile', 'Read home page', 'Decide', 'Record']
+      governance:
+        autonomy: 0
+        autonomy_note: Observes and records only. No fixes, deploys or messages.
+        approval: Khaneil published the workflow (2026-12-04)
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/workflows.md
+        last_review: 2026-12-04
+  - id: nina-weekly-report
+    name: Weekly Executive Report
+    purpose: >-
+      n8n workflow that each Monday after the weekly jobs reads Nina's records in the Output Library and writes one Markdown report: the latest run of each of her jobs, marked current, stale or not run yet, with what is not covered by design. Plain code, no model calls.
+    framework: n8n
+    owned_by: site-builder
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: active
+    trigger: Mondays at 9 AM (published in n8n)
+    source: ops/nina-jobs/engine.cjs
+    last_run: 2026-12-04T22:49:55Z
+    history:
+      - at: 2026-12-04
+        event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1749)
+      - at: 2026-12-04
+        event: 'Built as an unpublished n8n draft on 2026-12-04. Publishing waits for Khaneil'
+    links:
+      - label: n8n workflow
+        url: https://khancam15.app.n8n.cloud/workflow/zHWfMUO0wCSAcrEG
+    permissions:
+      - 'Atlas Output Library: read Nina''s records through the existing "Atlas Sync" credential; write one report through "Atlas reports"'
+      - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+    registry:
+      title: 'Portfolio · Weekly Executive Report'
+      tier: specialized
+      category: engineering
+      subcategory: Reporting
+      automation_category: monitoring
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow (NINA-010); the checks are plain code in ops/nina-jobs/engine.cjs, tested in ops/nina-jobs/engine.test.mjs; no model calls
+      mission:
+        problem: 'Nina''s findings are spread over six records.'
+        outcomes: ['One weekly page that says which jobs ran and what they found']
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: ['Read Nina''s Output Library records', 'Write the weekly report', 'Record it in the Output Library']
+        tools: ['Atlas Output Library (read and write)']
+        inputs: ['Its weekly schedule']
+        outputs: ['Weekly website report (Markdown) in the Output Library']
+        dependencies: ['n8n Cloud, with the Atlas Sync and Atlas reports credentials']
+        limitations: ['Summarises what the jobs recorded; adds no judgement of its own', 'Model-written narrative stays off until the Anthropic limit resets and Khaneil turns it on']
+      goals:
+        objective: 'Give Khaneil one weekly page on the site''s state.'
+        review_frequency: Monthly
+        kpis:
+          - name: 'Jobs current in the report'
+            kind: reliability
+            target: '6 of 6'
+            basis: 'The weekly report'
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+        stages: ['Read records', 'Write report', 'Record']
+      governance:
+        autonomy: 0
+        autonomy_note: Observes and records only. No fixes, deploys or messages.
+        approval: Khaneil published the workflow (2026-12-04)
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/nina/workflows.md
+        last_review: 2026-12-04
 
   # Career Studio Lead (2026-11-29, Khaneil asked for a full profile agent for the career work).
   # An owning agent with a desk in Projects & Portfolio Studio; it works only through its two
