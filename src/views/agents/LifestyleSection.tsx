@@ -2,7 +2,7 @@ import { useState } from "react";
 import { lifestyleAt, lifestyleProfile, SOCIAL_STYLE_LABEL, STATE_LABEL, TRANSPORT_LABEL, type LifestyleSnapshot } from "../../lifestyle";
 import { lifestyleContext, listNames } from "../../lifestyle/social";
 import { clock, segmentAt, type LeisureKind } from "../../routine/routine";
-import { freeTimeAvailability, requestFreeTime, type FreeTimeChoice } from "../../routine/freeTime";
+import { clearFreeTime, freeTimeAvailability, requestFreeTime, useFreeTimeRequests, type FreeTimeChoice } from "../../routine/freeTime";
 import { useRoutineHeld, useRoutines } from "../../routine/useRoutineOps";
 import { DEFAULT_TIME_ZONE } from "../../routine/cron";
 import { useCitySocial } from "../map3d/citySocial";
@@ -27,7 +27,9 @@ const AVAIL_LABEL: Record<LifestyleSnapshot["availability"]["status"], string> =
 
 export function LifestyleSection({ personaId, readiness }: { personaId: string; readiness?: AgentReadinessResult | null }) {
   const routines = useRoutines();
-  const held = useRoutineHeld().has(personaId);
+  const heldAll = useRoutineHeld();
+  const held = heldAll.has(personaId);
+  const requests = useFreeTimeRequests();
   const social = useCitySocial();
   const [more, setMore] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
@@ -56,6 +58,20 @@ export function LifestyleSection({ personaId, readiness }: { personaId: string; 
     ...snap.recent.map((e) => ({ key: `r${e.t0}`, at: e.t0, label: e.label, planned: false })),
     ...mine.filter((m) => m.at > now).map((m) => ({ key: m.key, at: m.at, label: m.place ? `${m.title} (${m.place})` : m.title, planned: true })),
   ].sort((a, b) => a.at - b.at);
+  // Meet a friend: its closest friend who is in its free time now, both off to the café (the same spot, so they meet).
+  const cafe = social.spots.filter((o) => o.kind === "cafe").sort((a, b) => b.capacity - a.capacity)[0];
+  const buddy = friends.find((f) => {
+    const r = routines.get(f.id);
+    return r && freeTimeAvailability(segmentAt(r, now), heldAll.has(f.id)).ok;
+  });
+  const meet = () => {
+    if (!cafe || !buddy) return;
+    const t = Date.now();
+    requestFreeTime([personaId], "cafe", t, "auto", { option: cafe.option, doing: `Meeting ${name(buddy.id)} at the café` });
+    requestFreeTime([buddy.id], "cafe", t, "auto", { option: cafe.option, doing: `Meeting ${name(personaId)} at the café` });
+    setSent(`Off to the café to meet ${name(buddy.id)}. Work still comes first, and only the picture changes.`);
+  };
+  const asked = requests.has(personaId);
   const go = (q: (typeof QUICK)[number]) => {
     requestFreeTime([personaId], q.kind, Date.now());
     setSent(`${q.label}: on its way on the map. Work still comes first, and only the picture changes.`);
@@ -92,6 +108,21 @@ export function LifestyleSection({ personaId, readiness }: { personaId: string; 
             {q.label}
           </button>
         ))}
+        <button type="button" disabled={!can.ok || !cafe || !buddy} title={!can.ok ? can.reason : !buddy ? "None of its friends is in its free time now" : `Meet ${name(buddy.id)} at the café (map picture only)`} onClick={meet}>
+          {buddy ? `Meet ${name(buddy.id)}` : "Meet a friend"}
+        </button>
+        {asked && (
+          <button
+            type="button"
+            title="Cancel what it was sent to do and go back to the day it had planned"
+            onClick={() => {
+              clearFreeTime([personaId]);
+              setSent("Back to its planned day.");
+            }}
+          >
+            Back to its day
+          </button>
+        )}
         <button type="button" className="ls-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
           {more ? "Less" : "Today, likes and friends"}
         </button>

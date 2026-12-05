@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { Meetup, SocialGraph } from "../../lifestyle/social";
+import type { Meetup, MeetupSpot, SocialGraph } from "../../lifestyle/social";
 import type { CityEvent } from "../../lifestyle/events";
 
 /**
@@ -13,9 +13,11 @@ export interface CitySocial {
   /** Today's City Events Manager timetable and who is going. */
   events: readonly CityEvent[];
   names: ReadonlyMap<string, string>;
+  /** The registry's spots (cityObjects.ts), so panels can send agents to one without loading the map's code. */
+  spots: readonly MeetupSpot[];
 }
 
-const EMPTY: CitySocial = { graph: new Map(), meetups: [], events: [], names: new Map() };
+const EMPTY: CitySocial = { graph: new Map(), meetups: [], events: [], names: new Map(), spots: [] };
 let now: CitySocial = EMPTY;
 const watchers = new Set<() => void>();
 

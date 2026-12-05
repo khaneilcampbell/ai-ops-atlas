@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { load, save } from "../lib/storage";
 
 /**
- * City life settings (Living City step 8), kept on this device only (key "atlas:city-life"):
+ * City life settings (Living City step 8), kept on this device only (local storage "atlas:city-life"):
  *
  * - Pace: how long agents stay at each outing (Relaxed lingers, Busy moves on sooner). It is the simulation's speed for
  *   free time; it never changes when real work happens, which always follows verified runs on real time.
@@ -23,7 +23,7 @@ export interface CityLifeSettings {
   calm: boolean;
 }
 
-const KEY = "atlas:city-life";
+const KEY = "city-life";
 export const DEFAULT_CITY_LIFE: CityLifeSettings = { pace: "normal", calm: false };
 
 export function readCityLife(raw: unknown): CityLifeSettings {

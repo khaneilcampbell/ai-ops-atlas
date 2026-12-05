@@ -1,4 +1,5 @@
 import { dayStart, rand, type Gathering, type LeisureKind } from "../routine/routine";
+import { eventPhrase } from "./labels";
 import { lifestyleProfile } from "./profile";
 import type { MeetupSpot, SocialMember } from "./social";
 
@@ -91,6 +92,11 @@ export function dailyEvents(input: { members: readonly SocialMember[]; spots: re
   return out.sort((a, b) => a.at - b.at);
 }
 
+/** The spots events take today and for how many (dailyMeetups `taken`). */
+export function eventBookings(events: readonly CityEvent[]): { option: string; at: number; until: number; count: number }[] {
+  return events.filter((e) => e.attendees.length).map((e) => ({ option: e.spot.option, at: e.at, until: e.until, count: e.attendees.length }));
+}
+
 /** Times each agent is at an event today, so meetups are planned around them (dailyMeetups `busy`). */
 export function eventSpans(events: readonly CityEvent[]): Map<string, [number, number][]> {
   const out = new Map<string, [number, number][]>();
@@ -104,7 +110,7 @@ export function eventGatherings(events: readonly CityEvent[]): Map<string, Gathe
   for (const e of events) {
     for (const id of e.attendees) {
       const list = out.get(id) ?? [];
-      list.push({ key: e.key, kind: "event", title: e.title, at: e.at, until: e.until, option: e.spot.option, doing: `At the ${e.title}` });
+      list.push({ key: e.key, kind: "event", title: e.title, at: e.at, until: e.until, option: e.spot.option, doing: `At the ${eventPhrase(e.title)}` });
       out.set(id, list);
     }
   }
