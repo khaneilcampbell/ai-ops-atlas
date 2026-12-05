@@ -29,7 +29,7 @@ agents:
     runtime: Claude Code sessions
     status: active
     trigger: On request, through pull requests
-    last_run: 2026-10-26T06:52:28Z
+    last_run: 2026-12-04T13:18:52Z
     history:
       - at: 2026-10-26
         event: Updated GitHub links to the khaneilcampbell username (#45)
@@ -188,7 +188,7 @@ agents:
     source: .github/workflows/security-check.yml
     observe:
       github_workflow: security-check.yml
-    last_run: null
+    last_run: 2026-12-04T13:18:52Z
     permissions:
       - GITHUB_TOKEN with the repository's default permissions (the workflow sets none)
       - No repository secrets
@@ -256,7 +256,7 @@ agents:
     source: .github/workflows/site-ci.yml
     observe:
       github_workflow: site-ci.yml
-    last_run: null
+    last_run: 2026-12-04T13:18:52Z
     permissions:
       - 'GITHUB_TOKEN: contents read'
       - No repository secrets
