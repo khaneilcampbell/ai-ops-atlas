@@ -953,6 +953,7 @@ button.chip-link { cursor: pointer; font: inherit; font-size: 11.5px; }
 /* Named agents in the city (map3d/NamedAgents.tsx): the name on hover, and the profile on click or tap. */
 .m3-agent-chip { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 4px 8px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--forest-800) 92%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent); color: var(--on-dark); font: 12px/1.3 Inter, -apple-system, "Segoe UI", sans-serif; transform: translate(-50%, calc(-100% - 26px)); user-select: none; }
 .m3-agent-chip span { color: var(--on-dark-2); font-size: 11px; }
+.m3-agent-chip .m3-agent-doing { color: var(--gold-soft); }
 /* "Agents inside" markers over occupied buildings (map3d/OccupancyMarker.tsx). Dark glass and gold like the
    nameplates, so they read in day and night light; a portrait stack and a count, never a figure on the roof. */
 .m3-labels > .m3-occupancy {
@@ -1022,6 +1023,20 @@ button.chip-link { cursor: pointer; font: inherit; font-size: 11.5px; }
 .routine-panel { display: grid; gap: 8px; margin-bottom: 14px; }
 .routine-panel .routine-wf { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .routine-panel .routine-wf li { padding: 8px 10px; border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: var(--radius-sm); }
+.routine-panel .lifestyle { display: grid; gap: var(--space-2); }
+.routine-panel .ls-needs { display: grid; gap: var(--space-1); }
+.routine-panel .ls-need { display: grid; grid-template-columns: 84px 1fr 28px; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.routine-panel .ls-need meter { width: 100%; height: 8px; }
+.routine-panel .ls-need b { text-align: right; font-variant-numeric: tabular-nums; }
+.routine-panel .ls-quick { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.routine-panel .ls-quick button { min-height: 30px; padding: 0 var(--space-3); border: 1px solid var(--sage-300); border-radius: var(--radius-pill); background: var(--sage-50); color: var(--ink); font: 500 var(--text-sm) var(--sans); cursor: pointer; }
+.routine-panel .ls-quick button:disabled { opacity: 0.5; cursor: not-allowed; }
+.routine-panel .ls-quick .ls-more { background: transparent; }
+.routine-panel .ls-more-body { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--sage-300); border-radius: var(--radius-sm); }
+.routine-panel .ls-more-body .sub-title { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); margin-top: var(--space-2); }
+.routine-panel .ls-today, .routine-panel .ls-friends { margin: 0; padding-left: var(--space-4); display: grid; gap: 2px; }
+.routine-panel .ls-today .t { display: inline-block; min-width: 64px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.routine-panel .ls-today .planned { color: var(--ink-2); }
 .routine-panel .conn { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: var(--radius-pill); font-size: 11px; background: rgba(120, 130, 140, 0.14); }
 .routine-panel .conn-verified { background: rgba(46, 160, 90, 0.16); color: #1f7a45; }
 .routine-panel .conn-draft { background: rgba(200, 140, 30, 0.16); color: #8a5a00; }
