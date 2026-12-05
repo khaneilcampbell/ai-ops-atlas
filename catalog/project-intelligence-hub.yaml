@@ -452,7 +452,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Daily 7:30am New York (n8n schedule, published); other n8n workflows can also file tasks through it
-    last_run: 2026-12-04T09:56:55Z
+    last_run: 2026-12-05T09:27:32Z
     history:
       - at: 2026-11-19
         event: Built as an unpublished n8n draft that writes the Workflows by Agent sheet tab; its database steps were skipped until the data key was added in n8n
@@ -460,6 +460,8 @@ agents:
         event: Khaneil added the data key in n8n and Cloudflare; a hand run recorded its run and filed the first task in the Atlas database
       - at: 2026-12-04
         event: "Published at Khaneil's request as the Atlas · Task desk: daily 7:30am New York it files tasks for failed n8n runs (one per workflow a week) and open Agent Factory proposals, at most 10. Its task step had the wrong key and was refused (run 1603); fixed to the Atlas data key, run 1605 filed 2 tasks"
+      - at: 2026-12-05
+        event: "Activation sprint run (execution 1845): filed 0 new tasks, 2 already in Atlas, run recorded in atlas.agent_runs (task-desk-1845)"
     links:
       - label: n8n workflow (Atlas · Task desk)
         url: https://khancam15.app.n8n.cloud/workflow/aYk4xDGoE4HgAi2G

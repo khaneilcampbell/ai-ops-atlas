@@ -1,0 +1,1 @@
+- 2026-12-05 · Agent pages now list this morning's activation runs: health check, task desk, security sheet and Product Discovery each ran and saved their work; Career Studio is marked as not working yet (it checked no job links)
