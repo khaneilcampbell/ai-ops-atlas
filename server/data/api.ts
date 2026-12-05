@@ -56,7 +56,8 @@ import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports } from "./agentReports";
 import { dataHealth, windowHoursOf } from "./health";
-import { agentFor, areasOf, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
+import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 
 export interface DataEnv extends DbEnv {
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
@@ -279,6 +280,7 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && !c) return { name: "record.write", idempotent: true, table: () => b, run: writeRecord };
   }
   if (method === "POST" && a === "runs" && !b) return { name: "run.write", run: writeRun };
+  if (method === "POST" && a === "runs" && b === "mirror" && !c) return { name: "run.mirror", run: mirrorRuns };
   if (method === "GET" && a === "reports" && b === "agents" && !c)
     return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db))) : no(403, "This key can't read agent reports.")) };
   if (method === "POST" && a === "notes" && !b) return { name: "note.write", idempotent: true, run: writeNote };
@@ -593,6 +595,17 @@ async function writeRun({ db, actor, body }: Ctx): Promise<Answer> {
   if (final) sets.push("finished_at = now()");
   const [run] = await db.query(`UPDATE atlas.agent_runs SET ${sets.join(", ")} WHERE id = $1 RETURNING ${RUN_COLUMNS}${v3 ? ", task_key, attempt, heartbeat_at, lease_until" : ""}`, params);
   return ok({ result: inserted.length ? "recorded" : "updated", run }, inserted.length ? 201 : 200);
+}
+
+/** POST runs/mirror: { runs: [...] } from the self-reports workflow (server/data/runRecorder.ts). */
+async function mirrorRuns({ db, actor, body }: Ctx): Promise<Answer> {
+  if (!canMirrorRuns(actor)) return no(403, "This key can't record other agents' runs.");
+  const runs = (body as { runs?: unknown } | null)?.runs;
+  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((k) => k !== "runs")) return no(400, 'The body must be { "runs": [...] }.');
+  if (!Array.isArray(runs) || !runs.length) return no(400, "runs must be a list of at least one run.");
+  if (runs.length > MAX_RUNS_PER_CALL) return no(413, `Send at most ${MAX_RUNS_PER_CALL} runs per call.`);
+  const r = await recordAgentRuns(db, runs, { memoryReady: await memoryReady(db) });
+  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, refused: r.refused });
 }
 
 async function writeNote({ db, actor, body }: Ctx): Promise<Answer> {
