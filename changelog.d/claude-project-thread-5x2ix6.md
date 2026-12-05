@@ -1,0 +1,2 @@
+- 2026-12-05 · Agent pages now list this morning's activation runs: health check, task desk, security sheet and Product Discovery each ran and saved their work; Career Studio is marked as not working yet (it checked no job links) (#646)
+- 2026-12-05 · The daily System Health Check no longer reports five Atlas workflows as "not in Atlas" by mistake. Compass reports are now in n8n as a draft, but their first run was refused because n8n's key doesn't match the site's, so no report was saved yet (#646)

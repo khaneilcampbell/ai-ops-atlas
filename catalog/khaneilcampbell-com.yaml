@@ -514,6 +514,8 @@ agents:
         event: Built as an unpublished n8n draft; engine and workflow nodes tested on synthetic profiles and job pages, no real run yet
       - at: 2026-12-04
         event: "Checked in n8n: it is published (live version = current version), so Atlas now shows it as active at Khaneil's request. No real run yet; it runs when Khaneil fills in the form"
+      - at: 2026-12-05
+        event: "Activation sprint: started through the n8n API with six public job links (execution 1851). It saved its files to the Output Library but checked 0 links (Error / source unavailable), so the links did not reach the run; a second try (1852) saved nothing. Needs one run from the real form before it counts as working"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/qVPpxAMI6BvKuJEh
