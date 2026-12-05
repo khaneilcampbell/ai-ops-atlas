@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { isAiAgent } from "../catalog/roles";
 import type { Agent } from "../catalog/types";
 import { missionFor, previewRun, runnableTasks, type RunMode, type RunTask } from "../missions/onDemand";
@@ -97,7 +98,8 @@ export function RunSheet({ agent, onClose }: { agent: Agent; onClose: () => void
     }
   };
 
-  return (
+  // Portalled to <body> so a panel with its own stacking context (the Roster profile) can't cover it.
+  return createPortal(
     <div className="run-scrim" onClick={onClose}>
       <div className="run-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="run-grab" aria-hidden="true" />
@@ -216,7 +218,8 @@ export function RunSheet({ agent, onClose }: { agent: Agent; onClose: () => void
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

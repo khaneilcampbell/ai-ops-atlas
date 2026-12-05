@@ -64,3 +64,22 @@ for (const width of [1512, 390])
     await page.screenshot({ path: `${out}/${width}-8-n8n-form.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   });
+
+// Khaneil, 2026-12-05: in Safari the sheet opened clipped behind the Roster profile (a sticky, scrolling
+// panel). The sheet now renders on <body>; this checks it sits on top of everything on the Roster tab.
+test("Run sheet on top of the Roster profile", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1512, height: 945 });
+  await openAtlas(page);
+  await goTo(page, "Agents");
+  await page.getByRole("tab", { name: "Roster" }).click();
+  await page.getByText("Andre Thompson").first().click();
+  await settle(page, 1);
+  await page.locator(".run-btn:visible").first().click();
+  const sheet = page.getByRole("dialog", { name: /Run a task/ });
+  await expect(sheet).toBeVisible();
+  const box = (await sheet.boundingBox())!;
+  const onTop = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".run-sheet"), [box.x + box.width / 2, box.y + 24]);
+  expect(onTop).toBe(true);
+  await page.screenshot({ path: `${out}/1512-9-roster.png` });
+});
