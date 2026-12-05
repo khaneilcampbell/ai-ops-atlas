@@ -405,6 +405,33 @@ describe("the Community Pavilion & Café", () => {
   });
 });
 
+describe("Living City: work comes first and the pace of city life", () => {
+  const now0 = Date.parse("2026-11-18T19:00:00Z"); // 2pm New York
+  it("an unexpected run cuts a meetup short, frees its place and sends the agent to its desk", () => {
+    const g = { key: "meetup:x", kind: "meetup" as const, title: "Ada's meetup at the park", at: now0, until: now0 + 40 * MIN, option: "park", doing: "With friends at the park" };
+    const start = now0 + 10 * MIN;
+    const l: Ledger = new Map();
+    const runs = [{ id: "70", status: "running" as const, mode: "webhook", startedAt: new Date(start).toISOString(), stoppedAt: null }];
+    observe(l, sightingsOf(opsWith(start, runs, l, []).runs), start);
+    const r = planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(start + 5000, runs, l, []), env: env(), now: start + 5000, gatherings: [g] });
+    const stay = r.segments.find((s) => s.kind === "stay" && s.gathering?.key === g.key)!;
+    expect(stay.t1).toBeLessThanOrEqual(start + 1000);
+    expect(stay.t1).toBeLessThan(g.until);
+    const next = r.segments[r.segments.indexOf(stay) + 1];
+    expect(next.phase).toBe("heading");
+    expect(r.segments.some((s) => s.phase === "working")).toBe(true);
+  });
+
+  it("a relaxed pace stays longer at an outing than a busy one, the same way on every reload", () => {
+    const plan = (stayScale: number) => planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(now0 + MIN, [], new Map(), []), env: env(), now: now0 + MIN, outing: { kind: "park", at: now0 }, stayScale });
+    const stayOf = (r: ReturnType<typeof plan>) => r.segments.find((s) => s.kind === "stay" && s.t0 >= now0 && s.option?.kind === "park")!;
+    const relaxed = stayOf(plan(1.6)), busy = stayOf(plan(0.6));
+    expect(relaxed.t1 - relaxed.t0).toBeGreaterThan(busy.t1 - busy.t0);
+    expect(plan(1.6).segments).toEqual(plan(1.6).segments);
+    expect(plan(1).segments).toEqual(planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(now0 + MIN, [], new Map(), []), env: env(), now: now0 + MIN, outing: { kind: "park", at: now0 } }).segments);
+  });
+});
+
 describe("daily self-report walk", () => {
   const REPORT: LeisureOption = { id: "report:residence", kind: "district", label: "Reporting at the Data Intelligence Center", spot: "report:residence", exit: "report:residence", stay: [360, 360] };
   const now0 = Date.parse("2026-11-18T19:00:00Z"); // 2pm New York; its only schedule is daily 3pm

@@ -162,3 +162,9 @@
 .ca-feed .tag { font-size: var(--text-xs); color: var(--ink-2); }
 .ca-feed .sub { display: block; margin: 0; color: var(--ink-2); }
 .ca-feed .hint { font-size: var(--text-xs); }
+.ca-life { display: grid; gap: var(--space-2); margin-top: var(--space-3); font-size: var(--text-sm); }
+.ca-life fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.ca-life .sub { margin: 0; color: var(--ink-2); }
+.ca-life .hint { font-size: var(--text-xs); }
+.ca-life .ca-freechoices label { display: inline-flex; align-items: center; gap: var(--space-1); }
+.ca-life-calm { display: flex; align-items: center; gap: var(--space-2); }

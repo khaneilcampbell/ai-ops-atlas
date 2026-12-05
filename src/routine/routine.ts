@@ -379,6 +379,8 @@ export interface RoutineInput {
    * busy at its desk then, it skips the walk.
    */
   report?: { at: number; option: LeisureOption } | null;
+  /** Living City pace (citySettings.ts): scales how long it stays at each ordinary outing. 1 when absent. */
+  stayScale?: number;
   /** Meetups and city events it is down for (src/lifestyle/social.ts, events.ts), worked in like a request from Atlas. */
   gatherings?: readonly Gathering[] | null;
 }
@@ -429,6 +431,7 @@ export function planRoutine(input: RoutineInput): Routine {
   let outingDone = false;
   const report = input.report && !isNight(input.report.at, tz) ? input.report : null;
   let reportDone = false;
+  const scale = input.stayScale && input.stayScale > 0 ? input.stayScale : 1;
   const gatherings = [...(input.gatherings ?? [])].filter((g) => !isNight(g.at, tz)).sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
   const gatheringsDone = new Set<string>();
   const free = (stopAt: number, scheduled: number | null) => {
@@ -536,7 +539,7 @@ export function planRoutine(input: RoutineInput): Routine {
       cur.t = t1;
       return;
     }
-    const lo = pick.stay[0], hi = pick.stay[1];
+    const lo = pick.stay[0] * scale, hi = pick.stay[1] * scale;
     const wanted = gathering ? Math.max(gathering.until - cur.t, 60 * S) : (lo + rand(`${seed}:stay`) * (hi - lo)) * S;
     const stay = Math.min(wanted, Math.max(room, 30 * S));
     const activity: CityActivity = pick.kind === "home" ? "at_home" : pick.kind === "park" || pick.kind === "office" || pick.kind === "cafe" || pick.kind === "waterfront" ? "relaxing" : "visiting";

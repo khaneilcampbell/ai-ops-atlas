@@ -13,6 +13,7 @@ import { useN8nRuns } from "../../n8n/runs";
 import { buildingDisplayName } from "../../modules/names";
 import { SELF_REPORTS, reportsLive } from "../../selfReports/selfReports";
 import { LifestyleSection } from "./LifestyleSection";
+import { agentReadiness } from "../../missions/agentReadiness";
 
 /**
  * The agent's daily routine settings (Agents → Workday, and the map's agent sheet): where it lives
@@ -44,6 +45,8 @@ export function RoutinePanel({ agentId }: { agentId: string }) {
     const i = plan.workstations.findIndex((w) => w.agentId === personaId);
     return i < 0 ? null : { n: i + 1, of: plan.workstations.length, office: project.name };
   }, [catalog, job, personaId]);
+  const entry = catalog.agents.find((a) => a.id === personaId);
+  const readiness = entry ? agentReadiness({ catalogStatus: entry.status, trigger: entry.trigger }) : null;
   if (!ops || !job) return <p className="muted small">No routine: this isn't an active named agent.</p>;
   const approvals = ops.workflows.filter((w) => w.approval);
   return (
@@ -74,7 +77,7 @@ export function RoutinePanel({ agentId }: { agentId: string }) {
         </dd>
       </dl>
 
-      <LifestyleSection personaId={personaId} />
+      <LifestyleSection personaId={personaId} readiness={readiness} />
 
       <div className="section-title">Workflows it owns</div>
       {ops.workflows.length === 0 ? (

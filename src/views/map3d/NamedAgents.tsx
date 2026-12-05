@@ -17,6 +17,7 @@ import { DEFAULT_TIME_ZONE } from "../../lib/timezone";
 import { lifestyleWeigher } from "../../lifestyle/utility";
 import { dailyMeetups, lifestyleContext, meetupGatherings, socialGraph } from "../../lifestyle/social";
 import { hoverLabel } from "../../lifestyle/labels";
+import { PACE_STAY, useCityLife } from "../../lifestyle/citySettings";
 import { dailyEvents, eventGatherings, eventSpans } from "../../lifestyle/events";
 import { useFreeTimeRequests } from "../../routine/freeTime";
 import { activityText, dayStart, planRoutine, segmentAt, type Routine, type RoutineEnv, type Segment } from "../../routine/routine";
@@ -202,6 +203,7 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
   const ops = useRoutineOps(ids);
   const held = useRoutineHeld();
   const freeTime = useFreeTimeRequests();
+  const { pace } = useCityLife();
   const followed = useFollowedAgent();
   const boxes = useRef<THREE.InstancedMesh>(null), balls = useRef<THREE.InstancedMesh>(null), badges = useRef<THREE.InstancedMesh>(null), rings = useRef<THREE.InstancedMesh>(null);
   const card = useRef<THREE.Group>(null), chip = useRef<THREE.Group>(null);
@@ -253,11 +255,11 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
       const report = at !== null && reportPlace ? { at, option: reportPlace } : null;
       if (!env || !o) continue;
       rides?.beginPlan(id);
-      out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report, weigh: lifestyleWeigher(id), gatherings: gatherings.get(id) ?? null }));
+      out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report, weigh: lifestyleWeigher(id), gatherings: gatherings.get(id) ?? null, stayScale: PACE_STAY[pace] }));
       rides?.endPlan(id);
     }
     return out;
-  }, [ids, envs, rides, ops.ops, ops.now, held, freeTime, reporting, reportPlace, gatherings]);
+  }, [ids, envs, rides, ops.ops, ops.now, held, freeTime, reporting, reportPlace, gatherings, pace]);
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
   // Café seats and counter places, shared out across everyone's visits so no two agents take one chair.

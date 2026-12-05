@@ -6,6 +6,7 @@ import { freeTimeAvailability, requestFreeTime, type FreeTimeChoice } from "../.
 import { useRoutineHeld, useRoutines } from "../../routine/useRoutineOps";
 import { DEFAULT_TIME_ZONE } from "../../routine/cron";
 import { useCitySocial } from "../map3d/citySocial";
+import type { AgentReadinessResult } from "../../missions/agentReadiness";
 
 /**
  * Lifestyle inside the Workday tab (Living City step 6; Khaneil chose this over a new tab on 2026-12-04): what the agent
@@ -22,9 +23,9 @@ const QUICK: { kind: FreeTimeChoice; label: string }[] = [
 
 const LIKE_WORD: Partial<Record<LeisureKind, string>> = { park: "Parks", district: "Other districts", train: "Train rides", flight: "Gold Jet trips", yacht: "Yacht rides", wheel: "Ferris wheel", arena: "The arena", cafe: "The café", marketplace: "The marketplace", waterfront: "The waterfront" };
 
-const AVAIL_LABEL: Record<LifestyleSnapshot["availability"]["status"], string> = { busy: "Busy: a verified run is in progress", available: "Available for work", paused: "City routine paused" };
+const AVAIL_LABEL: Record<LifestyleSnapshot["availability"]["status"], string> = { busy: "Busy: a verified run is in progress", available: "Available for work", paused: "City routine paused", not_ready: "Not taking work" };
 
-export function LifestyleSection({ personaId }: { personaId: string }) {
+export function LifestyleSection({ personaId, readiness }: { personaId: string; readiness?: AgentReadinessResult | null }) {
   const routines = useRoutines();
   const held = useRoutineHeld().has(personaId);
   const social = useCitySocial();
@@ -40,7 +41,7 @@ export function LifestyleSection({ personaId }: { personaId: string }) {
   );
   const now = Date.now();
   const ctx = lifestyleContext(personaId, routines, now, social.names, social.graph);
-  const snap = lifestyleAt(routine, now, ctx);
+  const snap = lifestyleAt(routine, now, ctx, undefined, readiness);
   const profile = lifestyleProfile(personaId);
   const seg = segmentAt(routine, now);
   const can = freeTimeAvailability(seg, held);
