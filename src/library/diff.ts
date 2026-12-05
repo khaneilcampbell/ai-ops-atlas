@@ -9,7 +9,7 @@ export const MAX_DIFF_LINES = 4000;
 export function lineDiff(a: string, b: string): DiffLine[] | null {
   const A = a.split(/\r?\n/);
   const B = b.split(/\r?\n/);
-  if (A.length > MAX_DIFF_LINES || B.length > MAX_DIFF_LINES || A.length * B.length > 4_000_000) return null;
+  if (A.length > MAX_DIFF_LINES || B.length > MAX_DIFF_LINES) return null;
   // Trim the shared start and end first: most report versions differ in a few places.
   let s = 0;
   while (s < A.length && s < B.length && A[s] === B[s]) s++;
@@ -19,6 +19,8 @@ export function lineDiff(a: string, b: string): DiffLine[] | null {
   const b2 = B.slice(s, B.length - e);
   const n = a2.length;
   const m = b2.length;
+  // The table grows with the changed middle only; past ~4M cells it's too slow for the page.
+  if (n * m > 4_000_000) return null;
   const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a2[i] === b2[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
   const out: DiffLine[] = A.slice(0, s).map((text, i) => ({ op: "same", text, a: i + 1, b: i + 1 }));

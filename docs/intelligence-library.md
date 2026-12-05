@@ -79,15 +79,20 @@ extension, title, output key, workflow and how it arrived; each result has a `re
 nowhere yet: the site adds `category`, `subtype`, `categoryReason`, `extension` and `bundle` to every
 version it returns. Manual corrections need `category_override` (migration 0002).
 
-## 3. Viewer registry (Phase 1)
+## 3. Viewer registry (Phases 1 and 3)
 
-`src/library/viewers.ts` picks a viewer from MIME type, extension and a content sniff. Native now:
+`src/library/viewers.ts` picks a viewer from MIME type, extension and a content sniff. All native:
 JSON (tree, table, raw, search, copy value or path, summary from the file), Markdown (contents,
-tables, code blocks, task lists, safe links, raw), Report/RPT and TXT (detected sections as an
-outline, formatted or plain, tables, search, wrap, line numbers, copy), CSV (search, sort), PDF
-(browser viewer: pages, zoom, search), images (fit/actual size). Planned viewers (XLSX, DOCX, code,
-sandboxed HTML, SVG) open the fallback, which names the coming viewer and offers the original file.
-Every viewer has full screen (Esc leaves).
+tables, code blocks, task lists, safe links, raw), Report/RPT and TXT (detected sections, formatted
+or plain, search, wrap, line numbers, copy), CSV (search, sort), PDF (browser viewer), images,
+**XLSX** (sheet tabs, sticky header, sort, filter, formulas shown as saved values, read-only),
+**DOCX** (headings, emphasis, lists, tables, outline; layout and images left out and said so),
+**code and logs** (line numbers, search, wrap, light highlighting as React text), **HTML** (iframe
+with an empty `sandbox` and a no-script, no-network policy put first; source view) and **SVG**
+(drawn through `<img>`, never inlined). Office files are read in the page by
+`src/library/officeFiles.ts` with the browser's own `DecompressionStream`: no new dependency, and
+size guards against ZIP bombs. Unknown formats open the fallback with the original file. Every
+viewer has full screen (Esc leaves).
 
 ## 4. Migration requirements
 
@@ -102,15 +107,17 @@ depends on it.
 
 | Phase | Status | What |
 | --- | --- | --- |
-| 1 Foundation | **Done (this PR)** | Assessment; taxonomy; derived schema fields; migration 0002 written (unapplied); viewer registry; JSON/TXT/RPT/Markdown viewers and fallback; bundles in the drawer |
-| 2 Organization | Next | Apply 0002 after OK; reindex endpoint; category correction; favorites and recently viewed (device storage, no DB); renditions; server-side bundle paging |
-| 3 Native viewing | Planned | XLSX/XLS (read-only, sheet tabs, frozen header), DOCX preview, code viewer with highlighting, sandboxed HTML, sanitised SVG, image gallery |
-| 4 Experience | Planned | Full-screen Intelligence Library opened from the drawer (three panels, list/grid/table/timeline/collection/execution views, persisted preferences). No new top-level tab |
-| 5 Agent integration | Planned | Artifact Publishing Contract (validated metadata, meaningful names, renditions) in the hook; n8n workflows updated one at a time with Khaneil's OK to publish; report templates |
-| 6 Intelligence | Planned | AskAtlas document actions grounded in file text with cited sections, facts vs interpretation, proposed tasks through the Task Center's approval gates; degrades while the spend cap is reached |
-| 7 Hardening | Planned | Permission and injection tests, accessibility, performance at 5,000+ outputs, migration verification |
+| 1 Foundation | **Done** | Assessment; taxonomy; derived schema fields; migration 0002 written (unapplied); viewer registry; JSON/TXT/RPT/Markdown viewers and fallback; bundles in the drawer |
+| 2 Organization | **Done** | Favorites, recently viewed, view mode and saved collections on the device (`src/library/prefs.ts`, key `atlas:library-prefs`); 9 smart collections (`src/library/collections.ts`); sort; bundles completed across page breaks; renditions ("Also as XLSX") and duplicate-checksum labels; category correction, archive and restore-as-new-version (web only, audited; correction and archive need 0002, restore works now) |
+| 3 Native viewing | **Done** | XLSX, DOCX, code/logs, sandboxed HTML, SVG (section 3) |
+| 4 Experience | **Done** | "Full library" in the drawer opens `src/views/library/IntelligenceLibrary.tsx`: navigation (Home, All, Recent, Favorites, Archive, categories, smart and saved collections, agents, projects), results as list, grid, table, timeline, collections or by run, and the viewer and details. Shares the drawer's list hook. No new tab |
+| 5 Agent integration | **Done (code)** | `docs/artifact-publishing-contract.md`; `src/library/contract.ts` (optional fields, refusals, warnings) and `src/library/templates.ts` (4 templates). Live n8n workflows not changed: each needs Khaneil's OK to publish |
+| 6 Intelligence | **Done (rules)** | `src/library/insights.ts`: summary, risks, recommendations and open actions with line or JSON-path references; "Propose task" creates an approval-gated task; related outputs; version compare (`src/library/diff.ts`). AskAtlas interpretation is not wired into the Library (spend limit reached until Jan 1); confidential and restricted files are marked as never sent |
+| 7 Hardening | **Done** | Inert HTML/SVG/code render tests, permission tests (Mac key can't organize), performance guards (5,000 outputs, 256 KB text, 4,000-line diff, 5,000-row sheet), migration up/down test |
 
-**Remaining issues after Phase 1.** Bundles are grouped within one page of 20, so a run split across
-a page boundary shows as two entries until server-side bundle paging (Phase 2). Classification is a
-best guess from names; "Uptime notes" in a reliability workflow reads as a report. Corrections need
-0002.
+**Remaining issues.** Migration 0002 is not applied (Khaneil: after the PRs merge), so category
+corrections, archive and contract metadata are off until then and say so on screen. Classification
+is a best guess from names until producers send `category`. Text intelligence reads only the first
+256 KB of a file and doesn't read PDFs or workbooks. Custom collections and favorites live on one
+device until `library_collections` (0002) is used. The Mac app's filter allowlist changed (Rust):
+it needs the macOS CI build before merge.
