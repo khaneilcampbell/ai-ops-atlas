@@ -1,1 +1,1 @@
-- 2026-12-05 · The Agents > Sheet tab now fills from your Atlas Agent Registry sheet: the registry workflow sends a copy after every 4-hour run (#PR)
+- 2026-12-05 · The Agents > Sheet tab now fills from your Atlas Agent Registry sheet: the registry workflow sends a copy after every 4-hour run (#639)
