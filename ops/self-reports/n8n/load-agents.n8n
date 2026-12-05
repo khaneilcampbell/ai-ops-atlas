@@ -62,7 +62,8 @@ const agents = named.map((a) => {
   return { id: a.id, name: a.display, role: a.name, project: a.project, status: a.status, trigger: a.trigger, lastRun: a.lastRun, budget: [a, ...owned].map((e) => e.budget).filter(Boolean).join(' · '),
     owned: owned.map((e) => ({ id: e.id, name: e.name, status: e.status, trigger: e.trigger, n8n: e.n8n, ghFile: e.ghFile })), n8n, gh, slot: slots[a.id] || '' };
 });
-const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted;
+// A signed start from Atlas (Run now, node "Atlas Start") is a hand run too: every agent reports.
+const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted || !!$('Atlas Start').isExecuted;
 const now = DateTime.now().setZone(TZ);
 const nowMin = now.hour * 60 + now.minute;
 const toMin = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };

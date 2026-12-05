@@ -227,7 +227,7 @@ agents:
     model: None (plain code, no AI step)
     runtime: n8n Cloud
     status: active
-    trigger: Daily 7:00am ET (published in n8n), or run by hand
+    trigger: Daily 7:00am ET (published in n8n), or run by hand, or Run now in Atlas (signed start)
     last_run: 2026-11-29T17:04:55Z
     history:
       - at: 2026-11-22
