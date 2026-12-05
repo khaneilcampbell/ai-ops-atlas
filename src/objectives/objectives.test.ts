@@ -234,3 +234,27 @@ describe("end to end: words to approval-ready mission (dry run)", () => {
     expect(o?.missingInfo.map((m) => m.field)).not.toContain("budget");
   });
 });
+
+describe("journey view (design A)", () => {
+  it("rewords the reference objective into three answers, numbered steps and open questions", async () => {
+    const { journeyOf } = await import("./journey");
+    const c = say("Research and validate a new Benjaire product idea: market research, competitor analysis and pricing, no purchases and no publishing");
+    const j = journeyOf(c.draft!.objectiveRecord!, c.draft!.plan);
+    expect(j.standing.title).toBe("Planned, not started");
+    expect(j.cost.title).toBe("$0 now");
+    expect(j.todo).toMatchObject({ title: "Send and approve the plan", urgent: true });
+    expect(j.steps.map((s) => s.title)).toEqual(["Plan the work", "3 steps at once", "Pricing recommendation", "Report to you"]);
+    expect(j.steps[0].note).toBe("Free · runs in Atlas");
+    expect(j.steps[2].tone).toBe("warn");
+    expect(j.steps[1].people).toEqual(["Leila Haddad", "Claire Dubois"]);
+    expect(j.questions.length).toBe(2);
+    expect(j.doneMeans).toHaveLength(3);
+  });
+  it("puts blockers first when the plan can't be sent", async () => {
+    const { journeyOf } = await import("./journey");
+    const c = say("Research and validate a new Benjaire product idea: market research and pricing", ctx({ agents: [] }));
+    const j = journeyOf(c.draft!.objectiveRecord!, c.draft!.plan);
+    expect(j.standing.title).toBe("Blocked");
+    expect(j.todo.title).toMatch(/^Clear \d+ blockers?$/);
+  });
+});

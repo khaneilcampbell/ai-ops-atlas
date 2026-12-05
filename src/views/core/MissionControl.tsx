@@ -92,6 +92,9 @@ function Plan({ conv, draft, refresh }: { conv: Conversation; draft: MissionDraf
   const current = conv.draft === draft && !conv.missionId;
   return (
     <div className="mc-plan">
+      {draft.objectiveRecord && <ObjectivePanel o={draft.objectiveRecord} plan={draft.plan} />}
+      <details className="mc-details" open={!draft.objectiveRecord}>
+      <summary>Details: departments, tools and checks</summary>
       <p className="mc-sum selectable">{draft.plan.summary}</p>
       <div className="mc-chips">
         <span className={`mc-chip ${draft.mode === "live" ? "live" : ""}`}>{draft.mode === "live" ? "Live" : "Dry run"}</span>
@@ -120,7 +123,6 @@ function Plan({ conv, draft, refresh }: { conv: Conversation; draft: MissionDraf
           </div>
         ))}
       </div>
-      {draft.objectiveRecord && <ObjectivePanel o={draft.objectiveRecord} />}
       {draft.constraints.length > 0 && <p className="mc-meta">Constraints: {draft.constraints.join("; ")}.</p>}
       {draft.held.length > 0 && <p className="mc-warn">Not planned, left for you: {draft.held.join(", ")}.</p>}
       {draft.gaps.map((g, i) => (
@@ -139,6 +141,7 @@ function Plan({ conv, draft, refresh }: { conv: Conversation; draft: MissionDraf
           {r}
         </p>
       ))}
+      </details>
       {current && (
         <div className="mc-actions">
           <button

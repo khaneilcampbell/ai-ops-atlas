@@ -1,97 +1,81 @@
-import { OBJECTIVE_STATE_LABEL } from "../../objectives/lifecycle";
+import { journeyOf } from "../../objectives/journey";
 import type { ObjectiveRecord } from "../../objectives/goalEngine";
+import type { MissionPlan } from "../../missions/types";
 
-// Atlas Intelligence 2.0, Phase 1: the objective behind a Mission Control plan. Shown inside the
-// plan card Khaneil already uses (no new tab or page): what the outcome is, how success is checked,
-// what Atlas assumed or doesn't know, the milestones, why each agent is on the team, and what he
-// approves. Read-only: the Send button below it is unchanged and the missions engine re-checks it.
+// Atlas Intelligence 2.0, Phase 1: the objective behind a Mission Control plan, in the "A · Journey"
+// design Khaneil picked (2026-12-05). Three plain answers, the plan as numbered steps with who does
+// each and what it costs, what done means and the open questions. Read-only: the Send button below
+// is unchanged and the missions engine re-checks it. Every line comes from journeyOf().
 
-export function ObjectivePanel({ o }: { o: ObjectiveRecord }) {
-  const open = o.missingInfo.filter((m) => m.blocking || m.field === "target" || m.field === "baseline");
+export function ObjectivePanel({ o, plan }: { o: ObjectiveRecord; plan: MissionPlan }) {
+  const j = journeyOf(o, plan);
   return (
-    <section className="mc-objective" aria-label="Objective">
-      <header>
-        <b>Objective</b>
-        <span className={`mc-chip ${o.approval.ready ? "live" : "risk-medium"}`}>{OBJECTIVE_STATE_LABEL[o.state]}</span>
-        <span className="mc-chip">Dry run</span>
-        {o.domain && <span className="mc-chip">{o.domain[0].toUpperCase() + o.domain.slice(1)}</span>}
-        <small className="mc-meta" title="Changes whenever the plan changes; an approval covers this exact plan.">
-          Plan {o.approval.fingerprint}
-        </small>
-      </header>
-      <p className="mc-meta selectable">
-        <b>Outcome:</b> {o.targetOutcome}
-      </p>
-      {o.approval.blockers.map((b, i) => (
-        <p key={i} className="mc-warn">
+    <section className="mc-journey" aria-label="Objective">
+      <div className="mc-j-answers">
+        <div className="mc-j-tile">
+          <small>Where it stands</small>
+          <b>{j.standing.title}</b>
+          <span>{j.standing.sub}</span>
+        </div>
+        <div className="mc-j-tile">
+          <small>What it costs</small>
+          <b>{j.cost.title}</b>
+          <span>{j.cost.sub}</span>
+        </div>
+        <div className={`mc-j-tile ${j.todo.urgent ? "todo" : ""}`}>
+          <small>What you need to do</small>
+          <b>{j.todo.title}</b>
+          <span>{j.todo.sub}</span>
+        </div>
+      </div>
+      {j.blockers.map((b) => (
+        <p key={b} className="mc-warn">
           {b}
         </p>
       ))}
-      {open.map((m) => (
-        <p key={m.field} className="mc-warn">
-          {m.question}
-        </p>
-      ))}
-      <details>
-        <summary>Success criteria ({o.successCriteria.length})</summary>
-        <ul>
-          {o.successCriteria.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
-      </details>
-      <details>
-        <summary>Milestones ({o.executionPlan.milestones.length})</summary>
-        <ol>
-          {o.executionPlan.milestones.map((m) => (
-            <li key={m.id}>
-              <b>{m.title}</b>
-              {m.parallel && <span className="mc-meta"> · in parallel</span>}
-              <div className="mc-meta">Checked by: {m.verification.join("; ")}</div>
+      <div className="mc-j-plan">
+        <b>The plan, step by step</b>
+        <ol className="mc-j-steps">
+          {j.steps.map((s) => (
+            <li key={s.n}>
+              <span className="mc-j-num" aria-hidden="true">
+                {s.n}
+              </span>
+              <b>{s.title}</b>
+              {s.parts.length > 0 && <span>{s.parts.join(" · ")}</span>}
+              <span>{s.people.join(", ")}</span>
+              <small className={`tone-${s.tone}`}>{s.note}</small>
             </li>
           ))}
         </ol>
-      </details>
-      <details>
-        <summary>Team ({o.team.length}) and why</summary>
-        <ul>
-          {o.team.map((t) => (
-            <li key={t.agentId}>
-              <b>{t.person}</b> <span className="mc-meta">· {t.department} · {t.readiness}</span>
-              {t.why.map((w) => (
-                <div key={w} className={w.startsWith("Can't") ? "mc-warn" : "mc-meta"}>
-                  {w}
-                </div>
+      </div>
+      <div className="mc-j-two">
+        <div className="mc-j-box">
+          <b>Done means</b>
+          <ul>
+            {j.doneMeans.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+          {j.moreChecks > 0 && <small>and {j.moreChecks} more checks</small>}
+        </div>
+        <div className="mc-j-box">
+          <b>Quick questions</b>
+          {j.questions.length ? (
+            <ul>
+              {j.questions.map((q) => (
+                <li key={q}>{q}</li>
               ))}
-              <div className="mc-meta">{t.reliability}</div>
-            </li>
-          ))}
-        </ul>
-      </details>
-      <details>
-        <summary>Assumptions and open questions ({o.assumptions.length + o.missingInfo.length})</summary>
-        <ul>
-          {o.assumptions.map((a) => (
-            <li key={a}>{a}</li>
-          ))}
-          {o.missingInfo.map((m) => (
-            <li key={m.field}>{m.question}</li>
-          ))}
-        </ul>
-      </details>
-      <details>
-        <summary>What you approve ({o.approval.approvals.length})</summary>
-        <ul>
-          {o.approval.approvals.map((a) => (
-            <li key={a.what}>
-              {a.what} <span className="mc-meta">· {a.when}</span>
-            </li>
-          ))}
-        </ul>
-      </details>
+            </ul>
+          ) : (
+            <span>None.</span>
+          )}
+          {j.questions.length > 0 && <small>Answer in the box below, or send as is.</small>}
+        </div>
+      </div>
       {o.strategicAlignment.length > 0 && (
         <p className="mc-meta">
-          May serve (suggested, not linked): {o.strategicAlignment.map((a) => `${a.code} ${a.title}`).join("; ")}.
+          Supports {o.strategicAlignment.map((a) => `${a.code} ${a.title}`).join(" and ")} (suggested).
         </p>
       )}
     </section>

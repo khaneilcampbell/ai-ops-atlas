@@ -40,14 +40,10 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
       await shot("before");
       return;
     }
-    await expect(panel).toContainText("Waiting for your approval");
+    await expect(panel).toContainText("Planned, not started");
     await panel.scrollIntoViewIfNeeded();
-    await shot("1-objective");
-    for (const s of ["Milestones", "Team"]) await panel.locator("summary", { hasText: s }).click();
-    await panel.locator("summary", { hasText: "Milestones" }).scrollIntoViewIfNeeded();
-    await shot("2-milestones-team");
-    await panel.locator("summary", { hasText: "What you approve" }).click();
-    await panel.locator("summary", { hasText: "What you approve" }).scrollIntoViewIfNeeded();
-    await shot("3-approvals");
+    await shot("1-journey");
+    await panel.locator(".mc-j-two").scrollIntoViewIfNeeded();
+    await shot("2-done-questions");
   });
 }

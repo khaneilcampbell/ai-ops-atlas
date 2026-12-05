@@ -37,7 +37,7 @@ migration applied without his OK; no new tabs; agents get desks, buildings don't
 - `src/objectives/goalEngine.ts`: `buildObjective`, `matchTeam`, `milestonesOf`, `alignmentOf`,
   `objectiveProblems`.
 - `src/intelligenceCore/conversation.ts`: drafts now carry `objectiveRecord`.
-- `src/views/core/ObjectivePanel.tsx`: the objective inside the plan card.
+- `src/objectives/journey.ts` + `src/views/core/ObjectivePanel.tsx`: the objective inside the plan card, in the "A · Journey" design Khaneil picked on 2026-12-05 (three answers, numbered steps, done means, quick questions; the old graph and checks fold under Details).
 - Tests: `src/objectives/objectives.test.ts` (lifecycle, decomposition, matching, five end-to-end
   scenarios: Benjaire product research, business revenue, technical feasibility, career gap,
   competitor research). Screens: `visual/goal-engine.web.ts`.
