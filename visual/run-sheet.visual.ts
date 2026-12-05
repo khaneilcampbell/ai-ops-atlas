@@ -38,13 +38,19 @@ for (const width of [1512, 390])
     await sheet.getByRole("textbox").fill("Email all customers about the outage");
     await expect(sheet.getByText(/Waits for your approval/)).toBeVisible();
     await page.screenshot({ path: `${out}/${width}-5-ask-approval.png` });
+    // Free text has no workflow to start, so Run now sends it to Mission Control.
+    await sheet.getByRole("textbox").fill("Summarise yesterday's failed runs");
+    await sheet.getByRole("radio", { name: "Run now" }).click();
+    await expect(sheet.getByText("Ready to send to Mission Control.")).toBeVisible();
+    await page.screenshot({ path: `${out}/${width}-6-run-now-mission.png` });
+    // System Health Check is on the start list (2026-12-05), so Run now starts it in n8n.
     await sheet.getByRole("tab", { name: /tasks/ }).click();
     await sheet.getByRole("radio", { name: /System Health Check/ }).click();
     await sheet.getByRole("button", { name: /Next: options/ }).click();
     await sheet.getByRole("textbox").fill("");
     await sheet.getByRole("radio", { name: "Run now" }).click();
-    await expect(sheet.getByText("Ready to send to Mission Control.")).toBeVisible();
-    await page.screenshot({ path: `${out}/${width}-6-run-now-mission.png` });
+    await expect(sheet.getByText("Ready to run now.")).toBeVisible();
+    await page.screenshot({ path: `${out}/${width}-6b-run-now-health-check.png` });
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
 
