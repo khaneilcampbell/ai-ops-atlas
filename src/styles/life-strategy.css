@@ -72,3 +72,21 @@
   .ls-src { white-space: normal; }
   .ls-kpi-value { font-size: var(--text-3xl); }
 }
+
+/* Phase 3: confirm, edit and measure goals (views/strategy/GoalEditor.tsx). */
+.ls-btn { background: var(--gold); color: var(--forest-900); border: 1px solid var(--gold); border-radius: var(--radius-sm); font: inherit; font-size: var(--text-sm); font-weight: 600; padding: var(--space-3) var(--space-7); cursor: pointer; }
+.ls-btn.ghost { background: none; color: var(--on-dark); border-color: var(--glass-line); font-weight: 500; }
+.ls-btn:disabled { opacity: 0.6; cursor: default; }
+.ls-btn:focus-visible, .ls-tabs button:focus-visible, .cc-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ls-form { display: flex; flex-direction: column; gap: var(--space-5); margin-top: var(--space-5); padding: var(--space-6); border: 1px solid var(--glass-line); border-radius: var(--radius); background: var(--forest-800); }
+.ls-form label { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-xs); color: var(--on-dark-2); }
+.ls-form input, .ls-form textarea, .ls-form select { font: inherit; font-size: var(--text-sm); color: var(--on-dark); background: var(--forest-900); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); }
+.ls-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-5); }
+.ls-form-actions, .ls-actions { display: flex; gap: var(--space-5); align-items: center; flex-wrap: wrap; }
+.ls-actions { margin-top: var(--space-4); }
+.ls-note { margin: 0; font-size: var(--text-sm); }
+.ls-note.ok { color: var(--good); }
+.ls-note.bad { color: var(--bad); }
+.ls-edit-where { margin: var(--space-3) 0 0; }
+.ls-objective-controls { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+.ls-source-state { margin: 0 0 var(--space-6); }

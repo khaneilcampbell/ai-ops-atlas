@@ -8,9 +8,11 @@ import { goalProgress } from "../../strategy/goals";
 import { VISION_CODE, type StrategySeed } from "../../strategy/seeds";
 import { GOAL_LEVEL_LABEL, type ProgressMethod } from "../../strategy/types";
 import type { StrategySettings } from "../../strategy/settings";
+import { verifiedCurrent } from "../../strategy/goals";
+import { ConfirmForm, MeasurementForm, StatusActions, type EditContext } from "./GoalEditor";
 
-// The Life Strategy Center's secondary pages. Each one is read only in Phase 2 and says plainly what
-// arrives later, instead of showing controls that don't work yet.
+// The Life Strategy Center's secondary pages. Pages whose work arrives in a later phase say so plainly
+// instead of showing controls that don't work yet. Objectives and the vision are editable (Phase 3).
 
 const METHOD: Record<ProgressMethod, string> = {
   verified_measurement: "Measured: baseline to target, from verified numbers",
@@ -28,15 +30,16 @@ function Later({ phase, children }: { phase: number; children: React.ReactNode }
   );
 }
 
-export function LifeVisionTab({ input }: { input: DashboardInput }) {
+export function LifeVisionTab({ input, edit }: { input: DashboardInput; edit: EditContext }) {
   const vision = input.seeds.find((s) => s.code === VISION_CODE)!;
+  const wrote = vision.ownerConfirmedAt !== null && vision.title !== "Life vision";
   return (
     <>
       <section className="cc-card ls-vision">
         <span className="cc-eyebrow">{GOAL_LEVEL_LABEL.vision}</span>
-        <h2>{vision.status === "proposed" ? "Not written yet" : vision.title}</h2>
+        <h2>{wrote ? vision.title : "Not written yet"}</h2>
         <p className="cc-meta">{vision.description}</p>
-        <Later phase={3}>You write and confirm your vision here; every domain and objective sits under it.</Later>
+        <ConfirmForm goal={vision} edit={edit} />
       </section>
       <div className="ls-domains">
         {LIFE_DOMAINS.map((d) => (
@@ -52,42 +55,54 @@ export function LifeVisionTab({ input }: { input: DashboardInput }) {
   );
 }
 
-function ObjectiveRow({ o, input }: { o: StrategySeed; input: DashboardInput }) {
+const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const valueOf = (o: StrategySeed, n: number) => (o.metricUnit === "usd" ? money(n) : o.metricUnit === "percent" ? `${n}%` : o.metricUnit === "hours" ? `${n} h` : String(n));
+
+function ObjectiveRow({ o, input, edit }: { o: StrategySeed; input: DashboardInput; edit: EditContext }) {
   const { catalog } = useAtlas();
   const owner = o.ownerAgentId ? catalog.agents.find((a) => a.id === o.ownerAgentId)?.name ?? o.ownerAgentId : "You (no agent)";
   const p = goalProgress(o, input.seeds, input.measurements);
+  const latest = verifiedCurrent(o, input.measurements);
+  const personal = o.sensitivity !== "standard";
   return (
     <li className="ls-objective">
       <div className="ls-objective-head">
         <span className="ls-code">{o.code}</span>
         <b>{o.title}</b>
         <span className={`cc-pill ${PRIORITY_TONE[o.priority]}`}>{o.priority}</span>
-        <span className="cc-pill warn">{o.status === "proposed" ? "Draft · needs your confirmation" : o.status}</span>
+        <span className={`cc-pill ${o.status === "proposed" ? "warn" : o.status === "active" || o.status === "achieved" ? "good" : "muted"}`}>{o.status === "proposed" ? "Draft · needs your confirmation" : o.status}</span>
       </div>
       <p className="cc-meta">{o.description}</p>
       <dl className="ls-kpi-meta">
         <dt>Success</dt><dd>{o.successCriteria}</dd>
         <dt>Progress</dt><dd>{METHOD[o.progressMethod]} · {p.kind === "measured" ? `${Math.round(p.fraction * 100)}%` : p.reason}</dd>
-        <dt>Target</dt><dd>{o.targetValue !== null ? (o.metricUnit === "usd" ? `$${o.targetValue.toLocaleString("en-US")}` : o.targetValue) : "Not set"}{o.note ? ` · ${o.note}` : ""}</dd>
+        <dt>Target</dt><dd>{o.targetValue !== null ? (personal ? "Set (private)" : valueOf(o, o.targetValue)) : "Not set"}{o.targetDate ? ` by ${formatDay(`${o.targetDate}T12:00:00Z`)}` : ""}{o.status === "proposed" && o.note ? ` · ${o.note}` : ""}</dd>
+        {latest ? <><dt>Latest</dt><dd>{personal ? "Recorded (private)" : valueOf(o, latest.value)} · {latest.source} · {formatDay(latest.measuredAt)}</dd></> : null}
+        {o.budgetLimitUsd !== null ? <><dt>Budget</dt><dd>{money(o.budgetLimitUsd)} approved</dd></> : null}
         <dt>Owner</dt><dd>{owner}</dd>
         {o.dependsOn.length ? <><dt>Depends on</dt><dd>{o.dependsOn.join(", ")}</dd></> : null}
         {o.linkedObjectiveIds.length ? <><dt>Benjaire</dt><dd>{o.linkedObjectiveIds.join(", ")}</dd></> : null}
         <dt>Privacy</dt><dd>{o.sensitivity === "standard" ? "Visible to agents in its area" : "Private: no agent can read it"}</dd>
       </dl>
+      <div className="ls-objective-controls">
+        {o.status === "proposed" || o.status === "active" || o.status === "paused" ? <ConfirmForm goal={o} edit={edit} /> : null}
+        <MeasurementForm goal={o} edit={edit} />
+        <StatusActions goal={o} edit={edit} />
+      </div>
     </li>
   );
 }
 
-export function ObjectivesTab({ input }: { input: DashboardInput }) {
+export function ObjectivesTab({ input, edit }: { input: DashboardInput; edit: EditContext }) {
   return (
     <>
-      <Later phase={3}>Confirm, edit, pause or archive each draft, set its target and date, and record verified progress. Until then these are the starting drafts from your brief.</Later>
+      <p className="cc-meta">Confirm each draft in your own words with its target and date, then record verified numbers as they come in. Progress only moves on numbers you verified or Atlas computed from its own records.</p>
       {LIFE_DOMAINS.map((d) => {
         const list = input.seeds.filter((s) => s.level === "annual" && s.domain === d.id);
         return (
           <section key={d.id} className="cc-card" aria-label={d.label}>
             <span className="cc-eyebrow">{d.label}</span>
-            <ul className="ls-objectives">{list.map((o) => <ObjectiveRow key={o.code} o={o} input={input} />)}</ul>
+            <ul className="ls-objectives">{list.map((o) => <ObjectiveRow key={o.code} o={o} input={input} edit={edit} />)}</ul>
           </section>
         );
       })}

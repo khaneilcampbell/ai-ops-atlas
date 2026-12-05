@@ -7,8 +7,11 @@ import { formatDay, formatTime, useTimeZone } from "../../lib/timezone";
 import { useAtlas } from "../../state";
 import { agentAlignment, briefing, domainSummaries, kpiCards, type DashboardInput, type KpiCard } from "../../strategy/dashboard";
 import { LIFE_STRATEGY_SEEDS } from "../../strategy/seeds";
+import { canEditStrategy, useStoredStrategy, type StoredStrategyState } from "../../strategy/client";
 import { loadSettings, saveSettings, type StrategySettings } from "../../strategy/settings";
+import { measurementsOf, withStoredGoals } from "../../strategy/stored";
 import { useTasks } from "../../tasks/store";
+import type { EditContext } from "./GoalEditor";
 import { AgentOperationsTab, DecisionsTab, IntelligenceTab, LifeVisionTab, ObjectivesTab, ReportsTab, SettingsTab, TimelineTab } from "./StrategyTabs";
 
 // The Life Strategy Center (Phase 2): an executive overview of Khaneil's life objectives, KPIs,
@@ -18,12 +21,31 @@ import { AgentOperationsTab, DecisionsTab, IntelligenceTab, LifeVisionTab, Objec
 export const STRATEGY_TABS = ["Overview", "Life Vision", "Objectives", "Intelligence", "Decisions", "Agent Operations", "Reports", "Timeline", "Settings"] as const;
 export type StrategyTab = (typeof STRATEGY_TABS)[number];
 
-export function useStrategyInput(): DashboardInput {
+/** The drafts with Khaneil's stored decisions laid over them, and the records the dashboard reads. */
+export function useStrategyInput(): { input: DashboardInput; stored: StoredStrategyState; refresh: () => void } {
   const business = useBusiness();
   const tasks = useTasks();
   const { catalog } = useAtlas();
-  // Measurements arrive from the database in Phase 3; until then none are recorded on this device.
-  return useMemo(() => ({ seeds: LIFE_STRATEGY_SEEDS, measurements: [], business, tasks, agents: catalog.agents, now: new Date() }), [business, tasks, catalog.agents]);
+  const { stored, refresh } = useStoredStrategy();
+  const input = useMemo(() => {
+    const ready = stored.state === "ready";
+    return {
+      seeds: ready ? withStoredGoals(LIFE_STRATEGY_SEEDS, stored.goals) : LIFE_STRATEGY_SEEDS,
+      measurements: ready ? measurementsOf(stored.measurements) : [],
+      business,
+      tasks,
+      agents: catalog.agents,
+      now: new Date(),
+    };
+  }, [business, tasks, catalog.agents, stored]);
+  return { input, stored, refresh };
+}
+
+/** Where the confirmed goals come from, said once at the top so nobody mistakes drafts for data. */
+function SourceState({ stored }: { stored: StoredStrategyState }) {
+  if (stored.state === "ready") return null;
+  const text = stored.state === "loading" ? "Reading your confirmed objectives…" : `Showing the starting drafts only. ${stored.message}`;
+  return <p className="cc-meta ls-source-state" role="status">{text}</p>;
 }
 
 function greeting(now: Date): string {
@@ -47,6 +69,8 @@ function Sparkline({ points }: { points: KpiCard["trend"] }) {
 export function KpiTile({ kpi, mask }: { kpi: KpiCard; mask: boolean }) {
   const [revealed, setRevealed] = useState(false);
   const hidden = mask && kpi.personal && kpi.value.kind === "value" && !revealed;
+  // A personal target is as private as the figure itself.
+  const target = mask && kpi.personal && !revealed && kpi.target && /\d/.test(kpi.target) ? "Set (hidden)" : kpi.target;
   return (
     <article className={`ls-kpi ${kpi.value.kind}`} aria-label={kpi.label}>
       <span className="cc-eyebrow">{kpi.label}</span>
@@ -62,10 +86,10 @@ export function KpiTile({ kpi, mask }: { kpi: KpiCard; mask: boolean }) {
       {kpi.value.kind === "missing" ? <p className="ls-kpi-note">{kpi.value.reason}</p> : null}
       <Sparkline points={kpi.trend} />
       <dl className="ls-kpi-meta">
-        {kpi.target ? (
+        {target ? (
           <>
             <dt>Target</dt>
-            <dd>{kpi.target}</dd>
+            <dd>{target}</dd>
           </>
         ) : null}
         <dt>Source</dt>
@@ -197,7 +221,9 @@ function Overview({ input, settings, go }: { input: DashboardInput; settings: St
 
 export function LifeStrategyView() {
   useTimeZone();
-  const input = useStrategyInput();
+  const { input, stored, refresh } = useStrategyInput();
+  const edit: EditContext = { canEdit: canEditStrategy() && stored.state === "ready", onSaved: refresh };
+  const drafts = input.seeds.filter((s) => s.level === "annual" && s.status === "proposed").length;
   const [tab, setTab] = useState<StrategyTab>("Overview");
   const [settings, setSettings] = useState<StrategySettings>(loadSettings);
   const update = (s: StrategySettings) => {
@@ -212,7 +238,7 @@ export function LifeStrategyView() {
           <h1>{greeting(input.now)}, Khaneil</h1>
           <p>Life Strategy Center · {formatDay(input.now, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
         </div>
-        <span className="cc-pill warn">Drafts: confirm your objectives to start measuring</span>
+        {drafts ? <span className="cc-pill warn">{drafts} draft{drafts === 1 ? "" : "s"}: confirm your objectives to start measuring</span> : <span className="cc-pill good">All objectives confirmed</span>}
       </header>
       <nav className="ls-tabs" aria-label="Life Strategy pages">
         {STRATEGY_TABS.map((t) => (
@@ -221,9 +247,10 @@ export function LifeStrategyView() {
           </button>
         ))}
       </nav>
+      <SourceState stored={stored} />
       {tab === "Overview" && <Overview input={input} settings={settings} go={setTab} />}
-      {tab === "Life Vision" && <LifeVisionTab input={input} />}
-      {tab === "Objectives" && <ObjectivesTab input={input} />}
+      {tab === "Life Vision" && <LifeVisionTab input={input} edit={edit} />}
+      {tab === "Objectives" && <ObjectivesTab input={input} edit={edit} />}
       {tab === "Intelligence" && <IntelligenceTab input={input} />}
       {tab === "Decisions" && <DecisionsTab input={input} />}
       {tab === "Agent Operations" && <AgentOperationsTab input={input} />}

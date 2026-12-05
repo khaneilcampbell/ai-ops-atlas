@@ -4,7 +4,7 @@ import type { BusinessData } from "../business/types";
 import type { Agent } from "../catalog/types";
 import type { StoredTask } from "../tasks/types";
 import { CHIEF_OF_STAFF_AGENT_ID, LIFE_DOMAINS, type LifeDomain } from "./domains";
-import { goalProgress } from "./goals";
+import { goalProgress, isVerified, verifiedCurrent } from "./goals";
 import type { StrategySeed } from "./seeds";
 import type { GoalMeasurement, LifeDomainId, Progress } from "./types";
 
@@ -94,12 +94,21 @@ function progressValue(p: Progress): KpiValue {
 /** A KPI that reads a goal's verified measurement, or says it has none. */
 function measuredKpi(id: KpiId, label: string, code: string, input: DashboardInput, source: string, personal: boolean): KpiCard {
   const seed = input.seeds.find((s) => s.code === code);
-  const p = seed ? goalProgress(seed, input.seeds, input.measurements) : ({ kind: "unknown", reason: "No goal" } as Progress);
-  const value: KpiValue =
-    p.kind === "measured" && p.current !== null
-      ? { kind: "value", text: seed?.metricUnit === "usd" ? `$${p.current.toLocaleString("en-US")}` : String(p.current), at: p.at }
-      : { kind: "missing", reason: seed?.status === "proposed" ? "Not recorded yet. You enter this when you confirm the goal." : p.kind === "unknown" ? p.reason : "Not recorded yet." };
-  return { id, label, domain: seed?.domain ?? null, value, target: targetText(seed), source, goalCode: code, trend: [], personal };
+  // The latest verified number, whether or not a baseline exists: a figure Khaneil verified is a fact
+  // even before progress toward the target can be worked out.
+  const latest = seed ? verifiedCurrent(seed, input.measurements) : null;
+  const fmt = (n: number) => (seed?.metricUnit === "usd" ? `$${n.toLocaleString("en-US")}` : seed?.metricUnit === "hours" ? `${n} h` : seed?.metricUnit === "percent" ? `${n}%` : String(n));
+  const value: KpiValue = latest
+    ? { kind: "value", text: fmt(latest.value), at: latest.measuredAt }
+    : { kind: "missing", reason: !seed ? "No goal." : seed.status === "proposed" ? "Not recorded yet. You enter this when you confirm the goal." : "No verified number recorded yet." };
+  const trend = seed
+    ? input.measurements
+        .filter((m) => m.goalCode === code && m.unit === seed.metricUnit && isVerified(m))
+        .sort((a, b) => a.measuredAt.localeCompare(b.measuredAt))
+        .slice(-6)
+        .map((m) => ({ label: m.measuredAt.slice(5, 10), value: m.value }))
+    : [];
+  return { id, label, domain: seed?.domain ?? null, value, target: targetText(seed), source, goalCode: code, trend, personal };
 }
 
 export function kpiCards(input: DashboardInput): KpiCard[] {

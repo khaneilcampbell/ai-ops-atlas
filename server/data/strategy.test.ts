@@ -1,0 +1,109 @@
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { forAgent, forOwner, type DataEnv } from "./api";
+import type { Db } from "./db";
+
+// Life Strategy Phase 3 routes against a real PostgreSQL in PGlite: only Khaneil can confirm, change
+// or measure a goal; confirming stores the vision and domain above it; the wording comes from the
+// draft, not the request; personal goals never show to an agent key.
+
+const MIG = (f: string) => readFileSync(new URL(`../../db/migrations/${f}`, import.meta.url), "utf8");
+const KEY = "k".repeat(40);
+const ENV: DataEnv = { ATLAS_DATA_KEYS: `task-writer:${KEY}` };
+const BASE = "https://atlas.test";
+let pg: PGlite;
+let db: Db;
+
+function pgliteDb(p: Pick<PGlite, "query">, top?: PGlite): Db {
+  const self: Db = {
+    query: async <T,>(text: string, params: unknown[] = []) => (await p.query<T>(text, params)).rows,
+    tx: async <T,>(fn: (d: Db) => Promise<T>) => (top ? top.transaction((t) => fn(pgliteDb(t))) : fn(self)),
+  };
+  return self;
+}
+
+beforeAll(async () => {
+  pg = new PGlite();
+  await pg.exec(MIG("0001_atlas_core.sql"));
+  await pg.exec(MIG("0007_life_strategy.sql"));
+  db = pgliteDb(pg, pg);
+});
+afterAll(async () => pg.close());
+
+type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+let n = 0;
+async function owner(method: string, path: string, body?: unknown): Promise<{ status: number; json: J }> {
+  const req = new Request(`${BASE}/api/data/${path}`, { method, headers: { "content-type": "application/json", "cf-access-authenticated-user-email": "khaneil@example.com", "idempotency-key": `strategy-test-${++n}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await forOwner(req, ENV, path, { db, sink: () => {} });
+  return { status: res.status, json: (await res.json()) as J };
+}
+async function agent(method: string, path: string, body?: unknown): Promise<number> {
+  const req = new Request(`${BASE}/api/hooks/data/${path}`, { method, headers: { "content-type": "application/json", authorization: `Bearer ${KEY}`, "idempotency-key": `strategy-agent-${++n}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return (await forAgent(req, ENV, path, { db, sink: () => {} })).status;
+}
+
+describe("Life Strategy routes", () => {
+  it("are Khaneil's only", async () => {
+    expect(await agent("GET", "strategy")).toBe(403);
+    expect(await agent("POST", "strategy/LS-004/confirm", { targetDate: "2027-06-30" })).toBe(403);
+  });
+
+  it("confirm a draft with its target, storing the vision and domain above it", async () => {
+    const r = await owner("POST", "strategy/LS-004/confirm", { targetDate: "2027-06-30", baselineValue: 0, budgetUsd: 50 });
+    expect(r.status).toBe(201);
+    expect(r.json.goal).toMatchObject({ code: "LS-004", status: "active", target_value: "1000.00", baseline_value: "0.00", budget_limit_usd: "50.00" });
+    const rows = await db.query<{ code: string; parent: string | null; owner_confirmed_at: string | null }>(
+      "SELECT g.code, p.code AS parent, g.owner_confirmed_at FROM atlas.goals g LEFT JOIN atlas.goals p ON p.id = g.parent_id ORDER BY g.code",
+    );
+    expect(rows.map((x) => [x.code, x.parent])).toEqual([["LS-004", "LSD-002"], ["LSD-002", "LSV-001"], ["LSV-001", null]]);
+    expect(rows.every((x) => x.owner_confirmed_at)).toBe(true);
+  });
+
+  it("refuse unknown fields, past dates, a second confirm and goals that aren't drafts", async () => {
+    expect((await owner("POST", "strategy/LS-002/confirm", { area: "life" })).status).toBe(400);
+    expect((await owner("POST", "strategy/LS-002/confirm", { targetDate: "2020-01-01", targetValue: 5000 })).status).toBe(400);
+    expect((await owner("POST", "strategy/LS-002/confirm", {})).json.message).toMatch(/needs a target/);
+    expect((await owner("POST", "strategy/LS-004/confirm", {})).status).toBe(409);
+    expect((await owner("POST", "strategy/BJR-001/confirm", {})).status).toBe(404);
+  });
+
+  it("store Khaneil's own wording for a draft and for the vision", async () => {
+    const v = await owner("POST", "strategy/LSV-001/confirm", { title: "A calm, owned life", description: "Mine, in my words." });
+    expect(v.status).toBe(200);
+    expect(v.json.goal).toMatchObject({ code: "LSV-001", title: "A calm, owned life", description: "Mine, in my words." });
+    expect((await owner("POST", "strategy/LSV-001/confirm", { targetValue: 5 })).status).toBe(400);
+  });
+
+  it("keep personal figures in the database and out of agents' reach", async () => {
+    const r = await owner("POST", "strategy/LS-002/confirm", { targetValue: 12345, baselineValue: 20000 });
+    expect(r.status).toBe(201);
+    const [g] = await db.query<{ area: string; sensitivity: string }>("SELECT area, sensitivity FROM atlas.goals WHERE code = 'LS-002'");
+    expect(g).toEqual({ area: "finance", sensitivity: "personal" });
+    expect(await agent("GET", `records/goals/${r.json.goal.id}`)).toBe(404);
+  });
+
+  it("record verified measurements and refuse future or unsourced ones", async () => {
+    expect((await owner("POST", "strategy/LS-004/measurements", { value: 240, measuredAt: "2026-12-01T12:00:00Z", source: "Stripe payouts for November" })).status).toBe(201);
+    expect((await owner("POST", "strategy/LS-004/measurements", { value: 1, measuredAt: "2999-01-01T00:00:00Z", source: "future" })).status).toBe(400);
+    expect((await owner("POST", "strategy/LS-004/measurements", { value: 1, measuredAt: "2026-12-01T12:00:00Z", source: "" })).status).toBe(400);
+    expect((await owner("POST", "strategy/LS-005/measurements", { value: 1, measuredAt: "2026-12-01T12:00:00Z", source: "not confirmed yet" })).status).toBe(409);
+    const s = await owner("GET", "strategy");
+    expect(s.json.measurements).toEqual([expect.objectContaining({ goal_code: "LS-004", value: "240.00", origin: "owner", owner_verified_at: expect.any(String) })]);
+  });
+
+  it("pause, resume, achieve and archive, but never skip the draft step", async () => {
+    expect((await owner("POST", "strategy/LS-005/status", { status: "paused" })).json.message).toMatch(/Confirm the draft/);
+    expect((await owner("POST", "strategy/LS-004/status", { status: "paused" })).json.goal.status).toBe("paused");
+    expect((await owner("POST", "strategy/LS-004/status", { status: "active" })).json.goal.status).toBe("active");
+    expect((await owner("POST", "strategy/LS-004/status", { status: "achieved" })).json.goal.status).toBe("achieved");
+    expect((await owner("POST", "strategy/LS-004/status", { status: "active" })).status).toBe(409);
+    expect((await owner("POST", "strategy/LS-004/status", { status: "archived" })).json.goal.archived_at).toBeTruthy();
+    expect((await owner("POST", "strategy/LS-004/status", { status: "archived" })).status).toBe(409);
+  });
+
+  it("show stored goals in the overview for the Mac app", async () => {
+    const o = await owner("GET", "overview");
+    expect(o.json.strategy.goals.map((g: J) => g.code)).toEqual(expect.arrayContaining(["LS-002", "LS-004", "LSD-002", "LSD-003", "LSV-001"]));
+  });
+});

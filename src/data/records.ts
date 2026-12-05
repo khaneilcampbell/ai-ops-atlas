@@ -5,6 +5,7 @@
 // checked here for required fields, allowed values, lengths and ids, and unknown fields are refused.
 
 import { TASK_PRIORITIES, TASK_SOURCES, TASK_STATUSES } from "../tasks/types";
+import type { StoredGoalRow, StoredMeasurementRow } from "../strategy/stored";
 import type { MemoryOverview } from "./memory";
 
 export const AREAS = ["business", "projects", "career", "life", "finance"] as const;
@@ -397,4 +398,6 @@ export interface DataOverview {
   counts: { runsFailed24h: number; runs24h: number; approvalsPending: number; tasksOpen: number };
   /** Agent memory (migration 0003); null until that migration is applied. */
   memory?: MemoryOverview | null;
+  /** Life Strategy goals and measurements (migration 0007), so the Mac app shows what was confirmed on the web. */
+  strategy?: { goals: StoredGoalRow[]; measurements: StoredMeasurementRow[] } | null;
 }

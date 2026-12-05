@@ -10,6 +10,8 @@ import { TERMINAL } from "../../tasks/lifecycle";
 import type { Agent } from "../../catalog/types";
 import { identityFor } from "../../registry/identity";
 import { AgentIdentityLine } from "../../components/AgentIdentity";
+import { LIFE_STRATEGY_SEEDS } from "../../strategy/seeds";
+import { objectiveChoices } from "../../strategy/stored";
 
 /** Create a task, or edit one that hasn't run yet (or failed). */
 export function TaskForm({ task, preset, ctx, onDone, onClose }: { task?: StoredTask; preset?: { buildingId?: string; agentId?: string }; ctx: ExecContext; onDone: (id: string) => void; onClose: () => void }) {
@@ -108,7 +110,8 @@ export function TaskForm({ task, preset, ctx, onDone, onClose }: { task?: Stored
           </label>
           <label className="task-field">
             <span>Objective</span>
-            <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="What done looks like" />
+            <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="What done looks like, or pick a Life Strategy objective" list="task-objectives" />
+            <datalist id="task-objectives">{objectiveChoices(LIFE_STRATEGY_SEEDS).map((o) => <option key={o} value={o} />)}</datalist>
           </label>
           <div className="task-row">
             <label className="task-field">
