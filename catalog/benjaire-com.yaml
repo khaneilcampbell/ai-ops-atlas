@@ -443,6 +443,7 @@ agents:
         kill_switch: 'Switch the Monthly next-product report task off, or unpublish the Product Lab Lead agent, in n8n.'
         caps: 'n8n agent budget of $3 a month and $1.50 a session, at most 5 web searches a run. Emails only Khaneil.'
       cost:
+        budget: n8n agent budget of $3 a month and $1.50 a session (from its governance caps)
         notes: One run a month on Sonnet 5.5 with reasoning high, up to 5 web searches and n8n memory. Not measured yet; Atlas makes no model calls for it.
       docs:
         technical: https://khancam15.app.n8n.cloud
