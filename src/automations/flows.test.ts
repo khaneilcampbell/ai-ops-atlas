@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import { catalog, manifestIssues } from "../catalog";
 import { ownership } from "../catalog/ownership";
 import { directoryItems } from "../catalog/roles";
-import { buildRegistry } from "../registry/registry";
+import { buildRegistry, type RegistryEntry } from "../registry/registry";
 import { buildFlows, flowLayout, stageOf, waitsOnKhaneil } from "./flows";
 
 const autoIds = new Set(directoryItems(catalog.agents, "automations").map((a) => a.id));
 const entries = buildRegistry(catalog, {}, null).filter((e) => autoIds.has(e.profile.id));
 const owns = ownership(catalog);
 const flows = buildFlows(entries, catalog.agents, owns);
+// No catalog automation is a draft today (the Task desk was published 2026-12-04), so the draft case
+// uses the Task desk as it was before: paused, with "draft" in its trigger.
+const asDraft = (e: RegistryEntry): RegistryEntry => ({ ...e, status: "paused", profile: { ...e.profile, execution: { ...e.profile.execution, trigger: "Run by hand in n8n (unpublished draft)" } } });
 
 describe("Automations flows", () => {
   it("records only handoffs between real automations", () => {
@@ -45,7 +48,7 @@ describe("Automations flows", () => {
   });
 
   it("puts each automation in one lifecycle stage", () => {
-    const draft = entries.find((e) => e.profile.id === "atlas-task-writer")!;
+    const draft = asDraft(entries.find((e) => e.profile.id === "atlas-task-writer")!);
     expect(stageOf(draft)).toBe("draft");
     for (const e of entries) expect(["draft", "live", "verified"]).toContain(stageOf(e));
   });

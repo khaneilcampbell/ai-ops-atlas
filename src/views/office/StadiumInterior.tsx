@@ -18,7 +18,14 @@ import CityOutside from './CityOutside';
 import {lookHint,useInteriorTrackpad} from './useInteriorTrackpad';
 import FloorLabel from './FloorLabel';
 import {leaveBuilding} from './store';
-import {CONCOURSE_SPACES,STADIUM_INTERIOR as I,STADIUM_STATUS,STADIUM_VIEWS,concourseMid,onRing} from "./stadiumInteriorPlan";
+import {CONCOURSE_SPACES,STADIUM_INTERIOR as I,STADIUM_STATUS,STADIUM_VIEWS,concourseMid,onRing,visitorSeats} from "./stadiumInteriorPlan";
+import {AgentFigure} from './AgentFigure';
+import {agentsInside} from '../map3d/outingPresence';
+import {useRoutines} from '../../routine/useRoutineOps';
+import {cityFigureFor} from '../../registry/cityFigures';
+import {identityFor} from '../../registry/identity';
+import {catalog} from '../../catalog';
+import {AgentAvatar} from '../../components/AgentIdentity';
 import '../../styles/skyline.css';
 import {SURROUND,bowlItems,concourseItems} from './stadiumFitout';
 
@@ -63,6 +70,13 @@ export default function StadiumInterior({light}:{light:LightMode}){
  const bowl=useMemo(()=>view!==0?bowlItems(all):[],[view,all]);
  const pick=useMemo(()=>({keys:[] as string[],over:()=>{},out:()=>{},click:()=>{}}),[]);
  const mid=concourseMid(),title=all?'All · Open cutaway':STADIUM_VIEWS[view];
+ // The agents the city map marks inside the arena now, seated in the lower tier (outingPresence.ts, the map's own read).
+ const routines=useRoutines();
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),20_000);return()=>window.clearInterval(id);},[]);
+ const visitors=useMemo(()=>agentsInside(routines,'arena',now),[routines,now]);
+ const seats=useMemo(()=>visitorSeats(visitors.length),[visitors.length]);
+ const names=visitors.map(id=>identityFor(id,catalog.agents).name.split(' ')[0]);
  return <section className={`skyline-interior ${isNight?'night':'day'}`} aria-label={`${shown()} interior`}>
   <Canvas style={{position:'absolute',inset:0,zIndex:0}} frameloop={visible?"demand":"never"} dpr={[1,power.maxDpr]} shadows="percentage" camera={{position:VIEW_EYES[-1],fov:40}}>
    <FramePacer profile={power} running={!reduced}/>
@@ -77,6 +91,10 @@ export default function StadiumInterior({light}:{light:LightMode}){
    {/* The court's surround, out to the first row of seats. */}
    {view!==0&&<mesh position={[0,.02,0]} receiveShadow><boxGeometry args={[I.seatsInner.rx*2,.04,I.seatsInner.rz*2]}/><meshStandardMaterial color={SURROUND} roughness={.9}/></mesh>}
    <Boxes items={concourse}/><Boxes items={bowl}/>
+   {view!==0&&visitors.map((id,i)=>{const p=seats[i],who=identityFor(id,catalog.agents);return p&&<group key={id} position={[p.x,p.y,p.z]} rotation={[0,p.yaw,0]}>
+    <AgentFigure figure={cityFigureFor(id)} height={1.6} seatY={.42}/>
+    <Html position={[0,1.9,0]} center zIndexRange={[9,0]}><button className="circa-resident-chip" onClick={()=>setPicked(`${who.name} · ${who.role} · At the arena (simulated free time, not work)`)} aria-label={`${who.name}, AI agent, at the arena`}><AgentAvatar identity={who} size={22}/><b>{who.name.split(' ')[0]}</b></button></Html>
+   </group>;})}
    <FloorLabel level={view<0?0:view} width={I.glass.rx*2} depth={I.glass.rz*2} name={all?'Concourse and bowl':title}/>
    {view===0&&CONCOURSE_SPACES.map(s=>{const [x,z]=onRing(mid,s.angle);return <Html key={s.id} position={[x,3.4,z]} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>setPicked(`${s.name} · ${s.what} · ${STADIUM_STATUS}`)}>{s.name}</button></Html>;})}
    {view===1&&[['Show court','One court with its lines and net, empty',[0,2,0]],['Lower tier','Seat rows nearest the court',[0,3.4,I.seatsInner.rz+2]],['Hospitality boxes','Glass-fronted boxes between the lower and upper tiers',[0,8,-(I.seatsOuter.rz-1.5)]],['Roof trusses','Exposed steel trusses under the sloping roof',[I.glass.rx-3,I.glassH,0]]].map(([name,what,p])=><Html key={name as string} position={p as [number,number,number]} center zIndexRange={[8,0]}><button className="skyline-room-label" onClick={()=>setPicked(`${name} · ${what} · ${STADIUM_STATUS}`)}>{name as string}<span>{what as string}</span></button></Html>)}
@@ -85,6 +103,6 @@ export default function StadiumInterior({light}:{light:LightMode}){
   </Canvas>
   <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${shown()} and return to city`}>← Exit building</button><div><small>{shown().toUpperCase()} · SPORTS AND EVENTS VENUE</small><h2>{title}</h2></div></header>
   <nav className="skyline-floor-picker" aria-label={`Choose ${shown()} view`}><strong>Floor navigation</strong>{[-1,1,0].map(n=><button key={n} aria-pressed={view===n} onClick={()=>{setView(n);setPicked(null);}}>{n===-1?'All':STADIUM_VIEWS[n]}</button>)}</nav>
-  <aside className="skyline-interior-note">{picked??(all?`Concourse inside the glass, and the seating bowl round the show court · ${lookHint()}`:view===0?'Gates, stair cores, escalators, food kiosks, the shop, first aid and restrooms · Select a space':'An octagonal bowl round one show court, two tiers with aisles, hospitality boxes and the roof trusses · Select a part')}<span>{`${STADIUM_STATUS} · No tickets, attendance, scores or schedules · Nobody is shown inside · A schematic of the venue, not a seat-by-seat model`}</span></aside>
+  <aside className="skyline-interior-note">{picked??(all?`Concourse inside the glass, and the seating bowl round the show court · ${lookHint()}`:view===0?'Gates, stair cores, escalators, food kiosks, the shop, first aid and restrooms · Select a space':'An octagonal bowl round one show court, two tiers with aisles, hospitality boxes and the roof trusses · Select a part')}<span>{`${STADIUM_STATUS} · No tickets, attendance, scores or schedules · ${names.length?`${names.join(', ')} ${names.length===1?'is':'are'} here on free time, as on the city map (simulated)`:'No agents are here now'} · A schematic of the venue, not a seat-by-seat model`}</span></aside>
  </section>;
 }

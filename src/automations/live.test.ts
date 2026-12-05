@@ -8,6 +8,9 @@ import { hourOfDay, lastError, liveCounts, liveState, sortLive, statusLabel, tod
 const autoIds = new Set(directoryItems(catalog.agents, "automations").map((a) => a.id));
 const entries = buildRegistry(catalog, {}, null).filter((e) => autoIds.has(e.profile.id));
 const byId = (id: string) => entries.find((e) => e.profile.id === id)!;
+// No catalog automation is a draft today (the Task desk was published 2026-12-04), so the draft case
+// uses the Task desk as it was before: paused, with "draft" in its trigger.
+const asDraft = (e: RegistryEntry): RegistryEntry => ({ ...e, status: "paused", profile: { ...e.profile, execution: { ...e.profile.execution, trigger: "Run by hand in n8n (unpublished draft)" } } });
 const rec = (at: string, result: ExecutionRecord["result"], label = "run"): ExecutionRecord => ({ at, result, label, source: "n8n" });
 const withRuns = (e: RegistryEntry, executions: ExecutionRecord[], operational = e.operational): RegistryEntry => ({ ...e, operational, telemetry: { ...e.telemetry, source: "n8n", loaded: true, executions, lastAnyRun: executions[0] ?? null } });
 const NY = "America/New_York";
@@ -35,7 +38,8 @@ describe("Automations live", () => {
   it("gives every automation one state, so the ring adds up", () => {
     const c = liveCounts(entries);
     expect(c.failing + c.draft + c.verified + c.unverified).toBe(entries.length);
-    expect(liveState(byId("atlas-task-writer"))).toBe("draft");
+    expect(liveState(byId("atlas-task-writer"))).not.toBe("draft");
+    expect(liveState(asDraft(byId("atlas-task-writer")))).toBe("draft");
     expect(statusLabel(byId("atlas-merge-pr"))).toBe("Manual");
   });
 

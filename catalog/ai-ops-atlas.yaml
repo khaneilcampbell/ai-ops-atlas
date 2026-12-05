@@ -434,23 +434,27 @@ agents:
         last_review: 2026-10-28
 
   - id: atlas-executive
-    name: Atlas Executive
+    name: Executive Intelligence Director
     purpose: >-
-      Central orchestrator in Atlas Headquarters. Takes a goal Khaneil writes in Mission Control, turns it into a checked plan from a fixed template, assigns each task to a registered agent by capability, health, workload and reliability, dispatches outside work through one n8n workflow, and marks the goal complete only after Atlas itself verifies the result. Bounded: at most 8 tasks, 5 open goals, 10 dispatches a day and a $1 default budget per goal; level 4 actions (publish, spend, send, merge, delete) always wait for Khaneil.
+      Executive Intelligence Director in the Atlas Command Center, reporting to Khaneil. Converts natural language objectives into governed organizational missions and coordinates the existing department agents rather than doing their work itself; it never grants itself permissions. Its single-goal control plane takes a goal Khaneil writes in Mission Control, turns it into a checked plan from a fixed template, assigns each task to a registered agent by capability, health, workload and reliability, dispatches outside work through one n8n workflow, and marks the goal complete only after Atlas itself verifies the result. Bounded: at most 8 tasks, 5 open goals, 10 dispatches a day and a $1 default budget per goal; level 4 actions (publish, spend, send, merge, delete) always wait for Khaneil.
     model: None of its own; research tasks use claude-sonnet-5-5 inside the n8n dispatch workflow
     framework: Atlas server engine (Cloudflare Pages Functions + PostgreSQL) + n8n dispatch
     owned_by: agent-operations-lead            # same owner as Atlas Step Runner, the other goal-to-n8n bridge
     runtime: Atlas web site functions; n8n Cloud for dispatched tasks
     status: paused
-    trigger: 'Goal from Khaneil in Mission Control, once its n8n workflows are published; both are drafts today (Atlas · Executive Dispatch, Atlas · Executive Schedule every 30 minutes)'
+    trigger: 'Goal from Khaneil in Mission Control. Held paused in Atlas by Khaneil (2026-11-29) although Atlas · Executive Dispatch and Atlas · Executive Schedule (every 30 minutes) are published in n8n (checked 2026-12-04)'
     source: server/executive/engine.ts
     links:
-      - label: 'n8n workflow: Atlas · Executive Dispatch (draft, runs dispatched tasks)'
+      - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
         url: https://khancam15.app.n8n.cloud/workflow/uNF4qBQDwVb37ygb
-      - label: 'n8n workflow: Atlas · Executive Schedule (draft, reconciles every 30 minutes)'
+      - label: 'n8n workflow: Atlas · Executive Schedule (published, reconciles every 30 minutes; keeps no run history)'
         url: https://khancam15.app.n8n.cloud/workflow/J1bzNxcwUTPC9yw9
-      - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; live organizational missions; Business Operations step in its draft until Khaneil publishes)'
+      - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published with the Business Operations step; other departments report not run)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
+      - label: 'n8n workflow: Atlas · Director Planner (draft, unpublished; one capped planning call once Khaneil switches it on)'
+        url: https://khancam15.app.n8n.cloud/workflow/aBSaGBj7FOq8oV5T
+      - label: 'n8n workflow: Atlas · Mission Reconciliation (draft, unpublished; re-checks open missions every 15 minutes)'
+        url: https://khancam15.app.n8n.cloud/workflow/KVKqPrbPxAfB0V3u
     last_run: null
     permissions:
       - Create goals, plans and tasks in the Atlas database
@@ -463,8 +467,14 @@ agents:
         event: 'Organizational missions Phase 2: live mission tasks can go to the n8n draft "Atlas | Organizational Mission Orchestrator" (unpublished). No department adapter exists yet, so it reports every task back as not run. Live missions stay off until Khaneil sets ATLAS_MISSIONS_LIVE'
       - at: 2026-11-30
         event: 'Organizational missions: Business Operations goes live first. Leila gets web search, Claire gets draft tools, and the orchestrator (now published in n8n) has a Business Operations step in its draft, one Claude call per task. Live missions stay off until Khaneil sets ATLAS_MISSIONS_LIVE'
+      - at: 2026-12-04
+        event: 'Renamed Executive Intelligence Director (Command Center). Live mission work with no verified department adapter is now marked unavailable before it is sent. Still paused; no model planning step is switched on'
+      - at: 2026-12-04
+        event: 'Two n8n drafts added, both unpublished and never run: Atlas · Director Planner (one capped planning call, off until Khaneil sets ATLAS_DIRECTOR_MODEL_PLANNING) and Atlas · Mission Reconciliation (every 15 minutes, no model call, creates no work)'
+      - at: 2026-12-04
+        event: "Autonomy lowered from level 2 to level 1 at Khaneil's request (Intel review: paused, no telemetry to Atlas, no documented kill switch). The kill switch is now written down. Still paused; the engine's own default is still level 2"
     registry:
-      title: Central AI Orchestrator
+      title: Executive Intelligence Director
       version: 1.0.0
       tier: central
       category: engineering
@@ -511,10 +521,11 @@ agents:
         environment: Atlas web site functions and n8n Cloud
         stages: [Validate goal, Plan from template, Check plan, Create tasks, Assign agents, Authorize, Dispatch, Monitor, Verify, Complete]
       governance:
-        autonomy: 2
-        autonomy_note: Level 2 Safe Execution by default. Budgeted research runs without asking; anything that publishes, spends or changes an outside system waits for Khaneil's approval.
+        autonomy: 1
+        autonomy_note: 'Level 1 by default since 2026-12-04 (lowered from 2 after the Intel review): recorded at read and report only. It is paused; before it is switched on, DEFAULT_AUTONOMY in src/executive/control/types.ts (still 2) must be lowered to match, so budgeted research waits for Khaneil. Not raised again until it reports to Atlas''s run feed and the kill switch is proven.'
         risk: medium
         credential_owner: Khaneil (n8n bridge keys, Anthropic key in n8n)
+        kill_switch: 'Turn on the emergency stop in Mission Control (site /api/ops/control): every dispatch is held. Or unpublish Atlas · Executive Dispatch and Atlas · Executive Schedule in n8n, which stops all outside work at once (docs/executive-agent.md).'
       cost:
         budget: $1 per goal by default (at most $5), 10 dispatches a day, one task per agent at a time.
       docs:
@@ -531,14 +542,14 @@ agents:
     feeds: [atlas-qa]   # verified 2026-11-24: QA checks every change Engineering makes before a pull request exists
     runtime: GitHub Actions (.github/workflows/atlas-engineer.yml), started by n8n for Atlas
     status: paused
-    trigger: 'CI failure on main picked up by Atlas, once switched on; Atlas · Engineering Dispatch is a draft, ATLAS_ENGINEERING_ENABLED is off and migration 0004 is not applied'
+    trigger: 'CI failure on main picked up by Atlas, once switched on; switched off on the site (ATLAS_ENGINEERING_ENABLED is off, migration 0004 is not applied). Its two n8n workflows are published but get no tasks while it is off'
     source: server/engineering/handlers.ts
     observe:
       github_workflow: atlas-engineer.yml
     links:
-      - label: 'n8n workflow: Atlas · Engineering Dispatch (draft, starts the runner)'
+      - label: 'n8n workflow: Atlas · Engineering Dispatch (published, starts the runner; idle while Engineering is off)'
         url: https://khancam15.app.n8n.cloud/workflow/IAtPkKS8fhFFsRWP
-      - label: 'n8n workflow: Atlas · GitHub PR Delivery (draft, opens the pull request after QA)'
+      - label: 'n8n workflow: Atlas · GitHub PR Delivery (published, opens the pull request after QA; idle while Engineering is off)'
         url: https://khancam15.app.n8n.cloud/workflow/1k0B7tA9PACRgOMI
     last_run: null
     permissions:
@@ -551,6 +562,10 @@ agents:
         event: Built (Phase 2). Needs migrations 0002 and 0004, the two n8n drafts published, the runner's repository secret and variables, and ATLAS_ENGINEERING_ENABLED before its first real run
       - at: 2026-12-01
         event: "Owner moved from agent-operations-lead to atlas-release-manager (Agent Organization 2.0, at Khaneil's request): engineering fixes belong to Engineering; the Chief of Staff delegates, not owns"
+      - at: 2026-12-04
+        event: "Autonomy lowered from level 3 to level 2 at Khaneil's request (Intel review: code-editing, no documented kill switch, no track record). The kill switch is now written down. Still paused and switched off; the code's automatic repair setting is unchanged"
+      - at: 2026-12-04
+        event: "Checked in n8n: Engineering Dispatch and GitHub PR Delivery are already published. Kept switched off at Khaneil's choice until automatic repair is set to wait for his approval"
     registry:
       title: Autonomous Software Engineer
       version: 1.0.0
@@ -599,10 +614,11 @@ agents:
         environment: GitHub Actions runner started by n8n
         stages: [Task assigned, Context collected, Policy checked, Workspace prepared, Code modified, Validation, QA review requested, Pull request ready]
       governance:
-        autonomy: 3
-        autonomy_note: Level 3 Conditional Autonomy, policy-bound. Within limits a repair starts on its own; past the daily limit, on a dependency or security change, or when QA can't decide, it waits for Khaneil. Merge and deploy stay with Khaneil.
+        autonomy: 2
+        autonomy_note: 'Level 2 since 2026-12-04 (lowered from 3 after the Intel review): recorded at approval needed for every repair, because it edits code and has no track record yet. It is off; before it is switched on, autoRepair in src/engineering/repos.ts (still true) must be set to false so each repair waits for Khaneil. Not raised again until QA gating and the kill switch are proven on real runs. Merge and deploy stay with Khaneil.'
         risk: medium
         credential_owner: Khaneil (ANTHROPIC_API_KEY and ATLAS_ENGINEERING_CALLBACK_TOKEN repository secrets, GitHub credential in n8n)
+        kill_switch: 'Leave ATLAS_ENGINEERING_ENABLED unset (it is off today) or set it to anything but true on the Atlas site: no new repair is taken in. The Mission Control emergency stop also holds intake. Unpublishing Atlas · Engineering Dispatch in n8n stops the runner from starting.'
       cost:
         budget: $1 of model spend per attempt, $3.50 per repair goal, 3 automatic repairs a day.
       docs:
@@ -621,7 +637,7 @@ agents:
     trigger: 'After each Atlas Engineering change, once the division is switched on; migration 0004 is not applied'
     source: server/engineering/qaRunner.ts
     links:
-      - label: 'n8n workflow: Atlas · Engineering Dispatch (draft, the runs QA checks)'
+      - label: 'n8n workflow: Atlas · Engineering Dispatch (published, the runs QA checks; idle while Engineering is off)'
         url: https://khancam15.app.n8n.cloud/workflow/IAtPkKS8fhFFsRWP
     last_run: null
     permissions:
@@ -1427,6 +1443,10 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Trade Desk became Financial Intelligence Analyst, in the Financial Intelligence team. Its id, desk and building are unchanged"
       - at: 2026-12-01
         event: "New read-only job at Khaneil's request: Investment Profile Study. Status paused to idle; trading stays off"
+      - at: 2026-12-04
+        event: 'Leads the new Financial Intelligence mission department, read-only (Khaneil''s seven departments). Missions can plan unit economics for Marcus; live runs wait for grants and a verified n8n step; trading stays off. Desk and building unchanged'
+      - at: 2026-12-04
+        event: "Autonomy lowered from level 1 to level 0 at Khaneil's request (Intel review: high risk, no telemetry to Atlas, the Robinhood deny rule is the only guardrail). Trading stays denied"
     registry:
       identity:
         display_name: Marcus Reid
@@ -1476,8 +1496,8 @@ agents:
         trigger_type: manual
         environment: Claude Code on Khaneil's Mac
       governance:
-        autonomy: 1
-        autonomy_note: Acts only on Khaneil's instruction in a session Khaneil runs; Robinhood trade approvals should be on for the Agentic account.
+        autonomy: 0
+        autonomy_note: 'Level 0 since 2026-12-04 (lowered from 1 after the Intel review): observe only. Trading stays denied, and the Robinhood deny rule is its only guardrail, so no change until it reports to Atlas''s run feed. Robinhood trade approvals should be on for the Agentic account.'
         risk: high
         credential_owner: Khaneil (Robinhood sign-in in Claude on the Mac)
         kill_switch: 'Keep the Robinhood order tools in the deny list in ~/.claude/settings.json on the Mac (they are denied today); turning Robinhood trade approvals on makes every order wait for Khaneil in the Robinhood app.'
@@ -1772,6 +1792,85 @@ agents:
         technical: docs/benjaire-finance.md#trading-desk
         runbook: docs/runbooks/ai-ops-atlas.md#trading-desk
         last_review: 2026-11-24
+  - id: tech-accessories-price-watch
+    name: Tech Accessories Price Watch
+    purpose: >-
+      n8n workflow, no AI. Every Monday at 8am New York it reads the public product lists of tech accessory
+      brands (Satechi, ESR, Native Union, Twelve South, Mous, Spigen, Burga), sorts their accessories into
+      categories and writes a brief of price ranges and week-on-week price changes, with an Excel workbook,
+      to the Output Library. When prices move it files one low-priority task through the Task desk. Facts only,
+      for Khaneil's plan to sell tech accessories; it never buys, sells or contacts anyone.
+    framework: n8n
+    owned_by: market-research            # Nadia Ferreira's own workflow, at Khaneil's request 2026-12-04
+    model: None (plain code, no AI step)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Mondays 8am New York (n8n draft, not published yet)
+    last_run: 2026-12-04T10:45:12Z
+    history:
+      - at: 2026-12-04
+        event: "At Khaneil's request the plain price file became a formatted Excel workbook with five tabs: Summary, Median by brand, Changes, All products and Brands. Hand run 1613 read all 7 brands (1,202 accessories) and saved the brief and workbook to the Output Library"
+      - at: 2026-12-04
+        event: "Built at Khaneil's request as Nadia's first workflow. Hand run 1608 read 8 of 14 brands; six have no public product list and Ugreen's store lists placeholder prices, so 7 brands are kept. The brief and price spreadsheet were saved to the Output Library"
+    links:
+      - label: n8n workflow (Nadia · Tech accessories price watch)
+        url: https://khancam15.app.n8n.cloud/workflow/cXim3QOlgozbm4VW
+    permissions:
+      - Reads public store product lists (/products.json) with a plain GET; no logins, no keys
+      - 'Atlas Output Library: saves the brief and price workbook through the existing "Atlas reports" credential'
+      - 'Atlas Task desk: files at most one low-priority task a week through the Task desk sub-workflow'
+    registry:
+      title: "Market & Growth · Tech Accessories Price Watch"
+      tier: specialized
+      category: business
+      subcategory: Market research
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow cXim3QOlgozbm4VW; reading, sorting and comparing prices is plain code with no model calls. Hand run 1608 on 2026-12-04 saved both files to the Output Library
+      mission:
+        problem: Khaneil plans to sell tech accessories and needs to know what comparable brands charge and when they change prices.
+        outcomes:
+          - A weekly brief of price ranges by accessory category
+          - Week-on-week price changes and new products, with links to each product
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Read each brand's public product list, Sort accessories into categories, Work out price ranges and sales, Compare with last week, Save the brief and workbook, File a task when prices move]
+        tools: [Output Library]
+        inputs: [Public product lists of 7 tech accessory brands]
+        outputs: [Tech accessories price watch brief, Tech accessories prices workbook (Excel), A low-priority Atlas task when prices move]
+        dependencies:
+          - n8n Cloud, with the Atlas reports credential
+          - atlas-task-writer
+        limitations:
+          - Only brands whose stores publish a public product list; Anker, Nomad, dbrand, Rhinoshield, PopSockets and Peak Design don't
+          - Lowest variant price in each store's own currency; no shipping or tax
+          - Categories come from product names and tags, so a few products can land in the wrong one
+          - Changes start from the second Monday run; hand runs never move the comparison snapshot
+      goals:
+        objective: Show Khaneil what tech accessories cost and how prices move, every week, at no running cost.
+        review_frequency: Monthly
+        kpis:
+          - name: Brands read
+            kind: reliability
+            target: All 7 brands read each week
+            basis: The Stores section of each brief
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Facts only. No AI, no purchases, no messages to anyone; it files at most one low-priority task a week.
+        approval: Built as a draft; Khaneil publishes it in n8n
+        data_sensitivity: public
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      cost:
+        budget: No model calls
+      docs:
+        runbook: docs/runbooks/ai-ops-atlas.md#tech-accessories-price-watch
+        last_review: 2026-12-04
   - id: atlas-release-manager
     name: Atlas Release Manager
     purpose: >-

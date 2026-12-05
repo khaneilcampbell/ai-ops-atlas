@@ -50,9 +50,12 @@ export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
     "deliverables",
     "estimatedCostUsd",
     "risk",
+    "classification",
   ]);
   for (const k of Object.keys(raw))
     if (!allowed.has(k)) problems.push(`Unknown plan field "${k}".`);
+  if (raw.classification !== undefined && raw.classification !== "business" && raw.classification !== "personal")
+    problems.push("Classification must be business or personal.");
   if (raw.schema !== "atlas-mission-plan/1")
     problems.push("Unknown plan schema.");
   if (

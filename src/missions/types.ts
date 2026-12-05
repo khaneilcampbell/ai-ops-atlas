@@ -95,6 +95,9 @@ export const DEPARTMENT_IDS = [
   "ai_engineering",
   "product_growth",
   "security_infrastructure",
+  // Khaneil's seven departments (2026-12-04): need migration 0006 on the database.
+  "personal_career",
+  "financial_intelligence",
 ] as const;
 export type DepartmentId = (typeof DEPARTMENT_IDS)[number];
 
@@ -168,9 +171,14 @@ export interface MissionTaskPlan {
   maxCostUsd: number;
 }
 
+/** Personal objectives are kept away from business agents' context, and the reverse. */
+export type MissionClassification = "business" | "personal";
+
 export interface MissionPlan {
   schema: "atlas-mission-plan/1";
   template: string | null;
+  /** Absent on plans made before 2026-12-04, which were all business. */
+  classification?: MissionClassification;
   /** Yusuf's one-paragraph summary of the plan. */
   summary: string;
   departments: DepartmentId[];
@@ -200,6 +208,12 @@ export interface MissionRequest {
   /** Reusable template id (ATLAS-001). Without one Yusuf composes the plan from department contracts. */
   template?: string;
   mode?: MissionMode;
+  /**
+   * Work kinds a planning model suggested (modelPlan.ts). Only known department work is kept, and the
+   * deterministic planner still decides order, gates, agents and costs.
+   */
+  suggestedWork?: string[];
+  classification?: MissionClassification;
 }
 
 // ---- Limits ------------------------------------------------------------------------------------
@@ -227,7 +241,28 @@ export const MISSION_LIMITS = {
   /** Output tokens one task's model calls may use (Phase 2 adapters enforce it per call). */
   maxTaskOutputTokens: 8000,
   approvalTtlHours: 72,
+  /** Model calls one live mission may make, counted per dispatched attempt (adapters.ts). */
+  maxModelCallsPerMission: 12,
+  /** Hours from creation after which a live mission sends nothing new. */
+  maxMissionHours: 72,
 } as const;
+
+/** Khaneil's lifecycle names (spec 1B), read from the state machines in lifecycle.ts. */
+export const LIFECYCLE = [
+  "Draft",
+  "Planned",
+  "Assigned",
+  "Running",
+  "Awaiting Approval",
+  "Validating",
+  "Completed",
+  "Failed",
+  "Blocked",
+  "Cancelled",
+  "Retrying",
+  "Needs Review",
+] as const;
+export type Lifecycle = (typeof LIFECYCLE)[number];
 
 // ---- Views (what the API returns) --------------------------------------------------------------
 
@@ -257,6 +292,8 @@ export interface MissionTaskView {
   deliverables: string[];
   startedAt: string | null;
   finishedAt: string | null;
+  /** Khaneil's lifecycle name for the task (lifecycle.ts taskLifecycle). */
+  lifecycle?: Lifecycle;
 }
 
 export interface MissionView {
@@ -268,6 +305,8 @@ export interface MissionView {
   sponsor: string;
   coordinator: string;
   state: MissionState;
+  /** Khaneil's lifecycle name for the mission (lifecycle.ts missionLifecycle). */
+  lifecycle?: Lifecycle;
   stateReason: string | null;
   priority: Priority;
   autonomy: MissionAutonomy;
