@@ -1,1 +1,1 @@
-- 2026-12-05 · Behind the scenes: a slow check on agents riding the train now runs about three times faster, so app updates stop getting held up by it (#PR)
+- 2026-12-05 · Behind the scenes: a slow check on agents riding the train now runs about three times faster, so app updates stop getting held up by it (#645)
