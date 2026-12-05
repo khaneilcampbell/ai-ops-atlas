@@ -397,3 +397,31 @@
 .lib-json-diff { list-style: none; margin: 0; padding: 0; font-size: var(--text-sm); display: flex; flex-direction: column; gap: var(--space-2); }
 .lib-json-diff del { margin-left: var(--space-3); color: var(--bad); }
 .lib-json-diff ins { margin-left: var(--space-3); color: var(--good); text-decoration: none; }
+
+/* Accent colors (option B, Dec 5): one per category and smart collection, names in src/library/palette.ts.
+   Each class only sets --acc; parts that use it (dots, top stripes, category chips) read var(--acc). */
+.acc-blue { --acc: #3f6f8f; } /* design-ok: library accent */
+.acc-plum { --acc: #6b5b8c; } /* design-ok: library accent */
+.acc-green { --acc: var(--good); }
+.acc-teal { --acc: #2f7d7a; } /* design-ok: library accent */
+.acc-ochre { --acc: #a06a2c; } /* design-ok: library accent */
+.acc-rust { --acc: #b0532f; } /* design-ok: library accent */
+.acc-slate { --acc: #5f6b78; } /* design-ok: library accent */
+.acc-rose { --acc: #a24d6e; } /* design-ok: library accent */
+.acc-indigo { --acc: #4a5fa8; } /* design-ok: library accent */
+.acc-red { --acc: var(--bad); }
+.acc-gold { --acc: var(--gold-deep); }
+.ilib-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 1px rgba(233, 236, 223, 0.18); } /* design-ok: dot ring on dark */
+.ilib-tile.accented, .ilib-card.accented { border-top: 3px solid var(--acc); }
+.ilib-tile.accented:hover { border-color: var(--gold); border-top-color: var(--acc); }
+.lib-cat.tinted { background: color-mix(in srgb, var(--acc) 13%, transparent); color: color-mix(in srgb, var(--acc) 82%, var(--ink)); }
+
+/* Dark forest sidebar, like the rest of Atlas's panels; the active item is marked in gold. */
+.ilib-nav { background: var(--forest-900); border-right-color: transparent; color: var(--on-dark-2); }
+.ilib-nav h3 { color: var(--gold); }
+.ilib-nav li button { color: var(--on-dark-2); }
+.ilib-nav li button:hover { background: var(--forest-700); color: var(--on-dark); }
+.ilib-nav li button.on { background: var(--gold-soft); color: var(--on-dark); box-shadow: inset 3px 0 0 var(--gold); }
+.ilib-nav .lib-chip-n { color: var(--on-dark-2); }
+.ilib-nav .lib-link { color: var(--on-dark-2); }
+.ilib.phone .ilib-nav { border-bottom-color: var(--forest-line); }

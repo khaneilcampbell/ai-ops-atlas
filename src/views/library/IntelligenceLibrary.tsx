@@ -8,6 +8,7 @@ import { dayKey, formatDateTime, formatDay } from "../../lib/timezone";
 import { relative } from "../../lib/time";
 import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library/taxonomy";
 import { SMART_COLLECTIONS } from "../../library/collections";
+import { categoryAccent, collectionAccent } from "../../library/palette";
 import { groupBundles } from "../../library/bundles";
 import { removeCollection, saveCollection, updatePrefs, VIEW_MODES, type ViewMode } from "../../library/prefs";
 import { FORMAT_LABEL, FORMATS, sizeLabel, STORAGE_LABEL, type OutputFormat, type OutputSummary } from "../../library/model";
@@ -134,13 +135,13 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
             <h3>Categories</h3>
             <ul>
               {CATEGORIES.filter((c) => c !== "archived" && (counts?.[c] ?? 0) > 0).map((c) => (
-                <li key={c}><button type="button" className={navOn(category === c)} onClick={() => go(() => setCategory(c))}>{CATEGORY_LABEL[c]} <span className="lib-chip-n">{counts?.[c]}</span></button></li>
+                <li key={c}><button type="button" className={navOn(category === c)} onClick={() => go(() => setCategory(c))}><span className={`ilib-dot ${categoryAccent(c)}`} aria-hidden />{CATEGORY_LABEL[c]} <span className="lib-chip-n">{counts?.[c]}</span></button></li>
               ))}
             </ul>
             <h3>Smart collections</h3>
             <ul>
               {SMART_COLLECTIONS.map((c) => (
-                <li key={c.id}><button type="button" className={navOn(collection === c.id)} title={c.description} onClick={() => go(() => setCollection(c.id))}>{c.name}</button></li>
+                <li key={c.id}><button type="button" className={navOn(collection === c.id)} title={c.description} onClick={() => go(() => setCollection(c.id))}><span className={`ilib-dot ${collectionAccent(c.id)}`} aria-hidden />{c.name}</button></li>
               ))}
               {custom.map((c) => (
                 <li key={c.id} className="ilib-custom">
@@ -273,7 +274,7 @@ function HomeView({ counts, total, onCategory, onCollection, recent, favorites, 
       <h3>Categories</h3>
       <div className="ilib-tiles">
         {cats.map((c) => (
-          <button key={c} type="button" className="ilib-tile" onClick={() => onCategory(c)}>
+          <button key={c} type="button" className={`ilib-tile accented ${categoryAccent(c)}`} onClick={() => onCategory(c)}>
             <b>{CATEGORY_LABEL[c]}</b>
             <span>{counts?.[c]} output{counts?.[c] === 1 ? "" : "s"}</span>
           </button>
@@ -282,7 +283,7 @@ function HomeView({ counts, total, onCategory, onCollection, recent, favorites, 
       <h3>Smart collections</h3>
       <div className="ilib-tiles">
         {SMART_COLLECTIONS.map((c) => (
-          <button key={c.id} type="button" className="ilib-tile" onClick={() => onCollection(c.id)}>
+          <button key={c.id} type="button" className={`ilib-tile accented ${collectionAccent(c.id)}`} onClick={() => onCollection(c.id)}>
             <b>{c.name}</b>
             <span>{c.description}</span>
           </button>
@@ -314,10 +315,10 @@ function GridView({ items, selected, onSelect, favorites }: ViewProps) {
     <ul className="ilib-grid" aria-label="Outputs">
       {items.map((o) => (
         <li key={o.id}>
-          <button type="button" className={`ilib-card${o.id === selected ? " on" : ""}`} aria-current={o.id === selected || undefined} onClick={() => onSelect(o.id)}>
+          <button type="button" className={`ilib-card accented ${categoryAccent(o.latest.category)}${o.id === selected ? " on" : ""}`} aria-current={o.id === selected || undefined} onClick={() => onSelect(o.id)}>
             <FormatIcon format={o.latest.format} ext={o.latest.extension} />
             <span className="ilib-card-title">{favorites.includes(o.id) && <span className="lib-fav-mark" aria-label="Favorite">★ </span>}{o.latest.title}</span>
-            {o.latest.category && <span className="lib-cat">{CATEGORY_LABEL[o.latest.category]}</span>}
+            {o.latest.category && <span className={`lib-cat tinted ${categoryAccent(o.latest.category)}`}>{CATEGORY_LABEL[o.latest.category]}</span>}
             <Who agent={o.latest.agent} />
             <span className="lib-sub"><time dateTime={o.latest.producedAt} title={formatDateTime(o.latest.producedAt)}>{relative(o.latest.producedAt)}</time>{o.versions > 1 ? ` · v${o.latest.version}` : ""}</span>
             {o.latest.approval !== "not_required" && <ApprovalPill approval={o.latest.approval} />}

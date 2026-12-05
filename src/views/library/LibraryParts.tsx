@@ -8,6 +8,7 @@ import { formatDateTime } from "../../lib/timezone";
 import { relative } from "../../lib/time";
 import { archiveOutput, canChangeLibrary, canOpenOnMac, correctCategory, fetchOutput, fetchOutputs, fileUrl, libraryAvailability, openOnMac, reconcileReportsOnce, restoreOutputVersion, retryOutput, saveOnMac } from "../../library/client";
 import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library/taxonomy";
+import { categoryAccent } from "../../library/palette";
 import { duplicateOf, groupBundles, renditionsOf, type Bundle } from "../../library/bundles";
 import { markViewed, toggleFavorite, useLibraryPrefs } from "../../library/prefs";
 import { viewerFor } from "../../library/viewers";
@@ -366,7 +367,7 @@ export function OutputDetailPane({
           <h3 id="lib-detail-title" ref={heading} tabIndex={-1}>{v.title}</h3>
           {v.archivedAt && <span className="lib-cat archived">Archived</span>}
           <p className="lib-sub">
-            {v.category && <span className="lib-cat" title={v.categoryReason ? `Classified from: ${v.categoryReason}` : undefined}>{CATEGORY_LABEL[v.category]}</span>}
+            {v.category && <span className={`lib-cat tinted ${categoryAccent(v.category)}`} title={v.categoryReason ? `Classified from: ${v.categoryReason}` : undefined}>{CATEGORY_LABEL[v.category]}</span>}
             {FORMAT_LABEL[v.format]} · {sizeLabel(v.size)} · version {v.version} of {detail.versions}{v.version === detail.latest.version ? " (latest)" : ""}
             {dupOf != null && <span className="lib-dup" title="Same SHA-256 checksum: the producer sent identical bytes again"> · same file as v{dupOf}</span>}
           </p>
