@@ -641,13 +641,18 @@ agents:
     model: None of its own; each automation it owns keeps its own model and cap
     runtime: Through its automations
     status: active
-    trigger: A pull request or push, or a manual render
-    last_run: null
+    trigger: A pull request or push, or a manual render. Its weekly docs drift check in n8n runs by hand for now; Mondays 8:30am after Khaneil publishes it
+    last_run: 2026-12-05T18:26:00Z
+    links:
+      - label: 'n8n workflow: Atlas · Docs drift check (draft, read-only, no model)'
+        url: https://khancam15.app.n8n.cloud/workflow/kuVxMiuuUUZ5j5JG
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Technical Documentation Specialist, Documentation Quality Engineer, at Khaneil's request
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Documentation Lead became Knowledge Engineer, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-05
+        event: "Khaneil picked a docs drift check as its job. n8n draft Atlas · Docs drift check (kuVxMiuuUUZ5j5JG, from ops/docs-drift) read 76 docs on main by hand (run 1950): 617 paths checked, 8 no longer exist; report saved to the Output Library. Draft until Khaneil publishes it"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
