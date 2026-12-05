@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Meetup, SocialGraph } from "../../lifestyle/social";
+import type { CityEvent } from "../../lifestyle/events";
 
 /**
  * The team's friendships and today's meetups as the map worked them out (NamedAgents.tsx), for the panels:
@@ -9,10 +10,12 @@ import type { Meetup, SocialGraph } from "../../lifestyle/social";
 export interface CitySocial {
   graph: SocialGraph;
   meetups: readonly Meetup[];
+  /** Today's City Events Manager timetable and who is going. */
+  events: readonly CityEvent[];
   names: ReadonlyMap<string, string>;
 }
 
-const EMPTY: CitySocial = { graph: new Map(), meetups: [], names: new Map() };
+const EMPTY: CitySocial = { graph: new Map(), meetups: [], events: [], names: new Map() };
 let now: CitySocial = EMPTY;
 const watchers = new Set<() => void>();
 

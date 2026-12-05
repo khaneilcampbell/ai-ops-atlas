@@ -18,6 +18,7 @@ import { TaskForm } from "../tasks/TaskForm";
 import { agentPositions, setFollowedAgent, useFollowedAgent, viewOffice } from "./agentFollow";
 import { selectCityAgent, useCityAgents } from "./cityAgentsStore";
 import { CitySpots } from "./CitySpots";
+import { CityFeed } from "./CityFeed";
 import { FILTER_LABEL, filterCounts, locateTarget, matchRow, rosterAgents, rosterRow, scheduleText, whenText, zoneAbbr, zoneName, type DeskInfo, type RosterFilter, type RosterRow } from "./cityRoster";
 import "../../styles/tasks.css";
 
@@ -105,6 +106,7 @@ export function CityAgentsPanel(p: CityAgentsPanelProps) {
   const [assigning, setAssigning] = useState(false);
   const [freeOpen, setFreeOpen] = useState(false);
   const [spotsOpen, setSpotsOpen] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(false);
   const [freeNote, setFreeNote] = useState<{ id: string; text: string } | null>(null);
   const actions = useActions();
   useEffect(() => {
@@ -266,6 +268,10 @@ export function CityAgentsPanel(p: CityAgentsPanelProps) {
           <button type="button" onClick={() => setSpotsOpen((o) => !o)} aria-expanded={spotsOpen} disabled={!p.mapOn} title={p.mapOn ? "Pick a bench, seat or display, pick an agent, choose what it does there. Map picture only." : "Switch on the 3D map to use city spots"}>
             <Icon name="locate" size={14} /> City spots
           </button>
+          <button type="button" onClick={() => setFeedOpen((o) => !o)} aria-expanded={feedOpen} disabled={!p.mapOn} title={p.mapOn ? "Today's city events and friends' meetups. A quiet list: nothing pops up." : "Switch on the 3D map to see today in the city"}>
+            <Icon name="clock" size={14} /> Today in the city
+          </button>
+          {feedOpen && p.mapOn && <CityFeed now={now} />}
           {spotsOpen && p.mapOn && <CitySpots idle={idle} rows={rows} routines={routines} now={now} onSent={(text) => setFreeNote({ id: "*", text })} />}
           {freeNote?.id === "*" && (
             <p className="ca-note" role="status">

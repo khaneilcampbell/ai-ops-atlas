@@ -153,3 +153,12 @@
 .ca-invite legend { padding: 0 var(--space-1); }
 .ca-invite label { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; }
 .ca-invite label .hint { color: var(--ink-2); }
+.ca-feed { display: grid; gap: var(--space-2); margin-top: var(--space-3); font-size: var(--text-sm); }
+.ca-feed ol { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ca-feed li { display: grid; grid-template-columns: 64px 1fr; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--sage-300); border-radius: var(--radius-sm); background: var(--sage-50); }
+.ca-feed li.done { opacity: 0.6; }
+.ca-feed li.now { border-color: var(--gold); }
+.ca-feed .t { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ca-feed .tag { font-size: var(--text-xs); color: var(--ink-2); }
+.ca-feed .sub { display: block; margin: 0; color: var(--ink-2); }
+.ca-feed .hint { font-size: var(--text-xs); }
