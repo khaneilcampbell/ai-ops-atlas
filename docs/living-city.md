@@ -37,8 +37,9 @@ passes `weigh: lifestyleWeigher(id)` to `planRoutine`, which re-weighs each ordi
 - the walk there (weight halves at 8 minutes, never zero),
 - cooldowns (the same place within 90 minutes, the same kind within 45).
 
-Manual Free time requests are unchanged. Occupancy, friends present and city events join the score in
-later phases.
+Manual Free time requests are unchanged. Friends and city events come in as planned gatherings (steps 5 and 7)
+rather than as weights. Crowding is limited by each spot's capacity: meetups are planned around events and each
+other, and an agent's own outing skips a spot that a meetup or event fills while it would be there (`spotFull`).
 
 ## Phase 3: Product Marketplace and waterfront (`src/views/map3d/routinePlaces.ts`)
 
@@ -117,3 +118,40 @@ The four Atlas cars are glass-cabin pods: corner pillars, a glass roof and glass
 see-through in `living.tsx`), with one bench at the back. The agent riding sits on that bench, scaled to fit under the
 roof (`ATLAS_POD.figure`), facing the way the car goes (`agentRides.ts` `carSeatAt`, `routinePose.ts`). One shape for
 both: `atlasPod.test.ts` fails if the rider would stop fitting or anything opaque would block the windows.
+
+## Step 5: friendships, meetups and invitations (`src/lifestyle/social.ts`)
+
+- `socialGraph`: each pair's friendship from the same building (+0.4), shared favourite outings (+0.15 each, up to two),
+  a shared trait (+0.1) and a seeded spark (up to +0.25). Friends are pairs at 0.45 or more, five at most each.
+- `dailyMeetups`: for the whole team at once, each day. Outgoing agents usually host, independent ones rarely. The host
+  picks a time between noon and 7 PM and a spot of a kind it likes (café, Commons bench, waterfront, marketplace,
+  arena), and invites free friends up to the spot's capacity from the city object registry. Nobody is in two
+  gatherings within 30 minutes of each other, and meetups are planned around city events.
+- Each agent's planner takes its meetups as `gatherings` (`routine.ts`): at the time it goes if it is free, stays until
+  the meetup ends so the group leaves together, and work cuts it short like any outing.
+- City spots: after picking an agent, "Invite friends" lists its friends in their free time while the spot has room.
+  Each one gets a request for the same spot, and each note names the others.
+
+## Step 6: Lifestyle in the Workday tab (`src/views/agents/LifestyleSection.tsx`)
+
+Khaneil chose the Workday tab over a new tab. The section shows now (with who it is with), work availability,
+simulated energy, recreation and social, quick outings (Explore, Café, Waterfront, Arena), and folded under "Today,
+likes and friends": today's outings, meetups and events, its likes and traits, and its friends with why. Hovering an
+agent on the map adds its lifestyle line ("Socializing with Eleanor", "At the Friday social"), from `lifestyleContext`.
+
+## Step 7: City Events Manager (`src/lifestyle/events.ts`)
+
+A weekly timetable in New York time: Café morning (weekdays 10:30 AM), Marketplace exhibition (Tue and Thu 1 PM),
+Arena tournament (Wed and Sat 4 PM), Friday social (Fri 5:30 PM, café) and Marina sunset (Fri to Sun 6:15 PM,
+waterfront). Who goes comes from each agent's liking for the place and how social it is, plus a seeded mood for the
+day, never more than the event or the spot holds. "Today in the city" in the City agents panel lists events and
+meetups quietly: nothing pops up, and nothing is booked, sold or announced.
+
+## Step 8: work comes first, pace and calm map (`src/lifestyle/citySettings.ts`)
+
+- Readiness (`missions/agentReadiness.ts`, as on the Agents tab) feeds the Lifestyle section: Paused or Unconfigured
+  agents show "Not taking work"; Failed or Degraded ones are still called for work, with a note.
+- Work releases places: an unexpected run cuts a meetup or event short and the agent heads to its desk (tested).
+- City life (City agents panel): Pace scales how long agents stay at each outing (Relaxed 1.6x, Busy 0.6x); it never
+  moves real work. Calm map stops the 3D animation like the system's Reduce motion, which turns it on by itself.
+  Saved on this device only (`atlas:city-life`).
