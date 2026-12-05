@@ -79,3 +79,23 @@
 }
 .biz-stripe-plan .task-actions { margin-top: var(--space-5); }
 .biz-stripe .table { margin-top: var(--space-3); }
+
+/* Strategic objectives (BJR-001..008) */
+.biz-obj-note { margin-bottom: var(--space-6); }
+.biz-obj { display: flex; flex-direction: column; gap: var(--space-3); }
+.biz-obj h3 { margin: 0; }
+.biz-obj p { margin: 0; }
+.biz-obj-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.biz-obj-status.proposed { border-style: dashed; }
+.biz-obj-status.active { border-color: var(--good); color: var(--good); }
+.biz-obj-pri.critical { border-color: var(--gold); color: var(--gold-deep); background: var(--gold-soft); }
+.biz-obj-measure { display: flex; flex-wrap: wrap; gap: var(--space-5); align-items: flex-end; padding: var(--space-3) 0; border-top: 1px solid var(--sage-200); border-bottom: 1px solid var(--sage-200); }
+.biz-obj-measure > div { display: flex; flex-direction: column; min-width: 0; }
+.biz-obj-measure small { font-size: var(--text-xs, 11px); color: var(--ink-2); }
+.biz-obj-measure .grow { flex: 1 1 120px; }
+.biz-obj-dl { grid-template-columns: 110px 1fr; font-size: var(--text-sm); }
+.biz-obj-risk { color: var(--ink-2); display: flex; gap: var(--space-2); align-items: flex-start; }
+.biz-obj-next { margin-top: auto; }
+.biz-obj-accept { list-style: none; padding-left: 0; }
+.biz-obj-unknown { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.biz-obj-unknown small { font-family: var(--sans); font-size: var(--text-xs, 11px); font-weight: 400; letter-spacing: normal; text-transform: none; line-height: 1.35; color: var(--ink-2); white-space: normal; }
