@@ -166,7 +166,7 @@ export function parseDecision(body: unknown, today: string): Checked<DecisionInp
   const extra = Object.keys(body).find((k) => !["goalCode", "decision", "rationale", "options", "chosenOption", "recommendation", "expectedOutcome", "reviewOn"].includes(k));
   if (extra) return { ok: false, error: `Unknown property "${extra.slice(0, 60)}".` };
   const goalCode = body.goalCode ?? null;
-  if (goalCode !== null && (typeof goalCode !== "string" || !/^LS[VD]?-\d{3}$/.test(goalCode))) return { ok: false, error: "goalCode must be a Life Strategy code like LS-004." };
+  if (goalCode !== null && (typeof goalCode !== "string" || !/^LS[VD]?-\d{3}$/.test(goalCode))) return { ok: false, error: "goalCode must be an Atlas Compass code like LS-004." };
   const decision = text("The decision", body.decision, 500, true);
   if (!decision.ok) return decision;
   const rationale = text("The rationale", body.rationale, 4000);

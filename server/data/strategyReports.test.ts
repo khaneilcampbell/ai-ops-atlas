@@ -57,7 +57,7 @@ describe("Life Strategy report hook", () => {
   });
 
   it("keeps one private life document per report and period, and a repeat updates it", async () => {
-    expect((await call(BODY)).json).toMatchObject({ result: "created", title: "Life Strategy weekly review · 2026-12-07" });
+    expect((await call(BODY)).json).toMatchObject({ result: "created", title: "Atlas Compass weekly review · 2026-12-07" });
     expect((await call(BODY)).json).toMatchObject({ result: "updated" });
     const docs = await db.query<{ area: string; access_category: string; summary: string }>("SELECT area, access_category, summary FROM atlas.documents");
     expect(docs).toHaveLength(1);

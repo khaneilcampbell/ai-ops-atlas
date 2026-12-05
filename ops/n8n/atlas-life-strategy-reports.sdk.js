@@ -33,7 +33,7 @@ const daily = trigger({ type: "n8n-nodes-base.scheduleTrigger", version: 1.2, co
 const weekly = trigger({ type: "n8n-nodes-base.scheduleTrigger", version: 1.2, config: { name: "Mondays 7am", parameters: { rule: { interval: [{ field: "cronExpression", expression: "0 7 * * 1" }] } } } });
 const monthly = trigger({ type: "n8n-nodes-base.scheduleTrigger", version: 1.2, config: { name: "1st of the month 7:30am", parameters: { rule: { interval: [{ field: "cronExpression", expression: "30 7 1 * *" }] } } } });
 
-export default workflow("atlas-life-strategy-reports", "Atlas · Life Strategy reports", { settings: { timezone: "America/New_York" } })
+export default workflow("atlas-life-strategy-reports", "Atlas · Compass reports", { settings: { timezone: "America/New_York" } })
   .add(daily)
   .to(report("Daily brief (milestones and risks)", "daily"))
   .add(weekly)

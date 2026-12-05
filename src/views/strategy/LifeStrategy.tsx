@@ -265,13 +265,13 @@ export function LifeStrategyView() {
     <div className="page ls">
       <div className="page-head">
         <div className="grow">
-          <div className="eyebrow">Life Strategy Center · {formatDay(input.now, { weekday: "long", month: "long", day: "numeric" })}</div>
-          <h1>{greeting(input.now)}, Khaneil.</h1>
-          <p className="lede">Your life objectives, the decisions waiting for you and the work moving them forward. Every figure comes from records; anything not recorded yet says so.</p>
+          <div className="eyebrow">{greeting(input.now)}, Khaneil · {formatDay(input.now, { weekday: "long", month: "long", day: "numeric" })}</div>
+          <h1>Atlas Compass</h1>
+          <p className="lede">Intelligent direction. Deliberate action. Meaningful progress.</p>
         </div>
         {drafts ? <span className="status attention">{drafts} draft{drafts === 1 ? "" : "s"} to confirm</span> : <span className="status active">All objectives confirmed</span>}
       </div>
-      <div className="seg ls-tabs" role="tablist" aria-label="Life Strategy pages">
+      <div className="seg ls-tabs" role="tablist" aria-label="Atlas Compass pages">
         {STRATEGY_TABS.map((t) => (
           <button key={t} type="button" role="tab" aria-selected={t === tab} className={t === tab ? "on" : undefined} onClick={() => setTab(t)}>
             {t}

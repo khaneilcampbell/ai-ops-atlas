@@ -34,9 +34,9 @@ export function LifeStrategyConsole() {
   };
 
   return (
-    <section className="icore-card wide ls-console" aria-label="Life Strategy">
+    <section className="icore-card wide ls-console" aria-label="Atlas Compass">
       <header>
-        <h3>Life Strategy</h3>
+        <h3>Atlas Compass</h3>
         <span className={`icore-fresh f-${stored.state === "ready" ? "live" : "cached"}`}>{stored.state === "ready" ? "From your database" : "Drafts only"}</span>
       </header>
       <div className="ls-console-stats">
@@ -45,7 +45,7 @@ export function LifeStrategyConsole() {
         <button type="button" className="ls-console-stat" onClick={() => open("Reports")}><b>{input.measurements.length}</b><span>verified numbers</span></button>
       </div>
       <form className="ls-console-ask" onSubmit={(e) => (e.preventDefault(), ask(text))}>
-        <label className="sr-only" htmlFor="ls-console-q">Ask about your Life Strategy</label>
+        <label className="sr-only" htmlFor="ls-console-q">Ask Atlas Compass</label>
         <input id="ls-console-q" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} placeholder="Ask: brief me, what needs my decision, weekly review…" />
         <button type="submit" className="ls-btn">Ask</button>
       </form>

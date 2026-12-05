@@ -57,8 +57,8 @@ export function runCommand(text: string, input: DashboardInput, weights: DomainW
       kind: "answer",
       title: "Objectives",
       lines: [
-        { text: `${confirmed.length} of ${annual.length} objectives confirmed, ${confirmed.filter((s) => s.status === "achieved").length} achieved.`, source: "Life Strategy goals" },
-        ...annual.slice(0, 11).map((s) => ({ text: `${s.code} ${s.title}: ${s.status === "proposed" ? "draft" : s.status}${s.targetDate ? `, by ${s.targetDate}` : ""}`, source: "Life Strategy goals" })),
+        { text: `${confirmed.length} of ${annual.length} objectives confirmed, ${confirmed.filter((s) => s.status === "achieved").length} achieved.`, source: "Atlas Compass goals" },
+        ...annual.slice(0, 11).map((s) => ({ text: `${s.code} ${s.title}: ${s.status === "proposed" ? "draft" : s.status}${s.targetDate ? `, by ${s.targetDate}` : ""}`, source: "Atlas Compass goals" })),
       ],
       open: "Objectives",
     };

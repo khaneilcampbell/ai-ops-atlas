@@ -61,6 +61,21 @@ const PATHS: Record<string, string> = {
   heart: "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z",
   expand: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
   collapse: "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
+  // Atlas Compass (Khaneil chose option C, 2026-12-05): a four-point compass rose in a dial with a
+  // needle pointing northeast. Drawn in layers below; this path is the needle outline.
+  "compass-rose": "M16.53 7.47 13.13 13.13 8.38 15.62 10.87 10.87z",
+};
+
+/** Layers for icons that need more than one stroke weight or a filled part. */
+const LAYERED: Record<string, JSX.Element> = {
+  "compass-rose": (
+    <>
+      <circle cx="12" cy="12" r="10" strokeWidth={1} />
+      <path d="M10.16 10.16 12 3.2l1.84 6.96 6.96 1.84-6.96 1.84L12 20.8l-1.84-6.96L3.2 12z" strokeWidth={1} opacity={0.75} />
+      <path d={PATHS["compass-rose"]} />
+      <path d="M16.53 7.47 13.13 13.13 10.87 10.87z" fill="currentColor" stroke="none" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;
@@ -68,7 +83,7 @@ export type IconName = keyof typeof PATHS;
 export function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d={PATHS[name]} />
+      {LAYERED[name] ?? <path d={PATHS[name]} />}
     </svg>
   );
 }

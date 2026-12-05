@@ -181,7 +181,7 @@ export function ReportsTab({ input }: { input: DashboardInput }) {
         {report.facts.map((f, i) => <li key={`${f.section}-${i}`}><span className="ls-fact-tag">{f.section}</span><span>{f.text}</span><span className="ls-src">Source: {f.source}</span></li>)}
       </ul>
       <p className="ls-later">
-        <span className="cc-pill muted">Scheduled delivery off</span> The n8n workflow "Atlas · Life Strategy reports" (daily 6:30am, Mondays 7am, the 1st at 7:30am) is a draft until you publish it; then each report is kept as a private document in Atlas.
+        <span className="cc-pill muted">Scheduled delivery off</span> The n8n workflow "Atlas · Compass reports" (daily 6:30am, Mondays 7am, the 1st at 7:30am) is a draft until you publish it; then each report is kept as a private document in Atlas.
       </p>
       <p className="cc-meta">Not built yet: {LATER_REPORTS.join(", ")}.</p>
     </section>

@@ -1,4 +1,6 @@
-# Life Strategy Center: discovery and plan
+# Atlas Compass (formerly Life Strategy Center): discovery and plan
+
+Renamed 2026-12-05 (Khaneil): page title "Atlas Compass", sidebar "Compass"; view id `life-strategy`, routes, files and database are unchanged.
 
 Khaneil's brief, 2026-12-04: turn Atlas into a personal executive operating layer that connects life
 objectives to decisions, coordinated agent work and verified outcomes. This file is the audit, the

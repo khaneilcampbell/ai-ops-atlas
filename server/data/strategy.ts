@@ -33,7 +33,7 @@ const CODES = "(code LIKE 'LS-%' OR code LIKE 'LSD-%' OR code LIKE 'LSV-%')";
 /** Today in Khaneil's time zone (Atlas's default, src/lib/timezone.ts), YYYY-MM-DD. */
 const todayIn = (at = new Date(), timeZone = "America/New_York") => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 
-export const STRATEGY_NOT_MIGRATED = no(503, "The database needs migration 0007 (Life Strategy) before objectives can be stored.");
+export const STRATEGY_NOT_MIGRATED = no(503, "The database needs migration 0007 (Atlas Compass) before objectives can be stored.");
 
 const migrated = async (db: Db) =>
   (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'atlas' AND table_name = 'goal_measurements'"))[0]?.n === 1;
@@ -117,7 +117,7 @@ async function ensureParents(db: Db, seed: StrategySeed): Promise<string | null>
 
 export async function confirmGoal(db: Db, code: string, body: unknown, today = todayIn()): Promise<Answer> {
   const seed = strategySeed(code);
-  if (!seed) return no(404, "No such Life Strategy goal.");
+  if (!seed) return no(404, "No such Atlas Compass goal.");
   const input = parseConfirm(body, seed, today);
   if (!input.ok) return no(400, input.error);
   if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
@@ -137,7 +137,7 @@ export async function confirmGoal(db: Db, code: string, body: unknown, today = t
 }
 
 export async function setGoalStatus(db: Db, code: string, body: unknown): Promise<Answer> {
-  if (!strategySeed(code)) return no(404, "No such Life Strategy goal.");
+  if (!strategySeed(code)) return no(404, "No such Atlas Compass goal.");
   const to = parseStatus(body);
   if (!to.ok) return no(400, to.error);
   if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
@@ -152,7 +152,7 @@ export async function setGoalStatus(db: Db, code: string, body: unknown): Promis
 
 export async function recordMeasurement(db: Db, code: string, body: unknown, now = new Date()): Promise<Answer> {
   const seed = strategySeed(code);
-  if (!seed) return no(404, "No such Life Strategy goal.");
+  if (!seed) return no(404, "No such Atlas Compass goal.");
   if (!seed.metricUnit) return no(409, `${code} isn't measured in numbers.`);
   const m = parseMeasurement(body, now);
   if (!m.ok) return no(400, m.error);
@@ -174,7 +174,7 @@ export async function recordDecision(db: Db, body: unknown, today = todayIn()): 
   if (!d.ok) return no(400, d.error);
   if (!(await migrated(db)) || !(await journalReady(db))) return JOURNAL_NOT_MIGRATED;
   const seed = d.value.goalCode ? strategySeed(d.value.goalCode) : undefined;
-  if (d.value.goalCode && !seed) return no(404, "No such Life Strategy goal.");
+  if (d.value.goalCode && !seed) return no(404, "No such Atlas Compass goal.");
   const [goal] = seed ? await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = $1 AND archived_at IS NULL", [seed.code]) : [];
   // A decision is filed in its goal's area; one with no goal is personal, under life.
   const area = seed?.domain ? DOMAIN_AREA[seed.domain] : "life";

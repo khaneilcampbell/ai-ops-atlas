@@ -2,7 +2,7 @@ import { test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { goTo, openAtlas, settle } from "./atlas";
 
-// Life Strategy Center (Phases 2 to 6): the sidebar entry, Overview, Objectives, Settings, Decisions,
+// Atlas Compass (formerly Life Strategy Center, Phases 2 to 6): the sidebar entry, Overview, Objectives, Settings, Decisions,
 // Reports and the Command Center console at desktop and iPhone width. Review shots only, into LIFE_SHOTS:
 // LIFE_SHOTS=visual/out/life-strategy npx playwright test -c visual visual/life-strategy.visual.ts
 // On the parent commit there's no Life Strategy entry: the sidebar shot is the "before".
@@ -11,15 +11,15 @@ test.skip(!process.env.LIFE_SHOTS, "Set LIFE_SHOTS to the output folder to take 
 const out = process.env.LIFE_SHOTS ?? "";
 
 for (const width of [1512, 390])
-  test(`Life Strategy ${width}`, async ({ page }) => {
+  test(`Atlas Compass ${width}`, async ({ page }) => {
     test.setTimeout(240_000);
     mkdirSync(out, { recursive: true });
     await page.setViewportSize({ width, height: width > 600 ? 1000 : 844 });
     await openAtlas(page);
     await goTo(page, "Projects");
     await page.screenshot({ path: `${out}/nav-${width}.png` });
-    if (!(await page.getByText("Life Strategy", { exact: true }).count()) && width > 600) return;
-    await goTo(page, "Life Strategy");
+    if (!(await page.getByText("Compass", { exact: true }).count()) && width > 600) return;
+    await goTo(page, "Compass");
     await settle(page, 2);
     await page.screenshot({ path: `${out}/overview-${width}.png`, fullPage: true });
     // The standard layout (2026-12-05): three answers and the numbered next steps.
@@ -46,7 +46,7 @@ for (const width of [1512, 390])
     await search.fill("intelligence core");
     await search.press("Enter");
     await settle(page, 2);
-    const consoleCard = page.getByRole("region", { name: "Life Strategy" });
+    const consoleCard = page.getByRole("region", { name: "Atlas Compass" });
     await consoleCard.scrollIntoViewIfNeeded();
     await consoleCard.getByRole("button", { name: "Brief me" }).click();
     await settle(page, 1);

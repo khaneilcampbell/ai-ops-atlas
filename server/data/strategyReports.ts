@@ -78,7 +78,7 @@ export async function forReportHook(req: Request, env: StrategyReportEnv, deps: 
   const run = (db: Db) =>
     db.tx(async (t) => {
       const r = await buildStoredReport(t, kind, now);
-      if (!r) return reply(503, { message: "The database needs migration 0007 (Life Strategy) first." });
+      if (!r) return reply(503, { message: "The database needs migration 0007 (Atlas Compass) first." });
       const kept = await keepReport(t, r);
       return reply(200, { ...kept, title: r.title, facts: r.facts.length });
     });

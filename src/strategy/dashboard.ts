@@ -316,7 +316,7 @@ export function briefing(input: DashboardInput): Briefing {
   const objectives = input.seeds.filter((s) => s.level === "annual");
   const drafts = objectives.filter((s) => s.status === "proposed");
   const top = drafts.filter((s) => s.priority === "critical" || s.priority === "high");
-  if (drafts.length) facts.push({ section: "Priorities", text: `${plural(drafts.length, "objective")} wait for your confirmation; ${top.length} are high priority or critical, starting with "${top[0]?.title ?? drafts[0].title}".`, source: "Life Strategy drafts" });
+  if (drafts.length) facts.push({ section: "Priorities", text: `${plural(drafts.length, "objective")} wait for your confirmation; ${top.length} are high priority or critical, starting with "${top[0]?.title ?? drafts[0].title}".`, source: "Atlas Compass drafts" });
   const today = input.now.toISOString().slice(0, 10);
   const in30 = new Date(input.now.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
   const due = objectives.filter((s) => s.ownerConfirmedAt && s.status === "active" && s.targetDate && s.targetDate <= in30);
@@ -332,7 +332,7 @@ export function briefing(input: DashboardInput): Briefing {
   facts.push({
     section: "Finance",
     text: recent.length ? `${plural(new Set(recent.map((m) => m.goalCode)).size, "finance goal")} updated with verified figures in the last month (figures stay on the Overview, hidden until you tap).` : "No personal income, debt or savings figures verified in the last month, so nothing can be compared.",
-    source: "Life Strategy measurements",
+    source: "Atlas Compass measurements",
   });
   const align = agentAlignment(input);
   const done = align.agents.reduce((n, a) => n + a.completed30d, 0);
@@ -347,7 +347,7 @@ export function briefing(input: DashboardInput): Briefing {
     source: input.approvals ? "Task Center approvals; database approvals; decision journal" : "Task Center approvals",
   });
   const stale = objectives.filter((s) => s.ownerConfirmedAt && s.status === "active" && s.progressMethod === "verified_measurement" && !input.measurements.some((m) => m.goalCode === s.code && isVerified(m) && Date.parse(m.measuredAt) >= input.now.getTime() - 31 * 86_400_000));
-  if (stale.length) facts.push({ section: "Risks", text: `No verified number in a month for ${stale.map((s) => s.code).join(", ")}.`, source: "Life Strategy measurements" });
+  if (stale.length) facts.push({ section: "Risks", text: `No verified number in a month for ${stale.map((s) => s.code).join(", ")}.`, source: "Atlas Compass measurements" });
   const late = objectives.filter((s) => s.ownerConfirmedAt && s.status === "active" && s.targetDate && s.targetDate < today);
   if (late.length) facts.push({ section: "Risks", text: `Past the target date and not marked achieved: ${late.map((s) => s.code).join(", ")}.`, source: "Confirmed objectives (target dates)" });
   if (align.unaligned) facts.push({ section: "Risks", text: `${align.unaligned} of ${plural(align.openTotal, "open task")} name no strategic objective.`, source: "Task Center" });

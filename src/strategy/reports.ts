@@ -66,7 +66,7 @@ export function buildReport(kind: ReportKind, input: ReportInput): StrategyRepor
   const add = (section: string, text: string, source: string) => facts.push({ section, text, source });
 
   const drafts = objectives.filter((s) => s.status === "proposed");
-  add("Objectives", `${plural(confirmed.length, "objective")} confirmed (${confirmed.filter((s) => s.status === "achieved").length} achieved), ${plural(drafts.length, "draft")} waiting for you.`, "Life Strategy goals");
+  add("Objectives", `${plural(confirmed.length, "objective")} confirmed (${confirmed.filter((s) => s.status === "achieved").length} achieved), ${plural(drafts.length, "draft")} waiting for you.`, "Atlas Compass goals");
 
   const in30 = iso(new Date(now.getTime() + 30 * DAY));
   const due = active.filter((s) => s.targetDate && s.targetDate >= today && s.targetDate <= in30);
@@ -74,24 +74,24 @@ export function buildReport(kind: ReportKind, input: ReportInput): StrategyRepor
   const late = active.filter((s) => s.targetDate && s.targetDate < today);
   if (late.length) add("Risks", `Past the target date and not marked achieved: ${late.map((s) => s.code).join(", ")}.`, "Confirmed objectives (target dates)");
   const stale = active.filter((s) => s.progressMethod === "verified_measurement" && !input.measurements.some((m) => m.goalCode === s.code && isVerified(m) && Date.parse(m.measuredAt) >= now.getTime() - 31 * DAY));
-  if (stale.length) add("Risks", `No verified number in a month for ${stale.map((s) => s.code).join(", ")}.`, "Life Strategy measurements");
+  if (stale.length) add("Risks", `No verified number in a month for ${stale.map((s) => s.code).join(", ")}.`, "Atlas Compass measurements");
 
   const fresh = input.measurements.filter((m) => isVerified(m) && Date.parse(m.measuredAt) >= since);
-  if (kind !== "daily" || fresh.length) add("Measurements", fresh.length ? `${plural(fresh.length, "verified number")} recorded for ${[...new Set(fresh.map((m) => m.goalCode))].join(", ")}.` : "No verified numbers recorded in this period.", "Life Strategy measurements");
+  if (kind !== "daily" || fresh.length) add("Measurements", fresh.length ? `${plural(fresh.length, "verified number")} recorded for ${[...new Set(fresh.map((m) => m.goalCode))].join(", ")}.` : "No verified numbers recorded in this period.", "Atlas Compass measurements");
 
   if (kind !== "daily") {
     for (const s of active) {
       const p = goalProgress(s, input.seeds, input.measurements);
-      add("Progress", `${s.code}: ${p.kind === "measured" ? `${Math.round(p.fraction * 100)}% of the way to target` : p.reason}`, p.kind === "measured" ? (s.sensitivity === "standard" ? p.basis : "Your verified entry (private)") : "Life Strategy goals");
+      add("Progress", `${s.code}: ${p.kind === "measured" ? `${Math.round(p.fraction * 100)}% of the way to target` : p.reason}`, p.kind === "measured" ? (s.sensitivity === "standard" ? p.basis : "Your verified entry (private)") : "Atlas Compass goals");
     }
     const newly = confirmed.filter((s) => Date.parse(s.ownerConfirmedAt!) >= since);
-    if (newly.length) add("Objectives", `Confirmed in this period: ${newly.map((s) => s.code).join(", ")}.`, "Life Strategy goals");
+    if (newly.length) add("Objectives", `Confirmed in this period: ${newly.map((s) => s.code).join(", ")}.`, "Atlas Compass goals");
   }
 
   if (kind === "monthly") {
     for (const d of LIFE_DOMAINS) {
       const mine = confirmed.filter((s) => s.domain === d.id);
-      add("Domains", `${d.label}: ${mine.length ? `${plural(mine.length, "confirmed objective")}, ${mine.filter((s) => s.status === "achieved").length} achieved` : "nothing confirmed yet"}.`, "Life Strategy goals");
+      add("Domains", `${d.label}: ${mine.length ? `${plural(mine.length, "confirmed objective")}, ${mine.filter((s) => s.status === "achieved").length} achieved` : "nothing confirmed yet"}.`, "Atlas Compass goals");
     }
   }
 
@@ -105,7 +105,7 @@ export function buildReport(kind: ReportKind, input: ReportInput): StrategyRepor
     input.decisions ? "Database approvals; decision journal" : "Database approvals",
   );
 
-  return { kind, title: `Life Strategy ${REPORT_LABEL[kind].toLowerCase()} · ${label}`, period: label, generatedAt: now.toISOString(), facts };
+  return { kind, title: `Atlas Compass ${REPORT_LABEL[kind].toLowerCase()} · ${label}`, period: label, generatedAt: now.toISOString(), facts };
 }
 
 /** The report as plain text, for the stored document's summary (at most 4,000 characters). */

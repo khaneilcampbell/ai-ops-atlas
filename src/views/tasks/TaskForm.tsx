@@ -110,7 +110,7 @@ export function TaskForm({ task, preset, ctx, onDone, onClose }: { task?: Stored
           </label>
           <label className="task-field">
             <span>Objective</span>
-            <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="What done looks like, or pick a Life Strategy objective" list="task-objectives" />
+            <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="What done looks like, or pick an Atlas Compass objective" list="task-objectives" />
             <datalist id="task-objectives">{objectiveChoices(LIFE_STRATEGY_SEEDS).map((o) => <option key={o} value={o} />)}</datalist>
           </label>
           <div className="task-row">
