@@ -168,12 +168,43 @@
 .ca-life .hint { font-size: var(--text-xs); }
 .ca-life .ca-freechoices label { display: inline-flex; align-items: center; gap: var(--space-1); }
 .ca-life-calm { display: flex; align-items: center; gap: var(--space-2); }
-/* City intelligence (Social Intelligence settings inside City life). */
-.ca-life .ci { border-top: 1px solid var(--ivory-line); padding-top: var(--space-3); margin-top: var(--space-2); }
+/* City life panel, "one page, two choices" (Khaneil, Dec 5): pill switches, chips, numbers folded. */
+.ca-life.cl { gap: var(--space-4); }
+.cl-block { display: grid; gap: var(--space-2); }
+.cl-label { font-weight: 600; color: var(--ink); }
+.cl-hint { margin: 0; font-size: var(--text-xs); color: var(--ink-2); line-height: 1.4; }
+.cl-seg { display: flex; gap: 2px; padding: 3px; background: var(--sage-100); border-radius: var(--radius-pill); }
+.cl-seg button { flex: 1; min-height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-2); font: 500 var(--text-sm) var(--sans); cursor: pointer; white-space: nowrap; }
+.cl-seg button:hover:not(:disabled):not(.on) { background: var(--gold-soft); color: var(--ink); }
+.cl-seg button.on { background: var(--forest-900); color: var(--on-dark); font-weight: 600; }
+.cl-seg button:disabled { color: var(--ink-3); opacity: 0.7; cursor: not-allowed; }
+.cl-seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.cl-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--ink); cursor: pointer; }
+.cl-row small { color: var(--ink-3); font-size: var(--text-xs); }
+.cl-switch { appearance: none; flex: none; width: 40px; height: 24px; margin: 0; border-radius: var(--radius-pill); background: var(--sage-300); position: relative; cursor: pointer; transition: background 0.15s; }
+.cl-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--white); transition: left 0.15s; }
+.cl-switch:checked { background: var(--forest-900); }
+.cl-switch:checked::after { left: 19px; }
+.cl-switch:disabled { opacity: 0.6; cursor: not-allowed; }
+.cl-switch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ca-life .ci { border-top: 1px solid var(--ivory-line); padding-top: var(--space-4); }
+.cl-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cl-chip { font-size: var(--text-xs); color: var(--ink-2); background: var(--sage-100); border-radius: var(--radius-pill); padding: 3px var(--space-3); }
+.cl-chip.warn { background: var(--gold-soft); color: var(--ink); }
+.cl-fold { border-top: 1px solid var(--ivory-line); padding-top: var(--space-2); }
+.cl-fold > summary { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); cursor: pointer; font-weight: 600; color: var(--ink); list-style: none; }
+.cl-fold > summary::-webkit-details-marker { display: none; }
+.cl-fold > summary small { font-weight: 400; color: var(--ink-3); font-size: var(--text-xs); text-align: right; }
+.cl-fold > summary small::after { content: " ▸"; }
+.cl-fold[open] > summary small::after { content: " ▾"; }
+.cl-fold[open] { display: grid; gap: var(--space-3); }
+.cl-check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--ink-2); }
+.cl-fold .btn { justify-self: start; }
+.cl-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.cl-pause { flex: none; border: 0; background: none; padding: 0; color: var(--bad); font: 600 var(--text-xs) var(--sans); cursor: pointer; }
+.cl-pause.on { color: var(--ink); text-decoration: underline; }
 .ci-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
 .ci-num { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--space-2); font-size: var(--text-xs); color: var(--ink-2); min-width: 0; }
 .ci-num span { grid-column: 1 / -1; }
 .ci-num input, .ci-num select { width: 100%; min-width: 0; font: inherit; }
 .ci-num small { color: var(--ink-3); white-space: nowrap; }
-.ci-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.ci-actions .danger { border-color: var(--bad); color: var(--bad); }

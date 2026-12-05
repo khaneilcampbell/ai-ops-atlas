@@ -29,9 +29,12 @@ for (const width of process.env.SI_WIDTH ? [Number(process.env.SI_WIDTH)] : [151
     const panel = page.getByRole("dialog", { name: "City agents" });
     await panel.getByRole("button", { name: "City life" }).click();
     const ci = panel.getByRole("group", { name: "City intelligence settings" });
-    await expect(ci).toContainText("City intelligence");
+    await expect(ci).toContainText("When agents meet, they share");
     await ci.scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(out, `${width}-1-city-intelligence.png`) });
+    await ci.locator("summary", { hasText: "Limits and quiet hours" }).click();
+    await ci.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(out, `${width}-1b-limits-open.png`) });
     await page.keyboard.press("Escape");
 
     await goTo(page, "Intelligence");
