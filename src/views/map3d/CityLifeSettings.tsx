@@ -1,30 +1,36 @@
-import { useId } from "react";
 import { PACE_CHOICES, setCityLife, useCityLife } from "../../lifestyle/citySettings";
 import { useReducedMotion } from "../../lib/motion";
+import { CityIntelligenceSettings } from "./CityIntelligenceSettings";
 
-/** City life settings (Living City step 8): pace of free time and a calm, non-animated map. This device only. */
+/**
+ * City life settings (Living City step 8): pace of free time and a calm, non-animated map, then City intelligence.
+ * This device only. Layout is Khaneil's pick "one page, two choices" (Dec 5): pill switches, numbers folded away.
+ */
 export function CityLifeSettings() {
   const { pace, calm } = useCityLife();
   const system = useReducedMotion();
-  const name = useId();
   return (
-    <div className="ca-life" role="group" aria-label="City life settings">
-      <fieldset>
-        <legend className="sub">Pace of city life</legend>
-        <div className="ca-freechoices">
+    <div className="ca-life cl" role="group" aria-label="City life settings">
+      <div className="cl-block">
+        <span className="cl-label" id="cl-pace">
+          Pace of city life
+        </span>
+        <div className="cl-seg" role="radiogroup" aria-labelledby="cl-pace">
           {PACE_CHOICES.map((c) => (
-            <label key={c.pace} className={pace === c.pace ? "on" : undefined} title={c.hint}>
-              <input type="radio" name={name} checked={pace === c.pace} onChange={() => setCityLife({ pace: c.pace })} /> {c.label}
-            </label>
+            <button key={c.pace} type="button" role="radio" aria-checked={pace === c.pace} className={pace === c.pace ? "on" : undefined} title={c.hint} onClick={() => setCityLife({ pace: c.pace })}>
+              {c.label}
+            </button>
           ))}
         </div>
-        <p className="sub hint">{PACE_CHOICES.find((c) => c.pace === pace)?.hint}. Real work always follows verified runs on real time.</p>
-      </fieldset>
-      <label className="ca-life-calm">
-        <input type="checkbox" checked={calm || system} disabled={system} onChange={(e) => setCityLife({ calm: e.target.checked })} /> Calm map: stop the animation (redraws when you move the camera)
+        <p className="cl-hint">{PACE_CHOICES.find((c) => c.pace === pace)?.hint}. Real work always follows real runs.</p>
+      </div>
+      <label className="cl-row">
+        <span>
+          Calm map <small>{system ? "(on: Reduce motion is on in your system)" : "(no animation)"}</small>
+        </span>
+        <input type="checkbox" role="switch" className="cl-switch" checked={calm || system} disabled={system} onChange={(e) => setCityLife({ calm: e.target.checked })} />
       </label>
-      {system && <p className="sub hint">On because Reduce motion is on in your system settings.</p>}
-      <p className="sub hint">Saved on this device only.</p>
+      <CityIntelligenceSettings />
     </div>
   );
 }
