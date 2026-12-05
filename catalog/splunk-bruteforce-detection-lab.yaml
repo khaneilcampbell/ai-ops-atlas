@@ -228,7 +228,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Daily 7:00am ET (published in n8n), or run by hand
-    last_run: 2026-11-29T17:04:55Z
+    last_run: 2026-12-04T12:00:23Z
     history:
       - at: 2026-11-22
         event: Built as an unpublished n8n draft at Khaneil's request, owned by Connor Walsh

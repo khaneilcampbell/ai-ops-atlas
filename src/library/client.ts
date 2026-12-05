@@ -157,12 +157,15 @@ export async function saveOnMac(id: string, version: number, name: string, ask: 
 // --- Drawer open state, shared by the map toolbar and the Atlas Library. ---
 
 let open = false;
+let openedFor = "";
 let returnFocus: HTMLElement | null = null;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
-export function openLibrary() {
+/** Opens the drawer; `agent` starts it filtered to that agent's outputs (an agent's Work report tab). */
+export function openLibrary(filter: { agent?: string } = {}) {
   if (open) return;
+  openedFor = filter.agent ?? "";
   returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   open = true;
   emit();
@@ -172,11 +175,15 @@ export function openLibrary() {
 export function closeLibrary() {
   if (!open) return;
   open = false;
+  openedFor = "";
   emit();
   const el = returnFocus;
   returnFocus = null;
   if (el?.isConnected) requestAnimationFrame(() => el.focus());
 }
+
+/** The agent the drawer was opened for, if any; it starts filtered to that agent. */
+export const libraryOpenedFor = (): string => openedFor;
 
 export function useLibraryOpen(): boolean {
   return useSyncExternalStore(

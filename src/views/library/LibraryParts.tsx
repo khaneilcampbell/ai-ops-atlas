@@ -6,7 +6,7 @@ import { AgentAvatar } from "../../components/AgentIdentity";
 import { identityFor } from "../../registry/identity";
 import { formatDateTime } from "../../lib/timezone";
 import { relative } from "../../lib/time";
-import { archiveOutput, canChangeLibrary, canOpenOnMac, correctCategory, fetchOutput, fetchOutputs, fileUrl, libraryAvailability, openOnMac, reconcileReportsOnce, restoreOutputVersion, retryOutput, saveOnMac } from "../../library/client";
+import { archiveOutput, canChangeLibrary, canOpenOnMac, correctCategory, fetchOutput, fetchOutputs, fileUrl, libraryAvailability, libraryOpenedFor, openOnMac, reconcileReportsOnce, restoreOutputVersion, retryOutput, saveOnMac } from "../../library/client";
 import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library/taxonomy";
 import { categoryAccent } from "../../library/palette";
 import { duplicateOf, groupBundles, renditionsOf, type Bundle } from "../../library/bundles";
@@ -80,7 +80,7 @@ export function useLibraryList() {
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState<OutputFormat | "">("");
   const [category, setCategory] = useState<ArtifactCategory | "">("");
-  const [agent, setAgent] = useState("");
+  const [agent, setAgent] = useState(libraryOpenedFor);
   const [project, setProject] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [scope, setScope] = useState<Scope>("");

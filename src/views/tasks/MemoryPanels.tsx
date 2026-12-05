@@ -2,6 +2,7 @@ import "../../styles/tasks.css";
 import { useState } from "react";
 import { reviewMemory, useAgentMemory, type AgentMemoryState } from "../../data/client";
 import { confidenceOf, DECISION_LABEL, MEMORY_CATEGORY_LABEL, MEMORY_KIND_LABEL, PREPARE_DECISIONS, type AgentMemory, type MemoryOverview, type MemoryRow } from "../../data/memory";
+import { DATABASE_HOST, DATABASE_URL } from "../../data/records";
 import { relative } from "../../lib/time";
 import { formatDateTime } from "../../lib/timezone";
 
@@ -131,6 +132,18 @@ export function MemorySection({ memory, refresh, onReview }: { memory: MemoryOve
   );
 }
 
+/** Fine print naming the database a view reads, bottom right. */
+export function DbSource() {
+  return (
+    <p className="db-source">
+      Source:{" "}
+      <a href={DATABASE_URL} target="_blank" rel="noreferrer" title="Open the Atlas database in Supabase">
+        {DATABASE_HOST}
+      </a>
+    </p>
+  );
+}
+
 /** Agent page → Operations: what the database remembers about this agent. */
 export function AgentMemoryPanel({ agentId }: { agentId: string }) {
   return <AgentMemoryView data={useAgentMemory(agentId)} />;
@@ -151,6 +164,7 @@ export function AgentMemoryView({ data }: { data: AgentMemoryState }) {
       ) : (
         <AgentMemoryBody value={data.value} />
       )}
+      <DbSource />
     </section>
   );
 }
