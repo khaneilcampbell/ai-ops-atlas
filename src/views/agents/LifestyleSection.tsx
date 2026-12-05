@@ -51,6 +51,11 @@ export function LifestyleSection({ personaId, readiness }: { personaId: string; 
     ...social.events.filter((e) => e.attendees.includes(personaId)).map((e) => ({ key: e.key, at: e.at, title: e.title, place: e.spot.label })),
     ...social.meetups.filter((m) => m.host === personaId || m.guests.includes(personaId)).map((m) => ({ key: m.key, at: m.at, title: m.title, place: listNames([m.host, ...m.guests].filter((x) => x !== personaId).map(name)) })),
   ].sort((a, b) => a.at - b.at);
+  // Today in time order: what it has done, then meetups and events still to come.
+  const today = [
+    ...snap.recent.map((e) => ({ key: `r${e.t0}`, at: e.t0, label: e.label, planned: false })),
+    ...mine.filter((m) => m.at > now).map((m) => ({ key: m.key, at: m.at, label: m.place ? `${m.title} (${m.place})` : m.title, planned: true })),
+  ].sort((a, b) => a.at - b.at);
   const go = (q: (typeof QUICK)[number]) => {
     requestFreeTime([personaId], q.kind, Date.now());
     setSent(`${q.label}: on its way on the map. Work still comes first, and only the picture changes.`);
@@ -96,20 +101,14 @@ export function LifestyleSection({ personaId, readiness }: { personaId: string; 
       {more && (
         <div className="ls-more-body">
           <div className="sub-title">Today</div>
-          {snap.recent.length === 0 && mine.length === 0 ? (
+          {today.length === 0 ? (
             <p className="muted small">No outings yet today.</p>
           ) : (
             <ul className="small ls-today">
-              {[...snap.recent].reverse().map((e) => (
-                <li key={`r${e.t0}`}>
-                  <span className="t">{clock(e.t0, tz)}</span> {e.label}
-                </li>
-              ))}
-              {mine.map((m) => (
-                <li key={m.key} className={m.at > now ? "planned" : undefined}>
-                  <span className="t">{clock(m.at, tz)}</span> {m.title}
-                  {m.place ? ` (${m.place})` : ""}
-                  {m.at > now ? " · planned" : ""}
+              {today.map((e) => (
+                <li key={e.key} className={e.planned ? "planned" : undefined}>
+                  <span className="t">{clock(e.at, tz)}</span> {e.label}
+                  {e.planned ? " · planned" : ""}
                 </li>
               ))}
             </ul>

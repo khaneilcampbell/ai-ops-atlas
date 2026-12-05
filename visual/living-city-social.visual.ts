@@ -20,7 +20,8 @@ async function open(page: Page, width: number) {
 
 for (const width of process.env.SOCIAL_WIDTH ? [Number(process.env.SOCIAL_WIDTH)] : [1512, 390]) {
   test(`Living City social ${width}`, async ({ page }) => {
-    test.setTimeout(900_000);
+    test.setTimeout(300_000);
+    page.setDefaultTimeout(30_000);
     mkdirSync(out, { recursive: true });
     await open(page, width);
     await page.getByRole("button", { name: /^Agents, \d+ active$/ }).click();
@@ -36,15 +37,22 @@ for (const width of process.env.SOCIAL_WIDTH ? [Number(process.env.SOCIAL_WIDTH)
 
     await panel.getByRole("button", { name: "City spots" }).click();
     const spots = panel.getByRole("group", { name: "City spots" });
-    await spots.getByLabel("1. Pick a spot").selectOption({ index: 1 });
+    // The first spot with room and a free agent with a free friend to invite.
+    const spot = spots.getByLabel("1. Pick a spot");
     const agent = spots.getByLabel("2. Pick an agent");
-    const count = await agent.locator("option").count();
-    // The first free agent with a free friend to invite.
-    for (let i = 1; i < count; i++) {
-      await agent.selectOption({ index: i });
-      if ((await spots.locator(".ca-invite input[type=checkbox]").count()) > 0) break;
+    const spotValues = await spot.locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean));
+    let found = false;
+    for (const v of spotValues.slice(0, 6)) {
+      await spot.selectOption(v, { timeout: 15_000 });
+      if (!(await agent.isEnabled())) continue;
+      const count = await agent.locator("option").count();
+      for (let i = 1; i < Math.min(count, 6) && !found; i++) {
+        await agent.selectOption({ index: i }, { timeout: 15_000 });
+        found = (await spots.locator(".ca-invite input[type=checkbox]:not([disabled])").count()) > 0;
+      }
+      if (found) break;
     }
-    const boxes = spots.locator(".ca-invite input[type=checkbox]");
+    const boxes = spots.locator(".ca-invite input[type=checkbox]:not([disabled])");
     if ((await boxes.count()) > 0) await boxes.first().check();
     await spots.scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(out, `${width}-2-invite.png`) });

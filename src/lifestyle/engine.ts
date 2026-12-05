@@ -68,7 +68,8 @@ export function recentActivities(routine: Routine, t: number, limit = 6): Lifest
     if (seg.t0 >= t) break;
     const state = stateOf(seg);
     if (!RECREATIONAL.has(state) || seg.kind === "walk") continue;
-    const label = hoverLabel(seg);
+    // A meetup or city event reads by its name ("Friday social"), not the place's usual line.
+    const label = seg.kind === "stay" && seg.gathering ? seg.gathering.title : hoverLabel(seg);
     const last = out[out.length - 1];
     if (last && last.label === label && seg.t0 - last.t1 < 60_000) last.t1 = Math.min(seg.t1, t);
     else out.push({ t0: seg.t0, t1: Math.min(seg.t1, t), state, label });
