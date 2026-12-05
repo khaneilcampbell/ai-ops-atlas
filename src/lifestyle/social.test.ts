@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { LeisureOption } from "../routine/routine";
 import { dailyMeetups, FRIEND_AT, friendship, MAX_FRIENDS, meetupGatherings, socialGraph, type MeetupSpot, type SocialMember } from "./social";
 
 const NY = "America/New_York";
@@ -78,9 +79,9 @@ describe("lifestyle context", () => {
   it("names the others at the very same spot, friends first, and the event it is at", async () => {
     const { lifestyleContext } = await import("./social");
     const { hoverLabel } = await import("./labels");
-    const cafe = { id: "cafe", kind: "cafe" as const, label: "At the café", spot: "cafe", exit: "cafe", stay: [60, 120] as [number, number] };
-    const park = { ...cafe, id: "park", kind: "park" as const, spot: "park", exit: "park" };
-    const stay = (option: typeof cafe, gathering?: { key: string; kind: "event"; title: string }) => ({ personaId: "", segments: [{ kind: "stay" as const, t0: 0, t1: 1000, at: option.spot, activity: "relaxing" as const, phase: null, note: "", option, ...(gathering ? { gathering } : {}) }], validUntil: 1000, episodes: [], held: false });
+    const cafe: LeisureOption = { id: "cafe", kind: "cafe", label: "At the café", spot: "cafe", exit: "cafe", stay: [60, 120] };
+    const park: LeisureOption = { ...cafe, id: "park", kind: "park", spot: "park", exit: "park" };
+    const stay = (option: LeisureOption, gathering?: { key: string; kind: "event"; title: string }) => ({ personaId: "", segments: [{ kind: "stay" as const, t0: 0, t1: 1000, at: option.spot, activity: "relaxing" as const, phase: null, note: "", option, ...(gathering ? { gathering } : {}) }], validUntil: 1000, episodes: [], held: false });
     const routines = new Map([["a", stay(cafe)], ["b", stay(cafe)], ["c", stay(cafe)], ["d", stay(park)]]);
     const names = new Map([["a", "Ada L"], ["b", "Bo M"], ["c", "Cy N"], ["d", "Di O"]]);
     const graph = new Map([["a", [{ id: "c", strength: 0.9, reasons: [] }]]]);
