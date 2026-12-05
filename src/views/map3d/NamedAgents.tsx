@@ -240,7 +240,7 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
   }, [meetups, events, names]);
   useEffect(() => publishCitySocial({ graph, meetups, events, names, spots }), [graph, meetups, events, names, spots]);
   // Who is already down for each spot today, so an agent's own outing skips one that a meetup or event fills.
-  const crowd = useMemo(() => spotCrowd(spots, [...eventBookings(events), ...meetupBookings(meetups)]), [spots, events, meetups]);
+  const crowd = useMemo(() => spotCrowd(spots, [...eventBookings(events), ...meetupBookings(meetups)], PACE_STAY[pace]), [spots, events, meetups, pace]);
   const envs = useMemo(() => new Map<string, RoutineEnv | null>(ids.map((id) => {
     const env = routes ? routineEnv(routes, id) : null;
     return [id, env && rides ? withTrips(env, rides, id) : env];

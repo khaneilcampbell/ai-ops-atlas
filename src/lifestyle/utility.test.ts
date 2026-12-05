@@ -84,4 +84,12 @@ describe("the planner with the lifestyle weigher", () => {
     expect(lifestyleWeigher("site-builder", undefined, full)(PARK, c)).toBe(0);
     expect(lifestyleWeigher("site-builder", undefined, { ...full, bookings: [] })(PARK, c)).toBe(lifestyleWeigher("site-builder")(PARK, c));
   });
+
+  it("counts a gathering that starts partway through its longest stay", () => {
+    const c = ctx({ travelSecs: 0 });
+    // PARK stays 600 to 900 s: a meetup filling the park 12 minutes in still rules it out.
+    const later = { capacity: new Map([[PARK.id, 2]]), bookings: [{ option: PARK.id, at: T + 12 * MIN, until: T + 40 * MIN, count: 2 }] };
+    expect(lifestyleWeigher("site-builder", undefined, later)(PARK, c)).toBe(0);
+    expect(lifestyleWeigher("site-builder", undefined, { ...later, stayScale: 0.6 })(PARK, c)).toBeGreaterThan(0);
+  });
 });

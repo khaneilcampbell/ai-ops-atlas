@@ -101,7 +101,8 @@ export function lifestyleWeigher(personaId: string, profile: LifestyleProfile = 
     }
     if (crowd) {
       const arrive = ctx.t + (Number.isFinite(ctx.travelSecs) ? ctx.travelSecs : 0) * 1000;
-      if (spotFull(crowd, option.id, arrive, arrive + option.stay[0] * 1000)) return 0;
+      // The longest it might stay there, so a meetup starting partway through still counts.
+      if (spotFull(crowd, option.id, arrive, arrive + option.stay[1] * (crowd.stayScale ?? 1) * 1000)) return 0;
     }
     return ctx.base * utilityFactor(option, ctx, profile, needs);
   };
