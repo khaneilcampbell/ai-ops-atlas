@@ -36,3 +36,22 @@ describe("Execution bundles", () => {
     expect(bundleKeyOf(v({ execution: "" }))).toBeNull();
   });
 });
+
+describe("Renditions and duplicates", () => {
+  it("links outputs whose key differs only by a format suffix", async () => {
+    const { renditionFamily, renditionsOf } = await import("./bundles");
+    expect(renditionFamily("nina-report-pdf")).toBe("nina-report");
+    expect(renditionFamily("nina-report")).toBeNull();
+    const list = [o("nina-report-pdf", {}), o("nina-report-xlsx", {}), o("nina-reporting-pdf", {}), o("other", {})];
+    expect(renditionsOf(list[0], list).map((x) => x.id)).toEqual(["nina-report-xlsx"]);
+    expect(renditionsOf(list[3], list)).toEqual([]);
+  });
+
+  it("names the earlier version with the same checksum", async () => {
+    const { duplicateOf } = await import("./bundles");
+    const h = [{ version: 1, checksum: "aa" }, { version: 2, checksum: "bb" }, { version: 3, checksum: "aa" }];
+    expect(duplicateOf(h[2], h)).toBe(1);
+    expect(duplicateOf(h[1], h)).toBeNull();
+    expect(duplicateOf({ version: 4, checksum: null }, h)).toBeNull();
+  });
+});

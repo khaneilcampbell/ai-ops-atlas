@@ -55,6 +55,11 @@ const optText = (s: unknown, max: number) => s == null || (typeof s === "string"
 /** Safe MIME types for display in the browser. Everything else downloads as a file. */
 const IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const TEXT_MIMES = new Set(["text/plain", "text/markdown", "text/csv", "application/json", "text/tab-separated-values"]);
+/**
+ * Code, configuration, logs and HTML: previewed as text. They are always served as text/plain
+ * (servedType), so a script or page inside one is shown as characters, never run.
+ */
+export const CODE_MIMES = new Set(["text/x-log", "application/x-yaml", "application/yaml", "text/yaml", "application/xml", "text/xml", "text/html", "application/javascript", "text/javascript", "application/typescript", "text/x-python", "application/sql", "image/svg+xml"]);
 
 export function normalMime(mime: string): string {
   return mime.split(";")[0].trim().toLowerCase();
@@ -75,6 +80,7 @@ export function formatOf(mime: string, kind?: string): OutputFormat {
 export function previewKind(mime: string): PreviewKind {
   const m = normalMime(mime);
   if (IMAGE_MIMES.has(m)) return "image";
+  if (CODE_MIMES.has(m)) return "text";
   if (m === "application/pdf") return "pdf";
   if (m === "text/csv" || m === "text/tab-separated-values") return "table";
   if (m === "text/markdown") return "markdown";
@@ -219,6 +225,11 @@ export interface OutputVersion {
   extension?: string;
   /** One agent's outputs from one recorded run share this key; null when no run was recorded. */
   bundle?: string | null;
+  /** A person's category correction (needs migration 0002); `category` already reflects it. */
+  categoryOverride?: ArtifactCategory | null;
+  archivedAt?: string | null;
+  /** The version a restore copied (needs migration 0002 to be recorded). */
+  restoredFrom?: number | null;
 }
 
 export interface OutputSummary {
@@ -237,6 +248,13 @@ export interface ListQuery {
   q?: string;
   format?: OutputFormat | "";
   category?: ArtifactCategory | "";
+  /** A built-in smart collection id (src/library/collections.ts). */
+  collection?: string;
+  /** Archived outputs are hidden unless asked for: "only" lists just them. */
+  archived?: "only" | "";
+  sort?: "updated" | "title" | "size" | "produced" | "";
+  /** Only these outputs (favorites, recently viewed), comma separated, at most 100. */
+  ids?: string;
   agent?: string;
   project?: string;
   approval?: Approval | "";
@@ -255,6 +273,8 @@ export interface ListPage {
   pageSize: number;
   outputs: OutputSummary[];
   facets: { agents: string[]; projects: string[] };
+  /** Whether migration 0002's columns exist, so corrections and archive can be saved. Absent on older sites. */
+  intelligence?: boolean;
   /** Outputs per category across the whole Library (before filters). Absent on older sites. */
   categories?: Partial<Record<ArtifactCategory, number>>;
 }

@@ -77,3 +77,24 @@ export function groupBundles(outputs: OutputSummary[]): LibraryEntry[] {
   }
   return out;
 }
+
+/**
+ * Renditions: the same document in more than one format. Producers name them `<key>-pdf`,
+ * `<key>-xlsx`, `<key>-sheet`, `<key>-workbook` (the self-reports do), so the family is the output
+ * key without that format suffix. Only exact suffixes count; nothing else is merged.
+ */
+const RENDITION = /[-_](pdf|xlsx|xls|csv|json|md|markdown|sheet|workbook|spreadsheet|docx|html)$/i;
+export const renditionFamily = (outputKey: string): string | null => (RENDITION.test(outputKey) ? outputKey.replace(RENDITION, "") : null);
+
+/** Other outputs in the list that are renditions of this one. */
+export function renditionsOf(o: OutputSummary, all: readonly OutputSummary[]): OutputSummary[] {
+  const fam = renditionFamily(o.outputKey);
+  return fam ? all.filter((x) => x.id !== o.id && renditionFamily(x.outputKey) === fam) : [];
+}
+
+/** Versions whose stored bytes are identical (same SHA-256): the duplicate the producer re-sent. */
+export function duplicateOf(v: Pick<OutputVersion, "version" | "checksum">, history: readonly Pick<OutputVersion, "version" | "checksum">[]): number | null {
+  if (!v.checksum) return null;
+  const earlier = history.filter((h) => h.version < v.version && h.checksum === v.checksum).map((h) => h.version);
+  return earlier.length ? Math.max(...earlier) : null;
+}

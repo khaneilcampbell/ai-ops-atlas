@@ -7,9 +7,11 @@ import { identityFor } from "../../registry/identity";
 import { focusTasks } from "../../tasks/focus";
 import { formatDateTime } from "../../lib/timezone";
 import { relative } from "../../lib/time";
-import { canChangeLibrary, canOpenOnMac, closeLibrary, fetchOutput, fetchOutputs, fileUrl, libraryAvailability, openOnMac, reconcileReportsOnce, retryOutput, saveOnMac } from "../../library/client";
+import { archiveOutput, canChangeLibrary, canOpenOnMac, closeLibrary, correctCategory, fetchOutput, fetchOutputs, fileUrl, libraryAvailability, openOnMac, reconcileReportsOnce, restoreOutputVersion, retryOutput, saveOnMac } from "../../library/client";
 import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library/taxonomy";
-import { groupBundles, type Bundle } from "../../library/bundles";
+import { duplicateOf, groupBundles, renditionsOf, type Bundle } from "../../library/bundles";
+import { SMART_COLLECTIONS } from "../../library/collections";
+import { markViewed, toggleFavorite, useLibraryPrefs } from "../../library/prefs";
 import { viewerFor } from "../../library/viewers";
 import { isTauri } from "../../lib/env";
 import {
@@ -39,6 +41,9 @@ const ArtifactViewer = lazy(() => import("./viewers/ArtifactViewer"));
 // are served inert by the site, and images/PDFs come only from the authorized same-origin route.
 
 type StatusFilter = "" | `approval:${Approval}` | `storage:${StorageState}`;
+type Scope = "" | "favorites" | "recent" | "archive";
+type Sort = "" | "produced" | "title" | "size";
+const SCOPES: [Scope, string][] = [["", "All"], ["favorites", "Favorites"], ["recent", "Recent"], ["archive", "Archive"]];
 const FORMAT_GLYPH: Record<OutputFormat, string> = { report: "RPT", text: "TXT", image: "IMG", pdf: "PDF", spreadsheet: "XLS", document: "DOC", data: "JSON", other: "FILE" };
 
 function FormatIcon({ format, ext }: { format: OutputFormat; ext?: string }) {
@@ -74,6 +79,10 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
   const [agent, setAgent] = useState("");
   const [project, setProject] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
+  const [scope, setScope] = useState<Scope>("");
+  const [collection, setCollection] = useState("");
+  const [sort, setSort] = useState<Sort>("");
+  const prefs = useLibraryPrefs();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ListPage | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -89,7 +98,9 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
     const t = setTimeout(() => setQuery(q.trim()), 250);
     return () => clearTimeout(t);
   }, [q]);
-  useEffect(() => setPage(1), [query, format, category, agent, project, status]);
+  useEffect(() => setPage(1), [query, format, category, agent, project, status, scope, collection, sort]);
+  // Favorites and recent are lists of ids kept on this device; the site returns just those outputs.
+  const scopeIds = scope === "favorites" ? prefs.favorites.join(",") : scope === "recent" ? prefs.recent.map((r) => r.id).join(",") : undefined;
 
   const projectAgents = useMemo(() => (project ? catalog.agents.filter((a) => a.projectId === project).map((a) => a.id) : []), [catalog.agents, project]);
   useEffect(() => {
@@ -97,7 +108,7 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
     const ac = new AbortController();
     setState("loading");
     const [kind, value] = status ? status.split(":") : ["", ""];
-    fetchOutputs({ q: query, format, category, agent, project, page, projectAgents, approval: kind === "approval" ? (value as Approval) : "", storage: kind === "storage" ? (value as StorageState) : "" }, ac.signal)
+    fetchOutputs({ q: query, format, category, agent, project, page, projectAgents, approval: kind === "approval" ? (value as Approval) : "", storage: kind === "storage" ? (value as StorageState) : "", collection, sort, archived: scope === "archive" ? "only" : "", ids: scopeIds }, ac.signal)
       .then((d) => {
         setData(d);
         setState("ready");
@@ -109,7 +120,7 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
         setError(e instanceof Error ? e.message : String(e));
       });
     return () => ac.abort();
-  }, [availability.ok, query, format, category, agent, project, status, page, projectAgents, tick]);
+  }, [availability.ok, query, format, category, agent, project, status, page, projectAgents, tick, collection, sort, scope, scopeIds]);
 
   // Reports stored before the Library existed (or while storage was off) are archived automatically
   // the first time the Library opens with storage connected.
@@ -166,8 +177,19 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
   const total = data?.total ?? 0;
   const from = total ? (page - 1) * (data?.pageSize ?? 20) + 1 : 0;
   const to = Math.min(total, page * (data?.pageSize ?? 20));
-  const filtered = !!(query || format || category || agent || project || status);
-  const entries = useMemo(() => groupBundles(data?.outputs ?? []), [data?.outputs]);
+  const filtered = !!(query || format || category || agent || project || status || scope || collection);
+  // Recent keeps the order things were opened in; everything else keeps the site's order.
+  const ordered = useMemo(() => {
+    const list = data?.outputs ?? [];
+    if (scope !== "recent") return list;
+    const at = new Map(prefs.recent.map((r, i) => [r.id, i]));
+    return [...list].sort((a, b) => (at.get(a.id) ?? 999) - (at.get(b.id) ?? 999));
+  }, [data?.outputs, scope, prefs.recent]);
+  const entries = useMemo(() => (scope === "recent" ? ordered.map((o) => ({ kind: "single" as const, output: o })) : groupBundles(ordered)), [ordered, scope]);
+  const select = (id: string) => {
+    setSelected(id);
+    markViewed(id);
+  };
   const counts = data?.categories;
   const showDetail = !!selected;
 
@@ -215,6 +237,14 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
                 <Icon name="search" size={15} />
                 <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, agent, task or text" aria-label="Search outputs by title, agent, task or text" />
               </div>
+              <div className="lib-scopes" role="group" aria-label="Show">
+                {SCOPES.map(([s2, label]) => (
+                  <button type="button" key={s2 || "all"} className={scope === s2 ? "on" : ""} aria-pressed={scope === s2} onClick={() => setScope(s2)}>
+                    {label}
+                    {s2 === "favorites" && prefs.favorites.length ? <span className="lib-chip-n">{prefs.favorites.length}</span> : null}
+                  </button>
+                ))}
+              </div>
               <div className="lib-chips" role="group" aria-label="Category">
                 <button type="button" className={category === "" ? "on" : ""} aria-pressed={category === ""} onClick={() => setCategory("")}>All</button>
                 {CATEGORIES.filter((c) => (counts ? (counts[c] ?? 0) > 0 || category === c : c !== "archived")).map((c) => (
@@ -257,7 +287,24 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
                     <option value="storage:pending">Saving</option>
                   </select>
                 </label>
+                <label>
+                  <span className="sr-only">Collection</span>
+                  <select value={collection} onChange={(e) => setCollection(e.target.value)} aria-label="Smart collection">
+                    <option value="">Any collection</option>
+                    {SMART_COLLECTIONS.map((c) => <option key={c.id} value={c.id} title={c.description}>{c.name}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span className="sr-only">Sort</span>
+                  <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort by">
+                    <option value="">Newest first</option>
+                    <option value="produced">Produced date</option>
+                    <option value="title">Name</option>
+                    <option value="size">Largest first</option>
+                  </select>
+                </label>
               </div>
+              {scope === "archive" && data && !data.intelligence && <p className="lib-banner info" role="note">Archiving turns on once the Library's database update (migration 0002) is applied. Nothing is archived yet.</p>}
 
               {state === "error" && (
                 <div className="lib-banner bad" role="alert">
@@ -268,9 +315,9 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
               <ul ref={listRef} className="lib-list" aria-label="Outputs" aria-busy={state === "loading"} onKeyDown={onListKey}>
                 {entries.map((e) =>
                   e.kind === "single" ? (
-                    <OutputRow key={e.output.id} o={e.output} selected={e.output.id === selected} onSelect={() => setSelected(e.output.id)} />
+                    <OutputRow key={e.output.id} o={e.output} selected={e.output.id === selected} onSelect={() => select(e.output.id)} favorite={prefs.favorites.includes(e.output.id)} />
                   ) : (
-                    <BundleRow key={e.key} b={e} selected={selected} onSelect={setSelected} />
+                    <BundleRow key={e.key} b={e} selected={selected} onSelect={select} />
                   ),
                 )}
               </ul>
@@ -278,8 +325,8 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
                 <div className="lib-empty">
                   {filtered ? (
                     <>
-                      <p>No outputs match these filters.</p>
-                      <button type="button" className="lib-link" onClick={() => { setQ(""); setFormat(""); setCategory(""); setAgent(""); setProject(""); setStatus(""); }}>Clear filters</button>
+                      <p>{scope === "favorites" && !prefs.favorites.length ? "No favorites yet. Star an output to keep it here." : scope === "recent" && !prefs.recent.length ? "Nothing opened yet on this device." : "No outputs match these filters."}</p>
+                      <button type="button" className="lib-link" onClick={() => { setQ(""); setFormat(""); setCategory(""); setAgent(""); setProject(""); setStatus(""); setScope(""); setCollection(""); }}>Clear filters</button>
                     </>
                   ) : (
                     <p>No outputs yet. Reports and files appear here as agents and workflows save them.</p>
@@ -313,6 +360,10 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
                   setView("tasks");
                 }}
                 onChanged={() => setTick((n) => n + 1)}
+                onSelect={select}
+                siblings={data?.outputs ?? []}
+                intelligence={!!data?.intelligence}
+                favorite={prefs.favorites.includes(selected)}
               />
             )}
           </div>
@@ -368,7 +419,7 @@ function BundleRow({ b, selected, onSelect }: { b: Bundle; selected: string | nu
   );
 }
 
-function OutputRow({ o, selected, onSelect, nested }: { o: OutputSummary; selected: boolean; onSelect: () => void; nested?: boolean }) {
+function OutputRow({ o, selected, onSelect, nested, favorite }: { o: OutputSummary; selected: boolean; onSelect: () => void; nested?: boolean; favorite?: boolean }) {
   const { catalog } = useAtlas();
   const v = o.latest;
   const who = identityFor(v.agent, catalog.agents);
@@ -377,7 +428,7 @@ function OutputRow({ o, selected, onSelect, nested }: { o: OutputSummary; select
       <button type="button" className={`lib-item ${selected ? "on" : ""}${nested ? " nested" : ""}`} aria-current={selected || undefined} onClick={onSelect}>
         <FormatIcon format={v.format} ext={v.extension} />
         <span className="lib-item-main">
-          <span className="lib-item-title">{v.title}</span>
+          <span className="lib-item-title">{favorite && <span className="lib-fav-mark" aria-label="Favorite" title="Favorite">★ </span>}{v.title}</span>
           <span className="lib-item-meta">
             {!nested && <AgentAvatar identity={who} size={18} />}
             <span>{nested ? (v.category ? CATEGORY_LABEL[v.category] : FORMAT_LABEL[v.format]) : who.name}</span>
@@ -404,6 +455,10 @@ function OutputDetailPane({
   onBack,
   onOpenTask,
   onChanged,
+  onSelect,
+  siblings,
+  intelligence,
+  favorite,
 }: {
   id: string;
   phone: boolean;
@@ -412,8 +467,14 @@ function OutputDetailPane({
   onBack: () => void;
   onOpenTask: (taskId: string) => void;
   onChanged: () => void;
+  onSelect: (id: string) => void;
+  siblings: readonly OutputSummary[];
+  intelligence: boolean;
+  favorite: boolean;
 }) {
   const { catalog } = useAtlas();
+  const [change, setChange] = useState<{ text: string; bad: boolean } | null>(null);
+  const [changing, setChanging] = useState(false);
   const [detail, setDetail] = useState<OutputDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [version, setVersion] = useState<number | null>(null);
@@ -448,6 +509,23 @@ function OutputDetailPane({
   const choice = viewerFor(v.mime, v.title);
   const building = v.building ? (catalog.projects.find((p) => p.id === v.building)?.name ?? v.building) : null;
   const fileName = safeFilename(v.title, v.mime);
+  const renditions = renditionsOf(detail, siblings);
+  const dupOf = duplicateOf(v, detail.history);
+  const web = canChangeLibrary();
+  // Library changes (category, archive, restore) go to the site, then the list and this pane reload.
+  const act = async (fn: () => Promise<{ message?: string } | unknown>, done: string) => {
+    setChanging(true);
+    setChange(null);
+    try {
+      const r = (await fn()) as { message?: string } | null;
+      setChange({ text: r?.message ?? done, bad: false });
+      setTick((n) => n + 1);
+      onChanged();
+    } catch (e) {
+      setChange({ text: e instanceof Error ? e.message : String(e), bad: true });
+    }
+    setChanging(false);
+  };
   // The Mac app opens files in their default app or saves them where Khaneil picks.
   const onMac = async (action: "open" | "save") => {
     setMacBusy(true);
@@ -472,11 +550,16 @@ function OutputDetailPane({
         <FormatIcon format={v.format} ext={v.extension} />
         <div>
           <h3 id="lib-detail-title" ref={heading} tabIndex={-1}>{v.title}</h3>
+          {v.archivedAt && <span className="lib-cat archived">Archived</span>}
           <p className="lib-sub">
             {v.category && <span className="lib-cat" title={v.categoryReason ? `Classified from: ${v.categoryReason}` : undefined}>{CATEGORY_LABEL[v.category]}</span>}
             {FORMAT_LABEL[v.format]} · {sizeLabel(v.size)} · version {v.version} of {detail.versions}{v.version === detail.latest.version ? " (latest)" : ""}
+            {dupOf != null && <span className="lib-dup" title="Same SHA-256 checksum: the producer sent identical bytes again"> · same file as v{dupOf}</span>}
           </p>
         </div>
+        <button type="button" className={`lib-star${favorite ? " on" : ""}`} aria-pressed={favorite} aria-label={favorite ? "Remove from favorites" : "Add to favorites"} title={favorite ? "Remove from favorites (this device)" : "Add to favorites (this device)"} onClick={() => toggleFavorite(detail.id)}>
+          {favorite ? "★" : "☆"}
+        </button>
       </div>
       {v.sample && <p className="lib-banner dev">Development example, not production data.</p>}
       {v.storage !== "saved" && (
@@ -555,6 +638,18 @@ function OutputDetailPane({
 
       {v.summary && <p className="lib-summary">{v.summary}</p>}
 
+      {renditions.length > 0 && (
+        <p className="lib-renditions">
+          Also as{" "}
+          {renditions.map((r, i) => (
+            <span key={r.id}>
+              {i > 0 && ", "}
+              <button type="button" className="lib-link" onClick={() => onSelect(r.id)}>{(r.latest.extension ?? FORMAT_LABEL[r.latest.format]).toUpperCase()}</button>
+            </span>
+          ))}
+        </p>
+      )}
+
       <dl className="lib-facts">
         <dt>Agent</dt>
         <dd className="lib-agent">
@@ -599,6 +694,29 @@ function OutputDetailPane({
         <dd>{v.via ? `Sent by ${v.via === "agent_report" ? "the agent's report" : v.via}` : "Sent through the Library hook"}{v.sourceUrl ? <> · <a href={v.sourceUrl} target="_blank" rel="noreferrer noopener">source</a></> : null}</dd>
       </dl>
 
+      <h4 className="lib-h4">Organize</h4>
+      <div className="lib-organize">
+        <label>
+          <span>Category</span>
+          <select
+            value={v.categoryOverride ?? ""}
+            disabled={!web || !intelligence || changing}
+            onChange={(e) => act(() => correctCategory(detail.id, e.target.value || null), e.target.value ? `Filed under ${CATEGORY_LABEL[e.target.value as ArtifactCategory]}.` : "Back to the automatic category.")}
+            aria-describedby="lib-organize-note"
+          >
+            <option value="">Automatic{v.category && !v.categoryOverride ? ` (${CATEGORY_LABEL[v.category]})` : ""}</option>
+            {CATEGORIES.filter((c) => c !== "archived").map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+          </select>
+        </label>
+        <button type="button" className="lib-btn" disabled={!web || !intelligence || changing} onClick={() => act(() => archiveOutput(detail.id, !v.archivedAt), v.archivedAt ? "Back in the Library." : "Archived. Find it under Archive; nothing was deleted.")}>
+          {v.archivedAt ? "Unarchive" : "Archive"}
+        </button>
+      </div>
+      <p id="lib-organize-note" className="lib-sub">
+        {!web ? "Change these from the Atlas web page." : !intelligence ? "Category corrections and archiving turn on once the Library's database update (migration 0002) is applied." : "Corrections are kept with the output and recorded in its history."}
+      </p>
+      {change && <p className={`lib-sub lib-mac-note${change.bad ? " bad" : ""}`} role={change.bad ? "alert" : "status"}>{change.text}</p>}
+
       <h4 className="lib-h4">Version history</h4>
       <ol className="lib-versions">
         {detail.history.map((h) => (
@@ -608,6 +726,11 @@ function OutputDetailPane({
               <span className="lib-sub">{formatDateTime(h.producedAt)} · {sizeLabel(h.size)}</span>
               <span className={`lib-dot s-${h.storage === "saved" && h.verifiedAt ? "verified" : h.storage}`} aria-label={h.storage === "saved" && h.verifiedAt ? "Retrieval verified" : STORAGE_LABEL[h.storage]} />
             </button>
+            {h.version === v.version && h.version !== detail.latest.version && web && h.storage === "saved" && (
+              <button type="button" className="lib-link lib-restore" disabled={changing} onClick={() => act(() => restoreOutputVersion(detail.id, h.version), `Restored v${h.version} as a new version.`)} title="Copies this version's file into a new latest version. Nothing is overwritten.">
+                Restore as new version
+              </button>
+            )}
           </li>
         ))}
       </ol>

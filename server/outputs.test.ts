@@ -237,7 +237,7 @@ describe("Output Library access and safe display", () => {
     expect(fn.onRequest().status).toBe(405);
   });
 
-  it("serves untrusted content inert: HTML and SVG download, text is plain, everything sandboxed", async () => {
+  it("serves untrusted content inert: HTML and SVG as plain text source, everything sandboxed", async () => {
     const { env } = setup();
     const files = [
       { id: "page.html", title: "Page", mime: "text/html", text: "<script>alert(1)</script>" },
@@ -248,9 +248,13 @@ describe("Output Library access and safe display", () => {
     const page = await list(env);
     const get = async (title: string, qs = "") => routeOutputs(api(`/${page.outputs.find((o) => o.latest.title === title)!.id}/versions/1/file${qs}`), env);
     for (const t of ["Page", "Logo"]) {
+      // Shown as source text only: never as a page or an image the browser would run.
       const r = await get(t);
-      expect(r.headers.get("content-type")).toBe("application/octet-stream");
-      expect(r.headers.get("content-disposition")).toMatch(/^attachment/);
+      expect(r.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+      expect(r.headers.get("content-security-policy")).toMatch(/sandbox/);
+      expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(await r.text()).toMatch(/^<(script|svg)/);
+      expect((await get(t, "?download=1")).headers.get("content-disposition")).toMatch(/^attachment/);
     }
     const md = await get("Notes", "?preview=1");
     expect(md.headers.get("content-type")).toBe("text/plain; charset=utf-8");
@@ -369,5 +373,78 @@ describe("Intelligence Library: categories and execution bundles (derived, nothi
     for (const [i, r] of before.entries()) expect(after[i]).toMatchObject(r as object);
     db.exec(readFileSync(new URL("../db/d1/library/0002_intelligence.down.sql", import.meta.url), "utf8"));
     expect(db.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all()).toEqual(before);
+  });
+});
+
+describe("Intelligence Library: organizing outputs (Phase 2)", () => {
+  const post = (path: string, b?: unknown) => new Request(`https://atlas.example/api/outputs${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: b === undefined ? undefined : JSON.stringify(b) });
+  async function apply0002(env: OutputsEnv) {
+    const sql = readFileSync(new URL("../db/d1/library/0002_intelligence.sql", import.meta.url), "utf8").replace(/--.*$/gm, "");
+    for (const stmt of sql.split(";").map((x) => x.trim()).filter(Boolean)) await env.LIVE!.prepare(stmt).run();
+  }
+
+  it("lists only named outputs for favorites and recent, ignoring malformed ids", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const all = await list(env);
+    const one = all.outputs[0].id;
+    expect((await list(env, `ids=${one},bad,out_zz`)).outputs.map((o) => o.id)).toEqual([one]);
+    expect((await list(env, "ids=")).total).toBe(0);
+  });
+
+  it("before migration 0002: corrections and archiving say why they're off, and nothing is archived", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const id = (await list(env)).outputs[0].id;
+    for (const r of [await routeOutputs(post(`/${id}/category`, { category: "reports" }), env), await routeOutputs(post(`/${id}/archive`, { archived: true }), env)]) {
+      expect(r.status).toBe(409);
+      expect(((await r.json()) as { message: string }).message).toMatch(/0002/);
+    }
+    expect((await list(env, "archived=only")).total).toBe(0);
+    expect((await list(env)).intelligence).toBe(false);
+  });
+
+  it("after migration 0002: corrects a category, archives without deleting, and logs both", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    await apply0002(env);
+    const before = await list(env);
+    expect(before.intelligence).toBe(true);
+    const target = before.outputs.find((o) => o.latest.title === "Product scores")!;
+    expect((await routeOutputs(post(`/${target.id}/category`, { category: "financial" }), env)).status).toBe(200);
+    expect((await routeOutputs(post(`/${target.id}/category`, { category: "nope" }), env)).status).toBe(400);
+    expect((await list(env, "category=financial")).outputs.map((o) => o.id)).toEqual([target.id]);
+    expect((await routeOutputs(post(`/${target.id}/archive`, { archived: true }), env)).status).toBe(200);
+    expect((await list(env)).outputs.map((o) => o.id)).not.toContain(target.id);
+    expect((await list(env, "archived=only")).outputs.map((o) => o.id)).toEqual([target.id]);
+    const audit = await env.LIVE!.prepare("SELECT action FROM library_audit ORDER BY id").all<{ action: string }>();
+    expect(audit.results.map((a) => a.action)).toEqual(["category", "archive"]);
+    // Still there: the file and every version are kept.
+    expect((await routeOutputs(api(`/${target.id}/versions/1/file`), env)).status).toBe(200);
+  });
+
+  it("restores an older version as a new latest version with the same bytes, never overwriting", async () => {
+    const { env, objects } = setup();
+    const files = (text: string) => [{ id: "notes.md", title: "Notes", mime: "text/markdown", text }];
+    await receiveOutputs(hook(body({ execution: "e1" }, files("first"))), env, noSleep);
+    await receiveOutputs(hook(body({ execution: "e2" }, files("second"))), env, noSleep);
+    const id = (await list(env)).outputs[0].id;
+    const r = await routeOutputs(post(`/${id}/versions/1/restore`), env);
+    expect(r.status).toBe(201);
+    const d = (await (await routeOutputs(api(`/${id}`), env)).json()) as OutputDetail;
+    expect(d.history.map((h) => h.version)).toEqual([3, 2, 1]);
+    expect(d.latest.summary).toMatch(/Restored from version 1/);
+    expect(await (await routeOutputs(api(`/${id}/versions/3/file`), env)).text()).toBe("first");
+    expect(await (await routeOutputs(api(`/${id}/versions/2/file`), env)).text()).toBe("second");
+    expect(objects.size).toBe(3);
+    expect((await routeOutputs(post(`/${id}/versions/9/restore`), env)).status).toBe(404);
+  });
+
+  it("the Mac app can't organize anything", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const id = (await list(env)).outputs[0].id;
+    const r = await routeOutputsForApp(new Request(`https://atlas.example/api/hooks/library/${id}/archive`, { method: "POST", headers: { authorization: `Bearer ${SYNC}` } }), env);
+    expect(r.status).toBeGreaterThanOrEqual(400);
   });
 });

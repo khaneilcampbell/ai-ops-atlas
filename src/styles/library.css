@@ -140,7 +140,6 @@
   .lib-list-pane, .lib-detail { padding-left: var(--space-8); padding-right: var(--space-8); }
   .lib-banner { margin-left: var(--space-8); margin-right: var(--space-8); }
   .lib-filters { grid-template-columns: 1fr 1fr; }
-  .lib-filters label:last-child { grid-column: span 2; }
   .lib-facts { grid-template-columns: 96px minmax(0, 1fr); }
   .map-controls .map-library-btn .lbl { display: none; }
   /* Library sits beside Agents at the start of the toolbar, so it is in view without pinning. */
@@ -264,3 +263,23 @@
   .lib-viewer-search input { width: 110px; }
   .lib-bundle-items { margin-left: var(--space-5); }
 }
+
+/* Phase 2: scopes, favorites, organize, renditions, restore. */
+.lib-scopes { display: flex; gap: 0; margin-top: var(--space-5); border: 1px solid var(--lib-line); border-radius: var(--radius-sm); overflow: hidden; width: max-content; max-width: 100%; }
+.lib-scopes button { height: 28px; padding: 0 var(--space-5); border: 0; border-right: 1px solid var(--lib-line); background: transparent; color: var(--ink-2); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.lib-scopes button:last-child { border-right: 0; }
+.lib-scopes button:hover { background: var(--sage-100); }
+.lib-scopes button.on { background: var(--forest-700); color: var(--gold); }
+.lib-scopes button:focus-visible, .lib-star:focus-visible, .lib-organize select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.lib-fav-mark { color: var(--gold-deep); }
+.lib-detail-head { position: relative; }
+.lib-star { margin-left: auto; align-self: flex-start; flex: none; width: 34px; height: 34px; border-radius: var(--radius-sm); border: 1px solid var(--lib-line); background: var(--white); color: var(--ink-3); font-size: 18px; line-height: 1; cursor: pointer; }
+.lib-star.on { color: var(--gold-deep); border-color: var(--gold); }
+.lib-cat.archived { background: var(--sage-100); color: var(--ink-2); margin-top: var(--space-2); }
+.lib-dup { color: var(--ink-3); }
+.lib-renditions { margin: var(--space-5) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
+.lib-organize { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-5); margin-top: var(--space-3); }
+.lib-organize label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-xs); color: var(--ink-3); }
+.lib-organize select { height: 34px; min-width: 200px; border-radius: var(--radius-sm); border: 1px solid var(--lib-line); background: var(--white); color: var(--ink); font: inherit; font-size: var(--text-sm); padding: 0 var(--space-3); }
+.lib-organize select:disabled { opacity: 0.55; }
+.lib-restore { margin: var(--space-1) 0 var(--space-3) var(--space-5); font-size: var(--text-sm); }
