@@ -146,6 +146,20 @@ describe("Life Strategy routes", () => {
     await pg.exec(MIG("0010_decision_journal.sql"));
   });
 
+  it("hardening: every route refuses agent keys, and a retried request never writes twice", async () => {
+    for (const [m, path] of [["GET", "strategy"], ["POST", "strategy/LS-002/confirm"], ["POST", "strategy/LS-002/status"], ["POST", "strategy/LS-002/measurements"], ["POST", "strategy/decisions"], ["POST", "strategy/decisions/x/outcome"]] as const)
+      expect(await agent(m, path, m === "GET" ? undefined : {})).toBe(403);
+    const send = async () => {
+      const req = new Request(`${BASE}/api/data/strategy/LS-002/measurements`, { method: "POST", headers: { "content-type": "application/json", "cf-access-authenticated-user-email": "khaneil@example.com", "idempotency-key": "strategy-retry-1" }, body: JSON.stringify({ value: 3, measuredAt: "2026-12-02T12:00:00Z", source: "Stripe dashboard" }) });
+      return (await forOwner(req, ENV, "strategy/LS-002/measurements", { db, sink: () => {} })).status;
+    };
+    const first = await send();
+    expect(first).toBe(201);
+    expect(await send()).toBe(first);
+    const [c] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.goal_measurements m JOIN atlas.goals g ON g.id = m.goal_id WHERE g.code = 'LS-002' AND m.source = 'Stripe dashboard'");
+    expect(c.n).toBe(1);
+  });
+
   it("show stored goals in the overview for the Mac app", async () => {
     const o = await owner("GET", "overview");
     expect(o.json.strategy.goals.map((g: J) => g.code)).toEqual(expect.arrayContaining(["LS-002", "LS-004", "LSD-002", "LSD-003", "LSV-001"]));

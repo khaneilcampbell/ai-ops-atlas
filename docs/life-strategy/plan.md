@@ -129,3 +129,72 @@ it and keeps goal rows (tested).
   agent catalog. No measurements yet (Phase 3 reads them from the database), no model, no network.
 - Known limits: the briefing is facts only (AI off while spend is paused); KPI history exists only for
   business revenue and profit; nothing can be confirmed or edited until Phase 3.
+
+## 6. Phase 3 result: goal intelligence
+
+- Owner-only data API routes in `server/data/strategy.ts` (`GET strategy`, confirm, status,
+  measurements), each in a transaction with an idempotency key. Confirming takes the wording from the
+  draft unless Khaneil edits it, needs a future date, and stores the vision and domain rows above it.
+  Status changes never skip the draft step; archived goals leave the page.
+- `src/strategy/stored.ts` checks every input and merges stored rows into the drafts; only rows with
+  `owner_confirmed_at` count as confirmed. Personal targets and values show as "Set (private)".
+- Page: confirm form, status buttons and a measurement form on Objectives and Life Vision (web page
+  only; the Mac app reads, read-only). Task Center offers the objectives in its objective field.
+
+## 7. Phase 4 result: Chief of Staff and decisions
+
+- The daily brief names who prepared it (Yusuf Demir, `agent-operations-lead`, unchanged id and
+  grants), adds goals due within 30 days, finance freshness without amounts, stale and late goals.
+- `src/strategy/decisions.ts`: strategic impact score = priority × domain weight × urgency, halved for
+  drafts, with its reasons shown. Weights (0 to 3) are set in Settings and stay on the device.
+- Decisions page: the ranked queue (database approvals and Task Center items; Approve and Reject use
+  the existing approval flow), a decision journal with 2 to 6 options, a chosen option, a labelled
+  recommendation, expected outcome, review date, then outcome and lessons once.
+- Migration `0010_decision_journal.sql` (+ down) adds those columns to `atlas.decisions`. Not applied
+  to Supabase yet; until it is, the journal answers 503 and the page says so.
+
+## 8. Phase 5 result: scheduled reports
+
+- `src/strategy/reports.ts` builds daily, weekly and monthly reports from records, each fact with its
+  source and no money figures. Shown on the Reports page.
+- `POST /api/hooks/strategy-report` (callback key only) saves each report as one private `life`
+  document per period and updates it on a repeat.
+- `ops/n8n/atlas-life-strategy-reports.sdk.js`: daily 6:30 AM, Mondays 7 AM, the 1st at 7:30 AM, New
+  York time, 3 retries. A draft file only; nothing is created or published in n8n.
+
+## 9. Phase 6 result: Command Center
+
+- A Life Strategy screen in the existing Intelligence Core (`views/core/LifeStrategyConsole.tsx`):
+  objectives confirmed, items waiting, verified numbers, and a box for plain-words commands.
+- `src/strategy/commands.ts` is a fixed phrase table with no model. It answers from the same records
+  as the page or opens a page. Words that would act (approve, confirm, pay, send, publish…) are
+  refused and pointed at the page. Personal figures never appear in an answer.
+- UI only: the Command Center building, rooms and Blender model are unchanged.
+
+## 10. Phase 7 result: hardening
+
+- Security: every `strategy` route is owner-only (agent keys get 403, tested route by route); writes
+  are idempotent (a retried request with the same key writes once, tested); inputs refuse unknown
+  fields; personal goals sit in `life`/`finance` areas no agent key can read; reports and console
+  answers carry no amounts. No route spends money, sends anything or starts a workflow.
+- Accessibility: every form field has a label, answers use `role="status"`, buttons are real buttons.
+- Performance: the page and console reuse one fetch; the snapshot is capped (500 measurements, 50
+  approvals, 100 decisions) and the page stays lazy-loaded.
+- Migration validation: 0010 up, down and up again in PGlite keeps every decision's 0001 columns; the
+  health check expects migrations 1 to 7 and 10 (0008 and 0009 are held by another pull request).
+
+### Known limits
+
+- AI briefing text stays off while the Anthropic spend limit is reached; everything shown is facts.
+- Only Khaneil's own entries are verified numbers; no bank, payroll or health source is connected.
+- The Mac app reads Life Strategy but changes are made on the web page.
+- The report workflow is a draft until Khaneil asks for it to be created and published.
+
+### Rollback
+
+1. Revert the pull request; the revert ships as a newer Mac build and redeploys the web page.
+2. If 0010 was applied and is the newest: `node scripts/db-migrate.mjs --down` undoes only it, dropping the journal columns
+   (decisions keep their 0001 columns; tested). Goals and measurements from Phase 3 stay and are
+   harmless to older code.
+3. If the n8n workflow was published: unpublish it in n8n. Report documents can stay or be deleted.
+

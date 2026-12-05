@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { catalog } from "../catalog";
 import { EMPTY_DATA } from "../business/types";
 import { runCommand } from "./commands";
+import type { DashboardInput } from "./dashboard";
 import { DEFAULT_WEIGHTS } from "./decisions";
 import { LIFE_STRATEGY_SEEDS } from "./seeds";
 import { withStoredGoals } from "./stored";
 
 const NOW = new Date("2026-12-05T15:00:00Z");
-const input = (seeds = LIFE_STRATEGY_SEEDS) => ({ seeds, measurements: [], business: EMPTY_DATA, tasks: [], agents: catalog.agents, now: NOW });
-const run = (t: string, i = input()) => runCommand(t, i, DEFAULT_WEIGHTS);
+const input = (seeds = LIFE_STRATEGY_SEEDS): DashboardInput => ({ seeds, measurements: [], business: EMPTY_DATA, tasks: [], agents: catalog.agents, now: NOW });
+const run = (t: string, i: DashboardInput = input()) => runCommand(t, i, DEFAULT_WEIGHTS);
 
 describe("Life Strategy commands", () => {
   it("answer a brief, the queue, objectives and reports from records, each line with a source", () => {
