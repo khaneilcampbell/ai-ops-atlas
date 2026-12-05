@@ -10,13 +10,15 @@ describe("Output Library model", () => {
     expect(formatOf("image/png")).toBe("image");
     expect(formatOf("application/zip")).toBe("other");
     expect(previewKind("text/markdown; charset=utf-8")).toBe("markdown");
-    expect(previewKind("image/svg+xml")).toBe("none");
+    // SVG and HTML are read as source text (served as text/plain, see below), never rendered from the file.
+    expect(previewKind("image/svg+xml")).toBe("text");
     expect(previewKind("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe("none");
   });
 
-  it("serves active content as an inert download and text as plain text", () => {
-    expect(servedType("text/html")).toEqual({ type: "application/octet-stream", inline: false });
-    expect(servedType("image/svg+xml")).toEqual({ type: "application/octet-stream", inline: false });
+  it("serves active content as inert plain text and unknown files as downloads", () => {
+    expect(servedType("text/html")).toEqual({ type: "text/plain; charset=utf-8", inline: true });
+    expect(servedType("image/svg+xml")).toEqual({ type: "text/plain; charset=utf-8", inline: true });
+    expect(servedType("application/x-msdownload")).toEqual({ type: "application/octet-stream", inline: false });
     expect(servedType("text/markdown")).toEqual({ type: "text/plain; charset=utf-8", inline: true });
     expect(servedType("image/png")).toEqual({ type: "image/png", inline: true });
   });

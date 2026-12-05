@@ -28,8 +28,11 @@ export interface InteractionAnchor {
   height?: number;
 }
 
-/** Kinds of interactive object. Only "chair" is built in Phase 1; the rest are ready for the next rooms. */
-export const OBJECT_TYPES = ["chair", "computer", "sofa", "bed", "whiteboard", "presentation_wall", "bookshelf", "server_terminal", "coffee_machine", "vehicle", "recreation"] as const;
+/**
+ * Kinds of interactive object. Rooms use the first eleven; the city-wide registry (views/map3d/cityObjects.ts, Living
+ * City step 4) adds benches, the marketplace displays, the arena's stands and the yacht's deck.
+ */
+export const OBJECT_TYPES = ["chair", "computer", "sofa", "bed", "whiteboard", "presentation_wall", "bookshelf", "server_terminal", "coffee_machine", "vehicle", "recreation", "bench", "display", "grandstand", "deck"] as const;
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
 export const ACTION_IDS = ["sit", "work", "meeting", "relax", "stand", "inspect", "sleep", "present", "browse", "make_coffee", "drive", "play"] as const;

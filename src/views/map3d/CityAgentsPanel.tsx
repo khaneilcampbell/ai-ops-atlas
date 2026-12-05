@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActions } from "../../actions/state";
 import { agentJobs } from "../../catalog/agentJobs";
 import { districtLabel, districtOf } from "../../catalog/organization";
@@ -7,7 +7,8 @@ import { ExternalLink } from "../../components/bits";
 import { Icon } from "../../components/Icon";
 import { mapBuildings, useInsideFloors } from "../../buildings/insideFloors";
 import { useN8nRuns } from "../../n8n/runs";
-import { FREE_TIME_CHOICES, freeTimeAvailability, requestFreeTime, type FreeTimeChoice } from "../../routine/freeTime";
+import { FREE_TIME_CHOICES, TRAVEL_CHOICES, freeTimeAvailability, requestFreeTime, type FreeTimeChoice } from "../../routine/freeTime";
+import type { TravelMode } from "../../routine/routine";
 import { CONNECTION_LABEL, RUN_LABEL, type AgentOps, type OwnedWorkflow } from "../../routine/operations";
 import { clock, segmentAt } from "../../routine/routine";
 import { setRoutineHeld, useRoutineHeld, useRoutineOps, useRoutines, useWhereAll } from "../../routine/useRoutineOps";
@@ -16,6 +17,9 @@ import { focusTasks } from "../../tasks/focus";
 import { TaskForm } from "../tasks/TaskForm";
 import { agentPositions, setFollowedAgent, useFollowedAgent, viewOffice } from "./agentFollow";
 import { selectCityAgent, useCityAgents } from "./cityAgentsStore";
+import { CitySpots } from "./CitySpots";
+import { CityFeed } from "./CityFeed";
+import { CityLifeSettings } from "./CityLifeSettings";
 import { FILTER_LABEL, filterCounts, locateTarget, matchRow, rosterAgents, rosterRow, scheduleText, whenText, zoneAbbr, zoneName, type DeskInfo, type RosterFilter, type RosterRow } from "./cityRoster";
 import "../../styles/tasks.css";
 
@@ -102,6 +106,9 @@ export function CityAgentsPanel(p: CityAgentsPanelProps) {
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [freeOpen, setFreeOpen] = useState(false);
+  const [spotsOpen, setSpotsOpen] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(false);
+  const [lifeOpen, setLifeOpen] = useState(false);
   const [freeNote, setFreeNote] = useState<{ id: string; text: string } | null>(null);
   const actions = useActions();
   useEffect(() => {
@@ -113,11 +120,12 @@ export function CityAgentsPanel(p: CityAgentsPanelProps) {
   // Free time: only for agents in their free time now (freeTime.ts). Map picture only.
   const segOf = (id: string) => (routines.get(id) ? segmentAt(routines.get(id)!, Date.now()) : null);
   const idle = rows.filter((r) => freeTimeAvailability(segOf(r.personaId), held.has(r.personaId)).ok);
-  const sendFree = (r: RosterRow, kind: FreeTimeChoice) => {
-    requestFreeTime([r.personaId], kind);
+  const sendFree = (r: RosterRow, kind: FreeTimeChoice, travel: TravelMode) => {
+    requestFreeTime([r.personaId], kind, Date.now(), travel);
     setFreeOpen(false);
     const going = FREE_TIME_CHOICES.find((c) => c.kind === kind)?.going ?? "free time";
-    setFreeNote({ id: r.personaId, text: `${r.identity.name} is off to ${going}. Only the map changes: runs, schedules and permissions stay as they are, and a run that comes due still calls ${r.identity.name} back.` });
+    const by = travel === "car" ? " by Atlas car (picked up at the kerb)" : travel === "train" ? " by train" : travel === "walk" ? " on foot" : "";
+    setFreeNote({ id: r.personaId, text: `${r.identity.name} is off to ${going}${by}. Only the map changes: runs, schedules and permissions stay as they are, and a run that comes due still calls ${r.identity.name} back.` });
   };
   const sendAllFree = () => {
     if (!idle.length) return;
@@ -258,7 +266,19 @@ export function CityAgentsPanel(p: CityAgentsPanelProps) {
         <div className="ca-freeall">
           <button type="button" onClick={sendAllFree} disabled={!idle.length || !p.mapOn} title={p.mapOn ? "Send every agent in its free time to the Ferris wheel, yacht, train, parks and more. Map picture only." : "Switch on the 3D map to send agents on free time"}>
             <Icon name="sun" size={14} /> Free time for idle agents <span className="n">{idle.length}</span>
+          </button>{" "}
+          <button type="button" onClick={() => setSpotsOpen((o) => !o)} aria-expanded={spotsOpen} disabled={!p.mapOn} title={p.mapOn ? "Pick a bench, seat or display, pick an agent, choose what it does there. Map picture only." : "Switch on the 3D map to use city spots"}>
+            <Icon name="locate" size={14} /> City spots
           </button>
+          <button type="button" onClick={() => setFeedOpen((o) => !o)} aria-expanded={feedOpen} disabled={!p.mapOn} title={p.mapOn ? "Today's city events and friends' meetups. A quiet list: nothing pops up." : "Switch on the 3D map to see today in the city"}>
+            <Icon name="clock" size={14} /> Today in the city
+          </button>
+          <button type="button" onClick={() => setLifeOpen((o) => !o)} aria-expanded={lifeOpen} title="Pace of city life and a calm, non-animated map">
+            <Icon name="settings" size={14} /> City life
+          </button>
+          {lifeOpen && <CityLifeSettings />}
+          {feedOpen && p.mapOn && <CityFeed now={now} />}
+          {spotsOpen && p.mapOn && <CitySpots idle={idle} rows={rows} routines={routines} now={now} onSent={(text) => setFreeNote({ id: "*", text })} />}
           {freeNote?.id === "*" && (
             <p className="ca-note" role="status">
               {freeNote.text}
@@ -335,7 +355,7 @@ export function CityAgentsPanel(p: CityAgentsPanelProps) {
             </p>
           )}
           {followed === current.personaId && <p className="ca-note">Following {current.identity.name}. Move the map yourself or press Stop following to let go.</p>}
-          {freeOpen && <FreeTime row={current} availability={freeTimeAvailability(segOf(current.personaId), held.has(current.personaId))} onPick={(k) => sendFree(current, k)} />}
+          {freeOpen && <FreeTime row={current} availability={freeTimeAvailability(segOf(current.personaId), held.has(current.personaId))} onPick={(k, t) => sendFree(current, k, t)} />}
           {freeNote?.id === current.personaId && !freeOpen && (
             <p className="ca-note" role="status">
               {freeNote.text}
@@ -405,16 +425,27 @@ export function CityAgentsPanel(p: CityAgentsPanelProps) {
   );
 }
 
-/** What the agent can go and do, or why it can't go now. */
-function FreeTime({ row, availability, onPick }: { row: RosterRow; availability: ReturnType<typeof freeTimeAvailability>; onPick(kind: FreeTimeChoice): void }) {
+/** What the agent can go and do, and how it gets there, or why it can't go now. */
+function FreeTime({ row, availability, onPick }: { row: RosterRow; availability: ReturnType<typeof freeTimeAvailability>; onPick(kind: FreeTimeChoice, travel: TravelMode): void }) {
+  const [travel, setTravel] = useState<TravelMode>("auto");
+  const label = useId();
   return (
     <div className="ca-freetime" role="group" aria-label={`Free time for ${row.identity.name}`}>
       {availability.ok ? (
         <>
+          <p className="sub" id={label}>Travel by</p>
+          <div className="ca-travel" role="radiogroup" aria-labelledby={label}>
+            {TRAVEL_CHOICES.map((c) => (
+              <button key={c.mode} type="button" role="radio" aria-checked={travel === c.mode} className={travel === c.mode ? "on" : ""} title={c.hint} onClick={() => setTravel(c.mode)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <p className="sub hint">{TRAVEL_CHOICES.find((c) => c.mode === travel)?.hint}.</p>
           <p className="sub">Where should {row.identity.name} go?</p>
           <div className="ca-freechoices">
             {FREE_TIME_CHOICES.map((c) => (
-              <button key={c.kind} type="button" onClick={() => onPick(c.kind)}>
+              <button key={c.kind} type="button" onClick={() => onPick(c.kind, travel)}>
                 {c.label}
               </button>
             ))}

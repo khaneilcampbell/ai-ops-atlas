@@ -157,14 +157,18 @@ agents:
       building next in the sheet's Top 10 Agents tab, with one capped Claude call.
       Every morning at 7am a third workflow rewrites the sheet's Business Structure tab: who reports
       to whom, how each agent starts and its autonomy level. No model.
+      After each 4-hour run it also sends a read-only copy of the agent tabs to Atlas for the Agents >
+      Sheet tab.
     framework: n8n
     owned_by: agent-operations-lead            # owning agent, added at Khaneil's request 2026-11-13
     model: claude-opus-5-5 for the weekly Sunday ranking only ($3 per 30 days); the registry sync uses no model
     runtime: n8n Cloud
     status: active
     trigger: Every 4 hours and the Agents tab's Refresh registry sheet button; Business Structure daily 7am ET; Top 10 Sundays 9am ET
-    last_run: 2026-11-20T14:30:53Z
+    last_run: 2026-12-05T04:09:40Z
     history:
+      - at: 2026-12-05
+        event: Published the step that sends the sheet's 7 agent tabs to Atlas after each run, at Khaneil's request; first copy reached the site at 04:09 UTC (Agents > Sheet tab)
       - at: 2026-11-24
         event: Published with its 4-hour schedule (checked in n8n); n8n doesn't keep successful runs for it, so the last run on record is the Nov 20 one
       - at: 2026-11-17
@@ -188,6 +192,7 @@ agents:
       - 'GitHub: public reads of catalog/*.yaml, no key'
       - 'n8n API key (read only): workflows and recent executions'
       - 'Atlas sync key (read only): GET /api/hooks/feed'
+      - 'Atlas reports key (add only): POST /api/hooks/registry-sheet, a copy of the sheet for Agents > Sheet'
       - 'Google Sheets: reads and writes the Atlas Agent Registry sheet only'
       - 'Anthropic API: one Claude call a week for the Top 10 ranking, capped at $3 per 30 days'
     registry:
