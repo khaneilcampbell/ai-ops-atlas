@@ -594,7 +594,8 @@ function buildPdf(c) {
     y -= 12;
   };
   const table = (cols, rows) => {
-    need(18 + Math.min(rows.length, 3) * 12); rect(X0, y - 5, X1 - X0, 15, P.deep); cols.forEach((col) => text(col.x + 3, y - 1, col.t, 7, true, '#FFFFFF')); y -= 16;
+    // The header band reaches 10pt above y: step down first so it never covers the line written just above.
+    need(24 + Math.min(rows.length, 3) * 12); y -= 6; rect(X0, y - 5, X1 - X0, 15, P.deep); cols.forEach((col) => text(col.x + 3, y - 1, col.t, 7, true, '#FFFFFF')); y -= 16;
     rows.forEach((r, i) => { need(12); if (i % 2) rect(X0, y - 4, X1 - X0, 12, P.soft); cols.forEach((col, j) => text(col.x + 3, y - 1, fit(r[j] == null ? '' : r[j], 7, col.w - 6, j === 0), 7, j === 0, r.colors && r.colors[j] ? r.colors[j] : P.ink)); y -= 12; });
     y -= 4;
   };
