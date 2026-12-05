@@ -9,6 +9,9 @@ const autoIds = new Set(directoryItems(catalog.agents, "automations").map((a) =>
 const entries = buildRegistry(catalog, {}, null).filter((e) => autoIds.has(e.profile.id));
 const owns = ownership(catalog);
 const byId = (id: string) => entries.find((e) => e.profile.id === id)!;
+// No catalog automation is a draft today (the Task desk was published 2026-12-04), so the draft case
+// uses the Task desk as it was before: paused, with "draft" in its trigger.
+const asDraft = (e: RegistryEntry): RegistryEntry => ({ ...e, status: "paused", profile: { ...e.profile, execution: { ...e.profile.execution, trigger: "Run by hand in n8n (unpublished draft)" } } });
 const run = (at: number, result: "success" | "failure") => ({ at: new Date(at).toISOString(), result, label: "run", source: "n8n" as const });
 const withRuns = (e: RegistryEntry, runs: ReturnType<typeof run>[], operational = e.operational): RegistryEntry => ({ ...e, operational, telemetry: { ...e.telemetry, source: "n8n", loaded: true, executions: runs } });
 
@@ -22,9 +25,10 @@ describe("Automations board", () => {
   });
 
   it("reads drafts from the catalog: paused with draft in the trigger", () => {
-    expect(isDraft(byId("atlas-task-writer"))).toBe(true);
+    expect(isDraft(byId("atlas-task-writer"))).toBe(false);
+    expect(isDraft(asDraft(byId("atlas-task-writer")))).toBe(true);
     expect(isDraft(byId("atlas-agent-factory"))).toBe(false);
-    expect(chipMatches("attention", byId("atlas-task-writer"))).toBe(true);
+    expect(chipMatches("attention", asDraft(byId("atlas-task-writer")))).toBe(true);
   });
 
   it("puts a lane with a failing automation first", () => {

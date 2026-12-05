@@ -10,6 +10,10 @@ import {lookHint} from './useInteriorTrackpad';
 import {useRideGestures} from './useRideGestures';
 import {leaveBuilding} from './store';
 import {DECKS,ROOMS,STATUS,peopleOnBoard} from './yachtInteriorPlan';
+import {yachtAboard} from '../map3d/outingPresence';
+import {useRoutines} from '../../routine/useRoutineOps';
+import {identityFor} from '../../registry/identity';
+import {catalog} from '../../catalog';
 import '../../styles/skyline.css';
 import '../../styles/yachtRide.css';
 
@@ -72,10 +76,14 @@ export default function YachtInterior({light}:{light:LightMode}){
  const title=view==='sundeck'?'Sun deck · Looking out':view===-1?'All decks · Open side':DECKS[view];
  const onDeck=typeof view==='number'&&view>=0?ROOMS.filter(r=>r.deck===view).map(r=>r.name).join(', '):'';
  const people=peopleOnBoard().length;
+ // The agents the city map shows on this sailing (free time, simulated), seated on the aft deck in YachtRide.
+ const routines=useRoutines(),[now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),5000);return()=>window.clearInterval(id);},[]);
+ const named=yachtAboard(routines,now).map(id=>identityFor(id,catalog.agents).name.split(' ')[0]);
  return <section ref={layer} className={`skyline-interior yacht-interior riding ${light==='night'?'night':''}`} aria-label={`${shown()} interior`}>
   <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${shown()} and return to the city`}>← Exit yacht</button><div><small>{shown().toUpperCase()} · YACHT</small><h2>{title}</h2></div><button className="yacht-view" onClick={()=>setView(v=>v==='sundeck'?-1:'sundeck')} aria-pressed={view==='sundeck'}>{view==='sundeck'?'Open side view':'Sun deck view'}</button></header>
   <nav className="skyline-floor-picker" aria-label={`Choose ${shown()} deck`}><strong>Deck navigation</strong>{([-1,3,2,1,0] as const).map(n=><button key={n} aria-pressed={view===n} onClick={()=>setView(n)}>{n===-1?'All':DECKS[n]}</button>)}</nav>
   <CruiseMap pose={pose} label={label}/>
-  <aside className="skyline-interior-note">{`${onDeck?`${onDeck} · `:''}${people} people on board · ${state.label} · ${lookHint()}`}<span>{`${STATUS} · People on board are visitors and crew figures · A schematic from the deck plan, not a fitted model`}</span></aside>
+  <aside className="skyline-interior-note">{`${onDeck?`${onDeck} · `:''}${people} people on board · ${state.label} · ${lookHint()}`}<span>{`${STATUS} · ${named.length?`${named.join(', ')} ${named.length===1?'is':'are'} aboard on free time, on the aft deck, as on the city map (simulated) · The rest are`:'People on board are'} visitors and crew figures · A schematic from the deck plan, not a fitted model`}</span></aside>
  </section>;
 }

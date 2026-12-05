@@ -2,6 +2,7 @@
 import { AgentMemoryPanel } from "../views/tasks/MemoryPanels";
 import { RoutinePanel } from "../views/agents/RoutinePanel";
 import { AgentOutput } from "./AgentOutput";
+import { RunButton } from "./RunSheet";
 import { hasIntelligence, IntelligenceTab } from "../views/agents/IntelligenceTab";
 import { AgentPresence } from "../views/agents/PresenceEditor";
 import { ClaudeReviewHandoff } from "./ClaudeReviewHandoff";
@@ -44,6 +45,7 @@ export function AgentDetail({ id, onClose }: { id: string; onClose?:()=>void }) 
         <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
           <StatusPill status={agent.status} />
           <span className="chip">{agent.framework}</span>
+          <span style={{ marginLeft: "auto" }}><RunButton agent={agent} /></span>
         </div>
       </Head>
       <div className="panel-tabs" role="tablist" aria-label={`${itemLabel} sections`}>

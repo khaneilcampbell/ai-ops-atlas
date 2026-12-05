@@ -110,6 +110,7 @@ key or agent key is ever in the app.
 | --- | --- | --- |
 | `GET status` | both | `{ state: "ok", schemaVersion, agentKeys }`, or `not-configured` / `error` with a reason |
 | `GET overview` | Khaneil | Recent runs, pending approvals, active goals and projects, recent tasks, counts |
+| `GET health?hours=` | Khaneil | Data health baseline: latency, applied vs expected migrations, each table's rows and last write, runs per agent in the window (with how many reported cost, tokens and an external id), memory by lifecycle stage, pgvector. Counts only. See `docs/data-intelligence/plan.md` |
 | `GET context?project=<id>` (or `goal=`, `task=`), `&q=`, `&limit=` (1–25, default 10) | both | A small, related set of records for one job (below) |
 | `GET records/<table>/<id>` | both | One record |
 | `POST records/<table>` | both | Create, or create-or-update by `id` |

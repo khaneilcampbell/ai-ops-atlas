@@ -10,6 +10,7 @@
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
 //   /api/hooks/mission-message   n8n, with ATLAS_MISSION_CALLBACK_TOKEN (forHook below)
+//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key (forHook "tick")
 
 import { isUuid } from "../../src/data/records";
 import {
@@ -41,12 +42,16 @@ import {
   startMission,
   tickAll,
   receiveMessage,
+  recordMissionEvent,
   type Deps,
   type MissionAdapter,
 } from "./engine";
 import { missionAdapter, missionsLive, type MissionN8nEnv } from "./n8nAdapter";
+import { suggestPlan, suggestionEvent, type DirectorPlanEnv, type SuggestionResult } from "./directorPlanner";
+import { withSuggestion } from "../../src/missions/modelPlan";
+import type { MissionRequest } from "../../src/missions/types";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv {
   LIVE?: D1;
 }
 
@@ -57,6 +62,8 @@ export interface Seams {
   now?: () => number;
   adapter?: MissionAdapter;
   live?: boolean;
+  /** The Director's planning call (directorPlanner.ts); tests replace it. */
+  suggest?: (objective: string) => Promise<SuggestionResult>;
 }
 
 const MAX_BODY = 8_000;
@@ -186,12 +193,23 @@ export async function forOwner(
       return reply(405, { message: "Use GET or POST." });
     const body = await readJson(req);
     if (!body.ok) return body.res;
-    if (path === "missions")
+    if (path === "missions") {
+      // Only the server's own planning call may add suggested work; a client-sent list is dropped.
+      const { suggestedWork: _ignored, ...input } = body.value as MissionRequest & Record<string, unknown>;
+      void _ignored;
+      let suggestion: SuggestionResult = { state: "off" };
+      if (!input.template && typeof input.objective === "string" && input.objective.trim())
+        suggestion = await (seams.suggest ?? ((o: string) => suggestPlan(env, o, `plan-${crypto.randomUUID()}`)))(input.objective);
+      const request = suggestion.state === "used" ? withSuggestion(input, suggestion.suggestion) : input;
       return reply(201, {
-        mission: await withDeps(env, seams, (d) =>
-          createMission(d, body.value, owner),
-        ),
+        mission: await withDeps(env, seams, async (d) => {
+          const m = await createMission(d, request, owner);
+          if (suggestion.state !== "off")
+            await recordMissionEvent(d.db, m.id, suggestion.state === "used" ? "plan.suggested" : "plan.suggestion_skipped", "atlas-executive", suggestionEvent(suggestion));
+          return m;
+        }),
       });
+    }
     if (path === "tick")
       return reply(200, await withDeps(env, seams, (d) => tickAll(d, owner)));
     if (parts.length >= 2 && isUuid(parts[0])) {
@@ -240,10 +258,20 @@ const MAX_MESSAGE = 64_000;
  * engine checks it is for a task Atlas sent, from its assigned agent, with that attempt's keys and
  * one-time nonce. A repeated message is a no-op.
  */
-export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}): Promise<Response> {
+export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, which: "message" | "tick" = "message"): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
   if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
   if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  if (which === "tick") {
+    // /api/hooks/mission-tick: a schedule's reconciliation pass (expired leases become Retry or
+    // Failed, decided approvals are picked up, the emergency stop is applied). It never creates
+    // work and takes no body; the same key as the orchestrator's reports.
+    try {
+      return reply(200, await withDeps(env, seams, (d) => tickAll(d, "n8n schedule")));
+    } catch (e) {
+      return failure(e);
+    }
+  }
   if (Number(req.headers.get("content-length") ?? 0) > MAX_MESSAGE) return reply(413, { message: "Payload too large." });
   const text = await req.text();
   if (text.length > MAX_MESSAGE) return reply(413, { message: "Payload too large." });

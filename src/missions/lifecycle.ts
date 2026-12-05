@@ -1,4 +1,5 @@
 import {
+  type Lifecycle,
   TERMINAL_MISSION_STATES,
   TERMINAL_TASK_STATES,
   type MissionState,
@@ -137,3 +138,75 @@ export function canMoveTask(
 
 export const isTerminalTask = (s: MissionTaskState) =>
   TERMINAL_TASK_STATES.has(s);
+
+// ---- Khaneil's lifecycle names (spec 1B, 2026-12-04) -------------------------------------------
+//
+// The spec names a lifecycle (Draft, Planned, Assigned, Running, Awaiting Approval, Validating,
+// Completed, plus Failed, Blocked, Cancelled, Retrying, Needs Review). The state machines above stay
+// the authority and are what the engine enforces; these labels are read from them, so no state is
+// stored twice and no migration is needed.
+
+
+/** What a task needs for its label: its state, kind and how many attempts it has been sent. */
+export interface LifecycleTask {
+  state: MissionTaskState;
+  kind: string;
+  attempts: number;
+}
+
+export function taskLifecycle(t: LifecycleTask): Lifecycle {
+  switch (t.state) {
+    case "pending":
+      return "Planned";
+    case "ready":
+      return t.attempts > 0 ? "Retrying" : "Assigned";
+    case "dispatching":
+    case "running":
+      return t.kind === "review" ? "Validating" : "Running";
+    case "awaiting_approval":
+      return "Awaiting Approval";
+    case "completed":
+      return "Completed";
+    case "failed":
+      return "Failed";
+    case "blocked":
+      return "Blocked";
+    // A skipped task wasn't needed (its run-if condition was false); a cancelled one was stopped.
+    case "skipped":
+    case "cancelled":
+      return "Cancelled";
+  }
+}
+
+/**
+ * A mission's label. Inside RUNNING it says what the mission is actually waiting on, most urgent
+ * first: Khaneil's approval, then a review, then a retry, then work in flight. REVIEW is the
+ * mission waiting for Khaneil to accept it (Needs Review); PAUSED reads as Blocked.
+ */
+export function missionLifecycle(state: MissionState, tasks: readonly LifecycleTask[]): Lifecycle {
+  switch (state) {
+    case "DRAFT":
+    case "PLANNING":
+      return "Draft";
+    case "AWAITING_APPROVAL":
+      return "Planned";
+    case "APPROVED":
+      return "Assigned";
+    case "REVIEW":
+      return "Needs Review";
+    case "COMPLETED":
+      return "Completed";
+    case "FAILED":
+      return "Failed";
+    case "BLOCKED":
+    case "PAUSED":
+      return "Blocked";
+    case "CANCELLED":
+      return "Cancelled";
+    case "RUNNING": {
+      const labels = new Set(tasks.map(taskLifecycle));
+      for (const l of ["Awaiting Approval", "Validating", "Retrying", "Running"] as const) if (labels.has(l)) return l;
+      return tasks.some((t) => t.state === "completed") ? "Running" : "Assigned";
+    }
+  }
+}

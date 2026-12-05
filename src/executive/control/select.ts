@@ -13,6 +13,8 @@ export interface RosterAgent {
   status: string;
   /** Building (catalog project id) the agent works in. */
   projectId: string;
+  /** Catalog trigger text, for the readiness status (src/missions/agentReadiness.ts). */
+  trigger?: string;
 }
 
 export interface AgentStats {

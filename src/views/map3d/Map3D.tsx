@@ -26,6 +26,7 @@ import { MALL, MALL_KEY } from "./mallPlan";
 import { GALLERIA_KEY, GALLERIA_NAME } from "./galleriaPlan";
 import { AIRPORT_KEY, airportPoint, AIRPORT_LAYOUT } from "./airport";
 import { GOLD_JET_OFFICE_ID } from "./goldJetIds";
+import { TRAIN_OFFICE_ID } from "./trainRide";
 import { TOOL_OFFICE_TOP } from "./toolBrand";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
@@ -542,7 +543,7 @@ const Map3D = forwardRef<Map3DApi, Props>(function Map3D(props, ref) {
   const quality = LEVELS[useQualityLevel()];
   const maxDpr = Math.min(power.maxDpr, quality.maxDpr);
   // Inside the gold jet or the yacht the map keeps drawing: its camera rides with them (GoldJetRide, YachtRide).
-  const drawing = props.active !== false && visible && (officePhase !== "inside" || officeId === GOLD_JET_OFFICE_ID || officeId === YACHT_OFFICE_ID);
+  const drawing = props.active !== false && visible && (officePhase !== "inside" || officeId === GOLD_JET_OFFICE_ID || officeId === YACHT_OFFICE_ID || officeId === TRAIN_OFFICE_ID);
   // If the graphics driver drops the WebGL context (a frame took too long, or the GPU reset) and the
   // browser doesn't hand it back, start a fresh canvas instead of leaving the map blank.
   const [glKey, setGlKey] = useState(0);

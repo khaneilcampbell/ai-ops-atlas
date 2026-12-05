@@ -1,0 +1,15 @@
+/* Riding the Atlas Loop train (TrainInterior.tsx + TrainRide.tsx): the gold jet's and the yacht's rules, in the train's livery. */
+/* The map draws underneath, so this layer is see-through and only catches drags. */
+.train-interior.riding,.train-interior.riding.night{background:transparent;touch-action:none;cursor:grab}
+.train-interior.riding:active{cursor:grabbing}
+.train-interior.skyline-interior .skyline-interior-head>div,.train-interior.skyline-interior .skyline-interior-note{background:var(--forest-800);color:var(--on-dark);border-color:var(--sage-300)}
+.train-interior.skyline-interior h2{color:var(--on-dark)}.train-interior.skyline-interior small{color:var(--gold)}.train-interior .skyline-interior-note span{color:var(--sage-300)}
+.train-interior .skyline-interior-head button{background:var(--forest-800);border-color:var(--sage-300);color:var(--on-dark)}
+.train-interior .train-view[aria-pressed=true]{background:var(--sage-50);color:var(--ink)}
+/* Carriage names on board: small, quiet tags that never take a click (the gold jet's rule). */
+.ride-room-tag.train{display:inline-block;padding:2px 7px;border-radius:var(--radius-pill);background:var(--forest-800);border:1px solid var(--sage-300);color:var(--on-dark);font:600 9px/1.3 var(--sans);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;opacity:.82;pointer-events:none;user-select:none}
+.train-riding .map-intro,.train-riding .map-controls,.train-riding .m3-labels,.train-riding .m3-plaque,.train-riding .m3-pill{visibility:hidden!important}
+@media(max-width:650px){
+ .train-interior .skyline-interior-note{left:10px;right:10px;max-width:none;padding:9px 12px}.train-interior .skyline-interior-note span{display:none}
+ .train-interior .skyline-interior-head{flex-wrap:wrap;right:10px}.train-interior .skyline-interior-head small{display:none}.train-interior.skyline-interior h2{font-size:15px;margin:0}.train-interior .skyline-interior-head button{padding:8px 12px}
+}

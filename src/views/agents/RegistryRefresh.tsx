@@ -3,8 +3,8 @@ import { Icon } from "../../components/Icon";
 import { formatTime } from "../../lib/timezone";
 import { cooldownLeft, REGISTRY_SHEET_URL, requestRegistryRefresh, viewOf, type RefreshView } from "../../n8n/registryRefresh";
 
-/** Refresh registry sheet: runs the n8n Agent Registry workflow now, then says how it went. */
-export function RegistryRefresh() {
+/** Refresh registry sheet: runs the n8n Agent Registry workflow now, then says how it went. `onDone` runs after a finished refresh. */
+export function RegistryRefresh({ onDone }: { onDone?: () => void } = {}) {
   const [view, setView] = useState<RefreshView>({ state: "idle" });
   const [lastPress, setLastPress] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -22,7 +22,9 @@ export function RegistryRefresh() {
     setLastPress(at);
     setNow(at);
     setView({ state: "running", startedAt: at });
-    setView(viewOf(await requestRegistryRefresh(), Date.now()));
+    const result = await requestRegistryRefresh();
+    setView(viewOf(result, Date.now()));
+    if (result.state === "done") onDone?.();
   };
 
   const busy = view.state === "running";

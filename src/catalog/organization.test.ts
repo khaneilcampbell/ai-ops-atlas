@@ -115,6 +115,7 @@ describe("automation categories", () => {
         "sales-sync",
         "seo-maintainer",
         "shopify-publisher",
+        "tech-accessories-price-watch",
         "trade-desk",
           "visual-director",
       ],
