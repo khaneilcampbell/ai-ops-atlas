@@ -46,6 +46,9 @@ const OBSERVED: Partial<Record<IdentityStatus, AgentReadinessInput["observed"]>>
   completed: "ready",
 };
 
+/** The run evidence readiness reads from an identity status (the Agents tab and the Workday tab's Lifestyle section). */
+export const observedFor = (status: IdentityStatus | undefined): AgentReadinessInput["observed"] => OBSERVED[status ?? "unknown"];
+
 const HEALTH_ORDER: Operational[] = ["failing", "unknown", "configured", "planned", "verified"];
 const isPaused = (a: Pick<Agent, "status" | "trigger">) => a.status === "paused";
 

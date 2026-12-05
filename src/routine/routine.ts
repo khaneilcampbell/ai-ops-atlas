@@ -99,9 +99,32 @@ export interface RoutineEnv {
 
 export type Segment =
   | { kind: "walk"; t0: number; t1: number; from: Anchor; to: SpotId; activity: CityActivity; phase: WorkPhase | null; note: string; option?: LeisureOption; /** A walk cut short: it covers this share of the route by t1. */ f1?: number }
-  | { kind: "stay"; t0: number; t1: number; at: SpotId; activity: CityActivity; phase: WorkPhase | null; note: string; option?: LeisureOption; /** What it was sent to do at a spot picked from the city object registry ("Relaxing on Commons bench 3"). */ doing?: string }
+  | { kind: "stay"; t0: number; t1: number; at: SpotId; activity: CityActivity; phase: WorkPhase | null; note: string; option?: LeisureOption; /** What it was sent to do at a spot picked from the city object registry ("Relaxing on Commons bench 3"). */ doing?: string; /** A meetup or city event it is at (Living City steps 5 and 7). */ gathering?: GatheringRef }
   | { kind: "ride"; t0: number; t1: number; at: SpotId; activity: "riding"; phase: null; note: string; option: LeisureOption; times: RideTimes }
   | { kind: "inside"; t0: number; t1: number; at: SpotId; activity: "at_desk"; phase: WorkPhase; note: string; work: WorkRef };
+
+/** A meetup with friends or a city event (Living City): simulated, it never books, sends or buys anything. */
+export interface GatheringRef {
+  /** Stable per day, shared by everyone at it. */
+  key: string;
+  kind: "meetup" | "event";
+  /** "Eleanor's café meetup", "Friday social". */
+  title: string;
+  /** Who invited the group (meetups), persona id. */
+  host?: string;
+}
+
+/**
+ * A gathering an agent is down for: at `at` it heads to `option` (a leisure option id) if it is in its free time,
+ * and stays until `until`, so the group arrives and leaves together. Work comes first: busy then, it skips it.
+ */
+export interface Gathering extends GatheringRef {
+  at: number;
+  until: number;
+  option: string;
+  /** Its note while there ("At Eleanor's café meetup"). */
+  doing: string;
+}
 
 /** The work a desk segment is about. */
 export interface WorkRef {
@@ -356,6 +379,10 @@ export interface RoutineInput {
    * busy at its desk then, it skips the walk.
    */
   report?: { at: number; option: LeisureOption } | null;
+  /** Living City pace (citySettings.ts): scales how long it stays at each ordinary outing. 1 when absent. */
+  stayScale?: number;
+  /** Meetups and city events it is down for (src/lifestyle/social.ts, events.ts), worked in like a request from Atlas. */
+  gatherings?: readonly Gathering[] | null;
 }
 
 /**
@@ -404,6 +431,9 @@ export function planRoutine(input: RoutineInput): Routine {
   let outingDone = false;
   const report = input.report && !isNight(input.report.at, tz) ? input.report : null;
   let reportDone = false;
+  const scale = input.stayScale && input.stayScale > 0 ? input.stayScale : 1;
+  const gatherings = [...(input.gatherings ?? [])].filter((g) => !isNight(g.at, tz)).sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
+  const gatheringsDone = new Set<string>();
   const free = (stopAt: number, scheduled: number | null) => {
     if (report && !reportDone && report.at >= cur.t && report.at < stopAt) {
       reportDone = true;
@@ -420,7 +450,24 @@ export function planRoutine(input: RoutineInput): Routine {
         goOuting(outing.kind, scheduled, outing.travel ?? "auto", outing.option, outing.doing);
       }
     }
+    for (const g of gatherings) {
+      if (gatheringsDone.has(g.key) || g.at < cur.t || g.at >= stopAt) continue;
+      gatheringsDone.add(g.key);
+      if (!freeLoop(g.at, scheduled)) {
+        interrupt(g.at);
+        goGathering(g, scheduled);
+      }
+    }
     freeLoop(stopAt, scheduled);
+  };
+  /** A meetup or city event: the very spot, if it can be reached and fits before work; otherwise it carries on with its day. */
+  const goGathering = (g: Gathering, scheduled: number | null) => {
+    const pick = env.leisure.find((o) => o.id === g.option);
+    if (!pick || !Number.isFinite(env.travel(cur.at, pick.spot))) return;
+    const limit = scheduled !== null ? scheduled - leadFrom({ spot: pick.exit }) : Infinity;
+    if (cur.t + env.travel(cur.at, pick.spot) * S + 2 * MIN >= Math.min(limit, g.until)) return;
+    const ref: GatheringRef = { key: g.key, kind: g.kind, title: g.title, ...(g.host ? { host: g.host } : {}) };
+    doOuting(pick, `${personaId}:gathering:${g.key}`, scheduled, "Walking to", `Walking to ${g.title.charAt(0).toLowerCase()}${g.title.slice(1)}`, "auto", g.doing, { until: g.until, ref });
   };
   /** The outing asked for from Atlas, chosen among the places of that kind (nearest that fits first). */
   const goOuting = (kind: LeisureKind | "any", scheduled: number | null, travel: TravelMode, option?: string, doing?: string) => {
@@ -474,7 +521,7 @@ export function planRoutine(input: RoutineInput): Routine {
     walkTo(to, "walking", null, walkNote.replace(/^.*?walking to/i, "Walking on to"), option);
   };
   /** Walk to an outing and spend it: a ride (queue, ride, off at its exit) or a stay. */
-  const doOuting = (pick: LeisureOption, seed: string, scheduled: number | null, walking = "Walking to", walkNote?: string, travel: TravelMode = "walk", doing?: string) => {
+  const doOuting = (pick: LeisureOption, seed: string, scheduled: number | null, walking = "Walking to", walkNote?: string, travel: TravelMode = "walk", doing?: string, gathering?: { until: number; ref: GatheringRef }) => {
     travelTo(pick.spot, travel, walkNote ?? `${walking} ${pick.label.toLowerCase()}`, pick);
     const room = scheduled !== null ? scheduled - cur.t - leadFrom({ spot: pick.exit }) : Infinity;
     if (pick.kind === "train" || pick.kind === "flight" || pick.kind === "yacht" || pick.kind === "wheel") {
@@ -492,10 +539,11 @@ export function planRoutine(input: RoutineInput): Routine {
       cur.t = t1;
       return;
     }
-    const lo = pick.stay[0], hi = pick.stay[1];
-    const stay = Math.min((lo + rand(`${seed}:stay`) * (hi - lo)) * S, Math.max(room, 30 * S));
+    const lo = pick.stay[0] * scale, hi = pick.stay[1] * scale;
+    const wanted = gathering ? Math.max(gathering.until - cur.t, 60 * S) : (lo + rand(`${seed}:stay`) * (hi - lo)) * S;
+    const stay = Math.min(wanted, Math.max(room, 30 * S));
     const activity: CityActivity = pick.kind === "home" ? "at_home" : pick.kind === "park" || pick.kind === "office" || pick.kind === "cafe" || pick.kind === "waterfront" ? "relaxing" : "visiting";
-    push({ kind: "stay", t0: cur.t, t1: cur.t + stay, at: pick.spot, activity, phase: null, note: doing ?? pick.label, option: pick, ...(doing ? { doing } : {}) });
+    push({ kind: "stay", t0: cur.t, t1: cur.t + stay, at: pick.spot, activity, phase: null, note: doing ?? pick.label, option: pick, ...(doing ? { doing } : {}), ...(gathering ? { gathering: gathering.ref } : {}) });
     cur.t += stay;
     cur.at = { spot: pick.exit };
   };
