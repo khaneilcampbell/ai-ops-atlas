@@ -165,8 +165,10 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Every 4 hours and the Agents tab's Refresh registry sheet button; Business Structure daily 7am ET; Top 10 Sundays 9am ET
-    last_run: 2026-12-05T04:09:40Z
+    last_run: 2026-12-05T18:30:00Z
     history:
+      - at: 2026-12-05
+        event: "Khaneil asked for a run record: an n8n draft version adds Build Run Record and Record Run in Library, so each run saves a short record to the Output Library (n8n keeps no successful runs of it). Run by hand (1953): 87 catalog agents, 11 rows changed, record saved. The published version is unchanged until Khaneil publishes the draft"
       - at: 2026-12-05
         event: Published the step that sends the sheet's 7 agent tabs to Atlas after each run, at Khaneil's request; first copy reached the site at 04:09 UTC (Agents > Sheet tab)
       - at: 2026-11-24
