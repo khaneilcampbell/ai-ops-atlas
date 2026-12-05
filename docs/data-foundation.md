@@ -120,6 +120,17 @@ key or agent key is ever in the app.
 | `POST approvals` | both | Ask Khaneil before something consequential |
 | `GET approvals/<id>` | both (agents: their own) | Is it still pending, approved, rejected or expired |
 | `POST approvals/<id>/decision` | Khaneil | `{ "decision": "approve" \| "reject", "note"? }` |
+| `GET strategy` | Khaneil | Atlas Compass (formerly Life Strategy) goals (LSV/LSD/LS codes), verified measurements, pending approvals for the decision queue, and the decision journal (null until migration 0010). Also in the overview for the Mac app |
+| `POST strategy/<code>/confirm` | Khaneil | Confirm a draft objective with its own wording, target, date and budget (stores the vision and domain above it) |
+| `POST strategy/<code>/status` | Khaneil | Pause, resume, mark achieved, drop or archive a confirmed objective |
+| `POST strategy/<code>/measurements` | Khaneil | Record a verified measurement with its source (no future dates, https evidence only) |
+| `POST strategy/decisions`, `POST strategy/decisions/<id>/outcome` | Khaneil | Journal a strategic decision with 2 to 6 options, then record what happened once (migration 0010) |
+
+Agent keys get 403 on every `strategy` route. The scheduled Atlas Compass reports post to
+`POST /api/hooks/strategy-report` with the n8n callback key (`N8N_BRIDGE_CALLBACK_TOKEN`, contract
+`ATLAS_LIFE_STRATEGY_REPORT` v1); each report is one private `life` document per period, updated on a
+repeat, with no money figures. The n8n workflow (`ops/n8n/atlas-life-strategy-reports.sdk.js`) is a
+draft and is not created in n8n.
 
 `<table>` is one of `goals`, `projects`, `tasks`, `decisions`, `documents`.
 

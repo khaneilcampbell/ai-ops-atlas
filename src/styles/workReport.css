@@ -83,3 +83,33 @@
   .wr-flow .wr-arrow { transform: rotate(90deg); text-align: center; }
 }
 .wr td.wr-state { white-space: nowrap; }
+
+/* Executive overview (Workforce Intelligence, schema 2) */
+.wr-exec-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.wr-exec-top .wr-t { margin: 0; }
+.wr-complete { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wr-meter { display: inline-block; width: 90px; height: 6px; border-radius: var(--radius-pill); background: var(--sage-200); overflow: hidden; }
+.wr-meter > span { display: block; height: 100%; background: var(--good); }
+.wr-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.wr-kpi { background: var(--sage-50); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wr-kpi b { font-family: var(--serif); font-size: var(--text-2xl); line-height: 1.15; color: var(--ink); }
+.wr-kpi.missing b { color: var(--unknown); }
+.wr-kpi-label { font-size: var(--text-xs); color: var(--ink-2); font-weight: 600; }
+.wr-badge { align-self: flex-start; font-size: var(--text-2xs); border: 1px solid currentColor; border-radius: var(--radius-pill); padding: 0 6px; }
+.wr-badge.good { color: var(--good); }
+.wr-badge.warn { color: var(--warn); }
+.wr-badge.bad { color: var(--bad); }
+.wr-badge.unknown { color: var(--unknown); }
+.wr-brief { margin-top: 10px; }
+.wr-brief ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--text-sm); }
+.wr-brief li { margin: 2px 0; }
+.wr-health { margin-top: 10px; }
+.wr-eval { margin-top: 10px; }
+.wr-rid { margin: 6px 0 0; text-align: right; }
+@media (max-width: 600px) { .wr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .wr-health thead { display: none; }
+  .wr-health tr { display: block; padding: 6px 0; border-bottom: 1px solid var(--sage-200); }
+  .wr-health td { display: inline; border: 0; padding: 0 6px 0 0; }
+  .wr-health td:nth-child(4), .wr-health td:nth-child(5) { display: block; padding-top: 2px; }
+}

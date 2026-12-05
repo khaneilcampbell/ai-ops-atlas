@@ -7,7 +7,9 @@ import { SELF_REPORTS } from "./selfReports";
 // Work report tab draws the data file and opens the PDF and workbook of the same run. Nothing here is
 // computed again: unknown values stay as the report wrote them ("Not connected", "No data").
 
-export const WORK_REPORT_SCHEMA = "atlas.work-report/1";
+export const WORK_REPORT_SCHEMA = "atlas.work-report/2";
+/** Versions this Atlas reads: version 1 (before Dec 5, 2026) has no workforce figures; they read as absent. */
+export const WORK_REPORT_SCHEMAS: readonly string[] = ["atlas.work-report/1", WORK_REPORT_SCHEMA];
 export const WORK_REPORT_TASK = "work-report";
 
 /** Output keys of the three files (engine.cjs agentFiles). */
@@ -51,7 +53,24 @@ export interface WorkReportDetail {
   days: WorkReportDay[]; hours: number[]; readable: boolean; state: string; mix: { scheduled: number; event: number; manual: number; other: number };
   /** Absent in reports written before Dec 4, 2026. */
   database: WorkReportDatabase | null; autonomy: WorkReportAutonomy | null;
+  /** Workforce intelligence (schema 2, Dec 5, 2026); empty or null in older reports. */
+  reportId: string; metrics: WorkReportMetric[]; health: WorkReportSource[]; completeness: WorkReportCompleteness | null;
+  evaluation: WorkReportEvaluation | null; briefing: string[];
 }
+/** Availability of a figure or source (engine.cjs STATUS). A counted zero is "available" with value 0. */
+export const METRIC_STATUSES = ["available", "partial", "unauthorized", "unavailable", "stale", "not-applicable", "not-documented", "not-recorded"] as const;
+export type MetricStatus = (typeof METRIC_STATUSES)[number];
+export interface WorkReportMetric {
+  id: string; label: string; value: number | null; unit: string; method: string; window: string; source: string; freshness: string;
+  status: MetricStatus; statusLabel: string; note: string;
+}
+export interface WorkReportSource {
+  source: string; status: MetricStatus; label: string; collectedAt: string; lastSuccessAt: string; window: string; diagnostic: string;
+  evidence: { label: string; url: string }[];
+}
+export interface WorkReportCompleteness { pct: number | null; label: string; method: string; read: number; of: number }
+export interface WorkReportKpi { name: string; kind: string; target: string; basis: string; state: string; evidence: string; sample: number; why: string }
+export interface WorkReportEvaluation { kpis: WorkReportKpi[]; score: number | null; method: string; verdict: string }
 /** The report's row: numbers are blank strings (never 0) when nothing could be counted. */
 export type WorkReportRow = Record<string, string | number>;
 export interface WorkReport {
@@ -113,7 +132,32 @@ function detailOf(v: unknown): WorkReportDetail | null {
     readable: v.readable === true, state: str(v.state),
     mix: { scheduled: num(mix.scheduled), event: num(mix.event), manual: num(mix.manual), other: num(mix.other) },
     database: databaseOf(v.database), autonomy: autonomyOf(v.autonomy),
+    reportId: str(v.reportId), metrics: objs(v.metrics).map(metricOf).filter((m) => m.id && m.label), health: objs(v.health).map(sourceOf).filter((h) => h.source),
+    completeness: completenessOf(v.completeness), evaluation: evaluationOf(v.evaluation), briefing: strs(v.briefing),
   };
+}
+
+const statusOf = (v: unknown): MetricStatus => ((METRIC_STATUSES as readonly string[]).includes(str(v)) ? (str(v) as MetricStatus) : "unavailable");
+const pctOf = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100 ? Math.round(v) : null);
+/** Only web links: anything else in a data file is dropped rather than made clickable. */
+const webUrl = (v: unknown): string => (/^https:\/\/[^\s"<>]+$/.test(str(v)) ? str(v) : "");
+function metricOf(m: Obj): WorkReportMetric {
+  const status = statusOf(m.status);
+  const value = typeof m.value === "number" && Number.isFinite(m.value) && status !== "unauthorized" && status !== "unavailable" ? m.value : null;
+  return { id: str(m.id), label: str(m.label), value, unit: str(m.unit), method: str(m.method), window: str(m.window), source: str(m.source), freshness: str(m.freshness), status, statusLabel: str(m.statusLabel) || status, note: str(m.note) };
+}
+function sourceOf(h: Obj): WorkReportSource {
+  return { source: str(h.source), status: statusOf(h.status), label: str(h.label) || statusOf(h.status), collectedAt: str(h.collectedAt), lastSuccessAt: str(h.lastSuccessAt), window: str(h.window), diagnostic: str(h.diagnostic),
+    evidence: objs(h.evidence).map((e) => ({ label: str(e.label), url: webUrl(e.url) })).filter((e) => e.label && e.url) };
+}
+function completenessOf(v: unknown): WorkReportCompleteness | null {
+  if (!isObj(v)) return null;
+  return { pct: pctOf(v.pct), label: str(v.label), method: str(v.method), read: num(v.read), of: num(v.of) };
+}
+function evaluationOf(v: unknown): WorkReportEvaluation | null {
+  if (!isObj(v)) return null;
+  return { kpis: objs(v.kpis).map((k) => ({ name: str(k.name), kind: str(k.kind), target: str(k.target), basis: str(k.basis), state: str(k.state) || "Not scored", evidence: str(k.evidence), sample: num(k.sample), why: str(k.why) })).filter((k) => k.name),
+    score: pctOf(v.score), method: str(v.method), verdict: str(v.verdict) };
 }
 
 /** Parses the data file. Throws a plain sentence when it isn't a work report Atlas can read. */
@@ -124,7 +168,7 @@ export function parseWorkReport(text: string): WorkReport {
   } catch {
     throw new Error("This work report file isn't complete data. Open the PDF instead.");
   }
-  if (!isObj(v) || v.schema !== WORK_REPORT_SCHEMA) throw new Error("This work report was written in a format this version of Atlas doesn't read. Open the PDF instead.");
+  if (!isObj(v) || !WORK_REPORT_SCHEMAS.includes(str(v.schema))) throw new Error("This work report was written in a format this version of Atlas doesn't read. Open the PDF instead.");
   const row: WorkReportRow = {};
   if (isObj(v.row)) for (const [k, x] of Object.entries(v.row)) if (typeof x === "string" || (typeof x === "number" && Number.isFinite(x))) row[k] = x;
   return {

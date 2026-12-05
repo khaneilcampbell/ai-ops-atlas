@@ -30,6 +30,7 @@ import { FLY_TO_BUSIEST, loadInside, saveInside } from "./map3d/inside";
 import { buildingDisplayName } from "../modules/names";
 import { relative } from "../lib/time";
 import { useReducedMotion } from "../lib/motion";
+import { useCityLife } from "../lifestyle/citySettings";
 import { PHONE_QUERY, useMedia } from "../lib/media";
 import { useAtlas } from "../state";
 import { landmarkMarksOf, useLiveLandmarks } from "./map3d/landmarkMarks";
@@ -107,7 +108,10 @@ export function MapView({active=true}:{active?:boolean}) {
   const assignments = usePresenceAssignments();
   const jobs = useMemo(() => agentJobs(catalog, assignments), [catalog, assignments]);
   const where = useMemo(() => anchors(layout.districts, layout.parks), [layout]);
-  const reduced = useReducedMotion();
+  const systemReduced = useReducedMotion();
+  // Calm map (City life settings, Living City step 8) stops the animation the same way the system's Reduce motion does.
+  const { calm } = useCityLife();
+  const reduced = systemReduced || calm;
   // The 3D neighborhood is the default; the flat isometric map stays as a lighter fallback.
   const [mode, setModeState] = useState<"3d" | "2d">(() => (webglAvailable() ? load<"3d" | "2d">("mapMode", "3d") : "2d"));
   const [light, setLightState] = useState<LightMode>(() => load<LightMode>("mapLight", "day"));

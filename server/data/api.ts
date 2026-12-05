@@ -14,6 +14,12 @@
 //   POST approvals                    ask Khaneil before something consequential
 //   GET  approvals/<id>               has Khaneil decided (agents: only their own requests)
 //   POST approvals/<id>/decision      approve or reject (Khaneil only)
+//   GET  strategy                     Life Strategy goals and measurements (Khaneil only; server/data/strategy.ts)
+//   POST strategy/<code>/confirm      confirm a draft goal with its target, date and budget (Khaneil only)
+//   POST strategy/<code>/status       pause, resume, mark achieved, drop or archive (Khaneil only)
+//   POST strategy/<code>/measurements record a verified measurement (Khaneil only)
+//   POST strategy/decisions           record a strategic decision with its options (Khaneil only; 0010)
+//   POST strategy/decisions/<id>/outcome  record what happened and what he learned (Khaneil only)
 //
 // Agent memory (migration 0003, server/memory/service.ts; docs/agent-memory.md):
 //   POST memory/prepare               before a job runs: create, update, skip, wait, resume, retry,
@@ -54,7 +60,8 @@ import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
-import { agentReports } from "./agentReports";
+import { agentReports, missionsReady } from "./agentReports";
+import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, setGoalStatus, strategySnapshot } from "./strategy";
 import { dataHealth, windowHoursOf } from "./health";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
@@ -282,7 +289,7 @@ function routeOf(method: string, p: string[]): Route | null {
   if (method === "POST" && a === "runs" && !b) return { name: "run.write", run: writeRun };
   if (method === "POST" && a === "runs" && b === "mirror" && !c) return { name: "run.mirror", run: mirrorRuns };
   if (method === "GET" && a === "reports" && b === "agents" && !c)
-    return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db))) : no(403, "This key can't read agent reports.")) };
+    return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db), await missionsReady(db))) : no(403, "This key can't read agent reports.")) };
   if (method === "POST" && a === "notes" && !b) return { name: "note.write", idempotent: true, run: writeNote };
   const mem = (name: string, run: (c: MemoryCtx) => Promise<Answer>, extra: Partial<Route> = {}): Route => ({ name, ...extra, run: async (c) => ((await memoryReady(c.db)) ? run(c) : NOT_MIGRATED) });
   if (a === "memory") {
@@ -294,6 +301,14 @@ function routeOf(method: string, p: string[]): Route | null {
   }
   if (method === "POST" && a === "feedback" && !b) return mem("feedback.write", writeFeedback, { idempotent: true });
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
+  if (a === "strategy") {
+    if (method === "GET" && !b) return { name: "strategy.read", ownerOnly: true, run: ({ db }) => readStrategy(db) };
+    if (method === "POST" && b === "decisions" && !c) return { name: "strategy.decision", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordDecision(db, body) };
+    if (method === "POST" && b === "decisions" && c && d === "outcome") return { name: "strategy.outcome", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordOutcome(db, c, body) };
+    if (method === "POST" && b && c === "confirm" && !d) return { name: "strategy.confirm", ownerOnly: true, idempotent: true, run: ({ db, body }) => confirmGoal(db, b, body) };
+    if (method === "POST" && b && c === "status" && !d) return { name: "strategy.status", ownerOnly: true, idempotent: true, run: ({ db, body }) => setGoalStatus(db, b, body) };
+    if (method === "POST" && b && c === "measurements" && !d) return { name: "strategy.measure", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordMeasurement(db, b, body) };
+  }
   if (a === "approvals") {
     if (method === "POST" && !b) return { name: "approval.request", idempotent: true, run: requestApproval };
     if (method === "GET" && b && !c) return { name: "approval.read", run: readApproval };
@@ -715,6 +730,7 @@ async function overview({ db, env, actor }: Ctx): Promise<Answer> {
     records: records as never,
     counts: { runs24h: Number(counts.runs24h), runsFailed24h: Number(counts.failed24h), approvalsPending: Number(counts.pending), tasksOpen: Number(counts.open) },
     memory: v3 ? await memoryOverview(db) : null,
+    strategy: await strategySnapshot(db),
   };
   return ok(answer);
 }

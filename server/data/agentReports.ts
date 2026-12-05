@@ -4,6 +4,9 @@
 // areas or tables. Each row is keyed by the catalog agent it belongs to: an agent key's runs count
 // for the catalog entry its policy names (task-writer -> atlas-task-writer); a run recorded under a
 // catalog id counts for that id.
+// Work counts (Workforce Intelligence, Khaneil 2026-12-05) come from the mission tables (migration 0005):
+// tasks an agent was assigned and their states, deliverables it produced (verified or not, dry runs left
+// out), and work linked to a goal. Pending approvals come from its runs. Counts only, like the rest.
 
 import type { Db } from "./db";
 import { AGENT_POLICIES } from "./policy";
@@ -28,6 +31,21 @@ export interface AgentReportRow {
   memoryUpdatedAt: string | null;
   feedback: number;
   feedbackPassed: number;
+  /** Runs linked to a goal in the window. */
+  goalRuns: number;
+  /** Mission tasks assigned to the agent in the window, and their states now. */
+  tasksAssigned: number;
+  tasksCompleted: number;
+  tasksFailed: number;
+  tasksBlocked: number;
+  tasksAwaitingApproval: number;
+  /** Of tasksAssigned: tasks whose mission serves a goal. */
+  goalTasks: number;
+  /** Mission deliverables from its tasks in the window (not dry runs), and how many were verified. */
+  deliverables: number;
+  deliverablesVerified: number;
+  /** Approvals its runs asked for that are still pending (any age). */
+  approvalsPending: number;
 }
 
 /** How many days of runs the counts cover. */
@@ -36,7 +54,13 @@ export const REPORT_WINDOW_DAYS = 30;
 const catalogOf = (agentId: string) => AGENT_POLICIES[agentId]?.catalogId ?? agentId;
 const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
 
-export async function agentReports(db: Db, memoryReady: boolean): Promise<{ windowDays: number; agents: AgentReportRow[] }> {
+/** Are the mission tables there (migration 0005)? Without them work counts are unknown, never zero. */
+export async function missionsReady(db: Db): Promise<boolean> {
+  const [row] = await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.mission_tasks') IS NOT NULL AS ok");
+  return !!row?.ok;
+}
+
+export async function agentReports(db: Db, memoryReady: boolean, workReady = false): Promise<{ windowDays: number; workRecorded: boolean; agents: AgentReportRow[] }> {
   const runs = await db.query<Record<string, unknown>>(
     `SELECT agent_id, count(*)::int AS runs,
             count(*) FILTER (WHERE status = 'succeeded')::int AS succeeded,
@@ -44,7 +68,8 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
             count(*) FILTER (WHERE status IN ('queued', 'running'))::int AS running,
             max(started_at) AS last_run, max(started_at) FILTER (WHERE status = 'failed') AS last_failure,
             coalesce(sum(input_tokens), 0)::bigint AS input_tokens, coalesce(sum(output_tokens), 0)::bigint AS output_tokens,
-            coalesce(sum(cost_usd), 0)::float8 AS cost
+            coalesce(sum(cost_usd), 0)::float8 AS cost,
+            count(*) FILTER (WHERE goal_id IS NOT NULL)::int AS goal_runs
        FROM atlas.agent_runs WHERE started_at > now() - make_interval(days => $1) GROUP BY agent_id`,
     [REPORT_WINDOW_DAYS],
   );
@@ -60,11 +85,35 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
   const feedback = memoryReady
     ? await db.query<Record<string, unknown>>("SELECT agent_id, count(*)::int AS n, count(*) FILTER (WHERE verdict = 'passed')::int AS passed FROM atlas.run_feedback WHERE created_at > now() - make_interval(days => $1) GROUP BY agent_id", [REPORT_WINDOW_DAYS])
     : [];
+  const tasks = workReady
+    ? await db.query<Record<string, unknown>>(
+        `SELECT t.agent_id, count(*)::int AS n,
+                count(*) FILTER (WHERE t.state = 'completed')::int AS completed,
+                count(*) FILTER (WHERE t.state = 'failed')::int AS failed,
+                count(*) FILTER (WHERE t.state = 'blocked')::int AS blocked,
+                count(*) FILTER (WHERE t.state = 'awaiting_approval')::int AS awaiting,
+                count(*) FILTER (WHERE m.goal_id IS NOT NULL)::int AS goal_tasks
+           FROM atlas.mission_tasks t JOIN atlas.missions m ON m.id = t.mission_id
+          WHERE t.created_at > now() - make_interval(days => $1) AND t.agent_id <> 'owner' GROUP BY t.agent_id`,
+        [REPORT_WINDOW_DAYS],
+      )
+    : [];
+  const delivered = workReady
+    ? await db.query<Record<string, unknown>>(
+        `SELECT t.agent_id, count(*)::int AS n, count(*) FILTER (WHERE d.verified)::int AS verified
+           FROM atlas.mission_deliverables d JOIN atlas.mission_tasks t ON t.id = d.task_id
+          WHERE NOT d.dry_run AND d.created_at > now() - make_interval(days => $1) GROUP BY t.agent_id`,
+        [REPORT_WINDOW_DAYS],
+      )
+    : [];
+  const pending = await db.query<Record<string, unknown>>(
+    "SELECT r.agent_id, count(*)::int AS n FROM atlas.approvals a JOIN atlas.agent_runs r ON r.id = a.run_id WHERE a.status = 'pending' GROUP BY r.agent_id",
+  );
   const rows = new Map<string, AgentReportRow>();
   const row = (agentId: string) => {
     const id = catalogOf(String(agentId));
     let r = rows.get(id);
-    if (!r) rows.set(id, (r = { catalogId: id, runs: 0, succeeded: 0, failed: 0, running: 0, lastRunAt: null, lastFailureAt: null, inputTokens: 0, outputTokens: 0, costUsd: 0, memoryItems: 0, memoryVerified: 0, memoryToCheck: 0, memoryProcedures: 0, memoryLessons: 0, memoryUpdatedAt: null, feedback: 0, feedbackPassed: 0 }));
+    if (!r) rows.set(id, (r = { catalogId: id, runs: 0, succeeded: 0, failed: 0, running: 0, lastRunAt: null, lastFailureAt: null, inputTokens: 0, outputTokens: 0, costUsd: 0, memoryItems: 0, memoryVerified: 0, memoryToCheck: 0, memoryProcedures: 0, memoryLessons: 0, memoryUpdatedAt: null, feedback: 0, feedbackPassed: 0, goalRuns: 0, tasksAssigned: 0, tasksCompleted: 0, tasksFailed: 0, tasksBlocked: 0, tasksAwaitingApproval: 0, goalTasks: 0, deliverables: 0, deliverablesVerified: 0, approvalsPending: 0 }));
     return r;
   };
   const later = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
@@ -74,6 +123,7 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
     r.lastRunAt = later(r.lastRunAt, iso(x.last_run)); r.lastFailureAt = later(r.lastFailureAt, iso(x.last_failure));
     r.inputTokens += Number(x.input_tokens); r.outputTokens += Number(x.output_tokens);
     r.costUsd = Math.round((r.costUsd + Number(x.cost)) * 10000) / 10000;
+    r.goalRuns += Number(x.goal_runs ?? 0);
   }
   for (const x of memory) {
     const r = row(x.agent_id as string);
@@ -81,5 +131,12 @@ export async function agentReports(db: Db, memoryReady: boolean): Promise<{ wind
     r.memoryProcedures += Number(x.procedures ?? 0); r.memoryLessons += Number(x.lessons ?? 0); r.memoryUpdatedAt = later(r.memoryUpdatedAt, iso(x.updated));
   }
   for (const x of feedback) { const r = row(x.agent_id as string); r.feedback += Number(x.n); r.feedbackPassed += Number(x.passed); }
-  return { windowDays: REPORT_WINDOW_DAYS, agents: [...rows.values()].sort((a, b) => a.catalogId.localeCompare(b.catalogId)) };
+  for (const x of tasks) {
+    const r = row(x.agent_id as string);
+    r.tasksAssigned += Number(x.n); r.tasksCompleted += Number(x.completed); r.tasksFailed += Number(x.failed); r.tasksBlocked += Number(x.blocked);
+    r.tasksAwaitingApproval += Number(x.awaiting); r.goalTasks += Number(x.goal_tasks);
+  }
+  for (const x of delivered) { const r = row(x.agent_id as string); r.deliverables += Number(x.n); r.deliverablesVerified += Number(x.verified); }
+  for (const x of pending) row(x.agent_id as string).approvalsPending += Number(x.n);
+  return { windowDays: REPORT_WINDOW_DAYS, workRecorded: workReady, agents: [...rows.values()].sort((a, b) => a.catalogId.localeCompare(b.catalogId)) };
 }

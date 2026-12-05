@@ -12,6 +12,12 @@ import { planOffice } from "../office/model";
 import { useN8nRuns } from "../../n8n/runs";
 import { buildingDisplayName } from "../../modules/names";
 import { SELF_REPORTS, reportsLive } from "../../selfReports/selfReports";
+import { LifestyleSection } from "./LifestyleSection";
+import { agentReadiness } from "../../missions/agentReadiness";
+import { observedFor } from "./rosterModel";
+import { agentStatuses } from "../../registry/agentStatus";
+import { buildRegistry } from "../../registry/registry";
+import { useIntel } from "../../intel/state";
 
 /**
  * The agent's daily routine settings (Agents → Workday, and the map's agent sheet): where it lives
@@ -26,13 +32,15 @@ const dayTime = (t: number, tz: string) => `${new Intl.DateTimeFormat("en-US", {
 const zoneName = (tz: string) => (tz === DEFAULT_TIME_ZONE ? "New York" : tz);
 
 export function RoutinePanel({ agentId }: { agentId: string }) {
-  const { catalog } = useAtlas();
+  const { catalog, repos } = useAtlas();
   const personaId = identityFor(agentId, catalog.agents).personaId;
   const ids = useMemo(() => [personaId], [personaId]);
   const { ops: all, source, fetchedAt, message } = useRoutineOps(ids);
   const ops = all.get(personaId);
   const held = useRoutineHeld().has(personaId);
   const where = useWhere(personaId);
+  const { telemetry: intel } = useIntel();
+  const status = useMemo(() => agentStatuses(catalog.agents, new Map(buildRegistry(catalog, repos, intel).map((e) => [e.profile.id, e.telemetry]))).get(personaId)?.status, [catalog, repos, intel, personaId]);
   const n8n = useN8nRuns();
   const job = useMemo(() => agentJobs(catalog).find((j) => j.agentId === personaId), [catalog, personaId]);
   const desk = useMemo(() => {
@@ -43,6 +51,9 @@ export function RoutinePanel({ agentId }: { agentId: string }) {
     const i = plan.workstations.findIndex((w) => w.agentId === personaId);
     return i < 0 ? null : { n: i + 1, of: plan.workstations.length, office: project.name };
   }, [catalog, job, personaId]);
+  const entry = catalog.agents.find((a) => a.id === personaId);
+  // The same readiness the Agents tab shows, live run evidence included (a failed or stale agent gets a note).
+  const readiness = entry ? agentReadiness({ catalogStatus: entry.status, trigger: entry.trigger, observed: observedFor(status) }) : null;
   if (!ops || !job) return <p className="muted small">No routine: this isn't an active named agent.</p>;
   const approvals = ops.workflows.filter((w) => w.approval);
   return (
@@ -72,6 +83,8 @@ export function RoutinePanel({ agentId }: { agentId: string }) {
           <SelfReport personaId={personaId} live={reportsLive(SELF_REPORTS, n8n.value?.state === "ok" ? n8n.value.workflows : null)} known={n8n.value?.state === "ok"} />
         </dd>
       </dl>
+
+      <LifestyleSection personaId={personaId} readiness={readiness} />
 
       <div className="section-title">Workflows it owns</div>
       {ops.workflows.length === 0 ? (

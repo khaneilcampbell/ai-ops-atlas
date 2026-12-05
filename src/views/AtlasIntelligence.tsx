@@ -7,6 +7,7 @@ import { relative } from "../lib/time";
 import { useAtlas } from "../state";
 import { useIntel } from "../intel/state";
 import { usd } from "../intel/format";
+import { SocialIntelligenceSection } from "./SocialIntelligence";
 
 /**
  * Intel → Intelligence: what Atlas knows about each of its projects, from the catalog and the
@@ -89,6 +90,7 @@ export function AtlasIntelligenceView() {
           </tbody>
         </table>
       </section>
+      <SocialIntelligenceSection />
     </div>
   );
 }

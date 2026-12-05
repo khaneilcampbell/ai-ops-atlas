@@ -37,7 +37,7 @@ From the outside in. **A layer may import from layers below it, never above.**
 | --- | --- | --- | --- |
 | Screens | `views/`, `components/`, `App.tsx` | React components, 3D scenes, panels | everything below |
 | 3D world data | `views/map3d/*Plan.ts`, `views/office/*Plan.ts`, `mapLayout.ts` (moving to `src/world/` in a later phase) | positions, footprints, routes, building shapes as plain data | domain, shared |
-| Domain | `registry/`, `catalog/`, `tasks/`, `workflows/`, `execution/`, `missions/`, `executive/`, `operations/`, `business/`, `finance/`, `intel/`, `intelligence/`, `interaction/`, `routine/`, `lifestyle/`, ... | rules and decisions as plain functions and small stores | other domain modules, shared |
+| Domain | `registry/`, `catalog/`, `tasks/`, `workflows/`, `execution/`, `missions/`, `executive/`, `operations/`, `business/`, `finance/`, `intel/`, `intelligence/`, `interaction/`, `routine/`, `lifestyle/`, `socialIntelligence/`, ... | rules and decisions as plain functions and small stores | other domain modules, shared |
 | Shared | `lib/` | storage, site requests, time, search, environment | nothing in `src/` above it |
 
 Known exceptions on `main` (audit H1/H2, being removed, not to be copied): `registry/agentStatus.ts`,
@@ -58,6 +58,7 @@ number arrive when that PR merges.
 | Building names, modules, desks | `catalog/workspace/buildings.yaml`, `workspace.yaml` | `modules/`, `catalog/buildings.ts` |
 | Map objects | `src/inventory/mapInventory.ts` (checked by CI) | n/a |
 | Building shape shared by outside and inside | per building, e.g. Business Operations Center `SHAPE` in `views/office/businessHqInteriorPlan.ts` + Blender script | consistency tests (see `CLAUDE.md`) |
+| Social intelligence policy (levels, budgets, the code ceiling) | `src/socialIntelligence/policy.ts` `SERVER_CEILING`; device key `atlas:city-intelligence` can only lower it | `effectivePolicy`, `budget.ts` `admit` |
 | Strategic goals (life vision → domains → objectives → milestones → initiatives) | Postgres `atlas.goals` (0001 + 0007), drafts in `src/strategy/seeds.ts` | `src/strategy/` |
 | Agent live status | GitHub runs, n8n runs, D1 reports | `registry/telemetry.ts`, `registry/agentStatus.ts` |
 | Hosting, spend caps | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | those modules |
