@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "../catalog";
 import type { Agent } from "../catalog/types";
-import { previewRun, runnableTasks, runsByHand } from "./onDemand";
+import { MISSION_LIMITS } from "./types";
+import { validIdem } from "../n8n/startable";
+import { missionFor, n8nWorkflowIds, previewRun, runnableTasks, runsByHand, startKeyOf } from "./onDemand";
 
 const byId = (id: string) => catalog.agents.find((a) => a.id === id)!;
 const priya = byId("atlas-health-monitor");
@@ -90,8 +92,43 @@ describe("previewRun", () => {
     expect(previewRun({ agent: observer, catalog, task: null, text: "Summarise last week", mode: "dry_run" }).verdict).toBe("needs_approval");
   });
 
-  it("says live runs aren't on yet", () => {
+  it("sends tasks without a direct start to Mission Control", () => {
     const p = previewRun({ agent: priya, catalog, task: health, text: "", mode: "live" });
-    expect(p.notes.join(" ")).toMatch(/Run now isn't switched on yet/);
+    expect(p.route).toBe("mission");
+    expect(p.headline).toBe("Ready to send to Mission Control.");
+    expect(p.plan.join(" ")).toMatch(/Mission Control plans the steps/);
+    expect(p.notes.join(" ")).not.toMatch(/isn't switched on/);
+  });
+});
+
+describe("Run now routes", () => {
+  it("finds n8n workflow ids in an automation's links", () => {
+    expect(n8nWorkflowIds({ links: [{ label: "n8n workflow", url: "https://x.app.n8n.cloud/workflow/Zd379gPsiCcBQfwo" }, { label: "Docs", url: "https://example.com" }] })).toEqual(["Zd379gPsiCcBQfwo"]);
+    expect(startKeyOf({ links: [{ label: "n8n", url: "https://x.app.n8n.cloud/workflow/NotOnTheList123" }] })).toBeUndefined();
+  });
+
+  it("starts allow-listed workflows directly through the signed n8n start", () => {
+    for (const owner of ["career-studio-lead", "commerce-operations-manager"]) {
+      const agent = byId(owner);
+      const direct = runnableTasks(agent, catalog).filter((t) => t.startKey);
+      expect(direct.length, owner).toBeGreaterThan(0);
+      const p = previewRun({ agent, catalog, task: direct[0], text: "", mode: "live" });
+      expect(p.route).toBe("n8n");
+      expect(p.plan.join(" ")).toMatch(/signed n8n start/);
+    }
+  });
+
+  it("writes a mission inside the engine's limits", () => {
+    const health = runnableTasks(priya, catalog).find((t) => t.automationId === "atlas-system-health-check")!;
+    const m = missionFor(priya, "Priya", health, "Focus on the web page");
+    expect(m.title).toMatch(/^On demand · Priya: /);
+    expect(m.objective).toMatch(/extra instructions: Focus on the web page/);
+    const long = missionFor(priya, "Priya", null, "x".repeat(2000));
+    expect(long.objective.length).toBeLessThanOrEqual(MISSION_LIMITS.maxObjectiveChars);
+    expect(long.title.length).toBeLessThanOrEqual(120);
+  });
+
+  it("uses idempotency keys the start accepts", () => {
+    expect(validIdem(`run:${"commerce-operations-manager"}:mabc12`)).toBe(true);
   });
 });
