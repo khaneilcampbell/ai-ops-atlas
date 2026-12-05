@@ -441,8 +441,8 @@ agents:
     framework: Atlas server engine (Cloudflare Pages Functions + PostgreSQL) + n8n dispatch
     owned_by: agent-operations-lead            # same owner as Atlas Step Runner, the other goal-to-n8n bridge
     runtime: Atlas web site functions; n8n Cloud for dispatched tasks
-    status: paused
-    trigger: 'Goal from Khaneil in Mission Control. Held paused in Atlas by Khaneil (2026-11-29) although Atlas · Executive Dispatch and Atlas · Executive Schedule (every 30 minutes) are published in n8n (checked 2026-12-04)'
+    status: active
+    trigger: 'Goal from Khaneil in Mission Control; Atlas · Executive Schedule (published in n8n) reconciles every 30 minutes'
     source: server/executive/engine.ts
     links:
       - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
@@ -473,6 +473,8 @@ agents:
         event: 'Two n8n drafts added, both unpublished and never run: Atlas · Director Planner (one capped planning call, off until Khaneil sets ATLAS_DIRECTOR_MODEL_PLANNING) and Atlas · Mission Reconciliation (every 15 minutes, no model call, creates no work)'
       - at: 2026-12-04
         event: "Autonomy lowered from level 2 to level 1 at Khaneil's request (Intel review: paused, no telemetry to Atlas, no documented kill switch). The kill switch is now written down. Still paused; the engine's own default is still level 2"
+      - at: 2026-12-05
+        event: "Khaneil chose to keep Atlas · Executive Schedule and Atlas · Executive Dispatch switched on, so Atlas now shows it active. Their report-back key (n8n credential Atlas bridge (callback)) does not match the site's N8N_BRIDGE_CALLBACK_TOKEN today: the site refused the same key with 401 on Compass reports run 1868"
     registry:
       title: Executive Intelligence Director
       version: 1.0.0

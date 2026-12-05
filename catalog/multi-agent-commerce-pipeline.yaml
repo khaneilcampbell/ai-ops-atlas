@@ -31,8 +31,8 @@ agents:
     feeds: [shopify-publisher]   # verified 2026-11-24: its approval email links the approve form that Approve and Publish Product runs on
     model: claude-sonnet-5-5
     runtime: n8n Cloud
-    status: active
-    trigger: Monday and Thursday 10am, at most 2 new designs per 7 days
+    status: paused
+    trigger: Paused in n8n since 2026-12-05 while Canva credits are out (was Monday and Thursday 10am, at most 2 new designs per 7 days)
     last_run: 2026-11-16T15:00:00Z
     history:
       - at: 2026-11-11
@@ -41,6 +41,8 @@ agents:
         event: Add product idea n8n workflow got a signed Atlas Start webhook as an unpublished draft; ideas can come from the Atlas Task Center once Khaneil publishes it
       - at: 2026-11-19
         event: Add product idea published with the Atlas Start webhook on Khaneil's OK; ideas can now be queued from the Atlas Task Center as well as the form
+      - at: 2026-12-05
+        event: "Paused at Khaneil's request: Commerce · Design product unpublished in n8n (last live version dde928aa) because Canva credits are out and runs made no designs"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/Pu57gD8f9Dz9gIbq
