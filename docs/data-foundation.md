@@ -115,6 +115,7 @@ key or agent key is ever in the app.
 | `GET records/<table>/<id>` | both | One record |
 | `POST records/<table>` | both | Create, or create-or-update by `id` |
 | `POST runs` | both | Record a run's start, progress or finish |
+| `POST runs/mirror` | Khaneil, and keys with `mirrorRuns` (only `self-reports`) | `{ "runs": [...] }`, at most 150: record runs other agents made in n8n or GitHub under their catalog ids (below) |
 | `POST notes` | both | Add an AI summary, recommendation, extraction or risk to a record |
 | `POST approvals` | both | Ask Khaneil before something consequential |
 | `GET approvals/<id>` | both (agents: their own) | Is it still pending, approved, rejected or expired |
@@ -192,6 +193,26 @@ or, on failure, `"status": "failed", "error": "<short reason>"` (an error is req
 are cut to 2,000 characters). A run that already finished can't change to a different end state
 (`409`); repeating the same end state answers `"unchanged"`. An agent key can only record runs
 under its own id.
+
+### Every agent's runs (runs/mirror)
+
+Most agents have no key of their own, so the self-reports workflow records their runs for them: after
+each cycle it posts every n8n execution and GitHub Actions run it read (Khaneil, 2026-12-04). Each run
+is `{ catalogId, source: "n8n" | "github" | "on-demand", externalId, status, startedAt, finishedAt?,
+workflowId? }`, plus `model`, `inputTokens`, `outputTokens`, `costUsd`, `resultSummary` and `error`
+for callers that have them. Nothing else is accepted: no inputs, prompts, outputs or secrets.
+
+- The row's `agent_id` is the catalog id, so the agent pages, the Work report tab and
+  `GET reports/agents` count it with no mapping.
+- Idempotency: the run's key is `run:<source>:<externalId>:<catalogId>`. Posting it again only
+  updates it; a finished run never goes back to running; `timed_out` is never accepted.
+- A run an agent key already recorded itself (same external run id under that key, e.g. task-writer)
+  is skipped and counted as `alreadyRecorded`, so it is never counted twice.
+- Bad runs are refused one by one (`refused: [{ index, reason }]`) and the rest are kept. The whole
+  batch is one SQL statement, so it fits the 5-second statement limit.
+- Server code uses the same path: `recordAgentRun(db, run, { memoryReady })` in
+  `server/data/runRecorder.ts` (the on-demand Run button records its runs as `source: "on-demand"`).
+  `runLinkOf` turns a stored run back into its n8n or GitHub link.
 
 ### Context
 

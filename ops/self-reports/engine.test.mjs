@@ -518,6 +518,31 @@ describe("autonomy: level, limits and evidence for the next level", () => {
   });
 });
 
+describe("runs for the Atlas database", () => {
+  it("files each run under the catalog entry that links its workflow, keyed by source and run id", () => {
+    const { agents, ctx } = synthetic();
+    const hand = agents.find((a) => a.id === "hand-runner");
+    hand.owned[0].n8n = ["wfManual01"];
+    const runs = E.mirrorRunsOf(agents, ctx).flat();
+    expect(runs.filter((r) => r.workflowId === "wfManual01").every((r) => r.catalogId === "hand-runner-sync")).toBe(true);
+    expect(runs.filter((r) => r.catalogId === "steady-scheduler")).toHaveLength(8);
+    const gh = runs.filter((r) => r.source === "github");
+    expect(gh.map((r) => r.status)).toEqual(["failed", "succeeded", "failed", "succeeded"]);
+    expect(gh[0]).toMatchObject({ catalogId: "flaky-builder", workflowId: "demo/app/build.yml" });
+    expect(runs.every((r) => typeof r.externalId === "string" && r.finishedAt)).toBe(true);
+    for (let i = 1; i < runs.length; i++) expect(Date.parse(runs[i - 1].startedAt)).toBeGreaterThanOrEqual(Date.parse(runs[i].startedAt));
+  });
+  it("leaves out runs with no id or an unknown status, keeps running ones open, and splits into batches", () => {
+    const { agents, ctx } = synthetic();
+    const many = Array.from({ length: E.MIRROR_BATCH + 5 }, (_, i) => ({ id: "x" + i, startedAt: new Date(NOW - i * 60000).toISOString(), stoppedAt: null, status: i === 0 ? "running" : "success", mode: "trigger" }));
+    ctx.execs.set("wfSteady01", [...many, { startedAt: new Date(NOW).toISOString(), status: "success" }, { id: "odd", startedAt: new Date(NOW).toISOString(), status: "unknown" }]);
+    const batches = E.mirrorRunsOf(agents.filter((a) => a.id === "steady-scheduler"), ctx);
+    expect(batches.map((b) => b.length)).toEqual([E.MIRROR_BATCH, 5]);
+    expect(batches[0][0]).toMatchObject({ externalId: "x0", status: "running", finishedAt: null });
+    expect(batches.flat().some((r) => r.externalId === "odd")).toBe(false);
+  });
+});
+
 describe("workforce intelligence: source health, figures, KPIs", () => {
   const det = (c, id) => c.details[id];
   it("counts busy GitHub workflows in full from GitHub's own totals, and says so", () => {

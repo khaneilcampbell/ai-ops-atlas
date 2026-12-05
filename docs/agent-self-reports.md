@@ -236,6 +236,28 @@ carries on with its day. Work comes first: at its desk or heading in, it skips t
 `report` in `planRoutine` (`src/routine/routine.ts`) and `reportPlace` in
 `src/views/map3d/routinePlaces.ts`. No building moves and no district changes size.
 
+## Every run in the Atlas database
+
+Khaneil, 2026-12-04: every agent's runs are recorded in the Atlas database, without a key per agent.
+After Build Reports, the **Plan Run Mirror** Code node (`ops/self-reports/n8n/run-mirror.n8n`) turns every
+run the cycle read, for every agent and not only those due, into batches of at most 150
+(`mirrorRunsOf` in the engine). An HTTP Request node, **Record Runs in Atlas**, posts each batch to
+`POST /api/hooks/data/runs/mirror` on the site with the **Atlas reports** credential. The site
+records each run under the catalog entry that links its workflow (an owned automation's runs go
+under that automation, not its lead), keyed by source and run id, so the next cycle only updates it
+(docs/data-foundation.md, "Every agent's runs"). Status, times and workflow id only.
+
+Add in n8n after the pull request merges (not published without Khaneil's OK):
+1. A Code node **Plan Run Mirror** with the code `node ops/self-reports/build-n8n.mjs` prints for it,
+   connected from Build Reports as its **first** branch, so it finishes before the Run Log row.
+2. An HTTP Request node **Record Runs in Atlas** after it: POST, URL
+   the same site address as the Read Atlas Records node with `runs/mirror` in place of
+   `reports/agents`, Authentication: Generic → Bearer
+   Auth → **Atlas reports**, body JSON `={{ { runs: $json.runs } }}`, Options → Response → Include
+   Response Headers and Status and Never Error on, so a refusal is logged, not fatal.
+3. Paste the new Build Reports and Run Log Row code too. A refused batch shows in the Run Log's
+   problems with a retry.
+
 ## Setup
 
 The Atlas records part needs its own data key; until then the reports say "Not connected" and why.

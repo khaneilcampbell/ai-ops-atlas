@@ -1230,6 +1230,47 @@ function agentFiles(c) {
   });
 }
 
+// ---------------------------------------------------------------- runs for the Atlas database
+
+/** Most runs one POST runs/mirror call takes (server/data/runRecorder.ts MAX_RUNS_PER_CALL). */
+const MIRROR_BATCH = 150;
+const MIRROR_STATUSES = ['running', 'succeeded', 'failed', 'cancelled'];
+/**
+ * Every run this cycle read, as the Atlas database records it (Khaneil, 2026-12-04: every agent's runs in the
+ * database). Each run goes under the catalog entry that links its workflow (an owned automation's runs under
+ * that automation, not its lead), keyed by source and run id, so posting it again only updates it. Status,
+ * times and workflow id only: no inputs, outputs or payloads. Runs with no id or an unknown status are left out.
+ * Returns batches of at most MIRROR_BATCH runs, newest first.
+ */
+function mirrorRunsOf(agents, ctx) {
+  const out = new Map();
+  const add = (catalogId, r) => { if (MIRROR_STATUSES.includes(r.status)) out.set(r.source + ':' + r.externalId + ':' + catalogId, { catalogId, ...r }); };
+  for (const a of agents || []) {
+    const entries = [{ id: a.id, n8n: ownN8n(a), gh: (a.gh || []).filter((g) => (g.entry || a.id) === a.id) },
+      ...(a.owned || []).map((o) => ({ id: o.id, n8n: o.n8n || [], gh: (a.gh || []).filter((g) => g.entry === o.id) }))];
+    for (const en of entries) {
+      for (const w of en.n8n) for (const e of ctx.execs.get(w) || []) {
+        if (e.id == null || !e.startedAt) continue;
+        const st = e.status === 'canceled' ? 'cancelled' : n8nRun(e, w).status;
+        add(en.id, { source: 'n8n', externalId: String(e.id), workflowId: w, status: st, startedAt: e.startedAt, finishedAt: st === 'running' ? null : e.stoppedAt || null });
+      }
+      for (const g of en.gh) {
+        const k = g.repo + '/' + g.file;
+        for (const r of ctx.ghRuns.get(k) || []) {
+          const started = r.run_started_at || r.created_at;
+          if (r.id == null || !started) continue;
+          const st = githubRun(r, g.file).status;
+          add(en.id, { source: 'github', externalId: String(r.id), workflowId: k.slice(0, 120), status: st, startedAt: started, finishedAt: st === 'running' ? null : r.updated_at || null });
+        }
+      }
+    }
+  }
+  const runs = [...out.values()].sort((x, y) => Date.parse(y.startedAt) - Date.parse(x.startedAt));
+  const batches = [];
+  for (let i = 0; i < runs.length; i += MIRROR_BATCH) batches.push(runs.slice(i, i + MIRROR_BATCH));
+  return batches;
+}
+
 // @export-start (left out when pasted into n8n)
-module.exports = { DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, figureRows, healthRows, kpiRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA, STATUS, KPI_MIN_SAMPLE, COMPLETENESS_METHOD, SCORE_METHOD, databaseStatus, sourceHealthOf, completenessOf, metricsOf, kpisOf, rateTarget, briefingOf, reportIdOf };
+module.exports = { DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, figureRows, healthRows, kpiRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA, STATUS, KPI_MIN_SAMPLE, COMPLETENESS_METHOD, SCORE_METHOD, databaseStatus, sourceHealthOf, completenessOf, metricsOf, kpisOf, rateTarget, briefingOf, reportIdOf, mirrorRunsOf, MIRROR_BATCH };
 // @export-end
