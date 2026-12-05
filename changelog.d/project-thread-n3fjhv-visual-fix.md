@@ -1,1 +1,1 @@
-- 2026-12-05 · Fixed two screenshot tests that still expected the Database Task Writer to need publishing and 50 automations, after it went live and Tech Accessories Price Watch joined (#PR)
+- 2026-12-05 · Fixed two screenshot tests that still expected the Database Task Writer to need publishing and 50 automations, after it went live and Tech Accessories Price Watch joined (#644)
