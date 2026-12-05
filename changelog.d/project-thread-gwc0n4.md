@@ -1,0 +1,1 @@
+- 2026-12-05 · Mission Control now shows the objective behind every plan as a simple journey: where it stands, what it costs, what you need to do, the plan as numbered steps with who does each, what done means and any quick questions. Dry run only (#638)

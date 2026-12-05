@@ -94,3 +94,25 @@
   .mc-col { min-width: 150px; }
   .mc-turn.you > p { max-width: 100%; }
 }
+
+/* Atlas Intelligence 2.0, Phase 1: the objective as a journey (design A, 2026-12-05). */
+.mc-journey { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.mc-j-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.mc-j-tile { display: flex; flex-direction: column; gap: var(--space-1); background: var(--forest-900); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-5) var(--space-6); min-width: 0; }
+.mc-j-tile small, .mc-j-tile span { font-size: var(--text-xs); color: var(--on-dark-2); }
+.mc-j-tile b { font-size: var(--text-2xl); color: var(--on-dark); }
+.mc-j-tile.todo { border-color: var(--gold-deep); background: var(--gold-soft); }
+.mc-j-tile.todo small { color: var(--gold); }
+.mc-j-plan { display: flex; flex-direction: column; gap: var(--space-4); }
+.mc-j-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-5); }
+.mc-j-steps li { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-xs); color: var(--on-dark-2); min-width: 0; }
+.mc-j-steps li b { font-size: var(--text-sm); color: var(--on-dark); }
+.mc-j-num { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--gold); color: var(--gold); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: var(--text-xs); box-sizing: border-box; margin-bottom: var(--space-2); }
+.mc-j-steps .tone-warn { color: var(--warn); }
+.mc-j-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.mc-j-box { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-xs); color: var(--on-dark-2); background: var(--forest-900); border-radius: var(--radius-sm); padding: var(--space-5) var(--space-6); min-width: 0; }
+.mc-j-box b { color: var(--on-dark); font-size: var(--text-sm); }
+.mc-j-box ul { margin: 0; padding-left: var(--space-8); display: flex; flex-direction: column; gap: var(--space-1); }
+.mc-details > summary { cursor: pointer; font-size: var(--text-xs); font-weight: 600; color: var(--on-dark-2); }
+.mc-details[open] { display: flex; flex-direction: column; gap: var(--space-4); }
+@media (max-width: 640px) { .mc-j-answers, .mc-j-two { grid-template-columns: minmax(0, 1fr); } }
