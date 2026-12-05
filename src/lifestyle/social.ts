@@ -156,6 +156,35 @@ export function dailyMeetups(input: { members: readonly SocialMember[]; graph: S
   return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
 }
 
+/** The spots meetups take today and for how many (with eventBookings, what an agent's own outing checks). */
+export function meetupBookings(meetups: readonly Meetup[]): SpotBooking[] {
+  return meetups.map((m) => ({ option: m.spot.option, at: m.at, until: m.until, count: m.guests.length + 1 }));
+}
+
+/** Each spot's capacity and today's bookings there, for lifestyleWeigher. */
+export interface SpotCrowd {
+  capacity: ReadonlyMap<string, number>;
+  bookings: readonly SpotBooking[];
+  /** The City life pace's stay multiplier (PACE_STAY), so the check covers the longest it might stay. */
+  stayScale?: number;
+}
+
+export function spotCrowd(spots: readonly MeetupSpot[], bookings: readonly SpotBooking[], stayScale = 1): SpotCrowd {
+  const capacity = new Map<string, number>();
+  for (const s of spots) capacity.set(s.option, Math.max(capacity.get(s.option) ?? 0, s.capacity));
+  return { capacity, bookings, stayScale };
+}
+
+/** True when a gathering already fills the spot at some moment between `at` and `until` (no room for one more). */
+export function spotFull(crowd: SpotCrowd, option: string, at: number, until: number): boolean {
+  const cap = crowd.capacity.get(option);
+  if (cap === undefined) return false;
+  const here = crowd.bookings.filter((b) => b.option === option && at < b.until && until > b.at);
+  // The busiest moment is at one of the bookings' starts (or at arrival).
+  const moments = [at, ...here.map((b) => b.at).filter((t) => t > at && t < until)];
+  return moments.some((t) => here.filter((b) => b.at <= t && b.until > t).reduce((n, b) => n + b.count, 0) >= cap);
+}
+
 /** What each agent is down for, as the planner takes it (RoutineInput.gatherings). */
 export function meetupGatherings(meetups: readonly Meetup[], names: ReadonlyMap<string, string>): Map<string, Gathering[]> {
   const out = new Map<string, Gathering[]>();

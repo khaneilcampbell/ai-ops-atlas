@@ -6,6 +6,7 @@ import { clearFreeTime, freeTimeAvailability, requestFreeTime, useFreeTimeReques
 import { useRoutineHeld, useRoutines } from "../../routine/useRoutineOps";
 import { DEFAULT_TIME_ZONE } from "../../routine/cron";
 import { useCitySocial } from "../map3d/citySocial";
+import { useAtlas } from "../../state";
 import type { AgentReadinessResult } from "../../missions/agentReadiness";
 
 /**
@@ -31,6 +32,7 @@ export function LifestyleSection({ personaId, readiness }: { personaId: string; 
   const held = heldAll.has(personaId);
   const requests = useFreeTimeRequests();
   const social = useCitySocial();
+  const { setView } = useAtlas();
   const [more, setMore] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const routine = routines.get(personaId);
@@ -38,7 +40,8 @@ export function LifestyleSection({ personaId, readiness }: { personaId: string; 
   if (!routine) return (
     <>
       <div className="section-title">Lifestyle · simulated</div>
-      <p className="muted small">Open the 3D map to see its day in the city: the Lifestyle picture comes from the same plan the map draws.</p>
+      <p className="muted small">Its day in the city starts when the map is open: the Lifestyle picture comes from the same plan the map draws, and stays live here once the map has been opened.</p>
+      <div className="lifestyle"><div className="ls-quick"><button type="button" onClick={() => setView("map")}>Open the map</button></div></div>
     </>
   );
   const now = Date.now();

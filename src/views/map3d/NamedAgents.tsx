@@ -15,7 +15,7 @@ import { useN8nRuns } from "../../n8n/runs";
 import { SELF_REPORTS, reportTimeOn, reportsLive } from "../../selfReports/selfReports";
 import { DEFAULT_TIME_ZONE } from "../../lib/timezone";
 import { lifestyleWeigher } from "../../lifestyle/utility";
-import { dailyMeetups, lifestyleContext, meetupGatherings, socialGraph } from "../../lifestyle/social";
+import { dailyMeetups, lifestyleContext, meetupBookings, meetupGatherings, socialGraph, spotCrowd } from "../../lifestyle/social";
 import { hoverLabel } from "../../lifestyle/labels";
 import { PACE_STAY, useCityLife } from "../../lifestyle/citySettings";
 import { dailyEvents, eventBookings, eventGatherings, eventSpans } from "../../lifestyle/events";
@@ -239,6 +239,8 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
     return out;
   }, [meetups, events, names]);
   useEffect(() => publishCitySocial({ graph, meetups, events, names, spots }), [graph, meetups, events, names, spots]);
+  // Who is already down for each spot today, so an agent's own outing skips one that a meetup or event fills.
+  const crowd = useMemo(() => spotCrowd(spots, [...eventBookings(events), ...meetupBookings(meetups)], PACE_STAY[pace]), [spots, events, meetups, pace]);
   const envs = useMemo(() => new Map<string, RoutineEnv | null>(ids.map((id) => {
     const env = routes ? routineEnv(routes, id) : null;
     return [id, env && rides ? withTrips(env, rides, id) : env];
@@ -255,11 +257,11 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
       const report = at !== null && reportPlace ? { at, option: reportPlace } : null;
       if (!env || !o) continue;
       rides?.beginPlan(id);
-      out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report, weigh: lifestyleWeigher(id), gatherings: gatherings.get(id) ?? null, stayScale: PACE_STAY[pace] }));
+      out.set(id, planRoutine({ personaId: id, ops: o, env, now: ops.now, held: held.has(id), outing: freeTime.get(id) ?? null, report, weigh: lifestyleWeigher(id, undefined, crowd), gatherings: gatherings.get(id) ?? null, stayScale: PACE_STAY[pace] }));
       rides?.endPlan(id);
     }
     return out;
-  }, [ids, envs, rides, ops.ops, ops.now, held, freeTime, reporting, reportPlace, gatherings, pace]);
+  }, [ids, envs, rides, ops.ops, ops.now, held, freeTime, reporting, reportPlace, gatherings, pace, crowd]);
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
   // Café seats and counter places, shared out across everyone's visits so no two agents take one chair.
@@ -422,12 +424,13 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
       }
     }
   });
-  // The open card's activity and timings refresh every second.
+  // The open card's activity and timings, and the hover line while the pointer rests on an agent, refresh every second.
+  const ticking = open !== null || hover !== null;
   useEffect(() => {
-    if (open === null) return;
+    if (!ticking) return;
     const id = window.setInterval(() => setCardTick((n) => n + 1), 1000);
     return () => window.clearInterval(id);
-  }, [open]);
+  }, [ticking]);
   const updateBadge = () => {
     const u = mat.badge.uniforms;
     u.uViewport.value.set(size.width, size.height);
