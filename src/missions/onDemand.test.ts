@@ -93,7 +93,8 @@ describe("previewRun", () => {
   });
 
   it("sends tasks without a direct start to Mission Control", () => {
-    const p = previewRun({ agent: priya, catalog, task: health, text: "", mode: "live" });
+    const duty = tasks.find((t) => t.source === "responsibility")!;
+    const p = previewRun({ agent: priya, catalog, task: duty, text: "", mode: "live" });
     expect(p.route).toBe("mission");
     expect(p.headline).toBe("Ready to send to Mission Control.");
     expect(p.plan.join(" ")).toMatch(/Mission Control plans the steps/);
@@ -108,7 +109,7 @@ describe("Run now routes", () => {
   });
 
   it("starts allow-listed workflows directly through the signed n8n start", () => {
-    for (const owner of ["career-studio-lead", "commerce-operations-manager"]) {
+    for (const owner of ["career-studio-lead", "commerce-operations-manager", "atlas-health-monitor", "agent-operations-lead", "soc-detection-lead"]) {
       const agent = byId(owner);
       const direct = runnableTasks(agent, catalog).filter((t) => t.startKey);
       expect(direct.length, owner).toBeGreaterThan(0);

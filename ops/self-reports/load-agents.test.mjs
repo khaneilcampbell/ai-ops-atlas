@@ -17,7 +17,7 @@ const INVENTORY = JSON.stringify({ buildings: [
   ...["khaneilcampbell-com", "khaneilcampbell-profile", "multi-agent-commerce-pipeline", "project-intelligence-hub", "splunk-bruteforce-detection-lab"].map((p) => ({ id: "project:" + p, source: "catalog/" + p + ".yaml" })),
 ] });
 
-function runAt(hhmm, { mode = "trigger", listing = "fail", overrides = {} } = {}) {
+function runAt(hhmm, { mode = "trigger", listing = "fail", overrides = {}, ran = [] } = {}) {
   const [hour, minute] = hhmm.split(":").map(Number);
   const zoned = { hour, minute, toFormat: (f) => (f === "HH:mm" ? hhmm : "Mon 30 Nov 2026, " + hhmm), toUTC: () => ({ toISO: () => "2026-11-30T00:00:00.000Z" }) };
   const DateTime = { now: () => ({ setZone: () => zoned }) };
@@ -35,7 +35,7 @@ function runAt(hhmm, { mode = "trigger", listing = "fail", overrides = {} } = {}
   };
   const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
   const fn = new AsyncFunction("$", "$execution", "DateTime", loaderCode());
-  return fn.call({ helpers: { httpRequest } }, () => ({ isExecuted: mode === "manual" }), { mode }, DateTime).then((items) => items.map((i) => i.json));
+  return fn.call({ helpers: { httpRequest } }, (name) => ({ isExecuted: mode === "manual" || ran.includes(name) }), { mode }, DateTime).then((items) => items.map((i) => i.json));
 }
 
 describe("Load Agents (n8n Code node)", () => {
@@ -57,6 +57,11 @@ describe("Load Agents (n8n Code node)", () => {
     const last = Object.values(yamlSlots).sort().at(-1);
     expect((await runAt(last))[0].fullRebuild).toBe(true);
     expect((await runAt(Object.values(yamlSlots).sort()[0]))[0].fullRebuild).toBe(false);
+  });
+  it("Run now from Atlas (signed Atlas Start) reports on every agent, like a hand run", async () => {
+    const [r] = await runAt("03:00", { mode: "webhook", ran: ["Atlas Start"] });
+    expect(r.isManual).toBe(true);
+    expect(r.due.length).toBe(Object.keys(yamlSlots).length);
   });
   it("a run with no report time stops quietly instead of failing", async () => {
     expect(await runAt("03:00")).toEqual([]);

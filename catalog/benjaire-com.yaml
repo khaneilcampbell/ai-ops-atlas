@@ -1179,7 +1179,7 @@ agents:
     owned_by: atlas-health-monitor            # Agent Organization 2.0, 2026-12-01: missed-run checks are reliability work
     runtime: n8n Cloud
     status: active
-    trigger: Daily at 11am ET
+    trigger: Daily at 11am ET, or Run now in Atlas (signed start)
     observe:
       agent_feed: true
     # Posts a heartbeat to Atlas every day at 11am ET, so a stopped check shows as silent after 26 hours.
