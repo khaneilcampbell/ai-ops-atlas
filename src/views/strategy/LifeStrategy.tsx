@@ -7,6 +7,8 @@ import { useAtlas } from "../../state";
 import { agentAlignment, briefing, domainSummaries, kpiCards, type DashboardInput, type KpiCard } from "../../strategy/dashboard";
 import { canEditStrategy, type StoredStrategyState } from "../../strategy/client";
 import { STRATEGY_PAGES, type StrategyPage } from "../../strategy/commands";
+import { decisionQueue } from "../../strategy/decisions";
+import { overviewSummary } from "../../strategy/overview";
 import { takeRequestedPage } from "./openPage";
 import { useStrategyInput } from "./useStrategyInput";
 import { loadSettings, saveSettings, type StrategySettings } from "../../strategy/settings";
@@ -14,7 +16,8 @@ import type { EditContext } from "./GoalEditor";
 import { DecisionsTab } from "./DecisionsTab";
 import { AgentOperationsTab, IntelligenceTab, LifeVisionTab, ObjectivesTab, ReportsTab, SettingsTab, TimelineTab } from "./StrategyTabs";
 
-// The Life Strategy Center (Phase 2): an executive overview of Khaneil's life objectives, KPIs,
+// The Life Strategy Center: an executive overview (standard layout from src/strategy/overview.ts:
+// three answers, numbered steps, then details) of Khaneil's life objectives, KPIs,
 // domains, agent work and decisions. Read only. Every figure comes from src/strategy/dashboard.ts,
 // which says "not recorded" instead of guessing. Confirming and editing goals arrives in Phase 3.
 
@@ -93,9 +96,44 @@ function Overview({ input, settings, go }: { input: DashboardInput; settings: St
   const align = useMemo(() => agentAlignment(input), [input]);
   const drafts = input.seeds.filter((s) => s.level === "annual" && s.status === "proposed").length;
   const dated = input.seeds.filter((s) => s.targetDate && s.status !== "dropped" && s.status !== "achieved");
+  const waiting = useMemo(() => decisionQueue(input.approvals ?? [], input.tasks, input.seeds, settings.domainWeights, input.now).length, [input, settings.domainWeights]);
+  const sum = useMemo(() => overviewSummary(input, waiting), [input, waiting]);
+  const recorded = kpis.filter((k) => k.value.kind === "value");
+  const missing = kpis.filter((k) => k.value.kind !== "value");
 
   return (
     <>
+      {/* The standard layout: three plain answers, then numbered next steps, then the details. */}
+      <section className="ls-answers" aria-label="At a glance">
+        {[sum.stands, sum.moving].map((a) => (
+          <article key={a.question} className="ls-answer">
+            <span className="cc-eyebrow">{a.question}</span>
+            <b>{a.answer}</b>
+            <p>{a.detail}</p>
+          </article>
+        ))}
+        <article className="ls-answer next">
+          <span className="cc-eyebrow">{sum.next.question}</span>
+          <b>{sum.next.answer}</b>
+          <p>{sum.next.detail}</p>
+          {sum.next.page ? <button type="button" className="ls-btn" onClick={() => go(sum.next.page!)}>Open {sum.next.page}</button> : null}
+        </article>
+      </section>
+
+      <section className="cc-card" aria-label="Next steps">
+        <div className="cc-card-title"><span className="cc-eyebrow">Next steps</span></div>
+        <ol className="ls-steps">
+          {sum.steps.map((st) => (
+            <li key={st.n} className={st.done ? "done" : ""}>
+              <span className="ls-step-n" aria-hidden="true">{st.done ? "✓" : st.n}</span>
+              <span className="ls-step-title">{st.title}</span>
+              <span className="cc-meta">{st.status}</span>
+              <button type="button" className="cc-link" onClick={() => go(st.page)} aria-label={`${st.title}: open ${st.page}`}>{st.page}</button>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section className="cc-card ls-brief" aria-label="Executive briefing">
         <div className="cc-card-title">
           <span className="cc-eyebrow"><Icon name="spark" size={14} /> Executive briefing · facts</span>
@@ -118,9 +156,20 @@ function Overview({ input, settings, go }: { input: DashboardInput; settings: St
           <h2>Strategic indicators</h2>
           <button type="button" className="cc-link" onClick={() => go("Settings")}>Choose cards</button>
         </div>
-        <div className="ls-kpis">
-          {kpis.map((k) => <KpiTile key={k.id} kpi={k} mask={settings.maskPersonal} />)}
-        </div>
+        <p className="ls-section-note">The numbers that show progress. Each says where it comes from; nothing is estimated.</p>
+        {recorded.length ? (
+          <div className="ls-kpis">
+            {recorded.map((k) => <KpiTile key={k.id} kpi={k} mask={settings.maskPersonal} />)}
+          </div>
+        ) : null}
+        {missing.length ? (
+          <details className="cc-card ls-missing" open={!recorded.length && missing.length <= 3}>
+            <summary><b>{missing.length} not recorded yet</b> <span className="cc-link">Show why</span> <span className="cc-meta">{missing.map((k) => k.label).join(" · ")}</span></summary>
+            <ul className="ls-rows">
+              {missing.map((k) => <li key={k.id}><b>{k.label}</b><span className="cc-meta">{k.value.kind === "missing" ? k.value.reason : ""}</span></li>)}
+            </ul>
+          </details>
+        ) : null}
       </section>
 
       <section aria-label="Life domains">
@@ -128,9 +177,10 @@ function Overview({ input, settings, go }: { input: DashboardInput; settings: St
           <h2>Life domains</h2>
           <button type="button" className="cc-link" onClick={() => go("Objectives")}>{drafts} draft objectives to review</button>
         </div>
+        <p className="ls-section-note">Your six areas of life, each with its objectives and the agents that help.</p>
         <div className="ls-domains">
           {domains.map((d) => (
-            <article key={d.domain.id} className="cc-card ls-domain">
+            <article key={d.domain.id} className={`cc-card ls-domain d-${d.domain.id}`}>
               <span className="cc-eyebrow">{d.domain.label}</span>
               <p className="cc-meta">{d.domain.summary}</p>
               <ul className="ls-obj-mini">

@@ -22,6 +22,12 @@ for (const width of [1512, 390])
     await goTo(page, "Life Strategy");
     await settle(page, 2);
     await page.screenshot({ path: `${out}/overview-${width}.png`, fullPage: true });
+    // The standard layout (2026-12-05): three answers and the numbered next steps.
+    for (const name of ["At a glance", "Next steps", "Strategic indicators"]) {
+      const region = page.getByRole("region", { name, exact: true });
+      await region.scrollIntoViewIfNeeded();
+      await region.screenshot({ path: `${out}/${name.toLowerCase().replaceAll(" ", "-")}-${width}.png` });
+    }
     await page.locator(".ls-tabs button", { hasText: "Objectives" }).click();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/objectives-${width}.png`, fullPage: true });
