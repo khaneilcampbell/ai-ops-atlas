@@ -425,3 +425,18 @@
 .ilib-nav .lib-chip-n { color: var(--on-dark-2); }
 .ilib-nav .lib-link { color: var(--on-dark-2); }
 .ilib.phone .ilib-nav { border-bottom-color: var(--forest-line); }
+
+/* Agent work reports on Library Home (docs/agent-work-report-standard.md). */
+.ilib-reports { margin-top: var(--space-4); }
+.ilib-report-list { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-3); }
+.ilib-report-row { width: 100%; display: flex; align-items: center; gap: var(--space-5); padding: var(--space-4) var(--space-6); border: 1px solid var(--lib-line); border-radius: var(--radius-sm); background: var(--white); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ilib-report-row:hover { border-color: var(--gold); }
+.ilib-report-row:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.ilib-report-name { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ilib-report-name b { color: var(--forest-800); font-size: var(--text-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ilib-report-name .lib-sub { margin: 0; font-size: var(--text-xs); }
+.ilib-report-when { font-size: var(--text-sm); color: var(--ink-3); white-space: nowrap; }
+.lib-pill.f-current { background: rgba(79, 122, 82, 0.14); color: var(--good); } /* design-ok: status tint */
+.lib-pill.f-late { background: var(--gold-soft); color: var(--gold-deep); }
+.lib-pill.f-none { background: rgba(164, 72, 58, 0.12); color: var(--bad); } /* design-ok: status tint */
+.ilib-reports .lib-banner { margin: var(--space-4) 0 0; }

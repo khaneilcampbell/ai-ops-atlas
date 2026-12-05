@@ -85,3 +85,5 @@ XLSX") and keeps each one's own history.
 
 Live n8n workflows are not changed by this document. Updating them to send the new fields is a
 separate step that needs Khaneil's OK before publishing.
+
+Every agent must also be covered by a daily work report: see [agent-work-report-standard.md](agent-work-report-standard.md).

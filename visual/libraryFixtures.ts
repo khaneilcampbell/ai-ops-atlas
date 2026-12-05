@@ -76,7 +76,16 @@ export interface LibrarySample {
 export function librarySamples(now: number): LibrarySample[] {
   const at = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000).toISOString();
   const src = (agent: string, execution: string, hoursAgo: number, extra: Partial<IngestBody["source"]> = {}): IngestBody["source"] => ({ agent, execution, producedAt: at(hoursAgo), via: "n8n", ...extra });
+  // Agent work reports (docs/agent-work-report-standard.md): one on time, one late, so the coverage list shows both.
+  const workReport = (agent: string, name: string, hoursAgo: number): LibrarySample => ({
+    body: {
+      source: src(agent, `dev-self-report-${agent}`, hoursAgo, { workflow: "agent-self-reports" }),
+      artifacts: [{ id: `${agent}-work-report.pdf`, title: `${name} work report (PDF) (example)`, mime: "application/pdf", kind: "report", outputKey: `${agent}:work-report-pdf`, summary: "Example: 12 runs, 1 failed, success 92%. 2 suggestions, none applied.", base64: pdf() }],
+    },
+  });
   return [
+    workReport("site-builder", "Nina Petrova", 5),
+    workReport("soc-detection-lead", "Security lead", 40),
     {
       body: {
         source: src("github-opportunity-scout", "dev-scout-run-1", 170, { via: "github-actions", workflow: "opportunity-scout", runUrl: "https://github.com/khaneilcampbell/ai-ops-atlas/actions" }),

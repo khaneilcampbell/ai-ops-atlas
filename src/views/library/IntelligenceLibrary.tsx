@@ -12,6 +12,7 @@ import { categoryAccent, collectionAccent } from "../../library/palette";
 import { groupBundles } from "../../library/bundles";
 import { removeCollection, saveCollection, updatePrefs, VIEW_MODES, type ViewMode } from "../../library/prefs";
 import { FORMAT_LABEL, FORMATS, sizeLabel, STORAGE_LABEL, type OutputFormat, type OutputSummary } from "../../library/model";
+import { ReportCoverage } from "./ReportCoverage";
 import { ApprovalPill, BundleRow, FormatIcon, OutputDetailPane, OutputRow, type LibraryList, type Sort, type StatusFilter } from "./LibraryParts";
 
 // The full-screen Intelligence Library, opened from the Output Library drawer's "Full library"
@@ -176,7 +177,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
         {!(phone && selected) && (
           <section className="ilib-main" aria-label="Results">
             {home && !filtered ? (
-              <HomeView counts={counts} total={total} onCategory={(c) => go(() => setCategory(c))} onCollection={(id) => go(() => setCollection(id))} recent={prefs.recent.length} favorites={prefs.favorites.length} onScope={(s) => go(() => setScope(s))} />
+              <HomeView counts={counts} total={total} onCategory={(c) => go(() => setCategory(c))} onCollection={(id) => go(() => setCollection(id))} recent={prefs.recent.length} favorites={prefs.favorites.length} onScope={(s) => go(() => setScope(s))} onAgent={(a) => go(() => setAgent(a))} />
             ) : (
               <>
                 <div className="lib-filters ilib-filters">
@@ -262,7 +263,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
   return createPortal(ui, document.body);
 }
 
-function HomeView({ counts, total, onCategory, onCollection, recent, favorites, onScope }: { counts?: Partial<Record<ArtifactCategory, number>>; total: number; onCategory: (c: ArtifactCategory) => void; onCollection: (id: string) => void; recent: number; favorites: number; onScope: (s: "recent" | "favorites") => void }) {
+function HomeView({ counts, total, onCategory, onCollection, recent, favorites, onScope, onAgent }: { counts?: Partial<Record<ArtifactCategory, number>>; total: number; onCategory: (c: ArtifactCategory) => void; onCollection: (id: string) => void; recent: number; favorites: number; onScope: (s: "recent" | "favorites") => void; onAgent: (agent: string) => void }) {
   const cats = CATEGORIES.filter((c) => c !== "archived" && (counts?.[c] ?? 0) > 0);
   return (
     <div className="ilib-home">
@@ -289,6 +290,7 @@ function HomeView({ counts, total, onCategory, onCollection, recent, favorites, 
           </button>
         ))}
       </div>
+      <ReportCoverage onAgent={onAgent} />
     </div>
   );
 }
