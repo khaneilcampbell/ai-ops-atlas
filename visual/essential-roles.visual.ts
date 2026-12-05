@@ -41,7 +41,8 @@ for (const width of [1512, 390])
     // 13 since the Atlas System Health Check (n8n draft, #544) and Career Opportunity Studio (paused, #546);
     // 11 since Organizational missions (#552) switched the Atlas System Health Check and Atlas Security Sheet on.
     // 10 since Marcus Reid (trade-desk) came back on duty with the Investment Profile Study (2026-12-01).
-    await page.getByRole("tab", { name: /^Inactive 10/ }).click();
+    // 9 since the Task desk and Career Studio were published and Nadia's price watch (n8n draft) joined (#625).
+    await page.getByRole("tab", { name: /^Inactive 9/ }).click();
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="trade-desk"]')).toHaveCount(0);
     for (const id of ["atlas-executive", "atlas-engineer", "atlas-qa", "investment-operations"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="agent-self-reports"]')).toHaveCount(0);
