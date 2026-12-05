@@ -211,7 +211,7 @@ export function OutputLibrary({ phone }: { phone: boolean }) {
               )}
             </section>
 
-            {selected && (
+            {selected && !full && (
               <OutputDetailPane
                 key={selected}
                 id={selected}

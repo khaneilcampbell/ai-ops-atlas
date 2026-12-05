@@ -30,6 +30,8 @@ import {
 
 // The native viewers load only when a file is opened, so the map never carries them.
 const ArtifactViewer = lazy(() => import("./viewers/ArtifactViewer"));
+const IntelligencePanel = lazy(() => import("./viewers/Intelligence").then((m) => ({ default: m.IntelligencePanel })));
+const CompareVersions = lazy(() => import("./viewers/Intelligence").then((m) => ({ default: m.CompareVersions })));
 
 // The Output Library drawer: every deliverable agents and workflows produced, kept in the site's
 // database and private file storage (server/outputs.ts). It opens over the right side of the map
@@ -285,6 +287,7 @@ export function OutputDetailPane({
   const { catalog } = useAtlas();
   const [change, setChange] = useState<{ text: string; bad: boolean } | null>(null);
   const [changing, setChanging] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [detail, setDetail] = useState<OutputDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [version, setVersion] = useState<number | null>(null);
@@ -320,6 +323,7 @@ export function OutputDetailPane({
   const building = v.building ? (catalog.projects.find((p) => p.id === v.building)?.name ?? v.building) : null;
   const fileName = safeFilename(v.title, v.mime);
   const renditions = renditionsOf(detail, siblings);
+  const previous = detail.history.find((h) => h.version < v.version) ?? null;
   const dupOf = duplicateOf(v, detail.history);
   const web = canChangeLibrary();
   // Library changes (category, archive, restore) go to the site, then the list and this pane reload.
@@ -518,6 +522,10 @@ export function OutputDetailPane({
         <dd>{v.via ? `Sent by ${v.via === "agent_report" ? "the agent's report" : v.via}` : "Sent through the Library hook"}{v.sourceUrl ? <> · <a href={v.sourceUrl} target="_blank" rel="noreferrer noopener">source</a></> : null}</dd>
       </dl>
 
+      <Suspense fallback={null}>
+        <IntelligencePanel id={detail.id} v={v} siblings={siblings} onSelect={onSelect} />
+      </Suspense>
+
       <h4 className="lib-h4">Organize</h4>
       <div className="lib-organize">
         <label>
@@ -541,11 +549,23 @@ export function OutputDetailPane({
       </p>
       {change && <p className={`lib-sub lib-mac-note${change.bad ? " bad" : ""}`} role={change.bad ? "alert" : "status"}>{change.text}</p>}
 
-      <h4 className="lib-h4">Version history</h4>
+      <h4 className="lib-h4">
+        Version history
+        {previous && !comparing && (
+          <button type="button" className="lib-link lib-h4-action" onClick={() => setComparing(true)}>
+            Compare v{v.version} with v{previous.version}
+          </button>
+        )}
+      </h4>
+      {comparing && previous && (
+        <Suspense fallback={<p className="lib-empty">Comparing…</p>}>
+          <CompareVersions id={detail.id} older={previous} newer={v} onClose={() => setComparing(false)} />
+        </Suspense>
+      )}
       <ol className="lib-versions">
         {detail.history.map((h) => (
           <li key={h.version}>
-            <button type="button" className={h.version === v.version ? "on" : ""} aria-current={h.version === v.version || undefined} onClick={() => { setVersion(h.version); setMacNote(null); }}>
+            <button type="button" className={h.version === v.version ? "on" : ""} aria-current={h.version === v.version || undefined} onClick={() => { setVersion(h.version); setMacNote(null); setComparing(false); }}>
               <span>v{h.version}</span>
               <span className="lib-sub">{formatDateTime(h.producedAt)} · {sizeLabel(h.size)}</span>
               <span className={`lib-dot s-${h.storage === "saved" && h.verifiedAt ? "verified" : h.storage}`} aria-label={h.storage === "saved" && h.verifiedAt ? "Retrieval verified" : STORAGE_LABEL[h.storage]} />
