@@ -1,4 +1,5 @@
 import type { Watch } from "../alerts/alerts";
+import type { IntegrityCheck, IntegrityFinding } from "./integrity";
 import type { Catalog } from "../catalog/types";
 import { goalSignals } from "../executive/signals";
 import type { ExecutiveGoal } from "../executive/types";
@@ -35,6 +36,8 @@ export interface DeriveInputs {
   goals: readonly ExecutiveGoal[];
   evaluations: readonly Evaluation[];
   audit: readonly AuditEntry[];
+  /** Priya's integrity findings (src/operations/integrity.ts). Optional so older callers keep working. */
+  integrity?: readonly IntegrityFinding[];
 }
 
 export interface Derived {
@@ -46,6 +49,7 @@ export interface Derived {
 }
 
 const DAY = 86_400_000;
+const ROUTED_CHECKS: ReadonlySet<IntegrityCheck> = new Set(["catalog-drift", "not-in-catalog", "orphan-automation", "owner-inactive", "stale-schedule", "duplicate-events", "metric-consistency"]);
 const APPROACHING_DAYS = 3;
 const APPROVAL_WAIT_MS = DAY;
 const EVAL_FLOOR = 50;
@@ -160,6 +164,17 @@ export function deriveEvents(i: DeriveInputs): Derived {
         push({ ...base, type: "goal.missing_deliverable", at: h.at, severity: "medium", dedupKey: `deliverable:${r.id}:${nodeId}:${h.attempt}`, payload: { title: safeText(`${n.title} finished with no output: ${g.objective}`, 140), detail: h.reason ?? "Completed outside the orchestrator with no structured output.", goalId: g.id, runId: r.id, taskId: h.taskId } });
       }
     }
+  }
+
+  // Operational integrity (Phase 7): drift, ownership gaps, overdue schedules and count errors become
+  // incidents with a stable key, so a finding seen every round stays one incident. Failed runs and
+  // source freshness already have their own events above, so they are not routed twice; info-level
+  // findings stay on the Operational Intelligence screen to avoid notification fatigue.
+  for (const f of i.integrity ?? []) {
+    if (!ROUTED_CHECKS.has(f.check) || f.severity === "info") continue;
+    const system: EventSystem = f.check === "catalog-drift" || f.check === "not-in-catalog" ? "n8n" : "atlas";
+    if (system === "n8n" && !observed.has("n8n")) continue;
+    push({ system, type: "integrity.finding", project: agentOf(f.subject)?.projectId ?? null, correlationId: `integrity:${f.key}`, at, severity: f.severity, identity: system === "n8n" ? "n8n-api" : "atlas-local", resource: slug(f.subject), dedupKey: `integrity:${f.key}`, payload: { title: safeText(f.title, 140), detail: safeText(`${f.evidence.join("; ")}. Fix: ${f.remedy}`, 400), check: f.check, owner: f.owner, ...(agentOf(f.subject) ? { agentId: f.subject } : {}) }, ...(f.link?.startsWith("https://") ? { artifactUrl: f.link } : {}) });
   }
 
   return { events: out, activeKeys: new Set(out.map((e) => e.correlationId)), observed };

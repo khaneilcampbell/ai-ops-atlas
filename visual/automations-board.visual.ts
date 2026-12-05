@@ -16,12 +16,15 @@ for(const width of [1512,390]) test(`Automations board ${width}`,async({page})=>
  // Lane order follows what needs Khaneil, so it shifts as agents change: check the open lanes, not one name.
  await expect(page.locator('.board-lane').first().locator('.board-card').first()).toBeVisible();
  await expect(page.getByRole('region',{name:/^Automations run by /})).not.toHaveCount(0);
- // What waits on Khaneil changes as drafts go live (Database Task Writer went live in #625): check the panel, not one name.
- await expect(page.getByRole('complementary',{name:'Needs you'})).toBeVisible();
+ // What needs Khaneil changes as drafts are published (the Task Writer, then Price Watch on 2026-12-04),
+ // so check the panel shows the failing run from the test data and no longer asks to publish Price Watch.
+ const needs=page.getByRole('complementary',{name:'Needs you'});
+ await expect(needs).toContainText('Build and Test failed');
+ await expect(needs).not.toContainText('Publish Tech Accessories Price Watch');
  await page.screenshot({path:`${out}/after-${width}.png`,fullPage:true});
  await page.locator('.board-lane').first().evaluate(e=>e.scrollIntoView({block:'start'}));await settle(page,1);
  await page.screenshot({path:`${out}/lanes-${width}.png`});
- await page.getByRole('button',{name:/^Drafts ·/}).click();await settle(page,1);
- await page.screenshot({path:`${out}/drafts-${width}.png`});
+ const drafts=page.getByRole('button',{name:/^Drafts ·/});
+ if(await drafts.count()){await drafts.click();await settle(page,1);await page.screenshot({path:`${out}/drafts-${width}.png`});}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
 });

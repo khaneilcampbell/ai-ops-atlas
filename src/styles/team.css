@@ -36,6 +36,8 @@
 .team-health i { width: 7px; height: 7px; border-radius: 50%; background: var(--unknown); }
 .team-health.good i { background: var(--good); }
 .team-health.bad i { background: var(--bad); }
+.team-health.warn i { background: var(--warn); }
+.team-kpi b small { font-size: 0.55em; font-weight: 500; color: var(--ink-2); }
 .team-propose { border: 1.5px dashed var(--sage-300); border-radius: var(--radius); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 4px; padding: 14px; color: var(--ink-3); text-decoration: none; font-size: 12.5px; }
 .team-propose b { font-family: var(--serif); font-weight: 400; font-size: 16px; color: var(--ink); }
 .team-propose:hover { border-color: var(--gold); }

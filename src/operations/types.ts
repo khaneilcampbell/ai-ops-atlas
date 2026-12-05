@@ -45,6 +45,7 @@ export const EVENT_TYPES = [
   "goal.agent_unavailable",
   "goal.dependency_failed",
   "goal.missing_deliverable",
+  "integrity.finding",
 ] as const;
 export type OpsEventType = (typeof EVENT_TYPES)[number];
 
