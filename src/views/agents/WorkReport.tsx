@@ -7,7 +7,7 @@ import { safeFilename, type OutputDetail, type OutputVersion } from "../../libra
 import { useAtlas } from "../../state";
 import {
   barMax, countOf, firstName, parseWorkReport, readable, sameRun, WORK_REPORT_TASK, workReportFiles,
-  type WorkReport as Report, type WorkReportAutonomy, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportOrg,
+  type WorkReport as Report, type WorkReportAutonomy, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportMetric, type WorkReportOrg, type MetricStatus,
 } from "../../selfReports/workReport";
 import { AgentMemoryPanel, DbSource } from "../tasks/MemoryPanels";
 import "../../styles/workReport.css";
@@ -130,13 +130,14 @@ function ReportBody({ r }: { r: Report }) {
     <>
       {r.note && <p className="wr-note">{r.note}</p>}
       {!memoryOk && r.memory && <p className="wr-note">Atlas records (memory service): {r.memory}</p>}
-      <div className="wr-tiles">
+      {d && d.metrics.length > 0 && <ExecutiveCard d={d} name={name} />}
+      {!(d && d.metrics.length > 0) && <div className="wr-tiles">
         <Tile value={runs} label={`Runs seen${r.row.window ? ` (${String(r.row.window).split(";")[0]})` : ""}`} missing={String(r.row.success_rate ?? "Not counted")} />
         <Tile value={failed} label="Failed" missing="Not counted" bad={!!failed} />
         <Tile value={/^\d+%$/.test(String(r.row.success_rate)) ? String(r.row.success_rate) : null} label="Succeeded" missing={String(r.row.success_rate || "Not counted")} />
         <Tile value={d ? `${workflowsRead} of ${d.workflows.length}` : null} label="Workflows read" missing="Not in this report" />
         <Tile value={r.recs.length} label="Suggestions" missing="" />
-      </div>
+      </div>}
       {d && (
         <>
           {d.purpose && <p className="wr-purpose"><strong>{d.title}.</strong> {d.purpose}</p>}
@@ -203,6 +204,101 @@ function ReportBody({ r }: { r: Report }) {
         </details>
       )}
     </>
+  );
+}
+
+const STATUS_CLASS: Record<MetricStatus, string> = {
+  available: "good", partial: "warn", stale: "warn", unauthorized: "bad", unavailable: "bad", "not-recorded": "unknown", "not-documented": "unknown", "not-applicable": "unknown",
+};
+const KPI_CLASS: Record<string, string> = { Met: "good", "Not met": "bad" };
+
+/** A figure in its unit; null when it could not be counted (the card then shows why). */
+function figure(m: WorkReportMetric): string | null {
+  if (m.value == null) return null;
+  if (m.unit === "%") return `${m.value}%`;
+  if (m.unit === "USD") return `$${m.value.toFixed(2)}`;
+  return String(m.value);
+}
+
+/** Page one of the report: how complete it is, the executive figures, the briefing and where each comes from. */
+function ExecutiveCard({ d, name }: { d: WorkReportDetail; name: string }) {
+  const c = d.completeness;
+  return (
+    <div className="wr-card wr-exec">
+      <div className="wr-exec-top">
+        <div className="wr-t">Executive overview</div>
+        {c && (
+          <div className="wr-complete" title={c.method}>
+            <span className="wr-small">Data completeness</span>
+            <span className="wr-meter" role="img" aria-label={c.pct == null ? c.label : `${c.pct}% complete`}><span style={{ width: `${c.pct ?? 0}%` }} /></span>
+            <strong>{c.pct == null ? "–" : `${c.pct}%`}</strong>
+            <span className="wr-small">{c.label}</span>
+          </div>
+        )}
+      </div>
+      <div className="wr-kpis">
+        {d.metrics.map((m) => {
+          const v = figure(m);
+          return (
+            <div key={m.id} className={`wr-kpi${v == null ? " missing" : ""}`} title={`${m.method}${m.note ? `. ${m.note}` : ""}`}>
+              <span className="wr-kpi-label">{m.label}</span>
+              <b>{v ?? "–"}</b>
+              <span className={`wr-badge ${STATUS_CLASS[m.status]}`}>{m.statusLabel}</span>
+              <span className="wr-small">{m.window && m.window !== "None" ? `${m.window} · ` : ""}{m.source}</span>
+            </div>
+          );
+        })}
+      </div>
+      {d.briefing.length > 0 && (
+        <div className="wr-brief">
+          <div className="wr-t">Briefing · built from the figures above, no AI</div>
+          <ul>{d.briefing.map((b, i) => <li key={i}>{b}</li>)}</ul>
+        </div>
+      )}
+      {d.health.length > 0 && (
+        <div className="wr-scroll">
+          <table className="wr-health">
+            <thead><tr><th>Source</th><th>Status</th><th>Window</th><th>What was read</th><th>Evidence</th></tr></thead>
+            <tbody>
+              {d.health.map((h) => (
+                <tr key={h.source}>
+                  <td>{h.source}</td>
+                  <td className={`wr-state ${STATUS_CLASS[h.status]}`}>{h.label}</td>
+                  <td className="wr-small">{h.window}</td>
+                  <td className="wr-small">{h.diagnostic}</td>
+                  <td className="wr-small">{h.evidence.slice(0, 4).map((e, i) => <span key={e.url}>{i > 0 && " · "}<a href={e.url} target="_blank" rel="noreferrer">{e.label}</a></span>)}{h.evidence.length > 4 && ` +${h.evidence.length - 4}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {d.evaluation && (
+        <div className="wr-eval">
+          <div className="wr-t">{name}'s KPIs · from the catalog, judged only on evidence</div>
+          {d.evaluation.kpis.length > 0 && (
+            <div className="wr-scroll">
+              <table>
+                <thead><tr><th>KPI</th><th>Target</th><th>Status</th><th>Evidence</th></tr></thead>
+                <tbody>
+                  {d.evaluation.kpis.map((k) => (
+                    <tr key={k.name}>
+                      <td>{k.name}<div className="wr-small">{k.kind}</div></td>
+                      <td className="wr-small">{k.target}</td>
+                      <td className={`wr-state ${KPI_CLASS[k.state] ?? "unknown"}`}>{k.state}</td>
+                      <td className="wr-small">{k.evidence}{k.why && <span className="wr-block">{k.why}</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="wr-verdict">{d.evaluation.score != null ? `Score ${d.evaluation.score}%` : "No overall score"} · {d.evaluation.verdict}</p>
+          <p className="wr-small">{d.evaluation.method}</p>
+        </div>
+      )}
+      {d.reportId && <p className="wr-small wr-rid">Report {d.reportId}</p>}
+    </div>
   );
 }
 

@@ -47,7 +47,7 @@ describe("work report data for the Work report tab", () => {
 
   it("refuses a file that isn't a work report Atlas reads, in plain words", () => {
     expect(() => parseWorkReport("{")).toThrow(/isn't complete data/);
-    expect(() => parseWorkReport(JSON.stringify({ schema: "atlas.work-report/2" }))).toThrow(/format this version of Atlas doesn't read/);
+    expect(() => parseWorkReport(JSON.stringify({ schema: "atlas.work-report/3" }))).toThrow(/format this version of Atlas doesn't read/);
   });
 
   it("drops malformed parts instead of drawing them", () => {
@@ -117,5 +117,41 @@ describe("finding the files in the Library", () => {
   it("bar charts scale to the largest value", () => {
     expect(barMax([0, 3, 1])).toBe(3);
     expect(barMax([])).toBe(0);
+  });
+});
+
+describe("workforce figures in the data file (schema 2)", () => {
+  it("reads the engine's figures, source health, completeness, KPIs and briefing", () => {
+    const r = parseWorkReport(dataOf("steady-scheduler"));
+    const d = r.detail!;
+    expect(d.reportId).toMatch(/^WR-steady-scheduler-/);
+    expect(d.metrics.map((m) => m.id)).toEqual(["tasks-assigned", "tasks-completed", "completion-rate", "workflow-success-rate", "runs", "verified-deliverables", "goal-contributions", "pending-approvals", "open-blockers", "execution-cost", "hours-saved"]);
+    expect(d.metrics.find((m) => m.id === "runs")).toMatchObject({ value: 8, status: "available", unit: "runs" });
+    expect(d.metrics.find((m) => m.id === "tasks-assigned")).toMatchObject({ value: null, status: "unavailable" });
+    expect(d.health.map((h) => h.source)).toEqual(["n8n executions", "Atlas database", "Atlas catalog"]);
+    expect(d.health[0].evidence[0].url).toMatch(/^https:\/\/khancam15\.app\.n8n\.cloud\/workflow\/wfSteady01\/executions$/);
+    expect(d.completeness).toMatchObject({ pct: 50, of: 2 });
+    expect(d.evaluation?.verdict).toBe("No KPIs in its catalog entry");
+    expect(d.briefing.length).toBeGreaterThan(1);
+  });
+
+  it("still reads version 1 files, without workforce figures", () => {
+    const v1 = JSON.parse(dataOf("steady-scheduler"));
+    v1.schema = "atlas.work-report/1";
+    for (const k of ["reportId", "metrics", "health", "completeness", "evaluation", "briefing"]) delete v1.detail[k];
+    const d = parseWorkReport(JSON.stringify(v1)).detail!;
+    expect(d).toMatchObject({ reportId: "", metrics: [], health: [], completeness: null, evaluation: null, briefing: [] });
+  });
+
+  it("never shows a value for a source it could not read, an unknown status, or a non-web link", () => {
+    const d = parseWorkReport(JSON.stringify({ schema: WORK_REPORT_SCHEMA, detail: {
+      metrics: [{ id: "x", label: "X", value: 4, status: "unauthorized" }, { id: "y", label: "Y", value: 2, status: "great" }, { id: "z", label: "Z", value: 0, status: "available" }],
+      health: [{ source: "S", status: "available", evidence: [{ label: "bad", url: "javascript:alert(1)" }, { label: "ok", url: "https://example.com/a" }] }],
+      completeness: { pct: 140 }, evaluation: { kpis: [{ name: "K" }], score: "90" },
+    } })).detail!;
+    expect(d.metrics.map((m) => [m.value, m.status])).toEqual([[null, "unauthorized"], [null, "unavailable"], [0, "available"]]);
+    expect(d.health[0].evidence).toEqual([{ label: "ok", url: "https://example.com/a" }]);
+    expect(d.completeness?.pct).toBeNull();
+    expect(d.evaluation).toMatchObject({ score: null, kpis: [{ name: "K", state: "Not scored" }] });
   });
 });

@@ -89,6 +89,11 @@ describe("Load Agents (n8n Code node)", () => {
     // Autonomy and its limits (registry governance), for the report's Autonomy section. Unset stays null.
     for (const a of out.agents) expect(a.autonomy === null || [0, 1, 2, 3, 4].includes(a.autonomy), a.id).toBe(true);
     expect(out.agents.filter((a) => a.autonomy != null).length).toBeGreaterThan(0);
+    // KPIs from registry.goals.kpis (Workforce Intelligence): Nina has two, and every KPI has a name and kind.
+    const site = out.agents.find((a) => a.id === "site-builder");
+    expect(site.kpis.map((k) => k.name)).toEqual(["Pull requests reviewed before merge", "Site checks pass"]);
+    expect(site.kpis[1]).toMatchObject({ kind: "reliability", target: "Site CI and Security Check green on every pull request it opens" });
+    for (const a of out.agents) for (const k of a.kpis) expect(k.name && k.kind, a.id).toBeTruthy();
     expect(out.agents.filter((a) => a.killSwitch).every((a) => !/^['"]/.test(a.killSwitch))).toBe(true);
   });
   it("has a report picture for every named agent", async () => {

@@ -154,6 +154,14 @@ Each file is uploaded to the Output Library in its own request, filed in the Kno
 (`service:financial:financial-planning`), where the Library lives. If one fails to build or upload, the others still go, and the Run Log
 tab records what failed with a retry note (press Execute workflow in n8n).
 
+### Workforce figures (Khaneil, 2026-12-05)
+
+Data file version 2 adds an executive overview: figures with their status, window and source, the health
+of each data source with evidence links, data completeness, KPIs judged only on evidence, and a short
+briefing built from the figures. In the PDF it follows the summary; in the workbook it is the **Figures**,
+**Source Health** and **KPIs** sheets; in the Work report tab it replaces the tiles. GitHub totals are now
+exact past the first 100 runs. Method: [workforce-intelligence.md](workforce-intelligence.md).
+
 ### Try it without n8n
 
 `node ops/self-reports/preview.mjs out` writes the PDF and the workbook from made-up agents in

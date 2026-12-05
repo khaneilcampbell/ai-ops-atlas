@@ -39,7 +39,7 @@ describe("n8n Code nodes", () => {
     const code = n8nCode();
     expect(engineForN8n()).not.toContain("module.exports");
     for (const src of Object.values(code)) expect(src).not.toMatch(/httpRequest|fetch\(|require\(/);
-    expect(Object.keys(code)).toEqual(["Build Reports", "Library Entry", "Run Log Row"]);
+    expect(Object.keys(code)).toEqual(["Build Reports", "Library Entry", "Run Log Row", "Plan GitHub Reads"]);
   });
   it("a hand run reports every agent and sends three cycle files plus a PDF and workbook per agent, each on its own", () => {
     const out = runNodes();

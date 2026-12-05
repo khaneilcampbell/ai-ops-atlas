@@ -196,15 +196,18 @@ describe("Excel workbook", () => {
   const files = unzipSync(new Uint8Array(E.buildXlsx(E.workbookSheets(c))));
   const xml = (n) => strFromU8(files[n]);
   it("has its sheets in order", () => {
-    expect([...xml("xl/workbook.xml").matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1])).toEqual(["Overview", "Agent Reports", "Workflow Recommendations", "Workflows", "Organization", "Daily Runs", "Atlas Database", "Autonomy", "Sources"]);
-    for (let i = 1; i <= 9; i++) expect(files[`xl/worksheets/sheet${i}.xml`]).toBeTruthy();
+    expect([...xml("xl/workbook.xml").matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1])).toEqual(["Overview", "Agent Reports", "Workflow Recommendations", "Workflows", "Organization", "Daily Runs", "Atlas Database", "Autonomy", "Figures", "Source Health", "KPIs", "Sources"]);
+    for (let i = 1; i <= 12; i++) expect(files[`xl/worksheets/sheet${i}.xml`]).toBeTruthy();
     expect(xml("[Content_Types].xml")).toContain("spreadsheetml.sheet.main+xml");
   });
   it("one Agent Reports row per agent and one recommendation row per suggestion", () => {
     expect((xml("xl/worksheets/sheet2.xml").match(/<row /g) || []).length).toBe(c.agents.length + 1);
     expect((xml("xl/worksheets/sheet3.xml").match(/<row /g) || []).length).toBe(c.recs.length + 1);
     expect(xml("xl/worksheets/sheet3.xml")).toContain("Review status");
-    expect(xml("xl/worksheets/sheet9.xml")).toContain("Coverage window");
+    expect(xml("xl/worksheets/sheet12.xml")).toContain("Coverage window");
+    expect(xml("xl/worksheets/sheet9.xml")).toContain("How it is worked out");
+    expect(xml("xl/worksheets/sheet10.xml")).toContain("Evidence links");
+    expect(xml("xl/worksheets/sheet11.xml")).toContain("Overall");
   });
   it("leaves unknown numbers blank instead of writing 0", () => {
     const sheet = xml("xl/worksheets/sheet2.xml");
@@ -280,7 +283,7 @@ describe("a PDF, an Excel workbook and data per agent for the Knowledge & Resear
       expect(d.sources.map((x) => x.source)).toContain("Atlas records (memory service)");
       if (f.noData) expect(d.note).toMatch(/^No data in window/);
     }
-    expect(E.REPORT_SCHEMA).toBe("atlas.work-report/1");
+    expect(E.REPORT_SCHEMA).toBe("atlas.work-report/2");
   });
   it("says why there is no data instead of showing 0", () => {
     expect(files.find((f) => f.agentId === "on-request").summary).toMatch(/^No data in window: no workflow is linked/);
@@ -512,5 +515,89 @@ describe("autonomy: level, limits and evidence for the next level", () => {
     expect(E.autonomyRows(c).filter((r) => r.agent === "Blake Fern").length).toBe(8);
     const f = E.agentFiles(c).find((x) => x.agentId === "steady-scheduler" && x.format === "pdf");
     expect(Buffer.from(f.base64, "base64").toString("latin1")).toContain("Autonomy: level 2, Approval required");
+  });
+});
+
+describe("workforce intelligence: source health, figures, KPIs", () => {
+  const det = (c, id) => c.details[id];
+  it("counts busy GitHub workflows in full from GitHub's own totals, and says so", () => {
+    const c = cycleOf((agents, ctx) => { ctx.ghTotal = new Map([["demo/app/build.yml", 250]]); ctx.ghCount = new Map([["demo/app/build.yml", { success: 200, failure: 40 }]]); });
+    const row = c.agents.find((r) => r.agent_id === "flaky-builder");
+    expect(row).toMatchObject({ runs_total: 250, succeeded: 200, failed: 40, success_rate: "83%" });
+    expect(row.stale_flags).not.toMatch(/cut at one page/);
+    const gh = det(c, "flaky-builder").health.find((h) => h.source === "GitHub Actions");
+    expect(gh).toMatchObject({ status: "available" });
+    expect(gh.diagnostic).toMatch(/exact/);
+    expect(gh.evidence[0].url).toBe("https://github.com/demo/app/actions/workflows/build.yml");
+    // Without the counts the page is all it has: partly available and flagged.
+    const cut = cycleOf((agents, ctx) => { ctx.ghTotal = new Map([["demo/app/build.yml", 250]]); });
+    expect(cut.agents.find((r) => r.agent_id === "flaky-builder")).toMatchObject({ runs_total: 4 });
+    expect(det(cut, "flaky-builder").health.find((h) => h.source === "GitHub Actions").status).toBe("partial");
+  });
+  it("tells a refused database key (unauthorized) from one that is not reachable, and never reads either as zero", () => {
+    const refused = cycleOf((agents, ctx) => { ctx.atlas = { connected: false, note: "Not connected (HTTP 403): wrong key", by: new Map() }; });
+    const m = Object.fromEntries(det(refused, "steady-scheduler").metrics.map((x) => [x.id, x]));
+    expect(m["tasks-assigned"]).toMatchObject({ value: null, status: "unauthorized", statusLabel: "Unauthorized" });
+    expect(m["execution-cost"].value).toBeNull();
+    expect(det(refused, "steady-scheduler").health.find((h) => h.source === "Atlas database").status).toBe("unauthorized");
+    const down = cycleOf();
+    expect(det(down, "steady-scheduler").metrics.find((x) => x.id === "tasks-assigned").status).toBe("unavailable");
+  });
+  it("reads work figures from the database once recorded, with method, window and source on each", () => {
+    const c = cycleOf((agents, ctx) => { ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: true, by: new Map([["steady-scheduler", { runs: 2, succeeded: 2, costUsd: 0.25, tasksAssigned: 4, tasksCompleted: 3, tasksBlocked: 1, goalTasks: 2, goalRuns: 1, deliverables: 2, deliverablesVerified: 1, approvalsPending: 1 }]]) }; });
+    const m = Object.fromEntries(det(c, "steady-scheduler").metrics.map((x) => [x.id, x]));
+    expect(m["tasks-assigned"]).toMatchObject({ value: 4, unit: "tasks", source: "Atlas database", window: "Last 30 days", status: "available" });
+    expect(m["completion-rate"].value).toBe(75);
+    expect(m["goal-contributions"].value).toBe(3);
+    expect(m["verified-deliverables"].value).toBe(1);
+    expect(m["pending-approvals"].value).toBe(1);
+    expect(m["execution-cost"]).toMatchObject({ value: 0.25, unit: "USD" });
+    expect(m["open-blockers"].value).toBe(1);
+    expect(m["hours-saved"]).toMatchObject({ value: null, status: "not-documented" });
+    for (const x of Object.values(m)) for (const k of ["label", "unit", "method", "window", "source", "status"]) expect(x[k], x.id + " " + k).toBeTruthy();
+    // Connected, but the mission tables are not there yet: not recorded, not zero.
+    const early = cycleOf((agents, ctx) => { ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: false, by: new Map() }; });
+    expect(det(early, "steady-scheduler").metrics.find((x) => x.id === "tasks-assigned")).toMatchObject({ value: null, status: "not-recorded" });
+  });
+  it("judges a KPI only from evidence, and gives an overall score only when every KPI is judged", () => {
+    const kpis = [{ name: "Runs succeed", kind: "reliability", target: "At least 95% of runs succeed", targetValue: "95" }, { name: "Reviewed before merge", kind: "quality", target: "100%" }];
+    const c = cycleOf((agents) => { agents.find((a) => a.id === "steady-scheduler").kpis = kpis; agents.find((a) => a.id === "flaky-builder").kpis = [kpis[0]]; agents.find((a) => a.id === "quiet-watcher").kpis = [kpis[0]]; });
+    const s = det(c, "steady-scheduler").evaluation;
+    expect(s.kpis[0]).toMatchObject({ state: "Met", sample: 8 });
+    expect(s.kpis[1]).toMatchObject({ state: "Not scored" });
+    expect(s.score).toBeNull();
+    expect(s.verdict).toMatch(/1 of 2 KPIs could be judged/);
+    expect(det(c, "flaky-builder").evaluation).toMatchObject({ score: null });
+    expect(det(c, "flaky-builder").evaluation.kpis[0].state).toBe("Not enough evidence");
+    expect(det(c, "quiet-watcher").evaluation.kpis[0].state).toBe("Not enough evidence");
+    const only = cycleOf((agents) => { agents.find((a) => a.id === "steady-scheduler").kpis = [kpis[0]]; });
+    expect(det(only, "steady-scheduler").evaluation.score).toBe(100);
+    expect(E.rateTarget({ target: "Green on every pull request" })).toBeNull();
+    expect(E.rateTarget({ target: "At least 90% of runs succeed" })).toBe(90);
+  });
+  it("completeness, a report id, and a briefing made only of figures in the report", () => {
+    const c = cycleOf();
+    const d = det(c, "unreachable");
+    expect(d.completeness).toMatchObject({ pct: 0, of: 2 });
+    expect(det(c, "steady-scheduler").completeness.pct).toBe(50);
+    expect(det(c, "on-request").completeness.of).toBe(1);
+    expect(det(c, "steady-scheduler").reportId).toMatch(/^WR-steady-scheduler-\d{12}$/);
+    const b = det(c, "steady-scheduler").briefing.join(" ");
+    expect(b).toMatch(/ran 8 times, 100% of finished runs succeeded \(n8n,/);
+    expect(b).toMatch(/cost: not read, because the Atlas database could not be reached/);
+    expect(det(c, "unreachable").briefing.join(" ")).toMatch(/Data gaps: n8n executions unavailable/);
+    expect(det(c, "on-request").briefing[0]).toMatch(/no workflow linked/);
+  });
+});
+
+describe("workforce intelligence in the files", () => {
+  it("the agent PDF opens with the briefing, figures, sources and the report id; the workbook lists every figure", () => {
+    const c = cycleOf();
+    const f = E.agentFiles(c).find((x) => x.agentId === "steady-scheduler" && x.format === "pdf");
+    const pdf = Buffer.from(f.base64, "base64").toString("latin1");
+    for (const t of ["Briefing \\(built only from the figures below, no AI\\)", "Executive figures", "Data sources this cycle", "Report WR-steady-scheduler-"]) expect(pdf).toContain(t);
+    expect(E.figureRows(c).length).toBe(c.agents.length * 11);
+    expect(E.healthRows(c).filter((r) => r.agent === "Emery Vale").map((r) => r.status_label)).toEqual(["Unavailable", "Unavailable", "Available"]);
+    expect(E.kpiRows(c)[0]).toMatchObject({ kpi: "None in its catalog entry" });
   });
 });

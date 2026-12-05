@@ -54,7 +54,7 @@ import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
-import { agentReports } from "./agentReports";
+import { agentReports, missionsReady } from "./agentReports";
 import { dataHealth, windowHoursOf } from "./health";
 import { agentFor, areasOf, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 
@@ -280,7 +280,7 @@ function routeOf(method: string, p: string[]): Route | null {
   }
   if (method === "POST" && a === "runs" && !b) return { name: "run.write", run: writeRun };
   if (method === "GET" && a === "reports" && b === "agents" && !c)
-    return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db))) : no(403, "This key can't read agent reports.")) };
+    return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db), await missionsReady(db))) : no(403, "This key can't read agent reports.")) };
   if (method === "POST" && a === "notes" && !b) return { name: "note.write", idempotent: true, run: writeNote };
   const mem = (name: string, run: (c: MemoryCtx) => Promise<Answer>, extra: Partial<Route> = {}): Route => ({ name, ...extra, run: async (c) => ((await memoryReady(c.db)) ? run(c) : NOT_MIGRATED) });
   if (a === "memory") {

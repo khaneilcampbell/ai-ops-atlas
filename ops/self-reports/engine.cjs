@@ -237,7 +237,8 @@ function workflowsOf(agent, ctx) {
  * What the Atlas database (the memory service, server/data/agentReports.ts) recorded for an agent and the
  * automations it owns, counts only, over its window. Not connected says why; it never reads as zero.
  */
-const DB_KEYS = ['runs', 'succeeded', 'failed', 'running', 'inputTokens', 'outputTokens', 'costUsd', 'memoryItems', 'memoryVerified', 'memoryToCheck', 'memoryProcedures', 'memoryLessons', 'feedback', 'feedbackPassed'];
+const DB_KEYS = ['runs', 'succeeded', 'failed', 'running', 'inputTokens', 'outputTokens', 'costUsd', 'memoryItems', 'memoryVerified', 'memoryToCheck', 'memoryProcedures', 'memoryLessons', 'feedback', 'feedbackPassed',
+  'goalRuns', 'tasksAssigned', 'tasksCompleted', 'tasksFailed', 'tasksBlocked', 'tasksAwaitingApproval', 'goalTasks', 'deliverables', 'deliverablesVerified', 'approvalsPending'];
 function databaseOf(agent, ctx) {
   const atlas = ctx.atlas || { connected: false, note: 'Not connected', by: new Map() };
   if (!atlas.connected) return { connected: false, note: atlas.note || 'Not connected', windowDays: null };
@@ -247,7 +248,7 @@ function databaseOf(agent, ctx) {
     ...Object.fromEntries(DB_KEYS.map((k) => [k, Number(x[k]) || 0])), lastRunAt: x.lastRunAt || null, lastFailureAt: x.lastFailureAt || null, memoryUpdatedAt: x.memoryUpdatedAt || null }));
   const total = Object.fromEntries(DB_KEYS.map((k) => [k, entries.reduce((n, e) => n + e[k], 0)]));
   total.costUsd = Math.round(total.costUsd * 10000) / 10000;
-  return { connected: true, note: 'Connected', windowDays: atlas.windowDays || 30, ...total,
+  return { connected: true, note: 'Connected', windowDays: atlas.windowDays || 30, workRecorded: !!atlas.workRecorded, ...total,
     lastRunAt: entries.reduce((m, e) => later(m, e.lastRunAt), null), lastFailureAt: entries.reduce((m, e) => later(m, e.lastFailureAt), null), memoryUpdatedAt: entries.reduce((m, e) => later(m, e.memoryUpdatedAt), null), entries };
 }
 /** Same text as src/data/records.ts DATABASE_HOST (a test keeps them equal). */
@@ -322,11 +323,11 @@ function agentReport(agent, ctx) {
     }
     for (const e of ctx.execs.get(id) || []) if (e.startedAt) runs.push(n8nRun(e, label));
   }
-  const ghFiles = [], ghCut = [];
+  const ghFiles = [], ghCut = [], ghCutInfo = [];
   for (const g of agent.gh || []) {
     const k = g.repo + '/' + g.file; ghFiles.push(g.file);
     const total = ctx.ghTotal && ctx.ghTotal.get(k), got = (ctx.ghRuns.get(k) || []).length;
-    if (total && total > got) ghCut.push(g.file + ' (newest ' + got + ' of ' + total + ')');
+    if (total && total > got) { ghCut.push(g.file + ' (newest ' + got + ' of ' + total + ')'); ghCutInfo.push({ file: g.file, k, got, total }); }
     if (ctx.ghErr && ctx.ghErr.has(k)) { unreadable.push('GitHub ' + g.file + ' (' + ctx.ghErr.get(k) + ')'); continue; }
     for (const c of ctx.ghCron.get(k) || []) { const t = cronTimes(c, 'UTC', tz); schedules.push(...t); if (t.length) scheduleText.push(scheduleLine(g.file, t, ' (GitHub cron)')); }
     for (const r of ctx.ghRuns.get(k) || []) if (r.run_started_at || r.created_at) runs.push(githubRun(r, g.file));
@@ -336,7 +337,16 @@ function agentReport(agent, ctx) {
   const readable = linked - unreadable.length;
   const state = !linked ? 'no-workflow' : !readable ? 'not-connected' : unreadable.length ? 'partial' : 'ok';
   const ok = runs.filter((r) => r.status === 'succeeded'), bad = runs.filter((r) => r.status === 'failed');
-  const finished = ok.length + bad.length;
+  // Exact totals for GitHub files with more runs than one page: GitHub's own counts per outcome (ctx.ghCount)
+  // replace the sampled page in the figures; charts and timings still use the newest runs read.
+  const tot = { runs: runs.length, ok: ok.length, bad: bad.length }, ghExact = [];
+  for (const c of ghCutInfo) {
+    const cnt = ctx.ghCount && ctx.ghCount.get(c.k); if (!cnt || !(cnt.success >= 0) || !(cnt.failure >= 0)) continue;
+    const page = runs.filter((r) => r.source === 'GitHub' && r.workflow === c.file);
+    tot.runs += c.total - page.length; tot.ok += cnt.success - page.filter((r) => r.status === 'succeeded').length; tot.bad += cnt.failure - page.filter((r) => r.status === 'failed').length;
+    ghExact.push(c.file);
+  }
+  const finished = tot.ok + tot.bad;
   const durs = runs.map((r) => r.durationS).filter((d) => d != null && d >= 0);
   const md = median(durs), mx = durs.length ? Math.max(...durs) : null;
   const recent = runs.filter((r) => now - Date.parse(r.startedAt) < QUIET_DAYS * 86400000);
@@ -344,16 +354,17 @@ function agentReport(agent, ctx) {
   const hours = {}; for (const r of runs) { const h = zonedParts(Date.parse(r.startedAt), tz).h; hours[h] = (hours[h] || 0) + 1; }
   const busiest = runs.length >= 3 ? Object.entries(hours).sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 3).map(([h, n]) => hourLabel(Number(h)) + ' (' + n + ')').join(', ') : '';
   const lastRun = runs[0], lastFail = bad[0];
-  const successRate = finished ? Math.round((ok.length / finished) * 100) : null;
+  const successRate = finished ? Math.round((tot.ok / finished) * 100) : null;
   const live = state === 'no-workflow' ? 'No workflow linked' : state === 'not-connected' ? 'Not connected' : drafts.length && !published.length && !(agent.gh || []).length ? 'Draft (switched off)'
     : !recent.length ? 'Quiet: no runs in the last ' + QUIET_DAYS + ' days' : schedules.length && scheduled ? 'Scheduled' : manual > recent.length / 2 ? 'Manual' : 'Event-triggered';
   // Windows: n8n keeps what it keeps (back to ctx.n8nFrom); GitHub is read for GITHUB_DAYS.
   const windows = [];
   if ((agent.n8n || []).length) windows.push('n8n ' + (ctx.n8nFrom ? 'since ' + fmtDay(Date.parse(ctx.n8nFrom), tz) + ' (what n8n still keeps)' : 'retention unknown'));
-  if ((agent.gh || []).length) windows.push('GitHub last ' + GITHUB_DAYS + ' days' + (ghCut.length ? ', newest runs only: ' + ghCut.join(', ') : ''));
+  const ghCutLeft = ghCutInfo.filter((c) => !ghExact.includes(c.file)).map((c) => c.file + ' (newest ' + c.got + ' of ' + c.total + ')');
+  if ((agent.gh || []).length) windows.push('GitHub last ' + GITHUB_DAYS + ' days' + (ghCutLeft.length ? ', newest runs only: ' + ghCutLeft.join(', ') : ''));
   const nOf = (src) => runs.filter((r) => r.source === src).length;
   const runsSeen = state === 'no-workflow' ? NO_DATA : state === 'not-connected' ? 'Not connected: ' + unreadable.join('; ')
-    : [(agent.n8n || []).length ? nOf('n8n') + ' n8n' : '', (agent.gh || []).length ? nOf('GitHub') + ' GitHub' : ''].filter(Boolean).join(' + ') + ' = ' + plural(runs.length, 'run') + (state === 'partial' ? ' (some workflows not read)' : '');
+    : [(agent.n8n || []).length ? nOf('n8n') + ' n8n' : '', (agent.gh || []).length ? (nOf('GitHub') + tot.runs - runs.length) + ' GitHub' : ''].filter(Boolean).join(' + ') + ' = ' + plural(tot.runs, 'run') + (state === 'partial' ? ' (some workflows not read)' : '');
   const atl = [agent.id, ...(agent.owned || []).map((o) => o.id)].map((id) => ctx.atlas.by.get(id)).filter(Boolean);
   const sum = (k) => atl.reduce((s, x) => s + (Number(x[k]) || 0), 0);
   const atlasText = (v) => (ctx.atlas.connected ? v : 'Not connected');
@@ -366,12 +377,12 @@ function agentReport(agent, ctx) {
   if (readable && lastRun && now - Date.parse(lastRun.startedAt) > QUIET_DAYS * 86400000) stale.push('Last run seen ' + fmtLocal(lastRun.startedAt, tz) + ', over ' + QUIET_DAYS + ' days ago');
   if (readable && !runs.length) stale.push('No runs in the window: health unknown, not proven');
   if (drafts.length) stale.push('Draft workflows: ' + drafts.join(', '));
-  if (ghCut.length) stale.push('GitHub runs cut at one page: ' + ghCut.join(', ') + ', so counts cover less than 30 days');
+  if (ghCutLeft.length) stale.push('GitHub runs cut at one page: ' + ghCutLeft.join(', ') + ', so counts cover less than 30 days');
 
   // Recommendations from RULES, each with its evidence.
   const recs = [];
   const rec = (id, priority, text, evidence) => recs.push({ rule: id, condition: ruleOf(id).condition, priority, text, evidence });
-  if (bad.length) rec('failed-runs', (successRate != null && successRate < 80) || (lastRun && lastRun.status === 'failed') ? 'High' : 'Medium', 'Review the failed run' + (bad.length > 1 ? 's' : '') + ': the latest was ' + lastFail.workflow + ' (' + lastFail.source + ') at ' + fmtLocal(lastFail.startedAt, tz) + '.', plural(bad.length, 'failed run') + ' of ' + finished + ' finished (' + successRate + '% succeeded)' + (lastRun.status === 'failed' ? '; the latest run failed' : ''));
+  if (tot.bad && lastFail) rec('failed-runs', (successRate != null && successRate < 80) || (lastRun && lastRun.status === 'failed') ? 'High' : 'Medium', 'Review the failed run' + (tot.bad > 1 ? 's' : '') + ': the latest was ' + lastFail.workflow + ' (' + lastFail.source + ') at ' + fmtLocal(lastFail.startedAt, tz) + '.', plural(tot.bad, 'failed run') + ' of ' + finished + ' finished (' + successRate + '% succeeded)' + (lastRun.status === 'failed' ? '; the latest run failed' : ''));
   if (unreadable.length) rec('source-unavailable', 'Medium', 'Check the connection Atlas uses to read ' + unreadable.map((u) => u.replace(/ \(.*$/, '')).join(', ') + ', so its runs can be counted.', unreadable.join('; '));
   if (notKept.length) rec('successes-not-kept', 'Medium', 'In n8n, set "Save successful production executions" to Save for ' + notKept.join(', ') + ', so Atlas sees successes, not only failures.', 'saveDataSuccessExecution is "none" on ' + notKept.join(', '));
   if (agent.status === 'active' && readable && !recent.length && !(drafts.length && !published.length && !(agent.gh || []).length)) rec('active-but-quiet', 'Medium', 'Check that its trigger still fires, or set its catalog status to idle.', lastRun ? 'Last run ' + fmtLocal(lastRun.startedAt, tz) : 'No runs in the window (' + windows.join('; ') + ')');
@@ -398,8 +409,8 @@ function agentReport(agent, ctx) {
     agent_id: agent.id, agent: agent.name, role: agent.role, works_in: agent.project || '', reports_at_et: agent.slot || 'Not set',
     catalog_status: agent.status || NOT_DOCUMENTED, live_state: live, data_state: state === 'ok' ? 'Read' : state === 'partial' ? 'Partly read' : state === 'not-connected' ? 'Not connected' : 'No data',
     window: windows.join('; ') || 'None', runs_seen: runsSeen,
-    runs_total: readable ? runs.length : '', succeeded: readable ? ok.length : '', failed: readable ? bad.length : '', other: readable ? runs.length - finished : '',
-    success_rate: successRate == null ? (readable ? (runs.length ? 'No finished runs' : 'No runs in the window') : missing) : successRate + '%',
+    runs_total: readable ? tot.runs : '', succeeded: readable ? tot.ok : '', failed: readable ? tot.bad : '', other: readable ? tot.runs - finished : '',
+    success_rate: successRate == null ? (readable ? (tot.runs ? 'No finished runs' : 'No runs in the window') : missing) : successRate + '%',
     median_duration: fmtDur(md), longest_duration: fmtDur(mx),
     last_run: lastRun ? fmtLocal(lastRun.startedAt, tz) + ' · ' + lastRun.status + ' · ' + lastRun.source + ' ' + lastRun.workflow : readable ? 'None in the window' : missing,
     last_failure: lastFail ? fmtLocal(lastFail.startedAt, tz) + ' · ' + lastFail.source + ' ' + lastFail.workflow : readable ? 'None in the window' : missing,
@@ -416,9 +427,180 @@ function agentReport(agent, ctx) {
   const detail = { title: agent.title || agent.role, purpose: agent.purpose || '', problem: agent.problem || '', tasks: agent.tasks || [], tools: agent.tools || [], inputs: agent.inputs || [], outputs: agent.outputs || [],
     model: agent.model || '', runtime: agent.runtime || '', trigger: agent.trigger || '', org, workflows: workflowsOf(agent, ctx), days: series.days, hours: series.hours, readable: !!readable, state,
     mix: { scheduled, event, manual, other: runs.length - scheduled - event - manual }, database: databaseOf(agent, ctx) };
-  detail.autonomy = autonomyOf(agent, { readable: !!readable, linked, runs: runs.length, successRate, lastStatus: lastRun ? lastRun.status : '', notKept, database: detail.database, team: row.team });
+  detail.autonomy = autonomyOf(agent, { readable: !!readable, linked, runs: tot.runs, successRate, lastStatus: lastRun ? lastRun.status : '', notKept, database: detail.database, team: row.team });
+  // Workforce intelligence: source health, completeness, canonical figures, role KPIs and the briefing.
+  detail.reportId = reportIdOf(agent.id, now);
+  detail.health = sourceHealthOf(agent, ctx, { notKept, ghCut: ghCutInfo, ghExact, unreadable });
+  detail.completeness = completenessOf(detail.health);
+  const db = detail.database || {};
+  const blockers = (lastRun && lastRun.status === 'failed' ? 1 : 0) + unreadable.length + (db.connected && db.workRecorded ? (db.tasksBlocked || 0) : 0);
+  const runSources = [(agent.gh || []).length ? 'GitHub Actions' : '', (agent.n8n || []).length ? 'n8n' : ''].filter(Boolean).join(', ');
+  const fig = { readable: !!readable, linked, partial: state === 'partial' || ghCutLeft.length > 0, runs: tot.runs, ok: tot.ok, finished, successRate, database: db, windows: windows.join('; ') || 'None', runSources, blockerCount: blockers };
+  detail.metrics = metricsOf(agent, ctx, fig);
+  detail.evaluation = kpisOf(agent, fig);
+  detail.briefing = briefingOf(agent.name, detail.metrics, detail.health, detail.evaluation, recs);
   return { row, recs, runs, schedules, busy: busyOf(runs, schedules, tz), detail };
 }
+
+// ---------------------------------------------------------------- workforce intelligence (Khaneil, 2026-12-05)
+// Source health, data completeness, canonical metrics, role KPIs and a briefing for one agent, built only
+// from this cycle's reads. Every figure says what it is, how it was worked out, over which window, from
+// which source, when it was read and whether it could be read at all. Nothing here is guessed or written
+// by a model: a figure that can't be proven says why instead of reading as zero.
+
+/** Availability of a figure or a source. "zero" is never a status: a counted zero is "available" with value 0. */
+const STATUS = {
+  available: 'Available', partial: 'Partly available', unauthorized: 'Unauthorized', unavailable: 'Unavailable',
+  stale: 'Stale', 'not-applicable': 'Not applicable', 'not-documented': 'Not documented', 'not-recorded': 'Not recorded yet',
+};
+const N8N_BASE = 'https://khancam15.app.n8n.cloud';
+/** Minimum runs before a run-based KPI is judged (fewer is "not enough evidence"). */
+const KPI_MIN_SAMPLE = 5;
+
+/** The read status of the Atlas database from its note: a refused key is unauthorized, anything else unavailable. */
+function databaseStatus(atlas) {
+  if (atlas && atlas.connected) return 'available';
+  return /HTTP 40[13]\b/.test(String((atlas && atlas.note) || '')) ? 'unauthorized' : 'unavailable';
+}
+
+/**
+ * Where this agent's figures come from and whether each source could be read this cycle, with the reason
+ * and links to the evidence. f: { notKept, ghCut, ghExact, unreadable }.
+ */
+function sourceHealthOf(agent, ctx, f) {
+  const at = new Date(ctx.nowMs).toISOString(), out = [];
+  const gh = agent.gh || [];
+  if (gh.length) {
+    const bad = gh.filter((g) => ctx.ghErr && ctx.ghErr.has(g.repo + '/' + g.file));
+    const cutNotExact = f.ghCut.filter((c) => !f.ghExact.includes(c.file));
+    const status = bad.length === gh.length ? 'unavailable' : bad.length || cutNotExact.length ? 'partial' : 'available';
+    out.push({ source: 'GitHub Actions', status, label: STATUS[status], collectedAt: at, lastSuccessAt: status === 'unavailable' ? null : at, window: 'Last ' + GITHUB_DAYS + ' days',
+      diagnostic: bad.length ? 'Not read: ' + bad.map((g) => g.file + ' (' + ctx.ghErr.get(g.repo + '/' + g.file) + ')').join('; ')
+        : cutNotExact.length ? 'Counts cut at the newest 100 runs: ' + cutNotExact.map((c) => c.file).join(', ')
+        : f.ghExact.length ? 'Totals exact from GitHub\'s own counts; charts show the newest 100 runs of ' + f.ghExact.join(', ') : plural(gh.length, 'workflow file') + ' read in full',
+      evidence: gh.map((g) => ({ label: g.file, url: 'https://github.com/' + g.repo + '/actions/workflows/' + g.file })) });
+  }
+  const n8n = agent.n8n || [];
+  if (n8n.length) {
+    const bad = n8n.filter((id) => ctx.n8nErr && ctx.n8nErr.has(id));
+    const status = bad.length === n8n.length ? 'unavailable' : bad.length || f.notKept.length ? 'partial' : 'available';
+    out.push({ source: 'n8n executions', status, label: STATUS[status], collectedAt: at, lastSuccessAt: status === 'unavailable' ? null : at,
+      window: ctx.n8nFrom ? 'Since ' + fmtDay(Date.parse(ctx.n8nFrom), ctx.tz || DEFAULT_TZ) + ' (what n8n still keeps)' : 'Retention unknown',
+      diagnostic: bad.length ? 'Not read: ' + bad.map((id) => id + ' (' + ctx.n8nErr.get(id) + ')').join('; ')
+        : f.notKept.length ? 'Failures only (successful runs not kept): ' + f.notKept.join(', ') : plural(n8n.length, 'workflow') + ' read with a read-only key',
+      evidence: n8n.map((id) => { const w = ctx.wf.get(id); return { label: w ? w.name : id, url: N8N_BASE + '/workflow/' + id + '/executions' }; }) });
+  }
+  const dbs = databaseStatus(ctx.atlas);
+  out.push({ source: 'Atlas database', status: dbs, label: STATUS[dbs], collectedAt: at, lastSuccessAt: dbs === 'available' ? at : null,
+    window: dbs === 'available' ? 'Last ' + (ctx.atlas.windowDays || 30) + ' days' : 'None', diagnostic: dbs === 'available' ? (ctx.atlas.workRecorded ? 'Runs, memory, tasks, deliverables and approvals read' : 'Runs and memory read; mission tables not in the database yet') : (ctx.atlas && ctx.atlas.note) || 'Not connected',
+    evidence: [{ label: DATABASE_HOST, url: DATABASE_URL }] });
+  out.push({ source: 'Atlas catalog', status: 'available', label: STATUS.available, collectedAt: at, lastSuccessAt: at, window: 'Current main branch', diagnostic: 'Role, team, links, autonomy, KPIs and budget',
+    evidence: [{ label: 'catalog on main', url: 'https://github.com/khaneilcampbell/ai-ops-atlas/tree/main/catalog' }] });
+  return out;
+}
+
+/**
+ * Data completeness: of the run and work sources this agent uses (not the catalog, which is always read),
+ * how much could be read. Available counts 1, partly available 0.5, anything else 0.
+ */
+const COMPLETENESS_METHOD = 'Sources this agent uses, excluding the catalog: available = 1, partly available = 0.5, unavailable or unauthorized = 0; the sum over the number of sources.';
+function completenessOf(health) {
+  const used = health.filter((h) => h.source !== 'Atlas catalog');
+  if (!used.length) return { pct: null, label: 'No sources to read', method: COMPLETENESS_METHOD, read: 0, of: 0 };
+  const score = used.reduce((s, h) => s + (h.status === 'available' ? 1 : h.status === 'partial' ? 0.5 : 0), 0);
+  const pct = Math.round((score / used.length) * 100);
+  return { pct, label: pct + '% of ' + plural(used.length, 'source'), method: COMPLETENESS_METHOD, read: used.filter((h) => h.status === 'available').length, of: used.length };
+}
+
+/** One canonical figure. value null means it could not be counted; status says why. */
+function metric(id, label, value, unit, method, window, source, freshness, status, note) {
+  return { id, label, value: value == null ? null : value, unit, method, window, source, freshness, status, statusLabel: STATUS[status], note: note || '' };
+}
+
+/**
+ * The executive figures. f: { readable, linked, runs, ok, bad, successRate, database, tz, nowMs, runSources }.
+ * Run figures come from GitHub and n8n; work figures from the Atlas database; nothing is estimated.
+ */
+function metricsOf(agent, ctx, f) {
+  const at = new Date(ctx.nowMs).toISOString(), db = f.database || {};
+  const dbs = databaseStatus(ctx.atlas), dbWin = 'Last ' + (db.windowDays || 30) + ' days';
+  const runStatus = !f.linked ? 'not-applicable' : !f.readable ? 'unavailable' : f.partial ? 'partial' : 'available';
+  const runWin = f.windows || 'None';
+  const work = (id, label, value, unit, method) => {
+    if (dbs !== 'available') return metric(id, label, null, unit, method, 'None', 'Atlas database', null, dbs, (ctx.atlas && ctx.atlas.note) || '');
+    if (!db.workRecorded) return metric(id, label, null, unit, method, dbWin, 'Atlas database', at, 'not-recorded', 'Mission tables not in the database yet');
+    return metric(id, label, value, unit, method, dbWin, 'Atlas database', at, 'available');
+  };
+  const out = [
+    work('tasks-assigned', 'Tasks assigned', db.tasksAssigned, 'tasks', 'Mission tasks assigned to this agent, created in the window'),
+    work('tasks-completed', 'Tasks completed', db.tasksCompleted, 'tasks', 'Of those, tasks whose state is completed'),
+    work('completion-rate', 'Task completion rate', db.tasksAssigned ? Math.round((db.tasksCompleted / db.tasksAssigned) * 100) : null, '%', 'Tasks completed / tasks assigned, rounded'),
+    metric('workflow-success-rate', 'Workflow success rate', runStatus === 'available' || runStatus === 'partial' ? f.successRate : null, '%', 'Succeeded / (succeeded + failed) runs of every workflow it runs; runs still going are left out', runWin, f.runSources || 'GitHub Actions, n8n', at, f.successRate == null && (runStatus === 'available' || runStatus === 'partial') ? 'not-recorded' : runStatus, f.successRate == null && f.readable ? 'No finished runs in the window' : ''),
+    metric('runs', 'Workflow runs', runStatus === 'available' || runStatus === 'partial' ? f.runs : null, 'runs', 'Runs of every workflow it runs and owns, from each source\'s own records', runWin, f.runSources || 'GitHub Actions, n8n', at, runStatus),
+    work('verified-deliverables', 'Verified deliverables', db.deliverablesVerified, 'deliverables', 'Mission deliverables from its tasks marked verified (dry runs left out)'),
+    work('goal-contributions', 'Goal contributions', (db.goalTasks || 0) + (db.goalRuns || 0), 'items', 'Its tasks whose mission serves a goal, plus its runs linked to a goal'),
+    dbs === 'available' ? metric('pending-approvals', 'Pending approvals', db.approvalsPending || 0, 'approvals', 'Approvals its runs asked for that are still pending, any age', 'Now', 'Atlas database', at, 'available')
+      : metric('pending-approvals', 'Pending approvals', null, 'approvals', 'Approvals its runs asked for that are still pending, any age', 'None', 'Atlas database', null, dbs, (ctx.atlas && ctx.atlas.note) || ''),
+    metric('open-blockers', 'Open blockers', f.blockerCount, 'items', 'Failed latest runs, unreadable sources and blocked tasks found this cycle', 'This cycle', 'This report', at, 'available'),
+    dbs === 'available' ? metric('execution-cost', 'Execution cost', db.costUsd || 0, 'USD', 'Sum of cost recorded on its runs in the Atlas database (billed model spend reported by the run)', dbWin, 'Atlas database', at, 'available', 'Subscription-covered work (Claude Code, n8n plan) is not billed per run and is not included')
+      : metric('execution-cost', 'Execution cost', null, 'USD', 'Sum of cost recorded on its runs in the Atlas database', 'None', 'Atlas database', null, dbs, (ctx.atlas && ctx.atlas.note) || ''),
+    metric('hours-saved', 'Estimated hours saved', null, 'hours', 'None: Atlas has no documented estimation method yet', 'None', 'No documented method', null, 'not-documented', 'Shown only once a documented method exists'),
+  ];
+  return out;
+}
+
+/** A target as a minimum success rate, from target_value or "At least N% of runs succeed"; null when it is not one. */
+function rateTarget(k) {
+  if (k.targetValue !== '' && k.targetValue != null && Number.isFinite(Number(k.targetValue)) && /%|succeed|success/i.test(k.target + ' ' + (k.unit || '%'))) return Number(k.targetValue);
+  const m = String(k.target || '').match(/(\d{1,3})\s*%\s+of\s+(?:its\s+)?runs\s+succeed/i);
+  return m ? Number(m[1]) : null;
+}
+/**
+ * The agent's own KPIs from its catalog entry (registry.goals.kpis), each judged only where Atlas reads the
+ * evidence: a reliability KPI with a success-rate target is judged from its runs once there are enough of
+ * them. Every other KPI shows the related evidence (if any) and stays unscored rather than guessed.
+ */
+const SCORE_METHOD = 'Each KPI from the catalog is Met or Not met against its own target, from evidence Atlas reads (sample of at least ' + KPI_MIN_SAMPLE + ' runs). All KPIs weigh the same. The overall score is the share of KPIs met, shown only when every KPI could be judged.';
+function kpisOf(agent, f) {
+  const list = (agent.kpis || []).filter((k) => k && k.name);
+  const kpis = list.map((k) => {
+    const base = { name: k.name, kind: k.kind || 'other', target: k.target || NOT_DOCUMENTED, basis: k.basis || '' };
+    const evidence = f.readable && f.finished ? f.ok + ' of ' + f.finished + ' finished runs succeeded (' + f.successRate + '%), ' + f.windows : f.readable ? 'No finished runs in ' + f.windows : f.linked ? 'Run sources not read this cycle' : 'No workflow linked';
+    if (k.kind === 'reliability') {
+      const t = rateTarget(k);
+      if (t == null) return { ...base, state: 'Not scored', evidence: 'Related: ' + evidence, sample: f.finished || 0, why: 'Target is not a run success rate, so Atlas can\'t judge it automatically' };
+      if (!f.readable || f.finished < KPI_MIN_SAMPLE) return { ...base, state: 'Not enough evidence', evidence, sample: f.finished || 0, why: 'Fewer than ' + KPI_MIN_SAMPLE + ' finished runs' };
+      return { ...base, state: f.successRate >= t ? 'Met' : 'Not met', evidence, sample: f.finished, why: 'Target ' + t + '% of runs succeed' };
+    }
+    return { ...base, state: 'Not scored', evidence: 'Atlas does not read ' + base.kind + ' evidence for this KPI yet', sample: 0, why: 'No evidence source connected' };
+  });
+  const judged = kpis.filter((k) => k.state === 'Met' || k.state === 'Not met');
+  const score = kpis.length && judged.length === kpis.length ? Math.round((judged.filter((k) => k.state === 'Met').length / kpis.length) * 100) : null;
+  return { kpis, score, method: SCORE_METHOD, judged: judged.length,
+    verdict: !kpis.length ? 'No KPIs in its catalog entry' : score != null ? 'Overall ' + score + '% of KPIs met' : judged.length + ' of ' + plural(kpis.length, 'KPI') + ' could be judged: no overall score until every KPI has evidence' };
+}
+
+/** A short briefing made only of figures in this report, each with its source. No model writes it. */
+function briefingOf(name, metrics, health, evalu, recs) {
+  const m = Object.fromEntries(metrics.map((x) => [x.id, x]));
+  const lines = [];
+  const runs = m.runs, rate = m['workflow-success-rate'];
+  if (runs && runs.value != null) lines.push(name + '\'s workflows ran ' + plural(runs.value, 'time') + (rate && rate.value != null ? ', ' + rate.value + '% of finished runs succeeded' : '') + ' (' + runs.source + ', ' + runs.window + ').');
+  else if (runs && runs.status === 'not-applicable') lines.push(name + ' has no workflow linked in the catalog, so there are no runs to count.');
+  else lines.push('Runs could not be counted this cycle: ' + ((health.find((h) => h.source !== 'Atlas database' && h.status === 'unavailable') || {}).diagnostic || 'sources not read') + '.');
+  const t = m['tasks-completed'];
+  if (t && t.value != null) lines.push(plural(t.value, 'task') + ' completed of ' + m['tasks-assigned'].value + ' assigned, ' + m['verified-deliverables'].value + ' verified deliverables (Atlas database, ' + t.window + ').');
+  else if (t) lines.push('Tasks, deliverables, goal links and cost: ' + (t.status === 'unauthorized' ? 'not read, because the Atlas database refused this workflow\'s key.' : t.status === 'not-recorded' ? 'not recorded yet, because the mission tables are not in the database.' : 'not read, because the Atlas database could not be reached.'));
+  const weak = health.filter((h) => h.status !== 'available' && h.source !== 'Atlas database');
+  if (weak.length) lines.push('Data gaps: ' + weak.map((h) => h.source + ' ' + h.label.toLowerCase()).join('; ') + '.');
+  if (evalu && evalu.kpis.length) lines.push('KPIs: ' + evalu.verdict + '.');
+  const top = recs.find((r) => r.priority === 'High') || recs[0];
+  if (top) lines.push('First suggestion (' + top.priority + '): ' + top.text);
+  return lines;
+}
+
+/** A stable id for one report: agent and the minute it was built (UTC). */
+const reportIdOf = (agentId, nowMs) => 'WR-' + agentId + '-' + new Date(nowMs).toISOString().slice(0, 16).replace(/[-:T]/g, '');
 
 // ---------------------------------------------------------------- the cycle
 
@@ -624,6 +806,29 @@ function buildPdf(c) {
     para(solo.agent + ' is the ' + ((soloD && soloD.title) || solo.role) + (o && o.team !== 'Team not read' ? (o.isLead ? ', leading the ' + o.team + ' team' : ' in the ' + o.team + ' team, led by ' + o.lead) : '') + '. Catalog status ' + solo.catalog_status + '; live state: ' + solo.live_state + '. ' + (solo.data_state === 'No data' || solo.data_state === 'Not connected' ? solo.runs_seen + '.' : solo.runs_seen + ' (' + solo.window + '), ' + solo.failed + ' failed' + (/%$/.test(String(solo.success_rate)) ? ', ' + solo.success_rate + ' of finished runs succeeded' : '') + '. Last run: ' + solo.last_run + '.'), 9);
     if (o) para('Works with: depends on ' + plural(o.dependsOn.length, 'catalog entry') + (o.dependsOn.filter((x) => x.crossTeam).length ? ' (' + o.dependsOn.filter((x) => x.crossTeam).length + ' in other teams)' : '') + '; ' + plural(o.dependents.length, 'entry') + (o.dependents.length === 1 ? ' depends' : ' depend') + ' on its work.', 9);
     para(plural(k.recs, 'suggestion') + ' (' + k.high + ' high, ' + k.medium + ' medium, ' + k.low + ' low). Atlas records: ' + c.memory + '.', 9);
+    if (soloD && (soloD.metrics || []).length) {
+      // Workforce intelligence: the briefing, the executive figures with their status, sources and KPIs.
+      const sc = (st) => (st === 'available' ? P.ok : st === 'partial' || st === 'stale' ? P.warn : st === 'unauthorized' || st === 'unavailable' ? P.bad : P.grey);
+      const val = (m) => (m.value == null ? '-' : m.unit === '%' ? m.value + '%' : m.unit === 'USD' ? '$' + Number(m.value).toFixed(2) : String(m.value));
+      if ((soloD.briefing || []).length) { sub('Briefing (built only from the figures below, no AI)', 30); bullets(soloD.briefing, 8); }
+      const cp = soloD.completeness || {};
+      sub('Executive figures · data completeness ' + (cp.pct == null ? '-' : cp.pct + '%') + (cp.label ? ' (' + cp.label + ')' : ''), 60);
+      table([{ x: X0, w: 140, t: 'Figure' }, { x: X0 + 140, w: 60, t: 'Value' }, { x: X0 + 200, w: 90, t: 'Status' }, { x: X0 + 290, w: X1 - X0 - 290, t: 'Window · source' }],
+        soloD.metrics.map((m) => Object.assign([m.label, val(m), m.statusLabel, m.window + ' · ' + m.source], { colors: [null, null, sc(m.status), null] })));
+      sub('Data sources this cycle', 40);
+      table([{ x: X0, w: 110, t: 'Source' }, { x: X0 + 110, w: 90, t: 'Status' }, { x: X0 + 200, w: X1 - X0 - 200, t: 'Window' }],
+        (soloD.health || []).map((h) => Object.assign([h.source, h.label, h.window], { colors: [null, sc(h.status), null] })));
+      for (const h of soloD.health || []) if (h.status !== 'available') para(h.source + ': ' + h.diagnostic, 7.5, false, '#374151');
+      const ev = soloD.evaluation;
+      if (ev && ev.kpis.length) {
+        sub('KPIs from the catalog, judged only on evidence', 30);
+        table([{ x: X0, w: 150, t: 'KPI' }, { x: X0 + 150, w: 150, t: 'Target' }, { x: X0 + 300, w: 80, t: 'Status' }, { x: X0 + 380, w: X1 - X0 - 380, t: 'Sample' }],
+          ev.kpis.map((kk) => Object.assign([kk.name, kk.target, kk.state, kk.sample ? plural(kk.sample, 'run') : '-'], { colors: [null, null, kk.state === 'Met' ? P.ok : kk.state === 'Not met' ? P.bad : P.grey, null] })));
+        for (const kk of ev.kpis) para(kk.name + ': ' + kk.evidence + (kk.why ? '. ' + kk.why : ''), 7.5, false, '#374151');
+      }
+      if (ev) para((ev.score != null ? 'Score ' + ev.score + '%. ' : 'No overall score. ') + ev.verdict + '. ' + ev.method, 7.5, false, P.grey);
+      para('Report ' + soloD.reportId + ' · data format ' + REPORT_SCHEMA + ' · each figure\'s method is in the workbook\'s Figures sheet.', 7, false, P.grey);
+    }
   } else {
     para(k.agents + ' agents in the catalog. Run data was read for ' + k.read + '; ' + k.noData + ' have no workflow linked (no data, not zero runs)' + (k.notConnected ? ' and ' + k.notConnected + ' could not be read (not connected)' : '') + '. ' + k.runs + ' runs seen, ' + k.failed + ' failed' + (k.successRate == null ? '' : ' (' + k.successRate + '% of finished runs succeeded)') + '. Windows differ by source: see Sources at the end.', 9);
     para(k.recs + ' suggestions (' + k.high + ' high, ' + k.medium + ' medium, ' + k.low + ' low) for ' + new Set(c.recs.map((r) => r.agent_id)).size + ' agents. ' + k.stale + ' agents carry stale-data warnings. Atlas memory service: ' + c.memory + '.', 9);
@@ -807,6 +1012,8 @@ function toneOf(key, v) {
     case 'catalog_status': return s === 'active' ? 'good' : s === 'paused' ? 'warn' : s === 'retired' ? 'none' : null;
     case 'availability': return s === 'Available' ? 'good' : s === 'Unavailable' ? 'bad' : s === 'Not used' ? 'none' : 'warn';
     case 'stale_flags': return s === 'None' ? 'good' : 'warn';
+    case 'status_label': return s === 'Available' ? 'good' : /^(Partly|Stale)/.test(s) ? 'warn' : /^(Unauthorized|Unavailable)/.test(s) ? 'bad' : 'none';
+    case 'kpi_state': return s === 'Met' ? 'good' : s === 'Not met' ? 'bad' : 'none';
     case 'last_failure': return /^None/.test(s) ? 'good' : 'bad';
     case 'recommendations': return typeof v === 'number' && v > 0 ? 'warn' : null;
     default: return null;
@@ -893,6 +1100,20 @@ function autonomyRows(c) {
     return au.next == null ? [base] : au.checks.map((k) => ({ ...base, check: k.label, state: k.state, evidence: k.evidence }));
   });
 }
+/** Workbook rows for the workforce figures, source health and KPIs of every agent in the cycle. */
+function figureRows(c) {
+  return c.agents.flatMap((a) => (((c.details || {})[a.agent_id] || {}).metrics || []).map((m) => ({ agent: a.agent, figure: m.label, value: m.value == null ? '' : m.value, unit: m.unit, status_label: m.statusLabel, window: m.window, source: m.source, method: m.method, note: m.note, freshness: m.freshness || '' })));
+}
+function healthRows(c) {
+  return c.agents.flatMap((a) => { const d = (c.details || {})[a.agent_id] || {};
+    return (d.health || []).map((h) => ({ agent: a.agent, source: h.source, status_label: h.label, window: h.window, diagnostic: h.diagnostic, evidence: h.evidence.map((e) => e.label + ' ' + e.url).join(' | '), collected_at: h.collectedAt, completeness: d.completeness && d.completeness.pct != null ? d.completeness.pct + '%' : '' })); });
+}
+function kpiRows(c) {
+  return c.agents.flatMap((a) => { const ev = ((c.details || {})[a.agent_id] || {}).evaluation;
+    if (!ev) return [];
+    if (!ev.kpis.length) return [{ agent: a.agent, kpi: 'None in its catalog entry', verdict: ev.verdict }];
+    return ev.kpis.map((k) => ({ agent: a.agent, kpi: k.name, kind: k.kind, target: k.target, kpi_state: k.state, sample: k.sample, evidence: k.evidence, why: k.why, verdict: (ev.score != null ? 'Score ' + ev.score + '% · ' : '') + ev.verdict })); });
+}
 function workbookSheets(c) {
   const k = c.counts;
   const overview = [
@@ -918,6 +1139,9 @@ function workbookSheets(c) {
     { name: 'Daily Runs', tab: 'FF0F3D2E', columns: [COL('agent', 'Agent', 20), COL('data_state', 'Data', 13), ...((Object.values(c.details || {})[0] || { days: [] }).days.map((d, i) => COL('d' + i, d.label, 8))), COL('failed_14', 'Failed (14 days)', 14)], rows: dailyRows(c) },
     { name: 'Atlas Database', tab: 'FF0F766E', columns: [COL('agent', 'Agent', 20), COL('recorded_for', 'Recorded for', 30), COL('state', 'Database', 30), COL('runs', 'Runs', 8), COL('succeeded', 'Succeeded', 10), COL('failed', 'Failed', 8), COL('tokens', 'Tokens', 10), COL('cost_usd', 'Cost (USD)', 11), COL('memories', 'Memories', 10), COL('verified', 'Verified', 9), COL('to_check', 'To check', 9), COL('procedures', 'Trusted procedures', 12), COL('lessons', 'Lessons', 9), COL('reviews', 'Reviews passed', 14), COL('last_run', 'Last run (UTC)', 24)], rows: databaseRows(c) },
     { name: 'Autonomy', tab: 'FF7C3AED', columns: [COL('agent', 'Agent', 20), COL('level', 'Level', 7), COL('label', 'Now', 26), COL('next', 'Next level', 26), COL('check', 'Check', 44), COL('state', 'Status', 10), COL('evidence', 'Evidence', 50), COL('verdict', 'Where it stands', 60)], rows: autonomyRows(c) },
+    { name: 'Figures', tab: 'FF0F3D2E', columns: [COL('agent', 'Agent', 20), COL('figure', 'Figure', 26), COL('value', 'Value', 10), COL('unit', 'Unit', 10), COL('status_label', 'Status', 18), COL('window', 'Window', 30), COL('source', 'Source', 22), COL('method', 'How it is worked out', 70), COL('note', 'Note', 50), COL('freshness', 'Read at (UTC)', 24)], rows: figureRows(c) },
+    { name: 'Source Health', tab: 'FF15803D', columns: [COL('agent', 'Agent', 20), COL('source', 'Source', 20), COL('status_label', 'Status', 18), COL('window', 'Window', 30), COL('diagnostic', 'What was read', 60), COL('evidence', 'Evidence links', 70), COL('collected_at', 'Collected at (UTC)', 24), COL('completeness', 'Agent completeness', 12)], rows: healthRows(c) },
+    { name: 'KPIs', tab: 'FFB45309', columns: [COL('agent', 'Agent', 20), COL('kpi', 'KPI', 36), COL('kind', 'Kind', 12), COL('target', 'Target', 44), COL('kpi_state', 'Status', 18), COL('sample', 'Sample (runs)', 12), COL('evidence', 'Evidence', 60), COL('why', 'Why', 44), COL('verdict', 'Overall', 50)], rows: kpiRows(c) },
     { name: 'Sources', tab: 'FF1E40AF', columns: [COL('source', 'Source', 28), COL('holds', 'What it holds', 44), COL('collected_at', 'Collected at (UTC)', 24), COL('coverage', 'Coverage window', 30), COL('retention', 'Retention', 40), COL('availability', 'Availability', 24), COL('note', 'Note', 50)], rows: c.sources },
   ];
 }
@@ -976,7 +1200,7 @@ function agentCycle(c, row) {
     note: agentNoData(row) ? 'No data in window: ' + (row.data_state === 'No data' ? 'no workflow is linked to this agent' : row.data_state === 'Not connected' ? 'its run source could not be read' : 'no runs in ' + row.window) + '.' : '' };
 }
 /** Version of the work-report data file; src/selfReports/workReport.ts reads this version. */
-const REPORT_SCHEMA = 'atlas.work-report/1';
+const REPORT_SCHEMA = 'atlas.work-report/2';
 /**
  * The same agent report as data, for the Work report tab in Atlas (Khaneil, 2026-12-04). It carries the row,
  * suggestions and detail the PDF draws, so the tab and the files always agree. No picture: the app has its own.
@@ -1007,5 +1231,5 @@ function agentFiles(c) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA };
+module.exports = { DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, figureRows, healthRows, kpiRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA, STATUS, KPI_MIN_SAMPLE, COMPLETENESS_METHOD, SCORE_METHOD, databaseStatus, sourceHealthOf, completenessOf, metricsOf, kpisOf, rateTarget, briefingOf, reportIdOf };
 // @export-end
