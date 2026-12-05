@@ -2,15 +2,14 @@ import { useMemo, useState } from "react";
 import "../../styles/command-center.css";
 import "../../styles/life-strategy.css";
 import { Icon } from "../../components/Icon";
-import { useBusiness } from "../../business/store";
 import { formatDay, formatTime, useTimeZone } from "../../lib/timezone";
 import { useAtlas } from "../../state";
 import { agentAlignment, briefing, domainSummaries, kpiCards, type DashboardInput, type KpiCard } from "../../strategy/dashboard";
-import { LIFE_STRATEGY_SEEDS } from "../../strategy/seeds";
-import { canEditStrategy, useStoredStrategy, type StoredStrategyState } from "../../strategy/client";
+import { canEditStrategy, type StoredStrategyState } from "../../strategy/client";
+import { STRATEGY_PAGES, type StrategyPage } from "../../strategy/commands";
+import { takeRequestedPage } from "./openPage";
+import { useStrategyInput } from "./useStrategyInput";
 import { loadSettings, saveSettings, type StrategySettings } from "../../strategy/settings";
-import { measurementsOf, withStoredGoals } from "../../strategy/stored";
-import { useTasks } from "../../tasks/store";
 import type { EditContext } from "./GoalEditor";
 import { DecisionsTab } from "./DecisionsTab";
 import { AgentOperationsTab, IntelligenceTab, LifeVisionTab, ObjectivesTab, ReportsTab, SettingsTab, TimelineTab } from "./StrategyTabs";
@@ -19,30 +18,8 @@ import { AgentOperationsTab, IntelligenceTab, LifeVisionTab, ObjectivesTab, Repo
 // domains, agent work and decisions. Read only. Every figure comes from src/strategy/dashboard.ts,
 // which says "not recorded" instead of guessing. Confirming and editing goals arrives in Phase 3.
 
-export const STRATEGY_TABS = ["Overview", "Life Vision", "Objectives", "Intelligence", "Decisions", "Agent Operations", "Reports", "Timeline", "Settings"] as const;
-export type StrategyTab = (typeof STRATEGY_TABS)[number];
-
-/** The drafts with Khaneil's stored decisions laid over them, and the records the dashboard reads. */
-export function useStrategyInput(): { input: DashboardInput; stored: StoredStrategyState; refresh: () => void } {
-  const business = useBusiness();
-  const tasks = useTasks();
-  const { catalog } = useAtlas();
-  const { stored, refresh } = useStoredStrategy();
-  const input = useMemo(() => {
-    const ready = stored.state === "ready";
-    return {
-      seeds: ready ? withStoredGoals(LIFE_STRATEGY_SEEDS, stored.goals) : LIFE_STRATEGY_SEEDS,
-      measurements: ready ? measurementsOf(stored.measurements) : [],
-      approvals: ready ? stored.approvals : undefined,
-      decisions: ready ? stored.decisions : null,
-      business,
-      tasks,
-      agents: catalog.agents,
-      now: new Date(),
-    };
-  }, [business, tasks, catalog.agents, stored]);
-  return { input, stored, refresh };
-}
+export const STRATEGY_TABS = STRATEGY_PAGES;
+export type StrategyTab = StrategyPage;
 
 /** Where the confirmed goals come from, said once at the top so nobody mistakes drafts for data. */
 function SourceState({ stored }: { stored: StoredStrategyState }) {
@@ -227,7 +204,7 @@ export function LifeStrategyView() {
   const { input, stored, refresh } = useStrategyInput();
   const edit: EditContext = { canEdit: canEditStrategy() && stored.state === "ready", onSaved: refresh };
   const drafts = input.seeds.filter((s) => s.level === "annual" && s.status === "proposed").length;
-  const [tab, setTab] = useState<StrategyTab>("Overview");
+  const [tab, setTab] = useState<StrategyTab>(() => takeRequestedPage() ?? "Overview");
   const [settings, setSettings] = useState<StrategySettings>(loadSettings);
   const update = (s: StrategySettings) => {
     setSettings(s);

@@ -102,3 +102,16 @@
 .ls-options { border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); }
 .ls-options legend { font-size: var(--text-xs); color: var(--on-dark-2); padding: 0 var(--space-2); }
 .ls-checks input[type="range"] { flex: 1; accent-color: var(--gold); }
+
+/* Phase 6: the Life Strategy workstation in the Command Center (views/core/LifeStrategyConsole.tsx). */
+.ls-console-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-bottom: var(--space-5); }
+.ls-console-stat { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; background: var(--forest-900); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-4) var(--space-5); color: var(--on-dark-2); font: inherit; font-size: var(--text-xs); cursor: pointer; text-align: left; }
+.ls-console-stat b { font-family: var(--serif); font-size: var(--text-2xl); color: var(--on-dark); }
+.ls-console-stat:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ls-console-ask { display: flex; gap: var(--space-4); }
+.ls-console-ask input { flex: 1; min-width: 0; font: inherit; font-size: var(--text-sm); color: var(--on-dark); background: var(--forest-900); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); }
+.ls-console-examples { display: flex; gap: var(--space-5); flex-wrap: wrap; margin-top: var(--space-4); }
+.ls-console-answer { margin-top: var(--space-5); border-top: 1px solid var(--forest-line); padding-top: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); color: var(--on-dark); font-size: var(--text-sm); }
+.ls-console-answer p { margin: 0; }
+.ls-console-answer .icore-list li { display: flex; flex-direction: column; gap: var(--space-1); }
+@media (max-width: 700px) { .ls-console-stats { grid-template-columns: minmax(0, 1fr); } }
