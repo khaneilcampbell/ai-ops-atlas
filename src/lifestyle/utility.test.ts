@@ -77,4 +77,11 @@ describe("the planner with the lifestyle weigher", () => {
     expect(visits.length).toBeGreaterThanOrEqual(6);
     expect(new Set(visits).size).toBeGreaterThanOrEqual(5);
   });
+
+  it("skips a spot a gathering already fills while it would be there", () => {
+    const c = ctx({ travelSecs: 60 });
+    const full = { capacity: new Map([[PARK.id, 2]]), bookings: [{ option: PARK.id, at: T, until: T + 3_600_000, count: 2 }] };
+    expect(lifestyleWeigher("site-builder", undefined, full)(PARK, c)).toBe(0);
+    expect(lifestyleWeigher("site-builder", undefined, { ...full, bookings: [] })(PARK, c)).toBe(lifestyleWeigher("site-builder")(PARK, c));
+  });
 });

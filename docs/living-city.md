@@ -38,7 +38,8 @@ passes `weigh: lifestyleWeigher(id)` to `planRoutine`, which re-weighs each ordi
 - cooldowns (the same place within 90 minutes, the same kind within 45).
 
 Manual Free time requests are unchanged. Friends and city events come in as planned gatherings (steps 5 and 7)
-rather than as weights; crowding is limited by each spot's capacity when a meetup or event is planned.
+rather than as weights. Crowding is limited by each spot's capacity: meetups are planned around events and each
+other, and an agent's own outing skips a spot that a meetup or event fills while it would be there (`spotFull`).
 
 ## Phase 3: Product Marketplace and waterfront (`src/views/map3d/routinePlaces.ts`)
 

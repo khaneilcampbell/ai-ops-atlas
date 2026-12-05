@@ -2,6 +2,7 @@ import { zoned } from "../routine/cron";
 import type { LeisureKind, LeisureOption, OutingContext, OutingWeigher, Routine } from "../routine/routine";
 import { needsAt, type Needs } from "./needs";
 import { lifestyleProfile, type LifestyleProfile } from "./profile";
+import { spotFull, type SpotCrowd } from "./social";
 
 /**
  * Living City, Phase 2: the utility-based free-time choice. The routine planner still makes the seeded,
@@ -83,8 +84,11 @@ export function utilityFactor(option: LeisureOption, ctx: OutingContext, profile
   return f;
 }
 
-/** The weigher the map passes to planRoutine for one agent. Needs are worked out once per pick. */
-export function lifestyleWeigher(personaId: string, profile: LifestyleProfile = lifestyleProfile(personaId)): OutingWeigher {
+/**
+ * The weigher the map passes to planRoutine for one agent. Needs are worked out once per pick. With `crowd`, a spot that a
+ * meetup or city event already fills while it would be there scores nothing, so it goes elsewhere (never a fifth on a 4-seat bench).
+ */
+export function lifestyleWeigher(personaId: string, profile: LifestyleProfile = lifestyleProfile(personaId), crowd?: SpotCrowd | null): OutingWeigher {
   let key = -1;
   let len = -1;
   let needs: Needs | null = null;
@@ -94,6 +98,10 @@ export function lifestyleWeigher(personaId: string, profile: LifestyleProfile = 
       needs = needsAt(partial, profile, ctx.t);
       key = ctx.t;
       len = ctx.segments.length;
+    }
+    if (crowd) {
+      const arrive = ctx.t + (Number.isFinite(ctx.travelSecs) ? ctx.travelSecs : 0) * 1000;
+      if (spotFull(crowd, option.id, arrive, arrive + option.stay[0] * 1000)) return 0;
     }
     return ctx.base * utilityFactor(option, ctx, profile, needs);
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LeisureOption } from "../routine/routine";
-import { dailyMeetups, FRIEND_AT, friendship, MAX_FRIENDS, meetupGatherings, socialGraph, type MeetupSpot, type SocialMember } from "./social";
+import { dailyMeetups, FRIEND_AT, friendship, MAX_FRIENDS, meetupGatherings, socialGraph, type MeetupSpot, type SocialMember, meetupBookings, spotCrowd, spotFull } from "./social";
 
 const NY = "America/New_York";
 const MEMBERS: SocialMember[] = Array.from({ length: 17 }, (_, i) => ({ id: `persona-${i}`, name: `Person${i} Last`, building: i % 3 === 0 ? "Library" : i % 3 === 1 ? "Business Ops HQ" : "Product Tower" }));
@@ -91,5 +91,14 @@ describe("lifestyle context", () => {
     expect(lifestyleContext("d", routines, 500, names).companions).toEqual([]);
     const ev = new Map([["a", stay(cafe, { key: "e", kind: "event", title: "Friday social" })]]);
     expect(hoverLabel(ev.get("a")!.segments[0], lifestyleContext("a", ev, 500, names))).toBe("At the Friday social");
+  });
+
+  it("says a spot is full only while a gathering fills it", () => {
+    const crowd = spotCrowd([{ option: "bench", kind: "park", label: "bench", capacity: 3 }], [{ option: "bench", at: 1000, until: 2000, count: 3 }, { option: "bench", at: 2500, until: 3000, count: 1 }]);
+    expect(spotFull(crowd, "bench", 1500, 1800)).toBe(true);
+    expect(spotFull(crowd, "bench", 500, 1200)).toBe(true);
+    expect(spotFull(crowd, "bench", 2100, 2900)).toBe(false);
+    expect(spotFull(crowd, "cafe", 1500, 1800)).toBe(false);
+    expect(meetupBookings([{ key: "m", host: "a", guests: ["b", "c"], at: 1, until: 2, spot: { option: "bench", kind: "park", label: "bench", capacity: 3 }, title: "t" }])).toEqual([{ option: "bench", at: 1, until: 2, count: 3 }]);
   });
 });
