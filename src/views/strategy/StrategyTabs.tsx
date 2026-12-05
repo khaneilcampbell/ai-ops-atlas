@@ -1,13 +1,14 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { useAtlas } from "../../state";
 import { formatDay } from "../../lib/timezone";
-import { agentAlignment, briefing, domainSummaries, type DashboardInput, type KpiId } from "../../strategy/dashboard";
+import { agentAlignment, briefing, type DashboardInput, type KpiId } from "../../strategy/dashboard";
 import { CHIEF_OF_STAFF_AGENT_ID, LIFE_DOMAINS } from "../../strategy/domains";
 import { goalProgress } from "../../strategy/goals";
 import { VISION_CODE, type StrategySeed } from "../../strategy/seeds";
 import { GOAL_LEVEL_LABEL, type ProgressMethod } from "../../strategy/types";
 import type { StrategySettings } from "../../strategy/settings";
+import { buildReport, periodOf, REPORT_KINDS, REPORT_LABEL, type ReportKind } from "../../strategy/reports";
 import { verifiedCurrent } from "../../strategy/goals";
 import { ConfirmForm, MeasurementForm, StatusActions, type EditContext } from "./GoalEditor";
 
@@ -21,14 +22,6 @@ const METHOD: Record<ProgressMethod, string> = {
 };
 
 const PRIORITY_TONE = { critical: "bad", high: "warn", medium: "muted", low: "muted" } as const;
-
-function Later({ phase, children }: { phase: number; children: React.ReactNode }) {
-  return (
-    <p className="ls-later">
-      <span className="cc-pill muted">Phase {phase}</span> {children}
-    </p>
-  );
-}
 
 export function LifeVisionTab({ input, edit }: { input: DashboardInput; edit: EditContext }) {
   const vision = input.seeds.find((s) => s.code === VISION_CODE)!;
@@ -154,17 +147,43 @@ export function AgentOperationsTab({ input }: { input: DashboardInput }) {
   );
 }
 
-const REPORTS = ["Daily Executive Brief", "Weekly Founder Report", "Monthly Life Strategy Review", "Quarterly Strategic Performance Review", "Annual Vision Review", "Agent Contribution Report", "Business Growth Report", "Career Advancement Report"];
+const LATER_REPORTS = ["Quarterly strategic performance review", "Annual vision review", "Agent contribution report", "Business growth report", "Career advancement report"];
+
+/** Agent work for a report period, from the Task Center on this device. */
+function workSince(input: DashboardInput, since: number) {
+  const open = input.tasks.filter((t) => ["queued", "running", "blocked", "awaiting_approval"].includes(t.status));
+  return {
+    open: open.length,
+    completed: input.tasks.filter((t) => t.status === "completed" && Date.parse(t.updatedAt) >= since).length,
+    failed: input.tasks.filter((t) => t.status === "failed" && Date.parse(t.updatedAt) >= since).length,
+    unaligned: open.filter((t) => !t.objective?.trim()).length,
+  };
+}
 
 export function ReportsTab({ input }: { input: DashboardInput }) {
-  const domains = useMemo(() => domainSummaries(input), [input]);
-  const gaps = domains.filter((d) => d.confirmed === 0).length;
+  const [kind, setKind] = useState<ReportKind>("weekly");
+  const report = useMemo(
+    () => buildReport(kind, { seeds: input.seeds, measurements: input.measurements, approvals: input.approvals ?? [], decisions: input.decisions ?? null, work: workSince(input, periodOf(kind, input.now).start.getTime()), now: input.now }),
+    [kind, input],
+  );
   return (
     <section className="cc-card">
-      <span className="cc-eyebrow">Reports</span>
-      <ul className="ls-rows">{REPORTS.map((r) => <li key={r}><b>{r}</b><span className="cc-pill muted">Not available yet</span></li>)}</ul>
-      <p className="cc-meta">Missing data today: {gaps} of 6 domains have no confirmed objective, and no personal figures are recorded.</p>
-      <Later phase={5}>Reports are built from real records on a schedule (n8n, after you publish each workflow) and saved to the Output Library as PDF and spreadsheet.</Later>
+      <div className="cc-card-title">
+        <span className="cc-eyebrow">Reports · worked out from records, no model, no money figures</span>
+        <div className="cc-mission-tabs" role="tablist" aria-label="Report">
+          {REPORT_KINDS.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={k === kind} className={k === kind ? "on" : undefined} onClick={() => setKind(k)}>{REPORT_LABEL[k]}</button>
+          ))}
+        </div>
+      </div>
+      <h3 className="ls-h3">{report.title}</h3>
+      <ul className="ls-facts">
+        {report.facts.map((f, i) => <li key={`${f.section}-${i}`}><span className="ls-fact-tag">{f.section}</span><span>{f.text}</span><span className="ls-src">Source: {f.source}</span></li>)}
+      </ul>
+      <p className="ls-later">
+        <span className="cc-pill muted">Scheduled delivery off</span> The n8n workflow "Atlas · Life Strategy reports" (daily 6:30am, Mondays 7am, the 1st at 7:30am) is a draft until you publish it; then each report is kept as a private document in Atlas.
+      </p>
+      <p className="cc-meta">Not built yet: {LATER_REPORTS.join(", ")}.</p>
     </section>
   );
 }

@@ -545,6 +545,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Agent Operations Lead became Chief of Staff, in the Atlas Command Center team. Its id, desk and building are unchanged"
       - at: 2026-12-05
         event: "Life Strategy Center (Phase 4): prepares the facts-only daily executive brief and keeps the decision queue and decision journal in Life Strategy. Plain rules over Atlas records, no model; AI recommendations stay off while the Anthropic spend limit is reached"
+      - at: 2026-12-05
+        event: "Life Strategy reports (Phase 5): daily brief, weekly review and monthly report on the Reports page. Their schedule, the n8n workflow Atlas · Life Strategy reports (ops/n8n/atlas-life-strategy-reports.sdk.js), is a draft that is not in n8n yet and runs only after Khaneil publishes it"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
