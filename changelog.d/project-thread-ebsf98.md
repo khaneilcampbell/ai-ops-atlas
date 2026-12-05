@@ -1,0 +1,1 @@
+- 2026-12-04 · On the Mac, groups of map pieces that grew while the map loaded no longer try to draw more than they hold, which Safari skipped entirely (#624)
