@@ -262,21 +262,22 @@ export function LifeStrategyView() {
   };
 
   return (
-    <div className="cc ls">
-      <header className="cc-head ls-head">
-        <div>
-          <h1>{greeting(input.now)}, Khaneil</h1>
-          <p>Life Strategy Center · {formatDay(input.now, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
+    <div className="page ls">
+      <div className="page-head">
+        <div className="grow">
+          <div className="eyebrow">Life Strategy Center · {formatDay(input.now, { weekday: "long", month: "long", day: "numeric" })}</div>
+          <h1>{greeting(input.now)}, Khaneil.</h1>
+          <p className="lede">Your life objectives, the decisions waiting for you and the work moving them forward. Every figure comes from records; anything not recorded yet says so.</p>
         </div>
-        {drafts ? <span className="cc-pill warn">{drafts} draft{drafts === 1 ? "" : "s"}: confirm your objectives to start measuring</span> : <span className="cc-pill good">All objectives confirmed</span>}
-      </header>
-      <nav className="ls-tabs" aria-label="Life Strategy pages">
+        {drafts ? <span className="status attention">{drafts} draft{drafts === 1 ? "" : "s"} to confirm</span> : <span className="status active">All objectives confirmed</span>}
+      </div>
+      <div className="seg ls-tabs" role="tablist" aria-label="Life Strategy pages">
         {STRATEGY_TABS.map((t) => (
-          <button key={t} type="button" className={t === tab ? "on" : undefined} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>
+          <button key={t} type="button" role="tab" aria-selected={t === tab} className={t === tab ? "on" : undefined} onClick={() => setTab(t)}>
             {t}
           </button>
         ))}
-      </nav>
+      </div>
       <SourceState stored={stored} />
       {tab === "Overview" && <Overview input={input} settings={settings} go={setTab} />}
       {tab === "Life Vision" && <LifeVisionTab input={input} edit={edit} />}

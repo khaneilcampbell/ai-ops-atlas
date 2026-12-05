@@ -1,71 +1,68 @@
 /* Life Strategy Center (views/strategy/*). Builds on the Command Center's dark forest panel
    (command-center.css: .cc, .cc-card, .cc-eyebrow, .cc-pill, .cc-link). Tokens only. */
-.ls { margin: var(--space-12) auto; max-width: 1280px; }
+.ls { display: flex; flex-direction: column; gap: var(--space-8); }
 .ls-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-8); flex-wrap: wrap; }
 
-.ls-tabs { display: flex; gap: var(--space-2); overflow-x: auto; border-bottom: 1px solid var(--glass-line); padding-bottom: var(--space-2); scrollbar-width: none; }
-.ls-tabs button { background: none; border: 0; color: var(--on-dark-2); font: inherit; font-size: var(--text-md); padding: var(--space-3) var(--space-5); border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; }
-.ls-tabs button:hover { color: var(--on-dark); background: var(--forest-800); }
-.ls-tabs button.on { color: var(--gold); background: var(--forest-800); font-weight: 600; }
+.ls-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; align-self: flex-start; }
+.ls-tabs button { white-space: nowrap; cursor: pointer; font: inherit; }
 
 .ls-section-title { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-6); margin-bottom: var(--space-5); }
-.ls-section-title h2, .ls-vision h2 { font-family: var(--serif); font-size: var(--text-3xl); font-weight: 600; margin: 0; color: var(--on-dark); }
-.ls-h3 { font-size: var(--text-md); color: var(--gold); margin: var(--space-8) 0 var(--space-4); font-weight: 600; }
+.ls-section-title h2, .ls-vision h2 { font-family: var(--serif); font-size: var(--text-2xl); font-weight: 400; margin: 0; color: var(--ink); }
+.ls-h3 { font-size: var(--text-md); color: var(--gold-deep); margin: var(--space-8) 0 var(--space-4); font-weight: 600; }
 .ls-stamp { margin: 0; }
 
 .ls-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
 .ls-facts li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: var(--space-6); align-items: baseline; font-size: var(--text-md); }
-.ls-fact-tag { color: var(--gold); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
-.ls-src { color: var(--on-dark-2); font-size: var(--text-xs); white-space: nowrap; }
-.ls-reco { margin: var(--space-8) 0 0; color: var(--on-dark-2); font-size: var(--text-sm); display: flex; gap: var(--space-4); align-items: baseline; flex-wrap: wrap; }
-.ls-later { margin: var(--space-6) 0 0; color: var(--on-dark-2); font-size: var(--text-sm); }
+.ls-fact-tag { color: var(--gold-deep); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.ls-src { color: var(--ink-3); font-size: var(--text-xs); white-space: nowrap; }
+.ls-reco { margin: var(--space-8) 0 0; color: var(--ink-3); font-size: var(--text-sm); display: flex; gap: var(--space-4); align-items: baseline; flex-wrap: wrap; }
+.ls-later { margin: var(--space-6) 0 0; color: var(--ink-3); font-size: var(--text-sm); }
 
 .ls-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-6); }
-.ls-kpi { background: var(--forest-800); border: 1px solid var(--glass-line); border-radius: var(--radius); padding: var(--space-7) var(--space-8); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.ls-kpi-value { font-family: var(--serif); font-size: var(--text-5xl); color: var(--on-dark); font-weight: 600; }
+.ls-kpi { background: var(--sage-50); box-shadow: var(--shadow); border: 1px solid var(--ivory-line); border-radius: var(--radius); padding: var(--space-7) var(--space-8); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.ls-kpi-value { font-family: var(--serif); font-size: var(--text-4xl); color: var(--ink); font-weight: 400; line-height: 1; }
 .ls-kpi-value.missing { font-size: var(--text-xl); color: var(--unknown); font-family: var(--sans); }
-.ls-reveal { background: none; border: 1px dashed var(--glass-line); border-radius: var(--radius-sm); font-size: var(--text-md); color: var(--on-dark-2); cursor: pointer; padding: var(--space-2) var(--space-4); text-align: left; }
-.ls-kpi-note { margin: 0; color: var(--on-dark-2); font-size: var(--text-xs); }
+.ls-reveal { background: none; border: 1px dashed var(--ivory-line); border-radius: var(--radius-sm); font-size: var(--text-md); color: var(--ink-3); cursor: pointer; padding: var(--space-2) var(--space-4); text-align: left; }
+.ls-kpi-note { margin: 0; color: var(--ink-3); font-size: var(--text-xs); }
 .ls-spark { width: 100%; height: 28px; }
 .ls-spark polyline { fill: none; stroke: var(--gold); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.ls-kpi-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: auto 0 0; font-size: var(--text-xs); color: var(--on-dark-2); }
-.ls-kpi-meta dt { color: var(--sage-400); }
-.ls-kpi-meta dd { margin: 0; color: var(--on-dark-2); }
+.ls-kpi-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: auto 0 0; font-size: var(--text-xs); color: var(--ink-3); }
+.ls-kpi-meta dt { color: var(--ink-3); }
+.ls-kpi-meta dd { margin: 0; color: var(--ink-3); }
 
 .ls-domains { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
 .ls-domain { display: flex; flex-direction: column; gap: var(--space-3); }
 .ls-domain .cc-meta { margin: 0; }
 .ls-obj-mini, .ls-focus, .ls-guard, .ls-rows, .ls-objectives, .ls-checks { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-3); }
-.ls-obj-mini li { font-size: var(--text-sm); color: var(--on-dark); display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }
-.ls-code { font-family: var(--mono); font-size: var(--text-xs); color: var(--gold); }
-.ls-domain-foot { margin: auto 0 0; padding-top: var(--space-4); border-top: 1px solid var(--forest-line); font-size: var(--text-xs); color: var(--on-dark-2); }
-.ls-focus li { font-size: var(--text-sm); color: var(--on-dark); }
-.ls-guard li { font-size: var(--text-xs); color: var(--on-dark-2); display: flex; gap: var(--space-3); align-items: baseline; }
+.ls-obj-mini li { font-size: var(--text-sm); color: var(--ink); display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }
+.ls-code { font-family: var(--mono); font-size: var(--text-xs); color: var(--gold-deep); }
+.ls-domain-foot { margin: auto 0 0; padding-top: var(--space-4); border-top: 1px solid var(--ivory-line); font-size: var(--text-xs); color: var(--ink-3); }
+.ls-focus li { font-size: var(--text-sm); color: var(--ink); }
+.ls-guard li { font-size: var(--text-xs); color: var(--ink-3); display: flex; gap: var(--space-3); align-items: baseline; }
 
 .ls-lower { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
-.ls-rows li { display: flex; justify-content: space-between; gap: var(--space-6); font-size: var(--text-sm); color: var(--on-dark); align-items: baseline; }
+.ls-rows li { display: flex; justify-content: space-between; gap: var(--space-6); font-size: var(--text-sm); color: var(--ink); align-items: baseline; }
 .ls-rows li .cc-meta { margin: 0; text-align: right; }
 
-.ls-objective { border-top: 1px solid var(--forest-line); padding-top: var(--space-6); }
+.ls-objective { border-top: 1px solid var(--ivory-line); padding-top: var(--space-6); }
 .ls-objective:first-child { border-top: 0; padding-top: 0; }
-.ls-objective-head { display: flex; gap: var(--space-4); align-items: baseline; flex-wrap: wrap; color: var(--on-dark); }
+.ls-objective-head { display: flex; gap: var(--space-4); align-items: baseline; flex-wrap: wrap; color: var(--ink); }
 .ls-objective .ls-kpi-meta { margin-top: var(--space-4); }
 
 .ls-table-wrap { overflow-x: auto; margin-top: var(--space-6); }
-.ls-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); color: var(--on-dark); }
-.ls-table th { text-align: left; color: var(--gold); font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--glass-line); }
-.ls-table td { padding: var(--space-4); border-bottom: 1px solid var(--forest-line); white-space: nowrap; }
+.ls-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); color: var(--ink); }
+.ls-table th { text-align: left; color: var(--gold-deep); font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--ivory-line); }
+.ls-table td { padding: var(--space-4); border-bottom: 1px solid var(--ivory-line); white-space: nowrap; }
 
 .ls-settings { display: flex; flex-direction: column; gap: var(--space-4); }
 .ls-checks { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: var(--space-6); }
-.ls-checks label, .ls-check-line { display: flex; gap: var(--space-4); align-items: center; font-size: var(--text-md); color: var(--on-dark); cursor: pointer; }
+.ls-checks label, .ls-check-line { display: flex; gap: var(--space-4); align-items: center; font-size: var(--text-md); color: var(--ink); cursor: pointer; }
 
 @media (max-width: 1100px) {
   .ls-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ls-domains, .ls-lower { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  .ls { margin: 0; border-radius: 0; padding: var(--space-8); }
   .ls-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ls-domains, .ls-lower, .ls-checks { grid-template-columns: minmax(0, 1fr); }
   .ls-facts li { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
@@ -75,12 +72,12 @@
 
 /* Phase 3: confirm, edit and measure goals (views/strategy/GoalEditor.tsx). */
 .ls-btn { background: var(--gold); color: var(--forest-900); border: 1px solid var(--gold); border-radius: var(--radius-sm); font: inherit; font-size: var(--text-sm); font-weight: 600; padding: var(--space-3) var(--space-7); cursor: pointer; }
-.ls-btn.ghost { background: none; color: var(--on-dark); border-color: var(--glass-line); font-weight: 500; }
+.ls-btn.ghost { background: none; color: var(--ink); border-color: var(--ivory-line); font-weight: 500; }
 .ls-btn:disabled { opacity: 0.6; cursor: default; }
 .ls-btn:focus-visible, .ls-tabs button:focus-visible, .cc-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.ls-form { display: flex; flex-direction: column; gap: var(--space-5); margin-top: var(--space-5); padding: var(--space-6); border: 1px solid var(--glass-line); border-radius: var(--radius); background: var(--forest-800); }
-.ls-form label { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-xs); color: var(--on-dark-2); }
-.ls-form input, .ls-form textarea, .ls-form select { font: inherit; font-size: var(--text-sm); color: var(--on-dark); background: var(--forest-900); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); }
+.ls-form { display: flex; flex-direction: column; gap: var(--space-5); margin-top: var(--space-5); padding: var(--space-6); border: 1px solid var(--ivory-line); border-radius: var(--radius); background: var(--sage-50); }
+.ls-form label { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-xs); color: var(--ink-3); }
+.ls-form input, .ls-form textarea, .ls-form select { font: inherit; font-size: var(--text-sm); color: var(--ink); background: var(--white); border: 1px solid var(--ivory-line); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); }
 .ls-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-5); }
 .ls-form-actions, .ls-actions { display: flex; gap: var(--space-5); align-items: center; flex-wrap: wrap; }
 .ls-actions { margin-top: var(--space-4); }
@@ -93,15 +90,15 @@
 
 /* Phase 4: decision queue and journal (views/strategy/DecisionsTab.tsx). */
 .ls-queue { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-6); }
-.ls-queue-item { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: var(--space-6); align-items: start; border-top: 1px solid var(--forest-line); padding-top: var(--space-6); }
+.ls-queue-item { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: var(--space-6); align-items: start; border-top: 1px solid var(--ivory-line); padding-top: var(--space-6); }
 .ls-queue-item:first-child { border-top: 0; padding-top: 0; }
-.ls-queue-score { font-family: var(--serif); font-size: var(--text-3xl); color: var(--gold); text-align: center; border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-2) 0; }
-.ls-queue-body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; color: var(--on-dark); }
+.ls-queue-score { font-family: var(--serif); font-size: var(--text-3xl); color: var(--gold-deep); text-align: center; border: 1px solid var(--ivory-line); border-radius: var(--radius-sm); padding: var(--space-2) 0; }
+.ls-queue-body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; color: var(--ink); }
 .ls-queue-body .cc-meta { margin: 0; }
-.ls-queue-why { font-size: var(--text-xs); color: var(--sage-400); }
-.ls-options { border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); }
-.ls-options legend { font-size: var(--text-xs); color: var(--on-dark-2); padding: 0 var(--space-2); }
-.ls-checks input[type="range"] { flex: 1; accent-color: var(--gold); }
+.ls-queue-why { font-size: var(--text-xs); color: var(--ink-3); }
+.ls-options { border: 1px solid var(--ivory-line); border-radius: var(--radius-sm); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); }
+.ls-options legend { font-size: var(--text-xs); color: var(--ink-3); padding: 0 var(--space-2); }
+.ls-checks input[type="range"] { flex: 1; accent-color: var(--gold-deep); }
 
 /* Phase 6: the Life Strategy workstation in the Command Center (views/core/LifeStrategyConsole.tsx). */
 .ls-console-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-bottom: var(--space-5); }
@@ -119,24 +116,24 @@
 /* Standard overview (2026-12-05): three answers, numbered steps, then details (same pattern as the
    Mission Control objective card). Domain cards carry a colour stripe, as the Intelligence Library does. */
 .ls-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
-.ls-answer { background: var(--forest-800); border: 1px solid var(--glass-line); border-radius: var(--radius); padding: var(--space-7) var(--space-8); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.ls-answer b { font-family: var(--serif); font-size: var(--text-2xl); color: var(--on-dark); font-weight: 600; line-height: 1.2; }
-.ls-answer p { margin: 0; color: var(--on-dark-2); font-size: var(--text-sm); }
-.ls-answer.next { border-color: var(--gold); }
+.ls-answer { background: var(--sage-50); box-shadow: var(--shadow); border: 1px solid var(--ivory-line); border-radius: var(--radius); padding: var(--space-7) var(--space-8); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.ls-answer b { font-family: var(--serif); font-size: var(--text-2xl); color: var(--ink); font-weight: 400; line-height: 1.2; }
+.ls-answer p { margin: 0; color: var(--ink-3); font-size: var(--text-sm); }
+.ls-answer.next { border-color: var(--gold-deep); }
 .ls-answer .ls-btn { align-self: flex-start; margin-top: var(--space-3); }
 .ls-steps { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2); }
-.ls-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: var(--space-5); align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--forest-line); font-size: var(--text-md); color: var(--on-dark); }
+.ls-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: var(--space-5); align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--ivory-line); font-size: var(--text-md); color: var(--ink); }
 .ls-steps li:first-child { border-top: 0; }
 .ls-steps .cc-meta { margin: 0; text-align: right; }
-.ls-step-n { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--gold); color: var(--gold); display: grid; place-items: center; font-size: var(--text-xs); font-weight: 600; }
+.ls-step-n { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--gold-deep); color: var(--gold-deep); display: grid; place-items: center; font-size: var(--text-xs); font-weight: 600; }
 .ls-steps li.done .ls-step-n { background: var(--good); border-color: var(--good); color: var(--forest-900); }
-.ls-steps li.done .ls-step-title { color: var(--on-dark-2); }
-.ls-section-note { margin: calc(-1 * var(--space-3)) 0 var(--space-5); color: var(--on-dark-2); font-size: var(--text-sm); }
+.ls-steps li.done .ls-step-title { color: var(--ink-3); }
+.ls-section-note { margin: calc(-1 * var(--space-3)) 0 var(--space-5); color: var(--ink-3); font-size: var(--text-sm); }
 .ls-missing { margin-top: var(--space-6); }
-.ls-missing summary { cursor: pointer; display: flex; gap: var(--space-4); align-items: baseline; flex-wrap: wrap; color: var(--on-dark); }
+.ls-missing summary { cursor: pointer; display: flex; gap: var(--space-4); align-items: baseline; flex-wrap: wrap; color: var(--ink); }
 .ls-missing summary .cc-meta { margin: 0; }
 .ls-domain { border-left: 4px solid var(--unknown); }
-.ls-domain.d-career { border-left-color: var(--gold); }
+.ls-domain.d-career { border-left-color: var(--gold-deep); }
 .ls-domain.d-business { border-left-color: var(--good); }
 .ls-domain.d-finance { border-left-color: var(--gold-soft); }
 .ls-domain.d-wellbeing { border-left-color: var(--sage-300); }
@@ -149,3 +146,26 @@
   .ls-steps li .cc-link { grid-column: 3; grid-row: 1; }
   .ls-steps li .cc-meta { grid-column: 2 / -1; grid-row: 2; text-align: left; font-size: var(--text-sm); }
 }
+
+/* Same look as the other sidebar pages (2026-12-05, Khaneil: "match design consistency with other
+   tabs"): the ivory page, .card-style panels, small grey section labels and the dark primary button.
+   The page reuses the Command Center's card markup, so those classes are restyled inside .ls only;
+   the console in the Intelligence Core keeps its dark look. */
+.ls .cc-card { background: var(--sage-50); color: var(--ink); border: 1px solid var(--ivory-line); box-shadow: var(--shadow); padding: var(--space-8) var(--space-9); }
+.ls .cc-card h2 { color: var(--ink); }
+.ls .cc-eyebrow { color: var(--ink-3); font-size: var(--text-2xs); letter-spacing: 0.18em; font-weight: 500; }
+.ls .cc-meta, .ls .cc-note { color: var(--ink-3); }
+.ls .cc-link { color: var(--gold-deep); }
+.ls .cc-pill { color: var(--ink-2); background: var(--sage-100); border-color: var(--sage-200); font-weight: 500; }
+.ls .cc-pill.warn, .ls .cc-pill.live { color: var(--gold-deep); background: var(--gold-soft); border-color: var(--gold); }
+.ls .cc-pill.good { color: var(--good); }
+.ls .cc-pill.bad { color: var(--bad); }
+.ls .ls-btn { background: var(--forest-700); color: var(--on-dark); border-color: var(--forest-700); border-radius: 10px; font-weight: 500; }
+.ls .ls-btn:hover:not(:disabled) { background: var(--forest-600); }
+.ls .ls-btn.ghost { background: var(--sage-50); color: var(--ink); border-color: var(--sage-300); }
+.ls .ls-form input, .ls .ls-form textarea, .ls .ls-form select { border-color: var(--sage-300); }
+.ls .ls-btn:focus-visible, .ls .ls-tabs button:focus-visible, .ls .cc-link:focus-visible { outline-color: var(--gold-deep); }
+.ls .cc-mission-tabs { display: inline-flex; gap: 0; background: var(--sage-50); border-radius: 10px; padding: 3px; box-shadow: var(--shadow); flex-wrap: wrap; }
+.ls .cc-mission-tabs button { background: none; border: 0; color: var(--ink-2); border-radius: var(--radius-sm); padding: 6px 12px; font-weight: 400; }
+.ls .cc-mission-tabs button.on { background: var(--forest-700); color: var(--on-dark); }
+.ls-console .ls-src { color: var(--on-dark-2); }
