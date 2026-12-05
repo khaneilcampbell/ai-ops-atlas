@@ -59,7 +59,7 @@ export function buildRoster(
   const parentOf = SKILL_OF;
   const owned = ownership({ agents }).owned;
   const waiting = new Map<string, number>();
-  for (const n of needsYou(agents, (id) => entries.get(id)?.operational)) waiting.set(n.agent, (waiting.get(n.agent) ?? 0) + 1);
+  for (const n of needsYou(agents, (id) => entries.get(id)?.operational === "failing")) waiting.set(n.agent, (waiting.get(n.agent) ?? 0) + 1);
   const current = agents.filter((a) => isAiAgent(a) && !isArchived(a));
   const ids = new Set(current.map((a) => a.id));
   const skillsOf = new Map<string, string[]>();
