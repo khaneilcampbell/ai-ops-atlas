@@ -91,6 +91,17 @@ export function requestFreeTime(personaIds: readonly string[], kind: FreeTimeCho
   watchers.forEach((w) => w());
 }
 
+/** Drops any request for these agents, so they go back to the day they had planned (Lifestyle "Back to its day"). */
+export function clearFreeTime(personaIds: readonly string[], now = Date.now()) {
+  const next = freshRequests(Object.fromEntries(requests), now);
+  let changed = false;
+  for (const id of personaIds) changed = next.delete(id) || changed;
+  if (!changed) return;
+  requests = next;
+  save(KEY, Object.fromEntries(next));
+  watchers.forEach((w) => w());
+}
+
 export function useFreeTimeRequests(): ReadonlyMap<string, FreeTimeRequest> {
   return useSyncExternalStore(
     (w) => {

@@ -84,6 +84,7 @@
   "la-palms.visual.ts": 5,
   "labels.visual.ts": 181,
   "landing-runway.visual.ts": 247,
+  "life-strategy.visual.ts": 0,
   "lobby-ground.visual.ts": 5,
   "map-controls.visual.ts": 145,
   "map-guard.visual.ts": 5,
@@ -135,5 +136,6 @@
   "workflow-design.visual.ts": 60,
   "workflow-execution.visual.ts": 51,
   "yacht-ride.visual.ts": 5,
-  "zoom-haze.visual.ts": 198
+  "zoom-haze.visual.ts": 198,
+  "living-city-social.visual.ts": 5
 }

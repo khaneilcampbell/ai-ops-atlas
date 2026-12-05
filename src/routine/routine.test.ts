@@ -305,6 +305,24 @@ describe("free time sent from Atlas", () => {
     expect(gone.note).toBe("Relaxing in the park");
   });
 
+  it("goes to a meetup at its time, stays until it ends with the group", () => {
+    const at = now0;
+    const g = { key: "meetup:1:host", kind: "meetup" as const, title: "Ada's meetup at the park", host: "host", at, until: at + 25 * MIN, option: "park", doing: "With friends at the park: Ada's invite" };
+    const plan2 = (gatherings: (typeof g)[], schedules?: { label: string; cron: string }[]) => planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(at + MIN, [], new Map(), schedules), env: env(), now: at + MIN, gatherings });
+    const stay = plan2([g]).segments.find((s): s is Extract<Segment, { kind: "stay" }> => s.kind === "stay" && s.gathering?.key === g.key)!;
+    expect(stay.option?.id).toBe("park");
+    expect(stay.t1).toBe(g.until);
+    expect(stay.note).toBe(g.doing);
+    expect(stay.gathering).toEqual({ key: g.key, kind: "meetup", title: g.title, host: "host" });
+    // The walk there (if it isn't already at that spot) names the meetup.
+    const walk = plan2([g]).segments.find((s) => s.kind === "walk" && s.t1 === stay.t0);
+    if (walk) expect(walk.note).toMatch(/meetup/);
+    // Reload-safe: the same inputs give the same day.
+    expect(plan2([g]).segments).toEqual(plan2([g]).segments);
+    // A spot that isn't on the map is simply skipped.
+    expect(plan2([{ ...g, option: "nowhere" }]).segments.some((s) => s.kind === "stay" && !!s.gathering)).toBe(false);
+  });
+
   it("gets off a ride safely before going", () => {
     let found: Segment | null = null;
     for (let h = 0; h < 48 && !found; h++) {
@@ -384,6 +402,33 @@ describe("the Community Pavilion & Café", () => {
     expect(next.kind === "walk" && next.from).toEqual({ spot: "cafe" });
     expect(next.phase).toBe("heading");
     expect(r.segments.some((s) => s.phase === "working")).toBe(true);
+  });
+});
+
+describe("Living City: work comes first and the pace of city life", () => {
+  const now0 = Date.parse("2026-11-18T19:00:00Z"); // 2pm New York
+  it("an unexpected run cuts a meetup short, frees its place and sends the agent to its desk", () => {
+    const g = { key: "meetup:x", kind: "meetup" as const, title: "Ada's meetup at the park", at: now0, until: now0 + 40 * MIN, option: "park", doing: "With friends at the park" };
+    const start = now0 + 10 * MIN;
+    const l: Ledger = new Map();
+    const runs = [{ id: "70", status: "running" as const, mode: "webhook", startedAt: new Date(start).toISOString(), stoppedAt: null }];
+    observe(l, sightingsOf(opsWith(start, runs, l, []).runs), start);
+    const r = planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(start + 5000, runs, l, []), env: env(), now: start + 5000, gatherings: [g] });
+    const stay = r.segments.find((s) => s.kind === "stay" && s.gathering?.key === g.key)!;
+    expect(stay.t1).toBeLessThanOrEqual(start + 1000);
+    expect(stay.t1).toBeLessThan(g.until);
+    const next = r.segments[r.segments.indexOf(stay) + 1];
+    expect(next.phase).toBe("heading");
+    expect(r.segments.some((s) => s.phase === "working")).toBe(true);
+  });
+
+  it("a relaxed pace stays longer at an outing than a busy one, the same way on every reload", () => {
+    const plan = (stayScale: number) => planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(now0 + MIN, [], new Map(), []), env: env(), now: now0 + MIN, outing: { kind: "park", at: now0 }, stayScale });
+    const stayOf = (r: ReturnType<typeof plan>) => r.segments.find((s) => s.kind === "stay" && s.t0 >= now0 && s.option?.kind === "park")!;
+    const relaxed = stayOf(plan(1.6)), busy = stayOf(plan(0.6));
+    expect(relaxed.t1 - relaxed.t0).toBeGreaterThan(busy.t1 - busy.t0);
+    expect(plan(1.6).segments).toEqual(plan(1.6).segments);
+    expect(plan(1).segments).toEqual(planRoutine({ personaId: "benjaire-shop-manager", ops: opsWith(now0 + MIN, [], new Map(), []), env: env(), now: now0 + MIN, outing: { kind: "park", at: now0 } }).segments);
   });
 });
 

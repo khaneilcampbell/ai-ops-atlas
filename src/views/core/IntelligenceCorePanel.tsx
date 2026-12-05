@@ -10,6 +10,7 @@ import { MeetingsConsole } from "./MeetingsConsole";
 import { ScenarioConsole } from "./ScenarioConsole";
 import { LearningConsole } from "./LearningConsole";
 import { CityConsole } from "./CityConsole";
+import { LifeStrategyConsole } from "./LifeStrategyConsole";
 import { closeCore, useCoreEvents, useCoreSnapshot } from "../../intelligenceCore/runtime";
 import { FRESHNESS_LABEL, type Freshness, type SourceId, type SourceStatus } from "../../intelligenceCore/types";
 
@@ -109,6 +110,7 @@ export function IntelligenceCorePanel({ phone }: { phone: boolean }) {
               </header>
               <MissionConversation compact />
             </section>
+            <LifeStrategyConsole />
             <DispatchConsole state={snap.state} />
             <KnowledgeConsole />
             <MeetingsConsole missions={snap.missions} />
