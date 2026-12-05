@@ -34,6 +34,7 @@ export const RULES: Record<OpsEventType, Rule> = {
   "goal.agent_unavailable": { severity: "high", title: "Goal agent unavailable" },
   "goal.dependency_failed": { severity: "high", title: "Goal step failed" },
   "goal.missing_deliverable": { severity: "medium", title: "Expected deliverable missing" },
+  "integrity.finding": { severity: "low", title: "Operational integrity finding" },
 };
 
 export const WINDOW_MS = 60 * 60_000;

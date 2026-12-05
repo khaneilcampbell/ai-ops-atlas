@@ -34,6 +34,8 @@ export interface OpsEntry {
   via: string[];
   /** Newest first, de-duplicated, at most 10, for the agent execution timeline. */
   timeline: Evidence[];
+  /** Its own distinct finished runs in the last 7 days (owners: their automations' runs). */
+  runs7d: { ok: number; failed: number };
 }
 
 /** Source freshness, in the same words as the work reports (src/selfReports/workReport.ts). */
@@ -104,6 +106,8 @@ export interface TeamOps {
   lead: string;
   agents: { total: number; verified: number; failed: number; stale: number; unverified: number };
   automations: { total: number; verified: number; failed: number; stale: number; unverified: number };
+  /** Distinct finished runs in 7 days by the team's agents and automations (owners' rollups not counted twice). */
+  runs7d: { ok: number; failed: number };
   /** e.g. "2 of 3 agents · 4 of 6 automations verified". Agents and automations never share a number. */
   label: string;
   tone: "good" | "bad" | "warn" | "unknown";
@@ -174,12 +178,17 @@ export function operationalSnapshot(i: SnapshotInput): OpsSnapshot {
     const v: Verification = verify({ agent: a, telemetry: t, cadence, now, n8n, awaitingApproval: i.awaitingApproval?.has(a.id), queued: i.queued?.has(a.id) });
     const seen = new Set<string>();
     const timeline: Evidence[] = [];
+    const runs7d = { ok: 0, failed: 0 };
     for (const e of t.executions) {
       if (e.offMainline) continue;
       const k = executionKey(e);
       if (seen.has(k)) continue;
       seen.add(k);
       if (timeline.length < 10) timeline.push(evidenceOf(e));
+      if (now - Date.parse(e.at) <= 7 * DAY) {
+        if (e.result === "success") runs7d.ok++;
+        if (e.result === "failure") runs7d.failed++;
+      }
     }
     base.set(a.id, {
       id: a.id,
@@ -194,6 +203,7 @@ export function operationalSnapshot(i: SnapshotInput): OpsSnapshot {
       evidence: v.evidence,
       via: [],
       timeline,
+      runs7d,
     });
   }
 
@@ -293,6 +303,8 @@ function teamsOf(entries: readonly OpsEntry[]): TeamOps[] {
     if (automations.total) parts.push(`${automations.verified} of ${automations.total} automation${automations.total === 1 ? "" : "s"}`);
     const label = failed ? `${failed} failed · ${parts.join(" · ")} verified` : `${parts.join(" · ")} verified`;
     const tone = failed ? "bad" : agents.stale + automations.stale ? "warn" : agents.verified + automations.verified ? "good" : "unknown";
-    return { id: r.id, name: r.name, lead: r.agents[0], agents, automations, label, tone };
+    const own = mine.filter((e) => !e.via.length);
+    const runs7d = { ok: own.reduce((n, e) => n + e.runs7d.ok, 0), failed: own.reduce((n, e) => n + e.runs7d.failed, 0) };
+    return { id: r.id, name: r.name, lead: r.agents[0], agents, automations, runs7d, label, tone };
   });
 }
