@@ -2,8 +2,8 @@ import { test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { goTo, openAtlas, settle } from "./atlas";
 
-// Life Strategy Center, Phase 2 (2026-12-04): the sidebar entry, the Overview and the Objectives
-// page at desktop and iPhone width. Review shots only, into LIFE_SHOTS:
+// Life Strategy Center (Phases 2 to 6): the sidebar entry, Overview, Objectives, Settings, Decisions,
+// Reports and the Command Center console at desktop and iPhone width. Review shots only, into LIFE_SHOTS:
 // LIFE_SHOTS=visual/out/life-strategy npx playwright test -c visual visual/life-strategy.visual.ts
 // On the parent commit there's no Life Strategy entry: the sidebar shot is the "before".
 test.use({ deviceScaleFactor: 2 });
@@ -28,4 +28,21 @@ for (const width of [1512, 390])
     await page.locator(".ls-tabs button", { hasText: "Settings" }).click();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/settings-${width}.png` });
+    // Phases 4 and 5: the decision queue and journal, and the reports.
+    for (const tab of ["Decisions", "Reports"]) {
+      await page.locator(".ls-tabs button", { hasText: tab }).click();
+      await settle(page, 1);
+      await page.screenshot({ path: `${out}/${tab.toLowerCase()}-${width}.png`, fullPage: true });
+    }
+    // Phase 6: the Life Strategy screen in the Intelligence Core, opened from search, with one answer.
+    const search = page.getByRole("textbox", { name: "Search" });
+    if (!(await search.isVisible())) return;
+    await search.fill("intelligence core");
+    await search.press("Enter");
+    await settle(page, 2);
+    const consoleCard = page.getByRole("region", { name: "Life Strategy" });
+    await consoleCard.scrollIntoViewIfNeeded();
+    await consoleCard.getByRole("button", { name: "Brief me" }).click();
+    await settle(page, 1);
+    await consoleCard.screenshot({ path: `${out}/console-${width}.png` });
   });
