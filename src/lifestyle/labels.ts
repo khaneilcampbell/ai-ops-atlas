@@ -31,7 +31,7 @@ export function hoverLabel(seg: Segment | null, ctx: StateContext = {}): string 
   const state: LifestyleState = stateOf(seg, ctx);
   if (seg.kind === "inside" || state === "commuting") return activityText(seg);
   if (state === "socializing" && ctx.companions?.length) return `Socializing with ${names(ctx.companions)}`;
-  if (state === "attending_event" && ctx.event) return `At ${ctx.event}`;
+  if (state === "attending_event" && ctx.event) return `At the ${ctx.event}`;
   if (seg.kind === "walk") {
     if (state === "returning_home") return "Heading home";
     return seg.option ? `Walking to ${destination(seg.option.label)}` : "Exploring the city";

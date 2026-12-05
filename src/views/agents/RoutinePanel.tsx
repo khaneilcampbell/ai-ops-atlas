@@ -12,6 +12,7 @@ import { planOffice } from "../office/model";
 import { useN8nRuns } from "../../n8n/runs";
 import { buildingDisplayName } from "../../modules/names";
 import { SELF_REPORTS, reportsLive } from "../../selfReports/selfReports";
+import { LifestyleSection } from "./LifestyleSection";
 
 /**
  * The agent's daily routine settings (Agents → Workday, and the map's agent sheet): where it lives
@@ -72,6 +73,8 @@ export function RoutinePanel({ agentId }: { agentId: string }) {
           <SelfReport personaId={personaId} live={reportsLive(SELF_REPORTS, n8n.value?.state === "ok" ? n8n.value.workflows : null)} known={n8n.value?.state === "ok"} />
         </dd>
       </dl>
+
+      <LifestyleSection personaId={personaId} />
 
       <div className="section-title">Workflows it owns</div>
       {ops.workflows.length === 0 ? (

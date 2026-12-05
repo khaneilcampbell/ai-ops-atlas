@@ -104,7 +104,7 @@ export function eventGatherings(events: readonly CityEvent[]): Map<string, Gathe
   for (const e of events) {
     for (const id of e.attendees) {
       const list = out.get(id) ?? [];
-      list.push({ key: e.key, kind: "event", title: e.title, at: e.at, until: e.until, option: e.spot.option, doing: `At the ${e.title.charAt(0).toLowerCase()}${e.title.slice(1)}` });
+      list.push({ key: e.key, kind: "event", title: e.title, at: e.at, until: e.until, option: e.spot.option, doing: `At the ${e.title}` });
       out.set(id, list);
     }
   }

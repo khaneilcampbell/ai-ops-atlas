@@ -15,7 +15,8 @@ import { useN8nRuns } from "../../n8n/runs";
 import { SELF_REPORTS, reportTimeOn, reportsLive } from "../../selfReports/selfReports";
 import { DEFAULT_TIME_ZONE } from "../../lib/timezone";
 import { lifestyleWeigher } from "../../lifestyle/utility";
-import { dailyMeetups, meetupGatherings, socialGraph } from "../../lifestyle/social";
+import { dailyMeetups, lifestyleContext, meetupGatherings, socialGraph } from "../../lifestyle/social";
+import { hoverLabel } from "../../lifestyle/labels";
 import { dailyEvents, eventGatherings, eventSpans } from "../../lifestyle/events";
 import { useFreeTimeRequests } from "../../routine/freeTime";
 import { activityText, dayStart, planRoutine, segmentAt, type Routine, type RoutineEnv, type Segment } from "../../routine/routine";
@@ -523,6 +524,7 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
             <div className="m3-agent-chip">
               <b>{hovered.identity.name}</b>
               <span>{hovered.identity.role}</span>
+              {hover !== null && <span className="m3-agent-doing">{hoverLabel(live.current.segs[hover] ?? null, lifestyleContext(hovered.personaId, routinesRef.current, Date.now(), names, graph))}</span>}
               <AiAgentLabel />
             </div>
           </Html>

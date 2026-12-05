@@ -1,4 +1,5 @@
-import { dayStart, hashOf, isNight, rand, type Gathering, type LeisureKind } from "../routine/routine";
+import { dayStart, hashOf, isNight, rand, segmentAt, type Gathering, type LeisureKind, type Routine } from "../routine/routine";
+import type { StateContext } from "./states";
 import { lifestyleProfile, type LifestyleProfile, type SocialStyle } from "./profile";
 
 /**
@@ -159,4 +160,23 @@ export function meetupGatherings(meetups: readonly Meetup[], names: ReadonlyMap<
 export function listNames(list: readonly string[]): string {
   if (list.length <= 2) return list.join(" and ");
   return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+}
+
+/**
+ * Who it is with and which event it is at, for its hover line and Lifestyle section: the other agents staying at the very
+ * same spot right now (friends first), from the published day plans the map draws.
+ */
+export function lifestyleContext(personaId: string, routines: ReadonlyMap<string, Routine>, t: number, names: ReadonlyMap<string, string>, graph?: SocialGraph): StateContext {
+  const own = routines.get(personaId);
+  const seg = own ? segmentAt(own, t) : null;
+  if (!seg || seg.kind !== "stay" || !seg.option || t < seg.t0 || t >= seg.t1) return {};
+  const friends = new Set((graph?.get(personaId) ?? []).map((f) => f.id));
+  const here: string[] = [];
+  for (const [id, r] of routines) {
+    if (id === personaId) continue;
+    const s = segmentAt(r, t);
+    if (s && s.kind === "stay" && s.option?.id === seg.option.id && t >= s.t0 && t < s.t1) here.push(id);
+  }
+  here.sort((a, b) => Number(friends.has(b)) - Number(friends.has(a)) || a.localeCompare(b));
+  return { companions: here.map((id) => first(names.get(id) ?? id)), event: seg.gathering?.kind === "event" ? seg.gathering.title : null };
 }

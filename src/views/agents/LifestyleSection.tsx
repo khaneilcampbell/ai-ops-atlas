@@ -1,0 +1,138 @@
+import { useState } from "react";
+import { lifestyleAt, lifestyleProfile, SOCIAL_STYLE_LABEL, STATE_LABEL, TRANSPORT_LABEL, type LifestyleSnapshot } from "../../lifestyle";
+import { lifestyleContext, listNames } from "../../lifestyle/social";
+import { clock, segmentAt, type LeisureKind } from "../../routine/routine";
+import { freeTimeAvailability, requestFreeTime, type FreeTimeChoice } from "../../routine/freeTime";
+import { useRoutineHeld, useRoutines } from "../../routine/useRoutineOps";
+import { DEFAULT_TIME_ZONE } from "../../routine/cron";
+import { useCitySocial } from "../map3d/citySocial";
+
+/**
+ * Lifestyle inside the Workday tab (Living City step 6; Khaneil chose this over a new tab on 2026-12-04): what the agent
+ * is doing in the city now, who with, its simulated needs, a few quick outings, and folded below, today's plan, its likes,
+ * friends, meetups and city events. Read from the day plan the map draws (useRoutines) and the team's friendships
+ * (citySocial.ts). All of it is simulation: it never starts a workflow, sends a message or buys anything.
+ */
+const QUICK: { kind: FreeTimeChoice; label: string }[] = [
+  { kind: "any", label: "Explore the city" },
+  { kind: "cafe", label: "Visit the café" },
+  { kind: "waterfront", label: "Waterfront walk" },
+  { kind: "arena", label: "Go to the arena" },
+];
+
+const LIKE_WORD: Partial<Record<LeisureKind, string>> = { park: "Parks", district: "Other districts", train: "Train rides", flight: "Gold Jet trips", yacht: "Yacht rides", wheel: "Ferris wheel", arena: "The arena", cafe: "The café", marketplace: "The marketplace", waterfront: "The waterfront" };
+
+const AVAIL_LABEL: Record<LifestyleSnapshot["availability"]["status"], string> = { busy: "Busy: a verified run is in progress", available: "Available for work", paused: "City routine paused" };
+
+export function LifestyleSection({ personaId }: { personaId: string }) {
+  const routines = useRoutines();
+  const held = useRoutineHeld().has(personaId);
+  const social = useCitySocial();
+  const [more, setMore] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  const routine = routines.get(personaId);
+  const tz = DEFAULT_TIME_ZONE;
+  if (!routine) return (
+    <>
+      <div className="section-title">Lifestyle · simulated</div>
+      <p className="muted small">Open the 3D map to see its day in the city: the Lifestyle picture comes from the same plan the map draws.</p>
+    </>
+  );
+  const now = Date.now();
+  const ctx = lifestyleContext(personaId, routines, now, social.names, social.graph);
+  const snap = lifestyleAt(routine, now, ctx);
+  const profile = lifestyleProfile(personaId);
+  const seg = segmentAt(routine, now);
+  const can = freeTimeAvailability(seg, held);
+  const name = (id: string) => (social.names.get(id) ?? id).split(" ")[0];
+  const friends = social.graph.get(personaId) ?? [];
+  const mine = [
+    ...social.events.filter((e) => e.attendees.includes(personaId)).map((e) => ({ key: e.key, at: e.at, title: e.title, place: e.spot.label })),
+    ...social.meetups.filter((m) => m.host === personaId || m.guests.includes(personaId)).map((m) => ({ key: m.key, at: m.at, title: m.title, place: listNames([m.host, ...m.guests].filter((x) => x !== personaId).map(name)) })),
+  ].sort((a, b) => a.at - b.at);
+  const go = (q: (typeof QUICK)[number]) => {
+    requestFreeTime([personaId], q.kind, Date.now());
+    setSent(`${q.label}: on its way on the map. Work still comes first, and only the picture changes.`);
+  };
+  return (
+    <section className="lifestyle" aria-label="Lifestyle">
+      <div className="section-title">Lifestyle · simulated</div>
+      <dl className="kv">
+        <dt>Now</dt>
+        <dd>
+          <strong>{snap.label}</strong> <span className="muted small">{STATE_LABEL[snap.state]}</span>
+          <div className="muted small">
+            {[snap.place, seg && seg.t1 > now && seg.kind !== "inside" ? `until ${clock(seg.t1, tz)}` : null, snap.next ? `next: ${snap.next.label.charAt(0).toLowerCase()}${snap.next.label.slice(1)} at ${clock(snap.next.at, tz)}` : null].filter(Boolean).join(" · ")}
+          </div>
+        </dd>
+        <dt>Work</dt>
+        <dd>
+          {AVAIL_LABEL[snap.availability.status]}
+          <div className="muted small">{snap.availability.reason}</div>
+        </dd>
+      </dl>
+      <div className="ls-needs" role="list" aria-label="Simulated needs">
+        {(["energy", "recreation", "social"] as const).map((k) => (
+          <div key={k} role="listitem" className="ls-need">
+            <span>{k === "energy" ? "Energy" : k === "recreation" ? "Recreation" : "Social"}</span>
+            <meter min={0} max={100} low={30} high={70} optimum={100} value={snap.needs[k]} aria-label={`${k} ${snap.needs[k]} of 100`} />
+            <b>{snap.needs[k]}</b>
+          </div>
+        ))}
+      </div>
+      <div className="ls-quick">
+        {QUICK.map((q) => (
+          <button key={q.kind} type="button" disabled={!can.ok} title={can.ok ? `Send it to ${q.label.toLowerCase()} now (map picture only)` : can.reason} onClick={() => go(q)}>
+            {q.label}
+          </button>
+        ))}
+        <button type="button" className="ls-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          {more ? "Less" : "Today, likes and friends"}
+        </button>
+      </div>
+      {!can.ok && <p className="muted small">{can.reason}</p>}
+      {sent && <p className="muted small" role="status">{sent}</p>}
+      {more && (
+        <div className="ls-more-body">
+          <div className="sub-title">Today</div>
+          {snap.recent.length === 0 && mine.length === 0 ? (
+            <p className="muted small">No outings yet today.</p>
+          ) : (
+            <ul className="small ls-today">
+              {[...snap.recent].reverse().map((e) => (
+                <li key={`r${e.t0}`}>
+                  <span className="t">{clock(e.t0, tz)}</span> {e.label}
+                </li>
+              ))}
+              {mine.map((m) => (
+                <li key={m.key} className={m.at > now ? "planned" : undefined}>
+                  <span className="t">{clock(m.at, tz)}</span> {m.title}
+                  {m.place ? ` (${m.place})` : ""}
+                  {m.at > now ? " · planned" : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="sub-title">Likes</div>
+          <p className="small">
+            {profile.favourites.map((k) => LIKE_WORD[k] ?? k).join(" · ")}
+            <span className="muted"> · {SOCIAL_STYLE_LABEL[profile.socialStyle]} · gets around by {TRANSPORT_LABEL[profile.transport].toLowerCase()} · traits: {profile.traits.join(", ")}</span>
+          </p>
+          <div className="sub-title">Friends</div>
+          {friends.length === 0 ? (
+            <p className="muted small">No close friends in the city yet.</p>
+          ) : (
+            <ul className="small ls-friends">
+              {friends.map((f) => (
+                <li key={f.id}>
+                  {social.names.get(f.id) ?? f.id} <span className="muted">· {f.reasons.join(", ") || "Gets on well"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <p className="muted small">Lifestyle is a simulation. It never starts workflows, sends messages or buys anything, and Working shows only while a verified run is running.</p>
+    </section>
+  );
+}

@@ -73,3 +73,22 @@ describe("daily meetups", () => {
     expect(per.get(m.guests[0])![0].doing).toContain("invite");
   });
 });
+
+describe("lifestyle context", () => {
+  it("names the others at the very same spot, friends first, and the event it is at", async () => {
+    const { lifestyleContext } = await import("./social");
+    const { hoverLabel } = await import("./labels");
+    const cafe = { id: "cafe", kind: "cafe" as const, label: "At the café", spot: "cafe", exit: "cafe", stay: [60, 120] as [number, number] };
+    const park = { ...cafe, id: "park", kind: "park" as const, spot: "park", exit: "park" };
+    const stay = (option: typeof cafe, gathering?: { key: string; kind: "event"; title: string }) => ({ personaId: "", segments: [{ kind: "stay" as const, t0: 0, t1: 1000, at: option.spot, activity: "relaxing" as const, phase: null, note: "", option, ...(gathering ? { gathering } : {}) }], validUntil: 1000, episodes: [], held: false });
+    const routines = new Map([["a", stay(cafe)], ["b", stay(cafe)], ["c", stay(cafe)], ["d", stay(park)]]);
+    const names = new Map([["a", "Ada L"], ["b", "Bo M"], ["c", "Cy N"], ["d", "Di O"]]);
+    const graph = new Map([["a", [{ id: "c", strength: 0.9, reasons: [] }]]]);
+    const ctx = lifestyleContext("a", routines, 500, names, graph);
+    expect(ctx.companions).toEqual(["Cy", "Bo"]);
+    expect(hoverLabel(routines.get("a")!.segments[0], ctx)).toBe("Socializing with Cy and Bo");
+    expect(lifestyleContext("d", routines, 500, names).companions).toEqual([]);
+    const ev = new Map([["a", stay(cafe, { key: "e", kind: "event", title: "Friday social" })]]);
+    expect(hoverLabel(ev.get("a")!.segments[0], lifestyleContext("a", ev, 500, names))).toBe("At the Friday social");
+  });
+});
