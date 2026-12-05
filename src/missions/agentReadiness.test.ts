@@ -42,7 +42,7 @@ describe("agent readiness (spec 1D)", () => {
 
   it("reads the catalog on main: Nadia is unbuilt, the Benjaire pilot leads can take work", () => {
     expect(of("market-research")).toBe("Unconfigured");
-    expect(of("atlas-executive")).toBe("Paused");
+    expect(of("atlas-executive")).toBe("Available"); // active since Khaneil kept its workflows on (2026-12-05)
     expect(of("benjaire-product-lab")).toBe("Available");
     expect(of("trade-desk")).toBe("Idle");
     expect(of("career-studio-lead")).toBe("On request");
