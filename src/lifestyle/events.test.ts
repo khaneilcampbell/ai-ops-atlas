@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CITY_EVENTS, dailyEvents, eventGatherings, eventSpans, weekdayIn } from "./events";
+import { eventPhrase } from "./labels";
+import { CITY_EVENTS, dailyEvents, eventBookings, eventGatherings, eventSpans, weekdayIn } from "./events";
 import { dailyMeetups, socialGraph, type MeetupSpot, type SocialMember } from "./social";
 
 const NY = "America/New_York";
@@ -46,5 +47,26 @@ describe("City Events Manager", () => {
     const busy = eventSpans(events);
     const meetups = dailyMeetups({ members: MEMBERS, graph: socialGraph(MEMBERS), spots: SPOTS, now: FRIDAY, timeZone: NY, busy });
     for (const m of meetups) for (const id of [m.host, ...m.guests]) for (const [a, b] of busy.get(id) ?? []) expect(m.at >= b || m.until <= a).toBe(true);
+  });
+
+  it("never puts more agents at a spot than it holds, over a whole year of events and meetups", () => {
+    const graph = socialGraph(MEMBERS);
+    for (let d = 0; d < 365; d++) {
+      const now = FRIDAY + d * 86_400_000;
+      const events = dailyEvents({ members: MEMBERS, spots: SPOTS, now, timeZone: NY });
+      const meetups = dailyMeetups({ members: MEMBERS, graph, spots: SPOTS, now, timeZone: NY, busy: eventSpans(events), taken: eventBookings(events) });
+      const all = [...eventBookings(events), ...meetups.map((m) => ({ option: m.spot.option, at: m.at, until: m.until, count: m.guests.length + 1 }))];
+      for (const b of all) {
+        // The headcount at each booking's start, across everything there then.
+        const there = all.filter((o) => o.option === b.option && o.at <= b.at && o.until > b.at).reduce((n, o) => n + o.count, 0);
+        expect(there).toBeLessThanOrEqual(SPOTS.find((s) => s.option === b.option)!.capacity);
+      }
+    }
+  });
+
+  it("names an event in a sentence the way people say it", () => {
+    expect(eventPhrase("Café morning")).toBe("café morning");
+    expect(eventPhrase("Marina sunset")).toBe("marina sunset");
+    expect(eventPhrase("Friday social")).toBe("Friday social");
   });
 });

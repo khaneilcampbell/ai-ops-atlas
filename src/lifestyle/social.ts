@@ -106,7 +106,15 @@ export const GATHERING_GAP_MIN = 30;
 const first = (name: string) => name.split(" ")[0] || name;
 
 /** The day's meetups for the whole team: same day, same people, same meetups. */
-export function dailyMeetups(input: { members: readonly SocialMember[]; graph: SocialGraph; spots: readonly MeetupSpot[]; now: number; timeZone: string; busy?: ReadonlyMap<string, readonly [number, number][]> }): Meetup[] {
+/** A spot already taken by some agents for a while (a city event, or an earlier meetup). */
+export interface SpotBooking {
+  option: string;
+  at: number;
+  until: number;
+  count: number;
+}
+
+export function dailyMeetups(input: { members: readonly SocialMember[]; graph: SocialGraph; spots: readonly MeetupSpot[]; now: number; timeZone: string; busy?: ReadonlyMap<string, readonly [number, number][]>; taken?: readonly SpotBooking[] }): Meetup[] {
   const { members, graph, spots, now, timeZone } = input;
   const day = dayStart(now, timeZone);
   const dayKey = Math.floor(day / MIN);
@@ -117,6 +125,9 @@ export function dailyMeetups(input: { members: readonly SocialMember[]; graph: S
   for (const [id, spans] of input.busy ?? []) booked.set(id, [...spans]);
   const free = (id: string, at: number, until: number) => !(booked.get(id) ?? []).some(([a, b]) => at < b + GATHERING_GAP_MIN * MIN && until + GATHERING_GAP_MIN * MIN > a);
   const book = (id: string, at: number, until: number) => booked.set(id, [...(booked.get(id) ?? []), [at, until]]);
+  // Running headcount per spot, so two meetups (or a meetup and an event) never overfill one bench or display.
+  const bookings: SpotBooking[] = [...(input.taken ?? [])];
+  const takenAt = (option: string, at: number, until: number) => bookings.filter((b) => b.option === option && at < b.until && until > b.at).reduce((n, b) => n + b.count, 0);
   const out: Meetup[] = [];
   // Hosts in a seeded order for the day, so nobody always gets first pick of friends.
   const order = [...members].sort((a, b) => hashOf(`${dayKey}:${a.id}`) - hashOf(`${dayKey}:${b.id}`) || a.id.localeCompare(b.id));
@@ -133,10 +144,13 @@ export function dailyMeetups(input: { members: readonly SocialMember[]; graph: S
     const total = usable.reduce((s, o) => s + p.likes[o.kind], 0);
     let pickAt = r("spot") * total;
     const spot = usable.find((o) => (pickAt -= p.likes[o.kind]) <= 0) ?? usable[usable.length - 1];
-    const room = Math.min(spot.capacity - 1, GUESTS[p.socialStyle]);
+    const left = spot.capacity - takenAt(spot.option, at, until);
+    if (left < 2) continue;
+    const room = Math.min(left - 1, GUESTS[p.socialStyle]);
     const guests = (graph.get(host.id) ?? []).map((f) => f.id).filter((id) => byId.has(id) && free(id, at, until)).slice(0, room);
     if (!guests.length) continue;
     for (const id of [host.id, ...guests]) book(id, at, until);
+    bookings.push({ option: spot.option, at, until, count: guests.length + 1 });
     out.push({ key: `meetup:${dayKey}:${host.id}`, host: host.id, guests, at, until, spot, title: `${first(host.name)}'s meetup at ${spot.label}` });
   }
   return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));

@@ -18,7 +18,7 @@ import { lifestyleWeigher } from "../../lifestyle/utility";
 import { dailyMeetups, lifestyleContext, meetupGatherings, socialGraph } from "../../lifestyle/social";
 import { hoverLabel } from "../../lifestyle/labels";
 import { PACE_STAY, useCityLife } from "../../lifestyle/citySettings";
-import { dailyEvents, eventGatherings, eventSpans } from "../../lifestyle/events";
+import { dailyEvents, eventBookings, eventGatherings, eventSpans } from "../../lifestyle/events";
 import { useFreeTimeRequests } from "../../routine/freeTime";
 import { activityText, dayStart, planRoutine, segmentAt, type Routine, type RoutineEnv, type Segment } from "../../routine/routine";
 import type { OpRun } from "../../routine/operations";
@@ -232,13 +232,13 @@ export function NamedAgents({ plan, places, routes, open: insideOpen = NO_OPEN, 
   const spots = useMemo(() => meetupSpots(objects), [objects]);
   // The City Events Manager's timetable for today (step 7) comes first; meetups are planned around it.
   const events = useMemo(() => dailyEvents({ members, spots, now: today, timeZone: DEFAULT_TIME_ZONE }), [members, spots, today]);
-  const meetups = useMemo(() => dailyMeetups({ members, graph, spots, now: today, timeZone: DEFAULT_TIME_ZONE, busy: eventSpans(events) }), [members, graph, spots, today, events]);
+  const meetups = useMemo(() => dailyMeetups({ members, graph, spots, now: today, timeZone: DEFAULT_TIME_ZONE, busy: eventSpans(events), taken: eventBookings(events) }), [members, graph, spots, today, events]);
   const gatherings = useMemo(() => {
     const out = meetupGatherings(meetups, names);
     for (const [id, list] of eventGatherings(events)) out.set(id, [...(out.get(id) ?? []), ...list]);
     return out;
   }, [meetups, events, names]);
-  useEffect(() => publishCitySocial({ graph, meetups, events, names }), [graph, meetups, events, names]);
+  useEffect(() => publishCitySocial({ graph, meetups, events, names, spots }), [graph, meetups, events, names, spots]);
   const envs = useMemo(() => new Map<string, RoutineEnv | null>(ids.map((id) => {
     const env = routes ? routineEnv(routes, id) : null;
     return [id, env && rides ? withTrips(env, rides, id) : env];
