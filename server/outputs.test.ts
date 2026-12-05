@@ -448,3 +448,37 @@ describe("Intelligence Library: organizing outputs (Phase 2)", () => {
     expect(r.status).toBeGreaterThanOrEqual(400);
   });
 });
+
+describe("Intelligence Library: publishing contract (Phase 5)", () => {
+  async function apply0002(env: OutputsEnv) {
+    const sql = readFileSync(new URL("../db/d1/library/0002_intelligence.sql", import.meta.url), "utf8").replace(/--.*$/gm, "");
+    for (const stmt of sql.split(";").map((x) => x.trim()).filter(Boolean)) await env.LIVE!.prepare(stmt).run();
+  }
+  const declared = { id: "brief.md", title: "Weekly market brief", mime: "text/markdown", text: "# Summary\nDemand is up.", summary: "Demand is up.", outputKey: "market-research:weekly-brief", category: "research", executiveSummary: "Demand for totes rose 12% week on week.", tags: ["market", "weekly"], confidentiality: "confidential", department: "Commerce", template: "business-intelligence" };
+
+  it("accepts the optional fields today, returns advice, and refuses only malformed ones", async () => {
+    const { env } = setup();
+    const r = await receiveOutputs(hook(body({}, [declared])), env, noSleep);
+    expect(r.status).toBe(202);
+    const out = (await r.json()) as { results: { warnings?: string[] }[] };
+    expect(out.results[0].warnings).toEqual(["It follows the Business Intelligence Report template but has no Key metrics, Findings, Risks, Recommendations sections."]);
+    const bad = await receiveOutputs(hook(body({}, [{ ...declared, id: "x", confidentiality: "secret" }])), env, noSleep);
+    expect(bad.status).toBe(400);
+    // Without migration 0002 nothing extra is stored: the category is still the classifier's.
+    expect((await list(env)).outputs[0].latest.confidentiality).toBeUndefined();
+  });
+
+  it("after migration 0002: stores the declared category, summary, tags and confidentiality", async () => {
+    const { env } = setup();
+    await list(env); // creates the schema
+    await apply0002(env);
+    await receiveOutputs(hook(body({}, [{ ...declared, title: "Weekly brief: pricing" }])), env, noSleep);
+    const v = (await list(env)).outputs[0].latest;
+    expect(v.category).toBe("research");
+    expect(v.categoryReason).toBe("declared by the producer");
+    expect(v.executiveSummary).toMatch(/12%/);
+    expect(v.tags).toEqual(["market", "weekly"]);
+    expect(v.confidentiality).toBe("confidential");
+    expect(v.department).toBe("Commerce");
+  });
+});

@@ -5,6 +5,7 @@
 // browser. File storage state and approval state are separate: a file can be saved while it waits
 // for approval, and an approved output can still be missing its file.
 
+import type { Confidentiality, ContractFields } from "./contract";
 import type { ArtifactCategory } from "./taxonomy";
 
 /** The Atlas Library on the map (the Galleria, catalog/workspace/buildings.yaml): where the Output Library lives. */
@@ -114,8 +115,8 @@ export function safeFilename(title: string, mime: string): string {
   return e && !base.toLowerCase().endsWith(`.${e}`) ? `${base}.${e}` : base;
 }
 
-/** One deliverable in an ingest call. Exactly one of text or base64 carries the bytes. */
-export interface IngestArtifact {
+/** One deliverable in an ingest call. Exactly one of text or base64 carries the bytes. Optional contract fields: src/library/contract.ts. */
+export interface IngestArtifact extends ContractFields {
   /** The artifact's identity inside its execution (a filename or a node output name). */
   id: string;
   title: string;
@@ -230,6 +231,12 @@ export interface OutputVersion {
   archivedAt?: string | null;
   /** The version a restore copied (needs migration 0002 to be recorded). */
   restoredFrom?: number | null;
+  /** Publishing-contract metadata (migration 0002). */
+  description?: string | null;
+  executiveSummary?: string | null;
+  tags?: string[];
+  confidentiality?: Confidentiality;
+  department?: string | null;
 }
 
 export interface OutputSummary {

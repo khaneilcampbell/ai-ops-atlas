@@ -40,6 +40,7 @@ import {
 import { classify, extensionOf, isCategory, type ArtifactCategory } from "../src/library/taxonomy";
 import { bundleKeyOf } from "../src/library/bundles";
 import { collectionById } from "../src/library/collections";
+import { CONFIDENTIALITY, contractProblem, contractWarnings, type Confidentiality } from "../src/library/contract";
 import { reportLine, validReport, type AgentReport } from "../src/reports/model";
 import { bearerOk, type D1, type LiveEnv } from "./live";
 import { reply } from "./http";
@@ -145,6 +146,12 @@ interface Row {
   category_override?: string | null;
   archived_at?: string | null;
   restored_from?: number | null;
+  category?: string | null;
+  description?: string | null;
+  executive_summary?: string | null;
+  tags?: string | null;
+  confidentiality?: string | null;
+  department?: string | null;
 }
 
 const COLS = "v.output_id, v.version, v.ingest_key, v.title, v.format, v.mime, v.size, v.summary, v.agent, v.task_id, v.workflow, v.execution_id, v.run_url, v.project, v.building, v.via, v.source_url, v.storage_key, v.checksum, v.storage_state, v.storage_error, v.storage_attempts, v.verified_at, v.approval, v.produced_at, v.created_at, v.sample";
@@ -152,7 +159,7 @@ const COLS = "v.output_id, v.version, v.ingest_key, v.title, v.format, v.mime, v
 const pick = <T extends string>(all: readonly T[], v: string, fallback: T): T => ((all as readonly string[]).includes(v) ? (v as T) : fallback);
 
 /** The extra columns migration 0002 adds, read only when they exist. */
-const EXT_COLS = ", v.category_override, v.archived_at, v.restored_from";
+const EXT_COLS = ", v.category_override, v.archived_at, v.restored_from, v.category, v.description, v.executive_summary, v.tags, v.confidentiality, v.department";
 const extReady = new WeakMap<D1, boolean>();
 /** Whether migration 0002 (db/d1/library/0002_intelligence.sql) has been applied to this database. */
 export async function hasIntelligenceColumns(db: D1): Promise<boolean> {
@@ -197,10 +204,29 @@ function toVersion(r: Row, outputKey?: string): OutputVersion {
     const override = isCategory(r.category_override) ? r.category_override : null;
     out.categoryOverride = override;
     if (override) out.category = override;
+    // The producer's declared category (publishing contract) beats the classifier; a person's correction beats both.
+    if (!override && isCategory(r.category)) {
+      out.category = r.category;
+      out.categoryReason = "declared by the producer";
+    }
     out.archivedAt = r.archived_at ?? null;
     out.restoredFrom = r.restored_from ?? null;
+    out.description = r.description ?? null;
+    out.executiveSummary = r.executive_summary ?? null;
+    out.tags = parseTags(r.tags);
+    out.confidentiality = (CONFIDENTIALITY as readonly string[]).includes(r.confidentiality ?? "") ? (r.confidentiality as Confidentiality) : "internal";
+    out.department = r.department ?? null;
   }
   return out;
+}
+
+function parseTags(raw: string | null | undefined): string[] {
+  try {
+    const v = JSON.parse(raw ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((t): t is string => typeof t === "string").slice(0, 20) : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Adds the Intelligence Library's derived fields (category, extension, bundle). Stores nothing. */
@@ -241,6 +267,8 @@ export interface IngestResult {
   verified?: boolean;
   duplicate?: boolean;
   message?: string;
+  /** Publishing-contract advice (src/library/contract.ts): never a refusal. */
+  warnings?: string[];
 }
 
 export interface IngestOptions {
@@ -347,6 +375,12 @@ async function ingestOne(env: OutputsEnv, src: IngestSource, a: IngestArtifact, 
     ]);
     row = await versionByKey(db, ingestKey);
     if (!row) return { artifact: a.id, message: "The record couldn't be written." };
+    if (await hasIntelligenceColumns(db)) {
+      await db
+        .prepare("UPDATE library_versions SET category = ?, description = ?, executive_summary = ?, tags = ?, confidentiality = ?, department = ?, original_filename = ? WHERE ingest_key = ?")
+        .bind(a.category ?? null, a.description?.trim() || null, a.executiveSummary?.trim() || null, a.tags?.length ? JSON.stringify(a.tags.map((t) => t.trim())) : null, a.confidentiality ?? "internal", a.department?.trim() || null, a.originalFilename ?? a.id, ingestKey)
+        .run();
+    }
     if (row.storage_state === "saved") return { artifact: a.id, outputId: row.output_id, version: row.version, storage: "saved", verified: !!row.verified_at, duplicate: true };
   }
   return { ...(await storeBytes(env, row, bytes, checksum, opts)), artifact: a.id };
@@ -358,7 +392,9 @@ export async function ingestOutputs(env: OutputsEnv, body: IngestBody, opts: Ing
   const out: IngestResult[] = [];
   for (const a of body.artifacts) {
     try {
-      out.push(await ingestOne(env, body.source, a, opts));
+      const r = await ingestOne(env, body.source, a, opts);
+      const warnings = contractWarnings(body.source, a, typeof a.text === "string" ? a.text : null);
+      out.push(warnings.length ? { ...r, warnings } : r);
     } catch (e) {
       out.push({ artifact: a.id, message: `Couldn't record this file: ${errText(e)}` });
     }
@@ -379,7 +415,7 @@ export async function receiveOutputs(req: Request, env: OutputsEnv, opts: Ingest
   } catch {
     return reply(400, { message: "Body isn't JSON." });
   }
-  const problem = ingestProblem(body);
+  const problem = ingestProblem(body) ?? (body as IngestBody).artifacts.map((a, i) => contractProblem(a, `artifacts[${i}]`)).find(Boolean) ?? null;
   if (problem) return reply(400, { message: problem });
   const results = await ingestOutputs(env, body as IngestBody, opts);
   const missing = results.filter((r) => r.storage !== "saved").length;

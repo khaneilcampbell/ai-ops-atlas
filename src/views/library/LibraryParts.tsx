@@ -447,6 +447,20 @@ export function OutputDetailPane({
       )}
 
       {v.summary && <p className="lib-summary">{v.summary}</p>}
+      {v.executiveSummary && v.executiveSummary !== v.summary && (
+        <div className="lib-from-file">
+          <b className="lib-sub">Executive summary, sent with the file</b>
+          <p>{v.executiveSummary}</p>
+        </div>
+      )}
+      {v.description && <p className="lib-sub">{v.description}</p>}
+      {(v.tags?.length || (v.confidentiality && v.confidentiality !== "internal") || v.department) && (
+        <p className="lib-tags">
+          {v.confidentiality && v.confidentiality !== "internal" && <span className={`lib-conf c-${v.confidentiality}`}>{v.confidentiality[0].toUpperCase() + v.confidentiality.slice(1)}</span>}
+          {v.department && <span className="lib-tag">{v.department}</span>}
+          {v.tags?.map((t) => <span key={t} className="lib-tag">#{t}</span>)}
+        </p>
+      )}
 
       {renditions.length > 0 && (
         <p className="lib-renditions">

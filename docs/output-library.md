@@ -58,6 +58,9 @@ it can't list or read anything).
 (the newest 20 per agent) are archived automatically when the Library first opens with storage connected
 (`POST /api/outputs/reconcile`, signed-in page; safe to repeat). Reports already pruned are not claimed.
 
+Optional fields (category, executive summary, tags, confidentiality, report templates) and the
+warnings the hook returns: [artifact-publishing-contract.md](artifact-publishing-contract.md).
+
 ## Reading (signed-in page)
 
 All behind Cloudflare Access (`functions/_middleware.ts`), changes same-site only:
