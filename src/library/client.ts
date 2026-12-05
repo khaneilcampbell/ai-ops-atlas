@@ -65,6 +65,32 @@ export const fetchOutput = (id: string, signal?: AbortSignal, ask: Ask = invokeC
 
 export const retryOutput = (id: string, version: number) => getJson<{ storage?: string; message?: string }>(`/api/outputs/${encodeURIComponent(id)}/versions/${version}/retry`, { method: "POST" });
 
+const postJson = <T,>(path: string, body?: unknown) =>
+  getJson<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+/** A person's category correction (web page only; needs migration 0002 on the site). `null` clears it. */
+export const correctCategory = (id: string, category: string | null) => postJson<{ category: string | null }>(`/api/outputs/${encodeURIComponent(id)}/category`, { category });
+/** Archive or unarchive an output (web page only; needs migration 0002). Nothing is deleted. */
+export const archiveOutput = (id: string, archived: boolean) => postJson<{ archived: boolean }>(`/api/outputs/${encodeURIComponent(id)}/archive`, { archived });
+/** Restores a version by adding a new version with the same bytes (web page only). */
+export const restoreOutputVersion = (id: string, version: number) => postJson<{ version?: number; message?: string }>(`/api/outputs/${encodeURIComponent(id)}/versions/${version}/restore`);
+
+/** Largest file the browser reads whole for a workbook or document preview. */
+export const MAX_PARSE_BYTES = 15 * 1024 * 1024;
+
+/** A whole file's bytes, for viewers that parse it in the page (XLSX, DOCX). Never kept after the view closes. */
+export async function fetchFileBytes(id: string, version: number, signal?: AbortSignal, ask: Ask = invokeCommand): Promise<Uint8Array> {
+  if (isTauri()) {
+    const f = await fromApp<AppFile>(ask, "library_file", { id, version, preview: false }, signal);
+    return bytesOf(f.base64);
+  }
+  const r = await fetch(fileUrl(id, version, "inline"), { credentials: "same-origin", cache: "no-store", signal });
+  if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `The site answered ${r.status}.`);
+  const len = Number(r.headers.get("content-length") ?? 0);
+  if (len > MAX_PARSE_BYTES) throw new Error("This file is too large to preview here. Download it instead.");
+  return new Uint8Array(await r.arrayBuffer());
+}
+
 /**
  * Archive the agent reports the site still holds, once per page load and only once file storage is
  * connected. The site skips reports it already archived, so a repeat is harmless. Web page only.
