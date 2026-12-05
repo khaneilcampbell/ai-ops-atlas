@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectSections, jsonPaths, sniffText, tableAt, tableColumns, viewerFor } from "./viewers";
+import { detectSections, jsonPaths, sniffText, tableAt, tableColumns, viewerFor, VIEWERS } from "./viewers";
 
 describe("Artifact Viewer Registry", () => {
   it("picks native viewers by MIME type, and by extension when the MIME type is generic", () => {
@@ -12,17 +12,20 @@ describe("Artifact Viewer Registry", () => {
     expect(viewerFor("image/webp").viewer.id).toBe("image");
   });
 
-  it("opens planned viewers in the fallback and names them, never a broken pane", () => {
-    const x = viewerFor("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    expect(x.viewer.id).toBe("fallback");
-    expect(x.planned?.id).toBe("spreadsheet");
+  it("opens every Phase 3 format in its own viewer, and unknown files in the fallback", () => {
+    expect(viewerFor("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").viewer.id).toBe("spreadsheet");
+    expect(viewerFor("application/vnd.openxmlformats-officedocument.wordprocessingml.document").viewer.id).toBe("docx");
+    expect(viewerFor("text/plain", "run.log").viewer.id).toBe("code");
+    expect(viewerFor("application/x-yaml").viewer.id).toBe("code");
     expect(viewerFor("application/zip").viewer.id).toBe("fallback");
+    expect(VIEWERS.filter((v) => v.status === "planned")).toEqual([]);
   });
 
-  it("never sends SVG or octet-stream bytes to a viewer that would render or read them", () => {
-    expect(viewerFor("image/svg+xml").viewer.id).toBe("fallback");
+  it("keeps SVG and HTML out of the image viewer and octet-stream out of text viewers", () => {
+    // SVG and HTML get their own viewers (image tag and an empty sandbox), never the raw image viewer.
+    expect(viewerFor("image/svg+xml").viewer.id).toBe("svg");
+    expect(viewerFor("text/html").viewer.id).toBe("html");
     expect(viewerFor("application/octet-stream", "legacy.rpt").viewer.id).toBe("fallback");
-    expect(viewerFor("text/html").viewer.id).toBe("fallback");
   });
 
   it("sniffs JSON and binary text without changing it", () => {

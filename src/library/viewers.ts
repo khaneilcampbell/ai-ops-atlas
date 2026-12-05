@@ -7,7 +7,7 @@
 import { normalMime } from "./model";
 import { extensionOf } from "./taxonomy";
 
-export const VIEWER_IDS = ["json", "markdown", "report", "text", "table", "pdf", "image", "spreadsheet", "docx", "code", "html", "fallback"] as const;
+export const VIEWER_IDS = ["json", "markdown", "report", "text", "table", "pdf", "image", "spreadsheet", "docx", "code", "html", "svg", "fallback"] as const;
 export type ViewerId = (typeof VIEWER_IDS)[number];
 
 export interface ViewerSpec {
@@ -29,10 +29,11 @@ export const VIEWERS: ViewerSpec[] = [
   { id: "table", label: "Table viewer", status: "native", readsText: true, ext: ["csv", "tsv"], mimes: ["text/csv", "text/tab-separated-values"] },
   { id: "pdf", label: "PDF viewer", status: "native", readsText: false, ext: ["pdf"], mimes: ["application/pdf"] },
   { id: "image", label: "Image viewer", status: "native", readsText: false, ext: ["png", "jpg", "gif", "webp"], mimes: ["image/png", "image/jpeg", "image/gif", "image/webp"] },
-  { id: "spreadsheet", label: "Spreadsheet viewer", status: "planned", readsText: false, ext: ["xlsx", "xls"], mimes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"] },
-  { id: "docx", label: "Document viewer", status: "planned", readsText: false, ext: ["docx"], mimes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] },
-  { id: "code", label: "Code viewer", status: "planned", readsText: true, ext: ["js", "ts", "py", "sql", "yaml", "xml", "log"], mimes: ["text/x-log", "application/x-yaml", "text/yaml", "application/xml", "text/xml", "text/x-python", "application/sql", "text/javascript", "application/javascript"] },
-  { id: "html", label: "HTML viewer (sandboxed)", status: "planned", readsText: true, ext: ["html"], mimes: ["text/html"] },
+  { id: "spreadsheet", label: "Spreadsheet viewer", status: "native", readsText: false, ext: ["xlsx", "xls"], mimes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"] },
+  { id: "docx", label: "Document viewer", status: "native", readsText: false, ext: ["docx"], mimes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] },
+  { id: "code", label: "Code viewer", status: "native", readsText: true, ext: ["js", "ts", "py", "sql", "yaml", "yml", "xml", "log"], mimes: ["text/x-log", "application/x-yaml", "text/yaml", "application/xml", "text/xml", "text/x-python", "application/sql", "text/javascript", "application/javascript"] },
+  { id: "html", label: "HTML viewer (sandboxed)", status: "native", readsText: true, ext: ["html", "htm"], mimes: ["text/html"] },
+  { id: "svg", label: "SVG viewer", status: "native", readsText: true, ext: ["svg"], mimes: ["image/svg+xml"] },
   { id: "text", label: "Text viewer", status: "native", readsText: true, ext: ["txt"], mimes: ["text/plain"] },
 ];
 
@@ -47,8 +48,8 @@ export interface ViewerChoice {
 
 /**
  * The viewer for a file. The extension decides first when the MIME type is generic (".rpt" sent as
- * text/plain or octet-stream), the MIME type otherwise. Image types outside the safe list (SVG) never
- * reach the image viewer: SVG can carry script, so it waits for the sanitising media viewer.
+ * text/plain or octet-stream), the MIME type otherwise. SVG never reaches the image viewer: its own
+ * viewer draws it through <img> (which can't run script) and shows the source.
  */
 export function viewerFor(mime: string, name?: string | null): ViewerChoice {
   const m = normalMime(mime);

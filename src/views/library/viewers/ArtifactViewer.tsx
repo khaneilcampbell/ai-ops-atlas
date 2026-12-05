@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../../components/Icon";
-import { CopyButton as SharedCopy } from "../../../components/bits";
 import { fetchTextPreview, fileUrl, imageSource } from "../../../library/client";
 import { isTauri } from "../../../lib/env";
 import { parseDelimited, sizeLabel, type OutputVersion } from "../../../library/model";
 import { detectSections, jsonPaths, jsonPreview, sniffText, tableAt, tableColumns, viewerFor, type ViewerChoice } from "../../../library/viewers";
 import { redact, safeUrl } from "../../../outputs/validate";
+import { CopyButton, highlight, SearchBox, Seg, SortableTable } from "./parts";
+import { CodeViewer, DocxViewer, HtmlViewer, SpreadsheetViewer, SvgViewer } from "./MoreViewers";
 
 // The Intelligence Library's native viewers, chosen by the Artifact Viewer Registry
 // (src/library/viewers.ts). Loaded on demand (React.lazy), so the map and the drawer don't carry
@@ -124,54 +125,19 @@ function ViewerBody({ id, v, choice, text, onOpen, downloadHref, onSave }: { id:
       return <figure className="lib-preview pdf"><iframe src={fileUrl(id, v.version, "inline")} title={`Preview of ${v.title}`} /></figure>;
     case "image":
       return <ImageViewer id={id} v={v} />;
+    case "spreadsheet":
+      return <SpreadsheetViewer id={id} v={v} />;
+    case "docx":
+      return <DocxViewer id={id} v={v} />;
+    case "code":
+      return <CodeViewer text={t} ext={choice.ext} mime={v.mime} />;
+    case "html":
+      return <HtmlViewer text={t} title={v.title} truncated={!!text?.truncatedFrom} />;
+    case "svg":
+      return <SvgViewer text={t} title={v.title} truncated={!!text?.truncatedFrom} />;
     default:
       return <FallbackViewer v={v} choice={choice} downloadHref={downloadHref} onSave={onSave} />;
   }
-}
-
-/** Marks every match of `q` (case-insensitive) in `s`. */
-function highlight(s: string, q: string): ReactNode {
-  if (!q) return s;
-  const lower = s.toLowerCase();
-  const needle = q.toLowerCase();
-  const out: ReactNode[] = [];
-  let at = 0;
-  let i = lower.indexOf(needle);
-  while (i !== -1 && out.length < 200) {
-    if (i > at) out.push(s.slice(at, i));
-    out.push(<mark key={i}>{s.slice(i, i + q.length)}</mark>);
-    at = i + q.length;
-    i = lower.indexOf(needle, at);
-  }
-  out.push(s.slice(at));
-  return out;
-}
-
-function SearchBox({ value, onChange, label, count }: { value: string; onChange: (s: string) => void; label: string; count?: number }) {
-  return (
-    <label className="lib-viewer-search">
-      <Icon name="search" size={13} />
-      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label} />
-      {value && count !== undefined && <span className="lib-sub" aria-live="polite">{count} match{count === 1 ? "" : "es"}</span>}
-    </label>
-  );
-}
-
-function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
-  return (
-    <div className="lib-seg" role="group" aria-label={label}>
-      {options.map(([k, l]) => (
-        <button key={k} type="button" className={k === value ? "on" : ""} aria-pressed={k === value} onClick={() => onChange(k)}>
-          {l}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** The shared copy button (src/components/bits.tsx), icon-only in viewer toolbars. */
-function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
-  return <SharedCopy text={() => value} title={label} compact />;
 }
 
 // --- JSON ---
@@ -281,54 +247,6 @@ function JsonTable({ rows, q }: { rows: Record<string, unknown>[]; q: string }) 
 }
 
 // --- Tables (CSV, JSON arrays, report tables) ---
-
-function SortableTable({ head, rows, q = "", limit = 200 }: { head: string[]; rows: string[][]; q?: string; limit?: number }) {
-  const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
-  const [max, setMax] = useState(limit);
-  const sorted = useMemo(() => {
-    if (!sort) return rows;
-    const num = (s: string) => (s.trim() !== "" && !Number.isNaN(Number(s.replace(/[$,%]/g, ""))) ? Number(s.replace(/[$,%]/g, "")) : null);
-    return [...rows].sort((a, b) => {
-      const x = a[sort.col] ?? "";
-      const y = b[sort.col] ?? "";
-      const nx = num(x);
-      const ny = num(y);
-      return (nx !== null && ny !== null ? nx - ny : x.localeCompare(y)) * sort.dir;
-    });
-  }, [rows, sort]);
-  return (
-    <div className="lib-preview table">
-      <table>
-        <thead>
-          <tr>
-            {head.map((c, i) => (
-              <th key={i} aria-sort={sort?.col === i ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-                <button type="button" onClick={() => setSort(sort?.col === i ? { col: i, dir: sort.dir === 1 ? -1 : 1 } : { col: i, dir: 1 })}>
-                  {c}
-                  {sort?.col === i ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
-                </button>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.slice(0, max).map((r, i) => (
-            <tr key={i}>
-              {head.map((_, j) => (
-                <td key={j} className={/^-?[$]?[\d,.]+%?$/.test((r[j] ?? "").trim()) ? "num" : undefined}>{highlight(r[j] ?? "", q)}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {sorted.length > max && (
-        <button type="button" className="lib-link" onClick={() => setMax(max + limit)}>
-          Show {Math.min(limit, sorted.length - max)} more of {sorted.length - max} rows
-        </button>
-      )}
-    </div>
-  );
-}
 
 function DelimitedViewer({ text, tab }: { text: string; tab: boolean }) {
   const [q, setQ] = useState("");
