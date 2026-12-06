@@ -1313,12 +1313,13 @@ agents:
             state: planned
           trigger: event
           inputs:
-          - Khaneil marks applied, interview, offer or rejected
+          - Applications sent each week, recorded by Khaneil on LS-001 in Compass
+          - Interviews, offers and rejections Khaneil marks in the tracker
           deliverable:
             key: application-outcome
             format: measurement
             home: goal_measurements
-          done_when: Each outcome Khaneil marks is a count measurement he verifies
+          done_when: Each week's applications sent is one LS-001 count measurement Khaneil records (verified on entry); Grace's prep and drafts never count
           verify:
             by: khaneil
             evidence:
@@ -1345,10 +1346,10 @@ agents:
             evidence:
             - Links to the PRs and runs it cites
         kpis:
-        - name: Applications submitted
+        - name: Applications sent
           goal: LS-001
           unit: count
-          target: Target set by Khaneil (for example 3 a week)
+          target: 3 a week (Khaneil, 2026-12-06, Project Ascend pilot)
           source: goal_measurements
         - name: Interviews
           goal: LS-001
@@ -1442,7 +1443,7 @@ agents:
             basis: Tracker status Reviewed or Submitted, in the Monday summary email
           - name: Applications submitted
             kind: throughput
-            target: Not set yet; Khaneil sets it once the workflow is published
+            target: 3 a week (Khaneil, 2026-12-06)
             basis: Tracker status Submitted, set by Khaneil after applying
           - name: Tailoring minutes
             kind: other

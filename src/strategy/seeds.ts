@@ -83,9 +83,12 @@ const objectives: StrategySeed[] = [
     description: "Move into an AI engineering or AI solutions role that pays and stretches more than today's.",
     successCriteria: "An accepted offer for an AI-focused role, confirmed by Khaneil.",
     priority: "critical",
-    metricUnit: null,
-    targetValue: null,
-    progressMethod: "milestones",
+    // Project Ascend pilot measure (Khaneil, 2026-12-06): applications sent, 3 a week. Each one is a
+    // count measurement Khaneil records himself; prep runs and drafts never count.
+    metricUnit: "count",
+    targetValue: 3,
+    progressMethod: "verified_measurement",
+    note: "Measured weekly as applications sent (target 3 a week) during the Project Ascend pilot.",
     ownerAgentId: "career-studio-lead",
     sensitivity: "standard",
     dependsOn: ["LS-007", "LS-008"],

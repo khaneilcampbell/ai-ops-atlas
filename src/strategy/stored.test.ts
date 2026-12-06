@@ -23,7 +23,7 @@ describe("confirming a draft", () => {
     expect(parseConfirm({ budgetUsd: -1 }, ls4, TODAY).ok).toBe(false);
     expect(parseConfirm({ targetValue: 1.005 }, ls4, TODAY).ok).toBe(false);
     expect(parseConfirm({ area: "life" }, ls4, TODAY).ok).toBe(false);
-    expect(parseConfirm({ targetValue: 3 }, seedByCode("LS-001")!, TODAY).ok).toBe(false);
+    expect(parseConfirm({ targetValue: 3 }, seedByCode("LS-007")!, TODAY).ok).toBe(false);
     expect(parseConfirm({ title: "a\u0000b" }, ls4, TODAY).ok).toBe(false);
   });
   it("stores the draft's domain, area and privacy, never the request's", () => {
