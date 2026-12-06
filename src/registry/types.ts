@@ -164,6 +164,9 @@ export interface ContractPlay {
   verify: { by: string; evidence: string[] };
   /** A goal whose atlas.goal_measurements this play writes (Khaneil verifies before it counts). */
   measures?: string;
+  /** Plays that pick up this play's deliverable, as "agent/play". A finished run of this play queues each
+   *  one as a Task Center task (server/data/runRecorder.ts); nothing runs the next play by itself. */
+  handsTo?: string[];
 }
 
 /** A measurable outcome, read from a source that is not a run log. */

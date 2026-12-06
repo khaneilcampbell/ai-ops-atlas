@@ -80,6 +80,30 @@ Plays: verified / configured / planned. Owns = accountable owner in atlas.goals 
 | LS-008 Publish AI engineering case studies | Grace | Grace (kept; review later) | Elijah builds the prototypes the case studies prove |
 | Release seats (Hana, Tomás) | separate | folded into Daniel (applied) | Both are on-request helpers with no recorded work since Nov 5 |
 
+## Handoffs between agents (Khaneil's pick A, 2026-12-06)
+
+A play can name the plays that pick up its deliverable (`hands_to: [agent/play]`). When the run recorder
+stores a newly finished, succeeded run of that play (finished in the last 48 hours), it queues each next
+play once as a Task Center task for that agent (source `agent`, goal and area from the next play's goal).
+There is at most one open task per next play (`dedupe_key handoff:<agent>.<play>`), so a busy feed never
+piles work up. A queued task is work waiting, never progress on a goal; nothing runs it by itself yet.
+The validator refuses a handoff to a play that doesn't exist, to an agent the contract doesn't list as a
+collaborator, to itself, or any loop. The site reads `src/missions/handoffIndex.data.ts`, regenerated with
+`UPDATE_PLAY_INDEX=1 npx vitest run src/missions/playIndex.test.ts`.
+
+| From | Hands to | Triggers on its own today? |
+|---|---|---|
+| Nadia price-facts | Leila competitor-research | Yes |
+| Nadia opportunity-scout | Leila problem-validation | Yes |
+| Leila problem-validation | Sofia listing-draft | Not yet: Product Lab runs two plays, so its runs aren't attributed |
+| Grace role-qualification | Grace application-prep, Elijah learning-plan | Yes |
+| Grace application-prep | Grace application-outcomes | Yes |
+| Claire inquiry-intake | Claire conversion-log | Yes |
+| Elijah prototype | Grace case-study-pick | Not yet: no automation runs prototype alone |
+| Grace case-study-pick | Nina publish-evidence | Not yet: planned play |
+| Nina publish-evidence | GitHub Profile Manager profile-refresh | Not yet: planned play |
+| Atlas Engineer main-repair | Atlas QA repair-qa | Yes, once Engineer is switched on |
+
 ## Unresolved dependencies
 
 1. Merge order: #646 (activation sprint) then #648 (Andre and Elijah workflows, Compass reports) then #649.

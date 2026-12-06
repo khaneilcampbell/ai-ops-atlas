@@ -620,7 +620,7 @@ async function mirrorRuns({ db, actor, body }: Ctx): Promise<Answer> {
   if (!Array.isArray(runs) || !runs.length) return no(400, "runs must be a list of at least one run.");
   if (runs.length > MAX_RUNS_PER_CALL) return no(413, `Send at most ${MAX_RUNS_PER_CALL} runs per call.`);
   const r = await recordAgentRuns(db, runs, { memoryReady: await memoryReady(db) });
-  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, refused: r.refused });
+  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, handoffsQueued: r.handoffsQueued, refused: r.refused });
 }
 
 async function writeNote({ db, actor, body }: Ctx): Promise<Answer> {

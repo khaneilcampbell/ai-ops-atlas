@@ -3,7 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { forAgent, forOwner, type DataEnv } from "./api";
 import type { Db } from "./db";
-import { attributionOf, MAX_RUNS_PER_CALL, parseRunRecord, recordAgentRun, recordAgentRuns, runKeyOf, runLinkOf } from "./runRecorder";
+import { attributionOf, handoffKeyOf, handoffsDue, MAX_RUNS_PER_CALL, parseRunRecord, recordAgentRun, recordAgentRuns, runKeyOf, runLinkOf } from "./runRecorder";
 
 // POST runs/mirror and recordAgentRun: every agent's runs in atlas.agent_runs under its catalog id,
 // written once, updated when they finish, never counted twice (Khaneil, 2026-12-04).
@@ -172,5 +172,50 @@ describe("run attribution to contract plays and goals", () => {
   it("leaves unknown automations unattributed", () => {
     expect(attributionOf("not-in-any-contract", new Map())).toEqual({ input_ref: null, goal_id: null });
     expect(attributionOf("career-execution", new Map([["LS-001", "g"]]))).toEqual({ input_ref: "play:career-studio-lead/application-prep", goal_id: "g" });
+  });
+});
+
+describe("handoffs: a finished play queues the next play as a Task Center task", () => {
+  const qualify = (id: string, extra: Record<string, unknown> = {}) => ({ catalogId: "career-opportunity-studio", source: "n8n", externalId: id, workflowId: "careerOpp01", status: "succeeded", startedAt: ago(30), finishedAt: ago(29), ...extra });
+  const tasks = () => db.query<{ title: string; area: string; status: string; source: string; created_by: string; dedupe_key: string; goal_id: string | null }>(
+    "SELECT title, area, status, source, created_by, dedupe_key, goal_id::text FROM atlas.tasks ORDER BY dedupe_key",
+  );
+  const memory = async () => {
+    await pg.exec(MEMORY);
+    await db.query("INSERT INTO atlas.schema_migrations (version, name) VALUES (3, 'agent_memory')");
+  };
+
+  it("queues Grace's application pack and Elijah's learning plan once after a qualified-roles run", async () => {
+    await memory();
+    await pg.exec(STRATEGY);
+    const [g] = await db.query<{ id: string }>(
+      "INSERT INTO atlas.goals (title, area, origin, created_by, updated_by, code) VALUES ('Move into AI engineering', 'career', 'owner', 'owner', 'owner', 'LS-001') RETURNING id::text AS id",
+    );
+    const r = await post(REPORTS, { runs: [qualify("701"), qualify("702")] });
+    expect(r.json).toMatchObject({ recorded: 2, handoffsQueued: 2 });
+    expect(await tasks()).toEqual([
+      { title: "Prepare an application pack (handed over by career-studio-lead)", area: "career", status: "queued", source: "agent", created_by: "career-studio-lead", dedupe_key: "handoff:career-studio-lead.application-prep", goal_id: g.id },
+      { title: "Monthly skill plan from target-role gaps (handed over by career-studio-lead)", area: "career", status: "queued", source: "agent", created_by: "career-studio-lead", dedupe_key: "handoff:development-hub-lead.learning-plan", goal_id: g.id },
+    ]);
+    // Still open: a later run adds nothing. Once done, the next run queues it again.
+    expect((await post(REPORTS, { runs: [qualify("703")] })).json).toMatchObject({ handoffsQueued: 0 });
+    await db.query("UPDATE atlas.tasks SET status = 'completed' WHERE dedupe_key = $1", [handoffKeyOf({ agentId: "career-studio-lead", play: "application-prep" })]);
+    expect((await post(REPORTS, { runs: [qualify("704")] })).json).toMatchObject({ handoffsQueued: 1 });
+    expect(await tasks()).toHaveLength(3);
+  });
+
+  it("hands nothing on for a failed, running, old or unattributed run, or before the memory schema", async () => {
+    expect((await post(REPORTS, { runs: [qualify("801")] })).json).toMatchObject({ recorded: 1, handoffsQueued: 0 });
+    await memory();
+    const r = await post(REPORTS, {
+      runs: [qualify("802", { status: "failed" }), qualify("803", { status: "running", finishedAt: undefined }), qualify("804", { startedAt: ago(4000), finishedAt: ago(3990) }), n8n("805", "succeeded", { finishedAt: ago(29) })],
+    });
+    expect(r.json).toMatchObject({ recorded: 4, handoffsQueued: 0 });
+    expect(await tasks()).toEqual([]);
+  });
+
+  it("picks one handoff per next play from a batch", () => {
+    const run = (id: string) => ({ catalogId: "career-opportunity-studio", source: "n8n" as const, externalId: id, status: "succeeded" as const, startedAt: ago(30), finishedAt: ago(29) });
+    expect(handoffsDue([run("1"), run("2")], NOW).map((h) => `${h.to.agentId}/${h.to.play}`)).toEqual(["career-studio-lead/application-prep", "development-hub-lead/learning-plan"]);
   });
 });

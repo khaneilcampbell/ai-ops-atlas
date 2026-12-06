@@ -19,8 +19,13 @@
 // play runs carries input_ref "play:<agent>/<play>", and goal_id when that play serves one goal that is
 // a live row in atlas.goals (src/missions/playIndex.data.ts). Set once, never overwritten, never guessed.
 // It records which goal the run worked for; it is not progress on that goal.
+// Handoffs (2026-12-06, Khaneil "lets start a b d"): when a newly finished, succeeded run belongs to a play
+// that hands its deliverable on (contract `hands_to`, src/missions/handoffIndex.data.ts), each next play is
+// queued once as a Task Center task for its agent. One open task per next play (dedupe_key), so a busy
+// feed never piles work up. A queued task is work waiting, never a result; nothing runs it by itself.
 
 import { FINAL_RUN_STATUSES, type Checked } from "../../src/data/records";
+import { HANDOFF_INDEX, type HandoffTarget } from "../../src/missions/handoffIndex.data";
 import { PLAY_INDEX } from "../../src/missions/playIndex.data";
 import type { Db } from "./db";
 import { AGENT_POLICIES } from "./policy";
@@ -34,6 +39,8 @@ export type RecordableStatus = (typeof RECORDABLE_STATUSES)[number];
 export const MAX_RUNS_PER_CALL = 150;
 /** Oldest start accepted. n8n and GitHub keep less than this anyway. */
 export const MAX_AGE_DAYS = 400;
+/** A run hands work on only when it finished this recently, so backfilling old runs queues nothing. */
+export const HANDOFF_WINDOW_HOURS = 48;
 
 export interface AgentRunRecord {
   /** The catalog agent or automation (catalog/*.yaml id) the run belongs to. */
@@ -65,6 +72,8 @@ export interface RecordResult {
   refused: { index: number; reason: string }[];
   /** Atlas's run id for each accepted run, by its position in the input (null when skipped as already recorded). */
   runIds: (string | null)[];
+  /** Task Center tasks queued for the next play (handoffs); 0 when one was already waiting. */
+  handoffsQueued: number;
 }
 
 const CATALOG_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -156,7 +165,7 @@ export function runLinkOf(r: { source: string; workflowId?: string | null; exter
  * rest are kept. Runs inside the caller's transaction when given one.
  */
 export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: { memoryReady: boolean; nowMs?: number }): Promise<RecordResult> {
-  const result: RecordResult = { recorded: 0, updated: 0, unchanged: 0, alreadyRecorded: 0, refused: [], runIds: input.map(() => null) };
+  const result: RecordResult = { recorded: 0, updated: 0, unchanged: 0, alreadyRecorded: 0, refused: [], runIds: input.map(() => null), handoffsQueued: 0 };
   const byKey = new Map<string, { index: number[]; r: AgentRunRecord }>();
   for (const [index, raw] of input.entries()) {
     const c = parseRunRecord(raw, opts.nowMs);
@@ -170,7 +179,7 @@ export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: {
     byKey.set(key, { index: [...(seen?.index ?? []), index], r: c.value });
   }
   if (!byKey.size) return result;
-  const goalIds = await goalIdsByCode(db, [...byKey.values()].map(({ r }) => PLAY_INDEX[r.catalogId]?.goal ?? null));
+  const goalIds = idsOf(await goalsByCode(db, [...byKey.values()].map(({ r }) => PLAY_INDEX[r.catalogId]?.goal ?? null)));
   const rows = [...byKey.entries()].map(([key, { r }]) => ({
     idempotency_key: key, agent_id: r.catalogId, aliases: aliasesOf(r.catalogId), source: r.source, workflow_id: r.workflowId ?? null, external_run_id: r.externalId,
     status: r.status, started_at: r.startedAt, finished_at: r.finishedAt ?? null, model: r.model ?? null, input_tokens: r.inputTokens ?? null,
@@ -242,19 +251,74 @@ export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: {
     for (const i of entry.index) result.runIds[i] = a.id;
   }
   result.refused.sort((a, b) => a.index - b.index);
+  if (opts.memoryReady) {
+    const fresh = answered.filter((a) => a.outcome === "recorded" || a.outcome === "updated").flatMap((a) => byKey.get(a.key)?.r ?? []);
+    result.handoffsQueued = await queueHandoffs(db, handoffsDue(fresh, opts.nowMs ?? Date.now()));
+  }
   return result;
 }
 
-/** The live atlas.goals ids for these goal codes. Before migration 0007 there are no goal codes, so none. */
-async function goalIdsByCode(db: Db, codes: readonly (string | null)[]): Promise<Map<string, string>> {
+export interface Handoff {
+  from: { agentId: string; play: string; source: RunSource; externalId: string };
+  to: HandoffTarget;
+}
+
+/** The next plays that these newly recorded runs hand work to: succeeded, finished within the window,
+ *  attributed to one play that has `hands_to`. One per next play. */
+export function handoffsDue(runs: readonly AgentRunRecord[], nowMs: number): Handoff[] {
+  const out = new Map<string, Handoff>();
+  for (const r of runs) {
+    if (r.status !== "succeeded" || !r.finishedAt || Date.parse(r.finishedAt) < nowMs - HANDOFF_WINDOW_HOURS * 3_600_000) continue;
+    const a = PLAY_INDEX[r.catalogId];
+    if (!a) continue;
+    for (const to of HANDOFF_INDEX[`${a.agentId}/${a.play}`] ?? [])
+      out.set(handoffKeyOf(to), { from: { agentId: a.agentId, play: a.play, source: r.source, externalId: r.externalId }, to });
+  }
+  return [...out.values()];
+}
+
+/** The Task Center dedupe key: one open task per next play. */
+export const handoffKeyOf = (to: Pick<HandoffTarget, "agentId" | "play">) => `handoff:${to.agentId}.${to.play}`;
+
+/** Queues each handoff as a Task Center task unless one for that play is still open. Returns how many were added. */
+async function queueHandoffs(db: Db, due: readonly Handoff[]): Promise<number> {
+  if (!due.length) return 0;
+  const goals = await goalsByCode(db, due.map((h) => h.to.goal));
+  const rows = due.map((h) => {
+    const g = h.to.goal ? goals.get(h.to.goal) : undefined;
+    return {
+      title: `${h.to.title} (handed over by ${h.from.agentId})`.slice(0, 200),
+      description: `Handoff: ${h.from.agentId}/${h.from.play} finished (${h.from.source} run ${h.from.externalId}). Next play: ${h.to.agentId}/${h.to.play}. Queued work, not progress on a goal.`.slice(0, 4000),
+      area: g?.area ?? "projects",
+      goal_id: g?.id ?? null,
+      created_by: h.from.agentId,
+      dedupe_key: handoffKeyOf(h.to),
+    };
+  });
+  const added = await db.query<{ id: string }>(
+    `INSERT INTO atlas.tasks (title, description, area, status, priority, goal_id, source, origin, created_by, updated_by, dedupe_key)
+     SELECT h.title, h.description, h.area, 'queued', 'medium', h.goal_id, 'agent', 'agent', h.created_by, h.created_by, h.dedupe_key
+       FROM jsonb_to_recordset($1::jsonb) AS h(title text, description text, area text, goal_id uuid, created_by text, dedupe_key text)
+      WHERE NOT EXISTS (SELECT 1 FROM atlas.tasks t WHERE t.dedupe_key = h.dedupe_key AND t.status IN ('queued', 'running', 'blocked', 'awaiting_approval'))
+     ON CONFLICT DO NOTHING
+     RETURNING id::text`,
+    [JSON.stringify(rows)],
+  );
+  return added.length;
+}
+
+const idsOf = (goals: ReadonlyMap<string, { id: string }>) => new Map([...goals].map(([code, g]) => [code, g.id]));
+
+/** The live atlas.goals rows for these goal codes. Before migration 0007 there are no goal codes, so none. */
+async function goalsByCode(db: Db, codes: readonly (string | null)[]): Promise<Map<string, { id: string; area: string }>> {
   const wanted = [...new Set(codes.filter((c): c is string => !!c))];
   if (!wanted.length) return new Map();
   const [has] = await db.query<{ n: number }>(
     "SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = 'atlas' AND table_name = 'goals' AND column_name IN ('code', 'archived_at')",
   );
   if (has?.n !== 2) return new Map();
-  const found = await db.query<{ code: string; id: string }>("SELECT code, id::text FROM atlas.goals WHERE code = ANY($1::text[]) AND archived_at IS NULL", [wanted]);
-  return new Map(found.map((g) => [g.code, g.id]));
+  const found = await db.query<{ code: string; id: string; area: string }>("SELECT code, id::text, area FROM atlas.goals WHERE code = ANY($1::text[]) AND archived_at IS NULL", [wanted]);
+  return new Map(found.map((g) => [g.code, { id: g.id, area: g.area }]));
 }
 
 /** input_ref and goal_id for a run of this catalog entry, from the contract play that runs it. */

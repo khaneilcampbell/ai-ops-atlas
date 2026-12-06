@@ -875,6 +875,8 @@ agents:
           atlas-engineer: execute
         plays:
         - key: main-repair
+          hands_to:
+          - atlas-qa/repair-qa
           title: Repair a red main build
           serves:
           - LS-008
@@ -2221,6 +2223,8 @@ agents:
           github-opportunity-scout: decide
         plays:
         - key: price-facts
+          hands_to:
+          - benjaire-product-lab/competitor-research
           title: Weekly price facts for Leila
           serves:
           - LS-003
@@ -2244,6 +2248,8 @@ agents:
             evidence:
             - Library file
         - key: opportunity-scout
+          hands_to:
+          - benjaire-product-lab/problem-validation
           title: Earning ideas when the registry changes
           serves:
           - LS-003

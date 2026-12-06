@@ -941,6 +941,13 @@
                         "done_when": {
                           "type": "string"
                         },
+                        "hands_to": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{1,79}/[a-z][a-z0-9-]{1,59}$"
+                          }
+                        },
                         "verify": {
                           "type": "object",
                           "additionalProperties": false,

@@ -29,6 +29,7 @@ const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 const PORTRAIT_RE = /^agents\/[a-z0-9][a-z0-9-]*\.webp$/;
 const KEY_RE = /^[a-z][a-z0-9-]{1,59}$/;
 const GOAL_CODE_RE = /^[A-Z]{2,4}-[0-9]{3}$/;
+const HANDOFF_RE = /^[a-z][a-z0-9-]{1,79}\/[a-z][a-z0-9-]{1,59}$/;
 
 /** Parses an agent's `registry` block (atlas/v2). Unknown values are reported, never guessed. */
 export function parseRegistry(r: Reader, value: unknown, path: string): RegistryManifest | undefined {
@@ -254,7 +255,9 @@ function parseContract(r: Reader, k: Raw, p: string): MissionContract | undefine
     if (vo && !evidence.length) r.fail(`${pp}.verify.evidence`, "names at least one piece of evidence");
     const measures = r.str(po, "measures", pp, false);
     if (measures && !GOAL_CODE_RE.test(measures)) r.fail(`${pp}.measures`, `${measures} is not a goal code`);
-    warnUnknown(r, po, pp, ["key", "title", "serves", "level", "evidence", "trigger", "cadence", "inputs", "runs", "work_kind", "deliverable", "done_when", "verify", "measures"]);
+    const handsTo = r.strings(po, "hands_to", pp);
+    for (const h of handsTo) if (!HANDOFF_RE.test(h)) r.fail(`${pp}.hands_to`, `${h} is not "agent/play"`);
+    warnUnknown(r, po, pp, ["key", "title", "serves", "level", "evidence", "trigger", "cadence", "inputs", "runs", "work_kind", "deliverable", "done_when", "verify", "measures", "hands_to"]);
     if (!key || !KEY_RE.test(key) || !title || !level || !state || !trigger || !doneWhen || !dKey || !format || !home || !by) return [];
     return [{
       key,
@@ -271,6 +274,7 @@ function parseContract(r: Reader, k: Raw, p: string): MissionContract | undefine
       doneWhen,
       verify: { by, evidence },
       measures: measures && GOAL_CODE_RE.test(measures) ? measures : undefined,
+      ...(handsTo.length ? { handsTo: handsTo.filter((h) => HANDOFF_RE.test(h)) } : {}),
     }];
   });
 

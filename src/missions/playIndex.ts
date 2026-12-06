@@ -1,8 +1,9 @@
 import type { Agent } from "../catalog/types";
-import { contractOf, goalForAutomation, playForAutomation } from "./agentContracts";
+import { contractOf, goalForAutomation, handoffEdges, playForAutomation } from "./agentContracts";
+import { HANDOFF_INDEX, type HandoffTarget } from "./handoffIndex.data";
 import { PLAY_INDEX, type PlayAttribution } from "./playIndex.data";
 
-export { PLAY_INDEX, type PlayAttribution };
+export { HANDOFF_INDEX, PLAY_INDEX, type HandoffTarget, type PlayAttribution };
 
 // Run attribution (mission contracts step 2): which contract play, and which single goal, a recorded run
 // of an automation belongs to. The site's run recorder can't parse the catalog (Vite-only imports), so it
@@ -25,3 +26,16 @@ export function playIndexOf(agents: readonly Agent[]): Record<string, PlayAttrib
 
 /** The input_ref a run carries: play:<agent>/<play key>. */
 export const playRefOf = (a: PlayAttribution) => `play:${a.agentId}/${a.play}`;
+
+/** The plays each play hands to (handoffs, 2026-12-06), keyed "agent/play", for the run recorder. */
+export function handoffIndexOf(agents: readonly Agent[]): Record<string, HandoffTarget[]> {
+  const plays = new Map(agents.flatMap((a) => (contractOf(a)?.plays ?? []).map((p): [string, typeof p] => [`${a.id}/${p.key}`, p])));
+  const out: Record<string, HandoffTarget[]> = {};
+  for (const [from, to] of handoffEdges(agents).sort(([a, b], [c, d]) => a.localeCompare(c) || b.localeCompare(d))) {
+    const p = plays.get(to);
+    if (!p) continue;
+    const [agentId, play] = to.split("/");
+    (out[from] ??= []).push({ agentId, play, title: p.title, goal: p.serves.length === 1 ? p.serves[0] : null });
+  }
+  return out;
+}

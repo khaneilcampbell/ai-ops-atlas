@@ -10,6 +10,7 @@ import {
   contractOf,
   goalForAutomation,
   goalOwners,
+  handoffLoops,
   intelligenceMix,
   isKnownGoalCode,
   needsContract,
@@ -217,6 +218,24 @@ describe("agentContractProblems", () => {
     ]);
     expect(p).toContain("a play weekly-revenue: is verified but names no automation whose runs prove it.");
     expect(p).toContain("a play weekly-revenue: is verified by its own agent; verification is independent.");
+  });
+
+  it("hands work only to a real play of a listed collaborator, and never in a loop (2026-12-06)", () => {
+    const next = play({ key: "next-step" });
+    const p = own([
+      withContract("a", contract({ collaborates: ["b"], plays: [play({ handsTo: ["b/next-step", "c/x", "b/missing", "a/weekly-revenue"] }), next] })),
+      withContract("b", contract({ plays: [play({ key: "next-step", handsTo: ["a/next-step"] })] })),
+      withContract("c", contract()),
+    ]);
+    expect(p).toContain("a play weekly-revenue: hands to c/x, but c has no play x.");
+    expect(p).toContain("a play weekly-revenue: hands to b/missing, but b has no play missing.");
+    expect(p).toContain("a play weekly-revenue: hands to itself.");
+    expect(p).toContain("b play next-step: hands to a, which it doesn't list as a collaborator.");
+    expect(p.filter((x) => x.includes("hands to b/next-step"))).toEqual([]);
+    const loop = [withContract("a", contract({ plays: [play({ key: "one", handsTo: ["a/two"] }), play({ key: "two", handsTo: ["a/one"] })] }))];
+    expect(handoffLoops(loop)).toEqual([["a/one", "a/two", "a/one"]]);
+    expect(own(loop)).toContain("Handoffs loop: a/one -> a/two -> a/one.");
+    expect(handoffLoops(catalog.agents)).toEqual([]);
   });
 
   it("keeps authority at or below the agent's governance autonomy", () => {

@@ -226,6 +226,8 @@ agents:
             evidence:
             - Library file
         - key: publish-evidence
+          hands_to:
+          - github-profile-manager/profile-refresh
           title: Publish a verified case study
           serves:
           - LS-008
@@ -1257,6 +1259,9 @@ agents:
           career-opportunity-studio: decide
         plays:
         - key: role-qualification
+          hands_to:
+          - career-studio-lead/application-prep
+          - development-hub-lead/learning-plan
           title: Qualify AI engineering roles
           serves:
           - LS-001
@@ -1282,6 +1287,8 @@ agents:
             - Library file
             - Khaneil's go or skip per role
         - key: application-prep
+          hands_to:
+          - career-studio-lead/application-outcomes
           title: Prepare an application pack
           serves:
           - LS-001
@@ -1326,6 +1333,8 @@ agents:
             - goal_measurements row with owner_verified_at
           measures: LS-001
         - key: case-study-pick
+          hands_to:
+          - site-builder/publish-evidence
           title: Choose verified work for a case study
           serves:
           - LS-008

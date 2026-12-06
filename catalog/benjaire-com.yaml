@@ -519,6 +519,8 @@ agents:
             evidence:
             - mission_deliverables verified
         - key: problem-validation
+          hands_to:
+          - commerce-operations-manager/listing-draft
           title: Validate a customer problem
           serves:
           - LS-003
@@ -1678,6 +1680,8 @@ agents:
           benjaire-flow-digest: understand
         plays:
         - key: inquiry-intake
+          hands_to:
+          - benjaire-inquiry-manager/conversion-log
           title: Receive and sort each inquiry
           serves:
           - LS-004

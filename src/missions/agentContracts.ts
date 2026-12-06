@@ -94,6 +94,8 @@ export function agentContractProblems(agents: readonly Agent[]): string[] {
     if (c && !c.automations[item.id]) out.push(`${owner.id}: automation ${item.id} has no intelligence level.`);
   }
 
+  for (const loop of handoffLoops(agents)) out.push(`Handoffs loop: ${loop.join(" -> ")}.`);
+
   for (const p of PROGRAMS)
     for (const code of p.goals) if (!isKnownGoalCode(code)) out.push(`${p.name}: ${code} isn't a known goal code.`);
   const total = agents.reduce((sum, a) => sum + (contractOf(a)?.budget.monthlyCapUsd ?? 0), 0);
@@ -174,6 +176,16 @@ function playProblems(a: Agent, c: MissionContract, p: ContractPlay, byId: Reado
       at(`work kind ${p.workKind} belongs to another department.`);
   }
 
+  for (const h of p.handsTo ?? []) {
+    const [to, key] = h.split("/");
+    const target = byId.get(to);
+    const tc = target && contractOf(target);
+    if (!tc) at(`hands to ${h}, but ${to} has no mission contract.`);
+    else if (!tc.plays.some((q) => q.key === key)) at(`hands to ${h}, but ${to} has no play ${key}.`);
+    else if (to === a.id && key === p.key) at("hands to itself.");
+    else if (to !== a.id && !c.collaborates.includes(to)) at(`hands to ${to}, which it doesn't list as a collaborator.`);
+  }
+
   if (p.deliverable.format === "measurement" && p.deliverable.home !== "goal_measurements")
     at("a measurement is filed in goal_measurements.");
   if (p.deliverable.home === "goal_measurements" && !p.measures) at("files a measurement but names no goal it measures.");
@@ -220,4 +232,29 @@ export function goalForAutomation(agents: readonly Agent[], automationId: string
 /** Agents whose contract serves a goal code, for team selection (goal engine teamFor, optional input). */
 export function agentsServing(agents: readonly Agent[], code: string): string[] {
   return agents.filter((a) => contractOf(a)?.serves.includes(code)).map((a) => a.id);
+}
+
+/** "agent/play" for a play. */
+export const playRef = (agentId: string, key: string) => `${agentId}/${key}`;
+
+/** Every handoff from one play to the next, as "agent/play" pairs. */
+export function handoffEdges(agents: readonly Agent[]): [string, string][] {
+  return agents.flatMap((a) => (contractOf(a)?.plays ?? []).flatMap((p) => (p.handsTo ?? []).map((h): [string, string] => [playRef(a.id, p.key), h])));
+}
+
+/** Chains of handoffs that come back to where they started (a run would queue work forever). */
+export function handoffLoops(agents: readonly Agent[]): string[][] {
+  const next = new Map<string, string[]>();
+  for (const [from, to] of handoffEdges(agents)) next.set(from, [...(next.get(from) ?? []), to]);
+  const loops: string[][] = [];
+  const done = new Set<string>();
+  const walk = (at: string, path: string[]) => {
+    const i = path.indexOf(at);
+    if (i >= 0) return void loops.push([...path.slice(i), at]);
+    if (done.has(at)) return;
+    for (const n of next.get(at) ?? []) walk(n, [...path, at]);
+    done.add(at);
+  };
+  for (const start of [...next.keys()].sort()) walk(start, []);
+  return loops;
 }

@@ -593,6 +593,8 @@ agents:
             evidence:
             - Library file with the n8n execution id
         - key: prototype
+          hands_to:
+          - career-studio-lead/case-study-pick
           title: Build a prototype for an objective
           serves:
           - LS-008
