@@ -3,11 +3,12 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { forAgent, forOwner, type DataEnv } from "./api";
 import type { Db } from "./db";
-import { MAX_RUNS_PER_CALL, parseRunRecord, recordAgentRun, recordAgentRuns, runKeyOf, runLinkOf } from "./runRecorder";
+import { attributionOf, MAX_RUNS_PER_CALL, parseRunRecord, recordAgentRun, recordAgentRuns, runKeyOf, runLinkOf } from "./runRecorder";
 
 // POST runs/mirror and recordAgentRun: every agent's runs in atlas.agent_runs under its catalog id,
 // written once, updated when they finish, never counted twice (Khaneil, 2026-12-04).
 const CORE = readFileSync(new URL("../../db/migrations/0001_atlas_core.sql", import.meta.url), "utf8");
+const STRATEGY = readFileSync(new URL("../../db/migrations/0007_life_strategy.sql", import.meta.url), "utf8");
 const MEMORY = readFileSync(new URL("../../db/migrations/0003_agent_memory.sql", import.meta.url), "utf8");
 const WRITER = "w".repeat(40), REPORTS = "r".repeat(40);
 const ENV: DataEnv = { ATLAS_DATA_KEYS: `task-writer:${WRITER}`, ATLAS_SELF_REPORTS_KEY: REPORTS };
@@ -136,5 +137,40 @@ describe("helpers", () => {
   });
   it("refuses a future start", () => {
     expect(parseRunRecord({ catalogId: "a", source: "n8n", externalId: "1", status: "running", startedAt: new Date(Date.now() + 3_600_000).toISOString() })).toMatchObject({ ok: false });
+  });
+});
+
+describe("run attribution to contract plays and goals", () => {
+  const career = (id: string, extra: Record<string, unknown> = {}) => ({ catalogId: "career-execution", source: "n8n", externalId: id, workflowId: "careerExec01", status: "succeeded", startedAt: ago(30), finishedAt: ago(29), ...extra });
+  const attributed = () => db.query<{ external_run_id: string; input_ref: string | null; goal_id: string | null }>("SELECT external_run_id, input_ref, goal_id::text FROM atlas.agent_runs ORDER BY external_run_id");
+
+  it("tags a run with its play, and with no goal while atlas.goals has no codes", async () => {
+    await post(REPORTS, { runs: [career("501"), n8n("502", "succeeded", { finishedAt: ago(29) })] });
+    expect(await attributed()).toEqual([
+      { external_run_id: "501", input_ref: "play:career-studio-lead/application-prep", goal_id: null },
+      { external_run_id: "502", input_ref: null, goal_id: null }, // Product Lab runs two plays: never guessed
+    ]);
+  });
+
+  it("links the goal once its row exists, and fills older runs without overwriting anything", async () => {
+    await pg.exec(STRATEGY);
+    await post(REPORTS, { runs: [career("601")] });
+    await db.query("UPDATE atlas.agent_runs SET goal_id = NULL");
+    const [g] = await db.query<{ id: string }>(
+      "INSERT INTO atlas.goals (title, area, origin, created_by, updated_by, code) VALUES ('Move into AI engineering', 'career', 'owner', 'owner', 'owner', 'LS-001') RETURNING id::text AS id",
+    );
+    await post(REPORTS, { runs: [career("601"), career("602")] });
+    expect(await attributed()).toEqual([
+      { external_run_id: "601", input_ref: "play:career-studio-lead/application-prep", goal_id: g.id },
+      { external_run_id: "602", input_ref: "play:career-studio-lead/application-prep", goal_id: g.id },
+    ]);
+    await db.query("UPDATE atlas.agent_runs SET input_ref = 'mission:x' WHERE external_run_id = '602'");
+    await post(REPORTS, { runs: [career("602")] });
+    expect((await attributed())[1].input_ref).toBe("mission:x");
+  });
+
+  it("leaves unknown automations unattributed", () => {
+    expect(attributionOf("not-in-any-contract", new Map())).toEqual({ input_ref: null, goal_id: null });
+    expect(attributionOf("career-execution", new Map([["LS-001", "g"]]))).toEqual({ input_ref: "play:career-studio-lead/application-prep", goal_id: "g" });
   });
 });

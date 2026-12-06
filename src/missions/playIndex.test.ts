@@ -1,0 +1,30 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { catalog } from "../catalog";
+import { PLAY_INDEX, playIndexOf, playRefOf } from "./playIndex";
+
+const FILE = new URL("./playIndex.data.ts", import.meta.url);
+
+describe("PLAY_INDEX (run attribution copy for the site)", () => {
+  const fresh = playIndexOf(catalog.agents);
+
+  it("matches the catalog mission contracts", () => {
+    if (process.env.UPDATE_PLAY_INDEX) {
+      const src = readFileSync(FILE, "utf8");
+      const body = Object.entries(fresh)
+        .map(([k, v]) => `  ${JSON.stringify(k)}: { agentId: ${JSON.stringify(v.agentId)}, play: ${JSON.stringify(v.play)}, goal: ${JSON.stringify(v.goal)} },`)
+        .join("\n");
+      writeFileSync(FILE, src.replace(/= \{\n[\s\S]*\n\};\n$/, `= {\n${body}\n};\n`));
+      return;
+    }
+    expect(PLAY_INDEX, "run UPDATE_PLAY_INDEX=1 npx vitest run src/missions/playIndex.test.ts").toEqual(fresh);
+  });
+
+  it("attributes a run to one play and, when the play serves one goal, to that goal", () => {
+    expect(PLAY_INDEX["benjaire-flow-reminders"]).toEqual({ agentId: "benjaire-inquiry-manager", play: "reply-reminders", goal: "LS-004" });
+    expect(PLAY_INDEX["career-execution"]).toEqual({ agentId: "career-studio-lead", play: "application-prep", goal: "LS-001" });
+    expect(PLAY_INDEX["nina-weekly-report"]?.goal).toBeNull(); // serves LS-007 and LS-001: no guess
+    expect(PLAY_INDEX["atlas-executive"]?.agentId).toBe("atlas-executive"); // its own contract, not Yusuf's
+    expect(playRefOf(PLAY_INDEX["career-execution"])).toBe("play:career-studio-lead/application-prep");
+  });
+});
