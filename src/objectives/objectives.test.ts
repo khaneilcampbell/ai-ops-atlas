@@ -421,3 +421,18 @@ describe("Phase 7: evaluation set and model routing", () => {
     expect(after.find((s) => s.work === "mission.plan")?.route.tier).toBe(0);
   });
 });
+
+describe("Phase 8: improvement proposals", () => {
+  it("proposes a grant for a team member missing tools, asks for numbers, never changes anything", async () => {
+    const { proposalsFor } = await import("./improvements");
+    const o = say("Build a strategy to grow Benjaire revenue with pricing and a launch plan").draft!.objectiveRecord!;
+    const withGap = { ...o, team: o.team.map((m, i) => (i === 0 ? { ...m, missingTools: ["handoff.report"] } : m)) };
+    const ps = proposalsFor(withGap, AGENTS, [{ id: "x", passed: false, why: ["state draft"] }]);
+    expect(ps.find((p) => p.kind === "grant")).toMatchObject({ needsApproval: true });
+    expect(ps.map((p) => p.id)).toEqual(expect.arrayContaining(["input:target", "input:baseline", "evaluation:x"]));
+    expect(new Set(ps.map((p) => p.id)).size).toBe(ps.length);
+    // The reference objective, after the gap fixes, needs no grant.
+    const clean = say("Research and validate a new Benjaire product idea: market research, competitor analysis and pricing, no purchases and no publishing").draft!.objectiveRecord!;
+    expect(proposalsFor(clean, AGENTS).filter((p) => p.kind === "grant")).toEqual([]);
+  });
+});
