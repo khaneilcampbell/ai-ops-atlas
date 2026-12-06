@@ -224,11 +224,11 @@ describe("agentContractProblems", () => {
 
   it("flags a goal owner whose contract doesn't own the goal, and an ownership move", () => {
     const problems = agentContractProblems([
-      withContract("benjaire-ops-monitor", contract({ owns: ["LS-004"] })),
-      withContract("someone", contract({ serves: ["LS-003"], owns: ["LS-003"], plays: [play({ serves: ["LS-003"], measures: undefined, deliverable: { key: "x-y", format: "md", home: "library" } })], kpis: [{ name: "Launch", goal: "LS-003", unit: "count", target: "1", source: "owner_confirmation" }] })),
+      withContract("benjaire-ops-monitor", contract({ owns: [] })),
+      withContract("someone", contract({ owns: ["LS-004"] })),
     ]);
-    expect(problems).toContain("LS-003: owner benjaire-ops-monitor's contract doesn't own it.");
-    expect(problems).toContain("someone: owns LS-003, but atlas.goals names benjaire-ops-monitor.");
+    expect(problems).toContain("LS-004: owner benjaire-ops-monitor's contract doesn't own it.");
+    expect(problems).toContain("someone: owns LS-004, but atlas.goals names benjaire-ops-monitor.");
   });
 
   it("lists owners with no built play that acts", () => {

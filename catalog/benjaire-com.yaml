@@ -2060,7 +2060,6 @@ agents:
         - LS-004
         - BJR-001
         owns:
-        - LS-003
         - LS-004
         accountable_to: Khaneil
         automations:

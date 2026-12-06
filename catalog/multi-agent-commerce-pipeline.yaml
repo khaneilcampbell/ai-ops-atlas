@@ -1381,7 +1381,8 @@ agents:
         serves:
         - LS-003
         - BJR-001
-        owns: []
+        owns:
+        - LS-003
         accountable_to: Khaneil
         automations:
           commerce-loop: execute
