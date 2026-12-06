@@ -535,8 +535,11 @@ agents:
     model: None of its own; each automation it owns keeps its own model and cap
     runtime: Through its automations
     status: active
-    trigger: Its automations run every 4 hours and Mondays 8am ET
-    last_run: null
+    trigger: Its automations run every 4 hours and Mondays 8am ET; Atlas · Compass reports daily 6:30am, Mondays 7am and the 1st of the month 7:30am ET
+    last_run: 2026-12-06T08:12:00Z
+    links:
+      - label: 'n8n workflow: Atlas · Compass reports (published, daily brief, weekly review, monthly report)'
+        url: https://khancam15.app.n8n.cloud/workflow/RLluDrinXfMnRiQ7
     history:
       - at: 2026-11-24
         event: Coordinates the read-only agent portfolio review in Agents > Review. Plain rules over the registry, no model; a Claude brief appears only after Khaneil approves a recommendation
@@ -558,6 +561,8 @@ agents:
         event: "Life Strategy reports (Phase 5): daily brief, weekly review and monthly report on the Reports page. Their schedule, the n8n workflow Atlas · Life Strategy reports (ops/n8n/atlas-life-strategy-reports.sdk.js), is a draft that is not in n8n yet and runs only after Khaneil publishes it"
       - at: 2026-12-05
         event: "Compass reports added to n8n as an unpublished draft, Atlas · Compass reports (workflow RLluDrinXfMnRiQ7), at Khaneil's request. Its test run (execution 1868, daily brief) was refused by Atlas with 401: the n8n credential Atlas bridge (callback) does not match the site's N8N_BRIDGE_CALLBACK_TOKEN, so no report was saved. Not working until the two keys match"
+      - at: 2026-12-06
+        event: "Khaneil set a new shared callback key in Cloudflare (N8N_BRIDGE_CALLBACK_TOKEN) and n8n (Atlas bridge (callback)). Hand run 2080 at 08:12 UTC was accepted (HTTP 200) and saved Atlas Compass daily brief 2026-12-06 with 4 facts. Khaneil chose to switch Compass reports on, so it was published (version 055f714c)"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:

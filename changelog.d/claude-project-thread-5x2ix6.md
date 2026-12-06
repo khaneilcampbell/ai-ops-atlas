@@ -4,3 +4,4 @@
 - 2026-12-05 · Eleanor Park (Documentation) has a weekly docs drift check in n8n, still a draft: it lists docs that name files that no longer exist (8 today) and saves the report to the Library (#646)
 - 2026-12-05 · The Agent Registry can now leave a run record in the Library after each run; it's a draft in n8n until you publish it (#646)
 - 2026-12-06 · Nadia Ferreira (Market Research) is switched on as the owner of the price watch and Opportunity Scout. Once Ellipse Residences' 24 apartments are full, agents now share an apartment instead of moving to the old Client Success Center (#646)
+- 2026-12-06 · Compass reports are switched on: daily brief at 6:30am, weekly review Mondays 7am, monthly report on the 1st, after you set the new callback key (#646)
