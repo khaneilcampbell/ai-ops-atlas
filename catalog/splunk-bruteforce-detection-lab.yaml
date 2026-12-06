@@ -399,34 +399,53 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'Boundary Guardian: the detection lab as portfolio proof, plus a monthly check of every contract''s credentials and autonomy.'
-        modes:
-        - monitoring
-        - analysis
+        purpose: Defensive security engineering and security boundary assurance across Atlas's agents and the detection lab.
         serves:
         - LS-008
         - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          soc-case-notes: understand
+          bruteforce-detection: observe
+          soc-lab-ci: observe
+          connor-security-sheet: understand
         plays:
-        - key: security-sheet
-          title: Daily security data sheet
+        - key: security-triage
+          title: Daily security triage
           serves:
           - LS-009
-          state: live
+          level: understand
+          evidence:
+            state: verified
+            proof: Security Data Sheet 9 runs in 7 days; Haiku triage test run 2090 (2026-12-06)
           trigger: schedule
           cadence: 0 7 * * *
+          inputs:
+          - Security events
+          - Agent credentials list
           runs:
           - connor-security-sheet
           deliverable:
             key: security-sheet
             format: record
             home: sheet
-          done_when: The security sheet is current
+          done_when: The sheet and triage are current
+          verify:
+            by: khaneil
+            evidence:
+            - n8n execution id
         - key: detection-lab
-          title: Detection lab tests and case notes
+          title: Detection engineering lab
           serves:
           - LS-008
-          state: live
+          level: observe
+          evidence:
+            state: configured
+            proof: Detection and case notes run by hand; SOC lab CI last ran 2026-11-23
           trigger: on_request
+          inputs:
+          - Splunk logon events
           runs:
           - bruteforce-detection
           - soc-case-notes
@@ -435,24 +454,49 @@ agents:
             key: case-notes
             format: md
             home: github
-          done_when: Detection search and case notes run and pass their tests
-        - key: access-review
-          title: Monthly contract access review
+          done_when: Detections and case notes run and pass their tests
+          verify:
+            by: khaneil
+            evidence:
+            - GitHub check runs
+        - key: boundary-review
+          title: Monthly security boundary review
           serves:
           - LS-009
-          state: planned
+          level: decide
+          evidence:
+            state: planned
           trigger: schedule
           cadence: 0 9 5 * *
+          inputs:
+          - Contracts' authority blocks
+          - Configured credentials and grants
           work_kind: review.access
           deliverable:
-            key: access-review
+            key: boundary-review
             format: md
             home: library
           done_when: Each contract's credentials, grants and autonomy match what is configured; findings become incidents
-        approvals:
-        - infrastructure
-        never:
-        - Change a credential or permission
+          verify:
+            by: khaneil
+            evidence:
+            - Incident rows
+        kpis:
+        - name: Boundary findings closed
+          goal: LS-009
+          unit: count
+          target: Every finding has an incident within a day
+          source: owner_confirmation
         collaborates:
         - atlas-health-monitor
-        monthly_cap_usd: 0
+        authority:
+          autonomy: 0
+          approvals:
+          - infrastructure
+          never:
+          - Change a credential or permission
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached

@@ -1,0 +1,95 @@
+# Agent Mission Contracts: Phase 1 results
+
+Khaneil approved Phase 1 on 2026-12-06: every agent's mission is now a contract stored as data in its
+catalog `registry.contract`. The objective registry stays `atlas.goals`. Nothing new runs, no goal changes
+owner and no n8n workflow is published by this change. Design and audit: project doc "Atlas Agent Purpose
+Audit and Mission Contracts".
+
+## What each contract holds (the 12 parts)
+
+| # | Part | Field |
+|---|---|---|
+| 1 | Strategic purpose | `purpose` |
+| 2 | Supported objectives | `serves` (goal codes in atlas.goals, BJR-###, OBJ-###) |
+| 3 | Accountable owner | `owns` (exactly as atlas.goals has it today), `accountable_to: Khaneil` |
+| 4 | Intelligence and execution capabilities | `automations` (each owned automation by level) and each play's `level` |
+| 5 | Objective-driven plays | `plays` |
+| 6 | Inputs and triggers | play `inputs`, `trigger`, `cadence` |
+| 7 | Tangible deliverables | play `deliverable` (format and where it lands) |
+| 8 | Outcome KPIs | `kpis` (source is goal_measurements, Khaneil's confirmation, accepted mission deliverables or run_feedback; never a run count) |
+| 9 | Evidence and verification | play `evidence` (verified, configured, simulated, planned, with proof) and `verify` (who checks, what they read; never the agent itself) |
+| 10 | Collaboration | `collaborates` |
+| 11 | Approval and authority | `authority` (autonomy no higher than governance, sensitive approvals, never-dos) |
+| 12 | Budget and stop conditions | `budget` (monthly model cap, stop conditions) |
+
+Programs group existing goals only (`src/strategy/programs.ts`): **Ascend** LSD-001, LS-001, LS-007, LS-008;
+**Genesis** LSD-002, LS-003, LS-004, BJR-001 to BJR-008; **Frontier** LS-008, LS-009.
+
+## The 23 contracts
+
+Plays: verified / configured / planned. Owns = accountable owner in atlas.goals today.
+
+| Agent | Purpose | Owns | Serves | Play levels | Plays V/C/P | Cap a month |
+|---|---|---|---|---|---|---|
+| Yusuf (Agent Operations Lead) | Strategic operations: prioritizes Khaneil's confirmed objectives, coordinates the agents that serve them and plans delegated execution. | LSD-001, LSD-002, LSD-003, LS-009 | LSD-001, LSD-002, LSD-003, LS-009 | observe, decide, execute | 4 / 1 / 0 | $5 |
+| Executive Intelligence Director | Runs one approved objective as a governed mission across departments and reports back; never grants itself permissions. | – | LSD-002, LS-003 | execute | 1 / 0 / 0 | $10 |
+| Atlas Engineering | Repairs a red main build (lint, types, unit tests) in a sandbox and hands the change to Atlas QA. | – | LS-008 | execute | 0 / 1 / 0 | $20 |
+| Atlas Quality Assurance | Independently verifies every Atlas Engineer change from GitHub's own records before a pull request exists. | – | LS-008 | decide | 0 / 1 / 0 | $0 |
+| Grace (Career Studio Lead) | Career opportunity qualification, application preparation and outcome tracking for Khaneil's move into AI engineering. | LS-001, LS-008 | LS-001, LS-008 | observe, decide, execute | 1 / 1 / 2 | $5 |
+| Elijah (Development Hub Lead) | AI solutions engineering: prototypes, technical experiments and skill development that turn into verified engineering evidence. | – | LS-008, LS-001 | understand, execute | 0 / 1 / 2 | $3 |
+| Jordan (GitHub Profile Manager) | Keeps Khaneil's GitHub profile current with his recent public work for AI engineering roles. | – | LS-007, LS-001 | execute | 1 / 0 / 0 | $5 |
+| Nina (Claude Site Assistant) | Professional positioning: keeps khaneilcampbell.com reliable and publishes verified engineering evidence for target roles. | LS-007 | LS-007, LS-008, LS-001 | observe, understand, execute | 3 / 0 / 1 | $5 |
+| Sofia (Commerce Operations Manager) | Commercialization: takes an approved, validated product to a published listing and its first verified sale. | – | LS-003, BJR-001 | observe, understand, execute | 1 / 3 / 0 | $5 |
+| Andre (Business Operations Monitor) | Revenue measurement and commercial performance intelligence for Benjaire, from recorded sales only. | LS-003, LS-004 | LS-003, LS-004, BJR-001 | observe, understand | 0 / 1 / 1 | $1 |
+| Claire (Client Inquiry Manager) | Client acquisition support: every inquiry is received, answered on time and tracked to a paying client or a closed lead. | – | LS-004, BJR-002 | observe, understand, execute | 2 / 1 / 1 | $1 |
+| Mateo (Shop Order Manager) | Delivers every Benjaire order with proof, follows up each buyer once and sends buyer feedback to Product Lab. | – | LS-004 | execute | 1 / 1 / 0 | $0 |
+| Leila (Benjaire Product Lab) | Product discovery and customer problem validation: evidence-backed go or no-go product decisions for Benjaire. | – | LS-003, BJR-001 | understand, decide | 2 / 0 / 1 | $20 |
+| Nadia (Market Research) | Sourced market, competitor and price facts that feed Product Lab's decisions; facts only. | – | LS-003 | understand, decide | 2 / 0 / 0 | $5 |
+| Daniel (Atlas Release Manager) | Engineering director: every Atlas change is tested, released only when Khaneil asks and confirmed shipped. | – | LS-008, LS-009 | observe, execute | 1 / 2 / 0 | $10 |
+| Margaret (Senior Engineering Reviewer) | Engineering quality review: ecosystem risks become tasks, and every automated repair gets independent QA. | – | LS-008, LS-009 | understand, decide, execute | 1 / 2 / 0 | $5 |
+| Samuel (Repository Intelligence Agent) | Reads repositories (read-only) for health and merge readiness; proposed to report on Khaneil's public portfolio repos. | – | LS-007, LS-008 | understand, decide | 1 / 1 / 0 | $5 |
+| Hana (Atlas Release Coordinator) | Answers Khaneil's release questions in n8n chat. Proposed to fold into Daniel's release seat (waits on Khaneil). | – | LS-009 | understand | 0 / 1 / 0 | $1 |
+| Tomás (Atlas Production Coordinator) | Production triage on request. Proposed to fold into Daniel's release seat (waits on Khaneil). | – | LS-009 | decide | 0 / 0 / 1 | $0 |
+| Eleanor (Documentation Lead) | Organizational knowledge: reusable playbooks and lessons drawn from verified outcomes, filed where every agent can find them. | – | LS-009 | observe, execute, adapt | 1 / 1 / 1 | $0 |
+| Priya (Atlas Health Monitor) | Independent outcome verification and operational reliability: proves which plays ran, what they delivered and whether Atlas is healthy. | – | LS-009 | observe, understand, decide | 3 / 1 / 1 | $1 |
+| Connor (Security Detection Lead) | Defensive security engineering and security boundary assurance across Atlas's agents and the detection lab. | – | LS-008, LS-009 | observe, understand, decide | 1 / 1 / 1 | $1 |
+| Marcus (Trade Desk) | Read-only financial intelligence from Khaneil's own figures. Trading stays off. | – | LSD-003 | understand, decide | 0 / 2 / 0 | $1 |
+## Findings the contracts make visible
+
+- **Intelligence mix of the 62 owned automations:** observe 21, understand 17, decide 7, execute 17, adapt 0.
+  Monitoring and explaining still dominate, and nothing learns from verified outcomes yet (Eleanor's playbook
+  play is the first planned Adapt play).
+- **Plays:** 60 in all: 26 verified by a recorded run, 22 configured but unproven, 12 planned. Nothing is
+  marked simulated: map animation and routines never count as a play.
+- **Goal owners with no built play that acts:** Andre owns LS-003 and LS-004 but only measures and explains;
+  Nina owns LS-007 but her live work only watches and reports (publishing a case study is planned).
+- **Outcome evidence is empty:** atlas.goal_measurements and run_feedback have 0 rows and no agent run
+  carries a goal id, so no KPI has a value yet. Runs are not counted as progress.
+
+## Proposed ownership transfers (not applied; need Khaneil)
+
+| Goal | Today | Proposed | Why |
+|---|---|---|---|
+| LS-003 Launch a validated Benjaire product | Andre | Sofia | Sofia runs listing and launch; Andre measures |
+| LS-008 Publish AI engineering case studies | Grace | Elijah | Elijah builds the prototypes the case studies prove |
+| Release seats (Hana, Tomás) | separate | fold into Daniel | Both are on-request helpers with no recorded work since Nov 5 |
+
+## Unresolved dependencies
+
+1. Merge order: #646 (activation sprint) then #648 (Andre and Elijah workflows, Compass reports) then #649.
+2. Model spend: the Anthropic atlas-agents workspace limit is reached until Jan 1; the n8n Anthropic key
+   expires Dec 28.
+3. Run attribution (step 2): the run recorder must stamp goal id and `play:<key>` so verification can
+   follow a run to its goal (`goalForAutomation`).
+4. Outcome measurements: LS-001, LS-007 and LSD-001 have no metric or target in atlas.goals; LS-008 is not
+   in atlas.goals yet (seed only).
+5. Engineering Division off: Atlas Engineer and QA plays stay configured until Khaneil switches them on.
+6. Benjaire codes BJR-001 to BJR-008 live in code (#629 stack) and are not rows in atlas.goals yet.
+7. Canva credits are out, so Sofia's listing design step is unpublished.
+
+## Validation (2026-12-06)
+
+`src/missions/agentContracts.test.ts` (21 tests) checks that all 23 contracts parse, hold all 12 parts,
+match atlas.goals ownership, classify every owned automation, keep authority within governance, verify
+independently, and never measure an outcome by run counts. Lint, typecheck and the test suite results are
+in the pull request.

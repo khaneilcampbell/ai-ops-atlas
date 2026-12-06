@@ -2,15 +2,20 @@ import { BENJAIRE_OBJECTIVES } from "../business/objectives";
 import { isArchived, isSkill } from "../catalog/essentialRoles";
 import { isAiAgent } from "../catalog/roles";
 import type { Agent } from "../catalog/types";
-import type { ContractPlay, MissionContract } from "../registry/types";
+import type { ContractPlay, IntelligenceLevel, MissionContract } from "../registry/types";
 import { parseCron } from "../routine/cron";
+import { PROGRAMS } from "../strategy/programs";
 import { LIFE_STRATEGY_SEEDS } from "../strategy/seeds";
 import { SENSITIVE_CATEGORIES } from "../tasks/types";
 import { department, WORK_KINDS } from "./departments";
 
-// Agent Mission Contracts (Khaneil, 2026-12-06): each AI agent's catalog `registry.contract` says
-// which strategic objectives it serves and the recurring plays it runs for them, so the chain
-// Strategic Goal → Objective → Agent → Play → Run → Deliverable → Verified outcome can be followed.
+// Agent Mission Contracts (Khaneil, 2026-12-06): each AI agent's catalog `registry.contract` gives the
+// 12 parts of its mission (purpose, objectives served and owned, capabilities by intelligence level,
+// plays, inputs, deliverables, outcome KPIs, verification, collaboration, authority, budget), so the
+// chain Goal → Objective → Agent → Play → Run → Deliverable → Verified outcome → Learning can be
+// followed. A run is never an outcome: KPIs read goal_measurements, Khaneil's confirmation, accepted
+// mission deliverables or run_feedback verdicts, and plays say whether they are verified by a
+// recorded run, configured but unproven, simulated in the app, or only planned.
 //
 // The objective registry is atlas.goals (codes from the Life Strategy seeds, the Benjaire objectives
 // and OBJ-### objectives saved from Mission Control); this file adds no second list of goals. A
@@ -30,8 +35,17 @@ export const KNOWN_GOAL_CODES: ReadonlySet<string> = new Set([
 
 export const isKnownGoalCode = (code: string) => KNOWN_GOAL_CODES.has(code) || OBJECTIVE_CODE.test(code);
 
-/** The agents a contract is required for: AI agents in use, not Product Lab skills or retired ones. */
-export const needsContract = (a: Agent) => isAiAgent(a) && !isArchived(a) && !isSkill(a);
+/** The orchestration automations that act as agents (Atlas Executive, Engineer, QA): they carry their own
+ *  contract although the catalog files them as automations owned by an agent. */
+export const ORCHESTRATION_AGENT_IDS: readonly string[] = ["atlas-executive", "atlas-engineer", "atlas-qa"];
+
+/** The agents a contract is required for: AI agents in use (not Product Lab skills or retired ones) and
+ *  the orchestration agents. */
+export const needsContract = (a: Agent) =>
+  !isArchived(a) && ((isAiAgent(a) && !isSkill(a)) || ORCHESTRATION_AGENT_IDS.includes(a.id));
+
+/** Levels that act in the world; a goal owner needs at least one such play that is built. */
+const ACTING: readonly IntelligenceLevel[] = ["execute", "adapt"];
 
 export const contractOf = (a: Pick<Agent, "registry">): MissionContract | undefined => a.registry?.contract;
 
@@ -57,12 +71,27 @@ export function agentContractProblems(agents: readonly Agent[]): string[] {
     out.push(...contractProblems(a, c, byId));
   }
 
-  // The accountable agent of every seeded goal must have a contract that serves it.
-  for (const [code, owner] of goalOwners()) {
+  // Ownership mirrors atlas.goals exactly: a contract records today's owner and never moves a goal.
+  const owners = goalOwners();
+  for (const [code, owner] of owners) {
     const agent = byId.get(owner);
     if (!agent) out.push(`${code}: owner ${owner} isn't in the catalog.`);
-    else if (!contractOf(agent)?.serves.includes(code)) out.push(`${code}: owner ${owner}'s contract doesn't serve it.`);
+    else if (!contractOf(agent)?.owns.includes(code)) out.push(`${code}: owner ${owner}'s contract doesn't own it.`);
   }
+  for (const a of agents)
+    for (const code of contractOf(a)?.owns ?? [])
+      if (owners.has(code) && owners.get(code) !== a.id) out.push(`${a.id}: owns ${code}, but atlas.goals names ${owners.get(code)}.`);
+
+  // Every automation an agent owns is classified once, by its owner.
+  for (const item of agents) {
+    if (!item.ownedBy || isArchived(item)) continue;
+    const owner = byId.get(item.ownedBy);
+    const c = owner && contractOf(owner);
+    if (c && !c.automations[item.id]) out.push(`${owner.id}: automation ${item.id} has no intelligence level.`);
+  }
+
+  for (const p of PROGRAMS)
+    for (const code of p.goals) if (!isKnownGoalCode(code)) out.push(`${p.name}: ${code} isn't a known goal code.`);
   return out;
 }
 
@@ -72,10 +101,25 @@ function contractProblems(a: Agent, c: MissionContract, byId: ReadonlyMap<string
 
   if (c.serves.length === 0) at("serves no objective.");
   for (const code of c.serves) if (!isKnownGoalCode(code)) at(`serves ${code}, which isn't a known goal code.`);
-  if (c.modes.length === 0) at("names no mode.");
+  for (const code of c.owns) if (!c.serves.includes(code)) at(`owns ${code} but doesn't serve it.`);
+  if (c.accountableTo !== "Khaneil") at("is accountable to Khaneil.");
   if (c.plays.length === 0) at("has no play.");
+  if (c.kpis.length === 0) at("has no outcome KPI.");
+  for (const k of c.kpis) if (!c.serves.includes(k.goal)) at(`KPI "${k.name}" is for ${k.goal}, which the contract doesn't serve.`);
+  for (const code of c.owns)
+    if (!c.kpis.some((k) => k.goal === code)) at(`owns ${code} but has no outcome KPI for it.`);
 
-  for (const k of c.approvals)
+  for (const id of Object.keys(c.automations)) {
+    if (id === a.id) continue;
+    const item = byId.get(id);
+    if (!item) at(`classifies ${id}, which isn't in the catalog.`);
+    else if (item.ownedBy !== a.id) at(`classifies ${id}, which ${a.id} doesn't own.`);
+  }
+
+  const ceiling = a.registry?.governance?.autonomy;
+  if (ceiling !== undefined && c.authority.autonomy > ceiling)
+    at(`authority autonomy ${c.authority.autonomy} is above its governance level ${ceiling}.`);
+  for (const k of c.authority.approvals)
     if (!(SENSITIVE_CATEGORIES as readonly string[]).includes(k)) at(`approval ${k} isn't a sensitive category.`);
   for (const id of c.collaborates) {
     const other = byId.get(id);
@@ -100,14 +144,22 @@ function playProblems(a: Agent, c: MissionContract, p: ContractPlay, byId: Reado
     if (!p.cadence || !parseCron(p.cadence)) at(`cadence ${p.cadence ?? "(none)"} isn't a cron schedule.`);
   } else if (p.cadence) at("only a scheduled play has a cadence.");
 
+  const built = p.evidence.state !== "planned";
   for (const id of p.runs) {
     if (id === a.id) continue;
     const item = byId.get(id);
     if (!item) at(`runs ${id}, which isn't in the catalog.`);
     else if (item.ownedBy !== a.id) at(`runs ${id}, which ${a.id} doesn't own.`);
-    else if (p.state === "live" && isArchived(item)) at(`is live but runs ${id}, which is retired.`);
+    else if (built && isArchived(item)) at(`runs ${id}, which is retired.`);
+    if (item && !c.automations[id]) at(`runs ${id}, which the contract doesn't classify.`);
   }
-  if (p.state === "live" && p.runs.length === 0 && !p.workKind) at("is live but names nothing that runs it.");
+  if (p.evidence.state === "verified" && p.runs.length === 0) at("is verified but names no automation whose runs prove it.");
+  if (p.evidence.state === "configured" && p.runs.length === 0 && !p.workKind) at("is configured but names nothing that runs it.");
+  if (p.evidence.state === "simulated" && p.runs.length > 0) at("is simulated, so it can't name automations as if they ran it.");
+
+  if (p.verify.by === a.id) at("is verified by its own agent; verification is independent.");
+  else if (p.verify.by !== "khaneil" && !(byId.get(p.verify.by) && needsContract(byId.get(p.verify.by)!)))
+    at(`is verified by ${p.verify.by}, which is neither khaneil nor an agent in use.`);
 
   if (p.workKind) {
     const w = WORK_KINDS.find((k) => k.id === p.workKind);
@@ -128,7 +180,29 @@ export function playForAutomation(agents: readonly Agent[], automationId: string
   const hits: { agentId: string; play: ContractPlay }[] = [];
   for (const a of agents)
     for (const p of contractOf(a)?.plays ?? []) if (p.runs.includes(automationId)) hits.push({ agentId: a.id, play: p });
-  return hits.length === 1 ? hits[0] : null;
+  if (hits.length === 1) return hits[0];
+  // An orchestration agent's own runs belong to its own contract, not to the owner who plans with it.
+  const own = hits.filter((h) => h.agentId === automationId);
+  return own.length === 1 ? own[0] : null;
+}
+
+/** Goal owners with no built play that acts (execute or adapt): they watch and explain but can't move
+ *  their own goal yet. A finding for Khaneil, not a failure. */
+export function ownersWithoutExecution(agents: readonly Agent[]): { agentId: string; owns: string[] }[] {
+  return agents.flatMap((a) => {
+    const c = contractOf(a);
+    if (!c || c.owns.length === 0) return [];
+    const acts = c.plays.some((p) => ACTING.includes(p.level) && p.evidence.state !== "planned" && p.evidence.state !== "simulated");
+    return acts ? [] : [{ agentId: a.id, owns: c.owns }];
+  });
+}
+
+/** How many owned automations sit at each intelligence level, across every contract. */
+export function intelligenceMix(agents: readonly Agent[]): Record<IntelligenceLevel, number> {
+  const out: Record<IntelligenceLevel, number> = { observe: 0, understand: 0, decide: 0, execute: 0, adapt: 0 };
+  for (const a of agents)
+    for (const [id, lvl] of Object.entries(contractOf(a)?.automations ?? {})) if (id !== a.id) out[lvl]++;
+  return out;
 }
 
 /** The single goal a run of this automation moves, or null when its play serves several or none. */

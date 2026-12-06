@@ -407,36 +407,59 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: Keeps Khaneil's GitHub profile current with recent public work, as a reviewable change.
-        modes:
-        - execution
+        purpose: Keeps Khaneil's GitHub profile current with his recent public work for AI engineering roles.
         serves:
         - LS-007
         - LS-001
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          github-profile-manager: execute
         plays:
         - key: profile-refresh
           title: Refresh the profile README
           serves:
           - LS-007
-          state: live
+          level: execute
+          evidence:
+            state: verified
+            proof: 20 of 20 n8n agent sessions succeeded, last 2026-12-05 (agent I4i0qQm5g0bfEID8)
           trigger: schedule
           cadence: 0 9 * * *
+          inputs:
+          - Public repositories' recent changes
           runs:
           - github-profile-manager
           deliverable:
             key: profile-readme
             format: record
             home: github
-          done_when: The README lists the last 30 days of public work (it commits straight to the default branch today; a reviewed pull request is proposed)
-        approvals:
-        - repository_change
-        never:
-        - Mention private repositories
-        - Invent projects, metrics or clients
+          done_when: The README lists the last 30 days of public work (commits straight to the default branch today)
+          verify:
+            by: khaneil
+            evidence:
+            - Commit on khaneilcampbell/khaneilcampbell
+        kpis:
+        - name: Profile reflects the last 30 days of public work
+          goal: LS-007
+          unit: percent
+          target: 100%, checked by Khaneil monthly
+          source: owner_confirmation
         collaborates:
         - site-builder
         - career-studio-lead
-        monthly_cap_usd: 5
+        authority:
+          autonomy: 3
+          approvals:
+          - repository_change
+          never:
+          - Mention private repositories
+          - Invent projects, metrics or clients
+        budget:
+          monthly_cap_usd: 5
+          stop_when:
+          - Unpublish the agent in n8n
+          - The month's model cap is reached
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -536,43 +559,104 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'AI Engineering Innovation Lead: turns Atlas''s own verified engineering into case studies and a skill plan for the roles Khaneil targets.'
-        modes:
-        - analysis
+        purpose: 'AI solutions engineering: prototypes, technical experiments and skill development that turn into verified engineering evidence.'
         serves:
         - LS-008
         - LS-001
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          development-hub-lead: understand
         plays:
-        - key: skill-gap-plan
-          title: Skill plan from target-role requirements
+        - key: learning-plan
+          title: Monthly skill plan from target-role gaps
           serves:
           - LS-001
-          state: planned
-          trigger: on_request
-          work_kind: engineering.feasibility
+          level: understand
+          evidence:
+            state: configured
+            proof: Monthly learning plan published 2026-12-06; test run 2088 (first scheduled run 2027-01-01)
+          trigger: schedule
+          cadence: 30 9 1 * *
+          inputs:
+          - Grace's top-role requirements
+          - Khaneil's current skills
+          runs:
+          - development-hub-lead
           deliverable:
-            key: skill-plan
+            key: learning-plan
             format: md
             home: library
-          done_when: A quarter's learning plan that names each requirement it closes
-        - key: case-study-draft
-          title: Draft a case study from verified Atlas work
+          done_when: A plan that names each requirement it closes
+          verify:
+            by: khaneil
+            evidence:
+            - Library file with the n8n execution id
+        - key: prototype
+          title: Build a prototype for an objective
           serves:
           - LS-008
-          state: planned
+          level: execute
+          evidence:
+            state: planned
           trigger: on_request
-          work_kind: engineering.architecture
+          inputs:
+          - An approved objective
+          - Feasibility notes
+          work_kind: engineering.prototype
           deliverable:
-            key: case-study-draft
+            key: prototype-pr
+            format: pull_request
+            home: github
+          done_when: A working prototype in a pull request, with a short write-up of what it proves
+          verify:
+            by: khaneil
+            evidence:
+            - Pull request with passing checks
+        - key: experiment
+          title: Run a technical experiment
+          serves:
+          - LS-008
+          level: understand
+          evidence:
+            state: planned
+          trigger: on_request
+          inputs:
+          - A question from an objective
+          work_kind: engineering.feasibility
+          deliverable:
+            key: experiment-note
             format: md
             home: library
-          done_when: A draft with links to the PRs, runs and evidence it describes, handed to Nina
-        approvals: []
-        never:
-        - Publish anything
-        - Describe work that has no evidence
+          done_when: A result with the evidence it rests on
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - Linked runs or commits
+        kpis:
+        - name: Prototypes shipped as reviewed PRs
+          goal: LS-008
+          unit: count
+          target: Target set by Khaneil
+          source: owner_confirmation
+        - name: Target-role requirements covered
+          goal: LS-001
+          unit: percent
+          target: Target set by Khaneil
+          source: owner_confirmation
         collaborates:
         - career-studio-lead
         - site-builder
         - atlas-release-manager
-        monthly_cap_usd: 3
+        authority:
+          autonomy: 1
+          approvals:
+          - repository_change
+          never:
+          - Merge a prototype
+          - Describe work that has no evidence
+        budget:
+          monthly_cap_usd: 3
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached

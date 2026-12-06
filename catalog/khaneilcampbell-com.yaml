@@ -122,22 +122,41 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'Professional Brand Lead: keeps khaneilcampbell.com reliable and publishes proof of Khaneil''s AI engineering work.'
-        modes:
-        - monitoring
-        - execution
+        purpose: 'Professional positioning: keeps khaneilcampbell.com reliable and publishes verified engineering evidence for target roles.'
         serves:
         - LS-007
         - LS-008
         - LS-001
+        owns:
+        - LS-007
+        accountable_to: Khaneil
+        automations:
+          site-audit: observe
+          security-check: observe
+          site-ci: observe
+          site-checks: observe
+          site-codeql: observe
+          site-workflow-lint: observe
+          nina-website-reliability: observe
+          nina-engineering-operations: understand
+          nina-portfolio-sync: understand
+          nina-career-alignment: understand
+          nina-website-experience: understand
+          nina-brand-consistency: understand
+          nina-weekly-report: understand
         plays:
         - key: site-reliability
-          title: Watch the site every 30 minutes
+          title: Watch the site
           serves:
           - LS-007
-          state: live
+          level: observe
+          evidence:
+            state: verified
+            proof: Website Reliability Monitor 70 runs in 7 days, all succeeded
           trigger: schedule
           cadence: '*/30 * * * *'
+          inputs:
+          - khaneilcampbell.com
           runs:
           - nina-website-reliability
           deliverable:
@@ -145,15 +164,55 @@ agents:
             format: evidence
             home: atlas
           done_when: The site answered; a failure is alerted the same run
-        - key: weekly-brand-report
-          title: Weekly brand and portfolio report
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - n8n execution ids
+        - key: site-quality
+          title: Test every site change
           serves:
           - LS-007
-          state: live
+          level: observe
+          evidence:
+            state: verified
+            proof: Site CI, checks, CodeQL and security checks succeeded 2026-12-04 (GitHub)
+          trigger: event
+          inputs:
+          - Pushes and pull requests
+          runs:
+          - site-ci
+          - site-checks
+          - site-codeql
+          - security-check
+          - site-workflow-lint
+          - site-audit
+          deliverable:
+            key: site-checks
+            format: evidence
+            home: github
+          done_when: Every change passes the site's checks
+          verify:
+            by: khaneil
+            evidence:
+            - GitHub check runs
+        - key: weekly-positioning
+          title: Weekly positioning and portfolio report
+          serves:
+          - LS-007
+          - LS-001
+          level: understand
+          evidence:
+            state: verified
+            proof: Engineering ops, portfolio sync, career alignment, experience, brand and weekly report ran 2026-12-04/05
           trigger: schedule
           cadence: 0 9 * * 1
+          inputs:
+          - The site
+          - Target-role requirements
           runs:
+          - nina-engineering-operations
           - nina-portfolio-sync
+          - nina-career-alignment
           - nina-website-experience
           - nina-brand-consistency
           - nina-weekly-report
@@ -161,44 +220,62 @@ agents:
             key: weekly-site-report
             format: md
             home: library
-          done_when: One report covering portfolio sync, experience and brand checks
-        - key: career-alignment
-          title: Check the site against target roles
-          serves:
-          - LS-001
-          state: live
-          trigger: schedule
-          cadence: 20 8 * * 1
-          runs:
-          - nina-career-alignment
-          deliverable:
-            key: career-alignment
-            format: md
-            home: library
-          done_when: Coverage of the target-role requirements is reported
-        - key: publish-case-study
-          title: Publish a case study
+          done_when: One report on portfolio, experience, brand and role alignment
+          verify:
+            by: khaneil
+            evidence:
+            - Library file
+        - key: publish-evidence
+          title: Publish a verified case study
           serves:
           - LS-008
-          state: planned
+          - LS-007
+          level: execute
+          evidence:
+            state: planned
           trigger: on_request
+          inputs:
+          - A case-study draft with evidence links
           work_kind: website.change
           deliverable:
             key: case-study-page
             format: pull_request
             home: github
-          done_when: A pull request with the case study page, merged by Khaneil
-        approvals:
-        - repository_change
-        - production_deploy
-        never:
-        - Merge her own pull request
-        - Add analytics or tracking
+          done_when: A pull request with the page, merged by Khaneil
+          verify:
+            by: khaneil
+            evidence:
+            - Merged pull request
+            - Every claim links to a run, PR or deliverable
+        kpis:
+        - name: Verified case studies published
+          goal: LS-007
+          unit: count
+          target: Target set by Khaneil
+          source: owner_confirmation
+        - name: Target-role requirements the site evidences
+          goal: LS-001
+          unit: percent
+          target: Target set by Khaneil
+          source: owner_confirmation
         collaborates:
         - development-hub-lead
         - career-studio-lead
         - github-profile-manager
-        monthly_cap_usd: 5
+        authority:
+          autonomy: 2
+          approvals:
+          - repository_change
+          - production_deploy
+          never:
+          - Merge her own pull request
+          - Add analytics or tracking
+          - Publish a claim without evidence
+        budget:
+          monthly_cap_usd: 5
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   - id: site-audit
     name: Site Audit
@@ -1167,21 +1244,30 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'Career Transition Lead: turns qualified AI engineering roles into ready applications every week and tracks what happened to each.'
-        modes:
-        - analysis
-        - execution
+        purpose: Career opportunity qualification, application preparation and outcome tracking for Khaneil's move into AI engineering.
         serves:
         - LS-001
         - LS-008
+        owns:
+        - LS-001
+        - LS-008
+        accountable_to: Khaneil
+        automations:
+          career-execution: execute
+          career-opportunity-studio: decide
         plays:
-        - key: weekly-role-scan
-          title: Rank qualified AI engineering roles
+        - key: role-qualification
+          title: Qualify AI engineering roles
           serves:
           - LS-001
-          state: planned
-          trigger: schedule
-          cadence: 0 9 * * 1
+          level: decide
+          evidence:
+            state: configured
+            proof: Career Studio form published; the 2026-12-05 run checked 0 job links
+          trigger: on_request
+          inputs:
+          - Job links Khaneil saves
+          - Master resume reference
           runs:
           - career-opportunity-studio
           work_kind: career.research
@@ -1189,53 +1275,108 @@ agents:
             key: role-shortlist
             format: xlsx
             home: library
-          done_when: Ten de-duplicated roles from links Khaneil saved, each with a fit score
-        - key: application-drafts
-          title: Draft materials for the top roles
+          done_when: Each saved role has a fit score and a go or skip, duplicates removed
+          verify:
+            by: khaneil
+            evidence:
+            - Library file
+            - Khaneil's go or skip per role
+        - key: application-prep
+          title: Prepare an application pack
           serves:
           - LS-001
-          state: live
+          level: execute
+          evidence:
+            state: verified
+            proof: Career Execution 8 runs in 7 days (atlas.agent_runs); it re-nudges 6 duplicate drafts of one job
           trigger: on_request
+          inputs:
+          - One qualified role
+          - Resume and portfolio links
           runs:
           - career-execution
           deliverable:
             key: application-pack
             format: md
             home: library
-          done_when: A tailored resume and cover letter for one role, ready for Khaneil to review
+          done_when: A tailored resume and cover letter for one role, ready for Khaneil
+          verify:
+            by: khaneil
+            evidence:
+            - Draft file in the tracker table hFhMgfm236UyA8ii
         - key: application-outcomes
-          title: Log application outcomes
+          title: Track application outcomes
           serves:
           - LS-001
-          state: planned
+          level: observe
+          evidence:
+            state: planned
           trigger: event
+          inputs:
+          - Khaneil marks applied, interview, offer or rejected
           deliverable:
             key: application-outcome
             format: measurement
             home: goal_measurements
-          done_when: Each application Khaneil marks (applied, interview, offer) is a count measurement he verifies
+          done_when: Each outcome Khaneil marks is a count measurement he verifies
+          verify:
+            by: khaneil
+            evidence:
+            - goal_measurements row with owner_verified_at
           measures: LS-001
-        - key: case-study-brief
-          title: Pick which Atlas work becomes a case study
+        - key: case-study-pick
+          title: Choose verified work for a case study
           serves:
           - LS-008
-          state: planned
+          level: decide
+          evidence:
+            state: planned
           trigger: on_request
+          inputs:
+          - Verified Atlas deliverables
+          - Target-role requirements
           deliverable:
             key: case-study-brief
             format: md
             home: library
-          done_when: One brief naming the verified work, the audience role and the evidence links
-        approvals: []
-        never:
-        - Apply to a job
-        - Message a recruiter
-        - Change a public profile
+          done_when: One brief naming the evidence and the target role
+          verify:
+            by: khaneil
+            evidence:
+            - Links to the PRs and runs it cites
+        kpis:
+        - name: Applications submitted
+          goal: LS-001
+          unit: count
+          target: Target set by Khaneil (for example 3 a week)
+          source: goal_measurements
+        - name: Interviews
+          goal: LS-001
+          unit: count
+          target: Target set by Khaneil
+          source: goal_measurements
+        - name: Case studies published
+          goal: LS-008
+          unit: count
+          target: Target set by Khaneil
+          source: owner_confirmation
         collaborates:
         - development-hub-lead
         - site-builder
         - github-profile-manager
-        monthly_cap_usd: 5
+        - agent-operations-lead
+        authority:
+          autonomy: 1
+          approvals: []
+          never:
+          - Apply to a job
+          - Message a recruiter
+          - Change a public profile
+        budget:
+          monthly_cap_usd: 5
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   - id: career-execution
     name: Career Execution Agent

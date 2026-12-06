@@ -2,14 +2,18 @@ import { describe, expect, it } from "vitest";
 import { catalog, manifestIssues } from "../catalog";
 import type { Agent } from "../catalog/types";
 import type { ContractPlay, MissionContract } from "../registry/types";
+import { PROGRAMS, programsFor } from "../strategy/programs";
 import {
   agentContractProblems,
   agentsServing,
   contractOf,
   goalForAutomation,
   goalOwners,
+  intelligenceMix,
   isKnownGoalCode,
   needsContract,
+  ORCHESTRATION_AGENT_IDS,
+  ownersWithoutExecution,
   playForAutomation,
 } from "./agentContracts";
 
@@ -17,12 +21,15 @@ const play = (over: Partial<ContractPlay> = {}): ContractPlay => ({
   key: "weekly-revenue",
   title: "Measure weekly revenue",
   serves: ["LS-004"],
-  state: "planned",
+  level: "observe",
+  evidence: { state: "planned" },
   trigger: "schedule",
   cadence: "0 9 * * 1",
+  inputs: ["Recorded sales"],
   runs: [],
   deliverable: { key: "weekly-revenue", format: "measurement", home: "goal_measurements" },
   doneWhen: "A measurement is recorded",
+  verify: { by: "khaneil", evidence: ["goal_measurements row"] },
   measures: "LS-004",
   ...over,
 });
@@ -30,14 +37,16 @@ const play = (over: Partial<ContractPlay> = {}): ContractPlay => ({
 const contract = (over: Partial<MissionContract> = {}): MissionContract => ({
   version: 1,
   reviewed: null,
-  mission: "Measure revenue.",
-  modes: ["analysis"],
+  purpose: "Measure revenue.",
   serves: ["LS-004"],
+  owns: [],
+  accountableTo: "Khaneil",
+  automations: {},
   plays: [play()],
-  approvals: ["financial"],
-  never: [],
+  kpis: [{ name: "Monthly revenue", goal: "LS-004", unit: "usd", target: "$1,000", source: "goal_measurements" }],
   collaborates: [],
-  monthlyCapUsd: 0,
+  authority: { autonomy: 1, approvals: ["financial"], never: [] },
+  budget: { monthlyCapUsd: 0, stopWhen: ["Khaneil asks it to stop"] },
   ...over,
 });
 
@@ -57,7 +66,7 @@ const agent = (id: string, over: Partial<Agent> = {}): Agent =>
   }) as Agent;
 
 const withContract = (id: string, c: MissionContract, over: Partial<Agent> = {}) =>
-  agent(id, { registry: { classification: { type: "A", confidence: "verified" }, contract: c }, ...over });
+  agent(id, { registry: { classification: { type: "A", confidence: "verified" }, governance: { autonomy: 2 }, contract: c }, ...over } as Partial<Agent>);
 
 /** Problems for these agents only (seeded goal owners aren't among them). */
 const own = (agents: Agent[]) => agentContractProblems(agents).filter((p) => !/^(LS|LSD|LSV)-\d{3}: owner/.test(p));
@@ -66,27 +75,76 @@ describe("agent mission contracts in the catalog", () => {
   const agents = catalog.agents;
 
   it("parse without manifest issues", () => {
-    expect(manifestIssues.filter((i) => /contract/.test(i.message))).toEqual([]);
+    expect(manifestIssues.filter((i) => /contract/.test(i.message) || /contract/.test(String((i as { path?: string }).path ?? "")))).toEqual([]);
   });
 
-  it("hold for every agent and every seeded goal owner", () => {
+  it("hold for every agent, automation and seeded goal owner", () => {
     expect(agentContractProblems(agents)).toEqual([]);
   });
 
-  it("cover every AI agent in use", () => {
+  it("cover all 23 agents: 20 AI agents in use plus Atlas Executive, Engineer and QA", () => {
     const missing = agents.filter((a) => needsContract(a) && !contractOf(a)).map((a) => a.id);
     expect(missing).toEqual([]);
-    expect(agents.filter((a) => contractOf(a)).length).toBe(20);
+    expect(agents.filter((a) => contractOf(a)).length).toBe(23);
+    for (const id of ORCHESTRATION_AGENT_IDS) expect(contractOf(agents.find((a) => a.id === id)!), id).toBeDefined();
   });
 
-  it("give each goal owner a contract that serves the goal", () => {
-    for (const [code, owner] of goalOwners()) expect(agentsServing(agents, code), code).toContain(owner);
+  it("define all 12 parts in every contract", () => {
+    for (const a of agents) {
+      const c = contractOf(a);
+      if (!c) continue;
+      expect(c.purpose.length, a.id).toBeGreaterThan(20); // 1 purpose
+      expect(c.serves.length, a.id).toBeGreaterThan(0); // 2 objectives
+      expect(c.accountableTo, a.id).toBe("Khaneil"); // 3 owner
+      expect(Object.keys(c.automations).length + (c.plays.every((p) => p.evidence.state === "planned") ? 1 : 0), a.id).toBeGreaterThan(0); // 4
+      expect(c.plays.length, a.id).toBeGreaterThan(0); // 5
+      for (const p of c.plays) {
+        expect(p.inputs.length, `${a.id}/${p.key}`).toBeGreaterThan(0); // 6
+        expect(p.deliverable.key, `${a.id}/${p.key}`).toBeTruthy(); // 7
+        expect(p.verify.evidence.length, `${a.id}/${p.key}`).toBeGreaterThan(0); // 9
+      }
+      expect(c.kpis.length, a.id).toBeGreaterThan(0); // 8
+      expect(Array.isArray(c.collaborates), a.id).toBe(true); // 10
+      expect(c.authority.never.length, a.id).toBeGreaterThan(0); // 11
+      expect(c.budget.stopWhen.length, a.id).toBeGreaterThan(0); // 12
+    }
+  });
+
+  it("never measure an outcome by counting runs", () => {
+    for (const a of agents)
+      for (const k of contractOf(a)?.kpis ?? []) expect(`${k.name} ${k.unit}`, `${a.id}`).not.toMatch(/\b(runs?|executions?|ticks?)\b/i);
+  });
+
+  it("record goal ownership exactly as atlas.goals has it (no moves)", () => {
+    for (const [code, owner] of goalOwners()) {
+      expect(agentsServing(agents, code), code).toContain(owner);
+      expect(contractOf(agents.find((a) => a.id === owner)!)?.owns, code).toContain(code);
+    }
+  });
+
+  it("classify owned automations by intelligence level, with monitoring still the largest share", () => {
+    const mix = intelligenceMix(agents);
+    expect(Object.values(mix).reduce((s, n) => s + n, 0)).toBeGreaterThan(50);
+    expect(mix.observe + mix.understand).toBeGreaterThan(mix.decide + mix.execute + mix.adapt);
+  });
+
+  it("name the goal owners that can't act on their own goal yet", () => {
+    expect(ownersWithoutExecution(agents).map((o) => o.agentId).sort()).toEqual(["benjaire-ops-monitor", "site-builder"]);
   });
 
   it("attribute a run to a goal only when exactly one play serving one goal runs it", () => {
     expect(goalForAutomation(agents, "benjaire-flow-reminders")).toBe("LS-004");
     expect(playForAutomation(agents, "benjaire-flow-reminders")?.agentId).toBe("benjaire-inquiry-manager");
+    expect(playForAutomation(agents, "atlas-executive")?.agentId).toBe("atlas-executive");
     expect(goalForAutomation(agents, "not-an-automation")).toBeNull();
+  });
+
+  it("group existing goals into the three programs without a second goal list", () => {
+    expect(PROGRAMS.map((p) => p.name)).toEqual(["Project Ascend", "Project Genesis", "Project Frontier"]);
+    for (const p of PROGRAMS) for (const code of p.goals) expect(isKnownGoalCode(code), code).toBe(true);
+    expect(programsFor("LS-001")).toEqual(["ascend"]);
+    expect(programsFor("LS-008")).toEqual(["ascend", "frontier"]);
+    for (const p of PROGRAMS) expect(p.goals.some((g) => agentsServing(agents, g).length > 0), p.id).toBe(true);
   });
 });
 
@@ -101,9 +159,10 @@ describe("agentContractProblems", () => {
   });
 
   it("rejects unknown goal codes and plays that serve goals the contract doesn't", () => {
-    const p = own([withContract("a", contract({ serves: ["ZZ-999"], plays: [play({ serves: ["LS-004"] })] }))]);
+    const p = own([withContract("a", contract({ serves: ["ZZ-999"], kpis: [], plays: [play({ serves: ["LS-004"] })] }))]);
     expect(p).toContain("a: serves ZZ-999, which isn't a known goal code.");
     expect(p).toContain("a play weekly-revenue: serves LS-004, which the contract doesn't.");
+    expect(p).toContain("a: has no outcome KPI.");
   });
 
   it("accepts objectives saved from Mission Control", () => {
@@ -119,7 +178,7 @@ describe("agentContractProblems", () => {
       withContract(
         "a",
         contract({
-          approvals: ["anything"],
+          authority: { autonomy: 1, approvals: ["anything"], never: [] },
           plays: [play({ cadence: "every monday", runs: ["someone-elses", "ghost"], workKind: "made.up" })],
         }),
       ),
@@ -135,9 +194,25 @@ describe("agentContractProblems", () => {
     );
   });
 
-  it("requires a live play to name what runs it", () => {
-    const p = own([withContract("a", contract({ plays: [play({ state: "live" })] }))]);
-    expect(p).toContain("a play weekly-revenue: is live but names nothing that runs it.");
+  it("requires every owned automation to be classified, and only owned ones", () => {
+    const mine = agent("mine", { ownedBy: "a", registry: undefined });
+    const theirs = agent("theirs", { ownedBy: "b", registry: undefined });
+    const p = own([mine, theirs, withContract("a", contract({ automations: { theirs: "observe" } }))]);
+    expect(p).toContain("a: automation mine has no intelligence level.");
+    expect(p).toContain("a: classifies theirs, which a doesn't own.");
+  });
+
+  it("requires proof behind a verified play and independent verification", () => {
+    const p = own([
+      withContract("a", contract({ plays: [play({ evidence: { state: "verified", proof: "run 1" }, verify: { by: "a", evidence: ["x"] } })] })),
+    ]);
+    expect(p).toContain("a play weekly-revenue: is verified but names no automation whose runs prove it.");
+    expect(p).toContain("a play weekly-revenue: is verified by its own agent; verification is independent.");
+  });
+
+  it("keeps authority at or below the agent's governance autonomy", () => {
+    const p = own([withContract("a", contract({ authority: { autonomy: 4, approvals: [], never: [] } }))]);
+    expect(p).toContain("a: authority autonomy 4 is above its governance level 2.");
   });
 
   it("files measurements only in goal_measurements, against a goal it serves", () => {
@@ -147,8 +222,18 @@ describe("agentContractProblems", () => {
     expect(p).toContain("a play weekly-revenue: a measurement is filed in goal_measurements.");
   });
 
-  it("flags a goal owner without a serving contract", () => {
-    const problems = agentContractProblems([withContract("benjaire-ops-monitor", contract({ serves: ["LS-004"], plays: [play()] }))]);
-    expect(problems).toContain("LS-003: owner benjaire-ops-monitor's contract doesn't serve it.");
+  it("flags a goal owner whose contract doesn't own the goal, and an ownership move", () => {
+    const problems = agentContractProblems([
+      withContract("benjaire-ops-monitor", contract({ owns: ["LS-004"] })),
+      withContract("someone", contract({ serves: ["LS-003"], owns: ["LS-003"], plays: [play({ serves: ["LS-003"], measures: undefined, deliverable: { key: "x-y", format: "md", home: "library" } })], kpis: [{ name: "Launch", goal: "LS-003", unit: "count", target: "1", source: "owner_confirmation" }] })),
+    ]);
+    expect(problems).toContain("LS-003: owner benjaire-ops-monitor's contract doesn't own it.");
+    expect(problems).toContain("someone: owns LS-003, but atlas.goals names benjaire-ops-monitor.");
+  });
+
+  it("lists owners with no built play that acts", () => {
+    const watcher = withContract("w", contract({ owns: ["LS-004"] }));
+    const doer = withContract("d", contract({ owns: ["LS-004"], automations: { d: "execute" }, plays: [play({ level: "execute", evidence: { state: "configured", proof: "published" }, runs: ["d"] })] }));
+    expect(ownersWithoutExecution([watcher, doer]).map((o) => o.agentId)).toEqual(["w"]);
   });
 });

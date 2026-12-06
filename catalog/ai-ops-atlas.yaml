@@ -203,19 +203,26 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'Portfolio Repo Analyst: a monthly health report on the public repositories Khaneil shows employers.'
-        modes:
-        - analysis
+        purpose: Reads repositories (read-only) for health and merge readiness; proposed to report on Khaneil's public portfolio repos.
         serves:
         - LS-007
         - LS-008
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          github-merge-flow: decide
         plays:
-        - key: merge-flow
+        - key: merge-lanes
           title: Sort pull requests after CI
           serves:
           - LS-008
-          state: live
+          level: decide
+          evidence:
+            state: verified
+            proof: Merge Flow 89 runs in 7 days, none failed
           trigger: event
+          inputs:
+          - CI results on pull requests
           runs:
           - github-merge-flow
           deliverable:
@@ -223,26 +230,51 @@ agents:
             format: record
             home: github
           done_when: Each open pull request has one lane and next move
+          verify:
+            by: atlas-release-manager
+            evidence:
+            - GitHub run
         - key: portfolio-repo-report
-          title: Monthly public repo health report
+          title: Public portfolio repo health
           serves:
           - LS-007
-          state: planned
-          trigger: schedule
-          cadence: 0 9 3 * *
+          level: understand
+          evidence:
+            state: configured
+            proof: Repository reports run in the Mac app with no server run log
+          trigger: on_request
+          inputs:
+          - One public repository
+          runs:
+          - repo-intelligence
           deliverable:
             key: repo-health-report
             format: md
             home: library
-          done_when: Every public portfolio repo reviewed, with the top fixes filed as tasks
-        approvals: []
-        never:
-        - Write to a repository
-        - Read a private repository into a report
+          done_when: A report with verified facts kept apart from recommendations
+          verify:
+            by: khaneil
+            evidence:
+            - Report file
+        kpis:
+        - name: Portfolio repos reviewed
+          goal: LS-007
+          unit: count
+          target: Every public portfolio repo monthly
+          source: owner_confirmation
         collaborates:
         - atlas-engineering-review
         - site-builder
-        monthly_cap_usd: 5
+        authority:
+          autonomy: 1
+          approvals: []
+          never:
+          - Write to a repository
+        budget:
+          monthly_cap_usd: 5
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   - id: atlas-engineering-review
     name: Senior Engineering Reviewer
@@ -341,61 +373,102 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'Quality reviewer: a quarterly ecosystem review whose top risks become tasks, plus independent QA of every automated repair.'
-        modes:
-        - analysis
-        - verification
+        purpose: 'Engineering quality review: ecosystem risks become tasks, and every automated repair gets independent QA.'
         serves:
         - LS-008
         - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          github-design-consistency: execute
+          atlas-qa: decide
         plays:
         - key: design-tokens
-          title: Check design tokens on change
+          title: Swap style literals for tokens
           serves:
           - LS-009
-          state: live
+          level: execute
+          evidence:
+            state: verified
+            proof: 'Design Token Check 101 runs in 7 days; opens PRs such as #614'
           trigger: event
+          inputs:
+          - Style and component changes on main
           runs:
           - github-design-consistency
           deliverable:
-            key: token-check
-            format: evidence
+            key: token-pr
+            format: pull_request
             home: github
-          done_when: Styles and components match the tokens
-        - key: quarterly-review
-          title: Quarterly ecosystem review
+          done_when: A reviewed PR swapping literals for equal tokens
+          verify:
+            by: khaneil
+            evidence:
+            - Pull request
+        - key: ecosystem-review
+          title: Ecosystem review
           serves:
           - LS-009
-          state: planned
-          trigger: schedule
-          cadence: 0 9 1 1,4,7,10 *
+          level: understand
+          evidence:
+            state: configured
+            proof: Runs in the Mac app with no server run log
+          trigger: on_request
+          inputs:
+          - Catalog repositories, CI, dependencies, autonomy levels
           work_kind: review.code_quality
           deliverable:
             key: ecosystem-review
             format: md
             home: library
           done_when: Every top-five risk has a task or decision within two weeks
+          verify:
+            by: khaneil
+            evidence:
+            - Tasks linked to the review
         - key: repair-qa
-          title: Verify each automated repair
+          title: Own QA of automated repairs
           serves:
           - LS-008
-          state: planned
+          level: decide
+          evidence:
+            state: configured
+            proof: Atlas QA is off
           trigger: event
+          inputs:
+          - Engineer's change
           runs:
           - atlas-qa
           deliverable:
             key: qa-report
             format: evidence
             home: atlas
-          done_when: QA passes or blocks the repair from GitHub's own records
-        approvals: []
-        never:
-        - Change code
-        - Approve its own findings
+          done_when: QA passes or blocks the repair
+          verify:
+            by: khaneil
+            evidence:
+            - QA report
+        kpis:
+        - name: Top risks closed
+          goal: LS-009
+          unit: count
+          target: Target set by Khaneil
+          source: owner_confirmation
         collaborates:
         - repo-intelligence
         - atlas-release-manager
-        monthly_cap_usd: 5
+        - atlas-qa
+        authority:
+          autonomy: 1
+          approvals: []
+          never:
+          - Change code itself
+          - Approve its own findings
+        budget:
+          monthly_cap_usd: 5
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   - id: atlas-rerun-failed
     name: Re-run Failed Jobs
@@ -637,6 +710,66 @@ agents:
         technical: docs/executive-agent.md
         runbook: docs/runbooks/ai-ops-atlas.md#atlas-executive
         last_review: 2026-11-22
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Runs one approved objective as a governed mission across departments and reports back; never grants itself permissions.
+        serves:
+        - LSD-002
+        - LS-003
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          atlas-executive: decide
+        plays:
+        - key: governed-mission
+          title: Run an approved mission
+          serves:
+          - LS-003
+          level: execute
+          evidence:
+            state: verified
+            proof: ATLAS-002 ran end to end 2026-12-04, $0.24 (n8n exec 1590)
+          trigger: on_request
+          inputs:
+          - Approved mission plan
+          - Department contracts
+          runs:
+          - atlas-executive
+          deliverable:
+            key: mission-report
+            format: md
+            home: mission
+          done_when: Each task's deliverable is filed and the mission reaches REVIEW
+          verify:
+            by: khaneil
+            evidence:
+            - mission_deliverables rows
+            - mission_events
+        kpis:
+        - name: Missions accepted by Khaneil
+          goal: LS-003
+          unit: count
+          target: Each mission reaches an accepted or rejected verdict
+          source: mission_deliverables
+        collaborates:
+        - agent-operations-lead
+        - benjaire-product-lab
+        authority:
+          autonomy: 1
+          approvals:
+          - financial
+          - customer_message
+          - production_deploy
+          never:
+          - Grant itself permissions
+          - Publish, spend, send, merge or delete on its own
+        budget:
+          monthly_cap_usd: 10
+          stop_when:
+          - The Mission Control emergency stop is on
+          - A mission reaches its budget
+          - Khaneil rejects the plan
   - id: atlas-engineer
     name: Atlas Engineering
     purpose: >-
@@ -730,6 +863,62 @@ agents:
         technical: docs/engineering-division.md
         runbook: docs/runbooks/ai-ops-atlas.md#atlas-engineering-division
         last_review: 2026-11-23
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Repairs a red main build (lint, types, unit tests) in a sandbox and hands the change to Atlas QA.
+        serves:
+        - LS-008
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          atlas-engineer: execute
+        plays:
+        - key: main-repair
+          title: Repair a red main build
+          serves:
+          - LS-008
+          level: execute
+          evidence:
+            state: configured
+            proof: 'Switched off: ATLAS_ENGINEERING_ENABLED unset, migration 0004 not applied; no executions'
+          trigger: event
+          inputs:
+          - A failed CI run on main in scope
+          runs:
+          - atlas-engineer
+          deliverable:
+            key: repair-pr
+            format: pull_request
+            home: github
+          done_when: A small repair PR that passed QA, merged by Khaneil
+          verify:
+            by: atlas-qa
+            evidence:
+            - QA report
+            - GitHub check runs on the repair commit
+        kpis:
+        - name: Red-main repairs merged
+          goal: LS-008
+          unit: count
+          target: Every in-scope red main repaired within 24 hours, once switched on
+          source: mission_deliverables
+        collaborates:
+        - atlas-qa
+        - atlas-release-manager
+        authority:
+          autonomy: 2
+          approvals:
+          - repository_change
+          - production_deploy
+          never:
+          - Merge, deploy or approve its own work
+          - Change credentials
+        budget:
+          monthly_cap_usd: 20
+          stop_when:
+          - ATLAS_ENGINEERING_ENABLED is not true
+          - The Mission Control emergency stop is on
   - id: atlas-qa
     name: Atlas Quality Assurance
     purpose: >-
@@ -805,6 +994,59 @@ agents:
         technical: docs/engineering-division.md
         runbook: docs/runbooks/ai-ops-atlas.md#atlas-engineering-division
         last_review: 2026-11-23
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Independently verifies every Atlas Engineer change from GitHub's own records before a pull request exists.
+        serves:
+        - LS-008
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          atlas-qa: decide
+        plays:
+        - key: repair-qa
+          title: Verify an automated repair
+          serves:
+          - LS-008
+          level: decide
+          evidence:
+            state: configured
+            proof: Off with the Engineering Division; atlas.eng_executions is empty
+          trigger: event
+          inputs:
+          - Engineer's reported commit
+          - GitHub check runs
+          runs:
+          - atlas-qa
+          deliverable:
+            key: qa-report
+            format: evidence
+            home: atlas
+          done_when: QA passes or blocks the repair
+          verify:
+            by: khaneil
+            evidence:
+            - QA report with check run ids
+        kpis:
+        - name: Repairs blocked or passed with evidence
+          goal: LS-008
+          unit: percent
+          target: 100% of repairs
+          source: run_feedback
+        collaborates:
+        - atlas-engineer
+        - atlas-engineering-review
+        authority:
+          autonomy: 2
+          approvals: []
+          never:
+          - Edit code
+          - Approve a merge
+        budget:
+          monthly_cap_usd: 0
+          stop_when:
+          - The Engineering Division is off
   - id: atlas-production-coordinator
     name: Atlas Production Coordinator
     purpose: >-
@@ -897,31 +1139,52 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: Production triage on request. Proposed to fold into Daniel's release seat (waits on Khaneil).
-        modes:
-        - analysis
+        purpose: Production triage on request. Proposed to fold into Daniel's release seat (waits on Khaneil).
         serves:
         - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations: {}
         plays:
         - key: production-triage
           title: Find the shortest safe path for a production issue
           serves:
           - LS-009
-          state: planned
+          level: decide
+          evidence:
+            state: planned
           trigger: on_request
+          inputs:
+          - A production issue
+          work_kind: review.release_readiness
           deliverable:
             key: triage-note
             format: md
             home: library
-          done_when: A ranked path that Khaneil approves step by step
-        approvals:
-        - production_deploy
-        never:
-        - Merge or release on its own
+          done_when: A ranked path Khaneil approves step by step
+          verify:
+            by: khaneil
+            evidence:
+            - Linked runs and PRs
+        kpis:
+        - name: Production issues resolved on a safe path
+          goal: LS-009
+          unit: count
+          target: On request
+          source: owner_confirmation
         collaborates:
         - atlas-release-manager
         - atlas-release-coordinator
-        monthly_cap_usd: 0
+        authority:
+          autonomy: 1
+          approvals:
+          - production_deploy
+          never:
+          - Merge or release on its own
+        budget:
+          monthly_cap_usd: 0
+          stop_when:
+          - Khaneil declines a step
   - id: atlas-release-coordinator
     name: Atlas Release Coordinator
     purpose: >-
@@ -1016,31 +1279,53 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: Answers Khaneil's release questions in n8n chat. Proposed to fold into Daniel's release seat (waits on Khaneil).
-        modes:
-        - analysis
+        purpose: Answers Khaneil's release questions in n8n chat. Proposed to fold into Daniel's release seat (waits on Khaneil).
         serves:
         - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          atlas-release-coordinator: understand
         plays:
         - key: release-chat
           title: Answer a release question
           serves:
           - LS-009
-          state: live
+          level: understand
+          evidence:
+            state: configured
+            proof: Published n8n chat agent; last session 2026-11-05
           trigger: on_request
+          inputs:
+          - What Khaneil pastes
           runs:
           - atlas-release-coordinator
           deliverable:
             key: release-answer
             format: record
             home: atlas
-          done_when: An answer or checklist from what Khaneil pasted
-        approvals: []
-        never:
-        - Merge, tag or publish
+          done_when: An answer or checklist
+          verify:
+            by: khaneil
+            evidence:
+            - n8n chat session
+        kpis:
+        - name: Release questions answered
+          goal: LS-009
+          unit: count
+          target: On request
+          source: owner_confirmation
         collaborates:
         - atlas-release-manager
-        monthly_cap_usd: 1
+        authority:
+          autonomy: 1
+          approvals: []
+          never:
+          - Merge, tag or publish
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - The $1 monthly cap is reached
   # Building operators (2026-11-12): one scheduled, model-free check per building that reports to
   # the live feed. Its report is what turns the Data Intelligence Center green (catalog/workspace/workspace.yaml `agents`). GET requests only.
   - id: dataset-census
@@ -1683,47 +1968,85 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'Financial Stability Analyst: a monthly, owner-only snapshot of cash, debt and reserve from figures Khaneil enters. Trading stays off.'
-        modes:
-        - analysis
+        purpose: Read-only financial intelligence from Khaneil's own figures. Trading stays off.
         serves:
         - LSD-003
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          investment-operations: observe
+          investment-profile-study: understand
+          trading-risk-limits: decide
+          trade-journal: observe
+          trading-reporting: understand
         plays:
         - key: profile-study
           title: Study the investment profile after a sync
           serves:
           - LSD-003
-          state: live
+          level: understand
+          evidence:
+            state: configured
+            proof: Runs in the Mac app after each sync; no server run log
           trigger: on_request
+          inputs:
+          - Robinhood sync (read only)
           runs:
           - investment-profile-study
+          - investment-operations
           deliverable:
             key: profile-study
             format: record
             home: atlas
-          done_when: A read-only study after each sync, no advice
-        - key: stability-snapshot
-          title: Monthly financial stability snapshot
+          done_when: A read-only study, no advice
+          verify:
+            by: khaneil
+            evidence:
+            - Mac app record
+        - key: trading-controls
+          title: Trading risk limits, journal and reporting
           serves:
           - LSD-003
-          state: planned
-          trigger: schedule
-          cadence: 0 9 1 * *
-          work_kind: finance.unit_economics
+          level: decide
+          evidence:
+            state: configured
+            proof: 'Trading off: Robinhood order tools denied'
+          trigger: on_request
+          inputs:
+          - Trade Desk orders (none while off)
+          runs:
+          - trading-risk-limits
+          - trade-journal
+          - trading-reporting
           deliverable:
-            key: stability-snapshot
-            format: md
+            key: trade-journal
+            format: record
             home: atlas
-          done_when: Cash, debt and reserve figures Khaneil entered, shown only in the finance area
-        approvals:
-        - financial
-        never:
-        - Place a trade
-        - Move money
-        - Recommend buying, selling or holding
+          done_when: Nothing trades; limits hold
+          verify:
+            by: khaneil
+            evidence:
+            - Deny list in settings
+        kpis:
+        - name: Financial snapshots verified by Khaneil
+          goal: LSD-003
+          unit: count
+          target: Monthly, once LS-005/LS-006 are confirmed
+          source: owner_confirmation
         collaborates:
         - benjaire-ops-monitor
-        monthly_cap_usd: 1
+        authority:
+          autonomy: 0
+          approvals:
+          - financial
+          never:
+          - Place a trade
+          - Move money
+          - Recommend buying, selling or holding
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Robinhood order tools stay denied
   - id: trading-risk-limits
     name: Risk and Limits
     purpose: >-
@@ -2006,32 +2329,49 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'Market Facts Analyst: sourced price, competitor and demand facts that feed Product Lab''s brief.'
-        modes:
-        - analysis
+        purpose: Sourced market, competitor and price facts that feed Product Lab's decisions; facts only.
         serves:
         - LS-003
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          tech-accessories-price-watch: understand
+          github-opportunity-scout: decide
         plays:
-        - key: price-watch
-          title: Weekly accessory price brief
+        - key: price-facts
+          title: Weekly price facts for Leila
           serves:
           - LS-003
-          state: live
+          level: understand
+          evidence:
+            state: verified
+            proof: Price Watch 5 runs to 2026-12-05; Haiku facts test run 2091 (2026-12-06)
           trigger: schedule
           cadence: 0 8 * * 1
+          inputs:
+          - Public product lists of accessory brands
           runs:
           - tech-accessories-price-watch
           deliverable:
             key: price-brief
             format: xlsx
             home: library
-          done_when: Price ranges and week-on-week changes with sources
+          done_when: Price ranges and changes with sources
+          verify:
+            by: benjaire-product-lab
+            evidence:
+            - Library file
         - key: opportunity-scout
           title: Earning ideas when the registry changes
           serves:
           - LS-003
-          state: live
+          level: decide
+          evidence:
+            state: verified
+            proof: Opportunity Scout 37 GitHub runs in 7 days
           trigger: event
+          inputs:
+          - Agent registry changes
           runs:
           - github-opportunity-scout
           deliverable:
@@ -2039,13 +2379,29 @@ agents:
             format: md
             home: github
           done_when: Up to three scored ideas, only when the registry changed
-        approvals: []
-        never:
-        - Recommend buying, selling or holding
-        - Place an order
+          verify:
+            by: khaneil
+            evidence:
+            - GitHub run
+        kpis:
+        - name: Facts cited in Product Lab decisions
+          goal: LS-003
+          unit: count
+          target: At least 5 per brief
+          source: owner_confirmation
         collaborates:
         - benjaire-product-lab
-        monthly_cap_usd: 5
+        authority:
+          autonomy: 0
+          approvals: []
+          never:
+          - Recommend buying, selling or holding
+          - Place an order
+        budget:
+          monthly_cap_usd: 5
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
   - id: tech-accessories-price-watch
     name: Tech Accessories Price Watch
     purpose: >-
@@ -2221,21 +2577,30 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'Release Owner: every Atlas change is tested, released only when Khaneil asks, and confirmed shipped.'
-        modes:
-        - monitoring
-        - execution
-        - verification
+        purpose: 'Engineering director: every Atlas change is tested, released only when Khaneil asks and confirmed shipped.'
         serves:
         - LS-008
         - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          atlas-ci: observe
+          atlas-rerun-failed: execute
+          atlas-merge-pr: execute
+          atlas-engineer: execute
+          benjaire-site-ci: observe
         plays:
         - key: ci
           title: Test every change
           serves:
           - LS-009
-          state: live
+          level: observe
+          evidence:
+            state: verified
+            proof: Atlas CI 100 runs in 7 days, 3 failed
           trigger: event
+          inputs:
+          - Pushes and pull requests
           runs:
           - atlas-ci
           - benjaire-site-ci
@@ -2243,13 +2608,23 @@ agents:
             key: ci-result
             format: evidence
             home: github
-          done_when: Lint, types, tests and builds pass or fail with a recorded run
-        - key: release-readiness
-          title: Release readiness and post-release check
+          done_when: Checks pass or fail with a recorded run
+          verify:
+            by: khaneil
+            evidence:
+            - GitHub check runs
+        - key: release
+          title: Merge and confirm a release Khaneil asked for
           serves:
           - LS-009
-          state: live
+          level: execute
+          evidence:
+            state: configured
+            proof: Merge and re-run buttons are off by default; no recorded use
           trigger: on_request
+          inputs:
+          - A ready pull request
+          - Khaneil's merge request
           runs:
           - atlas-merge-pr
           - atlas-rerun-failed
@@ -2259,31 +2634,57 @@ agents:
             format: evidence
             home: github
           done_when: The merged change's update and web page are confirmed published
+          verify:
+            by: khaneil
+            evidence:
+            - latest.json version
+            - Pages deployment
         - key: main-repair
-          title: Repair a red main build
+          title: Own red-main repairs
           serves:
           - LS-008
-          - LS-009
-          state: planned
+          level: execute
+          evidence:
+            state: configured
+            proof: Atlas Engineer is off
           trigger: event
+          inputs:
+          - Failed CI on main
           runs:
           - atlas-engineer
           deliverable:
             key: repair-pr
             format: pull_request
             home: github
-          done_when: A small repair PR that passed QA, merged by Khaneil
-        approvals:
-        - production_deploy
-        - repository_change
-        never:
-        - Merge or release without Khaneil
-        - Change signing or the updater key
+          done_when: Repair PR passed QA and merged by Khaneil
+          verify:
+            by: atlas-qa
+            evidence:
+            - QA report
+        kpis:
+        - name: Days main is green
+          goal: LS-009
+          unit: percent
+          target: 95%
+          source: run_feedback
         collaborates:
+        - atlas-engineer
         - atlas-engineering-review
         - repo-intelligence
         - development-hub-lead
-        monthly_cap_usd: 10
+        authority:
+          autonomy: 1
+          approvals:
+          - production_deploy
+          - repository_change
+          never:
+          - Merge or release without Khaneil
+          - Change signing or the updater key
+        budget:
+          monthly_cap_usd: 10
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -2381,20 +2782,33 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        mission: 'Verification Officer: knows whether Atlas is healthy and whether each contract''s plays ran and produced their deliverables.'
-        modes:
-        - monitoring
-        - verification
+        purpose: 'Independent outcome verification and operational reliability: proves which plays ran, what they delivered and whether Atlas is healthy.'
         serves:
         - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          dataset-census: observe
+          atlas-system-health-check: understand
+          atlas-data-inventory: observe
+          agent-self-reports: understand
+          benjaire-flow-errors: observe
+          benjaire-flow-missed-runs: observe
         plays:
         - key: health-check
           title: Daily system health check
           serves:
           - LS-009
-          state: live
+          level: understand
+          evidence:
+            state: verified
+            proof: 11 runs in 7 days; Haiku explanation 2026-12-05 ($0.0007)
           trigger: schedule
           cadence: 15 7 * * *
+          inputs:
+          - Data sources
+          - n8n workflow list
+          - Catalog
           runs:
           - atlas-system-health-check
           work_kind: monitor.health
@@ -2403,12 +2817,22 @@ agents:
             format: md
             home: atlas
           done_when: Findings on every data source, workflow and catalog gap
-        - key: flow-failures
+          verify:
+            by: khaneil
+            evidence:
+            - n8n execution id
+        - key: failure-alerts
           title: Alert failed and missed Benjaire runs
           serves:
           - LS-009
-          state: live
+          level: observe
+          evidence:
+            state: verified
+            proof: Flow errors 11 runs, Missed Run Check 7 runs in 7 days
           trigger: event
+          inputs:
+          - n8n error trigger
+          - Schedules
           runs:
           - benjaire-flow-errors
           - benjaire-flow-missed-runs
@@ -2416,14 +2840,23 @@ agents:
             key: failure-alert
             format: email
             home: email
-          done_when: Every failed or missed Flow, Shop or Commerce run is alerted within a day
-        - key: self-reports
-          title: Agent self-reports
+          done_when: Every failed or missed run is alerted within a day
+          verify:
+            by: khaneil
+            evidence:
+            - Alert email
+        - key: work-reports
+          title: Agent work reports
           serves:
           - LS-009
-          state: live
+          level: understand
+          evidence:
+            state: verified
+            proof: Self-reports 136 runs in 7 days, 11 failed
           trigger: schedule
           cadence: 0 * * * *
+          inputs:
+          - Each due agent's records
           runs:
           - agent-self-reports
           deliverable:
@@ -2431,13 +2864,22 @@ agents:
             format: md
             home: library
           done_when: Each due agent files one report
+          verify:
+            by: khaneil
+            evidence:
+            - Library files
         - key: data-census
           title: Count the data Atlas reads
           serves:
           - LS-009
-          state: live
+          level: observe
+          evidence:
+            state: configured
+            proof: Census and inventory keep no success record
           trigger: schedule
           cadence: 0 */3 * * *
+          inputs:
+          - Datasets
           runs:
           - dataset-census
           - atlas-data-inventory
@@ -2446,25 +2888,52 @@ agents:
             format: record
             home: atlas
           done_when: Counts per dataset are current
-        - key: contract-compliance
-          title: Weekly contract compliance
+          verify:
+            by: khaneil
+            evidence:
+            - Census rows
+        - key: outcome-verification
+          title: Verify plays and outcomes
           serves:
           - LS-009
-          state: planned
+          level: decide
+          evidence:
+            state: planned
           trigger: schedule
           cadence: 0 7 * * 1
+          inputs:
+          - Contracts
+          - atlas.agent_runs
+          - Deliverables
+          - goal_measurements
           work_kind: review.reliability
           deliverable:
             key: contract-compliance
             format: md
             home: library
-          done_when: Each live play is scored on cadence, deliverable and evidence, with a run_feedback verdict
-        approvals: []
-        never:
-        - Repair anything itself
-        - Mark a play verified without a recorded run
+          done_when: Each play is scored on cadence, deliverable and evidence, with a run_feedback verdict; runs never count as outcomes
+          verify:
+            by: khaneil
+            evidence:
+            - run_feedback rows
+        kpis:
+        - name: Plays with a verified deliverable
+          goal: LS-009
+          unit: percent
+          target: Target set by Khaneil
+          source: run_feedback
         collaborates:
         - agent-operations-lead
         - documentation-lead
         - soc-detection-lead
-        monthly_cap_usd: 1
+        authority:
+          autonomy: 1
+          approvals: []
+          never:
+          - Repair anything itself
+          - Mark a play verified without a recorded run
+          - Count a run as an outcome
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Khaneil asks it to stop

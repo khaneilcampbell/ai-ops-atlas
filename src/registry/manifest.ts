@@ -5,18 +5,21 @@ import {
   CATEGORIES,
   CLASSIFICATIONS,
   CONFIDENCES,
-  CONTRACT_MODES,
   DELIVERABLE_FORMATS,
   DELIVERABLE_HOMES,
+  EVIDENCE_STATES,
+  INTELLIGENCE_LEVELS,
   KPI_KINDS,
   KPI_MEASURES,
-  PLAY_STATES,
+  KPI_SOURCES,
   PLAY_TRIGGERS,
   RISK_LEVELS,
   SENSITIVITIES,
   TRIGGER_TYPES,
   type AutonomyLevel,
+  type ContractKpi,
   type ContractPlay,
+  type IntelligenceLevel,
   type Kpi,
   type MissionContract,
   type RegistryManifest,
@@ -197,16 +200,21 @@ export function parseRegistry(r: Reader, value: unknown, path: string): Registry
 function parseContract(r: Reader, k: Raw, p: string): MissionContract | undefined {
   const version = k.version;
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1) r.fail(`${p}.version`, "must be a whole number from 1");
-  const cap = k.monthly_cap_usd;
-  if (typeof cap !== "number" || cap < 0) r.fail(`${p}.monthly_cap_usd`, "must be a number from 0 (0 = no model spend)");
   const codes = (key: string, at: string, o: Raw) => {
     const v = r.strings(o, key, at);
     for (const c of v) if (!GOAL_CODE_RE.test(c)) r.fail(`${at}.${key}`, `${c} is not a goal code like LS-001`);
     return v.filter((c) => GOAL_CODE_RE.test(c));
   };
-  const modes = r.strings(k, "modes", p);
-  for (const m of modes) if (!(CONTRACT_MODES as readonly string[]).includes(m)) r.fail(`${p}.modes`, `${m} is not one of ${CONTRACT_MODES.join(", ")}`);
-  const mission = r.str(k, "mission", p);
+  const purpose = r.str(k, "purpose", p);
+  const accountableTo = r.str(k, "accountable_to", p);
+
+  const automations: Record<string, IntelligenceLevel> = {};
+  const ao = k.automations === undefined || k.automations === null ? {} : r.obj(k.automations, `${p}.automations`) ?? {};
+  for (const [id, lvl] of Object.entries(ao)) {
+    if (typeof lvl === "string" && (INTELLIGENCE_LEVELS as readonly string[]).includes(lvl)) automations[id] = lvl as IntelligenceLevel;
+    else r.fail(`${p}.automations.${id}`, `must be one of ${INTELLIGENCE_LEVELS.join(", ")}`);
+  }
+
   const keys = new Set<string>();
   const plays = r.list(k, "plays", p).flatMap((v, i): ContractPlay[] => {
     const pp = `${p}.plays[${i}]`;
@@ -214,52 +222,102 @@ function parseContract(r: Reader, k: Raw, p: string): MissionContract | undefine
     if (!po) return [];
     const key = r.str(po, "key", pp);
     const title = r.str(po, "title", pp);
-    const state = r.oneOf(po, "state", pp, PLAY_STATES);
+    const level = r.oneOf(po, "level", pp, INTELLIGENCE_LEVELS);
+    if (level === undefined && po.level === undefined) r.fail(`${pp}.level`, `is required (${INTELLIGENCE_LEVELS.join(", ")})`);
+    const eo = po.evidence === undefined || po.evidence === null ? null : r.obj(po.evidence, `${pp}.evidence`);
+    if (!eo) r.fail(`${pp}.evidence`, "is required");
+    const state = eo ? r.oneOf(eo, "state", `${pp}.evidence`, EVIDENCE_STATES) : undefined;
+    if (eo && state === undefined && eo.state === undefined) r.fail(`${pp}.evidence.state`, `is required (${EVIDENCE_STATES.join(", ")})`);
+    const proof = eo ? r.str(eo, "proof", `${pp}.evidence`, false) : undefined;
+    if (state && state !== "planned" && !proof) r.fail(`${pp}.evidence.proof`, `is required when the play is ${state}`);
+    if (eo) warnUnknown(r, eo, `${pp}.evidence`, ["state", "proof"]);
     const trigger = r.oneOf(po, "trigger", pp, PLAY_TRIGGERS);
+    if (trigger === undefined && po.trigger === undefined) r.fail(`${pp}.trigger`, "is required (schedule, event or on_request)");
     const doneWhen = r.str(po, "done_when", pp);
     if (key && !KEY_RE.test(key)) r.fail(`${pp}.key`, "must be lowercase words joined by hyphens");
     if (key && keys.has(key)) r.fail(`${pp}.key`, `${key} is used twice`);
     if (key) keys.add(key);
-    if (state === undefined && po.state === undefined) r.fail(`${pp}.state`, "is required (live or planned)");
-    if (trigger === undefined && po.trigger === undefined) r.fail(`${pp}.trigger`, "is required (schedule, event or on_request)");
     const cadence = r.str(po, "cadence", pp, false);
     if (trigger === "schedule" && !cadence) r.fail(`${pp}.cadence`, "is required for a scheduled play");
+    const inputs = r.strings(po, "inputs", pp);
+    if (!inputs.length) r.fail(`${pp}.inputs`, "names at least one input");
     const d = po.deliverable === undefined || po.deliverable === null ? null : r.obj(po.deliverable, `${pp}.deliverable`);
     if (!d) r.fail(`${pp}.deliverable`, "is required");
     const dKey = d ? r.str(d, "key", `${pp}.deliverable`) : undefined;
     const format = d ? r.oneOf(d, "format", `${pp}.deliverable`, DELIVERABLE_FORMATS) : undefined;
     const home = d ? r.oneOf(d, "home", `${pp}.deliverable`, DELIVERABLE_HOMES) : undefined;
     if (d && dKey && !KEY_RE.test(dKey)) r.fail(`${pp}.deliverable.key`, "must be lowercase words joined by hyphens");
+    const vo = po.verify === undefined || po.verify === null ? null : r.obj(po.verify, `${pp}.verify`);
+    if (!vo) r.fail(`${pp}.verify`, "is required (who checks the deliverable and what evidence they read)");
+    const by = vo ? r.str(vo, "by", `${pp}.verify`) : undefined;
+    const evidence = vo ? r.strings(vo, "evidence", `${pp}.verify`) : [];
+    if (vo && !evidence.length) r.fail(`${pp}.verify.evidence`, "names at least one piece of evidence");
     const measures = r.str(po, "measures", pp, false);
     if (measures && !GOAL_CODE_RE.test(measures)) r.fail(`${pp}.measures`, `${measures} is not a goal code`);
-    if (!key || !KEY_RE.test(key) || !title || !state || !trigger || !doneWhen || !dKey || !format || !home) return [];
+    warnUnknown(r, po, pp, ["key", "title", "serves", "level", "evidence", "trigger", "cadence", "inputs", "runs", "work_kind", "deliverable", "done_when", "verify", "measures"]);
+    if (!key || !KEY_RE.test(key) || !title || !level || !state || !trigger || !doneWhen || !dKey || !format || !home || !by) return [];
     return [{
       key,
       title,
       serves: codes("serves", pp, po),
-      state,
+      level,
+      evidence: proof ? { state, proof } : { state },
       trigger,
       cadence,
+      inputs,
       runs: r.strings(po, "runs", pp),
       workKind: r.str(po, "work_kind", pp, false),
       deliverable: { key: dKey, format, home },
       doneWhen,
+      verify: { by, evidence },
       measures: measures && GOAL_CODE_RE.test(measures) ? measures : undefined,
     }];
   });
-  warnUnknown(r, k, p, ["version", "reviewed", "mission", "modes", "serves", "plays", "approvals", "never", "collaborates", "monthly_cap_usd"]);
-  if (!mission || typeof version !== "number" || typeof cap !== "number") return undefined;
+
+  const kpis = r.list(k, "kpis", p).flatMap((v, i): ContractKpi[] => {
+    const kp = `${p}.kpis[${i}]`;
+    const ko = r.obj(v, kp);
+    if (!ko) return [];
+    const name = r.str(ko, "name", kp);
+    const goal = r.str(ko, "goal", kp);
+    if (goal && !GOAL_CODE_RE.test(goal)) r.fail(`${kp}.goal`, `${goal} is not a goal code`);
+    const unit = r.str(ko, "unit", kp);
+    const target = r.str(ko, "target", kp);
+    const source = r.oneOf(ko, "source", kp, KPI_SOURCES);
+    if (source === undefined && ko.source === undefined) r.fail(`${kp}.source`, `is required (${KPI_SOURCES.join(", ")}); run counts are not outcomes`);
+    warnUnknown(r, ko, kp, ["name", "goal", "unit", "target", "source"]);
+    if (!name || !goal || !GOAL_CODE_RE.test(goal) || !unit || !target || !source) return [];
+    return [{ name, goal, unit, target, source }];
+  });
+
+  const au = k.authority === undefined || k.authority === null ? null : r.obj(k.authority, `${p}.authority`);
+  if (!au) r.fail(`${p}.authority`, "is required");
+  const autonomy = au?.autonomy;
+  if (au && (typeof autonomy !== "number" || !Number.isInteger(autonomy) || autonomy < 0 || autonomy > 4)) r.fail(`${p}.authority.autonomy`, "must be a whole number from 0 to 4");
+  if (au) warnUnknown(r, au, `${p}.authority`, ["autonomy", "approvals", "never"]);
+  const bu = k.budget === undefined || k.budget === null ? null : r.obj(k.budget, `${p}.budget`);
+  if (!bu) r.fail(`${p}.budget`, "is required");
+  const cap = bu?.monthly_cap_usd;
+  if (bu && (typeof cap !== "number" || cap < 0)) r.fail(`${p}.budget.monthly_cap_usd`, "must be a number from 0 (0 = no model spend)");
+  const stopWhen = bu ? r.strings(bu, "stop_when", `${p}.budget`) : [];
+  if (bu && !stopWhen.length) r.fail(`${p}.budget.stop_when`, "names at least one stop condition");
+  if (bu) warnUnknown(r, bu, `${p}.budget`, ["monthly_cap_usd", "stop_when"]);
+
+  warnUnknown(r, k, p, ["version", "reviewed", "purpose", "serves", "owns", "accountable_to", "automations", "plays", "kpis", "collaborates", "authority", "budget"]);
+  if (!purpose || !accountableTo || typeof version !== "number" || !au || !bu || typeof cap !== "number" || typeof autonomy !== "number") return undefined;
   return {
     version,
     reviewed: r.date(k, "reviewed", p),
-    mission,
-    modes: modes.filter((m): m is MissionContract["modes"][number] => (CONTRACT_MODES as readonly string[]).includes(m)),
+    purpose,
     serves: codes("serves", p, k),
+    owns: codes("owns", p, k),
+    accountableTo,
+    automations,
     plays,
-    approvals: r.strings(k, "approvals", p),
-    never: r.strings(k, "never", p),
+    kpis,
     collaborates: r.strings(k, "collaborates", p),
-    monthlyCapUsd: cap,
+    authority: { autonomy, approvals: r.strings(au, "approvals", `${p}.authority`), never: r.strings(au, "never", `${p}.authority`) },
+    budget: { monthlyCapUsd: cap, stopWhen },
   };
 }
 

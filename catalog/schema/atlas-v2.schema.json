@@ -758,14 +758,18 @@
               "contract": {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "Agent Mission Contract: the strategic objectives the agent serves and the recurring plays it runs for them. Declared only; grants nothing. Checked by src/missions/agentContracts.ts.",
+                "description": "Agent Mission Contract (12 parts). Declared only; grants nothing. Checked by src/missions/agentContracts.ts.",
                 "required": [
                   "version",
-                  "mission",
-                  "modes",
+                  "purpose",
                   "serves",
+                  "owns",
+                  "accountable_to",
+                  "automations",
                   "plays",
-                  "monthly_cap_usd"
+                  "kpis",
+                  "authority",
+                  "budget"
                 ],
                 "properties": {
                   "version": {
@@ -778,27 +782,36 @@
                       "null"
                     ]
                   },
-                  "mission": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "modes": {
-                    "type": "array",
-                    "items": {
-                      "enum": [
-                        "monitoring",
-                        "analysis",
-                        "decision",
-                        "execution",
-                        "verification"
-                      ]
-                    }
+                  "purpose": {
+                    "type": "string"
                   },
                   "serves": {
                     "type": "array",
                     "items": {
                       "type": "string",
                       "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                    }
+                  },
+                  "owns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                    }
+                  },
+                  "accountable_to": {
+                    "type": "string"
+                  },
+                  "automations": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "enum": [
+                        "observe",
+                        "understand",
+                        "decide",
+                        "execute",
+                        "adapt"
+                      ]
                     }
                   },
                   "plays": {
@@ -810,10 +823,13 @@
                         "key",
                         "title",
                         "serves",
-                        "state",
+                        "level",
+                        "evidence",
                         "trigger",
+                        "inputs",
                         "deliverable",
-                        "done_when"
+                        "done_when",
+                        "verify"
                       ],
                       "properties": {
                         "key": {
@@ -821,8 +837,7 @@
                           "pattern": "^[a-z][a-z0-9-]{1,59}$"
                         },
                         "title": {
-                          "type": "string",
-                          "minLength": 1
+                          "type": "string"
                         },
                         "serves": {
                           "type": "array",
@@ -831,12 +846,34 @@
                             "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
                           }
                         },
-                        "state": {
+                        "level": {
                           "enum": [
-                            "live",
-                            "planned"
+                            "observe",
+                            "understand",
+                            "decide",
+                            "execute",
+                            "adapt"
+                          ]
+                        },
+                        "evidence": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "state"
                           ],
-                          "description": "live runs today; planned needs a build or Khaneil's OK"
+                          "properties": {
+                            "state": {
+                              "enum": [
+                                "verified",
+                                "configured",
+                                "simulated",
+                                "planned"
+                              ]
+                            },
+                            "proof": {
+                              "type": "string"
+                            }
+                          }
                         },
                         "trigger": {
                           "enum": [
@@ -846,22 +883,22 @@
                           ]
                         },
                         "cadence": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "Cron in New York time, for scheduled plays"
+                          "type": "string"
+                        },
+                        "inputs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         },
                         "runs": {
                           "type": "array",
                           "items": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "description": "Catalog ids of the automations (owned by this agent) that carry it out, or the agent's own id"
+                            "type": "string"
+                          }
                         },
                         "work_kind": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "WORK_KINDS id in src/missions/departments.ts"
+                          "type": "string"
                         },
                         "deliverable": {
                           "type": "object",
@@ -902,8 +939,26 @@
                           }
                         },
                         "done_when": {
-                          "type": "string",
-                          "minLength": 1
+                          "type": "string"
+                        },
+                        "verify": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "by",
+                            "evidence"
+                          ],
+                          "properties": {
+                            "by": {
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          }
                         },
                         "measures": {
                           "type": "string",
@@ -912,36 +967,94 @@
                       }
                     }
                   },
-                  "approvals": {
+                  "kpis": {
                     "type": "array",
                     "items": {
-                      "enum": [
-                        "production_deploy",
-                        "repository_change",
-                        "customer_message",
-                        "financial",
-                        "destructive",
-                        "infrastructure"
-                      ]
-                    }
-                  },
-                  "never": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "goal",
+                        "unit",
+                        "target",
+                        "source"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "goal": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "target": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "enum": [
+                            "goal_measurements",
+                            "owner_confirmation",
+                            "mission_deliverables",
+                            "run_feedback"
+                          ]
+                        }
+                      }
                     }
                   },
                   "collaborates": {
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "minLength": 1
+                      "type": "string"
                     }
                   },
-                  "monthly_cap_usd": {
-                    "type": "number",
-                    "minimum": 0
+                  "authority": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "autonomy"
+                    ],
+                    "properties": {
+                      "autonomy": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4
+                      },
+                      "approvals": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "never": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "monthly_cap_usd",
+                      "stop_when"
+                    ],
+                    "properties": {
+                      "monthly_cap_usd": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "stop_when": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
                   }
                 }
               }
