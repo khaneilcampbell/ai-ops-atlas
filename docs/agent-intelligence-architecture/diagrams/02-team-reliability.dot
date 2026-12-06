@@ -1,0 +1,29 @@
+digraph d {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=LR; ranksep=0.35; nodesep=0.12;
+"atlas-health-monitor" [label=<<b>Priya Raman</b><br/><font point-size="9" color="#475569">Reliability &amp; Security Director</font>> shape=box style="rounded,filled" fillcolor="#FDE5E5" color="#10B981" penwidth=2.6 ];
+"dataset-census" [label=<Atlas · Data Freshness Count<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"atlas-health-monitor" -> "dataset-census";
+"atlas-system-health-check" [label=<Atlas · System Health Check<br/><font point-size="8" color="#475569">11 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"atlas-health-monitor" -> "atlas-system-health-check";
+"atlas-data-inventory" [label=<Atlas · Map Inventory Sheet<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"atlas-health-monitor" -> "atlas-data-inventory";
+"agent-self-reports" [label=<Data Intelligence · Agent Self-Reports<br/><font point-size="8" color="#475569">136 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"atlas-health-monitor" -> "agent-self-reports";
+"benjaire-flow-errors" [label=<Workflow Failure Alerts<br/><font point-size="8" color="#475569">11 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"atlas-health-monitor" -> "benjaire-flow-errors";
+"benjaire-flow-missed-runs" [label=<Missed Run Check<br/><font point-size="8" color="#475569">7 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"atlas-health-monitor" -> "benjaire-flow-missed-runs";
+"soc-detection-lead" [label=<<b>Connor Walsh</b><br/><font point-size="9" color="#475569">Cybersecurity Specialist</font>> shape=box style="rounded,filled" fillcolor="#FDE5E5" color="#10B981" penwidth=2.6 ];
+"soc-case-notes" [label=<Write Case Notes<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"soc-detection-lead" -> "soc-case-notes";
+"bruteforce-detection" [label=<Brute Force Detection Search<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"soc-detection-lead" -> "bruteforce-detection";
+"soc-lab-ci" [label=<Lint and Test<br/><font point-size="8" color="#475569">older runs only</font>> shape=box style="rounded" color="#F59E0B" penwidth=1.6 fontsize=9];
+"soc-detection-lead" -> "soc-lab-ci";
+"connor-security-sheet" [label=<Security Data Sheet<br/><font point-size="8" color="#475569">9 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"soc-detection-lead" -> "connor-security-sheet";
+}

@@ -1,0 +1,10 @@
+digraph d {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=LR; ranksep=0.35; nodesep=0.12;
+"atlas-executive" [label=<<b>Atlas Executive</b><br/><font point-size="9" color="#475569">Executive Intelligence Director</font>> shape=box style="rounded,filled" fillcolor="#DBF3FD" color="#F59E0B" penwidth=2.6 ];
+"atlas-engineer" [label=<<b>Atlas Engineer</b><br/><font point-size="9" color="#475569">Autonomous Software Engineer</font>> shape=box style="rounded,filled" fillcolor="#DBF3FD" color="#3B82F6" penwidth=2.6 ];
+"atlas-qa" [label=<<b>Atlas QA</b><br/><font point-size="9" color="#475569">Independent Quality Verification</font>> shape=box style="rounded,filled" fillcolor="#DBF3FD" color="#3B82F6" penwidth=2.6 ];
+}

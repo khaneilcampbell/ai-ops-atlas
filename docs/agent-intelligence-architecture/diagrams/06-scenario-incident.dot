@@ -1,0 +1,26 @@
+digraph s {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=TB; nodesep=0.5; ranksep=0.42;
+"khaneil" [label=<<b>Khaneil</b>> shape=box style="rounded,filled" fillcolor="#0B1B33" fontcolor="white"];
+"OUT" [label="Outcome: issue detected and ticketed today; automatic repair waits for the Engineering Division to be switched on" shape=note style=filled fillcolor="#ECFEFF" color="#0891B2" fontsize=9 width=2.4];
+"OUT2" [label="Atlas Task Center" shape=cylinder style=filled fillcolor="#F1F5F9" fontsize=9];
+"atlas-executive" [label=<<b>Atlas Executive</b><br/><font point-size="9" color="#475569">Executive Intelligence Director</font>> shape=box style="rounded,filled" fillcolor="#DBF3FD" color="#F59E0B" penwidth=2.6 ];
+"agent-operations-lead" [label=<<b>Yusuf Demir</b><br/><font point-size="9" color="#475569">Chief of Staff</font>> shape=box style="rounded,filled" fillcolor="#D7F7FB" color="#10B981" penwidth=2.6 ];
+"atlas-release-manager" [label=<<b>Daniel Okafor</b><br/><font point-size="9" color="#475569">Engineering Director</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#10B981" penwidth=2.6 ];
+"soc-detection-lead" [label=<<b>Connor Walsh</b><br/><font point-size="9" color="#475569">Cybersecurity Specialist</font>> shape=box style="rounded,filled" fillcolor="#FDE5E5" color="#10B981" penwidth=2.6 ];
+"atlas-health-monitor" [label=<<b>Priya Raman</b><br/><font point-size="9" color="#475569">Reliability &amp; Security Director</font>> shape=box style="rounded,filled" fillcolor="#FDE5E5" color="#10B981" penwidth=2.6 ];
+"atlas-engineer" [label=<<b>Atlas Engineer</b><br/><font point-size="9" color="#475569">Autonomous Software Engineer</font>> shape=box style="rounded,filled" fillcolor="#DBF3FD" color="#3B82F6" penwidth=2.6 ];
+"atlas-qa" [label=<<b>Atlas QA</b><br/><font point-size="9" color="#475569">Independent Quality Verification</font>> shape=box style="rounded,filled" fillcolor="#DBF3FD" color="#3B82F6" penwidth=2.6 ];
+"atlas-health-monitor" -> "agent-operations-lead" [label="1. failed/missed run finding" color="#10B981" style=solid penwidth=2.0];
+"soc-detection-lead" -> "atlas-health-monitor" [label="2. security alert" color="#94A3B8" style=dashed penwidth=1.2];
+"agent-operations-lead" -> "OUT2" [label="3. Task desk ticket" color="#10B981" style=solid penwidth=2.0];
+"atlas-health-monitor" -> "atlas-executive" [label="4. incident → repair goal" color="#94A3B8" style=dashed penwidth=1.2];
+"atlas-executive" -> "atlas-engineer" [label="5. bounded repair task" color="#3B82F6" style=solid penwidth=1.2];
+"atlas-engineer" -> "atlas-qa" [label="6. change report" color="#3B82F6" style=solid penwidth=1.2];
+"atlas-qa" -> "atlas-release-manager" [label="7. verified PR" color="#3B82F6" style=solid penwidth=1.2];
+"atlas-release-manager" -> "khaneil" [label="8. merge approval" color="#10B981" style=solid penwidth=2.0];
+"atlas-health-monitor" -> "OUT" [label="9. incident report in Library" color="#F59E0B" style=solid penwidth=1.6];
+}

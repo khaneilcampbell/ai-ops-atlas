@@ -1,0 +1,25 @@
+digraph l {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=TB; nodesep=0.35; ranksep=0.7; newrank=true;
+node [shape=box style="rounded,filled" fontsize=10 width=1.6 height=0.8];
+s1 [label="1 · Objective\nKhaneil writes a goal\nin Mission Control" fillcolor="#D1FAE5" color="#10B981"];
+s2 [label="2 · Plan\nfixed template\n(planner.ts)" fillcolor="#D1FAE5" color="#10B981"];
+s3 [label="3 · Govern\nautonomy · budget\ngrants · approvals" fillcolor="#D1FAE5" color="#10B981"];
+s4 [label="4 · Select agents\ndepartments +\ncapabilities" fillcolor="#D1FAE5" color="#10B981"];
+s5 [label="5 · Dispatch\nn8n Orchestrator\n(bridge key)" fillcolor="#D1FAE5" color="#10B981"];
+s6 [label="6 · Execute\nagent + Claude\n(Business Ops only live)" fillcolor="#FEF3C7" color="#F59E0B"];
+s7 [label="7 · Report back\nhandoffs · run recorder" fillcolor="#D1FAE5" color="#10B981"];
+s8 [label="8 · Verify\nAtlas checks result;\nQA for code (off)" fillcolor="#FEF3C7" color="#F59E0B"];
+s9 [label="9 · Approve\nKhaneil decides" fillcolor="#FEF3C7" color="#F59E0B"];
+s10 [label="10 · Report\nmission report ·\nOutput Library" fillcolor="#D1FAE5" color="#10B981"];
+s11 [label="11 · Learn\nrun_feedback ·\ndecisions (empty)" fillcolor="white" color="#94A3B8" style="rounded,dashed"];
+s2b [label="Model plan\nDirector Planner (draft)" fillcolor="white" color="#94A3B8" style="rounded,dashed"];
+{rank=same; s1; s2; s3; s4; s5; s6;}
+{rank=same; s11; s10; s9; s8; s7;}
+s1 -> s2 -> s3 -> s4 -> s5 -> s6; s6 -> s7; s10 -> s9 -> s8 -> s7 [dir=back]; 
+s2b -> s2 [style=dashed dir=both]; {rank=min; s2b;}
+s11 -> s10 [style=dashed dir=back]; s11 -> s2 [style=dashed label="planned feedback" constraint=false];
+}
