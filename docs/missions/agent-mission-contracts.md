@@ -81,8 +81,9 @@ Plays: verified / configured / planned. Owns = accountable owner in atlas.goals 
    expires Dec 28.
 3. Run attribution (step 2): the run recorder must stamp goal id and `play:<key>` so verification can
    follow a run to its goal (`goalForAutomation`).
-4. Outcome measurements: LS-001, LS-007 and LSD-001 have no metric or target in atlas.goals; LS-008 is not
-   in atlas.goals yet (seed only).
+4. Outcome measurements: the seeds now give LS-001 (3 applications a week), LS-007 (1 case study a month),
+   LS-008 (1 a month) and LS-009 (5 hours a week) a target; the live atlas.goals rows are updated after merge,
+   and LS-008 is added then. LSD-001 still has no metric or target.
 5. Engineering Division off: Atlas Engineer and QA plays stay configured until Khaneil switches them on.
 6. Benjaire codes BJR-001 to BJR-008 live in code (#629 stack) and are not rows in atlas.goals yet.
 7. Canva credits are out, so Sofia's listing design step is unpublished.

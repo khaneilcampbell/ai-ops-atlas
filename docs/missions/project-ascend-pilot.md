@@ -19,10 +19,10 @@ After this merges, the LS-001 row in `atlas.goals` gets the same unit, target an
 | # | Step | Who | State |
 |---|---|---|---|
 | 1 | LS-001 target | Khaneil | Done: 3 applications a week |
-| 2 | About 10 AI engineering role links saved through the Career Studio form | Khaneil | Waiting |
-| 3 | Tracker duplicates (rows 1, 3, 4, 5, 8 of one Nov 12 job) marked, row 7 kept | Claude, with Khaneil's OK | Waiting on OK |
+| 2 | About 10 AI engineering roles: Claude finds them, Khaneil keeps or drops each, Claude saves the kept ones through Career Studio | Claude, then Khaneil | 8 posted 2026-12-06, waiting on keep or drop |
+| 3 | Tracker duplicates (rows 1, 3, 4, 5, 8 of one Nov 12 job) marked, row 7 kept | Claude, with Khaneil's OK | Done 2026-12-06 (marked Duplicate, kept, not deleted) |
 | 4 | Runs attributed to their play and goal | Claude | Done (this PR) |
-| 5 | Model spend: raise the Anthropic limit or start Jan 2; renew the n8n key before Dec 28 | Khaneil | Waiting |
+| 5 | Model spend: Khaneil raises the Anthropic limit by about $20 (organization and atlas-agents); Claude reminds Khaneil on Dec 20 to renew the n8n key before it expires Dec 28 | Khaneil | Waiting on the limit raise |
 
 ## The two weeks
 
