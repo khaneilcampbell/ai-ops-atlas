@@ -1,1 +1,2 @@
 - 2026-12-05 · Mission Control now shows the objective behind every plan as a simple journey: where it stands, what it costs, what you need to do, the plan as numbered steps with who does each, what done means and any quick questions. Dry run only (#638)
+- 2026-12-06 · Objectives: save one from Mission Control and confirm it in Compass, start one from the search box or a building, see them in your Compass reports, and get "Atlas suggests" fixes. Seven department leads now have the tools their work needs, and "no publishing" is no longer held as publishing (#638)

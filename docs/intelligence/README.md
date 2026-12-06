@@ -16,17 +16,18 @@ settings done), **Simulated** (dry run only), **Planned**.
 |---|---|---|
 | 0 | Architecture assessment | Implemented (this folder) |
 | 1 | Goal Engine slice: words → objective record → plan → team match → approval-ready dry-run mission, in Mission Control's plan card | Implemented, tested, simulated (dry run) |
-| 1b | Persist objectives in `atlas.goals` (after #629/#630); objective list in the existing Strategic objectives tab | Planned |
-| 1c | Objective input from the header search and building panels (same engine) | Planned |
-| 2 | Executive briefings from objectives + missions, filed in the Output Library; bounded loops reuse mission limits | Planned |
-| 3 | Organizational memory categories and provenance on 0003; knowledge relationships table; retrieval budget | Planned |
-| 4 | Team selection across department members; versioned skills registry from work kinds | Planned |
-| 5 | Execution events (`objective.*`, `task.*`) on the missions event table; n8n inventory before any new workflow | Planned |
-| 6 | Decision workspace with weighted matrices; Scenario Lab reuse (`src/intelligenceCore/scenarios.ts`) | Planned |
-| 7 | Evaluation datasets and model routing on the Model Intelligence Lab | Planned |
-| 8 | Improvement proposals and Opportunity Radar | Planned |
-| 9 | Executive dashboard inside existing tabs (no new navigation) | Planned |
-| 10 | City digital twin hooks on existing buildings (verified activity only) | Planned |
+| Gaps | Every work-kind lead holds its work's tools (7 leads were missing grants); a sensitive action Khaneil rules out ("no publishing") isn't held | Implemented, tested |
+| 1b | Save objective: a proposed `OBJ-###` goal in `atlas.goals` (POST strategy/objectives, web, Khaneil only); confirm, pause, drop | Implemented, tested on PGlite; live once #638 merges (no migration) |
+| 1c | Plan an objective from the header search and building panels (opens Mission Control with the words) | Implemented, tested |
+| 2 | Executive briefing: saved objectives and missions in the Compass daily, weekly and monthly reports (page and scheduled site report) | Implemented, tested; the n8n schedule stays a draft until Khaneil publishes it |
+| 3 | Memory rules for an objective: verified facts vs labelled leads, provenance line, retrieval budget, personal domains closed (`memory.ts`) | Implemented (logic), tested; relationship table proposed only ([memory.md](memory.md)) |
+| 4 | Skills registry from work kinds with versions; team ranking across a department (`skills.ts`) | Implemented (logic), tested |
+| 5 | Execution events `objective.*` and `task.*` in `mission_events`' shape (`events.ts`) | Implemented (logic), tested; not written to the database yet |
+| 6 | Weighted decision matrix that files Khaneil's choice in the Compass decision journal (`decisions.ts`) | Implemented (logic), tested; no screen yet |
+| 7 | Evaluation set with a pass-all gate; model routing per plan step, tier 0 while AI spend is paused (`evaluation.ts`) | Implemented, tested; simulated (no model calls until Jan 1) |
+| 8 | Improvement proposals ("Atlas suggests" in the plan card), suggestions only (`improvements.ts`) | Implemented, tested |
+| 9 | Saved objectives in the Compass Overview and Objectives tab (no new navigation) | Implemented, tested |
+| 10 | City hooks: a building's panel shows live mission work n8n accepted, verified only (`city.ts`) | Implemented, tested; no 3D change |
 
 Standing limits: dry runs until Khaneil OKs live; no n8n workflow published without his OK; no
 migration applied without his OK; no new tabs; agents get desks, buildings don't move.
@@ -41,3 +42,13 @@ migration applied without his OK; no new tabs; agents get desks, buildings don't
 - Tests: `src/objectives/objectives.test.ts` (lifecycle, decomposition, matching, five end-to-end
   scenarios: Benjaire product research, business revenue, technical feasibility, career gap,
   competitor research). Screens: `visual/goal-engine.web.ts`.
+
+## Phases 1b to 10 code (2026-12-06, Khaneil: "finish phases and fix gaps")
+
+- `src/objectives/persist.ts` + `server/data/strategy.ts` `saveObjective`, `confirmObjective`: saved objectives.
+- `src/objectives/entry.ts`: header search and building panel entry points.
+- `src/strategy/reports.ts` "Mission Control" fact; `server/data/strategyReports.ts` reads missions by state.
+- `src/objectives/memory.ts`, `skills.ts`, `events.ts`, `decisions.ts`, `evaluation.ts`, `improvements.ts`, `city.ts`.
+- Not done, on purpose: no migration (the memory relationship table is a proposal), no n8n workflow,
+  no model calls, no 3D change. The event rows aren't written yet: the missions engine writes them
+  once an objective is linked to a mission (after #630 adds goal linking).
