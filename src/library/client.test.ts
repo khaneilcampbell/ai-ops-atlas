@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canChangeLibrary, canOpenOnMac, fetchOutput, fetchOutputs, fetchTextPreview, imageSource, libraryAvailability, openOnMac, reconcileReportsOnce, saveOnMac, WEBSITE_SYNC_OFF, type Ask } from "./client";
+import { canChangeLibrary, canOpenOnMac, closeLibrary, libraryOpenedFor, openLibrary, fetchOutput, fetchOutputs, fetchTextPreview, imageSource, libraryAvailability, openOnMac, reconcileReportsOnce, saveOnMac, WEBSITE_SYNC_OFF, type Ask } from "./client";
 
 // The Mac app reads the Library through its Rust shell (src-tauri/src/library.rs) with the website
 // sync key. These check what the drawer asks for and how each answer becomes what it shows.
@@ -70,5 +70,19 @@ describe("Output Library in the Mac app", () => {
       throw WEBSITE_SYNC_OFF;
     };
     await expect(openOnMac("out_0123456789abcdef0123", 2, "Brief.pdf", off)).rejects.toThrow(WEBSITE_SYNC_OFF);
+  });
+});
+
+describe("opening the drawer for one agent", () => {
+  beforeEach(() => { vi.stubGlobal("document", { activeElement: null }); vi.stubGlobal("HTMLElement", class {}); });
+  afterEach(() => vi.unstubAllGlobals());
+  it("starts filtered to that agent, and closing forgets it", () => {
+    openLibrary({ agent: "site-builder" });
+    expect(libraryOpenedFor()).toBe("site-builder");
+    closeLibrary();
+    expect(libraryOpenedFor()).toBe("");
+    openLibrary();
+    expect(libraryOpenedFor()).toBe("");
+    closeLibrary();
   });
 });

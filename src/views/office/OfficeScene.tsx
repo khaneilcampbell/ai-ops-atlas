@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useGLTF } from "@react-three/drei";
 import { usePageVisible, usePowerProfile } from "../../lib/power";
 import { FramePacer } from "../map3d/pacer";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -25,6 +26,9 @@ import { residentsLabel } from "../../catalog/roles";
 import { OFFICE_COLORS as C } from "./palette";
 import { AgentHologram, OrgBands } from "./AgentHologram";
 import { orgBands, type HologramData } from "./officeOrg";
+import type { Station, StationState } from "../../nina/studio";
+import { NINA_OFFICE, officeScale } from "../../nina/officeLayout";
+import { relative } from "../../lib/time";
 
 /** One desk's worth of display data, prepared by the office layer from verified sources. */
 export interface DeskData {
@@ -63,6 +67,8 @@ interface Props {
   selected: string | null;
   onSelect: (agentId: string | null) => void;
   api: React.MutableRefObject<OfficeApi | null>;
+  /** Nina's Website Operations Studio (src/nina/studio.ts), on a shared floor of the Projects & Portfolio Studio. */
+  studio?: { floor: number; name: string; stations: Station[] };
 }
 
 /** VirtualOffice: an open-roof cutaway of a project's headquarters, one workstation per agent. */
@@ -84,9 +90,9 @@ export default function OfficeScene(props: Props) {
         {props.floor!==undefined&&<Box p={[0,-0.06,props.plan.d/2+1]} s={[props.plan.w+0.4,0.12,2.2]} m={MAT.floor}/>}
         {isAtlasHq(props.plan.projectId)&&<AtlasHqShell w={props.plan.w} d={props.plan.d} level={level} night={props.light==="night"}/>}
         {isCommerceInterior(props.plan.projectId)&&<CommerceShell w={props.plan.w} d={props.plan.d} level={level} night={props.light==="night"}/>}
-        <OfficeEnvironment shell={isAtlasHq(props.plan.projectId)||isCommerceInterior(props.plan.projectId)} fittings={isCommerceInterior(props.plan.projectId)?fixtures(props.plan.w,props.plan.d):undefined} plan={props.plan} wall={level<4?{...props.wall,line:["Welcome · Reception & business lobby","Collaboration · Meeting rooms","Research · Planning suites","Review · Training & expansion"][level]}:props.wall} light={props.light} residents={residentsLabel(desks.length,props.automations??0)} lighting={props.floor!==-1||level===4}/>
+        <OfficeEnvironment shell={isAtlasHq(props.plan.projectId)||isCommerceInterior(props.plan.projectId)} fittings={isCommerceInterior(props.plan.projectId)?fixtures(props.plan.w,props.plan.d):undefined} plan={props.plan} wall={level<4?{...props.wall,line:props.studio?.floor===level?`${props.studio.name} · Nina Petrova's office`:["Welcome · Reception & business lobby","Collaboration · Meeting rooms","Research · Planning suites","Review · Training & expansion"][level]}:props.wall} light={props.light} residents={residentsLabel(desks.length,props.automations??0)} lighting={props.floor!==-1||level===4}/>
         {(level===0||props.floor===undefined)&&<LobbyEntrance z={isAtlasHq(props.plan.projectId)?shellAxes(props.plan.w,props.plan.d).b:isCommerceInterior(props.plan.projectId)?frontZ(commerceOutline(props.plan.w,props.plan.d),0):props.plan.d/2+0.08} width={1.4} height={2.2}/>}
-        {level<4&&!desks.some(d=>(d.floor??4)===level)&&!(level===0&&isCommerceInterior(props.plan.projectId))&&<SharedFloor plan={props.plan} floor={level}/>}
+        {level<4&&!desks.some(d=>(d.floor??4)===level)&&!(level===0&&isCommerceInterior(props.plan.projectId))&&(props.studio?.floor===level?<WebsiteStudio plan={props.plan} stations={props.studio.stations} night={props.light==="night"}/>:<SharedFloor plan={props.plan} floor={level}/>)}
         {props.floor!==undefined&&<group position={[0,0,props.plan.d/2+1.1]} scale={[props.plan.w/16,1,1]}><ElevatorLanding door={isAtlasHq(props.plan.projectId)?0:undefined} lobbyWalk={false} level={level} reduced={reduced} labels={props.floor!==-1}/></group>}
         {desks.some(d=>(d.floor??4)===level)&&<WorkflowFloor desks={desks.filter(d=>(d.floor??4)===level)}/>}
         {desks.some(d=>(d.floor??4)===level)&&<LevelBands desks={desks} level={level}/>}
@@ -108,6 +114,69 @@ function SharedFloor({plan,floor}:{plan:OfficePlan;floor:number}) {
     <Box p={[0,0.03,0]} s={[w*0.65,0.04,d*0.6]} m={MAT.rug}/>
     {floor===0?<group><Box p={[0,0.55,-d*0.2]} s={[Math.min(4,w*0.5),1.1,0.85]} m={MAT.trim}/><Box p={[0,1.12,-d*0.2]} s={[Math.min(4.2,w*0.52),0.08,1]} m={MAT.oak}/>{[-1,1].map(side=><group key={side}><Box p={[side*w*0.27,0.3,d*0.17]} s={[1.7,0.5,0.8]} m={MAT.chair}/><Box p={[side*w*0.27,0.65,d*0.17-0.35]} s={[1.7,0.6,0.12]} m={MAT.chair}/></group>)}</group>:<group>{[-1,1].map(side=><group key={side}><Box p={[side*w*0.23,0.75,0]} s={[Math.min(2.5,w*0.3),0.12,2]} m={MAT.oak}/>{[-1,1].map(row=><Box key={row} p={[side*w*0.23,0.4,row*1.35]} s={[0.65,0.7,0.6]} m={MAT.chair}/>)}</group>)}</group>}
     <Box p={[w/2-0.55,1.1,-d/2+0.15]} s={[0.9,2.2,0.08]} m={MAT.steel}/>
+  </group>;
+}
+
+/** How a studio station's screen reads: the office's own status colours, with words for a capability, not an agent. */
+const STATION_LOOK: Record<StationState, { state: Runtime["state"]; label: string }> = {
+  healthy: { state: "working", label: "Healthy" },
+  attention: { state: "awaiting", label: "Needs attention" },
+  failing: { state: "failed", label: "Failing" },
+  draft: { state: "stale", label: "Draft, awaiting Khaneil" },
+  off: { state: "unknown", label: "Not measured" },
+};
+const STATION_ICON: Record<string, ToolIcon> = { reliability: "refresh", engineering: "github", security: "github", search: "nodes", strategy: "sparkles" };
+
+/** Nina's Website Operations Studio: her private corporate office, modelled in Blender (Higgsfield 3D Jutsu,
+ * assets/nina-office), with each real capability live on one screen of the media wall. No controls. */
+function WebsiteStudio({plan,stations,night}:{plan:OfficePlan;stations:Station[];night:boolean}) {
+  const s=officeScale(plan.w,plan.d);
+  return <group scale={[s,s,s]}>
+    <Suspense fallback={null}><NinaOfficeRoom/></Suspense>
+    {stations.slice(0,NINA_OFFICE.screens.length).map((st,i)=><StudioScreen key={st.id} st={st} at={NINA_OFFICE.screens[i]} night={night}/>)}
+  </group>;
+}
+
+/** The Blender room: one mesh per material, lights and camera from the source scene left out. */
+function NinaOfficeRoom() {
+  const {scene}=useGLTF(`${import.meta.env.BASE_URL}${NINA_OFFICE.model}`);
+  const room=useMemo(()=>{
+    const r=scene.clone(true),drop:THREE.Object3D[]=[];
+    r.traverse(o=>{
+      if((o as THREE.Light).isLight||(o as THREE.Camera).isCamera){drop.push(o);return;}
+      const m=o as THREE.Mesh;
+      if(m.isMesh){
+        const mat=m.material as THREE.MeshStandardMaterial;
+        const glass=mat.transparent;
+        if(glass)mat.depthWrite=false;
+        m.castShadow=!glass;m.receiveShadow=true;
+      }
+    });
+    drop.forEach(o=>o.removeFromParent());
+    return r;
+  },[scene]);
+  return <primitive object={room}/>;
+}
+
+function StudioScreen({st,at,night}:{st:Station;at:{x:number;y:number;z:number};night:boolean}) {
+  const look=STATION_LOOK[st.state];
+  const accent=STATE_COLOR[look.state];
+  const icon=STATION_ICON[st.id]??"nodes";
+  const when=`${st.source}${st.at?` · ${relative(st.at)}`:""}`;
+  // The screen text is the dashboard row itself; textures redraw only when it changes.
+  const screen=useMemo(()=>screenTexture({name:st.label,icon,accent,state:look.state==="working"?"idle":look.state,task:st.line,when,label:look.label,color:accent}),[st.label,icon,accent,look,st.line,when]);
+  const plate=useMemo(()=>plateTexture(st.label,accent,icon),[st.label,accent,icon]);
+  useEffect(()=>()=>screen.dispose(),[screen]);
+  useEffect(()=>()=>plate.dispose(),[plate]);
+  const glow=st.state==="off"?0.1:0.25+(night?0.15:0);
+  const {w,h}=NINA_OFFICE.screen;
+  return <group position={[at.x,at.y,at.z+0.004]}>
+    <mesh><planeGeometry args={[w,h]}/><meshBasicMaterial map={screen} toneMapped={false}/></mesh>
+    <mesh position={[0,-h/2-0.16,0]}><planeGeometry args={[w*0.9,w*0.17]}/><meshBasicMaterial map={plate} toneMapped={false} transparent/></mesh>
+    <mesh position={[0,-h/2-0.55,0.32]} rotation={[-Math.PI/2,0,0]} raycast={()=>null}>
+      <planeGeometry args={[w*0.9,0.4]}/>
+      <meshBasicMaterial color={accent} transparent opacity={glow*0.3} blending={THREE.AdditiveBlending} depthWrite={false}/>
+    </mesh>
   </group>;
 }
 
