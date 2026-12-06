@@ -41,6 +41,8 @@ export function scoped(data: BusinessData, f: BusinessFilter): BusinessData {
     sales,
     expenses,
     products: keep(data.products).filter((p) => !f.product || p.productRef === f.product),
+    fbaCandidates: keep(data.fbaCandidates),
+    fbaDecisions: keep(data.fbaDecisions),
   };
 }
 

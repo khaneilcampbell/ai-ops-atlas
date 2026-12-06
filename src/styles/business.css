@@ -79,3 +79,37 @@
 }
 .biz-stripe-plan .task-actions { margin-top: var(--space-5); }
 .biz-stripe .table { margin-top: var(--space-3); }
+
+/* Amazon FBA pilot (Business > Products), Journey layout: answers, numbered steps, folded details. */
+.fba-pilot { margin-bottom: var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); }
+.fba-title { margin: 0; font-size: var(--text-lg); }
+.fba-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+.fba-answers .num { font-size: var(--text-lg); overflow-wrap: anywhere; }
+.fba-steps { margin: 0; padding-left: var(--space-8); display: flex; flex-direction: column; gap: var(--space-6); }
+.fba-steps > li > h3 { margin: 0 0 var(--space-3); font-size: var(--text-md); }
+.fba-candidate { margin-bottom: var(--space-4); display: block; }
+.fba-candidate > summary, .fba-fold > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.fba-candidate[open] > summary { margin-bottom: var(--space-4); }
+.fba-candidate section { margin-top: var(--space-5); }
+.fba-new, .fba-decide { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }
+.fba-new .task-row, .fba-decide .task-row, .fba-new > label, .fba-decide > label { width: 100%; }
+.fba-figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3) var(--space-5); }
+.fba-figure { display: flex; gap: var(--space-2); }
+.fba-figure input { flex: 1 1 auto; min-width: 0; }
+.fba-rule { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+.fba-brief { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
+.fba-brief th, .fba-brief td { text-align: left; vertical-align: top; padding: var(--space-3); border-bottom: 1px solid var(--sage-200); }
+.fba-fold { margin-top: var(--space-3); }
+.fba-checklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-4); }
+.fba-pilot .chip.ok { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
+.fba-pilot .chip.warn { color: var(--gold-deep); border-color: var(--gold); background: var(--gold-soft); }
+@media (max-width: 720px) {
+  .fba-answers { grid-template-columns: 1fr; }
+  .fba-steps { padding-left: var(--space-6); }
+  .fba-brief thead { display: none; }
+  .fba-brief, .fba-brief tbody, .fba-brief tr, .fba-brief td { display: block; width: 100%; }
+  .fba-brief tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--sage-200); }
+  .fba-brief td { border: 0; padding: var(--space-1) 0; }
+  .fba-brief td::before { content: attr(data-label); display: block; font-size: var(--text-xs, 11px); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+  .fba-brief td:first-child::before { content: none; }
+}

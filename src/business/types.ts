@@ -279,6 +279,70 @@ export interface MarketplaceListing {
   approvedAt?: string;
 }
 
+// ── Amazon FBA product pilot (src/business/fbaPilot.ts) ────────────────────────
+
+/** A money amount in US cents. `cents: null` means unknown, never zero. */
+export interface FbaFigure {
+  cents: number | null;
+  /** "quoted" came from a supplier or Amazon's calculator for this product; "estimate" is Khaneil's working number. */
+  basis: "quoted" | "estimate";
+}
+
+export type FbaEvidenceKind = "demand" | "competition";
+
+/** One dated observation. `observedOn` (YYYY-MM-DD) is when Khaneil saw it; null means undated. */
+export interface FbaEvidence {
+  id: string;
+  kind: FbaEvidenceKind;
+  summary: string;
+  source: string;
+  observedOn: string | null;
+}
+
+/** Khaneil's review. "ready" counts only while the evidence rule passes (see `candidateStatus`). */
+export type FbaReview = "research" | "ready" | "pass";
+
+export interface FbaCandidate {
+  id: string;
+  rev: number;
+  provenance: Provenance;
+  name: string;
+  niche: string;
+  differentiation: string;
+  evidence: FbaEvidence[];
+  sellingPrice: FbaFigure;
+  supplierQuote: FbaFigure;
+  /** Minimum order quantity from a supplier quote; null = unknown. */
+  moq: number | null;
+  landedCost: FbaFigure;
+  amazonFees: FbaFigure;
+  /** Ad cost per unit sold, and the assumption behind it (e.g. "$0.80 CPC, 10% conversion"). */
+  adCost: FbaFigure;
+  adAssumption: string;
+  openQuestions: string[];
+  review: FbaReview;
+  createdBy: Actor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FbaDecisionChoice = "sample" | "investigate" | "pass";
+
+/** A decision Khaneil recorded by hand on the decision brief. Kept as history, never edited. */
+export interface FbaDecision {
+  id: string;
+  rev: number;
+  provenance: Provenance;
+  candidateId: string | null;
+  candidateName: string;
+  choice: FbaDecisionChoice;
+  rationale: string;
+  /** The candidate's estimated contribution per unit when the decision was made; null = unknown. */
+  contributionCents: number | null;
+  decidedBy: Actor;
+  decidedAt: string;
+}
+
 // ── The stored file ──────────────────────────────────────────────────────────
 
 export interface BusinessData {
@@ -288,8 +352,10 @@ export interface BusinessData {
   sales: Sale[];
   expenses: Expense[];
   products: ProductOpportunity[];
+  fbaCandidates: FbaCandidate[];
+  fbaDecisions: FbaDecision[];
 }
 
 export type Collection = keyof BusinessData;
 
-export const EMPTY_DATA: BusinessData = { goals: [], leads: [], customers: [], sales: [], expenses: [], products: [] };
+export const EMPTY_DATA: BusinessData = { goals: [], leads: [], customers: [], sales: [], expenses: [], products: [], fbaCandidates: [], fbaDecisions: [] };

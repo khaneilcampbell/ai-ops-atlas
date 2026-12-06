@@ -8,6 +8,7 @@ import { addFeedback, addListingVersion, approveListing, draftProduct, milestone
 import { money } from "../../business/revenue";
 import { businessStore } from "../../business/store";
 import { GATED_STAGES, PRODUCT_STAGES, PRODUCT_STAGE_LABEL, type BusinessData, type ProductOpportunity } from "../../business/types";
+import { FbaPilot } from "./FbaPilot";
 import { Empty, ErrorLine, Field, ME, nowIso, Panel, ProvChip, ProvenanceFields, today } from "./parts";
 
 const LISTING_LABEL = { draft: "Draft", approved: "Approved, ready to publish", published: "Published" } as const;
@@ -42,6 +43,7 @@ export function ProductsTab({ data, filter }: { data: BusinessData; filter: Busi
 
   return (
     <>
+      <FbaPilot data={data} provenance={filter.provenance} />
       <div className="biz-actions-row">
         <p className="muted small">Every product follows Research, Evaluate, Approve, Build, Test, Launch, Measure. Build, Launch and Measure need your approval. Atlas can't publish to the marketplace; you publish, then record the live page here.</p>
         <button className="btn primary" onClick={() => setForm(true)}><Icon name="plus" size={14} /> New product</button>
