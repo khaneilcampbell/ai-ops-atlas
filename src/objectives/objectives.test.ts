@@ -436,3 +436,20 @@ describe("Phase 8: improvement proposals", () => {
     expect(proposalsFor(clean, AGENTS).filter((p) => p.kind === "grant")).toEqual([]);
   });
 });
+
+describe("Phase 10: city hooks", () => {
+  const NOW_MS = Date.parse("2026-12-06T12:00:00Z");
+  const task = (over: object) => ({ id: "t", key: "t", title: "t", kind: "work", department: "product_growth", work: "commercial.pricing", agentId: "commerce-operations-manager", agentName: "Sofia", state: "running", dependsOn: [], reviews: null, runIf: null, outcome: null, attempts: 1, revisions: 0, maxCostUsd: 1, costUsd: 0, approvalId: null, externalExecutionId: "1590", blockedReason: null, error: null, findings: [], deliverables: [], startedAt: null, finishedAt: null, ...over });
+  const mission = (code: string, mode: string, tasks: object[]) => ({ code, mode, tasks }) as never;
+  it("lights a building only for live work n8n accepted, never for dry runs or simulation", async () => {
+    const { cityActivity } = await import("./city");
+    const { DEPARTMENTS } = await import("../missions/departments");
+    const tower = DEPARTMENTS.find((d) => d.id === "product_growth")!.projectId;
+    const a = cityActivity([mission("ATLAS-004", "live", [task({}), task({ state: "running", externalExecutionId: null })]), mission("ATLAS-005", "dry_run", [task({})])], NOW_MS);
+    expect(a).toEqual([{ projectId: tower, department: "Product & Growth", signal: "working", label: "1 task running for ATLAS-004", missions: ["ATLAS-004"] }]);
+    const done = cityActivity([mission("ATLAS-006", "live", [task({ state: "completed", deliverables: ["brief"], finishedAt: "2026-12-06T10:00:00Z" })])], NOW_MS);
+    expect(done[0].signal).toBe("finished");
+    expect(cityActivity([mission("ATLAS-006", "live", [task({ state: "completed", deliverables: ["brief"], finishedAt: "2026-12-01T10:00:00Z" })])], NOW_MS)).toEqual([]);
+    expect(cityActivity([mission("A", "live", [task({}), task({ state: "failed" })])], NOW_MS)[0].signal).toBe("blocked");
+  });
+});
