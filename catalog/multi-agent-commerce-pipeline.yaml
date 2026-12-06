@@ -25,7 +25,7 @@ agents:
     name: Design Run
     purpose: >-
       n8n workflow that takes the next product idea, has Claude write the listing and a design brief,
-      then has Claude make the product and six listing images in Canva and emails Khaneil an approval link.
+      then has Claude make the product in Canva and Orshot make six listing images, and emails Khaneil an approval link.
     framework: n8n
     owned_by: commerce-operations-manager            # owning agent, added at Khaneil's request 2026-11-13
     feeds: [shopify-publisher]   # verified 2026-11-24: its approval email links the approve form that Approve and Publish Product runs on
@@ -43,6 +43,8 @@ agents:
         event: Add product idea published with the Atlas Start webhook on Khaneil's OK; ideas can now be queued from the Atlas Task Center as well as the form
       - at: 2026-12-05
         event: "Paused at Khaneil's request: Commerce · Design product unpublished in n8n (last live version dde928aa) because Canva credits are out and runs made no designs"
+      - at: 2026-12-06
+        event: "Khaneil picked Orshot for the six listing images (Canva keeps the product). Saved in n8n as an unpublished version with one pinned test run (2240); when Canva makes no product the draft is still saved with its images and the email says the product is still to build"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/Pu57gD8f9Dz9gIbq
@@ -50,9 +52,12 @@ agents:
         url: https://khancam15.app.n8n.cloud/form/commerce-idea
       - label: Add product idea n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/1Dc7L3hYKdbTWL2F
+      - label: Orshot listing image template
+        url: https://orshot.com/workspace/khans-workspace-923/templates/studio/53517
     permissions:
       - Anthropic, through the n8n credential on Claude Writes Brief and Claude Sonnet
       - 'Canva, through the Canva node and the Canva MCP connector: creates designs in Khaneil''s account'
+      - 'Orshot, through the n8n credential Orshot: renders listing images from template 53517 (free plan, 100 a month)'
       - 'Resend API: approval and failure emails to Khaneil only'
       - 'n8n data table commerce_products: reads ideas, writes drafts'
     registry:
@@ -70,14 +75,15 @@ agents:
           - Each idea becomes a Canva product, six listing images and a draft listing
           - Khaneil approves every product before it goes on sale
       responsibilities:
-        tasks: [Pick the oldest idea or a retry, Write the listing and Canva brief with Claude, Make the product and six listing images in Canva, Save the draft, Email Khaneil an approval link, Email Khaneil when a run fails]
-        tools: [n8n Cloud, Claude (claude-sonnet-5-5), Canva, n8n data tables, Resend]
+        tasks: [Pick the oldest idea or a retry, Write the listing and Canva brief with Claude, Make the product in Canva, Render six listing images in Orshot, Save the draft, Email Khaneil an approval link, Email Khaneil when a run fails]
+        tools: [n8n Cloud, Claude (claude-sonnet-5-5), Canva, Orshot, n8n data tables, Resend]
         inputs: [Ideas from the Add product idea form]
-        outputs: [Canva product and listing images, Draft row in commerce_products, Approval email]
+        outputs: [Canva product, Orshot listing images, Draft row in commerce_products, Approval email]
         dependencies:
           - Add product idea form
           - Claude (claude-sonnet-5-5)
           - Canva
+          - Orshot
           - Resend
         limitations:
           - At most 2 new designs per 7 days
@@ -95,7 +101,7 @@ agents:
         trigger_type: scheduled
         schedule: Monday and Thursday 10am
         environment: n8n
-        stages: [Pick idea, Claude brief, Canva design, Save draft, Approval email]
+        stages: [Pick idea, Claude brief, Canva design, Orshot images, Save draft, Approval email]
       governance:
         autonomy: 2
         autonomy_note: Makes designs and drafts on its own; nothing goes on sale until Khaneil approves on the approve page. A failed idea is retried up to 3 times and Khaneil gets an email each time.
