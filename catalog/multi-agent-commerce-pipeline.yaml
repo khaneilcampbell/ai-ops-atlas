@@ -1374,3 +1374,143 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/multi-agent-commerce-pipeline.md#commerce-operations-manager
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Commercialization: takes an approved, validated product to a published listing and its first verified sale.'
+        serves:
+        - LS-003
+        - BJR-001
+        owns:
+        - LS-003
+        accountable_to: Khaneil
+        automations:
+          commerce-loop: execute
+          shopify-publisher: execute
+          order-delivery: execute
+          sales-sync: understand
+          atlas-sales-feed: observe
+          commerce-tests: observe
+        plays:
+        - key: listing-draft
+          title: Draft a listing and design
+          serves:
+          - LS-003
+          level: execute
+          evidence:
+            state: configured
+            proof: 2 runs to 2026-12-03; design step unpublished 2026-12-05 (Canva credits out), workflow paused
+          trigger: schedule
+          cadence: 0 10 * * 1,4
+          inputs:
+          - A validated product brief
+          runs:
+          - commerce-loop
+          deliverable:
+            key: listing-draft
+            format: record
+            home: email
+          done_when: A listing and design wait for Khaneil's approval
+          verify:
+            by: khaneil
+            evidence:
+            - Approval email
+            - n8n execution id
+        - key: approved-launch
+          title: Publish an approved listing
+          serves:
+          - LS-003
+          - BJR-001
+          level: execute
+          evidence:
+            state: configured
+            proof: One run stuck 'running' since 2026-11-11; no completed publish recorded
+          trigger: event
+          inputs:
+          - Khaneil's approval form
+          runs:
+          - shopify-publisher
+          - order-delivery
+          deliverable:
+            key: published-listing
+            format: record
+            home: atlas
+          done_when: The listing Khaneil approved is live and its first sale is recorded
+          verify:
+            by: khaneil
+            evidence:
+            - Shop listing URL
+            - Stripe sale in the sales feed
+        - key: weekly-sales
+          title: Weekly sales email
+          serves:
+          - LS-003
+          level: understand
+          evidence:
+            state: verified
+            proof: Sales sync 2026-11-30 (atlas.agent_runs)
+          trigger: schedule
+          cadence: 0 9 * * 1
+          inputs:
+          - Shop and Stripe sales
+          runs:
+          - sales-sync
+          - atlas-sales-feed
+          deliverable:
+            key: weekly-sales
+            format: email
+            home: email
+          done_when: One email with the week's sales
+          verify:
+            by: benjaire-ops-monitor
+            evidence:
+            - n8n execution id
+        - key: pipeline-tests
+          title: Keep the pipeline tested
+          serves:
+          - LS-003
+          level: observe
+          evidence:
+            state: configured
+            proof: Last ran 2026-11-11
+          trigger: event
+          inputs:
+          - Pipeline code changes
+          runs:
+          - commerce-tests
+          deliverable:
+            key: pipeline-tests
+            format: evidence
+            home: github
+          done_when: Pipeline tests pass on every change
+          verify:
+            by: atlas-release-manager
+            evidence:
+            - GitHub check runs
+        kpis:
+        - name: Products launched with a verified first sale
+          goal: LS-003
+          unit: count
+          target: 1 product live with its first sale by 2027-02-28 (Khaneil, 2026-12-06)
+          source: goal_measurements
+        collaborates:
+        - benjaire-product-lab
+        - benjaire-shop-manager
+        - benjaire-ops-monitor
+        - benjaire-inquiry-manager
+        authority:
+          autonomy: 1
+          approvals:
+          - customer_message
+          - financial
+          - production_deploy
+          never:
+          - Publish without Khaneil's approval
+          - Change a price on its own
+          - Issue a refund
+        budget:
+          monthly_cap_usd: 4
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
+          - Two designs in 7 days

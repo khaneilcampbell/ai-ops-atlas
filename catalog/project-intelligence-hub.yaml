@@ -708,6 +708,196 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/project-intelligence-hub.md#agent-operations-lead
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Strategic operations: prioritizes Khaneil''s confirmed objectives, coordinates the agents that serve them and plans delegated execution.'
+        serves:
+        - LSD-001
+        - LSD-002
+        - LSD-003
+        - LS-009
+        owns:
+        - LSD-001
+        - LSD-002
+        - LSD-003
+        - LS-009
+        accountable_to: Khaneil
+        automations:
+          atlas-executive: decide
+          agent-registry-sync: observe
+          atlas-agent-factory: decide
+          atlas-step-runner: execute
+          atlas-task-writer: execute
+          atlas-compass-reports: understand
+        plays:
+        - key: objective-priorities
+          title: Rank confirmed objectives and name the next move for each
+          serves:
+          - LSD-001
+          - LSD-002
+          - LSD-003
+          level: decide
+          evidence:
+            state: verified
+            proof: Compass reports run 2080, 2026-12-06 (daily brief saved)
+          trigger: schedule
+          cadence: 30 6 * * *
+          inputs:
+          - Confirmed atlas.goals rows
+          - Verified goal_measurements
+          - Open missions and tasks
+          runs:
+          - atlas-compass-reports
+          deliverable:
+            key: daily-brief
+            format: md
+            home: library
+          done_when: A daily brief ranks every confirmed objective with its next move
+          verify:
+            by: khaneil
+            evidence:
+            - Library file with the n8n execution id
+        - key: objective-plan
+          title: Plan an approved objective as a mission
+          serves:
+          - LSD-001
+          - LSD-002
+          - LSD-003
+          level: decide
+          evidence:
+            state: verified
+            proof: Mission ATLAS-002 planned and delegated 2026-12-04 (n8n exec 1590)
+          trigger: on_request
+          inputs:
+          - An objective Khaneil approved
+          - Contracts of the agents that serve it
+          runs:
+          - atlas-executive
+          work_kind: mission.plan
+          deliverable:
+            key: mission-plan
+            format: record
+            home: mission
+          done_when: Khaneil approves a checked plan whose mission carries the goal code
+          verify:
+            by: khaneil
+            evidence:
+            - atlas.missions row with goal_id
+            - mission_events plan.approved
+        - key: delegated-tasks
+          title: File and dispatch delegated tasks
+          serves:
+          - LS-009
+          level: execute
+          evidence:
+            state: verified
+            proof: Task desk run 2026-12-05 12:30 UTC (n8n aYk4xDGoE4HgAi2G)
+          trigger: schedule
+          cadence: 30 7 * * *
+          inputs:
+          - Failed n8n runs
+          - Approved mission steps
+          runs:
+          - atlas-task-writer
+          - atlas-step-runner
+          deliverable:
+            key: delegated-task
+            format: record
+            home: atlas
+          done_when: Every failed run and approved step has one Task Center task with an owner
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - atlas.tasks rows with source run ids
+        - key: registry-sync
+          title: Keep the Agent Registry sheet true
+          serves:
+          - LS-009
+          level: observe
+          evidence:
+            state: verified
+            proof: Registry Sheet Sync, 2 runs to 2026-12-05 (atlas.agent_runs)
+          trigger: schedule
+          cadence: 0 */4 * * *
+          inputs:
+          - The catalog
+          - n8n workflow list
+          runs:
+          - agent-registry-sync
+          deliverable:
+            key: registry-sheet
+            format: record
+            home: sheet
+          done_when: The registry sheet matches the catalog
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - Sheet updated time
+            - n8n execution id
+        - key: capability-gap
+          title: Propose one capability for an uncovered objective
+          serves:
+          - LS-009
+          level: decide
+          evidence:
+            state: configured
+            proof: Agent Factory last ran 2026-11-30; no objective-gated version yet
+          trigger: schedule
+          cadence: 0 8 * * 1
+          inputs:
+          - Objectives no contract serves
+          runs:
+          - atlas-agent-factory
+          deliverable:
+            key: capability-gap-proposal
+            format: email
+            home: email
+          done_when: One proposal, approved or rejected by Khaneil
+          verify:
+            by: khaneil
+            evidence:
+            - Khaneil's decision in atlas.decisions
+        kpis:
+        - name: Career objectives with a ranked next move Khaneil agreed
+          goal: LSD-001
+          unit: percent
+          target: 100% of confirmed career objectives each week
+          source: owner_confirmation
+        - name: Business objectives with a ranked next move Khaneil agreed
+          goal: LSD-002
+          unit: percent
+          target: 100% of confirmed business objectives each week
+          source: owner_confirmation
+        - name: Finance objectives with a ranked next move Khaneil agreed
+          goal: LSD-003
+          unit: percent
+          target: 100% once LS-005/LS-006 are confirmed
+          source: owner_confirmation
+        - name: Hours reclaimed through automation
+          goal: LS-009
+          unit: hours
+          target: Target set by Khaneil when LS-009 is confirmed
+          source: goal_measurements
+        collaborates:
+        - atlas-executive
+        - atlas-health-monitor
+        - documentation-lead
+        - career-studio-lead
+        - commerce-operations-manager
+        authority:
+          autonomy: 1
+          approvals:
+          - financial
+          never:
+          - Confirm a goal or approve a plan for Khaneil
+          - Create or activate an agent without Khaneil's approval
+          - Change goal ownership
+        budget:
+          monthly_cap_usd: 3
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -795,3 +985,100 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/project-intelligence-hub.md#documentation-lead
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Organizational knowledge: reusable playbooks and lessons drawn from verified outcomes, filed where every agent can find them.'
+        serves:
+        - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          docs-builder: execute
+          hub-ci: observe
+        plays:
+        - key: docs-check
+          title: Check every doc renders
+          serves:
+          - LS-009
+          level: observe
+          evidence:
+            state: verified
+            proof: hub-ci 100 runs, last 2026-12-01
+          trigger: event
+          inputs:
+          - Pushes and pull requests
+          runs:
+          - hub-ci
+          deliverable:
+            key: docs-check
+            format: evidence
+            home: github
+          done_when: All Markdown sources render
+          verify:
+            by: atlas-release-manager
+            evidence:
+            - GitHub check runs
+        - key: docs-render
+          title: Render docs to DOCX
+          serves:
+          - LS-009
+          level: execute
+          evidence:
+            state: configured
+            proof: Started by hand; no recorded run
+          trigger: on_request
+          inputs:
+          - Project Markdown
+          runs:
+          - docs-builder
+          deliverable:
+            key: docs-docx
+            format: evidence
+            home: github
+          done_when: Styled DOCX files per project
+          verify:
+            by: khaneil
+            evidence:
+            - Generated files
+        - key: playbooks
+          title: Write a playbook from verified outcomes
+          serves:
+          - LS-009
+          level: adapt
+          evidence:
+            state: planned
+          trigger: schedule
+          cadence: 0 10 * * 5
+          inputs:
+          - Verified deliverables
+          - run_feedback verdicts
+          - Khaneil's decisions
+          deliverable:
+            key: playbook
+            format: md
+            home: library
+          done_when: A playbook or lesson that cites the verified outcomes it learned from
+          verify:
+            by: khaneil
+            evidence:
+            - Library file linking the outcomes
+        kpis:
+        - name: Playbooks reused by a later plan
+          goal: LS-009
+          unit: count
+          target: Target set by Khaneil
+          source: owner_confirmation
+        collaborates:
+        - atlas-health-monitor
+        - agent-operations-lead
+        authority:
+          autonomy: 0
+          approvals: []
+          never:
+          - Edit a deliverable's content
+          - Record a lesson from an unverified outcome
+        budget:
+          monthly_cap_usd: 0
+          stop_when:
+          - Khaneil asks it to stop

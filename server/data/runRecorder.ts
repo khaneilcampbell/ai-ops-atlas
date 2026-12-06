@@ -15,8 +15,18 @@
 // under that key, for example task-writer) is left alone, so nothing is counted twice.
 // What is stored: status, times, workflow id, and for callers that have them the model, tokens and
 // cost (and a short summary or error). Never inputs, prompts, outputs or secrets.
+// Attribution (mission contracts step 2, 2026-12-06): a run of an automation that exactly one contract
+// play runs carries input_ref "play:<agent>/<play>", and goal_id when that play serves one goal that is
+// a live row in atlas.goals (src/missions/playIndex.data.ts). Set once, never overwritten, never guessed.
+// It records which goal the run worked for; it is not progress on that goal.
+// Handoffs (2026-12-06, Khaneil "lets start a b d"): when a newly finished, succeeded run belongs to a play
+// that hands its deliverable on (contract `hands_to`, src/missions/handoffIndex.data.ts), each next play is
+// queued once as a Task Center task for its agent. One open task per next play (dedupe_key), so a busy
+// feed never piles work up. A queued task is work waiting, never a result; nothing runs it by itself.
 
 import { FINAL_RUN_STATUSES, type Checked } from "../../src/data/records";
+import { HANDOFF_INDEX, type HandoffTarget } from "../../src/missions/handoffIndex.data";
+import { PLAY_INDEX } from "../../src/missions/playIndex.data";
 import type { Db } from "./db";
 import { AGENT_POLICIES } from "./policy";
 
@@ -29,6 +39,8 @@ export type RecordableStatus = (typeof RECORDABLE_STATUSES)[number];
 export const MAX_RUNS_PER_CALL = 150;
 /** Oldest start accepted. n8n and GitHub keep less than this anyway. */
 export const MAX_AGE_DAYS = 400;
+/** A run hands work on only when it finished this recently, so backfilling old runs queues nothing. */
+export const HANDOFF_WINDOW_HOURS = 48;
 
 export interface AgentRunRecord {
   /** The catalog agent or automation (catalog/*.yaml id) the run belongs to. */
@@ -60,6 +72,8 @@ export interface RecordResult {
   refused: { index: number; reason: string }[];
   /** Atlas's run id for each accepted run, by its position in the input (null when skipped as already recorded). */
   runIds: (string | null)[];
+  /** Task Center tasks queued for the next play (handoffs); 0 when one was already waiting. */
+  handoffsQueued: number;
 }
 
 const CATALOG_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -151,7 +165,7 @@ export function runLinkOf(r: { source: string; workflowId?: string | null; exter
  * rest are kept. Runs inside the caller's transaction when given one.
  */
 export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: { memoryReady: boolean; nowMs?: number }): Promise<RecordResult> {
-  const result: RecordResult = { recorded: 0, updated: 0, unchanged: 0, alreadyRecorded: 0, refused: [], runIds: input.map(() => null) };
+  const result: RecordResult = { recorded: 0, updated: 0, unchanged: 0, alreadyRecorded: 0, refused: [], runIds: input.map(() => null), handoffsQueued: 0 };
   const byKey = new Map<string, { index: number[]; r: AgentRunRecord }>();
   for (const [index, raw] of input.entries()) {
     const c = parseRunRecord(raw, opts.nowMs);
@@ -165,10 +179,12 @@ export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: {
     byKey.set(key, { index: [...(seen?.index ?? []), index], r: c.value });
   }
   if (!byKey.size) return result;
+  const goalIds = idsOf(await goalsByCode(db, [...byKey.values()].map(({ r }) => PLAY_INDEX[r.catalogId]?.goal ?? null)));
   const rows = [...byKey.entries()].map(([key, { r }]) => ({
     idempotency_key: key, agent_id: r.catalogId, aliases: aliasesOf(r.catalogId), source: r.source, workflow_id: r.workflowId ?? null, external_run_id: r.externalId,
     status: r.status, started_at: r.startedAt, finished_at: r.finishedAt ?? null, model: r.model ?? null, input_tokens: r.inputTokens ?? null,
     output_tokens: r.outputTokens ?? null, cost_usd: r.costUsd ?? null, result_summary: r.resultSummary ?? null, error: r.error ?? null,
+    ...attributionOf(r.catalogId, goalIds),
   }));
   const final = `(${FINAL_RUN_STATUSES.map((s) => `'${s}'`).join(", ")})`;
   // A finished run stays finished; anything else takes the newer status.
@@ -177,7 +193,8 @@ export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: {
   const answered = await db.query<{ key: string; id: string | null; outcome: string }>(
     `WITH x AS (
        SELECT * FROM jsonb_to_recordset($1::jsonb) AS t(idempotency_key text, agent_id text, aliases text, source text, workflow_id text, external_run_id text, status text,
-         started_at timestamptz, finished_at timestamptz, model text, input_tokens integer, output_tokens integer, cost_usd numeric, result_summary text, error text)
+         started_at timestamptz, finished_at timestamptz, model text, input_tokens integer, output_tokens integer, cost_usd numeric, result_summary text, error text,
+         input_ref text, goal_id uuid)
      ),
      own AS (
        -- Runs an agent key recorded itself: same external run id under the catalog entry or one of its keys, another key.
@@ -191,6 +208,7 @@ export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: {
               workflow_id = coalesce(x.workflow_id, r.workflow_id), model = coalesce(x.model, r.model),
               input_tokens = coalesce(x.input_tokens, r.input_tokens), output_tokens = coalesce(x.output_tokens, r.output_tokens), cost_usd = coalesce(x.cost_usd, r.cost_usd),
               result_summary = coalesce(x.result_summary, r.result_summary), error = coalesce(x.error, r.error),
+              input_ref = coalesce(r.input_ref, x.input_ref), goal_id = coalesce(r.goal_id, x.goal_id),
               version = r.version + 1, updated_at = now()${heartbeat}
          FROM x
         WHERE r.idempotency_key = x.idempotency_key AND r.agent_id = x.agent_id
@@ -199,12 +217,13 @@ export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: {
             OR (x.workflow_id IS NOT NULL AND r.workflow_id IS DISTINCT FROM x.workflow_id) OR (x.model IS NOT NULL AND r.model IS DISTINCT FROM x.model)
             OR (x.input_tokens IS NOT NULL AND r.input_tokens IS DISTINCT FROM x.input_tokens) OR (x.output_tokens IS NOT NULL AND r.output_tokens IS DISTINCT FROM x.output_tokens)
             OR (x.cost_usd IS NOT NULL AND r.cost_usd IS DISTINCT FROM x.cost_usd)
-            OR (x.result_summary IS NOT NULL AND r.result_summary IS DISTINCT FROM x.result_summary) OR (x.error IS NOT NULL AND r.error IS DISTINCT FROM x.error))
+            OR (x.result_summary IS NOT NULL AND r.result_summary IS DISTINCT FROM x.result_summary) OR (x.error IS NOT NULL AND r.error IS DISTINCT FROM x.error)
+            OR (r.input_ref IS NULL AND x.input_ref IS NOT NULL) OR (r.goal_id IS NULL AND x.goal_id IS NOT NULL))
        RETURNING r.idempotency_key AS key, r.id
      ),
      ins AS (
-       INSERT INTO atlas.agent_runs (idempotency_key, agent_id, workflow_id, external_run_id, status, started_at, finished_at, model, input_tokens, output_tokens, cost_usd, result_summary, error${opts.memoryReady ? ", heartbeat_at" : ""})
-       SELECT x.idempotency_key, x.agent_id, x.workflow_id, x.external_run_id, x.status, x.started_at, x.finished_at, x.model, x.input_tokens, x.output_tokens, x.cost_usd, x.result_summary, x.error${opts.memoryReady ? ", CASE WHEN x.status IN ('queued', 'running') THEN now() END" : ""}
+       INSERT INTO atlas.agent_runs (idempotency_key, agent_id, workflow_id, external_run_id, status, started_at, finished_at, model, input_tokens, output_tokens, cost_usd, result_summary, error, input_ref, goal_id${opts.memoryReady ? ", heartbeat_at" : ""})
+       SELECT x.idempotency_key, x.agent_id, x.workflow_id, x.external_run_id, x.status, x.started_at, x.finished_at, x.model, x.input_tokens, x.output_tokens, x.cost_usd, x.result_summary, x.error, x.input_ref, x.goal_id${opts.memoryReady ? ", CASE WHEN x.status IN ('queued', 'running') THEN now() END" : ""}
          FROM x WHERE x.idempotency_key NOT IN (SELECT idempotency_key FROM own)
           AND NOT EXISTS (SELECT 1 FROM atlas.agent_runs r WHERE r.idempotency_key = x.idempotency_key)
        ON CONFLICT (idempotency_key) DO NOTHING
@@ -232,7 +251,81 @@ export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: {
     for (const i of entry.index) result.runIds[i] = a.id;
   }
   result.refused.sort((a, b) => a.index - b.index);
+  if (opts.memoryReady) {
+    const fresh = answered.filter((a) => a.outcome === "recorded" || a.outcome === "updated").flatMap((a) => byKey.get(a.key)?.r ?? []);
+    result.handoffsQueued = await queueHandoffs(db, handoffsDue(fresh, opts.nowMs ?? Date.now()));
+  }
   return result;
+}
+
+export interface Handoff {
+  from: { agentId: string; play: string; source: RunSource; externalId: string };
+  to: HandoffTarget;
+}
+
+/** The next plays that these newly recorded runs hand work to: succeeded, finished within the window,
+ *  attributed to one play that has `hands_to`. One per next play. */
+export function handoffsDue(runs: readonly AgentRunRecord[], nowMs: number): Handoff[] {
+  const out = new Map<string, Handoff>();
+  for (const r of runs) {
+    if (r.status !== "succeeded" || !r.finishedAt || Date.parse(r.finishedAt) < nowMs - HANDOFF_WINDOW_HOURS * 3_600_000) continue;
+    const a = PLAY_INDEX[r.catalogId];
+    if (!a) continue;
+    for (const to of HANDOFF_INDEX[`${a.agentId}/${a.play}`] ?? [])
+      out.set(handoffKeyOf(to), { from: { agentId: a.agentId, play: a.play, source: r.source, externalId: r.externalId }, to });
+  }
+  return [...out.values()];
+}
+
+/** The Task Center dedupe key: one open task per next play. */
+export const handoffKeyOf = (to: Pick<HandoffTarget, "agentId" | "play">) => `handoff:${to.agentId}.${to.play}`;
+
+/** Queues each handoff as a Task Center task unless one for that play is still open. Returns how many were added. */
+async function queueHandoffs(db: Db, due: readonly Handoff[]): Promise<number> {
+  if (!due.length) return 0;
+  const goals = await goalsByCode(db, due.map((h) => h.to.goal));
+  const rows = due.map((h) => {
+    const g = h.to.goal ? goals.get(h.to.goal) : undefined;
+    return {
+      title: `${h.to.title} (handed over by ${h.from.agentId})`.slice(0, 200),
+      description: `Handoff: ${h.from.agentId}/${h.from.play} finished (${h.from.source} run ${h.from.externalId}). Next play: ${h.to.agentId}/${h.to.play}. Queued work, not progress on a goal.`.slice(0, 4000),
+      area: g?.area ?? "projects",
+      goal_id: g?.id ?? null,
+      created_by: h.from.agentId,
+      dedupe_key: handoffKeyOf(h.to),
+    };
+  });
+  const added = await db.query<{ id: string }>(
+    `INSERT INTO atlas.tasks (title, description, area, status, priority, goal_id, source, origin, created_by, updated_by, dedupe_key)
+     SELECT h.title, h.description, h.area, 'queued', 'medium', h.goal_id, 'agent', 'agent', h.created_by, h.created_by, h.dedupe_key
+       FROM jsonb_to_recordset($1::jsonb) AS h(title text, description text, area text, goal_id uuid, created_by text, dedupe_key text)
+      WHERE NOT EXISTS (SELECT 1 FROM atlas.tasks t WHERE t.dedupe_key = h.dedupe_key AND t.status IN ('queued', 'running', 'blocked', 'awaiting_approval'))
+     ON CONFLICT DO NOTHING
+     RETURNING id::text`,
+    [JSON.stringify(rows)],
+  );
+  return added.length;
+}
+
+const idsOf = (goals: ReadonlyMap<string, { id: string }>) => new Map([...goals].map(([code, g]) => [code, g.id]));
+
+/** The live atlas.goals rows for these goal codes. Before migration 0007 there are no goal codes, so none. */
+async function goalsByCode(db: Db, codes: readonly (string | null)[]): Promise<Map<string, { id: string; area: string }>> {
+  const wanted = [...new Set(codes.filter((c): c is string => !!c))];
+  if (!wanted.length) return new Map();
+  const [has] = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = 'atlas' AND table_name = 'goals' AND column_name IN ('code', 'archived_at')",
+  );
+  if (has?.n !== 2) return new Map();
+  const found = await db.query<{ code: string; id: string; area: string }>("SELECT code, id::text, area FROM atlas.goals WHERE code = ANY($1::text[]) AND archived_at IS NULL", [wanted]);
+  return new Map(found.map((g) => [g.code, { id: g.id, area: g.area }]));
+}
+
+/** input_ref and goal_id for a run of this catalog entry, from the contract play that runs it. */
+export function attributionOf(catalogId: string, goalIds: ReadonlyMap<string, string>): { input_ref: string | null; goal_id: string | null } {
+  const a = PLAY_INDEX[catalogId];
+  if (!a) return { input_ref: null, goal_id: null };
+  return { input_ref: `play:${a.agentId}/${a.play}`, goal_id: (a.goal && goalIds.get(a.goal)) || null };
 }
 
 /** One run, for server code such as the on-demand Run button. Throws when the run is refused. */
