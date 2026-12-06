@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { journeyOf } from "../../objectives/journey";
+import { objectiveSaveOf } from "../../objectives/persist";
+import { canEditStrategy, saveObjectiveGoal } from "../../strategy/client";
 import type { ObjectiveRecord } from "../../objectives/goalEngine";
 import type { MissionPlan } from "../../missions/types";
 
@@ -78,6 +81,27 @@ export function ObjectivePanel({ o, plan }: { o: ObjectiveRecord; plan: MissionP
           Supports {o.strategicAlignment.map((a) => `${a.code} ${a.title}`).join(" and ")} (suggested).
         </p>
       )}
+      <SaveObjective o={o} />
     </section>
+  );
+}
+
+/** Phase 1b: keep the objective as a proposed goal. Web page only (Khaneil's sign-in); runs nothing. */
+function SaveObjective({ o }: { o: ObjectiveRecord }) {
+  const [state, setState] = useState<{ busy: boolean; note: string | null }>({ busy: false, note: null });
+  if (!canEditStrategy())
+    return <p className="mc-meta">To keep this objective, open Atlas on the web page and save it there.</p>;
+  const save = async () => {
+    setState({ busy: true, note: null });
+    const r = await saveObjectiveGoal(objectiveSaveOf(o));
+    setState({ busy: false, note: r.ok ? "Saved as a proposed goal. It runs nothing until you confirm it." : r.message });
+  };
+  return (
+    <div className="mc-j-save">
+      <button type="button" className="mc-pick" disabled={state.busy} onClick={save}>
+        {state.busy ? "Saving…" : "Save objective"}
+      </button>
+      {state.note && <small role="status">{state.note}</small>}
+    </div>
   );
 }

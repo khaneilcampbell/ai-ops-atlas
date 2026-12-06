@@ -1,3 +1,4 @@
+import type { ObjectiveSave } from "../objectives/persist";
 import { useCallback, useEffect, useState } from "react";
 import { invokeCommand } from "../data/client";
 import type { DataOverview } from "../data/records";
@@ -71,3 +72,6 @@ export const changeGoalStatus = (code: string, status: StatusAction, fetcher: ty
 export const recordMeasurement = (code: string, input: MeasurementInput, fetcher: typeof fetch = fetch) => post(`${encodeURIComponent(code)}/measurements`, input, keyOf(`measure-${code}`, input), fetcher);
 export const journalDecision = (input: DecisionInput, fetcher: typeof fetch = fetch) => post("decisions", input, keyOf("decision", input), fetcher);
 export const journalOutcome = (id: string, input: OutcomeInput, fetcher: typeof fetch = fetch) => post(`decisions/${encodeURIComponent(id)}/outcome`, input, keyOf(`outcome-${id}`, input), fetcher);
+
+/** Atlas Intelligence 2.0 Phase 1b: save a Mission Control objective as a proposed OBJ-### goal. */
+export const saveObjectiveGoal = (input: ObjectiveSave, fetcher: typeof fetch = fetch) => post("objectives", input, `objective-${input.fingerprint}`, fetcher);

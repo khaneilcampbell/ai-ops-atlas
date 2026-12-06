@@ -283,3 +283,16 @@ describe("gap fixes (2026-12-06)", () => {
     }
   });
 });
+
+describe("Phase 1b: saving an objective", () => {
+  it("sends what Khaneil saw and the server parser accepts it", async () => {
+    const { objectiveSaveOf, parseObjectiveSave, objectiveGoalRow, nextObjectiveCode } = await import("./persist");
+    const c = say("Research and validate a new Benjaire product idea: market research, competitor analysis and pricing, no purchases and no publishing");
+    const save = objectiveSaveOf(c.draft!.objectiveRecord!);
+    const parsed = parseObjectiveSave(JSON.parse(JSON.stringify(save)), "2026-12-06");
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(objectiveGoalRow(parsed.value, "OBJ-001")).toMatchObject({ status: "proposed", area: "business", level: "initiative", approval_required: true });
+    expect(nextObjectiveCode(["OBJ-001", "OBJ-003", "LS-001"])).toBe("OBJ-002");
+  });
+});

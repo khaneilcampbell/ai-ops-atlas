@@ -165,3 +165,37 @@ describe("Life Strategy routes", () => {
     expect(o.json.strategy.goals.map((g: J) => g.code)).toEqual(expect.arrayContaining(["LS-002", "LS-004", "LSD-002", "LSD-003", "LSV-001"]));
   });
 });
+
+describe("Mission Control objectives saved as proposed goals (Atlas Intelligence 2.0 Phase 1b)", () => {
+  const SAVE = {
+    fingerprint: "0a1b2c3d",
+    title: "Validate a new Benjaire product idea",
+    request: "Research and validate a new Benjaire product idea, no publishing",
+    targetOutcome: "A go or no-go recommendation with evidence",
+    successCriteria: ["Market size estimated with sources", "Three competitors compared"],
+    domain: "business",
+    priority: "medium",
+    deadline: null,
+    budgetUsd: 2,
+  };
+  it("stores it once as a proposed OBJ goal in the business area, runs nothing", async () => {
+    const first = await owner("POST", "strategy/objectives", SAVE);
+    expect(first.status).toBe(201);
+    expect(first.json.objective).toMatchObject({ code: "OBJ-001", status: "proposed", title: SAVE.title });
+    const again = await owner("POST", "strategy/objectives", SAVE);
+    expect(again.json).toMatchObject({ alreadySaved: true, objective: { code: "OBJ-001" } });
+    const [row] = await db.query<{ area: string; level: string; origin: string; owner_confirmed_at: string | null }>("SELECT area, level, origin, owner_confirmed_at FROM atlas.goals WHERE code = 'OBJ-001'");
+    expect(row).toMatchObject({ area: "business", level: "initiative", origin: "owner", owner_confirmed_at: null });
+    const snap = await owner("GET", "strategy");
+    expect(snap.json.objectives.map((o: { code: string }) => o.code)).toEqual(["OBJ-001"]);
+    expect(snap.json.goals.some((g: { code: string }) => g.code.startsWith("OBJ-"))).toBe(false);
+  });
+  it("an unclassified objective has no level; bad input is refused; agents can't save", async () => {
+    const r = await owner("POST", "strategy/objectives", { ...SAVE, fingerprint: "ffffffff", domain: null });
+    expect(r.json.objective.code).toBe("OBJ-002");
+    expect((await owner("POST", "strategy/objectives", { ...SAVE, fingerprint: "nothex!!" })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...SAVE, fingerprint: "12345678", deadline: "2001-01-01" })).status).toBe(400);
+    expect((await owner("POST", "strategy/objectives", { ...SAVE, fingerprint: "12345678", domain: "health" })).status).toBe(400);
+    expect(await agent("POST", "strategy/objectives", { ...SAVE, fingerprint: "abcdef12" })).toBeGreaterThanOrEqual(401);
+  });
+});
