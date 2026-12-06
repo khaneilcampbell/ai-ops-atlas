@@ -1716,16 +1716,24 @@ agents:
   - id: market-research
     name: Market Research
     purpose: >-
-      Market and growth analyst for Benjaire: competitors, market size, audience and pricing, on demand. Owns Opportunity Scout. Its own research runtime is not built yet.
-    framework: Planned
-    model: Planned to use Claude in Claude Code on the Mac
-    runtime: Not built
-    status: paused
-    trigger: 'Planned: on-demand research, not built yet; owns Opportunity Scout'
-    last_run: null
+      Market and growth analyst for Benjaire: competitors, market size, audience and pricing. Switched on 2026-12-06
+      through her live n8n workflow, Tech Accessories Price Watch (Mondays, no AI). Owns Opportunity Scout.
+      On-demand research is not built yet.
+    framework: Atlas owning agent (runs through its automations)
+    model: None of its own; Tech Accessories Price Watch is plain code with no model. Her own research is planned on Claude in Claude Code on the Mac
+    runtime: Through its automations
+    status: active
+    trigger: Mondays 8am New York through her Tech Accessories Price Watch (n8n, published); her own research runtime is not built yet; owns Opportunity Scout
+    last_run: 2026-12-04T10:45:12Z
     permissions:
-      - None yet; planned to use Robinhood read tools only
+      - "Through Tech Accessories Price Watch only: reads public store product lists, saves to the Output Library, files at most one low-priority task a week"
+      - Never buys, sells, places orders or contacts anyone
+    links:
+      - label: n8n workflow (Nadia · Tech accessories price watch)
+        url: https://khancam15.app.n8n.cloud/workflow/cXim3QOlgozbm4VW
     history:
+      - at: 2026-12-06
+        event: "Switched on at Khaneil's request: status paused became active, running through her published n8n workflow Tech Accessories Price Watch (Mondays 8am New York). Only hand runs so far, so Atlas shows her unverified until the first scheduled run on Monday 2026-12-07. On-demand research is still not built"
       - at: 2026-11-24
         event: Planned as part of the trading team; not built
       - at: 2026-12-01
@@ -1734,7 +1742,7 @@ agents:
       identity:
         display_name: Nadia Ferreira
         accent: "#4338CA"
-        intro: "Once I'm built, I put the facts in one place before you decide: watchlist quotes, earnings dates and the news, read-only from Robinhood. I never say what to buy, sell or hold."
+        intro: "Every Monday I read what tech accessory brands charge and file a price brief with a workbook. Research on competitors, market size and pricing on request comes next. Facts only: I never say what to buy, sell or hold."
         voice: "Plain facts with their source and time, no opinions."
         appearance: "Woman in her early 30s, light tan skin, shoulder-length dark wavy hair, round glasses, mustard cardigan over a white top"
         portrait:
@@ -1750,7 +1758,7 @@ agents:
       classification:
         type: A
         confidence: verified
-        evidence: Designed on 2026-11-24 as an AI agent brief (Claude reads Robinhood's read tools on Khaneil's Mac); no code, skill or workflow exists yet.
+        evidence: Designed on 2026-11-24 as an AI agent brief. Her live work since 2026-12-06 is the published n8n workflow cXim3QOlgozbm4VW (Tech Accessories Price Watch, plain code); her own on-demand research runtime is not built yet.
       mission:
         problem: The Trade Desk needs the facts in one place before Khaneil decides.
         outcomes:
@@ -1758,13 +1766,14 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Own Opportunity Scout (scored earning ideas when the catalog changes), Research competitors, market size, audiences and pricing on request (not built yet)]
+        tasks: [Run Tech Accessories Price Watch every Monday, Own Opportunity Scout (scored earning ideas when the catalog changes), Research competitors, market size, audiences and pricing on request (not built yet)]
         tools: [Atlas finance data]
-        outputs: [Daily brief]
+        outputs: [Tech accessories price watch brief, Tech accessories prices workbook (Excel)]
         inputs:
           - Robinhood quotes, earnings and news through read tools in Claude on the Mac
         dependencies:
           - github-opportunity-scout
+          - tech-accessories-price-watch
         limitations:
           - Facts only; never recommends buying, selling or holding
           - Can never place orders
@@ -1773,8 +1782,8 @@ agents:
         risk: low
         credential_owner: Not documented
       execution:
-        trigger_type: manual
-        environment: Claude Code on Khaneil's Mac (planned)
+        trigger_type: scheduled
+        environment: Through her automation Tech Accessories Price Watch on n8n Cloud; her own research is planned in Claude Code on Khaneil's Mac
       goals:
         objective: Give the Trade Desk the facts, never advice.
         review_frequency: Monthly

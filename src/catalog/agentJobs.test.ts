@@ -15,15 +15,17 @@ describe("agent jobs", () => {
     expect(new Set(working.map((j) => j.home.label)).size).toBe(working.length);
     // Off duty agents hold no apartment, so they never take one a working agent needs.
     for (const j of jobs.filter((j) => j.offDuty)) expect(j.home).toMatchObject({ unit: "", label: expect.stringContaining(`no apartment while ${j.offDuty}`) });
-    expect(jobs.every((j) => j.home.building === AGENT_RESIDENCE.id)).toBe(true);
     const named = new Set(catalog.agents.filter((a) => a.registry?.identity).map((a) => a.id));
+    // 25 working agents since Nadia came on (2026-12-06): the 24 apartments hold the named ones first, the rest go to Client Success Center.
+    for (const j of working) expect([AGENT_RESIDENCE.id, named.has(j.agentId) ? AGENT_RESIDENCE.id : OVERFLOW_RESIDENCE.id]).toContain(j.home.building);
+    for (const j of jobs.filter((j) => j.offDuty)) expect(j.home.building).toBe(AGENT_RESIDENCE.id);
     const reversed = apartments(jobs.map((j) => j.agentId).reverse(), new Map(jobs.flatMap((j) => (j.offDuty ? [[j.agentId, j.offDuty] as const] : []))), named);
     for (const j of jobs) expect(reversed.get(j.agentId)).toEqual(j.home);
   });
   it("moves the city's named agents into Team Residence Towers first, then Client Success Center once it's full", () => {
     // Every named agent has its own apartment in the residence today.
     const named = jobs.filter((j) => catalog.agents.find((a) => a.id === j.agentId)?.registry?.identity && !j.offDuty);
-    expect(named.length).toBe(19); // Marcus Reid back on duty with the profile study (2026-12-01)
+    expect(named.length).toBe(20); // Marcus Reid back on duty (2026-12-01); Nadia Ferreira switched on (2026-12-06)
     for (const j of named) expect(j.home.building, j.agentId).toBe(AGENT_RESIDENCE.id);
     // 24 apartments, then Client Success Center's suites; named agents are never the ones moved out.
     const ids = Array.from({ length: 30 }, (_, i) => `agent-${String(i).padStart(2, "0")}`);
