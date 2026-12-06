@@ -15,7 +15,7 @@ export type StoredStrategyState =
   | { state: "loading" }
   | { state: "off"; message: string }
   | { state: "error"; message: string }
-  | { state: "ready"; goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null };
+  | { state: "ready"; goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null; objectives?: StoredGoalRow[] };
 
 /** Writes are Khaneil's own, so only the signed-in web page makes them. */
 export const canEditStrategy = (): boolean => isHostedWeb();
@@ -31,9 +31,9 @@ export async function fetchStoredStrategy(fetcher: typeof fetch = fetch, ask: (c
     }
     if (!isHostedWeb()) return { state: "off", message: "Confirmed objectives come from the database, read by the hosted Atlas page and the Mac app." };
     const r = await fetcher("/api/data/strategy", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
-    const body = ((await r.json().catch(() => null)) ?? {}) as { goals?: StoredGoalRow[]; measurements?: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null; message?: string };
+    const body = ((await r.json().catch(() => null)) ?? {}) as { goals?: StoredGoalRow[]; measurements?: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null; objectives?: StoredGoalRow[]; message?: string };
     if (!r.ok) return { state: r.status === 503 ? "off" : "error", message: body.message ?? `The site answered ${r.status}.` };
-    return { state: "ready", goals: body.goals ?? [], measurements: body.measurements ?? [], approvals: body.approvals ?? [], decisions: body.decisions ?? null };
+    return { state: "ready", goals: body.goals ?? [], measurements: body.measurements ?? [], approvals: body.approvals ?? [], decisions: body.decisions ?? null, objectives: body.objectives ?? [] };
   } catch (e) {
     return { state: "error", message: message(e) };
   }

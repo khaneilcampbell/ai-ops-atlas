@@ -163,7 +163,7 @@ function workSince(input: DashboardInput, since: number) {
 export function ReportsTab({ input }: { input: DashboardInput }) {
   const [kind, setKind] = useState<ReportKind>("weekly");
   const report = useMemo(
-    () => buildReport(kind, { seeds: input.seeds, measurements: input.measurements, approvals: input.approvals ?? [], decisions: input.decisions ?? null, work: workSince(input, periodOf(kind, input.now).start.getTime()), now: input.now }),
+    () => buildReport(kind, { seeds: input.seeds, measurements: input.measurements, approvals: input.approvals ?? [], decisions: input.decisions ?? null, work: workSince(input, periodOf(kind, input.now).start.getTime()), now: input.now, objectives: input.objectives, missions: input.missions }),
     [kind, input],
   );
   return (

@@ -307,3 +307,26 @@ describe("Phase 1c: other ways in", () => {
     expect(takePendingObjective()).toBeNull();
   });
 });
+
+describe("Phase 2: executive briefing", () => {
+  it("the Compass reports add saved objectives and missions, and say nothing about them when absent", async () => {
+    const { buildReport } = await import("../strategy/reports");
+    const { LIFE_STRATEGY_SEEDS } = await import("../strategy/seeds");
+    const base = { seeds: LIFE_STRATEGY_SEEDS, measurements: [], approvals: [], decisions: null, work: { open: 0, completed: 0, failed: 0, unaligned: 0 }, now: new Date("2026-12-06T12:00:00Z") };
+    expect(buildReport("daily", base).facts.some((f) => f.section === "Mission Control")).toBe(false);
+    const r = buildReport("weekly", {
+      ...base,
+      objectives: [
+        { code: "OBJ-001", status: "proposed", target_date: null },
+        { code: "OBJ-002", status: "active", target_date: "2026-12-20" },
+      ],
+      missions: [
+        { state: "AWAITING_APPROVAL", mode: "dry_run" },
+        { state: "RUNNING", mode: "live" },
+        { state: "COMPLETED", mode: "dry_run" },
+      ],
+    });
+    const f = r.facts.find((x) => x.section === "Mission Control")!;
+    expect(f.text).toBe("2 saved objectives (1 waiting for you to confirm, 1 active); 1 mission waiting for approval, 1 under way, 0 blocked or failed, 1 completed (1 live, the rest dry runs). Due within 30 days: OBJ-002.");
+  });
+});

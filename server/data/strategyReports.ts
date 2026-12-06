@@ -42,6 +42,8 @@ export async function buildStoredReport(db: Db, kind: ReportKind, now: Date): Pr
     decisions: snap.decisions ?? null,
     work: w ?? { open: 0, completed: 0, failed: 0, unaligned: 0 },
     now,
+    objectives: snap.objectives ?? [],
+    missions: await missionStates(db),
   });
 }
 
@@ -87,4 +89,11 @@ export async function forReportHook(req: Request, env: StrategyReportEnv, deps: 
   } catch {
     return reply(503, { message: "Atlas couldn't build the report. n8n retries; nothing was changed." });
   }
+}
+
+/** Organizational missions by state and mode (Atlas Intelligence 2.0 Phase 2), or undefined before 0005. */
+async function missionStates(db: Db): Promise<{ state: string; mode: string }[] | undefined> {
+  const [t] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'atlas' AND table_name = 'missions'");
+  if (!t?.n) return undefined;
+  return db.query<{ state: string; mode: string }>("SELECT state, mode FROM atlas.missions WHERE state <> 'CANCELLED' ORDER BY updated_at DESC LIMIT 500");
 }
