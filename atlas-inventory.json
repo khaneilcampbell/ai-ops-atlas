@@ -76,11 +76,12 @@
     "atlas-agent-factory",
     "atlas-step-runner",
     "atlas-task-writer",
+    "atlas-compass-reports",
     "agent-operations-lead",
     "documentation-lead"
    ],
    "ai_agents": 2,
-   "automations": 6
+   "automations": 7
   },
   {
    "id": "project:soc-lab",
@@ -789,14 +790,14 @@
    "id": "atlas-executive",
    "name": "Executive Intelligence Director",
    "kind": "Automation",
-   "status": "paused",
+   "status": "active",
    "building_id": "project:ai-ops-atlas",
    "building_name": "Atlas Command Center",
    "placement": "Runs from its project building",
    "owned_by": "agent-operations-lead",
    "project": "ai-ops-atlas",
    "runtime": "Atlas web site functions; n8n Cloud for dispatched tasks",
-   "trigger": "Goal from Khaneil in Mission Control. Held paused in Atlas by Khaneil (2026-11-29) although Atlas · Executive Dispatch and Atlas · Executive Schedule (every 30 minutes) are published in n8n (checked 2026-12-04)",
+   "trigger": "Goal from Khaneil in Mission Control; Atlas · Executive Schedule (published in n8n) reconciles every 30 minutes",
    "source": "server/executive/engine.ts"
   },
   {
@@ -999,14 +1000,14 @@
    "id": "market-research",
    "name": "Market & Growth Analyst",
    "kind": "AI agent",
-   "status": "paused",
+   "status": "active",
    "building_id": "project:ai-ops-atlas",
    "building_name": "Atlas Command Center",
    "placement": "Desk in its project building",
    "owned_by": "",
    "project": "ai-ops-atlas",
-   "runtime": "Not built",
-   "trigger": "Planned: on-demand research, not built yet; owns Opportunity Scout",
+   "runtime": "Through its automations",
+   "trigger": "Through the automations it owns (Tech Accessories Price Watch, Opportunity Scout); on-demand research is not built yet",
    "source": ""
   },
   {
@@ -1643,14 +1644,14 @@
    "id": "commerce-loop",
    "name": "Commerce · Draft Product and Designs",
    "kind": "Automation",
-   "status": "active",
+   "status": "paused",
    "building_id": "service:atlas-marketplace",
    "building_name": "Product Marketplace",
    "placement": "Room 102, floor 1",
    "owned_by": "commerce-operations-manager",
    "project": "commerce-pipeline",
    "runtime": "n8n Cloud",
-   "trigger": "Monday and Thursday 10am, at most 2 new designs per 7 days",
+   "trigger": "Paused in n8n since 2026-12-05 while Canva credits are out (was Monday and Thursday 10am, at most 2 new designs per 7 days)",
    "source": ""
   },
   {
@@ -1976,6 +1977,20 @@
    "source": ""
   },
   {
+   "id": "atlas-compass-reports",
+   "name": "Agent Ops · Compass Reports",
+   "kind": "Automation",
+   "status": "active",
+   "building_id": "project:intelligence-hub",
+   "building_name": "Agent Operations Center",
+   "placement": "Runs from its project building",
+   "owned_by": "agent-operations-lead",
+   "project": "intelligence-hub",
+   "runtime": "n8n Cloud",
+   "trigger": "Daily 6:30am, Mondays 7am and the 1st of the month 7:30am New York (n8n schedule, published)",
+   "source": ""
+  },
+  {
    "id": "agent-operations-lead",
    "name": "Chief of Staff",
    "kind": "AI agent",
@@ -1986,7 +2001,7 @@
    "owned_by": "",
    "project": "intelligence-hub",
    "runtime": "Through its automations",
-   "trigger": "Its automations run every 4 hours and Mondays 8am ET",
+   "trigger": "Its automations run every 4 hours, daily 6:30am (Compass reports) and Mondays 8am ET",
    "source": ""
   },
   {
@@ -2000,7 +2015,7 @@
    "owned_by": "",
    "project": "intelligence-hub",
    "runtime": "Through its automations",
-   "trigger": "A pull request or push, or a manual render",
+   "trigger": "A pull request or push, or a manual render. Its weekly docs drift check in n8n runs by hand for now; Mondays 8:30am after Khaneil publishes it",
    "source": ""
   },
   {
@@ -2457,6 +2472,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-06T20:39:19.129Z",
- "commit": "92496eb294cc16841b3b8bc022ae6dfc490f148f"
+ "generated_at": "2026-12-06T20:46:47.181Z",
+ "commit": "a2ddab5cedec490e5a041fed2df968f5bc22e846"
 }
