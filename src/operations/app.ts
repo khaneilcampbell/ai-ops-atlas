@@ -16,6 +16,8 @@ import { useAtlas } from "../state";
 import { taskService, useTasks } from "../tasks/store";
 import { useRuns } from "../workflows/runs";
 import { deriveEvents } from "./derive";
+import { integrityFindings } from "./integrity";
+import { useOperational } from "./useOperational";
 import { runRound } from "./engine";
 import type { Adapters, AdapterResult } from "./recovery";
 import { opsStore, useOps } from "./store";
@@ -66,10 +68,13 @@ export function useOperationsRound(): OpsInputs {
     [repos, tracked, settings.refreshMinutes, live, intel.available, intel.error, intel.status, n8n, security, now],
   );
   const n8nSnap = n8n.value?.state === "ok" ? n8n.value : null;
+  // Priya's integrity findings, from the same canonical snapshot every screen reads.
+  const snapshot = useOperational();
+  const integrity = useMemo(() => integrityFindings({ catalog, n8n: n8nSnap, snapshot, now }), [catalog, n8nSnap, snapshot, now]);
   const feedLive = live.state === "live";
   const derived = useMemo(
-    () => deriveEvents({ now, catalog, tasks, runs, ledgers, watches, feedLive, signals, n8n: n8nSnap, repos, goals: executive.goals, evaluations: agentIntel.evaluations, audit: ops.audit }),
-    [now, catalog, tasks, runs, ledgers, watches, feedLive, signals, n8nSnap, repos, executive.goals, agentIntel.evaluations, ops.audit],
+    () => deriveEvents({ now, catalog, tasks, runs, ledgers, watches, feedLive, signals, n8n: n8nSnap, repos, goals: executive.goals, evaluations: agentIntel.evaluations, audit: ops.audit, integrity }),
+    [now, catalog, tasks, runs, ledgers, watches, feedLive, signals, n8nSnap, repos, executive.goals, agentIntel.evaluations, ops.audit, integrity],
   );
   const observedAt = useMemo(() => {
     const github = Math.max(0, ...Object.values(repos).map((r) => Date.parse((r && "data" in r ? r.data?.fetchedAt : undefined) ?? "") || 0));

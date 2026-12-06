@@ -473,6 +473,8 @@ agents:
         event: 'Two n8n drafts added, both unpublished and never run: Atlas · Director Planner (one capped planning call, off until Khaneil sets ATLAS_DIRECTOR_MODEL_PLANNING) and Atlas · Mission Reconciliation (every 15 minutes, no model call, creates no work)'
       - at: 2026-12-04
         event: "Autonomy lowered from level 2 to level 1 at Khaneil's request (Intel review: paused, no telemetry to Atlas, no documented kill switch). The kill switch is now written down. Still paused; the engine's own default is still level 2"
+      - at: 2026-12-06
+        event: "Khaneil (2026-12-06): Atlas · Executive Dispatch and Atlas · Executive Schedule stay published in n8n. The Director itself stays paused in Atlas, so Atlas no longer reports this as catalog drift"
     registry:
       title: Executive Intelligence Director
       version: 1.0.0
@@ -566,6 +568,8 @@ agents:
         event: "Autonomy lowered from level 3 to level 2 at Khaneil's request (Intel review: code-editing, no documented kill switch, no track record). The kill switch is now written down. Still paused and switched off; the code's automatic repair setting is unchanged"
       - at: 2026-12-04
         event: "Checked in n8n: Engineering Dispatch and GitHub PR Delivery are already published. Kept switched off at Khaneil's choice until automatic repair is set to wait for his approval"
+      - at: 2026-12-06
+        event: "Khaneil (2026-12-06): Engineering Dispatch and GitHub PR Delivery stay published in n8n. Atlas Engineering itself stays switched off (ATLAS_ENGINEERING_ENABLED, migration 0004), so Atlas no longer reports this as catalog drift"
     registry:
       title: Autonomous Software Engineer
       version: 1.0.0
@@ -648,6 +652,8 @@ agents:
         event: Built (Phase 2). Runs with Atlas Engineering once the division is switched on
       - at: 2026-12-01
         event: "Owner moved from agent-operations-lead to atlas-engineering-review (Agent Organization 2.0, at Khaneil's request): quality gate on engineering changes"
+      - at: 2026-12-06
+        event: "Khaneil (2026-12-06): Engineering Dispatch stays published in n8n. QA stays paused with Atlas Engineering, so Atlas no longer reports this as catalog drift"
     registry:
       title: Independent Quality Verification
       version: 1.0.0
@@ -1804,10 +1810,12 @@ agents:
     owned_by: market-research            # Nadia Ferreira's own workflow, at Khaneil's request 2026-12-04
     model: None (plain code, no AI step)
     runtime: n8n Cloud
-    status: paused
-    trigger: Mondays 8am New York (n8n draft, not published yet)
+    status: active
+    trigger: Mondays 8am New York (n8n, published; the first scheduled run is Monday 2026-12-07)
     last_run: 2026-12-04T10:45:12Z
     history:
+      - at: 2026-12-05
+        event: "Catalog corrected to match n8n: the workflow has been switched on (published) since 2026-12-04 10:45 UTC, while the catalog still said draft. Only hand runs so far, so Atlas shows it as unverified until the first scheduled Monday run"
       - at: 2026-12-04
         event: "At Khaneil's request the plain price file became a formatted Excel workbook with five tabs: Summary, Median by brand, Changes, All products and Brands. Hand run 1613 read all 7 brands (1,202 accessories) and saved the brief and workbook to the Output Library"
       - at: 2026-12-04

@@ -5,17 +5,19 @@ import type { IdentityStatus } from "../../registry/agentStatus";
 import { identityFor } from "../../registry/identity";
 import { AgentAvatar } from "../../components/AgentIdentity";
 import { buildTeam, type TeamRole } from "./teamModel";
+import type { OpsSnapshot } from "../../operations/canonical";
 import "../../styles/team.css";
 
 const FACTORY = "atlas-agent-factory";
 
 /** Agents > Team: the seven teams (Agent Organization 2.0) as an org chart, with what needs Khaneil. Read-only. */
-export function Team({ agents, projects, entries, statuses, verified, open, openRoles }: {
+export function Team({ agents, projects, entries, statuses, ops, open, openRoles }: {
   agents: Agent[];
   projects: Project[];
   entries: RegistryEntry[];
   statuses: ReadonlyMap<string, { status: IdentityStatus }>;
-  verified: number;
+  /** The canonical operational state (src/operations): the one source for every count here. */
+  ops: OpsSnapshot;
   open: (id: string) => void;
   openRoles: () => void;
 }) {
@@ -41,16 +43,21 @@ export function Team({ agents, projects, entries, statuses, verified, open, open
       </div>
     );
   };
-  const health = (r: TeamRole) => <span className={`team-health ${r.health.tone}`}><i />{r.health.label}</span>;
-  const count = (r: TeamRole) => [`${r.aiAgents} AI agent${r.aiAgents === 1 ? "" : "s"}`, r.skills.length ? `${r.skills.length} Product Lab skill${r.skills.length === 1 ? "" : "s"}` : "", `${r.automations} automation${r.automations === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  // Team health from the canonical state: agents and automations are counted apart, never under one label.
+  const health = (r: TeamRole) => {
+    const t = ops.teams.find((x) => x.id === r.id);
+    return t ? <span className={`team-health ${t.tone}`} title={`${t.label}. Verified = a current run record backs it, judged against its own schedule.`}><i />{t.short}</span> : <span className={`team-health ${r.health.tone}`}><i />{r.health.label}</span>;
+  };
+  const autosVerified = (r: TeamRole) => ops.teams.find((x) => x.id === r.id)?.automations.verified;
+  const count = (r: TeamRole) => [`${r.aiAgents} AI agent${r.aiAgents === 1 ? "" : "s"}`, r.skills.length ? `${r.skills.length} Product Lab skill${r.skills.length === 1 ? "" : "s"}` : "", `${r.automations} automation${r.automations === 1 ? "" : "s"}${r.automations && autosVerified(r) != null ? ` (${autosVerified(r)} verified)` : ""}`].filter(Boolean).join(" · ");
   const waiting = team.needs.length;
 
   return (
     <div className="team">
       <div className="team-kpis">
         <div className="card team-kpi"><div className="eyebrow">AI agents</div><b>{team.counts.aiAgents}</b><span>{team.roles.length + 1} teams · {team.counts.unassigned} without a team{team.counts.skills ? ` · plus ${team.counts.skills} Product Lab skills` : ""}</span></div>
-        <div className="card team-kpi"><div className="eyebrow">Verified running</div><b>{verified}</b><span>Seen running in live data</span></div>
-        <div className="card team-kpi"><div className="eyebrow">Automations they own</div><b>{team.counts.automations}</b><span>Each one has an owning agent</span></div>
+        <div className="card team-kpi"><div className="eyebrow">AI agents verified</div><b>{ops.verifiedAgents} <small>of {ops.population.agents}</small></b><span>A current run record backs the agent or its automations, judged against its schedule</span></div>
+        <div className="card team-kpi"><div className="eyebrow">Automations they own</div><b>{team.counts.automations}</b><span>{ops.verifiedAutomations} verified now · {ops.executions.succeeded24h} successful runs in 24 h</span></div>
         <div className={`card team-kpi ${waiting ? "gold" : ""}`}><div className="eyebrow">Waiting on you</div><b>{waiting}</b><span>{waiting ? "Failing, drafts and inactive agents" : "Nothing right now"}</span></div>
         <div className="card team-kpi"><div className="eyebrow">Inactive · Archived</div><b>{team.counts.inactive} · {team.counts.archived}</b><span>Agents and automations listed apart, never counted as busy</span></div>
       </div>

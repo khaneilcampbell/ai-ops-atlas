@@ -4,6 +4,7 @@ import { Icon } from "../components/Icon";
 import { relative, formatDate } from "../lib/time";
 import { load, save } from "../lib/storage";
 import { useIntel } from "../intel/state";
+import { useOperational } from "../operations/useOperational";
 import { ownership, rollupHealth } from "../catalog/ownership";
 import { buildRegistry, filterEntries, GROUP_LABEL, groupEntries, runtimeOf, SORT_LABEL, sortEntries, summarize, type GroupKey, type RegistryEntry, type SortKey } from "../registry/registry";
 import { OPERATIONAL_LABEL } from "../registry/telemetry";
@@ -97,6 +98,7 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
   const statuses = useMemo(() => agentStatuses(allCatalog.agents, new Map(allEntries.map((e) => [e.profile.id, e.telemetry]))), [allCatalog, allEntries]);
   const orphanIds = useMemo(() => new Set(owns.orphans.map((a) => a.id)), [owns]);
   const summary = useMemo(() => summarize(entries), [entries]);
+  const ops = useOperational({ entries: allEntries });
   const skillCount = useMemo(() => entries.filter((e) => SKILL_OF.has(e.profile.id)).length, [entries]);
   const rows = useMemo(
     () => sortEntries(filterEntries(entries, { query: filters.query, project: filters.project, category: prefs.category, classification: prefs.classification, operational: prefs.operational, runtime: prefs.runtime }), prefs.sort),
@@ -134,7 +136,7 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
           <div className="eyebrow">{title} registry{prefs.sub === "manage" ? "" : " · read-only"}</div>
           <h1>{title}</h1>
           <p className="lede">
-            {kind === "automations" ? `${summary.total} automations, AI-assisted workflows, pipelines, and integrations` : `${summary.total - skillCount} AI agents and planned agents${skillCount ? ` (plus ${skillCount} skills that run inside them)` : ""}`} supporting your projects. {summary.operational.verified} verified running from live data.
+            {kind === "automations" ? `${summary.total} automations, AI-assisted workflows, pipelines, and integrations` : `${summary.total - skillCount} AI agents and planned agents${skillCount ? ` (plus ${skillCount} skills that run inside them)` : ""}`} supporting your projects. {kind === "automations" ? `${ops.verifiedAutomations} of ${ops.population.automations} automations` : `${ops.verifiedAgents} of ${ops.population.agents} AI agents`} verified by a current run record.
           </p>
           {kind === "automations" && owns.orphans.length > 0 && (
             <p className="orphan-note" role="note">
@@ -157,7 +159,7 @@ export function AgentsView({ kind = "agents" }: { kind?: "agents" | "automations
       {prefs.sub === "live" && kind === "automations" && <Live entries={entries} agents={allCatalog.agents} open={open} />}
       {prefs.sub === "flows" && kind === "automations" && <Flows entries={entries} agents={allCatalog.agents} owns={owns} open={open} />}
       {prefs.sub === "team" && kind === "agents" && (
-        <Team agents={allCatalog.agents} projects={allCatalog.projects} entries={allEntries} statuses={statuses} verified={summary.operational.verified} open={open} openRoles={() => set({ sub: "directory", view: "roles" })} />
+        <Team agents={allCatalog.agents} projects={allCatalog.projects} entries={allEntries} statuses={statuses} ops={ops} open={open} openRoles={() => set({ sub: "directory", view: "roles" })} />
       )}
       {prefs.sub === "roster" && kind === "agents" && (
         <Roster
