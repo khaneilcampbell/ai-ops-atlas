@@ -224,11 +224,11 @@ agents:
       the Atlas Output Library. No AI step.
     framework: n8n
     owned_by: soc-detection-lead
-    model: None (plain code, no AI step)
+    model: None in the published version; the unpublished n8n draft adds one Claude Haiku 5.5 triage call a day (capped at $0.01 a run, skipped at $0 when nothing is open)
     runtime: n8n Cloud
     status: active
     trigger: Daily 7:00am ET (published in n8n), or run by hand
-    last_run: 2026-12-05T09:27:45Z
+    last_run: 2026-12-06T08:56:31Z
     history:
       - at: 2026-11-22
         event: Built as an unpublished n8n draft at Khaneil's request, owned by Connor Walsh
@@ -238,6 +238,8 @@ agents:
         event: Found published in n8n, with daily scheduled runs passing since at least Nov 24 (latest 1137); Khaneil chose to keep it on, so the catalog now says active
       - at: 2026-12-05
         event: "Activation sprint run (execution 1846): 5 repos read, 1 open high Dependabot alert (minimatch, ai-ops-atlas #22), 0 unprotected default branches, 0 failing CI, 3 code-scanning feeds off; sheet and Library updated"
+      - at: 2026-12-06
+        event: "At Khaneil's request a Claude Haiku triage step was added to the n8n draft (ops/claude-steps; the published version is unchanged). Hand run 2090 wrote a Security triage file next to Atlas Security Data in the Output Library (1 high alert, no incident suggested) for about $0.0003 and recorded the cost in Atlas usage"
     links:
       - label: n8n workflow (Security sheet)
         url: https://khancam15.app.n8n.cloud/workflow/ArdLbnah1KgzAh7B
@@ -245,6 +247,7 @@ agents:
       - 'GitHub (n8n "GitHub account" credential): GET requests only, for repository details, alerts, branch protection, rulesets and Actions runs'
       - 'Google Sheets: creates the Atlas Security Data sheet once, then rewrites its tabs and appends its Run Log'
       - 'Atlas Output Library hook with the add-only AGENT_FEED_TOKEN: adds versions, can''t list or read anything'
+      - 'Draft only: one Claude call a day with the capped "Anthropic (Benjaire)" key, sending alert counts, titles and repo names (no secret values); its cost goes to the Atlas usage hook'
     registry:
       title: "SOC · Security Data Sheet"
       category: security
@@ -296,7 +299,7 @@ agents:
         risk: low
         audit_log: n8n executions and the sheet's Run Log tab
       cost:
-        budget: No model calls
+        budget: No model calls in the published version; the draft Claude step is capped at $0.01 a run on the $5-a-month benjaire-flow key
       docs:
         technical: docs/output-library.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/splunk-bruteforce-detection-lab.md#atlas-security-sheet

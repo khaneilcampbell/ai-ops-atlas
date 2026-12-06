@@ -332,8 +332,9 @@ describe("directory", () => {
     // Phase 0 audit listed Site Checks, Site CodeQL and Site Workflow Lint, each observed from GitHub Actions. 70
     // since 2026-12-04: Nina's Website Reliability Monitor links its n8n workflow. 76 since 2026-12-04: Nina's
     // six remaining jobs (NINA-002, 004, 005, 008, 009, 010) each link their n8n draft. 77 since 2026-12-06:
-    // Atlas Compass Reports links its n8n workflow.
-    expect(s.observable).toBe(77);
+    // Atlas Compass Reports links its n8n workflow. 79 since 2026-12-06: Andre's monthly memo and Elijah's
+    // learning plan each link their n8n draft (ops/claude-steps).
+    expect(s.observable).toBe(79);
   });
 });
 
