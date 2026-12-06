@@ -401,3 +401,23 @@ describe("Phase 6: decision workspace", () => {
     expect(journalEntryOf("x", criteria, [opt("A", 1, 1), opt("B", 2, 2)], "C")).toBeNull();
   });
 });
+
+describe("Phase 7: evaluation set and model routing", () => {
+  it("the rules reader passes every evaluation case, so the gate is open for it", async () => {
+    const { runEvals, evalGate } = await import("./evaluation");
+    const results = runEvals((r) => say(r).draft ?? null);
+    expect(results.filter((r) => !r.passed)).toEqual([]);
+    expect(evalGate(results)).toEqual({ allowed: true, score: `${results.length} of ${results.length}` });
+    expect(evalGate(runEvals(() => null)).allowed).toBe(false);
+  });
+  it("every step routes to no model while AI spend is paused, and to its rule tier after", async () => {
+    const { routesFor } = await import("./evaluation");
+    const plan = say("Research and validate a new Benjaire product idea: market research, competitor analysis and pricing, no purchases and no publishing").draft!.plan;
+    const paused = routesFor(plan, "2026-12-06");
+    expect(paused.every((s) => s.route.tier === 0 && s.route.estimatedUsd === 0)).toBe(true);
+    expect(paused.some((s) => s.route.held?.includes("AI calls are off"))).toBe(true);
+    const after = routesFor(plan, "2027-01-02");
+    expect(after.find((s) => s.work === "research.market")?.route.tier).toBe(2);
+    expect(after.find((s) => s.work === "mission.plan")?.route.tier).toBe(0);
+  });
+});
