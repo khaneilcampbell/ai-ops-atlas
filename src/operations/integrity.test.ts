@@ -20,6 +20,8 @@ const n8n: N8nSnapshot = {
   workflows: [
     { id: "cXim3QOlgozbm4VW", name: "Nadia · Tech accessories price watch", active: true, runs: [{ id: "1613", status: "success", mode: "manual", startedAt: iso(26 * H), stoppedAt: iso(26 * H) }], failures24h: 0, schedules: [{ label: "Mon 8am", cron: "0 8 * * 1" }] },
     { id: "FTCanpGAYPIr3OGe", name: "Agent Factory", active: false, runs: [], failures24h: 0 },
+    { id: "IAtPkKS8fhFFsRWP", name: "Atlas · Engineering Dispatch", active: true, runs: [], failures24h: 0 },
+    { id: "uNF4qBQDwVb37ygb", name: "Atlas · Executive Dispatch", active: true, runs: [], failures24h: 0 },
     { id: "ZZunknown", name: "Something new", active: true, runs: [{ id: "9", status: "success", mode: "trigger", startedAt: iso(2 * H), stoppedAt: iso(2 * H) }], failures24h: 0 },
   ],
 };
@@ -35,6 +37,11 @@ describe("integrity checks", () => {
     expect(keys).toContain("not-in-catalog:ZZunknown");
     // Price Watch was corrected in the catalog, so it is no longer drift.
     expect(keys).not.toContain("catalog-drift:tech-accessories-price-watch");
+  });
+
+  it("does not call an agent paused on purpose drift when the catalog says its workflows stay published", () => {
+    // Khaneil, 2026-12-06: the Engineering and Executive dispatch workflows stay on while the agents are held.
+    for (const id of ["atlas-engineer", "atlas-qa", "atlas-executive"]) expect(keys).not.toContain(`catalog-drift:${id}`);
   });
 
   it("flags a live automation whose owner is inactive (Price Watch, owned by Nadia)", () => {

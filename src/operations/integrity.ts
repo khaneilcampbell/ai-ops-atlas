@@ -75,6 +75,10 @@ export function integrityFindings({ catalog, n8n, snapshot, now }: IntegrityInpu
   const ownerOf = (a: Agent) => (isAiAgent(a) ? a.id : (a.ownedBy ?? INTEGRITY_OWNER));
   const n8nUrl = (id: string) => (n8n?.state === "ok" && /^https:\/\//.test(n8n.instance) ? `${n8n.instance}/workflow/${id}` : null);
 
+  /** Paused on purpose with its n8n workflows left published (idle until the agent is switched on): the
+   *  catalog names every live workflow as published, so the two agree. Khaneil, 2026-12-06: "yes stay on". */
+  const heldOnPurpose = (a: Agent, liveIds: string[]) => a.status === "paused" && liveIds.every((id) =>
+    (a.links ?? []).some((l) => l.url.includes(`/workflow/${id}`) && /\bpublished\b/i.test(l.label) && !/\b(unpublished|draft)\b/i.test(l.label)));
   // Catalog vs n8n, both ways.
   if (n8n?.state === "ok") {
     const wf = new Map(n8n.workflows.map((w) => [w.id, w]));
@@ -87,7 +91,7 @@ export function integrityFindings({ catalog, n8n, snapshot, now }: IntegrityInpu
       if (!live.length) continue;
       const anyOn = live.some((w) => w!.active);
       const catalogOn = !isInactive(a);
-      if (anyOn && !catalogOn) {
+      if (anyOn && !catalogOn && !heldOnPurpose(a, live.filter((w) => w!.active).map((w) => w!.id))) {
         out.push({ key: `catalog-drift:${a.id}`, check: "catalog-drift", severity: "medium", subject: a.id, owner: ownerOf(a), link: n8nUrl(live.find((w) => w!.active)!.id),
           title: `${a.name} is switched on in n8n but the catalog says ${a.status}${/draft/i.test(a.trigger ?? "") ? " (draft)" : ""}`,
           evidence: live.map((w) => `n8n ${w!.id} "${w!.name}" active=${w!.active}`).concat(`catalog status=${a.status}, trigger="${a.trigger ?? ""}"`),
