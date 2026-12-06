@@ -330,3 +330,39 @@ describe("Phase 2: executive briefing", () => {
     expect(f.text).toBe("2 saved objectives (1 waiting for you to confirm, 1 active); 1 mission waiting for approval, 1 under way, 0 blocked or failed, 1 completed (1 live, the rest dry runs). Due within 30 days: OBJ-002.");
   });
 });
+
+describe("Phase 3: memory for an objective", () => {
+  const hit = (key: string, trust: string, matches: number, extra: object = {}) =>
+    ({ key, origin: "organization", id: key, title: key, snippet: "x".repeat(300), source: "Mission ATLAS-002", link: null, trust, trustLabel: trust === "verified" ? "Verified by Khaneil" : "Not verified", at: "2026-12-04T10:00:00Z", matches, stale: false, flags: [], linked: [], sample: false, ...extra }) as never;
+  it("facts first, leads labelled, inside the budget, nothing for personal objectives", async () => {
+    const { memoryForObjective } = await import("./memory");
+    const o = { title: "Validate a Benjaire product", targetOutcome: "A go or no-go", successCriteria: [], domain: "business" as const };
+    const m = memoryForObjective(o, [hit("lead", "unverified", 5), hit("fact", "verified", 1), hit("flagged", "verified", 9, { flags: ["instruction-like"] }), hit("none", "verified", 0)], { items: 2, chars: 3000 });
+    expect(m.facts.map((f) => f.key)).toEqual(["fact"]);
+    expect(m.leads.map((f) => f.key)).toEqual(["flagged"]);
+    expect(m.facts[0].provenance).toBe("Verified by Khaneil · Mission ATLAS-002 · 2026-12-04");
+    expect(m.left).toBe(2);
+    expect(memoryForObjective({ ...o, domain: "wellbeing" }, [hit("fact", "verified", 3)]).closed).toMatch(/Personal/);
+  });
+});
+
+describe("Phase 4: skills registry and team selection", () => {
+  it("one versioned skill per work kind; a changed definition shows as a new version", async () => {
+    const { SKILLS, changedSkills, skillById } = await import("./skills");
+    const { WORK_KINDS } = await import("../missions/departments");
+    expect(SKILLS.map((s) => s.id)).toEqual(WORK_KINDS.map((w) => w.id));
+    const v = skillById("commercial.pricing")!.version;
+    expect(v).toMatch(/^[0-9a-f]{8}$/);
+    expect(changedSkills({ "commercial.pricing": v, "research.market": "00000000", "no.such": "x" })).toEqual(["research.market"]);
+  });
+  it("ranks the eligible lead first and explains every alternative", async () => {
+    const { teamFor } = await import("./skills");
+    const team = teamFor("commercial.pricing", AGENTS);
+    expect(team[0]).toMatchObject({ agentId: "commerce-operations-manager", role: "lead" });
+    for (const c of team) expect(c.why.length).toBeGreaterThan(5);
+    expect(team.filter((c) => c.eligible).every((c) => c.missing.length === 0)).toBe(true);
+    const preferred = team.find((c) => c.eligible && c.role !== "lead");
+    if (preferred) expect(teamFor("commercial.pricing", AGENTS, [preferred.agentId])[0].agentId).toBe(preferred.agentId);
+    expect(teamFor("mission.plan", AGENTS)).toEqual([]);
+  });
+});
