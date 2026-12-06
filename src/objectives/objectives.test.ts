@@ -380,3 +380,24 @@ describe("Phase 5: execution events", () => {
     expect(isExecutionEvent("objective.completed") && !isExecutionEvent("objective.done")).toBe(true);
   });
 });
+
+describe("Phase 6: decision workspace", () => {
+  const criteria = [{ name: "Revenue", weight: 3 }, { name: "Effort", weight: 1 }];
+  const opt = (label: string, revenue: number, effort: number, costUsd: number | null = null) => ({ label, scores: { Revenue: revenue, Effort: effort }, costUsd, risk: null, evidence: null });
+  it("weighs, flags a close call and words it as a recommendation", async () => {
+    const { weighOptions } = await import("./decisions");
+    const r = weighOptions(criteria, [opt("Template pack", 4, 3), opt("Course", 2, 5)]);
+    expect(r.ranked.map((x) => [x.label, x.score])).toEqual([["Template pack", 3.75], ["Course", 2.75]]);
+    expect(r.recommendation).toBe("Recommendation, not a fact: Template pack scores 3.75 of 5, strongest on Revenue. Next is Course at 2.75.");
+    expect(weighOptions(criteria, [opt("A", 3, 3), opt("B", 3, 3)]).closeCall).toBe(true);
+    expect(weighOptions(criteria, [opt("A", 3, 3)]).problems).toEqual(["Compare two to six options."]);
+  });
+  it("Khaneil's choice fills the existing decision journal and its parser accepts it", async () => {
+    const { journalEntryOf } = await import("./decisions");
+    const { parseDecision } = await import("../strategy/decisions");
+    const entry = journalEntryOf("First Benjaire product", criteria, [opt("Template pack", 4, 3, 0), opt("Course", 2, 5, 120)], "Course", { reviewOn: "2027-01-15" });
+    expect(entry?.rationale).toBe("Weighed on Revenue ×3, Effort ×1. Chose Course over the top score (Template pack).");
+    expect(parseDecision(JSON.parse(JSON.stringify(entry)), "2026-12-06").ok).toBe(true);
+    expect(journalEntryOf("x", criteria, [opt("A", 1, 1), opt("B", 2, 2)], "C")).toBeNull();
+  });
+});
