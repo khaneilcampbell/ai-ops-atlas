@@ -1,0 +1,33 @@
+digraph a {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=TB; nodesep=0.18; ranksep=0.5; compound=true; newrank=true;
+node [shape=box style="rounded,filled" fillcolor="white" fontsize=9];
+subgraph cluster_ui { label=<<b>INTERFACES</b>> style="rounded,filled" fillcolor="#ECFEFF" color="#67E8F9";
+  mac [label="Atlas Mac app\nTauri · Keychain · Touch ID"]; web [label="Atlas web page\nCloudflare Pages + Access"]; chat [label="n8n chat · approval emails\nand forms"]; }
+subgraph cluster_core { label=<<b>ATLAS CONTROL PLANE · Pages Functions (functions/api → server/)</b>> style="rounded,filled" fillcolor="#E0F2FE" color="#38BDF8";
+  reg [label="Agent Registry\ncatalog/*.yaml · teams"]; mc [label="Mission Control · Executive\nsrc/missions · server/executive"]; tc [label="Task Center\natlas.tasks"]; gov [label="Governance\nAGENT_GRANTS · autonomy\nbudgets · emergency stop"]; obs [label="Observability\nrun recorder · health check\nself-reports"]; }
+subgraph cluster_data { label=<<b>DATA &amp; MEMORY</b>> style="rounded,filled" fillcolor="#F0FDF4" color="#86EFAC";
+  pg [label="Supabase Postgres 'atlas'\nvia Hyperdrive (ATLAS_DB)\nagent_runs 1,071 · goals 10\nmemory_items 9"]; d1 [label="Cloudflare D1 (LIVE)\nfeed · Library index"]; r2 [label="R2 (OUTPUTS)\nOutput Library files"]; sheet [label="Google Sheets\nRegistry · Security Data"]; }
+subgraph cluster_exec { label=<<b>EXECUTION</b>> style="rounded,filled" fillcolor="#FFFBEB" color="#FCD34D";
+  n8n [label="n8n Cloud\n44 workflows (41 published)\n3 n8n Agents"]; gha [label="GitHub Actions\nCI · Merge Flow · scouts"]; cc [label="Claude Code on the Mac\n(Nina, Marcus)"]; cfw [label="Cloudflare Worker\ncontact form"]; }
+subgraph cluster_ai { label=<<b>MODELS &amp; MCP</b>> style="rounded,filled" fillcolor="#F5F3FF" color="#C4B5FD";
+  llm [label="Anthropic Claude\nHaiku · Sonnet · Opus 5.5"]; mcp [label="MCP servers\nGitHub MCP (Jordan)\nNotion MCP (Leila)\nRobinhood MCP (orders denied)"]; }
+subgraph cluster_ext { label=<<b>EXTERNAL SYSTEMS</b>> style="rounded,filled" fillcolor="#F8FAFC" color="#CBD5E1";
+  gh [label="GitHub repositories"]; stripe [label="Stripe"]; gmail [label="Gmail"]; canva [label="Canva (credits out)"]; site [label="benjaire.com\nkhaneilcampbell.com"]; splunk [label="Splunk lab"]; }
+subgraph cluster_plan { label=<<b>PLANNED · NOT LIVE</b>> style="rounded,dashed" color="#94A3B8" fontcolor="#64748B";
+  p1 [label="Director Planner\n(draft)" style="rounded,dashed"]; p2 [label="Engineering Division\n(migration 0004 not applied)" style="rounded,dashed"]; p3 [label="Model cost tracking\n(agent_usage empty)" style="rounded,dashed"]; p4 [label="Learning loop\n(run_feedback empty)" style="rounded,dashed"]; }
+{rank=same; mac; web; chat;}
+{rank=same; reg; mc; tc; gov; obs;}
+{rank=same; pg; n8n; llm;}
+{rank=same; gh; stripe; gmail; canva; site; splunk; p1; p2; p3; p4;}
+mac -> mc [label="site sync key" lhead=cluster_core]; web -> mc [lhead=cluster_core]; chat -> n8n;
+mc -> pg [label="Hyperdrive" ltail=cluster_core]; tc -> d1 [ltail=cluster_core]; obs -> r2 [ltail=cluster_core];
+mc -> n8n [label="bridge-key dispatch"]; n8n -> obs [label="hooks: runs, results" constraint=false];
+n8n -> llm; gha -> llm [constraint=false]; mac -> llm [label="Samuel, Margaret" constraint=false]; n8n -> mcp; cc -> mcp;
+n8n -> sheet; n8n -> gmail; n8n -> stripe; n8n -> canva [style=dashed]; gha -> gh; site -> cfw [dir=back]; cfw -> n8n [constraint=false]; cc -> splunk [style=dashed label="manual lab"];
+obs -> gha [label="workflow_run events" dir=back constraint=false];
+mcp -> p1 [style=invis]; llm -> p2 [style=invis]; mc -> p1 [style=dashed constraint=false]; obs -> p3 [style=dashed constraint=false]; obs -> p4 [style=dashed constraint=false];
+}

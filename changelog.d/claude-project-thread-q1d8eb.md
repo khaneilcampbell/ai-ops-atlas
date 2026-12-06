@@ -1,0 +1,1 @@
+- 2026-12-06 · New report on what every Atlas agent can really do today, with diagrams, a capability heatmap, one card per agent and a ranked plan to make them more capable (docs/agent-intelligence-architecture) (#PR)

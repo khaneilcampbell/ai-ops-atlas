@@ -1,0 +1,27 @@
+digraph s {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=TB; nodesep=0.5; ranksep=0.42;
+"khaneil" [label=<<b>Khaneil</b>> shape=box style="rounded,filled" fillcolor="#0B1B33" fontcolor="white"];
+"OUT" [label="Outcome: a validated product listed, sold and delivered; Monday sales show the result" shape=note style=filled fillcolor="#ECFEFF" color="#0891B2" fontsize=9 width=2.4];
+"OUT2" [label="Atlas Task Center" shape=cylinder style=filled fillcolor="#F1F5F9" fontsize=9];
+"benjaire-shop-manager" [label=<<b>Mateo Rossi</b><br/><font point-size="9" color="#475569">Commerce Specialist</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#10B981" penwidth=2.6 ];
+"market-research" [label=<<b>Nadia Ferreira</b><br/><font point-size="9" color="#475569">Market &amp; Growth Analyst</font>> shape=box style="rounded,filled" fillcolor="#DAF7EC" color="#F59E0B" penwidth=2.6 ];
+"agent-operations-lead" [label=<<b>Yusuf Demir</b><br/><font point-size="9" color="#475569">Chief of Staff</font>> shape=box style="rounded,filled" fillcolor="#D7F7FB" color="#10B981" penwidth=2.6 ];
+"benjaire-inquiry-manager" [label=<<b>Claire Dubois</b><br/><font point-size="9" color="#475569">Client Relations Specialist</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#10B981" penwidth=2.6 ];
+"commerce-operations-manager" [label=<<b>Sofia Mendes</b><br/><font point-size="9" color="#475569">Business Operations Director</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#F59E0B" penwidth=2.6 ];
+"benjaire-product-lab" [label=<<b>Leila Haddad</b><br/><font point-size="9" color="#475569">Product Innovation Lead</font>> shape=box style="rounded,filled" fillcolor="#DAF7EC" color="#10B981" penwidth=2.6 ];
+"khaneil" -> "agent-operations-lead" [label="1. objective + budget" color="#10B981" style=solid penwidth=2.0];
+"agent-operations-lead" -> "market-research" [label="2. price & competitor facts request" color="#94A3B8" style=dashed penwidth=1.2];
+"agent-operations-lead" -> "benjaire-product-lab" [label="3. research.market / competitors" color="#10B981" style=solid penwidth=2.0];
+"market-research" -> "benjaire-product-lab" [label="4. weekly price brief" color="#94A3B8" style=dashed penwidth=1.2];
+"benjaire-product-lab" -> "agent-operations-lead" [label="5. scored brief + evidence" color="#10B981" style=solid penwidth=2.0];
+"agent-operations-lead" -> "khaneil" [label="6. approve product pick" color="#10B981" style=solid penwidth=2.0];
+"khaneil" -> "commerce-operations-manager" [label="7. approved pick" color="#F59E0B" style=solid penwidth=1.6];
+"commerce-operations-manager" -> "khaneil" [label="8. listing + design for approval" color="#F59E0B" style=solid penwidth=1.6];
+"commerce-operations-manager" -> "benjaire-shop-manager" [label="9. live product" color="#F59E0B" style=solid penwidth=1.6];
+"commerce-operations-manager" -> "benjaire-inquiry-manager" [label="10. launch notes for replies" color="#94A3B8" style=dashed penwidth=1.2];
+"benjaire-shop-manager" -> "OUT" [label="11. orders delivered + follow-ups" color="#10B981" style=solid penwidth=2.0];
+}
