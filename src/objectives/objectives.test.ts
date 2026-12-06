@@ -366,3 +366,17 @@ describe("Phase 4: skills registry and team selection", () => {
     expect(teamFor("mission.plan", AGENTS)).toEqual([]);
   });
 });
+
+describe("Phase 5: execution events", () => {
+  it("logs only moves the lifecycle allows, in mission_events' shape, once per key", async () => {
+    const { objectiveEventRow, taskEventKind, evidenceEventRow, isExecutionEvent } = await import("./events");
+    const ok = objectiveEventRow("o1", 1, "awaiting_approval", { kind: "approve", by: "Khaneil" }, "Khaneil");
+    expect(ok).toMatchObject({ ok: true, to: "ready", row: { kind: "objective.approved", from_state: "awaiting_approval", to_state: "ready", event_key: "objective:o1:1:approve" } });
+    expect(objectiveEventRow("o1", 2, "draft", { kind: "approve", by: "Khaneil" }, "Khaneil").ok).toBe(false);
+    expect(objectiveEventRow("o1", 2, "awaiting_approval", { kind: "approve", by: "an agent" }, "agent").ok).toBe(false);
+    expect([taskEventKind("running"), taskEventKind("completed"), taskEventKind("skipped")]).toEqual(["task.started", "task.finished", null]);
+    expect(evidenceEventRow("o1", 3, "https://github.com/x/y/pull/1", "Khaneil")?.kind).toBe("objective.evidence_added");
+    expect(evidenceEventRow("o1", 3, "trust me", "Khaneil")).toBeNull();
+    expect(isExecutionEvent("objective.completed") && !isExecutionEvent("objective.done")).toBe(true);
+  });
+});
