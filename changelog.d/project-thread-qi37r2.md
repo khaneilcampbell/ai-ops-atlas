@@ -1,0 +1,1 @@
+- 2026-12-06 · Business > Products now has the Amazon FBA pilot: shortlist up to three product candidates, add dated demand and competition evidence and costs, see which one is ready for sample review, and record your decision and why (#651)
