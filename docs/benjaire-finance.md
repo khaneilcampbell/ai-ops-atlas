@@ -100,7 +100,7 @@ Robin Exchange.
 | Risk and Limits | `trading-risk-limits` | `checkTrade`: blocks anything outside the limits, never places | No |
 | Trade Journal | `trade-journal` | Reads and checks the journal file | No |
 | Trading Reporting | `trading-reporting` | `weeklyReport`: last 7 days of sent orders | No |
-| Market Research | `market-research` | On since 2026-12-06 through her Tech Accessories Price Watch (n8n, Mondays); her own research brief is not built | Yes |
+| Market Research | `market-research` | Planned daily facts brief; not built | Yes |
 
 **Journal file.** Before each order the Trade Desk runs the same check as `checkTrade` and appends
 the outcome to `<app data>/investments/journal.json`:

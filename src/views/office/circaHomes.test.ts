@@ -1,7 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {catalog} from "../../catalog/index";
-import {AGENT_RESIDENCE,agentJobs} from "../../catalog/agentJobs";
-const AGENT_RESIDENCE_ID:string=AGENT_RESIDENCE.id;
+import {agentJobs} from "../../catalog/agentJobs";
 import {cityFigureFor} from "../../registry/cityFigures";
 import type {Routine,Segment} from "../../routine/routine";
 import {identityFor} from "../../registry/identity";
@@ -18,8 +17,7 @@ const at=(iso:string)=>Date.parse(iso);
 describe("Agents at home in Ellipse Residences",()=>{
   it("houses every agent in an apartment that really exists inside the building, one each",()=>{
     const drawn=new Set(circaApartments().map(a=>a.unit));
-    // Past 24 working agents the rest live in Client Success Center (agentJobs.ts apartments()), so check those housed here.
-    const working=jobs.filter(j=>!j.offDuty&&j.home.building===AGENT_RESIDENCE_ID);
+    const working=jobs.filter(j=>!j.offDuty);
     for(const j of working){expect(drawn.has(j.home.unit),`${j.agentId} ${j.home.unit}`).toBe(true);expect(j.home.label).toContain(`apartment ${j.home.unit}`);}
     expect(new Set(working.map(j=>j.home.unit)).size).toBe(Math.min(working.length,24));
   });
@@ -29,7 +27,7 @@ describe("Agents at home in Ellipse Residences",()=>{
     expect(circaHome("605")).toEqual({level:5,tower:"east",unit:"605",layout:"02"});
     expect(circaHome("12A")).toBeNull();expect(circaHome("701")).toBeNull();
     // The label says which tower, and the building draws the unit in that tower.
-    for(const j of jobs.filter(j=>!j.offDuty&&j.home.building===AGENT_RESIDENCE_ID))expect(j.home.label).toContain(circaHome(j.home.unit)!.tower==="west"?"West":"East");
+    for(const j of jobs.filter(j=>!j.offDuty))expect(j.home.label).toContain(circaHome(j.home.unit)!.tower==="west"?"West":"East");
   });
 
   it("makes every named agent a resident in its own apartment, and nobody else",()=>{

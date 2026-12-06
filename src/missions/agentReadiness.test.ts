@@ -40,9 +40,8 @@ describe("agent readiness (spec 1D)", () => {
     expect(mayTakeWork("Unconfigured")).toBe(false);
   });
 
-  it("reads the catalog on main: Nadia is on, the Benjaire pilot leads can take work", () => {
-    // 2026-12-06: Nadia Ferreira switched on through her Tech Accessories Price Watch.
-    expect(of("market-research")).toBe("Available");
+  it("reads the catalog on main: Nadia is unbuilt, the Benjaire pilot leads can take work", () => {
+    expect(of("market-research")).toBe("Unconfigured");
     expect(of("atlas-executive")).toBe("Paused");
     expect(of("benjaire-product-lab")).toBe("Available");
     expect(of("trade-desk")).toBe("Idle");

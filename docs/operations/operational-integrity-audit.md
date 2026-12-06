@@ -20,7 +20,7 @@ running" means *Atlas has seen one successful run, at any time*, not that the ag
 | 14 verified running | AI agents with **any** successful run in the data Atlas reads. An owning agent counts through its automations' runs (`withOwnedRuns`). It has no freshness or schedule rule, and a hand test counts. | Label misleads: it means "ever seen working", not "running" |
 | Team card "N verified running" larger than the team's agent count | `roleActivity` over **every member, automations included** (`teamModel.ts:86`), with a fixed 35-day staleness rule. The KPI above uses no staleness rule at all. | **Wrong**: it mixes agents and automations under the same label as the agent KPI |
 | Marcus Reid (Trade Desk) no verified run | `trade-desk` runs inside the Mac app and declares no live source. Atlas cannot see its runs. | Correct, but should say "Not observable", not look like a fault |
-| Nadia Ferreira (Market Research) inactive | Catalog `status: paused`, runtime "Not built" | Correct then. **2026-12-06:** switched on at Khaneil's request: `status: active`, working through her automation Price Watch, unverified until its first scheduled Monday run |
+| Nadia Ferreira (Market Research) inactive | Catalog `status: paused`, runtime "Not built" | Correct |
 | Tech Accessories Price Watch unpublished | n8n workflow `cXim3QOlgozbm4VW` is **switched on** (`active: true`, updated 2026-12-04 10:45 UTC). It has 4 hand runs and no scheduled run yet (first one is Monday Dec 7, 8am New York). The catalog still says `status: paused`, "n8n draft". | **Catalog drift**: one of the 2 "needs you" items is false |
 | 2 items need you | `needsYou()`: Price Watch draft and Nadia inactive | One false (drift above) |
 
