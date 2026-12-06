@@ -2374,6 +2374,75 @@ agents:
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#tech-accessories-price-watch
         last_review: 2026-12-04
+  - id: budget-credit-watch
+    name: Budget and Credit Watch
+    purpose: >-
+      n8n workflow, no AI. Every day at 8:15am New York it reads the model usage agents report to Atlas, adds up
+      this month's spend per agent against its mission-contract cap and against the $40 a month Khaneil set for
+      all agents, and lists keys that expire soon. When something needs Khaneil (or every Monday) it saves one
+      file to the Output Library. Reported usage only: the Anthropic console stays the bill of record, and
+      Canva credits have no API, so neither is guessed.
+    framework: n8n
+    owned_by: atlas-health-monitor     # Priya Raman, autonomy upgrade D (Khaneil, 2026-12-06)
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Daily 8:15am New York once published (n8n draft, not published yet), or run by hand
+    last_run: 2026-12-06T15:22:00Z
+    history:
+      - at: 2026-12-06
+        event: "Built as an unpublished n8n draft at Khaneil's request (autonomy upgrade D). Hand run 2162 read 7 usage rows ($0.03 this month, every agent inside its cap), flagged the n8n API key reminder due Dec 20, and saved the watch to the Output Library"
+    links:
+      - label: n8n workflow (Priya · Daily budget and credit watch)
+        url: https://khancam15.app.n8n.cloud/workflow/XnhPbcFa59gIhxJf
+    permissions:
+      - 'Atlas usage hook: reads reported usage through the existing "Atlas Sync" credential (read only)'
+      - 'Atlas Output Library: saves the watch through the existing "Atlas reports" credential'
+    registry:
+      title: "Data Intelligence · Budget and Credit Watch"
+      tier: specialized
+      category: data
+      subcategory: Spend control
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow XnhPbcFa59gIhxJf with no model calls; caps copied from the catalog contracts (ops/feeds/budget-caps.json, kept in step by a test). Hand run 2162 on 2026-12-06
+      mission:
+        problem: An agent can drift past its spend cap or a key can expire without anyone noticing until work stops.
+        outcomes:
+          - A warning at 80% of any agent's cap and of the $40 all-agent cap
+          - A reminder two weeks before a key or renewal date
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Read reported model usage, Add up this month per agent, Compare with each contract cap and the all-agent cap, List keys and renewals due soon, Save the watch when something needs Khaneil]
+        tools: [Output Library]
+        inputs: [Atlas usage hook (reported usage), Contract caps from the catalog]
+        outputs: [Budget and credit watch in the Output Library]
+        dependencies:
+          - n8n Cloud, with the Atlas Sync and Atlas reports credentials
+        limitations: [Only usage agents report to Atlas, Anthropic billing needs an Admin API key Atlas doesn't hold, Canva credits have no API, Key dates are written in the workflow and change by hand]
+      goals:
+        objective: Warn Khaneil before any agent or key runs out of budget or time, at no running cost.
+        review_frequency: Monthly
+        kpis:
+          - name: Days with a readable usage report
+            kind: reliability
+            target: Every day once published
+            basis: The watch says how many usage rows it read
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Reads and reports only. It never changes a cap, a key or an agent.
+        approval: Built as a draft; Khaneil publishes it in n8n
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/missions/agent-mission-contracts.md
+        last_review: 2026-12-06
   - id: atlas-release-manager
     name: Atlas Release Manager
     purpose: >-
@@ -2734,6 +2803,7 @@ agents:
           agent-self-reports: understand
           benjaire-flow-errors: observe
           benjaire-flow-missed-runs: observe
+          budget-credit-watch: observe
         plays:
         - key: health-check
           title: Daily system health check

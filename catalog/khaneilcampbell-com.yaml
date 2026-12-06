@@ -1257,6 +1257,7 @@ agents:
         automations:
           career-execution: execute
           career-opportunity-studio: decide
+          career-job-feed: understand
         plays:
         - key: role-qualification
           hands_to:
@@ -1560,3 +1561,74 @@ agents:
           - Choose a job in Atlas and build tailored resume and cover letter drafts
           - Remove files from the Output Library from Atlas
         last_review: 2026-11-29
+  - id: career-job-feed
+    name: Daily AI Job Feed
+    purpose: >-
+      n8n workflow. On weekdays at 7:30am New York it reads three free public job boards (Remotive, Arbeitnow,
+      Jobicy) with no model, keeps recent US or worldwide remote roles about AI and automation, drops senior titles
+      and anything already in the career tracker or the feed, and saves up to 15 new roles as "suggested". One
+      capped Claude Haiku call ranks them against Khaneil's confirmed facts, and the list goes to the Output Library.
+      Khaneil keeps or drops each role; it never applies or contacts anyone.
+    framework: n8n
+    owned_by: career-studio-lead      # Grace Mwangi, autonomy upgrade B (Khaneil, 2026-12-06)
+    model: Claude Haiku 5.5, one call a run to rank new roles (capped at $0.01 a run)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Weekdays 7:30am New York once published (n8n draft, not published yet), or run by hand
+    last_run: 2026-12-06T15:17:41Z
+    history:
+      - at: 2026-12-06
+        event: "Built as an unpublished n8n draft at Khaneil's request (autonomy upgrade B). Hand run 2161 read 88 postings, kept 3 new roles, ranked them for about $0.0004 and saved the list to the Output Library and the career_job_feed table"
+    links:
+      - label: n8n workflow (Grace · Daily AI job feed)
+        url: https://khancam15.app.n8n.cloud/workflow/8L5mOUTNkcizMBcf
+    permissions:
+      - Reads the public Remotive, Arbeitnow and Jobicy job APIs with a plain GET; no keys, at most once a day, each job linked to its board
+      - 'n8n data tables: reads career_applications and confirmed career_verified_facts; adds "suggested" rows to career_job_feed'
+      - 'One Claude call a run with the capped "Anthropic (Benjaire)" key, sending job titles, short excerpts and confirmed facts; its cost goes to the Atlas usage hook'
+      - 'Atlas Output Library: saves the daily list through the existing "Atlas reports" credential'
+    registry:
+      title: Daily AI Job Feed
+      tier: specialized
+      category: business
+      subcategory: Career applications
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow 8L5mOUTNkcizMBcf; fetching, filtering, dedupe and scoring are plain code; one capped Haiku call only ranks. Hand run 2161 on 2026-12-06
+      mission:
+        problem: Finding new AI roles every day by hand takes time Khaneil would rather spend applying.
+        outcomes:
+          - A short daily list of new AI and automation roles, ranked against confirmed facts
+          - No role suggested twice, and none already in the tracker
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Read three free job boards, Keep recent US or worldwide remote AI roles, Drop senior titles and known roles, Rank the new roles with one capped call, Save the list to the Output Library, Save suggested roles to career_job_feed]
+        tools: [Workflow data tables, Output Library]
+        inputs: [Remotive, Arbeitnow and Jobicy public job APIs, career_applications, Confirmed rows in career_verified_facts]
+        outputs: [New AI roles list in the Output Library, Suggested rows in career_job_feed]
+        dependencies:
+          - n8n Cloud, with the Atlas reports credential and the capped Anthropic (Benjaire) key
+        limitations: [Only boards with a free public API, Remotive shows jobs a day late, Senior and lead titles are left out on purpose, A suggested role is never an application]
+      goals:
+        objective: Put a few new, fitting AI roles in front of Khaneil every weekday at almost no cost.
+        review_frequency: Monthly
+        kpis:
+          - name: Roles kept by Khaneil
+            kind: quality
+            target: Not set yet; Khaneil sets it after two weeks of lists
+            basis: Rows in career_job_feed that Khaneil marks kept
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Suggests roles only. No applications, no messages; Khaneil keeps or drops each role.
+        approval: Built as a draft; Khaneil publishes it in n8n
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/missions/agent-mission-contracts.md
+        last_review: 2026-12-06

@@ -104,6 +104,24 @@ collaborator, to itself, or any loop. The site reads `src/missions/handoffIndex.
 | Nina publish-evidence | GitHub Profile Manager profile-refresh | Not yet: planned play |
 | Atlas Engineer main-repair | Atlas QA repair-qa | Yes, once Engineer is switched on |
 
+## Free feeds and the budget watch (Khaneil's picks B and D, 2026-12-06)
+
+Both are unpublished n8n drafts until Khaneil publishes them. Source in `ops/feeds/`; print the n8n
+Workflow SDK code with `node ops/feeds/build-sdk.mjs <name>`.
+
+- **Grace · Daily AI job feed** (`career-job-feed`, n8n 8L5mOUTNkcizMBcf). Weekdays 7:30am: Remotive,
+  Arbeitnow and Jobicy public APIs with no model, plain-code filter (last 7 days, US or worldwide remote, no
+  senior titles, AI or automation words), dedupe against `career_applications` and `career_job_feed`, up to
+  15 new roles saved as `suggested`. One Haiku call ranks them against confirmed facts (cap $0.01 a run).
+  Khaneil keeps or drops each; a suggested role is never an application. Hand run 2161: 88 postings, 3 new,
+  $0.0004.
+- **Priya · Daily budget and credit watch** (`budget-credit-watch`, n8n XnhPbcFa59gIhxJf). Daily 8:15am, no
+  model: reported usage (`/api/hooks/usage`, read only) per agent against its contract cap, the $40 all-agent
+  cap, and key dates in the next 14 days. Saves a Library file when something needs Khaneil, and on Mondays.
+  Caps come from `ops/feeds/budget-caps.json`, which `src/missions/budgetCaps.test.ts` keeps equal to the
+  catalog. It can't read the Anthropic bill (needs an Admin API key) or Canva credits (no API). Hand run 2162:
+  7 usage rows, $0.03 this month.
+
 ## Unresolved dependencies
 
 1. Merge order: #646 (activation sprint) then #648 (Andre and Elijah workflows, Compass reports) then #649.
