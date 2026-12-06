@@ -1,0 +1,19 @@
+// ==== Find drift (n8n Code node, after the engine). Checks every doc's paths against the tree and
+// builds the Output Library body. A doc GitHub would not return is listed, never guessed.
+const T = $('Read file tree').first().json;
+const tree = (T.tree || []).map((t) => t.path);
+const plans = $('Plan doc reads').all().map((i) => i.json);
+const answers = $input.all().map((i) => i.json);
+const read = [], unread = [];
+// n8n's HTTP node puts a text answer under data (body on some versions).
+plans.forEach((p, i) => { const a = answers[i] || {}; const text = typeof a.data === 'string' ? a.data : a.body; if (a.statusCode === 200 && typeof text === 'string') read.push({ path: p.path, text }); else unread.push(p.path); });
+const result = findDrift(tree, read);
+const when = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' }).format(new Date()) + ' New York';
+let text = reportOf(result, { when, execution: $execution.id });
+if (T.truncated) text += '\nGitHub cut the file tree short, so some paths may be reported missing that exist.\n';
+if (unread.length) text += '\n## Not read\n\n' + unread.map((p) => '- ' + p).join('\n') + '\n';
+const summary = result.docs + ' docs, ' + result.checked + ' paths checked, ' + result.findings.length + ' missing' + (unread.length ? ', ' + unread.length + ' docs not read' : '');
+const runUrl = N8N_BASE + '/workflow/' + $workflow.id + '/executions/' + $execution.id;
+const body = { source: { agent: 'documentation-lead', execution: 'n8n-' + $execution.id + '-docs-drift', workflow: 'atlas-docs-drift-check', task: 'docs-drift-check', runUrl, project: 'ai-ops-atlas', building: 'service:financial:financial-planning', producedAt: new Date().toISOString(), via: 'n8n' },
+  artifacts: [{ id: 'atlas-docs-drift-report.md', outputKey: 'documentation-lead:docs-drift-report', title: 'Docs drift report', mime: 'text/markdown', summary, text }] };
+return [{ json: { body, summary, findings: result.findings.length, unread: unread.length } }];

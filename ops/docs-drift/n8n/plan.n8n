@@ -1,0 +1,4 @@
+// ==== Plan doc reads (n8n Code node, after the engine). One GitHub read per doc on main.
+const T = $('Read file tree').first().json;
+const tree = (T.tree || []).filter((t) => t.type === 'blob').map((t) => t.path);
+return docsToRead(tree).map((path) => ({ json: { path, url: 'https://api.github.com/repos/' + REPO + '/contents/' + encodeURI(path) + '?ref=main' } }));
