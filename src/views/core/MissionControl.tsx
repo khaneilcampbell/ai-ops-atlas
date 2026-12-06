@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PLAN_OBJECTIVE_EVENT, takePendingObjective } from "../../objectives/entry";
 import "../../styles/intelligence-core.css";
 import "../../styles/mission-control.css";
 import { useAtlas } from "../../state";
@@ -339,7 +340,17 @@ export function MissionConversation({ compact = false }: { compact?: boolean }) 
     end.current?.scrollIntoView?.({ block: "end" });
   }, [conv?.turns.length]);
   useEffect(() => {
-    input.current?.focus();
+    const take = () => {
+      const t = takePendingObjective();
+      if (t) {
+        setMode("execute");
+        setText(t);
+      }
+      input.current?.focus();
+    };
+    take();
+    window.addEventListener(PLAN_OBJECTIVE_EVENT, take);
+    return () => window.removeEventListener(PLAN_OBJECTIVE_EVENT, take);
   }, []);
 
   const submit = (t: string) => {

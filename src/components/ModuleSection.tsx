@@ -1,4 +1,5 @@
 import { useAtlas } from "../state";
+import { askToPlan, buildingObjectiveText } from "../objectives/entry";
 import { relative } from "../lib/time";
 import { moduleAvailability, moduleType } from "../modules/catalog";
 import { buildingForSelection, type BuildingSelection } from "../modules/lookup";
@@ -106,6 +107,7 @@ export function ModuleSection({ of, from }: { of?: BuildingSelection; from?: str
                 {views.map((v) => (
                   <button key={v} className="chip" onClick={() => open(v)} title={workspaceScope(v, building.projectId) ? `${VIEW_LABEL[v]}, filtered to ${building.name}` : VIEW_LABEL[v]}>Open {VIEW_LABEL[v]} →</button>
                 ))}
+                <button className="chip" onClick={() => askToPlan(buildingObjectiveText(building.name))} title="Opens Mission Control with this building named. Nothing runs until you send it.">Plan an objective here →</button>
               </div>
             )}
             <ul className="module-caps">

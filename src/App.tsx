@@ -1,4 +1,5 @@
 import {financialBuildingMatches,financialBuildingAliases,financialDisplayName,landmarkMatches} from './lib/financialSearch';
+import { askToPlan, looksLikeObjective, PLAN_OBJECTIVE_EVENT } from "./objectives/entry";
 import { isHostedWeb, isTauri } from "./lib/env";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AtlasMark, Icon, type IconName } from "./components/Icon";
@@ -86,8 +87,14 @@ export default function App() {
         setMissionControl((v) => !v);
       }
     };
+    // Phase 1c: the header search and building panels open it with words in the box.
+    const onPlan = () => setMissionControl(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(PLAN_OBJECTIVE_EVENT, onPlan);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(PLAN_OBJECTIVE_EVENT, onPlan);
+    };
   }, []);
   useAutoPush();
   useLiveFeed();
@@ -403,7 +410,18 @@ function GlobalSearch() {
               </span>
             </button>
           )}
-          {results.length === 0 && !core && <div className="empty small">No matches</div>}
+          {looksLikeObjective(q) && (
+            <button className="list-row" onMouseDown={(e) => e.preventDefault()} onClick={() => { askToPlan(q.trim()); setFilters({ query: "" }); }}>
+              <span className="kind-icon">
+                <Icon name="spark" size={14} />
+              </span>
+              <span className="grow">
+                <div className="title">Plan this as an objective</div>
+                <div className="meta">Opens Mission Control with your words. Nothing runs until you send it.</div>
+              </span>
+            </button>
+          )}
+          {results.length === 0 && !core && !looksLikeObjective(q) && <div className="empty small">No matches</div>}
           {results.map((r) => (
             <button key={`${r.kind}:${r.id}`} className="list-row" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}>
               <span className="kind-icon">

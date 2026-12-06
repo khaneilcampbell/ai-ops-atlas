@@ -296,3 +296,14 @@ describe("Phase 1b: saving an objective", () => {
     expect(nextObjectiveCode(["OBJ-001", "OBJ-003", "LS-001"])).toBe("OBJ-002");
   });
 });
+
+describe("Phase 1c: other ways in", () => {
+  it("only sentences offer planning, and the words wait for Mission Control once", async () => {
+    const { looksLikeObjective, askToPlan, takePendingObjective, buildingObjectiveText } = await import("./entry");
+    expect(looksLikeObjective("nina")).toBe(false);
+    expect(looksLikeObjective("grow Benjaire revenue this quarter")).toBe(true);
+    askToPlan(buildingObjectiveText("Product & Growth Tower"));
+    expect(takePendingObjective()).toBe("For Product & Growth Tower: ");
+    expect(takePendingObjective()).toBeNull();
+  });
+});
