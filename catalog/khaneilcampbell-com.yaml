@@ -272,7 +272,7 @@ agents:
           - Add analytics or tracking
           - Publish a claim without evidence
         budget:
-          monthly_cap_usd: 5
+          monthly_cap_usd: 3
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached
@@ -1354,7 +1354,7 @@ agents:
         - name: Interviews
           goal: LS-001
           unit: count
-          target: Target set by Khaneil
+          target: 2 a month by 2027-02-28 (Khaneil, 2026-12-06)
           source: goal_measurements
         - name: Case studies published
           goal: LS-008

@@ -1491,7 +1491,7 @@ agents:
         - name: Products launched with a verified first sale
           goal: LS-003
           unit: count
-          target: Target set by Khaneil
+          target: 1 product live with its first sale by 2027-02-28 (Khaneil, 2026-12-06)
           source: goal_measurements
         collaborates:
         - benjaire-product-lab
@@ -1509,7 +1509,7 @@ agents:
           - Change a price on its own
           - Issue a refund
         budget:
-          monthly_cap_usd: 5
+          monthly_cap_usd: 4
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached

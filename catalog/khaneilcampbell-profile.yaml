@@ -656,7 +656,7 @@ agents:
           - Merge a prototype
           - Describe work that has no evidence
         budget:
-          monthly_cap_usd: 3
+          monthly_cap_usd: 2
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached

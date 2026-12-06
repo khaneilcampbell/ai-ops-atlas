@@ -271,7 +271,7 @@ agents:
           never:
           - Write to a repository
         budget:
-          monthly_cap_usd: 5
+          monthly_cap_usd: 1
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached
@@ -465,7 +465,7 @@ agents:
           - Change code itself
           - Approve its own findings
         budget:
-          monthly_cap_usd: 5
+          monthly_cap_usd: 1
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached
@@ -765,7 +765,7 @@ agents:
           - Grant itself permissions
           - Publish, spend, send, merge or delete on its own
         budget:
-          monthly_cap_usd: 10
+          monthly_cap_usd: 3
           stop_when:
           - The Mission Control emergency stop is on
           - A mission reaches its budget
@@ -915,7 +915,7 @@ agents:
           - Merge, deploy or approve its own work
           - Change credentials
         budget:
-          monthly_cap_usd: 20
+          monthly_cap_usd: 1
           stop_when:
           - ATLAS_ENGINEERING_ENABLED is not true
           - The Mission Control emergency stop is on
@@ -2280,7 +2280,7 @@ agents:
           - Recommend buying, selling or holding
           - Place an order
         budget:
-          monthly_cap_usd: 5
+          monthly_cap_usd: 1
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached
@@ -2614,7 +2614,7 @@ agents:
           - Merge or release without Khaneil
           - Change signing or the updater key
         budget:
-          monthly_cap_usd: 11
+          monthly_cap_usd: 2
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached

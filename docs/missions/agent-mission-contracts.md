@@ -27,29 +27,35 @@ Programs group existing goals only (`src/strategy/programs.ts`): **Ascend** LSD-
 
 ## The 21 contracts
 
+**Goals and spend Khaneil set on 2026-12-06:** Grace 2 interviews a month by 2027-02-28 (after 3 applications a
+week); Sofia 1 product live with its first sale by 2027-02-28 (LS-003); Andre $500 of revenue a month by
+2027-03-31 on the way to $1,000 (LS-004); Claire 2 paying clients by 2027-03-31; Connor every high alert reviewed
+within 1 day; LS-010 personal time stays Khaneil's with no agent. All agents share $40 a month of AI spend
+(`ALL_AGENTS_MONTHLY_CAP_USD`); the caps below add up to exactly $40 and a test fails if they go over.
+
 Hana and Tomás folded into Daniel on 2026-12-06 (Khaneil's pick): their release chat and readiness handoff are now Daniel's automations and plays, so 21 agents hold contracts.
 
 Plays: verified / configured / planned. Owns = accountable owner in atlas.goals today.
 
 | Agent | Purpose | Owns | Serves | Play levels | Plays V/C/P | Cap a month |
 |---|---|---|---|---|---|---|
-| Yusuf (Agent Operations Lead) | Strategic operations: prioritizes Khaneil's confirmed objectives, coordinates the agents that serve them and plans delegated execution. | LSD-001, LSD-002, LSD-003, LS-009 | LSD-001, LSD-002, LSD-003, LS-009 | observe, decide, execute | 4 / 1 / 0 | $5 |
-| Executive Intelligence Director | Runs one approved objective as a governed mission across departments and reports back; never grants itself permissions. | – | LSD-002, LS-003 | execute | 1 / 0 / 0 | $10 |
-| Atlas Engineering | Repairs a red main build (lint, types, unit tests) in a sandbox and hands the change to Atlas QA. | – | LS-008 | execute | 0 / 1 / 0 | $20 |
+| Yusuf (Agent Operations Lead) | Strategic operations: prioritizes Khaneil's confirmed objectives, coordinates the agents that serve them and plans delegated execution. | LSD-001, LSD-002, LSD-003, LS-009 | LSD-001, LSD-002, LSD-003, LS-009 | observe, decide, execute | 4 / 1 / 0 | $3 |
+| Executive Intelligence Director | Runs one approved objective as a governed mission across departments and reports back; never grants itself permissions. | – | LSD-002, LS-003 | execute | 1 / 0 / 0 | $3 |
+| Atlas Engineering | Repairs a red main build (lint, types, unit tests) in a sandbox and hands the change to Atlas QA. | – | LS-008 | execute | 0 / 1 / 0 | $1 |
 | Atlas Quality Assurance | Independently verifies every Atlas Engineer change from GitHub's own records before a pull request exists. | – | LS-008 | decide | 0 / 1 / 0 | $0 |
 | Grace (Career Studio Lead) | Career opportunity qualification, application preparation and outcome tracking for Khaneil's move into AI engineering. | LS-001, LS-008 | LS-001, LS-008 | observe, decide, execute | 1 / 1 / 2 | $5 |
-| Elijah (Development Hub Lead) | AI solutions engineering: prototypes, technical experiments and skill development that turn into verified engineering evidence. | – | LS-008, LS-001 | understand, execute | 0 / 1 / 2 | $3 |
+| Elijah (Development Hub Lead) | AI solutions engineering: prototypes, technical experiments and skill development that turn into verified engineering evidence. | – | LS-008, LS-001 | understand, execute | 0 / 1 / 2 | $2 |
 | Jordan (GitHub Profile Manager) | Keeps Khaneil's GitHub profile current with his recent public work for AI engineering roles. | – | LS-007, LS-001 | execute | 1 / 0 / 0 | $5 |
-| Nina (Claude Site Assistant) | Professional positioning: keeps khaneilcampbell.com reliable and publishes verified engineering evidence for target roles. | LS-007 | LS-007, LS-008, LS-001 | observe, understand, execute | 3 / 0 / 1 | $5 |
-| Sofia (Commerce Operations Manager) | Commercialization: takes an approved, validated product to a published listing and its first verified sale. | LS-003 | LS-003, BJR-001 | observe, understand, execute | 1 / 3 / 0 | $5 |
+| Nina (Claude Site Assistant) | Professional positioning: keeps khaneilcampbell.com reliable and publishes verified engineering evidence for target roles. | LS-007 | LS-007, LS-008, LS-001 | observe, understand, execute | 3 / 0 / 1 | $3 |
+| Sofia (Commerce Operations Manager) | Commercialization: takes an approved, validated product to a published listing and its first verified sale. | LS-003 | LS-003, BJR-001 | observe, understand, execute | 1 / 3 / 0 | $4 |
 | Andre (Business Operations Monitor) | Revenue measurement and commercial performance intelligence for Benjaire, from recorded sales only. | LS-004 | LS-003, LS-004, BJR-001 | observe, understand | 0 / 1 / 1 | $1 |
-| Claire (Client Inquiry Manager) | Client acquisition support: every inquiry is received, answered on time and tracked to a paying client or a closed lead. | – | LS-004, BJR-002 | observe, understand, execute | 2 / 1 / 1 | $1 |
+| Claire (Client Inquiry Manager) | Client acquisition support: every inquiry is received, answered on time and tracked to a paying client or a closed lead. | – | LS-004, BJR-002 | observe, understand, execute | 2 / 1 / 1 | $2 |
 | Mateo (Shop Order Manager) | Delivers every Benjaire order with proof, follows up each buyer once and sends buyer feedback to Product Lab. | – | LS-004 | execute | 1 / 1 / 0 | $0 |
-| Leila (Benjaire Product Lab) | Product discovery and customer problem validation: evidence-backed go or no-go product decisions for Benjaire. | – | LS-003, BJR-001 | understand, decide | 2 / 0 / 1 | $20 |
-| Nadia (Market Research) | Sourced market, competitor and price facts that feed Product Lab's decisions; facts only. | – | LS-003 | understand, decide | 2 / 0 / 0 | $5 |
-| Daniel (Atlas Release Manager) | Engineering director: every Atlas change is tested, released only when Khaneil asks and confirmed shipped. Runs Hana's release chat and Tomás's readiness handoff since 2026-12-06. | – | LS-008, LS-009 | observe, understand, decide, execute | 1 / 4 / 0 | $11 |
-| Margaret (Senior Engineering Reviewer) | Engineering quality review: ecosystem risks become tasks, and every automated repair gets independent QA. | – | LS-008, LS-009 | understand, decide, execute | 1 / 2 / 0 | $5 |
-| Samuel (Repository Intelligence Agent) | Reads repositories (read-only) for health and merge readiness; proposed to report on Khaneil's public portfolio repos. | – | LS-007, LS-008 | understand, decide | 1 / 1 / 0 | $5 |
+| Leila (Benjaire Product Lab) | Product discovery and customer problem validation: evidence-backed go or no-go product decisions for Benjaire. | – | LS-003, BJR-001 | understand, decide | 2 / 0 / 1 | $3 |
+| Nadia (Market Research) | Sourced market, competitor and price facts that feed Product Lab's decisions; facts only. | – | LS-003 | understand, decide | 2 / 0 / 0 | $1 |
+| Daniel (Atlas Release Manager) | Engineering director: every Atlas change is tested, released only when Khaneil asks and confirmed shipped. Runs Hana's release chat and Tomás's readiness handoff since 2026-12-06. | – | LS-008, LS-009 | observe, understand, decide, execute | 1 / 4 / 0 | $2 |
+| Margaret (Senior Engineering Reviewer) | Engineering quality review: ecosystem risks become tasks, and every automated repair gets independent QA. | – | LS-008, LS-009 | understand, decide, execute | 1 / 2 / 0 | $1 |
+| Samuel (Repository Intelligence Agent) | Reads repositories (read-only) for health and merge readiness; proposed to report on Khaneil's public portfolio repos. | – | LS-007, LS-008 | understand, decide | 1 / 1 / 0 | $1 |
 | Eleanor (Documentation Lead) | Organizational knowledge: reusable playbooks and lessons drawn from verified outcomes, filed where every agent can find them. | – | LS-009 | observe, execute, adapt | 1 / 1 / 1 | $0 |
 | Priya (Atlas Health Monitor) | Independent outcome verification and operational reliability: proves which plays ran, what they delivered and whether Atlas is healthy. | – | LS-009 | observe, understand, decide | 3 / 1 / 1 | $1 |
 | Connor (Security Detection Lead) | Defensive security engineering and security boundary assurance across Atlas's agents and the detection lab. | – | LS-008, LS-009 | observe, understand, decide | 1 / 1 / 1 | $1 |

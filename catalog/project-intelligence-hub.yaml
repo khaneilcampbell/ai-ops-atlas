@@ -894,7 +894,7 @@ agents:
           - Create or activate an agent without Khaneil's approval
           - Change goal ownership
         budget:
-          monthly_cap_usd: 5
+          monthly_cap_usd: 3
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached

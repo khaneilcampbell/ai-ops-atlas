@@ -482,6 +482,11 @@ agents:
             evidence:
             - Incident rows
         kpis:
+        - name: High alerts reviewed within 1 day
+          goal: LS-009
+          unit: percent
+          target: 100%, every high alert reviewed within 1 day (Khaneil, 2026-12-06)
+          source: owner_confirmation
         - name: Boundary findings closed
           goal: LS-009
           unit: count

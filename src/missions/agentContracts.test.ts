@@ -5,6 +5,7 @@ import type { ContractPlay, MissionContract } from "../registry/types";
 import { PROGRAMS, programsFor } from "../strategy/programs";
 import {
   agentContractProblems,
+  ALL_AGENTS_MONTHLY_CAP_USD,
   agentsServing,
   contractOf,
   goalForAutomation,
@@ -151,6 +152,14 @@ describe("agent mission contracts in the catalog", () => {
 describe("agentContractProblems", () => {
   it("accepts a well-formed contract", () => {
     expect(own([withContract("andre", contract())])).toEqual([]);
+  });
+
+  it("keeps every contract's monthly cap inside the $40 Khaneil set for all agents (2026-12-06)", () => {
+    expect(ALL_AGENTS_MONTHLY_CAP_USD).toBe(40);
+    const total = catalog.agents.reduce((sum, a) => sum + (contractOf(a)?.budget.monthlyCapUsd ?? 0), 0);
+    expect(total).toBeLessThanOrEqual(ALL_AGENTS_MONTHLY_CAP_USD);
+    const rich = (id: string) => withContract(id, contract({ budget: { monthlyCapUsd: 30, stopWhen: ["Cap reached"] } }));
+    expect(own([rich("a"), rich("b")])).toContain("Contract caps add up to $60 a month, over the $40 Khaneil set for all agents.");
   });
 
   it("requires a contract for an AI agent in use, but not for a retired one", () => {

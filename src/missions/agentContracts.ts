@@ -35,6 +35,10 @@ export const KNOWN_GOAL_CODES: ReadonlySet<string> = new Set([
 
 export const isKnownGoalCode = (code: string) => KNOWN_GOAL_CODES.has(code) || OBJECTIVE_CODE.test(code);
 
+/** Monthly AI spend Khaneil set for all agents together (2026-12-06, matching the Anthropic organization limit
+ *  he is raising to $40). The contracts' monthly caps must add up to no more than this. */
+export const ALL_AGENTS_MONTHLY_CAP_USD = 40;
+
 /** The orchestration automations that act as agents (Atlas Executive, Engineer, QA): they carry their own
  *  contract although the catalog files them as automations owned by an agent. */
 export const ORCHESTRATION_AGENT_IDS: readonly string[] = ["atlas-executive", "atlas-engineer", "atlas-qa"];
@@ -92,6 +96,8 @@ export function agentContractProblems(agents: readonly Agent[]): string[] {
 
   for (const p of PROGRAMS)
     for (const code of p.goals) if (!isKnownGoalCode(code)) out.push(`${p.name}: ${code} isn't a known goal code.`);
+  const total = agents.reduce((sum, a) => sum + (contractOf(a)?.budget.monthlyCapUsd ?? 0), 0);
+  if (total > ALL_AGENTS_MONTHLY_CAP_USD) out.push(`Contract caps add up to $${total} a month, over the $${ALL_AGENTS_MONTHLY_CAP_USD} Khaneil set for all agents.`);
   return out;
 }
 

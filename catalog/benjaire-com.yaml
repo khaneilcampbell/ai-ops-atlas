@@ -561,7 +561,7 @@ agents:
           - Decide for Khaneil
           - Spend on a test without approval
         budget:
-          monthly_cap_usd: 20
+          monthly_cap_usd: 3
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached
@@ -1774,7 +1774,7 @@ agents:
         - name: Inquiries that became paying clients
           goal: LS-004
           unit: count
-          target: Target set by Khaneil
+          target: 2 paying clients by 2027-03-31 (Khaneil, 2026-12-06)
           source: owner_confirmation
         collaborates:
         - benjaire-ops-monitor
@@ -1787,7 +1787,7 @@ agents:
           never:
           - Write a reply to a client for Khaneil
         budget:
-          monthly_cap_usd: 1
+          monthly_cap_usd: 2
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached
@@ -2116,12 +2116,12 @@ agents:
         - name: Monthly revenue
           goal: LS-004
           unit: usd
-          target: $1,000 a month (LS-004 draft target)
+          target: $500 a month by 2027-03-31, on the way to $1,000 (Khaneil, 2026-12-06)
           source: goal_measurements
         - name: Validated product launched
           goal: LS-003
           unit: count
-          target: 1, confirmed by Khaneil
+          target: 1 live with its first sale by 2027-02-28, confirmed by Khaneil
           source: owner_confirmation
         collaborates:
         - commerce-operations-manager
