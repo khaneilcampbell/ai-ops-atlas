@@ -43,8 +43,9 @@ for (const width of [1512, 390])
     // 10 since Marcus Reid (trade-desk) came back on duty with the Investment Profile Study (2026-12-01).
     // 7 on this stack: Atlas Executive switched on (#646, 2026-12-05), and other seats came on with the activation sprint.
     // Back to 7: Grace's daily AI job feed and Priya's budget and credit watch were published in n8n (2026-12-06).
-    await page.getByRole("tab", { name: /^Inactive 7/ }).click();
-    for (const id of ["career-job-feed", "budget-credit-watch"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(0);
+    // 6: Sofia's Design Run (commerce-loop) published again with Orshot listing images (2026-12-06).
+    await page.getByRole("tab", { name: /^Inactive 6/ }).click();
+    for (const id of ["career-job-feed", "budget-credit-watch", "commerce-loop"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="trade-desk"]')).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="atlas-executive"]')).toHaveCount(0);
     for (const id of ["atlas-engineer", "atlas-qa", "investment-operations"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
