@@ -1372,3 +1372,78 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/multi-agent-commerce-pipeline.md#commerce-operations-manager
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Benjaire Launch Director: takes a validated product brief to a published listing and its first verified sale.'
+        modes:
+        - execution
+        serves:
+        - LS-003
+        - BJR-001
+        plays:
+        - key: listing-draft
+          title: Draft the next listing and design
+          serves:
+          - LS-003
+          state: live
+          trigger: schedule
+          cadence: 0 10 * * 1,4
+          runs:
+          - commerce-loop
+          deliverable:
+            key: listing-draft
+            format: record
+            home: email
+          done_when: A listing and design draft waits for Khaneil's approval
+        - key: approve-and-publish
+          title: Publish an approved listing
+          serves:
+          - LS-003
+          state: live
+          trigger: event
+          runs:
+          - shopify-publisher
+          deliverable:
+            key: published-listing
+            format: record
+            home: atlas
+          done_when: The listing Khaneil approved is live in the shop
+        - key: launch-plan
+          title: Plan a launch from a validated brief
+          serves:
+          - LS-003
+          - BJR-001
+          state: planned
+          trigger: on_request
+          work_kind: commercial.launch_materials
+          deliverable:
+            key: launch-plan
+            format: md
+            home: mission
+          done_when: A launch plan with price, materials and the first-sale check
+        - key: pipeline-tests
+          title: Keep the pipeline tested
+          serves:
+          - LS-003
+          state: live
+          trigger: event
+          runs:
+          - commerce-tests
+          deliverable:
+            key: pipeline-tests
+            format: evidence
+            home: github
+          done_when: Pipeline tests pass on every change
+        approvals:
+        - customer_message
+        - financial
+        - production_deploy
+        never:
+        - Publish without Khaneil's approval
+        - Change a price on its own
+        collaborates:
+        - benjaire-product-lab
+        - benjaire-shop-manager
+        - benjaire-ops-monitor
+        monthly_cap_usd: 5

@@ -5,18 +5,27 @@ import {
   CATEGORIES,
   CLASSIFICATIONS,
   CONFIDENCES,
+  CONTRACT_MODES,
+  DELIVERABLE_FORMATS,
+  DELIVERABLE_HOMES,
   KPI_KINDS,
   KPI_MEASURES,
+  PLAY_STATES,
+  PLAY_TRIGGERS,
   RISK_LEVELS,
   SENSITIVITIES,
   TRIGGER_TYPES,
   type AutonomyLevel,
+  type ContractPlay,
   type Kpi,
+  type MissionContract,
   type RegistryManifest,
 } from "./types";
 
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 const PORTRAIT_RE = /^agents\/[a-z0-9][a-z0-9-]*\.webp$/;
+const KEY_RE = /^[a-z][a-z0-9-]{1,59}$/;
+const GOAL_CODE_RE = /^[A-Z]{2,4}-[0-9]{3}$/;
 
 /** Parses an agent's `registry` block (atlas/v2). Unknown values are reported, never guessed. */
 export function parseRegistry(r: Reader, value: unknown, path: string): RegistryManifest | undefined {
@@ -176,8 +185,82 @@ export function parseRegistry(r: Reader, value: unknown, path: string): Registry
     };
   }
 
-  warnUnknown(r, o, path, ["title", "suggested_title", "summary", "category", "subcategory", "classification", "tier", "automation_category", "version", "mission", "responsibilities", "goals", "execution", "governance", "cost", "identity", "docs"]);
+  const k = sub("contract");
+  if (k) out.contract = parseContract(r, k, `${path}.contract`);
+
+  warnUnknown(r, o, path, ["title", "suggested_title", "summary", "category", "subcategory", "classification", "tier", "automation_category", "version", "mission", "responsibilities", "goals", "execution", "governance", "cost", "identity", "docs", "contract"]);
   return out;
+}
+
+/** `registry.contract`: shape only. Cross-checks against goals, automations and work kinds live in
+ *  src/missions/agentContracts.ts, which can see the whole catalog. */
+function parseContract(r: Reader, k: Raw, p: string): MissionContract | undefined {
+  const version = k.version;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) r.fail(`${p}.version`, "must be a whole number from 1");
+  const cap = k.monthly_cap_usd;
+  if (typeof cap !== "number" || cap < 0) r.fail(`${p}.monthly_cap_usd`, "must be a number from 0 (0 = no model spend)");
+  const codes = (key: string, at: string, o: Raw) => {
+    const v = r.strings(o, key, at);
+    for (const c of v) if (!GOAL_CODE_RE.test(c)) r.fail(`${at}.${key}`, `${c} is not a goal code like LS-001`);
+    return v.filter((c) => GOAL_CODE_RE.test(c));
+  };
+  const modes = r.strings(k, "modes", p);
+  for (const m of modes) if (!(CONTRACT_MODES as readonly string[]).includes(m)) r.fail(`${p}.modes`, `${m} is not one of ${CONTRACT_MODES.join(", ")}`);
+  const mission = r.str(k, "mission", p);
+  const keys = new Set<string>();
+  const plays = r.list(k, "plays", p).flatMap((v, i): ContractPlay[] => {
+    const pp = `${p}.plays[${i}]`;
+    const po = r.obj(v, pp);
+    if (!po) return [];
+    const key = r.str(po, "key", pp);
+    const title = r.str(po, "title", pp);
+    const state = r.oneOf(po, "state", pp, PLAY_STATES);
+    const trigger = r.oneOf(po, "trigger", pp, PLAY_TRIGGERS);
+    const doneWhen = r.str(po, "done_when", pp);
+    if (key && !KEY_RE.test(key)) r.fail(`${pp}.key`, "must be lowercase words joined by hyphens");
+    if (key && keys.has(key)) r.fail(`${pp}.key`, `${key} is used twice`);
+    if (key) keys.add(key);
+    if (state === undefined && po.state === undefined) r.fail(`${pp}.state`, "is required (live or planned)");
+    if (trigger === undefined && po.trigger === undefined) r.fail(`${pp}.trigger`, "is required (schedule, event or on_request)");
+    const cadence = r.str(po, "cadence", pp, false);
+    if (trigger === "schedule" && !cadence) r.fail(`${pp}.cadence`, "is required for a scheduled play");
+    const d = po.deliverable === undefined || po.deliverable === null ? null : r.obj(po.deliverable, `${pp}.deliverable`);
+    if (!d) r.fail(`${pp}.deliverable`, "is required");
+    const dKey = d ? r.str(d, "key", `${pp}.deliverable`) : undefined;
+    const format = d ? r.oneOf(d, "format", `${pp}.deliverable`, DELIVERABLE_FORMATS) : undefined;
+    const home = d ? r.oneOf(d, "home", `${pp}.deliverable`, DELIVERABLE_HOMES) : undefined;
+    if (d && dKey && !KEY_RE.test(dKey)) r.fail(`${pp}.deliverable.key`, "must be lowercase words joined by hyphens");
+    const measures = r.str(po, "measures", pp, false);
+    if (measures && !GOAL_CODE_RE.test(measures)) r.fail(`${pp}.measures`, `${measures} is not a goal code`);
+    if (!key || !KEY_RE.test(key) || !title || !state || !trigger || !doneWhen || !dKey || !format || !home) return [];
+    return [{
+      key,
+      title,
+      serves: codes("serves", pp, po),
+      state,
+      trigger,
+      cadence,
+      runs: r.strings(po, "runs", pp),
+      workKind: r.str(po, "work_kind", pp, false),
+      deliverable: { key: dKey, format, home },
+      doneWhen,
+      measures: measures && GOAL_CODE_RE.test(measures) ? measures : undefined,
+    }];
+  });
+  warnUnknown(r, k, p, ["version", "reviewed", "mission", "modes", "serves", "plays", "approvals", "never", "collaborates", "monthly_cap_usd"]);
+  if (!mission || typeof version !== "number" || typeof cap !== "number") return undefined;
+  return {
+    version,
+    reviewed: r.date(k, "reviewed", p),
+    mission,
+    modes: modes.filter((m): m is MissionContract["modes"][number] => (CONTRACT_MODES as readonly string[]).includes(m)),
+    serves: codes("serves", p, k),
+    plays,
+    approvals: r.strings(k, "approvals", p),
+    never: r.strings(k, "never", p),
+    collaborates: r.strings(k, "collaborates", p),
+    monthlyCapUsd: cap,
+  };
 }
 
 function warnUnknown(r: Reader, o: Raw, path: string, known: string[]) {

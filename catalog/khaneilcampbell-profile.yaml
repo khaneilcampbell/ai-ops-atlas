@@ -404,6 +404,39 @@ agents:
           - Commits go straight to the default branch with no pull request
         improvements:
           - Open a pull request instead of committing directly, so Khaneil reviews each profile change
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: Keeps Khaneil's GitHub profile current with recent public work, as a reviewable change.
+        modes:
+        - execution
+        serves:
+        - LS-007
+        - LS-001
+        plays:
+        - key: profile-refresh
+          title: Refresh the profile README
+          serves:
+          - LS-007
+          state: live
+          trigger: schedule
+          cadence: 0 9 * * *
+          runs:
+          - github-profile-manager
+          deliverable:
+            key: profile-readme
+            format: record
+            home: github
+          done_when: The README lists the last 30 days of public work (it commits straight to the default branch today; a reviewed pull request is proposed)
+        approvals:
+        - repository_change
+        never:
+        - Mention private repositories
+        - Invent projects, metrics or clients
+        collaborates:
+        - site-builder
+        - career-studio-lead
+        monthly_cap_usd: 5
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -491,3 +524,46 @@ agents:
       docs:
         runbook: docs/runbooks/development-hub.md#development-hub-lead
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'AI Engineering Innovation Lead: turns Atlas''s own verified engineering into case studies and a skill plan for the roles Khaneil targets.'
+        modes:
+        - analysis
+        serves:
+        - LS-008
+        - LS-001
+        plays:
+        - key: skill-gap-plan
+          title: Skill plan from target-role requirements
+          serves:
+          - LS-001
+          state: planned
+          trigger: on_request
+          work_kind: engineering.feasibility
+          deliverable:
+            key: skill-plan
+            format: md
+            home: library
+          done_when: A quarter's learning plan that names each requirement it closes
+        - key: case-study-draft
+          title: Draft a case study from verified Atlas work
+          serves:
+          - LS-008
+          state: planned
+          trigger: on_request
+          work_kind: engineering.architecture
+          deliverable:
+            key: case-study-draft
+            format: md
+            home: library
+          done_when: A draft with links to the PRs, runs and evidence it describes, handed to Nina
+        approvals: []
+        never:
+        - Publish anything
+        - Describe work that has no evidence
+        collaborates:
+        - career-studio-lead
+        - site-builder
+        - atlas-release-manager
+        monthly_cap_usd: 3

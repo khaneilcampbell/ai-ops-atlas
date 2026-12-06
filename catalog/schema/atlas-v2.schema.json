@@ -41,7 +41,10 @@
         },
         "former_names": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
           "description": "Earlier display names. Search still finds the building by them; they are never shown as its name."
         },
         "summary": {
@@ -751,6 +754,196 @@
                     }
                   }
                 }
+              },
+              "contract": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Agent Mission Contract: the strategic objectives the agent serves and the recurring plays it runs for them. Declared only; grants nothing. Checked by src/missions/agentContracts.ts.",
+                "required": [
+                  "version",
+                  "mission",
+                  "modes",
+                  "serves",
+                  "plays",
+                  "monthly_cap_usd"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reviewed": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mission": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "modes": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "monitoring",
+                        "analysis",
+                        "decision",
+                        "execution",
+                        "verification"
+                      ]
+                    }
+                  },
+                  "serves": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                    }
+                  },
+                  "plays": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "key",
+                        "title",
+                        "serves",
+                        "state",
+                        "trigger",
+                        "deliverable",
+                        "done_when"
+                      ],
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{1,59}$"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "serves": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                          }
+                        },
+                        "state": {
+                          "enum": [
+                            "live",
+                            "planned"
+                          ],
+                          "description": "live runs today; planned needs a build or Khaneil's OK"
+                        },
+                        "trigger": {
+                          "enum": [
+                            "schedule",
+                            "event",
+                            "on_request"
+                          ]
+                        },
+                        "cadence": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Cron in New York time, for scheduled plays"
+                        },
+                        "runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": "Catalog ids of the automations (owned by this agent) that carry it out, or the agent's own id"
+                        },
+                        "work_kind": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "WORK_KINDS id in src/missions/departments.ts"
+                        },
+                        "deliverable": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "key",
+                            "format",
+                            "home"
+                          ],
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{1,59}$"
+                            },
+                            "format": {
+                              "enum": [
+                                "md",
+                                "pdf",
+                                "xlsx",
+                                "email",
+                                "pull_request",
+                                "measurement",
+                                "record",
+                                "evidence"
+                              ]
+                            },
+                            "home": {
+                              "enum": [
+                                "library",
+                                "mission",
+                                "github",
+                                "goal_measurements",
+                                "sheet",
+                                "email",
+                                "atlas"
+                              ]
+                            }
+                          }
+                        },
+                        "done_when": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "measures": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                        }
+                      }
+                    }
+                  },
+                  "approvals": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "production_deploy",
+                        "repository_change",
+                        "customer_message",
+                        "financial",
+                        "destructive",
+                        "infrastructure"
+                      ]
+                    }
+                  },
+                  "never": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "collaborates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "monthly_cap_usd": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
               }
             }
           },
@@ -851,7 +1044,10 @@
           },
           "feeds": {
             "type": "array",
-            "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
             "uniqueItems": true,
             "description": "Automations only: ids of the automations this one hands its output to (a webhook it calls, a result the next one reads). Record only links verified in code or n8n; the Automations Flows tab draws them."
           }

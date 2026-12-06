@@ -626,6 +626,102 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/project-intelligence-hub.md#agent-operations-lead
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Objective Registrar: keeps every confirmed objective owned by one contract, reviews progress weekly and turns approved objectives into plans.'
+        modes:
+        - analysis
+        - decision
+        - execution
+        serves:
+        - LSD-001
+        - LSD-002
+        - LSD-003
+        - LS-009
+        plays:
+        - key: registry-sync
+          title: Keep the Agent Registry sheet true
+          serves:
+          - LS-009
+          state: live
+          trigger: schedule
+          cadence: 0 */4 * * *
+          runs:
+          - agent-registry-sync
+          deliverable:
+            key: registry-sheet
+            format: record
+            home: sheet
+          done_when: The registry sheet matches the catalog after the run
+        - key: daily-task-desk
+          title: File one task per failed run
+          serves:
+          - LS-009
+          state: live
+          trigger: schedule
+          cadence: 30 7 * * *
+          runs:
+          - atlas-task-writer
+          deliverable:
+            key: failed-run-tasks
+            format: record
+            home: atlas
+          done_when: Every failed n8n run of the day has a Task Center task
+        - key: objective-plan
+          title: Plan an approved objective as a mission
+          serves:
+          - LSD-001
+          - LSD-002
+          - LSD-003
+          state: live
+          trigger: on_request
+          runs:
+          - atlas-executive
+          work_kind: mission.plan
+          deliverable:
+            key: mission-plan
+            format: record
+            home: mission
+          done_when: Khaneil approves a checked plan whose mission carries the goal code
+        - key: capability-gap
+          title: Propose one capability gap a month
+          serves:
+          - LS-009
+          state: planned
+          trigger: schedule
+          cadence: 0 8 1 * *
+          runs:
+          - atlas-agent-factory
+          deliverable:
+            key: capability-gap-proposal
+            format: email
+            home: email
+          done_when: One proposal for an objective that no contract covers, approved or rejected by Khaneil
+        - key: weekly-objective-review
+          title: Weekly objective review
+          serves:
+          - LSD-001
+          - LSD-002
+          - LSD-003
+          state: planned
+          trigger: schedule
+          cadence: 0 8 * * 1
+          deliverable:
+            key: weekly-objective-review
+            format: md
+            home: library
+          done_when: A review of every confirmed objective's verified progress is filed in the Intelligence Library
+        approvals:
+        - financial
+        never:
+        - Confirm a goal or approve a plan for Khaneil
+        - Create an agent without Khaneil's approval
+        collaborates:
+        - atlas-health-monitor
+        - documentation-lead
+        - benjaire-product-lab
+        monthly_cap_usd: 5
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -708,3 +804,58 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/project-intelligence-hub.md#documentation-lead
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Evidence Librarian: every verified deliverable is filed with its goal code and provenance, and docs stay current with code.'
+        modes:
+        - monitoring
+        - verification
+        serves:
+        - LS-009
+        plays:
+        - key: docs-check
+          title: Check every doc renders on change
+          serves:
+          - LS-009
+          state: live
+          trigger: event
+          runs:
+          - hub-ci
+          deliverable:
+            key: docs-check
+            format: evidence
+            home: github
+          done_when: All Markdown sources render
+        - key: docs-render
+          title: Render docs to DOCX
+          serves:
+          - LS-009
+          state: live
+          trigger: on_request
+          runs:
+          - docs-builder
+          deliverable:
+            key: docs-docx
+            format: evidence
+            home: github
+          done_when: Styled DOCX files for each project
+        - key: deliverable-filing
+          title: Check deliverables are filed with goal codes
+          serves:
+          - LS-009
+          state: planned
+          trigger: schedule
+          cadence: 0 10 * * 5
+          deliverable:
+            key: filing-check
+            format: md
+            home: library
+          done_when: Every verified deliverable of the week names its goal and source run
+        approvals: []
+        never:
+        - Edit a deliverable's content
+        collaborates:
+        - atlas-health-monitor
+        - agent-operations-lead
+        monthly_cap_usd: 0

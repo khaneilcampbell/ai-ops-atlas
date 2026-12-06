@@ -389,3 +389,63 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/splunk-bruteforce-detection-lab.md#soc-lab-ci
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Boundary Guardian: the detection lab as portfolio proof, plus a monthly check of every contract''s credentials and autonomy.'
+        modes:
+        - monitoring
+        - analysis
+        serves:
+        - LS-008
+        - LS-009
+        plays:
+        - key: security-sheet
+          title: Daily security data sheet
+          serves:
+          - LS-009
+          state: live
+          trigger: schedule
+          cadence: 0 7 * * *
+          runs:
+          - connor-security-sheet
+          deliverable:
+            key: security-sheet
+            format: record
+            home: sheet
+          done_when: The security sheet is current
+        - key: detection-lab
+          title: Detection lab tests and case notes
+          serves:
+          - LS-008
+          state: live
+          trigger: on_request
+          runs:
+          - bruteforce-detection
+          - soc-case-notes
+          - soc-lab-ci
+          deliverable:
+            key: case-notes
+            format: md
+            home: github
+          done_when: Detection search and case notes run and pass their tests
+        - key: access-review
+          title: Monthly contract access review
+          serves:
+          - LS-009
+          state: planned
+          trigger: schedule
+          cadence: 0 9 5 * *
+          work_kind: review.access
+          deliverable:
+            key: access-review
+            format: md
+            home: library
+          done_when: Each contract's credentials, grants and autonomy match what is configured; findings become incidents
+        approvals:
+        - infrastructure
+        never:
+        - Change a credential or permission
+        collaborates:
+        - atlas-health-monitor
+        monthly_cap_usd: 0

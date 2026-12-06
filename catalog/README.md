@@ -111,11 +111,35 @@ Each agent may carry a `registry` block. Every field is optional: anything left 
         known_issues: []
         improvements: []
         last_review: 2026-10-27
+      contract:                          # Agent Mission Contract (AI agents in use; required)
+        version: 1
+        reviewed: 2026-12-06
+        mission: One sentence: the redesigned mission
+        modes: [analysis]                # monitoring | analysis | decision | execution | verification
+        serves: [LS-004]                 # goal codes: Life Strategy seeds, BJR-###, OBJ-###
+        plays:                           # recurring, objective-linked jobs
+          - key: weekly-revenue          # recorded runs carry play:<key>
+            title: Measure weekly revenue
+            serves: [LS-004]             # a subset of the contract's serves
+            state: planned               # live (runs today) | planned (needs a build or Khaneil's OK)
+            trigger: schedule            # schedule | event | on_request
+            cadence: "0 9 * * 1"         # cron, New York time, scheduled plays only
+            runs: [atlas-sales-feed]     # automations this agent owns (owned_by), or its own id
+            work_kind: commercial.metrics  # optional WORK_KINDS id (src/missions/departments.ts)
+            deliverable: {key: weekly-revenue, format: measurement, home: goal_measurements}
+            done_when: What makes one run count as done
+            measures: LS-004             # optional: the goal whose goal_measurements it writes
+        approvals: [financial]           # SENSITIVE_CATEGORIES in src/tasks/types.ts
+        never: [Move money]
+        collaborates: [commerce-operations-manager]
+        monthly_cap_usd: 0               # model spend ceiling for all its plays; 0 = model-free
 ```
 
 Tool permissions stay in the agent's existing `permissions` list, so there is one place for them.
 
 Runbooks for cataloged agents live in [`docs/runbooks/`](../docs/runbooks), one file per project with a section per agent. Agents in other repositories link to them by full URL. Set `last_review` only when someone has checked the entry against the code.
+
+**Mission contracts.** `contract` links an agent to the strategic objectives it serves (the goal codes in `atlas.goals`) and lists the plays it runs for them. It grants nothing: permissions, autonomy and approvals stay where they are. `src/missions/agentContracts.ts` checks every contract against the whole catalog (known goal codes, owned automations, work kinds, cron, sensitive categories) and that each seeded goal's owner serves it. Every AI agent in use needs one.
 
 **Targets versus observations.** A KPI's `target` is written by a person. Its observed value is computed by the app from a live source named by `measure` and `observe`, and is never stored in YAML. Without a live source the app shows **Not connected**.
 

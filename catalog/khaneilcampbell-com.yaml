@@ -119,6 +119,86 @@ agents:
         improvements:
           - Use Conventional Commits titles on its pull requests
         last_review: 2026-10-28
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Professional Brand Lead: keeps khaneilcampbell.com reliable and publishes proof of Khaneil''s AI engineering work.'
+        modes:
+        - monitoring
+        - execution
+        serves:
+        - LS-007
+        - LS-008
+        - LS-001
+        plays:
+        - key: site-reliability
+          title: Watch the site every 30 minutes
+          serves:
+          - LS-007
+          state: live
+          trigger: schedule
+          cadence: '*/30 * * * *'
+          runs:
+          - nina-website-reliability
+          deliverable:
+            key: uptime-check
+            format: evidence
+            home: atlas
+          done_when: The site answered; a failure is alerted the same run
+        - key: weekly-brand-report
+          title: Weekly brand and portfolio report
+          serves:
+          - LS-007
+          state: live
+          trigger: schedule
+          cadence: 0 9 * * 1
+          runs:
+          - nina-portfolio-sync
+          - nina-website-experience
+          - nina-brand-consistency
+          - nina-weekly-report
+          deliverable:
+            key: weekly-site-report
+            format: md
+            home: library
+          done_when: One report covering portfolio sync, experience and brand checks
+        - key: career-alignment
+          title: Check the site against target roles
+          serves:
+          - LS-001
+          state: live
+          trigger: schedule
+          cadence: 20 8 * * 1
+          runs:
+          - nina-career-alignment
+          deliverable:
+            key: career-alignment
+            format: md
+            home: library
+          done_when: Coverage of the target-role requirements is reported
+        - key: publish-case-study
+          title: Publish a case study
+          serves:
+          - LS-008
+          state: planned
+          trigger: on_request
+          work_kind: website.change
+          deliverable:
+            key: case-study-page
+            format: pull_request
+            home: github
+          done_when: A pull request with the case study page, merged by Khaneil
+        approvals:
+        - repository_change
+        - production_deploy
+        never:
+        - Merge her own pull request
+        - Add analytics or tracking
+        collaborates:
+        - development-hub-lead
+        - career-studio-lead
+        - github-profile-manager
+        monthly_cap_usd: 5
 
   - id: site-audit
     name: Site Audit
@@ -1084,6 +1164,78 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/career-studio.md
         last_review: 2026-11-29
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Career Transition Lead: turns qualified AI engineering roles into ready applications every week and tracks what happened to each.'
+        modes:
+        - analysis
+        - execution
+        serves:
+        - LS-001
+        - LS-008
+        plays:
+        - key: weekly-role-scan
+          title: Rank qualified AI engineering roles
+          serves:
+          - LS-001
+          state: planned
+          trigger: schedule
+          cadence: 0 9 * * 1
+          runs:
+          - career-opportunity-studio
+          work_kind: career.research
+          deliverable:
+            key: role-shortlist
+            format: xlsx
+            home: library
+          done_when: Ten de-duplicated roles from links Khaneil saved, each with a fit score
+        - key: application-drafts
+          title: Draft materials for the top roles
+          serves:
+          - LS-001
+          state: live
+          trigger: on_request
+          runs:
+          - career-execution
+          deliverable:
+            key: application-pack
+            format: md
+            home: library
+          done_when: A tailored resume and cover letter for one role, ready for Khaneil to review
+        - key: application-outcomes
+          title: Log application outcomes
+          serves:
+          - LS-001
+          state: planned
+          trigger: event
+          deliverable:
+            key: application-outcome
+            format: measurement
+            home: goal_measurements
+          done_when: Each application Khaneil marks (applied, interview, offer) is a count measurement he verifies
+          measures: LS-001
+        - key: case-study-brief
+          title: Pick which Atlas work becomes a case study
+          serves:
+          - LS-008
+          state: planned
+          trigger: on_request
+          deliverable:
+            key: case-study-brief
+            format: md
+            home: library
+          done_when: One brief naming the verified work, the audience role and the evidence links
+        approvals: []
+        never:
+        - Apply to a job
+        - Message a recruiter
+        - Change a public profile
+        collaborates:
+        - development-hub-lead
+        - site-builder
+        - github-profile-manager
+        monthly_cap_usd: 5
 
   - id: career-execution
     name: Career Execution Agent

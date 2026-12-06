@@ -109,6 +109,69 @@ export interface RegistryManifest {
   docs?: { technical?: string; runbook?: string; knownIssues: string[]; improvements: string[]; lastReview?: string | null };
   /** A persistent persona shown with the agent everywhere in Atlas. Display only: ids, tasks and permissions are unchanged. */
   identity?: AgentIdentityManifest;
+  /** Agent Mission Contract: which strategic objectives the agent serves and the recurring plays it
+   *  runs for them. Declared only; it grants nothing. Checked by src/missions/agentContracts.ts. */
+  contract?: MissionContract;
+}
+
+/** What an agent's automations mainly do (one or more per contract). */
+export const CONTRACT_MODES = ["monitoring", "analysis", "decision", "execution", "verification"] as const;
+export type ContractMode = (typeof CONTRACT_MODES)[number];
+
+/** How a play starts: a cron schedule (New York time), an outside event, or a request from Khaneil or a mission. */
+export const PLAY_TRIGGERS = ["schedule", "event", "on_request"] as const;
+export type PlayTrigger = (typeof PLAY_TRIGGERS)[number];
+
+/** live: runs today through its automations. planned: agreed design, not running yet (needs a build or Khaneil's OK). */
+export const PLAY_STATES = ["live", "planned"] as const;
+export type PlayState = (typeof PLAY_STATES)[number];
+
+export const DELIVERABLE_FORMATS = ["md", "pdf", "xlsx", "email", "pull_request", "measurement", "record", "evidence"] as const;
+export type DeliverableFormat = (typeof DELIVERABLE_FORMATS)[number];
+
+/** Where the deliverable lands, so outcome verification knows where to look. */
+export const DELIVERABLE_HOMES = ["library", "mission", "github", "goal_measurements", "sheet", "email", "atlas"] as const;
+export type DeliverableHome = (typeof DELIVERABLE_HOMES)[number];
+
+/** One recurring, objective-linked job in a contract. */
+export interface ContractPlay {
+  /** Stable key, unique within the agent, used as `play:<key>` on recorded runs. */
+  key: string;
+  title: string;
+  /** Goal codes this play moves (a subset of the contract's `serves`). */
+  serves: string[];
+  state: PlayState;
+  trigger: PlayTrigger;
+  /** Cron (New York time), required when trigger is "schedule". */
+  cadence?: string;
+  /** Catalog ids of the automations that carry it out (owned by this agent), or the agent's own id. */
+  runs: string[];
+  /** A mission work kind (src/missions/departments.ts WORK_KINDS) when missions dispatch it. */
+  workKind?: string;
+  deliverable: { key: string; format: DeliverableFormat; home: DeliverableHome };
+  /** The observable result that makes one run of the play count as done. */
+  doneWhen: string;
+  /** A goal whose atlas.goal_measurements this play writes (Khaneil verifies before it counts). */
+  measures?: string;
+}
+
+export interface MissionContract {
+  version: number;
+  reviewed: string | null;
+  /** The redesigned mission in one sentence. */
+  mission: string;
+  modes: ContractMode[];
+  /** Goal codes (atlas.goals / strategy seeds, Benjaire objectives, OBJ-###) the agent is accountable to. */
+  serves: string[];
+  plays: ContractPlay[];
+  /** Sensitive categories (src/tasks/types.ts) that always wait for Khaneil. */
+  approvals: string[];
+  /** Things the agent never does, whatever a plan asks. */
+  never: string[];
+  /** Agents it hands work to or takes work from. */
+  collaborates: string[];
+  /** Model spend ceiling for all its plays together, in USD a month. 0 = model-free. */
+  monthlyCapUsd: number;
 }
 
 /** One generated portrait, kept so it is reused, never regenerated per task. */

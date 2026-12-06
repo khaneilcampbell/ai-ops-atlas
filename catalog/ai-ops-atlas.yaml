@@ -200,6 +200,49 @@ agents:
           - Batch scheduled runs through the Message Batches API at half price
           - A Rust agent trait so the next agent reuses the queue, budgets and traces
         last_review: 2026-10-28
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Portfolio Repo Analyst: a monthly health report on the public repositories Khaneil shows employers.'
+        modes:
+        - analysis
+        serves:
+        - LS-007
+        - LS-008
+        plays:
+        - key: merge-flow
+          title: Sort pull requests after CI
+          serves:
+          - LS-008
+          state: live
+          trigger: event
+          runs:
+          - github-merge-flow
+          deliverable:
+            key: merge-lanes
+            format: record
+            home: github
+          done_when: Each open pull request has one lane and next move
+        - key: portfolio-repo-report
+          title: Monthly public repo health report
+          serves:
+          - LS-007
+          state: planned
+          trigger: schedule
+          cadence: 0 9 3 * *
+          deliverable:
+            key: repo-health-report
+            format: md
+            home: library
+          done_when: Every public portfolio repo reviewed, with the top fixes filed as tasks
+        approvals: []
+        never:
+        - Write to a repository
+        - Read a private repository into a report
+        collaborates:
+        - atlas-engineering-review
+        - site-builder
+        monthly_cap_usd: 5
 
   - id: atlas-engineering-review
     name: Senior Engineering Reviewer
@@ -295,6 +338,64 @@ agents:
         improvements:
           - Run scheduled reviews from the same launchd worker proposed for Repository Intelligence
         last_review: 2026-10-28
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Quality reviewer: a quarterly ecosystem review whose top risks become tasks, plus independent QA of every automated repair.'
+        modes:
+        - analysis
+        - verification
+        serves:
+        - LS-008
+        - LS-009
+        plays:
+        - key: design-tokens
+          title: Check design tokens on change
+          serves:
+          - LS-009
+          state: live
+          trigger: event
+          runs:
+          - github-design-consistency
+          deliverable:
+            key: token-check
+            format: evidence
+            home: github
+          done_when: Styles and components match the tokens
+        - key: quarterly-review
+          title: Quarterly ecosystem review
+          serves:
+          - LS-009
+          state: planned
+          trigger: schedule
+          cadence: 0 9 1 1,4,7,10 *
+          work_kind: review.code_quality
+          deliverable:
+            key: ecosystem-review
+            format: md
+            home: library
+          done_when: Every top-five risk has a task or decision within two weeks
+        - key: repair-qa
+          title: Verify each automated repair
+          serves:
+          - LS-008
+          state: planned
+          trigger: event
+          runs:
+          - atlas-qa
+          deliverable:
+            key: qa-report
+            format: evidence
+            home: atlas
+          done_when: QA passes or blocks the repair from GitHub's own records
+        approvals: []
+        never:
+        - Change code
+        - Approve its own findings
+        collaborates:
+        - repo-intelligence
+        - atlas-release-manager
+        monthly_cap_usd: 5
 
   - id: atlas-rerun-failed
     name: Re-run Failed Jobs
@@ -789,6 +890,34 @@ agents:
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#production-coordinator
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: Production triage on request. Proposed to fold into Daniel's release seat (waits on Khaneil).
+        modes:
+        - analysis
+        serves:
+        - LS-009
+        plays:
+        - key: production-triage
+          title: Find the shortest safe path for a production issue
+          serves:
+          - LS-009
+          state: planned
+          trigger: on_request
+          deliverable:
+            key: triage-note
+            format: md
+            home: library
+          done_when: A ranked path that Khaneil approves step by step
+        approvals:
+        - production_deploy
+        never:
+        - Merge or release on its own
+        collaborates:
+        - atlas-release-manager
+        - atlas-release-coordinator
+        monthly_cap_usd: 0
   - id: atlas-release-coordinator
     name: Atlas Release Coordinator
     purpose: >-
@@ -880,6 +1009,34 @@ agents:
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#release-coordinator
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: Answers Khaneil's release questions in n8n chat. Proposed to fold into Daniel's release seat (waits on Khaneil).
+        modes:
+        - analysis
+        serves:
+        - LS-009
+        plays:
+        - key: release-chat
+          title: Answer a release question
+          serves:
+          - LS-009
+          state: live
+          trigger: on_request
+          runs:
+          - atlas-release-coordinator
+          deliverable:
+            key: release-answer
+            format: record
+            home: atlas
+          done_when: An answer or checklist from what Khaneil pasted
+        approvals: []
+        never:
+        - Merge, tag or publish
+        collaborates:
+        - atlas-release-manager
+        monthly_cap_usd: 1
   # Building operators (2026-11-12): one scheduled, model-free check per building that reports to
   # the live feed. Its report is what turns the Data Intelligence Center green (catalog/workspace/workspace.yaml `agents`). GET requests only.
   - id: dataset-census
@@ -1515,6 +1672,50 @@ agents:
         technical: docs/benjaire-finance.md#trading-desk
         runbook: docs/runbooks/ai-ops-atlas.md#trading-desk
         last_review: 2026-11-24
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Financial Stability Analyst: a monthly, owner-only snapshot of cash, debt and reserve from figures Khaneil enters. Trading stays off.'
+        modes:
+        - analysis
+        serves:
+        - LSD-003
+        plays:
+        - key: profile-study
+          title: Study the investment profile after a sync
+          serves:
+          - LSD-003
+          state: live
+          trigger: on_request
+          runs:
+          - investment-profile-study
+          deliverable:
+            key: profile-study
+            format: record
+            home: atlas
+          done_when: A read-only study after each sync, no advice
+        - key: stability-snapshot
+          title: Monthly financial stability snapshot
+          serves:
+          - LSD-003
+          state: planned
+          trigger: schedule
+          cadence: 0 9 1 * *
+          work_kind: finance.unit_economics
+          deliverable:
+            key: stability-snapshot
+            format: md
+            home: atlas
+          done_when: Cash, debt and reserve figures Khaneil entered, shown only in the finance area
+        approvals:
+        - financial
+        never:
+        - Place a trade
+        - Move money
+        - Recommend buying, selling or holding
+        collaborates:
+        - benjaire-ops-monitor
+        monthly_cap_usd: 1
   - id: trading-risk-limits
     name: Risk and Limits
     purpose: >-
@@ -1792,6 +1993,49 @@ agents:
         technical: docs/benjaire-finance.md#trading-desk
         runbook: docs/runbooks/ai-ops-atlas.md#trading-desk
         last_review: 2026-11-24
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Market Facts Analyst: sourced price, competitor and demand facts that feed Product Lab''s brief.'
+        modes:
+        - analysis
+        serves:
+        - LS-003
+        plays:
+        - key: price-watch
+          title: Weekly accessory price brief
+          serves:
+          - LS-003
+          state: live
+          trigger: schedule
+          cadence: 0 8 * * 1
+          runs:
+          - tech-accessories-price-watch
+          deliverable:
+            key: price-brief
+            format: xlsx
+            home: library
+          done_when: Price ranges and week-on-week changes with sources
+        - key: opportunity-scout
+          title: Earning ideas when the registry changes
+          serves:
+          - LS-003
+          state: live
+          trigger: event
+          runs:
+          - github-opportunity-scout
+          deliverable:
+            key: opportunity-ideas
+            format: md
+            home: github
+          done_when: Up to three scored ideas, only when the registry changed
+        approvals: []
+        never:
+        - Recommend buying, selling or holding
+        - Place an order
+        collaborates:
+        - benjaire-product-lab
+        monthly_cap_usd: 5
   - id: tech-accessories-price-watch
     name: Tech Accessories Price Watch
     purpose: >-
@@ -1959,6 +2203,72 @@ agents:
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#release-manager
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Release Owner: every Atlas change is tested, released only when Khaneil asks, and confirmed shipped.'
+        modes:
+        - monitoring
+        - execution
+        - verification
+        serves:
+        - LS-008
+        - LS-009
+        plays:
+        - key: ci
+          title: Test every change
+          serves:
+          - LS-009
+          state: live
+          trigger: event
+          runs:
+          - atlas-ci
+          - benjaire-site-ci
+          deliverable:
+            key: ci-result
+            format: evidence
+            home: github
+          done_when: Lint, types, tests and builds pass or fail with a recorded run
+        - key: release-readiness
+          title: Release readiness and post-release check
+          serves:
+          - LS-009
+          state: live
+          trigger: on_request
+          runs:
+          - atlas-merge-pr
+          - atlas-rerun-failed
+          work_kind: review.release_readiness
+          deliverable:
+            key: release-check
+            format: evidence
+            home: github
+          done_when: The merged change's update and web page are confirmed published
+        - key: main-repair
+          title: Repair a red main build
+          serves:
+          - LS-008
+          - LS-009
+          state: planned
+          trigger: event
+          runs:
+          - atlas-engineer
+          deliverable:
+            key: repair-pr
+            format: pull_request
+            home: github
+          done_when: A small repair PR that passed QA, merged by Khaneil
+        approvals:
+        - production_deploy
+        - repository_change
+        never:
+        - Merge or release without Khaneil
+        - Change signing or the updater key
+        collaborates:
+        - atlas-engineering-review
+        - repo-intelligence
+        - development-hub-lead
+        monthly_cap_usd: 10
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -2053,3 +2363,93 @@ agents:
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#health-monitor
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        mission: 'Verification Officer: knows whether Atlas is healthy and whether each contract''s plays ran and produced their deliverables.'
+        modes:
+        - monitoring
+        - verification
+        serves:
+        - LS-009
+        plays:
+        - key: health-check
+          title: Daily system health check
+          serves:
+          - LS-009
+          state: live
+          trigger: schedule
+          cadence: 15 7 * * *
+          runs:
+          - atlas-system-health-check
+          work_kind: monitor.health
+          deliverable:
+            key: health-findings
+            format: md
+            home: atlas
+          done_when: Findings on every data source, workflow and catalog gap
+        - key: flow-failures
+          title: Alert failed and missed Benjaire runs
+          serves:
+          - LS-009
+          state: live
+          trigger: event
+          runs:
+          - benjaire-flow-errors
+          - benjaire-flow-missed-runs
+          deliverable:
+            key: failure-alert
+            format: email
+            home: email
+          done_when: Every failed or missed Flow, Shop or Commerce run is alerted within a day
+        - key: self-reports
+          title: Agent self-reports
+          serves:
+          - LS-009
+          state: live
+          trigger: schedule
+          cadence: 0 * * * *
+          runs:
+          - agent-self-reports
+          deliverable:
+            key: work-report
+            format: md
+            home: library
+          done_when: Each due agent files one report
+        - key: data-census
+          title: Count the data Atlas reads
+          serves:
+          - LS-009
+          state: live
+          trigger: schedule
+          cadence: 0 */3 * * *
+          runs:
+          - dataset-census
+          - atlas-data-inventory
+          deliverable:
+            key: data-census
+            format: record
+            home: atlas
+          done_when: Counts per dataset are current
+        - key: contract-compliance
+          title: Weekly contract compliance
+          serves:
+          - LS-009
+          state: planned
+          trigger: schedule
+          cadence: 0 7 * * 1
+          work_kind: review.reliability
+          deliverable:
+            key: contract-compliance
+            format: md
+            home: library
+          done_when: Each live play is scored on cadence, deliverable and evidence, with a run_feedback verdict
+        approvals: []
+        never:
+        - Repair anything itself
+        - Mark a play verified without a recorded run
+        collaborates:
+        - agent-operations-lead
+        - documentation-lead
+        - soc-detection-lead
+        monthly_cap_usd: 1
