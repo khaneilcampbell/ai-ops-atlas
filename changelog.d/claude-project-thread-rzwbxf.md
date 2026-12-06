@@ -1,1 +1,1 @@
-- 2026-12-06 · Every AI agent now has a mission contract in its catalog entry: the goals it serves, the jobs it runs for them, what it hands over, and what always waits for you. Nothing new runs yet.
+- 2026-12-06 · Every AI agent now has a mission contract in its catalog entry: the goals it serves, the jobs it runs for them, what it hands over, and what always waits for you. Nothing new runs yet (#649)
