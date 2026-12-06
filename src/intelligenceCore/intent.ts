@@ -1,4 +1,4 @@
-import { sensitiveActionsIn, SENSITIVE_ACTIONS, type SensitiveAction } from "../missions/governance";
+import { sensitiveActionsAsked, SENSITIVE_ACTIONS, type SensitiveAction } from "../missions/governance";
 import { MISSION_LIMITS } from "../missions/types";
 
 // Natural language Mission Control, intent and context engine. Turns one message from Khaneil into
@@ -283,7 +283,7 @@ export function extractIntent(text: string, picked: Mode | null, now: number, in
     count: countOf(raw),
     references,
     ambiguous,
-    sensitive: sensitiveActionsIn(raw),
+    sensitive: sensitiveActionsAsked(raw),
     followUp,
   };
 }
@@ -339,7 +339,7 @@ export function interpretMessage(text: string, picked: Mode | null, now: number,
     try {
       const out = provider.interpret(text, picked, now, index);
       // The provider may not invent sensitive-free text: sensitive actions are always re-read by rule.
-      if (!validateIntent(out, now).length) return { intent: { ...out, sensitive: sensitiveActionsIn(text) }, provider: provider.id, fellBack: false };
+      if (!validateIntent(out, now).length) return { intent: { ...out, sensitive: sensitiveActionsAsked(text) }, provider: provider.id, fellBack: false };
     } catch {
       /* fall back to the rules */
     }

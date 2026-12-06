@@ -1,7 +1,7 @@
 import { DEPARTMENTS, WORK_KINDS, department, workKind } from "./departments";
 import {
   SENSITIVE_ACTIONS,
-  sensitiveActionsIn,
+  sensitiveActionsAsked,
   type SensitiveAction,
 } from "./governance";
 import { DELIVERABLES, TEMPLATES, WORK_COST } from "./templates";
@@ -184,7 +184,7 @@ export function planMission(
     req.desiredOutcome ?? "",
     ...req.deliverables,
   ].join(" \n ");
-  const heldForOwner = sensitiveActionsIn(
+  const heldForOwner = sensitiveActionsAsked(
     [req.objective, req.desiredOutcome ?? "", ...req.constraints].join(" \n "),
   );
   if (req.template) {

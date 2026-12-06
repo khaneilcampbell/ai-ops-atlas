@@ -245,7 +245,8 @@ describe("journey view (design A)", () => {
     expect(j.todo).toMatchObject({ title: "Send and approve the plan", urgent: true });
     expect(j.steps.map((s) => s.title)).toEqual(["Plan the work", "3 steps at once", "Pricing recommendation", "Report to you"]);
     expect(j.steps[0].note).toBe("Free · runs in Atlas");
-    expect(j.steps[2].tone).toBe("warn");
+    expect(j.steps[2].tone).toBe("muted");
+    expect(j.steps[2].note).toMatch(/^Up to \$/);
     expect(j.steps[1].people).toEqual(["Leila Haddad", "Claire Dubois"]);
     expect(j.questions.length).toBe(2);
     expect(j.doneMeans).toHaveLength(3);
@@ -256,5 +257,29 @@ describe("journey view (design A)", () => {
     const j = journeyOf(c.draft!.objectiveRecord!, c.draft!.plan);
     expect(j.standing.title).toBe("Blocked");
     expect(j.todo.title).toMatch(/^Clear \d+ blockers?$/);
+  });
+});
+
+describe("gap fixes (2026-12-06)", () => {
+  it("a sensitive action Khaneil rules out is not held for approval", async () => {
+    const { sensitiveActionsAsked, sensitiveActionsIn } = await import("../missions/governance");
+    expect(sensitiveActionsAsked("market research and pricing, no purchases and no publishing")).toEqual([]);
+    expect(sensitiveActionsAsked("Do not deploy. Don't email customers. Without any purchase.")).toEqual([]);
+    // Only the word right before counts, so these still ask.
+    expect(sensitiveActionsAsked("don't wait to publish the listing")).toEqual(["publish_external"]);
+    expect(sensitiveActionsAsked("no deploying yet, but publish the post")).toEqual(["publish_external"]);
+    expect(sensitiveActionsAsked("never publish drafts. Publish the final one")).toEqual(["publish_external"]);
+    // Text from outside keeps the strict screen.
+    expect(sensitiveActionsIn("no publishing")).toEqual(["publish_external"]);
+  });
+  it("the reference objective holds nothing and every planned lead holds its tools", async () => {
+    const { WORK_KINDS } = await import("../missions/departments");
+    const { AGENT_GRANTS } = await import("../intelligence/capabilities");
+    const c = say("Research and validate a new Benjaire product idea: market research, competitor analysis and pricing, no purchases and no publishing");
+    expect(c.draft?.held).toEqual([]);
+    for (const w of WORK_KINDS) {
+      const granted = new Set(AGENT_GRANTS[w.lead] ?? []);
+      expect([w.id, w.tools.filter((t) => !granted.has(t))]).toEqual([w.id, []]);
+    }
   });
 });

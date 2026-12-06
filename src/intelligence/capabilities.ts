@@ -86,9 +86,19 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   // Phase 8 executive plans: read-only status work. None of these may change a repository through Atlas.
   "repo-intelligence": ENGINEERING_READ,
   "atlas-ci": ENGINEERING_READ,
-  "atlas-health-monitor": ENGINEERING_READ,
-  "atlas-release-manager": ENGINEERING_READ,
+  "atlas-health-monitor": [...ENGINEERING_READ, "handoff.report"],
+  "atlas-release-manager": [...ENGINEERING_READ, "handoff.report"],
   "documentation-lead": ENGINEERING_READ,
+  // Atlas Intelligence 2.0 gap fix (Khaneil, 2026-12-06 "fix gaps"): each department lead the planner
+  // names for a work kind holds exactly the tools that work kind lists, so a mission it leads can run
+  // live once approved. All internal: memory, models, handoffs, decisions, status and web research.
+  // No publishing, purchases, customer contact or repository writes.
+  "commerce-operations-manager": ["memory.retrieve", "memory.write_working", "model.light", "model.advanced", "handoff.report", "decision.record"],
+  "development-hub-lead": ["memory.retrieve", "memory.write_working", "model.light", "model.advanced", "handoff.report", "decision.record"],
+  "career-studio-lead": ["memory.retrieve", "memory.write_working", "research.web_search", "model.light", "model.advanced", "handoff.report"],
+  "site-builder": ["memory.retrieve", "memory.write_working", "status.read", "model.light", "model.advanced", "handoff.report", "decision.record"],
+  "soc-detection-lead": ["memory.retrieve", "status.read", "decision.record", "handoff.report"],
+  "trade-desk": ["memory.retrieve", "model.light", "model.advanced", "handoff.report", "decision.record"],
 };
 
 export const capability = (id: string) => CAPABILITIES.find((c) => c.id === id);

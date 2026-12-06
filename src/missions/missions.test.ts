@@ -309,9 +309,18 @@ describe("governance", () => {
         ...base,
         mode: "live",
         work: "commercial.pricing",
-        agentId: "commerce-operations-manager",
+        agentId: "benjaire-ops-monitor",
       }).kind,
     ).toBe("refused");
+    // The lead the planner names holds the work's tools (gap fix, 2026-12-06).
+    expect(
+      authorizeMissionTask({
+        ...base,
+        mode: "live",
+        work: "commercial.pricing",
+        agentId: "commerce-operations-manager",
+      }).kind,
+    ).not.toBe("refused");
   });
   it("spots sensitive actions and prompt injection", () => {
     expect(sensitiveActionsIn("merge the PR and deploy to production")).toEqual(
@@ -529,8 +538,10 @@ describe("operational readiness", () => {
       NOW,
     );
     expect(r.drift.length).toBe(1);
-    expect(r.level).toBe("workflow_verified");
-    expect(r.blockers.some((b) => /not granted/.test(b))).toBe(true);
+    // Every work-kind lead now holds its tools (2026-12-06), so drift alone doesn't block readiness;
+    // objectives.test.ts checks every lead's grants against its work kinds.
+    expect(r.level).toBe("operationally_ready");
+    expect(r.blockers.some((b) => /not granted/.test(b))).toBe(false);
   });
   it("an agent not in the registry is not ready", () => {
     expect(
