@@ -63,6 +63,13 @@
    "license": "All rights reserved (repository licence)",
    "author": "Atlas",
    "editable": "assets/strategy-center/"
+  },
+  {
+   "path": "public/models/nina-office/",
+   "source": "Atlas original work, modelled in Higgsfield 3D Jutsu (hosted Blender 5.2) by the build script in the folder named; project 'Atlas: Nina Petrova private office'",
+   "license": "All rights reserved (repository licence)",
+   "author": "Atlas",
+   "editable": "assets/nina-office/"
   }
  ],
  "textures": [

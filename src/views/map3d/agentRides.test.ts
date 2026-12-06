@@ -116,6 +116,7 @@ describe("agents travelling by car and train", () => {
   it("takes the train between stations on the timetable", () => {
     const routes = new CityRoutes(places);
     const rides = new CityRides(routes, places.roads, () => NOW);
+    // Every agent, until one far outing puts it on the train (each day plan costs a full planner run, so one ride per agent).
     let tested = 0;
     for (const id of ids) {
       for (const kind of ["arena", "flight", "district", "park"] as const) {
@@ -129,9 +130,10 @@ describe("agents travelling by car and train", () => {
         expect(ride.at).toMatch(/^station:/);
         expect(segs[i + 1].kind).toBe("walk");
         tested++;
+        break;
       }
     }
-    expect(tested).toBeGreaterThan(0);
+    expect(tested).toBeGreaterThan(ids.length / 2);
   });
 
   it("walks when asked to, and keeps a short trip on foot when it chooses itself", () => {

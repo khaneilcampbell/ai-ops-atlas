@@ -70,7 +70,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Registry refresh (n8n Registry Sync) | `views/agents/RegistryRefresh.tsx` | `n8n/registryRefresh.ts` | none | `server/registryRefresh.ts` → `N8N_REGISTRY_WEBHOOK_URL` |
 | Agent sheet (Agents > Sheet, read-only copy of the registry Google Sheet) | `views/agents/Sheet.tsx` | `registry/sheet.ts`, `registry/sheetView.ts`, `registry/sheetClient.ts` | `live_registry_sheet` | `server/registrySheet.ts` (D1 `registry_sheet`, n8n posts with `AGENT_FEED_TOKEN`) |
 | Agent memory and intelligence | `views/agents/IntelligenceTab.tsx`, `views/tasks/MemoryPanels.tsx` | `intelligence/*` (memory, retrieval, evaluation, guard, decisions) | `atlas:agent-intel` | Postgres `memory_items`, `memory_events`, `run_feedback` (`server/memory/service.ts`) |
-| Agent self-reports | Agents | `selfReports/selfReports.ts` | none | D1 `agent_reports`; `/api/hooks/*` with `PRODUCTION_AGENT_KEYS` |
+| Agent self-reports (and each agent's Work report tab) | Agents | `selfReports/selfReports.ts`, `selfReports/workReport.ts`, `views/agents/WorkReport.tsx` | none | D1 `agent_reports`; `/api/hooks/*` with `PRODUCTION_AGENT_KEYS` |
 | Agent alerts (failure, silence) | `views/AgentAlerts.tsx` | `alerts/alerts.ts`, `alerts/notify.ts` | `alerts/state.ts` | D1 `alert_state`; Tauri notifications |
 | On-demand Run (step 1: task picker and preview, nothing starts) | `components/RunSheet.tsx` (Run button in the agent panel and inspector) | `missions/onDemand.ts` (runnable tasks from owned automations and responsibilities; preview via `agentReadiness`, `governance`) | none | none yet; live runs go through the mission engine later |
 | Agent config writes (Mac) | Agents > Manage | `src-tauri/src/actions/agent_config.rs`, `agents.rs` | n/a | GitHub contents API, Touch ID gated (high risk) |
@@ -114,6 +114,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Investment Operations (trade desk, research) | building panel | `finance/investments.ts`, `tradingDesk.ts` | none | Rust `investments.rs` |
 | API usage | `views/Usage.tsx` (745) | `usage/*` | `atlas:usage`, `atlas:usagePeriod` | D1 `agent_usage`; `/api/usage/push` with `USAGE_SYNC_TOKEN`; Rust `local_usage.rs`, `usage_sync.rs` |
 | Client inquiries | `views/ClientInquiries.tsx` | `inquiries/*` | `inquiries/state.ts` | D1 `inquiries`, `inquiry_replies`; `server/inquiryReply.ts` (email) |
+| Nina Petrova, website engineer (audit, reliability monitor, knowledge, Digital Authority goals, dashboard in her Overview, WEB-001 missions, Website Operations Studio) | Agents (Nina's entry), Output Library | `src/nina/knowledge.ts`, `src/nina/digitalAuthority.ts`, `src/nina/dashboard.ts`, `src/components/NinaDashboard.tsx`, `src/nina/studio.ts`, `ops/website-reliability/engine.cjs`, `server/websiteHealth.ts` | none | `/api/hooks/website-health` (sync key), n8n draft `TabixgdIOwQocr2R`, shared memory store; `docs/nina/` |
 | Career Studio | `views/CareerStudio.tsx` | `career/studio.ts` | none | n8n Career Execution draft |
 
 ## 8. Intelligence, properties and infrastructure

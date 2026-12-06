@@ -1,4 +1,5 @@
 import { GALLERIA_FLOORS, GALLERIA_ID, GALLERIA_KEY, GALLERIA_NAME } from "../views/map3d/galleriaPlan";
+import { WebsiteStudioInside } from "./NinaDashboard";
 import { COMMAND_CENTER_PROJECT } from "../views/map3d/commandCenterMove";
 import { BOH_FLOORS, BOH_GROUND_FLOOR, BOH_GROUNDS_INFO, BOH_ID, SUPPLIER_HUB_ROOMS, BOH_KEY, BOH_NAME, SUPPLIER_HUB_ID, SUPPLIER_HUB_KEY, SUPPLIER_HUB_NAME } from "../views/map3d/businessHqPlan";
 import { BuildingInside } from "./BuildingInside";
@@ -381,6 +382,7 @@ function ProjectDetail({ id }: { id: string }) {
     <div className="panel-body selectable"><ModuleSection/>
       <p style={{ margin: 0, fontSize: 14 }}>{project.summary}</p>
       <BuildingInside projectId={project.id}/>
+      <WebsiteStudioInside projectId={project.id}/>
       <BuildingTasks buildingId={project.id}/>
       {project.module === "business-operations-hq" && <BusinessLink/>}
       <HousedBuildings host={`project:${project.id}`}/>

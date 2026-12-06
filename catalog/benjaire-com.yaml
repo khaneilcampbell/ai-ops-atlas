@@ -355,7 +355,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: 'Schedule: 09:00 ET on the 1st of each month (task "Monthly next-product report")'
-    last_run: 2026-11-11T07:11:23Z
+    last_run: 2026-12-04T09:12:00Z
     links:
       - label: Benjaire Product Discovery mission (runbook)
         url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/product-discovery.md
@@ -443,6 +443,7 @@ agents:
         kill_switch: 'Switch the Monthly next-product report task off, or unpublish the Product Lab Lead agent, in n8n.'
         caps: 'n8n agent budget of $3 a month and $1.50 a session, at most 5 web searches a run. Emails only Khaneil.'
       cost:
+        budget: n8n agent budget of $3 a month and $1.50 a session (from its governance caps)
         notes: One run a month on Sonnet 5.5 with reasoning high, up to 5 web searches and n8n memory. Not measured yet; Atlas makes no model calls for it.
       docs:
         technical: https://khancam15.app.n8n.cloud
@@ -1006,7 +1007,7 @@ agents:
     alerts:
       failures: true
       report_within: 26h
-    last_run: 2026-11-16T22:00:00Z
+    last_run: 2026-12-04T22:00:00Z
     history:
       - at: 2026-11-16
         event: Reports to Atlas through the daily Flow Missed Run Check (on time = ok, late = failed) and Flow Error Alerts (any failed run)
@@ -1097,7 +1098,7 @@ agents:
     alerts:
       failures: true
       report_within: 26h
-    last_run: 2026-11-16T13:00:00Z
+    last_run: 2026-11-30T13:00:00Z
     history:
       - at: 2026-11-16
         event: Reports to Atlas through the daily Flow Missed Run Check (on time = ok, late = failed) and Flow Error Alerts (any failed run)
@@ -1375,7 +1376,7 @@ agents:
     alerts:
       failures: true
       report_within: 26h
-    last_run: 2026-11-17T09:00:48Z
+    last_run: 2026-12-05T05:00:48Z
     history:
       - at: 2026-11-16
         event: Reports to Atlas through the daily Flow Missed Run Check (on time = ok, late = failed) and Flow Error Alerts (any failed run)

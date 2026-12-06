@@ -33,7 +33,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Monday and Thursday 10am, at most 2 new designs per 7 days
-    last_run: 2026-11-16T15:00:00Z
+    last_run: 2026-12-03T15:00:00Z
     history:
       - at: 2026-11-11
         event: Moved to n8n Cloud
@@ -932,7 +932,7 @@ agents:
     alerts:
       failures: true
       report_within: 26h
-    last_run: 2026-11-16T14:00:00Z
+    last_run: 2026-11-30T14:00:00Z
     history:
       - at: 2026-11-16
         event: Flow Error Alerts set as its error workflow (it had none, so failures went unseen); failed runs and missed Monday emails now report to the Atlas feed

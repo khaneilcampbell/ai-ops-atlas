@@ -20,7 +20,7 @@ export interface Incident {
   /** Identifies this occurrence, so dismissing it lasts until the next one. */
   key: string;
   propertyId: string;
-  kind: "deploy-failed" | "deploy-stuck" | "site-down" | "no-address" | "tls-expiring" | "domain-expiring" | "slow";
+  kind: "deploy-failed" | "deploy-stuck" | "site-down" | "no-address" | "tls-expiring" | "domain-expiring" | "slow" | "page-broken" | "slow-response";
   severity: Severity;
   title: string;
   detail: string;
