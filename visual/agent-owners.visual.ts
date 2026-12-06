@@ -17,7 +17,7 @@ for(const width of [1512,390]) test(`Agents own their automations ${width}`,asyn
  await expect(page.getByRole('list',{name:'Automations run by Engineering Quality Reviewer'}).getByRole('button')).toHaveCount(2);
  await expect(page.getByRole('list',{name:'Automations run by Client Relations Specialist'}).getByRole('button')).toHaveCount(6);
  await expect(page.getByRole('list',{name:'Automations run by Business Operations Director'}).getByRole('button')).toHaveCount(6); // 6 since the Stripe sales feed was published (2026-11-16)
- await expect(page.getByRole('list',{name:'Automations run by Personal Website Engineer'}).getByRole('button')).toHaveCount(3); // 3 since the Career Execution Agent moved under the Career Studio Lead (#546)
+ await expect(page.getByRole('list',{name:'Automations run by Personal Website Engineer'}).getByRole('button')).toHaveCount(13); // 13: Nina's ten site automations joined (#628); 3 since the Career Execution Agent moved under the Career Studio Lead (#546)
  await page.locator('.reg-row[data-id="atlas-production-coordinator"]').scrollIntoViewIfNeeded();await settle(page,1);
  await page.locator('.reg-row[data-id="atlas-production-coordinator"]').evaluate(e=>e.scrollIntoView({block:'start'}));
  await page.screenshot({path:`docs/agent-owners/agents-${width}.png`});

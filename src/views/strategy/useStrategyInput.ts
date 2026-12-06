@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useMissions } from "../../missions/client";
 import { useBusiness } from "../../business/store";
 import { useAtlas } from "../../state";
 import { useStoredStrategy, type StoredStrategyState } from "../../strategy/client";
@@ -16,6 +17,7 @@ export function useStrategyInput(): { input: DashboardInput; stored: StoredStrat
   const tasks = useTasks();
   const { catalog } = useAtlas();
   const { stored, refresh } = useStoredStrategy();
+  const { data: missionData } = useMissions();
   const input = useMemo(() => {
     const ready = stored.state === "ready";
     return {
@@ -23,12 +25,14 @@ export function useStrategyInput(): { input: DashboardInput; stored: StoredStrat
       measurements: ready ? measurementsOf(stored.measurements) : [],
       approvals: ready ? stored.approvals : undefined,
       decisions: ready ? stored.decisions : null,
+      objectives: ready ? stored.objectives : undefined,
+      missions: missionData.state === "ready" ? missionData.value.missions.map((m) => ({ state: m.state, mode: m.mode })) : undefined,
       business,
       tasks,
       agents: catalog.agents,
       now: new Date(),
     };
-  }, [business, tasks, catalog.agents, stored]);
+  }, [business, tasks, catalog.agents, stored, missionData]);
   return { input, stored, refresh };
 }
 

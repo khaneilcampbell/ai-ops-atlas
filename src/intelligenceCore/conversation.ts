@@ -8,6 +8,7 @@ import { AUTONOMY, checkSend, type AutonomySettings, type SendCheck } from "./au
 import { buildExecutivePlan, type Finding } from "./executive";
 import { budgetOf, deadlineOf, interpretMessage, MODE_LABEL, type Domain, type ExtractedIntent, type Mode, type Reference, type ReferenceIndex } from "./intent";
 import type { OperationalState } from "./types";
+import { buildObjective, type AgentFact, type ObjectiveRecord } from "../objectives/goalEngine";
 
 // Natural language Mission Control, the conversation. Each message from Khaneil goes through the
 // intent engine, then one deterministic step decides the reply: an answer from Atlas data, at most
@@ -62,6 +63,8 @@ export interface MissionDraft {
   risk: "low" | "medium" | "high";
   related: { id: string; code: string; title: string; state: string }[];
   check: SendCheck;
+  /** The objective behind the mission (Atlas Intelligence 2.0, Phase 1). Absent on drafts saved before it. */
+  objectiveRecord?: ObjectiveRecord;
 }
 
 export type Reply =
@@ -106,6 +109,8 @@ export interface Slots {
   mode: MissionMode | null;
   /** Department words added by an answer to "which part should agents work on". */
   focus: string | null;
+  /** Khaneil's first message for this objective, unchanged. Absent on conversations saved before it. */
+  request?: string;
 }
 
 export interface Context {
@@ -115,6 +120,8 @@ export interface Context {
   index: ReferenceIndex;
   settings: AutonomySettings;
   now: number;
+  /** Catalog facts for capability matching. Absent: every agent reads as not in the registry. */
+  agents?: readonly AgentFact[];
 }
 
 export const MAX_TURNS = 40;
@@ -260,6 +267,23 @@ export function draftMission(slots: Slots, ctx: Context): DraftResult {
   });
   const n = plan.tasks.length;
   const risk = heldForOwner.length ? "high" : plan.risk.level;
+  const held = heldForOwner.map((h) => SENSITIVE_ACTIONS[h].label);
+  const objectiveRecord = buildObjective({
+    request: slots.request ?? slots.objective,
+    objective,
+    title: req.value.title,
+    category: slots.domain,
+    desiredOutcome: req.value.desiredOutcome,
+    deliverables: req.value.deliverables,
+    constraints: req.value.constraints,
+    budgetUsd,
+    budgetStated: slots.budgetUsd !== null,
+    deadline: req.value.deadline,
+    plan,
+    held,
+    agents: ctx.agents ?? [],
+    now: ctx.now,
+  });
   return {
     ok: true,
     draft: {
@@ -273,13 +297,14 @@ export function draftMission(slots: Slots, ctx: Context): DraftResult {
       deliverables: req.value.deliverables,
       desiredOutcome: req.value.desiredOutcome,
       plan,
-      held: heldForOwner.map((h) => SENSITIVE_ACTIONS[h].label),
+      held,
       agents,
       gaps: gapsFor(slots.domain, objective, agents, mode),
       complexity: n <= 4 ? "simple" : n <= 8 ? "moderate" : "complex",
       risk,
       related: related(objective, ctx.missions),
       check,
+      objectiveRecord,
     },
   };
 }
@@ -323,6 +348,7 @@ function mergeSlots(slots: Slots, i: ExtractedIntent, fresh: boolean): Slots {
   return {
     ...base,
     objective: i.objective || base.objective,
+    request: fresh ? i.text : (base.request ?? i.text),
     domain: i.domain ?? base.domain,
     budgetUsd: i.budgetUsd ?? base.budgetUsd,
     deadline: i.deadline ?? base.deadline,
