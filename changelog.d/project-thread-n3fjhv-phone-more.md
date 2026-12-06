@@ -1,1 +1,1 @@
-- 2026-12-06 · Updated the phone More screenshot test to include the Compass row, so it stops failing on every pull request (#650)
+- 2026-12-06 · Updated two screenshot tests that still showed the old phone More menu and the old count of switched-off agents, so they stop failing on every pull request (#650)
