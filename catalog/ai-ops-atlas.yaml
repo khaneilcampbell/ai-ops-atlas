@@ -1812,14 +1812,16 @@ agents:
       for Khaneil's plan to sell tech accessories; it never buys, sells or contacts anyone.
     framework: n8n
     owned_by: market-research            # Nadia Ferreira's own workflow, at Khaneil's request 2026-12-04
-    model: None in the published version; the unpublished n8n draft adds one Claude Haiku 5.5 call a week for price facts for Leila (capped at $0.01 a run)
+    model: Claude Haiku 5.5, one call a week for price facts for Leila (capped at $0.01 a run)
     runtime: n8n Cloud
     status: active
     trigger: Mondays 8am New York (published in n8n), or run by hand
     last_run: 2026-12-06T08:58:45Z
     history:
       - at: 2026-12-06
-        event: "Checked in n8n: the workflow is published (Mondays 8am), so the catalog now says active. At Khaneil's request a Claude Haiku step was added to the n8n draft (ops/claude-steps). Hand run 2091 added Price facts for Leila (5 facts, no advice) to the Output Library for about $0.0004; publishing the draft also ships an unpublished workbook row-height tweak"
+        event: "Checked in n8n: the workflow is published (Mondays 8am), so the catalog now says active. At Khaneil's request a Claude Haiku step was added to the n8n draft (ops/claude-steps). Hand run 2091 added Price facts for Leila (5 facts, no advice) to the Output Library for about $0.0004; publishing also shipped an earlier workbook row-height tweak"
+      - at: 2026-12-06
+        event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
       - at: 2026-12-04
         event: "At Khaneil's request the plain price file became a formatted Excel workbook with five tabs: Summary, Median by brand, Changes, All products and Brands. Hand run 1613 read all 7 brands (1,202 accessories) and saved the brief and workbook to the Output Library"
       - at: 2026-12-04
@@ -1831,7 +1833,7 @@ agents:
       - Reads public store product lists (/products.json) with a plain GET; no logins, no keys
       - 'Atlas Output Library: saves the brief and price workbook through the existing "Atlas reports" credential'
       - 'Atlas Task desk: files at most one low-priority task a week through the Task desk sub-workflow'
-      - 'Draft only: one Claude call a week with the capped "Anthropic (Benjaire)" key, sending the public price brief; its cost goes to the Atlas usage hook'
+      - 'One Claude call a week with the capped "Anthropic (Benjaire)" key, sending the public price brief; its cost goes to the Atlas usage hook'
     registry:
       title: "Market & Growth · Tech Accessories Price Watch"
       tier: specialized
@@ -1880,7 +1882,7 @@ agents:
         risk: low
         audit_log: n8n executions and the Output Library versions
       cost:
-        budget: No model calls in the published version; the draft Claude step is capped at $0.01 a run on the $5-a-month benjaire-flow key
+        budget: One Claude step a week, capped at $0.01 a run on the $5-a-month benjaire-flow key
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#tech-accessories-price-watch
         last_review: 2026-12-04

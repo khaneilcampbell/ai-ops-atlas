@@ -11,7 +11,7 @@ that matches a schema, and adds one Markdown file to the Atlas Output Library.
 | Andre Thompson (`benjaire-ops-monitor`) | Andre · Monthly Benjaire memo `zI5apjqCBHhLvyVM` | Sonnet 5.5 | 1st, 9am | $0.15 | `benjaire-ops-monitor:monthly-memo` |
 | Elijah Brooks (`development-hub-lead`) | Elijah · Monthly learning plan `hIwXrgcTYXrs3fon` | Sonnet 5.5 | 1st, 9:30am | $0.15 | `development-hub-lead:learning-plan` |
 
-All four are n8n **drafts** until Khaneil publishes them. Test runs on 2026-12-06 cost about $0.024 in all.
+All four were published in n8n on 2026-12-06 with Khaneil's OK. Test runs that day cost about $0.024 in all.
 
 ## Rules every step keeps
 
