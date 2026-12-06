@@ -441,8 +441,8 @@ agents:
     framework: Atlas server engine (Cloudflare Pages Functions + PostgreSQL) + n8n dispatch
     owned_by: agent-operations-lead            # same owner as Atlas Step Runner, the other goal-to-n8n bridge
     runtime: Atlas web site functions; n8n Cloud for dispatched tasks
-    status: paused
-    trigger: 'Goal from Khaneil in Mission Control. Held paused in Atlas by Khaneil (2026-11-29) although Atlas · Executive Dispatch and Atlas · Executive Schedule (every 30 minutes) are published in n8n (checked 2026-12-04)'
+    status: active
+    trigger: 'Goal from Khaneil in Mission Control; Atlas · Executive Schedule (published in n8n) reconciles every 30 minutes'
     source: server/executive/engine.ts
     links:
       - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
@@ -473,6 +473,10 @@ agents:
         event: 'Two n8n drafts added, both unpublished and never run: Atlas · Director Planner (one capped planning call, off until Khaneil sets ATLAS_DIRECTOR_MODEL_PLANNING) and Atlas · Mission Reconciliation (every 15 minutes, no model call, creates no work)'
       - at: 2026-12-04
         event: "Autonomy lowered from level 2 to level 1 at Khaneil's request (Intel review: paused, no telemetry to Atlas, no documented kill switch). The kill switch is now written down. Still paused; the engine's own default is still level 2"
+      - at: 2026-12-05
+        event: "Khaneil chose to keep Atlas · Executive Schedule and Atlas · Executive Dispatch switched on, so Atlas now shows it active. Their report-back key (n8n credential Atlas bridge (callback)) does not match the site's N8N_BRIDGE_CALLBACK_TOKEN today: the site refused the same key with 401 on Compass reports run 1868"
+      - at: 2026-12-06
+        event: "Khaneil set a new shared callback key in both places, so the 401 blocker on its report-back is gone: Compass reports run 2080, which uses the same credential, was accepted at 08:12 UTC"
     registry:
       title: Executive Intelligence Director
       version: 1.0.0
@@ -984,7 +988,7 @@ agents:
     status: active
     trigger: Daily 7:15am New York (published in n8n), or run by hand
     source: ops/health-check/engine.cjs
-    last_run: 2026-11-29T17:04:29Z
+    last_run: 2026-12-05T11:03:59Z
     history:
       - at: 2026-11-29
         event: Built as an unpublished n8n draft at Khaneil's request for the Atlas Command Center mission, owned by Atlas Health Monitor
@@ -992,6 +996,10 @@ agents:
         event: First test run by hand (execution 1125) passed. Read all 4 sources (29 workflows), found 6 issues (1 medium, 5 low, all site settings), Claude cost $0.0005, and saved all six files to the Output Library
       - at: 2026-11-29
         event: Found published in n8n with its daily schedule running (scheduled run 1138 at 7:15am passed); Khaneil chose to keep it on, so the catalog now says active
+      - at: 2026-12-05
+        event: "Activation sprint run (execution 1844, production schedule run started by hand): read all 4 sources (77 workflows), 19 findings (0 high, 1 medium, 18 low), Claude Haiku summary 2,974 in / 860 out tokens, six files saved and verified in the Output Library. 5 of the 12 \"not in Atlas\" findings are false: the live n8n copy carries an older catalog list than ops/health-check (the other 7 are Nina workflows, PR #628)"
+      - at: 2026-12-05
+        event: "Updated in n8n from the repo build at Khaneil's request (only its list of catalog workflows changed) and published. Run 1867 (11:03 UTC, production): 4 of 4 sources read, 14 findings (0 high, 1 medium, 13 low), Claude Haiku 2,393 in / 862 out tokens ($0.0007), six files sent to the Output Library. The 5 false \"not in Atlas\" findings are gone; the 7 Nina ones remain (PR #628)"
     links:
       - label: n8n workflow (Atlas · System Health Check)
         url: https://khancam15.app.n8n.cloud/workflow/dNjG5zzqCdRsxTbM
@@ -1721,12 +1729,12 @@ agents:
   - id: market-research
     name: Market Research
     purpose: >-
-      Market and growth analyst for Benjaire: competitors, market size, audience and pricing, on demand. Owns Opportunity Scout. Its own research runtime is not built yet.
-    framework: Planned
-    model: Planned to use Claude in Claude Code on the Mac
-    runtime: Not built
-    status: paused
-    trigger: 'Planned: on-demand research, not built yet; owns Opportunity Scout'
+      Market and growth analyst for Benjaire: competitors, market size, audience and pricing. Works through the automations it owns: Tech Accessories Price Watch and Opportunity Scout. Its own on-demand research runtime is not built yet.
+    framework: Atlas owning agent (runs through its automations)
+    model: None of its own; each automation it owns keeps its own model and cap
+    runtime: Through its automations
+    status: active
+    trigger: Through the automations it owns (Tech Accessories Price Watch, Opportunity Scout); on-demand research is not built yet
     last_run: null
     permissions:
       - None yet; planned to use Robinhood read tools only
@@ -1735,6 +1743,8 @@ agents:
         event: Planned as part of the trading team; not built
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Market Research became Market & Growth Analyst, in the Product & Growth team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: Switched on at Khaneil's request as the working owner of Tech Accessories Price Watch and Opportunity Scout. As the 25th working agent she shares an Ellipse Residences apartment (Khaneil's pick; the Client Success Center overflow building is gone)
     registry:
       identity:
         display_name: Nadia Ferreira
