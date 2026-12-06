@@ -3,3 +3,4 @@
 - 2026-12-05 · The Atlas Executive now shows as active, because you chose to keep its n8n workflows on. Commerce design is paused while Canva credits are out (#646)
 - 2026-12-05 · Eleanor Park (Documentation) has a weekly docs drift check in n8n, still a draft: it lists docs that name files that no longer exist (8 today) and saves the report to the Library (#646)
 - 2026-12-05 · The Agent Registry can now leave a run record in the Library after each run; it's a draft in n8n until you publish it (#646)
+- 2026-12-06 · Nadia Ferreira (Market Research) is switched on as the owner of the price watch and Opportunity Scout. Once Ellipse Residences' 24 apartments are full, agents now share an apartment instead of moving to the old Client Success Center (#646)

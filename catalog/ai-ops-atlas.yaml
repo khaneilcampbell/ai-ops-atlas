@@ -1722,12 +1722,12 @@ agents:
   - id: market-research
     name: Market Research
     purpose: >-
-      Market and growth analyst for Benjaire: competitors, market size, audience and pricing, on demand. Owns Opportunity Scout. Its own research runtime is not built yet.
-    framework: Planned
-    model: Planned to use Claude in Claude Code on the Mac
-    runtime: Not built
-    status: paused
-    trigger: 'Planned: on-demand research, not built yet; owns Opportunity Scout'
+      Market and growth analyst for Benjaire: competitors, market size, audience and pricing. Works through the automations it owns: Tech Accessories Price Watch and Opportunity Scout. Its own on-demand research runtime is not built yet.
+    framework: Atlas owning agent (runs through its automations)
+    model: None of its own; each automation it owns keeps its own model and cap
+    runtime: Through its automations
+    status: active
+    trigger: Through the automations it owns (Tech Accessories Price Watch, Opportunity Scout); on-demand research is not built yet
     last_run: null
     permissions:
       - None yet; planned to use Robinhood read tools only
@@ -1736,6 +1736,8 @@ agents:
         event: Planned as part of the trading team; not built
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Market Research became Market & Growth Analyst, in the Product & Growth team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: Switched on at Khaneil's request as the working owner of Tech Accessories Price Watch and Opportunity Scout. As the 25th working agent she shares an Ellipse Residences apartment (Khaneil's pick; the Client Success Center overflow building is gone)
     registry:
       identity:
         display_name: Nadia Ferreira
