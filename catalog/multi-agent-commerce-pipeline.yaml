@@ -1407,7 +1407,7 @@ agents:
           level: execute
           evidence:
             state: configured
-            proof: 2 runs to 2026-12-03; design step unpublished 2026-12-05 (Canva credits out), workflow paused
+            proof: 2 runs to 2026-12-03; republished 2026-12-06 with Orshot listing images (pinned test run 2240), first scheduled run 2026-12-07
           trigger: schedule
           cadence: 0 10 * * 1,4
           inputs:
