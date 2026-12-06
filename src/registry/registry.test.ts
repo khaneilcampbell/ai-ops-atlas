@@ -38,10 +38,10 @@ describe("bundled registry", () => {
   const { catalog, issues } = buildCatalog(files);
   const entries = buildRegistry(catalog, {}, null);
 
-  it("keeps all 7 projects and 97 agents discoverable with no manifest problems", () => {
+  it("keeps all 7 projects and 98 agents discoverable with no manifest problems", () => {
     expect(issues).toEqual([]);
     expect(catalog.projects).toHaveLength(7);
-    expect(entries).toHaveLength(97);
+    expect(entries).toHaveLength(98); // Atlas Compass Reports added 2026-12-06
   });
 
 
@@ -56,7 +56,7 @@ describe("bundled registry", () => {
 
   it("classifies every registered item", () => {
     const s = summarize(entries);
-    expect(s.byClass).toEqual({ A: 31, B: 16, C: 36, D: 13, E: 1, F: 0, unclassified: 0 });
+    expect(s.byClass).toEqual({ A: 31, B: 17, C: 36, D: 13, E: 1, F: 0, unclassified: 0 });
     expect(entries.every((e) => e.profile.category !== "uncategorized")).toBe(true);
   });
 
@@ -303,7 +303,7 @@ describe("directory", () => {
   it("groups by agent type in type order and by project", () => {
     const g = groupEntries(entries, "classification");
     expect(g.map((x) => x.key)).toEqual(["A", "B", "C", "D", "E"]);
-    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(97);
+    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(98);
   });
 
   it("sorts verified runs first and keeps the rest stable by title", () => {
@@ -331,8 +331,9 @@ describe("directory", () => {
     // 2026-12-04: Nadia's Tech Accessories Price Watch links its n8n workflow. 69 since 2026-12-04: Nina's
     // Phase 0 audit listed Site Checks, Site CodeQL and Site Workflow Lint, each observed from GitHub Actions. 70
     // since 2026-12-04: Nina's Website Reliability Monitor links its n8n workflow. 76 since 2026-12-04: Nina's
-    // six remaining jobs (NINA-002, 004, 005, 008, 009, 010) each link their n8n draft.
-    expect(s.observable).toBe(76);
+    // six remaining jobs (NINA-002, 004, 005, 008, 009, 010) each link their n8n draft. 77 since 2026-12-06:
+    // Atlas Compass Reports links its n8n workflow.
+    expect(s.observable).toBe(77);
   });
 });
 
