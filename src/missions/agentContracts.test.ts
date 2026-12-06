@@ -82,10 +82,10 @@ describe("agent mission contracts in the catalog", () => {
     expect(agentContractProblems(agents)).toEqual([]);
   });
 
-  it("cover all 23 agents: 20 AI agents in use plus Atlas Executive, Engineer and QA", () => {
+  it("cover all 21 agents: 18 AI agents in use plus Atlas Executive, Engineer and QA", () => {
     const missing = agents.filter((a) => needsContract(a) && !contractOf(a)).map((a) => a.id);
     expect(missing).toEqual([]);
-    expect(agents.filter((a) => contractOf(a)).length).toBe(23);
+    expect(agents.filter((a) => contractOf(a)).length).toBe(21);
     for (const id of ORCHESTRATION_AGENT_IDS) expect(contractOf(agents.find((a) => a.id === id)!), id).toBeDefined();
   });
 

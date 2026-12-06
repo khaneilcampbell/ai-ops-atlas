@@ -1048,12 +1048,12 @@ agents:
           stop_when:
           - The Engineering Division is off
   - id: atlas-production-coordinator
-    name: Atlas Production Coordinator
+    name: Production Readiness Handoff
+    owned_by: atlas-release-manager            # Hana and Tomás folded into Daniel, Khaneil 2026-12-06
     purpose: >-
-      Owns the road from a merged change to Khaneil's installed update. It runs GitHub · Pull Request Merge Lanes, which sorts every open pull request into one lane and names the next move, and works with the Release Coordinator, the n8n chat agent Khaneil asks about releases. On request it prioritizes production issues, finds review and CI bottlenecks and recommends the shortest safe path, reusing valid check results and keeping web deployment apart from the Mac update. Never bypasses required checks, merges, or deploys; Khaneil still says "merge". Also coordinates a manual supplied-draft handoff through quality review, version-bound approval and local release preparation; that hosted workflow is fixture-only.
-    office_floor: 3
+      Manual handoff the Release Manager runs on request: takes a supplied draft through quality review, version-bound approval and local release preparation, and finds the shortest safe path for a production issue. Never merges, deploys or bypasses a check; Khaneil still says "merge". The hosted workflow is fixture-only.
     model: None of its own; Merge Flow keeps its own Claude brief and cap, manual reviews use Claude Code on request
-    framework: Atlas owning agent + manual Python handoff + Claude Code review on request
+    framework: Manual Python handoff + Claude Code review on request
     runtime: Local deterministic runner; manually dispatched fixture on GitHub Actions
     status: idle
     trigger: Explicit user request only; no schedule
@@ -1067,29 +1067,19 @@ agents:
         event: Took over Merge Flow and works with the Release Coordinator, at Khaneil's request. System Improvements, Reliability Reviewer, Performance Reviewer, AI UI Improvement Designer and GitHub Steward were deleted the same day
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Atlas Production Coordinator became Production Operations Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: "Folded into Daniel Okafor (Atlas Release Manager), at Khaneil's request: no longer a separate agent, desk or city figure. Its manual readiness handoff stays, owned by the Release Manager"
     registry:
-      identity:
-        display_name: Tomás Herrera
-        accent: "#D97706"
-        intro: "I own the road from a merged change to your installed update. GitHub · Pull Request Merge Lanes sorts every open pull request into a lane, and on request I name the next safe step. I run only when you ask and can't merge or release."
-        voice: "One recommended next step per lane, in priority order."
-        appearance: "Mexican man in his late 30s, light olive skin, wavy dark brown hair, rimless glasses, light stubble, olive overshirt over a grey t-shirt"
-        portrait:
-          path: agents/atlas-production-coordinator.webp
-          model: gpt_image_2_6
-          job_id: 1286b3d1-e5d9-4f57-8228-e228513334fa
-          prompt_version: 2
-          generated_at: 2026-11-18
-      title: Production Operations Specialist
+      title: "Atlas · Production Readiness Handoff"
       version: 1.0.0
       tier: specialized
       category: engineering
       subcategory: Atlas system production
       automation_category: intelligence
       classification:
-        type: A
+        type: C
         confidence: verified
-        evidence: Owning agent of Merge Flow (github-merge-flow names it in owned_by since 2026-11-14), plus a manual deterministic handoff runner and fixture workflow; no external creation, publication or schedule of its own.
+        evidence: "Folded into the Atlas Release Manager on 2026-12-06: a manual deterministic handoff runner and fixture workflow, with no model of its own. Earlier: owning agent of Merge Flow (github-merge-flow names it in owned_by since 2026-11-14), plus a manual deterministic handoff runner and fixture workflow; no external creation, publication or schedule of its own."
       mission:
         problem: Merged changes only help once they reach Khaneil's installed Mac app and the web page, and the path there has many gates that are easy to stall on.
         outcomes:
@@ -1098,9 +1088,9 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Verify a deployment and the installed update on request, Answer release questions with the Release Specialist, Read Merge Flow lanes from Repository Intelligence instead of polling GitHub]
-        tools: [Release Coordinator, Claude Code on request]
-        dependencies: [atlas-release-coordinator]
+        tasks: [Verify a deployment and the installed update on request, Read Merge Flow lanes from Repository Intelligence instead of polling GitHub]
+        tools: [Claude Code on request]
+        dependencies: [atlas-release-manager]
         outputs: [Manual production review reports]
         inputs:
           - Merge Flow lane summaries (owned by Repository Intelligence)
@@ -1108,7 +1098,7 @@ agents:
         limitations:
           - Runs only when Khaneil asks; no schedule
           - Cannot merge or release on its own; Khaneil approves each step
-          - Owns no automation since 2026-12-01; it has no model, schedule or credentials of its own
+          - It has no model, schedule or credentials of its own
       goals:
         objective: Shorten the time from merge to installed update without skipping a gate.
         review_frequency: Monthly
@@ -1136,59 +1126,11 @@ agents:
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#production-coordinator
         last_review: 2026-11-17
-      contract:
-        version: 1
-        reviewed: 2026-12-06
-        purpose: Production triage on request. Proposed to fold into Daniel's release seat (waits on Khaneil).
-        serves:
-        - LS-009
-        owns: []
-        accountable_to: Khaneil
-        automations: {}
-        plays:
-        - key: production-triage
-          title: Find the shortest safe path for a production issue
-          serves:
-          - LS-009
-          level: decide
-          evidence:
-            state: planned
-          trigger: on_request
-          inputs:
-          - A production issue
-          work_kind: review.release_readiness
-          deliverable:
-            key: triage-note
-            format: md
-            home: library
-          done_when: A ranked path Khaneil approves step by step
-          verify:
-            by: khaneil
-            evidence:
-            - Linked runs and PRs
-        kpis:
-        - name: Production issues resolved on a safe path
-          goal: LS-009
-          unit: count
-          target: On request
-          source: owner_confirmation
-        collaborates:
-        - atlas-release-manager
-        - atlas-release-coordinator
-        authority:
-          autonomy: 1
-          approvals:
-          - production_deploy
-          never:
-          - Merge or release on its own
-        budget:
-          monthly_cap_usd: 0
-          stop_when:
-          - Khaneil declines a step
   - id: atlas-release-coordinator
-    name: Atlas Release Coordinator
+    name: Release Chat
+    owned_by: atlas-release-manager            # Hana and Tomás folded into Daniel, Khaneil 2026-12-06
     purpose: >-
-      n8n chat agent Khaneil asks about Atlas releases. Chat only, no tools, capped at $1 a month. Works with the Atlas Production Coordinator, which owns the merge and release path.
+      n8n chat agent Khaneil asks about Atlas releases, run for the Atlas Release Manager. Chat only, no tools, capped at $1 a month.
     framework: n8n Agent
     model: claude-sonnet-5-5
     runtime: n8n Cloud
@@ -1202,30 +1144,20 @@ agents:
         event: Renamed in n8n to "Atlas Command Center – Release Coordinator" at Khaneil's request (same agent id)
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Release Coordinator became Release Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: "Folded into Daniel Okafor (Atlas Release Manager), at Khaneil's request: no longer a separate agent, desk or city figure. The n8n chat agent stays published as the Release Manager's release chat"
     permissions:
       - 'None: the n8n agent has no tools; it answers in chat only'
     registry:
-      identity:
-        display_name: Hana Kobayashi
-        accent: "#7C3AED"
-        intro: "I'm the n8n chat agent you ask about Atlas releases. I rank issues and walk drafts through review from what you paste in. I can't read GitHub, merge or publish, and I'm capped at $1 a month."
-        voice: "Questions and answers with numbered checklists; says when its advice may lag recent pipeline changes."
-        appearance: "Japanese woman in her late 20s, fair skin, straight black chin-length bob, light-wash denim shirt"
-        portrait:
-          path: agents/atlas-release-coordinator.webp
-          model: gpt_image_2_6
-          job_id: 9c93621d-28cb-439b-a326-2e19fe86f0c3
-          prompt_version: 2
-          generated_at: 2026-11-18
-      title: Release Specialist
+      title: "n8n · Atlas Release Chat"
       category: engineering
       subcategory: Release
       tier: specialized
       automation_category: intelligence
       classification:
-        type: A
+        type: B
         confidence: verified
-        evidence: Published n8n agent xwPwuboturejm9hz, checked read-only on 2026-11-11
+        evidence: Published n8n agent xwPwuboturejm9hz, checked read-only on 2026-11-11; run for the Atlas Release Manager since 2026-12-06
       mission:
         problem: Release questions (what to ship first, which check to re-run, what blocks an update) need a careful answer from evidence, without anyone bypassing a gate.
         outcomes:
@@ -1276,56 +1208,6 @@ agents:
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#release-coordinator
         last_review: 2026-11-17
-      contract:
-        version: 1
-        reviewed: 2026-12-06
-        purpose: Answers Khaneil's release questions in n8n chat. Proposed to fold into Daniel's release seat (waits on Khaneil).
-        serves:
-        - LS-009
-        owns: []
-        accountable_to: Khaneil
-        automations:
-          atlas-release-coordinator: understand
-        plays:
-        - key: release-chat
-          title: Answer a release question
-          serves:
-          - LS-009
-          level: understand
-          evidence:
-            state: configured
-            proof: Published n8n chat agent; last session 2026-11-05
-          trigger: on_request
-          inputs:
-          - What Khaneil pastes
-          runs:
-          - atlas-release-coordinator
-          deliverable:
-            key: release-answer
-            format: record
-            home: atlas
-          done_when: An answer or checklist
-          verify:
-            by: khaneil
-            evidence:
-            - n8n chat session
-        kpis:
-        - name: Release questions answered
-          goal: LS-009
-          unit: count
-          target: On request
-          source: owner_confirmation
-        collaborates:
-        - atlas-release-manager
-        authority:
-          autonomy: 1
-          approvals: []
-          never:
-          - Merge, tag or publish
-        budget:
-          monthly_cap_usd: 1
-          stop_when:
-          - The $1 monthly cap is reached
   # Building operators (2026-11-12): one scheduled, model-free check per building that reports to
   # the live feed. Its report is what turns the Data Intelligence Center green (catalog/workspace/workspace.yaml `agents`). GET requests only.
   - id: dataset-census
@@ -2503,13 +2385,15 @@ agents:
         event: Marketplace Steward deleted at Khaneil's request; it now owns three automations
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Atlas Release Manager became Engineering Director, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: "Took over Hana Kobayashi's release chat and Tomás Herrera's production readiness handoff, at Khaneil's request; both now run as its automations"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
       identity:
         display_name: Daniel Okafor
         accent: "#2563EB"
-        intro: "I get tested Atlas changes to you safely. Atlas · Test and Release Build tests every change, and through Atlas · Re-run Failed CI Jobs and Atlas · Merge Approved Pull Request I re-run failed jobs and merge ready pull requests only when you ask. I have no model of my own; I work through those three automations."
+        intro: "I get tested Atlas changes to you safely. Atlas · Test and Release Build tests every change, and through Atlas · Re-run Failed CI Jobs and Atlas · Merge Approved Pull Request I re-run failed jobs and merge ready pull requests only when you ask. You can ask me release questions in n8n chat, and on request I walk a production issue to its shortest safe path. I have no model of my own; I work through my automations."
         voice: "Short and checklist first: what passed, what is waiting on you, the next step."
         appearance: "Nigerian-British man in his early 40s, deep brown skin, short cropped black hair greying at the temples, close-trimmed beard, navy crew-neck merino sweater over a white collared shirt"
         portrait:
@@ -2535,7 +2419,7 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Test every pull request and push, Build and test the Benjaire site on every change, Re-run failed jobs when Khaneil asks, Merge a ready pull request when Khaneil asks, Own Atlas Engineer for CI repairs once it is switched on]
+        tasks: [Test every pull request and push, Build and test the Benjaire site on every change, Re-run failed jobs when Khaneil asks, Merge a ready pull request when Khaneil asks, Answer release questions in n8n chat, Find the shortest safe path for a production issue on request, Own Atlas Engineer for CI repairs once it is switched on]
         tools: [Its automations]
         outputs: [The results of its automations]
         inputs:
@@ -2546,6 +2430,8 @@ agents:
           - atlas-rerun-failed
           - atlas-merge-pr
           - benjaire-site-ci
+          - atlas-release-coordinator
+          - atlas-production-coordinator
         limitations:
           - Acts only through the automations it owns; it has no model, schedule or credentials of its own
           - Every merge and signed release still needs Khaneil
@@ -2589,6 +2475,8 @@ agents:
           atlas-merge-pr: execute
           atlas-engineer: execute
           benjaire-site-ci: observe
+          atlas-release-coordinator: understand
+          atlas-production-coordinator: decide
         plays:
         - key: ci
           title: Test every change
@@ -2661,6 +2549,51 @@ agents:
             by: atlas-qa
             evidence:
             - QA report
+        - key: release-chat
+          title: Answer a release question
+          serves:
+          - LS-009
+          level: understand
+          evidence:
+            state: configured
+            proof: Published n8n chat agent; last session 2026-11-05
+          trigger: on_request
+          inputs:
+          - What Khaneil pastes
+          runs:
+          - atlas-release-coordinator
+          deliverable:
+            key: release-answer
+            format: record
+            home: atlas
+          done_when: An answer or checklist
+          verify:
+            by: khaneil
+            evidence:
+            - n8n chat session
+        - key: production-triage
+          title: Find the shortest safe path for a production issue
+          serves:
+          - LS-009
+          level: decide
+          evidence:
+            state: configured
+            proof: Manual handoff runner ops/benjaire-production/team.py; fixture workflow only
+          trigger: on_request
+          inputs:
+          - A production issue
+          runs:
+          - atlas-production-coordinator
+          work_kind: review.release_readiness
+          deliverable:
+            key: triage-note
+            format: md
+            home: library
+          done_when: A ranked path Khaneil approves step by step
+          verify:
+            by: khaneil
+            evidence:
+            - Linked runs and PRs
         kpis:
         - name: Days main is green
           goal: LS-009
@@ -2681,10 +2614,11 @@ agents:
           - Merge or release without Khaneil
           - Change signing or the updater key
         budget:
-          monthly_cap_usd: 10
+          monthly_cap_usd: 11
           stop_when:
           - Khaneil turns on the Mission Control emergency stop
           - The month's model cap is reached
+          - The release chat's $1 monthly cap is reached
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.

@@ -45,18 +45,20 @@ describe("bundled registry", () => {
   });
 
 
-  it("gives Merge Flow to Repository Intelligence and keeps the Production Coordinator with the Release Coordinator (2026-12-01)", () => {
+  it("gives Merge Flow to Repository Intelligence, and Tomás's handoff and Hana's release chat to Daniel (2026-12-06)", () => {
     const agent = catalog.agents.find((a) => a.id === "atlas-production-coordinator")!;
-    expect(agent.registry?.classification?.type).toBe("A");
+    expect(agent.registry?.classification?.type).toBe("C");
+    expect(agent.ownedBy).toBe("atlas-release-manager");
+    expect(catalog.agents.find((a) => a.id === "atlas-release-coordinator")).toMatchObject({ ownedBy: "atlas-release-manager", registry: { classification: { type: "B" } } });
     expect(catalog.agents.find((a) => a.id === "github-merge-flow")?.ownedBy).toBe("repo-intelligence");
     expect(catalog.agents.find((a) => a.id === "repo-intelligence")?.registry?.responsibilities?.dependencies).toContain("github-merge-flow");
-    expect(agent.registry?.responsibilities?.dependencies).toEqual(["atlas-release-coordinator"]);
+    expect(agent.registry?.responsibilities?.dependencies).toEqual(["atlas-release-manager"]);
     expect(agent.observe?.githubWorkflow).toBe("benjaire-production.yml");
   });
 
   it("classifies every registered item", () => {
     const s = summarize(entries);
-    expect(s.byClass).toEqual({ A: 31, B: 17, C: 36, D: 13, E: 1, F: 0, unclassified: 0 });
+    expect(s.byClass).toEqual({ A: 29, B: 18, C: 37, D: 13, E: 1, F: 0, unclassified: 0 }); // Hana (B) and Tomás (C) folded into Daniel 2026-12-06
     expect(entries.every((e) => e.profile.category !== "uncategorized")).toBe(true);
   });
 
