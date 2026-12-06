@@ -199,3 +199,16 @@ describe("Mission Control objectives saved as proposed goals (Atlas Intelligence
     expect(await agent("POST", "strategy/objectives", { ...SAVE, fingerprint: "abcdef12" })).toBeGreaterThanOrEqual(401);
   });
 });
+
+describe("Saved objectives: confirm and change status (Phase 9)", () => {
+  it("Khaneil confirms a proposed OBJ goal, then can pause or drop it like any goal", async () => {
+    const save = { fingerprint: "c0ffee00", title: "Confirm me", request: "Plan a Benjaire launch for my product", targetOutcome: "A launch plan", successCriteria: [], domain: "business", priority: "medium", deadline: null, budgetUsd: null };
+    const code = (await owner("POST", "strategy/objectives", save)).json.objective.code as string;
+    const c = await owner("POST", `strategy/${code}/confirm`, {});
+    expect(c.json).toMatchObject({ result: "confirmed", goal: { status: "active" } });
+    expect((await owner("POST", `strategy/${code}/confirm`, {})).status).toBe(409);
+    expect((await owner("POST", `strategy/${code}/status`, { status: "paused" })).json.goal.status).toBe("paused");
+    expect((await owner("POST", "strategy/OBJ-998/confirm", {})).status).toBe(404);
+    expect(await agent("POST", `strategy/${code}/confirm`, {})).toBeGreaterThanOrEqual(401);
+  });
+});

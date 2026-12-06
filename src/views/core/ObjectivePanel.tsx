@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { proposalsFor } from "../../objectives/improvements";
+import { useAtlas } from "../../state";
 import { journeyOf } from "../../objectives/journey";
 import { objectiveSaveOf } from "../../objectives/persist";
 import { canEditStrategy, saveObjectiveGoal } from "../../strategy/client";
@@ -12,6 +14,12 @@ import type { MissionPlan } from "../../missions/types";
 
 export function ObjectivePanel({ o, plan }: { o: ObjectiveRecord; plan: MissionPlan }) {
   const j = journeyOf(o, plan);
+  const { catalog } = useAtlas();
+  // Phase 8: what got in this objective's way, as suggestions (the quick questions already cover input).
+  const suggestions = useMemo(
+    () => proposalsFor(o, catalog.agents.map((a) => ({ id: a.id, name: a.name, status: a.status, trigger: a.trigger, lastRun: a.lastRun }))).filter((p) => p.kind !== "input"),
+    [o, catalog.agents],
+  );
   return (
     <section className="mc-journey" aria-label="Objective">
       <div className="mc-j-answers">
@@ -76,6 +84,18 @@ export function ObjectivePanel({ o, plan }: { o: ObjectiveRecord; plan: MissionP
           {j.questions.length > 0 && <small>Answer in the box below, or send as is.</small>}
         </div>
       </div>
+      {suggestions.length > 0 && (
+        <div className="mc-j-box">
+          <b>Atlas suggests</b>
+          <ul>
+            {suggestions.map((p) => (
+              <li key={p.id}>
+                {p.title}. <small>{p.why}{p.needsApproval ? " Needs your OK." : ""}</small>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {o.strategicAlignment.length > 0 && (
         <p className="mc-meta">
           Supports {o.strategicAlignment.map((a) => `${a.code} ${a.title}`).join(" and ")} (suggested).

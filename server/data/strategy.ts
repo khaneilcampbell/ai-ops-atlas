@@ -24,7 +24,7 @@ import { confirmedGoalRow, parseConfirm, parseMeasurement, parseStatus, statusPr
 import { parseDecision, parseOutcome, type PendingApprovalRow, type StoredDecisionRow } from "../../src/strategy/decisions";
 import { DOMAIN_AREA } from "../../src/strategy/types";
 import { seedByCode, type StrategySeed } from "../../src/strategy/seeds";
-import { fingerprintInDescription, nextObjectiveCode, objectiveGoalRow, parseObjectiveSave } from "../../src/objectives/persist";
+import { fingerprintInDescription, nextObjectiveCode, OBJECTIVE_CODE, objectiveGoalRow, parseObjectiveSave } from "../../src/objectives/persist";
 import type { Db } from "./db";
 
 type Answer = { status: number; body: unknown };
@@ -122,6 +122,7 @@ async function ensureParents(db: Db, seed: StrategySeed): Promise<string | null>
 }
 
 export async function confirmGoal(db: Db, code: string, body: unknown, today = todayIn()): Promise<Answer> {
+  if (OBJECTIVE_CODE.test(code)) return confirmObjective(db, code);
   const seed = strategySeed(code);
   if (!seed) return no(404, "No such Atlas Compass goal.");
   const input = parseConfirm(body, seed, today);
@@ -143,7 +144,7 @@ export async function confirmGoal(db: Db, code: string, body: unknown, today = t
 }
 
 export async function setGoalStatus(db: Db, code: string, body: unknown): Promise<Answer> {
-  if (!strategySeed(code)) return no(404, "No such Atlas Compass goal.");
+  if (!strategySeed(code) && !OBJECTIVE_CODE.test(code)) return no(404, "No such Atlas Compass goal.");
   const to = parseStatus(body);
   if (!to.ok) return no(400, to.error);
   if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
@@ -231,4 +232,14 @@ export async function saveObjective(db: Db, body: unknown, today = todayIn()): P
     [...cols.map((k) => v[k]), by],
   );
   return ok({ objective: row, alreadySaved: false }, 201);
+}
+
+/** Confirm a saved Mission Control objective: proposed becomes active, with Khaneil's confirmation. */
+async function confirmObjective(db: Db, code: string): Promise<Answer> {
+  if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
+  const [g] = await db.query<{ id: string; status: string; archived_at: string | null }>("SELECT id, status, archived_at FROM atlas.goals WHERE code = $1 FOR UPDATE", [code]);
+  if (!g || g.archived_at) return no(404, "No such saved objective.");
+  if (g.status !== "proposed") return no(409, "This objective is already confirmed.");
+  const [goal] = await db.query<StoredGoalRow>(`UPDATE atlas.goals SET status = 'active', owner_confirmed_at = now(), updated_by = 'owner' WHERE id = $1 RETURNING ${COLUMNS}`, [g.id]);
+  return ok({ result: "confirmed", goal });
 }
