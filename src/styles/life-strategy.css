@@ -169,3 +169,4 @@
 .ls .cc-mission-tabs button { background: none; border: 0; color: var(--ink-2); border-radius: var(--radius-sm); padding: 6px 12px; font-weight: 400; }
 .ls .cc-mission-tabs button.on { background: var(--forest-700); color: var(--on-dark); }
 .ls-console .ls-src { color: var(--on-dark-2); }
+.ls-saved-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }

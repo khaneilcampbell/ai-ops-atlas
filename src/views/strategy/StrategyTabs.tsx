@@ -126,7 +126,7 @@ function SavedObjectives({ list, edit }: { list: NonNullable<DashboardInput["obj
               {o.target_date ? <span className="cc-meta">by {formatDay(`${o.target_date}T12:00:00Z`)}</span> : null}
             </div>
             {edit.canEdit ? (
-              <div className="ls-objective-controls">
+              <div className="ls-saved-actions">
                 {o.status === "proposed" ? <button type="button" className="cc-link" onClick={() => act(confirmGoal(o.code, {}))}>Confirm</button> : null}
                 {o.status === "active" ? <button type="button" className="cc-link" onClick={() => act(changeGoalStatus(o.code, "paused"))}>Pause</button> : null}
                 {o.status === "paused" ? <button type="button" className="cc-link" onClick={() => act(changeGoalStatus(o.code, "active"))}>Resume</button> : null}
