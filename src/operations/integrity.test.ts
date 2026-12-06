@@ -30,6 +30,11 @@ const entries = buildRegistry(catalog, {}, intel);
 const snapshot = operationalSnapshot({ catalog, entries, n8n, now: NOW });
 const findings = integrityFindings({ catalog, n8n, snapshot, now: NOW });
 const keys = findings.map((f) => f.key);
+// The same read with Nadia paused, as she was until 2026-12-06.
+const pausedCatalog = { ...catalog, agents: catalog.agents.map((a) => (a.id === "market-research" ? { ...a, status: "paused" as const } : a)) };
+const pausedSnapshot = operationalSnapshot({ catalog: pausedCatalog, entries: buildRegistry(pausedCatalog, {}, intel), n8n, now: NOW });
+const pausedFindings = integrityFindings({ catalog: pausedCatalog, n8n, snapshot: pausedSnapshot, now: NOW });
+const pausedKeys = pausedFindings.map((f) => f.key);
 
 describe("integrity checks", () => {
   it("finds catalog drift both ways and running workflows Atlas does not list", () => {
@@ -44,8 +49,10 @@ describe("integrity checks", () => {
     for (const id of ["atlas-engineer", "atlas-qa", "atlas-executive"]) expect(keys).not.toContain(`catalog-drift:${id}`);
   });
 
-  it("flags a live automation whose owner is inactive (Price Watch, owned by Nadia)", () => {
-    expect(keys).toContain("owner-inactive:tech-accessories-price-watch");
+  it("flags a live automation whose owner is inactive, and not once the owner is on", () => {
+    // Nadia Ferreira was switched on 2026-12-06, so the real catalog no longer raises it.
+    expect(keys).not.toContain("owner-inactive:tech-accessories-price-watch");
+    expect(pausedKeys).toContain("owner-inactive:tech-accessories-price-watch");
   });
 
   it("treats hand runs as no proof for a weekly schedule", () => {
@@ -75,7 +82,8 @@ describe("Yusuf's operational briefing", () => {
   });
 
   it("keeps consequential recommendations behind Khaneil's approval", () => {
-    const move = b.recommendations.find((r) => r.ref === "tech-accessories-price-watch");
+    expect(b.recommendations.some((r) => r.ref === "tech-accessories-price-watch")).toBe(false);
+    const move = operationsBriefing(pausedSnapshot, pausedFindings, pausedCatalog).recommendations.find((r) => r.ref === "tech-accessories-price-watch");
     expect(move?.needsApproval).toBe(true);
     expect(move?.text).toMatch(/Tech Accessories Price Watch is live but its owner Nadia Ferreira is inactive. Suggest moving it to Leila Haddad/);
     const publish = b.recommendations.find((r) => /New Agent Proposals/.test(r.text));

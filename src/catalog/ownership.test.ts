@@ -77,6 +77,6 @@ describe("automation ownership", () => {
     const { owned } = ownership(catalog);
     const shells = catalog.agents.filter((a) => isAiAgent(a) && worksThroughAutomations(a) && a.status !== "retired" && !owned.get(a.id)?.length);
     expect(shells.map((a) => a.id)).toEqual([]);
-    expect(catalog.agents.filter((a) => isAiAgent(a) && worksThroughAutomations(a))).toHaveLength(9);
+    expect(catalog.agents.filter((a) => isAiAgent(a) && worksThroughAutomations(a))).toHaveLength(10); // Nadia Ferreira switched on through Price Watch 2026-12-06
   });
 });
