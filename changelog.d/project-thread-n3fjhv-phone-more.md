@@ -1,1 +1,1 @@
-- 2026-12-06 · Updated two screenshot tests that still showed the old phone More menu and the old count of switched-off agents, so they stop failing on every pull request (#650)
+- 2026-12-06 · Updated three screenshot tests that still showed the old phone More menu and old agent and automation counts, so they stop failing on every pull request (#650)
