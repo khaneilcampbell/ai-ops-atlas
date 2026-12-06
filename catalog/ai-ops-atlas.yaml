@@ -2386,10 +2386,12 @@ agents:
     owned_by: atlas-health-monitor     # Priya Raman, autonomy upgrade D (Khaneil, 2026-12-06)
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: Daily 8:15am New York once published (n8n draft, not published yet), or run by hand
+    status: active
+    trigger: Daily 8:15am New York (published in n8n), or run by hand
     last_run: 2026-12-06T15:22:00Z
     history:
+      - at: 2026-12-06
+        event: "Published in n8n with Khaneil's OK (picked Publish both)"
       - at: 2026-12-06
         event: "Built as an unpublished n8n draft at Khaneil's request (autonomy upgrade D). Hand run 2162 read 7 usage rows ($0.03 this month, every agent inside its cap), flagged the n8n API key reminder due Dec 20, and saved the watch to the Output Library"
     links:
@@ -2435,7 +2437,7 @@ agents:
       governance:
         autonomy: 1
         autonomy_note: Reads and reports only. It never changes a cap, a key or an agent.
-        approval: Built as a draft; Khaneil publishes it in n8n
+        approval: Khaneil published it in n8n on 2026-12-06
         data_sensitivity: internal
         credential_owner: Khaneil (n8n credentials)
         risk: low

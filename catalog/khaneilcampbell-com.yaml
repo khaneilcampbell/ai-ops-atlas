@@ -1573,10 +1573,12 @@ agents:
     owned_by: career-studio-lead      # Grace Mwangi, autonomy upgrade B (Khaneil, 2026-12-06)
     model: Claude Haiku 5.5, one call a run to rank new roles (capped at $0.01 a run)
     runtime: n8n Cloud
-    status: paused
-    trigger: Weekdays 7:30am New York once published (n8n draft, not published yet), or run by hand
+    status: active
+    trigger: Weekdays 7:30am New York (published in n8n), or run by hand
     last_run: 2026-12-06T15:17:41Z
     history:
+      - at: 2026-12-06
+        event: "Published in n8n with Khaneil's OK (picked Publish both)"
       - at: 2026-12-06
         event: "Built as an unpublished n8n draft at Khaneil's request (autonomy upgrade B). Hand run 2161 read 88 postings, kept 3 new roles, ranked them for about $0.0004 and saved the list to the Output Library and the career_job_feed table"
     links:
@@ -1624,7 +1626,7 @@ agents:
       governance:
         autonomy: 1
         autonomy_note: Suggests roles only. No applications, no messages; Khaneil keeps or drops each role.
-        approval: Built as a draft; Khaneil publishes it in n8n
+        approval: Khaneil published it in n8n on 2026-12-06
         data_sensitivity: internal
         credential_owner: Khaneil (n8n credentials)
         risk: low

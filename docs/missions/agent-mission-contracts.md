@@ -106,7 +106,7 @@ collaborator, to itself, or any loop. The site reads `src/missions/handoffIndex.
 
 ## Free feeds and the budget watch (Khaneil's picks B and D, 2026-12-06)
 
-Both are unpublished n8n drafts until Khaneil publishes them. Source in `ops/feeds/`; print the n8n
+Khaneil published both in n8n on 2026-12-06. Source in `ops/feeds/`; print the n8n
 Workflow SDK code with `node ops/feeds/build-sdk.mjs <name>`.
 
 - **Grace · Daily AI job feed** (`career-job-feed`, n8n 8L5mOUTNkcizMBcf). Weekdays 7:30am: Remotive,
