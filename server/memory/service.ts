@@ -103,11 +103,11 @@ export async function sweep(db: Db, by: string): Promise<SweepResult> {
 
 // ---- Visibility ------------------------------------------------------------------------------------
 
-const MEMORY_COLUMNS =
+export const MEMORY_COLUMNS =
   "m.id, m.category, m.kind, m.title, m.content, m.tags, m.area, m.agent_id, m.task_key, m.workflow_id, m.error_class, m.source_kind, m.source_ref, m.source_url, m.run_id, m.verification, m.verified_by, m.verified_at, m.suspicious, m.supersedes, m.expires_at, m.review_at, m.use_count, m.last_used_at, m.created_by, m.created_at, m.updated_at, m.version, m.project_id";
 
 /** SQL limiting memory_items (alias m) to what the caller may read. Live rows only. */
-function memoryVisibility(actor: Actor, params: unknown[]): string {
+export function memoryVisibility(actor: Actor, params: unknown[]): string {
   const live = "m.retired_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > now())";
   if (actor.kind === "owner") return live;
   params.push(areasOf(actor)!.join(","));
@@ -119,7 +119,7 @@ function memoryVisibility(actor: Actor, params: unknown[]): string {
   return `${live} AND ${areas} AND ${cats} AND ${mine} AND m.sensitivity <> 'restricted' AND m.verification <> 'disputed' AND (m.suspicious IS NULL OR m.verification = 'verified')`;
 }
 
-function rowOf(r: Record<string, unknown>): MemoryRow {
+export function rowOf(r: Record<string, unknown>): MemoryRow {
   return {
     ...(r as unknown as MemoryRow),
     tags: list(r.tags),
@@ -559,6 +559,9 @@ export async function reviewMemory({ db, actor, parts, body }: MemoryCtx): Promi
       [m.id, r.title, r.content, r.tags ? r.tags.join(",") : null, by, REVIEW_DAYS[m.category as MemoryCategory]],
     );
     await db.query("UPDATE atlas.memory_items SET retired_at = now(), retired_by = $2, retire_reason = 'superseded', superseded_by = $3, updated_by = 'owner' WHERE id = $1", [m.id, by, next.id]);
+    // Keep the correction linked to the mission it came from (mission_id arrives with migration 0005).
+    const [hasMission] = await db.query<{ ok: boolean }>("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'atlas' AND table_name = 'memory_items' AND column_name = 'mission_id') AS ok");
+    if (hasMission?.ok) await db.query("UPDATE atlas.memory_items n SET mission_id = o.mission_id FROM atlas.memory_items o WHERE n.id = $1 AND o.id = $2", [next.id, m.id]);
     await db.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('revise', $1, 'owner', $2)", [next.id, `supersedes ${m.id}${r.note ? `: ${r.note}` : ""}`.slice(0, 300)]);
     const [saved] = await db.query(`SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m WHERE m.id = $1`, [next.id]);
     return ok({ result: "revised", memory: rowOf(saved), supersedes: m.id });
