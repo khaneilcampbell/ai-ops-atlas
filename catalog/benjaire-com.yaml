@@ -466,6 +466,7 @@ agents:
         accountable_to: Khaneil
         automations:
           benjaire-product-lab: decide
+          problem-validation: decide
         plays:
         - key: monthly-brief
           title: Monthly next-product brief
@@ -527,12 +528,15 @@ agents:
           - BJR-001
           level: decide
           evidence:
-            state: planned
+            state: configured
+            proof: 'Problem validation n8n draft designs one cheap time-boxed test with go and no-go rules from her brief, price facts and inquiry topics; fixed checks pass on pinned test run 2305 on 2026-12-07'
           trigger: on_request
           inputs:
           - A brief's top product
           - Buyer feedback from Mateo
           - Inquiry themes from Claire
+          runs:
+          - problem-validation
           deliverable:
             key: validation-result
             format: md
@@ -929,6 +933,76 @@ agents:
         last_review: 2026-11-04
 
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/benjaire-com.md#product-lab
+  - id: problem-validation
+    name: Leila · Validate a customer problem
+    purpose: >-
+      n8n workflow, run by hand. Leila's problem-validation play: reads her latest brief, Nadia's price facts, Flow
+      inquiry topics (no names or emails) and the products table, and designs one cheap test (waitlist page,
+      pre-order notice or five calls) of 7 to 14 days and $0 to $25 with go and no-go rules. Fixed checks reject a
+      payment step, made-up demand or a long test. The result is saved for Khaneil; a go he records hands to Sofia's
+      listing draft. One capped Claude Haiku call.
+    framework: n8n
+    owned_by: benjaire-product-lab
+    model: Claude Haiku 5.5, one call a run (capped at $0.02)
+    runtime: n8n Cloud
+    status: paused
+    trigger: By hand only (unpublished n8n draft)
+    last_run: 2026-12-07T04:56:39Z
+    history:
+      - at: 2026-12-07
+        event: "Built as an unpublished n8n draft at Khaneil's request (finish the dashed handoffs). Pinned test run 2305 with a marked test answer instead of Claude: all 7 fixed checks passed and nothing was saved. The Library reads need Leila's Atlas data key before a real run"
+    links:
+      - label: n8n workflow (Leila · Validate a customer problem)
+        url: https://khancam15.app.n8n.cloud/workflow/fLSNv8UT4wgZGlNz
+    permissions:
+      - 'Atlas Library reuse route: reads her own latest brief and Nadia''s price facts with the leila data key (credential still to create)'
+      - 'n8n data tables: reads flow_inquiries topics and commerce_products; writes nothing'
+      - 'One Claude call a run with the capped "Anthropic (Benjaire)" key; cost goes to the Atlas usage hook'
+      - 'Atlas Output Library: saves the validation result through the existing "Atlas reports" credential'
+    registry:
+      title: Validate a customer problem
+      tier: specialized
+      category: business
+      subcategory: Product research
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow fLSNv8UT4wgZGlNz; reads and checks are plain code, one capped Haiku call designs the test. Pinned test run 2305 on 2026-12-07; not published
+      mission:
+        problem: Leila's briefs recommended products but nothing tested whether customers want them before Sofia drafted a listing.
+        outcomes:
+          - One cheap, time-boxed test with go and no-go rules for Khaneil to approve
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Design one cheap test, Check it with fixed rules, Save it for Khaneil]
+        tools: [Workflow data tables, Output Library]
+        inputs: [Leila's latest brief, Nadia's price facts, flow_inquiries topics, commerce_products]
+        outputs: [A validation result in the Output Library]
+        dependencies:
+          - n8n Cloud, with the Atlas reports and capped Anthropic (Benjaire) credentials and the leila data key
+        limitations: [Run by hand only until Khaneil publishes it, Designs a test but never runs it or takes payment, Only a test Khaneil runs and records counts]
+      goals:
+        objective: Test one product idea cheaply before any listing is drafted.
+        review_frequency: Monthly
+        kpis:
+          - name: Validation tests decided
+            kind: other
+            target: 1 a month
+            basis: atlas.decisions rows Khaneil records
+      execution:
+        trigger_type: manual
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Designs a test only. No payments, no pages published, no messages; Khaneil decides go or no-go.
+        approval: Not published; built at Khaneil's request (2026-12-07)
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
+        last_review: 2026-12-07
   - id: benjaire-flow-errors
     name: Flow Error Alerts
     purpose: >-

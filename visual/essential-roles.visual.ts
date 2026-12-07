@@ -46,11 +46,12 @@ for (const width of [1512, 390])
     // 6: Sofia's Design Run (commerce-loop) published again with Orshot listing images (2026-12-06).
     // 7: Priya's weekly outcome check joined as an unpublished n8n draft (2026-12-07).
     // 8: the Compass AI Solutions Engineering mission joined as an unpublished n8n draft (2026-12-07).
-    await page.getByRole("tab", { name: /^Inactive 8/ }).click();
+    // 10: the Compass evidence chain and Leila's problem validation joined as unpublished n8n drafts (2026-12-07).
+    await page.getByRole("tab", { name: /^Inactive 10/ }).click();
     for (const id of ["career-job-feed", "budget-credit-watch", "commerce-loop"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="trade-desk"]')).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="atlas-executive"]')).toHaveCount(0);
-    for (const id of ["atlas-engineer", "atlas-qa", "investment-operations", "outcome-check", "compass-mission"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
+    for (const id of ["atlas-engineer", "atlas-qa", "investment-operations", "outcome-check", "compass-mission", "evidence-chain", "problem-validation"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="agent-self-reports"]')).toHaveCount(0);
     await page.getByRole("tab", { name: "All entries" }).click();
     await expect(page.locator(".reg-row").first()).toBeVisible();

@@ -234,7 +234,8 @@ agents:
           - LS-007
           level: execute
           evidence:
-            state: planned
+            state: configured
+            proof: 'Evidence chain n8n draft WILfWJPKiKylx0U2 drafts the page from Grace''s brief, citing only merged pull requests; pinned test run 2310 on 2026-12-07. Not published until Khaneil merges the site pull request'
           trigger: on_request
           inputs:
           - A case-study draft with evidence links
@@ -1262,6 +1263,7 @@ agents:
           career-opportunity-studio: decide
           career-job-feed: understand
           compass-mission: decide
+          evidence-chain: decide
         plays:
         - key: role-qualification
           hands_to:
@@ -1345,11 +1347,14 @@ agents:
           - LS-008
           level: decide
           evidence:
-            state: planned
+            state: configured
+            proof: 'Evidence chain n8n draft WILfWJPKiKylx0U2 ranks merged ai-ops-atlas pull requests against her opportunity''s must-haves and picks 2 or 3; pinned test run 2310 on 2026-12-07'
           trigger: on_request
           inputs:
           - Verified Atlas deliverables
           - Target-role requirements
+          runs:
+          - evidence-chain
           deliverable:
             key: case-study-brief
             format: md
@@ -1704,6 +1709,78 @@ agents:
         autonomy: 1
         autonomy_note: Drafts only. No applications, no publishing, no GitHub writes, no messages; Khaneil reviews every draft.
         approval: Not published; built at Khaneil's request (brief of 2026-12-07)
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
+        last_review: 2026-12-07
+  - id: evidence-chain
+    name: Compass Evidence Chain (prototype to case study)
+    purpose: >-
+      n8n workflow, run by hand. Finishes three Compass handoffs that used to stop: Elijah turns his approved proof
+      project into a prototype pack (repository, branch, files, checks), Grace picks 2 or 3 merged ai-ops-atlas pull
+      requests that show her opportunity's must-haves, and Nina drafts the case-study page citing only those pull
+      requests. Priya checks every handoff with fixed rules; only a clean chain hands the page to Jordan's profile
+      refresh. Each step is one capped Claude Haiku call; everything lands in the Output Library as drafts for
+      Khaneil. It never pushes, publishes or opens a pull request.
+    framework: n8n
+    owned_by: career-studio-lead      # Grace accountable; Elijah, Nina support; Priya verifies (2026-12-07)
+    model: Claude Haiku 5.5, up to three calls a run (capped at $0.02 each, $0.06 a run)
+    runtime: n8n Cloud
+    status: paused
+    trigger: By hand only (unpublished n8n draft)
+    last_run: 2026-12-07T05:02:30Z
+    history:
+      - at: 2026-12-07
+        event: "Built as an unpublished n8n draft at Khaneil's request (finish the dashed handoffs). Pinned test run 2310 used Elijah's and Grace's real Library drafts, merged pull requests and marked test answers instead of Claude: all three handoffs passed Priya's checks and nothing was saved. The Library reads need the Atlas data key for compass-mission before a real run"
+    links:
+      - label: n8n workflow (Compass · Evidence chain)
+        url: https://khancam15.app.n8n.cloud/workflow/WILfWJPKiKylx0U2
+    permissions:
+      - 'Atlas Library reuse route: reads Elijah''s latest proof project and Grace''s latest opportunity with the compass-mission data key (credential still to create)'
+      - 'GitHub: reads merged ai-ops-atlas pull requests with the existing "GitHub account" credential; no write step'
+      - 'Up to three Claude calls a run with the capped "Anthropic (Benjaire)" key; costs go to the Atlas usage hook'
+      - 'Atlas Output Library: saves the prototype pack, case-study brief, page draft, Priya''s check and the Jordan handoff through the existing "Atlas reports" credential'
+    registry:
+      title: Compass Evidence Chain
+      tier: specialized
+      category: business
+      subcategory: Career applications
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow WILfWJPKiKylx0U2; reads, ranking and Priya's checks are plain code, three capped Haiku calls write the drafts. Pinned test run 2310 on 2026-12-07; not published
+      mission:
+        problem: Elijah's prototype, Grace's case-study pick and Nina's publish step were not built, so the Compass chain stopped at Elijah's project spec.
+        outcomes:
+          - A prototype pack, a case-study brief and a page draft that build on each other, each checked by Priya
+          - A clean chain hands the page to Jordan's profile refresh once Khaneil approves it
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Turn a proof project into a prototype pack, Pick merged pull requests for a case study, Draft the case-study page, Check every handoff, Save drafts to the Output Library]
+        tools: [Output Library]
+        inputs: [Elijah's latest proof project, Grace's latest qualified opportunity, Merged ai-ops-atlas pull requests]
+        outputs: [Three drafts in the Output Library, Priya's chain check, A handoff for github-profile-manager when every check passes]
+        dependencies:
+          - n8n Cloud, with the Atlas reports, GitHub account and capped Anthropic (Benjaire) credentials and the compass-mission data key
+        limitations: [Run by hand only until Khaneil publishes it, A draft is never a publication, Only a case study Khaneil publishes and confirms counts toward LS-008]
+      goals:
+        objective: Turn verified Atlas work into one published case study a month.
+        review_frequency: Monthly
+        kpis:
+          - name: Case studies published
+            kind: other
+            target: 1 a month (LS-008)
+            basis: LS-008 confirmations Khaneil records in Compass
+      execution:
+        trigger_type: manual
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Drafts only. No pushes, no publishing, no pull requests; Khaneil reviews every draft.
+        approval: Not published; built at Khaneil's request (2026-12-07)
         data_sensitivity: internal
         credential_owner: Khaneil (n8n credentials)
         risk: low

@@ -60,6 +60,8 @@ export const COMPASS_AGENTS = ["career-studio-lead", "career-opportunity-studio"
 export const NINA_READS = ["career-studio-lead", "career-opportunity-studio", "development-hub-lead", "github-profile-manager"] as const;
 /** Sofia reads back Andre's monthly memo, Leila's product briefs and the price watch before she designs a listing. */
 export const SOFIA_READS = ["benjaire-ops-monitor", "benjaire-product-lab", "market-research"] as const;
+/** Leila reads back her own latest product brief and Nadia's price facts to design one cheap validation test. */
+export const LEILA_READS = ["benjaire-product-lab", "market-research"] as const;
 
 export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // The example n8n flow in docs/data-foundation.md: reads project context, files tasks, logs runs.
@@ -77,6 +79,7 @@ export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // Elijah, Nina and Jordan read back each other's earlier Library files to build on them. Reads only;
   // its files go to the Library through the add-only outputs hook, and Khaneil approves anything sent out.
   "compass-mission": { name: "Compass career mission (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "career-studio-lead", library: COMPASS_AGENTS },
+  leila: { name: "Leila Haddad, Benjaire product lab (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "benjaire-product-lab", library: LEILA_READS },
   sofia: { name: "Sofia Mendes, commerce operations (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "commerce-operations-manager", library: SOFIA_READS },
   "self-reports": { name: "Agent self-reports (n8n)", areas: [], read: [], write: [], documents: [], agentReports: true, mirrorRuns: true, catalogId: "agent-self-reports" },
 };

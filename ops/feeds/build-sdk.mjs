@@ -17,7 +17,7 @@ export const workflow = () => ({ add() { return this; }, to() { return this; } }
 export const node = (o) => mk("node", o); export const trigger = (o) => mk("trigger", o); export const ifElse = (o) => mk("ifElse", o);
 export const expr = (s) => ({ [EXPR]: s });
 export { EXPR };`);
-const vars = [...src.matchAll(/^const (\w+) = (?:getJson|table|cond|atlasPost|ghGet|ask|code|node|trigger|ifElse)\(/gm)].map((m) => m[1]);
+const vars = [...src.matchAll(/^const (\w+) = (?:getJson|libGet|table|cond|atlasPost|ghGet|ask|code|node|trigger|ifElse)\(/gm)].map((m) => m[1]);
 const chain = src.slice(src.indexOf("export default workflow("));
 const mod = src.replace("'@n8n/workflow-sdk'", `'${join(dir, "sdk.mjs")}'`).replace(chain, `export { ${vars.join(", ")} };\n`);
 writeFileSync(join(dir, "wf.mjs"), mod);

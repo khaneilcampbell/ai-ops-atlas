@@ -85,9 +85,9 @@ describe("Output Library reuse", () => {
     expect((await forAgent(req("x".repeat(40)), e, "library")).status).toBe(401);
   });
 
-  it("only the Compass chain, Priya, Nina and Sofia hold library reuse", () => {
+  it("only the Compass chain, Priya, Nina, Sofia and Leila hold library reuse", () => {
     const holders = Object.entries(AGENT_POLICIES).filter(([, p]) => p.library?.length).map(([id]) => id).sort();
-    expect(holders).toEqual(["compass-mission", "nina", "outcome-evaluator", "sofia"]);
+    expect(holders).toEqual(["compass-mission", "leila", "nina", "outcome-evaluator", "sofia"]);
   });
 
   it("Nina reads Grace's opportunity and Sofia reads Andre's memo, and neither writes anything", () => {
@@ -97,6 +97,7 @@ describe("Output Library reuse", () => {
       expect(AGENT_POLICIES[id].write).toEqual([]);
       expect(AGENT_POLICIES[id].library).not.toContain(AGENT_POLICIES[id].catalogId);
     }
+    expect(AGENT_POLICIES.leila).toMatchObject({ areas: [], read: [], write: [], library: ["benjaire-product-lab", "market-research"] });
     expect(AGENT_POLICIES.sofia).toMatchObject({ areas: [], read: [], documents: [], catalogId: "commerce-operations-manager" });
   });
 });

@@ -88,6 +88,8 @@ during daylight time, which only moves Sunday-night entries).
 | Workflow | State | Model | Runs |
 |---|---|---|---|
 | Priya · Weekly outcome check `esFhtfYXI8NZRjTb` | Unpublished draft | none | Pinned test 2256 (2026-12-07) |
+| Compass · Evidence chain (Elijah prototype, Grace case-study pick, Nina page, Priya check) `WILfWJPKiKylx0U2` | Unpublished draft | Haiku, 3 calls, $0.06 cap | Pinned test 2310 (2026-12-07), all checks pass |
+| Leila · Validate a customer problem `fLSNv8UT4wgZGlNz` | Unpublished draft | Haiku, 1 call, $0.02 cap | Pinned test 2305 (2026-12-07), all 7 checks pass |
 
 Mondays 9:05am New York it checks last week, then saves a short note to the Output Library. Source:
 `ops/feeds/outcome-check.workflow.js` (build: `node ops/feeds/build-sdk.mjs outcome-check`).
@@ -125,6 +127,10 @@ That is the honest answer, and the point of this phase.
    "Atlas data (Nina)" on Nina's "Read Grace opportunity" node, and `sofia:<key>` with "Atlas data (Sofia)" on
    "Read Andre memo" in Commerce · Design product. Both are read-only Library grants in `server/data/policy.ts`
    (`NINA_READS`, `SOFIA_READS`); without a key the read is a stated gap and the run goes on unchanged.
+6. The finished handoffs: `compass-mission:<key>` with an n8n credential "Atlas data (Compass)" on "Read Elijah
+   project" and "Read Grace opportunity" in the evidence chain, and `leila:<key>` with "Atlas data (Leila)" on
+   the two Library reads in Leila's problem validation (`LEILA_READS`). Without a key the chain stops at its first
+   step with the reason, and nothing calls Claude. Publish each only with your OK; both stay run-by-hand.
 
 ## Gaps and risks
 
