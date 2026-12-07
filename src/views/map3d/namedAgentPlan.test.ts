@@ -79,7 +79,7 @@ describe("figure rig", () => {
   it("draws glasses and facial hair only for the agents whose avatar has them", () => {
     const glassesParts = (id: string) => figureParts(CITY_FIGURES[id]).filter((p) => p.c === CITY_FIGURES[id].glasses).length;
     expect(glassesParts("atlas-engineering-review")).toBe(8);
-    expect(figureParts(CITY_FIGURES["atlas-release-coordinator"]).some((p) => p.p[2] > 0.03 && p.bone === BONES.head && p.shape === "box")).toBe(false);
+    expect(figureParts(CITY_FIGURES["atlas-health-monitor"]).some((p) => p.p[2] > 0.03 && p.bone === BONES.head && p.shape === "box")).toBe(false);
   });
 
   it("stands on the ground with the head on top, facing its yaw", () => {
