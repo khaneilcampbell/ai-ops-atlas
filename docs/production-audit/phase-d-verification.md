@@ -12,9 +12,11 @@ project files `ai-ops-atlas/production-audit/matrix.csv` (built by `build-matrix
 2. **Two n8n workflows were live while the catalog called them drafts.** Mission Reconciliation has run
    every 15 minutes since Dec 4 (273 runs) and Director Planner has been published, unused, since
    Dec 4. Both are now recorded truthfully in `catalog/ai-ops-atlas.yaml`.
-3. **Atlas runs two reconciliation loops for the same missions.** Executive Schedule (every 30
-   minutes) and Mission Reconciliation (every 15) together make about 144 of n8n's ~196 runs a day.
-   Neither calls a model, so the cost is n8n quota, not AI budget. Cutting one needs Khaneil's OK.
+3. **Two reconciliation loops made about 144 of n8n's ~196 runs a day.** Correction (17:45 UTC): they
+   are not duplicates. Executive Schedule (every 30 minutes) reconciles Executive goals
+   (`atlas.exec_goals`); Mission Reconciliation (every 15) reconciles organizational missions
+   (`atlas.missions`). Khaneil switched Mission Reconciliation off on the first, wrong, framing; no
+   mission was open for it to check (one in REVIEW), so nothing is affected today.
 
 ## Evidence levels
 
@@ -57,9 +59,9 @@ Automations (71): Operational 33, Connected 17, Configured 16, Retired 5.
 | # | Pri | Finding | Evidence | Action |
 |---|---|---|---|---|
 | D1 | P2 | Mission Reconciliation published since Dec 4 08:46 UTC; catalog said draft | n8n KVKqPrbPxAfB0V3u, 273 runs, 1 error (the first) | Catalog fixed (this PR) |
-| D2 | P2 | Two loops reconcile the same missions (30 and 15 minutes) | Executive Schedule J1bzNxcwUTPC9yw9 + KVKqPrbPxAfB0V3u ≈ 144 runs/day | **Needs OK**: switch Mission Reconciliation off, or to hourly |
+| D2 | P2 | Mission Reconciliation ran every 15 minutes with no open mission to check (≈96 runs/day) | KVKqPrbPxAfB0V3u; `tickAll` checks missions in AWAITING_APPROVAL, RUNNING, BLOCKED; none open | Switched off by Khaneil (17:41 UTC). Not a duplicate of Executive Schedule (that one reconciles Executive goals). New missions won't be swept for expired leases until it is back on |
 | D3 | P3 | Director Planner published but never run; catalog said draft | aBSaGBj7FOq8oV5T, key-protected webhook, 0 runs | Catalog fixed; stays gated by `ATLAS_DIRECTOR_MODEL_PLANNING` |
-| D4 | P2 | Executive Dispatch and Step Runner keep no runs at all | n8n settings `saveDataErrorExecution: none` | **Card sent** to Khaneil |
+| D4 | P2 | Executive Dispatch and Step Runner kept no runs at all; 22 switched-on workflows sent no failure alert | n8n settings `saveDataErrorExecution: none` | Fixed with Khaneil's OK (17:41 UTC); settings read back from n8n |
 | D5 | P3 | Product Lab's four step agents (competitors, customers, scoring, brief) are listed as agents but only run inside Product Lab | 0 runs of their own, no contract | Recommend folding into Product Lab as steps (changes Agents tab counts, so Khaneil decides) |
 | D6 | P3 | development-hub-lead and benjaire-ops-monitor are active with no runs and nothing they own ran | `agent_runs`, 7 days | Leave; listed as Connected here, not as working |
 | D7 | P3 | github-profile-manager active, never run | `agent_runs` | Leave until Khaneil picks its autonomy level (open decision) |
@@ -71,5 +73,4 @@ Catalog, registry and operations tests: 24 files, 211 tests pass after the catal
 
 ## Remaining risks
 
-- P2: n8n quota pressure from D2 until a loop is cut.
-- P2: any run of Executive Dispatch or Step Runner leaves no trace until D4 is approved.
+- P3: with Mission Reconciliation off, a new organizational mission is not swept for expired leases or the emergency stop on a schedule.
