@@ -1,0 +1,1 @@
+- 2026-12-07 · Compass: "Edit wording" now saves on goals you already confirmed, so you can reword a goal anytime on the web page (#PR)

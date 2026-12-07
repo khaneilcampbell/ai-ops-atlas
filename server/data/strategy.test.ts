@@ -88,6 +88,16 @@ describe("Life Strategy routes", () => {
     expect((await owner("POST", "strategy/LSV-001/confirm", { targetValue: 5 })).status).toBe(400);
   });
 
+  it("reword a confirmed goal without touching its target, and only for Khaneil", async () => {
+    expect(await agent("POST", "strategy/LS-004/wording", { title: "x" })).toBe(403);
+    expect((await owner("POST", "strategy/LS-005/wording", { title: "Not confirmed yet" })).status).toBe(409);
+    expect((await owner("POST", "strategy/LS-004/wording", { title: "  " })).status).toBe(400);
+    expect((await owner("POST", "strategy/LS-004/wording", { title: "New words", targetValue: 5 })).status).toBe(400);
+    const r = await owner("POST", "strategy/LS-004/wording", { title: "Reach $1,000 a month from Benjaire", description: null });
+    expect(r.status).toBe(200);
+    expect(r.json.goal).toMatchObject({ code: "LS-004", title: "Reach $1,000 a month from Benjaire", description: null, target_value: "1000.00", budget_limit_usd: "50.00" });
+  });
+
   it("keep personal figures in the database and out of agents' reach", async () => {
     const r = await owner("POST", "strategy/LS-002/confirm", { targetValue: 12345, baselineValue: 20000 });
     expect(r.status).toBe(201);

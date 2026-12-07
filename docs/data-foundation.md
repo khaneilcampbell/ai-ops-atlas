@@ -123,6 +123,7 @@ key or agent key is ever in the app.
 | `GET strategy` | Khaneil | Atlas Compass (formerly Life Strategy) goals (LSV/LSD/LS codes), verified measurements, pending approvals for the decision queue, and the decision journal (null until migration 0010). Also in the overview for the Mac app |
 | `POST strategy/<code>/confirm` | Khaneil | Confirm a draft objective with its own wording, target, date and budget (stores the vision and domain above it) |
 | `POST strategy/<code>/status` | Khaneil | Pause, resume, mark achieved, drop or archive a confirmed objective |
+| `POST strategy/<code>/wording` | Khaneil | Reword a confirmed objective's title and description (target, date and budget stay) |
 | `POST strategy/<code>/measurements` | Khaneil | Record a verified measurement with its source (no future dates, https evidence only) |
 | `POST strategy/decisions`, `POST strategy/decisions/<id>/outcome` | Khaneil | Journal a strategic decision with 2 to 6 options, then record what happened once (migration 0010) |
 

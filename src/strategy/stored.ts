@@ -130,6 +130,24 @@ export function confirmedGoalRow(seed: StrategySeed, input: ConfirmInput): Recor
 /** The structure rows (vision, domain) are stored confirmed as soon as anything under them is. */
 export const structureRow = (seed: StrategySeed, input?: Pick<ConfirmInput, "title" | "description">) => ({ ...toGoalRow(seed), title: input?.title ?? seed.title, description: input?.description ?? (seed.description || null), status: "active" });
 
+export interface WordingInput {
+  title: string;
+  description: string | null;
+}
+
+/** Checks a rewording of a goal Khaneil already confirmed: a title is required, the description may be cleared. */
+export function parseWording(body: unknown): Checked<WordingInput> {
+  if (!isObject(body)) return { ok: false, error: "The body must be a JSON object." };
+  const extra = extraKey(body, ["title", "description"]);
+  if (extra) return { ok: false, error: `Unknown property "${extra.slice(0, 60)}".` };
+  const title = text("The title", body.title, 200);
+  if (!title.ok) return title;
+  if (title.value === null) return { ok: false, error: "Enter a title." };
+  const description = text("The description", body.description, 4000);
+  if (!description.ok) return description;
+  return { ok: true, value: { title: title.value, description: description.value } };
+}
+
 export function parseStatus(body: unknown): Checked<StatusAction> {
   if (!isObject(body)) return { ok: false, error: "The body must be a JSON object." };
   const extra = extraKey(body, ["status"]);

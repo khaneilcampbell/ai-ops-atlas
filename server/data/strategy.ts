@@ -3,6 +3,7 @@
 //   GET  strategy                          stored LSV/LSD/LS goal rows and their measurements
 //   POST strategy/<code>/confirm           {targetDate?, targetValue?, baselineValue?, budgetUsd?}
 //                                          store a draft as an active goal (vision and domain rows too)
+//   POST strategy/<code>/wording           {title, description?} reword a goal already confirmed
 //   POST strategy/<code>/status            {status: active|paused|achieved|dropped|archived}
 //   POST strategy/<code>/measurements      {value, measuredAt, source, evidenceUrl?} a verified value
 //   POST strategy/decisions                {goalCode?, decision, options[], chosenOption, ...} journal entry
@@ -18,7 +19,7 @@
 // career and business goals through the existing area scoping, and never a health goal.
 // Needs migration 0007.
 
-import { confirmedGoalRow, parseConfirm, parseMeasurement, parseStatus, statusProblem, strategySeed, structureRow, type StoredGoalRow, type StoredMeasurementRow } from "../../src/strategy/stored";
+import { confirmedGoalRow, parseConfirm, parseMeasurement, parseStatus, parseWording, statusProblem, strategySeed, structureRow, type StoredGoalRow, type StoredMeasurementRow } from "../../src/strategy/stored";
 import { parseDecision, parseOutcome, type PendingApprovalRow, type StoredDecisionRow } from "../../src/strategy/decisions";
 import { DOMAIN_AREA } from "../../src/strategy/types";
 import { seedByCode, type StrategySeed } from "../../src/strategy/seeds";
@@ -134,6 +135,19 @@ export async function confirmGoal(db: Db, code: string, body: unknown, today = t
     if (d) await db.query("INSERT INTO atlas.goal_dependencies (goal_id, depends_on_id, created_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [goal.id, d.id, by]);
   }
   return ok({ result: "confirmed", goal }, existing ? 200 : 201);
+}
+
+/** Rewords a goal Khaneil already confirmed (title and description only; targets stay as stored). */
+export async function rewordGoal(db: Db, code: string, body: unknown): Promise<Answer> {
+  if (!strategySeed(code)) return no(404, "No such Atlas Compass goal.");
+  const input = parseWording(body);
+  if (!input.ok) return no(400, input.error);
+  if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
+  const [g] = await db.query<{ id: string; archived_at: string | null; owner_confirmed_at: string | null }>("SELECT id, archived_at, owner_confirmed_at FROM atlas.goals WHERE code = $1 FOR UPDATE", [code]);
+  if (!g || !g.owner_confirmed_at) return no(409, "Confirm the draft first.");
+  if (g.archived_at) return no(409, "This goal is archived.");
+  const [goal] = await db.query<StoredGoalRow>(`UPDATE atlas.goals SET title = $2, description = $3, updated_by = 'owner' WHERE id = $1 RETURNING ${COLUMNS}`, [g.id, input.value.title, input.value.description]);
+  return ok({ result: "reworded", goal });
 }
 
 export async function setGoalStatus(db: Db, code: string, body: unknown): Promise<Answer> {
