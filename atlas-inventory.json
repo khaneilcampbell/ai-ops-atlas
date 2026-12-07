@@ -1014,14 +1014,14 @@
    "id": "tech-accessories-price-watch",
    "name": "Market & Growth · Tech Accessories Price Watch",
    "kind": "Automation",
-   "status": "paused",
+   "status": "active",
    "building_id": "project:ai-ops-atlas",
    "building_name": "Atlas Command Center",
    "placement": "Runs from its project building",
    "owned_by": "market-research",
    "project": "ai-ops-atlas",
    "runtime": "n8n Cloud",
-   "trigger": "Mondays 8am New York (n8n draft, not published yet)",
+   "trigger": "Mondays 8am New York (published in n8n), or run by hand",
    "source": ""
   },
   {
@@ -1322,14 +1322,14 @@
    "id": "benjaire-ops-monitor",
    "name": "Business Performance Analyst",
    "kind": "AI agent",
-   "status": "idle",
+   "status": "active",
    "building_id": "service:business-operations-hq",
    "building_name": "Business Operations Center",
    "placement": "Operates this building",
    "owned_by": "",
    "project": "benjaire-site",
    "runtime": "On request through Atlas missions and the Task Center",
-   "trigger": "On request through Atlas missions; owns no automation of its own yet",
+   "trigger": "Monthly memo on the 1st, 9am New York (published in n8n), and on request through Atlas missions",
    "source": ""
   },
   {
@@ -1630,14 +1630,14 @@
    "id": "development-hub-lead",
    "name": "Professional Development Specialist",
    "kind": "AI agent",
-   "status": "idle",
+   "status": "active",
    "building_id": "service:ai-engineering-center",
    "building_name": "AI Engineering Center",
    "placement": "Operates this building",
    "owned_by": "",
    "project": "github-profile",
    "runtime": "On request through Atlas missions and the Task Center",
-   "trigger": "On request through Atlas missions; owns no automation of its own yet",
+   "trigger": "Monthly learning plan on the 1st, 9:30am New York (published in n8n), and on request through Atlas missions",
    "source": ""
   },
   {
@@ -2472,6 +2472,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-06T20:46:47.181Z",
- "commit": "a2ddab5cedec490e5a041fed2df968f5bc22e846"
+ "generated_at": "2026-12-07T03:30:08.054Z",
+ "commit": "795ac6fa74b85b60802b182bd275a1e5b5e87483"
 }
