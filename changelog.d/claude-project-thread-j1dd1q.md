@@ -1,0 +1,1 @@
+- 2026-12-07 · Production audit, first fixes: a nightly encrypted database backup that proves it restores (needs two secrets from Khaneil), and a test that every Atlas hook route refuses callers without their key (#PR)
