@@ -32,6 +32,7 @@ const ROWS: CenterMemory[] = [
 describe("reading a memory", () => {
   it("rewrites machine titles from the record and keeps the original", () => {
     expect(readableTitle(ROWS[4])).toEqual({ text: "AgencyAnalytics charges per client", rewritten: true });
+    expect(readableTitle(ROWS[5]).text.length).toBeLessThanOrEqual(90);
     expect(readableTitle(ROWS[0]).text).toBe("Competitor analysis failed: n8n refused the task (403)");
     expect(readableTitle({ title: "Registry sheet times out", content: "x", kind: "lesson" })).toEqual({ text: "Registry sheet times out", rewritten: false });
     expect(summaryOf(ROWS[4].content)).not.toContain("[S2]");
@@ -82,7 +83,7 @@ describe("overview, briefing, search", () => {
   });
   it("answers the three questions in plain words", () => {
     const b = briefingOf(ROWS, issues, NOW);
-    expect(b.learned).toEqual({ headline: "5 business facts", detail: "2026-12-04, from mission ATLAS-002 Competitor research (Leila Haddad)" });
+    expect(b.learned).toEqual({ headline: "5 business facts", detail: "Dec 4, from mission ATLAS-002 Competitor research (Leila Haddad)" });
     expect(b.attention.headline).toBe("9 to review");
     expect(b.attention.detail).toBe("3 repeat copies · 1 possible disagreement · 4 outdated memories");
     expect(b.use.headline).toBe("Not yet");

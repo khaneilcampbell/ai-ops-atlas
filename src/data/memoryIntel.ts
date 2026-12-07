@@ -13,6 +13,7 @@
 
 import { DEPARTMENTS, department, workKind } from "../missions/departments";
 import { terms } from "../intelligence/retrieval";
+import { formatDay } from "../lib/timezone";
 import { confidenceOf, type MemoryRow } from "./memory";
 
 // ---- Shapes the API returns ------------------------------------------------------------------------
@@ -103,7 +104,9 @@ export function workLabel(id: string): string {
 }
 
 /** The first sentence of a text, without source markers, at most `max` characters. */
-export function firstSentence(text: string, max = 110): string {
+const day = (iso: string) => formatDay(iso, { month: "short", day: "numeric" });
+
+export function firstSentence(text: string, max = 90): string {
   const clean = text.replace(CITATION, "").replace(/\s+/g, " ").trim();
   const end = clean.search(/[.!?](\s|$)/);
   const s = end > 20 ? clean.slice(0, end) : clean;
@@ -218,13 +221,13 @@ export function findIssues(rows: readonly CenterMemory[], now: number): MemoryIs
       const pair = [a.id, b.id].sort().join("|");
       if (seen.has(pair)) continue;
       seen.add(pair);
-      const [first, second] = a.created_at <= b.created_at ? [a, b] : [b, a];
+      const [first, second] = a.created_at < b.created_at || (a.created_at === b.created_at && a.title <= b.title) ? [a, b] : [b, a];
       out.push({ kind: "disagreement", memoryId: first.id, others: [second.id], text: `Possible disagreement on ${ea}: ${pa.map((x) => `$${x}`).slice(0, 3).join(", ")} vs ${pb.map((x) => `$${x}`).slice(0, 3).join(", ")}. Keep the right one, or correct both.` });
     }
   for (const m of rows) {
     if (m.kind === "lesson" && m.sourceTask?.state === "completed" && m.sourceTask.finishedAt && m.sourceTask.finishedAt > m.created_at)
-      out.push({ kind: "outdated", memoryId: m.id, others: [], text: `The task it describes ("${m.sourceTask.title}") succeeded later, on ${m.sourceTask.finishedAt.slice(0, 10)}.` });
-    else if (m.review_at && Date.parse(m.review_at) <= now) out.push({ kind: "outdated", memoryId: m.id, others: [], text: `Past its review date (${m.review_at.slice(0, 10)}).` });
+      out.push({ kind: "outdated", memoryId: m.id, others: [], text: `The task it describes ("${m.sourceTask.title}") succeeded later, on ${day(m.sourceTask.finishedAt)}.` });
+    else if (m.review_at && Date.parse(m.review_at) <= now) out.push({ kind: "outdated", memoryId: m.id, others: [], text: `Past its review date (${day(m.review_at)}).` });
   }
   return out;
 }
@@ -300,10 +303,10 @@ export function briefingOf(rows: readonly CenterMemory[], issues: readonly Memor
     const [, top] = [...bySource.entries()].sort((a, b) => b[1].length - a[1].length)[0];
     const r = responsible(top[0]);
     const area = KNOWLEDGE_AREA_LABEL[knowledgeArea(top[0])].toLowerCase();
-    const day = top.map((m) => m.created_at).sort().reverse()[0].slice(0, 10);
+    const last = top.map((m) => m.created_at).sort().reverse()[0];
     learned = {
       headline: `${plural(top.length, `${area} fact`)}`,
-      detail: `${day}${top[0].mission ? `, from mission ${top[0].mission.code} ${top[0].mission.title}` : ""}${r.person ? ` (${r.person})` : ` (${r.agent})`}${bySource.size > 1 ? ` · ${plural(recent.length - top.length, "more")} from other sources` : ""}`,
+      detail: `${day(last)}${top[0].mission ? `, from mission ${top[0].mission.code} ${top[0].mission.title}` : ""}${r.person ? ` (${r.person})` : ` (${r.agent})`}${bySource.size > 1 ? ` · ${plural(recent.length - top.length, "more")} from other sources` : ""}`,
     };
   }
   const o = overviewOf(rows, issues);
