@@ -14,7 +14,7 @@ import { AIENG_KEY, CAMPUS_BUILDINGS, CLEARED_FOR_AIENG, aiEngFootprint } from "
 import { BUSINESS_STATION_KEY, businessStationBox } from "./businessStationPlan";
 import { hostOf } from "../../modules/workspace";
 import { STADIUM_KEY } from "./Stadium";
-import { stadiumCrown } from "./stadiumGeometry";
+import { stadiumCrown } from "./stadiumShape";
 import { AGENCY, AGENCY_KEY } from "./marketingAgencyPlan";
 import { MALL, MALL_KEY } from "./mallPlan";
 import { GALLERIA_KEY } from "./galleriaPlan";
