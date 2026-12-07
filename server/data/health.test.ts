@@ -41,6 +41,12 @@ describe("schema version", () => {
     expect(Math.max(...versions)).toBe(EXPECTED_SCHEMA_VERSION);
     expect([...versions].sort((a, b) => a - b)).toEqual(MIGRATION_VERSIONS);
   });
+  it("gives every migration one number and a down file, so each can be rolled back", () => {
+    const files = readdirSync(MIGRATIONS).filter((f) => /^\d{4}_.*\.sql$/.test(f));
+    const ups = files.filter((f) => !f.endsWith(".down.sql"));
+    expect(new Set(ups.map((f) => f.slice(0, 4))).size).toBe(ups.length);
+    for (const up of ups) expect(files, `${up} has no down file`).toContain(up.replace(/\.sql$/, ".down.sql"));
+  });
 
   it("reports which migrations are missing", async () => {
     const h = await dataHealth(db, { now: NOW });
