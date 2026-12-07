@@ -38,10 +38,10 @@ describe("bundled registry", () => {
   const { catalog, issues } = buildCatalog(files);
   const entries = buildRegistry(catalog, {}, null);
 
-  it("keeps all 7 projects and 100 agents discoverable with no manifest problems", () => {
+  it("keeps all 7 projects and 101 agents discoverable with no manifest problems", () => {
     expect(issues).toEqual([]);
     expect(catalog.projects).toHaveLength(7);
-    expect(entries).toHaveLength(100); // Daily AI job feed and budget watch added 2026-12-06
+    expect(entries).toHaveLength(101); // Weekly outcome check added 2026-12-07
   });
 
 
@@ -58,7 +58,7 @@ describe("bundled registry", () => {
 
   it("classifies every registered item", () => {
     const s = summarize(entries);
-    expect(s.byClass).toEqual({ A: 29, B: 18, C: 39, D: 13, E: 1, F: 0, unclassified: 0 }); // Hana (B) and Tomás (C) folded into Daniel; job feed and budget watch (C) added 2026-12-06
+    expect(s.byClass).toEqual({ A: 29, B: 18, C: 40, D: 13, E: 1, F: 0, unclassified: 0 }); // outcome check (C) added 2026-12-07; Hana (B) and Tomás (C) folded into Daniel; job feed and budget watch (C) added 2026-12-06
     expect(entries.every((e) => e.profile.category !== "uncategorized")).toBe(true);
   });
 
@@ -305,7 +305,7 @@ describe("directory", () => {
   it("groups by agent type in type order and by project", () => {
     const g = groupEntries(entries, "classification");
     expect(g.map((x) => x.key)).toEqual(["A", "B", "C", "D", "E"]);
-    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(100);
+    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(101);
   });
 
   it("sorts verified runs first and keeps the rest stable by title", () => {
@@ -335,8 +335,9 @@ describe("directory", () => {
     // since 2026-12-04: Nina's Website Reliability Monitor links its n8n workflow. 76 since 2026-12-04: Nina's
     // six remaining jobs (NINA-002, 004, 005, 008, 009, 010) each link their n8n draft. 77 since 2026-12-06:
     // Atlas Compass Reports links its n8n workflow. 79 since 2026-12-06: Andre's monthly memo and Elijah's
-    // learning plan each link their n8n draft (ops/claude-steps).
-    expect(s.observable).toBe(81);
+    // learning plan each link their n8n draft (ops/claude-steps). 82 since 2026-12-07: Priya's weekly outcome
+    // check links its n8n draft.
+    expect(s.observable).toBe(82);
   });
 });
 

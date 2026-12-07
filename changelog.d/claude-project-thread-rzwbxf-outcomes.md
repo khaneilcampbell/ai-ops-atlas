@@ -1,0 +1,1 @@
+- 2026-12-07 · Atlas now checks each week whether agent work actually moved your goal, starting with LS-001 (applications sent, 3 a week). Runs and drafts never count; only numbers you verify do, and an unknown week says "unverified" (#PR)

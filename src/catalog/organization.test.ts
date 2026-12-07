@@ -122,7 +122,7 @@ describe("automation categories", () => {
           "visual-director",
       ],
       monitoring: ["agent-self-reports", "atlas-health-monitor", "atlas-qa", "atlas-system-health-check", "benjaire-ops-monitor", "health-report", "investment-operations", "nina-engineering-operations", "nina-website-reliability", "nina-weekly-report", "trade-journal", "trading-reporting", "trading-risk-limits"],
-      intelligence: ["agent-operations-lead", "atlas-agent-factory", "atlas-compass-reports", "atlas-engineer", "atlas-engineering-review", "atlas-executive", "atlas-production-coordinator", "atlas-release-coordinator", "atlas-step-runner", "atlas-task-writer", "budget-credit-watch", "development-hub-lead", "github-profile-manager", "investment-profile-study", "nina-brand-consistency", "repo-intelligence"],
+      intelligence: ["agent-operations-lead", "atlas-agent-factory", "atlas-compass-reports", "atlas-engineer", "atlas-engineering-review", "atlas-executive", "atlas-production-coordinator", "atlas-release-coordinator", "atlas-step-runner", "atlas-task-writer", "budget-credit-watch", "development-hub-lead", "github-profile-manager", "investment-profile-study", "nina-brand-consistency", "outcome-check", "repo-intelligence"],
       maintenance: ["agent-registry-sync", "db-backup", "docs-builder", "documentation-lead", "github-design-consistency", "nina-portfolio-sync", "nina-website-experience", "site-audit", "site-builder"],
     });
   });

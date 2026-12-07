@@ -36,6 +36,11 @@ export interface AgentPolicy {
    * memory or other runs. Khaneil, 2026-12-04: every agent's runs in the database without a key per agent.
    */
   mirrorRuns?: boolean;
+  /**
+   * Outcome checks (server/data/outcomes.ts). "read": GET outcomes. "evaluate": also POST
+   * outcomes/evaluate, which only ever adds its own check rows. Counts and goal figures only.
+   */
+  outcomes?: "read" | "evaluate";
 }
 
 /**
@@ -52,6 +57,9 @@ export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // n8n "Data Intelligence · Agent Self-Reports": counts about each agent for its daily self-report.
   // No areas, tables, documents or memory content: only GET reports/agents, and POST runs/mirror to
   // record the runs it read for every agent.
+  // Priya Raman (atlas-health-monitor), outcome verifier: runs the weekly outcome check (n8n) and reads
+  // it back. No areas, tables, documents or memory: the check reads its own counts on the server.
+  "outcome-evaluator": { name: "Priya Raman, outcome checks (n8n)", areas: [], read: [], write: [], documents: [], outcomes: "evaluate", catalogId: "atlas-health-monitor" },
   "self-reports": { name: "Agent self-reports (n8n)", areas: [], read: [], write: [], documents: [], agentReports: true, mirrorRuns: true, catalogId: "agent-self-reports" },
 };
 

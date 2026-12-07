@@ -144,7 +144,7 @@ describe("healthFindings", () => {
     const f = healthFindings(h, coverageOf(["atlas-task-writer", "site-builder"], h.runs.agents));
     expect(f.map((x) => x.tone)).toEqual(["bad", "bad", "warn", "warn", "warn"]);
     expect(f.map((x) => x.text)).toEqual([
-      "Migrations 2, 3, 4, 5, 6, 7, 10 not applied yet.",
+      "Migrations 2, 3, 4, 5, 6, 7, 10, 12 not applied yet.",
       "1 of 2 runs failed.",
       "1 of 2 catalog agents have recorded runs in the last 7 days. The rest have no evidence in Atlas yet.",
       "1 of 2 runs reported a cost; the rest are unknown, not free.",

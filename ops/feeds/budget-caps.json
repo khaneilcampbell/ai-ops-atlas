@@ -72,6 +72,7 @@
     "nina-website-reliability": "site-builder",
     "nina-weekly-report": "site-builder",
     "order-delivery": "commerce-operations-manager",
+    "outcome-check": "atlas-health-monitor",
     "sales-sync": "commerce-operations-manager",
     "security-check": "site-builder",
     "shopify-publisher": "commerce-operations-manager",

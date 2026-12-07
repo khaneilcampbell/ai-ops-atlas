@@ -31,6 +31,8 @@
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST maintenance/sweep            mark stale runs timed out, expire working memory (Khaneil only)
 //   GET  reports/agents               per-agent counts for the daily self-reports (server/data/agentReports.ts)
+//   GET  outcomes                     each mission's latest outcome check (server/data/outcomes.ts; 0012)
+//   POST outcomes/evaluate            check a mission's outcome for a window (Khaneil or Priya's key)
 //
 // Every write runs in one transaction. Agents never change a record Khaneil created or confirmed:
 // the change is filed as a pending "fact_change" approval and applied only when he approves it.
@@ -63,6 +65,7 @@ import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, review
 import { agentReports, missionsReady } from "./agentReports";
 import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, setGoalStatus, strategySnapshot } from "./strategy";
 import { dataHealth, windowHoursOf } from "./health";
+import { evaluateRoute, readOutcomes } from "./outcomes";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 
@@ -308,6 +311,10 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b && c === "confirm" && !d) return { name: "strategy.confirm", ownerOnly: true, idempotent: true, run: ({ db, body }) => confirmGoal(db, b, body) };
     if (method === "POST" && b && c === "status" && !d) return { name: "strategy.status", ownerOnly: true, idempotent: true, run: ({ db, body }) => setGoalStatus(db, b, body) };
     if (method === "POST" && b && c === "measurements" && !d) return { name: "strategy.measure", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordMeasurement(db, b, body) };
+  }
+  if (a === "outcomes") {
+    if (method === "GET" && !b) return { name: "outcomes.read", run: ({ db, actor }) => readOutcomes(db, actor) };
+    if (method === "POST" && b === "evaluate" && !c) return { name: "outcomes.evaluate", idempotent: true, run: ({ db, actor, body }) => evaluateRoute(db, actor, body) };
   }
   if (a === "approvals") {
     if (method === "POST" && !b) return { name: "approval.request", idempotent: true, run: requestApproval };

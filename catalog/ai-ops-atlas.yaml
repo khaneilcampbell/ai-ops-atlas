@@ -2445,6 +2445,76 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/missions/agent-mission-contracts.md
         last_review: 2026-12-06
+  - id: outcome-check
+    name: Weekly Outcome Check
+    purpose: >-
+      n8n workflow, no AI. Every Monday at 9:05am New York it asks Atlas to check last week's mission outcomes
+      (POST /api/hooks/data/outcomes/evaluate). Atlas reads the counts itself and applies fixed rules to six steps:
+      workflow ran, task completed, deliverable produced, deliverable verified, real-world outcome achieved,
+      strategic goal advanced. Only a number Khaneil verified can show an outcome; anything else stays unverified.
+      It files a short note in the Output Library with the next action and a signal for Yusuf and the Executive.
+    framework: n8n
+    owned_by: atlas-health-monitor     # Priya Raman, outcome intelligence Phase 1 (Khaneil, 2026-12-07)
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Mondays 9:05am New York once published (unpublished n8n draft), or run by hand
+    last_run: null
+    history:
+      - at: 2026-12-07
+        event: "Built as an unpublished n8n draft for outcome intelligence Phase 1. Pinned test run 2256 wrote last week's LS-001 note: 131 runs by Grace's team, none stamped with LS-001, no verified applications count, so the week stays unverified"
+    links:
+      - label: n8n workflow (Priya · Weekly outcome check)
+        url: https://khancam15.app.n8n.cloud/workflow/esFhtfYXI8NZRjTb
+    permissions:
+      - 'Atlas data: runs outcome checks with its own "outcome-evaluator" key (counts and goal figures only; adds check rows, changes nothing else)'
+      - 'Atlas Output Library: saves the note through the existing "Atlas reports" credential'
+    registry:
+      title: "Data Intelligence · Weekly Outcome Check"
+      tier: specialized
+      category: data
+      subcategory: Outcome verification
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow esFhtfYXI8NZRjTb with no model calls; rules in src/outcomes/ladder.ts. Pinned test run 2256 on 2026-12-07; not published
+      mission:
+        problem: Agent activity can look like progress while the goal it serves hasn't moved.
+        outcomes:
+          - Each mission's week judged on six steps, with unknown kept unverified
+          - A signal for Yusuf and the Executive when work isn't turning into outcomes
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Start the weekly outcome check, Write the weekly note, Save it to the Output Library]
+        tools: [Output Library]
+        inputs: [Atlas outcome checks (agent runs, tasks, deliverables and Compass measurements, as counts)]
+        outputs: [Weekly outcome check in the Output Library, atlas.outcome_evaluations rows]
+        dependencies:
+          - n8n Cloud, with an "Atlas outcome checks key" credential and the Atlas reports credential
+          - Database migration 0012
+        limitations: [Only Khaneil's verified numbers count as outcomes, One mission (LS-001 applications) in Phase 1, Runs recorded without a goal are counted as the mission agents' activity only]
+      goals:
+        objective: Show every Monday whether last week's agent work moved a goal, without counting activity as success.
+        review_frequency: Monthly
+        kpis:
+          - name: Weeks with a stored outcome check
+            kind: reliability
+            target: Every week once published
+            basis: atlas.outcome_evaluations rows per week
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Reads counts and reports only. It never changes a goal, a measurement or an agent.
+        approval: Unpublished; Khaneil publishes it in n8n
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials, site secret ATLAS_DATA_KEYS)
+        risk: low
+        audit_log: atlas.outcome_evaluations (append-only), n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
+        last_review: 2026-12-07
   - id: atlas-release-manager
     name: Atlas Release Manager
     purpose: >-
@@ -2806,6 +2876,7 @@ agents:
           benjaire-flow-errors: observe
           benjaire-flow-missed-runs: observe
           budget-credit-watch: observe
+          outcome-check: decide
         plays:
         - key: health-check
           title: Daily system health check
@@ -2905,29 +2976,31 @@ agents:
             evidence:
             - Census rows
         - key: outcome-verification
-          title: Verify plays and outcomes
+          title: Verify mission outcomes
           serves:
           - LS-009
           level: decide
           evidence:
-            state: planned
+            state: configured
+            proof: Unpublished n8n draft esFhtfYXI8NZRjTb; pinned test run 2256 on 2026-12-07 (LS-001 week unverified)
           trigger: schedule
-          cadence: 0 7 * * 1
+          cadence: 5 9 * * 1
           inputs:
-          - Contracts
           - atlas.agent_runs
-          - Deliverables
+          - Tasks and mission deliverables
           - goal_measurements
+          runs:
+          - outcome-check
           work_kind: review.reliability
           deliverable:
-            key: contract-compliance
+            key: outcome-check
             format: md
             home: library
-          done_when: Each play is scored on cadence, deliverable and evidence, with a run_feedback verdict; runs never count as outcomes
+          done_when: Each mission's week is judged on six steps with fixed rules; runs never count as outcomes and unknown stays unverified
           verify:
             by: khaneil
             evidence:
-            - run_feedback rows
+            - atlas.outcome_evaluations rows
         kpis:
         - name: Plays with a verified deliverable
           goal: LS-009

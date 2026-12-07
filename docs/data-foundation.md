@@ -125,6 +125,8 @@ key or agent key is ever in the app.
 | `POST strategy/<code>/status` | Khaneil | Pause, resume, mark achieved, drop or archive a confirmed objective |
 | `POST strategy/<code>/measurements` | Khaneil | Record a verified measurement with its source (no future dates, https evidence only) |
 | `POST strategy/decisions`, `POST strategy/decisions/<id>/outcome` | Khaneil | Journal a strategic decision with 2 to 6 options, then record what happened once (migration 0010) |
+| `GET outcomes` | Khaneil, and keys with `outcomes` (only `outcome-evaluator`) | Each mission's latest outcome check and its last eight weeks (migration 0012; docs/outcomes/phase-1-outcome-intelligence.md) |
+| `POST outcomes/evaluate` | Khaneil, and the `outcome-evaluator` key (Idempotency-Key) | `{ "mission"?: "ascend-applications", "at"?: ISO date }`: check a mission's six outcome steps for the week holding `at`, store it (one row per distinct evidence, append-only) and answer it |
 
 Agent keys get 403 on every `strategy` route. The scheduled Atlas Compass reports post to
 `POST /api/hooks/strategy-report` with the n8n callback key (`N8N_BRIDGE_CALLBACK_TOKEN`, contract

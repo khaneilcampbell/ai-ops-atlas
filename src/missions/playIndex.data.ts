@@ -64,6 +64,7 @@ export const PLAY_INDEX: Readonly<Record<string, PlayAttribution>> = {
   "nina-website-reliability": { agentId: "site-builder", play: "site-reliability", goal: "LS-007" },
   "nina-weekly-report": { agentId: "site-builder", play: "weekly-positioning", goal: null },
   "order-delivery": { agentId: "commerce-operations-manager", play: "approved-launch", goal: null },
+  "outcome-check": { agentId: "atlas-health-monitor", play: "outcome-verification", goal: "LS-009" },
   "repo-intelligence": { agentId: "repo-intelligence", play: "portfolio-repo-report", goal: "LS-007" },
   "sales-sync": { agentId: "commerce-operations-manager", play: "weekly-sales", goal: "LS-003" },
   "security-check": { agentId: "site-builder", play: "site-quality", goal: "LS-007" },
