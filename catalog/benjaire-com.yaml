@@ -522,7 +522,7 @@ agents:
         - key: problem-validation
           hands_to:
           - commerce-operations-manager/listing-draft
-          title: Validate a customer problem
+          title: Problem Validation Test
           serves:
           - LS-003
           - BJR-001
@@ -934,7 +934,7 @@ agents:
 
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/benjaire-com.md#product-lab
   - id: problem-validation
-    name: Leila · Validate a customer problem
+    name: Problem Validation Test
     purpose: >-
       n8n workflow, run by hand. Leila's problem-validation play: reads her latest brief, Nadia's price facts, Flow
       inquiry topics (no names or emails) and the products table, and designs one cheap test (waitlist page,
@@ -960,7 +960,7 @@ agents:
       - 'One Claude call a run with the capped "Anthropic (Benjaire)" key; cost goes to the Atlas usage hook'
       - 'Atlas Output Library: saves the validation result through the existing "Atlas reports" credential'
     registry:
-      title: Validate a customer problem
+      title: Problem Validation Test
       tier: specialized
       category: business
       subcategory: Product research

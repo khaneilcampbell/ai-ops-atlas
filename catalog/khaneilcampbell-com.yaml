@@ -1717,7 +1717,7 @@ agents:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
         last_review: 2026-12-07
   - id: evidence-chain
-    name: Compass Evidence Chain (prototype to case study)
+    name: Compass Evidence Chain
     purpose: >-
       n8n workflow, run by hand. Finishes three Compass handoffs that used to stop: Elijah turns his approved proof
       project into a prototype pack (repository, branch, files, checks), Grace picks 2 or 3 merged ai-ops-atlas pull
