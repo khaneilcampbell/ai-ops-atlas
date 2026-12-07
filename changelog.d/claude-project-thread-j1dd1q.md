@@ -1,1 +1,1 @@
-- 2026-12-07 · Production audit, first fixes: a nightly encrypted database backup that proves it restores (needs two secrets from Khaneil), and a test that every Atlas hook route refuses callers without their key (#PR)
+- 2026-12-07 · Production audit, first fixes: a nightly encrypted database backup that proves it restores (needs two secrets from Khaneil), a test that every Atlas hook route refuses callers without their key, and the health check now flags any switched-on n8n workflow that keeps no record of its failures (#654)
