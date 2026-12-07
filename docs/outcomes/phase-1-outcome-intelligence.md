@@ -121,6 +121,10 @@ That is the honest answer, and the point of this phase.
 3. Add an `outcome-evaluator:<new key>` pair to the site's `ATLAS_DATA_KEYS`, and the same key to a new n8n
    bearer credential "Atlas outcome checks key" on the "Check last week" node.
 4. Publish the n8n workflow when you're happy with the test note.
+5. Agents reading each other (same pattern, one key each): `nina:<key>` (if not set yet) with the n8n credential
+   "Atlas data (Nina)" on Nina's "Read Grace opportunity" node, and `sofia:<key>` with "Atlas data (Sofia)" on
+   "Read Andre memo" in Commerce · Design product. Both are read-only Library grants in `server/data/policy.ts`
+   (`NINA_READS`, `SOFIA_READS`); without a key the read is a stated gap and the run goes on unchanged.
 
 ## Gaps and risks
 

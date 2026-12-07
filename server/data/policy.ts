@@ -55,13 +55,18 @@ export interface AgentPolicy {
  */
 /** The Compass career chain: Grace (and her studio), Elijah, Nina, Jordan, and Priya who checks them. */
 export const COMPASS_AGENTS = ["career-studio-lead", "career-opportunity-studio", "development-hub-lead", "site-builder", "github-profile-manager", "atlas-health-monitor"] as const;
+/** Nina reads back Grace's qualified opportunity (the target role's requirements) and the Compass
+ * chain's project and GitHub plans, to check the site shows evidence for them. */
+export const NINA_READS = ["career-studio-lead", "career-opportunity-studio", "development-hub-lead", "github-profile-manager"] as const;
+/** Sofia reads back Andre's monthly memo, Leila's product briefs and the price watch before she designs a listing. */
+export const SOFIA_READS = ["benjaire-ops-monitor", "benjaire-product-lab", "market-research"] as const;
 
 export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // The example n8n flow in docs/data-foundation.md: reads project context, files tasks, logs runs.
   "task-writer": { name: "Task writer (n8n)", areas: ["business", "projects", "career"], read: ["goals", "projects", "tasks", "decisions", "documents"], write: ["tasks"], documents: ["shared", "internal"], memory: "write", catalogId: "atlas-task-writer" },
   // Nina Petrova (site-builder), website engineer: reads project and career context and her own memory, records
   // unverified operational memory and her runs. Files nothing; Khaneil approves anything she proposes.
-  nina: { name: "Nina Petrova, website engineer (n8n)", areas: ["projects", "career"], read: ["goals", "projects", "tasks", "decisions", "documents"], write: [], documents: ["shared", "internal"], memory: "write", catalogId: "site-builder" },
+  nina: { name: "Nina Petrova, website engineer (n8n)", areas: ["projects", "career"], read: ["goals", "projects", "tasks", "decisions", "documents"], write: [], documents: ["shared", "internal"], memory: "write", catalogId: "site-builder", library: NINA_READS },
   // n8n "Data Intelligence · Agent Self-Reports": counts about each agent for its daily self-report.
   // No areas, tables, documents or memory content: only GET reports/agents, and POST runs/mirror to
   // record the runs it read for every agent.
@@ -72,6 +77,7 @@ export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // Elijah, Nina and Jordan read back each other's earlier Library files to build on them. Reads only;
   // its files go to the Library through the add-only outputs hook, and Khaneil approves anything sent out.
   "compass-mission": { name: "Compass career mission (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "career-studio-lead", library: COMPASS_AGENTS },
+  sofia: { name: "Sofia Mendes, commerce operations (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "commerce-operations-manager", library: SOFIA_READS },
   "self-reports": { name: "Agent self-reports (n8n)", areas: [], read: [], write: [], documents: [], agentReports: true, mirrorRuns: true, catalogId: "agent-self-reports" },
 };
 

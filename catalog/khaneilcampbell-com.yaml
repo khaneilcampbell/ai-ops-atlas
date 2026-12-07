@@ -893,6 +893,8 @@ agents:
     source: ops/nina-jobs/engine.cjs
     last_run: 2026-12-04T22:49:51Z
     history:
+      - at: 2026-12-07
+        event: "Unpublished n8n version (the live version is unchanged): reads Grace's latest qualified opportunity from the Output Library with Nina's data key and checks the site for its must-haves. Run by hand 2301 recorded requirement coverage as not checked because the read has no key yet; needs PR #653 merged, the credential picked and Khaneil's publish OK"
       - at: 2026-12-04
         event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1746)
       - at: 2026-12-04
@@ -903,6 +905,7 @@ agents:
     permissions:
       - 'khaneilcampbell.com: read public pages'
       - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+      - "Atlas Output Library: read Grace's latest qualified opportunity (Nina's data key, read-only; unpublished version)"
     registry:
       title: 'Portfolio · Career Opportunity Optimization'
       tier: specialized
