@@ -455,6 +455,119 @@ agents:
         last_review: 2026-11-14
 
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/benjaire-com.md#product-lab
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Product discovery and customer problem validation: evidence-backed go or no-go product decisions for Benjaire.'
+        serves:
+        - LS-003
+        - BJR-001
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          benjaire-product-lab: decide
+        plays:
+        - key: monthly-brief
+          title: Monthly next-product brief
+          serves:
+          - LS-003
+          - BJR-001
+          level: decide
+          evidence:
+            state: verified
+            proof: Scheduled session succeeded 2026-12-01 (agent ruOvE7nfE713WDUL, 597k prompt tokens)
+          trigger: schedule
+          cadence: 0 9 1 * *
+          inputs:
+          - Market research
+          - Competitors
+          - Customer signals
+          - Nadia's price facts
+          runs:
+          - benjaire-product-lab
+          work_kind: research.market
+          deliverable:
+            key: next-product-brief
+            format: md
+            home: email
+          done_when: A scored brief reaches Khaneil
+          verify:
+            by: khaneil
+            evidence:
+            - n8n agent session id
+        - key: competitor-research
+          title: Competitor research for a mission
+          serves:
+          - LS-003
+          level: understand
+          evidence:
+            state: verified
+            proof: ATLAS-002 competitor workbook verified 2026-12-04 (mission_deliverables)
+          trigger: on_request
+          inputs:
+          - Mission task
+          runs:
+          - benjaire-product-lab
+          work_kind: research.competitors
+          deliverable:
+            key: competitor-analysis
+            format: xlsx
+            home: mission
+          done_when: A sourced workbook handed back to the mission
+          verify:
+            by: khaneil
+            evidence:
+            - mission_deliverables verified
+        - key: problem-validation
+          hands_to:
+          - commerce-operations-manager/listing-draft
+          title: Validate a customer problem
+          serves:
+          - LS-003
+          - BJR-001
+          level: decide
+          evidence:
+            state: planned
+          trigger: on_request
+          inputs:
+          - A brief's top product
+          - Buyer feedback from Mateo
+          - Inquiry themes from Claire
+          deliverable:
+            key: validation-result
+            format: md
+            home: library
+          done_when: One cheap test (landing page or pre-order) and its go or no-go, recorded as a decision
+          verify:
+            by: khaneil
+            evidence:
+            - atlas.decisions row
+            - Test evidence
+        kpis:
+        - name: Evidence-backed go or no-go decisions
+          goal: LS-003
+          unit: count
+          target: Target set by Khaneil
+          source: owner_confirmation
+        collaborates:
+        - market-research
+        - commerce-operations-manager
+        - agent-operations-lead
+        - benjaire-inquiry-manager
+        - benjaire-shop-manager
+        authority:
+          autonomy: 1
+          approvals:
+          - financial
+          never:
+          - Decide for Khaneil
+          - Spend on a test without approval
+        budget:
+          monthly_cap_usd: 3
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
+          - 4 failed runs in a month
   - id: benjaire-product-lab-research
     workplace: {building: Benjaire Marketing Agency, floor: 2, room: "2-insights"}
     name: Product Lab Market Research
@@ -1549,6 +1662,139 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/benjaire-com.md#client-inquiry-manager
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Client acquisition support: every inquiry is received, answered on time and tracked to a paying client or a closed lead.'
+        serves:
+        - LS-004
+        - BJR-002
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          benjaire-contact-worker: execute
+          benjaire-flow-intake: understand
+          benjaire-inquiry-to-client: execute
+          benjaire-flow-status: execute
+          benjaire-flow-reminders: execute
+          benjaire-flow-digest: understand
+        plays:
+        - key: inquiry-intake
+          hands_to:
+          - benjaire-inquiry-manager/conversion-log
+          title: Receive and sort each inquiry
+          serves:
+          - LS-004
+          level: understand
+          evidence:
+            state: configured
+            proof: Intake (Claude sorting) and status keep no success record in n8n
+          trigger: event
+          inputs:
+          - benjaire.com contact form
+          runs:
+          - benjaire-contact-worker
+          - benjaire-flow-intake
+          - benjaire-flow-status
+          - benjaire-inquiry-to-client
+          deliverable:
+            key: inquiry-record
+            format: record
+            home: atlas
+          done_when: The inquiry is stored, sorted and Khaneil is alerted
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - Inquiry row
+            - Flow error alerts silent
+        - key: reply-reminders
+          title: Remind Khaneil of unanswered inquiries
+          serves:
+          - LS-004
+          level: execute
+          evidence:
+            state: verified
+            proof: Reply reminders 15 runs in 7 days (atlas.agent_runs)
+          trigger: schedule
+          cadence: 0 9,13,17 * * 1-5
+          inputs:
+          - Open inquiries
+          runs:
+          - benjaire-flow-reminders
+          deliverable:
+            key: reply-reminder
+            format: email
+            home: email
+          done_when: No inquiry waits a working day without a reminder
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - n8n execution ids
+        - key: weekly-digest
+          title: Monday inquiry digest
+          serves:
+          - LS-004
+          level: understand
+          evidence:
+            state: verified
+            proof: Monday digest 2026-11-30
+          trigger: schedule
+          cadence: 0 8 * * 1
+          inputs:
+          - The week's inquiries
+          runs:
+          - benjaire-flow-digest
+          deliverable:
+            key: inquiry-digest
+            format: email
+            home: email
+          done_when: One digest of the week's inquiries and their status
+          verify:
+            by: khaneil
+            evidence:
+            - n8n execution id
+        - key: conversion-log
+          title: Track inquiry to paying client
+          serves:
+          - LS-004
+          - BJR-002
+          level: observe
+          evidence:
+            state: planned
+          trigger: on_request
+          inputs:
+          - Inquiry status changes Khaneil makes
+          work_kind: research.customer_feedback
+          deliverable:
+            key: conversion-log
+            format: record
+            home: atlas
+          done_when: Each inquiry ends as client, lost or open, counted monthly
+          verify:
+            by: khaneil
+            evidence:
+            - Inquiry rows with outcome
+        kpis:
+        - name: Inquiries that became paying clients
+          goal: LS-004
+          unit: count
+          target: 2 paying clients by 2027-03-31 (Khaneil, 2026-12-06)
+          source: owner_confirmation
+        collaborates:
+        - benjaire-ops-monitor
+        - commerce-operations-manager
+        - atlas-health-monitor
+        authority:
+          autonomy: 1
+          approvals:
+          - customer_message
+          never:
+          - Write a reply to a client for Khaneil
+        budget:
+          monthly_cap_usd: 2
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -1637,6 +1883,84 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/benjaire-com.md#shop-order-manager
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Delivers every Benjaire order with proof, follows up each buyer once and sends buyer feedback to Product Lab.
+        serves:
+        - LS-004
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          benjaire-shop-delivery: execute
+          benjaire-shop-follow-ups: execute
+        plays:
+        - key: order-delivery
+          title: Deliver each paid order
+          serves:
+          - LS-004
+          level: execute
+          evidence:
+            state: configured
+            proof: Keeps no success record in n8n; last seen 2026-11-12
+          trigger: event
+          inputs:
+          - Stripe checkout completed
+          runs:
+          - benjaire-shop-delivery
+          deliverable:
+            key: order-delivery
+            format: email
+            home: email
+          done_when: The buyer receives the download within minutes
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - n8n execution id per order
+        - key: buyer-follow-ups
+          title: Day 2 and day 12 follow-ups
+          serves:
+          - LS-004
+          level: execute
+          evidence:
+            state: verified
+            proof: 41 runs in 7 days, all succeeded
+          trigger: schedule
+          cadence: 0 */4 * * *
+          inputs:
+          - Paid orders
+          runs:
+          - benjaire-shop-follow-ups
+          deliverable:
+            key: buyer-follow-up
+            format: email
+            home: email
+          done_when: Each order gets each follow-up once
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - n8n execution ids
+        kpis:
+        - name: Orders delivered with proof
+          goal: LS-004
+          unit: percent
+          target: 100% of paid orders
+          source: run_feedback
+        collaborates:
+        - benjaire-product-lab
+        - benjaire-ops-monitor
+        authority:
+          autonomy: 1
+          approvals:
+          - customer_message
+          - financial
+          never:
+          - Issue a refund
+          - Answer a buyer question for Khaneil
+        budget:
+          monthly_cap_usd: 0
+          stop_when:
+          - Flow error alerts fire twice in a day
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -1689,14 +2013,12 @@ agents:
         confidence: verified
         evidence: Owning agent defined in the Atlas catalog on 2026-11-13; its automations name it in owned_by. It has no model of its own and no run of its own has been seen.
       mission:
-        problem: Site breakages and failed or silent workflows hurt customers before anyone notices.
+        problem: Benjaire's revenue objectives need someone to measure progress from recorded sales, not from guesses.
         outcomes:
-          - Every site change is tested
-          - Every failed Flow or Shop run is emailed to ops
-          - A missed scheduled run is flagged the same day
+          - Weekly Benjaire revenue is measured from recorded sales, with its source
+          - A monthly memo explains revenue, inquiries and launches against the revenue objectives
         beneficiaries:
           - Khaneil
-          - Benjaire customers
       responsibilities:
         tasks: [Report on Benjaire business performance on request, Identify process and revenue risks for the Business Operations Director]
         tools: [None yet]
@@ -1709,23 +2031,23 @@ agents:
           - Owns no automation yet; it has no model, schedule or credentials of its own
           - Recommends only
       goals:
-        objective: Find every Benjaire failure before a customer does.
+        objective: Measure Benjaire revenue every week, with sources, and explain it monthly.
         review_frequency: Monthly
         kpis:
-          - name: Owned automations healthy
-            kind: reliability
-            target: Every automation it owns shows healthy in Atlas
-            basis: Its health is the worst of its automations'
-          - name: Failures alerted
-            kind: reliability
-            target: Every failed or missed run is alerted within a day
-            basis: Error Alerts plus the daily Missed Run Check
+          - name: Weekly revenue measured
+            kind: throughput
+            target: 4 of 4 weeks a month, each verified by Khaneil
+            basis: goal_measurements on LS-004 (planned play weekly-revenue)
+          - name: Monthly memo delivered
+            kind: throughput
+            target: One memo a month
+            basis: Intelligence Library (planned play monthly-memo)
       execution:
-        trigger_type: event
-        environment: Through its automations
+        trigger_type: manual
+        environment: On request through Atlas missions until its planned plays are built
       governance:
         autonomy: 1
-        autonomy_note: Tests and alerts only.
+        autonomy_note: Recommends and measures only; measurements count after Khaneil verifies them.
         risk: low
         credential_owner: Khaneil, through the credentials of each automation it owns
       cost:
@@ -1733,3 +2055,93 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/benjaire-com.md#business-operations-monitor
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Revenue measurement and commercial performance intelligence for Benjaire, from recorded sales only.
+        serves:
+        - LS-003
+        - LS-004
+        - BJR-001
+        owns:
+        - LS-004
+        accountable_to: Khaneil
+        automations:
+          benjaire-ops-monitor: understand
+        plays:
+        - key: monthly-memo
+          title: Monthly Benjaire performance memo
+          serves:
+          - LS-003
+          - LS-004
+          level: understand
+          evidence:
+            state: configured
+            proof: Published 2026-12-06; test run 2087, $0.008 (first scheduled run 2027-01-01)
+          trigger: schedule
+          cadence: 0 9 1 * *
+          inputs:
+          - Sales feed
+          - Inquiry records
+          - Launch records
+          runs:
+          - benjaire-ops-monitor
+          deliverable:
+            key: performance-memo
+            format: md
+            home: library
+          done_when: One memo on revenue, inquiries and launches against LS-003 and LS-004
+          verify:
+            by: khaneil
+            evidence:
+            - Library file with the n8n execution id
+        - key: weekly-revenue
+          title: Measure weekly revenue
+          serves:
+          - LS-004
+          level: observe
+          evidence:
+            state: planned
+          trigger: schedule
+          cadence: 0 9 * * 1
+          inputs:
+          - Recorded Stripe and shop sales
+          deliverable:
+            key: weekly-revenue
+            format: measurement
+            home: goal_measurements
+          done_when: A usd measurement with its source, waiting for Khaneil's verification
+          verify:
+            by: khaneil
+            evidence:
+            - goal_measurements row with source and owner_verified_at
+          measures: LS-004
+        kpis:
+        - name: Monthly revenue
+          goal: LS-004
+          unit: usd
+          target: $500 a month by 2027-03-31, on the way to $1,000 (Khaneil, 2026-12-06)
+          source: goal_measurements
+        - name: Validated product launched
+          goal: LS-003
+          unit: count
+          target: 1 live with its first sale by 2027-02-28, confirmed by Khaneil
+          source: owner_confirmation
+        collaborates:
+        - commerce-operations-manager
+        - benjaire-inquiry-manager
+        - benjaire-shop-manager
+        authority:
+          autonomy: 1
+          approvals:
+          - financial
+          never:
+          - Move money
+          - Contact a buyer or client
+          - Count a figure Khaneil hasn't verified
+          - Send buyer details to a model
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached

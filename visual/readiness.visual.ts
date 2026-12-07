@@ -2,9 +2,9 @@ import { test, expect } from '@playwright/test';
 import { openAtlas, goTo, settle } from './atlas';
 for (const phone of [false, true]) test(`readiness import ${phone ? 'phone' : 'desktop'}`, async ({page}) => {
   await page.setViewportSize(phone ? {width:390,height:844} : {width:1200,height:800});
-  await openAtlas(page, {storage:{mapMode:'2d','registry-prefs-agents':{view:'all'}}}); // flat list; Essential roles is the default since 2026-11-17
-  await goTo(page,'Agents');
-  await page.locator('[data-id="atlas-production-coordinator"]').first().click();
+  await openAtlas(page, {storage:{mapMode:'2d','registry-prefs-automations':{sub:'directory'}}});
+  await goTo(page,'Automations'); // the handoff is one of Daniel's automations since Tomás folded into him (2026-12-06)
+  await page.getByRole('button',{name:/^Production Readiness Handoff/}).first().click();
   await settle(page,2);
   await page.getByRole('tab',{name:'Output',exact:true}).click();
   const panel = page.getByRole('region',{name:'Campaign readiness packet'});

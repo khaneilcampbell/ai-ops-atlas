@@ -77,29 +77,6 @@ export const CITY_FIGURES: Record<string, CityFigure> = {
     shoes: "#1f1f21",
     build: { height: 0.96, shoulders: 0.92 },
   },
-  // Tomás Herrera: brown curls, light glasses, stubble, olive overshirt over a grey tee.
-  "atlas-production-coordinator": {
-    skin: "#d9a27a",
-    hair: { style: "curly", color: "#4a2e1e" },
-    facialHair: { style: "stubble", color: "#6b4a35" },
-    glasses: "#b7a58a",
-    top: "#6e6f70",
-    neck: { kind: "tee", color: "#6e6f70" },
-    jacket: "#5e6b3a",
-    trousers: "#2f3a4a",
-    shoes: "#4a3a2c",
-    build: { height: 1, shoulders: 1 },
-  },
-  // Hana Kobayashi: black chin-length bob, light blue denim shirt.
-  "atlas-release-coordinator": {
-    skin: "#f1d3bc",
-    hair: { style: "bob", color: "#17161a" },
-    top: "#8fb3d6",
-    neck: { kind: "collar", color: "#8fb3d6" },
-    trousers: "#3a3f4a",
-    shoes: "#e8e4dc",
-    build: { height: 0.94, shoulders: 0.9 },
-  },
   // Daniel Okafor: short dark hair greying at the temples, grey beard, navy sweater over a white collar.
   "atlas-release-manager": {
     skin: "#5b3a28",

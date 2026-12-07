@@ -87,7 +87,7 @@ landmarks:
     map_name: AI Engineering Center
     module: development-repository-hub
     project: github-profile
-    # Merge Flow stays listed at its owner's desk (atlas-production-coordinator, Atlas Command Center).
+    # Merge Flow stays listed at its owner's desk (repo-intelligence, Atlas Command Center).
     agents: [github-opportunity-scout, github-design-consistency, github-profile-manager, development-hub-lead]
   "service:financial:business-finance":
     map_name: Corvane Capital

@@ -25,14 +25,14 @@ agents:
     name: Design Run
     purpose: >-
       n8n workflow that takes the next product idea, has Claude write the listing and a design brief,
-      then has Claude make the product and six listing images in Canva and emails Khaneil an approval link.
+      then has Claude make the product in Canva and Orshot make six listing images, and emails Khaneil an approval link.
     framework: n8n
     owned_by: commerce-operations-manager            # owning agent, added at Khaneil's request 2026-11-13
     feeds: [shopify-publisher]   # verified 2026-11-24: its approval email links the approve form that Approve and Publish Product runs on
     model: claude-sonnet-5-5
     runtime: n8n Cloud
-    status: paused
-    trigger: Paused in n8n since 2026-12-05 while Canva credits are out (was Monday and Thursday 10am, at most 2 new designs per 7 days)
+    status: active
+    trigger: Monday and Thursday 10am New York (published in n8n), at most 2 new designs per 7 days
     last_run: 2026-12-03T15:00:00Z
     history:
       - at: 2026-11-11
@@ -43,6 +43,10 @@ agents:
         event: Add product idea published with the Atlas Start webhook on Khaneil's OK; ideas can now be queued from the Atlas Task Center as well as the form
       - at: 2026-12-05
         event: "Paused at Khaneil's request: Commerce · Design product unpublished in n8n (last live version dde928aa) because Canva credits are out and runs made no designs"
+      - at: 2026-12-06
+        event: "Khaneil picked Orshot for the six listing images (Canva keeps the product). Saved in n8n as an unpublished version with one pinned test run (2240); when Canva makes no product the draft is still saved with its images and the email says the product is still to build"
+      - at: 2026-12-06
+        event: "Published in n8n with Khaneil's OK (picked Publish it on the Orshot card)"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/Pu57gD8f9Dz9gIbq
@@ -50,9 +54,12 @@ agents:
         url: https://khancam15.app.n8n.cloud/form/commerce-idea
       - label: Add product idea n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/1Dc7L3hYKdbTWL2F
+      - label: Orshot listing image template
+        url: https://orshot.com/workspace/khans-workspace-923/templates/studio/53517
     permissions:
       - Anthropic, through the n8n credential on Claude Writes Brief and Claude Sonnet
       - 'Canva, through the Canva node and the Canva MCP connector: creates designs in Khaneil''s account'
+      - 'Orshot, through the n8n credential Orshot: renders listing images from template 53517 (free plan, 100 a month)'
       - 'Resend API: approval and failure emails to Khaneil only'
       - 'n8n data table commerce_products: reads ideas, writes drafts'
     registry:
@@ -70,14 +77,15 @@ agents:
           - Each idea becomes a Canva product, six listing images and a draft listing
           - Khaneil approves every product before it goes on sale
       responsibilities:
-        tasks: [Pick the oldest idea or a retry, Write the listing and Canva brief with Claude, Make the product and six listing images in Canva, Save the draft, Email Khaneil an approval link, Email Khaneil when a run fails]
-        tools: [n8n Cloud, Claude (claude-sonnet-5-5), Canva, n8n data tables, Resend]
+        tasks: [Pick the oldest idea or a retry, Write the listing and Canva brief with Claude, Make the product in Canva, Render six listing images in Orshot, Save the draft, Email Khaneil an approval link, Email Khaneil when a run fails]
+        tools: [n8n Cloud, Claude (claude-sonnet-5-5), Canva, Orshot, n8n data tables, Resend]
         inputs: [Ideas from the Add product idea form]
-        outputs: [Canva product and listing images, Draft row in commerce_products, Approval email]
+        outputs: [Canva product, Orshot listing images, Draft row in commerce_products, Approval email]
         dependencies:
           - Add product idea form
           - Claude (claude-sonnet-5-5)
           - Canva
+          - Orshot
           - Resend
         limitations:
           - At most 2 new designs per 7 days
@@ -95,7 +103,7 @@ agents:
         trigger_type: scheduled
         schedule: Monday and Thursday 10am
         environment: n8n
-        stages: [Pick idea, Claude brief, Canva design, Save draft, Approval email]
+        stages: [Pick idea, Claude brief, Canva design, Orshot images, Save draft, Approval email]
       governance:
         autonomy: 2
         autonomy_note: Makes designs and drafts on its own; nothing goes on sale until Khaneil approves on the approve page. A failed idea is retried up to 3 times and Khaneil gets an email each time.
@@ -1374,3 +1382,143 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/multi-agent-commerce-pipeline.md#commerce-operations-manager
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Commercialization: takes an approved, validated product to a published listing and its first verified sale.'
+        serves:
+        - LS-003
+        - BJR-001
+        owns:
+        - LS-003
+        accountable_to: Khaneil
+        automations:
+          commerce-loop: execute
+          shopify-publisher: execute
+          order-delivery: execute
+          sales-sync: understand
+          atlas-sales-feed: observe
+          commerce-tests: observe
+        plays:
+        - key: listing-draft
+          title: Draft a listing and design
+          serves:
+          - LS-003
+          level: execute
+          evidence:
+            state: configured
+            proof: 2 runs to 2026-12-03; republished 2026-12-06 with Orshot listing images (pinned test run 2240), first scheduled run 2026-12-07
+          trigger: schedule
+          cadence: 0 10 * * 1,4
+          inputs:
+          - A validated product brief
+          runs:
+          - commerce-loop
+          deliverable:
+            key: listing-draft
+            format: record
+            home: email
+          done_when: A listing and design wait for Khaneil's approval
+          verify:
+            by: khaneil
+            evidence:
+            - Approval email
+            - n8n execution id
+        - key: approved-launch
+          title: Publish an approved listing
+          serves:
+          - LS-003
+          - BJR-001
+          level: execute
+          evidence:
+            state: configured
+            proof: One run stuck 'running' since 2026-11-11; no completed publish recorded
+          trigger: event
+          inputs:
+          - Khaneil's approval form
+          runs:
+          - shopify-publisher
+          - order-delivery
+          deliverable:
+            key: published-listing
+            format: record
+            home: atlas
+          done_when: The listing Khaneil approved is live and its first sale is recorded
+          verify:
+            by: khaneil
+            evidence:
+            - Shop listing URL
+            - Stripe sale in the sales feed
+        - key: weekly-sales
+          title: Weekly sales email
+          serves:
+          - LS-003
+          level: understand
+          evidence:
+            state: verified
+            proof: Sales sync 2026-11-30 (atlas.agent_runs)
+          trigger: schedule
+          cadence: 0 9 * * 1
+          inputs:
+          - Shop and Stripe sales
+          runs:
+          - sales-sync
+          - atlas-sales-feed
+          deliverable:
+            key: weekly-sales
+            format: email
+            home: email
+          done_when: One email with the week's sales
+          verify:
+            by: benjaire-ops-monitor
+            evidence:
+            - n8n execution id
+        - key: pipeline-tests
+          title: Keep the pipeline tested
+          serves:
+          - LS-003
+          level: observe
+          evidence:
+            state: configured
+            proof: Last ran 2026-11-11
+          trigger: event
+          inputs:
+          - Pipeline code changes
+          runs:
+          - commerce-tests
+          deliverable:
+            key: pipeline-tests
+            format: evidence
+            home: github
+          done_when: Pipeline tests pass on every change
+          verify:
+            by: atlas-release-manager
+            evidence:
+            - GitHub check runs
+        kpis:
+        - name: Products launched with a verified first sale
+          goal: LS-003
+          unit: count
+          target: 1 product live with its first sale by 2027-02-28 (Khaneil, 2026-12-06)
+          source: goal_measurements
+        collaborates:
+        - benjaire-product-lab
+        - benjaire-shop-manager
+        - benjaire-ops-monitor
+        - benjaire-inquiry-manager
+        authority:
+          autonomy: 1
+          approvals:
+          - customer_message
+          - financial
+          - production_deploy
+          never:
+          - Publish without Khaneil's approval
+          - Change a price on its own
+          - Issue a refund
+        budget:
+          monthly_cap_usd: 4
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
+          - Two designs in 7 days

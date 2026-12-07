@@ -87,11 +87,15 @@ Id `atlas-engineering-review` · accent `#475569` · avatar `public/agents/atlas
 
 ### Tomás Herrera · Atlas Production Coordinator
 
+Retired 2026-12-06: folded into Daniel Okafor at Khaneil's request. Kept here for history.
+
 Id `atlas-production-coordinator` · accent `#D97706` · avatar `public/agents/atlas-production-coordinator.webp` (Higgsfield job `1286b3d1-e5d9-4f57-8228-e228513334fa`)
 
 > Flat vector illustrated avatar of a fictional character: Mexican man in his late 30s, light olive skin, wavy dark brown hair, rimless glasses, light stubble, olive overshirt over a grey t-shirt. Head and shoulders, centered, facing slightly to the side, friendly calm expression. Clean modern editorial illustration style: simple geometric shapes, smooth solid color fills, subtle soft shading, no outlines, minimal facial detail (simple eyes and smile). Solid circular background in #D97706 on a plain warm off-white square. Clearly an illustration, not a photo. No text, no logos.
 
 ### Hana Kobayashi · Release Coordinator
+
+Retired 2026-12-06: folded into Daniel Okafor at Khaneil's request; her n8n chat is Daniel's release chat now. Kept here for history.
 
 Id `atlas-release-coordinator` · accent `#7C3AED` · avatar `public/agents/atlas-release-coordinator.webp` (Higgsfield job `9c93621d-28cb-439b-a326-2e19fe86f0c3`)
 

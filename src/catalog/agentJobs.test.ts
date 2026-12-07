@@ -14,9 +14,10 @@ describe("agent jobs", () => {
     const working = jobs.filter((j) => !j.offDuty);
     const own = working.filter((j) => !j.home.label.endsWith("(shared)"));
     expect(new Set(own.map((j) => j.home.unit)).size).toBe(own.length);
-    // Two to an apartment at most, and only past 24 (Nadia switched on 2026-12-06 made 25).
-    expect(working.length - 24).toBeGreaterThan(0);
-    expect(working.filter((j) => j.home.label.endsWith("(shared)"))).toHaveLength(2 * (working.length - 24));
+    // Two to an apartment at most, and only past 24. Nadia made 25 on 2026-12-06; folding Hana and Tomás into
+    // Daniel the same day brought it back to 23, so nobody shares today.
+    expect(working.length).toBe(23);
+    expect(working.filter((j) => j.home.label.endsWith("(shared)"))).toHaveLength(2 * Math.max(0, working.length - 24));
     // Off duty agents hold no apartment, so they never take one a working agent needs.
     for (const j of jobs.filter((j) => j.offDuty)) expect(j.home).toMatchObject({ unit: "", label: expect.stringContaining(`no apartment while ${j.offDuty}`) });
     expect(jobs.every((j) => j.home.building === AGENT_RESIDENCE.id)).toBe(true);
@@ -27,7 +28,7 @@ describe("agent jobs", () => {
   it("moves the city's named agents into Team Residence Towers first, then share apartments once it's full", () => {
     // Every named agent has its own apartment in the residence today.
     const named = jobs.filter((j) => catalog.agents.find((a) => a.id === j.agentId)?.registry?.identity && !j.offDuty);
-    expect(named.length).toBe(20); // Nadia Ferreira switched on 2026-12-06 // Marcus Reid back on duty with the profile study (2026-12-01)
+    expect(named.length).toBe(18); // Hana and Tomás folded into Daniel (2026-12-06) // Nadia Ferreira switched on 2026-12-06 // Marcus Reid back on duty with the profile study (2026-12-01)
     for (const j of named) expect(j.home.building, j.agentId).toBe(AGENT_RESIDENCE.id);
     // 24 apartments, then agents share, starting again from 301 (Khaneil, 2026-12-06: the Client Success Center
     // overflow building is gone). Nobody lives outside Team Residence Towers; named agents keep their own apartment number.
