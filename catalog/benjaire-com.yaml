@@ -1643,20 +1643,29 @@ agents:
   - id: benjaire-ops-monitor
     name: Business Operations Monitor
     purpose: >-
-      Business performance analyst for Benjaire: process improvement, reporting and risks, on request. Owns no automation since 2026-12-01.
-    framework: Atlas agent (on request; no automation of its own yet)
-    model: None yet
+      Business performance analyst for Benjaire: process improvement, reporting and risks, on request. Since 2026-12-06 it also has a monthly performance memo
+      n8n workflow (published in n8n), which counts last month's paid orders, inquiries and products and has Claude Sonnet write the memo.
+    framework: Atlas agent (on request) and its monthly memo n8n workflow
+    model: Claude Sonnet 5.5 in its monthly memo workflow (one call a month, capped at $0.15 a run); none otherwise
     runtime: On request through Atlas missions and the Task Center
-    status: idle
-    trigger: On request through Atlas missions; owns no automation of its own yet
-    last_run: null
+    status: active
+    trigger: Monthly memo on the 1st, 9am New York (published in n8n), and on request through Atlas missions
+    last_run: 2026-12-06T08:51:01Z
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Website Quality Engineer, Flow Error Alerts, Flow Missed Run Check, at Khaneil's request
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Business Operations Monitor became Business Performance Analyst, in the Business Operations team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: "At Khaneil's request, a monthly Benjaire performance memo workflow was built as an unpublished n8n draft (ops/claude-steps). Hand run 2087 had Claude Sonnet write the November memo from order, inquiry and product counts (no buyer details) for about $0.008 and saved it to the Output Library"
+      - at: 2026-12-06
+        event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
+    links:
+      - label: n8n workflow (Andre · Monthly Benjaire memo)
+        url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
+      - 'Monthly memo: reads the n8n tables commerce_products, shop_orders and flow_inquiries (counts only, no buyer names, emails or messages), one Claude call with the capped "Anthropic (Benjaire)" key, and adds a file to the Output Library'
     registry:
       identity:
         display_name: Andre Thompson
