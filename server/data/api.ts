@@ -68,6 +68,8 @@ import { dataHealth, windowHoursOf } from "./health";
 import { evaluateRoute, readOutcomes } from "./outcomes";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
+import { reuseOutputs } from "../libraryReuse";
+import type { OutputsEnv } from "../outputs";
 
 export interface DataEnv extends DbEnv {
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
@@ -114,6 +116,13 @@ export async function forAgent(req: Request, env: DataEnv, path: string, deps: D
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
     return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });
+  }
+  if (path.replace(/^\/+|\/+$/g, "") === "library") {
+    if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only: use GET." });
+    if (actor.kind !== "agent") return reply(403, { message: "Agent keys only." });
+    const res = await reuseOutputs(new URL(req.url), env as DataEnv & OutputsEnv, actor.policy);
+    log(deps, { event: "data.library_reuse", severity: "info", status: res.status, actor: actor.id });
+    return res;
   }
   return handle(req, env, actor, path, deps);
 }

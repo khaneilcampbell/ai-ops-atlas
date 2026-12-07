@@ -41,6 +41,11 @@ export interface AgentPolicy {
    * outcomes/evaluate, which only ever adds its own check rows. Counts and goal figures only.
    */
   outcomes?: "read" | "evaluate";
+  /**
+   * Output Library reuse (server/libraryReuse.ts, GET library?agent=): catalog agents whose latest
+   * text files this key may read back. Never confidential, restricted, archived or binary files.
+   */
+  library?: readonly string[];
 }
 
 /**
@@ -48,6 +53,9 @@ export interface AgentPolicy {
  * is ignored. Every agent may also record its own runs, add AI notes on records it can read, and
  * file approval requests in its areas.
  */
+/** The Compass career chain: Grace (and her studio), Elijah, Nina, Jordan, and Priya who checks them. */
+export const COMPASS_AGENTS = ["career-studio-lead", "career-opportunity-studio", "development-hub-lead", "site-builder", "github-profile-manager", "atlas-health-monitor"] as const;
+
 export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // The example n8n flow in docs/data-foundation.md: reads project context, files tasks, logs runs.
   "task-writer": { name: "Task writer (n8n)", areas: ["business", "projects", "career"], read: ["goals", "projects", "tasks", "decisions", "documents"], write: ["tasks"], documents: ["shared", "internal"], memory: "write", catalogId: "atlas-task-writer" },
@@ -59,7 +67,11 @@ export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // record the runs it read for every agent.
   // Priya Raman (atlas-health-monitor), outcome verifier: runs the weekly outcome check (n8n) and reads
   // it back. No areas, tables, documents or memory: the check reads its own counts on the server.
-  "outcome-evaluator": { name: "Priya Raman, outcome checks (n8n)", areas: [], read: [], write: [], documents: [], outcomes: "evaluate", catalogId: "atlas-health-monitor" },
+  "outcome-evaluator": { name: "Priya Raman, outcome checks (n8n)", areas: [], read: [], write: [], documents: [], outcomes: "evaluate", catalogId: "atlas-health-monitor", library: COMPASS_AGENTS },
+  // The Compass career mission (n8n "Compass · AI Solutions Engineering mission", run by hand): Grace,
+  // Elijah, Nina and Jordan read back each other's earlier Library files to build on them. Reads only;
+  // its files go to the Library through the add-only outputs hook, and Khaneil approves anything sent out.
+  "compass-mission": { name: "Compass career mission (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "career-studio-lead", library: COMPASS_AGENTS },
   "self-reports": { name: "Agent self-reports (n8n)", areas: [], read: [], write: [], documents: [], agentReports: true, mirrorRuns: true, catalogId: "agent-self-reports" },
 };
 
