@@ -177,7 +177,7 @@ export interface MemoryIssue {
 
 const norm = (s: string) => s.toLowerCase().replace(CITATION, "").replace(/[^a-z0-9$]+/g, " ").trim();
 const MONEY = /\$\s?(\d[\d,]*(?:\.\d+)?)/g;
-const ENTITY = /\b([A-Z][a-zA-Z]{3,}(?:[A-Z][a-zA-Z]+)*)\b/g;
+const ENTITY = /\b([A-Z][a-zA-Z]{3,})\b/g;
 const NOT_ENTITY = new Set(["Core", "Agency", "Another", "Professional", "Freelancer", "The", "This", "That", "Their", "There", "While", "Plan", "Pro", "Starter", "Business", "When", "With", "From", "Older", "Atlas", "Khaneil"]);
 
 const amounts = (s: string) => [...s.matchAll(MONEY)].map((x) => Number(x[1].replace(/,/g, "")));
