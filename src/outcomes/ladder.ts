@@ -64,6 +64,24 @@ export interface OutcomeMission {
   evidenceRules: readonly string[];
   /** Agent keys may read it only when the goal is "standard" (never personal or health). */
   sensitivity: "standard" | "personal" | "health";
+  /**
+   * What each agent hands over, in order, and how Priya accepts it. Optional: a mission that only
+   * measures a number (ascend-applications) has none. Acceptance is checked by fixed rules; Khaneil's
+   * approval is what makes a deliverable verified.
+   */
+  deliverables?: readonly MissionDeliverable[];
+}
+
+export interface MissionDeliverable {
+  /** Catalog agent id that produces it. */
+  agent: string;
+  /** Output Library key it is filed under. */
+  outputKey: string;
+  title: string;
+  /** Fixed-rule checks the handoff must pass to count as produced. */
+  acceptance: readonly string[];
+  /** Agents that use it next (the structured handoff). */
+  handsTo: readonly string[];
 }
 
 /** One measurement of the goal's metric inside the window. */

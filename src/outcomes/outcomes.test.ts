@@ -112,7 +112,16 @@ describe("outcome missions", () => {
     const goal = LIFE_STRATEGY_SEEDS.find((g) => g.code === m.goalCode);
     expect(goal).toBeTruthy();
     expect(goal!.metricUnit).toBe(m.metric.unit);
-    expect(goal!.targetValue).toBe(m.metric.target);
+    // A mission is the goal's whole target or a slice of it, never more than the goal asks for in its window.
+    expect(m.metric.target).toBeGreaterThan(0);
+    expect(m.metric.target).toBeLessThanOrEqual((goal!.targetValue ?? 0) * (m.windowDays / 7));
+    if (!m.deliverables) expect(goal!.targetValue).toBe(m.metric.target);
+    for (const d of m.deliverables ?? []) {
+      expect(agents.has(d.agent), d.agent).toBe(true);
+      expect(d.outputKey.startsWith(d.agent + ":")).toBe(true);
+      expect(d.acceptance.length).toBeGreaterThan(0);
+      for (const n of d.handsTo) expect(missionAgents(m), n).toContain(n);
+    }
     expect(goal!.ownerAgentId).toBe(m.accountable);
     expect(PROGRAMS.find((p) => p.id === m.programme)?.goals).toContain(m.goalCode);
     for (const a of [...missionAgents(m), m.verifier]) expect(agents.has(a), a).toBe(true);
@@ -120,7 +129,10 @@ describe("outcome missions", () => {
     expect(missionAgents(m)).not.toContain(m.verifier);
   });
   it("counts the automations Grace and her team run as the mission's work", () => {
-    expect(missionRunIds(M)).toEqual(expect.arrayContaining(["career-studio-lead", "career-execution", "nina-website-reliability"]));
+    expect(missionRunIds(M)).toEqual(expect.arrayContaining(["career-studio-lead", "career-execution", "development-hub-lead"]));
+    // A supporting agent's work for other goals isn't the mission's (Nina's uptime pings serve LS-007).
+    expect(missionRunIds(M)).not.toContain("nina-website-reliability");
+    expect(missionRunIds(M)).not.toContain("site-checks");
     expect(missionRunIds(M)).not.toContain("atlas-ci");
   });
   it("has six levels in order", () => {
