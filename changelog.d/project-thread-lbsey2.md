@@ -1,1 +1,1 @@
-- 2026-12-07 · Agent memory now opens a Memory Intelligence Center: readable cards, a review queue with Approve, Correct, Reject and Archive, repeat copies and disagreements flagged, and Ask Memory. Missions now hand relevant memory to agents and record whether it helped
+- 2026-12-07 · Agent memory now opens a Memory Intelligence Center: readable cards, a review queue with Approve, Correct, Reject and Archive, repeat copies and disagreements flagged, and Ask Memory. Missions now hand relevant memory to agents and record whether it helped (#652)
