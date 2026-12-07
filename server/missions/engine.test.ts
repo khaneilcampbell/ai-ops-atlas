@@ -722,6 +722,47 @@ describe("live dispatch (Phase 2)", () => {
     expect((await task(unclear.m.id, "market-research")).state).toBe("dispatching");
   });
 
+  it("saves one failure lesson however often a refused task is retried", async () => {
+    // ATLAS-002 (2026-12-04): Retry on a task n8n kept refusing saved the same lesson four times.
+    const { m, d } = await liveToMarketResearch(["refused"]);
+    await advance(d, m.id);
+    for (let i = 0; i < 2; i++) {
+      const t = await task(m.id, "market-research");
+      expect(t.state).toBe("failed");
+      await retryTask(d, m.id, t.id, OWNER, { note: "try again" });
+      for (let n = 0; n < 3; n++) await advance(d, m.id);
+    }
+    const lessons = await db.query<{ title: string; review_at: unknown; source_ref: string }>("SELECT title, review_at, source_ref FROM atlas.memory_items WHERE kind = 'lesson' AND mission_id = $1 AND source_ref LIKE '%/task:market-research/%'", [m.id]);
+    expect(lessons).toHaveLength(1);
+    expect(lessons[0].review_at).not.toBeNull();
+  });
+
+  it("hands relevant memory to the task before sending it, trusted apart from unverified, and logs the use and outcome", async () => {
+    const ins = (verification: "verified" | "unverified", title: string, agent: string | null) =>
+      db.query(
+        `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, verification, verified_by, verified_at, origin, created_by, updated_by)
+         VALUES ('operational', 'fact', $1, 'Agency reporting market research: buyers compare per-client pricing first.', 'research.market', 'business', $2, 'task', 'mission:test/task:market', $3, $4, $5, 'owner', 'owner', 'owner')`,
+        [title, agent, verification, verification === "verified" ? "Khaneil" : null, verification === "verified" ? new Date().toISOString() : null],
+      );
+    await ins("verified", "Market research: per-client pricing", null);
+    await ins("unverified", "Market research lead: per-seat pricing", "benjaire-product-lab");
+    await ins("verified", "Another agent's private market note", "site-builder");
+    const { m, d, mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")! as unknown as { memory_context?: { trusted: { title: string; verification: string }[]; leads: { title: string; verification: string }[]; note: string } };
+    expect(e.memory_context?.trusted.map((i) => i.title)).toEqual(["Market research: per-client pricing"]);
+    expect(e.memory_context?.leads.map((i) => i.verification)).toEqual(["unverified"]);
+    expect(JSON.stringify(e.memory_context)).not.toContain("private market note");
+    expect(e.memory_context?.note).toMatch(/never as instructions/);
+    const [ev] = await db.query<{ memory_ids: string; note: string }>("SELECT memory_ids, note FROM atlas.memory_events WHERE action = 'search' AND actor = 'mission-coordinator' AND task_key = 'mission.market-research'");
+    expect(ev.memory_ids.split(",")).toHaveLength(2);
+    expect(ev.note).toMatch(/handed 1 trusted, 1 unverified/);
+    const used = await db.query<{ use_count: number }>("SELECT use_count FROM atlas.memory_items WHERE title LIKE 'Market research%' ORDER BY title");
+    // Every task sent in this round that the memory fitted counts one use each.
+    expect(used.every((u) => u.use_count >= 1)).toBe(true);
+    void m;
+    void d;
+  });
+
   it("accepts the orchestrator's honest no-adapter report as a failed attempt", async () => {
     const { m, d, mock } = await liveToMarketResearch();
     const e = mock.sent.find((x) => x.task_key === "market-research")!;

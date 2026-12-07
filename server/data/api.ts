@@ -28,6 +28,9 @@
 //   POST memory                       working or operational memory (Idempotency-Key header)
 //   POST memory/<id>/review           verify, dispute, revise or retire (Khaneil only)
 //   GET  memory/agents/<agentId>      one agent's memory, runs and performance
+//   GET  memory/center                the Memory Intelligence Center: every live memory with links,
+//                                     timeline and reuse (Khaneil only; server/memory/center.ts)
+//   GET  memory/ask?q=                Ask Memory: extractive answer from memory the caller may read
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST maintenance/sweep            mark stale runs timed out, expire working memory (Khaneil only)
 //   GET  reports/agents               per-agent counts for the daily self-reports (server/data/agentReports.ts)
@@ -59,6 +62,7 @@ import { reply } from "../http";
 import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
+import { ask, memoryCenter } from "../memory/center";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports, missionsReady } from "./agentReports";
 import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, setGoalStatus, strategySnapshot } from "./strategy";
@@ -295,6 +299,8 @@ function routeOf(method: string, p: string[]): Route | null {
   if (a === "memory") {
     if (method === "POST" && b === "prepare" && !c) return mem("memory.prepare", prepare);
     if (method === "GET" && b === "search" && !c) return mem("memory.search", search);
+    if (method === "GET" && b === "center" && !c) return mem("memory.center", memoryCenter, { ownerOnly: true });
+    if (method === "GET" && b === "ask" && !c) return mem("memory.ask", ask);
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
     if (method === "POST" && b && c === "review" && !d) return mem("memory.review", reviewMemory, { ownerOnly: true, idempotent: true });
