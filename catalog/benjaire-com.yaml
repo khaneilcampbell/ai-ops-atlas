@@ -522,7 +522,7 @@ agents:
         - key: problem-validation
           hands_to:
           - commerce-operations-manager/listing-draft
-          title: Problem Validation Test
+          title: Validate a customer problem
           serves:
           - LS-003
           - BJR-001
