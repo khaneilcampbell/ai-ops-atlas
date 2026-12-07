@@ -105,6 +105,7 @@ describe("automation categories", () => {
         "career-studio-lead",
         "commerce-loop",
         "commerce-operations-manager",
+        "compass-mission",
         "copy-strategist",
         "email-digest",
         "github-opportunity-scout",

@@ -1258,6 +1258,7 @@ agents:
           career-execution: execute
           career-opportunity-studio: decide
           career-job-feed: understand
+          compass-mission: decide
         plays:
         - key: role-qualification
           hands_to:
@@ -1634,3 +1635,76 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/missions/agent-mission-contracts.md
         last_review: 2026-12-06
+  - id: compass-mission
+    name: Compass AI Solutions Engineering Mission
+    purpose: >-
+      n8n workflow, run by hand. Khaneil's first end-to-end Compass mission (src/outcomes/missions.ts
+      compass-ai-solutions). Grace qualifies one live AI Solutions Engineering posting against confirmed facts,
+      Elijah picks one gap and specs a proof project of 14 days or less, Nina drafts a case study that cites only
+      merged Atlas pull requests, Jordan proposes GitHub changes, and Priya checks every handoff with fixed rules
+      and the six outcome steps. Each step is one capped Claude Haiku call; everything lands in the Output Library
+      as drafts for Khaneil. It never applies, publishes, pushes or contacts anyone.
+    framework: n8n
+    owned_by: career-studio-lead      # Grace Mwangi accountable; Elijah, Nina, Jordan support; Priya verifies (2026-12-07)
+    model: Claude Haiku 5.5, up to four calls a run (capped at $0.02 each, $0.08 a run)
+    runtime: n8n Cloud
+    status: paused
+    trigger: By hand only (unpublished n8n draft)
+    last_run: 2026-12-07T01:08:35Z
+    history:
+      - at: 2026-12-07
+        event: "Built as an unpublished n8n draft. Hand run 2268 found no matching posting (Remotive ignores its search filter), so nothing was called and Priya marked every handoff failed. Sources widened to Himalayas, Jobicy and Remotive. Hand run 2269 read 107 postings, qualified AI Sales Engineer at Arize AI as a stretch, and all four handoffs passed Priya's checks for $0.004. Highest step: deliverable produced; nothing verified or sent yet"
+    links:
+      - label: n8n workflow (Compass · AI Solutions Engineering mission)
+        url: https://khancam15.app.n8n.cloud/workflow/GSmlFvhR3jDBDlVL
+    permissions:
+      - Reads the public Himalayas, Jobicy and Remotive job APIs with a plain GET; no keys
+      - 'n8n data tables: reads career_applications, career_job_feed and confirmed career_verified_facts; writes nothing'
+      - 'GitHub: reads merged ai-ops-atlas pull requests and the public repository list with the existing "GitHub account" credential; no write step'
+      - 'Up to four Claude calls a run with the capped "Anthropic (Benjaire)" key; costs go to the Atlas usage hook'
+      - 'Atlas Output Library: saves the four drafts, the mission check and the feedback for Yusuf and the Executive through the existing "Atlas reports" credential'
+    registry:
+      title: Compass AI Solutions Engineering Mission
+      tier: specialized
+      category: business
+      subcategory: Career applications
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow GSmlFvhR3jDBDlVL; sourcing, filters, scoring and Priya's checks are plain code, four capped Haiku calls write the drafts. Hand run 2269 on 2026-12-07; not published
+      mission:
+        problem: Grace, Elijah, Nina and Jordan each worked alone, so a found role never turned into a project, a case study or a GitHub change.
+        outcomes:
+          - One qualified posting, one proof project, one case study draft and one GitHub plan that build on each other
+          - Every handoff checked by Priya before anything counts, and the result sent to Yusuf and the Executive
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Qualify one live posting, Pick one gap and spec a proof project, Draft a case study from merged pull requests, Propose GitHub changes, Check every handoff and the six outcome steps, Save drafts and feedback to the Output Library]
+        tools: [Workflow data tables, Output Library]
+        inputs: [Himalayas, Jobicy and Remotive public job APIs, career_job_feed, career_applications, Confirmed rows in career_verified_facts, Merged ai-ops-atlas pull requests, Public GitHub repositories]
+        outputs: [Four drafts in the Output Library, Priya's mission check and run record, Feedback for agent-operations-lead and atlas-executive]
+        dependencies:
+          - n8n Cloud, with the Atlas reports, GitHub account and capped Anthropic (Benjaire) credentials
+        limitations: [Run by hand only until Khaneil publishes it, Only boards with a free public API, A draft is never an application or a publication, Only an application Khaneil sends and records counts toward LS-001]
+      goals:
+        objective: Turn one live opportunity into a sent application backed by a proof project, a case study and a stronger GitHub profile.
+        review_frequency: Monthly
+        kpis:
+          - name: Applications sent from a mission
+            kind: other
+            target: 1 within 14 days of a mission run (compass-ai-solutions)
+            basis: LS-001 measurements Khaneil records in Compass
+      execution:
+        trigger_type: manual
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Drafts only. No applications, no publishing, no GitHub writes, no messages; Khaneil reviews every draft.
+        approval: Not published; built at Khaneil's request (brief of 2026-12-07)
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
+        last_review: 2026-12-07
