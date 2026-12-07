@@ -33,6 +33,8 @@
 //   GET  reports/agents               per-agent counts for the daily self-reports (server/data/agentReports.ts)
 //   GET  outcomes                     each mission's latest outcome check (server/data/outcomes.ts; 0012)
 //   POST outcomes/evaluate            check a mission's outcome for a window (Khaneil or Priya's key)
+//   GET  business-counts              latest applications, products, orders, inquiries counts (0013)
+//   POST business-counts              the daily n8n count adds one row per table (business-counts key)
 //
 // Every write runs in one transaction. Agents never change a record Khaneil created or confirmed:
 // the change is filed as a pending "fact_change" approval and applied only when he approves it.
@@ -66,6 +68,7 @@ import { agentReports, missionsReady } from "./agentReports";
 import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, setGoalStatus, strategySnapshot } from "./strategy";
 import { dataHealth, windowHoursOf } from "./health";
 import { evaluateRoute, readOutcomes } from "./outcomes";
+import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
@@ -324,6 +327,10 @@ function routeOf(method: string, p: string[]): Route | null {
   if (a === "outcomes") {
     if (method === "GET" && !b) return { name: "outcomes.read", run: ({ db, actor }) => readOutcomes(db, actor) };
     if (method === "POST" && b === "evaluate" && !c) return { name: "outcomes.evaluate", idempotent: true, run: ({ db, actor, body }) => evaluateRoute(db, actor, body) };
+  }
+  if (a === "business-counts" && !b) {
+    if (method === "GET") return { name: "business_counts.read", run: ({ db, actor }) => readBusinessCounts(db, actor) };
+    if (method === "POST") return { name: "business_counts.write", idempotent: true, run: ({ db, actor, body }) => writeBusinessCounts(db, actor, body) };
   }
   if (a === "approvals") {
     if (method === "POST" && !b) return { name: "approval.request", idempotent: true, run: requestApproval };

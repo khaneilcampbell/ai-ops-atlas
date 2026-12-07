@@ -46,6 +46,11 @@ export interface AgentPolicy {
    * text files this key may read back. Never confidential, restricted, archived or binary files.
    */
   library?: readonly string[];
+  /**
+   * Business data counts (server/data/businessCounts.ts, migration 0013). "read": GET business-counts.
+   * "write": also POST business-counts, which only adds count rows (no names, emails or messages).
+   */
+  businessCounts?: "read" | "write";
 }
 
 /**
@@ -80,6 +85,8 @@ export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // its files go to the Library through the add-only outputs hook, and Khaneil approves anything sent out.
   "compass-mission": { name: "Compass career mission (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "career-studio-lead", library: COMPASS_AGENTS },
   leila: { name: "Leila Haddad, Benjaire product lab (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "benjaire-product-lab", library: LEILA_READS },
+  // The daily n8n count of applications, products, orders and inquiries (Khaneil, 2026-12-07). Counts only.
+  "business-counts": { name: "Business data counts (n8n)", areas: [], read: [], write: [], documents: [], businessCounts: "write", catalogId: "business-counts" },
   sofia: { name: "Sofia Mendes, commerce operations (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "commerce-operations-manager", library: SOFIA_READS },
   "self-reports": { name: "Agent self-reports (n8n)", areas: [], read: [], write: [], documents: [], agentReports: true, mirrorRuns: true, catalogId: "agent-self-reports" },
 };

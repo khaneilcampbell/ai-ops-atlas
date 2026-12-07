@@ -89,6 +89,7 @@ during daylight time, which only moves Sunday-night entries).
 |---|---|---|---|
 | Priya · Weekly outcome check `esFhtfYXI8NZRjTb` | Unpublished draft | none | Pinned test 2256 (2026-12-07) |
 | Compass · Evidence chain (Elijah prototype, Grace case-study pick, Nina page, Priya check) `WILfWJPKiKylx0U2` | Unpublished draft | Haiku, 3 calls, $0.06 cap | Pinned test 2310 (2026-12-07), all checks pass |
+| Atlas · Business data counts `Bkdibku0CxRJZMwZ` (daily 6:30am once published) | Unpublished draft | none | Test runs 2312/2313 (2026-12-07), POST pinned |
 | Leila · Validate a customer problem `fLSNv8UT4wgZGlNz` | Unpublished draft | Haiku, 1 call, $0.02 cap | Pinned test 2305 (2026-12-07), all 7 checks pass |
 
 Mondays 9:05am New York it checks last week, then saves a short note to the Output Library. Source:
@@ -131,6 +132,10 @@ That is the honest answer, and the point of this phase.
    project" and "Read Grace opportunity" in the evidence chain, and `leila:<key>` with "Atlas data (Leila)" on
    the two Library reads in Leila's problem validation (`LEILA_READS`). Without a key the chain stops at its first
    step with the reason, and nothing calls Claude. Publish each only with your OK; both stay run-by-hand.
+7. Business data counts: apply migration 0013 (`business_counts`), add `business-counts:<key>` to
+   `ATLAS_DATA_KEYS` and the same key to an n8n Bearer credential "Atlas data (business counts)" on "Send counts
+   to Atlas". Then publish it: every day it sends the four tables' counts (numbers only) and
+   `GET /api/data/business-counts` shows the latest, 30 days of totals and any table not counted for two days.
 
 ## Gaps and risks
 

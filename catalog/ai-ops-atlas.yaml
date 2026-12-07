@@ -2447,6 +2447,75 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/missions/agent-mission-contracts.md
         last_review: 2026-12-06
+  - id: business-counts
+    name: Business Data Counts
+    purpose: >-
+      n8n workflow, no AI. Every day at 6:30am New York it reads the four n8n tables Atlas couldn't see
+      (career applications, Benjaire products, shop orders, Flow inquiries), counts rows per status plus a few
+      fixed figures (submitted, published, paid, revenue in the last 30 days, received this week), and sends only
+      those numbers to the Atlas database (business_counts, migration 0013). No name, email, message or link
+      leaves n8n. Counts are a mirror, not a result: a count never moves a goal by itself.
+    framework: n8n
+    owned_by: atlas-health-monitor     # Priya Raman (Khaneil's ask, 2026-12-07)
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Daily 6:30am New York once published (unpublished n8n draft); run by hand until then
+    last_run: 2026-12-07T05:18:40Z
+    history:
+      - at: 2026-12-07
+        event: "Built as an unpublished n8n draft at Khaneil's request (bring business data into Atlas). Test runs 2312 and 2313 read the four tables (8 applications, 2 products, 2 orders, 11 inquiries) and counted them; the send to Atlas was pinned because the route goes live only after the pull request merges and migration 0013 is applied"
+    links:
+      - label: n8n workflow (Atlas · Business data counts)
+        url: https://khancam15.app.n8n.cloud/workflow/Bkdibku0CxRJZMwZ
+    permissions:
+      - 'n8n data tables: reads career_applications, commerce_products, shop_orders and flow_inquiries; writes nothing'
+      - 'Atlas data API: adds count rows only, with the business-counts key (credential still to create)'
+    registry:
+      title: "Data Intelligence · Business Data Counts"
+      tier: specialized
+      category: data
+      subcategory: Data mirror
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow Bkdibku0CxRJZMwZ with no model calls; the tables and figures it may send are fixed in src/data/businessCounts.ts and checked by the server. Test runs 2312 and 2313 on 2026-12-07; not published
+      mission:
+        problem: Applications, products, orders and inquiries lived only in n8n tables, so Atlas couldn't show or check them.
+        outcomes:
+          - A daily count of each table in the Atlas database, with history for trends
+          - A stale flag when a table hasn't been counted for two days
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Read the four n8n tables, Count rows per status and fixed figures, Send numbers only to Atlas]
+        tools: [Workflow data tables]
+        inputs: [career_applications, commerce_products, shop_orders, flow_inquiries]
+        outputs: [Rows in atlas.business_counts]
+        dependencies:
+          - n8n Cloud, migration 0013 and an Atlas data key for business-counts
+        limitations: [Run by hand only until Khaneil publishes it, Counts only; the records stay in n8n, A count is never a verified outcome]
+      goals:
+        objective: Let Atlas see Khaneil's business and career pipeline every day without copying personal data.
+        review_frequency: Monthly
+        kpis:
+          - name: Days with a fresh count of all four tables
+            kind: reliability
+            target: Every day once published
+            basis: GET business-counts lists stale tables
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Reads and counts only. It never changes a record in n8n or Atlas.
+        approval: Not published; built at Khaneil's request (2026-12-07)
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and append-only business_counts rows
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
+        last_review: 2026-12-07
   - id: outcome-check
     name: Weekly Outcome Check
     purpose: >-
@@ -2878,6 +2947,7 @@ agents:
           benjaire-flow-errors: observe
           benjaire-flow-missed-runs: observe
           budget-credit-watch: observe
+          business-counts: observe
           outcome-check: decide
         plays:
         - key: health-check
