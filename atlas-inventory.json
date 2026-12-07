@@ -26,11 +26,12 @@
     "trade-desk",
     "market-research",
     "tech-accessories-price-watch",
+    "budget-credit-watch",
     "atlas-release-manager",
     "atlas-health-monitor"
    ],
-   "ai_agents": 8,
-   "automations": 8
+   "ai_agents": 6,
+   "automations": 11
   },
   {
    "id": "project:commerce-pipeline",
@@ -130,10 +131,11 @@
     "nina-weekly-report",
     "career-studio-lead",
     "career-execution",
-    "career-opportunity-studio"
+    "career-opportunity-studio",
+    "career-job-feed"
    ],
    "ai_agents": 2,
-   "automations": 15
+   "automations": 16
   },
   {
    "id": "project:github-profile",
@@ -830,13 +832,13 @@
   },
   {
    "id": "atlas-production-coordinator",
-   "name": "Production Operations Specialist",
-   "kind": "AI agent",
+   "name": "Atlas · Production Readiness Handoff",
+   "kind": "Automation",
    "status": "idle",
    "building_id": "project:ai-ops-atlas",
    "building_name": "Atlas Command Center",
-   "placement": "Desk in its project building",
-   "owned_by": "",
+   "placement": "Runs from its project building",
+   "owned_by": "atlas-release-manager",
    "project": "ai-ops-atlas",
    "runtime": "Local deterministic runner; manually dispatched fixture on GitHub Actions",
    "trigger": "Explicit user request only; no schedule",
@@ -844,13 +846,13 @@
   },
   {
    "id": "atlas-release-coordinator",
-   "name": "Release Specialist",
-   "kind": "AI agent",
+   "name": "n8n · Atlas Release Chat",
+   "kind": "Automation",
    "status": "active",
    "building_id": "project:ai-ops-atlas",
    "building_name": "Atlas Command Center",
-   "placement": "Desk in its project building",
-   "owned_by": "",
+   "placement": "Runs from its project building",
+   "owned_by": "atlas-release-manager",
    "project": "ai-ops-atlas",
    "runtime": "n8n Cloud",
    "trigger": "Khaneil asks it in n8n chat",
@@ -1022,6 +1024,20 @@
    "project": "ai-ops-atlas",
    "runtime": "n8n Cloud",
    "trigger": "Mondays 8am New York (published in n8n), or run by hand",
+   "source": ""
+  },
+  {
+   "id": "budget-credit-watch",
+   "name": "Data Intelligence · Budget and Credit Watch",
+   "kind": "Automation",
+   "status": "active",
+   "building_id": "project:ai-ops-atlas",
+   "building_name": "Atlas Command Center",
+   "placement": "Runs from its project building",
+   "owned_by": "atlas-health-monitor",
+   "project": "ai-ops-atlas",
+   "runtime": "n8n Cloud",
+   "trigger": "Daily 8:15am New York (published in n8n), or run by hand",
    "source": ""
   },
   {
@@ -1571,6 +1587,20 @@
    "source": ""
   },
   {
+   "id": "career-job-feed",
+   "name": "Daily AI Job Feed",
+   "kind": "Automation",
+   "status": "active",
+   "building_id": "project:portfolio-site",
+   "building_name": "Projects & Portfolio Studio",
+   "placement": "Runs from its project building",
+   "owned_by": "career-studio-lead",
+   "project": "portfolio-site",
+   "runtime": "n8n Cloud",
+   "trigger": "Weekdays 7:30am New York (published in n8n), or run by hand",
+   "source": ""
+  },
+  {
    "id": "github-merge-flow",
    "name": "GitHub · Pull Request Merge Lanes",
    "kind": "Automation",
@@ -1644,14 +1674,14 @@
    "id": "commerce-loop",
    "name": "Commerce · Draft Product and Designs",
    "kind": "Automation",
-   "status": "paused",
+   "status": "active",
    "building_id": "service:atlas-marketplace",
    "building_name": "Product Marketplace",
    "placement": "Room 102, floor 1",
    "owned_by": "commerce-operations-manager",
    "project": "commerce-pipeline",
    "runtime": "n8n Cloud",
-   "trigger": "Paused in n8n since 2026-12-05 while Canva credits are out (was Monday and Thursday 10am, at most 2 new designs per 7 days)",
+   "trigger": "Monday and Thursday 10am New York (published in n8n), at most 2 new designs per 7 days",
    "source": ""
   },
   {
@@ -2472,6 +2502,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-07T03:30:08.054Z",
- "commit": "795ac6fa74b85b60802b182bd275a1e5b5e87483"
+ "generated_at": "2026-12-07T04:07:24.344Z",
+ "commit": "1e6c8014c074180ed281a04e372a3cbe6151905f"
 }
