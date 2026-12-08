@@ -8,7 +8,8 @@ const idea = startableByKey("product-idea")!;
 
 describe("the n8n start list", () => {
   it("is small, unique, and every key makes a plain webhook path", () => {
-    expect(STARTABLE.length).toBeLessThanOrEqual(5);
+    // Kept short on purpose: two input workflows plus the six report-only ones Khaneil picked for Run now (2026-12-05).
+    expect(STARTABLE.length).toBeLessThanOrEqual(8);
     expect(new Set(STARTABLE.map((w) => w.key)).size).toBe(STARTABLE.length);
     expect(new Set(STARTABLE.map((w) => w.workflowId)).size).toBe(STARTABLE.length);
     for (const w of STARTABLE) {

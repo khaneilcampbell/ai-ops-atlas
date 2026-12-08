@@ -14,6 +14,15 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const CLAUDE = { model: 'claude-haiku-5-5', inPerM: 0.1, outPerM: 0.5, maxTokens: 1500, capUsd: 0.05, maxInputChars: 24000 };
 const N8N_FAILURES_DEGRADED = 3;
 const DAY_MS = 86400000;
+/**
+ * Feeds that other agents depend on, read on their own (the shared execution list covers only about a
+ * day and a half). maxAgeHours: how old the last successful run may be before it is overdue, with room
+ * for weekends where the feed skips them.
+ */
+const WATCHED_FEEDS = [
+  { id: '8L5mOUTNkcizMBcf', label: "Grace's job feed", owner: 'career-studio-lead', maxAgeHours: 80, feeds: 'Compass career mission (opportunities)' },
+  { id: 'XnhPbcFa59gIhxJf', label: "Priya's budget watch", owner: 'atlas-health-monitor', maxAgeHours: 26, feeds: 'the $40 a month AI budget' },
+];
 
 /** The Output Library item each deliverable updates. Fixed keys, so every run adds a version. */
 const FILES = {
@@ -92,6 +101,26 @@ function findingsOf(input) {
       if (w.active && !linked.has(String(w.id)) && String(w.id) !== String(input.selfId || ''))
         out.push(finding({ rule: 'n8n-not-in-atlas', severity: 'Low', area: 'n8n', subject: w.name, title: '"' + w.name + '" is switched on but not in Atlas', evidence: 'Published in n8n; no catalog agent links workflow ' + w.id, fix: 'Add it to its agent\'s entry in catalog/*.yaml so every Atlas tab shows it.', link: input.n8nBase ? input.n8nBase + '/workflow/' + w.id : null }));
     }
+  }
+  // Watched feeds: switched on, ran recently, and the latest finished run succeeded.
+  for (const w of WATCHED_FEEDS) {
+    const r = (input.feeds || []).find((f) => String(f.id) === w.id);
+    const link = input.n8nBase ? input.n8nBase + '/workflow/' + w.id + '/executions' : null;
+    if (!r || !ok(r.workflow) || !ok(r.executions)) {
+      out.push(finding({ rule: 'feed-unread', severity: 'Medium', area: 'n8n', subject: w.label, title: w.label + ' could not be checked', evidence: 'n8n API: ' + why(r && (ok(r.workflow) ? r.executions : r.workflow)), fix: 'Check the "n8n account" credential this step uses.', link }));
+      continue;
+    }
+    if (!r.workflow.body.active) {
+      out.push(finding({ rule: 'feed-off', severity: 'High', area: 'n8n', subject: w.label, title: w.label + ' is switched off', evidence: 'Workflow ' + w.id + ' is not published, so ' + w.feeds + ' gets nothing new', fix: 'Publish it again in n8n once Khaneil agrees.', link }));
+      continue;
+    }
+    const runs = (r.executions.body.data || []).filter((e) => FINISHED(e.status)).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+    const lastOk = runs.find((e) => e.status === 'success');
+    const ageH = lastOk ? (now - Date.parse(lastOk.startedAt)) / 3600000 : null;
+    if (runs[0] && FAILED.has(runs[0].status))
+      out.push(finding({ rule: 'feed-failed', severity: 'High', area: 'n8n', subject: w.label, title: 'Latest run of ' + w.label + ' failed', evidence: 'Execution ' + runs[0].id + ' ' + runs[0].status + ' at ' + runs[0].startedAt, fix: 'Open the failed execution, fix the step, run it once by hand.', link }));
+    else if (ageH == null || ageH > w.maxAgeHours)
+      out.push(finding({ rule: 'feed-overdue', severity: 'Medium', area: 'n8n', subject: w.label, title: w.label + (lastOk ? ' last succeeded ' + Math.round(ageH) + ' hours ago' : ' has never succeeded'), evidence: 'Expected a successful run at least every ' + w.maxAgeHours + ' hours' + (lastOk ? '; last was ' + lastOk.startedAt : ''), fix: 'Check its schedule trigger in n8n and run it once by hand.', link }));
   }
   // GitHub CI: the latest run of each workflow on the default branch.
   for (const g of input.github || []) {
@@ -402,5 +431,5 @@ function libraryBodies(run, meta) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { MISSION, OWNER, CLAUDE, FILES, LIBRARY_BUILDING, analyze, sourcesOf, findingsOf, countsOf, proposalsOf, claudeBrief, estimateUsd, claudeRequest, claudeResult, fallbackNarrative, runSummary, buildPdf, buildXlsx, buildRun, libraryBodies, issueLogSheets };
+module.exports = { MISSION, OWNER, CLAUDE, WATCHED_FEEDS, FILES, LIBRARY_BUILDING, analyze, sourcesOf, findingsOf, countsOf, proposalsOf, claudeBrief, estimateUsd, claudeRequest, claudeResult, fallbackNarrative, runSummary, buildPdf, buildXlsx, buildRun, libraryBodies, issueLogSheets };
 // @export-end

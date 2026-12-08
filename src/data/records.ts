@@ -406,4 +406,17 @@ export interface DataOverview {
   memory?: MemoryOverview | null;
   /** Life Strategy goals and measurements (migration 0007), so the Mac app shows what was confirmed on the web. */
   strategy?: { goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null } | null;
+  /** Benjaire's stored objectives (migration 0007), so the Mac app shows what was activated on the web. */
+  objectives?: ObjectiveGoalRow[] | null;
+}
+
+/** A Benjaire objective stored as an atlas.goals row (src/business/objectiveActivation.ts). */
+export interface ObjectiveGoalRow {
+  id: string;
+  code: string;
+  status: string;
+  target_date: string | null;
+  budget_limit_usd: string | number | null;
+  /** YYYY-MM-DD in New York when Khaneil activated it. */
+  activated_on?: string | null;
 }
