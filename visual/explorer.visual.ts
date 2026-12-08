@@ -29,7 +29,7 @@ for (const width of [1512, 390])
     if (!ready) return;
 
     await expect(page.getByRole("tab", { name: "Architecture" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: /System Health/ })).toBeDisabled();
+    await expect(page.getByRole("tab", { name: "System Health" })).toBeEnabled();
     // Open a domain on the map, then trace one part.
     await page.locator(".ix-domain", { hasText: "AI Agent Network" }).click();
     await settle(page, 1);
@@ -46,12 +46,19 @@ for (const width of [1512, 390])
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 
     // Each focused view draws columns over the same graph, keeping the picked part.
-    for (const [tab, slug] of [["Agent Network", "agents"], ["Memory & Knowledge", "memory"], ["Execution Flows", "flows"], ["Mission Intelligence", "missions"]] as const) {
+    for (const [tab, slug] of [["Agent Network", "agents"], ["Memory & Knowledge", "memory"], ["Execution Flows", "flows"], ["Mission Intelligence", "missions"], ["System Health", "health"]] as const) {
       await page.getByRole("tab", { name: tab }).click();
-      await expect(page.locator(".ix-lane-title").first()).toBeVisible();
+      await expect(page.locator(".ix-lane-title, .ix-health").first()).toBeVisible();
       await settle(page, 1);
       await page.screenshot({ path: `${out}/explorer-${slug}-${width}.png`, fullPage: false, clip: await page.locator(".ix-console").boundingBox() ?? undefined });
     }
+
+    // The optional 3D view draws the same graph.
+    await page.getByRole("tab", { name: "Architecture" }).click();
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    await expect(page.locator(".ix-3d canvas")).toBeVisible({ timeout: 60_000 });
+    await settle(page, 3);
+    await page.screenshot({ path: `${out}/explorer-3d-${width}.png`, clip: await page.locator(".ix-console").boundingBox() ?? undefined });
   });
 
 test("Flows opens a step in the Explorer", async ({ page }) => {

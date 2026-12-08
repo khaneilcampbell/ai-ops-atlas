@@ -53,3 +53,15 @@ describe("focused Explorer views", () => {
     expect(viewsWith(agent)).toEqual(["agents", "memory", "flows", "missions"]);
   });
 });
+
+describe("3D layout", () => {
+  it("places every node, Atlas at the origin, deterministically, with no two parts on one spot", async () => {
+    const { layout3d } = await import(".");
+    const a = layout3d(graph);
+    expect(a.size).toBe(graph.nodes.length);
+    expect(a.get("control-plane:atlas")).toEqual([0, 0, 0]);
+    expect([...layout3d(graph)]).toEqual([...a]);
+    const keys = new Set([...a.values()].map((p) => p.join(",")));
+    expect(keys.size).toBe(a.size);
+  });
+});

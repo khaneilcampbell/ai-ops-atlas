@@ -84,3 +84,8 @@ export function gapSummary(gaps: readonly Gap[]): { kind: GapKind; count: number
   for (const g of gaps) counts.set(g.kind, (counts.get(g.kind) ?? 0) + 1);
   return [...counts.entries()].map(([kind, count]) => ({ kind, count })).sort((a, b) => order[GAP_INFO[a.kind].severity] - order[GAP_INFO[b.kind].severity] || b.count - a.count);
 }
+
+/** Gaps grouped by kind, worst first, each with its parts, for the System Health view. */
+export function gapGroups(gaps: readonly Gap[]): { kind: GapKind; severity: "high" | "medium" | "low"; title: string; fix: string; items: Gap[] }[] {
+  return gapSummary(gaps).map(({ kind }) => ({ kind, ...GAP_INFO[kind], items: gaps.filter((g) => g.kind === kind) }));
+}

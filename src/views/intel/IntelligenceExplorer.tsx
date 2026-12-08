@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   CENTER,
   CHILD_BOX,
@@ -36,6 +36,7 @@ import {
 } from "../../intelGraph";
 import { relative } from "../../lib/time";
 import { useAtlas, type View } from "../../state";
+import { HealthPanel } from "./HealthPanel";
 import { LaneCanvas } from "./LaneCanvas";
 import { Stage } from "./Stage";
 import { useExplorerGraph } from "./useExplorerGraph";
@@ -43,16 +44,18 @@ import "../../styles/intelligence-explorer.css";
 
 /** The six Explorer views (brief §5), all over the same graph. */
 type Mode = "architecture" | ViewId | "health";
-const MODES: { id: Mode; label: string; ready: boolean }[] = [
-  { id: "architecture", label: "Architecture", ready: true },
-  { id: "agents", label: VIEW_SPECS.agents.label, ready: true },
-  { id: "memory", label: VIEW_SPECS.memory.label, ready: true },
-  { id: "flows", label: VIEW_SPECS.flows.label, ready: true },
-  { id: "missions", label: VIEW_SPECS.missions.label, ready: true },
-  { id: "health", label: "System Health", ready: false },
+const MODES: { id: Mode; label: string }[] = [
+  { id: "architecture", label: "Architecture" },
+  { id: "agents", label: VIEW_SPECS.agents.label },
+  { id: "memory", label: VIEW_SPECS.memory.label },
+  { id: "flows", label: VIEW_SPECS.flows.label },
+  { id: "missions", label: VIEW_SPECS.missions.label },
+  { id: "health", label: "System Health" },
 ];
 
 const LIST_SHOWN = 8;
+// three.js loads only when 3D is switched on.
+const Explorer3D = lazy(() => import("./Explorer3D"));
 
 /**
  * Intel → Explorer: how Atlas fits together, as one typed graph read from the catalog, contracts,
@@ -60,11 +63,12 @@ const LIST_SHOWN = 8;
  * Read-only. Unknown stays unknown: nothing is drawn as working without a record proving it.
  */
 export function IntelligenceExplorerView() {
-  const { graph, ix, gaps } = useExplorerGraph();
+  const { graph, ix, gaps, refresh } = useExplorerGraph();
   const { setView, select } = useAtlas();
   const focus = useSyncExternalStore(subscribeExplorerFocus, explorerFocus, explorerFocus);
 
   const [mode, setMode] = useState<Mode>("architecture");
+  const [three, setThree] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [open, setOpen] = useState<Domain | null>(null);
   const [query, setQuery] = useState("");
@@ -117,15 +121,14 @@ export function IntelligenceExplorerView() {
       <div className="ix-bar">
         <div className="ix-pills" role="tablist" aria-label="Explorer views">
           {MODES.map((m) => (
-            <button key={m.id} type="button" role="tab" aria-selected={m.id === mode} disabled={!m.ready} className={`ix-pill${m.id === mode ? " on" : ""}`} title={m.ready ? undefined : "Coming in a later phase"} onClick={() => setMode(m.id)}>
+            <button key={m.id} type="button" role="tab" aria-selected={m.id === mode} className={`ix-pill${m.id === mode ? " on" : ""}`} onClick={() => setMode(m.id)}>
               {m.label}
-              {!m.ready && <i>soon</i>}
             </button>
           ))}
         </div>
         <div className="ix-pills" role="group" aria-label="Dimension">
-          <button type="button" className="ix-pill small on" aria-pressed>2D</button>
-          <button type="button" className="ix-pill small" disabled title="3D arrives in a later phase">3D<i>soon</i></button>
+          <button type="button" className={`ix-pill small${three ? "" : " on"}`} aria-pressed={!three} onClick={() => setThree(false)}>2D</button>
+          <button type="button" className={`ix-pill small${three ? " on" : ""}`} aria-pressed={three} disabled={mode === "health"} onClick={() => setThree(true)}>3D</button>
         </div>
       </div>
 
@@ -172,8 +175,17 @@ export function IntelligenceExplorerView() {
           </div>
         </aside>
 
-        {mode === "architecture" || mode === "health" ? (
+        {three && mode !== "health" ? (
+          <section className="card ix-stage ix-3d" aria-label="Atlas in 3D">
+            <Suspense fallback={<div className="ix-3d-wait muted">Loading 3D…</div>}>
+              <Explorer3D ix={ix} selected={selected} pick={pick} />
+            </Suspense>
+            <p className="ix-hint muted">Every part of Atlas in 3D, from the same data as 2D. Drag to turn, scroll or pinch to zoom, right-drag to move; tap a part to inspect it.</p>
+          </section>
+        ) : mode === "architecture" ? (
           <ArchitectureCanvas graph={graph} ix={ix} selected={selected} open={open} setOpen={setOpen} pick={pick} />
+        ) : mode === "health" ? (
+          <HealthPanel graph={graph} gaps={gaps} refresh={refresh} pick={pick} />
         ) : (
           <LaneCanvas spec={VIEW_SPECS[mode]} ix={ix} selected={selected} pick={pick} />
         )}

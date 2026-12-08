@@ -103,3 +103,14 @@ describe("explorer summary", () => {
     setExplorerFocus(null);
   });
 });
+
+describe("system health groups", () => {
+  it("groups every gap once, worst severity first", async () => {
+    const { gapGroups } = await import(".");
+    const gaps = detectGaps(graph);
+    const groups = gapGroups(gaps);
+    expect(groups.reduce((s, g) => s + g.items.length, 0)).toBe(gaps.length);
+    const rank = { high: 0, medium: 1, low: 2 };
+    for (let i = 1; i < groups.length; i++) expect(rank[groups[i - 1].severity]).toBeLessThanOrEqual(rank[groups[i].severity]);
+  });
+});

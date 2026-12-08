@@ -4,7 +4,9 @@ import type { Agent, Catalog } from "../catalog/types";
 import type { DataHealthState } from "../data/client";
 import { HOSTS, type HostStatus } from "../infra/hosts";
 import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS, type Capability } from "../intelligence/capabilities";
+import type { MissionsState } from "../missions/client";
 import { DEPARTMENTS } from "../missions/departments";
+import type { MissionState, MissionTaskState } from "../missions/types";
 import { n8nWorkflowIds } from "../n8n/links";
 import type { N8nState } from "../n8n/runs";
 import { FAILED, type N8nWorkflowRuns } from "../n8n/types";
@@ -66,6 +68,8 @@ export interface GraphInputs {
   hosts?: ReadonlyMap<string, HostStatus>;
   /** Read-only checks of outside services by integration key (stripe, cloudflare, splunk, canva…). */
   integrations?: ReadonlyMap<string, IntegrationEvidence>;
+  /** Missions and their tasks (GET /api/missions/overview), the same read as Mission Control. */
+  missions?: MissionsState;
   /** Benjaire objectives; defaults to the list in src/business/objectives.ts. */
   objectives?: readonly StrategicObjective[];
   now?: Date;
@@ -426,6 +430,29 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
     }
   }
 
+  // --- Missions and tasks (live, when read) -------------------------------------------------------
+  const ms = input.missions?.state === "ready" ? input.missions.value.missions : [];
+  const seenAt = now.toISOString();
+  for (const m of [...ms].filter((x) => x.state !== "CANCELLED").sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_MISSIONS)) {
+    const id = nodeId("mission", m.code || m.id);
+    const prov: Provenance = { source: "missions", ref: m.code || m.id, observedAt: seenAt };
+    const truth = missionTruth(m.state);
+    b.node({ id, kind: "mission", label: `${m.code} · ${m.title}`, purpose: m.desiredOutcome, domain: "mission-control", truth, truthReason: `mission state: ${m.state.toLowerCase().replace(/_/g, " ")}${m.stateReason ? ` (${m.stateReason})` : ""}`, provenance: [prov], ref: m.code || m.id, target: { kind: "view", view: "overview" }, lastEvidenceAt: m.completedAt ?? m.updatedAt });
+    b.edge(itemNode(m.coordinator), "orchestrates", id, prov, { truth: truth === "verified" ? "verified" : "configured", at: m.updatedAt });
+    for (const t of m.tasks) {
+      const tid = nodeId("task", `${m.code || m.id}/${t.key}`);
+      const tt = taskTruth(t.state);
+      b.node({ id: tid, kind: "task", label: t.title, purpose: null, domain: "mission-control", truth: tt, truthReason: `task state: ${t.state.replace(/_/g, " ")}${t.blockedReason ? ` (${t.blockedReason})` : ""}`, provenance: [prov], ref: `${m.code}/${t.key}`, owner: itemNode(t.agentId), target: { kind: "view", view: "overview" }, lastEvidenceAt: t.finishedAt ?? t.startedAt });
+      b.edge(id, "delegates-to", tid, prov);
+      b.edge(itemNode(t.agentId), "executes", tid, prov, { truth: tt === "verified" ? "verified" : tt === "failed" ? "failed" : "configured", at: t.finishedAt ?? t.startedAt });
+    }
+    for (const t of m.tasks) for (const dep of t.dependsOn) {
+      const from = nodeId("task", `${m.code || m.id}/${t.key}`);
+      const other = m.tasks.find((x) => x.key === dep || x.id === dep);
+      if (other) b.edge(from, "depends-on", nodeId("task", `${m.code || m.id}/${other.key}`), prov);
+    }
+  }
+
   const sources = sourceStatuses(input, now);
   return { nodes: [...b.nodes.values()], edges: [...b.edges.values()], sources, builtAt: now.toISOString() };
 }
@@ -454,6 +481,35 @@ function sourceStatuses(input: GraphInputs, now: Date): SourceStatus[] {
     input.operational ? { id: "telemetry", label: "Agent telemetry", state: "connected", observedAt: now.toISOString(), note: `${input.operational.size} agents with evidence.` } : { id: "telemetry", label: "Agent telemetry", state: "not-connected", observedAt: null, note: "Not passed in." },
     health,
     input.memoryByAgent ? { id: "memory", label: "Memory records", state: "connected", observedAt: now.toISOString(), note: `${input.memoryByAgent.size} agents with memory.` } : { id: "memory", label: "Memory records", state: "not-connected", observedAt: null, note: "Owner-only memory center; not passed in." },
-    { id: "missions", label: "Missions, tasks and results", state: "not-connected", observedAt: null, note: "Execution tracing arrives in Phase 4." },
+    missionsSource(input.missions, now),
   ];
+}
+
+const MAX_MISSIONS = 25;
+
+/** A mission's truth from its recorded state. Completed is a record that it ran; nothing else proves work. */
+export function missionTruth(s: MissionState): Truth {
+  if (s === "COMPLETED") return "verified";
+  if (s === "RUNNING") return "executing";
+  if (s === "FAILED" || s === "BLOCKED") return "failed";
+  if (s === "AWAITING_APPROVAL" || s === "REVIEW") return "awaiting-approval";
+  if (s === "DRAFT") return "proposed";
+  return "configured";
+}
+
+export function taskTruth(s: MissionTaskState): Truth {
+  if (s === "completed") return "verified";
+  if (s === "running" || s === "dispatching") return "executing";
+  if (s === "failed" || s === "blocked") return "failed";
+  if (s === "awaiting_approval") return "awaiting-approval";
+  if (s === "skipped" || s === "cancelled") return "unknown";
+  return "configured";
+}
+
+function missionsSource(m: MissionsState | undefined, now: Date): SourceStatus {
+  const base = { id: "missions" as const, label: "Missions, tasks and results" };
+  if (!m) return { ...base, state: "not-connected", observedAt: null, note: "Not passed in." };
+  if (m.state === "ready") return { ...base, state: "connected", observedAt: now.toISOString(), note: `${m.value.missions.length} missions read (newest ${MAX_MISSIONS} shown).` };
+  if (m.state === "loading") return { ...base, state: "loading", observedAt: null, note: "Reading missions…" };
+  return { ...base, state: m.state === "error" ? "error" : "not-connected", observedAt: null, note: m.message };
 }

@@ -121,3 +121,18 @@ missing from the catalog, agent truth from telemetry, run and memory counts from
 5. System Health and gap list with links to each component; live refresh on the existing polling.
 6. Optional 3D Living Network on the same graph, off by default, inside the existing R3F budget.
 7. Stabilization: performance, phone layout, error states, accessibility.
+
+## 7. Status on 2026-12-08 (Phases 2 to 7)
+
+| Phase | Where | What shipped |
+| --- | --- | --- |
+| 2 | #659 | Intel → Explorer (first Intel tab), Architecture view, directory and state filters, inspector, three answers, goals → proof strip, Flows "Open in INTEL" |
+| 3–4 | this PR | Agent Network, Memory & Knowledge, Execution Flows and Mission Intelligence as column views (`intelGraph/views.ts`). Missions and tasks come from the same read Mission Control uses (`useMissions`), newest 25, with truth taken from their recorded state |
+| 5 | this PR | System Health: every source and whether it answered, proven share by area, gaps grouped worst first with the fix and links to each part. "Read again" refreshes n8n, data health and missions, and the graph rebuilds every minute |
+| 6 | this PR | Optional 3D view of the same graph (`intelGraph/layout3d.ts`, `views/intel/Explorer3D.tsx`). three.js loads only when 3D is switched on, and it draws on demand |
+| 7 | this PR | Shared `Stage` (zoom, pan, fit, reset, full screen) for every 2D view, phone order (map, inspector, directory), tests for every layout, visual spec `visual/explorer.visual.ts` |
+
+Still open: agent-to-agent messages and memory retrievals aren't recorded per run (§4), so those
+views show declared access and recorded handoffs, not conversations. D1, R2 and GitHub reachability
+stay unknown until a read-only check exists. Splunk and Canva stay flagged as unverifiable for the
+same reason.

@@ -188,3 +188,28 @@ describe("gap fixes (2026-12-08)", () => {
   });
 });
 
+
+describe("missions in the graph", () => {
+  const task = (key: string, state: string, agentId: string, dependsOn: string[] = []) => ({ id: `t-${key}`, key, title: `Task ${key}`, agentId, state, dependsOn, blockedReason: null, startedAt: "2026-12-08T06:00:00Z", finishedAt: state === "completed" ? "2026-12-08T06:30:00Z" : null });
+  const lead = catalog.agents.find((a) => isAiAgent(a) && a.status !== "retired")!;
+  const mission = (code: string, state: string, tasks: ReturnType<typeof task>[]) => ({ id: code, code, title: `Mission ${code}`, desiredOutcome: null, coordinator: lead.id, state, stateReason: null, tasks, updatedAt: "2026-12-08T07:00:00Z", completedAt: null });
+  const missions = (list: ReturnType<typeof mission>[]) => ({ state: "ready", value: { missions: list, live: false, orchestrator: false, emergencyStop: null } }) as unknown as NonNullable<Parameters<typeof buildIntelGraph>[0]["missions"]>;
+
+  it("adds missions and tasks with truth from their recorded state, linked to the agents", () => {
+    const g = buildIntelGraph({ catalog, now: NOW, missions: missions([mission("ATLAS-9", "RUNNING", [task("a", "completed", lead.id), task("b", "running", lead.id, ["a"])]), mission("ATLAS-8", "CANCELLED", [])]) });
+    const ix = indexGraph(g);
+    const m = ix.byId.get("mission:ATLAS-9")!;
+    expect(m.truth).toBe("executing");
+    expect(ix.byId.has("mission:ATLAS-8")).toBe(false);
+    expect(ix.byId.get("task:ATLAS-9/a")!.truth).toBe("verified");
+    expect(ix.byId.get("task:ATLAS-9/b")!.truth).toBe("executing");
+    expect(g.edges.some((e) => e.kind === "orchestrates" && e.from === `agent:${lead.id}` && e.to === m.id)).toBe(true);
+    expect(g.edges.some((e) => e.kind === "depends-on" && e.from === "task:ATLAS-9/b" && e.to === "task:ATLAS-9/a")).toBe(true);
+    expect(g.sources.find((s) => s.id === "missions")!.state).toBe("connected");
+  });
+
+  it("says missions weren't read when they weren't, and adds nothing", () => {
+    expect(base.nodes.some((n) => n.kind === "mission")).toBe(false);
+    expect(base.sources.find((s) => s.id === "missions")!.state).toBe("not-connected");
+  });
+});

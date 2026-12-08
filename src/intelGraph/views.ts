@@ -64,13 +64,14 @@ export const VIEW_SPECS: Record<ViewId, ViewSpec> = {
   missions: {
     id: "missions",
     label: "Mission Intelligence",
-    question: "Which goals are served, by which agents and workflows, and which goal depends on another.",
+    question: "Which goals are served by which agents and workflows, and which missions and tasks the agents are running.",
     columns: [
       { label: "Goals", match: kinds("objective") },
       { label: "Agents", match: kinds("agent") },
+      { label: "Missions and tasks", match: kinds("mission", "task") },
       { label: "Workflows", match: kinds(...WORKFLOW_KINDS) },
     ],
-    edges: ["contributes-to", "maintains", "depends-on"],
+    edges: ["contributes-to", "maintains", "depends-on", "orchestrates", "delegates-to", "executes"],
   },
 };
 
