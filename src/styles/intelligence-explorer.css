@@ -138,3 +138,15 @@
   .ix-bar .ix-pills:first-child { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-2); }
   .ix-pill { white-space: nowrap; }
 }
+
+/* Focused views (LaneCanvas). */
+.ix-lane-title { text-anchor: middle; font-family: var(--serif); font-size: 17px; font-weight: 600; fill: var(--ink); }
+.ix-lane-sub { text-anchor: middle; font-size: 12px; fill: var(--ink-3); }
+.ix-lane-edge { fill: none; stroke: var(--sage-300); stroke-width: 1.2; opacity: 0.7; }
+.ix-lane-edge.t-verified { stroke: var(--good); }
+.ix-lane-edge.t-failed { stroke: var(--bad); }
+.ix-lane-edge.t-proposed, .ix-lane-edge.t-unknown { stroke-dasharray: 4 4; }
+.ix-lane-edge.lit { stroke: var(--gold-deep); stroke-width: 2; opacity: 1; }
+.ix-lane-edge.lit.t-verified { stroke: var(--good); }
+.ix-lane-edge.dim { opacity: 0.12; }
+.ix-view-q { margin: 0 0 var(--space-4); color: var(--ink-2); font-size: var(--text-sm); }

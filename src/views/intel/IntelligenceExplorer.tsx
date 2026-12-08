@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   CENTER,
   CHILD_BOX,
@@ -11,8 +11,6 @@ import {
   NODE_KIND_LABEL,
   TRUTH_LABEL,
   TRUTH_STATES,
-  VIEW_H,
-  VIEW_W,
   childPositions,
   degreeOf,
   domainChildren,
@@ -29,6 +27,8 @@ import {
   setExplorerFocus,
   subscribeExplorerFocus,
   worstTruth,
+  VIEW_SPECS,
+  type ViewId,
   type Domain,
   type GraphNode,
   type Point,
@@ -36,22 +36,23 @@ import {
 } from "../../intelGraph";
 import { relative } from "../../lib/time";
 import { useAtlas, type View } from "../../state";
+import { LaneCanvas } from "./LaneCanvas";
+import { Stage } from "./Stage";
 import { useExplorerGraph } from "./useExplorerGraph";
 import "../../styles/intelligence-explorer.css";
 
-/** The six Explorer views (brief §5). Architecture is built; the rest arrive in later phases. */
-const MODES = [
+/** The six Explorer views (brief §5), all over the same graph. */
+type Mode = "architecture" | ViewId | "health";
+const MODES: { id: Mode; label: string; ready: boolean }[] = [
   { id: "architecture", label: "Architecture", ready: true },
-  { id: "agents", label: "Agent Network", ready: false },
-  { id: "memory", label: "Memory & Knowledge", ready: false },
-  { id: "flows", label: "Execution Flows", ready: false },
-  { id: "missions", label: "Mission Intelligence", ready: false },
+  { id: "agents", label: VIEW_SPECS.agents.label, ready: true },
+  { id: "memory", label: VIEW_SPECS.memory.label, ready: true },
+  { id: "flows", label: VIEW_SPECS.flows.label, ready: true },
+  { id: "missions", label: VIEW_SPECS.missions.label, ready: true },
   { id: "health", label: "System Health", ready: false },
-] as const;
+];
 
 const LIST_SHOWN = 8;
-const ZOOM_MIN = 0.6;
-const ZOOM_MAX = 2.6;
 
 /**
  * Intel → Explorer: how Atlas fits together, as one typed graph read from the catalog, contracts,
@@ -63,6 +64,7 @@ export function IntelligenceExplorerView() {
   const { setView, select } = useAtlas();
   const focus = useSyncExternalStore(subscribeExplorerFocus, explorerFocus, explorerFocus);
 
+  const [mode, setMode] = useState<Mode>("architecture");
   const [selected, setSelected] = useState<string | null>(null);
   const [open, setOpen] = useState<Domain | null>(null);
   const [query, setQuery] = useState("");
@@ -115,7 +117,7 @@ export function IntelligenceExplorerView() {
       <div className="ix-bar">
         <div className="ix-pills" role="tablist" aria-label="Explorer views">
           {MODES.map((m) => (
-            <button key={m.id} type="button" role="tab" aria-selected={m.id === "architecture"} disabled={!m.ready} className={`ix-pill${m.id === "architecture" ? " on" : ""}`} title={m.ready ? undefined : "Coming in a later phase"}>
+            <button key={m.id} type="button" role="tab" aria-selected={m.id === mode} disabled={!m.ready} className={`ix-pill${m.id === mode ? " on" : ""}`} title={m.ready ? undefined : "Coming in a later phase"} onClick={() => setMode(m.id)}>
               {m.label}
               {!m.ready && <i>soon</i>}
             </button>
@@ -170,7 +172,11 @@ export function IntelligenceExplorerView() {
           </div>
         </aside>
 
-        <ArchitectureCanvas graph={graph} ix={ix} selected={selected} open={open} setOpen={setOpen} pick={pick} />
+        {mode === "architecture" || mode === "health" ? (
+          <ArchitectureCanvas graph={graph} ix={ix} selected={selected} open={open} setOpen={setOpen} pick={pick} />
+        ) : (
+          <LaneCanvas spec={VIEW_SPECS[mode]} ix={ix} selected={selected} pick={pick} />
+        )}
 
         <Inspector node={node} ix={ix} gaps={gaps} pick={pick} openTarget={(n) => {
           const t = n.target;
@@ -223,11 +229,6 @@ function ArchitectureCanvas({ graph, ix, selected, open, setOpen, pick }: {
   setOpen: (d: Domain | null) => void;
   pick: (id: string | null) => void;
 }) {
-  const wrap = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
-  const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
-
   const anchors = useMemo(() => domainPositions(), []);
   const links = useMemo(() => domainLinks(graph), [graph]);
   const truth = useMemo(() => domainTruth(graph), [graph]);
@@ -255,55 +256,15 @@ function ArchitectureCanvas({ graph, ix, selected, open, setOpen, pick }: {
   const neighbours = selected ? [...(ix.out.get(selected) ?? []), ...(ix.in.get(selected) ?? [])] : [];
   const from = selected ? posOf(selected) : null;
 
-  const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-  const onWheel = (e: ReactWheelEvent) => {
-    if (!e.ctrlKey && !e.metaKey) return;
-    setZoom((z) => clampZoom(z * (e.deltaY < 0 ? 1.1 : 0.9)));
-  };
-  const onDown = (e: ReactPointerEvent) => {
-    drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
-  };
-  const onMove = (e: ReactPointerEvent) => {
-    const d = drag.current;
-    if (!d || !wrap.current) return;
-    const scale = VIEW_W / wrap.current.clientWidth / zoom;
-    const dx = (e.clientX - d.x) * scale;
-    const dy = (e.clientY - d.y) * scale;
-    if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
-    if (d.moved) setPan({ x: d.px + dx, y: d.py + dy });
-  };
-  const onUp = () => {
-    drag.current = null;
-  };
-  const tap = (fn: () => void) => () => {
-    if (!drag.current?.moved) fn();
-  };
-  const reset = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  };
-  const fullscreen = () => {
-    const el = wrap.current?.parentElement;
-    if (!el) return;
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void el.requestFullscreen?.();
-  };
-
-  const transform = `translate(${CENTER.x + pan.x} ${CENTER.y + pan.y}) scale(${zoom}) translate(${-CENTER.x} ${-CENTER.y})`;
-
   return (
-    <section className="card ix-stage" aria-label="Architecture">
-      {open && <button type="button" className="ix-tool ix-back" onClick={() => { setOpen(null); pick(null); }}>← All of Atlas</button>}
-      <div className="ix-tools" role="toolbar" aria-label="Canvas">
-        <button type="button" className="ix-tool" onClick={() => setZoom((z) => clampZoom(z * 1.2))} aria-label="Zoom in">+</button>
-        <button type="button" className="ix-tool" onClick={() => setZoom((z) => clampZoom(z / 1.2))} aria-label="Zoom out">−</button>
-        <button type="button" className="ix-tool" onClick={reset} aria-label="Fit to view">Fit</button>
-        <button type="button" className="ix-tool" onClick={() => { reset(); setOpen(null); pick(null); }} aria-label="Reset">Reset</button>
-        <button type="button" className="ix-tool" onClick={fullscreen} aria-label="Full screen">⤢</button>
-      </div>
-      <div ref={wrap} className="ix-canvas" onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}>
-        <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label="Atlas architecture: Atlas in the middle, eight domains around it">
-          <g transform={transform}>
+    <Stage
+      label="Atlas architecture: Atlas in the middle, eight domains around it"
+      back={open ? <button type="button" className="ix-tool ix-back" onClick={() => { setOpen(null); pick(null); }}>← All of Atlas</button> : null}
+      onReset={() => { setOpen(null); pick(null); }}
+      hint={open ? "Tap a part to trace what it needs and feeds; tap the middle card to go back." : "Tap a domain to open it. Lines are links between domains; green ones are proven by a record."}
+    >
+      {(tap) => (
+        <>
             {!open && (
               <>
                 <ellipse cx={CENTER.x} cy={CENTER.y} rx={ORBIT.rx} ry={ORBIT.ry} className="ix-orbit" />
@@ -348,11 +309,9 @@ function ArchitectureCanvas({ graph, ix, selected, open, setOpen, pick }: {
                 {children.hidden > 0 && <text x={CENTER.x} y={CENTER.y + DOMAIN_BOX.h / 2 + 22} className="ix-more">{`+${children.hidden} more in the directory`}</text>}
               </>
             )}
-          </g>
-        </svg>
-      </div>
-      <p className="ix-hint muted">{open ? "Tap a part to trace what it needs and feeds; tap the middle card to go back." : "Tap a domain to open it. Lines are links between domains; green ones are proven by a record."} Drag to move; Ctrl + scroll to zoom.</p>
-    </section>
+        </>
+      )}
+    </Stage>
   );
 }
 

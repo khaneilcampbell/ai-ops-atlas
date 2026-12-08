@@ -7,3 +7,4 @@ export * from "./gaps";
 export * from "./layout";
 export * from "./summary";
 export * from "./focus";
+export * from "./views";

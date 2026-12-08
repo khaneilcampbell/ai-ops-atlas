@@ -29,7 +29,7 @@ for (const width of [1512, 390])
     if (!ready) return;
 
     await expect(page.getByRole("tab", { name: "Architecture" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: /Agent Network/ })).toBeDisabled();
+    await expect(page.getByRole("tab", { name: /System Health/ })).toBeDisabled();
     // Open a domain on the map, then trace one part.
     await page.locator(".ix-domain", { hasText: "AI Agent Network" }).click();
     await settle(page, 1);
@@ -44,6 +44,14 @@ for (const width of [1512, 390])
     await page.locator(".ix-list .ix-row").first().click();
     await expect(page.locator(".ix-inspect .ix-state")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+
+    // Each focused view draws columns over the same graph, keeping the picked part.
+    for (const [tab, slug] of [["Agent Network", "agents"], ["Memory & Knowledge", "memory"], ["Execution Flows", "flows"], ["Mission Intelligence", "missions"]] as const) {
+      await page.getByRole("tab", { name: tab }).click();
+      await expect(page.locator(".ix-lane-title").first()).toBeVisible();
+      await settle(page, 1);
+      await page.screenshot({ path: `${out}/explorer-${slug}-${width}.png`, fullPage: false, clip: await page.locator(".ix-console").boundingBox() ?? undefined });
+    }
   });
 
 test("Flows opens a step in the Explorer", async ({ page }) => {
