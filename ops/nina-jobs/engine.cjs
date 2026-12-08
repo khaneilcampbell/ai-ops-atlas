@@ -172,6 +172,42 @@ function portfolioSync(reposRes, pages, nowMs) {
 
 // ---- NINA-005 Career Opportunity Optimization (weekly) ---------------------------------------------------
 
+const REQ_STOP = new Set(('and the for with such into from that this your their have has are was were will can our role ability strong experience years year plus '
+  + 'knowledge understanding comfortable working work quick who across other using use based prospective proficiency proficient familiarity skills excellent solid').split(' '));
+/** The words of a requirement that would show on a page: 3+ characters, not filler. */
+function requirementTerms(r) {
+  return Array.from(new Set(String(r).toLowerCase().match(/[a-z0-9][a-z0-9+#.-]*[a-z0-9+#]/g) || [])).filter((w) => w.length >= 3 && !REQ_STOP.has(w));
+}
+/** A short requirement (up to 3 terms) shows when every term is on the site; a longer one when half its terms are. */
+function shownOnSite(r, siteText) {
+  const terms = requirementTerms(r);
+  if (!terms.length) return false;
+  const hit = terms.filter((t) => siteText.includes(t)).length;
+  return terms.length <= 3 ? hit === terms.length : hit * 2 >= terms.length;
+}
+
+/**
+ * Grace's qualified opportunity, read back from the Output Library (GET /api/hooks/data/library with Nina's
+ * key): the must-have rows of its requirements table. Never guessed: an unreadable answer or a file with no
+ * table gives a gap and no requirements.
+ */
+function requirementsFromLibrary(res) {
+  const b = bodyOf(res, 'Grace\'s opportunity');
+  if (!b.ok) return { requirements: [], gap: 'requirement coverage: Grace\'s qualified opportunity could not be read from the Output Library (' + b.why + ')' };
+  let data = b.body;
+  if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
+  const item = data && Array.isArray(data.items) ? data.items[0] : null;
+  if (!item || !item.text) return { requirements: [], gap: 'requirement coverage: Grace has not saved a qualified opportunity yet' };
+  const rows = String(item.text).split('\n').map((l) => l.trim()).filter((l) => /^\|/.test(l) && !/^\|\s*-/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+  const head = rows.length ? rows[0].map((c) => c.toLowerCase()) : [];
+  const ri = head.indexOf('requirement');
+  const mi = head.indexOf('must have');
+  if (ri < 0) return { requirements: [], gap: 'requirement coverage: Grace\'s latest opportunity has no requirements table' };
+  const requirements = rows.slice(1).filter((c) => c[ri] && (mi < 0 || /^yes/i.test(c[mi] || ''))).map((c) => c[ri]).slice(0, 12);
+  const title = (String(item.text).match(/\*\*([^*]+)\*\* at ([^(\n]+)/) || []).slice(1).map((x) => x.trim().replace(/,$/, '')).join(' at ') || item.title;
+  return { requirements, source: { outputId: item.outputId, version: item.version, title, approvedByKhaneil: !!item.approvedByKhaneil } };
+}
+
 /** pages: { url: html } for home, about and contact. requirements: Khaneil's target-role list (may be empty). */
 function careerAlignment(pages, requirements) {
   const findings = [];
@@ -197,13 +233,18 @@ function careerAlignment(pages, requirements) {
   if (contact != null && !/mailto:|<form\b/i.test(contact)) findings.push(finding('high', 'contact', 'The contact page has no email link or form', 'A recruiter has no way to reach Khaneil from it.'));
   const all = Object.values(pages).filter((h) => h != null).map(text).join(' ').toLowerCase();
   if (!/r[ée]sum[ée]|\bcv\b/.test(all)) findings.push(finding('medium', 'resume', 'No résumé or CV is mentioned on the home, about or contact page', 'Add a résumé link or say how to request one.'));
-  if (requirements && requirements.length) {
-    const shown = requirements.filter((r) => all.includes(String(r).toLowerCase()));
-    facts.requirementCoverage = Math.round((shown.length / requirements.length) * 100) + '%';
-    for (const r of requirements.filter((x) => !shown.includes(x))) findings.push(finding('low', 'req-' + r, 'No evidence on the site for "' + r + '"', 'A requirement of the target role.'));
+  const reqs = Array.isArray(requirements) ? requirements : (requirements && requirements.requirements) || [];
+  const source = requirements && !Array.isArray(requirements) ? requirements.source : null;
+  if (source) facts.requirementSource = source;
+  if (reqs.length) {
+    const label = (r) => String(typeof r === 'string' ? r : r.text);
+    const shown = reqs.filter((r) => shownOnSite(label(r), all));
+    facts.requirementCoverage = Math.round((shown.length / reqs.length) * 100) + '%';
+    const why = source ? 'A must-have of ' + source.title + ' (Grace\'s qualified opportunity, Output Library ' + source.outputId + ' v' + source.version + ').' : 'A requirement of the target role.';
+    for (const r of reqs.filter((x) => !shown.includes(x))) findings.push(finding('low', 'req-' + label(r).slice(0, 40), 'No evidence on the site for "' + label(r) + '"', why));
   } else {
     facts.requirementCoverage = null;
-    gaps.push('requirement coverage: no list of the target role\'s requirements yet (Khaneil or Grace in Career Studio supplies it)');
+    gaps.push((requirements && requirements.gap) || 'requirement coverage: no list of the target role\'s requirements yet (Khaneil or Grace in Career Studio supplies it)');
   }
   const fs = sorted(findings);
   return { findings: fs, gaps, facts, summary: summarize('Career alignment', fs, gaps) };
@@ -343,5 +384,5 @@ function isoWeek(nowMs) {
 }
 
 // @export-start
-module.exports = { JOBS, SITE, TARGET_ROLE, ROLE_REQUIREMENTS, DAY_MS, bodyOf, text, gate, fingerprint, runRecord, sitemapUrls, person, pageChecks, engineeringOps, portfolioSync, careerAlignment, websiteExperience, brandConsistency, weeklyReport, isoWeek };
+module.exports = { JOBS, SITE, TARGET_ROLE, ROLE_REQUIREMENTS, requirementTerms, shownOnSite, requirementsFromLibrary, DAY_MS, bodyOf, text, gate, fingerprint, runRecord, sitemapUrls, person, pageChecks, engineeringOps, portfolioSync, careerAlignment, websiteExperience, brandConsistency, weeklyReport, isoWeek };
 // @export-end

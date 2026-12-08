@@ -600,7 +600,8 @@ agents:
           - LS-008
           level: execute
           evidence:
-            state: planned
+            state: configured
+            proof: 'Evidence chain n8n draft WILfWJPKiKylx0U2 turns his approved proof project into a prototype pack (repo, branch, files, checks); pinned test run 2310 on 2026-12-07. Khaneil opens the pull request'
           trigger: on_request
           inputs:
           - An approved objective

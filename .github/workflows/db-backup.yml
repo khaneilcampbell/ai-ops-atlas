@@ -1,0 +1,107 @@
+name: Database backup
+
+# Nightly backup of the Atlas database (the `atlas` schema in Supabase) with a restore drill.
+# 1. pg_dump with the read-only `atlas_backup` role (db/roles.sql).
+# 2. Encrypt the dump (AES-256, passphrase in a secret). The repo is public, so only the encrypted
+#    file is ever uploaded; it is kept as a run artifact for 14 days.
+# 3. Restore drill: decrypt the uploaded copy into a throwaway Postgres 17 and check every table is
+#    there with a row count between the live counts taken just before and after the dump.
+# The job never checks out repository code, because it holds the database secret.
+# Until both secrets are set the run says "not backed up" in its summary and warns; it never reports
+# a backup it did not make. Rollback: delete this file. Restore steps: docs/production-audit/backup-and-restore.md.
+on:
+  schedule:
+    - cron: "40 8 * * *" # 03:40 New York (EST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up and test restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      drill:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: drill
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SOURCE_URL: ${{ secrets.ATLAS_BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.ATLAS_BACKUP_PASSPHRASE }}
+      DRILL_URL: postgres://postgres:drill@localhost:5432/postgres
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$SOURCE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::Not backed up: set ATLAS_BACKUP_DATABASE_URL and ATLAS_BACKUP_PASSPHRASE (see docs/production-audit/backup-and-restore.md)."
+            echo "### Not backed up" >> "$GITHUB_STEP_SUMMARY"
+            echo "The backup secrets are not set, so no backup was made." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Postgres 17 client
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Dump and encrypt
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          URL="$SOURCE_URL"; psql "$URL" -At -v ON_ERROR_STOP=1 -c "select format('select %L || '' '' || count(*) from atlas.%I;', table_name, table_name) from information_schema.tables where table_schema = 'atlas' and table_type = 'BASE TABLE' order by table_name" | psql "$URL" -At -v ON_ERROR_STOP=1 > before-counts.txt
+          pg_dump "$SOURCE_URL" --schema=atlas --no-owner --no-privileges --format=custom --file=atlas.dump
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE -in atlas.dump -out "atlas-$(date -u +%Y%m%dT%H%MZ).dump.enc"
+          rm atlas.dump
+          URL="$SOURCE_URL"; psql "$URL" -At -v ON_ERROR_STOP=1 -c "select format('select %L || '' '' || count(*) from atlas.%I;', table_name, table_name) from information_schema.tables where table_schema = 'atlas' and table_type = 'BASE TABLE' order by table_name" | psql "$URL" -At -v ON_ERROR_STOP=1 > after-counts.txt
+          sha256sum atlas-*.dump.enc | tee checksum.txt
+
+      - name: Restore drill
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in atlas-*.dump.enc -out restored.dump
+          pg_restore --dbname="$DRILL_URL" --no-owner --no-privileges --exit-on-error restored.dump
+          rm restored.dump
+          URL="$DRILL_URL"; psql "$URL" -At -v ON_ERROR_STOP=1 -c "select format('select %L || '' '' || count(*) from atlas.%I;', table_name, table_name) from information_schema.tables where table_schema = 'atlas' and table_type = 'BASE TABLE' order by table_name" | psql "$URL" -At -v ON_ERROR_STOP=1 > drill-counts.txt
+          # Live rows can be added while the dump runs, so each restored table must sit between the
+          # count taken just before the dump and the count just after it, and no table may be missing.
+          if join -a1 -e MISSING -o 0,1.2,1.3,2.2 <(join <(sort before-counts.txt) <(sort after-counts.txt)) <(sort drill-counts.txt) \
+               | awk '{ if ($4 == "MISSING" || $4 < $2 || $4 > $3) { print "mismatch:", $0; bad = 1 } } END { exit bad }'; then
+            echo "### Backed up and restore-tested" >> "$GITHUB_STEP_SUMMARY"
+            echo "$(wc -l < drill-counts.txt) tables restored, row counts within the dump window. $(cut -c1-12 checksum.txt)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Restore drill failed: a table is missing or its row count is outside the dump window" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Keep the encrypted backup
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: atlas-db-backup
+          path: |
+            atlas-*.dump.enc
+            checksum.txt
+          retention-days: 14
+          if-no-files-found: error
