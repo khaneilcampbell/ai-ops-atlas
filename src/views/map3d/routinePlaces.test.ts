@@ -55,7 +55,7 @@ describe("city places for the routine", () => {
 
   it("offers every listed outing that this layout has", () => {
     const kinds = new Set(places.leisure.map((o) => o.kind));
-    for (const k of ["park", "district", "wheel", "train", "flight", "arena"] as const) expect(kinds.has(k), k).toBe(true);
+    for (const k of ["park", "district", "wheel", "train", "flight", "arena", "marketplace", "waterfront"] as const) expect(kinds.has(k), k).toBe(true);
   });
 
   it("walks home to office on the streets for every agent", () => {

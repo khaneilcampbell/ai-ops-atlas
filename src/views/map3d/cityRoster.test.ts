@@ -6,7 +6,7 @@ import type { N8nSnapshot, N8nWorkflowRuns } from "../../n8n/types";
 import { identityFor } from "../../registry/identity";
 import { agentOps, type AgentOps } from "../../routine/operations";
 import type { Segment } from "../../routine/routine";
-import { filterCounts, locateTarget, matchRow, rosterAgents, rosterRow, scheduleText, workStatus, type DeskInfo, type RosterRow } from "./cityRoster";
+import { filterCounts, leisureText, locateTarget, matchRow, rosterAgents, rosterRow, scheduleText, workStatus, type DeskInfo, type RosterRow } from "./cityRoster";
 
 const NY = "America/New_York";
 const MIN = 60_000;
@@ -110,5 +110,14 @@ describe("City agents roster", () => {
     expect(locateTarget(null, home, null, true)).toMatchObject({ kind: "unavailable", reason: expect.stringMatching(/At home/) });
     expect(locateTarget(null, null, null, true)).toMatchObject({ kind: "unavailable", reason: expect.stringMatching(/Location unavailable/) });
     expect(locateTarget([1, 2, 3], inside, desk, false)).toMatchObject({ kind: "unavailable", reason: expect.stringMatching(/3D map/) });
+  });
+});
+
+describe("outing lines in the roster", () => {
+  it("names the café, the marketplace (simulated) and the waterfront instead of 'outside its building'", () => {
+    expect(leisureText("cafe")).toBe("At the café");
+    expect(leisureText("marketplace")).toBe("Browsing the marketplace (simulated)");
+    expect(leisureText("waterfront")).toBe("Walking along the waterfront");
+    expect(leisureText("office")).toBe("Outside its building");
   });
 });

@@ -221,14 +221,14 @@ agents:
       n8n workflow that reads, read-only, the open Dependabot, code scanning and secret scanning alerts,
       default-branch protection and rulesets, and the last CI run of every repository in the Atlas
       catalog, writes them to the "Atlas Security Data" Google Sheet, and adds a version of that data to
-      the Atlas Output Library. No AI step.
+      the Atlas Output Library. One capped Claude Haiku call a day writes a short triage of what is open.
     framework: n8n
     owned_by: soc-detection-lead
-    model: None (plain code, no AI step)
+    model: Claude Haiku 5.5, one triage call a day (capped at $0.01 a run, skipped at $0 when nothing is open)
     runtime: n8n Cloud
     status: active
     trigger: Daily 7:00am ET (published in n8n), or run by hand
-    last_run: 2026-11-29T17:04:55Z
+    last_run: 2026-12-06T08:56:31Z
     history:
       - at: 2026-11-22
         event: Built as an unpublished n8n draft at Khaneil's request, owned by Connor Walsh
@@ -236,6 +236,12 @@ agents:
         event: Two test runs by hand (897, 898) passed; the second reused the same sheet with no duplicate rows and saved Library version 2
       - at: 2026-11-29
         event: Found published in n8n, with daily scheduled runs passing since at least Nov 24 (latest 1137); Khaneil chose to keep it on, so the catalog now says active
+      - at: 2026-12-05
+        event: "Activation sprint run (execution 1846): 5 repos read, 1 open high Dependabot alert (minimatch, ai-ops-atlas #22), 0 unprotected default branches, 0 failing CI, 3 code-scanning feeds off; sheet and Library updated"
+      - at: 2026-12-06
+        event: "At Khaneil's request a Claude Haiku triage step was added to the n8n draft (ops/claude-steps; the published version is unchanged). Hand run 2090 wrote a Security triage file next to Atlas Security Data in the Output Library (1 high alert, no incident suggested) for about $0.0003 and recorded the cost in Atlas usage"
+      - at: 2026-12-06
+        event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
     links:
       - label: n8n workflow (Security sheet)
         url: https://khancam15.app.n8n.cloud/workflow/ArdLbnah1KgzAh7B
@@ -243,6 +249,7 @@ agents:
       - 'GitHub (n8n "GitHub account" credential): GET requests only, for repository details, alerts, branch protection, rulesets and Actions runs'
       - 'Google Sheets: creates the Atlas Security Data sheet once, then rewrites its tabs and appends its Run Log'
       - 'Atlas Output Library hook with the add-only AGENT_FEED_TOKEN: adds versions, can''t list or read anything'
+      - 'One Claude call a day with the capped "Anthropic (Benjaire)" key, sending alert counts, titles and repo names (no secret values); its cost goes to the Atlas usage hook'
     registry:
       title: "SOC · Security Data Sheet"
       category: security
@@ -294,7 +301,7 @@ agents:
         risk: low
         audit_log: n8n executions and the sheet's Run Log tab
       cost:
-        budget: No model calls
+        budget: One Claude triage step a day, capped at $0.01 a run on the $5-a-month benjaire-flow key
       docs:
         technical: docs/output-library.md
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/splunk-bruteforce-detection-lab.md#atlas-security-sheet
@@ -389,3 +396,112 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/splunk-bruteforce-detection-lab.md#soc-lab-ci
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Defensive security engineering and security boundary assurance across Atlas's agents and the detection lab.
+        serves:
+        - LS-008
+        - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          soc-case-notes: understand
+          bruteforce-detection: observe
+          soc-lab-ci: observe
+          connor-security-sheet: understand
+        plays:
+        - key: security-triage
+          title: Daily security triage
+          serves:
+          - LS-009
+          level: understand
+          evidence:
+            state: verified
+            proof: Security Data Sheet 9 runs in 7 days; Haiku triage test run 2090 (2026-12-06)
+          trigger: schedule
+          cadence: 0 7 * * *
+          inputs:
+          - Security events
+          - Agent credentials list
+          runs:
+          - connor-security-sheet
+          deliverable:
+            key: security-sheet
+            format: record
+            home: sheet
+          done_when: The sheet and triage are current
+          verify:
+            by: khaneil
+            evidence:
+            - n8n execution id
+        - key: detection-lab
+          title: Detection engineering lab
+          serves:
+          - LS-008
+          level: observe
+          evidence:
+            state: configured
+            proof: Detection and case notes run by hand; SOC lab CI last ran 2026-11-23
+          trigger: on_request
+          inputs:
+          - Splunk logon events
+          runs:
+          - bruteforce-detection
+          - soc-case-notes
+          - soc-lab-ci
+          deliverable:
+            key: case-notes
+            format: md
+            home: github
+          done_when: Detections and case notes run and pass their tests
+          verify:
+            by: khaneil
+            evidence:
+            - GitHub check runs
+        - key: boundary-review
+          title: Monthly security boundary review
+          serves:
+          - LS-009
+          level: decide
+          evidence:
+            state: planned
+          trigger: schedule
+          cadence: 0 9 5 * *
+          inputs:
+          - Contracts' authority blocks
+          - Configured credentials and grants
+          work_kind: review.access
+          deliverable:
+            key: boundary-review
+            format: md
+            home: library
+          done_when: Each contract's credentials, grants and autonomy match what is configured; findings become incidents
+          verify:
+            by: khaneil
+            evidence:
+            - Incident rows
+        kpis:
+        - name: High alerts reviewed within 1 day
+          goal: LS-009
+          unit: percent
+          target: 100%, every high alert reviewed within 1 day (Khaneil, 2026-12-06)
+          source: owner_confirmation
+        - name: Boundary findings closed
+          goal: LS-009
+          unit: count
+          target: Every finding has an incident within a day
+          source: owner_confirmation
+        collaborates:
+        - atlas-health-monitor
+        authority:
+          autonomy: 0
+          approvals:
+          - infrastructure
+          never:
+          - Change a credential or permission
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached

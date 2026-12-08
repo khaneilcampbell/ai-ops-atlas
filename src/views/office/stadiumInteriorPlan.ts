@@ -108,3 +108,19 @@ export const spacePoint=(s:Pick<ConcourseSpace,'angle'>)=>onRing(concourseMid(),
 
 export const STADIUM_VIEWS=['Concourse','Seating bowl'] as const;
 export const STADIUM_STATUS='Planned · No live events';
+
+/**
+ * Seats for the agents the city map shows at the arena (outingPresence.ts agentsInside): along the lower tier's second
+ * row on the south side, either side of the middle, clear of the aisles, each facing the court. Living City, 2026-12-04:
+ * the inside shows the same agents as the outside.
+ */
+export function visitorSeats(n:number):{x:number;y:number;z:number;yaw:number}[]{
+ const row=seatRows().find(r=>r.tier===0&&r.row===1)!,out:{x:number;y:number;z:number;yaw:number}[]=[];
+ for(let k=0;out.length<n&&k<400;k++){
+  const side=k%2?1:-1,step=Math.ceil(k/2),a=Math.PI/2+side*step*.11;
+  if(inAisle(a))continue;
+  const [x,z]=onRing(row.ring,a);
+  out.push({x,y:row.y,z,yaw:Math.atan2(-x,-z)});
+ }
+ return out;
+}
