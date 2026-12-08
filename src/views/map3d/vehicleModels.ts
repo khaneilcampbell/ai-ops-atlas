@@ -1,5 +1,7 @@
 import type {VehicleKind} from "./vehicles";
 import {TRANSPORT} from "./transportScale";
+import {ATLAS_POD} from "./atlasPod";
+export {ATLAS_POD};
 /** One box of a vehicle, in its own frame: forward is +x, up is +y, bottom-anchored. */
 export type Part = { at: [number, number, number]; size: [number, number, number]; color: string | null };
 
@@ -12,7 +14,7 @@ const wheels = (dx: number): Part[] =>
   [-1, 1].flatMap((f) => [-1, 1].map((sd) => ({ at: [f * dx, 0, sd * 0.045], size: [0.044, 0.04, 0.022], color: TIRE }) as Part));
 
 /** Low-poly models; null color means the vehicle's own paint. */
-const BASE_MODELS: Record<Exclude<VehicleKind,"taxi"|"pickup"|"semi"|"gwagon"|"bmw"|"convertible">, { parts: Part[]; nose: number; lightY: number }> = {
+const BASE_MODELS: Record<Exclude<VehicleKind,"atlas"|"taxi"|"pickup"|"semi"|"gwagon"|"bmw"|"convertible">, { parts: Part[]; nose: number; lightY: number }> = {
   sports: {
     parts:[...wheels(0.074),
       {at:[0,0.012,0],size:[0.235,0.028,0.105],color:null},
@@ -73,9 +75,40 @@ export const MODELS:Record<VehicleKind,{parts:Part[];nose:number;lightY:number}>
  gwagon:{nose:.125,lightY:.04,parts:[...wheels(.083),{at:[0,.014,0],size:[.25,.075,.112],color:null},{at:[-.025,.089,0],size:[.18,.06,.106],color:GLASS},{at:[-.025,.149,0],size:[.19,.012,.112],color:null},{at:[.127,.04,0],size:[.008,.045,.08],color:'#85939b'},{at:[-.132,.05,0],size:[.018,.065,.065],color:TIRE}]},
  bmw:BASE_MODELS.sports,
  convertible:{nose:.125,lightY:.03,parts:[...wheels(.08),{at:[0,.014,0],size:[.25,.04,.105],color:null},{at:[.052,.054,0],size:[.016,.045,.09],color:GLASS},{at:[-.034,.045,-.025],size:[.035,.034,.032],color:'#d3bb8a'},{at:[-.034,.045,.025],size:[.035,.034,.032],color:'#d3bb8a'},{at:[-.1,.054,0],size:[.05,.015,.1],color:null},...[-1,1].map(side=>({at:[.08,.055,side*.018] as [number,number,number],size:[.08,.004,.012] as [number,number,number],color:'#ece3cc'}))]},
+ atlas:{nose:.115,lightY:.034,parts:atlasPodParts()},
  semi:{nose:.28,lightY:.045,parts:[{at:[.19,.015,0],size:[.18,.085,.11],color:null},{at:[.18,.1,0],size:[.08,.05,.105],color:GLASS},{at:[-.09,.05,0],size:[.34,.13,.11],color:'#d5d8d5'},...[-1,1].flatMap(side=>[{at:[.22,0,side*.046] as [number,number,number],size:[.04,.04,.02] as [number,number,number],color:TIRE},...[.09,.04,-.18,-.23].flatMap(x=>[.035,.057].map(z=>({at:[x,0,side*z] as [number,number,number],size:[.04,.04,.018] as [number,number,number],color:TIRE})))])]},
 };
 
+
+function atlasPodParts(): Part[] {
+  const P = ATLAS_POD, H = P.roof - P.belt, seat = "#3e3430";
+  return [
+    ...wheels(0.066),
+    { at: [-0.01, P.sill, 0], size: [0.22, P.belt - P.sill, 0.104], color: null },
+    // It drives itself: one bench at the back, facing forward, with a low back, so nothing hides the rider.
+    { at: [P.seatX, P.belt, 0], size: [0.03, P.seatTop - P.belt, 0.084], color: seat },
+    { at: [P.seatX - 0.018, P.belt, 0], size: [0.006, 0.03, 0.084], color: seat },
+    // A low dash under the windscreen.
+    { at: [P.front - 0.008, P.belt, 0], size: [0.012, 0.012, 0.09], color: seat },
+    // Corner pillars and the roof; the windows between them are glass (living.tsx ATLAS_GLASS), so you see in.
+    ...[P.front, P.back].flatMap((x) => [-1, 1].map((sd): Part => ({ at: [x, P.belt, sd * P.halfWidth], size: [0.008, H, 0.008], color: null }))),
+    // The roof is a frame round a glass panel, so from the map's view from above you still see the rider.
+    ...[P.front, P.back].map((x): Part => ({ at: [x, P.roof, 0], size: [0.012, 0.01, 2 * P.halfWidth + 0.006], color: null })),
+    ...[-1, 1].map((sd): Part => ({ at: [(P.front + P.back) / 2, P.roof, sd * P.halfWidth], size: [P.front - P.back + 0.012, 0.01, 0.008], color: null })),
+  ];
+}
+
+/** The Atlas car's window panes, in its own frame (roof, front, back, both sides), between the pillars. */
+export function atlasPodGlass(): Part[] {
+  const P = ATLAS_POD, H = P.roof - P.belt, mid = (P.front + P.back) / 2, len = P.front - P.back - 0.008, wide = 2 * P.halfWidth - 0.008;
+  return [
+    { at: [mid, P.roof + 0.004, 0], size: [len, 0.002, wide], color: P.glass },
+    { at: [P.front, P.belt, 0], size: [0.002, H, wide], color: P.glass },
+    { at: [P.back, P.belt, 0], size: [0.002, H, wide], color: P.glass },
+    { at: [mid, P.belt, -P.halfWidth], size: [len, H, 0.002], color: P.glass },
+    { at: [mid, P.belt, P.halfWidth], size: [len, H, 0.002], color: P.glass },
+  ];
+}
 
 /** Exact body extents, also used by clearance checks instead of an unrelated truck size. */
 export function vehicleBounds(kind:VehicleKind){

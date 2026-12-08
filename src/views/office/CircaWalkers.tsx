@@ -1,7 +1,6 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
-import * as THREE from "three";
+import {useEffect,useMemo,useState} from "react";
 import {Html} from "@react-three/drei";
-import {figureParts,partMatrix,poseBones,RIG} from "../map3d/agentFigures";
+import {AgentFigure} from "./AgentFigure";
 import type {CircaTower} from "./circaFloors";
 import {bedroomOf,circaResidents,homeStateAt,livingOf,type CircaResident,type HomeState} from "./circaHomes";
 import {useRoutines} from "../../routine/useRoutineOps";
@@ -30,36 +29,6 @@ export function useCircaResidents(jobs:readonly AgentJob[]):CircaResidentNow[]{
 
 /** The residence draws the city rig at furniture scale: the same height the residents stood at before, about 1.5. */
 const RESIDENT_HEIGHT=1.5;
-/** Only if a resident somehow has no city look: residents are chosen from agents that have one (useCircaResidents). */
-const FALLBACK_FIGURE:CityFigure={skin:"#c79875",hair:{style:"short",color:"#2b211b"},top:"#5a8067",trousers:"#294237",shoes:"#2a2522",build:{height:1,shoulders:1}};
-const SHARED={box:new THREE.BoxGeometry(1,1,1),ball:new THREE.SphereGeometry(1,12,8),mat:new THREE.MeshStandardMaterial({roughness:.78,metalness:0})};
-
-/**
- * A standing figure in the agent's own city look, built from the very same parts as its character on the city map
- * (agentFigures.ts: hair style, glasses, beard, jacket, collar), so it looks the same inside as outside (Khaneil,
- * 2026-11-19: "agents should look like same like they did on the outside of the map"). Two draw calls per resident.
- */
-function ResidentFigure({figure}:{figure:CityFigure|null}){
-  const f=figure??FALLBACK_FIGURE;
-  const parts=useMemo(()=>figureParts(f),[f]);
-  const boxes=useMemo(()=>parts.filter(p=>p.shape==="box"),[parts]),balls=useMemo(()=>parts.filter(p=>p.shape==="ball"),[parts]);
-  const boxRef=useRef<THREE.InstancedMesh>(null),ballRef=useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(()=>{
-    const scale=RESIDENT_HEIGHT/RIG.top*f.build.height;
-    const bones=poseBones({x:0,y:0,z:0,yaw:0,swing:0,look:0,sway:0,scale},f.build.shoulders,[]);
-    const m=new THREE.Matrix4(),c=new THREE.Color();
-    for(const [ref,list] of [[boxRef,boxes],[ballRef,balls]] as const){
-      const mesh=ref.current;if(!mesh)continue;
-      list.forEach((p,k)=>{mesh.setMatrixAt(k,partMatrix(bones,p,m));mesh.setColorAt(k,c.set(p.c));});
-      mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-      mesh.computeBoundingSphere();
-    }
-  },[f,boxes,balls]);
-  return <group>
-    <instancedMesh ref={boxRef} args={[SHARED.box,SHARED.mat,boxes.length]} castShadow/>
-    <instancedMesh ref={ballRef} args={[SHARED.ball,SHARED.mat,balls.length]} castShadow/>
-  </group>;
-}
 
 /** Residents who live on this level, in this tower. The podium (lobby, pool deck) has none: nobody lives there. */
 export function residentsOn(residents:readonly CircaResidentNow[],level:number,tower?:CircaTower){
@@ -76,12 +45,15 @@ export function residentsHomeOn(residents:readonly CircaResidentNow[],level:numb
  * persona name overhead in the all-floors view (the same portraits as the Agents tab); on a single floor the
  * apartment label carries the portrait instead, so the two don't overlap. Selecting one says who it is and where.
  */
+/** A flatmate stands beside the first resident, not inside them (shared apartments, 2026-12-06). */
+const ROOMMATE_GAP=0.7;
+
 export function CircaWalkers({level,tower,residents,chips=true,onPick,onSuite}:{level:number;tower?:CircaTower;residents:CircaResidentNow[];chips?:boolean;onPick?:(text:string)=>void;onSuite?:(unit:string)=>void}) {
   const here=residentsHomeOn(residents,level,tower);
   return <group>{here.map(r=>{
     const spot=r.state.home&&r.state.night?bedroomOf(r.home):livingOf(r.home),who=`${r.identity.name} · ${r.identity.role} · Apartment ${r.home.unit} · ${r.state.note}`;
-    return <group key={r.id} position={[spot.x,0.03,spot.z]} onClick={e=>{e.stopPropagation();onPick?.(who);onSuite?.(r.home.unit);}}>
-      <ResidentFigure figure={r.figure}/>
+    return <group key={r.id} position={[spot.x+(r.roommate??0)*ROOMMATE_GAP,0.03,spot.z]} onClick={e=>{e.stopPropagation();onPick?.(who);onSuite?.(r.home.unit);}}>
+      <AgentFigure figure={r.figure} height={RESIDENT_HEIGHT}/>
       {chips&&<Html position={[0,2.05,0]} center zIndexRange={[40,30]}>
         <button className="circa-resident-chip" onClick={()=>{onPick?.(who);onSuite?.(r.home.unit);}} aria-label={`${r.identity.name}, ${r.identity.role}, AI agent, apartment ${r.home.unit}`}>
           <AgentAvatar identity={r.identity} size={26}/><b>{r.identity.name.split(" ")[0]}</b>

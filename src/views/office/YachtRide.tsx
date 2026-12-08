@@ -5,6 +5,15 @@ import * as THREE from 'three';
 import {yachtRide,type YachtView} from '../map3d/yachtRide';
 import {DECK_FLOOR,cityFacing,deckToMap,decksShown,easeAngle,openSide,yachtLivePose,yachtRideView} from '../map3d/yachtRidePlan';
 import {Person,SeatedPerson} from './InteriorPrimitives';
+import {AgentFigure} from './AgentFigure';
+import {yachtAboard} from '../map3d/outingPresence';
+import {YACHT_PLACES,YACHT_SOFA} from '../map3d/routinePose';
+import {useRoutines} from '../../routine/useRoutineOps';
+import {cityFigureFor} from '../../registry/cityFigures';
+import {identityFor} from '../../registry/identity';
+import {catalog} from '../../catalog';
+import {AgentAvatar} from '../../components/AgentIdentity';
+import {K} from './yachtInteriorPlan';
 import {DECKS,DECK_INSET,DECK_SPAN,ROOMS,YACHT_INTERIOR as I,halfBeam,peopleOnBoard,roomCentre,type Deck,type Room} from './yachtInteriorPlan';
 
 /**
@@ -12,7 +21,7 @@ import {DECKS,DECK_INSET,DECK_SPAN,ROOMS,YACHT_INTERIOR as I,halfBeam,peopleOnBo
  * Im inside the yacht. Follow gold jet design rule"). Her four decks are drawn in the map's own scene at her live pose,
  * stacked at their real heights and open on the starboard side like a doll's house, and the map camera rides with her:
  * the real city, marina, harbour boats and sea go by outside as she cruises out and back. The map's own yacht is hidden
- * meanwhile, since these decks stand in for her. People on board are visitors and crew figures, never agents.
+ * meanwhile, since these decks stand in for her. People on board are visitors and crew figures, plus the named agents the city map shows on this sailing (Living City, 2026-12-04).
  */
 type Item={p:[number,number,number];s:[number,number,number];c:string;r?:number};
 const WHITE='#f1f0ec',HULL='#a4a9ac',BOOT='#2c3134',GLASS='#8fa9b6',INK='#2b2a28',FABRIC='#ece6d8',WOOD='#8a6a4c';
@@ -107,13 +116,25 @@ function Decks({view,open,night}:{view:YachtView;open:1|-1;night:boolean}){
  const items=useMemo(()=>decks.flatMap(d=>deckItems(d,DECK_FLOOR[d],open)),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- decks follows view
   [view,open]);
- const people=useMemo(()=>peopleOnBoard().filter(p=>decks.includes(p.deck)),
+ // The agents the city map shows on this sailing, on the main deck's aft sofa and stern rail: the same places the
+ // map gives them (routinePose YACHT_PLACES, map units times K). Visitors make room for them.
+ const routines=useRoutines();
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),5_000);return()=>window.clearInterval(id);},[]);
+ const named=useMemo(()=>decks.includes(1)?yachtAboard(routines,now).slice(0,YACHT_PLACES.length).map((id,i)=>({id,x:YACHT_PLACES[i].x*K,z:YACHT_PLACES[i].z*K,sit:YACHT_PLACES[i].sit})):[],
   // eslint-disable-next-line react-hooks/exhaustive-deps -- decks follows view
-  [view]);
+  [view,routines,now]);
+ const people=useMemo(()=>peopleOnBoard().filter(p=>decks.includes(p.deck)&&!(p.deck===1&&named.some(n=>Math.hypot(n.x-p.x,n.z-p.z)<1.6))),
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- decks follows view
+  [view,named]);
  const single=view!==-1&&view!=='sundeck';
  return <>
   {decks.map(d=><DeckPlate key={d} deck={d} y={DECK_FLOOR[d]}/>)}
   <Boxes items={items} night={night}/>
+  {named.map(n=>{const who=identityFor(n.id,catalog.agents);return <group key={n.id} position={[n.x,DECK_FLOOR[1]+.04,n.z]} rotation={[0,Math.PI/2,0]} scale={1.35}>
+   <AgentFigure figure={cityFigureFor(n.id)} height={1.3} seatY={n.sit?YACHT_SOFA.seat*K/1.35:null}/>
+   <Html position={[0,1.6,0]} center distanceFactor={DISTANCE*.55} zIndexRange={[7,0]} style={{pointerEvents:'none'}}><span className="circa-resident-chip" aria-label={`${who.name}, AI agent, aboard the Atlas yacht`}><AgentAvatar identity={who} size={22}/><b>{who.name.split(' ')[0]}</b></span></Html>
+  </group>;})}
   {people.map((p,i)=><group key={`${view}-${i}`} position={[p.x,DECK_FLOOR[p.deck]+.04,p.z]} scale={1.35}>{p.seated?<SeatedPerson x={0} z={0} color={CLOTHES[i%CLOTHES.length]}/>:<Person x={0} z={0} color={CLOTHES[i%CLOTHES.length]}/>}</group>)}
   {/* Names as small quiet tags on the far side that never take a click: deck names for the whole yacht, room names on one deck. */}
   {view===-1&&decks.map(d=><Html key={`deck-${d}`} position={[DECK_SPAN[d][0]+1.5,DECK_FLOOR[d]+2.6,-open*(halfBeam(DECK_SPAN[d][0]+4)-.6)]} center distanceFactor={DISTANCE} zIndexRange={[6,0]} style={{pointerEvents:'none'}}><span className="ride-room-tag yacht">{DECKS[d]}</span></Html>)}

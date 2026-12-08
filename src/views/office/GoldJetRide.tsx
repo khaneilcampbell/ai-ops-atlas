@@ -7,8 +7,15 @@ import {fleetPose} from '../map3d/flightSchedule';
 import {GOLD_JET_SLOT,goldJetLive,goldJetState} from '../map3d/goldJetPlan';
 import {goldJetRide} from '../map3d/goldJetIds';
 import {SeatedPerson} from './InteriorPrimitives';
+import {AgentFigure} from './AgentFigure';
+import {goldJetAboard,jetSeating} from '../map3d/outingPresence';
+import {useRoutines} from '../../routine/useRoutineOps';
+import {cityFigureFor} from '../../registry/cityFigures';
+import {identityFor} from '../../registry/identity';
+import {catalog} from '../../catalog';
+import {AgentAvatar} from '../../components/AgentIdentity';
 import {cabinToMap,rideView} from './goldJetOutsidePlan';
-import {CABIN_FLOOR_DROP,JET_CABIN as C,JET_ROOMS,cabinHalfWidth,roomCentreX,seatedPassengers,type JetRoom} from './goldJetInteriorPlan';
+import {CABIN_FLOOR_DROP,JET_CABIN as C,JET_ROOMS,JET_SEATS,cabinHalfWidth,roomCentreX,type JetRoom} from './goldJetInteriorPlan';
 
 /**
  * Riding the gold jet inside the map (Khaneil, 2026-11-13: "I want to see Atlas design clearly like im outside the map
@@ -127,14 +134,24 @@ function Ends(){
 /** drei Html scale: the tags are sized for the cutaway's usual distance and shrink as you pull back. Map units, since
  * the cabin is drawn at map scale. */
 const DISTANCE=1.6;
+/** A named agent seated in the cabin: its city rig at the unnamed passengers' size, hips on the same seat. */
+const NAMED_HEIGHT=1.45,NAMED_SEAT=.55;
 /** The cabin, its outside and its passengers, in cabin metres. */
 function Cabin({night}:{night:boolean}){
  const cabin=useMemo(cabinItems,[]),windows=useMemo(()=>windowItems(night),[night]);
- const seats=seatedPassengers(goldJetState(goldJetLive.clock,goldJetLive.circuit).aboard);
+ // The named agents the city map shows riding the jet sit in the first seats, in their own looks; the unnamed
+ // passengers who boarded at the gate fill the rest (outingPresence.ts, the same read as the map's).
+ const routines=useRoutines();
+ const seating=jetSeating(goldJetAboard(routines,Date.now()),goldJetState(goldJetLive.clock,goldJetLive.circuit).aboard,JET_SEATS.length);
+ const unnamed=JET_SEATS.slice(seating.named.length,seating.named.length+seating.unnamed);
  return <>
   <Shell night={night}/><Ends/>
   <Boxes items={cabin.solid} night={night}/><Boxes items={cabin.glow} glow/><Boxes items={windows} glow/>
-  {seats.map((p,i)=><group key={i} position={[p.x,.05,p.z]} rotation={[0,p.yaw,0]} scale={1.15}><SeatedPerson x={0} z={0} color={CLOTHES[i%CLOTHES.length]}/></group>)}
+  {seating.named.map((id,i)=>{const p=JET_SEATS[i],who=identityFor(id,catalog.agents);return <group key={id} position={[p.x,.05,p.z]} rotation={[0,p.yaw+Math.PI,0]} scale={1.15}>
+   <AgentFigure figure={cityFigureFor(id)} height={NAMED_HEIGHT} seatY={NAMED_SEAT}/>
+   <Html position={[0,1.75,0]} center distanceFactor={DISTANCE} zIndexRange={[7,0]} style={{pointerEvents:'none'}}><span className="circa-resident-chip" aria-label={`${who.name}, AI agent, aboard the Atlas Gold Jet`}><AgentAvatar identity={who} size={22}/><b>{who.name.split(' ')[0]}</b></span></Html>
+  </group>;})}
+  {unnamed.map((p,i)=><group key={i} position={[p.x,.05,p.z]} rotation={[0,p.yaw,0]} scale={1.15}><SeatedPerson x={0} z={0} color={CLOTHES[i%CLOTHES.length]}/></group>)}
   {/* Room names: small quiet tags low on the far wall that scale with distance, so they read without covering the cabin. */}
   {JET_ROOMS.map(r=><Html key={r.id} position={[roomCentreX(r),2.9,-cabinHalfWidth()+.6]} center distanceFactor={DISTANCE} zIndexRange={[6,0]} style={{pointerEvents:'none'}}><span className="gold-jet-room-tag">{r.name}</span></Html>)}
  </>;

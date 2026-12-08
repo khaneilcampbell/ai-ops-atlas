@@ -26,7 +26,7 @@ describe("Agents > Roster", () => {
   });
 
   it("shows each agent's readiness in the spec's words, with observed runs taking precedence", () => {
-    expect(rows.find((r) => r.id === "market-research")?.readiness.status).toBe("Unconfigured");
+    expect(rows.find((r) => r.id === "market-research")?.readiness.status).toBe("On request");
     expect(rows.find((r) => r.id === "benjaire-product-lab")?.readiness.status).toBe("Available");
     const live = buildRoster(catalog.agents, entries, new Map([["benjaire-product-lab", { status: "failed" as const }]]));
     expect(live.find((r) => r.id === "benjaire-product-lab")?.readiness.status).toBe("Failed");

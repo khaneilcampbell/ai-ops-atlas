@@ -5,8 +5,8 @@ import {hullHalf} from '../map3d/yachtGeometry';
  * Inside Atlas: all four decks from Khaneil's reference deck plan (2026-11-13: "For the interior all
  * four decks"), in metres. x runs along the length (stern -29, bow +29), z across (port negative).
  * Rooms are measured off the reference plan's proportions; the furniture is schematic.
- * People on board are visitors and crew figures only: no agents are assigned (Khaneil, 2026-11-13:
- * "just add people dont assign agent yet to the yacht").
+ * People on board are visitors and crew figures (Khaneil, 2026-11-13). Since 2026-12-04 the named agents the city map
+ * shows on a sailing sit on the main deck's aft sofa too (office/YachtRide.tsx), so inside matches outside.
  */
 export const YACHT_INTERIOR={length:58,deckH:3.2,wall:2.5,lowWall:1,explode:5.2} as const;
 /** Metres per map unit. */
@@ -57,7 +57,7 @@ export const ROOMS:Room[]=[
  {id:'sun-bar',deck:3,name:'Bar',what:'Bar with stools and a day head',x0:-7.6,x1:-1.5,z0:-4.4,z1:4.4,floor:TEAK,kind:'bar',open:true},
  {id:'jacuzzi',deck:3,name:'Jacuzzi',what:'Jacuzzi under the hard top, with seating round it',x0:-1.5,x1:9.5,z0:-3.8,z1:3.8,floor:TEAK,kind:'jacuzzi',open:true},
 ];
-export const STATUS='Planned · Visual yacht · No agents assigned';
+export const STATUS='Planned · Visual yacht · No agents work aboard';
 
 /** A room's centre. */
 export const roomCentre=(r:Room):[number,number]=>[(r.x0+r.x1)/2,(r.z0+r.z1)/2];

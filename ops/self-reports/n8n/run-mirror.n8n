@@ -1,0 +1,6 @@
+// ==== Plan Run Mirror (n8n Code node). One item per batch of runs Build Reports read this cycle, for the
+// "Record Runs in Atlas" HTTP node, which POSTs each to /api/hooks/data/runs/mirror with the "Atlas reports"
+// credential (docs/agent-self-reports.md, Every run in the Atlas database). Status, times and workflow id
+// only. No batches (nothing read): no items, so the HTTP node does not run.
+const B = $('Build Reports').first().json;
+return (B.mirror || []).filter((runs) => runs.length).map((runs, i) => ({ json: { batch: i + 1, of: B.mirror.length, runs } }));

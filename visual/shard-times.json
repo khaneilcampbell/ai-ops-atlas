@@ -9,6 +9,7 @@
   "agent-presence.visual.ts": 89,
   "agent-profiles.visual.ts": 141,
   "agent-routine.visual.ts": 5,
+  "agent-travel.visual.ts": 5,
   "airport.visual.ts": 188,
   "alerts.visual.ts": 62,
   "atlas-galleria.visual.ts": 5,
@@ -31,6 +32,7 @@
   "career-studio-lead.visual.ts": 30,
   "central-hub.visual.ts": 172,
   "circa.visual.ts": 5,
+  "city-spots.visual.ts": 5,
   "city-agents.visual.ts": 5,
   "city-realism.visual.ts": 0,
   "city-scale.visual.ts": 5,
@@ -82,6 +84,7 @@
   "la-palms.visual.ts": 5,
   "labels.visual.ts": 181,
   "landing-runway.visual.ts": 247,
+  "life-strategy.visual.ts": 0,
   "lobby-ground.visual.ts": 5,
   "map-controls.visual.ts": 145,
   "map-guard.visual.ts": 5,
@@ -99,6 +102,7 @@
   "n8n-start.visual.ts": 50,
   "named-agents.visual.ts": 5,
   "night-lights.visual.ts": 5,
+  "nina-dashboard.visual.ts": 5,
   "nyc-streets.visual.ts": 5,
   "occupancy.visual.ts": 0,
   "office-life.visual.ts": 72,
@@ -133,5 +137,7 @@
   "workflow-design.visual.ts": 60,
   "workflow-execution.visual.ts": 51,
   "yacht-ride.visual.ts": 5,
-  "zoom-haze.visual.ts": 198
+  "zoom-haze.visual.ts": 198,
+  "living-city-social.visual.ts": 5,
+  "social-intelligence.visual.ts": 5
 }
