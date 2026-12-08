@@ -3,19 +3,20 @@ import { DEPARTMENTS, WORK_KINDS, type WorkKind } from "../missions/departments"
 import { agentReadiness, mayTakeWork } from "../missions/agentReadiness";
 import { fingerprintOf, type AgentFact } from "./goalEngine";
 
-// Atlas Intelligence 2.0, Phase 4: a skills registry and team selection across a department.
+// Atlas Intelligence 2.0, Phase 4: work kind versions and team selection across a department.
 //
-// A skill is a work kind the planner already knows (src/missions/departments.ts WORK_KINDS); there is
-// no second list. Each skill gets a version: a fingerprint of what defines it (tools, autonomy level,
-// evidence rule, local or not), so a change to any of those shows as a new version and a saved plan
-// can tell it was made against an older one.
+// These are the work kinds the planner already knows (src/missions/departments.ts WORK_KINDS); there is
+// no second list. They are not skills: agent skills live in the skill registry (catalog/skills,
+// src/skills/registry.ts, #669). Each work kind gets a version: a fingerprint of what defines it (tools,
+// autonomy level, evidence rule, local or not), so a change to any of those shows as a new version and a
+// saved plan can tell it was made against an older one.
 //
-// teamFor() ranks who could do a skill: the work kind's lead and the department's other leads, plus
-// any agent granted every tool the skill needs. Only agents that may take work (agentReadiness) and
+// teamFor() ranks who could do a work kind: its lead and the department's other leads, plus any agent
+// granted every tool the work kind needs. Only agents that may take work (agentReadiness) and
 // hold every tool are eligible. The planner still assigns the lead; this explains the alternatives
 // and is what a contract-aware preference (agent mission contracts) plugs into later via `prefer`.
 
-export interface Skill {
+export interface WorkKindVersion {
   id: string;
   label: string;
   department: string;
@@ -28,7 +29,7 @@ export interface Skill {
 
 const versionOf = (w: WorkKind) => fingerprintOf(JSON.stringify([[...w.tools].sort(), w.level, w.evidence, !!w.local]));
 
-export const SKILLS: readonly Skill[] = WORK_KINDS.map((w) => ({
+export const WORK_KIND_VERSIONS: readonly WorkKindVersion[] = WORK_KINDS.map((w) => ({
   id: w.id,
   label: w.label,
   department: DEPARTMENTS.find((d) => d.id === w.department)?.name ?? w.department,
@@ -39,11 +40,11 @@ export const SKILLS: readonly Skill[] = WORK_KINDS.map((w) => ({
   version: versionOf(w),
 }));
 
-export const skillById = (id: string) => SKILLS.find((s) => s.id === id);
+export const workKindVersionById = (id: string) => WORK_KIND_VERSIONS.find((s) => s.id === id);
 
-/** Skills whose definition changed since a plan was made (by id → version). */
-export const changedSkills = (saved: Readonly<Record<string, string>>): string[] =>
-  Object.entries(saved).filter(([id, v]) => skillById(id) && skillById(id)!.version !== v).map(([id]) => id);
+/** Work kinds whose definition changed since a plan was made (by id → version). */
+export const changedWorkKinds = (saved: Readonly<Record<string, string>>): string[] =>
+  Object.entries(saved).filter(([id, v]) => workKindVersionById(id) && workKindVersionById(id)!.version !== v).map(([id]) => id);
 
 export interface Candidate {
   agentId: string;
@@ -56,11 +57,11 @@ export interface Candidate {
 }
 
 /**
- * Who could do this skill, best first. `prefer` lists agent ids to rank first among the eligible
+ * Who could do this work kind, best first. `prefer` lists agent ids to rank first among the eligible
  * (an agent mission contract that serves the objective's goal, once those exist).
  */
-export function teamFor(skillId: string, agents: readonly AgentFact[], prefer: readonly string[] = []): Candidate[] {
-  const w = WORK_KINDS.find((k) => k.id === skillId);
+export function teamFor(workKindId: string, agents: readonly AgentFact[], prefer: readonly string[] = []): Candidate[] {
+  const w = WORK_KINDS.find((k) => k.id === workKindId);
   if (!w || w.local) return [];
   const dept = DEPARTMENTS.find((d) => d.id === w.department);
   const ids = new Map<string, Candidate["role"]>([[w.lead, "lead"]]);

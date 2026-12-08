@@ -21,7 +21,7 @@ settings done), **Simulated** (dry run only), **Planned**.
 | 1c | Plan an objective from the header search and building panels (opens Mission Control with the words) | Implemented, tested |
 | 2 | Executive briefing: saved objectives and missions in the Compass daily, weekly and monthly reports (page and scheduled site report) | Implemented, tested; the n8n schedule stays a draft until Khaneil publishes it |
 | 3 | Memory rules for an objective: verified facts vs labelled leads, provenance line, retrieval budget, personal domains closed (`memory.ts`) | Implemented (logic), tested; relationship table proposed only ([memory.md](memory.md)) |
-| 4 | Skills registry from work kinds with versions; team ranking across a department (`skills.ts`) | Implemented (logic), tested |
+| 4 | Work kind versions; team ranking across a department (`workKinds.ts`). Agent skills are the separate skill registry (#669) | Implemented (logic), tested |
 | 5 | Execution events `objective.*` and `task.*` in `mission_events`' shape (`events.ts`) | Implemented (logic), tested; not written to the database yet |
 | 6 | Weighted decision matrix that files Khaneil's choice in the Compass decision journal (`decisions.ts`) | Implemented (logic), tested; no screen yet |
 | 7 | Evaluation set with a pass-all gate; model routing per plan step, tier 0 while AI spend is paused (`evaluation.ts`) | Implemented, tested; simulated (no model calls until Jan 1) |
@@ -48,7 +48,7 @@ migration applied without his OK; no new tabs; agents get desks, buildings don't
 - `src/objectives/persist.ts` + `server/data/strategy.ts` `saveObjective`, `confirmObjective`: saved objectives.
 - `src/objectives/entry.ts`: header search and building panel entry points.
 - `src/strategy/reports.ts` "Mission Control" fact; `server/data/strategyReports.ts` reads missions by state.
-- `src/objectives/memory.ts`, `skills.ts`, `events.ts`, `decisions.ts`, `evaluation.ts`, `improvements.ts`, `city.ts`.
+- `src/objectives/memory.ts`, `workKinds.ts`, `events.ts`, `decisions.ts`, `evaluation.ts`, `improvements.ts`, `city.ts`.
 - Not done, on purpose: no migration (the memory relationship table is a proposal), no n8n workflow,
   no model calls, no 3D change. The event rows aren't written yet: the missions engine writes them
   once an objective is linked to a mission (after #630 adds goal linking).

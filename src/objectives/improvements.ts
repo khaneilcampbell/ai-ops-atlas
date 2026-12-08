@@ -1,6 +1,6 @@
 import type { ObjectiveRecord } from "./goalEngine";
 import type { EvalResult } from "./evaluation";
-import { teamFor } from "./skills";
+import { teamFor } from "./workKinds";
 import type { AgentFact } from "./goalEngine";
 
 // Atlas Intelligence 2.0, Phase 8: improvement proposals. Atlas looks at what got in an objective's

@@ -346,17 +346,17 @@ describe("Phase 3: memory for an objective", () => {
   });
 });
 
-describe("Phase 4: skills registry and team selection", () => {
-  it("one versioned skill per work kind; a changed definition shows as a new version", async () => {
-    const { SKILLS, changedSkills, skillById } = await import("./skills");
+describe("Phase 4: work kind versions and team selection", () => {
+  it("one version per work kind; a changed definition shows as a new version", async () => {
+    const { WORK_KIND_VERSIONS, changedWorkKinds, workKindVersionById } = await import("./workKinds");
     const { WORK_KINDS } = await import("../missions/departments");
-    expect(SKILLS.map((s) => s.id)).toEqual(WORK_KINDS.map((w) => w.id));
-    const v = skillById("commercial.pricing")!.version;
+    expect(WORK_KIND_VERSIONS.map((s) => s.id)).toEqual(WORK_KINDS.map((w) => w.id));
+    const v = workKindVersionById("commercial.pricing")!.version;
     expect(v).toMatch(/^[0-9a-f]{8}$/);
-    expect(changedSkills({ "commercial.pricing": v, "research.market": "00000000", "no.such": "x" })).toEqual(["research.market"]);
+    expect(changedWorkKinds({ "commercial.pricing": v, "research.market": "00000000", "no.such": "x" })).toEqual(["research.market"]);
   });
   it("ranks the eligible lead first and explains every alternative", async () => {
-    const { teamFor } = await import("./skills");
+    const { teamFor } = await import("./workKinds");
     const team = teamFor("commercial.pricing", AGENTS);
     expect(team[0]).toMatchObject({ agentId: "commerce-operations-manager", role: "lead" });
     for (const c of team) expect(c.why.length).toBeGreaterThan(5);
