@@ -1,0 +1,1 @@
+- 2026-12-04 · Every agent's runs from n8n and GitHub can now be saved in the Atlas database by the daily self-reports, so each agent's page and work report shows its real history (switches on once the self-reports key is set up)

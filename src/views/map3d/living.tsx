@@ -1,4 +1,4 @@
-import {MODELS,SCALE} from "./vehicleModels";
+import {ATLAS_POD,MODELS,SCALE,atlasPodGlass} from "./vehicleModels";
 import {SkyBalloons} from "./SkyBalloons";
 import { MAP_FLEET } from "./mapFleet";
 import { beginPedestrianFrame, reportPedestrian, pedestrianAllowed } from "./doorTraffic";
@@ -18,7 +18,7 @@ import { planHarbourPlatform, harbourAccess, harbourParts, type HarbourPlan } fr
 import { walkPoint } from "./hillsCommunityPlan";
 import { trafficFlow } from "./trafficFlow";
 import { harbourLoop, yachtBerth } from "./yachtPlan";
-import { planVehicles, planDealershipTraffic, planHighwayTraffic, vehicleAt, vehicleVisible, VEHICLE_LIVERY, trafficJunctions, MAX_VEHICLES } from "./vehicles";
+import { CAR_POSES, planVehicles, planDealershipTraffic, planHighwayTraffic, vehicleAt, vehicleVisible, VEHICLE_LIVERY, trafficJunctions, MAX_VEHICLES } from "./vehicles";
 import { travelPlan, TRAVEL_CLOCK } from "./travelLoops";
 import { FigureMeshes, useFigures } from "./CityFigures";
 
@@ -313,12 +313,15 @@ export function Vehicles({ scene, g, m, moving }: { scene: Scene3D; g: G; m: M; 
   // Three of the city's cars run the travel loops' shuttle rounds (travelLoops.ts), so the fleet stays the same size.
   const plans = useMemo(() => { const travel = travelPlan(scene), shuttles = travel?.shuttles.map((s) => s.plan) ?? []; return [...planVehicles(scene).slice(0, MAX_VEHICLES - shuttles.length), ...shuttles, ...(travel?.traffic ?? []), ...planDealershipTraffic(scene), ...planHighwayTraffic(scene)]; }, [scene]);
   const parts = useMemo(() => plans.flatMap((v, i) => MODELS[v.kind].parts.map((p) => ({ v: i, p, color: p.color ?? v.color }))), [plans]);
+  // The Atlas cars' windows: see-through, so the agent riding inside shows (atlasPod.ts, routinePose carRiderPose).
+  const panes = useMemo(() => plans.flatMap((v, i) => (v.kind === "atlas" ? atlasPodGlass().map((p) => ({ v: i, p })) : [])), [plans]);
   // Shared car following (trafficFlow.ts): each vehicle's own progress along its route.
   const flow = useMemo(() => trafficFlow(plans, trafficJunctions(scene), () => (TRAVEL_CLOCK.live ? TRAVEL_CLOCK.t : undefined)), [plans, scene]);
   const mats = useMemo(
     () => ({
       head: focusable(new THREE.MeshStandardMaterial({ color: "#f3ead4", emissive: "#fff1d2", emissiveIntensity: 0, roughness: 0.4 })),
       tail: focusable(new THREE.MeshStandardMaterial({ color: "#7a2c27", emissive: "#ff4434", emissiveIntensity: 0, roughness: 0.5 })),
+      glass: new THREE.MeshStandardMaterial({ color: ATLAS_POD.glass, transparent: true, opacity: 0.28, roughness: 0.08, metalness: 0.1, depthWrite: false }),
     }),
     [],
   );
@@ -327,6 +330,7 @@ export function Vehicles({ scene, g, m, moving }: { scene: Scene3D; g: G; m: M; 
   const heads = useRef<THREE.InstancedMesh>(null);
   const tails = useRef<THREE.InstancedMesh>(null);
   const pools = useRef<THREE.InstancedMesh>(null);
+  const glass = useRef<THREE.InstancedMesh>(null);
   const tmp = useMemo(() => ({ base: new THREE.Matrix4(), part: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, "YZX"), p: new THREE.Vector3(), s: new THREE.Vector3(), one: new THREE.Quaternion() }), []);
   const yaw = useRef<number[]>([]);
   const pitch = useRef<number[]>([]);
@@ -346,6 +350,7 @@ export function Vehicles({ scene, g, m, moving }: { scene: Scene3D; g: G; m: M; 
     };
     const pose = plans.map((v, i) => {
       const at = vehicleAt(v, flow.times[i]);
+      if (v.atlasCar) CAR_POSES.set(v.id, at);
       yaw.current[i] = ease(yaw.current[i], Math.atan2(-at.dz, at.dx), 7);
       pitch.current[i] = ease(pitch.current[i], Math.atan(at.slope), 10);
       tmp.e.set(0, yaw.current[i], pitch.current[i]);
@@ -357,6 +362,11 @@ export function Vehicles({ scene, g, m, moving }: { scene: Scene3D; g: G; m: M; 
       mesh.setMatrixAt(k, tmp.base.multiplyMatrices(pose[i], tmp.part));
     };
     parts.forEach(({ v, p }, k) => put(b, k, v, p.at[0], p.at[1], p.at[2], p.size[0], p.size[1], p.size[2]));
+    const gl = glass.current;
+    if (gl) {
+      panes.forEach(({ v, p }, k) => put(gl, k, v, p.at[0], p.at[1], p.at[2], p.size[0], p.size[1], p.size[2]));
+      gl.instanceMatrix.needsUpdate = true;
+    }
     plans.forEach((v, i) => {
       const md = MODELS[v.kind];
       for (const sd of [0, 1]) {
@@ -396,6 +406,7 @@ export function Vehicles({ scene, g, m, moving }: { scene: Scene3D; g: G; m: M; 
     <group name="atlas-road-traffic">
       {plans.map((v,i)=><VehicleBadge key={v.id} plan={v} time={()=>flow.times[i]} />)}
       <instancedMesh ref={body} args={[g.box, m.plain, parts.length]} castShadow frustumCulled={false} raycast={() => null} />
+      {panes.length > 0 && <instancedMesh ref={glass} args={[g.box, mats.glass, panes.length]} renderOrder={2} frustumCulled={false} raycast={() => null} />}
       <instancedMesh ref={heads} args={[g.ball, mats.head, plans.length * 2]} frustumCulled={false} raycast={() => null} />
       <instancedMesh ref={tails} args={[g.box, mats.tail, plans.length * 2]} frustumCulled={false} raycast={() => null} />
       <instancedMesh ref={pools} args={[g.cyl, m.pool, plans.length]} frustumCulled={false} raycast={() => null} />

@@ -12,7 +12,7 @@ for (const width of [1512, 390])
     mkdirSync(out, { recursive: true });
     await goTo(page, "Agents");
     await page.getByRole("tab", { name: "Roster" }).click();
-    await expect(page.locator("table.roster tbody tr[data-id]")).toHaveCount(20); // 20 agents (Trade Desk and Market Research joined in #518, Career Studio Lead in #546); Leila's 5 skills sit on her row
+    await expect(page.locator("table.roster tbody tr[data-id]")).toHaveCount(18); // 18 since Hana and Tomás folded into Daniel (2026-12-06); 20 agents (Trade Desk and Market Research joined in #518, Career Studio Lead in #546); Leila's 5 skills sit on her row
     await page.locator('table.roster tr[data-id="benjaire-inquiry-manager"]').click();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/roster-${width}.png` });

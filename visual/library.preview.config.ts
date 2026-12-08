@@ -4,7 +4,7 @@ import { defineConfig, mergeConfig, type Plugin } from "vite";
 import base from "../vite.config";
 import type { D1, D1Statement } from "../server/live";
 import { ingestOutputs, LIBRARY_APP_HOOK, receiveOutputs, routeOutputs, routeOutputsForApp, type Bucket, type OutputsEnv } from "../server/outputs";
-import { LIBRARY_DEV_TOKEN, librarySamples } from "./libraryFixtures";
+import { LIBRARY_DEV_TOKEN, librarySamples, workReportSamples } from "./libraryFixtures";
 
 // A click-around preview of the Output Library, for looking before a merge:
 //   npm run preview:library   then open http://localhost:5226 and press Library in the map toolbar.
@@ -13,6 +13,8 @@ import { LIBRARY_DEV_TOKEN, librarySamples } from "./libraryFixtures";
 // development examples through the real ingest path. Every record is marked as an example and the
 // drawer says so; nothing here is Atlas storage, and nothing persists after the server stops.
 // POST more with: curl -X POST localhost:5226/api/hooks/outputs -H "authorization: Bearer <LIBRARY_DEV_TOKEN>" -d @body.json
+// LIBRARY_PREVIEW_WORK_REPORTS=<folder> files the agent work reports the self-reports engine wrote there
+// (the Work report tab in an agent's panel); without it, a made-up example sits under site-builder.
 // LIBRARY_PREVIEW_STORAGE=off previews the "file storage not connected" state.
 // LIBRARY_PREVIEW_MAC=1 previews the Mac app's Library in the browser: a stand-in for the app's Rust
 // shell (macShim below) asks the real read-only route /api/hooks/library with a development sync key,
@@ -89,7 +91,7 @@ const libraryApi = (): Plugin => {
   const env: OutputsEnv = { LIVE: sqliteD1(), AGENT_FEED_TOKEN: LIBRARY_DEV_TOKEN, USAGE_SYNC_TOKEN: MAC_DEV_SYNC_KEY, LIBRARY_ENV: "development", ...(process.env.LIBRARY_PREVIEW_STORAGE === "off" ? {} : { OUTPUTS: bucket }) };
   const opts = { sample: true, sleep: async () => {} };
   const seeded = (async () => {
-    for (const s of librarySamples(Date.now())) {
+    for (const s of [...librarySamples(Date.now()), ...workReportSamples(Date.now())]) {
       bucket.failNext = s.failStorage ? 100 : 0;
       await ingestOutputs(env, s.body, { ...opts, now: () => Date.parse(s.body.source.producedAt ?? new Date().toISOString()) });
     }

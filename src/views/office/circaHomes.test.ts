@@ -22,6 +22,13 @@ describe("Agents at home in Ellipse Residences",()=>{
     expect(new Set(working.map(j=>j.home.unit)).size).toBe(Math.min(working.length,24));
   });
 
+  it("gives a flatmate its own place in a shared apartment (Team Residence Towers full, 2026-12-06)",()=>{
+    const job=jobs.find(j=>!j.offDuty)!;
+    const pair=circaResidents([job,{...job,agentId:`${job.agentId}-flatmate`}]);
+    expect(pair.map(r=>r.roommate)).toEqual([0,1]);
+    expect(pair[0].home.unit).toBe(pair[1].home.unit);
+  });
+
   it("reads tower, floor and layout from the unit number",()=>{
     expect(circaHome("301")).toEqual({level:2,tower:"west",unit:"301",layout:"01"});
     expect(circaHome("605")).toEqual({level:5,tower:"east",unit:"605",layout:"02"});

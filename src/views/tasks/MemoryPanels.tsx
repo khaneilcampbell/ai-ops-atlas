@@ -1,9 +1,14 @@
 import "../../styles/tasks.css";
-import { useState } from "react";
-import { reviewMemory, useAgentMemory, type AgentMemoryState } from "../../data/client";
+import "../../styles/memory-center.css";
+import { lazy, Suspense, useState } from "react";
+import { canDecide, reviewMemory, useAgentMemory, type AgentMemoryState } from "../../data/client";
+import { readableTitle } from "../../data/memoryIntel";
 import { confidenceOf, DECISION_LABEL, MEMORY_CATEGORY_LABEL, MEMORY_KIND_LABEL, PREPARE_DECISIONS, type AgentMemory, type MemoryOverview, type MemoryRow } from "../../data/memory";
+import { DATABASE_HOST, DATABASE_URL } from "../../data/records";
 import { relative } from "../../lib/time";
 import { formatDateTime } from "../../lib/timezone";
+
+const MemoryCenter = lazy(() => import("./MemoryCenter"));
 
 // Agent memory from the Atlas database (migration 0003): in the Task Center's database card (what
 // waits for Khaneil to verify, what the pre-run checks decided and saved) and on each agent's
@@ -56,7 +61,9 @@ function MemoryItem({ m, onReview, refresh }: { m: MemoryRow; onReview: typeof r
   return (
     <li className="list-row">
       <span className="grow">
-        <span className="title db-wrap">{m.title}</span>
+        <span className="title db-wrap" title={m.title}>
+          {readableTitle(m).text}
+        </span>
         <div className="meta">
           {MEMORY_KIND_LABEL[m.kind]} · {MEMORY_CATEGORY_LABEL[m.category]} · {trustLine(m)}
         </div>
@@ -90,9 +97,21 @@ function MemoryItem({ m, onReview, refresh }: { m: MemoryRow; onReview: typeof r
 /** The Task Center database card's memory row: counts, what pre-run checks decided, and what waits for review. */
 export function MemorySection({ memory, refresh, onReview }: { memory: MemoryOverview; refresh: () => void; onReview: typeof reviewMemory | null }) {
   const decided = PREPARE_DECISIONS.filter((d) => memory.decisions30d[d]);
+  const [open, setOpen] = useState(false);
   return (
     <div className="db-memory">
       <div className="section-title">Agent memory</div>
+      <div className="db-memory-open">
+        <button type="button" className="btn small primary" onClick={() => setOpen(true)} disabled={!canDecide()} title={canDecide() ? undefined : "Shows on the Atlas web page"}>
+          Open Memory Intelligence Center
+        </button>
+        <span className="muted small">Readable cards, the review queue, repeat copies and disagreements, and Ask Memory.</span>
+      </div>
+      {open && (
+        <Suspense fallback={null}>
+          <MemoryCenter phone={typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches} onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
       <div className="db-counts">
         <span>
           <b>{memory.counts.live}</b> memories
@@ -131,6 +150,18 @@ export function MemorySection({ memory, refresh, onReview }: { memory: MemoryOve
   );
 }
 
+/** Fine print naming the database a view reads, bottom right. */
+export function DbSource() {
+  return (
+    <p className="db-source">
+      Source:{" "}
+      <a href={DATABASE_URL} target="_blank" rel="noreferrer" title="Open the Atlas database in Supabase">
+        {DATABASE_HOST}
+      </a>
+    </p>
+  );
+}
+
 /** Agent page → Operations: what the database remembers about this agent. */
 export function AgentMemoryPanel({ agentId }: { agentId: string }) {
   return <AgentMemoryView data={useAgentMemory(agentId)} />;
@@ -151,6 +182,7 @@ export function AgentMemoryView({ data }: { data: AgentMemoryState }) {
       ) : (
         <AgentMemoryBody value={data.value} />
       )}
+      <DbSource />
     </section>
   );
 }
