@@ -101,6 +101,35 @@ describe("NINA-005 career alignment", () => {
     expect(r.findings.map((f) => f.key)).toEqual(["contact", "jobtitle", "title-role"]);
     expect(r.findings.find((f) => f.key === "title-role").detail).toContain("Engineer");
   });
+  const grace = (text, status = 200) => ({ statusCode: status, body: { agent: "career-studio-lead", items: text == null ? [] : [{ outputId: "out_g", version: 2, title: "Qualified opportunity", approvedByKhaneil: false, text }] } });
+  const table = "**AI Sales Engineer, (US)** at Arize AI (United States)\n\n| Requirement | Must have | Status | Facts |\n|---|---|---|---|\n| Proficiency in Python or TypeScript | yes | partial | F23 |\n| Lead product demonstrations and Proof of Concept motions with prospective buyers | yes | gap | - |\n| Experience aligning Sales, Product and Engineering | no | partial | F25 |\n";
+  it("reads the must-haves from Grace's qualified opportunity in the Output Library", () => {
+    const r = E.requirementsFromLibrary(grace(table));
+    expect(r.requirements).toEqual(["Proficiency in Python or TypeScript", "Lead product demonstrations and Proof of Concept motions with prospective buyers"]);
+    expect(r.source).toEqual({ outputId: "out_g", version: 2, title: "AI Sales Engineer, (US) at Arize AI", approvedByKhaneil: false });
+  });
+  it("never guesses requirements: an unreadable Library, no file or no table is a gap", () => {
+    expect(E.requirementsFromLibrary(grace(table, 401)).gap).toContain("HTTP 401");
+    expect(E.requirementsFromLibrary(grace(null)).gap).toContain("has not saved");
+    expect(E.requirementsFromLibrary(grace("Just prose")).gap).toContain("no requirements table");
+    const r = E.careerAlignment(good, E.requirementsFromLibrary(grace(table, 503)));
+    expect(r.facts.requirementCoverage).toBeNull();
+    expect(r.gaps).toEqual([expect.stringContaining("could not be read")]);
+  });
+  it("checks the site for Grace's requirements by their key words and cites the source", () => {
+    const site = { ...good, [SITE + "/about.html"]: page('<a href="https://www.linkedin.com/in/k">LinkedIn</a> Résumé. I write Python and TypeScript.') };
+    const r = E.careerAlignment(site, E.requirementsFromLibrary(grace(table)));
+    expect(r.facts.requirementCoverage).toBe("50%");
+    expect(r.facts.requirementSource.outputId).toBe("out_g");
+    expect(r.findings.map((f) => f.key)).toEqual(["req-" + "Lead product demonstrations and Proof of Concept".slice(0, 40)]);
+    expect(r.findings[0].detail).toContain("out_g v2");
+  });
+  it("matches short requirements on every term and long ones on half", () => {
+    expect(E.shownOnSite("Python", "python and sql")).toBe(true);
+    expect(E.shownOnSite("Python or TypeScript", "python only")).toBe(false);
+    expect(E.shownOnSite("Lead product demonstrations and proof of concept motions", "product demonstrations and a proof of concept")).toBe(true);
+    expect(E.requirementTerms("3+ years in a customer-facing role")).toEqual(["customer-facing"]);
+  });
   it("measures requirement coverage only from a supplied list", () => {
     const r = E.careerAlignment(good, ["n8n", "Python"]);
     expect(r.facts.requirementCoverage).toBe("0%");
