@@ -1,0 +1,1 @@
+- 2026-12-08 · Groundwork for GPT next to Claude: Atlas now decides every model call first, with a $20 OpenAI limit (Atlas stops at $18), per-agent budgets, a switch to turn OpenAI off, and an audit log. Nothing calls GPT yet.

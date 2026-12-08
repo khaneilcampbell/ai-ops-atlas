@@ -1,0 +1,166 @@
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it } from "vitest";
+import type { D1, D1Statement } from "../live";
+import { opsControl } from "../opsControl";
+import { gatewayHook, gatewaySummary, providerControl, reserve, type GatewayEnv, type ReserveRequest } from "./gateway";
+import { AGENT_INTELLIGENCE, allocatedUsd, PROVIDER_BUDGETS } from "../../src/intelligence/providers";
+
+// The intelligence gateway on real in-memory SQLite: every check fails closed, budgets and run
+// limits hold, the kill switches stop calls, and dry runs never spend.
+
+function sqliteD1(): D1 {
+  const db = new DatabaseSync(":memory:");
+  const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+    bind: (...a) => stmt(sql, a),
+    run: async () => db.prepare(sql).run(...(args as never[])),
+    all: async <T,>() => ({ results: db.prepare(sql).all(...(args as never[])) as T[] }),
+  });
+  return { prepare: (sql) => stmt(sql), batch: async (s) => Promise.all(s.map((x) => x.run())) };
+}
+
+const NOW = Date.parse("2026-12-08T12:00:00Z");
+const TOKEN = "g".repeat(40);
+const env = (over: Partial<GatewayEnv> = {}): GatewayEnv => ({ LIVE: sqliteD1(), INTELLIGENCE_GATEWAY_TOKEN: TOKEN, INTELLIGENCE_OPENAI: "on", INTELLIGENCE_ANTHROPIC: "on", ...over });
+let runN = 0;
+const ask = (over: Partial<ReserveRequest> = {}): ReserveRequest => ({ agent: "market-research", mode: "independent", taskType: "summary", runId: `exec-${++runN}`, call: 1, estInputTokens: 2_000, maxOutputTokens: 800, searches: 0, live: true, ...over });
+const hook = (action: string, body: unknown, token = TOKEN) => new Request(`https://x/api/hooks/intelligence/${action}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+
+describe("pilot budgets", () => {
+  it("fit under each provider's Atlas stop and platform limit", () => {
+    for (const p of ["openai", "anthropic"] as const) {
+      expect(PROVIDER_BUDGETS[p].atlasStopUsd).toBeLessThan(PROVIDER_BUDGETS[p].platformLimitUsd);
+      expect(allocatedUsd(p)).toBeLessThanOrEqual(PROVIDER_BUDGETS[p].platformLimitUsd);
+    }
+    expect(PROVIDER_BUDGETS.openai.platformLimitUsd).toBe(20);
+    expect(Object.keys(AGENT_INTELLIGENCE).sort()).toEqual(["atlas-executive", "atlas-release-manager", "career-studio-lead", "development-hub-lead", "documentation-lead", "market-research"]);
+  });
+});
+
+describe("intelligence gateway: reserve", () => {
+  it("allows a pilot call on the preferred provider with a light model for light work", async () => {
+    const a = await reserve(env(), ask(), NOW);
+    expect(a).toMatchObject({ allow: true, provider: "openai", slot: "light", retries: 1, live: true });
+    if (a.allow) expect(a.estUsd).toBeLessThanOrEqual(a.capUsd);
+  });
+
+  it("uses the frontier model only for agents allowed it and tier 2 work", async () => {
+    const e = env();
+    expect(await reserve(e, ask({ agent: "atlas-executive", taskType: "planning", complexity: "high" }), NOW)).toMatchObject({ allow: true, slot: "frontier" });
+    expect(await reserve(e, ask({ agent: "career-studio-lead", mode: "independent", taskType: "planning", complexity: "high" }), NOW)).toMatchObject({ allow: true, slot: "advanced" });
+  });
+
+  it("refuses agents outside the pilot, ungranted modes, and private data", async () => {
+    const e = env();
+    expect(await reserve(e, ask({ agent: "soc-detection-lead" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("isn't in the intelligence gateway pilot") });
+    expect(await reserve(e, ask({ agent: "documentation-lead", mode: "research", searches: 1 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("isn't authorised") });
+    expect(await reserve(e, ask({ sensitivity: "confidential" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("never goes to an outside model") });
+    expect(await reserve(e, ask({ taskType: "approval" }), NOW)).toMatchObject({ allow: false });
+  });
+
+  it("bounds calls a run, searches a mode, and runs a day", async () => {
+    const e = env();
+    expect(await reserve(e, ask({ mode: "research", searches: 4 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("at most 3 searches") });
+    expect(await reserve(e, ask({ searches: 1 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("no web search") });
+    expect(await reserve(e, ask({ runId: "r-x", call: 2 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("allows 1 call") });
+    // validation: two calls, then no third
+    expect(await reserve(e, ask({ agent: "development-hub-lead", mode: "validation", runId: "v1", call: 1, provider: "anthropic" }), NOW)).toMatchObject({ allow: true, provider: "anthropic" });
+    expect(await reserve(e, ask({ agent: "development-hub-lead", mode: "validation", runId: "v1", call: 2, avoidProvider: "anthropic" }), NOW)).toMatchObject({ allow: true, provider: "openai" });
+    expect(await reserve(e, ask({ agent: "development-hub-lead", mode: "validation", runId: "v1", call: 3 }), NOW)).toMatchObject({ allow: false });
+    // four runs a day
+    for (let i = 0; i < 4; i++) expect((await reserve(e, ask({ agent: "documentation-lead", runId: `d${i}` }), NOW)).allow).toBe(true);
+    expect(await reserve(e, ask({ agent: "documentation-lead", runId: "d5" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("limit 4") });
+  });
+
+  it("hands back the same reservation when n8n retries a node, never a second one", async () => {
+    const e = env();
+    const a = await reserve(e, ask({ runId: "same" }), NOW);
+    const b = await reserve(e, ask({ runId: "same" }), NOW);
+    expect(a.allow && b.allow && a.id === b.id).toBe(true);
+  });
+
+  it("falls back to the next allowed provider, and holds when none is left", async () => {
+    const e = env({ INTELLIGENCE_OPENAI: undefined });
+    expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: true, provider: "anthropic" });
+    const d = await reserve(e, ask({ agent: "documentation-lead" }), NOW);
+    expect(d).toMatchObject({ allow: false, reason: expect.stringContaining("INTELLIGENCE_OPENAI") });
+  });
+
+  it("stops at the agent's budget and at the provider's Atlas stop; dry runs never count", async () => {
+    const e = env();
+    const db = e.LIVE!;
+    await reserve(e, ask(), NOW); // creates the table
+    const fill = (agent: string, provider: string, usd: number, live = 1) =>
+      db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, est_usd, cost_usd, live) VALUES (?, ?, ?, ?, 1, 'independent', 'summary', ?, 'm', 'done', '', 0, ?, ?)").bind(`f${Math.random()}`, "2026-12-02T00:00:00Z", agent, `fill${Math.random()}`, provider, usd, live).run();
+    await fill("market-research", "openai", 2.999);
+    expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: true, provider: "anthropic" }); // falls back to Claude
+    await fill("market-research", "anthropic", 0.5);
+    expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("budget") });
+    expect((await reserve(e, ask({ live: false }), NOW)).allow).toBe(true); // a dry run still checks, but spends nothing
+    await fill("someone-else", "openai", 17.99);
+    expect(await reserve(e, ask({ agent: "atlas-executive" }), NOW)).toMatchObject({ allow: true, provider: "anthropic" });
+    const s = await (await gatewaySummary(new Request("https://x/api/intelligence"), e, NOW)).json();
+    expect(s.providers.find((p: { provider: string }) => p.provider === "openai").leftUsd).toBeLessThan(0.02);
+  });
+
+  it("refuses every call while the emergency stop or the provider switch is on, and logs who switched", async () => {
+    const e = env();
+    const ctl = (body: unknown) => new Request("https://x/api/ops", { method: "POST", headers: { "content-type": "application/json", "cf-access-authenticated-user-email": "owner@example.com" }, body: JSON.stringify(body) });
+    await opsControl(ctl({ active: true, reason: "check" }), e, NOW);
+    expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("Emergency stop") });
+    await opsControl(ctl({ active: false }), e, NOW);
+    const sw = await (await providerControl(ctl({ provider: "openai", enabled: false, reason: "odd output" }), e, NOW)).json();
+    expect(sw.switches.find((s: { provider: string }) => s.provider === "openai")).toMatchObject({ enabled: false, by: "owner@example.com" });
+    expect(await reserve(e, ask({ agent: "documentation-lead" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("switched off in Atlas (odd output)") });
+    expect((await providerControl(ctl({ provider: "gemini", enabled: false }), e, NOW)).status).toBe(400);
+  });
+});
+
+describe("intelligence gateway: HTTP and report", () => {
+  it("fails closed without the database or key, and checks the key", async () => {
+    expect((await gatewayHook(hook("reserve", ask()), { INTELLIGENCE_GATEWAY_TOKEN: TOKEN }, "reserve")).status).toBe(503);
+    expect((await gatewayHook(hook("reserve", ask()), { LIVE: sqliteD1() }, "reserve")).status).toBe(503);
+    expect((await gatewayHook(hook("reserve", ask(), "w".repeat(40)), env(), "reserve")).status).toBe(401);
+    expect((await gatewayHook(hook("reserve", { agent: "x" }), env(), "reserve")).status).toBe(400);
+    expect((await gatewayHook(hook("nope", {}), env(), "nope")).status).toBe(404);
+    expect((await gatewayHook(new Request("https://x", { method: "GET" }), env(), "reserve")).status).toBe(405);
+  });
+
+  it("reports provider usage once, prices it, and adds it to the API Usage store", async () => {
+    const e = env();
+    const a = await (await gatewayHook(hook("reserve", ask({ runId: "rep" })), e, "reserve", NOW)).json();
+    expect(a.allow).toBe(true);
+    const done = { id: a.id, outcome: "done", model: a.model, inputTokens: 1_500, cachedInputTokens: 500, outputTokens: 400, attempts: 1, memoryIds: ["mem_1"] };
+    const r = await gatewayHook(hook("report", done), e, "report", NOW + 1_000);
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    expect(body.costUsd).toBeGreaterThan(0);
+    expect(body.costUsd).toBeLessThanOrEqual(a.estUsd);
+    expect((await gatewayHook(hook("report", done), e, "report", NOW)).status).toBe(409);
+    const usage = (await e.LIVE!.prepare("SELECT body FROM agent_usage").all<{ body: string }>()).results.map((x) => JSON.parse(x.body));
+    expect(usage).toEqual([expect.objectContaining({ provider: "openai", agent: "market-research", input_tokens: 1_500, cost_type: "estimated" })]);
+    // The audit row holds numbers and ids only.
+    const row = (await e.LIVE!.prepare("SELECT * FROM intelligence_log WHERE id = ?").bind(a.id).all<Record<string, unknown>>()).results[0];
+    expect(row).toMatchObject({ state: "done", memory_ids: "mem_1", live: 1 });
+    expect(Object.keys(row)).not.toContain("prompt");
+  });
+
+  it("records failures with a short code and no usage row when nothing was spent", async () => {
+    const e = env();
+    const a = await reserve(e, ask({ runId: "fail" }), NOW);
+    if (!a.allow) throw new Error("expected allow");
+    const r = await gatewayHook(hook("report", { id: a.id, outcome: "failed", attempts: 2, error: "http_503" }), e, "report", NOW);
+    expect(await r.json()).toMatchObject({ state: "failed", costUsd: 0 });
+    // Nothing was spent, so nothing reached the usage store (its table isn't even created).
+    expect((await e.LIVE!.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'agent_usage'").all<{ n: number }>()).results[0].n).toBe(0);
+    expect((await gatewayHook(hook("report", { id: a.id, outcome: "failed", attempts: 3 }), e, "report", NOW)).status).toBe(400);
+  });
+
+  it("summarises the month for the signed-in page, keeping dry runs apart", async () => {
+    const e = env();
+    await reserve(e, ask({ live: false }), NOW);
+    await reserve(e, ask({ agent: "soc-detection-lead" }), NOW);
+    const s = await (await gatewaySummary(new Request("https://x/api/intelligence"), e, NOW)).json();
+    expect(s).toMatchObject({ configured: true, month: "2026-12", stop: null, calls: { dryRun: 1, denied: 1 } });
+    expect(s.agents.length).toBeGreaterThanOrEqual(6);
+  });
+});
