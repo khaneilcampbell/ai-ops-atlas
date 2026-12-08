@@ -12,6 +12,7 @@ import { TransitGateway } from "./TransitGatewayBuilding";
 import { YACHT_KEY, YACHT_OFFICE_ID, yachtBerth, yachtFootprint } from "./yachtPlan";
 import { yachtBoundsAt, yachtLivePose } from "./yachtRidePlan";
 import { riding as rideActive } from "./yachtRide";
+import { TRAIN_OFFICE_ID } from "./trainRide";
 import { travelPlan } from "./travelLoops";
 import { AtlasYacht } from "./AtlasYacht";
 import { mapZoomLimits } from "./mapViewport";
@@ -100,6 +101,7 @@ import { goldJetOutline, Outline, TerraceGlow, yachtOutline, type OutlineBox } f
 export const GoldJetRide = lazy(() => import("../office/GoldJetRide"));
 /** The yacht's decks you ride on, loaded only when you enter the yacht. */
 export const YachtRide = lazy(() => import("../office/YachtRide"));
+export const TrainRide = lazy(() => import("../office/TrainRide"));
 
 // Camera looks down from +x+z, matching the isometric map, at a miniature-photography angle.
 const ELEVATION = (42 * Math.PI) / 180;
@@ -558,6 +560,7 @@ export function World({
   const aboard = office.phase === "entering" || office.phase === "inside";
   const riding = office.projectId === GOLD_JET_OFFICE_ID && aboard;
   const ridingYacht = office.projectId === YACHT_OFFICE_ID && aboard;
+  const ridingTrain = office.projectId === TRAIN_OFFICE_ID && aboard;
   const saved = useRef<[THREE.Vector3, THREE.Vector3] | null>(null);
   useEffect(() => {
     const { phase, projectId } = office;
@@ -873,6 +876,7 @@ export function World({
       {detailsReady && <MarketingAgency building={!(inside && OPEN_CENTERS)} night={lightMode==="night"} plan={scene.agency} g={g} m={m} pick={kioskPick.of([AGENCY_KEY])}/>}
       {detailsReady && harbourPlan && <TransitGateway plan={harbourPlan.gateway} g={g} m={m} pick={kioskPick} night={lightMode==="night"}/>}
       {detailsReady && <AtlasYacht berth={berth} marina={marina} travel={travel} night={lightMode==="night"} g={g} m={m} pick={kioskPick.of([YACHT_KEY])} moving={!reduced&&traffic&&(office.phase===null||ridingYacht)} exclusion={scene.pedestrianExclusion}/>}
+      {detailsReady && ridingTrain && <Suspense fallback={null}><TrainRide night={lightMode==="night"} controls={controls} /></Suspense>}
       {detailsReady && ridingYacht && <Suspense fallback={null}><YachtRide night={lightMode==="night"} controls={controls} city={{ x: center.x, z: center.z }} /></Suspense>}
       {detailsReady && <Stadium building={!(inside && OPEN_CENTERS)} night={lightMode==="night"} plan={scene.stadium} site={scene.stadiumSite} g={g} m={m} pick={kioskPick.of([STADIUM_KEY])}/>}
       {detailsReady && <CommunityCafe plan={scene.cafe} g={g} m={m} pick={kioskPick} night={lightMode==="night"} inside={inside}/>}

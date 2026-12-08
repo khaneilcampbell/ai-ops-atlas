@@ -165,6 +165,7 @@ export function rosterRow(i: RowInput): RosterRow {
 }
 
 function activityOf(seg: Segment): string {
+  if (seg.kind === "stay" && seg.doing && seg.phase === null) return seg.doing;
   if (seg.kind === "ride" || (seg.kind === "stay" && seg.option && seg.phase === null)) return seg.option ? leisureText(seg.option.kind) : "Riding";
   if (seg.kind === "inside") return seg.phase === "working" && !runWorking(seg) ? "At desk" : seg.phase === "working" ? "Working at desk" : seg.phase === "completed" ? "Finishing up at desk" : "At desk";
   if (seg.phase === "heading") return "Heading to office";
@@ -172,10 +173,11 @@ function activityOf(seg: Segment): string {
   if (seg.phase === "to_desk") return "Going to desk";
   if (seg.phase === "leaving") return "Leaving office";
   if (seg.phase === "completed") return "Task completed";
-  return seg.activity === "at_home" ? "At home" : seg.activity === "commuting" ? "Commuting" : seg.activity === "walking" ? "Walking" : seg.activity === "visiting" ? "Visiting" : "Relaxing";
+  return seg.activity === "at_home" ? "At home" : seg.activity === "commuting" ? "Commuting" : seg.activity === "walking" ? "Walking" : seg.activity === "visiting" ? "Visiting" : seg.activity === "waiting" ? "Waiting for a ride" : "Relaxing";
 }
 
-function leisureText(kind: string): string {
+/** The roster line for an outing (café, marketplace and waterfront named; anything unknown is "outside its building"). */
+export function leisureText(kind: string): string {
   switch (kind) {
     case "park":
       return "Relaxing at the park";
@@ -191,6 +193,14 @@ function leisureText(kind: string): string {
       return "Riding the Ferris wheel";
     case "arena":
       return "At the arena";
+    case "cafe":
+      return "At the café";
+    case "marketplace":
+      return "Browsing the marketplace (simulated)";
+    case "waterfront":
+      return "Walking along the waterfront";
+    case "car":
+      return "Riding in an Atlas car";
     case "home":
       return "At home";
     default:

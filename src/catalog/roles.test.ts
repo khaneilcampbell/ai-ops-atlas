@@ -10,10 +10,10 @@ describe("agent and automation directories", () => {
     expect(isAiAgent({ registry: { classification: { type, confidence: "verified" } } })).toBe(expected);
   });
   it("keeps fixed AI-assisted workflows out of the agent directory", () => {
-    for (const id of ["benjaire-flow-intake", "github-merge-flow", "canva-mockups"]) {
+    for (const id of ["benjaire-flow-intake", "github-merge-flow", "canva-mockups", "atlas-production-coordinator", "atlas-release-coordinator"]) {
       expect(isAiAgent(catalog.agents.find(a => a.id === id)!)).toBe(false);
     }
-    for (const id of ["repo-intelligence", "niche-scout", "benjaire-product-lab", "atlas-production-coordinator"]) {
+    for (const id of ["repo-intelligence", "niche-scout", "benjaire-product-lab", "atlas-release-manager"]) {
       expect(isAiAgent(catalog.agents.find(a => a.id === id)!)).toBe(true);
     }
   });
