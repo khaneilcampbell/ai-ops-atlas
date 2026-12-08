@@ -61,6 +61,7 @@ number arrive when that PR merges.
 | Social intelligence policy (levels, budgets, the code ceiling) | `src/socialIntelligence/policy.ts` `SERVER_CEILING`; device key `atlas:city-intelligence` can only lower it | `effectivePolicy`, `budget.ts` `admit` |
 | Strategic goals (life vision → domains → objectives → milestones → initiatives) | Postgres `atlas.goals` (0001 + 0007), drafts in `src/strategy/seeds.ts` | `src/strategy/` |
 | Agent live status | GitHub runs, n8n runs, D1 reports | `registry/telemetry.ts`, `registry/agentStatus.ts` |
+| Read-only context for outside advisors (ChatGPT) | the sources above; tools, schemas and safety in `src/contextBridge/` | `npm run context:export`; `/mcp` (off) via `server/contextBridge.ts` |
 | Hosting, spend caps | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | those modules |
 | Device-only records | one `localStorage` key per store (`atlas:tasks`, `atlas:workflow-runs`, ...) | each store's class over `lib/storage.ts` `localStorageBackend` |
 | Shared records | Postgres schema `atlas` (`db/migrations/`), D1 `LIVE` | `server/data/`, `server/*.ts`; page via `/api/*` |
