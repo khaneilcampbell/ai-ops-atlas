@@ -128,6 +128,26 @@ describe("health", () => {
     expect(text).not.toContain(SYNC);
   });
 
+  it("never calls n8n healthy while a switched-on workflow keeps no failed runs", async () => {
+    const workflows = Response.json({ data: [
+      { id: "w1", name: "Flow", active: true },
+      { id: "w2", name: "Executive Schedule", active: true, settings: { saveDataErrorExecution: "none", saveDataSuccessExecution: "none" } },
+      { id: "w3", name: "Registry", active: true, settings: { saveDataSuccessExecution: "none", errorWorkflow: "e1" } },
+      { id: "w4", name: "Old draft", active: false, settings: { saveDataErrorExecution: "none" } },
+    ] });
+    const f = vi.fn(async (url: RequestInfo | URL) => {
+      const u = String(url);
+      if (new URL(u).hostname === "api.github.com") return Response.json({ resources: { core: { limit: 5000, remaining: 4900 } } });
+      return (u.includes("/workflows") ? workflows : Response.json({ data: [{ id: "1", workflowId: "w1", status: "success", startedAt: "2026-11-16T11:00:00Z" }] })).clone();
+    }) as unknown as typeof fetch;
+    const n8n = (await healthReport(await baseEnv(), null, f, NOW)).checks.find((c) => c.id === "n8n")!;
+    expect(n8n.state).toBe("degraded");
+    expect(n8n.detail).toContain("1 saves no failed runs");
+    expect(n8n.detail).toContain("Executive Schedule");
+    expect(n8n.detail).not.toContain("Old draft");
+    expect(n8n.detail).toContain("1 keeps no successful runs");
+  });
+
   it("is unavailable without the database, and degraded without the owner allowlist", async () => {
     const env = await baseEnv();
     const noDb = await healthReport({ ...env, LIVE: undefined }, null, fetcher(), NOW);

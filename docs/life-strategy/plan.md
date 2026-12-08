@@ -112,7 +112,7 @@ it and keeps goal rows (tested).
   archive; `goal_dependencies`; append-only `goal_measurements`.
 - `src/strategy/types.ts` (value lists matching the migration), `domains.ts` (six domains, existing
   agents only, Business linked to BJR-001..008), `goals.ts` (hierarchy and dependency checks, verified
-  progress, agent visibility), `seeds.ts` (vision, six domain rows, LS-001..LS-011 drafts, `toGoalRow`).
+  progress, agent visibility), `seeds.ts` (vision, six domain rows, LS-001..LS-010 drafts; LS-011 removed 2026-12-08, `toGoalRow`).
 - Tests: `src/strategy/strategy.test.ts`, `server/data/lifeStrategy.test.ts` (PGlite: drafts insert,
   checks refuse bad shapes, append only, down migration).
 - Nothing on screen, no agent or catalog change, no workflow, no spend.

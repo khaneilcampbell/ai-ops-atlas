@@ -14,8 +14,11 @@
 //   POST approvals                    ask Khaneil before something consequential
 //   GET  approvals/<id>               has Khaneil decided (agents: only their own requests)
 //   POST approvals/<id>/decision      approve or reject (Khaneil only)
+//   GET  objectives                   Benjaire's stored objectives (Khaneil only; server/data/objectives.ts)
+//   POST objectives/<code>/activate   store an objective as an active goal with a date and budget (Khaneil only)
 //   GET  strategy                     Life Strategy goals and measurements (Khaneil only; server/data/strategy.ts)
 //   POST strategy/<code>/confirm      confirm a draft goal with its target, date and budget (Khaneil only)
+//   POST strategy/<code>/wording      reword a confirmed goal's title and description (Khaneil only)
 //   POST strategy/<code>/status       pause, resume, mark achieved, drop or archive (Khaneil only)
 //   POST strategy/<code>/measurements record a verified measurement (Khaneil only)
 //   POST strategy/decisions           record a strategic decision with its options (Khaneil only; 0010)
@@ -34,6 +37,10 @@
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST maintenance/sweep            mark stale runs timed out, expire working memory (Khaneil only)
 //   GET  reports/agents               per-agent counts for the daily self-reports (server/data/agentReports.ts)
+//   GET  outcomes                     each mission's latest outcome check (server/data/outcomes.ts; 0012)
+//   POST outcomes/evaluate            check a mission's outcome for a window (Khaneil or Priya's key)
+//   GET  business-counts              latest applications, products, orders, inquiries counts (0013)
+//   POST business-counts              the daily n8n count adds one row per table (business-counts key)
 //
 // Every write runs in one transaction. Agents never change a record Khaneil created or confirmed:
 // the change is filed as a pending "fact_change" approval and applied only when he approves it.
@@ -65,10 +72,15 @@ import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "
 import { ask, memoryCenter } from "../memory/center";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports, missionsReady } from "./agentReports";
-import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, setGoalStatus, strategySnapshot } from "./strategy";
+import { activateObjective, listObjectiveGoals, objectiveGoals } from "./objectives";
+import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, rewordGoal, setGoalStatus, strategySnapshot } from "./strategy";
 import { dataHealth, windowHoursOf } from "./health";
+import { evaluateRoute, readOutcomes } from "./outcomes";
+import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
+import { reuseOutputs } from "../libraryReuse";
+import type { OutputsEnv } from "../outputs";
 
 export interface DataEnv extends DbEnv {
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
@@ -115,6 +127,13 @@ export async function forAgent(req: Request, env: DataEnv, path: string, deps: D
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
     return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });
+  }
+  if (path.replace(/^\/+|\/+$/g, "") === "library") {
+    if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only: use GET." });
+    if (actor.kind !== "agent") return reply(403, { message: "Agent keys only." });
+    const res = await reuseOutputs(new URL(req.url), env as DataEnv & OutputsEnv, actor.policy);
+    log(deps, { event: "data.library_reuse", severity: "info", status: res.status, actor: actor.id });
+    return res;
   }
   return handle(req, env, actor, path, deps);
 }
@@ -307,13 +326,24 @@ function routeOf(method: string, p: string[]): Route | null {
   }
   if (method === "POST" && a === "feedback" && !b) return mem("feedback.write", writeFeedback, { idempotent: true });
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
+  if (method === "GET" && a === "objectives" && !b) return { name: "objectives.list", ownerOnly: true, run: ({ db }) => listObjectiveGoals(db) };
+  if (method === "POST" && a === "objectives" && b && c === "activate" && !d) return { name: "objectives.activate", ownerOnly: true, idempotent: true, run: ({ db, body }) => activateObjective(db, b, body) };
   if (a === "strategy") {
     if (method === "GET" && !b) return { name: "strategy.read", ownerOnly: true, run: ({ db }) => readStrategy(db) };
     if (method === "POST" && b === "decisions" && !c) return { name: "strategy.decision", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordDecision(db, body) };
     if (method === "POST" && b === "decisions" && c && d === "outcome") return { name: "strategy.outcome", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordOutcome(db, c, body) };
     if (method === "POST" && b && c === "confirm" && !d) return { name: "strategy.confirm", ownerOnly: true, idempotent: true, run: ({ db, body }) => confirmGoal(db, b, body) };
+    if (method === "POST" && b && c === "wording" && !d) return { name: "strategy.wording", ownerOnly: true, idempotent: true, run: ({ db, body }) => rewordGoal(db, b, body) };
     if (method === "POST" && b && c === "status" && !d) return { name: "strategy.status", ownerOnly: true, idempotent: true, run: ({ db, body }) => setGoalStatus(db, b, body) };
     if (method === "POST" && b && c === "measurements" && !d) return { name: "strategy.measure", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordMeasurement(db, b, body) };
+  }
+  if (a === "outcomes") {
+    if (method === "GET" && !b) return { name: "outcomes.read", run: ({ db, actor }) => readOutcomes(db, actor) };
+    if (method === "POST" && b === "evaluate" && !c) return { name: "outcomes.evaluate", idempotent: true, run: ({ db, actor, body }) => evaluateRoute(db, actor, body) };
+  }
+  if (a === "business-counts" && !b) {
+    if (method === "GET") return { name: "business_counts.read", run: ({ db, actor }) => readBusinessCounts(db, actor) };
+    if (method === "POST") return { name: "business_counts.write", idempotent: true, run: ({ db, actor, body }) => writeBusinessCounts(db, actor, body) };
   }
   if (a === "approvals") {
     if (method === "POST" && !b) return { name: "approval.request", idempotent: true, run: requestApproval };
@@ -736,6 +766,7 @@ async function overview({ db, env, actor }: Ctx): Promise<Answer> {
     records: records as never,
     counts: { runs24h: Number(counts.runs24h), runsFailed24h: Number(counts.failed24h), approvalsPending: Number(counts.pending), tasksOpen: Number(counts.open) },
     memory: v3 ? await memoryOverview(db) : null,
+    objectives: await objectiveGoals(db),
     strategy: await strategySnapshot(db),
   };
   return ok(answer);

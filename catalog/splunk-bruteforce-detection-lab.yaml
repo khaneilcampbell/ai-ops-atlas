@@ -227,7 +227,7 @@ agents:
     model: Claude Haiku 5.5, one triage call a day (capped at $0.01 a run, skipped at $0 when nothing is open)
     runtime: n8n Cloud
     status: active
-    trigger: Daily 7:00am ET (published in n8n), or run by hand
+    trigger: Daily 7:00am ET (published in n8n), or run by hand, or Run now in Atlas (signed start)
     last_run: 2026-12-06T08:56:31Z
     history:
       - at: 2026-11-22

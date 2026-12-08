@@ -7,7 +7,7 @@ import {STREET_CLEAR} from './streetAlign';
 import {airportPoint,airportPublicPath,AIRPORT_LAYOUT} from './airport';
 import {AIRPORT_BUILDINGS} from './airportBuildings';
 import {HILLS} from './hillsPlan';
-import {STADIUM,STADIUM_SCALE,stadiumRingCentre} from './stadiumGeometry';
+import {STADIUM,STADIUM_SCALE,stadiumRingCentre} from './stadiumShape';
 /**
  * Street lamps stand on the sidewalk at the kerb, like a real city street (Khaneil, 2026-11-13: "remove some street
  * lights, especially the ones in the grass; keep the ones on the sidewalk by the streets"). The pole sits .08 past the
