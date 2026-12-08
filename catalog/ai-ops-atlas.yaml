@@ -621,15 +621,15 @@ agents:
     links:
       - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
         url: https://khancam15.app.n8n.cloud/workflow/uNF4qBQDwVb37ygb
-      - label: 'n8n workflow: Atlas · Executive Schedule (published, reconciles every 30 minutes; keeps no run history)'
+      - label: 'n8n workflow: Atlas · Executive Schedule (published, reconciles every 30 minutes; keeps its run history since Dec 7)'
         url: https://khancam15.app.n8n.cloud/workflow/J1bzNxcwUTPC9yw9
       - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published with the Business Operations step; other departments report not run)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
-      - label: 'n8n workflow: Atlas · Director Planner (draft, unpublished; one capped planning call once Khaneil switches it on)'
+      - label: 'n8n workflow: Atlas · Director Planner (published since Dec 4, never run; Atlas calls it only once Khaneil sets ATLAS_DIRECTOR_MODEL_PLANNING; one capped planning call)'
         url: https://khancam15.app.n8n.cloud/workflow/aBSaGBj7FOq8oV5T
-      - label: 'n8n workflow: Atlas · Mission Reconciliation (draft, unpublished; re-checks open missions every 15 minutes)'
+      - label: 'n8n workflow: Atlas · Mission Reconciliation (draft; switched off Dec 7 by Khaneil; re-checks open organizational missions every 15 minutes when on, no model call)'
         url: https://khancam15.app.n8n.cloud/workflow/KVKqPrbPxAfB0V3u
-    last_run: null
+    last_run: 2026-12-07T04:56:01Z
     permissions:
       - Create goals, plans and tasks in the Atlas database
       - File approval requests (cannot approve its own)
@@ -651,6 +651,10 @@ agents:
         event: "Khaneil chose to keep Atlas · Executive Schedule and Atlas · Executive Dispatch switched on, so Atlas now shows it active. Their report-back key (n8n credential Atlas bridge (callback)) does not match the site's N8N_BRIDGE_CALLBACK_TOKEN today: the site refused the same key with 401 on Compass reports run 1868"
       - at: 2026-12-06
         event: "Khaneil set a new shared callback key in both places, so the 401 blocker on its report-back is gone: Compass reports run 2080, which uses the same credential, was accepted at 08:12 UTC"
+      - at: 2026-12-07
+        event: "Production audit: Atlas · Mission Reconciliation has been published in n8n since Dec 4 08:46 UTC, not a draft as recorded (273 saved runs, 1 failure, the first). Atlas · Director Planner is also published (since Dec 4 05:56 UTC, key-protected webhook) but has never run, because Atlas only calls it once ATLAS_DIRECTOR_MODEL_PLANNING is set. With Khaneil's OK Atlas · Executive Schedule now keeps its run history: run 2304 at 04:56 UTC succeeded. Executive Dispatch still keeps no runs"
+      - at: 2026-12-07
+        event: "With Khaneil's OK (17:41 UTC): Executive Dispatch and Step Runner now keep failed and successful runs, and all switched-on workflows send failures to Flow · 0 Error alerts. Mission Reconciliation was switched off. It reconciles organizational missions (atlas.missions), not Executive goals, so it was not a duplicate of Executive Schedule as the audit first said; no mission was open for it to check (one in REVIEW)"
     registry:
       title: Executive Intelligence Director
       version: 1.0.0

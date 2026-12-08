@@ -1,5 +1,5 @@
 import { CITY_FIGURES } from "../../registry/cityFigures";
-import { FIGURE_SCALE, RIG } from "./agentFigures";
+import { FIGURE_SCALE, RIG } from "./agentRig";
 
 /**
  * The named agents' real body size on the map, world units: the reference every space they use is

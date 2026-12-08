@@ -127,9 +127,18 @@ async function n8nCheck(env: HealthEnv, cache: CheckCache | null, fetcher: Fetch
     const running = runs.filter((r) => r.status === "running" || r.status === "waiting").length;
     const failures24h = snap.workflows.filter((w) => w.active).reduce((n, w) => n + w.failures24h, 0);
     const successRate = ok + bad ? ok / (ok + bad) : null;
-    const state: HealthState = failures24h >= T.n8nFailuresDegraded || (successRate !== null && successRate < T.successRateDegraded) ? "degraded" : "healthy";
+    // A switched-on workflow that keeps no failed runs fails without a trace, so health can't call
+    // n8n healthy while one exists. One that keeps no successes can only ever be confirmed broken.
+    const live = snap.workflows.filter((w) => w.active);
+    const silent = live.filter((w) => w.savesErrors === false).map((w) => w.name);
+    const unconfirmable = live.filter((w) => w.savesSuccess === false && w.savesErrors !== false).length;
+    const state: HealthState = failures24h >= T.n8nFailuresDegraded || (successRate !== null && successRate < T.successRateDegraded) || silent.length > 0 ? "degraded" : "healthy";
     const rate = successRate === null ? "no finished runs in the window" : `${Math.round(successRate * 100)}% of recent runs succeeded`;
-    return { check: { ...base, state, detail: `${snap.workflows.filter((w) => w.active).length} published workflows, ${rate}, ${failures24h} failed in 24 h.` }, successRate, failures24h, running };
+    const gaps = [
+      silent.length ? `${silent.length} save${silent.length === 1 ? "s" : ""} no failed runs, so a failure leaves no trace (${silent.slice(0, 3).join(", ")}${silent.length > 3 ? "…" : ""}; n8n Settings → Save failed production executions)` : "",
+      unconfirmable ? `${unconfirmable} keep${unconfirmable === 1 ? "s" : ""} no successful runs, so Atlas can only confirm ${unconfirmable === 1 ? "its" : "their"} failures` : "",
+    ].filter(Boolean);
+    return { check: { ...base, state, detail: `${live.length} published workflows, ${rate}, ${failures24h} failed in 24 h.${gaps.length ? ` ${gaps.join("; ")}.` : ""}` }, successRate, failures24h, running };
   } catch (e) {
     return { check: { ...base, state: "unavailable", detail: e instanceof Error && e.name === "TimeoutError" ? "n8n didn't answer in time." : e instanceof Error ? e.message : "n8n couldn't be read." }, successRate: null, failures24h: null, running: null };
   }

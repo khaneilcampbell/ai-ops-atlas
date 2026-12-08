@@ -41,6 +41,12 @@ describe("schema version", () => {
     expect(Math.max(...versions)).toBe(EXPECTED_SCHEMA_VERSION);
     expect([...versions].sort((a, b) => a - b)).toEqual(MIGRATION_VERSIONS);
   });
+  it("gives every migration one number and a down file, so each can be rolled back", () => {
+    const files = readdirSync(MIGRATIONS).filter((f) => /^\d{4}_.*\.sql$/.test(f));
+    const ups = files.filter((f) => !f.endsWith(".down.sql"));
+    expect(new Set(ups.map((f) => f.slice(0, 4))).size).toBe(ups.length);
+    for (const up of ups) expect(files, `${up} has no down file`).toContain(up.replace(/\.sql$/, ".down.sql"));
+  });
 
   it("reports which migrations are missing", async () => {
     const h = await dataHealth(db, { now: NOW });
@@ -144,7 +150,7 @@ describe("healthFindings", () => {
     const f = healthFindings(h, coverageOf(["atlas-task-writer", "site-builder"], h.runs.agents));
     expect(f.map((x) => x.tone)).toEqual(["bad", "bad", "warn", "warn", "warn"]);
     expect(f.map((x) => x.text)).toEqual([
-      "Migrations 2, 3, 4, 5, 6, 7, 10, 12, 13 not applied yet.",
+      "Migrations 2, 3, 4, 5, 6, 7, 10, 12, 13, 14 not applied yet.",
       "1 of 2 runs failed.",
       "1 of 2 catalog agents have recorded runs in the last 7 days. The rest have no evidence in Atlas yet.",
       "1 of 2 runs reported a cost; the rest are unknown, not free.",
