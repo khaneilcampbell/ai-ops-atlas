@@ -138,7 +138,8 @@ describe("desks", () => {
         if (a.officeFloor) expect(desk.floor, a.id).toBe(a.officeFloor);
       }
     const cc = defs.get("project:ai-ops-atlas")!;
-    expect(cc.desks.find((x) => x.agentId === "atlas-production-coordinator")!.floor).toBe(3);
+    // Tomás (atlas-production-coordinator) held the only declared floor, 3; he folded into Daniel on 2026-12-06.
+    expect(cc.desks.some((x) => x.agentId === "atlas-production-coordinator")).toBe(false);
     expect(occupiedFloors(cc).length).toBeGreaterThan(1);
     expect(defaultFloor(cc)).toBe(4);
   });

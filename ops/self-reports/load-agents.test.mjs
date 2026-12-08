@@ -21,7 +21,12 @@ function runAt(hhmm, { mode = "trigger", listing = "fail", overrides = {}, ran =
   const [hour, minute] = hhmm.split(":").map(Number);
   const zoned = { hour, minute, toFormat: (f) => (f === "HH:mm" ? hhmm : "Mon 30 Nov 2026, " + hhmm), toUTC: () => ({ toISO: () => "2026-11-30T00:00:00.000Z" }) };
   const DateTime = { now: () => ({ setZone: () => zoned }) };
-  const httpRequest = async ({ url }) => {
+  const httpRequest = async ({ url, encoding }) => {
+    if (encoding === "arraybuffer") {
+      const p = url.match(/\/main\/(ops\/self-reports\/portraits\/[\w-]+\.jpg)$/);
+      if (!p) throw new Error("unexpected binary url " + url);
+      return readFileSync(new URL(p[1], root));
+    }
     if (url.startsWith("https://api.github.com/")) {
       if (listing === "fail") throw new Error("403 rate limit");
       return catalogFiles.map((path) => ({ type: "file", path }));
@@ -69,6 +74,40 @@ describe("Load Agents (n8n Code node)", () => {
   it("a report time whose agent left the catalog fails and names it", async () => {
     const y = local("catalog/workspace/self-reports.yaml").replace(/^(\s{4})github-profile-manager:/m, "$1ghost-agent:");
     await expect(runAt("08:30", { overrides: { "catalog/workspace/self-reports.yaml": y } })).rejects.toThrow(/belongs to ghost-agent \(08:30\)/);
+  });
+  it("reads each agent's registry details, its team and its picture for the work reports", async () => {
+    const [out] = await runAt("12:00", { mode: "manual" });
+    const nina = out.agents.find((a) => a.id === "site-builder");
+    expect(nina).toMatchObject({ name: "Nina Petrova", title: expect.stringMatching(/\w/), purpose: expect.stringMatching(/pull requests/) });
+    expect(nina.deps).toEqual(expect.arrayContaining(["site-ci", "security-check"]));
+    expect(nina.tasks.length).toBeGreaterThan(0);
+    expect(Buffer.from(nina.portrait, "base64").subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+    expect(out.teams.map((t) => t.name)).toHaveLength(7);
+    // A single-quoted list item keeps its commas and its doubled quote reads as one.
+    expect(out.agents.find((a) => a.id === "benjaire-product-lab").outputs).toContain("Product Opportunity Brief from the Command Center's Product Discovery mission (draft, waits for Khaneil's approval)");
+    expect(out.teams.find((t) => t.agents.includes("site-builder")).name).toBe("Personal & Career");
+    // Skills (essentialRoles.ts EssentialRole.skills) come with their team, so the lead's report counts them as its own work.
+    const { SKILL_OF } = await import("../../src/catalog/essentialRoles.ts");
+    expect(new Map(out.teams.flatMap((t) => t.skills.map((id) => [id, t.agents[0]])))).toEqual(new Map(SKILL_OF));
+    for (const a of out.agents) expect(out.teams.some((t) => t.agents.includes(a.id)), a.id + " has a team").toBe(true);
+    expect(out.catalog.some((e) => !e.agent && e.ownedBy)).toBe(true);
+    // Autonomy and its limits (registry governance), for the report's Autonomy section. Unset stays null.
+    for (const a of out.agents) expect(a.autonomy === null || [0, 1, 2, 3, 4].includes(a.autonomy), a.id).toBe(true);
+    expect(out.agents.filter((a) => a.autonomy != null).length).toBeGreaterThan(0);
+    // KPIs from registry.goals.kpis (Workforce Intelligence): Nina has two, and every KPI has a name and kind.
+    const site = out.agents.find((a) => a.id === "site-builder");
+    expect(site.kpis.map((k) => k.name)).toEqual(["Pull requests reviewed before merge", "Site checks pass"]);
+    expect(site.kpis[1]).toMatchObject({ kind: "reliability", target: "Site CI and Security Check green on every pull request it opens" });
+    for (const a of out.agents) for (const k of a.kpis) expect(k.name && k.kind, a.id).toBeTruthy();
+    expect(out.agents.filter((a) => a.killSwitch).every((a) => !/^['"]/.test(a.killSwitch))).toBe(true);
+  });
+  it("has a report picture for every named agent", async () => {
+    const [out] = await runAt("12:00", { mode: "manual" });
+    for (const a of out.agents) expect(a.portrait, a.id).toBeTruthy();
+  });
+  it("leaves pictures out of daytime runs that build no files", async () => {
+    const [out] = await runAt(Object.values(yamlSlots).sort()[0]);
+    expect(out.agents.every((a) => !a.portrait)).toBe(true);
   });
   it("skips a saved catalog file that no longer exists", async () => {
     const [out] = await runAt("12:00", { mode: "manual", listing: "ok", overrides: { "catalog/benjaire-com.yaml": null } });

@@ -1,5 +1,11 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import type { IngestBody } from "../src/library/model";
+import { exampleDocument, exampleWorkbook } from "../src/library/officeFiles";
+
+const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 
 // Development examples for the Output Library preview (library.preview.config.ts) and its
 // screenshot check. They go through the real ingest code but are marked as examples, and the
@@ -73,7 +79,16 @@ export interface LibrarySample {
 export function librarySamples(now: number): LibrarySample[] {
   const at = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000).toISOString();
   const src = (agent: string, execution: string, hoursAgo: number, extra: Partial<IngestBody["source"]> = {}): IngestBody["source"] => ({ agent, execution, producedAt: at(hoursAgo), via: "n8n", ...extra });
+  // Agent work reports (docs/agent-work-report-standard.md): one on time, one late, so the coverage list shows both.
+  const workReport = (agent: string, name: string, hoursAgo: number): LibrarySample => ({
+    body: {
+      source: src(agent, `dev-self-report-${agent}`, hoursAgo, { workflow: "agent-self-reports" }),
+      artifacts: [{ id: `${agent}-work-report.pdf`, title: `${name} work report (PDF) (example)`, mime: "application/pdf", kind: "report", outputKey: `${agent}:work-report-pdf`, summary: "Example: 12 runs, 1 failed, success 92%. 2 suggestions, none applied.", base64: pdf() }],
+    },
+  });
   return [
+    workReport("site-builder", "Nina Petrova", 5),
+    workReport("soc-detection-lead", "Security lead", 40),
     {
       body: {
         source: src("github-opportunity-scout", "dev-scout-run-1", 170, { via: "github-actions", workflow: "opportunity-scout", runUrl: "https://github.com/khaneilcampbell/ai-ops-atlas/actions" }),
@@ -105,7 +120,31 @@ export function librarySamples(now: number): LibrarySample[] {
     {
       body: {
         source: src("commerce-operations-manager", "dev-n8n-exec-733", 50, { workflow: "commerce-orders-export" }),
-        artifacts: [{ id: "orders.xlsx", title: "Orders export (example)", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", summary: "Example spreadsheet: downloads, no in-browser preview.", base64: Buffer.from("PK example bytes, not a real workbook").toString("base64") }],
+        artifacts: [{ id: "orders.xlsx", title: "Orders export (example)", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", summary: "Example workbook with two sheets.", base64: b64(exampleWorkbook([{ name: "Orders", rows: [["Order", "Product", "Qty", "Total"], ["1001", "Linen tote", 2, 48], ["1002", "Desk planner", 1, 22.5], ["1003", "Card set, 12", 3, 36]] }, { name: "Refunds", rows: [["Order", "Reason"], ["0998", "Damaged in transit"]] }])) }],
+      },
+    },
+    // An execution bundle shaped like the live System Health Check: n8n sends each file with its own
+    // execution id, and the run link (the same for all six) is what ties them together.
+    ...healthBundle(at(0.5)),
+    {
+      body: {
+        source: src("site-builder", "dev-n8n-exec-1640", 2, { workflow: "nina-website-reliability", runUrl: "https://example.app.n8n.cloud/workflow/devNinaWf/executions/1640" }),
+        artifacts: [
+          { id: "reliability.rpt", title: "Website reliability assessment (example).rpt", mime: "text/plain", summary: "Example structured-text report (.rpt): availability, findings and recommendations.", text: RPT_EXAMPLE },
+          { id: "uptime.txt", title: "Uptime check notes (example)", mime: "text/plain", summary: "Example plain-text notes.", text: TXT_EXAMPLE },
+        ],
+      },
+    },
+    {
+      body: {
+        source: src("atlas-engineering-review", "dev-gh-run-501", 5, { via: "github-actions", workflow: "release-notes", runUrl: "https://github.com/example/atlas/actions/runs/501" }),
+        artifacts: [
+          { id: "review.docx", title: "Release review (example)", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", summary: "Example Word document.", base64: b64(exampleDocument([{ h: 1, text: "Release review" }, { p: "Development example. Three changes shipped; one needs a follow-up.", bold: true }, { h: 2, text: "Changes" }, { table: [["Change", "Risk", "Result"], ["Library viewers", "Low", "Shipped"], ["Updater copy", "Medium", "Follow-up"]] }, { h: 2, text: "Follow-ups" }, { p: "Check the updater text on the Mac app after the next build." }])) },
+          { id: "deploy.log", title: "Deploy log (example).log", mime: "text/plain", summary: "Example build log.", text: "2026-12-04 12:00:01 INFO Build started\n2026-12-04 12:00:40 WARN Bundle over 500 KB: map3d\n2026-12-04 12:01:12 ERROR Upload failed (retrying)\n2026-12-04 12:01:20 INFO Upload done\n" },
+          { id: "workflow.yaml", title: "Workflow config (example).yaml", mime: "application/x-yaml", summary: "Example YAML.", text: "# Example workflow\nname: release-notes\nstatus: active # published\nsteps:\n  - build\n  - publish\nretries: 3\n" },
+          { id: "preview.html", title: "Status page (example).html", mime: "text/html", summary: "Example HTML, shown sandboxed.", text: "<h1 style=\"font-family:sans-serif;color:#294237\">Status: all good</h1><p>Example page.</p><script>document.body.innerHTML='script ran'</script><img src=\"https://example.com/track.png\" alt=\"\">" },
+          { id: "badge.svg", title: "Status badge (example).svg", mime: "image/svg+xml", summary: "Example SVG, drawn as an image.", text: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40" onload="alert(1)"><rect width="160" height="40" rx="8" fill="#294237"/><text x="80" y="26" font-size="16" text-anchor="middle" fill="#d0ad69" font-family="sans-serif">Atlas OK</text></svg>' },
+        ],
       },
     },
     {
@@ -116,4 +155,93 @@ export function librarySamples(now: number): LibrarySample[] {
       },
     },
   ];
+}
+
+// --- Agent work reports (the Work report tab in an agent's panel) ---
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const WORK_FILES = [["json", "application/json", "data for Atlas"], ["pdf", "application/pdf", "PDF"], ["xlsx", XLSX, "Excel workbook"]] as const;
+
+/** One agent's three work-report files, as the self-reports workflow's Library Entry sends them. */
+function workReportBodies(agentId: string, agent: string, producedAt: string, run: string, read: (ext: string) => Buffer, has: (ext: string) => boolean = () => true): IngestBody[] {
+  return WORK_FILES.filter(([ext]) => has(ext)).map(([ext, mime, label]) => ({
+    source: { agent: agentId, execution: `${run}-agent-${agentId}-${ext}`, workflow: "agent-self-reports", task: "work-report", project: "ai-ops-atlas", building: "service:financial:financial-planning", producedAt, via: "n8n" },
+    artifacts: [{ id: `${agentId}-work-report.${ext}`, outputKey: `${agentId}:work-report-${ext}`, title: `${agent} work report (${label})`, mime, summary: "Development example of an agent work report.", base64: read(ext).toString("base64") }],
+  }));
+}
+
+/**
+ * Work reports for the preview. LIBRARY_PREVIEW_WORK_REPORTS=<folder> loads every
+ * `<agent>-work-report.{json,pdf,xlsx}` the engine wrote there (the PDF and workbook are optional);
+ * otherwise the engine's made-up agents are filed under Nina Petrova's id (site-builder), two days running,
+ * so the tab and its date list have something to show.
+ */
+export function workReportSamples(now: number, dir = process.env.LIBRARY_PREVIEW_WORK_REPORTS): LibrarySample[] {
+  if (dir) {
+    return readdirSync(dir).filter((f) => f.endsWith("-work-report.json")).flatMap((f) => {
+      const id = f.replace(/-work-report\.json$/, "");
+      const data = JSON.parse(readFileSync(join(dir, f), "utf8")) as { agent: string; generatedAt: string };
+      return workReportBodies(id, data.agent, data.generatedAt, "dev-work-report", (ext) => readFileSync(join(dir, `${id}-work-report.${ext}`)), (ext) => existsSync(join(dir, `${id}-work-report.${ext}`))).map((body) => ({ body }));
+    });
+  }
+  const require = createRequire(import.meta.url);
+  const E = require("../ops/self-reports/engine.cjs");
+  const { synthetic } = require("../ops/self-reports/fixtures/synthetic.cjs");
+  return [2, 1].flatMap((daysAgo) => {
+    const { agents, ctx } = synthetic();
+    const subject = agents.find((a: { id: string }) => a.id === "flaky-builder");
+    const cycle = E.buildCycle(agents, ctx);
+    const files = (E.agentFiles(cycle) as { agentId: string; format: string; base64: string }[]).filter((f) => f.agentId === subject.id);
+    const bytes = (ext: string) => {
+      const f = files.find((x) => x.format === (ext === "json" ? "data" : ext === "pdf" ? "pdf" : "spreadsheet"))!;
+      if (ext !== "json") return Buffer.from(f.base64, "base64");
+      const d = JSON.parse(Buffer.from(f.base64, "base64").toString("utf8"));
+      return Buffer.from(JSON.stringify({ ...d, agentId: "site-builder", note: "Development example: made-up runs from the self-reports test fixture." }));
+    };
+    return workReportBodies("site-builder", subject.name, new Date(now - daysAgo * 86_400_000).toISOString(), `dev-work-report-${daysAgo}`, bytes).map((body) => ({ body }));
+  });
+}
+
+const RPT_EXAMPLE = `WEBSITE RELIABILITY ASSESSMENT
+==============================
+Development example, not production data.
+
+EXECUTIVE SUMMARY
+The site answered 287 of 288 checks this week (99.7%). One slow page and one
+missing security header were found. No outage.
+
+KEY METRICS
+| Metric | Value | Target |
+| --- | --- | --- |
+| Availability | 99.7% | 99.5% |
+| Median response | 412 ms | 800 ms |
+| Largest page | 1.8 MB | 2.0 MB |
+
+FINDINGS
+1. The /projects page took 3.1 s on mobile once (cold cache).
+2. The Permissions-Policy header is missing.
+
+RECOMMENDATIONS
+1. Preload the hero image on /projects.
+2. Add a Permissions-Policy header in the Pages _headers file.
+`;
+
+const TXT_EXAMPLE = Array.from({ length: 48 }, (_, i) => `${String(i * 30).padStart(4, "0")}s  GET / 200  ${380 + ((i * 37) % 90)} ms${i === 31 ? "  slow: cold cache" : ""}`).join("\n");
+
+function healthBundle(producedAt: string): LibrarySample[] {
+  const runUrl = "https://example.app.n8n.cloud/workflow/devHealthWf/executions/1625";
+  const parts: { id: string; title: string; mime: string; text?: string; base64?: string; summary: string }[] = [
+    { id: "run", title: "System Health Check run (example)", mime: "application/json", summary: "Example run record.", text: JSON.stringify({ example: true, executive_summary: "Example: 14 checks ran, 12 passed, 2 need attention. One fix was applied automatically.", status: "attention", checks: [{ name: "Pages deploy", status: "pass", ms: 820 }, { name: "D1 reachable", status: "pass", ms: 41 }, { name: "n8n schedule drift", status: "warn", ms: 1200 }, { name: "R2 read-back", status: "fail", ms: 0 }], applied: ["Restarted the stalled self-reports schedule"] }, null, 2) },
+    { id: "report", title: "System Health Report (example)", mime: "application/pdf", summary: "Example PDF report.", base64: pdf() },
+    { id: "issues", title: "System Health Issue Log (example)", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", summary: "Example issue log workbook.", base64: b64(exampleWorkbook([{ name: "Issues", rows: [["Check", "Severity", "Status", "Detail"], ["R2 read-back", "High", "Open", "Read-back returned no object"], ["n8n schedule drift", "Medium", "Fixed", "Self-reports restarted at 07:00"]] }])) },
+    { id: "fixes", title: "Applied Fixes Summary (example)", mime: "text/markdown", summary: "Example of what was changed.", text: "# Applied fixes\n\n_Development example._\n\n| Fix | Result |\n| --- | --- |\n| Restarted self-reports schedule | Ran at 07:00 |\n\n```json\n{ \"restarted\": true }\n```\n" },
+    { id: "recommendations", title: "Optimization Recommendations (example)", mime: "text/markdown", summary: "Example recommendations.", text: "# Optimization recommendations\n\n## Storage\n- Verify R2 read-back daily\n- Alert after two failed read-backs\n\n## Schedules\n1. Move the self-reports run off the hour\n2. Cap retries at 3\n\nSee [Cloudflare R2 docs](https://developers.cloudflare.com/r2/) and [this unsafe link](javascript:alert(1)).\n" },
+    { id: "nextSteps", title: "Next Steps (Action Plan) (example)", mime: "text/markdown", summary: "Example action plan.", text: "# Next steps\n\n- [x] Restart the schedule\n- [ ] Check R2 read-back tomorrow\n- [ ] Review retry cap with Khaneil\n" },
+  ];
+  return parts.map((a) => ({
+    body: {
+      source: { agent: "atlas-health-monitor", execution: `dev-n8n-1625-${a.id}`, workflow: "atlas-system-health-check", task: "system-health-check", runUrl, producedAt, via: "n8n" },
+      artifacts: [{ ...a, outputKey: `atlas-health-monitor:dev-system-health-${a.id}` }],
+    },
+  }));
 }

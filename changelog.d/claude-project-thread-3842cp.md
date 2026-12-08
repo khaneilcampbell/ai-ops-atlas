@@ -1,0 +1,2 @@
+- 2026-12-05 · Social intelligence, step 1: when agents meet in the city, Atlas now checks whether they have verified findings worth sharing (no AI calls, no cost). See it under Intel → Intelligence, and set it under City life → "When agents meet, they share" (#642)
+- 2026-12-05 · City life settings are simpler: pace and what agents share are now two pill switches, with every number folded under "Limits and quiet hours" (#642)

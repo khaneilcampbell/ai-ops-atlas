@@ -165,8 +165,10 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Every 4 hours, the Agents tab's Refresh registry sheet button and Run now in Atlas (signed start); Business Structure daily 7am ET; Top 10 Sundays 9am ET
-    last_run: 2026-12-05T04:09:40Z
+    last_run: 2026-12-05T18:30:00Z
     history:
+      - at: 2026-12-05
+        event: "Khaneil asked for a run record: an n8n draft version adds Build Run Record and Record Run in Library, so each run saves a short record to the Output Library (n8n keeps no successful runs of it). Run by hand (1953): 87 catalog agents, 11 rows changed, record saved. The published version is unchanged until Khaneil publishes the draft"
       - at: 2026-12-05
         event: Published the step that sends the sheet's 7 agent tabs to Atlas after each run, at Khaneil's request; first copy reached the site at 04:09 UTC (Agents > Sheet tab)
       - at: 2026-11-24
@@ -272,7 +274,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Mondays 8am ET, at most one proposal per 7 days
-    last_run: 2026-11-16T13:00:00Z
+    last_run: 2026-11-30T13:00:00Z
     history:
       - at: 2026-11-17
         event: Renamed in n8n from "Atlas · Agent Factory (draft)" to "Atlas · Agent Factory" at Khaneil's request (same workflow id)
@@ -452,7 +454,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Daily 7:30am New York (n8n schedule, published); other n8n workflows can also file tasks through it
-    last_run: 2026-12-04T09:56:55Z
+    last_run: 2026-12-05T09:27:32Z
     history:
       - at: 2026-11-19
         event: Built as an unpublished n8n draft that writes the Workflows by Agent sheet tab; its database steps were skipped until the data key was added in n8n
@@ -460,6 +462,8 @@ agents:
         event: Khaneil added the data key in n8n and Cloudflare; a hand run recorded its run and filed the first task in the Atlas database
       - at: 2026-12-04
         event: "Published at Khaneil's request as the Atlas · Task desk: daily 7:30am New York it files tasks for failed n8n runs (one per workflow a week) and open Agent Factory proposals, at most 10. Its task step had the wrong key and was refused (run 1603); fixed to the Atlas data key, run 1605 filed 2 tasks"
+      - at: 2026-12-05
+        event: "Activation sprint run (execution 1845): filed 0 new tasks, 2 already in Atlas, run recorded in atlas.agent_runs (task-desk-1845)"
     links:
       - label: n8n workflow (Atlas · Task desk)
         url: https://khancam15.app.n8n.cloud/workflow/aYk4xDGoE4HgAi2G
@@ -521,6 +525,80 @@ agents:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/data-foundation.md#example-workflow-task-writer-node-sequence
         last_review: 2026-11-20
 
+  - id: atlas-compass-reports
+    name: Atlas Compass Reports
+    purpose: >-
+      n8n workflow (Atlas · Compass reports). On a schedule it asks Atlas to write the Life Strategy daily brief,
+      the weekly review and the monthly report from Atlas's own records, and saves them on the Reports page.
+      No AI step: Atlas builds each report from plain rules over its records.
+    framework: n8n
+    owned_by: agent-operations-lead
+    model: None (plain code, no AI step)
+    runtime: n8n Cloud
+    status: active
+    trigger: Daily 6:30am, Mondays 7am and the 1st of the month 7:30am New York (n8n schedule, published)
+    last_run: 2026-12-06T08:12:00Z
+    history:
+      - at: 2026-12-05
+        event: "Added to n8n as an unpublished draft at Khaneil's request (from ops/n8n/atlas-life-strategy-reports.sdk.js). Test run 1868 was refused with 401: the callback key in n8n did not match the site's"
+      - at: 2026-12-06
+        event: "Khaneil set a new shared callback key in Cloudflare and n8n. Hand run 2080 was accepted (HTTP 200) and saved Atlas Compass daily brief 2026-12-06 with 4 facts. Khaneil chose to switch it on, so it was published (version 055f714c)"
+    links:
+      - label: n8n workflow (Atlas · Compass reports)
+        url: https://khancam15.app.n8n.cloud/workflow/RLluDrinXfMnRiQ7
+    permissions:
+      - 'Atlas bridge callback key (N8N_BRIDGE_CALLBACK_TOKEN): asks Atlas to build and save a Life Strategy report; it cannot change goals, decisions or tasks'
+    registry:
+      title: "Agent Ops · Compass Reports"
+      category: business
+      subcategory: Workflow automation
+      automation_category: intelligence
+      classification:
+        type: B
+        confidence: verified
+        evidence: n8n workflow RLluDrinXfMnRiQ7 (published 2026-12-06) hand run 2080 was accepted by Atlas (HTTP 200) and saved the Compass daily brief for 2026-12-06
+      mission:
+        problem: Khaneil's Life Strategy reports only exist when something asks Atlas to write them on time.
+        outcomes:
+          - A daily brief every morning, a weekly review every Monday and a monthly report on the 1st
+        beneficiaries:
+          - Khaneil
+      responsibilities:
+        tasks: [Ask Atlas for the daily brief, Ask Atlas for the weekly review, Ask Atlas for the monthly report]
+        tools: [Atlas Life Strategy reports API]
+        inputs: [Atlas's own Life Strategy records]
+        outputs: [Compass daily brief, weekly review and monthly report on the Reports page]
+        dependencies:
+          - Atlas Life Strategy reports API
+        limitations:
+          - Facts only from Atlas records; no AI step
+          - Cannot change goals, decisions or tasks
+      goals:
+        objective: Have each Compass report ready on time.
+        review_frequency: Monthly
+        kpis:
+          - name: Run success rate
+            kind: reliability
+            target: Every scheduled run saves its report
+            target_value: 100
+            direction: min
+            basis: A refused run means the callback key or the site needs attention
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Asks Atlas to write reports only.
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials and Cloudflare Pages secrets)
+        risk: low
+        audit_log: n8n executions and the Life Strategy reports in Atlas
+      cost:
+        budget: No model calls
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/ops/n8n/atlas-life-strategy-reports.sdk.js
+        last_review: 2026-12-06
+
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
   - id: agent-operations-lead
@@ -531,8 +609,8 @@ agents:
     model: None of its own; each automation it owns keeps its own model and cap
     runtime: Through its automations
     status: active
-    trigger: Its automations run every 4 hours and Mondays 8am ET
-    last_run: null
+    trigger: Its automations run every 4 hours, daily 6:30am (Compass reports) and Mondays 8am ET
+    last_run: 2026-12-06T08:12:00Z
     history:
       - at: 2026-11-24
         event: Coordinates the read-only agent portfolio review in Agents > Review. Plain rules over the registry, no model; a Claude brief appears only after Khaneil approves a recommendation
@@ -548,6 +626,14 @@ agents:
         event: Coordinates organizational missions (dry runs today). Live mission tasks would go through the unpublished n8n draft Atlas | Organizational Mission Orchestrator, which has no department adapters yet
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Agent Operations Lead became Chief of Staff, in the Atlas Command Center team. Its id, desk and building are unchanged"
+      - at: 2026-12-05
+        event: "Life Strategy Center (Phase 4): prepares the facts-only daily executive brief and keeps the decision queue and decision journal in Life Strategy. Plain rules over Atlas records, no model; AI recommendations stay off while the Anthropic spend limit is reached"
+      - at: 2026-12-05
+        event: "Life Strategy reports (Phase 5): daily brief, weekly review and monthly report on the Reports page. Their schedule, the n8n workflow Atlas · Life Strategy reports (ops/n8n/atlas-life-strategy-reports.sdk.js), is a draft that is not in n8n yet and runs only after Khaneil publishes it"
+      - at: 2026-12-05
+        event: "Compass reports added to n8n as an unpublished draft, Atlas · Compass reports (workflow RLluDrinXfMnRiQ7), at Khaneil's request. Its test run (execution 1868, daily brief) was refused by Atlas with 401: the n8n credential Atlas bridge (callback) does not match the site's N8N_BRIDGE_CALLBACK_TOKEN, so no report was saved. Not working until the two keys match"
+      - at: 2026-12-06
+        event: "Khaneil set a new shared callback key in Cloudflare (N8N_BRIDGE_CALLBACK_TOKEN) and n8n (Atlas bridge (callback)). Hand run 2080 at 08:12 UTC was accepted (HTTP 200) and saved Atlas Compass daily brief 2026-12-06 with 4 facts. Khaneil chose to switch Compass reports on, so it was published (version 055f714c)"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -581,9 +667,9 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Turn Khaneil's goals into plans and delegate them to team leads, Keep the Agent Registry sheet current, Propose at most one new agent a week, Plan executive goals with registered agents, Delegate approved goal plans to the Task Center, Build executive briefings from Atlas records, "Carry agent, task and goal incident tasks", Review the agent portfolio and propose improvements (read-only)]
+        tasks: [Turn Khaneil's goals into plans and delegate them to team leads, Keep the Agent Registry sheet current, Propose at most one new agent a week, Plan executive goals with registered agents, Delegate approved goal plans to the Task Center, Build executive briefings from Atlas records, "Carry agent, task and goal incident tasks", Review the agent portfolio and propose improvements (read-only), Prepare the Life Strategy daily brief from records (facts only), Rank the Life Strategy decision queue and keep the decision journal]
         tools: [Its automations]
-        outputs: [The results of its automations, Executive goal plans, Executive briefings, Portfolio review recommendations in the Agents tab]
+        outputs: [The results of its automations, Executive goal plans, Executive briefings, Portfolio review recommendations in the Agents tab, Life Strategy daily brief and decision queue]
         inputs:
           - The catalog
           - n8n runs
@@ -622,6 +708,196 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/project-intelligence-hub.md#agent-operations-lead
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Strategic operations: prioritizes Khaneil''s confirmed objectives, coordinates the agents that serve them and plans delegated execution.'
+        serves:
+        - LSD-001
+        - LSD-002
+        - LSD-003
+        - LS-009
+        owns:
+        - LSD-001
+        - LSD-002
+        - LSD-003
+        - LS-009
+        accountable_to: Khaneil
+        automations:
+          atlas-executive: decide
+          agent-registry-sync: observe
+          atlas-agent-factory: decide
+          atlas-step-runner: execute
+          atlas-task-writer: execute
+          atlas-compass-reports: understand
+        plays:
+        - key: objective-priorities
+          title: Rank confirmed objectives and name the next move for each
+          serves:
+          - LSD-001
+          - LSD-002
+          - LSD-003
+          level: decide
+          evidence:
+            state: verified
+            proof: Compass reports run 2080, 2026-12-06 (daily brief saved)
+          trigger: schedule
+          cadence: 30 6 * * *
+          inputs:
+          - Confirmed atlas.goals rows
+          - Verified goal_measurements
+          - Open missions and tasks
+          runs:
+          - atlas-compass-reports
+          deliverable:
+            key: daily-brief
+            format: md
+            home: library
+          done_when: A daily brief ranks every confirmed objective with its next move
+          verify:
+            by: khaneil
+            evidence:
+            - Library file with the n8n execution id
+        - key: objective-plan
+          title: Plan an approved objective as a mission
+          serves:
+          - LSD-001
+          - LSD-002
+          - LSD-003
+          level: decide
+          evidence:
+            state: verified
+            proof: Mission ATLAS-002 planned and delegated 2026-12-04 (n8n exec 1590)
+          trigger: on_request
+          inputs:
+          - An objective Khaneil approved
+          - Contracts of the agents that serve it
+          runs:
+          - atlas-executive
+          work_kind: mission.plan
+          deliverable:
+            key: mission-plan
+            format: record
+            home: mission
+          done_when: Khaneil approves a checked plan whose mission carries the goal code
+          verify:
+            by: khaneil
+            evidence:
+            - atlas.missions row with goal_id
+            - mission_events plan.approved
+        - key: delegated-tasks
+          title: File and dispatch delegated tasks
+          serves:
+          - LS-009
+          level: execute
+          evidence:
+            state: verified
+            proof: Task desk run 2026-12-05 12:30 UTC (n8n aYk4xDGoE4HgAi2G)
+          trigger: schedule
+          cadence: 30 7 * * *
+          inputs:
+          - Failed n8n runs
+          - Approved mission steps
+          runs:
+          - atlas-task-writer
+          - atlas-step-runner
+          deliverable:
+            key: delegated-task
+            format: record
+            home: atlas
+          done_when: Every failed run and approved step has one Task Center task with an owner
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - atlas.tasks rows with source run ids
+        - key: registry-sync
+          title: Keep the Agent Registry sheet true
+          serves:
+          - LS-009
+          level: observe
+          evidence:
+            state: verified
+            proof: Registry Sheet Sync, 2 runs to 2026-12-05 (atlas.agent_runs)
+          trigger: schedule
+          cadence: 0 */4 * * *
+          inputs:
+          - The catalog
+          - n8n workflow list
+          runs:
+          - agent-registry-sync
+          deliverable:
+            key: registry-sheet
+            format: record
+            home: sheet
+          done_when: The registry sheet matches the catalog
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - Sheet updated time
+            - n8n execution id
+        - key: capability-gap
+          title: Propose one capability for an uncovered objective
+          serves:
+          - LS-009
+          level: decide
+          evidence:
+            state: configured
+            proof: Agent Factory last ran 2026-11-30; no objective-gated version yet
+          trigger: schedule
+          cadence: 0 8 * * 1
+          inputs:
+          - Objectives no contract serves
+          runs:
+          - atlas-agent-factory
+          deliverable:
+            key: capability-gap-proposal
+            format: email
+            home: email
+          done_when: One proposal, approved or rejected by Khaneil
+          verify:
+            by: khaneil
+            evidence:
+            - Khaneil's decision in atlas.decisions
+        kpis:
+        - name: Career objectives with a ranked next move Khaneil agreed
+          goal: LSD-001
+          unit: percent
+          target: 100% of confirmed career objectives each week
+          source: owner_confirmation
+        - name: Business objectives with a ranked next move Khaneil agreed
+          goal: LSD-002
+          unit: percent
+          target: 100% of confirmed business objectives each week
+          source: owner_confirmation
+        - name: Finance objectives with a ranked next move Khaneil agreed
+          goal: LSD-003
+          unit: percent
+          target: 100% once LS-005/LS-006 are confirmed
+          source: owner_confirmation
+        - name: Hours reclaimed through automation
+          goal: LS-009
+          unit: hours
+          target: Target set by Khaneil when LS-009 is confirmed
+          source: goal_measurements
+        collaborates:
+        - atlas-executive
+        - atlas-health-monitor
+        - documentation-lead
+        - career-studio-lead
+        - commerce-operations-manager
+        authority:
+          autonomy: 1
+          approvals:
+          - financial
+          never:
+          - Confirm a goal or approve a plan for Khaneil
+          - Create or activate an agent without Khaneil's approval
+          - Change goal ownership
+        budget:
+          monthly_cap_usd: 3
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -633,13 +909,18 @@ agents:
     model: None of its own; each automation it owns keeps its own model and cap
     runtime: Through its automations
     status: active
-    trigger: A pull request or push, or a manual render
-    last_run: null
+    trigger: A pull request or push, or a manual render. Its weekly docs drift check in n8n runs by hand for now; Mondays 8:30am after Khaneil publishes it
+    last_run: 2026-12-05T18:26:00Z
+    links:
+      - label: 'n8n workflow: Atlas · Docs drift check (draft, read-only, no model)'
+        url: https://khancam15.app.n8n.cloud/workflow/kuVxMiuuUUZ5j5JG
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Technical Documentation Specialist, Documentation Quality Engineer, at Khaneil's request
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Documentation Lead became Knowledge Engineer, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-05
+        event: "Khaneil picked a docs drift check as its job. n8n draft Atlas · Docs drift check (kuVxMiuuUUZ5j5JG, from ops/docs-drift) read 76 docs on main by hand (run 1950): 617 paths checked, 8 no longer exist; report saved to the Output Library. Draft until Khaneil publishes it"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -704,3 +985,100 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/project-intelligence-hub.md#documentation-lead
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Organizational knowledge: reusable playbooks and lessons drawn from verified outcomes, filed where every agent can find them.'
+        serves:
+        - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          docs-builder: execute
+          hub-ci: observe
+        plays:
+        - key: docs-check
+          title: Check every doc renders
+          serves:
+          - LS-009
+          level: observe
+          evidence:
+            state: verified
+            proof: hub-ci 100 runs, last 2026-12-01
+          trigger: event
+          inputs:
+          - Pushes and pull requests
+          runs:
+          - hub-ci
+          deliverable:
+            key: docs-check
+            format: evidence
+            home: github
+          done_when: All Markdown sources render
+          verify:
+            by: atlas-release-manager
+            evidence:
+            - GitHub check runs
+        - key: docs-render
+          title: Render docs to DOCX
+          serves:
+          - LS-009
+          level: execute
+          evidence:
+            state: configured
+            proof: Started by hand; no recorded run
+          trigger: on_request
+          inputs:
+          - Project Markdown
+          runs:
+          - docs-builder
+          deliverable:
+            key: docs-docx
+            format: evidence
+            home: github
+          done_when: Styled DOCX files per project
+          verify:
+            by: khaneil
+            evidence:
+            - Generated files
+        - key: playbooks
+          title: Write a playbook from verified outcomes
+          serves:
+          - LS-009
+          level: adapt
+          evidence:
+            state: planned
+          trigger: schedule
+          cadence: 0 10 * * 5
+          inputs:
+          - Verified deliverables
+          - run_feedback verdicts
+          - Khaneil's decisions
+          deliverable:
+            key: playbook
+            format: md
+            home: library
+          done_when: A playbook or lesson that cites the verified outcomes it learned from
+          verify:
+            by: khaneil
+            evidence:
+            - Library file linking the outcomes
+        kpis:
+        - name: Playbooks reused by a later plan
+          goal: LS-009
+          unit: count
+          target: Target set by Khaneil
+          source: owner_confirmation
+        collaborates:
+        - atlas-health-monitor
+        - agent-operations-lead
+        authority:
+          autonomy: 0
+          approvals: []
+          never:
+          - Edit a deliverable's content
+          - Record a lesson from an unverified outcome
+        budget:
+          monthly_cap_usd: 0
+          stop_when:
+          - Khaneil asks it to stop

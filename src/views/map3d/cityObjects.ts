@@ -4,6 +4,7 @@ import { OBJECT_ACTIONS } from "../../interaction/actions";
 import type { ActionId, ObjectType } from "../../interaction/types";
 import { CAFE_NAME } from "./cafePlan";
 import { YACHT_PLACES } from "./routinePose";
+import type { MeetupSpot } from "../../lifestyle/social";
 import type { CityPlaces } from "./routinePlaces";
 
 /**
@@ -104,4 +105,10 @@ export function useCityObjects(): readonly CityObject[] {
     () => objectsNow,
     () => objectsNow,
   );
+}
+
+/** The registry's spots friends can meet up at (src/lifestyle/social.ts), named to read inside a sentence. */
+export function meetupSpots(objects: readonly CityObject[]): MeetupSpot[] {
+  const word: Partial<Record<LeisureKind, string>> = { cafe: "the café", arena: "the arena stands", marketplace: "the marketplace", waterfront: "the waterfront" };
+  return objects.map((o) => ({ option: o.option, kind: o.kind, label: word[o.kind] ?? o.label, capacity: o.capacity }));
 }

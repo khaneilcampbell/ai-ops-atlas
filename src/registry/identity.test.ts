@@ -12,14 +12,12 @@ const PUBLIC = join(__dirname, "../../public");
 const own = catalog.agents.filter((a) => a.registry?.identity);
 
 describe("agent identities in the catalog", () => {
-  it("gives the 20 team agents an identity and nobody else", () => {
+  it("gives the 18 team agents an identity and nobody else (Hana and Tomás folded into Daniel, 2026-12-06)", () => {
     expect(own.map((a) => a.id).sort()).toEqual(
       [
         "agent-operations-lead",
         "atlas-engineering-review",
         "atlas-health-monitor",
-        "atlas-production-coordinator",
-        "atlas-release-coordinator",
         "atlas-release-manager",
         "benjaire-inquiry-manager",
         "benjaire-ops-monitor",
@@ -80,7 +78,7 @@ describe("agent identities in the catalog", () => {
     const p = portraitPrompt("Irish man in his early 30s, short ginger hair.", "#38BDF8");
     expect(p).toBe(`Flat vector illustrated avatar of a fictional character: Irish man in his early 30s, short ginger hair. ${PORTRAIT_HOUSE_STYLE} Solid circular background in #38BDF8 on a plain warm off-white square. Clearly an illustration, not a photo. No text, no logos.`);
     expect(p).not.toMatch(/photoreal/i);
-    expect(identities(catalog.agents)).toHaveLength(20);
+    expect(identities(catalog.agents)).toHaveLength(18);
   });
 });
 

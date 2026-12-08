@@ -109,6 +109,98 @@ export interface RegistryManifest {
   docs?: { technical?: string; runbook?: string; knownIssues: string[]; improvements: string[]; lastReview?: string | null };
   /** A persistent persona shown with the agent everywhere in Atlas. Display only: ids, tasks and permissions are unchanged. */
   identity?: AgentIdentityManifest;
+  /** Agent Mission Contract (12 parts): purpose, objectives served and owned, capabilities by
+   *  intelligence level, plays, inputs, deliverables, outcome KPIs, verification, collaboration,
+   *  authority and budget. Declared only; it grants nothing. Checked by src/missions/agentContracts.ts. */
+  contract?: MissionContract;
+}
+
+/** How much judgement an automation applies: watch, explain, choose, act, or change how it works from verified outcomes. */
+export const INTELLIGENCE_LEVELS = ["observe", "understand", "decide", "execute", "adapt"] as const;
+export type IntelligenceLevel = (typeof INTELLIGENCE_LEVELS)[number];
+
+/** verified: a recorded run proves it. configured: built or published, not yet proven. simulated: shown in the
+ *  app only (animation, routine). planned: agreed design, not built. */
+export const EVIDENCE_STATES = ["verified", "configured", "simulated", "planned"] as const;
+export type EvidenceState = (typeof EVIDENCE_STATES)[number];
+
+/** How a play starts: a cron schedule (New York time), an outside event, or a request from Khaneil or a mission. */
+export const PLAY_TRIGGERS = ["schedule", "event", "on_request"] as const;
+export type PlayTrigger = (typeof PLAY_TRIGGERS)[number];
+
+export const DELIVERABLE_FORMATS = ["md", "pdf", "xlsx", "email", "pull_request", "measurement", "record", "evidence"] as const;
+export type DeliverableFormat = (typeof DELIVERABLE_FORMATS)[number];
+
+/** Where the deliverable lands, so outcome verification knows where to look. */
+export const DELIVERABLE_HOMES = ["library", "mission", "github", "goal_measurements", "sheet", "email", "atlas"] as const;
+export type DeliverableHome = (typeof DELIVERABLE_HOMES)[number];
+
+/** Where an outcome KPI is read. Run counts are deliberately absent: an execution is never an outcome. */
+export const KPI_SOURCES = ["goal_measurements", "owner_confirmation", "mission_deliverables", "run_feedback"] as const;
+export type KpiSource = (typeof KPI_SOURCES)[number];
+
+/** One recurring, objective-linked job in a contract. */
+export interface ContractPlay {
+  /** Stable key, unique within the agent, used as `play:<key>` on recorded runs. */
+  key: string;
+  title: string;
+  /** Goal codes this play moves (a subset of the contract's `serves`). */
+  serves: string[];
+  level: IntelligenceLevel;
+  evidence: { state: EvidenceState; proof?: string };
+  trigger: PlayTrigger;
+  /** Cron (New York time), required when trigger is "schedule". */
+  cadence?: string;
+  /** What the play reads or waits for. */
+  inputs: string[];
+  /** Catalog ids of the automations that carry it out (owned by this agent), or the agent's own id. */
+  runs: string[];
+  /** A mission work kind (src/missions/departments.ts WORK_KINDS) when missions dispatch it. */
+  workKind?: string;
+  deliverable: { key: string; format: DeliverableFormat; home: DeliverableHome };
+  /** The observable result that makes one run of the play count as done. */
+  doneWhen: string;
+  /** Who checks the deliverable (khaneil or another agent's id) and the evidence they look at. */
+  verify: { by: string; evidence: string[] };
+  /** A goal whose atlas.goal_measurements this play writes (Khaneil verifies before it counts). */
+  measures?: string;
+  /** Plays that pick up this play's deliverable, as "agent/play". A finished run of this play queues each
+   *  one as a Task Center task (server/data/runRecorder.ts); nothing runs the next play by itself. */
+  handsTo?: string[];
+}
+
+/** A measurable outcome, read from a source that is not a run log. */
+export interface ContractKpi {
+  name: string;
+  goal: string;
+  unit: string;
+  target: string;
+  source: KpiSource;
+}
+
+export interface MissionContract {
+  version: number;
+  reviewed: string | null;
+  /** 1. Strategic purpose, one sentence. */
+  purpose: string;
+  /** 2. Goal codes (atlas.goals / strategy seeds, Benjaire objectives, OBJ-###) the agent supports. */
+  serves: string[];
+  /** 3. Goals it is the accountable owner of (atlas.goals owner_agent_id); a subset of `serves`. */
+  owns: string[];
+  /** 3. The person it answers to. */
+  accountableTo: string;
+  /** 4. Every automation it owns, by intelligence level (catalog id -> level). */
+  automations: Record<string, IntelligenceLevel>;
+  /** 5-9. Objective-driven plays with inputs, triggers, deliverables and verification. */
+  plays: ContractPlay[];
+  /** 8. Outcome KPIs. */
+  kpis: ContractKpi[];
+  /** 10. Agents it hands work to or takes work from. */
+  collaborates: string[];
+  /** 11. Autonomy ceiling (no higher than governance.autonomy), categories that wait for Khaneil, and never-dos. */
+  authority: { autonomy: number; approvals: string[]; never: string[] };
+  /** 12. Model spend ceiling for all its plays, in USD a month (0 = model-free), and when it stops. */
+  budget: { monthlyCapUsd: number; stopWhen: string[] };
 }
 
 /** One generated portrait, kept so it is reused, never regenerated per task. */

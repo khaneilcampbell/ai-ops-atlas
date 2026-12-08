@@ -26,11 +26,11 @@ it("rejects unsupported rooms, floor mismatches, and double-booked workplaces",(
   expect(buildCatalog({"a.yaml":duplicate}).issues[0].message).toContain("more than one worker");
 });
 
-it("assigns the Production Coordinator only to Atlas Floor 3 and rejects invalid floors",()=>{
- const team=catalog.agents.filter(a=>a.officeFloor===3);
- expect(team.map(a=>a.id).sort()).toEqual(["atlas-production-coordinator"]);
- expect(team.every(a=>a.projectId==="ai-ops-atlas"&&!a.workplace&&a.status==="idle")).toBe(true);
- expect(team.find(a=>a.id==="atlas-production-coordinator")?.observe?.githubWorkflow).toBe("benjaire-production.yml");
+it("leaves Atlas Floor 3 unassigned once Tomás folded into Daniel (2026-12-06) and rejects invalid floors",()=>{
+ expect(catalog.agents.filter(a=>a.officeFloor===3)).toEqual([]);
+ const handoff=catalog.agents.find(a=>a.id==="atlas-production-coordinator")!;
+ expect(handoff.ownedBy).toBe("atlas-release-manager");
+ expect(handoff.observe?.githubWorkflow).toBe("benjaire-production.yml");
  for(const floor of [0,5,2.5,'"2"']) {
   const yaml=manifest('{building: Model Lab, floor: 4, room: "401"}').replace('workplace: {building: Model Lab, floor: 4, room: "401"}',`office_floor: ${floor}`);
   expect(buildCatalog({"a.yaml":yaml}).issues.length).toBeGreaterThan(0);

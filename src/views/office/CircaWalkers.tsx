@@ -45,11 +45,14 @@ export function residentsHomeOn(residents:readonly CircaResidentNow[],level:numb
  * persona name overhead in the all-floors view (the same portraits as the Agents tab); on a single floor the
  * apartment label carries the portrait instead, so the two don't overlap. Selecting one says who it is and where.
  */
+/** A flatmate stands beside the first resident, not inside them (shared apartments, 2026-12-06). */
+const ROOMMATE_GAP=0.7;
+
 export function CircaWalkers({level,tower,residents,chips=true,onPick,onSuite}:{level:number;tower?:CircaTower;residents:CircaResidentNow[];chips?:boolean;onPick?:(text:string)=>void;onSuite?:(unit:string)=>void}) {
   const here=residentsHomeOn(residents,level,tower);
   return <group>{here.map(r=>{
     const spot=r.state.home&&r.state.night?bedroomOf(r.home):livingOf(r.home),who=`${r.identity.name} · ${r.identity.role} · Apartment ${r.home.unit} · ${r.state.note}`;
-    return <group key={r.id} position={[spot.x,0.03,spot.z]} onClick={e=>{e.stopPropagation();onPick?.(who);onSuite?.(r.home.unit);}}>
+    return <group key={r.id} position={[spot.x+(r.roommate??0)*ROOMMATE_GAP,0.03,spot.z]} onClick={e=>{e.stopPropagation();onPick?.(who);onSuite?.(r.home.unit);}}>
       <AgentFigure figure={r.figure} height={RESIDENT_HEIGHT}/>
       {chips&&<Html position={[0,2.05,0]} center zIndexRange={[40,30]}>
         <button className="circa-resident-chip" onClick={()=>{onPick?.(who);onSuite?.(r.home.unit);}} aria-label={`${r.identity.name}, ${r.identity.role}, AI agent, apartment ${r.home.unit}`}>
