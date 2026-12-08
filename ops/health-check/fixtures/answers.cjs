@@ -29,10 +29,13 @@ function answers(over = {}) {
     ...over,
   };
 }
+/** Both watched feeds switched on, each with a recent successful run. */
+const feedsOk = () => ['8L5mOUTNkcizMBcf', 'XnhPbcFa59gIhxJf'].map((id, i) => ({ id, workflow: { statusCode: 200, body: { active: true } }, executions: { statusCode: 200, body: { data: [{ id: String(50 + i), workflowId: id, status: 'success', startedAt: ago(5) }] } } }));
 const healthy = () => answers({
+  feeds: feedsOk(),
   health: { statusCode: 200, body: { overall: 'healthy', checks: [{ id: 'database', label: 'Atlas database (D1)', state: 'healthy', detail: '9 ms', critical: true, checkedAt: ago(0) }], credentials: [] } },
   n8nWorkflows: { statusCode: 200, body: { data: [{ id: 'WF_OK', name: 'Atlas · Agent Registry', active: true }] } },
   n8nExecutions: { statusCode: 200, body: { data: [{ id: '11', workflowId: 'WF_OK', status: 'success', startedAt: ago(2) }] } },
   github: [{ repo: 'demo/app', branch: 'main', statusCode: 200, body: { workflow_runs: [{ id: 1, name: 'CI', head_branch: 'main', status: 'completed', conclusion: 'success', created_at: ago(3) }] } }],
 });
-module.exports = { NOW, answers, healthy };
+module.exports = { NOW, answers, healthy, feedsOk };

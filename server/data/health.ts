@@ -17,7 +17,7 @@ import { AGENT_POLICIES } from "./policy";
  * request holds a number (0008 and 0009 belong to the run provenance work), so the health check only
  * expects the ones that exist here. health.test.ts fails when a new migration isn't listed.
  */
-export const MIGRATION_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 10];
+export const MIGRATION_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 10, 12, 13];
 export const EXPECTED_SCHEMA_VERSION = Math.max(...MIGRATION_VERSIONS);
 
 /** Default and longest run window, in hours. */
@@ -45,6 +45,7 @@ export const HEALTH_TABLES: readonly (readonly [table: string, column: string])[
   ["exec_goals", "updated_at"],
   ["exec_events", "created_at"],
   ["eng_executions", "updated_at"],
+  ["business_counts", "created_at"],
 ];
 
 const catalogOf = (agentId: string) => AGENT_POLICIES[agentId]?.catalogId ?? agentId;

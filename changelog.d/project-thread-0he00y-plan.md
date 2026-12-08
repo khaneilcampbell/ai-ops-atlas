@@ -1,0 +1,1 @@
+- 2026-12-04 · Strategic objectives: once an objective is active, write what you want done in its panel and Atlas plans a mission for it (a dry run at Level 1, waiting for your approval). Each objective lists the missions working towards it (#630)

@@ -47,6 +47,8 @@ agents:
         event: "Khaneil picked Orshot for the six listing images (Canva keeps the product). Saved in n8n as an unpublished version with one pinned test run (2240); when Canva makes no product the draft is still saved with its images and the email says the product is still to build"
       - at: 2026-12-06
         event: "Published in n8n with Khaneil's OK (picked Publish it on the Orshot card)"
+      - at: 2026-12-07
+        event: "Unpublished n8n version of Commerce · Design product (the live version is unchanged): reads Andre's latest monthly memo from the Output Library with Sofia's data key and gives it to the brief as context. Pinned test run 2302 passed; needs PR #653 merged, the credential picked and Khaneil's publish OK"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/Pu57gD8f9Dz9gIbq
