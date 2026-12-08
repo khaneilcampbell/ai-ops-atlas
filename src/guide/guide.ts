@@ -17,6 +17,7 @@ export const PLACE_TEXT: Record<string, PlaceText> = {
   map: { what: "The city. Each district is an area of your work, each building is a project or a tool, and agents sit at desks inside.", how: "Drag to move, scroll or pinch to zoom, tap a building for its card. Inside shows the offices; View and Group change what the map highlights." },
   projects: { what: "Every project in the catalog as a searchable list.", how: "Search or filter, then open a project for its repositories, agents, automations and CI." },
   overview: { what: "Mission Control: what needs you today, failures, approvals waiting and what ran.", how: "Start here each day. The badge counts items that need your attention." },
+  life: { what: "Atlas Compass (formerly the Life Strategy Center): your life objectives across six domains, strategic indicators, a facts-only daily briefing, agent work and decisions waiting for you.", how: "Open Compass in the sidebar. Objectives start as drafts; nothing is measured until you confirm them." },
   business: { what: "The business side: Benjaire revenue, products, inquiries and finance in one place.", how: "Open it from the top switch to check sales, the shop and spend caps." },
   tasks: { what: "The Task Center: work you give agents and the plans the Agent Operations Lead makes from your goals.", how: "Create a task, pick an agent, and follow it from planned to done. Nothing that sends or spends runs without your OK." },
   agents: { what: "Every AI agent, grouped under one lead per role, with its persona, status and history.", how: "Open an agent for what it does, its automations, its last runs and its reports." },
@@ -55,6 +56,7 @@ export const PAGE_TAB_TEXT: Record<string, { text: string; on: "agents" | "autom
   directory: { text: "The full list, with filters, grouping and a detail panel.", on: "both" },
   portfolio: { text: "Coverage by category and how much is verified from live data.", on: "both" },
   goals: { text: "Each agent's goals and how it is performing against them.", on: "both" },
+  sheet: { text: "Your Atlas Agent Registry Google Sheet, read-only, as n8n last sent it: tabs, sort, search and a row panel.", on: "agents" },
   manage: { text: "Switch managed GitHub workflows on or off, with your approval.", on: "automations" },
 };
 

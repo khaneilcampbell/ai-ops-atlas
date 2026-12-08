@@ -21,6 +21,11 @@ import {
 //   AI Engineering & Research Ctr.  github-profile     Elijah Brooks    development-hub-lead
 //   Product & Growth Tower          commerce-pipeline  Sofia Mendes     commerce-operations-manager
 //   Security & Infrastructure Ctr.  soc-lab            Connor Walsh     soc-detection-lead
+// Khaneil's seven departments (2026-12-04) are the display names below: Atlas Command Center (Yusuf),
+// Engineering & Release (Daniel, Priya; AI Engineering with Elijah keeps its own building), Business
+// Operations, Product & Growth, Reliability & Security (Connor), Personal & Career (Grace) and
+// Financial Intelligence (Marcus, read-only). Ids and buildings are unchanged; the last two need
+// migration 0006. Earlier:
 // The specification calls two of these "Business Operations Center" and "AI Engineering Center";
 // the registry names win, and the department ids below don't depend on either.
 
@@ -45,7 +50,7 @@ export interface DepartmentContract {
 export const DEPARTMENTS: readonly DepartmentContract[] = [
   {
     id: "agent_operations",
-    name: "Agent Operations Center",
+    name: "Atlas Command Center",
     projectId: "intelligence-hub",
     leads: [
       {
@@ -66,7 +71,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
   },
   {
     id: "command_center",
-    name: "Atlas Command Center",
+    name: "Engineering & Release",
     projectId: "ai-ops-atlas",
     leads: [
       {
@@ -98,7 +103,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
   },
   {
     id: "business_operations",
-    name: "Business Operations Tower",
+    name: "Business Operations",
     projectId: "benjaire-site",
     leads: [
       {
@@ -130,7 +135,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
   },
   {
     id: "ai_engineering",
-    name: "AI Engineering & Research Center",
+    name: "Engineering & Release: AI Engineering",
     projectId: "github-profile",
     leads: [
       {
@@ -156,7 +161,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
   },
   {
     id: "product_growth",
-    name: "Product & Growth Tower",
+    name: "Product & Growth",
     projectId: "commerce-pipeline",
     leads: [
       {
@@ -183,7 +188,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
   },
   {
     id: "security_infrastructure",
-    name: "Security & Infrastructure Center",
+    name: "Reliability & Security",
     projectId: "soc-lab",
     leads: [
       {
@@ -201,6 +206,49 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Compliance with Atlas's policies",
     ],
     work: ["review.security", "review.access"],
+  },
+  {
+    id: "personal_career",
+    name: "Personal & Career",
+    projectId: "portfolio-site",
+    leads: [
+      {
+        agentId: "career-studio-lead",
+        person: "Grace Mwangi",
+        role: "Career strategy and job search",
+      },
+      {
+        agentId: "site-builder",
+        person: "Nina Petrova",
+        role: "Personal website engineering (khaneilcampbell.com)",
+      },
+    ],
+    responsibilities: [
+      "Career and job-market research",
+      "Applications and interview preparation",
+      "Portfolio and profile presence",
+      "Personal missions (classification: personal)",
+      "khaneilcampbell.com: audits and draft pull requests Khaneil reviews",
+    ],
+    work: ["career.research", "website.audit", "website.change"],
+  },
+  {
+    id: "financial_intelligence",
+    name: "Financial Intelligence",
+    projectId: "ai-ops-atlas",
+    leads: [
+      {
+        agentId: "trade-desk",
+        person: "Marcus Reid",
+        role: "Read-only financial analysis",
+      },
+    ],
+    responsibilities: [
+      "Unit economics and cost models",
+      "Budget and spend analysis",
+      "Read-only: never trades, pays or moves money",
+    ],
+    work: ["finance.unit_economics"],
   },
 ];
 
@@ -475,6 +523,53 @@ export const WORK_KINDS: readonly WorkKind[] = [
     tools: DRAFT_TOOLS,
     evidence: false,
     signals: /\b(metrics?|kpis?|sales|revenue|growth)\b/i,
+  },
+  {
+    id: "career.research",
+    department: "personal_career",
+    label: "Career and job-market research",
+    kinds: ["work"],
+    lead: "career-studio-lead",
+    level: 2,
+    tools: RESEARCH_TOOLS,
+    evidence: true,
+    signals: /\b(career|jobs?|r[eé]sum[eé]|interviews?|job search|employers?)\b/i,
+  },
+  // Nina's website work (docs/nina/delegation.md). Template-only (WEB-001): no signals, so Yusuf never
+  // adds it to a plan he composes. A change is a draft pull request on the website repo; merging and
+  // publishing stay Khaneil's (governance.ts sensitive actions), never a work kind.
+  {
+    id: "website.audit",
+    department: "personal_career",
+    label: "Website audit (khaneilcampbell.com)",
+    kinds: ["work"],
+    lead: "site-builder",
+    level: 1,
+    tools: [...READ_TOOLS, "memory.write_working"],
+    evidence: true,
+    signals: /$^/,
+  },
+  {
+    id: "website.change",
+    department: "personal_career",
+    label: "Website change as a draft pull request",
+    kinds: ["work"],
+    lead: "site-builder",
+    level: 2,
+    tools: DRAFT_TOOLS,
+    evidence: true,
+    signals: /$^/,
+  },
+  {
+    id: "finance.unit_economics",
+    department: "financial_intelligence",
+    label: "Unit economics (read-only)",
+    kinds: ["work"],
+    lead: "trade-desk",
+    level: 2,
+    tools: ["memory.retrieve", "model.light", "model.advanced", "handoff.report", "decision.record"],
+    evidence: true,
+    signals: /\b(unit economics|margins?|profitab\w*|break-?even|cash ?flow|cost model)\b/i,
   },
 ];
 

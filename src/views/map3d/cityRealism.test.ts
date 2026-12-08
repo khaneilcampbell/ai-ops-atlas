@@ -54,7 +54,7 @@ describe("city realism", () => {
   });
 
   it("restarts the map canvas when the flag changes, so every shader is rebuilt with or without the grade", () => {
-    const map = readFileSync("src/views/map3d/Map3D.tsx", "utf8");
+    const map = ['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync('src/views/map3d/'+f,'utf8')).join('\n');
     expect(map).toMatch(/<Canvas key=\{`\$\{glKey\}-\$\{cityReal\}`\}/);
   });
 });

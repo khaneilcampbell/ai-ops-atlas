@@ -1,8 +1,7 @@
-import {GALLERIA_FLOORS,GALLERIA_ID,GALLERIA_KEY,GALLERIA_NAME} from "../views/map3d/galleriaPlan";
-import {COMMAND_CENTER_PROJECT} from "../views/map3d/commandCenterMove";
-import {BOH_FLOORS,BOH_GROUND_FLOOR,BOH_GROUNDS_INFO,BOH_ID,SUPPLIER_HUB_ROOMS,BOH_KEY,BOH_NAME,SUPPLIER_HUB_ID,SUPPLIER_HUB_KEY,SUPPLIER_HUB_NAME} from "../views/map3d/businessHqPlan";
-import { AgentMemoryPanel } from "../views/tasks/MemoryPanels";
-import { RoutinePanel } from "../views/agents/RoutinePanel";
+import { GALLERIA_FLOORS, GALLERIA_ID, GALLERIA_KEY, GALLERIA_NAME } from "../views/map3d/galleriaPlan";
+import { WebsiteStudioInside } from "./NinaDashboard";
+import { COMMAND_CENTER_PROJECT } from "../views/map3d/commandCenterMove";
+import { BOH_FLOORS, BOH_GROUND_FLOOR, BOH_GROUNDS_INFO, BOH_ID, SUPPLIER_HUB_ROOMS, BOH_KEY, BOH_NAME, SUPPLIER_HUB_ID, SUPPLIER_HUB_KEY, SUPPLIER_HUB_NAME } from "../views/map3d/businessHqPlan";
 import { BuildingInside } from "./BuildingInside";
 import { BOH_OFFICE_ID } from "../views/office/businessHqInteriorPlan";
 import { STATION_OFFICE_ID } from "../views/office/stationInteriorPlan";
@@ -16,55 +15,48 @@ import { CommunityCafePanel } from "./CommunityCafePanel";
 import { CAFE_KEY, CAFE_NAME } from "../views/map3d/cafePlan";
 import { usePlazaSnapshot } from "../plaza/usePlaza";
 import { signText } from "../plaza/plazaState";
-import {LOOP_STATIONS} from '../views/map3d/perimeterRailPlan';
-import {MALL_KEY,MALL_SHOPS} from "../views/map3d/mallPlan";
-import {financialBrand,financialInteriorKey} from "../views/map3d/financialBrands";
-import {FINANCIAL_BUILDINGS} from "../views/map3d/financialPlan";
-import {AGENCY_KEY,AGENCY_NAME} from "../views/map3d/marketingAgencyPlan";
-import {DEALERSHIP_KEY} from "../views/map3d/dealershipPlan";
-import {buildingDisplayName,buildingOrganization,currentBuildingName,serviceKey} from "../modules/names";
-import {STADIUM_KEY,STADIUM_OFFICE_ID} from "../views/map3d/stadiumPlan";
-import {YACHT_ID,YACHT_KEY,YACHT_OFFICE_ID} from "../views/map3d/yachtPlan";
-import {GOLD_JET_ID,GOLD_JET_KEY,GOLD_JET_NAME,GOLD_JET_OFFICE_ID,GOLD_JET_PASSENGERS} from "../views/map3d/goldJetIds";
-import {AGENCY_BUILDING,agencyRoom} from "../views/office/agencyWorkplaces";
-import {AIRPORT_BUILDINGS,airportBuilding} from "../views/map3d/airportBuildings";
-import {landmarkModuleStatus} from "../modules/lookup";
-import {WORKSPACE,hostOf,housedIn} from "../modules/workspace";
-import {moduleType} from "../modules/catalog";
-import type {Catalog} from "../catalog/types";
-import { AgentOutput } from "./AgentOutput";
-import { hasIntelligence, IntelligenceTab } from "../views/agents/IntelligenceTab";
-import { AgentPresence } from "../views/agents/PresenceEditor";
+import { LOOP_STATIONS } from "../views/map3d/perimeterRailPlan";
+import { MALL_KEY, MALL_SHOPS } from "../views/map3d/mallPlan";
+import { financialBrand, financialInteriorKey } from "../views/map3d/financialBrands";
+import { FINANCIAL_BUILDINGS } from "../views/map3d/financialPlan";
+import { AGENCY_KEY, AGENCY_NAME } from "../views/map3d/marketingAgencyPlan";
+import { DEALERSHIP_KEY } from "../views/map3d/dealershipPlan";
+import { buildingDisplayName, currentBuildingName, serviceKey } from "../modules/names";
+import { STADIUM_KEY, STADIUM_OFFICE_ID } from "../views/map3d/stadiumPlan";
+import { YACHT_ID, YACHT_KEY, YACHT_OFFICE_ID } from "../views/map3d/yachtPlan";
+import { TRAIN_OFFICE_ID } from "../views/map3d/trainRide";
+import { GOLD_JET_ID, GOLD_JET_KEY, GOLD_JET_NAME, GOLD_JET_OFFICE_ID, GOLD_JET_PASSENGERS } from "../views/map3d/goldJetIds";
+import { AGENCY_BUILDING, agencyRoom } from "../views/office/agencyWorkplaces";
+import { AIRPORT_BUILDINGS, airportBuilding } from "../views/map3d/airportBuildings";
+import { landmarkModuleStatus } from "../modules/lookup";
+import { WORKSPACE, hostOf, housedIn } from "../modules/workspace";
+import { moduleType } from "../modules/catalog";
+import type { Catalog } from "../catalog/types";
 import { BenjaireFinance } from "./BenjaireFinance";
 import { InvestmentOperations } from "./InvestmentOperations";
 import { buildingFinance } from "../finance/benjaire";
-import { RepositoryNotice } from "./RepositoryNotice";
-import {ClaudeReviewHandoff} from "./ClaudeReviewHandoff";
 import { orderToolsForWorkflow } from "../views/toolWorkflowLayout";
 import { ToolWorkflow } from "./ToolWorkflow";
-import { isAiAgent, residentsLabel, servicesOf, SERVICE_PURPOSE } from "../catalog/roles";
+import { servicesOf, SERVICE_PURPOSE } from "../catalog/roles";
 import { projectRepositories } from "../catalog/projects";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect } from "react";
 import { Icon } from "./Icon";
-import { CopyValue, ExternalLink, HealthBadge, Indicator, LANG_COLORS, StatusPill } from "./bits";
+import { ExternalLink, HealthBadge, StatusPill } from "./bits";
 import { verifiedState } from "../lib/derive";
 import { buildingRepositories } from "../modules/buildingRepos";
-import { activityFeed, attentionItems, ciSuccess, effectiveLastRun, latestPerWorkflow, observedRun, overallHealth, repoData, repoHealth, type Health } from "../lib/derive";
-import { frameworkColor } from "../views/mapLayout";
-import { formatDate, relative } from "../lib/time";
+import { overallHealth, repoData, repoHealth } from "../lib/derive";
 import { useAtlas } from "../state";
-import type { Agent, Project } from "../catalog/types";
-import { IntelPanel } from "./IntelPanel";
-import { RerunButton } from "./RerunButton";
-import { PullRequests } from "./PullRequests";
+import type { Project } from "../catalog/types";
 import { useReducedMotion } from "../lib/motion";
 import { webglAvailable } from "../views/map3d/webgl";
 import { enterBuilding } from "../views/office/store";
-import { AgentOrganizationRows, GroupedAgents, ProjectOrganization } from "./Organization";
+import { ProjectOrganization } from "./Organization";
 import { ModuleSection } from "./ModuleSection";
 import { BusinessLink } from "./BusinessLink";
 import { BuildingTasks } from "./BuildingTasks";
-import { formatDateTime } from "../lib/timezone";
+import { Head } from "./DetailHead";
+import { AgentDetail } from "./AgentDetail";
+import { RepoDetail } from "./RepoDetail";
 
 /** Details for the current selection: an overlay on list views, or docked beside the map. */
 export function DetailPanel({ docked = false }: { docked?: boolean }) {
@@ -102,27 +94,6 @@ export function DetailPanel({ docked = false }: { docked?: boolean }) {
 /** The marketplace's current display name, for text that mentions it. */
 const marketplaceName=()=>buildingDisplayName(MALL_KEY,"Atlas Marketplace");
 
-/**
- * Panel header. `building` is the stable id of the building the panel shows: its configured
- * display name replaces the map's own name (`title`), and its organization shows under it.
- */
-function Head({ eyebrow, title, children, onClose, building, organization }: { eyebrow: string; title: string; children?: React.ReactNode; onClose?:()=>void; building?: string; organization?: string }) {
-  const { select } = useAtlas();
-  const org = organization ?? (building ? buildingOrganization(building) : undefined);
-  return (
-    <div className="panel-head">
-      <div className="grow">
-        <div className="eyebrow">{eyebrow}</div>
-        <h2>{building ? buildingDisplayName(building, title) : title}</h2>
-        {org && <div className="muted small building-org">Organization · {org}</div>}
-        {children}
-      </div>
-      <button className="icon-btn" onClick={onClose??(() => select(null))} aria-label="Close details" style={{ color: "var(--ink-2)" }}>
-        <Icon name="close" />
-      </button>
-    </div>
-  );
-}
 
 function EnterBuildingButton({id,label="Enter building"}:{id:string;label?:string}) {
   const {view}=useAtlas();
@@ -189,7 +160,7 @@ function ServiceDetail({id}:{id:string}) {
  const b=FINANCIAL_BUILDINGS.find(b=>b.id===id.slice(10));const brand=b&&financialBrand(b.id);
  return <><Head eyebrow="Financial District · Planned waterfront" title={b?.name??"Financial District"} building={b?serviceKey(`financial:${b.id}`):undefined}><span className="chip">{b?"Benjaire · Planned":"Planned"} · Not connected</span>{b&&<EnterBuildingButton id={`skyline-business:${financialInteriorKey(b.id)}`}/>}</Head><div className="panel-body selectable"><ModuleSection/><p>{b?.purpose??"Benjaire's finance and operations buildings: waterfront high-rises arranged around Financial Park, connected by a local street and waterfront promenade. Each one has a defined place for a part of Benjaire's business finances. None is connected to real accounts yet."}</p><dl className="kv"><dt>Prepared role</dt><dd>{b?`${b.role} · Not active`:"No agents activated"}</dd><dt>Repositories / workflows</dt><dd>None linked</dd>{!b&&<><dt>Financial data</dt><dd>No accounts connected or statements imported</dd></>}<dt>Activity</dt><dd>Visual visitors · Not live agent activity · No model calls</dd></dl>{b&&<BenjaireFinance building={serviceKey(`financial:${b.id}`)}/>}{b?.id==='investments'&&<InvestmentOperations/>}<section><div className="section-title">Privacy and scope</div><p>Planned local CSV or statement imports, or approved read-only aggregated data. No bank logins, card numbers or access tokens are stored. No trading, payments or messaging.</p></section>{brand?.website&&<section><div className="section-title">Brand references</div><ul className="link-list"><li><a href={brand.website} target="_blank" rel="noreferrer">Benjaire website ↗</a></li>{brand.designSource&&<li><a href={brand.designSource} target="_blank" rel="noreferrer">Website repository design source ↗</a></li>}</ul><p>Design references only. This planned workspace has no financial data connection.</p></section>}{!b&&<FinancialDirectory/>}{b&&<p>The furnished lobby and four-floor interior are schematic, not a floor-by-floor model of the high-rise.</p>}</div></>;
  }
- if(LOOP_STATIONS.some(s=>s.id===`service:${id}`)){const station=LOOP_STATIONS.find(s=>s.id===`service:${id}`)!;return <><Head eyebrow={station.id===BUSINESS_STATION_KEY?"Business District · Perimeter railway":"Planned perimeter railway"} title={station.name} building={station.id}><span className="chip">Planned · Visual simulation · Not connected</span>{station.id===BUSINESS_STATION_KEY&&<EnterBuildingButton id={STATION_OFFICE_ID} label="Enter station"/>}</Head><div className="panel-body selectable"><ModuleSection/>{station.id===BUSINESS_STATION_KEY&&<BusinessStationAbout/>}<p>One simulated train circles the landmass on a ground-level shore track and stops for 15 seconds at each platform. Doors open only while stopped. A short step-free ramp and public paths connect this stop to {currentBuildingName(station.district)}; walks that cross the track use a marked level crossing.{station.id==='service:stadium-station'&&' A second platform on the harbour side, where the train opens its doors on both sides, runs on as a boardwalk to a stair down to the yacht dock. From the station plaza, the Transit Gateway takes people over the track: a glass entrance lobby with a stair and a lift, an enclosed footbridge above the train, and a covered stair down to the boardwalk. No walk crosses the rails here.'}</p><section><div className="section-title">Connected stops</div><ul className="link-list">{LOOP_STATIONS.filter(s=>s.id!==station.id).map(s=><li key={s.id}><button className="text-btn" onClick={()=>select({kind:"service",id:s.id.slice(8)})}>{buildingDisplayName(s.id,s.name)} →</button></li>)}</ul></section><button className="text-btn" onClick={()=>select({kind:"service",id:"atlas-marketplace"})}>Back to {marketplaceName()}</button><p>Unnamed passengers are visual simulation, not live agent execution. Movement follows Traffic, reduced motion, Battery saver and map visibility controls. No external transit service is connected.</p></div></>;}
+ if(LOOP_STATIONS.some(s=>s.id===`service:${id}`)){const station=LOOP_STATIONS.find(s=>s.id===`service:${id}`)!;return <><Head eyebrow={station.id===BUSINESS_STATION_KEY?"Business District · Perimeter railway":"Planned perimeter railway"} title={station.name} building={station.id}><span className="chip">Planned · Visual simulation · Not connected</span>{station.id===BUSINESS_STATION_KEY&&<EnterBuildingButton id={STATION_OFFICE_ID} label="Enter station"/>}<EnterBuildingButton id={TRAIN_OFFICE_ID} label="Enter train"/></Head><div className="panel-body selectable"><ModuleSection/>{station.id===BUSINESS_STATION_KEY&&<BusinessStationAbout/>}<p>One simulated train circles the landmass on a ground-level shore track and stops for 15 seconds at each platform. Enter train rides along inside its three open carriages, with the agents the map shows on it seated in their carriages. Doors open only while stopped. A short step-free ramp and public paths connect this stop to {currentBuildingName(station.district)}; walks that cross the track use a marked level crossing.{station.id==='service:stadium-station'&&' A second platform on the harbour side, where the train opens its doors on both sides, runs on as a boardwalk to a stair down to the yacht dock. From the station plaza, the Transit Gateway takes people over the track: a glass entrance lobby with a stair and a lift, an enclosed footbridge above the train, and a covered stair down to the boardwalk. No walk crosses the rails here.'}</p><section><div className="section-title">Connected stops</div><ul className="link-list">{LOOP_STATIONS.filter(s=>s.id!==station.id).map(s=><li key={s.id}><button className="text-btn" onClick={()=>select({kind:"service",id:s.id.slice(8)})}>{buildingDisplayName(s.id,s.name)} →</button></li>)}</ul></section><button className="text-btn" onClick={()=>select({kind:"service",id:"atlas-marketplace"})}>Back to {marketplaceName()}</button><p>Unnamed passengers are visual simulation, not live agent execution. Movement follows Traffic, reduced motion, Battery saver and map visibility controls. No external transit service is connected.</p></div></>;}
 
  if(id==="benjaire-marketing")return <><Head eyebrow="Marketing · On the bay below the Financial District" title={AGENCY_NAME} building={AGENCY_KEY}><span className="chip">Planned · Visual building</span><EnterBuildingButton id={`skyline-business:${AGENCY_NAME}`}/></Head><div className="panel-body selectable"><ModuleSection/><HousedBuildings host={AGENCY_KEY}/><p>A four-storey cream monolith cut by a diagonal glazed slot, wrapped in a diamond screen that fades from dense to open, with a copper-framed sweep of glass over the entrance and a reflecting-pool plaza on the water.</p><dl className="kv"><dt>Owning agent</dt><dd>Brand & Campaign Director · Planned, not running</dd><dt>Repository / workflows</dt><dd>khaneilcampbell/benjaire.com (site traffic and research briefs) · Benjaire Product Lab, an n8n agent</dd><dt>Campaigns</dt><dd>None. No ads, email or social accounts are connected.</dd><dt>Model usage</dt><dd>None in Atlas. Product Lab runs once a month in n8n on Claude Sonnet</dd></dl><AgencyAgents/><section><div className="section-title">Inside</div><ul><li>Lobby: reception in the round atrium, café and brand shop on the plaza</li><li>Floor 1: content studio, social desk, strategy and client review rooms</li><li>Floor 2: exhibition gallery, brand archive, insights lab, workshop</li><li>Floor 3: presentation hall for about 120 people, foyer and green room</li></ul><p>A curved stair climbs the atrium to every floor. Rooms with a Product Lab agent show it at a desk; every other room shows the role planned for it.</p></section></div></>;
  if(id.startsWith("airport-building:"))return <AirportBuildingDetail id={id.slice(17)}/>;
@@ -219,7 +190,7 @@ function ServiceDetail({id}:{id:string}) {
     <div className="panel-body selectable"><ModuleSection/><p>A four-story glass car showroom with a ground-floor reception lounge, three upper display galleries, connected stair flights, front display bays, and separate customer and service access.</p><div className="section-title">Current scope</div><p>Visual visitors enter and leave the showroom through opening glass doors. This is not live agent or customer activity. A service car departs every 60 seconds and arrives every 90 seconds while traffic is enabled. Display vehicles are not live inventory. Sales, servicing, agents, and business integrations are not connected. The furnished showroom can be viewed through its windows; an interactive interior is not available in this first pass.</p><dl className="kv"><dt>Repositories</dt><dd>None linked</dd><dt>Assigned workers</dt><dd>None assigned</dd><dt>Workflows</dt><dd>Not connected</dd><dt>Access</dt><dd>Connected district street, raised sidewalk, and marked pedestrian crossing</dd></dl></div>
   </>;
   if(id === YACHT_ID) return <>
-    <Head eyebrow="Marina · Below the south shore promenade" title="Atlas" building={YACHT_KEY}><span className="chip">Decorative cruise · No agents assigned</span><EnterBuildingButton id={YACHT_OFFICE_ID} label="Enter yacht"/></Head>
+    <Head eyebrow="Marina · Below the south shore promenade" title="Atlas" building={YACHT_KEY}><span className="chip">Decorative cruise · Agents ride on free time (simulated)</span><EnterBuildingButton id={YACHT_OFFICE_ID} label="Enter yacht"/></Head>
     <div className="panel-body selectable"><ModuleSection/><p>A tri-deck motor yacht about 70 metres long, berthed side-to on the open-water side of the marina pontoon. Once her guests are aboard she casts off, cruises out into the open sea south of the city and is back at the pontoon inside three minutes, then waits for the next group. Select her wherever she is: her nameplate and outline sail with her. A grey hull with a dark boot top, white superstructure overhangs and black glazing bands, a beach club opening onto the swim platform, and a sun deck with a jacuzzi under the hard top. A pontoon carries on from the marina's cross dock along her port side, and the passerelle runs from the pontoon up to the aft deck gate. People come down the marina stair, cross the passerelle and go aboard.</p><section><div className="section-title">Inside</div><ul><li>Lower deck: beach club, sauna, engine room, VIP cabin, two double and two twin guest cabins, crew quarters</li><li>Main deck: aft deck, main saloon with dining for twelve, lobby with the spiral stair, galley, owner's suite</li><li>Bridge deck: aft dining deck, bridge saloon, captain's cabin, wheelhouse, foredeck lounge</li><li>Sun deck: sun lounge, bar, jacuzzi under the hard top</li></ul><p>Enter the yacht to ride on board: her four decks open on the starboard side, with the real Atlas city, marina and sea going by around her wherever she is on her cruise, a live cruise map, and a sun deck view looking out over the bow. A schematic from the deck plan. The people shown are visitors and crew figures.</p></section><div className="section-title">Current scope</div><p>Visual only. The cruise is a simulation on the travel loop clock, not a real voyage. Her guests are unnamed figures, not agents, and nothing on board shows live activity.</p><dl className="kv"><dt>Repositories</dt><dd>None linked</dd><dt>Assigned agents</dt><dd>None assigned yet</dd><dt>Workflows</dt><dd>Not connected</dd></dl></div>
   </>;
   if(id === GOLD_JET_ID) return <>
@@ -228,7 +199,7 @@ function ServiceDetail({id}:{id:string}) {
   </>;
   if(id === "skyline-stadium") return <>
     <Head eyebrow="Recreation district · Beside Development Hub" title="Atlas Stadium" building={STADIUM_KEY}><span className="chip">Planned · No live events</span><EnterBuildingButton id={STADIUM_OFFICE_ID}/></Head>
-    <div className="panel-body selectable"><ModuleSection/><p>A sports and events venue: a steel-truss hall with a glass curtain wall over a white podium, under a thin sloping roof with curled eaves, white zig-zag bracing and tree columns, beside a lower practice hall. A wide straight stair climbs from the gate to the entrance deck, and the lawn round it is ringed by pools and palms. The gate meets the city roads, walks and Stadium Station.</p><section><div className="section-title">Inside</div><ul><li>Concourse: three gates, stair cores, escalators, food kiosks, the stadium shop, first aid and restrooms</li><li>Seating bowl: an octagonal bowl round one show court, two tiers with aisles, hospitality boxes and the exposed roof trusses</li></ul><p>A schematic of a planned venue. Nobody is shown inside, and no events, tickets or scores exist.</p></section><div className="section-title">Current scope</div><p>Visual infrastructure only. Events, ticketing, and venue operations are planned; this building does not indicate live business activity.</p><dl className="kv"><dt>Repositories</dt><dd>None linked</dd><dt>Assigned workers</dt><dd>None assigned</dd><dt>Workflows</dt><dd>Not connected</dd></dl></div>
+    <div className="panel-body selectable"><ModuleSection/><p>A sports and events venue: a steel-truss hall with a glass curtain wall over a white podium, under a thin sloping roof with curled eaves, white zig-zag bracing and tree columns, beside a lower practice hall. A wide straight stair climbs from the gate to the entrance deck, and the lawn round it is ringed by pools and palms. The gate meets the city roads, walks and Stadium Station.</p><section><div className="section-title">Inside</div><ul><li>Concourse: three gates, stair cores, escalators, food kiosks, the stadium shop, first aid and restrooms</li><li>Seating bowl: an octagonal bowl round one show court, two tiers with aisles, hospitality boxes and the exposed roof trusses</li></ul><p>A schematic of a planned venue. Agents the city map shows at the arena on their free time sit in the lower tier inside too (simulated); no events, tickets or scores exist.</p></section><div className="section-title">Current scope</div><p>Visual infrastructure only. Events, ticketing, and venue operations are planned; this building does not indicate live business activity.</p><dl className="kv"><dt>Repositories</dt><dd>None linked</dd><dt>Assigned workers</dt><dd>None assigned</dd><dt>Workflows</dt><dd>Not connected</dd></dl></div>
   </>;
   if(id === "logistics-airport") return <>
     <Head eyebrow="Business logistics" title="Atlas Airport"><span className="chip">Planned</span></Head>
@@ -411,6 +382,7 @@ function ProjectDetail({ id }: { id: string }) {
     <div className="panel-body selectable"><ModuleSection/>
       <p style={{ margin: 0, fontSize: 14 }}>{project.summary}</p>
       <BuildingInside projectId={project.id}/>
+      <WebsiteStudioInside projectId={project.id}/>
       <BuildingTasks buildingId={project.id}/>
       {project.module === "business-operations-hq" && <BusinessLink/>}
       <HousedBuildings host={`project:${project.id}`}/>
@@ -419,447 +391,4 @@ function ProjectDetail({ id }: { id: string }) {
       {project.links.length > 0 && <section><div className="section-title">Project links</div><div className="link-list">{project.links.map(link => <ExternalLink key={link.url} href={link.url}><Icon name="external" size={14} /> {link.label}</ExternalLink>)}</div></section>}
     </div>}
   </>;
-}
-
-function githubFileUrl(agent: Agent, branch = "HEAD") {
-  return agent.source ? `https://github.com/${agent.repository}/blob/${branch}/${agent.source}` : undefined;
-}
-
-export function AgentDetail({ id, onClose }: { id: string; onClose?:()=>void }) {
-  const [tab, setTab] = useState<"overview" | "output" | "intelligence" | "workday">("overview");
-  const { catalog, repos, select } = useAtlas();
-  const agent = catalog.agents.find((a) => a.id === id);
-  const tabs = (["overview", "output", ...(hasIntelligence(id) ? ["intelligence"] : []), ...(agent && isAiAgent(agent) ? ["workday"] : [])] as const) as readonly ("overview" | "output" | "intelligence" | "workday")[];
-  const history = useMemo(() => activityFeed(catalog, repos, { agent: id }), [catalog, repos, id]);
-  if (!agent) return <Head eyebrow="Agent" title="Not found" />;
-  const itemLabel = isAiAgent(agent) ? "Agent" : "Automation";
-  const project = catalog.projects.find((p) => p.id === agent.projectId);
-  const snap = repoData(repos[agent.repository]);
-  const last = effectiveLastRun(agent, snap);
-  const run = observedRun(agent, snap);
-  const source = githubFileUrl(agent, snap?.defaultBranch);
-
-  return (
-    <>
-      <Head eyebrow={`${itemLabel} · ${project?.name ?? agent.projectId}`} title={agent.name} onClose={onClose}>
-        <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <StatusPill status={agent.status} />
-          <span className="chip">{agent.framework}</span>
-        </div>
-      </Head>
-      <div className="panel-tabs" role="tablist" aria-label={`${itemLabel} sections`}>
-        {tabs.map((name, i) => <button key={name} id={`agent-${id}-${name}-tab`} role="tab" aria-selected={tab === name} aria-controls={`agent-${id}-panel`} tabIndex={tab === name ? 0 : -1} className={tab === name ? "on" : ""} onClick={() => setTab(name)} onKeyDown={event => {
-          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-          event.preventDefault();
-          const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[tabs.length - 1] : tabs[(i + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
-          setTab(next);
-          document.getElementById(`agent-${id}-${next}-tab`)?.focus();
-        }}>{name === "overview" ? "Overview" : name === "output" ? "Output" : name === "workday" ? "Workday" : "Intelligence"}</button>)}
-      </div>
-      <div className="panel-body selectable" id={`agent-${id}-panel`} role="tabpanel" aria-labelledby={`agent-${id}-${tab}-tab`}>
-        {tab === "workday" ? <><RoutinePanel agentId={agent.id}/><AgentPresence agentId={agent.id}/></> : tab === "intelligence" ? <IntelligenceTab agentId={agent.id}/> : tab === "output" ? <AgentOutput agent={agent}/> : <>
-        <p style={{ margin: 0, fontSize: 14 }}>{agent.purpose}</p>
-        <ClaudeReviewHandoff agent={agent}/>
-        <BuildingTasks agentId={agent.id}/>
-        <dl className="kv">
-          <dt>Project</dt>
-          <dd>{project?.name}</dd>
-          <AgentOrganizationRows id={agent.id} />
-          <dt>Repository</dt>
-          <dd>
-            <button className="text-btn" style={{ padding: 0 }} onClick={() => select({ kind: "repo", id: agent.repository })}>
-              {agent.repository}
-            </button>
-          </dd>
-          {agent.model && (
-            <>
-              <dt>Model</dt>
-              <dd>{agent.model}</dd>
-            </>
-          )}
-          {agent.runtime && (
-            <>
-              <dt>Runtime</dt>
-              <dd>{agent.runtime}</dd>
-            </>
-          )}
-          {agent.trigger && (
-            <>
-              <dt>Trigger</dt>
-              <dd>{agent.trigger}</dd>
-            </>
-          )}
-          {agent.source && (
-            <>
-              <dt>Source</dt>
-              <dd className="mono">
-                <CopyValue value={agent.source} title="Copy source path" />
-              </dd>
-            </>
-          )}
-          <dt>Last run</dt>
-          <dd>
-            {last ? `${formatDate(last)} (${relative(last)})` : <span className="muted">Not recorded in the manifest</span>}
-            {run && <div className="muted small">From GitHub Actions: {run.conclusion ?? run.status}</div>}
-          </dd>
-        </dl>
-        <div>
-          <div className="section-title">Links</div>
-          <div className="links">
-            {source && (
-              <ExternalLink href={source}>
-                <Icon name="external" size={14} /> Source on GitHub
-              </ExternalLink>
-            )}
-            <ExternalLink href={`https://github.com/${agent.repository}`}>
-              <Icon name="external" size={14} /> Repository
-            </ExternalLink>
-            {agent.links.map((l) => (
-              <ExternalLink key={l.url} href={l.url}>
-                <Icon name="external" size={14} /> {l.label}
-              </ExternalLink>
-            ))}
-          </div>
-        </div>
-        <div>
-          <div className="section-title">Activity history</div>
-          {history.length === 0 ? (
-            <div className="muted small">No history recorded yet. Live run history arrives with the n8n and local adapters in the next phase.</div>
-          ) : (
-            <ul className="timeline">
-              {history.map((h) => (
-                <li key={h.id} className={`k-${h.kind}`}>
-                  <div className="small">{h.url ? <ExternalLink href={h.url}>{h.title}</ExternalLink> : h.title}</div>
-                  <div className="muted small">
-                    {formatDate(h.at)} · {h.subtitle}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <AgentMemoryPanel agentId={agent.id} />
-        </>}
-      </div>
-    </>
-  );
-}
-
-const CONCLUSION_HEALTH: Record<string, Health> = { success: "good", failure: "bad", timed_out: "bad", cancelled: "warn", action_required: "warn" };
-
-type RepoTab = "overview" | "pulls" | "agents" | "activity" | "insights";
-const REPO_TABS: { id: RepoTab; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "pulls", label: "PRs" },
-  { id: "agents", label: "Agents & automations" },
-  { id: "activity", label: "Activity" },
-  { id: "insights", label: "Insights" },
-];
-
-function RepoDetail({ name }: { name: string }) {
-  const { catalog, repos, refreshing, select, setView, setFilters, clearFilters } = useAtlas();
-  const [more, setMore] = useState(false);
-  const [tab, setTab] = useState<RepoTab>("overview");
-  const state = repos[name];
-  const snap = repoData(state);
-  const project = catalog.projects.find((p) => projectRepositories(p, catalog.agents).includes(name));
-  const agents = catalog.agents.filter((a) => a.repository === name);
-  const history = useMemo(() => activityFeed(catalog, repos, { repo: name }), [catalog, repos, name]);
-  const indicators = repoHealth(snap, agents.length);
-  const workflows = snap ? latestPerWorkflow(snap.runs) : [];
-  const languages = snap ? Object.entries(snap.languages).sort((a, b) => b[1] - a[1]) : [];
-  const total = languages.reduce((s, [, v]) => s + v, 0);
-  const frameworks = [...new Set(agents.map((a) => a.framework))];
-  const models = [...new Set(agents.flatMap((a) => (a.model ? [a.model] : [])))];
-
-  return (
-    <>
-      <Head eyebrow={project ? "Repository · Project resource" : "Repository · Not in the catalog yet"} title={name.split("/")[1]}>
-        <div className="mono muted" style={{ marginTop: 4 }}>
-          <CopyValue value={name} title="Copy repository name" />
-        </div>
-        <div className="chips" style={{ marginTop: 10 }}>
-          {project && <StatusPill status={project.status} />}
-          <HealthBadge health={snap ? overallHealth(indicators) : "unknown"} />
-          {snap && <span className="chip">{snap.visibility}</span>}
-          {snap?.archived && <span className="chip">Archived</span>}
-        </div>
-        {project && <button className="ghost-btn" style={{ marginTop: 12 }} onClick={() => select({ kind: "project", id: project.id })}><Icon name="map" size={15} /> Back to {project.name}</button>}
-      </Head>
-      <div className="panel-tabs" role="tablist" aria-label="Inspector sections">
-        {REPO_TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
-            {t.label}
-            {t.id === "agents" && agents.length > 0 && <span className="count">{agents.length}</span>}
-          </button>
-        ))}
-      </div>
-      <div className="panel-body selectable" role="tabpanel">
-        {tab === "overview" && (
-          <>
-          {state?.kind === "error" && (
-            <RepositoryNotice message={state.message}/>
-          )}
-          {!snap && state?.kind !== "error" && (refreshing ? <p className="muted small">Checking GitHub…</p> : <RepositoryNotice message="No repository snapshot"/>)}
-          {(snap?.description ?? project?.summary) && <p style={{ margin: 0, fontSize: 14 }}>{snap?.description ?? project?.summary}</p>}
-
-          {project && <ProjectOrganization project={project} agents={agents} latest={history[0]} />}
-
-          <section>
-            <div className="section-head">
-              <div className="section-title">Verified health</div>
-              <span className="source">{snap ? `GitHub · synced ${relative(snap.fetchedAt)}` : "Not synced yet"}</span>
-            </div>
-            <div className="health-grid">
-              {indicators.map((i) => (
-                <Indicator key={i.key} ind={i} />
-              ))}
-            </div>
-            {workflows.length > 0 && (
-              <ul className="runs">
-                {workflows.map((r) => (
-                  <li key={r.name}>
-                    <i className={`h-${r.status !== "completed" ? "unknown" : (CONCLUSION_HEALTH[r.conclusion ?? ""] ?? "unknown")}`} />
-                    <span className="grow">
-                      <ExternalLink href={r.url}>{r.name}</ExternalLink>
-                      <span className="muted"> · {r.status !== "completed" ? r.status.replace("_", " ") : r.conclusion}</span>
-                    </span>
-                    <span className="muted small" title={formatDateTime(r.createdAt)}>
-                      {relative(r.createdAt)}
-                    </span>
-                    <RerunButton repo={name} run={r} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section>
-            <div className="section-title">Tech stack</div>
-            {total > 0 ? (
-              <>
-                <div className="lang-bar" role="img" aria-label={languages.map(([l, v]) => `${l} ${Math.round((v / total) * 100)}%`).join(", ")}>
-                  {languages.map(([l, v]) => (
-                    <i key={l} style={{ flexGrow: v, background: LANG_COLORS[l] ?? "var(--sage-400)" }} />
-                  ))}
-                </div>
-                <div className="lang-legend">
-                  {languages.slice(0, 5).map(([l, v]) => (
-                    <span key={l} className="health">
-                      <i className="lang-dot" style={{ background: LANG_COLORS[l] ?? "var(--sage-400)" }} />
-                      {l} <span className="muted">{Math.round((v / total) * 100)}%</span>
-                    </span>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="muted small">{snap ? "GitHub reports no languages for this repository." : "Languages appear after the first sync."}</div>
-            )}
-            {(frameworks.length > 0 || models.length > 0 || (project?.tags.length ?? 0) > 0) && (
-              <div className="chips" style={{ marginTop: 10 }}>
-                {frameworks.map((f) => (
-                  <span key={f} className="chip">
-                    <i className="swatch" style={{ background: frameworkColor(f) }} />
-                    {f}
-                  </span>
-                ))}
-                {models.map((m) => (
-                  <span key={m} className="chip">
-                    {m}
-                  </span>
-                ))}
-                {project?.tags.map((t) => (
-                  <span key={t} className="chip muted-chip">
-                    #{t}
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <dl className="kv">
-            <dt>Default branch</dt>
-            <dd className="mono">{snap?.defaultBranch ?? "–"}</dd>
-            <dt>Last push</dt>
-            <dd>{snap?.pushedAt ? `${formatDate(snap.pushedAt)} (${relative(snap.pushedAt)})` : "–"}</dd>
-            <dt>Stars</dt>
-            <dd>{snap ? snap.stars : "–"}</dd>
-            <dt>License</dt>
-            <dd>{snap ? (snap.license ?? "None") : "–"}</dd>
-          </dl>
-          <div>
-            <div className="section-title">Links</div>
-            <div className="links">
-              <ExternalLink href={`https://github.com/${name}`}>
-                <Icon name="external" size={14} /> Open on GitHub
-              </ExternalLink>
-              {snap?.homepage && (
-                <ExternalLink href={snap.homepage}>
-                  <Icon name="external" size={14} /> {snap.homepage.replace(/^https?:\/\//, "")}
-                </ExternalLink>
-              )}
-              {project?.links.map((l) => (
-                <ExternalLink key={l.url} href={l.url}>
-                  <Icon name="external" size={14} /> {l.label}
-                </ExternalLink>
-              ))}
-              {project && agents.length > 0 && (
-                <button
-                  className="text-btn link-row"
-                  onClick={() => {
-                    clearFilters();
-                    setFilters({ project: project.id });
-                    setView("agents");
-                  }}
-                >
-                  <Icon name="agents" size={14} /> List these agents
-                </button>
-              )}
-              <button className="text-btn link-row" onClick={() => setView("repos")}>
-                <Icon name="repos" size={14} /> All repositories
-              </button>
-            </div>
-          </div>
-          </>
-        )}
-        {tab === "agents" && (
-          <>
-            {agents.length === 0 ? (
-              <section>
-                <div className="section-title">Agents (0)</div>
-                <div className="muted small">{project ? "No agents are registered for this project." : "Add a manifest in catalog/ to register this repository's agents."}</div>
-              </section>
-            ) : (
-              <GroupedAgents agents={agents} onPick={(id) => select({ kind: "agent", id })} />
-            )}
-          </>
-        )}
-        {tab === "activity" && (
-          <>
-          <div>
-            <div className="section-title">Recent activity</div>
-            {history.length === 0 ? (
-              <div className="muted small">{snap ? "No commits or workflow runs in the synced window." : "Activity appears after the first sync."}</div>
-            ) : (
-              <>
-                <ul className="timeline">
-                  {history.slice(0, more ? 20 : 6).map((h) => (
-                    <li key={h.id} className={`k-${h.kind}`}>
-                      <div className="small">{h.url ? <ExternalLink href={h.url}>{h.title}</ExternalLink> : h.title}</div>
-                      <div className="muted small" title={formatDateTime(h.at)}>
-                        {relative(h.at)} · {h.subtitle}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                {history.length > 6 && (
-                  <button className="text-btn small" onClick={() => setMore((m) => !m)}>
-                    {more ? "Show less" : `Show ${Math.min(20, history.length) - 6} more`}
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-          </>
-        )}
-        {tab === "pulls" && <PullRequests repo={name} />}
-        {tab === "insights" && <RepoInsights name={name} />}
-      </div>
-      <div className="panel-foot">
-        <ExternalLink href={`https://github.com/${name}`} className="btn primary">
-          <Icon name="external" size={14} /> Open repository
-        </ExternalLink>
-        {project && agents.length > 0 ? (
-          <button className="btn" onClick={() => {
-    if (!project) return;
-    clearFilters();
-    setFilters({ project: project.id });
-    setView("agents");
-  }}>
-            <Icon name="agents" size={14} /> View agents & automations
-          </button>
-        ) : (
-          <button className="btn" onClick={() => setView("repos")}>
-            <Icon name="repos" size={14} /> All repositories
-          </button>
-        )}
-      </div>
-    </>
-  );
-}
-
-/** Facts computed from what Atlas has synced for one repository; nothing here is estimated. */
-function RepoInsights({ name }: { name: string }) {
-  const { catalog, repos, uncataloged, select } = useAtlas();
-  const snap = repoData(repos[name]);
-  const agents = catalog.agents.filter((a) => a.repository === name);
-  const flags = useMemo(
-    () => attentionItems(catalog, repos, [], Date.now(), uncataloged).filter((i) => i.target && (i.target.id === name || agents.some((a) => a.id === i.target!.id))),
-    [catalog, repos, uncataloged, name, agents],
-  );
-  if (!snap)
-    return (
-      <>
-        <div className="muted small">Insights appear after the first sync with GitHub.</div>
-        <IntelPanel repo={name} />
-      </>
-    );
-  const ci = ciSuccess(snap.runs);
-  const branch = snap.defaultBranch ?? "the default branch";
-  const ciNote = ci.counted
-    ? `${ci.ok} of ${ci.counted} finished runs on ${branch}${ci.ignored ? ` · ${ci.ignored} skipped or cancelled, not counted` : ""}`
-    : ci.ignored
-      ? `Only skipped or cancelled runs on ${branch}`
-      : `No finished runs on ${branch} synced`;
-  const since = Date.now() - 14 * 86_400_000;
-  const recentCommits = snap.commits.filter((c) => Date.parse(c.date) >= since).length;
-  const authors = new Set(snap.commits.map((c) => c.author)).size;
-  const tiles = [
-    { label: "CI success", value: ci.counted ? `${Math.round((ci.ok / ci.counted) * 100)}%` : "Unknown", note: ciNote },
-    { label: "Commits, 14 days", value: snap.commits.length ? String(recentCommits) : "Unknown", note: snap.commits.length ? `of the latest ${snap.commits.length} synced` : "No commits synced" },
-    { label: "Last push", value: snap.pushedAt ? relative(snap.pushedAt) : "Unknown", note: snap.pushedAt ? formatDate(snap.pushedAt) : "GitHub didn't report it" },
-    { label: "Contributors", value: snap.commits.length ? String(authors) : "Unknown", note: snap.commits.length ? "in the synced commits" : "No commits synced" },
-    { label: "Open issues + PRs", value: String(snap.openIssues), note: "Reported by GitHub" },
-    { label: "Agents & automations", value: String(agents.length), note: residentsLabel(agents.filter(isAiAgent).length, agents.filter(a => !isAiAgent(a)).length) },
-  ];
-  return (
-    <>
-      <section>
-        <div className="section-head">
-          <div className="section-title">At a glance</div>
-          <span className="source">GitHub · synced {relative(snap.fetchedAt)}</span>
-        </div>
-        <div className="insight-grid">
-          {tiles.map((t) => (
-            <div key={t.label} className="insight">
-              <div className="label">{t.label}</div>
-              <div className="value">{t.value}</div>
-              <div className="note">{t.note}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section>
-        <div className="section-title">Worth a look</div>
-        {flags.length === 0 ? (
-          <div className="muted small">Nothing flagged for this repository or its agents.</div>
-        ) : (
-          <ul className="list" style={{ padding: 0 }}>
-            {flags.map((f) => (
-              <li key={f.id}>
-                <button className="list-row" onClick={() => f.target && select(f.target)}>
-                  <i className={`sev ${f.severity}`} />
-                  <span className="grow">
-                    <div className="title">{f.title}</div>
-                    <div className="meta">{f.detail}</div>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <IntelPanel repo={name} />
-    </>
-  );
 }

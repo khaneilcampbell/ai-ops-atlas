@@ -30,7 +30,7 @@ import {
   type CatalogAgentFacts,
   type N8nWorkflowFacts,
 } from "./readiness";
-import { atlas001 } from "./templates";
+import { atlas001, TEMPLATES, WEB_001, web001 } from "./templates";
 import { CAPABILITIES } from "../intelligence/capabilities";
 
 const catalogDir = new URL("../../catalog/", import.meta.url).pathname;
@@ -49,14 +49,26 @@ describe("department contracts", () => {
       contractProblems(new Set(ROSTER.map((a) => a.id)), PROJECTS),
     ).toEqual([]);
   });
-  it("covers the six departments and only names real Atlas capabilities", () => {
+  it("covers Khaneil's seven departments and only names real Atlas capabilities", () => {
     expect(DEPARTMENTS.map((d) => d.id).sort()).toEqual([
       "agent_operations",
       "ai_engineering",
       "business_operations",
       "command_center",
+      "financial_intelligence",
+      "personal_career",
       "product_growth",
       "security_infrastructure",
+    ]);
+    // AI Engineering keeps its own building and id but is part of Engineering & Release.
+    expect([...new Set(DEPARTMENTS.map((d) => d.name.split(":")[0]))].sort()).toEqual([
+      "Atlas Command Center",
+      "Business Operations",
+      "Engineering & Release",
+      "Financial Intelligence",
+      "Personal & Career",
+      "Product & Growth",
+      "Reliability & Security",
     ]);
     const caps = new Set(CAPABILITIES.map((c) => c.id));
     for (const w of WORK_KINDS)
@@ -72,6 +84,17 @@ describe("mission plans", () => {
       rosterProjects: PROJECTS,
     });
     expect(r.ok ? [] : r.problems).toEqual([]);
+  });
+  it("WEB-001 (Nina's website improvement) passes every check, gates the change on Khaneil and never merges", () => {
+    const p = web001();
+    const r = checkMissionPlan(p, { budgetUsd: TEMPLATES[WEB_001].budgetUsd, rosterProjects: PROJECTS });
+    expect(r.ok ? [] : r.problems).toEqual([]);
+    const change = p.tasks.find((t) => t.key === "website-change")!;
+    expect(change.agentId).toBe("site-builder");
+    expect(p.tasks.find((t) => t.kind === "approval_gate")?.authorizes).toEqual(["website-change"]);
+    expect(p.tasks.filter((t) => t.reviews === "website-change").map((t) => t.agentId).sort()).toEqual(["atlas-release-manager", "soc-detection-lead"]);
+    // Template-only: Yusuf never picks website work for a plan he composes.
+    for (const w of WORK_KINDS.filter((k) => k.id.startsWith("website."))) expect(w.signals.test("improve my personal website khaneilcampbell.com"), w.id).toBe(false);
   });
   it("rejects a plan over budget", () => {
     const r = checkMissionPlan(atlas001(), {
@@ -127,6 +150,21 @@ describe("mission plans", () => {
         rosterProjects: PROJECTS,
       }).ok,
     ).toBe(true);
+  });
+  it("routes to Personal & Career and Financial Intelligence only when the objective asks", () => {
+    const depts = (objective: string) => {
+      const v = validateMissionRequest({ objective }, NOW);
+      if (!v.ok) throw new Error(v.problems.join(" "));
+      const p = planMission(v.value);
+      if (!p.ok) throw new Error(p.reason);
+      expect(checkMissionPlan(p.value.plan, { budgetUsd: v.value.budgetUsd, rosterProjects: PROJECTS }).ok).toBe(true);
+      return new Set(p.value.plan.tasks.map((t) => t.department));
+    };
+    expect(depts("Research the job market for AI operations roles and prepare for interviews.")).toContain("personal_career");
+    expect(depts("Work out the unit economics and break-even for three product ideas.")).toContain("financial_intelligence");
+    const business = depts("Research the market and competitors for a consumer tech accessory.");
+    expect(business.has("personal_career")).toBe(false);
+    expect(business.has("financial_intelligence")).toBe(false);
   });
   it("validates requests", () => {
     expect(validateMissionRequest({ objective: "" }, NOW).ok).toBe(false);

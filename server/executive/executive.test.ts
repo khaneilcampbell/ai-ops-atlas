@@ -149,12 +149,11 @@ describe("agent discovery", () => {
     expect(CATALOG_ROSTER.map(({ id, status, projectId }) => ({ id, status, projectId })).sort(byId)).toEqual([...app].sort(byId));
   });
 
-  it("stays blocked while the catalog on main has Atlas Executive paused", async () => {
+  it("assigns work now that the catalog on main has Atlas Executive active (Khaneil, 2026-12-05)", async () => {
     const g = await submitGoal(deps({ roster: async () => CATALOG_ROSTER }), { objective: OBJECTIVE }, "k");
-    expect(g.state).toBe("BLOCKED");
-    expect(g.stateReason).toMatch(/No eligible agent/);
-    expect(g.tasks.find((t) => t.key === "verify-and-report")?.blockedReason).toMatch(/status is paused/);
-    expect(adapter.sent).toHaveLength(0);
+    expect(g.state).toBe("EXECUTION_MONITORED");
+    expect(g.tasks.find((t) => t.key === "verify-and-report")?.blockedReason ?? null).toBeNull();
+    expect(adapter.sent.length).toBeGreaterThan(0);
   });
 
   it("blocks with the missing capability when no registered agent is eligible", async () => {

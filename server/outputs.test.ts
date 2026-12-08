@@ -237,7 +237,7 @@ describe("Output Library access and safe display", () => {
     expect(fn.onRequest().status).toBe(405);
   });
 
-  it("serves untrusted content inert: HTML and SVG download, text is plain, everything sandboxed", async () => {
+  it("serves untrusted content inert: HTML and SVG as plain text source, everything sandboxed", async () => {
     const { env } = setup();
     const files = [
       { id: "page.html", title: "Page", mime: "text/html", text: "<script>alert(1)</script>" },
@@ -248,9 +248,13 @@ describe("Output Library access and safe display", () => {
     const page = await list(env);
     const get = async (title: string, qs = "") => routeOutputs(api(`/${page.outputs.find((o) => o.latest.title === title)!.id}/versions/1/file${qs}`), env);
     for (const t of ["Page", "Logo"]) {
+      // Shown as source text only: never as a page or an image the browser would run.
       const r = await get(t);
-      expect(r.headers.get("content-type")).toBe("application/octet-stream");
-      expect(r.headers.get("content-disposition")).toMatch(/^attachment/);
+      expect(r.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+      expect(r.headers.get("content-security-policy")).toMatch(/sandbox/);
+      expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(await r.text()).toMatch(/^<(script|svg)/);
+      expect((await get(t, "?download=1")).headers.get("content-disposition")).toMatch(/^attachment/);
     }
     const md = await get("Notes", "?preview=1");
     expect(md.headers.get("content-type")).toBe("text/plain; charset=utf-8");
@@ -308,5 +312,173 @@ describe("Agent reports are captured automatically", () => {
     const id = (await list(env)).outputs[0].id;
     const r = await routeOutputs(api(`/${id}/versions/1/retry`, "POST"), env, noSleep);
     expect(r.status).toBe(409);
+  });
+});
+
+describe("Intelligence Library: categories and execution bundles (derived, nothing stored)", () => {
+  const health = (part: string, title: string, mime: string, text: string) => ({
+    source: { agent: "atlas-health-monitor", execution: `n8n-1625-${part}`, workflow: "atlas-system-health-check", task: "system-health-check", runUrl: "https://khaneil.app.n8n.cloud/workflow/dNjG5zzqCdRsxTbM/executions/1625", via: "n8n" },
+    artifacts: [{ id: part, title, mime, text, outputKey: `atlas-health-monitor:system-health-${part}` }],
+  });
+
+  it("classifies each output by purpose, bundles one run's files by its run link, and filters by category", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(health("run", "System Health Check run", "application/json", "{}")), env, noSleep);
+    await receiveOutputs(hook(health("nextSteps", "Next Steps (Action Plan)", "text/markdown", "- [ ] x")), env, noSleep);
+    await receiveOutputs(hook(health("recommendations", "Optimization Recommendations", "text/markdown", "# r")), env, noSleep);
+    await receiveOutputs(hook(body()), env, noSleep);
+    const all = await list(env);
+    const by = (t: string) => all.outputs.find((o) => o.latest.title === t)!.latest;
+    expect(by("System Health Check run").category).toBe("execution-logs");
+    expect(by("Next Steps (Action Plan)").category).toBe("action-plans");
+    expect(by("Optimization Recommendations").category).toBe("recommendations");
+    expect(by("Cover image").category).toBe("media");
+    // Different execution ids, one run link: one bundle. The other call's files share their execution id.
+    const keys = new Set(["System Health Check run", "Next Steps (Action Plan)", "Optimization Recommendations"].map((t) => by(t).bundle));
+    expect([...keys]).toEqual(["n8n:dNjG5zzqCdRsxTbM:1625|atlas-health-monitor"]);
+    expect(by("Cover image").bundle).toBe("exec:n8n-exec-4812|benjaire-product-lab");
+    expect(all.categories).toMatchObject({ "execution-logs": 1, "action-plans": 1, recommendations: 1, media: 1 });
+
+    const plans = await list(env, "category=action-plans");
+    expect(plans.total).toBe(1);
+    expect(plans.outputs.map((o) => o.latest.title)).toEqual(["Next Steps (Action Plan)"]);
+    // An unknown category is ignored rather than emptying the list.
+    expect((await list(env, "category=nope")).total).toBe(all.total);
+    // Detail carries the same derived fields for every version.
+    const detail = (await (await routeOutputs(api(`/${all.outputs.find((o) => o.latest.title === "Optimization Recommendations")!.id}`), env)).json()) as { history: { category: string }[] };
+    expect(detail.history[0].category).toBe("recommendations");
+  });
+
+  it("adds no column or table: the stored schema is unchanged until migration 0002 is approved", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const cols = await env.LIVE!.prepare("SELECT name FROM pragma_table_info('library_versions')").all<{ name: string }>();
+    expect(cols.results.map((c) => c.name)).not.toContain("category");
+    expect(readFileSync(new URL("./outputs.ts", import.meta.url), "utf8")).not.toMatch(/ALTER TABLE/);
+  });
+
+  it("migration 0002 is additive and reversible on the real schema, keeping every row", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const db = new DatabaseSync(":memory:");
+    // The live schema, as the site creates it, with the rows the hook just wrote.
+    const schema = (await env.LIVE!.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name LIKE 'library_%'").all<{ sql: string }>()).results.map((r) => r.sql);
+    for (const sql of schema) db.exec(sql);
+    const rows = (await env.LIVE!.prepare("SELECT * FROM library_versions").all<Record<string, unknown>>()).results;
+    for (const r of rows) db.prepare(`INSERT INTO library_versions (${Object.keys(r).join(",")}) VALUES (${Object.keys(r).map(() => "?").join(",")})`).run(...(Object.values(r) as never[]));
+    const before = db.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all();
+    db.exec(readFileSync(new URL("../db/d1/library/0002_intelligence.sql", import.meta.url), "utf8"));
+    const after = db.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all() as Record<string, unknown>[];
+    expect(after.map((r) => r.confidentiality)).toEqual(["internal", "internal"]);
+    for (const [i, r] of before.entries()) expect(after[i]).toMatchObject(r as object);
+    db.exec(readFileSync(new URL("../db/d1/library/0002_intelligence.down.sql", import.meta.url), "utf8"));
+    expect(db.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all()).toEqual(before);
+  });
+});
+
+describe("Intelligence Library: organizing outputs (Phase 2)", () => {
+  const post = (path: string, b?: unknown) => new Request(`https://atlas.example/api/outputs${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: b === undefined ? undefined : JSON.stringify(b) });
+  async function apply0002(env: OutputsEnv) {
+    const sql = readFileSync(new URL("../db/d1/library/0002_intelligence.sql", import.meta.url), "utf8").replace(/--.*$/gm, "");
+    for (const stmt of sql.split(";").map((x) => x.trim()).filter(Boolean)) await env.LIVE!.prepare(stmt).run();
+  }
+
+  it("lists only named outputs for favorites and recent, ignoring malformed ids", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const all = await list(env);
+    const one = all.outputs[0].id;
+    expect((await list(env, `ids=${one},bad,out_zz`)).outputs.map((o) => o.id)).toEqual([one]);
+    expect((await list(env, "ids=")).total).toBe(0);
+  });
+
+  it("before migration 0002: corrections and archiving say why they're off, and nothing is archived", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const id = (await list(env)).outputs[0].id;
+    for (const r of [await routeOutputs(post(`/${id}/category`, { category: "reports" }), env), await routeOutputs(post(`/${id}/archive`, { archived: true }), env)]) {
+      expect(r.status).toBe(409);
+      expect(((await r.json()) as { message: string }).message).toMatch(/0002/);
+    }
+    expect((await list(env, "archived=only")).total).toBe(0);
+    expect((await list(env)).intelligence).toBe(false);
+  });
+
+  it("after migration 0002: corrects a category, archives without deleting, and logs both", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    await apply0002(env);
+    const before = await list(env);
+    expect(before.intelligence).toBe(true);
+    const target = before.outputs.find((o) => o.latest.title === "Product scores")!;
+    expect((await routeOutputs(post(`/${target.id}/category`, { category: "financial" }), env)).status).toBe(200);
+    expect((await routeOutputs(post(`/${target.id}/category`, { category: "nope" }), env)).status).toBe(400);
+    expect((await list(env, "category=financial")).outputs.map((o) => o.id)).toEqual([target.id]);
+    expect((await routeOutputs(post(`/${target.id}/archive`, { archived: true }), env)).status).toBe(200);
+    expect((await list(env)).outputs.map((o) => o.id)).not.toContain(target.id);
+    expect((await list(env, "archived=only")).outputs.map((o) => o.id)).toEqual([target.id]);
+    const audit = await env.LIVE!.prepare("SELECT action FROM library_audit ORDER BY id").all<{ action: string }>();
+    expect(audit.results.map((a) => a.action)).toEqual(["category", "archive"]);
+    // Still there: the file and every version are kept.
+    expect((await routeOutputs(api(`/${target.id}/versions/1/file`), env)).status).toBe(200);
+  });
+
+  it("restores an older version as a new latest version with the same bytes, never overwriting", async () => {
+    const { env, objects } = setup();
+    const files = (text: string) => [{ id: "notes.md", title: "Notes", mime: "text/markdown", text }];
+    await receiveOutputs(hook(body({ execution: "e1" }, files("first"))), env, noSleep);
+    await receiveOutputs(hook(body({ execution: "e2" }, files("second"))), env, noSleep);
+    const id = (await list(env)).outputs[0].id;
+    const r = await routeOutputs(post(`/${id}/versions/1/restore`), env);
+    expect(r.status).toBe(201);
+    const d = (await (await routeOutputs(api(`/${id}`), env)).json()) as OutputDetail;
+    expect(d.history.map((h) => h.version)).toEqual([3, 2, 1]);
+    expect(d.latest.summary).toMatch(/Restored from version 1/);
+    expect(await (await routeOutputs(api(`/${id}/versions/3/file`), env)).text()).toBe("first");
+    expect(await (await routeOutputs(api(`/${id}/versions/2/file`), env)).text()).toBe("second");
+    expect(objects.size).toBe(3);
+    expect((await routeOutputs(post(`/${id}/versions/9/restore`), env)).status).toBe(404);
+  });
+
+  it("the Mac app can't organize anything", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const id = (await list(env)).outputs[0].id;
+    const r = await routeOutputsForApp(new Request(`https://atlas.example/api/hooks/library/${id}/archive`, { method: "POST", headers: { authorization: `Bearer ${SYNC}` } }), env);
+    expect(r.status).toBeGreaterThanOrEqual(400);
+  });
+});
+
+describe("Intelligence Library: publishing contract (Phase 5)", () => {
+  async function apply0002(env: OutputsEnv) {
+    const sql = readFileSync(new URL("../db/d1/library/0002_intelligence.sql", import.meta.url), "utf8").replace(/--.*$/gm, "");
+    for (const stmt of sql.split(";").map((x) => x.trim()).filter(Boolean)) await env.LIVE!.prepare(stmt).run();
+  }
+  const declared = { id: "brief.md", title: "Weekly market brief", mime: "text/markdown", text: "# Summary\nDemand is up.", summary: "Demand is up.", outputKey: "market-research:weekly-brief", category: "research", executiveSummary: "Demand for totes rose 12% week on week.", tags: ["market", "weekly"], confidentiality: "confidential", department: "Commerce", template: "business-intelligence" };
+
+  it("accepts the optional fields today, returns advice, and refuses only malformed ones", async () => {
+    const { env } = setup();
+    const r = await receiveOutputs(hook(body({}, [declared])), env, noSleep);
+    expect(r.status).toBe(202);
+    const out = (await r.json()) as { results: { warnings?: string[] }[] };
+    expect(out.results[0].warnings).toEqual(["It follows the Business Intelligence Report template but has no Key metrics, Findings, Risks, Recommendations sections."]);
+    const bad = await receiveOutputs(hook(body({}, [{ ...declared, id: "x", confidentiality: "secret" }])), env, noSleep);
+    expect(bad.status).toBe(400);
+    // Without migration 0002 nothing extra is stored: the category is still the classifier's.
+    expect((await list(env)).outputs[0].latest.confidentiality).toBeUndefined();
+  });
+
+  it("after migration 0002: stores the declared category, summary, tags and confidentiality", async () => {
+    const { env } = setup();
+    await list(env); // creates the schema
+    await apply0002(env);
+    await receiveOutputs(hook(body({}, [{ ...declared, title: "Weekly brief: pricing" }])), env, noSleep);
+    const v = (await list(env)).outputs[0].latest;
+    expect(v.category).toBe("research");
+    expect(v.categoryReason).toBe("declared by the producer");
+    expect(v.executiveSummary).toMatch(/12%/);
+    expect(v.tags).toEqual(["market", "weekly"]);
+    expect(v.confidentiality).toBe("confidential");
+    expect(v.department).toBe("Commerce");
   });
 });

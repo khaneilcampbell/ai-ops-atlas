@@ -54,6 +54,7 @@ describe("engineering review context", () => {
     const worker = ctx.agents.find((a) => a.id === "benjaire-contact-worker")!;
     expect(worker.caps).toMatch(/20 a minute site-wide/);
     expect(worker.kill_switch).toMatch(/CONTACT_PAUSED/);
+    expect(worker.kill_switch).toMatch(/CHECKOUT_PAUSED/);
     const delivery = ctx.agents.find((a) => a.id === "order-delivery")!;
     expect(delivery.kill_switch).toMatch(/customer_emails_paused/);
   });
@@ -62,6 +63,10 @@ describe("engineering review context", () => {
     const of = (id: string) => ctx.agents.find((a) => a.id === id)!;
     expect(of("atlas-merge-pr").kill_switch).toMatch(/Merge pull requests/);
     expect(of("atlas-ci").kill_switch).toMatch(/Reject/);
+    // 2026-12-04 Intel review: the lowered agents keep a written kill switch.
+    expect(of("atlas-executive").kill_switch).toMatch(/emergency stop/);
+    expect(of("atlas-engineer").kill_switch).toMatch(/ATLAS_ENGINEERING_ENABLED/);
+    expect(of("trade-desk").kill_switch).toMatch(/deny list/);
     const missing = ctx.agents.filter((a) => a.status !== "retired" && a.risk === "high" && !a.kill_switch).map((a) => a.id);
     expect(missing).toEqual([]);
   });

@@ -38,25 +38,27 @@ describe("bundled registry", () => {
   const { catalog, issues } = buildCatalog(files);
   const entries = buildRegistry(catalog, {}, null);
 
-  it("keeps all 7 projects and 86 agents discoverable with no manifest problems", () => {
+  it("keeps all 7 projects and 100 agents discoverable with no manifest problems", () => {
     expect(issues).toEqual([]);
     expect(catalog.projects).toHaveLength(7);
-    expect(entries).toHaveLength(86);
+    expect(entries).toHaveLength(100); // Daily AI job feed and budget watch added 2026-12-06
   });
 
 
-  it("gives Merge Flow to Repository Intelligence and keeps the Production Coordinator with the Release Coordinator (2026-12-01)", () => {
+  it("gives Merge Flow to Repository Intelligence, and Tomás's handoff and Hana's release chat to Daniel (2026-12-06)", () => {
     const agent = catalog.agents.find((a) => a.id === "atlas-production-coordinator")!;
-    expect(agent.registry?.classification?.type).toBe("A");
+    expect(agent.registry?.classification?.type).toBe("C");
+    expect(agent.ownedBy).toBe("atlas-release-manager");
+    expect(catalog.agents.find((a) => a.id === "atlas-release-coordinator")).toMatchObject({ ownedBy: "atlas-release-manager", registry: { classification: { type: "B" } } });
     expect(catalog.agents.find((a) => a.id === "github-merge-flow")?.ownedBy).toBe("repo-intelligence");
     expect(catalog.agents.find((a) => a.id === "repo-intelligence")?.registry?.responsibilities?.dependencies).toContain("github-merge-flow");
-    expect(agent.registry?.responsibilities?.dependencies).toEqual(["atlas-release-coordinator"]);
+    expect(agent.registry?.responsibilities?.dependencies).toEqual(["atlas-release-manager"]);
     expect(agent.observe?.githubWorkflow).toBe("benjaire-production.yml");
   });
 
   it("classifies every registered item", () => {
     const s = summarize(entries);
-    expect(s.byClass).toEqual({ A: 31, B: 16, C: 28, D: 10, E: 1, F: 0, unclassified: 0 });
+    expect(s.byClass).toEqual({ A: 29, B: 18, C: 39, D: 13, E: 1, F: 0, unclassified: 0 }); // Hana (B) and Tomás (C) folded into Daniel; job feed and budget watch (C) added 2026-12-06
     expect(entries.every((e) => e.profile.category !== "uncategorized")).toBe(true);
   });
 
@@ -85,7 +87,7 @@ describe("bundled registry", () => {
       expect(action.profile.governance.approval).toBeTruthy();
       expect(action.profile.governance.permissions.length).toBeGreaterThan(0);
     }
-    expect(entries.filter((e) => (e.profile.governance.autonomy ?? 0) >= 2 && catalog.agents.some(a => a.id === e.profile.id && a.projectId === "ai-ops-atlas")).map((e) => e.profile.id)).toEqual(["atlas-ci", "atlas-rerun-failed", "atlas-merge-pr", "atlas-executive", "atlas-engineer", "atlas-qa"]);
+    expect(entries.filter((e) => (e.profile.governance.autonomy ?? 0) >= 2 && catalog.agents.some(a => a.id === e.profile.id && a.projectId === "ai-ops-atlas")).map((e) => e.profile.id)).toEqual(["atlas-ci", "atlas-rerun-failed", "atlas-merge-pr", "atlas-engineer", "atlas-qa"]);
   });
 });
 
@@ -292,10 +294,10 @@ describe("directory", () => {
 
   it("filters by function, type, project and search", () => {
     expect(filterEntries(entries, { ...EMPTY_FILTER, category: "security" }).map((e) => e.profile.id).sort()).toEqual(
-      ["bruteforce-detection", "connor-security-sheet", "security-check", "soc-case-notes", "soc-detection-lead"].sort(),
+      ["bruteforce-detection", "connor-security-sheet", "security-check", "site-codeql", "site-workflow-lint", "soc-case-notes", "soc-detection-lead"].sort(),
     );
     expect(filterEntries(entries, { ...EMPTY_FILTER, classification: "A", project: "commerce-pipeline" })).toHaveLength(7);
-    expect(filterEntries(entries, { ...EMPTY_FILTER, query: "site ci" }).map((e) => e.profile.id).sort()).toEqual(["atlas-release-manager", "atlas-system-health-check", "benjaire-site-ci", "site-ci"]);
+    expect(filterEntries(entries, { ...EMPTY_FILTER, query: "site ci" }).map((e) => e.profile.id).sort()).toEqual(["atlas-release-manager", "atlas-system-health-check", "benjaire-site-ci", "nina-portfolio-sync", "nina-website-reliability", "site-checks", "site-ci", "site-codeql", "site-workflow-lint"]);
     expect(filterEntries(entries, { ...EMPTY_FILTER, operational: "verified" }).map((e) => e.profile.id)).toEqual(["atlas-ci", "atlas-release-manager"]);
     // Atlas Release Manager owns Atlas CI, so Atlas CI's verified run verifies it too.
   });
@@ -303,7 +305,7 @@ describe("directory", () => {
   it("groups by agent type in type order and by project", () => {
     const g = groupEntries(entries, "classification");
     expect(g.map((x) => x.key)).toEqual(["A", "B", "C", "D", "E"]);
-    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(86);
+    expect(groupEntries(entries, "project").reduce((n, x) => n + x.entries.length, 0)).toBe(100);
   });
 
   it("sorts verified runs first and keeps the rest stable by title", () => {
@@ -325,8 +327,16 @@ describe("directory", () => {
     // (12 automations, including the Career Execution Agent, Career Opportunity Studio, Task Writer, Atlas Security Sheet and System Health Check drafts, Benjaire Product Lab,
     // which links its hand-off workflow, and Product Lab Market Research, which links Atlas · Executive
     // Dispatch), and 12 owning agents through their automations (the Career Studio Lead since 2026-11-29). 64 since
-    // 2026-12-01: the Business Performance Analyst owns no automation (Agent Organization 2.0).
-    expect(s.observable).toBe(64);
+    // 2026-12-01: the Business Performance Analyst owns no automation (Agent Organization 2.0). 65 since
+    // 2026-12-04: Atlas Engineering dropped from level 3 to 2 (Intel review), so its GitHub runner
+    // workflow now counts as its source; level 3 agents count only through production reports. 66 since
+    // 2026-12-04: Nadia's Tech Accessories Price Watch links its n8n workflow. 69 since 2026-12-04: Nina's
+    // Phase 0 audit listed Site Checks, Site CodeQL and Site Workflow Lint, each observed from GitHub Actions. 70
+    // since 2026-12-04: Nina's Website Reliability Monitor links its n8n workflow. 76 since 2026-12-04: Nina's
+    // six remaining jobs (NINA-002, 004, 005, 008, 009, 010) each link their n8n draft. 77 since 2026-12-06:
+    // Atlas Compass Reports links its n8n workflow. 79 since 2026-12-06: Andre's monthly memo and Elijah's
+    // learning plan each link their n8n draft (ops/claude-steps).
+    expect(s.observable).toBe(81);
   });
 });
 

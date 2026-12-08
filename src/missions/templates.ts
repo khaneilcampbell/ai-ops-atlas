@@ -101,6 +101,21 @@ export const DELIVERABLES: Readonly<
     format: "md",
     work: "review.access",
   },
+  "website-audit": {
+    label: "Website audit findings",
+    format: "md",
+    work: "website.audit",
+  },
+  "career-alignment": {
+    label: "Career evidence alignment",
+    format: "md",
+    work: "career.research",
+  },
+  "website-change": {
+    label: "Website draft pull request and check results",
+    format: "evidence",
+    work: "website.change",
+  },
   "executive-report": {
     label: "Consolidated executive mission report",
     format: "pdf",
@@ -129,6 +144,10 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "commercial.strategy": 0.5,
   "commercial.launch_materials": 0.4,
   "commercial.metrics": 0.2,
+  "career.research": 0.5,
+  "website.audit": 0,
+  "website.change": 0.5,
+  "finance.unit_economics": 0.3,
 };
 
 type T = MissionTaskPlan;
@@ -419,6 +438,46 @@ export function atlas001(): MissionPlan {
   };
 }
 
+export const WEB_001 = "WEB-001";
+/**
+ * WEB-001 — Website improvement (Nina's delegation, Khaneil's brief Phase 3). Nina audits the site and
+ * Grace checks it against the target roles in parallel; Khaneil approves the change; Nina drafts it as a
+ * pull request on khaneilcampbell.com; Security and Command Center review it; Yusuf reports. Nothing is
+ * merged or published: that stays with Khaneil.
+ */
+export function web001(): MissionPlan {
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "site-audit", title: "Audit khaneilcampbell.com: checks, SEO, links, accessibility and content gaps", kind: "work", department: "personal_career", work: "website.audit", agentId: "site-builder", dependsOn: ["plan"], deliverables: ["website-audit"], acceptance: ["Each finding cites a check run, file or page", "No metric that wasn't measured"] }),
+    task({ key: "career-alignment", title: "Match the site's evidence to the target roles", kind: "work", department: "personal_career", work: "career.research", agentId: "career-studio-lead", dependsOn: ["plan"], deliverables: ["career-alignment"], acceptance: ["Gaps between role requirements and site evidence, each with a source", "No invented experience"] }),
+    task({ key: "change-approval", title: "Approve the website change", kind: "approval_gate", department: "agent_operations", work: "executive.approval", agentId: "owner", dependsOn: ["site-audit", "career-alignment"], authorizes: ["website-change"], deliverables: [], acceptance: ["Khaneil approves the scope of the change"], maxCostUsd: 0 }),
+    task({ key: "website-change", title: "Draft the change as a pull request on khaneilcampbell.com", kind: "work", department: "personal_career", work: "website.change", agentId: "site-builder", dependsOn: ["change-approval"], deliverables: ["website-change"], acceptance: ["Draft pull request with the site's required checks passing", "Never merged or published by an agent"] }),
+    task({ key: "security-review", title: "Review the change for privacy and security (CSP, no tracking, no secrets)", kind: "review", department: "security_infrastructure", work: "review.security", agentId: "soc-detection-lead", dependsOn: ["website-change"], reviews: "website-change", deliverables: ["security-assessment"], acceptance: ["Pass, or actionable findings for Nina"] }),
+    task({ key: "quality-review", title: "Review the change's quality and checks", kind: "review", department: "command_center", work: "review.code_quality", agentId: "atlas-release-manager", dependsOn: ["website-change"], reviews: "website-change", deliverables: ["quality-review"], acceptance: ["Pass, or actionable findings for Nina"] }),
+    task({ key: "executive-report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["security-review", "quality-review"], deliverables: ["executive-report"], acceptance: ["Pull request linked with its reviews; open decisions listed"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: WEB_001,
+    classification: "personal",
+    summary:
+      "Nina audits khaneilcampbell.com while Grace matches its evidence to your target roles. You approve the change. Nina drafts it as a pull request on the website repository. Security and Command Center review it in parallel; failed reviews go back to Nina with findings. Yusuf consolidates the report. Nothing is merged or published: you merge.",
+    departments: ["agent_operations", "personal_career", "security_infrastructure", "command_center"],
+    tasks,
+    successCriteria: ["Findings backed by check runs and pages", "A draft pull request that passed security and quality review", "Every deliverable verified and filed in Atlas"],
+    deliverables: ["website-audit", "career-alignment", "website-change", "security-assessment", "executive-report"],
+    estimatedCostUsd: Math.round(tasks.reduce((s, t) => s + t.maxCostUsd, 0) * 100) / 100,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "A change reaches the live site", mitigation: "Draft pull request only; merging is yours and the site's required checks must pass" },
+        { risk: "Copy claims experience Khaneil doesn't have", mitigation: "Grace's alignment cites sources; you approve the scope before any change" },
+        { risk: "Tracking or third-party scripts slip in", mitigation: "Security reviews against the site's CSP and your no-analytics decision" },
+      ],
+    },
+  };
+}
+
 /** Strategy meetings (meetings.ts): each meeting type is a mission template with a fixed, bounded shape. */
 const MEETING_TEMPLATES = Object.fromEntries(
   MEETINGS.map((m) => {
@@ -444,6 +503,12 @@ export const TEMPLATES: Readonly<
       "Research, validate, develop and prepare a commercially viable AI automation product for Benjaire.",
     budgetUsd: 5,
     build: atlas001,
+  },
+  [WEB_001]: {
+    title: "Website improvement (khaneilcampbell.com)",
+    objective: "Audit khaneilcampbell.com, align it with Khaneil's target roles and draft one approved improvement as a pull request.",
+    budgetUsd: 2,
+    build: web001,
   },
   ...MEETING_TEMPLATES,
 };

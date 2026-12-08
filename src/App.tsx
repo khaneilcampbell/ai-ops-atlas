@@ -10,24 +10,8 @@ import { attentionItems, ciSummary } from "./lib/derive";
 import { agentMatches, repoMatches, repoRows, prioritizeExact } from "./lib/search";
 import { relative } from "./lib/time";
 import { syncStatus } from "./lib/syncStatus";
-import { MissionControl } from "./views/MissionControl";
-import { CommandCenterView } from "./views/CommandCenter";
-import { CareerStudioView } from "./views/CareerStudio";
-import { GridView } from "./views/Grid";
-import { ActivityView } from "./views/Activity";
 import { ViewSwitch } from "./components/ViewSwitch";
-import { AgentsView } from "./views/Agents";
-import { ReposView } from "./views/Repos";
 import { MapView } from "./views/Map";
-import { SettingsView } from "./views/Settings";
-import { IntelligenceView } from "./views/Intelligence";
-import { ProjectsView } from "./views/Projects";
-import { AtlasApiView, AtlasIntelligenceView } from "./views/AtlasIntelligence";
-import { GuideView } from "./views/Guide";
-import { UsageView } from "./views/Usage";
-import { TaskCenterView } from "./views/tasks/TaskCenter";
-import { WorkflowIntelligenceView } from "./views/workflows/WorkflowIntelligence";
-import { BusinessView } from "./views/business/Business";
 import { useAutoPush } from "./usage/sync";
 import { useLiveFeed } from "./live/feed";
 import { LivePill } from "./components/LivePill";
@@ -49,6 +33,25 @@ import { CoreRuntime, openCore, useCoreOpen, useCoreWanted } from "./intelligenc
 const MissionControlPalette = lazy(() => import("./views/core/MissionControl").then((m) => ({ default: m.MissionControlPalette })));
 const IntelligenceCorePanel = lazy(() => import("./views/core/IntelligenceCorePanel").then((m) => ({ default: m.IntelligenceCorePanel })));
 const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
+// Every page but the map loads when it is first opened, so a cold start only parses the map (stability pass).
+const MissionControl = lazy(() => import("./views/MissionControl").then((m) => ({ default: m.MissionControl })));
+const CommandCenterView = lazy(() => import("./views/CommandCenter").then((m) => ({ default: m.CommandCenterView })));
+const LifeStrategyView = lazy(() => import("./views/strategy/LifeStrategy").then((m) => ({ default: m.LifeStrategyView })));
+const CareerStudioView = lazy(() => import("./views/CareerStudio").then((m) => ({ default: m.CareerStudioView })));
+const GridView = lazy(() => import("./views/Grid").then((m) => ({ default: m.GridView })));
+const ActivityView = lazy(() => import("./views/Activity").then((m) => ({ default: m.ActivityView })));
+const AgentsView = lazy(() => import("./views/Agents").then((m) => ({ default: m.AgentsView })));
+const ReposView = lazy(() => import("./views/Repos").then((m) => ({ default: m.ReposView })));
+const SettingsView = lazy(() => import("./views/Settings").then((m) => ({ default: m.SettingsView })));
+const IntelligenceView = lazy(() => import("./views/Intelligence").then((m) => ({ default: m.IntelligenceView })));
+const ProjectsView = lazy(() => import("./views/Projects").then((m) => ({ default: m.ProjectsView })));
+const GuideView = lazy(() => import("./views/Guide").then((m) => ({ default: m.GuideView })));
+const UsageView = lazy(() => import("./views/Usage").then((m) => ({ default: m.UsageView })));
+const TaskCenterView = lazy(() => import("./views/tasks/TaskCenter").then((m) => ({ default: m.TaskCenterView })));
+const WorkflowIntelligenceView = lazy(() => import("./views/workflows/WorkflowIntelligence").then((m) => ({ default: m.WorkflowIntelligenceView })));
+const BusinessView = lazy(() => import("./views/business/Business").then((m) => ({ default: m.BusinessView })));
+const AtlasApiView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasApiView })));
+const AtlasIntelligenceView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasIntelligenceView })));
 
 /** On a phone the bar holds these four plus More; the other sections open from the More sheet. */
 const PHONE_BAR: { view: View; label: string; icon: IconName }[] = [
@@ -214,9 +217,11 @@ export default function App() {
         </div>
         {/* Other pages still clear their own crashes when switching views. */}
         <ErrorBoundary key={view}>
+          <Suspense fallback={<div className="page muted">Loading…</div>}>
           {view === "overview" && <MissionControl attention={attention} />}
           {view === "command-center" && <CommandCenterView />}
           {view === "career-studio" && <CareerStudioView />}
+          {view === "life-strategy" && <LifeStrategyView />}
           {view === "tasks" && <TaskCenterView />}
           {view === "workflows" && <WorkflowIntelligenceView />}
           {view === "business" && <BusinessView />}
@@ -240,6 +245,7 @@ export default function App() {
           )}
           {view === "settings" && <SettingsView part="connections" />}
           {view === "preferences" && <SettingsView part="preferences" />}
+          </Suspense>
         </ErrorBoundary>
       </main>
 

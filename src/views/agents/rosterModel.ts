@@ -6,6 +6,8 @@ import { identityFor } from "../../registry/identity";
 import { needsYou } from "./teamModel";
 import type { RegistryEntry } from "../../registry/registry";
 import type { AutonomyLevel, Operational } from "../../registry/types";
+import type { IdentityStatus } from "../../registry/agentStatus";
+import { agentReadiness, type AgentReadinessInput, type AgentReadinessResult } from "../../missions/agentReadiness";
 
 // The Agents > Roster view (2026-11-24): one sortable row per current AI agent. Every column is
 // read from the catalog or observed runs; a value Atlas doesn't have stays null, never estimated.
@@ -30,12 +32,31 @@ export interface RosterRow {
   spendUsd: number | null;
   /** Items waiting on Khaneil for this agent (needsYou: failing, drafts to publish, inactive). */
   needs: number;
+  /** Spec readiness (Available … Unconfigured) from the catalog and observed runs. */
+  readiness: AgentReadinessResult;
 }
+
+const OBSERVED: Partial<Record<IdentityStatus, AgentReadinessInput["observed"]>> = {
+  working: "working",
+  waiting: "waiting",
+  failed: "failed",
+  stale: "stale",
+  off: "off",
+  ready: "ready",
+  completed: "ready",
+};
+
+/** The run evidence readiness reads from an identity status (the Agents tab and the Workday tab's Lifestyle section). */
+export const observedFor = (status: IdentityStatus | undefined): AgentReadinessInput["observed"] => OBSERVED[status ?? "unknown"];
 
 const HEALTH_ORDER: Operational[] = ["failing", "unknown", "configured", "planned", "verified"];
 const isPaused = (a: Pick<Agent, "status" | "trigger">) => a.status === "paused";
 
-export function buildRoster(agents: Agent[], entries: ReadonlyMap<string, RegistryEntry>): RosterRow[] {
+export function buildRoster(
+  agents: Agent[],
+  entries: ReadonlyMap<string, RegistryEntry>,
+  statuses: ReadonlyMap<string, { status: IdentityStatus }> = new Map(),
+): RosterRow[] {
   const roles = roleOf(agents);
   const roleName = new Map(ESSENTIAL_ROLES.map((r) => [r.id, r.name]));
   const parentOf = SKILL_OF;
@@ -74,6 +95,7 @@ export function buildRoster(agents: Agent[], entries: ReadonlyMap<string, Regist
         autonomy: e?.profile.governance.autonomy ?? null,
         spendUsd: e?.telemetry.monthSpendUsd ?? null,
         needs: waiting.get(a.id) ?? 0,
+        readiness: agentReadiness({ catalogStatus: a.status, trigger: a.trigger, observed: OBSERVED[statuses.get(a.id)?.status ?? "unknown"] }),
       };
     });
 }

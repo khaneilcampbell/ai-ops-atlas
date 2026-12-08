@@ -30,7 +30,7 @@ describe("the Inside toggle opens every building that has an interior", () => {
   it("opens the two Centers and the Product & Growth Tower, keeps the camera put", () => {
     expect(OPEN_CENTERS).toBe(true); expect(OPEN_WAVE_TOWER).toBe(true); expect(keepsExterior("commerce-pipeline")).toBe(false); expect(FLY_TO_BUSIEST).toBe(false);
     // On: the Centers' exteriors give way to the cutaway; off, they are drawn as before (Map3D).
-    const map = readFileSync("src/views/map3d/Map3D.tsx", "utf8");
+    const map = ['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync('src/views/map3d/'+f,'utf8')).join('\n');
     expect(map).toMatch(/!\(inside && OPEN_CENTERS\) && <BusinessHq /); expect(map).toMatch(/!\(inside && OPEN_CENTERS\) && <BohWaterfront /);
     expect(map).toMatch(/hidden=\{!!inside && OPEN_CENTERS\}/); expect(map).toMatch(/<CenterCutaways on=\{!!inside\}/);
   });
@@ -89,7 +89,7 @@ describe("Marketing Agency cutaway (Nov 29)", () => {
     for (const q of near.solid) { expect(Math.abs(q.p[0] - 5)).toBeLessThan(AGENCY.length / 2 + 0.01); expect(Math.abs(q.p[2] - 7)).toBeLessThan(AGENCY.depth / 2 + 0.01); }
   });
   it("gives the agency's shell way to it while Inside is on", () => {
-    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<MarketingAgency building=\{!\(inside && OPEN_CENTERS\)\}/);
+    expect(['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync('src/views/map3d/'+f,'utf8')).join('\n')).toMatch(/<MarketingAgency building=\{!\(inside && OPEN_CENTERS\)\}/);
   });
 });
 
@@ -101,7 +101,7 @@ describe("Atlas Marketplace cutaway (Nov 29)", () => {
     expect(near.glass.length).toBe(mallUnits().length * MALL_IN.segmentsPerUnit);
   });
   it("keeps the plaza while the mall's shell gives way", () => {
-    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<Mall building=\{!\(inside && OPEN_CENTERS\)\}/);
+    expect(['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync('src/views/map3d/'+f,'utf8')).join('\n')).toMatch(/<Mall building=\{!\(inside && OPEN_CENTERS\)\}/);
   });
 });
 
@@ -116,7 +116,7 @@ describe("Atlas Galleria cutaway (Nov 29)", () => {
     for (const f of [2, 3]) expect(near.solid.some((q) => Math.abs(q.p[1] - (g.y0 + g.levels[f - 1])) < 0.01)).toBe(true);
   });
   it("keeps the apron while the Galleria's shell gives way", () => {
-    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<Galleria building=\{!\(inside && OPEN_CENTERS\)\}/);
+    expect(['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync('src/views/map3d/'+f,'utf8')).join('\n')).toMatch(/<Galleria building=\{!\(inside && OPEN_CENTERS\)\}/);
   });
 });
 
@@ -129,7 +129,7 @@ describe("Atlas Stadium cutaway (Nov 29)", () => {
     expect(near.solid.length).toBeGreaterThan(500);
   });
   it("gives the stadium's shell way to it while Inside is on", () => {
-    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<Stadium building=\{!\(inside && OPEN_CENTERS\)\}/);
+    expect(['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync('src/views/map3d/'+f,'utf8')).join('\n')).toMatch(/<Stadium building=\{!\(inside && OPEN_CENTERS\)\}/);
   });
 });
 
@@ -155,7 +155,7 @@ describe("Financial District cutaway (Nov 29, Khaneil chose see-through shells w
   });
   it("turns the shells to ghost glass only while Inside is on, and keeps the night lighting otherwise", () => {
     const src = readFileSync("src/views/map3d/FinancialDistrict.tsx", "utf8");
-    expect(readFileSync("src/views/map3d/Map3D.tsx", "utf8")).toMatch(/<FinancialDistrict ghost=\{!!inside && OPEN_CENTERS\}/);
+    expect(['Map3D.tsx','World.tsx','anchors.ts','outlines.tsx'].map(f=>readFileSync('src/views/map3d/'+f,'utf8')).join('\n')).toMatch(/<FinancialDistrict ghost=\{!!inside && OPEN_CENTERS\}/);
     expect(src).toMatch(/material=\{ghost\?ghostWindow:materials\.window\}/);
     expect(src).toMatch(/interiorGlow\.emissiveIntensity=night\?\.8:\.02/);
   });

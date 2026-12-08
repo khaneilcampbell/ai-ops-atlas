@@ -15,6 +15,8 @@ import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import {Instanced,type Inst,type PickHandlerSet,type useGeometries,type useMaterials} from './models';
 import {TERRACE_H} from './scene';
+import {CARRIAGE as CAR,TRAIN_COLORS as TC} from './trainShape';
+import {trainLive,trainRide} from './trainRide';
 import {ATLAS_STATION_KEY,COMMUNITY as C,communityKey,serviceRailDeck,railPoint,railServiceState,type CommunityPlan,type RailPlan} from './hillsCommunityPlan';
 import {TRANSPORT} from './transportScale';
 import {MANSION_COLORS} from './hillsMansion';
@@ -82,12 +84,12 @@ export function HillsCommunity({plan:p,g,m,pick,night}:{plan?:CommunityPlan;pick
  return <><Instanced items={parts.solid} geometry={g.box} material={m.plain}/><Instanced items={parts.glass} geometry={g.box} material={night?m.lamp:m.plain} pick={pick.of(parts.keys)}/><Instanced items={parts.plants} geometry={g.ball} material={m.plain}/><Instanced items={parts.lights} geometry={g.bead} material={night?m.lamp:m.plain}/></>;
 }
 /** Bullet carriage shell: underframe, skirt, body below and above the window band, accent lines, gangway. */
-export const BULLET_BODY=(gold:string):Inst[]=>[{p:[0,-.07,0],s:[.42,.08,.8],c:'#33403f'},{p:[0,0,0],s:[.5,.2,1.02],c:'#f4f4ef'},{p:[0,.12,0],s:[.505,.03,1.02],c:gold},{p:[0,.05,0],s:[.505,.015,1.02],c:'#2d4f6a'},{p:[0,.44,0],s:[.5,.035,1.02],c:'#f4f4ef'},{p:[0,.02,.55],s:[.4,.4,.1],c:'#2f3a3c'}];
+export const BULLET_BODY=(gold:string):Inst[]=>[{p:[0,-.07,0],s:[.42,.08,.8],c:TC.frame},{p:[0,CAR.bodyY,0],s:[CAR.width,CAR.bodyH,CAR.length],c:TC.shell},{p:[0,.12,0],s:[CAR.width+.005,.03,CAR.length],c:gold},{p:[0,.05,0],s:[CAR.width+.005,.015,CAR.length],c:TC.line},{p:[0,CAR.topY,0],s:[CAR.width,CAR.topH,CAR.length],c:TC.shell},{p:[0,.02,.55],s:[.4,.4,.1],c:TC.gangway}];
 /** The rest of each carriage, in the carriage's frame (floor at C.railRise+.1): roof cap (ball), door leaf (hinged at
  * door.x, swings out a quarter turn), and the end cars' nose and windscreen (balls). Exported so the Transit Gateway can
  * size the train's clearance envelope from the real shapes (transitGateway.test.ts). */
 export const TRAIN_ROOF:Inst={p:[0,.47,0],s:[.25,.08,.5],c:'#f4f4ef'};
-export const TRAIN_DOOR={x:.26,y:.16,z:.24,leaf:{p:[0,0,.09],s:[.014,.4,.18],c:'#779b9f'} as Inst};
+export const TRAIN_DOOR={x:.26,y:.16,z:CAR.doorZ,leaf:{p:[0,0,.09],s:[.014,.4,CAR.doorW],c:TC.door} as Inst};
 export const TRAIN_NOSE=(end:1|-1):Inst[]=>[{p:[0,.2,end*.5],s:[.25,.27,.8],c:'#f4f4ef'},{p:[0,.4,end*.7],s:[.18,.09,.34]}];
 const NO_WALKS:[[number,number],[number,number]][]=[];
 /** Ground-level track, platforms and ramps share the same sampled route as the train. */
@@ -227,7 +229,12 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
  const overAgent=(e:ThreeEvent<PointerEvent|MouseEvent>)=>{const i=e.instanceId,agent=i!=null&&i<limit?people[i]?.agent:undefined;if(!agent||i==null)return;e.stopPropagation();if(i!==tagIndex){setTagIndex(i);onAgentHover?.(agent.agentId);}};
  const leaveAgent=()=>{if(tagIndex===null)return;setTagIndex(null);onAgentHover?.(null);};
  useEffect(()=>()=>{TRAVEL_CLOCK.live=false;},[]);
- useFrame((_,delta)=>{if(!p||!deck||!enabled)return;elapsed.current+=Math.min(delta,.15);if(p.loop){TRAVEL_CLOCK.t=elapsed.current;TRAVEL_CLOCK.live=true;TRAVEL_CLOCK.wall=Date.now();}const state=p.loop?loopState(elapsed.current,p.loop):railServiceState(elapsed.current,p),aboard=placePeople(elapsed.current);if(service.current&&p.loop)service.current.userData={visualSimulation:true,elapsed:elapsed.current,station:'station' in state?state.station:-1};riders.current.forEach(r=>{if(r)r.visible=p.loop?aboard.outbound||aboard.back:('phase' in state&&((state.phase==='outbound'||state.phase==='airport-outbound')&&aboard.outbound||(state.phase==='return'||state.phase==='airport-return')&&aboard.back));});carriages.current.forEach((car,i)=>{if(!car)return;const q=p.loop?loopPoint(p.loop,state.distance+(i-1)*C.carriageSpacing):railPoint(deck,(p.airportLeg?.length??0)+2.5+state.distance+(i-1)*C.carriageSpacing);car.position.set(q.x,TERRACE_H+C.railRise+.1,q.z);car.rotation.y=q.yaw;});const both=p.loop&&'station' in state&&bothSides!==undefined&&state.station===bothSides;doors.current.forEach((door,i)=>{if(door)door.rotation.y=state.doors*Math.PI/2*(p.loop&&!both?(i%2?0:-1):(i%2?1:-1));});});
+ // While you ride the train (TrainRide) its interior stands in for the carriages; a still train (reduced motion) still
+ // tells the interior where it stands.
+ useFrame(()=>{carriages.current.forEach((car,i)=>{if(!car)return;car.visible=!trainRide.active;if(!enabled)trainLive.carriages[i]={x:car.position.x,y:car.position.y,z:car.position.z,yaw:car.rotation.y};});});
+ useFrame((_,delta)=>{if(!p||!deck||!enabled)return;elapsed.current+=Math.min(delta,.15);if(p.loop){TRAVEL_CLOCK.t=elapsed.current;TRAVEL_CLOCK.live=true;TRAVEL_CLOCK.wall=Date.now();}const state=p.loop?loopState(elapsed.current,p.loop):railServiceState(elapsed.current,p),aboard=placePeople(elapsed.current);if(service.current&&p.loop)service.current.userData={visualSimulation:true,elapsed:elapsed.current,station:'station' in state?state.station:-1};riders.current.forEach(r=>{if(r)r.visible=p.loop?aboard.outbound||aboard.back:('phase' in state&&((state.phase==='outbound'||state.phase==='airport-outbound')&&aboard.outbound||(state.phase==='return'||state.phase==='airport-return')&&aboard.back));});carriages.current.forEach((car,i)=>{if(!car)return;const q=p.loop?loopPoint(p.loop,state.distance+(i-1)*C.carriageSpacing):railPoint(deck,(p.airportLeg?.length??0)+2.5+state.distance+(i-1)*C.carriageSpacing);car.position.set(q.x,TERRACE_H+C.railRise+.1,q.z);car.rotation.y=q.yaw;
+   // Published for the train interior (TrainRide), which stands in for the carriages while you ride.
+   trainLive.carriages[i]={x:q.x,y:TERRACE_H+C.railRise+.1,z:q.z,yaw:q.yaw};});trainLive.riders=p.loop?aboard.outbound||aboard.back:false;trainLive.station='station' in state?state.station:-1;trainLive.stationName=p.loop&&trainLive.station>=0?p.loop.stops[trainLive.station].name:undefined;trainLive.moving=!!('moving' in state&&state.moving);const both=p.loop&&'station' in state&&bothSides!==undefined&&state.station===bothSides;doors.current.forEach((door,i)=>{if(door)door.rotation.y=state.doors*Math.PI/2*(p.loop&&!both?(i%2?0:-1):(i%2?1:-1));});});
  if(!p||!deck)return null;
  return <><group name="atlas-perimeter-railway"><Instanced items={parts.solid} geometry={g.box} material={m.plain}/><Instanced items={parts.paths} geometry={g.box} material={m.plain}/><Instanced items={parts.platforms} geometry={g.box} material={m.plain} pick={pick.of(parts.stationKeys)}/><Instanced items={parts.lights} geometry={g.box} material={night?m.lamp:m.plain}/>
  </group>{station&&<><Instanced items={station.metal} geometry={g.box} material={m.metal}/><Instanced items={station.accents} geometry={g.box} material={m.plain}/><Instanced items={station.glass} geometry={g.box} material={stationGlass} shadow={false}/></>}
@@ -240,7 +247,7 @@ export function CommunityRail({plan:p,travel,agents,community,financial,roads,cl
   {/* Bullet train: low white body, a continuous window band, gold line, and gangways between cars. */}
   <Instanced geometry={g.box} material={m.plain} items={BULLET_BODY(palette.gold)}/>
   <Instanced geometry={g.ball} material={m.plain} items={[TRAIN_ROOF]}/>
-  <Instanced geometry={g.box} material={trainGlass} items={[-1,1].map(side=>({p:[side*.256,.2,0],s:[.015,.24,.9],c:night?'#f4dfb1':'#86b0b8'} as Inst))}/>
+  <Instanced geometry={g.box} material={trainGlass} items={[-1,1].map(side=>({p:[side*(CAR.width/2+.006),CAR.windowY,0],s:[.015,CAR.windowH,CAR.windowLen],c:night?TC.glassNight:TC.glassDay} as Inst))}/>
   {[-1,1].map((side,k)=><group key={side} ref={node=>{doors.current[i*2+k]=node;}} position={[side*TRAIN_DOOR.x,TRAIN_DOOR.y,TRAIN_DOOR.z]} rotation={[0,0,0]}><Instanced geometry={g.box} material={m.plain} items={[TRAIN_DOOR.leaf]}/></group>)}
   <group ref={node=>{riders.current[i]=node;}} visible={false}><Instanced geometry={g.box} material={m.plain} items={[-.2,.2].map(z=>({p:[0,.16,z],s:[.06,.09,.06],c:palette.green}))}/><Instanced geometry={g.bead} material={m.plain} items={[-.2,.2].map(z=>({p:[0,.25,z],s:[.035,.035,.035],c:'#c6ad8f'}))}/></group>
   {i!==1&&<><Instanced geometry={g.ball} material={m.plain} items={[TRAIN_NOSE(i===0?-1:1)[0]]}/><Instanced geometry={g.ball} material={m.darkGlass} items={[TRAIN_NOSE(i===0?-1:1)[1]]}/></>}

@@ -1,0 +1,1 @@
+- 2026-12-04 · Atlas now knows Benjaire's eight business objectives (First Revenue through the weekly business review) as switched-off proposals, each tied to the agents, departments and buildings that would work on it. Nothing runs and nothing shows on screen yet. (#616)

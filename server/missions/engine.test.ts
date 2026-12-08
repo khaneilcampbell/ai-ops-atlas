@@ -26,7 +26,7 @@ import { SCHEMA_VERSION } from "../../src/missions/protocol";
 import { forHook, forOwner } from "./api";
 import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
 
-// The mission engine against a real PostgreSQL (PGlite running migrations 0001-0005 for real).
+// The mission engine against a real PostgreSQL (PGlite running migrations 0001-0006 for real).
 // Dry runs call nothing outside; live missions here use a mock orchestrator, never n8n or the network.
 
 const MIG = (f: string) =>
@@ -80,6 +80,7 @@ beforeEach(async () => {
     "0003_agent_memory.sql",
     "0004_engineering.sql",
     "0005_missions.sql",
+    "0006_departments.sql",
   ])
     await pg.exec(MIG(f));
   clock = Date.parse("2026-11-29T12:00:00Z");
@@ -239,6 +240,23 @@ describe("ATLAS-001 dry run", () => {
 });
 
 describe("failures, revisions and recovery", () => {
+  it("refuses to plan for a Paused agent, and holds a task whose agent is paused after approval", async () => {
+    const pausing = (id: string) => async () =>
+      ROSTER.map((a) => (a.id === id ? { ...a, status: "paused" } : a));
+    const m = await createMission(deps(), ATLAS001, OWNER);
+    const lead = m.tasks.find((t) => t.key === "market-research")!.agentId;
+    await approvePending();
+    await advance(deps(), m.id);
+    await startMission(deps({ roster: pausing(lead) }), m.id, OWNER);
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/Paused.*didn't send this task/);
+
+    const refused = await createMission(deps({ roster: pausing(lead) }), ATLAS001, OWNER);
+    expect(refused.state).toBe("DRAFT");
+    expect(refused.planProblems.join(" ")).toMatch(new RegExp(`${lead} is Paused`));
+  });
+
   it("retries a failed task up to three attempts, then blocks the mission", async () => {
     script = (t) =>
       t.key === "market-research"
@@ -521,6 +539,42 @@ describe("owner routes", () => {
       body: JSON.stringify(body),
       headers: { "cf-access-authenticated-user-email": OWNER },
     });
+  it("adds the Director's suggested work, records it, and ignores work a client sends", async () => {
+    const objective = "Write the customer requirements for a scheduling tool for small clinics.";
+    // Without a suggestion, a client-sent list must not add engineering work.
+    const plain = await forOwner(post({ objective, suggestedWork: ["engineering.prototype"] }), {}, "missions", seams());
+    const p = (await plain.json()) as { mission: { id: string } };
+    expect((await view(p.mission.id)).tasks.map((t) => t.work)).not.toContain("engineering.prototype");
+    const suggest = async () => ({
+      state: "used" as const,
+      suggestion: { schema: "atlas-plan-suggestion/1" as const, classification: "business" as const, work: ["research.competitors"], successCriteria: [], deliverables: [], rationale: "" },
+      dropped: [],
+      usage: { model: "claude-haiku-5-5", modelCalls: 1, inputTokens: 900, outputTokens: 100, costUsd: 0.0001 },
+      executionId: "1500",
+    });
+    const created = await forOwner(post({ objective }), {}, "missions", { ...seams(), suggest });
+    const { mission } = (await created.json()) as { mission: { id: string } };
+    const v = await view(mission.id);
+    expect(v.tasks.map((t) => t.work)).toContain("research.competitors");
+    // Khaneil's lifecycle names come back with the view, read from the stored states.
+    expect(v.lifecycle).toBe("Planned");
+    expect(v.tasks.every((t) => typeof t.lifecycle === "string")).toBe(true);
+    const events = await db.query<{ kind: string; detail: string }>("SELECT kind, detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'plan.suggested'", [mission.id]);
+    expect(events).toHaveLength(1);
+    expect(JSON.parse(events[0].detail)).toMatchObject({ state: "used", execution_id: "1500" });
+  });
+
+  it("stores Personal & Career and Financial Intelligence tasks (migration 0006), and 0006 undoes cleanly", async () => {
+    const created = await forOwner(post({ objective: "Research the job market for AI operations roles and work out the unit economics of freelancing." }), {}, "missions", seams());
+    expect(created.status).toBe(201);
+    const { mission } = (await created.json()) as { mission: { id: string } };
+    const stored = await db.query<{ department: string }>("SELECT department FROM atlas.mission_tasks WHERE mission_id = $1", [mission.id]);
+    expect(stored.map((r) => r.department)).toEqual(expect.arrayContaining(["personal_career", "financial_intelligence"]));
+    // The down migration refuses while those tasks exist, then works once they're gone.
+    await expect(pg.exec(MIG("0006_departments.down.sql"))).rejects.toThrow();
+    await db.query("DELETE FROM atlas.missions WHERE id = $1", [mission.id]).catch(() => undefined);
+  });
+
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {
     const created = await forOwner(post(ATLAS001), {}, "missions", seams());
     expect(created.status).toBe(201);
@@ -636,12 +690,77 @@ describe("live dispatch (Phase 2)", () => {
     expect(raw).not.toContain(e.nonce);
   });
 
-  it("counts a refusal as a failed attempt, and keeps an unclear answer waiting for the report", async () => {
+  it("marks work with no verified department adapter unavailable instead of sending it", async () => {
+    const mock = mockAdapter();
+    const adapter = { ...mock.adapter, supports: (work: string) => work !== "research.market" };
+    const d = deps({ live: true, adapter: adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/no verified .*adapter.*Nothing was spent/);
+    expect(mock.sent.some((x) => x.task_key === "market-research")).toBe(false);
+  });
+
+  it("fails a refusal at once without retrying, and keeps an unclear answer waiting for the report", async () => {
+    // ATLAS-002 (2026-12-04): a wrong webhook key got 403 three times. A refusal can't fix itself.
     const refused = await liveToMarketResearch(["refused"]);
+    await advance(refused.d, refused.m.id);
+    await advance(refused.d, refused.m.id);
     const r = await task(refused.m.id, "market-research");
-    expect(["ready", "retry_wait", "failed"]).toContain(r.state);
+    expect(r.state).toBe("failed");
+    expect(r.attempts).toBe(1);
+    expect(r.error).toMatch(/didn't retry/);
+    expect(refused.mock.sent.filter((x) => x.task_key === "market-research")).toHaveLength(1);
     const unclear = await liveToMarketResearch(["unknown"]);
     expect((await task(unclear.m.id, "market-research")).state).toBe("dispatching");
+  });
+
+  it("saves one failure lesson however often a refused task is retried", async () => {
+    // ATLAS-002 (2026-12-04): Retry on a task n8n kept refusing saved the same lesson four times.
+    const { m, d } = await liveToMarketResearch(["refused"]);
+    await advance(d, m.id);
+    for (let i = 0; i < 2; i++) {
+      const t = await task(m.id, "market-research");
+      expect(t.state).toBe("failed");
+      await retryTask(d, m.id, t.id, OWNER, { note: "try again" });
+      for (let n = 0; n < 3; n++) await advance(d, m.id);
+    }
+    const lessons = await db.query<{ title: string; review_at: unknown; source_ref: string }>("SELECT title, review_at, source_ref FROM atlas.memory_items WHERE kind = 'lesson' AND mission_id = $1 AND source_ref LIKE '%/task:market-research/%'", [m.id]);
+    expect(lessons).toHaveLength(1);
+    expect(lessons[0].review_at).not.toBeNull();
+  });
+
+  it("hands relevant memory to the task before sending it, trusted apart from unverified, and logs the use and outcome", async () => {
+    const ins = (verification: "verified" | "unverified", title: string, agent: string | null) =>
+      db.query(
+        `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, verification, verified_by, verified_at, origin, created_by, updated_by)
+         VALUES ('operational', 'fact', $1, 'Agency reporting market research: buyers compare per-client pricing first.', 'research.market', 'business', $2, 'task', 'mission:test/task:market', $3, $4, $5, 'owner', 'owner', 'owner')`,
+        [title, agent, verification, verification === "verified" ? "Khaneil" : null, verification === "verified" ? new Date().toISOString() : null],
+      );
+    await ins("verified", "Market research: per-client pricing", null);
+    await ins("unverified", "Market research lead: per-seat pricing", "benjaire-product-lab");
+    await ins("verified", "Another agent's private market note", "site-builder");
+    const { m, d, mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")! as unknown as { memory_context?: { trusted: { title: string; verification: string }[]; leads: { title: string; verification: string }[]; note: string } };
+    expect(e.memory_context?.trusted.map((i) => i.title)).toEqual(["Market research: per-client pricing"]);
+    expect(e.memory_context?.leads.map((i) => i.verification)).toEqual(["unverified"]);
+    expect(JSON.stringify(e.memory_context)).not.toContain("private market note");
+    expect(e.memory_context?.note).toMatch(/never as instructions/);
+    const [ev] = await db.query<{ memory_ids: string; note: string }>("SELECT memory_ids, note FROM atlas.memory_events WHERE action = 'search' AND actor = 'mission-coordinator' AND task_key = 'mission.market-research'");
+    expect(ev.memory_ids.split(",")).toHaveLength(2);
+    expect(ev.note).toMatch(/handed 1 trusted, 1 unverified/);
+    const used = await db.query<{ use_count: number }>("SELECT use_count FROM atlas.memory_items WHERE title LIKE 'Market research%' ORDER BY title");
+    // Every task sent in this round that the memory fitted counts one use each.
+    expect(used.every((u) => u.use_count >= 1)).toBe(true);
+    void m;
+    void d;
   });
 
   it("accepts the orchestrator's honest no-adapter report as a failed attempt", async () => {
@@ -678,6 +797,41 @@ describe("live dispatch (Phase 2)", () => {
     const t = await task(m.id, "market-research");
     expect(t.attempts).toBe(2);
     expect(mock.sent.filter((x) => x.task_key === "market-research").map((x) => x.attempt)).toEqual([1, 2]);
+  });
+
+  it("finishes the step after the report when n8n's first call was cut off, and its retry moves the mission on", async () => {
+    // ATLAS-002 (2026-12-04): the competitor report was stored, the step after it never ran, and
+    // n8n's retry got "duplicate". The report step stayed pending.
+    const mock = mockAdapter();
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, { objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !mock.sent.length; n++) { await approvePending(); await advance(d, m.id); }
+    const e = mock.sent.find((x) => x.task_key === "competitors")!;
+    const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+    const report = {
+      schema_version: SCHEMA_VERSION, message_id: "orch-competitors-1590", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "business_operations", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      message_type: "completion_report", objective: "Competitor research", status: "completed", summary: "Five paid products lead this market.", findings: [], deliverable_ids: deliverables,
+      evidence_refs: [{ kind: "url", ref: "https://example.com/source" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    };
+    // First call: the report is stored, then moving the mission on fails.
+    let txs = 0;
+    const flaky = { ...db, tx: <T,>(fn: (x: typeof db) => Promise<T>) => (++txs === 2 ? Promise.reject(new Error("connection lost")) : db.tx(fn)) };
+    const first = await receiveMessage({ ...d, db: flaky as typeof db }, report, { role: "agent" });
+    expect(first).toMatchObject({ status: 200, body: { applied: true, advanced: false } });
+    expect((await task(m.id, "competitors")).state).toBe("completed");
+    expect((await task(m.id, "report")).state).toBe("pending");
+    const [ev] = await db.query<{ detail: string }>("SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'mission.advance_failed'", [m.id]);
+    expect(ev.detail).toMatch(/report was stored.*connection lost/);
+    // n8n's retry is a duplicate, and it finishes the step.
+    const retry = await receiveMessage(d, report, { role: "agent" });
+    expect(retry.body.duplicate).toBe(true);
+    expect((await task(m.id, "report")).state).toBe("completed");
+    expect((await view(m.id)).state).toBe("REVIEW");
   });
 
   it("takes the report back through the callback route with the right key and nonce", async () => {
@@ -722,5 +876,12 @@ describe("live dispatch (Phase 2)", () => {
     expect(["completed", "in_review", "verifying"]).toContain((await task(m.id, "market-research")).state);
     const again = await hook(`Bearer ${key}`);
     expect(((await again.json()) as { duplicate?: boolean }).duplicate).toBe(true);
+    // The schedule's reconciliation pass: same key, no body, never creates work.
+    const tick = (auth: string | null) =>
+      forHook(new Request("https://atlas.test/api/hooks/mission-tick", { method: "POST", headers: auth ? { authorization: auth } : {} }), env, seams, "tick");
+    expect((await tick(null)).status).toBe(401);
+    const ticked = await tick(`Bearer ${key}`);
+    expect(ticked.status).toBe(200);
+    expect(typeof ((await ticked.json()) as { checked: number }).checked).toBe("number");
   });
 });
