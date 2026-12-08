@@ -52,6 +52,15 @@ export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // n8n "Data Intelligence · Agent Self-Reports": counts about each agent for its daily self-report.
   // No areas, tables, documents or memory content: only GET reports/agents, and POST runs/mirror to
   // record the runs it read for every agent.
+  // Intelligence gateway pilot (2026-12-08): one key per agent, each id equal to its catalog id so the pre-run
+  // check and memory stay that agent's own. Memory only: no record tables (goal wording never reaches a
+  // model), and findings are always filed unverified for Khaneil to review.
+  "atlas-executive": { name: "Atlas Executive, gateway (n8n)", areas: ["business", "projects", "career"], read: [], write: [], documents: ["shared", "internal"], memory: "write", catalogId: "atlas-executive" },
+  "market-research": { name: "Nadia Ferreira, gateway (n8n)", areas: ["business"], read: [], write: [], documents: ["shared", "internal"], memory: "write", catalogId: "market-research" },
+  "career-studio-lead": { name: "Grace Mwangi, gateway (n8n)", areas: ["career"], read: [], write: [], documents: ["shared"], memory: "write", catalogId: "career-studio-lead" },
+  "development-hub-lead": { name: "Elijah Brooks, gateway (n8n)", areas: ["career", "projects"], read: [], write: [], documents: ["shared", "internal"], memory: "write", catalogId: "development-hub-lead" },
+  "atlas-release-manager": { name: "Daniel Okafor, gateway (n8n)", areas: ["projects"], read: [], write: [], documents: ["shared", "internal"], memory: "write", catalogId: "atlas-release-manager" },
+  "documentation-lead": { name: "Eleanor Park, gateway (n8n)", areas: ["projects"], read: [], write: [], documents: ["shared", "internal"], memory: "write", catalogId: "documentation-lead" },
   "self-reports": { name: "Agent self-reports (n8n)", areas: [], read: [], write: [], documents: [], agentReports: true, mirrorRuns: true, catalogId: "agent-self-reports" },
 };
 

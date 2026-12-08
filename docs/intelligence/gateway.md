@@ -59,6 +59,21 @@ If the site can't be reached, the key is wrong, or any check can't be read, no m
 3. Pages variable `INTELLIGENCE_OPENAI` / `INTELLIGENCE_ANTHROPIC`: unset means that provider is off.
 4. The provider's own hard limit, then revoking the key.
 
+## Memory
+
+- **Before a task:** the workflow posts `prepareBody()` to `/api/hooks/data/memory/prepare` with the agent's
+  own data key. `approvedOnly: true` returns only memory Khaneil verified (never unverified or held items),
+  within the agent's areas. `memoryContext()` turns it into one redacted `<atlas_data>` block and keeps the
+  ids, which the report stores in the audit row.
+- **After a task:** the model answers in `FINDINGS_SCHEMA` (finding, confidence, recommendation, sources).
+  `findingsToMemory()` files each one through `/api/hooks/data/memory` as **operational, unverified**
+  memory, tagged `gateway`, `confidence-*`, `provider-*`, `mode-*` (and `validated-*` after a cross-provider
+  check, which lowers confidence when the grader disagreed). A source URL the web search never returned
+  isn't trusted: that finding is filed against the run instead. Findings show in the Memory Intelligence
+  Center review queue, and only Khaneil can verify one.
+- Each pilot agent has its own data key (`server/data/policy.ts`, id = catalog id). Memory only: no record
+  tables, so goal wording never reaches a model.
+
 ## What leaves Atlas
 
 `redact()` removes keys, tokens, credentials, emails, phone numbers, card and ID numbers and street
@@ -70,11 +85,11 @@ approval. The audit log keeps numbers and ids only, never prompt or output text.
 ## Setup (not done yet)
 
 Pages secret `INTELLIGENCE_GATEWAY_TOKEN` (32+ characters, also in the n8n credential "Atlas gateway"),
-Pages variable `INTELLIGENCE_OPENAI=on` after the OpenAI project key is in n8n. Steps come one at a time
+one `ATLAS_DATA_KEYS` entry per pilot agent (`<catalog id>:<key>`), Pages variable `INTELLIGENCE_OPENAI=on` after the OpenAI project key is in n8n. Steps come one at a time
 in the thread when PR 3 needs them.
 
 ## Next steps
 
-PR 2: approved-memory retrieval and findings retention. PR 3: two n8n drafts (one GPT check, one
+PR 2 (approved-memory retrieval and findings retention) is on the same pull request. PR 3: two n8n drafts (one GPT check, one
 Claude-to-GPT evaluation) with real runs. PR 4: the six pilot agents. PR 5: API Usage view, after a
 mockup pick.

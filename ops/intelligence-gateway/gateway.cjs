@@ -172,4 +172,70 @@ function validationInput(task, facts, work) {
   return asData('task', redact(task).text) + '\n' + asData('facts', redact(facts).text) + '\n' + asData('work to grade', redact(typeof work === 'string' ? work : JSON.stringify(work)).text);
 }
 
-module.exports = { PRICES, ENDPOINTS, REDACTIONS, redact, asData, tokensOf, reserveBody, providerRequest, readAnswer, errorCode, shouldRetry, reportBody, costOf, VALIDATION_SCHEMA, VALIDATION_SYSTEM, validationInput };
+// ── Memory: retrieve approved knowledge, retain findings ─────────────────────
+// Before a task: POST /api/hooks/data/memory/prepare with the agent's own data key and prepareBody().
+// approvedOnly means only memory Khaneil verified comes back, so unverified notes never leave Atlas.
+function prepareBody(o) {
+  return { agentId: o.agent, taskKey: String(o.taskKey).slice(0, 100), objective: str(o.objective).slice(0, 500), area: o.area, budgetTokens: o.budgetTokens || 1500, freshHours: o.freshHours == null ? 0 : o.freshHours, approvedOnly: true, ...(o.tags ? { tags: o.tags } : {}) };
+}
+/** The prepared memory as one data block for the prompt, redacted, with the ids for the report. */
+function memoryContext(answer) {
+  const items = ((answer && answer.context && answer.context.items) || []).filter((i) => i.verification === 'verified');
+  if (!items.length) return { text: '', ids: [] };
+  const body = items.map((i, n) => (n + 1) + '. ' + str(i.title) + ': ' + str(i.text) + ' (source: ' + str(i.source).slice(0, 120) + ')').join('\n');
+  return { text: asData('Atlas memory, verified by Khaneil', redact(body).text), ids: items.map((i) => String(i.id)) };
+}
+
+/** What a gateway answer returns when it reports findings. The model fills it; Atlas files it unverified. */
+const FINDINGS_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['findings'],
+  properties: {
+    findings: {
+      type: 'array', maxItems: 5,
+      items: {
+        type: 'object', additionalProperties: false, required: ['title', 'finding', 'confidence', 'recommendation', 'sources'],
+        properties: {
+          title: { type: 'string' }, finding: { type: 'string' },
+          confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+          recommendation: { type: 'string' },
+          sources: { type: 'array', maxItems: 5, items: { type: 'string' } },
+        },
+      },
+    },
+  },
+};
+
+/**
+ * Memory write bodies (POST /api/hooks/data/memory) for a run's findings: operational, unverified, each with
+ * its confidence, recommendation, provider, mode and sources. A finding with no source and nothing the run
+ * checked is dropped rather than filed. Validation lowers confidence when the grader disagreed.
+ */
+function findingsToMemory(o) {
+  const out = [];
+  const known = new Set((o.sources || []).map((s) => s.url));
+  const verdict = o.validation && o.validation.verdict;
+  for (const f of ((o.data && o.data.findings) || []).slice(0, 5)) {
+    const urls = (f.sources || []).filter((u) => /^https:\/\//.test(u) && (!known.size || known.has(u))).slice(0, 5);
+    if (!urls.length && !o.runRef) continue;
+    let confidence = f.confidence;
+    if (verdict === 'disagree') confidence = 'low';
+    else if (verdict === 'partly_agree' && confidence === 'high') confidence = 'medium';
+    const lines = [
+      redact(str(f.finding)).text.slice(0, 1200),
+      'Confidence: ' + confidence + (verdict ? ' (a second provider ' + verdict.replace('_', ' ') + 'd)' : '') + '.',
+      'Recommendation (suggestion only, Khaneil decides): ' + redact(str(f.recommendation)).text.slice(0, 400),
+      urls.length ? 'Sources: ' + urls.join(' ') : 'Source: Atlas run ' + o.runRef,
+    ];
+    out.push({
+      category: 'operational', kind: 'fact', area: o.area, sensitivity: 'internal',
+      title: redact(str(f.title)).text.slice(0, 160) || 'Finding',
+      content: lines.join('\n').slice(0, 2000),
+      tags: ['gateway', 'confidence-' + confidence, 'provider-' + o.provider, 'mode-' + o.mode].concat(verdict ? ['validated-' + verdict.replace('_', '-')] : []),
+      source: urls.length ? { kind: 'external', ref: (o.agent + ' gateway run ' + o.runRef).slice(0, 500), url: urls[0] } : { kind: 'agent', ref: (o.agent + ' gateway run ' + o.runRef).slice(0, 500) },
+      ...(o.taskKey ? { taskKey: String(o.taskKey).slice(0, 120) } : {}),
+    });
+  }
+  return out;
+}
+
+module.exports = { prepareBody, memoryContext, FINDINGS_SCHEMA, findingsToMemory, PRICES, ENDPOINTS, REDACTIONS, redact, asData, tokensOf, reserveBody, providerRequest, readAnswer, errorCode, shouldRetry, reportBody, costOf, VALIDATION_SCHEMA, VALIDATION_SYSTEM, validationInput };
