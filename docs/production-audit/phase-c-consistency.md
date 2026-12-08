@@ -38,11 +38,12 @@ P2, fix = merge #643, then move the remaining five screens onto it one PR at a t
 | 8, 9 | never used (gap is harmless; nothing expects them) | n/a |
 | 11 | proposed by Social Intelligence (#642 merged without it) | not applied |
 | 12 | draft PR #653 | **applied** (Khaneil OK, Dec 7) |
-| 13 | this PR (#654), pins `atlas.refuse_change()` search path | not applied, needs OK |
+| 13 | draft PR #653 (business counts) | not applied |
+| 14 | this PR (#654), pins `atlas.refuse_change()` search path (renumbered from 13 on Dec 8) | not applied, needs OK |
 
 Guards: `server/data/health.test.ts` now also fails if two migrations share a number or one has no
 down file. Merge order note: #653 and #654 both add a number to `MIGRATION_VERSIONS`; whichever merges
-second takes a one-line merge (12 and 13 both stay).
+second takes a one-line merge (12, 13 and 14 all stay).
 
 ## 3. Catalog against n8n
 
@@ -65,7 +66,7 @@ was not checked table by table (Not verified). Device stores (`localStorage`) ar
 
 - P2: seven status paths until #643 merges.
 - P2: migration 12 in production but not on `main` until #653 merges.
-- P3: migration 13 not applied (advisor warning stays until it is).
+- P3: migration 14 not applied (advisor warning stays until it is).
 
 ## Regression check
 
