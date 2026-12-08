@@ -192,7 +192,21 @@ export function parseRegistry(r: Reader, value: unknown, path: string): Registry
   const k = sub("contract");
   if (k) out.contract = parseContract(r, k, `${path}.contract`);
 
-  warnUnknown(r, o, path, ["title", "suggested_title", "summary", "category", "subcategory", "classification", "tier", "automation_category", "version", "mission", "responsibilities", "goals", "execution", "governance", "cost", "identity", "docs", "contract"]);
+  // Skill assignments (Skills Engine): ids only. Whether a skill exists, is approved and fits the
+  // agent's tool grants is checked by src/skills/registry.ts, which sees the whole skill registry.
+  const sk = sub("skills");
+  if (sk) {
+    const p = `${path}.skills`;
+    const ids = (key: string) => {
+      const v = r.strings(sk, key, p);
+      for (const id of v) if (!KEY_RE.test(id)) r.fail(`${p}.${key}`, `${id} is not a skill id like deep-research`);
+      return v.filter((id) => KEY_RE.test(id));
+    };
+    out.skills = { foundational: ids("foundational"), departmental: ids("departmental"), specialized: ids("specialized") };
+    warnUnknown(r, sk, p, ["foundational", "departmental", "specialized"]);
+  }
+
+  warnUnknown(r, o, path, ["title", "suggested_title", "summary", "category", "subcategory", "classification", "tier", "automation_category", "version", "mission", "responsibilities", "goals", "execution", "governance", "cost", "identity", "docs", "contract", "skills"]);
   return out;
 }
 

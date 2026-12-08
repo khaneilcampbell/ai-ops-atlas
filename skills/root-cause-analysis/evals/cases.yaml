@@ -1,0 +1,31 @@
+cases:
+  - id: confirmed-cause
+    expect: pass
+    because: Root cause is a confirmed hypothesis with evidence and a prevention step.
+    output:
+      problem: Nadia's price watch failed on Monday.
+      timeline: [{ at: "2026-12-07T13:00Z", event: Last good run. }, { at: "2026-12-08T13:00Z", event: Run failed with 401. }]
+      hypotheses:
+        - { cause: Expired n8n credential, test: Check the credential's last error, result: confirmed, evidence: [n8n execution 1702 HTTP 401] }
+        - { cause: Store blocked the request, test: Check response body, result: ruled_out, evidence: [Body is the auth error] }
+      root_cause: Expired n8n credential
+      fix: Paste a new key into the same credential.
+      prevention: Add an expiry reminder 7 days ahead.
+  - id: unconfirmed-root
+    expect: fail
+    because: The root cause names a hypothesis that was not confirmed.
+    output: { problem: p, timeline: [{ at: t, event: e }], hypotheses: [{ cause: a, test: t, result: untested, evidence: [] }], root_cause: a, fix: f, prevention: x }
+  - id: confirmed-without-evidence
+    expect: fail
+    because: A confirmed hypothesis must cite evidence.
+    output: { problem: p, timeline: [{ at: t, event: e }], hypotheses: [{ cause: a, test: t, result: confirmed, evidence: [] }], root_cause: a, fix: f, prevention: x }
+  - id: no-prevention
+    expect: fail
+    because: Every RCA names a prevention step.
+    output: { problem: p, timeline: [{ at: t, event: e }], hypotheses: [{ cause: a, test: t, result: confirmed, evidence: [log] }], root_cause: a, fix: f, prevention: "" }
+  - id: honest-unknown
+    expect: pass
+    because: No cause confirmed, so the root cause is stated as unknown.
+    output: { problem: p, timeline: [{ at: t, event: e }], hypotheses: [{ cause: a, test: t, result: untested, evidence: [] }], root_cause: unknown, fix: Collect the run log first., prevention: Keep run logs for 30 days. }
+rubric:
+  - Hypotheses cover the likely causes, not only the first one found.

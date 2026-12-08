@@ -656,6 +656,11 @@ agents:
       - at: 2026-12-07
         event: "With Khaneil's OK (17:41 UTC): Executive Dispatch and Step Runner now keep failed and successful runs, and all switched-on workflows send failures to Flow · 0 Error alerts. Mission Reconciliation was switched off. It reconciles organizational missions (atlas.missions), not Executive goals, so it was not a duplicate of Executive Schedule as the audit first said; no mission was open for it to check (one in REVIEW)"
     registry:
+      # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
+      skills:
+        foundational: [strategic-decision-analysis, mission-decomposition, collaboration-delegation, risk-security-awareness, self-evaluation]
+        departmental: [strategic-decision-making, objective-prioritization, mission-orchestration]
+        specialized: []
       title: Executive Intelligence Director
       version: 1.0.0
       tier: central
@@ -2162,6 +2167,11 @@ agents:
       - at: 2026-12-06
         event: Switched on at Khaneil's request as the working owner of Tech Accessories Price Watch and Opportunity Scout. As the 25th working agent she shares an Ellipse Residences apartment (Khaneil's pick; the Client Success Center overflow building is gone)
     registry:
+      # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
+      skills:
+        foundational: [deep-research, evidence-validation, report-generation, risk-security-awareness, self-evaluation]
+        departmental: [market-research, competitive-intelligence, customer-demand-validation, pricing-strategy]
+        specialized: []
       identity:
         display_name: Nadia Ferreira
         accent: "#4338CA"
@@ -2614,6 +2624,11 @@ agents:
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
+      # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
+      skills:
+        foundational: [root-cause-analysis, evidence-validation, risk-security-awareness, self-evaluation]
+        departmental: [code-review, release-engineering]
+        specialized: []
       identity:
         display_name: Daniel Okafor
         accent: "#2563EB"
