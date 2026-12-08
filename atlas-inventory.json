@@ -27,11 +27,13 @@
     "market-research",
     "tech-accessories-price-watch",
     "budget-credit-watch",
+    "business-counts",
+    "outcome-check",
     "atlas-release-manager",
     "atlas-health-monitor"
    ],
    "ai_agents": 6,
-   "automations": 11
+   "automations": 13
   },
   {
    "id": "project:commerce-pipeline",
@@ -132,10 +134,12 @@
     "career-studio-lead",
     "career-execution",
     "career-opportunity-studio",
-    "career-job-feed"
+    "career-job-feed",
+    "compass-mission",
+    "evidence-chain"
    ],
    "ai_agents": 2,
-   "automations": 16
+   "automations": 18
   },
   {
    "id": "project:github-profile",
@@ -616,6 +620,7 @@
     "benjaire-flow-intake",
     "benjaire-inquiry-to-client",
     "benjaire-site-ci",
+    "problem-validation",
     "benjaire-flow-errors",
     "benjaire-flow-status",
     "benjaire-flow-reminders",
@@ -625,7 +630,7 @@
     "benjaire-shop-follow-ups"
    ],
    "ai_agents": 0,
-   "automations": 11
+   "automations": 12
   },
   {
    "id": "service:ai-engineering-center",
@@ -883,7 +888,7 @@
    "owned_by": "atlas-health-monitor",
    "project": "ai-ops-atlas",
    "runtime": "n8n Cloud",
-   "trigger": "Daily 7:15am New York (published in n8n), or run by hand",
+   "trigger": "Daily 7:15am New York (published in n8n), or run by hand, or Run now in Atlas (signed start)",
    "source": "ops/health-check/engine.cjs"
   },
   {
@@ -897,7 +902,7 @@
    "owned_by": "atlas-health-monitor",
    "project": "ai-ops-atlas",
    "runtime": "n8n Cloud",
-   "trigger": "Daily at 7:20am New York time (n8n, published 2026-11-13), after the Map inventory GitHub Action writes atlas-inventory.json on each merge",
+   "trigger": "Daily at 7:20am New York time (n8n, published 2026-11-13), after the Map inventory GitHub Action writes atlas-inventory.json on each merge, or Run now in Atlas (signed start)",
    "source": "src/inventory/mapInventory.ts"
   },
   {
@@ -911,7 +916,7 @@
    "owned_by": "atlas-health-monitor",
    "project": "ai-ops-atlas",
    "runtime": "n8n Cloud",
-   "trigger": "Published n8n workflow: daily at each agent's report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand",
+   "trigger": "Published n8n workflow: daily at each agent's report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand, or Run now in Atlas (signed start)",
    "source": "catalog/workspace/self-reports.yaml"
   },
   {
@@ -1038,6 +1043,34 @@
    "project": "ai-ops-atlas",
    "runtime": "n8n Cloud",
    "trigger": "Daily 8:15am New York (published in n8n), or run by hand",
+   "source": ""
+  },
+  {
+   "id": "business-counts",
+   "name": "Data Intelligence · Business Data Counts",
+   "kind": "Automation",
+   "status": "paused",
+   "building_id": "project:ai-ops-atlas",
+   "building_name": "Atlas Command Center",
+   "placement": "Runs from its project building",
+   "owned_by": "atlas-health-monitor",
+   "project": "ai-ops-atlas",
+   "runtime": "n8n Cloud",
+   "trigger": "Daily 6:30am New York once published (unpublished n8n draft); run by hand until then",
+   "source": ""
+  },
+  {
+   "id": "outcome-check",
+   "name": "Data Intelligence · Weekly Outcome Check",
+   "kind": "Automation",
+   "status": "paused",
+   "building_id": "project:ai-ops-atlas",
+   "building_name": "Atlas Command Center",
+   "placement": "Runs from its project building",
+   "owned_by": "atlas-health-monitor",
+   "project": "ai-ops-atlas",
+   "runtime": "n8n Cloud",
+   "trigger": "Mondays 9:05am New York once published (unpublished n8n draft), or run by hand",
    "source": ""
   },
   {
@@ -1209,6 +1242,20 @@
    "source": ""
   },
   {
+   "id": "problem-validation",
+   "name": "Problem Validation Test",
+   "kind": "Automation",
+   "status": "paused",
+   "building_id": "project:benjaire-site",
+   "building_name": "Vantor Motors",
+   "placement": "Runs from its project building",
+   "owned_by": "benjaire-product-lab",
+   "project": "benjaire-site",
+   "runtime": "n8n Cloud",
+   "trigger": "By hand only (unpublished n8n draft)",
+   "source": ""
+  },
+  {
    "id": "benjaire-flow-errors",
    "name": "Benjaire Ops · Workflow Failure Alerts",
    "kind": "Automation",
@@ -1275,7 +1322,7 @@
    "owned_by": "atlas-health-monitor",
    "project": "benjaire-site",
    "runtime": "n8n Cloud",
-   "trigger": "Daily at 11am ET",
+   "trigger": "Daily at 11am ET, or Run now in Atlas (signed start)",
    "source": ""
   },
   {
@@ -1598,6 +1645,34 @@
    "project": "portfolio-site",
    "runtime": "n8n Cloud",
    "trigger": "Weekdays 7:30am New York (published in n8n), or run by hand",
+   "source": ""
+  },
+  {
+   "id": "compass-mission",
+   "name": "Compass AI Solutions Engineering Mission",
+   "kind": "Automation",
+   "status": "paused",
+   "building_id": "project:portfolio-site",
+   "building_name": "Projects & Portfolio Studio",
+   "placement": "Runs from its project building",
+   "owned_by": "career-studio-lead",
+   "project": "portfolio-site",
+   "runtime": "n8n Cloud",
+   "trigger": "By hand only (unpublished n8n draft)",
+   "source": ""
+  },
+  {
+   "id": "evidence-chain",
+   "name": "Compass Evidence Chain",
+   "kind": "Automation",
+   "status": "paused",
+   "building_id": "project:portfolio-site",
+   "building_name": "Projects & Portfolio Studio",
+   "placement": "Runs from its project building",
+   "owned_by": "career-studio-lead",
+   "project": "portfolio-site",
+   "runtime": "n8n Cloud",
+   "trigger": "By hand only (unpublished n8n draft)",
    "source": ""
   },
   {
@@ -1961,7 +2036,7 @@
    "owned_by": "agent-operations-lead",
    "project": "intelligence-hub",
    "runtime": "n8n Cloud",
-   "trigger": "Every 4 hours and the Agents tab's Refresh registry sheet button; Business Structure daily 7am ET; Top 10 Sundays 9am ET",
+   "trigger": "Every 4 hours, the Agents tab's Refresh registry sheet button and Run now in Atlas (signed start); Business Structure daily 7am ET; Top 10 Sundays 9am ET",
    "source": ""
   },
   {
@@ -2101,7 +2176,7 @@
    "owned_by": "soc-detection-lead",
    "project": "soc-lab",
    "runtime": "n8n Cloud",
-   "trigger": "Daily 7:00am ET (published in n8n), or run by hand",
+   "trigger": "Daily 7:00am ET (published in n8n), or run by hand, or Run now in Atlas (signed start)",
    "source": ""
   },
   {
@@ -2502,6 +2577,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-07T04:51:05.380Z",
- "commit": "b30501d4955f6b043668e9b39bb43f6bdbd667cc"
+ "generated_at": "2026-12-08T09:05:18.437Z",
+ "commit": "1a78d70f9a367d5e21aab836e0bb7d1455a463dc"
 }
