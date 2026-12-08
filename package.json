@@ -33,7 +33,7 @@
     "preview:library": "vite --config visual/library.preview.config.ts"
   },
   "dependencies": {
-    "@react-three/drei": "^9.122.0",
+    "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^8.18.0",
     "@react-three/postprocessing": "^2.19.1",
     "@tauri-apps/api": "^2.12.5",
