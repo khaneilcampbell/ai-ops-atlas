@@ -96,9 +96,20 @@ export const CONTEXT_LIMIT = 10;
 export const CONTEXT_MAX = 25;
 const SERVICE = "atlas-data";
 
-/** Every agent key the site accepts: ATLAS_DATA_KEYS plus the self-reports key kept in its own secret. */
+/**
+ * One secret per agent key, so a new key never means retyping the others (Cloudflare never shows a saved secret):
+ * ATLAS_KEY_BUSINESS_COUNTS holds the key for "business-counts", ATLAS_KEY_OUTCOME_EVALUATOR for
+ * "outcome-evaluator", and so on (upper case, "_" for "-"). Only ids listed in server/data/policy.ts are honoured.
+ */
+export const AGENT_KEY_PREFIX = "ATLAS_KEY_";
+const perAgentKeys = (env: DataEnv): string[] =>
+  Object.entries(env as unknown as Record<string, unknown>)
+    .filter(([name, value]) => name.startsWith(AGENT_KEY_PREFIX) && /^[A-Z0-9_]+$/.test(name.slice(AGENT_KEY_PREFIX.length)) && typeof value === "string" && value.trim())
+    .map(([name, value]) => `${name.slice(AGENT_KEY_PREFIX.length).toLowerCase().replace(/_/g, "-")}:${String(value).trim()}`);
+
+/** Every agent key the site accepts: ATLAS_DATA_KEYS, the self-reports key and each ATLAS_KEY_<ID> secret. */
 export const dataKeysOf = (env: DataEnv): string =>
-  [env.ATLAS_DATA_KEYS ?? "", env.ATLAS_SELF_REPORTS_KEY?.trim() ? `self-reports:${env.ATLAS_SELF_REPORTS_KEY.trim()}` : ""].filter(Boolean).join(",");
+  [env.ATLAS_DATA_KEYS ?? "", env.ATLAS_SELF_REPORTS_KEY?.trim() ? `self-reports:${env.ATLAS_SELF_REPORTS_KEY.trim()}` : "", ...perAgentKeys(env)].filter(Boolean).join(",");
 
 type Answer = { status: number; body: unknown };
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
@@ -126,7 +137,7 @@ export async function forAgent(req: Request, env: DataEnv, path: string, deps: D
   const actor = agentFor(req, dataKeysOf(env));
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
-    return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });
+    return reply(401, { message: "The key isn't one of the site's agent keys (ATLAS_DATA_KEYS or ATLAS_KEY_<ID>)." });
   }
   if (path.replace(/^\/+|\/+$/g, "") === "library") {
     if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only: use GET." });

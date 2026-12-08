@@ -1,0 +1,1 @@
+- 2026-12-08 · Each agent's Atlas data key can now be its own Cloudflare secret (ATLAS_KEY_NINA and so on), so adding a key never means retyping the others (#PR)

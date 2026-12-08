@@ -119,6 +119,10 @@ That is the honest answer, and the point of this phase.
 
 ## Turning it on (Khaneil, after the pull request merges)
 
+Each key can be its own Cloudflare Pages secret named `ATLAS_KEY_<AGENT ID>` (dashes become underscores, e.g.
+`ATLAS_KEY_BUSINESS_COUNTS`), so adding one never means retyping `ATLAS_DATA_KEYS`, which Cloudflare can't show
+back. A pair in `ATLAS_DATA_KEYS` still works the same.
+
 1. Apply migration 0012 (`scripts/db-migrate.mjs`).
 2. Update LS-001 in production to count, 3 a week (the #649 seed).
 3. Add an `outcome-evaluator:<new key>` pair to the site's `ATLAS_DATA_KEYS`, and the same key to a new n8n
