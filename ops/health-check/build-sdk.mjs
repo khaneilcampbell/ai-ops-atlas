@@ -4,6 +4,7 @@
 // then paste the file into n8n (validate_workflow + update_workflow). Credentials are the existing ones.
 import { writeFileSync } from 'node:fs';
 import { n8nCode, N8N_BASE } from './build-n8n.mjs';
+import { atlasStartSdk, atlasStartSdkWire } from '../n8n/atlas-start.mjs';
 
 const ATLAS = 'https://ai-ops-atlas.pages.dev';
 export function sdkSource() {
@@ -21,6 +22,8 @@ export function sdkSource() {
 
 const daily = trigger({ type: "n8n-nodes-base.scheduleTrigger", version: 1.2, config: { name: "Daily 07:15 New York", parameters: { rule: { interval: [{ field: "cronExpression", expression: "15 7 * * *" }] } } } });
 const byHand = trigger({ type: "n8n-nodes-base.manualTrigger", version: 1, config: { name: "Run by hand" } });
+// Run now in Atlas (signed start, src/n8n/startable.ts key "health-check"): same path as a hand run.
+${atlasStartSdk('health-check', [0, 400])}
 
 const health = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Read Atlas health", onError: "continueRegularOutput", parameters: { method: "GET", url: "${ATLAS}/api/hooks/health", authentication: "genericCredentialType", genericAuthType: "httpBearerAuth", options: ${R} }, credentials: { httpBearerAuth: { id: "UNXLgEDNnHMOKO4x", name: "Atlas Sync" } } } });
 const n8nWorkflows = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Read n8n workflows", executeOnce: true, onError: "continueRegularOutput", parameters: { method: "GET", url: "${N8N_BASE}/api/v1/workflows?limit=250", authentication: "predefinedCredentialType", nodeCredentialType: "n8nApi", options: ${R} }, credentials: { n8nApi: { id: "qIDVXcqdYYtjMVoT", name: "n8n account" } } } });
@@ -38,6 +41,7 @@ const runRecord = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, confi
 export default workflow("atlas-system-health-check", "Atlas · System Health Check")
   .add(daily).to(health)
   .add(byHand).to(health)
+${atlasStartSdkWire('health')}
   .add(health).to(n8nWorkflows).to(n8nExecutions).to(planGithub).to(github).to(analyze)
   .to(needsClaude.onTrue(askClaude.to(buildFiles)).onFalse(buildFiles))
   .add(buildFiles).to(toLibrary).to(runSummary).to(runRecord);

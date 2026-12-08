@@ -1312,7 +1312,7 @@ agents:
     model: claude-haiku-5-5, once per run and only when there are findings (max 1,500 output tokens, skipped above $0.05)
     runtime: n8n Cloud
     status: active
-    trigger: Daily 7:15am New York (published in n8n), or run by hand
+    trigger: Daily 7:15am New York (published in n8n), or run by hand, or Run now in Atlas (signed start)
     source: ops/health-check/engine.cjs
     last_run: 2026-12-05T11:03:59Z
     history:
@@ -1414,7 +1414,7 @@ agents:
     owned_by: atlas-health-monitor            # owning agent, added at Khaneil's request 2026-11-13
     runtime: n8n Cloud
     status: active
-    trigger: Daily at 7:20am New York time (n8n, published 2026-11-13), after the Map inventory GitHub Action writes atlas-inventory.json on each merge
+    trigger: Daily at 7:20am New York time (n8n, published 2026-11-13), after the Map inventory GitHub Action writes atlas-inventory.json on each merge, or Run now in Atlas (signed start)
     source: src/inventory/mapInventory.ts
     last_run: 2026-11-16T12:00:31Z
     history:
@@ -1518,7 +1518,7 @@ agents:
     model: None (plain code, no AI step)
     runtime: n8n Cloud
     status: active
-    trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand'
+    trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand, or Run now in Atlas (signed start)'
     source: catalog/workspace/self-reports.yaml
     last_run: 2026-12-04T02:00:31Z
     history:
@@ -1532,6 +1532,8 @@ agents:
         event: 'Work reports upgraded at Khaneil''s request: each agent''s picture, team and organization chart, a diagram of how its work flows, a table per workflow, charts of runs by day and hour, cross-team dependencies and six new recommendation rules. Atlas records showed Not connected because Read Atlas Records sent the task writer''s key (HTTP 403); the site now also takes ATLAS_SELF_REPORTS_KEY. The n8n nodes are updated after the pull request merges'
       - at: 2026-12-04
         event: 'At Khaneil''s request, the site can record every agent''s runs in the Atlas database from this workflow (POST runs/mirror, self-reports key only). Not live yet: the Plan Run Mirror and Record Runs in Atlas nodes are added in n8n after the pull request merges and ATLAS_SELF_REPORTS_KEY is set'
+      - at: 2026-12-05
+        event: 'Run now in Atlas can start it through a signed Atlas Start webhook, as a hand run (every agent reports). Khaneil published n8n version 2751a351, which also made live the Read Atlas Records switch to the Atlas reports credential (PR #640)'
     links:
       - label: 'n8n workflow: Data Intelligence · Agent Self-Reports'
         url: https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn

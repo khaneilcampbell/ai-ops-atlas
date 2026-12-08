@@ -3,11 +3,16 @@ import type { Agent, Catalog } from "../catalog/types";
 import { AUTONOMY_INFO } from "../registry/types";
 import { agentReadiness, type AgentReadinessResult } from "./agentReadiness";
 import { screenUntrusted, SENSITIVE_ACTIONS, sensitiveActionsIn } from "./governance";
+import { startableByWorkflowId } from "../n8n/startable";
+import { MISSION_LIMITS } from "./types";
 
 // On-demand Run, step 1 (Khaneil, 2026-12-04): the tasks Khaneil can pick for one agent, and the
 // preview Atlas shows before anything starts. Everything is read from the catalog on main and
-// decided by the fixed rules below; no model is asked. Step 1 never starts anything: a preview
-// lays out the plan, and live runs come with the mission engine dispatch in a later step.
+// decided by the fixed rules below; no model is asked. Preview never starts anything. Run now
+// (step 2) goes one of two existing ways, never a new one: a task whose workflow is on the n8n start
+// allow-list (src/n8n/startable.ts) starts through the signed start (server/n8nStart.ts: caps,
+// emergency stop, idempotency, Touch ID on the Mac); anything else becomes an Organizational
+// Mission (server/missions), which plans it and waits for Khaneil's approval, budget and stop.
 
 export type RunTaskSource = "automation" | "responsibility";
 
@@ -25,7 +30,12 @@ export interface RunTask {
   /** Whether the work calls a model, as the catalog says; null when the catalog doesn't say. */
   usesModel: boolean | null;
   lastRun: string | null;
+  /** The n8n start allow-list key when Run now can start this workflow directly. */
+  startKey?: string;
 }
+
+/** How Run now carries out a request. */
+export type RunRoute = "n8n" | "mission";
 
 // "…, or run by hand", "manual", "on request", "every 3 hours, or by hand".
 const BY_HAND = /\bby hand\b|\bmanual\w*\b|\bon[- ]request\b|\bon[- ]demand\b|\brun now\b/i;
@@ -47,6 +57,20 @@ export function runsByHand(trigger: string | undefined): boolean {
   return SCHEDULED.test(t);
 }
 
+/** n8n workflow ids an automation links to (…/workflow/<id>). */
+export function n8nWorkflowIds(a: Pick<Agent, "links">): string[] {
+  return a.links.map((l) => /\/workflow\/([A-Za-z0-9]{8,})/.exec(l.url)?.[1]).filter((x): x is string => !!x);
+}
+
+/** The allow-listed n8n start for an automation, when it has one. */
+export function startKeyOf(a: Pick<Agent, "links">): string | undefined {
+  for (const id of n8nWorkflowIds(a)) {
+    const w = startableByWorkflowId(id);
+    if (w) return w.key;
+  }
+  return undefined;
+}
+
 function automationDetail(a: Agent): string {
   const n8n = a.links.some((l) => /n8n/i.test(l.label)) || /n8n/i.test(a.trigger ?? "");
   const where = n8n ? "n8n" : a.framework.replace(/\s*\(.*$/, "");
@@ -60,16 +84,21 @@ function automationDetail(a: Agent): string {
  */
 export function runnableTasks(agent: Agent, catalog: Pick<Catalog, "agents">): RunTask[] {
   if (!isAiAgent(agent)) return [];
-  const owned: RunTask[] = ownedAutomations(agent.id, catalog).map((a) => ({
-    id: `automation:${a.id}`,
-    label: `Run ${a.originalName ?? a.name}`,
-    source: "automation",
-    automationId: a.id,
-    detail: automationDetail(a),
-    byHand: runsByHand(a.trigger),
-    usesModel: a.model ? !/^none\b/i.test(a.model) : null,
-    lastRun: a.lastRun,
-  }));
+  const owned: RunTask[] = ownedAutomations(agent.id, catalog).map((a) => {
+    const startKey = startKeyOf(a);
+    return {
+      id: `automation:${a.id}`,
+      label: `Run ${a.originalName ?? a.name}`,
+      source: "automation",
+      automationId: a.id,
+      detail: automationDetail(a),
+      // On the signed start allow-list means Atlas can start it by hand, whatever its trigger says.
+      byHand: !!startKey || runsByHand(a.trigger),
+      usesModel: a.model ? !/^none\b/i.test(a.model) : null,
+      lastRun: a.lastRun,
+      ...(startKey ? { startKey } : {}),
+    };
+  });
   const own: RunTask[] = (agent.registry?.responsibilities?.tasks ?? []).map((t, i) => ({
     id: `task:${i}`,
     label: t,
@@ -102,6 +131,8 @@ export type RunVerdict = "ready" | "needs_approval" | "refused";
 
 export interface RunPreview {
   verdict: RunVerdict;
+  /** Which existing path Run now uses for this request. */
+  route: RunRoute;
   /** One plain sentence: why it can, can't, or waits for Khaneil. */
   headline: string;
   readiness: AgentReadinessResult;
@@ -138,9 +169,12 @@ export function previewRun(r: RunRequest): RunPreview {
       ? "No model calls, so no model spend"
       : mode === "dry_run"
         ? "Preview: $0, nothing is sent anywhere"
-        : "Estimated by the mission engine before it starts";
+        : task?.startKey
+          ? "That workflow's own cap and limits apply"
+          : "The mission engine estimates it and holds it to the mission budget";
 
-  const base = { readiness, work, tools, cost };
+  const route: RunRoute = task?.startKey ? "n8n" : "mission";
+  const base = { readiness, work, tools, cost, route };
   const refuse = (headline: string, approval = "Can't run"): RunPreview => ({ ...base, verdict: "refused", headline, approval, plan: [], notes: [] });
 
   if (!task && !text) return refuse("Pick one of the tasks or type what you want done.", "Nothing to check yet");
@@ -164,19 +198,39 @@ export function previewRun(r: RunRequest): RunPreview {
 
   const plan = [
     `Check ${name} is ready (${readiness.status}), the emergency stop and spend caps`,
-    auto ? `Start ${auto.originalName ?? auto.name} once` : `Turn the request into known work for ${name}`,
-    ...(text && task ? [`Pass on your extra instructions as data: "${text.slice(0, 80)}${text.length > 80 ? "…" : ""}"`] : []),
-    "Atlas checks the report before marking it done",
-    `Save the result to ${name}'s Output and the Output Library`,
+    ...(route === "n8n"
+      ? [`Start ${auto?.originalName ?? auto?.name ?? task?.label} once through Atlas's signed n8n start (its daily cap and the emergency stop apply)`, "n8n runs it and reports back; Atlas shows the run"]
+      : [
+          `Send it to Mission Control as a mission for ${name}${auto ? `: ${auto.originalName ?? auto.name}` : ""}`,
+          ...(text && task ? [`Pass on your extra instructions as data: "${text.slice(0, 80)}${text.length > 80 ? "…" : ""}"`] : []),
+          "Mission Control plans the steps, holds them to the budget and waits for your OK before it starts",
+          "Atlas checks each report before marking it done",
+        ]),
+    `The result shows in ${name}'s Output and the Output Library`,
   ];
   const notes = [
     levelText,
-    ...(mode === "live" ? ["Run now isn't switched on yet. Preview shows the full plan without sending anything."] : []),
+    ...(mode === "live" && route === "mission" ? ["Missions are planned on the Atlas web page; the Mac app shows where to open it."] : []),
   ];
 
   if (reasons.length || levelZeroAsk) {
     const why = levelZeroAsk ? [`${name} only observes (level 0)`] : reasons;
     return { ...base, verdict: "needs_approval", headline: `Waits for your approval: ${why.join(", ")}.`, approval: `Yes: ${why.join(", ")}`, plan, notes };
   }
-  return { ...base, verdict: "ready", headline: mode === "dry_run" ? "Ready to preview." : "Ready once live runs are switched on.", approval: "Not needed: read and report only", plan, notes };
+  return { ...base, verdict: "ready", headline: mode === "dry_run" ? "Ready to preview." : route === "n8n" ? "Ready to run now." : "Ready to send to Mission Control.", approval: "Not needed: read and report only", plan, notes };
+}
+
+/** The mission Run now sends for a task or request that has no direct n8n start. */
+export function missionFor(agent: Pick<Agent, "id">, name: string, task: RunTask | null, text: string): { title: string; objective: string } {
+  const ask = text.trim();
+  const job = task ? task.label.replace(/^Run /, "") : ask;
+  const title = `On demand · ${name}: ${job}`.slice(0, 120);
+  const objective = [
+    task ? `${name} (agent ${agent.id}) to carry out: ${job}.` : `${name} (agent ${agent.id}) asked to: ${ask}`,
+    task && ask ? `Khaneil's extra instructions: ${ask}` : "",
+    "Requested on demand from the agent's Run button.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return { title, objective: objective.slice(0, MISSION_LIMITS.maxObjectiveChars) };
 }
