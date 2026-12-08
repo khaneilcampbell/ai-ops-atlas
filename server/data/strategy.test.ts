@@ -98,6 +98,23 @@ describe("Life Strategy routes", () => {
     expect(r.json.goal).toMatchObject({ code: "LS-004", title: "Reach $1,000 a month from Benjaire", description: null, target_value: "1000.00", budget_limit_usd: "50.00" });
   });
 
+  it("keep Khaneil's stored wording when a draft or its domain is confirmed without new words", async () => {
+    // His wording lives only in the database (2026-12-08); the drafts in source are placeholders.
+    const [vision] = await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = 'LSV-001'");
+    await db.query(
+      `INSERT INTO atlas.goals (code, title, description, success_criteria, area, level, domain, priority, status, progress_method, sensitivity, parent_id, origin, created_by, updated_by)
+       VALUES ('LSD-006', 'My impact domain', 'Private summary', 'Private domain criteria', 'life', 'domain', 'impact', 'medium', 'proposed', 'milestones', 'standard', $1, 'owner', 'owner', 'owner'),
+              ('LS-011', 'My private impact goal', 'Private description', 'Private criteria', 'life', 'annual', 'impact', 'low', 'proposed', 'owner_confirmation', 'standard', NULL, 'owner', 'owner', 'owner')`,
+      [vision.id],
+    );
+    const r = await owner("POST", "strategy/LS-011/confirm", {});
+    expect(r.status).toBe(200);
+    expect(r.json.goal).toMatchObject({ code: "LS-011", title: "My private impact goal", description: "Private description", success_criteria: "Private criteria", status: "active" });
+    const [d] = await db.query<{ title: string; description: string; owner_confirmed_at: string | null }>("SELECT title, description, owner_confirmed_at FROM atlas.goals WHERE code = 'LSD-006'");
+    expect(d).toMatchObject({ title: "My impact domain", description: "Private summary" });
+    expect(d.owner_confirmed_at).toBeTruthy();
+  });
+
   it("keep personal figures in the database and out of agents' reach", async () => {
     const r = await owner("POST", "strategy/LS-002/confirm", { targetValue: 12345, baselineValue: 20000 });
     expect(r.status).toBe(201);

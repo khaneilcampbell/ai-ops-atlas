@@ -12,14 +12,15 @@
 // GET strategy also returns the decision queue's database half (pending approvals, decided through
 // the existing approvals/<id>/decision route) and the journal (needs migration 0010).
 //
-// The goal's wording, unit, domain, sensitivity and owner come from the draft (src/strategy/seeds.ts),
-// never from the request. Personal figures Khaneil types (income, debt, savings) are stored here and
+// The goal's unit, domain, sensitivity and owner come from the draft (src/strategy/seeds.ts), never
+// from the request. Its wording is Khaneil's: what he types, else what's already stored here. The
+// drafts in source are public placeholders (2026-12-08) and never overwrite stored wording. Personal figures Khaneil types (income, debt, savings) are stored here and
 // nowhere in source. Agent keys and the Mac app's read-only sync key can't reach these routes; the
 // rows sit in the life, finance, career and business areas, so agents only ever see the standard
 // career and business goals through the existing area scoping, and never a health goal.
 // Needs migration 0007.
 
-import { confirmedGoalRow, parseConfirm, parseMeasurement, parseStatus, parseWording, statusProblem, strategySeed, structureRow, type StoredGoalRow, type StoredMeasurementRow } from "../../src/strategy/stored";
+import { confirmedGoalRow, parseConfirm, parseMeasurement, parseStatus, parseWording, statusProblem, strategySeed, structureRow, type StoredGoalRow, type StoredMeasurementRow, type StoredWording } from "../../src/strategy/stored";
 import { parseDecision, parseOutcome, type PendingApprovalRow, type StoredDecisionRow } from "../../src/strategy/decisions";
 import { DOMAIN_AREA } from "../../src/strategy/types";
 import { seedByCode, type StrategySeed } from "../../src/strategy/seeds";
@@ -29,7 +30,7 @@ type Answer = { status: number; body: unknown };
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
 const no = (status: number, message: string): Answer => ({ status, body: { message } });
 
-const COLUMNS = "id, code, title, description, status, target_date::text AS target_date, target_value::text AS target_value, baseline_value::text AS baseline_value, budget_limit_usd::text AS budget_limit_usd, owner_confirmed_at, archived_at, version, updated_at";
+const COLUMNS = "id, code, title, description, success_criteria, status, target_date::text AS target_date, target_value::text AS target_value, baseline_value::text AS baseline_value, budget_limit_usd::text AS budget_limit_usd, owner_confirmed_at, archived_at, version, updated_at";
 const CODES = "(code LIKE 'LS-%' OR code LIKE 'LSD-%' OR code LIKE 'LSV-%')";
 /** Today in Khaneil's time zone (Atlas's default, src/lib/timezone.ts), YYYY-MM-DD. */
 const todayIn = (at = new Date(), timeZone = "America/New_York") => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
@@ -110,8 +111,8 @@ async function ensureParents(db: Db, seed: StrategySeed): Promise<string | null>
   for (let p = seed.parent ? seedByCode(seed.parent) : undefined; p; p = p.parent ? seedByCode(p.parent) : undefined) chain.unshift(p);
   let parentId: string | null = null;
   for (const p of chain) {
-    const [row] = await db.query<{ id: string; owner_confirmed_at: string | null; archived_at: string | null }>("SELECT id, owner_confirmed_at, archived_at FROM atlas.goals WHERE code = $1", [p.code]);
-    parentId = row && row.owner_confirmed_at && !row.archived_at ? row.id : (await upsert(db, structureRow(p), parentId)).id;
+    const [row] = await db.query<StoredWording & { id: string; owner_confirmed_at: string | null; archived_at: string | null }>("SELECT id, title, description, success_criteria, owner_confirmed_at, archived_at FROM atlas.goals WHERE code = $1", [p.code]);
+    parentId = row && row.owner_confirmed_at && !row.archived_at ? row.id : (await upsert(db, structureRow(p, undefined, row), parentId)).id;
   }
   return parentId;
 }
@@ -122,13 +123,13 @@ export async function confirmGoal(db: Db, code: string, body: unknown, today = t
   const input = parseConfirm(body, seed, today);
   if (!input.ok) return no(400, input.error);
   if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
-  const [existing] = await db.query<{ status: string; archived_at: string | null; owner_confirmed_at: string | null }>("SELECT status, archived_at, owner_confirmed_at FROM atlas.goals WHERE code = $1 FOR UPDATE", [code]);
+  const [existing] = await db.query<StoredWording & { status: string; archived_at: string | null; owner_confirmed_at: string | null }>("SELECT title, description, success_criteria, status, archived_at, owner_confirmed_at FROM atlas.goals WHERE code = $1 FOR UPDATE", [code]);
   // The vision and domain rows are stored as soon as anything under them is, so confirming them again
   // just saves Khaneil's wording.
   const structure = seed.level === "vision" || seed.level === "domain";
   if (!structure && existing && existing.owner_confirmed_at && !existing.archived_at && existing.status !== "proposed") return no(409, `${code} is already confirmed (${existing.status}). Change its status instead.`);
   const parentId = await ensureParents(db, seed);
-  const goal = await upsert(db, structure ? structureRow(seed, input.value) : confirmedGoalRow(seed, input.value), parentId);
+  const goal = await upsert(db, structure ? structureRow(seed, input.value, existing) : confirmedGoalRow(seed, input.value, existing), parentId);
   // "Needs that one first", for goals already stored. The rest link when they're confirmed.
   for (const dep of seed.dependsOn) {
     const [d] = await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = $1", [dep]);

@@ -65,6 +65,9 @@ describe("stored goals over the drafts", () => {
   });
   it("drop archived goals from the page", () => {
     expect(withStoredGoals(LIFE_STRATEGY_SEEDS, [row({ archived_at: "2026-12-05T05:00:00Z" })]).some((s) => s.code === "LS-004")).toBe(false);
+    // His private wording and criteria lay over the public placeholders, even on an unconfirmed draft.
+    const draft = withStoredGoals(LIFE_STRATEGY_SEEDS, [row({ code: "LS-011", status: "proposed", owner_confirmed_at: null, title: "My words", description: "Mine", success_criteria: "My criteria" })]).find((s) => s.code === "LS-011")!;
+    expect(draft).toMatchObject({ title: "My words", description: "Mine", successCriteria: "My criteria", status: "proposed" });
   });
   it("show a verified figure on its KPI card with its date, and the trend", () => {
     const seeds = withStoredGoals(LIFE_STRATEGY_SEEDS, [row({ code: "LS-005", target_value: "0.00", baseline_value: null })]);

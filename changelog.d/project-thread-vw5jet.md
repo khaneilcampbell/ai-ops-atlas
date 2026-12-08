@@ -1,1 +1,2 @@
 - 2026-12-07 · Compass: "Edit wording" now saves on goals you already confirmed, so you can reword a goal anytime on the web page (#655)
+- 2026-12-08 · Compass: your goal wording is private now. It lives only in your Atlas database and shows on the signed-in web page; the public code and the Mac app show placeholders like "Impact goal 1" (#655)

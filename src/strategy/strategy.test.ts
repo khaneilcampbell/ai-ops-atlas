@@ -213,3 +213,15 @@ describe("verified progress", () => {
     expect(goalProgress(goal({ progressMethod: "owner_confirmation", status: "achieved" }), [], [])).toMatchObject({ kind: "measured", fraction: 1 });
   });
 });
+
+describe("Khaneil's goals stay private (2026-12-08)", () => {
+  it("source holds placeholders only; his wording lives in atlas.goals", () => {
+    for (const s of LIFE_STRATEGY_SEEDS.filter((g) => g.level === "annual")) {
+      expect(s.title, s.code).toMatch(/^(Career|Business|Finance|Well-being|Lifestyle|Impact) goal \d+$/);
+      expect(s.description, s.code).toMatch(/private/i);
+      expect(s.successCriteria, s.code).toMatch(/private/i);
+    }
+    const source = readFileSync(new URL("./seeds.ts", import.meta.url), "utf8") + readFileSync(new URL("./domains.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/Jamaica/);
+  });
+});

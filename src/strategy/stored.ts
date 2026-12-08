@@ -19,6 +19,8 @@ export interface StoredGoalRow {
   code: string;
   title: string;
   description: string | null;
+  /** Khaneil's success criteria (and notes); null on rows stored before the wording moved here. */
+  success_criteria?: string | null;
   status: string;
   target_date: string | null;
   target_value: string | number | null;
@@ -113,12 +115,23 @@ export function parseConfirm(body: unknown, seed: StrategySeed, today: string): 
   return { ok: true, value: { title: title.value, description: description.value, targetDate: targetDate as string | null, targetValue, baselineValue: baseline.value, budgetUsd: budget.value } };
 }
 
-/** The atlas.goals values a confirmed goal is stored as. The wording comes from the draft, not the request. */
-export function confirmedGoalRow(seed: StrategySeed, input: ConfirmInput): Record<string, string | number | boolean | null> {
+/** The wording already stored for a goal, which the public placeholders in seeds.ts must never overwrite. */
+export type StoredWording = Pick<StoredGoalRow, "title" | "description" | "success_criteria">;
+
+const keep = (seed: StrategySeed, stored?: StoredWording | null) => ({
+  title: stored?.title || seed.title,
+  description: stored ? (stored.description ?? null) : seed.description || null,
+  success_criteria: stored?.success_criteria ?? (seed.successCriteria || null),
+});
+
+/** The atlas.goals values a confirmed goal is stored as: Khaneil's typed wording, else what's stored, else the placeholder. */
+export function confirmedGoalRow(seed: StrategySeed, input: ConfirmInput, stored?: StoredWording | null): Record<string, string | number | boolean | null> {
+  const k = keep(seed, stored);
   return {
     ...toGoalRow(seed),
-    title: input.title ?? seed.title,
-    description: input.description ?? (seed.description || null),
+    ...k,
+    title: input.title ?? k.title,
+    description: input.description ?? k.description,
     status: "active",
     target_date: input.targetDate,
     target_value: input.targetValue,
@@ -128,7 +141,10 @@ export function confirmedGoalRow(seed: StrategySeed, input: ConfirmInput): Recor
 }
 
 /** The structure rows (vision, domain) are stored confirmed as soon as anything under them is. */
-export const structureRow = (seed: StrategySeed, input?: Pick<ConfirmInput, "title" | "description">) => ({ ...toGoalRow(seed), title: input?.title ?? seed.title, description: input?.description ?? (seed.description || null), status: "active" });
+export const structureRow = (seed: StrategySeed, input?: Pick<ConfirmInput, "title" | "description">, stored?: StoredWording | null) => {
+  const k = keep(seed, stored);
+  return { ...toGoalRow(seed), ...k, title: input?.title ?? k.title, description: input?.description ?? k.description, status: "active" };
+};
 
 export interface WordingInput {
   title: string;
@@ -217,6 +233,7 @@ export function withStoredGoals(seeds: readonly StrategySeed[], rows: readonly S
       id: r.id,
       title: r.title || s.title,
       description: r.description ?? s.description,
+      successCriteria: r.success_criteria || s.successCriteria,
       status: confirmed || r.status === "proposed" ? (r.status as StrategyGoalStatus) : "proposed",
       targetDate: r.target_date && isDate(r.target_date) ? r.target_date : null,
       targetValue: num(r.target_value) ?? s.targetValue,
