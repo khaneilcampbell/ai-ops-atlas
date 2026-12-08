@@ -1,1 +1,1 @@
-- 2026-12-08 · Skills Engine, step 1: a skill registry with 10 tested foundational skills (research, evidence checks, decisions, root cause, synthesis, planning, reports, delegation, self-review, risk checks), assigned to six pilot agents. Nothing runs or spends yet.
+- 2026-12-08 · Skills Engine, step 1: a skill registry with 10 tested foundational skills (research, evidence checks, decisions, root cause, synthesis, planning, reports, delegation, self-review, risk checks), assigned to six pilot agents. Nothing runs or spends yet. (#669)
