@@ -1,6 +1,6 @@
 # Project Digital Authority (step 5)
 
-The permanent initiative behind **LS-007, "Strengthen the professional brand at khaneilcampbell.com"**, which
+The permanent initiative behind **LS-007** (Khaneil's professional-brand goal; its wording is private to him), which
 Nina (`site-builder`) already owns in the Life Strategy Center. Code: `src/nina/digitalAuthority.ts`.
 
 Nothing new is stored. These are draft rows for the shared goal table (`atlas.goals`, `src/strategy`):

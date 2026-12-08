@@ -7,7 +7,7 @@ import {marinaSite} from './marinaPlan';
 import {yachtBerth,boardingRoute,type YachtBerth} from './yachtPlan';
 import {planHarbourPlatform,harbourAccess,harbourAlight} from './harbourPlatform';
 import {airportCargoPoint,airportPoint} from './airport';
-import {stadiumGate} from './stadiumGeometry';
+import {stadiumGate} from './stadiumShape';
 import {TERRACE_H,type Scene3D} from './scene';
 import type {Pt3} from './roads';
 

@@ -621,15 +621,15 @@ agents:
     links:
       - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
         url: https://khancam15.app.n8n.cloud/workflow/uNF4qBQDwVb37ygb
-      - label: 'n8n workflow: Atlas · Executive Schedule (published, reconciles every 30 minutes; keeps no run history)'
+      - label: 'n8n workflow: Atlas · Executive Schedule (published, reconciles every 30 minutes; keeps its run history since Dec 7)'
         url: https://khancam15.app.n8n.cloud/workflow/J1bzNxcwUTPC9yw9
       - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published with the Business Operations step; other departments report not run)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
-      - label: 'n8n workflow: Atlas · Director Planner (draft, unpublished; one capped planning call once Khaneil switches it on)'
+      - label: 'n8n workflow: Atlas · Director Planner (published since Dec 4, never run; Atlas calls it only once Khaneil sets ATLAS_DIRECTOR_MODEL_PLANNING; one capped planning call)'
         url: https://khancam15.app.n8n.cloud/workflow/aBSaGBj7FOq8oV5T
-      - label: 'n8n workflow: Atlas · Mission Reconciliation (draft, unpublished; re-checks open missions every 15 minutes)'
+      - label: 'n8n workflow: Atlas · Mission Reconciliation (draft; switched off Dec 7 by Khaneil; re-checks open organizational missions every 15 minutes when on, no model call)'
         url: https://khancam15.app.n8n.cloud/workflow/KVKqPrbPxAfB0V3u
-    last_run: null
+    last_run: 2026-12-07T04:56:01Z
     permissions:
       - Create goals, plans and tasks in the Atlas database
       - File approval requests (cannot approve its own)
@@ -651,6 +651,10 @@ agents:
         event: "Khaneil chose to keep Atlas · Executive Schedule and Atlas · Executive Dispatch switched on, so Atlas now shows it active. Their report-back key (n8n credential Atlas bridge (callback)) does not match the site's N8N_BRIDGE_CALLBACK_TOKEN today: the site refused the same key with 401 on Compass reports run 1868"
       - at: 2026-12-06
         event: "Khaneil set a new shared callback key in both places, so the 401 blocker on its report-back is gone: Compass reports run 2080, which uses the same credential, was accepted at 08:12 UTC"
+      - at: 2026-12-07
+        event: "Production audit: Atlas · Mission Reconciliation has been published in n8n since Dec 4 08:46 UTC, not a draft as recorded (273 saved runs, 1 failure, the first). Atlas · Director Planner is also published (since Dec 4 05:56 UTC, key-protected webhook) but has never run, because Atlas only calls it once ATLAS_DIRECTOR_MODEL_PLANNING is set. With Khaneil's OK Atlas · Executive Schedule now keeps its run history: run 2304 at 04:56 UTC succeeded. Executive Dispatch still keeps no runs"
+      - at: 2026-12-07
+        event: "With Khaneil's OK (17:41 UTC): Executive Dispatch and Step Runner now keep failed and successful runs, and all switched-on workflows send failures to Flow · 0 Error alerts. Mission Reconciliation was switched off. It reconciles organizational missions (atlas.missions), not Executive goals, so it was not a duplicate of Executive Schedule as the audit first said; no mission was open for it to check (one in REVIEW)"
     registry:
       title: Executive Intelligence Director
       version: 1.0.0
@@ -1312,10 +1316,12 @@ agents:
     model: claude-haiku-5-5, once per run and only when there are findings (max 1,500 output tokens, skipped above $0.05)
     runtime: n8n Cloud
     status: active
-    trigger: Daily 7:15am New York (published in n8n), or run by hand
+    trigger: Daily 7:15am New York (published in n8n), or run by hand, or Run now in Atlas (signed start)
     source: ops/health-check/engine.cjs
-    last_run: 2026-12-05T11:03:59Z
+    last_run: 2026-12-07T01:35:46Z
     history:
+      - at: 2026-12-07
+        event: "Khaneil approved watching Grace's job feed and Priya's budget watch; published in n8n after hand run 2275 read both feeds with no findings"
       - at: 2026-11-29
         event: Built as an unpublished n8n draft at Khaneil's request for the Atlas Command Center mission, owned by Atlas Health Monitor
       - at: 2026-11-29
@@ -1414,7 +1420,7 @@ agents:
     owned_by: atlas-health-monitor            # owning agent, added at Khaneil's request 2026-11-13
     runtime: n8n Cloud
     status: active
-    trigger: Daily at 7:20am New York time (n8n, published 2026-11-13), after the Map inventory GitHub Action writes atlas-inventory.json on each merge
+    trigger: Daily at 7:20am New York time (n8n, published 2026-11-13), after the Map inventory GitHub Action writes atlas-inventory.json on each merge, or Run now in Atlas (signed start)
     source: src/inventory/mapInventory.ts
     last_run: 2026-11-16T12:00:31Z
     history:
@@ -1518,7 +1524,7 @@ agents:
     model: None (plain code, no AI step)
     runtime: n8n Cloud
     status: active
-    trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand'
+    trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand, or Run now in Atlas (signed start)'
     source: catalog/workspace/self-reports.yaml
     last_run: 2026-12-04T02:00:31Z
     history:
@@ -1532,6 +1538,8 @@ agents:
         event: 'Work reports upgraded at Khaneil''s request: each agent''s picture, team and organization chart, a diagram of how its work flows, a table per workflow, charts of runs by day and hour, cross-team dependencies and six new recommendation rules. Atlas records showed Not connected because Read Atlas Records sent the task writer''s key (HTTP 403); the site now also takes ATLAS_SELF_REPORTS_KEY. The n8n nodes are updated after the pull request merges'
       - at: 2026-12-04
         event: 'At Khaneil''s request, the site can record every agent''s runs in the Atlas database from this workflow (POST runs/mirror, self-reports key only). Not live yet: the Plan Run Mirror and Record Runs in Atlas nodes are added in n8n after the pull request merges and ATLAS_SELF_REPORTS_KEY is set'
+      - at: 2026-12-05
+        event: 'Run now in Atlas can start it through a signed Atlas Start webhook, as a hand run (every agent reports). Khaneil published n8n version 2751a351, which also made live the Read Atlas Records switch to the Atlas reports credential (PR #640)'
     links:
       - label: 'n8n workflow: Data Intelligence · Agent Self-Reports'
         url: https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn
@@ -2445,6 +2453,145 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/missions/agent-mission-contracts.md
         last_review: 2026-12-06
+  - id: business-counts
+    name: Business Data Counts
+    purpose: >-
+      n8n workflow, no AI. Every day at 6:30am New York it reads the four n8n tables Atlas couldn't see
+      (career applications, Benjaire products, shop orders, Flow inquiries), counts rows per status plus a few
+      fixed figures (submitted, published, paid, revenue in the last 30 days, received this week), and sends only
+      those numbers to the Atlas database (business_counts, migration 0013). No name, email, message or link
+      leaves n8n. Counts are a mirror, not a result: a count never moves a goal by itself.
+    framework: n8n
+    owned_by: atlas-health-monitor     # Priya Raman (Khaneil's ask, 2026-12-07)
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Daily 6:30am New York once published (unpublished n8n draft); run by hand until then
+    last_run: 2026-12-07T05:18:40Z
+    history:
+      - at: 2026-12-07
+        event: "Built as an unpublished n8n draft at Khaneil's request (bring business data into Atlas). Test runs 2312 and 2313 read the four tables (8 applications, 2 products, 2 orders, 11 inquiries) and counted them; the send to Atlas was pinned because the route goes live only after the pull request merges and migration 0013 is applied"
+    links:
+      - label: n8n workflow (Atlas · Business data counts)
+        url: https://khancam15.app.n8n.cloud/workflow/Bkdibku0CxRJZMwZ
+    permissions:
+      - 'n8n data tables: reads career_applications, commerce_products, shop_orders and flow_inquiries; writes nothing'
+      - 'Atlas data API: adds count rows only, with the business-counts key (credential still to create)'
+    registry:
+      title: "Data Intelligence · Business Data Counts"
+      tier: specialized
+      category: data
+      subcategory: Data mirror
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow Bkdibku0CxRJZMwZ with no model calls; the tables and figures it may send are fixed in src/data/businessCounts.ts and checked by the server. Test runs 2312 and 2313 on 2026-12-07; not published
+      mission:
+        problem: Applications, products, orders and inquiries lived only in n8n tables, so Atlas couldn't show or check them.
+        outcomes:
+          - A daily count of each table in the Atlas database, with history for trends
+          - A stale flag when a table hasn't been counted for two days
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Read the four n8n tables, Count rows per status and fixed figures, Send numbers only to Atlas]
+        tools: [Workflow data tables]
+        inputs: [career_applications, commerce_products, shop_orders, flow_inquiries]
+        outputs: [Rows in atlas.business_counts]
+        dependencies:
+          - n8n Cloud, migration 0013 and an Atlas data key for business-counts
+        limitations: [Run by hand only until Khaneil publishes it, Counts only; the records stay in n8n, A count is never a verified outcome]
+      goals:
+        objective: Let Atlas see Khaneil's business and career pipeline every day without copying personal data.
+        review_frequency: Monthly
+        kpis:
+          - name: Days with a fresh count of all four tables
+            kind: reliability
+            target: Every day once published
+            basis: GET business-counts lists stale tables
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Reads and counts only. It never changes a record in n8n or Atlas.
+        approval: Not published; built at Khaneil's request (2026-12-07)
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and append-only business_counts rows
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
+        last_review: 2026-12-07
+  - id: outcome-check
+    name: Weekly Outcome Check
+    purpose: >-
+      n8n workflow, no AI. Every Monday at 9:05am New York it asks Atlas to check last week's mission outcomes
+      (POST /api/hooks/data/outcomes/evaluate). Atlas reads the counts itself and applies fixed rules to six steps:
+      workflow ran, task completed, deliverable produced, deliverable verified, real-world outcome achieved,
+      strategic goal advanced. Only a number Khaneil verified can show an outcome; anything else stays unverified.
+      It files a short note in the Output Library with the next action and a signal for Yusuf and the Executive.
+    framework: n8n
+    owned_by: atlas-health-monitor     # Priya Raman, outcome intelligence Phase 1 (Khaneil, 2026-12-07)
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: paused
+    trigger: Mondays 9:05am New York once published (unpublished n8n draft), or run by hand
+    last_run: null
+    history:
+      - at: 2026-12-07
+        event: "Built as an unpublished n8n draft for outcome intelligence Phase 1. Pinned test run 2256 wrote last week's LS-001 note: 131 runs by Grace's team, none stamped with LS-001, no verified applications count, so the week stays unverified"
+    links:
+      - label: n8n workflow (Priya · Weekly outcome check)
+        url: https://khancam15.app.n8n.cloud/workflow/esFhtfYXI8NZRjTb
+    permissions:
+      - 'Atlas data: runs outcome checks with its own "outcome-evaluator" key (counts and goal figures only; adds check rows, changes nothing else)'
+      - 'Atlas Output Library: saves the note through the existing "Atlas reports" credential'
+    registry:
+      title: "Data Intelligence · Weekly Outcome Check"
+      tier: specialized
+      category: data
+      subcategory: Outcome verification
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow esFhtfYXI8NZRjTb with no model calls; rules in src/outcomes/ladder.ts. Pinned test run 2256 on 2026-12-07; not published
+      mission:
+        problem: Agent activity can look like progress while the goal it serves hasn't moved.
+        outcomes:
+          - Each mission's week judged on six steps, with unknown kept unverified
+          - A signal for Yusuf and the Executive when work isn't turning into outcomes
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Start the weekly outcome check, Write the weekly note, Save it to the Output Library]
+        tools: [Output Library]
+        inputs: [Atlas outcome checks (agent runs, tasks, deliverables and Compass measurements, as counts)]
+        outputs: [Weekly outcome check in the Output Library, atlas.outcome_evaluations rows]
+        dependencies:
+          - n8n Cloud, with an "Atlas outcome checks key" credential and the Atlas reports credential
+          - Database migration 0012
+        limitations: [Only Khaneil's verified numbers count as outcomes, One mission (LS-001 applications) in Phase 1, Runs recorded without a goal are counted as the mission agents' activity only]
+      goals:
+        objective: Show every Monday whether last week's agent work moved a goal, without counting activity as success.
+        review_frequency: Monthly
+        kpis:
+          - name: Weeks with a stored outcome check
+            kind: reliability
+            target: Every week once published
+            basis: atlas.outcome_evaluations rows per week
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Reads counts and reports only. It never changes a goal, a measurement or an agent.
+        approval: Unpublished; Khaneil publishes it in n8n
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials, site secret ATLAS_DATA_KEYS)
+        risk: low
+        audit_log: atlas.outcome_evaluations (append-only), n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
+        last_review: 2026-12-07
   - id: atlas-release-manager
     name: Atlas Release Manager
     purpose: >-
@@ -2806,6 +2953,8 @@ agents:
           benjaire-flow-errors: observe
           benjaire-flow-missed-runs: observe
           budget-credit-watch: observe
+          business-counts: observe
+          outcome-check: decide
         plays:
         - key: health-check
           title: Daily system health check
@@ -2906,29 +3055,31 @@ agents:
             evidence:
             - Census rows
         - key: outcome-verification
-          title: Verify plays and outcomes
+          title: Verify mission outcomes
           serves:
           - LS-009
           level: decide
           evidence:
-            state: planned
+            state: configured
+            proof: Unpublished n8n draft esFhtfYXI8NZRjTb; pinned test run 2256 on 2026-12-07 (LS-001 week unverified)
           trigger: schedule
-          cadence: 0 7 * * 1
+          cadence: 5 9 * * 1
           inputs:
-          - Contracts
           - atlas.agent_runs
-          - Deliverables
+          - Tasks and mission deliverables
           - goal_measurements
+          runs:
+          - outcome-check
           work_kind: review.reliability
           deliverable:
-            key: contract-compliance
+            key: outcome-check
             format: md
             home: library
-          done_when: Each play is scored on cadence, deliverable and evidence, with a run_feedback verdict; runs never count as outcomes
+          done_when: Each mission's week is judged on six steps with fixed rules; runs never count as outcomes and unknown stays unverified
           verify:
             by: khaneil
             evidence:
-            - run_feedback rows
+            - atlas.outcome_evaluations rows
         kpis:
         - name: Plays with a verified deliverable
           goal: LS-009

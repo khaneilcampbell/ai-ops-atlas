@@ -36,3 +36,15 @@ GRANT SELECT, INSERT, UPDATE ON atlas.eng_repo_state, atlas.eng_incidents, atlas
 -- After migration 0007 (Life Strategy Center; also granted by that migration when the role exists).
 GRANT SELECT, INSERT, DELETE ON atlas.goal_dependencies TO atlas_app;
 GRANT SELECT, INSERT, UPDATE ON atlas.goal_measurements TO atlas_app;
+
+-- Read-only role for the nightly backup (.github/workflows/db-backup.yml). It can read every table
+-- and sequence in the atlas schema and nothing else, and can never write. Set its password yourself
+-- (psql: \password atlas_backup) and put the pooler connection string in the repo secret
+-- ATLAS_BACKUP_DATABASE_URL. Steps: docs/production-audit/backup-and-restore.md.
+CREATE ROLE atlas_backup LOGIN;
+GRANT USAGE ON SCHEMA atlas TO atlas_backup;
+GRANT SELECT ON ALL TABLES IN SCHEMA atlas TO atlas_backup;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA atlas TO atlas_backup;
+ALTER DEFAULT PRIVILEGES IN SCHEMA atlas GRANT SELECT ON TABLES TO atlas_backup;
+ALTER DEFAULT PRIVILEGES IN SCHEMA atlas GRANT SELECT ON SEQUENCES TO atlas_backup;
+ALTER ROLE atlas_backup SET default_transaction_read_only = on;

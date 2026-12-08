@@ -114,6 +114,8 @@ export interface NewMission {
   mode: MissionMode;
   budgetUsd?: number;
   template?: string;
+  /** The strategic objective it works towards (BJR-001...). The engine refuses one that isn't active. */
+  goalCode?: string;
 }
 
 export const createMission = (m: NewMission, fetcher: typeof fetch = fetch) =>
@@ -125,6 +127,7 @@ export const createMission = (m: NewMission, fetcher: typeof fetch = fetch) =>
       ...(m.title ? { title: m.title } : {}),
       ...(m.budgetUsd ? { budgetUsd: m.budgetUsd } : {}),
       ...(m.template ? { template: m.template } : {}),
+      ...(m.goalCode ? { goalCode: m.goalCode } : {}),
     },
     fetcher,
   );

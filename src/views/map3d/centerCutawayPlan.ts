@@ -19,7 +19,7 @@ import { towerFloorParts, towerLobbyParts } from "../office/towerParts";
 import { circaApartmentParts, circaLobbyParts, circaPoolDeckParts, emptyParts, type Parts } from "../office/circaInteriorParts";
 import { CIRCA_PLATE, CIRCA_PODIUM, CIRCA_TOWERS } from "../office/circaFloors";
 import { STADIUM_KEY, type StadiumPlan } from "./stadiumPlan";
-import { stadiumCentre } from "./stadiumGeometry";
+import { stadiumCentre } from "./stadiumShape";
 import { STADIUM_INTERIOR } from "../office/stadiumInteriorPlan";
 import { GLASS as STADIUM_GLASS, SURROUND, bowlItems, concourseItems } from "../office/stadiumFitout";
 import { GALLERIA, GALLERIA_ATRIUM_LINE, GALLERIA_KEY, GALLERIA_UNITS, glassOutline, insidePoly, type GalleriaPlan } from "./galleriaPlan";
