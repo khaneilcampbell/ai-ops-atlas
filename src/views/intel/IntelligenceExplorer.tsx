@@ -180,7 +180,7 @@ export function IntelligenceExplorerView() {
             <Suspense fallback={<div className="ix-3d-wait muted">Loading 3D…</div>}>
               <Explorer3D ix={ix} selected={selected} pick={pick} />
             </Suspense>
-            <p className="ix-hint muted">Every part of Atlas in 3D, from the same data as 2D. Drag to turn, scroll or pinch to zoom, right-drag to move; tap a part to inspect it.</p>
+            <p className="ix-hint">Every part of Atlas in 3D, from the same data as 2D. Green is proven, gold is running, grey is configured, red is failing, and faint parts have no evidence yet. Drag to turn, scroll or pinch to zoom, right-drag to move; tap a part to light up its links.</p>
           </section>
         ) : mode === "architecture" ? (
           <ArchitectureCanvas graph={graph} ix={ix} selected={selected} open={open} setOpen={setOpen} pick={pick} />

@@ -184,13 +184,16 @@
   .ix-bars li { grid-template-columns: 110px minmax(0, 1fr) 30px; font-size: var(--text-xs); }
 }
 
-/* Optional 3D (Explorer3D). */
-.ix-3d { background: var(--sage-50); }
-.ix-3d > div:first-child { flex: 1; min-height: 520px; }
-.ix-3d-wait { display: grid; place-items: center; flex: 1; min-height: 520px; }
-.ix3-label { font-family: var(--serif); font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; pointer-events: none; text-shadow: 0 0 4px var(--white); }
-.ix3-label.core { color: var(--gold-deep); font-size: 16px; }
-.ix3-label.on { background: var(--white); border: 1px solid var(--gold-deep); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-3); font-family: var(--sans); font-size: 12px; text-shadow: none; }
-.ix3-label small { display: block; color: var(--ink-3); font-weight: 400; font-size: 10.5px; }
-@media (max-width: 760px) { .ix-3d > div:first-child, .ix-3d-wait { min-height: 380px; } }
+/* Optional 3D, "Constellation" (Explorer3D). */
+.ix-3d { background: var(--forest-900); }
+.ix-3d > div:first-child { flex: 1; min-height: 560px; }
+.ix-3d-wait { display: grid; place-items: center; flex: 1; min-height: 560px; color: var(--on-dark-2); }
+.ix-3d .ix-hint { background: var(--forest-800); color: var(--on-dark-2); border-top-color: var(--forest-line); }
+.ix3-label { pointer-events: none; white-space: nowrap; text-align: center; color: var(--on-dark-2); }
+.ix3-label b { display: block; font-family: var(--serif); font-size: 14px; font-weight: 600; color: var(--gold); }
+.ix3-label small { display: block; font-size: 10.5px; }
+.ix3-label.core b { font-size: 18px; }
+.ix3-label.on { background: var(--forest-800); border: 1px solid var(--gold); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-4); box-shadow: var(--shadow); }
+.ix3-label.on b { font-family: var(--sans); font-size: 12.5px; color: var(--on-dark); }
+@media (max-width: 760px) { .ix-3d > div:first-child, .ix-3d-wait { min-height: 400px; } .ix3-label b { font-size: 12px; } .ix3-label small { display: none; } }
 .ix-health-head .btn { white-space: nowrap; flex: none; }

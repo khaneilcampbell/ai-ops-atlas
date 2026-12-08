@@ -37,3 +37,29 @@ export function layout3d(graph: IntelGraph): Map<string, Vec3> {
   for (const n of graph.nodes) if (n.kind === "control-plane") out.set(n.id, [0, 0, 0]);
   return out;
 }
+
+/**
+ * A link drawn as a gentle arc lifted above the straight line, as flat line-segment pairs
+ * (x1,y1,z1,x2,y2,z2,…) ready for one lineSegments geometry. Longer links lift higher.
+ */
+export function arcSegments(a: Vec3, b: Vec3, lift = 0.6, segments = 10): number[] {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const mid: Vec3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + lift + len * 0.18, (a[2] + b[2]) / 2];
+  const at = (t: number): Vec3 => {
+    const u = 1 - t;
+    return [0, 1, 2].map((i) => u * u * a[i] + 2 * u * t * mid[i] + t * t * b[i]) as Vec3;
+  };
+  const out: number[] = [];
+  let prev = a;
+  for (let i = 1; i <= segments; i++) {
+    const p = at(i / segments);
+    out.push(...prev, ...p);
+    prev = p;
+  }
+  return out;
+}
+
+/** How wide each domain's gold ring is drawn: enough to hold its parts. */
+export function domainRingRadius(parts: number): number {
+  return 2.2 + 0.28 * Math.sqrt(parts) + 1.1;
+}

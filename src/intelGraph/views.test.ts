@@ -65,3 +65,14 @@ describe("3D layout", () => {
     expect(keys.size).toBe(a.size);
   });
 });
+
+describe("3D arcs", () => {
+  it("starts and ends on the two parts and lifts above the straight line", async () => {
+    const { arcSegments } = await import(".");
+    const s = arcSegments([0, 0, 0], [10, 0, 0], 0.6, 10);
+    expect(s).toHaveLength(10 * 6);
+    expect(s.slice(0, 3)).toEqual([0, 0, 0]);
+    expect(s.slice(-3).map((v) => Math.round(v * 1000) / 1000)).toEqual([10, 0, 0]);
+    expect(Math.max(...s.filter((_, i) => i % 3 === 1))).toBeGreaterThan(1);
+  });
+});
