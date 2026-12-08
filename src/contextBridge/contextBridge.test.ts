@@ -147,6 +147,7 @@ describe("safety", () => {
 
   it("drops images and links that could carry data to another site", () => {
     expect(cleanText("see ![x](https://evil.example/p?d=secret) and [docs](https://evil.example/a) and https://github.com/khaneilcampbell/ai-ops-atlas")).toBe("see  and docs and https://github.com/khaneilcampbell/ai-ops-atlas");
+    expect(cleanText("a <scr<script>ipt>alert(1)</script> b")).not.toMatch(/<|>/);
     expect(allowedUrl("https://github.com/x?token=abc")).toBe(false);
     expect(allowedUrl("https://user:pw@github.com/x")).toBe(false);
     expect(allowedUrl("http://github.com/x")).toBe(false);

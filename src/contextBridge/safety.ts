@@ -31,7 +31,12 @@ export function cleanText(text: string, max = 600): string {
   out = out.replace(/!\[[^\]]*\]\([^)]*\)/g, "");
   out = out.replace(/\[([^\]]*)\]\(([^)\s]*)\)/g, (_m, label: string, url: string) => (allowedUrl(url) ? `[${label}](${url})` : label));
   out = out.replace(/https?:\/\/[^\s)>\]]+/g, (url) => (allowedUrl(url) ? url : "[link removed]"));
-  out = out.replace(/<\/?[a-z][^>]*>/gi, "");
+  // Strip markup until nothing changes, then neutralize any angle bracket left (e.g. "<scr<script>ipt>").
+  for (let prev = ""; prev !== out; ) {
+    prev = out;
+    out = out.replace(/<\/?[a-z][^>]*>/gi, "");
+  }
+  out = out.replace(/</g, "‹").replace(/>/g, "›");
   out = clean(out, max + 1);
   return out.length > max ? `${out.slice(0, max)}…` : out;
 }
