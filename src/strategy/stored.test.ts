@@ -23,7 +23,7 @@ describe("confirming a draft", () => {
     expect(parseConfirm({ budgetUsd: -1 }, ls4, TODAY).ok).toBe(false);
     expect(parseConfirm({ targetValue: 1.005 }, ls4, TODAY).ok).toBe(false);
     expect(parseConfirm({ area: "life" }, ls4, TODAY).ok).toBe(false);
-    expect(parseConfirm({ targetValue: 3 }, seedByCode("LS-011")!, TODAY).ok).toBe(false);
+    expect(parseConfirm({ targetValue: 3 }, seedByCode("LS-010")!, TODAY).ok).toBe(false);
     expect(parseConfirm({ title: "a\u0000b" }, ls4, TODAY).ok).toBe(false);
   });
   it("stores the draft's domain, area and privacy, never the request's", () => {
@@ -66,7 +66,7 @@ describe("stored goals over the drafts", () => {
   it("drop archived goals from the page", () => {
     expect(withStoredGoals(LIFE_STRATEGY_SEEDS, [row({ archived_at: "2026-12-05T05:00:00Z" })]).some((s) => s.code === "LS-004")).toBe(false);
     // His private wording and criteria lay over the public placeholders, even on an unconfirmed draft.
-    const draft = withStoredGoals(LIFE_STRATEGY_SEEDS, [row({ code: "LS-011", status: "proposed", owner_confirmed_at: null, title: "My words", description: "Mine", success_criteria: "My criteria" })]).find((s) => s.code === "LS-011")!;
+    const draft = withStoredGoals(LIFE_STRATEGY_SEEDS, [row({ code: "LS-010", status: "proposed", owner_confirmed_at: null, title: "My words", description: "Mine", success_criteria: "My criteria" })]).find((s) => s.code === "LS-010")!;
     expect(draft).toMatchObject({ title: "My words", description: "Mine", successCriteria: "My criteria", status: "proposed" });
   });
   it("show a verified figure on its KPI card with its date, and the trend", () => {
@@ -84,7 +84,7 @@ describe("stored goals over the drafts", () => {
 
 describe("task objective picker", () => {
   it("offers open annual objectives and reads a code back", () => {
-    expect(objectiveChoices(LIFE_STRATEGY_SEEDS)).toHaveLength(11);
+    expect(objectiveChoices(LIFE_STRATEGY_SEEDS)).toHaveLength(10);
     expect(objectiveCodeOf("LS-004 · Explore a monthly business revenue milestone")).toBe("LS-004");
     expect(objectiveCodeOf("Ship it")).toBeNull();
   });

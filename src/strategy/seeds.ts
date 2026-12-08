@@ -226,22 +226,10 @@ const objectives: StrategySeed[] = [
     ownerAgentId: null,
     sensitivity: "personal",
   }),
-  objective({
-    code: "LS-011",
-    domain: "impact",
-    title: "Impact goal 1",
-    description: PRIVATE_WORDING,
-    successCriteria: PRIVATE_CRITERIA,
-    priority: "low",
-    metricUnit: null,
-    targetValue: null,
-    progressMethod: "owner_confirmation",
-    ownerAgentId: null,
-    sensitivity: "standard",
-  }),
+  // LS-011 was removed at Khaneil's request (2026-12-08); its code is retired, don't reuse it.
 ];
 
-/** The vision, the six domains and the eleven draft objectives, top-down. */
+/** The vision, the six domains and the ten draft objectives, top-down. */
 export const LIFE_STRATEGY_SEEDS: readonly StrategySeed[] = [vision, ...domainRows, ...objectives];
 
 export const seedByCode = (code: string) => LIFE_STRATEGY_SEEDS.find((s) => s.code === code);

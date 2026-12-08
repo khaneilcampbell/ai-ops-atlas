@@ -106,11 +106,11 @@ describe("life domains", () => {
 });
 
 describe("draft objectives", () => {
-  it("form a valid tree: one vision, six domains, eleven objectives", () => {
+  it("form a valid tree: one vision, six domains, ten objectives", () => {
     expect(treeProblems(LIFE_STRATEGY_SEEDS)).toEqual([]);
     expect(LIFE_STRATEGY_SEEDS.filter((s) => s.level === "vision")).toHaveLength(1);
     expect(LIFE_STRATEGY_SEEDS.filter((s) => s.level === "domain")).toHaveLength(6);
-    expect(LIFE_STRATEGY_SEEDS.filter((s) => s.level === "annual")).toHaveLength(11);
+    expect(LIFE_STRATEGY_SEEDS.filter((s) => s.level === "annual")).toHaveLength(10);
   });
 
   it("are all unconfirmed drafts with no dates, budgets, baselines or measurements", () => {
@@ -223,5 +223,6 @@ describe("Khaneil's goals stay private (2026-12-08)", () => {
     }
     const source = readFileSync(new URL("./seeds.ts", import.meta.url), "utf8") + readFileSync(new URL("./domains.ts", import.meta.url), "utf8");
     expect(source).not.toMatch(/Jamaica/);
+    expect(seedByCode("LS-011")).toBeUndefined(); // removed 2026-12-08
   });
 });
