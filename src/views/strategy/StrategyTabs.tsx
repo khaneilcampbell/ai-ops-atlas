@@ -11,6 +11,7 @@ import type { StrategySettings } from "../../strategy/settings";
 import { buildReport, periodOf, REPORT_KINDS, REPORT_LABEL, type ReportKind } from "../../strategy/reports";
 import { verifiedCurrent } from "../../strategy/goals";
 import { ConfirmForm, MeasurementForm, StatusActions, type EditContext } from "./GoalEditor";
+import { changeGoalStatus, confirmGoal } from "../../strategy/client";
 
 // The Life Strategy Center's secondary pages. Pages whose work arrives in a later phase say so plainly
 // instead of showing controls that don't work yet. Objectives and the vision are editable (Phase 3).
@@ -99,7 +100,44 @@ export function ObjectivesTab({ input, edit }: { input: DashboardInput; edit: Ed
           </section>
         );
       })}
+      {input.objectives?.length ? <SavedObjectives list={input.objectives} edit={edit} /> : null}
     </>
+  );
+}
+
+/** Atlas Intelligence 2.0 Phase 9: objectives saved from Mission Control (⌘⇧K), confirmed here. */
+function SavedObjectives({ list, edit }: { list: NonNullable<DashboardInput["objectives"]>; edit: EditContext }) {
+  const [note, setNote] = useState<string | null>(null);
+  const act = async (p: Promise<{ ok: boolean; message: string }>) => {
+    const r = await p;
+    setNote(r.ok ? null : r.message);
+    if (r.ok) edit.onSaved();
+  };
+  return (
+    <section className="cc-card" aria-label="From Mission Control">
+      <span className="cc-eyebrow">From Mission Control</span>
+      <ul className="ls-objectives">
+        {list.map((o) => (
+          <li key={o.code} className="ls-objective">
+            <div className="ls-objective-head">
+              <span className="ls-code">{o.code}</span>
+              <b>{o.title ?? o.code}</b>
+              <span className={`cc-pill ${o.status === "proposed" ? "warn" : o.status === "active" || o.status === "achieved" ? "good" : "muted"}`}>{o.status === "proposed" ? "Saved · needs your confirmation" : o.status}</span>
+              {o.target_date ? <span className="cc-meta">by {formatDay(`${o.target_date}T12:00:00Z`)}</span> : null}
+            </div>
+            {edit.canEdit ? (
+              <div className="ls-saved-actions">
+                {o.status === "proposed" ? <button type="button" className="cc-link" onClick={() => act(confirmGoal(o.code, {}))}>Confirm</button> : null}
+                {o.status === "active" ? <button type="button" className="cc-link" onClick={() => act(changeGoalStatus(o.code, "paused"))}>Pause</button> : null}
+                {o.status === "paused" ? <button type="button" className="cc-link" onClick={() => act(changeGoalStatus(o.code, "active"))}>Resume</button> : null}
+                {o.status !== "dropped" && o.status !== "achieved" ? <button type="button" className="cc-link" onClick={() => act(changeGoalStatus(o.code, "dropped"))}>Drop</button> : null}
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {note ? <p className="cc-meta" role="status">{note}</p> : null}
+    </section>
   );
 }
 
@@ -163,7 +201,7 @@ function workSince(input: DashboardInput, since: number) {
 export function ReportsTab({ input }: { input: DashboardInput }) {
   const [kind, setKind] = useState<ReportKind>("weekly");
   const report = useMemo(
-    () => buildReport(kind, { seeds: input.seeds, measurements: input.measurements, approvals: input.approvals ?? [], decisions: input.decisions ?? null, work: workSince(input, periodOf(kind, input.now).start.getTime()), now: input.now }),
+    () => buildReport(kind, { seeds: input.seeds, measurements: input.measurements, approvals: input.approvals ?? [], decisions: input.decisions ?? null, work: workSince(input, periodOf(kind, input.now).start.getTime()), now: input.now, objectives: input.objectives, missions: input.missions }),
     [kind, input],
   );
   return (

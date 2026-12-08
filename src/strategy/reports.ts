@@ -23,6 +23,10 @@ export interface ReportInput {
   /** Agent work in the period, from the Task Center (page) or atlas.tasks (site). */
   work: { open: number; completed: number; failed: number; unaligned: number };
   now: Date;
+  /** Atlas Intelligence 2.0 Phase 2: objectives saved from Mission Control (OBJ-###). Absent off the page and site. */
+  objectives?: readonly { code: string; status: string; target_date: string | null }[];
+  /** Organizational missions by state (atlas.missions). Absent when they can't be read. */
+  missions?: readonly { state: string; mode: string }[];
 }
 
 export interface ReportFact {
@@ -93,6 +97,20 @@ export function buildReport(kind: ReportKind, input: ReportInput): StrategyRepor
       const mine = confirmed.filter((s) => s.domain === d.id);
       add("Domains", `${d.label}: ${mine.length ? `${plural(mine.length, "confirmed objective")}, ${mine.filter((s) => s.status === "achieved").length} achieved` : "nothing confirmed yet"}.`, "Atlas Compass goals");
     }
+  }
+
+  if (input.objectives || input.missions) {
+    const objs = input.objectives ?? [];
+    const proposed = objs.filter((o) => o.status === "proposed").length;
+    const activeObjs = objs.filter((o) => o.status === "active");
+    const soon = activeObjs.filter((o) => o.target_date && o.target_date >= today && o.target_date <= in30).map((o) => o.code);
+    const ms = input.missions ?? [];
+    const by = (states: string[]) => ms.filter((m) => states.includes(m.state)).length;
+    const parts = [
+      `${plural(objs.length, "saved objective")} (${proposed} waiting for you to confirm, ${activeObjs.length} active)`,
+      ...(input.missions ? [`${plural(by(["AWAITING_APPROVAL"]), "mission")} waiting for approval, ${by(["APPROVED", "RUNNING", "REVIEW"])} under way, ${by(["BLOCKED", "FAILED"])} blocked or failed, ${by(["COMPLETED"])} completed (${ms.filter((m) => m.mode === "live").length} live, the rest dry runs)`] : []),
+    ];
+    add("Mission Control", `${parts.join("; ")}.${soon.length ? ` Due within 30 days: ${soon.join(", ")}.` : ""}`, input.missions ? "Saved objectives; organizational missions" : "Saved objectives");
   }
 
   add("Agents", `${plural(input.work.completed, "task")} finished${input.work.failed ? `, ${input.work.failed} failed` : ""} in this period; ${input.work.open} open, ${input.work.unaligned} naming no objective.`, "Task Center");

@@ -1,4 +1,7 @@
 import { useAtlas } from "../state";
+import { useMissions } from "../missions/client";
+import { cityActivity } from "../objectives/city";
+import { askToPlan, buildingObjectiveText } from "../objectives/entry";
 import { relative } from "../lib/time";
 import { moduleAvailability, moduleType } from "../modules/catalog";
 import { buildingForSelection, type BuildingSelection } from "../modules/lookup";
@@ -94,6 +97,7 @@ export function ModuleSection({ of, from }: { of?: BuildingSelection; from?: str
           ].filter(Boolean).join(" · ") : "None linked yet"}</dd>
           <dt>Connected services</dt>
           <dd>{type.connectors.length ? type.connectors.map((c) => integrationLabel(c)).join(" · ") : "None connected"}</dd>
+          {building.projectId ? <MissionWork projectId={building.projectId} /> : null}
         </dl>
         {!entitled ? (
           <p className="muted small">This workspace doesn't include this module, so its views are switched off here.</p>
@@ -106,6 +110,7 @@ export function ModuleSection({ of, from }: { of?: BuildingSelection; from?: str
                 {views.map((v) => (
                   <button key={v} className="chip" onClick={() => open(v)} title={workspaceScope(v, building.projectId) ? `${VIEW_LABEL[v]}, filtered to ${building.name}` : VIEW_LABEL[v]}>Open {VIEW_LABEL[v]} →</button>
                 ))}
+                <button className="chip" onClick={() => askToPlan(buildingObjectiveText(building.name))} title="Opens Mission Control with this building named. Nothing runs until you send it.">Plan an objective here →</button>
               </div>
             )}
             <ul className="module-caps">
@@ -145,4 +150,18 @@ export function ModuleSection({ of, from }: { of?: BuildingSelection; from?: str
 
 function count(n: number, one: string, many = `${one}s`): string {
   return n ? `${n} ${n === 1 ? one : many}` : "";
+}
+
+/** Atlas Intelligence 2.0 Phase 10: live mission work in this building, verified runs only. */
+function MissionWork({ projectId }: { projectId: string }) {
+  const { data } = useMissions();
+  if (data.state !== "ready") return null;
+  const here = cityActivity(data.value.missions, Date.now()).find((a) => a.projectId === projectId);
+  if (!here) return null;
+  return (
+    <>
+      <dt>Mission work</dt>
+      <dd>{here.label}</dd>
+    </>
+  );
 }

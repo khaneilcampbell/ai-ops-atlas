@@ -70,6 +70,36 @@ export function sensitiveActionsIn(text: string): SensitiveAction[] {
   );
 }
 
+const NEGATOR = /^(no|not|don'?t|doesn'?t|never|without|avoid|nothing|skip)$/i;
+const FILLER = /^(to|the|any|a|an|ever|yet|be|we|you|it)$/i;
+
+/** True when the words just before position `at` rule the action out ("no publishing", "do not
+ *  deploy", "without any purchase"). Only the word right before counts, past a few filler words, so
+ *  "don't wait to publish" still asks for publishing. */
+function negatedAt(text: string, at: number): boolean {
+  const before = text.slice(0, at).split(/[.;!?\n]/).pop() ?? "";
+  const words = before.trim().split(/[\s,]+/).filter(Boolean).reverse();
+  for (const w of words) {
+    if (NEGATOR.test(w)) return true;
+    if (!FILLER.test(w)) return false;
+  }
+  return false;
+}
+
+/**
+ * Which sensitive actions Khaneil's own words actually ask for: like sensitiveActionsIn, but a
+ * mention he rules out ("no publishing", "don't contact customers") doesn't count. If the same
+ * action is also asked for anywhere else in the text, it still counts. Only for Khaneil's own
+ * objectives and constraints; text from outside keeps the strict sensitiveActionsIn screen.
+ */
+export function sensitiveActionsAsked(text: string): SensitiveAction[] {
+  return (Object.keys(SENSITIVE_ACTIONS) as SensitiveAction[]).filter((k) => {
+    const re = new RegExp(SENSITIVE_ACTIONS[k].words.source, "gi");
+    for (const m of text.matchAll(re)) if (!negatedAt(text, m.index ?? 0)) return true;
+    return false;
+  });
+}
+
 // ---- Roles -------------------------------------------------------------------------------------
 
 export type Role =

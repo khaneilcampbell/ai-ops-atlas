@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PLAN_OBJECTIVE_EVENT, takePendingObjective } from "../../objectives/entry";
 import "../../styles/intelligence-core.css";
 import "../../styles/mission-control.css";
 import { useAtlas } from "../../state";
@@ -14,6 +15,8 @@ import { MODE_LABEL, MODE_NOTE, MODES, type Mode, type ReferenceIndex } from "..
 import { checkResult } from "../../intelligenceCore/resultCheck";
 import { useCoreDemand, useCoreSnapshot } from "../../intelligenceCore/runtime";
 import { FRESHNESS_LABEL } from "../../intelligenceCore/types";
+import type { AgentFact } from "../../objectives/goalEngine";
+import { ObjectivePanel } from "./ObjectivePanel";
 
 // Natural language Mission Control: one conversation box for Atlas, opened with ⌘⇧K (Ctrl+Shift+K)
 // from anywhere, and shown in the Intelligence Core in place of the old single-shot box. Khaneil
@@ -41,6 +44,8 @@ function useContext(): { ctx: Context; missions: MissionView[]; refresh: () => v
     }),
     [catalog.agents, snap, data],
   );
+  // Catalog facts on main for the goal engine's capability matching (readiness, recorded history).
+  const agents: AgentFact[] = useMemo(() => catalog.agents.map((a) => ({ id: a.id, name: a.name, status: a.status, trigger: a.trigger, lastRun: a.lastRun, history: a.history })), [catalog.agents]);
   const ov = data.state === "ready" ? data.value : null;
   const missions = ov?.missions ?? [];
   // Follow running missions closely while Mission Control is open: every 10 seconds.
@@ -60,6 +65,7 @@ function useContext(): { ctx: Context; missions: MissionView[]; refresh: () => v
       index,
       settings,
       now: Date.now(),
+      agents,
     },
   };
 }
@@ -87,6 +93,9 @@ function Plan({ conv, draft, refresh }: { conv: Conversation; draft: MissionDraf
   const current = conv.draft === draft && !conv.missionId;
   return (
     <div className="mc-plan">
+      {draft.objectiveRecord && <ObjectivePanel o={draft.objectiveRecord} plan={draft.plan} />}
+      <details className="mc-details" open={!draft.objectiveRecord}>
+      <summary>Details: departments, tools and checks</summary>
       <p className="mc-sum selectable">{draft.plan.summary}</p>
       <div className="mc-chips">
         <span className={`mc-chip ${draft.mode === "live" ? "live" : ""}`}>{draft.mode === "live" ? "Live" : "Dry run"}</span>
@@ -133,6 +142,7 @@ function Plan({ conv, draft, refresh }: { conv: Conversation; draft: MissionDraf
           {r}
         </p>
       ))}
+      </details>
       {current && (
         <div className="mc-actions">
           <button
@@ -330,7 +340,17 @@ export function MissionConversation({ compact = false }: { compact?: boolean }) 
     end.current?.scrollIntoView?.({ block: "end" });
   }, [conv?.turns.length]);
   useEffect(() => {
-    input.current?.focus();
+    const take = () => {
+      const t = takePendingObjective();
+      if (t) {
+        setMode("execute");
+        setText(t);
+      }
+      input.current?.focus();
+    };
+    take();
+    window.addEventListener(PLAN_OBJECTIVE_EVENT, take);
+    return () => window.removeEventListener(PLAN_OBJECTIVE_EVENT, take);
   }, []);
 
   const submit = (t: string) => {

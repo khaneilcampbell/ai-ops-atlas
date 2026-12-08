@@ -1,3 +1,4 @@
+import type { ObjectiveSave } from "../objectives/persist";
 import { useCallback, useEffect, useState } from "react";
 import { invokeCommand } from "../data/client";
 import type { DataOverview } from "../data/records";
@@ -14,7 +15,7 @@ export type StoredStrategyState =
   | { state: "loading" }
   | { state: "off"; message: string }
   | { state: "error"; message: string }
-  | { state: "ready"; goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null };
+  | { state: "ready"; goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null; objectives?: StoredGoalRow[] };
 
 /** Writes are Khaneil's own, so only the signed-in web page makes them. */
 export const canEditStrategy = (): boolean => isHostedWeb();
@@ -30,9 +31,9 @@ export async function fetchStoredStrategy(fetcher: typeof fetch = fetch, ask: (c
     }
     if (!isHostedWeb()) return { state: "off", message: "Confirmed objectives come from the database, read by the hosted Atlas page and the Mac app." };
     const r = await fetcher("/api/data/strategy", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
-    const body = ((await r.json().catch(() => null)) ?? {}) as { goals?: StoredGoalRow[]; measurements?: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null; message?: string };
+    const body = ((await r.json().catch(() => null)) ?? {}) as { goals?: StoredGoalRow[]; measurements?: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null; objectives?: StoredGoalRow[]; message?: string };
     if (!r.ok) return { state: r.status === 503 ? "off" : "error", message: body.message ?? `The site answered ${r.status}.` };
-    return { state: "ready", goals: body.goals ?? [], measurements: body.measurements ?? [], approvals: body.approvals ?? [], decisions: body.decisions ?? null };
+    return { state: "ready", goals: body.goals ?? [], measurements: body.measurements ?? [], approvals: body.approvals ?? [], decisions: body.decisions ?? null, objectives: body.objectives ?? [] };
   } catch (e) {
     return { state: "error", message: message(e) };
   }
@@ -72,3 +73,6 @@ export const changeGoalStatus = (code: string, status: StatusAction, fetcher: ty
 export const recordMeasurement = (code: string, input: MeasurementInput, fetcher: typeof fetch = fetch) => post(`${encodeURIComponent(code)}/measurements`, input, keyOf(`measure-${code}`, input), fetcher);
 export const journalDecision = (input: DecisionInput, fetcher: typeof fetch = fetch) => post("decisions", input, keyOf("decision", input), fetcher);
 export const journalOutcome = (id: string, input: OutcomeInput, fetcher: typeof fetch = fetch) => post(`decisions/${encodeURIComponent(id)}/outcome`, input, keyOf(`outcome-${id}`, input), fetcher);
+
+/** Atlas Intelligence 2.0 Phase 1b: save a Mission Control objective as a proposed OBJ-### goal. */
+export const saveObjectiveGoal = (input: ObjectiveSave, fetcher: typeof fetch = fetch) => post("objectives", input, `objective-${input.fingerprint}`, fetcher);

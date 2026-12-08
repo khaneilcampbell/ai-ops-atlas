@@ -32,4 +32,16 @@ describe("Life Strategy standard overview", () => {
     const s = overviewSummary(input(), 0);
     expect(s.moving).toMatchObject({ answer: "0 agent tasks done in 30 days", detail: "0 open" });
   });
+  it("adds a step for objectives saved from Mission Control while any wait (Atlas Intelligence 2.0 Phase 9)", () => {
+    const s = overviewSummary(input({ objectives: [{ code: "OBJ-001", status: "proposed", target_date: null }, { code: "OBJ-002", status: "active", target_date: null }] }), 0);
+    expect(s.steps.map((x) => [x.n, x.title])).toEqual([
+      [1, "Confirm your objectives"],
+      [2, "Confirm objectives saved from Mission Control"],
+      [3, "Decide what's waiting for you"],
+      [4, "Record this month's verified numbers"],
+      [5, "Read the weekly review"],
+    ]);
+    expect(s.steps[1].status).toBe("1 objective waiting");
+    expect(overviewSummary(input({ objectives: [{ code: "OBJ-002", status: "active", target_date: null }] }), 0).steps).toHaveLength(4);
+  });
 });

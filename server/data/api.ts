@@ -21,6 +21,7 @@
 //   POST strategy/<code>/wording      reword a confirmed goal's title and description (Khaneil only)
 //   POST strategy/<code>/status       pause, resume, mark achieved, drop or archive (Khaneil only)
 //   POST strategy/<code>/measurements record a verified measurement (Khaneil only)
+//   POST strategy/objectives          save a Mission Control objective as a proposed goal (Khaneil only)
 //   POST strategy/decisions           record a strategic decision with its options (Khaneil only; 0010)
 //   POST strategy/decisions/<id>/outcome  record what happened and what he learned (Khaneil only)
 //
@@ -73,7 +74,7 @@ import { ask, memoryCenter } from "../memory/center";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports, missionsReady } from "./agentReports";
 import { activateObjective, listObjectiveGoals, objectiveGoals } from "./objectives";
-import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, rewordGoal, setGoalStatus, strategySnapshot } from "./strategy";
+import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, rewordGoal, saveObjective, setGoalStatus, strategySnapshot } from "./strategy";
 import { dataHealth, windowHoursOf } from "./health";
 import { evaluateRoute, readOutcomes } from "./outcomes";
 import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
@@ -330,6 +331,7 @@ function routeOf(method: string, p: string[]): Route | null {
   if (method === "POST" && a === "objectives" && b && c === "activate" && !d) return { name: "objectives.activate", ownerOnly: true, idempotent: true, run: ({ db, body }) => activateObjective(db, b, body) };
   if (a === "strategy") {
     if (method === "GET" && !b) return { name: "strategy.read", ownerOnly: true, run: ({ db }) => readStrategy(db) };
+    if (method === "POST" && b === "objectives" && !c) return { name: "strategy.objective", ownerOnly: true, idempotent: true, run: ({ db, body }) => saveObjective(db, body) };
     if (method === "POST" && b === "decisions" && !c) return { name: "strategy.decision", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordDecision(db, body) };
     if (method === "POST" && b === "decisions" && c && d === "outcome") return { name: "strategy.outcome", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordOutcome(db, c, body) };
     if (method === "POST" && b && c === "confirm" && !d) return { name: "strategy.confirm", ownerOnly: true, idempotent: true, run: ({ db, body }) => confirmGoal(db, b, body) };

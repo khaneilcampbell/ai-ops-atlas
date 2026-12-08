@@ -1,6 +1,6 @@
 import { planMission, validateMissionRequest } from "../missions/planner";
 import { DEPARTMENTS } from "../missions/departments";
-import { sensitiveActionsIn, SENSITIVE_ACTIONS, type SensitiveAction } from "../missions/governance";
+import { sensitiveActionsAsked, SENSITIVE_ACTIONS, type SensitiveAction } from "../missions/governance";
 import type { MissionPlan } from "../missions/types";
 import type { OperationalState, SourceId, Freshness } from "./types";
 
@@ -258,7 +258,7 @@ function missionPlan(objective: string, now: number) {
  */
 export function buildExecutivePlan(request: string, state: OperationalState, now: number): ExecutivePlan {
   const intent = interpret(request);
-  const heldActions = sensitiveActionsIn(request);
+  const heldActions = sensitiveActionsAsked(request);
   const held = heldActions.map((a) => ({ action: a, label: SENSITIVE_ACTIONS[a].label }));
   const base = { request, intent: intent.id, intentLabel: intent.label, kind: intent.kind, context: contextOf(intent.id, state), held };
 

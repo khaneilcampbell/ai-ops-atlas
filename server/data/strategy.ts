@@ -8,6 +8,8 @@
 //   POST strategy/<code>/measurements      {value, measuredAt, source, evidenceUrl?} a verified value
 //   POST strategy/decisions                {goalCode?, decision, options[], chosenOption, ...} journal entry
 //   POST strategy/decisions/<id>/outcome   {outcome, lessons?} what happened, at the review date
+//   POST strategy/objectives               a Mission Control objective saved as a proposed OBJ-### goal
+//                                          (Atlas Intelligence 2.0 Phase 1b, src/objectives/persist.ts)
 //
 // GET strategy also returns the decision queue's database half (pending approvals, decided through
 // the existing approvals/<id>/decision route) and the journal (needs migration 0010).
@@ -24,6 +26,7 @@ import { confirmedGoalRow, parseConfirm, parseMeasurement, parseStatus, parseWor
 import { parseDecision, parseOutcome, type PendingApprovalRow, type StoredDecisionRow } from "../../src/strategy/decisions";
 import { DOMAIN_AREA } from "../../src/strategy/types";
 import { seedByCode, type StrategySeed } from "../../src/strategy/seeds";
+import { fingerprintInDescription, nextObjectiveCode, OBJECTIVE_CODE, objectiveGoalRow, parseObjectiveSave } from "../../src/objectives/persist";
 import type { Db } from "./db";
 
 type Answer = { status: number; body: unknown };
@@ -47,6 +50,8 @@ export interface StrategySnapshot {
   approvals?: PendingApprovalRow[];
   /** Strategic decisions (with options), newest first; null before migration 0010. */
   decisions?: StoredDecisionRow[] | null;
+  /** Objectives saved from Mission Control (OBJ-###), newest first; kept apart from the Compass goals. */
+  objectives?: StoredGoalRow[];
 }
 
 const journalReady = async (db: Db) =>
@@ -74,7 +79,8 @@ export async function strategySnapshot(db: Db): Promise<StrategySnapshot | null>
           WHERE d.options IS NOT NULL ORDER BY d.decided_on DESC, d.created_at DESC LIMIT 100`,
       )
     : null;
-  return { goals, measurements, approvals, decisions };
+  const objectives = await db.query<StoredGoalRow>(`SELECT ${COLUMNS} FROM atlas.goals WHERE code LIKE 'OBJ-%' AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 100`);
+  return { goals, measurements, approvals, decisions, objectives };
 }
 
 export async function readStrategy(db: Db): Promise<Answer> {
@@ -118,6 +124,7 @@ async function ensureParents(db: Db, seed: StrategySeed): Promise<string | null>
 }
 
 export async function confirmGoal(db: Db, code: string, body: unknown, today = todayIn()): Promise<Answer> {
+  if (OBJECTIVE_CODE.test(code)) return confirmObjective(db, code);
   const seed = strategySeed(code);
   if (!seed) return no(404, "No such Atlas Compass goal.");
   const input = parseConfirm(body, seed, today);
@@ -152,7 +159,7 @@ export async function rewordGoal(db: Db, code: string, body: unknown): Promise<A
 }
 
 export async function setGoalStatus(db: Db, code: string, body: unknown): Promise<Answer> {
-  if (!strategySeed(code)) return no(404, "No such Atlas Compass goal.");
+  if (!strategySeed(code) && !OBJECTIVE_CODE.test(code)) return no(404, "No such Atlas Compass goal.");
   const to = parseStatus(body);
   if (!to.ok) return no(400, to.error);
   if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
@@ -212,4 +219,42 @@ export async function recordOutcome(db: Db, id: string, body: unknown): Promise<
   if (d.outcome) return no(409, "The outcome is already recorded.");
   await db.query("UPDATE atlas.decisions SET outcome = $2, lessons = $3, outcome_recorded_at = now(), updated_by = 'owner' WHERE id = $1", [id, o.value.outcome, o.value.lessons]);
   return ok({ result: "recorded" });
+}
+
+/**
+ * Save a Mission Control objective as a proposed goal (Phase 1b). The same plan (fingerprint) is
+ * saved once: saving it again answers with the stored row. Nothing runs because of it; Khaneil
+ * confirms it later like any other goal.
+ */
+export async function saveObjective(db: Db, body: unknown, today = todayIn()): Promise<Answer> {
+  if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
+  const parsed = parseObjectiveSave(body, today);
+  if (!parsed.ok) return no(400, parsed.problem);
+  await db.query("LOCK TABLE atlas.goals IN SHARE ROW EXCLUSIVE MODE");
+  const rows = await db.query<{ code: string; description: string | null }>("SELECT code, description FROM atlas.goals WHERE code LIKE 'OBJ-%'");
+  const same = rows.find((x) => fingerprintInDescription(x.description) === parsed.value.fingerprint);
+  if (same) {
+    const [row] = await db.query<StoredGoalRow>(`SELECT ${COLUMNS} FROM atlas.goals WHERE code = $1`, [same.code]);
+    return ok({ objective: row, alreadySaved: true });
+  }
+  const code = nextObjectiveCode(rows.map((x) => x.code));
+  if (!code) return no(409, "All 999 objective codes are used. Archive old objectives first.");
+  const v = objectiveGoalRow(parsed.value, code);
+  const cols = Object.keys(v);
+  const [row] = await db.query<StoredGoalRow>(
+    `INSERT INTO atlas.goals (${cols.join(", ")}, origin, created_by, updated_by)
+     VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}, 'owner', $${cols.length + 1}, $${cols.length + 1}) RETURNING ${COLUMNS}`,
+    [...cols.map((k) => v[k]), by],
+  );
+  return ok({ objective: row, alreadySaved: false }, 201);
+}
+
+/** Confirm a saved Mission Control objective: proposed becomes active, with Khaneil's confirmation. */
+async function confirmObjective(db: Db, code: string): Promise<Answer> {
+  if (!(await migrated(db))) return STRATEGY_NOT_MIGRATED;
+  const [g] = await db.query<{ id: string; status: string; archived_at: string | null }>("SELECT id, status, archived_at FROM atlas.goals WHERE code = $1 FOR UPDATE", [code]);
+  if (!g || g.archived_at) return no(404, "No such saved objective.");
+  if (g.status !== "proposed") return no(409, "This objective is already confirmed.");
+  const [goal] = await db.query<StoredGoalRow>(`UPDATE atlas.goals SET status = 'active', owner_confirmed_at = now(), updated_by = 'owner' WHERE id = $1 RETURNING ${COLUMNS}`, [g.id]);
+  return ok({ result: "confirmed", goal });
 }

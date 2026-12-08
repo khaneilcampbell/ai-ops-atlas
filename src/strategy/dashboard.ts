@@ -62,6 +62,10 @@ export interface DashboardInput {
   approvals?: readonly PendingApprovalRow[];
   /** The decision journal; null before migration 0010. */
   decisions?: readonly StoredDecisionRow[] | null;
+  /** Objectives saved from Mission Control (GET strategy). */
+  objectives?: readonly { code: string; title?: string; status: string; target_date: string | null }[];
+  /** Organizational missions, when the page can read them. */
+  missions?: readonly { state: string; mode: string }[];
 }
 
 const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;

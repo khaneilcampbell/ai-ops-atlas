@@ -54,7 +54,13 @@ export function overviewSummary(input: DashboardInput, waiting: number): Overvie
     },
     { n: 4, title: "Read the weekly review", status: "Ready every Monday", done: false, page: "Reports" },
   ];
-  const first = steps.find((s) => !s.done && s.n < 4) ?? null;
+  // Atlas Intelligence 2.0 Phase 9: objectives saved from Mission Control wait here for confirmation.
+  const saved = (input.objectives ?? []).filter((o) => o.status === "proposed").length;
+  if (saved) {
+    steps.splice(1, 0, { n: 2, title: "Confirm objectives saved from Mission Control", status: `${plural(saved, "objective")} waiting`, done: false, page: "Objectives" });
+    steps.forEach((s, i) => (s.n = i + 1));
+  }
+  const first = steps.find((s) => !s.done && s.page !== "Reports") ?? null;
   return {
     stands: {
       question: "Where you stand",
