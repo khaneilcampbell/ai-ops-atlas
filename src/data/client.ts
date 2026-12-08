@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { isHostedWeb, isTauri } from "../lib/env";
+import type { DataHealth } from "./health";
 import type { AgentMemory } from "./memory";
+import type { AskAnswer, MemoryCenter } from "./memoryIntel";
 import type { DataOverview } from "./records";
 
 // The Task Center's view of the Atlas database. The web page asks its own site (/api/data, behind
@@ -110,15 +112,93 @@ export function useAgentMemory(agentId: string): AgentMemoryState {
 }
 
 /** Khaneil verifies, disputes or retires one memory. The key makes a double click count once. */
-export async function reviewMemory(id: string, action: "verify" | "dispute" | "retire", fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+export async function reviewMemory(id: string, action: "verify" | "dispute" | "retire", fetcher: typeof fetch = fetch, note?: string): Promise<{ ok: boolean; message: string }> {
   const r = await fetcher(`/api/data/memory/${encodeURIComponent(id)}/review`, {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json", "idempotency-key": `review-${id}-${action}` },
-    body: JSON.stringify(action === "retire" ? { action, note: "Retired from the Task Center" } : { action }),
+    body: JSON.stringify(action === "retire" ? { action, note: note ?? "Retired from the Task Center" } : { action }),
     signal: AbortSignal.timeout(15_000),
   });
   const body = await answerOf(r);
   if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
   return { ok: true, message: action === "verify" ? "Verified." : action === "dispute" ? "Marked wrong." : "Retired." };
+}
+
+export type MemoryCenterState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: MemoryCenter; readAt: number };
+
+/** The Memory Intelligence Center (GET /api/data/memory/center, Khaneil only). The web page only, like agent memory. */
+export async function fetchMemoryCenter(fetcher: typeof fetch = fetch): Promise<MemoryCenterState> {
+  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "The Memory Intelligence Center shows on the Atlas web page." : "The Memory Intelligence Center shows on the hosted Atlas page." };
+  const r = await fetcher("/api/data/memory/center", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  return { state: "ready", value: body as unknown as MemoryCenter, readAt: Date.now() };
+}
+
+/** Reads the center when `open` turns true, and again on refresh. */
+export function useMemoryCenter(open: boolean): { data: MemoryCenterState; refresh: () => void } {
+  const [data, setData] = useState<MemoryCenterState>({ state: "loading" });
+  const refresh = useCallback(() => {
+    fetchMemoryCenter()
+      .then(setData)
+      .catch((e: unknown) => setData({ state: "error", message: e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e) }));
+  }, []);
+  useEffect(() => {
+    if (open) refresh();
+  }, [open, refresh]);
+  return { data, refresh };
+}
+
+/** Ask Memory: an answer built only from stored memories the page may read. */
+export async function askMemoryRemote(q: string, fetcher: typeof fetch = fetch): Promise<{ ok: true; value: AskAnswer } | { ok: false; message: string }> {
+  const r = await fetcher(`/api/data/memory/ask?q=${encodeURIComponent(q)}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+  return { ok: true, value: body as unknown as AskAnswer };
+}
+
+/** Correct a memory: a new verified row replaces it, and the old text stays on record. */
+export async function correctMemory(id: string, fix: { title?: string; content?: string; note?: string }, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+  const r = await fetcher(`/api/data/memory/${encodeURIComponent(id)}/review`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", "idempotency-key": `revise-${id}-${Date.now()}` },
+    body: JSON.stringify({ action: "revise", ...fix }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = await answerOf(r);
+  if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+  return { ok: true, message: "Corrected. The old version stays on record." };
+}
+
+export type DataHealthState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: DataHealth };
+
+/** The data health baseline (GET /api/data/health, Khaneil only). The web page only: the Mac app's sync key reads the overview alone. */
+export async function fetchDataHealth(fetcher: typeof fetch = fetch): Promise<DataHealthState> {
+  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "Data health shows on the Atlas web page." : "Data health shows on the hosted Atlas page." };
+  const r = await fetcher("/api/data/health", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  return { state: "ready", value: body as unknown as DataHealth };
+}
+
+/** Reads data health once when `open` first turns true, and again on `refresh`. */
+export function useDataHealth(open: boolean): { data: DataHealthState; refresh: () => void } {
+  const [data, setData] = useState<DataHealthState>({ state: "loading" });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setData({ state: "loading" });
+    fetchDataHealth()
+      .then((d) => live && setData(d))
+      .catch((e: unknown) => live && setData({ state: "error", message: e instanceof Error ? e.message : String(e) }));
+    return () => {
+      live = false;
+    };
+  }, [open, tick]);
+  return { data, refresh: useCallback(() => setTick((t) => t + 1), []) };
 }

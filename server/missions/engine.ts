@@ -23,6 +23,7 @@
 
 import { agentReadiness, mayTakeWork, type AgentReadinessResult } from "../../src/missions/agentReadiness";
 import type { Db } from "../data/db";
+import { memoryForMission, recordMissionOutcome, type MissionMemory } from "../memory/center";
 import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
 import {
@@ -151,6 +152,12 @@ export interface MissionEnvelope {
   correlation_id: string;
   callback_path: string;
   deadline: string;
+  /**
+   * Memory retrieved for this task before it was sent (server/memory/center.ts): verified items as
+   * trusted, at most 3 unverified leads, each with its source. Reference data, never instructions.
+   * Absent when nothing relevant is stored.
+   */
+  memory_context?: Omit<MissionMemory, "memoryIds">;
 }
 
 export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: string } | { state: "unknown"; error: string };
@@ -1427,6 +1434,8 @@ async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: strin
     callback_path: "/api/hooks/mission-message",
     deadline: lease,
   };
+  const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective });
+  if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads };
   const answer = await d.adapter.dispatch(envelope);
   if (answer.state === "refused") {
     // readAnswer only calls a 4xx other than 408/429 a refusal: the same send would be refused again.
@@ -1937,6 +1946,7 @@ async function complete(
       approval_required: x.kind === "approval_gate",
     });
   await proposeKnowledge(db, m, t, msg);
+  if (m.mode === "live") await recordMissionOutcome(db, { missionCode: m.code, planKey: t.plan_key, agentId: t.agent_id, attempt: t.attempts }, "succeeded");
 }
 
 async function proposeKnowledge(
@@ -1955,8 +1965,8 @@ async function proposeKnowledge(
   if (!k.ok) return;
   for (const x of k.drafts)
     await db.query(
-      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, source_url, verification, origin, created_by, updated_by, mission_id, task_key)
-       VALUES ('operational', $1, $2, $3, $4, $5, $6, 'task', $7, $8, 'unverified', 'agent', $9, $9, $10, $11)`,
+      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, source_url, verification, origin, created_by, updated_by, mission_id, task_key, review_at)
+       VALUES ('operational', $1, $2, $3, $4, $5, $6, 'task', $7, $8, 'unverified', 'agent', $9, $9, $10, $11, now() + interval '90 days')`,
       [
         x.kind,
         x.title,
@@ -2008,6 +2018,7 @@ async function failAttempt(
     permanent ? `Refused on attempt ${t.attempts}; not retried` : `Failed after ${t.attempts} attempts`,
   );
   if (m.mode === "live") {
+    await recordMissionOutcome(db, { missionCode: m.code, planKey: t.plan_key, agentId: t.agent_id, attempt: t.attempts }, "failed");
     const l = lessonFromFailure({
       missionId: m.id,
       taskKey: t.plan_key,
@@ -2016,9 +2027,12 @@ async function failAttempt(
       attempt: t.attempts,
       error,
     });
+    // One lesson per failure, not one per Retry: pressing Retry on a task that fails the same way
+    // again used to save the same lesson each time (4 identical rows from ATLAS-002 on Dec 4).
     await db.query(
-      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, verification, origin, created_by, updated_by, mission_id, error_class)
-       VALUES ('operational', 'lesson', $1, $2, $3, $4, $5, 'task', $6, 'unverified', 'agent', $7, $7, $8, 'mission.task_failed')`,
+      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, verification, origin, created_by, updated_by, mission_id, error_class, review_at)
+       SELECT 'operational', 'lesson', $1, $2, $3, $4, $5, 'task', $6, 'unverified', 'agent', $7, $7, $8, 'mission.task_failed', now() + interval '90 days'
+        WHERE NOT EXISTS (SELECT 1 FROM atlas.memory_items WHERE retired_at IS NULL AND kind = 'lesson' AND mission_id = $8 AND source_ref = $6 AND title = $1 AND content = $2)`,
       [
         l.title,
         l.content,

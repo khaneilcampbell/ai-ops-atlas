@@ -30,7 +30,7 @@ import {
   type CatalogAgentFacts,
   type N8nWorkflowFacts,
 } from "./readiness";
-import { atlas001 } from "./templates";
+import { atlas001, TEMPLATES, WEB_001, web001 } from "./templates";
 import { CAPABILITIES } from "../intelligence/capabilities";
 
 const catalogDir = new URL("../../catalog/", import.meta.url).pathname;
@@ -84,6 +84,17 @@ describe("mission plans", () => {
       rosterProjects: PROJECTS,
     });
     expect(r.ok ? [] : r.problems).toEqual([]);
+  });
+  it("WEB-001 (Nina's website improvement) passes every check, gates the change on Khaneil and never merges", () => {
+    const p = web001();
+    const r = checkMissionPlan(p, { budgetUsd: TEMPLATES[WEB_001].budgetUsd, rosterProjects: PROJECTS });
+    expect(r.ok ? [] : r.problems).toEqual([]);
+    const change = p.tasks.find((t) => t.key === "website-change")!;
+    expect(change.agentId).toBe("site-builder");
+    expect(p.tasks.find((t) => t.kind === "approval_gate")?.authorizes).toEqual(["website-change"]);
+    expect(p.tasks.filter((t) => t.reviews === "website-change").map((t) => t.agentId).sort()).toEqual(["atlas-release-manager", "soc-detection-lead"]);
+    // Template-only: Yusuf never picks website work for a plan he composes.
+    for (const w of WORK_KINDS.filter((k) => k.id.startsWith("website."))) expect(w.signals.test("improve my personal website khaneilcampbell.com"), w.id).toBe(false);
   });
   it("rejects a plan over budget", () => {
     const r = checkMissionPlan(atlas001(), {
