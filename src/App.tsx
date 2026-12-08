@@ -36,6 +36,7 @@ const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) =>
 // Every page but the map loads when it is first opened, so a cold start only parses the map (stability pass).
 const MissionControl = lazy(() => import("./views/MissionControl").then((m) => ({ default: m.MissionControl })));
 const CommandCenterView = lazy(() => import("./views/CommandCenter").then((m) => ({ default: m.CommandCenterView })));
+const LifeStrategyView = lazy(() => import("./views/strategy/LifeStrategy").then((m) => ({ default: m.LifeStrategyView })));
 const CareerStudioView = lazy(() => import("./views/CareerStudio").then((m) => ({ default: m.CareerStudioView })));
 const GridView = lazy(() => import("./views/Grid").then((m) => ({ default: m.GridView })));
 const ActivityView = lazy(() => import("./views/Activity").then((m) => ({ default: m.ActivityView })));
@@ -220,6 +221,7 @@ export default function App() {
           {view === "overview" && <MissionControl attention={attention} />}
           {view === "command-center" && <CommandCenterView />}
           {view === "career-studio" && <CareerStudioView />}
+          {view === "life-strategy" && <LifeStrategyView />}
           {view === "tasks" && <TaskCenterView />}
           {view === "workflows" && <WorkflowIntelligenceView />}
           {view === "business" && <BusinessView />}

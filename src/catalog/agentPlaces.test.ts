@@ -10,7 +10,7 @@ describe("agent places", () => {
     for (const a of catalog.agents) {
       const p = places.get(a.id)!;
       // Working agents: an apartment drawn inside (301 to 606). Automations: their own numbering. Off duty: none.
-      expect(p.home.label, a.id).toMatch(/apartment ([3-6]0[1-6]|\d+[A-D])$|suite [1-4]0[1-4]$|no apartment while (planned|paused|retired)$/);
+      expect(p.home.label, a.id).toMatch(/apartment ([3-6]0[1-6]|\d+[A-D])( \(shared\))?$|no apartment while (planned|paused|retired)$/);
       expect(p.work.label.length, a.id).toBeGreaterThan(0);
     }
   });
@@ -19,9 +19,11 @@ describe("agent places", () => {
     for (const j of agentJobs(catalog)) expect(places.get(j.agentId)!.home.label).toBe(j.home.label);
   });
 
-  it("never puts two agents in one apartment", () => {
+  it("puts two agents in one apartment only when it says so (Team Residence Towers full, 2026-12-06)", () => {
     const homes = [...places.values()].map((p) => p.home.label).filter((l) => !l.includes("no apartment"));
-    expect(new Set(homes).size).toBe(homes.length);
+    const own = homes.filter((l) => !l.endsWith("(shared)"));
+    expect(new Set(own).size).toBe(own.length);
+    for (const l of new Set(homes.filter((l) => l.endsWith("(shared)")))) expect(homes.filter((h) => h === l), l).toHaveLength(2);
   });
 
   it("marks automations' homes as assigned and their workplace as declared", () => {

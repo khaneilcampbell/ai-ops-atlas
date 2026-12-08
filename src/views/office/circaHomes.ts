@@ -25,6 +25,8 @@ export interface CircaResident {
   id: string;
   name: string;
   home: CircaHome;
+  /** 0 for the apartment's first resident, 1 for a flatmate once all 24 apartments are taken (2026-12-06). */
+  roommate?: number;
 }
 
 /** The apartment a unit number names ("304" is Floor 3, East tower, the 2 bed); null for a unit not drawn inside. */
@@ -44,7 +46,7 @@ export function circaResidents(jobs: readonly AgentJob[], named: (id: string) =>
   for (const j of jobs) {
     if (j.home.building !== AGENT_RESIDENCE.id || !named(j.agentId)) continue;
     const home = circaHome(j.home.unit);
-    if (home) out.push({ id: j.agentId, name: j.title, home });
+    if (home) out.push({ id: j.agentId, name: j.title, home, roommate: out.filter((r) => r.home.unit === home.unit).length });
   }
   return out;
 }

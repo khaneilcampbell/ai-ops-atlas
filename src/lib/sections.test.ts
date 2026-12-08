@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { View } from "../state";
 import { SECTIONS, SIDEBAR_SECTIONS, sectionEntry, sectionOf, tabOf } from "./sections";
 
-const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "workspace", "settings", "preferences", "guide"];
+const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "workspace", "settings", "preferences", "guide", "life-strategy"];
 
 describe("sidebar sections", () => {
   it("lists the sidebar sections with their pages in order", () => {
     expect(SIDEBAR_SECTIONS.map((s) => [s.label, s.tabs.map((t) => t.label)])).toEqual([
       ["Projects", ["Projects"]],
+      ["Compass", ["Atlas Compass"]],
       ["Agents", ["Agents"]],
       ["Auto", ["Automations"]],
       ["Tasks", ["Tasks"]],

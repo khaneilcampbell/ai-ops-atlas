@@ -5,6 +5,9 @@
 // browser. File storage state and approval state are separate: a file can be saved while it waits
 // for approval, and an approved output can still be missing its file.
 
+import type { Confidentiality, ContractFields } from "./contract";
+import type { ArtifactCategory } from "./taxonomy";
+
 /** The Atlas Library on the map (the Galleria, catalog/workspace/buildings.yaml): where the Output Library lives. */
 export const LIBRARY_BUILDING = "service:atlas-galleria";
 export const LIBRARY_BUILDING_NAME = "Atlas Library";
@@ -53,6 +56,11 @@ const optText = (s: unknown, max: number) => s == null || (typeof s === "string"
 /** Safe MIME types for display in the browser. Everything else downloads as a file. */
 const IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const TEXT_MIMES = new Set(["text/plain", "text/markdown", "text/csv", "application/json", "text/tab-separated-values"]);
+/**
+ * Code, configuration, logs and HTML: previewed as text. They are always served as text/plain
+ * (servedType), so a script or page inside one is shown as characters, never run.
+ */
+export const CODE_MIMES = new Set(["text/x-log", "application/x-yaml", "application/yaml", "text/yaml", "application/xml", "text/xml", "text/html", "application/javascript", "text/javascript", "application/typescript", "text/x-python", "application/sql", "image/svg+xml"]);
 
 export function normalMime(mime: string): string {
   return mime.split(";")[0].trim().toLowerCase();
@@ -73,6 +81,7 @@ export function formatOf(mime: string, kind?: string): OutputFormat {
 export function previewKind(mime: string): PreviewKind {
   const m = normalMime(mime);
   if (IMAGE_MIMES.has(m)) return "image";
+  if (CODE_MIMES.has(m)) return "text";
   if (m === "application/pdf") return "pdf";
   if (m === "text/csv" || m === "text/tab-separated-values") return "table";
   if (m === "text/markdown") return "markdown";
@@ -106,8 +115,8 @@ export function safeFilename(title: string, mime: string): string {
   return e && !base.toLowerCase().endsWith(`.${e}`) ? `${base}.${e}` : base;
 }
 
-/** One deliverable in an ingest call. Exactly one of text or base64 carries the bytes. */
-export interface IngestArtifact {
+/** One deliverable in an ingest call. Exactly one of text or base64 carries the bytes. Optional contract fields: src/library/contract.ts. */
+export interface IngestArtifact extends ContractFields {
   /** The artifact's identity inside its execution (a filename or a node output name). */
   id: string;
   title: string;
@@ -206,6 +215,28 @@ export interface OutputVersion {
   createdAt: string;
   /** Development example from the local preview; never set on the hosted site. */
   sample: boolean;
+  /**
+   * Intelligence Library fields, derived by the site from the metadata above (src/library/taxonomy.ts,
+   * src/library/bundles.ts); nothing new is stored. Optional so older answers (an older site, the Mac
+   * app reading an older deploy) still parse.
+   */
+  category?: ArtifactCategory;
+  subtype?: string;
+  categoryReason?: string;
+  extension?: string;
+  /** One agent's outputs from one recorded run share this key; null when no run was recorded. */
+  bundle?: string | null;
+  /** A person's category correction (needs migration 0002); `category` already reflects it. */
+  categoryOverride?: ArtifactCategory | null;
+  archivedAt?: string | null;
+  /** The version a restore copied (needs migration 0002 to be recorded). */
+  restoredFrom?: number | null;
+  /** Publishing-contract metadata (migration 0002). */
+  description?: string | null;
+  executiveSummary?: string | null;
+  tags?: string[];
+  confidentiality?: Confidentiality;
+  department?: string | null;
 }
 
 export interface OutputSummary {
@@ -223,6 +254,14 @@ export interface OutputDetail extends OutputSummary {
 export interface ListQuery {
   q?: string;
   format?: OutputFormat | "";
+  category?: ArtifactCategory | "";
+  /** A built-in smart collection id (src/library/collections.ts). */
+  collection?: string;
+  /** Archived outputs are hidden unless asked for: "only" lists just them. */
+  archived?: "only" | "";
+  sort?: "updated" | "title" | "size" | "produced" | "";
+  /** Only these outputs (favorites, recently viewed), comma separated, at most 100. */
+  ids?: string;
   agent?: string;
   project?: string;
   approval?: Approval | "";
@@ -241,6 +280,10 @@ export interface ListPage {
   pageSize: number;
   outputs: OutputSummary[];
   facets: { agents: string[]; projects: string[] };
+  /** Whether migration 0002's columns exist, so corrections and archive can be saved. Absent on older sites. */
+  intelligence?: boolean;
+  /** Outputs per category across the whole Library (before filters). Absent on older sites. */
+  categories?: Partial<Record<ArtifactCategory, number>>;
 }
 
 export function listParams(q: ListQuery): URLSearchParams {

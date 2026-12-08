@@ -11,6 +11,10 @@ import {buildingDisplayName} from '../../modules/names';
 import {lookHint} from './useInteriorTrackpad';
 import {leaveBuilding} from './store';
 import {fitRoute} from './goldJetInteriorPlan';
+import {goldJetAboard} from '../map3d/outingPresence';
+import {useRoutines} from '../../routine/useRoutineOps';
+import {identityFor} from '../../registry/identity';
+import {catalog} from '../../catalog';
 import '../../styles/skyline.css';
 import '../../styles/goldJet.css';
 
@@ -66,9 +70,13 @@ export default function GoldJetInterior({light}:{light:LightMode}){
  useEffect(()=>{document.body.classList.add('gold-jet-riding');return()=>document.body.classList.remove('gold-jet-riding');},[]);
  const seconds=useFlightClock();
  const state=goldJetState(seconds,goldJetLive.circuit);
+ const routines=useRoutines();
+ // Everyone the map has on this flight is named here, even past the six passenger seats (the cabin then seats them on its spare seats).
+ const named=goldJetAboard(routines,Date.now()).map(id=>identityFor(id,catalog.agents).name.split(' ')[0]);
+ const onBoard=Math.max(state.aboard,named.length);
  return <section ref={layer} className={`skyline-interior gold-jet-interior riding ${light==='night'?'night':''}`} aria-label={`${shown()} interior`}>
   <header className="skyline-interior-head"><button onClick={()=>leaveBuilding(true)} aria-label={`Exit ${shown()} and return to the airport`}>← Exit aircraft</button><div><small>{shown().toUpperCase()} · PRIVATE JET</small><h2>{view==='window'?'Window seat · Up front':'Main cabin · Open cutaway'}</h2></div><button className="gold-jet-view" onClick={()=>setView(v=>v==='window'?'cutaway':'window')} aria-pressed={view==='window'}>{view==='window'?'Cabin cutaway':'Window seat view'}</button></header>
   <RouteMap seconds={seconds}/>
-  <aside className="skyline-interior-note">{`${state.aboard} of ${GOLD_JET_PASSENGERS} passengers on board · ${state.label} · ${lookHint()}`}<span>Decorative flight · Passengers are unnamed figures who boarded at the gate, not agents · A schematic, not a fitted model</span></aside>
+  <aside className="skyline-interior-note">{`${onBoard} ${onBoard>GOLD_JET_PASSENGERS?'':`of ${GOLD_JET_PASSENGERS} `}passengers on board${named.length?` · ${named.join(', ')} aboard`:''} · ${state.label} · ${lookHint()}`}<span>{`Decorative flight · ${named.length?'Named agents are the ones the city map shows on this flight (a simulated trip); the rest are':'Passengers are'} unnamed figures who boarded at the gate · A schematic, not a fitted model`}</span></aside>
  </section>;
 }

@@ -200,6 +200,81 @@ agents:
           - Batch scheduled runs through the Message Batches API at half price
           - A Rust agent trait so the next agent reuses the queue, budgets and traces
         last_review: 2026-10-28
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Reads repositories (read-only) for health and merge readiness; proposed to report on Khaneil's public portfolio repos.
+        serves:
+        - LS-007
+        - LS-008
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          github-merge-flow: decide
+        plays:
+        - key: merge-lanes
+          title: Sort pull requests after CI
+          serves:
+          - LS-008
+          level: decide
+          evidence:
+            state: verified
+            proof: Merge Flow 89 runs in 7 days, none failed
+          trigger: event
+          inputs:
+          - CI results on pull requests
+          runs:
+          - github-merge-flow
+          deliverable:
+            key: merge-lanes
+            format: record
+            home: github
+          done_when: Each open pull request has one lane and next move
+          verify:
+            by: atlas-release-manager
+            evidence:
+            - GitHub run
+        - key: portfolio-repo-report
+          title: Public portfolio repo health
+          serves:
+          - LS-007
+          level: understand
+          evidence:
+            state: configured
+            proof: Repository reports run in the Mac app with no server run log
+          trigger: on_request
+          inputs:
+          - One public repository
+          runs:
+          - repo-intelligence
+          deliverable:
+            key: repo-health-report
+            format: md
+            home: library
+          done_when: A report with verified facts kept apart from recommendations
+          verify:
+            by: khaneil
+            evidence:
+            - Report file
+        kpis:
+        - name: Portfolio repos reviewed
+          goal: LS-007
+          unit: count
+          target: Every public portfolio repo monthly
+          source: owner_confirmation
+        collaborates:
+        - atlas-engineering-review
+        - site-builder
+        authority:
+          autonomy: 1
+          approvals: []
+          never:
+          - Write to a repository
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   - id: atlas-engineering-review
     name: Senior Engineering Reviewer
@@ -295,6 +370,105 @@ agents:
         improvements:
           - Run scheduled reviews from the same launchd worker proposed for Repository Intelligence
         last_review: 2026-10-28
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Engineering quality review: ecosystem risks become tasks, and every automated repair gets independent QA.'
+        serves:
+        - LS-008
+        - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          github-design-consistency: execute
+          atlas-qa: decide
+        plays:
+        - key: design-tokens
+          title: Swap style literals for tokens
+          serves:
+          - LS-009
+          level: execute
+          evidence:
+            state: verified
+            proof: 'Design Token Check 101 runs in 7 days; opens PRs such as #614'
+          trigger: event
+          inputs:
+          - Style and component changes on main
+          runs:
+          - github-design-consistency
+          deliverable:
+            key: token-pr
+            format: pull_request
+            home: github
+          done_when: A reviewed PR swapping literals for equal tokens
+          verify:
+            by: khaneil
+            evidence:
+            - Pull request
+        - key: ecosystem-review
+          title: Ecosystem review
+          serves:
+          - LS-009
+          level: understand
+          evidence:
+            state: configured
+            proof: Runs in the Mac app with no server run log
+          trigger: on_request
+          inputs:
+          - Catalog repositories, CI, dependencies, autonomy levels
+          work_kind: review.code_quality
+          deliverable:
+            key: ecosystem-review
+            format: md
+            home: library
+          done_when: Every top-five risk has a task or decision within two weeks
+          verify:
+            by: khaneil
+            evidence:
+            - Tasks linked to the review
+        - key: repair-qa
+          title: Own QA of automated repairs
+          serves:
+          - LS-008
+          level: decide
+          evidence:
+            state: configured
+            proof: Atlas QA is off
+          trigger: event
+          inputs:
+          - Engineer's change
+          runs:
+          - atlas-qa
+          deliverable:
+            key: qa-report
+            format: evidence
+            home: atlas
+          done_when: QA passes or blocks the repair
+          verify:
+            by: khaneil
+            evidence:
+            - QA report
+        kpis:
+        - name: Top risks closed
+          goal: LS-009
+          unit: count
+          target: Target set by Khaneil
+          source: owner_confirmation
+        collaborates:
+        - repo-intelligence
+        - atlas-release-manager
+        - atlas-qa
+        authority:
+          autonomy: 1
+          approvals: []
+          never:
+          - Change code itself
+          - Approve its own findings
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
 
   - id: atlas-rerun-failed
     name: Re-run Failed Jobs
@@ -441,8 +615,8 @@ agents:
     framework: Atlas server engine (Cloudflare Pages Functions + PostgreSQL) + n8n dispatch
     owned_by: agent-operations-lead            # same owner as Atlas Step Runner, the other goal-to-n8n bridge
     runtime: Atlas web site functions; n8n Cloud for dispatched tasks
-    status: paused
-    trigger: 'Goal from Khaneil in Mission Control. Held paused in Atlas by Khaneil (2026-11-29) although Atlas · Executive Dispatch and Atlas · Executive Schedule (every 30 minutes) are published in n8n (checked 2026-12-04)'
+    status: active
+    trigger: 'Goal from Khaneil in Mission Control; Atlas · Executive Schedule (published in n8n) reconciles every 30 minutes'
     source: server/executive/engine.ts
     links:
       - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
@@ -473,6 +647,10 @@ agents:
         event: 'Two n8n drafts added, both unpublished and never run: Atlas · Director Planner (one capped planning call, off until Khaneil sets ATLAS_DIRECTOR_MODEL_PLANNING) and Atlas · Mission Reconciliation (every 15 minutes, no model call, creates no work)'
       - at: 2026-12-04
         event: "Autonomy lowered from level 2 to level 1 at Khaneil's request (Intel review: paused, no telemetry to Atlas, no documented kill switch). The kill switch is now written down. Still paused; the engine's own default is still level 2"
+      - at: 2026-12-05
+        event: "Khaneil chose to keep Atlas · Executive Schedule and Atlas · Executive Dispatch switched on, so Atlas now shows it active. Their report-back key (n8n credential Atlas bridge (callback)) does not match the site's N8N_BRIDGE_CALLBACK_TOKEN today: the site refused the same key with 401 on Compass reports run 1868"
+      - at: 2026-12-06
+        event: "Khaneil set a new shared callback key in both places, so the 401 blocker on its report-back is gone: Compass reports run 2080, which uses the same credential, was accepted at 08:12 UTC"
     registry:
       title: Executive Intelligence Director
       version: 1.0.0
@@ -532,6 +710,66 @@ agents:
         technical: docs/executive-agent.md
         runbook: docs/runbooks/ai-ops-atlas.md#atlas-executive
         last_review: 2026-11-22
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Runs one approved objective as a governed mission across departments and reports back; never grants itself permissions.
+        serves:
+        - LSD-002
+        - LS-003
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          atlas-executive: decide
+        plays:
+        - key: governed-mission
+          title: Run an approved mission
+          serves:
+          - LS-003
+          level: execute
+          evidence:
+            state: verified
+            proof: ATLAS-002 ran end to end 2026-12-04, $0.24 (n8n exec 1590)
+          trigger: on_request
+          inputs:
+          - Approved mission plan
+          - Department contracts
+          runs:
+          - atlas-executive
+          deliverable:
+            key: mission-report
+            format: md
+            home: mission
+          done_when: Each task's deliverable is filed and the mission reaches REVIEW
+          verify:
+            by: khaneil
+            evidence:
+            - mission_deliverables rows
+            - mission_events
+        kpis:
+        - name: Missions accepted by Khaneil
+          goal: LS-003
+          unit: count
+          target: Each mission reaches an accepted or rejected verdict
+          source: mission_deliverables
+        collaborates:
+        - agent-operations-lead
+        - benjaire-product-lab
+        authority:
+          autonomy: 1
+          approvals:
+          - financial
+          - customer_message
+          - production_deploy
+          never:
+          - Grant itself permissions
+          - Publish, spend, send, merge or delete on its own
+        budget:
+          monthly_cap_usd: 3
+          stop_when:
+          - The Mission Control emergency stop is on
+          - A mission reaches its budget
+          - Khaneil rejects the plan
   - id: atlas-engineer
     name: Atlas Engineering
     purpose: >-
@@ -625,6 +863,64 @@ agents:
         technical: docs/engineering-division.md
         runbook: docs/runbooks/ai-ops-atlas.md#atlas-engineering-division
         last_review: 2026-11-23
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Repairs a red main build (lint, types, unit tests) in a sandbox and hands the change to Atlas QA.
+        serves:
+        - LS-008
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          atlas-engineer: execute
+        plays:
+        - key: main-repair
+          hands_to:
+          - atlas-qa/repair-qa
+          title: Repair a red main build
+          serves:
+          - LS-008
+          level: execute
+          evidence:
+            state: configured
+            proof: 'Switched off: ATLAS_ENGINEERING_ENABLED unset, migration 0004 not applied; no executions'
+          trigger: event
+          inputs:
+          - A failed CI run on main in scope
+          runs:
+          - atlas-engineer
+          deliverable:
+            key: repair-pr
+            format: pull_request
+            home: github
+          done_when: A small repair PR that passed QA, merged by Khaneil
+          verify:
+            by: atlas-qa
+            evidence:
+            - QA report
+            - GitHub check runs on the repair commit
+        kpis:
+        - name: Red-main repairs merged
+          goal: LS-008
+          unit: count
+          target: Every in-scope red main repaired within 24 hours, once switched on
+          source: mission_deliverables
+        collaborates:
+        - atlas-qa
+        - atlas-release-manager
+        authority:
+          autonomy: 2
+          approvals:
+          - repository_change
+          - production_deploy
+          never:
+          - Merge, deploy or approve its own work
+          - Change credentials
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - ATLAS_ENGINEERING_ENABLED is not true
+          - The Mission Control emergency stop is on
   - id: atlas-qa
     name: Atlas Quality Assurance
     purpose: >-
@@ -700,13 +996,66 @@ agents:
         technical: docs/engineering-division.md
         runbook: docs/runbooks/ai-ops-atlas.md#atlas-engineering-division
         last_review: 2026-11-23
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Independently verifies every Atlas Engineer change from GitHub's own records before a pull request exists.
+        serves:
+        - LS-008
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          atlas-qa: decide
+        plays:
+        - key: repair-qa
+          title: Verify an automated repair
+          serves:
+          - LS-008
+          level: decide
+          evidence:
+            state: configured
+            proof: Off with the Engineering Division; atlas.eng_executions is empty
+          trigger: event
+          inputs:
+          - Engineer's reported commit
+          - GitHub check runs
+          runs:
+          - atlas-qa
+          deliverable:
+            key: qa-report
+            format: evidence
+            home: atlas
+          done_when: QA passes or blocks the repair
+          verify:
+            by: khaneil
+            evidence:
+            - QA report with check run ids
+        kpis:
+        - name: Repairs blocked or passed with evidence
+          goal: LS-008
+          unit: percent
+          target: 100% of repairs
+          source: run_feedback
+        collaborates:
+        - atlas-engineer
+        - atlas-engineering-review
+        authority:
+          autonomy: 2
+          approvals: []
+          never:
+          - Edit code
+          - Approve a merge
+        budget:
+          monthly_cap_usd: 0
+          stop_when:
+          - The Engineering Division is off
   - id: atlas-production-coordinator
-    name: Atlas Production Coordinator
+    name: Production Readiness Handoff
+    owned_by: atlas-release-manager            # Hana and Tomás folded into Daniel, Khaneil 2026-12-06
     purpose: >-
-      Owns the road from a merged change to Khaneil's installed update. It runs GitHub · Pull Request Merge Lanes, which sorts every open pull request into one lane and names the next move, and works with the Release Coordinator, the n8n chat agent Khaneil asks about releases. On request it prioritizes production issues, finds review and CI bottlenecks and recommends the shortest safe path, reusing valid check results and keeping web deployment apart from the Mac update. Never bypasses required checks, merges, or deploys; Khaneil still says "merge". Also coordinates a manual supplied-draft handoff through quality review, version-bound approval and local release preparation; that hosted workflow is fixture-only.
-    office_floor: 3
+      Manual handoff the Release Manager runs on request: takes a supplied draft through quality review, version-bound approval and local release preparation, and finds the shortest safe path for a production issue. Never merges, deploys or bypasses a check; Khaneil still says "merge". The hosted workflow is fixture-only.
     model: None of its own; Merge Flow keeps its own Claude brief and cap, manual reviews use Claude Code on request
-    framework: Atlas owning agent + manual Python handoff + Claude Code review on request
+    framework: Manual Python handoff + Claude Code review on request
     runtime: Local deterministic runner; manually dispatched fixture on GitHub Actions
     status: idle
     trigger: Explicit user request only; no schedule
@@ -720,29 +1069,19 @@ agents:
         event: Took over Merge Flow and works with the Release Coordinator, at Khaneil's request. System Improvements, Reliability Reviewer, Performance Reviewer, AI UI Improvement Designer and GitHub Steward were deleted the same day
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Atlas Production Coordinator became Production Operations Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: "Folded into Daniel Okafor (Atlas Release Manager), at Khaneil's request: no longer a separate agent, desk or city figure. Its manual readiness handoff stays, owned by the Release Manager"
     registry:
-      identity:
-        display_name: Tomás Herrera
-        accent: "#D97706"
-        intro: "I own the road from a merged change to your installed update. GitHub · Pull Request Merge Lanes sorts every open pull request into a lane, and on request I name the next safe step. I run only when you ask and can't merge or release."
-        voice: "One recommended next step per lane, in priority order."
-        appearance: "Mexican man in his late 30s, light olive skin, wavy dark brown hair, rimless glasses, light stubble, olive overshirt over a grey t-shirt"
-        portrait:
-          path: agents/atlas-production-coordinator.webp
-          model: gpt_image_2_6
-          job_id: 1286b3d1-e5d9-4f57-8228-e228513334fa
-          prompt_version: 2
-          generated_at: 2026-11-18
-      title: Production Operations Specialist
+      title: "Atlas · Production Readiness Handoff"
       version: 1.0.0
       tier: specialized
       category: engineering
       subcategory: Atlas system production
       automation_category: intelligence
       classification:
-        type: A
+        type: C
         confidence: verified
-        evidence: Owning agent of Merge Flow (github-merge-flow names it in owned_by since 2026-11-14), plus a manual deterministic handoff runner and fixture workflow; no external creation, publication or schedule of its own.
+        evidence: "Folded into the Atlas Release Manager on 2026-12-06: a manual deterministic handoff runner and fixture workflow, with no model of its own. Earlier: owning agent of Merge Flow (github-merge-flow names it in owned_by since 2026-11-14), plus a manual deterministic handoff runner and fixture workflow; no external creation, publication or schedule of its own."
       mission:
         problem: Merged changes only help once they reach Khaneil's installed Mac app and the web page, and the path there has many gates that are easy to stall on.
         outcomes:
@@ -751,9 +1090,9 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Verify a deployment and the installed update on request, Answer release questions with the Release Specialist, Read Merge Flow lanes from Repository Intelligence instead of polling GitHub]
-        tools: [Release Coordinator, Claude Code on request]
-        dependencies: [atlas-release-coordinator]
+        tasks: [Verify a deployment and the installed update on request, Read Merge Flow lanes from Repository Intelligence instead of polling GitHub]
+        tools: [Claude Code on request]
+        dependencies: [atlas-release-manager]
         outputs: [Manual production review reports]
         inputs:
           - Merge Flow lane summaries (owned by Repository Intelligence)
@@ -761,7 +1100,7 @@ agents:
         limitations:
           - Runs only when Khaneil asks; no schedule
           - Cannot merge or release on its own; Khaneil approves each step
-          - Owns no automation since 2026-12-01; it has no model, schedule or credentials of its own
+          - It has no model, schedule or credentials of its own
       goals:
         objective: Shorten the time from merge to installed update without skipping a gate.
         review_frequency: Monthly
@@ -790,9 +1129,10 @@ agents:
         runbook: docs/runbooks/ai-ops-atlas.md#production-coordinator
         last_review: 2026-11-17
   - id: atlas-release-coordinator
-    name: Atlas Release Coordinator
+    name: Release Chat
+    owned_by: atlas-release-manager            # Hana and Tomás folded into Daniel, Khaneil 2026-12-06
     purpose: >-
-      n8n chat agent Khaneil asks about Atlas releases. Chat only, no tools, capped at $1 a month. Works with the Atlas Production Coordinator, which owns the merge and release path.
+      n8n chat agent Khaneil asks about Atlas releases, run for the Atlas Release Manager. Chat only, no tools, capped at $1 a month.
     framework: n8n Agent
     model: claude-sonnet-5-5
     runtime: n8n Cloud
@@ -806,30 +1146,20 @@ agents:
         event: Renamed in n8n to "Atlas Command Center – Release Coordinator" at Khaneil's request (same agent id)
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Release Coordinator became Release Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: "Folded into Daniel Okafor (Atlas Release Manager), at Khaneil's request: no longer a separate agent, desk or city figure. The n8n chat agent stays published as the Release Manager's release chat"
     permissions:
       - 'None: the n8n agent has no tools; it answers in chat only'
     registry:
-      identity:
-        display_name: Hana Kobayashi
-        accent: "#7C3AED"
-        intro: "I'm the n8n chat agent you ask about Atlas releases. I rank issues and walk drafts through review from what you paste in. I can't read GitHub, merge or publish, and I'm capped at $1 a month."
-        voice: "Questions and answers with numbered checklists; says when its advice may lag recent pipeline changes."
-        appearance: "Japanese woman in her late 20s, fair skin, straight black chin-length bob, light-wash denim shirt"
-        portrait:
-          path: agents/atlas-release-coordinator.webp
-          model: gpt_image_2_6
-          job_id: 9c93621d-28cb-439b-a326-2e19fe86f0c3
-          prompt_version: 2
-          generated_at: 2026-11-18
-      title: Release Specialist
+      title: "n8n · Atlas Release Chat"
       category: engineering
       subcategory: Release
       tier: specialized
       automation_category: intelligence
       classification:
-        type: A
+        type: B
         confidence: verified
-        evidence: Published n8n agent xwPwuboturejm9hz, checked read-only on 2026-11-11
+        evidence: Published n8n agent xwPwuboturejm9hz, checked read-only on 2026-11-11; run for the Atlas Release Manager since 2026-12-06
       mission:
         problem: Release questions (what to ship first, which check to re-run, what blocks an update) need a careful answer from evidence, without anyone bypassing a gate.
         outcomes:
@@ -984,7 +1314,7 @@ agents:
     status: active
     trigger: Daily 7:15am New York (published in n8n), or run by hand
     source: ops/health-check/engine.cjs
-    last_run: 2026-11-29T17:04:29Z
+    last_run: 2026-12-05T11:03:59Z
     history:
       - at: 2026-11-29
         event: Built as an unpublished n8n draft at Khaneil's request for the Atlas Command Center mission, owned by Atlas Health Monitor
@@ -992,6 +1322,10 @@ agents:
         event: First test run by hand (execution 1125) passed. Read all 4 sources (29 workflows), found 6 issues (1 medium, 5 low, all site settings), Claude cost $0.0005, and saved all six files to the Output Library
       - at: 2026-11-29
         event: Found published in n8n with its daily schedule running (scheduled run 1138 at 7:15am passed); Khaneil chose to keep it on, so the catalog now says active
+      - at: 2026-12-05
+        event: "Activation sprint run (execution 1844, production schedule run started by hand): read all 4 sources (77 workflows), 19 findings (0 high, 1 medium, 18 low), Claude Haiku summary 2,974 in / 860 out tokens, six files saved and verified in the Output Library. 5 of the 12 \"not in Atlas\" findings are false: the live n8n copy carries an older catalog list than ops/health-check (the other 7 are Nina workflows, PR #628)"
+      - at: 2026-12-05
+        event: "Updated in n8n from the repo build at Khaneil's request (only its list of catalog workflows changed) and published. Run 1867 (11:03 UTC, production): 4 of 4 sources read, 14 findings (0 high, 1 medium, 13 low), Claude Haiku 2,393 in / 862 out tokens ($0.0007), six files sent to the Output Library. The 5 false \"not in Atlas\" findings are gone; the 7 Nina ones remain (PR #628)"
     links:
       - label: n8n workflow (Atlas · System Health Check)
         url: https://khancam15.app.n8n.cloud/workflow/dNjG5zzqCdRsxTbM
@@ -1186,7 +1520,7 @@ agents:
     status: active
     trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand'
     source: catalog/workspace/self-reports.yaml
-    last_run: 2026-11-30T19:00:31Z
+    last_run: 2026-12-04T02:00:31Z
     history:
       - at: 2026-11-22
         event: 'Built at Khaneil''s request as an unpublished n8n draft. Hand runs 902 and 903 reported all 17 agents (818 runs seen, 11 failed, 18 recommendations), filled the Sheet and added the PDF and spreadsheet to the Output Library (run 903 added version 2 of each, no duplicates)'
@@ -1194,6 +1528,10 @@ agents:
         event: 'Khaneil published the n8n workflow, with the per-agent PDF and Excel work reports filed in the Knowledge & Research Center library'
       - at: 2026-12-01
         event: 'Fixed "No agent is due to report" error emails: Load Agents now reads every catalog file (10 agents had dropped out since Nov 24 and Nov 29), skips quietly when nobody is due, and the trigger gained 15:30, 17:00 and 21:00 for Trade Desk, Market Research and Career Studio. Khaneil published n8n version 462ddd80 (PR #589)'
+      - at: 2026-12-04
+        event: 'Work reports upgraded at Khaneil''s request: each agent''s picture, team and organization chart, a diagram of how its work flows, a table per workflow, charts of runs by day and hour, cross-team dependencies and six new recommendation rules. Atlas records showed Not connected because Read Atlas Records sent the task writer''s key (HTTP 403); the site now also takes ATLAS_SELF_REPORTS_KEY. The n8n nodes are updated after the pull request merges'
+      - at: 2026-12-04
+        event: 'At Khaneil''s request, the site can record every agent''s runs in the Atlas database from this workflow (POST runs/mirror, self-reports key only). Not live yet: the Plan Run Mirror and Record Runs in Atlas nodes are added in n8n after the pull request merges and ATLAS_SELF_REPORTS_KEY is set'
     links:
       - label: 'n8n workflow: Data Intelligence · Agent Self-Reports'
         url: https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn
@@ -1205,6 +1543,7 @@ agents:
       - 'Google Sheets: creates and rewrites the Atlas Agent Self-Reports sheet only'
       - 'Atlas Output Library hook (Atlas reports key): adds versions of its own two outputs'
       - 'Atlas data API key "self-reports" (ATLAS_DATA_KEYS, once added): reads run, cost and memory counts per agent, never their content'
+      - 'Same key: records the n8n and GitHub runs it read for every agent in the Atlas database (POST runs/mirror; status, times and workflow id only)'
     registry:
       title: "Data Intelligence · Agent Self-Reports"
       category: data
@@ -1510,6 +1849,88 @@ agents:
         technical: docs/benjaire-finance.md#trading-desk
         runbook: docs/runbooks/ai-ops-atlas.md#trading-desk
         last_review: 2026-11-24
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Read-only financial intelligence from Khaneil's own figures. Trading stays off.
+        serves:
+        - LSD-003
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          investment-operations: observe
+          investment-profile-study: understand
+          trading-risk-limits: decide
+          trade-journal: observe
+          trading-reporting: understand
+        plays:
+        - key: profile-study
+          title: Study the investment profile after a sync
+          serves:
+          - LSD-003
+          level: understand
+          evidence:
+            state: configured
+            proof: Runs in the Mac app after each sync; no server run log
+          trigger: on_request
+          inputs:
+          - Robinhood sync (read only)
+          runs:
+          - investment-profile-study
+          - investment-operations
+          deliverable:
+            key: profile-study
+            format: record
+            home: atlas
+          done_when: A read-only study, no advice
+          verify:
+            by: khaneil
+            evidence:
+            - Mac app record
+        - key: trading-controls
+          title: Trading risk limits, journal and reporting
+          serves:
+          - LSD-003
+          level: decide
+          evidence:
+            state: configured
+            proof: 'Trading off: Robinhood order tools denied'
+          trigger: on_request
+          inputs:
+          - Trade Desk orders (none while off)
+          runs:
+          - trading-risk-limits
+          - trade-journal
+          - trading-reporting
+          deliverable:
+            key: trade-journal
+            format: record
+            home: atlas
+          done_when: Nothing trades; limits hold
+          verify:
+            by: khaneil
+            evidence:
+            - Deny list in settings
+        kpis:
+        - name: Financial snapshots verified by Khaneil
+          goal: LSD-003
+          unit: count
+          target: Monthly, once LS-005/LS-006 are confirmed
+          source: owner_confirmation
+        collaborates:
+        - benjaire-ops-monitor
+        authority:
+          autonomy: 0
+          approvals:
+          - financial
+          never:
+          - Place a trade
+          - Move money
+          - Recommend buying, selling or holding
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Robinhood order tools stay denied
   - id: trading-risk-limits
     name: Risk and Limits
     purpose: >-
@@ -1716,12 +2137,12 @@ agents:
   - id: market-research
     name: Market Research
     purpose: >-
-      Market and growth analyst for Benjaire: competitors, market size, audience and pricing, on demand. Owns Opportunity Scout. Its own research runtime is not built yet.
-    framework: Planned
-    model: Planned to use Claude in Claude Code on the Mac
-    runtime: Not built
-    status: paused
-    trigger: 'Planned: on-demand research, not built yet; owns Opportunity Scout'
+      Market and growth analyst for Benjaire: competitors, market size, audience and pricing. Works through the automations it owns: Tech Accessories Price Watch and Opportunity Scout. Its own on-demand research runtime is not built yet.
+    framework: Atlas owning agent (runs through its automations)
+    model: None of its own; each automation it owns keeps its own model and cap
+    runtime: Through its automations
+    status: active
+    trigger: Through the automations it owns (Tech Accessories Price Watch, Opportunity Scout); on-demand research is not built yet
     last_run: null
     permissions:
       - None yet; planned to use Robinhood read tools only
@@ -1730,6 +2151,8 @@ agents:
         event: Planned as part of the trading team; not built
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Market Research became Market & Growth Analyst, in the Product & Growth team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: Switched on at Khaneil's request as the working owner of Tech Accessories Price Watch and Opportunity Scout. As the 25th working agent she shares an Ellipse Residences apartment (Khaneil's pick; the Client Success Center overflow building is gone)
     registry:
       identity:
         display_name: Nadia Ferreira
@@ -1787,6 +2210,86 @@ agents:
         technical: docs/benjaire-finance.md#trading-desk
         runbook: docs/runbooks/ai-ops-atlas.md#trading-desk
         last_review: 2026-11-24
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Sourced market, competitor and price facts that feed Product Lab's decisions; facts only.
+        serves:
+        - LS-003
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          tech-accessories-price-watch: understand
+          github-opportunity-scout: decide
+        plays:
+        - key: price-facts
+          hands_to:
+          - benjaire-product-lab/competitor-research
+          title: Weekly price facts for Leila
+          serves:
+          - LS-003
+          level: understand
+          evidence:
+            state: verified
+            proof: Price Watch 5 runs to 2026-12-05; Haiku facts test run 2091 (2026-12-06)
+          trigger: schedule
+          cadence: 0 8 * * 1
+          inputs:
+          - Public product lists of accessory brands
+          runs:
+          - tech-accessories-price-watch
+          deliverable:
+            key: price-brief
+            format: xlsx
+            home: library
+          done_when: Price ranges and changes with sources
+          verify:
+            by: benjaire-product-lab
+            evidence:
+            - Library file
+        - key: opportunity-scout
+          hands_to:
+          - benjaire-product-lab/problem-validation
+          title: Earning ideas when the registry changes
+          serves:
+          - LS-003
+          level: decide
+          evidence:
+            state: verified
+            proof: Opportunity Scout 37 GitHub runs in 7 days
+          trigger: event
+          inputs:
+          - Agent registry changes
+          runs:
+          - github-opportunity-scout
+          deliverable:
+            key: opportunity-ideas
+            format: md
+            home: github
+          done_when: Up to three scored ideas, only when the registry changed
+          verify:
+            by: khaneil
+            evidence:
+            - GitHub run
+        kpis:
+        - name: Facts cited in Product Lab decisions
+          goal: LS-003
+          unit: count
+          target: At least 5 per brief
+          source: owner_confirmation
+        collaborates:
+        - benjaire-product-lab
+        authority:
+          autonomy: 0
+          approvals: []
+          never:
+          - Recommend buying, selling or holding
+          - Place an order
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
   - id: tech-accessories-price-watch
     name: Tech Accessories Price Watch
     purpose: >-
@@ -1797,12 +2300,16 @@ agents:
       for Khaneil's plan to sell tech accessories; it never buys, sells or contacts anyone.
     framework: n8n
     owned_by: market-research            # Nadia Ferreira's own workflow, at Khaneil's request 2026-12-04
-    model: None (plain code, no AI step)
+    model: Claude Haiku 5.5, one call a week for price facts for Leila (capped at $0.01 a run)
     runtime: n8n Cloud
-    status: paused
-    trigger: Mondays 8am New York (n8n draft, not published yet)
-    last_run: 2026-12-04T10:45:12Z
+    status: active
+    trigger: Mondays 8am New York (published in n8n), or run by hand
+    last_run: 2026-12-06T08:58:45Z
     history:
+      - at: 2026-12-06
+        event: "Checked in n8n: the workflow is published (Mondays 8am), so the catalog now says active. At Khaneil's request a Claude Haiku step was added to the n8n draft (ops/claude-steps). Hand run 2091 added Price facts for Leila (5 facts, no advice) to the Output Library for about $0.0004; publishing also shipped an earlier workbook row-height tweak"
+      - at: 2026-12-06
+        event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
       - at: 2026-12-04
         event: "At Khaneil's request the plain price file became a formatted Excel workbook with five tabs: Summary, Median by brand, Changes, All products and Brands. Hand run 1613 read all 7 brands (1,202 accessories) and saved the brief and workbook to the Output Library"
       - at: 2026-12-04
@@ -1814,6 +2321,7 @@ agents:
       - Reads public store product lists (/products.json) with a plain GET; no logins, no keys
       - 'Atlas Output Library: saves the brief and price workbook through the existing "Atlas reports" credential'
       - 'Atlas Task desk: files at most one low-priority task a week through the Task desk sub-workflow'
+      - 'One Claude call a week with the capped "Anthropic (Benjaire)" key, sending the public price brief; its cost goes to the Atlas usage hook'
     registry:
       title: "Market & Growth · Tech Accessories Price Watch"
       tier: specialized
@@ -1862,10 +2370,81 @@ agents:
         risk: low
         audit_log: n8n executions and the Output Library versions
       cost:
-        budget: No model calls
+        budget: One Claude step a week, capped at $0.01 a run on the $5-a-month benjaire-flow key
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#tech-accessories-price-watch
         last_review: 2026-12-04
+  - id: budget-credit-watch
+    name: Budget and Credit Watch
+    purpose: >-
+      n8n workflow, no AI. Every day at 8:15am New York it reads the model usage agents report to Atlas, adds up
+      this month's spend per agent against its mission-contract cap and against the $40 a month Khaneil set for
+      all agents, and lists keys that expire soon. When something needs Khaneil (or every Monday) it saves one
+      file to the Output Library. Reported usage only: the Anthropic console stays the bill of record, and
+      Canva credits have no API, so neither is guessed.
+    framework: n8n
+    owned_by: atlas-health-monitor     # Priya Raman, autonomy upgrade D (Khaneil, 2026-12-06)
+    model: none (plain code; no AI calls)
+    runtime: n8n Cloud
+    status: active
+    trigger: Daily 8:15am New York (published in n8n), or run by hand
+    last_run: 2026-12-06T15:22:00Z
+    history:
+      - at: 2026-12-06
+        event: "Published in n8n with Khaneil's OK (picked Publish both)"
+      - at: 2026-12-06
+        event: "Built as an unpublished n8n draft at Khaneil's request (autonomy upgrade D). Hand run 2162 read 7 usage rows ($0.03 this month, every agent inside its cap), flagged the n8n API key reminder due Dec 20, and saved the watch to the Output Library"
+    links:
+      - label: n8n workflow (Priya · Daily budget and credit watch)
+        url: https://khancam15.app.n8n.cloud/workflow/XnhPbcFa59gIhxJf
+    permissions:
+      - 'Atlas usage hook: reads reported usage through the existing "Atlas Sync" credential (read only)'
+      - 'Atlas Output Library: saves the watch through the existing "Atlas reports" credential'
+    registry:
+      title: "Data Intelligence · Budget and Credit Watch"
+      tier: specialized
+      category: data
+      subcategory: Spend control
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow XnhPbcFa59gIhxJf with no model calls; caps copied from the catalog contracts (ops/feeds/budget-caps.json, kept in step by a test). Hand run 2162 on 2026-12-06
+      mission:
+        problem: An agent can drift past its spend cap or a key can expire without anyone noticing until work stops.
+        outcomes:
+          - A warning at 80% of any agent's cap and of the $40 all-agent cap
+          - A reminder two weeks before a key or renewal date
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Read reported model usage, Add up this month per agent, Compare with each contract cap and the all-agent cap, List keys and renewals due soon, Save the watch when something needs Khaneil]
+        tools: [Output Library]
+        inputs: [Atlas usage hook (reported usage), Contract caps from the catalog]
+        outputs: [Budget and credit watch in the Output Library]
+        dependencies:
+          - n8n Cloud, with the Atlas Sync and Atlas reports credentials
+        limitations: [Only usage agents report to Atlas, Anthropic billing needs an Admin API key Atlas doesn't hold, Canva credits have no API, Key dates are written in the workflow and change by hand]
+      goals:
+        objective: Warn Khaneil before any agent or key runs out of budget or time, at no running cost.
+        review_frequency: Monthly
+        kpis:
+          - name: Days with a readable usage report
+            kind: reliability
+            target: Every day once published
+            basis: The watch says how many usage rows it read
+      execution:
+        trigger_type: scheduled
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Reads and reports only. It never changes a cap, a key or an agent.
+        approval: Khaneil published it in n8n on 2026-12-06
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/missions/agent-mission-contracts.md
+        last_review: 2026-12-06
   - id: atlas-release-manager
     name: Atlas Release Manager
     purpose: >-
@@ -1883,13 +2462,15 @@ agents:
         event: Marketplace Steward deleted at Khaneil's request; it now owns three automations
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Atlas Release Manager became Engineering Director, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: "Took over Hana Kobayashi's release chat and Tomás Herrera's production readiness handoff, at Khaneil's request; both now run as its automations"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
       identity:
         display_name: Daniel Okafor
         accent: "#2563EB"
-        intro: "I get tested Atlas changes to you safely. Atlas · Test and Release Build tests every change, and through Atlas · Re-run Failed CI Jobs and Atlas · Merge Approved Pull Request I re-run failed jobs and merge ready pull requests only when you ask. I have no model of my own; I work through those three automations."
+        intro: "I get tested Atlas changes to you safely. Atlas · Test and Release Build tests every change, and through Atlas · Re-run Failed CI Jobs and Atlas · Merge Approved Pull Request I re-run failed jobs and merge ready pull requests only when you ask. You can ask me release questions in n8n chat, and on request I walk a production issue to its shortest safe path. I have no model of my own; I work through my automations."
         voice: "Short and checklist first: what passed, what is waiting on you, the next step."
         appearance: "Nigerian-British man in his early 40s, deep brown skin, short cropped black hair greying at the temples, close-trimmed beard, navy crew-neck merino sweater over a white collared shirt"
         portrait:
@@ -1915,7 +2496,7 @@ agents:
         beneficiaries:
           - Khaneil
       responsibilities:
-        tasks: [Test every pull request and push, Build and test the Benjaire site on every change, Re-run failed jobs when Khaneil asks, Merge a ready pull request when Khaneil asks, Own Atlas Engineer for CI repairs once it is switched on]
+        tasks: [Test every pull request and push, Build and test the Benjaire site on every change, Re-run failed jobs when Khaneil asks, Merge a ready pull request when Khaneil asks, Answer release questions in n8n chat, Find the shortest safe path for a production issue on request, Own Atlas Engineer for CI repairs once it is switched on]
         tools: [Its automations]
         outputs: [The results of its automations]
         inputs:
@@ -1926,6 +2507,8 @@ agents:
           - atlas-rerun-failed
           - atlas-merge-pr
           - benjaire-site-ci
+          - atlas-release-coordinator
+          - atlas-production-coordinator
         limitations:
           - Acts only through the automations it owns; it has no model, schedule or credentials of its own
           - Every merge and signed release still needs Khaneil
@@ -1954,6 +2537,165 @@ agents:
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#release-manager
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Engineering director: every Atlas change is tested, released only when Khaneil asks and confirmed shipped.'
+        serves:
+        - LS-008
+        - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          atlas-ci: observe
+          atlas-rerun-failed: execute
+          atlas-merge-pr: execute
+          atlas-engineer: execute
+          benjaire-site-ci: observe
+          atlas-release-coordinator: understand
+          atlas-production-coordinator: decide
+        plays:
+        - key: ci
+          title: Test every change
+          serves:
+          - LS-009
+          level: observe
+          evidence:
+            state: verified
+            proof: Atlas CI 100 runs in 7 days, 3 failed
+          trigger: event
+          inputs:
+          - Pushes and pull requests
+          runs:
+          - atlas-ci
+          - benjaire-site-ci
+          deliverable:
+            key: ci-result
+            format: evidence
+            home: github
+          done_when: Checks pass or fail with a recorded run
+          verify:
+            by: khaneil
+            evidence:
+            - GitHub check runs
+        - key: release
+          title: Merge and confirm a release Khaneil asked for
+          serves:
+          - LS-009
+          level: execute
+          evidence:
+            state: configured
+            proof: Merge and re-run buttons are off by default; no recorded use
+          trigger: on_request
+          inputs:
+          - A ready pull request
+          - Khaneil's merge request
+          runs:
+          - atlas-merge-pr
+          - atlas-rerun-failed
+          work_kind: review.release_readiness
+          deliverable:
+            key: release-check
+            format: evidence
+            home: github
+          done_when: The merged change's update and web page are confirmed published
+          verify:
+            by: khaneil
+            evidence:
+            - latest.json version
+            - Pages deployment
+        - key: main-repair
+          title: Own red-main repairs
+          serves:
+          - LS-008
+          level: execute
+          evidence:
+            state: configured
+            proof: Atlas Engineer is off
+          trigger: event
+          inputs:
+          - Failed CI on main
+          runs:
+          - atlas-engineer
+          deliverable:
+            key: repair-pr
+            format: pull_request
+            home: github
+          done_when: Repair PR passed QA and merged by Khaneil
+          verify:
+            by: atlas-qa
+            evidence:
+            - QA report
+        - key: release-chat
+          title: Answer a release question
+          serves:
+          - LS-009
+          level: understand
+          evidence:
+            state: configured
+            proof: Published n8n chat agent; last session 2026-11-05
+          trigger: on_request
+          inputs:
+          - What Khaneil pastes
+          runs:
+          - atlas-release-coordinator
+          deliverable:
+            key: release-answer
+            format: record
+            home: atlas
+          done_when: An answer or checklist
+          verify:
+            by: khaneil
+            evidence:
+            - n8n chat session
+        - key: production-triage
+          title: Find the shortest safe path for a production issue
+          serves:
+          - LS-009
+          level: decide
+          evidence:
+            state: configured
+            proof: Manual handoff runner ops/benjaire-production/team.py; fixture workflow only
+          trigger: on_request
+          inputs:
+          - A production issue
+          runs:
+          - atlas-production-coordinator
+          work_kind: review.release_readiness
+          deliverable:
+            key: triage-note
+            format: md
+            home: library
+          done_when: A ranked path Khaneil approves step by step
+          verify:
+            by: khaneil
+            evidence:
+            - Linked runs and PRs
+        kpis:
+        - name: Days main is green
+          goal: LS-009
+          unit: percent
+          target: 95%
+          source: run_feedback
+        collaborates:
+        - atlas-engineer
+        - atlas-engineering-review
+        - repo-intelligence
+        - development-hub-lead
+        authority:
+          autonomy: 1
+          approvals:
+          - production_deploy
+          - repository_change
+          never:
+          - Merge or release without Khaneil
+          - Change signing or the updater key
+        budget:
+          monthly_cap_usd: 2
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached
+          - The release chat's $1 monthly cap is reached
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
@@ -2048,3 +2790,162 @@ agents:
       docs:
         runbook: docs/runbooks/ai-ops-atlas.md#health-monitor
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'Independent outcome verification and operational reliability: proves which plays ran, what they delivered and whether Atlas is healthy.'
+        serves:
+        - LS-009
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          dataset-census: observe
+          atlas-system-health-check: understand
+          atlas-data-inventory: observe
+          agent-self-reports: understand
+          benjaire-flow-errors: observe
+          benjaire-flow-missed-runs: observe
+          budget-credit-watch: observe
+        plays:
+        - key: health-check
+          title: Daily system health check
+          serves:
+          - LS-009
+          level: understand
+          evidence:
+            state: verified
+            proof: 11 runs in 7 days; Haiku explanation 2026-12-05 ($0.0007)
+          trigger: schedule
+          cadence: 15 7 * * *
+          inputs:
+          - Data sources
+          - n8n workflow list
+          - Catalog
+          runs:
+          - atlas-system-health-check
+          work_kind: monitor.health
+          deliverable:
+            key: health-findings
+            format: md
+            home: atlas
+          done_when: Findings on every data source, workflow and catalog gap
+          verify:
+            by: khaneil
+            evidence:
+            - n8n execution id
+        - key: failure-alerts
+          title: Alert failed and missed Benjaire runs
+          serves:
+          - LS-009
+          level: observe
+          evidence:
+            state: verified
+            proof: Flow errors 11 runs, Missed Run Check 7 runs in 7 days
+          trigger: event
+          inputs:
+          - n8n error trigger
+          - Schedules
+          runs:
+          - benjaire-flow-errors
+          - benjaire-flow-missed-runs
+          deliverable:
+            key: failure-alert
+            format: email
+            home: email
+          done_when: Every failed or missed run is alerted within a day
+          verify:
+            by: khaneil
+            evidence:
+            - Alert email
+        - key: work-reports
+          title: Agent work reports
+          serves:
+          - LS-009
+          level: understand
+          evidence:
+            state: verified
+            proof: Self-reports 136 runs in 7 days, 11 failed
+          trigger: schedule
+          cadence: 0 * * * *
+          inputs:
+          - Each due agent's records
+          runs:
+          - agent-self-reports
+          deliverable:
+            key: work-report
+            format: md
+            home: library
+          done_when: Each due agent files one report
+          verify:
+            by: khaneil
+            evidence:
+            - Library files
+        - key: data-census
+          title: Count the data Atlas reads
+          serves:
+          - LS-009
+          level: observe
+          evidence:
+            state: configured
+            proof: Census and inventory keep no success record
+          trigger: schedule
+          cadence: 0 */3 * * *
+          inputs:
+          - Datasets
+          runs:
+          - dataset-census
+          - atlas-data-inventory
+          deliverable:
+            key: data-census
+            format: record
+            home: atlas
+          done_when: Counts per dataset are current
+          verify:
+            by: khaneil
+            evidence:
+            - Census rows
+        - key: outcome-verification
+          title: Verify plays and outcomes
+          serves:
+          - LS-009
+          level: decide
+          evidence:
+            state: planned
+          trigger: schedule
+          cadence: 0 7 * * 1
+          inputs:
+          - Contracts
+          - atlas.agent_runs
+          - Deliverables
+          - goal_measurements
+          work_kind: review.reliability
+          deliverable:
+            key: contract-compliance
+            format: md
+            home: library
+          done_when: Each play is scored on cadence, deliverable and evidence, with a run_feedback verdict; runs never count as outcomes
+          verify:
+            by: khaneil
+            evidence:
+            - run_feedback rows
+        kpis:
+        - name: Plays with a verified deliverable
+          goal: LS-009
+          unit: percent
+          target: Target set by Khaneil
+          source: run_feedback
+        collaborates:
+        - agent-operations-lead
+        - documentation-lead
+        - soc-detection-lead
+        authority:
+          autonomy: 1
+          approvals: []
+          never:
+          - Repair anything itself
+          - Mark a play verified without a recorded run
+          - Count a run as an outcome
+        budget:
+          monthly_cap_usd: 1
+          stop_when:
+          - Khaneil asks it to stop
