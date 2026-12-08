@@ -1,4 +1,4 @@
-import {STADIUM,STADIUM_SCALE,sideGateFeet} from '../map3d/stadiumGeometry';
+import {STADIUM,STADIUM_SCALE,sideGateFeet} from '../map3d/stadiumShape';
 
 /**
  * Atlas Stadium interior (Khaneil, 2026-11-07: "add interior to be able to enter the building"; then

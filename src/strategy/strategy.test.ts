@@ -106,11 +106,11 @@ describe("life domains", () => {
 });
 
 describe("draft objectives", () => {
-  it("form a valid tree: one vision, six domains, eleven objectives", () => {
+  it("form a valid tree: one vision, six domains, ten objectives", () => {
     expect(treeProblems(LIFE_STRATEGY_SEEDS)).toEqual([]);
     expect(LIFE_STRATEGY_SEEDS.filter((s) => s.level === "vision")).toHaveLength(1);
     expect(LIFE_STRATEGY_SEEDS.filter((s) => s.level === "domain")).toHaveLength(6);
-    expect(LIFE_STRATEGY_SEEDS.filter((s) => s.level === "annual")).toHaveLength(11);
+    expect(LIFE_STRATEGY_SEEDS.filter((s) => s.level === "annual")).toHaveLength(10);
   });
 
   it("are all unconfirmed drafts with no dates, budgets, baselines or measurements", () => {
@@ -211,5 +211,18 @@ describe("verified progress", () => {
   it("owner confirmation is all or nothing", () => {
     expect(goalProgress(goal({ progressMethod: "owner_confirmation" }), [], []).kind).toBe("unknown");
     expect(goalProgress(goal({ progressMethod: "owner_confirmation", status: "achieved" }), [], [])).toMatchObject({ kind: "measured", fraction: 1 });
+  });
+});
+
+describe("Khaneil's goals stay private (2026-12-08)", () => {
+  it("source holds placeholders only; his wording lives in atlas.goals", () => {
+    for (const s of LIFE_STRATEGY_SEEDS.filter((g) => g.level === "annual")) {
+      expect(s.title, s.code).toMatch(/^(Career|Business|Finance|Well-being|Lifestyle|Impact) goal \d+$/);
+      expect(s.description, s.code).toMatch(/private/i);
+      expect(s.successCriteria, s.code).toMatch(/private/i);
+    }
+    const source = readFileSync(new URL("./seeds.ts", import.meta.url), "utf8") + readFileSync(new URL("./domains.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/Jamaica/);
+    expect(seedByCode("LS-011")).toBeUndefined(); // removed 2026-12-08
   });
 });

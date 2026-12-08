@@ -13,7 +13,7 @@ import {STADIUM_KEY,STADIUM_NAME} from '../map3d/stadiumPlan';
 import {buildingDisplayName} from '../../modules/names';
 /** The name shown inside; STADIUM_NAME stays the map key. */
 const shown=()=>buildingDisplayName(STADIUM_KEY,STADIUM_NAME);
-import {stadiumCentre} from '../map3d/stadiumGeometry';
+import {stadiumCentre} from '../map3d/stadiumShape';
 import CityOutside from './CityOutside';
 import {lookHint,useInteriorTrackpad} from './useInteriorTrackpad';
 import FloorLabel from './FloorLabel';

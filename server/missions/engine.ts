@@ -59,6 +59,7 @@ import {
 import {
   planMission,
   validateMissionRequest,
+  type ValidRequest,
 } from "../../src/missions/planner";
 import {
   checkRoute,
@@ -226,6 +227,7 @@ interface MissionRow {
   plan_problems: unknown;
   correlation_id: string;
   approval_id: string | null;
+  goal_id: string | null;
   partial: boolean;
   completed_at: unknown;
   created_at: unknown;
@@ -268,7 +270,7 @@ interface TaskRow {
 }
 
 const MISSION_COLS =
-  "id, code, title, objective, desired_outcome, sponsor, coordinator, state, resume_state, state_reason, priority, autonomy, mode, budget_usd::float8 AS budget_usd, spent_usd::float8 AS spent_usd, deadline, constraints, template, plan, plan_problems, correlation_id, approval_id, partial, completed_at, created_at, updated_at";
+  "id, code, title, objective, desired_outcome, sponsor, coordinator, state, resume_state, state_reason, priority, autonomy, mode, budget_usd::float8 AS budget_usd, spent_usd::float8 AS spent_usd, deadline, constraints, template, plan, plan_problems, correlation_id, approval_id, goal_id, partial, completed_at, created_at, updated_at";
 const TASK_COLS = `t.id, t.mission_id, t.plan_key, t.title, t.kind, t.department, t.work, t.agent_id, t.reviews, t.run_if, t.authorizes, t.deliverables, t.acceptance, t.state, t.outcome, t.attempts, t.revisions, t.info_requests,
   t.max_cost_usd::float8 AS max_cost_usd, t.cost_usd::float8 AS cost_usd, t.findings, t.authorized_by, t.approval_id, t.lease_until, t.idempotency_key, t.nonce_hash, t.external_execution_id, t.blocked_reason, t.error, t.started_at, t.finished_at,
   (SELECT coalesce(jsonb_agg(p.plan_key ORDER BY p.plan_key), '[]'::jsonb) FROM atlas.mission_dependencies md JOIN atlas.mission_tasks p ON p.id = md.depends_on WHERE md.task_id = t.id) AS depends_on`;
@@ -468,6 +470,63 @@ async function rosterMaps(d: Deps) {
   };
 }
 
+/**
+ * The active strategic objective a mission works towards (atlas.goals by code, migration 0007). Refuses
+ * an objective that isn't active or whose target date has passed, a deadline after that date and, for
+ * a live mission, a budget beyond what Khaneil approved for the objective less what its other live
+ * missions hold. This is on top of the mission's own budget and limits, not instead of them. A dry
+ * run costs nothing, so it isn't counted. The deadline defaults to the end of the target date (New York).
+ */
+async function objectiveGoal(db: Db, req: ValidRequest, now: number): Promise<{ id: string; deadline: string | null }> {
+  const code = req.goalCode!;
+  let rows: { id: string; status: string; target_date: string | null; budget: number | null }[];
+  try {
+    rows = await db.query(
+      "SELECT id, status, target_date::text AS target_date, budget_limit_usd::float8 AS budget FROM atlas.goals WHERE code = $1 AND archived_at IS NULL",
+      [code],
+    );
+  } catch (e) {
+    if (/column "[a-z_]+" does not exist/i.test(e instanceof Error ? e.message : String(e)))
+      throw new MissionRefusal("Strategic objectives need database migration 0007 first.", 503);
+    throw e;
+  }
+  const g = rows[0];
+  if (!g) throw new MissionRefusal(`${code} isn't active yet. Activate it in Business > Strategic objectives first.`, 409);
+  if (g.status !== "active") throw new MissionRefusal(`${code} is ${g.status}, not active. Missions only work towards active objectives.`, 409);
+  const deadline = g.target_date ? endOfDayNy(g.target_date) : null;
+  if (deadline && Date.parse(deadline) <= now)
+    throw new MissionRefusal(`${code}'s target date (${g.target_date}) has passed. Change the objective's date first.`, 409);
+  if (deadline && req.deadline && Date.parse(req.deadline) > Date.parse(deadline))
+    throw new MissionRefusal(`The deadline is after ${code}'s target date (${g.target_date}).`);
+  if (req.mode === "live") {
+    const [{ held }] = await db.query<{ held: number }>(
+      "SELECT coalesce(sum(budget_usd), 0)::float8 AS held FROM atlas.missions WHERE goal_id = $1 AND mode = 'live' AND state NOT IN ('CANCELLED', 'FAILED')",
+      [g.id],
+    );
+    const approved = g.budget ?? 0;
+    const left = Math.max(0, approved - held);
+    if (req.budgetUsd > left + 1e-9)
+      throw new MissionRefusal(
+        left === 0
+          ? `${code} has no approved budget left for live work ($${approved.toFixed(2)} approved). Run it as a dry run, or raise the objective's budget.`
+          : `${code} has $${left.toFixed(2)} of its approved budget left; this mission asks for $${req.budgetUsd.toFixed(2)}.`,
+      );
+  }
+  return { id: g.id, deadline };
+}
+
+/** 23:59:59 New York time on a YYYY-MM-DD date, as an ISO instant. */
+export function endOfDayNy(date: string): string {
+  // New York is UTC-5 or UTC-4: keep the offset that lands on 23:59 there.
+  for (const off of [5, 4]) {
+    const t = new Date(`${date}T23:59:59.000Z`).getTime() + off * 3_600_000;
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
+    const get = (k: string) => parts.find((p) => p.type === k)?.value;
+    if (`${get("year")}-${get("month")}-${get("day")}` === date && get("hour") === "23") return new Date(t).toISOString();
+  }
+  return new Date(`${date}T23:59:59.000Z`).toISOString();
+}
+
 /** Khaneil submits an objective. Yusuf plans it; the plan is checked and filed for approval. */
 export async function createMission(
   d: Deps,
@@ -493,9 +552,10 @@ export async function createMission(
       throw new MissionRefusal(
         `${n} missions are already open; the limit is ${MISSION_LIMITS.maxActiveMissions}. Finish or cancel one first.`,
       );
+    const goal = req.goalCode ? await objectiveGoal(db, req, nowOf(d)) : null;
     const [{ id }] = await db.query<{ id: string }>(
-      `INSERT INTO atlas.missions (title, objective, desired_outcome, sponsor, priority, autonomy, mode, budget_usd, deadline, constraints, requested_deliverables, template, correlation_id, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14) RETURNING id`,
+      `INSERT INTO atlas.missions (title, objective, desired_outcome, sponsor, priority, autonomy, mode, budget_usd, deadline, constraints, requested_deliverables, template, correlation_id, created_by, goal_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14, $15) RETURNING id`,
       [
         req.title,
         req.objective,
@@ -505,12 +565,13 @@ export async function createMission(
         req.autonomy,
         req.mode,
         req.budgetUsd,
-        req.deadline,
+        req.deadline ?? goal?.deadline ?? null,
         JSON.stringify(req.constraints),
         JSON.stringify(req.deliverables),
         req.template,
         `mission-${randomHex(d)}`,
         short(owner, 120),
+        goal?.id ?? null,
       ],
     );
     const m = await missionRow(db, id, true);
@@ -2420,6 +2481,7 @@ export async function missionView(
     plan: json<MissionPlan | null>(m.plan, null),
     planProblems: json<string[]>(m.plan_problems, []),
     approvalId: m.approval_id,
+    goalId: m.goal_id ?? null,
     tasks: views,
     progress: {
       done: views.filter(
