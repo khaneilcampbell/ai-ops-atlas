@@ -45,7 +45,7 @@ export const SPEND_CAPS: readonly SpendCap[] = [
   {
     id: "anthropic-benjaire-flow",
     label: "Anthropic benjaire-flow workspace",
-    covers: "The n8n Flow intake key",
+    covers: "The n8n Claude key: Flow intake, the four Claude steps, and up to $1.50 of intelligence gateway calls",
     limitUsd: 5,
     where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" },
     measure: { kind: "none", reason: "n8n makes these calls, and n8n doesn't report token use to Atlas" },

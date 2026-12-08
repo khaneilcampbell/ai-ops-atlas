@@ -96,7 +96,10 @@ export interface ProviderBudget {
 
 export const PROVIDER_BUDGETS: Readonly<Record<ProviderId, ProviderBudget>> = {
   openai: { platformLimitUsd: 20, atlasStopUsd: 18, where: { label: "OpenAI project limits", url: "https://platform.openai.com/settings/" }, enableVar: "INTELLIGENCE_OPENAI" },
-  anthropic: { platformLimitUsd: 5, atlasStopUsd: 4.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
+  // Khaneil, 2026-12-08: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $5 a month), which
+  // also pays for Flow intake and the four Claude steps. So the gateway keeps its Claude calls to $1.50 of it.
+  // That key expires 2026-12-28.
+  anthropic: { platformLimitUsd: 5, atlasStopUsd: 1.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
 };
 
 /** Worst-case cost of one model call, by slot. A request estimated over this isn't sent. */
@@ -122,14 +125,14 @@ export interface AgentIntelligence {
 
 /**
  * The six pilot agents (Khaneil's brief, 2026-12-08). OpenAI shares add up to $19 under the $20 platform
- * limit with a $1 reserve; the gateway also stops everything at $18. Anthropic shares sit under the
- * $5 workspace the n8n Claude key belongs to.
+ * limit with a $1 reserve; the gateway also stops everything at $18. Anthropic shares add up to $1.25,
+ * under the gateway's $1.50 share of Benjaire's $5 workspace.
  */
 export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
-  "atlas-executive": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 5, anthropic: 1 }, runsPerDay: 4, frontier: true, note: "Plans and checks objectives; GPT gives an independent second view." },
-  "market-research": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.5 }, runsPerDay: 4, frontier: true, note: "Nadia: price and market facts with sources." },
-  "career-studio-lead": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.5 }, runsPerDay: 4, frontier: false, note: "Grace: role requirements; counts and roles only, never a resume." },
-  "development-hub-lead": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.5 }, runsPerDay: 4, frontier: true, note: "Elijah: learning plans checked across providers." },
+  "atlas-executive": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 5, anthropic: 0.5 }, runsPerDay: 4, frontier: true, note: "Plans and checks objectives; GPT gives an independent second view." },
+  "market-research": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.25 }, runsPerDay: 4, frontier: true, note: "Nadia: price and market facts with sources." },
+  "career-studio-lead": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.25 }, runsPerDay: 4, frontier: false, note: "Grace: role requirements; counts and roles only, never a resume." },
+  "development-hub-lead": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.25 }, runsPerDay: 4, frontier: true, note: "Elijah: learning plans checked across providers." },
   "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 1.5 }, runsPerDay: 4, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
   "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 1.5 }, runsPerDay: 4, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
 };

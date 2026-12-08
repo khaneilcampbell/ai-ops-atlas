@@ -30,6 +30,7 @@ describe("pilot budgets", () => {
     for (const p of ["openai", "anthropic"] as const) {
       expect(PROVIDER_BUDGETS[p].atlasStopUsd).toBeLessThan(PROVIDER_BUDGETS[p].platformLimitUsd);
       expect(allocatedUsd(p)).toBeLessThanOrEqual(PROVIDER_BUDGETS[p].platformLimitUsd);
+      expect(allocatedUsd(p)).toBeLessThanOrEqual(PROVIDER_BUDGETS[p].atlasStopUsd + 1);
     }
     expect(PROVIDER_BUDGETS.openai.platformLimitUsd).toBe(20);
     expect(Object.keys(AGENT_INTELLIGENCE).sort()).toEqual(["atlas-executive", "atlas-release-manager", "career-studio-lead", "development-hub-lead", "documentation-lead", "market-research"]);
@@ -93,7 +94,7 @@ describe("intelligence gateway: reserve", () => {
       db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, est_usd, cost_usd, live) VALUES (?, ?, ?, ?, 1, 'independent', 'summary', ?, 'm', 'done', '', 0, ?, ?)").bind(`f${Math.random()}`, "2026-12-02T00:00:00Z", agent, `fill${Math.random()}`, provider, usd, live).run();
     await fill("market-research", "openai", 2.999);
     expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: true, provider: "anthropic" }); // falls back to Claude
-    await fill("market-research", "anthropic", 0.5);
+    await fill("market-research", "anthropic", 0.25);
     expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("budget") });
     expect((await reserve(e, ask({ live: false }), NOW)).allow).toBe(true); // a dry run still checks, but spends nothing
     await fill("someone-else", "openai", 17.99);
