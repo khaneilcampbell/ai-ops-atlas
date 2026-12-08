@@ -213,6 +213,11 @@ export interface MissionRequest {
    * deterministic planner still decides order, gates, agents and costs.
    */
   suggestedWork?: string[];
+  /**
+   * The strategic objective this mission works towards, by its goal code (BJR-001...). The engine links
+   * the mission to that goal's atlas.goals row and refuses it unless the objective is active.
+   */
+  goalCode?: string;
   classification?: MissionClassification;
 }
 
@@ -319,6 +324,8 @@ export interface MissionView {
   plan: MissionPlan | null;
   planProblems: string[];
   approvalId: string | null;
+  /** The atlas.goals row (a strategic objective) this mission works towards, or null. */
+  goalId?: string | null;
   tasks: MissionTaskView[];
   progress: {
     done: number;

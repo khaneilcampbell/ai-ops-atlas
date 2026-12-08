@@ -14,6 +14,8 @@
 //   POST approvals                    ask Khaneil before something consequential
 //   GET  approvals/<id>               has Khaneil decided (agents: only their own requests)
 //   POST approvals/<id>/decision      approve or reject (Khaneil only)
+//   GET  objectives                   Benjaire's stored objectives (Khaneil only; server/data/objectives.ts)
+//   POST objectives/<code>/activate   store an objective as an active goal with a date and budget (Khaneil only)
 //   GET  strategy                     Life Strategy goals and measurements (Khaneil only; server/data/strategy.ts)
 //   POST strategy/<code>/confirm      confirm a draft goal with its target, date and budget (Khaneil only)
 //   POST strategy/<code>/status       pause, resume, mark achieved, drop or archive (Khaneil only)
@@ -65,6 +67,7 @@ import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "
 import { ask, memoryCenter } from "../memory/center";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports, missionsReady } from "./agentReports";
+import { activateObjective, listObjectiveGoals, objectiveGoals } from "./objectives";
 import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, setGoalStatus, strategySnapshot } from "./strategy";
 import { dataHealth, windowHoursOf } from "./health";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
@@ -307,6 +310,8 @@ function routeOf(method: string, p: string[]): Route | null {
   }
   if (method === "POST" && a === "feedback" && !b) return mem("feedback.write", writeFeedback, { idempotent: true });
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
+  if (method === "GET" && a === "objectives" && !b) return { name: "objectives.list", ownerOnly: true, run: ({ db }) => listObjectiveGoals(db) };
+  if (method === "POST" && a === "objectives" && b && c === "activate" && !d) return { name: "objectives.activate", ownerOnly: true, idempotent: true, run: ({ db, body }) => activateObjective(db, b, body) };
   if (a === "strategy") {
     if (method === "GET" && !b) return { name: "strategy.read", ownerOnly: true, run: ({ db }) => readStrategy(db) };
     if (method === "POST" && b === "decisions" && !c) return { name: "strategy.decision", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordDecision(db, body) };
@@ -736,6 +741,7 @@ async function overview({ db, env, actor }: Ctx): Promise<Answer> {
     records: records as never,
     counts: { runs24h: Number(counts.runs24h), runsFailed24h: Number(counts.failed24h), approvalsPending: Number(counts.pending), tasksOpen: Number(counts.open) },
     memory: v3 ? await memoryOverview(db) : null,
+    objectives: await objectiveGoals(db),
     strategy: await strategySnapshot(db),
   };
   return ok(answer);

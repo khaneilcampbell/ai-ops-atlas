@@ -275,6 +275,16 @@ The overview now also returns `live`, `orchestrator` and `emergencyStop`, and a 
 returns `deliverables`. Screenshots: `npx playwright test -c visual/organizational-missions.config.ts`
 (the real engine on PGlite; output in `visual/out/organizational-missions/`).
 
+## Missions for a strategic objective (2026-12-04)
+
+A mission request may carry `goalCode` (for example `BJR-003`). `createMission` then links the mission
+to that code's active `atlas.goals` row (`atlas.missions.goal_id`, which 0005 already had) and returns
+it as `goalId`. It refuses an objective that isn't stored, isn't active or whose target date has passed,
+and a deadline after that date. Without a deadline the mission is due at 23:59 New York on the target
+date. It defaults to Level 1. A live mission can't ask for more than the objective's approved budget
+less what its other live missions hold; this is on top of the mission's own budget and limits. Used by
+Business > Strategic objectives (`docs/benjaire-objectives.md`, Phase 3).
+
 ## Next phases
 
 - **Phase 2**: live dispatch, the callback route with its own key, the orchestrator, and the
