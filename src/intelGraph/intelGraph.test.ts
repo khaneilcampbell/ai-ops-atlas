@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Deploy } from "../properties/deploys";
 import { catalog } from "../catalog";
 import { isAiAgent } from "../catalog/roles";
 import { ownership } from "../catalog/ownership";
@@ -173,11 +174,11 @@ describe("gap fixes (2026-12-08)", () => {
 
   it("marks an integration verified only from a read-only check, and Cloudflare from the Pages deploy", () => {
     expect(kinds("unverified-integration").sort()).toEqual(["Canva", "Cloudflare", "Splunk", "Stripe"]);
-    const deploy = { id: "d", state: "success", at: "2026-12-08T06:00:00Z", finishedAt: null, sha: "abc", url: "https://x.test" } as const;
+    const deploy: Deploy = { id: "d", state: "success", at: "2026-12-08T06:00:00Z", finishedAt: null, sha: "abc", url: "https://x.test", label: "Cloudflare Pages" };
     const g = buildIntelGraph({
       catalog,
       now: NOW,
-      hosts: new Map([["atlas-web", { health: "live" as const, latest: deploy, live: deploy }]]),
+      hosts: new Map([["atlas-web", { health: "live", latest: deploy, live: deploy }]]),
       integrations: new Map([["stripe", { ok: true, at: "2026-12-08T07:00:00Z", via: "sales read" }]]),
     });
     const still = detectGaps(g).filter((x) => x.kind === "unverified-integration").map((x) => x.label).sort();
