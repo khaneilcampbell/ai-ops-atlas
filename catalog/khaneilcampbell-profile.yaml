@@ -404,19 +404,76 @@ agents:
           - Commits go straight to the default branch with no pull request
         improvements:
           - Open a pull request instead of committing directly, so Khaneil reviews each profile change
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: Keeps Khaneil's GitHub profile current with his recent public work for AI engineering roles.
+        serves:
+        - LS-007
+        - LS-001
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          github-profile-manager: execute
+        plays:
+        - key: profile-refresh
+          title: Refresh the profile README
+          serves:
+          - LS-007
+          level: execute
+          evidence:
+            state: verified
+            proof: 20 of 20 n8n agent sessions succeeded, last 2026-12-05 (agent I4i0qQm5g0bfEID8)
+          trigger: schedule
+          cadence: 0 9 * * *
+          inputs:
+          - Public repositories' recent changes
+          runs:
+          - github-profile-manager
+          deliverable:
+            key: profile-readme
+            format: record
+            home: github
+          done_when: The README lists the last 30 days of public work (commits straight to the default branch today)
+          verify:
+            by: khaneil
+            evidence:
+            - Commit on khaneilcampbell/khaneilcampbell
+        kpis:
+        - name: Profile reflects the last 30 days of public work
+          goal: LS-007
+          unit: percent
+          target: 100%, checked by Khaneil monthly
+          source: owner_confirmation
+        collaborates:
+        - site-builder
+        - career-studio-lead
+        authority:
+          autonomy: 3
+          approvals:
+          - repository_change
+          never:
+          - Mention private repositories
+          - Invent projects, metrics or clients
+        budget:
+          monthly_cap_usd: 5
+          stop_when:
+          - Unpublish the agent in n8n
+          - The month's model cap is reached
 
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
   - id: development-hub-lead
     name: Development Hub Lead
     purpose: >-
-      Professional development specialist for Khaneil: learning plans, certifications and projects, on request. Owns no automation since 2026-12-01.
-    framework: Atlas agent (on request; no automation of its own yet)
-    model: None yet
+      Professional development specialist for Khaneil: learning plans, certifications and projects, on request. Since 2026-12-06 it also has a monthly learning
+      plan n8n workflow (published in n8n), which ranks the requirements the Personal & Career Strategist found missing and has Claude Sonnet write a 4-week plan.
+    framework: Atlas agent (on request) and its monthly learning plan n8n workflow
+    model: Claude Sonnet 5.5 in its monthly learning plan workflow (one call a month, capped at $0.15 a run); none otherwise
     runtime: On request through Atlas missions and the Task Center
-    status: idle
-    trigger: On request through Atlas missions; owns no automation of its own yet
-    last_run: null
+    status: active
+    trigger: Monthly learning plan on the 1st, 9:30am New York (published in n8n), and on request through Atlas missions
+    last_run: 2026-12-06T08:53:28Z
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Merge Flow Coordinator, Design Consistency, Opportunity Scout, at Khaneil's request
@@ -424,8 +481,16 @@ agents:
         event: Merge Flow moved to the Atlas Production Coordinator, at Khaneil's request
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Development Hub Lead became Professional Development Specialist, in the Personal & Career team. Its id, desk and building are unchanged"
+      - at: 2026-12-06
+        event: "At Khaneil's request, a monthly learning plan workflow was built as an unpublished n8n draft (ops/claude-steps). Hand run 2088 read 1 drafted role (6 duplicate drafts of the same posting counted once) and had Claude Sonnet write a 4-week plan for about $0.015, saved to the Output Library"
+      - at: 2026-12-06
+        event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
+    links:
+      - label: n8n workflow (Elijah · Monthly learning plan)
+        url: https://khancam15.app.n8n.cloud/workflow/hIwXrgcTYXrs3fon
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
+      - 'Monthly learning plan: reads the n8n table career_applications (role, company, status and missing requirements only, never a resume), one Claude call with the capped "Anthropic (Benjaire)" key, and adds a file to the Output Library'
     registry:
       identity:
         display_name: Elijah Brooks
@@ -491,3 +556,110 @@ agents:
       docs:
         runbook: docs/runbooks/development-hub.md#development-hub-lead
         last_review: 2026-11-17
+      contract:
+        version: 1
+        reviewed: 2026-12-06
+        purpose: 'AI solutions engineering: prototypes, technical experiments and skill development that turn into verified engineering evidence.'
+        serves:
+        - LS-008
+        - LS-001
+        owns: []
+        accountable_to: Khaneil
+        automations:
+          development-hub-lead: understand
+        plays:
+        - key: learning-plan
+          title: Monthly skill plan from target-role gaps
+          serves:
+          - LS-001
+          level: understand
+          evidence:
+            state: configured
+            proof: Monthly learning plan published 2026-12-06; test run 2088 (first scheduled run 2027-01-01)
+          trigger: schedule
+          cadence: 30 9 1 * *
+          inputs:
+          - Grace's top-role requirements
+          - Khaneil's current skills
+          runs:
+          - development-hub-lead
+          deliverable:
+            key: learning-plan
+            format: md
+            home: library
+          done_when: A plan that names each requirement it closes
+          verify:
+            by: khaneil
+            evidence:
+            - Library file with the n8n execution id
+        - key: prototype
+          hands_to:
+          - career-studio-lead/case-study-pick
+          title: Build a prototype for an objective
+          serves:
+          - LS-008
+          level: execute
+          evidence:
+            state: configured
+            proof: 'Evidence chain n8n draft WILfWJPKiKylx0U2 turns his approved proof project into a prototype pack (repo, branch, files, checks); pinned test run 2310 on 2026-12-07. Khaneil opens the pull request'
+          trigger: on_request
+          inputs:
+          - An approved objective
+          - Feasibility notes
+          work_kind: engineering.prototype
+          deliverable:
+            key: prototype-pr
+            format: pull_request
+            home: github
+          done_when: A working prototype in a pull request, with a short write-up of what it proves
+          verify:
+            by: khaneil
+            evidence:
+            - Pull request with passing checks
+        - key: experiment
+          title: Run a technical experiment
+          serves:
+          - LS-008
+          level: understand
+          evidence:
+            state: planned
+          trigger: on_request
+          inputs:
+          - A question from an objective
+          work_kind: engineering.feasibility
+          deliverable:
+            key: experiment-note
+            format: md
+            home: library
+          done_when: A result with the evidence it rests on
+          verify:
+            by: atlas-health-monitor
+            evidence:
+            - Linked runs or commits
+        kpis:
+        - name: Prototypes shipped as reviewed PRs
+          goal: LS-008
+          unit: count
+          target: Target set by Khaneil
+          source: owner_confirmation
+        - name: Target-role requirements covered
+          goal: LS-001
+          unit: percent
+          target: Target set by Khaneil
+          source: owner_confirmation
+        collaborates:
+        - career-studio-lead
+        - site-builder
+        - atlas-release-manager
+        authority:
+          autonomy: 1
+          approvals:
+          - repository_change
+          never:
+          - Merge a prototype
+          - Describe work that has no evidence
+        budget:
+          monthly_cap_usd: 2
+          stop_when:
+          - Khaneil turns on the Mission Control emergency stop
+          - The month's model cap is reached

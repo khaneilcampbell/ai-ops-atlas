@@ -15,8 +15,8 @@ for (const width of [1512, 390])
     await settle(page, 1);
     await page.screenshot({ path: `${out}/overview-${width}.png` });
     await page.locator('.role-card[data-role="benjaire-product-lab"] > summary').click();
-    // Leila, her five Product Lab skills and Opportunity Scout (owned by Nadia, who is paused until built).
-    await expect(page.getByRole("list", { name: "Product & Growth members" }).getByRole("button")).toHaveCount(7);
+    // Leila, her five Product Lab skills, and Nadia (switched on 2026-12-06, #646) with Opportunity Scout and Price Watch.
+    await expect(page.getByRole("list", { name: "Product & Growth members" }).getByRole("button")).toHaveCount(9);
     await page.locator('.role-card[data-role="commerce-operations-manager"] > summary').click();
     await expect(page.getByRole("list", { name: "Automations run by Client Relations Specialist" }).getByRole("button")).toHaveCount(6);
     await page.locator('.role-card[data-role="commerce-operations-manager"]').evaluate((e) => e.scrollIntoView({ block: "start" }));
@@ -41,10 +41,18 @@ for (const width of [1512, 390])
     // 13 since the Atlas System Health Check (n8n draft, #544) and Career Opportunity Studio (paused, #546);
     // 11 since Organizational missions (#552) switched the Atlas System Health Check and Atlas Security Sheet on.
     // 10 since Marcus Reid (trade-desk) came back on duty with the Investment Profile Study (2026-12-01).
-    // 9 since the task desk went live and statuses matched n8n (#625): two paused entries came on, one went off.
-    await page.getByRole("tab", { name: /^Inactive 9/ }).click();
+    // 7 on this stack: Atlas Executive switched on (#646, 2026-12-05), and other seats came on with the activation sprint.
+    // Back to 7: Grace's daily AI job feed and Priya's budget and credit watch were published in n8n (2026-12-06).
+    // 6: Sofia's Design Run (commerce-loop) published again with Orshot listing images (2026-12-06).
+    // 7: Priya's weekly outcome check joined as an unpublished n8n draft (2026-12-07).
+    // 8: the Compass AI Solutions Engineering mission joined as an unpublished n8n draft (2026-12-07).
+    // 10: the Compass evidence chain and Leila's problem validation joined as unpublished n8n drafts (2026-12-07).
+    // 11: Business data counts joined as an unpublished n8n draft (2026-12-07).
+    await page.getByRole("tab", { name: /^Inactive 11/ }).click();
+    for (const id of ["career-job-feed", "budget-credit-watch", "commerce-loop"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="trade-desk"]')).toHaveCount(0);
-    for (const id of ["atlas-executive", "atlas-engineer", "atlas-qa", "investment-operations"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
+    await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="atlas-executive"]')).toHaveCount(0);
+    for (const id of ["atlas-engineer", "atlas-qa", "investment-operations", "outcome-check", "compass-mission", "evidence-chain", "problem-validation", "business-counts"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="agent-self-reports"]')).toHaveCount(0);
     await page.getByRole("tab", { name: "All entries" }).click();
     await expect(page.locator(".reg-row").first()).toBeVisible();

@@ -19,7 +19,7 @@ import { AIENG_KEY, AIENG_NAME, CAMPUS_BUILDINGS, CLEARED_FOR_AIENG, aiEngFootpr
 import { hostOf } from "../../modules/workspace";
 import { STADIUM_KEY } from "./Stadium";
 import { STADIUM_NAME } from "./stadiumPlan";
-import { stadiumCrown } from "./stadiumGeometry";
+import { stadiumCrown } from "./stadiumShape";
 import { AGENCY, AGENCY_KEY, AGENCY_NAME } from "./marketingAgencyPlan";
 import { currentBuildingName } from "../../modules/names";
 import { MALL, MALL_KEY } from "./mallPlan";

@@ -11,7 +11,7 @@
 // A scheduled run with no slot at this time stops quietly (no items, no error email). A slot whose
 // agent is not in the catalog still fails, naming the agent, because that is real drift to fix.
 const TZ = 'America/New_York';
-const FALLBACK_SLOTS = {"github-profile-manager": "08:30", "soc-detection-lead": "09:00", "atlas-release-coordinator": "09:30", "benjaire-shop-manager": "10:00", "atlas-engineering-review": "10:30", "atlas-health-monitor": "11:00", "site-builder": "11:30", "atlas-release-manager": "12:00", "documentation-lead": "12:30", "commerce-operations-manager": "13:00", "atlas-production-coordinator": "13:30", "agent-operations-lead": "14:00", "repo-intelligence": "14:30", "benjaire-inquiry-manager": "15:00", "trade-desk": "15:30", "benjaire-ops-monitor": "16:00", "benjaire-product-lab": "16:30", "market-research": "17:00", "development-hub-lead": "20:30", "career-studio-lead": "21:00"};
+const FALLBACK_SLOTS = {"github-profile-manager": "08:30", "soc-detection-lead": "09:00", "benjaire-shop-manager": "10:00", "atlas-engineering-review": "10:30", "atlas-health-monitor": "11:00", "site-builder": "11:30", "atlas-release-manager": "12:00", "documentation-lead": "12:30", "commerce-operations-manager": "13:00", "agent-operations-lead": "14:00", "repo-intelligence": "14:30", "benjaire-inquiry-manager": "15:00", "trade-desk": "15:30", "benjaire-ops-monitor": "16:00", "benjaire-product-lab": "16:30", "market-research": "17:00", "development-hub-lead": "20:30", "career-studio-lead": "21:00"};
 const FALLBACK_FILES = ["catalog/ai-ops-atlas.yaml", "catalog/benjaire-com.yaml", "catalog/khaneilcampbell-com.yaml", "catalog/khaneilcampbell-profile.yaml", "catalog/multi-agent-commerce-pipeline.yaml", "catalog/project-intelligence-hub.yaml", "catalog/splunk-bruteforce-detection-lab.yaml"];
 const REPO = 'khaneilcampbell/ai-ops-atlas';
 const UA = { 'User-Agent': 'atlas-agent-self-reports' };
@@ -105,7 +105,8 @@ try {
   for (const m of t.matchAll(/\{ id: "([\w-]+)", name: "([^"]+)", purpose: "([^"]+)", agents: \[([^\]]*)\](?:, skills: \[([^\]]*)\])?/g)) teams.push({ id: m[1], name: m[2], purpose: m[3], agents: [...m[4].matchAll(/"([\w-]+)"/g)].map((x) => x[1]), skills: [...(m[5] || '').matchAll(/"([\w-]+)"/g)].map((x) => x[1]) });
 } catch (e) { /* not reachable: reports say the team is unknown */ }
 if (!teams.length) teamsSource = 'Not read: src/catalog/essentialRoles.ts was not reachable';
-const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted;
+// A signed start from Atlas (Run now, node "Atlas Start") is a hand run too: every agent reports.
+const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted || !!$('Atlas Start').isExecuted;
 const now = DateTime.now().setZone(TZ);
 const nowMin = now.hour * 60 + now.minute;
 const toMin = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };

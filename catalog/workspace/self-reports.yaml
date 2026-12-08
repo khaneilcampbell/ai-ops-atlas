@@ -23,7 +23,6 @@ report:
   slots:
     github-profile-manager: "08:30"
     soc-detection-lead: "09:00"
-    atlas-release-coordinator: "09:30"
     benjaire-shop-manager: "10:00"
     atlas-engineering-review: "10:30"
     atlas-health-monitor: "11:00"
@@ -31,7 +30,6 @@ report:
     atlas-release-manager: "12:00"
     documentation-lead: "12:30"
     commerce-operations-manager: "13:00"
-    atlas-production-coordinator: "13:30"
     agent-operations-lead: "14:00"
     repo-intelligence: "14:30"
     benjaire-inquiry-manager: "15:00"

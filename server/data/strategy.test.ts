@@ -79,6 +79,7 @@ describe("Life Strategy routes", () => {
     expect((await owner("POST", "strategy/LS-002/confirm", {})).json.message).toMatch(/needs a target/);
     expect((await owner("POST", "strategy/LS-004/confirm", {})).status).toBe(409);
     expect((await owner("POST", "strategy/BJR-001/confirm", {})).status).toBe(404);
+    expect((await owner("POST", "strategy/LS-011/confirm", {})).status).toBe(404); // removed 2026-12-08
   });
 
   it("store Khaneil's own wording for a draft and for the vision", async () => {
@@ -86,6 +87,38 @@ describe("Life Strategy routes", () => {
     expect(v.status).toBe(200);
     expect(v.json.goal).toMatchObject({ code: "LSV-001", title: "A calm, owned life", description: "Mine, in my words." });
     expect((await owner("POST", "strategy/LSV-001/confirm", { targetValue: 5 })).status).toBe(400);
+  });
+
+  it("reword a confirmed goal without touching its target, and only for Khaneil", async () => {
+    expect(await agent("POST", "strategy/LS-004/wording", { title: "x" })).toBe(403);
+    expect((await owner("POST", "strategy/LS-005/wording", { title: "Not confirmed yet" })).status).toBe(409);
+    expect((await owner("POST", "strategy/LS-004/wording", { title: "  " })).status).toBe(400);
+    expect((await owner("POST", "strategy/LS-004/wording", { title: "New words", targetValue: 5 })).status).toBe(400);
+    const r = await owner("POST", "strategy/LS-004/wording", { title: "Reach $1,000 a month from Benjaire", description: null });
+    expect(r.status).toBe(200);
+    expect(r.json.goal).toMatchObject({ code: "LS-004", title: "Reach $1,000 a month from Benjaire", description: null, target_value: "1000.00", budget_limit_usd: "50.00" });
+  });
+
+  it("keep Khaneil's stored wording when a draft or its domain is confirmed without new words", async () => {
+    // His wording lives only in the database (2026-12-08); the drafts in source are placeholders.
+    const [vision] = await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = 'LSV-001'");
+    await db.query(
+      `INSERT INTO atlas.goals (code, title, description, success_criteria, area, level, domain, priority, status, progress_method, sensitivity, parent_id, origin, created_by, updated_by)
+       VALUES ('LSD-004', 'My well-being domain', 'Private summary', 'Private domain criteria', 'life', 'domain', 'wellbeing', 'medium', 'proposed', 'milestones', 'personal', $1, 'owner', 'owner', 'owner'),
+              ('LS-010', 'My private well-being goal', 'Private description', 'Private criteria', 'life', 'annual', 'wellbeing', 'high', 'proposed', 'owner_confirmation', 'personal', NULL, 'owner', 'owner', 'owner')`,
+      [vision.id],
+    );
+    const r = await owner("POST", "strategy/LS-010/confirm", {});
+    expect(r.status).toBe(200);
+    expect(r.json.goal).toMatchObject({ code: "LS-010", title: "My private well-being goal", description: "Private description", success_criteria: "Private criteria", status: "active" });
+    const [d] = await db.query<{ title: string; description: string; owner_confirmed_at: string | null }>("SELECT title, description, owner_confirmed_at FROM atlas.goals WHERE code = 'LSD-004'");
+    expect(d).toMatchObject({ title: "My well-being domain", description: "Private summary" });
+    expect(d.owner_confirmed_at).toBeTruthy();
+    // Agents: the life-area goal stays out of reach; a business goal they work on is still readable.
+    const [life] = await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = 'LS-010'");
+    const [biz] = await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = 'LS-004'");
+    expect(await agent("GET", `records/goals/${life.id}`)).toBe(404);
+    expect(await agent("GET", `records/goals/${biz.id}`)).toBe(200);
   });
 
   it("keep personal figures in the database and out of agents' reach", async () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { catalog } from "../catalog";
 import { agentJobs } from "../catalog/agentJobs";
 import { isAiAgent } from "../catalog/roles";
-import { landmarkWorkplace, projectOfficeAgents } from "../catalog/workplaces";
+import { landmarkWorkplace, projectOfficeAgents, WORKPLACE_BUILDINGS } from "../catalog/workplaces";
 import { identities } from "../registry/identity";
 import { FIGURE_SCALE, RIG } from "../views/map3d/agentFigures";
 import { FLOOR_BASE, towerTop } from "../views/map3d/models";
@@ -112,6 +112,14 @@ describe("desks", () => {
     for (const a of catalog.agents.filter((x) => !isAiAgent(x))) {
       expect(desks.some((d) => d.agentId === a.id), a.id).toBe(false);
       // An owner that operates a landmark (workspace.yaml `agents`) has no headquarters desk: its workflows show there.
+      // An owner seated in a workplace building (Benjaire Marketing Agency, Atlas Marketplace) has no headquarters desk
+      // either: its workflows are listed under it in Agents > Roles. Leila's problem validation is the first (2026-12-07).
+      const owner = a.ownedBy ? catalog.agents.find((x) => x.id === a.ownedBy) : undefined;
+      if (owner?.workplace) {
+        expect((WORKPLACE_BUILDINGS as readonly string[]).includes(owner.workplace.building), a.id).toBe(true);
+        expect(desks.some((d) => d.agentId === owner.id), a.id).toBe(false);
+        continue;
+      }
       if (a.ownedBy && a.status !== "retired" && !landmarkWorkplace(a.ownedBy)) expect(desks.find((d) => d.agentId === a.ownedBy)?.workflows, a.id).toContain(a.id);
     }
     // One workflow run by an agent in another building still points at that agent's desk.
@@ -138,7 +146,8 @@ describe("desks", () => {
         if (a.officeFloor) expect(desk.floor, a.id).toBe(a.officeFloor);
       }
     const cc = defs.get("project:ai-ops-atlas")!;
-    expect(cc.desks.find((x) => x.agentId === "atlas-production-coordinator")!.floor).toBe(3);
+    // Tomás (atlas-production-coordinator) held the only declared floor, 3; he folded into Daniel on 2026-12-06.
+    expect(cc.desks.some((x) => x.agentId === "atlas-production-coordinator")).toBe(false);
     expect(occupiedFloors(cc).length).toBeGreaterThan(1);
     expect(defaultFloor(cc)).toBe(4);
   });

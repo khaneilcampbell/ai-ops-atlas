@@ -28,12 +28,18 @@ export function catalogFacts() {
   }
   return { repos: [...repos].sort(), n8n: [...n8n].sort() };
 }
+/** The engine's WATCHED_FEEDS, read without running it (it is a CommonJS file). */
+export function watchedFeeds() {
+  const m = /const WATCHED_FEEDS = (\[[\s\S]*?\n\]);/.exec(engine());
+  return Function('"use strict"; return ' + m[1])();
+}
 const HEADER = '// Generated from ops/health-check/ in the Atlas repo (node ops/health-check/build-n8n.mjs). Edit there, not here: the tests run that code.\n';
 export function n8nCode() {
   const { repos, n8n } = catalogFacts();
   const consts = 'const N8N_BASE = ' + JSON.stringify(N8N_BASE) + ';\nconst REPOS = ' + JSON.stringify(repos) + ';\nconst CATALOG_N8N = ' + JSON.stringify(n8n) + ';\n';
   return {
     'Plan GitHub reads': HEADER + 'const REPOS = ' + JSON.stringify(repos) + ';\n' + here('./n8n/plan-github.n8n'),
+    'Plan feed reads': HEADER + 'const N8N_BASE = ' + JSON.stringify(N8N_BASE) + ';\nconst WATCHED_FEEDS = ' + JSON.stringify(watchedFeeds()) + ';\n' + here('./n8n/plan-feeds.n8n'),
     Analyze: HEADER + consts + compact(rulesPart()) + '\n' + here('./n8n/analyze.n8n'),
     'Build Files': HEADER + 'const N8N_BASE = ' + JSON.stringify(N8N_BASE) + ';\n' + compact(filesPart()) + '\n' + here('./n8n/build-files.n8n'),
     'Run Summary': here('./n8n/run-summary.n8n'),

@@ -247,6 +247,12 @@ records each run under the catalog entry that links its workflow (an owned autom
 under that automation, not its lead), keyed by source and run id, so the next cycle only updates it
 (docs/data-foundation.md, "Every agent's runs"). Status, times and workflow id only.
 
+Since 2026-12-06 the site also attributes each run to its mission contract play: when exactly one play
+runs the automation, the row gets `input_ref` `play:<agent>/<play>`, and `goal_id` when that play serves
+one goal that is a live row in `atlas.goals` (`src/missions/playIndex.data.ts`, checked against the
+catalog by `src/missions/playIndex.test.ts`). Nothing changes in n8n. An attribution is set once and never
+overwritten, and it says which goal a run worked for, not that the goal moved.
+
 Add in n8n after the pull request merges (not published without Khaneil's OK):
 1. A Code node **Plan Run Mirror** with the code `node ops/self-reports/build-n8n.mjs` prints for it,
    connected from Build Reports as its **first** branch, so it finishes before the Run Log row.

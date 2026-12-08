@@ -13,7 +13,7 @@ const row = (code: string, status = "active") => ({ id: "0b8f8a6e-6a51-4c1e-9d43
 describe("Life Strategy standard overview", () => {
   it("with only drafts, says so and points at confirming first", () => {
     const s = overviewSummary(input(), 0);
-    expect(s.stands.answer).toBe("0 of 11 objectives confirmed");
+    expect(s.stands.answer).toBe("0 of 10 objectives confirmed");
     expect(s.stands.detail).toMatch(/still drafts/);
     expect(s.next).toMatchObject({ answer: "Confirm your objectives", page: "Objectives" });
     expect(s.steps.map((x) => x.done)).toEqual([false, true, false, false]);
@@ -23,7 +23,7 @@ describe("Life Strategy standard overview", () => {
   it("puts decisions next once objectives are confirmed, and counts missing numbers", () => {
     const seeds = withStoredGoals(LIFE_STRATEGY_SEEDS, LIFE_STRATEGY_SEEDS.filter((x) => x.level === "annual").map((x) => row(x.code)));
     const s = overviewSummary(input({ seeds }), 2);
-    expect(s.stands.answer).toBe("11 of 11 objectives confirmed");
+    expect(s.stands.answer).toBe("10 of 10 objectives confirmed");
     expect(s.next).toMatchObject({ answer: "Decide what's waiting for you", detail: "2 items waiting", page: "Decisions" });
     expect(s.steps[2].status).toMatch(/need a number this month/);
   });

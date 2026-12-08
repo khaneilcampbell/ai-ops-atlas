@@ -1,7 +1,7 @@
 import { CHIEF_OF_STAFF_AGENT_ID, LIFE_DOMAINS } from "./domains";
 import { DOMAIN_AREA, type LifeDomainId, type StrategyGoal } from "./types";
 
-// Editable starting drafts for the Life Strategy Center, from Khaneil's brief (2026-12-04). Every
+// Editable starting drafts for the Life Strategy Center (2026-12-04), now placeholders only. Every
 // one is "proposed" and unconfirmed: nothing here is a commitment until Khaneil confirms it, sets
 // its target and date, and Atlas stores it as an atlas.goals row. Personal money amounts (income,
 // debt, savings) are deliberately left blank: this repository is public, and Khaneil enters those
@@ -29,6 +29,12 @@ const draft = (): Pick<StrategySeed, "id" | "status" | "targetDate" | "ownerConf
   linkedObjectiveIds: [],
   note: null,
 });
+
+// Khaneil, 2026-12-08: his goals are private to him. This file is public, so it holds only
+// placeholders ("Career goal 1"); his own wording, success criteria and notes live in atlas.goals
+// (Supabase, read only through the owner-only routes on the signed-in web page) and lay over these.
+const PRIVATE_WORDING = "Your wording is private: it's stored in your Atlas database and shows on the signed-in Atlas web page.";
+const PRIVATE_CRITERIA = "Kept private in your Atlas database.";
 
 const PERSONAL_AMOUNT = "Amount left blank on purpose: you enter it in Atlas when you confirm this goal.";
 
@@ -79,13 +85,14 @@ const objectives: StrategySeed[] = [
   objective({
     code: "LS-001",
     domain: "career",
-    title: "Transition into a higher-value AI-focused technology role",
-    description: "Move into an AI engineering or AI solutions role that pays and stretches more than today's.",
-    successCriteria: "An accepted offer for an AI-focused role, confirmed by Khaneil.",
+    title: "Career goal 1",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "critical",
-    metricUnit: null,
-    targetValue: null,
-    progressMethod: "milestones",
+    metricUnit: "count",
+    targetValue: 3,
+    progressMethod: "verified_measurement",
+    note: null,
     ownerAgentId: "career-studio-lead",
     sensitivity: "standard",
     dependsOn: ["LS-007", "LS-008"],
@@ -93,9 +100,9 @@ const objectives: StrategySeed[] = [
   objective({
     code: "LS-002",
     domain: "finance",
-    title: "Explore an annual employment income target",
-    description: "The salary level the next role should reach. Kept under Finance so career agents don't see the figure.",
-    successCriteria: "Verified annual employment income at or above the target Khaneil sets.",
+    title: "Finance goal 1",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "high",
     metricUnit: "usd",
     targetValue: null,
@@ -108,27 +115,29 @@ const objectives: StrategySeed[] = [
   objective({
     code: "LS-003",
     domain: "business",
-    title: "Launch a validated Benjaire commerce product",
-    description: "Take one product from discovery through validation to a live, purchasable launch.",
-    successCriteria: "A product with validation evidence is live on benjaire.com and Khaneil confirms the launch.",
+    title: "Business goal 1",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "high",
     metricUnit: null,
     targetValue: null,
     progressMethod: "milestones",
-    ownerAgentId: "benjaire-ops-monitor",
+    note: null,
+    ownerAgentId: "commerce-operations-manager", // moved from benjaire-ops-monitor (Khaneil, 2026-12-06); Andre keeps measuring it
     sensitivity: "standard",
     linkedObjectiveIds: ["BJR-002", "BJR-003", "BJR-007"],
   }),
   objective({
     code: "LS-004",
     domain: "business",
-    title: "Explore a monthly business revenue milestone of $1,000",
-    description: "Benjaire reaching $1,000 of verified revenue in a single month.",
-    successCriteria: "A calendar month with at least $1,000 of verified gross revenue, refunds and fees shown beside it.",
+    title: "Business goal 2",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "high",
     metricUnit: "usd",
     targetValue: 1000,
     progressMethod: "verified_measurement",
+    note: null,
     ownerAgentId: "benjaire-ops-monitor",
     sensitivity: "standard",
     linkedObjectiveIds: ["BJR-001"],
@@ -137,9 +146,9 @@ const objectives: StrategySeed[] = [
   objective({
     code: "LS-005",
     domain: "finance",
-    title: "Reduce outstanding debt",
-    description: "Bring total outstanding debt down to the level Khaneil sets.",
-    successCriteria: "Verified outstanding debt at or below the target.",
+    title: "Finance goal 2",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "high",
     metricUnit: "usd",
     targetValue: null,
@@ -151,9 +160,9 @@ const objectives: StrategySeed[] = [
   objective({
     code: "LS-006",
     domain: "finance",
-    title: "Build an emergency reserve",
-    description: "Savings set aside for emergencies, to the level Khaneil sets.",
-    successCriteria: "Verified emergency savings at or above the target.",
+    title: "Finance goal 3",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "high",
     metricUnit: "usd",
     targetValue: null,
@@ -165,50 +174,51 @@ const objectives: StrategySeed[] = [
   objective({
     code: "LS-007",
     domain: "career",
-    title: "Strengthen the professional brand at khaneilcampbell.com",
-    description: "A portfolio site and GitHub profile that show enterprise AI engineering work clearly.",
-    successCriteria: "The milestones Khaneil confirms (site refresh, featured projects, profile) are done.",
+    title: "Career goal 2",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "medium",
-    metricUnit: null,
-    targetValue: null,
-    progressMethod: "milestones",
+    metricUnit: "count",
+    targetValue: 1,
+    progressMethod: "verified_measurement",
+    note: null,
     ownerAgentId: "site-builder",
     sensitivity: "standard",
   }),
   objective({
     code: "LS-008",
     domain: "career",
-    title: "Publish enterprise AI engineering case studies",
-    description: "Write up real Atlas and client work as case studies. Each one is published only after Khaneil approves it.",
-    successCriteria: "The number of case studies Khaneil sets are published, each with a link as evidence.",
+    title: "Career goal 3",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "medium",
     metricUnit: "count",
-    targetValue: null,
+    targetValue: 1,
     progressMethod: "verified_measurement",
+    note: null,
     ownerAgentId: "career-studio-lead",
     sensitivity: "standard",
-    note: "Count left blank for you to set.",
   }),
   objective({
     code: "LS-009",
     domain: "lifestyle",
-    title: "Increase time reclaimed through automation",
-    description: "Hours a week won back because agents and automations took work off Khaneil's plate. Estimates are shown apart and never counted.",
-    successCriteria: "Verified weekly hours reclaimed at or above the target Khaneil sets.",
+    title: "Lifestyle goal 1",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "medium",
     metricUnit: "hours",
-    targetValue: null,
+    targetValue: 5, // hours a week (Khaneil, 2026-12-06)
     progressMethod: "verified_measurement",
     ownerAgentId: CHIEF_OF_STAFF_AGENT_ID,
     sensitivity: "standard",
-    note: "Hours left blank for you to set.",
+    note: null,
   }),
   objective({
     code: "LS-010",
     domain: "wellbeing",
-    title: "Preserve meaningful time for relationships, travel and well-being",
-    description: "Protect time that isn't work. Atlas treats rest as a goal, never as idle time to fill.",
-    successCriteria: "Khaneil confirms the time he wanted was kept.",
+    title: "Well-being goal 1",
+    description: PRIVATE_WORDING,
+    successCriteria: PRIVATE_CRITERIA,
     priority: "high",
     metricUnit: null,
     targetValue: null,
@@ -216,22 +226,10 @@ const objectives: StrategySeed[] = [
     ownerAgentId: null,
     sensitivity: "personal",
   }),
-  objective({
-    code: "LS-011",
-    domain: "impact",
-    title: "Explore future Jamaica-focused technology initiatives",
-    description: "Research where technology access, education or health tech could help in Jamaica. Research only for now.",
-    successCriteria: "A short list of researched opportunities Khaneil has reviewed.",
-    priority: "low",
-    metricUnit: null,
-    targetValue: null,
-    progressMethod: "owner_confirmation",
-    ownerAgentId: null,
-    sensitivity: "standard",
-  }),
+  // LS-011 was removed at Khaneil's request (2026-12-08); its code is retired, don't reuse it.
 ];
 
-/** The vision, the six domains and the eleven draft objectives, top-down. */
+/** The vision, the six domains and the ten draft objectives, top-down. */
 export const LIFE_STRATEGY_SEEDS: readonly StrategySeed[] = [vision, ...domainRows, ...objectives];
 
 export const seedByCode = (code: string) => LIFE_STRATEGY_SEEDS.find((s) => s.code === code);

@@ -41,7 +41,10 @@
         },
         "former_names": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
           "description": "Earlier display names. Search still finds the building by them; they are never shown as its name."
         },
         "summary": {
@@ -751,6 +754,316 @@
                     }
                   }
                 }
+              },
+              "contract": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Agent Mission Contract (12 parts). Declared only; grants nothing. Checked by src/missions/agentContracts.ts.",
+                "required": [
+                  "version",
+                  "purpose",
+                  "serves",
+                  "owns",
+                  "accountable_to",
+                  "automations",
+                  "plays",
+                  "kpis",
+                  "authority",
+                  "budget"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reviewed": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "purpose": {
+                    "type": "string"
+                  },
+                  "serves": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                    }
+                  },
+                  "owns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                    }
+                  },
+                  "accountable_to": {
+                    "type": "string"
+                  },
+                  "automations": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "enum": [
+                        "observe",
+                        "understand",
+                        "decide",
+                        "execute",
+                        "adapt"
+                      ]
+                    }
+                  },
+                  "plays": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "key",
+                        "title",
+                        "serves",
+                        "level",
+                        "evidence",
+                        "trigger",
+                        "inputs",
+                        "deliverable",
+                        "done_when",
+                        "verify"
+                      ],
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{1,59}$"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "serves": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                          }
+                        },
+                        "level": {
+                          "enum": [
+                            "observe",
+                            "understand",
+                            "decide",
+                            "execute",
+                            "adapt"
+                          ]
+                        },
+                        "evidence": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "state"
+                          ],
+                          "properties": {
+                            "state": {
+                              "enum": [
+                                "verified",
+                                "configured",
+                                "simulated",
+                                "planned"
+                              ]
+                            },
+                            "proof": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "trigger": {
+                          "enum": [
+                            "schedule",
+                            "event",
+                            "on_request"
+                          ]
+                        },
+                        "cadence": {
+                          "type": "string"
+                        },
+                        "inputs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "work_kind": {
+                          "type": "string"
+                        },
+                        "deliverable": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "key",
+                            "format",
+                            "home"
+                          ],
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{1,59}$"
+                            },
+                            "format": {
+                              "enum": [
+                                "md",
+                                "pdf",
+                                "xlsx",
+                                "email",
+                                "pull_request",
+                                "measurement",
+                                "record",
+                                "evidence"
+                              ]
+                            },
+                            "home": {
+                              "enum": [
+                                "library",
+                                "mission",
+                                "github",
+                                "goal_measurements",
+                                "sheet",
+                                "email",
+                                "atlas"
+                              ]
+                            }
+                          }
+                        },
+                        "done_when": {
+                          "type": "string"
+                        },
+                        "hands_to": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{1,79}/[a-z][a-z0-9-]{1,59}$"
+                          }
+                        },
+                        "verify": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "by",
+                            "evidence"
+                          ],
+                          "properties": {
+                            "by": {
+                              "type": "string"
+                            },
+                            "evidence": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "measures": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                        }
+                      }
+                    }
+                  },
+                  "kpis": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "goal",
+                        "unit",
+                        "target",
+                        "source"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "goal": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{2,4}-[0-9]{3}$"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "target": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "enum": [
+                            "goal_measurements",
+                            "owner_confirmation",
+                            "mission_deliverables",
+                            "run_feedback"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "collaborates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "authority": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "autonomy"
+                    ],
+                    "properties": {
+                      "autonomy": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4
+                      },
+                      "approvals": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "never": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "monthly_cap_usd",
+                      "stop_when"
+                    ],
+                    "properties": {
+                      "monthly_cap_usd": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "stop_when": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -851,7 +1164,10 @@
           },
           "feeds": {
             "type": "array",
-            "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
             "uniqueItems": true,
             "description": "Automations only: ids of the automations this one hands its output to (a webhook it calls, a result the next one reads). Record only links verified in code or n8n; the Automations Flows tab draws them."
           }
