@@ -1,0 +1,6 @@
+// ==== Plan feed reads (n8n Code node). Two read-only n8n API calls per watched feed: the workflow
+// (is it switched on) and its own last runs. WATCHED_FEEDS and N8N_BASE are pasted in from the engine.
+return WATCHED_FEEDS.flatMap((w) => [
+  { json: { id: w.id, kind: 'workflow', url: N8N_BASE + '/api/v1/workflows/' + w.id + '?excludePinnedData=true' } },
+  { json: { id: w.id, kind: 'executions', url: N8N_BASE + '/api/v1/executions?workflowId=' + w.id + '&limit=10' } },
+]);

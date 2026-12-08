@@ -95,6 +95,62 @@ export const STARTABLE: readonly StartableWorkflow[] = [
       { name: "notes", label: "Notes for Claude (optional)", kind: "textarea", max: 2000 },
     ],
   },
+  // Report-only workflows Run now can start (Khaneil picked these six, 2026-12-05). They take no input:
+  // each has the same signed "Atlas Start" entry (ops/n8n/atlas-start.mjs) and runs as a hand run would.
+  {
+    key: "health-check",
+    workflowId: "dNjG5zzqCdRsxTbM",
+    name: "Atlas · System Health Check",
+    does: "Checks n8n, GitHub CI and the Atlas site now, and files the health report and issue log in the Output Library.",
+    never: "It never fixes, merges or re-runs anything: fixes stay proposals. Claude Haiku explains findings only under its $0.05 cap.",
+    dailyCap: 3,
+    fields: [],
+  },
+  {
+    key: "data-inventory",
+    workflowId: "Hua0wdGB5WSDjSGB",
+    name: "Atlas · Data Inventory",
+    does: "Rewrites the Buildings, Agents by Building, Map Objects and Inventory Summary tabs of the Atlas Agent Registry sheet from the map inventory.",
+    never: "No AI. It writes only to those four tabs.",
+    dailyCap: 3,
+    fields: [],
+  },
+  {
+    key: "self-reports",
+    workflowId: "SBtrX3tY3OKT8qzn",
+    name: "Data Intelligence · Agent Self-Reports",
+    does: "Writes every agent's work report now (the self-report sheet and the Library files) instead of waiting for each agent's report time.",
+    never: "No AI. It only reads n8n, GitHub and Atlas, and writes its own sheet and Library files.",
+    dailyCap: 2,
+    fields: [],
+  },
+  {
+    key: "missed-runs",
+    workflowId: "u3B7KFesmHzyEimO",
+    name: "Flow · 5 Missed run check",
+    does: "Checks that Shop follow ups, Reply reminders, the Monday digest and the weekly sales email ran on time, and posts the result to Atlas.",
+    never: "No AI. It emails only your ops address, and only when something is late.",
+    dailyCap: 3,
+    fields: [],
+  },
+  {
+    key: "registry-sync",
+    workflowId: "JCjTTvb7qZLpVXhs",
+    name: "Atlas · Agent Registry",
+    does: "Updates the Atlas Agent Registry sheet from the catalog, n8n and the Atlas feed, and sends Atlas the fresh copy.",
+    never: "No AI. It writes only to the registry sheet.",
+    dailyCap: 3,
+    fields: [],
+  },
+  {
+    key: "security-sheet",
+    workflowId: "ArdLbnah1KgzAh7B",
+    name: "Connor Walsh · Security Sheet",
+    does: "Reads GitHub alerts, branch protection and CI for the Atlas repos into the Atlas Security Data sheet, and adds a Library version.",
+    never: "No AI. GitHub is read only: it never changes a repository or an alert.",
+    dailyCap: 3,
+    fields: [],
+  },
 ];
 
 export const startableByKey = (key: string) => STARTABLE.find((w) => w.key === key);

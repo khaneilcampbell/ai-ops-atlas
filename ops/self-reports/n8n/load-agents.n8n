@@ -105,7 +105,8 @@ try {
   for (const m of t.matchAll(/\{ id: "([\w-]+)", name: "([^"]+)", purpose: "([^"]+)", agents: \[([^\]]*)\](?:, skills: \[([^\]]*)\])?/g)) teams.push({ id: m[1], name: m[2], purpose: m[3], agents: [...m[4].matchAll(/"([\w-]+)"/g)].map((x) => x[1]), skills: [...(m[5] || '').matchAll(/"([\w-]+)"/g)].map((x) => x[1]) });
 } catch (e) { /* not reachable: reports say the team is unknown */ }
 if (!teams.length) teamsSource = 'Not read: src/catalog/essentialRoles.ts was not reachable';
-const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted;
+// A signed start from Atlas (Run now, node "Atlas Start") is a hand run too: every agent reports.
+const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted || !!$('Atlas Start').isExecuted;
 const now = DateTime.now().setZone(TZ);
 const nowMin = now.hour * 60 + now.minute;
 const toMin = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
