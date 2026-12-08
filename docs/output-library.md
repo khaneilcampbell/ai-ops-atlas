@@ -1,5 +1,8 @@
 # Output Library
 
+> Growing into the **Atlas Intelligence Library**: categories, execution bundles and native viewers.
+> Assessment, migration and phase tracker: [intelligence-library.md](intelligence-library.md).
+
 Every deliverable agents and workflows produce (reports, text, images, spreadsheets, documents, PDFs)
 kept in one place, with where it came from. Open it from the **Library** button in the map toolbar,
 or from the **Knowledge & Research Center** building (`service:financial:financial-planning`, module
@@ -54,6 +57,9 @@ it can't list or read anything).
 (Opportunity Scout, Product Lab) is also archived as a JSON report version. Reports still held in D1
 (the newest 20 per agent) are archived automatically when the Library first opens with storage connected
 (`POST /api/outputs/reconcile`, signed-in page; safe to repeat). Reports already pruned are not claimed.
+
+Optional fields (category, executive summary, tags, confidentiality, report templates) and the
+warnings the hook returns: [artifact-publishing-contract.md](artifact-publishing-contract.md).
 
 ## Reading (signed-in page)
 

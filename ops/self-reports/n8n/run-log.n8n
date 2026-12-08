@@ -13,5 +13,11 @@ if ($('Library Entry').isExecuted) {
     if (r.statusCode === 202 && !x.message) return s.file + ' ' + (x.duplicate ? 'duplicate' : 'added') + (x.outputId ? ' ' + x.outputId : '');
     const msg = s.file + ' failed (' + (r.statusCode || 'no answer') + (x.message || (r.body && r.body.message) ? ': ' + String(x.message || r.body.message).slice(0, 120) : '') + ')'; problems.push(msg); return msg; }).join('; ');
 }
+// Runs recorded in the Atlas database (Plan Run Mirror -> Record Runs in Atlas); a refused batch is a problem with a retry.
+if ($('Record Runs in Atlas').isExecuted) {
+  const res = $('Record Runs in Atlas').all().map((i) => i.json || {});
+  res.forEach((r, i) => { if (r.statusCode !== 200) problems.push('Atlas runs batch ' + (i + 1) + ' not recorded (' + (r.statusCode || 'no answer') + (r.body && r.body.message ? ': ' + String(r.body.message).slice(0, 120) : '') + ')');
+    else if (r.body && Array.isArray(r.body.refused) && r.body.refused.length) problems.push('Atlas runs batch ' + (i + 1) + ': ' + r.body.refused.length + ' refused (' + String(r.body.refused[0].reason).slice(0, 120) + ')'); });
+}
 return [{ json: { run_at: B.now, execution: $execution.id, mode: $execution.mode, agents_reported: B.rows.map((r) => r.agent).join(', '), runs_seen: k.runs, failed: k.failed, recommendations: k.recs,
   sources: B.sources.map((s) => s.source + ': ' + s.availability).join('; '), library: lib, engine, problems: problems.join('; ') || 'None', retry: problems.length ? retry : '' } }];

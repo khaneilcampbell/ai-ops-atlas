@@ -111,11 +111,47 @@ Each agent may carry a `registry` block. Every field is optional: anything left 
         known_issues: []
         improvements: []
         last_review: 2026-10-27
+      contract:                          # Agent Mission Contract, 12 parts (AI agents in use + Executive/Engineer/QA)
+        version: 1
+        reviewed: 2026-12-06
+        purpose: One sentence            # 1 strategic purpose
+        serves: [LS-003, LS-004]         # 2 goal codes: Life Strategy seeds, BJR-###, OBJ-###
+        owns: [LS-004]                   # 3 goals it owns, exactly as atlas.goals owner_agent_id has them
+        accountable_to: Khaneil          # 3
+        automations:                     # 4 every automation it owns, by intelligence level
+          atlas-sales-feed: observe      #   observe | understand | decide | execute | adapt
+        plays:                           # 5 objective-driven plays
+          - key: weekly-revenue          # recorded runs carry play:<key>
+            title: Measure weekly revenue
+            serves: [LS-004]             # a subset of the contract's serves
+            level: observe
+            evidence: {state: planned}   # verified | configured | simulated | planned; proof: required unless planned
+            trigger: schedule            # 6 schedule | event | on_request
+            cadence: "0 9 * * 1"         # cron, New York time, scheduled plays only
+            inputs: [Recorded sales]     # 6
+            runs: [atlas-sales-feed]     # automations this agent owns, or its own id
+            work_kind: commercial.metrics  # optional WORK_KINDS id (src/missions/departments.ts)
+            deliverable: {key: weekly-revenue, format: measurement, home: goal_measurements}  # 7
+            done_when: What makes one run count as done
+            verify: {by: khaneil, evidence: [goal_measurements row]}  # 9 khaneil or another agent, never itself
+            measures: LS-004             # optional: the goal whose goal_measurements it writes
+        kpis:                            # 8 outcomes, never run counts
+          - {name: Monthly revenue, goal: LS-004, unit: usd, target: "$1,000", source: goal_measurements}
+        collaborates: [commerce-operations-manager]  # 10
+        authority:                       # 11 autonomy no higher than governance.autonomy
+          autonomy: 1
+          approvals: [financial]         # SENSITIVE_CATEGORIES in src/tasks/types.ts
+          never: [Move money]
+        budget:                          # 12
+          monthly_cap_usd: 0             # model spend ceiling for all its plays; 0 = model-free
+          stop_when: [Khaneil turns on the emergency stop]
 ```
 
 Tool permissions stay in the agent's existing `permissions` list, so there is one place for them.
 
 Runbooks for cataloged agents live in [`docs/runbooks/`](../docs/runbooks), one file per project with a section per agent. Agents in other repositories link to them by full URL. Set `last_review` only when someone has checked the entry against the code.
+
+**Mission contracts.** `contract` links an agent to the strategic objectives it serves (the goal codes in `atlas.goals`; programs Ascend, Genesis and Frontier in `src/strategy/programs.ts` only group them) and lists the plays it runs for them. It grants nothing and moves no goal: permissions, autonomy, approvals and goal owners stay where they are. A play's evidence says whether a recorded run proves it (verified), it is built but unproven (configured), only shown in the app (simulated), or not built (planned); a run is never an outcome, so KPIs read goal_measurements, Khaneil's confirmation, accepted mission deliverables or run_feedback. `src/missions/agentContracts.ts` checks every contract against the whole catalog: known goal codes, owners matching atlas.goals, every owned automation classified, owned runs, work kinds, cron, sensitive categories, autonomy ceiling and independent verification.
 
 **Targets versus observations.** A KPI's `target` is written by a person. Its observed value is computed by the app from a live source named by `measure` and `observe`, and is never stored in YAML. Without a live source the app shows **Not connected**.
 

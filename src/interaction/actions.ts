@@ -51,6 +51,11 @@ export const OBJECT_ACTIONS: Record<ObjectType, readonly ActionId[]> = {
   coffee_machine: ["make_coffee", "inspect"],
   vehicle: ["drive", "inspect"],
   recreation: ["play", "inspect"],
+  // The city (Living City step 4): every action here is free time on the map, simulated.
+  bench: ["sit", "relax", "inspect"],
+  display: ["browse", "inspect"],
+  grandstand: ["sit", "relax", "inspect"],
+  deck: ["relax", "sit", "inspect"],
 };
 
 /** Actions that occupy the object (count against its capacity). */

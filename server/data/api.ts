@@ -16,6 +16,12 @@
 //   POST approvals/<id>/decision      approve or reject (Khaneil only)
 //   GET  objectives                   Benjaire's stored objectives (Khaneil only; server/data/objectives.ts)
 //   POST objectives/<code>/activate   store an objective as an active goal with a date and budget (Khaneil only)
+//   GET  strategy                     Life Strategy goals and measurements (Khaneil only; server/data/strategy.ts)
+//   POST strategy/<code>/confirm      confirm a draft goal with its target, date and budget (Khaneil only)
+//   POST strategy/<code>/status       pause, resume, mark achieved, drop or archive (Khaneil only)
+//   POST strategy/<code>/measurements record a verified measurement (Khaneil only)
+//   POST strategy/decisions           record a strategic decision with its options (Khaneil only; 0010)
+//   POST strategy/decisions/<id>/outcome  record what happened and what he learned (Khaneil only)
 //
 // Agent memory (migration 0003, server/memory/service.ts; docs/agent-memory.md):
 //   POST memory/prepare               before a job runs: create, update, skip, wait, resume, retry,
@@ -24,6 +30,9 @@
 //   POST memory                       working or operational memory (Idempotency-Key header)
 //   POST memory/<id>/review           verify, dispute, revise or retire (Khaneil only)
 //   GET  memory/agents/<agentId>      one agent's memory, runs and performance
+//   GET  memory/center                the Memory Intelligence Center: every live memory with links,
+//                                     timeline and reuse (Khaneil only; server/memory/center.ts)
+//   GET  memory/ask?q=                Ask Memory: extractive answer from memory the caller may read
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST maintenance/sweep            mark stale runs timed out, expire working memory (Khaneil only)
 //   GET  reports/agents               per-agent counts for the daily self-reports (server/data/agentReports.ts)
@@ -55,14 +64,20 @@ import { reply } from "../http";
 import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
+import { ask, memoryCenter } from "../memory/center";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
-import { agentReports } from "./agentReports";
+import { agentReports, missionsReady } from "./agentReports";
 import { activateObjective, listObjectiveGoals, objectiveGoals } from "./objectives";
-import { agentFor, areasOf, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
+import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, setGoalStatus, strategySnapshot } from "./strategy";
+import { dataHealth, windowHoursOf } from "./health";
+import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 
 export interface DataEnv extends DbEnv {
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
   ATLAS_DATA_KEYS?: string;
+  /** The self-reports key on its own, so it can be added without retyping the other keys (read as "self-reports:<key>"). */
+  ATLAS_SELF_REPORTS_KEY?: string;
   /** The website sync key the Mac app already holds (Settings → Website sync); reads the overview only. */
   USAGE_SYNC_TOKEN?: string;
 }
@@ -71,6 +86,10 @@ export const MAX_BODY_BYTES = 64 * 1024;
 export const CONTEXT_LIMIT = 10;
 export const CONTEXT_MAX = 25;
 const SERVICE = "atlas-data";
+
+/** Every agent key the site accepts: ATLAS_DATA_KEYS plus the self-reports key kept in its own secret. */
+export const dataKeysOf = (env: DataEnv): string =>
+  [env.ATLAS_DATA_KEYS ?? "", env.ATLAS_SELF_REPORTS_KEY?.trim() ? `self-reports:${env.ATLAS_SELF_REPORTS_KEY.trim()}` : ""].filter(Boolean).join(",");
 
 type Answer = { status: number; body: unknown };
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
@@ -95,7 +114,7 @@ export function forOwner(req: Request, env: DataEnv, path: string, deps: Deps = 
 
 /** /api/hooks/data/*: an agent key from ATLAS_DATA_KEYS, or nothing. */
 export async function forAgent(req: Request, env: DataEnv, path: string, deps: Deps = {}): Promise<Response> {
-  const actor = agentFor(req, env.ATLAS_DATA_KEYS);
+  const actor = agentFor(req, dataKeysOf(env));
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
     return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });
@@ -268,19 +287,23 @@ function routeOf(method: string, p: string[]): Route | null {
   const [a, b, c, d] = p;
   if (method === "GET" && a === "status" && !b) return { name: "status", run: async ({ db, env }) => ok(await statusOf(env, db)) };
   if (method === "GET" && a === "overview" && !b) return { name: "overview", ownerOnly: true, run: overview };
+  if (method === "GET" && a === "health" && !b) return { name: "health", ownerOnly: true, run: async ({ db, url }) => ok(await dataHealth(db, { windowHours: windowHoursOf(url.searchParams.get("hours")) })) };
   if (method === "GET" && a === "context" && !b) return { name: "context", run: context };
   if (a === "records" && b && isFactTable(b)) {
     if (method === "GET" && c && !d) return { name: "record.read", table: () => b, run: readRecord };
     if (method === "POST" && !c) return { name: "record.write", idempotent: true, table: () => b, run: writeRecord };
   }
   if (method === "POST" && a === "runs" && !b) return { name: "run.write", run: writeRun };
+  if (method === "POST" && a === "runs" && b === "mirror" && !c) return { name: "run.mirror", run: mirrorRuns };
   if (method === "GET" && a === "reports" && b === "agents" && !c)
-    return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db))) : no(403, "This key can't read agent reports.")) };
+    return { name: "reports.agents", run: async ({ db, actor }) => (canReadAgentReports(actor) ? ok(await agentReports(db, await memoryReady(db), await missionsReady(db))) : no(403, "This key can't read agent reports.")) };
   if (method === "POST" && a === "notes" && !b) return { name: "note.write", idempotent: true, run: writeNote };
   const mem = (name: string, run: (c: MemoryCtx) => Promise<Answer>, extra: Partial<Route> = {}): Route => ({ name, ...extra, run: async (c) => ((await memoryReady(c.db)) ? run(c) : NOT_MIGRATED) });
   if (a === "memory") {
     if (method === "POST" && b === "prepare" && !c) return mem("memory.prepare", prepare);
     if (method === "GET" && b === "search" && !c) return mem("memory.search", search);
+    if (method === "GET" && b === "center" && !c) return mem("memory.center", memoryCenter, { ownerOnly: true });
+    if (method === "GET" && b === "ask" && !c) return mem("memory.ask", ask);
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
     if (method === "POST" && b && c === "review" && !d) return mem("memory.review", reviewMemory, { ownerOnly: true, idempotent: true });
@@ -289,6 +312,14 @@ function routeOf(method: string, p: string[]): Route | null {
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
   if (method === "GET" && a === "objectives" && !b) return { name: "objectives.list", ownerOnly: true, run: ({ db }) => listObjectiveGoals(db) };
   if (method === "POST" && a === "objectives" && b && c === "activate" && !d) return { name: "objectives.activate", ownerOnly: true, idempotent: true, run: ({ db, body }) => activateObjective(db, b, body) };
+  if (a === "strategy") {
+    if (method === "GET" && !b) return { name: "strategy.read", ownerOnly: true, run: ({ db }) => readStrategy(db) };
+    if (method === "POST" && b === "decisions" && !c) return { name: "strategy.decision", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordDecision(db, body) };
+    if (method === "POST" && b === "decisions" && c && d === "outcome") return { name: "strategy.outcome", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordOutcome(db, c, body) };
+    if (method === "POST" && b && c === "confirm" && !d) return { name: "strategy.confirm", ownerOnly: true, idempotent: true, run: ({ db, body }) => confirmGoal(db, b, body) };
+    if (method === "POST" && b && c === "status" && !d) return { name: "strategy.status", ownerOnly: true, idempotent: true, run: ({ db, body }) => setGoalStatus(db, b, body) };
+    if (method === "POST" && b && c === "measurements" && !d) return { name: "strategy.measure", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordMeasurement(db, b, body) };
+  }
   if (a === "approvals") {
     if (method === "POST" && !b) return { name: "approval.request", idempotent: true, run: requestApproval };
     if (method === "GET" && b && !c) return { name: "approval.read", run: readApproval };
@@ -301,7 +332,7 @@ function routeOf(method: string, p: string[]): Route | null {
 
 export async function statusOf(env: DataEnv, db?: Db): Promise<DataStatus> {
   if (!db && !connectionStringOf(env)) return { state: "not-configured", need: "Bind the Hyperdrive config as ATLAS_DB on the Pages project (docs/data-foundation.md)." };
-  const agentKeys = parseKeys(env.ATLAS_DATA_KEYS).length;
+  const agentKeys = parseKeys(dataKeysOf(env)).length;
   const check = async (d: Db) => {
     const [row] = await d.query<{ v: number | null }>("SELECT max(version) AS v FROM atlas.schema_migrations");
     return { state: "ok" as const, schemaVersion: Number(row?.v ?? 0), agentKeys };
@@ -592,6 +623,17 @@ async function writeRun({ db, actor, body }: Ctx): Promise<Answer> {
   return ok({ result: inserted.length ? "recorded" : "updated", run }, inserted.length ? 201 : 200);
 }
 
+/** POST runs/mirror: { runs: [...] } from the self-reports workflow (server/data/runRecorder.ts). */
+async function mirrorRuns({ db, actor, body }: Ctx): Promise<Answer> {
+  if (!canMirrorRuns(actor)) return no(403, "This key can't record other agents' runs.");
+  const runs = (body as { runs?: unknown } | null)?.runs;
+  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((k) => k !== "runs")) return no(400, 'The body must be { "runs": [...] }.');
+  if (!Array.isArray(runs) || !runs.length) return no(400, "runs must be a list of at least one run.");
+  if (runs.length > MAX_RUNS_PER_CALL) return no(413, `Send at most ${MAX_RUNS_PER_CALL} runs per call.`);
+  const r = await recordAgentRuns(db, runs, { memoryReady: await memoryReady(db) });
+  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, handoffsQueued: r.handoffsQueued, refused: r.refused });
+}
+
 async function writeNote({ db, actor, body }: Ctx): Promise<Answer> {
   const parsed = parseNoteWrite(body);
   if (!parsed.ok) return no(400, parsed.error);
@@ -700,6 +742,7 @@ async function overview({ db, env, actor }: Ctx): Promise<Answer> {
     counts: { runs24h: Number(counts.runs24h), runsFailed24h: Number(counts.failed24h), approvalsPending: Number(counts.pending), tasksOpen: Number(counts.open) },
     memory: v3 ? await memoryOverview(db) : null,
     objectives: await objectiveGoals(db),
+    strategy: await strategySnapshot(db),
   };
   return ok(answer);
 }

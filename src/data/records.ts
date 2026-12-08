@@ -5,7 +5,14 @@
 // checked here for required fields, allowed values, lengths and ids, and unknown fields are refused.
 
 import { TASK_PRIORITIES, TASK_SOURCES, TASK_STATUSES } from "../tasks/types";
+import type { PendingApprovalRow, StoredDecisionRow } from "../strategy/decisions";
+import type { StoredGoalRow, StoredMeasurementRow } from "../strategy/stored";
 import type { MemoryOverview } from "./memory";
+
+/** Where the Atlas database lives (server/data/db.ts; Supabase project "atlas"). Shown in fine print under each database view. */
+export const DATABASE_HOST = 'Supabase Postgres · project "atlas" · via Cloudflare Hyperdrive';
+/** The Atlas project in the Supabase dashboard (opens only for someone signed in to its Supabase organization). */
+export const DATABASE_URL = "https://supabase.com/dashboard/project/rbpvyoaggwysyrxwmndm";
 
 export const AREAS = ["business", "projects", "career", "life", "finance"] as const;
 export type Area = (typeof AREAS)[number];
@@ -397,6 +404,8 @@ export interface DataOverview {
   counts: { runsFailed24h: number; runs24h: number; approvalsPending: number; tasksOpen: number };
   /** Agent memory (migration 0003); null until that migration is applied. */
   memory?: MemoryOverview | null;
+  /** Life Strategy goals and measurements (migration 0007), so the Mac app shows what was confirmed on the web. */
+  strategy?: { goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null } | null;
   /** Benjaire's stored objectives (migration 0007), so the Mac app shows what was activated on the web. */
   objectives?: ObjectiveGoalRow[] | null;
 }

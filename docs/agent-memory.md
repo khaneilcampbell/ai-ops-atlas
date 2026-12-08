@@ -7,7 +7,8 @@ store, no model calls: every decision is a query and fixed rules.
 
 Code: `db/migrations/0003_agent_memory.sql` (+ `.down.sql`), `server/memory/service.ts`,
 `src/data/memory.ts` (checks and shapes shared with the page), routes in `server/data/api.ts`,
-UI in `src/views/tasks/MemoryPanels.tsx`. Tests: `server/memory/memory.test.ts`.
+UI in `src/views/tasks/MemoryPanels.tsx`. Tests: `server/memory/memory.test.ts`. The Memory
+Intelligence Center built on top of it (center, Ask Memory, mission retrieval): [memory-intelligence.md](memory-intelligence.md).
 
 ## Architecture assessment (Nov 22, 2026)
 
