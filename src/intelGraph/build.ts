@@ -2,8 +2,8 @@ import { BENJAIRE_OBJECTIVES, type StrategicObjective } from "../business/object
 import { isAiAgent, servicesOf } from "../catalog/roles";
 import type { Agent, Catalog } from "../catalog/types";
 import type { DataHealthState } from "../data/client";
-import { HOSTS } from "../infra/hosts";
-import { AGENT_GRANTS, CAPABILITIES } from "../intelligence/capabilities";
+import { HOSTS, type HostStatus } from "../infra/hosts";
+import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS, type Capability } from "../intelligence/capabilities";
 import { DEPARTMENTS } from "../missions/departments";
 import { n8nWorkflowIds } from "../n8n/links";
 import type { N8nState } from "../n8n/runs";
@@ -44,6 +44,14 @@ export interface AgentMemoryEvidence {
   lastAt: string | null;
 }
 
+/** One read-only check of an outside service: ok true means it answered as expected. */
+export interface IntegrationEvidence {
+  ok: boolean;
+  at: string | null;
+  /** Which check answered, such as "/api/business sales read". */
+  via: string;
+}
+
 export interface GraphInputs {
   catalog: Catalog;
   /** Live n8n workflows and recent runs (src/n8n/runs.ts). */
@@ -54,6 +62,10 @@ export interface GraphInputs {
   dataHealth?: DataHealthState;
   /** Memory records per agent id (memory center, owner only). */
   memoryByAgent?: ReadonlyMap<string, AgentMemoryEvidence>;
+  /** Production deploy status per hosts.ts id (src/infra/hosts.ts hostStatus). */
+  hosts?: ReadonlyMap<string, HostStatus>;
+  /** Read-only checks of outside services by integration key (stripe, cloudflare, splunk, canva…). */
+  integrations?: ReadonlyMap<string, IntegrationEvidence>;
   /** Benjaire objectives; defaults to the list in src/business/objectives.ts. */
   objectives?: readonly StrategicObjective[];
   now?: Date;
@@ -101,6 +113,26 @@ export function workflowTruth(w: Pick<N8nWorkflowRuns, "active" | "runs" | "save
   if (!w.active) return { truth: "configured", reason: "draft in n8n (not published)", at: null };
   if (w.savesSuccess === false) return { truth: "configured", reason: "published; n8n doesn't save successful runs, so only failures would show", at: null };
   return { truth: "configured", reason: "published in n8n; no recent run recorded", at: null };
+}
+
+/** A skill only Khaneil starts: Touch ID in the Mac app, or never from Atlas at all. Never granted to agents. */
+export const khaneilOnlySkill = (c: Pick<Capability, "adapter" | "neverFromAtlas">) => !!c.neverFromAtlas || c.adapter === "github-touchid";
+
+/** Services with no read-only check anywhere in Atlas yet, and why. */
+const NO_CHECK: Record<string, string> = {
+  splunk: "no read-only check exists: the Splunk lab runs locally, outside Atlas",
+  canva: "no read-only check exists: Canva is used only inside n8n workflows",
+};
+
+/** Evidence for an integration: an explicit check, else Cloudflare from Atlas web's Pages deploy. */
+function integrationEvidence(input: GraphInputs, key: string): IntegrationEvidence | null {
+  const direct = input.integrations?.get(key);
+  if (direct) return direct;
+  if (key === "cloudflare") {
+    const web = input.hosts?.get("atlas-web");
+    if (web && (web.health === "live" || web.health === "failing")) return { ok: web.health === "live", at: web.latest?.at ?? null, via: "Atlas web Cloudflare Pages deploy check" };
+  }
+  return null;
 }
 
 class Builder {
@@ -170,7 +202,9 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
   b.node({ id: ATLAS, kind: "control-plane", label: "Atlas", purpose: "Mission engine, Task Center and Executive: plans work, assigns agents, waits for approvals and records results.", domain: "mission-control", truth: "configured", truthReason: "the app and its server routes; health comes from the services below", provenance: [code("server/missions/engine.ts"), code("src/executive/")], ref: "atlas", target: { kind: "view", view: "overview" } });
 
   for (const h of HOSTS) {
-    b.node({ id: nodeId("infrastructure", h.id), kind: "infrastructure", label: h.name, purpose: `Runs on ${h.host}, deploys from ${h.repository}.`, domain: "infrastructure", truth: "unknown", truthReason: "deploy status not read by the Explorer yet", provenance: [code("src/infra/hosts.ts", "hosts")], ref: h.id, target: { kind: "url", url: safeUrl(h.console.url) } });
+    const st = input.hosts?.get(h.id);
+    const truth: Truth = !st ? "unknown" : st.health === "live" ? "verified" : st.health === "failing" ? "failed" : st.health === "deploying" ? "executing" : "unknown";
+    b.node({ id: nodeId("infrastructure", h.id), kind: "infrastructure", label: h.name, purpose: `Runs on ${h.host}, deploys from ${h.repository}.`, domain: "infrastructure", truth, truthReason: st ? `production deploy: ${st.health}` : "deploy status not read", provenance: [code("src/infra/hosts.ts", "hosts")], ref: h.id, target: { kind: "url", url: safeUrl(h.console.url) }, lastEvidenceAt: st?.latest?.at ?? null });
   }
   b.node({ id: HYPERDRIVE, kind: "infrastructure", label: "Cloudflare Hyperdrive", purpose: "Pools the site's database connections (binding ATLAS_DB) and keeps the password out of the code.", domain: "infrastructure", truth: health ? "verified" : "unknown", truthReason: health ? "a database health check went through it" : "no database health check read", provenance: [code("server/data/db.ts")], ref: "ATLAS_DB", lastEvidenceAt: health?.checkedAt ?? null });
   b.node({ id: SUPABASE, kind: "database", label: "Supabase Postgres (schema atlas)", purpose: "Shared records: goals, missions, runs, memory, decisions.", domain: "infrastructure", truth: health ? "verified" : input.dataHealth?.state === "error" ? "failed" : "unknown", truthReason: health ? `health check answered in ${health.latencyMs} ms` : input.dataHealth?.state === "error" ? input.dataHealth.message : "no database health check read", provenance: [code("db/migrations/"), ...(health ? [{ source: "data-health" as const, ref: "/api/data/health", observedAt: health.checkedAt }] : [])], ref: "atlas", lastEvidenceAt: health?.checkedAt ?? null });
@@ -298,7 +332,8 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
   for (const s of servicesOf(agents)) {
     if (s.id === "n8n") continue; // n8n is infrastructure here, linked above.
     const id = nodeId("integration", s.id);
-    b.node({ id, kind: "integration", label: s.vendor, purpose: s.name, domain: "infrastructure", truth: "configured", truthReason: "named in manifests; Atlas doesn't check its connection", provenance: [code("catalog responsibilities.tools", "catalog")], ref: s.id });
+    const ev = integrationEvidence(input, s.id);
+    b.node({ id, kind: "integration", label: s.vendor, purpose: s.name, domain: "infrastructure", truth: ev ? (ev.ok ? "verified" : "failed") : "configured", truthReason: ev ? `${ev.ok ? "answered" : "failed"}: ${ev.via}` : NO_CHECK[s.id] ?? "named in manifests; no read-only check passed in", provenance: [code("catalog responsibilities.tools", "catalog")], ref: s.id, lastEvidenceAt: ev?.at ?? null });
     for (const u of s.users) b.edge(isAiAgent(u) ? nodeId("agent", u.id) : nodeId(automationKind(u), u.id), "depends-on", id, code(fileOf(u, catalog.projects), "catalog"));
   }
   for (const w of n8nOk?.workflows ?? []) {
@@ -312,17 +347,22 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
   }
 
   // --- Skills and memory access (capability grants) -------------------------------------------
-  const granted = new Set(Object.values(AGENT_GRANTS).flat());
+  const granted = new Set([...Object.values(AGENT_GRANTS), ...Object.values(MEMORY_GRANTS)].flat());
   for (const c of CAPABILITIES) {
-    b.node({ id: nodeId("skill", c.id), kind: "skill", label: c.name, purpose: c.description, domain: "agents", truth: c.adapter === "none" ? "proposed" : granted.has(c.id) ? "configured" : "configured", truthReason: c.adapter === "none" ? "Atlas has no way to run it" : granted.has(c.id) ? "granted; runs not traced per skill" : "granted to no agent", provenance: [code("src/intelligence/capabilities.ts", "capabilities")], ref: c.id });
+    const khaneilOnly = khaneilOnlySkill(c);
+    const reason = khaneilOnly ? "Khaneil only: runs from his own approval (Touch ID or an approval form), never from an agent" : c.adapter === "none" ? "Atlas has no way to run it" : granted.has(c.id) ? "granted; runs not traced per skill" : "granted to no agent";
+    b.node({ id: nodeId("skill", c.id), kind: "skill", label: khaneilOnly ? `${c.name} (Khaneil only)` : c.name, purpose: c.description, domain: "agents", truth: c.adapter === "none" && !khaneilOnly ? "proposed" : "configured", truthReason: reason, provenance: [code("src/intelligence/capabilities.ts", "capabilities")], ref: c.id });
+    if (khaneilOnly) b.edge(ATLAS, "executes", nodeId("skill", c.id), code("src/intelligence/capabilities.ts", "capabilities"), { note: "only on Khaneil's approval" });
   }
-  for (const [agentId, caps] of Object.entries(AGENT_GRANTS)) {
+  const grants = new Map<string, string[]>(Object.entries(AGENT_GRANTS).map(([k, v]) => [k, [...v]]));
+  for (const [k, v] of Object.entries(MEMORY_GRANTS)) grants.set(k, [...new Set([...(grants.get(k) ?? []), ...v])]);
+  for (const [agentId, caps] of grants) {
     // An agent, or an automation that holds grants (Atlas Executive, Engineering Division).
     const item = agents.find((x) => x.id === agentId);
     if (!item) continue; // Grants for plan steps that aren't catalog entries.
     const agent = isAiAgent(item) ? nodeId("agent", item.id) : nodeId(automationKind(item), item.id);
     for (const c of caps) {
-      b.edge(agent, "executes", nodeId("skill", c), code("src/intelligence/capabilities.ts AGENT_GRANTS", "capabilities"));
+      b.edge(agent, "executes", nodeId("skill", c), code(`src/intelligence/capabilities.ts ${AGENT_GRANTS[agentId]?.includes(c) ? "AGENT_GRANTS" : "MEMORY_GRANTS"}`, "capabilities"));
       if (c === "memory.retrieve") b.edge(agent, "retrieves-context-from", AGENT_MEMORY, code("AGENT_GRANTS memory.retrieve", "capabilities"));
       if (c === "memory.write_working" || c === "memory.propose_operational") b.edge(agent, "writes-to", AGENT_MEMORY, code(`AGENT_GRANTS ${c}`, "capabilities"));
     }

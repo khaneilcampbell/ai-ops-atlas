@@ -2823,6 +2823,7 @@ agents:
           - Catalog
           runs:
           - atlas-system-health-check
+          - budget-credit-watch
           work_kind: monitor.health
           deliverable:
             key: health-findings

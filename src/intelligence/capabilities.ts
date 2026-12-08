@@ -91,6 +91,15 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "documentation-lead": ENGINEERING_READ,
 };
 
+/**
+ * Memory access for agents with no other Atlas grants (Intelligence Explorer gap fix, Khaneil 2026-12-08):
+ * read their own building's memory and keep 7-day working notes there. Kept apart from AGENT_GRANTS on
+ * purpose: a memory grant never makes an agent eligible for live mission work, model routing or tools.
+ */
+export const MEMORY_GRANTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  ["atlas-engineering-review", "trade-desk", "market-research", "benjaire-shop-manager", "benjaire-ops-monitor", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
+);
+
 export const capability = (id: string) => CAPABILITIES.find((c) => c.id === id);
 
 export function grantsFor(agentId: string): Capability[] {

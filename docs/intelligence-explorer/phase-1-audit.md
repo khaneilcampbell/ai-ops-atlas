@@ -71,6 +71,20 @@ Built from main with no live source (what any visitor sees before n8n and the da
   - 2 skills granted to nobody (Run a GitHub workflow, Publish a product).
   - 0 automations without an owner, 0 objectives without an agent.
 
+Fixed on 2026-12-08 (gap-fix PR, stacked on #656):
+  - The 11 agents get memory access in a new `MEMORY_GRANTS` record (read their own building's
+    memory, 7-day working notes there). It's separate from `AGENT_GRANTS`, so it never makes an
+    agent eligible for live mission work, model routing or tools. The memory service already scopes
+    reads by building, and nothing about how it enforces that has changed.
+  - Budget and Credit Watch runs in Priya's daily health-check play (LS-009). Daily AI Job Feed
+    runs in Grace's role-qualification play (LS-001).
+  - Run a GitHub workflow and Publish a product are marked Khaneil-only: they never go to agents
+    and aren't counted as unused.
+  - Integrations: `buildIntelGraph` now takes `hosts` (deploy status) and `integrations` (read-only
+    checks). Cloudflare is verified from the Atlas web Pages deploy. Stripe is verified from the sales
+    read once Phase 2 passes it in. Splunk and Canva have no read-only check anywhere in Atlas, so they
+    stay flagged and the reason is shown.
+
 With the live overlay the app adds: workflow truth from n8n runs, workflows switched on in n8n but
 missing from the catalog, agent truth from telemetry, run and memory counts from the database.
 

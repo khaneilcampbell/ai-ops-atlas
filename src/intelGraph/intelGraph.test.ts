@@ -149,3 +149,41 @@ describe("queries", () => {
     expect(filterNodes(base, { truths: ["verified"] }).length).toBe(1);
   });
 });
+
+describe("gap fixes (2026-12-08)", () => {
+  const gaps = detectGaps(base);
+  const kinds = (k: string) => gaps.filter((g) => g.kind === k).map((g) => g.label);
+
+  it("leaves no agent without memory access or a way to keep what it learns", () => {
+    expect(kinds("agent-without-memory")).toEqual([]);
+    expect(kinds("missing-feedback-loop")).toEqual([]);
+  });
+
+  it("leaves no automation outside a goal, and no agent or goal unowned", () => {
+    for (const k of ["workflow-without-objective", "workflow-without-owner", "agent-without-objective", "objective-without-agent", "agent-without-workflow", "isolated"]) expect(kinds(k), k).toEqual([]);
+  });
+
+  it("keeps Khaneil-only skills away from agents and out of the unused list", () => {
+    expect(kinds("unused-skill")).toEqual([]);
+    for (const id of ["skill:github.run_workflow", "skill:shop.publish"]) {
+      expect(base.nodes.find((n) => n.id === id)?.label).toMatch(/\(Khaneil only\)$/);
+      expect(base.edges.filter((e) => e.to === id).map((e) => e.from)).toEqual(["control-plane:atlas"]);
+    }
+  });
+
+  it("marks an integration verified only from a read-only check, and Cloudflare from the Pages deploy", () => {
+    expect(kinds("unverified-integration").sort()).toEqual(["Canva", "Cloudflare", "Splunk", "Stripe"]);
+    const deploy = { id: "d", state: "success", at: "2026-12-08T06:00:00Z", finishedAt: null, sha: "abc", url: "https://x.test" } as const;
+    const g = buildIntelGraph({
+      catalog,
+      now: NOW,
+      hosts: new Map([["atlas-web", { health: "live" as const, latest: deploy, live: deploy }]]),
+      integrations: new Map([["stripe", { ok: true, at: "2026-12-08T07:00:00Z", via: "sales read" }]]),
+    });
+    const still = detectGaps(g).filter((x) => x.kind === "unverified-integration").map((x) => x.label).sort();
+    expect(still).toEqual(["Canva", "Splunk"]);
+    expect(g.nodes.find((n) => n.id === "integration:splunk")?.truthReason).toMatch(/no read-only check exists/);
+    expect(g.nodes.find((n) => n.id === "infrastructure:atlas-web")).toMatchObject({ truth: "verified", lastEvidenceAt: "2026-12-08T06:00:00Z" });
+  });
+});
+

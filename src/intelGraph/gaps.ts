@@ -70,7 +70,7 @@ export function detectGaps(graph: IntelGraph, ix: GraphIndex = indexGraph(graph)
       if (n8nRead && (n.truth === "verified" || n.truth === "executing") && !n.owner) add("missing-verification", n, "Runs, but no agent is accountable for checking its results.");
     }
     if (n.kind === "objective" && !i.some((e) => e.kind === "contributes-to" && ix.byId.get(e.from)?.kind === "agent")) add("objective-without-agent", n, "No agent contributes to it.");
-    if (n.kind === "skill" && !i.some((e) => e.kind === "executes")) add("unused-skill", n, "Granted to no catalog agent.");
+    if (n.kind === "skill" && !i.some((e) => e.kind === "executes")) add("unused-skill", n, "Granted to no catalog agent, and not a Khaneil-only skill.");
     if (n.kind === "integration" && n.truth !== "verified") add("unverified-integration", n, n.truthReason);
     if (!o.length && !i.length && n.kind !== "skill") add("isolated", n, "No relationship in any source.");
   }
