@@ -113,6 +113,11 @@ describe("Life Strategy routes", () => {
     const [d] = await db.query<{ title: string; description: string; owner_confirmed_at: string | null }>("SELECT title, description, owner_confirmed_at FROM atlas.goals WHERE code = 'LSD-006'");
     expect(d).toMatchObject({ title: "My impact domain", description: "Private summary" });
     expect(d.owner_confirmed_at).toBeTruthy();
+    // Agents: the life-area goal stays out of reach; a business goal they work on is still readable.
+    const [life] = await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = 'LS-011'");
+    const [biz] = await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = 'LS-004'");
+    expect(await agent("GET", `records/goals/${life.id}`)).toBe(404);
+    expect(await agent("GET", `records/goals/${biz.id}`)).toBe(200);
   });
 
   it("keep personal figures in the database and out of agents' reach", async () => {
