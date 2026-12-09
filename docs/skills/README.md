@@ -68,6 +68,23 @@ Today (Dec 9): Eleanor's knowledge-synthesis is Level 2 (4/4 controlled runs, ru
 memory (9 items, read only) passed the quality checks: 6 items kept, 3 duplicate failure lessons proposed
 for retirement, 2 price conflicts flagged unresolved (AgencyAnalytics and DashThis).
 
+### Recording real runs (Level 3 and up)
+
+Two owner-only routes in `server/skills/run.ts` (agents get 403):
+
+- `POST /api/data/skills/<skillId>/run` with `{ "agentId": "documentation-lead" }` runs a rules-only
+  skill on live memory (restricted items never read, earlier skill reports skipped) and grades it with
+  the skill's checks. Nothing is written. Add `"submit": true` to record it: one `agent_runs` row with
+  `input_ref` `skill:<id>@<version>`, cost 0, and one unverified operational memory item (the report,
+  tagged `skill-run`) in the memory review queue. Nothing is retired or merged automatically; a run
+  that fails its checks is refused (422), not recorded.
+- `GET /api/data/skills/evidence` lists recorded skill runs. Verifying the run's memory item in the
+  review queue counts as "keep", disputing it as "reject". These rows are the `runs` input to
+  `proficiency()`.
+
+Only skills in `src/skills/serverTable.ts` run here (today knowledge-synthesis for Eleanor); a test ties
+that table to the registry, the executors and `authorizeSkill`. No migration and no screen change.
+
 ## Not built yet (later pull requests)
 
 Skill selection (`selectSkills`), the n8n Skill Runner on the intelligence gateway (draft PR #663),
