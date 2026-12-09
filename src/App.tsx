@@ -45,6 +45,7 @@ const ReposView = lazy(() => import("./views/Repos").then((m) => ({ default: m.R
 const SettingsView = lazy(() => import("./views/Settings").then((m) => ({ default: m.SettingsView })));
 const IntelligenceView = lazy(() => import("./views/Intelligence").then((m) => ({ default: m.IntelligenceView })));
 const ProjectsView = lazy(() => import("./views/Projects").then((m) => ({ default: m.ProjectsView })));
+const IntelligenceExplorerView = lazy(() => import("./views/intel/IntelligenceExplorer").then((m) => ({ default: m.IntelligenceExplorerView })));
 const GuideView = lazy(() => import("./views/Guide").then((m) => ({ default: m.GuideView })));
 const UsageView = lazy(() => import("./views/Usage").then((m) => ({ default: m.UsageView })));
 const TaskCenterView = lazy(() => import("./views/tasks/TaskCenter").then((m) => ({ default: m.TaskCenterView })));
@@ -58,8 +59,8 @@ const PHONE_BAR: { view: View; label: string; icon: IconName }[] = [
   { view: "map", label: "Map", icon: "map" },
   { view: "agents", label: "Agents", icon: "agents" },
   { view: "overview", label: "Mission", icon: "overview" },
-  // Intel, as in the sidebar, opening on its first tab (the Overview guide); Activity is one of its tabs.
-  { view: "guide", label: "Intel", icon: "spark" },
+  // Intel, as in the sidebar, opening on its first tab (the Explorer); Activity is one of its tabs.
+  { view: "explorer", label: "Intel", icon: "spark" },
 ];
 
 /** The page a section opens on remembers the tab used last this session. */
@@ -232,6 +233,7 @@ export default function App() {
           {view === "automations" && <AgentsView key="automations" kind="automations" />}
           {/* Intel → Repositories: repository intelligence, then the repositories read from GitHub. */}
           {view === "repos" && <><IntelligenceView /><ReposView /></>}
+          {view === "explorer" && <IntelligenceExplorerView />}
           {view === "guide" && <GuideView />}
           {view === "intel" && <AtlasIntelligenceView />}
           {view === "intel-api" && <AtlasApiView />}

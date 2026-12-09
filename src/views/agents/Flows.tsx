@@ -10,6 +10,8 @@ import { identityFor } from "../../registry/identity";
 import type { RegistryEntry } from "../../registry/registry";
 import { NODE_H, NODE_W } from "../../workflows/graph";
 import { relative } from "../../lib/time";
+import { setExplorerFocus } from "../../intelGraph/focus";
+import { useAtlas } from "../../state";
 import "../../styles/board.css";
 
 const BOARD_SHOWN = 4;
@@ -121,6 +123,7 @@ function Step({ e, flow, agents, open, pick }: { e: RegistryEntry; flow: Flow; a
   const into = flow.edges.filter((h) => h.from === e.profile.id).map((h) => h.to);
   const from = flow.edges.filter((h) => h.to === e.profile.id).map((h) => h.from);
   const s = liveState(e);
+  const { setView } = useAtlas();
   return (
     <aside className="card flows-step" aria-label={`${e.profile.title} step`}>
       <div className="eyebrow">Selected step</div>
@@ -140,6 +143,7 @@ function Step({ e, flow, agents, open, pick }: { e: RegistryEntry; flow: Flow; a
       <div className="live-actions">
         {n8n && <a className="btn primary" href={n8n} target="_blank" rel="noreferrer">Open in n8n</a>}
         <button className="btn" onClick={() => open(e.profile.id)}>Full details</button>
+        <button className="btn" onClick={() => { setExplorerFocus(e.profile.id); setView("explorer"); }}>Open in INTEL</button>
       </div>
     </aside>
   );
