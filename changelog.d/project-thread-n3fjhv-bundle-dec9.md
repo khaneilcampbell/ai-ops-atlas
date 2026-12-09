@@ -1,1 +1,1 @@
-- 2026-12-09 · One release for the intelligence gateway (GPT can work next to Claude, off until switched on) and Skills Engine steps 1–3 (#PR)
+- 2026-12-09 · One release for the intelligence gateway (GPT can work next to Claude, off until switched on) and Skills Engine steps 1–3 (#671)
