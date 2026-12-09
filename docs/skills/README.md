@@ -92,7 +92,7 @@ that table to the registry, the executors and `authorizeSkill`. No migration and
 
 ## Skill Runner (model skills, Claude only)
 
-`ops/skill-runner/` builds the n8n workflow "Atlas · Skill Runner" (`ops/n8n/atlas-skill-runner.sdk.js`,
+`ops/skill-runner/` builds the n8n workflow "Atlas · Skill Runner" (n8n draft `mA8Z82Yor3gnRSVK`, unpublished; `ops/n8n/atlas-skill-runner.sdk.js`,
 from `node ops/skill-runner/build-sdk.mjs`). Today it runs Nadia's deep-research 1.0.0, by hand only:
 
 1. "Plan the run" takes the question and the skill's own Method from `skills/deep-research/SKILL.md`.

@@ -11,27 +11,50 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 // n8n credentials: the Claude key is the existing "Anthropic (Benjaire)"; the two Atlas keys are made in n8n
 // during setup (docs/skills/README.md), so their ids are filled in there.
 const ANTHROPIC = { anthropicApi: { id: "i2Qnw0322lJu6UAf", name: "Anthropic (Benjaire)" } };
-const GATEWAY = { httpBearerAuth: { id: "SET-IN-N8N", name: "Atlas gateway" } };
-const NADIA_KEY = { httpBearerAuth: { id: "SET-IN-N8N", name: "Atlas data (Nadia)" } };
+const GATEWAY = `{ httpBearerAuth: newCredential("Atlas gateway") }`;
+const NADIA_KEY = `{ httpBearerAuth: newCredential("Atlas data (Nadia)") }`;
 const DEFAULT_QUESTION = "What do AgencyAnalytics and DashThis charge for their entry-level plan this month, billed monthly, in US dollars?";
 
-const lib = () => {
-  const strip = (src) => src.replace(/module\.exports\s*=\s*\{[\s\S]*?\};\s*$/, "");
-  const names = (src) => src.match(/module\.exports\s*=\s*\{([\s\S]*?)\};\s*$/)[1];
-  const g = read("../intelligence-gateway/gateway.cjs");
-  const r = read("./runner.cjs");
-  return `const G = (() => {\n${strip(g)}\nreturn { ${names(g)} };\n})();\nconst R = (() => {\n${strip(r)}\nreturn { ${names(r)} };\n})();\n`;
+// Only what the Code nodes call: comments, blank lines and the gateway's validation and memory helpers are
+// left out, so the n8n copy stays small. The tests run the full files; runner.test.ts checks this copy runs.
+const slim = (src) => src.split("\n").filter((l) => l.trim() && !/^\s*(\/\/|\/\*\*|\*)/.test(l)).join("\n");
+// Top-level declarations of a source file by name, so each Code node carries only what it calls.
+function decls(src) {
+  const out = {};
+  let name = null;
+  for (const line of src.split("\n")) {
+    const m = line.match(/^(?:const|function)\s+([A-Za-z_]\w*)/);
+    if (m) name = m[1];
+    else if (/^\S/.test(line) && !/^[}\]]/.test(line)) name = null;
+    if (name) out[name] = (out[name] ? out[name] + "\n" : "") + line;
+  }
+  return out;
+}
+const NEEDS = {
+  plan: { G: ["str", "tokensOf", "REDACTIONS", "redact", "asData", "reserveBody"], R: ["SKILLS", "DEEP_RESEARCH_SCHEMA", "SCHEMAS", "methodOf", "planRun"] },
+  request: { G: ["ANTHROPIC_WEB_SEARCH", "ENDPOINTS", "OWNER_RULES", "DATA_RULE", "providerRequest"], R: [] },
+  read: { G: ["PRICES", "str", "readAnswer", "errorCode", "reportBody", "costOf"], R: ["resultBody"] },
 };
-
-const codeNode = (name, body) => `node({ type: "n8n-nodes-base.code", version: 2, config: { name: ${J(name)}, parameters: { mode: "runOnceForAllItems", jsCode: ${J(lib() + body)} } } })`;
+const lib = (which) => {
+  const g = decls(read("../intelligence-gateway/gateway.cjs"));
+  const r = decls(read("./runner.cjs"));
+  const pick = (d, names) => slim(names.map((n) => { if (!d[n]) throw new Error("missing " + n); return d[n]; }).join("\n"));
+  const n = NEEDS[which];
+  const exp = (names) => names.filter((x) => /^[a-z]/.test(x) && x !== "str").join(", ");
+  return `const G = (() => {\n${pick(g, n.G)}\nreturn { ${exp(n.G)} };\n})();\nconst R = (() => {\n${pick(r, n.R)}\nreturn { ${exp(n.R)} };\n})();\n`;
+};
+const codeNode = (name, body, which) => `node({ type: "n8n-nodes-base.code", version: 2, config: { name: ${J(name)}, parameters: { mode: "runOnceForAllItems", jsCode: ${J((which ? lib(which) : "") + body)} } } })`;
 const post = (name, url, cred, json, extra = "") =>
-  `node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: ${J(name)}, onError: "continueRegularOutput", parameters: { method: "POST", url: ${J(url)}, authentication: "genericCredentialType", genericAuthType: "httpBearerAuth", ${extra}sendBody: true, specifyBody: "json", jsonBody: expr(${J(json)}), options: { response: { response: { fullResponse: true, neverError: true } }, timeout: 30000 } }, credentials: ${J(cred)} } })`;
+  `node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: ${J(name)}, onError: "continueRegularOutput", parameters: { method: "POST", url: ${J(url)}, authentication: "genericCredentialType", genericAuthType: "httpBearerAuth", ${extra}sendBody: true, specifyBody: "json", jsonBody: expr(${J(json)}), options: { response: { response: { fullResponse: true, neverError: true } }, timeout: 30000 } }, credentials: ${cred} } })`;
+
+// The SKILL.md parts methodOf() reads, so the prompt is the skill's own versioned method.
+const methodOnly = (md) => ["Method", "Quality requirements", "Failure handling"].map((h) => { const m = md.match(new RegExp("## " + h + "\\n([\\s\\S]*?)(?=\\n## |$)")); return m ? `## ${h}\n${m[1].trim()}` : ""; }).join("\n");
 
 export function skillSdk() {
   const md = read("../../skills/deep-research/SKILL.md");
   const plan = `// Change the question here before pressing "Execute workflow". Questions go to Claude, so no private details.
 const QUESTION = ${J(DEFAULT_QUESTION)};
-const p = R.planRun(G, { skill: 'deep-research', agent: 'market-research', agentName: 'Nadia Ferreira', question: QUESTION, runRef: 'n8n-' + $execution.id, skillMd: ${J(md)}, today: new Date().toISOString() });
+const p = R.planRun(G, { skill: 'deep-research', agent: 'market-research', agentName: 'Nadia Ferreira', question: QUESTION, runRef: 'n8n-' + $execution.id, skillMd: ${J(methodOnly(md))}, today: new Date().toISOString() });
 if (p.refuse) throw new Error('Skill Runner refused: ' + p.refuse);
 return [{ json: { plan: p } }];
 `;
@@ -47,7 +70,7 @@ return [{ json: { report: G.reportBody(grant, answer, 1), result: R.resultBody(G
   const refused = `const a = $input.first().json;
 return [{ json: { refused: true, status: a.statusCode, reason: (a.body && (a.body.reason || a.body.message)) || 'Atlas refused the call.' } }];
 `;
-  return `import { workflow, node, trigger, ifElse, expr } from "@n8n/workflow-sdk";
+  return `import { workflow, node, trigger, ifElse, expr, newCredential } from "@n8n/workflow-sdk";
 
 // Atlas · Skill Runner (Skills Engine). Generated by ops/skill-runner/build-sdk.mjs; edit that file, not this one.
 // Runs one model skill for one agent, by hand only: today Nadia Ferreira's deep-research on Claude.
@@ -56,12 +79,12 @@ return [{ json: { refused: true, status: a.statusCode, reason: (a.body && (a.bod
 // grades it with the skill's checks and files it unverified for Khaneil's review. It changes nothing else.
 
 const byHand = trigger({ type: "n8n-nodes-base.manualTrigger", version: 1, config: { name: "Run by hand" } });
-const plan = ${codeNode("Plan the run", plan)};
+const plan = ${codeNode("Plan the run", plan, "plan")};
 const reserve = ${post("Ask Atlas first", `${SITE}/api/hooks/intelligence/reserve`, GATEWAY, "{{ JSON.stringify($json.plan.reserve) }}")};
 const allowed = ifElse({ version: 2.2, config: { name: "Atlas allowed it?", parameters: { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "loose" }, conditions: [{ leftValue: expr("{{ $json.body && $json.body.allow === true }}"), rightValue: true, operator: { type: "boolean", operation: "true", singleValue: true } }], combinator: "and" }, options: {} } } });
-const request = ${codeNode("Build Claude request", request)};
+const request = ${codeNode("Build Claude request", request, "request")};
 const askClaude = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Ask Claude (web search)", onError: "continueRegularOutput", parameters: { method: "POST", url: "https://api.anthropic.com/v1/messages", authentication: "predefinedCredentialType", nodeCredentialType: "anthropicApi", sendHeaders: true, headerParameters: { parameters: [{ name: "anthropic-version", value: "2023-06-01" }] }, sendBody: true, specifyBody: "json", jsonBody: expr("{{ JSON.stringify($json.claudeBody) }}"), options: { response: { response: { fullResponse: true, neverError: true } }, timeout: 300000 } }, credentials: ${J(ANTHROPIC)} } });
-const readAnswer = ${codeNode("Read the answer", readIt)};
+const readAnswer = ${codeNode("Read the answer", readIt, "read")};
 const report = ${post("Report the call to Atlas", `${SITE}/api/hooks/intelligence/report`, GATEWAY, "{{ JSON.stringify($json.report) }}")};
 const result = ${post("Send Nadia's result to Atlas", `${SITE}/api/hooks/data/skills/deep-research/result`, NADIA_KEY, "{{ JSON.stringify($('Read the answer').first().json.result) }}", `sendHeaders: true, headerParameters: { parameters: [{ name: "Idempotency-Key", value: expr("{{ 'skill-' + $('Read the answer').first().json.result.runRef }}") }] }, `)};
 const refused = ${codeNode("Atlas refused", refused)};
