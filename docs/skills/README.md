@@ -90,10 +90,28 @@ Two owner-only routes in `server/skills/run.ts` (agents get 403):
 Only skills in `src/skills/serverTable.ts` run here (today knowledge-synthesis for Eleanor); a test ties
 that table to the registry, the executors and `authorizeSkill`. No migration and no screen change.
 
+## Skill Runner (model skills, Claude only)
+
+`ops/skill-runner/` builds the n8n workflow "Atlas · Skill Runner" (`ops/n8n/atlas-skill-runner.sdk.js`,
+from `node ops/skill-runner/build-sdk.mjs`). Today it runs Nadia's deep-research 1.0.0, by hand only:
+
+1. "Plan the run" takes the question and the skill's own Method from `skills/deep-research/SKILL.md`.
+2. "Ask Atlas first": the intelligence gateway reserve (research mode, Claude, at most 3 searches). Atlas
+   refuses when Claude is switched off, Nadia's $1.25 a month share is spent or a limit is hit.
+3. Claude answers with its own web search; the call is reported back to the gateway (API Usage tab).
+4. Nadia's data key posts the deliverable to `POST /api/hooks/data/skills/deep-research/result`. Atlas
+   grades it with the skill's checks, and every cited URL must be one Claude's search returned in that run.
+   A passing run is a succeeded `agent_runs` row (`skill:deep-research@1.0.0`, with its cost) plus one
+   unverified memory item for Khaneil's review; a failing run is recorded as failed, with no review item.
+
+Setup, once, before the first run: Pages secret `INTELLIGENCE_GATEWAY_TOKEN` and the same value in an
+n8n Bearer credential "Atlas gateway"; an `ATLAS_DATA_KEYS` entry `market-research:<key>` and the same key
+in an n8n Bearer credential "Atlas data (Nadia)"; Pages variable `INTELLIGENCE_ANTHROPIC=on`. A run costs
+about $0.10 to $0.15 (Claude Sonnet plus up to 3 searches at $0.01 each).
+
 ## Not built yet (later pull requests)
 
-Skill selection (`selectSkills`), the n8n Skill Runner on the intelligence gateway (draft PR #663),
-GPT execution and cross-provider review, proficiency tracking with a Phase 3 migration, skill
+Skill selection (`selectSkills`), GPT execution and cross-provider review, proficiency tracking with a Phase 3 migration, skill
 improvement proposals, cross-agent discovery, and the Skills screens (mockups first). No model calls,
 n8n workflows, migrations or UI changes are part of Phase 1.
 

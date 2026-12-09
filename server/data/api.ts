@@ -38,6 +38,7 @@
 //   POST skills/<skillId>/run         rules-only skill run, dry run unless submit: true (Khaneil only;
 //                                     server/skills/run.ts, docs/skills/README.md)
 //   GET  skills/evidence              recorded skill runs with Khaneil's keep/reject (Khaneil only)
+//   POST skills/<skillId>/result      the Skill Runner reports a model skill run (the agent's own key)
 //   POST maintenance/sweep            mark stale runs timed out, expire working memory (Khaneil only)
 //   GET  reports/agents               per-agent counts for the daily self-reports (server/data/agentReports.ts)
 //   GET  outcomes                     each mission's latest outcome check (server/data/outcomes.ts; 0012)
@@ -73,7 +74,7 @@ import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { ask, memoryCenter } from "../memory/center";
-import { runRulesSkill, skillEvidence } from "../skills/run";
+import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports, missionsReady } from "./agentReports";
 import { activateObjective, listObjectiveGoals, objectiveGoals } from "./objectives";
@@ -332,6 +333,7 @@ function routeOf(method: string, p: string[]): Route | null {
   if (a === "skills") {
     if (method === "POST" && b && c === "run" && !d) return mem("skills.run", runRulesSkill, { ownerOnly: true });
     if (method === "GET" && b === "evidence" && !c) return mem("skills.evidence", skillEvidence, { ownerOnly: true });
+    if (method === "POST" && b && c === "result" && !d) return mem("skills.result", recordModelSkill, { idempotent: true });
   }
   if (method === "POST" && a === "feedback" && !b) return mem("feedback.write", writeFeedback, { idempotent: true });
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
