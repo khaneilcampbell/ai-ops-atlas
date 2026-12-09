@@ -1,3 +1,4 @@
 - 2026-12-08 · Skills Engine, step 1: a skill registry with 10 tested foundational skills (research, evidence checks, decisions, root cause, synthesis, planning, reports, delegation, self-review, risk checks), assigned to six pilot agents. Nothing runs or spends yet. (#669)
 - 2026-12-09 · Skills Engine, step 2: skill levels now come only from proof (tests passed, runs Khaneil kept). Eleanor's memory clean-up skill passed its tests and is the first skill at Level 2.
 - 2026-12-09 · Skills Engine, step 3: you can start Eleanor's memory clean-up as a real run. Her report lands in your memory review queue, and keeping or disputing it counts toward her skill level. Nothing is deleted for you.
+- 2026-12-09 · Agents use Claude only for paid model work. Nadia can now use web search and a mid-tier Claude model for her research skill, once the intelligence gateway is merged and switched on.

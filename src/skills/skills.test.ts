@@ -173,15 +173,19 @@ describe("pilot assignments in the catalog", () => {
         return [id, ids.filter((s) => authorizeSkill({ agentId: id, skillId: s, assigned: ids }).ok).sort()];
       }),
     );
-    // Phase 1 changes no tool grants. Model skills wait for grants approved in the Skill Runner PR.
+    // Model skills need a provider (checked below). Nadia's deep-research grants: Khaneil, 2026-12-09.
     expect(runnable).toEqual({
       "atlas-executive": ["collaboration-delegation", "mission-decomposition", "risk-security-awareness"],
-      "market-research": ["risk-security-awareness"],
+      "market-research": ["evidence-validation", "risk-security-awareness"],
       "career-studio-lead": ["risk-security-awareness"],
       "development-hub-lead": ["risk-security-awareness"],
       "atlas-release-manager": ["evidence-validation", "risk-security-awareness"],
       "documentation-lead": ["evidence-validation", "knowledge-synthesis", "risk-security-awareness"],
     });
     expect(skillById("deep-research")?.tools).toContain("research.web_search");
+    const nadia = assignedIds(catalog.agents.find((x) => x.id === "market-research")!.registry?.skills);
+    expect(authorizeSkill({ agentId: "market-research", skillId: "deep-research", assigned: nadia, provider: "anthropic" }).ok).toBe(true);
+    expect(authorizeSkill({ agentId: "market-research", skillId: "report-generation", assigned: nadia, provider: "anthropic" }).ok).toBe(false);
+    expect(authorizeSkill({ agentId: "career-studio-lead", skillId: "deep-research", assigned: ["deep-research"], provider: "anthropic" }).ok).toBe(false);
   });
 });

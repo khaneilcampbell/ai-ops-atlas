@@ -37,14 +37,19 @@ only these assigned skills pass authorization today:
 | Agent | Runs today | Waits on tool grants (decided in the Skill Runner PR) |
 |---|---|---|
 | Atlas Executive (`atlas-executive`) | mission-decomposition, collaboration-delegation, risk-security-awareness | strategic-decision-analysis, self-evaluation |
-| Nadia Ferreira (`market-research`) | risk-security-awareness | deep-research, evidence-validation, report-generation, self-evaluation |
-| Grace Mwangi (`career-studio-lead`) | risk-security-awareness | same as Nadia |
+| Nadia Ferreira (`market-research`) | evidence-validation, risk-security-awareness; deep-research on Claude (grants Khaneil, 2026-12-09) | report-generation, self-evaluation |
+| Grace Mwangi (`career-studio-lead`) | risk-security-awareness | deep-research, evidence-validation, report-generation, self-evaluation |
 | Elijah Brooks (`development-hub-lead`) | risk-security-awareness | deep-research, knowledge-synthesis, report-generation, self-evaluation |
 | Daniel Okafor (`atlas-release-manager`) | evidence-validation, risk-security-awareness | root-cause-analysis (needs a model), self-evaluation |
 | Eleanor Park (`documentation-lead`) | evidence-validation, knowledge-synthesis, risk-security-awareness | report-generation, self-evaluation |
 
 Daniel and Eleanor are model-free by Khaneil's 2026-12-06 choice; their model skills stay blocked
 until Khaneil decides otherwise.
+
+Paid model work is Claude only (Khaneil, 2026-12-09): agents call Claude through the intelligence gateway
+(draft PR #663) and GPT stays off. ChatGPT Plus is Khaneil's own chat plan and pays for no agent work.
+Nadia's deep-research runs need #663 merged and `INTELLIGENCE_ANTHROPIC=on`; her Claude share there is
+$1.25 a month.
 
 ## Proficiency (evidence only)
 
