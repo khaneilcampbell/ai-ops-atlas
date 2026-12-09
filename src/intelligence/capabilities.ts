@@ -89,6 +89,9 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "atlas-health-monitor": ENGINEERING_READ,
   "atlas-release-manager": ENGINEERING_READ,
   "documentation-lead": ENGINEERING_READ,
+  // Skills Engine (Khaneil, 2026-12-09, "Claude only"): Nadia gets exactly the deep-research skill's tools,
+  // so her research runs go through the intelligence gateway on Claude within her budget there.
+  "market-research": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report"],
 };
 
 /**
@@ -97,7 +100,7 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
  * purpose: a memory grant never makes an agent eligible for live mission work, model routing or tools.
  */
 export const MEMORY_GRANTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  ["atlas-engineering-review", "trade-desk", "market-research", "benjaire-shop-manager", "benjaire-ops-monitor", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
+  ["atlas-engineering-review", "trade-desk", "benjaire-shop-manager", "benjaire-ops-monitor", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
 );
 
 export const capability = (id: string) => CAPABILITIES.find((c) => c.id === id);

@@ -113,6 +113,15 @@ export interface RegistryManifest {
    *  intelligence level, plays, inputs, deliverables, outcome KPIs, verification, collaboration,
    *  authority and budget. Declared only; it grants nothing. Checked by src/missions/agentContracts.ts. */
   contract?: MissionContract;
+  /** Skills Engine assignments by tier (skill ids from catalog/skills/skills.yaml). Assigning a skill
+   *  grants no tool: src/skills/authorize.ts also requires every tool in AGENT_GRANTS. */
+  skills?: AgentSkills;
+}
+
+export interface AgentSkills {
+  foundational: string[];
+  departmental: string[];
+  specialized: string[];
 }
 
 /** How much judgement an automation applies: watch, explain, choose, act, or change how it works from verified outcomes. */

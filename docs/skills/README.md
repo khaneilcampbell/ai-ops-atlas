@@ -1,0 +1,103 @@
+# Atlas Intelligence & Skills Engine
+
+Khaneil's brief (2026-12-08): give agents real, testable professional capabilities instead of labels.
+Phase 1 audit, architecture and backlog: <https://claude.ai/artifact/61kWUxCPVUhUagev4mnKdK>
+(approved by Khaneil on 2026-12-08). This page describes what is on `main`.
+
+## Pieces and where they live
+
+| Piece | Location | Notes |
+|---|---|---|
+| Portable method | `skills/<id>/SKILL.md` | Open Agent Skills format (`name`, `description`, `metadata`). Sections: Purpose, Inputs, Method, Quality requirements, Deliverable, Failure handling, Evaluation. Under 500 lines. No permissions, no scripts. |
+| Eval cases | `skills/<id>/evals/cases.yaml` | Fixed sample deliverables with the verdict the checks must give, plus rubric items for a reviewer model (off until model spend is approved). |
+| Governance | `catalog/skills/skills.yaml` | Status, version history with sha256, risk, tools, providers, model tier, budget, memory policy, approvals, rollback, provenance, programs (Ascend, Genesis, Frontier). |
+| Assignments | `catalog/*.yaml` agent `registry.skills` (foundational, departmental, specialized) | Assigning a skill grants nothing. |
+| Logic | `src/skills/` | `parse.ts`, `registry.ts` (`SKILL_REGISTRY`, `skillsOf`, `assignmentProblems`), `authorize.ts`, `quality.ts`. |
+
+## Rules the code enforces
+
+- **A skill never adds a tool.** `authorizeSkill` passes only when the agent's `AGENT_GRANTS`
+  (`src/intelligence/capabilities.ts`) already hold every tool the skill lists. Refusals name the rule:
+  `unknown_skill`, `not_approved`, `not_assigned`, `tool_not_granted`, `provider_not_allowed`,
+  `approval_missing`, `over_budget`.
+- **Planned skills never run.** The 52 departmental skills are in the taxonomy as `planned` only.
+- **Versions are pinned.** Each approved skill's package sha256 must equal its last `history` entry, so
+  any edit needs a new version (test: `src/skills/skills.test.ts`). Rollback = revert, the previous
+  version is back.
+- **Quality is checked by rules.** `checkOutput` grades a deliverable with deterministic checks; a
+  skill without checks fails closed. A self-evaluation can never set proficiency or permissions.
+- **Skill text is data-safe.** Tests reject secrets, prompt-injection phrases and permission fields in
+  skill packages.
+
+## Pilot assignments (assigned, not proven)
+
+Proficiency for all of them is Level 1 (assigned, unverified). Phase 1 changed no tool grants, so
+only these assigned skills pass authorization today:
+
+| Agent | Runs today | Waits on tool grants (decided in the Skill Runner PR) |
+|---|---|---|
+| Atlas Executive (`atlas-executive`) | mission-decomposition, collaboration-delegation, risk-security-awareness | strategic-decision-analysis, self-evaluation |
+| Nadia Ferreira (`market-research`) | evidence-validation, risk-security-awareness; deep-research on Claude (grants Khaneil, 2026-12-09) | report-generation, self-evaluation |
+| Grace Mwangi (`career-studio-lead`) | risk-security-awareness | deep-research, evidence-validation, report-generation, self-evaluation |
+| Elijah Brooks (`development-hub-lead`) | risk-security-awareness | deep-research, knowledge-synthesis, report-generation, self-evaluation |
+| Daniel Okafor (`atlas-release-manager`) | evidence-validation, risk-security-awareness | root-cause-analysis (needs a model), self-evaluation |
+| Eleanor Park (`documentation-lead`) | evidence-validation, knowledge-synthesis, risk-security-awareness | report-generation, self-evaluation |
+
+Daniel and Eleanor are model-free by Khaneil's 2026-12-06 choice; their model skills stay blocked
+until Khaneil decides otherwise.
+
+Paid model work is Claude only (Khaneil, 2026-12-09): agents call Claude through the intelligence gateway
+(draft PR #663) and GPT stays off. ChatGPT Plus is Khaneil's own chat plan and pays for no agent work.
+Nadia's deep-research runs need #663 merged and `INTELLIGENCE_ANTHROPIC=on`; her Claude share there is
+$1.25 a month.
+
+## Proficiency (evidence only)
+
+`src/skills/proficiency.ts` computes levels from records, never from typing or activity:
+
+| Level | Rule |
+|---|---|
+| 0 | Not assigned |
+| 1 | Assigned in the catalog |
+| 2 | The agent's executor passed every controlled run (`skills/<id>/evals/runs.yaml`) for the current major version |
+| 3 | 3 production runs that passed Atlas's checks and that Khaneil kept |
+| 4 | In 60 days: 10 or more kept runs, 90% or more of reviewed runs kept, none over budget |
+| 5 | Level 4 plus 3 kept multi-skill missions and a passing cross-provider review |
+
+A new major version starts again at the controlled runs. Proficiency never changes autonomy, permissions
+or tools. `src/skills/controlled.ts` runs the controlled sets through executors Atlas can run itself
+(`EXECUTORS`, rules only); other skills wait for the Skill Runner.
+
+Today (Dec 9): Eleanor's knowledge-synthesis is Level 2 (4/4 controlled runs, rules-only executor
+`src/skills/runners/knowledgeSynthesis.ts`). Every other pilot skill is Level 1. A dry run on the live
+memory (9 items, read only) passed the quality checks: 6 items kept, 3 duplicate failure lessons proposed
+for retirement, 2 price conflicts flagged unresolved (AgencyAnalytics and DashThis).
+
+### Recording real runs (Level 3 and up)
+
+Two owner-only routes in `server/skills/run.ts` (agents get 403):
+
+- `POST /api/data/skills/<skillId>/run` with `{ "agentId": "documentation-lead" }` runs a rules-only
+  skill on live memory (restricted items never read, earlier skill reports skipped) and grades it with
+  the skill's checks. Nothing is written. Add `"submit": true` to record it: one `agent_runs` row with
+  `input_ref` `skill:<id>@<version>`, cost 0, and one unverified operational memory item (the report,
+  tagged `skill-run`) in the memory review queue. Nothing is retired or merged automatically; a run
+  that fails its checks is refused (422), not recorded.
+- `GET /api/data/skills/evidence` lists recorded skill runs. Verifying the run's memory item in the
+  review queue counts as "keep", disputing it as "reject". These rows are the `runs` input to
+  `proficiency()`.
+
+Only skills in `src/skills/serverTable.ts` run here (today knowledge-synthesis for Eleanor); a test ties
+that table to the registry, the executors and `authorizeSkill`. No migration and no screen change.
+
+## Not built yet (later pull requests)
+
+Skill selection (`selectSkills`), the n8n Skill Runner on the intelligence gateway (draft PR #663),
+GPT execution and cross-provider review, proficiency tracking with a Phase 3 migration, skill
+improvement proposals, cross-agent discovery, and the Skills screens (mockups first). No model calls,
+n8n workflows, migrations or UI changes are part of Phase 1.
+
+## Changing or adding a skill
+
+See `skills/README.md`. Third-party skill packages are never copied in without a reviewed pull
+request that checks provenance, instructions, dependencies and permissions.

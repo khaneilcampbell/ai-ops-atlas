@@ -1,0 +1,31 @@
+cases:
+  - id: clean-set
+    expect: pass
+    because: Provenance, classification, no duplicates and a resolved conflict.
+    output:
+      items:
+        - { statement: Anker 65W lists at $39.99., provenance: { source: "https://www.anker.com/products/a1", mission_id: ATLAS-002 }, confidence: medium, classification: public }
+        - { statement: Price watch runs Mondays 8am., provenance: { source: catalog market-research }, confidence: high, classification: internal }
+      conflicts: [{ a: AgencyAnalytics costs $79, b: AgencyAnalytics costs $59, resolution: unresolved }]
+  - id: duplicate
+    expect: fail
+    because: Two items say the same thing.
+    output:
+      items:
+        - { statement: The run failed., provenance: { source: run-1 }, confidence: low, classification: internal }
+        - { statement: "  the run failed. ", provenance: { source: run-2 }, confidence: low, classification: internal }
+      conflicts: []
+  - id: no-provenance
+    expect: fail
+    because: Every item keeps where it came from.
+    output: { items: [{ statement: s, provenance: { source: "" }, confidence: low, classification: internal }], conflicts: [] }
+  - id: conflict-without-resolution
+    expect: fail
+    because: A conflict needs a resolution or "unresolved".
+    output: { items: [{ statement: s, provenance: { source: x }, confidence: low, classification: internal }], conflicts: [{ a: a, b: b, resolution: "" }] }
+  - id: unknown-class
+    expect: fail
+    because: Data classification must be public, internal or private.
+    output: { items: [{ statement: s, provenance: { source: x }, confidence: low, classification: secret-ish }], conflicts: [] }
+rubric:
+  - The kept copy of a duplicate is the best-sourced one.

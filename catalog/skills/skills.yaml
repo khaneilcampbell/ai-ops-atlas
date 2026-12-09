@@ -1,0 +1,255 @@
+# Atlas Skill Registry: governance for each skill (Skills Engine, Phase 1, Khaneil approved 2026-12-08).
+# The portable instructions live in skills/<id>/; this file says who may run them and under what limits.
+# Checked by src/skills/skills.test.ts. A skill's tools must be Atlas capabilities, and an agent may run it
+# only when its AGENT_GRANTS already hold every tool: a skill never grants a tool.
+# provenance.reviewed_by stays null until Khaneil reviews the text; merging the pull request is that review.
+# status: approved (usable) | in_review | draft | planned (named in the taxonomy, not built, never runnable) | retired
+
+departments:
+  executive: { name: Executive Intelligence, objective: frontier }
+  business: { name: Business Operations and Commerce, objective: genesis }
+  engineering: { name: AI Engineering, objective: frontier }
+  career: { name: Compass and Career Development, objective: ascend }
+  security: { name: Cybersecurity, objective: frontier }
+  knowledge: { name: Knowledge and Research, objective: frontier }
+
+skills:
+  - id: deep-research
+    name: Deep research and information discovery
+    category: foundational
+    version: 1.0.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: low
+    tools: [memory.retrieve, research.web_search, model.advanced, handoff.report]
+    providers: [anthropic, openai]
+    model_tier: 2
+    budget: { per_run_usd: 0.40, max_runs_day: 4 }
+    depends_on: [evidence-validation, risk-security-awareness]
+    memory: { reads: approved, writes: approved_findings_unverified, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 052f594b6a0ebe81f516e181f65d07a91f172b2a9706f41bc769cac4b7966398, date: "2026-12-08" }
+  - id: evidence-validation
+    name: Critical thinking and evidence validation
+    category: foundational
+    version: 1.0.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: low
+    tools: [memory.retrieve]
+    providers: [anthropic, openai]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: []
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: b1d9b451011f4f43bf9f9d7c23956db945f1167fa47f41c52d540a2f5ff900bb, date: "2026-12-08" }
+  - id: strategic-decision-analysis
+    name: Strategic planning and decision analysis
+    category: foundational
+    version: 1.0.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: medium
+    tools: [memory.retrieve, model.advanced, decision.record]
+    providers: [anthropic, openai]
+    model_tier: 2
+    budget: { per_run_usd: 0.30, max_runs_day: 4 }
+    depends_on: [evidence-validation]
+    memory: { reads: approved, writes: decision_journal, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 9c456724e9c068c57cc1a89efcff7eacd04df7f12323ebbe4bdc92301ba616bb, date: "2026-12-08" }
+  - id: root-cause-analysis
+    name: Root cause analysis and problem solving
+    category: foundational
+    version: 1.0.0
+    status: approved
+    objectives: [frontier]
+    risk: low
+    tools: [memory.retrieve, status.read, model.advanced]
+    providers: [anthropic, openai]
+    model_tier: 2
+    budget: { per_run_usd: 0.30, max_runs_day: 4 }
+    depends_on: [evidence-validation]
+    memory: { reads: approved, writes: lesson_unverified, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: a3cfc7afa6ed21360cf00fb15886c7f60f51e9bd55feb462e43f79a721cd10e0, date: "2026-12-08" }
+  - id: knowledge-synthesis
+    name: Knowledge extraction and synthesis
+    category: foundational
+    version: 1.1.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: low
+    tools: [memory.retrieve, memory.write_working]
+    providers: [anthropic, openai]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: [evidence-validation]
+    memory: { reads: approved, writes: approved_findings_unverified, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: b2122a539befacb7571eaed8180a9b4f93eb4458f0e2bb3341a73c9ecc52d8e3, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: 208f3fd0e9b72518540ee3c7a9c8a587d42ae3fa50cc7a5607732caaa1f07cab, date: "2026-12-09", note: Controlled runs (evals/runs.yaml) for proficiency Level 2 }
+  - id: mission-decomposition
+    name: Mission planning and task decomposition
+    category: foundational
+    version: 1.0.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: medium
+    tools: [tasks.delegate, status.read]
+    providers: [anthropic, openai]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: [risk-security-awareness]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 6cc242e2a4a6cbadcd5838d457e7bf71fed1c39c61752a8db97c2c0c0b26da55, date: "2026-12-08" }
+  - id: report-generation
+    name: Professional report and artifact generation
+    category: foundational
+    version: 1.0.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: low
+    tools: [memory.retrieve, model.light, handoff.report]
+    providers: [anthropic, openai]
+    model_tier: 1
+    budget: { per_run_usd: 0.10, max_runs_day: 4 }
+    depends_on: [evidence-validation]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 82db274b622ddf0818b0ac59996374fc3a29b1403716ad9f5f73466f328e38f9, date: "2026-12-08" }
+  - id: collaboration-delegation
+    name: Cross-agent collaboration and delegation
+    category: foundational
+    version: 1.0.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: medium
+    tools: [tasks.delegate]
+    providers: [anthropic, openai]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: [risk-security-awareness]
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: f6ea3ca7bd631e7ffed635d143b646036715a9255e03ca198419252124eb0795, date: "2026-12-08" }
+  - id: self-evaluation
+    name: Self-evaluation and performance improvement
+    category: foundational
+    version: 1.0.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: low
+    tools: [model.light, improvement.propose]
+    providers: [anthropic, openai]
+    model_tier: 1
+    budget: { per_run_usd: 0.05, max_runs_day: 4 }
+    depends_on: []
+    memory: { reads: approved, writes: proposal_for_review, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 3ccaf620e9772ba0058970e0a2794e06beb61019c1e346eda5269daf3bafba6f, date: "2026-12-08" }
+  - id: risk-security-awareness
+    name: Risk assessment and security awareness
+    category: foundational
+    version: 1.0.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: low
+    tools: []
+    providers: [anthropic, openai]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: []
+    memory: { reads: approved, writes: none, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: d1de0ba05a6ff436d1cef6c1872c6bad5bd9ca08dc411e4b862e6b28e4d49277, date: "2026-12-08" }
+  # Executive Intelligence (planned: built in priority order, Genesis first)
+  - { id: strategic-decision-making, name: Strategic decision making, category: executive, status: planned, objectives: [frontier] }
+  - { id: organizational-performance-analysis, name: Organizational performance analysis, category: executive, status: planned, objectives: [frontier] }
+  - { id: resource-allocation, name: Resource allocation, category: executive, status: planned, objectives: [frontier] }
+  - { id: objective-prioritization, name: Objective prioritization, category: executive, status: planned, objectives: [frontier] }
+  - { id: mission-orchestration, name: Mission orchestration, category: executive, status: planned, objectives: [frontier] }
+  - { id: cross-department-coordination, name: Cross department coordination, category: executive, status: planned, objectives: [frontier] }
+  - { id: risk-opportunity-analysis, name: Risk and opportunity analysis, category: executive, status: planned, objectives: [frontier] }
+  # Business Operations and Commerce (planned: built in priority order, Genesis first)
+  - { id: market-research, name: Market research, category: business, status: planned, objectives: [genesis] }
+  - { id: product-discovery, name: Product discovery, category: business, status: planned, objectives: [genesis] }
+  - { id: customer-demand-validation, name: Customer demand validation, category: business, status: planned, objectives: [genesis] }
+  - { id: competitive-intelligence, name: Competitive intelligence, category: business, status: planned, objectives: [genesis] }
+  - { id: pricing-strategy, name: Pricing strategy, category: business, status: planned, objectives: [genesis] }
+  - { id: profitability-modeling, name: Profitability modeling, category: business, status: planned, objectives: [genesis] }
+  - { id: digital-product-development, name: Digital product development, category: business, status: planned, objectives: [genesis] }
+  - { id: ecommerce-operations, name: E-commerce operations, category: business, status: planned, objectives: [genesis] }
+  - { id: revenue-performance-analysis, name: Revenue performance analysis, category: business, status: planned, objectives: [genesis] }
+  - { id: business-experiment-design, name: Business experiment design, category: business, status: planned, objectives: [genesis] }
+  # AI Engineering (planned: built in priority order, Genesis first)
+  - { id: software-architecture, name: Software architecture, category: engineering, status: planned, objectives: [frontier] }
+  - { id: code-review, name: Code review, category: engineering, status: planned, objectives: [frontier] }
+  - { id: debugging-rca, name: Debugging and root cause analysis, category: engineering, status: planned, objectives: [frontier] }
+  - { id: api-integration, name: API integration, category: engineering, status: planned, objectives: [frontier] }
+  - { id: infrastructure-analysis, name: Infrastructure analysis, category: engineering, status: planned, objectives: [frontier] }
+  - { id: automated-testing, name: Automated testing, category: engineering, status: planned, objectives: [frontier] }
+  - { id: performance-optimization, name: Performance optimization, category: engineering, status: planned, objectives: [frontier] }
+  - { id: release-engineering, name: Release engineering, category: engineering, status: planned, objectives: [frontier] }
+  - { id: ai-workflow-development, name: AI workflow development, category: engineering, status: planned, objectives: [frontier] }
+  - { id: technical-documentation, name: Technical documentation, category: engineering, status: planned, objectives: [frontier] }
+  # Compass and Career Development (planned: built in priority order, Genesis first)
+  - { id: career-opportunity-discovery, name: Career opportunity discovery, category: career, status: planned, objectives: [ascend] }
+  - { id: job-qualification-analysis, name: Job qualification analysis, category: career, status: planned, objectives: [ascend] }
+  - { id: professional-skills-assessment, name: Professional skills assessment, category: career, status: planned, objectives: [ascend] }
+  - { id: career-strategy, name: Career strategy, category: career, status: planned, objectives: [ascend] }
+  - { id: resume-optimization, name: Resume optimization, category: career, status: planned, objectives: [ascend] }
+  - { id: portfolio-development, name: Portfolio development, category: career, status: planned, objectives: [ascend] }
+  - { id: interview-preparation, name: Interview preparation, category: career, status: planned, objectives: [ascend] }
+  - { id: technical-learning, name: Technical learning, category: career, status: planned, objectives: [ascend] }
+  - { id: professional-brand-positioning, name: Professional brand positioning, category: career, status: planned, objectives: [ascend] }
+  # Cybersecurity (planned: built in priority order, Genesis first)
+  - { id: threat-intelligence, name: Threat intelligence, category: security, status: planned, objectives: [frontier] }
+  - { id: threat-modeling, name: Threat modeling, category: security, status: planned, objectives: [frontier] }
+  - { id: security-posture-assessment, name: Security posture assessment, category: security, status: planned, objectives: [frontier] }
+  - { id: vulnerability-analysis, name: Vulnerability analysis, category: security, status: planned, objectives: [frontier] }
+  - { id: incident-investigation, name: Incident investigation, category: security, status: planned, objectives: [frontier] }
+  - { id: security-configuration-review, name: Security configuration review, category: security, status: planned, objectives: [frontier] }
+  - { id: ai-agent-security, name: AI agent security, category: security, status: planned, objectives: [frontier] }
+  - { id: data-governance-privacy, name: Data governance and privacy, category: security, status: planned, objectives: [frontier] }
+  # Knowledge and Research (planned: built in priority order, Genesis first)
+  - { id: research-paper-analysis, name: Research paper analysis, category: knowledge, status: planned, objectives: [frontier] }
+  - { id: source-credibility-assessment, name: Source credibility assessment, category: knowledge, status: planned, objectives: [frontier] }
+  - { id: knowledge-classification, name: Knowledge classification, category: knowledge, status: planned, objectives: [frontier] }
+  - { id: information-synthesis, name: Information synthesis, category: knowledge, status: planned, objectives: [frontier] }
+  - { id: memory-enrichment, name: Memory enrichment, category: knowledge, status: planned, objectives: [frontier] }
+  - { id: knowledge-conflict-resolution, name: Knowledge conflict resolution, category: knowledge, status: planned, objectives: [frontier] }
+  - { id: technical-research, name: Technical research, category: knowledge, status: planned, objectives: [frontier] }
+  - { id: organizational-learning, name: Organizational learning, category: knowledge, status: planned, objectives: [frontier] }

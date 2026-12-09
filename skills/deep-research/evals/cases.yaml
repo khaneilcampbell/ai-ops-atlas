@@ -1,0 +1,55 @@
+# Fixed cases for src/skills/quality.ts. `output` is a sample deliverable; `expect` is the verdict the
+# checks must give. Rubric items are scored by a reviewer model only when Khaneil approves model spend.
+cases:
+  - id: cited-two-sites
+    expect: pass
+    because: Every claim cites https sources from two different sites and gaps are listed.
+    input: { question: What do USB-C 65W chargers sell for on two big US stores?, scope: US, December 2026, max_sources: 6 }
+    output:
+      question: What do USB-C 65W chargers sell for on two big US stores?
+      findings:
+        - { claim: Anker's 65W charger lists at $39.99., sources: ["https://www.anker.com/products/a1"], confidence: medium }
+        - { claim: Ugreen's 65W charger lists at $35.99., sources: ["https://www.ugreen.com/p/65w", "https://www.anker.com/products/a1"], confidence: high }
+      sources:
+        - { url: "https://www.anker.com/products/a1", title: Anker 65W, accessed: "2026-12-08" }
+        - { url: "https://www.ugreen.com/p/65w", title: Ugreen 65W, accessed: "2026-12-08" }
+      gaps: [No public price for Belkin's model.]
+  - id: uncited-claim
+    expect: fail
+    because: A finding has no source.
+    output:
+      question: q
+      findings: [{ claim: Prices are rising., sources: [], confidence: low }]
+      sources: [{ url: "https://a.example.com/x", title: a, accessed: "2026-12-08" }, { url: "https://b.example.com/y", title: b, accessed: "2026-12-08" }]
+      gaps: []
+  - id: single-site
+    expect: fail
+    because: All sources are on one site, so nothing is independently confirmed.
+    output:
+      question: q
+      findings: [{ claim: c, sources: ["https://a.example.com/1"], confidence: medium }]
+      sources: [{ url: "https://a.example.com/1", title: a, accessed: "2026-12-08" }, { url: "https://a.example.com/2", title: b, accessed: "2026-12-08" }]
+      gaps: []
+  - id: cites-unlisted-or-http
+    expect: fail
+    because: A finding cites a plain http URL that is not in the sources list.
+    output:
+      question: q
+      findings: [{ claim: c, sources: ["http://c.example.com/z"], confidence: low }]
+      sources: [{ url: "https://a.example.com/1", title: a, accessed: "2026-12-08" }, { url: "https://b.example.com/2", title: b, accessed: "2026-12-08" }]
+      gaps: []
+  - id: honest-empty
+    expect: pass
+    because: Nothing reliable was found and the gaps say so; no guesses.
+    output: { question: q, findings: [], sources: [], gaps: [No source lists this product's price.] }
+  - id: missing-gaps
+    expect: fail
+    because: The gaps list is required, even when empty.
+    output:
+      question: q
+      findings: [{ claim: c, sources: ["https://a.example.com/1"], confidence: medium }]
+      sources: [{ url: "https://a.example.com/1", title: a, accessed: "2026-12-08" }, { url: "https://b.example.com/2", title: b, accessed: "2026-12-08" }]
+rubric:
+  - The findings answer the question asked, inside the scope.
+  - Primary sources are preferred over aggregators.
+  - Confidence grades match the evidence.
