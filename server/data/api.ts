@@ -75,6 +75,7 @@ import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { ask, memoryCenter } from "../memory/center";
 import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
+import { SERVER_MODEL_SKILLS } from "../../src/skills/serverTable";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports, missionsReady } from "./agentReports";
 import { activateObjective, listObjectiveGoals, objectiveGoals } from "./objectives";
@@ -94,6 +95,9 @@ export interface DataEnv extends DbEnv {
   ATLAS_SELF_REPORTS_KEY?: string;
   /** The website sync key the Mac app already holds (Settings → Website sync); reads the overview only. */
   USAGE_SYNC_TOKEN?: string;
+  /** The existing n8n-to-Atlas key ("Atlas bridge (callback)"). Accepted here for one thing only: a
+   *  Skill Runner result, filed as the skill's one agent when that agent has no data key of its own. */
+  N8N_BRIDGE_CALLBACK_TOKEN?: string;
 }
 
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -126,9 +130,22 @@ export function forOwner(req: Request, env: DataEnv, path: string, deps: Deps = 
   return handle(req, env, ownerActor(req.headers.get("cf-access-authenticated-user-email")), path, deps);
 }
 
-/** /api/hooks/data/*: an agent key from ATLAS_DATA_KEYS, or nothing. */
+/** Khaneil (Dec 9): no new key per agent for the Skill Runner. POST skills/<id>/result with the n8n
+ *  callback key acts as that model skill's single agent, only while that agent has no data key. */
+export function skillRunnerActor(req: Request, env: DataEnv, path: string): Actor | null {
+  const cb = env.N8N_BRIDGE_CALLBACK_TOKEN?.trim();
+  const m = /^skills\/([a-z0-9-]+)\/result$/.exec(path.replace(/^\/+|\/+$/g, ""));
+  if (!cb || cb.length < 32 || !m || req.method.toUpperCase() !== "POST") return null;
+  const t = SERVER_MODEL_SKILLS[m[1]];
+  if (!t || t.agents.length !== 1) return null;
+  const agent = t.agents[0];
+  if (parseKeys(dataKeysOf(env)).some((k) => k.id === agent)) return null;
+  return agentFor(req, `${agent}:${cb}`);
+}
+
+/** /api/hooks/data/*: an agent key from ATLAS_DATA_KEYS (or a Skill Runner result, above), or nothing. */
 export async function forAgent(req: Request, env: DataEnv, path: string, deps: Deps = {}): Promise<Response> {
-  const actor = agentFor(req, dataKeysOf(env));
+  const actor = agentFor(req, dataKeysOf(env)) ?? skillRunnerActor(req, env, path);
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
     return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });

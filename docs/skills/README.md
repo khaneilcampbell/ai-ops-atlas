@@ -99,14 +99,16 @@ from `node ops/skill-runner/build-sdk.mjs`). Today it runs Nadia's deep-research
 2. "Ask Atlas first": the intelligence gateway reserve (research mode, Claude, at most 3 searches). Atlas
    refuses when Claude is switched off, Nadia's $1.25 a month share is spent or a limit is hit.
 3. Claude answers with its own web search; the call is reported back to the gateway (API Usage tab).
-4. Nadia's data key posts the deliverable to `POST /api/hooks/data/skills/deep-research/result`. Atlas
+4. The callback key (or Nadia's own data key, if one is ever added) posts the deliverable to `POST /api/hooks/data/skills/deep-research/result`. Atlas
    grades it with the skill's checks, and every cited URL must be one Claude's search returned in that run.
    A passing run is a succeeded `agent_runs` row (`skill:deep-research@1.0.0`, with its cost) plus one
    unverified memory item for Khaneil's review; a failing run is recorded as failed, with no review item.
 
-Setup, once, before the first run: Pages secret `INTELLIGENCE_GATEWAY_TOKEN` and the same value in an
-n8n Bearer credential "Atlas gateway"; an `ATLAS_DATA_KEYS` entry `market-research:<key>` and the same key
-in an n8n Bearer credential "Atlas data (Nadia)"; Pages variable `INTELLIGENCE_ANTHROPIC=on`. A run costs
+Setup, once, before the first run (Khaneil, Dec 9: no new keys): all three n8n calls to Atlas use the
+existing "Atlas bridge (callback)" credential (`N8N_BRIDGE_CALLBACK_TOKEN`). The gateway accepts it while
+`INTELLIGENCE_GATEWAY_TOKEN` is unset, and the result route files it as Nadia while she has no
+`ATLAS_DATA_KEYS` entry (that key works for nothing else in the data API). The only switch is the Pages
+variable `INTELLIGENCE_ANTHROPIC=on`. A run costs
 about $0.10 to $0.15 (Claude Sonnet plus up to 3 searches at $0.01 each).
 
 ## Not built yet (later pull requests)

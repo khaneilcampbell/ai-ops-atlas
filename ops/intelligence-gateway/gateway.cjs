@@ -1,6 +1,6 @@
 // Atlas intelligence gateway, n8n side (Khaneil's pick, 2026-12-08). Plain functions, no n8n globals:
 // n8n Code nodes inline this file and the tests run it directly. A gateway step always goes:
-//   1. reserveBody()  -> POST https://<site>/api/hooks/intelligence/reserve (credential "Atlas gateway")
+//   1. reserveBody()  -> POST https://<site>/api/hooks/intelligence/reserve (credential "Atlas gateway", or "Atlas bridge (callback)")
 //   2. if allowed: providerRequest() -> the provider's HTTP node (credential "OpenAI (Atlas pilot)" or
 //      "Anthropic (Benjaire)"); the key lives only in n8n
 //   3. readAnswer() + shouldRetry() (one retry on 429 that isn't a spend limit, or 5xx)

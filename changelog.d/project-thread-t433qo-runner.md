@@ -1,1 +1,1 @@
-- 2026-12-09 · The Skill Runner is ready to set up: Nadia can research a question on Claude with web search, within her $1.25 a month. Atlas checks every source she cites and puts her answer in your memory review queue.
+- 2026-12-09 · The Skill Runner is ready to set up, with no new keys (it reuses your existing n8n-to-Atlas key): Nadia can research a question on Claude with web search, within her $1.25 a month. Atlas checks every source she cites and puts her answer in your memory review queue.

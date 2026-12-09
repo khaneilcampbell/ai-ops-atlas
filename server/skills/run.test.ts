@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { proficiency } from "../../src/skills/proficiency";
-import { forAgent, forOwner, type DataEnv } from "../data/api";
+import { forAgent, forOwner, skillRunnerActor, type DataEnv } from "../data/api";
 import type { Db } from "../data/db";
 
 // Rules-only skill runs (Skills Engine step 3) against PGlite with migrations 0001, 0003 and 0005.
@@ -110,7 +110,7 @@ describe("POST skills/<id>/run", () => {
   });
 });
 
-describe("POST skills/<id>/result (Skill Runner, Nadia's key)", () => {
+describe("POST skills/<id>/result (Skill Runner)", () => {
   const good = {
     question: "Entry plan prices for client reporting tools",
     findings: [
@@ -153,5 +153,18 @@ describe("POST skills/<id>/result (Skill Runner, Nadia's key)", () => {
     expect((await owner("POST", "skills/deep-research/result", { ...base, deliverable: good })).status).toBe(403);
     expect((await post({ ...base, costUsd: 9, deliverable: good })).status).toBe(400);
     expect((await agent("POST", "skills/knowledge-synthesis/result", { ...base, deliverable: good }, NKEY)).status).toBe(404);
+  });
+
+  it("accepts the existing n8n callback key for a Skill Runner result only, and only while Nadia has no key", () => {
+    const CB = "c".repeat(40);
+    const req = (method = "POST", key = CB) => new Request(`${BASE}/api/hooks/data/x`, { method, headers: { authorization: `Bearer ${key}` } });
+    const noNadia: DataEnv = { ATLAS_DATA_KEYS: `task-writer:${KEY}`, N8N_BRIDGE_CALLBACK_TOKEN: CB };
+    expect(skillRunnerActor(req(), noNadia, "skills/deep-research/result")).toMatchObject({ kind: "agent", id: "market-research" });
+    expect(skillRunnerActor(req("GET"), noNadia, "skills/deep-research/result")).toBeNull();
+    expect(skillRunnerActor(req(), noNadia, "memory")).toBeNull();
+    expect(skillRunnerActor(req(), noNadia, "skills/knowledge-synthesis/result")).toBeNull();
+    expect(skillRunnerActor(req("POST", KEY), noNadia, "skills/deep-research/result")).toBeNull();
+    expect(skillRunnerActor(req(), { ...ENV, N8N_BRIDGE_CALLBACK_TOKEN: CB }, "skills/deep-research/result")).toBeNull();
+    expect(skillRunnerActor(req("POST", "short"), { N8N_BRIDGE_CALLBACK_TOKEN: "short" }, "skills/deep-research/result")).toBeNull();
   });
 });

@@ -37,6 +37,9 @@ export interface GatewayEnv {
   LIVE?: D1;
   /** Bearer key the n8n gateway credential sends. Reserve and report only; it reads nothing else. */
   INTELLIGENCE_GATEWAY_TOKEN?: string;
+  /** Khaneil (Dec 9): reuse the existing n8n-to-Atlas key ("Atlas bridge (callback)") when no
+   *  gateway key of its own is set, so there's one fewer secret to keep. */
+  N8N_BRIDGE_CALLBACK_TOKEN?: string;
   /** "on" lets the gateway allow OpenAI calls at all. Unset = off. */
   INTELLIGENCE_OPENAI?: string;
   /** "on" lets the gateway allow Claude calls at all. Unset = off. */
@@ -410,11 +413,15 @@ const round = (n: number) => Math.round(n * 10_000) / 10_000;
 
 // ── HTTP ────────────────────────────────────────────────────────────────────
 
+/** The gateway's own key when set, otherwise the existing n8n callback key. Only one is ever accepted. */
+export const gatewayKey = (env: GatewayEnv): string | undefined => env.INTELLIGENCE_GATEWAY_TOKEN || env.N8N_BRIDGE_CALLBACK_TOKEN || undefined;
+
 /** POST /api/hooks/intelligence/{reserve|report}: the n8n gateway credential. No Access session. */
 export async function gatewayHook(req: Request, env: GatewayEnv, action: string, now = Date.now()): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
-  if (!env.LIVE || !env.INTELLIGENCE_GATEWAY_TOKEN) return reply(503, { message: "The intelligence gateway isn't set up on the site yet (LIVE binding or INTELLIGENCE_GATEWAY_TOKEN missing). No model was called." });
-  if (!bearerOk(req, env.INTELLIGENCE_GATEWAY_TOKEN)) return reply(401, { message: "The key doesn't match the site's INTELLIGENCE_GATEWAY_TOKEN." });
+  const key = gatewayKey(env);
+  if (!env.LIVE || !key) return reply(503, { message: "The intelligence gateway isn't set up on the site yet (LIVE binding, or INTELLIGENCE_GATEWAY_TOKEN / N8N_BRIDGE_CALLBACK_TOKEN missing). No model was called." });
+  if (!bearerOk(req, key)) return reply(401, { message: "The key doesn't match the site's gateway key (INTELLIGENCE_GATEWAY_TOKEN, or N8N_BRIDGE_CALLBACK_TOKEN when that isn't set)." });
   const body = await jsonBody(req, MAX_BODY);
   if (body === null) return reply(400, { message: "Body isn't JSON, or is too large." });
   try {
