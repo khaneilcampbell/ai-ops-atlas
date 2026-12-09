@@ -1,1 +1,1 @@
-- 2026-12-09 · Atlas QA now lists how to stop it (Mission Control emergency stop), and both buyer-delivery entries say they are the same n8n workflow that sends one email per order (#PR)
+- 2026-12-09 · Atlas QA now lists how to stop it (Mission Control emergency stop), and both buyer-delivery entries say they are the same n8n workflow that sends one email per order (#673)
