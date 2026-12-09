@@ -16,7 +16,7 @@
 .os-filters button.on { background: var(--forest-800); border-color: var(--forest-800); color: var(--on-dark); }
 .os-filters button.bad .os-count { background: var(--bad); color: var(--white); }
 .os-count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--sage-200); color: var(--ink-2); font-size: var(--text-2xs); text-align: center; line-height: 16px; }
-.os-filters button.on .os-count { background: rgba(233, 236, 223, 0.18); color: var(--on-dark); }
+.os-filters button.on .os-count { background: color-mix(in srgb, var(--on-dark) 18%, transparent); color: var(--on-dark); }
 .os-report-tab { border-style: dashed !important; }
 .os-opts { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .os-selected { margin-bottom: var(--space-4); padding: var(--space-3) var(--space-5); border-left: 3px solid var(--gold); background: var(--gold-soft); border-radius: var(--radius-sm); }
