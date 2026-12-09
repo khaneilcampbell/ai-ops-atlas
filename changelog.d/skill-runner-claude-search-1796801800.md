@@ -1,1 +1,1 @@
-- 2026-12-09 · Fixed Nadia's first research run: Atlas now lets Claude do the web searches itself, not only GPT. The first run was refused before anything was spent (#PR)
+- 2026-12-09 · Fixed Nadia's first research run: Atlas now lets Claude do the web searches itself, not only GPT. The first run was refused before anything was spent (#675)
