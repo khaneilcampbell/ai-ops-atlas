@@ -94,7 +94,7 @@ describe("intelligence gateway: reserve", () => {
       db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, est_usd, cost_usd, live) VALUES (?, ?, ?, ?, 1, 'independent', 'summary', ?, 'm', 'done', '', 0, ?, ?)").bind(`f${Math.random()}`, "2026-12-02T00:00:00Z", agent, `fill${Math.random()}`, provider, usd, live).run();
     await fill("market-research", "openai", 2.999);
     expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: true, provider: "anthropic" }); // falls back to Claude
-    await fill("market-research", "anthropic", 0.25);
+    await fill("market-research", "anthropic", 1.25);
     expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("budget") });
     expect((await reserve(e, ask({ live: false }), NOW)).allow).toBe(true); // a dry run still checks, but spends nothing
     await fill("someone-else", "openai", 17.99);
