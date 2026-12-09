@@ -1,0 +1,1 @@
+- 2026-12-09 · Fixed a screenshot check that timed out after new automations joined: it now opens Daniel's folded list before checking his Production Readiness Handoff. No change to the app (#PR)
