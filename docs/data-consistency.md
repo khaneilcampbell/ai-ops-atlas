@@ -85,6 +85,7 @@ When a record of the kind on the left changes, these views must show it. The sam
 | `src/missions/playIndex.test.ts` | the generated play and hand-off indexes drift from the mission contracts |
 | `bohConsistency.test.ts`, `businessHqInteriorPlan.test.ts`, `businessHq.test.ts` | a building's outside and inside drift |
 | `src/lib/importCycles.test.ts` | an import cycle appears |
+| Consistency monitor (`src/consistency/monitor.ts`, "Is Atlas in step?" at the top of System Health; `monitor.test.ts`) | at runtime: catalog active but none of the agent's n8n workflows (or its owned automations') published, catalog paused but its main workflow published, a linked workflow n8n doesn't have, a workflow switched on in n8n that no entry links, a contract break from §4's entity checks, an AI agent with no permissions on record, or a timed source (n8n, database health) older than a change notice for its kinds. Read-only: stale sources offer "Read again"; record fixes go through Fix with Claude (a draft pull request Khaneil merges); permission findings are described only. A rule whose source didn't answer reports nothing, and "Last full check" names the sources it couldn't check |
 | Intelligence Explorer gap detector (`src/intelGraph/gaps.ts`, System Health) | at runtime: workflow switched on in n8n but not in the catalog, workflow with no owner, objective with no agent, and the other gap kinds |
 
 ## 5. Next steps (plan approved 2026-12-09)
@@ -102,9 +103,12 @@ Each is its own draft pull request, stacked on this one.
 4. `entity_changed` events on the existing D1 feed from the mission and data write routes, so changes
    made elsewhere show within one feed poll. Kinds only (no ids), so the feed shares nothing new; a
    repeat only causes one more read.
-5. New gap rules in System Health: catalog says active but n8n says off or draft, stale sources,
-   duplicates, invalid building assignments, tab counts that disagree. Auto-fix only re-reads a source;
-   anything that changes a record goes to Khaneil for approval. Mockups before any screen change.
+5. The consistency monitor in System Health (Khaneil picked mockup A, the Journey block). Done:
+   catalog vs n8n both ways, missing and unlisted workflows, stale sources, the entity checks
+   (duplicates, links to nothing, including a building that doesn't exist) and grants. Tab counts can
+   no longer disagree for missions, because every screen reads the one shared store from step 3, so
+   there is no separate count rule. Auto-fix only re-reads a source; anything that changes a record
+   goes to Khaneil as a Fix with Claude issue.
 6. Live verification on a localhost preview and a final report.
 
 Guardrails for all of it: no migration without asking first, no new dependency, no added polling loops,

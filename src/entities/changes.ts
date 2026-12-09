@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { EntityKind } from "./types";
 
 // AGDC-001 change notices (docs/data-consistency.md §3): after a write succeeds, the client that made
@@ -15,8 +15,18 @@ const CHANNEL = "atlas:changes";
 const listeners = new Set<Listener>();
 let channel: BroadcastChannel | null | undefined;
 
+/** The newest notice this window heard, for the consistency monitor's "Sync" answer. */
+export interface LastChange {
+  at: number;
+  kinds: readonly EntityKind[];
+}
+let last: LastChange | null = null;
+const lastWatchers = new Set<() => void>();
+
 function deliver(kinds: readonly EntityKind[]) {
   const set = new Set(kinds);
+  last = { at: Date.now(), kinds: [...set] };
+  for (const w of [...lastWatchers]) w();
   for (const l of [...listeners]) l(set);
 }
 
@@ -55,9 +65,28 @@ export function useRefreshOnChange(kinds: readonly EntityKind[], refresh: () => 
   useEffect(() => (enabled ? onChange(key.split(",") as EntityKind[], refresh) : undefined), [key, refresh, enabled]);
 }
 
+/** The newest change notice heard here or from another window, or null before any. */
+export function lastChange(): LastChange | null {
+  return last;
+}
+
+/** React glue for lastChange(): re-renders when a notice arrives. */
+export function useLastChange(): LastChange | null {
+  return useSyncExternalStore(
+    (w) => {
+      lastWatchers.add(w);
+      return () => lastWatchers.delete(w);
+    },
+    lastChange,
+    lastChange,
+  );
+}
+
 /** Test hook: forget listeners and the channel. */
 export function resetChangesForTest(): void {
   listeners.clear();
+  lastWatchers.clear();
+  last = null;
   channel?.close();
   channel = undefined;
 }
