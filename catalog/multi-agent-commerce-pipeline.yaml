@@ -849,8 +849,9 @@ agents:
   - id: order-delivery
     name: Order Delivery
     purpose: >-
-      n8n workflow that emails each buyer the Canva template link for what they bought. It is the
-      only way buyers receive their product.
+      n8n workflow that verifies each paid Stripe checkout, saves the order and delivers it: the
+      Canva template link by email, or a private expiring download link that serves the Starter kit
+      zip. It is the only way buyers receive their product.
     framework: n8n
     owned_by: commerce-operations-manager            # owning agent, added at Khaneil's request 2026-11-13
     runtime: n8n Cloud
@@ -867,6 +868,8 @@ agents:
     history:
       - at: 2026-11-11
         event: Moved to n8n Cloud
+      - at: 2026-12-09
+        event: "Now the one Atlas entry for n8n workflow pjj7ORgRjeGGTIFL, at Khaneil's choice: Shop Starter Delivery, which described the same workflow, was retired, so the Starter kit download is listed here too"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/pjj7ORgRjeGGTIFL

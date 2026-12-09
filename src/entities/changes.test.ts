@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { announceChange, onChange, resetChangesForTest } from "./changes";
+import { announceChange, lastChange, onChange, resetChangesForTest } from "./changes";
 
 afterEach(resetChangesForTest);
 
@@ -12,6 +12,15 @@ describe("change notices (AGDC-001)", () => {
     announceChange(["task"]);
     expect(missions).toHaveBeenCalledTimes(1);
     expect(memory).not.toHaveBeenCalled();
+  });
+
+  it("remembers the newest notice for the consistency monitor, without repeats", () => {
+    expect(lastChange()).toBeNull();
+    announceChange(["run", "run", "memory"]);
+    expect(lastChange()?.kinds).toEqual(["run", "memory"]);
+    expect(typeof lastChange()?.at).toBe("number");
+    announceChange([]);
+    expect(lastChange()?.kinds).toEqual(["run", "memory"]);
   });
 
   it("stops after unsubscribe and ignores an empty notice", () => {

@@ -1,17 +1,19 @@
 import { DOMAIN_LABEL, DOMAINS, TRUTH_LABEL, TRUTH_STATES, domainTruth, gapGroups, type Gap, type IntelGraph } from "../../intelGraph";
 import { relative } from "../../lib/time";
+import { ConsistencyBlock } from "./ConsistencyBlock";
 
 const SOURCE_STATE: Record<string, string> = { connected: "Connected", loading: "Reading…", "not-connected": "Not connected", error: "Error" };
 
 /**
  * System Health: which sources answered, how much of each area is proven, and every gap with its
- * fix. Counts only; nothing is estimated. "Read again" asks n8n, the database and missions for fresh answers.
+ * fix, under the AGDC-001 "Is Atlas in step?" answers. Counts only; nothing is estimated. "Read again" asks n8n, the database and missions for fresh answers.
  */
 export function HealthPanel({ graph, gaps, refresh, pick }: { graph: IntelGraph; gaps: readonly Gap[]; refresh: () => void; pick: (id: string) => void }) {
   const truth = domainTruth(graph);
   const groups = gapGroups(gaps);
   return (
     <section className="card ix-stage ix-health" aria-label="System Health">
+      <ConsistencyBlock graph={graph} refresh={refresh} />
       <div className="ix-health-head">
         <div>
           <div className="eyebrow">Sources</div>

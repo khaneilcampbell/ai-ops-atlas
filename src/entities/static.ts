@@ -48,7 +48,10 @@ export function staticEntities(catalog: Catalog, objectives: readonly StrategicO
   const capabilities: Entity[] = CAPABILITIES.map((c) => ({ ref: ref("capability", c.id), name: c.name, owner: "Khaneil", lifecycle: c.neverFromAtlas ? "khaneil-only" : "available", updatedAt: null, scope: "app", source: "src/intelligence/capabilities.ts", relations: [] }));
   const agents = catalog.agents.map((a) => fromAgent(a, kindOf));
   const workflows = new Map<string, Entity>();
-  for (const a of catalog.agents)
+  // A workflow takes its owner and state from the first live entry that links it; a retired entry
+  // only speaks for it when every entry linking it is retired.
+  const linkers = [...catalog.agents].sort((x, y) => Number(x.status === "retired") - Number(y.status === "retired"));
+  for (const a of linkers)
     for (const id of n8nWorkflowIds(a))
       if (!workflows.has(id)) workflows.set(id, { ref: ref("n8n-workflow", id), name: id, owner: a.ownedBy ?? (isAiAgent(a) ? a.id : null), lifecycle: a.status, updatedAt: null, scope: "app", source: `catalog/${a.projectId} (link)`, relations: [] });
   return [...buildings, ...capabilities, ...agents, ...workflows.values(), ...objectives.map((o) => fromObjective(o, kindOf)), ...hosts.map(fromHost)];

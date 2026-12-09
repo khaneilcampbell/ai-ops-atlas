@@ -1,0 +1,1 @@
+- 2026-12-09 · Intel → Explorer → System Health now opens with "Is Atlas in step?": whether live sync is on, what disagrees between the catalog and n8n (or is older than the latest change), and a Fix with Claude button for each record that needs correcting. It never changes anything by itself. (#679)
