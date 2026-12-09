@@ -1,0 +1,1 @@
+- 2026-12-09 · Atlas now describes every agent, automation, skill, permission, building, objective and host the same way, and a test checks that none of them points at something missing or retired.
