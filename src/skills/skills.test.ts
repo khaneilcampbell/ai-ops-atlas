@@ -174,11 +174,13 @@ describe("pilot assignments in the catalog", () => {
       }),
     );
     // Model skills need a provider (checked below). Nadia's deep-research grants: Khaneil, 2026-12-09.
+    // The intelligence gateway pilot (#663) gave Career Studio and Development Hub a recommendation and
+    // memory grants, so evidence-validation and knowledge-synthesis became runnable for them.
     expect(runnable).toEqual({
       "atlas-executive": ["collaboration-delegation", "mission-decomposition", "risk-security-awareness"],
       "market-research": ["evidence-validation", "risk-security-awareness"],
-      "career-studio-lead": ["risk-security-awareness"],
-      "development-hub-lead": ["risk-security-awareness"],
+      "career-studio-lead": ["evidence-validation", "risk-security-awareness"],
+      "development-hub-lead": ["knowledge-synthesis", "risk-security-awareness"],
       "atlas-release-manager": ["evidence-validation", "risk-security-awareness"],
       "documentation-lead": ["evidence-validation", "knowledge-synthesis", "risk-security-awareness"],
     });

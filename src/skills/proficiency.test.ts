@@ -70,14 +70,17 @@ describe("controlled evaluation and the pilots", () => {
     expect(runControlled("deep-research")).toBeNull();
   });
 
-  it("only Eleanor's knowledge-synthesis reaches Level 2; every other pilot skill is Level 1", () => {
+  it("only knowledge-synthesis (Eleanor, and Development Hub since its gateway grants) reaches Level 2; every other pilot skill is Level 1", () => {
     const levels = Object.fromEntries(
       catalog.agents
         .filter((a) => a.registry?.skills)
         .flatMap((a) => agentProficiency(a, [], NOW).map((p) => [`${a.id}/${p.skillId}`, p.proficiency.level])),
     );
     const above1 = Object.entries(levels).filter(([, l]) => l > 1);
-    expect(above1).toEqual([["documentation-lead/knowledge-synthesis", 2]]);
+    expect(above1).toEqual([
+      ["development-hub-lead/knowledge-synthesis", 2],
+      ["documentation-lead/knowledge-synthesis", 2],
+    ]);
     expect(Object.values(levels).every((l) => l >= 1)).toBe(true);
   });
 

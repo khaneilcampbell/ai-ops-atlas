@@ -360,7 +360,7 @@ export async function prepare({ db, actor, body }: MemoryCtx): Promise<Answer> {
     const rows = (
       await db.query(
         `SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m
-          WHERE ${where} AND (m.task_key = $1 OR $1 LIKE m.task_key || ':%' OR m.workflow_id = $2 OR m.project_id = $3::uuid OR m.area = $4 OR m.error_class = ANY(string_to_array($5::text, ',')))
+          WHERE ${where}${p.approvedOnly ? " AND m.verification = 'verified' AND m.suspicious IS NULL" : ""} AND (m.task_key = $1 OR $1 LIKE m.task_key || ':%' OR m.workflow_id = $2 OR m.project_id = $3::uuid OR m.area = $4 OR m.error_class = ANY(string_to_array($5::text, ',')))
           ORDER BY (m.verification = 'verified') DESC, m.updated_at DESC LIMIT 200`,
         params,
       )

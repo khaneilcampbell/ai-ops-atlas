@@ -228,11 +228,16 @@ export interface PrepareRequest {
   freshHours: number;
   budgetTokens: number;
   tags: string[];
+  /**
+   * Only memory Khaneil verified (his approved knowledge and verified items). The intelligence gateway
+   * sets it before anything goes to an outside model, so unverified notes never leave Atlas.
+   */
+  approvedOnly: boolean;
 }
 
 export function parsePrepare(body: unknown): Checked<PrepareRequest> {
   if (!isObject(body)) return { ok: false, error: "The body must be a JSON object." };
-  const extra = extraKey(body, ["agentId", "taskKey", "objective", "area", "projectId", "goalId", "workflowId", "steps", "freshHours", "budgetTokens", "tags"]);
+  const extra = extraKey(body, ["agentId", "taskKey", "objective", "area", "projectId", "goalId", "workflowId", "steps", "freshHours", "budgetTokens", "tags", "approvedOnly"]);
   if (extra) return { ok: false, error: `Unknown property "${extra.slice(0, 60)}".` };
   if (typeof body.agentId !== "string" || !AGENT_ID.test(body.agentId)) return { ok: false, error: "agentId must be lower-case letters, digits and dashes." };
   const taskKey = optKey("taskKey", body.taskKey);
@@ -261,7 +266,8 @@ export function parsePrepare(body: unknown): Checked<PrepareRequest> {
   if (!(Number.isInteger(budget) && (budget as number) >= 0 && (budget as number) <= MAX_BUDGET_TOKENS)) return { ok: false, error: `budgetTokens must be a whole number from 0 to ${MAX_BUDGET_TOKENS}.` };
   const tags = tagsOf(body.tags);
   if (!tags.ok) return tags;
-  return { ok: true, value: { agentId: body.agentId, taskKey: taskKey.value, objective: objective.value!, area: area.value, projectId: projectId.value, goalId: goalId.value, workflowId: workflowId.value, steps, freshHours, budgetTokens: budget as number, tags: tags.value } };
+  if (body.approvedOnly !== undefined && typeof body.approvedOnly !== "boolean") return { ok: false, error: "approvedOnly must be true or false." };
+  return { ok: true, value: { approvedOnly: body.approvedOnly === true, agentId: body.agentId, taskKey: taskKey.value, objective: objective.value!, area: area.value, projectId: projectId.value, goalId: goalId.value, workflowId: workflowId.value, steps, freshHours, budgetTokens: budget as number, tags: tags.value } };
 }
 
 // ---- Feedback -------------------------------------------------------------------------------------
