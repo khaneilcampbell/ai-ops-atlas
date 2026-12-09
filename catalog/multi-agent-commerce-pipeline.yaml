@@ -898,6 +898,7 @@ agents:
         limitations:
           - Delivers only after Stripe confirms payment
           - Last saved run is 2026-11-12
+          - Same n8n workflow as the other buyer-delivery entry (pjj7ORgRjeGGTIFL), one email per Stripe checkout, checked 2026-12-09
       goals:
         objective: Every paid order delivered once.
         review_frequency: Monthly

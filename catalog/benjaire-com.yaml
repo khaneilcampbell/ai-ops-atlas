@@ -1516,6 +1516,7 @@ agents:
           - shop_orders data table
         limitations:
           - No paid order has run through it yet; the last saved run is a test on 2026-11-12
+          - Same n8n workflow as the other buyer-delivery entry (pjj7ORgRjeGGTIFL), one email per Stripe checkout, checked 2026-12-09
           - Delivers only after Stripe confirms payment
       goals:
         objective: Deliver every paid order once, safely.

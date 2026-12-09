@@ -999,6 +999,8 @@ agents:
         autonomy_note: Level 2. Its decision gates the pull request; NEEDS_REVIEW changes wait for Khaneil.
         risk: low
         credential_owner: Khaneil (site GITHUB_TOKEN, read only)
+        kill_switch: 'Turn on the emergency stop in Mission Control (site /api/ops/control): the Executive engine holds every task before it is claimed, QA checks included (server/executive/engine.ts). QA only gets work from Atlas Engineering, so leaving ATLAS_ENGINEERING_ENABLED off on the site (it is off today) also keeps it idle.'
+        caps: 'Reads GitHub only and cannot edit code, merge or approve. At most 2 repair rounds per change, then it goes to Khaneil.'
       cost:
         budget: No model cost.
       docs:
