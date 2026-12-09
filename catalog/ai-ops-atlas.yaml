@@ -2987,6 +2987,8 @@ agents:
           - Catalog
           runs:
           - atlas-system-health-check
+          - budget-credit-watch
+          - business-counts
           work_kind: monitor.health
           deliverable:
             key: health-findings

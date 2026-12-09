@@ -1284,9 +1284,12 @@ agents:
           trigger: on_request
           inputs:
           - Job links Khaneil saves
+          - Daily AI Job Feed roles
           - Master resume reference
           runs:
           - career-opportunity-studio
+          - career-job-feed
+          - compass-mission
           work_kind: career.research
           deliverable:
             key: role-shortlist

@@ -1,0 +1,1 @@
+- 2026-12-08 · Intelligence Explorer groundwork: one map of how agents, automations, memory, infrastructure and goals connect, each link marked verified or not, plus a check that finds gaps. Nothing on screen changes yet
