@@ -57,9 +57,13 @@ When a record of the kind on the left changes, these views must show it. The sam
   request updates every tab. The tests below catch a side table left behind.
 - **Live records, shared store**: n8n runs use one store (`src/n8n/runs.ts` `useN8nRuns`): one fetch,
   one timer while the window is visible, every screen subscribed. This is the pattern to copy.
-- **Live records, per screen**: missions (`useMissions`) and data health (`useDataHealth`) are fetched
-  separately by each screen that shows them, so a change made in one tab shows in the others only when
-  their own timers fire. Missions don't refresh on the Mac after the first load.
+- **Live records after a write** (AGDC-001 step 3): a client that writes (missions, objectives, goals,
+  approvals, memory reviews) calls `announceChange([...kinds])` from `src/entities/changes.ts` when the
+  site says yes. Every store showing those kinds reads again (`onChange`, `useRefreshOnChange`),
+  including in other open Atlas windows on the device (BroadcastChannel `atlas:changes`, kinds only).
+  Missions now share one store like n8n (`watchMissions`, `useMissions`): Mission Control,
+  Organizational Missions, Objectives, the Explorer and the command runtime always show the same
+  overview. Missions run on the hosted page only; the Mac app says so instead of reading them.
 - **Outside changes**: GitHub webhooks, agent runs and production events reach the page through the
   D1 `events` feed (`server/live.ts`, `/api/events?after=<cursor>`, `src/live/feed.ts`). It is ordered,
   survives reconnects and reports gaps. Writes to Postgres (missions, goals, memory, approvals) don't
@@ -85,8 +89,10 @@ Each is its own draft pull request, stacked on this one.
 2. A typed entity reference (kind + stable id, owner, lifecycle, timestamps, permission scope) in
    `src/entities/`, read from the sources above, storing nothing, using the Explorer's node kinds, with
    the impact matrix as data.
-3. Shared stores for missions, data health, executive control and memory, plus `src/lib/changes.ts`
-   so a write in one tab refreshes every affected view, including other open Atlas windows.
+3. Shared missions store and change notices (`src/entities/changes.ts`), so a write in one tab
+   refreshes every affected view, including other open Atlas windows. Done for missions, objectives,
+   goals, approvals and memory; executive control and the remaining per-screen reads follow the
+   same pattern as they are touched.
 4. Small `entity_changed` events (kind, id, version) on the existing D1 feed from server write routes,
    so changes made elsewhere show without a manual refresh. Repeats are harmless (id + version).
 5. New gap rules in System Health: catalog says active but n8n says off or draft, stale sources,
