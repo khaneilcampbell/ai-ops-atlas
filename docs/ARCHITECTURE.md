@@ -62,6 +62,7 @@ number arrive when that PR merges.
 | Map objects | `src/inventory/mapInventory.ts` (checked by CI) | n/a |
 | Building shape shared by outside and inside | per building, e.g. Business Operations Center `SHAPE` in `views/office/businessHqInteriorPlan.ts` + Blender script | consistency tests (see `CLAUDE.md`) |
 | Social intelligence policy (levels, budgets, the code ceiling) | `src/socialIntelligence/policy.ts` `SERVER_CEILING`; device key `atlas:city-intelligence` can only lower it | `effectivePolicy`, `budget.ts` `admit` |
+| Entity contract and impact matrix (AGDC-001) | derived from the sources in this table; never stored | `src/entities/` `staticEntities`, `checkEntities`, `affectedViews` |
 | Intelligence Explorer graph (how everything connects) | derived on the page from the sources above; never stored | `src/intelGraph/` `buildIntelGraph`, `inspect`, `detectGaps` |
 | Strategic goals (life vision → domains → objectives → milestones → initiatives) | Postgres `atlas.goals` (0001 + 0007), drafts in `src/strategy/seeds.ts` | `src/strategy/` |
 | Agent live status | GitHub runs, n8n runs, D1 reports | `registry/telemetry.ts`, `registry/agentStatus.ts` |

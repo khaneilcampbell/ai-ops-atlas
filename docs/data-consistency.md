@@ -26,12 +26,18 @@ One source of truth per kind (see also [ARCHITECTURE.md](ARCHITECTURE.md) §3). 
 | Host, spend cap, integration | host id, cap id | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | listed or not | a pull request |
 | Device-only record | per store | one `localStorage` key per store (`lib/storage.ts`) | per store | this device only |
 
+In code, `src/entities/` gives each of these one typed shape (`Entity`: kind + stable id, owner,
+lifecycle, last change, who may see it, source, relations) read straight from the source, storing
+nothing. `staticEntities(catalog)` covers what ships with the app; Postgres and n8n records join it
+where their stores load them.
+
 How they connect is already modelled in one place: the Intelligence Explorer graph (`src/intelGraph`),
 which derives every node and edge from the sources above and never stores a copy.
 
 ## 2. Impact matrix
 
-When a record of the kind on the left changes, these views must show it.
+When a record of the kind on the left changes, these views must show it. The same table is
+`IMPACT` in `src/entities/impact.ts`; `src/entities/entities.test.ts` fails if the two disagree.
 
 | Changes | Agents | Automations / Plant | Map + interiors | Mission Control | Business / Objectives | Intel Explorer + System Health | Task Center / Memory | Command Center | Finance / Infra |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -64,6 +70,7 @@ When a record of the kind on the left changes, these views must show it.
 | Check | Fails when |
 | --- | --- |
 | `src/consistency/agdc.test.ts` | a side table keyed by agent id (city figures, roles, grants, model settings, plays, hand-offs, server skills, write actions) names an agent the catalog doesn't have, gives something to a retired agent, an AI agent has no permissions on record, a grant names an unknown capability, or this rule drops out of `CLAUDE.md`, `AGENTS.md`, the architecture doc or the PR template |
+| `src/entities/entities.test.ts` | an entity from the shipped sources is defined twice, links to something no source defines (a missing building, owner, n8n workflow, capability or hand-off), a live record leans on a retired one, an owner is invented, or the impact matrix here and in code disagree |
 | `src/catalog/dashboardData.test.ts` | catalog statuses, n8n links or district tool kiosks drift from what is live and agreed |
 | `src/missions/playIndex.test.ts` | the generated play and hand-off indexes drift from the mission contracts |
 | `bohConsistency.test.ts`, `businessHqInteriorPlan.test.ts`, `businessHq.test.ts` | a building's outside and inside drift |
