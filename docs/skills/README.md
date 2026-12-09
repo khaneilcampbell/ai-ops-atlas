@@ -46,6 +46,28 @@ only these assigned skills pass authorization today:
 Daniel and Eleanor are model-free by Khaneil's 2026-12-06 choice; their model skills stay blocked
 until Khaneil decides otherwise.
 
+## Proficiency (evidence only)
+
+`src/skills/proficiency.ts` computes levels from records, never from typing or activity:
+
+| Level | Rule |
+|---|---|
+| 0 | Not assigned |
+| 1 | Assigned in the catalog |
+| 2 | The agent's executor passed every controlled run (`skills/<id>/evals/runs.yaml`) for the current major version |
+| 3 | 3 production runs that passed Atlas's checks and that Khaneil kept |
+| 4 | In 60 days: 10 or more kept runs, 90% or more of reviewed runs kept, none over budget |
+| 5 | Level 4 plus 3 kept multi-skill missions and a passing cross-provider review |
+
+A new major version starts again at the controlled runs. Proficiency never changes autonomy, permissions
+or tools. `src/skills/controlled.ts` runs the controlled sets through executors Atlas can run itself
+(`EXECUTORS`, rules only); other skills wait for the Skill Runner.
+
+Today (Dec 9): Eleanor's knowledge-synthesis is Level 2 (4/4 controlled runs, rules-only executor
+`src/skills/runners/knowledgeSynthesis.ts`). Every other pilot skill is Level 1. A dry run on the live
+memory (9 items, read only) passed the quality checks: 6 items kept, 3 duplicate failure lessons proposed
+for retirement, 2 price conflicts flagged unresolved (AgencyAnalytics and DashThis).
+
 ## Not built yet (later pull requests)
 
 Skill selection (`selectSkills`), the n8n Skill Runner on the intelligence gateway (draft PR #663),

@@ -89,7 +89,7 @@ skills:
   - id: knowledge-synthesis
     name: Knowledge extraction and synthesis
     category: foundational
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     objectives: [ascend, genesis, frontier]
     risk: low
@@ -104,6 +104,7 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: b2122a539befacb7571eaed8180a9b4f93eb4458f0e2bb3341a73c9ecc52d8e3, date: "2026-12-08" }
+      - { version: 1.1.0, sha256: 208f3fd0e9b72518540ee3c7a9c8a587d42ae3fa50cc7a5607732caaa1f07cab, date: "2026-12-09", note: Controlled runs (evals/runs.yaml) for proficiency Level 2 }
   - id: mission-decomposition
     name: Mission planning and task decomposition
     category: foundational

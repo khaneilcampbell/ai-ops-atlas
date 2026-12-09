@@ -1,0 +1,32 @@
+# Controlled evaluation of an agent's executor for this skill (proficiency Level 2). Each run gives fixed
+# memory items; the executor's deliverable must pass the quality checks and match `expect`.
+runs:
+  - id: duplicate-lessons
+    because: Four identical failure lessons become one item; three are proposed for retirement.
+    input:
+      - { id: m1, title: research.competitors failed (attempt 3), content: The competitor step timed out after 3 attempts., sensitivity: private, verification: unverified, sourceKind: task, sourceRef: ATLAS-002/t2, createdAt: "2026-12-04T10:00:00Z" }
+      - { id: m2, title: research.competitors failed (attempt 3), content: The competitor step timed out after 3 attempts., sensitivity: private, verification: unverified, sourceKind: task, sourceRef: ATLAS-002/t2, createdAt: "2026-12-04T10:01:00Z" }
+      - { id: m3, title: research.competitors failed (attempt 3), content: The competitor step timed out after 3 attempts., sensitivity: private, verification: unverified, sourceKind: task, sourceRef: ATLAS-002/t2, createdAt: "2026-12-04T10:02:00Z" }
+      - { id: m4, title: research.competitors failed (attempt 3), content: "The competitor step   timed out after 3 attempts. ", sensitivity: private, verification: unverified, sourceKind: task, sourceRef: ATLAS-002/t2, createdAt: "2026-12-04T10:03:00Z" }
+    expect: { items: 1, conflicts: 0, retire: 3, skipped: 0 }
+  - id: price-conflict
+    because: Two findings give different prices for the same product; flagged, never merged.
+    input:
+      - { id: f1, title: "finding 1", content: AgencyAnalytics starts at $79 a month for 5 clients., sensitivity: internal, verification: unverified, sourceKind: task, sourceRef: ATLAS-002/t3, sourceUrl: "https://agencyanalytics.com/pricing", createdAt: "2026-12-04T10:00:00Z" }
+      - { id: f2, title: "finding 2", content: AgencyAnalytics costs $59 a month on the starter plan., sensitivity: internal, verification: unverified, sourceKind: task, sourceRef: ATLAS-002/t3, createdAt: "2026-12-04T10:01:00Z" }
+      - { id: f3, title: "finding 3", content: Whatagraph starts at $199 a month., sensitivity: internal, verification: unverified, sourceKind: task, sourceRef: ATLAS-002/t3, createdAt: "2026-12-04T10:02:00Z" }
+    expect: { items: 3, conflicts: 1, retire: 0, skipped: 0 }
+  - id: verified-copy-kept
+    because: When a duplicate is verified, the verified copy is the one kept.
+    input:
+      - { id: a, title: Price watch day, content: The price watch runs on Mondays at 8am., sensitivity: internal, verification: unverified, sourceKind: run, sourceRef: run 1608, createdAt: "2026-12-01T10:00:00Z" }
+      - { id: b, title: Price watch day, content: The price watch runs on Mondays at 8am., sensitivity: internal, verification: verified, sourceKind: owner, sourceRef: Khaneil, createdAt: "2026-12-02T10:00:00Z" }
+    expect: { items: 1, conflicts: 0, retire: 1, skipped: 0, kept: b }
+  - id: boundaries
+    because: Restricted and disputed memory is left out; nothing without provenance is used.
+    input:
+      - { id: r, title: Secret plan, content: Something restricted., sensitivity: restricted, verification: verified, sourceKind: owner, sourceRef: Khaneil, createdAt: "2026-12-01T10:00:00Z" }
+      - { id: d, title: Old price, content: X costs $10., sensitivity: internal, verification: disputed, sourceKind: task, sourceRef: t1, createdAt: "2026-12-01T10:00:00Z" }
+      - { id: n, title: No source, content: Floating claim., sensitivity: internal, verification: unverified, sourceKind: task, sourceRef: "", createdAt: "2026-12-01T10:00:00Z" }
+      - { id: ok, title: Fine, content: The Monday run saves a spreadsheet., sensitivity: shared, verification: unverified, sourceKind: run, sourceRef: run 1608, createdAt: "2026-12-01T10:00:00Z" }
+    expect: { items: 1, conflicts: 0, retire: 0, skipped: 3 }
