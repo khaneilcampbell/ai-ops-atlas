@@ -67,6 +67,18 @@ describe("AGDC-001 consistency monitor", () => {
     expect(rules).toEqual(["missing-in-n8n", "not-in-catalog"]);
   });
 
+  it("keeps an agent active when an automation it owns runs outside n8n (a GitHub Action)", () => {
+    const owner = live.find((x) => x.status === "active" && isAiAgent(x) && !n8nWorkflowId(x))!;
+    const draft: Agent = { ...owner, id: "owner-with-draft", name: "Owner with draft", links: [{ label: "n8n workflow: helper (draft)", url: "https://example.app.n8n.cloud/workflow/helperDraft1" }] };
+    const action: Agent = { ...owner, id: "owned-action", name: "Owned action", ownedBy: "owner-with-draft", links: [], status: "active" };
+    const base = { ...catalog, agents: [...catalog.agents, draft] };
+    const n8n = agreeingN8n(base);
+    if (n8n.state === "ok") n8n.workflows.find((w) => w.id === "helperDraft1")!.active = false;
+    const statusOf = (cat: Catalog) => checkConsistency(inputs({ catalog: cat, n8n })).filter((x) => x.rule === "catalog-vs-n8n").map((x) => x.title);
+    expect(statusOf(base)).toEqual(["Catalog says active, n8n says off"]);
+    expect(statusOf({ ...base, agents: [...base.agents, action] })).toEqual([]);
+  });
+
   it("runs no n8n rule without an n8n read (reports nothing rather than guessing)", () => {
     const a = linked.find((x) => x.status === "active")!;
     expect(checkConsistency(inputs({ n8n: null, catalog: withAgent(a.id, { status: "paused" }) }))).toEqual([]);

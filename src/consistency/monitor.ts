@@ -73,14 +73,17 @@ function catalogVsN8n(catalog: Catalog, n8n: N8nSnapshot | null): Finding[] {
     for (const id of ids)
       if (!byId.has(id))
         out.push({ id: `missing-in-n8n:${a.id}:${id}`, rule: "missing-in-n8n", title: "Catalog links a workflow n8n doesn't have", detail: `${a.name} links n8n workflow ${id}, which isn't in n8n's list (archived or deleted).`, record: recordOf(a), views, action: "fix-with-claude", fix: `Remove or replace the n8n link ${id} on ${a.name}.` });
-    // Active needs at least one published workflow of its own or of an automation it owns: an agent
-    // may keep a by-hand helper in draft while its owned automations run.
+    // Active needs at least one published workflow of its own or of an automation it owns, or an
+    // owned automation that runs elsewhere: an agent may keep a by-hand helper in draft.
     // Paused is checked against the main workflow, the one that sets the agent's state.
     const main = n8nWorkflowId(a);
     const w = main ? byId.get(main) : undefined;
     if (!w) continue;
-    const owned = catalog.agents.filter((b) => b.ownedBy === a.id && b.status !== "retired").flatMap((b) => n8nWorkflowIds(b));
-    if (a.status === "active" && ![...ids, ...owned].some((id) => byId.get(id)?.active))
+    const ownedEntries = catalog.agents.filter((b) => b.ownedBy === a.id && b.status !== "retired");
+    const owned = ownedEntries.flatMap((b) => n8nWorkflowIds(b));
+    // An owned automation that is active and runs outside n8n (a GitHub Action, the site) keeps it active too.
+    const runsElsewhere = ownedEntries.some((b) => b.status === "active" && !n8nWorkflowIds(b).length);
+    if (a.status === "active" && !runsElsewhere && ![...ids, ...owned].some((id) => byId.get(id)?.active))
       out.push({ id: `catalog-vs-n8n:${a.id}`, rule: "catalog-vs-n8n", title: "Catalog says active, n8n says off", detail: `${a.name} is active in the catalog; none of its n8n workflows is published (main: "${w.name}").`, record: recordOf(a), views, action: "fix-with-claude", fix: `Set ${a.name} to paused with "draft" in its trigger, or publish "${w.name}" in n8n.` });
     else if (a.status === "paused" && w.active)
       out.push({ id: `catalog-vs-n8n:${a.id}`, rule: "catalog-vs-n8n", title: "Catalog says paused, n8n says on", detail: `${a.name} is paused in the catalog; its n8n workflow "${w.name}" is published.`, record: recordOf(a), views, action: "fix-with-claude", fix: `Set ${a.name} to active with its real trigger, or unpublish "${w.name}" in n8n.` });
