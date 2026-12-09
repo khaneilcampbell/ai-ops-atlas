@@ -29,7 +29,7 @@ export const COMMERCE_STEPS: readonly { label: string; agents: readonly string[]
   { label: "Product publishing", agents: ["shopify-publisher"] },
   { label: "Customer checkout", agents: ["benjaire-shop-manager"] },
   { label: "Payment verification", agents: ["atlas-sales-feed"] },
-  { label: "Order delivery", agents: ["order-delivery", "benjaire-shop-delivery"] },
+  { label: "Order delivery", agents: ["order-delivery"] },
   { label: "Customer support", agents: ["benjaire-inquiry-manager"] },
   { label: "Refund handling", agents: [] },
   { label: "Fulfillment reporting", agents: ["sales-sync"] },

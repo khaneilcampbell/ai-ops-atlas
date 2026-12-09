@@ -1458,18 +1458,15 @@ agents:
     framework: n8n
     owned_by: benjaire-shop-manager            # owning agent, added at Khaneil's request 2026-11-13
     runtime: n8n Cloud
-    status: active
-    trigger: Stripe checkout.session.completed webhook
-    observe:
-      agent_feed: true
-    # Buyer delivery email: Flow Error Alerts reports any failed run (the same workflow as Order
-    # Delivery). Runs per order, so there is no silence window.
-    alerts:
-      failures: true
+    status: retired
+    trigger: Retired 2026-12-09. Order Delivery (commerce pipeline) is the one entry for this n8n workflow
+    # Retired 2026-12-09: Order Delivery watches this workflow now.
     last_run: 2026-11-12T15:07:57Z
     history:
       - at: 2026-11-16
         event: Failed runs now report to the Atlas feed through Flow Error Alerts, alongside Order Delivery's per-email reports
+      - at: 2026-12-09
+        event: "Retired at Khaneil's choice (AGDC-001 duplicate check): it described the same n8n workflow as Order Delivery (pjj7ORgRjeGGTIFL), so Atlas counted it twice. Order Delivery now covers the kit zip and the Canva template email. The workflow itself is unchanged and still live"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/pjj7ORgRjeGGTIFL
@@ -1608,7 +1605,7 @@ agents:
           - Sent markers on each order
           - Batch report to Atlas
         dependencies:
-          - benjaire-shop-delivery
+          - order-delivery
           - shop_settings caps and pause flag
           - Resend
         limitations:
@@ -1875,7 +1872,7 @@ agents:
   - id: benjaire-shop-manager
     name: Shop Order Manager
     purpose: >-
-      Looks after every Benjaire shop buyer: verifies each checkout, delivers the download, and sends the day 2 and day 12 follow up emails once per order. It has no model of its own yet; it works through the automations it owns.
+      Looks after every Benjaire shop buyer: sends the day 2 and day 12 follow up emails once per order. Each paid order is verified and delivered by Order Delivery in the commerce pipeline. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
     model: None of its own; each automation it owns keeps its own model and cap
     runtime: Through its automations
@@ -1927,7 +1924,6 @@ agents:
           - Stripe completed checkouts
           - Its automations' schedules
         dependencies:
-          - benjaire-shop-delivery
           - benjaire-shop-follow-ups
         limitations:
           - Acts only through the automations it owns; it has no model, schedule or credentials of its own
@@ -1960,37 +1956,14 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        purpose: Delivers every Benjaire order with proof, follows up each buyer once and sends buyer feedback to Product Lab.
+        purpose: Follows up each Benjaire buyer once after Order Delivery delivers the order, and sends buyer feedback to Product Lab.
         serves:
         - LS-004
         owns: []
         accountable_to: Khaneil
         automations:
-          benjaire-shop-delivery: execute
           benjaire-shop-follow-ups: execute
         plays:
-        - key: order-delivery
-          title: Deliver each paid order
-          serves:
-          - LS-004
-          level: execute
-          evidence:
-            state: configured
-            proof: Keeps no success record in n8n; last seen 2026-11-12
-          trigger: event
-          inputs:
-          - Stripe checkout completed
-          runs:
-          - benjaire-shop-delivery
-          deliverable:
-            key: order-delivery
-            format: email
-            home: email
-          done_when: The buyer receives the download within minutes
-          verify:
-            by: atlas-health-monitor
-            evidence:
-            - n8n execution id per order
         - key: buyer-follow-ups
           title: Day 2 and day 12 follow-ups
           serves:

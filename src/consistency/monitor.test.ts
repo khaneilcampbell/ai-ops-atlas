@@ -36,8 +36,8 @@ const inputs = (over: Partial<MonitorInputs> = {}): MonitorInputs => ({ catalog,
 const withAgent = (id: string, patch: Partial<Agent>): Catalog => ({ ...catalog, agents: catalog.agents.map((a) => (a.id === id ? { ...a, ...patch } : a)) });
 
 describe("AGDC-001 consistency monitor", () => {
-  // Today's catalog lists the Stripe delivery workflow twice (Khaneil is choosing which entry stays).
-  const KNOWN = ["listed-twice:pjj7ORgRjeGGTIFL"];
+  // Findings today's catalog is known to have (none since the duplicate Stripe delivery entry was retired).
+  const KNOWN: string[] = [];
   const check = (i: MonitorInputs) => checkConsistency(i).filter((x) => !KNOWN.includes(x.id));
 
   it("finds nothing else when the sources agree (today's main)", () => {
