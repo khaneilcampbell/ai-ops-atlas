@@ -1,1 +1,1 @@
-- 2026-12-09 · New house rule AGDC-001: every change must show up everywhere it matters in Atlas. A new test fails when a role, permission, city figure or mission play points at an agent that no longer exists.
+- 2026-12-09 · New house rule AGDC-001: every change must show up everywhere it matters in Atlas. A new test fails when a role, permission, city figure or mission play points at an agent that no longer exists. (#674)
