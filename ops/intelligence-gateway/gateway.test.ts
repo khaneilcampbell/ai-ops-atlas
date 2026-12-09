@@ -52,6 +52,28 @@ describe("provider requests", () => {
     expect(r.body.system).toContain("Refer to the owner only as Khaneil");
   });
 
+  it("gives Claude its own web search only when the site allowed searches, and reads the searched pages back", () => {
+    const g = grant({ provider: "anthropic", model: "claude-sonnet-5-5", maxSearches: 3, maxOutputTokens: 3000 });
+    const r = G.providerRequest(g, "Research.", "q", schema);
+    expect(r.body.tools).toEqual([{ type: G.ANTHROPIC_WEB_SEARCH, name: "web_search", max_uses: 3 }]);
+    expect(r.body.output_config).toBeUndefined();
+    expect(r.body.system).toContain('"required":["answer"]');
+    const a = G.readAnswer(g, {
+      statusCode: 200,
+      body: {
+        model: "claude-sonnet-5-5", stop_reason: "end_turn",
+        content: [
+          { type: "server_tool_use", name: "web_search" },
+          { type: "web_search_tool_result", content: [{ type: "web_search_result", url: "https://a.example/pricing", title: "A" }, { url: "http://insecure.example" }] },
+          { type: "text", text: 'Here you go: {"answer":"x"} done' },
+        ],
+        usage: { input_tokens: 4000, output_tokens: 500, server_tool_use: { web_search_requests: 2 } },
+      },
+    });
+    expect(a).toMatchObject({ ok: true, data: { answer: "x" }, sources: [{ url: "https://a.example/pricing" }], usage: { searches: 2 } });
+    expect(G.costOf(a.usage)).toBe(costUsd(priceOfModel("claude-sonnet-5-5"), 4000, 500, 0, 2));
+  });
+
   it("estimates input tokens for the reservation and defaults to live, internal data", () => {
     const b = G.reserveBody({ agent: "market-research", mode: "independent", taskType: "summary", runId: 42, system: "x".repeat(300), input: "y".repeat(3000) });
     expect(b).toMatchObject({ runId: "42", call: 1, live: true, sensitivity: "internal", searches: 0 });

@@ -1,6 +1,6 @@
 import { checkOutput } from "../../src/skills/quality";
 import { synthesize, type MemoryInput, type Synthesis } from "../../src/skills/runners/knowledgeSynthesis";
-import { SERVER_RULES_SKILLS, SKILL_REF_RE, skillRef } from "../../src/skills/serverTable";
+import { SERVER_MODEL_SKILLS, SERVER_RULES_SKILLS, SKILL_REF_RE, skillRef } from "../../src/skills/serverTable";
 import type { Db } from "../data/db";
 import type { Actor } from "../data/policy";
 
@@ -21,7 +21,7 @@ export interface SkillCtx {
   body: unknown;
 }
 
-const NAMES: Record<string, string> = { "documentation-lead": "Eleanor Park" };
+const NAMES: Record<string, string> = { "documentation-lead": "Eleanor Park", "market-research": "Nadia Ferreira" };
 
 async function liveMemory(db: Db): Promise<MemoryInput[]> {
   const rows = await db.query<Record<string, unknown>>(
@@ -92,6 +92,72 @@ export async function runRulesSkill({ db, actor, parts, body }: SkillCtx): Promi
     return { runId: run.id, memoryId: mem.id };
   });
   return ok({ result: "submitted", skill: ref, agentId, check, ...saved, review: "Verify the memory item to keep this run, or dispute it to reject it." }, 201);
+}
+
+type Research = { question?: unknown; findings?: unknown; sources?: unknown; gaps?: unknown };
+const s = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+/** Plain-words report of a research deliverable, stored as the memory item Khaneil reviews. */
+export function researchReport(d: Research): { title: string; content: string; url: string | null } {
+  const findings = (Array.isArray(d.findings) ? d.findings : []) as { claim?: unknown; confidence?: unknown; sources?: unknown }[];
+  const gaps = (Array.isArray(d.gaps) ? d.gaps : []).map((g) => s(g, 200)).filter(Boolean);
+  const lines = [
+    `Question: ${s(d.question, 300)}`,
+    ...findings.slice(0, 8).map((f, i) => `${i + 1}. ${s(f.claim, 300)} (${s(f.confidence, 6)}; ${(Array.isArray(f.sources) ? f.sources : []).slice(0, 3).map((u) => s(u, 200)).join(" ")})`),
+    gaps.length ? `Gaps: ${gaps.slice(0, 4).join("; ")}` : "",
+    "Verify this item to keep the run; dispute it to reject the run. Nothing here is a decision.",
+  ].filter(Boolean);
+  const first = findings.flatMap((f) => (Array.isArray(f.sources) ? f.sources : [])).map((u) => String(u)).find((u) => /^https:\/\//.test(u)) ?? null;
+  return { title: s(`Research: ${s(d.question, 120)}`, 160), content: lines.join("\n").slice(0, 2000), url: first && first.length <= 2000 ? first : null };
+}
+
+/**
+ * POST skills/<skillId>/result  (the agent's own data key; the Skill Runner in n8n)
+ * { runRef, deliverable, searched: string[], model, costUsd, gatewayId }
+ * Atlas grades the deliverable with the skill's checks: every cited URL must be one Claude's search
+ * returned in that run. A passing run is recorded as succeeded with one unverified review item; a
+ * failing one is recorded as failed with its reasons, so it counts against the skill, not for it.
+ */
+export async function recordModelSkill({ db, actor, parts, body }: SkillCtx): Promise<Answer> {
+  const skillId = parts[1];
+  const t = SERVER_MODEL_SKILLS[skillId];
+  if (!t) return no(404, `${skillId} isn't a model skill the Skill Runner reports.`);
+  if (actor.kind !== "agent" || !t.agents.includes(actor.id)) return no(403, `Only ${t.agents.join(", ")} report ${skillId} runs.`);
+  const b = (body && typeof body === "object" ? body : {}) as { runRef?: unknown; deliverable?: unknown; searched?: unknown; model?: unknown; costUsd?: unknown; gatewayId?: unknown };
+  const runRef = s(b.runRef, 100);
+  if (!/^[A-Za-z0-9._:-]{4,100}$/.test(runRef)) return no(400, "runRef is required (4-100 letters, digits or . _ : -).");
+  const cost = Number(b.costUsd);
+  if (!Number.isFinite(cost) || cost < 0 || cost > 5) return no(400, "costUsd must be between 0 and 5.");
+  const model = s(b.model, 80) || null;
+  const d = (b.deliverable && typeof b.deliverable === "object" ? b.deliverable : {}) as Research;
+  const searched = new Set((Array.isArray(b.searched) ? b.searched : []).map((u) => String(u)));
+  const check = checkOutput(skillId, d, { workKinds: new Set(), mayRun: () => false });
+  const failures = [...check.failures];
+  for (const src of Array.isArray(d.sources) ? d.sources : []) {
+    const u = String((src as { url?: unknown })?.url ?? "");
+    if (!searched.has(u)) failures.push(`source ${u.slice(0, 120)} wasn't returned by this run's search`);
+  }
+  const pass = check.pass && failures.length === 0;
+  const ref = skillRef(skillId, t.version);
+  const report = researchReport(d);
+  return db.tx(async (tx) => {
+    const [run] = await tx.query<{ id: string; fresh: boolean }>(
+      `INSERT INTO atlas.agent_runs (agent_id, idempotency_key, external_run_id, input_ref, status, result_summary, error, model, cost_usd, started_at, finished_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), now())
+       ON CONFLICT (idempotency_key) DO UPDATE SET agent_id = atlas.agent_runs.agent_id RETURNING id, (xmax = 0) AS fresh`,
+      [actor.id, `skill-${skillId}-${runRef}`.slice(0, 128), s(b.gatewayId, 120) || null, ref, pass ? "succeeded" : "failed", pass ? `${report.title}. Checks passed.` : "Failed the skill's checks.", pass ? null : failures.join("; ").slice(0, 1000), model, cost],
+    );
+    if (!run.fresh) return ok({ result: "duplicate", runId: run.id, skill: ref });
+    if (!pass) return ok({ result: "failed_checks", runId: run.id, skill: ref, failures }, 201);
+    const [mem] = await tx.query<{ id: string }>(
+      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, sensitivity, source_kind, source_ref, source_url, run_id, agent_id, verification, review_at, origin, created_by, updated_by)
+       VALUES ('operational', 'fact', $1, $2, $3, 'business', 'internal', 'run', $4::text, $5, $4::uuid, $6, 'unverified', now() + interval '30 days', 'agent', $6, $6)
+       RETURNING id`,
+      [report.title, report.content, `${ref},agent:${actor.id},skill-run`, run.id, report.url, actor.id],
+    );
+    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, agent_id, run_id, note) VALUES ('write', $1, $2, $2, $3, $4)", [mem.id, actor.id, run.id, `skill run ${ref} by ${NAMES[actor.id] ?? actor.id} (Skill Runner)`]);
+    return ok({ result: "recorded", runId: run.id, memoryId: mem.id, skill: ref, review: "Khaneil verifies or disputes the memory item." }, 201);
+  });
 }
 
 export interface SkillRunRow {

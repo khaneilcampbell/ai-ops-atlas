@@ -84,7 +84,7 @@ approval. The audit log keeps numbers and ids only, never prompt or output text.
 
 ## Setup (not done yet)
 
-Pages secret `INTELLIGENCE_GATEWAY_TOKEN` (32+ characters, also in the n8n credential "Atlas gateway"),
+Pages secret `INTELLIGENCE_GATEWAY_TOKEN` (32+ characters, also in the n8n credential "Atlas gateway"; when unset the site accepts `N8N_BRIDGE_CALLBACK_TOKEN`, the "Atlas bridge (callback)" credential),
 one `ATLAS_DATA_KEYS` entry per pilot agent (`<catalog id>:<key>`), Pages variable `INTELLIGENCE_OPENAI=on` after the OpenAI project key is in n8n. Steps come one at a time
 in the thread when PR 3 needs them.
 

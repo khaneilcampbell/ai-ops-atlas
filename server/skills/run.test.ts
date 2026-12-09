@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { proficiency } from "../../src/skills/proficiency";
-import { forAgent, forOwner, type DataEnv } from "../data/api";
+import { forAgent, forOwner, skillRunnerActor, type DataEnv } from "../data/api";
 import type { Db } from "../data/db";
 
 // Rules-only skill runs (Skills Engine step 3) against PGlite with migrations 0001, 0003 and 0005.
 const MIG = (n: string) => readFileSync(new URL(`../../db/migrations/${n}.sql`, import.meta.url), "utf8");
 const KEY = "k".repeat(40);
-const ENV: DataEnv = { ATLAS_DATA_KEYS: `task-writer:${KEY}` };
+const NKEY = "n".repeat(40);
+const ENV: DataEnv = { ATLAS_DATA_KEYS: `task-writer:${KEY},market-research:${NKEY}` };
 const BASE = "https://atlas.test";
 
 let pg: PGlite;
@@ -42,8 +43,8 @@ async function owner(method: string, path: string, body?: unknown) {
   const res = await forOwner(req, ENV, path, deps());
   return { status: res.status, json: (await res.json()) as J };
 }
-async function agent(method: string, path: string, body?: unknown) {
-  const req = new Request(`${BASE}/api/data/${path}`, { method, headers: { "content-type": "application/json", authorization: `Bearer ${KEY}`, "idempotency-key": `t-${Math.random().toString(36).slice(2, 12)}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+async function agent(method: string, path: string, body?: unknown, key = KEY) {
+  const req = new Request(`${BASE}/api/data/${path}`, { method, headers: { "content-type": "application/json", authorization: `Bearer ${key}`, "idempotency-key": `t-${Math.random().toString(36).slice(2, 12)}` }, body: body === undefined ? undefined : JSON.stringify(body) });
   const res = await forAgent(req, ENV, path, deps());
   return { status: res.status, json: (await res.json()) as J };
 }
@@ -106,5 +107,64 @@ describe("POST skills/<id>/run", () => {
       Date.now(),
     );
     expect(p.level).toBe(2); // one kept run; Level 3 needs three
+  });
+});
+
+describe("POST skills/<id>/result (Skill Runner)", () => {
+  const good = {
+    question: "Entry plan prices for client reporting tools",
+    findings: [
+      { claim: "Tool A's entry plan is $20 a month.", sources: ["https://a.example/pricing"], confidence: "high" },
+      { claim: "Tool B's entry plan is $49 a month.", sources: ["https://b.example/plans"], confidence: "medium" },
+    ],
+    sources: [
+      { url: "https://a.example/pricing", title: "A pricing", accessed: "2026-12-09" },
+      { url: "https://b.example/plans", title: "B plans", accessed: "2026-12-09" },
+    ],
+    gaps: [],
+  };
+  const post = (body: unknown, key = NKEY) => agent("POST", "skills/deep-research/result", body, key);
+  const base = { runRef: "n8n-exec-1001", model: "claude-sonnet-5-5", costUsd: 0.21, searched: ["https://a.example/pricing", "https://b.example/plans"] };
+
+  it("records a passing run once, with one review item, and counts it as evidence", async () => {
+    const r = await post({ ...base, deliverable: good });
+    expect(r.status).toBe(201);
+    expect(r.json.result).toBe("recorded");
+    const [run] = await db.query<J>("SELECT agent_id, input_ref, status, model, cost_usd::float AS cost FROM atlas.agent_runs WHERE id = $1", [r.json.runId]);
+    expect(run).toMatchObject({ agent_id: "market-research", input_ref: "skill:deep-research@1.0.0", status: "succeeded", model: "claude-sonnet-5-5", cost: 0.21 });
+    const [mem] = await db.query<J>("SELECT verification, source_url, content FROM atlas.memory_items WHERE id = $1", [r.json.memoryId]);
+    expect(mem).toMatchObject({ verification: "unverified", source_url: "https://a.example/pricing" });
+    expect(mem.content).toContain("Tool B's entry plan");
+    expect((await post({ ...base, deliverable: good })).json.result).toBe("duplicate");
+    const ev = await owner("GET", "skills/evidence");
+    expect(ev.json.runs).toEqual([expect.objectContaining({ agentId: "market-research", skillId: "deep-research", version: "1.0.0", passedChecks: true, ownerVerdict: null, costUsd: 0.21 })]);
+  });
+
+  it("records a run that cites a page its search never returned as failed, with no review item", async () => {
+    const r = await post({ ...base, runRef: "n8n-exec-1002", searched: ["https://a.example/pricing"], deliverable: good });
+    expect(r.json.result).toBe("failed_checks");
+    expect(r.json.failures.join(" ")).toContain("b.example");
+    expect((await db.query("SELECT 1 FROM atlas.memory_items")).length).toBe(0);
+    expect((await owner("GET", "skills/evidence")).json.runs[0]).toMatchObject({ passedChecks: false });
+  });
+
+  it("refuses other agents, Khaneil's page, bad cost and unknown skills", async () => {
+    expect((await post({ ...base, deliverable: good }, KEY)).status).toBe(403);
+    expect((await owner("POST", "skills/deep-research/result", { ...base, deliverable: good })).status).toBe(403);
+    expect((await post({ ...base, costUsd: 9, deliverable: good })).status).toBe(400);
+    expect((await agent("POST", "skills/knowledge-synthesis/result", { ...base, deliverable: good }, NKEY)).status).toBe(404);
+  });
+
+  it("accepts the existing n8n callback key for a Skill Runner result only, and only while Nadia has no key", () => {
+    const CB = "c".repeat(40);
+    const req = (method = "POST", key = CB) => new Request(`${BASE}/api/hooks/data/x`, { method, headers: { authorization: `Bearer ${key}` } });
+    const noNadia: DataEnv = { ATLAS_DATA_KEYS: `task-writer:${KEY}`, N8N_BRIDGE_CALLBACK_TOKEN: CB };
+    expect(skillRunnerActor(req(), noNadia, "skills/deep-research/result")).toMatchObject({ kind: "agent", id: "market-research" });
+    expect(skillRunnerActor(req("GET"), noNadia, "skills/deep-research/result")).toBeNull();
+    expect(skillRunnerActor(req(), noNadia, "memory")).toBeNull();
+    expect(skillRunnerActor(req(), noNadia, "skills/knowledge-synthesis/result")).toBeNull();
+    expect(skillRunnerActor(req("POST", KEY), noNadia, "skills/deep-research/result")).toBeNull();
+    expect(skillRunnerActor(req(), { ...ENV, N8N_BRIDGE_CALLBACK_TOKEN: CB }, "skills/deep-research/result")).toBeNull();
+    expect(skillRunnerActor(req("POST", "short"), { N8N_BRIDGE_CALLBACK_TOKEN: "short" }, "skills/deep-research/result")).toBeNull();
   });
 });

@@ -43,6 +43,8 @@ export const PROVIDER_MODELS: Readonly<Record<ProviderId, Readonly<Record<ModelS
 
 /** OpenAI's hosted web search tool: $10 per 1,000 calls, plus the search content billed as input tokens. */
 export const OPENAI_WEB_SEARCH_USD_PER_CALL = 0.01;
+/** Claude web search: $10 per 1,000 searches (Anthropic pricing, checked 2026-12-09). */
+export const ANTHROPIC_WEB_SEARCH_USD_PER_CALL = 0.01;
 
 /** Every model the gateway knows, by name, for pricing a provider-reported usage line. */
 export function priceOfModel(model: string): ModelPrice | null {
@@ -54,7 +56,7 @@ export function priceOfModel(model: string): ModelPrice | null {
 export function costUsd(p: ModelPrice | null, input: number, output: number, cachedInput = 0, searches = 0): number {
   if (!p) return 0;
   const fresh = Math.max(0, input - cachedInput);
-  const usd = (fresh * p.inputPerM + cachedInput * (p.cachedInputPerM ?? p.inputPerM) + output * p.outputPerM) / 1_000_000 + searches * (p.provider === "openai" ? OPENAI_WEB_SEARCH_USD_PER_CALL : 0);
+  const usd = (fresh * p.inputPerM + cachedInput * (p.cachedInputPerM ?? p.inputPerM) + output * p.outputPerM) / 1_000_000 + searches * (p.provider === "openai" ? OPENAI_WEB_SEARCH_USD_PER_CALL : ANTHROPIC_WEB_SEARCH_USD_PER_CALL);
   return Math.round(usd * 1_000_000) / 1_000_000;
 }
 

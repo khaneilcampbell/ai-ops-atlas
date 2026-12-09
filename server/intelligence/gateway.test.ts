@@ -123,6 +123,15 @@ describe("intelligence gateway: HTTP and report", () => {
     expect((await gatewayHook(hook("reserve", ask(), "w".repeat(40)), env(), "reserve")).status).toBe(401);
     expect((await gatewayHook(hook("reserve", { agent: "x" }), env(), "reserve")).status).toBe(400);
     expect((await gatewayHook(hook("nope", {}), env(), "nope")).status).toBe(404);
+  });
+
+  it("reuses the n8n callback key only when the gateway has no key of its own", async () => {
+    const CB = "c".repeat(40);
+    const reuse = { LIVE: sqliteD1(), N8N_BRIDGE_CALLBACK_TOKEN: CB, INTELLIGENCE_ANTHROPIC: "on" };
+    expect((await gatewayHook(hook("reserve", ask(), CB), reuse, "reserve")).status).not.toBe(401);
+    expect((await gatewayHook(hook("reserve", ask()), reuse, "reserve")).status).toBe(401);
+    // With its own key set, the callback key is refused.
+    expect((await gatewayHook(hook("reserve", ask(), CB), env({ N8N_BRIDGE_CALLBACK_TOKEN: CB }), "reserve")).status).toBe(401);
     expect((await gatewayHook(new Request("https://x", { method: "GET" }), env(), "reserve")).status).toBe(405);
   });
 
