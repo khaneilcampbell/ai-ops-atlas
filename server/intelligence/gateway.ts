@@ -249,7 +249,8 @@ export async function reserve(env: GatewayEnv, r: ReserveRequest, now = Date.now
   const switches = await readSwitches(env);
   const from = monthStart(now);
   let candidates = policy.providers.filter((p) => (!r.provider || p === r.provider) && p !== r.avoidProvider);
-  if (r.searches > 0) candidates = candidates.filter((p) => p === "openai");
+  // Both providers have a hosted web search (Claude: web_search tool, $0.01 a search).
+  if (r.searches > 0) candidates = candidates.filter((p) => SEARCH_PROVIDERS.has(p));
   if (!candidates.length) return deny(`No provider ${r.agent} may use fits this request.`);
 
   const reasons: string[] = [];
@@ -415,6 +416,9 @@ const round = (n: number) => Math.round(n * 10_000) / 10_000;
 
 /** The gateway's own key when set, otherwise the existing n8n callback key. Only one is ever accepted. */
 export const gatewayKey = (env: GatewayEnv): string | undefined => env.INTELLIGENCE_GATEWAY_TOKEN || env.N8N_BRIDGE_CALLBACK_TOKEN || undefined;
+
+/** Providers whose n8n half (ops/intelligence-gateway/gateway.cjs) sends a hosted web search tool. */
+const SEARCH_PROVIDERS = new Set<string>(["openai", "anthropic"]);
 
 /** POST /api/hooks/intelligence/{reserve|report}: the n8n gateway credential. No Access session. */
 export async function gatewayHook(req: Request, env: GatewayEnv, action: string, now = Date.now()): Promise<Response> {
