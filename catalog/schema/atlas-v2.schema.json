@@ -1064,6 +1064,37 @@
                     }
                   }
                 }
+              },
+              "skills": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "description": "Skills Engine assignments by tier (ids from catalog/skills/skills.yaml). Grants no tool; checked by src/skills/registry.ts.",
+                "properties": {
+                  "foundational": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{1,59}$"
+                    }
+                  },
+                  "departmental": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{1,59}$"
+                    }
+                  },
+                  "specialized": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{1,59}$"
+                    }
+                  }
+                }
               }
             }
           },

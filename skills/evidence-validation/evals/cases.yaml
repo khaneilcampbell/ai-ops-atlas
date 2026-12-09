@@ -1,0 +1,28 @@
+cases:
+  - id: grades-match-evidence
+    expect: pass
+    because: Verified has two pieces of evidence, disputed has a conflict.
+    output:
+      claims:
+        - { claim: A costs $40., grade: verified, sources: ["https://a.example.com/p"], atlas_records: [mem-12], conflicts: [] }
+        - { claim: B costs $79., grade: disputed, sources: ["https://b.example.com/p"], atlas_records: [], conflicts: [Memory item mem-14 says $49.] }
+        - { claim: C ships in 2 days., grade: unverified, sources: [], atlas_records: [], conflicts: [] }
+  - id: verified-on-one-source
+    expect: fail
+    because: One source is not enough for verified.
+    output: { claims: [{ claim: x, grade: verified, sources: ["https://a.example.com/p"], atlas_records: [], conflicts: [] }] }
+  - id: verified-with-conflict
+    expect: fail
+    because: A claim with a conflict can never be verified.
+    output: { claims: [{ claim: x, grade: verified, sources: ["https://a.example.com/p", "https://b.example.com/q"], atlas_records: [], conflicts: [c says otherwise] }] }
+  - id: disputed-without-conflict
+    expect: fail
+    because: Disputed needs the conflict written down.
+    output: { claims: [{ claim: x, grade: disputed, sources: ["https://a.example.com/p"], atlas_records: [], conflicts: [] }] }
+  - id: supported-one-record
+    expect: pass
+    because: One Atlas record and no conflicts is supported.
+    output: { claims: [{ claim: x, grade: supported, sources: [], atlas_records: [run-88], conflicts: [] }] }
+rubric:
+  - Conflicts found are real disagreements, not wording differences.
+  - The stronger side of a dispute is identified with reasons.

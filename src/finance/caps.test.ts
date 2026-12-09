@@ -38,4 +38,11 @@ describe("spend caps", () => {
   it("reads Atlas's own budget exactly from its settings", () => {
     expect(capStatus(cap("atlas-intel"), [], { month: 4.5, budget: 5 }, now)).toMatchObject({ spentUsd: 4.5, limitUsd: 5, exact: true, state: "near" });
   });
+
+  it("lists the OpenAI gateway pilot cap at the $20 platform limit, measured from GPT usage", () => {
+    const c = cap("openai-atlas-agents");
+    expect(c).toMatchObject({ limitUsd: 20, measure: { kind: "provider", provider: "openai" } });
+    expect(capStatus(c, [rec({ provider: "openai", costUsd: 17 })], null, now).state).toBe("near");
+    expect(capStatus(c, [rec({ provider: "anthropic", costUsd: 17 })], null, now).state).toBe("ok");
+  });
 });

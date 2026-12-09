@@ -5,7 +5,7 @@
 // (behind Access) and the Mac app at /api/hooks/usage with its sync key, and the API Usage tab
 // totals them next to the Mac's own runs. Numbers only: no prompt, no output, never a key.
 
-import { parseImport, toSyncRows } from "../src/usage/model";
+import { parseImport, toSyncRows, type UsageRecord } from "../src/usage/model";
 import { bearerOk, type D1, type LiveEnv } from "./live";
 import { reply } from "./http";
 
@@ -49,13 +49,17 @@ export async function receiveAgentUsage(req: Request, env: LiveEnv): Promise<Res
   // The same check an imported file gets; only known fields survive, so nothing else is stored.
   const { records, skipped } = parseImport(JSON.stringify(rows), "agent");
   if (records.length === 0) return reply(400, { message: "No valid usage records (see docs/api-usage.md)." });
-  const db = env.LIVE;
+  await storeUsage(env.LIVE, records);
+  return reply(202, { stored: records.length, skipped });
+}
+
+/** Adds checked usage records to agent_usage, keeping the newest KEEP_ROWS. The intelligence gateway uses it too. */
+export async function storeUsage(db: D1, records: UsageRecord[]): Promise<void> {
   await ensureSchema(db);
   await db.batch([
     ...toSyncRows(records).map((r) => db.prepare("INSERT INTO agent_usage (at, agent, body) VALUES (?, ?, ?)").bind(r.at, r.agent, JSON.stringify(r))),
     db.prepare("DELETE FROM agent_usage WHERE id NOT IN (SELECT id FROM agent_usage ORDER BY id DESC LIMIT ?)").bind(KEEP_ROWS),
   ]);
-  return reply(202, { stored: records.length, skipped });
 }
 
 /** The newest reported rows, newest first, for the signed-in page. */

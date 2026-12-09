@@ -492,6 +492,11 @@ agents:
       - None of its own; it acts only through the permissions listed on each automation it owns
       - 'Monthly learning plan: reads the n8n table career_applications (role, company, status and missing requirements only, never a resume), one Claude call with the capped "Anthropic (Benjaire)" key, and adds a file to the Output Library'
     registry:
+      # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
+      skills:
+        foundational: [deep-research, knowledge-synthesis, report-generation, risk-security-awareness, self-evaluation]
+        departmental: [technical-research, technical-learning]
+        specialized: []
       identity:
         display_name: Elijah Brooks
         accent: "#1E3A8A"
