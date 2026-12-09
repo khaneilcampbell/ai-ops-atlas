@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { announceChange, useRefreshOnChange } from "../entities/changes";
 import { isHostedWeb, isTauri } from "../lib/env";
 import type { DataHealth } from "./health";
 import type { AgentMemory } from "./memory";
@@ -67,6 +68,7 @@ export function useDataOverview(): { data: OverviewState; refresh: () => void } 
     const t = setInterval(() => document.visibilityState === "visible" && refresh(), EVERY_MS);
     return () => clearInterval(t);
   }, [refresh]);
+  useRefreshOnChange(["approval", "memory", "run"], refresh);
   return { data, refresh };
 }
 
@@ -81,6 +83,7 @@ export async function decide(id: string, decision: "approve" | "reject", fetcher
   });
   const body = await answerOf(r);
   if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+  announceChange(["approval"]);
   return { ok: true, message: decision === "approve" ? "Approved." : "Rejected." };
 }
 
@@ -122,6 +125,7 @@ export async function reviewMemory(id: string, action: "verify" | "dispute" | "r
   });
   const body = await answerOf(r);
   if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+  announceChange(["memory"]);
   return { ok: true, message: action === "verify" ? "Verified." : action === "dispute" ? "Marked wrong." : "Retired." };
 }
 
@@ -148,6 +152,7 @@ export function useMemoryCenter(open: boolean): { data: MemoryCenterState; refre
   useEffect(() => {
     if (open) refresh();
   }, [open, refresh]);
+  useRefreshOnChange(["memory"], refresh, open);
   return { data, refresh };
 }
 
@@ -200,5 +205,7 @@ export function useDataHealth(open: boolean): { data: DataHealthState; refresh: 
       live = false;
     };
   }, [open, tick]);
-  return { data, refresh: useCallback(() => setTick((t) => t + 1), []) };
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+  useRefreshOnChange(["memory", "approval", "run"], refresh, open);
+  return { data, refresh };
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { announceChange, useRefreshOnChange } from "../entities/changes";
 import { invokeCommand } from "../data/client";
 import type { DataOverview } from "../data/records";
 import { isHostedWeb, isTauri } from "../lib/env";
@@ -44,6 +45,7 @@ export function useStoredStrategy(): { stored: StoredStrategyState; refresh: () 
     void fetchStoredStrategy().then(setStored);
   }, []);
   useEffect(refresh, [refresh]);
+  useRefreshOnChange(["goal"], refresh);
   return { stored, refresh };
 }
 
@@ -57,6 +59,7 @@ async function post(path: string, body: unknown, key: string, fetcher: typeof fe
       signal: AbortSignal.timeout(15_000),
     });
     const answer = ((await r.json().catch(() => null)) ?? {}) as { message?: string };
+    if (r.ok) announceChange(["goal"]);
     return r.ok ? { ok: true, message: "Saved." } : { ok: false, message: answer.message ?? `The site answered ${r.status}.` };
   } catch (e) {
     return { ok: false, message: message(e) };

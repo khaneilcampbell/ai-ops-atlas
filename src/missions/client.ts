@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { announceChange, onChange } from "../entities/changes";
+import type { EntityKind } from "../entities/types";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { workKind } from "./departments";
 import {
@@ -105,6 +107,7 @@ async function post(path: string, body: unknown, fetcher: typeof fetch): Promise
     signal: AbortSignal.timeout(30_000),
   });
   const answer = await answerOf(r);
+  if (r.ok) announceChange(MISSION_KINDS);
   return r.ok ? { ok: true, message: answer.message ?? "Done." } : { ok: false, message: answer.message ?? `The site answered ${r.status}.` };
 }
 
@@ -227,21 +230,89 @@ export function summariseMissions(o: MissionsOverview): MissionsSummary {
   return { open, closed, running, waiting, blocked, spentUsd, line: parts.join(" · ") };
 }
 
-/** Reads the overview on open, every minute while visible, and after each action. */
+/** Kinds a mission write can change; any notice for them makes every missions view read again. */
+export const MISSION_KINDS: readonly EntityKind[] = ["mission", "task", "approval"];
+const REFRESH_ON: readonly EntityKind[] = [...MISSION_KINDS, "objective", "goal"];
+
+// One overview for every screen that shows missions (Mission Control, Organizational Missions,
+// Objectives, the Intelligence Explorer, the command runtime), so they always agree. Read on first
+// use, every minute while the window is visible and the hosted page is open, and after any change
+// notice for missions, objectives or goals, from this window or another.
+let missions: MissionsState = { state: "loading" };
+const missionWatchers = new Set<() => void>();
+let missionUsers = 0;
+let missionTimer: ReturnType<typeof setInterval> | null = null;
+let stopNotices: (() => void) | null = null;
+let inFlight: Promise<void> | null = null;
+
+function setMissions(next: MissionsState) {
+  missions = next;
+  missionWatchers.forEach((w) => w());
+}
+
+let readAgain = false;
+
+/** Reads the overview once for every subscriber. A call made while a read is running doesn't start a
+ *  second one at once; it makes one more read follow, so a change made mid-read is never missed. */
+export function refreshMissions(fetcher: typeof fetch = fetch): Promise<void> {
+  if (inFlight) {
+    readAgain = true;
+    return inFlight;
+  }
+  const read: Promise<void> = fetchMissions(fetcher)
+    .then(setMissions, (e: unknown) => setMissions({ state: "error", message: failed(e, 15) }))
+    .finally(() => {
+      inFlight = null;
+      if (readAgain) {
+        readAgain = false;
+        void refreshMissions(fetcher);
+      }
+    });
+  inFlight = read;
+  return read;
+}
+
+/** Starts the shared reads for one more subscriber; the returned function stops them for that one. */
+export function watchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWeb()): () => void {
+  if (missionUsers++ === 0) {
+    void refreshMissions(fetcher);
+    stopNotices = onChange(REFRESH_ON, () => void refreshMissions(fetcher));
+    if (hosted) missionTimer = setInterval(() => (typeof document === "undefined" || document.visibilityState === "visible") && void refreshMissions(fetcher), EVERY_MS);
+  }
+  return () => {
+    if (--missionUsers > 0) return;
+    if (missionTimer) clearInterval(missionTimer);
+    missionTimer = null;
+    stopNotices?.();
+    stopNotices = null;
+  };
+}
+
+export const missionsSnapshot = (): MissionsState => missions;
+const subscribeMissions = (w: () => void) => {
+  missionWatchers.add(w);
+  return () => missionWatchers.delete(w);
+};
+const refreshShared = () => void refreshMissions();
+
+/** The shared missions overview: the same answer on every screen, refreshed after each action. */
 export function useMissions(): { data: MissionsState; refresh: () => void } {
-  const [data, setData] = useState<MissionsState>({ state: "loading" });
-  const refresh = useCallback(() => {
-    fetchMissions()
-      .then(setData)
-      .catch((e: unknown) => setData({ state: "error", message: failed(e, 15) }));
-  }, []);
-  useEffect(() => {
-    refresh();
-    if (!isHostedWeb()) return;
-    const t = setInterval(() => document.visibilityState === "visible" && refresh(), EVERY_MS);
-    return () => clearInterval(t);
-  }, [refresh]);
-  return { data, refresh };
+  useEffect(() => watchMissions(), []);
+  const data = useSyncExternalStore(subscribeMissions, missionsSnapshot, missionsSnapshot);
+  return { data, refresh: refreshShared };
+}
+
+/** Test hook: back to a fresh page. */
+export function resetMissionsForTest(): void {
+  missions = { state: "loading" };
+  missionWatchers.clear();
+  missionUsers = 0;
+  if (missionTimer) clearInterval(missionTimer);
+  missionTimer = null;
+  stopNotices?.();
+  stopNotices = null;
+  inFlight = null;
+  readAgain = false;
 }
 
 /** One mission's history, handoffs and deliverables, read again whenever `version` changes. */
