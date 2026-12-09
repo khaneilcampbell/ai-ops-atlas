@@ -1,1 +1,1 @@
-- 2026-12-09 · Changes made somewhere else (an agent's report, an n8n step, a schedule, or you on another device) now show in open Atlas tabs within a few seconds, without a manual refresh.
+- 2026-12-09 · Changes made somewhere else (an agent's report, an n8n step, a schedule, or you on another device) now show in open Atlas tabs within a few seconds, without a manual refresh. (#678)
