@@ -49,6 +49,9 @@ needs a ground height reads `views/map3d/ground.ts`, never `scene.ts` (the scene
 
 ## 3. One source of truth per thing
 
+AGDC-001 (`CLAUDE.md`) makes this table the rule for every change; [data-consistency.md](data-consistency.md)
+adds which views each kind of record affects and how they stay in step.
+
 Before adding a registry, store, client or list, extend the one named here. Helpers marked with a PR
 number arrive when that PR merges.
 

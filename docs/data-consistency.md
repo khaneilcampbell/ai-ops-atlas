@@ -1,0 +1,91 @@
+# Data consistency standard (AGDC-001)
+
+**AGDC-001, the Atlas Global Data Consistency Rule** (Khaneil, 2026-12-09): Atlas is one system. When
+anything is created, changed, renamed, switched on or off, archived or deleted, every place that shows
+or depends on it reflects the change. The short form and the "done" questions live in `CLAUDE.md`; this
+page is the reference behind them.
+
+It builds on two older rules that are now part of it: **keep the dashboard tabs current** (2026-11-13)
+and **outside and inside change together** (2026-11-24).
+
+## 1. Kinds of record and where each one lives
+
+One source of truth per kind (see also [ARCHITECTURE.md](ARCHITECTURE.md) §3). Everything else reads it.
+
+| Kind | Stable id | Source of truth | Lifecycle | Who may change it |
+| --- | --- | --- | --- | --- |
+| Agent, automation | catalog `id` (`[a-z0-9-]+`) | `catalog/*.yaml` | `active`, `idle`, `paused`, `retired` | a pull request |
+| n8n workflow | n8n workflow id | n8n Cloud; linked from the owning catalog entry (`links`, label contains "n8n") | published = `active`, draft = `paused` | Khaneil in n8n; catalog follows in a PR |
+| Skill (agent skill) | catalog `id` + `ESSENTIAL_ROLES.skills` | `catalog/*.yaml`, `src/catalog/essentialRoles.ts`; SKILL.md registry in `skills/` | as its agent | a pull request |
+| Capability grant (permission) | capability id | `src/intelligence/capabilities.ts` `AGENT_GRANTS`, `MEMORY_GRANTS` | listed or not | a pull request, never a side effect |
+| Building, desk, landmark | project id, building key | `catalog/workspace/buildings.yaml`, `workspace.yaml`, `src/inventory/mapInventory.ts` | planned, built, retired lot | a pull request |
+| Goal, objective | goal code (`LS-…`, `BJR-…`) | Postgres `atlas.goals`; Benjaire objectives in `src/business/objectives.ts` | per goal state | Khaneil (web), migrations |
+| Mission, task, approval | mission id, task key, approval id | Postgres `atlas` (missions tables) via `/api/missions/*` | mission state machine (`src/missions/lifecycle.ts`) | Mission Control; approvals only by Khaneil |
+| Memory record | record id | Postgres `atlas` memory tables via `/api/data/memory/*` | captured → reviewed → kept or expired (`docs/agent-memory.md`) | agents propose; Khaneil reviews |
+| Execution record (run) | n8n execution id, GitHub run id, `agent_runs` id | n8n, GitHub, Postgres `agent_runs`, D1 `events` | queued, running, succeeded, failed | the system that ran it |
+| Host, spend cap, integration | host id, cap id | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | listed or not | a pull request |
+| Device-only record | per store | one `localStorage` key per store (`lib/storage.ts`) | per store | this device only |
+
+How they connect is already modelled in one place: the Intelligence Explorer graph (`src/intelGraph`),
+which derives every node and edge from the sources above and never stores a copy.
+
+## 2. Impact matrix
+
+When a record of the kind on the left changes, these views must show it.
+
+| Changes | Agents | Automations / Plant | Map + interiors | Mission Control | Business / Objectives | Intel Explorer + System Health | Task Center / Memory | Command Center | Finance / Infra |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Agent | ✓ | ✓ | ✓ desk, figure | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| n8n workflow / automation | ✓ | ✓ | ✓ plaza objects | ✓ | | ✓ | | ✓ | |
+| Skill / capability grant | ✓ | | | ✓ | | ✓ | ✓ | | |
+| Memory record | | | | | | ✓ | ✓ | | |
+| Goal / objective | | | | ✓ | ✓ | ✓ | | ✓ | |
+| Mission / task / approval | ✓ | | ✓ activity | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| Building / landmark | ✓ | | ✓ | | | ✓ | | | |
+| Host / spend cap / integration | | | | | | ✓ | | ✓ | ✓ |
+| Execution record | ✓ | ✓ | ✓ routines (simulation only) | ✓ | | ✓ | ✓ | ✓ | ✓ spend |
+
+## 3. How views stay in step today
+
+- **Static records** (catalog, workspace, grants, hosts): every view reads the same files, so one pull
+  request updates every tab. The tests below catch a side table left behind.
+- **Live records, shared store**: n8n runs use one store (`src/n8n/runs.ts` `useN8nRuns`): one fetch,
+  one timer while the window is visible, every screen subscribed. This is the pattern to copy.
+- **Live records, per screen**: missions (`useMissions`) and data health (`useDataHealth`) are fetched
+  separately by each screen that shows them, so a change made in one tab shows in the others only when
+  their own timers fire. Missions don't refresh on the Mac after the first load.
+- **Outside changes**: GitHub webhooks, agent runs and production events reach the page through the
+  D1 `events` feed (`server/live.ts`, `/api/events?after=<cursor>`, `src/live/feed.ts`). It is ordered,
+  survives reconnects and reports gaps. Writes to Postgres (missions, goals, memory, approvals) don't
+  post to it yet.
+
+## 4. What is enforced
+
+| Check | Fails when |
+| --- | --- |
+| `src/consistency/agdc.test.ts` | a side table keyed by agent id (city figures, roles, grants, model settings, plays, hand-offs, server skills, write actions) names an agent the catalog doesn't have, gives something to a retired agent, an AI agent has no permissions on record, a grant names an unknown capability, or this rule drops out of `CLAUDE.md`, `AGENTS.md`, the architecture doc or the PR template |
+| `src/catalog/dashboardData.test.ts` | catalog statuses, n8n links or district tool kiosks drift from what is live and agreed |
+| `src/missions/playIndex.test.ts` | the generated play and hand-off indexes drift from the mission contracts |
+| `bohConsistency.test.ts`, `businessHqInteriorPlan.test.ts`, `businessHq.test.ts` | a building's outside and inside drift |
+| `src/lib/importCycles.test.ts` | an import cycle appears |
+| Intelligence Explorer gap detector (`src/intelGraph/gaps.ts`, System Health) | at runtime: workflow switched on in n8n but not in the catalog, workflow with no owner, objective with no agent, and the other gap kinds |
+
+## 5. Next steps (plan approved 2026-12-09)
+
+Each is its own draft pull request, stacked on this one.
+
+1. This rule, this page, the PR template section and `agdc.test.ts`.
+2. A typed entity reference (kind + stable id, owner, lifecycle, timestamps, permission scope) in
+   `src/entities/`, read from the sources above, storing nothing, using the Explorer's node kinds, with
+   the impact matrix as data.
+3. Shared stores for missions, data health, executive control and memory, plus `src/lib/changes.ts`
+   so a write in one tab refreshes every affected view, including other open Atlas windows.
+4. Small `entity_changed` events (kind, id, version) on the existing D1 feed from server write routes,
+   so changes made elsewhere show without a manual refresh. Repeats are harmless (id + version).
+5. New gap rules in System Health: catalog says active but n8n says off or draft, stale sources,
+   duplicates, invalid building assignments, tab counts that disagree. Auto-fix only re-reads a source;
+   anything that changes a record goes to Khaneil for approval. Mockups before any screen change.
+6. Live verification on a localhost preview and a final report.
+
+Guardrails for all of it: no migration without asking first, no new dependency, no added polling loops,
+sync never grants a capability or switches anything on, and simulation is never shown as proof.
