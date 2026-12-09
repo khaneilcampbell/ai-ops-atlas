@@ -62,6 +62,8 @@ describe("intelligence gateway: reserve", () => {
     const e = env();
     expect(await reserve(e, ask({ mode: "research", searches: 4 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("at most 3 searches") });
     expect(await reserve(e, ask({ searches: 1 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("no web search") });
+    // Claude has its own web search: a research run with searches can go to Claude alone.
+    expect(await reserve(e, ask({ mode: "research", taskType: "research", searches: 3, provider: "anthropic" }), NOW)).toMatchObject({ allow: true, provider: "anthropic" });
     expect(await reserve(e, ask({ runId: "r-x", call: 2 }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("allows 1 call") });
     // validation: two calls, then no third
     expect(await reserve(e, ask({ agent: "development-hub-lead", mode: "validation", runId: "v1", call: 1, provider: "anthropic" }), NOW)).toMatchObject({ allow: true, provider: "anthropic" });
