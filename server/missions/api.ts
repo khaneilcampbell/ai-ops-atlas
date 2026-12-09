@@ -13,6 +13,7 @@
 //   /api/hooks/mission-tick      a schedule's reconciliation pass, same key (forHook "tick")
 
 import { isUuid } from "../../src/data/records";
+import { MISSION_CHANGES, noteChange } from "../changes";
 import {
   connectionStringOf,
   DbUnavailable,
@@ -62,6 +63,8 @@ export interface Seams {
   now?: () => number;
   adapter?: MissionAdapter;
   live?: boolean;
+  /** The live feed change notices go to (server/changes.ts); tests pass a fake, the site uses env.LIVE. */
+  changes?: D1;
   /** The Director's planning call (directorPlanner.ts); tests replace it. */
   suggest?: (objective: string) => Promise<SuggestionResult>;
 }
@@ -148,7 +151,14 @@ function failure(e: unknown): Response {
 const str = (v: unknown, max: number) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
 
-export async function forOwner(
+/** Khaneil's mission routes. A write that succeeds adds a change notice to the live feed (AGDC-001). */
+export async function forOwner(req: Request, env: MissionEnv, path: string, seams: Seams = {}): Promise<Response> {
+  const res = await ownerRoute(req, env, path, seams);
+  if (req.method === "POST" && res.status < 400) await noteChange(seams.changes ?? env.LIVE, MISSION_CHANGES, "missions.owner");
+  return res;
+}
+
+async function ownerRoute(
   req: Request,
   env: MissionEnv,
   path: string,
@@ -259,6 +269,16 @@ const MAX_MESSAGE = 64_000;
  * one-time nonce. A repeated message is a no-op.
  */
 export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, which: "message" | "tick" = "message"): Promise<Response> {
+  const res = await hookRoute(req, env, seams, which);
+  if (res.status < 400) {
+    // A tick that found no open mission changed nothing, so it adds nothing to the feed.
+    const changed = which === "message" || (((await res.clone().json().catch(() => null)) as { checked?: number } | null)?.checked ?? 0) > 0;
+    if (changed) await noteChange(seams.changes ?? env.LIVE, MISSION_CHANGES, `missions.${which}`);
+  }
+  return res;
+}
+
+async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "message" | "tick"): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
   if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
   if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });

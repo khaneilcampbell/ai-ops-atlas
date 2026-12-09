@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import type { D1, D1Statement } from "../live";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -574,6 +575,24 @@ describe("owner routes", () => {
     // The down migration refuses while those tasks exist, then works once they're gone.
     await expect(pg.exec(MIG("0006_departments.down.sql"))).rejects.toThrow();
     await db.query("DELETE FROM atlas.missions WHERE id = $1", [mission.id]).catch(() => undefined);
+  });
+
+  it("a successful write adds one kinds-only change notice to the live feed; reads and refusals add none (AGDC-001)", async () => {
+    const notices: { kind: string; body: string }[] = [];
+    const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+      bind: (...a: unknown[]) => stmt(sql, a),
+      run: async () => {
+        if (sql.startsWith("INSERT")) notices.push({ kind: args[2] as string, body: args[5] as string });
+      },
+      all: async <T,>() => ({ results: [] as T[] }),
+    });
+    const changes: D1 = { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((x) => x.run())) };
+    const created = await forOwner(post(ATLAS001), {}, "missions", { ...seams(), changes });
+    expect(created.status).toBe(201);
+    expect(notices).toEqual([{ kind: "entity_changed", body: JSON.stringify({ kinds: ["approval", "mission", "task"] }) }]);
+    await forOwner(new Request("https://atlas.test/api/missions/overview"), {}, "overview", { ...seams(), changes });
+    await forOwner(post({}), {}, "nope", { ...seams(), changes });
+    expect(notices).toHaveLength(1);
   });
 
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {

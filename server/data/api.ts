@@ -50,6 +50,8 @@
 // the change is filed as a pending "fact_change" approval and applied only when he approves it.
 // Request bodies are never logged; log lines carry the route, caller id and outcome only.
 
+import { DATA_ROUTE_CHANGES, noteChange } from "../changes";
+import type { D1 } from "../live";
 import {
   checkFields,
   FACT_TABLES,
@@ -89,6 +91,8 @@ import { reuseOutputs } from "../libraryReuse";
 import type { OutputsEnv } from "../outputs";
 
 export interface DataEnv extends DbEnv {
+  /** The live feed (D1 atlas-live): successful writes add a change notice there (server/changes.ts). */
+  LIVE?: D1;
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
   ATLAS_DATA_KEYS?: string;
   /** The self-reports key on its own, so it can be added without retyping the other keys (read as "self-reports:<key>"). */
@@ -179,6 +183,8 @@ export interface Deps {
   /** Tests pass a database here; the site opens one per request from the environment. */
   db?: Db;
   sink?: Sink;
+  /** Tests pass a fake live feed here; the site uses env.LIVE. */
+  live?: D1;
 }
 
 function log(deps: Deps, e: { event: string; severity: "info" | "warn" | "error"; [k: string]: unknown }) {
@@ -218,6 +224,9 @@ async function handle(req: Request, env: DataEnv, actor: Actor, rawPath: string,
     const run = (db: Db) => route.run({ db, actor, parts, url, body, env });
     const answer = await (deps.db ? runIn(deps.db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null) : withDb(env, (db) => runIn(db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null)));
     log(deps, { event: `data.${route.name}`, severity: answer.status >= 400 ? "warn" : "info", status: answer.status, agentId: actor.kind === "agent" ? actor.id : undefined, table: route.table?.(parts), durationMs: Date.now() - started });
+    const replayed = !!(answer.body as { replayed?: boolean } | null)?.replayed;
+    const changed = DATA_ROUTE_CHANGES[route.name];
+    if (method === "POST" && answer.status < 400 && !replayed && changed) await noteChange(deps.live ?? env.LIVE, changed, `data.${route.name}`, deps.sink);
     return reply(answer.status, answer.body);
   } catch (e) {
     const answer = failure(e);

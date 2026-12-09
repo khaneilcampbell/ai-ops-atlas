@@ -31,11 +31,12 @@ function open(): BroadcastChannel | null {
   return channel;
 }
 
-/** Tell this window and other Atlas windows that records of these kinds just changed. */
-export function announceChange(kinds: readonly EntityKind[]): void {
+/** Tell this window and other Atlas windows that records of these kinds just changed. `local` keeps
+ *  it to this window: used for notices from the live feed, which every window reads for itself. */
+export function announceChange(kinds: readonly EntityKind[], opts: { local?: boolean } = {}): void {
   if (!kinds.length) return;
   deliver(kinds);
-  open()?.postMessage({ kinds: [...kinds] });
+  if (!opts.local) open()?.postMessage({ kinds: [...kinds] });
 }
 
 /** Calls `fn` whenever any of `kinds` changes, here or in another Atlas window. Returns the unsubscribe. */

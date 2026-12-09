@@ -64,10 +64,15 @@ When a record of the kind on the left changes, these views must show it. The sam
   Missions now share one store like n8n (`watchMissions`, `useMissions`): Mission Control,
   Organizational Missions, Objectives, the Explorer and the command runtime always show the same
   overview. Missions run on the hosted page only; the Mac app says so instead of reading them.
-- **Outside changes**: GitHub webhooks, agent runs and production events reach the page through the
-  D1 `events` feed (`server/live.ts`, `/api/events?after=<cursor>`, `src/live/feed.ts`). It is ordered,
-  survives reconnects and reports gaps. Writes to Postgres (missions, goals, memory, approvals) don't
-  post to it yet.
+- **Outside changes** (AGDC-001 step 4): GitHub webhooks, agent runs and production events reach the
+  page through the D1 `events` feed (`server/live.ts`, `/api/events?after=<cursor>`, `src/live/feed.ts`),
+  polled every 5 seconds while visible. It is ordered, survives reconnects and reports gaps. Site writes
+  now add to it too: after a mission route or a data API write commits (whoever made it: Khaneil on
+  another device, an agent, an n8n callback, a schedule), `server/changes.ts` `noteChange` adds one
+  `entity_changed` event holding the kinds that changed, never ids or content. The page turns new
+  events into change notices (`changedKinds`): those kinds, plus `run` for agent runs and finished
+  GitHub runs, or every kind after a gap. The first read after loading is history and announces
+  nothing. A failed notice never fails the write. The `events` table already existed: no migration.
 
 ## 4. What is enforced
 
@@ -75,6 +80,7 @@ When a record of the kind on the left changes, these views must show it. The sam
 | --- | --- |
 | `src/consistency/agdc.test.ts` | a side table keyed by agent id (city figures, roles, grants, model settings, plays, hand-offs, server skills, write actions) names an agent the catalog doesn't have, gives something to a retired agent, an AI agent has no permissions on record, a grant names an unknown capability, or this rule drops out of `CLAUDE.md`, `AGENTS.md`, the architecture doc or the PR template |
 | `src/entities/entities.test.ts` | an entity from the shipped sources is defined twice, links to something no source defines (a missing building, owner, n8n workflow, capability or hand-off), a live record leans on a retired one, an owner is invented, or the impact matrix here and in code disagree |
+| `server/changes.test.ts`, `src/live/feedChanges.test.ts`, data and mission route tests | a write that commits stops adding a change notice, a read, refusal or replay adds one, a notice carries anything but known kinds, or a broken feed fails a write |
 | `src/catalog/dashboardData.test.ts` | catalog statuses, n8n links or district tool kiosks drift from what is live and agreed |
 | `src/missions/playIndex.test.ts` | the generated play and hand-off indexes drift from the mission contracts |
 | `bohConsistency.test.ts`, `businessHqInteriorPlan.test.ts`, `businessHq.test.ts` | a building's outside and inside drift |
@@ -93,8 +99,9 @@ Each is its own draft pull request, stacked on this one.
    refreshes every affected view, including other open Atlas windows. Done for missions, objectives,
    goals, approvals and memory; executive control and the remaining per-screen reads follow the
    same pattern as they are touched.
-4. Small `entity_changed` events (kind, id, version) on the existing D1 feed from server write routes,
-   so changes made elsewhere show without a manual refresh. Repeats are harmless (id + version).
+4. `entity_changed` events on the existing D1 feed from the mission and data write routes, so changes
+   made elsewhere show within one feed poll. Kinds only (no ids), so the feed shares nothing new; a
+   repeat only causes one more read.
 5. New gap rules in System Health: catalog says active but n8n says off or draft, stale sources,
    duplicates, invalid building assignments, tab counts that disagree. Auto-fix only re-reads a source;
    anything that changes a record goes to Khaneil for approval. Mockups before any screen change.

@@ -117,6 +117,11 @@ async function insert(db: D1, rows: { at: string; source: string; kind: string; 
   ]);
 }
 
+/** Adds one event the site itself raises (server/changes.ts entity_changed), ordered by the server clock. */
+export async function recordLive(db: D1, e: { kind: string; source: "atlas"; body: unknown }, now = Date.now()): Promise<void> {
+  await insert(db, [{ at: new Date(now).toISOString(), source: e.source, kind: e.kind, repo: null, delivery: null, body: e.body }], now);
+}
+
 async function readBody(req: Request): Promise<string | null> {
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return null;
   const text = await req.text();
