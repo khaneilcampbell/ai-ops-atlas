@@ -376,6 +376,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Product Lab Lead became Product Innovation Lead, in the Product & Growth team. Its id, desk and building are unchanged"
       - at: 2026-12-05
         event: "Activation sprint: Product Discovery run by hand (n8n execution 1847, no model calls) read benjaire.com and filed a draft brief (Flow CRM Bridge add-on, confidence low, demand unproven) plus source log in the Output Library for Khaneil's review"
+      - at: 2026-12-09
+        event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Product Strategy role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
     permissions:
       - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
       - 'Gmail tool email_kc_report: sends only to benjaireco@gmail.com (n8n Gmail credential)'
@@ -1887,6 +1889,8 @@ agents:
         event: Added as the owning agent of Shop Starter Delivery, Shop Buyer Follow Ups, at Khaneil's request
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Shop Order Manager became Commerce Specialist, in the Business Operations team. Its id, desk and building are unchanged"
+      - at: 2026-12-09
+        event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Commerce Operations role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -2058,6 +2062,8 @@ agents:
         event: "At Khaneil's request, a monthly Benjaire performance memo workflow was built as an unpublished n8n draft (ops/claude-steps). Hand run 2087 had Claude Sonnet write the November memo from order, inquiry and product counts (no buyer details) for about $0.008 and saved it to the Output Library"
       - at: 2026-12-06
         event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
+      - at: 2026-12-09
+        event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Financial Intelligence role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM

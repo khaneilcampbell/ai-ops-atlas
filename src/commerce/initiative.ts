@@ -1,0 +1,181 @@
+// Commercial initiatives: one record per product push (Khaneil, 2026-12-09, "Commercial Initiative 001:
+// Passion Product"). An initiative holds the policies every commerce step reads, the agents who own each
+// commercial role, and its startup budget. It is reusable: a later product line is another entry here,
+// not new code. Nothing in this file is a result; actual sales, revenue and customers come only from
+// verified transaction data, and start at zero.
+
+export const COMMERCE_ROLES = [
+  "commercial_director",
+  "market_intelligence",
+  "product_strategy",
+  "creative_development",
+  "commerce_operations",
+  "financial_intelligence",
+  "governance_qa",
+] as const;
+export type CommerceRole = (typeof COMMERCE_ROLES)[number];
+
+export const COMMERCE_ROLE_LABEL: Record<CommerceRole, string> = {
+  commercial_director: "Commercial Director",
+  market_intelligence: "Market Intelligence",
+  product_strategy: "Product Strategy",
+  creative_development: "Creative Development",
+  commerce_operations: "Commerce Operations",
+  financial_intelligence: "Financial Intelligence",
+  governance_qa: "Governance and QA",
+};
+
+/** Who fills a role: an existing catalog agent, or an automation an agent owns when no agent is warranted. */
+export interface RoleAssignment {
+  role: CommerceRole;
+  /** Catalog id of the agent (or automation) that does the work. */
+  agentId: string;
+  kind: "agent" | "automation";
+  /** The agent accountable for an automation's work. Same as agentId for an agent. */
+  accountableId: string;
+  responsibilities: readonly string[];
+}
+
+/** Things a person must approve. Agents can prepare them, never do them. */
+export const FOUNDER_APPROVALS = ["financial_commitment", "product_selection", "marketplace_publication", "external_communication"] as const;
+export type FounderApproval = (typeof FOUNDER_APPROVALS)[number];
+
+export interface InitiativePolicies {
+  parentCompany: string;
+  marketplace: string;
+  businessModel: "digital_first" | "physical" | "mixed";
+  /** Total startup ceiling in USD across the initiative's life before the founder raises it. Not monthly. */
+  capitalLimitUsd: number;
+  inventoryAllowed: boolean;
+  paidAdvertising: boolean;
+  newSubscriptionsNeedApproval: true;
+  milestone: { kind: "paying_customers"; target: number };
+  productSelection: "evidence_driven";
+  approvalsRequired: readonly FounderApproval[];
+  ip: "original_or_licensed_only";
+  /** Names and marks no product, title, tag or image may use. Matched case-insensitively as words. */
+  blockedTerms: readonly string[];
+}
+
+export interface CommerceInitiative {
+  id: string;
+  name: string;
+  /** What the initiative explores. A research lens, never a brand to sell. */
+  interest: string;
+  startedOn: string;
+  /** Brand and category stay open until validation picks a product. */
+  brand: string | null;
+  category: string | null;
+  policies: InitiativePolicies;
+  roles: readonly RoleAssignment[];
+}
+
+// Rockstar Games and Take-Two marks and the names around GTA VI. Kept as a list so the governance check
+// reads one place. "fivem" is Rockstar's (Cfx.re) and "leonida" is GTA VI's setting.
+export const ROCKSTAR_TERMS = [
+  "gta",
+  "gta6",
+  "gtavi",
+  "gta 6",
+  "gta vi",
+  "grand theft auto",
+  "rockstar",
+  "take-two",
+  "take two interactive",
+  "vice city",
+  "leonida",
+  "los santos",
+  "fivem",
+  "jason and lucia",
+  "jason & lucia",
+] as const;
+
+export const PASSION_PRODUCT_001: CommerceInitiative = {
+  id: "passion-product-001",
+  name: "Passion Product 001",
+  interest: "GTA VI and the wider gaming lifestyle audience",
+  startedOn: "2026-12-09",
+  brand: null,
+  category: null,
+  policies: {
+    parentCompany: "Benjaire LLC",
+    marketplace: "Etsy",
+    businessModel: "digital_first",
+    capitalLimitUsd: 50,
+    inventoryAllowed: false,
+    paidAdvertising: false,
+    newSubscriptionsNeedApproval: true,
+    milestone: { kind: "paying_customers", target: 10 },
+    productSelection: "evidence_driven",
+    approvalsRequired: FOUNDER_APPROVALS,
+    ip: "original_or_licensed_only",
+    blockedTerms: ROCKSTAR_TERMS,
+  },
+  roles: [
+    {
+      role: "commercial_director",
+      agentId: "commerce-operations-manager",
+      kind: "agent",
+      accountableId: "commerce-operations-manager",
+      responsibilities: ["Own the initiative and its milestone", "Prioritize opportunities", "Track progress to 10 paying customers", "Bring decisions to Khaneil"],
+    },
+    {
+      role: "market_intelligence",
+      agentId: "market-research",
+      kind: "agent",
+      accountableId: "market-research",
+      responsibilities: ["Collect dated, linked demand evidence", "Competitor prices, reviews and saturation", "Keep observed facts apart from assumptions"],
+    },
+    {
+      role: "product_strategy",
+      agentId: "benjaire-product-lab",
+      kind: "agent",
+      accountableId: "benjaire-product-lab",
+      responsibilities: ["Turn evidence into product concepts and specs", "Score opportunities", "Recommend from evidence"],
+    },
+    {
+      role: "creative_development",
+      agentId: "commerce-loop",
+      kind: "automation",
+      accountableId: "commerce-operations-manager",
+      responsibilities: ["Original assets only after a product is approved", "Record provenance and licence for every asset", "Quality standard per product"],
+    },
+    {
+      role: "commerce_operations",
+      agentId: "benjaire-shop-manager",
+      kind: "agent",
+      accountableId: "benjaire-shop-manager",
+      responsibilities: ["Etsy listing drafts", "Pricing and fulfilment plan", "Orders and reviews once the shop is open"],
+    },
+    {
+      role: "financial_intelligence",
+      agentId: "benjaire-ops-monitor",
+      kind: "agent",
+      accountableId: "benjaire-ops-monitor",
+      responsibilities: ["Fees, margins and break-even", "Proposed, committed and actual spend kept apart", "Enforce the $50 ceiling and flag risk"],
+    },
+    {
+      role: "governance_qa",
+      agentId: "atlas-health-monitor",
+      kind: "agent",
+      accountableId: "atlas-health-monitor",
+      responsibilities: ["IP and marketplace policy review", "Validate evidence and agent outputs", "Block unapproved publishing, buying and spending"],
+    },
+  ],
+};
+
+export const COMMERCE_INITIATIVES: readonly CommerceInitiative[] = [PASSION_PRODUCT_001];
+
+export const roleOf = (i: CommerceInitiative, role: CommerceRole): RoleAssignment | undefined => i.roles.find((r) => r.role === role);
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Blocked marks found in a piece of text (title, tags, description, file name). Empty means none. */
+export function blockedTermsIn(text: string, terms: readonly string[]): string[] {
+  const found: string[] = [];
+  for (const t of terms) {
+    const re = new RegExp(`(^|[^a-z0-9])${escape(t.toLowerCase())}($|[^a-z0-9])`, "i");
+    if (re.test(text.toLowerCase())) found.push(t);
+  }
+  return found;
+}
