@@ -36,15 +36,26 @@ const inputs = (over: Partial<MonitorInputs> = {}): MonitorInputs => ({ catalog,
 const withAgent = (id: string, patch: Partial<Agent>): Catalog => ({ ...catalog, agents: catalog.agents.map((a) => (a.id === id ? { ...a, ...patch } : a)) });
 
 describe("AGDC-001 consistency monitor", () => {
-  it("finds nothing when the sources agree (today's main)", () => {
-    expect(checkConsistency(inputs())).toEqual([]);
+  // Today's catalog lists the Stripe delivery workflow twice (Khaneil is choosing which entry stays).
+  const KNOWN = ["listed-twice:pjj7ORgRjeGGTIFL"];
+  const check = (i: MonitorInputs) => checkConsistency(i).filter((x) => !KNOWN.includes(x.id));
+
+  it("finds nothing else when the sources agree (today's main)", () => {
+    expect(checkConsistency(inputs()).map((x) => x.id)).toEqual(KNOWN);
+  });
+
+  it("flags two automations whose main workflow is the same one, but not AI agents sharing one", () => {
+    const auto = linked.find((x) => x.status === "active" && !isAiAgent(x))!;
+    const copy: Agent = { ...auto, id: "copy-entry", name: "Copy entry" };
+    const f = check(inputs({ catalog: { ...catalog, agents: [...catalog.agents, copy] } }));
+    expect(f.find((x) => x.rule === "listed-twice")?.detail).toContain("Copy entry");
   });
 
   it("flags catalog active while n8n has the workflow off, as a record fix", () => {
     const a = linked.find((x) => x.status === "active")!;
     const n8n = agreeingN8n();
     if (n8n.state === "ok") n8n.workflows.find((w) => w.id === n8nWorkflowId(a))!.active = false;
-    const f = checkConsistency(inputs({ n8n }));
+    const f = check(inputs({ n8n }));
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ rule: "catalog-vs-n8n", action: "fix-with-claude", title: "Catalog says active, n8n says off" });
     expect(f[0].record).toContain(a.id);
@@ -53,7 +64,7 @@ describe("AGDC-001 consistency monitor", () => {
 
   it("flags catalog paused while n8n has the workflow on", () => {
     const a = linked.find((x) => x.status === "active")!;
-    const f = checkConsistency(inputs({ catalog: withAgent(a.id, { status: "paused" }), entities: staticEntities(withAgent(a.id, { status: "paused" })) }));
+    const f = check(inputs({ catalog: withAgent(a.id, { status: "paused" }), entities: staticEntities(withAgent(a.id, { status: "paused" })) }));
     expect(f.map((x) => x.title)).toEqual(["Catalog says paused, n8n says on"]);
   });
 
@@ -63,7 +74,7 @@ describe("AGDC-001 consistency monitor", () => {
     if (n8n.state !== "ok") throw new Error("fixture");
     const main = n8nWorkflowId(a)!;
     n8n.workflows = [...n8n.workflows.filter((w) => w.id !== main), wf("ghostWorkflow1", true, "Ghost")];
-    const rules = checkConsistency(inputs({ n8n })).map((x) => x.rule).sort();
+    const rules = check(inputs({ n8n })).map((x) => x.rule).sort();
     expect(rules).toEqual(["missing-in-n8n", "not-in-catalog"]);
   });
 
@@ -74,15 +85,15 @@ describe("AGDC-001 consistency monitor", () => {
     const base = { ...catalog, agents: [...catalog.agents, draft] };
     const n8n = agreeingN8n(base);
     if (n8n.state === "ok") n8n.workflows.find((w) => w.id === "helperDraft1")!.active = false;
-    const statusOf = (cat: Catalog) => checkConsistency(inputs({ catalog: cat, n8n })).filter((x) => x.rule === "catalog-vs-n8n").map((x) => x.title);
+    const statusOf = (cat: Catalog) => check(inputs({ catalog: cat, n8n })).filter((x) => x.rule === "catalog-vs-n8n").map((x) => x.title);
     expect(statusOf(base)).toEqual(["Catalog says active, n8n says off"]);
     expect(statusOf({ ...base, agents: [...base.agents, action] })).toEqual([]);
   });
 
   it("runs no n8n rule without an n8n read (reports nothing rather than guessing)", () => {
     const a = linked.find((x) => x.status === "active")!;
-    expect(checkConsistency(inputs({ n8n: null, catalog: withAgent(a.id, { status: "paused" }) }))).toEqual([]);
-    expect(checkConsistency(inputs({ n8n: { state: "not-configured", need: "key" } }))).toEqual([]);
+    expect(check(inputs({ n8n: null, catalog: withAgent(a.id, { status: "paused" }) }))).toEqual([]);
+    expect(check(inputs({ n8n: { state: "not-configured", need: "key" } }))).toEqual([]);
   });
 
   it("marks a source stale after a change notice for its kinds, fixed by reading again", () => {
@@ -90,15 +101,15 @@ describe("AGDC-001 consistency monitor", () => {
     const soon = { at: NOW + STALE_GRACE_MS / 2, kinds: ["run" as const] };
     const later = { at: NOW + STALE_GRACE_MS + 1, kinds: ["run" as const] };
     const other = { at: NOW + STALE_GRACE_MS + 1, kinds: ["goal" as const] };
-    expect(checkConsistency(inputs({ lastChange: soon }))).toEqual([]);
-    expect(checkConsistency(inputs({ lastChange: other }))).toEqual([]);
-    const f = checkConsistency(inputs({ lastChange: later, sources: [src("n8n", read), src("data-health", read), src("catalog", null)] }));
+    expect(check(inputs({ lastChange: soon }))).toEqual([]);
+    expect(check(inputs({ lastChange: other }))).toEqual([]);
+    const f = check(inputs({ lastChange: later, sources: [src("n8n", read), src("data-health", read), src("catalog", null)] }));
     expect(f.map((x) => [x.id, x.action])).toEqual([["stale-source:n8n", "read-again"], ["stale-source:data-health", "read-again"]]);
   });
 
   it("turns contract breaks (orphan links) into record fixes with the record's views", () => {
     const ghost: Entity = { ref: { kind: "automation", id: "ghost" }, name: "Ghost", owner: null, lifecycle: "active", updatedAt: null, scope: "app", source: "catalog/test", relations: [{ kind: "depends-on", to: { kind: "building", id: "nowhere" } }] };
-    const f = checkConsistency(inputs({ entities: [...staticEntities(catalog), ghost] }));
+    const f = check(inputs({ entities: [...staticEntities(catalog), ghost] }));
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ rule: "contract", action: "fix-with-claude", record: "catalog/test", title: "Points at something no source has" });
     expect(f[0].views).toContain("automations");
@@ -108,7 +119,7 @@ describe("AGDC-001 consistency monitor", () => {
     const ai = catalog.agents.find((a) => a.status !== "retired" && isAiAgent(a))!;
     const fake: Agent = { ...ai, id: "ungranted-agent", name: "Ungranted", links: [] };
     const cat = { ...catalog, agents: [...catalog.agents, fake] };
-    const f = checkConsistency(inputs({ catalog: cat, entities: staticEntities(catalog) }));
+    const f = check(inputs({ catalog: cat, entities: staticEntities(catalog) }));
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ rule: "grants", action: "describe", fix: null });
   });
@@ -118,7 +129,7 @@ describe("AGDC-001 consistency monitor", () => {
     const n8n = agreeingN8n();
     if (n8n.state === "ok") n8n.workflows.find((w) => w.id === n8nWorkflowId(a))!.active = false;
     const sources = [src("n8n", new Date(NOW).toISOString()), src("data-health", null, "error")];
-    const f = checkConsistency(inputs({ n8n, sources, lastChange: { at: NOW + STALE_GRACE_MS + 1, kinds: ["n8n-workflow"] } }));
+    const f = check(inputs({ n8n, sources, lastChange: { at: NOW + STALE_GRACE_MS + 1, kinds: ["n8n-workflow"] } }));
     expect(f.map((x) => x.action)).toEqual(["fix-with-claude", "read-again"]);
     expect(consistencySummary(f, sources)).toEqual({ outOfStep: 2, needsYou: 1, readAgain: 1, unchecked: ["data-health"] });
   });

@@ -23,7 +23,7 @@ export type FindingAction = "read-again" | "fix-with-claude" | "describe";
 export interface Finding {
   /** Stable across checks, so a list keeps its order and keys. */
   id: string;
-  rule: "catalog-vs-n8n" | "missing-in-n8n" | "not-in-catalog" | "stale-source" | "contract" | "grants";
+  rule: "catalog-vs-n8n" | "missing-in-n8n" | "listed-twice" | "not-in-catalog" | "stale-source" | "contract" | "grants";
   title: string;
   /** Which record, or which reads, disagree. */
   detail: string;
@@ -88,6 +88,17 @@ function catalogVsN8n(catalog: Catalog, n8n: N8nSnapshot | null): Finding[] {
     else if (a.status === "paused" && w.active)
       out.push({ id: `catalog-vs-n8n:${a.id}`, rule: "catalog-vs-n8n", title: "Catalog says paused, n8n says on", detail: `${a.name} is paused in the catalog; its n8n workflow "${w.name}" is published.`, record: recordOf(a), views, action: "fix-with-claude", fix: `Set ${a.name} to active with its real trigger, or unpublish "${w.name}" in n8n.` });
   }
+  // Two n8n automations (entries that ARE an n8n workflow, not AI agents or site checks that use one
+  // on purpose) whose main workflow is the same one: the tabs count one workflow twice.
+  const byMain = new Map<string, Agent[]>();
+  for (const a of catalog.agents) {
+    const main = n8nWorkflowId(a);
+    if (a.status === "retired" || isAiAgent(a) || !main || !/n8n/i.test(`${a.framework} ${a.runtime ?? ""}`)) continue;
+    byMain.set(main, [...(byMain.get(main) ?? []), a]);
+  }
+  for (const [id, entries] of byMain)
+    if (entries.length > 1)
+      out.push({ id: `listed-twice:${id}`, rule: "listed-twice", title: "One workflow listed twice", detail: `${entries.map((e) => e.name).join(" and ")} both describe n8n workflow "${byId.get(id)?.name ?? id}".`, record: entries.map(recordOf).join(" · "), views: viewsOf("automation", "n8n-workflow"), action: "fix-with-claude", fix: `Keep one entry for "${byId.get(id)?.name ?? id}" and retire the other.` });
   for (const w of n8n.workflows)
     if (w.active && !linked.has(w.id))
       out.push({ id: `not-in-catalog:${w.id}`, rule: "not-in-catalog", title: "Switched on in n8n, not in Atlas", detail: `"${w.name}" (${w.id}) runs in n8n; no catalog entry links it.`, record: null, views: viewsOf("n8n-workflow"), action: "fix-with-claude", fix: `Add a catalog entry for "${w.name}" with its owner and an n8n link.` });
