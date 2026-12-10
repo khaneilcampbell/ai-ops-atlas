@@ -1337,6 +1337,8 @@ agents:
         event: "Activation sprint run (execution 1844, production schedule run started by hand): read all 4 sources (77 workflows), 19 findings (0 high, 1 medium, 18 low), Claude Haiku summary 2,974 in / 860 out tokens, six files saved and verified in the Output Library. 5 of the 12 \"not in Atlas\" findings are false: the live n8n copy carries an older catalog list than ops/health-check (the other 7 are Nina workflows, PR #628)"
       - at: 2026-12-05
         event: "Updated in n8n from the repo build at Khaneil's request (only its list of catalog workflows changed) and published. Run 1867 (11:03 UTC, production): 4 of 4 sources read, 14 findings (0 high, 1 medium, 13 low), Claude Haiku 2,393 in / 862 out tokens ($0.0007), six files sent to the Output Library. The 5 false \"not in Atlas\" findings are gone; the 7 Nina ones remain (PR #628)"
+      - at: 2026-12-10
+        event: 'The site health report it reads gained a Run ledger check (PR #688): n8n runs of the workflows Agent Self-Reports records, 26 to 50 hours old, compared with the runs recorded in Atlas. More than 2% missing makes it degraded, so this check files it as a finding with no change to the n8n workflow'
     links:
       - label: n8n workflow (Atlas · System Health Check)
         url: https://khancam15.app.n8n.cloud/workflow/dNjG5zzqCdRsxTbM

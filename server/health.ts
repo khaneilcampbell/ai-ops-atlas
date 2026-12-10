@@ -1,6 +1,7 @@
 // Production health for the site and its integrations: GET /api/health (behind Access) and
 // GET /api/hooks/health (the Mac app, with its sync key). Light checks only: one D1 query, GitHub's
-// free /rate_limit call, and the n8n summary the site already caches for two minutes. Every check
+// free /rate_limit call, the n8n summary the site already caches for two minutes, and the run ledger
+// comparison (server/runLedger.ts, cached 15 minutes). Every check
 // says healthy, degraded, unavailable or unknown, and something Atlas can't verify is unknown,
 // never healthy. The answer names which credentials are set, never their values.
 
@@ -11,6 +12,8 @@ import { n8nSnapshot, type N8nEnv } from "./n8n";
 import type { CheckCache } from "./properties";
 import { bridgeConfigured, type BridgeEnv } from "./n8nBridge";
 import { logEvent } from "./log";
+import { runLedgerCheck } from "./runLedger";
+import type { DbEnv } from "./data/db";
 import { DAILY_DISPATCH_CAP } from "../src/execution/n8nBridge";
 import type { HealthCheck, HealthReport, HealthState, CredentialStatus } from "../src/observability/health";
 import { overallState, HEALTH_THRESHOLDS as T } from "../src/observability/health";
@@ -18,7 +21,8 @@ import { overallState, HEALTH_THRESHOLDS as T } from "../src/observability/healt
 export type HealthEnv = AccessEnv &
   LiveEnv &
   N8nEnv &
-  BridgeEnv & {
+  BridgeEnv &
+  DbEnv & {
     GITHUB_TOKEN?: string;
     CLOUDFLARE_API_TOKEN?: string;
     N8N_REGISTRY_WEBHOOK_URL?: string;
@@ -116,11 +120,13 @@ function webhookCheck(env: HealthEnv, last: number | null, now: number): HealthC
   return { ...base, state: "healthy", detail: `Last delivery ${ago(now - last)}.` };
 }
 
-async function n8nCheck(env: HealthEnv, cache: CheckCache | null, fetcher: Fetcher, now: number): Promise<{ check: HealthCheck; successRate: number | null; failures24h: number | null; running: number | null }> {
+async function n8nCheck(env: HealthEnv, cache: CheckCache | null, fetcher: Fetcher, now: number): Promise<{ check: HealthCheck; successRate: number | null; failures24h: number | null; running: number | null; names: Map<string, string> }> {
+  const names = new Map<string, string>();
   const base = { id: "n8n", label: "n8n workflows", checkedAt: new Date(now).toISOString() };
   try {
     const snap = await n8nSnapshot(env, cache, fetcher, now);
-    if (snap.state !== "ok") return { check: { ...base, state: "unknown", detail: "No n8n API key on the site." }, successRate: null, failures24h: null, running: null };
+    if (snap.state !== "ok") return { check: { ...base, state: "unknown", detail: "No n8n API key on the site." }, successRate: null, failures24h: null, running: null, names };
+    for (const w of snap.workflows) names.set(w.id, w.name);
     const runs = snap.workflows.filter((w) => w.active).flatMap((w) => w.runs);
     const ok = runs.filter((r) => r.status === "success").length;
     const bad = runs.filter((r) => r.status === "error" || r.status === "crashed").length;
@@ -138,9 +144,9 @@ async function n8nCheck(env: HealthEnv, cache: CheckCache | null, fetcher: Fetch
       silent.length ? `${silent.length} save${silent.length === 1 ? "s" : ""} no failed runs, so a failure leaves no trace (${silent.slice(0, 3).join(", ")}${silent.length > 3 ? "…" : ""}; n8n Settings → Save failed production executions)` : "",
       unconfirmable ? `${unconfirmable} keep${unconfirmable === 1 ? "s" : ""} no successful runs, so Atlas can only confirm ${unconfirmable === 1 ? "its" : "their"} failures` : "",
     ].filter(Boolean);
-    return { check: { ...base, state, detail: `${live.length} published workflows, ${rate}, ${failures24h} failed in 24 h.${gaps.length ? ` ${gaps.join("; ")}.` : ""}` }, successRate, failures24h, running };
+    return { check: { ...base, state, detail: `${live.length} published workflows, ${rate}, ${failures24h} failed in 24 h.${gaps.length ? ` ${gaps.join("; ")}.` : ""}` }, successRate, failures24h, running, names };
   } catch (e) {
-    return { check: { ...base, state: "unavailable", detail: e instanceof Error && e.name === "TimeoutError" ? "n8n didn't answer in time." : e instanceof Error ? e.message : "n8n couldn't be read." }, successRate: null, failures24h: null, running: null };
+    return { check: { ...base, state: "unavailable", detail: e instanceof Error && e.name === "TimeoutError" ? "n8n didn't answer in time." : e instanceof Error ? e.message : "n8n couldn't be read." }, successRate: null, failures24h: null, running: null, names };
   }
 }
 
@@ -176,7 +182,8 @@ export async function healthReport(env: HealthEnv, cache: CheckCache | null, fet
     : { id: "access", label: "Sign-in (Cloudflare Access)", state: "unavailable", critical: true, detail: "ACCESS_TEAM_DOMAIN or ACCESS_AUD missing; the site refuses every API request.", checkedAt: at };
   const [db, gh, n8n] = await Promise.all([databaseCheck(env.LIVE, now), githubApiCheck(env, fetcher, now), n8nCheck(env, cache, fetcher, now)]);
   const bridge = db.check.state === "unavailable" ? { id: "n8n-bridge", label: "n8n step runner (execution adapter)", state: "unknown" as const, detail: "Unknown while the database is unavailable.", checkedAt: at } : await bridgeCheck(env, now);
-  const checks: HealthCheck[] = [access, db.check, gh, webhookCheck(env, db.lastGithubAt, now), n8n.check, bridge, productionCheck(env, db.lastProductionAt, now)];
+  const ledger = await runLedgerCheck(env, cache, n8n.names, fetcher, now);
+  const checks: HealthCheck[] = [access, db.check, gh, webhookCheck(env, db.lastGithubAt, now), n8n.check, bridge, productionCheck(env, db.lastProductionAt, now), ledger];
   return {
     overall: overallState(checks),
     checkedAt: at,

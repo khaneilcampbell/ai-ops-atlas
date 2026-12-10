@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { forAgent, type DataEnv } from "./api";
+import { withDb } from "./db";
+import { ledgerRows } from "../runLedger";
 
 // POST runs/mirror against a real PostgreSQL through the same postgres.js client and settings the
 // site uses (server/data/db.ts withDb: fetch_types off, prepared statements, JSON as text).
@@ -112,5 +114,13 @@ describe.skipIf(!ADMIN_URL)("runs/mirror on real PostgreSQL (postgres.js, site s
     expect(second.status).toBe(200);
     const open = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM atlas.tasks WHERE dedupe_key LIKE 'handoff:%' AND status = 'queued'`;
     expect(open[0].n).toBe(Number(first.json.handoffsQueued));
+  });
+
+  it("gives the run ledger check the recorded runs and the workflows Self-Reports covers (server/runLedger.ts)", async () => {
+    // 27 hours after run 2862 started, so it sits in the settled window.
+    const now = Date.parse("2026-12-11T18:00:00Z");
+    const r = await withDb(env, (db) => ledgerRows(db, now));
+    expect(r.recorded).toContain("Pu57gD8f9Dz9gIbq:2862");
+    expect(r.covered.sort()).toEqual(["ORa0g93GhM4CdKTu", "Pu57gD8f9Dz9gIbq"]);
   });
 });
