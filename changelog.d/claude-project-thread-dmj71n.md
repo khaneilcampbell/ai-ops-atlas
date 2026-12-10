@@ -1,1 +1,1 @@
-- 2026-12-10 · The Agent Self-Reports run now fails and alerts if Atlas ever refuses its runs, and its card shows the Dec 7 to 10 backfill (#PR)
+- 2026-12-10 · The Agent Self-Reports run now fails and alerts if Atlas ever refuses its runs, and its card shows the Dec 7 to 10 backfill (#688)
