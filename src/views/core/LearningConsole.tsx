@@ -153,7 +153,7 @@ export function LearningConsole({ missions, state }: { missions: MissionsState; 
                   <span className="icore-learn-bar" aria-hidden>
                     <i style={{ width: `${x.avgScore ?? 0}%` }} />
                   </span>
-                  <b className="score">{x.avgScore ?? "—"}</b>
+                  <span className="learn-score">{x.avgScore ?? "—"}</span>
                 </li>
               ))}
             </ul>

@@ -1,1 +1,1 @@
-- 2026-12-10 · Finished live missions now teach Atlas: every step gets a saved score, and agents' own lessons are kept as unverified notes for you to check (#682)
+- 2026-12-10 · Missions now show "How it will run" right above Approve, and Organizational Learning uses the Journey layout: scores from live missions, the agents' lessons with Verify or Dismiss, and memory by type (#PR)

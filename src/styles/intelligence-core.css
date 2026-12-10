@@ -211,7 +211,7 @@
 .icore-learn-scores li { display: grid; grid-template-columns: minmax(0, 1fr) auto 120px 28px; gap: var(--space-4); align-items: center; }
 .icore-learn-scores .who { overflow-wrap: anywhere; }
 .icore-learn-scores .who b { color: var(--on-dark); }
-.icore-learn-scores .score { color: var(--gold); text-align: right; }
+.icore-learn-scores .learn-score { color: var(--gold); text-align: right; font-weight: 600; }
 .icore-learn-bar { height: 6px; border-radius: 3px; background: var(--glass-line); overflow: hidden; }
 .icore-learn-bar i { display: block; height: 100%; background: var(--gold); }
 .icore-learn-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
