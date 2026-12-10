@@ -83,6 +83,7 @@ import {
   type HandoffView,
   type MissionAutonomy,
   type MissionEventView,
+  type MissionLearning,
   type MissionMode,
   type MissionPlan,
   type MissionState,
@@ -2830,6 +2831,54 @@ export async function missionDeliverables(
       at: ts(r.created_at)!,
     }))
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
+const LEARNING_SCORES = 12;
+const LEARNING_LESSONS = 10;
+
+/** What live missions taught Atlas (GET /api/missions/learning). Reads only; dry runs are never scored. */
+export async function missionLearning(db: Db): Promise<MissionLearning> {
+  const [table] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+  const scores = table?.t
+    ? (
+        await db.query<{ agent_id: string; work: string; steps: unknown; avg: unknown; last_at: unknown }>(
+          `SELECT agent_id, work, count(*) AS steps, avg(score) AS avg, max(created_at) AS last_at
+             FROM atlas.mission_evaluations WHERE rules_version = $1
+            GROUP BY agent_id, work ORDER BY max(created_at) DESC LIMIT ${LEARNING_SCORES}`,
+          [EVAL_RULES_VERSION],
+        )
+      ).map((r) => ({
+        agentId: r.agent_id,
+        work: r.work,
+        steps: Number(r.steps),
+        avgScore: r.avg === null ? null : Math.round(Number(r.avg)),
+        lastAt: new Date(String(r.last_at)).toISOString(),
+      }))
+    : [];
+  const live = "retired_at IS NULL AND (expires_at IS NULL OR expires_at > now())";
+  const hasMissions = !!(await db.query<{ t: string | null }>("SELECT to_regclass('atlas.missions')::text AS t"))[0]?.t;
+  const lessons = (
+    await db.query<{ id: string; agent_id: string | null; title: string; content: string; code: string | null; created_at: unknown }>(
+      `SELECT m.id, m.agent_id, m.title, m.content, ${hasMissions ? "ms.code" : "NULL::text"} AS code, m.created_at
+         FROM atlas.memory_items m ${hasMissions ? "LEFT JOIN atlas.missions ms ON ms.id = m.mission_id" : ""}
+        WHERE m.retired_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > now()) AND m.kind = 'lesson' AND m.verification = 'unverified'
+        ORDER BY m.created_at DESC LIMIT ${LEARNING_LESSONS}`,
+    )
+  ).map((r) => ({ id: r.id, agentId: r.agent_id, title: r.title, content: r.content, missionCode: r.code, createdAt: new Date(String(r.created_at)).toISOString() }));
+  const byCategory: Record<string, number> = {};
+  let total = 0;
+  let verified = 0;
+  let lessonCount = 0;
+  for (const r of await db.query<{ category: string; kind: string; verification: string; n: unknown }>(
+    `SELECT category, kind, verification, count(*) AS n FROM atlas.memory_items WHERE ${live} GROUP BY category, kind, verification`,
+  )) {
+    const n = Number(r.n);
+    total += n;
+    byCategory[r.category] = (byCategory[r.category] ?? 0) + n;
+    if (r.verification === "verified") verified += n;
+    if (r.kind === "lesson") lessonCount += n;
+  }
+  return { scoresKept: !!table?.t, scores, lessons, memory: { total, verified, unverified: total - verified, lessons: lessonCount, byCategory } };
 }
 
 export async function overview(
