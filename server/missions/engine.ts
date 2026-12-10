@@ -170,6 +170,27 @@ export interface MissionAdapter {
   dispatch(envelope: MissionEnvelope): Promise<DispatchAnswer>;
 }
 
+/**
+ * A claimed live attempt waiting to go out. The claim is saved first and the envelope is sent only
+ * after that transaction commits, so a send can never belong to a claim that was rolled back (which
+ * let the next tick claim and send the same work again under a new key).
+ */
+interface PendingSend {
+  missionId: string;
+  taskId: string;
+  attempt: number;
+  envelope: MissionEnvelope;
+}
+
+/**
+ * The key for the nth send of one task: the same inputs always give the same key, and n only goes
+ * up (it counts the task's earlier dispatches), so a key is never reused after Retry or a revision
+ * resets the attempt count.
+ */
+export function dispatchKey(missionId: string, planKey: string, sendNumber: number): string {
+  return `${missionId}:${planKey}:s${sendNumber}`;
+}
+
 const nowOf = (d: Deps) => (d.now ? d.now() : Date.now());
 const iso = (d: Deps) => new Date(nowOf(d)).toISOString();
 function randomHex(d: Deps): string {
@@ -835,6 +856,7 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
     .stop()
     .catch(() => "The emergency stop state can't be read, so nothing runs.");
   const r = await rosterMaps(d).catch(() => null);
+  const outbox: PendingSend[] = [];
   await d.db.tx(async (db) => {
     const m = await missionRow(db, missionId, true);
     if (m.state === "AWAITING_APPROVAL") {
@@ -905,7 +927,7 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
     }
     // Bounded: each pass settles at least one task or stops.
     for (let pass = 0; pass < 60; pass++)
-      if (!(await step(d, db, m, r.projects, r.readiness))) break;
+      if (!(await step(d, db, m, r.projects, r.readiness, outbox))) break;
     const tasks = await tasksOf(db, m.id);
     const status = graphStatus(graphOf(tasks));
     if (status.settled) {
@@ -945,6 +967,8 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
         "Work can move again",
       );
   });
+  // Only now, with every claim committed, does anything leave Atlas.
+  for (const s of outbox) await sendClaimed(d, s);
 }
 
 /** One pass: settle approvals, release, skip and gate tasks, run or dispatch ready ones. Returns whether anything moved. */
@@ -954,6 +978,7 @@ async function step(
   m: MissionRow,
   projects: ReadonlyMap<string, string>,
   readiness: (agentId: string) => AgentReadinessResult,
+  outbox: PendingSend[],
 ): Promise<boolean> {
   const tasks = await tasksOf(db, m.id);
   const byKey = new Map(tasks.map((t) => [t.plan_key, t]));
@@ -966,6 +991,12 @@ async function step(
       t.lease_until &&
       Date.parse(String(ts(t.lease_until))) <= nowOf(d)
     ) {
+      if (t.state === "dispatching" && (await sendWasUnclear(db, t))) {
+        // n8n may have the task and be running it: a second send would do (and pay for) the work twice.
+        await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { lease_until: null, blocked_reason: short(UNCLEAR_SEND, 1000) }, UNCLEAR_SEND);
+        moved = true;
+        continue;
+      }
       await failAttempt(
         d,
         db,
@@ -1164,7 +1195,7 @@ async function step(
       moved = true;
       continue;
     }
-    if (await dispatch(d, db, m, t)) moved = true;
+    if (await dispatch(d, db, m, t, outbox)) moved = true;
   }
   return moved;
 }
@@ -1407,8 +1438,21 @@ async function addDeliverable(
   );
 }
 
-/** Live: send the claimed attempt to the n8n orchestrator. A refusal counts as a failed attempt. */
-async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: string, lease: string): Promise<boolean> {
+const UNCLEAR_SEND =
+  "Atlas couldn't tell whether n8n received this task, and no report came back in time. It wasn't sent again, so the work can't run twice. Check the orchestrator's executions in n8n, then press Retry if nothing ran.";
+
+/** Whether this attempt's send got an unclear answer (a time-out or a server error) and no report since. */
+async function sendWasUnclear(db: Db, t: TaskRow): Promise<boolean> {
+  if (!t.idempotency_key) return false;
+  const r = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.send_unclear' AND event_key = $2",
+    [t.id, `send:${t.idempotency_key}`],
+  );
+  return (r[0]?.n ?? 0) > 0;
+}
+
+/** Live: build the claimed attempt's envelope inside the claim's transaction; it is sent after commit. */
+async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: string, lease: string, outbox: PendingSend[]): Promise<boolean> {
   if (!d.live || !d.adapter?.configured) {
     await failAttempt(d, db, m, t, "Live dispatch is switched off or the orchestrator's keys aren't set.", true);
     return true;
@@ -1441,14 +1485,38 @@ async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: strin
   const classification = json<MissionPlan | null>(m.plan, null)?.classification ?? "business";
   const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective, classification });
   if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads };
-  const answer = await d.adapter.dispatch(envelope);
-  if (answer.state === "refused") {
-    // readAnswer only calls a 4xx other than 408/429 a refusal: the same send would be refused again.
-    await failAttempt(d, db, m, t, answer.error, false, true);
-    return true;
-  }
-  await logEvent(db, { missionId: m.id, taskId: t.id, kind: answer.state === "accepted" ? "task.sent" : "task.send_unclear", actor: "n8n", detail: answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${t.attempts})` : answer.error });
+  outbox.push({ missionId: m.id, taskId: t.id, attempt: t.attempts, envelope });
   return true;
+}
+
+/**
+ * Sends one committed claim, then records the answer against that exact attempt. Nothing here holds
+ * a lock during the network call. If the task moved on meanwhile (its report already arrived, or
+ * Khaneil cancelled it), the answer is only logged.
+ */
+async function sendClaimed(d: Deps, s: PendingSend): Promise<void> {
+  const key = s.envelope.idempotency_key;
+  const stopped = await d.stop().catch(() => "The emergency stop state can't be read, so nothing is sent.");
+  const answer: DispatchAnswer = stopped
+    ? { state: "refused", error: `Not sent: ${stopped}` }
+    : !d.adapter
+      ? { state: "refused", error: "Live dispatch is switched off or the orchestrator's keys aren't set." }
+      : await d.adapter.dispatch(s.envelope).catch((e: unknown): DispatchAnswer => ({ state: "unknown", error: e instanceof Error ? e.message : String(e) }));
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, s.missionId, true);
+    const t = (await tasksOf(db, s.missionId)).find((x) => x.id === s.taskId);
+    const current = !!t && (t.state === "dispatching" || t.state === "running") && t.attempts === s.attempt && t.idempotency_key === key;
+    if (answer.state === "refused" && current && t) {
+      // A stop that came on after the claim isn't the task's fault: it times out and retries later.
+      if (stopped) await failAttempt(d, db, m, t, answer.error, true);
+      // readAnswer only calls a 4xx other than 408/429 a refusal: the same send would be refused again.
+      else await failAttempt(d, db, m, t, answer.error, false, true);
+      return;
+    }
+    const kind = answer.state === "accepted" ? "task.sent" : answer.state === "unknown" ? "task.send_unclear" : "task.send_refused_late";
+    const detail = answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${s.attempt})` : answer.error;
+    await logEvent(db, { missionId: s.missionId, taskId: s.taskId, kind, actor: "n8n", detail, key: `send:${key}` });
+  });
 }
 
 /** Claim and send one attempt. In a dry run the "send" is a simulated report through the normal message path. */
@@ -1457,10 +1525,15 @@ async function dispatch(
   db: Db,
   m: MissionRow,
   t: TaskRow,
+  outbox: PendingSend[],
 ): Promise<boolean> {
   const attempt = t.attempts + 1;
   const nonce = randomHex(d);
-  const key = `${m.id}:${t.plan_key}:${attempt}:${randomHex(d).slice(0, 8)}`;
+  const sends = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.dispatched'",
+    [t.id],
+  );
+  const key = dispatchKey(m.id, t.plan_key, (sends[0]?.n ?? 0) + 1);
   const lease = new Date(
     nowOf(d) + MISSION_LIMITS.taskTimeoutSeconds * 1000,
   ).toISOString();
@@ -1478,11 +1551,12 @@ async function dispatch(
     to: "dispatching",
     actor: MISSION_COORDINATOR,
     detail: `Attempt ${attempt} to ${t.agent_id}${m.mode === "dry_run" ? " (dry run)" : ""}`,
+    key: `dispatch:${key}`,
   });
   t.state = "dispatching";
   t.attempts = attempt;
   t.idempotency_key = key;
-  if (m.mode !== "dry_run") return sendLive(d, db, m, t, nonce, lease);
+  if (m.mode !== "dry_run") return prepareLive(d, db, m, t, nonce, lease, outbox);
   const script = d.dryRun ?? (() => ({ kind: "complete" as const }));
   const answer = script({
     key: t.plan_key,

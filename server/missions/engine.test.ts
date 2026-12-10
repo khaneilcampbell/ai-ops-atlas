@@ -18,6 +18,7 @@ import {
   receiveMessage,
   resumeMission,
   retryTask,
+  dispatchKey,
   startMission,
   tickAll,
   type Deps,
@@ -722,6 +723,120 @@ describe("live dispatch (Phase 2)", () => {
     expect(refused.mock.sent.filter((x) => x.task_key === "market-research")).toHaveLength(1);
     const unclear = await liveToMarketResearch(["unknown"]);
     expect((await task(unclear.m.id, "market-research")).state).toBe("dispatching");
+  });
+
+  it("sends only after the claim is saved, never from inside the database transaction", async () => {
+    // Sending inside the transaction let a rolled-back claim leave work running in n8n, and the next
+    // tick then claimed and sent the same task again under a new key.
+    let open = 0;
+    const counted: Db = { query: db.query, tx: async (fn) => { open++; try { return await db.tx(fn); } finally { open--; } } };
+    const insideTx: boolean[] = [];
+    const sent: { task_key: string; idempotency_key: string; task_id: string }[] = [];
+    const adapter = {
+      configured: true,
+      dispatch: async (e: { task_key: string; idempotency_key: string; task_id: string }) => {
+        insideTx.push(open > 0);
+        // The claim is already committed and readable by anyone when the send happens.
+        const row = (await db.query<{ state: string; idempotency_key: string }>("SELECT state, idempotency_key FROM atlas.mission_tasks WHERE id = $1", [e.task_id]))[0];
+        expect(row).toEqual({ state: "dispatching", idempotency_key: e.idempotency_key });
+        sent.push(e);
+        return { state: "accepted" as const };
+      },
+    };
+    const d = deps({ db: counted, live: true, adapter: adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !sent.length; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    expect(sent.length).toBeGreaterThan(0);
+    expect(insideTx.every((x) => !x)).toBe(true);
+    const e = sent.find((x) => x.task_key === "market-research")!;
+    expect(e.idempotency_key).toBe(dispatchKey(m.id, "market-research", 1));
+    const ev = await db.query<{ kind: string }>("SELECT kind FROM atlas.mission_events WHERE task_id = $1 AND event_key = $2", [e.task_id, `send:${e.idempotency_key}`]);
+    expect(ev.map((x) => x.kind)).toEqual(["task.sent"]);
+  });
+
+  it("gives every send of a task its own fixed key, never reused after Retry", async () => {
+    const mock = mockAdapter();
+    let refusedOnce = false;
+    const adapter = {
+      configured: true,
+      dispatch: async (e: Sent) => {
+        if (e.task_key === "market-research" && !refusedOnce) {
+          refusedOnce = true;
+          mock.sent.push(e);
+          return { state: "refused" as const, error: "n8n said refused" };
+        }
+        return mock.adapter.dispatch(e);
+      },
+    };
+    const d = deps({ live: true, adapter: adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !refusedOnce; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("failed");
+    await retryTask(d, m.id, t.id, OWNER, { note: "key fixed" });
+    const mine = mock.sent.filter((x) => x.task_key === "market-research");
+    // Retry resets the attempt count to 1, but the key still moves on.
+    expect(mine.map((x) => x.idempotency_key)).toEqual([dispatchKey(m.id, "market-research", 1), dispatchKey(m.id, "market-research", 2)]);
+    expect(mine.map((x) => x.attempt)).toEqual([1, 1]);
+  });
+
+  it("never sends an unclear task again on its own: it blocks for Khaneil to check n8n", async () => {
+    const { m, d, mock } = await liveToMarketResearch(["unknown"]);
+    const before = mock.sent.filter((x) => x.task_key === "market-research").length;
+    clock += 16 * 60_000; // past the 15-minute task time limit, with no report
+    await advance(d, m.id);
+    await advance(d, m.id);
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/wasn't sent again.*Check .*n8n.*Retry/);
+    expect(mock.sent.filter((x) => x.task_key === "market-research")).toHaveLength(before);
+  });
+
+  it("still retries a task that n8n clearly accepted but never reported on", async () => {
+    const { m, d, mock } = await liveToMarketResearch(["accepted"]);
+    clock += 16 * 60_000;
+    await advance(d, m.id);
+    const sends = mock.sent.filter((x) => x.task_key === "market-research");
+    expect(sends.length).toBe(2);
+    expect(sends[1].attempt).toBe(2);
+    expect(sends[1].idempotency_key).not.toBe(sends[0].idempotency_key);
+  });
+
+  it("sends nothing if the emergency stop comes on between the claim and the send", async () => {
+    const mock = mockAdapter();
+    // Each advance reads the stop once before claiming (off), then once per send (on by then).
+    let armed = false;
+    let calls = 0;
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"], stop: async () => (armed && calls++ > 0 ? "Khaneil pressed stop" : null) });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    armed = true;
+    calls = 0;
+    await startMission(d, m.id, OWNER);
+    let dispatched = false;
+    for (let n = 0; n < 6 && !dispatched; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      calls = 0;
+      await advance(d, m.id);
+      dispatched = (await db.query("SELECT 1 FROM atlas.mission_events e JOIN atlas.mission_tasks t ON t.id = e.task_id WHERE t.mission_id = $1 AND t.plan_key = 'market-research' AND e.kind = 'task.dispatched'", [m.id])).length > 0;
+    }
+    expect(dispatched).toBe(true);
+    expect(mock.sent.some((x) => x.task_key === "market-research")).toBe(false);
+    // The attempt is handed back as a time-out; the next pass sees the stop and pauses the mission.
+    expect((await task(m.id, "market-research")).state).toBe("ready");
   });
 
   it("saves one failure lesson however often a refused task is retried", async () => {
