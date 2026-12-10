@@ -26,6 +26,7 @@ import {
 import { SCHEMA_VERSION } from "../../src/missions/protocol";
 import { forHook, forOwner } from "./api";
 import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
+import { missionMemoryActor } from "../memory/center";
 
 // The mission engine against a real PostgreSQL (PGlite running migrations 0001-0006 for real).
 // Dry runs call nothing outside; live missions here use a mock orchestrator, never n8n or the network.
@@ -762,6 +763,39 @@ describe("live dispatch (Phase 2)", () => {
     expect(used.every((u) => u.use_count >= 1)).toBe(true);
     void m;
     void d;
+  });
+
+  it("hands a mission task only its mission's areas and shared or internal memory", async () => {
+    // Atlas Intelligence Architecture 2.0 (2026-12-10): mission reads apply the same limits as agent reads.
+    const ins = (title: string, area: string, sensitivity: string) =>
+      db.query(
+        `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, sensitivity, source_kind, source_ref, verification, verified_by, verified_at, origin, created_by, updated_by)
+         VALUES ('operational', 'fact', $1, 'Agency reporting market research: buyers compare per-client pricing first.', 'research.market', $2, $3, 'task', 'mission:test/task:market', 'verified', 'Khaneil', now(), 'owner', 'owner', 'owner')`,
+        [title, area, sensitivity],
+      );
+    await ins("Market research: business internal", "business", "internal");
+    await ins("Market research: career note", "career", "internal");
+    await ins("Market research: life note", "life", "shared");
+    await ins("Market research: finance note", "finance", "shared");
+    await ins("Market research: private business note", "business", "private");
+    const { mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")! as unknown as { memory_context?: { trusted: { title: string }[] } };
+    expect(e.memory_context?.trusted.map((i) => i.title)).toEqual(["Market research: business internal"]);
+  });
+
+  it("works out a mission task's memory limits from the mission and the agent's own key", () => {
+    const scope = (id: string, c?: "business" | "personal") => {
+      const a = missionMemoryActor(id, c);
+      return a.kind === "agent" ? { areas: [...a.policy.areas], documents: [...a.policy.documents] } : null;
+    };
+    // No memory key: the mission's side only.
+    expect(scope("benjaire-product-lab")).toEqual({ areas: ["business", "projects"], documents: ["shared", "internal"] });
+    expect(scope("benjaire-product-lab", "personal")).toEqual({ areas: ["career", "projects"], documents: ["shared", "internal"] });
+    // A memory key narrows it: Nadia's key reads business only; Grace's reads career and shared only.
+    expect(scope("market-research")).toEqual({ areas: ["business"], documents: ["shared", "internal"] });
+    expect(scope("career-studio-lead", "personal")).toEqual({ areas: ["career"], documents: ["shared"] });
+    // A business mission never reaches Grace's career memory.
+    expect(scope("career-studio-lead", "business")?.areas).toEqual([]);
   });
 
   it("accepts the orchestrator's honest no-adapter report as a failed attempt", async () => {

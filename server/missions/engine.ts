@@ -1438,7 +1438,8 @@ async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: strin
     callback_path: "/api/hooks/mission-message",
     deadline: lease,
   };
-  const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective });
+  const classification = json<MissionPlan | null>(m.plan, null)?.classification ?? "business";
+  const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective, classification });
   if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads };
   const answer = await d.adapter.dispatch(envelope);
   if (answer.state === "refused") {

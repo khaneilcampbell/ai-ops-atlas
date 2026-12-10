@@ -1,2 +1,3 @@
 - 2026-12-10 · Every mission plan now says how it will run (one agent, a pipeline, parallel work, a reviewed pair or a full multi-department mission) and checks that each assigned agent can really do its step live
 - 2026-12-10 · The Intelligence Explorer no longer shows a finished dry run as verified, and in strategy meetings Priya's health findings are now reviewed by Daniel instead of by Priya herself
+- 2026-12-10 · Missions now hand an agent only memory from its mission's side of Atlas (business or personal), shared or internal only, and never more than the agent's own memory key allows. Private notes, finance and life memory stay out
