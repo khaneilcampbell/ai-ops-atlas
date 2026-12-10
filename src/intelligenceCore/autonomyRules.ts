@@ -127,3 +127,9 @@ export function ceilingRefusals(settings: AutonomySettings, i: CeilingInput): st
   }
   return out;
 }
+
+/** Live missions still running that a lower live budget would pause (their budget is over it). */
+export function pausedByBudget(missions: { code: string; mode: MissionMode; state: string; budgetUsd: number }[], budgetCeilingUsd: number): { code: string; budgetUsd: number }[] {
+  const running = new Set(["APPROVED", "RUNNING", "BLOCKED"]);
+  return missions.filter((m) => m.mode === "live" && running.has(m.state) && m.budgetUsd > budgetCeilingUsd).map((m) => ({ code: m.code, budgetUsd: m.budgetUsd }));
+}

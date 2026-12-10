@@ -63,13 +63,17 @@ export async function syncAutonomyFromSite(fetcher: typeof fetch = fetch): Promi
   }
 }
 
+/** Where a change ended up: saved on the site, not reached (the site keeps its last ceiling), or this device only (Mac app). */
+export type AutonomySave = "saved" | "not_reached" | "this_device";
+
 /** Sends Khaneil's change to the site. Lowering takes effect there at once; a failure leaves the site as it was. */
-async function sendToSite(settings: AutonomySettings, fetcher: typeof fetch = fetch): Promise<void> {
-  if (!isHostedWeb()) return;
+async function sendToSite(settings: AutonomySettings, fetcher: typeof fetch = fetch): Promise<AutonomySave> {
+  if (!isHostedWeb()) return "this_device";
   try {
-    await fetcher("/api/ops/autonomy", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(settings) });
+    const r = await fetcher("/api/ops/autonomy", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(settings) });
+    return r.ok ? "saved" : "not_reached";
   } catch {
-    /* not reached: the site keeps its last ceiling */
+    return "not_reached";
   }
 }
 
@@ -89,10 +93,10 @@ export const useAutonomy = () =>
 
 export const currentAutonomy = () => stored.settings;
 
-/** Called only from the level control Khaneil clicks. Each level change is kept in a local log. */
-export function setAutonomy(patch: Partial<AutonomySettings>, at = new Date().toISOString()) {
+/** Called only from the level control and limit fields Khaneil uses. Each level change is kept in a local log. */
+export function setAutonomy(patch: Partial<AutonomySettings>, at = new Date().toISOString()): Promise<AutonomySave> {
   const next = normaliseSettings({ ...stored.settings, ...patch });
   const changes = next.level !== stored.settings.level ? [{ at, from: stored.settings.level, to: next.level }, ...stored.changes].slice(0, 50) : stored.changes;
   keep({ settings: next, changes });
-  void sendToSite(next);
+  return sendToSite(next);
 }
