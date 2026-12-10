@@ -1,5 +1,5 @@
 import { department, mayWorkIn, workKind } from "./departments";
-import { selectStrategy, type ReliabilityByWork } from "./strategy";
+import { selectStrategy, type ReliabilityByWork, type TrackRecords } from "./strategy";
 import {
   MISSION_LIMITS,
   SATISFIED_TASK_STATES,
@@ -8,6 +8,7 @@ import {
   type MissionTaskPlan,
   type MissionTaskState,
   type NodeKind,
+  type Reassignment,
 } from "./types";
 
 // The mission execution graph: checking a plan before any task exists, and deciding, from task
@@ -247,6 +248,10 @@ export interface PlanContext {
   mode?: MissionMode;
   /** Live attempt history per work kind, when known. */
   reliability?: ReliabilityByWork;
+  /** Saved scores per agent and work, when known. */
+  records?: TrackRecords;
+  /** Steps assign.ts gave to a backup, shown with the strategy. */
+  reassigned?: readonly Reassignment[];
 }
 
 /** Shape, departments, agents, dependencies, reviews, conditions, gates, limits and budget. */
@@ -383,7 +388,7 @@ export function checkMissionPlan(
   // Atlas works out how the checked plan runs (strategy.ts); the plan as submitted has no say in it.
   return {
     ok: true,
-    value: { ...plan, strategy: selectStrategy(plan, { mode: ctx.mode ?? "dry_run", reliability: ctx.reliability }) },
+    value: { ...plan, strategy: selectStrategy(plan, { mode: ctx.mode ?? "dry_run", reliability: ctx.reliability, records: ctx.records, reassigned: ctx.reassigned }) },
   };
 }
 

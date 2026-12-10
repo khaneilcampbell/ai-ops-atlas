@@ -26,7 +26,8 @@ import type { Db } from "../data/db";
 import { memoryForMission, recordMissionOutcome, type MissionMemory } from "../memory/center";
 import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
-import { strategyLabel } from "../../src/missions/strategy";
+import { recordKey, strategyLabel, type ReliabilityByWork, type TrackRecords } from "../../src/missions/strategy";
+import { assignAgents } from "../../src/missions/assign";
 import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
 import { EVAL_RULES_VERSION, evaluateMissionTask, selfAssessmentOf } from "../../src/intelligenceCore/missionEval";
 import { injectionIn, secretIn } from "../../src/intelligence/guard";
@@ -424,6 +425,33 @@ async function moveMission(
   if (m.mode === "live" && LEARN_ON.has(to)) await saveLearning(db, m.id);
 }
 
+// ---- Past results ------------------------------------------------------------------------------
+
+/**
+ * What Atlas knows of past live work, for picking agents and showing their record: success per work
+ * kind from live mission steps, and each agent's saved scores per work kind (migration 0015). Before
+ * 0015 is applied there are no scores, which reads as "no record", never as a bad one.
+ */
+async function pastResults(db: Db): Promise<{ reliability: ReliabilityByWork; records: TrackRecords }> {
+  const reliability = new Map<string, { sent: number; succeeded: number }>();
+  for (const x of await db.query<{ work: string; sent: number; succeeded: number }>(
+    `SELECT t.work, coalesce(sum(t.attempts), 0)::int AS sent, count(*) FILTER (WHERE t.state = 'completed')::int AS succeeded
+       FROM atlas.mission_tasks t JOIN atlas.missions m ON m.id = t.mission_id
+      WHERE m.mode = 'live' AND t.kind <> 'approval_gate' AND t.attempts > 0
+      GROUP BY t.work`,
+  ))
+    reliability.set(x.work, { sent: x.sent, succeeded: x.succeeded });
+  const records = new Map<string, { scored: number; avgScore: number | null }>();
+  const [table] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+  if (table?.t)
+    for (const x of await db.query<{ agent_id: string; work: string; scored: number; avg: number | null }>(
+      `SELECT agent_id, work, count(*)::int AS scored, round(avg(score))::int AS avg
+         FROM atlas.mission_evaluations GROUP BY agent_id, work`,
+    ))
+      records.set(recordKey(x.agent_id, x.work), { scored: x.scored, avgScore: x.avg });
+  return { reliability, records };
+}
+
 // ---- Learning loop -----------------------------------------------------------------------------
 
 /** A live mission's steps are evaluated when its work is over: in review, accepted, failed or cancelled. */
@@ -704,17 +732,28 @@ export async function createMission(
       );
       return missionView(db, id, r.names);
     }
-    const checked = checkMissionPlan(planned.value.plan, {
+    // Smarter picking (src/missions/assign.ts): a step whose usual lead can't do it goes to a capable
+    // member of the same department, best saved track record first, before Khaneil sees the plan.
+    const history = await pastResults(db);
+    const assigned = assignAgents(planned.value.plan, {
+      mode: req.mode,
+      rosterProjects: r.projects,
+      readiness: (agentId) => r.readiness(agentId).status,
+      ...history,
+    });
+    const checked = checkMissionPlan(assigned.plan, {
       budgetUsd: req.budgetUsd,
       rosterProjects: r.projects,
       mode: req.mode,
+      ...history,
+      reassigned: assigned.reassigned,
     });
     if (!checked.ok) {
       await db.query(
         "UPDATE atlas.missions SET plan = $2::jsonb, plan_problems = $3::jsonb WHERE id = $1",
         [
           id,
-          JSON.stringify(planned.value.plan),
+          JSON.stringify(assigned.plan),
           JSON.stringify(checked.problems),
         ],
       );
@@ -796,9 +835,12 @@ export async function createMission(
       "AWAITING_APPROVAL",
       "approval.requested",
       MISSION_COORDINATOR,
-      plan.strategy
+      (plan.strategy
         ? `Yusuf's plan is checked (${strategyLabel(plan.strategy.selected).toLowerCase()}) and waits for Khaneil's approval`
-        : "Yusuf's plan is checked and waits for Khaneil's approval",
+        : "Yusuf's plan is checked and waits for Khaneil's approval") +
+        (assigned.reassigned.length
+          ? `. Given to a backup: ${assigned.reassigned.map((x) => `${x.task} to ${x.to} (${x.from} couldn't)`).join("; ")}`
+          : ""),
     );
     return missionView(db, id, r.names);
   });

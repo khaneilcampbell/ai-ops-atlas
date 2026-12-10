@@ -51,6 +51,17 @@ system, API client or source of truth.
    applied the engine skips evaluations and still saves lessons. Still open: measured improvement
    proposals, and the Learning console still reads self-assessments from a task's review findings.
 
+## Smarter agent picking (step 9)
+
+`src/missions/assign.ts` `assignAgents` runs before `checkMissionPlan`. The usual lead keeps every step it
+can do; a working lead is never swapped for a better score. When the lead is paused or unconfigured, or
+(live) lacks the tools the work needs, the step goes to another member of the same department who holds
+every tool and can take work, best saved track record first (`atlas.mission_evaluations`, average score
+then scored steps), then the department's order. A review never goes to the agent whose work it checks,
+and work never goes to its reviewer. With no capable backup the step keeps its lead and the existing
+checks refuse it. Changes are in `plan.strategy.reassigned` and the approval event. Each assignment check
+shows the agent's `trackRecord`, and the engine now passes live success per work kind (`reliability`).
+
 ## Execution strategy (this PR)
 
 `src/missions/strategy.ts` `selectStrategy(plan, { mode, reliability })`, called by `checkMissionPlan`
