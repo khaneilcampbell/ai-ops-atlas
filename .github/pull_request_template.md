@@ -5,6 +5,15 @@
 <!-- Also added as a new file changelog.d/<branch-name>.md (not CHANGELOG.md). The newest five show in the Mac app's Update button. -->
 - YYYY-MM-DD · 
 
+## Data consistency (AGDC-001)
+<!-- See docs/data-consistency.md. Write "n/a" only for changes that touch no data (docs, styling, tests). -->
+- Source of truth: 
+- Affected views (tabs, map, records): 
+- Sync (how those views pick up the change): 
+- Permissions (nothing granted or switched on as a side effect): 
+- Create, update and delete tested: 
+- Verified (run, record or screenshot from the real app): 
+
 ## Risk
 <!-- Low, medium or high. High if it touches signing, secrets, CI, the updater, or write actions. -->
 
