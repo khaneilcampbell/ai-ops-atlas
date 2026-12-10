@@ -37,9 +37,9 @@ system, API client or source of truth.
 ## Highest-priority gaps
 
 1. No execution-strategy selection and no capability check at plan time (fixed by this PR, advisory).
-2. Duplicate execution: send inside the transaction, new key per attempt, the same research through three paths.
+2. Duplicate execution: send inside the transaction, new key per attempt, the same research through three paths. Fixed on #681 for the missions engine and the server Executive; the device bridge still starts n8n workflows directly.
 3. Autonomy ceiling enforced only on the device and only on the chat path.
-4. Simulated work can read as verified (Explorer dry runs; engine flag read as independent verification).
+4. Simulated work can read as verified (Explorer dry runs; engine flag read as independent verification). Fixed on #681: Explorer dry runs show configured; the outcome check counts a mission deliverable as verified only after Khaneil accepts the mission or a different agent's review passes it.
 5. Mission memory retrieval skips area and document limits.
 6. Self-review: three meeting templates (MEETING-001, -005, -007) have Priya review her own work (found by this PR's check).
 7. Learning loop never closed in production (0 evaluations, 0 feedback, 0 decisions, 1 run with a goal).
@@ -62,7 +62,7 @@ reassigns nothing: the engine's existing checks still decide what runs.
 | 1 | Strategy selector + assignment check recorded on every plan (this PR) | STANDARD |
 | 2 | Truth fixes: Explorer never shows a dry run as verified; meeting templates use an independent reviewer | FAST |
 | 3 | Mission memory retrieval applies `memoryVisibility` limits | DEEP (security) |
-| 4 | No duplicate runs (done on #681): missions send to n8n only after the claim commits, one fixed key per send (never reused after Retry), an unclear send blocks for Khaneil instead of resending, a stop that comes on mid-send sends nothing; the gateway reserves a call once (unique index). Still open: server Executive becomes a plan proposer only | DEEP |
+| 4 | No duplicate runs (done on #681): missions send to n8n only after the claim commits, one fixed key per send (never reused after Retry), an unclear send blocks for Khaneil instead of resending, a stop that comes on mid-send sends nothing; the gateway reserves a call once (unique index). The server Executive now proposes research but never sends it (`MISSION_OWNED_CAPABILITIES`); Engineering routes keep using its dispatch | DEEP |
 | 5 | Server-authoritative autonomy ceiling (done on #681): D1 `autonomy_ceiling` beside the stop, `/api/ops/autonomy`, checked by the missions engine on create, every live pass (pauses) and resume; clamped so it only lowers the engine's limits; unreadable = no live work. Still open: the server Executive path | DEEP |
 | 6 | Planner uses the strategy: capable alternate when a lead is blocked, refuse self-review, reliability from `mission_tasks` history | STANDARD |
 | 7 | Memory type view (strategic, semantic, episodic, procedural, decision, operational) over existing columns; retire `atlas:agent-intel` into server memory | STANDARD |

@@ -10,7 +10,7 @@ import { forHook, forOwner, type ExecutiveEnv } from "./api";
 import { mockAdapter, resultFor, SAMPLE_URLS, sampleReport, type MockAdapter } from "./mockAdapter";
 import { n8nAdapter } from "./n8nAdapter";
 import { rosterFromFiles } from "./roster";
-import { WORKFLOW_ROUTES } from "../../src/executive/control/contracts";
+import { MISSION_OWNED_HOLD, WORKFLOW_ROUTES } from "../../src/executive/control/contracts";
 
 // The Executive engine against a real PostgreSQL: PGlite by default (both migrations, constraints,
 // triggers and every query run for real), or ATLAS_TEST_DATABASE_URL for the site's own driver.
@@ -62,7 +62,9 @@ const OBJECTIVE = "Research one potential Benjaire AI automation product and pre
 let clock = Date.parse("2026-11-22T12:00:00Z");
 let adapter: MockAdapter;
 let stopReason: string | null;
-const deps = (over: Partial<Deps> = {}): Deps => ({ db, adapter, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, ...over });
+// These tests drive the dispatch machinery the Engineering routes still use, with the research route
+// as the sample. On the site, research belongs to the missions engine (see "proposes research" below).
+const deps = (over: Partial<Deps> = {}): Deps => ({ db, adapter, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, missionOwned: new Set(), ...over });
 
 beforeEach(() => {
   clock = Date.parse("2026-11-22T12:00:00Z");
@@ -411,9 +413,13 @@ describe("owner controls", () => {
     const created = await call("POST", "goals", { objective: OBJECTIVE });
     expect(created.status).toBe(201);
     const o = (await (await call("GET", "overview")).json()) as { goals: { state: string }[]; events: unknown[]; spend: { dispatchesToday: number } };
-    expect(o.goals[0].state).toBe("EXECUTION_MONITORED");
-    expect(o.events.length).toBeGreaterThan(5);
-    expect(o.spend.dispatchesToday).toBe(1);
+    // On the site the Executive proposes research but never sends it: the missions engine owns it.
+    expect(o.goals[0].state).toBe("EXECUTION_AUTHORIZED");
+    expect(o.events.length).toBeGreaterThan(3);
+    expect(o.spend.dispatchesToday).toBe(0);
+    const held = await db.query<{ blocked_reason: string }>("SELECT blocked_reason FROM atlas.exec_tasks WHERE capability = 'research.opportunity_report' ORDER BY plan_key DESC LIMIT 1");
+    expect(held[0].blocked_reason).toBe(MISSION_OWNED_HOLD);
+    expect(adapter.sent).toHaveLength(0);
     expect((await call("POST", "tick")).status).toBe(200);
     expect((await call("POST", "goals", { objective: "" })).status).toBe(400);
   });
@@ -445,4 +451,17 @@ describe("n8n adapter", () => {
 
 it("sample report is labelled as a development example", () => {
   expect(String(sampleReport().productName)).toMatch(/not research/);
+});
+
+describe("one owner for research", () => {
+  it("proposes research but never sends it: the missions engine owns that work", async () => {
+    const d = deps({ missionOwned: undefined });
+    const g = await submitGoal(d, { objective: OBJECTIVE }, "khaneil@example.com");
+    await advance(d, g.id);
+    await advance(d, g.id);
+    const t = (await goalView(db, g.id))!.tasks.find((x) => x.capability === "research.opportunity_report")!;
+    expect(t.state).toBe("ready");
+    expect(t.blockedReason).toBe(MISSION_OWNED_HOLD);
+    expect(adapter.sent.filter((e) => e.goalId === g.id)).toHaveLength(0);
+  });
 });

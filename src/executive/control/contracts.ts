@@ -77,6 +77,16 @@ export const WORKFLOW_ROUTES: Readonly<Record<string, WorkflowRoute>> = {
   },
 };
 
+/**
+ * Work the Organizational Missions engine owns (server/missions/). The Executive still plans and
+ * proposes it, but never sends it itself: one owner per kind of work, so the same research can't run
+ * through two paths with two sets of caps and keys. Send it from Mission Control as a mission.
+ */
+export const MISSION_OWNED_CAPABILITIES: ReadonlySet<string> = new Set(["research.opportunity_report"]);
+
+export const MISSION_OWNED_HOLD =
+  "Research now runs only as an Organizational Mission, so it can't run twice through two paths. The Executive's plan is a proposal: send it from Mission Control as a mission.";
+
 export interface DispatchEnvelope {
   contract: "ATLAS_EXECUTIVE_DISPATCH";
   version: 1;
