@@ -1,0 +1,407 @@
+// The twelve read-only tools. Each names its domain, a strict input schema and a handler over a
+// ContextSnapshot. No handler can reach SQL, files, URLs or commands: they only filter data that
+// was already read. Answers are sanitized, paged and capped in size in one place (`runTool`).
+
+import { DOMAINS, type AdvisorIdentity, type DomainId, scopeOf } from "./domains";
+import { DATA_NOTICE, sanitize, type Flag } from "./safety";
+import { check, type Obj, type Schema } from "./schema";
+import type { ContextSnapshot, SourceRef } from "./types";
+
+export const MAX_RESPONSE_BYTES = 48_000;
+export const MAX_LIMIT = 50;
+
+export type ErrorCode = "invalid_input" | "unknown_tool" | "domain_disabled" | "not_available" | "not_found" | "revoked" | "rate_limited" | "unauthorized" | "too_large";
+
+export interface ToolError {
+  ok: false;
+  tool: string;
+  error: { code: ErrorCode; message: string; blocker?: string };
+}
+
+export interface ToolResult {
+  ok: true;
+  tool: string;
+  domains: DomainId[];
+  notice: string;
+  data: unknown;
+  page: { cursor: number; nextCursor: number | null; total: number; limit: number } | null;
+  freshness: { generatedAt: string; ageMinutes: number; commit: string | null; stale: boolean };
+  verification: SourceRef["verification"];
+  sources: SourceRef[];
+  flags: Flag[];
+  truncated: boolean;
+}
+
+export type ToolAnswer = ToolResult | ToolError;
+
+interface Ctx {
+  snap: ContextSnapshot;
+  identity: AdvisorIdentity;
+  now: Date;
+}
+
+interface Out {
+  data: unknown;
+  page?: ToolResult["page"];
+  sources: string[];
+  /** Domains actually read; defaults to the tool's own. */
+  domains?: DomainId[];
+}
+
+export interface ToolDef {
+  name: string;
+  title: string;
+  description: string;
+  domain: DomainId | "multi";
+  input: Obj;
+  run: (args: Record<string, unknown>, ctx: Ctx) => Out | ToolError;
+}
+
+// ---- helpers ---------------------------------------------------------------------------------
+
+const page = { cursor: { type: "integer", minimum: 0, maximum: 10_000, description: "Offset from a previous nextCursor" }, limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, description: "Items per page (default 20)" } } as const;
+const query: Schema = { type: "string", maxLength: 200, description: "Words to match" };
+
+function paged<T>(items: T[], args: Record<string, unknown>): { items: T[]; page: NonNullable<ToolResult["page"]> } {
+  const cursor = (args.cursor as number | undefined) ?? 0;
+  const limit = (args.limit as number | undefined) ?? 20;
+  const slice = items.slice(cursor, cursor + limit);
+  return { items: slice, page: { cursor, nextCursor: cursor + limit < items.length ? cursor + limit : null, total: items.length, limit } };
+}
+
+const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w));
+const STOP = new Set(["the", "and", "for", "with", "that", "this", "atlas", "into", "from", "how", "what", "can", "should", "improve", "add", "make"]);
+
+/** How many of the query's words appear in `text`. 0 = unrelated. */
+export function score(text: string, q: string): number {
+  const hay = text.toLowerCase();
+  return [...new Set(words(q))].reduce((n, w) => n + (hay.includes(w) ? 1 : 0), 0);
+}
+
+function rank<T>(items: T[], q: string | undefined, text: (t: T) => string): T[] {
+  if (!q || !words(q).length) return items;
+  return items
+    .map((t) => ({ t, s: score(text(t), q) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .map((x) => x.t);
+}
+
+const fail = (tool: string, code: ErrorCode, message: string, blocker?: string): ToolError => ({ ok: false, tool, error: { code, message, ...(blocker ? { blocker } : {}) } });
+
+const NOT_LIVE = "This answer needs a live read-only source that has not answered. Connect the Atlas endpoint (not the export) or check Settings → Context Bridge for the blocker.";
+
+const agentRow = (a: ContextSnapshot["agents"][number]) => ({ id: a.id, name: a.name, project: a.project, status: a.status, trigger: a.trigger, lastRun: a.lastRun, ownedBy: a.ownedBy, workflows: a.workflows.length });
+
+// ---- prompt context --------------------------------------------------------------------------
+
+export const INTENTS = ["engineering", "agent_intelligence", "workflow_development", "architecture", "ui_ux", "cybersecurity", "business_intelligence", "strategic_planning"] as const;
+type Intent = (typeof INTENTS)[number];
+
+/** House rules a recommendation must respect, by intent. From CLAUDE.md and docs/ARCHITECTURE.md. */
+const RULES: Record<"all" | Intent, string[]> = {
+  all: [
+    "Every merge to main ships a signed Mac update and redeploys the web page: one small draft PR per change; Khaneil merges.",
+    "Extend the source of truth named in docs/ARCHITECTURE.md instead of adding a second registry, store, client or list.",
+    "Any change that adds, renames or switches something updates the catalog data behind the dashboard tabs in the same PR.",
+    "Only record what is on main and checked; anything unproven stays \"Not documented\". Animation is never evidence.",
+    "Show mockups and wait for Khaneil's pick before building any UI or design change.",
+  ],
+  engineering: ["Logic is plain TypeScript outside views/; screens import logic, never the reverse; no import cycles.", "No new dependency without saying why existing code can't do it."],
+  agent_intelligence: ["A new agent gets a desk inside its building and never resizes a district.", "Consequential actions (money, outside messages, deletes) need Khaneil's approval in code, not only in a prompt."],
+  workflow_development: ["Published in n8n = active, draft = paused with \"draft\" in the trigger; link every n8n workflow in the catalog.", "Work sent to n8n goes through server/n8nWebhook.ts with a fixed path per caller."],
+  architecture: ["Server routes are thin files in functions/api calling tested logic in server/.", "Device stores keep their localStorage keys and shapes; changes need a migration."],
+  ui_ux: ["Preserve the current visual design and the Journey layout for dashboards (3 plain answers, numbered steps, details folded).", "Attach before/after screenshots at desktop and iPhone width."],
+  cybersecurity: ["Signing, secrets, the updater and write actions are high risk and must say so in the PR; never change the updater public key.", "Every /api route checks Access in code; hooks check their own secret."],
+  business_intelligence: ["Spend, Stripe and buyer emails go through the approval gate; estimates are never shown as billed."],
+  strategic_planning: ["Goal wording is private and lives only in Postgres atlas.goals; never commit it to the public repository."],
+};
+
+const INTENT_WORDS: Record<Intent, string> = {
+  engineering: "code test build ci module refactor performance",
+  agent_intelligence: "agent memory registry capability routing evaluation",
+  workflow_development: "n8n workflow automation run trigger schedule",
+  architecture: "architecture source truth layer module server database",
+  ui_ux: "view tab screen panel layout settings design",
+  cybersecurity: "security access secret auth signing incident alert",
+  business_intelligence: "business sales stripe finance product commerce",
+  strategic_planning: "goal mission objective strategy executive plan",
+};
+
+const INTENT_DOMAINS: Record<Intent, DomainId[]> = {
+  engineering: ["architecture", "development", "gaps"],
+  agent_intelligence: ["agents", "workflows", "memory", "gaps"],
+  workflow_development: ["workflows", "agents", "development", "gaps"],
+  architecture: ["architecture", "development", "gaps"],
+  ui_ux: ["ui", "architecture", "development"],
+  cybersecurity: ["architecture", "agents", "gaps", "development"],
+  business_intelligence: ["agents", "workflows", "strategy", "development"],
+  strategic_planning: ["strategy", "agents", "gaps", "development"],
+};
+
+function promptContext(args: Record<string, unknown>, ctx: Ctx): Out {
+  const intent = args.intent as Intent;
+  const topic = String(args.topic);
+  const n = (args.max_items as number | undefined) ?? 8;
+  const q = `${topic} ${INTENT_WORDS[intent]}`;
+  const on = (d: DomainId) => ctx.identity.enabledDomains.includes(d);
+  const wanted = INTENT_DOMAINS[intent];
+  const read = wanted.filter(on);
+  const off = wanted.filter((d) => !on(d));
+  const s = ctx.snap;
+  const pick = <T,>(items: T[], text: (t: T) => string, narrow = topic) => {
+    const strong = rank(items, narrow, text);
+    return (strong.length ? strong : rank(items, q, text)).slice(0, n);
+  };
+  const data = {
+    intent,
+    topic,
+    capabilities: on("architecture") || on("ui") ? pick(s.features, (f) => `${f.area} ${f.capability} ${f.logic} ${f.ui}`) : [],
+    agents: on("agents") ? pick(s.agents, (a) => `${a.name} ${a.purpose} ${a.capabilities.join(" ")} ${a.project}`).map((a) => ({ ...agentRow(a), purpose: a.purpose, permissions: a.permissions })) : [],
+    workflows: on("workflows") ? pick(s.workflows, (w) => `${w.label} ${w.agentId} ${w.trigger ?? ""}`) : [],
+    dependencies: on("architecture") ? pick(s.sourcesOfTruth, (t) => `${t.thing} ${t.source} ${t.readThrough}`) : [],
+    recentChanges: on("development") ? (rank(s.changes, topic, (c) => c.text).slice(0, n).length ? rank(s.changes, topic, (c) => c.text).slice(0, n) : s.changes.slice(0, n)) : [],
+    activeObjectives: on("strategy") ? (s.live.goals ? s.live.goals.filter((g) => !/done|archived|cancel/i.test(g.status)).slice(0, n) : { status: "not_available", reason: NOT_LIVE }) : { status: "domain_disabled" },
+    unresolvedGaps: on("gaps") ? pick(s.gaps, (g) => `${g.title} ${g.detail}`) : [],
+    securityRestrictions: [...RULES.cybersecurity, "Atlas Context Bridge is read-only; recommendations that need writes must be implemented by Claude Code in a draft PR."],
+    implementationConsiderations: [...RULES.all, ...RULES[intent]],
+    domainsOff: off.map((d) => ({ domain: d, note: "Switched off by the owner; not consulted." })),
+  };
+  return { data, sources: ["catalog", "architecture", "features", "changelog", "audit", "sections", ...(s.live.goals ? ["goals"] : [])], domains: read };
+}
+
+// ---- registry --------------------------------------------------------------------------------
+
+const obj = (properties: Record<string, Schema>, required: string[] = []): Obj => ({ type: "object", properties, required, additionalProperties: false });
+
+export const TOOLS: ToolDef[] = [
+  {
+    name: "get_prompt_context",
+    title: "Get prompt context",
+    description: "Primary tool. Relevant Atlas capabilities, dependencies, recent changes, objectives, security restrictions, open gaps and house rules for one topic, with sources and freshness. Use before recommending or writing an implementation prompt.",
+    domain: "multi",
+    input: obj({ intent: { type: "string", enum: INTENTS }, topic: { type: "string", minLength: 3, maxLength: 200 }, max_items: { type: "integer", minimum: 1, maximum: 15 } }, ["intent", "topic"]),
+    run: promptContext,
+  },
+  {
+    name: "get_atlas_overview",
+    title: "Atlas overview",
+    description: "Counts of projects, agents by status, workflows and open gaps, the latest changes and data freshness.",
+    domain: "overview",
+    input: obj({}),
+    run: (_a, { snap }) => {
+      const byStatus: Record<string, number> = {};
+      for (const a of snap.agents) byStatus[a.status] = (byStatus[a.status] ?? 0) + 1;
+      const gaps: Record<string, number> = {};
+      for (const g of snap.gaps) gaps[g.severity] = (gaps[g.severity] ?? 0) + 1;
+      return {
+        data: { projects: snap.projects, agents: { total: snap.agents.length, byStatus }, workflows: snap.workflows.length, gaps, latestChanges: snap.changes.slice(0, 5), liveSources: snap.sources.filter((x) => x.verification === "production").map((x) => x.label) },
+        sources: ["catalog", "changelog", "audit"],
+      };
+    },
+  },
+  {
+    name: "list_agents",
+    title: "List agents",
+    description: "Agents from the catalog with status, trigger, last run and owner. Filter by status, project or words.",
+    domain: "agents",
+    input: obj({ status: { type: "string", enum: ["active", "idle", "paused", "attention", "retired"] }, project: { type: "string", maxLength: 80 }, query, ...page }),
+    run: (a, { snap }) => {
+      let items = snap.agents.filter((x) => (!a.status || x.status === a.status) && (!a.project || x.project === a.project));
+      items = rank(items, a.query as string | undefined, (x) => `${x.name} ${x.purpose} ${x.capabilities.join(" ")}`);
+      const p = paged(items.map(agentRow), a);
+      return { data: p.items, page: p.page, sources: ["catalog"] };
+    },
+  },
+  {
+    name: "get_agent_intelligence",
+    title: "Agent intelligence profile",
+    description: "One agent's purpose, model, runtime, declared capabilities and access names, owner, history and n8n workflows.",
+    domain: "agents",
+    input: obj({ agent_id: { type: "string", minLength: 1, maxLength: 80, pattern: "^[a-z0-9-]+$" } }, ["agent_id"]),
+    run: (a, { snap }) => {
+      const agent = snap.agents.find((x) => x.id === a.agent_id);
+      if (!agent) return fail("get_agent_intelligence", "not_found", `No agent "${String(a.agent_id)}" in the catalog. Use list_agents for ids.`);
+      const runs = snap.live.executions?.filter((e) => e.agentId === agent.id);
+      return { data: { ...agent, liveRuns: runs ?? { status: "not_available", reason: NOT_LIVE } }, sources: ["catalog", ...(runs ? ["runs"] : [])] };
+    },
+  },
+  {
+    name: "get_architecture",
+    title: "Architecture",
+    description: "Layers, the single source of truth for each kind of record, and the feature inventory (UI, logic, state, records). Filter by words.",
+    domain: "architecture",
+    input: obj({ query, include: { type: "array", maxItems: 3, items: { type: "string", enum: ["layers", "sources_of_truth", "features"] } }, ...page }),
+    run: (a, { snap }) => {
+      const inc = (a.include as string[] | undefined) ?? ["layers", "sources_of_truth", "features"];
+      const q = a.query as string | undefined;
+      const features = paged(rank(snap.features, q, (f) => `${f.area} ${f.capability} ${f.logic} ${f.ui} ${f.records}`), a);
+      return {
+        data: {
+          ...(inc.includes("layers") ? { layers: snap.layers } : {}),
+          ...(inc.includes("sources_of_truth") ? { sourcesOfTruth: rank(snap.sourcesOfTruth, q, (t) => `${t.thing} ${t.source}`) } : {}),
+          ...(inc.includes("features") ? { features: features.items } : {}),
+        },
+        page: inc.includes("features") ? features.page : null,
+        sources: ["architecture", "features"],
+      };
+    },
+  },
+  {
+    name: "list_workflows",
+    title: "List n8n workflows",
+    description: "n8n workflows linked in the catalog, with the owning agent, its status and trigger.",
+    domain: "workflows",
+    input: obj({ agent_id: { type: "string", maxLength: 80 }, status: { type: "string", enum: ["active", "idle", "paused", "attention", "retired"] }, query, ...page }),
+    run: (a, { snap }) => {
+      let items = snap.workflows.filter((w) => (!a.agent_id || w.agentId === a.agent_id) && (!a.status || w.agentStatus === a.status));
+      items = rank(items, a.query as string | undefined, (w) => `${w.label} ${w.agentId} ${w.trigger ?? ""}`);
+      const p = paged(items, a);
+      return { data: p.items, page: p.page, sources: ["catalog"] };
+    },
+  },
+  {
+    name: "get_execution_summary",
+    title: "Execution summary",
+    description: "Run reports from the last 3 days per agent (ok, failed, last status) from Atlas's live run feed. Agents that report nothing are absent, not healthy.",
+    domain: "workflows",
+    input: obj({ agent_id: { type: "string", maxLength: 80, pattern: "^[a-z0-9-]+$" } }),
+    run: (a, { snap }) => {
+      if (!snap.live.executions) return fail("get_execution_summary", "not_available", "No live run data in this context.", NOT_LIVE);
+      const items = snap.live.executions.filter((e) => !a.agent_id || e.agentId === a.agent_id);
+      return { data: items, sources: ["runs"] };
+    },
+  },
+  {
+    name: "search_memory",
+    title: "Search agent memory",
+    description: "Reviewed agent memory matching words. Off unless the owner enables the memory domain. Secrets are refused and instruction-like text is withheld.",
+    domain: "memory",
+    input: obj({ query: { type: "string", minLength: 3, maxLength: 200 }, agent_id: { type: "string", maxLength: 80 }, limit: page.limit }, ["query"]),
+    run: (a, { snap }) => {
+      if (!snap.live.memory) return fail("search_memory", "not_available", "No live memory in this context.", NOT_LIVE);
+      const items = rank(snap.live.memory.filter((m) => !a.agent_id || m.agentId === a.agent_id), String(a.query), (m) => m.text).slice(0, (a.limit as number | undefined) ?? 10);
+      return { data: items, sources: ["memory"] };
+    },
+  },
+  {
+    name: "get_development_history",
+    title: "Development history",
+    description: "Changelog entries (plain-words summaries with PR numbers), newest first. Filter by date or words.",
+    domain: "development",
+    input: obj({ since: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, query, ...page }),
+    run: (a, { snap }) => {
+      const items = rank(snap.changes.filter((c) => !a.since || c.date >= String(a.since)), a.query as string | undefined, (c) => c.text);
+      const p = paged(items, a);
+      return { data: p.items, page: p.page, sources: ["changelog"] };
+    },
+  },
+  {
+    name: "get_strategic_goals",
+    title: "Strategic goals",
+    description: "Goal titles, level and status from the live goals table. Off unless the owner enables the strategy domain.",
+    domain: "strategy",
+    input: obj({ status: { type: "string", maxLength: 30 }, level: { type: "string", maxLength: 30 } }),
+    run: (a, { snap }) => {
+      if (!snap.live.goals) return fail("get_strategic_goals", "not_available", "No live goals in this context.", NOT_LIVE);
+      return { data: snap.live.goals.filter((g) => (!a.status || g.status === a.status) && (!a.level || g.level === a.level)), sources: ["goals"] };
+    },
+  },
+  {
+    name: "get_production_gaps",
+    title: "Production gaps",
+    description: "Open findings: engineering audit items, catalog problems and agents marked attention.",
+    domain: "gaps",
+    input: obj({ severity: { type: "string", enum: ["high", "medium", "low"] }, query, ...page }),
+    run: (a, { snap }) => {
+      const items = rank(snap.gaps.filter((g) => !a.severity || g.severity === a.severity), a.query as string | undefined, (g) => `${g.title} ${g.detail}`);
+      const p = paged(items, a);
+      return { data: p.items, page: p.page, sources: ["audit", "catalog"] };
+    },
+  },
+  {
+    name: "get_ui_context",
+    title: "Interface context",
+    description: "The app's sections and tabs, and the screens, logic and state behind each feature area.",
+    domain: "ui",
+    input: obj({ section: { type: "string", maxLength: 40 }, query }),
+    run: (a, { snap }) => {
+      const sections = snap.ui.filter((x) => !a.section || x.id === a.section || x.label.toLowerCase() === String(a.section).toLowerCase());
+      const q = (a.query as string | undefined) ?? (a.section as string | undefined);
+      const features = rank(snap.features, q, (f) => `${f.area} ${f.capability} ${f.ui}`).slice(0, 25).map((f) => ({ area: f.area, capability: f.capability, ui: f.ui, logic: f.logic, state: f.state }));
+      return { data: { sections, features }, sources: ["sections", "features"] };
+    },
+  },
+];
+
+export const toolNamed = (name: string) => TOOLS.find((t) => t.name === name);
+
+const domainsOf = (t: ToolDef): DomainId[] => (t.domain === "multi" ? [...new Set(Object.values(INTENT_DOMAINS).flat())] : [t.domain]);
+
+/** OAuth scopes a tool needs: its domain's read scope. get_prompt_context needs only overview. */
+export const scopesOf = (t: ToolDef) => (t.domain === "multi" ? [scopeOf("overview")] : [scopeOf(t.domain)]);
+
+export const STALE_AFTER_MINUTES = 24 * 60;
+
+function shrink(value: unknown): boolean {
+  // Halves the longest list found anywhere in `value`. Returns false when nothing is left to cut.
+  let best: unknown[] | null = null;
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) {
+      if (v.length > 1 && (!best || v.length > best.length)) best = v;
+      v.forEach(walk);
+    } else if (v && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(value);
+  if (!best) return false;
+  const arr = best as unknown[];
+  arr.splice(Math.ceil(arr.length / 2));
+  return true;
+}
+
+export const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+/** Validates, checks the domain, runs, sanitizes and caps one call. Never throws. */
+export function runTool(name: string, args: unknown, snap: ContextSnapshot, identity: AdvisorIdentity, now = new Date()): ToolAnswer {
+  const tool = toolNamed(name);
+  if (!tool) return fail(name, "unknown_tool", `There is no tool "${name}". Atlas Context Bridge only reads.`);
+  if (identity.revoked) return fail(name, "revoked", "The Atlas Strategic Advisor connection was revoked by the owner.");
+  const input = args ?? {};
+  const bad = check(tool.input, input);
+  if (bad) return fail(name, "invalid_input", bad);
+  if (tool.domain !== "multi" && !identity.enabledDomains.includes(tool.domain)) {
+    const label = DOMAINS.find((d) => d.id === tool.domain)?.label ?? tool.domain;
+    return fail(name, "domain_disabled", `The owner has switched off "${label}" for this connection.`);
+  }
+  let out: Out | ToolError;
+  try {
+    out = tool.run(input as Record<string, unknown>, { snap, identity, now });
+  } catch {
+    return fail(name, "not_available", "Atlas could not build this answer.");
+  }
+  if ("ok" in out && out.ok === false) return out;
+  const o = out as Out;
+  const flags: Flag[] = [];
+  const data = sanitize(o.data, flags);
+  const used = snap.sources.filter((s) => o.sources.includes(s.id));
+  const ageMinutes = Math.max(0, Math.round((now.getTime() - Date.parse(snap.generatedAt)) / 60_000));
+  const verification = used.some((s) => s.verification === "production") ? "production" : used.length ? "repository" : "not_verified";
+  const result: ToolResult = {
+    ok: true,
+    tool: name,
+    domains: o.domains ?? domainsOf(tool).filter((d) => identity.enabledDomains.includes(d)),
+    notice: DATA_NOTICE,
+    data,
+    page: o.page ?? null,
+    freshness: { generatedAt: snap.generatedAt, ageMinutes, commit: snap.commit, stale: ageMinutes > STALE_AFTER_MINUTES },
+    verification,
+    sources: used,
+    flags,
+    truncated: false,
+  };
+  while (bytes(result) > MAX_RESPONSE_BYTES) {
+    if (!shrink(result.data)) return fail(name, "too_large", "The answer is over the size limit. Narrow it with a query or a smaller limit.");
+    result.truncated = true;
+  }
+  return result;
+}

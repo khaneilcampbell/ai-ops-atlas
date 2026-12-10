@@ -1,0 +1,1 @@
+- 2026-12-08 · New Atlas context pack for ChatGPT: one command (npm run context:export) writes a read-only summary of your agents, workflows, architecture, recent changes and open gaps to upload into a ChatGPT Project. Secrets are masked and private goals and memory stay out. A switched-off ChatGPT connector (/mcp) is ready for a future Pro or Business plan (#660)

@@ -32,7 +32,7 @@ const good = { aud: [AUD], iss: TEAM, exp: NOW / 1000 + 600, email: "kc@example.
 describe("verifyAccess", () => {
   it("accepts a valid token", async () => {
     const { sign, certs } = await setup();
-    expect(await verifyAccess(await sign(good), env, NOW, certs)).toEqual({ ok: true, email: "kc@example.com" });
+    expect(await verifyAccess(await sign(good), env, NOW, certs)).toEqual({ ok: true, email: "kc@example.com", exp: good.exp });
   });
 
   it("fails closed with a clear answer when the signing keys can't be fetched", async () => {

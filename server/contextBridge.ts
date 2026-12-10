@@ -1,0 +1,307 @@
+// Atlas Context Bridge on the web site: POST /mcp for ChatGPT (read-only MCP) and
+// /api/context-bridge for the owner's settings panel. The protocol, tools and safety rules live in
+// src/contextBridge/; this file adds authentication, the kill switch, D1 bookkeeping (settings,
+// audit, rate counts) and the live read-only sources.
+//
+// Who can call /mcp: only a request carrying a Cloudflare Access token for the separate MCP Access
+// application (ACCESS_MCP_AUD), issued to the owner's email (CONTEXT_BRIDGE_OWNER). Access with
+// Managed OAuth signs ChatGPT in; the token is checked here again so a misconfigured Access policy
+// still fails closed. The bridge writes only its own audit, rate and settings rows; it has no route
+// to Atlas's records, n8n, GitHub or secrets.
+
+import { verifyAccess, type AccessEnv, type CertFetcher } from "./access";
+import type { D1 } from "./live";
+import { reply } from "./http";
+import { withDb, type DbEnv } from "./data/db";
+import { advisorIdentity, DEFAULT_DOMAINS, DOMAINS, isDomain, type AdvisorIdentity, type DomainId } from "../src/contextBridge/domains";
+import { handleRpc, RATE_LIMITS, toolList, type AuditEntry, type AuthContext, type RateStore } from "../src/contextBridge/mcp";
+import type { ContextSnapshot, LiveFacts, SourceRef } from "../src/contextBridge/types";
+
+export const MCP_PATH = "/mcp";
+export const SETTINGS_PATH = "/api/context-bridge";
+export const SNAPSHOT_ASSET = "/context-bridge/snapshot.json";
+export const MAX_MCP_BODY = 64_000;
+const AUDIT_KEEP_MS = 30 * 86_400_000;
+
+/** Browser origins allowed to call /mcp. ChatGPT calls from its servers and sends none. */
+export const MCP_ORIGINS = ["https://chatgpt.com", "https://chat.openai.com"];
+
+export interface BridgeEnv extends AccessEnv {
+  LIVE?: D1;
+  ASSETS?: { fetch(req: Request | string): Promise<Response> };
+  /** The Application Audience tag of the separate MCP Access application. */
+  ACCESS_MCP_AUD?: string;
+  /** The one email allowed to use the bridge. Required: without it /mcp stays closed. */
+  CONTEXT_BRIDGE_OWNER?: string;
+  /** "1" switches /mcp on. Anything else keeps it closed, whatever the settings say. */
+  CONTEXT_BRIDGE_ENABLED?: string;
+  /** Hyperdrive config that logs in as atlas_advisor (docs/context-bridge/proposed-migration-advisor.sql). Optional. */
+  ATLAS_ADVISOR_DB?: { connectionString: string };
+}
+
+// ---- D1 bookkeeping --------------------------------------------------------------------------
+
+const SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS bridge_settings (id INTEGER PRIMARY KEY CHECK (id = 1), domains TEXT NOT NULL, revoked_at TEXT, updated_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS bridge_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, email TEXT, method TEXT NOT NULL, tool TEXT, ok INTEGER NOT NULL, code TEXT, args TEXT, items INTEGER, bytes INTEGER NOT NULL, flags INTEGER NOT NULL, request_id TEXT NOT NULL, duration_ms INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS bridge_audit_at ON bridge_audit(at)",
+  "CREATE TABLE IF NOT EXISTS bridge_rate (k TEXT PRIMARY KEY, n INTEGER NOT NULL, expires INTEGER NOT NULL)",
+];
+
+const ready = new WeakSet<D1>();
+async function ensure(db: D1) {
+  if (ready.has(db)) return;
+  await db.batch(SCHEMA.map((s) => db.prepare(s)));
+  ready.add(db);
+}
+
+export interface BridgeSettings {
+  domains: DomainId[];
+  revokedAt: string | null;
+  updatedAt: string | null;
+}
+
+export async function readSettings(db: D1 | undefined): Promise<BridgeSettings> {
+  if (!db) return { domains: DEFAULT_DOMAINS, revokedAt: null, updatedAt: null };
+  await ensure(db);
+  const { results } = await db.prepare("SELECT domains, revoked_at, updated_at FROM bridge_settings WHERE id = 1").all<{ domains: string; revoked_at: string | null; updated_at: string }>();
+  const row = results[0];
+  if (!row) return { domains: DEFAULT_DOMAINS, revokedAt: null, updatedAt: null };
+  let domains: DomainId[] = DEFAULT_DOMAINS;
+  try {
+    const parsed: unknown = JSON.parse(row.domains);
+    if (Array.isArray(parsed)) domains = parsed.filter(isDomain);
+  } catch {
+    /* a damaged row falls back to the defaults */
+  }
+  return { domains, revokedAt: row.revoked_at, updatedAt: row.updated_at };
+}
+
+async function writeSettings(db: D1, s: { domains: DomainId[]; revokedAt: string | null }, now: number) {
+  await ensure(db);
+  await db
+    .prepare("INSERT INTO bridge_settings (id, domains, revoked_at, updated_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET domains = excluded.domains, revoked_at = excluded.revoked_at, updated_at = excluded.updated_at")
+    .bind(JSON.stringify(s.domains), s.revokedAt, new Date(now).toISOString())
+    .run();
+}
+
+export function d1RateStore(db: D1): RateStore {
+  return {
+    async hit(key, windowMs, now) {
+      await ensure(db);
+      const bucket = Math.floor(now / windowMs);
+      const k = `${key}:${windowMs}:${bucket}`;
+      const { results } = await db
+        .prepare("INSERT INTO bridge_rate (k, n, expires) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n")
+        .bind(k, (bucket + 1) * windowMs)
+        .all<{ n: number }>();
+      return results[0]?.n ?? 1;
+    },
+  };
+}
+
+export async function writeAudit(db: D1, e: AuditEntry) {
+  await ensure(db);
+  await db.batch([
+    db
+      .prepare("INSERT INTO bridge_audit (at, email, method, tool, ok, code, args, items, bytes, flags, request_id, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(e.at, e.email, e.method, e.tool, e.ok ? 1 : 0, e.code, e.args ? JSON.stringify(e.args) : null, e.items, e.bytes, e.flags, e.requestId, e.durationMs),
+    db.prepare("DELETE FROM bridge_audit WHERE at < ?").bind(new Date(Date.parse(e.at) - AUDIT_KEEP_MS).toISOString()),
+    db.prepare("DELETE FROM bridge_rate WHERE expires < ?").bind(Date.parse(e.at)),
+  ]);
+}
+
+// ---- authentication --------------------------------------------------------------------------
+
+export type McpAuth = { ok: true; auth: AuthContext } | { ok: false; status: number; reason: string };
+
+/** Checks the Access token for the MCP application and the owner email. Fails closed. */
+export async function mcpAccess(req: Request, env: BridgeEnv, now = Date.now(), certs?: CertFetcher): Promise<McpAuth> {
+  const owner = env.CONTEXT_BRIDGE_OWNER?.trim().toLowerCase();
+  if (!env.ACCESS_MCP_AUD || !owner) return { ok: false, status: 503, reason: "Atlas Context Bridge isn't set up (ACCESS_MCP_AUD or CONTEXT_BRIDGE_OWNER missing)." };
+  const res = await verifyAccess(req.headers.get("cf-access-jwt-assertion"), { ACCESS_TEAM_DOMAIN: env.ACCESS_TEAM_DOMAIN, ACCESS_AUD: env.ACCESS_MCP_AUD, ALLOWED_EMAILS: owner }, now, certs);
+  if (!res.ok) return res;
+  return { ok: true, auth: { email: res.email, expiresAt: (res.exp ?? 0) * 1000 } };
+}
+
+// ---- snapshot and live sources ---------------------------------------------------------------
+
+export interface Deps {
+  now?: () => number;
+  certs?: CertFetcher;
+  /** Tests pass a snapshot; the site reads the one built into the deploy. */
+  repoSnapshot?: () => Promise<ContextSnapshot>;
+  live?: (env: BridgeEnv, domains: DomainId[]) => Promise<{ live: LiveFacts; sources: SourceRef[] }>;
+}
+
+async function deploySnapshot(req: Request, env: BridgeEnv): Promise<ContextSnapshot> {
+  if (!env.ASSETS) throw new Error("no assets binding");
+  const r = await env.ASSETS.fetch(new Request(new URL(SNAPSHOT_ASSET, req.url)));
+  if (!r.ok) throw new Error(`snapshot ${r.status}`);
+  return (await r.json()) as ContextSnapshot;
+}
+
+/** Runs reported to the live feed in the last 3 days, per agent. Read with fixed SQL only. */
+export async function liveRuns(db: D1, now: number): Promise<NonNullable<LiveFacts["executions"]>> {
+  const since = new Date(now - 3 * 86_400_000).toISOString();
+  const { results } = await db.prepare("SELECT at, body FROM events WHERE kind = 'agent_run' AND at >= ? ORDER BY at DESC LIMIT 500").bind(since).all<{ at: string; body: string }>();
+  const by = new Map<string, NonNullable<LiveFacts["executions"]>[number]>();
+  for (const row of results) {
+    let run: { project?: unknown; agents?: unknown; status?: unknown };
+    try {
+      run = JSON.parse(row.body);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(run.agents)) continue;
+    for (const agentId of run.agents) {
+      if (typeof agentId !== "string") continue;
+      const e = by.get(agentId) ?? { agentId, project: String(run.project ?? ""), ok: 0, failed: 0, other: 0, lastStatus: String(run.status ?? ""), lastAt: row.at };
+      if (run.status === "ok") e.ok++;
+      else if (run.status === "failed") e.failed++;
+      else e.other++;
+      by.set(agentId, e);
+    }
+  }
+  return [...by.values()];
+}
+
+async function defaultLive(env: BridgeEnv, domains: DomainId[], now: number): Promise<{ live: LiveFacts; sources: SourceRef[] }> {
+  const live: LiveFacts = {};
+  const sources: SourceRef[] = [];
+  const at = new Date(now).toISOString();
+  if (env.LIVE && domains.includes("workflows")) {
+    try {
+      live.executions = await liveRuns(env.LIVE, now);
+      sources.push({ id: "runs", label: "Live run feed (D1 events)", ref: "D1 atlas-live events, kind agent_run, last 3 days", verification: "production", readAt: at });
+    } catch {
+      /* stays not_available */
+    }
+  }
+  const wantGoals = domains.includes("strategy");
+  const wantMemory = domains.includes("memory");
+  if (env.ATLAS_ADVISOR_DB && (wantGoals || wantMemory)) {
+    try {
+      await withDb({ ATLAS_DB: env.ATLAS_ADVISOR_DB } as DbEnv, (db) =>
+        db.tx(async (t) => {
+          await t.query("SET TRANSACTION READ ONLY");
+          if (wantGoals) {
+            const rows = await t.query<{ id: string; code: string | null; level: string | null; title: string; status: string; updated_at: string }>("SELECT id, code, level, title, status, updated_at FROM atlas.advisor_goals ORDER BY updated_at DESC LIMIT 100");
+            live.goals = rows.map((g) => ({ id: g.code ?? g.id, level: g.level ?? "goal", title: g.title, status: g.status, updatedAt: g.updated_at ? new Date(g.updated_at).toISOString() : null }));
+            sources.push({ id: "goals", label: "Goals (read-only view)", ref: "Postgres atlas.advisor_goals", verification: "production", readAt: at });
+          }
+          if (wantMemory) {
+            const rows = await t.query<{ id: string; agent_id: string | null; kind: string; title: string; content: string; created_at: string }>("SELECT id, agent_id, kind, title, content, created_at FROM atlas.advisor_memory ORDER BY created_at DESC LIMIT 200");
+            live.memory = rows.map((m) => ({ id: m.id, agentId: m.agent_id, kind: m.kind, text: `${m.title}: ${m.content}`, createdAt: new Date(m.created_at).toISOString() }));
+            sources.push({ id: "memory", label: "Reviewed agent memory (read-only view)", ref: "Postgres atlas.advisor_memory", verification: "production", readAt: at });
+          }
+        }),
+      );
+    } catch {
+      /* stays not_available; the settings panel shows the blocker */
+    }
+  }
+  return { live, sources };
+}
+
+// ---- routes ----------------------------------------------------------------------------------
+
+const rpcHeaders = { "cache-control": "no-store", "content-type": "application/json" };
+
+export async function handleMcp(req: Request, env: BridgeEnv, deps: Deps = {}): Promise<Response> {
+  const now = deps.now ?? Date.now;
+  const requestId = req.headers.get("cf-ray") ?? crypto.randomUUID();
+  if (env.CONTEXT_BRIDGE_ENABLED !== "1") return reply(503, { message: "Atlas Context Bridge is switched off." });
+  const access = await mcpAccess(req, env, now(), deps.certs);
+  if (!access.ok) return Response.json({ message: access.reason }, { status: access.status, headers: { ...rpcHeaders, "www-authenticate": 'Bearer realm="atlas-context-bridge"' } });
+  const origin = req.headers.get("origin");
+  if (origin && !MCP_ORIGINS.includes(origin)) return reply(403, { message: "This origin may not call Atlas Context Bridge." });
+  if (req.method === "GET") return new Response(null, { status: 405, headers: { allow: "POST" } }); // no server-sent stream
+  if (req.method !== "POST") return reply(405, { message: "Read-only MCP: POST JSON-RPC only." });
+  if (!/application\/json/i.test(req.headers.get("content-type") ?? "")) return reply(415, { message: "Send application/json." });
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_MCP_BODY) return reply(413, { message: "Request too large." });
+  const text = await req.text();
+  if (text.length > MAX_MCP_BODY) return reply(413, { message: "Request too large." });
+  let message: unknown;
+  try {
+    message = JSON.parse(text);
+  } catch {
+    return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error." } }, { status: 400, headers: rpcHeaders });
+  }
+
+  const settings = await readSettings(env.LIVE);
+  const identity: AdvisorIdentity = advisorIdentity(settings.domains, Boolean(settings.revokedAt));
+  const memRate = new Map<string, number>();
+  const rate: RateStore = env.LIVE ? d1RateStore(env.LIVE) : { hit: (k) => memRate.set(k, (memRate.get(k) ?? 0) + 1).get(k)! };
+  const answer = await handleRpc(message, {
+    identity,
+    auth: access.auth,
+    requestId,
+    now,
+    rate,
+    audit: async (e) => {
+      if (env.LIVE) await writeAudit(env.LIVE, e);
+    },
+    snapshot: async () => {
+      const snap = await (deps.repoSnapshot ? deps.repoSnapshot() : deploySnapshot(req, env));
+      const { live, sources } = await (deps.live ? deps.live(env, identity.enabledDomains) : defaultLive(env, identity.enabledDomains, now()));
+      return { ...snap, live, sources: [...snap.sources, ...sources] };
+    },
+  });
+  if (!answer) return new Response(null, { status: 202, headers: { "cache-control": "no-store" } });
+  return Response.json(answer, { status: 200, headers: rpcHeaders });
+}
+
+/** What the owner's settings panel shows. Never claims a connection that hasn't happened. */
+export async function bridgeStatus(env: BridgeEnv, now = Date.now()) {
+  const settings = await readSettings(env.LIVE);
+  const blockers: string[] = [];
+  if (env.CONTEXT_BRIDGE_ENABLED !== "1") blockers.push("Switched off on the site (CONTEXT_BRIDGE_ENABLED is not 1).");
+  if (!env.ACCESS_MCP_AUD) blockers.push("The MCP Access application isn't linked (ACCESS_MCP_AUD missing).");
+  if (!env.CONTEXT_BRIDGE_OWNER) blockers.push("No owner email set (CONTEXT_BRIDGE_OWNER missing).");
+  if (!env.LIVE) blockers.push("No D1 binding: settings, audit log and rate limits can't be kept.");
+  if (!env.ATLAS_ADVISOR_DB) blockers.push("Goals and memory need the read-only atlas_advisor database binding (ATLAS_ADVISOR_DB); they answer \"not available\" until then.");
+  let recent: Record<string, unknown>[] = [];
+  let lastSuccess: string | null = null;
+  if (env.LIVE) {
+    await ensure(env.LIVE);
+    ({ results: recent } = await env.LIVE.prepare("SELECT at, method, tool, ok, code, items, bytes, flags FROM bridge_audit ORDER BY id DESC LIMIT 25").all());
+    const { results } = await env.LIVE.prepare("SELECT at FROM bridge_audit WHERE ok = 1 AND method = 'tools/call' ORDER BY id DESC LIMIT 1").all<{ at: string }>();
+    lastSuccess = results[0]?.at ?? null;
+  }
+  const state = settings.revokedAt ? "revoked" : blockers.some((b) => !b.startsWith("Goals")) ? "not_ready" : lastSuccess ? "connected" : "ready_never_used";
+  return {
+    state,
+    identity: { id: "atlas-strategic-advisor", name: "Atlas Strategic Advisor", permissions: ["read"] },
+    owner: env.CONTEXT_BRIDGE_OWNER ? "set" : "missing",
+    endpoint: MCP_PATH,
+    domains: DOMAINS.map((d) => ({ id: d.id, label: d.label, description: d.description, enabled: settings.domains.includes(d.id) })),
+    tools: toolList().map((t) => ({ name: t.name, title: t.title, scopes: t.securitySchemes[0].scopes })),
+    rateLimits: RATE_LIMITS.map((r) => r.label),
+    lastSuccess,
+    recent,
+    revokedAt: settings.revokedAt,
+    settingsUpdatedAt: settings.updatedAt,
+    blockers,
+    checkedAt: new Date(now).toISOString(),
+  };
+}
+
+/** GET status, or POST {domains?, revoke?, restore?} from the Atlas page (Access + same-site already checked). */
+export async function handleSettings(req: Request, env: BridgeEnv, now = Date.now()): Promise<Response> {
+  if (req.method === "GET") return reply(200, await bridgeStatus(env, now));
+  if (req.method !== "POST") return reply(405, { message: "GET or POST." });
+  if (!env.LIVE) return reply(503, { message: "No D1 binding, so settings can't be saved." });
+  let body: { domains?: unknown; revoke?: unknown; restore?: unknown };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return reply(400, { message: "Body isn't JSON." });
+  }
+  const cur = await readSettings(env.LIVE);
+  const domains = Array.isArray(body.domains) ? [...new Set(body.domains.filter(isDomain))] : cur.domains;
+  if (Array.isArray(body.domains) && domains.length !== body.domains.length) return reply(400, { message: "Unknown domain in the list." });
+  const revokedAt = body.revoke === true ? new Date(now).toISOString() : body.restore === true ? null : cur.revokedAt;
+  await writeSettings(env.LIVE, { domains, revokedAt }, now);
+  return reply(200, await bridgeStatus(env, now));
+}

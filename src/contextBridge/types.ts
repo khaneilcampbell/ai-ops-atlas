@@ -1,0 +1,104 @@
+// Atlas Context Bridge: read-only Atlas facts for an outside advisor (ChatGPT). Plain data types.
+// Every fact carries where it came from, when it was read and how far it is proven, so the advisor
+// never mistakes a catalog entry or a plan for a live production record.
+
+/** How far a fact is proven. Only "production" comes from a live record (n8n, D1, Postgres). */
+export type Verification = "production" | "repository" | "not_verified";
+
+export interface SourceRef {
+  /** Stable id such as "catalog" or "changelog". */
+  id: string;
+  label: string;
+  /** Where to look: a repository path or a named live source. Never a URL with a secret in it. */
+  ref: string;
+  verification: Verification;
+  /** When the source was read (ISO). Null when it was not read at all. */
+  readAt: string | null;
+}
+
+export interface AgentFact {
+  id: string;
+  name: string;
+  project: string;
+  purpose: string;
+  status: string;
+  trigger: string | null;
+  lastRun: string | null;
+  model: string | null;
+  runtime: string | null;
+  ownedBy: string | null;
+  capabilities: string[];
+  /** Declared access, e.g. "Shopify Admin API: write products". Names only, never a key. */
+  permissions: string[];
+  history: { at: string; event: string }[];
+  workflows: { label: string; url: string }[];
+}
+
+export interface WorkflowFact {
+  id: string;
+  label: string;
+  url: string;
+  agentId: string;
+  agentStatus: string;
+  trigger: string | null;
+}
+
+export interface ChangeFact {
+  date: string;
+  text: string;
+  pr: number | null;
+}
+
+export interface FeatureFact {
+  area: string;
+  capability: string;
+  ui: string;
+  logic: string;
+  state: string;
+  records: string;
+}
+
+export interface GapFact {
+  id: string;
+  severity: "high" | "medium" | "low";
+  title: string;
+  detail: string;
+  source: string;
+}
+
+export interface SourceOfTruthFact {
+  thing: string;
+  source: string;
+  readThrough: string;
+}
+
+export interface UiSectionFact {
+  id: string;
+  label: string;
+  tabs: string[];
+}
+
+/** Live records the Pages endpoint adds when a read-only source answers. Absent in a repository snapshot. */
+export interface LiveFacts {
+  /** Run reports in the live feed (D1 events, kind agent_run) over the last 3 days, per agent. */
+  executions?: { agentId: string; project: string; ok: number; failed: number; other: number; lastStatus: string; lastAt: string | null }[];
+  goals?: { id: string; level: string; title: string; status: string; updatedAt: string | null }[];
+  memory?: { id: string; agentId: string | null; kind: string; text: string; createdAt: string }[];
+}
+
+export interface ContextSnapshot {
+  generatedAt: string;
+  /** The commit the repository facts were read from, when known. */
+  commit: string | null;
+  projects: { id: string; name: string; status: string; summary: string; district: string | null; agents: number }[];
+  agents: AgentFact[];
+  workflows: WorkflowFact[];
+  changes: ChangeFact[];
+  features: FeatureFact[];
+  sourcesOfTruth: SourceOfTruthFact[];
+  layers: string[];
+  gaps: GapFact[];
+  ui: UiSectionFact[];
+  live: LiveFacts;
+  sources: SourceRef[];
+}

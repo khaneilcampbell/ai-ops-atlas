@@ -3,6 +3,7 @@ import { HOOKS_PREFIX } from "./live";
 import { PUSH_PATH } from "./usage";
 import { crossSiteWrite } from "./origin";
 import { logEvent, requestIdOf, type Sink } from "./log";
+import { MCP_PATH } from "./contextBridge";
 
 // Every function route (/api/*) needs a valid Cloudflare Access session, except the Mac app's
 // usage push and the live hooks (GitHub webhooks, the Mac app's feed), which have no Access
@@ -32,7 +33,10 @@ export const handle = async (ctx: { request: Request; env: AccessEnv; next: () =
   };
 
   const hook = path === PUSH_PATH || path.startsWith(HOOKS_PREFIX);
-  if (!hook) {
+  // /mcp is ChatGPT's read-only Context Bridge. It has its own Access application (a different
+  // audience) and checks that token and the owner email itself, so it fails closed on its own.
+  const mcp = path === MCP_PATH;
+  if (!hook && !mcp) {
     const res = await verifyAccess(req.headers.get("cf-access-jwt-assertion"), ctx.env);
     if (!res.ok) return deny(res.status, res.reason, res.status === 503 ? "auth.unavailable" : "auth.denied");
     if (crossSiteWrite(req)) return deny(403, "Changes must come from the Atlas page itself.", "auth.cross_site");

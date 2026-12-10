@@ -139,6 +139,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 
 | Capability | Where |
 | --- | --- |
+| Atlas Context Bridge (ChatGPT, read-only): 12 tools, domain switches, redaction, injection and size limits; Markdown/JSON context pack; `/mcp` + `/api/context-bridge` (switched off) | `src/contextBridge/`, `server/contextBridge.ts`, `functions/mcp.ts`, `docs/context-bridge/` |
 | Web API routes | `functions/api/**` (thin) → `server/**` (logic); Access check `server/access.ts`, origin check `server/origin.ts`, logging `server/middleware.ts`, `server/log.ts`, replies `server/http.ts` |
 | Mac shell | `src-tauri/src/lib.rs` commands; secrets `secrets.rs`, `handoff.rs`; GitHub `github.rs`; capabilities `src-tauri/capabilities/default.json` |
 | Database migrations | `db/migrations/0001`-`0005` (each with `.down.sql`), `scripts/db-migrate.mjs`, roles `db/roles.sql` |
