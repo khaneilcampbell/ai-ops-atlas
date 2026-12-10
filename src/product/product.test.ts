@@ -9,7 +9,7 @@ import { INTEGRATION_CATALOG, integrationState, integrationStates, statusBadge, 
 import { catalogEntries, CONFIG_PRESETS, filterEntries } from "./marketplace";
 import { checkImport, exportWorkspace, readiness } from "./readiness";
 import { compatibility, runProblem, simulateTemplate, stepProblem, taskAgentProblem, templateById, TEMPLATES } from "./templates";
-import { agentBlocked, agentSettingsProblem, existingWorkspace, hasExistingData, parseProduct, ProductStore, workspaceProblem, type WorkspaceInput } from "./workspace";
+import { agentBlocked, agentSettingsProblem, existingWorkspace, hasExistingData, HQ_DESCRIPTION, HQ_NAME, parseProduct, ProductStore, renamedToHq, workspaceProblem, type WorkspaceInput } from "./workspace";
 
 const AT = "2026-11-16T12:00:00.000Z";
 const BOT: Actor = { kind: "agent", id: "agent-operations-lead", name: "Agent Operations Lead" };
@@ -120,7 +120,7 @@ describe("existing data migration", () => {
     expect(s.snapshot.onboarding.status).toBe("migrated");
   });
 
-  it("keeps every existing project and agent id in a Benjaire workspace and skips the wizard", () => {
+  it("keeps every existing project and agent id in the Atlas HQ workspace and skips the wizard", () => {
     const { s } = store();
     const projects = catalog.projects.map((p) => p.id);
     const agents = catalog.agents.map((a) => a.id);
@@ -135,6 +135,26 @@ describe("existing data migration", () => {
     s.migrate({ projects: [], agents: [], integrations: [], templates: [], timeZone: "UTC" }, KHANEIL, AT);
     expect(s.active()!.name).toBe("Benjaire Ops");
     expect(s.active()!.allowedAgents.length).toBe(agents.length);
+  });
+
+  it("renames the old Benjaire default to Atlas HQ once, keeping its id, agents and settings", () => {
+    const old = { ...existingWorkspace({ projects: ["benjaire-site"], agents: ["career-studio-lead"], integrations: [], templates: [], timeZone: "UTC" }, KHANEIL, AT), name: "Benjaire", description: "Khaneil's existing Atlas: Benjaire's agents, products, repositories and infrastructure.", purpose: "personal" as const };
+    const { s } = store(JSON.stringify({ version: 1, activeId: "benjaire", workspaces: [old], onboarding: { status: "migrated", step: 5, updatedAt: AT } }));
+    const LATER = "2026-12-11T15:00:00.000Z";
+    expect(s.migrate({ projects: [], agents: [], integrations: [], templates: [], timeZone: "UTC" }, KHANEIL, LATER).ok).toBe(true);
+    const w = s.active()!;
+    expect(w).toMatchObject({ id: "benjaire", name: HQ_NAME, description: HQ_DESCRIPTION, purpose: "personal", projects: ["benjaire-site"], allowedAgents: ["career-studio-lead"], rev: old.rev + 1 });
+    expect(agentBlocked(w, "career-studio-lead")).toBeNull();
+    // Khaneil can name it Benjaire again on purpose; the rename never runs a second time.
+    expect(s.update(w.id, w.rev, { name: "Benjaire" }, KHANEIL, LATER).ok).toBe(true);
+    s.migrate({ projects: [], agents: [], integrations: [], templates: [], timeZone: "UTC" }, KHANEIL, "2026-12-12T00:00:00.000Z");
+    expect(s.active()!.name).toBe("Benjaire");
+    expect(renamedToHq({ ...old, name: "My setup" }, LATER)).toBeNull();
+  });
+
+  it("names a new device's workspace Atlas HQ with the same id", () => {
+    const w = existingWorkspace({ projects: [], agents: [], integrations: [], templates: [], timeZone: "UTC" }, KHANEIL, AT);
+    expect(w).toMatchObject({ id: "benjaire", name: "Atlas HQ", primaryBusiness: "Benjaire" });
   });
 
   it("the migrated workspace lets every agent run, so existing workflows behave as before", () => {

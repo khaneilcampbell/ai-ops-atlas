@@ -16,7 +16,7 @@ The Mac app is signed with Atlas's own certificate, not an Apple Developer ID, a
 
 ## First run
 
-There is no setup popup: Atlas has one owner. On a device with no workspace yet, Atlas quietly creates the Benjaire workspace with every cataloged project and agent, every tool, the executable workflow templates and the time zone from Settings. Change any of it later in **Workspace**. A device that already has a workspace keeps it as it is.
+There is no setup popup: Atlas has one owner. On a device with no workspace yet, Atlas quietly creates the Atlas HQ workspace with every cataloged project and agent, every tool, the executable workflow templates and the time zone from Settings. Change any of it later in **Workspace**. A device that already has a workspace keeps it as it is; the only exception is that the old default name "Benjaire" becomes Atlas HQ once, since the workspace holds career as well as the Benjaire business (they stay apart as portfolio categories).
 
 ## Mission Control
 

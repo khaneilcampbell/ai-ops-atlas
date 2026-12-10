@@ -7,7 +7,8 @@ import { load } from "../../lib/storage";
 import { DEFAULT_TIME_ZONE } from "../../lib/timezone";
 
 // Atlas has one owner, so there is no first-run setup. On launch, a device with no workspace gets
-// the Benjaire workspace built from the catalog, silently. A workspace that already exists is kept.
+// the Atlas HQ workspace built from the catalog, silently. A workspace that already exists is kept
+// (an old "Benjaire" default is renamed to Atlas HQ once, see renamedToHq).
 
 let done = false;
 export function ensureWorkspace(now = new Date().toISOString()) {
