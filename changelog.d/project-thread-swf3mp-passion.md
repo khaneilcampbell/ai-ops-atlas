@@ -1,0 +1,1 @@
+- 2026-12-10 · New Passion Product mission (Etsy, $50, digital only): research first, then you pick the product and confirm it's copyright-safe before the numbers and launch plan. Runs as a dry run that spends and sends nothing (#PR)

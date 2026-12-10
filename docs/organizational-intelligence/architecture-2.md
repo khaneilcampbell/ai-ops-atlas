@@ -62,6 +62,16 @@ and work never goes to its reviewer. With no capable backup the step keeps its l
 checks refuse it. Changes are in `plan.strategy.reassigned` and the approval event. Each assignment check
 shows the agent's `trackRecord`, and the engine now passes live success per work kind (`reliability`).
 
+## Passion Product dry run (step 10)
+
+Template `PASSION-001` (`src/missions/templates.ts` `passion001`): Benjaire Commercial Initiative 001 as a
+mission. Market, competitor and customer research run in parallel; Khaneil's concept gate (pick the
+product, confirm it's copyright-safe, digital first, no paid ads) authorizes unit economics inside the
+$50 ceiling, pricing and the launch plan; Yusuf reports. No listing, purchase, ad or message is planned.
+`engine.test.ts` runs it end to end as a dry run (nothing sent, $0, no memory, no scores) and shows that
+live today only the three research steps could be sent (unit economics, pricing and launch plan have no
+adapter). The $50 is the product's spending ceiling; the mission's own model budget is $3.
+
 ## Execution strategy (this PR)
 
 `src/missions/strategy.ts` `selectStrategy(plan, { mode, reliability })`, called by `checkMissionPlan`
