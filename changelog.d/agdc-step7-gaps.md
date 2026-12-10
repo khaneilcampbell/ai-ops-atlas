@@ -1,1 +1,1 @@
-- 2026-12-10 · The Executive page and each agent's memory card now refresh by themselves when something changes elsewhere, and the consistency doc maps every place Atlas keeps data, with a test that catches a new one left off (#PR)
+- 2026-12-10 · The Executive page and each agent's memory card now refresh by themselves when something changes elsewhere, and the consistency doc maps every place Atlas keeps data, with a test that catches a new one left off (#683)
