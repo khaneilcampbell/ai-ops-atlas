@@ -43,6 +43,13 @@ system, API client or source of truth.
 5. Mission memory retrieval skips area and document limits.
 6. Self-review: three meeting templates (MEETING-001, -005, -007) have Priya review her own work (found by this PR's check).
 7. Learning loop never closed in production (0 evaluations, 0 feedback, 0 decisions, 1 run with a goal).
+   Closed on the server (step 8): when a live mission reaches REVIEW, COMPLETED, FAILED or CANCELLED, the
+   engine saves an evaluation of every finished step in `atlas.mission_evaluations` (migration 0015, fixed
+   rules in `src/intelligenceCore/missionEval.ts`, the same ones the Learning console uses) and each agent's
+   own `Lesson:`, `Challenge:` and `Improvement:` report lines as an unverified lesson in memory. Dry runs
+   are never evaluated. Nothing changes a prompt, workflow, permission, limit or policy. Until 0015 is
+   applied the engine skips evaluations and still saves lessons. Still open: measured improvement
+   proposals, and the Learning console still reads self-assessments from a task's review findings.
 
 ## Execution strategy (this PR)
 

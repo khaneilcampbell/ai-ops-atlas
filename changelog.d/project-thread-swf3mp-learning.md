@@ -1,0 +1,1 @@
+- 2026-12-10 · Finished live missions now teach Atlas: every step gets a saved score, and agents' own lessons are kept as unverified notes for you to check (#682)

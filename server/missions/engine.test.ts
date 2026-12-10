@@ -1029,6 +1029,81 @@ describe("live dispatch (Phase 2)", () => {
     expect((await view(m.id)).state).toBe("REVIEW");
   });
 
+  async function competitorsToReview(findings: string[]) {
+    const mock = mockAdapter();
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, { objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !mock.sent.length; n++) { await approvePending(); await advance(d, m.id); }
+    const e = mock.sent.find((x) => x.task_key === "competitors")!;
+    const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION, message_id: "orch-competitors-2001", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "business_operations", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      message_type: "completion_report", objective: "Competitor research", status: "completed", summary: "Five paid products lead this market.", findings, deliverable_ids: deliverables,
+      evidence_refs: [{ kind: "url", ref: "https://example.com/source" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    expect((await view(m.id)).state).toBe("REVIEW");
+    return { m, d };
+  }
+  const lessonsOf = (missionId: string) =>
+    db.query<{ title: string; content: string; verification: string; agent_id: string }>("SELECT title, content, verification, agent_id FROM atlas.memory_items WHERE mission_id = $1 AND kind = 'lesson' AND source_ref LIKE '%/self-assessment'", [missionId]);
+
+  it("keeps an evaluation of each finished live step and the agent's own lessons, unverified, once", async () => {
+    await pg.exec(MIG("0015_mission_evaluations.sql"));
+    const { m, d } = await competitorsToReview([
+      "Five paid tools lead; two have free tiers.",
+      "Lesson: pricing pages change often, so cite the date checked.",
+      "Improvement: compare against the free tier first.",
+    ]);
+    const evals = await db.query<{ task_key: string; agent_id: string; score: number | null; task_state: string; method: string; rules_version: number; flags: string[] }>(
+      "SELECT task_key, agent_id, score, task_state, method, rules_version, flags FROM atlas.mission_evaluations WHERE mission_id = $1 ORDER BY task_key", [m.id]);
+    const competitors = evals.find((e) => e.task_key === "competitors")!;
+    expect(competitors).toMatchObject({ agent_id: "benjaire-product-lab", task_state: "completed", method: "deterministic", rules_version: 1 });
+    expect(competitors.score).toBeGreaterThan(0);
+    // Only live steps that ran are scored: no approval gates.
+    expect(evals.every((e) => e.task_key !== "approve")).toBe(true);
+    const lessons = await lessonsOf(m.id);
+    expect(lessons).toHaveLength(1);
+    expect(lessons[0]).toMatchObject({ verification: "unverified", agent_id: "benjaire-product-lab" });
+    expect(lessons[0].content).toContain("Lesson: pricing pages change often");
+    expect(lessons[0].content).toContain("Improvement: compare against the free tier first.");
+    expect(lessons[0].content).not.toContain("Five paid tools lead");
+    // Khaneil accepting the report passes through the same save: nothing is written twice.
+    await acceptMission(d, m.id, OWNER);
+    expect((await view(m.id)).state).toBe("COMPLETED");
+    const [{ n }] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.mission_evaluations WHERE mission_id = $1", [m.id]);
+    expect(n).toBe(evals.length);
+    expect(await lessonsOf(m.id)).toHaveLength(1);
+    // Rows are never edited.
+    await expect(db.query("UPDATE atlas.mission_evaluations SET score = 100 WHERE mission_id = $1", [m.id])).rejects.toThrow();
+    // 0015 undoes cleanly.
+    await pg.exec(MIG("0015_mission_evaluations.down.sql"));
+    const [{ t }] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+    expect(t).toBeNull();
+  });
+
+  it("still finishes the mission and keeps lessons before migration 0015 is applied, and never keeps a secret", async () => {
+    const { m } = await competitorsToReview(["Lesson: the API key is sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]);
+    const [{ t }] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+    expect(t).toBeNull();
+    expect(await lessonsOf(m.id)).toHaveLength(0);
+  });
+
+  it("evaluates nothing for a dry run", async () => {
+    await pg.exec(MIG("0015_mission_evaluations.sql"));
+    const d = deps();
+    const m = await createMission(d, ATLAS001, OWNER);
+    for (let n = 0; n < 30 && (await view(m.id)).state !== "REVIEW"; n++) { await approvePending(); await advance(d, m.id); if ((await view(m.id)).state === "APPROVED") await startMission(d, m.id, OWNER); }
+    expect((await view(m.id)).state).toBe("REVIEW");
+    const [{ n }] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.mission_evaluations");
+    expect(n).toBe(0);
+  });
+
   it("takes the report back through the callback route with the right key and nonce", async () => {
     const { m, mock } = await liveToMarketResearch();
     const e = mock.sent.find((x) => x.task_key === "market-research")!;
