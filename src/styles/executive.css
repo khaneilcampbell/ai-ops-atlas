@@ -95,3 +95,18 @@
 .ready-made-plan ol { margin: 4px 0 0; padding-left: 18px; }
 .ready-made-plan li { margin: 1px 0; overflow-wrap: anywhere; }
 .ready-made-plan li.gate { color: var(--gold-deep); font-weight: 600; }
+
+/* Missions: "How it will run" box above Approve (design 1A). */
+.how-it-runs { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--gold); border-radius: var(--radius-sm); background: var(--gold-soft); color: var(--ink-2); }
+.how-it-runs p { margin: 0; }
+.how-it-runs-title { color: var(--gold-deep); font-weight: 600; }
+.how-it-runs-list { margin: 6px 0 0; padding: 0; list-style: none; }
+.how-it-runs-list li { margin: 3px 0; overflow-wrap: anywhere; }
+.how-it-runs details { margin-top: 6px; }
+.how-it-runs summary { cursor: pointer; color: var(--ink-3); }
+.how-it-runs-warn { color: var(--gold-deep); }
+.chip.how-chip { padding: 0 7px; font-size: 11px; margin-right: 4px; }
+.chip.how-chip.gold { color: var(--gold-deep); border-color: rgba(201, 163, 90, 0.5); background: #fff; }
+.chip.how-chip.ok { color: var(--good, #3f6b48); border-color: rgba(74, 122, 84, 0.3); background: rgba(74, 122, 84, 0.12); }
+.chip.how-chip.warn { color: var(--gold-deep); border-color: rgba(201, 163, 90, 0.5); background: #fff; }
+.chip.how-chip.bad { color: var(--bad); border-color: var(--bad); background: #fff; }
