@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { announceChange, useRefreshOnChange } from "../entities/changes";
 import { isHostedWeb, isTauri } from "../lib/env";
 import type { DataHealth } from "./health";
@@ -101,16 +101,22 @@ export async function fetchAgentMemory(agentId: string, fetcher: typeof fetch = 
 
 export function useAgentMemory(agentId: string): AgentMemoryState {
   const [data, setData] = useState<AgentMemoryState>({ state: "loading" });
+  // A memory change anywhere (a review here, another window, an agent's report) reads it again.
+  const [round, setRound] = useState(0);
+  const again = useCallback(() => setRound((n) => n + 1), []);
+  useRefreshOnChange(["memory"], again);
+  const shown = useRef<string | null>(null);
   useEffect(() => {
     let live = true;
-    setData({ state: "loading" });
+    if (shown.current !== agentId) setData({ state: "loading" });
+    shown.current = agentId;
     fetchAgentMemory(agentId)
       .then((d) => live && setData(d))
       .catch((e: unknown) => live && setData({ state: "error", message: e instanceof Error ? e.message : String(e) }));
     return () => {
       live = false;
     };
-  }, [agentId]);
+  }, [agentId, round]);
   return data;
 }
 

@@ -38,6 +38,9 @@ export const DATA_ROUTE_CHANGES: Readonly<Record<string, readonly EntityKind[]>>
 /** Kinds a mission write can change (the page's MISSION_KINDS). */
 export const MISSION_CHANGES: readonly EntityKind[] = ["mission", "task", "approval"];
 
+/** Kinds an Executive write, result or tick can change (src/executive/control/client.ts EXECUTIVE_KINDS). */
+export const EXECUTIVE_CHANGES: readonly EntityKind[] = ["goal", "task", "approval", "run"];
+
 /** Adds one entity_changed event for these kinds. Best effort: logs and returns on any failure. */
 export async function noteChange(db: D1 | undefined, kinds: readonly EntityKind[], origin: string, sink?: Sink, now = Date.now()): Promise<boolean> {
   const clean = [...new Set(kinds)].filter((k) => KNOWN.has(k)).sort();

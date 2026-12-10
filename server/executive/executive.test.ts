@@ -7,6 +7,7 @@ import { withDb, type Db } from "../data/db";
 import type { DispatchEnvelope } from "../../src/executive/control/contracts";
 import { advance, cancelGoal, goalView, pauseGoal, receiveResult, resumeGoal, submitGoal, tick, type Deps } from "./engine";
 import { forHook, forOwner, type ExecutiveEnv } from "./api";
+import type { D1, D1Statement } from "../live";
 import { mockAdapter, resultFor, SAMPLE_URLS, sampleReport, type MockAdapter } from "./mockAdapter";
 import { n8nAdapter } from "./n8nAdapter";
 import { rosterFromFiles } from "./roster";
@@ -405,7 +406,15 @@ describe("owner controls", () => {
 
   it("owner routes: submit, overview, tick", async () => {
     const env: ExecutiveEnv = {};
-    const seams = { db, adapter, roster: async () => ROSTER, stop: async () => null };
+    // AGDC-001: every successful write adds one kinds-only change notice to the live feed; reads and refusals add none.
+    const notices: unknown[][] = [];
+    const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+      bind: (...a: unknown[]) => stmt(sql, a),
+      run: async () => void (sql.startsWith("INSERT") && notices.push(args)),
+      all: async <T,>() => ({ results: [] as T[] }),
+    });
+    const changes: D1 = { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((x) => x.run())) };
+    const seams = { db, adapter, roster: async () => ROSTER, stop: async () => null, changes };
     const call = (method: string, path: string, body?: unknown) =>
       forOwner(new Request(`https://atlas.test/api/executive/${path}`, { method, headers: { "cf-access-authenticated-user-email": "khaneil@example.com", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }), env, path, seams);
     const created = await call("POST", "goals", { objective: OBJECTIVE });
@@ -416,6 +425,8 @@ describe("owner controls", () => {
     expect(o.spend.dispatchesToday).toBe(1);
     expect((await call("POST", "tick")).status).toBe(200);
     expect((await call("POST", "goals", { objective: "" })).status).toBe(400);
+    expect(notices).toHaveLength(2);
+    expect(notices.every((n) => n[2] === "entity_changed" && n[5] === JSON.stringify({ kinds: ["approval", "goal", "run", "task"] }))).toBe(true);
   });
 });
 
