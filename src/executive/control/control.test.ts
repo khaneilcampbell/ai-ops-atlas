@@ -252,3 +252,19 @@ describe("UI state sync", () => {
     expect(await fetchControl(missing, true, false)).toEqual({ state: "not-configured", message: "Apply migration 0002" });
   });
 });
+
+describe("Executive change notices (AGDC-001)", () => {
+  it("a write that succeeds tells every view showing goals, tasks, approvals or runs to re-read; a refused one doesn't", async () => {
+    const { goalAction, EXECUTIVE_KINDS } = await import("./client");
+    const { onChange, resetChangesForTest } = await import("../../entities/changes");
+    resetChangesForTest();
+    let heard = 0;
+    const off = onChange(EXECUTIVE_KINDS, () => heard++);
+    const answer = (status: number) => (async () => new Response(JSON.stringify({}), { status })) as unknown as typeof fetch;
+    expect((await goalAction("g", "pause", answer(200))).ok).toBe(true);
+    expect(heard).toBe(1);
+    expect((await goalAction("g", "pause", answer(409))).ok).toBe(false);
+    expect(heard).toBe(1);
+    off();
+  });
+});

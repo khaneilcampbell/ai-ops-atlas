@@ -71,7 +71,8 @@ When a record of the kind on the left changes, these views must show it. The sam
   another device, an agent, an n8n callback, a schedule), `server/changes.ts` `noteChange` adds one
   `entity_changed` event holding the kinds that changed, never ids or content. The page turns new
   events into change notices (`changedKinds`): those kinds, plus `run` for agent runs and finished
-  GitHub runs, or every kind after a gap. The first read after loading is history and announces
+  GitHub runs, or every kind after a gap. Executive writes, results and ticks add one too
+  (`EXECUTIVE_CHANGES`, the same kinds the Executive page re-reads, tied by `server/changes.test.ts`). The first read after loading is history and announces
   nothing. A failed notice never fails the write. The `events` table already existed: no migration.
 
 ## 4. What is enforced
@@ -80,7 +81,8 @@ When a record of the kind on the left changes, these views must show it. The sam
 | --- | --- |
 | `src/consistency/agdc.test.ts` | a side table keyed by agent id (city figures, roles, grants, model settings, plays, hand-offs, server skills, write actions) names an agent the catalog doesn't have, gives something to a retired agent, an AI agent has no permissions on record, a grant names an unknown capability, or this rule drops out of `CLAUDE.md`, `AGENTS.md`, the architecture doc or the PR template |
 | `src/entities/entities.test.ts` | an entity from the shipped sources is defined twice, links to something no source defines (a missing building, owner, n8n workflow, capability or hand-off), a live record leans on a retired one, an owner is invented, or the impact matrix here and in code disagree |
-| `server/changes.test.ts`, `src/live/feedChanges.test.ts`, data and mission route tests | a write that commits stops adding a change notice, a read, refusal or replay adds one, a notice carries anything but known kinds, or a broken feed fails a write |
+| `server/changes.test.ts`, `src/live/feedChanges.test.ts`, data, mission and Executive route tests | a write that commits stops adding a change notice, a read, refusal or replay adds one, a notice carries anything but known kinds, or a broken feed fails a write |
+| `src/consistency/stores.test.ts` | a PostgreSQL or D1 table, an R2 or KV binding, or an `atlas:` device key exists in code but not in §6 |
 | `src/catalog/dashboardData.test.ts` | catalog statuses, n8n links or district tool kiosks drift from what is live and agreed |
 | `src/missions/playIndex.test.ts` | the generated play and hand-off indexes drift from the mission contracts |
 | `bohConsistency.test.ts`, `businessHqInteriorPlan.test.ts`, `businessHq.test.ts` | a building's outside and inside drift |
@@ -98,8 +100,7 @@ Each is its own draft pull request, stacked on this one.
    the impact matrix as data.
 3. Shared missions store and change notices (`src/entities/changes.ts`), so a write in one tab
    refreshes every affected view, including other open Atlas windows. Done for missions, objectives,
-   goals, approvals and memory; executive control and the remaining per-screen reads follow the
-   same pattern as they are touched.
+   goals, approvals, memory (the Memory Center and each agent's memory card) and Executive control.
 4. `entity_changed` events on the existing D1 feed from the mission and data write routes, so changes
    made elsewhere show within one feed poll. Kinds only (no ids), so the feed shares nothing new; a
    repeat only causes one more read.
@@ -113,3 +114,71 @@ Each is its own draft pull request, stacked on this one.
 
 Guardrails for all of it: no migration without asking first, no new dependency, no added polling loops,
 sync never grants a capability or switches anything on, and simulation is never shown as proof.
+
+## 6. Every data store
+
+Where Atlas keeps data, so a change to one knows what else must follow. `src/consistency/stores.test.ts`
+fails when a table, R2 or KV binding, or `atlas:` device key appears in code but not here. Static files (catalog,
+workspace, grants, hosts, caps) are in §1.
+
+**PostgreSQL** (Supabase, schema `atlas`, migrations in `db/migrations/`, reached only through the site
+via Hyperdrive in `server/data/db.ts`; the schema is not exposed to the public API, so no RLS policy is
+read by any browser). Writes add a change notice where noted.
+
+| Tables | Holds | Change notice |
+| --- | --- | --- |
+| `goals`, `goal_measurements`, `goal_dependencies`, `decisions`, `outcome_evaluations`, `documents` | Compass goals, objectives, measures, decision journal, outcome checks, strategy reports | data routes (`goal`, `objective`) |
+| `missions`, `mission_tasks`, `mission_events`, `mission_dependencies`, `mission_deliverables`, `department_handoffs` | missions and their steps | mission routes (`mission`, `task`, `approval`) |
+| `exec_goals`, `exec_plans`, `exec_tasks`, `exec_artifacts`, `exec_events` | the Executive's goals and runs | Executive routes and hooks (`goal`, `task`, `approval`, `run`) |
+| `approvals` | approval requests and decisions | data routes (`approval`) |
+| `agent_runs`, `run_feedback` | agent runs and Khaneil's feedback on them | data routes (`run`, `memory`) |
+| `memory_items`, `memory_events` | agent memory and its review history | data routes (`memory`) |
+| `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |
+| `business_counts` | Benjaire business counts | read on open |
+| `eng_executions`, `eng_incidents`, `eng_repo_state` | engineering runs and CI incidents | read on open (engineering is switched off) |
+| `idempotency_keys`, `schema_migrations` | bookkeeping: replay guard, applied migrations | none, never shown |
+
+**Cloudflare D1** (binding `LIVE`, tables made on first use by the module that owns them).
+
+| Tables | Owner | Holds |
+| --- | --- | --- |
+| `events` | `server/live.ts` | the live feed: GitHub webhooks, agent runs, `entity_changed` notices |
+| `agent_reports` | `server/reports.ts` | agent self-reports |
+| `alert_state` | `server/alerts.ts` | which agents are failing or silent |
+| `agent_usage` | `server/agentUsage.ts` | model spend per agent |
+| `n8n_dispatch`, `n8n_reports` | `server/n8nBridge.ts` | mission steps sent to n8n and their reports |
+| `n8n_starts` | `server/n8nStart.ts` | workflows Khaneil started from Atlas |
+| `registry_sheet` | `server/registrySheet.ts` | the copy of the agents sheet |
+| `inquiries`, `inquiry_replies` | `server/inquiries.ts`, `server/inquiryReply.ts` | website inquiries and replies |
+| `library_outputs`, `library_versions` | `server/outputs.ts` | the Output Library index |
+| `ops_control`, `ops_control_log` | `server/opsControl.ts` | the emergency stop and its log |
+| `intelligence_log`, `provider_control`, `provider_control_log` | `server/intelligence/gateway.ts` | model gateway calls and provider switches |
+
+**Cloudflare R2** (binding `OUTPUTS`): the Output Library files; `library_versions` holds each file's key
+and checksum.
+
+**Cloudflare KV** (binding `USAGE`, `server/usage.ts`): the latest model usage the Mac app pushed, so the
+web page can show it.
+
+**On the device** (each window's `localStorage`, or the Mac app's files). These are this device's own
+state, never a second copy of a record above: keep their keys and shapes, and change one only with a
+migration that reads the old one.
+
+| Keys or files | Owner | Holds |
+| --- | --- | --- |
+| `atlas:tasks`, `atlas:tasks-probe` | `src/tasks/store.ts` | Task Center tasks made on this device (the probe checks storage works) |
+| `atlas:executive`, `atlas:executive-intel` | `src/executive/store.ts`, `src/intelligenceCore/executive.ts` | the local Executive file and its briefings (frozen; the server engine is the source for goals) |
+| `atlas:mission-control`, `atlas:mission-control-autonomy` | `src/intelligenceCore/` | Mission Control conversation and autonomy choice |
+| `atlas:business`, `atlas:product` | `src/business/store.ts`, `src/product/workspace.ts` | business and product workspace drafts |
+| `atlas:operations`, `atlas:core-incidents`, `atlas:core-events` | `src/operations/store.ts`, `src/intelligenceCore/` | operations state with its audit trail, city incidents and events |
+| `atlas:agent-intel`, `atlas:city-intelligence` | `src/intelligence/memory.ts`, `src/socialIntelligence/` | local agent intelligence notes and Social Intelligence settings |
+| `atlas:workflow-drafts`, `atlas:workflow-exec`, `atlas:workflow-runs`, `atlas:n8n-steps-cursor` | `src/workflows/`, `src/execution/` | workflow designs, the execution ledger, test runs and the n8n step cursor |
+| `atlas:review-cadence`, `atlas:review-last`, `atlas:backup-undo` | `src/views/core/LearningConsole.tsx`, `src/lib/backup.ts` | review reminders, undo for the last backup restore |
+| `atlas:city-life` | `src/lifestyle/citySettings.ts` | Living City settings (simulation, never proof) |
+| `atlas:etags`, `atlas:repoCache` | `src/lib/storage.ts` | GitHub read caches, safe to throw away |
+| other keys (alerts dismissed, map and radio prefs, routines, time zone) | their screens | screen preferences, not records |
+| `actions.json`, `runs.json`, `config.json`, `ecosystem.json`, `journal.json`, `snapshot.json`, `usage-sync.json`, `atlas-backup.json` | `src-tauri/src/` | Mac app: write actions, intel runs and settings, investment journal, usage sync, backups |
+
+Not stored anywhere by Atlas: n8n workflows and runs (read from n8n), GitHub (read from GitHub). Their
+own systems are the source.
+
