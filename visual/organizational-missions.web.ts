@@ -91,6 +91,18 @@ for (const width of [1512, 390]) {
     await expect(card).toContainText("Approve the mission (live, up to $1.00)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await card.screenshot({ path: join(OUT, `overview-${width}.png`) });
+    // New mission: ready-made missions as gold chips; tapping one fills the form and shows its plan.
+    const form = card.locator("form.exec-form");
+    await form.screenshot({ path: join(OUT, `form-${width}.png`) });
+    const ready = form.getByRole("button", { name: "Passion Product 001 (Etsy)" });
+    if (await ready.count()) {
+      await ready.click();
+      await expect(form.locator("textarea")).toHaveValue(/digital-first Etsy product/);
+      await expect(form).toContainText("You decide: Pick the product and confirm it's copyright-safe");
+      await expect(form).toContainText("4 departments · 9 steps · you decide once");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await form.screenshot({ path: join(OUT, `form-ready-${width}.png`) });
+    }
     await card.locator(".exec-goal-top", { hasText: "ATLAS-001" }).click();
     await settle(page, 1);
     const dry = card.locator(".exec-goal").filter({ hasText: "ATLAS-001" });

@@ -3,6 +3,7 @@ import { decide } from "../../data/client";
 import { useAtlas } from "../../state";
 import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
+import { readyMade } from "../../missions/readyMade";
 import {
   canRetry,
   canRunMissions,
@@ -177,6 +178,9 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
   const [title, setTitle] = useState("");
   const [budget, setBudget] = useState("1");
   const [mode, setMode] = useState<MissionMode>("dry_run");
+  const [template, setTemplate] = useState<string | null>(null);
+  const ready = useMemo(() => readyMade(), []);
+  const chosen = ready.find((r) => r.template === template) ?? null;
   const full = openCount >= MISSION_LIMITS.maxActiveMissions;
   return (
     <form
@@ -184,22 +188,43 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
-          const r = await createMission({ objective: objective.trim(), title: title.trim() || undefined, mode: canLive ? mode : "dry_run", budgetUsd: Number(budget) || undefined });
+          const r = await createMission({ objective: objective.trim(), title: title.trim() || undefined, mode: canLive ? mode : "dry_run", budgetUsd: Number(budget) || undefined, ...(chosen ? { template: chosen.template } : {}) });
           if (r.ok) {
             setObjective("");
             setTitle("");
+            setTemplate(null);
           }
           return r;
         });
       }}
     >
-      <div className="chips">
+      <div className="chips mission-starters">
+        <span className="mission-starters-tag">Ready-made</span>
+        {ready.map((x) => (
+          <button
+            key={x.template}
+            type="button"
+            className={`chip ready-made${template === x.template ? " on" : ""}`}
+            aria-pressed={template === x.template}
+            onClick={() => {
+              if (template === x.template) return setTemplate(null);
+              setTemplate(x.template);
+              setObjective(x.objective);
+              setTitle(x.title);
+              setBudget(String(x.budgetUsd));
+            }}
+          >
+            {x.label}
+          </button>
+        ))}
+        <span className="mission-starters-tag">Quick</span>
         {STARTERS.map((x) => (
           <button
             key={x.label}
             type="button"
             className="chip"
             onClick={() => {
+              setTemplate(null);
               setObjective(x.objective);
               setTitle(x.title);
               setBudget(String(x.budgetUsd));
@@ -230,6 +255,18 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
           </select>
         </label>
       </div>
+      {chosen && (
+        <div className="ready-made-plan" aria-label={`${chosen.label} plan`}>
+          <strong>Fixed plan · {chosen.headline}</strong>
+          <ol>
+            {chosen.outline.map((x, i) => (
+              <li key={i} className={x.gate ? "gate" : undefined}>
+                {x.text}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       <div className="exec-actions">
         <span className="muted small grow">
           {full ? `${openCount} of ${MISSION_LIMITS.maxActiveMissions} missions open: close one first.` : "Nothing runs until you approve the plan."}

@@ -84,3 +84,14 @@
 /* Engineering Operations rows that aren't buttons */
 .eng-row { cursor: default; }
 .eng-row:hover { background: none; }
+
+/* New mission: ready-made missions beside the quick starters (design A, 2026-12-10) */
+.mission-starters { align-items: center; }
+.mission-starters-tag { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-3); }
+.chip.ready-made { border-color: rgba(201, 163, 90, 0.55); color: var(--gold-deep); font-weight: 600; }
+.chip.ready-made.on { background: var(--gold); border-color: var(--gold); color: var(--forest-900, #14251e); }
+.ready-made-plan { margin: 4px 0 8px; padding: 8px 12px; border: 1px solid var(--gold); border-radius: var(--radius-sm); font-size: 12px; color: var(--ink-2); }
+.ready-made-plan strong { color: var(--gold-deep); font-weight: 600; }
+.ready-made-plan ol { margin: 4px 0 0; padding-left: 18px; }
+.ready-made-plan li { margin: 1px 0; overflow-wrap: anywhere; }
+.ready-made-plan li.gate { color: var(--gold-deep); font-weight: 600; }
