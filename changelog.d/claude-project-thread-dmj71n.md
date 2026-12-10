@@ -1,0 +1,1 @@
+- 2026-12-10 · Agent runs are recorded in Atlas again. Since Dec 7 a goal lookup was refusing them, so the Agents and Operational Intelligence views stopped counting new runs. A new real-database test and a red n8n run now catch this (#PR)

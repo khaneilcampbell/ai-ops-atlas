@@ -33,6 +33,8 @@ function runNodes({ uploadStatus = () => 202, breakPdf = false, mirrorStatus = n
   const sent = run("Library Entry", code["Library Entry"]);
   out["Add to Atlas Library"] = sent.map((s) => { const st = uploadStatus(s.file); return st === 202 ? { statusCode: 202, body: { results: [{ outputId: "out_" + s.file }] } } : { statusCode: st, body: { message: "synthetic failure" } }; });
   run("Run Log Row", code["Run Log Row"]);
+  out["Append Run Log"] = out["Run Log Row"];
+  try { run("Stop If Atlas Refused", code["Stop If Atlas Refused"].replace(/\$input/g, '$("Append Run Log")')); } catch (e) { out.stopped = e.message; }
   return out;
 }
 
@@ -41,7 +43,7 @@ describe("n8n Code nodes", () => {
     const code = n8nCode();
     expect(engineForN8n()).not.toContain("module.exports");
     for (const src of Object.values(code)) expect(src).not.toMatch(/httpRequest|fetch\(|require\(/);
-    expect(Object.keys(code)).toEqual(["Build Reports", "Plan Run Mirror", "Library Entry", "Run Log Row", "Plan GitHub Reads"]);
+    expect(Object.keys(code)).toEqual(["Build Reports", "Plan Run Mirror", "Library Entry", "Run Log Row", "Plan GitHub Reads", "Stop If Atlas Refused"]);
   });
   it("a hand run reports every agent and sends three cycle files plus a PDF and workbook per agent, each on its own", () => {
     const out = runNodes();
@@ -79,6 +81,13 @@ describe("n8n Code nodes", () => {
     const out = runNodes({ mirrorStatus: 401 });
     expect(out["Run Log Row"][0].problems).toMatch(/Atlas runs batch 1 not recorded \(401: synthetic refusal\)/);
     expect(out["Run Log Row"][0].retry).toMatch(/Execute workflow/);
+  });
+  it("a refused batch fails the execution after the run log is saved, so the error workflow alerts", () => {
+    const refused = runNodes({ mirrorStatus: 400 });
+    expect(refused["Run Log Row"][0].problems).toMatch(/not recorded \(400/);
+    expect(refused.stopped).toMatch(/^Atlas refused 1 run batch\(es\); batch 1 answered 400: synthetic refusal\./);
+    expect(runNodes({ mirrorStatus: 200 }).stopped).toBeUndefined();
+    expect(runNodes().stopped).toBeUndefined();
   });
   it("a failed upload keeps the others and logs a retry", () => {
     const out = runNodes({ uploadStatus: (f) => (f === "workbook" ? 500 : 202) });
