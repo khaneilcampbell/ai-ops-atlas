@@ -1,0 +1,41 @@
+digraph d {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=LR; ranksep=0.35; nodesep=0.12;
+"career-studio-lead" [label=<<b>Grace Mwangi</b><br/><font point-size="9" color="#475569">Personal &amp; Career Strategist</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#F59E0B" penwidth=2.6 ];
+"career-execution" [label=<Career Application Coordinator<br/><font point-size="8" color="#475569">8 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"career-studio-lead" -> "career-execution";
+"career-opportunity-studio" [label=<Career Opportunity Researcher<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"career-studio-lead" -> "career-opportunity-studio";
+"development-hub-lead" [label=<<b>Elijah Brooks</b><br/><font point-size="9" color="#475569">Professional Development Specialist</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#64748B" penwidth=2.6 ];
+"github-profile-manager" [label=<<b>Jordan Reyes</b><br/><font point-size="9" color="#475569">Professional Brand Manager</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#10B981" penwidth=2.6 ];
+"site-builder" [label=<<b>Nina Petrova</b><br/><font point-size="9" color="#475569">Personal Website Engineer</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#10B981" penwidth=2.6 ];
+"site-audit" [label=<Page Quality Audit<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"site-builder" -> "site-audit";
+"security-check" [label=<Security Policy Check<br/><font point-size="8" color="#475569">1 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "security-check";
+"site-ci" [label=<Build and Test<br/><font point-size="8" color="#475569">1 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "site-ci";
+"site-checks" [label=<Links and Accessibility<br/><font point-size="8" color="#475569">2 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "site-checks";
+"site-codeql" [label=<Code Scanning<br/><font point-size="8" color="#475569">2 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "site-codeql";
+"site-workflow-lint" [label=<Workflow Lint<br/><font point-size="8" color="#475569">1 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "site-workflow-lint";
+"nina-website-reliability" [label=<Website Reliability Monitor<br/><font point-size="8" color="#475569">70 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "nina-website-reliability";
+"nina-engineering-operations" [label=<Engineering Operations<br/><font point-size="8" color="#475569">4 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "nina-engineering-operations";
+"nina-portfolio-sync" [label=<Portfolio Synchronization<br/><font point-size="8" color="#475569">3 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "nina-portfolio-sync";
+"nina-career-alignment" [label=<Career Opportunity Optimization<br/><font point-size="8" color="#475569">5 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "nina-career-alignment";
+"nina-website-experience" [label=<Website Experience Engineering<br/><font point-size="8" color="#475569">2 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "nina-website-experience";
+"nina-brand-consistency" [label=<Professional Brand Intelligence<br/><font point-size="8" color="#475569">2 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "nina-brand-consistency";
+"nina-weekly-report" [label=<Weekly Executive Report<br/><font point-size="8" color="#475569">1 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"site-builder" -> "nina-weekly-report";
+}

@@ -1,0 +1,681 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1112 666" width="100%" font-family="Inter, sans-serif">
+<text transform="translate(341.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Research &amp; discovery</text>
+<text transform="translate(387.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Reasoning &amp; analysis</text>
+<text transform="translate(433.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Strategic planning</text>
+<text transform="translate(479.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Decision support</text>
+<text transform="translate(525.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Workflow execution</text>
+<text transform="translate(571.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Business intelligence</text>
+<text transform="translate(617.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Software engineering</text>
+<text transform="translate(663.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Infrastructure mgmt</text>
+<text transform="translate(709.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Cybersecurity</text>
+<text transform="translate(755.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Financial analysis</text>
+<text transform="translate(801.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Professional development</text>
+<text transform="translate(847.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Communication</text>
+<text transform="translate(893.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Report generation</text>
+<text transform="translate(939.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Data processing</text>
+<text transform="translate(985.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Knowledge management</text>
+<text transform="translate(1031.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Autonomous monitoring</text>
+<text transform="translate(1077.0,144) rotate(-55)" font-size="10.5" fill="#0B1B33">Cross-agent collaboration</text>
+<line x1="0" x2="1112" y1="150" y2="150" stroke="#94A3B8" stroke-width="0.8"/>
+<rect x="0" y="153" width="5" height="16" fill="#22D3EE"/>
+<circle cx="16" cy="161.0" r="4.5" fill="#10B981"/>
+<text x="26" y="165.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Yusuf Demir</tspan><tspan fill="#475569" font-size="9.5"> · Chief of Staff</tspan></text>
+<rect x="322" y="152" width="42" height="18" rx="3" fill="#E2E8F0"><title>Yusuf Demir · Research &amp; discovery: None</title></rect>
+<rect x="368" y="152" width="42" height="18" rx="3" fill="#F59E0B"><title>Yusuf Demir · Reasoning &amp; analysis: Partial</title></rect>
+<text x="389.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="414" y="152" width="42" height="18" rx="3" fill="#F59E0B"><title>Yusuf Demir · Strategic planning: Partial</title></rect>
+<text x="435.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="460" y="152" width="42" height="18" rx="3" fill="#F59E0B"><title>Yusuf Demir · Decision support: Partial</title></rect>
+<text x="481.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="506" y="152" width="42" height="18" rx="3" fill="#10B981"><title>Yusuf Demir · Workflow execution: Verified</title></rect>
+<text x="527.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="152" width="42" height="18" rx="3" fill="#E2E8F0"><title>Yusuf Demir · Business intelligence: None</title></rect>
+<rect x="598" y="152" width="42" height="18" rx="3" fill="#E2E8F0"><title>Yusuf Demir · Software engineering: None</title></rect>
+<rect x="644" y="152" width="42" height="18" rx="3" fill="#E2E8F0"><title>Yusuf Demir · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="152" width="42" height="18" rx="3" fill="#E2E8F0"><title>Yusuf Demir · Cybersecurity: None</title></rect>
+<rect x="736" y="152" width="42" height="18" rx="3" fill="#E2E8F0"><title>Yusuf Demir · Financial analysis: None</title></rect>
+<rect x="782" y="152" width="42" height="18" rx="3" fill="#E2E8F0"><title>Yusuf Demir · Professional development: None</title></rect>
+<rect x="828" y="152" width="42" height="18" rx="3" fill="#F59E0B"><title>Yusuf Demir · Communication: Partial</title></rect>
+<text x="849.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="874" y="152" width="42" height="18" rx="3" fill="#10B981"><title>Yusuf Demir · Report generation: Verified</title></rect>
+<text x="895.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="920" y="152" width="42" height="18" rx="3" fill="#10B981"><title>Yusuf Demir · Data processing: Verified</title></rect>
+<text x="941.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="966" y="152" width="42" height="18" rx="3" fill="#F59E0B"><title>Yusuf Demir · Knowledge management: Partial</title></rect>
+<text x="987.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1012" y="152" width="42" height="18" rx="3" fill="#10B981"><title>Yusuf Demir · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="152" width="42" height="18" rx="3" fill="#10B981"><title>Yusuf Demir · Cross-agent collaboration: Verified</title></rect>
+<text x="1079.0" y="164.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<line x1="0" x2="1112" y1="172" y2="172" stroke="#94A3B8" stroke-width="0.8"/>
+<rect x="0" y="175" width="5" height="16" fill="#38BDF8"/>
+<circle cx="16" cy="183.0" r="4.5" fill="#F59E0B"/>
+<text x="26" y="187.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Atlas Executive</tspan><tspan fill="#475569" font-size="9.5"> · Executive Intelligence Director</tspan></text>
+<rect x="322" y="174" width="42" height="18" rx="3" fill="#EF4444"><title>Atlas Executive · Research &amp; discovery: Blocked</title></rect>
+<text x="343.0" y="186.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">B</text>
+<rect x="368" y="174" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas Executive · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="186.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="174" width="42" height="18" rx="3" fill="#F59E0B"><title>Atlas Executive · Strategic planning: Partial</title></rect>
+<text x="435.0" y="186.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="460" y="174" width="42" height="18" rx="3" fill="#F59E0B"><title>Atlas Executive · Decision support: Partial</title></rect>
+<text x="481.0" y="186.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="506" y="174" width="42" height="18" rx="3" fill="#F59E0B"><title>Atlas Executive · Workflow execution: Partial</title></rect>
+<text x="527.0" y="186.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="552" y="174" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Executive · Business intelligence: None</title></rect>
+<rect x="598" y="174" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Executive · Software engineering: None</title></rect>
+<rect x="644" y="174" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Executive · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="174" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Executive · Cybersecurity: None</title></rect>
+<rect x="736" y="174" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Executive · Financial analysis: None</title></rect>
+<rect x="782" y="174" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Executive · Professional development: None</title></rect>
+<rect x="828" y="174" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Executive · Communication: None</title></rect>
+<rect x="874" y="174" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas Executive · Report generation: Configured</title></rect>
+<text x="895.0" y="186.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="174" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Executive · Data processing: None</title></rect>
+<rect x="966" y="174" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Executive · Knowledge management: None</title></rect>
+<rect x="1012" y="174" width="42" height="18" rx="3" fill="#F59E0B"><title>Atlas Executive · Autonomous monitoring: Partial</title></rect>
+<text x="1033.0" y="186.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1058" y="174" width="42" height="18" rx="3" fill="#F59E0B"><title>Atlas Executive · Cross-agent collaboration: Partial</title></rect>
+<text x="1079.0" y="186.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="0" y="197" width="5" height="16" fill="#38BDF8"/>
+<circle cx="16" cy="205.0" r="4.5" fill="#3B82F6"/>
+<text x="26" y="209.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Atlas Engineer</tspan><tspan fill="#475569" font-size="9.5"> · Autonomous Software Engineer</tspan></text>
+<rect x="322" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Research &amp; discovery: None</title></rect>
+<rect x="368" y="196" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas Engineer · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="208.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Strategic planning: None</title></rect>
+<rect x="460" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Decision support: None</title></rect>
+<rect x="506" y="196" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas Engineer · Workflow execution: Configured</title></rect>
+<text x="527.0" y="208.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="552" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Business intelligence: None</title></rect>
+<rect x="598" y="196" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas Engineer · Software engineering: Configured</title></rect>
+<text x="619.0" y="208.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="644" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Cybersecurity: None</title></rect>
+<rect x="736" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Financial analysis: None</title></rect>
+<rect x="782" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Professional development: None</title></rect>
+<rect x="828" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Communication: None</title></rect>
+<rect x="874" y="196" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas Engineer · Report generation: Configured</title></rect>
+<text x="895.0" y="208.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Data processing: None</title></rect>
+<rect x="966" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Knowledge management: None</title></rect>
+<rect x="1012" y="196" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas Engineer · Autonomous monitoring: None</title></rect>
+<rect x="1058" y="196" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas Engineer · Cross-agent collaboration: Configured</title></rect>
+<text x="1079.0" y="208.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="0" y="219" width="5" height="16" fill="#38BDF8"/>
+<circle cx="16" cy="227.0" r="4.5" fill="#3B82F6"/>
+<text x="26" y="231.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Atlas QA</tspan><tspan fill="#475569" font-size="9.5"> · Independent Quality Verification</tspan></text>
+<rect x="322" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Research &amp; discovery: None</title></rect>
+<rect x="368" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Reasoning &amp; analysis: None</title></rect>
+<rect x="414" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Strategic planning: None</title></rect>
+<rect x="460" y="218" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas QA · Decision support: Configured</title></rect>
+<text x="481.0" y="230.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="506" y="218" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas QA · Workflow execution: Configured</title></rect>
+<text x="527.0" y="230.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="552" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Business intelligence: None</title></rect>
+<rect x="598" y="218" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas QA · Software engineering: Configured</title></rect>
+<text x="619.0" y="230.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="644" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="218" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas QA · Cybersecurity: Configured</title></rect>
+<text x="711.0" y="230.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="736" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Financial analysis: None</title></rect>
+<rect x="782" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Professional development: None</title></rect>
+<rect x="828" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Communication: None</title></rect>
+<rect x="874" y="218" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas QA · Report generation: Configured</title></rect>
+<text x="895.0" y="230.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Data processing: None</title></rect>
+<rect x="966" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Knowledge management: None</title></rect>
+<rect x="1012" y="218" width="42" height="18" rx="3" fill="#E2E8F0"><title>Atlas QA · Autonomous monitoring: None</title></rect>
+<rect x="1058" y="218" width="42" height="18" rx="3" fill="#3B82F6"><title>Atlas QA · Cross-agent collaboration: Configured</title></rect>
+<text x="1079.0" y="230.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<line x1="0" x2="1112" y1="238" y2="238" stroke="#94A3B8" stroke-width="0.8"/>
+<rect x="0" y="241" width="5" height="16" fill="#A78BFA"/>
+<circle cx="16" cy="249.0" r="4.5" fill="#F59E0B"/>
+<text x="26" y="253.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Grace Mwangi</tspan><tspan fill="#475569" font-size="9.5"> · Personal &amp; Career Strategist</tspan></text>
+<rect x="322" y="240" width="42" height="18" rx="3" fill="#F59E0B"><title>Grace Mwangi · Research &amp; discovery: Partial</title></rect>
+<text x="343.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="368" y="240" width="42" height="18" rx="3" fill="#F59E0B"><title>Grace Mwangi · Reasoning &amp; analysis: Partial</title></rect>
+<text x="389.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="414" y="240" width="42" height="18" rx="3" fill="#F59E0B"><title>Grace Mwangi · Strategic planning: Partial</title></rect>
+<text x="435.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="460" y="240" width="42" height="18" rx="3" fill="#F59E0B"><title>Grace Mwangi · Decision support: Partial</title></rect>
+<text x="481.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="506" y="240" width="42" height="18" rx="3" fill="#10B981"><title>Grace Mwangi · Workflow execution: Verified</title></rect>
+<text x="527.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="240" width="42" height="18" rx="3" fill="#E2E8F0"><title>Grace Mwangi · Business intelligence: None</title></rect>
+<rect x="598" y="240" width="42" height="18" rx="3" fill="#E2E8F0"><title>Grace Mwangi · Software engineering: None</title></rect>
+<rect x="644" y="240" width="42" height="18" rx="3" fill="#E2E8F0"><title>Grace Mwangi · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="240" width="42" height="18" rx="3" fill="#E2E8F0"><title>Grace Mwangi · Cybersecurity: None</title></rect>
+<rect x="736" y="240" width="42" height="18" rx="3" fill="#E2E8F0"><title>Grace Mwangi · Financial analysis: None</title></rect>
+<rect x="782" y="240" width="42" height="18" rx="3" fill="#F59E0B"><title>Grace Mwangi · Professional development: Partial</title></rect>
+<text x="803.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="828" y="240" width="42" height="18" rx="3" fill="#F59E0B"><title>Grace Mwangi · Communication: Partial</title></rect>
+<text x="849.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="874" y="240" width="42" height="18" rx="3" fill="#F59E0B"><title>Grace Mwangi · Report generation: Partial</title></rect>
+<text x="895.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="920" y="240" width="42" height="18" rx="3" fill="#F59E0B"><title>Grace Mwangi · Data processing: Partial</title></rect>
+<text x="941.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="966" y="240" width="42" height="18" rx="3" fill="#F59E0B"><title>Grace Mwangi · Knowledge management: Partial</title></rect>
+<text x="987.0" y="252.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1012" y="240" width="42" height="18" rx="3" fill="#E2E8F0"><title>Grace Mwangi · Autonomous monitoring: None</title></rect>
+<rect x="1058" y="240" width="42" height="18" rx="3" fill="#E2E8F0"><title>Grace Mwangi · Cross-agent collaboration: None</title></rect>
+<rect x="0" y="263" width="5" height="16" fill="#A78BFA"/>
+<circle cx="16" cy="271.0" r="4.5" fill="#64748B"/>
+<text x="26" y="275.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Elijah Brooks</tspan><tspan fill="#475569" font-size="9.5"> · Professional Development Specialist</tspan></text>
+<rect x="322" y="262" width="42" height="18" rx="3" fill="#3B82F6"><title>Elijah Brooks · Research &amp; discovery: Configured</title></rect>
+<text x="343.0" y="274.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="368" y="262" width="42" height="18" rx="3" fill="#3B82F6"><title>Elijah Brooks · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="274.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="262" width="42" height="18" rx="3" fill="#3B82F6"><title>Elijah Brooks · Strategic planning: Configured</title></rect>
+<text x="435.0" y="274.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="460" y="262" width="42" height="18" rx="3" fill="#3B82F6"><title>Elijah Brooks · Decision support: Configured</title></rect>
+<text x="481.0" y="274.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="506" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Workflow execution: None</title></rect>
+<rect x="552" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Business intelligence: None</title></rect>
+<rect x="598" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Software engineering: None</title></rect>
+<rect x="644" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Cybersecurity: None</title></rect>
+<rect x="736" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Financial analysis: None</title></rect>
+<rect x="782" y="262" width="42" height="18" rx="3" fill="#3B82F6"><title>Elijah Brooks · Professional development: Configured</title></rect>
+<text x="803.0" y="274.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="828" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Communication: None</title></rect>
+<rect x="874" y="262" width="42" height="18" rx="3" fill="#3B82F6"><title>Elijah Brooks · Report generation: Configured</title></rect>
+<text x="895.0" y="274.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Data processing: None</title></rect>
+<rect x="966" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Knowledge management: None</title></rect>
+<rect x="1012" y="262" width="42" height="18" rx="3" fill="#E2E8F0"><title>Elijah Brooks · Autonomous monitoring: None</title></rect>
+<rect x="1058" y="262" width="42" height="18" rx="3" fill="#3B82F6"><title>Elijah Brooks · Cross-agent collaboration: Configured</title></rect>
+<text x="1079.0" y="274.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="0" y="285" width="5" height="16" fill="#A78BFA"/>
+<circle cx="16" cy="293.0" r="4.5" fill="#10B981"/>
+<text x="26" y="297.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Jordan Reyes</tspan><tspan fill="#475569" font-size="9.5"> · Professional Brand Manager</tspan></text>
+<rect x="322" y="284" width="42" height="18" rx="3" fill="#10B981"><title>Jordan Reyes · Research &amp; discovery: Verified</title></rect>
+<text x="343.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="368" y="284" width="42" height="18" rx="3" fill="#10B981"><title>Jordan Reyes · Reasoning &amp; analysis: Verified</title></rect>
+<text x="389.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="414" y="284" width="42" height="18" rx="3" fill="#E2E8F0"><title>Jordan Reyes · Strategic planning: None</title></rect>
+<rect x="460" y="284" width="42" height="18" rx="3" fill="#E2E8F0"><title>Jordan Reyes · Decision support: None</title></rect>
+<rect x="506" y="284" width="42" height="18" rx="3" fill="#10B981"><title>Jordan Reyes · Workflow execution: Verified</title></rect>
+<text x="527.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="284" width="42" height="18" rx="3" fill="#E2E8F0"><title>Jordan Reyes · Business intelligence: None</title></rect>
+<rect x="598" y="284" width="42" height="18" rx="3" fill="#F59E0B"><title>Jordan Reyes · Software engineering: Partial</title></rect>
+<text x="619.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="644" y="284" width="42" height="18" rx="3" fill="#E2E8F0"><title>Jordan Reyes · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="284" width="42" height="18" rx="3" fill="#E2E8F0"><title>Jordan Reyes · Cybersecurity: None</title></rect>
+<rect x="736" y="284" width="42" height="18" rx="3" fill="#E2E8F0"><title>Jordan Reyes · Financial analysis: None</title></rect>
+<rect x="782" y="284" width="42" height="18" rx="3" fill="#10B981"><title>Jordan Reyes · Professional development: Verified</title></rect>
+<text x="803.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="828" y="284" width="42" height="18" rx="3" fill="#10B981"><title>Jordan Reyes · Communication: Verified</title></rect>
+<text x="849.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="874" y="284" width="42" height="18" rx="3" fill="#10B981"><title>Jordan Reyes · Report generation: Verified</title></rect>
+<text x="895.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="920" y="284" width="42" height="18" rx="3" fill="#10B981"><title>Jordan Reyes · Data processing: Verified</title></rect>
+<text x="941.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="966" y="284" width="42" height="18" rx="3" fill="#F59E0B"><title>Jordan Reyes · Knowledge management: Partial</title></rect>
+<text x="987.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1012" y="284" width="42" height="18" rx="3" fill="#10B981"><title>Jordan Reyes · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="296.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="284" width="42" height="18" rx="3" fill="#E2E8F0"><title>Jordan Reyes · Cross-agent collaboration: None</title></rect>
+<rect x="0" y="307" width="5" height="16" fill="#A78BFA"/>
+<circle cx="16" cy="315.0" r="4.5" fill="#10B981"/>
+<text x="26" y="319.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Nina Petrova</tspan><tspan fill="#475569" font-size="9.5"> · Personal Website Engineer</tspan></text>
+<rect x="322" y="306" width="42" height="18" rx="3" fill="#F59E0B"><title>Nina Petrova · Research &amp; discovery: Partial</title></rect>
+<text x="343.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="368" y="306" width="42" height="18" rx="3" fill="#3B82F6"><title>Nina Petrova · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="306" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nina Petrova · Strategic planning: None</title></rect>
+<rect x="460" y="306" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nina Petrova · Decision support: None</title></rect>
+<rect x="506" y="306" width="42" height="18" rx="3" fill="#10B981"><title>Nina Petrova · Workflow execution: Verified</title></rect>
+<text x="527.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="306" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nina Petrova · Business intelligence: None</title></rect>
+<rect x="598" y="306" width="42" height="18" rx="3" fill="#10B981"><title>Nina Petrova · Software engineering: Verified</title></rect>
+<text x="619.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="644" y="306" width="42" height="18" rx="3" fill="#10B981"><title>Nina Petrova · Infrastructure mgmt: Verified</title></rect>
+<text x="665.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="690" y="306" width="42" height="18" rx="3" fill="#10B981"><title>Nina Petrova · Cybersecurity: Verified</title></rect>
+<text x="711.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="736" y="306" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nina Petrova · Financial analysis: None</title></rect>
+<rect x="782" y="306" width="42" height="18" rx="3" fill="#10B981"><title>Nina Petrova · Professional development: Verified</title></rect>
+<text x="803.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="828" y="306" width="42" height="18" rx="3" fill="#F59E0B"><title>Nina Petrova · Communication: Partial</title></rect>
+<text x="849.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="874" y="306" width="42" height="18" rx="3" fill="#10B981"><title>Nina Petrova · Report generation: Verified</title></rect>
+<text x="895.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="920" y="306" width="42" height="18" rx="3" fill="#10B981"><title>Nina Petrova · Data processing: Verified</title></rect>
+<text x="941.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="966" y="306" width="42" height="18" rx="3" fill="#F59E0B"><title>Nina Petrova · Knowledge management: Partial</title></rect>
+<text x="987.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1012" y="306" width="42" height="18" rx="3" fill="#10B981"><title>Nina Petrova · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="306" width="42" height="18" rx="3" fill="#3B82F6"><title>Nina Petrova · Cross-agent collaboration: Configured</title></rect>
+<text x="1079.0" y="318.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<line x1="0" x2="1112" y1="326" y2="326" stroke="#94A3B8" stroke-width="0.8"/>
+<rect x="0" y="329" width="5" height="16" fill="#F59E0B"/>
+<circle cx="16" cy="337.0" r="4.5" fill="#F59E0B"/>
+<text x="26" y="341.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Sofia Mendes</tspan><tspan fill="#475569" font-size="9.5"> · Business Operations Director</tspan></text>
+<rect x="322" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Research &amp; discovery: Partial</title></rect>
+<text x="343.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="368" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Reasoning &amp; analysis: Partial</title></rect>
+<text x="389.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="414" y="328" width="42" height="18" rx="3" fill="#E2E8F0"><title>Sofia Mendes · Strategic planning: None</title></rect>
+<rect x="460" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Decision support: Partial</title></rect>
+<text x="481.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="506" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Workflow execution: Partial</title></rect>
+<text x="527.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="552" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Business intelligence: Partial</title></rect>
+<text x="573.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="598" y="328" width="42" height="18" rx="3" fill="#E2E8F0"><title>Sofia Mendes · Software engineering: None</title></rect>
+<rect x="644" y="328" width="42" height="18" rx="3" fill="#E2E8F0"><title>Sofia Mendes · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="328" width="42" height="18" rx="3" fill="#E2E8F0"><title>Sofia Mendes · Cybersecurity: None</title></rect>
+<rect x="736" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Financial analysis: Partial</title></rect>
+<text x="757.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="782" y="328" width="42" height="18" rx="3" fill="#E2E8F0"><title>Sofia Mendes · Professional development: None</title></rect>
+<rect x="828" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Communication: Partial</title></rect>
+<text x="849.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="874" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Report generation: Partial</title></rect>
+<text x="895.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="920" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Data processing: Partial</title></rect>
+<text x="941.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="966" y="328" width="42" height="18" rx="3" fill="#E2E8F0"><title>Sofia Mendes · Knowledge management: None</title></rect>
+<rect x="1012" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Autonomous monitoring: Partial</title></rect>
+<text x="1033.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1058" y="328" width="42" height="18" rx="3" fill="#F59E0B"><title>Sofia Mendes · Cross-agent collaboration: Partial</title></rect>
+<text x="1079.0" y="340.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="0" y="351" width="5" height="16" fill="#F59E0B"/>
+<circle cx="16" cy="359.0" r="4.5" fill="#64748B"/>
+<text x="26" y="363.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Andre Thompson</tspan><tspan fill="#475569" font-size="9.5"> · Business Performance Analyst</tspan></text>
+<rect x="322" y="350" width="42" height="18" rx="3" fill="#3B82F6"><title>Andre Thompson · Research &amp; discovery: Configured</title></rect>
+<text x="343.0" y="362.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="368" y="350" width="42" height="18" rx="3" fill="#3B82F6"><title>Andre Thompson · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="362.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Strategic planning: None</title></rect>
+<rect x="460" y="350" width="42" height="18" rx="3" fill="#3B82F6"><title>Andre Thompson · Decision support: Configured</title></rect>
+<text x="481.0" y="362.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="506" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Workflow execution: None</title></rect>
+<rect x="552" y="350" width="42" height="18" rx="3" fill="#3B82F6"><title>Andre Thompson · Business intelligence: Configured</title></rect>
+<text x="573.0" y="362.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="598" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Software engineering: None</title></rect>
+<rect x="644" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Cybersecurity: None</title></rect>
+<rect x="736" y="350" width="42" height="18" rx="3" fill="#3B82F6"><title>Andre Thompson · Financial analysis: Configured</title></rect>
+<text x="757.0" y="362.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="782" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Professional development: None</title></rect>
+<rect x="828" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Communication: None</title></rect>
+<rect x="874" y="350" width="42" height="18" rx="3" fill="#3B82F6"><title>Andre Thompson · Report generation: Configured</title></rect>
+<text x="895.0" y="362.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Data processing: None</title></rect>
+<rect x="966" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Knowledge management: None</title></rect>
+<rect x="1012" y="350" width="42" height="18" rx="3" fill="#E2E8F0"><title>Andre Thompson · Autonomous monitoring: None</title></rect>
+<rect x="1058" y="350" width="42" height="18" rx="3" fill="#3B82F6"><title>Andre Thompson · Cross-agent collaboration: Configured</title></rect>
+<text x="1079.0" y="362.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="0" y="373" width="5" height="16" fill="#F59E0B"/>
+<circle cx="16" cy="381.0" r="4.5" fill="#10B981"/>
+<text x="26" y="385.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Claire Dubois</tspan><tspan fill="#475569" font-size="9.5"> · Client Relations Specialist</tspan></text>
+<rect x="322" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Research &amp; discovery: None</title></rect>
+<rect x="368" y="372" width="42" height="18" rx="3" fill="#F59E0B"><title>Claire Dubois · Reasoning &amp; analysis: Partial</title></rect>
+<text x="389.0" y="384.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="414" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Strategic planning: None</title></rect>
+<rect x="460" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Decision support: None</title></rect>
+<rect x="506" y="372" width="42" height="18" rx="3" fill="#10B981"><title>Claire Dubois · Workflow execution: Verified</title></rect>
+<text x="527.0" y="384.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="372" width="42" height="18" rx="3" fill="#F59E0B"><title>Claire Dubois · Business intelligence: Partial</title></rect>
+<text x="573.0" y="384.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="598" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Software engineering: None</title></rect>
+<rect x="644" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Cybersecurity: None</title></rect>
+<rect x="736" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Financial analysis: None</title></rect>
+<rect x="782" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Professional development: None</title></rect>
+<rect x="828" y="372" width="42" height="18" rx="3" fill="#10B981"><title>Claire Dubois · Communication: Verified</title></rect>
+<text x="849.0" y="384.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="874" y="372" width="42" height="18" rx="3" fill="#10B981"><title>Claire Dubois · Report generation: Verified</title></rect>
+<text x="895.0" y="384.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="920" y="372" width="42" height="18" rx="3" fill="#10B981"><title>Claire Dubois · Data processing: Verified</title></rect>
+<text x="941.0" y="384.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="966" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Knowledge management: None</title></rect>
+<rect x="1012" y="372" width="42" height="18" rx="3" fill="#10B981"><title>Claire Dubois · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="384.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="372" width="42" height="18" rx="3" fill="#E2E8F0"><title>Claire Dubois · Cross-agent collaboration: None</title></rect>
+<rect x="0" y="395" width="5" height="16" fill="#F59E0B"/>
+<circle cx="16" cy="403.0" r="4.5" fill="#10B981"/>
+<text x="26" y="407.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Mateo Rossi</tspan><tspan fill="#475569" font-size="9.5"> · Commerce Specialist</tspan></text>
+<rect x="322" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Research &amp; discovery: None</title></rect>
+<rect x="368" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Reasoning &amp; analysis: None</title></rect>
+<rect x="414" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Strategic planning: None</title></rect>
+<rect x="460" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Decision support: None</title></rect>
+<rect x="506" y="394" width="42" height="18" rx="3" fill="#10B981"><title>Mateo Rossi · Workflow execution: Verified</title></rect>
+<text x="527.0" y="406.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Business intelligence: None</title></rect>
+<rect x="598" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Software engineering: None</title></rect>
+<rect x="644" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Cybersecurity: None</title></rect>
+<rect x="736" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Financial analysis: None</title></rect>
+<rect x="782" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Professional development: None</title></rect>
+<rect x="828" y="394" width="42" height="18" rx="3" fill="#10B981"><title>Mateo Rossi · Communication: Verified</title></rect>
+<text x="849.0" y="406.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="874" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Report generation: None</title></rect>
+<rect x="920" y="394" width="42" height="18" rx="3" fill="#F59E0B"><title>Mateo Rossi · Data processing: Partial</title></rect>
+<text x="941.0" y="406.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="966" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Knowledge management: None</title></rect>
+<rect x="1012" y="394" width="42" height="18" rx="3" fill="#F59E0B"><title>Mateo Rossi · Autonomous monitoring: Partial</title></rect>
+<text x="1033.0" y="406.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1058" y="394" width="42" height="18" rx="3" fill="#E2E8F0"><title>Mateo Rossi · Cross-agent collaboration: None</title></rect>
+<line x1="0" x2="1112" y1="414" y2="414" stroke="#94A3B8" stroke-width="0.8"/>
+<rect x="0" y="417" width="5" height="16" fill="#34D399"/>
+<circle cx="16" cy="425.0" r="4.5" fill="#10B981"/>
+<text x="26" y="429.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Leila Haddad</tspan><tspan fill="#475569" font-size="9.5"> · Product Innovation Lead</tspan></text>
+<rect x="322" y="416" width="42" height="18" rx="3" fill="#10B981"><title>Leila Haddad · Research &amp; discovery: Verified</title></rect>
+<text x="343.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="368" y="416" width="42" height="18" rx="3" fill="#10B981"><title>Leila Haddad · Reasoning &amp; analysis: Verified</title></rect>
+<text x="389.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="414" y="416" width="42" height="18" rx="3" fill="#10B981"><title>Leila Haddad · Strategic planning: Verified</title></rect>
+<text x="435.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="460" y="416" width="42" height="18" rx="3" fill="#10B981"><title>Leila Haddad · Decision support: Verified</title></rect>
+<text x="481.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="506" y="416" width="42" height="18" rx="3" fill="#10B981"><title>Leila Haddad · Workflow execution: Verified</title></rect>
+<text x="527.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="416" width="42" height="18" rx="3" fill="#F59E0B"><title>Leila Haddad · Business intelligence: Partial</title></rect>
+<text x="573.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="598" y="416" width="42" height="18" rx="3" fill="#E2E8F0"><title>Leila Haddad · Software engineering: None</title></rect>
+<rect x="644" y="416" width="42" height="18" rx="3" fill="#E2E8F0"><title>Leila Haddad · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="416" width="42" height="18" rx="3" fill="#E2E8F0"><title>Leila Haddad · Cybersecurity: None</title></rect>
+<rect x="736" y="416" width="42" height="18" rx="3" fill="#F59E0B"><title>Leila Haddad · Financial analysis: Partial</title></rect>
+<text x="757.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="782" y="416" width="42" height="18" rx="3" fill="#E2E8F0"><title>Leila Haddad · Professional development: None</title></rect>
+<rect x="828" y="416" width="42" height="18" rx="3" fill="#10B981"><title>Leila Haddad · Communication: Verified</title></rect>
+<text x="849.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="874" y="416" width="42" height="18" rx="3" fill="#10B981"><title>Leila Haddad · Report generation: Verified</title></rect>
+<text x="895.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="920" y="416" width="42" height="18" rx="3" fill="#F59E0B"><title>Leila Haddad · Data processing: Partial</title></rect>
+<text x="941.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="966" y="416" width="42" height="18" rx="3" fill="#10B981"><title>Leila Haddad · Knowledge management: Verified</title></rect>
+<text x="987.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1012" y="416" width="42" height="18" rx="3" fill="#E2E8F0"><title>Leila Haddad · Autonomous monitoring: None</title></rect>
+<rect x="1058" y="416" width="42" height="18" rx="3" fill="#10B981"><title>Leila Haddad · Cross-agent collaboration: Verified</title></rect>
+<text x="1079.0" y="428.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="0" y="439" width="5" height="16" fill="#34D399"/>
+<circle cx="16" cy="447.0" r="4.5" fill="#F59E0B"/>
+<text x="26" y="451.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Nadia Ferreira</tspan><tspan fill="#475569" font-size="9.5"> · Market &amp; Growth Analyst</tspan></text>
+<rect x="322" y="438" width="42" height="18" rx="3" fill="#F59E0B"><title>Nadia Ferreira · Research &amp; discovery: Partial</title></rect>
+<text x="343.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="368" y="438" width="42" height="18" rx="3" fill="#3B82F6"><title>Nadia Ferreira · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="438" width="42" height="18" rx="3" fill="#3B82F6"><title>Nadia Ferreira · Strategic planning: Configured</title></rect>
+<text x="435.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="460" y="438" width="42" height="18" rx="3" fill="#F59E0B"><title>Nadia Ferreira · Decision support: Partial</title></rect>
+<text x="481.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="506" y="438" width="42" height="18" rx="3" fill="#10B981"><title>Nadia Ferreira · Workflow execution: Verified</title></rect>
+<text x="527.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="438" width="42" height="18" rx="3" fill="#10B981"><title>Nadia Ferreira · Business intelligence: Verified</title></rect>
+<text x="573.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="598" y="438" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nadia Ferreira · Software engineering: None</title></rect>
+<rect x="644" y="438" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nadia Ferreira · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="438" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nadia Ferreira · Cybersecurity: None</title></rect>
+<rect x="736" y="438" width="42" height="18" rx="3" fill="#3B82F6"><title>Nadia Ferreira · Financial analysis: Configured</title></rect>
+<text x="757.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="782" y="438" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nadia Ferreira · Professional development: None</title></rect>
+<rect x="828" y="438" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nadia Ferreira · Communication: None</title></rect>
+<rect x="874" y="438" width="42" height="18" rx="3" fill="#10B981"><title>Nadia Ferreira · Report generation: Verified</title></rect>
+<text x="895.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="920" y="438" width="42" height="18" rx="3" fill="#10B981"><title>Nadia Ferreira · Data processing: Verified</title></rect>
+<text x="941.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="966" y="438" width="42" height="18" rx="3" fill="#E2E8F0"><title>Nadia Ferreira · Knowledge management: None</title></rect>
+<rect x="1012" y="438" width="42" height="18" rx="3" fill="#10B981"><title>Nadia Ferreira · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="438" width="42" height="18" rx="3" fill="#F59E0B"><title>Nadia Ferreira · Cross-agent collaboration: Partial</title></rect>
+<text x="1079.0" y="450.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<line x1="0" x2="1112" y1="458" y2="458" stroke="#94A3B8" stroke-width="0.8"/>
+<rect x="0" y="461" width="5" height="16" fill="#60A5FA"/>
+<circle cx="16" cy="469.0" r="4.5" fill="#10B981"/>
+<text x="26" y="473.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Daniel Okafor</tspan><tspan fill="#475569" font-size="9.5"> · Engineering Director</tspan></text>
+<rect x="322" y="460" width="42" height="18" rx="3" fill="#E2E8F0"><title>Daniel Okafor · Research &amp; discovery: None</title></rect>
+<rect x="368" y="460" width="42" height="18" rx="3" fill="#E2E8F0"><title>Daniel Okafor · Reasoning &amp; analysis: None</title></rect>
+<rect x="414" y="460" width="42" height="18" rx="3" fill="#E2E8F0"><title>Daniel Okafor · Strategic planning: None</title></rect>
+<rect x="460" y="460" width="42" height="18" rx="3" fill="#F59E0B"><title>Daniel Okafor · Decision support: Partial</title></rect>
+<text x="481.0" y="472.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="506" y="460" width="42" height="18" rx="3" fill="#10B981"><title>Daniel Okafor · Workflow execution: Verified</title></rect>
+<text x="527.0" y="472.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="460" width="42" height="18" rx="3" fill="#E2E8F0"><title>Daniel Okafor · Business intelligence: None</title></rect>
+<rect x="598" y="460" width="42" height="18" rx="3" fill="#10B981"><title>Daniel Okafor · Software engineering: Verified</title></rect>
+<text x="619.0" y="472.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="644" y="460" width="42" height="18" rx="3" fill="#10B981"><title>Daniel Okafor · Infrastructure mgmt: Verified</title></rect>
+<text x="665.0" y="472.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="690" y="460" width="42" height="18" rx="3" fill="#F59E0B"><title>Daniel Okafor · Cybersecurity: Partial</title></rect>
+<text x="711.0" y="472.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="736" y="460" width="42" height="18" rx="3" fill="#E2E8F0"><title>Daniel Okafor · Financial analysis: None</title></rect>
+<rect x="782" y="460" width="42" height="18" rx="3" fill="#E2E8F0"><title>Daniel Okafor · Professional development: None</title></rect>
+<rect x="828" y="460" width="42" height="18" rx="3" fill="#E2E8F0"><title>Daniel Okafor · Communication: None</title></rect>
+<rect x="874" y="460" width="42" height="18" rx="3" fill="#10B981"><title>Daniel Okafor · Report generation: Verified</title></rect>
+<text x="895.0" y="472.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="920" y="460" width="42" height="18" rx="3" fill="#E2E8F0"><title>Daniel Okafor · Data processing: None</title></rect>
+<rect x="966" y="460" width="42" height="18" rx="3" fill="#E2E8F0"><title>Daniel Okafor · Knowledge management: None</title></rect>
+<rect x="1012" y="460" width="42" height="18" rx="3" fill="#10B981"><title>Daniel Okafor · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="472.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="460" width="42" height="18" rx="3" fill="#F59E0B"><title>Daniel Okafor · Cross-agent collaboration: Partial</title></rect>
+<text x="1079.0" y="472.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="0" y="483" width="5" height="16" fill="#60A5FA"/>
+<circle cx="16" cy="491.0" r="4.5" fill="#F59E0B"/>
+<text x="26" y="495.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Samuel Asante</tspan><tspan fill="#475569" font-size="9.5"> · Repository Intelligence Specialist</tspan></text>
+<rect x="322" y="482" width="42" height="18" rx="3" fill="#3B82F6"><title>Samuel Asante · Research &amp; discovery: Configured</title></rect>
+<text x="343.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="368" y="482" width="42" height="18" rx="3" fill="#3B82F6"><title>Samuel Asante · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="482" width="42" height="18" rx="3" fill="#E2E8F0"><title>Samuel Asante · Strategic planning: None</title></rect>
+<rect x="460" y="482" width="42" height="18" rx="3" fill="#3B82F6"><title>Samuel Asante · Decision support: Configured</title></rect>
+<text x="481.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="506" y="482" width="42" height="18" rx="3" fill="#10B981"><title>Samuel Asante · Workflow execution: Verified</title></rect>
+<text x="527.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="482" width="42" height="18" rx="3" fill="#E2E8F0"><title>Samuel Asante · Business intelligence: None</title></rect>
+<rect x="598" y="482" width="42" height="18" rx="3" fill="#3B82F6"><title>Samuel Asante · Software engineering: Configured</title></rect>
+<text x="619.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="644" y="482" width="42" height="18" rx="3" fill="#E2E8F0"><title>Samuel Asante · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="482" width="42" height="18" rx="3" fill="#3B82F6"><title>Samuel Asante · Cybersecurity: Configured</title></rect>
+<text x="711.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="736" y="482" width="42" height="18" rx="3" fill="#E2E8F0"><title>Samuel Asante · Financial analysis: None</title></rect>
+<rect x="782" y="482" width="42" height="18" rx="3" fill="#E2E8F0"><title>Samuel Asante · Professional development: None</title></rect>
+<rect x="828" y="482" width="42" height="18" rx="3" fill="#E2E8F0"><title>Samuel Asante · Communication: None</title></rect>
+<rect x="874" y="482" width="42" height="18" rx="3" fill="#3B82F6"><title>Samuel Asante · Report generation: Configured</title></rect>
+<text x="895.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="482" width="42" height="18" rx="3" fill="#3B82F6"><title>Samuel Asante · Data processing: Configured</title></rect>
+<text x="941.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="966" y="482" width="42" height="18" rx="3" fill="#3B82F6"><title>Samuel Asante · Knowledge management: Configured</title></rect>
+<text x="987.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="1012" y="482" width="42" height="18" rx="3" fill="#10B981"><title>Samuel Asante · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="482" width="42" height="18" rx="3" fill="#F59E0B"><title>Samuel Asante · Cross-agent collaboration: Partial</title></rect>
+<text x="1079.0" y="494.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="0" y="505" width="5" height="16" fill="#60A5FA"/>
+<circle cx="16" cy="513.0" r="4.5" fill="#F59E0B"/>
+<text x="26" y="517.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Margaret Lindqvist</tspan><tspan fill="#475569" font-size="9.5"> · Engineering Quality Reviewer</tspan></text>
+<rect x="322" y="504" width="42" height="18" rx="3" fill="#E2E8F0"><title>Margaret Lindqvist · Research &amp; discovery: None</title></rect>
+<rect x="368" y="504" width="42" height="18" rx="3" fill="#3B82F6"><title>Margaret Lindqvist · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="504" width="42" height="18" rx="3" fill="#3B82F6"><title>Margaret Lindqvist · Strategic planning: Configured</title></rect>
+<text x="435.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="460" y="504" width="42" height="18" rx="3" fill="#3B82F6"><title>Margaret Lindqvist · Decision support: Configured</title></rect>
+<text x="481.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="506" y="504" width="42" height="18" rx="3" fill="#E2E8F0"><title>Margaret Lindqvist · Workflow execution: None</title></rect>
+<rect x="552" y="504" width="42" height="18" rx="3" fill="#E2E8F0"><title>Margaret Lindqvist · Business intelligence: None</title></rect>
+<rect x="598" y="504" width="42" height="18" rx="3" fill="#10B981"><title>Margaret Lindqvist · Software engineering: Verified</title></rect>
+<text x="619.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="644" y="504" width="42" height="18" rx="3" fill="#3B82F6"><title>Margaret Lindqvist · Infrastructure mgmt: Configured</title></rect>
+<text x="665.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="690" y="504" width="42" height="18" rx="3" fill="#3B82F6"><title>Margaret Lindqvist · Cybersecurity: Configured</title></rect>
+<text x="711.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="736" y="504" width="42" height="18" rx="3" fill="#E2E8F0"><title>Margaret Lindqvist · Financial analysis: None</title></rect>
+<rect x="782" y="504" width="42" height="18" rx="3" fill="#E2E8F0"><title>Margaret Lindqvist · Professional development: None</title></rect>
+<rect x="828" y="504" width="42" height="18" rx="3" fill="#E2E8F0"><title>Margaret Lindqvist · Communication: None</title></rect>
+<rect x="874" y="504" width="42" height="18" rx="3" fill="#3B82F6"><title>Margaret Lindqvist · Report generation: Configured</title></rect>
+<text x="895.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="504" width="42" height="18" rx="3" fill="#E2E8F0"><title>Margaret Lindqvist · Data processing: None</title></rect>
+<rect x="966" y="504" width="42" height="18" rx="3" fill="#3B82F6"><title>Margaret Lindqvist · Knowledge management: Configured</title></rect>
+<text x="987.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="1012" y="504" width="42" height="18" rx="3" fill="#10B981"><title>Margaret Lindqvist · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="504" width="42" height="18" rx="3" fill="#3B82F6"><title>Margaret Lindqvist · Cross-agent collaboration: Configured</title></rect>
+<text x="1079.0" y="516.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="0" y="527" width="5" height="16" fill="#60A5FA"/>
+<circle cx="16" cy="535.0" r="4.5" fill="#3B82F6"/>
+<text x="26" y="539.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Hana Kobayashi</tspan><tspan fill="#475569" font-size="9.5"> · Release Specialist</tspan></text>
+<rect x="322" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Research &amp; discovery: None</title></rect>
+<rect x="368" y="526" width="42" height="18" rx="3" fill="#3B82F6"><title>Hana Kobayashi · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="538.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Strategic planning: None</title></rect>
+<rect x="460" y="526" width="42" height="18" rx="3" fill="#3B82F6"><title>Hana Kobayashi · Decision support: Configured</title></rect>
+<text x="481.0" y="538.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="506" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Workflow execution: None</title></rect>
+<rect x="552" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Business intelligence: None</title></rect>
+<rect x="598" y="526" width="42" height="18" rx="3" fill="#3B82F6"><title>Hana Kobayashi · Software engineering: Configured</title></rect>
+<text x="619.0" y="538.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="644" y="526" width="42" height="18" rx="3" fill="#3B82F6"><title>Hana Kobayashi · Infrastructure mgmt: Configured</title></rect>
+<text x="665.0" y="538.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="690" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Cybersecurity: None</title></rect>
+<rect x="736" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Financial analysis: None</title></rect>
+<rect x="782" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Professional development: None</title></rect>
+<rect x="828" y="526" width="42" height="18" rx="3" fill="#3B82F6"><title>Hana Kobayashi · Communication: Configured</title></rect>
+<text x="849.0" y="538.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="874" y="526" width="42" height="18" rx="3" fill="#3B82F6"><title>Hana Kobayashi · Report generation: Configured</title></rect>
+<text x="895.0" y="538.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Data processing: None</title></rect>
+<rect x="966" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Knowledge management: None</title></rect>
+<rect x="1012" y="526" width="42" height="18" rx="3" fill="#E2E8F0"><title>Hana Kobayashi · Autonomous monitoring: None</title></rect>
+<rect x="1058" y="526" width="42" height="18" rx="3" fill="#3B82F6"><title>Hana Kobayashi · Cross-agent collaboration: Configured</title></rect>
+<text x="1079.0" y="538.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="0" y="549" width="5" height="16" fill="#60A5FA"/>
+<circle cx="16" cy="557.0" r="4.5" fill="#64748B"/>
+<text x="26" y="561.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Tomás Herrera</tspan><tspan fill="#475569" font-size="9.5"> · Production Operations Specialist</tspan></text>
+<rect x="322" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Research &amp; discovery: None</title></rect>
+<rect x="368" y="548" width="42" height="18" rx="3" fill="#3B82F6"><title>Tomás Herrera · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="560.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Strategic planning: None</title></rect>
+<rect x="460" y="548" width="42" height="18" rx="3" fill="#3B82F6"><title>Tomás Herrera · Decision support: Configured</title></rect>
+<text x="481.0" y="560.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="506" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Workflow execution: None</title></rect>
+<rect x="552" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Business intelligence: None</title></rect>
+<rect x="598" y="548" width="42" height="18" rx="3" fill="#3B82F6"><title>Tomás Herrera · Software engineering: Configured</title></rect>
+<text x="619.0" y="560.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="644" y="548" width="42" height="18" rx="3" fill="#3B82F6"><title>Tomás Herrera · Infrastructure mgmt: Configured</title></rect>
+<text x="665.0" y="560.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="690" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Cybersecurity: None</title></rect>
+<rect x="736" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Financial analysis: None</title></rect>
+<rect x="782" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Professional development: None</title></rect>
+<rect x="828" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Communication: None</title></rect>
+<rect x="874" y="548" width="42" height="18" rx="3" fill="#3B82F6"><title>Tomás Herrera · Report generation: Configured</title></rect>
+<text x="895.0" y="560.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Data processing: None</title></rect>
+<rect x="966" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Knowledge management: None</title></rect>
+<rect x="1012" y="548" width="42" height="18" rx="3" fill="#E2E8F0"><title>Tomás Herrera · Autonomous monitoring: None</title></rect>
+<rect x="1058" y="548" width="42" height="18" rx="3" fill="#3B82F6"><title>Tomás Herrera · Cross-agent collaboration: Configured</title></rect>
+<text x="1079.0" y="560.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="0" y="571" width="5" height="16" fill="#60A5FA"/>
+<circle cx="16" cy="579.0" r="4.5" fill="#F59E0B"/>
+<text x="26" y="583.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Eleanor Park</tspan><tspan fill="#475569" font-size="9.5"> · Knowledge Engineer</tspan></text>
+<rect x="322" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Research &amp; discovery: None</title></rect>
+<rect x="368" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Reasoning &amp; analysis: None</title></rect>
+<rect x="414" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Strategic planning: None</title></rect>
+<rect x="460" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Decision support: None</title></rect>
+<rect x="506" y="570" width="42" height="18" rx="3" fill="#10B981"><title>Eleanor Park · Workflow execution: Verified</title></rect>
+<text x="527.0" y="582.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Business intelligence: None</title></rect>
+<rect x="598" y="570" width="42" height="18" rx="3" fill="#F59E0B"><title>Eleanor Park · Software engineering: Partial</title></rect>
+<text x="619.0" y="582.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="644" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Cybersecurity: None</title></rect>
+<rect x="736" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Financial analysis: None</title></rect>
+<rect x="782" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Professional development: None</title></rect>
+<rect x="828" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Communication: None</title></rect>
+<rect x="874" y="570" width="42" height="18" rx="3" fill="#F59E0B"><title>Eleanor Park · Report generation: Partial</title></rect>
+<text x="895.0" y="582.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="920" y="570" width="42" height="18" rx="3" fill="#F59E0B"><title>Eleanor Park · Data processing: Partial</title></rect>
+<text x="941.0" y="582.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="966" y="570" width="42" height="18" rx="3" fill="#F59E0B"><title>Eleanor Park · Knowledge management: Partial</title></rect>
+<text x="987.0" y="582.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1012" y="570" width="42" height="18" rx="3" fill="#F59E0B"><title>Eleanor Park · Autonomous monitoring: Partial</title></rect>
+<text x="1033.0" y="582.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1058" y="570" width="42" height="18" rx="3" fill="#E2E8F0"><title>Eleanor Park · Cross-agent collaboration: None</title></rect>
+<line x1="0" x2="1112" y1="590" y2="590" stroke="#94A3B8" stroke-width="0.8"/>
+<rect x="0" y="593" width="5" height="16" fill="#F87171"/>
+<circle cx="16" cy="601.0" r="4.5" fill="#10B981"/>
+<text x="26" y="605.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Priya Raman</tspan><tspan fill="#475569" font-size="9.5"> · Reliability &amp; Security Director</tspan></text>
+<rect x="322" y="592" width="42" height="18" rx="3" fill="#E2E8F0"><title>Priya Raman · Research &amp; discovery: None</title></rect>
+<rect x="368" y="592" width="42" height="18" rx="3" fill="#F59E0B"><title>Priya Raman · Reasoning &amp; analysis: Partial</title></rect>
+<text x="389.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="414" y="592" width="42" height="18" rx="3" fill="#E2E8F0"><title>Priya Raman · Strategic planning: None</title></rect>
+<rect x="460" y="592" width="42" height="18" rx="3" fill="#F59E0B"><title>Priya Raman · Decision support: Partial</title></rect>
+<text x="481.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="506" y="592" width="42" height="18" rx="3" fill="#10B981"><title>Priya Raman · Workflow execution: Verified</title></rect>
+<text x="527.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="592" width="42" height="18" rx="3" fill="#E2E8F0"><title>Priya Raman · Business intelligence: None</title></rect>
+<rect x="598" y="592" width="42" height="18" rx="3" fill="#E2E8F0"><title>Priya Raman · Software engineering: None</title></rect>
+<rect x="644" y="592" width="42" height="18" rx="3" fill="#10B981"><title>Priya Raman · Infrastructure mgmt: Verified</title></rect>
+<text x="665.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="690" y="592" width="42" height="18" rx="3" fill="#F59E0B"><title>Priya Raman · Cybersecurity: Partial</title></rect>
+<text x="711.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="736" y="592" width="42" height="18" rx="3" fill="#E2E8F0"><title>Priya Raman · Financial analysis: None</title></rect>
+<rect x="782" y="592" width="42" height="18" rx="3" fill="#E2E8F0"><title>Priya Raman · Professional development: None</title></rect>
+<rect x="828" y="592" width="42" height="18" rx="3" fill="#E2E8F0"><title>Priya Raman · Communication: None</title></rect>
+<rect x="874" y="592" width="42" height="18" rx="3" fill="#10B981"><title>Priya Raman · Report generation: Verified</title></rect>
+<text x="895.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="920" y="592" width="42" height="18" rx="3" fill="#10B981"><title>Priya Raman · Data processing: Verified</title></rect>
+<text x="941.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="966" y="592" width="42" height="18" rx="3" fill="#F59E0B"><title>Priya Raman · Knowledge management: Partial</title></rect>
+<text x="987.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="1012" y="592" width="42" height="18" rx="3" fill="#10B981"><title>Priya Raman · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="592" width="42" height="18" rx="3" fill="#F59E0B"><title>Priya Raman · Cross-agent collaboration: Partial</title></rect>
+<text x="1079.0" y="604.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="0" y="615" width="5" height="16" fill="#F87171"/>
+<circle cx="16" cy="623.0" r="4.5" fill="#10B981"/>
+<text x="26" y="627.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Connor Walsh</tspan><tspan fill="#475569" font-size="9.5"> · Cybersecurity Specialist</tspan></text>
+<rect x="322" y="614" width="42" height="18" rx="3" fill="#F59E0B"><title>Connor Walsh · Research &amp; discovery: Partial</title></rect>
+<text x="343.0" y="626.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="368" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Reasoning &amp; analysis: None</title></rect>
+<rect x="414" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Strategic planning: None</title></rect>
+<rect x="460" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Decision support: None</title></rect>
+<rect x="506" y="614" width="42" height="18" rx="3" fill="#10B981"><title>Connor Walsh · Workflow execution: Verified</title></rect>
+<text x="527.0" y="626.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="552" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Business intelligence: None</title></rect>
+<rect x="598" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Software engineering: None</title></rect>
+<rect x="644" y="614" width="42" height="18" rx="3" fill="#F59E0B"><title>Connor Walsh · Infrastructure mgmt: Partial</title></rect>
+<text x="665.0" y="626.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">P</text>
+<rect x="690" y="614" width="42" height="18" rx="3" fill="#10B981"><title>Connor Walsh · Cybersecurity: Verified</title></rect>
+<text x="711.0" y="626.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="736" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Financial analysis: None</title></rect>
+<rect x="782" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Professional development: None</title></rect>
+<rect x="828" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Communication: None</title></rect>
+<rect x="874" y="614" width="42" height="18" rx="3" fill="#10B981"><title>Connor Walsh · Report generation: Verified</title></rect>
+<text x="895.0" y="626.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="920" y="614" width="42" height="18" rx="3" fill="#10B981"><title>Connor Walsh · Data processing: Verified</title></rect>
+<text x="941.0" y="626.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="966" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Knowledge management: None</title></rect>
+<rect x="1012" y="614" width="42" height="18" rx="3" fill="#10B981"><title>Connor Walsh · Autonomous monitoring: Verified</title></rect>
+<text x="1033.0" y="626.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">V</text>
+<rect x="1058" y="614" width="42" height="18" rx="3" fill="#E2E8F0"><title>Connor Walsh · Cross-agent collaboration: None</title></rect>
+<line x1="0" x2="1112" y1="634" y2="634" stroke="#94A3B8" stroke-width="0.8"/>
+<rect x="0" y="637" width="5" height="16" fill="#FACC15"/>
+<circle cx="16" cy="645.0" r="4.5" fill="#3B82F6"/>
+<text x="26" y="649.0" font-size="11" fill="#0B1B33"><tspan font-weight="600">Marcus Reid</tspan><tspan fill="#475569" font-size="9.5"> · Financial Intelligence Analyst</tspan></text>
+<rect x="322" y="636" width="42" height="18" rx="3" fill="#3B82F6"><title>Marcus Reid · Research &amp; discovery: Configured</title></rect>
+<text x="343.0" y="648.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="368" y="636" width="42" height="18" rx="3" fill="#3B82F6"><title>Marcus Reid · Reasoning &amp; analysis: Configured</title></rect>
+<text x="389.0" y="648.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="414" y="636" width="42" height="18" rx="3" fill="#E2E8F0"><title>Marcus Reid · Strategic planning: None</title></rect>
+<rect x="460" y="636" width="42" height="18" rx="3" fill="#3B82F6"><title>Marcus Reid · Decision support: Configured</title></rect>
+<text x="481.0" y="648.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="506" y="636" width="42" height="18" rx="3" fill="#EF4444"><title>Marcus Reid · Workflow execution: Blocked</title></rect>
+<text x="527.0" y="648.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">B</text>
+<rect x="552" y="636" width="42" height="18" rx="3" fill="#E2E8F0"><title>Marcus Reid · Business intelligence: None</title></rect>
+<rect x="598" y="636" width="42" height="18" rx="3" fill="#E2E8F0"><title>Marcus Reid · Software engineering: None</title></rect>
+<rect x="644" y="636" width="42" height="18" rx="3" fill="#E2E8F0"><title>Marcus Reid · Infrastructure mgmt: None</title></rect>
+<rect x="690" y="636" width="42" height="18" rx="3" fill="#E2E8F0"><title>Marcus Reid · Cybersecurity: None</title></rect>
+<rect x="736" y="636" width="42" height="18" rx="3" fill="#3B82F6"><title>Marcus Reid · Financial analysis: Configured</title></rect>
+<text x="757.0" y="648.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="782" y="636" width="42" height="18" rx="3" fill="#E2E8F0"><title>Marcus Reid · Professional development: None</title></rect>
+<rect x="828" y="636" width="42" height="18" rx="3" fill="#E2E8F0"><title>Marcus Reid · Communication: None</title></rect>
+<rect x="874" y="636" width="42" height="18" rx="3" fill="#3B82F6"><title>Marcus Reid · Report generation: Configured</title></rect>
+<text x="895.0" y="648.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="920" y="636" width="42" height="18" rx="3" fill="#3B82F6"><title>Marcus Reid · Data processing: Configured</title></rect>
+<text x="941.0" y="648.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="966" y="636" width="42" height="18" rx="3" fill="#E2E8F0"><title>Marcus Reid · Knowledge management: None</title></rect>
+<rect x="1012" y="636" width="42" height="18" rx="3" fill="#3B82F6"><title>Marcus Reid · Autonomous monitoring: Configured</title></rect>
+<text x="1033.0" y="648.5" font-size="9" text-anchor="middle" fill="white" font-weight="600">C</text>
+<rect x="1058" y="636" width="42" height="18" rx="3" fill="#E2E8F0"><title>Marcus Reid · Cross-agent collaboration: None</title></rect>
+</svg>
