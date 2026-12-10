@@ -1,1 +1,1 @@
-- 2026-12-10 · Missions now show "How it will run" right above Approve, and Organizational Learning uses the Journey layout: scores from live missions, the agents' lessons with Verify or Dismiss, and memory by type (#PR)
+- 2026-12-10 · Missions now show "How it will run" right above Approve, and Organizational Learning uses the Journey layout: scores from live missions, the agents' lessons with Verify or Dismiss, and memory by type (#686)
