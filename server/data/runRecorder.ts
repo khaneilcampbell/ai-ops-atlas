@@ -317,7 +317,15 @@ async function goalsByCode(db: Db, codes: readonly (string | null)[]): Promise<M
     "SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = 'atlas' AND table_name = 'goals' AND column_name IN ('code', 'archived_at')",
   );
   if (has?.n !== 2) return new Map();
-  const found = await db.query<{ code: string; id: string; area: string }>("SELECT code, id::text, area FROM atlas.goals WHERE code = ANY($1::text[]) AND archived_at IS NULL", [wanted]);
+  // The codes go as JSON text, never as a JS array: the site's postgres.js client runs with fetch_types
+  // off, so it can't encode array parameters and sends ["LS-003"] as the text LS-003, which Postgres
+  // refuses as a malformed array literal (22P02). That refused every run mirror call from Dec 7 to the
+  // fix (docs/operations/incidents/2026-12-07-run-recorder.md). PGlite accepts JS arrays, so unit tests
+  // didn't see it; server/data/runRecorder.pg.test.ts runs this through the real driver.
+  const found = await db.query<{ code: string; id: string; area: string }>(
+    "SELECT code, id::text, area FROM atlas.goals WHERE code IN (SELECT jsonb_array_elements_text($1::jsonb)) AND archived_at IS NULL",
+    [JSON.stringify(wanted)],
+  );
   return new Map(found.map((g) => [g.code, { id: g.id, area: g.area }]));
 }
 
