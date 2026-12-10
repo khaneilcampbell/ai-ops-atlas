@@ -1,1 +1,1 @@
-- 2026-12-10 · Agent runs are recorded in Atlas again. Since Dec 7 a goal lookup was refusing them, so the Agents and Operational Intelligence views stopped counting new runs. A new real-database test and a red n8n run now catch this (#687)
+- 2026-12-10 · The Agent Self-Reports run now fails and alerts if Atlas ever refuses its runs, and its card shows the Dec 7 to 10 backfill (#PR)
