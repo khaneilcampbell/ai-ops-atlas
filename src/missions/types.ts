@@ -481,6 +481,20 @@ export interface MissionsOverview {
   emergencyStop: string | null;
 }
 
+/**
+ * GET /api/missions/learning: what live missions taught Atlas, read from the server (Learning card,
+ * design 2A). Scores are the fixed-rule evaluations in atlas.mission_evaluations; lessons are the
+ * agents' own unverified lines in atlas.memory_items; memory is counted by category and kind.
+ */
+export interface MissionLearning {
+  /** False before migration 0015: no scores are kept yet. */
+  scoresKept: boolean;
+  scores: { agentId: string; work: string; steps: number; avgScore: number | null; lastAt: string }[];
+  lessons: { id: string; agentId: string | null; title: string; content: string; missionCode: string | null; createdAt: string }[];
+  /** Live memory (not retired, not expired). */
+  memory: { total: number; verified: number; unverified: number; lessons: number; byCategory: Record<string, number> };
+}
+
 /** GET /api/missions/<id>: one mission with its history, handoffs and deliverables. */
 export interface MissionDetail {
   mission: MissionView;

@@ -6,6 +6,7 @@ import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
 import {
   acceptMission,
+  missionLearning,
   advance,
   cancelMission,
   closePartial,
@@ -653,6 +654,9 @@ describe("owner routes", () => {
       "overview",
       seams(),
     );
+    const learning = await forOwner(new Request("https://atlas.test/api/missions/learning"), {}, "learning", seams());
+    expect(learning.status).toBe(200);
+    expect(await learning.json()).toMatchObject({ scoresKept: false, scores: [], lessons: [], memory: { total: 0 } });
     const listed = (await list.json()) as {
       missions: unknown[];
       live: boolean;
@@ -1140,6 +1144,14 @@ describe("live dispatch (Phase 2)", () => {
     const [{ n }] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.mission_evaluations WHERE mission_id = $1", [m.id]);
     expect(n).toBe(evals.length);
     expect(await lessonsOf(m.id)).toHaveLength(1);
+    // The Learning card reads the same rows: the score per agent and work, and the lesson to check.
+    const learned = await missionLearning(db);
+    expect(learned.scoresKept).toBe(true);
+    expect(learned.scores).toContainEqual(expect.objectContaining({ agentId: "benjaire-product-lab", work: "research.competitors", steps: 1, avgScore: competitors.score }));
+    expect(learned.lessons).toEqual([expect.objectContaining({ agentId: "benjaire-product-lab", missionCode: (await view(m.id)).code })]);
+    expect(learned.lessons[0].content).toContain("Lesson: pricing pages change often");
+    expect(learned.memory).toMatchObject({ lessons: 1, unverified: learned.memory.total, verified: 0 });
+    expect(learned.memory.byCategory.operational).toBeGreaterThanOrEqual(1);
     // Rows are never edited.
     await expect(db.query("UPDATE atlas.mission_evaluations SET score = 100 WHERE mission_id = $1", [m.id])).rejects.toThrow();
     // 0015 undoes cleanly.
@@ -1153,6 +1165,7 @@ describe("live dispatch (Phase 2)", () => {
     const [{ t }] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
     expect(t).toBeNull();
     expect(await lessonsOf(m.id)).toHaveLength(0);
+    expect(await missionLearning(db)).toMatchObject({ scoresKept: false, scores: [], lessons: [] });
   });
 
   it("evaluates nothing for a dry run", async () => {

@@ -4,6 +4,7 @@ import { workKind } from "./departments";
 import {
   TERMINAL_MISSION_STATES,
   type MissionDetail,
+  type MissionLearning,
   type MissionMode,
   type MissionsOverview,
   type MissionTaskView,
@@ -85,6 +86,32 @@ export async function fetchMissions(fetcher: typeof fetch = fetch, hosted = isHo
   if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
   if (!Array.isArray(body.missions)) return { state: "error", message: "The site's answer wasn't a missions overview." };
   return { state: "ready", value: body as unknown as MissionsOverview };
+}
+
+export type LearningState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: MissionLearning };
+
+/** What live missions taught Atlas (GET /api/missions/learning): scores, lessons to check, memory by type. */
+export async function fetchMissionLearning(fetcher: typeof fetch = fetch, hosted = isHostedWeb()): Promise<LearningState> {
+  if (!hosted) return { state: "off", message: "Scores and lessons from live missions show on the Atlas web page." };
+  const r = await fetcher("/api/missions/learning", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  if (!Array.isArray(body.scores) || !Array.isArray(body.lessons) || typeof body.memory !== "object" || !body.memory)
+    return { state: "error", message: "The site's answer wasn't mission learning." };
+  return { state: "ready", value: body as unknown as MissionLearning };
+}
+
+/** Reads mission learning once, and again on refresh (after Verify or Dismiss). */
+export function useMissionLearning(): { data: LearningState; refresh: () => void } {
+  const [data, setData] = useState<LearningState>({ state: "loading" });
+  const refresh = useCallback(() => {
+    fetchMissionLearning()
+      .then(setData)
+      .catch((e: unknown) => setData({ state: "error", message: failed(e, 15) }));
+  }, []);
+  useEffect(refresh, [refresh]);
+  return { data, refresh };
 }
 
 export async function fetchMission(id: string, fetcher: typeof fetch = fetch): Promise<DetailState> {

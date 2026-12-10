@@ -56,10 +56,25 @@ async function engineData() {
   return { o, details };
 }
 
+// Organizational Learning's server answer (GET /api/missions/learning). A screenshot fixture, labelled
+// "Fixture:" on screen: production has no scored live mission yet (Dec 10).
+const LEARNING_FIXTURE = {
+  scoresKept: true,
+  scores: [
+    { agentId: "benjaire-product-lab", work: "research.competitors", steps: 2, avgScore: 82, lastAt: "2026-12-10T15:00:00.000Z" },
+    { agentId: "agent-operations-lead", work: "mission.report", steps: 1, avgScore: 70, lastAt: "2026-12-10T15:00:00.000Z" },
+  ],
+  lessons: [
+    { id: "00000000-0000-4000-8000-000000000001", agentId: "benjaire-product-lab", title: "Lessons from Compare listings (ATLAS-003)", content: "Lesson: Fixture: pricing pages change often, so cite the date checked.\nImprovement: Fixture: compare against the free tier first.", missionCode: "ATLAS-003", createdAt: "2026-12-10T15:00:00.000Z" },
+  ],
+  memory: { total: 10, verified: 0, unverified: 10, lessons: 1, byCategory: { operational: 9, project_knowledge: 1 } },
+};
+
 async function open(page: Page, data: Awaited<ReturnType<typeof engineData>>) {
   await page.route("**/api/**", async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname === "/api/missions/overview") return route.fulfill({ status: 200, json: data.o });
+    if (u.pathname === "/api/missions/learning") return route.fulfill({ status: 200, json: LEARNING_FIXTURE });
     const id = u.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})$/)?.[1];
     if (id && data.details[id]) return route.fulfill({ status: 200, json: data.details[id] });
     if (u.pathname.startsWith("/api/github")) {
@@ -91,6 +106,13 @@ for (const width of [1512, 390]) {
     await expect(card).toContainText("Approve the mission (live, up to $1.00)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await card.screenshot({ path: join(OUT, `overview-${width}.png`) });
+    // Waiting for you: how the mission will run, right above Approve (design 1A).
+    const approvals = card.locator(".org-approvals").first();
+    if (await approvals.locator('[data-testid="how-it-runs"]').count()) {
+      await expect(approvals).toContainText("How it will run:");
+      await expect(approvals).toContainText("Mission limits:");
+    }
+    await approvals.screenshot({ path: join(OUT, `approval-${width}.png`) });
     // New mission: ready-made missions as gold chips; tapping one fills the form and shows its plan.
     const form = card.locator("form.exec-form");
     await form.screenshot({ path: join(OUT, `form-${width}.png`) });
@@ -110,6 +132,26 @@ for (const width of [1512, 390]) {
     await expect(dry).toContainText("Deliverables");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await dry.screenshot({ path: join(OUT, `dry-run-${width}.png`) });
+  });
+
+  test(`Organizational Learning ${width}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height: 2600 });
+    await open(page, await engineData());
+    await page.evaluate(() => import(/* @vite-ignore */ "/src/intelligenceCore/runtime.tsx").then((m: { openCore: () => void }) => m.openCore()));
+    const learn = page.getByRole("region", { name: "Organizational Learning" });
+    await learn.waitFor();
+    await learn.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await settle(page, 1);
+    if (await learn.locator(".icore-learn-answers").count()) {
+      await expect(learn).toContainText("3 scored steps, average 78");
+      await expect(learn).toContainText("1 lesson to check");
+      await expect(learn.getByRole("button", { name: "Verify" })).toBeVisible();
+      await expect(learn).toContainText("Operational 9");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await learn.screenshot({ path: join(OUT, `learning-${width}.png`) });
   });
 
   test(`Organizational Missions not set up ${width}`, async ({ page }) => {

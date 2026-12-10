@@ -72,6 +72,17 @@ $50 ceiling, pricing and the launch plan; Yusuf reports. No listing, purchase, a
 live today only the three research steps could be sent (unit economics, pricing and launch plan have no
 adapter). The $50 is the product's spending ceiling; the mission's own model budget is $3.
 
+## Approval card and Learning (step 11, designs 1A and 2A)
+
+- Missions > Waiting for you shows "How it will run" above Approve (`src/missions/howItRuns.ts`): the
+  strategy and why, steps given to a backup, which steps are ready, dry run only or won't run, each
+  warning and the mission limits. Every line comes from the saved `plan.strategy`; nothing is added.
+- Organizational Learning uses the Journey layout (`src/intelligenceCore/learningJourney.ts`): three
+  answers, then numbered steps. `GET /api/missions/learning` (`missionLearning` in the engine) reads the
+  scores in `atlas.mission_evaluations`, the agents' unverified lessons and memory counts by category.
+  Verify and Dismiss use the existing memory review route. The old self-assessment list read review
+  findings by mistake and is gone; lessons now come only from the server.
+
 ## Execution strategy (this PR)
 
 `src/missions/strategy.ts` `selectStrategy(plan, { mode, reliability })`, called by `checkMissionPlan`

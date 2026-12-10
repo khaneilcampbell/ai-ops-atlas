@@ -33,6 +33,7 @@ import {
   missionEvents,
   missionDeliverables,
   missionHandoffs,
+  missionLearning,
   MissionRefusal,
   missionView,
   overview,
@@ -175,6 +176,7 @@ export async function forOwner(
             ),
           ),
         );
+      if (path === "learning") return reply(200, await withDeps(env, seams, (d) => missionLearning(d.db)));
       if (parts.length === 1 && isUuid(parts[0])) {
         const id = parts[0].toLowerCase();
         return reply(
