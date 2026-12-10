@@ -22,7 +22,7 @@ import {
 } from "../data/db";
 import { reply } from "../http";
 import { bearerOk, type D1 } from "../live";
-import { stopRefusal } from "../opsControl";
+import { ceilingOrRefusal, stopRefusal } from "../opsControl";
 import { loadRoster, type RosterEnv } from "../executive/roster";
 import {
   acceptMission,
@@ -59,6 +59,7 @@ export interface Seams {
   db?: Db;
   roster?: Deps["roster"];
   stop?: Deps["stop"];
+  ceiling?: Deps["ceiling"];
   now?: () => number;
   adapter?: MissionAdapter;
   live?: boolean;
@@ -118,6 +119,8 @@ async function withDeps<T>(
     stop,
     adapter: seams.adapter ?? missionAdapter(env),
     live: seams.live ?? missionsLive(env),
+    // Khaneil's autonomy ceiling on the site. Fails closed for live work when LIVE can't be read.
+    ceiling: seams.ceiling ?? (() => ceilingOrRefusal(env.LIVE)),
     ...(seams.now ? { now: seams.now } : {}),
   });
   if (seams.db) return fn(build(seams.db), names);

@@ -27,6 +27,7 @@ import { memoryForMission, recordMissionOutcome, type MissionMemory } from "../m
 import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
 import { strategyLabel } from "../../src/missions/strategy";
+import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
 import {
   department,
   mayWorkIn,
@@ -126,6 +127,23 @@ export interface Deps {
   adapter?: MissionAdapter;
   /** ATLAS_MISSIONS_LIVE: Khaneil's switch for live missions. Off by default. */
   live?: boolean;
+  /**
+   * Khaneil's autonomy ceiling as the site stores it (server/opsControl.ts), or why it can't be read.
+   * It only lowers what the engine allows. Unreadable: no live work runs (dry runs still may).
+   * Absent (tests that don't exercise it): the engine's own limits only.
+   */
+  ceiling?: () => Promise<AutonomySettings | string>;
+}
+
+/** Reasons the ceiling refuses this mission now; empty when it may go ahead. */
+async function ceilingCheck(
+  d: Deps,
+  i: { mode: MissionMode; autonomy: MissionAutonomy; budgetUsd: number; tasks?: number; deadline: string | null },
+): Promise<string[]> {
+  if (!d.ceiling) return [];
+  const c = await d.ceiling().catch(() => "The autonomy ceiling couldn't be read, so no live mission work runs.");
+  if (typeof c === "string") return i.mode === "live" ? [c] : [];
+  return ceilingRefusals(c, { ...i, now: nowOf(d) });
 }
 
 /** What a live task is sent with. The nonce is sent once and only its hash is stored. */
@@ -565,6 +583,8 @@ export async function createMission(
     );
   if (req.mode === "live" && !d.adapter?.configured)
     throw new MissionRefusal("Live missions need the mission orchestrator's n8n keys on the site. Run it as a dry run for now.", 400);
+  const over = await ceilingCheck(d, { mode: req.mode, autonomy: req.autonomy, budgetUsd: req.budgetUsd, deadline: req.deadline ?? null });
+  if (over.length) throw new MissionRefusal(`${over.join(" ")} Khaneil changes the ceiling in Mission Control.`, 400);
   const r = await rosterMaps(d);
   return d.db.tx(async (db) => {
     const [{ n }] = await db.query<{ n: number }>(
@@ -653,6 +673,8 @@ export async function createMission(
       return missionView(db, id, r.names);
     }
     const plan = checked.value;
+    const tooBig = await ceilingCheck(d, { mode: req.mode, autonomy: req.autonomy, budgetUsd: req.budgetUsd, tasks: plan.tasks.length, deadline: req.deadline ?? null });
+    if (tooBig.length) throw new MissionRefusal(`${tooBig.join(" ")} Khaneil changes the ceiling in Mission Control.`, 400);
     // Readiness (src/missions/agentReadiness.ts): a Paused or Unconfigured agent can't be assigned work.
     const unavailable = plan.tasks.filter(
       (t) => t.kind !== "approval_gate" && !mayTakeWork(r.readiness(t.agentId).status),
@@ -856,6 +878,7 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
     .stop()
     .catch(() => "The emergency stop state can't be read, so nothing runs.");
   const r = await rosterMaps(d).catch(() => null);
+  const ceiling = d.ceiling ? await d.ceiling().catch(() => "The autonomy ceiling couldn't be read, so no live mission work runs.") : null;
   const outbox: PendingSend[] = [];
   await d.db.tx(async (db) => {
     const m = await missionRow(db, missionId, true);
@@ -901,6 +924,15 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
         { resume: m.state },
       );
       return;
+    }
+    if (m.mode === "live" && ceiling !== null) {
+      // Lowering the ceiling after approval holds live work too: nothing new is sent until it fits again.
+      const plan = json<MissionPlan | null>(m.plan, null);
+      const over = typeof ceiling === "string" ? [ceiling] : ceilingRefusals(ceiling, { mode: m.mode, autonomy: m.autonomy, budgetUsd: m.budget_usd, tasks: plan?.tasks.length, deadline: null, now: nowOf(d) });
+      if (over.length) {
+        await moveMission(db, m, "PAUSED", "autonomy.ceiling", "autonomy ceiling", short(`${over.join(" ")} Raise the ceiling in Mission Control, then resume.`, 500), { resume: m.state });
+        return;
+      }
     }
     if (m.deadline && Date.parse(String(ts(m.deadline))) <= nowOf(d)) {
       await moveMission(
@@ -2258,6 +2290,9 @@ export async function resumeMission(
     const m = await missionRow(db, id, true);
     if (m.state !== "PAUSED" || !m.resume_state)
       throw new MissionRefusal(`The mission is ${m.state}, not paused.`);
+    const plan = json<MissionPlan | null>(m.plan, null);
+    const over = await ceilingCheck(d, { mode: m.mode, autonomy: m.autonomy, budgetUsd: m.budget_usd, tasks: plan?.tasks.length, deadline: null });
+    if (over.length) throw new MissionRefusal(`${over.join(" ")} Raise the ceiling in Mission Control before resuming.`);
     await moveMission(
       db,
       m,

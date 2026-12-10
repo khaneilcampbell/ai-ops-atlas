@@ -63,7 +63,7 @@ reassigns nothing: the engine's existing checks still decide what runs.
 | 2 | Truth fixes: Explorer never shows a dry run as verified; meeting templates use an independent reviewer | FAST |
 | 3 | Mission memory retrieval applies `memoryVisibility` limits | DEEP (security) |
 | 4 | No duplicate runs (done on #681): missions send to n8n only after the claim commits, one fixed key per send (never reused after Retry), an unclear send blocks for Khaneil instead of resending, a stop that comes on mid-send sends nothing; the gateway reserves a call once (unique index). Still open: server Executive becomes a plan proposer only | DEEP |
-| 5 | Server-authoritative autonomy ceiling in `ops_control` (can only lower the existing limits) | DEEP |
+| 5 | Server-authoritative autonomy ceiling (done on #681): D1 `autonomy_ceiling` beside the stop, `/api/ops/autonomy`, checked by the missions engine on create, every live pass (pauses) and resume; clamped so it only lowers the engine's limits; unreadable = no live work. Still open: the server Executive path | DEEP |
 | 6 | Planner uses the strategy: capable alternate when a lead is blocked, refuse self-review, reliability from `mission_tasks` history | STANDARD |
 | 7 | Memory type view (strategic, semantic, episodic, procedural, decision, operational) over existing columns; retire `atlas:agent-intel` into server memory | STANDARD |
 | 8 | Skill lifecycle states over the #669 registry (available, evaluated), work kind to skill mapping in `skills.yaml` | STANDARD |

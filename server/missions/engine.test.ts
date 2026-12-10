@@ -28,6 +28,7 @@ import { SCHEMA_VERSION } from "../../src/missions/protocol";
 import { forHook, forOwner } from "./api";
 import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
 import { missionMemoryActor } from "../memory/center";
+import { DEFAULT_SETTINGS, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
 
 // The mission engine against a real PostgreSQL (PGlite running migrations 0001-0006 for real).
 // Dry runs call nothing outside; live missions here use a mock orchestrator, never n8n or the network.
@@ -837,6 +838,50 @@ describe("live dispatch (Phase 2)", () => {
     expect(mock.sent.some((x) => x.task_key === "market-research")).toBe(false);
     // The attempt is handed back as a time-out; the next pass sees the stop and pauses the mission.
     expect((await task(m.id, "market-research")).state).toBe("ready");
+  });
+
+  it("obeys Khaneil's autonomy ceiling on the site, whichever client sends the mission", async () => {
+    const mock = mockAdapter();
+    let ceiling: AutonomySettings | string = { ...DEFAULT_SETTINGS, level: 2 };
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"], ceiling: async () => ceiling });
+    // Planning level: live missions are refused before anything is saved; dry runs still go.
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/live missions need Supervised execution/);
+    // A ceiling the site can't read holds live work (fails closed) but not a dry run.
+    ceiling = "The autonomy ceiling couldn't be read, so no live mission work runs.";
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/couldn't be read/);
+    const dry = await createMission(d, { ...ATLAS001, mode: "dry_run" }, OWNER);
+    expect(dry.state).toBe("AWAITING_APPROVAL");
+    await cancelMission(d, dry.id, OWNER);
+    ceiling = { ...DEFAULT_SETTINGS, level: 3, budgetCeilingUsd: 0.5 };
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/over your live ceiling of \$0\.50/);
+    ceiling = { ...DEFAULT_SETTINGS, level: 3, budgetCeilingUsd: 10, maxTasks: 2 };
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/your limit is 2/);
+    expect(mock.sent).toHaveLength(0);
+  });
+
+  it("pauses a running live mission when the ceiling is lowered, and won't resume it until raised", async () => {
+    const mock = mockAdapter();
+    let ceiling: AutonomySettings = { ...DEFAULT_SETTINGS, level: 4, budgetCeilingUsd: 10, maxTasks: 16 };
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"], ceiling: async () => ceiling });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    const before = mock.sent.length;
+    ceiling = { ...ceiling, level: 2 };
+    await advance(d, m.id);
+    const paused = (await db.query<{ state: string; state_reason: string }>("SELECT state, state_reason FROM atlas.missions WHERE id = $1", [m.id]))[0];
+    expect(paused.state).toBe("PAUSED");
+    expect(paused.state_reason).toMatch(/live missions need Supervised.*Raise the ceiling/);
+    for (let n = 0; n < 3; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    expect(mock.sent).toHaveLength(before);
+    await expect(resumeMission(d, m.id, OWNER)).rejects.toThrow(/before resuming/);
+    ceiling = { ...ceiling, level: 4 };
+    await resumeMission(d, m.id, OWNER);
+    expect((await db.query<{ state: string }>("SELECT state FROM atlas.missions WHERE id = $1", [m.id]))[0].state).not.toBe("PAUSED");
   });
 
   it("saves one failure lesson however often a refused task is retried", async () => {
