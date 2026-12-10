@@ -187,6 +187,75 @@ export interface MissionPlan {
   deliverables: string[];
   estimatedCostUsd: number;
   risk: RiskAssessment;
+  /**
+   * How the mission runs, worked out by Atlas's own code from the checked plan (strategy.ts). Never
+   * taken from a submitted or model-suggested plan: checkMissionPlan drops any strategy it is given
+   * and works it out again. Absent on plans made before 2026-12-10.
+   */
+  strategy?: StrategyDecision;
+}
+
+// ---- Execution strategy (strategy.ts) -----------------------------------------------------------
+
+/** From simplest to most involved. Atlas picks the simplest one the plan needs. */
+export const EXECUTION_STRATEGIES = [
+  "deterministic_workflow",
+  "single_agent",
+  "sequential_pipeline",
+  "parallel_workers",
+  "generator_verifier",
+  "hierarchical_mission",
+] as const;
+export type ExecutionStrategy = (typeof EXECUTION_STRATEGIES)[number];
+
+/** Whether the agent a task names can really do it in this mission's mode. */
+export interface AssignmentCheck {
+  task: string;
+  work: string;
+  agentId: string;
+  /** ready: can run in this mode. dry_run_only: fine for a dry run, can't run live yet. blocked: a live task that won't be sent. */
+  status: "ready" | "dry_run_only" | "blocked";
+  reason: string;
+  toolsNeeded: string[];
+  toolsHeld: string[];
+  /** A verified n8n adapter runs this work (adapters.ts LIVE_ADAPTERS). Always true for local work. */
+  liveAdapter: boolean;
+  /** Other members of the department who hold every tool this work needs. Shown, never auto-assigned. */
+  capableAlternates: string[];
+  /** Share of live attempts of this work that succeeded, or null when Atlas has no record. */
+  reliability: number | null;
+}
+
+export interface StrategyDecision {
+  schema: "atlas-strategy/1";
+  selected: ExecutionStrategy;
+  /** Every other strategy, with why it wasn't chosen. */
+  alternatives: { strategy: ExecutionStrategy; whyNot: string }[];
+  rationale: string[];
+  signals: {
+    /** Tasks that do work (not the coordinator's plan/report steps, not approval gates). */
+    workTasks: number;
+    reviewTasks: number;
+    agents: number;
+    /** Departments doing work, Atlas Command Center's coordinator not counted. */
+    departments: number;
+    approvalGates: number;
+    /** Most different agents whose work can run at the same time. */
+    maxParallel: number;
+    /** Longest chain of work tasks that wait on each other. */
+    longestChain: number;
+    /** Work tasks that need a model or an outside call. */
+    modelSteps: number;
+  };
+  estimatedCostUsd: number;
+  /** Model calls one pass of the plan would make live, against the mission limit. */
+  estimatedModelCalls: number;
+  dependencies: { task: string; dependsOn: string[] }[];
+  /** The limits and approvals that bound this mission, in plain words. */
+  policies: string[];
+  assignments: AssignmentCheck[];
+  /** Problems worth Khaneil's attention before approving, e.g. a review by the same agent that did the work. */
+  warnings: string[];
 }
 
 export interface RiskAssessment {

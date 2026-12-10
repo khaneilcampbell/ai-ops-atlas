@@ -18,6 +18,7 @@ import {
   receiveMessage,
   resumeMission,
   retryTask,
+  dispatchKey,
   startMission,
   tickAll,
   type Deps,
@@ -26,6 +27,8 @@ import {
 import { SCHEMA_VERSION } from "../../src/missions/protocol";
 import { forHook, forOwner } from "./api";
 import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
+import { missionMemoryActor } from "../memory/center";
+import { DEFAULT_SETTINGS, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
 
 // The mission engine against a real PostgreSQL (PGlite running migrations 0001-0006 for real).
 // Dry runs call nothing outside; live missions here use a mock orchestrator, never n8n or the network.
@@ -723,6 +726,164 @@ describe("live dispatch (Phase 2)", () => {
     expect((await task(unclear.m.id, "market-research")).state).toBe("dispatching");
   });
 
+  it("sends only after the claim is saved, never from inside the database transaction", async () => {
+    // Sending inside the transaction let a rolled-back claim leave work running in n8n, and the next
+    // tick then claimed and sent the same task again under a new key.
+    let open = 0;
+    const counted: Db = { query: db.query, tx: async (fn) => { open++; try { return await db.tx(fn); } finally { open--; } } };
+    const insideTx: boolean[] = [];
+    const sent: { task_key: string; idempotency_key: string; task_id: string }[] = [];
+    const adapter = {
+      configured: true,
+      dispatch: async (e: { task_key: string; idempotency_key: string; task_id: string }) => {
+        insideTx.push(open > 0);
+        // The claim is already committed and readable by anyone when the send happens.
+        const row = (await db.query<{ state: string; idempotency_key: string }>("SELECT state, idempotency_key FROM atlas.mission_tasks WHERE id = $1", [e.task_id]))[0];
+        expect(row).toEqual({ state: "dispatching", idempotency_key: e.idempotency_key });
+        sent.push(e);
+        return { state: "accepted" as const };
+      },
+    };
+    const d = deps({ db: counted, live: true, adapter: adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !sent.length; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    expect(sent.length).toBeGreaterThan(0);
+    expect(insideTx.every((x) => !x)).toBe(true);
+    const e = sent.find((x) => x.task_key === "market-research")!;
+    expect(e.idempotency_key).toBe(dispatchKey(m.id, "market-research", 1));
+    const ev = await db.query<{ kind: string }>("SELECT kind FROM atlas.mission_events WHERE task_id = $1 AND event_key = $2", [e.task_id, `send:${e.idempotency_key}`]);
+    expect(ev.map((x) => x.kind)).toEqual(["task.sent"]);
+  });
+
+  it("gives every send of a task its own fixed key, never reused after Retry", async () => {
+    const mock = mockAdapter();
+    let refusedOnce = false;
+    const adapter = {
+      configured: true,
+      dispatch: async (e: Sent) => {
+        if (e.task_key === "market-research" && !refusedOnce) {
+          refusedOnce = true;
+          mock.sent.push(e);
+          return { state: "refused" as const, error: "n8n said refused" };
+        }
+        return mock.adapter.dispatch(e);
+      },
+    };
+    const d = deps({ live: true, adapter: adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !refusedOnce; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("failed");
+    await retryTask(d, m.id, t.id, OWNER, { note: "key fixed" });
+    const mine = mock.sent.filter((x) => x.task_key === "market-research");
+    // Retry resets the attempt count to 1, but the key still moves on.
+    expect(mine.map((x) => x.idempotency_key)).toEqual([dispatchKey(m.id, "market-research", 1), dispatchKey(m.id, "market-research", 2)]);
+    expect(mine.map((x) => x.attempt)).toEqual([1, 1]);
+  });
+
+  it("never sends an unclear task again on its own: it blocks for Khaneil to check n8n", async () => {
+    const { m, d, mock } = await liveToMarketResearch(["unknown"]);
+    const before = mock.sent.filter((x) => x.task_key === "market-research").length;
+    clock += 16 * 60_000; // past the 15-minute task time limit, with no report
+    await advance(d, m.id);
+    await advance(d, m.id);
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/wasn't sent again.*Check .*n8n.*Retry/);
+    expect(mock.sent.filter((x) => x.task_key === "market-research")).toHaveLength(before);
+  });
+
+  it("still retries a task that n8n clearly accepted but never reported on", async () => {
+    const { m, d, mock } = await liveToMarketResearch(["accepted"]);
+    clock += 16 * 60_000;
+    await advance(d, m.id);
+    const sends = mock.sent.filter((x) => x.task_key === "market-research");
+    expect(sends.length).toBe(2);
+    expect(sends[1].attempt).toBe(2);
+    expect(sends[1].idempotency_key).not.toBe(sends[0].idempotency_key);
+  });
+
+  it("sends nothing if the emergency stop comes on between the claim and the send", async () => {
+    const mock = mockAdapter();
+    // Each advance reads the stop once before claiming (off), then once per send (on by then).
+    let armed = false;
+    let calls = 0;
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"], stop: async () => (armed && calls++ > 0 ? "Khaneil pressed stop" : null) });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    armed = true;
+    calls = 0;
+    await startMission(d, m.id, OWNER);
+    let dispatched = false;
+    for (let n = 0; n < 6 && !dispatched; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      calls = 0;
+      await advance(d, m.id);
+      dispatched = (await db.query("SELECT 1 FROM atlas.mission_events e JOIN atlas.mission_tasks t ON t.id = e.task_id WHERE t.mission_id = $1 AND t.plan_key = 'market-research' AND e.kind = 'task.dispatched'", [m.id])).length > 0;
+    }
+    expect(dispatched).toBe(true);
+    expect(mock.sent.some((x) => x.task_key === "market-research")).toBe(false);
+    // The attempt is handed back as a time-out; the next pass sees the stop and pauses the mission.
+    expect((await task(m.id, "market-research")).state).toBe("ready");
+  });
+
+  it("obeys Khaneil's autonomy ceiling on the site, whichever client sends the mission", async () => {
+    const mock = mockAdapter();
+    let ceiling: AutonomySettings | string = { ...DEFAULT_SETTINGS, level: 2 };
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"], ceiling: async () => ceiling });
+    // Planning level: live missions are refused before anything is saved; dry runs still go.
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/live missions need Supervised execution/);
+    // A ceiling the site can't read holds live work (fails closed) but not a dry run.
+    ceiling = "The autonomy ceiling couldn't be read, so no live mission work runs.";
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/couldn't be read/);
+    const dry = await createMission(d, { ...ATLAS001, mode: "dry_run" }, OWNER);
+    expect(dry.state).toBe("AWAITING_APPROVAL");
+    await cancelMission(d, dry.id, OWNER);
+    ceiling = { ...DEFAULT_SETTINGS, level: 3, budgetCeilingUsd: 0.5 };
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/over your live ceiling of \$0\.50/);
+    ceiling = { ...DEFAULT_SETTINGS, level: 3, budgetCeilingUsd: 10, maxTasks: 2 };
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/your limit is 2/);
+    expect(mock.sent).toHaveLength(0);
+  });
+
+  it("pauses a running live mission when the ceiling is lowered, and won't resume it until raised", async () => {
+    const mock = mockAdapter();
+    let ceiling: AutonomySettings = { ...DEFAULT_SETTINGS, level: 4, budgetCeilingUsd: 10, maxTasks: 16 };
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"], ceiling: async () => ceiling });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    const before = mock.sent.length;
+    ceiling = { ...ceiling, level: 2 };
+    await advance(d, m.id);
+    const paused = (await db.query<{ state: string; state_reason: string }>("SELECT state, state_reason FROM atlas.missions WHERE id = $1", [m.id]))[0];
+    expect(paused.state).toBe("PAUSED");
+    expect(paused.state_reason).toMatch(/live missions need Supervised.*Raise the ceiling/);
+    for (let n = 0; n < 3; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    expect(mock.sent).toHaveLength(before);
+    await expect(resumeMission(d, m.id, OWNER)).rejects.toThrow(/before resuming/);
+    ceiling = { ...ceiling, level: 4 };
+    await resumeMission(d, m.id, OWNER);
+    expect((await db.query<{ state: string }>("SELECT state FROM atlas.missions WHERE id = $1", [m.id]))[0].state).not.toBe("PAUSED");
+  });
+
   it("saves one failure lesson however often a refused task is retried", async () => {
     // ATLAS-002 (2026-12-04): Retry on a task n8n kept refusing saved the same lesson four times.
     const { m, d } = await liveToMarketResearch(["refused"]);
@@ -762,6 +923,39 @@ describe("live dispatch (Phase 2)", () => {
     expect(used.every((u) => u.use_count >= 1)).toBe(true);
     void m;
     void d;
+  });
+
+  it("hands a mission task only its mission's areas and shared or internal memory", async () => {
+    // Atlas Intelligence Architecture 2.0 (2026-12-10): mission reads apply the same limits as agent reads.
+    const ins = (title: string, area: string, sensitivity: string) =>
+      db.query(
+        `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, sensitivity, source_kind, source_ref, verification, verified_by, verified_at, origin, created_by, updated_by)
+         VALUES ('operational', 'fact', $1, 'Agency reporting market research: buyers compare per-client pricing first.', 'research.market', $2, $3, 'task', 'mission:test/task:market', 'verified', 'Khaneil', now(), 'owner', 'owner', 'owner')`,
+        [title, area, sensitivity],
+      );
+    await ins("Market research: business internal", "business", "internal");
+    await ins("Market research: career note", "career", "internal");
+    await ins("Market research: life note", "life", "shared");
+    await ins("Market research: finance note", "finance", "shared");
+    await ins("Market research: private business note", "business", "private");
+    const { mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")! as unknown as { memory_context?: { trusted: { title: string }[] } };
+    expect(e.memory_context?.trusted.map((i) => i.title)).toEqual(["Market research: business internal"]);
+  });
+
+  it("works out a mission task's memory limits from the mission and the agent's own key", () => {
+    const scope = (id: string, c?: "business" | "personal") => {
+      const a = missionMemoryActor(id, c);
+      return a.kind === "agent" ? { areas: [...a.policy.areas], documents: [...a.policy.documents] } : null;
+    };
+    // No memory key: the mission's side only.
+    expect(scope("benjaire-product-lab")).toEqual({ areas: ["business", "projects"], documents: ["shared", "internal"] });
+    expect(scope("benjaire-product-lab", "personal")).toEqual({ areas: ["career", "projects"], documents: ["shared", "internal"] });
+    // A memory key narrows it: Nadia's key reads business only; Grace's reads career and shared only.
+    expect(scope("market-research")).toEqual({ areas: ["business"], documents: ["shared", "internal"] });
+    expect(scope("career-studio-lead", "personal")).toEqual({ areas: ["career"], documents: ["shared"] });
+    // A business mission never reaches Grace's career memory.
+    expect(scope("career-studio-lead", "business")?.areas).toEqual([]);
   });
 
   it("accepts the orchestrator's honest no-adapter report as a failed attempt", async () => {

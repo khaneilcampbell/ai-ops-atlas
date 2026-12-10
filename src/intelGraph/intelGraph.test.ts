@@ -208,6 +208,17 @@ describe("missions in the graph", () => {
     expect(g.sources.find((s) => s.id === "missions")!.state).toBe("connected");
   });
 
+  it("never shows a dry run as verified, however it ended", () => {
+    const dry = { ...mission("ATLAS-7", "COMPLETED", [task("a", "completed", lead.id)]), mode: "dry_run" };
+    const live = { ...mission("ATLAS-6", "COMPLETED", [task("a", "completed", lead.id)]), mode: "live" };
+    const ix = indexGraph(buildIntelGraph({ catalog, now: NOW, missions: missions([dry, live]) }));
+    expect(ix.byId.get("mission:ATLAS-7")!.truth).toBe("configured");
+    expect(ix.byId.get("mission:ATLAS-7")!.truthReason).toMatch(/^dry run, simulated/);
+    expect(ix.byId.get("task:ATLAS-7/a")!.truth).toBe("configured");
+    expect(ix.byId.get("mission:ATLAS-6")!.truth).toBe("verified");
+    expect(ix.byId.get("task:ATLAS-6/a")!.truth).toBe("verified");
+  });
+
   it("says missions weren't read when they weren't, and adds nothing", () => {
     expect(base.nodes.some((n) => n.kind === "mission")).toBe(false);
     expect(base.sources.find((s) => s.id === "missions")!.state).toBe("not-connected");

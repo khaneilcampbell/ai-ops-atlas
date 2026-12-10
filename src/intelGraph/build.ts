@@ -6,7 +6,7 @@ import { HOSTS, type HostStatus } from "../infra/hosts";
 import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS, type Capability } from "../intelligence/capabilities";
 import type { MissionsState } from "../missions/client";
 import { DEPARTMENTS } from "../missions/departments";
-import type { MissionState, MissionTaskState } from "../missions/types";
+import type { MissionMode, MissionState, MissionTaskState } from "../missions/types";
 import { n8nWorkflowIds } from "../n8n/links";
 import type { N8nState } from "../n8n/runs";
 import { FAILED, type N8nWorkflowRuns } from "../n8n/types";
@@ -436,13 +436,14 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
   for (const m of [...ms].filter((x) => x.state !== "CANCELLED").sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_MISSIONS)) {
     const id = nodeId("mission", m.code || m.id);
     const prov: Provenance = { source: "missions", ref: m.code || m.id, observedAt: seenAt };
-    const truth = missionTruth(m.state);
-    b.node({ id, kind: "mission", label: `${m.code} · ${m.title}`, purpose: m.desiredOutcome, domain: "mission-control", truth, truthReason: `mission state: ${m.state.toLowerCase().replace(/_/g, " ")}${m.stateReason ? ` (${m.stateReason})` : ""}`, provenance: [prov], ref: m.code || m.id, target: { kind: "view", view: "overview" }, lastEvidenceAt: m.completedAt ?? m.updatedAt });
+    const truth = missionTruth(m.state, m.mode);
+    const sim = m.mode === "dry_run" ? "dry run, simulated: " : "";
+    b.node({ id, kind: "mission", label: `${m.code} · ${m.title}`, purpose: m.desiredOutcome, domain: "mission-control", truth, truthReason: `${sim}mission state: ${m.state.toLowerCase().replace(/_/g, " ")}${m.stateReason ? ` (${m.stateReason})` : ""}`, provenance: [prov], ref: m.code || m.id, target: { kind: "view", view: "overview" }, lastEvidenceAt: m.completedAt ?? m.updatedAt });
     b.edge(itemNode(m.coordinator), "orchestrates", id, prov, { truth: truth === "verified" ? "verified" : "configured", at: m.updatedAt });
     for (const t of m.tasks) {
       const tid = nodeId("task", `${m.code || m.id}/${t.key}`);
-      const tt = taskTruth(t.state);
-      b.node({ id: tid, kind: "task", label: t.title, purpose: null, domain: "mission-control", truth: tt, truthReason: `task state: ${t.state.replace(/_/g, " ")}${t.blockedReason ? ` (${t.blockedReason})` : ""}`, provenance: [prov], ref: `${m.code}/${t.key}`, owner: itemNode(t.agentId), target: { kind: "view", view: "overview" }, lastEvidenceAt: t.finishedAt ?? t.startedAt });
+      const tt = taskTruth(t.state, m.mode);
+      b.node({ id: tid, kind: "task", label: t.title, purpose: null, domain: "mission-control", truth: tt, truthReason: `${sim}task state: ${t.state.replace(/_/g, " ")}${t.blockedReason ? ` (${t.blockedReason})` : ""}`, provenance: [prov], ref: `${m.code}/${t.key}`, owner: itemNode(t.agentId), target: { kind: "view", view: "overview" }, lastEvidenceAt: t.finishedAt ?? t.startedAt });
       b.edge(id, "delegates-to", tid, prov);
       b.edge(itemNode(t.agentId), "executes", tid, prov, { truth: tt === "verified" ? "verified" : tt === "failed" ? "failed" : "configured", at: t.finishedAt ?? t.startedAt });
     }
@@ -487,9 +488,12 @@ function sourceStatuses(input: GraphInputs, now: Date): SourceStatus[] {
 
 const MAX_MISSIONS = 25;
 
-/** A mission's truth from its recorded state. Completed is a record that it ran; nothing else proves work. */
-export function missionTruth(s: MissionState): Truth {
-  if (s === "COMPLETED") return "verified";
+/**
+ * A mission's truth from its recorded state. Completed is a record that it ran; nothing else proves work.
+ * A dry run sends nothing and its results are simulated, so it is never "verified", however it ended.
+ */
+export function missionTruth(s: MissionState, mode: MissionMode = "live"): Truth {
+  if (s === "COMPLETED") return mode === "dry_run" ? "configured" : "verified";
   if (s === "RUNNING") return "executing";
   if (s === "FAILED" || s === "BLOCKED") return "failed";
   if (s === "AWAITING_APPROVAL" || s === "REVIEW") return "awaiting-approval";
@@ -497,8 +501,8 @@ export function missionTruth(s: MissionState): Truth {
   return "configured";
 }
 
-export function taskTruth(s: MissionTaskState): Truth {
-  if (s === "completed") return "verified";
+export function taskTruth(s: MissionTaskState, mode: MissionMode = "live"): Truth {
+  if (s === "completed") return mode === "dry_run" ? "configured" : "verified";
   if (s === "running" || s === "dispatching") return "executing";
   if (s === "failed" || s === "blocked") return "failed";
   if (s === "awaiting_approval") return "awaiting-approval";

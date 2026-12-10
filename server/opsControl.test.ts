@@ -2,7 +2,8 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 import type { D1, D1Statement } from "./live";
 import { dispatchStep, type BridgeEnv } from "./n8nBridge";
-import { opsControl, readStop } from "./opsControl";
+import { autonomyControl, ceilingOrRefusal, opsControl, readCeiling, readStop } from "./opsControl";
+import { DEFAULT_SETTINGS } from "../src/intelligenceCore/autonomyRules";
 
 // Phase 9 site-side emergency stop: the site refuses new n8n step sends while it's on, whichever
 // client asks. Real in-memory SQLite; n8n is a mock fetcher that must never be called while stopped.
@@ -45,5 +46,29 @@ describe("site emergency stop", () => {
     await opsControl(control({ active: false }), env, NOW);
     expect(await (await dispatchStep(step(), env, f, NOW)).json()).toMatchObject({ state: "accepted" });
     expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("autonomy ceiling on the site", () => {
+  const set = (body: unknown) => new Request("https://x/api/ops/autonomy", { method: "POST", headers: { "content-type": "application/json", "cf-access-authenticated-user-email": "owner@example.com" }, body: JSON.stringify(body) });
+
+  it("starts at the level control's defaults, logs every change, and never goes past the engine's own limits", async () => {
+    const LIVE = sqliteD1();
+    expect(await readCeiling(LIVE)).toEqual({ settings: DEFAULT_SETTINGS, at: null, by: null });
+    expect((await autonomyControl(set({ level: 9 }), { LIVE }, NOW)).status).toBe(400);
+    const r = await (await autonomyControl(set({ level: 4, budgetCeilingUsd: 500, maxTasks: 99 }), { LIVE }, NOW)).json();
+    // The ceiling can lower the engine's limits ($10 a mission, 16 steps), never raise them.
+    expect(r).toMatchObject({ settings: { level: 4, budgetCeilingUsd: 10, maxTasks: 16 }, by: "owner@example.com" });
+    await autonomyControl(set({ level: 2 }), { LIVE }, NOW);
+    expect((await readCeiling(LIVE)).settings).toMatchObject({ level: 2, budgetCeilingUsd: 10 });
+    expect((await LIVE.prepare("SELECT COUNT(*) AS n FROM autonomy_ceiling_log").all<{ n: number }>()).results[0].n).toBe(2);
+    expect((await autonomyControl(new Request("https://x", { method: "DELETE" }), { LIVE }, NOW)).status).toBe(405);
+    expect((await autonomyControl(set({ level: 3 }), {}, NOW)).status).toBe(503);
+  });
+
+  it("fails closed for live work when the ceiling can't be read", async () => {
+    expect(await ceilingOrRefusal(undefined)).toMatch(/can't be read/);
+    const broken = { prepare: () => { throw new Error("D1 down"); }, batch: async () => { throw new Error("D1 down"); } } as unknown as D1;
+    expect(await ceilingOrRefusal(broken)).toMatch(/couldn't be read/);
   });
 });

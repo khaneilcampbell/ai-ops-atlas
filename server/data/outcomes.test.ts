@@ -112,4 +112,30 @@ describe("outcome checks", () => {
     expect(m.history.find((h: J) => h.windowEnd === "2026-12-07T05:00:00.000Z")).toMatchObject({ outcome: "achieved", actual: 3 });
     expect(new Set(m.history.map((h: J) => h.windowEnd)).size).toBe(m.history.length);
   });
+
+  it("count a mission deliverable as verified only when someone other than its maker checked it", async () => {
+    const [{ id: goalId }] = await db.query<{ id: string }>("SELECT id FROM atlas.goals WHERE code = 'LS-001'");
+    const [{ id: mid }] = await db.query<{ id: string }>(
+      `INSERT INTO atlas.missions (title, objective, sponsor, budget_usd, correlation_id, created_by, goal_id, mode, state)
+       VALUES ('Applications research', 'Research where to send applications this week', 'Khaneil', 2, 'corr-outcome-test-1', 'test', $1, 'live', 'RUNNING') RETURNING id`,
+      [goalId],
+    );
+    const [{ id: tid }] = await db.query<{ id: string }>(
+      "INSERT INTO atlas.mission_tasks (mission_id, plan_key, title, kind, department, work, agent_id, state) VALUES ($1, 'job-research', 'Job research', 'work', 'business_operations', 'research.market', 'career-studio-lead', 'completed') RETURNING id",
+      [mid],
+    );
+    // The engine's own check passed the maker's report: that alone is not an independent check.
+    await db.query(
+      "INSERT INTO atlas.mission_deliverables (mission_id, task_id, deliverable_key, version, title, format, verified, created_by, created_at) VALUES ($1, $2, 'job-shortlist', 1, 'Job shortlist', 'md', true, 'career-studio-lead', $3)",
+      [mid, tid, AT],
+    );
+    const level = async () => ((await evaluate()).json.evaluations[0].levels as J[]).find((l) => l.level === "deliverable_verified")!.status;
+    expect(await level()).toBe("unverified");
+    // A review by the same agent still doesn't count.
+    await db.query("INSERT INTO atlas.mission_tasks (mission_id, plan_key, title, kind, department, work, agent_id, state, reviews, outcome) VALUES ($1, 'self-review', 'Review', 'review', 'business_operations', 'review.quality', 'career-studio-lead', 'completed', 'job-research', 'passed')", [mid]);
+    expect(await level()).toBe("unverified");
+    // A passed review by another agent does.
+    await db.query("INSERT INTO atlas.mission_tasks (mission_id, plan_key, title, kind, department, work, agent_id, state, reviews, outcome) VALUES ($1, 'review', 'Review', 'review', 'business_operations', 'review.quality', 'atlas-release-manager', 'completed', 'job-research', 'passed')", [mid]);
+    expect(await level()).toBe("proven");
+  });
 });

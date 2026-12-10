@@ -7,7 +7,8 @@ import { relative } from "../../lib/time";
 import { decide } from "../../data/client";
 import { canRunMissions, graphColumns, missionAction, missionButtons, pendingApprovals, useMissionDetail, useMissions, type MissionAction } from "../../missions/client";
 import { MISSION_STATE_LABEL, TERMINAL_MISSION_STATES, type MissionView } from "../../missions/types";
-import { AUTONOMY, AUTONOMY_LEVELS, setAutonomy, useAutonomy, type AutonomyLevel } from "../../intelligenceCore/autonomy";
+import { AUTONOMY, AUTONOMY_LEVELS, pausedByBudget, setAutonomy, useAutonomy, type AutonomyLevel, type AutonomySave, type AutonomySettings } from "../../intelligenceCore/autonomy";
+import { MISSION_LIMITS } from "../../missions/types";
 import { commandHistory, SUGGESTIONS, type Context, type Conversation, type MissionDraft, type Reply } from "../../intelligenceCore/conversation";
 import { openConversation, say, sendDraft, startConversation, useConversations } from "../../intelligenceCore/conversationStore";
 import { MODE_LABEL, MODE_NOTE, MODES, type Mode, type ReferenceIndex } from "../../intelligenceCore/intent";
@@ -64,18 +65,74 @@ function useContext(): { ctx: Context; missions: MissionView[]; refresh: () => v
   };
 }
 
-function AutonomyControl() {
-  const { settings } = useAutonomy();
+const SAVE_NOTE: Record<AutonomySave, string> = {
+  saved: "✓ Saved to Atlas",
+  not_reached: "Not saved to Atlas: the site didn't answer. It keeps the last limits.",
+  this_device: "Saved on this Mac. The Atlas web page keeps its own limits.",
+};
+
+type LimitKey = "budgetCeilingUsd" | "maxTasks" | "maxDeadlineDays";
+const shown = (k: LimitKey, s: AutonomySettings) => (k === "budgetCeilingUsd" ? s.budgetCeilingUsd.toFixed(2) : String(s[k]));
+
+/** One limit field: typed freely, saved (clamped to the engine's caps) when Khaneil leaves it or presses Enter. */
+function LimitField({ k, label, unit, money, settings, onSaved, onDraft }: { k: LimitKey; label: string; unit?: string; money?: boolean; settings: AutonomySettings; onSaved: (s: AutonomySave) => void; onDraft?: (v: string) => void }) {
+  const [text, setText] = useState(shown(k, settings));
+  useEffect(() => setText(shown(k, settings)), [k, settings]);
+  const commit = async () => {
+    const n = Number(text.replace(/[$,\s]/g, ""));
+    if (!text.trim() || !Number.isFinite(n) || String(n) === shown(k, settings) || n === settings[k]) {
+      setText(shown(k, settings));
+      onDraft?.(shown(k, settings));
+      return;
+    }
+    onSaved(await setAutonomy({ [k]: n } as Partial<AutonomySettings>));
+  };
+  const input = (
+    <input
+      className={money ? "" : "mc-num"}
+      inputMode={money ? "decimal" : "numeric"}
+      aria-label={label}
+      value={text}
+      onChange={(e) => (setText(e.target.value), onDraft?.(e.target.value))}
+      onBlur={() => void commit()}
+      onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+    />
+  );
   return (
-    <div className="mc-autonomy" role="radiogroup" aria-label="Autonomy level">
-      {AUTONOMY_LEVELS.map((l) => (
-        <button key={l} type="button" role="radio" aria-checked={settings.level === l} className={settings.level === l ? "on" : ""} title={AUTONOMY[l].note} onClick={() => setAutonomy({ level: l as AutonomyLevel })}>
-          {l}. {AUTONOMY[l].label}
-        </button>
+    <label className="mc-field">
+      {label} {money ? <span className="mc-money"><span>$</span>{input}</span> : input}
+      {unit && ` ${unit}`}
+    </label>
+  );
+}
+
+function AutonomyControl({ missions }: { missions: MissionView[] }) {
+  const { settings } = useAutonomy();
+  const [save, setSave] = useState<AutonomySave | null>(null);
+  const [budgetDraft, setBudgetDraft] = useState<string | null>(null);
+  const draft = budgetDraft === null ? settings.budgetCeilingUsd : Number(budgetDraft.replace(/[$,\s]/g, ""));
+  const pausing = Number.isFinite(draft) ? pausedByBudget(missions, Math.min(draft, MISSION_LIMITS.maxMissionBudgetUsd)) : [];
+  const saved = (s: AutonomySave) => (setSave(s), setBudgetDraft(null));
+  return (
+    <div className="mc-autonomy">
+      <span className="mc-levels" role="radiogroup" aria-label="Autonomy level">
+        {AUTONOMY_LEVELS.map((l) => (
+          <button key={l} type="button" role="radio" aria-checked={settings.level === l} className={settings.level === l ? "on" : ""} title={AUTONOMY[l].note} onClick={() => void setAutonomy({ level: l as AutonomyLevel }).then(setSave)}>
+            {l}. {AUTONOMY[l].label}
+          </button>
+        ))}
+      </span>
+      <small>{AUTONOMY[settings.level].note}</small>
+      <div className="mc-limits">
+        <LimitField k="budgetCeilingUsd" label="Live budget" money settings={settings} onSaved={saved} onDraft={setBudgetDraft} />
+        <LimitField k="maxTasks" label="Steps" settings={settings} onSaved={saved} />
+        <LimitField k="maxDeadlineDays" label="Deadlines within" unit="days" settings={settings} onSaved={saved} />
+        {save && <span className={`mc-saved${save === "saved" ? "" : " off"}`} role="status">{SAVE_NOTE[save]}</span>}
+      </div>
+      {pausing.map((m) => (
+        <small key={m.code} className="mc-warn">⚠ {m.code} has a ${m.budgetUsd.toFixed(2)} budget, so it will pause at ${Math.min(draft, MISSION_LIMITS.maxMissionBudgetUsd).toFixed(2)}.</small>
       ))}
-      <small>
-        {AUTONOMY[settings.level].note} Live ceiling ${settings.budgetCeilingUsd.toFixed(2)}, up to {settings.maxTasks} steps, deadlines within {settings.maxDeadlineDays} days.
-      </small>
+      <small>Most per mission: ${MISSION_LIMITS.maxMissionBudgetUsd} and {MISSION_LIMITS.maxTasks} steps (the engine's own limits).</small>
     </div>
   );
 }
@@ -354,7 +411,7 @@ export function MissionConversation({ compact = false }: { compact?: boolean }) 
         </button>
       </div>
       <p className="mc-meta">{MODE_NOTE[mode]}</p>
-      {!compact && <AutonomyControl />}
+      {!compact && <AutonomyControl missions={missions} />}
       {convs.length > 1 && (
         <details className="mc-history">
           <summary>Conversations ({convs.length})</summary>
