@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rosterFromFiles } from "../../server/executive/roster";
 import { checkMissionPlan, nextActions } from "./graph";
-import { isMeeting, meetingBudget, meetingByTemplate, meetingMaxMinutes, MEETING_TYPES, MEETINGS, strategyRoom } from "./meetings";
+import { independentReviewer, isMeeting, meetingBudget, meetingByTemplate, meetingMaxMinutes, MEETING_TYPES, MEETINGS, strategyRoom } from "./meetings";
 import { planMission, validateMissionRequest } from "./planner";
 import { DELIVERABLES, TEMPLATES } from "./templates";
 import { MISSION_LIMITS, type MissionTaskView, type MissionView } from "./types";
@@ -32,6 +32,20 @@ describe("Strategy meetings: plans", () => {
       expect(TEMPLATES[m.template].budgetUsd).toBeLessThanOrEqual(MISSION_LIMITS.maxMissionBudgetUsd);
       expect(meetingBudget(plan)).toBeGreaterThanOrEqual(plan.estimatedCostUsd);
     });
+
+  it("never has an agent review its own findings", () => {
+    for (const m of MEETINGS) {
+      const plan = TEMPLATES[m.template].build();
+      const byKey = new Map(plan.tasks.map((t) => [t.key, t]));
+      for (const r of plan.tasks.filter((t) => t.kind === "review"))
+        expect(r.agentId, `${m.template} ${r.key}`).not.toBe(byKey.get(r.reviews!)!.agentId);
+      const c = checkMissionPlan(plan, { budgetUsd: TEMPLATES[m.template].budgetUsd, rosterProjects: PROJECTS });
+      expect(c.ok && c.value.strategy!.warnings.filter((w) => w.includes("isn't independent"))).toEqual([]);
+    }
+    // Priya leads both health monitoring and reliability review, so Daniel reviews her findings.
+    expect(independentReviewer("review.reliability", "monitor.health")).toBe("atlas-release-manager");
+    expect(independentReviewer("review.access", "monitor.health")).toBe("soc-detection-lead");
+  });
 
   it("is bounded: brief, one round of findings, at most one round of peer review, then the report", () => {
     for (const m of MEETINGS) {
