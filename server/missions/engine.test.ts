@@ -243,6 +243,56 @@ describe("ATLAS-001 dry run", () => {
   });
 });
 
+describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
+  const PASSION = { objective: "Identify and validate one digital-first Etsy product for Benjaire under a $50 ceiling.", template: "PASSION-001" };
+
+  it("runs end to end on test data: research, your product pick, then the numbers, and nothing leaves Atlas", async () => {
+    const sent: unknown[] = [];
+    const adapter = { configured: true, dispatch: async (e: unknown) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, PASSION, OWNER);
+    expect(m).toMatchObject({ mode: "dry_run", state: "AWAITING_APPROVAL" });
+    expect(m.plan?.template).toBe("PASSION-001");
+    expect(m.plan?.departments).toEqual(["agent_operations", "business_operations", "financial_intelligence", "product_growth"]);
+    // Four departments and your gate: Yusuf coordinates.
+    expect(m.plan?.strategy?.selected).toBe("hierarchical_mission");
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+
+    // Research runs, then waits for you to pick the product and confirm it's copyright-safe.
+    for (const k of ["market", "competitors", "customer"]) expect((await task(m.id, k)).state).toBe("completed");
+    expect((await task(m.id, "concept-approval")).state).toBe("awaiting_approval");
+    for (const k of ["unit-economics", "pricing", "launch-plan"]) expect((await task(m.id, k)).state).toBe("pending");
+    await tickAll(d, "test");
+    expect((await task(m.id, "unit-economics")).state).toBe("pending");
+
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
+    const v = await view(m.id);
+    expect(v.state).toBe("REVIEW");
+    expect(v.tasks.every((t) => t.state === "completed")).toBe(true);
+    // A dry run spends nothing, sends nothing, keeps nothing as knowledge and is never scored.
+    expect(v.spentUsd).toBe(0);
+    expect(sent).toEqual([]);
+    expect(await db.query("SELECT 1 FROM atlas.memory_items")).toHaveLength(0);
+    const deliverables = await db.query<{ deliverable_key: string; dry_run: boolean; verified: boolean }>(
+      "SELECT deliverable_key, dry_run, verified FROM atlas.mission_deliverables WHERE mission_id = $1", [m.id]);
+    expect(deliverables.map((x) => x.deliverable_key)).toEqual(expect.arrayContaining(["market-research-pdf", "pricing-recommendation", "commercial-launch-plan", "executive-report"]));
+    expect(deliverables.every((x) => x.dry_run && !x.verified)).toBe(true);
+    await acceptMission(d, m.id, OWNER);
+    expect((await view(m.id)).state).toBe("COMPLETED");
+  });
+
+  it("shows before a live run which steps Atlas could send today and which it couldn't", async () => {
+    const d = deps({ live: true, adapter: { configured: true, dispatch: async () => ({ state: "accepted" }) } as unknown as Deps["adapter"] });
+    const m = await createMission(d, { ...PASSION, mode: "live" as const }, OWNER);
+    const a = m.plan!.strategy!.assignments;
+    expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "customer", "market"]);
+    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["launch-plan", "pricing", "unit-economics"]);
+  });
+});
+
 describe("failures, revisions and recovery", () => {
   it("refuses to plan for a Paused agent, and holds a task whose agent is paused after approval", async () => {
     const pausing = (id: string) => async () =>
