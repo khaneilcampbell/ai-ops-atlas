@@ -457,8 +457,8 @@ describe("one owner for research", () => {
   it("proposes research but never sends it: the missions engine owns that work", async () => {
     const d = deps({ missionOwned: undefined });
     const g = await submitGoal(d, { objective: OBJECTIVE }, "khaneil@example.com");
-    await advance(d, g.id);
-    await advance(d, g.id);
+    await advance(d, g.id, "k");
+    await advance(d, g.id, "k");
     const t = (await goalView(db, g.id))!.tasks.find((x) => x.capability === "research.opportunity_report")!;
     expect(t.state).toBe("ready");
     expect(t.blockedReason).toBe(MISSION_OWNED_HOLD);
