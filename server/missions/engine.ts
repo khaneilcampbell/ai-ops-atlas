@@ -26,6 +26,7 @@ import type { Db } from "../data/db";
 import { memoryForMission, recordMissionOutcome, type MissionMemory } from "../memory/center";
 import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
+import { strategyLabel } from "../../src/missions/strategy";
 import {
   department,
   mayWorkIn,
@@ -609,6 +610,7 @@ export async function createMission(
     const checked = checkMissionPlan(planned.value.plan, {
       budgetUsd: req.budgetUsd,
       rosterProjects: r.projects,
+      mode: req.mode,
     });
     if (!checked.ok) {
       await db.query(
@@ -695,7 +697,9 @@ export async function createMission(
       "AWAITING_APPROVAL",
       "approval.requested",
       MISSION_COORDINATOR,
-      "Yusuf's plan is checked and waits for Khaneil's approval",
+      plan.strategy
+        ? `Yusuf's plan is checked (${strategyLabel(plan.strategy.selected).toLowerCase()}) and waits for Khaneil's approval`
+        : "Yusuf's plan is checked and waits for Khaneil's approval",
     );
     return missionView(db, id, r.names);
   });

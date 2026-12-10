@@ -1,7 +1,9 @@
 import { department, mayWorkIn, workKind } from "./departments";
+import { selectStrategy, type ReliabilityByWork } from "./strategy";
 import {
   MISSION_LIMITS,
   SATISFIED_TASK_STATES,
+  type MissionMode,
   type MissionPlan,
   type MissionTaskPlan,
   type MissionTaskState,
@@ -51,6 +53,7 @@ export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
     "estimatedCostUsd",
     "risk",
     "classification",
+    "strategy",
   ]);
   for (const k of Object.keys(raw))
     if (!allowed.has(k)) problems.push(`Unknown plan field "${k}".`);
@@ -179,9 +182,11 @@ export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
       )
         problems.push(`${at}: bad cost cap.`);
     });
-  return problems.length
-    ? { ok: false, problems }
-    : { ok: true, value: raw as unknown as MissionPlan };
+  if (problems.length) return { ok: false, problems };
+  // A strategy is never taken from the plan as given: checkMissionPlan works it out again.
+  const { strategy: _given, ...plan } = raw;
+  void _given;
+  return { ok: true, value: plan as unknown as MissionPlan };
 }
 
 /** Longest dependency chain, or null when there's a cycle. */
@@ -238,6 +243,10 @@ export interface PlanContext {
   budgetUsd: number;
   /** agent id -> catalog project id (the building it works in). */
   rosterProjects: ReadonlyMap<string, string>;
+  /** The mission's mode, for the strategy's assignment checks. Defaults to a dry run. */
+  mode?: MissionMode;
+  /** Live attempt history per work kind, when known. */
+  reliability?: ReliabilityByWork;
 }
 
 /** Shape, departments, agents, dependencies, reviews, conditions, gates, limits and budget. */
@@ -370,7 +379,12 @@ export function checkMissionPlan(
   for (const d of plan.departments)
     if (!used.has(d))
       problems.push(`${department(d)?.name ?? d} is listed but has no task.`);
-  return problems.length ? { ok: false, problems } : { ok: true, value: plan };
+  if (problems.length) return { ok: false, problems };
+  // Atlas works out how the checked plan runs (strategy.ts); the plan as submitted has no say in it.
+  return {
+    ok: true,
+    value: { ...plan, strategy: selectStrategy(plan, { mode: ctx.mode ?? "dry_run", reliability: ctx.reliability }) },
+  };
 }
 
 // ---- Runtime: what moves next ------------------------------------------------------------------
