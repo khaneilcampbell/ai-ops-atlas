@@ -456,6 +456,27 @@ export class ProductStore {
     });
   }
 
+  /**
+   * Adds one registered agent to a workspace and records it in Configuration history (the Task
+   * Center's "Add to <workspace>" button). Reads the stored copy fresh, so a stale rev can't fail it.
+   * Only the agent's id joins the list: its grants, caps and limits stay as the registry sets them.
+   */
+  addAgent(id: string, agentId: string, actor: Actor, at: string): Ok {
+    if (actor.kind !== "person") return { ok: false, error: "Only a person can add an agent to a workspace." };
+    if (!ID.test(agentId)) return { ok: false, error: "That isn't a registered agent id." };
+    return this.commit((f) => {
+      const w = f.workspaces.find((x) => x.id === id);
+      if (!w) return { ok: false, error: "That workspace no longer exists." };
+      if (w.allowedAgents.includes(agentId)) return { ok: true };
+      w.allowedAgents = [...w.allowedAgents, agentId];
+      const settings = w.agentSettings[agentId] ?? DEFAULT_AGENT_SETTINGS;
+      w.history = [...w.history, { at, actor: actor.name, agentId, summary: "Added to the workspace", before: settings, after: settings }].slice(-MAX_HISTORY);
+      w.rev += 1;
+      w.updatedAt = at;
+      return f;
+    });
+  }
+
   /** Adds an imported workspace that already passed `checkImport`. Never replaces an existing one. */
   addImported(w: Workspace, actor: Actor, at: string): Ok<{ id: string }> {
     if (actor.kind !== "person") return { ok: false, error: "Only a person can import a workspace." };
@@ -482,10 +503,13 @@ export function describeChange(a: AgentSettings, b: AgentSettings): string {
 
 export const settingsFor = (w: Workspace | null, agentId: string): AgentSettings => w?.agentSettings[agentId] ?? DEFAULT_AGENT_SETTINGS;
 
+/** True when there is a workspace and it hasn't added this agent (as opposed to turned it off). */
+export const agentMissing = (w: Workspace | null, agentId: string): boolean => !!w && !w.allowedAgents.includes(agentId);
+
 /** Null when the workspace lets the agent run, otherwise why not. No workspace means no limits. */
 export function agentBlocked(w: Workspace | null, agentId: string): string | null {
   if (!w) return null;
-  if (!w.allowedAgents.includes(agentId)) return `isn't added to the ${w.name} workspace`;
+  if (agentMissing(w, agentId)) return `isn't in the ${w.name} workspace yet`;
   if (!settingsFor(w, agentId).enabled) return `is turned off in the ${w.name} workspace`;
   return null;
 }

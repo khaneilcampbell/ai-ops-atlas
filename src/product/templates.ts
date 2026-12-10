@@ -6,7 +6,7 @@ import { simPhases, simulate, type SimState } from "../workflows/engine";
 import { definitionProblems } from "../workflows/graph";
 import type { WorkflowDefinition, WorkflowNode } from "../workflows/types";
 import { usable, type IntegrationState } from "./integrations";
-import { agentBlocked, settingsFor, type Workspace } from "./workspace";
+import { agentBlocked, agentMissing, settingsFor, type Workspace } from "./workspace";
 
 // Workflow Template Library: reusable descriptions on top of Workflow Intelligence definitions. A
 // template only says "executable" when a real definition backs it and that definition passes the
@@ -173,7 +173,7 @@ export function stepProblem(n: Pick<WorkflowNode, "id" | "kind" | "execution" | 
   if (!w || !n.agentId) return null;
   const name = catalog.agents.find((a) => a.id === n.agentId)?.name ?? n.agentId;
   const blocked = agentBlocked(w, n.agentId);
-  if (blocked) return `${name} ${blocked}. Turn it on in Workspace > Agents to let it run.`;
+  if (blocked) return `${name} ${blocked}. ${agentMissing(w, n.agentId) ? "Add it in Hub > Workspace > Agents > Agent library." : "Turn it on in Workspace > Agents to let it run."}`;
   const tier = routeForStep(n, undefined, catalog).tier;
   const limit = settingsFor(w, n.agentId).maxModelTier;
   if (tier > limit) return `${n.title} needs Tier ${tier} models, but ${name} is limited to Tier ${limit} in this workspace.`;
@@ -199,6 +199,8 @@ export function taskAgentProblem(agentId: string | undefined, w: Workspace | nul
   const blocked = agentBlocked(w, agentId);
   if (!blocked) return null;
   const name = catalog.agents.find((a) => a.id === agentId)?.name ?? agentId;
+  // A missing agent gets an "Add to <workspace>" button beside this text in the Task Center.
+  if (agentMissing(w, agentId)) return `${name} ${blocked}, so it can't take new tasks.`;
   return `${name} ${blocked}, so it can't take new tasks. Turn it on in Workspace > Agents.`;
 }
 
