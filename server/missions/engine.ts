@@ -28,6 +28,8 @@ import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
 import { strategyLabel } from "../../src/missions/strategy";
 import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
+import { EVAL_RULES_VERSION, evaluateMissionTask, selfAssessmentOf } from "../../src/intelligenceCore/missionEval";
+import { injectionIn, secretIn } from "../../src/intelligence/guard";
 import {
   department,
   mayWorkIn,
@@ -419,6 +421,60 @@ async function moveMission(
     detail: reason ?? null,
   });
   m.state = to;
+  if (m.mode === "live" && LEARN_ON.has(to)) await saveLearning(db, m.id);
+}
+
+// ---- Learning loop -----------------------------------------------------------------------------
+
+/** A live mission's steps are evaluated when its work is over: in review, accepted, failed or cancelled. */
+const LEARN_ON = new Set<MissionState>(["REVIEW", "COMPLETED", "FAILED", "CANCELLED"]);
+
+/**
+ * Keeps what a finished live mission taught on the server, inside the same transaction as the move:
+ *   - an evaluation of every finished step, by the fixed rules the Learning console uses (no model grades);
+ *   - each agent's own "Lesson:", "Challenge:" and "Improvement:" lines as an unverified lesson in memory.
+ * Both are written once (unique keys), so passing through REVIEW and then COMPLETED adds nothing twice.
+ * Nothing here changes a prompt, workflow, permission, limit or policy; a lesson stays unverified until
+ * Khaneil verifies it. Before migration 0015 is applied, evaluations are skipped and lessons still save.
+ */
+async function saveLearning(db: Db, missionId: string): Promise<void> {
+  const view = await missionView(db, missionId);
+  const [table] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+  if (table?.t)
+    for (const t of view.tasks) {
+      const e = evaluateMissionTask(view, t);
+      if (!e) continue;
+      await db.query(
+        `INSERT INTO atlas.mission_evaluations (mission_id, task_id, attempt, mission_code, task_key, agent_id, work, task_state, score, metrics, criteria, flags, rules_version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12::jsonb, $13)
+         ON CONFLICT (task_id, attempt, rules_version) DO NOTHING`,
+        [view.id, t.id, t.attempts, short(view.code, 40), short(t.key, 80), short(t.agentId, 120), short(t.work, 80), t.state, e.score, JSON.stringify(e.metrics), JSON.stringify(e.criteria), JSON.stringify(e.flags.map((f) => short(f, 200)).slice(0, 10)), EVAL_RULES_VERSION],
+      );
+    }
+  // The agent's own words are in its completion report (a task's findings column holds review findings).
+  const reports = await db.query<{ from_task_id: string; findings: unknown }>(
+    `SELECT from_task_id, findings FROM atlas.department_handoffs
+      WHERE mission_id = $1 AND from_task_id IS NOT NULL AND status = 'completed' AND suspicious IS NULL AND NOT dry_run
+      ORDER BY created_at, message_id`,
+    [missionId],
+  );
+  for (const t of view.tasks) {
+    if (t.state !== "completed") continue;
+    const findings = reports.filter((r) => r.from_task_id === t.id).flatMap((r) => json<string[]>(r.findings, []));
+    const sa = selfAssessmentOf({ title: t.title, findings: findings.filter((f): f is string => typeof f === "string") });
+    const lines = sa ? [...sa.lessons.map((x) => `Lesson: ${x}`), ...sa.challenges.map((x) => `Challenge: ${x}`), ...sa.improvements.map((x) => `Improvement: ${x}`)] : [];
+    if (!lines.length) continue;
+    const content = short(lines.join("\n"), 2000);
+    // An agent's words never reach memory carrying a secret or instruction-like text.
+    if (secretIn(content) || injectionIn(content)) continue;
+    const ref = `mission:${view.id}/task:${t.key}/self-assessment`;
+    await db.query(
+      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, verification, origin, created_by, updated_by, mission_id, review_at)
+       SELECT 'operational', 'lesson', $1, $2, $3, 'projects', $4, 'task', $5, 'unverified', 'agent', $4, $4, $6, now() + interval '90 days'
+        WHERE NOT EXISTS (SELECT 1 FROM atlas.memory_items WHERE retired_at IS NULL AND kind = 'lesson' AND mission_id = $6 AND source_ref = $5)`,
+      [short(`Lessons from ${t.title} (${view.code})`, 160), content, short(`mission,self-assessment,${t.work}`, 200), t.agentId, ref, view.id],
+    );
+  }
 }
 
 async function moveTask(
