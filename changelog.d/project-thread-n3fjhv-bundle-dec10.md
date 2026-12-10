@@ -1,0 +1,1 @@
+- 2026-12-10 · One release for the run-ledger check and the Atlas HQ rename with its "Add to Atlas HQ" button (#PR)
