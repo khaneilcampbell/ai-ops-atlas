@@ -220,10 +220,29 @@ export interface AssignmentCheck {
   toolsHeld: string[];
   /** A verified n8n adapter runs this work (adapters.ts LIVE_ADAPTERS). Always true for local work. */
   liveAdapter: boolean;
-  /** Other members of the department who hold every tool this work needs. Shown, never auto-assigned. */
+  /** Other members of the department who hold every tool this work needs. assign.ts picks one only when the usual lead can't do the step. */
   capableAlternates: string[];
   /** Share of live attempts of this work that succeeded, or null when Atlas has no record. */
   reliability: number | null;
+  /** This agent's saved scores for this work (atlas.mission_evaluations), or null when it has none. */
+  trackRecord?: TrackRecord | null;
+}
+
+/** An agent's past live results for one kind of work, from saved mission evaluations. */
+export interface TrackRecord {
+  /** Steps scored. */
+  scored: number;
+  /** Average score 0 to 100 over the scored steps that could be measured, or null. */
+  avgScore: number | null;
+}
+
+/** A step Atlas gave to someone other than the usual lead, before Khaneil approved the plan. */
+export interface Reassignment {
+  task: string;
+  work: string;
+  from: string;
+  to: string;
+  reason: string;
 }
 
 export interface StrategyDecision {
@@ -256,6 +275,8 @@ export interface StrategyDecision {
   assignments: AssignmentCheck[];
   /** Problems worth Khaneil's attention before approving, e.g. a review by the same agent that did the work. */
   warnings: string[];
+  /** Steps given to a capable backup because the usual lead couldn't do them (assign.ts). */
+  reassigned?: Reassignment[];
 }
 
 export interface RiskAssessment {

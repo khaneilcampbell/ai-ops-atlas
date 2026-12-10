@@ -261,6 +261,17 @@ describe("failures, revisions and recovery", () => {
     expect(refused.planProblems.join(" ")).toMatch(new RegExp(`${lead} is Paused`));
   });
 
+  it("gives a paused lead's step to a capable backup in the same department, and says so", async () => {
+    const roster = async () => ROSTER.map((a) => (a.id === "benjaire-inquiry-manager" ? { ...a, status: "paused" } : a));
+    const m = await createMission(deps({ roster }), ATLAS001, OWNER);
+    expect(m.state).toBe("AWAITING_APPROVAL");
+    expect(m.tasks.find((t) => t.key === "customer-requirements")!.agentId).toBe("benjaire-product-lab");
+    const [ev] = await db.query<{ detail: string }>("SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'mission.approval.requested'", [m.id]);
+    expect(ev.detail).toMatch(/Given to a backup: customer-requirements to benjaire-product-lab \(benjaire-inquiry-manager couldn't\)/);
+    const [{ plan }] = await db.query<{ plan: { strategy: { reassigned: { to: string }[] } } }>("SELECT plan FROM atlas.missions WHERE id = $1", [m.id]);
+    expect(plan.strategy.reassigned.map((x) => x.to)).toEqual(["benjaire-product-lab"]);
+  });
+
   it("retries a failed task up to three attempts, then blocks the mission", async () => {
     script = (t) =>
       t.key === "market-research"

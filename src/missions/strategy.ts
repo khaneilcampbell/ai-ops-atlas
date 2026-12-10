@@ -9,7 +9,9 @@ import {
   type MissionMode,
   type MissionPlan,
   type MissionTaskPlan,
+  type Reassignment,
   type StrategyDecision,
+  type TrackRecord,
 } from "./types";
 
 // Execution-strategy selection (Atlas Intelligence Architecture 2.0, Phase 2 step 1, 2026-12-10).
@@ -23,14 +25,22 @@ import {
 // It also checks every assignment against what is really available (tool grants in
 // src/intelligence/capabilities.ts and verified n8n adapters in adapters.ts), so a plan shows, before
 // Khaneil approves it, which live steps would not be sent. It changes no assignment and refuses
-// nothing: the engine's existing checks still decide what runs (governance.ts, adapters.ts).
+// nothing: the engine's existing checks still decide what runs (governance.ts, adapters.ts). Picking a
+// backup when the usual lead can't do a step is assign.ts, which runs before this.
 
 /** Live attempt history per work kind, when Atlas has it. Missing work means "no record", never 0%. */
 export type ReliabilityByWork = ReadonlyMap<string, { sent: number; succeeded: number }>;
 
+/** Saved scores per agent and work, keyed by recordKey(agentId, work). Missing means "no record". */
+export type TrackRecords = ReadonlyMap<string, TrackRecord>;
+export const recordKey = (agentId: string, work: string): string => `${agentId}|${work}`;
+
 export interface StrategyContext {
   mode: MissionMode;
   reliability?: ReliabilityByWork;
+  records?: TrackRecords;
+  /** Steps Atlas already gave to a backup (assign.ts), shown with the decision. */
+  reassigned?: readonly Reassignment[];
 }
 
 const COORDINATION = new Set(["mission.plan", "mission.report"]);
@@ -102,7 +112,8 @@ export function checkAssignment(t: MissionTaskPlan, ctx: StrategyContext): Assig
       const g = new Set(AGENT_GRANTS[id] ?? []);
       return needed.length > 0 && needed.every((x) => g.has(x));
     });
-  const base = { task: t.key, work: t.work, agentId: t.agentId, toolsNeeded: [...needed], toolsHeld: held, capableAlternates, reliability };
+  const trackRecord = ctx.records?.get(recordKey(t.agentId, t.work)) ?? null;
+  const base = { task: t.key, work: t.work, agentId: t.agentId, toolsNeeded: [...needed], toolsHeld: held, capableAlternates, reliability, trackRecord };
   if (!w) return { ...base, status: "blocked", reason: `Unknown work kind ${t.work}.`, liveAdapter: false };
   if (w.local) return { ...base, status: "ready", reason: "Runs inside Atlas's own code; no model and no outside call.", liveAdapter: true };
   const adapter = hasLiveAdapter(t.work);
@@ -217,6 +228,9 @@ export function selectStrategy(plan: MissionPlan, ctx: StrategyContext): Strateg
       ? `Past live results are known for ${reliabilityKnown} of ${assignments.length} steps.`
       : "No past live results for this work yet, so reliability isn't part of the choice.",
   ];
+  const reassigned = [...(ctx.reassigned ?? [])];
+  if (reassigned.length)
+    rationale.push(`${reassigned.length} step${reassigned.length === 1 ? " was" : "s were"} given to a capable backup because the usual lead couldn't do ${reassigned.length === 1 ? "it" : "them"}.`);
 
   return {
     schema: "atlas-strategy/1",
@@ -238,6 +252,7 @@ export function selectStrategy(plan: MissionPlan, ctx: StrategyContext): Strateg
     dependencies: plan.tasks.filter((t) => t.dependsOn.length).map((t) => ({ task: t.key, dependsOn: [...t.dependsOn] })),
     policies,
     assignments,
+    ...(reassigned.length ? { reassigned } : {}),
     warnings,
   };
 }
