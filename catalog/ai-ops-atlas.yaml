@@ -2168,6 +2168,8 @@ agents:
         event: Switched on at Khaneil's request as the working owner of Tech Accessories Price Watch and Opportunity Scout. As the 25th working agent she shares an Ellipse Residences apartment (Khaneil's pick; the Client Success Center overflow building is gone)
       - at: 2026-12-09
         event: "Skills Engine, at Khaneil's request (Claude only): the n8n Skill Runner draft (unpublished, run by hand only) runs her deep-research skill on Claude through the intelligence gateway, within a $1.25 a month share. Not run yet: it waits on its two Atlas keys and Claude being switched on"
+      - at: 2026-12-09
+        event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Market Intelligence role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
     links:
       - label: n8n workflow draft (Atlas · Skill Runner, unpublished)
         url: https://khancam15.app.n8n.cloud/workflow/mA8Z82Yor3gnRSVK
@@ -2891,6 +2893,8 @@ agents:
         event: System Analyst on the Atlas Command Center mission. Owns the Atlas System Health Check n8n workflow (unpublished draft), which gathers and analyzes Atlas's health once a day
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Atlas Health Monitor became Reliability & Security Director, in the Reliability & Security team. Its id, desk and building are unchanged"
+      - at: 2026-12-09
+        event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Governance and QA role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
