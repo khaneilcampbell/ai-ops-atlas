@@ -3,6 +3,8 @@ import { decide } from "../../data/client";
 import { useAtlas } from "../../state";
 import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
+import { howItRuns, type HowItRuns } from "../../missions/howItRuns";
+import { readyMade } from "../../missions/readyMade";
 import {
   canRetry,
   canRunMissions,
@@ -177,6 +179,9 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
   const [title, setTitle] = useState("");
   const [budget, setBudget] = useState("1");
   const [mode, setMode] = useState<MissionMode>("dry_run");
+  const [template, setTemplate] = useState<string | null>(null);
+  const ready = useMemo(() => readyMade(), []);
+  const chosen = ready.find((r) => r.template === template) ?? null;
   const full = openCount >= MISSION_LIMITS.maxActiveMissions;
   return (
     <form
@@ -184,22 +189,43 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
-          const r = await createMission({ objective: objective.trim(), title: title.trim() || undefined, mode: canLive ? mode : "dry_run", budgetUsd: Number(budget) || undefined });
+          const r = await createMission({ objective: objective.trim(), title: title.trim() || undefined, mode: canLive ? mode : "dry_run", budgetUsd: Number(budget) || undefined, ...(chosen ? { template: chosen.template } : {}) });
           if (r.ok) {
             setObjective("");
             setTitle("");
+            setTemplate(null);
           }
           return r;
         });
       }}
     >
-      <div className="chips">
+      <div className="chips mission-starters">
+        <span className="mission-starters-tag">Ready-made</span>
+        {ready.map((x) => (
+          <button
+            key={x.template}
+            type="button"
+            className={`chip ready-made${template === x.template ? " on" : ""}`}
+            aria-pressed={template === x.template}
+            onClick={() => {
+              if (template === x.template) return setTemplate(null);
+              setTemplate(x.template);
+              setObjective(x.objective);
+              setTitle(x.title);
+              setBudget(String(x.budgetUsd));
+            }}
+          >
+            {x.label}
+          </button>
+        ))}
+        <span className="mission-starters-tag">Quick</span>
         {STARTERS.map((x) => (
           <button
             key={x.label}
             type="button"
             className="chip"
             onClick={() => {
+              setTemplate(null);
               setObjective(x.objective);
               setTitle(x.title);
               setBudget(String(x.budgetUsd));
@@ -230,6 +256,18 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
           </select>
         </label>
       </div>
+      {chosen && (
+        <div className="ready-made-plan" aria-label={`${chosen.label} plan`}>
+          <strong>Fixed plan · {chosen.headline}</strong>
+          <ol>
+            {chosen.outline.map((x, i) => (
+              <li key={i} className={x.gate ? "gate" : undefined}>
+                {x.text}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       <div className="exec-actions">
         <span className="muted small grow">
           {full ? `${openCount} of ${MISSION_LIMITS.maxActiveMissions} missions open: close one first.` : "Nothing runs until you approve the plan."}
@@ -262,6 +300,55 @@ function Mission({ m, open, toggle, busy, run, editable }: { m: MissionView; ope
         </span>
       </button>
       {open && <MissionBody m={m} busy={busy} run={run} editable={editable} />}
+    </div>
+  );
+}
+
+const GROUP_CHIP: Record<HowItRuns["groups"][number]["status"], { label: string; cls: string }> = {
+  ready: { label: "Ready", cls: "ok" },
+  dry_run_only: { label: "Dry run only", cls: "warn" },
+  blocked: { label: "Won't run", cls: "bad" },
+};
+
+/** Design 1A: how the mission will run, right where Khaneil approves it. Nothing to open to decide. */
+function HowItRunsBox({ h }: { h: HowItRuns | null }) {
+  if (!h) return null;
+  return (
+    <div className="how-it-runs" data-testid="how-it-runs">
+      <p className="small">
+        <b className="how-it-runs-title">How it will run: {h.strategy}.</b> {h.why}
+      </p>
+      <ul className="how-it-runs-list small">
+        {h.backups.map((b) => (
+          <li key={`b-${b.task}`}>
+            <span className="chip how-chip gold">Backup</span> {b.task} → <b>{who(b.to)}</b> ({who(b.from)} couldn't).{" "}
+            {b.avgScore === null ? "No past scores yet." : `Past score ${b.avgScore}.`}
+          </li>
+        ))}
+        {h.groups.map((g) => (
+          <li key={g.status}>
+            <span className={`chip how-chip ${GROUP_CHIP[g.status].cls}`}>{GROUP_CHIP[g.status].label}</span> {g.tasks.join(" · ")}: {g.reason}
+          </li>
+        ))}
+        {h.warnings.map((w) => (
+          <li key={w} className="how-it-runs-warn">
+            ⚠ {w}
+          </li>
+        ))}
+        {h.limits && <li className="muted">{h.limits}</li>}
+      </ul>
+      {h.whyNot.length > 0 && (
+        <details className="small">
+          <summary>Why not something simpler?</summary>
+          <ul className="how-it-runs-list">
+            {h.whyNot.map((w) => (
+              <li key={w.strategy}>
+                <b>{w.strategy}:</b> {w.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }
@@ -308,6 +395,7 @@ function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean
       {approvals.length > 0 && (
         <div className="org-approvals">
           <h3 className="exec-h">Waiting for you</h3>
+          <HowItRunsBox h={howItRuns(m.plan)} />
           <ul className="list exec-box">
             {approvals.map((a) => (
               <li key={a.approvalId} className="list-row">

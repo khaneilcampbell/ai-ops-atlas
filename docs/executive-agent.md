@@ -89,6 +89,11 @@ Side states: `PAUSED`, `BLOCKED` (with the reason), `FAILED`, `CANCELLED`.
 
 ## The opportunity report slice
 
+> Dec 10 (#681): research belongs to the Organizational Missions engine. The Executive still plans
+> this goal, but holds the research step with "send it from Mission Control as a mission" and never
+> sends it to Executive Dispatch (`MISSION_OWNED_CAPABILITIES` in `src/executive/control/contracts.ts`).
+> Engineering routes keep using the Executive's dispatch.
+
 Goal: "Research one potential Benjaire AI automation product and prepare a structured opportunity
 report." Plan: research (Product Lab Market Research through Executive Dispatch, claude-sonnet-5-5 with
 at most 5 web searches) → verify and summarise (inside Atlas, no model).

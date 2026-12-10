@@ -81,6 +81,24 @@ describe("intelligence gateway: reserve", () => {
     expect(a.allow && b.allow && a.id === b.id).toBe(true);
   });
 
+  it("reserves once when two retries of the same call arrive at the same moment", async () => {
+    const e = env();
+    const [a, b] = await Promise.all([reserve(e, ask({ runId: "race" }), NOW), reserve(e, ask({ runId: "race" }), NOW)]);
+    expect(a.allow && b.allow && a.id === b.id).toBe(true);
+    const rows = (await e.LIVE!.prepare("SELECT id FROM intelligence_log WHERE run_id = 'race' AND state <> 'denied'").all()).results;
+    expect(rows).toHaveLength(1);
+  });
+
+  it("keeps working when older duplicate rows stop the one-call index from being made", async () => {
+    const e = env();
+    const db = e.LIVE!;
+    await db.prepare("CREATE TABLE intelligence_log (id TEXT PRIMARY KEY, at TEXT NOT NULL, agent TEXT NOT NULL, run_id TEXT NOT NULL, call INTEGER NOT NULL, mode TEXT NOT NULL, task_type TEXT NOT NULL, provider TEXT, model TEXT, state TEXT NOT NULL, reason TEXT NOT NULL, est_usd REAL NOT NULL DEFAULT 0, cost_usd REAL, input_tokens INTEGER, output_tokens INTEGER, searches INTEGER, attempts INTEGER, error TEXT, memory_ids TEXT, live INTEGER NOT NULL, finished_at TEXT)").run();
+    for (const id of ["old1", "old2"])
+      await db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, state, reason, live) VALUES (?, '2026-12-01T00:00:00Z', 'market-research', 'dup', 1, 'independent', 'summary', 'completed', '', 1)").bind(id).run();
+    const a = await reserve(e, ask(), NOW);
+    expect(a.allow).toBe(true);
+  });
+
   it("falls back to the next allowed provider, and holds when none is left", async () => {
     const e = env({ INTELLIGENCE_OPENAI: undefined });
     expect(await reserve(e, ask(), NOW)).toMatchObject({ allow: true, provider: "anthropic" });

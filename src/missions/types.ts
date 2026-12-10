@@ -187,6 +187,96 @@ export interface MissionPlan {
   deliverables: string[];
   estimatedCostUsd: number;
   risk: RiskAssessment;
+  /**
+   * How the mission runs, worked out by Atlas's own code from the checked plan (strategy.ts). Never
+   * taken from a submitted or model-suggested plan: checkMissionPlan drops any strategy it is given
+   * and works it out again. Absent on plans made before 2026-12-10.
+   */
+  strategy?: StrategyDecision;
+}
+
+// ---- Execution strategy (strategy.ts) -----------------------------------------------------------
+
+/** From simplest to most involved. Atlas picks the simplest one the plan needs. */
+export const EXECUTION_STRATEGIES = [
+  "deterministic_workflow",
+  "single_agent",
+  "sequential_pipeline",
+  "parallel_workers",
+  "generator_verifier",
+  "hierarchical_mission",
+] as const;
+export type ExecutionStrategy = (typeof EXECUTION_STRATEGIES)[number];
+
+/** Whether the agent a task names can really do it in this mission's mode. */
+export interface AssignmentCheck {
+  task: string;
+  work: string;
+  agentId: string;
+  /** ready: can run in this mode. dry_run_only: fine for a dry run, can't run live yet. blocked: a live task that won't be sent. */
+  status: "ready" | "dry_run_only" | "blocked";
+  reason: string;
+  toolsNeeded: string[];
+  toolsHeld: string[];
+  /** A verified n8n adapter runs this work (adapters.ts LIVE_ADAPTERS). Always true for local work. */
+  liveAdapter: boolean;
+  /** Other members of the department who hold every tool this work needs. assign.ts picks one only when the usual lead can't do the step. */
+  capableAlternates: string[];
+  /** Share of live attempts of this work that succeeded, or null when Atlas has no record. */
+  reliability: number | null;
+  /** This agent's saved scores for this work (atlas.mission_evaluations), or null when it has none. */
+  trackRecord?: TrackRecord | null;
+}
+
+/** An agent's past live results for one kind of work, from saved mission evaluations. */
+export interface TrackRecord {
+  /** Steps scored. */
+  scored: number;
+  /** Average score 0 to 100 over the scored steps that could be measured, or null. */
+  avgScore: number | null;
+}
+
+/** A step Atlas gave to someone other than the usual lead, before Khaneil approved the plan. */
+export interface Reassignment {
+  task: string;
+  work: string;
+  from: string;
+  to: string;
+  reason: string;
+}
+
+export interface StrategyDecision {
+  schema: "atlas-strategy/1";
+  selected: ExecutionStrategy;
+  /** Every other strategy, with why it wasn't chosen. */
+  alternatives: { strategy: ExecutionStrategy; whyNot: string }[];
+  rationale: string[];
+  signals: {
+    /** Tasks that do work (not the coordinator's plan/report steps, not approval gates). */
+    workTasks: number;
+    reviewTasks: number;
+    agents: number;
+    /** Departments doing work, Atlas Command Center's coordinator not counted. */
+    departments: number;
+    approvalGates: number;
+    /** Most different agents whose work can run at the same time. */
+    maxParallel: number;
+    /** Longest chain of work tasks that wait on each other. */
+    longestChain: number;
+    /** Work tasks that need a model or an outside call. */
+    modelSteps: number;
+  };
+  estimatedCostUsd: number;
+  /** Model calls one pass of the plan would make live, against the mission limit. */
+  estimatedModelCalls: number;
+  dependencies: { task: string; dependsOn: string[] }[];
+  /** The limits and approvals that bound this mission, in plain words. */
+  policies: string[];
+  assignments: AssignmentCheck[];
+  /** Problems worth Khaneil's attention before approving, e.g. a review by the same agent that did the work. */
+  warnings: string[];
+  /** Steps given to a capable backup because the usual lead couldn't do them (assign.ts). */
+  reassigned?: Reassignment[];
 }
 
 export interface RiskAssessment {
@@ -389,6 +479,20 @@ export interface MissionsOverview {
   orchestrator: boolean;
   /** The emergency stop's reason while it is on (or can't be read), otherwise null. */
   emergencyStop: string | null;
+}
+
+/**
+ * GET /api/missions/learning: what live missions taught Atlas, read from the server (Learning card,
+ * design 2A). Scores are the fixed-rule evaluations in atlas.mission_evaluations; lessons are the
+ * agents' own unverified lines in atlas.memory_items; memory is counted by category and kind.
+ */
+export interface MissionLearning {
+  /** False before migration 0015: no scores are kept yet. */
+  scoresKept: boolean;
+  scores: { agentId: string; work: string; steps: number; avgScore: number | null; lastAt: string }[];
+  lessons: { id: string; agentId: string | null; title: string; content: string; missionCode: string | null; createdAt: string }[];
+  /** Live memory (not retired, not expired). */
+  memory: { total: number; verified: number; unverified: number; lessons: number; byCategory: Record<string, number> };
 }
 
 /** GET /api/missions/<id>: one mission with its history, handoffs and deliverables. */

@@ -10,6 +10,7 @@ import {
   notLiveYet,
   pendingApprovals,
   summariseMissions,
+  fetchMissionLearning,
 } from "./client";
 import { WORK_KINDS, workKind } from "./departments";
 import { planMission, validateMissionRequest } from "./planner";
@@ -180,6 +181,18 @@ describe("Missions panel", () => {
     expect((await fetchMissions(answer(200, overview([])), true, false)).state).toBe("ready");
     // A page that isn't the overview (an old site, a proxy) shows an error instead of breaking Mission Control.
     expect((await fetchMissions(answer(200, {}), true, false)).state).toBe("error");
+  });
+
+  it("reads mission learning only on the hosted page, and refuses an answer that isn't it", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    expect((await fetchMissionLearning(never, false)).state).toBe("off");
+    const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+    const learning = { scoresKept: true, scores: [], lessons: [], memory: { total: 0, verified: 0, unverified: 0, lessons: 0, byCategory: {} } };
+    expect(await fetchMissionLearning(answer(200, learning), true)).toEqual({ state: "ready", value: learning });
+    expect((await fetchMissionLearning(answer(200, {}), true)).state).toBe("error");
+    expect(await fetchMissionLearning(answer(503, { message: "No database" }), true)).toEqual({ state: "off", message: "No database" });
   });
 
   it("sends only the fields the engine reads when planning a mission", async () => {

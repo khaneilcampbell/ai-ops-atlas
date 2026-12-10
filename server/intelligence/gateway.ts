@@ -60,9 +60,18 @@ const SCHEMA = [
 ];
 
 const ready = new WeakSet<D1>();
+/**
+ * One live reservation per agent, run, call and mode, enforced by the database: two n8n retries
+ * arriving together used to pass the "already reserved?" read at the same moment and both reserve.
+ * Kept out of the batch on purpose: if older rows already break it, the index isn't made and the
+ * gateway still runs on the read-then-insert check alone, instead of refusing every call.
+ */
+const ONE_RESERVATION = "CREATE UNIQUE INDEX IF NOT EXISTS intelligence_log_one_call ON intelligence_log(agent, run_id, call, mode) WHERE state <> 'denied'";
+
 async function ensure(db: D1) {
   if (ready.has(db)) return;
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
+  await db.prepare(ONE_RESERVATION).run().catch(() => undefined);
   ready.add(db);
 }
 
@@ -219,12 +228,15 @@ export async function reserve(env: GatewayEnv, r: ReserveRequest, now = Date.now
   };
 
   // Same run and call already reserved (an n8n node retried): hand back that reservation, never a second one.
-  const prior = (await db.prepare("SELECT id, provider, model, est_usd, state FROM intelligence_log WHERE agent = ? AND run_id = ? AND call = ? AND mode = ? AND state <> 'denied' LIMIT 1").bind(r.agent, r.runId, r.call, r.mode).all<{ id: string; provider: ProviderId; model: string; est_usd: number; state: string }>()).results[0];
-  if (prior) {
+  const priorOf = async (): Promise<ReserveAnswer | null> => {
+    const prior = (await db.prepare("SELECT id, provider, model, est_usd, state FROM intelligence_log WHERE agent = ? AND run_id = ? AND call = ? AND mode = ? AND state <> 'denied' LIMIT 1").bind(r.agent, r.runId, r.call, r.mode).all<{ id: string; provider: ProviderId; model: string; est_usd: number; state: string }>()).results[0];
+    if (!prior) return null;
     if (prior.state !== "reserved") return deny(`Call ${r.call} of run ${r.runId} already ran (${prior.state}).`);
     const slot = (Object.entries(PROVIDER_MODELS[prior.provider]).find(([, p]) => p.model === prior.model)?.[0] ?? "light") as ModelSlot;
     return { allow: true, id: prior.id, provider: prior.provider, model: prior.model, slot, ...limitsFor(r, slot), estUsd: prior.est_usd, capUsd: CALL_CAP_USD[slot], live: r.live, reasons: ["Same run and call as an open reservation."] };
-  }
+  };
+  const prior = await priorOf();
+  if (prior) return prior;
 
   const policy = AGENT_INTELLIGENCE[r.agent];
   if (!policy) return deny(`${r.agent} isn't in the intelligence gateway pilot.`);
@@ -292,7 +304,10 @@ export async function reserve(env: GatewayEnv, r: ReserveRequest, now = Date.now
       }
     }
     const id = newId();
-    await db.prepare("INSERT INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, est_usd, live) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'reserved', ?, ?, ?)").bind(id, at, r.agent, r.runId, r.call, r.mode, r.taskType, provider, route.model, [...reasons, ...route.reasons].join("; ").slice(0, 300), est, r.live ? 1 : 0).run();
+    await db.prepare("INSERT OR IGNORE INTO intelligence_log (id, at, agent, run_id, call, mode, task_type, provider, model, state, reason, est_usd, live) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'reserved', ?, ?, ?)").bind(id, at, r.agent, r.runId, r.call, r.mode, r.taskType, provider, route.model, [...reasons, ...route.reasons].join("; ").slice(0, 300), est, r.live ? 1 : 0).run();
+    // A retry that reserved the same call a moment earlier wins; this one gets that reservation back.
+    const mine = (await db.prepare("SELECT id FROM intelligence_log WHERE id = ?").bind(id).all<{ id: string }>()).results[0];
+    if (!mine) return (await priorOf()) ?? deny(`Call ${r.call} of run ${r.runId} couldn't be reserved.`);
     await prune(db, now);
     return { allow: true, id, provider, model: route.model, slot, ...lim, estUsd: est, capUsd: CALL_CAP_USD[slot], live: r.live, reasons: [...reasons, ...route.reasons] };
   }

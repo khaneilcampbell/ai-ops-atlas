@@ -478,6 +478,48 @@ export function web001(): MissionPlan {
   };
 }
 
+export const PASSION_001 = "PASSION-001";
+
+/**
+ * Benjaire Commercial Initiative 001, Passion Product (docs/commerce-initiatives.md on #680): validate one
+ * digital-first Etsy product under a $50 ceiling. Research runs first; Khaneil picks the product and
+ * confirms it's copyright-safe before any numbers are worked out. Nothing is listed, bought, advertised
+ * or sent: the mission ends with a launch plan for Khaneil, and every commercial action stays his.
+ */
+export function passion001(): MissionPlan {
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "market", title: "Research demand for digital-first Etsy products in Benjaire's niche", kind: "work", department: "business_operations", work: "research.market", agentId: "benjaire-product-lab", dependsOn: ["plan"], deliverables: ["market-research-pdf"], acceptance: ["At least 5 candidate products, each with a demand signal and a source", "Digital only: no inventory, no physical goods", "Game titles and brands are an audience lens only, never used in a product"] }),
+    task({ key: "competitors", title: "Compare existing listings: price, reviews and positioning", kind: "work", department: "business_operations", work: "research.competitors", agentId: "benjaire-product-lab", dependsOn: ["plan"], deliverables: ["competitor-analysis-xlsx"], acceptance: ["At least 5 competing listings with price and a source", "No copying of another seller's listing or design"] }),
+    task({ key: "customer", title: "Turn buyer reviews and questions into product requirements", kind: "work", department: "business_operations", work: "requirements.customer", agentId: "benjaire-inquiry-manager", dependsOn: ["plan"], deliverables: ["product-requirements"], acceptance: ["Requirements traced to cited reviews or questions"] }),
+    task({ key: "concept-approval", title: "Pick the product and confirm it's copyright-safe", kind: "approval_gate", department: "agent_operations", work: "executive.approval", agentId: "owner", dependsOn: ["market", "competitors", "customer"], authorizes: ["unit-economics", "pricing", "launch-plan"], deliverables: [], acceptance: ["Khaneil picks one product", "No third-party IP (no Rockstar, Take-Two or other brand names, logos or art)", "Digital first, no inventory, no paid ads"], maxCostUsd: 0 }),
+    task({ key: "unit-economics", title: "Work out fees, margin and break-even inside the $50 ceiling", kind: "work", department: "financial_intelligence", work: "finance.unit_economics", agentId: "trade-desk", dependsOn: ["concept-approval"], deliverables: [], acceptance: ["Etsy listing, transaction and processing fees itemized with sources", "Total start-up spend stays at or under $50", "Break-even in paying customers, against the goal of 10"] }),
+    task({ key: "pricing", title: "Recommend a launch price", kind: "work", department: "product_growth", work: "commercial.pricing", agentId: "commerce-operations-manager", dependsOn: ["unit-economics"], deliverables: ["pricing-recommendation"], acceptance: ["Price backed by competitor prices and the margin", "No discount or ad spend assumed"] }),
+    task({ key: "launch-plan", title: "Plan the launch for Khaneil to approve", kind: "work", department: "product_growth", work: "commercial.strategy", agentId: "commerce-operations-manager", dependsOn: ["pricing"], deliverables: ["commercial-launch-plan"], acceptance: ["Steps to 10 paying customers without paid ads", "Every listing, purchase or message is marked as Khaneil's approval", "Etsy's AI disclosure rules followed"] }),
+    task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["launch-plan"], deliverables: ["executive-report"], acceptance: ["The chosen product, its numbers and the decisions left to Khaneil"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: PASSION_001,
+    classification: "business",
+    summary:
+      "Leila and the inquiry desk research demand, competing listings and buyer needs in parallel. You pick the product and confirm it's copyright-safe. Finance works out fees and break-even inside the $50 ceiling, then Sofia recommends a price and a launch plan. Yusuf consolidates the report. Nothing is listed, bought, advertised or sent: every commercial step is yours.",
+    departments: ["agent_operations", "business_operations", "financial_intelligence", "product_growth"],
+    tasks,
+    successCriteria: ["One product you approved, digital first and copyright-safe", "Start-up spend at or under $50 with fees itemized", "A launch plan to 10 paying customers with no paid ads", "Every deliverable verified and filed in Atlas"],
+    deliverables: ["market-research-pdf", "competitor-analysis-xlsx", "product-requirements", "pricing-recommendation", "commercial-launch-plan", "executive-report"],
+    estimatedCostUsd: Math.round(tasks.reduce((s, t) => s + t.maxCostUsd, 0) * 100) / 100,
+    risk: {
+      level: "medium",
+      items: [
+        { risk: "A product uses someone else's game, brand or art", mitigation: "You confirm it's copyright-safe at the concept gate before any work on it" },
+        { risk: "Etsy fees eat the $50 ceiling", mitigation: "Finance itemizes every fee with a source before a price is set" },
+        { risk: "Something is listed, bought or advertised", mitigation: "No such step is planned; the launch plan only marks them for your approval" },
+      ],
+    },
+  };
+}
+
 /** Strategy meetings (meetings.ts): each meeting type is a mission template with a fixed, bounded shape. */
 const MEETING_TEMPLATES = Object.fromEntries(
   MEETINGS.map((m) => {
@@ -509,6 +551,13 @@ export const TEMPLATES: Readonly<
     objective: "Audit khaneilcampbell.com, align it with Khaneil's target roles and draft one approved improvement as a pull request.",
     budgetUsd: 2,
     build: web001,
+  },
+  [PASSION_001]: {
+    title: "Passion Product 001 (Etsy)",
+    objective:
+      "Identify and validate one digital-first Etsy product for Benjaire under a $50 ceiling: research, copyright-safe concept, unit economics, pricing and a launch plan.",
+    budgetUsd: 3,
+    build: passion001,
   },
   ...MEETING_TEMPLATES,
 };

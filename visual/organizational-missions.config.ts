@@ -8,6 +8,6 @@ const PORT = 4193;
 export default defineConfig({
   ...base,
   testMatch: "organizational-missions.web.ts",
-  use: { ...base.use, baseURL: `http://localhost:${PORT}` },
+  use: { ...base.use, baseURL: `http://localhost:${PORT}`, launchOptions: { ...base.use?.launchOptions, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) } },
   webServer: { command: `npx vite --port ${PORT} --strictPort`, cwd: "..", port: PORT, reuseExistingServer: false, timeout: 60_000, env: { VITE_ATLAS_WEB: "1" } },
 });

@@ -1,4 +1,4 @@
-import { workKind } from "./departments";
+import { department, workKind } from "./departments";
 import { EXECUTIVE_OWNER, MISSION_COORDINATOR, MISSION_LIMITS, type DepartmentId, type MissionPlan, type MissionTaskPlan, type MissionTaskView, type MissionView } from "./types";
 
 // Strategy meetings (Intelligent Command Center, Phase 6). A meeting is a mission template with a
@@ -179,8 +179,10 @@ export function meetingPlan(def: MeetingDefinition, cost: Readonly<Record<string
   const tasks: MissionTaskPlan[] = [node({ key: "brief", title: `Brief: context and agenda for the ${def.label.toLowerCase()}`, kind: "work", work: "mission.plan", dependsOn: [], acceptance: ["Agenda, participants and relevant knowledge recorded"] })];
   for (const i of def.items) tasks.push(node({ key: keyOf(i.work), title: `Findings: ${i.title}`, kind: "work", work: i.work, dependsOn: ["brief"], acceptance: [i.acceptance, "Findings attributed to this agent, with sources"] }));
   const findings = def.items.map((i) => keyOf(i.work));
-  for (const r of def.reviews)
-    tasks.push(node({ key: `peer-${keyOf(r.work)}`, title: `Peer review: ${r.title}`, kind: "review", work: r.work, reviews: keyOf(r.reviews), dependsOn: findings, acceptance: ["Agreements, disagreements and open questions listed"] }));
+  for (const r of def.reviews) {
+    const review = node({ key: `peer-${keyOf(r.work)}`, title: `Peer review: ${r.title}`, kind: "review", work: r.work, reviews: keyOf(r.reviews), dependsOn: findings, acceptance: ["Agreements, disagreements and open questions listed"] });
+    tasks.push({ ...review, agentId: independentReviewer(r.work, r.reviews) });
+  }
   const last = def.reviews.length ? def.reviews.map((r) => `peer-${keyOf(r.work)}`) : findings.length ? findings : ["brief"];
   tasks.push(node({ key: "decision-report", title: "Decision-support report", kind: "report", work: "mission.report", dependsOn: last, acceptance: ["Summary, recommendations, decision matrix and risks, each attributed to its source"] }));
   const total = Math.round(tasks.reduce((s, t) => s + t.maxCostUsd, 0) * 100) / 100;
@@ -203,6 +205,19 @@ export function meetingPlan(def: MeetingDefinition, cost: Readonly<Record<string
       ],
     },
   };
+}
+
+/**
+ * Who reviews: the review work's lead, unless that lead also did the work under review. Then another
+ * lead of the reviewing department takes it, so a review is never an agent checking itself (Atlas
+ * Intelligence Architecture 2.0, 2026-12-10). Falls back to the lead only if the department has no one else.
+ */
+export function independentReviewer(reviewWork: string, reviewedWork: string): string {
+  const lead = workKind(reviewWork)!.lead;
+  const maker = workKind(reviewedWork)?.lead;
+  if (lead !== maker) return lead;
+  const other = department(workKind(reviewWork)!.department)?.leads.find((l) => l.agentId !== maker);
+  return other?.agentId ?? lead;
 }
 
 /** The meeting's budget: its cost caps rounded up, with a small margin, never above the mission limit. */

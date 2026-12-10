@@ -75,8 +75,14 @@ export async function gatherEvidence(db: Db, m: OutcomeMission, window: { start:
         [goalId, window.start, window.end],
       );
       tasks = { completed: tasks.completed + num(mt?.completed), failed: tasks.failed + num(mt?.failed) };
+      // mission_deliverables.verified only says the maker's own report passed the engine's checks.
+      // "Checked by someone other than its maker" needs more: Khaneil accepted the mission, or a review
+      // step by a different agent passed the task that made it.
       const [d] = await db.query<{ produced: unknown; verified: unknown }>(
-        `SELECT count(*) AS produced, count(*) FILTER (WHERE d.verified) AS verified
+        `SELECT count(*) AS produced,
+                count(*) FILTER (WHERE d.verified AND (ms.state = 'COMPLETED' OR EXISTS (
+                  SELECT 1 FROM atlas.mission_tasks mk JOIN atlas.mission_tasks rv ON rv.mission_id = mk.mission_id AND rv.reviews = mk.plan_key
+                   WHERE mk.id = d.task_id AND rv.kind = 'review' AND rv.state = 'completed' AND rv.outcome = 'passed' AND rv.agent_id <> mk.agent_id))) AS verified
            FROM atlas.mission_deliverables d JOIN atlas.missions ms ON ms.id = d.mission_id
           WHERE ms.goal_id = $1 AND NOT d.dry_run AND d.created_at >= $2::timestamptz AND d.created_at < $3::timestamptz`,
         [goalId, window.start, window.end],
