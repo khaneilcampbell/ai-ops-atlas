@@ -12,7 +12,7 @@ plumbing already in place and the middle of the cycle missing. This document tra
 | Objective, mission, agents | `atlas.goals`, `atlas.missions`, mission engine | Implemented (existing) |
 | Decision proposal | `atlas.decisions` kind `proposal`, `server/decisions/engine.ts` | Implemented (this PR); migration 0017 not applied |
 | Approval bound to the plan | `atlas.approvals` + `bindingHash` over decision id, plan hash, spend cap, version | Implemented (this PR) |
-| Action contract | `atlas.mission_actions`, `src/decisions/actions.ts` | Schema in 0017; engine next PR |
+| Action contract | `atlas.mission_actions`, `server/decisions/actions.ts`, n8n draft "Atlas · Decision Action" | Implemented (step 2), off until `ATLAS_DECISION_ACTIONS_LIVE`; n8n draft not published, never run |
 | Independent verification | `atlas.action_verifications` | Schema in 0017; verifier after that |
 | Outcome | `atlas.outcome_evaluations.mission_id`, outcome ladder | Schema in 0017 |
 | Decision Center | inside Mission Control | Mockups first |
@@ -42,11 +42,36 @@ requested, Rejected, Expired, Execution in progress, Executed, Outcome under eva
   parameter rules. Today that is one: a draft pull request adding one page under `case-studies/` on
   khaneilcampbell.com (status "documented": not yet run). Nothing merges, deploys or spends.
 
+## Actions (step 2)
+
+Once a decision is approved, the engine writes one `atlas.mission_actions` row per planned action
+(`authorizeActions`; idempotency key `DEC-###:v<version>:<action key>`, spend cap = the lower of the
+operation's cap and any approval condition). Nothing runs before approval, and a material change or
+a cancel stops rows that were not sent.
+
+Sending (`POST /api/missions/decisions/<id>/actions/<key>/send {content, prBody}`) is one owner click
+per action. In one transaction the engine re-checks the approval hash, the stop switch, the
+operation's rules, the spend cap, the content (no keys, tokens or script tags; its SHA-256 must
+equal the approved `content_sha256`) and the attempt count, then claims the row with a one-time
+nonce and records an "attempted" verification. The request to n8n goes out after the commit. An
+accepted send becomes "sent"; a refused one "failed"; an unclear one "blocked" and is never resent.
+
+n8n "Atlas · Decision Action" (`ops/n8n/atlas-decision-action.sdk.js`, workflow K1Fs4Q626n4XxKqL,
+unpublished) re-checks the contract, creates a new branch from main, adds one new file and opens a
+draft pull request. It has no merge, approve, deploy or delete step. It reports to
+`/api/hooks/decision-action` (bearer key); Atlas accepts the report only with the matching
+idempotency key and nonce, records "reported succeeded", and repeats are no-ops. That report is
+the workflow's claim, not proof: step 3 checks GitHub independently.
+
+Switched off until Khaneil says so: `ATLAS_DECISION_ACTIONS_LIVE` is unset and the n8n draft is not
+published. Whether the n8n "GitHub account" credential can write to khaneilcampbell.com is not
+checked yet.
+
 ## Routes (Khaneil, through Cloudflare Access)
 
 `GET /api/missions/decisions`, `GET /api/missions/decisions/<id>`, `POST /api/missions/decisions`
 `{proposal}`, `POST /api/missions/decisions/<id>/submit | revise {proposal} | decide {verdict, note?,
-conditions?, deferDays?}`. The mission tick also reconciles decisions (approvals decided in the Task
+conditions?, deferDays?} | actions/<key>/send {content, prBody}`. The mission tick also reconciles decisions (approvals decided in the Task
 Center, expiry); before 0017 is applied it skips them.
 
 ## Rollback

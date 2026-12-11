@@ -11,6 +11,8 @@
 //     GET  decisions/<id>     one proposal with its full history
 //     POST decisions          {proposal}: draft a proposal (normally the proposing agent's engine does)
 //     POST decisions/<id>/submit | revise {proposal} | decide {verdict, note?, conditions?, deferDays?}
+//     POST decisions/<id>/actions/<key>/send  {content, prBody?}: send one approved action, once
+//   /api/hooks/decision-action  n8n's report for a sent action, same key as mission-message
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
 //   /api/hooks/mission-message   n8n, with ATLAS_MISSION_CALLBACK_TOKEN (forHook below)
@@ -66,9 +68,11 @@ import {
   reviseProposal,
   submitProposal,
 } from "../decisions/engine";
+import { actionsFor, authorizeApproved, receiveActionResult, sendAction, type ActionAdapter } from "../decisions/actions";
+import { decisionActionAdapter, type DecisionN8nEnv } from "../decisions/n8nAdapter";
 import type { MissionRequest } from "../../src/missions/types";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv {
   LIVE?: D1;
 }
 
@@ -80,6 +84,8 @@ export interface Seams {
   now?: () => number;
   adapter?: MissionAdapter;
   live?: boolean;
+  /** Where approved decision actions are sent (server/decisions/n8nAdapter.ts); tests replace it. */
+  actionAdapter?: ActionAdapter;
   /** The Director's planning call (directorPlanner.ts); tests replace it. */
   suggest?: (objective: string) => Promise<SuggestionResult>;
 }
@@ -208,11 +214,15 @@ export async function forOwner(
         return reply(200, {
           decisions: await withDeps(env, seams, async (d) => {
             await reconcile(d.db, nowMs(d));
+            await authorizeApproved(d.db, nowMs(d));
             return listDecisions(d.db);
           }),
         });
       if (parts.length === 2 && parts[0] === "decisions" && isUuid(parts[1]))
-        return reply(200, await withDeps(env, seams, (d) => getDecision(d.db, parts[1].toLowerCase())));
+        return reply(
+          200,
+          await withDeps(env, seams, async (d) => ({ ...(await getDecision(d.db, parts[1].toLowerCase())), actions: await actionsFor(d.db, parts[1].toLowerCase()) })),
+        );
       if (parts.length === 1 && isUuid(parts[0])) {
         const id = parts[0].toLowerCase();
         return reply(
@@ -257,6 +267,7 @@ export async function forOwner(
         await withDeps(env, seams, async (d) => {
           const out = await tickAll(d, owner);
           await reconcile(d.db, nowMs(d));
+          await authorizeApproved(d.db, nowMs(d));
           return out;
         }),
       );
@@ -264,6 +275,21 @@ export async function forOwner(
       const proposal = body.value.proposal;
       if (parts.length === 1)
         return reply(201, { decision: await withDeps(env, seams, (d) => createProposal(d.db, proposal, OWNER, nowMs(d))) });
+      if (parts.length === 5 && isUuid(parts[1]) && parts[2] === "actions" && /^[a-z][a-z0-9-]{1,39}$/.test(parts[3]) && parts[4] === "send") {
+        const content = typeof body.value.content === "string" ? body.value.content : "";
+        const prBody = str(body.value.prBody, 4000) ?? "";
+        return reply(
+          200,
+          await withDeps(env, seams, async (d) => {
+            const [a] = await d.db.query<{ id: string }>(
+              "SELECT a.id FROM atlas.mission_actions a JOIN atlas.decisions x ON x.id = a.decision_id WHERE a.decision_id = $1 AND a.action_key = $2 AND a.idempotency_key LIKE x.code || ':v' || x.proposal_version || ':%'",
+              [parts[1].toLowerCase(), parts[3]],
+            );
+            if (!a) throw new DecisionRefusal("No authorized action with that key for this decision.", 404);
+            return sendAction({ db: d.db, adapter: seams.actionAdapter ?? decisionActionAdapter(env), stop: d.stop, now: nowMs(d) }, a.id, content, owner, prBody);
+          }),
+        );
+      }
       if (parts.length !== 3 || !isUuid(parts[1])) return reply(404, { message: "Unknown decision action." });
       const id = parts[1].toLowerCase();
       if (parts[2] === "submit") return reply(200, { decision: await withDeps(env, seams, (d) => submitProposal(d.db, id, OWNER, nowMs(d))) });
@@ -273,8 +299,8 @@ export async function forOwner(
         if (!isOwnerVerdict(v.verdict)) return reply(422, { message: "verdict must be approve, approve_with_conditions, request_revision, reject, defer or cancel." });
         const c = v.conditions && typeof v.conditions === "object" ? (v.conditions as Record<string, unknown>) : undefined;
         return reply(200, {
-          decision: await withDeps(env, seams, (d) =>
-            decide(
+          decision: await withDeps(env, seams, async (d) => {
+            const out = await decide(
               d.db,
               id,
               {
@@ -285,8 +311,10 @@ export async function forOwner(
               },
               owner,
               nowMs(d),
-            ),
-          ),
+            );
+            await authorizeApproved(d.db, nowMs(d));
+            return out;
+          }),
         });
       }
       return reply(404, { message: "Unknown decision action." });
@@ -337,7 +365,7 @@ const MAX_MESSAGE = 64_000;
  * engine checks it is for a task Atlas sent, from its assigned agent, with that attempt's keys and
  * one-time nonce. A repeated message is a no-op.
  */
-export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, which: "message" | "tick" = "message"): Promise<Response> {
+export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, which: "message" | "tick" | "action" = "message"): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
   if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
   if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
@@ -351,6 +379,7 @@ export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, 
         await withDeps(env, seams, async (d) => {
           const out = await tickAll(d, "n8n schedule");
           await reconcile(d.db, nowMs(d));
+          await authorizeApproved(d.db, nowMs(d));
           return out;
         }),
       );
@@ -366,6 +395,15 @@ export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, 
     raw = JSON.parse(text);
   } catch {
     return reply(400, { message: "Body isn't JSON." });
+  }
+  if (which === "action") {
+    // /api/hooks/decision-action: n8n's report for an action a decision authorized.
+    try {
+      const out = await withDeps(env, seams, (d) => receiveActionResult(d.db, raw, nowMs(d)));
+      return reply(out.status, out.body);
+    } catch (e) {
+      return failure(e);
+    }
   }
   try {
     const out = await withDeps(env, seams, (d) => receiveMessage(d, raw, { role: "agent" }));

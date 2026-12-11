@@ -110,6 +110,9 @@ CREATE TABLE atlas.mission_actions (
   rollback text CHECK (char_length(rollback) <= 600),
   state text NOT NULL DEFAULT 'authorized' CHECK (state IN ('authorized', 'dispatching', 'sent', 'reported', 'verified',
     'verification_failed', 'failed', 'blocked', 'cancelled')),
+  -- The current attempt's one-time nonce (hashed) and deadline. Only a report with that nonce counts.
+  nonce_hash text CHECK (nonce_hash ~ '^[0-9a-f]{64}$'),
+  deadline_at timestamptz,
   external_execution_id text CHECK (char_length(external_execution_id) <= 60),
   result jsonb CHECK (result IS NULL OR pg_column_size(result) <= 8192),
   error text CHECK (char_length(error) <= 1000),
