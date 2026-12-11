@@ -116,12 +116,12 @@ for (const width of [1512, 390]) {
     // New mission: ready-made missions as gold chips; tapping one fills the form and shows its plan.
     const form = card.locator("form.exec-form");
     await form.screenshot({ path: join(OUT, `form-${width}.png`) });
-    const ready = form.getByRole("button", { name: "Passion Product 001 (Etsy)" });
+    const ready = form.getByRole("button", { name: "Benjaire · Path to First Revenue" });
     if (await ready.count()) {
       await ready.click();
-      await expect(form.locator("textarea")).toHaveValue(/digital-first Etsy product/);
-      await expect(form).toContainText("You decide: Pick the product and confirm it's copyright-safe");
-      await expect(form).toContainText("4 departments · 9 steps · you decide once");
+      await expect(form.locator("textarea")).toHaveValue(/digital-first products under a \$50 ceiling/);
+      await expect(form).toContainText("You decide: Confirm the shortlist is copyright-safe before any numbers");
+      await expect(form).toContainText("4 departments · 12 steps · you decide once");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await form.screenshot({ path: join(OUT, `form-ready-${width}.png`) });
     }

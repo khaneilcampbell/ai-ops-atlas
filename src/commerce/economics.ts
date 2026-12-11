@@ -115,3 +115,77 @@ export function canCommit(initiative: CommerceInitiative, entries: readonly Spen
   if (s.boundUsd + amountUsd > s.limitUsd) return { ok: false, reason: `Only $${s.remainingUsd} of the $${s.limitUsd} ceiling is left` };
   return { ok: true, reason: `Leaves $${cents(s.remainingUsd - amountUsd)}` };
 }
+
+// ---- Commercial intelligence math (Andre's profitability-modeling and outcome-evaluation skills) ----
+// Rules only: the same inputs always give the same numbers, so a reviewer (Marcus) can recompute them.
+
+/** Where a number came from: a checked fact, a stated assumption, a calculated estimate, or not known. */
+export type Basis = "verified" | "assumption" | "estimate" | "unknown";
+
+export interface StartupItem {
+  item: string;
+  /** Null when the amount is not known (it is listed, never guessed). */
+  amountUsd: number | null;
+  basis: Basis;
+  source?: string;
+}
+
+export interface StartupCosts {
+  items: StartupItem[];
+  /** Sum of the known amounts. */
+  knownUsd: number;
+  unknownItems: string[];
+  /** Whether the known total fits the ceiling; null when unknown items could still break it. */
+  fitsCeiling: boolean | null;
+}
+
+export function startupCosts(items: readonly StartupItem[], ceilingUsd: number): StartupCosts {
+  const knownUsd = cents(items.reduce((t, i) => t + (i.amountUsd ?? 0), 0));
+  const unknownItems = items.filter((i) => i.amountUsd == null || i.basis === "unknown").map((i) => i.item);
+  const fitsCeiling = knownUsd > ceilingUsd ? false : unknownItems.length ? null : true;
+  return { items: [...items], knownUsd, unknownItems, fitsCeiling };
+}
+
+export type ScenarioName = "conservative" | "baseline" | "optimistic";
+
+export interface Scenario {
+  name: ScenarioName;
+  /** Units sold in the period: an assumption, stated by whoever builds the model. */
+  units: number;
+  revenueUsd: number;
+  feesUsd: number;
+  contributionUsd: number;
+  /** Contribution minus the startup cost: negative until break-even. */
+  netAfterStartupUsd: number;
+}
+
+/** Three sales-volume scenarios on the same unit economics. Volumes must rise from conservative to optimistic. */
+export function revenueScenarios(u: UnitEconomics, startupCostUsd: number, units: Record<ScenarioName, number>): Scenario[] {
+  const names: ScenarioName[] = ["conservative", "baseline", "optimistic"];
+  for (const n of names) if (!(units[n] >= 0) || !Number.isInteger(units[n])) throw new Error(`${n} units must be a whole number of 0 or more`);
+  if (!(units.conservative <= units.baseline && units.baseline <= units.optimistic)) throw new Error("Units must rise from conservative to baseline to optimistic");
+  return names.map((name) => {
+    const n = units[name];
+    const contributionUsd = cents(n * u.contributionUsd);
+    return { name, units: n, revenueUsd: cents(n * u.priceUsd), feesUsd: cents(n * u.feesUsd), contributionUsd, netAfterStartupUsd: cents(contributionUsd - startupCostUsd) };
+  });
+}
+
+export interface ForecastCheck {
+  metric: string;
+  predicted: number;
+  /** Null until a verified actual exists; then error is computed. */
+  actual: number | null;
+  /** (actual - predicted) / predicted, rounded to 3 places. Null without an actual or when predicted is 0. */
+  error: number | null;
+  /** Within the tolerance (default 25%). Null without an actual. */
+  withinTolerance: boolean | null;
+}
+
+/** Actual against predicted for one metric. An actual counts only when it comes from a verified record. */
+export function forecastCheck(metric: string, predicted: number, actual: number | null, tolerance = 0.25): ForecastCheck {
+  if (actual == null) return { metric, predicted, actual: null, error: null, withinTolerance: null };
+  const error = predicted === 0 ? null : Math.round(((actual - predicted) / predicted) * 1000) / 1000;
+  const withinTolerance = predicted === 0 ? actual === 0 : Math.abs(error!) <= tolerance;
+  return { metric, predicted, actual, error, withinTolerance };
+}

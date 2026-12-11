@@ -31,3 +31,25 @@ into researched opportunities, a validated product and verified sales. This is t
 - Research data (competitor listings, scores) stays out of this public repository. It lives in project
   files and, later, the Atlas database and Library.
 - Adding an initiative: add a `CommerceInitiative` entry. Don't add a second lifecycle or scoring model.
+
+## The mission: Benjaire · Path to First Revenue
+
+The ready-made mission `PASSION-001` (`src/missions/templates.ts`) runs this initiative. It was reworked
+for the Business Operations activation (Khaneil approved 2026-12-11). It is the same template, not a
+second mission.
+
+1. Yusuf plans. Sofia sets the business requirements.
+2. Leila researches demand and competing listings, and Claire turns customer inquiries and reviews into
+   requirements. These three run in parallel.
+3. Khaneil confirms the shortlist is copyright-safe before any numbers are worked out.
+4. Andre models startup costs, unit economics, break-even and revenue scenarios
+   (`skills/profitability-modeling`). Mateo recommends a platform and fulfillment plan.
+5. Marcus Reid reviews Andre's money assumptions and the financial exposure. His review is read-only and
+   uses no order or trading tool.
+6. Andre ranks go/no-go with a risk register (`skills/commercial-viability-assessment`).
+7. Sofia consolidates the recommendation and roadmap, and Yusuf files the decision brief.
+
+The mission produces 12 deliverables, matching the brief's list. Each one keeps verified facts,
+assumptions, estimates and unknowns apart. Today only the three research steps have a live adapter, and
+every other step runs in a dry run only. Andre measures the actual outcomes after launch
+(`skills/outcome-evaluation`).

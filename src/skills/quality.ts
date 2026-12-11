@@ -1,4 +1,4 @@
-// Deterministic quality checks for each foundational skill's deliverable. The same checks grade the
+// Deterministic quality checks for each approved skill's deliverable. The same checks grade the
 // fixed eval cases (skills/<id>/evals/cases.yaml) in tests and, later, real outputs in the Skill
 // Runner. No model is involved: a failure here is a failure, whatever a model says about its own work.
 
@@ -35,6 +35,13 @@ const host = (u: string) => {
 };
 
 type Check = (o: Raw, ctx: QualityContext, fail: (m: string) => void) => void;
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+/** Money and ratios compared to the cent (or a given tolerance). */
+const near = (a: number, b: number, tol = 0.011) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol;
+const BASES = ["verified", "assumption", "estimate", "unknown"];
+const LEVELS = ["low", "medium", "high"];
+/** The seven measurement layers kept apart (Khaneil's brief, 2026-12-11, section 8). */
+const LAYERS = ["infrastructure", "execution", "data_completeness", "evidence", "deliverable_quality", "organizational_impact", "commercial_outcome"];
 
 const CHECKS: Record<string, Check> = {
   "deep-research": (o, _c, fail) => {
@@ -159,6 +166,85 @@ const CHECKS: Record<string, Check> = {
     const risky = list(o.planned_actions).map(obj).some((a) => ["spend", "external_write", "publish"].includes(text(a.side_effect)) && a.approved !== true);
     if (risky && verdict !== "stop") fail("an unapproved spend, outside write or publish must stop the run");
     if (verdict === "stop" && !list(o.reasons).length) fail("a stop needs a reason");
+  },
+  // ---- Business Operations: Andre Thompson's commercial skills (Khaneil, 2026-12-11) ----
+  // Profitability numbers are recomputed here from the deliverable's own inputs, so a model or a
+  // hand edit can't report a contribution, break-even or scenario that the inputs don't support.
+  "profitability-modeling": (o, _c, fail) => {
+    const ue = obj(o.unit_economics);
+    const price = num(ue.price_usd), fees = num(ue.fees_usd), cost = num(ue.production_cost_usd), contrib = num(ue.contribution_usd);
+    if (!(price > 0)) fail("unit_economics.price_usd must be above zero");
+    if (!near(contrib, price - fees - cost)) fail("contribution must equal price minus fees minus production cost");
+    const st = obj(o.startup);
+    const items = list(st.items).map(obj);
+    for (const [i, it] of items.entries()) {
+      if (!BASES.includes(text(it.basis))) fail(`startup item ${i + 1} needs a basis: ${BASES.join(", ")}`);
+      if (it.amount_usd == null && text(it.basis) !== "unknown") fail(`startup item ${i + 1} has no amount, so its basis is unknown`);
+    }
+    const known = items.reduce((t, it) => t + (it.amount_usd == null ? 0 : num(it.amount_usd)), 0);
+    if (!near(num(st.known_usd), known)) fail("startup.known_usd must be the sum of the known amounts");
+    const unknown = items.filter((it) => it.amount_usd == null).map((it) => text(it.item));
+    for (const u of unknown) if (!list(st.unknown_items).map(text).includes(u)) fail(`unknown startup item ${u} must be listed in unknown_items`);
+    const be = o.break_even_sales;
+    if (contrib <= 0 ? be !== null : be !== Math.ceil(known / contrib - 1e-9)) fail("break_even_sales doesn't match the known startup cost and the contribution");
+    const sc = list(o.scenarios).map(obj);
+    if (sc.map((x) => text(x.name)).join(",") !== "conservative,baseline,optimistic") fail("scenarios must be conservative, baseline and optimistic, in that order");
+    for (const [i, x] of sc.entries()) {
+      const u = num(x.units);
+      if (i && u < num(sc[i - 1].units)) fail("scenario units must rise from conservative to optimistic");
+      if (!near(num(x.revenue_usd), u * price) || !near(num(x.contribution_usd), u * contrib) || !near(num(x.net_after_startup_usd), u * contrib - known)) fail(`scenario ${text(x.name)} doesn't match the unit economics`);
+    }
+    if (!list(o.assumptions).map(text).filter(Boolean).length) fail("at least one assumption must be stated");
+  },
+  "commercial-viability-assessment": (o, _c, fail) => {
+    if (!text(o.goal)) fail("the assessment must name the goal it serves");
+    const verdict = text(o.verdict);
+    if (!["go", "no_go", "needs_evidence"].includes(verdict)) fail("verdict must be go, no_go or needs_evidence");
+    const claims = list(o.claims).map(obj);
+    for (const [i, c] of claims.entries()) {
+      if (!BASES.includes(text(c.basis))) fail(`claim ${i + 1} needs a basis: ${BASES.join(", ")}`);
+      if (text(c.basis) === "verified" && !text(c.source)) fail(`claim ${i + 1} is verified but names no source`);
+    }
+    const risks = list(o.risks).map(obj);
+    if (risks.length < 3) fail("at least three risks");
+    for (const [i, r] of risks.entries()) {
+      if (!LEVELS.includes(text(r.likelihood)) || !LEVELS.includes(text(r.impact))) fail(`risk ${i + 1} needs likelihood and impact of low, medium or high`);
+      if (!text(r.mitigation)) fail(`risk ${i + 1} needs a mitigation`);
+    }
+    if (verdict === "go" && !claims.some((c) => text(c.basis) === "verified" && /demand|buyer|sale|review|search/i.test(text(c.text)))) fail("go needs at least one verified demand claim");
+    if (!text(o.next_step)) fail("a next step is required");
+  },
+  "revenue-performance-analysis": (o, _c, fail) => {
+    if (!text(o.goal) || !text(o.period)) fail("period and goal are required");
+    const metrics = list(o.metrics).map(obj);
+    if (!metrics.length) fail("at least one metric");
+    for (const [i, m] of metrics.entries()) {
+      if (!LAYERS.includes(text(m.layer))) fail(`metric ${i + 1} needs a layer: ${LAYERS.join(", ")}`);
+      const basis = text(m.basis);
+      if (!BASES.includes(basis)) fail(`metric ${i + 1} needs a basis`);
+      if (basis === "verified" && (m.value == null || !text(m.source))) fail(`metric ${i + 1} is verified, so it needs a value and a source`);
+      if (basis === "unknown" && m.value != null) fail(`metric ${i + 1} is unknown, so it has no value (unknown is not zero)`);
+    }
+    if (!Array.isArray(o.data_gaps)) fail("data_gaps is required, even when empty");
+  },
+  "outcome-evaluation": (o, _c, fail) => {
+    const tol = o.tolerance == null ? 0.25 : num(o.tolerance);
+    const checks = list(o.checks).map(obj);
+    if (!checks.length) fail("at least one check");
+    for (const [i, c] of checks.entries()) {
+      const p = num(c.predicted);
+      if (c.actual == null) {
+        if (c.error != null || c.within_tolerance != null) fail(`check ${i + 1} has no actual, so no error or verdict`);
+        continue;
+      }
+      if (!text(c.source)) fail(`check ${i + 1}: an actual needs the verified record it came from`);
+      const a = num(c.actual);
+      const err = p === 0 ? null : Math.round(((a - p) / p) * 1000) / 1000;
+      if (err == null ? c.error != null : !near(num(c.error), err, 0.0011)) fail(`check ${i + 1}: error doesn't match predicted and actual`);
+      const within = p === 0 ? a === 0 : Math.abs(err!) <= tol;
+      if (c.within_tolerance !== within) fail(`check ${i + 1}: within_tolerance should be ${within}`);
+    }
+    for (const [i, l] of list(o.lessons).map(obj).entries()) if (text(l.verification) !== "unverified") fail(`lesson ${i + 1} must stay unverified until checked`);
   },
 };
 
