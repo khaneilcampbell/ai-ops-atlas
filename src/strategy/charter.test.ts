@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHARTER, CHARTER_PROBLEMS, parseCharter, pillarForDomain, pillarsForProgram, principle } from "./charter";
+import { CHARTER_PILLAR_IDS, CHARTER_VERSION, parseCharter } from "./charter";
+import { CHARTER, CHARTER_PROBLEMS, pillarForDomain, pillarsForProgram, principle } from "./charterFile";
 import { LIFE_DOMAIN_IDS } from "./types";
 
 const text = readFileSync(join(__dirname, "../../catalog/organization/charter.yaml"), "utf8");
@@ -9,7 +10,8 @@ const text = readFileSync(join(__dirname, "../../catalog/organization/charter.ya
 describe("Atlas Organizational Charter (Khaneil, 2026-12-11)", () => {
   it("ships valid", () => {
     expect(CHARTER_PROBLEMS).toEqual([]);
-    expect(CHARTER?.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(CHARTER?.version).toBe(CHARTER_VERSION);
+    expect(CHARTER?.pillars.map((p) => p.id)).toEqual([...CHARTER_PILLAR_IDS]);
   });
 
   it("has Khaneil's five pillars and nine principles in order", () => {
@@ -45,6 +47,12 @@ describe("Atlas Organizational Charter (Khaneil, 2026-12-11)", () => {
     expect(parseCharter(text.replace("edit: owner_only", "edit: agents")).problems).toContain("authority.edit must be owner_only: only Khaneil changes the charter");
     expect(parseCharter(text.replace("agents: propose", "agents: write")).charter).toBeNull();
     expect(parseCharter(text.replace("    - change_principles\n", "")).problems).toContain("authority.never must list change_principles");
+  });
+
+  it("matches the pillar list migration 0016 allows for programs", () => {
+    const mig = readFileSync(join(__dirname, "../../db/migrations/0016_strategic_foundation.sql"), "utf8");
+    const allowed = /pillar text NOT NULL CHECK \(pillar IN \(([^)]*)\)\)/.exec(mig)?.[1].match(/'([^']+)'/g)?.map((x) => x.slice(1, -1));
+    expect(allowed).toEqual(CHARTER?.pillars.map((p) => p.id));
   });
 
   it("refuses unknown programs and broken yaml", () => {

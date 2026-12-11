@@ -11,7 +11,7 @@ contract should trace back to one of its five pillars, and every agent works by 
 | Version, pillar names, domain and program mapping, principles, authority | `catalog/organization/charter.yaml` (public repo) | Khaneil, by pull request with a version bump |
 | Mission sentence, pillar details | Atlas database (owner-only, added with migration 0016) | Khaneil only |
 
-Code: `src/strategy/charter.ts` (`parseCharter`, `CHARTER`, `pillarForDomain`, `pillarsForProgram`,
+Code: `src/strategy/charter.ts` (`parseCharter`, static `CHARTER_VERSION`/`CHARTER_PILLAR_IDS` for the server) and `src/strategy/charterFile.ts` (`CHARTER`, `pillarForDomain`, `pillarsForProgram`,
 `principle`). Test: `src/strategy/charter.test.ts`.
 
 ## Rules the validator enforces

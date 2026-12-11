@@ -8,6 +8,11 @@ import { LIFE_DOMAIN_IDS, type LifeDomainId } from "./types";
 // live in the Atlas database; this file carries the public structure and refuses any wording that
 // would leak them (no `description`/`summary` keys, `mission` must be the `private` marker).
 
+/** Static copies the server can read (no import.meta.glob in Pages Functions); charter.test.ts keeps
+ *  them equal to the file. Bump CHARTER_VERSION with the file's version. */
+export const CHARTER_VERSION = "1.0.0";
+export const CHARTER_PILLAR_IDS = ["career-acceleration", "entrepreneurship", "financial-independence", "technological-innovation", "personal-freedom"] as const;
+
 export const CHARTER_AGENT_RIGHTS = ["propose"] as const;
 export const CHARTER_NEVER = ["redefine_mission", "change_pillars", "change_principles"] as const;
 
@@ -116,19 +121,3 @@ export function parseCharter(text: string): { charter: Charter | null; problems:
   };
 }
 
-const charterFiles = import.meta.glob("../../catalog/organization/charter.yaml", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-const parsed = parseCharter(Object.values(charterFiles)[0] ?? "");
-
-/** The charter as shipped, or null when the file is invalid (the test keeps that from reaching main). */
-export const CHARTER: Charter | null = parsed.charter;
-export const CHARTER_PROBLEMS: readonly string[] = parsed.problems;
-
-/** The pillar a life domain belongs to. */
-export const pillarForDomain = (domain: string, charter: Charter | null = CHARTER): CharterPillar | undefined =>
-  charter?.pillars.find((p) => (p.domains as string[]).includes(domain));
-
-/** The pillars a strategic program serves. */
-export const pillarsForProgram = (program: string, charter: Charter | null = CHARTER): CharterPillar[] =>
-  charter?.pillars.filter((p) => (p.programs as string[]).includes(program)) ?? [];
-
-export const principle = (id: string, charter: Charter | null = CHARTER) => charter?.principles.find((p) => p.id === id);

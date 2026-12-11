@@ -9,8 +9,8 @@ production), verified (checked by Khaneil or an independent check).
 ## Phase 1: Strategic foundation
 | Step | What | Status |
 |---|---|---|
-| 1 | Organizational charter: `catalog/organization/charter.yaml` + validator ([charter.md](charter.md)) | implemented on this branch |
-| 2 | Goal registry fields, goal version history, `atlas.programs`, `missions.program_id` (nullable), private charter wording (migration 0016, applied only on Khaneil's OK) | proposed |
+| 1 | Organizational charter: `catalog/organization/charter.yaml` + validator ([charter.md](charter.md)) | implemented (PR #692) |
+| 2 | Migration 0016: goal registry fields (rationale, responsible department, review cadence, risks), `atlas.goal_versions` history, `atlas.programs` + `program_goals` (PRG-001..003 seeded from `src/strategy/programs.ts`), `missions.program_id` (nullable), `atlas.charter_versions` (private wording). Owner-only routes `GET strategy/foundation`, `POST strategy/charter`, `POST strategy/<code>/registry` (`server/data/foundation.ts`) | implemented (PR #692); applied to production only on Khaneil's OK |
 | 3 | Work kinds on contract plays (strategic, standing, maintenance, incident); only strategic plays credit goals | proposed |
 | 4 | Canonical links: one department map, `reports_to`, mission-to-objective edge in the Explorer, outcome checks joined to real missions | proposed |
 
