@@ -1,1 +1,2 @@
 - 2026-12-11 · Andre (Business Performance Analyst) now has a documented stop switch and failure steps, an up-to-date profile, and his monthly memo no longer counts test inquiries as real ones (#691)
+- 2026-12-11 · Andre can now model costs, break-even and price scenarios, check whether a product idea can make money, read sales results, and score results against what was predicted. These are four new skills that recommend only and never spend money (#691)

@@ -106,6 +106,10 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   // Gateway pilot agents that had no grants before: memory, a recommendation, and their gateway modes.
   "career-studio-lead": ["memory.retrieve", "memory.write_working", "decision.record", ...GATEWAY_REVIEW, "intelligence.collaborate"],
   "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
+  // Business Operations activation (Khaneil, 2026-12-11): Andre Thompson's commercial skills
+  // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
+  // Recommendations only: no web search, no outside writes, no money. Moved out of MEMORY_GRANTS.
+  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report", "decision.record"],
 };
 
 /**
@@ -114,7 +118,7 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
  * purpose: a memory grant never makes an agent eligible for live mission work, model routing or tools.
  */
 export const MEMORY_GRANTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  ["atlas-engineering-review", "trade-desk", "benjaire-shop-manager", "benjaire-ops-monitor", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
+  ["atlas-engineering-review", "trade-desk", "benjaire-shop-manager", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
 );
 
 export const capability = (id: string) => CAPABILITIES.find((c) => c.id === id);

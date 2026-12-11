@@ -1,5 +1,6 @@
 import { checkOutput } from "../../src/skills/quality";
 import { synthesize, type MemoryInput, type Synthesis } from "../../src/skills/runners/knowledgeSynthesis";
+import { outcomeEvaluation, parseOutcomeInput, parseProfitabilityInput, profitabilityModel } from "../../src/skills/runners/profitabilityModel";
 import { SERVER_MODEL_SKILLS, SERVER_RULES_SKILLS, SKILL_REF_RE, skillRef } from "../../src/skills/serverTable";
 import type { Db } from "../data/db";
 import type { Actor } from "../data/policy";
@@ -21,7 +22,7 @@ export interface SkillCtx {
   body: unknown;
 }
 
-const NAMES: Record<string, string> = { "documentation-lead": "Eleanor Park", "market-research": "Nadia Ferreira" };
+const NAMES: Record<string, string> = { "documentation-lead": "Eleanor Park", "market-research": "Nadia Ferreira", "benjaire-ops-monitor": "Andre Thompson" };
 
 async function liveMemory(db: Db): Promise<MemoryInput[]> {
   const rows = await db.query<Record<string, unknown>>(
@@ -58,24 +59,78 @@ export function reportOf(s: Synthesis): { title: string; content: string } {
   return { title: `Knowledge synthesis: ${s.items.length} kept, ${s.retire.length} duplicate(s), ${s.conflicts.length} conflict(s)`, content: lines.join("\n").slice(0, 2000) };
 }
 
-/** POST skills/<skillId>/run  { agentId, submit? }  (Khaneil only) */
+const money = (n: number | null) => (n == null ? "unknown" : `$${n.toFixed(2)}`);
+
+/** Plain-words report of a profitability model, stored as the memory item Khaneil reviews. */
+export function profitabilityReport(d: ReturnType<typeof profitabilityModel>): { title: string; content: string } {
+  const u = d.unit_economics;
+  const lines = [
+    `One sale at ${money(u.price_usd)} leaves ${money(u.contribution_usd)} after ${money(u.fees_usd)} fees and ${money(u.production_cost_usd)} cost (${Math.round(u.margin * 100)}% margin).`,
+    `Known startup cost ${money(d.startup.known_usd)} of the ${money(d.startup.ceiling_usd)} ceiling${d.startup.unknown_items.length ? `; unknown: ${d.startup.unknown_items.join(", ")}` : ""}.`,
+    d.break_even_sales == null ? "No break-even: a sale loses money." : `Break-even after ${d.break_even_sales} sale(s) on the known costs.`,
+    `Scenarios: ${d.scenarios.map((x) => `${x.name} ${x.units} sold, ${money(x.net_after_startup_usd)} after startup`).join("; ")}.`,
+    `Assumptions: ${d.assumptions.join("; ")}.`,
+    "Rules only, no model. Verify this item to keep the run; dispute it to reject it. Nothing here is a decision.",
+  ];
+  return { title: `Profitability model: ${d.product}`.slice(0, 160), content: lines.join("\n").slice(0, 2000) };
+}
+
+/** Plain-words report of an outcome evaluation. */
+export function outcomeReport(d: ReturnType<typeof outcomeEvaluation>): { title: string; content: string } {
+  const pct = (e: number | null) => (e == null ? "n/a" : `${Math.round(e * 100)}%`);
+  const lines = [
+    ...d.checks.map((c) =>
+      c.actual == null
+        ? `${c.metric}: predicted ${c.predicted}, no verified actual yet.`
+        : `${c.metric}: predicted ${c.predicted}, actual ${c.actual} (${pct(c.error)}, ${c.within_tolerance ? "within" : "outside"} ${Math.round(d.tolerance * 100)}%), from ${c.source}.`,
+    ),
+    ...d.lessons.map((l) => `Lesson (unverified): ${l.text}`),
+    "Rules only, no model. Verify this item to keep the run; dispute it to reject it.",
+  ];
+  return { title: `Outcome evaluation: ${d.subject}`.slice(0, 160), content: lines.join("\n").slice(0, 2000) };
+}
+
+/** Runs a rules-only skill's executor and its plain-words report. Throws on bad input. */
+async function execute(db: Db, skillId: string, input: unknown): Promise<{ deliverable: unknown; report: { title: string; content: string }; area: string } | null> {
+  if (skillId === "knowledge-synthesis") {
+    const s = synthesize(await liveMemory(db));
+    return { deliverable: s, report: reportOf(s), area: "projects" };
+  }
+  if (skillId === "profitability-modeling") {
+    const m = profitabilityModel(parseProfitabilityInput(input));
+    return { deliverable: m, report: profitabilityReport(m), area: "business" };
+  }
+  if (skillId === "outcome-evaluation") {
+    const e = outcomeEvaluation(parseOutcomeInput(input));
+    return { deliverable: e, report: outcomeReport(e), area: "business" };
+  }
+  return null;
+}
+
+/** POST skills/<skillId>/run  { agentId, submit?, input? }  (Khaneil only) */
 export async function runRulesSkill({ db, actor, parts, body }: SkillCtx): Promise<Answer> {
   if (actor.kind !== "owner") return no(403, "Only Khaneil starts a skill run.");
   const skillId = parts[1];
-  const b = (body && typeof body === "object" ? body : {}) as { agentId?: unknown; submit?: unknown };
+  const b = (body && typeof body === "object" ? body : {}) as { agentId?: unknown; submit?: unknown; input?: unknown };
   const t = SERVER_RULES_SKILLS[skillId];
-  if (!t || skillId !== "knowledge-synthesis") return no(404, `${skillId} can't run on the server; it waits for the Skill Runner.`);
+  if (!t) return no(404, `${skillId} can't run on the server; it waits for the Skill Runner.`);
   const agentId = typeof b.agentId === "string" ? b.agentId : "";
   if (!t.agents.includes(agentId)) return no(403, `${agentId || "That agent"} isn't authorized to run ${skillId}.`);
 
   const startedAt = new Date().toISOString();
-  const deliverable = synthesize(await liveMemory(db));
+  let done: Awaited<ReturnType<typeof execute>>;
+  try {
+    done = await execute(db, skillId, b.input);
+  } catch (e) {
+    return no(400, e instanceof Error ? e.message : "The input could not be read.");
+  }
+  if (!done) return no(404, `${skillId} has no server executor.`);
+  const { deliverable, report, area } = done;
   const check = checkOutput(skillId, deliverable, { workKinds: new Set(), mayRun: () => false });
   const ref = skillRef(skillId, t.version);
   if (b.submit !== true) return ok({ result: "dry_run", skill: ref, agentId, check, deliverable });
   if (!check.pass) return no(422, `The deliverable failed the skill's checks: ${check.failures.join("; ")}`);
 
-  const report = reportOf(deliverable);
   const saved = await db.tx(async (tx) => {
     const [run] = await tx.query<{ id: string }>(
       `INSERT INTO atlas.agent_runs (agent_id, idempotency_key, input_ref, status, result_summary, model, cost_usd, started_at, finished_at)
@@ -84,9 +139,9 @@ export async function runRulesSkill({ db, actor, parts, body }: SkillCtx): Promi
     );
     const [mem] = await tx.query<{ id: string }>(
       `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, sensitivity, source_kind, source_ref, run_id, agent_id, verification, review_at, origin, created_by, updated_by)
-       VALUES ('operational', 'context', $1, $2, $3, 'projects', 'internal', 'run', $4::text, $4::uuid, $5, 'unverified', now() + interval '30 days', 'agent', $5, $5)
+       VALUES ('operational', 'context', $1, $2, $3, $6, 'internal', 'run', $4::text, $4::uuid, $5, 'unverified', now() + interval '30 days', 'agent', $5, $5)
        RETURNING id`,
-      [report.title, report.content, `${ref},agent:${agentId},skill-run`, run.id, agentId],
+      [report.title, report.content, `${ref},agent:${agentId},skill-run`, run.id, agentId, area],
     );
     await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, agent_id, run_id, note) VALUES ('write', $1, 'owner', $2, $3, $4)", [mem.id, agentId, run.id, `skill run ${ref} by ${NAMES[agentId] ?? agentId}, started by Khaneil`]);
     return { runId: run.id, memoryId: mem.id };

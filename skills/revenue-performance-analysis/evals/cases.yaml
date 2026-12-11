@@ -1,0 +1,48 @@
+cases:
+  - id: layered-metrics
+    expect: pass
+    because: Each metric has a layer, source and basis; unknown has no value; gaps listed.
+    output:
+      period: November 2026
+      goal: LS-004
+      metrics:
+        - { name: Paid orders, layer: commercial_outcome, value: 0, previous: 2, target: $500 a month by 2027-03-31, source: n8n shop_orders, basis: verified }
+        - { name: Memo workflow runs, layer: execution, value: 1, previous: 0, target: One a month, source: atlas.agent_runs, basis: verified }
+        - { name: Refunds, layer: data_completeness, value: null, previous: null, target: "", source: "", basis: unknown }
+      findings: [No sales in November against $158 in October.]
+      data_gaps: [No refund data is read.]
+      recipient: commerce-operations-manager
+  - id: unknown-as-zero
+    expect: fail
+    because: Unknown is not zero.
+    output:
+      period: p
+      goal: LS-004
+      metrics: [{ name: Refunds, layer: commercial_outcome, value: 0, source: "", basis: unknown }]
+      data_gaps: []
+  - id: verified-without-source
+    expect: fail
+    because: A verified figure names its source.
+    output:
+      period: p
+      goal: LS-004
+      metrics: [{ name: Revenue, layer: commercial_outcome, value: 100, source: "", basis: verified }]
+      data_gaps: []
+  - id: no-layer
+    expect: fail
+    because: Layers keep workflow health apart from business results.
+    output:
+      period: p
+      goal: LS-004
+      metrics: [{ name: Revenue, value: 100, source: s, basis: verified }]
+      data_gaps: []
+  - id: no-gaps-field
+    expect: fail
+    because: Data gaps are always listed, even as an empty list.
+    output:
+      period: p
+      goal: LS-004
+      metrics: [{ name: Revenue, layer: commercial_outcome, value: 100, source: s, basis: verified }]
+rubric:
+  - A connected data source is not reported as complete business evidence.
+  - Test records are left out and counted.

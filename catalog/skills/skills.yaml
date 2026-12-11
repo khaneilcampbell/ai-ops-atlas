@@ -195,6 +195,80 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: d1de0ba05a6ff436d1cef6c1872c6bad5bd9ca08dc411e4b862e6b28e4d49277, date: "2026-12-08" }
+  # Business Operations (Khaneil, 2026-12-11): Andre Thompson's commercial skills. Two are rules only ($0,
+  # math in src/commerce/economics.ts); two need a model and stay off the Skill Runner until a live run is approved.
+  - id: profitability-modeling
+    name: Profitability modeling
+    category: business
+    version: 1.0.0
+    status: approved
+    objectives: [genesis]
+    risk: low
+    tools: [memory.retrieve, memory.write_working]
+    providers: [anthropic]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: []
+    memory: { reads: approved, writes: approved_findings_unverified, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 16ad73bf183d2457fb51aabd5bc6f9ad1ef73c7136a028271d29e0e906ddf4e6, date: "2026-12-11", note: Andre Thompson's commercial intelligence (Business Operations activation step 2) }
+  - id: commercial-viability-assessment
+    name: Commercial viability and risk assessment
+    category: business
+    version: 1.0.0
+    status: approved
+    objectives: [genesis]
+    risk: medium
+    tools: [memory.retrieve, model.advanced, handoff.report, decision.record]
+    providers: [anthropic]
+    model_tier: 2
+    budget: { per_run_usd: 0.30, max_runs_day: 4 }
+    depends_on: [evidence-validation, profitability-modeling, risk-security-awareness]
+    memory: { reads: approved, writes: decision_journal, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 355fd624c171b6dcbd220623baa7c803b509bac99d0827d169e8ab75af4f1fa0, date: "2026-12-11", note: Andre Thompson's commercial intelligence (Business Operations activation step 2) }
+  - id: revenue-performance-analysis
+    name: Revenue performance analysis
+    category: business
+    version: 1.0.0
+    status: approved
+    objectives: [genesis]
+    risk: low
+    tools: [memory.retrieve, model.advanced, handoff.report, decision.record]
+    providers: [anthropic]
+    model_tier: 2
+    budget: { per_run_usd: 0.15, max_runs_day: 4 }
+    depends_on: [evidence-validation]
+    memory: { reads: approved, writes: approved_findings_unverified, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 8c9ea34b573642b39209dea7b5c5cc42c4115a2cbca643611aeee211775ac044, date: "2026-12-11", note: Andre Thompson's commercial intelligence (Business Operations activation step 2) }
+  - id: outcome-evaluation
+    name: Outcome evaluation (actual vs predicted)
+    category: business
+    version: 1.0.0
+    status: approved
+    objectives: [genesis]
+    risk: low
+    tools: [memory.retrieve, memory.write_working]
+    providers: [anthropic]
+    model_tier: 0
+    budget: { per_run_usd: 0.00, max_runs_day: 4 }
+    depends_on: []
+    memory: { reads: approved, writes: lesson_unverified, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 463b03e294798be7da9aa455984496ff241a41b5120df6012f3f1ce79ba3dcad, date: "2026-12-11", note: Andre Thompson's commercial intelligence (Business Operations activation step 2) }
   # Executive Intelligence (planned: built in priority order, Genesis first)
   - { id: strategic-decision-making, name: Strategic decision making, category: executive, status: planned, objectives: [frontier] }
   - { id: organizational-performance-analysis, name: Organizational performance analysis, category: executive, status: planned, objectives: [frontier] }
@@ -209,10 +283,8 @@ skills:
   - { id: customer-demand-validation, name: Customer demand validation, category: business, status: planned, objectives: [genesis] }
   - { id: competitive-intelligence, name: Competitive intelligence, category: business, status: planned, objectives: [genesis] }
   - { id: pricing-strategy, name: Pricing strategy, category: business, status: planned, objectives: [genesis] }
-  - { id: profitability-modeling, name: Profitability modeling, category: business, status: planned, objectives: [genesis] }
   - { id: digital-product-development, name: Digital product development, category: business, status: planned, objectives: [genesis] }
   - { id: ecommerce-operations, name: E-commerce operations, category: business, status: planned, objectives: [genesis] }
-  - { id: revenue-performance-analysis, name: Revenue performance analysis, category: business, status: planned, objectives: [genesis] }
   - { id: business-experiment-design, name: Business experiment design, category: business, status: planned, objectives: [genesis] }
   # AI Engineering (planned: built in priority order, Genesis first)
   - { id: software-architecture, name: Software architecture, category: engineering, status: planned, objectives: [frontier] }

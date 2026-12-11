@@ -38,11 +38,12 @@ describe("skill registry", () => {
     expect(SKILL_REGISTRY.problems).toEqual([]);
   });
 
-  it("holds the 10 foundational skills, approved, and 52 planned departmental skills", () => {
+  it("holds the 10 foundational skills, Andre's 4 business skills, approved, and 50 planned departmental skills", () => {
     expect(approved.map((s) => s.id).sort()).toEqual(folders.sort());
-    expect(approved.every((s) => s.category === "foundational")).toBe(true);
-    expect(approved).toHaveLength(10);
-    expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toHaveLength(52);
+    expect(approved.filter((s) => s.category === "foundational")).toHaveLength(10);
+    expect(approved.filter((s) => s.category === "business").map((s) => s.id).sort()).toEqual(["commercial-viability-assessment", "outcome-evaluation", "profitability-modeling", "revenue-performance-analysis"]);
+    expect(approved).toHaveLength(14);
+    expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toHaveLength(50);
   });
 
   it("pins every package to its latest history entry (edit a skill => add a version)", () => {
@@ -150,9 +151,20 @@ describe("authorization (deterministic)", () => {
 describe("pilot assignments in the catalog", () => {
   const pilots = ["atlas-executive", "market-research", "career-studio-lead", "development-hub-lead", "atlas-release-manager", "documentation-lead"];
 
-  it("are valid and limited to the six pilot agents", () => {
+  it("are valid and limited to the six pilot agents plus Andre (Business Operations, Khaneil 2026-12-11)", () => {
     expect(assignmentProblems(catalog.agents)).toEqual([]);
-    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots].sort());
+    expect(catalog.agents.filter((a) => a.registry?.skills).map((a) => a.id).sort()).toEqual([...pilots, "benjaire-ops-monitor"].sort());
+  });
+
+  it("lets Andre run only his rules skills without a provider, and his model skills only with one", () => {
+    const ids = assignedIds(catalog.agents.find((x) => x.id === "benjaire-ops-monitor")!.registry?.skills);
+    const runnable = ids.filter((s) => authorizeSkill({ agentId: "benjaire-ops-monitor", skillId: s, assigned: ids }).ok).sort();
+    expect(runnable).toEqual(["evidence-validation", "outcome-evaluation", "profitability-modeling", "risk-security-awareness"]);
+    for (const s of ["commercial-viability-assessment", "revenue-performance-analysis"]) {
+      expect(authorizeSkill({ agentId: "benjaire-ops-monitor", skillId: s, assigned: ids, provider: "anthropic" }).ok, s).toBe(true);
+    }
+    // Recommend only: no web search, so he cannot run deep research even if it were assigned.
+    expect(authorizeSkill({ agentId: "benjaire-ops-monitor", skillId: "deep-research", assigned: ["deep-research"], provider: "anthropic" }).ok).toBe(false);
   });
 
   it("give each pilot foundational and departmental skills, never every skill", () => {

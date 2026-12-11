@@ -212,7 +212,11 @@ describe("model routing", () => {
   });
 
   it("holds steps whose agent has no model grant in Atlas", () => {
-    expect(routeForStep(BENJAIRE_LAUNCH.nodes.find((n) => n.id === "monitor")!, { usage: [] }, catalog)).toMatchObject({ tier: 0, held: expect.stringMatching(/authorised/) });
+    // Andre (the monitor step) gained a capped model grant on 2026-12-11; trade-desk is memory-only, so
+    // the same step run by it must still be held.
+    const monitor = BENJAIRE_LAUNCH.nodes.find((n) => n.id === "monitor")!;
+    expect(routeForStep({ ...monitor, agentId: "trade-desk" }, { usage: [] }, catalog)).toMatchObject({ tier: 0, held: expect.stringMatching(/authorised/) });
+    expect(routeForStep(monitor, { usage: [] }, catalog).held).toBeFalsy();
   });
 
   it("holds a step whose spend has reached its cap", () => {
