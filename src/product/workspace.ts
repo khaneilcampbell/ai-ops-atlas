@@ -244,12 +244,30 @@ export interface MigrationSource {
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "workspace";
 
+/**
+ * Khaneil's one workspace (2026-12-10): renamed from "Benjaire" to Atlas HQ, because it holds career
+ * as well as the Benjaire business. The id stays "benjaire" so saved settings keep working. Business
+ * and career stay apart as portfolio categories (commandCenter.ts), not as separate workspaces.
+ */
+export const HQ_NAME = "Atlas HQ";
+export const HQ_DESCRIPTION = "Khaneil's Atlas: the Benjaire business, career, AI engineering and infrastructure, each kept in its own portfolio category.";
+const OLD_NAME = "Benjaire";
+const OLD_DESCRIPTION = "Khaneil's existing Atlas: Benjaire's agents, products, repositories and infrastructure.";
+/** Saved before the rename shipped. A workspace Khaneil edits later is never renamed back. */
+const RENAMED_ON = "2026-12-11";
+
+/** The saved workspace with its old default name, renamed once to Atlas HQ; null when nothing changes. */
+export function renamedToHq(w: Workspace, at: string): Workspace | null {
+  if (w.id !== "benjaire" || w.name !== OLD_NAME || w.updatedAt >= RENAMED_ON) return null;
+  return { ...w, name: HQ_NAME, description: w.description === OLD_DESCRIPTION ? HQ_DESCRIPTION : w.description, rev: w.rev + 1, updatedAt: at };
+}
+
 export function existingWorkspace(src: MigrationSource, actor: Actor, at: string): Workspace {
   return {
     id: "benjaire",
     rev: 1,
-    name: "Benjaire",
-    description: "Khaneil's existing Atlas: Benjaire's agents, products, repositories and infrastructure.",
+    name: HQ_NAME,
+    description: HQ_DESCRIPTION,
     purpose: "business",
     primaryBusiness: "Benjaire",
     ownerRef: actor.id,
@@ -311,10 +329,18 @@ export class ProductStore {
     return this.file.workspaces.find((w) => w.id === this.file.activeId) ?? null;
   }
 
-  /** A device with no workspace yet gets the owner's one. An existing workspace is never replaced. */
+  /**
+   * A device with no workspace yet gets the owner's one. An existing workspace is never replaced;
+   * the only change to one is the one-time rename of the old "Benjaire" default to Atlas HQ.
+   */
   migrate(src: MigrationSource, actor: Actor, at: string): Ok {
     return this.commit((f) => {
-      if (f.workspaces.length) return { ok: true };
+      if (f.workspaces.length) {
+        const renamed = f.workspaces.map((w) => renamedToHq(w, at));
+        if (!renamed.some(Boolean)) return { ok: true };
+        f.workspaces = f.workspaces.map((w, i) => renamed[i] ?? w);
+        return f;
+      }
       f.workspaces = [existingWorkspace(src, actor, at)];
       f.activeId = f.workspaces[0].id;
       f.onboarding = { status: "migrated", step: 5, updatedAt: at, completedAt: at };
@@ -430,6 +456,27 @@ export class ProductStore {
     });
   }
 
+  /**
+   * Adds one registered agent to a workspace and records it in Configuration history (the Task
+   * Center's "Add to <workspace>" button). Reads the stored copy fresh, so a stale rev can't fail it.
+   * Only the agent's id joins the list: its grants, caps and limits stay as the registry sets them.
+   */
+  addAgent(id: string, agentId: string, actor: Actor, at: string): Ok {
+    if (actor.kind !== "person") return { ok: false, error: "Only a person can add an agent to a workspace." };
+    if (!ID.test(agentId)) return { ok: false, error: "That isn't a registered agent id." };
+    return this.commit((f) => {
+      const w = f.workspaces.find((x) => x.id === id);
+      if (!w) return { ok: false, error: "That workspace no longer exists." };
+      if (w.allowedAgents.includes(agentId)) return { ok: true };
+      w.allowedAgents = [...w.allowedAgents, agentId];
+      const settings = w.agentSettings[agentId] ?? DEFAULT_AGENT_SETTINGS;
+      w.history = [...w.history, { at, actor: actor.name, agentId, summary: "Added to the workspace", before: settings, after: settings }].slice(-MAX_HISTORY);
+      w.rev += 1;
+      w.updatedAt = at;
+      return f;
+    });
+  }
+
   /** Adds an imported workspace that already passed `checkImport`. Never replaces an existing one. */
   addImported(w: Workspace, actor: Actor, at: string): Ok<{ id: string }> {
     if (actor.kind !== "person") return { ok: false, error: "Only a person can import a workspace." };
@@ -456,10 +503,13 @@ export function describeChange(a: AgentSettings, b: AgentSettings): string {
 
 export const settingsFor = (w: Workspace | null, agentId: string): AgentSettings => w?.agentSettings[agentId] ?? DEFAULT_AGENT_SETTINGS;
 
+/** True when there is a workspace and it hasn't added this agent (as opposed to turned it off). */
+export const agentMissing = (w: Workspace | null, agentId: string): boolean => !!w && !w.allowedAgents.includes(agentId);
+
 /** Null when the workspace lets the agent run, otherwise why not. No workspace means no limits. */
 export function agentBlocked(w: Workspace | null, agentId: string): string | null {
   if (!w) return null;
-  if (!w.allowedAgents.includes(agentId)) return `isn't added to the ${w.name} workspace`;
+  if (agentMissing(w, agentId)) return `isn't in the ${w.name} workspace yet`;
   if (!settingsFor(w, agentId).enabled) return `is turned off in the ${w.name} workspace`;
   return null;
 }
