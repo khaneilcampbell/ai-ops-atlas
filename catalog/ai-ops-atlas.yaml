@@ -1800,6 +1800,8 @@ agents:
         event: 'Leads the new Financial Intelligence mission department, read-only (Khaneil''s seven departments). Missions can plan unit economics for Marcus; live runs wait for grants and a verified n8n step; trading stays off. Desk and building unchanged'
       - at: 2026-12-04
         event: "Autonomy lowered from level 1 to level 0 at Khaneil's request (Intel review: high risk, no telemetry to Atlas, the Robinhood deny rule is the only guardrail). Trading stays denied"
+      - at: 2026-12-11
+        event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11, \"Marcus reviews read-only\"): Marcus independently reviews Andre's money assumptions and financial exposure. Read-only review, no order or trading tool in mission work, trading role unchanged. Dry run only: he has no tool grants in Atlas"
     registry:
       identity:
         display_name: Marcus Reid

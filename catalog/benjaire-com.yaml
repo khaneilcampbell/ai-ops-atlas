@@ -1891,6 +1891,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Shop Order Manager became Commerce Specialist, in the Business Operations team. Its id, desk and building are unchanged"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Commerce Operations role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-11
+        event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Mateo recommends the commerce platform and digital fulfillment plan. Planning only, opening a shop or account stays Khaneil's. Dry run only: he has no tool grants in Atlas"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -2066,6 +2068,8 @@ agents:
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Financial Intelligence role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
       - at: 2026-12-11
         event: "Business Operations activation step 1 (Khaneil approved the plan, 2026-12-11): kill switch and failure recovery documented, profile text brought up to date, and the monthly memo now leaves test inquiries out (Khaneil OK'd publishing; live n8n version d3f5f596 published 2026-12-11, test run 2967 succeeded: Claude $0.0079, Output Library entry out_59172b954e3270446467 v2 verified, 2 October test submissions left out). The Dec 10 work report was checked against production: 2 runs (2086 failed at the Output Library step during the Dec 6 build, fixed in 2087), 0 memory items, 0 goal-linked runs. Still Level 1"
+      - at: 2026-12-11
+        event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Andre models startup costs, unit economics, break-even and revenue scenarios, then ranks go/no-go with a risk register, for Sofia. Configured only: dry run until a live adapter exists. Still Level 1"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM

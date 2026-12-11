@@ -152,7 +152,7 @@ export const PASSION_PRODUCT_001: CommerceInitiative = {
       agentId: "benjaire-ops-monitor",
       kind: "agent",
       accountableId: "benjaire-ops-monitor",
-      responsibilities: ["Fees, margins and break-even", "Proposed, committed and actual spend kept apart", "Enforce the $50 ceiling and flag risk"],
+      responsibilities: ["Fees, margins and break-even", "Proposed, committed and actual spend kept apart", "Enforce the $50 ceiling and flag risk", "Money assumptions independently reviewed read-only by Marcus Reid (trade-desk)"],
     },
     {
       role: "governance_qa",
