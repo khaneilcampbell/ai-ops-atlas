@@ -6,6 +6,7 @@ import { proficiency, type Proficiency, type SkillRunEvidence } from "./proficie
 import { checkOutput } from "./quality";
 import { SKILL_REGISTRY, skillById, skillsOf } from "./registry";
 import { synthesize, type MemoryInput } from "./runners/knowledgeSynthesis";
+import { outcomeEvaluation, parseOutcomeInput, parseProfitabilityInput, profitabilityModel } from "./runners/profitabilityModel";
 import type { SkillRegistry } from "./types";
 
 // Controlled evaluation (proficiency Level 2): an agent's executor for a skill runs on the fixed
@@ -18,6 +19,8 @@ type Executor = (input: unknown) => unknown;
 /** Executors Atlas can run itself, with no model. */
 export const EXECUTORS: Readonly<Record<string, Executor>> = {
   "knowledge-synthesis": (input) => synthesize(input as MemoryInput[]),
+  "profitability-modeling": (input) => profitabilityModel(parseProfitabilityInput(input)),
+  "outcome-evaluation": (input) => outcomeEvaluation(parseOutcomeInput(input)),
 };
 
 interface ControlledRun {

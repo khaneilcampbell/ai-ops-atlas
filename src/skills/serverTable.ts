@@ -3,6 +3,9 @@
 // table is checked against SKILL_REGISTRY and authorizeSkill by src/skills/serverTable.test.ts.
 export const SERVER_RULES_SKILLS: Readonly<Record<string, { version: string; agents: readonly string[] }>> = {
   "knowledge-synthesis": { version: "1.1.0", agents: ["documentation-lead"] },
+  // Andre Thompson's rules-only commercial skills (Khaneil, 2026-12-11): the request carries the inputs.
+  "profitability-modeling": { version: "1.0.0", agents: ["benjaire-ops-monitor"] },
+  "outcome-evaluation": { version: "1.0.0", agents: ["benjaire-ops-monitor"] },
 };
 
 // Model skills run in n8n by the Skill Runner (ops/skill-runner/), on Claude through the intelligence

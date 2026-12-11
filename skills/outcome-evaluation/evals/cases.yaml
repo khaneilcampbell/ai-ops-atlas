@@ -1,0 +1,105 @@
+cases:
+  - id: evaluated
+    expect: pass
+    because: Actuals come from verified records, errors match, the miss has an unverified lesson.
+    output:
+      subject: Passion Product 001
+      tolerance: 0.25
+      checks:
+        - metric: Paid orders in 60 days
+          predicted: 10
+          actual: 4
+          source: atlas.goal_measurements LS-004, verified by Khaneil
+          error: -0.6
+          within_tolerance: false
+        - metric: Revenue in 60 days
+          predicted: 60
+          actual: 54
+          source: Stripe sales feed, verified by Khaneil
+          error: -0.1
+          within_tolerance: true
+      lessons:
+        - text: 'Paid orders in 60 days: predicted 10, actual 4 (-60%). Adjust the next forecast for this metric.'
+          verification: unverified
+  - id: pending
+    expect: pass
+    because: 'No verified actual yet: the check waits, it does not fail.'
+    output:
+      subject: Passion Product 001
+      tolerance: 0.25
+      checks:
+        - metric: Paid orders in 60 days
+          predicted: 10
+          actual: null
+          source: ''
+          error: null
+          within_tolerance: null
+      lessons: []
+  - id: wrong-error
+    expect: fail
+    because: Error must match predicted and actual.
+    output:
+      subject: Passion Product 001
+      tolerance: 0.25
+      checks:
+        - metric: Paid orders in 60 days
+          predicted: 10
+          actual: 4
+          source: atlas.goal_measurements LS-004, verified by Khaneil
+          error: -0.1
+          within_tolerance: false
+        - metric: Revenue in 60 days
+          predicted: 60
+          actual: 54
+          source: Stripe sales feed, verified by Khaneil
+          error: -0.1
+          within_tolerance: true
+      lessons:
+        - text: 'Paid orders in 60 days: predicted 10, actual 4 (-60%). Adjust the next forecast for this metric.'
+          verification: unverified
+  - id: actual-without-record
+    expect: fail
+    because: An actual counts only from a verified record.
+    output:
+      subject: Passion Product 001
+      tolerance: 0.25
+      checks:
+        - metric: Paid orders in 60 days
+          predicted: 10
+          actual: 4
+          source: ''
+          error: -0.6
+          within_tolerance: false
+        - metric: Revenue in 60 days
+          predicted: 60
+          actual: 54
+          source: Stripe sales feed, verified by Khaneil
+          error: -0.1
+          within_tolerance: true
+      lessons:
+        - text: 'Paid orders in 60 days: predicted 10, actual 4 (-60%). Adjust the next forecast for this metric.'
+          verification: unverified
+  - id: lesson-marked-verified
+    expect: fail
+    because: A generated lesson stays unverified until checked.
+    output:
+      subject: Passion Product 001
+      tolerance: 0.25
+      checks:
+        - metric: Paid orders in 60 days
+          predicted: 10
+          actual: 4
+          source: atlas.goal_measurements LS-004, verified by Khaneil
+          error: -0.6
+          within_tolerance: false
+        - metric: Revenue in 60 days
+          predicted: 60
+          actual: 54
+          source: Stripe sales feed, verified by Khaneil
+          error: -0.1
+          within_tolerance: true
+      lessons:
+        - text: 'Paid orders in 60 days: predicted 10, actual 4 (-60%). Adjust the next forecast for this metric.'
+          verification: verified
+rubric:
+  - Lessons say what to change in the next forecast.

@@ -116,6 +116,18 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
         person: "Claire Dubois",
         role: "Customers, requirements and client communications",
       },
+      // Business Operations activation (Khaneil approved 2026-12-11). Both report to Sofia; neither
+      // gains tools from this: what a live run may use is still AGENT_GRANTS.
+      {
+        agentId: "benjaire-ops-monitor",
+        person: "Andre Thompson",
+        role: "Commercial viability, unit economics and outcome evaluation (recommend only)",
+      },
+      {
+        agentId: "benjaire-shop-manager",
+        person: "Mateo Rossi",
+        role: "Commerce platform and digital fulfillment",
+      },
     ],
     responsibilities: [
       "Market and competitor research",
@@ -131,6 +143,9 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "research.competitors",
       "requirements.customer",
       "research.customer_feedback",
+      "business.profitability",
+      "business.viability",
+      "commerce.fulfillment",
     ],
   },
   {
@@ -180,6 +195,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Growth analysis",
     ],
     work: [
+      "commercial.requirements",
       "commercial.pricing",
       "commercial.strategy",
       "commercial.launch_materials",
@@ -248,7 +264,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Budget and spend analysis",
       "Read-only: never trades, pays or moves money",
     ],
-    work: ["finance.unit_economics"],
+    work: ["finance.unit_economics", "review.finance"],
   },
 ];
 
@@ -479,6 +495,19 @@ export const WORK_KINDS: readonly WorkKind[] = [
     evidence: true,
     signals: /\b(access|permissions?|credentials?|compliance)\b/i,
   },
+  // Path to First Revenue (PASSION-001). Template-only (no signals): Yusuf never adds these to a plan he
+  // composes. Sofia's requirements are an input, not a deliverable.
+  {
+    id: "commercial.requirements",
+    department: "product_growth",
+    label: "Business requirements",
+    kinds: ["work"],
+    lead: "commerce-operations-manager",
+    level: 1,
+    tools: DRAFT_TOOLS,
+    evidence: false,
+    signals: /$^/,
+  },
   {
     id: "commercial.pricing",
     department: "product_growth",
@@ -570,6 +599,55 @@ export const WORK_KINDS: readonly WorkKind[] = [
     tools: ["memory.retrieve", "model.light", "model.advanced", "handoff.report", "decision.record"],
     evidence: true,
     signals: /\b(unit economics|margins?|profitab\w*|break-?even|cash ?flow|cost model)\b/i,
+  },
+  // Andre's skills (skills/profitability-modeling, skills/commercial-viability-assessment). Level 1:
+  // he recommends; nothing here buys, lists, publishes or moves money.
+  {
+    id: "business.profitability",
+    department: "business_operations",
+    label: "Startup costs, unit economics, break-even and revenue scenarios",
+    kinds: ["work"],
+    lead: "benjaire-ops-monitor",
+    level: 1,
+    tools: ["memory.retrieve", "memory.write_working", "handoff.report"],
+    evidence: true,
+    signals: /$^/,
+  },
+  {
+    id: "business.viability",
+    department: "business_operations",
+    label: "Commercial viability, risks and go/no-go ranking",
+    kinds: ["work"],
+    lead: "benjaire-ops-monitor",
+    level: 1,
+    tools: ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report", "decision.record"],
+    evidence: true,
+    signals: /$^/,
+  },
+  // Mateo plans the platform and delivery only. Opening a shop or an account stays Khaneil's.
+  {
+    id: "commerce.fulfillment",
+    department: "business_operations",
+    label: "Commerce platform and fulfillment strategy",
+    kinds: ["work"],
+    lead: "benjaire-shop-manager",
+    level: 1,
+    tools: DRAFT_TOOLS,
+    evidence: true,
+    signals: /$^/,
+  },
+  // Marcus reviews money assumptions read-only (Khaneil, 2026-12-11: "Marcus reviews read-only"). No
+  // order or trading tool is ever part of mission work.
+  {
+    id: "review.finance",
+    department: "financial_intelligence",
+    label: "Independent financial review (read-only)",
+    kinds: ["review"],
+    lead: "trade-desk",
+    level: 1,
+    tools: ["memory.retrieve", "decision.record"],
+    evidence: true,
+    signals: /$^/,
   },
 ];
 

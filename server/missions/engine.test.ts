@@ -245,28 +245,32 @@ describe("ATLAS-001 dry run", () => {
 });
 
 describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
-  const PASSION = { objective: "Identify and validate one digital-first Etsy product for Benjaire under a $50 ceiling.", template: "PASSION-001" };
+  const PASSION = { objective: "Benjaire · Path to First Revenue: find and evaluate digital-first products under a $50 ceiling.", template: "PASSION-001" };
 
-  it("runs end to end on test data: research, your product pick, then the numbers, and nothing leaves Atlas", async () => {
+  it("runs end to end on test data: research, your shortlist check, then the numbers and Marcus's review, and nothing leaves Atlas", async () => {
     const sent: unknown[] = [];
     const adapter = { configured: true, dispatch: async (e: unknown) => (sent.push(e), { state: "accepted" as const }) };
     const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
     const m = await createMission(d, PASSION, OWNER);
     expect(m).toMatchObject({ mode: "dry_run", state: "AWAITING_APPROVAL" });
     expect(m.plan?.template).toBe("PASSION-001");
-    expect(m.plan?.departments).toEqual(["agent_operations", "business_operations", "financial_intelligence", "product_growth"]);
+    expect(m.plan?.departments).toEqual(["agent_operations", "product_growth", "business_operations", "financial_intelligence"]);
+    expect(m.plan?.deliverables).toHaveLength(12);
     // Four departments and your gate: Yusuf coordinates.
     expect(m.plan?.strategy?.selected).toBe("hierarchical_mission");
     await approvePending();
     await advance(d, m.id);
     await startMission(d, m.id, OWNER);
 
-    // Research runs, then waits for you to pick the product and confirm it's copyright-safe.
-    for (const k of ["market", "competitors", "customer"]) expect((await task(m.id, k)).state).toBe("completed");
-    expect((await task(m.id, "concept-approval")).state).toBe("awaiting_approval");
-    for (const k of ["unit-economics", "pricing", "launch-plan"]) expect((await task(m.id, k)).state).toBe("pending");
+    // Sofia's requirements, then research, then it waits for you to confirm the shortlist is copyright-safe.
+    for (const k of ["requirements", "market", "competitors", "customer"]) expect((await task(m.id, k)).state).toBe("completed");
+    expect((await task(m.id, "shortlist-approval")).state).toBe("awaiting_approval");
+    for (const k of ["economics", "fulfillment", "finance-review", "viability", "consolidate"]) expect((await task(m.id, k)).state).toBe("pending");
     await tickAll(d, "test");
-    expect((await task(m.id, "unit-economics")).state).toBe("pending");
+    expect((await task(m.id, "economics")).state).toBe("pending");
+    // Andre's step is his, and Marcus reviews it: never the same agent.
+    expect((await task(m.id, "economics")).agentId).toBe("benjaire-ops-monitor");
+    expect((await task(m.id, "finance-review")).agentId).toBe("trade-desk");
 
     expect(await approvePending()).toBe(1);
     await advance(d, m.id);
@@ -279,7 +283,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(await db.query("SELECT 1 FROM atlas.memory_items")).toHaveLength(0);
     const deliverables = await db.query<{ deliverable_key: string; dry_run: boolean; verified: boolean }>(
       "SELECT deliverable_key, dry_run, verified FROM atlas.mission_deliverables WHERE mission_id = $1", [m.id]);
-    expect(deliverables.map((x) => x.deliverable_key)).toEqual(expect.arrayContaining(["market-research-pdf", "pricing-recommendation", "commercial-launch-plan", "executive-report"]));
+    expect(deliverables.map((x) => x.deliverable_key)).toEqual(expect.arrayContaining(["market-research-pdf", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "go-no-go-ranking", "commercial-launch-plan", "executive-report"]));
     expect(deliverables.every((x) => x.dry_run && !x.verified)).toBe(true);
     await acceptMission(d, m.id, OWNER);
     expect((await view(m.id)).state).toBe("COMPLETED");
@@ -290,7 +294,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     const m = await createMission(d, { ...PASSION, mode: "live" as const }, OWNER);
     const a = m.plan!.strategy!.assignments;
     expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "customer", "market"]);
-    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["launch-plan", "pricing", "unit-economics"]);
+    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["consolidate", "economics", "finance-review", "fulfillment", "requirements", "viability"]);
   });
 });
 

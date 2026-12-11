@@ -1,0 +1,63 @@
+cases:
+  - id: needs-evidence
+    expect: pass
+    because: Every claim has a basis, three risks with mitigations, an honest verdict and a next step.
+    output:
+      opportunity: Animated night scene wallpapers (original Blender loops)
+      goal: LS-003
+      business_model: product
+      claims:
+        - { text: Comparable animated wallpaper listings exist on Etsy at $3 to $8, basis: verified, source: Etsy market page read 2026-12-10 }
+        - { text: Buyers will pay $6 for an original loop, basis: assumption, source: "" }
+        - { text: Etsy shop set-up fee amount, basis: unknown, source: "" }
+      risks:
+        - { risk: Too few buyers search for animated wallpapers, likelihood: medium, impact: high, mitigation: Test one listing before making a set, owner: benjaire-product-lab }
+        - { risk: Set-up fee eats the $50 ceiling, likelihood: low, impact: medium, mitigation: Confirm the fee on Etsy before opening a shop, owner: commerce-operations-manager }
+        - { risk: Imagery read as a game's intellectual property, likelihood: low, impact: high, mitigation: Original scenes only, no game names or logos, owner: commerce-operations-manager }
+      verdict: needs_evidence
+      why: Demand is seen on comparable listings but not yet for this product at this price.
+      next_step: One test listing approved by Khaneil, then 30 days of views and favorites.
+      recipient: commerce-operations-manager
+  - id: go-without-verified-demand
+    expect: fail
+    because: Go needs at least one verified demand claim.
+    output:
+      opportunity: o
+      goal: LS-003
+      claims: [{ text: People will buy it, basis: assumption }]
+      risks: [{ risk: a, likelihood: low, impact: low, mitigation: m }, { risk: b, likelihood: low, impact: low, mitigation: m }, { risk: c, likelihood: low, impact: low, mitigation: m }]
+      verdict: go
+      next_step: Launch
+  - id: two-risks
+    expect: fail
+    because: The risk register needs at least three risks.
+    output:
+      opportunity: o
+      goal: LS-003
+      claims: []
+      risks: [{ risk: a, likelihood: low, impact: low, mitigation: m }, { risk: b, likelihood: low, impact: low, mitigation: m }]
+      verdict: no_go
+      next_step: Drop it
+  - id: verified-without-source
+    expect: fail
+    because: A verified claim names its source.
+    output:
+      opportunity: o
+      goal: LS-003
+      claims: [{ text: Demand is strong, basis: verified, source: "" }]
+      risks: [{ risk: a, likelihood: low, impact: low, mitigation: m }, { risk: b, likelihood: low, impact: low, mitigation: m }, { risk: c, likelihood: high, impact: low, mitigation: m }]
+      verdict: needs_evidence
+      next_step: Find a source
+  - id: no-next-step
+    expect: fail
+    because: Every verdict says what would change it.
+    output:
+      opportunity: o
+      goal: LS-003
+      claims: []
+      risks: [{ risk: a, likelihood: low, impact: low, mitigation: m }, { risk: b, likelihood: low, impact: low, mitigation: m }, { risk: c, likelihood: low, impact: low, mitigation: m }]
+      verdict: no_go
+      next_step: ""
+rubric:
+  - Products are preferred over consulting or services, and a service is named as one.
+  - The verdict follows from the labeled evidence, not from enthusiasm.

@@ -103,15 +103,28 @@ describe("Andre: monthly memo", () => {
     { product_key: "p1", paid_at: "2026-11-10T15:00:00Z", amount_cents: 900, delivered: true, downloads: 2, email: "buyer@example.com" },
     { product_key: "p1", paid_at: "2026-10-03T15:00:00Z", amount_cents: 900, delivered: true },
   ];
-  const inquiries = [{ received_at: "2026-11-02T10:00:00Z", topic: "Website", urgency: "normal", status: "new", is_spam: false, name: "Jane Doe", email: "jane@example.com", message: "secret" }, { received_at: "2026-11-03T10:00:00Z", is_spam: true }];
+  const inquiries = [{ received_at: "2026-11-02T10:00:00Z", topic: "Website", urgency: "normal", status: "new", is_spam: false, name: "Jane Doe", email: "jane@doe-studio.net", message: "secret" }, { received_at: "2026-11-03T10:00:00Z", is_spam: true }];
   it("compares last month with the month before, without buyer or sender details", async () => {
     const out = await runNode("Build memo facts", { "Load products": products, "Load orders": orders, "Load inquiries": inquiries });
     const f = E.andreFacts({ nowMs: NOW, products, orders, inquiries });
     expect(f.sales["2026-11"]).toMatchObject({ orders: 1, revenue_usd: 9 });
     expect(f.inquiries["2026-11"]).toMatchObject({ received: 2, spam: 1 });
     const sent = JSON.stringify(out.claudeBody);
-    for (const pii of ["buyer@example.com", "Jane Doe", "jane@example.com", "secret"]) expect(sent).not.toContain(pii);
+    for (const pii of ["buyer@example.com", "Jane Doe", "jane@doe-studio.net", "secret"]) expect(sent).not.toContain(pii);
     expect(out.claudeBody.model).toBe("claude-sonnet-5-5");
+  });
+  it("leaves test submissions out of the inquiry counts and says how many", () => {
+    const withTests = [...inquiries,
+      { received_at: "2026-11-04T10:00:00Z", name: "Dana Ortiz (test)", email: "dana@ortizhomegoods.example", status: "won", is_spam: false },
+      { received_at: "2026-11-05T10:00:00Z", name: "Sam", email: "sam@example.com", status: "won", is_spam: false },
+      { received_at: "2026-10-05T10:00:00Z", name: "Real Person", company: "Acme (test)", status: "lost", is_spam: false }];
+    const f = E.andreFacts({ nowMs: NOW, products, orders, inquiries: withTests });
+    expect(f.inquiries["2026-11"]).toMatchObject({ received: 2, spam: 1, tests_left_out: 2 });
+    expect(f.inquiries["2026-11"].by_status).toEqual({ new: 1 });
+    expect(f.inquiries["2026-10"]).toMatchObject({ received: 0, tests_left_out: 1 });
+    expect(E.andreArtifact(f, null, "skip").text).toContain("| Test submissions left out | 2 | 1 |");
+    expect(E.isTestInquiry({ email: "owner@benjaire.com", name: "Khaneil" })).toBe(false);
+    expect(E.isTestInquiry({ email: "x@notexample.com" })).toBe(false);
   });
   it("writes a facts-only memo at $0 when nothing happened", () => {
     const f = E.andreFacts({ nowMs: NOW, products, orders: [], inquiries: [] });
