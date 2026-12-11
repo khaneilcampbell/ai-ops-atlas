@@ -1,3 +1,4 @@
+import { teamOf } from "../catalog/essentialRoles";
 import { BENJAIRE_OBJECTIVES } from "../business/objectives";
 import { isArchived, isSkill } from "../catalog/essentialRoles";
 import { isAiAgent } from "../catalog/roles";
@@ -172,7 +173,7 @@ function playProblems(a: Agent, c: MissionContract, p: ContractPlay, byId: Reado
   if (p.workKind) {
     const w = WORK_KINDS.find((k) => k.id === p.workKind);
     if (!w) at(`work kind ${p.workKind} isn't a mission work kind.`);
-    else if (w.lead !== a.id && department(w.department)?.projectId !== a.projectId)
+    else if (w.lead !== a.id && department(w.department)?.team !== teamOf(a.id)?.id)
       at(`work kind ${p.workKind} belongs to another department.`);
   }
 

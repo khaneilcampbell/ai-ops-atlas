@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { ESSENTIAL_ROLES, memberKind, placement, roleActivity, roleDirectory, roleOf, SKILL_OF } from "../../catalog/essentialRoles";
+import { ESSENTIAL_ROLES, memberKind, roleActivity, roleDirectory, roleOf, SKILL_OF } from "../../catalog/essentialRoles";
+import { placement } from "../../catalog/placement";
 import type { Agent, Project } from "../../catalog/types";
 import { filterEntries, EMPTY_FILTER, type RegistryEntry } from "../../registry/registry";
 import { OPERATIONAL_LABEL } from "../../registry/telemetry";

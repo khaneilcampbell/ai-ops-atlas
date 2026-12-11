@@ -30,20 +30,30 @@ describe("smarter agent picking", () => {
   });
 
   it("gives a step to a capable member of the same department when the lead is paused, and says why", () => {
+    // Teams decide (Khaneil, 2026-12-11): Sofia leads Business Operations, and Claire on her team holds
+    // every tool the commercial steps need.
     const plan = atlas001();
-    expect(agentOf(plan, "customer-requirements")).toBe("benjaire-inquiry-manager");
-    const out = assignAgents(plan, ctx(["benjaire-inquiry-manager"]));
-    expect(agentOf(out.plan, "customer-requirements")).toBe("benjaire-product-lab");
+    expect(agentOf(plan, "pricing")).toBe("commerce-operations-manager");
+    const out = assignAgents(plan, ctx(["commerce-operations-manager"]));
+    expect(agentOf(out.plan, "pricing")).toBe("benjaire-inquiry-manager");
+    expect(agentOf(out.plan, "launch-plan")).toBe("benjaire-inquiry-manager");
     expect(out.reassigned).toEqual([
-      expect.objectContaining({ task: "customer-requirements", work: "requirements.customer", from: "benjaire-inquiry-manager", to: "benjaire-product-lab" }),
+      expect.objectContaining({ task: "pricing", work: "commercial.pricing", from: "commerce-operations-manager", to: "benjaire-inquiry-manager" }),
+      expect.objectContaining({ task: "launch-plan", work: "commercial.strategy", from: "commerce-operations-manager", to: "benjaire-inquiry-manager" }),
     ]);
-    expect(out.reassigned[0].reason).toMatch(/benjaire-inquiry-manager is Paused; benjaire-product-lab holds every tool/);
+    expect(out.reassigned[0].reason).toMatch(/commerce-operations-manager is Paused; benjaire-inquiry-manager holds every tool/);
     // The input plan is never changed in place.
-    expect(agentOf(plan, "customer-requirements")).toBe("benjaire-inquiry-manager");
+    expect(agentOf(plan, "pricing")).toBe("commerce-operations-manager");
     // The new plan still passes every check, and the decision shows the change.
     const checked = checkMissionPlan(out.plan, { budgetUsd: 50, rosterProjects: new Map(), reassigned: out.reassigned });
     expect(checked.ok).toBe(true);
-    if (checked.ok) expect(checked.value.strategy?.reassigned).toHaveLength(1);
+    if (checked.ok) expect(checked.value.strategy?.reassigned).toHaveLength(2);
+  });
+
+  it("no longer borrows Leila for Claire's work: they are on different teams now", () => {
+    const out = assignAgents(atlas001(), ctx(["benjaire-inquiry-manager"]));
+    expect(agentOf(out.plan, "customer-requirements")).toBe("benjaire-inquiry-manager");
+    expect(out.reassigned).toEqual([]);
   });
 
   it("leaves the step with its lead when no one else can do it, so the existing checks explain why", () => {

@@ -1,4 +1,5 @@
 import type { Checked } from "../data/records";
+import { ESSENTIAL_ROLES } from "../catalog/essentialRoles";
 import { CHARTER_PILLAR_IDS } from "./charter";
 
 // Strategic foundation inputs (migration 0016; Khaneil 2026-12-11). Pure parsing for the owner-only
@@ -10,7 +11,7 @@ export type ReviewCadence = (typeof REVIEW_CADENCES)[number];
 
 /** Department ids are the Team view's ids (src/catalog/essentialRoles.ts ESSENTIAL_ROLES), copied here
  *  because the server can't load the catalog; foundation.test.ts keeps the two equal. */
-export const DEPARTMENT_IDS: readonly string[] = ["agent-operations-lead", "career-studio-lead", "commerce-operations-manager", "benjaire-product-lab", "atlas-release-manager", "atlas-health-monitor", "trade-desk"];
+export const DEPARTMENT_IDS: readonly string[] = ESSENTIAL_ROLES.map((r) => r.id);
 
 export interface GoalRisk {
   risk: string;

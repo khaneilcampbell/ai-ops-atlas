@@ -317,14 +317,15 @@ describe("failures, revisions and recovery", () => {
   });
 
   it("gives a paused lead's step to a capable backup in the same department, and says so", async () => {
-    const roster = async () => ROSTER.map((a) => (a.id === "benjaire-inquiry-manager" ? { ...a, status: "paused" } : a));
+    // Teams decide (Khaneil, 2026-12-11): Claire, on Sofia's Business Operations team, covers her commercial steps.
+    const roster = async () => ROSTER.map((a) => (a.id === "commerce-operations-manager" ? { ...a, status: "paused" } : a));
     const m = await createMission(deps({ roster }), ATLAS001, OWNER);
     expect(m.state).toBe("AWAITING_APPROVAL");
-    expect(m.tasks.find((t) => t.key === "customer-requirements")!.agentId).toBe("benjaire-product-lab");
+    expect(m.tasks.find((t) => t.key === "pricing")!.agentId).toBe("benjaire-inquiry-manager");
     const [ev] = await db.query<{ detail: string }>("SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'mission.approval.requested'", [m.id]);
-    expect(ev.detail).toMatch(/Given to a backup: customer-requirements to benjaire-product-lab \(benjaire-inquiry-manager couldn't\)/);
+    expect(ev.detail).toMatch(/Given to a backup: pricing to benjaire-inquiry-manager \(commerce-operations-manager couldn't\)/);
     const [{ plan }] = await db.query<{ plan: { strategy: { reassigned: { to: string }[] } } }>("SELECT plan FROM atlas.missions WHERE id = $1", [m.id]);
-    expect(plan.strategy.reassigned.map((x) => x.to)).toEqual(["benjaire-product-lab"]);
+    expect(plan.strategy.reassigned.map((x) => x.to)).toEqual(["benjaire-inquiry-manager", "benjaire-inquiry-manager"]);
   });
 
   it("retries a failed task up to three attempts, then blocks the mission", async () => {
@@ -499,7 +500,7 @@ describe("messages from outside", () => {
     message_id: "external-1",
     mission_id: m.id,
     task_id: row.id,
-    source_department: "business_operations",
+    source_department: "product_growth",
     source_agent: "benjaire-product-lab",
     target_department: "executive",
     target_agent: "agent-operations-lead",
@@ -1036,15 +1037,15 @@ describe("live dispatch (Phase 2)", () => {
       message_id: `orch-${e.idempotency_key.slice(-40)}-101`,
       mission_id: e.mission_id,
       task_id: e.task_id,
-      source_department: "business_operations",
+      source_department: "product_growth",
       source_agent: e.agent_id,
       target_department: "agent_operations",
       target_agent: "agent-operations-lead",
       message_type: "failure_notification",
       objective: "Research",
       status: "failed",
-      summary: "No business_operations adapter is built in n8n yet, so nothing ran.",
-      findings: ["No business_operations adapter is built in n8n yet, so nothing ran."],
+      summary: "No product_growth adapter is built in n8n yet, so nothing ran.",
+      findings: ["No product_growth adapter is built in n8n yet, so nothing ran."],
       deliverable_ids: [],
       evidence_refs: [{ kind: "n8n_execution", ref: "101" }],
       dependencies: [],
@@ -1077,7 +1078,7 @@ describe("live dispatch (Phase 2)", () => {
     const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
     const report = {
       schema_version: SCHEMA_VERSION, message_id: "orch-competitors-1590", mission_id: e.mission_id, task_id: e.task_id,
-      source_department: "business_operations", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      source_department: "product_growth", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
       message_type: "completion_report", objective: "Competitor research", status: "completed", summary: "Five paid products lead this market.", findings: [], deliverable_ids: deliverables,
       evidence_refs: [{ kind: "url", ref: "https://example.com/source" }], dependencies: [], approval_required: false,
       correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
@@ -1110,7 +1111,7 @@ describe("live dispatch (Phase 2)", () => {
     const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
     const r = await receiveMessage(d, {
       schema_version: SCHEMA_VERSION, message_id: "orch-competitors-2001", mission_id: e.mission_id, task_id: e.task_id,
-      source_department: "business_operations", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      source_department: "product_growth", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
       message_type: "completion_report", objective: "Competitor research", status: "completed", summary: "Five paid products lead this market.", findings, deliverable_ids: deliverables,
       evidence_refs: [{ kind: "url", ref: "https://example.com/source" }], dependencies: [], approval_required: false,
       correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
@@ -1193,7 +1194,7 @@ describe("live dispatch (Phase 2)", () => {
       message_id: "n8n-report-1",
       mission_id: e.mission_id,
       task_id: e.task_id,
-      source_department: "business_operations",
+      source_department: "product_growth",
       source_agent: "benjaire-product-lab",
       target_department: "executive",
       target_agent: "agent-operations-lead",
@@ -1254,6 +1255,7 @@ describe("missions for a strategic objective", () => {
     expect(m.autonomy).toBe(1);
     expect(m.deadline).toBe("2027-04-01T03:59:59.000Z"); // 23:59:59 New York (EDT) on Mar 31
     expect((await view(m.id)).goalId).toBe(id);
+    expect((await view(m.id)).goalCode).toBe("BJR-003");
     // Khaneil can still pick another level.
     expect((await createMission(deps(), objective({ autonomy: 2 }), OWNER)).autonomy).toBe(2);
   });
