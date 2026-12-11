@@ -62,6 +62,8 @@ number arrive when that PR merges.
 | Intelligence Explorer graph (how everything connects) | derived on the page from the sources above; never stored | `src/intelGraph/` `buildIntelGraph`, `inspect`, `detectGaps` |
 | Strategic goals (life vision → domains → objectives → milestones → initiatives) | Postgres `atlas.goals` (0001 + 0007), drafts in `src/strategy/seeds.ts` | `src/strategy/` |
 | Agent live status | GitHub runs, n8n runs, D1 reports | `registry/telemetry.ts`, `registry/agentStatus.ts` |
+| Outside tools (integrations): purpose, allowed agents, read/write, quota, fees, approvals, status | `src/modules/integrationRegistry.ts`, extending the read contracts in `src/modules/integrations.ts`; status computed from n8n runs, never stored | `integrationStatus`, `toolsForAgent` |
+| Revenue (Stripe-verified payments, no buyer details) | Postgres `atlas.commerce_payments` (0018), filled only by the server from the restricted Stripe sales feed | `server/data/commercePayments.ts` `paidOrders`, `src/commerce/payments.ts` `paymentTotals` |
 | Hosting, spend caps | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | those modules |
 | Device-only records | one `localStorage` key per store (`atlas:tasks`, `atlas:workflow-runs`, ...) | each store's class over `lib/storage.ts` `localStorageBackend` |
 | Shared records | Postgres schema `atlas` (`db/migrations/`), D1 `LIVE` | `server/data/`, `server/*.ts`; page via `/api/*` |

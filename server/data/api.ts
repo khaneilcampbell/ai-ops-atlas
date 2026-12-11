@@ -45,6 +45,8 @@
 //   POST outcomes/evaluate            check a mission's outcome for a window (Khaneil or Priya's key)
 //   GET  business-counts              latest applications, products, orders, inquiries counts (0013)
 //   POST business-counts              the daily n8n count adds one row per table (business-counts key)
+//   GET  commerce-payments            Stripe-verified payments and totals (0018)
+//   POST commerce-payments/reconcile  the server copies payments from the restricted Stripe sales feed
 //
 // Every write runs in one transaction. Agents never change a record Khaneil created or confirmed:
 // the change is filed as a pending "fact_change" approval and applied only when he approves it.
@@ -83,12 +85,14 @@ import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOut
 import { dataHealth, windowHoursOf } from "./health";
 import { evaluateRoute, readOutcomes } from "./outcomes";
 import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
+import { readCommercePayments, reconcileCommercePayments } from "./commercePayments";
+import type { SalesEnv } from "../stripeSales";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
 import type { OutputsEnv } from "../outputs";
 
-export interface DataEnv extends DbEnv {
+export interface DataEnv extends DbEnv, SalesEnv {
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
   ATLAS_DATA_KEYS?: string;
   /** The self-reports key on its own, so it can be added without retyping the other keys (read as "self-reports:<key>"). */
@@ -179,6 +183,8 @@ export interface Deps {
   /** Tests pass a database here; the site opens one per request from the environment. */
   db?: Db;
   sink?: Sink;
+  /** Tests pass a fake here for the Stripe sales feed (commerce-payments/reconcile). */
+  fetch?: typeof fetch;
 }
 
 function log(deps: Deps, e: { event: string; severity: "info" | "warn" | "error"; [k: string]: unknown }) {
@@ -215,7 +221,7 @@ async function handle(req: Request, env: DataEnv, actor: Actor, rawPath: string,
   const url = new URL(req.url);
   const started = Date.now();
   try {
-    const run = (db: Db) => route.run({ db, actor, parts, url, body, env });
+    const run = (db: Db) => route.run({ db, actor, parts, url, body, env, fetch: deps.fetch ?? fetch });
     const answer = await (deps.db ? runIn(deps.db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null) : withDb(env, (db) => runIn(db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null)));
     log(deps, { event: `data.${route.name}`, severity: answer.status >= 400 ? "warn" : "info", status: answer.status, agentId: actor.kind === "agent" ? actor.id : undefined, table: route.table?.(parts), durationMs: Date.now() - started });
     return reply(answer.status, answer.body);
@@ -312,6 +318,7 @@ interface Ctx {
   url: URL;
   body: unknown;
   env: DataEnv;
+  fetch: typeof fetch;
 }
 interface Route {
   name: string;
@@ -369,6 +376,9 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "GET" && !b) return { name: "outcomes.read", run: ({ db, actor }) => readOutcomes(db, actor) };
     if (method === "POST" && b === "evaluate" && !c) return { name: "outcomes.evaluate", idempotent: true, run: ({ db, actor, body }) => evaluateRoute(db, actor, body) };
   }
+  if (a === "commerce-payments" && !b && method === "GET") return { name: "commerce_payments.read", run: ({ db, actor, url }) => readCommercePayments(db, actor, url) };
+  if (a === "commerce-payments" && b === "reconcile" && !c && method === "POST")
+    return { name: "commerce_payments.reconcile", idempotent: true, run: ({ db, actor, env, body, fetch: f }) => reconcileCommercePayments(db, actor, env, body, f) };
   if (a === "business-counts" && !b) {
     if (method === "GET") return { name: "business_counts.read", run: ({ db, actor }) => readBusinessCounts(db, actor) };
     if (method === "POST") return { name: "business_counts.write", idempotent: true, run: ({ db, actor, body }) => writeBusinessCounts(db, actor, body) };
