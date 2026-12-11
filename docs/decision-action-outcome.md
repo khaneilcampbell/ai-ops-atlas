@@ -13,8 +13,8 @@ plumbing already in place and the middle of the cycle missing. This document tra
 | Decision proposal | `atlas.decisions` kind `proposal`, `server/decisions/engine.ts` | Implemented (this PR); migration 0017 not applied |
 | Approval bound to the plan | `atlas.approvals` + `bindingHash` over decision id, plan hash, spend cap, version | Implemented (this PR) |
 | Action contract | `atlas.mission_actions`, `server/decisions/actions.ts`, n8n draft "Atlas · Decision Action" | Implemented (step 2), off until `ATLAS_DECISION_ACTIONS_LIVE`; n8n draft not published, never run |
-| Independent verification | `atlas.action_verifications` | Schema in 0017; verifier after that |
-| Outcome | `atlas.outcome_evaluations.mission_id`, outcome ladder | Schema in 0017 |
+| Independent verification | `atlas.action_verifications`, `server/decisions/verify.ts` | Implemented (step 3): reads GitHub, never writes |
+| Outcome | `atlas.decisions.outcome` and `lessons` (lesson always marked unverified); `outcome_evaluations.mission_id` in 0017 | Implemented for decisions (step 3); goal ladder link not yet |
 | Decision Center | inside Mission Control | Mockups first |
 
 ## Decision proposals
@@ -66,6 +66,22 @@ the workflow's claim, not proof: step 3 checks GitHub independently.
 Switched off until Khaneil says so: `ATLAS_DECISION_ACTIONS_LIVE` is unset and the n8n draft is not
 published. Whether the n8n "GitHub account" credential can write to khaneilcampbell.com is not
 checked yet.
+
+## Verification and outcome (step 3)
+
+`server/decisions/verify.ts` runs on every mission tick and on `POST /api/missions/decisions/verify`.
+For each reported draft-PR action it reads GitHub with the site's read-only `GITHUB_TOKEN` (GET
+only, allowlisted repositories only) and records `state_confirmed` when the pull request is on the
+approved branch, against main, still a draft, changes exactly the one approved file (added), the
+file at its head hashes to the approved sha-256, and no site check failed. While checks run it
+waits. Any mismatch makes the action "verification failed" with the reasons.
+
+Then it watches for Khaneil's verdict on GitHub: merged by khaneilcampbell is `accepted` (passed);
+closed without merging, or merged by anyone else, is `accepted` (not passed). Once every action is
+confirmed the decision moves to Executed and then Outcome under evaluation; once every action has a
+verdict, the outcome is written from that evidence only, a lesson is written as "Unverified lesson",
+and the decision closes. Not done yet: whether the page advanced the career goal (no measurement),
+filing the next action as a new proposal, and joining the goal outcome ladder.
 
 ## Routes (Khaneil, through Cloudflare Access)
 

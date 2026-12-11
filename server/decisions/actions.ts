@@ -119,7 +119,7 @@ async function load(db: Db, id: string, lock = false): Promise<ActionRow> {
   return r;
 }
 
-async function verification(db: Db, a: ActionRow, level: string, passed: boolean, evidenceKind: string, evidence: Record<string, unknown>, checker: string, note: string) {
+export async function verification(db: Db, a: Pick<ActionRow, "id" | "decision_id" | "mission_id">, level: string, passed: boolean, evidenceKind: string, evidence: Record<string, unknown>, checker: string, note: string) {
   await db.query(
     `INSERT INTO atlas.action_verifications (action_id, decision_id, mission_id, goal_id, level, passed, evidence_kind, source_table, source_id, evidence, checker, note)
      SELECT $1::uuid, $2::uuid, $3::uuid, d.goal_id, $4, $5, $6, 'mission_actions', $10, $7::jsonb, $8, $9 FROM atlas.decisions d WHERE d.id = $2::uuid`,

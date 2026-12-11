@@ -623,6 +623,26 @@ export async function markExecution(db: Db, id: string, to: "executing" | "execu
   });
 }
 
+/**
+ * Records what happened (only from verified evidence, written by the caller) and a lesson that is
+ * always marked unverified, then closes the decision. Used by verify.ts once Khaneil has accepted
+ * or rejected the result.
+ */
+export async function recordOutcome(db: Db, id: string, outcome: string, lesson: string, actor: string, now: number): Promise<DecisionView> {
+  return db.tx(async (t) => {
+    const r = await load(t, id, true);
+    if (r.state !== "outcome_evaluation") throw new DecisionRefusal("Only a decision whose outcome is being evaluated can be closed with an outcome.");
+    await t.query("UPDATE atlas.decisions SET outcome = $2, lessons = $3, outcome_recorded_at = $4 WHERE id = $1", [
+      r.id,
+      outcome.slice(0, 4000),
+      `Unverified lesson: ${lesson}`.slice(0, 4000),
+      new Date(now).toISOString(),
+    ]);
+    await move(t, r, "closed", actor, outcome.slice(0, 1000), "outcome.recorded", { lessonVerified: false });
+    return view(r);
+  });
+}
+
 export async function getDecision(db: Db, id: string) {
   const r = await load(db, id);
   const events = await db.query<{ event: string; from_state: string | null; to_state: string | null; actor: string; note: string | null; detail: unknown; proposal_version: number | null; created_at: unknown }>(

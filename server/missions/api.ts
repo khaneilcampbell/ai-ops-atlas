@@ -12,6 +12,7 @@
 //     POST decisions          {proposal}: draft a proposal (normally the proposing agent's engine does)
 //     POST decisions/<id>/submit | revise {proposal} | decide {verdict, note?, conditions?, deferDays?}
 //     POST decisions/<id>/actions/<key>/send  {content, prBody?}: send one approved action, once
+//     POST decisions/verify: check reported actions on GitHub now (the tick also does this)
 //   /api/hooks/decision-action  n8n's report for a sent action, same key as mission-message
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
@@ -69,10 +70,12 @@ import {
   submitProposal,
 } from "../decisions/engine";
 import { actionsFor, authorizeApproved, receiveActionResult, sendAction, type ActionAdapter } from "../decisions/actions";
+import { verifyPending } from "../decisions/verify";
+import type { GithubReadEnv } from "../engineering/github";
 import { decisionActionAdapter, type DecisionN8nEnv } from "../decisions/n8nAdapter";
 import type { MissionRequest } from "../../src/missions/types";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv {
   LIVE?: D1;
 }
 
@@ -86,6 +89,8 @@ export interface Seams {
   live?: boolean;
   /** Where approved decision actions are sent (server/decisions/n8nAdapter.ts); tests replace it. */
   actionAdapter?: ActionAdapter;
+  /** GitHub reads for verifying decision actions (server/decisions/verify.ts); tests replace it. */
+  githubFetch?: typeof fetch;
   /** The Director's planning call (directorPlanner.ts); tests replace it. */
   suggest?: (objective: string) => Promise<SuggestionResult>;
 }
@@ -268,6 +273,7 @@ export async function forOwner(
           const out = await tickAll(d, owner);
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
+          await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
           return out;
         }),
       );
@@ -290,6 +296,8 @@ export async function forOwner(
           }),
         );
       }
+      if (parts.length === 2 && parts[1] === "verify")
+        return reply(200, { checked: await withDeps(env, seams, (d) => verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) })) });
       if (parts.length !== 3 || !isUuid(parts[1])) return reply(404, { message: "Unknown decision action." });
       const id = parts[1].toLowerCase();
       if (parts[2] === "submit") return reply(200, { decision: await withDeps(env, seams, (d) => submitProposal(d.db, id, OWNER, nowMs(d))) });
@@ -380,6 +388,7 @@ export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, 
           const out = await tickAll(d, "n8n schedule");
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
+          await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
           return out;
         }),
       );
