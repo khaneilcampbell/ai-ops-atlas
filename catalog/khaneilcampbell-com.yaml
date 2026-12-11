@@ -39,8 +39,14 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Portfolio Web Developer became Personal Website Engineer, in the Personal & Career team. Its id, desk and building are unchanged"
       - at: 2026-12-04
         event: "Website engineer upgrade, Phase 0 at Khaneil's request: audited the site and its repository. Three site workflows that were live but missing from Atlas (Site Checks, CodeQL, Workflow Lint) are now listed under Nina, and fixed issues were cleared. No new permissions"
+      - at: 2026-12-11
+        event: "Decision actions, step 2 (#696): an unpublished n8n draft, Atlas · Decision Action, can open one draft pull request adding one case-study page on khaneilcampbell.com, only for a decision Khaneil approved. Not published and never run; switched off in Atlas until Khaneil says so"
+    links:
+      - label: n8n workflow (Atlas · Decision Action, draft, not published)
+        url: https://khancam15.app.n8n.cloud/workflow/K1Fs4Q626n4XxKqL
     permissions:
       - 'GitHub: push branches and open pull requests through Claude Code; only Khaneil merges'
+      - 'GitHub, through the unpublished n8n draft Atlas · Decision Action: one new branch, one new case-study file and one draft pull request on khaneilcampbell.com per approved decision. No merge, approve, deploy or delete'
     registry:
       identity:
         display_name: Nina Petrova

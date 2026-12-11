@@ -29,27 +29,37 @@ const BRANCH = /^[A-Za-z0-9._/-]{1,200}$/;
 
 export class GithubReadError extends Error {}
 
+/**
+ * One GET to the GitHub REST API with the site's read-only token, a time limit and a size cap. The
+ * caller checks the repository against its own allowlist first (engineering repos here, the
+ * decision draft-PR repos in server/decisions/verify.ts). The answer is untrusted JSON.
+ */
+export async function githubGetJson(env: GithubReadEnv, fetcher: typeof fetch, repo: string, path: string, userAgent = "atlas-engineering"): Promise<unknown> {
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo)) throw new GithubReadError("Bad repository.");
+  if (path.includes("..") || !path.startsWith("/")) throw new GithubReadError("Path not allowed.");
+  const headers: Record<string, string> = { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": userAgent };
+  if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN.trim()}`;
+  let res: Response;
+  try {
+    res = await fetcher(`https://api.github.com/repos/${repo}${path}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (e) {
+    throw new GithubReadError(`GitHub didn't answer: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (!res.ok) throw new GithubReadError(`GitHub answered ${res.status} for ${path.split("?")[0]}`);
+  const text = await res.text();
+  if (text.length > MAX_BYTES) throw new GithubReadError("GitHub's answer was too large.");
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new GithubReadError("GitHub's answer wasn't JSON.");
+  }
+}
+
 export function githubReader(env: GithubReadEnv, fetcher: typeof fetch = fetch): GithubReader {
   const get = async (repo: string, path: string): Promise<unknown> => {
     const r = engineeringRepo(repo);
     if (!r) throw new GithubReadError(`${repo} isn't on the engineering allowlist.`);
-    if (path.includes("..")) throw new GithubReadError("Path not allowed.");
-    const headers: Record<string, string> = { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "atlas-engineering" };
-    if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN.trim()}`;
-    let res: Response;
-    try {
-      res = await fetcher(`https://api.github.com/repos/${r.repo}${path}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    } catch (e) {
-      throw new GithubReadError(`GitHub didn't answer: ${e instanceof Error ? e.message : String(e)}`);
-    }
-    if (!res.ok) throw new GithubReadError(`GitHub answered ${res.status} for ${path.split("?")[0]}`);
-    const text = await res.text();
-    if (text.length > MAX_BYTES) throw new GithubReadError("GitHub's answer was too large.");
-    try {
-      return JSON.parse(text);
-    } catch {
-      throw new GithubReadError("GitHub's answer wasn't JSON.");
-    }
+    return githubGetJson(env, fetcher, r.repo, path);
   };
   return {
     configured: !!env.GITHUB_TOKEN,
