@@ -1,1 +1,1 @@
-- 2026-12-11 · Agents can now put a structured decision in front of you (problem, options, evidence, costs, risks and the exact actions it would unlock), and your approval is tied to that exact plan (#PR)
+- 2026-12-11 · Agents can now put a structured decision in front of you (problem, options, evidence, costs, risks and the exact actions it would unlock), and your approval is tied to that exact plan (#696)
