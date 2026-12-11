@@ -1,6 +1,6 @@
 import { checkOutput } from "../../src/skills/quality";
 import { synthesize, type MemoryInput, type Synthesis } from "../../src/skills/runners/knowledgeSynthesis";
-import { outcomeEvaluation, parseOutcomeInput, parseProfitabilityInput, profitabilityModel } from "../../src/skills/runners/profitabilityModel";
+import { outcomeDataLine, outcomeEvaluation, parseOutcomeDataLine, parseOutcomeInput, parseProfitabilityInput, profitabilityModel } from "../../src/skills/runners/profitabilityModel";
 import { SERVER_MODEL_SKILLS, SERVER_RULES_SKILLS, SKILL_REF_RE, skillRef } from "../../src/skills/serverTable";
 import type { Db } from "../data/db";
 import type { Actor } from "../data/policy";
@@ -65,6 +65,7 @@ const money = (n: number | null) => (n == null ? "unknown" : `$${n.toFixed(2)}`)
 export function profitabilityReport(d: ReturnType<typeof profitabilityModel>): { title: string; content: string } {
   const u = d.unit_economics;
   const lines = [
+    d.calibration.basis + ".",
     `One sale at ${money(u.price_usd)} leaves ${money(u.contribution_usd)} after ${money(u.fees_usd)} fees and ${money(u.production_cost_usd)} cost (${Math.round(u.margin * 100)}% margin).`,
     `Known startup cost ${money(d.startup.known_usd)} of the ${money(d.startup.ceiling_usd)} ceiling${d.startup.unknown_items.length ? `; unknown: ${d.startup.unknown_items.join(", ")}` : ""}.`,
     d.break_even_sales == null ? "No break-even: a sale loses money." : `Break-even after ${d.break_even_sales} sale(s) on the known costs.`,
@@ -86,18 +87,35 @@ export function outcomeReport(d: ReturnType<typeof outcomeEvaluation>): { title:
     ),
     ...d.lessons.map((l) => `Lesson (unverified): ${l.text}`),
     "Rules only, no model. Verify this item to keep the run; dispute it to reject it.",
+    outcomeDataLine(d),
   ];
   return { title: `Outcome evaluation: ${d.subject}`.slice(0, 160), content: lines.join("\n").slice(0, 2000) };
 }
 
+/**
+ * The learning loop (Business Operations activation, Khaneil 2026-12-11): outcome checks from this agent's
+ * earlier outcome-evaluation runs that Khaneil verified, read back from their stored reports. Unverified,
+ * retired or disputed items are never read, so a forecast is only ever adjusted by what was checked.
+ */
+async function verifiedOutcomeChecks(db: Db, agentId: string) {
+  const rows = await db.query<{ content: string }>(
+    `SELECT m.content FROM atlas.memory_items m
+      WHERE m.agent_id = $1 AND m.verification = 'verified' AND m.retired_at IS NULL
+        AND m.tags ~ '(^|,)skill:outcome-evaluation@' ORDER BY m.created_at DESC LIMIT 50`,
+    [agentId],
+  );
+  return rows.flatMap((r) => parseOutcomeDataLine(r.content));
+}
+
 /** Runs a rules-only skill's executor and its plain-words report. Throws on bad input. */
-async function execute(db: Db, skillId: string, input: unknown): Promise<{ deliverable: unknown; report: { title: string; content: string }; area: string } | null> {
+async function execute(db: Db, skillId: string, input: unknown, agentId = ""): Promise<{ deliverable: unknown; report: { title: string; content: string }; area: string } | null> {
   if (skillId === "knowledge-synthesis") {
     const s = synthesize(await liveMemory(db));
     return { deliverable: s, report: reportOf(s), area: "projects" };
   }
   if (skillId === "profitability-modeling") {
-    const m = profitabilityModel(parseProfitabilityInput(input));
+    const parsed = parseProfitabilityInput(input);
+    const m = profitabilityModel({ ...parsed, priorChecks: agentId ? await verifiedOutcomeChecks(db, agentId) : [] });
     return { deliverable: m, report: profitabilityReport(m), area: "business" };
   }
   if (skillId === "outcome-evaluation") {
@@ -120,7 +138,7 @@ export async function runRulesSkill({ db, actor, parts, body }: SkillCtx): Promi
   const startedAt = new Date().toISOString();
   let done: Awaited<ReturnType<typeof execute>>;
   try {
-    done = await execute(db, skillId, b.input);
+    done = await execute(db, skillId, b.input, agentId);
   } catch (e) {
     return no(400, e instanceof Error ? e.message : "The input could not be read.");
   }

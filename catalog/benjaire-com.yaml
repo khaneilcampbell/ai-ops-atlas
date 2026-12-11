@@ -2124,17 +2124,54 @@ agents:
           - Test submissions are left out of inquiry counts; no refund data is read
           - Recommends only
       goals:
-        objective: Measure Benjaire revenue every week, with sources, and explain it monthly.
+        objective: Turn Benjaire's recorded sales, inquiries and product research into verified commercial intelligence that Sofia and Khaneil act on.
         review_frequency: Monthly
+        # Revised 2026-12-11 (Business Operations activation, Khaneil's brief): KPIs measure value, not run
+        # counts. "measure" is one of src/registry/types.ts KPI_MEASURES; the database ones are judged by the
+        # work reports (ops/self-reports/engine.cjs MEASURES). A KPI without one stays "Not scored", never guessed.
+        # The old "Weekly revenue measured" KPI had no play behind it and is replaced by the outcomes KPI.
         kpis:
-          - name: Weekly revenue measured
+          - name: Commercial analyses completed and verified
+            kind: quality
+            target: At least 1 verified deliverable a month once the Path to First Revenue mission runs live
+            target_value: 1
+            direction: min
+            measure: verified_deliverables
+            basis: Mission deliverables from his tasks marked verified (dry runs left out)
+          - name: Product opportunities evaluated
             kind: throughput
-            target: 4 of 4 weeks a month, each verified by Khaneil
-            basis: goal_measurements on LS-004 (planned play weekly-revenue)
+            target: Every shortlisted candidate gets a go/no-go with its evidence
+            basis: go-no-go-ranking deliverables of PASSION-001 (not read by reports yet)
+          - name: Recommendations decided on
+            kind: other
+            target: Each recommendation is accepted or rejected by Sofia or Khaneil, with the reason recorded
+            basis: atlas.decisions (decision.record); not read by reports yet
+          - name: Commercial risks identified
+            kind: quality
+            target: A risk register with likelihood, impact and mitigation per candidate
+            basis: commercial-risk-assessment deliverable of PASSION-001 (not read by reports yet)
+          - name: Financial assumptions independently validated
+            kind: quality
+            target: At least 1 review of his money assumptions passed by Marcus (read-only) per mission
+            target_value: 1
+            direction: min
+            measure: reviews_passed
+            basis: Reviews passed by a different agent, recorded on his runs
+          - name: Forecast accuracy
+            kind: other
+            target: Actuals within 25% of the prediction once verified sales exist
+            basis: outcome-evaluation runs against verified paid orders; nothing to judge until the first sale
+          - name: Verified contributions to commercial objectives
+            kind: other
+            target: At least 1 goal contribution a month
+            target_value: 1
+            direction: min
+            measure: goal_contributions
+            basis: Tasks whose mission serves a goal and runs linked to a goal
           - name: Monthly memo delivered
             kind: throughput
-            target: One memo a month
-            basis: Intelligence Library (planned play monthly-memo)
+            target: One memo a month, from recorded sales and inquiries, with test submissions left out
+            basis: Output Library benjaire-ops-monitor:monthly-memo (n8n zI5apjqCBHhLvyVM)
       execution:
         trigger_type: manual
         environment: On request through Atlas missions until its planned plays are built
