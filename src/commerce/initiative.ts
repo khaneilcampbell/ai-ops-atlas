@@ -49,7 +49,12 @@ export interface InitiativePolicies {
   inventoryAllowed: boolean;
   paidAdvertising: boolean;
   newSubscriptionsNeedApproval: true;
-  milestone: { kind: "paying_customers"; target: number };
+  /**
+   * The first-revenue milestone (Khaneil, Commercial Integration Hub brief, 2026-12-11: $100 revenue from
+   * 5 paying customers within 30 days of launch; a report alone is not success). `revenueUsd` and
+   * `withinDays` count from the day Khaneil approves the launch, and only verified paid orders count.
+   */
+  milestone: { kind: "paying_customers"; target: number; revenueUsd: number; withinDays: number };
   productSelection: "evidence_driven";
   approvalsRequired: readonly FounderApproval[];
   ip: "original_or_licensed_only";
@@ -105,7 +110,7 @@ export const PASSION_PRODUCT_001: CommerceInitiative = {
     inventoryAllowed: false,
     paidAdvertising: false,
     newSubscriptionsNeedApproval: true,
-    milestone: { kind: "paying_customers", target: 10 },
+    milestone: { kind: "paying_customers", target: 5, revenueUsd: 100, withinDays: 30 },
     productSelection: "evidence_driven",
     approvalsRequired: FOUNDER_APPROVALS,
     ip: "original_or_licensed_only",
@@ -117,7 +122,7 @@ export const PASSION_PRODUCT_001: CommerceInitiative = {
       agentId: "commerce-operations-manager",
       kind: "agent",
       accountableId: "commerce-operations-manager",
-      responsibilities: ["Own the initiative and its milestone", "Prioritize opportunities", "Track progress to 10 paying customers", "Bring decisions to Khaneil"],
+      responsibilities: ["Own the initiative and its milestone", "Prioritize opportunities", "Track progress to 5 paying customers and $100 within 30 days of launch", "Bring decisions to Khaneil"],
     },
     {
       role: "market_intelligence",

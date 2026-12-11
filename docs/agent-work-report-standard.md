@@ -35,6 +35,16 @@ own and its owned automations), problems found, and suggestions. Suggestions are
 automatically. Anything Atlas can't prove says "Not documented" or "No data in window".
 Agent animation and routines on the map are never counted as work.
 
+Since Dec 11, 2026 each report also shows **seven layers**, read separately so one never implies the
+next: infrastructure availability (can each source be reached), workflow execution reliability (runs
+and success rate), data completeness (how much could be read), KPI evidence completeness (how many
+catalog KPIs have any evidence source), deliverable quality (verified deliverables and reviews
+passed), organizational impact (goal contributions, completed mission tasks, verified memory) and
+actual commercial outcomes (verified paid orders only; "Not recorded yet" until a ledger is connected).
+A catalog KPI may name a `measure` the Atlas database records (`verified_deliverables`,
+`goal_contributions`, `reviews_passed`, `verified_memory`, `runs_last_30d`; the list is `KPI_MEASURES` in
+`src/registry/types.ts`) with a numeric `target_value` and `direction: min`; then the report judges it Met or Not met. Any other KPI stays "Not scored".
+
 ## 3. Freshness: one report a day
 
 A report is **on time** when the newest one is at most 25 hours old (a day plus an hour's grace). It

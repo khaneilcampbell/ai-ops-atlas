@@ -1,0 +1,1 @@
+- 2026-12-11 · The Path to First Revenue mission now aims at $100 from 5 paying customers within 30 days of launch (your pick on Dec 11; it was 10 customers). The $50 startup ceiling is unchanged (#693)

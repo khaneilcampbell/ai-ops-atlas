@@ -201,6 +201,12 @@ function measure(m: KpiMeasure, t: Telemetry, now: number): { value: number; dis
     case "month_spend_usd":
       if (t.monthSpendUsd === null) return null;
       return { value: t.monthSpendUsd, display: `$${t.monthSpendUsd.toFixed(2)}`, samples: 1 };
+    case "verified_deliverables":
+    case "goal_contributions":
+    case "reviews_passed":
+    case "verified_memory":
+      // Recorded in the Atlas database and judged by the work reports, not by run telemetry.
+      return null;
   }
 }
 

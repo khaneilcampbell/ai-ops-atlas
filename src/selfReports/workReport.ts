@@ -56,6 +56,8 @@ export interface WorkReportDetail {
   /** Workforce intelligence (schema 2, Dec 5, 2026); empty or null in older reports. */
   reportId: string; metrics: WorkReportMetric[]; health: WorkReportSource[]; completeness: WorkReportCompleteness | null;
   evaluation: WorkReportEvaluation | null; briefing: string[];
+  /** Seven layers (Dec 11, 2026); empty in older reports. */
+  layers: WorkReportLayer[];
 }
 /** Availability of a figure or source (engine.cjs STATUS). A counted zero is "available" with value 0. */
 export const METRIC_STATUSES = ["available", "partial", "unauthorized", "unavailable", "stale", "not-applicable", "not-documented", "not-recorded"] as const;
@@ -71,6 +73,8 @@ export interface WorkReportSource {
 export interface WorkReportCompleteness { pct: number | null; label: string; method: string; read: number; of: number }
 export interface WorkReportKpi { name: string; kind: string; target: string; basis: string; state: string; evidence: string; sample: number; why: string }
 export interface WorkReportEvaluation { kpis: WorkReportKpi[]; score: number | null; method: string; verdict: string }
+/** One of the seven layers (engine.cjs layersOf): infrastructure, execution, data completeness, KPI evidence, deliverable quality, organizational impact, commercial outcomes. */
+export interface WorkReportLayer { id: string; label: string; status: MetricStatus; statusLabel: string; value: string; method: string; source: string; evidence: string }
 /** The report's row: numbers are blank strings (never 0) when nothing could be counted. */
 export type WorkReportRow = Record<string, string | number>;
 export interface WorkReport {
@@ -134,6 +138,7 @@ function detailOf(v: unknown): WorkReportDetail | null {
     database: databaseOf(v.database), autonomy: autonomyOf(v.autonomy),
     reportId: str(v.reportId), metrics: objs(v.metrics).map(metricOf).filter((m) => m.id && m.label), health: objs(v.health).map(sourceOf).filter((h) => h.source),
     completeness: completenessOf(v.completeness), evaluation: evaluationOf(v.evaluation), briefing: strs(v.briefing),
+    layers: objs(v.layers).map((l) => ({ id: str(l.id), label: str(l.label), status: statusOf(l.status), statusLabel: str(l.statusLabel) || statusOf(l.status), value: str(l.value), method: str(l.method), source: str(l.source), evidence: str(l.evidence) })).filter((l) => l.id && l.label),
   };
 }
 

@@ -7,7 +7,7 @@ into researched opportunities, a validated product and verified sales. This is t
 
 | Piece | File | Notes |
 |---|---|---|
-| Initiative record, policies, role assignments | `src/commerce/initiative.ts` | `PASSION_PRODUCT_001`: Benjaire LLC, Etsy, digital first, $50 total ceiling, no inventory, no paid ads, 10 paying customers, every commercial action needs Khaneil. Brand and category stay `null` until validation. |
+| Initiative record, policies, role assignments | `src/commerce/initiative.ts` | `PASSION_PRODUCT_001`: Benjaire LLC, Etsy, digital first, $50 total ceiling, no inventory, no paid ads, milestone $100 from 5 paying customers within 30 days of launch (Khaneil, 2026-12-11; was 10 customers), every commercial action needs Khaneil. Brand and category stay `null` until validation. |
 | Blocked marks | `ROCKSTAR_TERMS` in `initiative.ts` | GTA VI is a research lens only. `blockedTermsIn` checks any buyer-facing text. |
 | Scoring | `src/commerce/scoring.ts` | Eight factors rated 0-4 against written `CRITERIA`, weighted (demand 25, startup cost 20, IP 15, profit 15, differentiation 10, speed 5, automation 5, scalability 5), scaled to 0-100. A factor with no outside evidence counts 0. Confidence is separate. Disqualified opportunities are never ranked. |
 | Lifecycle | `src/commerce/lifecycle.ts` | Discovery to Scale or retire (11 steps), each mapped onto `PRODUCT_STAGES`. One step at a time, completion checks must pass, and agents can't pass a step that needs Khaneil. Only a person moves an opportunity back. |

@@ -88,7 +88,7 @@ Each agent may carry a `registry` block. Every field is optional: anything left 
             target_value: 95             # optional number, needs direction
             direction: min               # min | max
             basis: Why this target
-            measure: run_success_rate    # optional: run_success_rate | runs_last_30d | avg_duration_minutes | month_spend_usd
+            measure: run_success_rate    # optional: run_success_rate | runs_last_30d | avg_duration_minutes | month_spend_usd | verified_deliverables | goal_contributions | reviews_passed | verified_memory (database, judged in work reports)
       execution:
         trigger_type: event              # manual | scheduled | event | continuous
         schedule: Daily at 06:00
