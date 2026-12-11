@@ -60,7 +60,7 @@ All changes are additive or wording; no data is deleted or migrated destructivel
   "verified" rules are unchanged (verified only after a real check).
 - **Agent library**: "Agent catalog (internal marketplace)" is now "Agent library", private.
 - **Personal setup**: removed on 2026-11-18. There is no "Welcome to Atlas" popup; a device with no
-  workspace gets the Benjaire workspace silently (`src/views/product/ensureWorkspace.ts`).
+  workspace gets the Atlas HQ workspace silently (id `benjaire`; an old "Benjaire" default is renamed once) (`src/views/product/ensureWorkspace.ts`).
 - **Purposes**: Business operations, AI engineering, Infrastructure, Personal operations, Something
   else. The old "agency" (client work) value is still accepted when loading so saved workspaces keep
   working; it is no longer offered.

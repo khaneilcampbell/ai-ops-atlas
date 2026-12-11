@@ -63,6 +63,7 @@
   background: var(--white); color: var(--ink); font: inherit; font-size: var(--text-md); min-width: 0;
 }
 .task-note { margin: 0; }
+.task-note-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 11px; border-left: 3px solid var(--gold); border-radius: 6px; background: var(--gold-soft); }
 .task-error { color: var(--bad); margin: 0; }
 .task-callout { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-5) var(--space-6); border-radius: var(--radius-sm); background: var(--sage-100); border: 1px solid var(--sage-200); font-size: var(--text-md); margin-bottom: var(--space-5); }
 .task-callout.good { border-color: var(--good); }

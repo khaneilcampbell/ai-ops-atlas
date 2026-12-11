@@ -16,7 +16,7 @@ The Mac app is signed with Atlas's own certificate, not an Apple Developer ID, a
 
 ## First run
 
-There is no setup popup: Atlas has one owner. On a device with no workspace yet, Atlas quietly creates the Benjaire workspace with every cataloged project and agent, every tool, the executable workflow templates and the time zone from Settings. Change any of it later in **Workspace**. A device that already has a workspace keeps it as it is.
+There is no setup popup: Atlas has one owner. On a device with no workspace yet, Atlas quietly creates the Atlas HQ workspace with every cataloged project and agent, every tool, the executable workflow templates and the time zone from Settings. Change any of it later in **Workspace**. A device that already has a workspace keeps it as it is; the only exception is that the old default name "Benjaire" becomes Atlas HQ once, since the workspace holds career as well as the Benjaire business (they stay apart as portfolio categories).
 
 ## Mission Control
 
@@ -93,6 +93,7 @@ Workspace > Administration > Usage counts tasks, workflow runs and reported spen
 | An integration says Configuration Required | Open its card, follow Setup, then **Check again**. |
 | Mac app shows site integrations as "isn't linked" | Settings > Website sync: enter the site address and make a key, then set the site's `USAGE_SYNC_TOKEN`. |
 | GitHub is Degraded | Open the card's diagnostics; usually an expired token or rate limit. Replace the token. |
-| "Run can't start" in Workflow Intelligence | The message names the agent. Turn it on or raise its model limit in Workspace > Agents. |
+| "Run can't start" in Workflow Intelligence | The message names the agent. If it isn't in the workspace yet, add it in Workspace > Agents > Agent library; otherwise turn it on or raise its model limit in Workspace > Agents. |
+| A task says its agent "isn't in the workspace yet" | Click **Add to Atlas HQ** next to the message in the task panel, then Start. Adding only lets the workspace use the agent; its caps and limits don't change. |
 | A template says Design only | It has no workflow definition yet; the card names what covers that work today. |
 | Storage is full | Settings > Data > Clear and refetch removes the GitHub cache; then back up. |

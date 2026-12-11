@@ -450,8 +450,8 @@ function AgentsTab({ w }: { w: Workspace | null }) {
   const list = filterEntries(entries, q, category, show);
   const install = (id: string, add: boolean) => {
     if (!w) return;
-    const next = add ? [...w.allowedAgents, id] : w.allowedAgents.filter((x) => x !== id);
-    const r = productStore().update(w.id, w.rev, { allowedAgents: next }, KHANEIL, new Date().toISOString());
+    const at = new Date().toISOString();
+    const r = add ? productStore().addAgent(w.id, id, KHANEIL, at) : productStore().update(w.id, w.rev, { allowedAgents: w.allowedAgents.filter((x) => x !== id) }, KHANEIL, at);
     setMsg(r.ok ? null : r.error);
   };
   return (
