@@ -7,6 +7,10 @@
 //     POST <id>/start | pause | resume | cancel | accept | close-partial | advance
 //     POST <id>/tasks/<taskId>/retry   {reassignTo?, note?}
 //     POST tick               reconcile open missions (approvals, time limits, emergency stop)
+//     GET  decisions          decision proposals, waiting ones first (server/decisions/engine.ts)
+//     GET  decisions/<id>     one proposal with its full history
+//     POST decisions          {proposal}: draft a proposal (normally the proposing agent's engine does)
+//     POST decisions/<id>/submit | revise {proposal} | decide {verdict, note?, conditions?, deferDays?}
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
 //   /api/hooks/mission-message   n8n, with ATLAS_MISSION_CALLBACK_TOKEN (forHook below)
@@ -50,6 +54,18 @@ import {
 import { missionAdapter, missionsLive, type MissionN8nEnv } from "./n8nAdapter";
 import { suggestPlan, suggestionEvent, type DirectorPlanEnv, type SuggestionResult } from "./directorPlanner";
 import { withSuggestion } from "../../src/missions/modelPlan";
+import { isOwnerVerdict } from "../../src/decisions/lifecycle";
+import {
+  createProposal,
+  decide,
+  DecisionRefusal,
+  getDecision,
+  listDecisions,
+  OWNER,
+  reconcile,
+  reviseProposal,
+  submitProposal,
+} from "../decisions/engine";
 import type { MissionRequest } from "../../src/missions/types";
 
 export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv {
@@ -133,10 +149,19 @@ async function withDeps<T>(
 }
 
 function failure(e: unknown): Response {
+  if (e instanceof DecisionRefusal)
+    return reply(e.status, { message: e.message, ...(e.problems.length ? { problems: e.problems } : {}) });
   if (e instanceof MissionRefusal)
     return reply(e.status, { message: e.message });
   if (e instanceof DbUnavailable) return reply(503, { message: e.message });
   const msg = e instanceof Error ? e.message : String(e);
+  if (
+    /decision_events|mission_actions|decision_code_seq|column "(kind|state|plan_hash)" .*decisions/i.test(msg)
+  )
+    return reply(503, {
+      message:
+        "The decision tables aren't in the database yet (apply db/migrations/0017_decisions_actions.sql).",
+    });
   if (
     /missions|mission_tasks|relation .* does not exist|column .* does not exist/i.test(
       msg,
@@ -148,6 +173,8 @@ function failure(e: unknown): Response {
     });
   throw e;
 }
+
+const nowMs = (d: Deps) => (d.now ? d.now() : Date.now());
 
 const str = (v: unknown, max: number) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
@@ -177,6 +204,15 @@ export async function forOwner(
           ),
         );
       if (path === "learning") return reply(200, await withDeps(env, seams, (d) => missionLearning(d.db)));
+      if (path === "decisions")
+        return reply(200, {
+          decisions: await withDeps(env, seams, async (d) => {
+            await reconcile(d.db, nowMs(d));
+            return listDecisions(d.db);
+          }),
+        });
+      if (parts.length === 2 && parts[0] === "decisions" && isUuid(parts[1]))
+        return reply(200, await withDeps(env, seams, (d) => getDecision(d.db, parts[1].toLowerCase())));
       if (parts.length === 1 && isUuid(parts[0])) {
         const id = parts[0].toLowerCase();
         return reply(
@@ -216,7 +252,45 @@ export async function forOwner(
       });
     }
     if (path === "tick")
-      return reply(200, await withDeps(env, seams, (d) => tickAll(d, owner)));
+      return reply(
+        200,
+        await withDeps(env, seams, async (d) => {
+          const out = await tickAll(d, owner);
+          await reconcile(d.db, nowMs(d));
+          return out;
+        }),
+      );
+    if (parts[0] === "decisions") {
+      const proposal = body.value.proposal;
+      if (parts.length === 1)
+        return reply(201, { decision: await withDeps(env, seams, (d) => createProposal(d.db, proposal, OWNER, nowMs(d))) });
+      if (parts.length !== 3 || !isUuid(parts[1])) return reply(404, { message: "Unknown decision action." });
+      const id = parts[1].toLowerCase();
+      if (parts[2] === "submit") return reply(200, { decision: await withDeps(env, seams, (d) => submitProposal(d.db, id, OWNER, nowMs(d))) });
+      if (parts[2] === "revise") return reply(200, { decision: await withDeps(env, seams, (d) => reviseProposal(d.db, id, proposal, OWNER, nowMs(d))) });
+      if (parts[2] === "decide") {
+        const v = body.value;
+        if (!isOwnerVerdict(v.verdict)) return reply(422, { message: "verdict must be approve, approve_with_conditions, request_revision, reject, defer or cancel." });
+        const c = v.conditions && typeof v.conditions === "object" ? (v.conditions as Record<string, unknown>) : undefined;
+        return reply(200, {
+          decision: await withDeps(env, seams, (d) =>
+            decide(
+              d.db,
+              id,
+              {
+                verdict: v.verdict as Parameters<typeof decide>[2]["verdict"],
+                note: str(v.note, 1000),
+                conditions: c ? { note: String(c.note ?? ""), ...(typeof c.maxCostUsd === "number" ? { maxCostUsd: c.maxCostUsd } : {}) } : undefined,
+                deferDays: typeof v.deferDays === "number" ? v.deferDays : undefined,
+              },
+              owner,
+              nowMs(d),
+            ),
+          ),
+        });
+      }
+      return reply(404, { message: "Unknown decision action." });
+    }
     if (parts.length >= 2 && isUuid(parts[0])) {
       const id = parts[0].toLowerCase();
       if (
@@ -272,7 +346,14 @@ export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, 
     // Failed, decided approvals are picked up, the emergency stop is applied). It never creates
     // work and takes no body; the same key as the orchestrator's reports.
     try {
-      return reply(200, await withDeps(env, seams, (d) => tickAll(d, "n8n schedule")));
+      return reply(
+        200,
+        await withDeps(env, seams, async (d) => {
+          const out = await tickAll(d, "n8n schedule");
+          await reconcile(d.db, nowMs(d));
+          return out;
+        }),
+      );
     } catch (e) {
       return failure(e);
     }
