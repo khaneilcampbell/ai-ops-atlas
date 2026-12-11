@@ -1,0 +1,1 @@
+- 2026-12-11 · Atlas has an inbox for Claude Duet research handoffs: each packet is checked for missing evidence, secrets and duplicate IDs, and a dry run shows what it would add to Atlas without writing anything (#697)
