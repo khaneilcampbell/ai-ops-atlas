@@ -823,6 +823,7 @@
                         "key",
                         "title",
                         "serves",
+                        "kind",
                         "level",
                         "evidence",
                         "trigger",
@@ -838,6 +839,14 @@
                         },
                         "title": {
                           "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "strategic",
+                            "standing",
+                            "maintenance",
+                            "incident"
+                          ]
                         },
                         "serves": {
                           "type": "array",

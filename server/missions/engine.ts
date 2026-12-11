@@ -2632,6 +2632,11 @@ export async function missionView(
 ): Promise<MissionView> {
   const m = await missionRow(db, id);
   const tasks = await tasksOf(db, id);
+  // The goal's code, so the Explorer can link the mission to its objective. Read only when the mission
+  // has a goal, so databases without migration 0007 still show missions.
+  const goalCode = m.goal_id
+    ? ((await db.query<{ code: string }>("SELECT code FROM atlas.goals WHERE id = $1", [m.goal_id]))[0]?.code ?? null)
+    : null;
   const deliverables = await db.query<{
     task_id: string;
     deliverable_key: string;
@@ -2695,6 +2700,7 @@ export async function missionView(
     planProblems: json<string[]>(m.plan_problems, []),
     approvalId: m.approval_id,
     goalId: m.goal_id ?? null,
+    goalCode,
     tasks: views,
     progress: {
       done: views.filter(

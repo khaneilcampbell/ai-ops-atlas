@@ -1,10 +1,12 @@
 import { isAiAgent, worksThroughAutomations } from "./roles";
-import type { Agent, Project } from "./types";
-import { moduleType } from "../modules/catalog";
-import { buildingDisplayName } from "../modules/names";
-import { WORKSPACE, hostOf } from "../modules/workspace";
+import type { Agent } from "./types";
 import type { Operational } from "../registry/types";
 
+// One team map for the whole app (Khaneil, 2026-12-11: "Teams decide"): the Agents tab, mission
+// departments (src/missions/departments.ts), who reports to whom, the strategy registry and the n8n
+// work reports (which read this file on main) all use these teams. Keep this file free of
+// import.meta.glob so the server can load it; `placement` lives in ./placement for that reason.
+//
 // The Agents tab groups every entry under one of seven teams: Agent Organization 2.0 (Khaneil,
 // 2026-12-01), which replaced the eight essential roles of 2026-11-17. A team is an organizational
 // grouping only: it is not a new runtime, never runs anything, and never moves a desk or a building.
@@ -107,14 +109,20 @@ export function roleActivity(entries: { operational: Operational; lastVerifiedAt
   return act;
 }
 
-/** Where an entry works: its project's building and that building's module, both read from the
- *  catalog and never changed by its role. Module is null where the building houses none. */
-export function placement(a: Pick<Agent, "projectId">, projects: Pick<Project, "id" | "name" | "module">[]) {
-  const p = projects.find((x) => x.id === a.projectId);
-  // A project building with no module of its own, grouped with a core landmark building (workspace.yaml
-  // `merged`, e.g. Benjaire's tower with Business Operations HQ): its agents work for that building's module.
-  const host = p && !p.module ? hostOf(`project:${p.id}`) : undefined;
-  const landmark = host?.startsWith("service:") ? WORKSPACE.landmarks.find((l) => l.id === host.slice(8)) : undefined;
-  if (host && landmark) return { building: buildingDisplayName(host, landmark.name), module: moduleType(landmark.moduleType)?.name ?? null };
-  return { building: p?.name ?? null, module: moduleType(p?.module)?.name ?? null };
+/** The team an agent belongs to (by agent or skill id), or undefined. */
+export const teamOf = (agentId: string): EssentialRole | undefined =>
+  ESSENTIAL_ROLES.find((r) => r.agents.includes(agentId) || (r.skills ?? []).includes(agentId));
+
+/** The Chief of Staff every team lead reports to; Yusuf reports to Khaneil. */
+export const CHIEF_OF_STAFF = "agent-operations-lead";
+
+/**
+ * Who an agent reports to: a team member to its team lead, a team lead to the Chief of Staff, and the
+ * Chief of Staff to Khaneil ("owner"). null for an id in no team. Derived from the teams, never stored.
+ */
+export function reportsTo(agentId: string): string | null {
+  const t = teamOf(agentId);
+  if (!t) return null;
+  if (t.agents[0] !== agentId) return t.agents[0];
+  return agentId === CHIEF_OF_STAFF ? "owner" : CHIEF_OF_STAFF;
 }

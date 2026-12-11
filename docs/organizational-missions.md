@@ -50,14 +50,20 @@ changes after two revisions, a risk was escalated, or a task was refused).
 
 ### Departments (`src/missions/departments.ts`)
 
-| Department                | Building                         | Lead(s) in the Agent Registry                                                 |
-| ------------------------- | -------------------------------- | ----------------------------------------------------------------------------- |
-| Agent Operations          | Agent Operations Center          | Yusuf Demir, `agent-operations-lead` (coordinator)                            |
-| Command Center            | Atlas Command Center             | Daniel Okafor `atlas-release-manager`, Priya Raman `atlas-health-monitor`     |
-| Business Operations       | Business Operations Tower        | Leila Haddad `benjaire-product-lab`, Claire Dubois `benjaire-inquiry-manager` |
-| AI Engineering            | AI Engineering & Research Center | Elijah Brooks `development-hub-lead`                                          |
-| Product & Growth          | Product & Growth Tower           | Sofia Mendes `commerce-operations-manager`                                    |
-| Security & Infrastructure | Security & Infrastructure Center | Connor Walsh `soc-detection-lead`                                             |
+Since 2026-12-11 (Khaneil: "Teams decide") a department's leads and members come from its team in
+`src/catalog/essentialRoles.ts`, the same teams as the Agents tab. The building is only where the
+department shows on the map; no desk moved.
+
+| Department             | Team                   | Lead(s) in the Agent Registry                                                                         |
+| ---------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| Agent Operations       | Atlas Command Center   | Yusuf Demir, `agent-operations-lead` (coordinator)                                                    |
+| Engineering & Release  | Engineering & Release  | Daniel Okafor `atlas-release-manager`                                                                 |
+| Business Operations    | Business Operations    | Sofia Mendes `commerce-operations-manager`, Claire Dubois, Andre Thompson, Mateo Rossi                |
+| AI Engineering         | Personal & Career      | Elijah Brooks `development-hub-lead`                                                                  |
+| Product & Growth       | Product & Growth       | Leila Haddad `benjaire-product-lab` (market and competitor research)                                  |
+| Reliability & Security | Reliability & Security | Connor Walsh `soc-detection-lead`, Priya Raman `atlas-health-monitor` (health and reliability review) |
+| Personal & Career      | Personal & Career      | Grace Mwangi `career-studio-lead`, Nina Petrova `site-builder`                                        |
+| Financial Intelligence | Financial Intelligence | Marcus Reid `trade-desk` (read-only)                                                                  |
 
 No agents, buildings or districts were added. A test checks every lead is a registered agent
 working in its department's project. Each work kind lists its autonomy level, the Atlas

@@ -472,6 +472,7 @@ agents:
         plays:
         - key: monthly-brief
           title: Monthly next-product brief
+          kind: strategic
           serves:
           - LS-003
           - BJR-001
@@ -500,6 +501,7 @@ agents:
             - n8n agent session id
         - key: competitor-research
           title: Competitor research for a mission
+          kind: strategic
           serves:
           - LS-003
           level: understand
@@ -522,6 +524,7 @@ agents:
             evidence:
             - mission_deliverables verified
         - key: problem-validation
+          kind: strategic
           hands_to:
           - commerce-operations-manager/listing-draft
           title: Validate a customer problem
@@ -1756,6 +1759,7 @@ agents:
           benjaire-flow-digest: understand
         plays:
         - key: inquiry-intake
+          kind: standing
           hands_to:
           - benjaire-inquiry-manager/conversion-log
           title: Receive and sort each inquiry
@@ -1785,6 +1789,7 @@ agents:
             - Flow error alerts silent
         - key: reply-reminders
           title: Remind Khaneil of unanswered inquiries
+          kind: standing
           serves:
           - LS-004
           level: execute
@@ -1808,6 +1813,7 @@ agents:
             - n8n execution ids
         - key: weekly-digest
           title: Monday inquiry digest
+          kind: standing
           serves:
           - LS-004
           level: understand
@@ -1831,6 +1837,7 @@ agents:
             - n8n execution id
         - key: conversion-log
           title: Track inquiry to paying client
+          kind: standing
           serves:
           - LS-004
           - BJR-002
@@ -1977,6 +1984,7 @@ agents:
         plays:
         - key: order-delivery
           title: Deliver each paid order
+          kind: standing
           serves:
           - LS-004
           level: execute
@@ -1999,6 +2007,7 @@ agents:
             - n8n execution id per order
         - key: buyer-follow-ups
           title: Day 2 and day 12 follow-ups
+          kind: standing
           serves:
           - LS-004
           level: execute
@@ -2166,6 +2175,7 @@ agents:
         plays:
         - key: monthly-memo
           title: Monthly Benjaire performance memo
+          kind: standing
           serves:
           - LS-003
           - LS-004
@@ -2192,6 +2202,7 @@ agents:
             - Library file with the n8n execution id
         - key: weekly-revenue
           title: Measure weekly revenue
+          kind: standing
           serves:
           - LS-004
           level: observe

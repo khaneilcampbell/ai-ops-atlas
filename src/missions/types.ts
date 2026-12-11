@@ -416,6 +416,8 @@ export interface MissionView {
   approvalId: string | null;
   /** The atlas.goals row (a strategic objective) this mission works towards, or null. */
   goalId?: string | null;
+  /** That goal's code (LS-001, BJR-002...), so the Explorer can link the mission to its objective. */
+  goalCode?: string | null;
   tasks: MissionTaskView[];
   progress: {
     done: number;

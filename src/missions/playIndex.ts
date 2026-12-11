@@ -10,7 +10,8 @@ export { HANDOFF_INDEX, PLAY_INDEX, type HandoffTarget, type PlayAttribution };
 // reads PLAY_INDEX, a plain copy kept in playIndex.data.ts; a test fails when it drifts from the catalog
 // contracts, and `UPDATE_PLAY_INDEX=1 npx vitest run src/missions/playIndex.test.ts` rewrites it. A run is attributed only when exactly one
 // play runs the automation; otherwise it stays unattributed rather than guessed. Attribution says which
-// goal a run worked for, never that the goal moved.
+// goal a run worked for, never that the goal moved. Since 2026-12-11 only strategic plays carry a goal;
+// routine work (standing, maintenance, incident) is recorded against its play alone.
 
 /** The attribution of every automation that exactly one contract play names, by catalog id. */
 export function playIndexOf(agents: readonly Agent[]): Record<string, PlayAttribution> {
@@ -19,7 +20,9 @@ export function playIndexOf(agents: readonly Agent[]): Record<string, PlayAttrib
   const out: Record<string, PlayAttribution> = {};
   for (const id of [...ids].sort()) {
     const hit = playForAutomation(agents, id);
-    if (hit) out[id] = { agentId: hit.agentId, play: hit.play.key, goal: goalForAutomation(agents, id) };
+    // Only strategic plays credit a goal (Khaneil, 2026-12-11): standing, maintenance and incident runs
+    // keep their play reference but never count as work toward a goal.
+    if (hit) out[id] = { agentId: hit.agentId, play: hit.play.key, kind: hit.play.kind, goal: hit.play.kind === "strategic" ? goalForAutomation(agents, id) : null };
   }
   return out;
 }
@@ -35,7 +38,7 @@ export function handoffIndexOf(agents: readonly Agent[]): Record<string, Handoff
     const p = plays.get(to);
     if (!p) continue;
     const [agentId, play] = to.split("/");
-    (out[from] ??= []).push({ agentId, play, title: p.title, goal: p.serves.length === 1 ? p.serves[0] : null });
+    (out[from] ??= []).push({ agentId, play, title: p.title, goal: p.kind === "strategic" && p.serves.length === 1 ? p.serves[0] : null });
   }
   return out;
 }

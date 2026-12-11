@@ -13,7 +13,7 @@ describe("PLAY_INDEX (run attribution copy for the site)", () => {
     if (process.env.UPDATE_PLAY_INDEX) {
       const src = readFileSync(FILE, "utf8");
       const body = Object.entries(fresh)
-        .map(([k, v]) => `  ${JSON.stringify(k)}: { agentId: ${JSON.stringify(v.agentId)}, play: ${JSON.stringify(v.play)}, goal: ${JSON.stringify(v.goal)} },`)
+        .map(([k, v]) => `  ${JSON.stringify(k)}: { agentId: ${JSON.stringify(v.agentId)}, play: ${JSON.stringify(v.play)}, kind: ${JSON.stringify(v.kind)}, goal: ${JSON.stringify(v.goal)} },`)
         .join("\n");
       writeFileSync(FILE, src.replace(/= \{\n[\s\S]*\n\};\n$/, `= {\n${body}\n};\n`));
       return;
@@ -21,9 +21,11 @@ describe("PLAY_INDEX (run attribution copy for the site)", () => {
     expect(PLAY_INDEX, "run UPDATE_PLAY_INDEX=1 npx vitest run src/missions/playIndex.test.ts").toEqual(fresh);
   });
 
-  it("attributes a run to one play and, when the play serves one goal, to that goal", () => {
-    expect(PLAY_INDEX["benjaire-flow-reminders"]).toEqual({ agentId: "benjaire-inquiry-manager", play: "reply-reminders", goal: "LS-004" });
-    expect(PLAY_INDEX["career-execution"]).toEqual({ agentId: "career-studio-lead", play: "application-prep", goal: "LS-001" });
+  it("attributes a run to one play and, when a strategic play serves one goal, to that goal", () => {
+    expect(PLAY_INDEX["career-execution"]).toEqual({ agentId: "career-studio-lead", play: "application-prep", kind: "strategic", goal: "LS-001" });
+    // Routine work keeps its play but credits no goal (Khaneil, 2026-12-11): reminders, CI, pings, ticks.
+    expect(PLAY_INDEX["benjaire-flow-reminders"]).toEqual({ agentId: "benjaire-inquiry-manager", play: "reply-reminders", kind: "standing", goal: null });
+    for (const id of ["atlas-ci", "hub-ci", "nina-website-reliability", "atlas-executive", "agent-self-reports", "github-merge-flow"]) expect(PLAY_INDEX[id]?.goal, id).toBeNull();
     expect(PLAY_INDEX["nina-weekly-report"]?.goal).toBeNull(); // serves LS-007 and LS-001: no guess
     expect(PLAY_INDEX["atlas-executive"]?.agentId).toBe("atlas-executive"); // its own contract, not Yusuf's
     expect(playRefOf(PLAY_INDEX["career-execution"])).toBe("play:career-studio-lead/application-prep");

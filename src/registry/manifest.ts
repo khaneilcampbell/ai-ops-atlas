@@ -12,6 +12,7 @@ import {
   KPI_KINDS,
   KPI_MEASURES,
   KPI_SOURCES,
+  PLAY_KINDS,
   PLAY_TRIGGERS,
   RISK_LEVELS,
   SENSITIVITIES,
@@ -246,6 +247,8 @@ function parseContract(r: Reader, k: Raw, p: string): MissionContract | undefine
     const proof = eo ? r.str(eo, "proof", `${pp}.evidence`, false) : undefined;
     if (state && state !== "planned" && !proof) r.fail(`${pp}.evidence.proof`, `is required when the play is ${state}`);
     if (eo) warnUnknown(r, eo, `${pp}.evidence`, ["state", "proof"]);
+    const kind = r.oneOf(po, "kind", pp, PLAY_KINDS);
+    if (kind === undefined && po.kind === undefined) r.fail(`${pp}.kind`, `is required (${PLAY_KINDS.join(", ")})`);
     const trigger = r.oneOf(po, "trigger", pp, PLAY_TRIGGERS);
     if (trigger === undefined && po.trigger === undefined) r.fail(`${pp}.trigger`, "is required (schedule, event or on_request)");
     const doneWhen = r.str(po, "done_when", pp);
@@ -271,12 +274,13 @@ function parseContract(r: Reader, k: Raw, p: string): MissionContract | undefine
     if (measures && !GOAL_CODE_RE.test(measures)) r.fail(`${pp}.measures`, `${measures} is not a goal code`);
     const handsTo = r.strings(po, "hands_to", pp);
     for (const h of handsTo) if (!HANDOFF_RE.test(h)) r.fail(`${pp}.hands_to`, `${h} is not "agent/play"`);
-    warnUnknown(r, po, pp, ["key", "title", "serves", "level", "evidence", "trigger", "cadence", "inputs", "runs", "work_kind", "deliverable", "done_when", "verify", "measures", "hands_to"]);
-    if (!key || !KEY_RE.test(key) || !title || !level || !state || !trigger || !doneWhen || !dKey || !format || !home || !by) return [];
+    warnUnknown(r, po, pp, ["key", "title", "serves", "kind", "level", "evidence", "trigger", "cadence", "inputs", "runs", "work_kind", "deliverable", "done_when", "verify", "measures", "hands_to"]);
+    if (!key || !KEY_RE.test(key) || !title || !kind || !level || !state || !trigger || !doneWhen || !dKey || !format || !home || !by) return [];
     return [{
       key,
       title,
       serves: codes("serves", pp, po),
+      kind,
       level,
       evidence: proof ? { state, proof } : { state },
       trigger,

@@ -1,4 +1,5 @@
-import { ESSENTIAL_ROLES, isArchived, isInactive, placement, roleActivity, roleDirectory, isSkill, SKILL_OF, type Activity } from "../../catalog/essentialRoles";
+import { ESSENTIAL_ROLES, isArchived, isInactive, roleActivity, roleDirectory, isSkill, SKILL_OF, type Activity } from "../../catalog/essentialRoles";
+import { placement } from "../../catalog/placement";
 import { isAiAgent } from "../../catalog/roles";
 import type { Agent, Project } from "../../catalog/types";
 import type { Operational } from "../../registry/types";

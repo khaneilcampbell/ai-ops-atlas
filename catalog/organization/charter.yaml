@@ -1,0 +1,67 @@
+# Atlas Organizational Charter (Khaneil, 2026-12-11).
+#
+# The canonical statement of what Atlas is for. Every agent reads it through Atlas; none may change it.
+# Public parts only: the repository is public, so the mission sentence and each pillar's details live
+# in the Atlas database (owner-only), the same way Compass goal wording does. `mission: private` is a
+# marker, never wording. Pillars hold no description field on purpose (the validator refuses one).
+#
+# Changes: Khaneil edits this file through a pull request and bumps `version`. Agents may propose a
+# change as a decision in the Compass decision journal; they can never write the charter.
+version: 1.0.0
+owner: khaneil
+mission: private
+
+# Five strategic pillars. `domains` maps each pillar onto the six Compass life domains (every domain
+# belongs to exactly one pillar); `programs` names the strategic programs that serve it.
+pillars:
+  - id: career-acceleration
+    name: Career acceleration
+    domains: [career]
+    programs: [ascend]
+  - id: entrepreneurship
+    name: Entrepreneurship
+    domains: [business]
+    programs: [genesis]
+  - id: financial-independence
+    name: Financial independence
+    domains: [finance]
+    programs: []
+  - id: technological-innovation
+    name: Technological innovation
+    domains: []
+    programs: [frontier]
+  - id: personal-freedom
+    name: Personal freedom
+    domains: [wellbeing, lifestyle, impact]
+    programs: []
+
+# Operating principles, in Khaneil's order. Agents cite them by id.
+principles:
+  - id: evidence
+    text: Evidence over assumptions.
+  - id: outcomes
+    text: Outcomes over activity.
+  - id: collaboration
+    text: Collaboration over isolated execution.
+  - id: intelligence
+    text: Intelligence over unnecessary automation.
+  - id: quality
+    text: Quality over quantity.
+  - id: security-privacy
+    text: Security and privacy by design.
+  - id: human-authority
+    text: Human authority over consequential decisions.
+  - id: verified-learning
+    text: Continuous learning from verified outcomes.
+  - id: sustainable-resources
+    text: Sustainable use of computational and financial resources.
+
+# Who may change what. Enforced by the validator (edit must stay owner_only) and by the server routes
+# that will serve the private parts (owner-only writes).
+authority:
+  edit: owner_only
+  agents: propose
+  never:
+    - redefine_mission
+    - change_pillars
+    - change_principles

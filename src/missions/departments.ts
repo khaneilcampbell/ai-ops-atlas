@@ -1,3 +1,4 @@
+import { teamOf } from "../catalog/essentialRoles";
 import { capability } from "../intelligence/capabilities";
 import {
   EXECUTIVE_OWNER,
@@ -39,6 +40,9 @@ export interface DepartmentLead {
 export interface DepartmentContract {
   id: DepartmentId;
   name: string;
+  /** The team (src/catalog/essentialRoles.ts) this department belongs to. Teams decide who leads and who may
+   *  be assigned its work (Khaneil, 2026-12-11); the building below is only where it shows on the map. */
+  team: string;
   /** Catalog project id of the department's building. Members are that building's agents. */
   projectId: string;
   leads: DepartmentLead[];
@@ -50,6 +54,7 @@ export interface DepartmentContract {
 export const DEPARTMENTS: readonly DepartmentContract[] = [
   {
     id: "agent_operations",
+    team: "agent-operations-lead",
     name: "Atlas Command Center",
     projectId: "intelligence-hub",
     leads: [
@@ -71,6 +76,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
   },
   {
     id: "command_center",
+    team: "atlas-release-manager",
     name: "Engineering & Release",
     projectId: "ai-ops-atlas",
     leads: [
@@ -79,37 +85,26 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
         person: "Daniel Okafor",
         role: "Engineering oversight and release readiness",
       },
-      {
-        agentId: "atlas-health-monitor",
-        person: "Priya Raman",
-        role: "Operational reliability and system health",
-      },
     ],
     responsibilities: [
       "Engineering oversight",
       "Repository and code reviews",
       "Quality assurance",
       "Release readiness",
-      "Infrastructure health",
-      "Incident management",
       "Production verification",
     ],
-    work: [
-      "review.code_quality",
-      "review.release_readiness",
-      "review.reliability",
-      "monitor.health",
-    ],
+    work: ["review.code_quality", "review.release_readiness"],
   },
   {
     id: "business_operations",
+    team: "commerce-operations-manager",
     name: "Business Operations",
     projectId: "benjaire-site",
     leads: [
       {
-        agentId: "benjaire-product-lab",
-        person: "Leila Haddad",
-        role: "Market research and product opportunities",
+        agentId: "commerce-operations-manager",
+        person: "Sofia Mendes",
+        role: "Commercialization, growth and the Business Operations team",
       },
       {
         agentId: "benjaire-inquiry-manager",
@@ -130,19 +125,21 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       },
     ],
     responsibilities: [
-      "Market and competitor research",
-      "Product opportunity validation",
-      "Customer requirements",
-      "Business strategy",
-      "Client communications",
+      "Product commercialization and pricing strategy",
+      "Marketing preparation and product publishing (with Khaneil's approval)",
+      "Customer requirements and client communications",
       "Customer feedback analysis",
-      "Commercial research deliverables",
+      "Commercial viability, unit economics and revenue monitoring",
+      "Commerce platform and digital fulfillment",
     ],
     work: [
-      "research.market",
-      "research.competitors",
       "requirements.customer",
       "research.customer_feedback",
+      "commercial.requirements",
+      "commercial.pricing",
+      "commercial.strategy",
+      "commercial.launch_materials",
+      "commercial.metrics",
       "business.profitability",
       "business.viability",
       "commerce.fulfillment",
@@ -150,7 +147,8 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
   },
   {
     id: "ai_engineering",
-    name: "Engineering & Release: AI Engineering",
+    team: "career-studio-lead",
+    name: "Personal & Career: AI Engineering",
     projectId: "github-profile",
     leads: [
       {
@@ -176,34 +174,26 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
   },
   {
     id: "product_growth",
+    team: "benjaire-product-lab",
     name: "Product & Growth",
     projectId: "commerce-pipeline",
     leads: [
       {
-        agentId: "commerce-operations-manager",
-        person: "Sofia Mendes",
-        role: "Commercialization and growth",
+        agentId: "benjaire-product-lab",
+        person: "Leila Haddad",
+        role: "Market research and product opportunities",
       },
     ],
     responsibilities: [
-      "Product commercialization",
-      "Pricing strategy",
-      "Marketing preparation",
-      "Product publishing (with Khaneil's approval)",
-      "Sales operations",
-      "Revenue monitoring",
-      "Growth analysis",
+      "Market and competitor research",
+      "Product opportunity discovery and validation",
+      "Commercial research deliverables",
     ],
-    work: [
-      "commercial.requirements",
-      "commercial.pricing",
-      "commercial.strategy",
-      "commercial.launch_materials",
-      "commercial.metrics",
-    ],
+    work: ["research.market", "research.competitors"],
   },
   {
     id: "security_infrastructure",
+    team: "atlas-health-monitor",
     name: "Reliability & Security",
     projectId: "soc-lab",
     leads: [
@@ -211,6 +201,11 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
         agentId: "soc-detection-lead",
         person: "Connor Walsh",
         role: "Security assessment and access control",
+      },
+      {
+        agentId: "atlas-health-monitor",
+        person: "Priya Raman",
+        role: "Operational reliability and system health",
       },
     ],
     responsibilities: [
@@ -220,11 +215,13 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Access control validation",
       "Security testing",
       "Compliance with Atlas's policies",
+      "Service and agent health, incidents and production reliability",
     ],
-    work: ["review.security", "review.access"],
+    work: ["review.security", "review.access", "review.reliability", "monitor.health"],
   },
   {
     id: "personal_career",
+    team: "career-studio-lead",
     name: "Personal & Career",
     projectId: "portfolio-site",
     leads: [
@@ -250,6 +247,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
   },
   {
     id: "financial_intelligence",
+    team: "trade-desk",
     name: "Financial Intelligence",
     projectId: "ai-ops-atlas",
     leads: [
@@ -343,7 +341,7 @@ export const WORK_KINDS: readonly WorkKind[] = [
   },
   {
     id: "research.market",
-    department: "business_operations",
+    department: "product_growth",
     label: "Market research",
     kinds: ["work"],
     lead: "benjaire-product-lab",
@@ -355,7 +353,7 @@ export const WORK_KINDS: readonly WorkKind[] = [
   },
   {
     id: "research.competitors",
-    department: "business_operations",
+    department: "product_growth",
     label: "Competitor analysis",
     kinds: ["work"],
     lead: "benjaire-product-lab",
@@ -452,7 +450,7 @@ export const WORK_KINDS: readonly WorkKind[] = [
   },
   {
     id: "review.reliability",
-    department: "command_center",
+    department: "security_infrastructure",
     label: "Workflow reliability review",
     kinds: ["review"],
     lead: "atlas-health-monitor",
@@ -463,7 +461,7 @@ export const WORK_KINDS: readonly WorkKind[] = [
   },
   {
     id: "monitor.health",
-    department: "command_center",
+    department: "security_infrastructure",
     label: "System health check",
     kinds: ["work"],
     lead: "atlas-health-monitor",
@@ -499,7 +497,7 @@ export const WORK_KINDS: readonly WorkKind[] = [
   // composes. Sofia's requirements are an input, not a deliverable.
   {
     id: "commercial.requirements",
-    department: "product_growth",
+    department: "business_operations",
     label: "Business requirements",
     kinds: ["work"],
     lead: "commerce-operations-manager",
@@ -510,7 +508,7 @@ export const WORK_KINDS: readonly WorkKind[] = [
   },
   {
     id: "commercial.pricing",
-    department: "product_growth",
+    department: "business_operations",
     label: "Pricing recommendation",
     kinds: ["work"],
     lead: "commerce-operations-manager",
@@ -521,7 +519,7 @@ export const WORK_KINDS: readonly WorkKind[] = [
   },
   {
     id: "commercial.strategy",
-    department: "product_growth",
+    department: "business_operations",
     label: "Commercialization strategy",
     kinds: ["work"],
     lead: "commerce-operations-manager",
@@ -533,7 +531,7 @@ export const WORK_KINDS: readonly WorkKind[] = [
   // Drafts only. Publishing them is a sensitive action (governance.ts) and never a work kind.
   {
     id: "commercial.launch_materials",
-    department: "product_growth",
+    department: "business_operations",
     label: "Launch materials (drafts)",
     kinds: ["work"],
     lead: "commerce-operations-manager",
@@ -544,7 +542,7 @@ export const WORK_KINDS: readonly WorkKind[] = [
   },
   {
     id: "commercial.metrics",
-    department: "product_growth",
+    department: "business_operations",
     label: "Sales performance metrics",
     kinds: ["work"],
     lead: "commerce-operations-manager",
@@ -654,19 +652,14 @@ export const WORK_KINDS: readonly WorkKind[] = [
 export const workKind = (id: string) => WORK_KINDS.find((w) => w.id === id);
 
 /** The department contract checks the tests run: every lead, work kind and tool must be real. */
-export function contractProblems(
-  rosterIds: ReadonlySet<string>,
-  rosterProjects: ReadonlyMap<string, string>,
-): string[] {
+export function contractProblems(rosterIds: ReadonlySet<string>): string[] {
   const out: string[] = [];
   for (const d of DEPARTMENTS) {
     for (const l of d.leads) {
       if (!rosterIds.has(l.agentId))
         out.push(`${d.name}: lead ${l.agentId} isn't in the Agent Registry.`);
-      else if (rosterProjects.get(l.agentId) !== d.projectId)
-        out.push(
-          `${d.name}: lead ${l.agentId} works in ${rosterProjects.get(l.agentId)}, not ${d.projectId}.`,
-        );
+      else if (teamOf(l.agentId)?.id !== d.team)
+        out.push(`${d.name}: lead ${l.agentId} isn't on the ${d.team} team.`);
     }
     for (const w of d.work)
       if (workKind(w)?.department !== d.id)
@@ -682,7 +675,8 @@ export function contractProblems(
   return out;
 }
 
-/** Who may be assigned work in a department: its leads, plus agents that work in its building. */
+/** Who may be assigned work in a department: its leads, plus the agents on its team (Khaneil,
+ *  2026-12-11: teams decide, not buildings). `rosterProjects` is kept for callers; desks don't matter. */
 export function mayWorkIn(
   dep: DepartmentContract,
   agentId: string,
@@ -690,7 +684,7 @@ export function mayWorkIn(
 ): boolean {
   return (
     dep.leads.some((l) => l.agentId === agentId) ||
-    rosterProjects.get(agentId) === dep.projectId
+    (rosterProjects.has(agentId) && teamOf(agentId)?.id === dep.team)
   );
 }
 

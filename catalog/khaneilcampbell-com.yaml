@@ -147,6 +147,7 @@ agents:
         plays:
         - key: site-reliability
           title: Watch the site
+          kind: maintenance
           serves:
           - LS-007
           level: observe
@@ -170,6 +171,7 @@ agents:
             - n8n execution ids
         - key: site-quality
           title: Test every site change
+          kind: maintenance
           serves:
           - LS-007
           level: observe
@@ -197,6 +199,7 @@ agents:
             - GitHub check runs
         - key: weekly-positioning
           title: Weekly positioning and portfolio report
+          kind: standing
           serves:
           - LS-007
           - LS-001
@@ -226,6 +229,7 @@ agents:
             evidence:
             - Library file
         - key: publish-evidence
+          kind: strategic
           hands_to:
           - github-profile-manager/profile-refresh
           title: Publish a verified case study
@@ -1271,6 +1275,7 @@ agents:
           evidence-chain: decide
         plays:
         - key: role-qualification
+          kind: strategic
           hands_to:
           - career-studio-lead/application-prep
           - development-hub-lead/learning-plan
@@ -1302,6 +1307,7 @@ agents:
             - Library file
             - Khaneil's go or skip per role
         - key: application-prep
+          kind: strategic
           hands_to:
           - career-studio-lead/application-outcomes
           title: Prepare an application pack
@@ -1328,6 +1334,7 @@ agents:
             - Draft file in the tracker table hFhMgfm236UyA8ii
         - key: application-outcomes
           title: Track application outcomes
+          kind: standing
           serves:
           - LS-001
           level: observe
@@ -1348,6 +1355,7 @@ agents:
             - goal_measurements row with owner_verified_at
           measures: LS-001
         - key: case-study-pick
+          kind: strategic
           hands_to:
           - site-builder/publish-evidence
           title: Choose verified work for a case study
