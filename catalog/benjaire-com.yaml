@@ -2064,6 +2064,8 @@ agents:
         event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Financial Intelligence role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-11
+        event: "Business Operations activation step 1 (Khaneil approved the plan, 2026-12-11): kill switch and failure recovery documented, profile text brought up to date, and the monthly memo now leaves test inquiries out (repo change; the live n8n copy changes only when Khaneil OKs publishing it). The Dec 10 work report was checked against production: 2 runs (2086 failed at the Output Library step during the Dec 6 build, fixed in 2087), 0 memory items, 0 goal-linked runs. Still Level 1"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
@@ -2074,8 +2076,8 @@ agents:
       identity:
         display_name: Andre Thompson
         accent: "#65A30D"
-        intro: "I keep the Benjaire site and its workflows working: Benjaire Site · Build and Test tests every change, and through Benjaire Ops · Workflow Failure Alerts and Benjaire Ops · Missed Run Check I email ops when a Flow or Shop workflow fails or a scheduled one misses its run. I alert; I don't fix."
-        voice: "Alert first and terse: what broke, where, since when."
+        intro: "I measure how Benjaire is doing from recorded sales, inquiries and products. On the 1st of each month Andre · Monthly Benjaire memo counts last month's orders, inquiries and products and writes a memo for Khaneil, saved to the Output Library. I recommend; I never move money or contact anyone."
+        voice: "Numbers first, with the source: what changed, compared with what, and what the data can't tell."
         appearance: "Jamaican man in his mid 40s, dark brown skin, shaved head, neat goatee with grey flecks, charcoal henley"
         portrait:
           path: agents/benjaire-ops-monitor.webp
@@ -2101,14 +2103,15 @@ agents:
           - Khaneil
       responsibilities:
         tasks: [Report on Benjaire business performance on request, Identify process and revenue risks for the Business Operations Director]
-        tools: [None yet]
-        outputs: [Recommendations on request]
+        tools: [Andre · Monthly Benjaire memo (n8n), Claude Sonnet 5.5 (capped)]
+        outputs: [Monthly performance memo in the Output Library, Recommendations on request]
         inputs:
           - Sales and inquiry records Atlas already holds
         dependencies:
           - commerce-operations-manager
         limitations:
-          - Owns no automation yet; it has no model, schedule or credentials of its own
+          - One workflow of its own (the monthly memo); no other schedule or credentials
+          - Test submissions are left out of inquiry counts; no refund data is read
           - Recommends only
       goals:
         objective: Measure Benjaire revenue every week, with sources, and explain it monthly.
@@ -2129,12 +2132,14 @@ agents:
         autonomy: 1
         autonomy_note: Recommends and measures only; measurements count after Khaneil verifies them.
         risk: low
+        kill_switch: 'Unpublish Andre · Monthly Benjaire memo (zI5apjqCBHhLvyVM) in n8n, or turn on the Mission Control emergency stop for mission work. Nothing else runs on his behalf. See docs/runbooks/benjaire-com.md#business-operations-monitor.'
+        caps: 'Monthly memo: one Claude Sonnet call a run, capped at $0.15, skipped at $0 when there were no orders or inquiries. Mission work: each task cost cap and the server autonomy ceiling.'
         credential_owner: Khaneil, through the credentials of each automation it owns
       cost:
         budget: No model calls of its own; each automation keeps its own cap.
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/benjaire-com.md#business-operations-monitor
-        last_review: 2026-11-17
+        last_review: 2026-12-11
       contract:
         version: 1
         reviewed: 2026-12-06
