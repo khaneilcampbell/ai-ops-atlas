@@ -1,0 +1,1 @@
+- 2026-12-11 · Ran a database restore drill: the Atlas database backed up and restored with every one of its 36 tables matching, in about half a second. A by-hand "Database restore drill" workflow can repeat it (#PR)

@@ -9,14 +9,11 @@ name: Database restore drill
 # 2. Encrypt the dump (AES-256, same passphrase as the nightly backup) and take SHA-256 checksums.
 # 3. Restore into a scratch database inside the job's throwaway Postgres 17 service, compare counts,
 #    then drop the scratch database. The service container is deleted when the job ends.
-# No schedule: it only runs when started by hand (or by a push that changes this file on a
-# claude/ branch, which is how the first drill was started from a cloud session).
+# No schedule: it only runs when started by hand from the Actions tab. (The first drill, on
+# 2026-12-11, was started by a temporary push trigger that has since been removed.)
 # The job never checks out repository code, because it holds the database secret.
 on:
   workflow_dispatch:
-  push:
-    branches: ["claude/**"]
-    paths: [".github/workflows/db-restore-drill.yml"]
 
 permissions:
   contents: read
