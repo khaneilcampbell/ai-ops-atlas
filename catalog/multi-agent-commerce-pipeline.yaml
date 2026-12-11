@@ -1410,6 +1410,7 @@ agents:
         plays:
         - key: listing-draft
           title: Draft a listing and design
+          kind: strategic
           serves:
           - LS-003
           level: execute
@@ -1434,6 +1435,7 @@ agents:
             - n8n execution id
         - key: approved-launch
           title: Publish an approved listing
+          kind: strategic
           serves:
           - LS-003
           - BJR-001
@@ -1459,6 +1461,7 @@ agents:
             - Stripe sale in the sales feed
         - key: weekly-sales
           title: Weekly sales email
+          kind: standing
           serves:
           - LS-003
           level: understand
@@ -1483,6 +1486,7 @@ agents:
             - n8n execution id
         - key: pipeline-tests
           title: Keep the pipeline tested
+          kind: maintenance
           serves:
           - LS-003
           level: observe

@@ -733,6 +733,7 @@ agents:
         plays:
         - key: objective-priorities
           title: Rank confirmed objectives and name the next move for each
+          kind: standing
           serves:
           - LSD-001
           - LSD-002
@@ -760,6 +761,7 @@ agents:
             - Library file with the n8n execution id
         - key: objective-plan
           title: Plan an approved objective as a mission
+          kind: strategic
           serves:
           - LSD-001
           - LSD-002
@@ -787,6 +789,7 @@ agents:
             - mission_events plan.approved
         - key: delegated-tasks
           title: File and dispatch delegated tasks
+          kind: standing
           serves:
           - LS-009
           level: execute
@@ -812,6 +815,7 @@ agents:
             - atlas.tasks rows with source run ids
         - key: registry-sync
           title: Keep the Agent Registry sheet true
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -837,6 +841,7 @@ agents:
             - n8n execution id
         - key: capability-gap
           title: Propose one capability for an uncovered objective
+          kind: standing
           serves:
           - LS-009
           level: decide
@@ -1004,6 +1009,7 @@ agents:
         plays:
         - key: docs-check
           title: Check every doc renders
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -1026,6 +1032,7 @@ agents:
             - GitHub check runs
         - key: docs-render
           title: Render docs to DOCX
+          kind: standing
           serves:
           - LS-009
           level: execute
@@ -1048,6 +1055,7 @@ agents:
             - Generated files
         - key: playbooks
           title: Write a playbook from verified outcomes
+          kind: standing
           serves:
           - LS-009
           level: adapt

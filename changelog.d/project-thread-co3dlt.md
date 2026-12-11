@@ -1,2 +1,3 @@
 - 2026-12-11 · Atlas now has an organizational charter: your five pillars and nine principles that every agent follows; the mission sentence stays private
 - 2026-12-11 · Programs (Career Acceleration, Benjaire Commercial Growth, Atlas innovation) become real records missions can point to, and every goal keeps a change history plus rationale, owner team, review rhythm and risks
+- 2026-12-11 · Only strategic work now counts toward your goals: routine runs like CI checks, health pings and reminders still show up, but no longer inflate goal progress

@@ -214,6 +214,7 @@ agents:
         plays:
         - key: merge-lanes
           title: Sort pull requests after CI
+          kind: maintenance
           serves:
           - LS-008
           level: decide
@@ -236,6 +237,7 @@ agents:
             - GitHub run
         - key: portfolio-repo-report
           title: Public portfolio repo health
+          kind: strategic
           serves:
           - LS-007
           level: understand
@@ -385,6 +387,7 @@ agents:
         plays:
         - key: design-tokens
           title: Swap style literals for tokens
+          kind: maintenance
           serves:
           - LS-009
           level: execute
@@ -407,6 +410,7 @@ agents:
             - Pull request
         - key: ecosystem-review
           title: Ecosystem review
+          kind: maintenance
           serves:
           - LS-009
           level: understand
@@ -428,6 +432,7 @@ agents:
             - Tasks linked to the review
         - key: repair-qa
           title: Own QA of automated repairs
+          kind: incident
           serves:
           - LS-008
           level: decide
@@ -733,6 +738,7 @@ agents:
         plays:
         - key: governed-mission
           title: Run an approved mission
+          kind: standing
           serves:
           - LS-003
           level: execute
@@ -884,6 +890,7 @@ agents:
           atlas-engineer: execute
         plays:
         - key: main-repair
+          kind: incident
           hands_to:
           - atlas-qa/repair-qa
           title: Repair a red main build
@@ -1018,6 +1025,7 @@ agents:
         plays:
         - key: repair-qa
           title: Verify an automated repair
+          kind: incident
           serves:
           - LS-008
           level: decide
@@ -1887,6 +1895,7 @@ agents:
         plays:
         - key: profile-study
           title: Study the investment profile after a sync
+          kind: standing
           serves:
           - LSD-003
           level: understand
@@ -1910,6 +1919,7 @@ agents:
             - Mac app record
         - key: trading-controls
           title: Trading risk limits, journal and reporting
+          kind: standing
           serves:
           - LSD-003
           level: decide
@@ -2256,6 +2266,7 @@ agents:
           github-opportunity-scout: decide
         plays:
         - key: price-facts
+          kind: standing
           hands_to:
           - benjaire-product-lab/competitor-research
           title: Weekly price facts for Leila
@@ -2281,6 +2292,7 @@ agents:
             evidence:
             - Library file
         - key: opportunity-scout
+          kind: standing
           hands_to:
           - benjaire-product-lab/problem-validation
           title: Earning ideas when the registry changes
@@ -2734,6 +2746,7 @@ agents:
         plays:
         - key: ci
           title: Test every change
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -2757,6 +2770,7 @@ agents:
             - GitHub check runs
         - key: release
           title: Merge and confirm a release Khaneil asked for
+          kind: maintenance
           serves:
           - LS-009
           level: execute
@@ -2783,6 +2797,7 @@ agents:
             - Pages deployment
         - key: main-repair
           title: Own red-main repairs
+          kind: incident
           serves:
           - LS-008
           level: execute
@@ -2805,6 +2820,7 @@ agents:
             - QA report
         - key: release-chat
           title: Answer a release question
+          kind: standing
           serves:
           - LS-009
           level: understand
@@ -2827,6 +2843,7 @@ agents:
             - n8n chat session
         - key: production-triage
           title: Find the shortest safe path for a production issue
+          kind: incident
           serves:
           - LS-009
           level: decide
@@ -2990,6 +3007,7 @@ agents:
         plays:
         - key: health-check
           title: Daily system health check
+          kind: maintenance
           serves:
           - LS-009
           level: understand
@@ -3018,6 +3036,7 @@ agents:
             - n8n execution id
         - key: failure-alerts
           title: Alert failed and missed Benjaire runs
+          kind: incident
           serves:
           - LS-009
           level: observe
@@ -3042,6 +3061,7 @@ agents:
             - Alert email
         - key: work-reports
           title: Agent work reports
+          kind: standing
           serves:
           - LS-009
           level: understand
@@ -3065,6 +3085,7 @@ agents:
             - Library files
         - key: data-census
           title: Count the data Atlas reads
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -3089,6 +3110,7 @@ agents:
             - Census rows
         - key: outcome-verification
           title: Verify mission outcomes
+          kind: standing
           serves:
           - LS-009
           level: decide

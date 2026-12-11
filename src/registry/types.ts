@@ -137,6 +137,12 @@ export type EvidenceState = (typeof EVIDENCE_STATES)[number];
 export const PLAY_TRIGGERS = ["schedule", "event", "on_request"] as const;
 export type PlayTrigger = (typeof PLAY_TRIGGERS)[number];
 
+/** What kind of work a play is (Khaneil, 2026-12-11: "do not force every automation into the strategic
+ *  hierarchy"). Only strategic plays credit a goal on recorded runs; standing responsibilities, maintenance
+ *  and incident response still name the goals they support but never count as strategic contribution. */
+export const PLAY_KINDS = ["strategic", "standing", "maintenance", "incident"] as const;
+export type PlayKind = (typeof PLAY_KINDS)[number];
+
 export const DELIVERABLE_FORMATS = ["md", "pdf", "xlsx", "email", "pull_request", "measurement", "record", "evidence"] as const;
 export type DeliverableFormat = (typeof DELIVERABLE_FORMATS)[number];
 
@@ -155,6 +161,8 @@ export interface ContractPlay {
   title: string;
   /** Goal codes this play moves (a subset of the contract's `serves`). */
   serves: string[];
+  /** Strategic work, a standing responsibility, maintenance or incident response. */
+  kind: PlayKind;
   level: IntelligenceLevel;
   evidence: { state: EvidenceState; proof?: string };
   trigger: PlayTrigger;
