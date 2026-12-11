@@ -53,7 +53,7 @@ Why tests missed it: the unit tests use PGlite, which accepts JS arrays.
 - `server/sqlParams.test.ts`: fails if any server SQL binds `$n::type[]` again.
 - Self-Reports gets a last node, "Stop If Atlas Refused" (`ops/self-reports/n8n/stop-on-refusal.n8n`).
   It fails the execution after the run log row is saved, so the error workflow emails ops and the
-  Task desk files a task. Live in n8n only after Khaneil's OK.
+  Task desk files a task. Live since Dec 10 (n8n version 0f2bfd81), with Khaneil's OK.
 
 ## Backfill
 
@@ -64,11 +64,18 @@ executions back to Dec 6. The 30-minute workflows (Nina's reliability monitor, t
 roll off first, so the backfill should run as soon as the fix is live. Check after: rows per day for
 Dec 7 to Dec 10 against n8n's execution counts per workflow.
 
+Done Dec 10, 22:28 UTC: hand run 2915 sent 11 batches and Atlas refused none. 930 runs were new,
+the rest already recorded or updated. Recorded runs per day became Dec 7: 262, Dec 8: 240, Dec 9: 244,
+Dec 10: 205 (before: about 1 a day). `idempotency_key` is unique, so no run was recorded twice.
+
 ## Follow-ups
 
 - Run more of the data API tests on real PostgreSQL, not only the run mirror. `data.test.ts`,
   `executive.test.ts` and `memory.test.ts` have an external mode (`ATLAS_TEST_DATABASE_URL`) that CI
   never ran: on an empty PostgreSQL 16 database on Dec 10, 62 of their tests failed. Some may be test
   setup that drifted, some may be more driver gaps like this one. Worth its own pull request.
-- Reconcile n8n executions with the run ledger every day, so a gap like this shows within a day
-  (Operation Atlas step 3).
+- Done (#688): the production health report has a "Run ledger" check (`server/runLedger.ts`). It
+  compares the n8n runs of workflows Self-Reports records that started 26 to 50 hours ago with
+  `atlas.agent_runs`, and is degraded when more than 2% are missing. Mission Control > Production
+  health shows it, and the daily System Health Check files it as a finding. On Dec 8 it would have
+  shown 239 of 240 runs missing.

@@ -1337,6 +1337,8 @@ agents:
         event: "Activation sprint run (execution 1844, production schedule run started by hand): read all 4 sources (77 workflows), 19 findings (0 high, 1 medium, 18 low), Claude Haiku summary 2,974 in / 860 out tokens, six files saved and verified in the Output Library. 5 of the 12 \"not in Atlas\" findings are false: the live n8n copy carries an older catalog list than ops/health-check (the other 7 are Nina workflows, PR #628)"
       - at: 2026-12-05
         event: "Updated in n8n from the repo build at Khaneil's request (only its list of catalog workflows changed) and published. Run 1867 (11:03 UTC, production): 4 of 4 sources read, 14 findings (0 high, 1 medium, 13 low), Claude Haiku 2,393 in / 862 out tokens ($0.0007), six files sent to the Output Library. The 5 false \"not in Atlas\" findings are gone; the 7 Nina ones remain (PR #628)"
+      - at: 2026-12-10
+        event: 'The site health report it reads gained a Run ledger check (PR #688): n8n runs of the workflows Agent Self-Reports records, 26 to 50 hours old, compared with the runs recorded in Atlas. More than 2% missing makes it degraded, so this check files it as a finding with no change to the n8n workflow'
     links:
       - label: n8n workflow (Atlas · System Health Check)
         url: https://khancam15.app.n8n.cloud/workflow/dNjG5zzqCdRsxTbM
@@ -1531,7 +1533,7 @@ agents:
     status: active
     trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand, or Run now in Atlas (signed start)'
     source: catalog/workspace/self-reports.yaml
-    last_run: 2026-12-04T02:00:31Z
+    last_run: 2026-12-10T22:28:51Z
     history:
       - at: 2026-11-22
         event: 'Built at Khaneil''s request as an unpublished n8n draft. Hand runs 902 and 903 reported all 17 agents (818 runs seen, 11 failed, 18 recommendations), filled the Sheet and added the PDF and spreadsheet to the Output Library (run 903 added version 2 of each, no duplicates)'
@@ -1545,6 +1547,10 @@ agents:
         event: 'At Khaneil''s request, the site can record every agent''s runs in the Atlas database from this workflow (POST runs/mirror, self-reports key only). Not live yet: the Plan Run Mirror and Record Runs in Atlas nodes are added in n8n after the pull request merges and ATLAS_SELF_REPORTS_KEY is set'
       - at: 2026-12-05
         event: 'Run now in Atlas can start it through a signed Atlas Start webhook, as a hand run (every agent reports). Khaneil published n8n version 2751a351, which also made live the Read Atlas Records switch to the Atlas reports credential (PR #640)'
+      - at: 2026-12-07
+        event: 'From about 07:00 UTC Atlas refused every run batch that named a goal (HTTP 400, a goal lookup sent its codes in a format the live database driver could not read). The workflow stayed green, so runs stopped reaching the Agents and Operational Intelligence views. Incident: docs/operations/incidents/2026-12-07-run-recorder.md'
+      - at: 2026-12-10
+        event: 'Fixed and backfilled (PR #687). Hand run 2915 recorded 930 missed runs from Dec 7 to Dec 10 in 11 batches, none refused, no duplicates. Khaneil approved adding Stop If Atlas Refused after Append Run Log, so a refused batch now fails the run and the error workflow alerts; published n8n version 0f2bfd81'
     links:
       - label: 'n8n workflow: Data Intelligence · Agent Self-Reports'
         url: https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn

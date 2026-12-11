@@ -1,1 +1,1 @@
-- 2026-12-10 · Agent runs are recorded in Atlas again. Since Dec 7 a goal lookup was refusing them, so the Agents and Operational Intelligence views stopped counting new runs. A new real-database test and a red n8n run now catch this (#687)
+- 2026-12-10 · Production health has a new Run ledger check: every day it compares n8n's runs with the runs recorded in Atlas and turns amber if more than 2% are missing, so a gap like Dec 7 shows within a day. The Agent Self-Reports run now also fails and alerts if Atlas refuses its runs (#688)
