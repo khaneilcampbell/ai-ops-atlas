@@ -1,0 +1,117 @@
+name: Database restore drill
+
+# One-off, by-hand restore drill of the Atlas database (SECURITY-001, handoff DUET-HO-0004 R1/R2).
+# It reuses the nightly backup's read-only role and secrets (db-backup.yml) and adds what the nightly
+# job does not record: dump and restore times, and a per-table row-count comparison for every table
+# in the `atlas` schema, written to the run's annotations so it can be copied into
+# docs/operations/restore-drill-*.md.
+# 1. Count live rows, pg_dump --schema=atlas with the read-only `atlas_backup` role, count again.
+# 2. Encrypt the dump (AES-256, same passphrase as the nightly backup) and take SHA-256 checksums.
+# 3. Restore into a scratch database inside the job's throwaway Postgres 17 service, compare counts,
+#    then drop the scratch database. The service container is deleted when the job ends.
+# No schedule: it only runs when started by hand from the Actions tab. (The first drill, on
+# 2026-12-11, was started by a temporary push trigger that has since been removed.)
+# The job never checks out repository code, because it holds the database secret.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    name: Restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      scratch:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: drill
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SOURCE_URL: ${{ secrets.ATLAS_BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.ATLAS_BACKUP_PASSPHRASE }}
+      ADMIN_URL: postgres://postgres:drill@localhost:5432/postgres
+      DRILL_URL: postgres://postgres:drill@localhost:5432/atlas_restore_drill
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check configuration
+        run: |
+          if [ -z "$SOURCE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Not run: ATLAS_BACKUP_DATABASE_URL and ATLAS_BACKUP_PASSPHRASE are not available to this run."
+            exit 1
+          fi
+
+      - name: Install Postgres 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Back up (read-only) and checksum
+        run: |
+          set -euo pipefail
+          umask 077
+          count() { psql "$1" -At -v ON_ERROR_STOP=1 -c "select format('select %L || '' '' || count(*) from atlas.%I;', table_name, table_name) from information_schema.tables where table_schema = 'atlas' and table_type = 'BASE TABLE' order by table_name" | psql "$1" -At -v ON_ERROR_STOP=1; }
+          # The role is read-only by default; prove it before dumping.
+          ro=$(psql "$SOURCE_URL" -At -c "show default_transaction_read_only")
+          echo "::notice title=Source session::default_transaction_read_only=$ro, server $(psql "$SOURCE_URL" -At -c 'show server_version')"
+          [ "$ro" = "on" ] || { echo "::error::Backup role is not read-only; stopping."; exit 1; }
+          count "$SOURCE_URL" > before-counts.txt
+          stamp=$(date -u +%Y-%m-%dT%H%MZ)
+          t0=$(date -u +%s.%N); echo "dump_start=$(date -u +%FT%T.%3NZ)" > times.txt
+          pg_dump "$SOURCE_URL" --schema=atlas --no-owner --no-privileges --format=custom --file=atlas.dump
+          t1=$(date -u +%s.%N); echo "dump_end=$(date -u +%FT%T.%3NZ)" >> times.txt
+          count "$SOURCE_URL" > after-counts.txt
+          name="atlas-$stamp.dump.enc"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE -in atlas.dump -out "$name"
+          sha256sum "$name" > "$name.sha256"
+          echo "::notice title=Backup::$name $(stat -c %s "$name") bytes encrypted, plain dump $(stat -c %s atlas.dump) bytes, dump took $(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.1f", b-a}') s. sha256(enc)=$(cut -c1-64 "$name.sha256") sha256(plain)=$(sha256sum atlas.dump | cut -c1-64)"
+          rm atlas.dump
+
+      - name: Restore into scratch database and compare
+        run: |
+          set -euo pipefail
+          umask 077
+          count() { psql "$1" -At -v ON_ERROR_STOP=1 -c "select format('select %L || '' '' || count(*) from atlas.%I;', table_name, table_name) from information_schema.tables where table_schema = 'atlas' and table_type = 'BASE TABLE' order by table_name" | psql "$1" -At -v ON_ERROR_STOP=1; }
+          sha256sum -c atlas-*.dump.enc.sha256
+          psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -c "create database atlas_restore_drill"
+          t0=$(date -u +%s.%N); echo "restore_start=$(date -u +%FT%T.%3NZ)" >> times.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in atlas-*.dump.enc -out restored.dump
+          pg_restore --dbname="$DRILL_URL" --no-owner --no-privileges --exit-on-error restored.dump
+          t1=$(date -u +%s.%N); echo "restore_end=$(date -u +%FT%T.%3NZ)" >> times.txt
+          rm restored.dump
+          count "$DRILL_URL" > drill-counts.txt
+          echo "::notice title=Times::$(paste -sd' ' times.txt) restore took $(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.1f", b-a}') s"
+          # table before after restored verdict (restored must sit between the live counts before and after the dump)
+          join -a1 -e MISSING -o 0,1.2,1.3,2.2 <(join <(sort before-counts.txt) <(sort after-counts.txt)) <(sort drill-counts.txt) \
+            | awk '{ v = ($4 == "MISSING" || $4 < $2 || $4 > $3) ? "DIFF" : "ok"; if (v == "DIFF") bad++; print $0, v } END { exit bad > 0 }' > compare.txt \
+            && verdict=pass || verdict=fail
+          extra=$(join -v2 <(sort before-counts.txt) <(sort drill-counts.txt) | wc -l)
+          echo "::notice title=Row counts::$(wc -l < compare.txt) tables; extra in restore $extra; verdict $verdict; rows are table before after restored verdict: $(paste -sd'|' compare.txt)"
+          psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -c "drop database atlas_restore_drill"
+          left=$(psql "$ADMIN_URL" -At -c "select count(*) from pg_database where datname = 'atlas_restore_drill'")
+          echo "::notice title=Scratch target::atlas_restore_drill dropped (remaining: $left); the Postgres service container is removed when the job ends."
+          [ "$verdict" = pass ] && [ "$extra" = 0 ]
+
+      - name: Keep the encrypted backup
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: atlas-db-restore-drill
+          path: |
+            atlas-*.dump.enc
+            atlas-*.dump.enc.sha256
+          retention-days: 14
+          if-no-files-found: warn
