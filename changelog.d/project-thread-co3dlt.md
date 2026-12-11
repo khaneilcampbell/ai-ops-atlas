@@ -1,0 +1,1 @@
+- 2026-12-11 · Atlas now has an organizational charter: your five pillars and nine principles that every agent follows; the mission sentence stays private

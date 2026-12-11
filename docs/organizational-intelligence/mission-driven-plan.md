@@ -1,0 +1,35 @@
+# Mission-driven organizational intelligence: plan and status
+
+Khaneil's 22-section brief (2026-12-11). Phase 1 audit (read-only, main 9f443fb) delivered as a PDF
+in the project files; this page keeps the plan and the status of each piece in the repo.
+
+Status words: proposed, implemented (on main), configured (set up in production), executed (ran in
+production), verified (checked by Khaneil or an independent check).
+
+## Phase 1: Strategic foundation
+| Step | What | Status |
+|---|---|---|
+| 1 | Organizational charter: `catalog/organization/charter.yaml` + validator ([charter.md](charter.md)) | implemented on this branch |
+| 2 | Goal registry fields, goal version history, `atlas.programs`, `missions.program_id` (nullable), private charter wording (migration 0016, applied only on Khaneil's OK) | proposed |
+| 3 | Work kinds on contract plays (strategic, standing, maintenance, incident); only strategic plays credit goals | proposed |
+| 4 | Canonical links: one department map, `reports_to`, mission-to-objective edge in the Explorer, outcome checks joined to real missions | proposed |
+
+## Later phases
+2 context protocol, 3 Yusuf's mission planning, 4 collaborative execution, 5 outcome intelligence,
+6 organizational learning, 7 pilot programs (Program 002 is built by the Business Operations thread,
+PR #691), 8 proactive intelligence. Each starts only after the one before is checked.
+
+Split with the thread "Build decision, action and outcome cycle" (Dec 11): decision proposals, action
+ledger, independent verification, mission outcome states and the outcome-to-mission join belong to
+that thread (its migration follows 0016). This plan keeps the charter, goal registry, programs, play
+kinds, department map, context protocol, mission planning, capability matching and deliverable passing.
+
+## Key audit findings
+- No charter (fixed by step 1). Programs existed only as a code constant.
+- No mission has a goal; 1 mission ever (ATLAS-002).
+- Goal credit counts routine runs: CI, health checks and pings are attributed to goals through
+  contract plays (fixed by step 3).
+- Agents receive no organizational context before execution (Phase 2).
+- Two department maps disagree: `src/missions/departments.ts` and `src/catalog/essentialRoles.ts`
+  (fixed by step 4).
+- Later mission steps don't receive earlier deliverables (Phase 4).
