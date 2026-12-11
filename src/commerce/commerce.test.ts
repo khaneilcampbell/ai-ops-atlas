@@ -26,7 +26,7 @@ const opp = (over: Partial<OpportunityInput> = {}): OpportunityInput => ({
 describe("initiative", () => {
   it("holds Khaneil's policies", () => {
     const p = PASSION_PRODUCT_001.policies;
-    expect(p).toMatchObject({ parentCompany: "Benjaire LLC", marketplace: "Etsy", capitalLimitUsd: 50, inventoryAllowed: false, paidAdvertising: false, milestone: { target: 10 } });
+    expect(p).toMatchObject({ parentCompany: "Benjaire LLC", marketplace: "Etsy", capitalLimitUsd: 50, inventoryAllowed: false, paidAdvertising: false, milestone: { target: 5, revenueUsd: 100, withinDays: 30 } });
     expect(PASSION_PRODUCT_001.brand).toBeNull();
     expect(PASSION_PRODUCT_001.category).toBeNull();
   });
