@@ -9,6 +9,10 @@ name: Database restore drill
 # 2. Encrypt the dump (AES-256, same passphrase as the nightly backup) and take SHA-256 checksums.
 # 3. Restore into a scratch database inside the job's throwaway Postgres 17 service, compare counts,
 #    then drop the scratch database. The service container is deleted when the job ends.
+# 4. Upload the encrypted dump and its .sha256 to the private R2 bucket atlas-outputs under
+#    backups/atlas/, then read both back to confirm. Needs an R2 API token limited to that bucket
+#    (Object Read & Write) in ATLAS_BACKUP_R2_ACCOUNT_ID, ATLAS_BACKUP_R2_ACCESS_KEY_ID and
+#    ATLAS_BACKUP_R2_SECRET_ACCESS_KEY; without them the step warns and uploads nothing.
 # No schedule: it only runs when started by hand from the Actions tab. (The first drill, on
 # 2026-12-11, was started by a temporary push trigger that has since been removed.)
 # The job never checks out repository code, because it holds the database secret.
@@ -38,6 +42,9 @@ jobs:
     env:
       SOURCE_URL: ${{ secrets.ATLAS_BACKUP_DATABASE_URL }}
       BACKUP_PASSPHRASE: ${{ secrets.ATLAS_BACKUP_PASSPHRASE }}
+      R2_ACCOUNT_ID: ${{ secrets.ATLAS_BACKUP_R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.ATLAS_BACKUP_R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.ATLAS_BACKUP_R2_SECRET_ACCESS_KEY }}
       ADMIN_URL: postgres://postgres:drill@localhost:5432/postgres
       DRILL_URL: postgres://postgres:drill@localhost:5432/atlas_restore_drill
     defaults:
@@ -104,6 +111,29 @@ jobs:
           left=$(psql "$ADMIN_URL" -At -c "select count(*) from pg_database where datname = 'atlas_restore_drill'")
           echo "::notice title=Scratch target::atlas_restore_drill dropped (remaining: $left); the Postgres service container is removed when the job ends."
           [ "$verdict" = pass ] && [ "$extra" = 0 ]
+
+      - name: Upload to R2 (backups/atlas/)
+        run: |
+          set -euo pipefail
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::Not uploaded to R2: set ATLAS_BACKUP_R2_ACCOUNT_ID, ATLAS_BACKUP_R2_ACCESS_KEY_ID and ATLAS_BACKUP_R2_SECRET_ACCESS_KEY."
+            exit 0
+          fi
+          export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto
+          export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          for f in atlas-*.dump.enc atlas-*.dump.enc.sha256; do
+            aws s3 cp --only-show-errors --endpoint-url "$endpoint" "$f" "s3://atlas-outputs/backups/atlas/$f"
+          done
+          # Read both back: the dump's checksum must match the uploaded .sha256.
+          enc=$(ls atlas-*.dump.enc)
+          mkdir -p check && cd check
+          aws s3 cp --only-show-errors --endpoint-url "$endpoint" "s3://atlas-outputs/backups/atlas/$enc" "$enc"
+          aws s3 cp --only-show-errors --endpoint-url "$endpoint" "s3://atlas-outputs/backups/atlas/$enc.sha256" "$enc.sha256"
+          sha256sum -c "$enc.sha256"
+          listed=$(aws s3 ls --endpoint-url "$endpoint" "s3://atlas-outputs/backups/atlas/$enc" | wc -l)
+          echo "::notice title=R2::uploaded and read back atlas-outputs/backups/atlas/$enc ($(stat -c %s "$enc") bytes) and $enc.sha256; checksum verified; matching keys listed: $listed"
+          cd .. && rm -rf check
 
       - name: Keep the encrypted backup
         if: always()
