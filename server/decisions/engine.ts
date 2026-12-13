@@ -11,6 +11,7 @@
 // (append-only), so the Decision Center, the Task Center and Mission Control read one history.
 // Khaneil decides either here (Decision Center) or in the Task Center; reconcile() makes both agree.
 
+import type { DecisionView } from "../../src/decisions/types";
 import type { Db } from "../data/db";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
 import { operationRule } from "../../src/decisions/actions";
@@ -133,44 +134,7 @@ function inputOf(r: Row): ProposalInput {
   };
 }
 
-export interface DecisionView {
-  id: string;
-  code: string;
-  kind: string;
-  state: DecisionState;
-  stateLabel: string;
-  stateReason: string | null;
-  title: string;
-  area: string;
-  goalId: string | null;
-  missionId: string | null;
-  objective: string | null;
-  decisionOwner: string;
-  proposingAgent: string;
-  reviewers: string[];
-  problem: string | null;
-  recommendation: string | null;
-  alternatives: { label: string; why_not: string }[];
-  evidence: ProposalInput["evidence"];
-  assumptions: string[];
-  benefits: string | null;
-  costs: ProposalInput["costs"];
-  risks: ProposalInput["risks"];
-  dependencies: string[];
-  actionPlan: (ProposalInput["actionPlan"][number] & { targetSystem: string; expectedChange: string; verificationMethod: string; rollback: string })[];
-  maxCostUsd: number;
-  successCriteria: string[];
-  verificationMethod: string | null;
-  approvalRequirements: string | null;
-  reassessIf: string[];
-  conditions: { note: string; maxCostUsd?: number } | null;
-  approvalId: string | null;
-  version: number;
-  expiresAt: string | null;
-  deferredUntil: string | null;
-  createdAt: string | null;
-  updatedAt: string | null;
-}
+export type { DecisionView } from "../../src/decisions/types";
 
 export function view(r: Row): DecisionView {
   const plan = json<ProposalInput["actionPlan"]>(r.action_plan, []);

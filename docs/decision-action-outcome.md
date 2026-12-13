@@ -15,7 +15,7 @@ plumbing already in place and the middle of the cycle missing. This document tra
 | Action contract | `atlas.mission_actions`, `server/decisions/actions.ts`, n8n draft "Atlas · Decision Action" | Implemented (step 2), off until `ATLAS_DECISION_ACTIONS_LIVE`; n8n draft not published, never run |
 | Independent verification | `atlas.action_verifications`, `server/decisions/verify.ts` | Implemented (step 3): reads GitHub, never writes |
 | Outcome | `atlas.decisions.outcome` and `lessons` (lesson always marked unverified); `outcome_evaluations.mission_id` in 0017 | Implemented for decisions (step 3); goal ladder link not yet |
-| Decision Center | inside Mission Control | Mockups first |
+| Decision Center | Mission Control > Decisions (`src/views/decisions/DecisionCenter.tsx`, `src/decisions/journey.ts`) | Implemented (design A, picked Dec 13); web page only |
 
 ## Decision proposals
 
