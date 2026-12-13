@@ -10,7 +10,7 @@ import { archiveOutput, canChangeLibrary, canOpenOnMac, correctCategory, fetchOu
 import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library/taxonomy";
 import { categoryAccent } from "../../library/palette";
 import { duplicateOf, groupBundles, renditionsOf, type Bundle } from "../../library/bundles";
-import { markViewed, toggleFavorite, updatePrefs, useLibraryPrefs } from "../../library/prefs";
+import { markViewed, toggleFavorite, togglePin, updatePrefs, useLibraryPrefs } from "../../library/prefs";
 import { viewerFor } from "../../library/viewers";
 import { isTauri } from "../../lib/env";
 import {
@@ -237,7 +237,7 @@ export function BundleRow({ b, selected, onSelect, defaultOpen = false }: { b: B
   );
 }
 
-export function OutputRow({ o, selected, onSelect, nested, favorite }: { o: OutputSummary; selected: boolean; onSelect: () => void; nested?: boolean; favorite?: boolean }) {
+export function OutputRow({ o, selected, onSelect, nested, favorite, pinned }: { o: OutputSummary; selected: boolean; onSelect: () => void; nested?: boolean; favorite?: boolean; pinned?: boolean }) {
   const { catalog } = useAtlas();
   const v = o.latest;
   const who = identityFor(v.agent, catalog.agents);
@@ -246,7 +246,7 @@ export function OutputRow({ o, selected, onSelect, nested, favorite }: { o: Outp
       <button type="button" className={`lib-item ${selected ? "on" : ""}${nested ? " nested" : ""}`} aria-current={selected || undefined} onClick={onSelect}>
         <FormatIcon format={v.format} ext={v.extension} />
         <span className="lib-item-main">
-          <span className="lib-item-title">{favorite && <span className="lib-fav-mark" aria-label="Favorite" title="Favorite">★ </span>}{v.title}</span>
+          <span className="lib-item-title">{pinned && <span className="lib-pin-mark" title="Pinned"><Icon name="pin" size={12} /><span className="sr-only">Pinned </span></span>}{favorite && <span className="lib-fav-mark" aria-label="Favorite" title="Favorite">★ </span>}{v.title}</span>
           <span className="lib-item-meta">
             {!nested && <AgentAvatar identity={who} size={18} />}
             <span>{nested ? (v.category ? CATEGORY_LABEL[v.category] : FORMAT_LABEL[v.format]) : who.name}</span>
@@ -298,7 +298,8 @@ export function OutputDetailPane({
   reader?: boolean;
 }) {
   const { catalog } = useAtlas();
-  const contextOpen = !useLibraryPrefs().panelCollapsed;
+  const libPrefs = useLibraryPrefs();
+  const contextOpen = !libPrefs.panelCollapsed;
   const [change, setChange] = useState<{ text: string; bad: boolean } | null>(null);
   const [changing, setChanging] = useState(false);
   const [comparing, setComparing] = useState(false);
@@ -385,6 +386,12 @@ export function OutputDetailPane({
             {dupOf != null && <span className="lib-dup" title="Same SHA-256 checksum: the producer sent identical bytes again"> · same file as v{dupOf}</span>}
           </p>
         </div>
+        {reader && (
+          <button type="button" className={`lib-pin${libPrefs.pinned.includes(detail.id) ? " on" : ""}`} aria-pressed={libPrefs.pinned.includes(detail.id)} title={libPrefs.pinned.includes(detail.id) ? "Unpin from the top of the list (this device)" : "Pin to the top of the list (this device)"} onClick={() => togglePin(detail.id)}>
+            <Icon name="pin" size={14} />
+            {libPrefs.pinned.includes(detail.id) ? "Pinned" : "Pin"}
+          </button>
+        )}
         <button type="button" className={`lib-star${favorite ? " on" : ""}`} aria-pressed={favorite} aria-label={favorite ? "Remove from favorites" : "Add to favorites"} title={favorite ? "Remove from favorites (this device)" : "Add to favorites (this device)"} onClick={() => toggleFavorite(detail.id)}>
           {favorite ? "★" : "☆"}
         </button>

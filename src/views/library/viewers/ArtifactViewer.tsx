@@ -5,6 +5,7 @@ import { parseDelimited, sizeLabel, type OutputVersion } from "../../../library/
 import { detectSections, jsonPaths, jsonPreview, sniffText, tableAt, tableColumns, viewerFor, type ViewerChoice } from "../../../library/viewers";
 import { redact, safeUrl } from "../../../outputs/validate";
 import { CopyButton, highlight, SearchBox, Seg, SortableTable } from "./parts";
+import { SlideViewer } from "./SlideViewer";
 import { CodeViewer, DocxViewer, HtmlViewer, SpreadsheetViewer, SvgViewer } from "./MoreViewers";
 import { PdfViewer } from "./PdfViewer";
 
@@ -127,6 +128,8 @@ function ViewerBody({ id, v, choice, text, downloadHref, onSave }: { id: string;
       return <SpreadsheetViewer id={id} v={v} />;
     case "docx":
       return <DocxViewer id={id} v={v} />;
+    case "pptx":
+      return <SlideViewer id={id} v={v} />;
     case "code":
       return <CodeViewer text={t} ext={choice.ext} mime={v.mime} />;
     case "html":

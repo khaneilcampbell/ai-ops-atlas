@@ -72,6 +72,18 @@ warnings the hook returns: [artifact-publishing-contract.md](artifact-publishing
 when it is already open. Agent panels, missions and other screens use it, so every reference opens the
 same canonical record and the shared viewer, never a copy. Anything that isn't an output id is ignored.
 
+## Slides and pinned documents
+
+- PowerPoint decks (.pptx) open in the slide viewer (`src/views/library/viewers/SlideViewer.tsx`,
+  rules in `src/library/slides.ts`): a rail of slides, the slide, its speaker notes, Find across
+  slides and notes, and copying. It is labeled "Approximate preview": titles, text, tables, notes and
+  pictures are read from the deck (`readPresentation`), while layout, fonts, charts, animations,
+  embedded objects, macros and links to outside files are never used. Pictures are drawn only when
+  their bytes are PNG, JPEG, GIF or WebP (never by file name), as `data:` URLs, one slide at a time.
+- Pinned documents (layout A, Khaneil's pick on Dec 13): the Pin button in the full library's reader
+  pins a document; pinned documents in the current list sit in a "Pinned" group on top, newest pin
+  first. Pins are kept on this device in `atlas:library-prefs` (`pinned`, at most 50), like favorites.
+
 ## Reading (signed-in page)
 
 All behind Cloudflare Access (`functions/_middleware.ts`), changes same-site only:

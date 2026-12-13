@@ -18,15 +18,15 @@ describe("Artifact Viewer Registry", () => {
     expect(viewerFor("text/plain", "run.log").viewer.id).toBe("code");
     expect(viewerFor("application/x-yaml").viewer.id).toBe("code");
     expect(viewerFor("application/zip").viewer.id).toBe("fallback");
-    // The slide viewer is the one planned viewer until its screen lands; decks open in the fallback, which names it.
-    expect(VIEWERS.filter((v) => v.status === "planned").map((v) => v.id)).toEqual(["pptx"]);
+    // Every viewer is built now; nothing waits in the fallback for a later phase.
+    expect(VIEWERS.filter((v) => v.status === "planned").map((v) => v.id)).toEqual([]);
   });
 
-  it("sends PowerPoint decks to the fallback, naming the slide viewer that's coming", () => {
+  it("opens PowerPoint decks in the slide viewer, also when the type is missing", () => {
     const c = viewerFor("application/vnd.openxmlformats-officedocument.presentationml.presentation", "Q4 plan.pptx");
-    expect(c.viewer.id).toBe("fallback");
-    expect(c.planned?.id).toBe("pptx");
-    expect(viewerFor("application/octet-stream", "deck.pptx").planned?.id).toBe("pptx");
+    expect(c.viewer.id).toBe("pptx");
+    expect(c.planned).toBeNull();
+    expect(viewerFor("application/octet-stream", "deck.pptx").viewer.id).toBe("pptx");
   });
 
   it("says whether each viewer shows the file exactly or an approximate reading", () => {

@@ -40,7 +40,7 @@ export const VIEWERS: ViewerSpec[] = [
   { id: "code", fidelity: "exact", label: "Code viewer", status: "native", readsText: true, ext: ["js", "ts", "py", "sql", "yaml", "yml", "xml", "log"], mimes: ["text/x-log", "application/x-yaml", "text/yaml", "application/xml", "text/xml", "text/x-python", "application/sql", "text/javascript", "application/javascript"] },
   { id: "html", fidelity: "approximate", label: "HTML viewer (sandboxed)", status: "native", readsText: true, ext: ["html", "htm"], mimes: ["text/html"] },
   { id: "svg", fidelity: "exact", label: "SVG viewer", status: "native", readsText: true, ext: ["svg"], mimes: ["image/svg+xml"] },
-  { id: "pptx", fidelity: "approximate", label: "Slide viewer", status: "planned", readsText: false, ext: ["pptx"], mimes: ["application/vnd.openxmlformats-officedocument.presentationml.presentation"] },
+  { id: "pptx", fidelity: "approximate", label: "Slide viewer", status: "native", readsText: false, ext: ["pptx"], mimes: ["application/vnd.openxmlformats-officedocument.presentationml.presentation"] },
   { id: "text", fidelity: "exact", label: "Text viewer", status: "native", readsText: true, ext: ["txt"], mimes: ["text/plain"] },
 ];
 
