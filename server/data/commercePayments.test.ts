@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { forAgent, forOwner, type DataEnv } from "./api";
@@ -97,5 +97,23 @@ describe("commerce payment ledger", () => {
     const req = new Request("https://atlas.test/api/data/commerce-payments/reconcile", { method: "POST", headers: { "content-type": "application/json", "cf-access-authenticated-user-email": "k@example.com" }, body: JSON.stringify({ since: "2026-12-01T00:00:00Z" }) });
     const res = await forOwner(req, ENV, "commerce-payments/reconcile", { db, sink: () => {}, fetch: bad });
     expect(res.status).toBe(503);
+  });
+
+  it("records one payment_event verification per new live payment once migration 0017 exists", async () => {
+    const dir = new URL("../../db/migrations/", import.meta.url);
+    const all = new PGlite();
+    for (const f of readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f) && !f.endsWith(".down.sql")).sort()) await all.exec(readFileSync(new URL(f, dir), "utf8"));
+    const before = db;
+    db = pgliteDb(all);
+    try {
+      feed = [sale(1), sale(2, { livemode: false })];
+      expect((await reconcile()).json).toMatchObject({ inserted: 2, verified: 1 });
+      expect((await reconcile()).json).toMatchObject({ inserted: 0, verified: 0 });
+      const rows = await db.query<J>("SELECT level, passed, evidence_kind, source_table, source_id, evidence, checker FROM atlas.action_verifications");
+      expect(rows).toEqual([{ level: "state_confirmed", passed: true, evidence_kind: "payment_event", source_table: "commerce_payments", source_id: "stripe:cs_live_1", evidence: { provider: "stripe", orderRef: "cs_live_1", paidOn: "2026-12-01", currency: "usd", grossCents: 800, refundCents: 0 }, checker: "stripe-sales-feed" }]);
+    } finally {
+      db = before;
+      await all.close();
+    }
   });
 });

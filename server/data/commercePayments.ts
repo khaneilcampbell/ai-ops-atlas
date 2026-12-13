@@ -6,7 +6,8 @@
 // The server reads the restricted sales feed itself (server/stripeSales.ts readSalesFeed), so a row here
 // is Stripe-verified: nothing a page or an agent sends is ever stored as a payment. No buyer details.
 // Rows are keyed on the Stripe Checkout session, so a repeat adds nothing; refunds only go up and a settled fee never changes (the table's trigger
-// enforces both). paidOrders() is the read helper for missions and Andre's outcome checks.
+// enforces both). paidOrders() is the read helper for missions and Andre's outcome checks. Each new live
+// payment also gets a payment_event row in atlas.action_verifications (0017) when that table exists.
 
 import { paymentTotals, type PaymentRow, type PaymentTotals } from "../../src/commerce/payments";
 import { rangeProblem, readSalesFeed, type SalesEnv } from "../stripeSales";
@@ -24,6 +25,25 @@ const MAX_ROWS = 500;
 export async function commercePaymentsReady(db: Db): Promise<boolean> {
   const [row] = await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.commerce_payments') IS NOT NULL AS ok");
   return !!row?.ok;
+}
+
+/** Migration 0017's append-only verification journal (decisions thread). Optional: the ledger works without it. */
+async function verificationsReady(db: Db): Promise<boolean> {
+  const [row] = await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.action_verifications') IS NOT NULL AS ok");
+  return !!row?.ok;
+}
+
+/**
+ * One payment_event row per newly stored live payment: Stripe confirmed the money arrived. Level
+ * state_confirmed, not outcome_achieved: one sale is evidence, the mission's outcome is its target.
+ * Ids and amounts only; never buyer details.
+ */
+async function recordPaymentEvent(db: Db, orderRef: string, amounts: { paidOn: string; currency: string; grossCents: number; refundCents: number }, at: string): Promise<void> {
+  await db.query(
+    `INSERT INTO atlas.action_verifications (level, passed, evidence_kind, source_table, source_id, evidence, checker, checked_at)
+     VALUES ('state_confirmed', true, 'payment_event', 'commerce_payments', $1, $2::jsonb, 'stripe-sales-feed', $3::timestamptz)`,
+    [`stripe:${orderRef}`.slice(0, 120), JSON.stringify({ provider: "stripe", orderRef, ...amounts }), at],
+  );
 }
 
 export const canReadPayments = (a: Actor) => a.kind === "owner" || !!a.policy.commercePayments;
@@ -79,7 +99,8 @@ export async function reconcileCommercePayments(db: Db, actor: Actor, env: Sales
   const read = await readSalesFeed(env, range, fetcher);
   if (read.state !== "ok") return no(read.state === "unconfigured" ? 503 : 502, read.error, { state: read.state });
   const at = new Date(now).toISOString();
-  let inserted = 0, refreshed = 0;
+  const verifications = await verificationsReady(db);
+  let inserted = 0, refreshed = 0, verified = 0;
   const skipped: { orderRef: string; reason: string }[] = [];
   for (const s of read.feed.sales) {
     if (s.refundCents > s.grossCents) {
@@ -100,8 +121,13 @@ export async function reconcileCommercePayments(db: Db, actor: Actor, env: Sales
        RETURNING (xmax = 0) AS inserted`,
       [s.paymentRef.length >= 3 ? s.paymentRef : null, s.orderRef, s.productRef || null, s.date, s.currency.toLowerCase(), s.grossCents, s.refundCents, s.feeCents, s.chargeStatus || null, s.livemode, at],
     );
-    if (r?.inserted) inserted++;
-    else refreshed++;
+    if (r?.inserted) {
+      inserted++;
+      if (verifications && s.livemode) {
+        await recordPaymentEvent(db, s.orderRef, { paidOn: s.date, currency: s.currency.toLowerCase(), grossCents: s.grossCents, refundCents: s.refundCents }, at);
+        verified++;
+      }
+    } else refreshed++;
   }
-  return ok({ range, inserted, refreshed, skipped, dropped: read.feed.dropped, testMode: read.feed.sales.filter((s) => !s.livemode).length }, inserted ? 201 : 200);
+  return ok({ range, inserted, refreshed, verified, skipped, dropped: read.feed.dropped, testMode: read.feed.sales.filter((s) => !s.livemode).length }, inserted ? 201 : 200);
 }
