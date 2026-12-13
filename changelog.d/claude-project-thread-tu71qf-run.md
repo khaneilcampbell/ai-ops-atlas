@@ -1,0 +1,1 @@
+- 2026-12-13 · The decision cycle's database tables are live and the n8n workflow that opens one approved draft pull request on your website is published. It hasn't run yet: Atlas sends nothing until you switch on live actions (#PR)
