@@ -10,7 +10,7 @@ import { archiveOutput, canChangeLibrary, canOpenOnMac, correctCategory, fetchOu
 import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library/taxonomy";
 import { categoryAccent } from "../../library/palette";
 import { duplicateOf, groupBundles, renditionsOf, type Bundle } from "../../library/bundles";
-import { markViewed, toggleFavorite, useLibraryPrefs } from "../../library/prefs";
+import { markViewed, toggleFavorite, updatePrefs, useLibraryPrefs } from "../../library/prefs";
 import { viewerFor } from "../../library/viewers";
 import { isTauri } from "../../lib/env";
 import {
@@ -277,6 +277,7 @@ export function OutputDetailPane({
   siblings,
   intelligence,
   favorite,
+  reader = false,
 }: {
   id: string;
   phone: boolean;
@@ -289,8 +290,15 @@ export function OutputDetailPane({
   siblings: readonly OutputSummary[];
   intelligence: boolean;
   favorite: boolean;
+  /**
+   * The full library's reading layout (Khaneil's pick A, Dec 13): the document fills the middle and
+   * its details sit in a panel on the right that folds away (kept per device in library prefs).
+   * The drawer keeps the stacked layout.
+   */
+  reader?: boolean;
 }) {
   const { catalog } = useAtlas();
+  const contextOpen = !useLibraryPrefs().panelCollapsed;
   const [change, setChange] = useState<{ text: string; bad: boolean } | null>(null);
   const [changing, setChanging] = useState(false);
   const [comparing, setComparing] = useState(false);
@@ -359,8 +367,8 @@ export function OutputDetailPane({
     setMacBusy(false);
   };
 
-  return (
-    <section className="lib-detail" aria-labelledby="lib-detail-title">
+  const top = (
+    <>
       {phone && (
         <button type="button" className="lib-link lib-back" onClick={onBack}>
           ‹ All outputs
@@ -414,9 +422,11 @@ export function OutputDetailPane({
       )}
 
       <div className="lib-actions">
-        <button type="button" className="lib-btn" disabled={!canFile} aria-expanded={preview} onClick={() => setPreview(!preview)} title={choice.planned ? `${choice.planned.label} is coming later; this shows the file's details` : choice.viewer.label}>
+        {!reader && (
+          <button type="button" className="lib-btn" disabled={!canFile} aria-expanded={preview} onClick={() => setPreview(!preview)} title={choice.planned ? `${choice.planned.label} is coming later; this shows the file's details` : choice.viewer.label}>
           <Icon name="focus" size={14} /> {preview ? "Hide viewer" : "View"}
         </button>
+        )}
         {canFile && mac ? (
           <>
             {canOpenOnMac(fileName) && (
@@ -440,11 +450,16 @@ export function OutputDetailPane({
         <button type="button" className="lib-btn" disabled={!v.task} onClick={() => v.task && onOpenTask(v.task)} title={v.task ? `Open ${v.task} in the Task Center` : "No source task was recorded"}>
           <Icon name="tasks" size={14} /> Open source task
         </button>
+        {reader && !contextOpen && (
+          <button type="button" className="lib-btn" onClick={() => updatePrefs({ panelCollapsed: false })} title="Show this document's details, provenance and key points">
+            <Icon name="expand" size={14} /> Details
+          </button>
+        )}
       </div>
 
       {macNote && <p className={`lib-sub lib-mac-note${macNote.bad ? " bad" : ""}`} role={macNote.bad ? "alert" : "status"}>{macNote.text}</p>}
 
-      {preview && canFile && (
+      {(preview || reader) && canFile && (
         <Suspense fallback={<p className="lib-empty">Opening viewer…</p>}>
           <ArtifactViewer
             id={detail.id}
@@ -456,6 +471,11 @@ export function OutputDetailPane({
         </Suspense>
       )}
 
+    </>
+  );
+
+  const context = (
+    <>
       {v.summary && <p className="lib-summary">{v.summary}</p>}
       {v.executiveSummary && v.executiveSummary !== v.summary && (
         <div className="lib-from-file">
@@ -584,6 +604,31 @@ export function OutputDetailPane({
           </li>
         ))}
       </ol>
+    </>
+  );
+
+  if (!reader)
+    return (
+      <section className="lib-detail" aria-labelledby="lib-detail-title">
+        {top}
+        {context}
+      </section>
+    );
+  return (
+    <section className={`lib-detail lib-reading${contextOpen ? "" : " context-closed"}`} aria-labelledby="lib-detail-title">
+      <div className="lib-reader">{top}</div>
+      {contextOpen ? (
+        <aside className="lib-context" aria-label="About this document">
+          <div className="lib-context-head">
+            <h4 className="lib-h4">About this document</h4>
+            <button type="button" className="lib-icon-btn" onClick={() => updatePrefs({ panelCollapsed: true })} title="Hide details for more reading room">
+              <Icon name="collapse" size={14} />
+              <span className="sr-only">Hide details</span>
+            </button>
+          </div>
+          {context}
+        </aside>
+      ) : null}
     </section>
   );
 }

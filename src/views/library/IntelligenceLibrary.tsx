@@ -91,7 +91,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
   })();
 
   const ui = (
-    <div ref={root} className={`ilib${phone ? " phone" : ""}${navOpen ? "" : " nav-collapsed"}${selected ? " has-detail" : ""}`} role="dialog" aria-modal="true" aria-labelledby="ilib-title" onKeyDown={onKeyDown}>
+    <div ref={root} className={`ilib${phone ? " phone" : ""}${navOpen ? "" : " nav-collapsed"}${selected ? " has-detail reading" : ""}`} role="dialog" aria-modal="true" aria-labelledby="ilib-title" onKeyDown={onKeyDown}>
       <header className="ilib-head">
         <button type="button" className="lib-icon-btn ilib-nav-toggle" onClick={toggleNav} aria-pressed={navOpen} title={navOpen ? "Hide navigation" : "Show navigation"}>
           <Icon name="more" size={16} />
@@ -254,6 +254,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
             siblings={data?.outputs ?? []}
             intelligence={!!data?.intelligence}
             favorite={prefs.favorites.includes(selected)}
+            reader
           />
         ) : null}
       </div>

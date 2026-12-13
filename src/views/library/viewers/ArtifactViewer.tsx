@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../../components/Icon";
-import { fetchTextPreview, fileUrl, imageSource } from "../../../library/client";
-import { isTauri } from "../../../lib/env";
+import { fetchTextPreview, imageSource } from "../../../library/client";
 import { parseDelimited, sizeLabel, type OutputVersion } from "../../../library/model";
 import { detectSections, jsonPaths, jsonPreview, sniffText, tableAt, tableColumns, viewerFor, type ViewerChoice } from "../../../library/viewers";
 import { redact, safeUrl } from "../../../outputs/validate";
 import { CopyButton, highlight, SearchBox, Seg, SortableTable } from "./parts";
 import { CodeViewer, DocxViewer, HtmlViewer, SpreadsheetViewer, SvgViewer } from "./MoreViewers";
+import { PdfViewer } from "./PdfViewer";
 
 // The Intelligence Library's native viewers, chosen by the Artifact Viewer Registry
 // (src/library/viewers.ts). Loaded on demand (React.lazy), so the map and the drawer don't carry
@@ -20,14 +20,14 @@ type Loaded = { text: string; truncatedFrom: number | null };
 export interface ArtifactViewerProps {
   id: string;
   v: OutputVersion;
-  /** Mac app: open in the default app (PDFs, which its window can't frame). */
+  /** Mac app: open in the default app. PDFs now open inside Atlas; kept for callers that still pass it. */
   onOpen?: () => void;
   /** Download link for the fallback (the web page); the Mac app passes onSave instead. */
   downloadHref?: string | null;
   onSave?: () => void;
 }
 
-export default function ArtifactViewer({ id, v, onOpen, downloadHref, onSave }: ArtifactViewerProps) {
+export default function ArtifactViewer({ id, v, downloadHref, onSave }: ArtifactViewerProps) {
   const choice = useMemo(() => viewerFor(v.mime, v.title), [v.mime, v.title]);
   const [full, setFull] = useState(false);
   const [text, setText] = useState<Loaded | null>(null);
@@ -58,7 +58,7 @@ export default function ArtifactViewer({ id, v, onOpen, downloadHref, onSave }: 
   let body: ReactNode;
   if (err) body = <p className="lib-banner bad">Couldn't load the file: {err}</p>;
   else if (readsText && !text) body = <p className="lib-empty">Loading…</p>;
-  else body = <ViewerBody id={id} v={v} choice={choice} text={text} onOpen={onOpen} downloadHref={downloadHref} onSave={onSave} />;
+  else body = <ViewerBody id={id} v={v} choice={choice} text={text} downloadHref={downloadHref} onSave={onSave} />;
 
   return (
     <div className={`lib-viewer${full ? " full" : ""}`} role={full ? "dialog" : undefined} aria-modal={full || undefined} aria-label={full ? `${v.title}, full screen` : undefined}>
@@ -67,6 +67,11 @@ export default function ArtifactViewer({ id, v, onOpen, downloadHref, onSave }: 
           {choice.viewer.label}
           {choice.ext ? <span className="lib-sub"> · .{choice.ext}</span> : null}
         </span>
+        {choice.viewer.id !== "fallback" && (
+          <span className={`lib-fidelity ${choice.viewer.fidelity}`} title={choice.viewer.fidelity === "exact" ? "Shows the file as it is stored." : "A reading of the file's content; its original layout and styling may differ. Download for the original."}>
+            {choice.viewer.fidelity === "exact" ? "Full fidelity" : "Approximate preview"}
+          </span>
+        )}
         {full && <span className="lib-viewer-title">{v.title}</span>}
         <button type="button" className="lib-icon-btn" onClick={() => setFull(!full)} aria-pressed={full} title={full ? "Leave full screen (Esc)" : "Full screen"}>
           <Icon name={full ? "close" : "focus"} size={14} />
@@ -79,7 +84,7 @@ export default function ArtifactViewer({ id, v, onOpen, downloadHref, onSave }: 
   );
 }
 
-function ViewerBody({ id, v, choice, text, onOpen, downloadHref, onSave }: { id: string; v: OutputVersion; choice: ViewerChoice; text: Loaded | null } & Pick<ArtifactViewerProps, "onOpen" | "downloadHref" | "onSave">) {
+function ViewerBody({ id, v, choice, text, downloadHref, onSave }: { id: string; v: OutputVersion; choice: ViewerChoice; text: Loaded | null } & Pick<ArtifactViewerProps, "downloadHref" | "onSave">) {
   const t = text?.text ?? "";
   switch (choice.viewer.id) {
     case "json": {
@@ -114,15 +119,8 @@ function ViewerBody({ id, v, choice, text, onOpen, downloadHref, onSave }: { id:
     case "table":
       return <DelimitedViewer text={t} tab={v.mime.includes("tab-separated") || choice.ext === "tsv"} />;
     case "pdf":
-      if (isTauri())
-        return (
-          <div className="lib-preview lib-preview-mac">
-            <p>PDFs open in Preview on your Mac.</p>
-            {onOpen && <button type="button" className="lib-btn" onClick={onOpen}><Icon name="external" size={14} /> Open in Preview</button>}
-          </div>
-        );
-      // The browser's own PDF viewer gives pages, zoom, thumbnails and search.
-      return <figure className="lib-preview pdf"><iframe src={fileUrl(id, v.version, "inline")} title={`Preview of ${v.title}`} /></figure>;
+      // Read inside Atlas on the web page and the Mac app alike (pdf.js, loaded on first use).
+      return <PdfViewer id={id} v={v} />;
     case "image":
       return <ImageViewer id={id} v={v} />;
     case "spreadsheet":
