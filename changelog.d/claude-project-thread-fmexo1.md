@@ -1,1 +1,1 @@
-- 2026-12-13 · The Task Center no longer breaks with "This view stopped working" when a decision is waiting for your approval
+- 2026-12-13 · The Task Center no longer breaks with "This view stopped working" when a decision is waiting for your approval (#699)
