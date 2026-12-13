@@ -43,8 +43,17 @@ const inbox = existsSync(inboxDir)
   ? readdirSync(inboxDir).filter((f) => f.endsWith(".json")).map((f) => rel(join(inboxDir, f)))
   : [];
 const names = [...new Set([...inbox, ...only])];
+if (!names.length) {
+  console.log("Intel inbox: no packets to check.");
+  process.exit(0);
+}
+const schemaPath = join(root, "docs/intel/handoff.schema.json");
+if (!existsSync(schemaPath)) {
+  console.error("Intel inbox: docs/intel/handoff.schema.json is missing, so no packet can be checked.");
+  process.exit(1);
+}
 const files = names.map((name) => ({ name, raw: readFileSync(join(root, name), "utf8") }));
-const validate = compileSchema(JSON.parse(readFileSync(join(root, "docs/intel/handoff.schema.json"), "utf8")));
+const validate = compileSchema(JSON.parse(readFileSync(schemaPath, "utf8")));
 const exists = (p) => existsSync(join(root, p));
 
 const all = validateInbox(files, validate, exists);
