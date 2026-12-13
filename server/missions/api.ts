@@ -159,13 +159,18 @@ async function withDeps<T>(
   return withDb(env, (db) => fn(build(db), names));
 }
 
-function failure(e: unknown): Response {
+export function failure(e: unknown): Response {
   if (e instanceof DecisionRefusal)
     return reply(e.status, { message: e.message, ...(e.problems.length ? { problems: e.problems } : {}) });
   if (e instanceof MissionRefusal)
     return reply(e.status, { message: e.message });
   if (e instanceof DbUnavailable) return reply(503, { message: e.message });
   const msg = e instanceof Error ? e.message : String(e);
+  if (/permission denied for (table|sequence) (decision_events|mission_actions|action_verifications|decision_code_seq)/i.test(msg))
+    return reply(503, {
+      message:
+        "The site's database login can't use the decision tables yet (grant atlas_app access, as the end of db/migrations/0017_decisions_actions.sql does).",
+    });
   if (
     /decision_events|mission_actions|decision_code_seq|column "(kind|state|plan_hash)" .*decisions/i.test(msg)
   )
