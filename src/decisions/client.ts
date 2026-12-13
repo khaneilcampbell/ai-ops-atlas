@@ -1,0 +1,81 @@
+import { useCallback, useEffect, useState } from "react";
+import { isHostedWeb } from "../lib/env";
+import type { OwnerVerdict } from "./lifecycle";
+import type { DecisionDetail, DecisionView } from "./types";
+
+// Mission Control > Decisions: the browser's view of the decision engine (/api/missions/decisions,
+// behind Cloudflare Access). Only the hosted web page talks to it. Every verdict, send and check
+// is decided by the server; this file only asks and shows the answer.
+
+export type DecisionsState =
+  | { state: "loading" }
+  | { state: "off"; message: string }
+  | { state: "error"; message: string }
+  | { state: "ready"; decisions: DecisionView[]; details: Record<string, DecisionDetail> };
+
+async function answerOf(r: Response): Promise<Record<string, unknown> & { message?: string }> {
+  return ((await r.json().catch(() => null)) as (Record<string, unknown> & { message?: string }) | null) ?? {};
+}
+
+const get = (path: string, fetcher: typeof fetch) =>
+  fetcher(`/api/missions/${path}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+
+/** Open decisions plus the detail (history, actions, checks) of each one that isn't closed long ago. */
+export async function fetchDecisions(fetcher: typeof fetch = fetch, hosted = isHostedWeb()): Promise<DecisionsState> {
+  if (!hosted) return { state: "off", message: "Decisions show on the Atlas web page, where you approve them." };
+  const r = await get("decisions", fetcher);
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The decision tables aren't set up yet (migration 0017)." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  if (!Array.isArray(body.decisions)) return { state: "error", message: "The site's answer wasn't a list of decisions." };
+  const decisions = body.decisions as DecisionView[];
+  const details: Record<string, DecisionDetail> = {};
+  for (const d of decisions.slice(0, 8)) {
+    const dr = await get(`decisions/${encodeURIComponent(d.id)}`, fetcher);
+    const db = await answerOf(dr);
+    if (dr.ok && db.decision && Array.isArray(db.events) && Array.isArray(db.actions)) details[d.id] = db as unknown as DecisionDetail;
+  }
+  return { state: "ready", decisions, details };
+}
+
+export async function postDecision(path: string, body: unknown, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+  const r = await fetcher(`/api/missions/decisions/${path}`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const a = await answerOf(r);
+  const problems = Array.isArray(a.problems) ? ` ${(a.problems as string[]).join(" ")}` : "";
+  return r.ok ? { ok: true, message: a.message ?? "Done." } : { ok: false, message: (a.message ?? `The site answered ${r.status}.`) + problems };
+}
+
+export interface VerdictBody {
+  verdict: OwnerVerdict;
+  note?: string;
+  conditions?: { note: string; maxCostUsd?: number };
+  deferDays?: number;
+}
+
+export const decideOn = (id: string, v: VerdictBody, fetcher: typeof fetch = fetch) => postDecision(`${encodeURIComponent(id)}/decide`, v, fetcher);
+export const sendOnce = (id: string, key: string, content: string, prBody: string, fetcher: typeof fetch = fetch) =>
+  postDecision(`${encodeURIComponent(id)}/actions/${encodeURIComponent(key)}/send`, { content, prBody }, fetcher);
+export const checkNow = (fetcher: typeof fetch = fetch) => postDecision("verify", {}, fetcher);
+
+export function useDecisions(): { data: DecisionsState; refresh: () => void } {
+  const [data, setData] = useState<DecisionsState>({ state: "loading" });
+  const refresh = useCallback(() => {
+    fetchDecisions()
+      .then(setData)
+      .catch((e: unknown) => setData({ state: "error", message: e instanceof Error ? e.message : String(e) }));
+  }, []);
+  useEffect(refresh, [refresh]);
+  return { data, refresh };
+}
+
+/** sha-256 of the page, as the server computes it, so the card can say whether it matches. */
+export async function pageHash(content: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
+  return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
