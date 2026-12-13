@@ -141,6 +141,13 @@ function checkField(name: string, f: Field, v: unknown): Checked<string | null> 
  * may send any subset. Unknown fields (id, origin, version, timestamps…) are refused, not dropped,
  * so a caller learns it sent something Atlas ignores.
  */
+/** The field changes an approval proposes, or null when its payload is not a field change.
+ *  Decision and mission approvals have no `fields`; reading them blindly broke the Task Center. */
+export function proposedFields(a: Pick<ApprovalRow, "payload">): [string, unknown][] | null {
+  const fields = (a.payload as { fields?: unknown } | null)?.fields;
+  return fields && typeof fields === "object" && !Array.isArray(fields) ? Object.entries(fields) : null;
+}
+
 export function checkFields(table: FactTable, input: unknown, mode: "create" | "update"): Checked<Values> {
   if (!isObject(input)) return { ok: false, error: "fields must be an object." };
   const spec = TABLES[table];
@@ -371,8 +378,9 @@ export interface ApprovalRow {
   requested_by: string;
   target_table: FactTable | null;
   target_id: string | null;
-  /** fact_change only: the fields the agent wants to change, and the record version it saw. */
-  payload: { fields: Values; baseVersion: number } | null;
+  /** fact_change: the fields the agent wants to change, and the record version it saw. Other kinds
+   *  (a bound decision, a mission approval) carry their own shape, so read it through proposedFields. */
+  payload: { fields: Values; baseVersion: number } | Record<string, unknown> | null;
   run_id: string | null;
   task_id: string | null;
   project_id: string | null;
