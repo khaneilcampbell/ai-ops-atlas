@@ -1,2 +1,3 @@
 - 2026-12-11 · Atlas now keeps one list of every outside tool it uses or plans to use (Stripe, Tavily, Payhip, PostHog and the rest), with what each is for, which agents may use it, its free allowance and fees, what needs your approval, and a status worked out only from real runs
 - 2026-12-11 · Real Stripe payments can now be copied into the Atlas database as a verified revenue record (no buyer details, test payments never counted, refunds tracked), ready for the first-revenue mission and the commercial dashboard
+- 2026-12-13 · Business > Overview now opens with a Path to First Revenue card: verified revenue, paying customers and time left, the product's step in the 8-step pipeline, what blocks revenue, and the outside tools' status from real runs (#694)
