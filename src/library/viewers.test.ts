@@ -18,7 +18,22 @@ describe("Artifact Viewer Registry", () => {
     expect(viewerFor("text/plain", "run.log").viewer.id).toBe("code");
     expect(viewerFor("application/x-yaml").viewer.id).toBe("code");
     expect(viewerFor("application/zip").viewer.id).toBe("fallback");
-    expect(VIEWERS.filter((v) => v.status === "planned")).toEqual([]);
+    // The slide viewer is the one planned viewer until its screen lands; decks open in the fallback, which names it.
+    expect(VIEWERS.filter((v) => v.status === "planned").map((v) => v.id)).toEqual(["pptx"]);
+  });
+
+  it("sends PowerPoint decks to the fallback, naming the slide viewer that's coming", () => {
+    const c = viewerFor("application/vnd.openxmlformats-officedocument.presentationml.presentation", "Q4 plan.pptx");
+    expect(c.viewer.id).toBe("fallback");
+    expect(c.planned?.id).toBe("pptx");
+    expect(viewerFor("application/octet-stream", "deck.pptx").planned?.id).toBe("pptx");
+  });
+
+  it("says whether each viewer shows the file exactly or an approximate reading", () => {
+    const fid = Object.fromEntries(VIEWERS.map((v) => [v.id, v.fidelity]));
+    expect(fid).toMatchObject({ pdf: "exact", image: "exact", text: "exact", json: "exact", markdown: "exact", svg: "exact" });
+    expect(fid).toMatchObject({ spreadsheet: "approximate", docx: "approximate", pptx: "approximate", html: "approximate" });
+    expect(VIEWERS.every((v) => v.fidelity === "exact" || v.fidelity === "approximate")).toBe(true);
   });
 
   it("keeps SVG and HTML out of the image viewer and octet-stream out of text viewers", () => {

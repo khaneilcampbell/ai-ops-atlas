@@ -6,7 +6,7 @@ import { AgentAvatar } from "../../components/AgentIdentity";
 import { identityFor } from "../../registry/identity";
 import { formatDateTime } from "../../lib/timezone";
 import { relative } from "../../lib/time";
-import { archiveOutput, canChangeLibrary, canOpenOnMac, correctCategory, fetchOutput, fetchOutputs, fileUrl, libraryAvailability, libraryOpenedFor, openOnMac, reconcileReportsOnce, restoreOutputVersion, retryOutput, saveOnMac } from "../../library/client";
+import { archiveOutput, canChangeLibrary, canOpenOnMac, correctCategory, fetchOutput, fetchOutputs, fileUrl, libraryAvailability, libraryOpenedFor, libraryRequestedDocument, openOnMac, reconcileReportsOnce, restoreOutputVersion, retryOutput, saveOnMac, useRequestedDocument } from "../../library/client";
 import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library/taxonomy";
 import { categoryAccent } from "../../library/palette";
 import { duplicateOf, groupBundles, renditionsOf, type Bundle } from "../../library/bundles";
@@ -91,8 +91,13 @@ export function useLibraryList() {
   const [data, setData] = useState<ListPage | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => libraryRequestedDocument().id || null);
   const [tick, setTick] = useState(0);
+  // A link elsewhere in Atlas asked for one document while the Library was already open.
+  const requested = useRequestedDocument();
+  useEffect(() => {
+    if (requested.n && requested.id) setSelected(requested.id);
+  }, [requested.n, requested.id]);
 
   // Typing settles for a moment before asking the site.
   useEffect(() => {
