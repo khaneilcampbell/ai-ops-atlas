@@ -64,9 +64,18 @@ n8n workflow [Atlas · Sales feed](https://khancam15.app.n8n.cloud/workflow/mlS4
 - **When it fails:** `401` from n8n means the bridge token on the site and in the workflow don't match. A Stripe `403` means the restricted read key lost a permission.
 - **Stop it:** unpublish the workflow in n8n; the button then reports that the feed is unavailable.
 
+## Benjaire Studio
+
+Local production studio on Khaneil's Mac in `~/Benjaire-Studio` (not in this repository). `bin/studio run JOB` renders, encodes, packages and checks one job with headless Blender and Chrome, at $0. Jobs can also come from the n8n workflow [Studio · Production jobs](https://khancam15.app.n8n.cloud/workflow/OXyeuTQNLIRigGXT) (unpublished draft): an agent submits to `studio/submit`, Khaneil approves on the `studio-approve` form, and `bin/studio worker` on the Mac pulls approved jobs and reports results. Nothing listens on the Mac.
+
+- **Healthy:** `bin/studio status` shows QA passed, and `jobs/<id>/qa/qa-report.json` lists every file with its size and checksum.
+- **When it fails:** the failed step is in the job's log and the QA report. Wallpaper apps, phones and TVs are marked not tested, never passed.
+- **Approval:** `bin/studio approve JOB --as Khaneil` refuses a job whose QA failed. Listing on Etsy stays with Khaneil.
+- **Stop it:** unpublish the n8n workflow or stop the worker on the Mac.
+
 ## Commerce Operations Manager
 
-An owning agent with no model of its own. Its automations are Design Run, Approve and Publish, Order Delivery, Shop Page and Weekly Sales, Atlas Sales Feed and Pipeline Tests (sections above). Nothing goes on sale until Khaneil approves it.
+An owning agent with no model of its own. Its automations are Design Run, Approve and Publish, Order Delivery, Shop Page and Weekly Sales, Atlas Sales Feed, Pipeline Tests and Benjaire Studio (sections above). Nothing goes on sale until Khaneil approves it.
 
 ## Retired agents
 

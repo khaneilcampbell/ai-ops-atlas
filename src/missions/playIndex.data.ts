@@ -40,6 +40,7 @@ export const PLAY_INDEX: Readonly<Record<string, PlayAttribution>> = {
   "benjaire-shop-delivery": { agentId: "benjaire-shop-manager", play: "order-delivery", goal: "LS-004" },
   "benjaire-shop-follow-ups": { agentId: "benjaire-shop-manager", play: "buyer-follow-ups", goal: "LS-004" },
   "benjaire-site-ci": { agentId: "atlas-release-manager", play: "ci", goal: "LS-009" },
+  "benjaire-studio": { agentId: "commerce-operations-manager", play: "product-production", goal: "LS-003" },
   "bruteforce-detection": { agentId: "soc-detection-lead", play: "detection-lab", goal: "LS-008" },
   "budget-credit-watch": { agentId: "atlas-health-monitor", play: "health-check", goal: "LS-009" },
   "business-counts": { agentId: "atlas-health-monitor", play: "health-check", goal: "LS-009" },

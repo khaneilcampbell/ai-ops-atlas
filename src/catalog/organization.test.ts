@@ -97,6 +97,7 @@ describe("automation categories", () => {
         "benjaire-shop-delivery",
         "benjaire-shop-follow-ups",
         "benjaire-shop-manager",
+        "benjaire-studio",
         "brand-strategist",
         "canva-mockups",
         "career-execution",
