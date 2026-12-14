@@ -10,7 +10,7 @@ import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library
 import { SMART_COLLECTIONS } from "../../library/collections";
 import { categoryAccent, collectionAccent } from "../../library/palette";
 import { groupBundles } from "../../library/bundles";
-import { removeCollection, saveCollection, updatePrefs, VIEW_MODES, type ViewMode } from "../../library/prefs";
+import { removeCollection, saveCollection, splitPinned, updatePrefs, VIEW_MODES, type ViewMode } from "../../library/prefs";
 import { FORMAT_LABEL, FORMATS, sizeLabel, STORAGE_LABEL, type OutputFormat, type OutputSummary } from "../../library/model";
 import { ReportCoverage } from "./ReportCoverage";
 import { ApprovalPill, BundleRow, FormatIcon, OutputDetailPane, OutputRow, type LibraryList, type Sort, type StatusFilter } from "./LibraryParts";
@@ -76,9 +76,16 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
     if (view === "timeline") return <TimelineView items={ordered} selected={selected} onSelect={select} favorites={prefs.favorites} />;
     if (view === "collection") return <CollectionView items={ordered} selected={selected} onSelect={select} favorites={prefs.favorites} />;
     const list = view === "execution" ? groupBundles(ordered) : entries;
+    // Pinned group (layout A, picked Dec 13): pinned documents in this list sit on top, in pin order.
+    const pins = view === "execution" ? { pinned: [], rest: ordered } : splitPinned(ordered, prefs.pinned);
+    const pinnedIds = new Set(pins.pinned.map((o) => o.id));
+    const rest = pins.pinned.length ? list.filter((e) => e.kind !== "single" || !pinnedIds.has(e.output.id)) : list;
     return (
       <ul className="lib-list" aria-label="Outputs" aria-busy={state === "loading"}>
-        {list.map((e) =>
+        {pins.pinned.length > 0 && <li className="lib-list-group" role="presentation">Pinned</li>}
+        {pins.pinned.map((o) => <OutputRow key={`pin-${o.id}`} o={o} selected={o.id === selected} onSelect={() => select(o.id)} favorite={prefs.favorites.includes(o.id)} pinned />)}
+        {pins.pinned.length > 0 && rest.length > 0 && <li className="lib-list-group" role="presentation">{scope === "favorites" ? "Favorites" : scope === "recent" ? "Recent" : "All outputs"}</li>}
+        {rest.map((e) =>
           e.kind === "single" ? (
             view === "execution" ? null : <OutputRow key={e.output.id} o={e.output} selected={e.output.id === selected} onSelect={() => select(e.output.id)} favorite={prefs.favorites.includes(e.output.id)} />
           ) : (
@@ -91,7 +98,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
   })();
 
   const ui = (
-    <div ref={root} className={`ilib${phone ? " phone" : ""}${navOpen ? "" : " nav-collapsed"}${selected ? " has-detail" : ""}`} role="dialog" aria-modal="true" aria-labelledby="ilib-title" onKeyDown={onKeyDown}>
+    <div ref={root} className={`ilib${phone ? " phone" : ""}${navOpen ? "" : " nav-collapsed"}${selected ? " has-detail reading" : ""}`} role="dialog" aria-modal="true" aria-labelledby="ilib-title" onKeyDown={onKeyDown}>
       <header className="ilib-head">
         <button type="button" className="lib-icon-btn ilib-nav-toggle" onClick={toggleNav} aria-pressed={navOpen} title={navOpen ? "Hide navigation" : "Show navigation"}>
           <Icon name="more" size={16} />
@@ -254,6 +261,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
             siblings={data?.outputs ?? []}
             intelligence={!!data?.intelligence}
             favorite={prefs.favorites.includes(selected)}
+            reader
           />
         ) : null}
       </div>

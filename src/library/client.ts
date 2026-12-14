@@ -162,8 +162,24 @@ let returnFocus: HTMLElement | null = null;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
-/** Opens the drawer; `agent` starts it filtered to that agent's outputs (an agent's Work report tab). */
-export function openLibrary(filter: { agent?: string } = {}) {
+// The one document a link asked for. Every screen that names a stored document opens it through
+// openLibrary({ id }), so an agent panel, a mission and the Library all show the same canonical
+// record (one output id, read from the site or the Mac app), never a copy of their own.
+let requestedDoc = "";
+let docRequests = 0;
+const docSubs = new Set<() => void>();
+const OUTPUT_ID = /^out_[0-9a-f]{20}$/;
+
+/**
+ * Opens the drawer; `agent` starts it filtered to that agent's outputs (an agent's Work report tab);
+ * `id` opens one exact document (an output id), also when the drawer is already open.
+ */
+export function openLibrary(filter: { agent?: string; id?: string } = {}) {
+  if (filter.id && OUTPUT_ID.test(filter.id)) {
+    requestedDoc = filter.id;
+    docRequests++;
+    docSubs.forEach((f) => f());
+  }
   if (open) return;
   openedFor = filter.agent ?? "";
   returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -176,10 +192,23 @@ export function closeLibrary() {
   if (!open) return;
   open = false;
   openedFor = "";
+  requestedDoc = "";
   emit();
   const el = returnFocus;
   returnFocus = null;
   if (el?.isConnected) requestAnimationFrame(() => el.focus());
+}
+
+/** The document a link asked the Library to open, with a counter so asking twice opens it twice. */
+export const libraryRequestedDocument = (): { id: string; n: number } => ({ id: requestedDoc, n: docRequests });
+
+export function useRequestedDocument(): { id: string; n: number } {
+  const n = useSyncExternalStore(
+    (f) => (docSubs.add(f), () => docSubs.delete(f)),
+    () => docRequests,
+    () => 0,
+  );
+  return { id: requestedDoc, n };
 }
 
 /** The agent the drawer was opened for, if any; it starts filtered to that agent. */
