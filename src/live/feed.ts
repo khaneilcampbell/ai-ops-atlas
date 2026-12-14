@@ -5,6 +5,8 @@ import type { Run } from "../intel/types";
 import { load, save } from "../lib/storage";
 import { describe, mergeAgentRuns, toAgentRun, upsertIntelRun, type AgentRun, type LiveEvent } from "./apply";
 import { fetchSite, siteFailure } from "../lib/http";
+import { announceChange } from "../entities/changes";
+import { ENTITY_KINDS, type EntityKind } from "../entities/types";
 
 // The live feed. GitHub webhooks and the Mac app's own agent runs are collected by the site
 // (server/live.ts); this polls for anything newer than the last event seen, only while the
@@ -90,8 +92,30 @@ async function fetchPage(after: number | null): Promise<FeedPage | null> {
 
 let cursor: number | null = null;
 
+const KNOWN_KINDS = new Set<string>(ENTITY_KINDS);
+
+/**
+ * The kinds of record a batch of feed events says changed (AGDC-001 step 4): the site's own
+ * entity_changed notices, plus runs reported by agents and GitHub. A gap means events were missed,
+ * so every kind is stale. The first read after loading is history, not news, and announces nothing.
+ */
+export function changedKinds(events: readonly LiveEvent[], gap: boolean, firstRead: boolean): EntityKind[] {
+  if (firstRead) return [];
+  if (gap) return [...ENTITY_KINDS];
+  const out = new Set<EntityKind>();
+  for (const e of events) {
+    if (e.kind === "entity_changed") {
+      const kinds = (e.body as { kinds?: unknown } | null)?.kinds;
+      if (Array.isArray(kinds)) for (const k of kinds) if (typeof k === "string" && KNOWN_KINDS.has(k)) out.add(k as EntityKind);
+    }
+    if (e.kind === "agent_run" || (e.kind === "workflow_run" && (e.body as { run?: { status?: string } } | null)?.run?.status === "completed")) out.add("run");
+  }
+  return [...out];
+}
+
 async function poll(): Promise<number> {
   try {
+    const firstRead = cursor == null;
     const page = await fetchPage(cursor);
     if (!page) {
       set({ state: "off", message: "Live updates need website sync (Settings → Website sync)." });
@@ -121,6 +145,7 @@ async function poll(): Promise<number> {
     if (agentRuns !== status.agentRuns) save(AGENT_RUNS_KEY, agentRuns);
     set({ state: "live", message: null, checkedAt: new Date().toISOString(), last, intelRuns, agentRuns, production });
     if (page.events.length || page.gap) listeners.forEach((l) => l(page.events, !!page.gap));
+    announceChange(changedKinds(page.events, !!page.gap, firstRead), { local: true });
     return POLL_MS;
   } catch (e) {
     set({ state: "error", message: e instanceof Error ? e.message : String(e), checkedAt: new Date().toISOString() });

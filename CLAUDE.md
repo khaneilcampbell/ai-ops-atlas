@@ -18,6 +18,25 @@ and redeploys the web page. Treat every merge as a production release.
   with "Also build the macOS app" before asking to merge.
 - Never merge. Khaneil merges, or says "merge" in the thread.
 
+## AGDC-001: one change, every view
+Atlas Global Data Consistency Rule (Khaneil, 2026-12-09). Atlas is one system: when anything is
+created, changed, renamed, switched on or off, archived or deleted (agent, workflow, skill, memory,
+goal, mission, building, host, setting), every place that shows or depends on it reflects the change.
+The two sections below are this rule applied to the tabs and to buildings. Full standard, the list of
+sources of truth and the impact matrix: `docs/data-consistency.md`.
+
+A change is not done until its pull request answers, in the template's AGDC section:
+- **Source of truth**: the one place the data lives (`docs/ARCHITECTURE.md` §3). Extend it; never add a copy.
+- **Relationships and affected views**: what links to it, and which tabs, map objects and records show it.
+- **Sync**: how those views pick up the change (shared store, refresh after a write, or the same PR for
+  static data). Loading, empty, error and offline states still read correctly.
+- **Permissions**: no capability, workflow activation or relationship appears as a side effect. Grants
+  change only in `src/intelligence/capabilities.ts`, on purpose.
+- **Create, update and delete** are tested, and **Verified** names the run, record or screenshot that
+  proves it works live. A green build or a config file alone is not proof; simulated city activity never is.
+`src/consistency/agdc.test.ts` fails when a side table names an agent the catalog doesn't have, gives
+anything to a retired agent, or an AI agent has no permissions on record. Never loosen it to get green.
+
 ## Keep the dashboard tabs current
 Khaneil's standing rule (2026-11-13): any change that adds, removes, renames or switches on or off
 something in Atlas updates the data behind the tabs in the same pull request, so every tab shows it.
@@ -35,8 +54,7 @@ something in Atlas updates the data behind the tabs in the same pull request, so
   any n8n workflow switched on but not in the catalog as "Not in Atlas yet".
 
 ## Outside and inside change together
-
-Khaneil, 2026-11-24: "if I make a change outside or inside the building it's going to reflect on both
+AGDC-001 for buildings. Khaneil, 2026-11-24: "if I make a change outside or inside the building it's going to reflect on both
 ends." For any building with its own interior (Enter building), a change to its outside also changes its
 inside in the same pull request, and the other way round: shape (footprint, tiers and setbacks, atrium,
 doors, wings, links, storeys, roof), finishes (glass, stone, fins, mullions), rooms named in the panel,

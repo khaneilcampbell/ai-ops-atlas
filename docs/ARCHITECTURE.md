@@ -49,6 +49,9 @@ needs a ground height reads `views/map3d/ground.ts`, never `scene.ts` (the scene
 
 ## 3. One source of truth per thing
 
+AGDC-001 (`CLAUDE.md`) makes this table the rule for every change; [data-consistency.md](data-consistency.md)
+adds which views each kind of record affects and how they stay in step.
+
 Before adding a registry, store, client or list, extend the one named here. Helpers marked with a PR
 number arrive when that PR merges.
 
@@ -59,9 +62,13 @@ number arrive when that PR merges.
 | Map objects | `src/inventory/mapInventory.ts` (checked by CI) | n/a |
 | Building shape shared by outside and inside | per building, e.g. Business Operations Center `SHAPE` in `views/office/businessHqInteriorPlan.ts` + Blender script | consistency tests (see `CLAUDE.md`) |
 | Social intelligence policy (levels, budgets, the code ceiling) | `src/socialIntelligence/policy.ts` `SERVER_CEILING`; device key `atlas:city-intelligence` can only lower it | `effectivePolicy`, `budget.ts` `admit` |
+| Entity contract and impact matrix (AGDC-001) | derived from the sources in this table; never stored | `src/entities/` `staticEntities`, `checkEntities`, `affectedViews` |
+| Consistency monitor (AGDC-001) | derived on screen from the sources above; never stored | `src/consistency/monitor.ts` `checkConsistency`, shown by `src/views/intel/ConsistencyBlock.tsx` |
 | Intelligence Explorer graph (how everything connects) | derived on the page from the sources above; never stored | `src/intelGraph/` `buildIntelGraph`, `inspect`, `detectGaps` |
 | Strategic goals (life vision → domains → objectives → milestones → initiatives) | Postgres `atlas.goals` (0001 + 0007), drafts in `src/strategy/seeds.ts` | `src/strategy/` |
 | Agent live status | GitHub runs, n8n runs, D1 reports | `registry/telemetry.ts`, `registry/agentStatus.ts` |
+| Outside tools (integrations): purpose, allowed agents, read/write, quota, fees, approvals, status | `src/modules/integrationRegistry.ts`, extending the read contracts in `src/modules/integrations.ts`; status computed from n8n runs, never stored | `integrationStatus`, `toolsForAgent` |
+| Revenue (Stripe-verified payments, no buyer details) | Postgres `atlas.commerce_payments` (0018), filled only by the server from the restricted Stripe sales feed | `server/data/commercePayments.ts` `paidOrders`, `src/commerce/payments.ts` `paymentTotals` |
 | Hosting, spend caps | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | those modules |
 | Device-only records | one `localStorage` key per store (`atlas:tasks`, `atlas:workflow-runs`, ...) | each store's class over `lib/storage.ts` `localStorageBackend` |
 | Shared records | Postgres schema `atlas` (`db/migrations/`), D1 `LIVE` | `server/data/`, `server/*.ts`; page via `/api/*` |
