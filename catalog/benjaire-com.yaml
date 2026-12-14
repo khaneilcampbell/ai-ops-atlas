@@ -1559,7 +1559,7 @@ agents:
     owned_by: benjaire-shop-manager            # owning agent, added at Khaneil's request 2026-11-13
     runtime: n8n Cloud
     status: active
-    trigger: Every 4 hours
+    trigger: Daily at 9am and 5pm New York (every 4 hours until Dec 14)
     observe:
       agent_feed: true
     # Buyer emails: Flow Missed Run Check reports it daily (on time or late) and Flow Error Alerts
@@ -1571,6 +1571,8 @@ agents:
     history:
       - at: 2026-11-16
         event: Reports to Atlas through the daily Flow Missed Run Check (on time = ok, late = failed) and Flow Error Alerts (any failed run)
+      - at: 2026-12-14
+        event: Schedule cut from every 4 hours to 9am and 5pm New York at Khaneil's OK, to save n8n executions; the Missed Run Check now expects a run within 20 hours
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/1QdoYrF1XVxT4Xyu

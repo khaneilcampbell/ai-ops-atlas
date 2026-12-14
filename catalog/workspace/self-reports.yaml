@@ -10,6 +10,9 @@
 # half hour between 07:00 and 21:30 New York time, clear of its runs and schedules, one agent per
 # slot. docs/agent-self-reports.md explains the method; src/selfReports/selfReports.ts parses this.
 #
+# Since 2026-12-14 (Khaneil's OK, to save n8n executions) the workflow runs once a day at the last slot
+# below and that run reports every agent; the slots still set when each agent walks over on the map.
+#
 # The map walk follows the workflow's live state in n8n: while it is an unpublished draft, nobody
 # walks there. Once Khaneil publishes it, each agent with free time at its slot walks over and stays
 # a few minutes. Its real work always comes first.

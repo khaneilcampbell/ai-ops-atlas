@@ -677,7 +677,7 @@ agents:
   - id: nina-website-reliability
     name: Website Reliability Monitor
     purpose: >-
-      n8n workflow that asks Atlas every 30 minutes whether khaneilcampbell.com is healthy (reachability, DNS,
+      n8n workflow that asks Atlas every 6 hours whether khaneilcampbell.com is healthy (reachability, DNS,
       certificate, registration, PageSpeed and every sitemap page, all plain code) and records a run in the
       Output Library when an incident opens or closes, the verdict changes, or once a day. A new critical
       incident waits there for Khaneil. It fixes nothing and calls no model.
@@ -686,7 +686,7 @@ agents:
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
     status: active
-    trigger: Every 30 minutes (published in n8n)
+    trigger: Every 6 hours (published in n8n; every 30 minutes until Dec 14)
     source: ops/website-reliability/engine.cjs
     last_run: 2026-12-04T16:30:03Z
     history:
@@ -694,6 +694,8 @@ agents:
         event: Published in n8n; scheduled runs since (n8n executions 1660 and 1666). Until the website-health hook reaches main with PR #628, Atlas answers with a page instead of a verdict, so each run records the verdict as unknown
       - at: 2026-12-04
         event: Built as an unpublished n8n draft with the Atlas website-health hook (server/websiteHealth.ts); engine and hook tested on fixtures, no real run yet. Publishing waits for Khaneil
+      - at: 2026-12-14
+        event: 'Schedule cut from every 30 minutes to every 6 hours at Khaneil''s OK, to save n8n executions (337 runs in 7 days, all healthy). It still records on any change and once a day'
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/TabixgdIOwQocr2R

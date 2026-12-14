@@ -54,9 +54,15 @@ describe("Load Agents (n8n Code node)", () => {
     expect(out.due.sort()).toEqual(Object.keys(yamlSlots).sort());
     for (const a of out.agents) if (yamlSlots[a.id]) expect(a.slot).toBe(yamlSlots[a.id]);
   });
-  it.each(Object.entries(yamlSlots))("a scheduled run at %s's time reports it", async (id, time) => {
+  const lastTime = Object.values(yamlSlots).sort().at(-1);
+  it.each(Object.entries(yamlSlots).filter(([, t]) => t !== lastTime))("a scheduled run at %s's time reports it", async (id, time) => {
     const [out] = await runAt(time);
     expect(out.due).toEqual([id]);
+  });
+  it("the one daily scheduled run (at the last time) reports every agent", async () => {
+    const [out] = await runAt(lastTime);
+    expect(out.isManual).toBe(false);
+    expect(out.due.sort()).toEqual(Object.keys(yamlSlots).sort());
   });
   it("the last time of the day rebuilds the Library files", async () => {
     const last = Object.values(yamlSlots).sort().at(-1);

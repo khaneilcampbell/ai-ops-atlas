@@ -70,7 +70,7 @@ describe("generated n8n workflow", () => {
 
   it("has no schedule turned on by itself and uses only the existing Atlas credentials", () => {
     const sdk = sdkSource();
-    expect(sdk).toContain("Every 30 minutes");
+    expect(sdk).toContain("Every 6 hours");
     expect(sdk).not.toMatch(/anthropic|openai|api\.resend/i);
     expect(sdk.match(/credentials: \{ httpBearerAuth: \{ id: "([A-Za-z0-9]+)"/g)).toHaveLength(2);
   });
