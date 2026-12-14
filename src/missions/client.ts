@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { announceChange, onChange } from "../entities/changes";
 import type { EntityKind } from "../entities/types";
 import { isHostedWeb, isTauri } from "../lib/env";
