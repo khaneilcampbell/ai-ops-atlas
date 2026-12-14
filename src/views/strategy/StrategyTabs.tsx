@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { buildDuetPack } from "../../strategy/duetPack";
 import { Icon } from "../../components/Icon";
 import { useAtlas } from "../../state";
 import { formatDay } from "../../lib/timezone";
@@ -33,6 +34,7 @@ export function LifeVisionTab({ input, edit }: { input: DashboardInput; edit: Ed
         <h2>{wrote ? vision.title : "Not written yet"}</h2>
         <p className="cc-meta">{vision.description}</p>
         <ConfirmForm goal={vision} edit={edit} />
+        <CopyForDuet input={input} />
       </section>
       <div className="ls-domains">
         {LIFE_DOMAINS.map((d) => (
@@ -45,6 +47,45 @@ export function LifeVisionTab({ input, edit }: { input: DashboardInput; edit: Ed
         ))}
       </div>
     </>
+  );
+}
+
+/** Khaneil's private Compass context for Claude Duet: copied to the clipboard, never saved anywhere. */
+function CopyForDuet({ input }: { input: DashboardInput }) {
+  const pack = useMemo(() => buildDuetPack(input), [input]);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(pack.text);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <div className="ls-duet">
+      <div className="ls-duet-row">
+        <button type="button" className="ls-btn" onClick={() => void copy()} disabled={pack.placeholdersOnly}>
+          <Icon name="copy" size={14} /> Copy for Duet
+        </button>
+        <span className="cc-meta" role="status">
+          {pack.placeholdersOnly
+            ? "Open Compass on the signed-in Atlas web page to copy your own wording."
+            : state === "copied"
+              ? `Copied: ${pack.objectiveCount} objectives, ${pack.openDecisionCount} open decisions. Paste it into Claude Duet.`
+              : state === "failed"
+                ? "Couldn't reach the clipboard. Select the text below and copy it."
+                : `Private context for Claude Duet: vision, domains, ${pack.objectiveCount} objectives, open decisions. Health goals and personal money figures are left out.`}
+        </span>
+      </div>
+      {pack.visionMissing ? <p className="ls-duet-note">Write your vision above first, so Duet works from your purpose.</p> : null}
+      {!pack.placeholdersOnly ? (
+        <details className="ls-duet-preview">
+          <summary>Preview</summary>
+          <pre>{pack.text}</pre>
+        </details>
+      ) : null}
+    </div>
   );
 }
 

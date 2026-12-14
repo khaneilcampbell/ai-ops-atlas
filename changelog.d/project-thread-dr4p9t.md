@@ -1,1 +1,2 @@
 - 2026-12-11 · Atlas has an inbox for Claude Duet research handoffs: each packet is checked for missing evidence, secrets and duplicate IDs, and a dry run shows what it would add to Atlas without writing anything (#697)
+- 2026-12-14 · Compass > Life Vision has a Copy for Duet button: it copies your vision, the six domains, your objectives with their codes and open decisions as private context to paste into Claude Duet, leaving out health goals and personal money figures (#PR)

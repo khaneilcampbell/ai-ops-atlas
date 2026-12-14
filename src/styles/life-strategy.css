@@ -169,3 +169,12 @@
 .ls .cc-mission-tabs button { background: none; border: 0; color: var(--ink-2); border-radius: var(--radius-sm); padding: 6px 12px; font-weight: 400; }
 .ls .cc-mission-tabs button.on { background: var(--forest-700); color: var(--on-dark); }
 .ls-console .ls-src { color: var(--on-dark-2); }
+
+/* Copy for Duet on the Life Vision card (Khaneil picked option A, 2026-12-14). */
+.ls-duet { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--ivory-line); display: grid; gap: var(--space-3); }
+.ls-duet-row { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
+.ls-duet-row .ls-btn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; }
+.ls-duet-row .cc-meta { margin: 0; flex: 1 1 240px; }
+.ls-duet-note { margin: 0; color: var(--gold-deep); font-size: var(--text-sm); }
+.ls-duet-preview summary { cursor: pointer; color: var(--ink-3); font-size: var(--text-sm); }
+.ls-duet-preview pre { margin: var(--space-3) 0 0; max-height: 320px; overflow: auto; white-space: pre-wrap; font-family: var(--mono); font-size: var(--text-xs); color: var(--ink); background: var(--sage-50); border: 1px dashed var(--ivory-line); border-radius: var(--radius-sm); padding: var(--space-4); }
