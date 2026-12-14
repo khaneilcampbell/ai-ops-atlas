@@ -818,7 +818,7 @@
    "owned_by": "atlas-release-manager",
    "project": "ai-ops-atlas",
    "runtime": "GitHub Actions (.github/workflows/atlas-engineer.yml), started by n8n for Atlas",
-   "trigger": "CI failure on main picked up by Atlas, once switched on; switched off on the site (ATLAS_ENGINEERING_ENABLED is off, migration 0004 is not applied). Its two n8n workflows are published but get no tasks while it is off",
+   "trigger": "CI failure on main picked up by Atlas, once switched on; switched off on the site (ATLAS_ENGINEERING_ENABLED is off, migration 0004 is not applied). Engineering Dispatch was unpublished on 2026-12-09 at Khaneil's choice; GitHub PR Delivery is still published but gets no tasks while it is off",
    "source": "server/engineering/handlers.ts"
   },
   {
@@ -1329,14 +1329,14 @@
    "id": "benjaire-shop-delivery",
    "name": "Shop · Starter Kit Delivery",
    "kind": "Automation",
-   "status": "active",
+   "status": "retired",
    "building_id": "project:benjaire-site",
    "building_name": "Vantor Motors",
    "placement": "Runs from its project building",
    "owned_by": "benjaire-shop-manager",
    "project": "benjaire-site",
    "runtime": "n8n Cloud",
-   "trigger": "Stripe checkout.session.completed webhook",
+   "trigger": "Retired 2026-12-09. Order Delivery (commerce pipeline) is the one entry for this n8n workflow",
    "source": ""
   },
   {
@@ -2577,6 +2577,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-14T08:05:18.399Z",
- "commit": "4698cc4c06afdf922d341469cd3dc1b8a08ed8f5"
+ "generated_at": "2026-12-14T19:29:35.965Z",
+ "commit": "72b05f7ca95194f690efe743cac357a1495314cb"
 }
