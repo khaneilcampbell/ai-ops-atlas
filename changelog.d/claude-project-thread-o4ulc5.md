@@ -1,1 +1,1 @@
-- 2026-12-14 · Atlas for Chrome: your own Chrome extension with quick buttons to save the page you're on, make a task, file a dry-run mission or run an approved workflow. It uses your Atlas sign-in and no Claude usage (#PR)
+- 2026-12-14 · Atlas for Chrome: your own Chrome extension with quick buttons to save the page you're on, make a task, file a dry-run mission or run an approved workflow. It uses your Atlas sign-in and no Claude usage (#707)
