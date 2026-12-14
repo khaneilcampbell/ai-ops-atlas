@@ -196,15 +196,16 @@ describe("Excel workbook", () => {
   const files = unzipSync(new Uint8Array(E.buildXlsx(E.workbookSheets(c))));
   const xml = (n) => strFromU8(files[n]);
   it("has its sheets in order", () => {
-    expect([...xml("xl/workbook.xml").matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1])).toEqual(["Overview", "Agent Reports", "Workflow Recommendations", "Workflows", "Organization", "Daily Runs", "Atlas Database", "Autonomy", "Figures", "Source Health", "KPIs", "Sources"]);
-    for (let i = 1; i <= 12; i++) expect(files[`xl/worksheets/sheet${i}.xml`]).toBeTruthy();
+    expect([...xml("xl/workbook.xml").matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1])).toEqual(["Overview", "Agent Reports", "Workflow Recommendations", "Workflows", "Organization", "Daily Runs", "Atlas Database", "Autonomy", "Figures", "Source Health", "KPIs", "Layers", "Sources"]);
+    for (let i = 1; i <= 13; i++) expect(files[`xl/worksheets/sheet${i}.xml`]).toBeTruthy();
     expect(xml("[Content_Types].xml")).toContain("spreadsheetml.sheet.main+xml");
   });
   it("one Agent Reports row per agent and one recommendation row per suggestion", () => {
     expect((xml("xl/worksheets/sheet2.xml").match(/<row /g) || []).length).toBe(c.agents.length + 1);
     expect((xml("xl/worksheets/sheet3.xml").match(/<row /g) || []).length).toBe(c.recs.length + 1);
     expect(xml("xl/worksheets/sheet3.xml")).toContain("Review status");
-    expect(xml("xl/worksheets/sheet12.xml")).toContain("Coverage window");
+    expect(xml("xl/worksheets/sheet13.xml")).toContain("Coverage window");
+    expect(xml("xl/worksheets/sheet12.xml")).toContain("Actual commercial outcomes");
     expect(xml("xl/worksheets/sheet9.xml")).toContain("How it is worked out");
     expect(xml("xl/worksheets/sheet10.xml")).toContain("Evidence links");
     expect(xml("xl/worksheets/sheet11.xml")).toContain("Overall");
@@ -599,6 +600,49 @@ describe("workforce intelligence: source health, figures, KPIs", () => {
     expect(det(only, "steady-scheduler").evaluation.score).toBe(100);
     expect(E.rateTarget({ target: "Green on every pull request" })).toBeNull();
     expect(E.rateTarget({ target: "At least 90% of runs succeed" })).toBe(90);
+  });
+  it("judges a KPI with a measure from the database figure, and never guesses without one", () => {
+    const kpis = [
+      { name: "Analyses verified", kind: "quality", target: "At least 1", targetValue: "1", measure: "verified_deliverables" },
+      { name: "Goal contributions", kind: "impact", target: "At least 5", targetValue: "5", measure: "goal_contributions" },
+      { name: "No target", kind: "quality", target: "Some", measure: "reviews_passed" },
+      { name: "Bad measure", kind: "quality", target: "x", targetValue: "1", measure: "sales" },
+    ];
+    const db = { runs: 2, succeeded: 2, deliverables: 2, deliverablesVerified: 1, goalTasks: 2, goalRuns: 1, feedback: 0, feedbackPassed: 0 };
+    const c = cycleOf((agents, ctx) => { agents.find((a) => a.id === "steady-scheduler").kpis = kpis; ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: true, by: new Map([["steady-scheduler", db]]) }; });
+    const k = det(c, "steady-scheduler").evaluation.kpis;
+    expect(k[0]).toMatchObject({ state: "Met", sample: 1 });
+    expect(k[0].evidence).toMatch(/Verified deliverables: 1 in 30 days/);
+    expect(k[1]).toMatchObject({ state: "Not met", sample: 3 });
+    expect(k[2].state).toBe("Not scored");
+    expect(k[3].state).toBe("Not scored");
+    // Database down: not enough evidence, never 0 against the target.
+    expect(det(cycleOf((agents) => { agents.find((a) => a.id === "steady-scheduler").kpis = [kpis[0]]; }), "steady-scheduler").evaluation.kpis[0].state).toBe("Not enough evidence");
+    // Connected but mission tables not recorded yet.
+    const early = cycleOf((agents, ctx) => { agents.find((a) => a.id === "steady-scheduler").kpis = [kpis[0]]; ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: false, by: new Map() }; });
+    expect(det(early, "steady-scheduler").evaluation.kpis[0]).toMatchObject({ state: "Not enough evidence" });
+  });
+  it("reads the seven layers separately, each with a status, method and source", () => {
+    const c = cycleOf();
+    const L = det(c, "steady-scheduler").layers;
+    expect(L.map((l) => l.id)).toEqual(E.LAYERS);
+    for (const l of L) for (const k of ["label", "status", "statusLabel", "value", "method", "source"]) expect(l[k], l.id + " " + k).toBeTruthy();
+    const by = Object.fromEntries(L.map((l) => [l.id, l]));
+    expect(by.execution).toMatchObject({ status: "available", value: "100% of 8 finished runs succeeded" });
+    expect(by.data_completeness.status).toBe("partial");
+    expect(by.deliverable_quality.status).toBe("unavailable");
+    expect(by.commercial_outcomes.status).toBe("not-recorded");
+    expect(by.commercial_outcomes.value).not.toMatch(/\b0\b/);
+    // A connected database with recorded work fills the deliverable and impact layers; outcomes still wait for a ledger.
+    const kpis = [{ name: "Analyses verified", kind: "quality", target: "At least 1", targetValue: "1", measure: "verified_deliverables" }, { name: "Risks", kind: "quality", target: "Register" }];
+    const full = cycleOf((agents, ctx) => { agents.find((a) => a.id === "steady-scheduler").kpis = kpis; ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: true, by: new Map([["steady-scheduler", { runs: 2, succeeded: 2, tasksCompleted: 3, goalTasks: 2, goalRuns: 1, deliverables: 2, deliverablesVerified: 1, feedback: 1, feedbackPassed: 1 }]]) }; });
+    const f = Object.fromEntries(det(full, "steady-scheduler").layers.map((l) => [l.id, l]));
+    expect(f.deliverable_quality).toMatchObject({ status: "available", value: "1 of 2 deliverables verified; 1 of 1 review passed" });
+    expect(f.organizational_impact.value).toBe("3 goal contributions, 3 mission tasks completed, 0 verified memory items");
+    expect(f.kpi_evidence).toMatchObject({ status: "partial", evidence: "Risks" });
+    expect(f.commercial_outcomes.status).toBe("not-recorded");
+    expect(det(full, "on-request").layers.find((l) => l.id === "execution").status).toBe("not-applicable");
+    expect(E.layerRows(full).filter((r) => r.agent === "Avery Stone")).toHaveLength(7);
   });
   it("completeness, a report id, and a briefing made only of figures in the report", () => {
     const c = cycleOf();

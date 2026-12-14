@@ -1,0 +1,2 @@
+- 2026-12-13 · The decision cycle's database tables are live and the n8n workflow that opens one approved draft pull request on your website is published. It hasn't run yet: Atlas sends nothing until you switch on live actions (#698)
+- 2026-12-13 · The site couldn't open the new decision tables because their database permissions were missing. They're added now, and the Decisions card says plainly when permissions, not tables, are the problem (#698)

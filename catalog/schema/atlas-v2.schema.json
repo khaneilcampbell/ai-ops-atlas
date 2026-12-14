@@ -549,7 +549,11 @@
                             "run_success_rate",
                             "runs_last_30d",
                             "avg_duration_minutes",
-                            "month_spend_usd"
+                            "month_spend_usd",
+                            "verified_deliverables",
+                            "goal_contributions",
+                            "reviews_passed",
+                            "verified_memory"
                           ]
                         }
                       }

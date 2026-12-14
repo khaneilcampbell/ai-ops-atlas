@@ -1,0 +1,1 @@
+- 2026-12-11 · Work reports now show seven separate layers for each agent (infrastructure, runs, data completeness, KPI evidence, deliverable quality, organizational impact, commercial outcomes) and judge KPIs from database figures; Andre gets 8 value-based KPIs and learns from verified forecast checks (#693)
