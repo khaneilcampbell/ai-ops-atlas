@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { announceChange, useRefreshOnChange } from "../entities/changes";
 import { invokeCommand } from "../data/client";
 import { isHostedWeb, isTauri } from "../lib/env";
 import type { DataOverview, ObjectiveGoalRow } from "../data/records";
@@ -42,6 +43,7 @@ export function useObjectiveGoals(): { goals: ObjectiveGoalsState; refresh: () =
     void fetchObjectiveGoals().then(setGoals);
   }, []);
   useEffect(refresh, [refresh]);
+  useRefreshOnChange(["objective", "goal", "mission"], refresh);
   return { goals, refresh };
 }
 
@@ -56,6 +58,7 @@ export async function activate(code: string, input: ActivationInput, fetcher: ty
       signal: AbortSignal.timeout(15_000),
     });
     const body = ((await r.json().catch(() => null)) ?? {}) as { message?: string };
+    if (r.ok) announceChange(["objective", "goal"]);
     return r.ok ? { ok: true, message: `${code} is active.` } : { ok: false, message: body.message ?? `The site answered ${r.status}.` };
   } catch (e) {
     return { ok: false, message: message(e) };

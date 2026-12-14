@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { announceChange, useRefreshOnChange } from "../entities/changes";
 import { isHostedWeb, isTauri } from "../lib/env";
+import type { LedgerState } from "../commerce/journey";
+import type { PaymentTotals } from "../commerce/payments";
 import type { DataHealth } from "./health";
 import type { AgentMemory } from "./memory";
 import type { AskAnswer, MemoryCenter } from "./memoryIntel";
@@ -67,6 +70,7 @@ export function useDataOverview(): { data: OverviewState; refresh: () => void } 
     const t = setInterval(() => document.visibilityState === "visible" && refresh(), EVERY_MS);
     return () => clearInterval(t);
   }, [refresh]);
+  useRefreshOnChange(["approval", "memory", "run"], refresh);
   return { data, refresh };
 }
 
@@ -81,6 +85,7 @@ export async function decide(id: string, decision: "approve" | "reject", fetcher
   });
   const body = await answerOf(r);
   if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+  announceChange(["approval"]);
   return { ok: true, message: decision === "approve" ? "Approved." : "Rejected." };
 }
 
@@ -98,16 +103,22 @@ export async function fetchAgentMemory(agentId: string, fetcher: typeof fetch = 
 
 export function useAgentMemory(agentId: string): AgentMemoryState {
   const [data, setData] = useState<AgentMemoryState>({ state: "loading" });
+  // A memory change anywhere (a review here, another window, an agent's report) reads it again.
+  const [round, setRound] = useState(0);
+  const again = useCallback(() => setRound((n) => n + 1), []);
+  useRefreshOnChange(["memory"], again);
+  const shown = useRef<string | null>(null);
   useEffect(() => {
     let live = true;
-    setData({ state: "loading" });
+    if (shown.current !== agentId) setData({ state: "loading" });
+    shown.current = agentId;
     fetchAgentMemory(agentId)
       .then((d) => live && setData(d))
       .catch((e: unknown) => live && setData({ state: "error", message: e instanceof Error ? e.message : String(e) }));
     return () => {
       live = false;
     };
-  }, [agentId]);
+  }, [agentId, round]);
   return data;
 }
 
@@ -122,6 +133,7 @@ export async function reviewMemory(id: string, action: "verify" | "dispute" | "r
   });
   const body = await answerOf(r);
   if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+  announceChange(["memory"]);
   return { ok: true, message: action === "verify" ? "Verified." : action === "dispute" ? "Marked wrong." : "Retired." };
 }
 
@@ -148,6 +160,7 @@ export function useMemoryCenter(open: boolean): { data: MemoryCenterState; refre
   useEffect(() => {
     if (open) refresh();
   }, [open, refresh]);
+  useRefreshOnChange(["memory"], refresh, open);
   return { data, refresh };
 }
 
@@ -200,5 +213,33 @@ export function useDataHealth(open: boolean): { data: DataHealthState; refresh: 
       live = false;
     };
   }, [open, tick]);
-  return { data, refresh: useCallback(() => setTick((t) => t + 1), []) };
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+  useRefreshOnChange(["memory", "approval", "run"], refresh, open);
+  return { data, refresh };
+}
+
+/**
+ * The Stripe-verified payment ledger (atlas.commerce_payments) since `since`, for the revenue Journey
+ * card on Business > Overview. Web page only; the Mac app shows where to find it.
+ */
+export async function fetchCommercePayments(since: string, fetcher: typeof fetch = fetch): Promise<LedgerState> {
+  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "Verified revenue shows on the Atlas web page." : "Verified revenue shows on the hosted Atlas page." };
+  const q = new URLSearchParams({ since, until: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) });
+  const r = await fetcher(`/api/data/commerce-payments?${q}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The payment ledger isn't reachable." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  return { state: "ready", totals: (body as unknown as { totals: PaymentTotals }).totals };
+}
+
+export function useCommercePayments(since: string): LedgerState {
+  const [data, setData] = useState<LedgerState>({ state: "loading" });
+  useEffect(() => {
+    let live = true;
+    fetchCommercePayments(since)
+      .then((d) => live && setData(d))
+      .catch((e: unknown) => live && setData({ state: "error", message: e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e) }));
+    return () => { live = false; };
+  }, [since]);
+  return data;
 }
