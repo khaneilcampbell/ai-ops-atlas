@@ -131,6 +131,9 @@ read by any browser). Writes add a change notice where noted.
 | `missions`, `mission_tasks`, `mission_events`, `mission_dependencies`, `mission_deliverables`, `department_handoffs` | missions and their steps | mission routes (`mission`, `task`, `approval`) |
 | `exec_goals`, `exec_plans`, `exec_tasks`, `exec_artifacts`, `exec_events` | the Executive's goals and runs | Executive routes and hooks (`goal`, `task`, `approval`, `run`) |
 | `approvals` | approval requests and decisions | data routes (`approval`) |
+| `decision_events`, `mission_actions`, `action_verifications` | decision lifecycle, the actions an approved decision sends, and their verified results (migration 0017) | mission routes (`mission`, `task`, `approval`) |
+| `mission_evaluations` | what each finished mission taught (scores, lessons; migration 0015) | mission routes (`mission`, `task`, `approval`) |
+| `commerce_payments` | Stripe-verified paid orders for the revenue milestone (migration 0018) | read on open |
 | `agent_runs`, `run_feedback` | agent runs and Khaneil's feedback on them | data routes (`run`, `memory`) |
 | `memory_items`, `memory_events` | agent memory and its review history | data routes (`memory`) |
 | `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |
@@ -152,6 +155,7 @@ read by any browser). Writes add a change notice where noted.
 | `inquiries`, `inquiry_replies` | `server/inquiries.ts`, `server/inquiryReply.ts` | website inquiries and replies |
 | `library_outputs`, `library_versions` | `server/outputs.ts` | the Output Library index |
 | `ops_control`, `ops_control_log` | `server/opsControl.ts` | the emergency stop and its log |
+| `autonomy_ceiling`, `autonomy_ceiling_log` | `server/opsControl.ts` | the mission autonomy ceiling (level, budget, task and deadline limits) and its log |
 | `intelligence_log`, `provider_control`, `provider_control_log` | `server/intelligence/gateway.ts` | model gateway calls and provider switches |
 
 **Cloudflare R2** (binding `OUTPUTS`): the Output Library files; `library_versions` holds each file's key
