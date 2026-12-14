@@ -6,6 +6,7 @@
 //   POST /api/hooks/n8n-start      the Mac app asks the same, with its sync key, after Touch ID
 //   GET  same paths ?status=1      is starting set up, and which workflows
 //   GET  same paths ?idem=<key>    the site's record of one start
+//   GET  same paths ?list=1        the allow-list, without workflow ids (the Atlas Chrome extension)
 //
 // What the site checks before anything leaves: the workflow is on the allow-list
 // (src/n8n/startable.ts), the input matches that workflow's schema, the emergency stop is off, the
@@ -19,7 +20,7 @@
 // again later. n8n checks the signature and expiry itself; its "Verify Atlas Start" step checks the
 // rest and the input again.
 
-import { checkStartInput, KEEP_DAYS, START_TIMEOUT_MS, startableByKey, startPath, TOKEN_TTL_SEC, TOTAL_DAILY_CAP, validIdem, type StartAnswer, type StartableWorkflow } from "../src/n8n/startable";
+import { checkStartInput, KEEP_DAYS, STARTABLE, START_TIMEOUT_MS, startableByKey, startPath, TOKEN_TTL_SEC, TOTAL_DAILY_CAP, validIdem, type StartAnswer, type StartableWorkflow } from "../src/n8n/startable";
 import { bearerOk, type D1 } from "./live";
 import { instanceOf } from "./n8n";
 import { stopRefusal } from "./opsControl";
@@ -159,8 +160,19 @@ export async function startWorkflow(req: Request, env: StartEnv, fetcher: Fetche
 }
 
 /** ?status=1: whether starting is set up and what can be started. ?idem=: one start's record. */
+/** What a caller may show and send for one startable workflow: never its n8n id or rules. */
+export const listed = (w: StartableWorkflow) => ({
+  key: w.key,
+  name: w.name,
+  does: w.does,
+  never: w.never,
+  dailyCap: w.dailyCap,
+  fields: w.fields.map((f) => ({ name: f.name, label: f.label, kind: f.kind, required: !!f.required })),
+});
+
 export async function readStarts(url: URL, env: StartEnv): Promise<Response> {
   const configured = startConfigured(env);
+  if (url.searchParams.get("list") === "1") return reply(200, { configured, workflows: STARTABLE.map(listed) });
   const idem = url.searchParams.get("idem");
   if (idem === null || !configured) return reply(200, { configured });
   if (!validIdem(idem)) return reply(400, { message: "Bad idempotency key." });

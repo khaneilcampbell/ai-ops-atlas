@@ -9,6 +9,8 @@ export interface AccessEnv {
   ACCESS_AUD?: string;
   /** Optional comma-separated allowlist, checked on top of the Access policy. */
   ALLOWED_EMAILS?: string;
+  /** Khaneil's own Atlas Chrome extension id; its changes count as same-site (server/origin.ts). */
+  ATLAS_EXTENSION_ID?: string;
 }
 
 interface Jwk extends JsonWebKey {

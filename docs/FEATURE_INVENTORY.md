@@ -141,6 +141,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Capability | Where |
 | --- | --- |
 | Web API routes | `functions/api/**` (thin) → `server/**` (logic); Access check `server/access.ts`, origin check `server/origin.ts`, logging `server/middleware.ts`, `server/log.ts`, replies `server/http.ts` |
+| Atlas Chrome extension (Khaneil's own, unpacked; layout A "Quick buttons") | `apps/atlas-chrome/` (`popup.js`, pure `logic.js`); calls `/api/data/records/{documents,tasks}`, `/api/missions/missions` (dry run), `/api/n8n/start` (`?list=1` for the allow-list), `/api/data/reports/agents` with the browser's Access sign-in; writes allowed by `ATLAS_EXTENSION_ID` in `server/origin.ts`. No AI |
 | Mac shell | `src-tauri/src/lib.rs` commands; secrets `secrets.rs`, `handoff.rs`; GitHub `github.rs`; capabilities `src-tauri/capabilities/default.json` |
 | Database migrations | `db/migrations/0001`-`0005` (each with `.down.sql`), `scripts/db-migrate.mjs`, roles `db/roles.sql` |
 | CI and release | `.github/workflows/ci.yml` (lint, types, tests, builds, audits, signing on `main`), `visual.yml`, `perf.yml`, `codeql.yml`, `map-inventory.yml`, `release.yml` |
