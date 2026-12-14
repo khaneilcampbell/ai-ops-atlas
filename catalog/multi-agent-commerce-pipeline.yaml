@@ -1294,6 +1294,85 @@ agents:
           - Add security.yml to the catalog
         last_review: 2026-10-28
 
+  - id: benjaire-studio
+    workplace: {building: Atlas Marketplace, floor: 1, room: "108"}
+    name: Benjaire Studio
+    purpose: >-
+      Local production studio on Khaneil's Mac. Turns an approved product spec into finished files with headless Blender and Chrome:
+      wallpapers, seamless loops, a vertical preview, listing images, an install guide, a license and the customer ZIP, then checks every file and records provenance.
+    framework: Python CLI (bin/studio) with an n8n job queue
+    owned_by: commerce-operations-manager            # added 2026-12-13 for Commerce Initiative 001 at Khaneil's request
+    model: None at run time; the scene, scripts and drafts were written with Claude and are disclosed as AI-assisted
+    runtime: Khaneil's Mac (~/Benjaire-Studio), pulled from n8n Cloud
+    status: paused
+    trigger: By hand (studio run), or an approved job pulled from Studio · Production jobs (unpublished draft)
+    last_run: 2026-12-13T23:00:00Z
+    history:
+      - at: 2026-12-13
+        event: "Built for Commerce Initiative 001. First job NS-001 Rainy Neon Street ran on the Mac at $0. The n8n queue Studio · Production jobs is an unpublished draft and needs its own worker token and Khaneil's publish OK"
+    links:
+      - label: n8n workflow (draft)
+        url: https://khancam15.app.n8n.cloud/workflow/OXyeuTQNLIRigGXT
+    permissions:
+      - 'Local files only: reads its own job folders under ~/Benjaire-Studio and never edits a source .blend'
+      - 'n8n webhooks studio/next and studio/report: pulls approved jobs and reports results, with a worker token from the macOS Keychain'
+      - 'Atlas Output Library hook: adds QA reports and listing files only when Khaneil runs studio publish --live'
+      - No listing, publishing, email or spending
+    registry:
+      title: "Commerce · Production Studio"
+      automation_category: business   # deterministic, but it makes products, not CI
+      tier: specialized
+      category: business
+      subcategory: Content production
+      classification:
+        type: D
+        confidence: verified
+        evidence: bin/studio runs fixed steps with headless Blender, Chrome and Python; no AI model is called at run time
+      mission:
+        problem: Making every wallpaper size, loop, preview, guide and ZIP by hand takes hours per product and is easy to get wrong.
+        outcomes:
+          - Each approved spec becomes a checked, packaged product with a QA report
+          - Every file has a provenance and license record
+      responsibilities:
+        tasks: [Render stills and loop frames, Encode loops and the vertical preview, Make the listing image and thumbnail, Print the install guide and license, Build the customer ZIP, Check every file, Record provenance]
+        tools: [Blender 5.3 (headless), Google Chrome (headless), Python, n8n data table studio_jobs]
+        inputs: [An approved job folder with spec.json and a source .blend]
+        outputs: [Deliverables, marketing files, customer ZIP, qa/qa-report.json, registers/provenance.csv]
+        dependencies:
+          - Blender on Khaneil's Mac
+          - n8n data table studio_jobs
+        limitations:
+          - Runs only while the Mac is awake
+          - Wallpaper apps, phones and TVs are not tested automatically; the QA report marks them not tested
+      goals:
+        objective: Turn each approved product spec into a product ready for Khaneil's review at $0 per job.
+        kpis:
+          - name: Cost per job
+            kind: cost
+            target: $0 (local only)
+            basis: cost_usd in each QA report
+        review_frequency: Monthly
+      execution:
+        trigger_type: manual
+        environment: Khaneil's Mac
+        stages: [Stills, Frames, Loop, Phone loop, Promo, Docs, Package, QA, Register]
+      governance:
+        autonomy: 1
+        autonomy_note: Makes files only. Khaneil approves each job on the n8n approval form, approves each product with studio approve, and lists it himself.
+        data_sensitivity: internal
+        credential_owner: Khaneil (macOS Keychain items benjaire-studio)
+        risk: low
+        audit_log: registers/approvals.csv, registers/provenance.csv and the studio_jobs data table
+        kill_switch: Unpublish Studio · Production jobs in n8n, or stop the worker on the Mac
+        caps: Allowlisted job folders and steps only; it never approves, lists, publishes, emails or spends
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/multi-agent-commerce-pipeline.md#benjaire-studio
+        known_issues:
+          - The n8n queue is an unpublished draft
+        improvements:
+          - Report job status to Atlas through the Output Library after Khaneil adds the token
+        last_review: 2026-12-13
+
   # Owning agent (2026-11-13, Khaneil asked that every automation have one). It has no model or
   # runtime of its own: its automations, which name it in owned_by, are the steps it runs.
   - id: commerce-operations-manager
@@ -1315,6 +1394,8 @@ agents:
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Commercial Director role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
       - at: 2026-12-11
         event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Sofia sets the business requirements and consolidates the recommendation and roadmap; the separate pricing step moved into Andre's unit economics. Dry run only for these steps"
+      - at: 2026-12-13
+        event: "Commerce Initiative 001: now owns Benjaire Studio, the local production studio on Khaneil's Mac (desk 108, paused). Its n8n job queue is an unpublished draft"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -1407,6 +1488,7 @@ agents:
           sales-sync: understand
           atlas-sales-feed: observe
           commerce-tests: observe
+          benjaire-studio: execute
         plays:
         - key: listing-draft
           title: Draft a listing and design
@@ -1503,6 +1585,29 @@ agents:
             by: atlas-release-manager
             evidence:
             - GitHub check runs
+        - key: product-production
+          title: Produce and check an approved product
+          serves:
+          - LS-003
+          level: execute
+          evidence:
+            state: configured
+            proof: First job NS-001 Rainy Neon Street run on Khaneil's Mac 2026-12-13 at $0; its n8n queue is an unpublished draft
+          trigger: event
+          inputs:
+          - An approved product spec and its source scene
+          runs:
+          - benjaire-studio
+          deliverable:
+            key: product-package
+            format: evidence
+            home: library
+          done_when: Every deliverable passes QA, is recorded in the provenance register and waits for Khaneil's approval
+          verify:
+            by: khaneil
+            evidence:
+            - qa/qa-report.json
+            - Customer ZIP
         kpis:
         - name: Products launched with a verified first sale
           goal: LS-003

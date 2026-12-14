@@ -1,0 +1,1 @@
+- 2026-12-13 · Added Benjaire Studio, the local production studio that makes and checks Etsy wallpaper products on Khaneil's Mac, to the Atlas Marketplace (paused, its n8n job queue is a draft)
