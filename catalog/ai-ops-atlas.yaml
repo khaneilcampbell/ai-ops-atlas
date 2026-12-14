@@ -789,12 +789,12 @@ agents:
     feeds: [atlas-qa]   # verified 2026-11-24: QA checks every change Engineering makes before a pull request exists
     runtime: GitHub Actions (.github/workflows/atlas-engineer.yml), started by n8n for Atlas
     status: paused
-    trigger: 'CI failure on main picked up by Atlas, once switched on; switched off on the site (ATLAS_ENGINEERING_ENABLED is off, migration 0004 is not applied). Its two n8n workflows are published but get no tasks while it is off'
+    trigger: 'CI failure on main picked up by Atlas, once switched on; switched off on the site (ATLAS_ENGINEERING_ENABLED is off, migration 0004 is not applied). Engineering Dispatch was unpublished on 2026-12-09 at Khaneil''s choice; GitHub PR Delivery is still published but gets no tasks while it is off'
     source: server/engineering/handlers.ts
     observe:
       github_workflow: atlas-engineer.yml
     links:
-      - label: 'n8n workflow: Atlas · Engineering Dispatch (published, starts the runner; idle while Engineering is off)'
+      - label: 'n8n workflow: Atlas · Engineering Dispatch (draft since 2026-12-09, starts the runner; publish when Engineering is switched on)'
         url: https://khancam15.app.n8n.cloud/workflow/IAtPkKS8fhFFsRWP
       - label: 'n8n workflow: Atlas · GitHub PR Delivery (published, opens the pull request after QA; idle while Engineering is off)'
         url: https://khancam15.app.n8n.cloud/workflow/1k0B7tA9PACRgOMI
@@ -813,6 +813,8 @@ agents:
         event: "Autonomy lowered from level 3 to level 2 at Khaneil's request (Intel review: code-editing, no documented kill switch, no track record). The kill switch is now written down. Still paused and switched off; the code's automatic repair setting is unchanged"
       - at: 2026-12-04
         event: "Checked in n8n: Engineering Dispatch and GitHub PR Delivery are already published. Kept switched off at Khaneil's choice until automatic repair is set to wait for his approval"
+      - at: 2026-12-09
+        event: "AGDC-001 consistency check: the agent is paused but Engineering Dispatch (IAtPkKS8fhFFsRWP) was published. At Khaneil's choice it was unpublished in n8n (now a draft), so Atlas and n8n agree. GitHub PR Delivery stays published and idle"
     registry:
       title: Autonomous Software Engineer
       version: 1.0.0
@@ -942,7 +944,7 @@ agents:
     trigger: 'After each Atlas Engineering change, once the division is switched on; migration 0004 is not applied'
     source: server/engineering/qaRunner.ts
     links:
-      - label: 'n8n workflow: Atlas · Engineering Dispatch (published, the runs QA checks; idle while Engineering is off)'
+      - label: 'n8n workflow: Atlas · Engineering Dispatch (draft since 2026-12-09, the runs QA checks; publish when Engineering is switched on)'
         url: https://khancam15.app.n8n.cloud/workflow/IAtPkKS8fhFFsRWP
     last_run: null
     permissions:
@@ -953,6 +955,8 @@ agents:
         event: Built (Phase 2). Runs with Atlas Engineering once the division is switched on
       - at: 2026-12-01
         event: "Owner moved from agent-operations-lead to atlas-engineering-review (Agent Organization 2.0, at Khaneil's request): quality gate on engineering changes"
+      - at: 2026-12-09
+        event: "AGDC-001 consistency check: paused here while Engineering Dispatch was published in n8n. Dispatch unpublished at Khaneil's choice, so Atlas and n8n agree"
     registry:
       title: Independent Quality Verification
       version: 1.0.0

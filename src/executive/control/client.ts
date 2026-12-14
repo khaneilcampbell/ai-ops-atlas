@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { announceChange, useRefreshOnChange } from "../../entities/changes";
+import type { EntityKind } from "../../entities/types";
 import { isHostedWeb, isTauri } from "../../lib/env";
 import { TERMINAL_GOAL_STATES, type ExecutiveOverview, type GoalView, type TaskState } from "./types";
 
@@ -14,6 +16,10 @@ export type ControlState =
   | { state: "ready"; value: ExecutiveOverview };
 
 const EVERY_MS = 60_000;
+
+/** Kinds of record the Executive overview shows (AGDC-001): a change to any re-reads it. The server's
+ *  EXECUTIVE_CHANGES names the same kinds for its own writes. */
+export const EXECUTIVE_KINDS: readonly EntityKind[] = ["goal", "task", "approval", "run"];
 
 async function answerOf(r: Response): Promise<Record<string, unknown> & { message?: string }> {
   return ((await r.json().catch(() => null)) as (Record<string, unknown> & { message?: string }) | null) ?? {};
@@ -42,6 +48,7 @@ async function post(path: string, body: unknown, fetcher: typeof fetch): Promise
     signal: AbortSignal.timeout(30_000),
   });
   const answer = await answerOf(r);
+  if (r.ok) announceChange(EXECUTIVE_KINDS);
   return r.ok ? { ok: true, message: answer.message ?? "Done." } : { ok: false, message: answer.message ?? `The site answered ${r.status}.` };
 }
 
@@ -50,7 +57,8 @@ export const submitGoal = (objective: string, budgetUsd: number | null, autonomy
 export const goalAction = (id: string, action: ControlAction, fetcher: typeof fetch = fetch) => post(`goals/${encodeURIComponent(id)}/${action}`, {}, fetcher);
 export const checkNow = (fetcher: typeof fetch = fetch) => post("tick", {}, fetcher);
 
-/** Reads the overview on open, every minute while visible, and after each action. */
+/** Reads the overview on open, every minute while visible, after each action, and when any record it
+ *  shows changes here, in another window, or (through the live feed) anywhere else. */
 export function useExecutiveControl(): { data: ControlState; refresh: () => void } {
   const [data, setData] = useState<ControlState>({ state: "loading" });
   const refresh = useCallback(() => {
@@ -64,6 +72,7 @@ export function useExecutiveControl(): { data: ControlState; refresh: () => void
     const t = setInterval(() => document.visibilityState === "visible" && refresh(), EVERY_MS);
     return () => clearInterval(t);
   }, [refresh]);
+  useRefreshOnChange(EXECUTIVE_KINDS, refresh, isHostedWeb());
   return { data, refresh };
 }
 
