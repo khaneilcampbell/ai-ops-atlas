@@ -4,6 +4,7 @@
 
 import { canonical } from "../executive/control/policy";
 import { operationRule, type ActionParams } from "./actions";
+import { NO_GOAL_PREFIX, noGoalFrom, noGoalLine, noGoalReason } from "../strategy/goalLink";
 
 export const FIGURE_BASES = ["verified_fact", "assumption", "estimate", "unknown"] as const;
 export type FigureBasis = (typeof FIGURE_BASES)[number];
@@ -99,6 +100,12 @@ export function parseProposal(raw: unknown): Parsed<ProposalInput> {
   const area = AREAS.includes(r.area as string) ? (r.area as ProposalInput["area"]) : (p.push("Area must be business, projects, career, life or finance."), "career");
   const missionId = r.missionId == null ? null : typeof r.missionId === "string" && UUID.test(r.missionId) ? r.missionId.toLowerCase() : (p.push("missionId must be a mission id."), null);
   const goalId = r.goalId == null ? null : typeof r.goalId === "string" && UUID.test(r.goalId) ? r.goalId.toLowerCase() : (p.push("goalId must be a goal id."), null);
+  // Every new decision names the goal it serves, or says why it serves none (cohesion P0, 2026-12-14).
+  const noGoal = noGoalReason(r.noGoalReason);
+  if (!noGoal.ok) p.push(noGoal.problem);
+  else if (noGoal.value && goalId) p.push("Give a goal or say why there is none, not both.");
+  else if (!noGoal.value && !goalId && r.goalId == null && !noGoalFrom(arr(r.assumptions).filter((x): x is string => typeof x === "string")))
+    p.push(`The goal it serves is needed: a goalId, or noGoalReason ("${NO_GOAL_PREFIX}...").`);
   const objective = need(text(r.objective, 12, 600), "The objective it serves is needed (12 to 600 characters).");
   const proposingAgent = typeof r.proposingAgent === "string" && AGENT.test(r.proposingAgent) ? r.proposingAgent : (p.push("The proposing agent's catalog id is needed."), "");
   const reviewers = arr(r.reviewers).filter((x): x is string => typeof x === "string" && AGENT.test(x));
@@ -114,6 +121,8 @@ export function parseProposal(raw: unknown): Parsed<ProposalInput> {
   if (evidence.some((e) => e.kind === "link" && !/^https:\/\//.test(e.ref))) p.push("Evidence links must be https.");
   const assumptions = arr(r.assumptions).map((x) => text(x, 2, 300)).filter((x): x is string => x !== null);
   if (assumptions.length !== arr(r.assumptions).length || assumptions.length > 12) p.push("Assumptions must be up to 12 short sentences.");
+  // The reason travels with the decision as its first assumption, so it shows wherever the details do.
+  if (noGoal.ok && noGoal.value && !assumptions.some((a) => a.startsWith(NO_GOAL_PREFIX))) assumptions.unshift(noGoalLine(noGoal.value));
   const benefits = need(text(r.benefits, 4, 2000), "Expected benefits are needed.");
   const costs = arr(r.costs).map(obj).map((c) => ({
     label: text(c.label, 2, 120) ?? "",

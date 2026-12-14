@@ -125,6 +125,15 @@ for (const width of [1512, 390]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await form.screenshot({ path: join(OUT, `form-ready-${width}.png`) });
     }
+    // Every new mission names the goal it serves, or says why it serves none (cohesion P0, 2026-12-14).
+    const plan = form.getByRole("button", { name: "Plan mission" });
+    await expect(form).toContainText("Goal it serves");
+    await expect(plan).toBeDisabled();
+    await form.locator("select").first().selectOption("none");
+    await form.getByPlaceholder("it keeps Atlas itself running").fill("it keeps Atlas itself running");
+    if ((await form.locator("textarea").inputValue()).trim().length >= 12) await expect(plan).toBeEnabled();
+    await form.screenshot({ path: join(OUT, `form-goal-${width}.png`) });
+    await expect(card.locator(".exec-goal-top").first()).toContainText("No goal");
     await card.locator(".exec-goal-top", { hasText: "ATLAS-001" }).click();
     await settle(page, 1);
     const dry = card.locator(".exec-goal").filter({ hasText: "ATLAS-001" });

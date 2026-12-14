@@ -308,6 +308,8 @@ export interface MissionRequest {
    * the mission to that goal's atlas.goals row and refuses it unless the objective is active.
    */
   goalCode?: string;
+  /** Why this mission serves no goal; kept as its first constraint ("No goal, because ..."). Not with goalCode. */
+  noGoalReason?: string;
   classification?: MissionClassification;
 }
 
