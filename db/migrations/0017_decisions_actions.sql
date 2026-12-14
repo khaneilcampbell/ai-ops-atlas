@@ -157,3 +157,16 @@ CREATE TRIGGER action_verifications_append_only BEFORE UPDATE OR DELETE ON atlas
 ALTER TABLE atlas.outcome_evaluations
   ADD COLUMN mission_id uuid REFERENCES atlas.missions (id) ON DELETE SET NULL;
 CREATE INDEX outcome_evaluations_mission ON atlas.outcome_evaluations (mission_id) WHERE mission_id IS NOT NULL;
+
+-- The site's role (db/roles.sql). Added after 0017 was first applied in production (2026-12-13), where
+-- the same grants were run by hand: without them the site could not read the decision tables.
+-- History stays append-only: no delete for anyone, and no update on events or verifications.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'atlas_app') THEN
+    GRANT SELECT, INSERT ON atlas.decision_events, atlas.action_verifications TO atlas_app;
+    GRANT SELECT, INSERT, UPDATE ON atlas.mission_actions TO atlas_app;
+    GRANT USAGE ON SEQUENCE atlas.decision_code_seq TO atlas_app;
+  END IF;
+END
+$$;
