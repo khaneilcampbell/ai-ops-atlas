@@ -33,7 +33,7 @@ const draft = (): Pick<StrategySeed, "id" | "status" | "targetDate" | "ownerConf
 // Khaneil, 2026-12-08: his goals are private to him. This file is public, so it holds only
 // placeholders ("Career goal 1"); his own wording, success criteria and notes live in atlas.goals
 // (Supabase, read only through the owner-only routes on the signed-in web page) and lay over these.
-const PRIVATE_WORDING = "Your wording is private: it's stored in your Atlas database and shows on the signed-in Atlas web page.";
+export const PRIVATE_WORDING = "Your wording is private: it's stored in your Atlas database and shows on the signed-in Atlas web page.";
 const PRIVATE_CRITERIA = "Kept private in your Atlas database.";
 
 const PERSONAL_AMOUNT = "Amount left blank on purpose: you enter it in Atlas when you confirm this goal.";
