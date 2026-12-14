@@ -56,8 +56,12 @@ export type Sensitivity = (typeof SENSITIVITIES)[number];
 export const KPI_KINDS = ["reliability", "quality", "cost", "throughput", "other"] as const;
 export type KpiKind = (typeof KPI_KINDS)[number];
 
-/** Telemetry sources the app can compute an observed KPI value from. */
-export const KPI_MEASURES = ["run_success_rate", "runs_last_30d", "avg_duration_minutes", "month_spend_usd"] as const;
+/**
+ * How Atlas can measure a KPI. The first four come from run telemetry the app reads; the last four are
+ * figures the Atlas database records and the work reports judge (ops/self-reports/engine.cjs MEASURES):
+ * verified mission deliverables, goal contributions, reviews passed by another agent, memory Khaneil verified.
+ */
+export const KPI_MEASURES = ["run_success_rate", "runs_last_30d", "avg_duration_minutes", "month_spend_usd", "verified_deliverables", "goal_contributions", "reviews_passed", "verified_memory"] as const;
 export type KpiMeasure = (typeof KPI_MEASURES)[number];
 
 export interface Kpi {

@@ -39,6 +39,7 @@ import {
 } from "../src/library/model";
 import { classify, extensionOf, isCategory, type ArtifactCategory } from "../src/library/taxonomy";
 import { bundleKeyOf } from "../src/library/bundles";
+import { signatureProblem } from "../src/library/signatures";
 import { collectionById } from "../src/library/collections";
 import { CONFIDENTIALITY, contractProblem, contractWarnings, type Confidentiality } from "../src/library/contract";
 import { reportLine, validReport, type AgentReport } from "../src/reports/model";
@@ -346,6 +347,9 @@ async function ingestOne(env: OutputsEnv, src: IngestSource, a: IngestArtifact, 
   const now = opts.now ?? Date.now;
   const bytes = bytesOf(a);
   if (bytes.length > MAX_FILE_BYTES) return { artifact: a.id, message: `File is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.` };
+  // A file whose first bytes disagree with its claimed type is refused before anything is written.
+  const signature = signatureProblem(a.mime, bytes);
+  if (signature) return { artifact: a.id, message: signature };
   const checksum = await sha256(bytes);
   const ingestKey = await ingestKeyOf(src, a.id);
 

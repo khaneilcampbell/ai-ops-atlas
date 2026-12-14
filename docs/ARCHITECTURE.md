@@ -37,7 +37,7 @@ From the outside in. **A layer may import from layers below it, never above.**
 | --- | --- | --- | --- |
 | Screens | `views/`, `components/`, `App.tsx` | React components, 3D scenes, panels | everything below |
 | 3D world data | `views/map3d/*Plan.ts`, `views/office/*Plan.ts`, `mapLayout.ts` (moving to `src/world/` in a later phase) | positions, footprints, routes, building shapes as plain data | domain, shared |
-| Domain | `registry/`, `catalog/`, `tasks/`, `workflows/`, `execution/`, `missions/`, `executive/`, `operations/`, `business/`, `finance/`, `intel/`, `intelligence/`, `interaction/`, `routine/`, `lifestyle/`, `socialIntelligence/`, `intelGraph/`, ... | rules and decisions as plain functions and small stores | other domain modules, shared |
+| Domain | `registry/`, `catalog/`, `tasks/`, `workflows/`, `execution/`, `missions/`, `executive/`, `operations/`, `business/`, `finance/`, `intel/`, `intelligence/`, `interaction/`, `routine/`, `lifestyle/`, `socialIntelligence/`, `intelGraph/`, `intelInbox/`, ... | rules and decisions as plain functions and small stores | other domain modules, shared |
 | Shared | `lib/` | storage, site requests, time, search, environment | nothing in `src/` above it |
 
 Known exceptions on `main` (audit H1/H2, being removed, not to be copied): `registry/agentStatus.ts`,

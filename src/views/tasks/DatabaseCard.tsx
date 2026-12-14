@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CopyValue } from "../../components/bits";
 import { canDecide, decide, reviewMemory, useDataOverview, type OverviewState } from "../../data/client";
-import { APPROVAL_KIND_LABEL, AREA_LABEL, type ApprovalRow, type DataOverview, type FactTable, type LinkRow, type RunRow } from "../../data/records";
+import { APPROVAL_KIND_LABEL, AREA_LABEL, type ApprovalRow, type DataOverview, type FactTable, type LinkRow, type RunRow, proposedFields } from "../../data/records";
 import { relative } from "../../lib/time";
 import { formatDateTime } from "../../lib/timezone";
 import { DataHealthSection } from "./DataHealth";
@@ -202,6 +202,7 @@ function Approval({ a, link, refresh, onDecide }: { a: ApprovalRow; link: (id: s
       setBusy(false);
     }
   };
+  const changes = proposedFields(a);
   return (
     <li className="list-row db-approval">
       <span className="grow">
@@ -211,11 +212,11 @@ function Approval({ a, link, refresh, onDecide }: { a: ApprovalRow; link: (id: s
           {a.expires_at ? ` · expires ${formatDateTime(a.expires_at)}` : ""}
         </div>
         {a.context && <div className="db-text muted">{a.context}</div>}
-        {a.payload && (
+        {changes && (
           <ul className="db-changes">
-            {Object.entries(a.payload.fields).map(([k, v]) => (
+            {changes.map(([k, v]) => (
               <li key={k}>
-                <b>{k.replace(/_/g, " ")}</b> → {v ?? "cleared"}
+                <b>{k.replace(/_/g, " ")}</b> → {v == null ? "cleared" : String(v)}
               </li>
             ))}
           </ul>
