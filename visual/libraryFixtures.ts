@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import type { IngestBody } from "../src/library/model";
-import { exampleDocument, exampleWorkbook } from "../src/library/officeFiles";
+import { exampleDeck, exampleDocument, exampleWorkbook } from "../src/library/officeFiles";
 
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 
@@ -140,6 +140,7 @@ export function librarySamples(now: number): LibrarySample[] {
         source: src("atlas-engineering-review", "dev-gh-run-501", 5, { via: "github-actions", workflow: "release-notes", runUrl: "https://github.com/example/atlas/actions/runs/501" }),
         artifacts: [
           { id: "review.docx", title: "Release review (example)", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", summary: "Example Word document.", base64: b64(exampleDocument([{ h: 1, text: "Release review" }, { p: "Development example. Three changes shipped; one needs a follow-up.", bold: true }, { h: 2, text: "Changes" }, { table: [["Change", "Risk", "Result"], ["Library viewers", "Low", "Shipped"], ["Updater copy", "Medium", "Follow-up"]] }, { h: 2, text: "Follow-ups" }, { p: "Check the updater text on the Mac app after the next build." }])) },
+          { id: "review.pptx", title: "Q4 business review (example)", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", summary: "Example PowerPoint deck.", base64: b64(exampleDeck([{ title: "Q4 business review", bullets: ["Development example deck"], notes: "Open with the headline numbers." }, { title: "Results", bullets: ["Revenue up 18% on Q3", "Two new wholesale accounts", "Checkout fix shipped Dec 2"], notes: "Lead with the checkout fix, then the accounts." }, { title: "Pipeline", table: [["Stage", "Deals", "Value"], ["Qualified", "6", "$14,200"], ["Proposal", "3", "$9,800"], ["Won", "2", "$5,100"]] }, { title: "Next steps", bullets: ["Restart checkout emails", "Review ad caps in January"] }])) },
           { id: "deploy.log", title: "Deploy log (example).log", mime: "text/plain", summary: "Example build log.", text: "2026-12-04 12:00:01 INFO Build started\n2026-12-04 12:00:40 WARN Bundle over 500 KB: map3d\n2026-12-04 12:01:12 ERROR Upload failed (retrying)\n2026-12-04 12:01:20 INFO Upload done\n" },
           { id: "workflow.yaml", title: "Workflow config (example).yaml", mime: "application/x-yaml", summary: "Example YAML.", text: "# Example workflow\nname: release-notes\nstatus: active # published\nsteps:\n  - build\n  - publish\nretries: 3\n" },
           { id: "preview.html", title: "Status page (example).html", mime: "text/html", summary: "Example HTML, shown sandboxed.", text: "<h1 style=\"font-family:sans-serif;color:#294237\">Status: all good</h1><p>Example page.</p><script>document.body.innerHTML='script ran'</script><img src=\"https://example.com/track.png\" alt=\"\">" },

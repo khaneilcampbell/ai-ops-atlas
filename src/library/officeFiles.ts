@@ -1,4 +1,4 @@
-// Read-only previews of Office files (XLSX workbooks, DOCX documents) in the page, with no new
+// Read-only previews of Office files (XLSX workbooks, DOCX documents, PPTX decks) in the page, with no new
 // dependency: a small ZIP reader (the browser's own DecompressionStream does the inflating) and
 // tolerant XML extraction. Nothing is written back and nothing is executed: formulas are shown as
 // their stored values (marked as formulas), macros and external links are ignored, and only the
@@ -252,6 +252,112 @@ export async function readDocument(b: Uint8Array): Promise<{ blocks: DocBlock[];
   return { blocks, truncated };
 }
 
+// --- PPTX ---
+
+export interface SlideShape {
+  kind: "title" | "text" | "table" | "image";
+  /** Paragraphs for title and text shapes. */
+  paragraphs?: string[];
+  rows?: string[][];
+  /** For an image: its path inside the file (ppt/media/...) and alt text, read only when shown. */
+  media?: string;
+  alt?: string;
+}
+export interface Slide {
+  /** 1-based, in the deck's own order (presentation.xml), not the file names. */
+  number: number;
+  title: string;
+  shapes: SlideShape[];
+  notes: string;
+  hidden: boolean;
+}
+
+export const MAX_SLIDES = 500;
+
+/** Resolves a relationship target ("../media/image1.png") against the part that points to it. */
+export function partPath(from: string, target: string): string {
+  if (target.startsWith("/")) return target.slice(1);
+  const parts = from.split("/").slice(0, -1);
+  for (const seg of target.split("/")) {
+    if (seg === "..") parts.pop();
+    else if (seg && seg !== ".") parts.push(seg);
+  }
+  return parts.join("/");
+}
+
+/** Relationship id -> { target part, type } for a part, from its _rels file. External targets are dropped. */
+async function relsOf(b: Uint8Array, entries: ZipEntry[], part: string): Promise<Map<string, { target: string; type: string }>> {
+  const dir = part.split("/").slice(0, -1).join("/");
+  const name = part.split("/").pop();
+  const xml = await readText(b, entries, `${dir}/_rels/${name}.rels`);
+  const out = new Map<string, { target: string; type: string }>();
+  for (const m of (xml ?? "").matchAll(/<Relationship\b([^>]*)\/?>/g)) {
+    const attr = (k: string) => new RegExp(`\\b${k}="([^"]*)"`).exec(m[1])?.[1] ?? "";
+    if (attr("TargetMode") === "External") continue; // linked files and web images are never fetched
+    out.set(attr("Id"), { target: partPath(part, xmlDecode(attr("Target"))), type: attr("Type") });
+  }
+  return out;
+}
+
+const paragraphsOf = (xml: string) => [...xml.matchAll(/<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g)].map((p) => texts(p[1], "a:t")).filter((t) => t.trim());
+
+/**
+ * A PowerPoint deck read for its content: each slide's title, text boxes, tables, pictures (by
+ * path, loaded only when shown) and speaker notes, in presentation order. Layout, animation, embedded
+ * objects, macros and links to outside files are ignored, so this is an approximate preview.
+ */
+export async function readPresentation(b: Uint8Array): Promise<{ slides: Slide[]; truncated: boolean }> {
+  const entries = zipEntries(b);
+  const pres = await readText(b, entries, "ppt/presentation.xml");
+  if (!pres) throw new Error("This isn't a PowerPoint deck (no ppt/presentation.xml).");
+  const rels = await relsOf(b, entries, "ppt/presentation.xml");
+  const ids = [...pres.matchAll(/<p:sldId\b[^>]*\br:id="([^"]+)"/g)].map((m) => m[1]);
+  const truncated = ids.length > MAX_SLIDES;
+  const slides: Slide[] = [];
+  for (const [i, rid] of ids.slice(0, MAX_SLIDES).entries()) {
+    const part = rels.get(rid)?.target;
+    if (!part) continue;
+    const xml = await readText(b, entries, part);
+    if (xml == null) continue;
+    const srels = await relsOf(b, entries, part);
+    const shapes: SlideShape[] = [];
+    let title = "";
+    const re = /<p:sp>([\s\S]*?)<\/p:sp>|<p:pic>([\s\S]*?)<\/p:pic>|<p:graphicFrame>([\s\S]*?)<\/p:graphicFrame>/g;
+    for (const m of xml.matchAll(re)) {
+      if (m[1] !== undefined) {
+        const paragraphs = paragraphsOf(m[1]);
+        if (!paragraphs.length) continue;
+        const isTitle = /<p:ph\b[^>]*type="(title|ctrTitle)"/.test(m[1]);
+        if (isTitle && !title) title = paragraphs.join(" ");
+        shapes.push({ kind: isTitle ? "title" : "text", paragraphs });
+      } else if (m[2] !== undefined) {
+        const rel = srels.get(/<a:blip\b[^>]*r:embed="([^"]+)"/.exec(m[2])?.[1] ?? "");
+        const alt = xmlDecode(/<p:cNvPr\b[^>]*descr="([^"]*)"/.exec(m[2])?.[1] ?? "");
+        if (rel) shapes.push({ kind: "image", media: rel.target, alt });
+      } else if (m[3] !== undefined && /<a:tbl>/.test(m[3])) {
+        const rows = [...m[3].matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/g)].map((tr) => [...tr[1].matchAll(/<a:tc\b[^>]*>([\s\S]*?)<\/a:tc>/g)].map((tc) => paragraphsOf(tc[1]).join("\n")));
+        if (rows.length) shapes.push({ kind: "table", rows });
+      }
+    }
+    const notesRel = [...srels.values()].find((r) => r.type.endsWith("/notesSlide"));
+    let notes = "";
+    if (notesRel) {
+      const nx = (await readText(b, entries, notesRel.target)) ?? "";
+      notes = [...nx.matchAll(/<p:sp>([\s\S]*?)<\/p:sp>/g)].filter((s) => /<p:ph\b[^>]*type="body"/.test(s[1])).map((s) => paragraphsOf(s[1]).join("\n")).join("\n");
+    }
+    slides.push({ number: i + 1, title: title || `Slide ${i + 1}`, shapes, notes, hidden: /<p:sld\b[^>]*\bshow="(0|false)"/.test(xml) });
+  }
+  return { slides, truncated };
+}
+
+/** The bytes of one picture in a deck, by the path readPresentation gave. Only paths under ppt/media/. */
+export async function presentationMedia(b: Uint8Array, path: string): Promise<Uint8Array> {
+  if (!/^ppt\/media\/[^/]+$/.test(path)) throw new Error("That picture isn't part of the deck.");
+  const e = zipEntries(b).find((x) => x.name === path);
+  if (!e) throw new Error("That picture is missing from the deck.");
+  return zipRead(b, e);
+}
+
 // --- Writing small test files (tests and the development examples only) ---
 
 /** A STORED (uncompressed) ZIP of the given parts. Used to build real example workbooks and documents. */
@@ -322,4 +428,30 @@ export function exampleDocument(blocks: ({ h: number; text: string } | { p: stri
     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
     "word/document.xml": `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`,
   });
+}
+
+/** A minimal real PPTX: slides with a title, bullet text, optional notes and an optional table. */
+export function exampleDeck(slides: { title: string; bullets?: string[]; notes?: string; table?: string[][] }[]): Uint8Array {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+  const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const para = (t: string) => `<a:p><a:r><a:t>${esc(t)}</a:t></a:r></a:p>`;
+  const parts: Record<string, string> = {
+    "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/></Types>`,
+    // Listed in reverse file order on purpose: presentation order wins over file names.
+    "ppt/presentation.xml": `<?xml version="1.0" encoding="UTF-8"?><p:presentation ${NS}><p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 1}"/>`).join("")}</p:sldIdLst></p:presentation>`,
+    "ppt/_rels/presentation.xml.rels": `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${slides.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/slide" Target="slides/slide${slides.length - i}.xml"/>`).join("")}</Relationships>`,
+  };
+  slides.forEach((s, i) => {
+    const n = slides.length - i;
+    const title = `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody>${para(s.title)}</p:txBody></p:sp>`;
+    const body = s.bullets?.length ? `<p:sp><p:nvSpPr><p:cNvPr id="3" name="Body"/><p:cNvSpPr/><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr><p:txBody>${s.bullets.map(para).join("")}</p:txBody></p:sp>` : "";
+    const table = s.table ? `<p:graphicFrame><a:graphic><a:graphicData><a:tbl>${s.table.map((r) => `<a:tr>${r.map((c) => `<a:tc><a:txBody>${para(c)}</a:txBody></a:tc>`).join("")}</a:tr>`).join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>` : "";
+    parts[`ppt/slides/slide${n}.xml`] = `<?xml version="1.0" encoding="UTF-8"?><p:sld ${NS}><p:cSld><p:spTree>${title}${body}${table}</p:spTree></p:cSld></p:sld>`;
+    if (s.notes) {
+      parts[`ppt/slides/_rels/slide${n}.xml.rels`] = `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="${REL}/notesSlide" Target="../notesSlides/notesSlide${n}.xml"/></Relationships>`;
+      parts[`ppt/notesSlides/notesSlide${n}.xml`] = `<?xml version="1.0" encoding="UTF-8"?><p:notes ${NS}><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody>${para(s.notes)}</p:txBody></p:sp></p:spTree></p:cSld></p:notes>`;
+    }
+  });
+  return storedZip(parts);
 }

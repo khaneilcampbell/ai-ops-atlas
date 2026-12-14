@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canChangeLibrary, canOpenOnMac, closeLibrary, libraryOpenedFor, openLibrary, fetchOutput, fetchOutputs, fetchTextPreview, imageSource, libraryAvailability, openOnMac, reconcileReportsOnce, saveOnMac, WEBSITE_SYNC_OFF, type Ask } from "./client";
+import { canChangeLibrary, canOpenOnMac, closeLibrary, libraryOpenedFor, libraryRequestedDocument, openLibrary, fetchOutput, fetchOutputs, fetchTextPreview, imageSource, libraryAvailability, openOnMac, reconcileReportsOnce, saveOnMac, WEBSITE_SYNC_OFF, type Ask } from "./client";
 
 // The Mac app reads the Library through its Rust shell (src-tauri/src/library.rs) with the website
 // sync key. These check what the drawer asks for and how each answer becomes what it shows.
@@ -83,6 +83,27 @@ describe("opening the drawer for one agent", () => {
     expect(libraryOpenedFor()).toBe("");
     openLibrary();
     expect(libraryOpenedFor()).toBe("");
+    closeLibrary();
+  });
+});
+
+describe("opening one exact document", () => {
+  beforeEach(() => { vi.stubGlobal("document", { activeElement: null }); vi.stubGlobal("HTMLElement", class {}); });
+  afterEach(() => vi.unstubAllGlobals());
+  const ID = "out_0123456789abcdef0123";
+  it("asks for the document by its canonical id, also when the drawer is already open", () => {
+    const before = libraryRequestedDocument().n;
+    openLibrary({ id: ID });
+    expect(libraryRequestedDocument()).toEqual({ id: ID, n: before + 1 });
+    openLibrary({ id: ID }); // already open: still counts, so the same link opens it again
+    expect(libraryRequestedDocument().n).toBe(before + 2);
+    closeLibrary();
+    expect(libraryRequestedDocument().id).toBe("");
+  });
+  it("ignores anything that isn't an output id", () => {
+    const before = libraryRequestedDocument();
+    openLibrary({ id: "../../etc/passwd" });
+    expect(libraryRequestedDocument()).toEqual(before);
     closeLibrary();
   });
 });

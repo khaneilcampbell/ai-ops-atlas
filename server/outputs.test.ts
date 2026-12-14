@@ -74,6 +74,19 @@ async function list(env: OutputsEnv, qs = ""): Promise<ListPage> {
 }
 
 describe("Output Library ingestion", () => {
+  it("refuses a file whose first bytes don't match its claimed type, and writes nothing for it", async () => {
+    const { env, objects } = setup();
+    const fake = Buffer.from("<html><script>alert(1)</script></html>").toString("base64");
+    const res = await receiveOutputs(hook(body({}, [{ id: "brief.pdf", title: "Brief", mime: "application/pdf", base64: fake }, { id: "ok.csv", title: "Scores", mime: "text/csv", text: csv }])), env, noSleep);
+    expect(res.status).toBe(202);
+    const out = (await res.json()) as { results: { artifact: string; storage?: string; message?: string }[] };
+    expect(out.results[0]).toMatchObject({ artifact: "brief.pdf", message: expect.stringMatching(/says it is a PDF/) });
+    expect(out.results[0].storage).toBeUndefined();
+    expect(out.results[1]).toMatchObject({ artifact: "ok.csv", storage: "saved" });
+    expect(objects.size).toBe(1);
+    expect((await list(env)).outputs.map((o) => o.latest.title)).toEqual(["Scores"]);
+  });
+
   it("stores a real file, lists it, previews it and downloads the same bytes", async () => {
     const { env, objects } = setup();
     const res = await receiveOutputs(hook(body()), env, noSleep);
