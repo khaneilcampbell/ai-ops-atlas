@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { announceChange, useRefreshOnChange } from "../entities/changes";
 import { isHostedWeb, isTauri } from "../lib/env";
+import type { LedgerState } from "../commerce/journey";
+import type { PaymentTotals } from "../commerce/payments";
 import type { DataHealth } from "./health";
 import type { AgentMemory } from "./memory";
 import type { AskAnswer, MemoryCenter } from "./memoryIntel";
@@ -214,4 +216,30 @@ export function useDataHealth(open: boolean): { data: DataHealthState; refresh: 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   useRefreshOnChange(["memory", "approval", "run"], refresh, open);
   return { data, refresh };
+}
+
+/**
+ * The Stripe-verified payment ledger (atlas.commerce_payments) since `since`, for the revenue Journey
+ * card on Business > Overview. Web page only; the Mac app shows where to find it.
+ */
+export async function fetchCommercePayments(since: string, fetcher: typeof fetch = fetch): Promise<LedgerState> {
+  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "Verified revenue shows on the Atlas web page." : "Verified revenue shows on the hosted Atlas page." };
+  const q = new URLSearchParams({ since, until: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) });
+  const r = await fetcher(`/api/data/commerce-payments?${q}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The payment ledger isn't reachable." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  return { state: "ready", totals: (body as unknown as { totals: PaymentTotals }).totals };
+}
+
+export function useCommercePayments(since: string): LedgerState {
+  const [data, setData] = useState<LedgerState>({ state: "loading" });
+  useEffect(() => {
+    let live = true;
+    fetchCommercePayments(since)
+      .then((d) => live && setData(d))
+      .catch((e: unknown) => live && setData({ state: "error", message: e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e) }));
+    return () => { live = false; };
+  }, [since]);
+  return data;
 }

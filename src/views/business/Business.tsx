@@ -114,7 +114,7 @@ export function BusinessView() {
         {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => go(t.id)}>{t.label}</button>)}
       </div>
 
-      {tab === "overview" && <OverviewTab o={o} filter={filter} go={go} />}
+      {tab === "overview" && <OverviewTab o={o} filter={filter} go={go} products={data.products} />}
       {tab === "objectives" && <ObjectivesTab data={data} agentName={agentName} />}
       {tab === "goals" && <GoalsTab o={o} data={data} filter={filter} agentName={agentName} />}
       {tab === "pipeline" && <PipelineTab data={data} o={o} filter={filter} agentName={agentName} />}
