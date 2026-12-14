@@ -438,6 +438,7 @@ function agentReport(agent, ctx) {
   const fig = { readable: !!readable, linked, partial: state === 'partial' || ghCutLeft.length > 0, runs: tot.runs, ok: tot.ok, finished, successRate, database: db, windows: windows.join('; ') || 'None', runSources, blockerCount: blockers };
   detail.metrics = metricsOf(agent, ctx, fig);
   detail.evaluation = kpisOf(agent, fig);
+  detail.layers = layersOf(agent, ctx, fig, detail);
   detail.briefing = briefingOf(agent.name, detail.metrics, detail.health, detail.evaluation, recs);
   return { row, recs, runs, schedules, busy: busyOf(runs, schedules, tz), detail };
 }
@@ -560,12 +561,38 @@ function rateTarget(k) {
  * evidence: a reliability KPI with a success-rate target is judged from its runs once there are enough of
  * them. Every other KPI shows the related evidence (if any) and stays unscored rather than guessed.
  */
-const SCORE_METHOD = 'Each KPI from the catalog is Met or Not met against its own target, from evidence Atlas reads (sample of at least ' + KPI_MIN_SAMPLE + ' runs). All KPIs weigh the same. The overall score is the share of KPIs met, shown only when every KPI could be judged.';
+const SCORE_METHOD = 'Each KPI from the catalog is Met or Not met against its own target, from evidence Atlas reads (a run success rate from at least ' + KPI_MIN_SAMPLE + ' runs, or a figure the Atlas database records when the KPI names a measure). All KPIs weigh the same. The overall score is the share of KPIs met, shown only when every KPI could be judged.';
+/**
+ * Figures the Atlas database records that a catalog KPI may name as its `measure` (Business Operations
+ * activation, Khaneil 2026-12-11). A KPI with a measure and a numeric target_value is judged from that
+ * figure in the report window; any other KPI stays unscored rather than guessed. Mission figures need the
+ * mission tables (workRecorded); the rest need only the database.
+ */
+const MEASURES = {
+  verified_deliverables: { label: 'Verified deliverables', of: (db) => db.deliverablesVerified, mission: true },
+  goal_contributions: { label: 'Goal contributions', of: (db) => (db.goalTasks || 0) + (db.goalRuns || 0), mission: true },
+  reviews_passed: { label: 'Reviews passed by another agent', of: (db) => db.feedbackPassed, mission: false },
+  verified_memory: { label: 'Memory items Khaneil verified', of: (db) => db.memoryVerified, mission: false },
+  runs_last_30d: { label: 'Runs recorded', of: (db) => db.runs, mission: false },
+  // Run-telemetry measures from src/registry/types.ts KPI_MEASURES: judged by kind below, not from the database.
+  run_success_rate: null, avg_duration_minutes: null, month_spend_usd: null,
+};
 function kpisOf(agent, f) {
   const list = (agent.kpis || []).filter((k) => k && k.name);
+  const db = f.database || {};
   const kpis = list.map((k) => {
     const base = { name: k.name, kind: k.kind || 'other', target: k.target || NOT_DOCUMENTED, basis: k.basis || '' };
     const evidence = f.readable && f.finished ? f.ok + ' of ' + f.finished + ' finished runs succeeded (' + f.successRate + '%), ' + f.windows : f.readable ? 'No finished runs in ' + f.windows : f.linked ? 'Run sources not read this cycle' : 'No workflow linked';
+    if (k.measure && !(k.measure in MEASURES)) return { ...base, state: 'Not scored', evidence: 'Unknown measure ' + k.measure, sample: 0, why: 'measure must be one of ' + Object.keys(MEASURES).join(', ') };
+    const ms = k.measure ? MEASURES[k.measure] : null;
+    if (ms) {
+      const t = Number(k.targetValue);
+      if (!(k.targetValue !== '' && k.targetValue != null && Number.isFinite(t))) return { ...base, state: 'Not scored', evidence: ms.label + ' is recorded but the KPI has no numeric target_value', sample: 0, why: 'Add target_value to judge it' };
+      if (!db.connected) return { ...base, state: 'Not enough evidence', evidence: 'Atlas database ' + (db.note || 'not connected'), sample: 0, why: ms.label + ' could not be read' };
+      if (ms.mission && !db.workRecorded) return { ...base, state: 'Not enough evidence', evidence: 'Mission tables not in the database yet', sample: 0, why: ms.label + ' is not recorded yet' };
+      const v = Number(ms.of(db)) || 0;
+      return { ...base, state: v >= t ? 'Met' : 'Not met', evidence: ms.label + ': ' + v + ' in ' + (db.windowDays || 30) + ' days (Atlas database)', sample: v, why: 'Target at least ' + t + (k.unit ? ' ' + k.unit : '') };
+    }
     if (k.kind === 'reliability') {
       const t = rateTarget(k);
       if (t == null) return { ...base, state: 'Not scored', evidence: 'Related: ' + evidence, sample: f.finished || 0, why: 'Target is not a run success rate, so Atlas can\'t judge it automatically' };
@@ -578,6 +605,43 @@ function kpisOf(agent, f) {
   const score = kpis.length && judged.length === kpis.length ? Math.round((judged.filter((k) => k.state === 'Met').length / kpis.length) * 100) : null;
   return { kpis, score, method: SCORE_METHOD, judged: judged.length,
     verdict: !kpis.length ? 'No KPIs in its catalog entry' : score != null ? 'Overall ' + score + '% of KPIs met' : judged.length + ' of ' + plural(kpis.length, 'KPI') + ' could be judged: no overall score until every KPI has evidence' };
+}
+
+/**
+ * Seven separate layers of one agent's standing (Khaneil's Business Operations brief, 2026-12-11):
+ * infrastructure, execution, data completeness, KPI evidence, deliverable quality, organizational impact
+ * and commercial outcomes. Each is read from its own source and never implies the next: a connected source
+ * is not complete data, a run is not a deliverable, a deliverable is not a sale. A layer Atlas cannot read
+ * says so instead of showing 0.
+ */
+const LAYERS = ['infrastructure', 'execution', 'data_completeness', 'kpi_evidence', 'deliverable_quality', 'organizational_impact', 'commercial_outcomes'];
+function layersOf(agent, ctx, f, d) {
+  const layer = (id, label, status, value, method, source, evidence) => ({ id, label, status, statusLabel: STATUS[status], value, method, source, evidence: evidence || '' });
+  const health = d.health || [], db = f.database || {}, dbs = databaseStatus(ctx.atlas);
+  const runSrc = health.filter((h) => h.source !== 'Atlas database' && h.source !== 'Atlas catalog');
+  const bad = health.filter((h) => h.status !== 'available');
+  // 1 infrastructure: can each source this agent uses be reached this cycle?
+  const infra = !runSrc.length && dbs !== 'available' ? 'unavailable' : bad.length === 0 ? 'available' : bad.length === health.length ? 'unavailable' : 'partial';
+  const l1 = layer('infrastructure', 'Infrastructure availability', infra, (health.length - bad.length) + ' of ' + plural(health.length, 'source') + ' reachable', 'Sources read this cycle (GitHub Actions, n8n, Atlas database, catalog): reachable or not', 'Source health', bad.map((h) => h.source + ' ' + h.label.toLowerCase()).join('; '));
+  // 2 execution: did its workflows run and succeed?
+  const exec = !f.linked ? 'not-applicable' : !f.readable ? 'unavailable' : f.finished ? 'available' : 'not-recorded';
+  const l2 = layer('execution', 'Workflow execution reliability', exec, !f.linked ? 'No workflow linked' : !f.readable ? 'Runs not read' : f.finished ? f.successRate + '% of ' + plural(f.finished, 'finished run') + ' succeeded' : 'No finished runs in the window', 'Succeeded / (succeeded + failed) over every workflow it runs; a routine run counts as a run, never as work done', f.runSources || 'GitHub Actions, n8n', f.windows || '');
+  // 3 data completeness: how much of what it uses could be read?
+  const cp = d.completeness || {};
+  const l3 = layer('data_completeness', 'Data completeness', cp.pct == null ? 'not-applicable' : cp.pct === 100 ? 'available' : cp.pct > 0 ? 'partial' : 'unavailable', cp.pct == null ? 'No sources to read' : cp.label, cp.method || COMPLETENESS_METHOD, 'Source health', '');
+  // 4 KPI evidence: how many of its KPIs have an evidence source at all?
+  const kp = (d.evaluation && d.evaluation.kpis) || [];
+  const withEvidence = kp.filter((k) => k.state !== 'Not scored').length;
+  const l4 = layer('kpi_evidence', 'KPI evidence completeness', !kp.length ? 'not-documented' : withEvidence === kp.length ? 'available' : withEvidence ? 'partial' : 'unavailable', !kp.length ? 'No KPIs in the catalog' : withEvidence + ' of ' + plural(kp.length, 'KPI') + ' with an evidence source; ' + kp.filter((k) => k.state === 'Met' || k.state === 'Not met').length + ' judged', 'KPIs from registry.goals.kpis that Atlas reads evidence for (a run success rate or a recorded measure); "Not scored" means no source yet', 'Catalog and Atlas database', kp.filter((k) => k.state === 'Not scored').map((k) => k.name).join('; '));
+  // 5 deliverable quality: of its mission deliverables, how many were verified?
+  const dq = dbs !== 'available' ? dbs : !db.workRecorded ? 'not-recorded' : 'available';
+  const l5 = layer('deliverable_quality', 'Deliverable quality', dq, dq !== 'available' ? STATUS[dq] : (db.deliverablesVerified || 0) + ' of ' + plural(db.deliverables || 0, 'deliverable') + ' verified; ' + (db.feedbackPassed || 0) + ' of ' + plural(db.feedback || 0, 'review') + ' passed', 'Mission deliverables marked verified (dry runs left out) and reviews passed by a different agent, in the window', 'Atlas database', dq !== 'available' ? (ctx.atlas && ctx.atlas.note) || '' : '');
+  // 6 organizational impact: work that served a goal, a mission task or a decision.
+  const oi = dbs !== 'available' ? dbs : !db.workRecorded ? 'not-recorded' : 'available';
+  const l6 = layer('organizational_impact', 'Organizational impact', oi, oi !== 'available' ? STATUS[oi] : plural((db.goalTasks || 0) + (db.goalRuns || 0), 'goal contribution') + ', ' + plural(db.tasksCompleted || 0, 'mission task') + ' completed, ' + plural(db.memoryVerified || 0, 'verified memory item'), 'Tasks whose mission serves a goal, runs linked to a goal, completed mission tasks and memory Khaneil verified; proposals and decisions are not read yet', 'Atlas database', '');
+  // 7 commercial outcomes: verified sales only. No source is connected to this report yet, so it never reads as 0.
+  const l7 = layer('commercial_outcomes', 'Actual commercial outcomes', 'not-recorded', 'Not read: verified paid orders are not connected to this report', 'Only verified paid orders (Stripe) against the initiative milestone would count; counts, deliverables and recommendations never do', 'None connected', 'src/commerce/initiative.ts milestone; the Stripe ledger (atlas.commerce_payments, draft PR #694) is not merged or read here yet');
+  return [l1, l2, l3, l4, l5, l6, l7];
 }
 
 /** A short briefing made only of figures in this report, each with its source. No model writes it. */
@@ -827,6 +891,11 @@ function buildPdf(c) {
         for (const kk of ev.kpis) para(kk.name + ': ' + kk.evidence + (kk.why ? '. ' + kk.why : ''), 7.5, false, '#374151');
       }
       if (ev) para((ev.score != null ? 'Score ' + ev.score + '%. ' : 'No overall score. ') + ev.verdict + '. ' + ev.method, 7.5, false, P.grey);
+      if ((soloD.layers || []).length) {
+        sub('Seven layers, each read on its own (a reachable source is not complete data; a run is not a sale)', 30);
+        table([{ x: X0, w: 150, t: 'Layer' }, { x: X0 + 150, w: 90, t: 'Status' }, { x: X0 + 240, w: X1 - X0 - 240, t: 'What was read' }],
+          soloD.layers.map((l) => Object.assign([l.label, l.statusLabel, l.value], { colors: [null, sc(l.status), null] })));
+      }
       para('Report ' + soloD.reportId + ' · data format ' + REPORT_SCHEMA + ' · each figure\'s method is in the workbook\'s Figures sheet.', 7, false, P.grey);
     }
   } else {
@@ -1108,6 +1177,9 @@ function healthRows(c) {
   return c.agents.flatMap((a) => { const d = (c.details || {})[a.agent_id] || {};
     return (d.health || []).map((h) => ({ agent: a.agent, source: h.source, status_label: h.label, window: h.window, diagnostic: h.diagnostic, evidence: h.evidence.map((e) => e.label + ' ' + e.url).join(' | '), collected_at: h.collectedAt, completeness: d.completeness && d.completeness.pct != null ? d.completeness.pct + '%' : '' })); });
 }
+function layerRows(c) {
+  return c.agents.flatMap((a) => (((c.details || {})[a.agent_id] || {}).layers || []).map((l) => ({ agent: a.agent, layer: l.label, status_label: l.statusLabel, value: l.value, source: l.source, method: l.method, evidence: l.evidence })));
+}
 function kpiRows(c) {
   return c.agents.flatMap((a) => { const ev = ((c.details || {})[a.agent_id] || {}).evaluation;
     if (!ev) return [];
@@ -1142,6 +1214,7 @@ function workbookSheets(c) {
     { name: 'Figures', tab: 'FF0F3D2E', columns: [COL('agent', 'Agent', 20), COL('figure', 'Figure', 26), COL('value', 'Value', 10), COL('unit', 'Unit', 10), COL('status_label', 'Status', 18), COL('window', 'Window', 30), COL('source', 'Source', 22), COL('method', 'How it is worked out', 70), COL('note', 'Note', 50), COL('freshness', 'Read at (UTC)', 24)], rows: figureRows(c) },
     { name: 'Source Health', tab: 'FF15803D', columns: [COL('agent', 'Agent', 20), COL('source', 'Source', 20), COL('status_label', 'Status', 18), COL('window', 'Window', 30), COL('diagnostic', 'What was read', 60), COL('evidence', 'Evidence links', 70), COL('collected_at', 'Collected at (UTC)', 24), COL('completeness', 'Agent completeness', 12)], rows: healthRows(c) },
     { name: 'KPIs', tab: 'FFB45309', columns: [COL('agent', 'Agent', 20), COL('kpi', 'KPI', 36), COL('kind', 'Kind', 12), COL('target', 'Target', 44), COL('kpi_state', 'Status', 18), COL('sample', 'Sample (runs)', 12), COL('evidence', 'Evidence', 60), COL('why', 'Why', 44), COL('verdict', 'Overall', 50)], rows: kpiRows(c) },
+    { name: 'Layers', tab: 'FF7C3AED', columns: [COL('agent', 'Agent', 20), COL('layer', 'Layer', 30), COL('status_label', 'Status', 18), COL('value', 'What was read', 50), COL('source', 'Source', 22), COL('method', 'How it is worked out', 70), COL('evidence', 'Detail', 50)], rows: layerRows(c) },
     { name: 'Sources', tab: 'FF1E40AF', columns: [COL('source', 'Source', 28), COL('holds', 'What it holds', 44), COL('collected_at', 'Collected at (UTC)', 24), COL('coverage', 'Coverage window', 30), COL('retention', 'Retention', 40), COL('availability', 'Availability', 24), COL('note', 'Note', 50)], rows: c.sources },
   ];
 }
@@ -1272,5 +1345,5 @@ function mirrorRunsOf(agents, ctx) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, figureRows, healthRows, kpiRows, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA, STATUS, KPI_MIN_SAMPLE, COMPLETENESS_METHOD, SCORE_METHOD, databaseStatus, sourceHealthOf, completenessOf, metricsOf, kpisOf, rateTarget, briefingOf, reportIdOf, mirrorRunsOf, MIRROR_BATCH };
+module.exports = { DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, figureRows, healthRows, kpiRows, layerRows, layersOf, LAYERS, MEASURES, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA, STATUS, KPI_MIN_SAMPLE, COMPLETENESS_METHOD, SCORE_METHOD, databaseStatus, sourceHealthOf, completenessOf, metricsOf, kpisOf, rateTarget, briefingOf, reportIdOf, mirrorRunsOf, MIRROR_BATCH };
 // @export-end
