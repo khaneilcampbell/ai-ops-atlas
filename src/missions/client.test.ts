@@ -11,7 +11,11 @@ import {
   pendingApprovals,
   summariseMissions,
   fetchMissionLearning,
+  fetchMission,
+  missionReason,
+  postForTest,
 } from "./client";
+const fetchMissionDetailForTest = (id: string, f: typeof fetch, ask: (c: string, a?: Record<string, unknown>) => Promise<unknown>) => fetchMission(id, f, true, ask);
 import { WORK_KINDS, workKind } from "./departments";
 import { planMission, validateMissionRequest } from "./planner";
 import { MISSION_STATES, type MissionTaskView, type MissionView, type MissionsOverview } from "./types";
@@ -196,6 +200,24 @@ describe("Missions panel", () => {
     expect(off.state === "off" && off.message).toContain("web page");
     expect((await fetchMissions(never, false, true, async () => ({}))).state).toBe("error");
     expect(await fetchMissions(never, false, true, async () => Promise.reject(new Error("The site refused live updates (401)")))).toEqual({ state: "error", message: "The site refused live updates (401)" });
+  });
+
+  it("the Mac app sends mission actions through live_owner_act with a Touch ID reason", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    const asked: unknown[] = [];
+    const ask = async (c: string, a?: Record<string, unknown>) => (asked.push([c, a]), { status: 200, body: { ok: true } });
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    expect(await fetchMissionDetailForTest(id, never, ask)).toMatchObject({ state: "error" });
+    expect(missionReason(`${id}/cancel`)).toBe("stop this Atlas mission");
+    expect(missionReason("missions")).toBe("create an Atlas mission");
+    const r = await postForTest(`${id}/start`, {}, never, ask);
+    expect(r).toEqual({ ok: true, message: "Done." });
+    expect(asked.at(-1)).toEqual(["live_owner_act", { path: `missions/${id}/start`, body: {}, reason: "start this Atlas mission", idempotencyKey: null }]);
+    const refused = await postForTest("missions", { objective: "x" }, never, async () => ({ status: 422, body: { message: "Too short." } }));
+    expect(refused).toEqual({ ok: false, message: "Too short." });
+    expect(await postForTest("missions", {}, never, async () => null)).toMatchObject({ ok: false, message: expect.stringContaining("Website sync") });
   });
 
   it("reads mission learning only on the hosted page, and refuses an answer that isn't it", async () => {

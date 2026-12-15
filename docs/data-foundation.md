@@ -110,7 +110,9 @@ For Intel → System Health it also reads three fixed owner answers with the sam
 `/api/hooks/app/health` (same as `GET /api/data/health`), `/api/hooks/app/memory` (same as
 `GET /api/data/memory/by-agent`: live memory counts per agent, no memory text) and
 `/api/hooks/app/missions` (same as `GET /api/missions/overview`). The Rust shell's `live_owner_read`
-only knows those three names. Missions are still started, approved and stopped on the web page.
+only knows those three names (and one mission's detail). Since 2026-12-15 the Mac app also starts,
+approves and stops missions and decides approvals with the same key, after Touch ID: see
+`docs/organizational-missions.md` (Phase 3) for the fixed list.
 
 | Method and path | Who | What |
 | --- | --- | --- |

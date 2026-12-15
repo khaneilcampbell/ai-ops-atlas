@@ -384,16 +384,45 @@ async function ownerRoute(
 
 const MAX_MESSAGE = 64_000;
 
+const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]);
+
 /**
- * /api/hooks/app/missions: the missions overview for the Mac app, which has no Access session. It
- * sends the website sync key it keeps in the Keychain. Read-only: this entry point only ever runs
- * the overview, so missions are still started, approved and stopped on the web page.
+ * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed
+ * list mirrored by src-tauri live.rs app_action_path: read the overview or one mission; create one,
+ * run the reconciliation pass, start, pause, resume, cancel, accept, close or advance one, or retry
+ * one task. Decisions, proposals and their actions stay on the web page.
  */
-export async function forApp(req: Request, env: MissionEnv, seams: Seams = {}): Promise<Response> {
-  if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only." });
+export function appMissionRoute(method: string, sub: string): string | null {
+  const parts = sub.split("/");
+  const m = method.toUpperCase();
+  if (m === "GET") {
+    if (sub === "") return "overview";
+    return parts.length === 1 && isUuid(parts[0]) ? parts[0].toLowerCase() : null;
+  }
+  if (m !== "POST") return null;
+  if (sub === "") return "missions";
+  if (sub === "tick") return "tick";
+  if (parts.length === 2 && isUuid(parts[0]) && APP_MISSION_ACTIONS.has(parts[1])) return `${parts[0].toLowerCase()}/${parts[1]}`;
+  if (parts.length === 4 && isUuid(parts[0]) && parts[1] === "tasks" && isUuid(parts[2]) && parts[3] === "retry") return sub.toLowerCase();
+  return null;
+}
+
+/**
+ * /api/hooks/app/missions[/<sub>]: Khaneil's missions from the Mac app, which has no Access session.
+ * It sends the website sync key it keeps in the Keychain, after Touch ID on the Mac for anything that
+ * changes a mission. Only appMissionRoute's list runs, through the same owner routes as the web page,
+ * so the engine's checks, caps, emergency stop and change notices all apply.
+ */
+export async function forApp(req: Request, env: MissionEnv, seams: Seams = {}, sub = ""): Promise<Response> {
+  const method = req.method.toUpperCase();
+  if (method !== "GET" && method !== "POST") return reply(405, { message: "Use GET or POST." });
   if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
   if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
-  return ownerRoute(new Request(req.url, { method: "GET" }), env, "overview", seams);
+  const route = appMissionRoute(method, sub);
+  if (!route) return reply(404, { message: "The Mac app can't do that mission action." });
+  const headers = { "content-type": "application/json", "cf-access-authenticated-user-email": "Khaneil (Mac app)" };
+  const forward = method === "GET" ? new Request(req.url, { method, headers }) : new Request(req.url, { method, headers, body: await req.text() });
+  return forOwner(forward, env, route, seams);
 }
 
 /**

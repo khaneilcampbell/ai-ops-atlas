@@ -1,1 +1,2 @@
 - 2026-12-15 · Intel → System Health on the Mac now reads Database health, Memory records and Missions through website sync instead of showing them as Not connected; Memory records also shows on the web page now (#713)
+- 2026-12-15 · You can now plan, start, pause, stop, accept and retry missions and approve or reject requests from the Mac app too. Touch ID asks first (#713)

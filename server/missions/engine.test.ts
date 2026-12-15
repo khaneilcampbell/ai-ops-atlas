@@ -27,7 +27,7 @@ import {
   type DryRunScript,
 } from "./engine";
 import { SCHEMA_VERSION } from "../../src/missions/protocol";
-import { forApp, forHook, forOwner } from "./api";
+import { appMissionRoute, forApp, forHook, forOwner } from "./api";
 import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
 import { missionMemoryActor } from "../memory/center";
 import { DEFAULT_SETTINGS, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
@@ -665,19 +665,38 @@ describe("owner routes", () => {
     expect(notices).toHaveLength(1);
   });
 
-  it("lets the Mac app read the overview with its sync key, and nothing else", async () => {
-    await forOwner(post(ATLAS001), {}, "missions", seams());
+  it("lets the Mac app run the owner mission routes with its sync key, and only those", async () => {
     const SYNC = "s".repeat(40);
     const env = { USAGE_SYNC_TOKEN: SYNC };
-    const app = (key: string | null, method = "GET") => forApp(new Request("https://atlas.test/api/hooks/app/missions", { method, headers: key ? { authorization: `Bearer ${key}` } : {} }), env, seams());
-    const ok = await app(SYNC);
+    const app = (sub: string, key: string | null = SYNC, method = "GET", body?: unknown) =>
+      forApp(new Request(`https://atlas.test/api/hooks/app/missions/${sub}`, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: key ? { authorization: `Bearer ${key}` } : {} }), env, seams(), sub);
+    const created = await app("", SYNC, "POST", ATLAS001);
+    expect(created.status).toBe(201);
+    const { mission } = (await created.json()) as { mission: { id: string; state: string } };
+    const ok = await app("");
     expect(ok.status).toBe(200);
     const web = await forOwner(new Request("https://atlas.test/api/missions/overview"), {}, "overview", seams());
     expect(await ok.json()).toEqual(await web.json());
-    expect((await app(null)).status).toBe(401);
-    expect((await app("wrong".repeat(10))).status).toBe(401);
-    expect((await app(SYNC, "POST")).status).toBe(405);
+    expect((await app(mission.id)).status).toBe(200);
+    expect((await app(`${mission.id}/cancel`, SYNC, "POST", {})).status).toBe(200);
+    expect(((await (await app(mission.id)).json()) as { mission: { state: string } }).mission.state).toBe("CANCELLED");
+    expect((await app("", null)).status).toBe(401);
+    expect((await app("", "wrong".repeat(10))).status).toBe(401);
+    expect((await app(`${mission.id}/cancel`, "wrong".repeat(10), "POST", {})).status).toBe(401);
+    expect((await app("decisions", SYNC, "POST", {})).status).toBe(404);
+    expect((await app("", SYNC, "PUT")).status).toBe(405);
     expect((await forApp(new Request("https://atlas.test/api/hooks/app/missions", { headers: { authorization: `Bearer ${SYNC}` } }), {}, seams())).status).toBe(503);
+  });
+
+  it("keeps the Mac app's mission routes to a fixed list", () => {
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    expect(appMissionRoute("GET", "")).toBe("overview");
+    expect(appMissionRoute("GET", id)).toBe(id);
+    expect(appMissionRoute("POST", "")).toBe("missions");
+    expect(appMissionRoute("POST", "tick")).toBe("tick");
+    for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
+    expect(appMissionRoute("POST", `${id}/tasks/${id}/retry`)).toBe(`${id}/tasks/${id}/retry`);
+    for (const [m, sub] of [["GET", "learning"], ["GET", "decisions"], ["POST", "decisions"], ["POST", `decisions/${id}/decide`], ["POST", `${id}/delete`], ["POST", "x/start"], ["DELETE", id], ["GET", `${id}/start`]]) expect(appMissionRoute(m, sub)).toBeNull();
   });
 
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {

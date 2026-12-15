@@ -190,6 +190,22 @@ export async function forApp(req: Request, env: DataEnv, deps: Deps = {}, read: 
 }
 
 /**
+ * /api/hooks/app/approvals/<id>/decision: Khaneil approves or rejects one request from the Mac app,
+ * after Touch ID there, with the website sync key. The same owner route as the web page, so the
+ * Idempotency-Key and every check apply; nothing else on the data API opens to this key.
+ */
+export async function decideForApp(req: Request, env: DataEnv, id: string, deps: Deps = {}): Promise<Response> {
+  if (req.method.toUpperCase() !== "POST") return reply(405, { message: "Use POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) {
+    log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/decision" });
+    return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  }
+  if (!isUuid(id)) return reply(404, { message: "No such approval." });
+  return handle(req, env, ownerActor("Khaneil (Mac app)"), `approvals/${id.toLowerCase()}/decision`, deps);
+}
+
+/**
  * The owner reads the Mac app may make with its sync key (/api/hooks/data-overview and
  * /api/hooks/app/*), each mapped to one fixed GET route. Nothing else, and never a write.
  */

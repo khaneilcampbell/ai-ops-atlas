@@ -361,13 +361,54 @@ pub async fn live_data_overview(
     }
 }
 
+/// A lowercase UUID as the site writes them (8-4-4-4-12 hex).
+fn is_uuid(s: &str) -> bool {
+    let groups: Vec<&str> = s.split('-').collect();
+    groups.len() == 5
+        && groups
+            .iter()
+            .zip([8, 4, 4, 4, 12])
+            .all(|(g, n)| g.len() == n && g.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+const MISSION_ACTIONS: &[&str] = &[
+    "start",
+    "pause",
+    "resume",
+    "cancel",
+    "accept",
+    "close-partial",
+    "advance",
+];
+
 /// The site path for one of the app's fixed owner reads (server/data/api.ts APP_READS and
-/// server/missions/api.ts forApp), or `None` for anything else, so the app can't ask for more.
+/// server/missions/api.ts appMissionRoute), or `None` for anything else, so the app can't ask for more.
 pub fn app_read_path(kind: &str) -> Option<String> {
     match kind {
         "health" | "memory" | "missions" => Some(format!("{APP_READ_PATH}/{kind}")),
-        _ => None,
+        _ => {
+            let id = kind.strip_prefix("missions/")?;
+            is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/{id}"))
+        }
     }
+}
+
+/// The site path for one of the app's fixed owner actions, and whether it needs Touch ID first, or
+/// `None` for anything else. Mirrors server/missions/api.ts appMissionRoute (POST) and
+/// /api/hooks/app/approvals/<id>/decision. Advancing a mission and the reconciliation pass decide
+/// nothing (they only pick up what was already approved), so they skip the Touch ID prompt.
+pub fn app_action_path(path: &str) -> Option<(String, bool)> {
+    let parts: Vec<&str> = path.split('/').collect();
+    let confirm = match parts.as_slice() {
+        ["missions"] => true,
+        ["missions", "tick"] => false,
+        ["missions", id, "advance"] if is_uuid(id) => false,
+        ["missions", id, action] if is_uuid(id) && MISSION_ACTIONS.contains(action) => true,
+        ["missions", id, "tasks", task, "retry"] if is_uuid(id) && is_uuid(task) => true,
+        ["approvals", id, "decision"] if is_uuid(id) => true,
+        _ => return None,
+    };
+    Some((format!("{APP_READ_PATH}/{path}"), confirm))
 }
 
 /// Intel > System Health's owner reads: database health, live memory counts per agent, or the
@@ -397,6 +438,74 @@ pub async fn live_owner_read(
             .map(Some)
             .map_err(|e| format!("The site's answer wasn't readable: {e}")),
         Ok(r) => Err(refused(r, "/api/hooks/*").await),
+        Err(e) => Err(format!("Couldn't reach the site: {e}")),
+    }
+}
+
+/// Khaneil's mission actions and approval decisions from the Mac app: Touch ID (or the Mac's
+/// password) first for anything that decides something, then the site's owner route with the sync
+/// key. Only `app_action_path`'s list; the site checks it again and runs the same engine checks,
+/// caps and emergency stop as the web page. Answers `{ status, body }`, or `None` when website sync
+/// isn't set up.
+#[tauri::command]
+pub async fn live_owner_act(
+    path: String,
+    body: serde_json::Value,
+    reason: String,
+    idempotency_key: Option<String>,
+    sync: tauri::State<'_, UsageSync>,
+) -> Result<Option<serde_json::Value>, String> {
+    let Some((site_path, confirm)) = app_action_path(&path) else {
+        return Err("Atlas can't do that from the Mac app.".into());
+    };
+    if !body.is_object() {
+        return Err("Bad request.".into());
+    }
+    let (Some(url), Some(key)) = (sync.url(), secrets::read_usage_sync_key()) else {
+        return Ok(None);
+    };
+    if confirm {
+        let reason: String = reason
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(120)
+            .collect();
+        let confirmed =
+            tauri::async_runtime::spawn_blocking(move || secrets::confirm_owner(&reason))
+                .await
+                .map_err(|e| e.to_string())?;
+        if let Err(e) = confirmed {
+            return Err(format!(
+                "Touch ID didn't confirm it, so nothing was sent ({e})."
+            ));
+        }
+    }
+    let mut req = sync
+        .http()
+        .post(format!("{url}{site_path}"))
+        .bearer_auth(key)
+        .json(&body);
+    if let Some(k) = idempotency_key.filter(|k| {
+        (8..=128).contains(&k.len())
+            && k.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c))
+    }) {
+        req = req.header("idempotency-key", k);
+    }
+    match req.send().await {
+        Ok(r) => {
+            let code = r.status().as_u16();
+            if code == 302 || (code == 403 && r.headers().get("cf-access-domain").is_some()) {
+                return Err(
+                    "The site's login blocked it. Add the Access bypass for /api/hooks/*.".into(),
+                );
+            }
+            let body = r
+                .json::<serde_json::Value>()
+                .await
+                .unwrap_or(serde_json::Value::Null);
+            Ok(Some(serde_json::json!({ "status": code, "body": body })))
+        }
         Err(e) => Err(format!("Couldn't reach the site: {e}")),
     }
 }
@@ -713,7 +822,42 @@ pub async fn live_stripe_sales(
 
 #[cfg(test)]
 mod tests {
-    use super::{app_read_path, security_repos, start_key, steps_query};
+    use super::{app_action_path, app_read_path, security_repos, start_key, steps_query};
+
+    const ID: &str = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+
+    #[test]
+    fn app_actions_are_a_fixed_list() {
+        let ok = |p: &str| app_action_path(p).map(|(_, c)| c);
+        assert_eq!(ok("missions"), Some(true));
+        assert_eq!(ok("missions/tick"), Some(false));
+        assert_eq!(ok(&format!("missions/{ID}/start")), Some(true));
+        assert_eq!(ok(&format!("missions/{ID}/cancel")), Some(true));
+        assert_eq!(ok(&format!("missions/{ID}/advance")), Some(false));
+        assert_eq!(ok(&format!("missions/{ID}/tasks/{ID}/retry")), Some(true));
+        assert_eq!(ok(&format!("approvals/{ID}/decision")), Some(true));
+        assert_eq!(
+            app_action_path(&format!("approvals/{ID}/decision")).map(|(p, _)| p),
+            Some(format!("/api/hooks/app/approvals/{ID}/decision"))
+        );
+        for bad in [
+            "",
+            "health",
+            "missions/x/start",
+            &format!("missions/{ID}/delete"),
+            &format!("missions/{ID}/start/../x"),
+            &format!("decisions/{ID}/decide"),
+            &format!("approvals/{ID}"),
+            "../data/records/tasks",
+        ] {
+            assert_eq!(app_action_path(bad), None, "{bad}");
+        }
+        assert_eq!(
+            app_read_path(&format!("missions/{ID}")).as_deref(),
+            Some(format!("/api/hooks/app/missions/{ID}").as_str())
+        );
+        assert_eq!(app_read_path("missions/nope"), None);
+    }
 
     #[test]
     fn app_reads_are_a_fixed_list() {

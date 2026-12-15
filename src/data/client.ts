@@ -74,8 +74,17 @@ export function useDataOverview(): { data: OverviewState; refresh: () => void } 
   return { data, refresh };
 }
 
-/** Approve or reject one pending request. The key makes a double click count once. */
-export async function decide(id: string, decision: "approve" | "reject", fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+/** Approve and reject buttons on approval requests: the web page, and the Mac app after Touch ID. */
+export const canDecideApprovals = (): boolean => isHostedWeb() || isTauri();
+
+/** Approve or reject one pending request. The key makes a double click count once. On the Mac, Touch ID comes first. */
+export async function decide(id: string, decision: "approve" | "reject", fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<{ ok: boolean; message: string }> {
+  if (app) {
+    const r = await actForApp(`approvals/${id}/decision`, { decision }, `${decision} this Atlas request`, `decide-${id}-${decision}`, ask);
+    if (!r.ok) return { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
+    announceChange(["approval"]);
+    return { ok: true, message: decision === "approve" ? "Approved." : "Rejected." };
+  }
   const r = await fetcher(`/api/data/approvals/${encodeURIComponent(id)}/decision`, {
     method: "POST",
     credentials: "same-origin",
@@ -189,13 +198,31 @@ export async function correctMemory(id: string, fix: { title?: string; content?:
 export type DataHealthState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: DataHealth };
 
 /** The kinds of owner read the Mac app may make with its sync key (src-tauri live.rs app_read_path). */
-export type AppRead = "health" | "memory" | "missions";
+export type AppRead = "health" | "memory" | "missions" | `missions/${string}`;
+
+type Ask = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+/**
+ * One of Khaneil's actions from the Mac app (src-tauri live.rs live_owner_act): the Rust shell checks
+ * the path against its fixed list, asks for Touch ID when the action decides something, then sends it
+ * to /api/hooks/app/<path> with the website sync key. `reason` is the Touch ID prompt's wording.
+ */
+export async function actForApp(path: string, body: unknown, reason: string, idempotencyKey?: string, ask: Ask = invokeWith): Promise<{ ok: boolean; status: number; body: { message?: string } & Record<string, unknown> }> {
+  try {
+    const out = (await ask("live_owner_act", { path, body: body ?? {}, reason, idempotencyKey: idempotencyKey ?? null })) as { status: number; body: unknown } | null;
+    if (out == null) return { ok: false, status: 0, body: { message: "Turn on website sync in Settings → Website sync to do this from the Mac app." } };
+    const b = (out.body && typeof out.body === "object" ? out.body : {}) as { message?: string } & Record<string, unknown>;
+    return { ok: out.status >= 200 && out.status < 300, status: out.status, body: b };
+  } catch (e) {
+    return { ok: false, status: 0, body: { message: e instanceof Error ? e.message : String(e) } };
+  }
+}
 
 /**
  * One of the Mac app's read-only owner reads, through its Rust shell (live_owner_read, which calls
  * /api/hooks/app/<kind> with the website sync key). `off` when website sync isn't set up on this Mac.
  */
-export async function readForApp<T>(kind: AppRead, ask: (command: string, args?: Record<string, unknown>) => Promise<unknown> = invokeWith): Promise<{ state: "ready"; value: T } | { state: "off"; message: string } | { state: "error"; message: string }> {
+export async function readForApp<T>(kind: AppRead, ask: Ask = invokeWith): Promise<{ state: "ready"; value: T } | { state: "off"; message: string } | { state: "error"; message: string }> {
   try {
     const value = await ask("live_owner_read", { kind });
     if (value == null) return { state: "off", message: "The Mac app reads this through website sync. Turn it on in Settings → Website sync." };
