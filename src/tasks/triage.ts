@@ -2,8 +2,9 @@
 //
 // Agents and n8n workflows file tasks into atlas.tasks, and the table records who created a task
 // but not who should do it. Nothing read the queue, so handoffs between agents stopped there. This
-// module names an owner and a next step for every open task. It only sorts: it starts nothing,
-// closes nothing and changes no task. No model call.
+// module names an owner and a next step for every open task. It only sorts: it starts nothing and
+// changes no task. The one thing done with its answer on its own is closing a replaced periodic task
+// (server/data/taskTriage.ts, Khaneil's choice on 2026-12-15). No model call.
 
 import { PLAY_INDEX } from "../missions/playIndex.data";
 
@@ -45,6 +46,8 @@ export interface Triage {
   automations: readonly string[];
   /** One plain sentence: why it is in this lane and what happens next. */
   reason: string;
+  /** Superseded only: the newer task that covers the same thing. */
+  replacedBy?: { id: string; title: string };
 }
 
 const HANDOFF = /^handoff:([a-z0-9-]+)\.([a-z0-9-]+)$/;
@@ -99,7 +102,7 @@ export function triageTasks(tasks: readonly OpenTask[], nowMs: number): Triage[]
     }
     const f = familyOf(t);
     const latest = f ? newest.get(f) : undefined;
-    if (latest && latest.id !== t.id) return { ...base, lane: "superseded", owner: null, reason: `A newer task from ${t.createdBy} covers the same thing ("${latest.title}").` };
+    if (latest && latest.id !== t.id) return { ...base, lane: "superseded", owner: null, reason: `A newer task from ${t.createdBy} covers the same thing ("${latest.title}").`, replacedBy: { id: latest.id, title: latest.title } };
     const age = daysOld(t, nowMs);
     if (age >= AGING_DAYS) return { ...base, lane: "aging", owner: null, reason: `Open for ${age} days with no owner. Check whether it still matters.` };
     return { ...base, lane: "unowned", owner: null, reason: `Filed by ${t.createdBy}. No rule names who should do it.` };
