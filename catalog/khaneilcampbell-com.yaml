@@ -1442,6 +1442,10 @@ agents:
         event: Signed Atlas Start webhook added to the draft (JWT check, input schema); the Task Center can start it once it is published and the site has N8N_START_SECRET
       - at: 2026-11-19
         event: Published in n8n by Khaneil with the Atlas Start webhook; an unsigned request to the webhook is refused (403). Monday summary and daily nudge emails now run
+      - at: 2026-12-15
+        event: Resume draft step allowed 32,000 output tokens (was 16,000, which Opus used up thinking and cut the draft off); per-run cap reserve $0.70
+      - at: 2026-12-15
+        event: Each draft (resume and cover letter as Word and PDF, plus application notes) is also filed in the Atlas Output Library (Khaneil asked)
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/Zd379gPsiCcBQfwo
@@ -1452,6 +1456,7 @@ agents:
       - 'Resend API: review, failure, weekly summary and nudge emails to Khaneil only'
       - 'n8n data tables: writes career_applications, reads career_verified_facts'
       - Reads public job pages with a plain GET; no logins
+      - 'Atlas Output Library: adds files only, with the existing Atlas reports key (add-only)'
     registry:
       title: Career Application Coordinator
       tier: specialized
@@ -1471,7 +1476,7 @@ agents:
         tasks: [Read the job page or pasted description, Extract requirements, Pick the 1 to 3 strongest projects, Draft resume summary cover note and recruiter message, List missing requirements and one interview question, Save a Draft row and email Khaneil for review]
         tools: [Claude (claude-haiku-5-5 and claude-opus-5-5), Workflow data tables, Resend]
         inputs: [Job form, Confirmed rows in career_verified_facts]
-        outputs: [Draft row in career_applications, Review email with a .md attachment]
+        outputs: [Draft row in career_applications, Review email with resume and cover letter (Word and PDF), Same files plus application notes in the Atlas Output Library]
         dependencies:
           - n8n Cloud, with the Anthropic and Resend credentials
           - Confirmed rows in the career_verified_facts data table

@@ -35,8 +35,8 @@ Claude Code sessions that open pull requests; there is no code to run.
 
 ## Career Execution Agent
 
-n8n workflow [Zd379gPsiCcBQfwo](https://khancam15.app.n8n.cloud/workflow/Zd379gPsiCcBQfwo), a draft (unpublished). It drafts a resume summary, cover note and recruiter message from a job link and emails them to Khaneil; it never applies or messages anyone.
+n8n workflow [Zd379gPsiCcBQfwo](https://khancam15.app.n8n.cloud/workflow/Zd379gPsiCcBQfwo), published by Khaneil 2026-11-19. It drafts a tailored resume, cover letter and recruiter message from a job link and emails them to Khaneil; it never applies or messages anyone. The same files (resume and cover letter as Word and PDF) and an application-notes Markdown file are also filed in the Atlas Output Library under agent `career-execution`, one history per company and role (nodes Build Library Files and Send to Output Library; a Library problem never fails the run).
 
-- **Run it:** while it is a draft, use **Test workflow** in n8n with a job link on the form.
-- **When it fails:** n8n emails Khaneil; open the failed execution in n8n. A spend-cap stop means the $3 monthly cap was reached.
+- **Run it:** the job form, or Start from the Atlas Task Center.
+- **When it fails:** n8n emails Khaneil; open the failed execution in n8n. A spend-cap stop means the $3 monthly cap was reached. "Expected ',' or ']' after array element in JSON" from Check Citations means the Opus draft ran out of tokens (stop_reason max_tokens): raise maxTokens on Draft Tailored Resume (32,000 since 2026-12-15; Opus spends much of it thinking) and the cap reserve in Check Input and Cap with it.
 - **Stop it:** unpublish (or never publish) the workflow in n8n.

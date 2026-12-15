@@ -1,0 +1,1 @@
+- 2026-12-15 · Career drafts no longer stop halfway on long jobs, and every draft (resume, cover letter and notes) is now also saved in the Atlas Library (#PR)
