@@ -17,6 +17,10 @@ describe("Intelligence Library taxonomy", () => {
   it("classifies the live outputs by purpose, not by file format", () => {
     expect(c("Priya Raman work report (PDF)", "application/pdf", "pdf", { outputKey: "atlas-health-monitor:work-report-pdf" })).toBe("reports");
     expect(c("Priya Raman work report (Excel workbook)", XLSX, "spreadsheet", { outputKey: "atlas-health-monitor:work-report-xlsx" })).toBe("reports");
+    // Renamed Dec 15, 2026: same keys, new titles; a report by title alone is still a report, not an insight.
+    expect(c("Connor Walsh \u2014 Intelligence Report (PDF)", "application/pdf", "pdf", { outputKey: "soc-detection-lead:work-report-pdf" })).toBe("reports");
+    expect(c("Connor Walsh \u2014 Intelligence Workbook (XLSX)", XLSX, "spreadsheet")).toBe("reports");
+    expect(c("Andre Thompson \u2014 Intelligence Data (JSON)", "application/json", "data")).toBe("reports");
     expect(c("System Health Check run", "application/json", "data", { outputKey: "atlas-health-monitor:system-health-run" })).toBe("execution-logs");
     expect(c("Next Steps (Action Plan)", "text/markdown", "text")).toBe("action-plans");
     expect(c("Optimization Recommendations", "text/markdown", "text")).toBe("recommendations");
