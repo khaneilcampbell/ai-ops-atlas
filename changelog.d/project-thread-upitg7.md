@@ -1,1 +1,3 @@
 - 2026-12-15 · Groundwork for smarter agents: Atlas now keeps one list of the AI it can use (and what's switched off or handled by you by hand), checks every hand-off between agents and AI for limits and permissions, and screens imported conversations before anything is kept (#715)
+- 2026-12-15 · Agents may use GPT again at a small budget ($4 a month stop), always after Claude, as a fallback or second opinion; still off until the OpenAI key is set up (#715)
+- 2026-12-15 · Knowledge review groundwork: you can queue screened passages from your chat exports, then approve each one into Atlas memory and choose exactly which agents may read it. Needs database update 0020, not applied yet (#715)
