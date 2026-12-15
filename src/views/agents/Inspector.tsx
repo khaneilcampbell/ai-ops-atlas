@@ -41,7 +41,7 @@ const ALL_TABS: { id: Tab; label: string }[] = [
   { id: "workday", label: "Workday" },
   { id: "goals", label: "Goals" },
   { id: "workflow", label: "Workflow" },
-  { id: "intelligence", label: "Intelligence" },
+  { id: "intelligence", label: "Capabilities" },
   { id: "operations", label: "Operations" },
   { id: "governance", label: "Governance" },
   { id: "docs", label: "Documentation" },
