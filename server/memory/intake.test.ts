@@ -143,6 +143,17 @@ describe("knowledge intake routes", () => {
     expect((await search(K.nadia, "Etsy price")).json.memory).toEqual([]);
   });
 
+  it("lets Khaneil correct the truth type, privacy and review date on approval", async () => {
+    const id = await queueOne();
+    const ok = await owner("POST", `memory/intake/${id}/decide`, { approve: true, subject: "Price", epistemic: "assumption", classification: "public", reviewAt: "2027-06-15", confidence: 0.4 });
+    expect(ok.status).toBe(201);
+    const [m] = await db.query<J>("SELECT epistemic, sensitivity, review_at, confidence FROM atlas.memory_items WHERE id = $1", [ok.json.memoryId]);
+    expect(m).toMatchObject({ epistemic: "assumption", sensitivity: "shared" });
+    expect(m.review_at).toBeTruthy();
+    const id2 = await queueOne("Benjaire product pages on the website should show the Etsy price.");
+    expect((await owner("POST", `memory/intake/${id2}/decide`, { approve: true, subject: "x", epistemic: "verified_fact" })).status).toBe(400);
+  });
+
   it("marks Khaneil's own decision verified, and a decision is final", async () => {
     const id = await queueOne();
     const ok = await owner("POST", `memory/intake/${id}/decide`, { approve: true, subject: "Starter pack price", asFounderDecision: true, agents: ["market-research"] });

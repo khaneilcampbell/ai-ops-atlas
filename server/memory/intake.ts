@@ -132,6 +132,9 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
   const reviewAt = str(b.reviewAt) || null;
   if (reviewAt && Number.isNaN(Date.parse(reviewAt))) return no(400, "reviewAt must be a date.");
   const confidence = typeof b.confidence === "number" && b.confidence >= 0 && b.confidence <= 1 ? b.confidence : 0.5;
+  // Khaneil may correct what kind of truth it is, among the import kinds; only "my decision" makes it his.
+  const epistemicFix = str(b.epistemic);
+  if (epistemicFix && !IMPORT_EPISTEMIC.has(epistemicFix)) return no(400, "epistemic is historical, ai_recommendation or assumption (use asFounderDecision for your own decision).");
   const missions = Array.isArray(b.missions) ? b.missions.map(str).filter((m) => /^[A-Z0-9][A-Z0-9-]{1,40}$/.test(m)).slice(0, 10) : [];
 
   return db.tx(async (tx) => {
@@ -159,7 +162,7 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
       insights: [],
       evidence: [],
       confidence,
-      epistemic: c.epistemic as KnowledgeRecord["epistemic"],
+      epistemic: (epistemicFix || c.epistemic) as KnowledgeRecord["epistemic"],
       validation: "unverified",
       approval: "pending",
       createdAt: String(c.created_at),

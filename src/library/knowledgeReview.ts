@@ -1,5 +1,6 @@
 import { announceChange } from "../entities/changes";
 import { isHostedWeb, isTauri } from "../lib/env";
+import { dayKey } from "../lib/timezone";
 import { AGENT_GRANTS, MEMORY_GRANTS } from "../intelligence/capabilities";
 import { ACCESS_LIST_AGENT, type EpistemicKind, type KnowledgeDomain, type SourceKind } from "../intelligence/knowledgeIntake";
 
@@ -105,7 +106,19 @@ export interface IntakeDecision {
   agents?: string[];
   asFounderDecision?: boolean;
   reason?: string;
+  /** Corrected truth type, among the import kinds. */
+  epistemic?: "historical" | "ai_recommendation" | "assumption";
+  classification?: "public" | "internal" | "restricted";
+  confidence?: number;
+  /** YYYY-MM-DD. */
+  reviewAt?: string;
 }
+
+/** Every agent knowledge can be named to, for the Add agent list. */
+export const nameableAgents = (): string[] => [...new Set([...Object.keys(AGENT_GRANTS), ...Object.keys(MEMORY_GRANTS)])].filter(canBeNamed).sort();
+
+/** Review again in six months unless Khaneil picks a date. */
+export const defaultReviewDate = (now = Date.now()): string => dayKey(now + 182 * 86_400_000);
 
 /** Approve or reject one passage. The key makes a double click count once. */
 export async function decideIntake(id: string, d: IntakeDecision, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
