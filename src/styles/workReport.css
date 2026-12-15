@@ -114,14 +114,27 @@
   .wr-health td:nth-child(4), .wr-health td:nth-child(5) { display: block; padding-top: 2px; }
 }
 
-/* Agent Intelligence Report summary (schema 3): verdict, basis chips, risks and next actions. */
+/* Scorecard layout (option B, Dec 15, 2026): banner, six blocks, attention and actions, folded details. */
 .wr-badge.info { color: var(--gold-deep); }
-.wr-verdict { font-size: var(--text-xs); font-weight: 700; border-radius: var(--radius-pill); padding: 2px 10px; border: 1px solid currentColor; }
-.wr-verdict.good { color: var(--good); }
-.wr-verdict.warn { color: var(--warn); }
-.wr-verdict.bad { color: var(--bad); }
-.wr-verdict.unknown { color: var(--unknown); }
-/* Same blocks as the Executive overview, wider so a sentence fits. */
+.wr-score { margin: 8px 0 2px; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+.wr-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--forest-800); color: var(--on-dark); border-radius: var(--radius-md, 10px); padding: 12px 16px; margin: 8px 0; }
+.wr-banner-name { font-family: var(--serif); font-size: var(--text-2xl); line-height: 1.2; }
+.wr-banner-sub { font-size: var(--text-xs); color: var(--on-dark-2); margin-top: 2px; }
+.wr-verdict-chip { font-size: var(--text-xs); font-weight: 700; border-radius: var(--radius-pill); padding: 2px 10px; border: 1px solid currentColor; }
+.wr-banner .wr-verdict-chip { color: var(--gold); }
+.wr-banner .wr-verdict-chip.bad { color: #e6a59a; }
+.wr-banner .wr-verdict-chip.good { color: #a9d3a6; }
+.wr-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 8px; }
 .wr-blocks { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin: 6px 0 10px; }
 .wr-kpi-text { font-size: var(--text-sm); color: var(--ink); line-height: 1.35; }
-.wr-intel .wr-t + .wr-blocks { margin-top: 4px; }
+.wr-folds { padding-top: 2px; padding-bottom: 2px; }
+.wr-fold { border-top: 1px solid var(--line, #e0dccd); }
+.wr-fold:first-child { border-top: 0; }
+.wr-fold > summary { cursor: pointer; padding: 10px 0; font-size: var(--text-sm); list-style: none; display: flex; align-items: baseline; }
+.wr-fold > summary::-webkit-details-marker { display: none; }
+.wr-fold > summary::after { content: "▸"; margin-left: auto; color: var(--ink-3); padding-left: 8px; }
+.wr-fold[open] > summary::after { content: "▾"; }
+.wr-fold-line { color: var(--ink-2); }
+.wr-fold-body { padding-bottom: 10px; }
+@media (max-width: 900px) { .wr-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .wr-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wr-blocks { grid-template-columns: 1fr; } }

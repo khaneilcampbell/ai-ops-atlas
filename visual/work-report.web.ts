@@ -20,8 +20,8 @@ for (const width of [1512, 390])
     const tab = page.getByRole("tab", { name: "Intelligence Report" });
     await expect(tab).toHaveAttribute("aria-selected", "false");
     await tab.click();
-    await expect(page.locator(".wr-intel, .wr-exec, .wr-tiles").first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("To improve", { exact: false })).toBeVisible();
+    await expect(page.locator(".wr-banner, .wr-tiles").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".wr-banner, .wr-sug").first()).toBeVisible();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/${agent}-${width}.png` });
     // The whole tab, for review: a tall window so nothing is cut.

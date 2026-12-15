@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { isTauri } from "../../lib/env";
 import { formatDateTime } from "../../lib/timezone";
@@ -8,7 +8,7 @@ import { useAtlas } from "../../state";
 import {
   barMax, countOf, firstName, parseWorkReport, readable, sameRun, WORK_REPORT_TASK, workReportFiles,
   REPORT_PRODUCER, REPORT_REPOSITORY,
-  type Basis, type WorkReport as Report, type WorkReportAutonomy, type WorkReportIntelligence, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportMetric, type WorkReportOrg, type MetricStatus,
+  type Basis, type WorkReport as Report, type WorkReportAutonomy, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportMetric, type WorkReportOrg, type MetricStatus,
 } from "../../selfReports/workReport";
 import { AgentMemoryPanel, DbSource } from "../tasks/MemoryPanels";
 import "../../styles/workReport.css";
@@ -120,7 +120,180 @@ function FileButton({ label, icon, detail, data }: { label: string; icon: "exter
   );
 }
 
+/**
+ * The scorecard layout (Khaneil picked option B, 2026-12-15): a name banner, six figure blocks, what needs
+ * attention beside the next actions, then every detail folded into one line that says what is inside.
+ * Reports without the workforce figures (before Dec 5, 2026) keep the older layout.
+ */
 function ReportBody({ r }: { r: Report }) {
+  const d = r.detail;
+  if (!d || d.metrics.length === 0) return <LegacyBody r={r} />;
+  const name = firstName(r.agent);
+  const i = r.intelligence;
+  const m = (id: string) => d.metrics.find((x) => x.id === id);
+  const kpis = d.evaluation?.kpis ?? [];
+  const notMet = kpis.filter((k) => k.state === "Not met");
+  const met = kpis.filter((k) => k.state === "Met").length;
+  const notScored = kpis.length - met - notMet.length;
+  const sales = i?.kpis.find((k) => k.id === "commercial-outcomes");
+  const badSources = d.health.filter((h) => h.status !== "available");
+  const attention = [
+    ...(i ? i.risks.filter((x) => x.kind !== "opportunity").map((x) => ({ text: x.text, tone: x.kind === "blocker" ? "bad" : "warn", tag: x.kind === "blocker" ? "Blocker" : "Risk" })) : []),
+    ...(notMet.length ? [{ text: `${notMet.length} KPI${notMet.length === 1 ? "" : "s"} not met: ${notMet.map((k) => k.name).join(", ")}`, tone: "bad", tag: "KPIs" }] : []),
+    ...badSources.map((h) => ({ text: `${h.source}: ${h.label}${h.diagnostic ? `. ${h.diagnostic}` : ""}`, tone: "warn", tag: "Data" })),
+  ];
+  const actions = i?.actions.length ? i.actions.map((x) => ({ text: x.action, priority: x.priority, status: x.status }))
+    : r.recs.map((x) => ({ text: x.text, priority: x.priority, status: "Suggested, not applied" }));
+  const runDays = d.days.filter((x) => x.ok + x.bad + x.other > 0).length;
+  const runTotal = d.days.reduce((n, x) => n + x.ok + x.bad + x.other, 0);
+  const p = i?.profile;
+  return (
+    <>
+      {r.note && <p className="wr-note">{r.note}</p>}
+      <div className="wr-banner">
+        <div>
+          <div className="wr-banner-name">{p?.name || r.agent}</div>
+          <div className="wr-banner-sub">{[p?.position || d.title, p?.department || d.org?.team, p?.manager, p?.authorization].filter(Boolean).join(" · ")}</div>
+        </div>
+        {i?.summary.verdict && <span className={`wr-verdict-chip ${VERDICT_CLASS[i.summary.verdict] ?? "unknown"}`}>{i.summary.verdict}</span>}
+      </div>
+      <div className="wr-kpis wr-strip">
+        <StripTile m={m("runs")} label="Runs" />
+        <StripTile m={m("workflow-success-rate")} label="Success" />
+        <StripTile m={m("verified-deliverables")} label="Verified deliverables" />
+        <div className={`wr-kpi${kpis.length ? "" : " missing"}`} title={d.evaluation?.method}>
+          <span className="wr-kpi-label">KPIs met</span>
+          <b>{kpis.length ? `${met} / ${kpis.length}` : "–"}</b>
+          <span className={`wr-badge ${notMet.length ? "bad" : kpis.length ? "unknown" : "unknown"}`}>{kpis.length ? (notMet.length ? `${notMet.length} not met` : `${notScored} not scored`) : "None in catalog"}</span>
+        </div>
+        {sales ? (
+          <div className={`wr-kpi${sales.value == null ? " missing" : ""}`} title={sales.method}>
+            <span className="wr-kpi-label">Sales</span>
+            <b>{sales.value ?? "–"}</b>
+            <BasisChip basis={sales.basis} label={sales.basisLabel} />
+          </div>
+        ) : <StripTile m={m("open-blockers")} label="Open blockers" />}
+        <div className={`wr-kpi${d.completeness?.pct == null ? " missing" : ""}`} title={d.completeness?.method}>
+          <span className="wr-kpi-label">Data</span>
+          <b>{d.completeness?.pct == null ? "–" : `${d.completeness.pct}%`}</b>
+          <span className={`wr-badge ${d.completeness?.pct === 100 ? "good" : "warn"}`}>{d.completeness ? `${d.completeness.read} of ${d.completeness.of} sources` : "Not measured"}</span>
+        </div>
+      </div>
+      <div className="wr-grid">
+        <div className="wr-card">
+          <div className="wr-t">Needs attention</div>
+          {attention.length === 0 && <p className="muted small">Nothing this cycle.</p>}
+          {attention.map((x, n) => (
+            <div className="wr-sug" key={n}><span className={`wr-pri ${x.tone === "bad" ? "high" : "medium"}`}>{x.tag}</span><span>{x.text}</span></div>
+          ))}
+        </div>
+        <div className="wr-card">
+          <div className="wr-t">Next actions · nothing applied</div>
+          {actions.length === 0 && <p className="muted small">No suggestions in this report.</p>}
+          {actions.slice(0, 4).map((x, n) => (
+            <div className="wr-sug" key={n}>
+              <span className={`wr-pri ${PRIORITY_CLASS[x.priority] ?? "low"}`}>{n + 1}. {x.priority}</span>
+              <span>{x.text}<span className="wr-small wr-block">{x.status}</span></span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="wr-card wr-folds">
+        {kpis.length > 0 && (
+          <Fold title="KPIs" line={`${kpis.length} · ${met} met, ${notMet.length} not met, ${notScored} not scored`}><ExecutiveCard d={d} name={name} part="kpis" /></Fold>
+        )}
+        <Fold title="Activity" line={d.readable ? `${runTotal} run${runTotal === 1 ? "" : "s"} on ${runDays} of the last ${d.days.length} days` : "Runs could not be read"}>
+          <div className="wr-grid">
+            <div className="wr-card">
+              <div className="wr-t">Runs per day · last {d.days.length} days</div>
+              <DayChart days={d.days} readable={d.readable} state={d.state} last={String(r.row.last_run ?? "")} />
+            </div>
+            <div className="wr-card">
+              <div className="wr-t">When it runs · by hour ({r.tz.split("/").pop()?.replace(/_/g, " ") || "local"})</div>
+              <HourChart hours={d.hours} readable={d.readable} />
+              {d.readable && <div className="wr-small">Started by: schedule {d.mix.scheduled} · events {d.mix.event} · by hand {d.mix.manual}{d.mix.other ? ` · other ${d.mix.other}` : ""} · median {r.row.median_duration || "Not documented"}, longest {r.row.longest_duration || "Not documented"}</div>}
+            </div>
+          </div>
+        </Fold>
+        <Fold title="Team and workflow" line={[d.org?.team || "No team", `${d.workflows.length} workflow${d.workflows.length === 1 ? "" : "s"}`].join(" · ")}>
+          {d.purpose && <p className="wr-purpose"><strong>{d.title}.</strong> {d.purpose}</p>}
+          {d.org && <OrgCard org={d.org} agent={r.agent} name={name} />}
+          <FlowCard d={d} agent={r.agent} name={name} />
+          {d.workflows.length > 0 && <WorkflowTable d={d} agent={r.agent} />}
+        </Fold>
+        {d.autonomy && <Fold title="Autonomy" line={d.autonomy.verdict || d.autonomy.label}><AutonomyCard a={d.autonomy} name={name} /></Fold>}
+        <Fold title="Work and memory" line={d.database?.connected ? `${d.database.memoryItems} memory items · ${d.database.runs} runs recorded` : "Atlas database not read"}>
+          {d.database && <DatabaseCard db={d.database} />}
+          <div className="wr-card"><div className="wr-t">{name}'s memory and runs now · live from the Atlas database</div><AgentMemoryPanel agentId={r.agentId} /></div>
+        </Fold>
+        <Fold title="Sources" line={badSources.length ? `${d.health.length - badSources.length} of ${d.health.length} available` : `${d.health.map((h) => h.source).join(", ")}: all available`}>
+          {i && i.summary.points.length > 0 && (
+            <div className="wr-kpis wr-blocks">
+              {i.summary.points.map((x, n) => (
+                <div key={n} className={`wr-kpi${x.basis === "unavailable" ? " missing" : ""}`}>
+                  <BasisChip basis={x.basis} label={x.basisLabel} />
+                  <span className="wr-kpi-text">{x.text}</span>
+                  {x.evidence && <span className="wr-small">{x.evidence}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+          <ExecutiveCard d={d} name={name} part="figures" />
+          <p className="wr-small">Written {r.stamp} · {r.mode} · {r.scheduleState}</p>
+        </Fold>
+      </div>
+    </>
+  );
+}
+
+/** One figure block in the strip; a figure that could not be counted shows a dash and why. */
+function StripTile({ m, label }: { m: WorkReportMetric | undefined; label: string }) {
+  const v = m ? figure(m) : null;
+  return (
+    <div className={`wr-kpi${v == null ? " missing" : ""}`} title={m ? `${m.method}${m.note ? `. ${m.note}` : ""}` : undefined}>
+      <span className="wr-kpi-label">{label}</span>
+      <b>{v ?? "–"}</b>
+      <span className={`wr-badge ${m ? STATUS_CLASS[m.status] : "unknown"}`}>{m ? (m.status === "available" ? "Verified" : m.statusLabel) : "Not in this report"}</span>
+    </div>
+  );
+}
+
+/** A folded detail: one line says what is inside. */
+function Fold({ title, line, children }: { title: string; line: string; children: ReactNode }) {
+  return (
+    <details className="wr-fold">
+      <summary><strong>{title}</strong><span className="wr-fold-line"> · {line}</span></summary>
+      <div className="wr-fold-body">{children}</div>
+    </details>
+  );
+}
+
+function WorkflowTable({ d, agent }: { d: WorkReportDetail; agent: string }) {
+  return (
+    <div className="wr-card">
+      <div className="wr-t">Each workflow</div>
+      <div className="wr-scroll">
+        <table>
+          <thead><tr><th>Workflow</th><th>Source</th><th>State</th><th>Runs</th><th>Failed</th><th>Last run</th></tr></thead>
+          <tbody>
+            {d.workflows.map((w, n) => (
+              <tr key={`${w.name}-${n}`}>
+                <td>{w.name}{w.owner && w.owner !== agent && <div className="wr-small">Owned by {w.owner}</div>}</td>
+                <td>{w.source}</td>
+                <td className={`wr-state ${stateClass(w.state)}`}>{w.state}</td>
+                <td>{w.read ? w.runs : "–"}</td>
+                <td>{w.read ? w.bad : "–"}</td>
+                <td>{w.read ? w.last || "None in the window" : "Not read"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function LegacyBody({ r }: { r: Report }) {
   const d = r.detail;
   const name = firstName(r.agent);
   const runs = countOf(r.row, "runs_total");
@@ -132,7 +305,6 @@ function ReportBody({ r }: { r: Report }) {
       {r.note && <p className="wr-note">{r.note}</p>}
       {!memoryOk && r.memory && <p className="wr-note">Atlas records (memory service): {r.memory}</p>}
       {d && d.metrics.length > 0 && <ExecutiveCard d={d} name={name} />}
-      {r.intelligence && <IntelligenceCard i={r.intelligence} />}
       {!(d && d.metrics.length > 0) && <div className="wr-tiles">
         <Tile value={runs} label={`Runs seen${r.row.window ? ` (${String(r.row.window).split(";")[0]})` : ""}`} missing={String(r.row.success_rate ?? "Not counted")} />
         <Tile value={failed} label="Failed" missing="Not counted" bad={!!failed} />
@@ -213,71 +385,6 @@ const BASIS_CLASS: Record<Basis, string> = { verified: "good", reported: "warn",
 const BasisChip = ({ basis, label }: { basis: Basis; label: string }) => <span className={`wr-badge ${BASIS_CLASS[basis]}`}>{label}</span>;
 const VERDICT_CLASS: Record<string, string> = { "Needs attention": "bad", "Delivering verified work": "good", "Operating; outcomes not yet proven": "warn" };
 
-/**
- * The top of the Agent Intelligence Report (schema 3): the verdict, what is verified and what is not, the
- * goal it serves, open risks and the next actions. Every line carries its basis; nothing here is recomputed.
- */
-function IntelligenceCard({ i }: { i: WorkReportIntelligence }) {
-  const p = i.profile;
-  const actions = i.actions.slice(0, 3);
-  const kind = (k: string) => (k === "blocker" ? ["Blocker", "bad"] : k === "risk" ? ["Risk", "warn"] : ["Opportunity", "good"]);
-  return (
-    <div className="wr-card wr-exec wr-intel">
-      <div className="wr-exec-top">
-        <div>
-          <div className="wr-t">Intelligence summary</div>
-          <div className="wr-small">{[p.position, p.department, p.manager && `reports to ${p.manager}`, p.authorization].filter(Boolean).join(" · ")}</div>
-        </div>
-        {i.summary.verdict && <span className={`wr-verdict ${VERDICT_CLASS[i.summary.verdict] ?? "unknown"}`}>{i.summary.verdict}</span>}
-      </div>
-      <div className="wr-kpis wr-blocks">
-        {i.summary.points.map((x, n) => (
-          <div key={n} className={`wr-kpi${x.basis === "unavailable" ? " missing" : ""}`}>
-            <BasisChip basis={x.basis} label={x.basisLabel} />
-            <span className="wr-kpi-text">{x.text}</span>
-            {x.evidence && <span className="wr-small">{x.evidence}</span>}
-          </div>
-        ))}
-      </div>
-      {(p.objectiveLabel || i.alignment.progress) && (
-        <p className="wr-small"><strong>Serves:</strong> {p.objectiveLabel}{p.focus ? `. Focus: ${p.focus}.` : ""}{i.alignment.progress ? ` ${i.alignment.progress.text}` : ""}</p>
-      )}
-      {i.risks.length > 0 && (
-        <>
-          <div className="wr-t">Risks, blockers and opportunities</div>
-          <div className="wr-kpis wr-blocks">
-            {i.risks.map((x, n) => {
-              const [label, tone] = kind(x.kind);
-              return (
-                <div key={n} className="wr-kpi">
-                  <span className={`wr-badge ${tone}`}>{label} · {x.priority}</span>
-                  <span className="wr-kpi-text">{x.text}</span>
-                  {x.evidence && <span className="wr-small">{x.evidence}</span>}
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-      {actions.length > 0 && (
-        <>
-          <div className="wr-t">Next actions · recommendations, nothing applied</div>
-          <div className="wr-kpis wr-blocks">
-            {actions.map((x) => (
-              <div key={x.rank} className="wr-kpi">
-                <span className="wr-kpi-label">Action {x.rank}</span>
-                <span className={`wr-badge ${x.priority === "High" ? "bad" : x.priority === "Medium" ? "warn" : "unknown"}`}>{x.priority} priority</span>
-                <span className="wr-kpi-text">{x.action}</span>
-                <span className="wr-small">{x.status}</span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 const STATUS_CLASS: Record<MetricStatus, string> = {
   available: "good", partial: "warn", stale: "warn", unauthorized: "bad", unavailable: "bad", "not-recorded": "unknown", "not-documented": "unknown", "not-applicable": "unknown",
 };
@@ -292,12 +399,13 @@ function figure(m: WorkReportMetric): string | null {
 }
 
 /** Page one of the report: how complete it is, the executive figures, the briefing and where each comes from. */
-function ExecutiveCard({ d, name }: { d: WorkReportDetail; name: string }) {
+function ExecutiveCard({ d, name, part = "all" }: { d: WorkReportDetail; name: string; part?: "all" | "figures" | "kpis" }) {
   const c = d.completeness;
+  const figures = part !== "kpis", kpis = part !== "figures";
   return (
-    <div className="wr-card wr-exec">
-      <div className="wr-exec-top">
-        <div className="wr-t">Executive overview</div>
+    <div className={part === "all" ? "wr-card wr-exec" : "wr-exec"}>
+      {figures && <><div className="wr-exec-top">
+        <div className="wr-t">{part === "all" ? "Executive overview" : "Every figure"}</div>
         {c && (
           <div className="wr-complete" title={c.method}>
             <span className="wr-small">Data completeness</span>
@@ -344,7 +452,8 @@ function ExecutiveCard({ d, name }: { d: WorkReportDetail; name: string }) {
           </table>
         </div>
       )}
-      {d.evaluation && (
+      </>}
+      {kpis && d.evaluation && (
         <div className="wr-eval">
           <div className="wr-t">{name}'s KPIs · from the catalog, judged only on evidence</div>
           {d.evaluation.kpis.length > 0 && (
@@ -364,11 +473,11 @@ function ExecutiveCard({ d, name }: { d: WorkReportDetail; name: string }) {
               </table>
             </div>
           )}
-          <p className="wr-verdict">{d.evaluation.score != null ? `Score ${d.evaluation.score}%` : "No overall score"} · {d.evaluation.verdict}</p>
+          <p className="wr-score">{d.evaluation.score != null ? `Score ${d.evaluation.score}%` : "No overall score"} · {d.evaluation.verdict}</p>
           <p className="wr-small">{d.evaluation.method}</p>
         </div>
       )}
-      {d.reportId && <p className="wr-small wr-rid">Report {d.reportId}</p>}
+      {figures && d.reportId && <p className="wr-small wr-rid">Report {d.reportId}</p>}
     </div>
   );
 }
