@@ -52,8 +52,11 @@ describe("How it will run, above Approve", () => {
   });
 
   it("lists a step given to a backup with who couldn't do it", () => {
-    const h = howItRuns(plan("ATLAS-001", "dry_run", ["benjaire-inquiry-manager"]))!;
-    expect(h.backups).toEqual([expect.objectContaining({ from: "benjaire-inquiry-manager", to: "benjaire-product-lab", avgScore: null })]);
-    expect(h.backups[0].task).not.toBe("customer-requirements");
+    const h = howItRuns(plan("ATLAS-001", "dry_run", ["commerce-operations-manager"]))!;
+    expect(h.backups).toEqual([
+      expect.objectContaining({ from: "commerce-operations-manager", to: "benjaire-inquiry-manager", avgScore: null }),
+      expect.objectContaining({ from: "commerce-operations-manager", to: "benjaire-inquiry-manager", avgScore: null }),
+    ]);
+    expect(h.backups[0].task).not.toBe("pricing");
   });
 });

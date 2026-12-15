@@ -44,9 +44,9 @@ const PROJECTS = new Map(ROSTER.map((a) => [a.id, a.projectId]));
 const NOW = Date.parse("2026-11-29T12:00:00Z");
 
 describe("department contracts", () => {
-  it("every lead is a registered agent working in its department's project", () => {
+  it("every lead is a registered agent on its department's team (teams decide, Khaneil 2026-12-11)", () => {
     expect(
-      contractProblems(new Set(ROSTER.map((a) => a.id)), PROJECTS),
+      contractProblems(new Set(ROSTER.map((a) => a.id))),
     ).toEqual([]);
   });
   it("covers Khaneil's seven departments and only names real Atlas capabilities", () => {

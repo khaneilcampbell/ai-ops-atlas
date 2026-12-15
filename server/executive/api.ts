@@ -16,6 +16,7 @@ import { MAX_RESULT_BYTES, parseResult } from "../../src/executive/control/contr
 import { isUuid } from "../../src/data/records";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "../data/db";
 import { reply } from "../http";
+import { EXECUTIVE_CHANGES, noteChange } from "../changes";
 import { bearerOk, type D1 } from "../live";
 import { stopRefusal } from "../opsControl";
 import { advance, cancelGoal, ExecRefusal, overview, pauseGoal, receiveResult, resumeGoal, submitGoal, tick, type Deps, type ExecutionAdapter } from "./engine";
@@ -47,6 +48,8 @@ export interface Seams {
   now?: () => number;
   names?: Map<string, string>;
   github?: GithubReader;
+  /** Where change notices go (AGDC-001); the site's LIVE feed by default. */
+  changes?: D1;
 }
 
 const MAX_BODY = 8_000;
@@ -105,7 +108,7 @@ function failure(e: unknown): Response {
   throw e;
 }
 
-export async function forOwner(req: Request, env: ExecutiveEnv, path: string, seams: Seams = {}): Promise<Response> {
+async function ownerRoute(req: Request, env: ExecutiveEnv, path: string, seams: Seams): Promise<Response> {
   const owner = (req.headers.get("cf-access-authenticated-user-email") ?? "Khaneil").slice(0, 120);
   const parts = path.split("/").filter(Boolean);
   try {
@@ -143,7 +146,7 @@ export async function forOwner(req: Request, env: ExecutiveEnv, path: string, se
 /** n8n's calls. The callback key is the one the step runner already uses (N8N_BRIDGE_CALLBACK_TOKEN). */
 const callbackConfigured = (env: ExecutiveEnv) => (env.ATLAS_ENGINEERING_CALLBACK_TOKEN ?? "").trim().length >= 32;
 
-export async function forHook(req: Request, env: ExecutiveEnv, which: "result" | "tick" | "engineering-result", seams: Seams = {}): Promise<Response> {
+async function hookRoute(req: Request, env: ExecutiveEnv, which: "result" | "tick" | "engineering-result", seams: Seams): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
   if (which === "engineering-result") {
     // The repository runner's report job. Its own key, so it can only post engineering results, and
@@ -188,6 +191,20 @@ export async function forHook(req: Request, env: ExecutiveEnv, which: "result" |
   } catch (e) {
     return failure(e);
   }
+}
+
+/** Khaneil's Executive routes. A write that succeeds adds a change notice to the live feed (AGDC-001). */
+export async function forOwner(req: Request, env: ExecutiveEnv, path: string, seams: Seams = {}): Promise<Response> {
+  const res = await ownerRoute(req, env, path, seams);
+  if (req.method === "POST" && res.status < 400) await noteChange(seams.changes ?? env.LIVE, EXECUTIVE_CHANGES, "executive.owner");
+  return res;
+}
+
+/** n8n's and the runner's calls. A result or tick that succeeds adds a change notice too. */
+export async function forHook(req: Request, env: ExecutiveEnv, which: "result" | "tick" | "engineering-result", seams: Seams = {}): Promise<Response> {
+  const res = await hookRoute(req, env, which, seams);
+  if (res.status < 400) await noteChange(seams.changes ?? env.LIVE, EXECUTIVE_CHANGES, `executive.${which}`);
+  return res;
 }
 
 /** A verified GitHub App delivery (server/live.ts checked the signature). Runs after the reply. */

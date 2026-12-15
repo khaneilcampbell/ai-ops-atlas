@@ -51,6 +51,12 @@ export interface AgentPolicy {
    * "write": also POST business-counts, which only adds count rows (no names, emails or messages).
    */
   businessCounts?: "read" | "write";
+  /**
+   * Commerce payment ledger (server/data/commercePayments.ts, migration 0018). "read": GET
+   * commerce-payments. "reconcile": also POST commerce-payments/reconcile, which copies Stripe payments
+   * from the restricted sales feed (the server reads the feed; a caller never supplies payment rows).
+   */
+  commercePayments?: "read" | "reconcile";
 }
 
 /**

@@ -42,8 +42,9 @@ describe("Strategy meetings: plans", () => {
       const c = checkMissionPlan(plan, { budgetUsd: TEMPLATES[m.template].budgetUsd, rosterProjects: PROJECTS });
       expect(c.ok && c.value.strategy!.warnings.filter((w) => w.includes("isn't independent"))).toEqual([]);
     }
-    // Priya leads both health monitoring and reliability review, so Daniel reviews her findings.
-    expect(independentReviewer("review.reliability", "monitor.health")).toBe("atlas-release-manager");
+    // Priya leads both health monitoring and reliability review, so Connor, also on Reliability &
+    // Security, reviews her findings (teams decide, 2026-12-11).
+    expect(independentReviewer("review.reliability", "monitor.health")).toBe("soc-detection-lead");
     expect(independentReviewer("review.access", "monitor.health")).toBe("soc-detection-lead");
   });
 

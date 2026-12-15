@@ -32,7 +32,8 @@ for (const width of [1512, 390])
     if (await close.isVisible()) await close.click();
     await page.getByLabel("Search roles").fill("");
     await page.getByRole("tab", { name: /^Archived/ }).click();
-    await expect(page.getByRole("list", { name: "Archived entries" }).getByRole("button")).toHaveCount(11);
+    // 12 since AGDC step 5 (#679) retired Shop Starter Delivery: Order Delivery is the one entry for that workflow.
+    await expect(page.getByRole("list", { name: "Archived entries" }).getByRole("button")).toHaveCount(12);
     await page.screenshot({ path: `${out}/archived-${width}.png` });
     // Inactive: the Atlas Task Writer (n8n draft, #506), the Atlas Executive (paused until its n8n
     // workflows are published, #508), Atlas Engineering and Atlas QA (paused until switched on, #516), and the
