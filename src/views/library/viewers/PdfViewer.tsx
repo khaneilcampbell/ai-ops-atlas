@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { Icon } from "../../../components/Icon";
 import { sizeLabel, type OutputVersion } from "../../../library/model";
 import { clampPage, findInPages, fitWidth, MAX_PDF_PAGES, MAX_SEARCH_PAGES, nextMatchPage, PDF_OPTIONS, pagesToDraw, pdfProblem, stepZoom, type PageMatches } from "../../../library/pdf";
 import { sniffBinary } from "../../../library/signatures";
 import { useBytes } from "./MoreViewers";
+import { loadPdfjs } from "./pdfjs";
 
 // The in-app PDF reader: pages, thumbnails, zoom, Find, text selection and copying, the same in the
 // web page and the Mac app (both hand it the file's bytes; nothing is framed or fetched by URL).
@@ -13,15 +13,6 @@ import { useBytes } from "./MoreViewers";
 // and give their canvas back when far away, so a long report never holds every page in memory.
 // Rules and limits: src/library/pdf.ts.
 
-type Pdfjs = typeof import("pdfjs-dist");
-let pdfjsLoad: Promise<Pdfjs> | null = null;
-function loadPdfjs(): Promise<Pdfjs> {
-  pdfjsLoad ??= import("pdfjs-dist").then((m) => {
-    m.GlobalWorkerOptions.workerSrc = workerUrl;
-    return m;
-  });
-  return pdfjsLoad;
-}
 
 interface Size {
   w: number;
