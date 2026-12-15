@@ -109,6 +109,19 @@ describe("reports/agents", () => {
     expect(JSON.stringify(json)).not.toMatch(/cs_live|cs_test/);
   });
 
+  it("works with the live server's client, which returns arrays as text (postgres.js with fetch_types off)", async () => {
+    await pg.exec(PAYMENTS);
+    await db.query("INSERT INTO atlas.commerce_payments (provider, order_ref, paid_on, currency, gross_cents, refund_cents, livemode, verified_by, verified_at) VALUES ('stripe', 'cs_live_b1', current_date, 'usd', 1200, 0, true, 'stripe-sales-feed', now())");
+    const asText = (v: unknown) => (Array.isArray(v) ? `{${v.join(",")}}` : typeof v === "bigint" ? String(v) : v);
+    const textRows = async <T,>(t: string, p: unknown[] = []) =>
+      (await db.query<Record<string, unknown>>(t, p)).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, asText(v)]))) as T[];
+    const live: Db = { query: textRows, tx: (fn) => fn(live) };
+    const req = new Request("https://atlas.test/api/hooks/data/reports/agents", { headers: { authorization: `Bearer ${REPORTS}` } });
+    const res = await forAgent(req, ENV, "reports/agents", { db: live, sink: () => {} });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { commerce?: unknown }).commerce).toMatchObject({ rowsEver: 1, liveOrders: 1, netCents: 1200, currencies: ["usd"] });
+  });
+
   it("refuses agent keys without agent reports, and lets Khaneil read it", async () => {
     expect((await get(WRITER)).status).toBe(403);
     expect((await get(null)).status).toBe(200);
