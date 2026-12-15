@@ -35,8 +35,8 @@ describe("Artifact Publishing Contract", () => {
 });
 
 describe("Report templates", () => {
-  it("has the four templates, each with a summary section", () => {
-    expect(REPORT_TEMPLATES.map((t) => t.id)).toEqual(["system-health", "business-intelligence", "website-operations", "workflow-execution"]);
+  it("has the five templates, each with a summary section", () => {
+    expect(REPORT_TEMPLATES.map((t) => t.id)).toEqual(["system-health", "business-intelligence", "website-operations", "workflow-execution", "agent-intelligence"]);
     for (const t of REPORT_TEMPLATES) expect(t.sections[0].label).toBe("Executive summary");
   });
 

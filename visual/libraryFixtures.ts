@@ -161,13 +161,14 @@ export function librarySamples(now: number): LibrarySample[] {
 // --- Agent work reports (the Work report tab in an agent's panel) ---
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const WORK_FILES = [["json", "application/json", "data for Atlas"], ["pdf", "application/pdf", "PDF"], ["xlsx", XLSX, "Excel workbook"]] as const;
+// Titles and file names as the engine writes them since Dec 15, 2026 (engine.cjs intelligenceNames); keys unchanged.
+const WORK_FILES = [["json", "application/json", "Data (JSON)", "Data"], ["pdf", "application/pdf", "Report (PDF)", "Report"], ["xlsx", XLSX, "Workbook (XLSX)", "Workbook"]] as const;
 
 /** One agent's three work-report files, as the self-reports workflow's Library Entry sends them. */
 function workReportBodies(agentId: string, agent: string, producedAt: string, run: string, read: (ext: string) => Buffer, has: (ext: string) => boolean = () => true): IngestBody[] {
-  return WORK_FILES.filter(([ext]) => has(ext)).map(([ext, mime, label]) => ({
+  return WORK_FILES.filter(([ext]) => has(ext)).map(([ext, mime, label, part]) => ({
     source: { agent: agentId, execution: `${run}-agent-${agentId}-${ext}`, workflow: "agent-self-reports", task: "work-report", project: "ai-ops-atlas", building: "service:financial:financial-planning", producedAt, via: "n8n" },
-    artifacts: [{ id: `${agentId}-work-report.${ext}`, outputKey: `${agentId}:work-report-${ext}`, title: `${agent} work report (${label})`, mime, summary: "Development example of an agent work report.", base64: read(ext).toString("base64") }],
+    artifacts: [{ id: `${agent.replace(/[^A-Za-z0-9]+/g, "-")}-Intelligence-${part}.${ext}`, outputKey: `${agentId}:work-report-${ext}`, title: `${agent} \u2014 Intelligence ${label}`, mime, summary: "Development example of an Agent Intelligence Report.", base64: read(ext).toString("base64") }],
   }));
 }
 
@@ -179,10 +180,15 @@ function workReportBodies(agentId: string, agent: string, producedAt: string, ru
  */
 export function workReportSamples(now: number, dir = process.env.LIBRARY_PREVIEW_WORK_REPORTS): LibrarySample[] {
   if (dir) {
-    return readdirSync(dir).filter((f) => f.endsWith("-work-report.json")).flatMap((f) => {
-      const id = f.replace(/-work-report\.json$/, "");
-      const data = JSON.parse(readFileSync(join(dir, f), "utf8")) as { agent: string; generatedAt: string };
-      return workReportBodies(id, data.agent, data.generatedAt, "dev-work-report", (ext) => readFileSync(join(dir, `${id}-work-report.${ext}`)), (ext) => existsSync(join(dir, `${id}-work-report.${ext}`))).map((body) => ({ body }));
+    // Older previews wrote `<agent id>-work-report.<ext>`; the engine now writes `<Agent-Name>-Intelligence-{Data,Report,Workbook}.<ext>`.
+    const PART: Record<string, string> = { json: "Data", pdf: "Report", xlsx: "Workbook" };
+    return readdirSync(dir).filter((f) => /-(work-report|Intelligence-Data)\.json$/.test(f)).flatMap((f) => {
+      const old = f.endsWith("-work-report.json");
+      const base = f.replace(/-(work-report|Intelligence-Data)\.json$/, "");
+      const data = JSON.parse(readFileSync(join(dir, f), "utf8")) as { agent: string; agentId?: string; generatedAt: string };
+      const id = old ? base : data.agentId || base;
+      const path = (ext: string) => join(dir, old ? `${base}-work-report.${ext}` : `${base}-Intelligence-${PART[ext]}.${ext}`);
+      return workReportBodies(id, data.agent, data.generatedAt, "dev-work-report", (ext) => readFileSync(path(ext)), (ext) => existsSync(path(ext))).map((body) => ({ body }));
     });
   }
   const require = createRequire(import.meta.url);
