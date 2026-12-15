@@ -1,0 +1,1 @@
+- 2026-12-15 · Missions now get re-checked every 15 minutes by a free GitHub timer, so expired steps and approvals you already decided move on without a click and without using n8n runs. It stays off until you add one key in two places (#PR)
