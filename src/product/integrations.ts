@@ -151,7 +151,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
 
 /** Asked for often, not built. Listed so nobody mistakes them for working connections. */
 export const NOT_SUPPORTED: readonly { id: string; label: string; reason: string }[] = [
-  { id: "openai", label: "OpenAI", reason: "No model adapter. Atlas routes model work to Claude only." },
+  { id: "openai", label: "OpenAI", reason: "Not a connection you set up here: agents reach GPT only through the intelligence gateway, as a small-budget fallback and second opinion to Claude." },
   { id: "google-gemini", label: "Google Gemini", reason: "No model adapter." },
   { id: "slack", label: "Slack", reason: "No notification adapter; alerts go by email." },
   { id: "shopify-direct", label: "Shopify (direct)", reason: "Publishing runs only from Khaneil's approval form in n8n, never from Atlas." },

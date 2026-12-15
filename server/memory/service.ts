@@ -17,6 +17,7 @@
 // Nothing an agent writes becomes trusted: only Khaneil verifies memory.
 
 import { injectionIn, secretIn, estTokens } from "../../src/intelligence/guard";
+import { ACCESS_LIST_AGENT } from "../../src/intelligence/knowledgeIntake";
 import { terms } from "../../src/intelligence/retrieval";
 import {
   backoffMinutes,
@@ -55,9 +56,13 @@ const n = (v: unknown) => (v == null ? 0 : Number(v));
 const iso = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString());
 const list = (v: unknown) => (typeof v === "string" && v ? v.split(",") : []);
 
+/** Set once migration 0020 is seen; memoryVisibility then also reads atlas.knowledge_access. Never unset. */
+let knowledgeAccessReady = false;
+
 /** Is migration 0003 applied? The memory routes answer 503 until it is, and the rest of Atlas keeps working. */
 export async function memoryReady(db: Db): Promise<boolean> {
-  const [row] = await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.memory_items') IS NOT NULL AS ok");
+  const [row] = await db.query<{ ok: boolean; ka?: boolean }>("SELECT to_regclass('atlas.memory_items') IS NOT NULL AS ok, to_regclass('atlas.knowledge_access') IS NOT NULL AS ka");
+  if (row?.ka) knowledgeAccessReady = true;
   return !!row?.ok;
 }
 export const NOT_MIGRATED = no(503, "Agent memory needs database migration 0003 (docs/agent-memory.md).");
@@ -114,8 +119,15 @@ export function memoryVisibility(actor: Actor, params: unknown[]): string {
   const areas = `m.area = ANY(string_to_array($${params.length}::text, ','))`;
   params.push(documentCategoriesOf(actor)!.join(","));
   const cats = `m.sensitivity = ANY(string_to_array($${params.length}::text, ','))`;
-  params.push(actor.id);
-  const mine = `(m.agent_id IS NULL OR m.agent_id = $${params.length})`;
+  // An agent's own memory carries its key id; knowledge Khaneil names to one agent carries its catalog id.
+  params.push([actor.id, actor.policy.catalogId].filter(Boolean).join(","));
+  const me = `string_to_array($${params.length}::text, ',')`;
+  // Knowledge naming several agents (0020) carries agent_id 'knowledge-access-list', which no agent
+  // holds: before 0020 nobody but Khaneil sees it, after it only the agents listed for it.
+  const listed = knowledgeAccessReady
+    ? ` OR (m.agent_id = '${ACCESS_LIST_AGENT}' AND EXISTS (SELECT 1 FROM atlas.knowledge_access ka WHERE ka.memory_id = m.id AND ka.agent_id = ANY(${me})))`
+    : "";
+  const mine = `(m.agent_id IS NULL OR m.agent_id = ANY(${me})${listed})`;
   return `${live} AND ${areas} AND ${cats} AND ${mine} AND m.sensitivity <> 'restricted' AND m.verification <> 'disputed' AND (m.suspicious IS NULL OR m.verification = 'verified')`;
 }
 
@@ -420,7 +432,8 @@ export async function search({ db, actor, url }: MemoryCtx): Promise<Answer> {
   const params: unknown[] = [taskKey, workflowId, projectId];
   const where = memoryVisibility(actor, params);
   const like = words.trim() ? `%${words.trim().replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
-  params.push(like, agentId);
+  // An agent also sees knowledge Khaneil named to its catalog id (0020); visibility above still applies.
+  params.push(like, actor.kind === "agent" ? [actor.id, actor.policy.catalogId].filter(Boolean).join(",") : agentId);
   const rows = (
     await db.query(
       `SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m WHERE ${where}
@@ -428,7 +441,7 @@ export async function search({ db, actor, url }: MemoryCtx): Promise<Answer> {
          AND ($2::text IS NULL OR m.workflow_id = $2)
          AND ($3::uuid IS NULL OR m.project_id = $3::uuid)
          AND ($${params.length - 1}::text IS NULL OR m.title ILIKE $${params.length - 1} OR m.content ILIKE $${params.length - 1} OR m.tags ILIKE $${params.length - 1})
-         AND ($${params.length}::text IS NULL OR m.agent_id IS NULL OR m.agent_id = $${params.length})
+         AND ($${params.length}::text IS NULL OR m.agent_id IS NULL OR m.agent_id = ANY(string_to_array($${params.length}::text, ',')) OR m.agent_id = '${ACCESS_LIST_AGENT}')
        ORDER BY (m.verification = 'verified') DESC, m.updated_at DESC LIMIT ${limit}`,
       params,
     )
