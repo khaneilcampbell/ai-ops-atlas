@@ -1,0 +1,1 @@
+- 2026-12-15 · Groundwork for task triage: rules that name who each waiting task belongs to (you, an agent, or out of date). Nothing on screen changes yet and no task is touched
