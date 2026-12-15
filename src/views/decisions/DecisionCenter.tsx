@@ -5,7 +5,9 @@ import type { DecisionDetail, DecisionView } from "../../decisions/types";
 import { formatDateTime } from "../../lib/timezone";
 import { useAtlas } from "../../state";
 import { useStoredStrategy } from "../../strategy/client";
-import { goalLabel, noGoalFrom } from "../../strategy/goalLink";
+import { useMissions } from "../../missions/client";
+import { decisionRelated } from "../../commandCenter/related";
+import { RelatedStrip } from "../missions/RelatedStrip";
 import "../../styles/decisions.css";
 
 // Mission Control > Decisions (design A, picked Dec 13): three plain answers, then each decision as
@@ -97,8 +99,12 @@ function Decision({ d, detail, name, busy, run }: { d: DecisionView; detail?: De
   const steps = detail ? decisionSteps(detail, name) : [];
   const passed = detail?.events.some((e) => e.event === "review.passed" && e.proposal_version === d.version);
   const { stored } = useStoredStrategy();
-  const goal = goalLabel(stored.state === "ready" ? stored.goals : [], d.goalId);
-  const noGoal = noGoalFrom(d.assumptions);
+  const missions = useMissions();
+  const related = decisionRelated(d, {
+    goals: stored.state === "ready" ? stored.goals : null,
+    missions: missions.data.state === "ready" ? missions.data.value.missions : null,
+    actions: detail ? detail.actions : null,
+  });
   return (
     <article className="dec-item dec-pad">
       <h3 className="dec-title">
@@ -107,12 +113,12 @@ function Decision({ d, detail, name, busy, run }: { d: DecisionView; detail?: De
       <div className="dec-chips">
         <span className={`chip${d.state === "awaiting_approval" ? " gold" : ""}`}>{d.state === "awaiting_approval" ? "Awaiting your approval" : d.stateLabel}</span>
         <span className="chip area">{d.area}</span>
-        <GoalChip goalId={d.goalId} label={goal} noGoal={noGoal} />
         <span className="chip">Proposed by {name(d.proposingAgent)}</span>
         {d.reviewers.length > 0 && <span className={`chip${passed ? " ok" : ""}`}>{passed ? "Reviewed by" : "Review by"} {d.reviewers.map(name).join(", ")}</span>}
         <span className="chip">Spend cap ${d.maxCostUsd.toFixed(2)}</span>
         <span className="chip">Version {d.version}</span>
       </div>
+      <RelatedStrip chips={related} label={`${d.code} related records`} />
       {!detail && <p className="muted small">The history couldn't be read.</p>}
       <ol className="dec-steps">
         {steps.map((s) => (
@@ -299,8 +305,3 @@ function SendBox({ detail, busy, run }: { detail: DecisionDetail; busy: boolean;
 }
 
 
-/** Which goal a decision serves: its code and title, "Goal not readable here", or "No goal" with the reason. */
-function GoalChip({ goalId, label, noGoal }: { goalId: string | null; label: string | null; noGoal: string | null }) {
-  if (goalId) return <span className="chip ok">Goal {label ?? "linked (not readable here)"}</span>;
-  return <span className="chip warn" title={noGoal ?? undefined}>{noGoal ? `No goal: ${noGoal}` : "No goal"}</span>;
-}

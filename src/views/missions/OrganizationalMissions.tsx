@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { decide } from "../../data/client";
 import { useAtlas } from "../../state";
 import { useStoredStrategy } from "../../strategy/client";
+import { useDecisions } from "../../decisions/client";
+import { missionRelated } from "../../commandCenter/related";
+import { RelatedStrip } from "./RelatedStrip";
 import { activeGoalChoices, goalLabel, NO_GOAL_MIN, NO_GOAL_MAX, noGoalFrom } from "../../strategy/goalLink";
 import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
@@ -403,8 +406,16 @@ function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean
       if (r.ok) await missionAction(m.id, "advance");
       return r;
     });
+  const { stored } = useStoredStrategy();
+  const { data: decisions } = useDecisions();
+  const related = missionRelated(m, {
+    goals: stored.state === "ready" ? stored.goals : null,
+    decisions: decisions.state === "ready" ? decisions.decisions : null,
+    deliverables: detail?.state === "ready" ? detail.value.deliverables : null,
+  });
   return (
     <div className="exec-goal-body">
+      <RelatedStrip chips={related} label={`${m.code} related records`} />
       <p className="small">{m.objective}</p>
       {m.stateReason && <p className="small exec-why">{m.stateReason}</p>}
       {m.planProblems.length > 0 && (

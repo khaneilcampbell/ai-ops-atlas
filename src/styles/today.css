@@ -44,3 +44,9 @@
   .today-result { align-items: flex-start; text-align: left; }
   .mc-fold-head .r { display: none; }
 }
+
+/* Related strip (cohesion P0 step 4, mockup D): what a mission or decision connects to. */
+.related-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin: var(--space-6) 0; }
+.related-tag { font-size: var(--text-2xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+button.chip.related { cursor: pointer; font-family: inherit; line-height: inherit; }
+button.chip.related:hover, button.chip.related:focus-visible { border-color: var(--gold-deep); }

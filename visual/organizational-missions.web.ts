@@ -113,6 +113,11 @@ for (const width of [1512, 390]) {
       await expect(approvals).toContainText("Mission limits:");
     }
     await approvals.screenshot({ path: join(OUT, `approval-${width}.png`) });
+    // Related strip (mockup D): what the open mission connects to; each chip opens its record.
+    const strip = card.locator(".related-strip").first();
+    await expect(strip).toContainText("Agents ·");
+    await expect(strip).toContainText("Tasks ·");
+    await strip.screenshot({ path: join(OUT, `related-${width}.png`) });
     // New mission: ready-made missions as gold chips; tapping one fills the form and shows its plan.
     const form = card.locator("form.exec-form");
     await form.screenshot({ path: join(OUT, `form-${width}.png`) });
