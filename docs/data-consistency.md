@@ -137,6 +137,7 @@ read by any browser). Writes add a change notice where noted.
 | `commerce_payments` | Stripe-verified paid orders for the revenue milestone (migration 0018) | read on open |
 | `agent_runs`, `run_feedback` | agent runs and Khaneil's feedback on them | data routes (`run`, `memory`) |
 | `memory_items`, `memory_events` | agent memory and its review history | data routes (`memory`) |
+| `knowledge_candidates`, `knowledge_access` | imported passages waiting for Khaneil's decision; agents named on approved knowledge (0020, Intelligence Evolution) | data routes (`memory/intake`) |
 | `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |
 | `business_counts` | Benjaire business counts | read on open |
 | `eng_executions`, `eng_incidents`, `eng_repo_state` | engineering runs and CI incidents | read on open (engineering is switched off) |

@@ -17,7 +17,8 @@
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
 //   /api/hooks/mission-message   n8n, with ATLAS_MISSION_CALLBACK_TOKEN (forHook below)
-//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key (forHook "tick")
+//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key or the tick-only
+//                                ATLAS_MISSION_TICK_TOKEN the GitHub timer holds (forHook "tick")
 
 import { isUuid } from "../../src/data/records";
 import { MISSION_CHANGES, noteChange } from "../changes";
@@ -400,17 +401,22 @@ export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, 
 
 async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "message" | "tick" | "action"): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
-  if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
-  if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  // The heartbeat's own key opens the tick and nothing else: a timer outside n8n never holds the
+  // key that can post a mission message.
+  const heartbeat = which === "tick" && bearerOk(req, env.ATLAS_MISSION_TICK_TOKEN);
+  if (!heartbeat) {
+    if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
+    if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  }
   if (which === "tick") {
     // /api/hooks/mission-tick: a schedule's reconciliation pass (expired leases become Retry or
     // Failed, decided approvals are picked up, the emergency stop is applied). It never creates
-    // work and takes no body; the same key as the orchestrator's reports.
+    // work and takes no body; the orchestrator's key or the tick-only heartbeat key.
     try {
       return reply(
         200,
         await withDeps(env, seams, async (d) => {
-          const out = await tickAll(d, "n8n schedule");
+          const out = await tickAll(d, heartbeat ? "github heartbeat" : "n8n schedule");
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });

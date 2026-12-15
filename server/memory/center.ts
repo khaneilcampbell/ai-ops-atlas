@@ -21,7 +21,7 @@ import type { Db } from "../data/db";
 import { AGENT_POLICIES, canReadMemory, type Actor } from "../data/policy";
 import type { Area } from "../../src/data/records";
 import type { MissionClassification } from "../../src/missions/types";
-import { MEMORY_COLUMNS, memoryVisibility, pick, rowOf, type Answer, type MemoryCtx } from "./service";
+import { MEMORY_COLUMNS, memoryReady, memoryVisibility, pick, rowOf, type Answer, type MemoryCtx } from "./service";
 
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
 const no = (status: number, message: string): Answer => ({ status, body: { message } });
@@ -208,7 +208,7 @@ export async function memoryForMission(
   try {
     const actor = missionMemoryActor(task.agentId, task.classification);
     if (actor.kind !== "agent" || !actor.policy.areas.length || !actor.policy.documents.length) return null;
-    if (!(await regclass(db, "atlas.memory_items"))) return null;
+    if (!(await memoryReady(db))) return null;
     const params: unknown[] = [];
     const visible = memoryVisibility(actor, params);
     const rows = (await db.query(`SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m WHERE ${visible} ORDER BY m.updated_at DESC LIMIT 300`, params)).map(rowOf);

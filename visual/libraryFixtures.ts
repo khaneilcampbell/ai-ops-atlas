@@ -252,3 +252,25 @@ function healthBundle(producedAt: string): LibrarySample[] {
     },
   }));
 }
+
+/**
+ * Made-up passages for Knowledge review (Intelligence Evolution Phase 2), sent through the real intake
+ * route so the server screens them as it would an export. No real conversation is in here.
+ */
+export function knowledgeSamples(): { submit: unknown; decisions: [number, unknown][] } {
+  const text = [
+    "For the Etsy shop we should price the starter night-scene pack at $7 and test one listing first.",
+    "Benjaire listing photos should lead with the night-scene shot, then the close-up, then the size guide. Questions go to example.buyer@example.com.",
+    "The n8n daily quota is about 155 runs, so new agent schedules should be weekly unless they earn more.",
+    "Keep every Etsy product in its own upload folder so listings, photos and files stay together.",
+    "Raise the Benjaire Flow price to $49 before anyone has bought it.",
+  ];
+  const kinds = ["ai_recommendation", "historical", "assumption", "historical", "ai_recommendation"];
+  return {
+    submit: { source: { kind: "chatgpt_export", ref: "example export (made up for the preview)", capturedAt: "2026-12-01T12:00:00Z" }, candidates: text.map((t, i) => ({ text: t, epistemic: kinds[i] })) },
+    decisions: [
+      [3, { approve: true, subject: "One upload folder per Etsy product", agents: ["market-research", "atlas-executive"] }],
+      [4, { approve: false, reason: "Too early to raise the price" }],
+    ],
+  };
+}
