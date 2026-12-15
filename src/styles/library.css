@@ -551,3 +551,33 @@
 .ilib.phone .lib-slide h3 { font-size: var(--text-3xl); }
 .ilib.phone .lib-slide-content { flex-direction: column; }
 .ilib.phone .lib-slide-text { font-size: var(--text-lg); }
+
+/* Knowledge review (Intelligence Evolution Phase 2, layout A "Journey queue", Khaneil 2026-12-15). */
+.kr-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-5); }
+.kr-answers div { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-5) var(--space-6); border-radius: var(--radius-sm); background: var(--gold-soft); }
+.kr-answers strong { font-size: var(--text-5xl); line-height: 1.1; color: var(--forest-800); }
+.kr-answers span { font-size: var(--text-sm); color: var(--ink-2); }
+.kr-tabs { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); }
+.kr-tabs button { font: inherit; font-size: var(--text-sm); padding: var(--space-2) var(--space-5); border-radius: var(--radius-pill); border: 1px solid var(--lib-line); background: var(--white); color: var(--ink-2); cursor: pointer; }
+.kr-tabs button.on { background: var(--forest-800); border-color: var(--forest-800); color: var(--on-dark); }
+.kr-list { list-style: none; margin: var(--space-5) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.kr-card { padding: var(--space-5) var(--space-6); border: 1px solid var(--lib-line); border-radius: var(--radius-sm); background: var(--white); }
+.kr-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.kr-chip { font-size: var(--text-xs); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--gold-soft); color: var(--gold-deep); }
+.kr-chip.quiet { background: transparent; border: 1px solid var(--lib-line); color: var(--ink-3); }
+.kr-chip.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.kr-card blockquote { margin: var(--space-4) 0 0; font-size: var(--text-xl); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.kr-agents { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 0; padding: 0; border: 0; }
+.kr-agents legend { font-size: var(--text-xs); color: var(--ink-3); margin-bottom: var(--space-2); padding: 0; }
+.kr-agents label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); padding: var(--space-1) var(--space-4); border: 1px solid var(--lib-line); border-radius: var(--radius-pill); color: var(--ink-2); cursor: pointer; }
+.kr-agents label.on { border-color: var(--gold); background: var(--gold-soft); color: var(--forest-800); }
+.kr-hint { font-size: var(--text-xs); color: var(--ink-3); }
+.kr-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
+.kr-actions button { font: inherit; font-size: var(--text-md); min-height: var(--space-20); padding: 0 var(--space-6); border-radius: var(--radius-sm); border: 1px solid var(--lib-line); background: var(--white); color: var(--ink); cursor: pointer; }
+.kr-actions button:disabled { opacity: 0.6; cursor: default; }
+.kr-actions .kr-ok { background: var(--good); border-color: var(--good); color: var(--white); }
+.kr-actions .kr-no { color: var(--bad); }
+.kr-actions button:focus-visible, .kr-tabs button:focus-visible, .kr-agents label:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+.kr-decided, .kr-note { margin: var(--space-4) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
+.kr-note.bad { color: var(--bad); }
+.ilib.phone .kr-answers strong { font-size: var(--text-xl); }
