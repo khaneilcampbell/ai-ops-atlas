@@ -99,6 +99,7 @@ import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
 import { readCommercePayments, reconcileCommercePayments } from "./commercePayments";
 import type { SalesEnv } from "../stripeSales";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { closeReplacedTasks, readTaskTriage } from "./taskTriage";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
 import type { OutputsEnv } from "../outputs";
@@ -272,6 +273,19 @@ async function runIn(db: Db, run: (db: Db) => Promise<Answer>, idem: { actor: Ac
   } catch (e) {
     if (e instanceof Refuse) return e.answer;
     throw e;
+  }
+}
+
+/** Closes replaced periodic tasks inside a savepoint, so an error there undoes only itself. */
+async function closeReplacedSafely(db: Db): Promise<string[]> {
+  await db.query("SAVEPOINT task_triage");
+  try {
+    const closed = await closeReplacedTasks(db);
+    await db.query("RELEASE SAVEPOINT task_triage");
+    return closed;
+  } catch {
+    await db.query("ROLLBACK TO SAVEPOINT task_triage");
+    return [];
   }
 }
 
@@ -604,7 +618,9 @@ async function writeRecord(c: Ctx): Promise<Answer> {
     const placeholders = [...cols.map((_, i) => `$${i + 1}`), `$${cols.length + 1}`, `$${cols.length + 2}`, `$${cols.length + 3}`, actor.kind === "owner" ? "now()" : "NULL", ...(w.id ? [`$${cols.length + 4}`] : [])];
     const [row] = await db.query(`INSERT INTO atlas.${table} (${[...cols, ...extra].join(", ")}${idCol}) VALUES (${placeholders.join(", ")}) RETURNING id`, params);
     const record = await findVisible(db, actor, table, row.id as string);
-    return ok({ result: "created", record }, 201);
+    // A new periodic task replaces last period's (server/data/taskTriage.ts). Never refuses the write.
+    const replacedClosed = table === "tasks" && (await memoryReady(db)) ? await closeReplacedSafely(db) : [];
+    return ok({ result: "created", record, ...(replacedClosed.length ? { replacedClosed } : {}) }, 201);
   }
 
   // Updating. Rows outside the key's areas are reported as missing.
@@ -831,6 +847,8 @@ async function overview({ db, env, actor }: Ctx): Promise<Answer> {
     records: records as never,
     counts: { runs24h: Number(counts.runs24h), runsFailed24h: Number(counts.failed24h), approvalsPending: Number(counts.pending), tasksOpen: Number(counts.open) },
     memory: v3 ? await memoryOverview(db) : null,
+    // dedupe_key (migration 0003) is how a handoff names its agent.
+    ...(v3 ? { waiting: await readTaskTriage(db) } : {}),
     objectives: await objectiveGoals(db),
     strategy: await strategySnapshot(db),
   };

@@ -174,6 +174,40 @@
 .db-stale { color: var(--gold-deep); }
 .db-more { margin: var(--space-3) 8px 0; }
 
+/* Waiting tasks (src/views/tasks/WaitingJourney.tsx): layout A "Journey", Khaneil 2026-12-15. */
+.tw { margin-bottom: var(--space-10); }
+.tw-head { display: flex; align-items: baseline; gap: var(--space-5); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.tw-head h2 { margin: 0; font-family: var(--serif); font-size: var(--text-2xl); font-weight: 600; }
+.tw-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
+.tw-answer { padding: var(--space-6) var(--space-8); min-width: 0; }
+.tw-answer.attention { border-color: var(--gold-soft); background: var(--ivory); }
+.tw-a { font-family: var(--serif); font-size: var(--text-2xl); font-weight: 600; margin-top: var(--space-1); }
+.tw-d { color: var(--ink-3); font-size: var(--text-sm); margin-top: var(--space-1); overflow-wrap: anywhere; }
+.tw-steps { list-style: none; counter-reset: tw; padding: 0; margin: var(--space-8) 0 0; }
+.tw-steps > li { counter-increment: tw; position: relative; padding-left: var(--space-20); margin-bottom: var(--space-8); min-width: 0; }
+.tw-steps > li::before { content: counter(tw); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--forest-800); color: var(--gold); font-family: var(--serif); font-weight: 600; display: grid; place-items: center; }
+.tw-steps h3 { margin: var(--space-1) 0 var(--space-3); font-family: var(--serif); font-size: var(--text-xl); }
+.tw-list { list-style: none; margin: 0; padding: var(--space-1) var(--space-8); }
+.tw-list > li { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-4) 0; border-top: 1px solid var(--ivory-line); min-width: 0; }
+.tw-list > li:first-child { border-top: 0; }
+.tw-tag { flex: none; width: 92px; text-align: center; font-size: var(--text-2xs); font-weight: 600; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--sage-200); color: var(--ink-2); }
+.tw-tag.warn { background: var(--gold-soft); color: var(--gold-deep); }
+.tw-tag.good { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.tw-main { flex: 1; min-width: 0; }
+.tw-title { font-weight: 600; overflow-wrap: anywhere; }
+.tw-detail { color: var(--ink-3); font-size: var(--text-sm); margin-top: 2px; overflow-wrap: anywhere; }
+.tw-owner { flex: none; width: 170px; color: var(--ink-2); font-size: var(--text-sm); }
+.tw-src, .tw-empty { color: var(--ink-3); font-size: var(--text-xs); margin: var(--space-2) 0 0; }
+@media (max-width: 720px) {
+  .tw-answers { grid-template-columns: minmax(0, 1fr); }
+  .tw-steps > li { padding-left: 0; padding-top: var(--space-16); }
+  .tw-list { padding: var(--space-1) var(--space-5); }
+  .tw-list > li { flex-wrap: wrap; gap: var(--space-3); }
+  .tw-main { flex-basis: 100%; order: 2; }
+  .tw-owner { width: auto; order: 1; flex: 1; }
+  .tw-list > li > .btn { order: 3; }
+}
+
 /* Start fields shared by every n8n start form (src/views/tasks/StartFieldInput.tsx). */
 .start-radios { display: flex; flex-direction: column; gap: var(--space-3); }
 .start-radio { display: flex; align-items: center; gap: var(--space-3); color: var(--ink); font-size: var(--text-md); cursor: pointer; }
