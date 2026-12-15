@@ -2,13 +2,13 @@
 
 Owner: Nina Petrova (`site-builder`). Catalog entry: `nina-website-reliability`. n8n:
 [Nina · Website Reliability Monitor](https://khancam15.app.n8n.cloud/workflow/TabixgdIOwQocr2R), **published**
-(runs every 30 minutes). Until `/api/hooks/website-health` reaches main with PR #628, Atlas answers with a page
+(runs every 6 hours; every 30 minutes until 2026-12-14, cut to save n8n executions). Until `/api/hooks/website-health` reaches main with PR #628, Atlas answers with a page
 instead of a verdict, so each run records the verdict as unknown ("the website-health hook is not live yet").
 
 ## How it works
 
 ```
-n8n (every 30 min) ──GET /api/hooks/website-health?domain=khaneilcampbell.com (Atlas Sync key)──▶ Atlas
+n8n (every 6 h) ──GET /api/hooks/website-health?domain=khaneilcampbell.com (Atlas Sync key)──▶ Atlas
                                                    │  server/websiteHealth.ts
                                                    │   ├─ snapshot(): DNS, certificate, registration, home page, PageSpeed (server/properties.ts, cached)
                                                    │   ├─ every page in sitemap.xml, one HEAD request each

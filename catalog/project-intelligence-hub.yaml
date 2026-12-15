@@ -157,16 +157,18 @@ agents:
       building next in the sheet's Top 10 Agents tab, with one capped Claude call.
       Every morning at 7am a third workflow rewrites the sheet's Business Structure tab: who reports
       to whom, how each agent starts and its autonomy level. No model.
-      After each 4-hour run it also sends a read-only copy of the agent tabs to Atlas for the Agents >
+      After each scheduled run it also sends a read-only copy of the agent tabs to Atlas for the Agents >
       Sheet tab.
     framework: n8n
     owned_by: agent-operations-lead            # owning agent, added at Khaneil's request 2026-11-13
     model: claude-opus-5-5 for the weekly Sunday ranking only ($3 per 30 days); the registry sync uses no model
     runtime: n8n Cloud
     status: active
-    trigger: Every 4 hours, the Agents tab's Refresh registry sheet button and Run now in Atlas (signed start); Business Structure daily 7am ET; Top 10 Sundays 9am ET
+    trigger: Twice a day (6:30am and 6:30pm New York; every 4 hours until Dec 14), the Agents tab's Refresh registry sheet button and Run now in Atlas (signed start); Business Structure daily 7am ET; Top 10 Sundays 9am ET
     last_run: 2026-12-05T18:30:00Z
     history:
+      - at: 2026-12-14
+        event: 'Schedule cut from every 4 hours to 6:30am and 6:30pm New York at Khaneil''s OK, to save n8n executions. Published from the live version; the unpublished run-record draft (Build Run Record, Record Run in Library) stays in n8n version history and was not published'
       - at: 2026-12-05
         event: "Khaneil asked for a run record: an n8n draft version adds Build Run Record and Record Run in Library, so each run saves a short record to the Output Library (n8n keeps no successful runs of it). Run by hand (1953): 87 catalog agents, 11 rows changed, record saved. The published version is unchanged until Khaneil publishes the draft"
       - at: 2026-12-05

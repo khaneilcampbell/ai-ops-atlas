@@ -2,7 +2,7 @@
 // A pure file with no imports: build-sdk.mjs pastes it into the workflow's "Decide" Code node and the tests
 // load the same file. The verdict itself comes from Atlas (GET /api/hooks/website-health, server/websiteHealth.ts);
 // this part only decides what to record. It records a run when the set of open incidents changes, when the
-// verdict changes, and once a day as a heartbeat, so a 30-minute schedule doesn't flood the Output Library.
+// verdict changes, and once a day as a heartbeat, so a frequent schedule doesn't flood the Output Library.
 // No model calls, nothing is changed anywhere.
 
 const AGENT = 'site-builder';

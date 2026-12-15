@@ -1,0 +1,1 @@
+- 2026-12-14 · n8n uses far fewer runs: the website check runs every 6 hours, agent self-reports once a day at 9pm, the registry and shop follow ups twice a day, and Executive Schedule is switched off (#703)
