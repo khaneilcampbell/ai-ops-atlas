@@ -7,7 +7,8 @@ import { safeFilename, type OutputDetail, type OutputVersion } from "../../libra
 import { useAtlas } from "../../state";
 import {
   barMax, countOf, firstName, parseWorkReport, readable, sameRun, WORK_REPORT_TASK, workReportFiles,
-  type WorkReport as Report, type WorkReportAutonomy, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportMetric, type WorkReportOrg, type MetricStatus,
+  REPORT_PRODUCER, REPORT_REPOSITORY,
+  type Basis, type WorkReport as Report, type WorkReportAutonomy, type WorkReportIntelligence, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportMetric, type WorkReportOrg, type MetricStatus,
 } from "../../selfReports/workReport";
 import { AgentMemoryPanel, DbSource } from "../tasks/MemoryPanels";
 import "../../styles/workReport.css";
@@ -27,7 +28,7 @@ export function WorkReport({ agentId, agentName }: { agentId: string; agentName:
 
   useEffect(() => {
     const available = libraryAvailability();
-    if (!available.ok) return setFiles({ state: "none", message: `Work reports are kept in the Output Library. ${available.message}` });
+    if (!available.ok) return setFiles({ state: "none", message: `Intelligence Reports are kept in the ${REPORT_REPOSITORY}. ${available.message}` });
     const ac = new AbortController();
     setFiles({ state: "loading" });
     (async () => {
@@ -35,7 +36,7 @@ export function WorkReport({ agentId, agentName }: { agentId: string; agentName:
       const f = workReportFiles(page.outputs, agentId);
       if (!f.data) {
         const pdfOnly = f.pdf ? " Its PDF is in the Library; the next daily report adds the data this tab draws." : "";
-        return setFiles({ state: "none", message: (page.storageConnected ? `No work report for ${agentName} yet.` : "File storage isn't connected on the site, so no work report can be read.") + pdfOnly });
+        return setFiles({ state: "none", message: (page.storageConnected ? `No Intelligence Report for ${agentName} yet.` : "File storage isn't connected on the site, so no Intelligence Report can be read.") + pdfOnly });
       }
       const get = (o: typeof f.pdf) => (o ? fetchOutput(o.id, ac.signal).catch(() => null) : Promise.resolve(null));
       const [data, pdf, workbook] = await Promise.all([fetchOutput(f.data.id, ac.signal), get(f.pdf), get(f.workbook)]);
@@ -53,15 +54,15 @@ export function WorkReport({ agentId, agentName }: { agentId: string; agentName:
     const ac = new AbortController();
     fetchTextPreview(dataId, version, ac.signal)
       .then(({ text, truncatedFrom }) => {
-        if (truncatedFrom != null) throw new Error("This work report is larger than Atlas previews. Open the PDF instead.");
+        if (truncatedFrom != null) throw new Error("This Intelligence Report is larger than Atlas previews. Open the PDF instead.");
         setReport({ version, report: parseWorkReport(text) });
       })
       .catch((e) => !ac.signal.aborted && setReport({ version, error: e instanceof Error ? e.message : String(e) }));
     return () => ac.abort();
   }, [dataId, version]);
 
-  if (files.state === "loading") return <div className="wr muted small" aria-busy="true">Loading the work report…</div>;
-  if (files.state === "error") return <div className="wr"><p className="wr-note bad" role="alert">Couldn't load the work report: {files.message}</p></div>;
+  if (files.state === "loading") return <div className="wr muted small" aria-busy="true">Loading the Intelligence Report…</div>;
+  if (files.state === "error") return <div className="wr"><p className="wr-note bad" role="alert">Couldn't load the Intelligence Report: {files.message}</p></div>;
   if (files.state === "none") return <div className="wr"><p className="muted small">{files.message}</p><LibraryButton agentId={agentId} /></div>;
 
   const versions = files.data.history.filter(readable);
@@ -71,7 +72,7 @@ export function WorkReport({ agentId, agentName }: { agentId: string; agentName:
     <div className="wr">
       <div className="wr-head">
         <div className="wr-grow">
-          <strong>Work report</strong>{" "}
+          <strong>Intelligence Report</strong>{" "}
           {versions.length > 0 ? (
             <select className="wr-sel" value={version ?? ""} onChange={(e) => setVersion(Number(e.target.value))} aria-label="Report date">
               {versions.map((v, i) => <option key={v.version} value={v.version}>{formatDateTime(v.producedAt, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}{i === 0 ? " (latest)" : ""}</option>)}
@@ -79,7 +80,7 @@ export function WorkReport({ agentId, agentName }: { agentId: string; agentName:
           ) : (
             <span className="muted small">The report's file wasn't stored</span>
           )}
-          <div className="wr-small">From the Data Intelligence Center's daily self-report · counts only, no AI · suggestions are never applied</div>
+          <div className="wr-small">From the {REPORT_PRODUCER} · filed in the {REPORT_REPOSITORY} · counts only, no AI · suggestions are never applied</div>
         </div>
         {current && <FileButton label="Open PDF" icon="external" detail={files.pdf} data={current} />}
         {current && <FileButton label="Excel" icon="download" detail={files.workbook} data={current} />}
@@ -130,6 +131,7 @@ function ReportBody({ r }: { r: Report }) {
     <>
       {r.note && <p className="wr-note">{r.note}</p>}
       {!memoryOk && r.memory && <p className="wr-note">Atlas records (memory service): {r.memory}</p>}
+      {r.intelligence && <IntelligenceCard i={r.intelligence} />}
       {d && d.metrics.length > 0 && <ExecutiveCard d={d} name={name} />}
       {!(d && d.metrics.length > 0) && <div className="wr-tiles">
         <Tile value={runs} label={`Runs seen${r.row.window ? ` (${String(r.row.window).split(";")[0]})` : ""}`} missing={String(r.row.success_rate ?? "Not counted")} />
@@ -204,6 +206,61 @@ function ReportBody({ r }: { r: Report }) {
         </details>
       )}
     </>
+  );
+}
+
+const BASIS_CLASS: Record<Basis, string> = { verified: "good", reported: "warn", estimate: "warn", recommendation: "info", unavailable: "unknown" };
+const BasisChip = ({ basis, label }: { basis: Basis; label: string }) => <span className={`wr-badge ${BASIS_CLASS[basis]}`}>{label}</span>;
+const VERDICT_CLASS: Record<string, string> = { "Needs attention": "bad", "Delivering verified work": "good", "Operating; outcomes not yet proven": "warn" };
+
+/**
+ * The top of the Agent Intelligence Report (schema 3): the verdict, what is verified and what is not, the
+ * goal it serves, open risks and the next actions. Every line carries its basis; nothing here is recomputed.
+ */
+function IntelligenceCard({ i }: { i: WorkReportIntelligence }) {
+  const p = i.profile;
+  const actions = i.actions.slice(0, 3);
+  return (
+    <div className="wr-card wr-intel">
+      <div className="wr-exec-top">
+        <div>
+          <div className="wr-t">Executive intelligence summary</div>
+          <div className="wr-small">{[p.position, p.department, p.manager && `reports to ${p.manager}`, p.authorization].filter(Boolean).join(" · ")}</div>
+        </div>
+        {i.summary.verdict && <span className={`wr-verdict ${VERDICT_CLASS[i.summary.verdict] ?? "unknown"}`}>{i.summary.verdict}</span>}
+      </div>
+      <ul className="wr-points">
+        {i.summary.points.map((x, n) => (
+          <li key={n}><BasisChip basis={x.basis} label={x.basisLabel} /> <span>{x.text}{x.evidence && <span className="wr-small wr-block">{x.evidence}</span>}</span></li>
+        ))}
+      </ul>
+      {(p.objectiveLabel || i.alignment.progress) && (
+        <p className="wr-small"><strong>Serves:</strong> {p.objectiveLabel}{p.focus ? `. Focus: ${p.focus}.` : ""}{i.alignment.progress ? ` ${i.alignment.progress.text}` : ""}</p>
+      )}
+      {(i.risks.length > 0 || actions.length > 0) && (
+        <div className="wr-grid">
+          <div>
+            <div className="wr-t">Risks, blockers and opportunities</div>
+            {i.risks.length === 0 && <p className="muted small">None found this cycle.</p>}
+            {i.risks.map((x, n) => (
+              <div className="wr-sug" key={n}>
+                <span className={`wr-pri ${x.kind === "blocker" ? "high" : x.kind === "risk" ? "medium" : "low"}`}>{x.kind === "blocker" ? "Blocker" : x.kind === "risk" ? "Risk" : "Opportunity"}</span>
+                <span>{x.text}{x.evidence && <span className="wr-small wr-block">{x.evidence}</span>}</span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <div className="wr-t">Next actions · recommendations, nothing applied</div>
+            {actions.map((x) => (
+              <div className="wr-sug" key={x.rank}>
+                <span className={`wr-pri ${PRIORITY_CLASS[x.priority] ?? "low"}`}>{x.rank}. {x.priority}</span>
+                <span>{x.action}<span className="wr-small wr-block">{x.status}</span></span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

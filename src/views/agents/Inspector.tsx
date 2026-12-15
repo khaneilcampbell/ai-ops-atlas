@@ -34,7 +34,7 @@ import { WorkReport } from "./WorkReport";
 
 type Tab = "work" | "report" | "output" | "overview" | "workday" | "goals" | "workflow" | "intelligence" | "operations" | "governance" | "docs";
 const ALL_TABS: { id: Tab; label: string }[] = [
-  { id: "work", label: "Work report" },
+  { id: "work", label: "Intelligence Report" },
   { id: "report", label: "Reports" },
   { id: "overview", label: "Overview" },
   { id: "output", label: "Output" },

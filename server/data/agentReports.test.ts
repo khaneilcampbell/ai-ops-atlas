@@ -86,6 +86,10 @@ describe("reports/agents", () => {
     expect((json as { workRecorded?: boolean }).workRecorded).toBe(true);
     expect(json.agents!.find((a) => a.catalogId === "owner")).toBeUndefined();
     expect(json.agents!.find((a) => a.catalogId === "site-builder")).toMatchObject({ tasksAssigned: 2, tasksCompleted: 1, tasksBlocked: 1, tasksFailed: 0, goalTasks: 2, deliverables: 1, deliverablesVerified: 1, goalRuns: 1, approvalsPending: 1 });
+    // Deliverables by identifier only: mission code, key, goal area. Never a title or the goal's wording.
+    const listed = json.agents!.find((a) => a.catalogId === "site-builder")!.recentDeliverables as Record<string, unknown>[];
+    expect(listed).toEqual([expect.objectContaining({ mission: "ATLAS-001", key: "copy", version: 1, format: "md", verified: true, goalArea: "career", goalPriority: "medium" })]);
+    expect(JSON.stringify(json)).not.toMatch(/Grow the site|Site refresh|Copy"/);
   });
 
   it("refuses agent keys without agent reports, and lets Khaneil read it", async () => {

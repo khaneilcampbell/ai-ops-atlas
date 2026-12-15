@@ -94,6 +94,42 @@ applied from them.
 | model-without-cap | The catalog names an AI model but documents no budget | Low |
 | outputs-undocumented | `registry.responsibilities.outputs` is empty | Low |
 
+### Agent Intelligence Report (Khaneil, 2026-12-15)
+
+Each agent's own files are now the **Agent Intelligence Report**, produced by the **Atlas Data
+Intelligence Center** and filed in the **Atlas Intelligence Library**. One model (`intelligenceOf` in the
+engine, `detail.intelligence`) feeds the PDF, the workbook, the data file and the in-app tab.
+
+| File | Title | File name | Output key (unchanged) |
+| --- | --- | --- | --- |
+| PDF | `<Agent> — Intelligence Report (PDF)` | `<Agent>-Intelligence-Report.pdf` | `<agent id>:work-report-pdf` |
+| Workbook | `<Agent> — Intelligence Workbook (XLSX)` | `<Agent>-Intelligence-Workbook.xlsx` | `<agent id>:work-report-xlsx` |
+| Data | `<Agent> — Intelligence Data (JSON)` | `<Agent>-Intelligence-Data.json` | `<agent id>:work-report-json` |
+
+The output keys did not change, so each run adds a version to the same Library item: ids, version
+history and links carry on and no duplicate appears. Library metadata: category `reports`, department
+"Atlas Data Intelligence Center", template `agent-intelligence` (`src/library/templates.ts`), tags
+`agent-intelligence`, `intelligence-report`, the agent id, its department and `work-report`.
+
+Ten standard sections, in this order (`SECTIONS`): executive intelligence summary; strategic goal and
+mission alignment; role-specific performance indicators (a role pack per team, `ROLE_PACKS`); verified
+accomplishments and deliverables; business and operational impact; agent knowledge, competencies and
+lessons learned; collaboration and organizational contributions; risks, blockers and opportunities;
+prioritized recommendations and next actions; supporting evidence and data provenance. Run-level
+detail goes in an operational appendix. Each statement carries its basis: **Verified**, **Reported,
+not verified**, **Estimate**, **Recommendation** or **Unavailable**. A successful run is execution, never
+a mission outcome or a business result. Revenue, hours saved, competency levels and mission progress
+show "Unavailable" until a source records them; nothing is estimated without a documented method.
+
+Workbook sheets: Overview (formulas over the other sheets), Strategic Alignment, Mission Performance,
+KPIs, Deliverables, Business Impact, Agent Intelligence, Risks and Actions, Evidence and Sources. Frozen
+headers, filters and color rules on basis and priority. Charts only where they mean something: runs per
+day for execution roles with runs on 3 or more days; deliverables per mission for outcome roles
+(Benjaire, career) with 2 or more missions. Deliverables are listed by identifier only (mission code,
+key, goal area and priority): titles and goal wording never leave Atlas.
+
+The combined cycle PDF (`atlas-agent-self-reports.pdf`) keeps the detailed page per agent.
+
 ### Files each cycle makes
 
 A hand run and the last slot of the day read every agent and build, each on its own:
@@ -105,13 +141,13 @@ A hand run and the last slot of the day read every agent and build, each on its 
 - `atlas-agent-self-reports.csv`: the one-row-per-agent table. Output key
   `atlas-health-monitor:agent-self-reports-sheet`.
 
-- Each agent's work report as both a PDF and an Excel workbook, filed under that agent's own id (output
+- Each agent's Intelligence Report as both a PDF and an Excel workbook, filed under that agent's own id (output
   keys `<agent id>:work-report-pdf` and `<agent id>:work-report-xlsx`), so the Library's agent filter finds
   them. Both come from the same row. An agent with no runs gets "No data in window" in both, with the
   reason (no workflow linked, source unreadable, or no runs). Nothing is invented.
   Built by `agentFiles` in the engine.
 - The same report as data (`<agent id>-work-report.json`, output key `<agent id>:work-report-json`,
-  schema `atlas.work-report/1`, built by `agentData`): the row, suggestions, detail and sources, without
+  schema `atlas.intelligence-report/3` since Dec 15, 2026, built by `agentData`): the row, suggestions, detail and sources, without
   the picture. Atlas draws it in the agent's **Work report** tab (below).
 
 ### Atlas database, agent memory and autonomy (Khaneil, 2026-12-04)
@@ -164,6 +200,9 @@ exact past the first 100 runs. Method: [workforce-intelligence.md](workforce-int
 
 ### Try it without n8n
 
+`node ops/self-reports/preview-local.mjs <out> [n8n snapshot] [Atlas records file] [agent ids]` builds
+the Intelligence Reports from saved live answers (Dec 15 fixtures: `fixtures/n8n-snapshot-2026-12-15.txt`,
+`fixtures/atlas-records-2026-12-15.json`; try `soc-detection-lead,benjaire-ops-monitor`).
 `node ops/self-reports/preview.mjs out` writes the PDF and the workbook from made-up agents in
 `ops/self-reports/fixtures/synthetic.cjs`: no network, no keys. The tests are
 `ops/self-reports/engine.test.mjs` and `ops/self-reports/n8n.test.mjs`.

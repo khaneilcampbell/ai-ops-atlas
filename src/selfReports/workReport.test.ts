@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { OutputSummary, OutputVersion } from "../library/model";
 import { DATABASE_HOST, DATABASE_URL } from "../data/records";
 import { SELF_REPORTS } from "./selfReports";
-import { barMax, countOf, hasWorkReport, parseWorkReport, sameRun, WORK_REPORT_SCHEMA, workReportFiles, workReportKeys } from "./workReport";
+import { barMax, countOf, hasWorkReport, parseWorkReport, sameRun, WORK_REPORT_SCHEMA, WORK_REPORT_SCHEMAS, workReportFiles, workReportKeys } from "./workReport";
 
 // The data file comes from the same engine the n8n workflow runs, so this reads what Atlas will receive.
 const require = createRequire(import.meta.url);
@@ -153,5 +153,31 @@ describe("workforce figures in the data file (schema 2)", () => {
     expect(d.health[0].evidence).toEqual([{ label: "ok", url: "https://example.com/a" }]);
     expect(d.completeness?.pct).toBeNull();
     expect(d.evaluation).toMatchObject({ score: null, kpis: [{ name: "K", state: "Not scored" }] });
+  });
+});
+
+describe("Agent Intelligence Report sections (schema 3, Dec 15, 2026)", () => {
+  it("reads the ten sections from the engine's data file, each line with its basis", () => {
+    const r = parseWorkReport(dataOf("flaky-builder"));
+    const i = r.intelligence!;
+    expect(i).toMatchObject({ producer: "Atlas Data Intelligence Center", repository: "Atlas Intelligence Library", type: "Agent Intelligence Report" });
+    expect(i.profile.name).toBe(r.agent);
+    expect(i.summary.verdict).toBeTruthy();
+    expect(i.summary.points.length).toBeGreaterThan(0);
+    expect(i.kpis.length).toBeGreaterThan(0);
+    expect(i.actions.every((a) => a.basis === "recommendation")).toBe(true);
+    expect(i.knowledge.find((s) => /Competency/.test(s.text))?.basis).toBe("unavailable");
+  });
+  it("never shows a number for an unavailable figure, and reads an unknown basis as unavailable", () => {
+    const r = parseWorkReport(JSON.stringify({ schema: WORK_REPORT_SCHEMA, profile: { name: "A" }, summary: { verdict: "x", points: [{ text: "t", basis: "certain" }] },
+      kpis: [{ id: "sales", label: "Verified sales", value: 120, basis: "unavailable" }, { id: "runs", label: "Runs", value: 4, basis: "verified" }] }));
+    expect(r.intelligence!.summary.points[0]).toMatchObject({ basis: "unavailable" });
+    expect(r.intelligence!.kpis.map((k) => k.value)).toEqual([null, 4]);
+  });
+  it("still reads reports written before the rename, with no intelligence sections", () => {
+    expect(WORK_REPORT_SCHEMAS).toEqual(["atlas.work-report/1", "atlas.work-report/2", "atlas.intelligence-report/3"]);
+    const r = parseWorkReport(JSON.stringify({ schema: "atlas.work-report/2", agent: "A", detail: {} }));
+    expect(r.intelligence).toBeNull();
+    expect(r.agent).toBe("A");
   });
 });

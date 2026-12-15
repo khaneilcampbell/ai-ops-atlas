@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { goTo, openAtlas, settle } from "./atlas";
 
-// The Work report tab in an agent's panel (Khaneil, 2026-12-04), at desktop and iPhone width.
+// The Intelligence Report tab (was Work report until Dec 15, 2026) in an agent's panel (Khaneil, 2026-12-04), at desktop and iPhone width.
 // Screenshots go to visual/out/work-report/ (WORK_REPORT_SHOTS overrides), not baselines.
 test.use({ deviceScaleFactor: 1 });
 const out = process.env.WORK_REPORT_SHOTS ?? "visual/out/work-report";
@@ -17,10 +17,10 @@ for (const width of [1512, 390])
     await goTo(page, "Agents");
     await page.locator(`.reg-row[data-id="${agent}"]`).click();
     await settle(page, 1);
-    const tab = page.getByRole("tab", { name: "Work report" });
+    const tab = page.getByRole("tab", { name: "Intelligence Report" });
     await expect(tab).toHaveAttribute("aria-selected", "false");
     await tab.click();
-    await expect(page.locator(".wr-exec, .wr-tiles").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".wr-intel, .wr-exec, .wr-tiles").first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("To improve", { exact: false })).toBeVisible();
     await settle(page, 1);
     await page.screenshot({ path: `${out}/${agent}-${width}.png` });
