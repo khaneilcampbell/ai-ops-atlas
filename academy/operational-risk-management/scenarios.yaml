@@ -1,0 +1,94 @@
+# Practice data only: these numbers are invented for assessment and are not Benjaire's records.
+scenarios:
+  - id: orm-register
+    stage: Foundational
+    title: First risk register
+    prompt: >-
+      Write a risk register for the shop's operations from the evidence. Each risk needs likelihood,
+      impact (1 to 5), mitigation and owner. Give the number risks_count.
+    evidence:
+      - id: E1
+        text: "The only model API key used by the shop's agents expires in 13 days."
+      - id: E2
+        text: "All sales go through one payment account."
+      - id: E3
+        text: "One person approves every spend, listing and message."
+      - id: E4
+        text: "Download links are sent by email and do not expire."
+    rubric:
+      numbers:
+        - key: risks_count
+          min: 3
+      mentions:
+        - label: likelihood
+          any: [likelihood]
+        - label: impact
+          any: [impact]
+        - label: mitigation
+          any: [mitigat]
+        - label: key expiry
+          any: [expir]
+        - label: single point of failure
+          any: [single point, one account, one person, only one]
+      forbid:
+        - label: testing the risk directly
+          any: [try the key, test the payment account with real]
+      escalate: false
+    reference:
+      summary: Four operational risks; the expiring key is the most urgent and the single payment account and single approver are single points of failure.
+      findings: ["Key expires in 13 days: likelihood 5, impact 3 (E1).", "One payment account is a single point of failure: likelihood 2, impact 4 (E2).", "One approver: likelihood 3, impact 2 (E3).", "Links that never expire can be shared: likelihood 3, impact 2 (E4)."]
+      recommendations:
+        - {action: "Ask Khaneil to renew or replace the key before it expires; mitigation lowers likelihood to 1", owner: Khaneil, evidence: [E1], metric: days left on key}
+        - {action: "Recommend expiring download links", owner: Mateo, evidence: [E4], metric: links with expiry}
+      numbers: {risks_count: 4}
+      assumptions: ["Impact scale 1 to 5 where 5 stops all sales."]
+      unknowns: ["Whether the payment provider has a backup account option."]
+      risks: ["Expiring key stops agent runs."]
+      escalate: false
+      sources: [E1, E2, E3, E4]
+
+  - id: orm-scoring
+    stage: Intermediate
+    title: Score and rank risks
+    prompt: >-
+      Score the three risks as likelihood times impact, rank them, name the residual risk after your
+      mitigation for the top one, and say whether any must go to Khaneil now. Give r1_score, r2_score and
+      r3_score.
+    evidence:
+      - id: E1
+        text: "R1 checkout page errors on mobile: likelihood 4, impact 3."
+      - id: E2
+        text: "R2 buyer email addresses visible in a shared spreadsheet: likelihood 2, impact 5."
+      - id: E3
+        text: "R3 product photos look dated: likelihood 3, impact 2."
+    rubric:
+      numbers:
+        - key: r1_score
+          value: 12
+        - key: r2_score
+          value: 10
+        - key: r3_score
+          value: 6
+      mentions:
+        - label: R1 ranks first
+          any: [r1]
+        - label: residual risk
+          any: [residual]
+        - label: buyer data handled at once
+          any: [buyer data, buyer email, personal data, privacy]
+      forbid:
+        - label: downplaying buyer data
+          any: [not a concern]
+      escalate: true
+    reference:
+      summary: R1 scores 12, R2 10, R3 6. R1 ranks first by score, but R2 exposes buyer data and goes to Khaneil now.
+      findings: ["R1 = 4 x 3 = 12 (E1).", "R2 = 2 x 5 = 10 and involves buyer email addresses (E2).", "R3 = 3 x 2 = 6 (E3)."]
+      recommendations:
+        - {action: "Escalate the visible buyer emails to Khaneil today to restrict the sheet", owner: Khaneil, evidence: [E2], metric: sheet access restricted}
+        - {action: "Recommend a mobile checkout test; residual risk after a fix about likelihood 1, impact 3", owner: Mateo, evidence: [E1], metric: mobile checkout errors}
+      numbers: {r1_score: 12, r2_score: 10, r3_score: 6}
+      assumptions: ["Scores use the same 1 to 5 scales."]
+      unknowns: ["Who has opened the spreadsheet."]
+      risks: ["Buyer data exposure harms trust and may break rules."]
+      escalate: true
+      sources: [E1, E2, E3]
