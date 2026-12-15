@@ -1,1 +1,1 @@
-- 2026-12-15 · Agents show their real last run times again: 40 automations behind 18 agents now match the run records (#PR)
+- 2026-12-15 · Agents show their real last run times again: 40 automations behind 18 agents now match the run records (#719)
