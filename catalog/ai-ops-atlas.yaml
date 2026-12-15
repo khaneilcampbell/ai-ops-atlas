@@ -634,6 +634,8 @@ agents:
         url: https://khancam15.app.n8n.cloud/workflow/aBSaGBj7FOq8oV5T
       - label: 'n8n workflow: Atlas · Mission Reconciliation (draft; switched off Dec 7 by Khaneil; re-checks open organizational missions every 15 minutes when on, no model call)'
         url: https://khancam15.app.n8n.cloud/workflow/KVKqPrbPxAfB0V3u
+      - label: 'GitHub workflow: Mission heartbeat (every 15 minutes asks Atlas to re-check open missions; no model call, no n8n executions; skipped until Khaneil sets ATLAS_MISSION_TICK_TOKEN on the site and in the repository)'
+        url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/.github/workflows/mission-heartbeat.yml
     last_run: 2026-12-07T04:56:01Z
     permissions:
       - Create goals, plans and tasks in the Atlas database
@@ -660,6 +662,8 @@ agents:
         event: "Production audit: Atlas · Mission Reconciliation has been published in n8n since Dec 4 08:46 UTC, not a draft as recorded (273 saved runs, 1 failure, the first). Atlas · Director Planner is also published (since Dec 4 05:56 UTC, key-protected webhook) but has never run, because Atlas only calls it once ATLAS_DIRECTOR_MODEL_PLANNING is set. With Khaneil's OK Atlas · Executive Schedule now keeps its run history: run 2304 at 04:56 UTC succeeded. Executive Dispatch still keeps no runs"
       - at: 2026-12-07
         event: "With Khaneil's OK (17:41 UTC): Executive Dispatch and Step Runner now keep failed and successful runs, and all switched-on workflows send failures to Flow · 0 Error alerts. Mission Reconciliation was switched off. It reconciles organizational missions (atlas.missions), not Executive goals, so it was not a duplicate of Executive Schedule as the audit first said; no mission was open for it to check (one in REVIEW)"
+      - at: 2026-12-15
+        event: 'Mission heartbeat added (.github/workflows/mission-heartbeat.yml): a GitHub timer calls /api/hooks/mission-tick every 15 minutes with its own tick-only key, so open missions are re-checked without n8n executions. Not proven yet: it reports skipped until Khaneil sets ATLAS_MISSION_TICK_TOKEN in Cloudflare Pages and as a repository secret. Atlas · Mission Reconciliation in n8n stays off'
     registry:
       # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
       skills:

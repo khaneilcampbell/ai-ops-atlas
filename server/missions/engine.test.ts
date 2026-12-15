@@ -1251,6 +1251,19 @@ describe("live dispatch (Phase 2)", () => {
     const ticked = await tick(`Bearer ${key}`);
     expect(ticked.status).toBe(200);
     expect(typeof ((await ticked.json()) as { checked: number }).checked).toBe("number");
+    // The GitHub timer's own key: it opens the tick and nothing else.
+    const beat = "heartbeat-key-heartbeat-key-heartbeat-key";
+    const withBeat = { ...env, ATLAS_MISSION_TICK_TOKEN: beat };
+    const beatTick = (e: { ATLAS_MISSION_TICK_TOKEN?: string; ATLAS_MISSION_CALLBACK_TOKEN?: string }, auth: string) => forHook(new Request("https://atlas.test/api/hooks/mission-tick", { method: "POST", headers: { authorization: auth } }), e, seams, "tick");
+    expect((await beatTick(withBeat, `Bearer ${beat}`)).status).toBe(200);
+    expect((await beatTick(withBeat, `Bearer ${key}`)).status).toBe(200);
+    expect((await beatTick(withBeat, `Bearer ${"y".repeat(40)}`)).status).toBe(401);
+    expect((await beatTick({ ...withBeat, ATLAS_MISSION_TICK_TOKEN: "short" }, "Bearer short")).status).toBe(401);
+    expect((await forHook(new Request("https://atlas.test/api/hooks/mission-message", { method: "POST", body: JSON.stringify(body), headers: { authorization: `Bearer ${beat}` } }), withBeat, seams)).status).toBe(401);
+    // With only the heartbeat key on the site, the tick still runs and messages stay shut.
+    const onlyBeat = { ATLAS_MISSION_TICK_TOKEN: beat };
+    expect((await beatTick(onlyBeat, `Bearer ${beat}`)).status).toBe(200);
+    expect((await forHook(new Request("https://atlas.test/api/hooks/mission-message", { method: "POST", body: JSON.stringify(body), headers: { authorization: `Bearer ${beat}` } }), onlyBeat, seams)).status).toBe(503);
   });
 });
 
