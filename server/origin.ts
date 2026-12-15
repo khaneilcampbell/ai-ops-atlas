@@ -7,8 +7,23 @@
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
-export function crossSiteWrite(req: Request): boolean {
+/** A Chrome extension id: 32 letters a to p. */
+const EXTENSION_ID = /^[a-p]{32}$/;
+
+/**
+ * Khaneil's own Atlas Chrome extension (extension/README.md), named by its id in the Pages
+ * variable ATLAS_EXTENSION_ID. Only that one extension origin counts as Atlas itself; unset, a
+ * malformed id or any other extension is still refused. It still needs a valid Access session.
+ */
+export function ownExtension(req: Request, extensionId: string | undefined): boolean {
+  const id = (extensionId ?? "").trim();
+  if (!EXTENSION_ID.test(id)) return false;
+  return req.headers.get("origin") === `chrome-extension://${id}`;
+}
+
+export function crossSiteWrite(req: Request, extensionId?: string): boolean {
   if (SAFE.has(req.method.toUpperCase())) return false;
+  if (ownExtension(req, extensionId)) return false;
   const site = req.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") return true;
   const origin = req.headers.get("origin");

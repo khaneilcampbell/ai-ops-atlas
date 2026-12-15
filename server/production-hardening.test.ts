@@ -65,6 +65,21 @@ describe("cross-site writes", () => {
     expect(crossSiteWrite(req("GET", { "sec-fetch-site": "cross-site" }))).toBe(false);
     expect(crossSiteWrite(req("POST"))).toBe(false);
   });
+  const ID = "abcdefghijklmnopabcdefghijklmnop";
+  const ext = (origin: string) => req("POST", { origin, "sec-fetch-site": "cross-site" });
+  it("allows only Khaneil's own extension, by its exact id", () => {
+    expect(crossSiteWrite(ext(`chrome-extension://${ID}`), ID)).toBe(false);
+    expect(crossSiteWrite(ext(`chrome-extension://${ID}`), ` ${ID} `)).toBe(false);
+  });
+  it("refuses other extensions, a missing or malformed id, and look-alike origins", () => {
+    expect(crossSiteWrite(ext(`chrome-extension://${ID}`))).toBe(true);
+    expect(crossSiteWrite(ext(`chrome-extension://${ID}`), "")).toBe(true);
+    expect(crossSiteWrite(ext(`chrome-extension://${ID}`), "not-an-id")).toBe(true);
+    expect(crossSiteWrite(ext("chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"), ID)).toBe(true);
+    expect(crossSiteWrite(ext(`chrome-extension://${ID}.evil.example`), ID)).toBe(true);
+    expect(crossSiteWrite(ext(`https://${ID}`), ID)).toBe(true);
+    expect(crossSiteWrite(ext("chrome-extension://*"), "*")).toBe(true);
+  });
 });
 
 describe("middleware", () => {

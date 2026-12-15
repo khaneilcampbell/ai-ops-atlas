@@ -122,6 +122,10 @@ describe("starting an allow-listed n8n workflow", () => {
   it("reports status and one start's record; the Mac route needs the sync key", async () => {
     const e = env();
     expect(await (await readStarts(new URL("https://x/api/n8n/start?status=1"), e)).json()).toEqual({ configured: true });
+    const list = (await (await readStarts(new URL("https://x/api/n8n/start?list=1"), e)).json()) as { configured: boolean; workflows: Record<string, unknown>[] };
+    expect(list.configured).toBe(true);
+    expect(list.workflows.map((w) => w.key)).toEqual(STARTABLE.map((w) => w.key));
+    expect(JSON.stringify(list)).not.toContain(STARTABLE[0].workflowId);
     expect(await (await readStarts(new URL("https://x/api/n8n/start?idem=task_1:1"), e)).json()).toEqual({ configured: true, start: null });
     await startWorkflow(post(body()), e, started("900"), NOW);
     expect((await (await readStarts(new URL("https://x/api/n8n/start?idem=task_1:1"), e)).json()).start).toMatchObject({ workflow: "product-idea", state: "accepted", executionId: "900" });

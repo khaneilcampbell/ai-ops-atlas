@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Atlas",
+  "short_name": "Atlas",
+  "version": "0.1.0",
+  "description": "Khaneil's private Atlas buttons: save a page, file a task, plan a mission, run an approved workflow. No AI by default.",
+  "action": { "default_popup": "popup.html", "default_title": "Atlas", "default_icon": { "128": "icon-128.png" } },
+  "icons": { "128": "icon-128.png" },
+  "permissions": ["activeTab", "storage"],
+  "optional_host_permissions": ["https://*/*"],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'" }
+}

@@ -44,6 +44,8 @@ iPhone Safari ──► Cloudflare Access (email one-time code)
    - `ACCESS_AUD`: the AUD tag from step 3
    - `ALLOWED_EMAILS` (optional): your email, checked on top of the Access policy
    - `ALLOWED_OWNERS` (optional): defaults to `khaneilcampbell`
+   - `ATLAS_EXTENSION_ID` (optional): the id of the Atlas Chrome extension
+     (`apps/atlas-chrome/README.md`), the only extension whose changes Atlas accepts
 5. Redeploy, open the URL on the iPhone, sign in with the emailed code, then
    Share → **Add to Home Screen**.
 

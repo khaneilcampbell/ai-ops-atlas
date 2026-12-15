@@ -35,7 +35,7 @@ export const handle = async (ctx: { request: Request; env: AccessEnv; next: () =
   if (!hook) {
     const res = await verifyAccess(req.headers.get("cf-access-jwt-assertion"), ctx.env);
     if (!res.ok) return deny(res.status, res.reason, res.status === 503 ? "auth.unavailable" : "auth.denied");
-    if (crossSiteWrite(req)) return deny(403, "Changes must come from the Atlas page itself.", "auth.cross_site");
+    if (crossSiteWrite(req, ctx.env.ATLAS_EXTENSION_ID)) return deny(403, "Changes must come from the Atlas page itself.", "auth.cross_site");
   }
 
   let res: Response;

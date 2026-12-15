@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Atlas</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+<div class="pop">
+  <header class="hd">
+    <img src="icon-128.png" alt="" width="22" height="22">
+    <span class="t">Atlas</span>
+    <span id="state" class="pill off">Checking…</span>
+  </header>
+
+  <section id="setup" class="bd" hidden>
+    <p class="lead">Type your Atlas web address once. The extension only talks to that address, with your Cloudflare sign-in.</p>
+    <input id="atlas-url" type="url" placeholder="https://your-atlas-address" autocomplete="off">
+    <button id="save-url" class="btn primary"><span class="tx">Use this address</span></button>
+    <p id="setup-msg" class="msg"></p>
+  </section>
+
+  <section id="main" class="bd" hidden>
+    <div class="pg"><div id="page-title"></div><div id="page-url" class="u"></div></div>
+    <div class="areas" id="areas"></div>
+    <input id="note" type="text" maxlength="500" placeholder="Note (optional)">
+    <button id="do-save" class="btn primary"><span class="ic">＋</span><span class="tx">Save this page<small>To your Atlas documents, private</small></span></button>
+    <button id="do-task" class="btn"><span class="ic">✓</span><span class="tx">New task from this page<small>Queued in the Task Center</small></span></button>
+    <button id="do-mission" class="btn"><span class="ic">◎</span><span class="tx">Start a mission<small>Dry run, filed for your approval</small></span></button>
+    <button id="do-run" class="btn"><span class="ic">▶</span><span class="tx">Run a workflow<small id="run-sub">Approved n8n workflows · 1 run each</small></span></button>
+    <div id="runs" hidden></div>
+    <button class="btn dim" disabled title="Not built: needs a new route and your Anthropic API key, which is paused until Jan 1"><span class="ic">✦</span><span class="tx">Summarize this page<small>Off · would use your Anthropic API key, paused until Jan 1</small></span></button>
+    <p id="msg" class="msg" role="status"></p>
+  </section>
+
+  <footer class="ft"><span id="agents">Agents: …</span><a id="open" href="#">Open Atlas ↗</a></footer>
+</div>
+<script type="module" src="popup.js"></script>
+</body>
+</html>
