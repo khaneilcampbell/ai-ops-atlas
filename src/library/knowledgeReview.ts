@@ -27,6 +27,8 @@ export interface KnowledgeCandidate {
   decided_at: string | null;
   reason: string | null;
   created_at: string;
+  /** Set when the approved knowledge was revoked. */
+  retired_at?: string | null;
   agents: string[];
 }
 
@@ -126,3 +128,33 @@ export const subjectOf = (passage: string): string => {
   const first = passage.split(/(?<=[.!?])\s/)[0] ?? passage;
   return (first.length > 80 ? `${first.slice(0, 77).replace(/\s+\S*$/, "")}…` : first).replace(/[.!?]$/, "");
 };
+
+async function post(path: string, body: unknown, key: string, fetcher: typeof fetch): Promise<{ ok: boolean; message: string; body: Record<string, unknown> }> {
+  const r = await fetcher(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "idempotency-key": key }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+  const b = await answerOf(r);
+  return { ok: r.ok, message: b.message ?? (r.ok ? "Done." : `The site answered ${r.status}.`), body: b };
+}
+
+/** Change who may read approved knowledge. An empty list keeps it Khaneil's only. */
+export async function setReaders(id: string, agents: string[], fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+  const r = await post(`/api/data/memory/intake/${encodeURIComponent(id)}/access`, { agents }, `intake-access-${id}-${[...agents].sort().join(",")}`, fetcher);
+  if (r.ok) announceChange(["memory"]);
+  return { ok: r.ok, message: r.ok ? (agents.length ? `Readers updated: ${agents.length}.` : "Now readable by you only.") : r.message };
+}
+
+/** Revoke approved knowledge: no agent reads it again. */
+export async function revokeKnowledge(id: string, reason: string, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+  const r = await post(`/api/data/memory/intake/${encodeURIComponent(id)}/revoke`, { reason }, `intake-revoke-${id}`, fetcher);
+  if (r.ok) announceChange(["memory"]);
+  return { ok: r.ok, message: r.ok ? "Revoked. No agent reads it now." : r.message };
+}
+
+/** Send one conversation's picked passages for review. */
+export async function sendForReview(body: unknown, key: string, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string; queued: number; duplicates: number; refused: number }> {
+  const r = await post("/api/data/memory/intake", body, key, fetcher);
+  const queued = Array.isArray(r.body.queued) ? r.body.queued.length : 0;
+  const duplicates = Number(r.body.duplicates ?? 0);
+  const refused = Array.isArray(r.body.refused) ? r.body.refused.length : 0;
+  if (r.ok) announceChange(["memory"]);
+  return { ok: r.ok, message: r.ok ? `${queued} sent for review${duplicates ? `, ${duplicates} already there` : ""}${refused ? `, ${refused} refused on the server` : ""}.` : r.message, queued, duplicates, refused };
+}

@@ -39,6 +39,7 @@
 //   POST memory/intake                knowledge intake: screened passages from an export (Khaneil only, 0020)
 //   GET  memory/intake                the knowledge review queue (Khaneil only)
 //   POST memory/intake/<id>/decide    approve into memory with named agents, or reject (Khaneil only)
+//   POST memory/intake/<id>/access    change who reads approved knowledge; /revoke retires it (Khaneil only)
 //   GET  memory/ask?q=                Ask Memory: extractive answer from memory the caller may read
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST skills/<skillId>/run         rules-only skill run, dry run unless submit: true (Khaneil only;
@@ -84,7 +85,7 @@ import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { ask, memoryCenter } from "../memory/center";
-import { decideIntake, listIntake, submitIntake } from "../memory/intake";
+import { accessIntake, decideIntake, listIntake, revokeIntake, submitIntake } from "../memory/intake";
 import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
 import { SERVER_MODEL_SKILLS } from "../../src/skills/serverTable";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
@@ -372,6 +373,8 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b === "intake" && !c) return mem("memory.intake.submit", submitIntake, { ownerOnly: true, idempotent: true });
     if (method === "GET" && b === "intake" && !c) return mem("memory.intake.list", listIntake, { ownerOnly: true });
     if (method === "POST" && b === "intake" && c && d === "decide") return mem("memory.intake.decide", decideIntake, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b === "intake" && c && d === "access") return mem("memory.intake.access", accessIntake, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b === "intake" && c && d === "revoke") return mem("memory.intake.revoke", revokeIntake, { ownerOnly: true, idempotent: true });
     if (method === "POST" && b && c === "review" && !d) return mem("memory.review", reviewMemory, { ownerOnly: true, idempotent: true });
   }
   // Skills Engine (docs/skills/README.md): rules-only skill runs and proficiency evidence, Khaneil only.

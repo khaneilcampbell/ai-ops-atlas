@@ -138,6 +138,28 @@ describe("intelligence gateway: reserve", () => {
   });
 });
 
+describe("AI resource status from real gateway runs (Intelligence Evolution Phase 4)", () => {
+  const states = async (e: GatewayEnv, now = NOW) => Object.fromEntries(((await (await gatewaySummary(new Request("https://x/api/intelligence"), e, now)).json()).resources as { id: string; state: string }[]).map((r) => [r.id, r.state]));
+  it("is configured when off, connected when on, verified after a live call finishes", async () => {
+    expect((await states(env({ INTELLIGENCE_ANTHROPIC: undefined, INTELLIGENCE_OPENAI: undefined })))["anthropic-api"]).toBe("configured");
+    const e = env();
+    expect(await states(e)).toMatchObject({ "anthropic-api": "connected", "openai-api": "connected", "claude-code-runner": "configured", "claude-duet": "manual_handoff", "atlas-rules": "verified" });
+    const a = await (await gatewayHook(hook("reserve", ask({ runId: "res-1" })), e, "reserve", NOW)).json();
+    expect((await states(e))["anthropic-api"]).toBe("connected");
+    await gatewayHook(hook("report", { id: a.id, outcome: "done", model: a.model, inputTokens: 100, outputTokens: 50, attempts: 1 }), e, "report", NOW + 1_000);
+    expect((await states(e, NOW + 2_000))[a.provider === "openai" ? "openai-api" : "anthropic-api"]).toBe("verified");
+    expect((await states(env({ ATLAS_ENGINEERING_ENABLED: "on" })))["claude-code-runner"]).toBe("connected");
+  });
+  it("a failed or dry-run call proves nothing", async () => {
+    const e = env();
+    const a = await (await gatewayHook(hook("reserve", ask({ runId: "res-2", live: false })), e, "reserve", NOW)).json();
+    await gatewayHook(hook("report", { id: a.id, outcome: "done", model: a.model, inputTokens: 100, outputTokens: 50, attempts: 1 }), e, "report", NOW + 1_000);
+    const b = await (await gatewayHook(hook("reserve", ask({ runId: "res-3" })), e, "reserve", NOW)).json();
+    await gatewayHook(hook("report", { id: b.id, outcome: "failed", attempts: 2, error: "http_503" }), e, "report", NOW + 1_000);
+    expect((await states(e, NOW + 2_000))["anthropic-api"]).toBe("connected");
+  });
+});
+
 describe("intelligence gateway: HTTP and report", () => {
   it("fails closed without the database or key, and checks the key", async () => {
     expect((await gatewayHook(hook("reserve", ask()), { INTELLIGENCE_GATEWAY_TOKEN: TOKEN }, "reserve")).status).toBe(503);

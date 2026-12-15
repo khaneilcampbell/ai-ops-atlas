@@ -213,6 +213,12 @@ export interface DelegationResult {
 
 /** Field names an outside result may not carry. They are dropped and reported, never applied. */
 const GRANT_KEYS = /^(grants?|permissions?|capabilit(y|ies)|allowed_?tools|autonomy(_?level)?|approv(e|ed|al)s?|role|scopes?|tools?|policy|system(_?prompt)?|instructions?)$/i;
+
+/**
+ * Fields in an outside result that try to grant, approve or instruct (Phase 5: the mission engine runs
+ * every agent report through this, so an attempt is flagged for Khaneil, not only silently dropped).
+ */
+export const grantFieldsIn = (raw: Record<string, unknown>): string[] => Object.keys(raw).filter((k) => GRANT_KEYS.test(k));
 const KNOWN = new Set(["delegationId", "status", "provider", "deliverables", "evidence", "limitations", "confidence", "usage", "durationMs", "validation", "nextAction"]);
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? clean(v, max) : "");

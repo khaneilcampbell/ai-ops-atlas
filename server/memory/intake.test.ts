@@ -173,6 +173,30 @@ describe("knowledge intake routes", () => {
     expect((await owner("GET", "memory/intake?status=pending")).json.counts.pending).toBe(1);
   });
 
+  it("changes who reads approved knowledge, and revoking hides it from everyone but the record", async () => {
+    const id = await queueOne();
+    await owner("POST", `memory/intake/${id}/decide`, { approve: true, subject: "Starter pack price", agents: ["market-research"] });
+    expect((await search(K.exec, "night-scene")).json.memory).toEqual([]);
+    const more = await owner("POST", `memory/intake/${id}/access`, { agents: ["atlas-executive", "market-research"] });
+    expect(more.json.agents).toEqual(["atlas-executive", "market-research"]);
+    expect((await search(K.exec, "night-scene")).json.memory).toHaveLength(1);
+    const one = await owner("POST", `memory/intake/${id}/access`, { agents: ["atlas-executive"] });
+    expect(one.status).toBe(200);
+    expect((await search(K.nadia, "night-scene")).json.memory).toEqual([]);
+    expect((await db.query("SELECT 1 FROM atlas.knowledge_access")).length).toBe(0);
+    expect((await owner("POST", `memory/intake/${id}/access`, { agents: ["made-up-agent"] })).status).toBe(400);
+    expect((await agent(K.exec, "POST", `memory/intake/${id}/access`, { agents: [] })).status).toBe(403);
+
+    const r = await owner("POST", `memory/intake/${id}/revoke`, { reason: "Price changed" });
+    expect(r.json.result).toBe("revoked");
+    expect((await search(K.exec, "night-scene")).json.memory).toEqual([]);
+    expect((await owner("POST", `memory/intake/${id}/revoke`, {})).status).toBe(409);
+    const list = await owner("GET", "memory/intake?status=approved");
+    expect(list.json.candidates[0].retired_at).toBeTruthy();
+    const pendingId = await queueOne("Benjaire product pages on the website should show the Etsy price.");
+    expect((await owner("POST", `memory/intake/${pendingId}/revoke`, {})).status).toBe(404);
+  });
+
   it("answers 503 before the migration is applied", async () => {
     await pg.exec(MIG("0020_knowledge_intake.down.sql"));
     expect((await submit([{ text: PRICE, epistemic: "historical" }])).status).toBe(503);

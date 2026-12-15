@@ -5,6 +5,8 @@
 //                                   screens each one again and queues it; raw exports never arrive.
 //   GET  memory/intake              the review queue (pending first) and recent decisions
 //   POST memory/intake/<id>/decide  approve (into atlas.memory_items, with named agents) or reject
+//   POST memory/intake/<id>/access  change who may read approved knowledge (agents: [] = Khaneil only)
+//   POST memory/intake/<id>/revoke  retire approved knowledge: no agent reads it again
 //
 // Khaneil only, every route. An approved passage becomes owner memory: project_knowledge, or
 // human_approved when he marks it as his own decision. Agents read it only when named: one agent goes
@@ -68,7 +70,8 @@ export async function submitIntake({ db, actor, body }: MemoryCtx): Promise<Answ
       refused.push({ index: i, reason: "An import is historical, an AI recommendation or an assumption; only Khaneil's approval makes a decision or a fact." });
       continue;
     }
-    // Screened again here: the server never takes the device's word for it.
+    // Screened again here: the server never takes the device's word for it. (Only the count of details
+    // the device already hid is taken from it, for display: the passage it sends is already masked.)
     const s = screenPassage(str(c.text), c.includePrivate === true);
     if (s.kind !== "keep") {
       refused.push({ index: i, reason: s.kind === "unrelated" ? "Nothing Atlas-related in it" : s.reason });
@@ -80,7 +83,7 @@ export async function submitIntake({ db, actor, body }: MemoryCtx): Promise<Answ
       `INSERT INTO atlas.knowledge_candidates (source_kind, source_ref, source_url, captured_at, domain, epistemic, passage, masked, note, passage_sha256, created_by)
        VALUES ($1, $2, $3, $4::timestamptz, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (passage_sha256) WHERE status <> 'rejected' DO NOTHING RETURNING id`,
-      [kind, ref, url, capturedAt, domain, epistemic, s.text, s.masked, note, await sha256Hex(s.text), actor.name],
+      [kind, ref, url, capturedAt, domain, epistemic, s.text, Math.max(s.masked, typeof c.masked === "number" && c.masked >= 0 ? Math.min(100, Math.floor(c.masked)) : 0), note, await sha256Hex(s.text), actor.name],
     );
     if (rows[0]) queued.push(rows[0].id);
     else duplicates++;
@@ -94,7 +97,7 @@ export async function listIntake({ db, actor, url }: MemoryCtx): Promise<Answer>
   const status = url.searchParams.get("status");
   if (status && !["pending", "approved", "rejected"].includes(status)) return no(400, "status is pending, approved or rejected.");
   const rows = await db.query(
-    `SELECT c.id, c.source_kind, c.source_ref, c.source_url, c.captured_at, c.domain, c.epistemic, c.passage, c.masked, c.note, c.status, c.memory_id, c.decided_by, c.decided_at, c.reason, c.created_at,
+    `SELECT c.id, c.source_kind, c.source_ref, c.source_url, c.captured_at, c.domain, c.epistemic, c.passage, c.masked, c.note, c.status, c.memory_id, c.decided_by, c.decided_at, c.reason, c.created_at, m.retired_at,
             coalesce((SELECT string_agg(ka.agent_id, ',' ORDER BY ka.agent_id) FROM atlas.knowledge_access ka WHERE ka.memory_id = c.memory_id), m.agent_id) AS agents
        FROM atlas.knowledge_candidates c LEFT JOIN atlas.memory_items m ON m.id = c.memory_id
       WHERE ($1::text IS NULL OR c.status = $1)
@@ -182,5 +185,60 @@ export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promi
     await tx.query("UPDATE atlas.knowledge_candidates SET status = 'approved', memory_id = $2, decided_by = $3, decided_at = now(), reason = $4 WHERE id = $1", [c.id, m.id, actor.name, reason]);
     await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('write', $1, $2, $3)", [m.id, actor.name, `knowledge intake: approved candidate ${String(c.id)} for ${agents.length ? agents.join(", ") : "Khaneil only"}`.slice(0, 300)]);
     return ok({ result: "approved", id: c.id, memoryId: m.id, agents }, 201);
+  });
+}
+
+/** Validates a list of agents to name: known, at most 20, never for restricted knowledge. */
+function namedAgents(v: unknown, sensitivity: string): string[] | Answer {
+  const agents = Array.isArray(v) ? [...new Set(v.map(str).filter(Boolean))] : [];
+  const unknown = agents.filter((a) => !knownAgent(a));
+  if (unknown.length) return no(400, `Unknown or permissionless agents: ${unknown.join(", ")}.`);
+  if (agents.length > 20) return no(400, "Name at most 20 agents.");
+  if (sensitivity === "restricted" && agents.length) return no(400, "Restricted knowledge is never named to an agent.");
+  return agents.sort();
+}
+
+async function approvedMemory(tx: Db, id: string): Promise<Record<string, unknown> | Answer> {
+  if (!isUuid(id)) return no(400, "The candidate id must be a UUID.");
+  const [m] = await tx.query<Record<string, unknown>>(
+    "SELECT m.id, m.sensitivity, m.retired_at FROM atlas.knowledge_candidates c JOIN atlas.memory_items m ON m.id = c.memory_id WHERE c.id = $1 AND c.status = 'approved' FOR UPDATE OF m",
+    [id.toLowerCase()],
+  );
+  if (!m) return no(404, "No approved knowledge with that id.");
+  if (m.retired_at) return no(409, "Already revoked.");
+  return m;
+}
+const isAnswer = (v: unknown): v is Answer => !!v && typeof v === "object" && "status" in v && "body" in v;
+
+/** Who may read approved knowledge, changed after approval. One agent goes in agent_id, several in knowledge_access. */
+export async function accessIntake({ db, actor, parts, body }: MemoryCtx): Promise<Answer> {
+  if (actor.kind !== "owner") return no(403, "Only Khaneil changes who reads knowledge.");
+  if (!(await intakeReady(db))) return INTAKE_NOT_MIGRATED;
+  return db.tx(async (tx) => {
+    const m = await approvedMemory(tx, parts[2] ?? "");
+    if (isAnswer(m)) return m;
+    const agents = namedAgents(obj(body).agents, String(m.sensitivity));
+    if (isAnswer(agents)) return agents;
+    await tx.query("DELETE FROM atlas.knowledge_access WHERE memory_id = $1", [m.id]);
+    const agentId = agents.length === 1 ? agents[0] : ACCESS_LIST_AGENT;
+    if (agents.length > 1) for (const a of agents) await tx.query("INSERT INTO atlas.knowledge_access (memory_id, agent_id, granted_by) VALUES ($1, $2, $3)", [m.id, a, actor.name]);
+    await tx.query("UPDATE atlas.memory_items SET agent_id = $2, updated_by = $3, updated_at = now() WHERE id = $1", [m.id, agentId, actor.name]);
+    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('revise', $1, $2, $3)", [m.id, actor.name, `knowledge intake: readers now ${agents.length ? agents.join(", ") : "Khaneil only"}`.slice(0, 300)]);
+    return ok({ result: "access", memoryId: m.id, agents });
+  });
+}
+
+/** Revoke approved knowledge: the memory is retired, so retrieval never returns it again. */
+export async function revokeIntake({ db, actor, parts, body }: MemoryCtx): Promise<Answer> {
+  if (actor.kind !== "owner") return no(403, "Only Khaneil revokes knowledge.");
+  if (!(await intakeReady(db))) return INTAKE_NOT_MIGRATED;
+  const reason = str(obj(body).reason).slice(0, 200) || "revoked from knowledge review";
+  return db.tx(async (tx) => {
+    const m = await approvedMemory(tx, parts[2] ?? "");
+    if (isAnswer(m)) return m;
+    await tx.query("UPDATE atlas.memory_items SET retired_at = now(), retired_by = $2, retire_reason = $3, updated_by = $2 WHERE id = $1", [m.id, actor.name, reason]);
+    await tx.query("DELETE FROM atlas.knowledge_access WHERE memory_id = $1", [m.id]);
+    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('retire', $1, $2, $3)", [m.id, actor.name, `knowledge intake: revoked (${reason})`.slice(0, 300)]);
+    return ok({ result: "revoked", memoryId: m.id });
   });
 }
