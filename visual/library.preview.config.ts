@@ -1,10 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { PGlite } from "@electric-sql/pglite";
 import { defineConfig, mergeConfig, type Plugin } from "vite";
 import base from "../vite.config";
 import type { D1, D1Statement } from "../server/live";
+import { forOwner } from "../server/data/api";
+import type { Db } from "../server/data/db";
 import { ingestOutputs, LIBRARY_APP_HOOK, receiveOutputs, routeOutputs, routeOutputsForApp, type Bucket, type OutputsEnv } from "../server/outputs";
-import { LIBRARY_DEV_TOKEN, librarySamples, workReportSamples } from "./libraryFixtures";
+import { knowledgeSamples, LIBRARY_DEV_TOKEN, librarySamples, workReportSamples } from "./libraryFixtures";
 
 // A click-around preview of the Output Library, for looking before a merge:
 //   npm run preview:library   then open http://localhost:5226 and press Library in the map toolbar.
@@ -16,6 +20,10 @@ import { LIBRARY_DEV_TOKEN, librarySamples, workReportSamples } from "./libraryF
 // LIBRARY_PREVIEW_WORK_REPORTS=<folder> files the agent work reports the self-reports engine wrote there
 // (the Work report tab in an agent's panel); without it, a made-up example sits under site-builder.
 // LIBRARY_PREVIEW_STORAGE=off previews the "file storage not connected" state.
+// Knowledge review (the Library's "Knowledge review" item) answers /api/data/memory/intake with the
+// real owner routes (server/memory/intake.ts) on an in-memory PGlite with migrations 0001, 0003 and
+// 0020, seeded with made-up passages through the real intake route. LIBRARY_PREVIEW_KNOWLEDGE=off
+// previews the "database update 0020 not applied" state.
 // LIBRARY_PREVIEW_MAC=1 previews the Mac app's Library in the browser: a stand-in for the app's Rust
 // shell (macShim below) asks the real read-only route /api/hooks/library with a development sync key,
 // as src-tauri/src/library.rs does. Open and Save to Mac become a new tab and a browser download.
@@ -86,7 +94,32 @@ const macPreview = (): Plugin => ({
   transformIndexHtml: (html) => (MAC ? html.replace("<head>", `<head><script>${macShim}</script>`) : html),
 });
 
+/** The owner data routes for Knowledge review, on PGlite. Every request acts as Khaneil, as Access would. */
+async function knowledgeDb(): Promise<Db> {
+  const pg = new PGlite();
+  const inTx = (t: Pick<PGlite, "query">): Db => {
+    const d: Db = { query: async (q, p = []) => (await t.query(q, p)).rows as never, tx: (f) => f(d) };
+    return d;
+  };
+  const db: Db = { query: async (t, p = []) => (await pg.query(t, p)).rows as never, tx: (fn) => pg.transaction((t) => fn(inTx(t))) };
+  const mig = (f: string) => readFileSync(new URL(`../db/migrations/${f}`, import.meta.url), "utf8");
+  await pg.exec(mig("0001_atlas_core.sql"));
+  await pg.exec(mig("0003_agent_memory.sql"));
+  if (process.env.LIBRARY_PREVIEW_KNOWLEDGE === "off") return db;
+  await pg.exec(mig("0020_knowledge_intake.sql"));
+  const s = knowledgeSamples();
+  const queued = await ownerData(db, "POST", "memory/intake", s.submit);
+  const ids = ((await queued.json()) as { queued: string[] }).queued;
+  for (const [i, d] of s.decisions) await ownerData(db, "POST", `memory/intake/${ids[i]}/decide`, d);
+  return db;
+}
+function ownerData(db: Db, method: string, path: string, body?: unknown, url = `http://preview/api/data/${path}`): Promise<Response> {
+  const req = new Request(url, { method, headers: { "content-type": "application/json", "cf-access-authenticated-user-email": "preview@example.com", "idempotency-key": `preview-${Date.now()}-${Math.random()}` }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+  return forOwner(req, {}, path.split("?")[0], { db, sink: () => {} });
+}
+
 const libraryApi = (): Plugin => {
+  const knowledge = knowledgeDb();
   const bucket = memoryBucket();
   const env: OutputsEnv = { LIVE: sqliteD1(), AGENT_FEED_TOKEN: LIBRARY_DEV_TOKEN, USAGE_SYNC_TOKEN: MAC_DEV_SYNC_KEY, LIBRARY_ENV: "development", ...(process.env.LIBRARY_PREVIEW_STORAGE === "off" ? {} : { OUTPUTS: bucket }) };
   const opts = { sample: true, sleep: async () => {} };
@@ -111,6 +144,13 @@ const libraryApi = (): Plugin => {
         if (path === "/api/hooks/outputs" && req.method === "POST") out = await receiveOutputs(request, env, opts);
         else if (path.startsWith("/api/outputs")) out = await routeOutputs(request, env, opts);
         else if (path.startsWith(LIBRARY_APP_HOOK)) out = await routeOutputsForApp(request, env);
+        else if (path.startsWith("/api/data/memory/intake")) {
+          try {
+            out = await ownerData(await knowledge, req.method ?? "GET", url.slice(url.indexOf("/api/data/") + 10), chunks.length ? Buffer.concat(chunks).toString() : undefined, url);
+          } catch (e) {
+            out = Response.json({ message: `Knowledge preview failed: ${e instanceof Error ? e.message : String(e)}` }, { status: 500 });
+          }
+        }
         else out = Response.json({ message: "Not in the Library preview." }, { status: 404 });
         res.statusCode = out.status;
         out.headers.forEach((v, k) => res.setHeader(k, v));

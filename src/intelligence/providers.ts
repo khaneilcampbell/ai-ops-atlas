@@ -97,7 +97,10 @@ export interface ProviderBudget {
 }
 
 export const PROVIDER_BUDGETS: Readonly<Record<ProviderId, ProviderBudget>> = {
-  openai: { platformLimitUsd: 20, atlasStopUsd: 18, where: { label: "OpenAI project limits", url: "https://platform.openai.com/settings/" }, enableVar: "INTELLIGENCE_OPENAI" },
+  // Khaneil, 2026-12-15: OpenAI back on with minimal usage. Claude stays first for every agent; GPT is the
+  // fallback and the independent second opinion in validation runs. Set the "Atlas agents" project hard
+  // limit to $5 on OpenAI's console; Atlas stops at $4.
+  openai: { platformLimitUsd: 5, atlasStopUsd: 4, where: { label: "OpenAI project limits", url: "https://platform.openai.com/settings/" }, enableVar: "INTELLIGENCE_OPENAI" },
   // Khaneil, 2026-12-08: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $5 a month), which
   // also pays for Flow intake and the four Claude steps. Khaneil, 2026-12-09 (Claude only for paid agent work): the gateway keeps
   // its Claude calls to $2.50 of it.
@@ -127,17 +130,18 @@ export interface AgentIntelligence {
 }
 
 /**
- * The six pilot agents (Khaneil's brief, 2026-12-08). OpenAI shares add up to $19 under the $20 platform
- * limit with a $1 reserve; the gateway also stops everything at $18. Anthropic shares add up to $2.25,
- * under the gateway's $2.50 share of Benjaire's $5 workspace.
+ * The six pilot agents (Khaneil's brief, 2026-12-08; minimal OpenAI usage, 2026-12-15). Claude is first
+ * for every agent that has a Claude share, so GPT runs only as a fallback or when a validation run asks
+ * for the other provider. OpenAI shares add up to $3.50 under the $4 Atlas stop and the $5 platform
+ * limit. Anthropic shares add up to $2.25, under the gateway's $2.50 share of Benjaire's $5 workspace.
  */
 export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
-  "atlas-executive": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 5, anthropic: 0.5 }, runsPerDay: 4, frontier: true, note: "Plans and checks objectives; GPT gives an independent second view." },
-  "market-research": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 1.25 }, runsPerDay: 4, frontier: true, note: "Nadia: price and market facts with sources." },
-  "career-studio-lead": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.25 }, runsPerDay: 4, frontier: false, note: "Grace: role requirements; counts and roles only, never a resume." },
-  "development-hub-lead": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.25 }, runsPerDay: 4, frontier: true, note: "Elijah: learning plans checked across providers." },
-  "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 1.5 }, runsPerDay: 4, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
-  "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 1.5 }, runsPerDay: 4, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
+  "atlas-executive": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.5, openai: 1 }, runsPerDay: 4, frontier: true, note: "Plans and checks objectives; GPT gives an independent second view." },
+  "market-research": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 1.25, openai: 0.75 }, runsPerDay: 4, frontier: true, note: "Nadia: price and market facts with sources." },
+  "career-studio-lead": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.25, openai: 0.5 }, runsPerDay: 4, frontier: false, note: "Grace: role requirements; counts and roles only, never a resume." },
+  "development-hub-lead": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.25, openai: 0.75 }, runsPerDay: 4, frontier: true, note: "Elijah: learning plans checked across providers." },
+  "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
+  "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
 };
 
 /** Total the pilot agents may spend with a provider each month. */

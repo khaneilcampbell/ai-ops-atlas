@@ -35,10 +35,12 @@ If the site can't be reached, the key is wrong, or any check can't be read, no m
 
 ## Budgets
 
-- OpenAI: $20 hard limit on the OpenAI project. Atlas stops at $18 because the platform's enforcement lags.
-- Anthropic: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $5 a month, also used by Flow intake and the four Claude steps), so the gateway stops its own Claude calls at $2.50 (Khaneil chose Claude only on 2026-12-09; GPT stays off). That key expires 2026-12-28.
-- Per agent each month (OpenAI / Anthropic): Executive $5 / $0.50, Nadia $3 / $1.25, Grace $3 / $0.25,
-  Elijah $3 / $0.25, Daniel $1.50 / none, Eleanor $1.50 / none.
+- OpenAI (minimal use, Khaneil 2026-12-15; Claude only from 2026-12-09 until then): $5 hard limit on the
+  OpenAI project, Atlas stops at $4 because the platform's enforcement lags. Claude is first for every agent
+  with a Claude share, so GPT runs as the fallback and as the other provider in validation runs.
+- Anthropic: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $5 a month, also used by Flow intake and the four Claude steps), so the gateway stops its own Claude calls at $2.50. That key expires 2026-12-28.
+- Per agent each month (Anthropic / OpenAI): Executive $0.50 / $1, Nadia $1.25 / $0.75, Grace $0.25 / $0.50,
+  Elijah $0.25 / $0.75, Daniel none / $0.25, Eleanor none / $0.25 (Daniel and Eleanor: two runs a day).
 - Per call: $0.02 light, $0.10 advanced, $0.15 frontier. Four runs per agent a day.
 - Open reservations count at their estimate until reported. Dry runs (`live: false`) run every check and
   spend nothing.
