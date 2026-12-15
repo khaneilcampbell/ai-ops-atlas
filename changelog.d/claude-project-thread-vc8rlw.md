@@ -1,1 +1,1 @@
-- 2026-12-15 · Agent Intelligence Reports can read Atlas records again: the new sales line broke the records read on the live server, so reports showed Atlas records as not connected (#PR)
+- 2026-12-15 · Agent Intelligence Reports can read Atlas records again: the new sales line broke the records read on the live server, so reports showed Atlas records as not connected (#717)
