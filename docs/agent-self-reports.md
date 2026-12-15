@@ -118,8 +118,19 @@ lessons learned; collaboration and organizational contributions; risks, blockers
 prioritized recommendations and next actions; supporting evidence and data provenance. Run-level
 detail goes in an operational appendix. Each statement carries its basis: **Verified**, **Reported,
 not verified**, **Estimate**, **Recommendation** or **Unavailable**. A successful run is execution, never
-a mission outcome or a business result. Revenue, hours saved, competency levels and mission progress
-show "Unavailable" until a source records them; nothing is estimated without a documented method.
+a mission outcome or a business result. Nothing is estimated without a documented method:
+- **Verified sales** come only from the Stripe-verified payment ledger (`atlas.commerce_payments`,
+  migration 0018), read by `reports/agents` as an organization-wide `commerce` block (live paid orders
+  not fully refunded, net amount, last paid day; no buyer details). A missing table or a ledger with no
+  rows reads "Unavailable", never 0, because an empty ledger can mean "not reconciled" as well as "no sale".
+  A sale is not credited to one agent.
+- **Mission progress** is mission tasks completed over tasks assigned to the agent in the window
+  (`atlas.mission_tasks`); Unavailable when those tables can't be read.
+- **Hours saved** and **competency levels** stay Unavailable: hours saved has no documented method yet,
+  and competency levels come from Atlas Academy assessments (PR #712) once they are recorded.
+
+Page 1 of the PDF uses the same scorecard as the in-app tab: six tiles (runs, success, verified
+deliverables, KPIs met, sales or open blockers, data), "Needs attention" and "Next actions".
 
 Workbook sheets: Overview (formulas over the other sheets), Strategic Alignment, Mission Performance,
 KPIs, Deliverables, Business Impact, Agent Intelligence, Risks and Actions, Evidence and Sources. Frozen

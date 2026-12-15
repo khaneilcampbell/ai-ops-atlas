@@ -526,6 +526,20 @@ function metric(id, label, value, unit, method, window, source, freshness, statu
  * The executive figures. f: { readable, linked, runs, ok, bad, successRate, database, tz, nowMs, runSources }.
  * Run figures come from GitHub and n8n; work figures from the Atlas database; nothing is estimated.
  */
+const SALES_METHOD = 'Live Stripe paid orders not fully refunded, from the Stripe-verified ledger (atlas.commerce_payments). Organization-wide: a sale is not credited to one agent. Runs, deliverables and suggestions never count';
+/** Verified sales for the organization, from the payment ledger the Atlas database reports. Never a number the ledger doesn't hold. */
+function salesMetric(ctx, at) {
+  const a = ctx.atlas || {}, c = a.commerce, dbs = databaseStatus(a);
+  const none = (status, note) => metric('commercial-outcomes', 'Verified sales', null, 'orders', SALES_METHOD, 'None', 'Payment ledger (Stripe-verified)', null, status, note);
+  if (dbs !== 'available') return none(dbs, a.note || 'Atlas database not connected');
+  if (!c) return none('not-recorded', 'The payment ledger (migration 0018) is not in the database yet, so sales are unavailable, not zero');
+  if (!c.rowsEver) return none('not-recorded', 'The payment ledger has no rows yet: either nothing sold or Stripe was not reconciled into it, so this is unavailable, not zero');
+  const cur = (c.currencies || []).length === 1 ? c.currencies[0].toUpperCase() : null;
+  const net = cur ? cur + ' ' + (c.netCents / 100).toFixed(2) + ' net' : (c.currencies || []).length ? 'several currencies' : 'no amount';
+  return metric('commercial-outcomes', 'Verified sales', c.liveOrders, 'orders', SALES_METHOD, 'Last ' + (c.windowDays || a.windowDays || 30) + ' days', 'Payment ledger (Stripe-verified)', at, 'available',
+    net + (c.lastPaidOn ? '; last paid ' + c.lastPaidOn : '') + '. Organization-wide, not credited to this agent');
+}
+
 function metricsOf(agent, ctx, f) {
   const at = new Date(ctx.nowMs).toISOString(), db = f.database || {};
   const dbs = databaseStatus(ctx.atlas), dbWin = 'Last ' + (db.windowDays || 30) + ' days';
@@ -643,8 +657,10 @@ function layersOf(agent, ctx, f, d) {
   // 6 organizational impact: work that served a goal, a mission task or a decision.
   const oi = dbs !== 'available' ? dbs : !db.workRecorded ? 'not-recorded' : 'available';
   const l6 = layer('organizational_impact', 'Organizational impact', oi, oi !== 'available' ? STATUS[oi] : plural((db.goalTasks || 0) + (db.goalRuns || 0), 'goal contribution') + ', ' + plural(db.tasksCompleted || 0, 'mission task') + ' completed, ' + plural(db.memoryVerified || 0, 'verified memory item'), 'Tasks whose mission serves a goal, runs linked to a goal, completed mission tasks and memory Khaneil verified; proposals and decisions are not read yet', 'Atlas database', '');
-  // 7 commercial outcomes: verified sales only. No source is connected to this report yet, so it never reads as 0.
-  const l7 = layer('commercial_outcomes', 'Actual commercial outcomes', 'not-recorded', 'Not read: verified paid orders are not connected to this report', 'Only verified paid orders (Stripe) against the initiative milestone would count; counts, deliverables and recommendations never do', 'None connected', 'src/commerce/initiative.ts milestone; the Stripe ledger (atlas.commerce_payments, draft PR #694) is not merged or read here yet');
+  // 7 commercial outcomes: verified sales only, from the Stripe-verified ledger. An empty or missing ledger never reads as 0.
+  const sm = salesMetric(ctx, new Date(ctx.nowMs).toISOString());
+  const l7 = layer('commercial_outcomes', 'Actual commercial outcomes', sm.status, sm.status === 'available' ? plural(sm.value, 'verified paid order') + ' (' + sm.note + ')' : 'Not read: ' + sm.note,
+    'Only verified paid orders (Stripe) count, organization-wide; counts, deliverables and recommendations never do', sm.status === 'available' ? sm.source + ' · ' + sm.window : 'None connected', sm.status === 'available' ? '' : 'atlas.commerce_payments (migration 0018), filled from Stripe by commerce-payments/reconcile');
   return [l1, l2, l3, l4, l5, l6, l7];
 }
 
@@ -750,7 +766,7 @@ function intelligenceOf(agent, row, recs, d, ctx, f) {
     'verified-memory': dbOk ? metric('verified-memory', 'Verified knowledge items', db.memoryVerified || 0, 'items', 'Memory items Khaneil verified for this agent', 'Now', 'Atlas database', at, 'available')
       : metric('verified-memory', 'Verified knowledge items', null, 'items', 'Memory items Khaneil verified', 'None', 'Atlas database', null, dbStatus, db.note || ''),
     'data-completeness': metric('data-completeness', 'Data completeness', d.completeness && d.completeness.pct != null ? d.completeness.pct : null, '%', COMPLETENESS_METHOD, 'This cycle', 'Source health', at, d.completeness && d.completeness.pct != null ? 'available' : 'not-applicable'),
-    'commercial-outcomes': metric('commercial-outcomes', 'Verified sales', null, 'orders', 'Verified paid orders (Stripe) only; runs, deliverables and suggestions never count', 'None', 'Not connected to this report', null, 'not-recorded', 'Commercial results are not read by this report yet, so they are unavailable, not zero'),
+    'commercial-outcomes': salesMetric(ctx, at),
   };
   const pick = (id) => m[id] || extra[id];
   const kpis = pack.kpis.map(pick).filter(Boolean).map((x) => ({ ...x, basis: basisOfStatus(x.status), basisLabel: BASIS[basisOfStatus(x.status)] }));
@@ -784,7 +800,10 @@ function intelligenceOf(agent, row, recs, d, ctx, f) {
       : !work ? [statement('Mission tables are not in the Atlas database yet, so goal and mission links are not recorded.', 'unavailable', 'Atlas database')]
       : [statement(plural((db.goalTasks || 0) + (db.goalRuns || 0), 'piece') + ' of work linked to a goal (' + (db.goalTasks || 0) + ' mission tasks, ' + (db.goalRuns || 0) + ' runs) in the last ' + db.windowDays + ' days.', 'verified', 'Atlas database · ' + dbWin),
         statement(plural(db.tasksAssigned || 0, 'mission task') + ' assigned, ' + (db.tasksCompleted || 0) + ' completed, ' + (db.tasksBlocked || 0) + ' blocked, ' + (db.tasksAwaitingApproval || 0) + ' waiting for approval.', 'verified', 'Atlas database · ' + dbWin)],
-    progress: statement('Mission progress is not scored in this report: Atlas does not hold a progress figure per goal.', 'unavailable', 'No source') };
+    // Progress is its own share of mission work: tasks completed over tasks assigned (mission_tasks), never a guess per goal.
+    progress: !work ? statement('Mission progress: unavailable, because the Atlas database mission tables could not be read.', 'unavailable', dbOk ? 'Mission tables not in the database yet' : 'Atlas database not read')
+      : db.tasksAssigned ? statement('Mission progress: ' + db.tasksCompleted + ' of ' + plural(db.tasksAssigned, 'assigned mission task') + ' completed (' + Math.round((db.tasksCompleted / db.tasksAssigned) * 100) + '%)' + (db.tasksBlocked ? ', ' + db.tasksBlocked + ' blocked' : '') + '. Progress per goal is not scored.', 'verified', 'Atlas database · mission_tasks · ' + dbWin)
+      : statement('Mission progress: no mission tasks assigned in the last ' + db.windowDays + ' days, so there is nothing to measure yet.', 'verified', 'Atlas database · mission_tasks · ' + dbWin) };
 
   // Impact: operational figures that were read, and business results only where a verified source exists.
   const val = (x) => (x.value == null ? 'Unavailable' : x.unit === '%' ? x.value + '%' : x.unit === 'USD' ? '$' + Number(x.value).toFixed(2) : String(x.value) + (x.unit && x.unit !== 'state' ? ' ' + x.unit : ''));
@@ -829,14 +848,17 @@ function intelligenceOf(agent, row, recs, d, ctx, f) {
   else points.push(statement(!f.linked ? 'No workflow is linked, so there are no runs to count.' : 'Runs could not be read this cycle.', 'unavailable', 'Run sources'));
   points.push(work ? statement(plural(verified, 'verified deliverable') + ' and ' + plural(db.tasksCompleted || 0, 'completed mission task') + ' in the last ' + db.windowDays + ' days.', 'verified', 'Atlas database')
     : statement('Deliverables and mission work: ' + (dbOk ? 'not recorded yet (mission tables missing).' : 'not read (' + (db.note || 'Atlas database not connected') + ').'), 'unavailable', 'Atlas database'));
-  points.push(statement(pack.objective === 'benjaire' ? 'Benjaire sales from this work: unavailable. Only verified paid orders would count.' : 'Serves ' + OBJECTIVES[pack.objective].split(':')[0] + '.', pack.objective === 'benjaire' ? 'unavailable' : 'verified', pack.objective === 'benjaire' ? 'No commercial source connected' : 'Catalog team'));
+  const sales = extra['commercial-outcomes'];
+  if (pack.objective !== 'benjaire') points.push(statement('Serves ' + OBJECTIVES[pack.objective].split(':')[0] + '.', 'verified', 'Catalog team'));
+  else if (sales.status === 'available') points.push(statement('Benjaire verified sales, organization-wide: ' + plural(sales.value, 'paid order') + ' in the ' + sales.window.toLowerCase() + ' (' + sales.note + ').', 'verified', sales.source));
+  else points.push(statement('Benjaire verified sales: unavailable. ' + sales.note + '.', 'unavailable', sales.source));
   if (blockers) points.push(statement(plural(blockers, 'blocker') + ': ' + risks.filter((r) => r.kind === 'blocker')[0].text, 'verified', 'This report'));
   if (actions[0]) points.push(statement('First action: ' + actions[0].action, 'recommendation', actions[0].evidence));
   const summary = { verdict, headline: agent.name + ', ' + profile.position + ': ' + verdict.toLowerCase() + '.', points };
 
   // Evidence and provenance.
   const evidence = { sources: (d.health || []).map((h) => ({ source: h.source, status: h.label, window: h.window, detail: h.diagnostic, links: (h.evidence || []).map((e) => ({ label: e.label, url: e.url })) })),
-    completeness: d.completeness || null, rules: ['A workflow run is execution, never a mission outcome or a business result.', 'Revenue, savings, knowledge scores and mission progress appear only from a verified source; otherwise they read Unavailable.', 'Suggestions are recommendations; nothing was changed by this report.', 'No AI wrote this report: every line comes from the records listed here.'],
+    completeness: d.completeness || null, rules: ['A workflow run is execution, never a mission outcome or a business result.', 'Revenue, savings and knowledge scores appear only from a verified source; otherwise they read Unavailable. Mission progress is tasks completed over tasks assigned.', 'Suggestions are recommendations; nothing was changed by this report.', 'No AI wrote this report: every line comes from the records listed here.'],
     reportId: d.reportId, generatedAt: at };
 
   // Appendix: the repetitive execution detail, condensed.
@@ -1239,6 +1261,30 @@ const AFM = {
 const WIN = { '‘': '\x91', '’': '\x92', '“': '\x93', '”': '\x94', '–': '\x96', '—': '\x97', '•': '\x95', '…': '\x85', '→': '->', '≥': '>=', '≤': '<=' };
 const winAnsi = (s) => String(s == null ? '' : s).replace(/[‘’“”–—•…→≥≤]/g, (ch) => WIN[ch]).replace(/[^\x20-\x7E\x85\x91-\x97\xA0-\xFF]/g, '?');
 
+/**
+ * The scorecard on page one and at the top of the Intelligence Report tab (Khaneil picked layout B, 2026-12-15):
+ * six blocks, what needs attention and the next actions. Built only from figures already in the report.
+ */
+function scorecardOf(d, I) {
+  const m = (id) => (d.metrics || []).find((x) => x.id === id);
+  const fig = (x) => (!x || x.value == null ? null : x.unit === '%' ? x.value + '%' : x.unit === 'USD' ? '$' + Number(x.value).toFixed(2) : String(x.value));
+  const tile = (label, x) => { const v = fig(x); return { label, value: v == null ? '-' : v, missing: v == null, chip: !x ? 'Not in report' : x.status === 'available' ? 'Verified' : x.statusLabel || x.status, tone: !x ? 'unavailable' : x.status === 'available' ? 'verified' : 'unavailable' }; };
+  const kp = ((d.evaluation || {}).kpis) || [];
+  const notMet = kp.filter((k) => k.state === 'Not met'), met = kp.filter((k) => k.state === 'Met').length;
+  const sales = (I.kpis || []).find((k) => k.id === 'commercial-outcomes');
+  const cp = d.completeness;
+  const tiles = [tile('Runs', m('runs')), tile('Success', m('workflow-success-rate')), tile('Verified deliverables', m('verified-deliverables')),
+    { label: 'KPIs met', value: kp.length ? met + ' / ' + kp.length : '-', missing: !kp.length, chip: kp.length ? (notMet.length ? notMet.length + ' not met' : (kp.length - met) + ' not scored') : 'None in catalog', tone: notMet.length ? 'bad' : 'unavailable' },
+    sales ? { label: 'Sales', value: sales.value == null ? '-' : String(sales.value), missing: sales.value == null, chip: sales.basisLabel || BASIS[sales.basis], tone: sales.basis } : tile('Open blockers', m('open-blockers')),
+    { label: 'Data', value: cp && cp.pct != null ? cp.pct + '%' : '-', missing: !cp || cp.pct == null, chip: cp ? cp.read + ' of ' + cp.of + ' sources' : 'Not measured', tone: cp && cp.pct === 100 ? 'verified' : 'reported' }];
+  const badSources = (d.health || []).filter((h) => h.status !== 'available');
+  const attention = [...(I.risks || []).filter((x) => x.kind !== 'opportunity').map((x) => ({ tag: x.kind === 'blocker' ? 'Blocker' : 'Risk', tone: x.kind === 'blocker' ? 'bad' : 'warn', text: x.text })),
+    ...(notMet.length ? [{ tag: 'KPIs', tone: 'bad', text: plural(notMet.length, 'KPI') + ' not met: ' + notMet.map((k) => k.name).join(', ') }] : []),
+    ...badSources.map((h) => ({ tag: 'Data', tone: 'warn', text: h.source + ': ' + h.label + (h.diagnostic ? '. ' + h.diagnostic : '') }))];
+  const actions = (I.actions || []).slice(0, 4).map((x, n) => ({ tag: (n + 1) + '. ' + x.priority, tone: x.priority === 'High' ? 'bad' : x.priority === 'Medium' ? 'warn' : 'ink2', text: x.action }));
+  return { tiles, attention, actions };
+}
+
 function buildIntelligencePdf(c) {
   const row = c.agents[0], d = (c.details || {})[row.agent_id] || {}, I = d.intelligence;
   if (!I) throw new Error('No intelligence model for ' + row.agent);
@@ -1312,13 +1358,26 @@ function buildIntelligencePdf(c) {
   textR(X1, y + 1, 'Report ' + I.reportId + ' · ' + fmtStamp(c.nowMs, tz), 6.8, 'F1', P.ink3);
   y -= 18;
   if (c.note) para(c.note, 8.5, 'F2', P.warn);
-  // At a glance: the first four role indicators.
-  const tiles = I.kpis.slice(0, 4), tw = (CW - 3 * 10) / 4;
+  // Scorecard (the same six blocks, attention and actions as the Intelligence Report tab, Khaneil's pick B).
   const kv = (k) => (k.value == null ? 'Unavailable' : k.unit === '%' ? k.value + '%' : k.unit === 'USD' ? '$' + Number(k.value).toFixed(2) : k.unit === 'state' ? String(k.value).replace(/^./, (ch) => ch.toUpperCase()) : String(k.value));
-  need(72); tiles.forEach((k, i) => { const tx = X0 + i * (tw + 10); rr(tx, y - 58, tw, 64, 6, P.white, P.line); rect(tx + 10, y - 1, 22, 2, P.gold);
-    const v = kv(k); const vs = v.length > 9 ? 12 : 20; text(tx + 10, y - 24, fit(v, vs, tw - 20, 'F3'), vs, 'F3', k.value == null ? P.unknown : P.forest800);
-    text(tx + 10, y - 38, fit(k.label, 7.6, tw - 20, 'F2'), 7.6, 'F2', P.ink2); basisChip(tx + 10, y - 52, k.basis); });
-  y -= 76;
+  const sc = scorecardOf(d, I);
+  const tw = (CW - 5 * 8) / 6;
+  need(70); sc.tiles.forEach((t, i) => { const tx = X0 + i * (tw + 8); rr(tx, y - 52, tw, 58, 6, P.white, P.line); rect(tx + 8, y - 1, 18, 2, P.gold);
+    text(tx + 8, y - 12, fit(t.label, 6.8, tw - 14, 'F2'), 6.8, 'F2', P.ink2);
+    const vs = t.value.length > 7 ? 12 : 18; text(tx + 8, y - 32, fit(t.value, vs, tw - 14, 'F3'), vs, 'F3', t.missing ? P.unknown : P.forest800);
+    chip(tx + 8, y - 46, fit(t.chip, 6.5, tw - 26, 'F2'), BASIS_COLOR[t.tone] || P[t.tone] || P.unknown, false); });
+  y -= 70;
+  // Needs attention beside next actions.
+  const half = (CW - 12) / 2, boxLines = (items, w) => items.map((x) => { const l = wrap(x.text, 7.8, w - 80, 'F1'); return l.length > 3 ? [...l.slice(0, 2), fit(l[2] + ' ' + l.slice(3).join(' '), 7.8, w - 80, 'F1')] : l; });
+  const att = sc.attention.length ? sc.attention : [{ tag: 'None', tone: 'good', text: 'Nothing needs attention this cycle.' }];
+  const act = sc.actions.length ? sc.actions : [{ tag: '-', tone: 'unknown', text: 'No suggestions in this report.' }];
+  const la = boxLines(att, half), lb = boxLines(act, half);
+  const bh = (ls) => 24 + ls.reduce((n, l) => n + l.length * 10 + 4, 0);
+  const boxH = Math.max(bh(la), bh(lb)); need(boxH + 10);
+  [[X0, 'Needs attention', att, la], [X0 + half + 12, 'Next actions · nothing applied', act, lb]].forEach(([bx, title, items, ls]) => {
+    rr(bx, y - boxH + 8, half, boxH, 6, P.white, P.line); caps(bx + 10, y - 6, title, 6.5, P.goldDeep); let yy = y - 22;
+    items.forEach((x, n) => { text(bx + 10, yy, fit(x.tag, 7, 54, 'F2'), 7, 'F2', P[x.tone] || P.ink2); ls[n].forEach((l, k) => text(bx + 66, yy - k * 10, l, 7.8, 'F1', P.ink)); yy -= ls[n].length * 10 + 4; }); });
+  y -= boxH + 8;
 
   // ------------------------------------------------------------ the ten sections
   section('summary');
@@ -1928,5 +1987,5 @@ function mirrorRunsOf(agents, ctx) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { INTEL_SCHEMA, PRODUCER, REPOSITORY, REPORT_TYPE, BASIS, SECTIONS, OBJECTIVES, ROLE_PACKS, intelligenceOf, intelligenceNames, buildIntelligencePdf, intelligenceSheets, winAnsi, DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, figureRows, healthRows, kpiRows, layerRows, layersOf, LAYERS, MEASURES, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA, STATUS, KPI_MIN_SAMPLE, COMPLETENESS_METHOD, SCORE_METHOD, databaseStatus, sourceHealthOf, completenessOf, metricsOf, kpisOf, rateTarget, briefingOf, reportIdOf, mirrorRunsOf, MIRROR_BATCH };
+module.exports = { scorecardOf, INTEL_SCHEMA, PRODUCER, REPOSITORY, REPORT_TYPE, BASIS, SECTIONS, OBJECTIVES, ROLE_PACKS, intelligenceOf, intelligenceNames, buildIntelligencePdf, intelligenceSheets, winAnsi, DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, figureRows, healthRows, kpiRows, layerRows, layersOf, LAYERS, MEASURES, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA, STATUS, KPI_MIN_SAMPLE, COMPLETENESS_METHOD, SCORE_METHOD, databaseStatus, sourceHealthOf, completenessOf, metricsOf, kpisOf, rateTarget, briefingOf, reportIdOf, mirrorRunsOf, MIRROR_BATCH };
 // @export-end

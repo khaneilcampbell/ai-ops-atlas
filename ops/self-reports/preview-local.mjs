@@ -64,7 +64,7 @@ const names = snapshot ? Object.fromEntries(readFileSync(snapshot, "utf8").split
 for (const [id, n] of Object.entries(names)) if (wf.has(id)) wf.get(id).name = n;
 const n8nErr = new Map(L.agents.flatMap((a) => a.n8n).filter((id) => !wf.has(id)).map((id) => [id, snapshot ? "not in the snapshot" : "not read in this preview"]));
 function atlasOf(body) {
-  return { connected: true, note: "Connected", windowDays: body.windowDays || 30, workRecorded: !!body.workRecorded, by: new Map((body.agents || []).map((a) => [a.catalogId, a])) };
+  return { connected: true, note: "Connected", windowDays: body.windowDays || 30, workRecorded: !!body.workRecorded, commerce: body.commerce || null, by: new Map((body.agents || []).map((a) => [a.catalogId, a])) };
 }
 const ctx = { nowMs: Date.now(), tz: E.DEFAULT_TZ, wf, execs, n8nErr, ghRuns, ghTotal, ghCron, ghErr, atlas: recordsFile ? atlasOf(JSON.parse(readFileSync(recordsFile, "utf8"))) : { connected: false, note: "Not connected: a local preview does not ask the site", by: new Map() }, n8nFrom: oldest ? new Date(oldest).toISOString() : null, teams: L.teams, catalog: L.catalog };
 const cycle = E.buildCycle(L.agents, ctx, { mode: "Local preview" + (snapshot ? ": n8n runs from a snapshot" : ": n8n not read"), scheduleState: "Local preview", slotSource: L.slotSource });

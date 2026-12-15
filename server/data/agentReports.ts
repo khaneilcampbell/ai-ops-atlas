@@ -11,6 +11,7 @@
 // (mission code, deliverable key, format, verified, goal area and priority), so a report can say which
 // mission and which kind of goal a piece of work served. Still no titles, summaries or memory content.
 
+import { commercePaymentsReady } from "./commercePayments";
 import type { Db } from "./db";
 import { AGENT_POLICIES } from "./policy";
 
@@ -83,7 +84,30 @@ export async function missionsReady(db: Db): Promise<boolean> {
   return !!row?.ok;
 }
 
-export async function agentReports(db: Db, memoryReady: boolean, workReady = false): Promise<{ windowDays: number; workRecorded: boolean; agents: AgentReportRow[] }> {
+/**
+ * Organization-level verified sales for the report window, from the Stripe-verified ledger (migration 0018).
+ * Counts and amounts only, never buyer details. null when the ledger table isn't there: unknown, never zero.
+ */
+export interface CommerceSummary {
+  ledger: true; rowsEver: number; liveOrders: number; netCents: number; currencies: string[]; lastPaidOn: string | null; windowDays: number;
+}
+
+export async function commerceSummary(db: Db, days = REPORT_WINDOW_DAYS): Promise<CommerceSummary | null> {
+  if (!(await commercePaymentsReady(db))) return null;
+  const [x] = await db.query<Record<string, unknown>>(
+    `SELECT (SELECT count(*)::int FROM atlas.commerce_payments) AS rows_ever,
+            count(*) FILTER (WHERE gross_cents > refund_cents)::int AS live_orders,
+            coalesce(sum(gross_cents - refund_cents), 0)::bigint AS net_cents,
+            coalesce(array_agg(DISTINCT currency) FILTER (WHERE currency IS NOT NULL), '{}') AS currencies,
+            (SELECT to_char(max(paid_on), 'YYYY-MM-DD') FROM atlas.commerce_payments WHERE livemode) AS last_paid_on
+       FROM atlas.commerce_payments WHERE livemode AND paid_on > (now() - make_interval(days => $1))::date`,
+    [days],
+  );
+  return { ledger: true, rowsEver: Number(x?.rows_ever ?? 0), liveOrders: Number(x?.live_orders ?? 0), netCents: Number(x?.net_cents ?? 0),
+    currencies: ((x?.currencies as string[] | null) ?? []).map(String).sort(), lastPaidOn: x?.last_paid_on == null ? null : String(x.last_paid_on), windowDays: days };
+}
+
+export async function agentReports(db: Db, memoryReady: boolean, workReady = false): Promise<{ windowDays: number; workRecorded: boolean; commerce: CommerceSummary | null; agents: AgentReportRow[] }> {
   const runs = await db.query<Record<string, unknown>>(
     `SELECT agent_id, count(*)::int AS runs,
             count(*) FILTER (WHERE status = 'succeeded')::int AS succeeded,
@@ -181,5 +205,6 @@ export async function agentReports(db: Db, memoryReady: boolean, workReady = fal
     r.recentDeliverables.push({ mission: String(x.mission), missionState: String(x.mission_state), key: String(x.key), version: Number(x.version), format: String(x.format), verified: x.verified === true,
       createdAt: iso(x.created_at), goalArea: text(x.goal_area), goalPriority: text(x.goal_priority), goalStatus: text(x.goal_status) });
   }
-  return { windowDays: REPORT_WINDOW_DAYS, workRecorded: workReady, agents: [...rows.values()].sort((a, b) => a.catalogId.localeCompare(b.catalogId)) };
+  const commerce = await commerceSummary(db);
+  return { windowDays: REPORT_WINDOW_DAYS, workRecorded: workReady, commerce, agents: [...rows.values()].sort((a, b) => a.catalogId.localeCompare(b.catalogId)) };
 }

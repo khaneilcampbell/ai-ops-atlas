@@ -636,7 +636,7 @@ describe("workforce intelligence: source health, figures, KPIs", () => {
     expect(by.execution).toMatchObject({ status: "available", value: "100% of 8 finished runs succeeded" });
     expect(by.data_completeness.status).toBe("partial");
     expect(by.deliverable_quality.status).toBe("unavailable");
-    expect(by.commercial_outcomes.status).toBe("not-recorded");
+    expect(by.commercial_outcomes.status).toBe("unavailable");
     expect(by.commercial_outcomes.value).not.toMatch(/\b0\b/);
     // A connected database with recorded work fills the deliverable and impact layers; outcomes still wait for a ledger.
     const kpis = [{ name: "Analyses verified", kind: "quality", target: "At least 1", targetValue: "1", measure: "verified_deliverables" }, { name: "Risks", kind: "quality", target: "Register" }];
@@ -710,10 +710,35 @@ describe("Agent Intelligence Report (Khaneil, 2026-12-15)", () => {
       expect(sales).toMatchObject({ value: "Unavailable", basis: "unavailable" });
       expect(I.impact.business.find((k) => /hours saved/.test(k.label)).basis).toBe("unavailable");
       expect(I.knowledge.statements.find((s) => /Competency/.test(s.text)).basis).toBe("unavailable");
-      expect(I.alignment.progress.basis).toBe("unavailable");
+      // Mission progress is tasks completed over tasks assigned, read from the database; never a guess.
+      expect(I.alignment.progress.basis).toBe("verified");
+      expect(I.alignment.progress.text).toMatch(/^Mission progress: (no mission tasks assigned|\d+ of \d+ assigned mission tasks? completed)/);
       for (const k of I.kpis) if (k.basis === "unavailable") expect(k.value).toBeNull();
       for (const a of I.actions) expect(a.basis).toBe("recommendation");
     }
+  });
+
+  it("mission progress is unavailable without the database and counted from tasks with it", () => {
+    expect(intelOf(cycleOf(), "steady-scheduler").alignment.progress.basis).toBe("unavailable");
+    const c = cycleOf((agents, ctx) => { ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: true, by: new Map([["steady-scheduler", rec({ tasksAssigned: 4, tasksCompleted: 3, tasksBlocked: 1 })]]) }; });
+    expect(intelOf(c, "steady-scheduler").alignment.progress).toMatchObject({ basis: "verified", text: expect.stringMatching(/3 of 4 assigned mission tasks completed \(75%\), 1 blocked/) });
+  });
+
+  it("verified sales come from the Stripe ledger only: missing or empty is unavailable, rows are counted", () => {
+    const sales = (commerce) => {
+      const c = cycleOf((agents, ctx) => { ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: true, commerce, by: new Map([["steady-scheduler", rec({ runs: 2, succeeded: 2 })]]) }; });
+      return { kpi: intelOf(c, "steady-scheduler").impact.business.find((k) => k.label === "Verified sales"), layer: c.details["steady-scheduler"].layers.find((l) => l.id === "commercial_outcomes") };
+    };
+    for (const commerce of [null, { ledger: true, rowsEver: 0, liveOrders: 0, netCents: 0, currencies: [], lastPaidOn: null, windowDays: 30 }]) {
+      const s = sales(commerce);
+      expect(s.kpi).toMatchObject({ value: "Unavailable", basis: "unavailable" });
+      expect(s.layer.status).toBe("not-recorded");
+      expect(s.layer.value).not.toMatch(/\b0\b/);
+    }
+    const s = sales({ ledger: true, rowsEver: 3, liveOrders: 2, netCents: 1400, currencies: ["usd"], lastPaidOn: "2026-12-14", windowDays: 30 });
+    expect(s.kpi.basis).toBe("verified");
+    expect(String(s.kpi.value)).toMatch(/^2\b/);
+    expect(s.layer).toMatchObject({ status: "available", value: expect.stringMatching(/^2 verified paid orders \(USD 14\.00 net; last paid 2026-12-14/) });
   });
 
   it("a successful run is execution, a verified deliverable is an outcome", () => {
