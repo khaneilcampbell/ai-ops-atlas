@@ -70,6 +70,15 @@ Kinds: `fact`, `procedure`, `lesson`, `context`.
   `procedure` is the only thing returned as a trusted method.
 - "Passed" needs checks: feedback claiming `passed` with no checks is kept as `unverified`; with a
   failed check it is `partial`.
+- Automatic grades (Atlas Learning Cycle step 1, Khaneil 2026-12-15): runs no one gave feedback for
+  are graded by fixed rules, no AI, one hour after they finish (`server/data/runGrader.ts`, written as
+  `created_by = 'atlas-rules'` each time runs are recorded through `runs/mirror`). Checks: finished,
+  no error, reported what it did (`result_summary`), and usual time (no more than 3x the agent's
+  30-day median plus a minute, once it has 5 successes). A success that didn't say what it did is
+  `unverified`, never `passed`. Failed runs get an error class (timeout, rate-limit, auth, not-found,
+  network, invalid-input, model-output, other). The table stays insert-only: the agent's own feedback
+  goes first, and the rules never add a second row. First pass also backfills the last 14 days,
+  300 runs per call.
 - Secrets are refused (same patterns as `src/intelligence/guard.ts`). Instruction-like text is held:
   stored, but never handed to an agent until Khaneil verifies it.
 - An agent sees memory only in its areas and document categories, shared or its own, never

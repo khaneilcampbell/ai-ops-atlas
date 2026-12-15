@@ -28,6 +28,7 @@ import { FINAL_RUN_STATUSES, type Checked } from "../../src/data/records";
 import { HANDOFF_INDEX, type HandoffTarget } from "../../src/missions/handoffIndex.data";
 import { PLAY_INDEX } from "../../src/missions/playIndex.data";
 import type { Db } from "./db";
+import { gradeUngradedRuns } from "./runGrader";
 import { AGENT_POLICIES } from "./policy";
 
 export const RUN_SOURCES = ["n8n", "github", "on-demand"] as const;
@@ -74,6 +75,8 @@ export interface RecordResult {
   runIds: (string | null)[];
   /** Task Center tasks queued for the next play (handoffs); 0 when one was already waiting. */
   handoffsQueued: number;
+  /** Finished runs given an automatic grade in atlas.run_feedback by this call (server/data/runGrader.ts). */
+  graded: number;
 }
 
 const CATALOG_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -165,7 +168,7 @@ export function runLinkOf(r: { source: string; workflowId?: string | null; exter
  * rest are kept. Runs inside the caller's transaction when given one.
  */
 export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: { memoryReady: boolean; nowMs?: number }): Promise<RecordResult> {
-  const result: RecordResult = { recorded: 0, updated: 0, unchanged: 0, alreadyRecorded: 0, refused: [], runIds: input.map(() => null), handoffsQueued: 0 };
+  const result: RecordResult = { recorded: 0, updated: 0, unchanged: 0, alreadyRecorded: 0, refused: [], runIds: input.map(() => null), handoffsQueued: 0, graded: 0 };
   const byKey = new Map<string, { index: number[]; r: AgentRunRecord }>();
   for (const [index, raw] of input.entries()) {
     const c = parseRunRecord(raw, opts.nowMs);
@@ -254,6 +257,8 @@ export async function recordAgentRuns(db: Db, input: readonly unknown[], opts: {
   if (opts.memoryReady) {
     const fresh = answered.filter((a) => a.outcome === "recorded" || a.outcome === "updated").flatMap((a) => byKey.get(a.key)?.r ?? []);
     result.handoffsQueued = await queueHandoffs(db, handoffsDue(fresh, opts.nowMs ?? Date.now()));
+    // Grade finished runs that have no grade yet, these and any older ones still waiting (fixed rules, no AI).
+    result.graded = await gradeUngradedRuns(db);
   }
   return result;
 }
