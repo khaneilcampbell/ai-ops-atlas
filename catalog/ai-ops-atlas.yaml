@@ -2506,8 +2506,8 @@ agents:
     owned_by: atlas-health-monitor     # Priya Raman (Khaneil's ask, 2026-12-07)
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: Daily 6:30am New York once published (unpublished n8n draft); run by hand until then
+    status: active
+    trigger: Daily 6:30am New York (n8n, published Dec 15), or run by hand
     last_run: 2026-12-07T05:18:40Z
     history:
       - at: 2026-12-07
@@ -2575,8 +2575,8 @@ agents:
     owned_by: atlas-health-monitor     # Priya Raman, outcome intelligence Phase 1 (Khaneil, 2026-12-07)
     model: none (plain code; no AI calls)
     runtime: n8n Cloud
-    status: paused
-    trigger: Mondays 9:05am New York once published (unpublished n8n draft), or run by hand
+    status: active
+    trigger: Mondays 9:05am New York (n8n, published Dec 15), or run by hand
     last_run: null
     history:
       - at: 2026-12-07
