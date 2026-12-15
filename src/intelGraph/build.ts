@@ -5,6 +5,7 @@ import type { DataHealthState } from "../data/client";
 import { HOSTS, type HostStatus } from "../infra/hosts";
 import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS, type Capability } from "../intelligence/capabilities";
 import type { MissionsState } from "../missions/client";
+import { reportsTo } from "../catalog/essentialRoles";
 import { DEPARTMENTS } from "../missions/departments";
 import type { MissionMode, MissionState, MissionTaskState } from "../missions/types";
 import { n8nWorkflowIds } from "../n8n/links";
@@ -245,7 +246,6 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
   b.edge(N8N_CLOUD, "produces-knowledge-for", N8N_SOURCE, arch("server/n8n.ts"));
 
   // --- Departments and agents ------------------------------------------------------------------
-  const leadIds = new Set(DEPARTMENTS.flatMap((d) => d.leads.map((l) => l.agentId)));
   for (const d of DEPARTMENTS) {
     const id = nodeId("department", d.id);
     b.node({ id, kind: "department", label: d.name, purpose: d.responsibilities[0] ?? null, domain: "agents", truth: "configured", truthReason: "department contract", provenance: [code("src/missions/departments.ts", "departments")], ref: d.id, target: { kind: "project", id: d.projectId } });
@@ -275,10 +275,12 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
   for (const d of DEPARTMENTS) {
     const dep = nodeId("department", d.id);
     for (const l of d.leads) b.edge(dep, "orchestrates", nodeId("agent", l.agentId), code("src/missions/departments.ts", "departments"), { note: l.role });
-    // Members are the department building's agents; they report to its first lead. A building two
-    // departments share counts for the first one listed.
-    if (DEPARTMENTS.find((x) => x.projectId === d.projectId) !== d || !d.leads.length) continue;
-    for (const a of ai) if (a.projectId === d.projectId && !leadIds.has(a.id)) b.edge(nodeId("agent", a.id), "reports-to", nodeId("agent", d.leads[0].agentId), code("src/missions/departments.ts + catalog projectId", "departments"));
+  }
+  // Who reports to whom comes from the teams (Khaneil, 2026-12-11: teams decide, not buildings): a
+  // member to its team lead, a team lead to Yusuf.
+  for (const a of ai) {
+    const to = reportsTo(a.id);
+    if (to && to !== "owner") b.edge(nodeId("agent", a.id), "reports-to", nodeId("agent", to), code("src/catalog/essentialRoles.ts", "departments"));
   }
 
   // --- Automations, n8n workflows, GitHub Actions, repositories --------------------------------
@@ -440,6 +442,9 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
     const sim = m.mode === "dry_run" ? "dry run, simulated: " : "";
     b.node({ id, kind: "mission", label: `${m.code} · ${m.title}`, purpose: m.desiredOutcome, domain: "mission-control", truth, truthReason: `${sim}mission state: ${m.state.toLowerCase().replace(/_/g, " ")}${m.stateReason ? ` (${m.stateReason})` : ""}`, provenance: [prov], ref: m.code || m.id, target: { kind: "view", view: "overview" }, lastEvidenceAt: m.completedAt ?? m.updatedAt });
     b.edge(itemNode(m.coordinator), "orchestrates", id, prov, { truth: truth === "verified" ? "verified" : "configured", at: m.updatedAt });
+    // The goal the mission was created for (atlas.missions.goal_id). A link says what it works towards,
+    // never that the goal moved.
+    if (m.goalCode) b.edge(id, "contributes-to", goal(m.goalCode), prov, { note: "mission goal" });
     for (const t of m.tasks) {
       const tid = nodeId("task", `${m.code || m.id}/${t.key}`);
       const tt = taskTruth(t.state, m.mode);

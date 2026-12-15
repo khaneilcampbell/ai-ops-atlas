@@ -418,6 +418,7 @@ agents:
         plays:
         - key: profile-refresh
           title: Refresh the profile README
+          kind: standing
           serves:
           - LS-007
           level: execute
@@ -575,6 +576,7 @@ agents:
         plays:
         - key: learning-plan
           title: Monthly skill plan from target-role gaps
+          kind: strategic
           serves:
           - LS-001
           level: understand
@@ -598,6 +600,7 @@ agents:
             evidence:
             - Library file with the n8n execution id
         - key: prototype
+          kind: strategic
           hands_to:
           - career-studio-lead/case-study-pick
           title: Build a prototype for an objective
@@ -623,6 +626,7 @@ agents:
             - Pull request with passing checks
         - key: experiment
           title: Run a technical experiment
+          kind: strategic
           serves:
           - LS-008
           level: understand

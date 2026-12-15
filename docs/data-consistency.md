@@ -128,6 +128,7 @@ read by any browser). Writes add a change notice where noted.
 | Tables | Holds | Change notice |
 | --- | --- | --- |
 | `goals`, `goal_measurements`, `goal_dependencies`, `decisions`, `outcome_evaluations`, `documents` | Compass goals, objectives, measures, decision journal, outcome checks, strategy reports | data routes (`goal`, `objective`) |
+| `goal_versions`, `programs`, `program_goals`, `charter_versions` | goal history, programs and their goals, the charter's versions (migration 0016) | data routes (`goal`, `objective`) |
 | `missions`, `mission_tasks`, `mission_events`, `mission_dependencies`, `mission_deliverables`, `department_handoffs` | missions and their steps | mission routes (`mission`, `task`, `approval`) |
 | `exec_goals`, `exec_plans`, `exec_tasks`, `exec_artifacts`, `exec_events` | the Executive's goals and runs | Executive routes and hooks (`goal`, `task`, `approval`, `run`) |
 | `approvals` | approval requests and decisions | data routes (`approval`) |

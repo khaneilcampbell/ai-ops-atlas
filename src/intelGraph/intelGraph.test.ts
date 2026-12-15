@@ -208,6 +208,13 @@ describe("missions in the graph", () => {
     expect(g.sources.find((s) => s.id === "missions")!.state).toBe("connected");
   });
 
+  it("links a mission to the goal it was created for, and only then", () => {
+    const withGoal = { ...mission("ATLAS-5", "RUNNING", []), goalCode: "BJR-003" };
+    const g = buildIntelGraph({ catalog, now: NOW, missions: missions([withGoal, mission("ATLAS-4", "RUNNING", [])]) });
+    expect(g.edges.some((e) => e.kind === "contributes-to" && e.from === "mission:ATLAS-5" && e.to === "objective:BJR-003")).toBe(true);
+    expect(g.edges.some((e) => e.from === "mission:ATLAS-4" && e.kind === "contributes-to")).toBe(false);
+  });
+
   it("never shows a dry run as verified, however it ended", () => {
     const dry = { ...mission("ATLAS-7", "COMPLETED", [task("a", "completed", lead.id)]), mode: "dry_run" };
     const live = { ...mission("ATLAS-6", "COMPLETED", [task("a", "completed", lead.id)]), mode: "live" };

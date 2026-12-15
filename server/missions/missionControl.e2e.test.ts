@@ -41,7 +41,7 @@ beforeEach(async () => {
   for (const f of ["0001_atlas_core.sql", "0002_executive.sql", "0003_agent_memory.sql", "0004_engineering.sql", "0005_missions.sql", "0006_departments.sql"]) await pg.exec(MIG(f));
 });
 
-type Sent = { task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; mission_id: string; correlation_id: string };
+type Sent = { task_key: string; department: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; mission_id: string; correlation_id: string };
 
 function deps() {
   const sent: Sent[] = [];
@@ -100,7 +100,7 @@ function report(e: Sent, deliverables: string[], over: Record<string, unknown> =
     message_id: `n8n-${e.task_key}-${e.attempt}`,
     mission_id: e.mission_id,
     task_id: e.task_id,
-    source_department: "business_operations",
+    source_department: e.department,
     source_agent: e.agent_id,
     target_department: "agent_operations",
     target_agent: "agent-operations-lead",

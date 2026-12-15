@@ -21,8 +21,9 @@ export interface LiveAdapter {
 }
 
 const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
-/** Business Operations step, published 2026-11-30 (version 070535a1), checked again 2026-12-04. */
-const BUSINESS_OPS_VERSION = "070535a1-76e5-47ae-aa83-e2f505fd4108";
+/** The one-call research step, published 2026-11-30 (version 070535a1). Republished 2026-12-14 (Khaneil's OK)
+ *  so research sent from Product & Growth runs too (teams decide); rollback is publishing 070535a1 again. */
+const BUSINESS_OPS_VERSION = "b4f3b9ff-a5c4-423d-a8d5-dc6dc1cff0bd";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },

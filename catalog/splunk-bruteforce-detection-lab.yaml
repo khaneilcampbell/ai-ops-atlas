@@ -413,6 +413,7 @@ agents:
         plays:
         - key: security-triage
           title: Daily security triage
+          kind: standing
           serves:
           - LS-009
           level: understand
@@ -437,6 +438,7 @@ agents:
             - n8n execution id
         - key: detection-lab
           title: Detection engineering lab
+          kind: strategic
           serves:
           - LS-008
           level: observe
@@ -461,6 +463,7 @@ agents:
             - GitHub check runs
         - key: boundary-review
           title: Monthly security boundary review
+          kind: maintenance
           serves:
           - LS-009
           level: decide
