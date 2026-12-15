@@ -135,6 +135,9 @@ read by any browser). Writes add a change notice where noted.
 | `decision_events`, `mission_actions`, `action_verifications` | decision lifecycle, the actions an approved decision sends, and their verified results (migration 0017) | mission routes (`mission`, `task`, `approval`) |
 | `mission_evaluations` | what each finished mission taught (scores, lessons; migration 0015) | mission routes (`mission`, `task`, `approval`) |
 | `commerce_payments` | Stripe-verified paid orders for the revenue milestone (migration 0018) | read on open |
+| `academy_assessments` | graded Academy scenario attempts and Khaneil's one verdict (migration 0019) | read on open (`academy/agents/<id>/evidence`) |
+| `academy_sessions` | Academy study, research and reflection sessions, append-only (migration 0019) | read on open |
+| `academy_source_checks` | each check of an approved Academy source, append-only (migration 0019) | read on open |
 | `agent_runs`, `run_feedback` | agent runs and Khaneil's feedback on them | data routes (`run`, `memory`) |
 | `memory_items`, `memory_events` | agent memory and its review history | data routes (`memory`) |
 | `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |

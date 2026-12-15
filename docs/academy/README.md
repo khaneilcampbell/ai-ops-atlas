@@ -83,9 +83,10 @@ operations, Benjaire organizational knowledge.
 Level 0 in all seven competencies and all six domains. This is the "before" picture; it rests on records,
 not on a test he took.
 
-## Database (migration 0019, proposed, not applied)
+## Database (migration 0019, in this PR, applied after merge)
 
-Applied to Supabase only after Khaneil approves and the pull request merges.
+Khaneil approved the plan on 2026-12-15; the migration is applied to Supabase only after the pull
+request merges.
 
 - `atlas.academy_assessments`: one graded attempt (agent, competency + version, scenario, mode
   baseline/trained, answer, checks, score, pass, grader, run id, cost, Khaneil's verdict). `CHECK (grader <> agent_id)`,
@@ -93,12 +94,34 @@ Applied to Supabase only after Khaneil approves and the pull request merges.
 - `atlas.academy_sessions`: learning sessions (study, research, reflection) with the knowledge ids they produced.
 - `atlas.academy_source_checks`: each read of an approved source (date, content SHA-256, who checked, result),
   for validation and freshness.
-- `atlas.academy_shares`: knowledge one agent offers another department (proposed, adopted, declined, decided by).
+- Knowledge sharing between departments: not a new table. Draft PR #631 already designs
+  `atlas.knowledge_shares` (Khaneil shares a verified memory item with a department); the Academy uses it
+  when it lands.
 - `atlas.memory_items`: add `content_sha256` with a unique index on live rows (duplicate prevention) and a
   generated `tsvector` with a GIN index for retrieval. Postgres full-text search first; `pgvector` is
   available but waits for an approved embedding provider (Claude has none; GPT is paused).
-- Access: RLS on, no public policies, server role only (as every `atlas` table). Audit: `memory_events`
-  plus the append-only academy tables.
+- Access: as every `atlas` table, the schema is not exposed through Supabase's Data API and only the
+  server's least-privilege role (`db/roles.sql`) reads and writes it. Audit: `memory_events` plus the
+  append-only Academy tables (an assessment can only gain Khaneil's first verdict).
+
+## Server routes (step 2)
+
+All under the data API (`server/academy/assess.ts`, wired in `server/data/api.ts`). They answer 503
+until migration 0019 is applied.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET academy/agents/<id>/scenarios` | Khaneil, or the agent's own data key | The agent's scenarios with evidence and approved sources, never the rubric or the reference answer |
+| `POST academy/agents/<id>/assessments` | Only the agent's own runner (Andre: the n8n callback key, while he has no data key) | Atlas grades the answer with its fixed rules, records one `agent_runs` row (`academy:<scenario>@<version>`) and one assessment; a repeated `runRef` is a duplicate, not a second attempt |
+| `POST academy/assessments/<id>/verdict` | Khaneil | Keep or reject, once. A rejected pass never counts |
+| `GET academy/assessments` | Khaneil | Graded attempts, newest first |
+| `GET academy/agents/<id>/evidence` | Khaneil | Assessments, live mission practice and experience counts. The app builds the profile from these (`src/academy/profile.ts`); no level is stored |
+
+The server can't use `import.meta.glob`, so it reads a generated copy of the Academy files
+(`server/academy/files.generated.ts`, from `node ops/academy/build-server-files.mjs`); a test fails when
+the copy and the files differ. Andre's data policy (`andre` in `server/data/policy.ts`) has the
+`academy` flag only: no tables, memory or documents. Practice counts only live missions: a task is
+kept when Khaneil accepted the mission (COMPLETED) and the task finished, and rejected when it was sent back.
 
 ## n8n workflows (one workflow, eight modes)
 
