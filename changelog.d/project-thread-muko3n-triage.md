@@ -1,1 +1,1 @@
-- 2026-12-15 · Groundwork for task triage: rules that name who each waiting task belongs to (you, an agent, or out of date). Nothing on screen changes yet and no task is touched (#720)
+- 2026-12-15 · Tasks now opens with Waiting tasks: every task your agents and workflows filed, sorted into Needs you, With an agent, and Out of date, with Mark done and Close buttons on the web page. A weekly task closes on its own when a newer one of the same kind arrives (#720)
