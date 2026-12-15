@@ -73,12 +73,17 @@ Kinds: `fact`, `procedure`, `lesson`, `context`.
 - Automatic grades (Atlas Learning Cycle step 1, Khaneil 2026-12-15): runs no one gave feedback for
   are graded by fixed rules, no AI, one hour after they finish (`server/data/runGrader.ts`, written as
   `created_by = 'atlas-rules'` each time runs are recorded through `runs/mirror`). Checks: finished,
-  no error, reported what it did (`result_summary`), and usual time (no more than 3x the agent's
+  no error, reported what it did (`result_summary`; a GitHub Actions run's own conclusion counts), and usual time (no more than 3x the agent's
   30-day median plus a minute, once it has 5 successes). A success that didn't say what it did is
   `unverified`, never `passed`. Failed runs get an error class (timeout, rate-limit, auth, not-found,
   network, invalid-input, model-output, other). The table stays insert-only: the agent's own feedback
-  goes first, and the rules never add a second row. First pass also backfills the last 14 days,
-  300 runs per call.
+  goes first, and the rules never add a second row. A success with no result line waits 24 hours,
+  so a later mirror call can still bring one. First pass also backfills the last 14 days, 300 runs
+  per call.
+- Result lines for n8n runs (`server/data/runResults.ts`): before `runs/mirror` records runs, it
+  looks up what each n8n execution filed in the Output Library (D1 `library_versions`, matched by
+  the execution number in `execution_id`, such as `n8n-3394-pdf`) and uses that summary as the run's
+  `result_summary`. No workflow sends anything twice. A run that filed nothing has no line.
 - Secrets are refused (same patterns as `src/intelligence/guard.ts`). Instruction-like text is held:
   stored, but never handed to an agent until Khaneil verifies it.
 - An agent sees memory only in its areas and document categories, shared or its own, never

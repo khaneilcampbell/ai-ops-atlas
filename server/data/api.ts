@@ -94,6 +94,7 @@ import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
 import { readCommercePayments, reconcileCommercePayments } from "./commercePayments";
 import type { SalesEnv } from "../stripeSales";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { withResultLines } from "./runResults";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
 import type { OutputsEnv } from "../outputs";
@@ -231,7 +232,7 @@ async function handle(req: Request, env: DataEnv, actor: Actor, rawPath: string,
   const url = new URL(req.url);
   const started = Date.now();
   try {
-    const run = (db: Db) => route.run({ db, actor, parts, url, body, env, fetch: deps.fetch ?? fetch });
+    const run = (db: Db) => route.run({ db, actor, parts, url, body, env, fetch: deps.fetch ?? fetch, live: deps.live ?? env.LIVE });
     const answer = await (deps.db ? runIn(deps.db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null) : withDb(env, (db) => runIn(db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null)));
     log(deps, { event: `data.${route.name}`, severity: answer.status >= 400 ? "warn" : "info", status: answer.status, agentId: actor.kind === "agent" ? actor.id : undefined, table: route.table?.(parts), durationMs: Date.now() - started });
     const replayed = !!(answer.body as { replayed?: boolean } | null)?.replayed;
@@ -332,6 +333,8 @@ interface Ctx {
   body: unknown;
   env: DataEnv;
   fetch: typeof fetch;
+  /** The site's live database (Output Library), or the test's fake. */
+  live?: D1;
 }
 interface Route {
   name: string;
@@ -703,14 +706,16 @@ async function writeRun({ db, actor, body }: Ctx): Promise<Answer> {
 }
 
 /** POST runs/mirror: { runs: [...] } from the self-reports workflow (server/data/runRecorder.ts). */
-async function mirrorRuns({ db, actor, body }: Ctx): Promise<Answer> {
+async function mirrorRuns({ db, actor, body, live }: Ctx): Promise<Answer> {
   if (!canMirrorRuns(actor)) return no(403, "This key can't record other agents' runs.");
   const runs = (body as { runs?: unknown } | null)?.runs;
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((k) => k !== "runs")) return no(400, 'The body must be { "runs": [...] }.');
   if (!Array.isArray(runs) || !runs.length) return no(400, "runs must be a list of at least one run.");
   if (runs.length > MAX_RUNS_PER_CALL) return no(413, `Send at most ${MAX_RUNS_PER_CALL} runs per call.`);
-  const r = await recordAgentRuns(db, runs, { memoryReady: await memoryReady(db) });
-  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, handoffsQueued: r.handoffsQueued, graded: r.graded, refused: r.refused });
+  // n8n runs that filed something in the Output Library get its summary as their result line.
+  const lines = await withResultLines(live, runs);
+  const r = await recordAgentRuns(db, lines.runs, { memoryReady: await memoryReady(db) });
+  return ok({ result: "mirrored", recorded: r.recorded, updated: r.updated, unchanged: r.unchanged, alreadyRecorded: r.alreadyRecorded, handoffsQueued: r.handoffsQueued, resultLines: lines.added, graded: r.graded, refused: r.refused });
 }
 
 async function writeNote({ db, actor, body }: Ctx): Promise<Answer> {

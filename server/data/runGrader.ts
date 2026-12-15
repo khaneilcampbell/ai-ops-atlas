@@ -4,7 +4,9 @@
 // The rules only use what the run record holds, so the grade says what Atlas can prove, nothing more:
 //   finished       the run succeeded (failed, timed out and cancelled runs don't)
 //   no error       no error text was recorded
-//   reported       the run said what it did (result_summary)
+//   reported       the run said what it did: its result_summary (for n8n runs, the summary of what it
+//                  filed in the Output Library, server/data/runResults.ts), or for a GitHub Actions
+//                  run the conclusion GitHub recorded on the run page
 //   usual time     it took no more than 3x the agent's usual time (median of its last 30 days of
 //                  succeeded runs, when there are at least 5), plus a minute of slack
 // Verdicts: failed or timed out -> failed; cancelled -> unverified; succeeded -> passed when every
@@ -25,6 +27,8 @@ export const GRADE_WINDOW_DAYS = 14;
 export const GRADE_BATCH = 300;
 /** Head start for the run's own agent to send feedback before the rules grade it. */
 export const GRADE_DELAY_MINUTES = 60;
+/** A success with no result line yet waits longer: its Library summary can arrive with a later mirror call. */
+export const SILENT_DELAY_HOURS = 24;
 const MIN_RUNS_FOR_USUAL_TIME = 5;
 const SLACK_MS = 60_000;
 
@@ -34,6 +38,8 @@ export interface GradableRun {
   status: string;
   resultSummary: string | null;
   error: string | null;
+  /** A GitHub Actions run: GitHub's own conclusion is its result. */
+  github?: boolean;
   durationMs: number | null;
   /** Median duration of the agent's recent succeeded runs, or null when there are too few. */
   usualMs: number | null;
@@ -85,7 +91,7 @@ export function ruleGradeOf(r: GradableRun): RuleGrade {
   const checks: Check[] = [
     { name: "finished", passed: true },
     { name: "no error", passed: !r.error, ...(r.error ? { detail: r.error.slice(0, 200) } : {}) },
-    { name: "reported", passed: !!summary, detail: summary ? summary.slice(0, 200) : "The run didn't say what it did." },
+    { name: "reported", passed: !!summary || !!r.github, detail: summary ? summary.slice(0, 200) : r.github ? "GitHub Actions recorded the outcome on the run page." : "The run didn't say what it did." },
   ];
   if (r.durationMs != null && r.usualMs != null) {
     const limit = r.usualMs * 3 + SLACK_MS;
@@ -115,11 +121,13 @@ export async function gradeUngradedRuns(db: Db, opts: { limit?: number; windowDa
   const days = Math.max(1, Math.min(opts.windowDays ?? GRADE_WINDOW_DAYS, 90));
   const runs = await db.query<Record<string, unknown>>(
     `WITH todo AS (
-       SELECT r.id, r.agent_id, r.task_key, r.status, r.result_summary, r.error,
+       SELECT r.id, r.agent_id, r.task_key, r.status, r.result_summary, r.error, r.idempotency_key LIKE 'run:github:%' AS github,
               extract(epoch FROM (r.finished_at - r.started_at)) * 1000 AS ms
          FROM atlas.agent_runs r
         WHERE r.status IN ('succeeded', 'failed', 'timed_out', 'cancelled') AND r.finished_at IS NOT NULL
           AND r.finished_at < now() - make_interval(mins => ${GRADE_DELAY_MINUTES})
+          AND (r.status <> 'succeeded' OR coalesce(r.result_summary, '') <> '' OR r.idempotency_key LIKE 'run:github:%'
+               OR r.finished_at < now() - make_interval(hours => ${SILENT_DELAY_HOURS}))
           AND r.started_at > now() - make_interval(days => $1::int)
           AND NOT EXISTS (SELECT 1 FROM atlas.run_feedback f WHERE f.run_id = r.id)
         ORDER BY r.started_at
@@ -132,7 +140,7 @@ export async function gradeUngradedRuns(db: Db, opts: { limit?: number; windowDa
           AND r.agent_id IN (SELECT agent_id FROM todo)
         GROUP BY r.agent_id
      )
-     SELECT t.id::text AS id, t.agent_id, t.task_key, t.status, t.result_summary, t.error, t.ms,
+     SELECT t.id::text AS id, t.agent_id, t.task_key, t.status, t.result_summary, t.error, t.github, t.ms,
             CASE WHEN u.n >= ${MIN_RUNS_FOR_USUAL_TIME} THEN u.ms END AS usual_ms
        FROM todo t LEFT JOIN usual u ON u.agent_id = t.agent_id`,
     [days, limit],
@@ -144,6 +152,7 @@ export async function gradeUngradedRuns(db: Db, opts: { limit?: number; windowDa
       status: r.status as string,
       resultSummary: (r.result_summary as string | null) ?? null,
       error: (r.error as string | null) ?? null,
+      github: r.github === true || r.github === "t",
       durationMs: ms,
       usualMs: r.usual_ms == null ? null : Math.round(Number(r.usual_ms)),
     });

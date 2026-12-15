@@ -52,6 +52,10 @@ describe("ruleGradeOf", () => {
     expect(g.checks.map((c) => c.name)).toEqual(["finished", "no error", "reported", "usual time"]);
   });
 
+  it("counts a GitHub Actions run's conclusion as its result", () => {
+    expect(ruleGradeOf({ ...base, resultSummary: null, github: true })).toMatchObject({ verdict: "passed", qualityScore: 100 });
+  });
+
   it("calls a silent success unverified, never passed or failed", () => {
     expect(ruleGradeOf({ ...base, resultSummary: null })).toMatchObject({ verdict: "unverified", qualityScore: 75 });
     expect(ruleGradeOf({ ...base, resultSummary: "  ", usualMs: null })).toMatchObject({ verdict: "unverified", qualityScore: 67 });
@@ -80,7 +84,7 @@ describe("ruleGradeOf", () => {
 
 describe("grading recorded runs", () => {
   it("grades each finished run once when runs are mirrored, and leaves running ones alone", async () => {
-    const r = await recordAgentRuns(db, [n8n("1", "succeeded", { finishedAt: ago(170), resultSummary: "Found 3 ideas." }), n8n("2", "succeeded", { finishedAt: ago(170) }), n8n("3", "failed", { finishedAt: ago(170), error: "timeout after 300s" }), n8n("4", "running")], { memoryReady: true });
+    const r = await recordAgentRuns(db, [n8n("1", "succeeded", { finishedAt: ago(170), resultSummary: "Found 3 ideas." }), n8n("2", "succeeded", { startedAt: ago(1600), finishedAt: ago(1500) }), n8n("3", "failed", { finishedAt: ago(170), error: "timeout after 300s" }), n8n("4", "running")], { memoryReady: true });
     expect(r.graded).toBe(3);
     const g = await grades();
     expect(g.map((x) => [x.ext, x.verdict, x.created_by])).toEqual([
@@ -96,8 +100,18 @@ describe("grading recorded runs", () => {
     expect(await gradeUngradedRuns(db)).toBe(0);
   });
 
+  it("gives a silent success a day for its result line, and counts a GitHub run's own conclusion", async () => {
+    const gh = { catalogId: "atlas-ci", source: "github", externalId: "9001", workflowId: "khaneilcampbell/ai-ops-atlas/ci.yml", status: "succeeded", startedAt: ago(180), finishedAt: ago(170) };
+    await recordAgentRuns(db, [n8n("50", "succeeded", { finishedAt: ago(170) }), gh], { memoryReady: true });
+    expect((await grades()).map((x) => [x.ext, x.verdict])).toEqual([["9001", "passed"]]);
+    // Its Library summary arrives with a later mirror call: now it passes.
+    const later = await recordAgentRuns(db, [n8n("50", "succeeded", { finishedAt: ago(170), resultSummary: "Site healthy." })], { memoryReady: true });
+    expect(later.graded).toBe(1);
+    expect((await grades()).map((x) => [x.ext, x.verdict])).toEqual([["50", "passed"], ["9001", "passed"]]);
+  });
+
   it("backfills older ungraded runs inside the window, and skips older ones", async () => {
-    await recordAgentRuns(db, [n8n("10", "succeeded", { finishedAt: ago(170) }), n8n("11", "succeeded", { finishedAt: ago(170) })], { memoryReady: false });
+    await recordAgentRuns(db, [n8n("10", "failed", { finishedAt: ago(170) }), n8n("11", "failed", { finishedAt: ago(170) })], { memoryReady: false });
     await db.query("UPDATE atlas.agent_runs SET started_at = now() - interval '20 days', finished_at = now() - interval '20 days' WHERE external_run_id = '11'");
     expect(await gradeUngradedRuns(db)).toBe(1);
     expect((await grades()).map((x) => x.ext)).toEqual(["10"]);
@@ -135,11 +149,13 @@ describe("grading recorded runs", () => {
     expect(all).toEqual([{ verdict: "passed", quality_score: 90, created_by: "task-writer" }]);
   });
 
-  it("leaves runs that finished less than an hour ago for a later pass", async () => {
-    const r = await recordAgentRuns(db, [n8n("40", "succeeded", { startedAt: ago(30), finishedAt: ago(20) })], { memoryReady: true });
+  it("leaves runs that finished less than an hour ago for a later pass, and silent successes for a day", async () => {
+    const r = await recordAgentRuns(db, [n8n("40", "succeeded", { startedAt: ago(30), finishedAt: ago(20), resultSummary: "ok" }), n8n("41", "succeeded", { startedAt: ago(30), finishedAt: ago(20) })], { memoryReady: true });
     expect(r.graded).toBe(0);
     await db.query("UPDATE atlas.agent_runs SET finished_at = now() - interval '61 minutes'");
     expect(await gradeUngradedRuns(db)).toBe(1);
-    expect((await grades())[0]).toMatchObject({ created_by: RULES_GRADER, verdict: "unverified" });
+    await db.query("UPDATE atlas.agent_runs SET finished_at = now() - interval '25 hours'");
+    expect(await gradeUngradedRuns(db)).toBe(1);
+    expect((await grades()).map((x) => [x.ext, x.verdict])).toEqual([["40", "passed"], ["41", "unverified"]]);
   });
 });

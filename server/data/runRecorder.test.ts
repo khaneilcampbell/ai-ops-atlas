@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { forAgent, forOwner, type DataEnv } from "./api";
+import type { D1, D1Statement } from "../live";
 import type { Db } from "./db";
 import { attributionOf, handoffKeyOf, handoffsDue, MAX_RUNS_PER_CALL, parseRunRecord, recordAgentRun, recordAgentRuns, runKeyOf, runLinkOf } from "./runRecorder";
 
@@ -102,6 +103,21 @@ describe("runs/mirror", () => {
     const res = await forAgent(new Request("https://atlas.test/api/hooks/data/reports/agents", { headers: { authorization: `Bearer ${REPORTS}` } }), ENV, "reports/agents", deps());
     const body = (await res.json()) as { agents: { catalogId: string; running: number }[] };
     expect(body.agents.find((a) => a.catalogId === "benjaire-product-lab")).toMatchObject({ running: 1 });
+  });
+});
+
+describe("runs/mirror result lines", () => {
+  it("gives an n8n run the summary of what it filed in the Output Library", async () => {
+    const rows = [{ execution_id: "n8n-701-report", summary: "Found 2 product ideas." }];
+    const stmt: D1Statement = { bind: () => stmt, run: async () => ({}), all: async <T,>() => ({ results: rows as unknown as T[] }) };
+    const live: D1 = { prepare: () => stmt, batch: async () => [] };
+    const req = new Request("https://atlas.test/api/hooks/data/runs/mirror", { method: "POST", body: JSON.stringify({ runs: [n8n("701", "succeeded", { finishedAt: ago(29) }), n8n("702", "succeeded", { finishedAt: ago(29) })] }), headers: { authorization: `Bearer ${REPORTS}` } });
+    const res = await forAgent(req, ENV, "runs/mirror", { db, sink: () => {}, live });
+    expect(await res.json()).toMatchObject({ recorded: 2, resultLines: 1 });
+    expect(await db.query("SELECT external_run_id, result_summary FROM atlas.agent_runs ORDER BY external_run_id")).toEqual([
+      { external_run_id: "701", result_summary: "Found 2 product ideas." },
+      { external_run_id: "702", result_summary: null },
+    ]);
   });
 });
 

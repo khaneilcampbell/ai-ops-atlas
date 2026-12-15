@@ -1,3 +1,4 @@
 - 2026-12-15 · Agents show their real last run times again: 40 automations behind 18 agents now match the run records (#719)
 - 2026-12-15 · Eleanor's docs drift check, Priya's weekly outcome check and Priya's daily business counts are switched on (#719)
 - 2026-12-15 · Every finished agent run now gets an automatic grade from fixed rules (no AI): did it finish, avoid errors, say what it did, and take its usual time. The last 14 days are graded too (#719)
+- 2026-12-15 · Agent runs now carry a one-line result: n8n runs take the summary of what they filed in the Library, and GitHub runs count their own pass or fail (#719)
