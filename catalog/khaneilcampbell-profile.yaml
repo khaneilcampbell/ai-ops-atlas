@@ -34,7 +34,7 @@ agents:
     observe:
       github_workflow: merge-flow.yml
       agent_feed: true
-    last_run: null
+    last_run: 2026-12-15T12:28:23Z
     history:
       - at: 2026-12-01
         event: "Owner moved from atlas-production-coordinator to repo-intelligence (Agent Organization 2.0, at Khaneil's request): routine pull request and CI monitoring is repository intelligence"
@@ -121,7 +121,7 @@ agents:
     observe:
       github_workflow: opportunity-scout.yml
       agent_feed: true
-    last_run: null
+    last_run: 2026-12-15T10:58:37Z
     history:
       - at: 2026-12-01
         event: "Owner moved from development-hub-lead to market-research (Agent Organization 2.0, at Khaneil's request): earning ideas are market and growth research"
@@ -208,7 +208,7 @@ agents:
     observe:
       github_workflow: design-consistency.yml
       agent_feed: true
-    last_run: null
+    last_run: 2026-12-15T11:46:57Z
     history:
       - at: 2026-12-01
         event: "Owner moved from development-hub-lead to atlas-engineering-review (Agent Organization 2.0, at Khaneil's request): design and code quality review"

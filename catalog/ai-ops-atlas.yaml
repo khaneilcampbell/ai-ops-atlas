@@ -30,7 +30,7 @@ agents:
     links:
       - label: 'GitHub workflow: Advisory watch (daily dependency audit on main)'
         url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/.github/workflows/advisory-watch.yml
-    last_run: null
+    last_run: 2026-12-15T12:30:05Z
     permissions:
       - 'GITHUB_TOKEN: contents read for the test and audit jobs'
       - 'GITHUB_TOKEN: contents write only in the artifact-only publishing job, to publish the main-build release'
@@ -634,7 +634,7 @@ agents:
         url: https://khancam15.app.n8n.cloud/workflow/aBSaGBj7FOq8oV5T
       - label: 'n8n workflow: Atlas · Mission Reconciliation (draft; switched off Dec 7 by Khaneil; re-checks open organizational missions every 15 minutes when on, no model call)'
         url: https://khancam15.app.n8n.cloud/workflow/KVKqPrbPxAfB0V3u
-    last_run: 2026-12-07T04:56:01Z
+    last_run: 2026-12-13T23:56:03Z
     permissions:
       - Create goals, plans and tasks in the Atlas database
       - File approval requests (cannot approve its own)
@@ -1335,7 +1335,7 @@ agents:
     status: active
     trigger: Daily 7:15am New York (published in n8n), or run by hand, or Run now in Atlas (signed start)
     source: ops/health-check/engine.cjs
-    last_run: 2026-12-07T01:35:46Z
+    last_run: 2026-12-15T12:15:13Z
     history:
       - at: 2026-12-07
         event: "Khaneil approved watching Grace's job feed and Priya's budget watch; published in n8n after hand run 2275 read both feeds with no findings"
@@ -1441,7 +1441,7 @@ agents:
     status: active
     trigger: Daily at 7:20am New York time (n8n, published 2026-11-13), after the Map inventory GitHub Action writes atlas-inventory.json on each merge, or Run now in Atlas (signed start)
     source: src/inventory/mapInventory.ts
-    last_run: 2026-11-16T12:00:31Z
+    last_run: 2026-12-15T12:21:16Z
     history:
       - at: 2026-11-17
         event: 'At Khaneil''s OK: moved to 7:20am, a 30 second pause before the Map Objects rewrite, and up to 5 retries on each sheet write'
@@ -1545,7 +1545,7 @@ agents:
     status: active
     trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand, or Run now in Atlas (signed start)'
     source: catalog/workspace/self-reports.yaml
-    last_run: 2026-12-10T22:28:51Z
+    last_run: 2026-12-15T12:19:18Z
     history:
       - at: 2026-11-22
         event: 'Built at Khaneil''s request as an unpublished n8n draft. Hand runs 902 and 903 reported all 17 agents (818 runs seen, 11 failed, 18 recommendations), filled the Sheet and added the PDF and spreadsheet to the Output Library (run 903 added version 2 of each, no duplicates)'
@@ -2178,7 +2178,7 @@ agents:
     runtime: Through its automations
     status: active
     trigger: Through the automations it owns (Tech Accessories Price Watch, Opportunity Scout); on-demand research is not built yet
-    last_run: null
+    last_run: 2026-12-09T08:39:50Z
     permissions:
       - None yet; planned to use Robinhood read tools only
     history:
@@ -2353,7 +2353,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Mondays 8am New York (published in n8n), or run by hand
-    last_run: 2026-12-06T08:58:45Z
+    last_run: 2026-12-14T13:01:01Z
     history:
       - at: 2026-12-06
         event: "Checked in n8n: the workflow is published (Mondays 8am), so the catalog now says active. At Khaneil's request a Claude Haiku step was added to the n8n draft (ops/claude-steps). Hand run 2091 added Price facts for Leila (5 facts, no advice) to the Output Library for about $0.0004; publishing also shipped an earlier workbook row-height tweak"
@@ -2437,7 +2437,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Daily 8:15am New York (published in n8n), or run by hand
-    last_run: 2026-12-06T15:22:00Z
+    last_run: 2026-12-14T13:15:04Z
     history:
       - at: 2026-12-06
         event: "Published in n8n with Khaneil's OK (picked Publish both)"

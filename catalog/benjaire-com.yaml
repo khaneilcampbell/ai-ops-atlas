@@ -284,7 +284,7 @@ agents:
     source: .github/workflows/site-ci.yml
     observe:
       github_workflow: site-ci.yml
-    last_run: null
+    last_run: 2026-12-14T00:57:46Z
     history:
       - at: 2026-12-01
         event: "Owner moved from benjaire-ops-monitor to atlas-release-manager (Agent Organization 2.0, at Khaneil's request): CI belongs with Engineering & Release"
@@ -1017,7 +1017,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Error trigger from any Flow, Shop or Commerce workflow
-    last_run: 2026-11-16T12:00:50Z
+    last_run: 2026-12-02T15:01:09Z
     history:
       - at: 2026-11-16
         event: Now also posts each failed run to the Atlas feed for that workflow's agents (step and run id only, no customer data), so the agent turns red in Atlas
@@ -1201,7 +1201,7 @@ agents:
     alerts:
       failures: true
       report_within: 26h
-    last_run: 2026-12-04T22:00:00Z
+    last_run: 2026-12-14T22:00:00Z
     history:
       - at: 2026-11-16
         event: Reports to Atlas through the daily Flow Missed Run Check (on time = ok, late = failed) and Flow Error Alerts (any failed run)
@@ -1292,7 +1292,7 @@ agents:
     alerts:
       failures: true
       report_within: 26h
-    last_run: 2026-11-30T13:00:00Z
+    last_run: 2026-12-14T13:00:03Z
     history:
       - at: 2026-11-16
         event: Reports to Atlas through the daily Flow Missed Run Check (on time = ok, late = failed) and Flow Error Alerts (any failed run)
@@ -1381,7 +1381,7 @@ agents:
     alerts:
       failures: true
       report_within: 26h
-    last_run: 2026-11-16T16:00:52Z
+    last_run: 2026-12-14T16:00:54Z
     history:
       - at: 2026-11-16
         event: Posts a daily heartbeat to the Atlas feed (on-time schedules ok, late ones failed) and now also watches the weekly sales email
@@ -1567,7 +1567,7 @@ agents:
     alerts:
       failures: true
       report_within: 26h
-    last_run: 2026-12-05T05:00:48Z
+    last_run: 2026-12-14T22:00:49Z
     history:
       - at: 2026-11-16
         event: Reports to Atlas through the daily Flow Missed Run Check (on time = ok, late = failed) and Flow Error Alerts (any failed run)

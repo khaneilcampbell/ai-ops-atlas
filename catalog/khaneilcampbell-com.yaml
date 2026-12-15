@@ -374,7 +374,7 @@ agents:
     source: .github/workflows/security-check.yml
     observe:
       github_workflow: security-check.yml
-    last_run: 2026-12-04T13:18:52Z
+    last_run: 2026-12-14T00:33:58Z
     permissions:
       - 'GITHUB_TOKEN: contents read'
       - No repository secrets
@@ -439,7 +439,7 @@ agents:
     source: .github/workflows/site-ci.yml
     observe:
       github_workflow: site-ci.yml
-    last_run: 2026-12-04T13:18:52Z
+    last_run: 2026-12-14T00:34:09Z
     permissions:
       - 'GITHUB_TOKEN: contents read'
       - No repository secrets
@@ -499,7 +499,7 @@ agents:
     source: .github/workflows/site-checks.yml
     observe:
       github_workflow: site-checks.yml
-    last_run: null
+    last_run: 2026-12-15T10:34:13Z
     history:
       - at: 2026-10-28
         event: Added with the workflow hardening (#47)
@@ -563,7 +563,7 @@ agents:
     source: .github/workflows/codeql.yml
     observe:
       github_workflow: codeql.yml
-    last_run: null
+    last_run: 2026-12-14T00:34:38Z
     history:
       - at: 2026-10-28
         event: Added with the workflow hardening (#47)
@@ -627,7 +627,7 @@ agents:
     source: .github/workflows/workflow-lint.yml
     observe:
       github_workflow: workflow-lint.yml
-    last_run: null
+    last_run: 2026-12-14T00:34:00Z
     history:
       - at: 2026-10-28
         event: Added with the workflow hardening (#47)
@@ -694,7 +694,7 @@ agents:
     status: active
     trigger: Every 30 minutes (published in n8n)
     source: ops/website-reliability/engine.cjs
-    last_run: 2026-12-04T16:30:03Z
+    last_run: 2026-12-15T11:00:20Z
     history:
       - at: 2026-12-04
         event: Published in n8n; scheduled runs since (n8n executions 1660 and 1666). Until the website-health hook reaches main with PR #628, Atlas answers with a page instead of a verdict, so each run records the verdict as unknown
@@ -769,7 +769,7 @@ agents:
     status: active
     trigger: Every day at 8 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: 2026-12-04T22:49:50Z
+    last_run: 2026-12-14T13:00:05Z
     history:
       - at: 2026-12-04
         event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1744)
@@ -836,7 +836,7 @@ agents:
     status: active
     trigger: Mondays at 8:15 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: 2026-12-04T22:49:50Z
+    last_run: 2026-12-14T13:15:27Z
     history:
       - at: 2026-12-04
         event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1745)
@@ -904,7 +904,7 @@ agents:
     status: active
     trigger: Mondays at 8:20 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: 2026-12-04T22:49:51Z
+    last_run: 2026-12-14T13:20:38Z
     history:
       - at: 2026-12-07
         event: "Unpublished n8n version (the live version is unchanged): reads Grace's latest qualified opportunity from the Output Library with Nina's data key and checks the site for its must-haves. Run by hand 2301 recorded requirement coverage as not checked because the read has no key yet; needs PR #653 merged, the credential picked and Khaneil's publish OK"
@@ -974,7 +974,7 @@ agents:
     status: active
     trigger: Mondays at 8:25 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: 2026-12-04T22:49:51Z
+    last_run: 2026-12-14T13:25:51Z
     history:
       - at: 2026-12-04
         event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1747)
@@ -1041,7 +1041,7 @@ agents:
     status: active
     trigger: Mondays at 8:30 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: 2026-12-04T22:49:52Z
+    last_run: 2026-12-14T13:30:05Z
     history:
       - at: 2026-12-04
         event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1748)
@@ -1109,7 +1109,7 @@ agents:
     status: active
     trigger: Mondays at 9 AM (published in n8n)
     source: ops/nina-jobs/engine.cjs
-    last_run: 2026-12-04T22:49:55Z
+    last_run: 2026-12-14T14:00:35Z
     history:
       - at: 2026-12-04
         event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1749)
@@ -1434,7 +1434,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Job form or a signed start from the Atlas Task Center, plus a Monday 9am summary and a daily 10am review nudge
-    last_run: null
+    last_run: 2026-12-15T12:14:50Z
     history:
       - at: 2026-11-12
         event: Built as an unpublished n8n draft; test run on a sample job post passed with no real sending
@@ -1608,7 +1608,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Weekdays 7:30am New York (published in n8n), or run by hand
-    last_run: 2026-12-06T15:17:41Z
+    last_run: 2026-12-15T12:30:07Z
     history:
       - at: 2026-12-06
         event: "Published in n8n with Khaneil's OK (picked Publish both)"
