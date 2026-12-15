@@ -1,0 +1,2 @@
+- 2026-12-15 · Agents show their real last run times again: 40 automations behind 18 agents now match the run records (#719)
+- 2026-12-15 · Eleanor's docs drift check, Priya's weekly outcome check and Priya's daily business counts are switched on (#719)
