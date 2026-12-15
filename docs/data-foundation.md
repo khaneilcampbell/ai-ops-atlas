@@ -106,6 +106,12 @@ It answers the same overview as `GET /api/data/overview` and nothing else; it ca
 app shows approvals with "Approve or reject this on the Atlas web page". No database password, Supabase
 key or agent key is ever in the app.
 
+For Intel → System Health it also reads three fixed owner answers with the same key, GET only, at
+`/api/hooks/app/health` (same as `GET /api/data/health`), `/api/hooks/app/memory` (same as
+`GET /api/data/memory/by-agent`: live memory counts per agent, no memory text) and
+`/api/hooks/app/missions` (same as `GET /api/missions/overview`). The Rust shell's `live_owner_read`
+only knows those three names. Missions are still started, approved and stopped on the web page.
+
 | Method and path | Who | What |
 | --- | --- | --- |
 | `GET status` | both | `{ state: "ok", schemaVersion, agentKeys }`, or `not-configured` / `error` with a reason |

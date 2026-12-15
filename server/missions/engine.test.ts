@@ -27,7 +27,7 @@ import {
   type DryRunScript,
 } from "./engine";
 import { SCHEMA_VERSION } from "../../src/missions/protocol";
-import { forHook, forOwner } from "./api";
+import { forApp, forHook, forOwner } from "./api";
 import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
 import { missionMemoryActor } from "../memory/center";
 import { DEFAULT_SETTINGS, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
@@ -663,6 +663,21 @@ describe("owner routes", () => {
     await forOwner(new Request("https://atlas.test/api/missions/overview"), {}, "overview", { ...seams(), changes });
     await forOwner(post({}), {}, "nope", { ...seams(), changes });
     expect(notices).toHaveLength(1);
+  });
+
+  it("lets the Mac app read the overview with its sync key, and nothing else", async () => {
+    await forOwner(post(ATLAS001), {}, "missions", seams());
+    const SYNC = "s".repeat(40);
+    const env = { USAGE_SYNC_TOKEN: SYNC };
+    const app = (key: string | null, method = "GET") => forApp(new Request("https://atlas.test/api/hooks/app/missions", { method, headers: key ? { authorization: `Bearer ${key}` } : {} }), env, seams());
+    const ok = await app(SYNC);
+    expect(ok.status).toBe(200);
+    const web = await forOwner(new Request("https://atlas.test/api/missions/overview"), {}, "overview", seams());
+    expect(await ok.json()).toEqual(await web.json());
+    expect((await app(null)).status).toBe(401);
+    expect((await app("wrong".repeat(10))).status).toBe(401);
+    expect((await app(SYNC, "POST")).status).toBe(405);
+    expect((await forApp(new Request("https://atlas.test/api/hooks/app/missions", { headers: { authorization: `Bearer ${SYNC}` } }), {}, seams())).status).toBe(503);
   });
 
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {

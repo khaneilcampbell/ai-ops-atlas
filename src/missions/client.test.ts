@@ -175,13 +175,27 @@ describe("Missions panel", () => {
     const never = (() => {
       throw new Error("no fetch");
     }) as unknown as typeof fetch;
-    expect((await fetchMissions(never, false, true)).state).toBe("off");
     expect((await fetchMissions(never, false, false)).state).toBe("off");
     const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
     expect(await fetchMissions(answer(503, { message: "Apply 0005" }), true, false)).toEqual({ state: "not-configured", message: "Apply 0005" });
     expect((await fetchMissions(answer(200, overview([])), true, false)).state).toBe("ready");
     // A page that isn't the overview (an old site, a proxy) shows an error instead of breaking Mission Control.
     expect((await fetchMissions(answer(200, {}), true, false)).state).toBe("error");
+  });
+
+  it("the Mac app reads the same overview with its sync key, and says where to act", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    const asked: unknown[] = [];
+    const ready = await fetchMissions(never, false, true, async (c, a) => (asked.push([c, a]), overview([])));
+    expect(asked).toEqual([["live_owner_read", { kind: "missions" }]]);
+    expect(ready.state).toBe("ready");
+    const off = await fetchMissions(never, false, true, async () => null);
+    expect(off.state === "off" && off.message).toContain("Settings → Website sync");
+    expect(off.state === "off" && off.message).toContain("web page");
+    expect((await fetchMissions(never, false, true, async () => ({}))).state).toBe("error");
+    expect(await fetchMissions(never, false, true, async () => Promise.reject(new Error("The site refused live updates (401)")))).toEqual({ state: "error", message: "The site refused live updates (401)" });
   });
 
   it("reads mission learning only on the hosted page, and refuses an answer that isn't it", async () => {

@@ -19,6 +19,7 @@ pub const REGISTRY_REFRESH_PATH: &str = "/api/hooks/registry-refresh";
 pub const SECURITY_PATH: &str = "/api/hooks/security";
 pub const HEALTH_PATH: &str = "/api/hooks/health";
 pub const DATA_OVERVIEW_PATH: &str = "/api/hooks/data-overview";
+pub const APP_READ_PATH: &str = "/api/hooks/app";
 pub const N8N_STEPS_PATH: &str = "/api/hooks/n8n-steps";
 pub const N8N_SALES_PATH: &str = "/api/hooks/n8n-sales";
 pub const N8N_START_PATH: &str = "/api/hooks/n8n-start";
@@ -360,6 +361,46 @@ pub async fn live_data_overview(
     }
 }
 
+/// The site path for one of the app's fixed owner reads (server/data/api.ts APP_READS and
+/// server/missions/api.ts forApp), or `None` for anything else, so the app can't ask for more.
+pub fn app_read_path(kind: &str) -> Option<String> {
+    match kind {
+        "health" | "memory" | "missions" => Some(format!("{APP_READ_PATH}/{kind}")),
+        _ => None,
+    }
+}
+
+/// Intel > System Health's owner reads: database health, live memory counts per agent, or the
+/// missions overview. `None` when website sync isn't set up. Same sync key and same read-only rule
+/// as the data overview: each path only answers one GET, and the app sends no database secret.
+#[tauri::command]
+pub async fn live_owner_read(
+    kind: String,
+    sync: tauri::State<'_, UsageSync>,
+) -> Result<Option<serde_json::Value>, String> {
+    let Some(path) = app_read_path(&kind) else {
+        return Err(format!("Atlas has no app read called {kind:?}."));
+    };
+    let (Some(url), Some(key)) = (sync.url(), secrets::read_usage_sync_key()) else {
+        return Ok(None);
+    };
+    match sync
+        .http()
+        .get(format!("{url}{path}"))
+        .bearer_auth(key)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r
+            .json::<serde_json::Value>()
+            .await
+            .map(Some)
+            .map_err(|e| format!("The site's answer wasn't readable: {e}")),
+        Ok(r) => Err(refused(r, "/api/hooks/*").await),
+        Err(e) => Err(format!("Couldn't reach the site: {e}")),
+    }
+}
+
 /// Agents > Sheet: the site's newest copy of the Atlas Agent Registry Google Sheet
 /// (server/registrySheet.ts), or `None` when website sync isn't set up. Read-only: n8n posts the
 /// copy to the site; the app only reads it with its sync key and never talks to Google.
@@ -672,7 +713,17 @@ pub async fn live_stripe_sales(
 
 #[cfg(test)]
 mod tests {
-    use super::{security_repos, start_key, steps_query};
+    use super::{app_read_path, security_repos, start_key, steps_query};
+
+    #[test]
+    fn app_reads_are_a_fixed_list() {
+        assert_eq!(app_read_path("health").as_deref(), Some("/api/hooks/app/health"));
+        assert_eq!(app_read_path("memory").as_deref(), Some("/api/hooks/app/memory"));
+        assert_eq!(app_read_path("missions").as_deref(), Some("/api/hooks/app/missions"));
+        for bad in ["", "overview", "../data/records", "health/../x", "memory?x=1"] {
+            assert_eq!(app_read_path(bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn start_key_only_passes_plain_keys_and_names() {

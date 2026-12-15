@@ -78,6 +78,8 @@ import type { MissionRequest } from "../../src/missions/types";
 
 export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv {
   LIVE?: D1;
+  /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
+  USAGE_SYNC_TOKEN?: string;
 }
 
 export interface Seams {
@@ -381,6 +383,18 @@ async function ownerRoute(
 }
 
 const MAX_MESSAGE = 64_000;
+
+/**
+ * /api/hooks/app/missions: the missions overview for the Mac app, which has no Access session. It
+ * sends the website sync key it keeps in the Keychain. Read-only: this entry point only ever runs
+ * the overview, so missions are still started, approved and stopped on the web page.
+ */
+export async function forApp(req: Request, env: MissionEnv, seams: Seams = {}): Promise<Response> {
+  if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  return ownerRoute(new Request(req.url, { method: "GET" }), env, "overview", seams);
+}
 
 /**
  * /api/hooks/mission-message: the n8n orchestrator and department adapters report here with

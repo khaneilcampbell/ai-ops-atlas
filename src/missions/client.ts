@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { announceChange, onChange } from "../entities/changes";
 import type { EntityKind } from "../entities/types";
+import { readForApp } from "../data/client";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { workKind } from "./departments";
 import {
@@ -14,8 +15,9 @@ import {
 } from "./types";
 
 // Mission Control > Organizational Missions: the browser's view of the site's mission engine
-// (/api/missions, behind Cloudflare Access). Only the hosted web page talks to it; the Mac app has
-// no route to the engine and says where to go instead. Nothing here calls n8n or a model: the
+// (/api/missions, behind Cloudflare Access). Only the hosted web page acts on it; the Mac app reads
+// the overview alone with its website sync key (/api/hooks/app/missions) and sends people to the web
+// page to start, approve or stop a mission. Nothing here calls n8n or a model: the
 // engine dispatches, checks every report and decides every state change.
 
 export type MissionsState =
@@ -79,8 +81,15 @@ const failed = (e: unknown, seconds: number) =>
 
 export const canRunMissions = (): boolean => isHostedWeb();
 
-export async function fetchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri()): Promise<MissionsState> {
-  if (app) return { state: "off", message: "Organizational missions run on the Atlas web page. Open it there to start, approve and follow them." };
+export async function fetchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<MissionsState> {
+  // The Mac app reads the same overview with its sync key (read-only); missions are still started,
+  // approved and stopped on the web page (canRunMissions).
+  if (app) {
+    const r = await readForApp<MissionsOverview>("missions", ask);
+    if (r.state !== "ready") return r.state === "off" ? { state: "off", message: `${r.message} Missions are started and approved on the Atlas web page.` } : r;
+    if (!Array.isArray(r.value?.missions)) return { state: "error", message: "The site's answer wasn't a missions overview." };
+    return r;
+  }
   if (!hosted) return { state: "off", message: "Organizational missions run on the hosted Atlas web page." };
   const r = await fetcher("/api/missions/overview", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
@@ -304,7 +313,7 @@ export function watchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWe
   if (missionUsers++ === 0) {
     void refreshMissions(fetcher);
     stopNotices = onChange(REFRESH_ON, () => void refreshMissions(fetcher));
-    if (hosted) missionTimer = setInterval(() => (typeof document === "undefined" || document.visibilityState === "visible") && void refreshMissions(fetcher), EVERY_MS);
+    if (hosted || isTauri()) missionTimer = setInterval(() => (typeof document === "undefined" || document.visibilityState === "visible") && void refreshMissions(fetcher), EVERY_MS);
   }
   return () => {
     if (--missionUsers > 0) return;

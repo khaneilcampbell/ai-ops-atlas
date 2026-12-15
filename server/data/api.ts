@@ -3,6 +3,7 @@
 //   /api/data/*        Khaneil, signed in through Cloudflare Access (checked by the middleware)
 //   /api/hooks/data/*  n8n and agents, each with its own key from ATLAS_DATA_KEYS (checked here)
 //   /api/hooks/data-overview  the Mac app, with its website sync key: GET overview only (read-only)
+//   /api/hooks/app/health|memory  the Mac app's other owner reads (APP_READS), same key, GET only
 //
 //   GET  status                       is the database set up and reachable (no secrets, no rows)
 //   GET  overview                     recent runs, pending approvals, linked records (Khaneil only)
@@ -36,6 +37,7 @@
 //   GET  memory/agents/<agentId>      one agent's memory, runs and performance
 //   GET  memory/center                the Memory Intelligence Center: every live memory with links,
 //                                     timeline and reuse (Khaneil only; server/memory/center.ts)
+//   GET  memory/by-agent              live memory counts per agent, no memory text (Khaneil only)
 //   GET  memory/ask?q=                Ask Memory: extractive answer from memory the caller may read
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST skills/<skillId>/run         rules-only skill run, dry run unless submit: true (Khaneil only;
@@ -80,7 +82,7 @@ import { reply } from "../http";
 import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
-import { ask, memoryCenter } from "../memory/center";
+import { ask, memoryByAgent, memoryCenter } from "../memory/center";
 import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
 import { SERVER_MODEL_SKILLS } from "../../src/skills/serverTable";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
@@ -177,15 +179,22 @@ export async function forAgent(req: Request, env: DataEnv, path: string, deps: D
  * It sends the website sync key it already keeps in the Keychain. Read-only: this entry point only
  * ever runs the overview route, so the app can see approvals but decides them on the web page.
  */
-export async function forApp(req: Request, env: DataEnv, deps: Deps = {}): Promise<Response> {
+export async function forApp(req: Request, env: DataEnv, deps: Deps = {}, read: AppRead = "overview"): Promise<Response> {
   if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only." });
   if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
   if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/overview" });
     return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
   }
-  return handle(req, env, ownerActor("Atlas Mac app"), "overview", deps);
+  return handle(req, env, ownerActor("Atlas Mac app"), APP_READS[read], deps);
 }
+
+/**
+ * The owner reads the Mac app may make with its sync key (/api/hooks/data-overview and
+ * /api/hooks/app/*), each mapped to one fixed GET route. Nothing else, and never a write.
+ */
+export const APP_READS = { overview: "overview", health: "health", memory: "memory/by-agent" } as const;
+export type AppRead = keyof typeof APP_READS;
 
 export interface Deps {
   /** Tests pass a database here; the site opens one per request from the environment. */
@@ -361,6 +370,7 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b === "prepare" && !c) return mem("memory.prepare", prepare);
     if (method === "GET" && b === "search" && !c) return mem("memory.search", search);
     if (method === "GET" && b === "center" && !c) return mem("memory.center", memoryCenter, { ownerOnly: true });
+    if (method === "GET" && b === "by-agent" && !c) return mem("memory.by_agent", memoryByAgent, { ownerOnly: true });
     if (method === "GET" && b === "ask" && !c) return mem("memory.ask", ask);
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
