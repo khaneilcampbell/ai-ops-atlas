@@ -717,10 +717,25 @@ mod tests {
 
     #[test]
     fn app_reads_are_a_fixed_list() {
-        assert_eq!(app_read_path("health").as_deref(), Some("/api/hooks/app/health"));
-        assert_eq!(app_read_path("memory").as_deref(), Some("/api/hooks/app/memory"));
-        assert_eq!(app_read_path("missions").as_deref(), Some("/api/hooks/app/missions"));
-        for bad in ["", "overview", "../data/records", "health/../x", "memory?x=1"] {
+        assert_eq!(
+            app_read_path("health").as_deref(),
+            Some("/api/hooks/app/health")
+        );
+        assert_eq!(
+            app_read_path("memory").as_deref(),
+            Some("/api/hooks/app/memory")
+        );
+        assert_eq!(
+            app_read_path("missions").as_deref(),
+            Some("/api/hooks/app/missions")
+        );
+        for bad in [
+            "",
+            "overview",
+            "../data/records",
+            "health/../x",
+            "memory?x=1",
+        ] {
             assert_eq!(app_read_path(bad), None, "{bad}");
         }
     }
