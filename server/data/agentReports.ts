@@ -92,19 +92,21 @@ export interface CommerceSummary {
   ledger: true; rowsEver: number; liveOrders: number; netCents: number; currencies: string[]; lastPaidOn: string | null; windowDays: number;
 }
 
+// The site's postgres.js client runs with fetch_types off, so arrays come back as text ("{usd}").
+// Plain text only here: the currency list is joined in SQL and split in code.
 export async function commerceSummary(db: Db, days = REPORT_WINDOW_DAYS): Promise<CommerceSummary | null> {
   if (!(await commercePaymentsReady(db))) return null;
   const [x] = await db.query<Record<string, unknown>>(
     `SELECT (SELECT count(*)::int FROM atlas.commerce_payments) AS rows_ever,
             count(*) FILTER (WHERE gross_cents > refund_cents)::int AS live_orders,
             coalesce(sum(gross_cents - refund_cents), 0)::bigint AS net_cents,
-            coalesce(array_agg(DISTINCT currency) FILTER (WHERE currency IS NOT NULL), '{}') AS currencies,
+            coalesce(string_agg(DISTINCT currency, ','), '') AS currencies,
             (SELECT to_char(max(paid_on), 'YYYY-MM-DD') FROM atlas.commerce_payments WHERE livemode) AS last_paid_on
        FROM atlas.commerce_payments WHERE livemode AND paid_on > (now() - make_interval(days => $1))::date`,
     [days],
   );
   return { ledger: true, rowsEver: Number(x?.rows_ever ?? 0), liveOrders: Number(x?.live_orders ?? 0), netCents: Number(x?.net_cents ?? 0),
-    currencies: ((x?.currencies as string[] | null) ?? []).map(String).sort(), lastPaidOn: x?.last_paid_on == null ? null : String(x.last_paid_on), windowDays: days };
+    currencies: String(x?.currencies ?? "").split(',').filter(Boolean).sort(), lastPaidOn: x?.last_paid_on == null ? null : String(x.last_paid_on), windowDays: days };
 }
 
 export async function agentReports(db: Db, memoryReady: boolean, workReady = false): Promise<{ windowDays: number; workRecorded: boolean; commerce: CommerceSummary | null; agents: AgentReportRow[] }> {
