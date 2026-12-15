@@ -121,6 +121,7 @@
 .wr-verdict.warn { color: var(--warn); }
 .wr-verdict.bad { color: var(--bad); }
 .wr-verdict.unknown { color: var(--unknown); }
-.wr-points { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
-.wr-points li { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-sm); }
-.wr-points .wr-badge { flex: none; margin-top: 2px; }
+/* Same blocks as the Executive overview, wider so a sentence fits. */
+.wr-blocks { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin: 6px 0 10px; }
+.wr-kpi-text { font-size: var(--text-sm); color: var(--ink); line-height: 1.35; }
+.wr-intel .wr-t + .wr-blocks { margin-top: 4px; }

@@ -131,8 +131,8 @@ function ReportBody({ r }: { r: Report }) {
     <>
       {r.note && <p className="wr-note">{r.note}</p>}
       {!memoryOk && r.memory && <p className="wr-note">Atlas records (memory service): {r.memory}</p>}
-      {r.intelligence && <IntelligenceCard i={r.intelligence} />}
       {d && d.metrics.length > 0 && <ExecutiveCard d={d} name={name} />}
+      {r.intelligence && <IntelligenceCard i={r.intelligence} />}
       {!(d && d.metrics.length > 0) && <div className="wr-tiles">
         <Tile value={runs} label={`Runs seen${r.row.window ? ` (${String(r.row.window).split(";")[0]})` : ""}`} missing={String(r.row.success_rate ?? "Not counted")} />
         <Tile value={failed} label="Failed" missing="Not counted" bad={!!failed} />
@@ -220,45 +220,59 @@ const VERDICT_CLASS: Record<string, string> = { "Needs attention": "bad", "Deliv
 function IntelligenceCard({ i }: { i: WorkReportIntelligence }) {
   const p = i.profile;
   const actions = i.actions.slice(0, 3);
+  const kind = (k: string) => (k === "blocker" ? ["Blocker", "bad"] : k === "risk" ? ["Risk", "warn"] : ["Opportunity", "good"]);
   return (
-    <div className="wr-card wr-intel">
+    <div className="wr-card wr-exec wr-intel">
       <div className="wr-exec-top">
         <div>
-          <div className="wr-t">Executive intelligence summary</div>
+          <div className="wr-t">Intelligence summary</div>
           <div className="wr-small">{[p.position, p.department, p.manager && `reports to ${p.manager}`, p.authorization].filter(Boolean).join(" · ")}</div>
         </div>
         {i.summary.verdict && <span className={`wr-verdict ${VERDICT_CLASS[i.summary.verdict] ?? "unknown"}`}>{i.summary.verdict}</span>}
       </div>
-      <ul className="wr-points">
+      <div className="wr-kpis wr-blocks">
         {i.summary.points.map((x, n) => (
-          <li key={n}><BasisChip basis={x.basis} label={x.basisLabel} /> <span>{x.text}{x.evidence && <span className="wr-small wr-block">{x.evidence}</span>}</span></li>
+          <div key={n} className={`wr-kpi${x.basis === "unavailable" ? " missing" : ""}`}>
+            <BasisChip basis={x.basis} label={x.basisLabel} />
+            <span className="wr-kpi-text">{x.text}</span>
+            {x.evidence && <span className="wr-small">{x.evidence}</span>}
+          </div>
         ))}
-      </ul>
+      </div>
       {(p.objectiveLabel || i.alignment.progress) && (
         <p className="wr-small"><strong>Serves:</strong> {p.objectiveLabel}{p.focus ? `. Focus: ${p.focus}.` : ""}{i.alignment.progress ? ` ${i.alignment.progress.text}` : ""}</p>
       )}
-      {(i.risks.length > 0 || actions.length > 0) && (
-        <div className="wr-grid">
-          <div>
-            <div className="wr-t">Risks, blockers and opportunities</div>
-            {i.risks.length === 0 && <p className="muted small">None found this cycle.</p>}
-            {i.risks.map((x, n) => (
-              <div className="wr-sug" key={n}>
-                <span className={`wr-pri ${x.kind === "blocker" ? "high" : x.kind === "risk" ? "medium" : "low"}`}>{x.kind === "blocker" ? "Blocker" : x.kind === "risk" ? "Risk" : "Opportunity"}</span>
-                <span>{x.text}{x.evidence && <span className="wr-small wr-block">{x.evidence}</span>}</span>
-              </div>
-            ))}
+      {i.risks.length > 0 && (
+        <>
+          <div className="wr-t">Risks, blockers and opportunities</div>
+          <div className="wr-kpis wr-blocks">
+            {i.risks.map((x, n) => {
+              const [label, tone] = kind(x.kind);
+              return (
+                <div key={n} className="wr-kpi">
+                  <span className={`wr-badge ${tone}`}>{label} · {x.priority}</span>
+                  <span className="wr-kpi-text">{x.text}</span>
+                  {x.evidence && <span className="wr-small">{x.evidence}</span>}
+                </div>
+              );
+            })}
           </div>
-          <div>
-            <div className="wr-t">Next actions · recommendations, nothing applied</div>
+        </>
+      )}
+      {actions.length > 0 && (
+        <>
+          <div className="wr-t">Next actions · recommendations, nothing applied</div>
+          <div className="wr-kpis wr-blocks">
             {actions.map((x) => (
-              <div className="wr-sug" key={x.rank}>
-                <span className={`wr-pri ${PRIORITY_CLASS[x.priority] ?? "low"}`}>{x.rank}. {x.priority}</span>
-                <span>{x.action}<span className="wr-small wr-block">{x.status}</span></span>
+              <div key={x.rank} className="wr-kpi">
+                <span className="wr-kpi-label">Action {x.rank}</span>
+                <span className={`wr-badge ${x.priority === "High" ? "bad" : x.priority === "Medium" ? "warn" : "unknown"}`}>{x.priority} priority</span>
+                <span className="wr-kpi-text">{x.action}</span>
+                <span className="wr-small">{x.status}</span>
               </div>
             ))}
           </div>
-        </div>
+        </>
       )}
     </div>
   );
