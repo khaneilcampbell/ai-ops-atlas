@@ -519,6 +519,11 @@ export function OutputDetailPane({
         </dd>
         <dt>Source task</dt>
         <dd>{v.task ?? <span className="lib-sub">Not recorded</span>}</dd>
+        {/* Which mission and goal the file was made for (migration 0003); older files say none. */}
+        <dt>Mission</dt>
+        <dd>{v.missionCode ?? <span className="lib-sub">{v.missionCode === undefined ? "Not recorded yet" : "None"}</span>}</dd>
+        <dt>Goal</dt>
+        <dd>{v.goalCode ?? <span className="lib-sub">{v.goalCode === undefined ? "Not recorded yet" : "None"}</span>}</dd>
         <dt>Workflow / run</dt>
         <dd>
           {v.workflow ? <span>{v.workflow} · </span> : null}

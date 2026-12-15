@@ -495,3 +495,44 @@ describe("Intelligence Library: publishing contract (Phase 5)", () => {
     expect(v.department).toBe("Commerce");
   });
 });
+
+describe("Library provenance: mission and goal (migration 0003, cohesion P0)", () => {
+  async function apply(env: OutputsEnv, file: string) {
+    const sql = readFileSync(new URL(`../db/d1/library/${file}`, import.meta.url), "utf8").replace(/--.*$/gm, "");
+    for (const stmt of sql.split(";").map((x) => x.trim()).filter(Boolean)) await env.LIVE!.prepare(stmt).run();
+  }
+
+  it("before 0003: accepts mission and goal codes, stores nothing extra, and says not recorded", async () => {
+    const { env } = setup();
+    expect((await receiveOutputs(hook(body({ mission: "ATLAS-002", goal: "LS-001" })), env, noSleep)).status).toBe(202);
+    const v = (await list(env)).outputs[0].latest;
+    expect(v.missionCode).toBeUndefined();
+    expect(v.goalCode).toBeUndefined();
+    expect((await receiveOutputs(hook(body({ mission: "atlas 2" })), env, noSleep)).status).toBe(400);
+  });
+
+  it("after 0003: keeps the codes on new files and reads old ones as none, in the list and the detail", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body({ execution: "old-run" })), env, noSleep);
+    await apply(env, "0003_provenance.sql");
+    await receiveOutputs(hook(body({ execution: "new-run", mission: "ATLAS-002", goal: "LS-001" }, [{ id: "memo.md", title: "Memo", mime: "text/markdown", text: "# Memo" }])), env, noSleep);
+    const all = (await list(env)).outputs;
+    const memo = all.find((o) => o.latest.title === "Memo")!;
+    expect(memo.latest).toMatchObject({ missionCode: "ATLAS-002", goalCode: "LS-001" });
+    expect(all.filter((o) => o.latest.title !== "Memo").every((o) => o.latest.missionCode === null && o.latest.goalCode === null)).toBe(true);
+    const detail = (await (await routeOutputs(api(`/${memo.id}`), env)).json()) as OutputDetail;
+    expect(detail.latest.missionCode).toBe("ATLAS-002");
+  });
+
+  it("migration 0003 is additive and reversible, keeping every row", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const before = (await env.LIVE!.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all()).results;
+    await apply(env, "0003_provenance.sql");
+    const after = (await env.LIVE!.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all<Record<string, unknown>>()).results;
+    for (const [i, r] of before.entries()) expect(after[i]).toMatchObject(r as object);
+    expect(after.every((r) => r.mission_code === null && r.goal_code === null)).toBe(true);
+    await apply(env, "0003_provenance.down.sql");
+    expect((await env.LIVE!.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all()).results).toEqual(before);
+  });
+});
