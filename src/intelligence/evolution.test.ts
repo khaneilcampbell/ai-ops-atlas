@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { catalog } from "../catalog";
 import { AGENT_GRANTS, CAPABILITIES } from "./capabilities";
 import { acceptResult, breakerOpen, canAdvance, checkDelegation, dedupeKey, MAX_DEPTH, selectResource, type DelegationRequest } from "./delegation";
-import { conflicts, decide, planIntake, retrieveKnowledge, revoke, toMemoryRow, type KnowledgeRecord } from "./knowledgeIntake";
+import { ACCESS_LIST_AGENT, conflicts, decide, planIntake, retrieveKnowledge, revoke, toMemoryRow, type KnowledgeRecord } from "./knowledgeIntake";
 import { AI_RESOURCES, authorizedAgents, resource, resourceStatus, RESOURCE_SKILLS, type ResourceFacts } from "./resources";
 
 // Intelligence Evolution Phase 1: the AI capability registry, delegation contract and knowledge
@@ -70,8 +70,9 @@ describe("AI capability registry", () => {
     expect(resourceStatus(claude, { enabled: ["INTELLIGENCE_ANTHROPIC"] }, NOW).state).toBe("connected");
     expect(resourceStatus(claude, ON, NOW).state).toBe("verified");
     expect(resourceStatus(claude, { ...ON, lastSuccessAt: { "anthropic-api": "2026-11-01T00:00:00Z" } }, NOW).state).toBe("connected");
-    // OpenAI stays restricted by Khaneil's "Claude only" decision even with its switch on.
-    expect(resourceStatus(resource("openai-api")!, { enabled: ["INTELLIGENCE_OPENAI"], lastSuccessAt: { "openai-api": "2026-12-14T00:00:00Z" } }, NOW).state).toBe("restricted");
+    // OpenAI (minimal use since 2026-12-15) is only "configured" until its switch is on.
+    expect(resourceStatus(resource("openai-api")!, OFF, NOW).state).toBe("configured");
+    expect(resourceStatus(resource("openai-api")!, { enabled: ["INTELLIGENCE_OPENAI"] }, NOW).state).toBe("connected");
     expect(resourceStatus(resource("ollama")!, OFF, NOW).state).toBe("unavailable");
   });
 
@@ -138,7 +139,7 @@ describe("delegation contract", () => {
 
   it("refuses resources that are off, restricted or above the data ceiling", () => {
     expect(checkDelegation(base(), { facts: OFF, now: NOW }).problems.join(" ")).toContain("configured");
-    expect(checkDelegation(base({ target: { kind: "resource", id: "openai-api" } }), { facts: ON, now: NOW }).problems.join(" ")).toContain("restricted");
+    expect(checkDelegation(base({ target: { kind: "resource", id: "openai-api" } }), { facts: ON, now: NOW }).problems.join(" ")).toContain("INTELLIGENCE_OPENAI");
     expect(checkDelegation(base({ classification: "confidential" }), { facts: ON, now: NOW }).problems.join(" ")).toContain("internal data at most");
   });
 
@@ -279,7 +280,11 @@ describe("knowledge intake (synthetic exports)", () => {
     expect(toMemoryRow(rec())).toHaveProperty("error");
     const row = toMemoryRow(rec({ approval: "approved", authorizedAgents: ["market-research"] }));
     expect("row" in row && row.row).toMatchObject({ category: "project_knowledge", area: "business", agent_id: "market-research", origin: "owner", verification: "unverified" });
-    expect(toMemoryRow(rec({ approval: "approved", authorizedAgents: ["market-research", "benjaire-ops-monitor"] }))).toHaveProperty("error");
+    // Several named agents: a sentinel no agent holds plus an access row each (deny by default).
+    const many = toMemoryRow(rec({ approval: "approved", authorizedAgents: ["market-research", "benjaire-ops-monitor"] }));
+    expect("row" in many && many.row.agent_id).toBe(ACCESS_LIST_AGENT);
+    expect("row" in many && many.access).toEqual(["benjaire-ops-monitor", "market-research"]);
+    expect(catalog.agents.some((a) => a.id === ACCESS_LIST_AGENT)).toBe(false);
   });
 
   it("unauthorized retrieval: permission is checked before relevance, deny by default", () => {

@@ -24,7 +24,7 @@ the schema, so authorization is the server's (`server/data/policy.ts`, Access, h
 | --- | --- | --- | --- |
 | Agent identities, roles, grants | Exists | catalog, `AGENT_GRANTS`, `MEMORY_GRANTS`, AGDC test | Professional profiles live in Academy (#712, draft) |
 | Model routing (tier 0/1/2, budget, privacy) | Exists | `routing.ts` | Resource routing across non-API resources: added (`selectResource`) |
-| Multi-provider gateway, budgets, kill switch | Exists, Claude only | #663 merged; `INTELLIGENCE_ANTHROPIC` on since Dec 9 | OpenAI restricted by Khaneil (Dec 9); shared Claude key expires Dec 28 |
+| Multi-provider gateway, budgets, kill switch | Exists, Claude first | #663 merged; `INTELLIGENCE_ANTHROPIC` on since Dec 9 | OpenAI allowed again at minimal use (Dec 15: $4 stop, fallback and second opinion); needs a restricted key and `INTELLIGENCE_OPENAI`; shared Claude key expires Dec 28 |
 | AI capability registry (all resources, status) | Partial before, added | providers + integrations registry | Added `resources.ts`; feed real success times from `intelligence_log` (Phase 4) |
 | Claude Code | Exists, off | `engineering.implement_fix`, `ATLAS_ENGINEERING_ENABLED` unset | Stays off until Khaneil switches it on |
 | Claude Duet | Founder handoff only | No developer API (GA Dec 10 on paid plans); Inbox #697 merged | Compass context pack #709 (draft) |

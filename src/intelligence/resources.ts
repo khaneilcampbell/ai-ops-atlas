@@ -94,10 +94,11 @@ export const AI_RESOURCES: readonly AiResource[] = [
   {
     id: "openai-api", name: "OpenAI API (intelligence gateway)", provider: "OpenAI", integration: "gateway-api",
     skills: ["reasoning", "research", "analysis", "summary", "classification", "verification"], models: models("openai"), capabilities: GATEWAY_CAPS,
-    credential: null, enableVar: PROVIDER_BUDGETS.openai.enableVar,
-    billing: { note: "Pay as you go, project \"Atlas agents\" (no key yet)", atlasStopUsd: PROVIDER_BUDGETS.openai.atlasStopUsd }, maxSensitivity: "internal", costRank: 2,
-    restriction: { decided: "2026-12-09", note: "Claude only for paid agent model work; OpenAI setup paused" }, autonomous: true,
-    limitations: ["ChatGPT Plus doesn't include API usage", "Cross-provider validation stays off while this is restricted"],
+    credential: "n8n credential \"OpenAI (Atlas pilot)\" (not created yet)", enableVar: PROVIDER_BUDGETS.openai.enableVar,
+    billing: { note: "Pay as you go, project \"Atlas agents\"; minimal use: fallback and second opinion only", atlasStopUsd: PROVIDER_BUDGETS.openai.atlasStopUsd }, maxSensitivity: "internal", costRank: 3,
+    // Khaneil, 2026-12-15: restriction lifted, minimal usage (Claude stays first; see providers.ts).
+    restriction: null, autonomous: true,
+    limitations: ["ChatGPT Plus doesn't include API usage", "Needs a restricted project key in n8n and INTELLIGENCE_OPENAI on before any call"],
   },
   {
     id: "claude-code-runner", name: "Claude Code (GitHub Actions runner)", provider: "Anthropic", integration: "github-actions",

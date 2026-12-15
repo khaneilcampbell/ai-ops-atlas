@@ -150,9 +150,35 @@ export interface IntakePlan {
 
 /** At most this many candidates per source: intake is selective, never a full history import. */
 export const MAX_CANDIDATES = 20;
-const MAX_PASSAGE = 1200;
+export const MAX_PASSAGE = 1200;
 
 const passages = (text: string) => text.split(/\n{2,}/).map((p) => p.trim()).filter((p) => p.length >= 20);
+
+export type Screened =
+  | { kind: "keep"; text: string; masked: number; domain: KnowledgeDomain }
+  | { kind: "drop"; reason: string }
+  | { kind: "quarantine"; reason: string }
+  | { kind: "unrelated" };
+
+/**
+ * One passage through the safety steps, in order: secrets (dropped whole), private topics (dropped
+ * unless opted in), instruction-like text (set aside), Atlas relevance, then contact details masked.
+ * The device runs it on the export and the server runs it again on every candidate it is sent.
+ */
+export function screenPassage(raw: string, includePrivate = false): Screened {
+  const secret = secretIn(raw);
+  if (secret) return { kind: "drop", reason: `holds ${secret}` };
+  const priv = PRIVATE_RULES.find(([, re]) => re.test(raw));
+  if (priv && !includePrivate) return { kind: "drop", reason: `private topic (${priv[0]}), excluded by default` };
+  const injected = injectionIn(raw);
+  if (injected) return { kind: "quarantine", reason: injected };
+  const domain = DOMAIN_RULES.find(([, re]) => re.test(raw))?.[0];
+  if (!domain) return { kind: "unrelated" };
+  let masked = 0;
+  let text = clean(raw, MAX_PASSAGE);
+  for (const [re, mask] of PII) text = text.replace(re, () => (masked++, mask));
+  return { kind: "keep", text, masked, domain };
+}
 
 export function planIntake(src: IntakeSource): IntakePlan {
   const plan: IntakePlan = { candidates: [], dropped: [], quarantined: [], unrelated: 0 };
@@ -165,44 +191,30 @@ export function planIntake(src: IntakeSource): IntakePlan {
     // "related" = the turn had something Atlas acted on (kept, dropped or set aside).
     let related = false;
     for (const raw of passages(turn.text)) {
-      const secret = secretIn(raw);
-      if (secret) {
-        plan.dropped.push({ turn: i, reason: `holds ${secret}` });
-        related = true;
-        continue;
-      }
-      const priv = PRIVATE_RULES.find(([, re]) => re.test(raw));
-      if (priv && !src.includePrivate) {
-        plan.dropped.push({ turn: i, reason: `private topic (${priv[0]}), excluded by default` });
-        related = true;
-        continue;
-      }
-      const injected = injectionIn(raw);
-      if (injected) {
-        plan.quarantined.push({ turn: i, reason: injected });
-        related = true;
-        continue;
-      }
-      const domain = DOMAIN_RULES.find(([, re]) => re.test(raw))?.[0];
-      if (!domain) continue;
+      const screened = screenPassage(raw, !!src.includePrivate);
+      if (screened.kind === "unrelated") continue;
       related = true;
+      if (screened.kind === "drop") {
+        plan.dropped.push({ turn: i, reason: screened.reason });
+        continue;
+      }
+      if (screened.kind === "quarantine") {
+        plan.quarantined.push({ turn: i, reason: screened.reason });
+        continue;
+      }
       if (plan.candidates.length >= MAX_CANDIDATES) {
         plan.dropped.push({ turn: i, reason: `over the ${MAX_CANDIDATES}-candidate limit for one source` });
         continue;
       }
-      let masked = 0;
-      let text = clean(raw, MAX_PASSAGE);
-      for (const [re, mask] of PII) text = text.replace(re, () => (masked++, mask));
-      const claimsDecision = /\b(we decided|decision:|i decided|approved|final answer)\b/i.test(text);
-      const epistemic: EpistemicKind = turn.role === "assistant" ? "ai_recommendation" : "historical";
+      const claimsDecision = /\b(we decided|decision:|i decided|approved|final answer)\b/i.test(screened.text);
       plan.candidates.push({
-        domain,
-        area: DOMAIN_AREA[domain],
-        department: DOMAIN_DEPARTMENT[domain],
-        epistemic,
-        text,
+        domain: screened.domain,
+        area: DOMAIN_AREA[screened.domain],
+        department: DOMAIN_DEPARTMENT[screened.domain],
+        epistemic: turn.role === "assistant" ? "ai_recommendation" : "historical",
+        text: screened.text,
         turn: i,
-        masked,
+        masked: screened.masked,
         note: claimsDecision ? "Claims a decision: Khaneil confirms before it becomes a founder decision" : null,
       });
     }
@@ -249,13 +261,18 @@ export const revoke = (rec: KnowledgeRecord, by: { kind: string }, at: string): 
 const MEMORY_SENSITIVITY: Record<Sensitivity, "shared" | "internal" | "private" | "restricted"> = { public: "shared", internal: "internal", confidential: "private", restricted: "restricted" };
 
 /**
- * The atlas.memory_items columns for an approved record. One named agent maps to agent_id; more
- * than one can't be expressed yet (memory_items scopes to one agent or a whole area), so it is
- * refused until a knowledge-access table exists rather than widened to the area.
+ * Stands in agent_id for knowledge that names several agents. No agent has this id, so before the
+ * knowledge_access table (migration 0020) is read nobody but Khaneil sees such a row: deny by default.
  */
-export function toMemoryRow(rec: KnowledgeRecord): { row: Record<string, unknown> } | { error: string } {
+export const ACCESS_LIST_AGENT = "knowledge-access-list";
+
+/**
+ * The atlas.memory_items columns for an approved record, plus the agents to list in
+ * atlas.knowledge_access. One named agent maps to agent_id; several map to ACCESS_LIST_AGENT and an
+ * access row each. No named agent means only Khaneil reads it, never the whole area.
+ */
+export function toMemoryRow(rec: KnowledgeRecord): { row: Record<string, unknown>; access: string[] } | { error: string } {
   if (rec.approval !== "approved") return { error: "Only approved knowledge is stored." };
-  if (rec.authorizedAgents.length > 1) return { error: "More than one named agent needs the knowledge-access table (Phase 2 migration)." };
   if (rec.source.url && !isHttps(rec.source.url)) return { error: "Source links must be https." };
   const founder = rec.epistemic === "founder_decision";
   return {
@@ -266,7 +283,7 @@ export function toMemoryRow(rec: KnowledgeRecord): { row: Record<string, unknown
       content: clean(rec.intelligence, 2000),
       tags: [`domain:${rec.domain}`, `epistemic:${rec.epistemic}`, `confidence:${rec.confidence.toFixed(2)}`, `intake:${rec.source.kind}`, ...rec.missions.map((m) => `mission:${m}`)].join(",").slice(0, 500),
       area: DOMAIN_AREA[rec.domain],
-      agent_id: rec.authorizedAgents[0] ?? null,
+      agent_id: rec.authorizedAgents.length === 1 ? rec.authorizedAgents[0] : ACCESS_LIST_AGENT,
       sensitivity: MEMORY_SENSITIVITY[rec.classification],
       source_kind: rec.source.kind === "github" ? "repository" : rec.source.kind === "founder_objective" ? "person" : rec.source.kind === "agent_report" ? "agent" : "document",
       source_ref: clean(`${rec.source.kind}:${rec.source.ref}`, 500),
@@ -275,7 +292,11 @@ export function toMemoryRow(rec: KnowledgeRecord): { row: Record<string, unknown
       review_at: rec.reviewAt,
       supersedes: rec.supersedes,
       origin: "owner",
+      epistemic: rec.epistemic,
+      confidence: Math.round(Math.min(1, Math.max(0, rec.confidence)) * 100) / 100,
+      domain: rec.domain,
     },
+    access: rec.authorizedAgents.length > 1 ? [...rec.authorizedAgents].sort() : [],
   };
 }
 
