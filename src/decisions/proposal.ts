@@ -47,6 +47,8 @@ export interface ProposalInput {
   reviewers: string[];
   problem: string;
   recommendation: string;
+  /** How sure the proposing agent is, stated before review (Enterprise Intelligence section 11). */
+  confidence: "low" | "medium" | "high";
   alternatives: Alternative[];
   evidence: EvidenceRef[];
   assumptions: string[];
@@ -60,6 +62,8 @@ export interface ProposalInput {
   reassessIf: string[];
   /** Days the proposal stays open before it expires (1-14). */
   expiresInDays: number;
+  /** Days after filing when the outcome is reviewed against the success criteria (14-180). */
+  reviewInDays: number;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; problems: string[] };
@@ -106,6 +110,7 @@ export function parseProposal(raw: unknown): Parsed<ProposalInput> {
   if (reviewers.includes(proposingAgent)) p.push("An agent can't review its own proposal.");
   const problem = need(text(r.problem, 12, 2000), "The problem being addressed is needed.");
   const recommendation = need(text(r.recommendation, 12, 2000), "A recommended action is needed.");
+  const confidence = ["low", "medium", "high"].includes(r.confidence as string) ? (r.confidence as ProposalInput["confidence"]) : (p.push("Confidence is needed: low, medium or high."), "low");
   const alternatives = arr(r.alternatives).map(obj).map((a) => ({ label: text(a.label, 2, 200) ?? "", why_not: text(a.why_not, 2, 500) ?? "" }));
   if (alternatives.length < 1 || alternatives.length > 5 || alternatives.some((a) => !a.label || !a.why_not)) p.push("1 to 5 alternatives are needed, each with why it wasn't recommended.");
   const evidence = arr(r.evidence).map(obj).map((e) => ({ label: text(e.label, 2, 200) ?? "", ref: text(e.ref, 2, 300) ?? "", kind: e.kind as EvidenceRef["kind"] }));
@@ -159,12 +164,14 @@ export function parseProposal(raw: unknown): Parsed<ProposalInput> {
   if (reassessIf.length !== arr(r.reassessIf).length || reassessIf.length > 6) p.push("Reassessment conditions must be up to 6 short sentences.");
   const expiresInDays = typeof r.expiresInDays === "number" && Number.isInteger(r.expiresInDays) && r.expiresInDays >= 1 && r.expiresInDays <= 14 ? r.expiresInDays : (p.push("expiresInDays must be a whole number from 1 to 14."), 7);
 
+  const reviewInDays = typeof r.reviewInDays === "number" && Number.isInteger(r.reviewInDays) && r.reviewInDays >= 14 && r.reviewInDays <= 180 ? r.reviewInDays : (p.push("reviewInDays is needed: when to check the outcome, a whole number of days from 14 to 180."), 30);
+
   if (p.length) return { ok: false, problems: p };
   return {
     ok: true,
     value: {
-      title, area, missionId, goalId, objective, proposingAgent, reviewers, problem, recommendation, alternatives,
-      evidence, assumptions, benefits, costs, risks, dependencies, actionPlan, successCriteria, verificationMethod, reassessIf, expiresInDays,
+      title, area, missionId, goalId, objective, proposingAgent, reviewers, problem, recommendation, confidence, alternatives,
+      evidence, assumptions, benefits, costs, risks, dependencies, actionPlan, successCriteria, verificationMethod, reassessIf, expiresInDays, reviewInDays,
     },
   };
 }

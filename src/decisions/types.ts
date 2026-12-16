@@ -22,6 +22,10 @@ export interface DecisionView {
   problem: string | null;
   recommendation: string | null;
   alternatives: { label: string; why_not: string }[];
+  /** The proposing agent's stated confidence; null on proposals filed before 2026-12-16. */
+  confidence: "low" | "medium" | "high" | null;
+  /** When the outcome is reviewed (YYYY-MM-DD); null on older proposals. */
+  reviewOn: string | null;
   evidence: ProposalInput["evidence"];
   assumptions: string[];
   benefits: string | null;
