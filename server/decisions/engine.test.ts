@@ -138,7 +138,9 @@ describe("decision engine", () => {
     const d = await createProposal(db, sampleProposal({ confidence: "low", reviewInDays: 45 }), AGENT, NOW);
     expect(d.confidence).toBe("low");
     expect(d.reviewOn).toBe(new Date(NOW + 45 * 86_400_000).toISOString().slice(0, 10));
-    const { confidence: _c, reviewInDays: _r, ...bare } = sampleProposal();
+    const bare: Record<string, unknown> = { ...sampleProposal() };
+    delete bare.confidence;
+    delete bare.reviewInDays;
     await expect(createProposal(db, bare, AGENT, NOW)).rejects.toMatchObject({ status: 422, problems: expect.arrayContaining([expect.stringMatching(/Confidence/), expect.stringMatching(/reviewInDays/)]) });
     await expect(createProposal(db, sampleProposal({ reviewInDays: 3 }), AGENT, NOW)).rejects.toMatchObject({ status: 422 });
   });
