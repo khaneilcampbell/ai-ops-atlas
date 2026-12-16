@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkStartInput, STARTABLE, startableByKey, startableByWorkflowId, startPath, validIdem } from "./startable";
+import { checkStartInput, MAX_DOCUMENT_INPUT_BYTES, MAX_RESUME_CHARS, STARTABLE, startableByKey, startableByWorkflowId, startPath, validIdem } from "./startable";
 import { availability, n8nRunUpdate, startAnswerToUpdate } from "../tasks/adapters";
 import { KHANEIL } from "../tasks/types";
 
@@ -24,7 +24,7 @@ describe("the n8n start list", () => {
   });
 
   it("checks the career input: an https link or a real description", () => {
-    expect(checkStartInput(career, { job_url: "https://jobs.example.com/123", extra: "dropped" })).toEqual({ ok: true, input: { job_url: "https://jobs.example.com/123", job_text: "", company: "", role: "" } });
+    expect(checkStartInput(career, { job_url: "https://jobs.example.com/123", extra: "dropped" })).toEqual({ ok: true, input: { resume_source: "", resume_text: "", job_url: "https://jobs.example.com/123", job_text: "", company: "", role: "" } });
     expect(checkStartInput(career, { job_text: "x".repeat(250), company: " Acme " })).toMatchObject({ ok: true, input: { company: "Acme" } });
     expect(checkStartInput(career, { job_url: "http://jobs.example.com" }).ok).toBe(false);
     expect(checkStartInput(career, { job_url: "javascript:alert(1)" }).ok).toBe(false);
@@ -32,6 +32,22 @@ describe("the n8n start list", () => {
     expect(checkStartInput(career, { job_text: "x".repeat(20001) }).ok).toBe(false);
     expect(checkStartInput(career, { job_url: 5 }).ok).toBe(false);
     expect(checkStartInput(career, "job").ok).toBe(false);
+  });
+
+  it("takes an uploaded resume's text only when Upload is picked (layout B, 2026-12-15)", () => {
+    const job = { job_url: "https://jobs.example.com/123" };
+    const resume = "Khaneil Campbell\nService Desk Technician\n" + "Handled incidents and requests. ".repeat(20);
+    // Saved resume: any text read earlier is dropped, never sent.
+    expect(checkStartInput(career, { ...job, resume_source: "saved", resume_text: resume })).toMatchObject({ ok: true, input: { resume_source: "saved", resume_text: "" } });
+    expect(checkStartInput(career, { ...job, resume_source: "upload", resume_text: resume })).toMatchObject({ ok: true, input: { resume_source: "upload", resume_text: resume.trim() } });
+    expect(checkStartInput(career, { ...job, resume_source: "upload" })).toEqual({ ok: false, error: "Choose your resume file (PDF or Word), or pick My saved resume." });
+    expect(checkStartInput(career, { ...job, resume_source: "upload", resume_text: "x".repeat(12_001) }).ok).toBe(false);
+    expect(checkStartInput(career, { ...job, resume_source: "other" }).ok).toBe(false);
+    // A full job description and a full resume fit together; the site's request limit takes them.
+    const both = checkStartInput(career, { job_text: "j".repeat(20_000), resume_source: "upload", resume_text: "r".repeat(12_000) });
+    expect(both.ok).toBe(true);
+    expect(MAX_DOCUMENT_INPUT_BYTES).toBeGreaterThan(new TextEncoder().encode(JSON.stringify(both.ok ? both.input : {})).length);
+    expect(career.fields.find((f) => f.name === "resume_text")?.max).toBe(MAX_RESUME_CHARS);
   });
 
   it("checks the product idea input: required fields, the two formats and the price range", () => {

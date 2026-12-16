@@ -21,6 +21,7 @@ read-only report built from PostgreSQL, never a second place to edit facts.
 | --- | --- |
 | Schema `db/migrations/0001_atlas_core.sql` (+ `.down.sql`), role `db/roles.sql`, runner `scripts/db-migrate.mjs` | Built. Tested on PostgreSQL 16 and on PGlite in CI. |
 | Data API `server/data/` behind `functions/api/data/[[path]].ts` (Access) and `functions/api/hooks/data/[[path]].ts` (agent keys) | Built and tested (`server/data/data.test.ts`, 20 tests). |
+| Task Center "Waiting tasks" (`src/views/tasks/WaitingJourney.tsx`, rules in `src/tasks/triage.ts`, server `server/data/taskTriage.ts`) | Built. The overview answer carries `waiting`: every open task with its lane (needs Khaneil, with an agent, replaced, may be out of date, no owner). Khaneil can mark one done or close it on the web page. When a task is filed, a queued, agent-filed, unconfirmed periodic task that the new one replaces is set to `cancelled` with a note; set its status back to `queued` to reopen. Nothing starts a workflow. |
 | Task Center "Atlas database" card (`src/views/tasks/DatabaseCard.tsx`) | Built. The web page reads `/api/data` (Access); the Mac app reads `/api/hooks/data-overview` with its website sync key, read-only (approve or reject on the web page). |
 | A PostgreSQL database, the Hyperdrive config, the `ATLAS_DB` binding, `nodejs_compat`, `ATLAS_DATA_KEYS` | **Not set up.** Until they are, the card says "Not set up" and the API answers 503. |
 | The example n8n workflow (task writer) | **Not built in n8n.** The node sequence is below. |

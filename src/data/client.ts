@@ -57,7 +57,7 @@ export async function fetchOverviewForApp(ask: (command: string) => Promise<unkn
 }
 
 /** Reads the overview on open, every two minutes while visible, and after each decision. */
-export function useDataOverview(): { data: OverviewState; refresh: () => void } {
+export function useDataOverview(enabled = true): { data: OverviewState; refresh: () => void } {
   const [data, setData] = useState<OverviewState>({ state: "loading" });
   const refresh = useCallback(() => {
     fetchOverview()
@@ -65,12 +65,13 @@ export function useDataOverview(): { data: OverviewState; refresh: () => void } 
       .catch((e: unknown) => setData({ state: "error", message: e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e) }));
   }, []);
   useEffect(() => {
+    if (!enabled) return;
     refresh();
     if (!isHostedWeb() && !isTauri()) return;
     const t = setInterval(() => document.visibilityState === "visible" && refresh(), EVERY_MS);
     return () => clearInterval(t);
-  }, [refresh]);
-  useRefreshOnChange(["approval", "memory", "run"], refresh);
+  }, [refresh, enabled]);
+  useRefreshOnChange(["approval", "memory", "run"], refresh, enabled);
   return { data, refresh };
 }
 
@@ -96,6 +97,20 @@ export async function decide(id: string, decision: "approve" | "reject", fetcher
   if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
   announceChange(["approval"]);
   return { ok: true, message: decision === "approve" ? "Approved." : "Rejected." };
+}
+
+/** Khaneil marks one waiting database task finished or closes it (web page only). Setting the status back reopens it. */
+export async function setTaskStatus(id: string, status: "completed" | "cancelled", fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+  const r = await fetcher("/api/data/records/tasks", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", "idempotency-key": `task-${id}-${status}` },
+    body: JSON.stringify({ id, fields: { status } }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = await answerOf(r);
+  if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+  return { ok: true, message: status === "completed" ? "Marked done." : "Closed." };
 }
 
 export type AgentMemoryState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: AgentMemory };

@@ -38,6 +38,10 @@
 //   GET  memory/center                the Memory Intelligence Center: every live memory with links,
 //                                     timeline and reuse (Khaneil only; server/memory/center.ts)
 //   GET  memory/by-agent              live memory counts per agent, no memory text (Khaneil only)
+//   POST memory/intake                knowledge intake: screened passages from an export (Khaneil only, 0020)
+//   GET  memory/intake                the knowledge review queue (Khaneil only)
+//   POST memory/intake/<id>/decide    approve into memory with named agents, or reject (Khaneil only)
+//   POST memory/intake/<id>/access    change who reads approved knowledge; /revoke retires it (Khaneil only)
 //   GET  memory/ask?q=                Ask Memory: extractive answer from memory the caller may read
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST skills/<skillId>/run         rules-only skill run, dry run unless submit: true (Khaneil only;
@@ -83,6 +87,7 @@ import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
 import { ask, memoryByAgent, memoryCenter } from "../memory/center";
+import { accessIntake, decideIntake, listIntake, revokeIntake, submitIntake } from "../memory/intake";
 import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
 import { SERVER_MODEL_SKILLS } from "../../src/skills/serverTable";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
@@ -96,6 +101,7 @@ import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
 import { readCommercePayments, reconcileCommercePayments } from "./commercePayments";
 import type { SalesEnv } from "../stripeSales";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { closeReplacedTasks, readTaskTriage } from "./taskTriage";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
 import type { OutputsEnv } from "../outputs";
@@ -295,6 +301,19 @@ async function runIn(db: Db, run: (db: Db) => Promise<Answer>, idem: { actor: Ac
   }
 }
 
+/** Closes replaced periodic tasks inside a savepoint, so an error there undoes only itself. */
+async function closeReplacedSafely(db: Db): Promise<string[]> {
+  await db.query("SAVEPOINT task_triage");
+  try {
+    const closed = await closeReplacedTasks(db);
+    await db.query("RELEASE SAVEPOINT task_triage");
+    return closed;
+  } catch {
+    await db.query("ROLLBACK TO SAVEPOINT task_triage");
+    return [];
+  }
+}
+
 /** A refusal undoes everything the route wrote; a success is kept. */
 function finish(a: Answer): Answer {
   if (a.status >= 400) throw new Refuse(a);
@@ -390,6 +409,12 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "GET" && b === "ask" && !c) return mem("memory.ask", ask);
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
+    // Knowledge intake (0020, server/memory/intake.ts): screened passages in, Khaneil decides.
+    if (method === "POST" && b === "intake" && !c) return mem("memory.intake.submit", submitIntake, { ownerOnly: true, idempotent: true });
+    if (method === "GET" && b === "intake" && !c) return mem("memory.intake.list", listIntake, { ownerOnly: true });
+    if (method === "POST" && b === "intake" && c && d === "decide") return mem("memory.intake.decide", decideIntake, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b === "intake" && c && d === "access") return mem("memory.intake.access", accessIntake, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b === "intake" && c && d === "revoke") return mem("memory.intake.revoke", revokeIntake, { ownerOnly: true, idempotent: true });
     if (method === "POST" && b && c === "review" && !d) return mem("memory.review", reviewMemory, { ownerOnly: true, idempotent: true });
   }
   // Skills Engine (docs/skills/README.md): rules-only skill runs and proficiency evidence, Khaneil only.
@@ -619,7 +644,9 @@ async function writeRecord(c: Ctx): Promise<Answer> {
     const placeholders = [...cols.map((_, i) => `$${i + 1}`), `$${cols.length + 1}`, `$${cols.length + 2}`, `$${cols.length + 3}`, actor.kind === "owner" ? "now()" : "NULL", ...(w.id ? [`$${cols.length + 4}`] : [])];
     const [row] = await db.query(`INSERT INTO atlas.${table} (${[...cols, ...extra].join(", ")}${idCol}) VALUES (${placeholders.join(", ")}) RETURNING id`, params);
     const record = await findVisible(db, actor, table, row.id as string);
-    return ok({ result: "created", record }, 201);
+    // A new periodic task replaces last period's (server/data/taskTriage.ts). Never refuses the write.
+    const replacedClosed = table === "tasks" && (await memoryReady(db)) ? await closeReplacedSafely(db) : [];
+    return ok({ result: "created", record, ...(replacedClosed.length ? { replacedClosed } : {}) }, 201);
   }
 
   // Updating. Rows outside the key's areas are reported as missing.
@@ -846,6 +873,8 @@ async function overview({ db, env, actor }: Ctx): Promise<Answer> {
     records: records as never,
     counts: { runs24h: Number(counts.runs24h), runsFailed24h: Number(counts.failed24h), approvalsPending: Number(counts.pending), tasksOpen: Number(counts.open) },
     memory: v3 ? await memoryOverview(db) : null,
+    // dedupe_key (migration 0003) is how a handoff names its agent.
+    ...(v3 ? { waiting: await readTaskTriage(db) } : {}),
     objectives: await objectiveGoals(db),
     strategy: await strategySnapshot(db),
   };

@@ -15,8 +15,10 @@ const RUN_CLASS: Record<RunRow["status"], string> = { queued: "idle", running: "
 const RUN_LABEL: Record<RunRow["status"], string> = { queued: "Queued", running: "Running", succeeded: "Succeeded", failed: "Failed", cancelled: "Cancelled", timed_out: "Stopped reporting" };
 const TABLE_LABEL: Record<FactTable, string> = { goals: "Goal", projects: "Project", tasks: "Task", decisions: "Decision", documents: "Document" };
 
-export function DatabaseCard() {
-  const { data, refresh } = useDataOverview();
+/** The Task Center passes the overview it already read, so the page asks the site once. */
+export function DatabaseCard({ overview }: { overview?: { data: OverviewState; refresh: () => void } }) {
+  const own = useDataOverview(!overview);
+  const { data, refresh } = overview ?? own;
   return <DatabaseCardView data={data} refresh={refresh} readOnly={!canDecideApprovals()} memoryReadOnly={!canDecide()} />;
 }
 

@@ -7,7 +7,11 @@
 // Adding a workflow here is not enough to start it: it also needs an "Atlas Start" webhook with
 // JWT auth and the "Verify Atlas Start" check in n8n, and it must be published there.
 
-export type StartFieldKind = "text" | "textarea" | "url" | "choice" | "number";
+/**
+ * "document": the person picks a PDF or Word file and the app reads its text on the device
+ * (src/n8n/documentText.ts). Only that text is sent, never the file.
+ */
+export type StartFieldKind = "text" | "textarea" | "url" | "choice" | "number" | "document";
 
 export interface StartField {
   name: string;
@@ -24,7 +28,17 @@ export interface StartField {
   placeholder?: string;
   hint?: string;
   default?: string;
+  /** Choice fields: draw the options as radio buttons instead of a menu. */
+  radio?: boolean;
+  /**
+   * Shown and sent only while another field has this value. Hidden, the field is sent empty, so
+   * text typed or read earlier never travels with a start that doesn't use it.
+   */
+  showWhen?: { field: string; is: string };
 }
+
+/** Whether a field is in use for these values (see StartField.showWhen). */
+export const fieldShown = (f: StartField, values: Readonly<Record<string, string | number | undefined>>) => !f.showWhen || String(values[f.showWhen.field] ?? "") === f.showWhen.is;
 
 export interface StartableWorkflow {
   /** Short key: in the webhook path, the token's audience and the URL. Lowercase letters and dashes. */
@@ -40,6 +54,8 @@ export interface StartableWorkflow {
   fields: readonly StartField[];
   /** At most this many starts of this workflow in 24 hours, whoever asks. */
   dailyCap: number;
+  /** A larger input allowance than MAX_INPUT_BYTES, for a workflow that takes a document. */
+  maxInputBytes?: number;
   /** A rule across fields; null when the input is fine. */
   check?: (input: Readonly<Record<string, string | number>>) => string | null;
 }
@@ -51,8 +67,12 @@ export const START_TIMEOUT_MS = 15_000;
 /** A signed token is good for this long. n8n refuses it after. */
 export const TOKEN_TTL_SEC = 120;
 export const KEEP_DAYS = 30;
-/** Most bytes of input one start can carry. */
+/** Most bytes of input one start can carry, unless the workflow sets maxInputBytes. */
 export const MAX_INPUT_BYTES = 32_000;
+/** No workflow may set more than this; the site's request limit is sized from it. */
+export const MAX_DOCUMENT_INPUT_BYTES = 56_000;
+/** Longest resume text the career workflow takes (a two-page resume is about 6,000 characters). */
+export const MAX_RESUME_CHARS = 12_000;
 
 export const STARTABLE: readonly StartableWorkflow[] = [
   {
@@ -62,13 +82,39 @@ export const STARTABLE: readonly StartableWorkflow[] = [
     does: "Drafts a tailored resume and cover letter for one job from your confirmed facts, and emails you the Word and PDF copies to review.",
     never: "It never applies, and never messages the company or a recruiter. Its own $3 a month cap still applies.",
     dailyCap: 3,
+    maxInputBytes: MAX_DOCUMENT_INPUT_BYTES,
     fields: [
+      // Khaneil picked layout B (2026-12-15): say which resume is tailored, saved one by default.
+      {
+        name: "resume_source",
+        label: "Resume to tailor",
+        kind: "choice",
+        radio: true,
+        options: [
+          { value: "saved", label: "My saved resume" },
+          { value: "upload", label: "Upload a different one" },
+        ],
+        default: "saved",
+      },
+      {
+        name: "resume_text",
+        label: "Your resume",
+        kind: "document",
+        max: MAX_RESUME_CHARS,
+        showWhen: { field: "resume_source", is: "upload" },
+        hint: "Lines in the upload that are not confirmed facts yet are listed in your review email for you to confirm. They are left out of this draft until you do.",
+      },
       { name: "job_url", label: "Job post link", kind: "url", max: 2000, placeholder: "https://…" },
       { name: "job_text", label: "Or paste the job description", kind: "textarea", max: 20000, hint: "Paste it when the link needs a login. At least 200 characters." },
       { name: "company", label: "Company (optional)", kind: "text", max: 120 },
       { name: "role", label: "Role (optional)", kind: "text", max: 120 },
     ],
-    check: (i) => (!String(i.job_url ?? "") && String(i.job_text ?? "").trim().length < 200 ? "Add a job link or at least 200 characters of the job description." : null),
+    check: (i) =>
+      i.resume_source === "upload" && String(i.resume_text ?? "").length < 300
+        ? "Choose your resume file (PDF or Word), or pick My saved resume."
+        : !String(i.job_url ?? "") && String(i.job_text ?? "").trim().length < 200
+          ? "Add a job link or at least 200 characters of the job description."
+          : null,
   },
   {
     key: "product-idea",
@@ -184,6 +230,10 @@ export function checkStartInput(w: StartableWorkflow, raw: unknown): InputCheck 
       input[f.name] = n;
       continue;
     }
+    if (!fieldShown(f, raw as Record<string, string>)) {
+      input[f.name] = "";
+      continue;
+    }
     if (v !== undefined && v !== null && typeof v !== "string") return { ok: false, error: `${f.label} must be text.` };
     const s = (v ?? "").trim();
     if (!s) {
@@ -199,7 +249,7 @@ export function checkStartInput(w: StartableWorkflow, raw: unknown): InputCheck 
   }
   const rule = w.check?.(input);
   if (rule) return { ok: false, error: rule };
-  if (new TextEncoder().encode(JSON.stringify(input)).length > MAX_INPUT_BYTES) return { ok: false, error: "The input is too large." };
+  if (new TextEncoder().encode(JSON.stringify(input)).length > Math.min(w.maxInputBytes ?? MAX_INPUT_BYTES, MAX_DOCUMENT_INPUT_BYTES)) return { ok: false, error: "The input is too large." };
   return { ok: true, input };
 }
 

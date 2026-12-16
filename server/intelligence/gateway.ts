@@ -17,6 +17,7 @@ import {
   type ModelSlot,
   type ProviderId,
 } from "../../src/intelligence/providers";
+import { AI_RESOURCES, resourceStatus, type ResourceState } from "../../src/intelligence/resources";
 import type { UsageRecord } from "../../src/usage/model";
 import { storeUsage } from "../agentUsage";
 import { reply } from "../http";
@@ -44,6 +45,8 @@ export interface GatewayEnv {
   INTELLIGENCE_OPENAI?: string;
   /** "on" lets the gateway allow Claude calls at all. Unset = off. */
   INTELLIGENCE_ANTHROPIC?: string;
+  /** "on" lets the Claude Code runner take engineering jobs (read only here, for the AI status list). */
+  ATLAS_ENGINEERING_ENABLED?: string;
 }
 
 export const GATEWAY_PATH = "/api/hooks/intelligence";
@@ -387,6 +390,29 @@ export interface GatewaySummary {
   providers: { provider: ProviderId; spentUsd: number; atlasStopUsd: number; platformLimitUsd: number; leftUsd: number }[];
   agents: { agent: string; provider: ProviderId; spentUsd: number; budgetUsd: number; done: number; failed: number; denied: number }[];
   calls: { done: number; failed: number; denied: number; reserved: number; stale: number; dryRun: number };
+  /** Every AI resource's state (src/intelligence/resources.ts), from switches and the newest real success. */
+  resources: { id: string; name: string; state: ResourceState; reason: string; lastSuccessAt: string | null }[];
+}
+
+/** Gateway provider -> AI resource id in the registry. */
+const PROVIDER_RESOURCE: Record<ProviderId, string> = { anthropic: "anthropic-api", openai: "openai-api" };
+
+/**
+ * Intelligence Evolution Phase 4: the AI resource list fed by real evidence. A provider counts as
+ * switched on only when its Pages variable is "on" and Atlas hasn't switched it off; "verified"
+ * needs a live gateway call that finished "done" (src/intelligence/resources.ts VERIFIED_FOR_MS).
+ */
+export async function resourceStates(env: GatewayEnv, switches: SwitchState[], now = Date.now()): Promise<GatewaySummary["resources"]> {
+  const db = env.LIVE!;
+  const last = (await db.prepare("SELECT provider, MAX(COALESCE(finished_at, at)) AS at FROM intelligence_log WHERE live = 1 AND state = 'done' AND provider IS NOT NULL GROUP BY provider").all<{ provider: ProviderId; at: string }>()).results;
+  const lastSuccessAt: Record<string, string> = {};
+  for (const r of last) if (PROVIDER_RESOURCE[r.provider]) lastSuccessAt[PROVIDER_RESOURCE[r.provider]] = r.at;
+  const enabled = switches.filter((x) => x.configured && x.enabled).map((x) => PROVIDER_BUDGETS[x.provider].enableVar);
+  if (env.ATLAS_ENGINEERING_ENABLED?.trim().toLowerCase() === "on") enabled.push("ATLAS_ENGINEERING_ENABLED");
+  return AI_RESOURCES.map((r) => {
+    const st = resourceStatus(r, { enabled, lastSuccessAt }, now);
+    return { id: r.id, name: r.name, state: st.state, reason: st.reason, lastSuccessAt: lastSuccessAt[r.id] ?? null };
+  });
 }
 
 export async function summary(env: GatewayEnv, now = Date.now()): Promise<GatewaySummary> {
@@ -408,10 +434,12 @@ export async function summary(env: GatewayEnv, now = Date.now()): Promise<Gatewa
     }),
   );
   const live = rows.filter((x) => x.live);
+  const switches = await readSwitches(env);
   return {
     month: from.slice(0, 7),
     stop: await stopRefusal(db),
-    switches: await readSwitches(env),
+    switches,
+    resources: await resourceStates(env, switches, now),
     providers,
     agents,
     calls: {

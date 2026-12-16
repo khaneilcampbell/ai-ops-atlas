@@ -1,10 +1,14 @@
 # Agent work report standard
 
+Since Dec 15, 2026 each agent's report is the **Agent Intelligence Report** (Atlas Data Intelligence
+Center, filed in the Atlas Intelligence Library). Same output keys, new titles and ten standard
+sections: see `docs/agent-self-reports.md`, "Agent Intelligence Report".
+
 Khaneil, 2026-12-05: "implement a standard that all agents have reports in the library based on their work".
 
 Every agent in Atlas is covered by a work report in the Library. Code: `src/library/reportStandard.ts`.
 Test: `src/library/reportStandard.test.ts`. Where you see it: Library → Full library → Home →
-**Agent work reports**.
+**Agent Intelligence Reports**.
 
 ## 1. Coverage: every live agent is reported on
 
@@ -28,7 +32,7 @@ and Atlas records. Each reporting agent gets:
 
 - a PDF, output key `<agent>:work-report-pdf`
 - an Excel workbook, output key `<agent>:work-report-xlsx`
-- (draft PR 619) a JSON file, `<agent>:work-report-json`, read by the in-app Work report tab
+- a JSON file, `<agent>:work-report-json`, read by the agent's in-app Intelligence Report tab
 
 Every report includes the same sections: runs and success rate, last run, each workflow it runs (its
 own and its owned automations), problems found, and suggestions. Suggestions are never applied
