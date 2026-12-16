@@ -246,6 +246,81 @@ const CHECKS: Record<string, Check> = {
     }
     for (const [i, l] of list(o.lessons).map(obj).entries()) if (text(l.verification) !== "unverified") fail(`lesson ${i + 1} must stay unverified until checked`);
   },
+  // Enterprise Intelligence Phase 2 SOPs (Khaneil, 2026-12-16).
+  "product-market-fit": (o, _c, fail) => {
+    if (!text(o.product) || !text(o.segment)) fail("product and segment are required");
+    const signals = list(o.signals).map(obj);
+    if (signals.length < 3) fail("at least three signals");
+    for (const [i, s] of signals.entries()) {
+      const basis = text(s.basis);
+      if (!BASES.includes(basis)) fail(`signal ${i + 1} needs a basis: ${BASES.join(", ")}`);
+      if (basis === "verified" && (s.value == null || !text(s.source))) fail(`signal ${i + 1} is verified, so it needs a value and a source`);
+      if (basis === "unknown" && s.value != null) fail(`signal ${i + 1} is unknown, so it has no value (unknown is not zero)`);
+      if (!Number.isFinite(num(s.threshold))) fail(`signal ${i + 1} needs a threshold set before measuring`);
+    }
+    const verified = signals.filter((s) => text(s.basis) === "verified" && s.value != null && text(s.source));
+    const passing = verified.filter((s) => num(s.value) >= num(s.threshold));
+    const money = (s: Raw) => /paid|order|repeat|retention|purchase|sale/i.test(`${text(s.signal)} ${text(s.metric)}`);
+    const verdict = text(o.verdict);
+    if (!["fit", "no_fit", "not_yet_measurable"].includes(verdict)) fail("verdict must be fit, no_fit or not_yet_measurable");
+    if (verdict === "fit" && (passing.length < 2 || !passing.some(money))) fail("fit needs two verified passing signals, one about money changing hands");
+    if (verdict === "no_fit" && !verified.some((s) => num(s.value) < num(s.threshold))) fail("no_fit needs a verified signal that missed its threshold");
+    if (!text(o.next_test)) fail("name the next test");
+  },
+  "campaign-evaluation": (o, _c, fail) => {
+    if (!text(o.campaign) || !text(o.channel) || !text(o.period)) fail("campaign, channel and period are required");
+    const spend = num(o.spend_usd);
+    if (!Number.isFinite(spend) || !text(o.spend_source)) fail("recorded spend and its source are required");
+    const results = obj(o.results);
+    const val = (k: string) => {
+      const r = obj(results[k]);
+      const basis = text(r.basis);
+      if (!BASES.includes(basis)) fail(`${k} needs a basis`);
+      if (basis === "unknown" && r.value != null) fail(`${k} is unknown, so it has no value (unknown is not zero)`);
+      if (basis === "verified" && (r.value == null || !text(r.source))) fail(`${k} is verified, so it needs a value and a source`);
+      return r.value == null ? null : num(r.value);
+    };
+    const [imp, clicks, orders, revenue] = ["impressions", "clicks", "orders", "revenue_usd"].map(val);
+    const ratio = (a: number | null, b: number | null) => (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b) || b === 0 ? null : Math.round((a / b) * 10000) / 10000);
+    const expected: Record<string, number | null> = {
+      ctr: ratio(clicks, imp),
+      conversion_rate: ratio(orders, clicks),
+      cost_per_customer_usd: ratio(Number.isFinite(spend) ? spend : null, orders),
+      roas: ratio(revenue, Number.isFinite(spend) ? spend : null),
+    };
+    const metrics = obj(o.metrics);
+    for (const [k, want] of Object.entries(expected)) {
+      const got = metrics[k];
+      if (want == null ? got != null : !near(num(got), want, 0.00011)) fail(`${k} should be ${want ?? "null"}`);
+    }
+    const verdict = text(o.verdict);
+    if (!["continue", "change", "stop", "inconclusive"].includes(verdict)) fail("verdict must be continue, change, stop or inconclusive");
+    const firm = ["orders", "revenue_usd"].every((k) => text(obj(results[k]).basis) === "verified") && text(o.attribution) === "direct";
+    if ((verdict === "continue" || verdict === "stop") && !firm) fail(`${verdict} needs verified orders and revenue with direct attribution`);
+    if (verdict === "change" && !list(o.lessons).length) fail("change needs a lesson naming the fix");
+    for (const [i, l] of list(o.lessons).map(obj).entries()) if (text(l.verification) !== "unverified") fail(`lesson ${i + 1} must stay unverified until checked`);
+  },
+  "post-mission-review": (o, _c, fail) => {
+    if (!text(o.mission) || !text(o.objective)) fail("mission and objective are required");
+    const criteria = list(o.criteria).map(obj);
+    if (!criteria.length) fail("at least one acceptance criterion");
+    for (const [i, c] of criteria.entries()) {
+      if (c.met !== true && c.met !== false && c.met !== null) fail(`criterion ${i + 1}: met is true, false or null`);
+      if (c.met === true && !text(c.evidence)) fail(`criterion ${i + 1} is met, so it needs evidence`);
+    }
+    const marks = criteria.map((c) => c.met);
+    const want = marks.some((m) => m == null) ? "not_measured" : marks.every((m) => m === true) ? "met" : marks.every((m) => m === false) ? "not_met" : "partly_met";
+    if (criteria.length && text(o.outcome) !== want) fail(`outcome should be ${want}`);
+    const misses = want !== "met";
+    if (misses && !list(o.root_causes).map(text).filter(Boolean).length) fail("a mission that was not met needs at least one root cause");
+    const actions = list(o.actions).map(obj);
+    if (misses && want !== "not_measured" && !actions.length) fail("root causes need owned, dated actions");
+    for (const [i, a] of actions.entries()) {
+      if (!text(a.action) || !text(a.owner)) fail(`action ${i + 1} needs an action and one owner`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(text(a.due))) fail(`action ${i + 1} needs a due date (YYYY-MM-DD)`);
+    }
+    for (const [i, l] of list(o.lessons).map(obj).entries()) if (text(l.verification) !== "unverified") fail(`lesson ${i + 1} must stay unverified until checked`);
+  },
 };
 
 export const CHECKED_SKILLS = Object.keys(CHECKS);

@@ -269,6 +269,60 @@ skills:
     provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
     history:
       - { version: 1.0.0, sha256: 463b03e294798be7da9aa455984496ff241a41b5120df6012f3f1ce79ba3dcad, date: "2026-12-11", note: Andre Thompson's commercial intelligence (Business Operations activation step 2) }
+  - id: product-market-fit
+    name: Product-market fit assessment
+    category: business
+    version: 1.0.0
+    status: approved
+    objectives: [genesis]
+    risk: medium
+    tools: [memory.retrieve, model.advanced, handoff.report, decision.record]
+    providers: [anthropic]
+    model_tier: 2
+    budget: { per_run_usd: 0.20, max_runs_day: 4 }
+    depends_on: [evidence-validation, revenue-performance-analysis]
+    memory: { reads: approved, writes: decision_journal, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 4b9521e4a22d16f48c06694050e88b988cff5d891ce4b33b2886f645e60c56bc, date: "2026-12-16", note: Enterprise Intelligence Phase 2 SOPs (Khaneil directive 2026-12-16) }
+  - id: campaign-evaluation
+    name: Campaign evaluation
+    category: business
+    version: 1.0.0
+    status: approved
+    objectives: [genesis]
+    risk: low
+    tools: [memory.retrieve, model.advanced, handoff.report, decision.record]
+    providers: [anthropic]
+    model_tier: 2
+    budget: { per_run_usd: 0.15, max_runs_day: 4 }
+    depends_on: [evidence-validation]
+    memory: { reads: approved, writes: approved_findings_unverified, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: 2e209c5e780f299ea5e2efe164f936a492ac0630aceb69ef0a0ae4c9e659b9bd, date: "2026-12-16", note: Enterprise Intelligence Phase 2 SOPs (Khaneil directive 2026-12-16) }
+  - id: post-mission-review
+    name: Post-mission review
+    category: executive
+    version: 1.0.0
+    status: approved
+    objectives: [ascend, genesis, frontier]
+    risk: low
+    tools: [memory.retrieve, model.advanced, handoff.report]
+    providers: [anthropic]
+    model_tier: 2
+    budget: { per_run_usd: 0.15, max_runs_day: 4 }
+    depends_on: [evidence-validation, root-cause-analysis, outcome-evaluation]
+    memory: { reads: approved, writes: lesson_unverified, retain_days: 90 }
+    approvals: []
+    rollback: previous_version
+    provenance: { source: atlas, author: claude-code, reviewed_by: null, reviewed_on: null }
+    history:
+      - { version: 1.0.0, sha256: f9e171815b3f648a223d0102df7896562775821a990928ce880d20e9887343a6, date: "2026-12-16", note: Enterprise Intelligence Phase 2 SOPs (Khaneil directive 2026-12-16) }
   # Executive Intelligence (planned: built in priority order, Genesis first)
   - { id: strategic-decision-making, name: Strategic decision making, category: executive, status: planned, objectives: [frontier] }
   - { id: organizational-performance-analysis, name: Organizational performance analysis, category: executive, status: planned, objectives: [frontier] }
