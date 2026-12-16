@@ -26,6 +26,11 @@ export interface AgentPolicy {
   /** The catalog agent (catalog/*.yaml id) this key runs for, so its agent page shows the key's runs and memory. */
   catalogId?: string;
   /**
+   * Atlas Academy (docs/academy/README.md): may read its own assessment scenarios and report its answers
+   * for grading. Nothing else: no tables, memory or documents come with it, and it can never set a verdict.
+   */
+  academy?: boolean;
+  /**
    * May read GET reports/agents: per-agent counts only (runs, failures, tokens, cost, memory items,
    * feedback), never a record's content. For the Data Intelligence Center's agent self-reports.
    */
@@ -103,6 +108,8 @@ export const AGENT_POLICIES: Readonly<Record<string, AgentPolicy>> = {
   // The daily n8n count of applications, products, orders and inquiries (Khaneil, 2026-12-07). Counts only.
   "business-counts": { name: "Business data counts (n8n)", areas: [], read: [], write: [], documents: [], businessCounts: "write", catalogId: "business-counts" },
   sofia: { name: "Sofia Mendes, commerce operations (n8n)", areas: [], read: [], write: [], documents: [], catalogId: "commerce-operations-manager", library: SOFIA_READS },
+  // Andre Thompson's Atlas Academy assessments (Khaneil, 2026-12-15): reads his scenarios, reports answers.
+  andre: { name: "Andre Thompson, Academy assessments (n8n)", areas: [], read: [], write: [], documents: [], academy: true, catalogId: "benjaire-ops-monitor" },
   "self-reports": { name: "Agent self-reports (n8n)", areas: [], read: [], write: [], documents: [], agentReports: true, mirrorRuns: true, catalogId: "agent-self-reports" },
 };
 

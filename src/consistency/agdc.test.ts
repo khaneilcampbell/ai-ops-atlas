@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ACADEMY } from "../academy/registry";
 import { ACTION_AGENTS } from "../actions/types";
 import { catalog } from "../catalog";
 import { ESSENTIAL_ROLES } from "../catalog/essentialRoles";
@@ -36,6 +37,7 @@ const SIDE_TABLES: Record<string, string[]> = {
   ],
   "skills/serverTable.ts server skills": [...Object.values(SERVER_RULES_SKILLS), ...Object.values(SERVER_MODEL_SKILLS)].flatMap((s) => [...s.agents]),
   "actions/types.ts ACTION_AGENTS": Object.keys(ACTION_AGENTS),
+  "catalog/academy/academy.yaml enrollments": ACADEMY.enrollments.map((e) => e.agent),
   "organization/staff.ts STAFF": [...Object.keys(STAFF), ...Object.values(STAFF).flatMap((r) => (r.reportsTo ? [r.reportsTo] : []))],
   "organization/functions.ts FUNCTIONS leads": FUNCTIONS.map((f) => f.lead),
 };

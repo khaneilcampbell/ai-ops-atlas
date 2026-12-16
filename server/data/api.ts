@@ -101,6 +101,7 @@ import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
 import { readCommercePayments, reconcileCommercePayments } from "./commercePayments";
 import type { SalesEnv } from "../stripeSales";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { academyActor, academyReady, ACADEMY_NOT_MIGRATED, agentEvidence, assessmentVerdict, listAssessments, listScenarios, recordAssessment } from "../academy/assess";
 import { closeReplacedTasks, readTaskTriage } from "./taskTriage";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
@@ -165,7 +166,7 @@ export function skillRunnerActor(req: Request, env: DataEnv, path: string): Acto
 
 /** /api/hooks/data/*: an agent key from ATLAS_DATA_KEYS (or a Skill Runner result, above), or nothing. */
 export async function forAgent(req: Request, env: DataEnv, path: string, deps: Deps = {}): Promise<Response> {
-  const actor = agentFor(req, dataKeysOf(env)) ?? skillRunnerActor(req, env, path);
+  const actor = agentFor(req, dataKeysOf(env)) ?? skillRunnerActor(req, env, path) ?? academyActor(req, env.N8N_BRIDGE_CALLBACK_TOKEN, dataKeysOf(env), path);
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
     return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });
@@ -422,6 +423,15 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b && c === "run" && !d) return mem("skills.run", runRulesSkill, { ownerOnly: true });
     if (method === "GET" && b === "evidence" && !c) return mem("skills.evidence", skillEvidence, { ownerOnly: true });
     if (method === "POST" && b && c === "result" && !d) return mem("skills.result", recordModelSkill, { idempotent: true });
+  }
+  // Atlas Academy (docs/academy/README.md): scenarios out without rubrics, answers graded here, Khaneil's verdict once.
+  if (a === "academy" && !p[4]) {
+    const acad = (name: string, run: (c: Ctx) => Promise<Answer>, extra: Partial<Route> = {}): Route => ({ name, ...extra, run: async (c) => ((await academyReady(c.db)) ? run(c) : ACADEMY_NOT_MIGRATED) });
+    if (method === "GET" && b === "agents" && c && d === "scenarios") return { name: "academy.scenarios", run: (x) => listScenarios(x) };
+    if (method === "GET" && b === "agents" && c && d === "evidence") return acad("academy.evidence", agentEvidence, { ownerOnly: true });
+    if (method === "POST" && b === "agents" && c && d === "assessments") return acad("academy.assess", recordAssessment);
+    if (method === "GET" && b === "assessments" && !c) return acad("academy.assessments", (x) => listAssessments(x, x.url), { ownerOnly: true });
+    if (method === "POST" && b === "assessments" && c && d === "verdict") return acad("academy.verdict", assessmentVerdict, { ownerOnly: true, idempotent: true });
   }
   if (method === "POST" && a === "feedback" && !b) return mem("feedback.write", writeFeedback, { idempotent: true });
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
