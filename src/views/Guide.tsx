@@ -29,7 +29,7 @@ export function GuideView() {
         <div className="grow">
           <div className="eyebrow">Intel · Overview</div>
           <h1>How Atlas works</h1>
-          <p className="lede">A guide to every part of Atlas: what it is, how to use it, and how your agents are organised. It reads the same data as the tabs, so it stays current.</p>
+          <p className="lede">A guide to every part of Atlas: what it is, how to use it, and how your agents are organized. It reads the same data as the tabs, so it stays current.</p>
         </div>
       </div>
 
