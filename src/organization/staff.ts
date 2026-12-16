@@ -72,3 +72,13 @@ export const STAFF: Readonly<Record<string, StaffRecord>> = {
 };
 
 export const staffRecord = (agentId: string): StaffRecord | undefined => STAFF[agentId];
+
+/**
+ * The memory tag for an agent's function (Enterprise Intelligence section 12): knowledge an agent proposes
+ * carries it, and retrieval ranks knowledge from the same function higher. A tag scopes relevance only;
+ * who may read an item stays with the memory policy (server/data/policy.ts).
+ */
+export const functionTag = (agentId: string): string | null => {
+  const scope = STAFF[agentId]?.scope;
+  return scope ? `function:${scope}` : null;
+};

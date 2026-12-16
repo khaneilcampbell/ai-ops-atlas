@@ -1,5 +1,8 @@
 import { screenUntrusted } from "./governance";
 import type { MissionMessage } from "./protocol";
+import { functionTag } from "../organization/staff";
+
+const tagsOf = (base: string, agentId: string) => [base, functionTag(agentId)].filter(Boolean).join(",");
 
 // Shared organizational knowledge. Atlas already has one knowledge store with provenance,
 // verification and retention: atlas.memory_items (db/migrations/0003_agent_memory.sql). Missions
@@ -70,7 +73,7 @@ export function knowledgeFromReport(
     kind: "fact" as const,
     title: `${ctx.work}: finding ${i + 1}`.slice(0, 160),
     content: f.slice(0, 2000),
-    tags: `mission,${ctx.work}`,
+    tags: tagsOf(`mission,${ctx.work}`, m.source_agent),
     area: (ctx.work.startsWith("engineering") || ctx.work.startsWith("review")
       ? "projects"
       : "business") as "business" | "projects",
@@ -123,7 +126,7 @@ export function lessonFromFailure(ctx: {
     kind: "lesson",
     title: `${ctx.work} failed (attempt ${ctx.attempt})`.slice(0, 160),
     content: ctx.error.slice(0, 2000),
-    tags: `mission,failure,${ctx.work}`,
+    tags: tagsOf(`mission,failure,${ctx.work}`, ctx.agentId),
     area: "projects",
     agentId: ctx.agentId,
     sourceKind: "task",

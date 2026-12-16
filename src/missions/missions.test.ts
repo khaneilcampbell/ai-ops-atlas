@@ -17,6 +17,7 @@ import {
   type GraphTask,
 } from "./graph";
 import { isAuthoritative, knowledgeFromReport } from "./knowledge";
+import { functionTag } from "../organization/staff";
 import { canMoveMission, canMoveTask } from "./lifecycle";
 import { planMission, validateMissionRequest } from "./planner";
 import {
@@ -461,6 +462,13 @@ describe("organizational knowledge", () => {
         sourceRef: expect.stringContaining("mission:"),
         sourceUrl: "https://example.com/report",
       });
+  });
+  it("tags knowledge with the sending agent's function, so the same function finds it first", () => {
+    const k = knowledgeFromReport(msg(), ctx);
+    const tag = functionTag("benjaire-product-lab");
+    expect(tag).toMatch(/^function:[a-z-]+$/);
+    if (k.ok) expect(k.drafts[0].tags.split(",")).toEqual(["mission", "research.market", tag]);
+    expect(functionTag("not-an-agent")).toBeNull();
   });
   it("dry runs, suspicious text and missing evidence never become knowledge", () => {
     expect(knowledgeFromReport(msg(), { ...ctx, dryRun: true }).ok).toBe(false);

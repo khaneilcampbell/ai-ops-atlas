@@ -17,6 +17,7 @@
 import { askMemory, type CenterMemory, type MemoryByAgent, type MemoryCenter, type TimelineEntry } from "../../src/data/memoryIntel";
 import { MAX_CONTEXT_ITEMS, type ContextItem } from "../../src/data/memory";
 import { terms } from "../../src/intelligence/retrieval";
+import { functionTag } from "../../src/organization/staff";
 import type { Db } from "../data/db";
 import { AGENT_POLICIES, canReadMemory, type Actor } from "../data/policy";
 import type { Area } from "../../src/data/records";
@@ -231,7 +232,7 @@ export async function memoryForMission(
     const rows = (await db.query(`SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m WHERE ${visible} ORDER BY m.updated_at DESC LIMIT 300`, params)).map(rowOf);
     if (!rows.length) return null;
     const now = Date.now();
-    const want = { words: terms(`${task.title} ${task.objective} ${task.work.replace(/[._]/g, " ")}`).slice(0, 20), tags: [task.work], taskKey: `mission.${task.planKey}`, workflowId: null, projectId: null, errorClasses: task.attempt > 1 ? ["mission.task_failed"] : [] };
+    const want = { words: terms(`${task.title} ${task.objective} ${task.work.replace(/[._]/g, " ")}`).slice(0, 20), tags: [task.work, functionTag(task.agentId)].filter((t): t is string => !!t), taskKey: `mission.${task.planKey}`, workflowId: null, projectId: null, errorClasses: task.attempt > 1 ? ["mission.task_failed"] : [] };
     const verified = rows.filter((m) => m.verification === "verified");
     const unverified = rows.filter((m) => m.verification !== "verified");
     const trusted = pick(verified, want, 1200, now, task.attempt > 1).items;
