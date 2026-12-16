@@ -1,0 +1,1 @@
+- 2026-12-16 · The mission heartbeat gets a dependable timer: a small Cloudflare Worker re-checks open missions every 15 minutes, because GitHub's timer fired only about once a day. It starts once you deploy it and give it the heartbeat key (#PR)

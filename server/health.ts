@@ -60,7 +60,7 @@ export function credentialStatus(env: HealthEnv): CredentialStatus[] {
     { id: "cloudflare", label: "Cloudflare read token (CLOUDFLARE_API_TOKEN)", configured: set(env.CLOUDFLARE_API_TOKEN), scope: "Website analytics, read-only" },
     { id: "alerts", label: "Alert email (RESEND_API_KEY + ALERT_EMAIL_TO)", configured: set(env.RESEND_API_KEY) && set(env.ALERT_EMAIL_TO), scope: "Agent failure and silence emails" },
     { id: "apple-music", label: "Apple Music key (APPLE_MUSIC_TEAM_ID + APPLE_MUSIC_KEY_ID + APPLE_MUSIC_PRIVATE_KEY)", configured: set(env.APPLE_MUSIC_TEAM_ID) && set(env.APPLE_MUSIC_KEY_ID) && set(env.APPLE_MUSIC_PRIVATE_KEY), scope: "Signs 12-hour Atlas Radio tokens; no account data" },
-    { id: "mission-heartbeat", label: "Mission heartbeat key (ATLAS_MISSION_TICK_TOKEN)", configured: set(env.ATLAS_MISSION_TICK_TOKEN), scope: "Lets the GitHub timer ask Atlas to re-check open missions; opens nothing else" },
+    { id: "mission-heartbeat", label: "Mission heartbeat key (ATLAS_MISSION_TICK_TOKEN)", configured: set(env.ATLAS_MISSION_TICK_TOKEN), scope: "Lets the heartbeat timer (Cloudflare cron, GitHub as backup) ask Atlas to re-check open missions; opens nothing else" },
     { id: "production-keys", label: "Production agent keys (PRODUCTION_AGENT_KEYS)", configured: set(env.PRODUCTION_AGENT_KEYS), scope: "One key per agent, own repository only" },
   ];
 }
