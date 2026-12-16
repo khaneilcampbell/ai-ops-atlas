@@ -1,0 +1,78 @@
+cases:
+  - id: continue
+    expect: pass
+    because: Results are verified and direct, every metric matches its formula.
+    output:
+      campaign: Night scenes holiday promo
+      channel: Etsy Ads
+      period: 2027-12-01 to 2027-12-14
+      spend_usd: 20
+      spend_source: Etsy Ads billing, verified by Khaneil
+      results:
+        impressions: { value: 4000, basis: verified, source: Etsy Ads report }
+        clicks: { value: 80, basis: verified, source: Etsy Ads report }
+        orders: { value: 8, basis: verified, source: Etsy sales feed }
+        revenue_usd: { value: 56, basis: verified, source: Etsy sales feed }
+      metrics: { ctr: 0.02, conversion_rate: 0.1, cost_per_customer_usd: 2.5, roas: 2.8 }
+      attribution: direct
+      verdict: continue
+      lessons:
+        - { text: Holiday scenes converted at 10%; test the same scenes at $9., verification: unverified }
+  - id: inconclusive
+    expect: pass
+    because: 'Orders are unknown: metrics that need them are null and the verdict is inconclusive.'
+    output:
+      campaign: Stream overlay launch post
+      channel: Reddit
+      period: 2027-01-03 to 2027-01-10
+      spend_usd: 0
+      spend_source: no paid spend
+      results:
+        impressions: { value: null, basis: unknown, source: '' }
+        clicks: { value: 40, basis: verified, source: link analytics }
+        orders: { value: null, basis: unknown, source: '' }
+        revenue_usd: { value: null, basis: unknown, source: '' }
+      metrics: { ctr: null, conversion_rate: null, cost_per_customer_usd: null, roas: null }
+      attribution: unknown
+      verdict: inconclusive
+      lessons: []
+  - id: wrong-roas
+    expect: fail
+    because: Return on ad spend does not match revenue divided by spend.
+    output:
+      campaign: Night scenes holiday promo
+      channel: Etsy Ads
+      period: 2027-12-01 to 2027-12-14
+      spend_usd: 20
+      spend_source: Etsy Ads billing
+      results:
+        impressions: { value: 4000, basis: verified, source: Etsy Ads report }
+        clicks: { value: 80, basis: verified, source: Etsy Ads report }
+        orders: { value: 8, basis: verified, source: Etsy sales feed }
+        revenue_usd: { value: 56, basis: verified, source: Etsy sales feed }
+      metrics: { ctr: 0.02, conversion_rate: 0.1, cost_per_customer_usd: 2.5, roas: 5 }
+      attribution: direct
+      verdict: continue
+      lessons: []
+  - id: stop-without-evidence
+    expect: fail
+    because: A stop verdict needs verified orders and revenue with direct attribution.
+    output:
+      campaign: Stream overlay launch post
+      channel: Reddit
+      period: 2027-01-03 to 2027-01-10
+      spend_usd: 10
+      spend_source: Reddit Ads billing
+      results:
+        impressions: { value: 2000, basis: verified, source: Reddit Ads report }
+        clicks: { value: 20, basis: verified, source: Reddit Ads report }
+        orders: { value: 0, basis: unknown, source: '' }
+        revenue_usd: { value: null, basis: unknown, source: '' }
+      metrics: { ctr: 0.01, conversion_rate: 0, cost_per_customer_usd: null, roas: null }
+      attribution: assisted
+      verdict: stop
+      lessons:
+        - { text: Reddit does not work., verification: verified }
+rubric:
+  - Lessons name one change for the next campaign.
+  - The verdict reads as a budget decision Khaneil can act on.

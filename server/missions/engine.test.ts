@@ -304,7 +304,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
   });
 
   it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {
-    type Env = { task_key: string; work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string; allowed_tools: string[]; upstream_results?: { task_key: string; summary: string; sources: { url: string }[] }[] };
+    type Env = { task_key: string; work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string; allowed_tools: string[]; upstream_results?: { task_key: string; summary: string; sources: { url: string }[]; assumptions: string[]; risks: string[] }[] };
     const sent: Env[] = [];
     const adapter = { configured: true, supports: (w: string) => ["research.market", "research.competitors", "requirements.customer"].includes(w), dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
     const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
@@ -326,6 +326,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
       schema_version: SCHEMA_VERSION, message_id: "orch-market-3428", mission_id: e.mission_id, task_id: e.task_id,
       source_department: "product_growth", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
       message_type: "completion_report", objective: "Shortlist", status: "completed", summary: "Seven candidates: stream overlay packs, planners and trackers, spreadsheet templates, creator media kits and three more, each with a demand signal.", findings: [], deliverable_ids: deliverables,
+      assumptions: ["Etsy search volume stands in for demand"], risks: [{ risk: "Overlay market is crowded", likelihood: "high", impact: "medium", mitigation: "Compare prices first" }],
       evidence_refs: [{ kind: "url", ref: "https://example.com/overlays", title: "Overlay pricing" }], dependencies: [], approval_required: false,
       correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
     }, { role: "agent" });
@@ -337,6 +338,18 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
       expect(x.upstream_results).toHaveLength(1);
       expect(x.upstream_results![0]).toMatchObject({ task_key: "market", sources: [{ url: "https://example.com/overlays" }] });
       expect(x.upstream_results![0].summary).toMatch(/stream overlay packs/);
+    }
+    // Handoff contract: across departments the receiving step gets the sender's assumptions and risks,
+    // and the handoff record states what the receiver must meet (its own acceptance criteria).
+    const customer = next.find((x) => x.work === "requirements.customer")!;
+    const competitors = next.find((x) => x.work === "research.competitors")!;
+    const crossDept = [customer, competitors].filter((x) => x.upstream_results![0].assumptions.length);
+    expect(crossDept.length).toBeGreaterThan(0);
+    for (const x of crossDept) {
+      expect(x.upstream_results![0].assumptions).toEqual(["Assumption: Etsy search volume stands in for demand"]);
+      expect(x.upstream_results![0].risks[0]).toMatch(/^Risk \(likelihood high, impact medium\): Overlay market is crowded Mitigation: Compare prices first$/);
+      const [h] = await db.query<{ findings: string[] }>("SELECT findings FROM atlas.department_handoffs WHERE to_task_id = $1 AND message_type = 'task_handoff'", [x.task_id]);
+      expect(h.findings.some((f) => f.startsWith("Accept when: "))).toBe(true);
     }
     // Claire can search the web for public reviews and questions now.
     expect(next.find((x) => x.work === "requirements.customer")!.allowed_tools).toContain("research.web_search");

@@ -134,12 +134,25 @@ describe("decision engine", () => {
     expect(r.conditions?.note).toBe("Keep the title as written");
   });
 
+  it("records the agent's confidence and when the outcome is reviewed, and refuses a proposal without them", async () => {
+    const d = await createProposal(db, sampleProposal({ confidence: "low", reviewInDays: 45 }), AGENT, NOW);
+    expect(d.confidence).toBe("low");
+    expect(d.reviewOn).toBe(new Date(NOW + 45 * 86_400_000).toISOString().slice(0, 10));
+    const bare: Record<string, unknown> = { ...sampleProposal() };
+    delete bare.confidence;
+    delete bare.reviewInDays;
+    await expect(createProposal(db, bare, AGENT, NOW)).rejects.toMatchObject({ status: 422, problems: expect.arrayContaining([expect.stringMatching(/Confidence/), expect.stringMatching(/reviewInDays/)]) });
+    await expect(createProposal(db, sampleProposal({ reviewInDays: 3 }), AGENT, NOW)).rejects.toMatchObject({ status: 422 });
+  });
+
   it("revision, rejection, deferral and cancel all change the lifecycle", async () => {
     const a = await awaiting();
     await expect(decide(db, a.id, { verdict: "request_revision" }, "Khaneil", NOW)).rejects.toMatchObject({ status: 422 });
     expect((await decide(db, a.id, { verdict: "request_revision", note: "Shorter page" }, "Khaneil", NOW)).state).toBe("revision_requested");
 
-    const b = await createProposal(db, sampleProposal({ reviewers: [] }), AGENT, NOW);
+    // An agent's recommendation needs an independent reviewer; Khaneil's own proposal may go straight to him.
+    await expect(createProposal(db, sampleProposal({ reviewers: [] }), AGENT, NOW)).rejects.toMatchObject({ status: 422 });
+    const b = await createProposal(db, sampleProposal({ reviewers: [] }), OWNER, NOW);
     expect((await submitProposal(db, b.id, AGENT, NOW)).state).toBe("awaiting_approval");
     const deferred = await decide(db, b.id, { verdict: "defer", deferDays: 2 }, "Khaneil", NOW);
     expect(deferred.state).toBe("awaiting_approval");

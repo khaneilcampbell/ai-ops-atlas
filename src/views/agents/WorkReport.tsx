@@ -11,6 +11,8 @@ import {
   type Basis, type WorkReport as Report, type WorkReportAutonomy, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportMetric, type WorkReportOrg, type MetricStatus,
 } from "../../selfReports/workReport";
 import { AgentMemoryPanel, DbSource } from "../tasks/MemoryPanels";
+import { useGradeEvidence } from "../../organization/academyClient";
+import { reportRole } from "../../organization/companyView";
 import "../../styles/workReport.css";
 
 // The agent's daily work report inside Atlas (Khaneil, 2026-12-04): the same report the Data Intelligence
@@ -89,7 +91,7 @@ export function WorkReport({ agentId, agentName }: { agentId: string; agentName:
       {!current && <p className="wr-note bad">The report's data file wasn't stored, so there is nothing to draw. The Library shows why.</p>}
       {current && !shown && <div className="muted small" aria-busy="true">Loading…</div>}
       {shown && "error" in shown && <p className="wr-note bad" role="alert">{shown.error}</p>}
-      {shown && "report" in shown && <ReportBody r={shown.report} />}
+      {shown && "report" in shown && <ReportBody r={shown.report} agentId={agentId} />}
     </div>
   );
 }
@@ -125,7 +127,7 @@ function FileButton({ label, icon, detail, data }: { label: string; icon: "exter
  * attention beside the next actions, then every detail folded into one line that says what is inside.
  * Reports without the workforce figures (before Dec 5, 2026) keep the older layout.
  */
-function ReportBody({ r }: { r: Report }) {
+function ReportBody({ r, agentId }: { r: Report; agentId: string }) {
   const d = r.detail;
   if (!d || d.metrics.length === 0) return <LegacyBody r={r} />;
   const name = firstName(r.agent);
@@ -154,6 +156,7 @@ function ReportBody({ r }: { r: Report }) {
         <div>
           <div className="wr-banner-name">{p?.name || r.agent}</div>
           <div className="wr-banner-sub">{[p?.position || d.title, p?.department || d.org?.team, p?.manager, p?.authorization].filter(Boolean).join(" · ")}</div>
+          <RoleStrip agentId={agentId} />
         </div>
         {i?.summary.verdict && <span className={`wr-verdict-chip ${VERDICT_CLASS[i.summary.verdict] ?? "unknown"}`}>{i.summary.verdict}</span>}
       </div>
@@ -247,6 +250,23 @@ function ReportBody({ r }: { r: Report }) {
 }
 
 /** One figure block in the strip; a figure that could not be counted shows a dash and why. */
+/** Profession, function, company objectives and grade (Enterprise Intelligence, layout A). */
+export function RoleStrip({ agentId }: { agentId: string }) {
+  const ev = useGradeEvidence();
+  const role = reportRole(agentId, ev.state === "ready" ? ev.assessments : []);
+  if (!role) return null;
+  const shown = role.objectives.slice(0, 3);
+  return (
+    <div className="wr-role">
+      <span className="wr-role-chip">{role.profession}</span>
+      <span className="wr-role-chip">{role.func}</span>
+      {shown.map((o) => <span key={o} className="wr-role-chip obj">{o}</span>)}
+      {role.objectives.length > shown.length && <span className="wr-role-chip obj" title={role.objectives.join(", ")}>+{role.objectives.length - shown.length}</span>}
+      <span className="wr-role-grade" title="Grades come only from independent, evidenced assessments">Grade: {role.grade}</span>
+    </div>
+  );
+}
+
 function StripTile({ m, label }: { m: WorkReportMetric | undefined; label: string }) {
   const v = m ? figure(m) : null;
   return (

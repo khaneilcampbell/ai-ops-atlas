@@ -83,6 +83,7 @@ interface Row {
   proposal_version: number;
   expires_at: unknown;
   deferred_until: unknown;
+  review_on: unknown;
   created_at: unknown;
   updated_at: unknown;
 }
@@ -90,7 +91,7 @@ interface Row {
 const COLS = `id, code, kind, state, state_reason, decision, rationale, area, goal_id, mission_id, objective, decision_owner,
   proposing_agent, reviewers, problem, recommendation, options, evidence, assumptions, benefits, costs, risks, dependencies,
   action_plan, max_cost_usd, success_criteria, verification_method, approval_requirements, reassess_if, conditions,
-  approval_id, plan_hash, proposal_version, expires_at, deferred_until, created_at, updated_at`;
+  approval_id, plan_hash, proposal_version, expires_at, deferred_until, review_on, created_at, updated_at`;
 
 const json = <T>(v: unknown, fallback: T): T => {
   if (v == null) return fallback;
@@ -107,6 +108,12 @@ const iso = (v: unknown): string | null => (v == null ? null : new Date(v as str
 const num = (v: unknown): number => Number(v ?? 0);
 
 /** The proposal as the agent wrote it, rebuilt from the row (for change detection). */
+function confidenceOf(r: Row): ProposalInput["confidence"] | null {
+  const c = json<{ label: string; confidence?: string }[]>(r.options, []).find((o) => o.label === "Recommended")?.confidence;
+  return c === "low" || c === "medium" || c === "high" ? c : null;
+}
+const reviewOnOf = (r: Row): string | null => (r.review_on == null ? null : new Date(r.review_on as string | Date).toISOString().slice(0, 10));
+
 function inputOf(r: Row): ProposalInput {
   const alts = json<{ label: string; why_not?: string }[]>(r.options, []).filter((o) => o.label !== "Recommended");
   return {
@@ -131,6 +138,8 @@ function inputOf(r: Row): ProposalInput {
     verificationMethod: r.verification_method ?? "",
     reassessIf: json(r.reassess_if, []),
     expiresInDays: 7,
+    confidence: confidenceOf(r) ?? "low",
+    reviewInDays: 30,
   };
 }
 
@@ -156,6 +165,8 @@ export function view(r: Row): DecisionView {
     problem: r.problem,
     recommendation: r.recommendation,
     alternatives: inputOf(r).alternatives,
+    confidence: confidenceOf(r),
+    reviewOn: reviewOnOf(r),
     evidence: json(r.evidence, []),
     assumptions: json(r.assumptions, []),
     benefits: r.benefits,
@@ -238,7 +249,8 @@ function columns(p: ProposalInput) {
     reviewers: JSON.stringify(p.reviewers),
     problem: p.problem,
     // The 0010 journal's options column keeps the recommendation and its alternatives side by side.
-    options: JSON.stringify([{ label: "Recommended", why_not: "" }, ...p.alternatives]),
+    // Confidence rides on the recommendation's own entry, so no column is needed.
+    options: JSON.stringify([{ label: "Recommended", why_not: "", confidence: p.confidence }, ...p.alternatives]),
     evidence: JSON.stringify(p.evidence),
     assumptions: JSON.stringify(p.assumptions),
     benefits: p.benefits,
@@ -264,6 +276,9 @@ export async function createProposal(db: Db, raw: unknown, actor: string, now: n
   if (!parsed.ok) throw new DecisionRefusal("The proposal isn't complete.", 422, parsed.problems);
   const p = parsed.value;
   if (actor !== OWNER && actor !== p.proposingAgent) throw new DecisionRefusal("An agent can only file proposals in its own name.", 403);
+  // Independent review (Enterprise Intelligence section 11): an agent's recommendation names at least one
+  // reviewer other than itself (parseProposal refuses self-review). Khaneil's own proposals may skip it.
+  if (actor !== OWNER && !p.reviewers.length) throw new DecisionRefusal("An agent's proposal needs at least one independent reviewer.", 422, ["Name at least one reviewer."]);
   const hash = await planHash(p.actionPlan);
   const c = columns(p);
   return db.tx(async (t) => {
@@ -271,16 +286,17 @@ export async function createProposal(db: Db, raw: unknown, actor: string, now: n
       `INSERT INTO atlas.decisions (kind, code, state, state_reason, decision, rationale, recommendation, area, goal_id, mission_id, objective,
          decision_owner, proposing_agent, reviewers, problem, options, evidence, assumptions, benefits, costs, risks, dependencies, action_plan,
          max_cost_usd, success_criteria, verification_method, approval_requirements, reassess_if, expected_outcome, plan_hash, proposal_version,
-         expires_at, origin, created_by, updated_by)
+         expires_at, origin, created_by, updated_by, review_on)
        VALUES ('proposal', 'DEC-' || lpad(nextval('atlas.decision_code_seq')::text, 3, '0'), 'draft', 'Drafted', $1, $2, $3, $4, $5, $6, $7,
          $8, $9, $10::jsonb, $11, $12::jsonb, $13::jsonb, $14::jsonb, $15, $16::jsonb, $17::jsonb, $18::jsonb, $19::jsonb,
-         $20, $21::jsonb, $22, $23, $24::jsonb, $25, $26, 1, $27, $28, $29, $29)
+         $20, $21::jsonb, $22, $23, $24::jsonb, $25, $26, 1, $27, $28, $29, $29, $30::date)
        RETURNING ${COLS}`,
       [
         c.decision, c.rationale, c.recommendation, c.area, c.goal_id, c.mission_id, c.objective,
         OWNER, c.proposing_agent, c.reviewers, c.problem, c.options, c.evidence, c.assumptions, c.benefits, c.costs, c.risks, c.dependencies, c.action_plan,
         planMaxCost(p.actionPlan), c.success_criteria, c.verification_method, approvalRequirements(p), c.reassess_if, c.expected_outcome, hash,
         new Date(now + p.expiresInDays * DAY).toISOString(), actor === OWNER ? "owner" : "agent", actor,
+        new Date(now + p.reviewInDays * DAY).toISOString().slice(0, 10),
       ],
     );
     await event(t, r, "proposal.created", actor, null, "draft", null, { planHash: hash });
@@ -395,13 +411,14 @@ export async function reviseProposal(db: Db, id: string, raw: unknown, actor: st
          costs = $14::jsonb, risks = $15::jsonb, dependencies = $16::jsonb, action_plan = $17::jsonb, max_cost_usd = $18,
          success_criteria = $19::jsonb, verification_method = $20, reassess_if = $21::jsonb, expected_outcome = $22, plan_hash = $23,
          approval_requirements = $24, expires_at = $25, updated_by = $26,
-         proposal_version = proposal_version + $27, version = version + 1
+         proposal_version = proposal_version + $27, version = version + 1, review_on = $28::date
        WHERE id = $1`,
       [
         r.id, c.decision, c.recommendation, c.area, c.goal_id, c.mission_id, c.objective, c.reviewers, c.problem, c.options, c.evidence,
         c.assumptions, c.benefits, c.costs, c.risks, c.dependencies, c.action_plan, planMaxCost(p.actionPlan), c.success_criteria,
         c.verification_method, c.reassess_if, c.expected_outcome, hash, approvalRequirements(p),
         new Date(now + p.expiresInDays * DAY).toISOString(), actor, changed.length ? 1 : 0,
+        new Date(now + p.reviewInDays * DAY).toISOString().slice(0, 10),
       ],
     );
     const before = r.state;

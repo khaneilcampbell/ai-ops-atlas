@@ -1,0 +1,67 @@
+cases:
+  - id: fit
+    expect: pass
+    because: Two verified signals beat their thresholds and one of them is paid repeat purchases.
+    output:
+      product: Night scene print NS-001
+      segment: Etsy buyers of digital wall art
+      period: 2027-01-01 to 2027-02-28
+      signals:
+        - { signal: Paid orders, metric: orders in 60 days, value: 14, threshold: 10, basis: verified, source: Etsy sales feed, verified by Khaneil }
+        - { signal: Repeat buyers, metric: share of buyers who bought again, value: 0.21, threshold: 0.15, basis: verified, source: Etsy sales feed, verified by Khaneil }
+        - { signal: Unprompted requests, metric: buyer messages asking for a new scene, value: null, threshold: 3, basis: unknown, source: '' }
+      verdict: fit
+      next_test: Raise the price by $2 on the next two listings and check the paid orders hold.
+  - id: not-yet-measurable
+    expect: pass
+    because: 'No verified values yet: the honest verdict is not measurable, with the next test named.'
+    output:
+      product: Night scene print NS-001
+      segment: Etsy buyers of digital wall art
+      period: 2027-01-01 to 2027-01-14
+      signals:
+        - { signal: Paid orders, metric: orders in 60 days, value: null, threshold: 10, basis: unknown, source: '' }
+        - { signal: Repeat buyers, metric: share of buyers who bought again, value: null, threshold: 0.15, basis: unknown, source: '' }
+        - { signal: Favorites, metric: favorites per 100 views, value: 4, threshold: 3, basis: estimate, source: listing stats screenshot }
+      verdict: not_yet_measurable
+      next_test: Keep the listing live for 60 days and record every paid order.
+  - id: fit-on-likes
+    expect: fail
+    because: Fit claimed with no verified money signal.
+    output:
+      product: Night scene print NS-001
+      segment: Etsy buyers of digital wall art
+      period: 2027-01-01 to 2027-02-28
+      signals:
+        - { signal: Favorites, metric: favorites per 100 views, value: 6, threshold: 3, basis: verified, source: Etsy stats }
+        - { signal: Views, metric: views in 60 days, value: 900, threshold: 500, basis: verified, source: Etsy stats }
+        - { signal: Paid orders, metric: orders in 60 days, value: null, threshold: 10, basis: unknown, source: '' }
+      verdict: fit
+      next_test: Scale.
+  - id: unknown-as-zero
+    expect: fail
+    because: An unknown value is written as zero and the verified signal has no source.
+    output:
+      product: Night scene print NS-001
+      segment: Etsy buyers of digital wall art
+      period: 2027-01-01 to 2027-02-28
+      signals:
+        - { signal: Paid orders, metric: orders in 60 days, value: 3, threshold: 10, basis: verified, source: '' }
+        - { signal: Repeat buyers, metric: share of buyers who bought again, value: 0, threshold: 0.15, basis: unknown, source: '' }
+        - { signal: Unprompted requests, metric: buyer messages, value: null, threshold: 3, basis: unknown, source: '' }
+      verdict: no_fit
+      next_test: Try a new segment.
+  - id: too-few-signals
+    expect: fail
+    because: Fit is judged on at least three signals.
+    output:
+      product: Night scene print NS-001
+      segment: Etsy buyers of digital wall art
+      period: 2027-01-01 to 2027-02-28
+      signals:
+        - { signal: Paid orders, metric: orders in 60 days, value: 14, threshold: 10, basis: verified, source: Etsy sales feed }
+      verdict: not_yet_measurable
+      next_test: ''
+rubric:
+  - Thresholds read as set before the values were measured.
+  - The next test would actually change the verdict.

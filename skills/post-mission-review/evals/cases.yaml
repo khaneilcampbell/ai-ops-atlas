@@ -1,0 +1,65 @@
+cases:
+  - id: partly-met
+    expect: pass
+    because: One criterion met with evidence, one missed; the miss has a root cause and an owned, dated action.
+    output:
+      mission: ATLAS-008
+      objective: OBJ-01
+      outcome: partly_met
+      criteria:
+        - { criterion: Shortlist of at least five products with demand evidence, met: true, evidence: mission_deliverables research.market (n8n execution 3428) }
+        - { criterion: Competitor comparison for the shortlisted products, met: false, evidence: compared AI templates instead of the shortlist }
+      went_well: [Market research found seven candidates with sources.]
+      went_wrong: [The competitor step compared the wrong products.]
+      root_causes: [The competitor step ran in parallel with market research and never received the shortlist.]
+      actions:
+        - { action: Make competitor research depend on market research and pass its results, owner: claude-code, due: "2026-12-17" }
+      lessons:
+        - { text: Research steps that build on a shortlist must wait for it., verification: unverified }
+  - id: met
+    expect: pass
+    because: Every criterion met with evidence; no root cause needed.
+    output:
+      mission: ATLAS-010
+      objective: OBJ-01
+      outcome: met
+      criteria:
+        - { criterion: Listing published, met: true, evidence: Etsy listing 1234 live, checked by Khaneil }
+      went_well: [Published on time.]
+      went_wrong: []
+      root_causes: []
+      actions: []
+      lessons: []
+  - id: wrong-outcome
+    expect: fail
+    because: A missed criterion means the mission was not met.
+    output:
+      mission: ATLAS-008
+      objective: OBJ-01
+      outcome: met
+      criteria:
+        - { criterion: Shortlist, met: true, evidence: n8n execution 3428 }
+        - { criterion: Competitor comparison, met: false, evidence: wrong products }
+      went_well: []
+      went_wrong: []
+      root_causes: [Parallel steps.]
+      actions: [{ action: Fix order, owner: claude-code, due: "2026-12-17" }]
+      lessons: []
+  - id: blame-no-action
+    expect: fail
+    because: A miss with no owned, dated action, met without evidence, and a lesson marked verified by its author.
+    output:
+      mission: ATLAS-008
+      objective: OBJ-01
+      outcome: partly_met
+      criteria:
+        - { criterion: Shortlist, met: true, evidence: '' }
+        - { criterion: Customer requirements, met: false, evidence: hypotheses only }
+      went_well: []
+      went_wrong: [Claire did a bad job.]
+      root_causes: []
+      actions: [{ action: Do better, owner: '', due: soon }]
+      lessons: [{ text: Claire is weak., verification: verified }]
+rubric:
+  - Root causes name a process, data, tool or plan problem, never a person.
+  - Actions are small enough to finish by their due date.

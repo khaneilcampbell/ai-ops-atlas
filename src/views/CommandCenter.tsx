@@ -3,6 +3,7 @@ import "../styles/command-center.css";
 import { AgentAvatar, useAgentIdentity } from "../components/AgentIdentity";
 import { ExternalLink } from "../components/bits";
 import { Icon } from "../components/Icon";
+import { CompanyJourney } from "./commandCenter/CompanyJourney";
 import { ProductDiscoveryMission } from "./commandCenter/ProductDiscovery";
 import { useIntel } from "../intel/state";
 import { fetchOutputs, fetchTextPreview, fileUrl, libraryAvailability, openLibrary, openOnMac } from "../library/client";
@@ -129,6 +130,7 @@ export function CommandCenterView() {
         <p>AI Agent Operations · Orchestration · Execution</p>
         <IntelligenceCoreChip />
       </header>
+      <CompanyJourney />
       <div className="cc-mission-tabs" role="tablist" aria-label="Missions">
         {MISSIONS.map((m) => (
           <button key={m.id} type="button" role="tab" aria-selected={tab === m.id} className={tab === m.id ? "on" : ""} onClick={() => setTab(m.id)}>

@@ -193,3 +193,30 @@
   .pd-step:nth-child(4n)::after { display: none; }
   .pd-facts div { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
 }
+
+/* Company view (Enterprise Intelligence, layout A "Journey", Khaneil 2026-12-16). */
+.cc-co-off { color: var(--on-dark-2); font-size: var(--text-xs); }
+.cc-co-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-bottom: var(--space-6); }
+.cc-co-answers > div { background: var(--forest-700); border: 1px solid var(--forest-line); border-radius: var(--radius-sm); padding: var(--space-5) var(--space-6); display: flex; flex-direction: column; gap: var(--space-1); }
+.cc-co-answers b { font-family: var(--serif); font-size: var(--text-5xl); font-weight: 400; color: var(--gold); }
+.cc-co-answers small, .cc-co-step small, .cc-co-fns small, .cc-co-note { color: var(--on-dark-2); font-size: var(--text-sm); }
+.cc-co-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.cc-co-step { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: var(--space-5); align-items: center; background: var(--forest-700); border: 1px solid var(--forest-line); border-radius: var(--radius-sm); padding: var(--space-4) var(--space-6); }
+.cc-co-step > div { display: flex; flex-direction: column; min-width: 0; }
+.cc-co-step b { font-weight: 500; font-size: var(--text-md); }
+.cc-co-n { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--gold); color: var(--gold); display: grid; place-items: center; font-size: var(--text-sm); font-weight: 600; }
+.cc-co-st { font-size: var(--text-xs); border-radius: var(--radius-pill); padding: var(--space-1) var(--space-5); border: 1px solid currentColor; white-space: nowrap; }
+.cc-co-st.good { color: #a9d3a6; } /* design-ok: light green on forest, as .wr-verdict-chip.good */
+.cc-co-st.warn { color: var(--gold); }
+.cc-co-st.bad { color: #e6a59a; } /* design-ok: light red on forest, as .wr-verdict-chip.bad */
+.cc-co-st.muted { color: var(--on-dark-2); }
+.cc-co-more { margin-top: var(--space-6); }
+.cc-co-more summary { cursor: pointer; color: var(--gold); font-size: var(--text-md); margin-bottom: var(--space-4); }
+.cc-co-fns { list-style: none; margin: var(--space-6) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4); }
+.cc-co-fns li { display: flex; flex-direction: column; background: var(--forest-700); border: 1px solid var(--forest-line); border-radius: var(--radius-sm); padding: var(--space-4) var(--space-6); }
+.cc-co-note { margin: var(--space-6) 0 0; }
+@media (max-width: 700px) {
+  .cc-co-answers { grid-template-columns: minmax(0, 1fr); }
+  .cc-co-step { grid-template-columns: 24px minmax(0, 1fr); }
+  .cc-co-st { grid-column: 2; justify-self: start; }
+}

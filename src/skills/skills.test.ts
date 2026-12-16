@@ -38,11 +38,13 @@ describe("skill registry", () => {
     expect(SKILL_REGISTRY.problems).toEqual([]);
   });
 
-  it("holds the 10 foundational skills, Andre's 4 business skills, approved, and 50 planned departmental skills", () => {
+  it("holds the 10 foundational skills, 6 business skills, 1 executive skill, approved, and 50 planned departmental skills", () => {
     expect(approved.map((s) => s.id).sort()).toEqual(folders.sort());
     expect(approved.filter((s) => s.category === "foundational")).toHaveLength(10);
-    expect(approved.filter((s) => s.category === "business").map((s) => s.id).sort()).toEqual(["commercial-viability-assessment", "outcome-evaluation", "profitability-modeling", "revenue-performance-analysis"]);
-    expect(approved).toHaveLength(14);
+    expect(approved.filter((s) => s.category === "business").map((s) => s.id).sort()).toEqual(["campaign-evaluation", "commercial-viability-assessment", "outcome-evaluation", "product-market-fit", "profitability-modeling", "revenue-performance-analysis"]);
+    // Enterprise Intelligence Phase 2 SOPs (2026-12-16): product-market fit, campaign evaluation, post-mission review.
+    expect(approved.filter((s) => s.category === "executive").map((s) => s.id)).toEqual(["post-mission-review"]);
+    expect(approved).toHaveLength(17);
     expect(SKILL_REGISTRY.skills.filter((s) => s.status === "planned")).toHaveLength(50);
   });
 
