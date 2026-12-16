@@ -114,3 +114,12 @@ verified record shows it.
 ## Phase 4 (2026-12-16)
 
 Khaneil picked layout A (Journey) in Atlas colors. The Command Center opens with a Company section: three answers (objectives with an active initiative, functions with a lead, agents independently graded), the eight objectives as numbered steps (Not measured until a measurement is on record), and functions and grades folded. Initiative status reads the Benjaire objective goals the Business tab already uses. Each Intelligence Report banner shows profession, function, objectives and grade (`src/organization/companyView.ts`).
+
+### Grades from the Academy (2026-12-16, after #712 merged)
+- `src/organization/academyGrades.ts` maps Academy evidence (`GET academy/agents/<id>/evidence`) to grade
+  assessments. A scenario that the rules grader passed and Khaneil didn't reject credits only
+  `domain_knowledge` and `practical_competency`, at the scenario's level. The other eight criteria need
+  their own graders or verified mission work, so no agent can reach a grade from scenarios alone.
+- `src/organization/academyClient.ts` reads the evidence for every enrolled agent on the hosted page
+  (the route is owner-only). It reads "off" on the Mac app and while migration 0019 isn't applied (503).
+- Both the Company section and the Intelligence Report role strip use it.

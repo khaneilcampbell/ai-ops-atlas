@@ -11,6 +11,7 @@ import {
   type Basis, type WorkReport as Report, type WorkReportAutonomy, type WorkReportDatabase, type WorkReportDay, type WorkReportDetail, type WorkReportMetric, type WorkReportOrg, type MetricStatus,
 } from "../../selfReports/workReport";
 import { AgentMemoryPanel, DbSource } from "../tasks/MemoryPanels";
+import { useGradeEvidence } from "../../organization/academyClient";
 import { reportRole } from "../../organization/companyView";
 import "../../styles/workReport.css";
 
@@ -251,7 +252,8 @@ function ReportBody({ r, agentId }: { r: Report; agentId: string }) {
 /** One figure block in the strip; a figure that could not be counted shows a dash and why. */
 /** Profession, function, company objectives and grade (Enterprise Intelligence, layout A). */
 export function RoleStrip({ agentId }: { agentId: string }) {
-  const role = reportRole(agentId);
+  const ev = useGradeEvidence();
+  const role = reportRole(agentId, ev.state === "ready" ? ev.assessments : []);
   if (!role) return null;
   const shown = role.objectives.slice(0, 3);
   return (

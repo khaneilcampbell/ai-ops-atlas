@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useObjectiveGoals } from "../../business/objectiveClient";
+import { useGradeEvidence } from "../../organization/academyClient";
 import { companyView, OBJECTIVE_STATE_LABEL, type ObjectiveStep } from "../../organization/companyView";
 
 // Company view in the Command Center (Enterprise Intelligence section 15). Layout A "Journey",
@@ -23,7 +24,9 @@ function Step({ o, n }: { o: ObjectiveStep; n: number }) {
 export function CompanyJourney() {
   const { goals } = useObjectiveGoals();
   const rows = goals.state === "ready" ? goals.rows : null;
-  const v = useMemo(() => companyView(rows), [rows]);
+  const ev = useGradeEvidence();
+  const assessments = ev.state === "ready" ? ev.assessments : undefined;
+  const v = useMemo(() => companyView(rows, assessments), [rows, assessments]);
   const a = v.answers;
   return (
     <section className="cc-card cc-company" aria-label="Company">
@@ -31,7 +34,7 @@ export function CompanyJourney() {
       <div className="cc-co-answers">
         <div><b>{a.objectives}</b><small>{a.objectivesNote}</small></div>
         <div><b>{a.functions}</b><small>{a.functionsNote}</small></div>
-        <div><b>{a.graded}</b><small>{a.gradedNote}</small></div>
+        <div><b>{a.graded}</b><small>{a.gradedNote}{(ev.state === "off" || ev.state === "error") && <> · {ev.message}</>}</small></div>
       </div>
       <ol className="cc-co-steps">{v.objectives.slice(0, 4).map((o, i) => <Step key={o.id} o={o} n={i + 1} />)}</ol>
       <details className="cc-co-more">
