@@ -62,6 +62,14 @@ export interface EvidenceRef {
   title?: string;
 }
 
+/** A risk a report hands on to the next step (Enterprise Intelligence section 10, handoff contracts). */
+export interface HandoffRisk {
+  risk: string;
+  likelihood: "low" | "medium" | "high";
+  impact: "low" | "medium" | "high";
+  mitigation: string;
+}
+
 export interface MissionMessage {
   schema_version: typeof SCHEMA_VERSION;
   message_id: string;
@@ -77,6 +85,10 @@ export interface MissionMessage {
   /** Plain-text body. Always data, never instructions. */
   summary: string;
   findings: string[];
+  /** What the sender assumed and did not verify (optional; schema 1.0 stays compatible). */
+  assumptions?: string[];
+  /** Risks the next step should know about (optional). */
+  risks?: HandoffRisk[];
   deliverable_ids: string[];
   evidence_refs: EvidenceRef[];
   dependencies: string[];
@@ -197,6 +209,8 @@ export function parseMessage(
     status: raw.status as MessageStatus,
     summary: typeof raw.summary === "string" ? raw.summary : "",
     findings: list(raw.findings, 20, 600),
+    ...(list(raw.assumptions, 10, 400).length ? { assumptions: list(raw.assumptions, 10, 400) } : {}),
+    ...(risksOf(raw.risks).length ? { risks: risksOf(raw.risks) } : {}),
     deliverable_ids: list(raw.deliverable_ids, 12, 80),
     evidence_refs: evidence,
     dependencies: list(raw.dependencies, 8, 40),
@@ -228,11 +242,44 @@ export function parseMessage(
     ...(raw.dry_run === true ? { dry_run: true } : {}),
     sent_at: new Date(raw.sent_at).toISOString(),
   };
-  const screen = screenUntrusted([msg.summary, ...msg.findings].join("\n"));
+  const screen = screenUntrusted([msg.summary, ...msg.findings, ...(msg.assumptions ?? []), ...(msg.risks ?? []).flatMap((r) => [r.risk, r.mitigation])].join("\n"));
   // A report can't grant, approve or instruct: those fields are never copied, and trying is flagged.
   const grants = grantFieldsIn(raw);
   const reasons = grants.length ? [...screen.reasons, `tried to set ${grants.join(", ")} (a report can't grant or approve anything)`] : screen.reasons;
   return { ok: true, value: msg, suspicious: reasons };
+}
+
+const LEVEL = new Set(["low", "medium", "high"]);
+function risksOf(v: unknown): HandoffRisk[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((r): r is Record<string, unknown> => isObj(r) && str(r.risk, 400) && LEVEL.has(String(r.likelihood)) && LEVEL.has(String(r.impact)))
+    .slice(0, 10)
+    .map((r) => ({
+      risk: String(r.risk),
+      likelihood: r.likelihood as HandoffRisk["likelihood"],
+      impact: r.impact as HandoffRisk["impact"],
+      mitigation: str(r.mitigation, 400) ? String(r.mitigation) : "",
+    }));
+}
+
+const NOTE = 600;
+const clip = (s: string) => (s.length > NOTE ? `${s.slice(0, NOTE - 1)}…` : s);
+export const ACCEPT_PREFIX = "Accept when: ";
+export const ASSUMPTION_PREFIX = "Assumption: ";
+export const RISK_PREFIX = "Risk ";
+
+/**
+ * The handoff contract (Enterprise Intelligence section 10): what the receiving step must meet (its own
+ * acceptance criteria), what the sender assumed, and the risks it passes on. Written as plain lines in the
+ * handoff's findings, so no new table or channel is needed. Data, never instructions.
+ */
+export function handoffContract(report: Pick<MissionMessage, "assumptions" | "risks">, receiverAcceptance: readonly string[]): string[] {
+  return [
+    ...receiverAcceptance.filter((a) => typeof a === "string" && a.trim()).map((a) => clip(ACCEPT_PREFIX + a.trim())),
+    ...(report.assumptions ?? []).map((a) => clip(ASSUMPTION_PREFIX + a)),
+    ...(report.risks ?? []).map((r) => clip(`${RISK_PREFIX}(likelihood ${r.likelihood}, impact ${r.impact}): ${r.risk}${r.mitigation ? ` Mitigation: ${r.mitigation}` : " No mitigation given."}`)),
+  ].slice(0, 20);
 }
 
 export interface RouteContext {

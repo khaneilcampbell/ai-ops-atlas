@@ -68,8 +68,11 @@ import {
   type ValidRequest,
 } from "../../src/missions/planner";
 import {
+  ASSUMPTION_PREFIX,
   checkRoute,
+  handoffContract,
   parseMessage,
+  RISK_PREFIX,
   SCHEMA_VERSION,
   type MissionMessage,
 } from "../../src/missions/protocol";
@@ -204,6 +207,9 @@ export interface UpstreamResult {
   verified: boolean;
   summary: string;
   sources: { url: string; title: string }[];
+  /** The sender's assumptions and risks from its handoff to this step (handoff contract). */
+  assumptions: string[];
+  risks: string[];
 }
 
 const MAX_UPSTREAM = 4;
@@ -221,6 +227,16 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
       ORDER BY d.deliverable_key, d.version DESC`,
     [t.id],
   );
+  const notes = new Map<string, string[]>();
+  if (rows.length) {
+    const handoffs = await db.query<{ plan_key: string; findings: unknown }>(
+      `SELECT p.plan_key, h.findings FROM atlas.department_handoffs h JOIN atlas.mission_tasks p ON p.id = h.from_task_id
+        WHERE h.to_task_id = $1 AND h.message_type = 'task_handoff' AND h.dry_run = false`,
+      [t.id],
+    );
+    for (const h of handoffs) notes.set(h.plan_key, [...(notes.get(h.plan_key) ?? []), ...json<string[]>(h.findings, [])]);
+  }
+  const noteOf = (key: string, prefix: string) => (notes.get(key) ?? []).filter((f) => typeof f === "string" && f.startsWith(prefix)).slice(0, 10);
   return rows
     .filter((r) => (r.summary ?? "").trim())
     .slice(0, MAX_UPSTREAM)
@@ -234,6 +250,8 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
         .filter((e) => e?.kind === "url" && typeof e.ref === "string" && e.ref.startsWith("https://"))
         .slice(0, MAX_UPSTREAM_SOURCES)
         .map((e) => ({ url: String(e.ref).slice(0, 500), title: String(e.title ?? "").slice(0, 200) })),
+      assumptions: noteOf(r.plan_key, ASSUMPTION_PREFIX),
+      risks: noteOf(r.plan_key, RISK_PREFIX),
     }));
 }
 
@@ -2224,7 +2242,7 @@ async function complete(
       objective: x.title,
       status: "completed",
       summary: short(`${t.title} → ${x.title}`, 4000),
-      findings: [],
+      findings: handoffContract(msg, json<string[]>(x.acceptance, [])),
       deliverable_ids: json<string[]>(t.deliverables, []),
       evidence_refs: msg.evidence_refs.slice(0, 10),
       dependencies: [t.plan_key],
