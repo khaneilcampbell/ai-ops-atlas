@@ -1,1 +1,1 @@
-- 2026-12-16 · Path to First Revenue: you now confirm the business requirements on a card at the start, and that lets the market, competitor and customer research run live instead of stopping at step 1 (#728)
+- 2026-12-16 · Fixed "Atlas hit an unexpected error" when planning a new mission: the site couldn't read past mission scores. Already fixed in the live database today; this records it, and a new check catches a missing permission like this before it ships (#PR)
