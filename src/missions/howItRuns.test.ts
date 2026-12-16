@@ -36,7 +36,7 @@ describe("How it will run, above Approve", () => {
     expect(h.groups.map((g) => g.status)).toEqual(["ready", "dry_run_only"]);
     const dryOnly = h.groups.find((g) => g.status === "dry_run_only")!.tasks.join(" | ");
     // Only the three research steps have a live adapter today; Andre's, Mateo's, Marcus's and Sofia's run in a dry run only.
-    expect(dryOnly).toBe("Set the business requirements for a first product | Model startup costs, unit economics, break-even and revenue scenarios | Recommend a commerce platform and digital fulfillment plan | Review the money assumptions and financial exposure (read-only) | Assess commercial viability and rank go/no-go | Consolidate the recommendation and implementation roadmap");
+    expect(dryOnly).toBe("Model startup costs, unit economics, break-even and revenue scenarios | Recommend a commerce platform and digital fulfillment plan | Review the money assumptions and financial exposure (read-only) | Assess commercial viability and rank go/no-go | Consolidate the recommendation and implementation roadmap");
     expect(ready.tasks).toEqual([
       "Shortlist product opportunities with demand evidence",
       "Compare existing listings: price, reviews and positioning",
