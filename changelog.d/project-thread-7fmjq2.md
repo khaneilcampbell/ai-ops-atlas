@@ -1,1 +1,1 @@
-- 2026-12-16 · Atlas now knows it runs Benjaire LLC: eight company objectives, seven departments with charters, and a professional profile for every agent. Each live mission task carries the agent's profession, the objectives it serves and when to escalate, and a task with no clear outcome or success test is sent back instead of run
+- 2026-12-16 · Path to First Revenue: you now confirm the business requirements on a card at the start, and that lets the market, competitor and customer research run live instead of stopping at step 1 (#PR)

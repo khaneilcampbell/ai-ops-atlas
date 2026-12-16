@@ -1318,6 +1318,8 @@ agents:
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Commercial Director role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
       - at: 2026-12-11
         event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Sofia sets the business requirements and consolidates the recommendation and roadmap; the separate pricing step moved into Andre's unit economics. Dry run only for these steps"
+      - at: 2026-12-16
+        event: "Path to First Revenue: the business requirements step became Khaneil's confirm card (he set them in his Dec 16 directive and no live n8n step writes them), so the research can run live. Sofia still consolidates the recommendation and roadmap (dry run only)"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
