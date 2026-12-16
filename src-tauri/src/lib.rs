@@ -96,6 +96,8 @@ pub fn run() {
             live::live_security,
             live::live_health,
             live::live_data_overview,
+            live::live_owner_read,
+            live::live_owner_act,
             live::live_registry_sheet,
             library::library_list,
             library::library_output,
