@@ -378,6 +378,8 @@ agents:
         event: "Activation sprint: Product Discovery run by hand (n8n execution 1847, no model calls) read benjaire.com and filed a draft brief (Flow CRM Bridge add-on, confidence low, demand unproven) plus source log in the Output Library for Khaneil's review"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Product Strategy role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-16
+        event: "Enterprise Intelligence Framework (Khaneil, 2026-12-16): Atlas now sends her professional brief (Product manager and market research analyst, Commercial Division lead, company objectives OBJ-01..03) with each live mission task, and the Mission Orchestrator (published n8n version fad33fa6, Khaneil approved) gives it to Claude as the system prompt. Pinned test execution 3422 passed with no model call; no live task has used it yet. Grants and Level 1 unchanged"
     permissions:
       - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
       - 'Gmail tool email_kc_report: sends only to benjaireco@gmail.com (n8n Gmail credential)'

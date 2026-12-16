@@ -47,7 +47,7 @@ Priority 1 is highest impact on verified business outcomes.
 | 3 | Strategy registry | Life charter (pillars, principles), BJR objectives, programs | Done P1 | No company level; objectives not versioned as company strategy | COMPANY + OBJ-01..08, versioned, linked to BJR/programs | src/organization/company.ts | — | Low | Test: 8 objectives, every initiative real, no personal goals | 1 |
 | 4 | Departments | essentialRoles teams, mission departments (two maps reconciled Dec 11) | Done P1 | No charters, KPIs, authority, escalation per department | 7 functions with full charter over existing teams | src/organization/functions.ts | — | Low | Test: every field set and pointing at real agents, objectives, capabilities | 1 |
 | 5 | Professional profiles | Catalog contract (purpose, KPIs, authority), identity, grants | Done P1 | No profession, knowledge, method, escalation, development | 14 professions + STAFF record per agent; profile assembled from the one home of each part | professions.ts, staff.ts, staffIndex.data.ts, brief.ts | — | Low | Test: every AI agent has a profile; tools == grants | 1 |
-| 5 | Profiles influence runtime | Envelope carried title/objective only; n8n prompt "You are <agent id>" | Partial | n8n prompt doesn't read the brief yet | Envelope `professional_brief` (Done P1); orchestrator uses it as system prompt | engine.ts; n8n rCZxvlIzXlXCSr1c | Khaneil OK (production n8n) | Medium | Next live task shows the brief in the Claude call | 1 |
+| 5 | Profiles influence runtime | Envelope carried title/objective only; n8n prompt "You are <agent id>" | Done P1 | — | Envelope `professional_brief`; orchestrator sends it as Claude's system prompt (n8n version fad33fa6, Khaneil approved 2026-12-16; pinned test execution 3422) | engine.ts; n8n rCZxvlIzXlXCSr1c | #727 deployed for briefs to be sent | Medium | Next live task shows the brief in the Claude call | 1 |
 | 9 | 8 pre-execution questions, reject ill-defined work | Readiness of agents, approval gates | Done P1 | Ill-defined tasks were sent | assignmentReadiness refuses no outcome / no acceptance / no profile / no tool | brief.ts, engine.ts prepareLive | — | Low | Engine + unit tests | 1 |
 | 8 | Competency grades P1–P5 | Academy maturity L0–4 (#712 open), Dec 15 grades report | Partial | No P-grade; no rule that grades never touch permissions | gradeOf from independent evidenced assessments, role caps, no permission imports | src/organization/grades.ts | #712 merge + 0019 for stored assessments | Low | Test: self-grading ignored, Not assessed by default | 2 |
 | 7 | Academy | #712: domains, competencies, scenarios, migration 0019 | Partial | Not merged; curricula not per profession | Map professions' disciplines to Academy domains; Andre baseline (~$0.30) | academy/, src/academy | #712 | Low | Andre assessed by a grader ≠ Andre | 2 |
@@ -88,11 +88,11 @@ verified record shows it.
   check and the professional brief on every live mission task.
 - Files: `src/organization/*`, `server/missions/engine.ts` (prepareLive, MissionEnvelope),
   `src/consistency/agdc.test.ts` (new side tables), this document.
-- Database: none. Workflows: none changed yet (orchestrator change proposed, needs Khaneil's OK).
+- Database: none. Workflows: Atlas | Organizational Mission Orchestrator (rCZxvlIzXlXCSr1c) published version fad33fa6 on Khaneil's OK: when a task carries `professional_brief`, it becomes Claude's system prompt; tasks without one run as before. Pinned test execution 3422 (no model call) showed the brief in `request.system`.
 - Security: grades import no permission code; profile tools equal grants; founder-office agents get
   no company objectives and company agents get no personal scope. Authority is still enforced by
   grants and approval gates on the server, not by the brief.
 - Resource use: no model calls, no n8n executions. Brief adds at most 3,500 characters (~900 tokens,
   about $0.002 at Sonnet input prices) to a live task's Claude call.
-- Next: Phase 1b, orchestrator reads the brief (n8n). Phase 2, Academy #712 merged and Andre's
+- Next: Phase 2, Academy #712 merged and Andre's
   baseline assessment feeding grades.ts.
