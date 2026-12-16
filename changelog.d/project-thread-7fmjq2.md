@@ -1,1 +1,1 @@
-- 2026-12-16 · Fixed "Atlas hit an unexpected error" when planning a new mission: the site couldn't read past mission scores. Already fixed in the live database today; this records it, and a new check catches a missing permission like this before it ships (#PR)
+- 2026-12-16 · Fixed "Atlas hit an unexpected error" when planning a new mission: the site couldn't read past mission scores. Already fixed in the live database today; this records it, and a new check catches a missing permission like this before it ships (#729)
