@@ -8,7 +8,7 @@ const p = sampleProposal() as unknown as ProposalInput;
 const decision = (over: Partial<DecisionView> = {}): DecisionView => ({
   id: "d1", code: "DEC-001", kind: "proposal", state: "awaiting_approval", stateLabel: "Awaiting approval", stateReason: null, title: p.title, area: "career",
   goalId: null, missionId: null, objective: p.objective, decisionOwner: "owner", proposingAgent: p.proposingAgent, reviewers: p.reviewers, problem: p.problem,
-  recommendation: p.recommendation, alternatives: p.alternatives, evidence: p.evidence, assumptions: [], benefits: p.benefits, costs: p.costs, risks: p.risks,
+  recommendation: p.recommendation, confidence: "medium", reviewOn: null, alternatives: p.alternatives, evidence: p.evidence, assumptions: [], benefits: p.benefits, costs: p.costs, risks: p.risks,
   dependencies: [], actionPlan: p.actionPlan.map((a) => ({ ...a, targetSystem: "GitHub", expectedChange: "", verificationMethod: "", rollback: "" })), maxCostUsd: 0,
   successCriteria: p.successCriteria, verificationMethod: p.verificationMethod, approvalRequirements: null, reassessIf: [], conditions: null, approvalId: null, version: 1,
   expiresAt: "2026-12-18T12:00:00Z", deferredUntil: null, createdAt: null, updatedAt: null, ...over,
