@@ -729,7 +729,7 @@ describe("owner routes", () => {
 });
 
 describe("live dispatch (Phase 2)", () => {
-  type Sent = { task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; allowed_tools: string[]; callback_path: string; mission_id: string; correlation_id: string };
+  type Sent = { professional_brief?: string; acceptance: string[]; task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; allowed_tools: string[]; callback_path: string; mission_id: string; correlation_id: string };
   function mockAdapter(answers: Array<"accepted" | "refused" | "unknown"> = ["accepted"]) {
     const sent: Sent[] = [];
     let i = 0;
@@ -778,6 +778,13 @@ describe("live dispatch (Phase 2)", () => {
     expect(e.nonce.length).toBeGreaterThanOrEqual(32);
     for (const tool of e.allowed_tools) expect(AGENT_GRANTS["benjaire-product-lab"]).toContain(tool);
     expect(t.state).toBe("dispatching");
+    // The professional brief travels with the task (Enterprise Intelligence Framework): who Leila is,
+    // the company objectives her work serves, her method, and when she must stop and escalate.
+    expect(e.acceptance.length).toBeGreaterThan(0);
+    expect(e.professional_brief).toMatch(/Leila Haddad, Product Innovation Lead at Benjaire LLC, Commercial Division/);
+    expect(e.professional_brief).toMatch(/OBJ-02 Identify and validate profitable market opportunities/);
+    expect(e.professional_brief).toMatch(/Stop and escalate/);
+    expect(e.professional_brief!.length).toBeLessThanOrEqual(3500);
     // The nonce itself is never stored, only its hash.
     const raw = JSON.stringify(await db.query("SELECT * FROM atlas.mission_tasks WHERE id = $1", [e.task_id]));
     expect(raw).not.toContain(e.nonce);
