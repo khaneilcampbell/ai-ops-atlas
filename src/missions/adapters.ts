@@ -22,8 +22,10 @@ export interface LiveAdapter {
 
 const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
 /** The one-call research step, published 2026-11-30 (version 070535a1). Republished 2026-12-14 (Khaneil's OK)
- *  so research sent from Product & Growth runs too (teams decide); rollback is publishing 070535a1 again. */
-const BUSINESS_OPS_VERSION = "b4f3b9ff-a5c4-423d-a8d5-dc6dc1cff0bd";
+ *  so research sent from Product & Growth runs too (teams decide); rollback is publishing 070535a1 again.
+ *  2026-12-16 (Khaneil's OK): fad33fa6 sends the professional brief as the system prompt; a4fff6ca adds the
+ *  earlier steps' results (envelope upstream_results) to the prompt. Rollback: publish fad33fa6. */
+const BUSINESS_OPS_VERSION = "a4fff6ca-eec5-4cff-89e7-440f3a83b212";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },

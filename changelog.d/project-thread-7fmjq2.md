@@ -1,1 +1,1 @@
-- 2026-12-16 · Fixed "Atlas hit an unexpected error" when planning a new mission: the site couldn't read past mission scores. Already fixed in the live database today; this records it, and a new check catches a missing permission like this before it ships (#729)
+- 2026-12-16 · Path to First Revenue research works as a chain: Leila's shortlist comes first, then the competitor and customer steps read it, and Claire can now search the web for real reviews and questions instead of guessing (#730)

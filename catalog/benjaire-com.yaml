@@ -1665,8 +1665,10 @@ agents:
         event: 'Drafts customer requirements in live organizational missions (Business Operations), one Claude call a task with no web access. Contacting clients stays Khaneil''s approval. Runs only when live missions are switched on'
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Client Inquiry Manager became Client Relations Specialist, in the Business Operations team. Its id, desk and building are unchanged"
+      - at: 2026-12-16
+        event: "Path to First Revenue (ATLAS-008, Khaneil's OK): customer requirements now use web search (at most 5 searches) for public reviews and questions, and run after Leila's shortlist, reading it. Before this the step had no evidence and could only guess"
     permissions:
-      - 'Atlas missions: Claude drafts of customer requirements inside Atlas, no web access and no outside writes (AGENT_GRANTS)'
+      - 'Atlas missions: Claude drafts of customer requirements inside Atlas, with web search for public reviews and questions (added 2026-12-16), no outside writes (AGENT_GRANTS)'
       - Otherwise none of its own; it acts through the permissions listed on each automation it owns
     registry:
       identity:

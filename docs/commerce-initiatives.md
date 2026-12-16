@@ -40,8 +40,9 @@ second mission.
 
 1. Yusuf plans. Khaneil confirms the business requirements on a card ($50 ceiling, $100 from 5
    customers, digital only), which also authorizes the three research steps (2026-12-16).
-2. Leila researches demand and competing listings, and Claire turns customer inquiries and reviews into
-   requirements. These three run in parallel.
+2. Leila shortlists products with demand evidence. Then, reading that shortlist (2026-12-16), Leila
+   compares competing listings and Claire turns public reviews and questions into requirements, with
+   web search.
 3. Khaneil confirms the shortlist is copyright-safe before any numbers are worked out.
 4. Andre models startup costs, unit economics, break-even and revenue scenarios
    (`skills/profitability-modeling`). Mateo recommends a platform and fulfillment plan.
