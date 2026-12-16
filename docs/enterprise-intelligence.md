@@ -39,7 +39,7 @@ Corporate functions are a logical layer over existing teams and departments, not
 
 ## Gap analysis and implementation matrix
 
-Status: **Exists** (reuse), **Partial** (extend), **Gap** (build), **Done P1** (built in Phase 1).
+Status: **Exists** (reuse), **Partial** (extend), **Gap** (build), **Done P1** / **Done P2–3** (built in that phase).
 Priority 1 is highest impact on verified business outcomes.
 
 | # | Directive area | Existing capability | Status | Gap | Required improvement | Components | Depends on | Risk | Acceptance | Priority |
@@ -51,10 +51,10 @@ Priority 1 is highest impact on verified business outcomes.
 | 9 | 8 pre-execution questions, reject ill-defined work | Readiness of agents, approval gates | Done P1 | Ill-defined tasks were sent | assignmentReadiness refuses no outcome / no acceptance / no profile / no tool | brief.ts, engine.ts prepareLive | — | Low | Engine + unit tests | 1 |
 | 8 | Competency grades P1–P5 | Academy maturity L0–4 (#712 open), Dec 15 grades report | Partial | No P-grade; no rule that grades never touch permissions | gradeOf from independent evidenced assessments, role caps, no permission imports | src/organization/grades.ts | #712 merge + 0019 for stored assessments | Low | Test: self-grading ignored, Not assessed by default | 2 |
 | 7 | Academy | #712: domains, competencies, scenarios, migration 0019 | Partial | Not merged; curricula not per profession | Map professions' disciplines to Academy domains; Andre baseline (~$0.30) | academy/, src/academy | #712 | Low | Andre assessed by a grader ≠ Andre | 2 |
-| 13 | Skills / SOPs | Skills engine (#669/#672), server skill runner, SKILL.md | Partial | Missing SOPs: unit economics, PMF, campaign evaluation, post-mission review | Add as skills with tests, reuse runner | catalog/skills, src/skills | — | Low | Each skill has inputs, method, checks, tests | 2 |
-| 10 | Handoff contracts | Mission protocol schema 1.0, HANDOFF_INDEX, delegation.ts limits | Partial | Handoffs lack assumptions, acceptance, risks fields | Extend protocol messages (no new channel) | src/missions/protocol.ts | — | Medium (contract) | Schema test; loop/depth limits kept | 3 |
-| 11 | Decision register | atlas.decisions (0017), decision.record capability | Partial | No alternatives/confidence/review-date enforcement; 1 decision in prod | Require the directive's fields on material recommendations; independent review | server/decisions, src/strategy/decisions.ts | 0017 | Medium | A recommendation without alternatives is refused | 3 |
-| 12 | Institutional memory | memory_items, intake (0020), injection quarantine, access lists | Exists | 0 verified items; departmental scopes thin | Scope tags per function; freshness checks | server/memory | — | Medium | Lessons verified by Khaneil appear in briefs | 3 |
+| 13 | Skills / SOPs | Skills engine (#669/#672), server skill runner, SKILL.md; unit economics = profitability-modeling | Done P2–3 | Added product-market-fit, campaign-evaluation, post-mission-review (approved on merge; not yet assigned to agents) | Add as skills with tests, reuse runner | catalog/skills, src/skills | — | Low | Each skill has inputs, method, checks, tests | 2 |
+| 10 | Handoff contracts | Mission protocol schema 1.0, HANDOFF_INDEX, delegation.ts limits | Done P2–3 | Reports may carry `assumptions` and `risks`; each cross-department handoff records the receiver's acceptance, the sender's assumptions and risks (`handoffContract`), and the next step's envelope gets them in `upstream_results`. The n8n orchestrator does not send them yet (needs Khaneil's OK) | Extend protocol messages (no new channel) | src/missions/protocol.ts | — | Medium (contract) | Schema test; loop/depth limits kept | 3 |
+| 11 | Decision register | atlas.decisions (0017), decision.record capability; alternatives already required | Done P2–3 | Proposals now need `confidence` and `reviewInDays` (14–180, sets review_on), and an agent's proposal needs an independent reviewer. No migration: confidence rides on the recommendation's options entry | Require the directive's fields on material recommendations; independent review | server/decisions, src/strategy/decisions.ts | 0017 | Medium | A recommendation without alternatives is refused | 3 |
+| 12 | Institutional memory | memory_items, intake (0020), injection quarantine, access lists | Done P2–3 | Mission knowledge is tagged `function:<scope>` and mission retrieval ranks the same function first; who may read stays with the memory policy. 0 verified items in prod | Scope tags per function; freshness checks | server/memory | — | Medium | Lessons verified by Khaneil appear in briefs | 3 |
 | 14 | Operating rhythm | Mission heartbeat, n8n schedules, health check | Partial | No weekly/monthly business reviews | Budget-aware, idempotent schedules, off until approved | n8n, ops/ | Khaneil OK per schedule | Medium (n8n quota ~155/day) | Each schedule approved before it runs | 4 |
 | 15 | Executive Command Center | Command Center, Operational Intelligence (#643), Today block (#710) | Partial | No company/objective/function view; outcome vs activity mixed | Add company objectives + functions + grades into existing Command Center | src/views | Mockups first (Khaneil picks) | Low | Unmeasured values shown as "Not measured" | 4 |
 | 16 | Professional reports | Intelligence Reports (#714 merged) | Exists | Reports don't show profession, function or objective | Add those fields from profiles | reports | — | Low | Report shows OBJ and function | 4 |
@@ -96,3 +96,18 @@ verified record shows it.
   about $0.002 at Sonnet input prices) to a live task's Claude call.
 - Next: Phase 2, Academy #712 merged and Andre's
   baseline assessment feeding grades.ts.
+
+## Phases 2–3 report (2026-12-16)
+
+- Implemented: three skills (product-market fit, campaign evaluation, post-mission review) with
+  deterministic checks and eval cases; handoff contracts on mission handoffs; confidence, review date
+  and independent review on decision proposals; function tags on mission knowledge.
+- Files: `skills/{product-market-fit,campaign-evaluation,post-mission-review}/`, `catalog/skills/skills.yaml`,
+  `src/skills/quality.ts`, `src/missions/protocol.ts`, `server/missions/engine.ts`, `src/decisions/proposal.ts`,
+  `server/decisions/engine.ts`, `src/missions/knowledge.ts`, `src/organization/staff.ts`, `server/memory/center.ts`.
+- Database: none. Workflows: none changed.
+- Waiting: Academy #712 (conflicts) before grades read assessments; migration 0019 and Andre's baseline
+  (~$0.30) need Khaneil's OK; Command Center and report layout mockups (A/B/C) wait on his pick; the n8n
+  orchestrator could send assumptions and risks in reports (needs OK); operating-rhythm schedules and
+  finance-step adapters need his OK per schedule and spend.
+
