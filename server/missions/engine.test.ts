@@ -303,9 +303,10 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["consolidate", "economics", "finance-review", "fulfillment", "viability"]);
   });
 
-  it("live: once you confirm the requirements, the three research steps are sent and nothing else", async () => {
-    const sent: { task_key?: string; work?: string }[] = [];
-    const adapter = { configured: true, supports: (w: string) => ["research.market", "research.competitors", "requirements.customer"].includes(w), dispatch: async (e: { task_key?: string; work?: string }) => (sent.push(e), { state: "accepted" as const }) };
+  it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {
+    type Env = { task_key: string; work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string; allowed_tools: string[]; upstream_results?: { task_key: string; summary: string; sources: { url: string }[] }[] };
+    const sent: Env[] = [];
+    const adapter = { configured: true, supports: (w: string) => ["research.market", "research.competitors", "requirements.customer"].includes(w), dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
     const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
     const m = await createMission(d, { ...PASSION, mode: "live" as const, budgetUsd: 5 }, OWNER);
     await approvePending();
@@ -316,7 +317,29 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(await approvePending()).toBe(1);
     await advance(d, m.id);
     expect((await task(m.id, "requirements")).state).toBe("completed");
-    expect(sent.map((e) => e.work).sort()).toEqual(["requirements.customer", "research.competitors", "research.market"]);
+    // Only the shortlist goes first, with nothing upstream to read.
+    expect(sent.map((e) => e.work)).toEqual(["research.market"]);
+    expect(sent[0].upstream_results).toBeUndefined();
+    const e = sent[0];
+    const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION, message_id: "orch-market-3428", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "product_growth", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      message_type: "completion_report", objective: "Shortlist", status: "completed", summary: "Seven candidates: stream overlay packs, planners and trackers, spreadsheet templates, creator media kits and three more, each with a demand signal.", findings: [], deliverable_ids: deliverables,
+      evidence_refs: [{ kind: "url", ref: "https://example.com/overlays", title: "Overlay pricing" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    await advance(d, m.id);
+    const next = sent.slice(1);
+    expect(next.map((x) => x.work).sort()).toEqual(["requirements.customer", "research.competitors"]);
+    for (const x of next) {
+      expect(x.upstream_results).toHaveLength(1);
+      expect(x.upstream_results![0]).toMatchObject({ task_key: "market", sources: [{ url: "https://example.com/overlays" }] });
+      expect(x.upstream_results![0].summary).toMatch(/stream overlay packs/);
+    }
+    // Claire can search the web for public reviews and questions now.
+    expect(next.find((x) => x.work === "requirements.customer")!.allowed_tools).toContain("research.web_search");
   });
 });
 

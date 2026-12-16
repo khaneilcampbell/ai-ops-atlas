@@ -189,6 +189,52 @@ export interface MissionEnvelope {
    * readiness check refuses before sending.
    */
   professional_brief?: string;
+  /**
+   * What the steps this one depends on delivered (latest version of each, live work only): so the
+   * competitor and customer steps work on the market shortlist instead of guessing (Khaneil,
+   * 2026-12-16, after ATLAS-008). Agent output, so reference data for the next step, never instructions.
+   */
+  upstream_results?: UpstreamResult[];
+}
+
+export interface UpstreamResult {
+  task_key: string;
+  title: string;
+  agent_id: string;
+  verified: boolean;
+  summary: string;
+  sources: { url: string; title: string }[];
+}
+
+const MAX_UPSTREAM = 4;
+const MAX_UPSTREAM_SUMMARY = 2500;
+const MAX_UPSTREAM_SOURCES = 10;
+
+/** The latest live deliverable of each task this one depends on, trimmed for the envelope. */
+async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
+  const rows = await db.query<{ plan_key: string; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
+    `SELECT DISTINCT ON (d.deliverable_key) p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
+       FROM atlas.mission_dependencies md
+       JOIN atlas.mission_tasks p ON p.id = md.depends_on
+       JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
+      WHERE md.task_id = $1 AND p.state = 'completed'
+      ORDER BY d.deliverable_key, d.version DESC`,
+    [t.id],
+  );
+  return rows
+    .filter((r) => (r.summary ?? "").trim())
+    .slice(0, MAX_UPSTREAM)
+    .map((r) => ({
+      task_key: r.plan_key,
+      title: r.title.slice(0, 200),
+      agent_id: r.created_by,
+      verified: r.verified,
+      summary: (r.summary ?? "").slice(0, MAX_UPSTREAM_SUMMARY),
+      sources: json<{ kind?: string; ref?: string; title?: string }[]>(r.evidence, [])
+        .filter((e) => e?.kind === "url" && typeof e.ref === "string" && e.ref.startsWith("https://"))
+        .slice(0, MAX_UPSTREAM_SOURCES)
+        .map((e) => ({ url: String(e.ref).slice(0, 500), title: String(e.title ?? "").slice(0, 200) })),
+    }));
 }
 
 export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: string } | { state: "unknown"; error: string };
@@ -1633,6 +1679,8 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
     allowedTools: envelope.allowed_tools,
     maxCostUsd: t.max_cost_usd,
   };
+  const upstream = await upstreamResults(db, t);
+  if (upstream.length) envelope.upstream_results = upstream;
   const readiness = assignmentReadiness(assignment);
   if (!readiness.ready) {
     await failAttempt(d, db, m, t, `Not sent: the assignment isn't defined well enough to run. ${readiness.missing.join(" ")}`, false, true);

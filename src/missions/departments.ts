@@ -369,7 +369,9 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "benjaire-inquiry-manager",
     level: 2,
-    tools: DRAFT_TOOLS,
+    // Web search (Khaneil, 2026-12-16): with no inquiries connected, public reviews and questions about
+    // comparable products are the evidence. Without it the step could only guess (ATLAS-008).
+    tools: [...DRAFT_TOOLS, "research.web_search"],
     evidence: true,
     signals:
       /\b(customers?|clients?|requirements?|pain points?|users?|validate|product)\b/i,
