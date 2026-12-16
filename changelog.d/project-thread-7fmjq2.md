@@ -1,1 +1,1 @@
-- 2026-12-16 · Path to First Revenue: you now confirm the business requirements on a card at the start, and that lets the market, competitor and customer research run live instead of stopping at step 1 (#PR)
+- 2026-12-16 · Path to First Revenue: you now confirm the business requirements on a card at the start, and that lets the market, competitor and customer research run live instead of stopping at step 1 (#728)
