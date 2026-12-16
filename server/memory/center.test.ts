@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { forAgent, forOwner, type DataEnv } from "../data/api";
+import { forAgent, forApp, forOwner, type DataEnv } from "../data/api";
 import type { Db } from "../data/db";
 
 // The Memory Intelligence Center's reads (server/memory/center.ts) against PGlite with migrations
@@ -82,6 +82,31 @@ describe("memory center", () => {
     expect(m.usage).toMatchObject({ handedOver: 1, outcomes: { succeeded: 1, failed: 0 } });
     expect(m.timeline.map((t: J) => t.action).sort()).toEqual(["feedback", "search", "search"]);
     expect(r.json).toMatchObject({ truncated: 0, retrievals30d: 1 });
+  });
+});
+
+describe("memory counts per agent", () => {
+  it("counts live memory per agent without its text, for Khaneil and the Mac app's sync key only", async () => {
+    await memory({ agent_id: "repo-intelligence", content: "secret detail" });
+    await memory({ agent_id: "repo-intelligence" });
+    await memory({ agent_id: "benjaire-product-lab" });
+    const retired = await memory({ agent_id: "benjaire-product-lab" });
+    await db.query("UPDATE atlas.memory_items SET retired_at = now() WHERE id = $1", [retired]);
+    await memory({ agent_id: null });
+
+    expect((await agent("memory/by-agent")).status).toBe(403);
+    const r = await owner("memory/by-agent");
+    expect(r.status).toBe(200);
+    expect(r.json.agents.map((a: J) => [a.agentId, a.records])).toEqual([["benjaire-product-lab", 1], ["repo-intelligence", 2]]);
+    expect(JSON.stringify(r.json)).not.toContain("secret detail");
+
+    const SYNC = "s".repeat(40);
+    const app = (key: string, read: "memory" | "health") => forApp(new Request(`${BASE}/api/hooks/app/${read}`, { headers: { authorization: `Bearer ${key}` } }), { ...ENV, USAGE_SYNC_TOKEN: SYNC }, deps(), read);
+    const viaApp = await app(SYNC, "memory");
+    expect(viaApp.status).toBe(200);
+    expect(((await viaApp.json()) as J).agents).toEqual(r.json.agents);
+    expect((await app("wrong".repeat(10), "memory")).status).toBe(401);
+    expect((await app(SYNC, "health")).status).toBe(200);
   });
 });
 

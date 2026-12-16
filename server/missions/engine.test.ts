@@ -27,7 +27,7 @@ import {
   type DryRunScript,
 } from "./engine";
 import { SCHEMA_VERSION } from "../../src/missions/protocol";
-import { forHook, forOwner } from "./api";
+import { appMissionRoute, forApp, forHook, forOwner } from "./api";
 import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
 import { missionMemoryActor } from "../memory/center";
 import { DEFAULT_SETTINGS, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
@@ -263,7 +263,12 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     await advance(d, m.id);
     await startMission(d, m.id, OWNER);
 
-    // Sofia's requirements, then research, then it waits for you to confirm the shortlist is copyright-safe.
+    // You confirm the requirements (that also authorizes the research), then research runs, then it
+    // waits for you to confirm the shortlist is copyright-safe.
+    expect((await task(m.id, "requirements")).state).toBe("awaiting_approval");
+    expect((await task(m.id, "market")).state).toBe("pending");
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
     for (const k of ["requirements", "market", "competitors", "customer"]) expect((await task(m.id, k)).state).toBe("completed");
     expect((await task(m.id, "shortlist-approval")).state).toBe("awaiting_approval");
     for (const k of ["economics", "fulfillment", "finance-review", "viability", "consolidate"]) expect((await task(m.id, k)).state).toBe("pending");
@@ -295,7 +300,46 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     const m = await createMission(d, { ...PASSION, mode: "live" as const }, OWNER);
     const a = m.plan!.strategy!.assignments;
     expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "customer", "market"]);
-    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["consolidate", "economics", "finance-review", "fulfillment", "requirements", "viability"]);
+    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["consolidate", "economics", "finance-review", "fulfillment", "viability"]);
+  });
+
+  it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {
+    type Env = { task_key: string; work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string; allowed_tools: string[]; upstream_results?: { task_key: string; summary: string; sources: { url: string }[] }[] };
+    const sent: Env[] = [];
+    const adapter = { configured: true, supports: (w: string) => ["research.market", "research.competitors", "requirements.customer"].includes(w), dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, { ...PASSION, mode: "live" as const, budgetUsd: 5 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    expect((await task(m.id, "requirements")).state).toBe("awaiting_approval");
+    expect(sent).toEqual([]);
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
+    expect((await task(m.id, "requirements")).state).toBe("completed");
+    // Only the shortlist goes first, with nothing upstream to read.
+    expect(sent.map((e) => e.work)).toEqual(["research.market"]);
+    expect(sent[0].upstream_results).toBeUndefined();
+    const e = sent[0];
+    const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION, message_id: "orch-market-3428", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "product_growth", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      message_type: "completion_report", objective: "Shortlist", status: "completed", summary: "Seven candidates: stream overlay packs, planners and trackers, spreadsheet templates, creator media kits and three more, each with a demand signal.", findings: [], deliverable_ids: deliverables,
+      evidence_refs: [{ kind: "url", ref: "https://example.com/overlays", title: "Overlay pricing" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    await advance(d, m.id);
+    const next = sent.slice(1);
+    expect(next.map((x) => x.work).sort()).toEqual(["requirements.customer", "research.competitors"]);
+    for (const x of next) {
+      expect(x.upstream_results).toHaveLength(1);
+      expect(x.upstream_results![0]).toMatchObject({ task_key: "market", sources: [{ url: "https://example.com/overlays" }] });
+      expect(x.upstream_results![0].summary).toMatch(/stream overlay packs/);
+    }
+    // Claire can search the web for public reviews and questions now.
+    expect(next.find((x) => x.work === "requirements.customer")!.allowed_tools).toContain("research.web_search");
   });
 });
 
@@ -665,6 +709,40 @@ describe("owner routes", () => {
     expect(notices).toHaveLength(1);
   });
 
+  it("lets the Mac app run the owner mission routes with its sync key, and only those", async () => {
+    const SYNC = "s".repeat(40);
+    const env = { USAGE_SYNC_TOKEN: SYNC };
+    const app = (sub: string, key: string | null = SYNC, method = "GET", body?: unknown) =>
+      forApp(new Request(`https://atlas.test/api/hooks/app/missions/${sub}`, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: key ? { authorization: `Bearer ${key}` } : {} }), env, seams(), sub);
+    const created = await app("", SYNC, "POST", ATLAS001);
+    expect(created.status).toBe(201);
+    const { mission } = (await created.json()) as { mission: { id: string; state: string } };
+    const ok = await app("");
+    expect(ok.status).toBe(200);
+    const web = await forOwner(new Request("https://atlas.test/api/missions/overview"), {}, "overview", seams());
+    expect(await ok.json()).toEqual(await web.json());
+    expect((await app(mission.id)).status).toBe(200);
+    expect((await app(`${mission.id}/cancel`, SYNC, "POST", {})).status).toBe(200);
+    expect(((await (await app(mission.id)).json()) as { mission: { state: string } }).mission.state).toBe("CANCELLED");
+    expect((await app("", null)).status).toBe(401);
+    expect((await app("", "wrong".repeat(10))).status).toBe(401);
+    expect((await app(`${mission.id}/cancel`, "wrong".repeat(10), "POST", {})).status).toBe(401);
+    expect((await app("decisions", SYNC, "POST", {})).status).toBe(404);
+    expect((await app("", SYNC, "PUT")).status).toBe(405);
+    expect((await forApp(new Request("https://atlas.test/api/hooks/app/missions", { headers: { authorization: `Bearer ${SYNC}` } }), {}, seams())).status).toBe(503);
+  });
+
+  it("keeps the Mac app's mission routes to a fixed list", () => {
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    expect(appMissionRoute("GET", "")).toBe("overview");
+    expect(appMissionRoute("GET", id)).toBe(id);
+    expect(appMissionRoute("POST", "")).toBe("missions");
+    expect(appMissionRoute("POST", "tick")).toBe("tick");
+    for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
+    expect(appMissionRoute("POST", `${id}/tasks/${id}/retry`)).toBe(`${id}/tasks/${id}/retry`);
+    for (const [m, sub] of [["GET", "learning"], ["GET", "decisions"], ["POST", "decisions"], ["POST", `decisions/${id}/decide`], ["POST", `${id}/delete`], ["POST", "x/start"], ["DELETE", id], ["GET", `${id}/start`]]) expect(appMissionRoute(m, sub)).toBeNull();
+  });
+
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {
     const created = await forOwner(post(ATLAS001), {}, "missions", seams());
     expect(created.status).toBe(201);
@@ -729,7 +807,7 @@ describe("owner routes", () => {
 });
 
 describe("live dispatch (Phase 2)", () => {
-  type Sent = { task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; allowed_tools: string[]; callback_path: string; mission_id: string; correlation_id: string };
+  type Sent = { professional_brief?: string; acceptance: string[]; task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; allowed_tools: string[]; callback_path: string; mission_id: string; correlation_id: string };
   function mockAdapter(answers: Array<"accepted" | "refused" | "unknown"> = ["accepted"]) {
     const sent: Sent[] = [];
     let i = 0;
@@ -778,6 +856,13 @@ describe("live dispatch (Phase 2)", () => {
     expect(e.nonce.length).toBeGreaterThanOrEqual(32);
     for (const tool of e.allowed_tools) expect(AGENT_GRANTS["benjaire-product-lab"]).toContain(tool);
     expect(t.state).toBe("dispatching");
+    // The professional brief travels with the task (Enterprise Intelligence Framework): who Leila is,
+    // the company objectives her work serves, her method, and when she must stop and escalate.
+    expect(e.acceptance.length).toBeGreaterThan(0);
+    expect(e.professional_brief).toMatch(/Leila Haddad, Product Innovation Lead at Benjaire LLC, Commercial Division/);
+    expect(e.professional_brief).toMatch(/OBJ-02 Identify and validate profitable market opportunities/);
+    expect(e.professional_brief).toMatch(/Stop and escalate/);
+    expect(e.professional_brief!.length).toBeLessThanOrEqual(3500);
     // The nonce itself is never stored, only its hash.
     const raw = JSON.stringify(await db.query("SELECT * FROM atlas.mission_tasks WHERE id = $1", [e.task_id]));
     expect(raw).not.toContain(e.nonce);
@@ -1251,6 +1336,19 @@ describe("live dispatch (Phase 2)", () => {
     const ticked = await tick(`Bearer ${key}`);
     expect(ticked.status).toBe(200);
     expect(typeof ((await ticked.json()) as { checked: number }).checked).toBe("number");
+    // The GitHub timer's own key: it opens the tick and nothing else.
+    const beat = "heartbeat-key-heartbeat-key-heartbeat-key";
+    const withBeat = { ...env, ATLAS_MISSION_TICK_TOKEN: beat };
+    const beatTick = (e: { ATLAS_MISSION_TICK_TOKEN?: string; ATLAS_MISSION_CALLBACK_TOKEN?: string }, auth: string) => forHook(new Request("https://atlas.test/api/hooks/mission-tick", { method: "POST", headers: { authorization: auth } }), e, seams, "tick");
+    expect((await beatTick(withBeat, `Bearer ${beat}`)).status).toBe(200);
+    expect((await beatTick(withBeat, `Bearer ${key}`)).status).toBe(200);
+    expect((await beatTick(withBeat, `Bearer ${"y".repeat(40)}`)).status).toBe(401);
+    expect((await beatTick({ ...withBeat, ATLAS_MISSION_TICK_TOKEN: "short" }, "Bearer short")).status).toBe(401);
+    expect((await forHook(new Request("https://atlas.test/api/hooks/mission-message", { method: "POST", body: JSON.stringify(body), headers: { authorization: `Bearer ${beat}` } }), withBeat, seams)).status).toBe(401);
+    // With only the heartbeat key on the site, the tick still runs and messages stay shut.
+    const onlyBeat = { ATLAS_MISSION_TICK_TOKEN: beat };
+    expect((await beatTick(onlyBeat, `Bearer ${beat}`)).status).toBe(200);
+    expect((await forHook(new Request("https://atlas.test/api/hooks/mission-message", { method: "POST", body: JSON.stringify(body), headers: { authorization: `Bearer ${beat}` } }), onlyBeat, seams)).status).toBe(503);
   });
 });
 

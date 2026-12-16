@@ -5,7 +5,7 @@ import type { LedgerState } from "../commerce/journey";
 import type { PaymentTotals } from "../commerce/payments";
 import type { DataHealth } from "./health";
 import type { AgentMemory } from "./memory";
-import type { AskAnswer, MemoryCenter } from "./memoryIntel";
+import type { AskAnswer, MemoryByAgent, MemoryCenter } from "./memoryIntel";
 import type { DataOverview } from "./records";
 
 // The Task Center's view of the Atlas database. The web page asks its own site (/api/data, behind
@@ -57,7 +57,7 @@ export async function fetchOverviewForApp(ask: (command: string) => Promise<unkn
 }
 
 /** Reads the overview on open, every two minutes while visible, and after each decision. */
-export function useDataOverview(): { data: OverviewState; refresh: () => void } {
+export function useDataOverview(enabled = true): { data: OverviewState; refresh: () => void } {
   const [data, setData] = useState<OverviewState>({ state: "loading" });
   const refresh = useCallback(() => {
     fetchOverview()
@@ -65,17 +65,27 @@ export function useDataOverview(): { data: OverviewState; refresh: () => void } 
       .catch((e: unknown) => setData({ state: "error", message: e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e) }));
   }, []);
   useEffect(() => {
+    if (!enabled) return;
     refresh();
     if (!isHostedWeb() && !isTauri()) return;
     const t = setInterval(() => document.visibilityState === "visible" && refresh(), EVERY_MS);
     return () => clearInterval(t);
-  }, [refresh]);
-  useRefreshOnChange(["approval", "memory", "run"], refresh);
+  }, [refresh, enabled]);
+  useRefreshOnChange(["approval", "memory", "run"], refresh, enabled);
   return { data, refresh };
 }
 
-/** Approve or reject one pending request. The key makes a double click count once. */
-export async function decide(id: string, decision: "approve" | "reject", fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+/** Approve and reject buttons on approval requests: the web page, and the Mac app after Touch ID. */
+export const canDecideApprovals = (): boolean => isHostedWeb() || isTauri();
+
+/** Approve or reject one pending request. The key makes a double click count once. On the Mac, Touch ID comes first. */
+export async function decide(id: string, decision: "approve" | "reject", fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<{ ok: boolean; message: string }> {
+  if (app) {
+    const r = await actForApp(`approvals/${id}/decision`, { decision }, `${decision} this Atlas request`, `decide-${id}-${decision}`, ask);
+    if (!r.ok) return { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
+    announceChange(["approval"]);
+    return { ok: true, message: decision === "approve" ? "Approved." : "Rejected." };
+  }
   const r = await fetcher(`/api/data/approvals/${encodeURIComponent(id)}/decision`, {
     method: "POST",
     credentials: "same-origin",
@@ -87,6 +97,20 @@ export async function decide(id: string, decision: "approve" | "reject", fetcher
   if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
   announceChange(["approval"]);
   return { ok: true, message: decision === "approve" ? "Approved." : "Rejected." };
+}
+
+/** Khaneil marks one waiting database task finished or closes it (web page only). Setting the status back reopens it. */
+export async function setTaskStatus(id: string, status: "completed" | "cancelled", fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+  const r = await fetcher("/api/data/records/tasks", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", "idempotency-key": `task-${id}-${status}` },
+    body: JSON.stringify({ id, fields: { status } }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = await answerOf(r);
+  if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+  return { ok: true, message: status === "completed" ? "Marked done." : "Closed." };
 }
 
 export type AgentMemoryState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: AgentMemory };
@@ -188,9 +212,50 @@ export async function correctMemory(id: string, fix: { title?: string; content?:
 
 export type DataHealthState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: DataHealth };
 
-/** The data health baseline (GET /api/data/health, Khaneil only). The web page only: the Mac app's sync key reads the overview alone. */
-export async function fetchDataHealth(fetcher: typeof fetch = fetch): Promise<DataHealthState> {
-  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "Data health shows on the Atlas web page." : "Data health shows on the hosted Atlas page." };
+/** The kinds of owner read the Mac app may make with its sync key (src-tauri live.rs app_read_path). */
+export type AppRead = "health" | "memory" | "missions" | `missions/${string}`;
+
+type Ask = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+/**
+ * One of Khaneil's actions from the Mac app (src-tauri live.rs live_owner_act): the Rust shell checks
+ * the path against its fixed list, asks for Touch ID when the action decides something, then sends it
+ * to /api/hooks/app/<path> with the website sync key. `reason` is the Touch ID prompt's wording.
+ */
+export async function actForApp(path: string, body: unknown, reason: string, idempotencyKey?: string, ask: Ask = invokeWith): Promise<{ ok: boolean; status: number; body: { message?: string } & Record<string, unknown> }> {
+  try {
+    const out = (await ask("live_owner_act", { path, body: body ?? {}, reason, idempotencyKey: idempotencyKey ?? null })) as { status: number; body: unknown } | null;
+    if (out == null) return { ok: false, status: 0, body: { message: "Turn on website sync in Settings → Website sync to do this from the Mac app." } };
+    const b = (out.body && typeof out.body === "object" ? out.body : {}) as { message?: string } & Record<string, unknown>;
+    return { ok: out.status >= 200 && out.status < 300, status: out.status, body: b };
+  } catch (e) {
+    return { ok: false, status: 0, body: { message: e instanceof Error ? e.message : String(e) } };
+  }
+}
+
+/**
+ * One of the Mac app's read-only owner reads, through its Rust shell (live_owner_read, which calls
+ * /api/hooks/app/<kind> with the website sync key). `off` when website sync isn't set up on this Mac.
+ */
+export async function readForApp<T>(kind: AppRead, ask: Ask = invokeWith): Promise<{ state: "ready"; value: T } | { state: "off"; message: string } | { state: "error"; message: string }> {
+  try {
+    const value = await ask("live_owner_read", { kind });
+    if (value == null) return { state: "off", message: "The Mac app reads this through website sync. Turn it on in Settings → Website sync." };
+    return { state: "ready", value: value as T };
+  } catch (e) {
+    return { state: "error", message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+async function invokeWith(command: string, args?: Record<string, unknown>): Promise<unknown> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke(command, args);
+}
+
+/** The data health baseline (GET /api/data/health, Khaneil only). The Mac app reads the same answer with its sync key. */
+export async function fetchDataHealth(fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<DataHealthState> {
+  if (app) return readForApp<DataHealth>("health", ask);
+  if (!isHostedWeb()) return { state: "off", message: "Data health shows on the hosted Atlas page." };
   const r = await fetcher("/api/data/health", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
   if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
@@ -215,6 +280,38 @@ export function useDataHealth(open: boolean): { data: DataHealthState; refresh: 
   }, [open, tick]);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   useRefreshOnChange(["memory", "approval", "run"], refresh, open);
+  return { data, refresh };
+}
+
+export type MemoryByAgentState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: MemoryByAgent };
+
+/**
+ * Live memory counts per agent (GET /api/data/memory/by-agent, Khaneil only), no memory text. The
+ * Mac app reads the same answer with its sync key. Intel's graph uses it to show who writes memory.
+ */
+export async function fetchMemoryByAgent(fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<MemoryByAgentState> {
+  if (app) return readForApp<MemoryByAgent>("memory", ask);
+  if (!isHostedWeb()) return { state: "off", message: "Memory records show on the hosted Atlas page." };
+  const r = await fetcher("/api/data/memory/by-agent", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
+  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  if (!Array.isArray(body.agents)) return { state: "error", message: "The site's answer wasn't memory counts." };
+  return { state: "ready", value: body as unknown as MemoryByAgent };
+}
+
+/** Reads memory counts when `open` turns true, again on `refresh`, and after any memory change. */
+export function useMemoryByAgent(open: boolean): { data: MemoryByAgentState; refresh: () => void } {
+  const [data, setData] = useState<MemoryByAgentState>({ state: "loading" });
+  const refresh = useCallback(() => {
+    fetchMemoryByAgent()
+      .then(setData)
+      .catch((e: unknown) => setData({ state: "error", message: e instanceof Error ? e.message : String(e) }));
+  }, []);
+  useEffect(() => {
+    if (open) refresh();
+  }, [open, refresh]);
+  useRefreshOnChange(["memory"], refresh, open);
   return { data, refresh };
 }
 

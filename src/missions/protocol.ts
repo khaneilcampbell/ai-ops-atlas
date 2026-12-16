@@ -1,5 +1,6 @@
 import { DEPARTMENT_IDS, type DepartmentId } from "./types";
 import { screenUntrusted, type Role } from "./governance";
+import { grantFieldsIn } from "../intelligence/delegation";
 
 // The interdepartmental communication protocol (schema 1.0). Every message between Atlas, Yusuf,
 // departments and n8n workflows is one of these envelopes. Agents never talk to each other
@@ -228,7 +229,10 @@ export function parseMessage(
     sent_at: new Date(raw.sent_at).toISOString(),
   };
   const screen = screenUntrusted([msg.summary, ...msg.findings].join("\n"));
-  return { ok: true, value: msg, suspicious: screen.reasons };
+  // A report can't grant, approve or instruct: those fields are never copied, and trying is flagged.
+  const grants = grantFieldsIn(raw);
+  const reasons = grants.length ? [...screen.reasons, `tried to set ${grants.join(", ")} (a report can't grant or approve anything)`] : screen.reasons;
+  return { ok: true, value: msg, suspicious: reasons };
 }
 
 export interface RouteContext {

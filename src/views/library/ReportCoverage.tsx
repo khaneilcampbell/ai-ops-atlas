@@ -24,7 +24,7 @@ export function ReportCoverage({ onAgent }: { onAgent: (agent: string) => void }
     (async () => {
       const all: OutputSummary[] = [];
       for (let page = 1; page <= MAX_PAGES; page++) {
-        const res = await fetchOutputs({ q: "work report", page }, ctl.signal);
+        const res = await fetchOutputs({ q: "work-report", page }, ctl.signal);
         all.push(...res.outputs);
         if (page * res.pageSize >= res.total) break;
       }
@@ -41,15 +41,15 @@ export function ReportCoverage({ onAgent }: { onAgent: (agent: string) => void }
   const counts = rows.reduce((n, r) => ({ ...n, [r.freshness]: (n[r.freshness] ?? 0) + 1 }), {} as Partial<Record<Freshness, number>>);
 
   return (
-    <section className="ilib-reports" aria-label="Agent work reports">
-      <h3>Agent work reports</h3>
+    <section className="ilib-reports" aria-label="Agent Intelligence Reports">
+      <h3>Agent Intelligence Reports</h3>
       <p className="lib-sub">
-        Every agent is covered by a daily work report built from its recorded runs: {Object.keys(SELF_REPORTS.slots).length} agents file their own, and {coverage.length - Object.keys(SELF_REPORTS.slots).length} automations and skills are included in their owner's report.
+        Every agent is covered by a daily Agent Intelligence Report from the Atlas Data Intelligence Center, built from its recorded runs and work: {Object.keys(SELF_REPORTS.slots).length} agents file their own, and {coverage.length - Object.keys(SELF_REPORTS.slots).length} automations and skills are included in their owner's report.
         {outputs && ` ${counts.current ?? 0} on time, ${counts.late ?? 0} late, ${counts.none ?? 0} with no report yet.`}
       </p>
       {missing.length > 0 && <p className="lib-banner warn">Not covered by any report: {missing.map((m) => m.id).join(", ")}. Give each a report time or an owner.</p>}
-      {error && <p className="lib-sub">Couldn't read the work reports: {error}</p>}
-      {!outputs && !error && <p className="lib-sub">Reading work reports…</p>}
+      {error && <p className="lib-sub">Couldn't read the Intelligence Reports: {error}</p>}
+      {!outputs && !error && <p className="lib-sub">Reading Intelligence Reports…</p>}
       {outputs && (
         <ul className="ilib-report-list">
           {rows.map((r) => {

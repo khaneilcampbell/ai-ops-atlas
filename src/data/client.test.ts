@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchOverviewForApp } from "./client";
+import { decide, fetchDataHealth, fetchMemoryByAgent, fetchOverviewForApp } from "./client";
 
 // The Mac app reads the database overview through its Rust shell (live_data_overview); these check
 // how each answer becomes a card state. The web page's path is covered by the visual check.
@@ -28,5 +28,46 @@ describe("fetchOverviewForApp", () => {
       throw "The site refused live updates (401): The sync key doesn't match the site's USAGE_SYNC_TOKEN.";
     });
     expect(down).toEqual({ state: "error", message: expect.stringContaining("USAGE_SYNC_TOKEN") });
+  });
+});
+
+// Intel > System Health on the Mac: database health and memory counts come through live_owner_read.
+describe("the Mac app's owner reads", () => {
+  const never = (() => {
+    throw new Error("no fetch");
+  }) as unknown as typeof fetch;
+
+  it("reads data health with the sync key", async () => {
+    const health = { checkedAt: "2026-12-15T08:00:00Z", runs: { total: 4, windowHours: 24 } };
+    const asked: unknown[] = [];
+    const r = await fetchDataHealth(never, true, async (c, a) => (asked.push([c, a]), health));
+    expect(asked).toEqual([["live_owner_read", { kind: "health" }]]);
+    expect(r).toEqual({ state: "ready", value: health });
+    expect((await fetchDataHealth(never, true, async () => null)).state).toBe("off");
+  });
+
+  it("reads memory counts per agent, and refuses an answer that isn't them on the web", async () => {
+    const counts = { generatedAt: "2026-12-15T08:00:00Z", agents: [{ agentId: "repo-intelligence", records: 3, lastAt: null }] };
+    expect(await fetchMemoryByAgent(never, true, async () => counts)).toEqual({ state: "ready", value: counts });
+    expect(await fetchMemoryByAgent(never, true, async () => Promise.reject(new Error("boom")))).toEqual({ state: "error", message: "boom" });
+  });
+});
+
+describe("approval decisions from the Mac app", () => {
+  const never = (() => {
+    throw new Error("no fetch");
+  }) as unknown as typeof fetch;
+  const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+
+  it("asks Touch ID through live_owner_act with a repeat-safe key", async () => {
+    const asked: unknown[] = [];
+    const r = await decide(id, "approve", never, true, async (c, a) => (asked.push([c, a]), { status: 200, body: {} }));
+    expect(r).toEqual({ ok: true, message: "Approved." });
+    expect(asked).toEqual([["live_owner_act", { path: `approvals/${id}/decision`, body: { decision: "approve" }, reason: "approve this Atlas request", idempotencyKey: `decide-${id}-approve` }]]);
+  });
+
+  it("shows the site's refusal and a cancelled Touch ID", async () => {
+    expect(await decide(id, "reject", never, true, async () => ({ status: 409, body: { message: "Already decided." } }))).toEqual({ ok: false, message: "Already decided." });
+    expect(await decide(id, "approve", never, true, async () => Promise.reject(new Error("Touch ID didn't confirm it, so nothing was sent")))).toEqual({ ok: false, message: "Touch ID didn't confirm it, so nothing was sent" });
   });
 });

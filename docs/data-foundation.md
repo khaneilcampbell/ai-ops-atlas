@@ -21,6 +21,7 @@ read-only report built from PostgreSQL, never a second place to edit facts.
 | --- | --- |
 | Schema `db/migrations/0001_atlas_core.sql` (+ `.down.sql`), role `db/roles.sql`, runner `scripts/db-migrate.mjs` | Built. Tested on PostgreSQL 16 and on PGlite in CI. |
 | Data API `server/data/` behind `functions/api/data/[[path]].ts` (Access) and `functions/api/hooks/data/[[path]].ts` (agent keys) | Built and tested (`server/data/data.test.ts`, 20 tests). |
+| Task Center "Waiting tasks" (`src/views/tasks/WaitingJourney.tsx`, rules in `src/tasks/triage.ts`, server `server/data/taskTriage.ts`) | Built. The overview answer carries `waiting`: every open task with its lane (needs Khaneil, with an agent, replaced, may be out of date, no owner). Khaneil can mark one done or close it on the web page. When a task is filed, a queued, agent-filed, unconfirmed periodic task that the new one replaces is set to `cancelled` with a note; set its status back to `queued` to reopen. Nothing starts a workflow. |
 | Task Center "Atlas database" card (`src/views/tasks/DatabaseCard.tsx`) | Built. The web page reads `/api/data` (Access); the Mac app reads `/api/hooks/data-overview` with its website sync key, read-only (approve or reject on the web page). |
 | A PostgreSQL database, the Hyperdrive config, the `ATLAS_DB` binding, `nodejs_compat`, `ATLAS_DATA_KEYS` | **Not set up.** Until they are, the card says "Not set up" and the API answers 503. |
 | The example n8n workflow (task writer) | **Not built in n8n.** The node sequence is below. |
@@ -105,6 +106,14 @@ with the website sync key (`USAGE_SYNC_TOKEN`, the same key it uses for n8n runs
 It answers the same overview as `GET /api/data/overview` and nothing else; it can't write, and the
 app shows approvals with "Approve or reject this on the Atlas web page". No database password, Supabase
 key or agent key is ever in the app.
+
+For Intel → System Health it also reads three fixed owner answers with the same key, GET only, at
+`/api/hooks/app/health` (same as `GET /api/data/health`), `/api/hooks/app/memory` (same as
+`GET /api/data/memory/by-agent`: live memory counts per agent, no memory text) and
+`/api/hooks/app/missions` (same as `GET /api/missions/overview`). The Rust shell's `live_owner_read`
+only knows those three names (and one mission's detail). Since 2026-12-15 the Mac app also starts,
+approves and stops missions and decides approvals with the same key, after Touch ID: see
+`docs/organizational-missions.md` (Phase 3) for the fixed list.
 
 | Method and path | Who | What |
 | --- | --- | --- |

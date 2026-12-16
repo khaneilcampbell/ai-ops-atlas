@@ -17,7 +17,8 @@
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
 //   /api/hooks/mission-message   n8n, with ATLAS_MISSION_CALLBACK_TOKEN (forHook below)
-//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key (forHook "tick")
+//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key or the tick-only
+//                                ATLAS_MISSION_TICK_TOKEN the GitHub timer holds (forHook "tick")
 
 import { isUuid } from "../../src/data/records";
 import { MISSION_CHANGES, noteChange } from "../changes";
@@ -78,6 +79,8 @@ import type { MissionRequest } from "../../src/missions/types";
 
 export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv {
   LIVE?: D1;
+  /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
+  USAGE_SYNC_TOKEN?: string;
 }
 
 export interface Seams {
@@ -382,6 +385,47 @@ async function ownerRoute(
 
 const MAX_MESSAGE = 64_000;
 
+const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]);
+
+/**
+ * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed
+ * list mirrored by src-tauri live.rs app_action_path: read the overview or one mission; create one,
+ * run the reconciliation pass, start, pause, resume, cancel, accept, close or advance one, or retry
+ * one task. Decisions, proposals and their actions stay on the web page.
+ */
+export function appMissionRoute(method: string, sub: string): string | null {
+  const parts = sub.split("/");
+  const m = method.toUpperCase();
+  if (m === "GET") {
+    if (sub === "") return "overview";
+    return parts.length === 1 && isUuid(parts[0]) ? parts[0].toLowerCase() : null;
+  }
+  if (m !== "POST") return null;
+  if (sub === "") return "missions";
+  if (sub === "tick") return "tick";
+  if (parts.length === 2 && isUuid(parts[0]) && APP_MISSION_ACTIONS.has(parts[1])) return `${parts[0].toLowerCase()}/${parts[1]}`;
+  if (parts.length === 4 && isUuid(parts[0]) && parts[1] === "tasks" && isUuid(parts[2]) && parts[3] === "retry") return sub.toLowerCase();
+  return null;
+}
+
+/**
+ * /api/hooks/app/missions[/<sub>]: Khaneil's missions from the Mac app, which has no Access session.
+ * It sends the website sync key it keeps in the Keychain, after Touch ID on the Mac for anything that
+ * changes a mission. Only appMissionRoute's list runs, through the same owner routes as the web page,
+ * so the engine's checks, caps, emergency stop and change notices all apply.
+ */
+export async function forApp(req: Request, env: MissionEnv, seams: Seams = {}, sub = ""): Promise<Response> {
+  const method = req.method.toUpperCase();
+  if (method !== "GET" && method !== "POST") return reply(405, { message: "Use GET or POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  const route = appMissionRoute(method, sub);
+  if (!route) return reply(404, { message: "The Mac app can't do that mission action." });
+  const headers = { "content-type": "application/json", "cf-access-authenticated-user-email": "Khaneil (Mac app)" };
+  const forward = method === "GET" ? new Request(req.url, { method, headers }) : new Request(req.url, { method, headers, body: await req.text() });
+  return forOwner(forward, env, route, seams);
+}
+
 /**
  * /api/hooks/mission-message: the n8n orchestrator and department adapters report here with
  * ATLAS_MISSION_CALLBACK_TOKEN. No Access session: the key gets a message in the door, then the
@@ -400,17 +444,22 @@ export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, 
 
 async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "message" | "tick" | "action"): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
-  if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
-  if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  // The heartbeat's own key opens the tick and nothing else: a timer outside n8n never holds the
+  // key that can post a mission message.
+  const heartbeat = which === "tick" && bearerOk(req, env.ATLAS_MISSION_TICK_TOKEN);
+  if (!heartbeat) {
+    if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
+    if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  }
   if (which === "tick") {
     // /api/hooks/mission-tick: a schedule's reconciliation pass (expired leases become Retry or
     // Failed, decided approvals are picked up, the emergency stop is applied). It never creates
-    // work and takes no body; the same key as the orchestrator's reports.
+    // work and takes no body; the orchestrator's key or the tick-only heartbeat key.
     try {
       return reply(
         200,
         await withDeps(env, seams, async (d) => {
-          const out = await tickAll(d, "n8n schedule");
+          const out = await tickAll(d, heartbeat ? "github heartbeat" : "n8n schedule");
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });

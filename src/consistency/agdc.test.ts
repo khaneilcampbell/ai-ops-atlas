@@ -7,6 +7,8 @@ import { ESSENTIAL_ROLES } from "../catalog/essentialRoles";
 import { isAiAgent } from "../catalog/roles";
 import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS } from "../intelligence/capabilities";
 import { AGENT_INTELLIGENCE } from "../intelligence/providers";
+import { FUNCTIONS } from "../organization/functions";
+import { STAFF } from "../organization/staff";
 import { HANDOFF_INDEX } from "../missions/handoffIndex.data";
 import { PLAY_INDEX } from "../missions/playIndex.data";
 import { CITY_FIGURES } from "../registry/cityFigures";
@@ -36,6 +38,8 @@ const SIDE_TABLES: Record<string, string[]> = {
   "skills/serverTable.ts server skills": [...Object.values(SERVER_RULES_SKILLS), ...Object.values(SERVER_MODEL_SKILLS)].flatMap((s) => [...s.agents]),
   "actions/types.ts ACTION_AGENTS": Object.keys(ACTION_AGENTS),
   "catalog/academy/academy.yaml enrollments": ACADEMY.enrollments.map((e) => e.agent),
+  "organization/staff.ts STAFF": [...Object.keys(STAFF), ...Object.values(STAFF).flatMap((r) => (r.reportsTo ? [r.reportsTo] : []))],
+  "organization/functions.ts FUNCTIONS leads": FUNCTIONS.map((f) => f.lead),
 };
 
 describe("AGDC-001: side tables follow the catalog", () => {

@@ -140,6 +140,7 @@ read by any browser). Writes add a change notice where noted.
 | `academy_source_checks` | each check of an approved Academy source, append-only (migration 0019) | read on open |
 | `agent_runs`, `run_feedback` | agent runs and Khaneil's feedback on them | data routes (`run`, `memory`) |
 | `memory_items`, `memory_events` | agent memory and its review history | data routes (`memory`) |
+| `knowledge_candidates`, `knowledge_access` | imported passages waiting for Khaneil's decision; agents named on approved knowledge (0020, Intelligence Evolution) | data routes (`memory/intake`) |
 | `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |
 | `business_counts` | Benjaire business counts | read on open |
 | `eng_executions`, `eng_incidents`, `eng_repo_state` | engineering runs and CI incidents | read on open (engineering is switched off) |
@@ -184,7 +185,7 @@ migration that reads the old one.
 | `atlas:review-cadence`, `atlas:review-last`, `atlas:backup-undo` | `src/views/core/LearningConsole.tsx`, `src/lib/backup.ts` | review reminders, undo for the last backup restore |
 | `atlas:city-life` | `src/lifestyle/citySettings.ts` | Living City settings (simulation, never proof) |
 | `atlas:etags`, `atlas:repoCache` | `src/lib/storage.ts` | GitHub read caches, safe to throw away |
-| other keys (alerts dismissed, map and radio prefs, routines, time zone) | their screens | screen preferences, not records |
+| other keys (alerts dismissed, map prefs, routines, time zone) | their screens | screen preferences, not records |
 | `actions.json`, `runs.json`, `config.json`, `ecosystem.json`, `journal.json`, `snapshot.json`, `usage-sync.json`, `atlas-backup.json` | `src-tauri/src/` | Mac app: write actions, intel runs and settings, investment journal, usage sync, backups |
 
 Not stored anywhere by Atlas: n8n workflows and runs (read from n8n), GitHub (read from GitHub). Their

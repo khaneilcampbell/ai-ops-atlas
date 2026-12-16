@@ -26,9 +26,7 @@ export type HealthEnv = AccessEnv &
     GITHUB_TOKEN?: string;
     CLOUDFLARE_API_TOKEN?: string;
     N8N_REGISTRY_WEBHOOK_URL?: string;
-    APPLE_MUSIC_TEAM_ID?: string;
-    APPLE_MUSIC_KEY_ID?: string;
-    APPLE_MUSIC_PRIVATE_KEY?: string;
+    ATLAS_MISSION_TICK_TOKEN?: string;
   };
 
 type Fetcher = typeof fetch;
@@ -58,7 +56,7 @@ export function credentialStatus(env: HealthEnv): CredentialStatus[] {
     { id: "n8n-bridge", label: "n8n step runner keys (N8N_BRIDGE_TOKEN + N8N_BRIDGE_CALLBACK_TOKEN)", configured: long(env.N8N_BRIDGE_TOKEN) && long(env.N8N_BRIDGE_CALLBACK_TOKEN), scope: "Six allow-listed steps, 20 a day" },
     { id: "cloudflare", label: "Cloudflare read token (CLOUDFLARE_API_TOKEN)", configured: set(env.CLOUDFLARE_API_TOKEN), scope: "Website analytics, read-only" },
     { id: "alerts", label: "Alert email (RESEND_API_KEY + ALERT_EMAIL_TO)", configured: set(env.RESEND_API_KEY) && set(env.ALERT_EMAIL_TO), scope: "Agent failure and silence emails" },
-    { id: "apple-music", label: "Apple Music key (APPLE_MUSIC_TEAM_ID + APPLE_MUSIC_KEY_ID + APPLE_MUSIC_PRIVATE_KEY)", configured: set(env.APPLE_MUSIC_TEAM_ID) && set(env.APPLE_MUSIC_KEY_ID) && set(env.APPLE_MUSIC_PRIVATE_KEY), scope: "Signs 12-hour Atlas Radio tokens; no account data" },
+    { id: "mission-heartbeat", label: "Mission heartbeat key (ATLAS_MISSION_TICK_TOKEN)", configured: set(env.ATLAS_MISSION_TICK_TOKEN), scope: "Lets the GitHub timer ask Atlas to re-check open missions; opens nothing else" },
     { id: "production-keys", label: "Production agent keys (PRODUCTION_AGENT_KEYS)", configured: set(env.PRODUCTION_AGENT_KEYS), scope: "One key per agent, own repository only" },
   ];
 }

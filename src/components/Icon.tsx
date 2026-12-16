@@ -52,7 +52,7 @@ const PATHS: Record<string, string> = {
   // Projects directory: stacked layers, a collection of projects.
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5",
   locate: "M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v3M12 19v3M2 12h3M19 12h3M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z",
-  // Atlas Radio: a music note, transport controls, shuffle, repeat, volume and a favorite heart.
+  // Media controls: a music note, transport controls, shuffle, repeat, volume and a favorite heart.
   music: "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
   "skip-next": "M5 4l10 8-10 8zM19 5v14",
   "skip-prev": "M19 20 9 12l10-8zM5 19V5",

@@ -28,6 +28,7 @@ import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
 import { recordKey, strategyLabel, type ReliabilityByWork, type TrackRecords } from "../../src/missions/strategy";
 import { assignAgents } from "../../src/missions/assign";
+import { assignmentReadiness, professionalBrief, type Assignment } from "../../src/organization/brief";
 import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
 import { EVAL_RULES_VERSION, evaluateMissionTask, selfAssessmentOf } from "../../src/intelligenceCore/missionEval";
 import { injectionIn, secretIn } from "../../src/intelligence/guard";
@@ -181,6 +182,59 @@ export interface MissionEnvelope {
    * Absent when nothing relevant is stored.
    */
   memory_context?: Omit<MissionMemory, "memoryIds">;
+  /**
+   * The agent's professional brief (src/organization/brief.ts): profession, company objectives served,
+   * authority and escalation rules. Written by Atlas, so the orchestrator may use it as the system
+   * prompt; the mission's own text stays data. Absent only for an agent with no profile, which the
+   * readiness check refuses before sending.
+   */
+  professional_brief?: string;
+  /**
+   * What the steps this one depends on delivered (latest version of each, live work only): so the
+   * competitor and customer steps work on the market shortlist instead of guessing (Khaneil,
+   * 2026-12-16, after ATLAS-008). Agent output, so reference data for the next step, never instructions.
+   */
+  upstream_results?: UpstreamResult[];
+}
+
+export interface UpstreamResult {
+  task_key: string;
+  title: string;
+  agent_id: string;
+  verified: boolean;
+  summary: string;
+  sources: { url: string; title: string }[];
+}
+
+const MAX_UPSTREAM = 4;
+const MAX_UPSTREAM_SUMMARY = 2500;
+const MAX_UPSTREAM_SOURCES = 10;
+
+/** The latest live deliverable of each task this one depends on, trimmed for the envelope. */
+async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
+  const rows = await db.query<{ plan_key: string; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
+    `SELECT DISTINCT ON (d.deliverable_key) p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
+       FROM atlas.mission_dependencies md
+       JOIN atlas.mission_tasks p ON p.id = md.depends_on
+       JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
+      WHERE md.task_id = $1 AND p.state = 'completed'
+      ORDER BY d.deliverable_key, d.version DESC`,
+    [t.id],
+  );
+  return rows
+    .filter((r) => (r.summary ?? "").trim())
+    .slice(0, MAX_UPSTREAM)
+    .map((r) => ({
+      task_key: r.plan_key,
+      title: r.title.slice(0, 200),
+      agent_id: r.created_by,
+      verified: r.verified,
+      summary: (r.summary ?? "").slice(0, MAX_UPSTREAM_SUMMARY),
+      sources: json<{ kind?: string; ref?: string; title?: string }[]>(r.evidence, [])
+        .filter((e) => e?.kind === "url" && typeof e.ref === "string" && e.ref.startsWith("https://"))
+        .slice(0, MAX_UPSTREAM_SOURCES)
+        .map((e) => ({ url: String(e.ref).slice(0, 500), title: String(e.title ?? "").slice(0, 200) })),
+    }));
 }
 
 export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: string } | { state: "unknown"; error: string };
@@ -1613,6 +1667,27 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
     callback_path: "/api/hooks/mission-message",
     deadline: lease,
   };
+  // The eight pre-execution questions (Enterprise Intelligence Framework, section 9): an assignment
+  // nobody could verify, or for an agent with no professional profile, goes back to its planner.
+  const assignment: Assignment = {
+    agentId: t.agent_id,
+    objective: m.objective,
+    title: t.title,
+    work: t.work,
+    deliverables: envelope.deliverables,
+    acceptance: envelope.acceptance,
+    allowedTools: envelope.allowed_tools,
+    maxCostUsd: t.max_cost_usd,
+  };
+  const upstream = await upstreamResults(db, t);
+  if (upstream.length) envelope.upstream_results = upstream;
+  const readiness = assignmentReadiness(assignment);
+  if (!readiness.ready) {
+    await failAttempt(d, db, m, t, `Not sent: the assignment isn't defined well enough to run. ${readiness.missing.join(" ")}`, false, true);
+    return true;
+  }
+  const brief = professionalBrief(assignment);
+  if (brief) envelope.professional_brief = brief;
   const classification = json<MissionPlan | null>(m.plan, null)?.classification ?? "business";
   const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective, classification });
   if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads };
@@ -2205,7 +2280,7 @@ async function failAttempt(
 ): Promise<void> {
   const limit = MISSION_LIMITS.maxAttempts;
   if (permanent)
-    error = `${error} Atlas didn't retry: this needs a fix (key or published workflow) first, then press Retry.`;
+    error = `${error} Atlas didn't retry: this needs a fix first (a key, a published workflow or the plan), then press Retry.`;
   if (!permanent && t.attempts < limit) {
     await moveTask(
       db,

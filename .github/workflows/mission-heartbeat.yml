@@ -1,0 +1,32 @@
+# Mission heartbeat (ops/mission-heartbeat): every 15 minutes asks the Atlas site to re-check open
+# missions, so expired steps, decided approvals and the emergency stop are picked up without anyone
+# pressing a button. One POST to /api/hooks/mission-tick, which never creates work. No model calls,
+# no spend, no n8n executions. The key opens that one route only.
+name: Mission heartbeat
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mission-heartbeat
+  cancel-in-progress: false
+
+jobs:
+  beat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ops/mission-heartbeat
+      - name: Ask Atlas to re-check open missions
+        env:
+          ATLAS_SITE_URL: ${{ vars.ATLAS_SITE_URL || 'https://ai-ops-atlas.pages.dev' }}
+          ATLAS_MISSION_TICK_TOKEN: ${{ secrets.ATLAS_MISSION_TICK_TOKEN }}
+        run: node ops/mission-heartbeat/tick.mjs
