@@ -78,6 +78,7 @@ import {
 import { DELIVERABLES } from "../../src/missions/templates";
 import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
+import { judgeResults, parseForecast, parseGoal, type MissionResults } from "../../src/missions/results";
 import {
   EXECUTIVE_OWNER,
   MISSION_COORDINATOR,
@@ -206,6 +207,33 @@ export interface MissionEnvelope {
   sales_signal?: SalesSignal;
   /** This agent's saved scores on this work and why reviewers sent it back in earlier missions. */
   track_record?: TrackRecord;
+  /**
+   * Benjaire's own counts, read-only (Khaneil, 2026-12-17 "finish what's missing" #1): the latest daily counts of
+   * shop products, shop orders and inquiries (atlas.business_counts), for the steps that put numbers on a plan.
+   * Totals only, no record details. Sales come separately in sales_signal (#745). Absent when Atlas has none.
+   */
+  business_data?: BusinessData;
+}
+
+export interface BusinessData {
+  note: string;
+  counts: { source: string; total: number; counted_on: string }[];
+}
+
+/** The steps that put money on a plan get Benjaire's own counts (business_data). */
+export const BUSINESS_DATA_WORK = new Set(["business.profitability", "business.viability", "review.finance", "commercial.strategy", "commercial.launch_materials"]);
+
+/** Latest count per source from 0013 business_counts; skipped when that migration isn't applied. */
+export async function businessData(db: Db): Promise<BusinessData | null> {
+  const [t] = await db.query<{ counts: string | null }>("SELECT to_regclass('atlas.business_counts')::text AS counts");
+  if (!t?.counts) return null;
+  const counts = (await db.query<{ source: string; total: number; counted_on: string }>(
+    `SELECT DISTINCT ON (source) source, total, to_char(counted_at, 'YYYY-MM-DD') AS counted_on
+       FROM atlas.business_counts WHERE source IN ('commerce_products', 'shop_orders', 'flow_inquiries')
+      ORDER BY source, counted_at DESC, created_at DESC`,
+  )).map((x) => ({ source: x.source, total: Number(x.total), counted_on: x.counted_on }));
+  if (!counts.length) return null;
+  return { note: "Real Benjaire counts from Atlas's daily count, totals only.", counts };
 }
 
 export interface UpstreamResult {
@@ -589,6 +617,52 @@ async function saveLearning(db: Db, missionId: string): Promise<void> {
       [short(`Lessons from ${t.title} (${view.code})`, 160), content, short(`mission,self-assessment,${t.work}`, 200), t.agentId, ref, view.id],
     );
   }
+  await saveMissionLesson(db, view);
+}
+
+/**
+ * One lesson for the whole mission once its outcome is known (accepted, failed or cancelled; Khaneil, 2026-12-17
+ * "finish what's missing" #6): what the reviews corrected and whether the correction was accepted, what was sent
+ * back, which steps failed and why, and which sources the money steps relied on. Built from Atlas's own records,
+ * no model involved, unverified until Khaneil verifies it, and retrieved for the next mission like any lesson.
+ */
+export async function saveMissionLesson(db: Db, view: MissionView): Promise<void> {
+  if (!["COMPLETED", "FAILED", "CANCELLED"].includes(view.state)) return;
+  const ref = `mission:${view.id}/summary`;
+  const rows = await db.query<{ from_task_id: string | null; message_type: string; findings: unknown; evidence: unknown }>(
+    `SELECT from_task_id, message_type, findings, evidence FROM atlas.department_handoffs
+      WHERE mission_id = $1 AND suspicious IS NULL AND NOT dry_run ORDER BY created_at, message_id`,
+    [view.id],
+  );
+  const title = (id: string | null) => view.tasks.find((x) => x.id === id)?.title ?? "a step";
+  const findings = rows.flatMap((r) => json<unknown[]>(r.findings, []).filter((f): f is string => typeof f === "string").map((f) => ({ r, f })));
+  const pick = (re: RegExp, n: number) => findings.filter(({ f }) => re.test(f)).slice(0, n).map(({ r, f }) => `${title(r.from_task_id)}: ${short(f, 240)}`);
+  const sentBack = rows.filter((r) => r.message_type === "revision_request").slice(0, 3)
+    .map((r) => `${title(r.from_task_id)} sent work back: ${short(json<string[]>(r.findings, [])[0] ?? "", 200)}`);
+  const failed = view.tasks.filter((x) => x.state === "failed" || x.state === "blocked").slice(0, 4)
+    .map((x) => `${x.title} ${x.state}: ${short(x.error ?? x.blockedReason ?? "no reason recorded", 200)}`);
+  const domains = new Map<string, number>();
+  for (const r of rows) for (const e of json<{ kind?: string; ref?: string }[]>(r.evidence, []))
+    if (e.kind === "url" && typeof e.ref === "string") {
+      try { const h = new URL(e.ref).hostname.replace(/^www\./, ""); domains.set(h, (domains.get(h) ?? 0) + 1); } catch { /* not a URL */ }
+    }
+  const top = [...domains.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([h, n]) => `${h} (${n})`);
+  const parts = [
+    `Outcome: ${view.state.toLowerCase()}, $${view.spentUsd.toFixed(2)} of $${view.budgetUsd.toFixed(2)}, ${view.tasks.filter((x) => x.state === "completed").length} of ${view.tasks.length} steps completed.`,
+    ...pick(/^(Accepted|Rejected) correction:/, 4).map((x) => `Decision: ${x}`),
+    ...pick(/^Correction:/, 3).map((x) => `Review correction: ${x}`),
+    ...sentBack,
+    ...failed.map((x) => `Problem: ${x}`),
+    ...(top.length ? [`Sources relied on most: ${top.join(", ")}.`] : []),
+  ];
+  const content = short(parts.join("\n"), 2000);
+  if (secretIn(content) || injectionIn(content)) return;
+  await db.query(
+    `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, verification, origin, created_by, updated_by, mission_id, review_at)
+     SELECT 'operational', 'lesson', $1, $2, $3, 'projects', $4, 'task', $5, 'unverified', 'system', $4, $4, $6, now() + interval '90 days'
+      WHERE NOT EXISTS (SELECT 1 FROM atlas.memory_items WHERE retired_at IS NULL AND kind = 'lesson' AND mission_id = $6 AND source_ref = $5)`,
+    [short(`What ${view.code} taught (${view.state.toLowerCase()})`, 160), content, "mission,summary", MISSION_COORDINATOR, ref, view.id],
+  );
 }
 
 async function moveTask(
@@ -1587,8 +1661,11 @@ async function runLocal(
     title: string;
     verified: boolean;
     dry_run: boolean;
+    task_id: string | null;
+    summary: string | null;
+    evidence: unknown;
   }>(
-    `SELECT DISTINCT ON (deliverable_key) deliverable_key, version, title, verified, dry_run FROM atlas.mission_deliverables WHERE mission_id = $1 ORDER BY deliverable_key, version DESC`,
+    `SELECT DISTINCT ON (deliverable_key) deliverable_key, version, title, verified, dry_run, task_id, summary, evidence FROM atlas.mission_deliverables WHERE mission_id = $1 ORDER BY deliverable_key, version DESC`,
     [m.id],
   );
   const failed = tasks.filter(
@@ -1602,13 +1679,32 @@ async function runLocal(
     `Deliverables: ${rows.map((x) => `${x.title} v${x.version} (${x.dry_run ? "simulated" : x.verified ? "verified" : "unverified"})`).join("; ") || "none"}.`,
     `Revisions requested by reviews: ${revisions}. Failed or cancelled tasks: ${failed.map((x) => x.plan_key).join(", ") || "none"}. Cost: $${spent.toFixed(2)} of $${m.budget_usd.toFixed(2)}.`,
   ];
+  // The brief is built from every step's own result, in plan order, not from summaries of summaries
+  // (Khaneil, 2026-12-17 "finish what's missing" #4). Each step gets an equal share of the 4,000 characters.
+  const made = rows
+    .flatMap((x) => json<{ kind?: string; ref?: string; title?: string }[]>(x.evidence, []))
+    .filter((e) => e.kind === "file" && typeof e.ref === "string" && /^https:\/\//.test(e.ref));
+  const files = [...new Map(made.map((e) => [e.ref!, e])).values()].slice(0, 8);
+  const steps = tasks
+    .filter((x) => x.id !== t.id && x.kind !== "approval_gate")
+    .map((x) => ({ x, summary: rows.find((r) => r.task_id === x.id && r.summary)?.summary ?? "" }))
+    .filter((st) => st.summary);
+  const fileLine = files.length ? `Made files (check them before anything goes out): ${files.map((f) => `${f.title ?? "file"} ${f.ref}`).join("; ")}.` : "";
+  const room = 3950 - lines.join("\n").length - fileLine.length - 30;
+  const share = steps.length ? Math.max(100, Math.floor(room / steps.length) - 45) : 0;
+  const clipTo = (v: string, n: number) => {
+    const one = v.replace(/^Computed by Atlas from the inputs below \(code, not the model\):\n/, "Computed: ").replace(/\s+/g, " ").trim();
+    return one.length > n ? `${one.slice(0, n - 1)}…` : one;
+  };
+  if (steps.length) lines.push("What each step found:", ...steps.map((st) => `- ${st.x.title}: ${clipTo(st.summary, share)}`));
+  if (fileLine) lines.push(fileLine);
   await addDeliverable(
     db,
     m,
     t,
     "executive-report",
-    lines.join("\n"),
-    [{ kind: "task", ref: `mission:${m.id}` }],
+    short(lines.join("\n"), 4000),
+    [{ kind: "task", ref: `mission:${m.id}` }, ...files.map((f) => ({ kind: "file", ref: f.ref!, ...(f.title ? { title: f.title } : {}) }))],
     false,
   );
   await moveTask(
@@ -1714,6 +1810,10 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
   };
   const upstream = await upstreamResults(db, t);
   if (upstream.length) envelope.upstream_results = upstream;
+  if (BUSINESS_DATA_WORK.has(t.work)) {
+    const data = await businessData(db);
+    if (data) envelope.business_data = data;
+  }
   const readiness = assignmentReadiness(assignment);
   if (!readiness.ready) {
     await failAttempt(d, db, m, t, `Not sent: the assignment isn't defined well enough to run. ${readiness.missing.join(" ")}`, false, true);
@@ -2104,6 +2204,8 @@ async function receiveIn(
       await complete(d, db, m, t, tasks, msg, suspicious);
       break;
     case "failure_notification":
+      // A refusal from the orchestrator that a retry can't fix (no grant, no adapter, wrong agent, budget too small)
+      // fails now with "needs a fix first", instead of being re-sent until the tries run out (#8, 2026-12-17).
       await failAttempt(
         d,
         db,
@@ -2111,6 +2213,7 @@ async function receiveIn(
         t,
         msg.summary || msg.findings[0] || "The task failed.",
         false,
+        unfixableByRetry(msg.summary || msg.findings[0] || ""),
       );
       break;
     case "revision_request":
@@ -2333,6 +2436,11 @@ async function proposeKnowledge(
         `mission.${t.plan_key}`.slice(0, 160),
       ],
     );
+}
+
+/** The orchestrator's "nothing ran" refusals (n8n Check envelope): retrying sends the same task to the same refusal. */
+export function unfixableByRetry(text: string): boolean {
+  return /\bso nothing ran\b|\bnothing ran for\b|\badapter is built\b|does not do "|is not granted|too small for one model call/i.test(text);
 }
 
 async function failAttempt(
@@ -2769,6 +2877,34 @@ export async function tickAll(
 
 // ---- Views -------------------------------------------------------------------------------------
 
+/**
+ * Measured results (Khaneil, 2026-12-17 "finish what's missing" #9): for a live mission in review or accepted,
+ * its goal from the plan, the costing step's computed forecast, and what Stripe recorded for the mission's code
+ * (atlas.commerce_payments.mission_code, net of refunds) since it was accepted. Null before 0018 is applied.
+ */
+export async function missionResults(db: Db, m: MissionRow, nowMs = Date.now()): Promise<MissionResults | null> {
+  if (m.mode !== "live" || !["REVIEW", "COMPLETED"].includes(m.state)) return null;
+  const [t] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.commerce_payments')::text AS t");
+  if (!t?.t) return null;
+  const goal = parseGoal([m.objective, m.desired_outcome ?? "", typeof m.plan === "string" ? m.plan : JSON.stringify(m.plan ?? "")]);
+  const latest = async (work: string) =>
+    (await db.query<{ summary: string | null }>(
+      `SELECT d.summary FROM atlas.mission_deliverables d JOIN atlas.mission_tasks t ON t.id = d.task_id
+        WHERE d.mission_id = $1 AND t.work = $2 AND t.state = 'completed' AND NOT d.dry_run ORDER BY d.created_at DESC LIMIT 1`,
+      [m.id, work],
+    ))[0]?.summary ?? "";
+  const forecast = parseForecast(await latest("business.profitability"), await latest("commercial.strategy"));
+  const since = m.state === "COMPLETED" && m.completed_at ? String(ts(m.completed_at)).slice(0, 10) : null;
+  const [a] = await db.query<{ customers: number; net: number; first: string | null }>(
+    `SELECT count(*) FILTER (WHERE refund_cents < gross_cents)::int AS customers, coalesce(sum(gross_cents - refund_cents), 0)::int AS net,
+            to_char(min(paid_on), 'YYYY-MM-DD') AS first
+       FROM atlas.commerce_payments WHERE livemode AND mission_code = $1 AND ($2::date IS NULL OR paid_on >= $2::date)`,
+    [m.code, since],
+  );
+  const day = since ? Math.max(0, Math.floor((nowMs - Date.parse(`${since}T00:00:00Z`)) / 86_400_000)) : null;
+  return judgeResults(goal, forecast, { customers: Number(a?.customers ?? 0), netUsd: Number(a?.net ?? 0) / 100, firstPaidOn: a?.first ?? null }, day);
+}
+
 export async function missionView(
   db: Db,
   id: string,
@@ -2844,6 +2980,7 @@ export async function missionView(
     planProblems: json<string[]>(m.plan_problems, []),
     approvalId: m.approval_id,
     goalId: m.goal_id ?? null,
+    results: await missionResults(db, m),
     goalCode,
     tasks: views,
     progress: {
