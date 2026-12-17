@@ -1,0 +1,1 @@
+- 2026-12-17 · A reviewer like Marcus can now send work back the moment he finishes, instead of Atlas erroring because his own step hadn't been marked as started yet (#PR)
