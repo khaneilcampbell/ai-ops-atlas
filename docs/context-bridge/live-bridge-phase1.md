@@ -75,7 +75,9 @@ it never repairs them.
 2. **Scopes** (done): `atlas.<domain>.read` (`atlas.overview.read`, `atlas.workflows.read`, ...),
    with new domains missions, engineering, commerce, academy, intelligence and health. No write scopes.
 3. **Live readers in the bridge** (section 3), each with a timeout and partial answers when one
-   source fails.
+   source fails. Done for n8n (`get_workflow_health`, with catalog/n8n discrepancies) and the
+   production health report (`get_system_health`), plus `get_bridge_status`. A call reads only the
+   sources its tool needs (`src/contextBridge/live.ts`, `server/contextBridge.ts` `defaultLive`).
 4. **A read-only database actor**: the bridge reads Postgres through a separate SELECT-only role over
    views (extends `proposed-migration-advisor.sql` to missions, approvals, payment totals, academy
    evidence, objectives). Proposed SQL only; Khaneil applies it.

@@ -16,6 +16,12 @@ import { withDb, type DbEnv } from "./data/db";
 import { advisorIdentity, DEFAULT_DOMAINS, DOMAINS, isDomain, type AdvisorIdentity, type DomainId } from "../src/contextBridge/domains";
 import { handleRpc, RATE_LIMITS, toolList, type AuditEntry, type AuthContext, type RateStore } from "../src/contextBridge/mcp";
 import type { ContextSnapshot, LiveFacts, SourceRef } from "../src/contextBridge/types";
+import { systemHealthFrom, workflowHealthFrom } from "../src/contextBridge/live";
+import { domainsOf, toolNamed } from "../src/contextBridge/tools";
+import type { WorkflowFact } from "../src/contextBridge/types";
+import { n8nSnapshot, type N8nEnv } from "./n8n";
+import { healthReport, type HealthEnv } from "./health";
+import { edgeCache } from "./properties";
 
 export const MCP_PATH = "/mcp";
 export const SETTINGS_PATH = "/api/context-bridge";
@@ -26,7 +32,7 @@ const AUDIT_KEEP_MS = 30 * 86_400_000;
 /** Browser origins allowed to call /mcp. ChatGPT calls from its servers and sends none. */
 export const MCP_ORIGINS = ["https://chatgpt.com", "https://chat.openai.com"];
 
-export interface BridgeEnv extends AccessEnv {
+export interface BridgeEnv extends AccessEnv, N8nEnv {
   LIVE?: D1;
   ASSETS?: { fetch(req: Request | string): Promise<Response> };
   /** The Application Audience tag of the separate MCP Access application. */
@@ -131,7 +137,8 @@ export interface Deps {
   certs?: CertFetcher;
   /** Tests pass a snapshot; the site reads the one built into the deploy. */
   repoSnapshot?: () => Promise<ContextSnapshot>;
-  live?: (env: BridgeEnv, domains: DomainId[]) => Promise<{ live: LiveFacts; sources: SourceRef[] }>;
+  live?: (env: BridgeEnv, domains: DomainId[], catalog: readonly WorkflowFact[]) => Promise<{ live: LiveFacts; sources: SourceRef[] }>;
+  fetcher?: typeof fetch;
 }
 
 async function deploySnapshot(req: Request, env: BridgeEnv): Promise<ContextSnapshot> {
@@ -166,10 +173,44 @@ export async function liveRuns(db: D1, now: number): Promise<NonNullable<LiveFac
   return [...by.values()];
 }
 
-async function defaultLive(env: BridgeEnv, domains: DomainId[], now: number): Promise<{ live: LiveFacts; sources: SourceRef[] }> {
-  const live: LiveFacts = {};
+/** Upstream reads get this long before the answer goes out as partial. */
+export const LIVE_TIMEOUT_MS = 8_000;
+
+function within<T>(p: Promise<T>, ms = LIVE_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise<T>((_, reject) => (timer = setTimeout(() => reject(new Error("timed out")), ms)))]).finally(() => clearTimeout(timer));
+}
+
+const reasonOf = (e: unknown) => (e instanceof Error && e.message === "timed out" ? "Did not answer in time." : "The source returned an error.");
+
+export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: readonly WorkflowFact[], now: number, fetcher: typeof fetch = fetch): Promise<{ live: LiveFacts; sources: SourceRef[] }> {
+  const live: LiveFacts = { unavailable: [] };
   const sources: SourceRef[] = [];
   const at = new Date(now).toISOString();
+  const cache = edgeCache();
+  const tasks: Promise<void>[] = [];
+  if (domains.includes("workflows")) {
+    tasks.push(
+      within(n8nSnapshot(env, cache, fetcher, now))
+        .then((n) => {
+          if (n.state !== "ok") return void live.unavailable!.push({ sourceId: "n8n", reason: n.need });
+          live.workflowHealth = workflowHealthFrom(n, catalog);
+          sources.push({ id: "n8n", label: "n8n workflows and recent runs (read-only key)", ref: "n8n public API: workflows, executions (summary only, cached 60 s)", verification: "production", sourceType: "n8n", freshnessClass: "workflows", evidence: ["live_observed"], readAt: at, observedAt: n.fetchedAt });
+        })
+        .catch((e) => void live.unavailable!.push({ sourceId: "n8n", reason: reasonOf(e) })),
+    );
+  }
+  if (domains.includes("health")) {
+    tasks.push(
+      within(healthReport(env as HealthEnv, cache, fetcher, now))
+        .then((r) => {
+          live.systemHealth = systemHealthFrom(r);
+          sources.push({ id: "health", label: "Production health report", ref: "server/health.ts healthReport (same checks as Intel → System Health)", verification: "production", sourceType: "cloudflare", freshnessClass: "system_health", evidence: ["live_observed"], readAt: at, observedAt: r.checkedAt });
+        })
+        .catch((e) => void live.unavailable!.push({ sourceId: "health", reason: reasonOf(e) })),
+    );
+  }
+  await Promise.all(tasks);
   if (env.LIVE && domains.includes("workflows")) {
     try {
       live.executions = await liveRuns(env.LIVE, now);
@@ -242,9 +283,12 @@ export async function handleMcp(req: Request, env: BridgeEnv, deps: Deps = {}): 
     audit: async (e) => {
       if (env.LIVE) await writeAudit(env.LIVE, e);
     },
-    snapshot: async () => {
+    snapshot: async (toolName?: string) => {
       const snap = await (deps.repoSnapshot ? deps.repoSnapshot() : deploySnapshot(req, env));
-      const { live, sources } = await (deps.live ? deps.live(env, identity.enabledDomains) : defaultLive(env, identity.enabledDomains, now()));
+      const tool = toolName ? toolNamed(toolName) : undefined;
+      // Only the sources this tool needs, and only the domains the owner left on: bounded upstream reads.
+      const wanted = tool ? domainsOf(tool).filter((d) => identity.enabledDomains.includes(d)) : [];
+      const { live, sources } = await (deps.live ? deps.live(env, wanted, snap.workflows) : defaultLive(env, wanted, snap.workflows, now(), deps.fetcher));
       return { ...snap, live, sources: [...snap.sources, ...sources] };
     },
   });

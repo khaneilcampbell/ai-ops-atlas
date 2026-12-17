@@ -91,6 +91,12 @@ export interface LiveFacts {
   executions?: { agentId: string; project: string; ok: number; failed: number; other: number; lastStatus: string; lastAt: string | null }[];
   goals?: { id: string; level: string; title: string; status: string; updatedAt: string | null }[];
   memory?: { id: string; agentId: string | null; kind: string; text: string; createdAt: string }[];
+  /** n8n workflows as the site's read-only summary shows them (src/contextBridge/live.ts). */
+  workflowHealth?: import("./live").WorkflowHealth;
+  /** The site's production health report, without credential names. */
+  systemHealth?: import("./live").SystemHealth;
+  /** Live sources that were asked for and did not answer, with the reason. */
+  unavailable?: { sourceId: string; reason: string }[];
 }
 
 export interface ContextSnapshot {

@@ -5,6 +5,8 @@
 import { DOMAINS, type AdvisorIdentity, type DomainId, scopeOf } from "./domains";
 import { DATA_NOTICE, sanitize, type Flag } from "./safety";
 import { check, type Obj, type Schema } from "./schema";
+import { workflowDiscrepancies } from "./live";
+import { PROTOCOL_VERSIONS_LIST, REDACTION_POLICY_VERSION } from "./versions";
 import { evidenceOf, freshnessOf, type Evidence, type Freshness } from "./evidence";
 import type { ContextSnapshot, SourceRef } from "./types";
 
@@ -141,6 +143,8 @@ export function failWith(requestId: string, tool: string, code: ErrorCode, messa
 }
 /** Inside a tool handler; runTool stamps the call's request id over the placeholder. */
 const fail = (tool: string, code: ErrorCode, message: string, blocker?: string): ToolError => failWith("", tool, code, message, blocker);
+
+const reasonOf = (snap: ContextSnapshot, id: string) => snap.live.unavailable?.find((u) => u.sourceId === id)?.reason;
 
 const NOT_LIVE = "This answer needs a live read-only source that has not answered. Connect the Atlas endpoint (not the export) or check Settings → Context Bridge for the blocker.";
 
@@ -385,11 +389,72 @@ export const TOOLS: ToolDef[] = [
       return { data: { sections, features }, sources: ["sections", "features"] };
     },
   },
+  {
+    name: "get_bridge_status",
+    title: "Bridge status",
+    description: "This connection's own state: version, protocol versions, granted read scopes, switched-on data domains, request limits and redaction policy version. No secrets or network details.",
+    domain: "overview",
+    input: { type: "object", additionalProperties: false, properties: {} },
+    run: (_a, { identity }) => ({
+      data: {
+        bridge: "Atlas Live Intelligence Bridge",
+        schemaVersion: SCHEMA_VERSION,
+        protocolVersions: PROTOCOL_VERSIONS_LIST,
+        identity: identity.name,
+        permissions: identity.permissions,
+        grantedScopes: identity.enabledDomains.map(scopeOf),
+        domainsOff: DOMAINS.filter((d) => !identity.enabledDomains.includes(d.id)).map((d) => d.label),
+        limits: { perMinute: 30, perDay: 500, maxItemsPerPage: MAX_LIMIT, maxResponseBytes: MAX_RESPONSE_BYTES },
+        redactionPolicyVersion: REDACTION_POLICY_VERSION,
+        readOnly: "Every tool only reads. Nothing here can start workflows, call models, send messages, pay, trade or change records.",
+      },
+      sources: [],
+    }),
+  },
+  {
+    name: "get_workflow_health",
+    title: "Workflow health (live n8n)",
+    description: "n8n workflows as n8n reports them now: published or not, recent runs split by how they started (schedule, webhook, manual, retry), latest success and failure, failures in 24 h, and where the catalog disagrees with n8n. Counts cover n8n's latest executions, not a time window.",
+    domain: "workflows",
+    input: { type: "object", additionalProperties: false, properties: { workflow_id: { type: "string", pattern: "^[A-Za-z0-9]{1,40}$" }, only_failing: { type: "boolean" }, ...page } },
+    run: (a, { snap }) => {
+      const h = snap.live.workflowHealth;
+      if (!h) return { ...fail("get_workflow_health", "not_available", "Live n8n data did not answer.", reasonOf(snap, "n8n") ?? NOT_LIVE) };
+      let items = h.workflows;
+      if (typeof a.workflow_id === "string") items = items.filter((w) => w.id === a.workflow_id);
+      if (a.only_failing === true) items = items.filter((w) => w.failures24h > 0 || Object.values(w.runsByMode).some((c) => c.failed > 0));
+      const p = paged(items, a);
+      return {
+        data: {
+          fetchedAt: h.fetchedAt,
+          executionsCovered: h.window,
+          workflows: p.items,
+          discrepancies: workflowDiscrepancies(h, snap.workflows),
+          method: "Per workflow, the newest runs n8n keeps (up to 5) among the instance's latest executions; success, failed (error or crashed) and other counted separately for each start mode. A workflow that doesn't save successful runs shows only failures.",
+        },
+        page: p.page,
+        sources: ["n8n", "catalog"],
+      };
+    },
+  },
+  {
+    name: "get_system_health",
+    title: "System health (live)",
+    description: "The site's production health checks now: sign-in, database, GitHub, webhooks, n8n, the n8n step runner, production events and the run ledger, each healthy/degraded/unavailable with a plain reason, plus workflow success rate and the last agent run. A monitor that ran fine but found an outage counts as a problem.",
+    domain: "health",
+    input: { type: "object", additionalProperties: false, properties: {} },
+    run: (_a, { snap }) => {
+      const h = snap.live.systemHealth;
+      if (!h) return { ...fail("get_system_health", "not_available", "The health report did not answer.", reasonOf(snap, "health") ?? NOT_LIVE) };
+      const problems = h.checks.filter((c) => c.state !== "healthy");
+      return { data: { overall: h.overall, checkedAt: h.checkedAt, problems, checks: h.checks, metrics: h.metrics }, sources: ["health"] };
+    },
+  },
 ];
 
 export const toolNamed = (name: string) => TOOLS.find((t) => t.name === name);
 
-const domainsOf = (t: ToolDef): DomainId[] => (t.domain === "multi" ? [...new Set(Object.values(INTENT_DOMAINS).flat())] : [t.domain]);
+export const domainsOf = (t: ToolDef): DomainId[] => (t.domain === "multi" ? [...new Set(Object.values(INTENT_DOMAINS).flat())] : [t.domain]);
 
 /** OAuth scopes a tool needs: its domain's read scope. get_prompt_context needs only overview. */
 export const scopesOf = (t: ToolDef) => (t.domain === "multi" ? [scopeOf("overview")] : [scopeOf(t.domain)]);
@@ -462,7 +527,7 @@ export function runTool(name: string, args: unknown, snap: ContextSnapshot, iden
   const ageMinutes = Math.max(0, Math.round((now.getTime() - Date.parse(snap.generatedAt)) / 60_000));
   const verification = used.some((s) => s.verification === "production") ? "production" : used.length ? "repository" : "not_verified";
   const evidenceSources = used.map((src) => envelopeSource(src, now));
-  const unavailable = o.unavailable ?? [];
+  const unavailable = [...(o.unavailable ?? []), ...(snap.live.unavailable ?? []).filter((u) => o.sources.includes(u.sourceId))];
   const stale = evidenceSources.filter((e) => e.freshness === "stale");
   const warnings = stale.map((e) => `${e.label} is ${e.ageMinutes} min old (limit ${e.freshnessLimitMinutes} min).`);
   const status: ToolResult["status"] = unavailable.length ? "partial" : stale.length ? "stale" : "ok";

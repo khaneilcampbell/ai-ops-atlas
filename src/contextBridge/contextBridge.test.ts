@@ -36,9 +36,9 @@ describe("repository snapshot", () => {
 });
 
 describe("tools", () => {
-  it("defines twelve read-only tools with strict object inputs", () => {
+  it("defines only the listed read-only tools, with strict object inputs", () => {
     expect(TOOLS.map((t) => t.name).sort()).toEqual(
-      ["get_agent_intelligence", "get_architecture", "get_atlas_overview", "get_development_history", "get_execution_summary", "get_production_gaps", "get_prompt_context", "get_strategic_goals", "get_ui_context", "list_agents", "list_workflows", "search_memory"].sort(),
+      ["get_agent_intelligence", "get_architecture", "get_atlas_overview", "get_bridge_status", "get_development_history", "get_execution_summary", "get_system_health", "get_workflow_health", "get_production_gaps", "get_prompt_context", "get_strategic_goals", "get_ui_context", "list_agents", "list_workflows", "search_memory"].sort(),
     );
     for (const t of TOOLS) expect(t.input.additionalProperties).toBe(false);
   });
@@ -182,7 +182,7 @@ describe("MCP protocol", () => {
     expect(init?.result).toMatchObject({ protocolVersion: "2025-06-18", capabilities: { tools: { listChanged: false } } });
     expect(await handleRpc({ jsonrpc: "2.0", method: "notifications/initialized" }, c)).toBeNull();
     const list = (await handleRpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, c))?.result as { tools: { annotations: Record<string, boolean> }[] };
-    expect(list.tools).toHaveLength(12);
+    expect(list.tools).toHaveLength(TOOLS.length);
     for (const t of list.tools) expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
     const res = (await handleRpc(call("get_atlas_overview", {}), c))?.result as { isError: boolean; structuredContent: { ok: boolean } };
     expect(res.isError).toBe(false);
