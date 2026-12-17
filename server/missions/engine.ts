@@ -74,6 +74,7 @@ import {
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
 import {
   EXECUTIVE_OWNER,
@@ -195,6 +196,14 @@ export interface MissionEnvelope {
    * 2026-12-16, after ATLAS-008). Agent output, so reference data for the next step, never instructions.
    */
   upstream_results?: UpstreamResult[];
+  /**
+   * Real sales for money and customer work (server/missions/context.ts): Stripe-verified counts and amounts,
+   * never buyer details. Present for those work kinds even when the count is zero, so the step works from
+   * "no verified sales yet" instead of guessing.
+   */
+  sales_signal?: SalesSignal;
+  /** This agent's saved scores on this work and why reviewers sent it back in earlier missions. */
+  track_record?: TrackRecord;
 }
 
 export interface UpstreamResult {
@@ -1711,6 +1720,10 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
   const classification = json<MissionPlan | null>(m.plan, null)?.classification ?? "business";
   const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective, classification });
   if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads };
+  const sales = await salesSignal(db, t.work);
+  if (sales) envelope.sales_signal = sales;
+  const record = await trackRecord(db, m.id, t.agent_id, t.work);
+  if (record) envelope.track_record = record;
   outbox.push({ missionId: m.id, taskId: t.id, attempt: t.attempts, envelope });
   return true;
 }

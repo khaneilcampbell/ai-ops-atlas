@@ -31,8 +31,10 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  24d536c0 sends a review's report to the executive (Yusuf), because Atlas refuses messages to a department
  *  the review isn't connected to (ATLAS-008, 2026-12-17; pinned test 3448).
  *  d2496b9b puts up to 10 earlier results in the prompt (#737: later steps see every earlier result); pinned
- *  test 3452. Rollback: publish 24d536c0. */
-const BUSINESS_OPS_VERSION = "d2496b9b-8c0e-44ee-8463-55cbc8fec8b6";
+ *  test 3452. Rollback: publish 24d536c0.
+ *  b6332dd9 (on top of 8827f56c launch drafts and 134fcff4 fact check) puts Stripe-verified sales, the
+ *  agent's earlier send-back reasons and Atlas's lessons in the prompt; pinned test 3461. Rollback: 134fcff4. */
+const BUSINESS_OPS_VERSION = "b6332dd9-4732-4d77-a6d1-6d10396c176b";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
