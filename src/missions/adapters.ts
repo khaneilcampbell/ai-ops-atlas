@@ -22,13 +22,27 @@ export interface LiveAdapter {
 
 const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
 /** The one-call research step, published 2026-11-30 (version 070535a1). Republished 2026-12-14 (Khaneil's OK)
- *  so research sent from Product & Growth runs too (teams decide); rollback is publishing 070535a1 again. */
-const BUSINESS_OPS_VERSION = "b4f3b9ff-a5c4-423d-a8d5-dc6dc1cff0bd";
+ *  so research sent from Product & Growth runs too (teams decide); rollback is publishing 070535a1 again.
+ *  2026-12-16 (Khaneil's OK): fad33fa6 sends the professional brief as the system prompt; a4fff6ca adds the
+ *  earlier steps' results (envelope upstream_results) to the prompt. 2026-12-17 (Khaneil's OK): d1b5ddcb adds
+ *  business.profitability (Andre) and commerce.fulfillment (Claire or Mateo); pinned tests 3437 and 3438.
+ *  2026-12-17 (Khaneil, "fix"): d44ea347 adds review.finance (Marcus, Financial Intelligence, read-only; can
+ *  send the costing back), business.viability (Andre) and commercial.strategy (Claire); pinned tests 3443, 3444.
+ *  24d536c0 sends a review's report to the executive (Yusuf), because Atlas refuses messages to a department
+ *  the review isn't connected to (ATLAS-008, 2026-12-17; pinned test 3448).
+ *  d2496b9b puts up to 10 earlier results in the prompt (#737: later steps see every earlier result); pinned
+ *  test 3452. Rollback: publish 24d536c0. */
+const BUSINESS_OPS_VERSION = "d2496b9b-8c0e-44ee-8463-55cbc8fec8b6";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
   { work: "research.competitors", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
   { work: "requirements.customer", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
+  { work: "business.profitability", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "commerce.fulfillment", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "business.viability", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "commercial.strategy", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "review.finance", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
 ];
 
 /** Every other department reports "not run" from n8n, which would fail the task. */

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { announceChange, onChange } from "../entities/changes";
 import type { EntityKind } from "../entities/types";
+import { actForApp, readForApp } from "../data/client";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { workKind } from "./departments";
 import {
@@ -14,8 +15,8 @@ import {
 } from "./types";
 
 // Mission Control > Organizational Missions: the browser's view of the site's mission engine
-// (/api/missions, behind Cloudflare Access). Only the hosted web page talks to it; the Mac app has
-// no route to the engine and says where to go instead. Nothing here calls n8n or a model: the
+// (/api/missions, behind Cloudflare Access). The Mac app reaches the same owner routes with its
+// website sync key (/api/hooks/app/missions), after Touch ID for anything that decides something. Nothing here calls n8n or a model: the
 // engine dispatches, checks every report and decides every state change.
 
 export type MissionsState =
@@ -77,10 +78,18 @@ async function answerOf(r: Response): Promise<Record<string, unknown> & { messag
 const failed = (e: unknown, seconds: number) =>
   e instanceof Error && e.name === "TimeoutError" ? `The site didn't answer within ${seconds} seconds.` : e instanceof Error ? e.message : String(e);
 
-export const canRunMissions = (): boolean => isHostedWeb();
+/** Mission buttons: the web page, and the Mac app (Touch ID, then its sync key; src-tauri live_owner_act). */
+export const canRunMissions = (): boolean => isHostedWeb() || isTauri();
 
-export async function fetchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri()): Promise<MissionsState> {
-  if (app) return { state: "off", message: "Organizational missions run on the Atlas web page. Open it there to start, approve and follow them." };
+export async function fetchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<MissionsState> {
+  // The Mac app reads the same overview with its sync key (read-only); missions are still started,
+  // approved and stopped on the web page (canRunMissions).
+  if (app) {
+    const r = await readForApp<MissionsOverview>("missions", ask);
+    if (r.state !== "ready") return r.state === "off" ? { state: "off", message: `${r.message} Missions are started and approved on the Atlas web page.` } : r;
+    if (!Array.isArray(r.value?.missions)) return { state: "error", message: "The site's answer wasn't a missions overview." };
+    return r;
+  }
   if (!hosted) return { state: "off", message: "Organizational missions run on the hosted Atlas web page." };
   const r = await fetcher("/api/missions/overview", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
@@ -116,16 +125,36 @@ export function useMissionLearning(): { data: LearningState; refresh: () => void
   return { data, refresh };
 }
 
-export async function fetchMission(id: string, fetcher: typeof fetch = fetch): Promise<DetailState> {
-  const r = await fetcher(`/api/missions/${encodeURIComponent(id)}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
-  const body = await answerOf(r);
-  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+export async function fetchMission(id: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<DetailState> {
+  let body: { message?: string } & Record<string, unknown>;
+  if (app) {
+    const r = await readForApp<Record<string, unknown>>(`missions/${id}`, ask);
+    if (r.state !== "ready") return { state: "error", message: r.message };
+    body = r.value;
+  } else {
+    const r = await fetcher(`/api/missions/${encodeURIComponent(id)}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    body = await answerOf(r);
+    if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  }
   if (!body.mission || !Array.isArray(body.events) || !Array.isArray(body.handoffs) || !Array.isArray(body.deliverables))
     return { state: "error", message: "The site's answer wasn't a mission." };
   return { state: "ready", value: body as unknown as MissionDetail };
 }
 
-async function post(path: string, body: unknown, fetcher: typeof fetch): Promise<{ ok: boolean; message: string }> {
+/** The Touch ID prompt's wording for one mission route (the Mac app); "advance" and "tick" don't ask. */
+export function missionReason(path: string): string {
+  if (path === "missions") return "create an Atlas mission";
+  const action = path.split("/").pop() ?? "";
+  const words: Record<string, string> = { start: "start", pause: "pause", resume: "resume", cancel: "stop", accept: "accept", "close-partial": "close", retry: "retry a task in" };
+  return `${words[action] ?? action} this Atlas mission`;
+}
+
+async function post(path: string, body: unknown, fetcher: typeof fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<{ ok: boolean; message: string }> {
+  if (app) {
+    const r = await actForApp(path === "missions" ? "missions" : `missions/${path}`, body ?? {}, missionReason(path), undefined, ask);
+    if (r.ok) announceChange(MISSION_KINDS);
+    return r.ok ? { ok: true, message: r.body.message ?? "Done." } : { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
+  }
   const r = await fetcher(`/api/missions/${path}`, {
     method: "POST",
     credentials: "same-origin",
@@ -137,6 +166,9 @@ async function post(path: string, body: unknown, fetcher: typeof fetch): Promise
   if (r.ok) announceChange(MISSION_KINDS);
   return r.ok ? { ok: true, message: answer.message ?? "Done." } : { ok: false, message: answer.message ?? `The site answered ${r.status}.` };
 }
+
+/** Test hook: one mission POST as the Mac app sends it. */
+export const postForTest = (path: string, body: unknown, fetcher: typeof fetch, ask: (command: string, args?: Record<string, unknown>) => Promise<unknown>) => post(path, body, fetcher, true, ask);
 
 export interface NewMission {
   objective: string;
@@ -304,7 +336,7 @@ export function watchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWe
   if (missionUsers++ === 0) {
     void refreshMissions(fetcher);
     stopNotices = onChange(REFRESH_ON, () => void refreshMissions(fetcher));
-    if (hosted) missionTimer = setInterval(() => (typeof document === "undefined" || document.visibilityState === "visible") && void refreshMissions(fetcher), EVERY_MS);
+    if (hosted || isTauri()) missionTimer = setInterval(() => (typeof document === "undefined" || document.visibilityState === "visible") && void refreshMissions(fetcher), EVERY_MS);
   }
   return () => {
     if (--missionUsers > 0) return;

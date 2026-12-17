@@ -1809,11 +1809,14 @@ agents:
     permissions:
       - Robinhood order tools for the Agentic account only, once Khaneil removes the deny rules; none today
       - Writes the trade journal file in Atlas's app data folder on the Mac
+      - 'Mission finance review (review.finance): one Claude call and a report back through the n8n Mission Orchestrator, read-only, with Anthropic web search (at most 5 searches, sized to the step cap) to check fees and prices against current sources since 2026-12-17; no order or payment tool'
     history:
       - at: 2026-11-24
         event: Added as the trading team's only trading seat, with Khaneil's limit of $80 of agent trades a week; off until Khaneil switches trading on
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Trade Desk became Financial Intelligence Analyst, in the Financial Intelligence team. Its id, desk and building are unchanged"
+      - at: 2026-12-17
+        event: "At Khaneil's ask (\"fix\" on ATLAS-008): reviews mission money assumptions live through the n8n Mission Orchestrator (published d44ea347; pinned test 3443), read-only, and can send the costing back. Granted the advanced model and reporting only; trading stays off"
       - at: 2026-12-01
         event: "New read-only job at Khaneil's request: Investment Profile Study. Status paused to idle; trading stays off"
       - at: 2026-12-04

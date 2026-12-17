@@ -1,7 +1,7 @@
 import { BENJAIRE_OBJECTIVES, type StrategicObjective } from "../business/objectives";
 import { isAiAgent, servicesOf } from "../catalog/roles";
 import type { Agent, Catalog } from "../catalog/types";
-import type { DataHealthState } from "../data/client";
+import type { DataHealthState, MemoryByAgentState } from "../data/client";
 import { HOSTS, type HostStatus } from "../infra/hosts";
 import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS, type Capability } from "../intelligence/capabilities";
 import type { MissionsState } from "../missions/client";
@@ -63,8 +63,10 @@ export interface GraphInputs {
   operational?: ReadonlyMap<string, AgentEvidence>;
   /** Database health (GET /api/data/health, owner only). */
   dataHealth?: DataHealthState;
-  /** Memory records per agent id (memory center, owner only). */
+  /** Memory records per agent id (memory center, owner only). Derived from `memory` when left out. */
   memoryByAgent?: ReadonlyMap<string, AgentMemoryEvidence>;
+  /** Live memory counts per agent (GET /api/data/memory/by-agent, owner only), with its read state. */
+  memory?: MemoryByAgentState;
   /** Production deploy status per hosts.ts id (src/infra/hosts.ts hostStatus). */
   hosts?: ReadonlyMap<string, HostStatus>;
   /** Read-only checks of outside services by integration key (stripe, cloudflare, splunk, canva…). */
@@ -373,7 +375,7 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
       if (c === "memory.write_working" || c === "memory.propose_operational") b.edge(agent, "writes-to", AGENT_MEMORY, code(`AGENT_GRANTS ${c}`, "capabilities"));
     }
   }
-  for (const [agentId, m] of input.memoryByAgent ?? []) {
+  for (const [agentId, m] of input.memoryByAgent ?? memoryEvidence(input.memory) ?? []) {
     const agent = nodeId("agent", agentId);
     if (!b.nodes.has(agent) || m.records <= 0) continue;
     const prov: Provenance = { source: "memory", ref: `memory center: ${m.records} records`, observedAt: now.toISOString() };
@@ -486,9 +488,25 @@ function sourceStatuses(input: GraphInputs, now: Date): SourceStatus[] {
     n8n,
     input.operational ? { id: "telemetry", label: "Agent telemetry", state: "connected", observedAt: now.toISOString(), note: `${input.operational.size} agents with evidence.` } : { id: "telemetry", label: "Agent telemetry", state: "not-connected", observedAt: null, note: "Not passed in." },
     health,
-    input.memoryByAgent ? { id: "memory", label: "Memory records", state: "connected", observedAt: now.toISOString(), note: `${input.memoryByAgent.size} agents with memory.` } : { id: "memory", label: "Memory records", state: "not-connected", observedAt: null, note: "Owner-only memory center; not passed in." },
+    memorySource(input, now),
     missionsSource(input.missions, now),
   ];
+}
+
+/** Memory counts per agent from the by-agent read: agents with at least one live record. */
+export function memoryEvidence(m: MemoryByAgentState | undefined): ReadonlyMap<string, AgentMemoryEvidence> | undefined {
+  if (m?.state !== "ready") return undefined;
+  return new Map(m.value.agents.filter((a) => a.records > 0).map((a) => [a.agentId, { records: a.records, lastAt: a.lastAt }]));
+}
+
+function memorySource(input: GraphInputs, now: Date): SourceStatus {
+  const base = { id: "memory" as const, label: "Memory records" };
+  const m = input.memory;
+  const byAgent = input.memoryByAgent ?? memoryEvidence(m);
+  if (byAgent) return { ...base, state: "connected", observedAt: m?.state === "ready" ? m.value.generatedAt : now.toISOString(), note: `${byAgent.size} agents with memory.` };
+  if (!m) return { ...base, state: "not-connected", observedAt: null, note: "Not passed in." };
+  if (m.state === "loading" || m.state === "ready") return { ...base, state: "loading", observedAt: null, note: "Reading memory…" };
+  return { ...base, state: m.state === "error" ? "error" : "not-connected", observedAt: null, note: m.message };
 }
 
 const MAX_MISSIONS = 25;

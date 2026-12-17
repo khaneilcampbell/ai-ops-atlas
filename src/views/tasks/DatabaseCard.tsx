@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CopyValue } from "../../components/bits";
-import { canDecide, decide, reviewMemory, useDataOverview, type OverviewState } from "../../data/client";
+import { canDecide, canDecideApprovals, decide, reviewMemory, useDataOverview, type OverviewState } from "../../data/client";
 import { APPROVAL_KIND_LABEL, AREA_LABEL, type ApprovalRow, type DataOverview, type FactTable, type LinkRow, type RunRow, proposedFields } from "../../data/records";
 import { relative } from "../../lib/time";
 import { formatDateTime } from "../../lib/timezone";
@@ -19,11 +19,11 @@ const TABLE_LABEL: Record<FactTable, string> = { goals: "Goal", projects: "Proje
 export function DatabaseCard({ overview }: { overview?: { data: OverviewState; refresh: () => void } }) {
   const own = useDataOverview(!overview);
   const { data, refresh } = overview ?? own;
-  return <DatabaseCardView data={data} refresh={refresh} readOnly={!canDecide()} />;
+  return <DatabaseCardView data={data} refresh={refresh} readOnly={!canDecideApprovals()} memoryReadOnly={!canDecide()} />;
 }
 
 /** Split out so the visual checks can show each state without a server. */
-export function DatabaseCardView({ data, refresh, onDecide = decide, onReview = reviewMemory, readOnly = false }: { data: OverviewState; refresh: () => void; onDecide?: typeof decide; onReview?: typeof reviewMemory; readOnly?: boolean }) {
+export function DatabaseCardView({ data, refresh, onDecide = decide, onReview = reviewMemory, readOnly = false, memoryReadOnly = readOnly }: { data: OverviewState; refresh: () => void; onDecide?: typeof decide; onReview?: typeof reviewMemory; readOnly?: boolean; memoryReadOnly?: boolean }) {
   return (
     <section className="card db-card" aria-label="Atlas database">
       <div className="card-head">
@@ -35,7 +35,7 @@ export function DatabaseCardView({ data, refresh, onDecide = decide, onReview = 
           </button>
         )}
       </div>
-      <Body data={data} refresh={refresh} onDecide={readOnly ? null : onDecide} onReview={readOnly ? null : onReview} />
+      <Body data={data} refresh={refresh} onDecide={readOnly ? null : onDecide} onReview={memoryReadOnly ? null : onReview} />
       <DbSource />
     </section>
   );
@@ -59,7 +59,7 @@ function Connection({ data }: { data: OverviewState }) {
   );
 }
 
-/** `onDecide` is null in the Mac app: it reads the database but approvals are decided on the web page. */
+/** `onDecide` is null where approvals can't be decided (not the web page or the Mac app). */
 type Decide = typeof decide | null;
 
 function Body({ data, refresh, onDecide, onReview }: { data: OverviewState; refresh: () => void; onDecide: Decide; onReview: typeof reviewMemory | null }) {

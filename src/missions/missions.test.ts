@@ -371,7 +371,8 @@ describe("Business Operations live grants", () => {
     expect(claire).toEqual(
       expect.arrayContaining(["model.advanced", "handoff.report"]),
     );
-    expect(claire).not.toContain("research.web_search");
+    // Khaneil, 2026-12-16: Claire searches public reviews and questions (no inquiries are connected).
+    expect(claire).toContain("research.web_search");
     const sides = new Set(
       [
         ...allowedTools("research.market", "benjaire-product-lab"),

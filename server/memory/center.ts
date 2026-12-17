@@ -14,7 +14,7 @@
 //
 // Reads only what migration 0003 (and 0005 for missions, when applied) created: no new tables.
 
-import { askMemory, type CenterMemory, type MemoryCenter, type TimelineEntry } from "../../src/data/memoryIntel";
+import { askMemory, type CenterMemory, type MemoryByAgent, type MemoryCenter, type TimelineEntry } from "../../src/data/memoryIntel";
 import { MAX_CONTEXT_ITEMS, type ContextItem } from "../../src/data/memory";
 import { terms } from "../../src/intelligence/retrieval";
 import type { Db } from "../data/db";
@@ -39,6 +39,23 @@ async function regclass(db: Db, name: string): Promise<boolean> {
 
 /** Which memories each event names: its own memory_id plus the comma list in memory_ids. */
 const idsOf = (e: Record<string, unknown>) => [...new Set([...(e.memory_id ? [String(e.memory_id)] : []), ...String(e.memory_ids ?? "").split(",").filter(Boolean)])];
+
+/**
+ * Live memory counts per agent (GET memory/by-agent): how many records each agent has and when the
+ * newest was written. No memory text, so the Mac app and the Intel graph can show who has memory
+ * without copying it. Khaneil only, like the center it summarizes.
+ */
+export async function memoryByAgent({ db, actor }: MemoryCtx): Promise<Answer> {
+  if (actor.kind !== "owner") return no(403, "Only Khaneil reads memory for every agent.");
+  const rows = await db.query<{ agent_id: string; c: unknown; last_at: unknown }>(
+    `SELECT agent_id, count(*) AS c, max(created_at) AS last_at
+       FROM atlas.memory_items
+      WHERE agent_id IS NOT NULL AND retired_at IS NULL AND (expires_at IS NULL OR expires_at > now())
+      GROUP BY agent_id ORDER BY agent_id`,
+  );
+  const body: MemoryByAgent = { generatedAt: new Date().toISOString(), agents: rows.map((r) => ({ agentId: r.agent_id, records: n(r.c), lastAt: iso(r.last_at) })) };
+  return ok(body);
+}
 
 export async function memoryCenter({ db, actor }: MemoryCtx): Promise<Answer> {
   if (actor.kind !== "owner") return no(403, "Only Khaneil reads the whole memory center.");

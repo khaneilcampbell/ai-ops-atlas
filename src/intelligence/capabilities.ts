@@ -87,7 +87,8 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record", "improvement.propose"],
   // Organizational missions, Business Operations live (Khaneil, 2026-11-29): customer requirements drafts
   // inside Atlas. No outside writes: contacting a customer stays an approval-only action.
-  "benjaire-inquiry-manager": ["memory.retrieve", "memory.write_working", "model.light", "model.advanced", "handoff.report", "decision.record"],
+  // Web search added (Khaneil, 2026-12-16) so customer requirements cite public reviews and questions.
+  "benjaire-inquiry-manager": ["memory.retrieve", "memory.write_working", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record"],
   // Atlas Executive (server control plane, 2026-11-22): plans, delegates and verifies. It runs no model itself.
   "atlas-executive": ["tasks.delegate", "status.read", "decision.record", "executive.verify", ...GATEWAY_FULL],
   // Engineering Division (Phase 2): both report to atlas-executive. QA can't edit code; Engineering can't pass its own work.
@@ -108,8 +109,13 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
   // Business Operations activation (Khaneil, 2026-12-11): Andre Thompson's commercial skills
   // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
-  // Recommendations only: no web search, no outside writes, no money. Moved out of MEMORY_GRANTS.
-  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report", "decision.record"],
+  // Recommendations only: no outside writes, no money. Moved out of MEMORY_GRANTS.
+  // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees and prices in his mission steps.
+  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
+  // Marcus Reid, Financial Intelligence (Khaneil, 2026-12-17 "fix" on ATLAS-008): the read-only finance review in
+  // missions needs one Claude call and a report back. No order, trading, payment or web tool. Moved out of MEMORY_GRANTS.
+  // Live data (2026-12-17 "start 1"): web search so the review checks fees and prices against current sources. Still read-only.
+  "trade-desk": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
 };
 
 /**
@@ -118,7 +124,7 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
  * purpose: a memory grant never makes an agent eligible for live mission work, model routing or tools.
  */
 export const MEMORY_GRANTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  ["atlas-engineering-review", "trade-desk", "benjaire-shop-manager", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
+  ["atlas-engineering-review", "benjaire-shop-manager", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
 );
 
 export const capability = (id: string) => CAPABILITIES.find((c) => c.id === id);
