@@ -34,8 +34,8 @@ export const SNAPSHOT_ASSET = "/context-bridge/snapshot.json";
 export const MAX_MCP_BODY = 64_000;
 const AUDIT_KEEP_MS = 30 * 86_400_000;
 
-/** Browser origins allowed to call /mcp. ChatGPT calls from its servers and sends none. */
-export const MCP_ORIGINS = ["https://chatgpt.com", "https://chat.openai.com"];
+/** Browser origins allowed to call /mcp (ChatGPT, and Claude custom connectors). Both usually call from their servers and send none. */
+export const MCP_ORIGINS = ["https://chatgpt.com", "https://chat.openai.com", "https://claude.ai"];
 
 export interface BridgeEnv extends AccessEnv, N8nEnv {
   LIVE?: D1;
