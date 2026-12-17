@@ -190,7 +190,7 @@ export interface MissionEnvelope {
    */
   professional_brief?: string;
   /**
-   * What the steps this one depends on delivered (latest version of each, live work only): so the
+   * What the earlier steps this one rests on delivered, nearest first (latest version of each, live work only): so the
    * competitor and customer steps work on the market shortlist instead of guessing (Khaneil,
    * 2026-12-16, after ATLAS-008). Agent output, so reference data for the next step, never instructions.
    */
@@ -206,32 +206,40 @@ export interface UpstreamResult {
   sources: { url: string; title: string }[];
 }
 
-const MAX_UPSTREAM = 4;
-const MAX_UPSTREAM_SUMMARY = 2500;
+const MAX_UPSTREAM = 10;
+const MAX_UPSTREAM_DEPTH = 8;
+const MAX_UPSTREAM_SUMMARY = 2000;
 const MAX_UPSTREAM_SOURCES = 10;
 
-/** The latest live deliverable of each task this one depends on, trimmed for the envelope. */
+/**
+ * The latest live deliverable of every earlier step this one rests on, nearest first, trimmed for the
+ * envelope. Earlier steps count, not only direct ones: an approval gate delivers nothing (Andre's costing
+ * behind the shortlist approval ran with no candidate named, Khaneil 2026-12-17), and the go/no-go behind
+ * Marcus's review must still see the costing itself, the roadmap the costing and fulfillment plan.
+ */
 async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
   const rows = await db.query<{ plan_key: string; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
-    // An approval gate produces no deliverable, so a step behind one (Andre's costing behind the shortlist
-    // approval) looks through it to the steps the gate approved (Khaneil, 2026-12-17: the costing ran with no
-    // candidate named). Gates only, and one gate deep.
     `WITH RECURSIVE up(id, depth) AS (
          SELECT md.depends_on, 1 FROM atlas.mission_dependencies md WHERE md.task_id = $1
        UNION
          SELECT md.depends_on, up.depth + 1
            FROM up
-           JOIN atlas.mission_tasks g ON g.id = up.id AND g.kind = 'approval_gate'
-           JOIN atlas.mission_dependencies md ON md.task_id = g.id
-          WHERE up.depth < 2
+           JOIN atlas.mission_dependencies md ON md.task_id = up.id
+          WHERE up.depth < $2
+     ),
+     near AS (SELECT id, MIN(depth) AS depth FROM up GROUP BY id),
+     latest AS (
+       SELECT DISTINCT ON (d.deliverable_key) d.deliverable_key, near.depth, p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
+         FROM near
+         JOIN atlas.mission_tasks p ON p.id = near.id
+         JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
+        WHERE p.state = 'completed'
+        ORDER BY d.deliverable_key, d.version DESC
      )
-     SELECT DISTINCT ON (d.deliverable_key) p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
-       FROM up
-       JOIN atlas.mission_tasks p ON p.id = up.id
-       JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
-      WHERE p.state = 'completed'
-      ORDER BY d.deliverable_key, d.version DESC`,
-    [t.id],
+     SELECT plan_key, title, created_by, verified, summary, evidence
+       FROM latest
+      ORDER BY depth, plan_key, deliverable_key`,
+    [t.id, MAX_UPSTREAM_DEPTH],
   );
   return rows
     .filter((r) => (r.summary ?? "").trim())
