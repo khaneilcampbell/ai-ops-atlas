@@ -2101,6 +2101,10 @@ async function receiveIn(
       );
       break;
     case "revision_request":
+      // A review's send-back can arrive while Atlas still shows it as "dispatching" (n8n answers in one call),
+      // so acknowledge it first, the way a completion report is; revise() then resets it to pending.
+      if (t.state === "dispatching")
+        await moveTask(db, m, t, "running", t.agent_id, {}, "Acknowledged with the report");
       await revise(db, m, t, tasks, msg);
       break;
     case "information_request":
@@ -2428,7 +2432,9 @@ async function revise(
       x,
       "pending",
       MISSION_COORDINATOR,
-      { outcome: null, lease_until: null },
+      // A new round: the reviewer and later steps get fresh tries (the mission-wide model-call cap still
+      // bounds the total). Without this, a review that used its tries sending work back could never re-check it.
+      { outcome: null, lease_until: null, attempts: 0 },
       `Reset: ${target.plan_key} is being revised`,
     );
   }

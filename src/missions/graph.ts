@@ -84,10 +84,10 @@ export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
   )
     problems.push("The plan needs 1 to 12 success criteria.");
   if (
-    !strList(raw.deliverables, 12, 80) ||
+    !strList(raw.deliverables, MISSION_LIMITS.maxDeliverables, 80) ||
     (raw.deliverables as unknown[]).length === 0
   )
-    problems.push("The plan needs 1 to 12 deliverables.");
+    problems.push(`The plan needs 1 to ${MISSION_LIMITS.maxDeliverables} deliverables.`);
   if (
     typeof raw.estimatedCostUsd !== "number" ||
     !Number.isFinite(raw.estimatedCostUsd) ||

@@ -1,0 +1,1 @@
+- 2026-12-17 · A review can now send work back while Atlas is still waiting on it: Marcus's request to redo the costing no longer fails with "Atlas hit an unexpected error"
