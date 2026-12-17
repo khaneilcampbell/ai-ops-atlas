@@ -1,0 +1,1 @@
+- 2026-12-17 · Mission agents now see your real Stripe sales (counts and totals, no buyer details) and their own record from earlier missions, including why reviewers sent work back, so they stop guessing demand and stop repeating the same mistakes (#745)
