@@ -192,7 +192,7 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "business.profitability": 0.2,
   "business.viability": 0.3,
   "commerce.fulfillment": 0.2,
-  "review.finance": 0.1,
+  "review.finance": 0.2, // 0.1 cut Marcus off at ~3,000 output tokens (ATLAS-008, 2026-12-17)
 };
 
 type T = MissionTaskPlan;
@@ -619,7 +619,8 @@ export const TEMPLATES: Readonly<
     title: "Benjaire · Path to First Revenue",
     objective:
       "Commercial Initiative 001 (Passion Product): find and evaluate commercially viable, digital-first products under a $50 ceiling and recommend one, with costs, break-even, revenue scenarios, risks and a roadmap to first revenue.",
-    budgetUsd: 3,
+    // Step caps add up to $3.10 since Marcus's review cap went to $0.20 (ATLAS-008, 2026-12-17).
+    budgetUsd: 3.5,
     build: passion001,
   },
   ...MEETING_TEMPLATES,
