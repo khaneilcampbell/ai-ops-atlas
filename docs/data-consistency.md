@@ -160,6 +160,7 @@ read by any browser). Writes add a change notice where noted.
 | `inquiries`, `inquiry_replies` | `server/inquiries.ts`, `server/inquiryReply.ts` | website inquiries and replies |
 | `library_outputs`, `library_versions` | `server/outputs.ts` | the Output Library index |
 | `ops_control`, `ops_control_log` | `server/opsControl.ts` | the emergency stop and its log |
+| `bridge_settings`, `bridge_audit`, `bridge_rate` | `server/contextBridge.ts` | the ChatGPT bridge's revoke switch and data domains, its per-call audit log (30 days) and its rate-limit counters; created on the first switched-on call |
 | `autonomy_ceiling`, `autonomy_ceiling_log` | `server/opsControl.ts` | the mission autonomy ceiling (level, budget, task and deadline limits) and its log |
 | `intelligence_log`, `provider_control`, `provider_control_log` | `server/intelligence/gateway.ts` | model gateway calls and provider switches |
 

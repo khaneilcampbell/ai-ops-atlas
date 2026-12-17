@@ -4,6 +4,8 @@ ChatGPT is Khaneil's strategy and prompt-writing advisor; Claude Code builds Atl
 ChatGPT current, authorized Atlas facts so its advice and prompts match what is really on `main`.
 It reads only. It cannot change Atlas, run workflows, read secrets or deploy code.
 
+**Live bridge plan (2026-12-17):** see `live-bridge-phase1.md`.
+
 **Status (2026-12-08):** Khaneil's ChatGPT plan is Plus. OpenAI lets only Pro (read/fetch only),
 Business and Enterprise/Edu add custom MCP servers, so the **context pack** is the working path
 (Khaneil's pick). The `/mcp` endpoint is built and tested but stays **switched off**
