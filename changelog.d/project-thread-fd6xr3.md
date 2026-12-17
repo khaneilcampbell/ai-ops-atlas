@@ -1,0 +1,1 @@
+- 2026-12-17 · Atlas Executive and Engineering Operations now work in the Mac app: set goals, pause or cancel them (Touch ID) and follow repairs without opening the web page (#747)
