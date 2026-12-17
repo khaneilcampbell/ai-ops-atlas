@@ -38,7 +38,7 @@ describe("repository snapshot", () => {
 describe("tools", () => {
   it("defines only the listed read-only tools, with strict object inputs", () => {
     expect(TOOLS.map((t) => t.name).sort()).toEqual(
-      ["get_agent_intelligence", "get_architecture", "get_atlas_overview", "get_bridge_status", "get_commercial_metrics", "get_development_history", "get_mission_status", "get_execution_summary", "get_system_health", "get_workflow_health", "get_production_gaps", "get_prompt_context", "get_strategic_goals", "get_ui_context", "list_agents", "list_workflows", "search_memory"].sort(),
+      ["get_agent_competencies", "get_agent_intelligence", "get_agent_performance", "get_architecture", "get_atlas_data_freshness", "get_atlas_overview", "get_bridge_status", "get_commercial_metrics", "get_development_history", "get_mission_status", "get_execution_summary", "get_system_health", "get_workflow_health", "get_production_gaps", "get_prompt_context", "get_strategic_goals", "get_ui_context", "list_agents", "list_workflows", "search_memory"].sort(),
     );
     for (const t of TOOLS) expect(t.input.additionalProperties).toBe(false);
   });

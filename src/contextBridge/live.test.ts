@@ -157,3 +157,20 @@ describe("database intelligence mappers", () => {
     expect(runTool("get_mission_status", { mission: "x'; DROP TABLE atlas.missions;--" }, snap, def, NOW)).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });
+
+describe("agent performance and freshness", () => {
+  it("never counts catalog status as work, and says when nothing was recorded", () => {
+    const id = base.agents.find((a) => a.status === "active")!.id;
+    const snap: ContextSnapshot = { ...base, live: { agentRuns: [], executions: [] }, sources: [...base.sources, { id: "agent_runs", label: "runs", ref: "pg", verification: "production", readAt: NOW.toISOString() }] };
+    const r = runTool("get_agent_performance", { agent_id: id }, snap, def, NOW) as ToolResult;
+    const row = (r.data as { agents: { catalogStatus: { evidence: string }; conclusion: string }[] }).agents[0];
+    expect(row.catalogStatus.evidence).toBe("repository_configured");
+    expect(row.conclusion).toBe("configured active, no recorded runs in the window");
+  });
+
+  it("reports freshness as partial when the health report is missing", () => {
+    const r = runTool("get_atlas_data_freshness", {}, base, def, NOW) as ToolResult;
+    expect(r.status).toBe("partial");
+    expect((r.data as { repository: { commit: string } }).repository.commit).toBe("abc123");
+  });
+});

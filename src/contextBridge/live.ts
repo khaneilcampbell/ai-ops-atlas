@@ -280,3 +280,58 @@ export function commerceFrom(rows: PaymentTotalRow[]): CommerceIntel {
     missingReason: liveTotals ? null : empty ? "No payment has been synced into the Stripe-verified ledger yet. That is not proof of $0 revenue: the ledger holds only what the Stripe sales sync has copied." : "Only test-mode payments are in the ledger.",
   };
 }
+
+export interface RunDayRow { agent_id: string | null; day: string | Date; status: string; runs: string | number; cost_usd: string | number | null; input_tokens: string | number | null; output_tokens: string | number | null; last_at: string | Date | null }
+
+export interface AgentRunTotals {
+  agentId: string;
+  days: number;
+  runs: number;
+  byStatus: Record<string, number>;
+  costUsd: number | null;
+  tokens: number | null;
+  lastAt: string | null;
+}
+
+/** Run totals per agent over the window the server read (database runs, all paths that record to agent_runs). */
+export function runTotalsFrom(rows: RunDayRow[], days: number): AgentRunTotals[] {
+  const by = new Map<string, AgentRunTotals>();
+  for (const r of rows) {
+    const id = r.agent_id ?? "unknown";
+    const t = by.get(id) ?? { agentId: id, days, runs: 0, byStatus: {}, costUsd: null, tokens: null, lastAt: null };
+    const n = num(r.runs) ?? 0;
+    t.runs += n;
+    t.byStatus[r.status] = (t.byStatus[r.status] ?? 0) + n;
+    const c = num(r.cost_usd);
+    if (c !== null) t.costUsd = Math.round(((t.costUsd ?? 0) + c) * 10_000) / 10_000;
+    const tk = (num(r.input_tokens) ?? 0) + (num(r.output_tokens) ?? 0);
+    if (tk) t.tokens = (t.tokens ?? 0) + tk;
+    const at = when(r.last_at);
+    if (at && (!t.lastAt || at > t.lastAt)) t.lastAt = at;
+    by.set(id, t);
+  }
+  return [...by.values()].sort((a, b) => b.runs - a.runs);
+}
+
+export interface DepartmentRow { department: string | null; completed: string | number | null; failed: string | number | null; blocked: string | number | null; revisions: string | number | null; retries: string | number | null; cost_usd: string | number | null; avg_seconds: string | number | null }
+export const departmentsFrom = (rows: DepartmentRow[]) =>
+  rows.map((r) => ({ department: r.department ?? "unassigned", completed: num(r.completed), failed: num(r.failed), blocked: num(r.blocked), revisions: num(r.revisions), retries: num(r.retries), costUsd: num(r.cost_usd), avgSeconds: num(r.avg_seconds) }));
+
+export interface CompetencyFact {
+  competencyId: string;
+  version: string | null;
+  target: number | null;
+  level: number;
+  label: string;
+  because: string[];
+  next: string | null;
+  stale: boolean;
+  assessments: { total: number; passed: number; independentlyGraded: number; ownerConfirmed: number };
+  lastAssessedAt: string | null;
+}
+
+export interface AgentCompetencies {
+  agentId: string;
+  enrolled: boolean;
+  competencies: CompetencyFact[];
+}

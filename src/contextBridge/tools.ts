@@ -6,8 +6,9 @@ import { DOMAINS, type AdvisorIdentity, type DomainId, scopeOf } from "./domains
 import { DATA_NOTICE, sanitize, type Flag } from "./safety";
 import { check, type Obj, type Schema } from "./schema";
 import { workflowDiscrepancies } from "./live";
+import { professionalProfile } from "../organization/brief";
 import { PROTOCOL_VERSIONS_LIST, REDACTION_POLICY_VERSION } from "./versions";
-import { evidenceOf, freshnessOf, type Evidence, type Freshness } from "./evidence";
+import { evidenceOf, FRESHNESS_MINUTES, freshnessOf, type Evidence, type Freshness } from "./evidence";
 import type { ContextSnapshot, SourceRef } from "./types";
 
 export const MAX_RESPONSE_BYTES = 48_000;
@@ -91,6 +92,8 @@ export interface ToolDef {
   title: string;
   description: string;
   domain: DomainId | "multi";
+  /** Live sources this tool reads (n8n, health, runs, missions, commerce, goals, memory, agent_runs, academy). Absent: none. */
+  needs?: readonly string[];
   input: Obj;
   run: (args: Record<string, unknown>, ctx: Ctx) => Out | ToolError;
 }
@@ -275,6 +278,7 @@ export const TOOLS: ToolDef[] = [
     title: "Agent intelligence profile",
     description: "One agent's purpose, model, runtime, declared capabilities and access names, owner, history and n8n workflows.",
     domain: "agents",
+    needs: ["runs"],
     input: obj({ agent_id: { type: "string", minLength: 1, maxLength: 80, pattern: "^[a-z0-9-]+$" } }, ["agent_id"]),
     run: (a, { snap }) => {
       const agent = snap.agents.find((x) => x.id === a.agent_id);
@@ -322,6 +326,7 @@ export const TOOLS: ToolDef[] = [
     title: "Execution summary",
     description: "Run reports from the last 3 days per agent (ok, failed, last status) from Atlas's live run feed. Agents that report nothing are absent, not healthy.",
     domain: "workflows",
+    needs: ["runs"],
     input: obj({ agent_id: { type: "string", maxLength: 80, pattern: "^[a-z0-9-]+$" } }),
     run: (a, { snap }) => {
       if (!snap.live.executions) return fail("get_execution_summary", "not_available", "No live run data in this context.", NOT_LIVE);
@@ -334,6 +339,7 @@ export const TOOLS: ToolDef[] = [
     title: "Search agent memory",
     description: "Reviewed agent memory matching words. Off unless the owner enables the memory domain. Secrets are refused and instruction-like text is withheld.",
     domain: "memory",
+    needs: ["memory"],
     input: obj({ query: { type: "string", minLength: 3, maxLength: 200 }, agent_id: { type: "string", maxLength: 80 }, limit: page.limit }, ["query"]),
     run: (a, { snap }) => {
       if (!snap.live.memory) return fail("search_memory", "not_available", "No live memory in this context.", NOT_LIVE);
@@ -358,6 +364,7 @@ export const TOOLS: ToolDef[] = [
     title: "Strategic goals",
     description: "Goal titles, level and status from the live goals table. Off unless the owner enables the strategy domain.",
     domain: "strategy",
+    needs: ["goals"],
     input: obj({ status: { type: "string", maxLength: 30 }, level: { type: "string", maxLength: 30 } }),
     run: (a, { snap }) => {
       if (!snap.live.goals) return fail("get_strategic_goals", "not_available", "No live goals in this context.", NOT_LIVE);
@@ -416,6 +423,7 @@ export const TOOLS: ToolDef[] = [
     title: "Workflow health (live n8n)",
     description: "n8n workflows as n8n reports them now: published or not, recent runs split by how they started (schedule, webhook, manual, retry), latest success and failure, failures in 24 h, and where the catalog disagrees with n8n. Counts cover n8n's latest executions, not a time window.",
     domain: "workflows",
+    needs: ["n8n"],
     input: { type: "object", additionalProperties: false, properties: { workflow_id: { type: "string", pattern: "^[A-Za-z0-9]{1,40}$" }, only_failing: { type: "boolean" }, ...page } },
     run: (a, { snap }) => {
       const h = snap.live.workflowHealth;
@@ -442,6 +450,7 @@ export const TOOLS: ToolDef[] = [
     title: "System health (live)",
     description: "The site's production health checks now: sign-in, database, GitHub, webhooks, n8n, the n8n step runner, production events and the run ledger, each healthy/degraded/unavailable with a plain reason, plus workflow success rate and the last agent run. A monitor that ran fine but found an outage counts as a problem.",
     domain: "health",
+    needs: ["health"],
     input: { type: "object", additionalProperties: false, properties: {} },
     run: (_a, { snap }) => {
       const h = snap.live.systemHealth;
@@ -455,6 +464,7 @@ export const TOOLS: ToolDef[] = [
     title: "Mission status (database)",
     description: "Missions as recorded in the Atlas database: objective, state and reason, budget and spend, step counts by state, agents, blockers, deliverables (verified vs dry run), last recorded event, and approvals waiting on Khaneil. Execution evidence is labeled: verified deliverables, recorded events only, or nothing recorded.",
     domain: "missions",
+    needs: ["missions"],
     input: { type: "object", additionalProperties: false, properties: { mission: { type: "string", pattern: "^[A-Za-z0-9_-]{1,60}$", description: "Mission code or id" }, state: { type: "string", pattern: "^[A-Za-z_]{1,30}$" }, ...page } },
     run: (a, { snap }) => {
       const m = snap.live.missions;
@@ -471,11 +481,85 @@ export const TOOLS: ToolDef[] = [
     title: "Business metrics (Stripe-verified)",
     description: "Totals from the Stripe-verified payment ledger: live paid orders, gross, refunds, fees and net (test-mode kept apart), sales by product, last verification time, and progress toward the first-revenue milestone. No buyer names, emails or payment references. An empty ledger is reported as unknown, never as $0.",
     domain: "commerce",
+    needs: ["commerce"],
     input: { type: "object", additionalProperties: false, properties: {} },
     run: (_a, { snap }) => {
       const c = snap.live.commerce;
       if (!c) return { ...fail("get_commercial_metrics", "not_available", "The payment ledger did not answer.", reasonOf(snap, "commerce") ?? NOT_LIVE) };
       return { data: c, sources: ["commerce"], limitations: c.missingReason ? [c.missingReason] : [] };
+    },
+  },
+  {
+    name: "get_agent_performance",
+    title: "Agent performance (evidence)",
+    description: "Per agent: catalog status (configured), professional title, function, objectives and autonomy, database runs over the last 30 days by status with cost and tokens, runs reported to the live feed, and Academy maturity. Filter by agent or department. Catalog status, animation and reports are never counted as proof of work.",
+    domain: "agents",
+    needs: ["runs", "agent_runs", "academy"],
+    input: obj({ agent_id: { type: "string", minLength: 1, maxLength: 80, pattern: "^[a-z0-9-]+$" }, department: { type: "string", maxLength: 60, pattern: "^[A-Za-z0-9 _&-]+$" }, ...page }),
+    run: (a, { snap }) => {
+      let agents = snap.agents;
+      if (typeof a.agent_id === "string") agents = agents.filter((x) => x.id === a.agent_id);
+      const rows = agents.map((ag) => {
+        const prof = professionalProfile(ag.id);
+        const db = snap.live.agentRuns?.find((r) => r.agentId === ag.id) ?? null;
+        const feed = snap.live.executions?.find((r) => r.agentId === ag.id) ?? null;
+        const academy = snap.live.academy?.find((r) => r.agentId === ag.id) ?? null;
+        const verifiedWork = (db?.byStatus.succeeded ?? 0) + (db?.byStatus.completed ?? 0) + (db?.byStatus.ok ?? 0);
+        return {
+          id: ag.id,
+          name: ag.name,
+          title: prof?.title ?? null,
+          department: prof?.function?.name ?? null,
+          objectives: prof?.objectives.map((o) => o.id) ?? [],
+          autonomy: prof?.autonomy ?? null,
+          catalogStatus: { value: ag.status, evidence: "repository_configured" },
+          databaseRuns30d: db ? { ...db, evidence: "production_recorded" } : snap.live.agentRuns ? { runs: 0, evidence: "production_recorded" } : { status: "not_available" },
+          liveFeedRuns3d: feed ? { ok: feed.ok, failed: feed.failed, other: feed.other, lastAt: feed.lastAt, evidence: ["production_recorded", "self_reported"] } : snap.live.executions ? { ok: 0, failed: 0, other: 0 } : { status: "not_available" },
+          academy: academy ? academy.competencies.map((c) => ({ competency: c.competencyId, level: c.level, label: c.label, target: c.target })) : null,
+          conclusion: db && db.runs > 0 ? (verifiedWork > 0 ? "recorded successful runs in the database" : "runs recorded, none successful") : ag.status === "active" ? "configured active, no recorded runs in the window" : "no recorded runs in the window",
+        };
+      });
+      const dept = typeof a.department === "string" ? String(a.department).toLowerCase() : null;
+      const filtered = dept ? rows.filter((r) => (r.department ?? "").toLowerCase().includes(dept)) : rows;
+      const p = paged(filtered, a);
+      const used = ["catalog", ...(snap.live.agentRuns ? ["agent_runs"] : []), ...(snap.live.executions ? ["runs"] : []), ...(snap.live.academy ? ["academy"] : [])];
+      return { data: { agents: p.items, departments: snap.live.departments ?? null }, page: p.page, sources: used, unavailable: [], limitations: ["Runs only count work that recorded itself to the database or the live feed; work done through other paths (Claude Code, the Mac app) may be missing."] };
+    },
+  },
+  {
+    name: "get_agent_competencies",
+    title: "Agent competencies (Atlas Academy)",
+    description: "Academy maturity per enrolled agent and competency (levels 0-4 from graded scenarios; self-grading never counts), target level, why, what's next, whether it's stale, assessment counts and last date. Academy maturity is separate from professional grade and autonomy.",
+    domain: "academy",
+    needs: ["academy"],
+    input: obj({ agent_id: { type: "string", minLength: 1, maxLength: 80, pattern: "^[a-z0-9-]+$" } }),
+    run: (a, { snap }) => {
+      const ac = snap.live.academy;
+      if (!ac) return { ...fail("get_agent_competencies", "not_available", "Academy records did not answer.", reasonOf(snap, "academy") ?? NOT_LIVE) };
+      const items = typeof a.agent_id === "string" ? ac.filter((x) => x.agentId === a.agent_id) : ac;
+      return { data: items, sources: ["academy"], limitations: ["Mission practice evidence is not read by the bridge yet, so levels that need it stop at what assessments prove."] };
+    },
+  },
+  {
+    name: "get_atlas_data_freshness",
+    title: "Data freshness",
+    description: "How current each Atlas source is: the repository snapshot (commit and age) and every production check (database, GitHub webhooks, n8n, production events, run ledger) with its state, last check and the freshness limit that applies. Says which sources are unavailable and why.",
+    domain: "health",
+    needs: ["health"],
+    input: obj({}),
+    run: (_a, { snap, now }) => {
+      const h = snap.live.systemHealth;
+      const repoAge = Math.max(0, Math.round((now.getTime() - Date.parse(snap.generatedAt)) / 60_000));
+      return {
+        data: {
+          repository: { commit: snap.commit, generatedAt: snap.generatedAt, ageMinutes: repoAge, limitMinutes: FRESHNESS_MINUTES.repository, freshness: repoAge > FRESHNESS_MINUTES.repository ? "stale" : "current" },
+          production: h ? h.checks.map((c) => ({ source: c.label, state: c.state, checkedAt: c.checkedAt, detail: c.detail })) : null,
+          limits: FRESHNESS_MINUTES,
+          unavailable: snap.live.unavailable ?? [],
+        },
+        sources: ["catalog", ...(h ? ["health"] : [])],
+        unavailable: h ? [] : [{ sourceId: "health", reason: reasonOf(snap, "health") ?? "The health report did not answer." }],
+      };
     },
   },
 ];

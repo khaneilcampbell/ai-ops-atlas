@@ -82,6 +82,23 @@ describe("atlas_advisor read-only role", () => {
     expect(sources.map((s) => s.id).sort()).toEqual(["commerce", "goals", "memory", "missions"]);
   });
 
+  it("feeds agent performance and Academy maturity, never the agent's answers", async () => {
+    await pg.query("INSERT INTO atlas.agent_runs (agent_id, idempotency_key, status, cost_usd, input_tokens, output_tokens, result_summary, started_at) VALUES ('benjaire-ops-monitor', 'idem-run-0001', 'succeeded', 0.02, 100, 50, 'private summary text', now()), ('benjaire-ops-monitor', 'idem-run-0002', 'failed', 0.01, 10, 0, 'another summary', now())");
+    await pg.query("INSERT INTO atlas.academy_assessments (agent_id, competency_id, competency_version, scenario_id, level, mode, answer, checks, score, pass, grader, idempotency_key) VALUES ('benjaire-ops-monitor', 'x-comp', '1.0.0', 'x-scn', 1, 'baseline', '{\"secret\": \"answer text\"}', '[]', 0.9, true, 'rules', 'idem-acad-0001')");
+    const live: LiveFacts = {};
+    const sources: SourceRef[] = [];
+    await pg.exec("SET ROLE atlas_advisor");
+    try {
+      await readAdvisorDb({ query: async <T,>(q: string, p: unknown[] = []) => (await pg.query<T>(q, p)).rows }, { missions: false, commerce: false, goals: false, memory: false, agents: true, academy: true }, live, sources, new Date().toISOString());
+    } finally {
+      await pg.exec("RESET ROLE");
+    }
+    expect(live.agentRuns?.find((r) => r.agentId === "benjaire-ops-monitor")).toMatchObject({ runs: 2, byStatus: { succeeded: 1, failed: 1 }, costUsd: 0.03, tokens: 160 });
+    expect(Array.isArray(live.departments)).toBe(true);
+    expect(Array.isArray(live.academy)).toBe(true);
+    expect(JSON.stringify(live)).not.toMatch(/private summary|answer text/);
+  });
+
   it("rolls back cleanly", async () => {
     await pg.exec(readFileSync(DOWN, "utf8"));
     expect((await pg.query("SELECT 1 FROM pg_roles WHERE rolname = 'atlas_advisor'")).rows).toEqual([]);

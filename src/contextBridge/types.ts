@@ -99,6 +99,12 @@ export interface LiveFacts {
   missions?: import("./live").MissionIntel;
   /** Stripe-verified payment totals (Postgres advisor view; no buyer details). */
   commerce?: import("./live").CommerceIntel;
+  /** Run totals per agent from the database (last 30 days). */
+  agentRuns?: import("./live").AgentRunTotals[];
+  /** Mission work per department (database view). */
+  departments?: ReturnType<typeof import("./live").departmentsFrom>;
+  /** Atlas Academy maturity per agent and competency, computed from graded evidence. */
+  academy?: import("./live").AgentCompetencies[];
   /** Live sources that were asked for and did not answer, with the reason. */
   unavailable?: { sourceId: string; reason: string }[];
 }

@@ -16,12 +16,15 @@ import { withDb, type Db, type DbEnv } from "./data/db";
 import { advisorIdentity, DEFAULT_DOMAINS, DOMAINS, isDomain, type AdvisorIdentity, type DomainId } from "../src/contextBridge/domains";
 import { handleRpc, RATE_LIMITS, toolList, type AuditEntry, type AuthContext, type RateStore } from "../src/contextBridge/mcp";
 import type { ContextSnapshot, LiveFacts, SourceRef } from "../src/contextBridge/types";
-import { commerceFrom, missionsFrom, systemHealthFrom, workflowHealthFrom, type ApprovalRow, type DeliverableRow, type EventRow, type MissionRow, type PaymentTotalRow, type TaskRow } from "../src/contextBridge/live";
+import { commerceFrom, departmentsFrom, missionsFrom, runTotalsFrom, type AgentCompetencies, type DepartmentRow, type RunDayRow, systemHealthFrom, workflowHealthFrom, type ApprovalRow, type DeliverableRow, type EventRow, type MissionRow, type PaymentTotalRow, type TaskRow } from "../src/contextBridge/live";
 import { domainsOf, toolNamed } from "../src/contextBridge/tools";
 import type { WorkflowFact } from "../src/contextBridge/types";
 import { n8nSnapshot, type N8nEnv } from "./n8n";
 import { healthReport, type HealthEnv } from "./health";
 import { edgeCache } from "./properties";
+import { SERVER_ACADEMY } from "./academy/assess";
+import { maturity, type AssessmentEvidence } from "../src/academy/maturity";
+import type { AcademyRegistry } from "../src/academy/types";
 
 export const MCP_PATH = "/mcp";
 export const SETTINGS_PATH = "/api/context-bridge";
@@ -178,7 +181,7 @@ export async function liveRuns(db: D1, now: number): Promise<NonNullable<LiveFac
  * docs/context-bridge/proposed-migration-advisor.sql), bounded by LIMITs. Never takes SQL or
  * identifiers from the caller.
  */
-export async function readAdvisorDb(t: Pick<Db, "query">, want: { missions: boolean; commerce: boolean; goals: boolean; memory: boolean }, live: LiveFacts, sources: SourceRef[], at: string): Promise<void> {
+export async function readAdvisorDb(t: Pick<Db, "query">, want: { missions: boolean; commerce: boolean; goals: boolean; memory: boolean; agents?: boolean; academy?: boolean }, live: LiveFacts, sources: SourceRef[], at: string): Promise<void> {
   if (want.missions) {
     // Fixed statements over the advisor views only; bounded by LIMIT and a 30-day event window.
     const missions = await t.query<MissionRow>("SELECT id, code, title, objective, state, state_reason, priority, autonomy, mode, budget_usd, spent_usd, deadline, partial, updated_at, completed_at FROM atlas.advisor_missions ORDER BY updated_at DESC LIMIT 50");
@@ -195,6 +198,18 @@ export async function readAdvisorDb(t: Pick<Db, "query">, want: { missions: bool
     live.commerce = commerceFrom(rows);
     sources.push({ id: "commerce", label: "Stripe-verified payment ledger (totals view)", ref: "Postgres atlas.advisor_payment_totals (from atlas.commerce_payments, migration 0018)", verification: "production", sourceType: "postgres", freshnessClass: "commerce", evidence: ["production_recorded", "independently_verified"], readAt: at, observedAt: live.commerce.lastVerifiedAt });
   }
+  if (want.agents) {
+    const rows = await t.query<RunDayRow>("SELECT agent_id, day, status, runs, cost_usd, input_tokens, output_tokens, last_at FROM atlas.advisor_agent_run_days WHERE day > now() - interval '30 days' ORDER BY day DESC LIMIT 3000");
+    live.agentRuns = runTotalsFrom(rows, 30);
+    const depts = await t.query<DepartmentRow>("SELECT department, completed, failed, blocked, revisions, retries, cost_usd, avg_seconds FROM atlas.department_performance LIMIT 50");
+    live.departments = departmentsFrom(depts);
+    sources.push({ id: "agent_runs", label: "Agent runs and department work (read-only views)", ref: "Postgres atlas.advisor_agent_run_days (last 30 days), atlas.department_performance", verification: "production", sourceType: "postgres", freshnessClass: "agents", evidence: ["production_recorded"], readAt: at, observedAt: at });
+  }
+  if (want.academy) {
+    const rows = await t.query<AcademyRow>("SELECT agent_id, competency_id, competency_version, scenario_id, mode, score, pass, grader, owner_verdict, created_at FROM atlas.advisor_academy ORDER BY created_at DESC LIMIT 2000");
+    live.academy = academyFrom(rows, SERVER_ACADEMY, Date.parse(at));
+    sources.push({ id: "academy", label: "Atlas Academy graded assessments (read-only view)", ref: "Postgres atlas.advisor_academy + academy/ curricula on main", verification: "production", sourceType: "postgres", freshnessClass: "academy", evidence: ["production_recorded", "derived"], readAt: at, observedAt: at });
+  }
   if (want.goals) {
     const rows = await t.query<{ id: string; code: string | null; level: string | null; title: string; status: string; updated_at: string }>("SELECT id, code, level, title, status, updated_at FROM atlas.advisor_goals ORDER BY updated_at DESC LIMIT 100");
     live.goals = rows.map((g) => ({ id: g.code ?? g.id, level: g.level ?? "goal", title: g.title, status: g.status, updatedAt: g.updated_at ? new Date(g.updated_at).toISOString() : null }));
@@ -207,6 +222,39 @@ export async function readAdvisorDb(t: Pick<Db, "query">, want: { missions: bool
   }
 }
 
+export interface AcademyRow { agent_id: string; competency_id: string; competency_version: string; scenario_id: string; mode: string; score: string | number; pass: boolean; grader: string; owner_verdict: string | null; created_at: string | Date }
+
+/**
+ * Maturity per enrolled agent and competency, from graded assessments only (src/academy/maturity.ts:
+ * self-grading never counts). Mission practice is not read here, so levels that need practice
+ * evidence stay at the assessment-proven level; the tool says so.
+ */
+export function academyFrom(rows: AcademyRow[], reg: AcademyRegistry, nowMs: number): AgentCompetencies[] {
+  const ev: AssessmentEvidence[] = rows.map((r) => ({ scenarioId: r.scenario_id, competencyId: r.competency_id, competencyVersion: r.competency_version, agentId: r.agent_id, grader: r.grader, score: Number(r.score), pass: r.pass, at: new Date(r.created_at).toISOString(), mode: r.mode === "trained" ? "trained" : "baseline" }));
+  return reg.enrollments.map((e) => ({
+    agentId: e.agent,
+    enrolled: true,
+    competencies: e.competencies.map((c) => {
+      const entry = reg.competencies.find((x) => x.id === c.id);
+      const version = entry?.version ?? null;
+      const mine = rows.filter((r) => r.agent_id === e.agent && r.competency_id === c.id);
+      const m = maturity(e.agent, { id: c.id, version: version ?? "0" }, reg.scenarios.get(c.id) ?? [], ev, [], nowMs);
+      return {
+        competencyId: c.id,
+        version,
+        target: c.target,
+        level: m.level,
+        label: m.label,
+        because: m.because,
+        next: m.next,
+        stale: m.stale,
+        assessments: { total: mine.length, passed: mine.filter((r) => r.pass).length, independentlyGraded: mine.filter((r) => r.grader !== r.agent_id).length, ownerConfirmed: mine.filter((r) => r.owner_verdict === "keep" || r.owner_verdict === "confirmed").length },
+        lastAssessedAt: mine.length ? new Date(mine[0].created_at).toISOString() : null,
+      };
+    }),
+  }));
+}
+
 /** Upstream reads get this long before the answer goes out as partial. */
 export const LIVE_TIMEOUT_MS = 8_000;
 
@@ -217,13 +265,15 @@ function within<T>(p: Promise<T>, ms = LIVE_TIMEOUT_MS): Promise<T> {
 
 const reasonOf = (e: unknown) => (e instanceof Error && e.message === "timed out" ? "Did not answer in time." : "The source returned an error.");
 
-export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: readonly WorkflowFact[], now: number, fetcher: typeof fetch = fetch): Promise<{ live: LiveFacts; sources: SourceRef[] }> {
+export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: readonly WorkflowFact[], now: number, fetcher: typeof fetch = fetch, needs?: readonly string[]): Promise<{ live: LiveFacts; sources: SourceRef[] }> {
+  // A source is read only when its domain is on and (when the tool says) the tool needs it.
+  const need = (domain: DomainId, source: string) => domains.includes(domain) && (!needs || needs.includes(source));
   const live: LiveFacts = { unavailable: [] };
   const sources: SourceRef[] = [];
   const at = new Date(now).toISOString();
   const cache = edgeCache();
   const tasks: Promise<void>[] = [];
-  if (domains.includes("workflows")) {
+  if (need("workflows", "n8n")) {
     tasks.push(
       within(n8nSnapshot(env, cache, fetcher, now))
         .then((n) => {
@@ -234,7 +284,7 @@ export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: 
         .catch((e) => void live.unavailable!.push({ sourceId: "n8n", reason: reasonOf(e) })),
     );
   }
-  if (domains.includes("health")) {
+  if (need("health", "health")) {
     tasks.push(
       within(healthReport(env as HealthEnv, cache, fetcher, now))
         .then((r) => {
@@ -245,7 +295,7 @@ export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: 
     );
   }
   await Promise.all(tasks);
-  if (env.LIVE && domains.includes("workflows")) {
+  if (env.LIVE && need("workflows", "runs")) {
     try {
       live.executions = await liveRuns(env.LIVE, now);
       sources.push({ id: "runs", label: "Live run feed (D1 events)", ref: "D1 atlas-live events, kind agent_run, last 3 days", verification: "production", sourceType: "d1", freshnessClass: "workflows", evidence: ["production_recorded", "self_reported"], readAt: at });
@@ -253,26 +303,28 @@ export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: 
       /* stays not_available */
     }
   }
-  const wantGoals = domains.includes("strategy");
-  const wantMemory = domains.includes("memory");
-  const wantMissions = domains.includes("missions");
-  const wantCommerce = domains.includes("commerce");
-  const wantDb = wantGoals || wantMemory || wantMissions || wantCommerce;
+  const wantGoals = need("strategy", "goals");
+  const wantMemory = need("memory", "memory");
+  const wantMissions = need("missions", "missions");
+  const wantCommerce = need("commerce", "commerce");
+  const wantAgents = need("agents", "agent_runs");
+  const wantAcademy = need("academy", "academy");
+  const wantDb = wantGoals || wantMemory || wantMissions || wantCommerce || wantAgents || wantAcademy;
   if (wantDb && !env.ATLAS_ADVISOR_DB) {
     const reason = "The read-only database role isn't set up (ATLAS_ADVISOR_DB not bound; docs/context-bridge/proposed-migration-advisor.sql).";
-    for (const [want, id] of [[wantMissions, "missions"], [wantCommerce, "commerce"], [wantGoals, "goals"], [wantMemory, "memory"]] as const) if (want) live.unavailable!.push({ sourceId: id, reason });
+    for (const [want, id] of [[wantMissions, "missions"], [wantCommerce, "commerce"], [wantGoals, "goals"], [wantMemory, "memory"], [wantAgents, "agent_runs"], [wantAcademy, "academy"]] as const) if (want) live.unavailable!.push({ sourceId: id, reason });
   }
   if (env.ATLAS_ADVISOR_DB && wantDb) {
     try {
       await within(withDb({ ATLAS_DB: env.ATLAS_ADVISOR_DB } as DbEnv, (db) =>
         db.tx(async (t) => {
           await t.query("SET TRANSACTION READ ONLY");
-          await readAdvisorDb(t, { missions: wantMissions, commerce: wantCommerce, goals: wantGoals, memory: wantMemory }, live, sources, at);
+          await readAdvisorDb(t, { missions: wantMissions, commerce: wantCommerce, goals: wantGoals, memory: wantMemory, agents: wantAgents, academy: wantAcademy }, live, sources, at);
         }),
       ));
     } catch (e) {
       // Stays not_available with the reason; the settings panel shows the blocker.
-      for (const [want, id] of [[wantMissions, "missions"], [wantCommerce, "commerce"], [wantGoals, "goals"], [wantMemory, "memory"]] as const) if (want) live.unavailable!.push({ sourceId: id, reason: reasonOf(e) });
+      for (const [want, id] of [[wantMissions, "missions"], [wantCommerce, "commerce"], [wantGoals, "goals"], [wantMemory, "memory"], [wantAgents, "agent_runs"], [wantAcademy, "academy"]] as const) if (want) live.unavailable!.push({ sourceId: id, reason: reasonOf(e) });
     }
   }
   return { live, sources };
@@ -321,7 +373,7 @@ export async function handleMcp(req: Request, env: BridgeEnv, deps: Deps = {}): 
       const tool = toolName ? toolNamed(toolName) : undefined;
       // Only the sources this tool needs, and only the domains the owner left on: bounded upstream reads.
       const wanted = tool ? domainsOf(tool).filter((d) => identity.enabledDomains.includes(d)) : [];
-      const { live, sources } = await (deps.live ? deps.live(env, wanted, snap.workflows) : defaultLive(env, wanted, snap.workflows, now(), deps.fetcher));
+      const { live, sources } = await (deps.live ? deps.live(env, wanted, snap.workflows) : defaultLive(env, wanted, snap.workflows, now(), deps.fetcher, tool?.needs ?? []));
       return { ...snap, live, sources: [...snap.sources, ...sources] };
     },
   });
