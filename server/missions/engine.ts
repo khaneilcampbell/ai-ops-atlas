@@ -69,8 +69,10 @@ import {
 } from "../../src/missions/planner";
 import {
   checkRoute,
+  factCheckPassed,
   parseMessage,
   SCHEMA_VERSION,
+  type FactCheck,
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
@@ -1619,6 +1621,7 @@ async function addDeliverable(
   summary: string,
   evidence: unknown[],
   verified: boolean,
+  check?: { reason: string; factCheck: FactCheck | null },
 ): Promise<void> {
   const d = DELIVERABLES[key];
   await db.query(
@@ -1636,6 +1639,7 @@ async function addDeliverable(
       JSON.stringify({
         checkedAt: new Date().toISOString(),
         verified: verified && m.mode === "live",
+        ...(check ? { reason: check.reason, factCheck: check.factCheck } : {}),
       }),
       m.mode === "dry_run",
       t.agent_id,
@@ -2149,6 +2153,27 @@ async function refuse(
   return { status, body: { accepted: false, message: reason } };
 }
 
+/**
+ * Whether a finished result counts as verified (Khaneil, 2026-12-17, "finish what's missing" #3). The engine's
+ * own checks (deliverables present, evidence present, nothing suspicious) only say the report is well formed.
+ * "Verified" now also needs the workflow's fact check: the cited pages were opened and every sourced claim
+ * checked was supported. A result with no sources, or no fact check, is kept but stays unverified.
+ */
+export function verification(
+  msg: Pick<MissionMessage, "evidence_refs" | "fact_check">,
+  suspicious: readonly string[],
+): { verified: boolean; reason: string; factCheck: FactCheck | null } {
+  const fc = msg.fact_check ?? null;
+  if (suspicious.length) return { verified: false, reason: "The report had text Atlas flagged.", factCheck: fc };
+  if (!msg.evidence_refs.some((e) => e.kind === "url"))
+    return { verified: false, reason: "No sources to check: general knowledge only.", factCheck: fc };
+  if (!fc) return { verified: false, reason: "Sources were cited but not fact-checked.", factCheck: null };
+  if (fc.unsupported.length)
+    return { verified: false, reason: `${fc.unsupported.length} of ${fc.checked} checked claims weren't supported by their sources.`, factCheck: fc };
+  if (!factCheckPassed(fc)) return { verified: false, reason: "The fact check couldn't confirm any claim.", factCheck: fc };
+  return { verified: true, reason: `${fc.supported} of ${fc.checked} sourced claims checked against their pages${fc.unclear ? `, ${fc.unclear} unclear` : ""}.`, factCheck: fc };
+}
+
 /** Atlas's own checks on a completion report. A model's "done" is never enough. */
 function verifyReport(
   m: MissionRow,
@@ -2202,6 +2227,7 @@ async function complete(
       {},
       "Acknowledged with the report",
     );
+  const check = verification(msg, suspicious);
   for (const key of json<string[]>(t.deliverables, []))
     await addDeliverable(
       db,
@@ -2210,7 +2236,8 @@ async function complete(
       key,
       msg.summary,
       msg.evidence_refs,
-      suspicious.length === 0,
+      check.verified,
+      check,
     );
   await moveTask(
     db,

@@ -1,0 +1,1 @@
+- 2026-12-17 · Mission results are fact-checked: a cheap second check opens the pages each step cited and confirms the numbers. A result shows "checked by Atlas" only when every checked claim is on its page, and anything not supported is listed (#PR)
