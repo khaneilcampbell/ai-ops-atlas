@@ -1,1 +1,1 @@
-- 2026-12-17 · The mission heartbeat no longer gives up after 8 seconds: its check gets 25 seconds and tries once more if the database is busy, so missions keep moving on their own (#PR)
+- 2026-12-17 · The mission heartbeat no longer gives up after 8 seconds: its check gets 25 seconds and tries once more if the database is busy, so missions keep moving on their own (#753)
