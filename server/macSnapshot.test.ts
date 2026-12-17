@@ -87,3 +87,15 @@ describe("get_mac_snapshot", () => {
     expect(runTool("get_mac_snapshot", {}, base, advisorIdentity(), new Date(NOW))).toMatchObject({ ok: false, error: { code: "domain_disabled" } });
   });
 });
+
+describe("Mac and site agree on the categories", () => {
+  it("lists the same category ids in Rust and TypeScript", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { MAC_CATEGORY_IDS } = await import("../src/contextBridge/macSnapshot");
+    const rs = readFileSync("src-tauri/src/context_snapshot.rs", "utf8");
+    const m = /pub const CATEGORIES: \[&str; \d+\] = \[([^\]]+)\]/.exec(rs);
+    expect(m).not.toBeNull();
+    const ids = [...m![1].matchAll(/"([a-z_]+)"/g)].map((x) => x[1]);
+    expect(ids).toEqual(MAC_CATEGORY_IDS);
+  });
+});
