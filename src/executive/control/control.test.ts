@@ -243,11 +243,19 @@ describe("UI state sync", () => {
     expect(summariseControl({ ...overview(), emergencyStop: "Emergency stop is on (x)" }).line).toMatch(/^Emergency stop is on/);
   });
 
-  it("reads the site on the web page, and points the Mac app to the web page", async () => {
-    const { fetchControl } = await import("./client");
+  it("reads the site on the web page, and the same overview in the Mac app through website sync", async () => {
+    const { fetchControl, postForTest } = await import("./client");
     const ok = (async () => new Response(JSON.stringify(overview()), { status: 200 })) as unknown as typeof fetch;
     expect((await fetchControl(ok, true, false)).state).toBe("ready");
-    expect((await fetchControl(ok, false, true)).state).toBe("off");
+    const asked: unknown[][] = [];
+    const ask = async (c: string, a?: Record<string, unknown>) => (asked.push([c, a]), c === "live_owner_read" ? overview() : { status: 201, body: { goal: {} } });
+    expect(await fetchControl(ok, false, true, ask)).toEqual({ state: "ready", value: overview() });
+    expect(asked[0]).toEqual(["live_owner_read", { kind: "executive" }]);
+    expect((await fetchControl(ok, false, true, async () => null)).state).toBe("off");
+    expect((await fetchControl(ok, false, true, async () => ({ nope: 1 }))).state).toBe("error");
+    expect((await postForTest("goals", { objective: "x" }, ask)).ok).toBe(true);
+    expect(asked[1]).toEqual(["live_owner_act", { path: "executive/goals", body: { objective: "x" }, reason: "submit a goal to the Atlas Executive", idempotencyKey: null }]);
+    expect((await postForTest("goals/g1/pause", {}, async () => ({ status: 409, body: { message: "Already paused." } })))).toEqual({ ok: false, message: "Already paused." });
     const missing = (async () => new Response(JSON.stringify({ message: "Apply migration 0002" }), { status: 503 })) as unknown as typeof fetch;
     expect(await fetchControl(missing, true, false)).toEqual({ state: "not-configured", message: "Apply migration 0002" });
   });

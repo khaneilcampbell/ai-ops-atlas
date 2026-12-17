@@ -371,6 +371,8 @@ fn is_uuid(s: &str) -> bool {
             .all(|(g, n)| g.len() == n && g.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
+const GOAL_ACTIONS: &[&str] = &["pause", "resume", "cancel"];
+
 const MISSION_ACTIONS: &[&str] = &[
     "start",
     "pause",
@@ -381,11 +383,13 @@ const MISSION_ACTIONS: &[&str] = &[
     "advance",
 ];
 
-/// The site path for one of the app's fixed owner reads (server/data/api.ts APP_READS and
-/// server/missions/api.ts appMissionRoute), or `None` for anything else, so the app can't ask for more.
+/// The site path for one of the app's fixed owner reads (server/data/api.ts APP_READS,
+/// server/missions/api.ts appMissionRoute and server/executive/api.ts appExecutiveRoute), or `None`
+/// for anything else, so the app can't ask for more.
 pub fn app_read_path(kind: &str) -> Option<String> {
     match kind {
-        "health" | "memory" | "missions" => Some(format!("{APP_READ_PATH}/{kind}")),
+        "health" | "memory" | "missions" | "executive" => Some(format!("{APP_READ_PATH}/{kind}")),
+        "engineering" => Some(format!("{APP_READ_PATH}/executive/engineering")),
         _ => {
             let id = kind.strip_prefix("missions/")?;
             is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/{id}"))
@@ -394,9 +398,10 @@ pub fn app_read_path(kind: &str) -> Option<String> {
 }
 
 /// The site path for one of the app's fixed owner actions, and whether it needs Touch ID first, or
-/// `None` for anything else. Mirrors server/missions/api.ts appMissionRoute (POST) and
-/// /api/hooks/app/approvals/<id>/decision. Advancing a mission and the reconciliation pass decide
-/// nothing (they only pick up what was already approved), so they skip the Touch ID prompt.
+/// `None` for anything else. Mirrors server/missions/api.ts appMissionRoute (POST),
+/// server/executive/api.ts appExecutiveRoute (POST) and /api/hooks/app/approvals/<id>/decision.
+/// Advancing a mission or goal and the reconciliation passes decide nothing (they only pick up what
+/// was already approved), so they skip the Touch ID prompt.
 pub fn app_action_path(path: &str) -> Option<(String, bool)> {
     let parts: Vec<&str> = path.split('/').collect();
     let confirm = match parts.as_slice() {
@@ -406,6 +411,10 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
         ["missions", id, action] if is_uuid(id) && MISSION_ACTIONS.contains(action) => true,
         ["missions", id, "tasks", task, "retry"] if is_uuid(id) && is_uuid(task) => true,
         ["approvals", id, "decision"] if is_uuid(id) => true,
+        ["executive", "goals"] => true,
+        ["executive", "tick"] => false,
+        ["executive", "goals", id, "advance"] if is_uuid(id) => false,
+        ["executive", "goals", id, action] if is_uuid(id) && GOAL_ACTIONS.contains(action) => true,
         _ => return None,
     };
     Some((format!("{APP_READ_PATH}/{path}"), confirm))
@@ -840,9 +849,24 @@ mod tests {
             app_action_path(&format!("approvals/{ID}/decision")).map(|(p, _)| p),
             Some(format!("/api/hooks/app/approvals/{ID}/decision"))
         );
+        assert_eq!(ok("executive/goals"), Some(true));
+        assert_eq!(ok("executive/tick"), Some(false));
+        assert_eq!(ok(&format!("executive/goals/{ID}/pause")), Some(true));
+        assert_eq!(ok(&format!("executive/goals/{ID}/resume")), Some(true));
+        assert_eq!(ok(&format!("executive/goals/{ID}/cancel")), Some(true));
+        assert_eq!(ok(&format!("executive/goals/{ID}/advance")), Some(false));
+        assert_eq!(
+            app_action_path(&format!("executive/goals/{ID}/pause")).map(|(p, _)| p),
+            Some(format!("/api/hooks/app/executive/goals/{ID}/pause"))
+        );
         for bad in [
             "",
             "health",
+            "executive",
+            "executive/engineering",
+            "executive/goals/x/pause",
+            &format!("executive/goals/{ID}/delete"),
+            &format!("executive/goals/{ID}"),
             "missions/x/start",
             &format!("missions/{ID}/delete"),
             &format!("missions/{ID}/start/../x"),
@@ -873,7 +897,17 @@ mod tests {
             app_read_path("missions").as_deref(),
             Some("/api/hooks/app/missions")
         );
+        assert_eq!(
+            app_read_path("executive").as_deref(),
+            Some("/api/hooks/app/executive")
+        );
+        assert_eq!(
+            app_read_path("engineering").as_deref(),
+            Some("/api/hooks/app/executive/engineering")
+        );
         for bad in [
+            "executive/overview",
+            "executive/../missions",
             "",
             "overview",
             "../data/records",
