@@ -1,0 +1,1 @@
+- 2026-12-17 · Atlas Academy: Andre took his first practice test. 14 practice cases, graded by Atlas with fixed rules, not by Andre; he passed 10. The n8n runner that sends them is saved as a hand-run draft (#PR)
