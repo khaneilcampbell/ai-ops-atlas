@@ -666,6 +666,8 @@ agents:
         event: 'Mission heartbeat added (.github/workflows/mission-heartbeat.yml): a GitHub timer calls /api/hooks/mission-tick every 15 minutes with its own tick-only key, so open missions are re-checked without n8n executions. Proven live on 2026-12-15 after Khaneil set ATLAS_MISSION_TICK_TOKEN in Cloudflare Pages and as a repository secret: runs 49552091688 and 49552110061 answered "No open mission. Nothing to do." Atlas · Mission Reconciliation in n8n stays off'
       - at: 2026-12-17
         event: 'Fact check added to the Organizational Mission Orchestrator (published version 134fcff4, pinned test 3456): sourced findings go to Claude Haiku, which opens up to 3 cited pages and says which claims they support. A mission result now counts as verified only when that check passes; results with no sources or no check stay unverified. About $0.003 per checked step'
+      - at: 2026-12-17
+        event: "At Khaneil's ask (\"finish what's missing\", picked \"Stripe sales, read-only\"): mission steps now see real Stripe-verified sales (counts and totals only, no buyer details) and each agent's own record from earlier missions (average score and reviewers' send-back reasons) next to what Atlas has learned. n8n Mission Orchestrator published b6332dd9 (pinned test 3461); rollback 134fcff4. Read-only, no new grant"
     registry:
       # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
       skills:
