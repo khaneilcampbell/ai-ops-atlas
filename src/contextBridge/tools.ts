@@ -588,6 +588,29 @@ export const TOOLS: ToolDef[] = [
       };
     },
   },
+  {
+    name: "get_mac_snapshot",
+    title: "Mac app snapshot",
+    description: "What the owner's Mac app last synchronized, for the categories the owner approved (app version, Today view counts, shared Library titles), with when it was captured. Works while the Mac is offline; check capturedAt for age.",
+    domain: "mac",
+    needs: ["mac"],
+    input: obj({}),
+    run: (_a, { snap, now }) => {
+      const m = snap.live.macSnapshot;
+      if (!m) return fail("get_mac_snapshot", "not_available", "The Mac snapshot did not answer.", NOT_LIVE);
+      const limit = FRESHNESS_MINUTES.mac_snapshot;
+      return {
+        data: {
+          categories: m.map((c) => {
+            const age = Math.max(0, Math.round((now.getTime() - Date.parse(c.capturedAt)) / 60_000));
+            return { ...c, ageMinutes: age, freshness: age > limit ? "stale" : "current", evidence: "synchronized_snapshot" };
+          }),
+          note: m.length ? "Synchronized from the Mac; not read live." : "No approved categories have been synchronized yet.",
+        },
+        sources: ["mac_snapshot"],
+      };
+    },
+  },
 ];
 
 export const toolNamed = (name: string) => TOOLS.find((t) => t.name === name);

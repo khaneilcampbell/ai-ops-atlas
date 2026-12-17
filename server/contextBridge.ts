@@ -23,6 +23,8 @@ import { n8nSnapshot, type N8nEnv } from "./n8n";
 import { healthReport, type HealthEnv } from "./health";
 import { edgeCache } from "./properties";
 import { SERVER_ACADEMY } from "./academy/assess";
+import { enabledCategories, listDevices, readMacSnapshot, registerDevice, revokeDevice, setCategory } from "./macSnapshot";
+import { isMacCategory, MAC_CATEGORIES } from "../src/contextBridge/macSnapshot";
 import { maturity, type AssessmentEvidence } from "../src/academy/maturity";
 import type { AcademyRegistry } from "../src/academy/types";
 
@@ -322,6 +324,16 @@ export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: 
       live.unavailable!.push({ sourceId: "reports", reason: reasonOf(e) });
     }
   }
+  if (env.LIVE && need("mac", "mac")) {
+    try {
+      live.macSnapshot = await within(readMacSnapshot(env.LIVE));
+      const times = live.macSnapshot.map((c) => c.capturedAt).sort();
+      const latest = times[times.length - 1];
+      sources.push({ id: "mac_snapshot", label: "Mac app snapshot (approved categories)", ref: "D1 atlas-live bridge_mac_snapshot, pushed by the Mac with its device key", verification: "production", sourceType: "mac_snapshot", freshnessClass: "mac_snapshot", evidence: ["synchronized_snapshot"], readAt: at, observedAt: latest ?? at });
+    } catch (e) {
+      live.unavailable!.push({ sourceId: "mac_snapshot", reason: reasonOf(e) });
+    }
+  }
   const wantGoals = need("strategy", "goals");
   const wantMemory = need("memory", "memory");
   const wantMissions = need("missions", "missions");
@@ -411,7 +423,10 @@ export async function bridgeStatus(env: BridgeEnv, now = Date.now()) {
   if (!env.ATLAS_ADVISOR_DB) blockers.push("Goals and memory need the read-only atlas_advisor database binding (ATLAS_ADVISOR_DB); they answer \"not available\" until then.");
   let recent: Record<string, unknown>[] = [];
   let lastSuccess: string | null = null;
+  let mac: { devices: Awaited<ReturnType<typeof listDevices>>; categories: { id: string; label: string; description: string; enabled: boolean }[] } | null = null;
   if (env.LIVE) {
+    const on = await enabledCategories(env.LIVE);
+    mac = { devices: await listDevices(env.LIVE), categories: MAC_CATEGORIES.map((c) => ({ id: c.id, label: c.label, description: c.description, enabled: on.includes(c.id) })) };
     await ensure(env.LIVE);
     ({ results: recent } = await env.LIVE.prepare("SELECT at, method, tool, ok, code, items, bytes, flags FROM bridge_audit ORDER BY id DESC LIMIT 25").all());
     const { results } = await env.LIVE.prepare("SELECT at FROM bridge_audit WHERE ok = 1 AND method = 'tools/call' ORDER BY id DESC LIMIT 1").all<{ at: string }>();
@@ -428,6 +443,7 @@ export async function bridgeStatus(env: BridgeEnv, now = Date.now()) {
     rateLimits: RATE_LIMITS.map((r) => r.label),
     lastSuccess,
     recent,
+    mac,
     revokedAt: settings.revokedAt,
     settingsUpdatedAt: settings.updatedAt,
     blockers,
@@ -440,11 +456,26 @@ export async function handleSettings(req: Request, env: BridgeEnv, now = Date.no
   if (req.method === "GET") return reply(200, await bridgeStatus(env, now));
   if (req.method !== "POST") return reply(405, { message: "GET or POST." });
   if (!env.LIVE) return reply(503, { message: "No D1 binding, so settings can't be saved." });
-  let body: { domains?: unknown; revoke?: unknown; restore?: unknown };
+  let body: { domains?: unknown; revoke?: unknown; restore?: unknown; registerDevice?: unknown; revokeDevice?: unknown; macCategories?: unknown };
   try {
     body = (await req.json()) as typeof body;
   } catch {
     return reply(400, { message: "Body isn't JSON." });
+  }
+  // Mac device and category changes (owner only: this route sits behind the site's Access app).
+  if (typeof body.registerDevice === "string") {
+    const d = await registerDevice(env.LIVE, body.registerDevice, now);
+    return reply(200, { device: d, note: "Save this key in the Mac's Keychain now. The site keeps only its hash and can't show it again." });
+  }
+  if (typeof body.revokeDevice === "string") {
+    await revokeDevice(env.LIVE, body.revokeDevice, now);
+    return reply(200, await bridgeStatus(env, now));
+  }
+  if (body.macCategories && typeof body.macCategories === "object" && !Array.isArray(body.macCategories)) {
+    const entries = Object.entries(body.macCategories as Record<string, unknown>);
+    if (entries.some(([k, v]) => !isMacCategory(k) || typeof v !== "boolean")) return reply(400, { message: "Unknown Mac category or a value that isn't true/false." });
+    for (const [k, v] of entries) await setCategory(env.LIVE, k, v as boolean, now);
+    return reply(200, await bridgeStatus(env, now));
   }
   const cur = await readSettings(env.LIVE);
   const domains = Array.isArray(body.domains) ? [...new Set(body.domains.filter(isDomain))] : cur.domains;

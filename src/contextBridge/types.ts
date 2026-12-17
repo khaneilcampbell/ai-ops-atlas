@@ -107,6 +107,8 @@ export interface LiveFacts {
   academy?: import("./live").AgentCompetencies[];
   /** Library outputs and agent reports, metadata only (D1). */
   reports?: import("./live").ReportsIntel;
+  /** The Mac app's last synchronized snapshot, approved categories only (D1). */
+  macSnapshot?: { category: string; data: Record<string, unknown>; capturedAt: string; receivedAt: string }[];
   /** Live sources that were asked for and did not answer, with the reason. */
   unavailable?: { sourceId: string; reason: string }[];
 }

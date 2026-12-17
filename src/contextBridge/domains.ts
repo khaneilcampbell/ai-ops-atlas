@@ -21,6 +21,8 @@ export const DOMAINS = [
   // Private by default: goal wording lives only in the database and memory can hold personal notes.
   { id: "strategy", label: "Strategic goals", description: "Goal titles and status (no private notes)", defaultOn: false },
   { id: "memory", label: "Agent memory", description: "Reviewed agent memory, secrets refused", defaultOn: false },
+  // The Mac app's synchronized snapshot: off until Khaneil switches it on, then only approved categories.
+  { id: "mac", label: "Mac app snapshot", description: "Categories you approved on the Mac, with their sync time", defaultOn: false },
 ] as const;
 
 export type DomainId = (typeof DOMAINS)[number]["id"];
