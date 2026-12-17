@@ -160,18 +160,18 @@ describe("existing data migration", () => {
     const name = catalog.agents.find((a) => a.id === "career-studio-lead")!.name;
     expect(taskAgentProblem("career-studio-lead", w, catalog)).toBe(`${name} isn't in the Atlas HQ workspace yet, so it can't take new tasks.`);
     expect(taskAgentProblem("career-studio-lead", w, catalog)).not.toMatch(/Turn it on/);
-    expect(stepProblem({ id: "x", kind: "agent", execution: "manual", agentId: "career-studio-lead", title: "Draft" } as never, w, catalog)).toMatch(/Agent library/);
+    expect(stepProblem({ id: "x", kind: "agent", execution: "manual", agentId: "career-studio-lead", title: "Draft" } as never, w, catalog)).toMatch(/Add it with the button on one of its tasks in Tasks\./);
     expect(s.addAgent(w.id, "career-studio-lead", BOT, AT).ok).toBe(false);
     expect(s.addAgent(w.id, "career-studio-lead", KHANEIL, AT).ok).toBe(true);
     const after = s.active()!;
     expect(after.allowedAgents).toEqual(["benjaire-product-lab-scoring", "career-studio-lead"]);
     expect(after.history.at(-1)).toMatchObject({ agentId: "career-studio-lead", summary: "Added to the workspace", actor: KHANEIL.name });
     expect(taskAgentProblem("career-studio-lead", after, catalog)).toBeNull();
-    // Adding twice changes nothing, and a turned-off agent still says "Turn it on".
+    // Adding twice changes nothing, and a turned-off agent says so (the Task Center puts a Turn on button beside it).
     expect(s.addAgent(w.id, "career-studio-lead", KHANEIL, AT).ok).toBe(true);
     expect(s.active()!.rev).toBe(after.rev);
     expect(s.configureAgent(w.id, after.rev, "career-studio-lead", { enabled: false, maxModelTier: 2, note: "" }, KHANEIL, AT).ok).toBe(true);
-    expect(taskAgentProblem("career-studio-lead", s.active()!, catalog)).toMatch(/turned off .* Turn it on in Workspace > Agents\./);
+    expect(taskAgentProblem("career-studio-lead", s.active()!, catalog)).toBe(`${name} is turned off in the Atlas HQ workspace, so it can't take new tasks.`);
   });
 
   it("names a new device's workspace Atlas HQ with the same id", () => {
@@ -454,9 +454,10 @@ describe("desktop and web build compatibility", () => {
     expect(headers).toMatch(/\/api\/\*\s+Cache-Control: private, no-store/);
   });
 
-  it("the workspace screen loads lazily and no setup popup is mounted, so the map's first paint doesn't include them", () => {
+  it("the Hub workspace screen stays removed and no setup popup is mounted", () => {
     const app = readFileSync("src/App.tsx", "utf8");
-    expect(app).toMatch(/lazy\(\(\) => import\("\.\/views\/product\/Workspace"\)/);
+    // Removed at Khaneil's ask, 2026-12-17: Atlas has one owner, so the workspace setup screen went.
+    expect(app).not.toMatch(/views\/product\/Workspace/);
     // Single owner: the old "Welcome to Atlas" setup popup is gone for good.
     expect(app).not.toMatch(/Onboarding/);
   });

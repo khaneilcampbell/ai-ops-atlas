@@ -1,0 +1,1 @@
+- 2026-12-17 · Hub (the Workspace page) is gone from the sidebar. A task whose agent is missing or turned off now shows Add to Atlas HQ or Turn on right in the Task Center (#PR)

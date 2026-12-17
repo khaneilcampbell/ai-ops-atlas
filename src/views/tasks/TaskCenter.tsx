@@ -25,7 +25,7 @@ import { githubFailureEvents, intake, n8nFailureEvents } from "../../tasks/intak
 import { approvalFor, beginAttempt, block, cancel, decideApproval, liveAttempt, needsApproval, requestApproval, retry, startProblem, unmetDependencies, updateAttempt } from "../../tasks/lifecycle";
 import { agentProblem, agentProfile, agentProfiles, taskBuildings } from "../../tasks/registry";
 import { taskAgentProblem } from "../../product/templates";
-import { agentMissing, productStore, useWorkspace } from "../../product/workspace";
+import { agentMissing, productStore, settingsFor, useWorkspace } from "../../product/workspace";
 import { ruleRouter } from "../../tasks/routing";
 import { EMPTY_FILTER, lastExecution, matches, page, sortTasks, summarize, type TaskFilter } from "../../tasks/select";
 import { addArtifact, byId, taskService, useTasks } from "../../tasks/store";
@@ -422,12 +422,20 @@ function TaskDetail({ id, ctx, onClose, onEdit, onOpen }: { id: string; ctx: Exe
   const avail = availability(task, ctx);
   const live = liveAttempt(task);
   const startBlock = task.status === "queued" ? startProblem(task, all, problemForAgent) : null;
-  // The agent is registered but this workspace never added it: one click adds it, same as the Agent library.
+  // The agent is registered but this workspace never added it: one click adds it.
   const canAdd = !!task.agentId && !!catalogAgent && !agentProblem(catalogAgent) && agentMissing(workspace, task.agentId) && task.status === "queued";
   const addToWorkspace = () => {
     if (!workspace || !task.agentId) return;
     const r = productStore().addAgent(workspace.id, task.agentId, KHANEIL, new Date().toISOString());
     setMessage(r.ok ? { ok: true, text: `${catalogAgent?.name ?? "The agent"} is in ${workspace.name} now. Start when you're ready.` } : { ok: false, text: r.error });
+  };
+  // The agent is in the workspace but turned off: one click turns it back on, keeping its model limit.
+  // (The Hub page that held this switch was removed 2026-12-17, so this is the way back.)
+  const canTurnOn = !!workspace && !!task.agentId && !!catalogAgent && !agentProblem(catalogAgent) && !agentMissing(workspace, task.agentId) && !settingsFor(workspace, task.agentId).enabled && task.status === "queued";
+  const turnOn = () => {
+    if (!workspace || !task.agentId) return;
+    const r = productStore().configureAgent(workspace.id, workspace.rev, task.agentId, { ...settingsFor(workspace, task.agentId), enabled: true }, KHANEIL, new Date().toISOString());
+    setMessage(r.ok ? { ok: true, text: `${catalogAgent?.name ?? "The agent"} is on in ${workspace.name} now. Start when you're ready.` } : { ok: false, text: r.error });
   };
   const managed = task.agentId ? managedAgent(task.agentId) : undefined;
   const run = (fn: Parameters<typeof svc.apply>[1], done?: string) => {
@@ -554,11 +562,16 @@ function TaskDetail({ id, ctx, onClose, onEdit, onOpen }: { id: string; ctx: Exe
             )}
           </div>
           {startBlock && task.status === "queued" && (
-            <p className={`muted small task-note${canAdd && startBlock === problemForAgent ? " task-note-action" : ""}`}>
+            <p className={`muted small task-note${(canAdd || canTurnOn) && startBlock === problemForAgent ? " task-note-action" : ""}`}>
               {startBlock}
               {canAdd && startBlock === problemForAgent && workspace && (
                 <button className="btn small" onClick={addToWorkspace}>
                   Add to {workspace.name}
+                </button>
+              )}
+              {canTurnOn && startBlock === problemForAgent && workspace && (
+                <button className="btn small" onClick={turnOn}>
+                  Turn on
                 </button>
               )}
             </p>

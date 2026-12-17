@@ -173,7 +173,7 @@ export function stepProblem(n: Pick<WorkflowNode, "id" | "kind" | "execution" | 
   if (!w || !n.agentId) return null;
   const name = catalog.agents.find((a) => a.id === n.agentId)?.name ?? n.agentId;
   const blocked = agentBlocked(w, n.agentId);
-  if (blocked) return `${name} ${blocked}. ${agentMissing(w, n.agentId) ? "Add it in Hub > Workspace > Agents > Agent library." : "Turn it on in Workspace > Agents to let it run."}`;
+  if (blocked) return `${name} ${blocked}. ${agentMissing(w, n.agentId) ? "Add it with the button on one of its tasks in Tasks." : "Turn it on with the button on one of its tasks in Tasks."}`;
   const tier = routeForStep(n, undefined, catalog).tier;
   const limit = settingsFor(w, n.agentId).maxModelTier;
   if (tier > limit) return `${n.title} needs Tier ${tier} models, but ${name} is limited to Tier ${limit} in this workspace.`;
@@ -199,9 +199,9 @@ export function taskAgentProblem(agentId: string | undefined, w: Workspace | nul
   const blocked = agentBlocked(w, agentId);
   if (!blocked) return null;
   const name = catalog.agents.find((a) => a.id === agentId)?.name ?? agentId;
-  // A missing agent gets an "Add to <workspace>" button beside this text in the Task Center.
-  if (agentMissing(w, agentId)) return `${name} ${blocked}, so it can't take new tasks.`;
-  return `${name} ${blocked}, so it can't take new tasks. Turn it on in Workspace > Agents.`;
+  // A missing agent gets an "Add to <workspace>" button and a turned-off one a "Turn on" button
+  // beside this text in the Task Center (the Hub page that also did this was removed 2026-12-17).
+  return `${name} ${blocked}, so it can't take new tasks.`;
 }
 
 /** A dry run of the whole template: computed, never saved, no tasks and no outside calls. */

@@ -22,7 +22,6 @@ export const PLACE_TEXT: Record<string, PlaceText> = {
   tasks: { what: "The Task Center: work you give agents and the plans the Agent Operations Lead makes from your goals.", how: "Create a task, pick an agent, and follow it from planned to done. Nothing that sends or spends runs without your OK." },
   agents: { what: "Every AI agent, grouped under one lead per role, with its persona, status and history.", how: "Open an agent for what it does, its automations, its last runs and its reports." },
   automations: { what: "The fixed workflows (n8n and GitHub) that agents own and run.", how: "Check what ran, what failed and which agent owns each one. Listed here does not mean switched on." },
-  workspace: { what: "The Hub: your workspace setup, buildings, modules and the tools each building uses.", how: "Use it to see how buildings, modules and agents are wired together." },
   intel: { what: "What Atlas knows: a map of how every part connects, this guide, project data, engineering reviews, repositories, activity and API spend.", how: "Use the tabs above. Everything here is read-only." },
   grid: { what: "All projects as a grid of cards, for a quick health check across everything.", how: "Scan for red or amber, then open the card." },
   settings: { what: "Connections (GitHub, website sync, n8n) and your preferences such as time zone and map navigation.", how: "Connect a service once here; every tab then reads from it." },
