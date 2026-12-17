@@ -1,0 +1,1 @@
+- 2026-12-17 · Mission money steps use live data: Andre's costing and go/no-go, Marcus's finance review, the fulfillment plan and the roadmap can now search the web for current fees, prices and rules, and cite them, within each step's cost cap
