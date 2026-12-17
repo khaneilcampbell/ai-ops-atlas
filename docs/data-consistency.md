@@ -140,6 +140,10 @@ read by any browser). Writes add a change notice where noted.
 | `academy_source_checks` | each check of an approved Academy source, append-only (migration 0019) | read on open |
 | `agent_runs`, `run_feedback` | agent runs and Khaneil's feedback on them | data routes (`run`, `memory`) |
 | `memory_items`, `memory_events` | agent memory and its review history | data routes (`memory`) |
+| `deliverable_reviews` | independent reviews of one deliverable version: assignments, verdicts, findings, the rules gate (migration 0022, Accountability) | mission routes (`accountability/...`); reports read on open |
+| `goal_alignment_proposals` | proposed mission-to-goal links waiting for Khaneil; accepting sets `missions.goal_id` (0022) | mission routes (`accountability/goal-links`) |
+| `outcome_measurements` | measured outcomes with evidence source, period, method, confidence and attribution shares (0022) | read on open |
+| `accountability_events`, `accountability_deliveries` | event outbox for n8n and its delivery attempts, dead letters included (0022) | none until the n8n sender is approved |
 | `knowledge_candidates`, `knowledge_access` | imported passages waiting for Khaneil's decision; agents named on approved knowledge (0020, Intelligence Evolution) | data routes (`memory/intake`) |
 | `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |
 | `business_counts` | Benjaire business counts | read on open |
