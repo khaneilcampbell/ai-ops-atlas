@@ -213,7 +213,7 @@ export async function correctMemory(id: string, fix: { title?: string; content?:
 export type DataHealthState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: DataHealth };
 
 /** The kinds of owner read the Mac app may make with its sync key (src-tauri live.rs app_read_path). */
-export type AppRead = "health" | "memory" | "missions" | `missions/${string}`;
+export type AppRead = "health" | "memory" | "missions" | `missions/${string}` | "executive" | "engineering";
 
 type Ask = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 

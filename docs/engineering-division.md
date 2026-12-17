@@ -91,6 +91,12 @@ Nothing below has been done. Each step is Khaneil's.
 7. Set `ATLAS_ENGINEERING_ENABLED=true`. Until then every CI failure is recorded and sent to Khaneil as
    a Task Center task, and nothing is repaired.
 
+## In the Mac app (2026-12-17)
+
+Engineering Operations is read-only on both builds. The Mac app reads the same answer as
+`GET /api/executive/engineering` at `/api/hooks/app/executive/engineering` with its website sync key
+(`live_owner_read` kind `engineering`).
+
 ## What is and isn't proven
 
 - `src/engineering/engineering.test.ts`, `ops/atlas-engineer/runner.test.mjs` and
