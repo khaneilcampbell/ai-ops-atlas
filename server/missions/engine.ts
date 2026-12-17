@@ -2895,14 +2895,21 @@ export async function missionResults(db: Db, m: MissionRow, nowMs = Date.now()):
     ))[0]?.summary ?? "";
   const forecast = parseForecast(await latest("business.profitability"), await latest("commercial.strategy"));
   const since = m.state === "COMPLETED" && m.completed_at ? String(ts(m.completed_at)).slice(0, 10) : null;
-  const [a] = await db.query<{ customers: number; net: number; first: string | null }>(
-    `SELECT count(*) FILTER (WHERE refund_cents < gross_cents)::int AS customers, coalesce(sum(gross_cents - refund_cents), 0)::int AS net,
-            to_char(min(paid_on), 'YYYY-MM-DD') AS first
-       FROM atlas.commerce_payments WHERE livemode AND mission_code = $1 AND ($2::date IS NULL OR paid_on >= $2::date)`,
-    [m.code, since],
-  );
+  // Sales tagged with the mission's code count first. Nothing tags a Stripe checkout with a mission yet, so until
+  // one is tagged, every live Stripe sale since acceptance counts, and the summary says so.
+  const sales = (tagged: boolean) =>
+    db.query<{ customers: number; net: number; first: string | null; n: number }>(
+      `SELECT count(*)::int AS n, count(*) FILTER (WHERE refund_cents < gross_cents)::int AS customers,
+              coalesce(sum(gross_cents - refund_cents), 0)::int AS net, to_char(min(paid_on), 'YYYY-MM-DD') AS first
+         FROM atlas.commerce_payments WHERE livemode AND ($1::text IS NULL OR mission_code = $1) AND ($2::date IS NULL OR paid_on >= $2::date)`,
+      [tagged ? m.code : null, since],
+    );
+  const [anyTagged] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.commerce_payments WHERE mission_code = $1", [m.code]);
+  const tagged = Number(anyTagged?.n ?? 0) > 0;
+  const [a] = await sales(tagged);
   const day = since ? Math.max(0, Math.floor((nowMs - Date.parse(`${since}T00:00:00Z`)) / 86_400_000)) : null;
-  return judgeResults(goal, forecast, { customers: Number(a?.customers ?? 0), netUsd: Number(a?.net ?? 0) / 100, firstPaidOn: a?.first ?? null }, day);
+  const r = judgeResults(goal, forecast, { customers: Number(a?.customers ?? 0), netUsd: Number(a?.net ?? 0) / 100, firstPaidOn: a?.first ?? null }, day);
+  return tagged ? r : { ...r, summary: `${r.summary} Counts every live Stripe sale${since ? " since acceptance" : ""}: none is tagged with ${m.code} yet.` };
 }
 
 export async function missionView(

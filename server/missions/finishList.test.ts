@@ -76,6 +76,10 @@ describe("Benjaire's own figures for the money steps", () => {
     const r = await missionResults(db, m);
     expect(r).toMatchObject({ goal: { amountUsd: 100, customers: 5, days: 30 }, forecast: null, actual: { customers: 1, netUsd: 6 }, day: 5, status: "on_track" });
     expect(await missionResults(db, { ...m, mode: "dry_run" } as typeof m)).toBeNull();
+    // A mission no sale is tagged with counts every live Stripe sale since acceptance, and says so.
+    const other = await missionResults(db, { ...m, code: "MIS-OTHER" } as typeof m);
+    expect(other).toMatchObject({ actual: { customers: 1, netUsd: 6 } });
+    expect(other!.summary).toContain("none is tagged with MIS-OTHER yet");
   });
 });
 
