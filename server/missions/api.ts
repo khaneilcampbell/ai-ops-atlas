@@ -27,6 +27,7 @@ import { MISSION_CHANGES, noteChange } from "../changes";
 import {
   connectionStringOf,
   DbUnavailable,
+  TICK_TIMEOUT_MS,
   withDb,
   type Db,
   type DbEnv,
@@ -133,6 +134,7 @@ async function withDeps<T>(
   env: MissionEnv,
   seams: Seams,
   fn: (d: Deps, names: Map<string, string>) => Promise<T>,
+  timeoutMs?: number,
 ): Promise<T> {
   let names = new Map<string, string>();
   const roster: Deps["roster"] =
@@ -164,7 +166,7 @@ async function withDeps<T>(
     throw new DbUnavailable(
       "The Atlas database isn't set up on the site (ATLAS_DB).",
     );
-  return withDb(env, (db) => fn(build(db), names));
+  return withDb(env, (db) => fn(build(db), names), timeoutMs);
 }
 
 export function failure(e: unknown): Response {
@@ -296,7 +298,7 @@ async function ownerRoute(
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
           return out;
-        }),
+        }, TICK_TIMEOUT_MS),
       );
     if (parts[0] === "accountability") return await withDeps(env, seams, (d) => accountabilityRoute(d.db, "POST", parts, body.value));
     if (parts[0] === "decisions") {
@@ -468,7 +470,7 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
           return out;
-        }),
+        }, TICK_TIMEOUT_MS),
       );
     } catch (e) {
       return failure(e);
