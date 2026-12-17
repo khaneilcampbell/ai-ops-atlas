@@ -1667,6 +1667,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Client Inquiry Manager became Client Relations Specialist, in the Business Operations team. Its id, desk and building are unchanged"
       - at: 2026-12-16
         event: "Path to First Revenue (ATLAS-008, Khaneil's OK): customer requirements now use web search (at most 5 searches) for public reviews and questions, and run after Leila's shortlist, reading it. Before this the step had no evidence and could only guess"
+      - at: 2026-12-17
+        event: "Path to First Revenue (Khaneil, \"lets work on 5\"): after Khaneil picks the product on a card, drafts its launch materials in the mission: the Etsy listing, AI disclosure, product file plan, a 30-day checklist and outreach drafts (n8n Mission Orchestrator 8827f56c, pinned test 3455). Drafts only: nothing is listed, posted or sent. No new permission"
     permissions:
       - 'Atlas missions: Claude drafts of customer requirements inside Atlas, with web search for public reviews and questions (added 2026-12-16), no outside writes (AGENT_GRANTS)'
       - Otherwise none of its own; it acts through the permissions listed on each automation it owns
