@@ -14,6 +14,13 @@ export interface SourceRef {
   verification: Verification;
   /** When the source was read (ISO). Null when it was not read at all. */
   readAt: string | null;
+  /** When the source itself last saw the fact (e.g. a run's end time), if it differs from readAt. */
+  observedAt?: string | null;
+  /** Evidence labels (src/contextBridge/evidence.ts). Absent: derived from `verification`. */
+  evidence?: import("./evidence").Evidence[];
+  sourceType?: import("./evidence").SourceType;
+  /** Which freshness limit applies. Absent: the repository limit (24 h). */
+  freshnessClass?: import("./evidence").FreshnessClass;
 }
 
 export interface AgentFact {

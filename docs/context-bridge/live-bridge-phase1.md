@@ -68,12 +68,12 @@ it never repairs them.
 
 ## 4. What is missing (the build)
 
-1. **Response envelope v1.0**: `schemaVersion`, `requestId`, `status` (ok, partial, stale,
+1. **Response envelope v1.0** (done, `src/contextBridge/evidence.ts` + `runTool`): `schemaVersion`, `requestId`, `status` (ok, partial, stale,
    unavailable, unauthorized, error), `coverage`, per-source `observedAt`/`retrievedAt`/freshness and
    evidence labels, `null` plus a reason for missing numbers. #660's `freshness`/`verification`
    fields are the starting point.
-2. **Scopes**: map #660's `atlas.read.<domain>` onto the brief's names (`atlas.overview.read`,
-   `atlas.workflows.read`, ...). Still read-only, no write scopes.
+2. **Scopes** (done): `atlas.<domain>.read` (`atlas.overview.read`, `atlas.workflows.read`, ...),
+   with new domains missions, engineering, commerce, academy, intelligence and health. No write scopes.
 3. **Live readers in the bridge** (section 3), each with a timeout and partial answers when one
    source fails.
 4. **A read-only database actor**: the bridge reads Postgres through a separate SELECT-only role over

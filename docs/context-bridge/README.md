@@ -87,7 +87,7 @@ objectives, security restrictions, open gaps, house rules), `get_atlas_overview`
 ## 5. Identity and configuration (only when switching `/mcp` on)
 
 Identity: **Atlas Strategic Advisor** (`atlas-strategic-advisor`), permission `read` only, scopes
-`atlas.read.<domain>`. Short-lived credentials come from Access (session length set on the Access
+`atlas.<domain>.read`. Short-lived credentials come from Access (session length set on the Access
 app); revocation is the settings switch or removing the app.
 
 1. Cloudflare Zero Trust: add a self-hosted Access application for `<site>/mcp`, policy = Khaneil's

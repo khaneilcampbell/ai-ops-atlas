@@ -130,7 +130,7 @@ export function buildSnapshot(texts: RepoTexts, live: LiveFacts = {}, liveSource
       .filter((a) => a.status === "attention")
       .map((a) => ({ id: `agent-${a.id}`, severity: "high" as const, title: `${a.name} needs attention`, detail: a.trigger ?? a.purpose, source: "catalog status" })),
   ];
-  const repo = (id: string, label: string, ref: string): SourceRef => ({ id, label, ref, verification: "repository", readAt });
+  const repo = (id: string, label: string, ref: string): SourceRef => ({ id, label, ref, verification: "repository", readAt, sourceType: "repository", freshnessClass: "repository" });
   return {
     generatedAt: readAt,
     commit: texts.commit ?? null,

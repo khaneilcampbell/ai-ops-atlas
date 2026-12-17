@@ -5,6 +5,7 @@
 import { DOMAINS, type AdvisorIdentity, type DomainId, scopeOf } from "./domains";
 import { DATA_NOTICE, sanitize, type Flag } from "./safety";
 import { check, type Obj, type Schema } from "./schema";
+import { evidenceOf, freshnessOf, type Evidence, type Freshness } from "./evidence";
 import type { ContextSnapshot, SourceRef } from "./types";
 
 export const MAX_RESPONSE_BYTES = 48_000;
@@ -12,15 +13,47 @@ export const MAX_LIMIT = 50;
 
 export type ErrorCode = "invalid_input" | "unknown_tool" | "domain_disabled" | "not_available" | "not_found" | "revoked" | "rate_limited" | "unauthorized" | "too_large";
 
+/** Envelope version. Bump when a field changes meaning. */
+export const SCHEMA_VERSION = "1.0";
+
+/** Answer states from the brief: partial = some sources missing, stale = past a freshness limit. */
+export type AnswerStatus = "ok" | "partial" | "stale" | "unavailable" | "unauthorized" | "error";
+
 export interface ToolError {
   ok: false;
+  schemaVersion: typeof SCHEMA_VERSION;
+  requestId: string;
   tool: string;
+  status: Exclude<AnswerStatus, "ok" | "partial" | "stale">;
   error: { code: ErrorCode; message: string; blocker?: string };
+}
+
+/** One source as the envelope reports it: what it is, when it saw and when we read, how proven. */
+export interface EnvelopeSource {
+  sourceId: string;
+  label: string;
+  sourceType: string;
+  reference: string;
+  observedAt: string | null;
+  retrievedAt: string | null;
+  freshness: Freshness;
+  ageMinutes: number | null;
+  freshnessLimitMinutes: number;
+  evidence: Evidence[];
 }
 
 export interface ToolResult {
   ok: true;
+  schemaVersion: typeof SCHEMA_VERSION;
+  requestId: string;
   tool: string;
+  /** When this answer was built (not when its sources were read). */
+  generatedAt: string;
+  status: "ok" | "partial" | "stale";
+  coverage: { complete: boolean; availableSources: string[]; unavailableSources: { sourceId: string; reason: string }[] };
+  evidenceSources: EnvelopeSource[];
+  warnings: string[];
+  limitations: string[];
   domains: DomainId[];
   notice: string;
   data: unknown;
@@ -42,6 +75,9 @@ interface Ctx {
 
 interface Out {
   data: unknown;
+  /** Sources this answer needed that did not answer, with the reason. Makes the answer "partial". */
+  unavailable?: { sourceId: string; reason: string }[];
+  limitations?: string[];
   page?: ToolResult["page"];
   sources: string[];
   /** Domains actually read; defaults to the tool's own. */
@@ -87,7 +123,24 @@ function rank<T>(items: T[], q: string | undefined, text: (t: T) => string): T[]
     .map((x) => x.t);
 }
 
-const fail = (tool: string, code: ErrorCode, message: string, blocker?: string): ToolError => ({ ok: false, tool, error: { code, message, ...(blocker ? { blocker } : {}) } });
+const STATUS_OF: Record<ErrorCode, ToolError["status"]> = {
+  invalid_input: "error",
+  unknown_tool: "error",
+  domain_disabled: "unauthorized",
+  not_available: "unavailable",
+  not_found: "error",
+  revoked: "unauthorized",
+  rate_limited: "error",
+  unauthorized: "unauthorized",
+  too_large: "error",
+};
+
+/** A refusal or failure in the same envelope as an answer. */
+export function failWith(requestId: string, tool: string, code: ErrorCode, message: string, blocker?: string): ToolError {
+  return { ok: false, schemaVersion: SCHEMA_VERSION, requestId, tool, status: STATUS_OF[code], error: { code, message, ...(blocker ? { blocker } : {}) } };
+}
+/** Inside a tool handler; runTool stamps the call's request id over the placeholder. */
+const fail = (tool: string, code: ErrorCode, message: string, blocker?: string): ToolError => failWith("", tool, code, message, blocker);
 
 const NOT_LIVE = "This answer needs a live read-only source that has not answered. Connect the Atlas endpoint (not the export) or check Settings → Context Bridge for the blocker.";
 
@@ -359,10 +412,32 @@ function shrink(value: unknown): boolean {
   return true;
 }
 
+/** An opaque id for one call, also written to the audit log. */
+export function newRequestId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function envelopeSource(s: SourceRef, now: Date): EnvelopeSource {
+  const f = freshnessOf(s, now);
+  return {
+    sourceId: s.id,
+    label: s.label,
+    sourceType: s.sourceType ?? (s.verification === "repository" ? "repository" : "derived"),
+    reference: s.ref,
+    observedAt: s.observedAt ?? null,
+    retrievedAt: s.readAt,
+    freshness: f.freshness,
+    ageMinutes: f.ageMinutes,
+    freshnessLimitMinutes: f.limitMinutes,
+    evidence: evidenceOf(s),
+  };
+}
+
 export const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
 
 /** Validates, checks the domain, runs, sanitizes and caps one call. Never throws. */
-export function runTool(name: string, args: unknown, snap: ContextSnapshot, identity: AdvisorIdentity, now = new Date()): ToolAnswer {
+export function runTool(name: string, args: unknown, snap: ContextSnapshot, identity: AdvisorIdentity, now = new Date(), requestId: string = newRequestId()): ToolAnswer {
+  const fail = (n: string, code: ErrorCode, message: string, blocker?: string) => failWith(requestId, n, code, message, blocker);
   const tool = toolNamed(name);
   if (!tool) return fail(name, "unknown_tool", `There is no tool "${name}". Atlas Context Bridge only reads.`);
   if (identity.revoked) return fail(name, "revoked", "The Atlas Strategic Advisor connection was revoked by the owner.");
@@ -379,16 +454,29 @@ export function runTool(name: string, args: unknown, snap: ContextSnapshot, iden
   } catch {
     return fail(name, "not_available", "Atlas could not build this answer.");
   }
-  if ("ok" in out && out.ok === false) return out;
+  if ("ok" in out && out.ok === false) return { ...out, requestId };
   const o = out as Out;
   const flags: Flag[] = [];
   const data = sanitize(o.data, flags);
   const used = snap.sources.filter((s) => o.sources.includes(s.id));
   const ageMinutes = Math.max(0, Math.round((now.getTime() - Date.parse(snap.generatedAt)) / 60_000));
   const verification = used.some((s) => s.verification === "production") ? "production" : used.length ? "repository" : "not_verified";
+  const evidenceSources = used.map((src) => envelopeSource(src, now));
+  const unavailable = o.unavailable ?? [];
+  const stale = evidenceSources.filter((e) => e.freshness === "stale");
+  const warnings = stale.map((e) => `${e.label} is ${e.ageMinutes} min old (limit ${e.freshnessLimitMinutes} min).`);
+  const status: ToolResult["status"] = unavailable.length ? "partial" : stale.length ? "stale" : "ok";
   const result: ToolResult = {
     ok: true,
+    schemaVersion: SCHEMA_VERSION,
+    requestId,
     tool: name,
+    generatedAt: now.toISOString(),
+    status,
+    coverage: { complete: unavailable.length === 0, availableSources: used.map((u) => u.id), unavailableSources: unavailable },
+    evidenceSources,
+    warnings,
+    limitations: o.limitations ?? [],
     domains: o.domains ?? domainsOf(tool).filter((d) => identity.enabledDomains.includes(d)),
     notice: DATA_NOTICE,
     data,

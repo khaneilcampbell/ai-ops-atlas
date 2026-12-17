@@ -173,7 +173,7 @@ async function defaultLive(env: BridgeEnv, domains: DomainId[], now: number): Pr
   if (env.LIVE && domains.includes("workflows")) {
     try {
       live.executions = await liveRuns(env.LIVE, now);
-      sources.push({ id: "runs", label: "Live run feed (D1 events)", ref: "D1 atlas-live events, kind agent_run, last 3 days", verification: "production", readAt: at });
+      sources.push({ id: "runs", label: "Live run feed (D1 events)", ref: "D1 atlas-live events, kind agent_run, last 3 days", verification: "production", sourceType: "d1", freshnessClass: "workflows", evidence: ["production_recorded", "self_reported"], readAt: at });
     } catch {
       /* stays not_available */
     }
@@ -188,12 +188,12 @@ async function defaultLive(env: BridgeEnv, domains: DomainId[], now: number): Pr
           if (wantGoals) {
             const rows = await t.query<{ id: string; code: string | null; level: string | null; title: string; status: string; updated_at: string }>("SELECT id, code, level, title, status, updated_at FROM atlas.advisor_goals ORDER BY updated_at DESC LIMIT 100");
             live.goals = rows.map((g) => ({ id: g.code ?? g.id, level: g.level ?? "goal", title: g.title, status: g.status, updatedAt: g.updated_at ? new Date(g.updated_at).toISOString() : null }));
-            sources.push({ id: "goals", label: "Goals (read-only view)", ref: "Postgres atlas.advisor_goals", verification: "production", readAt: at });
+            sources.push({ id: "goals", label: "Goals (read-only view)", ref: "Postgres atlas.advisor_goals", verification: "production", sourceType: "postgres", freshnessClass: "strategy", readAt: at });
           }
           if (wantMemory) {
             const rows = await t.query<{ id: string; agent_id: string | null; kind: string; title: string; content: string; created_at: string }>("SELECT id, agent_id, kind, title, content, created_at FROM atlas.advisor_memory ORDER BY created_at DESC LIMIT 200");
             live.memory = rows.map((m) => ({ id: m.id, agentId: m.agent_id, kind: m.kind, text: `${m.title}: ${m.content}`, createdAt: new Date(m.created_at).toISOString() }));
-            sources.push({ id: "memory", label: "Reviewed agent memory (read-only view)", ref: "Postgres atlas.advisor_memory", verification: "production", readAt: at });
+            sources.push({ id: "memory", label: "Reviewed agent memory (read-only view)", ref: "Postgres atlas.advisor_memory", verification: "production", sourceType: "postgres", freshnessClass: "agents", readAt: at });
           }
         }),
       );

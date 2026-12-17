@@ -150,7 +150,7 @@ export async function handleRpc(message: unknown, ctx: BridgeCtx): Promise<RpcRe
   if (method === "tools/call") {
     const name = typeof params.name === "string" ? params.name.slice(0, 80) : "";
     const snap = await ctx.snapshot();
-    const answer = runTool(name, params.arguments, snap, ctx.identity, new Date(now()));
+    const answer = runTool(name, params.arguments, snap, ctx.identity, new Date(now()), ctx.requestId);
     const size = bytes(answer);
     await log({ tool: name, ok: answer.ok, code: answer.ok ? null : answer.error.code, args: auditArgs(params.arguments), items: itemsOf(answer), bytes: size, flags: answer.ok ? answer.flags.length : 0 });
     return reply(id, { content: [{ type: "text", text: JSON.stringify(answer) }], structuredContent: answer, isError: !answer.ok });
