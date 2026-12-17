@@ -203,7 +203,9 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "business.profitability": 0.2,
   "business.viability": 0.3,
   "commerce.fulfillment": 0.2,
-  "review.finance": 0.1,
+  // $0.25 (Khaneil, 2026-12-17): the review reads every earlier result (~37k tokens, about $0.07) and lists sourced
+  // corrections; at $0.10 it was cut off three times in ATLAS-008.
+  "review.finance": 0.25,
 };
 
 type T = MissionTaskPlan;

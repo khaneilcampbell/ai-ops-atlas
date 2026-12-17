@@ -40,10 +40,12 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  includes it. Rollback: publish 8827f56c.
  *  b6332dd9 (on top of 8827f56c launch drafts and 134fcff4 fact check) puts Stripe-verified sales, the
  *  agent's earlier send-back reasons and Atlas's lessons in the prompt; pinned test 3461. Rollback: 134fcff4.
+ *  8183dcbe (Khaneil, 2026-12-17) raises the shortest answer a step may give from 1500 to 4000 tokens, after
+ *  the ATLAS-008 finance review was cut off three times. Rollback: 6bfd7ef5.
  *  Not live yet: commercial.launch_assets (Leila makes the product file and listing images with Orshot) is
  *  built in the sandbox copy BQGc8iZGoMPrKuzY (pinned tests 3457-3460). It gets its LIVE_ADAPTERS line when
  *  Khaneil approves publishing it to the orchestrator; until then the step runs in dry runs only. */
-const BUSINESS_OPS_VERSION = "b6332dd9-4732-4d77-a6d1-6d10396c176b";
+const BUSINESS_OPS_VERSION = "8183dcbe-d1f1-447d-980f-c71070db5479";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
