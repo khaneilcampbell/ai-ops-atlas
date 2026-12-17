@@ -19,6 +19,17 @@
 .mc-autonomy { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; background: var(--forest-800); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); padding: var(--space-4) var(--space-5); }
 .mc-autonomy button { background: none; color: var(--on-dark-2); border: 1px solid var(--glass-line); border-radius: var(--radius-pill); padding: var(--space-1) var(--space-5); font-size: var(--text-xs); }
 .mc-autonomy button.on { color: var(--gold); border-color: var(--gold); font-weight: 600; }
+.mc-levels { display: contents; }
+.mc-limits { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); margin-top: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--glass-line); }
+.mc-field { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--text-xs); color: var(--on-dark-2); }
+.mc-money { display: inline-flex; align-items: center; border: 1px solid var(--glass-line); border-radius: 6px; background: var(--forest-900); }
+.mc-money > span { padding: 0 var(--space-1) 0 var(--space-3); font-size: var(--text-sm); }
+.mc-money input, .mc-field .mc-num { width: 58px; background: transparent; color: var(--on-dark); border: 0; padding: var(--space-2) var(--space-3) var(--space-2) 0; font: 600 var(--text-sm)/1 inherit; }
+.mc-field .mc-num { width: 44px; border: 1px solid var(--glass-line); border-radius: 6px; background: var(--forest-900); padding: var(--space-2) var(--space-3); }
+.mc-money input:focus, .mc-field .mc-num:focus { outline: 1px solid var(--gold); outline-offset: 1px; }
+.mc-saved { font-size: var(--text-xs); color: #8fc59a; }
+.mc-saved.off { color: var(--warn); }
+.mc-autonomy .mc-warn { color: var(--warn); }
 .mc-autonomy small { flex-basis: 100%; color: var(--on-dark-2); font-size: var(--text-2xs); }
 
 .mc-history summary { cursor: pointer; font-size: var(--text-xs); color: var(--on-dark-2); }

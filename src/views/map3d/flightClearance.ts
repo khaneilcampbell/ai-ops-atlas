@@ -7,7 +7,7 @@ import {TOOL_OFFICE_HEIGHT} from './toolBrand';
 import {DEALERSHIP} from './dealershipPlan';
 import {COMMUNITY_BUILDINGS} from './hillsCommunityPlan';
 import {HILLS} from './hillsPlan';
-import {stadiumCrown} from './stadiumGeometry';
+import {stadiumCrown} from './stadiumShape';
 import {toDeparture} from './airportArrivals';
 
 export const FLIGHT_CLEARANCE={roofGap:4,minimumCruise:14,aircraftRadius:1.95} as const;

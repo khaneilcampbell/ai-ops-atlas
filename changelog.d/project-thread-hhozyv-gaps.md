@@ -1,0 +1,1 @@
+- 2026-12-08 · Intelligence Explorer gaps fixed: 11 agents can read and note memory in their own building, the job feed and budget watch now count toward goals, and Khaneil-only skills are marked as such

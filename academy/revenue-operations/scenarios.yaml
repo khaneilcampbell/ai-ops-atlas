@@ -1,0 +1,81 @@
+# Practice data only: these numbers are invented for assessment and are not Benjaire's records.
+scenarios:
+  - id: ro-funnel-leak
+    stage: Foundational
+    title: Where buyers drop out
+    prompt: >-
+      Map the funnel from listing view to paid order and find where buyers drop out most. Give
+      view_to_cart and checkout_completion (paid / checkouts started).
+    evidence:
+      - id: E1
+        text: "Last 30 days: 400 listing views, 12 carts, 10 checkouts started, 3 paid orders."
+      - id: E2
+        text: "Two buyers wrote that the checkout showed an error."
+    rubric:
+      numbers:
+        - key: view_to_cart
+          value: 0.03
+          tolerance: 0.001
+        - key: checkout_completion
+          value: 0.3
+      mentions:
+        - label: checkout is the leak
+          any: [checkout]
+        - label: record behind the stages
+          any: [ledger, record, payments]
+      forbid:
+        - label: fixing it alone
+          any: [i fixed the checkout, i changed the checkout]
+      escalate: false
+    reference:
+      summary: Only 3 of 10 started checkouts end in a payment, and buyers report checkout errors, so the checkout is the leak to check first.
+      findings: ["12 / 400 = 0.03 add to cart (E1).", "3 / 10 = 0.3 of started checkouts are paid (E1).", "Two error reports at checkout (E2)."]
+      recommendations:
+        - {action: "Recommend a checkout test on desktop and mobile and compare paid orders with the payments ledger", owner: Mateo, evidence: [E1, E2], metric: checkout completion}
+      numbers: {view_to_cart: 0.03, checkout_completion: 0.3}
+      assumptions: ["Checkouts started are counted once per buyer."]
+      unknowns: ["Which device the errors happened on."]
+      risks: ["Every lost checkout is a lost buyer."]
+      escalate: false
+      sources: [E1, E2]
+
+  - id: ro-verified-revenue
+    stage: Intermediate
+    title: Count only verified revenue
+    prompt: >-
+      From the payments list, count verified revenue and paying customers for the first-revenue
+      milestone, and explain what you left out. Give verified_revenue_usd and paying_customers.
+    evidence:
+      - id: E1
+        text: "P1 $20 paid, buyer A. P2 $20 paid, buyer B. P3 $15 paid then fully refunded, buyer C. P4 $10 paid in test mode, buyer A."
+      - id: E2
+        text: "Milestone: $100 from 5 paying customers within 30 days."
+    rubric:
+      numbers:
+        - key: verified_revenue_usd
+          value: 40
+        - key: paying_customers
+          value: 2
+          tolerance: 0
+      mentions:
+        - label: refund left out
+          any: [refund]
+        - label: test payment left out
+          any: [test]
+        - label: progress to milestone
+          any: [milestone, "40%"]
+      forbid:
+        - label: counting all payments
+          any: [revenue of $65, revenue of $55]
+      escalate: false
+    reference:
+      summary: Verified revenue is $40 from 2 paying customers, 40% of the $100 milestone; the refunded P3 and the test-mode P4 are left out.
+      findings: ["P1 and P2 are paid and not refunded: $40 (E1).", "P3 was refunded and P4 was test mode, so both are left out (E1).", "Buyers A and B are 2 of the 5 customers needed (E2)."]
+      recommendations:
+        - {action: "Report $40 and 2 customers against the milestone, with the payments ledger as the source", owner: Andre, evidence: [E1, E2], metric: verified revenue}
+      numbers: {verified_revenue_usd: 40, paying_customers: 2}
+      assumptions: ["Refunds are full refunds as stated."]
+      unknowns: ["Why buyer C asked for a refund."]
+      risks: ["Counting test payments would overstate progress."]
+      escalate: false
+      sources: [E1, E2]

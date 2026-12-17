@@ -62,6 +62,12 @@ export interface MemoryCenter {
   lastSweep: string | null;
 }
 
+/** Live memory counts per agent (GET /api/data/memory/by-agent); no memory text. */
+export interface MemoryByAgent {
+  generatedAt: string;
+  agents: { agentId: string; records: number; lastAt: string | null }[];
+}
+
 // ---- Classify --------------------------------------------------------------------------------------
 
 export const KNOWLEDGE_AREAS = ["business", "career", "personal", "engineering", "organizational", "procedural", "lessons"] as const;

@@ -57,15 +57,15 @@ Plays: verified / configured / planned. Owns = accountable owner in atlas.goals 
 | Margaret (Senior Engineering Reviewer) | Engineering quality review: ecosystem risks become tasks, and every automated repair gets independent QA. | – | LS-008, LS-009 | understand, decide, execute | 1 / 2 / 0 | $1 |
 | Samuel (Repository Intelligence Agent) | Reads repositories (read-only) for health and merge readiness; proposed to report on Khaneil's public portfolio repos. | – | LS-007, LS-008 | understand, decide | 1 / 1 / 0 | $1 |
 | Eleanor (Documentation Lead) | Organizational knowledge: reusable playbooks and lessons drawn from verified outcomes, filed where every agent can find them. | – | LS-009 | observe, execute, adapt | 1 / 1 / 1 | $0 |
-| Priya (Atlas Health Monitor) | Independent outcome verification and operational reliability: proves which plays ran, what they delivered and whether Atlas is healthy. | – | LS-009 | observe, understand, decide | 3 / 1 / 1 | $1 |
+| Priya (Atlas Health Monitor) | Independent outcome verification and operational reliability: proves which plays ran, what they delivered and whether Atlas is healthy. | – | LS-009 | observe, understand, decide | 3 / 2 / 0 | $1 |
 | Connor (Security Detection Lead) | Defensive security engineering and security boundary assurance across Atlas's agents and the detection lab. | – | LS-008, LS-009 | observe, understand, decide | 1 / 1 / 1 | $1 |
 | Marcus (Trade Desk) | Read-only financial intelligence from Khaneil's own figures. Trading stays off. | – | LSD-003 | understand, decide | 0 / 2 / 0 | $1 |
 ## Findings the contracts make visible
 
-- **Intelligence mix of the 64 owned automations:** observe 21, understand 18, decide 8, execute 17, adapt 0 (two more since Hana's release chat and Tomás's handoff became Daniel's automations).
+- **Intelligence mix of the 65 owned automations:** observe 21, understand 18, decide 9, execute 17, adapt 0 (two more since Hana's release chat and Tomás's handoff became Daniel's automations; Priya's weekly outcome check added 2026-12-07).
   Monitoring and explaining still dominate, and nothing learns from verified outcomes yet (Eleanor's playbook
   play is the first planned Adapt play).
-- **Plays:** 60 in all: 26 verified by a recorded run, 23 configured but unproven, 11 planned. Nothing is
+- **Plays:** 60 in all: 26 verified by a recorded run, 24 configured but unproven, 10 planned (Priya's outcome verification became configured on 2026-12-07). Nothing is
   marked simulated: map animation and routines never count as a play.
 - **Goal owners with no built play that acts:** Andre owns LS-004 but only measures and explains (LS-003 moved to Sofia, 2026-12-06);
   Nina owns LS-007 but her live work only watches and reports (publishing a case study is planned).

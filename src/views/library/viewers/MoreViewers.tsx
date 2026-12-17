@@ -13,7 +13,8 @@ import { CopyButton, highlight, SearchBox, Seg, SortableTable } from "./parts";
 // which browsers never let run script. Every viewer also shows the source as plain text.
 
 /** Loads a whole file once for the parsers, with a size guard and an abort on close. */
-function useBytes(id: string, v: OutputVersion) {
+/** A file's whole bytes for a viewer that parses them in the page, with the size limit applied first. */
+export function useBytes(id: string, v: OutputVersion) {
   const [state, setState] = useState<{ bytes: Uint8Array | null; err: string | null }>({ bytes: null, err: null });
   useEffect(() => {
     setState({ bytes: null, err: null });

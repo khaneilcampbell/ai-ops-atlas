@@ -117,6 +117,12 @@ lease timeout 900 s, 2 revisions).
   1 Advisory (answers only), 2 Planning (drafts, dry runs), 3 Supervised execution (default: live
   missions, each waits for approval; engine level 2), 4 Delegated autonomy (engine level 3 after approval).
   `sendDraft` re-reads the level from settings, never from the draft.
+- **The site enforces the same ceiling (Dec 10).** The level control also saves to the site
+  (`POST /api/ops/autonomy`, behind Access, logged in D1 `autonomy_ceiling_log`), and the hosted page
+  shows the site's copy once it loads. The missions engine checks it on create, on every pass of a live
+  mission (lowering it pauses the mission with `autonomy.ceiling`) and on resume, so it holds whichever
+  client sends work. With no saved value the site uses the defaults below. If it can't be read, no live
+  mission work runs (dry runs still may). It is clamped to the engine's caps, so it can only lower them.
 - **Limits:** live budget ceiling (default $3, never above the engine's $10), steps per plan (default 10,
   never above 16), deadline window (default 14 days), plus the engine's own: 3 open missions, $2 per task,
   3 attempts, 900 s lease, delegation depth 2.

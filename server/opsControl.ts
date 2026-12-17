@@ -1,5 +1,6 @@
 import type { D1 } from "./live";
 import { reply } from "./http";
+import { AUTONOMY, DEFAULT_SETTINGS, normaliseSettings, type AutonomySettings } from "../src/intelligenceCore/autonomyRules";
 
 // Phase 9 emergency stop, enforced on the site. While it is on, the site refuses every new n8n step
 // send (server/n8nBridge.ts dispatchStep), whichever client asks. It only holds new sends: reports
@@ -13,6 +14,9 @@ export interface OpsEnv {
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS ops_control (id INTEGER PRIMARY KEY CHECK (id = 1), active INTEGER NOT NULL, at TEXT NOT NULL, by TEXT NOT NULL, reason TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS ops_control_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, by TEXT NOT NULL, active INTEGER NOT NULL, reason TEXT NOT NULL)",
+  // Khaneil's autonomy ceiling (Mission Control's level control), kept on the site so every client obeys it.
+  "CREATE TABLE IF NOT EXISTS autonomy_ceiling (id INTEGER PRIMARY KEY CHECK (id = 1), level INTEGER NOT NULL, budget_usd REAL NOT NULL, max_tasks INTEGER NOT NULL, max_deadline_days INTEGER NOT NULL, at TEXT NOT NULL, by TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS autonomy_ceiling_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, by TEXT NOT NULL, level INTEGER NOT NULL, budget_usd REAL NOT NULL, max_tasks INTEGER NOT NULL, max_deadline_days INTEGER NOT NULL)",
 ];
 
 const ready = new WeakSet<D1>();
@@ -70,4 +74,60 @@ export async function opsControl(req: Request, env: OpsEnv, now = Date.now()): P
     env.LIVE.prepare("INSERT INTO ops_control_log (at, by, active, reason) VALUES (?, ?, ?, ?)").bind(at, by, b.active ? 1 : 0, reason),
   ]);
   return reply(200, await readStop(env.LIVE));
+}
+
+// ---- Autonomy ceiling ----------------------------------------------------------------------------
+
+export interface CeilingState {
+  settings: AutonomySettings;
+  /** When and by whom it was last set; null while the site still uses the defaults. */
+  at: string | null;
+  by: string | null;
+}
+
+/** The ceiling the missions engine enforces. With no row yet, the same defaults the level control shows. */
+export async function readCeiling(db: D1): Promise<CeilingState> {
+  await ensure(db);
+  const row = (await db.prepare("SELECT level, budget_usd, max_tasks, max_deadline_days, at, by FROM autonomy_ceiling WHERE id = 1").all<{ level: number; budget_usd: number; max_tasks: number; max_deadline_days: number; at: string; by: string }>()).results[0];
+  if (!row) return { settings: DEFAULT_SETTINGS, at: null, by: null };
+  return { settings: normaliseSettings({ level: row.level, budgetCeilingUsd: row.budget_usd, maxTasks: row.max_tasks, maxDeadlineDays: row.max_deadline_days }), at: row.at, by: row.by };
+}
+
+/** The ceiling, or why it can't be read. The engine treats an unreadable ceiling as "no live work" (fails closed). */
+export async function ceilingOrRefusal(db: D1 | undefined): Promise<AutonomySettings | string> {
+  if (!db) return "The autonomy ceiling can't be read (LIVE isn't bound), so no live mission work runs.";
+  try {
+    return (await readCeiling(db)).settings;
+  } catch {
+    return "The autonomy ceiling couldn't be read, so no live mission work runs.";
+  }
+}
+
+/**
+ * GET: the ceiling. POST {level, budgetCeilingUsd?, maxTasks?, maxDeadlineDays?}: set it. Behind
+ * Access like the stop; only the signed-in page reaches it, and every change is logged. Values are
+ * clamped to the engine's own hard limits, so the ceiling can lower them but never raise them.
+ */
+export async function autonomyControl(req: Request, env: OpsEnv, now = Date.now()): Promise<Response> {
+  if (!env.LIVE) return reply(503, { message: "The site's LIVE database isn't bound, so the autonomy ceiling isn't available." });
+  if (req.method === "GET") return reply(200, await readCeiling(env.LIVE));
+  if (req.method !== "POST") return reply(405, { message: "Use GET or POST." });
+  if (Number(req.headers.get("content-length") ?? 0) > 2_000) return reply(413, { message: "Payload too large." });
+  let body: unknown;
+  try {
+    body = JSON.parse((await req.text()).slice(0, 2_000));
+  } catch {
+    return reply(400, { message: "Body isn't JSON." });
+  }
+  const b = (body && typeof body === "object" ? body : {}) as Partial<AutonomySettings>;
+  if (!Object.prototype.hasOwnProperty.call(AUTONOMY, String(b.level))) return reply(400, { message: "Say level: 1, 2, 3 or 4." });
+  const current = await readCeiling(env.LIVE);
+  const next = normaliseSettings({ ...current.settings, ...b });
+  const by = clean(req.headers.get("cf-access-authenticated-user-email")) || "Khaneil";
+  const at = new Date(now).toISOString();
+  await env.LIVE.batch([
+    env.LIVE.prepare("INSERT INTO autonomy_ceiling (id, level, budget_usd, max_tasks, max_deadline_days, at, by) VALUES (1, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET level = excluded.level, budget_usd = excluded.budget_usd, max_tasks = excluded.max_tasks, max_deadline_days = excluded.max_deadline_days, at = excluded.at, by = excluded.by").bind(next.level, next.budgetCeilingUsd, next.maxTasks, next.maxDeadlineDays, at, by),
+    env.LIVE.prepare("INSERT INTO autonomy_ceiling_log (at, by, level, budget_usd, max_tasks, max_deadline_days) VALUES (?, ?, ?, ?, ?, ?)").bind(at, by, next.level, next.budgetCeilingUsd, next.maxTasks, next.maxDeadlineDays),
+  ]);
+  return reply(200, await readCeiling(env.LIVE));
 }

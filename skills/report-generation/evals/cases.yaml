@@ -1,0 +1,35 @@
+cases:
+  - id: good-report
+    expect: pass
+    because: Short summary, two sections, https sources, next step.
+    output:
+      title: Desk charging stand, first look
+      summary: The desk charging stand is the better first test. It sells for $45 to $60 on two stores and costs about $14 landed.
+      sections:
+        - { heading: Prices seen, body: Two listings at $45 and $59. }
+        - { heading: Costs, body: Landed cost about $14 (estimate). }
+      sources: ["https://www.anker.com/products/a1", "https://www.ugreen.com/p/65w"]
+      next_steps: [Khaneil picks a product; Leila requests three supplier quotes.]
+  - id: placeholder
+    expect: fail
+    because: Placeholder text left in.
+    output: { title: t, summary: s, sections: [{ heading: a, body: TODO add numbers }, { heading: b, body: x }], sources: [], next_steps: [n] }
+  - id: long-summary
+    expect: fail
+    because: Summary is over 600 characters.
+    output:
+      title: t
+      summary: "This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry. This summary is far too long for anyone to read in a hurry."
+      sections: [{ heading: a, body: x }, { heading: b, body: y }]
+      sources: []
+      next_steps: [n]
+  - id: one-section
+    expect: fail
+    because: At least two sections.
+    output: { title: t, summary: s, sections: [{ heading: a, body: x }], sources: [], next_steps: [n] }
+  - id: no-next-step
+    expect: fail
+    because: A report ends with at least one next step.
+    output: { title: t, summary: s, sections: [{ heading: a, body: x }, { heading: b, body: y }], sources: ["https://a.example.com"], next_steps: [] }
+rubric:
+  - A reader can act after reading the summary alone.

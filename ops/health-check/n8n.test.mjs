@@ -47,6 +47,10 @@ describe("Atlas · System Health Check n8n nodes", () => {
     expect(rec.claude.used).toBe(true);
     expect(out["Run Summary"][0].body.artifacts[0].outputKey).toBe("atlas-health-monitor:system-health-run");
   });
+  it("Run now in Atlas starts it through a signed Atlas Start webhook", () => {
+    expect(sdkSource()).toContain('path":"atlas-start-health-check"');
+    expect(sdkSource()).toContain("tellAtlasStarted.to(health)");
+  });
   it("a failed upload shows in the run record as a partial completion", () => {
     const out = runNodes({ upload: (f) => (f === "issues" ? 500 : 202) });
     const rec = JSON.parse(out["Run Summary"][0].body.artifacts[0].text);

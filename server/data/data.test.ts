@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
+import type { D1, D1Statement } from "../live";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { forAgent, forApp, forOwner, statusOf, type DataEnv } from "./api";
+import { decideForApp, forAgent, forApp, forOwner, statusOf, type DataEnv } from "./api";
 import { withDb, type Db } from "./db";
 import { agentFor, parseKeys } from "./policy";
 
@@ -230,6 +231,27 @@ describe("the Mac app's read-only overview", () => {
   });
 });
 
+describe("approval decisions from the Mac app", () => {
+  const SYNC = "s".repeat(40);
+  const env: DataEnv = { ...ENV, USAGE_SYNC_TOKEN: SYNC };
+  const app = async (id: string, key: string | null, body: unknown = { decision: "approve" }, method = "POST") => {
+    const req = new Request(`${BASE}/api/hooks/app/approvals/${id}/decision`, { method, body: method === "POST" ? JSON.stringify(body) : undefined, headers: { "content-type": "application/json", "idempotency-key": `decide-${id}`, ...(key ? { authorization: `Bearer ${key}` } : {}) } });
+    const res = await decideForApp(req, env, id, deps());
+    return { status: res.status, json: (await res.json()) as J };
+  };
+
+  it("decides one request with the sync key, through the owner route", async () => {
+    const a = (await agent("POST", "approvals", { kind: "external_message", proposedAction: "Email the supplier a reorder", area: "business" }, idem())).json.approval;
+    expect((await app(a.id, null)).status).toBe(401);
+    expect((await app(a.id, KEY)).status).toBe(401);
+    expect((await app(a.id, SYNC, {}, "GET")).status).toBe(405);
+    expect((await app("not-a-uuid", SYNC)).status).toBe(404);
+    const r = await app(a.id, SYNC);
+    expect(r.status).toBe(200);
+    expect((await agent("GET", `approvals/${a.id}`)).json.approval.status).toBe("approved");
+  });
+});
+
 describe("least privilege", () => {
   it("keeps an agent to its areas and tables", async () => {
     const { lifeGoal, project } = await seed();
@@ -254,6 +276,41 @@ describe("least privilege", () => {
   it("only Khaneil decides approvals", async () => {
     const a = (await agent("POST", "approvals", { kind: "external_message", proposedAction: "Email the supplier a reorder", area: "business" }, idem())).json.approval;
     expect((await agent("POST", `approvals/${a.id}/decision`, { decision: "approve" }, idem())).status).toBe(403);
+  });
+});
+
+describe("change notices (AGDC-001)", () => {
+  it("a write that commits adds a kinds-only entity_changed event; a replay, a refusal or a read adds none", async () => {
+    const notices: unknown[][] = [];
+    const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+      bind: (...a: unknown[]) => stmt(sql, a),
+      run: async () => {
+        if (sql.startsWith("INSERT")) notices.push(args);
+      },
+      all: async <T,>() => ({ results: [] as T[] }),
+    });
+    const live: D1 = { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((x) => x.run())) };
+    const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+      const req = new Request(`${BASE}/api/hooks/data/${path}`, { method, headers: { "content-type": "application/json", authorization: `Bearer ${KEY}`, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return forAgent(req, ENV, path, { db, sink: () => {}, live });
+    };
+    const key = idem();
+    const asked = await call("POST", "approvals", { kind: "external_message", proposedAction: "Email the supplier a reorder", area: "business" }, key);
+    expect(asked.status).toBeLessThan(300);
+    expect(notices).toHaveLength(1);
+    expect(notices[0][2]).toBe("entity_changed");
+    expect(JSON.parse(notices[0][5] as string)).toEqual({ kinds: ["approval"] });
+    await call("POST", "approvals", { kind: "external_message", proposedAction: "Email the supplier a reorder", area: "business" }, key);
+    await call("POST", "approvals", { kind: "nonsense" }, idem());
+    await call("GET", "context");
+    expect(notices).toHaveLength(1);
+  });
+
+  it("a broken live feed never fails the write", async () => {
+    const live: D1 = { prepare: () => ({ bind: () => { throw new Error("down"); }, run: async () => { throw new Error("down"); }, all: async () => ({ results: [] }) }) as never, batch: async () => { throw new Error("down"); } };
+    const req = new Request(`${BASE}/api/hooks/data/approvals`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${KEY}`, ...idem() }, body: JSON.stringify({ kind: "external_message", proposedAction: "Email the supplier", area: "business" }) });
+    const res = await forAgent(req, ENV, "approvals", { db, sink: () => {}, live });
+    expect(res.status).toBeLessThan(300);
   });
 });
 

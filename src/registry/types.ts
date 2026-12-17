@@ -56,8 +56,12 @@ export type Sensitivity = (typeof SENSITIVITIES)[number];
 export const KPI_KINDS = ["reliability", "quality", "cost", "throughput", "other"] as const;
 export type KpiKind = (typeof KPI_KINDS)[number];
 
-/** Telemetry sources the app can compute an observed KPI value from. */
-export const KPI_MEASURES = ["run_success_rate", "runs_last_30d", "avg_duration_minutes", "month_spend_usd"] as const;
+/**
+ * How Atlas can measure a KPI. The first four come from run telemetry the app reads; the last four are
+ * figures the Atlas database records and the work reports judge (ops/self-reports/engine.cjs MEASURES):
+ * verified mission deliverables, goal contributions, reviews passed by another agent, memory Khaneil verified.
+ */
+export const KPI_MEASURES = ["run_success_rate", "runs_last_30d", "avg_duration_minutes", "month_spend_usd", "verified_deliverables", "goal_contributions", "reviews_passed", "verified_memory"] as const;
 export type KpiMeasure = (typeof KPI_MEASURES)[number];
 
 export interface Kpi {
@@ -113,6 +117,15 @@ export interface RegistryManifest {
    *  intelligence level, plays, inputs, deliverables, outcome KPIs, verification, collaboration,
    *  authority and budget. Declared only; it grants nothing. Checked by src/missions/agentContracts.ts. */
   contract?: MissionContract;
+  /** Skills Engine assignments by tier (skill ids from catalog/skills/skills.yaml). Assigning a skill
+   *  grants no tool: src/skills/authorize.ts also requires every tool in AGENT_GRANTS. */
+  skills?: AgentSkills;
+}
+
+export interface AgentSkills {
+  foundational: string[];
+  departmental: string[];
+  specialized: string[];
 }
 
 /** How much judgement an automation applies: watch, explain, choose, act, or change how it works from verified outcomes. */
@@ -127,6 +140,12 @@ export type EvidenceState = (typeof EVIDENCE_STATES)[number];
 /** How a play starts: a cron schedule (New York time), an outside event, or a request from Khaneil or a mission. */
 export const PLAY_TRIGGERS = ["schedule", "event", "on_request"] as const;
 export type PlayTrigger = (typeof PLAY_TRIGGERS)[number];
+
+/** What kind of work a play is (Khaneil, 2026-12-11: "do not force every automation into the strategic
+ *  hierarchy"). Only strategic plays credit a goal on recorded runs; standing responsibilities, maintenance
+ *  and incident response still name the goals they support but never count as strategic contribution. */
+export const PLAY_KINDS = ["strategic", "standing", "maintenance", "incident"] as const;
+export type PlayKind = (typeof PLAY_KINDS)[number];
 
 export const DELIVERABLE_FORMATS = ["md", "pdf", "xlsx", "email", "pull_request", "measurement", "record", "evidence"] as const;
 export type DeliverableFormat = (typeof DELIVERABLE_FORMATS)[number];
@@ -146,6 +165,8 @@ export interface ContractPlay {
   title: string;
   /** Goal codes this play moves (a subset of the contract's `serves`). */
   serves: string[];
+  /** Strategic work, a standing responsibility, maintenance or incident response. */
+  kind: PlayKind;
   level: IntelligenceLevel;
   evidence: { state: EvidenceState; proof?: string };
   trigger: PlayTrigger;

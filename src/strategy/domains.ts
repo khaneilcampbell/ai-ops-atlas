@@ -96,8 +96,8 @@ export const LIFE_DOMAINS: readonly LifeDomain[] = [
   {
     id: "impact",
     label: "Global Impact & Legacy",
-    summary: "Long-term community work, technology access and Jamaica-focused initiatives.",
-    focus: ["Long-term community development objectives", "Technology accessibility initiatives", "Jamaica-focused innovation opportunities", "Educational and healthcare technology research", "Future philanthropic initiatives"],
+    summary: "Long-term community work and future initiatives.",
+    focus: ["Long-term community development objectives", "Technology accessibility initiatives", "Educational and healthcare technology research", "Future philanthropic initiatives"],
     supportingAgentIds: [],
     departments: [],
     defaultSensitivity: "standard",

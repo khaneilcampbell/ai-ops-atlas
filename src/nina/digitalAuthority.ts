@@ -1,5 +1,5 @@
-// Project Digital Authority (Khaneil's brief, Phase 4): the permanent initiative behind LS-007,
-// "Strengthen the professional brand at khaneilcampbell.com", which Nina (site-builder) already owns in
+// Project Digital Authority (Khaneil's brief, Phase 4): the permanent initiative behind the
+// professional-brand goal LS-007, which Nina (site-builder) already owns in
 // the Life Strategy Center. Nothing new is stored: these are draft rows for the shared goal table
 // (atlas.goals via src/strategy), all "proposed" until Khaneil confirms them and sets their targets.
 // Progress comes only from verified measurements (src/strategy/goals.ts), never from a model.

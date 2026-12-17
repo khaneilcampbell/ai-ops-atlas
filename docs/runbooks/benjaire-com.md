@@ -103,4 +103,30 @@ An owning agent with no model of its own. Its automations are Shop Starter Deliv
 
 ## Business Operations Monitor
 
-An owning agent with no model of its own. Its automations are Site CI, Flow Error Alerts and Flow Missed Run Check (sections above). If an error email or a missed-run email arrives, follow the runbook of the workflow it names.
+Andre Thompson (`benjaire-ops-monitor`), Business Performance Analyst, Level 1 (recommends only). Since
+Agent Organization 2.0 (2026-12-01) Site CI belongs to Daniel and the Flow failure and missed-run checks to
+Priya; follow those sections for their emails.
+
+**What runs:** n8n "Andre · Monthly Benjaire memo" (`zI5apjqCBHhLvyVM`, source `ops/claude-steps`), on the
+1st at 9am New York. It counts last month's paid orders, inquiries (spam and test submissions left out) and
+products, makes one Claude Sonnet call capped at $0.15 (skipped at $0 when nothing happened), records the
+cost at `/api/hooks/usage` and saves `benjaire-ops-monitor:monthly-memo` to the Output Library.
+
+**Stop it (kill switch):** unpublish the workflow in n8n. For mission work, turn on the Mission Control
+emergency stop. Nothing else runs on his behalf.
+
+**When a run fails:**
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `Save to Output Library` 400, "source.project must be an id" | The body named a repo path instead of the project id (Dec 6 build test, run 2086) | Fixed in run 2087; if it comes back, rebuild the node from `ops/claude-steps/build-sdk.mjs` |
+| `Ask Claude` 401 or 403 | The "Anthropic (Benjaire)" key expired (due 2026-12-28) or hit its workspace limit | Paste a new key from the benjaire-flow workspace into the same n8n credential |
+| Memo has numbers but no written part | Claude refused, cut off or returned non-JSON (the step fails closed) | Nothing to repair; the counts are still right |
+| No run on the 1st | Workflow unpublished or n8n down | Check the n8n executions list, then rerun |
+
+**Rerun one month by hand:** open the workflow in n8n and press Test workflow. It reports on the month
+before the current one, so a rerun on the 3rd still covers last month. A rerun saves another file under the same
+output key and is recorded as its own run; verify only the one you keep.
+
+**What counts as verified:** a memo becomes a verified deliverable only when Khaneil marks the Library file
+verified. Runs and cost are evidence of execution, not of value.

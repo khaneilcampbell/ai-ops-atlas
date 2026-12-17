@@ -1,4 +1,5 @@
 import type { UsageRecord } from "../usage/model";
+import { PROVIDER_BUDGETS } from "../intelligence/providers";
 
 // The spend caps this workspace has set, and how much of each Atlas has seen used this month.
 // Provider caps are set on the provider's own page; Atlas only reads usage it already logs, so for
@@ -44,10 +45,20 @@ export const SPEND_CAPS: readonly SpendCap[] = [
   {
     id: "anthropic-benjaire-flow",
     label: "Anthropic benjaire-flow workspace",
-    covers: "The n8n Flow intake key",
+    covers: "The n8n Claude key: Flow intake, the four Claude steps, and up to $2.50 of intelligence gateway calls",
     limitUsd: 5,
     where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" },
     measure: { kind: "none", reason: "n8n makes these calls, and n8n doesn't report token use to Atlas" },
+  },
+  {
+    // The intelligence gateway pilot (2026-12-08). The gateway reports every GPT call it allowed, and refuses
+    // new ones at PROVIDER_BUDGETS.openai.atlasStopUsd, below this platform hard limit.
+    id: "openai-atlas-agents",
+    label: "OpenAI Atlas agents project",
+    covers: `GPT calls by the six gateway pilot agents through n8n. Atlas stops them at $${PROVIDER_BUDGETS.openai.atlasStopUsd}`,
+    limitUsd: PROVIDER_BUDGETS.openai.platformLimitUsd,
+    where: PROVIDER_BUDGETS.openai.where,
+    measure: { kind: "provider", provider: "openai" },
   },
 ];
 

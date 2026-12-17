@@ -11,7 +11,8 @@ import type { Agent } from "../../catalog/types";
 import { identityFor } from "../../registry/identity";
 import { AgentIdentityLine } from "../../components/AgentIdentity";
 import { LIFE_STRATEGY_SEEDS } from "../../strategy/seeds";
-import { objectiveChoices } from "../../strategy/stored";
+import { objectiveChoices, withStoredGoals } from "../../strategy/stored";
+import { useStoredStrategy } from "../../strategy/client";
 
 /** Create a task, or edit one that hasn't run yet (or failed). */
 export function TaskForm({ task, preset, ctx, onDone, onClose }: { task?: StoredTask; preset?: { buildingId?: string; agentId?: string }; ctx: ExecContext; onDone: (id: string) => void; onClose: () => void }) {
@@ -22,6 +23,9 @@ export function TaskForm({ task, preset, ctx, onDone, onClose }: { task?: Stored
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const [objective, setObjective] = useState(task?.objective ?? "");
+  // Khaneil's own goal wording lives only in the database (2026-12-08); source holds placeholders.
+  const { stored } = useStoredStrategy();
+  const objectiveOptions = useMemo(() => objectiveChoices(stored.state === "ready" ? withStoredGoals(LIFE_STRATEGY_SEEDS, stored.goals) : LIFE_STRATEGY_SEEDS), [stored]);
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? "medium");
   const [buildingId, setBuildingId] = useState(task?.buildingId ?? preset?.buildingId ?? "");
   const [agentId, setAgentId] = useState(task?.agentId ?? preset?.agentId ?? "");
@@ -111,7 +115,7 @@ export function TaskForm({ task, preset, ctx, onDone, onClose }: { task?: Stored
           <label className="task-field">
             <span>Objective</span>
             <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="What done looks like, or pick an Atlas Compass objective" list="task-objectives" />
-            <datalist id="task-objectives">{objectiveChoices(LIFE_STRATEGY_SEEDS).map((o) => <option key={o} value={o} />)}</datalist>
+            <datalist id="task-objectives">{objectiveOptions.map((o) => <option key={o} value={o} />)}</datalist>
           </label>
           <div className="task-row">
             <label className="task-field">

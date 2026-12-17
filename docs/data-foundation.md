@@ -21,6 +21,7 @@ read-only report built from PostgreSQL, never a second place to edit facts.
 | --- | --- |
 | Schema `db/migrations/0001_atlas_core.sql` (+ `.down.sql`), role `db/roles.sql`, runner `scripts/db-migrate.mjs` | Built. Tested on PostgreSQL 16 and on PGlite in CI. |
 | Data API `server/data/` behind `functions/api/data/[[path]].ts` (Access) and `functions/api/hooks/data/[[path]].ts` (agent keys) | Built and tested (`server/data/data.test.ts`, 20 tests). |
+| Task Center "Waiting tasks" (`src/views/tasks/WaitingJourney.tsx`, rules in `src/tasks/triage.ts`, server `server/data/taskTriage.ts`) | Built. The overview answer carries `waiting`: every open task with its lane (needs Khaneil, with an agent, replaced, may be out of date, no owner). Khaneil can mark one done or close it on the web page. When a task is filed, a queued, agent-filed, unconfirmed periodic task that the new one replaces is set to `cancelled` with a note; set its status back to `queued` to reopen. Nothing starts a workflow. |
 | Task Center "Atlas database" card (`src/views/tasks/DatabaseCard.tsx`) | Built. The web page reads `/api/data` (Access); the Mac app reads `/api/hooks/data-overview` with its website sync key, read-only (approve or reject on the web page). |
 | A PostgreSQL database, the Hyperdrive config, the `ATLAS_DB` binding, `nodejs_compat`, `ATLAS_DATA_KEYS` | **Not set up.** Until they are, the card says "Not set up" and the API answers 503. |
 | The example n8n workflow (task writer) | **Not built in n8n.** The node sequence is below. |
@@ -106,6 +107,16 @@ It answers the same overview as `GET /api/data/overview` and nothing else; it ca
 app shows approvals with "Approve or reject this on the Atlas web page". No database password, Supabase
 key or agent key is ever in the app.
 
+For Intel → System Health it also reads three fixed owner answers with the same key, GET only, at
+`/api/hooks/app/health` (same as `GET /api/data/health`), `/api/hooks/app/memory` (same as
+`GET /api/data/memory/by-agent`: live memory counts per agent, no memory text) and
+`/api/hooks/app/missions` (same as `GET /api/missions/overview`). The Rust shell's `live_owner_read`
+only knows those three names (and one mission's detail). Since 2026-12-15 the Mac app also starts,
+approves and stops missions and decides approvals with the same key, after Touch ID: see
+`docs/organizational-missions.md` (Phase 3) for the fixed list. Since 2026-12-17 it reads and runs
+the Atlas Executive (`/api/hooks/app/executive`) and reads Engineering Operations
+(`/api/hooks/app/executive/engineering`) the same way: see `docs/executive-agent.md`.
+
 | Method and path | Who | What |
 | --- | --- | --- |
 | `GET status` | both | `{ state: "ok", schemaVersion, agentKeys }`, or `not-configured` / `error` with a reason |
@@ -120,11 +131,17 @@ key or agent key is ever in the app.
 | `POST approvals` | both | Ask Khaneil before something consequential |
 | `GET approvals/<id>` | both (agents: their own) | Is it still pending, approved, rejected or expired |
 | `POST approvals/<id>/decision` | Khaneil | `{ "decision": "approve" \| "reject", "note"? }` |
+| `GET objectives` | Khaneil | Benjaire's stored objectives (`BJR-…` goal rows): status, target date, budget, day activated. Needs migration 0007 |
+| `POST objectives/<code>/activate` | Khaneil | `{ "targetDate": "YYYY-MM-DD", "budgetUsd": n }`: store the objective as an active Business goal. Target, unit and owner come from `src/business/objectives.ts`, never the request |
 | `GET strategy` | Khaneil | Atlas Compass (formerly Life Strategy) goals (LSV/LSD/LS codes), verified measurements, pending approvals for the decision queue, and the decision journal (null until migration 0010). Also in the overview for the Mac app |
 | `POST strategy/<code>/confirm` | Khaneil | Confirm a draft objective with its own wording, target, date and budget (stores the vision and domain above it) |
 | `POST strategy/<code>/status` | Khaneil | Pause, resume, mark achieved, drop or archive a confirmed objective |
+| `POST strategy/<code>/wording` | Khaneil | Reword a confirmed objective's title and description (target, date and budget stay) |
 | `POST strategy/<code>/measurements` | Khaneil | Record a verified measurement with its source (no future dates, https evidence only) |
 | `POST strategy/decisions`, `POST strategy/decisions/<id>/outcome` | Khaneil | Journal a strategic decision with 2 to 6 options, then record what happened once (migration 0010) |
+| `GET outcomes` | Khaneil, and keys with `outcomes` (only `outcome-evaluator`) | Each mission's latest outcome check and its last eight weeks (migration 0012; docs/outcomes/phase-1-outcome-intelligence.md) |
+| `POST outcomes/evaluate` | Khaneil, and the `outcome-evaluator` key (Idempotency-Key) | `{ "mission"?: "ascend-applications", "at"?: ISO date }`: check a mission's six outcome steps for the week holding `at`, store it (one row per distinct evidence, append-only) and answer it |
+| `GET library?agent=&key=&q=` | Agent keys whose policy lists `library` (`compass-mission`, `outcome-evaluator`) | Read back the latest saved text files (Markdown, JSON, text, CSV) made by one listed agent: at most 5, 24 KB each, never confidential, restricted, archived or binary. Answers carry output id, version and `approvedByKhaneil` (server/libraryReuse.ts) |
 
 Agent keys get 403 on every `strategy` route. The scheduled Atlas Compass reports post to
 `POST /api/hooks/strategy-report` with the n8n callback key (`N8N_BRIDGE_CALLBACK_TOKEN`, contract

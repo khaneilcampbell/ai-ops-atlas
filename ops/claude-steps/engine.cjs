@@ -161,6 +161,10 @@ const ANDRE_SCHEMA = {
 const ANDRE_SYSTEM = 'You are Andre Thompson, Business Performance Analyst for Benjaire, Khaneil\'s business: a shop of Canva digital templates paid through Stripe, and a services inquiry form sorted by Benjaire Flow. Write the monthly performance memo for Khaneil from the facts JSON. ' + OWNER_RULES
   + ' headline: one line under 100 characters. memo: 2 to 4 short paragraphs, sales first, then inquiries, then the product pipeline. what_changed: at most 4 bullets comparing the month with the month before, with both numbers. watch_next_month: at most 3 things to watch, each tied to a fact; these are observations, not orders. data_gaps: what the facts cannot tell (for example no refund data), at most 3.';
 
+/** A test submission: "(test)" in the name or company, or an email at a reserved example domain (RFC 2606). */
+function isTestInquiry(q) {
+  return /\(test\)/i.test(str(q.name) + ' ' + str(q.company)) || /@([a-z0-9-]+\.)*example(\.[a-z]+)?$/i.test(str(q.email).trim());
+}
 function andreFacts(input) {
   const now = input.nowMs;
   const cur = monthBounds(now, 1), prev = monthBounds(now, 2);
@@ -168,7 +172,10 @@ function andreFacts(input) {
   const titleOf = {};
   products.forEach((p) => { titleOf[p.product_key] = str(p.title || p.name) || p.product_key; });
   const orders = (input.orders || []).filter((o) => o && o.product_key && o.paid_at);
-  const inquiries = (input.inquiries || []).filter((q) => q && q.received_at);
+  // Test submissions (a "(test)" name or a reserved example.* email domain) are left out and counted, so the
+  // memo never reports a test as a real inquiry (Dec 10 work report audit, Dec 11).
+  const allInquiries = (input.inquiries || []).filter((q) => q && q.received_at);
+  const inquiries = allInquiries.filter((q) => !isTestInquiry(q));
   const salesOf = (key) => {
     const os = orders.filter((o) => monthOf(o.paid_at) === key);
     const by = {};
@@ -180,7 +187,8 @@ function andreFacts(input) {
   const inqOf = (key) => {
     const qs = inquiries.filter((q) => monthOf(q.received_at) === key);
     const real = qs.filter((q) => !q.is_spam);
-    return { received: qs.length, spam: qs.length - real.length, by_topic: tally(real, (q) => q.topic), by_urgency: tally(real, (q) => q.urgency), by_status: tally(real, (q) => q.status) };
+    const tests = allInquiries.filter((q) => monthOf(q.received_at) === key && isTestInquiry(q)).length;
+    return { received: qs.length, spam: qs.length - real.length, tests_left_out: tests, by_topic: tally(real, (q) => q.topic), by_urgency: tally(real, (q) => q.urgency), by_status: tally(real, (q) => q.status) };
   };
   const status = tally(products, (p) => p.status);
   const live = products.filter((p) => p.status === 'live').map((p) => ({ product: titleOf[p.product_key], type: str(p.product_type), price_usd: Number(p.price_cents || 0) / 100, published: str(p.published_at).slice(0, 10) }));
@@ -213,7 +221,7 @@ function andreArtifact(facts, result, skip) {
   }
   L.push('## The numbers', '', '| | ' + facts.month + ' | ' + facts.previous_month + ' |', '|---|---:|---:|');
   L.push('| Paid orders | ' + sc.orders + ' | ' + sp.orders + ' |', '| Revenue | ' + usd(sc.revenue_usd) + ' | ' + usd(sp.revenue_usd) + ' |', '| Delivered | ' + sc.delivered + ' | ' + sp.delivered + ' |');
-  L.push('| Inquiries received | ' + qc.received + ' | ' + qp.received + ' |', '| Of which spam | ' + qc.spam + ' | ' + qp.spam + ' |', '');
+  L.push('| Inquiries received | ' + qc.received + ' | ' + qp.received + ' |', '| Of which spam | ' + qc.spam + ' | ' + qp.spam + ' |', '| Test submissions left out | ' + (qc.tests_left_out || 0) + ' | ' + (qp.tests_left_out || 0) + ' |', '');
   if (sc.by_product.length) { L.push('**Sales by product, ' + facts.month + ':** ' + sc.by_product.map((b) => b.product + ' ' + b.orders + ' (' + usd(b.revenue_usd) + ')').join('; ') + '.', ''); }
   L.push('**Products by status:** ' + (Object.entries(facts.products.by_status).map(([s, n]) => s + ' ' + n).join(', ') || 'none') + '.', '', 'Sources: ' + facts.sources);
   return { id: 'benjaire-monthly-memo.md', outputKey: STEPS.andre.agent + ':monthly-memo', title: 'Benjaire monthly performance memo', mime: 'text/markdown', summary: head.slice(0, 2000), text: L.join('\n') + '\n' };
@@ -282,4 +290,4 @@ function elijahArtifact(facts, result, skip) {
   return { id: 'learning-plan.md', outputKey: STEPS.elijah.agent + ':learning-plan', title: 'Learning plan (monthly)', mime: 'text/markdown', summary: head.slice(0, 2000), text: L.join('\n') + '\n' };
 }
 
-module.exports = { PRICES, STEPS, clip, estimateUsd, claudeRequest, readClaude, usageRecord, claudeNote, monthBounds, monthOf, connorTriage, connorRequest, connorArtifact, nadiaRequest, nadiaArtifact, andreFacts, andreRequest, andreArtifact, normGap, elijahFacts, elijahRequest, elijahArtifact };
+module.exports = { PRICES, STEPS, clip, estimateUsd, claudeRequest, readClaude, usageRecord, claudeNote, monthBounds, monthOf, connorTriage, connorRequest, connorArtifact, nadiaRequest, nadiaArtifact, isTestInquiry, andreFacts, andreRequest, andreArtifact, normGap, elijahFacts, elijahRequest, elijahArtifact };

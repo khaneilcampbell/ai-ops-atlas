@@ -1,0 +1,51 @@
+# work_kind values are checked against src/missions/departments.ts WORK_KINDS.
+cases:
+  - id: valid-plan
+    expect: pass
+    because: Real work kinds, unique keys, dependencies inside the plan, no cycle.
+    output:
+      objective: Find one accessory Benjaire can test this month.
+      outcome: A scored shortlist Khaneil can pick from.
+      tasks:
+        - { key: market, work_kind: research.market, owner: benjaire-product-lab, input: Category brief, done_when: 10 products with prices and links, depends_on: [] }
+        - { key: rivals, work_kind: research.competitors, owner: benjaire-product-lab, input: Product list, done_when: Top 3 rivals per product, depends_on: [market] }
+        - { key: report, work_kind: mission.report, owner: agent-operations-lead, input: Market and rivals, done_when: Report in the Output Library, depends_on: [market, rivals] }
+  - id: unknown-work-kind
+    expect: fail
+    because: The work kind is not an Atlas work kind.
+    output: { objective: o, outcome: x, tasks: [{ key: a, work_kind: research.astrology, owner: someone, input: i, done_when: d, depends_on: [] }] }
+  - id: cycle
+    expect: fail
+    because: Two tasks depend on each other.
+    output:
+      objective: o
+      outcome: x
+      tasks:
+        - { key: a, work_kind: research.market, owner: o1, input: i, done_when: d, depends_on: [b] }
+        - { key: b, work_kind: research.competitors, owner: o1, input: i, done_when: d, depends_on: [a] }
+  - id: too-many
+    expect: fail
+    because: More than eight tasks.
+    output:
+      objective: o
+      outcome: x
+      tasks:
+        - { key: t1, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [] }
+        - { key: t2, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [] }
+        - { key: t3, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [] }
+        - { key: t4, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [] }
+        - { key: t5, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [] }
+        - { key: t6, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [] }
+        - { key: t7, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [] }
+        - { key: t8, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [] }
+        - { key: t9, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [] }
+  - id: dangling-dependency
+    expect: fail
+    because: A dependency points to a task that is not in the plan.
+    output: { objective: o, outcome: x, tasks: [{ key: a, work_kind: research.market, owner: o, input: i, done_when: d, depends_on: [ghost] }] }
+  - id: no-done-when
+    expect: fail
+    because: Every task needs an observable finish line.
+    output: { objective: o, outcome: x, tasks: [{ key: a, work_kind: research.market, owner: o, input: i, done_when: "", depends_on: [] }] }
+rubric:
+  - Tasks are the smallest set that reaches the outcome.

@@ -71,11 +71,17 @@ async function engine() {
 }
 
 async function open(page: Page, e: Awaited<ReturnType<typeof engine>>) {
+  // The site's autonomy ceiling (server/opsControl.ts), held in memory for this check.
+  let ceiling: Record<string, unknown> = { level: 3, budgetCeilingUsd: 3, maxTasks: 10, maxDeadlineDays: 14 };
   await page.route("**/api/**", async (route) => {
     const req = route.request();
     const u = new URL(req.url());
     const p = u.pathname;
     try {
+      if (p === "/api/ops/autonomy") {
+        if (req.method() === "POST") ceiling = { ...ceiling, ...req.postDataJSON() };
+        return route.fulfill({ status: 200, json: { settings: ceiling, at: null, by: null } });
+      }
       if (p === "/api/missions/overview") return route.fulfill({ status: 200, json: await overview(e.d, e.names) });
       if (p === "/api/missions/missions" && req.method() === "POST") return route.fulfill({ status: 200, json: { mission: await createMission(e.d, req.postDataJSON(), OWNER) } });
       const dec = p.match(/^\/api\/data\/approvals\/([^/]+)\/decision$/);
@@ -129,6 +135,14 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
     await expect(mc).toBeVisible();
     await mc.getByRole("tab", { name: "Research" }).click();
     await shot("1-open");
+
+    // The live budget field saves to the site when Khaneil leaves it.
+    const budget = mc.getByRole("textbox", { name: "Live budget" });
+    await budget.fill("8");
+    await budget.press("Enter");
+    await expect(mc.getByRole("status")).toContainText("Saved to Atlas");
+    await expect(budget).toHaveValue("8.00");
+    await shot("1b-limits-saved");
 
     // A vague request gets one clarifying question.
     const box = mc.getByRole("textbox", { name: "Tell Atlas what you want" });

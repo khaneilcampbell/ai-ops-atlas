@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { backoffMinutes, settledVerdict, MAX_ATTEMPTS } from "../../src/data/memory";
@@ -377,5 +378,47 @@ describe("agent detail and overview", () => {
     expect(a.json.memory.length).toBe(1);
     expect(a.json.related[0].taskKey).toBe("job-perf");
     expect((await agent("GET", "memory/agents/someone-else")).status).toBe(403);
+  });
+});
+
+describe("intelligence gateway: approved memory in, findings out unverified", () => {
+  // The n8n half builds these bodies (ops/intelligence-gateway/gateway.cjs); the API here is the real one.
+  const G = createRequire(import.meta.url)("../../ops/intelligence-gateway/gateway.cjs");
+  const fact = (title: string) => ({ category: "operational", kind: "fact", title, content: `${title}, checked on the vendor page.`, area: "business", taskKey: "gw:price-check", source: { kind: "external", ref: "vendor page", url: "https://example.com/pricing" } });
+
+  it("hands an outside model only memory Khaneil verified, and files its findings unverified with sources and confidence", async () => {
+    const a = (await agent("POST", "memory", fact("Plan A costs $49 a month"), idem())).json.memory;
+    await agent("POST", "memory", fact("Plan B might cost $79"), idem());
+    await owner("POST", `memory/${a.id}/review`, { action: "verify", note: "Checked" }, idem());
+
+    const body = G.prepareBody({ agent: AGENT, taskKey: "gw:price-check", objective: "Compare plan prices", area: "business" });
+    expect(body.approvedOnly).toBe(true);
+    const approved = (await agent("POST", "memory/prepare", body)).json;
+    expect(approved.context.items.map((i: J) => i.title)).toEqual(["Plan A costs $49 a month"]);
+    const everything = (await agent("POST", "memory/prepare", { ...body, approvedOnly: false })).json;
+    expect(everything.context.items).toHaveLength(2);
+    const ctx = G.memoryContext(approved);
+    expect(ctx.ids).toEqual([a.id]);
+    expect(ctx.text).toContain("<atlas_data");
+    expect(ctx.text).not.toContain("Plan B");
+    expect((await agent("POST", "memory/prepare", { ...body, approvedOnly: "yes" })).status).toBe(400);
+
+    const writes = G.findingsToMemory({
+      agent: AGENT, area: "business", provider: "openai", mode: "validation", runRef: "n8n-2101", taskKey: "gw:price-check",
+      sources: [{ url: "https://example.com/pricing" }],
+      validation: { verdict: "partly_agree" },
+      data: { findings: [
+        { title: "Plan A is the cheapest", finding: "Plan A is $49 a month. Contact sales@example.com", confidence: "high", recommendation: "Shortlist Plan A", sources: ["https://example.com/pricing"] },
+        { title: "Made-up source", finding: "x", confidence: "high", recommendation: "y", sources: ["https://not-in-the-search.example"] },
+      ] },
+    });
+    expect(writes).toHaveLength(2);
+    const saved = await agent("POST", "memory", writes[0], idem());
+    expect(saved.status).toBe(201);
+    expect(saved.json.memory).toMatchObject({ verification: "unverified", category: "operational", source_url: "https://example.com/pricing" });
+    expect(saved.json.memory.tags).toEqual(expect.arrayContaining(["gateway", "confidence-medium", "provider-openai", "validated-partly-agree"]));
+    expect(saved.json.memory.content).not.toContain("sales@example.com");
+    // A source the search never returned isn't trusted: that finding is filed against the run instead.
+    expect(writes[1].source).toEqual({ kind: "agent", ref: "task-writer gateway run n8n-2101" });
   });
 });

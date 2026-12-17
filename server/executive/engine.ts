@@ -18,7 +18,7 @@ import { canMoveGoal, canMoveTask, isTerminalGoal, taskCenterStatus } from "../.
 import { checkPlan, draftPlan, draftTemplatePlan, validateGoal } from "../../src/executive/control/plan";
 import { APPROVAL_TTL_MS, authorizeTask, bindingHash, checkApproval, type ActionBinding } from "../../src/executive/control/policy";
 import { actionLevel, selectAgent, type AgentStats, type RosterAgent } from "../../src/executive/control/select";
-import { estimateCost, WORKFLOW_ROUTES, type DispatchEnvelope, type ResultBody, type WorkflowRoute } from "../../src/executive/control/contracts";
+import { estimateCost, MISSION_OWNED_CAPABILITIES, MISSION_OWNED_HOLD, WORKFLOW_ROUTES, type DispatchEnvelope, type ResultBody, type WorkflowRoute } from "../../src/executive/control/contracts";
 import { parseReport, summarise, verifyReport } from "../../src/executive/control/verify";
 import { capability } from "../../src/intelligence/capabilities";
 import {
@@ -69,6 +69,11 @@ export interface Deps {
   now?: () => number;
   /** Random hex (nonces, keys). */
   random?: () => string;
+  /**
+   * Capabilities the missions engine owns: planned and proposed here, never sent from here.
+   * Defaults to MISSION_OWNED_CAPABILITIES; tests of the shared dispatch machinery pass an empty set.
+   */
+  missionOwned?: ReadonlySet<string>;
 }
 
 const nowOf = (d: Deps) => (d.now ? d.now() : Date.now());
@@ -550,6 +555,7 @@ async function claim(d: Deps, db: Db, g: GoalRow, t: TaskRow, route: WorkflowRou
     return null;
   };
   if (stopped) return hold(stopped);
+  if ((d.missionOwned ?? MISSION_OWNED_CAPABILITIES).has(t.capability)) return hold(MISSION_OWNED_HOLD);
   if (route.local ? !d.local?.[route.route] : !d.adapter.configured)
     return hold(route.local ? `${route.workflow} isn't set up on the site yet.` : "The n8n Executive Dispatch workflow isn't set up on the site yet (N8N_BRIDGE_TOKEN / N8N_BRIDGE_CALLBACK_TOKEN).");
   if (t.attempts >= t.max_attempts) {

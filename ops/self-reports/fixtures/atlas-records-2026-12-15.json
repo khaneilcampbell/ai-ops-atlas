@@ -1,0 +1,9 @@
+{
+  "_note": "Saved answer of GET reports/agents for the Intelligence Report preview, read from the Atlas database on 2026-12-15 (counts only). Connor Walsh (soc-detection-lead) has no records; Andre Thompson (benjaire-ops-monitor) has 3 runs. commerce: the Stripe payment ledger (atlas.commerce_payments) had 0 rows on 2026-12-15.",
+  "windowDays": 30,
+  "workRecorded": true,
+  "commerce": { "ledger": true, "rowsEver": 0, "liveOrders": 0, "netCents": 0, "currencies": [], "lastPaidOn": null, "windowDays": 30 },
+  "agents": [
+    { "catalogId": "benjaire-ops-monitor", "runs": 3, "succeeded": 2, "failed": 1, "running": 0, "lastRunAt": "2026-12-11T09:13:18.578Z", "lastFailureAt": null, "inputTokens": 0, "outputTokens": 0, "costUsd": 0, "memoryItems": 0, "memoryVerified": 0, "memoryToCheck": 0, "memoryProcedures": 0, "memoryLessons": 0, "memoryUpdatedAt": null, "feedback": 0, "feedbackPassed": 0, "goalRuns": 0, "tasksAssigned": 0, "tasksCompleted": 0, "tasksFailed": 0, "tasksBlocked": 0, "tasksAwaitingApproval": 0, "goalTasks": 0, "deliverables": 0, "deliverablesVerified": 0, "approvalsPending": 0, "recentDeliverables": [] }
+  ]
+}

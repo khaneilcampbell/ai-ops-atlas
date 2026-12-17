@@ -32,7 +32,9 @@ export type MissionEvent =
   | "task.recovered"
   | "deadline.passed"
   | "integrity.failed"
-  | "emergency.stop";
+  | "emergency.stop"
+  /** Khaneil lowered the autonomy ceiling below what a running live mission needs. */
+  | "autonomy.ceiling";
 
 type Rule = Partial<Record<MissionState, MissionEvent[]>>;
 
@@ -57,7 +59,7 @@ const MISSION: Record<MissionState, Rule> = {
   RUNNING: {
     REVIEW: ["tasks.settled"],
     BLOCKED: ["task.blocked"],
-    PAUSED: ["owner.paused", "emergency.stop"],
+    PAUSED: ["owner.paused", "emergency.stop", "autonomy.ceiling"],
     FAILED: ["deadline.passed", "integrity.failed"],
     CANCELLED: ["owner.cancelled"],
   },
@@ -69,7 +71,7 @@ const MISSION: Record<MissionState, Rule> = {
   BLOCKED: {
     RUNNING: ["task.recovered"],
     REVIEW: ["owner.closed_partial"],
-    PAUSED: ["owner.paused", "emergency.stop"],
+    PAUSED: ["owner.paused", "emergency.stop", "autonomy.ceiling"],
     FAILED: ["deadline.passed", "integrity.failed"],
     CANCELLED: ["owner.cancelled"],
   },

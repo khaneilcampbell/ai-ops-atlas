@@ -7,7 +7,11 @@
 // Adding a workflow here is not enough to start it: it also needs an "Atlas Start" webhook with
 // JWT auth and the "Verify Atlas Start" check in n8n, and it must be published there.
 
-export type StartFieldKind = "text" | "textarea" | "url" | "choice" | "number";
+/**
+ * "document": the person picks a PDF or Word file and the app reads its text on the device
+ * (src/n8n/documentText.ts). Only that text is sent, never the file.
+ */
+export type StartFieldKind = "text" | "textarea" | "url" | "choice" | "number" | "document";
 
 export interface StartField {
   name: string;
@@ -24,7 +28,17 @@ export interface StartField {
   placeholder?: string;
   hint?: string;
   default?: string;
+  /** Choice fields: draw the options as radio buttons instead of a menu. */
+  radio?: boolean;
+  /**
+   * Shown and sent only while another field has this value. Hidden, the field is sent empty, so
+   * text typed or read earlier never travels with a start that doesn't use it.
+   */
+  showWhen?: { field: string; is: string };
 }
+
+/** Whether a field is in use for these values (see StartField.showWhen). */
+export const fieldShown = (f: StartField, values: Readonly<Record<string, string | number | undefined>>) => !f.showWhen || String(values[f.showWhen.field] ?? "") === f.showWhen.is;
 
 export interface StartableWorkflow {
   /** Short key: in the webhook path, the token's audience and the URL. Lowercase letters and dashes. */
@@ -40,6 +54,8 @@ export interface StartableWorkflow {
   fields: readonly StartField[];
   /** At most this many starts of this workflow in 24 hours, whoever asks. */
   dailyCap: number;
+  /** A larger input allowance than MAX_INPUT_BYTES, for a workflow that takes a document. */
+  maxInputBytes?: number;
   /** A rule across fields; null when the input is fine. */
   check?: (input: Readonly<Record<string, string | number>>) => string | null;
 }
@@ -51,8 +67,12 @@ export const START_TIMEOUT_MS = 15_000;
 /** A signed token is good for this long. n8n refuses it after. */
 export const TOKEN_TTL_SEC = 120;
 export const KEEP_DAYS = 30;
-/** Most bytes of input one start can carry. */
+/** Most bytes of input one start can carry, unless the workflow sets maxInputBytes. */
 export const MAX_INPUT_BYTES = 32_000;
+/** No workflow may set more than this; the site's request limit is sized from it. */
+export const MAX_DOCUMENT_INPUT_BYTES = 56_000;
+/** Longest resume text the career workflow takes (a two-page resume is about 6,000 characters). */
+export const MAX_RESUME_CHARS = 12_000;
 
 export const STARTABLE: readonly StartableWorkflow[] = [
   {
@@ -62,13 +82,39 @@ export const STARTABLE: readonly StartableWorkflow[] = [
     does: "Drafts a tailored resume and cover letter for one job from your confirmed facts, and emails you the Word and PDF copies to review.",
     never: "It never applies, and never messages the company or a recruiter. Its own $3 a month cap still applies.",
     dailyCap: 3,
+    maxInputBytes: MAX_DOCUMENT_INPUT_BYTES,
     fields: [
+      // Khaneil picked layout B (2026-12-15): say which resume is tailored, saved one by default.
+      {
+        name: "resume_source",
+        label: "Resume to tailor",
+        kind: "choice",
+        radio: true,
+        options: [
+          { value: "saved", label: "My saved resume" },
+          { value: "upload", label: "Upload a different one" },
+        ],
+        default: "saved",
+      },
+      {
+        name: "resume_text",
+        label: "Your resume",
+        kind: "document",
+        max: MAX_RESUME_CHARS,
+        showWhen: { field: "resume_source", is: "upload" },
+        hint: "Lines in the upload that are not confirmed facts yet are listed in your review email for you to confirm. They are left out of this draft until you do.",
+      },
       { name: "job_url", label: "Job post link", kind: "url", max: 2000, placeholder: "https://…" },
       { name: "job_text", label: "Or paste the job description", kind: "textarea", max: 20000, hint: "Paste it when the link needs a login. At least 200 characters." },
       { name: "company", label: "Company (optional)", kind: "text", max: 120 },
       { name: "role", label: "Role (optional)", kind: "text", max: 120 },
     ],
-    check: (i) => (!String(i.job_url ?? "") && String(i.job_text ?? "").trim().length < 200 ? "Add a job link or at least 200 characters of the job description." : null),
+    check: (i) =>
+      i.resume_source === "upload" && String(i.resume_text ?? "").length < 300
+        ? "Choose your resume file (PDF or Word), or pick My saved resume."
+        : !String(i.job_url ?? "") && String(i.job_text ?? "").trim().length < 200
+          ? "Add a job link or at least 200 characters of the job description."
+          : null,
   },
   {
     key: "product-idea",
@@ -94,6 +140,62 @@ export const STARTABLE: readonly StartableWorkflow[] = [
       { name: "price", label: "Price in US dollars", kind: "number", required: true, min: 3, maxValue: 200, default: "19" },
       { name: "notes", label: "Notes for Claude (optional)", kind: "textarea", max: 2000 },
     ],
+  },
+  // Report-only workflows Run now can start (Khaneil picked these six, 2026-12-05). They take no input:
+  // each has the same signed "Atlas Start" entry (ops/n8n/atlas-start.mjs) and runs as a hand run would.
+  {
+    key: "health-check",
+    workflowId: "dNjG5zzqCdRsxTbM",
+    name: "Atlas · System Health Check",
+    does: "Checks n8n, GitHub CI and the Atlas site now, and files the health report and issue log in the Output Library.",
+    never: "It never fixes, merges or re-runs anything: fixes stay proposals. Claude Haiku explains findings only under its $0.05 cap.",
+    dailyCap: 3,
+    fields: [],
+  },
+  {
+    key: "data-inventory",
+    workflowId: "Hua0wdGB5WSDjSGB",
+    name: "Atlas · Data Inventory",
+    does: "Rewrites the Buildings, Agents by Building, Map Objects and Inventory Summary tabs of the Atlas Agent Registry sheet from the map inventory.",
+    never: "No AI. It writes only to those four tabs.",
+    dailyCap: 3,
+    fields: [],
+  },
+  {
+    key: "self-reports",
+    workflowId: "SBtrX3tY3OKT8qzn",
+    name: "Data Intelligence · Agent Self-Reports",
+    does: "Writes every agent's work report now (the self-report sheet and the Library files) instead of waiting for each agent's report time.",
+    never: "No AI. It only reads n8n, GitHub and Atlas, and writes its own sheet and Library files.",
+    dailyCap: 2,
+    fields: [],
+  },
+  {
+    key: "missed-runs",
+    workflowId: "u3B7KFesmHzyEimO",
+    name: "Flow · 5 Missed run check",
+    does: "Checks that Shop follow ups, Reply reminders, the Monday digest and the weekly sales email ran on time, and posts the result to Atlas.",
+    never: "No AI. It emails only your ops address, and only when something is late.",
+    dailyCap: 3,
+    fields: [],
+  },
+  {
+    key: "registry-sync",
+    workflowId: "JCjTTvb7qZLpVXhs",
+    name: "Atlas · Agent Registry",
+    does: "Updates the Atlas Agent Registry sheet from the catalog, n8n and the Atlas feed, and sends Atlas the fresh copy.",
+    never: "No AI. It writes only to the registry sheet.",
+    dailyCap: 3,
+    fields: [],
+  },
+  {
+    key: "security-sheet",
+    workflowId: "ArdLbnah1KgzAh7B",
+    name: "Connor Walsh · Security Sheet",
+    does: "Reads GitHub alerts, branch protection and CI for the Atlas repos into the Atlas Security Data sheet, and adds a Library version.",
+    never: "No AI. GitHub is read only: it never changes a repository or an alert.",
+    dailyCap: 3,
+    fields: [],
   },
 ];
 
@@ -128,6 +230,10 @@ export function checkStartInput(w: StartableWorkflow, raw: unknown): InputCheck 
       input[f.name] = n;
       continue;
     }
+    if (!fieldShown(f, raw as Record<string, string>)) {
+      input[f.name] = "";
+      continue;
+    }
     if (v !== undefined && v !== null && typeof v !== "string") return { ok: false, error: `${f.label} must be text.` };
     const s = (v ?? "").trim();
     if (!s) {
@@ -143,7 +249,7 @@ export function checkStartInput(w: StartableWorkflow, raw: unknown): InputCheck 
   }
   const rule = w.check?.(input);
   if (rule) return { ok: false, error: rule };
-  if (new TextEncoder().encode(JSON.stringify(input)).length > MAX_INPUT_BYTES) return { ok: false, error: "The input is too large." };
+  if (new TextEncoder().encode(JSON.stringify(input)).length > Math.min(w.maxInputBytes ?? MAX_INPUT_BYTES, MAX_DOCUMENT_INPUT_BYTES)) return { ok: false, error: "The input is too large." };
   return { ok: true, input };
 }
 

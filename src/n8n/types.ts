@@ -34,6 +34,13 @@ export interface N8nWorkflowRuns {
    * production executions: Do not save"): its successes never appear in the run list, only failures.
    */
   savesSuccess?: boolean;
+  /**
+   * False when the workflow doesn't save failed executions either ("Save failed production
+   * executions: Do not save"): a failure leaves no trace at all. Absent from older summaries.
+   */
+  savesErrors?: boolean;
+  /** True when a separate error workflow is set to run (and alert) when this one fails. Absent from older summaries. */
+  alertsOnFailure?: boolean;
   /** Outside services its nodes connect to (Stripe, Shopify, Anthropic…), from the node types only. Absent from older summaries. */
   tools?: string[];
 }

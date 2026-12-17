@@ -57,8 +57,8 @@ export function Team({ agents, projects, entries, statuses, verified, open, open
 
       <div className="team-grid">
         <div className="team-main">
-          <section className="card team-org" aria-label="Organisation">
-            <div className="team-org-head"><h2>Organisation</h2><button className="link" onClick={openRoles}>Open the team directory</button></div>
+          <section className="card team-org" aria-label="Organization">
+            <div className="team-org-head"><h2>Organization</h2><button className="link" onClick={openRoles}>Open the team directory</button></div>
             <div className="team-owner"><span className="team-owner-mark" aria-hidden>K</span><div><b>You</b><span>Owner · approve goals, merges and new agents</span></div></div>
             <div className="team-vline" />
             <div className="team-coord" data-role={team.coordinator.id}>

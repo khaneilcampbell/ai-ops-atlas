@@ -5,7 +5,7 @@ import {Instanced,type Inst,type PickHandlerSet,type useGeometries} from './mode
 import type {Kiosk} from './scene';
 import {focusable} from './materials';
 import {glassTexture} from './atlasHqTextures';
-import {toolSignTexture} from './toolBrand';
+import {toolSignTexture} from './toolSign';
 import {ANNEX,annexFront,annexShape} from './commerceAnnexPlan';
 import {annexGeometry} from './commerceAnnexGeometry';
 import {useQualityLevel} from '../../lib/governor';

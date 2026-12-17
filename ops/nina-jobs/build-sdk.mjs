@@ -3,7 +3,8 @@
 //   node ops/nina-jobs/build-sdk.mjs
 // then paste each file into n8n (validate_workflow + update_workflow). They stay unpublished drafts until Khaneil
 // says to publish them. Credentials are existing ones: "GitHub account" (read-only GETs), "Atlas Sync" (read the
-// Output Library) and "Atlas reports" (write the run record). No model nodes.
+// Output Library) and "Atlas reports" (write the run record), plus "Atlas data (Nina)" for NINA-005's read of
+// Grace's opportunity (Nina's key in ATLAS_DATA_KEYS; left for Khaneil to pick). No model nodes.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const ATLAS = 'https://ai-ops-atlas.pages.dev';
@@ -16,6 +17,9 @@ const WEEK = '7 * DAY_MS';
 
 const page = (name, path) => ({ name, kind: 'page', url: SITE + path });
 const gh = (name, path) => ({ name, kind: 'github', url: GH + path });
+/** Grace's latest qualified opportunity, read back from the Output Library with Nina's own data key
+ * (server/data/policy.ts `nina`, library: NINA_READS). Its n8n credential "Atlas data (Nina)" is picked by Khaneil. */
+const GRACE_OPPORTUNITY = { name: 'Read Grace opportunity', kind: 'data', url: `${ATLAS}/api/hooks/data/library?agent=career-studio-lead&key=career-studio-lead:compass-opportunity` };
 
 /** Each job: its n8n name, schedule (New York time), what it reads, and the engine call in its Decide node. */
 export const JOBS = {
@@ -33,9 +37,9 @@ export const JOBS = {
   },
   'nina-005': {
     name: 'Nina · Career Opportunity Optimization', when: 'Mondays at 8:20 AM', rule: { field: 'weeks', triggerAtDay: [1], triggerAtHour: 8, triggerAtMinute: 20 },
-    reads: [page('Read home page', '/'), page('Read about page', '/about.html'), page('Read contact page', '/contact.html')],
-    call: `careerAlignment({ '${SITE}/': htmlOf('Read home page'), '${SITE}/about.html': htmlOf('Read about page'), '${SITE}/contact.html': htmlOf('Read contact page') }, ROLE_REQUIREMENTS)`, heartbeat: '0',
-    about: 'Weekly: whether the home, about and contact pages name the target role (AI Solutions Engineer) and give recruiters a way in. Requirement coverage waits for a requirements list from Khaneil or Career Studio; never guessed.',
+    reads: [page('Read home page', '/'), page('Read about page', '/about.html'), page('Read contact page', '/contact.html'), GRACE_OPPORTUNITY],
+    call: `careerAlignment({ '${SITE}/': htmlOf('Read home page'), '${SITE}/about.html': htmlOf('Read about page'), '${SITE}/contact.html': htmlOf('Read contact page') }, ROLE_REQUIREMENTS.length ? ROLE_REQUIREMENTS : requirementsFromLibrary($('${GRACE_OPPORTUNITY.name}').first().json))`, heartbeat: '0',
+    about: "Weekly: whether the home, about and contact pages name the target role (AI Solutions Engineer) and give recruiters a way in, and whether the site shows evidence for the must-haves of Grace's latest qualified opportunity, read back from the Output Library. No opportunity saved or readable: a gap, never a guess.",
   },
   'nina-008': {
     name: 'Nina · Website Experience Engineering', when: 'Mondays at 8:25 AM', rule: { field: 'weeks', triggerAtDay: [1], triggerAtHour: 8, triggerAtMinute: 25 },
@@ -88,7 +92,7 @@ export function sdkSource(job) {
   const reader = (r) => {
     const auth = r.kind === 'github'
       ? `authentication: "predefinedCredentialType", nodeCredentialType: "githubOAuth2Api", sendHeaders: true, headerParameters: { parameters: [{ name: "Accept", value: "application/vnd.github+json" }] }, `
-      : r.kind === 'atlas' ? 'authentication: "genericCredentialType", genericAuthType: "httpBearerAuth", ' : '';
+      : r.kind === 'atlas' || r.kind === 'data' ? 'authentication: "genericCredentialType", genericAuthType: "httpBearerAuth", ' : '';
     const cred = r.kind === 'github' ? ', credentials: { githubOAuth2Api: { id: "iISaOB2UuBq5A7zz", name: "GitHub account" } }' : r.kind === 'atlas' ? ', credentials: { httpBearerAuth: { id: "UNXLgEDNnHMOKO4x", name: "Atlas Sync" } }' : '';
     return `const ${v(r.name)} = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: ${JSON.stringify(r.name)}, executeOnce: true, onError: "continueRegularOutput", parameters: { method: "GET", url: ${JSON.stringify(r.url)}, ${auth}options: ${T(r.kind === 'page')} }${cred} } });`;
   };

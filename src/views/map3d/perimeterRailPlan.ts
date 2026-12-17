@@ -7,7 +7,7 @@ import {cityEnvelope} from './citySpacing';
 import {roundedRoad,distanceToRoad} from './highway';
 import {routeAround} from './routing';
 import {airportFootprint,airportPoint,AIRPORT_LAYOUT,AIRPORT_LANDING_RUNWAY} from './airport';
-import {stadiumGate} from './stadiumGeometry';
+import {stadiumGate} from './stadiumShape';
 
 /** margin: track centre this far outside the land envelope; negative runs it on the land, hugging the shore (Khaneil,
  * 2026-11-13: "move the train line route to the Atlas edge of the land"). A side whose shore strip is taken (a lot or

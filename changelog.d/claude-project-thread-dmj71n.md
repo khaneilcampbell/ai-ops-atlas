@@ -1,0 +1,1 @@
+- 2026-12-10 · Production health has a new Run ledger check: every day it compares n8n's runs with the runs recorded in Atlas and turns amber if more than 2% are missing, so a gap like Dec 7 shows within a day. The Agent Self-Reports run now also fails and alerts if Atlas refuses its runs (#688)

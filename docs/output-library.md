@@ -50,6 +50,11 @@ it can't list or read anything).
   again, up to 5 storage attempts in total (3 within one call, with backoff).
 - The answer is `202` with one result per file and `missingFiles`, even when storage failed: the
   workflow's own result stands, and the Library shows the missing file prominently.
+- **File signatures:** a file's first bytes must match the type it claims (`src/library/signatures.ts`):
+  a PDF starts with `%PDF-`, PNG/JPEG/GIF/WebP with their image headers, DOCX/XLSX/PPTX are ZIP
+  archives, and text types (text, Markdown, CSV, JSON, SVG, logs) contain no NUL bytes. A mismatch is
+  refused with a plain message in that file's result and nothing is written for it; the other files in
+  the call still save. Download-only types are not checked, because they are never rendered.
 - In n8n: an HTTP Request node after the node that makes the file, body as above, using
   `{{$execution.id}}` for `execution` and the binary property's base64 for `base64`.
 
@@ -60,6 +65,24 @@ it can't list or read anything).
 
 Optional fields (category, executive summary, tags, confidentiality, report templates) and the
 warnings the hook returns: [artifact-publishing-contract.md](artifact-publishing-contract.md).
+
+## Opening one document from anywhere
+
+`openLibrary({ id: "out_…" })` (`src/library/client.ts`) opens the Library on that exact document, also
+when it is already open. Agent panels, missions and other screens use it, so every reference opens the
+same canonical record and the shared viewer, never a copy. Anything that isn't an output id is ignored.
+
+## Slides and pinned documents
+
+- PowerPoint decks (.pptx) open in the slide viewer (`src/views/library/viewers/SlideViewer.tsx`,
+  rules in `src/library/slides.ts`): a rail of slides, the slide, its speaker notes, Find across
+  slides and notes, and copying. It is labeled "Approximate preview": titles, text, tables, notes and
+  pictures are read from the deck (`readPresentation`), while layout, fonts, charts, animations,
+  embedded objects, macros and links to outside files are never used. Pictures are drawn only when
+  their bytes are PNG, JPEG, GIF or WebP (never by file name), as `data:` URLs, one slide at a time.
+- Pinned documents (layout A, Khaneil's pick on Dec 13): the Pin button in the full library's reader
+  pins a document; pinned documents in the current list sit in a "Pinned" group on top, newest pin
+  first. Pins are kept on this device in `atlas:library-prefs` (`pinned`, at most 50), like favorites.
 
 ## Reading (signed-in page)
 

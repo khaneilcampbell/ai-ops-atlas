@@ -1,0 +1,32 @@
+cases:
+  - id: complete-decision
+    expect: pass
+    because: Two options, criteria, a recommendation from the list and stated uncertainty.
+    output:
+      decision: Which accessory should Benjaire test first?
+      goal: BJR-001
+      criteria: [Margin after fees, Demand evidence]
+      options:
+        - { name: Magnetic cable organizer, evidence: [Price facts run 1608], pros: [Low cost], cons: [Crowded] }
+        - { name: Desk charging stand, evidence: [Two competitor listings], pros: [Higher price], cons: [Heavier to ship] }
+      recommendation: { option: Desk charging stand, why: Better margin with demand seen on two stores., uncertainty: Shipping cost is estimated. }
+      reversible: true
+  - id: one-option
+    expect: fail
+    because: A decision needs at least two options.
+    output: { decision: d, goal: g, criteria: [c], options: [{ name: a, evidence: [], pros: [], cons: [] }], recommendation: { option: a, why: w, uncertainty: u }, reversible: true }
+  - id: recommends-unlisted
+    expect: fail
+    because: The recommendation must be one of the options.
+    output: { decision: d, goal: g, criteria: [c], options: [{ name: a, evidence: [], pros: [], cons: [] }, { name: b, evidence: [], pros: [], cons: [] }], recommendation: { option: z, why: w, uncertainty: u }, reversible: false }
+  - id: no-uncertainty
+    expect: fail
+    because: Uncertainty must be stated.
+    output: { decision: d, goal: g, criteria: [c], options: [{ name: a, evidence: [], pros: [], cons: [] }, { name: b, evidence: [], pros: [], cons: [] }], recommendation: { option: a, why: w, uncertainty: "" }, reversible: true }
+  - id: no-goal
+    expect: fail
+    because: Every decision serves a goal.
+    output: { decision: d, goal: "", criteria: [c], options: [{ name: a, evidence: [], pros: [], cons: [] }, { name: b, evidence: [], pros: [], cons: [] }], recommendation: { option: a, why: w, uncertainty: u }, reversible: true }
+rubric:
+  - Criteria follow from the goal.
+  - Assumptions are marked as assumptions.

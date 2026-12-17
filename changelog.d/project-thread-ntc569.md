@@ -1,0 +1,3 @@
+- 2026-12-15 · Career drafts no longer stop halfway on long jobs, and every draft (resume, cover letter and notes) is now also saved in the Atlas Library (#718)
+- 2026-12-15 · You can now pick an uploaded resume (PDF or Word) on the career job form instead of your saved one; the file stays on your device and only its text is sent (#718)
+- 2026-12-15 · In the Mac app you can now drag a resume file onto the upload box too, not only pick it (#718)

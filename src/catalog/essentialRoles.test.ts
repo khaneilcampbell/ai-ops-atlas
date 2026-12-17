@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "./index";
-import { ESSENTIAL_ROLES, isInactive, memberKind, placement, roleActivity, roleDirectory, roleOf } from "./essentialRoles";
+import { ESSENTIAL_ROLES, isInactive, memberKind, reportsTo, roleActivity, roleDirectory, roleOf, teamOf } from "./essentialRoles";
+import { placement } from "./placement";
+import { DEPARTMENTS } from "../missions/departments";
 import { isAiAgent } from "./roles";
 import { buildRegistry, filterEntries, EMPTY_FILTER } from "../registry/registry";
 
@@ -84,5 +86,19 @@ describe("essential roles directory", () => {
     expect(dir.counts.aiAgents + dir.counts.skills + dir.counts.automations + dir.counts.archived).toBe(catalog.agents.length);
     expect(dir.counts.skills).toBe(5);
     console.log("role directory counts", dir.counts, Object.fromEntries([...dir.members].map(([k, v]) => [k, v.length])), "inactive", dir.inactive);
+  });
+});
+
+describe("who reports to whom (teams decide, Khaneil 2026-12-11)", () => {
+  it("a member reports to its team lead, a lead to Yusuf, and Yusuf to Khaneil", () => {
+    expect(reportsTo("benjaire-ops-monitor")).toBe("commerce-operations-manager");
+    expect(reportsTo("market-research")).toBe("benjaire-product-lab");
+    expect(reportsTo("commerce-operations-manager")).toBe("agent-operations-lead");
+    expect(reportsTo("agent-operations-lead")).toBe("owner");
+    expect(reportsTo("not-an-agent")).toBeNull();
+  });
+  it("every mission department lead is on its department's team, and every team has a department", () => {
+    for (const d of DEPARTMENTS) for (const l of d.leads) expect(teamOf(l.agentId)?.id, `${d.id} ${l.agentId}`).toBe(d.team);
+    for (const t of ESSENTIAL_ROLES) expect(DEPARTMENTS.some((d) => d.team === t.id), t.id).toBe(true);
   });
 });

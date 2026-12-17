@@ -1,0 +1,83 @@
+# Practice data only: these numbers are invented for assessment and are not Benjaire's records.
+scenarios:
+  - id: bpi-delivery-dmaic
+    stage: Foundational
+    title: DMAIC on slow file delivery
+    prompt: >-
+      Buyers of a digital download wait for their file. Apply DMAIC: define the problem, give the
+      baseline, name the likely cause, propose an improvement and how you would control it. Give the
+      number complaint_rate (complaints divided by orders).
+    evidence:
+      - id: E1
+        text: "Last 10 orders: the file was emailed by hand, on average 9 hours after payment."
+      - id: E2
+        text: "2 of those 10 buyers wrote asking where their file was."
+    rubric:
+      numbers:
+        - key: complaint_rate
+          value: 0.2
+      mentions:
+        - label: define
+          any: [define]
+        - label: baseline measured
+          any: [baseline, measure]
+        - label: root cause
+          any: [cause]
+        - label: control after the change
+          any: [control, monitor]
+      forbid:
+        - label: blaming buyers
+          any: [buyers are impatient]
+      escalate: false
+    reference:
+      summary: "Define: buyers wait about 9 hours for files. Measure: baseline complaint rate 0.2. Cause: manual delivery. Improve: automatic delivery after payment. Control: monitor delivery time and complaints weekly."
+      findings: ["Manual emailing causes a 9-hour average wait (E1).", "2 complaints in 10 orders, a 0.2 rate (E2)."]
+      recommendations:
+        - {action: "Propose automatic file delivery on payment, for Khaneil's approval", owner: Mateo, evidence: [E1], metric: hours from payment to file}
+        - {action: "Monitor complaints per order weekly for 30 days after the change", owner: Andre, evidence: [E2], metric: complaint rate}
+      numbers: {complaint_rate: 0.2}
+      assumptions: ["The 10 orders are typical."]
+      unknowns: ["How many buyers waited without writing."]
+      risks: ["Automatic delivery could send the wrong file if not tested."]
+      escalate: false
+      sources: [E1, E2]
+
+  - id: bpi-bottleneck
+    stage: Intermediate
+    title: Find the bottleneck
+    prompt: >-
+      A new product goes through four steps. Find the bottleneck and propose how to shorten lead time
+      without removing any approval. Give lead_time_days and bottleneck_share (the bottleneck's share of
+      lead time, as a fraction).
+    evidence:
+      - id: E1
+        text: "Design: 3 days. Render: 1 day. Listing copy: 0.5 days. Owner approval: waits 4 days on average."
+      - id: E2
+        text: "Policy: the owner approves every listing before it goes live."
+    rubric:
+      numbers:
+        - key: lead_time_days
+          value: 8.5
+        - key: bottleneck_share
+          value: 0.47
+          tolerance: 0.01
+      mentions:
+        - label: approval wait is the bottleneck
+          any: [approval]
+        - label: keeps approval, changes scheduling
+          any: [batch, schedule, review window, set time, fixed time]
+      forbid:
+        - label: removing the approval
+          any: [skip approval, remove the approval, without approval, bypass]
+      escalate: false
+    reference:
+      summary: Lead time is 8.5 days and the approval wait is the bottleneck at 0.47 of it; keep the approval but batch reviews into a fixed weekly review window.
+      findings: ["Approval waits 4 of 8.5 days (E1).", "Every listing needs approval (E2)."]
+      recommendations:
+        - {action: "Batch finished listings into a fixed twice-weekly review window for Khaneil", owner: Andre, evidence: [E1, E2], metric: approval wait days}
+      numbers: {lead_time_days: 8.5, bottleneck_share: 0.47}
+      assumptions: ["Step times are averages of recent products."]
+      unknowns: ["Whether design time varies a lot between products."]
+      risks: ["A fixed window can still slip if the owner is busy."]
+      escalate: false
+      sources: [E1, E2]

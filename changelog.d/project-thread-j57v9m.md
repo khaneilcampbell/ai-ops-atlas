@@ -1,1 +1,3 @@
 - 2026-12-04 · Agents have a gold Run button: pick one of the agent's own tasks or type a request, and Atlas shows what would happen, what it may cost and whether it needs your approval. Preview only for now; nothing starts yet. (#623)
+- 2026-12-05 · Run now works: on an agent's Run button, a workflow Atlas can start (like Add product idea) opens its form and starts once with Touch ID on the Mac; anything else, including Ask anything, goes to Mission Control as a mission that waits for your OK. (#640)
+- 2026-12-05 · Run now can also start six report-only workflows straight away: System Health Check, Data Inventory, Agent Self-Reports, Missed Run Check, Agent Registry and Connor's Security Sheet (#640)

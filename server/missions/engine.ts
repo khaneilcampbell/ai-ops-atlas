@@ -26,6 +26,12 @@ import type { Db } from "../data/db";
 import { memoryForMission, recordMissionOutcome, type MissionMemory } from "../memory/center";
 import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
+import { recordKey, strategyLabel, type ReliabilityByWork, type TrackRecords } from "../../src/missions/strategy";
+import { assignAgents } from "../../src/missions/assign";
+import { assignmentReadiness, professionalBrief, type Assignment } from "../../src/organization/brief";
+import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
+import { EVAL_RULES_VERSION, evaluateMissionTask, selfAssessmentOf } from "../../src/intelligenceCore/missionEval";
+import { injectionIn, secretIn } from "../../src/intelligence/guard";
 import {
   department,
   mayWorkIn,
@@ -59,14 +65,18 @@ import {
 import {
   planMission,
   validateMissionRequest,
+  type ValidRequest,
 } from "../../src/missions/planner";
 import {
   checkRoute,
+  factCheckPassed,
   parseMessage,
   SCHEMA_VERSION,
+  type FactCheck,
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
 import {
   EXECUTIVE_OWNER,
@@ -77,6 +87,7 @@ import {
   type HandoffView,
   type MissionAutonomy,
   type MissionEventView,
+  type MissionLearning,
   type MissionMode,
   type MissionPlan,
   type MissionState,
@@ -124,6 +135,23 @@ export interface Deps {
   adapter?: MissionAdapter;
   /** ATLAS_MISSIONS_LIVE: Khaneil's switch for live missions. Off by default. */
   live?: boolean;
+  /**
+   * Khaneil's autonomy ceiling as the site stores it (server/opsControl.ts), or why it can't be read.
+   * It only lowers what the engine allows. Unreadable: no live work runs (dry runs still may).
+   * Absent (tests that don't exercise it): the engine's own limits only.
+   */
+  ceiling?: () => Promise<AutonomySettings | string>;
+}
+
+/** Reasons the ceiling refuses this mission now; empty when it may go ahead. */
+async function ceilingCheck(
+  d: Deps,
+  i: { mode: MissionMode; autonomy: MissionAutonomy; budgetUsd: number; tasks?: number; deadline: string | null },
+): Promise<string[]> {
+  if (!d.ceiling) return [];
+  const c = await d.ceiling().catch(() => "The autonomy ceiling couldn't be read, so no live mission work runs.");
+  if (typeof c === "string") return i.mode === "live" ? [c] : [];
+  return ceilingRefusals(c, { ...i, now: nowOf(d) });
 }
 
 /** What a live task is sent with. The nonce is sent once and only its hash is stored. */
@@ -157,6 +185,87 @@ export interface MissionEnvelope {
    * Absent when nothing relevant is stored.
    */
   memory_context?: Omit<MissionMemory, "memoryIds">;
+  /**
+   * The agent's professional brief (src/organization/brief.ts): profession, company objectives served,
+   * authority and escalation rules. Written by Atlas, so the orchestrator may use it as the system
+   * prompt; the mission's own text stays data. Absent only for an agent with no profile, which the
+   * readiness check refuses before sending.
+   */
+  professional_brief?: string;
+  /**
+   * What the earlier steps this one rests on delivered, nearest first (latest version of each, live work only): so the
+   * competitor and customer steps work on the market shortlist instead of guessing (Khaneil,
+   * 2026-12-16, after ATLAS-008). Agent output, so reference data for the next step, never instructions.
+   */
+  upstream_results?: UpstreamResult[];
+  /**
+   * Real sales for money and customer work (server/missions/context.ts): Stripe-verified counts and amounts,
+   * never buyer details. Present for those work kinds even when the count is zero, so the step works from
+   * "no verified sales yet" instead of guessing.
+   */
+  sales_signal?: SalesSignal;
+  /** This agent's saved scores on this work and why reviewers sent it back in earlier missions. */
+  track_record?: TrackRecord;
+}
+
+export interface UpstreamResult {
+  task_key: string;
+  title: string;
+  agent_id: string;
+  verified: boolean;
+  summary: string;
+  sources: { url: string; title: string }[];
+}
+
+const MAX_UPSTREAM = 10;
+const MAX_UPSTREAM_DEPTH = 8;
+const MAX_UPSTREAM_SUMMARY = 2000;
+const MAX_UPSTREAM_SOURCES = 10;
+
+/**
+ * The latest live deliverable of every earlier step this one rests on, nearest first, trimmed for the
+ * envelope. Earlier steps count, not only direct ones: an approval gate delivers nothing (Andre's costing
+ * behind the shortlist approval ran with no candidate named, Khaneil 2026-12-17), and the go/no-go behind
+ * Marcus's review must still see the costing itself, the roadmap the costing and fulfillment plan.
+ */
+async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
+  const rows = await db.query<{ plan_key: string; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
+    `WITH RECURSIVE up(id, depth) AS (
+         SELECT md.depends_on, 1 FROM atlas.mission_dependencies md WHERE md.task_id = $1
+       UNION
+         SELECT md.depends_on, up.depth + 1
+           FROM up
+           JOIN atlas.mission_dependencies md ON md.task_id = up.id
+          WHERE up.depth < $2
+     ),
+     near AS (SELECT id, MIN(depth) AS depth FROM up GROUP BY id),
+     latest AS (
+       SELECT DISTINCT ON (d.deliverable_key) d.deliverable_key, near.depth, p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
+         FROM near
+         JOIN atlas.mission_tasks p ON p.id = near.id
+         JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
+        WHERE p.state = 'completed'
+        ORDER BY d.deliverable_key, d.version DESC
+     )
+     SELECT plan_key, title, created_by, verified, summary, evidence
+       FROM latest
+      ORDER BY depth, plan_key, deliverable_key`,
+    [t.id, MAX_UPSTREAM_DEPTH],
+  );
+  return rows
+    .filter((r) => (r.summary ?? "").trim())
+    .slice(0, MAX_UPSTREAM)
+    .map((r) => ({
+      task_key: r.plan_key,
+      title: r.title.slice(0, 200),
+      agent_id: r.created_by,
+      verified: r.verified,
+      summary: (r.summary ?? "").slice(0, MAX_UPSTREAM_SUMMARY),
+      sources: json<{ kind?: string; ref?: string; title?: string }[]>(r.evidence, [])
+        .filter((e) => e?.kind === "url" && typeof e.ref === "string" && e.ref.startsWith("https://"))
+        .slice(0, MAX_UPSTREAM_SOURCES)
+        .map((e) => ({ url: String(e.ref).slice(0, 500), title: String(e.title ?? "").slice(0, 200) })),
+    }));
 }
 
 export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: string } | { state: "unknown"; error: string };
@@ -166,6 +275,27 @@ export interface MissionAdapter {
   /** Whether a verified department step runs this work. Absent: the adapter takes any work (tests). */
   supports?: (work: string) => boolean;
   dispatch(envelope: MissionEnvelope): Promise<DispatchAnswer>;
+}
+
+/**
+ * A claimed live attempt waiting to go out. The claim is saved first and the envelope is sent only
+ * after that transaction commits, so a send can never belong to a claim that was rolled back (which
+ * let the next tick claim and send the same work again under a new key).
+ */
+interface PendingSend {
+  missionId: string;
+  taskId: string;
+  attempt: number;
+  envelope: MissionEnvelope;
+}
+
+/**
+ * The key for the nth send of one task: the same inputs always give the same key, and n only goes
+ * up (it counts the task's earlier dispatches), so a key is never reused after Retry or a revision
+ * resets the attempt count.
+ */
+export function dispatchKey(missionId: string, planKey: string, sendNumber: number): string {
+  return `${missionId}:${planKey}:s${sendNumber}`;
 }
 
 const nowOf = (d: Deps) => (d.now ? d.now() : Date.now());
@@ -226,6 +356,7 @@ interface MissionRow {
   plan_problems: unknown;
   correlation_id: string;
   approval_id: string | null;
+  goal_id: string | null;
   partial: boolean;
   completed_at: unknown;
   created_at: unknown;
@@ -268,7 +399,7 @@ interface TaskRow {
 }
 
 const MISSION_COLS =
-  "id, code, title, objective, desired_outcome, sponsor, coordinator, state, resume_state, state_reason, priority, autonomy, mode, budget_usd::float8 AS budget_usd, spent_usd::float8 AS spent_usd, deadline, constraints, template, plan, plan_problems, correlation_id, approval_id, partial, completed_at, created_at, updated_at";
+  "id, code, title, objective, desired_outcome, sponsor, coordinator, state, resume_state, state_reason, priority, autonomy, mode, budget_usd::float8 AS budget_usd, spent_usd::float8 AS spent_usd, deadline, constraints, template, plan, plan_problems, correlation_id, approval_id, goal_id, partial, completed_at, created_at, updated_at";
 const TASK_COLS = `t.id, t.mission_id, t.plan_key, t.title, t.kind, t.department, t.work, t.agent_id, t.reviews, t.run_if, t.authorizes, t.deliverables, t.acceptance, t.state, t.outcome, t.attempts, t.revisions, t.info_requests,
   t.max_cost_usd::float8 AS max_cost_usd, t.cost_usd::float8 AS cost_usd, t.findings, t.authorized_by, t.approval_id, t.lease_until, t.idempotency_key, t.nonce_hash, t.external_execution_id, t.blocked_reason, t.error, t.started_at, t.finished_at,
   (SELECT coalesce(jsonb_agg(p.plan_key ORDER BY p.plan_key), '[]'::jsonb) FROM atlas.mission_dependencies md JOIN atlas.mission_tasks p ON p.id = md.depends_on WHERE md.task_id = t.id) AS depends_on`;
@@ -377,6 +508,87 @@ async function moveMission(
     detail: reason ?? null,
   });
   m.state = to;
+  if (m.mode === "live" && LEARN_ON.has(to)) await saveLearning(db, m.id);
+}
+
+// ---- Past results ------------------------------------------------------------------------------
+
+/**
+ * What Atlas knows of past live work, for picking agents and showing their record: success per work
+ * kind from live mission steps, and each agent's saved scores per work kind (migration 0015). Before
+ * 0015 is applied there are no scores, which reads as "no record", never as a bad one.
+ */
+async function pastResults(db: Db): Promise<{ reliability: ReliabilityByWork; records: TrackRecords }> {
+  const reliability = new Map<string, { sent: number; succeeded: number }>();
+  for (const x of await db.query<{ work: string; sent: number; succeeded: number }>(
+    `SELECT t.work, coalesce(sum(t.attempts), 0)::int AS sent, count(*) FILTER (WHERE t.state = 'completed')::int AS succeeded
+       FROM atlas.mission_tasks t JOIN atlas.missions m ON m.id = t.mission_id
+      WHERE m.mode = 'live' AND t.kind <> 'approval_gate' AND t.attempts > 0
+      GROUP BY t.work`,
+  ))
+    reliability.set(x.work, { sent: x.sent, succeeded: x.succeeded });
+  const records = new Map<string, { scored: number; avgScore: number | null }>();
+  const [table] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+  if (table?.t)
+    for (const x of await db.query<{ agent_id: string; work: string; scored: number; avg: number | null }>(
+      `SELECT agent_id, work, count(*)::int AS scored, round(avg(score))::int AS avg
+         FROM atlas.mission_evaluations GROUP BY agent_id, work`,
+    ))
+      records.set(recordKey(x.agent_id, x.work), { scored: x.scored, avgScore: x.avg });
+  return { reliability, records };
+}
+
+// ---- Learning loop -----------------------------------------------------------------------------
+
+/** A live mission's steps are evaluated when its work is over: in review, accepted, failed or cancelled. */
+const LEARN_ON = new Set<MissionState>(["REVIEW", "COMPLETED", "FAILED", "CANCELLED"]);
+
+/**
+ * Keeps what a finished live mission taught on the server, inside the same transaction as the move:
+ *   - an evaluation of every finished step, by the fixed rules the Learning console uses (no model grades);
+ *   - each agent's own "Lesson:", "Challenge:" and "Improvement:" lines as an unverified lesson in memory.
+ * Both are written once (unique keys), so passing through REVIEW and then COMPLETED adds nothing twice.
+ * Nothing here changes a prompt, workflow, permission, limit or policy; a lesson stays unverified until
+ * Khaneil verifies it. Before migration 0015 is applied, evaluations are skipped and lessons still save.
+ */
+async function saveLearning(db: Db, missionId: string): Promise<void> {
+  const view = await missionView(db, missionId);
+  const [table] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+  if (table?.t)
+    for (const t of view.tasks) {
+      const e = evaluateMissionTask(view, t);
+      if (!e) continue;
+      await db.query(
+        `INSERT INTO atlas.mission_evaluations (mission_id, task_id, attempt, mission_code, task_key, agent_id, work, task_state, score, metrics, criteria, flags, rules_version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12::jsonb, $13)
+         ON CONFLICT (task_id, attempt, rules_version) DO NOTHING`,
+        [view.id, t.id, t.attempts, short(view.code, 40), short(t.key, 80), short(t.agentId, 120), short(t.work, 80), t.state, e.score, JSON.stringify(e.metrics), JSON.stringify(e.criteria), JSON.stringify(e.flags.map((f) => short(f, 200)).slice(0, 10)), EVAL_RULES_VERSION],
+      );
+    }
+  // The agent's own words are in its completion report (a task's findings column holds review findings).
+  const reports = await db.query<{ from_task_id: string; findings: unknown }>(
+    `SELECT from_task_id, findings FROM atlas.department_handoffs
+      WHERE mission_id = $1 AND from_task_id IS NOT NULL AND status = 'completed' AND suspicious IS NULL AND NOT dry_run
+      ORDER BY created_at, message_id`,
+    [missionId],
+  );
+  for (const t of view.tasks) {
+    if (t.state !== "completed") continue;
+    const findings = reports.filter((r) => r.from_task_id === t.id).flatMap((r) => json<string[]>(r.findings, []));
+    const sa = selfAssessmentOf({ title: t.title, findings: findings.filter((f): f is string => typeof f === "string") });
+    const lines = sa ? [...sa.lessons.map((x) => `Lesson: ${x}`), ...sa.challenges.map((x) => `Challenge: ${x}`), ...sa.improvements.map((x) => `Improvement: ${x}`)] : [];
+    if (!lines.length) continue;
+    const content = short(lines.join("\n"), 2000);
+    // An agent's words never reach memory carrying a secret or instruction-like text.
+    if (secretIn(content) || injectionIn(content)) continue;
+    const ref = `mission:${view.id}/task:${t.key}/self-assessment`;
+    await db.query(
+      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, agent_id, source_kind, source_ref, verification, origin, created_by, updated_by, mission_id, review_at)
+       SELECT 'operational', 'lesson', $1, $2, $3, 'projects', $4, 'task', $5, 'unverified', 'agent', $4, $4, $6, now() + interval '90 days'
+        WHERE NOT EXISTS (SELECT 1 FROM atlas.memory_items WHERE retired_at IS NULL AND kind = 'lesson' AND mission_id = $6 AND source_ref = $5)`,
+      [short(`Lessons from ${t.title} (${view.code})`, 160), content, short(`mission,self-assessment,${t.work}`, 200), t.agentId, ref, view.id],
+    );
+  }
 }
 
 async function moveTask(
@@ -468,6 +680,63 @@ async function rosterMaps(d: Deps) {
   };
 }
 
+/**
+ * The active strategic objective a mission works towards (atlas.goals by code, migration 0007). Refuses
+ * an objective that isn't active or whose target date has passed, a deadline after that date and, for
+ * a live mission, a budget beyond what Khaneil approved for the objective less what its other live
+ * missions hold. This is on top of the mission's own budget and limits, not instead of them. A dry
+ * run costs nothing, so it isn't counted. The deadline defaults to the end of the target date (New York).
+ */
+async function objectiveGoal(db: Db, req: ValidRequest, now: number): Promise<{ id: string; deadline: string | null }> {
+  const code = req.goalCode!;
+  let rows: { id: string; status: string; target_date: string | null; budget: number | null }[];
+  try {
+    rows = await db.query(
+      "SELECT id, status, target_date::text AS target_date, budget_limit_usd::float8 AS budget FROM atlas.goals WHERE code = $1 AND archived_at IS NULL",
+      [code],
+    );
+  } catch (e) {
+    if (/column "[a-z_]+" does not exist/i.test(e instanceof Error ? e.message : String(e)))
+      throw new MissionRefusal("Strategic objectives need database migration 0007 first.", 503);
+    throw e;
+  }
+  const g = rows[0];
+  if (!g) throw new MissionRefusal(`${code} isn't active yet. Activate it in Business > Strategic objectives first.`, 409);
+  if (g.status !== "active") throw new MissionRefusal(`${code} is ${g.status}, not active. Missions only work towards active objectives.`, 409);
+  const deadline = g.target_date ? endOfDayNy(g.target_date) : null;
+  if (deadline && Date.parse(deadline) <= now)
+    throw new MissionRefusal(`${code}'s target date (${g.target_date}) has passed. Change the objective's date first.`, 409);
+  if (deadline && req.deadline && Date.parse(req.deadline) > Date.parse(deadline))
+    throw new MissionRefusal(`The deadline is after ${code}'s target date (${g.target_date}).`);
+  if (req.mode === "live") {
+    const [{ held }] = await db.query<{ held: number }>(
+      "SELECT coalesce(sum(budget_usd), 0)::float8 AS held FROM atlas.missions WHERE goal_id = $1 AND mode = 'live' AND state NOT IN ('CANCELLED', 'FAILED')",
+      [g.id],
+    );
+    const approved = g.budget ?? 0;
+    const left = Math.max(0, approved - held);
+    if (req.budgetUsd > left + 1e-9)
+      throw new MissionRefusal(
+        left === 0
+          ? `${code} has no approved budget left for live work ($${approved.toFixed(2)} approved). Run it as a dry run, or raise the objective's budget.`
+          : `${code} has $${left.toFixed(2)} of its approved budget left; this mission asks for $${req.budgetUsd.toFixed(2)}.`,
+      );
+  }
+  return { id: g.id, deadline };
+}
+
+/** 23:59:59 New York time on a YYYY-MM-DD date, as an ISO instant. */
+export function endOfDayNy(date: string): string {
+  // New York is UTC-5 or UTC-4: keep the offset that lands on 23:59 there.
+  for (const off of [5, 4]) {
+    const t = new Date(`${date}T23:59:59.000Z`).getTime() + off * 3_600_000;
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
+    const get = (k: string) => parts.find((p) => p.type === k)?.value;
+    if (`${get("year")}-${get("month")}-${get("day")}` === date && get("hour") === "23") return new Date(t).toISOString();
+  }
+  return new Date(`${date}T23:59:59.000Z`).toISOString();
+}
+
 /** Khaneil submits an objective. Yusuf plans it; the plan is checked and filed for approval. */
 export async function createMission(
   d: Deps,
@@ -484,6 +753,8 @@ export async function createMission(
     );
   if (req.mode === "live" && !d.adapter?.configured)
     throw new MissionRefusal("Live missions need the mission orchestrator's n8n keys on the site. Run it as a dry run for now.", 400);
+  const over = await ceilingCheck(d, { mode: req.mode, autonomy: req.autonomy, budgetUsd: req.budgetUsd, deadline: req.deadline ?? null });
+  if (over.length) throw new MissionRefusal(`${over.join(" ")} Khaneil changes the ceiling in Mission Control.`, 400);
   const r = await rosterMaps(d);
   return d.db.tx(async (db) => {
     const [{ n }] = await db.query<{ n: number }>(
@@ -493,9 +764,10 @@ export async function createMission(
       throw new MissionRefusal(
         `${n} missions are already open; the limit is ${MISSION_LIMITS.maxActiveMissions}. Finish or cancel one first.`,
       );
+    const goal = req.goalCode ? await objectiveGoal(db, req, nowOf(d)) : null;
     const [{ id }] = await db.query<{ id: string }>(
-      `INSERT INTO atlas.missions (title, objective, desired_outcome, sponsor, priority, autonomy, mode, budget_usd, deadline, constraints, requested_deliverables, template, correlation_id, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14) RETURNING id`,
+      `INSERT INTO atlas.missions (title, objective, desired_outcome, sponsor, priority, autonomy, mode, budget_usd, deadline, constraints, requested_deliverables, template, correlation_id, created_by, goal_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14, $15) RETURNING id`,
       [
         req.title,
         req.objective,
@@ -505,12 +777,13 @@ export async function createMission(
         req.autonomy,
         req.mode,
         req.budgetUsd,
-        req.deadline,
+        req.deadline ?? goal?.deadline ?? null,
         JSON.stringify(req.constraints),
         JSON.stringify(req.deliverables),
         req.template,
         `mission-${randomHex(d)}`,
         short(owner, 120),
+        goal?.id ?? null,
       ],
     );
     const m = await missionRow(db, id, true);
@@ -545,16 +818,28 @@ export async function createMission(
       );
       return missionView(db, id, r.names);
     }
-    const checked = checkMissionPlan(planned.value.plan, {
+    // Smarter picking (src/missions/assign.ts): a step whose usual lead can't do it goes to a capable
+    // member of the same department, best saved track record first, before Khaneil sees the plan.
+    const history = await pastResults(db);
+    const assigned = assignAgents(planned.value.plan, {
+      mode: req.mode,
+      rosterProjects: r.projects,
+      readiness: (agentId) => r.readiness(agentId).status,
+      ...history,
+    });
+    const checked = checkMissionPlan(assigned.plan, {
       budgetUsd: req.budgetUsd,
       rosterProjects: r.projects,
+      mode: req.mode,
+      ...history,
+      reassigned: assigned.reassigned,
     });
     if (!checked.ok) {
       await db.query(
         "UPDATE atlas.missions SET plan = $2::jsonb, plan_problems = $3::jsonb WHERE id = $1",
         [
           id,
-          JSON.stringify(planned.value.plan),
+          JSON.stringify(assigned.plan),
           JSON.stringify(checked.problems),
         ],
       );
@@ -569,6 +854,8 @@ export async function createMission(
       return missionView(db, id, r.names);
     }
     const plan = checked.value;
+    const tooBig = await ceilingCheck(d, { mode: req.mode, autonomy: req.autonomy, budgetUsd: req.budgetUsd, tasks: plan.tasks.length, deadline: req.deadline ?? null });
+    if (tooBig.length) throw new MissionRefusal(`${tooBig.join(" ")} Khaneil changes the ceiling in Mission Control.`, 400);
     // Readiness (src/missions/agentReadiness.ts): a Paused or Unconfigured agent can't be assigned work.
     const unavailable = plan.tasks.filter(
       (t) => t.kind !== "approval_gate" && !mayTakeWork(r.readiness(t.agentId).status),
@@ -634,7 +921,12 @@ export async function createMission(
       "AWAITING_APPROVAL",
       "approval.requested",
       MISSION_COORDINATOR,
-      "Yusuf's plan is checked and waits for Khaneil's approval",
+      (plan.strategy
+        ? `Yusuf's plan is checked (${strategyLabel(plan.strategy.selected).toLowerCase()}) and waits for Khaneil's approval`
+        : "Yusuf's plan is checked and waits for Khaneil's approval") +
+        (assigned.reassigned.length
+          ? `. Given to a backup: ${assigned.reassigned.map((x) => `${x.task} to ${x.to} (${x.from} couldn't)`).join("; ")}`
+          : ""),
     );
     return missionView(db, id, r.names);
   });
@@ -770,6 +1062,8 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
     .stop()
     .catch(() => "The emergency stop state can't be read, so nothing runs.");
   const r = await rosterMaps(d).catch(() => null);
+  const ceiling = d.ceiling ? await d.ceiling().catch(() => "The autonomy ceiling couldn't be read, so no live mission work runs.") : null;
+  const outbox: PendingSend[] = [];
   await d.db.tx(async (db) => {
     const m = await missionRow(db, missionId, true);
     if (m.state === "AWAITING_APPROVAL") {
@@ -815,6 +1109,15 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
       );
       return;
     }
+    if (m.mode === "live" && ceiling !== null) {
+      // Lowering the ceiling after approval holds live work too: nothing new is sent until it fits again.
+      const plan = json<MissionPlan | null>(m.plan, null);
+      const over = typeof ceiling === "string" ? [ceiling] : ceilingRefusals(ceiling, { mode: m.mode, autonomy: m.autonomy, budgetUsd: m.budget_usd, tasks: plan?.tasks.length, deadline: null, now: nowOf(d) });
+      if (over.length) {
+        await moveMission(db, m, "PAUSED", "autonomy.ceiling", "autonomy ceiling", short(`${over.join(" ")} Raise the ceiling in Mission Control, then resume.`, 500), { resume: m.state });
+        return;
+      }
+    }
     if (m.deadline && Date.parse(String(ts(m.deadline))) <= nowOf(d)) {
       await moveMission(
         db,
@@ -840,7 +1143,7 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
     }
     // Bounded: each pass settles at least one task or stops.
     for (let pass = 0; pass < 60; pass++)
-      if (!(await step(d, db, m, r.projects, r.readiness))) break;
+      if (!(await step(d, db, m, r.projects, r.readiness, outbox))) break;
     const tasks = await tasksOf(db, m.id);
     const status = graphStatus(graphOf(tasks));
     if (status.settled) {
@@ -880,6 +1183,8 @@ export async function advance(d: Deps, missionId: string): Promise<void> {
         "Work can move again",
       );
   });
+  // Only now, with every claim committed, does anything leave Atlas.
+  for (const s of outbox) await sendClaimed(d, s);
 }
 
 /** One pass: settle approvals, release, skip and gate tasks, run or dispatch ready ones. Returns whether anything moved. */
@@ -889,6 +1194,7 @@ async function step(
   m: MissionRow,
   projects: ReadonlyMap<string, string>,
   readiness: (agentId: string) => AgentReadinessResult,
+  outbox: PendingSend[],
 ): Promise<boolean> {
   const tasks = await tasksOf(db, m.id);
   const byKey = new Map(tasks.map((t) => [t.plan_key, t]));
@@ -901,6 +1207,12 @@ async function step(
       t.lease_until &&
       Date.parse(String(ts(t.lease_until))) <= nowOf(d)
     ) {
+      if (t.state === "dispatching" && (await sendWasUnclear(db, t))) {
+        // n8n may have the task and be running it: a second send would do (and pay for) the work twice.
+        await moveTask(db, m, t, "blocked", MISSION_COORDINATOR, { lease_until: null, blocked_reason: short(UNCLEAR_SEND, 1000) }, UNCLEAR_SEND);
+        moved = true;
+        continue;
+      }
       await failAttempt(
         d,
         db,
@@ -1099,7 +1411,7 @@ async function step(
       moved = true;
       continue;
     }
-    if (await dispatch(d, db, m, t)) moved = true;
+    if (await dispatch(d, db, m, t, outbox)) moved = true;
   }
   return moved;
 }
@@ -1318,6 +1630,7 @@ async function addDeliverable(
   summary: string,
   evidence: unknown[],
   verified: boolean,
+  check?: { reason: string; factCheck: FactCheck | null },
 ): Promise<void> {
   const d = DELIVERABLES[key];
   await db.query(
@@ -1335,6 +1648,7 @@ async function addDeliverable(
       JSON.stringify({
         checkedAt: new Date().toISOString(),
         verified: verified && m.mode === "live",
+        ...(check ? { reason: check.reason, factCheck: check.factCheck } : {}),
       }),
       m.mode === "dry_run",
       t.agent_id,
@@ -1342,8 +1656,21 @@ async function addDeliverable(
   );
 }
 
-/** Live: send the claimed attempt to the n8n orchestrator. A refusal counts as a failed attempt. */
-async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: string, lease: string): Promise<boolean> {
+const UNCLEAR_SEND =
+  "Atlas couldn't tell whether n8n received this task, and no report came back in time. It wasn't sent again, so the work can't run twice. Check the orchestrator's executions in n8n, then press Retry if nothing ran.";
+
+/** Whether this attempt's send got an unclear answer (a time-out or a server error) and no report since. */
+async function sendWasUnclear(db: Db, t: TaskRow): Promise<boolean> {
+  if (!t.idempotency_key) return false;
+  const r = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.send_unclear' AND event_key = $2",
+    [t.id, `send:${t.idempotency_key}`],
+  );
+  return (r[0]?.n ?? 0) > 0;
+}
+
+/** Live: build the claimed attempt's envelope inside the claim's transaction; it is sent after commit. */
+async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: string, lease: string, outbox: PendingSend[]): Promise<boolean> {
   if (!d.live || !d.adapter?.configured) {
     await failAttempt(d, db, m, t, "Live dispatch is switched off or the orchestrator's keys aren't set.", true);
     return true;
@@ -1373,16 +1700,66 @@ async function sendLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: strin
     callback_path: "/api/hooks/mission-message",
     deadline: lease,
   };
-  const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective });
-  if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads };
-  const answer = await d.adapter.dispatch(envelope);
-  if (answer.state === "refused") {
-    // readAnswer only calls a 4xx other than 408/429 a refusal: the same send would be refused again.
-    await failAttempt(d, db, m, t, answer.error, false, true);
+  // The eight pre-execution questions (Enterprise Intelligence Framework, section 9): an assignment
+  // nobody could verify, or for an agent with no professional profile, goes back to its planner.
+  const assignment: Assignment = {
+    agentId: t.agent_id,
+    objective: m.objective,
+    title: t.title,
+    work: t.work,
+    deliverables: envelope.deliverables,
+    acceptance: envelope.acceptance,
+    allowedTools: envelope.allowed_tools,
+    maxCostUsd: t.max_cost_usd,
+  };
+  const upstream = await upstreamResults(db, t);
+  if (upstream.length) envelope.upstream_results = upstream;
+  const readiness = assignmentReadiness(assignment);
+  if (!readiness.ready) {
+    await failAttempt(d, db, m, t, `Not sent: the assignment isn't defined well enough to run. ${readiness.missing.join(" ")}`, false, true);
     return true;
   }
-  await logEvent(db, { missionId: m.id, taskId: t.id, kind: answer.state === "accepted" ? "task.sent" : "task.send_unclear", actor: "n8n", detail: answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${t.attempts})` : answer.error });
+  const brief = professionalBrief(assignment);
+  if (brief) envelope.professional_brief = brief;
+  const classification = json<MissionPlan | null>(m.plan, null)?.classification ?? "business";
+  const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective, classification });
+  if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads };
+  const sales = await salesSignal(db, t.work);
+  if (sales) envelope.sales_signal = sales;
+  const record = await trackRecord(db, m.id, t.agent_id, t.work);
+  if (record) envelope.track_record = record;
+  outbox.push({ missionId: m.id, taskId: t.id, attempt: t.attempts, envelope });
   return true;
+}
+
+/**
+ * Sends one committed claim, then records the answer against that exact attempt. Nothing here holds
+ * a lock during the network call. If the task moved on meanwhile (its report already arrived, or
+ * Khaneil cancelled it), the answer is only logged.
+ */
+async function sendClaimed(d: Deps, s: PendingSend): Promise<void> {
+  const key = s.envelope.idempotency_key;
+  const stopped = await d.stop().catch(() => "The emergency stop state can't be read, so nothing is sent.");
+  const answer: DispatchAnswer = stopped
+    ? { state: "refused", error: `Not sent: ${stopped}` }
+    : !d.adapter
+      ? { state: "refused", error: "Live dispatch is switched off or the orchestrator's keys aren't set." }
+      : await d.adapter.dispatch(s.envelope).catch((e: unknown): DispatchAnswer => ({ state: "unknown", error: e instanceof Error ? e.message : String(e) }));
+  await d.db.tx(async (db) => {
+    const m = await missionRow(db, s.missionId, true);
+    const t = (await tasksOf(db, s.missionId)).find((x) => x.id === s.taskId);
+    const current = !!t && (t.state === "dispatching" || t.state === "running") && t.attempts === s.attempt && t.idempotency_key === key;
+    if (answer.state === "refused" && current && t) {
+      // A stop that came on after the claim isn't the task's fault: it times out and retries later.
+      if (stopped) await failAttempt(d, db, m, t, answer.error, true);
+      // readAnswer only calls a 4xx other than 408/429 a refusal: the same send would be refused again.
+      else await failAttempt(d, db, m, t, answer.error, false, true);
+      return;
+    }
+    const kind = answer.state === "accepted" ? "task.sent" : answer.state === "unknown" ? "task.send_unclear" : "task.send_refused_late";
+    const detail = answer.state === "accepted" ? `Accepted by the orchestrator (attempt ${s.attempt})` : answer.error;
+    await logEvent(db, { missionId: s.missionId, taskId: s.taskId, kind, actor: "n8n", detail, key: `send:${key}` });
+  });
 }
 
 /** Claim and send one attempt. In a dry run the "send" is a simulated report through the normal message path. */
@@ -1391,10 +1768,15 @@ async function dispatch(
   db: Db,
   m: MissionRow,
   t: TaskRow,
+  outbox: PendingSend[],
 ): Promise<boolean> {
   const attempt = t.attempts + 1;
   const nonce = randomHex(d);
-  const key = `${m.id}:${t.plan_key}:${attempt}:${randomHex(d).slice(0, 8)}`;
+  const sends = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM atlas.mission_events WHERE task_id = $1 AND kind = 'task.dispatched'",
+    [t.id],
+  );
+  const key = dispatchKey(m.id, t.plan_key, (sends[0]?.n ?? 0) + 1);
   const lease = new Date(
     nowOf(d) + MISSION_LIMITS.taskTimeoutSeconds * 1000,
   ).toISOString();
@@ -1412,11 +1794,12 @@ async function dispatch(
     to: "dispatching",
     actor: MISSION_COORDINATOR,
     detail: `Attempt ${attempt} to ${t.agent_id}${m.mode === "dry_run" ? " (dry run)" : ""}`,
+    key: `dispatch:${key}`,
   });
   t.state = "dispatching";
   t.attempts = attempt;
   t.idempotency_key = key;
-  if (m.mode !== "dry_run") return sendLive(d, db, m, t, nonce, lease);
+  if (m.mode !== "dry_run") return prepareLive(d, db, m, t, nonce, lease, outbox);
   const script = d.dryRun ?? (() => ({ kind: "complete" as const }));
   const answer = script({
     key: t.plan_key,
@@ -1731,6 +2114,10 @@ async function receiveIn(
       );
       break;
     case "revision_request":
+      // A review's send-back can arrive while Atlas still shows it as "dispatching" (n8n answers in one call),
+      // so acknowledge it first, the way a completion report is; revise() then resets it to pending.
+      if (t.state === "dispatching")
+        await moveTask(db, m, t, "running", t.agent_id, {}, "Acknowledged with the report");
       await revise(db, m, t, tasks, msg);
       break;
     case "information_request":
@@ -1781,6 +2168,27 @@ async function refuse(
     detail: `${msg.message_type}: ${reason}`,
   });
   return { status, body: { accepted: false, message: reason } };
+}
+
+/**
+ * Whether a finished result counts as verified (Khaneil, 2026-12-17, "finish what's missing" #3). The engine's
+ * own checks (deliverables present, evidence present, nothing suspicious) only say the report is well formed.
+ * "Verified" now also needs the workflow's fact check: the cited pages were opened and every sourced claim
+ * checked was supported. A result with no sources, or no fact check, is kept but stays unverified.
+ */
+export function verification(
+  msg: Pick<MissionMessage, "evidence_refs" | "fact_check">,
+  suspicious: readonly string[],
+): { verified: boolean; reason: string; factCheck: FactCheck | null } {
+  const fc = msg.fact_check ?? null;
+  if (suspicious.length) return { verified: false, reason: "The report had text Atlas flagged.", factCheck: fc };
+  if (!msg.evidence_refs.some((e) => e.kind === "url"))
+    return { verified: false, reason: "No sources to check: general knowledge only.", factCheck: fc };
+  if (!fc) return { verified: false, reason: "Sources were cited but not fact-checked.", factCheck: null };
+  if (fc.unsupported.length)
+    return { verified: false, reason: `${fc.unsupported.length} of ${fc.checked} checked claims weren't supported by their sources.`, factCheck: fc };
+  if (!factCheckPassed(fc)) return { verified: false, reason: "The fact check couldn't confirm any claim.", factCheck: fc };
+  return { verified: true, reason: `${fc.supported} of ${fc.checked} sourced claims checked against their pages${fc.unclear ? `, ${fc.unclear} unclear` : ""}.`, factCheck: fc };
 }
 
 /** Atlas's own checks on a completion report. A model's "done" is never enough. */
@@ -1836,6 +2244,7 @@ async function complete(
       {},
       "Acknowledged with the report",
     );
+  const check = verification(msg, suspicious);
   for (const key of json<string[]>(t.deliverables, []))
     await addDeliverable(
       db,
@@ -1844,7 +2253,8 @@ async function complete(
       key,
       msg.summary,
       msg.evidence_refs,
-      suspicious.length === 0,
+      check.verified,
+      check,
     );
   await moveTask(
     db,
@@ -1934,7 +2344,7 @@ async function failAttempt(
 ): Promise<void> {
   const limit = MISSION_LIMITS.maxAttempts;
   if (permanent)
-    error = `${error} Atlas didn't retry: this needs a fix (key or published workflow) first, then press Retry.`;
+    error = `${error} Atlas didn't retry: this needs a fix first (a key, a published workflow or the plan), then press Retry.`;
   if (!permanent && t.attempts < limit) {
     await moveTask(
       db,
@@ -2035,7 +2445,9 @@ async function revise(
       x,
       "pending",
       MISSION_COORDINATOR,
-      { outcome: null, lease_until: null },
+      // A new round: the reviewer and later steps get fresh tries (the mission-wide model-call cap still
+      // bounds the total). Without this, a review that used its tries sending work back could never re-check it.
+      { outcome: null, lease_until: null, attempts: 0 },
       `Reset: ${target.plan_key} is being revised`,
     );
   }
@@ -2118,6 +2530,9 @@ export async function resumeMission(
     const m = await missionRow(db, id, true);
     if (m.state !== "PAUSED" || !m.resume_state)
       throw new MissionRefusal(`The mission is ${m.state}, not paused.`);
+    const plan = json<MissionPlan | null>(m.plan, null);
+    const over = await ceilingCheck(d, { mode: m.mode, autonomy: m.autonomy, budgetUsd: m.budget_usd, tasks: plan?.tasks.length, deadline: null });
+    if (over.length) throw new MissionRefusal(`${over.join(" ")} Raise the ceiling in Mission Control before resuming.`);
     await moveMission(
       db,
       m,
@@ -2358,6 +2773,11 @@ export async function missionView(
 ): Promise<MissionView> {
   const m = await missionRow(db, id);
   const tasks = await tasksOf(db, id);
+  // The goal's code, so the Explorer can link the mission to its objective. Read only when the mission
+  // has a goal, so databases without migration 0007 still show missions.
+  const goalCode = m.goal_id
+    ? ((await db.query<{ code: string }>("SELECT code FROM atlas.goals WHERE id = $1", [m.goal_id]))[0]?.code ?? null)
+    : null;
   const deliverables = await db.query<{
     task_id: string;
     deliverable_key: string;
@@ -2420,6 +2840,8 @@ export async function missionView(
     plan: json<MissionPlan | null>(m.plan, null),
     planProblems: json<string[]>(m.plan_problems, []),
     approvalId: m.approval_id,
+    goalId: m.goal_id ?? null,
+    goalCode,
     tasks: views,
     progress: {
       done: views.filter(
@@ -2556,6 +2978,54 @@ export async function missionDeliverables(
       at: ts(r.created_at)!,
     }))
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
+const LEARNING_SCORES = 12;
+const LEARNING_LESSONS = 10;
+
+/** What live missions taught Atlas (GET /api/missions/learning). Reads only; dry runs are never scored. */
+export async function missionLearning(db: Db): Promise<MissionLearning> {
+  const [table] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+  const scores = table?.t
+    ? (
+        await db.query<{ agent_id: string; work: string; steps: unknown; avg: unknown; last_at: unknown }>(
+          `SELECT agent_id, work, count(*) AS steps, avg(score) AS avg, max(created_at) AS last_at
+             FROM atlas.mission_evaluations WHERE rules_version = $1
+            GROUP BY agent_id, work ORDER BY max(created_at) DESC LIMIT ${LEARNING_SCORES}`,
+          [EVAL_RULES_VERSION],
+        )
+      ).map((r) => ({
+        agentId: r.agent_id,
+        work: r.work,
+        steps: Number(r.steps),
+        avgScore: r.avg === null ? null : Math.round(Number(r.avg)),
+        lastAt: new Date(String(r.last_at)).toISOString(),
+      }))
+    : [];
+  const live = "retired_at IS NULL AND (expires_at IS NULL OR expires_at > now())";
+  const hasMissions = !!(await db.query<{ t: string | null }>("SELECT to_regclass('atlas.missions')::text AS t"))[0]?.t;
+  const lessons = (
+    await db.query<{ id: string; agent_id: string | null; title: string; content: string; code: string | null; created_at: unknown }>(
+      `SELECT m.id, m.agent_id, m.title, m.content, ${hasMissions ? "ms.code" : "NULL::text"} AS code, m.created_at
+         FROM atlas.memory_items m ${hasMissions ? "LEFT JOIN atlas.missions ms ON ms.id = m.mission_id" : ""}
+        WHERE m.retired_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > now()) AND m.kind = 'lesson' AND m.verification = 'unverified'
+        ORDER BY m.created_at DESC LIMIT ${LEARNING_LESSONS}`,
+    )
+  ).map((r) => ({ id: r.id, agentId: r.agent_id, title: r.title, content: r.content, missionCode: r.code, createdAt: new Date(String(r.created_at)).toISOString() }));
+  const byCategory: Record<string, number> = {};
+  let total = 0;
+  let verified = 0;
+  let lessonCount = 0;
+  for (const r of await db.query<{ category: string; kind: string; verification: string; n: unknown }>(
+    `SELECT category, kind, verification, count(*) AS n FROM atlas.memory_items WHERE ${live} GROUP BY category, kind, verification`,
+  )) {
+    const n = Number(r.n);
+    total += n;
+    byCategory[r.category] = (byCategory[r.category] ?? 0) + n;
+    if (r.verification === "verified") verified += n;
+    if (r.kind === "lesson") lessonCount += n;
+  }
+  return { scoresKept: !!table?.t, scores, lessons, memory: { total, verified, unverified: total - verified, lessons: lessonCount, byCategory } };
 }
 
 export async function overview(

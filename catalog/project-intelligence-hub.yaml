@@ -164,7 +164,7 @@ agents:
     model: claude-opus-5-5 for the weekly Sunday ranking only ($3 per 30 days); the registry sync uses no model
     runtime: n8n Cloud
     status: active
-    trigger: Every 4 hours and the Agents tab's Refresh registry sheet button; Business Structure daily 7am ET; Top 10 Sundays 9am ET
+    trigger: Every 4 hours, the Agents tab's Refresh registry sheet button and Run now in Atlas (signed start); Business Structure daily 7am ET; Top 10 Sundays 9am ET
     last_run: 2026-12-05T18:30:00Z
     history:
       - at: 2026-12-05
@@ -462,6 +462,8 @@ agents:
         event: Khaneil added the data key in n8n and Cloudflare; a hand run recorded its run and filed the first task in the Atlas database
       - at: 2026-12-04
         event: "Published at Khaneil's request as the Atlas · Task desk: daily 7:30am New York it files tasks for failed n8n runs (one per workflow a week) and open Agent Factory proposals, at most 10. Its task step had the wrong key and was refused (run 1603); fixed to the Atlas data key, run 1605 filed 2 tasks"
+      - at: 2026-12-15
+        event: "Atlas now sorts the tasks this desk files by owner (Task Center, Waiting tasks). When the desk files a new weekly task, last week's queued task of the same kind is closed with a note saying what replaced it; tasks Khaneil filed or confirmed are never closed. Built in the site, no change in n8n. Not proven live yet"
       - at: 2026-12-05
         event: "Activation sprint run (execution 1845): filed 0 new tasks, 2 already in Atlas, run recorded in atlas.agent_runs (task-desk-1845)"
     links:
@@ -733,6 +735,7 @@ agents:
         plays:
         - key: objective-priorities
           title: Rank confirmed objectives and name the next move for each
+          kind: standing
           serves:
           - LSD-001
           - LSD-002
@@ -760,6 +763,7 @@ agents:
             - Library file with the n8n execution id
         - key: objective-plan
           title: Plan an approved objective as a mission
+          kind: strategic
           serves:
           - LSD-001
           - LSD-002
@@ -787,6 +791,7 @@ agents:
             - mission_events plan.approved
         - key: delegated-tasks
           title: File and dispatch delegated tasks
+          kind: standing
           serves:
           - LS-009
           level: execute
@@ -812,6 +817,7 @@ agents:
             - atlas.tasks rows with source run ids
         - key: registry-sync
           title: Keep the Agent Registry sheet true
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -837,6 +843,7 @@ agents:
             - n8n execution id
         - key: capability-gap
           title: Propose one capability for an uncovered objective
+          kind: standing
           serves:
           - LS-009
           level: decide
@@ -924,6 +931,11 @@ agents:
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
+      # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
+      skills:
+        foundational: [knowledge-synthesis, evidence-validation, report-generation, risk-security-awareness, self-evaluation]
+        departmental: [technical-documentation, memory-enrichment, knowledge-conflict-resolution]
+        specialized: []
       identity:
         display_name: Eleanor Park
         accent: "#6B8F71"
@@ -999,6 +1011,7 @@ agents:
         plays:
         - key: docs-check
           title: Check every doc renders
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -1021,6 +1034,7 @@ agents:
             - GitHub check runs
         - key: docs-render
           title: Render docs to DOCX
+          kind: standing
           serves:
           - LS-009
           level: execute
@@ -1043,6 +1057,7 @@ agents:
             - Generated files
         - key: playbooks
           title: Write a playbook from verified outcomes
+          kind: standing
           serves:
           - LS-009
           level: adapt

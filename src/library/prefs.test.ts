@@ -12,7 +12,7 @@ vi.stubGlobal("localStorage", {
   },
 });
 
-const { MAX_RECENT, libraryPrefs, markViewed, parsePrefs, removeCollection, resetPrefsForTest, saveCollection, toggleFavorite, updatePrefs } = await import("./prefs");
+const { MAX_PINNED, MAX_RECENT, libraryPrefs, markViewed, parsePrefs, removeCollection, resetPrefsForTest, saveCollection, splitPinned, toggleFavorite, togglePin, updatePrefs } = await import("./prefs");
 
 const ID = (n: number) => `out_${n.toString(16).padStart(20, "0")}`;
 
@@ -47,5 +47,32 @@ describe("Library prefs on this device", () => {
     expect(libraryPrefs().collections[0].name).toBe("Mine");
     removeCollection("mine");
     expect(libraryPrefs().collections).toEqual([]);
+  });
+});
+
+describe("Pinned documents", () => {
+  const id = (n: number) => `out_${n.toString(16).padStart(20, "0")}`;
+  beforeEach(() => resetPrefsForTest());
+
+  it("keeps older stores working: no pinned list means none pinned, junk is dropped", () => {
+    expect(parsePrefs({ favorites: [id(1)] }).pinned).toEqual([]);
+    expect(parsePrefs({ pinned: [id(2), "nope", 4, id(2)] }).pinned).toEqual([id(2)]);
+  });
+
+  it("pins newest first, unpins, and caps the list", () => {
+    togglePin(id(1));
+    togglePin(id(2));
+    expect(libraryPrefs().pinned).toEqual([id(2), id(1)]);
+    togglePin(id(1));
+    expect(libraryPrefs().pinned).toEqual([id(2)]);
+    for (let i = 10; i < 10 + MAX_PINNED + 5; i++) togglePin(id(i));
+    expect(libraryPrefs().pinned).toHaveLength(MAX_PINNED);
+  });
+
+  it("puts pinned items of the current list on top in pin order and leaves the rest in place", () => {
+    const items = [1, 2, 3, 4].map((n) => ({ id: id(n) }));
+    const { pinned, rest } = splitPinned(items, [id(3), id(9), id(1)]);
+    expect(pinned.map((o) => o.id)).toEqual([id(3), id(1)]);
+    expect(rest.map((o) => o.id)).toEqual([id(2), id(4)]);
   });
 });

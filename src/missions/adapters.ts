@@ -21,13 +21,37 @@ export interface LiveAdapter {
 }
 
 const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
-/** Business Operations step, published 2026-11-30 (version 070535a1), checked again 2026-12-04. */
-const BUSINESS_OPS_VERSION = "070535a1-76e5-47ae-aa83-e2f505fd4108";
+/** The one-call research step, published 2026-11-30 (version 070535a1). Republished 2026-12-14 (Khaneil's OK)
+ *  so research sent from Product & Growth runs too (teams decide); rollback is publishing 070535a1 again.
+ *  2026-12-16 (Khaneil's OK): fad33fa6 sends the professional brief as the system prompt; a4fff6ca adds the
+ *  earlier steps' results (envelope upstream_results) to the prompt. 2026-12-17 (Khaneil's OK): d1b5ddcb adds
+ *  business.profitability (Andre) and commerce.fulfillment (Claire or Mateo); pinned tests 3437 and 3438.
+ *  2026-12-17 (Khaneil, "fix"): d44ea347 adds review.finance (Marcus, Financial Intelligence, read-only; can
+ *  send the costing back), business.viability (Andre) and commercial.strategy (Claire); pinned tests 3443, 3444.
+ *  24d536c0 sends a review's report to the executive (Yusuf), because Atlas refuses messages to a department
+ *  the review isn't connected to (ATLAS-008, 2026-12-17; pinned test 3448).
+ *  d2496b9b puts up to 10 earlier results in the prompt (#737: later steps see every earlier result); pinned
+ *  test 3452.
+ *  8827f56c adds commercial.launch_materials (Claire: listing, file plan, 30-day checklist and outreach drafts;
+ *  Khaneil "lets work on 5", 2026-12-17); pinned test 3455. Rollback: publish d2496b9b.
+ *  134fcff4 adds the fact check: sourced findings go to Claude Haiku, which opens the cited pages (web_fetch,
+ *  up to 3) and returns fact_check; Atlas counts a result verified only when it passes ("finish what's
+ *  missing" #3, 2026-12-17; pinned test 3456). Built on 8827f56c (#742's launch drafts adapter), so this pin
+ *  includes it. Rollback: publish 8827f56c.
+ *  b6332dd9 (on top of 8827f56c launch drafts and 134fcff4 fact check) puts Stripe-verified sales, the
+ *  agent's earlier send-back reasons and Atlas's lessons in the prompt; pinned test 3461. Rollback: 134fcff4. */
+const BUSINESS_OPS_VERSION = "b6332dd9-4732-4d77-a6d1-6d10396c176b";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
   { work: "research.competitors", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
   { work: "requirements.customer", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
+  { work: "business.profitability", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "commerce.fulfillment", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "business.viability", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "commercial.strategy", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "review.finance", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "commercial.launch_materials", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
 ];
 
 /** Every other department reports "not run" from n8n, which would fail the task. */

@@ -32,7 +32,8 @@ for (const width of [1512, 390])
     if (await close.isVisible()) await close.click();
     await page.getByLabel("Search roles").fill("");
     await page.getByRole("tab", { name: /^Archived/ }).click();
-    await expect(page.getByRole("list", { name: "Archived entries" }).getByRole("button")).toHaveCount(11);
+    // 12 since AGDC step 5 (#679) retired Shop Starter Delivery: Order Delivery is the one entry for that workflow.
+    await expect(page.getByRole("list", { name: "Archived entries" }).getByRole("button")).toHaveCount(12);
     await page.screenshot({ path: `${out}/archived-${width}.png` });
     // Inactive: the Atlas Task Writer (n8n draft, #506), the Atlas Executive (paused until its n8n
     // workflows are published, #508), Atlas Engineering and Atlas QA (paused until switched on, #516), and the
@@ -44,11 +45,15 @@ for (const width of [1512, 390])
     // 7 on this stack: Atlas Executive switched on (#646, 2026-12-05), and other seats came on with the activation sprint.
     // Back to 7: Grace's daily AI job feed and Priya's budget and credit watch were published in n8n (2026-12-06).
     // 6: Sofia's Design Run (commerce-loop) published again with Orshot listing images (2026-12-06).
-    await page.getByRole("tab", { name: /^Inactive 6/ }).click();
+    // 7: Priya's weekly outcome check joined as an unpublished n8n draft (2026-12-07).
+    // 8: the Compass AI Solutions Engineering mission joined as an unpublished n8n draft (2026-12-07).
+    // 10: the Compass evidence chain and Leila's problem validation joined as unpublished n8n drafts (2026-12-07).
+    // 11: Business data counts joined as an unpublished n8n draft (2026-12-07).
+    await page.getByRole("tab", { name: /^Inactive 11/ }).click();
     for (const id of ["career-job-feed", "budget-credit-watch", "commerce-loop"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="trade-desk"]')).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="atlas-executive"]')).toHaveCount(0);
-    for (const id of ["atlas-engineer", "atlas-qa", "investment-operations"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
+    for (const id of ["atlas-engineer", "atlas-qa", "investment-operations", "outcome-check", "compass-mission", "evidence-chain", "problem-validation", "business-counts"]) await expect(page.getByRole("list", { name: "Inactive entries" }).locator(`[data-id="${id}"]`)).toHaveCount(1);
     await expect(page.getByRole("list", { name: "Inactive entries" }).locator('[data-id="agent-self-reports"]')).toHaveCount(0);
     await page.getByRole("tab", { name: "All entries" }).click();
     await expect(page.locator(".reg-row").first()).toBeVisible();

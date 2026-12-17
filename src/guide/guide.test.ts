@@ -19,7 +19,7 @@ describe("the Atlas guide", () => {
   it("lists places in Khaneil's order, ending with the Output Library", () => {
     const places = guidePlaces(SECTIONS, ORDER, PAGE_TABS);
     expect(places.map((p) => p.id)).toEqual([...ORDER, "library"]);
-    expect(places.find((p) => p.id === "intel")!.tabs[0]).toMatchObject({ id: "guide", label: "Overview" });
+    expect(places.find((p) => p.id === "intel")!.tabs[0]).toMatchObject({ id: "explorer", label: "Explorer" });
   });
 
   it("shows page tabs only on their page and only once the page has them", () => {

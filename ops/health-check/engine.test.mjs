@@ -56,6 +56,28 @@ describe("health check rules", () => {
   });
 });
 
+describe("watched feeds (Grace's job feed, Priya's budget watch)", () => {
+  const H = 3600_000;
+  const ok = (body) => ({ statusCode: 200, body });
+  const feed = (id, active, runs) => ({ id, workflow: ok({ active }), executions: ok({ data: runs.map(([status, hoursAgo], i) => ({ id: String(900 + i), workflowId: id, status, startedAt: new Date(NOW - hoursAgo * H).toISOString() })) }) });
+  const rulesFor = (feeds) => E.analyze({ ...answers(), feeds }).findings.filter((f) => f.rule.startsWith("feed-")).map((f) => f.rule + ":" + f.subject).sort();
+  const [job, budget] = E.WATCHED_FEEDS;
+
+  it("watches exactly the job feed and the budget watch", () => {
+    expect(E.WATCHED_FEEDS.map((w) => w.id)).toEqual(["8L5mOUTNkcizMBcf", "XnhPbcFa59gIhxJf"]);
+  });
+  it("is quiet when both are on and ran recently", () => {
+    expect(rulesFor([feed(job.id, true, [["success", 20]]), feed(budget.id, true, [["success", 10]])])).toEqual([]);
+  });
+  it("allows the weekend gap for the weekday job feed but not for the daily budget watch", () => {
+    expect(rulesFor([feed(job.id, true, [["success", 72]]), feed(budget.id, true, [["success", 30]])])).toEqual(["feed-overdue:Priya's budget watch"]);
+  });
+  it("flags a switched-off feed, a failed latest run, a feed that never succeeded and a feed it could not read", () => {
+    expect(rulesFor([feed(job.id, false, [["success", 1]]), feed(budget.id, true, [["error", 1], ["success", 5]])])).toEqual(["feed-failed:Priya's budget watch", "feed-off:Grace's job feed"]);
+    expect(rulesFor([feed(job.id, true, []), { id: budget.id, workflow: { statusCode: 401, body: null }, executions: null }])).toEqual(["feed-overdue:Grace's job feed", "feed-unread:Priya's budget watch"]);
+  });
+});
+
 describe("health check files", () => {
   it("builds every deliverable, proposes fixes and applies none", () => {
     const a = E.analyze(answers());

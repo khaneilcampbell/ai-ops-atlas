@@ -39,8 +39,16 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Portfolio Web Developer became Personal Website Engineer, in the Personal & Career team. Its id, desk and building are unchanged"
       - at: 2026-12-04
         event: "Website engineer upgrade, Phase 0 at Khaneil's request: audited the site and its repository. Three site workflows that were live but missing from Atlas (Site Checks, CodeQL, Workflow Lint) are now listed under Nina, and fixed issues were cleared. No new permissions"
+      - at: 2026-12-11
+        event: "Decision actions, step 2 (#696): an unpublished n8n draft, Atlas · Decision Action, can open one draft pull request adding one case-study page on khaneilcampbell.com, only for a decision Khaneil approved. Not published and never run; switched off in Atlas until Khaneil says so"
+      - at: 2026-12-13
+        event: "Controlled run, at Khaneil's OK: migration 0017 applied to the production database and the n8n workflow Atlas · Decision Action published. It has not run yet; Atlas still sends nothing until live actions are switched on in Cloudflare"
+    links:
+      - label: n8n workflow (Atlas · Decision Action, published, not yet run)
+        url: https://khancam15.app.n8n.cloud/workflow/K1Fs4Q626n4XxKqL
     permissions:
       - 'GitHub: push branches and open pull requests through Claude Code; only Khaneil merges'
+      - 'GitHub, through the n8n workflow Atlas · Decision Action: one new branch, one new case-study file and one draft pull request on khaneilcampbell.com per approved decision. No merge, approve, deploy or delete'
     registry:
       identity:
         display_name: Nina Petrova
@@ -147,6 +155,7 @@ agents:
         plays:
         - key: site-reliability
           title: Watch the site
+          kind: maintenance
           serves:
           - LS-007
           level: observe
@@ -170,6 +179,7 @@ agents:
             - n8n execution ids
         - key: site-quality
           title: Test every site change
+          kind: maintenance
           serves:
           - LS-007
           level: observe
@@ -197,6 +207,7 @@ agents:
             - GitHub check runs
         - key: weekly-positioning
           title: Weekly positioning and portfolio report
+          kind: standing
           serves:
           - LS-007
           - LS-001
@@ -226,6 +237,7 @@ agents:
             evidence:
             - Library file
         - key: publish-evidence
+          kind: strategic
           hands_to:
           - github-profile-manager/profile-refresh
           title: Publish a verified case study
@@ -234,7 +246,8 @@ agents:
           - LS-007
           level: execute
           evidence:
-            state: planned
+            state: configured
+            proof: 'Evidence chain n8n draft WILfWJPKiKylx0U2 drafts the page from Grace''s brief, citing only merged pull requests; pinned test run 2310 on 2026-12-07. Not published until Khaneil merges the site pull request'
           trigger: on_request
           inputs:
           - A case-study draft with evidence links
@@ -893,6 +906,8 @@ agents:
     source: ops/nina-jobs/engine.cjs
     last_run: 2026-12-04T22:49:51Z
     history:
+      - at: 2026-12-07
+        event: "Unpublished n8n version (the live version is unchanged): reads Grace's latest qualified opportunity from the Output Library with Nina's data key and checks the site for its must-haves. Run by hand 2301 recorded requirement coverage as not checked because the read has no key yet; needs PR #653 merged, the credential picked and Khaneil's publish OK"
       - at: 2026-12-04
         event: Published in n8n at Khaneil's request, after a last run by hand with the current code (n8n execution 1746)
       - at: 2026-12-04
@@ -903,6 +918,7 @@ agents:
     permissions:
       - 'khaneilcampbell.com: read public pages'
       - 'Atlas Output Library: one run record, through the existing "Atlas reports" credential'
+      - "Atlas Output Library: read Grace's latest qualified opportunity (Nina's data key, read-only; unpublished version)"
     registry:
       title: 'Portfolio · Career Opportunity Optimization'
       tier: specialized
@@ -1176,6 +1192,11 @@ agents:
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
+      # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
+      skills:
+        foundational: [deep-research, evidence-validation, report-generation, risk-security-awareness, self-evaluation]
+        departmental: [career-opportunity-discovery, job-qualification-analysis, resume-optimization]
+        specialized: []
       identity:
         display_name: Grace Mwangi
         accent: "#115E59"
@@ -1258,8 +1279,11 @@ agents:
           career-execution: execute
           career-opportunity-studio: decide
           career-job-feed: understand
+          compass-mission: decide
+          evidence-chain: decide
         plays:
         - key: role-qualification
+          kind: strategic
           hands_to:
           - career-studio-lead/application-prep
           - development-hub-lead/learning-plan
@@ -1273,9 +1297,12 @@ agents:
           trigger: on_request
           inputs:
           - Job links Khaneil saves
+          - Daily AI Job Feed roles
           - Master resume reference
           runs:
           - career-opportunity-studio
+          - career-job-feed
+          - compass-mission
           work_kind: career.research
           deliverable:
             key: role-shortlist
@@ -1288,6 +1315,7 @@ agents:
             - Library file
             - Khaneil's go or skip per role
         - key: application-prep
+          kind: strategic
           hands_to:
           - career-studio-lead/application-outcomes
           title: Prepare an application pack
@@ -1314,6 +1342,7 @@ agents:
             - Draft file in the tracker table hFhMgfm236UyA8ii
         - key: application-outcomes
           title: Track application outcomes
+          kind: standing
           serves:
           - LS-001
           level: observe
@@ -1334,6 +1363,7 @@ agents:
             - goal_measurements row with owner_verified_at
           measures: LS-001
         - key: case-study-pick
+          kind: strategic
           hands_to:
           - site-builder/publish-evidence
           title: Choose verified work for a case study
@@ -1341,11 +1371,14 @@ agents:
           - LS-008
           level: decide
           evidence:
-            state: planned
+            state: configured
+            proof: 'Evidence chain n8n draft WILfWJPKiKylx0U2 ranks merged ai-ops-atlas pull requests against her opportunity''s must-haves and picks 2 or 3; pinned test run 2310 on 2026-12-07'
           trigger: on_request
           inputs:
           - Verified Atlas deliverables
           - Target-role requirements
+          runs:
+          - evidence-chain
           deliverable:
             key: case-study-brief
             format: md
@@ -1409,6 +1442,12 @@ agents:
         event: Signed Atlas Start webhook added to the draft (JWT check, input schema); the Task Center can start it once it is published and the site has N8N_START_SECRET
       - at: 2026-11-19
         event: Published in n8n by Khaneil with the Atlas Start webhook; an unsigned request to the webhook is refused (403). Monday summary and daily nudge emails now run
+      - at: 2026-12-15
+        event: Resume draft step allowed 32,000 output tokens (was 16,000, which Opus used up thinking and cut the draft off); per-run cap reserve $0.70
+      - at: 2026-12-15
+        event: Each draft (resume and cover letter as Word and PDF, plus application notes) is also filed in the Atlas Output Library (Khaneil asked)
+      - at: 2026-12-15
+        event: Start form can tailor an uploaded resume (PDF or Word, read on the device, text only sent) instead of the saved one; it guides wording only, and lines that are not confirmed facts are listed in the review email. Published in n8n
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/Zd379gPsiCcBQfwo
@@ -1419,6 +1458,7 @@ agents:
       - 'Resend API: review, failure, weekly summary and nudge emails to Khaneil only'
       - 'n8n data tables: writes career_applications, reads career_verified_facts'
       - Reads public job pages with a plain GET; no logins
+      - 'Atlas Output Library: adds files only, with the existing Atlas reports key (add-only)'
     registry:
       title: Career Application Coordinator
       tier: specialized
@@ -1438,7 +1478,7 @@ agents:
         tasks: [Read the job page or pasted description, Extract requirements, Pick the 1 to 3 strongest projects, Draft resume summary cover note and recruiter message, List missing requirements and one interview question, Save a Draft row and email Khaneil for review]
         tools: [Claude (claude-haiku-5-5 and claude-opus-5-5), Workflow data tables, Resend]
         inputs: [Job form, Confirmed rows in career_verified_facts]
-        outputs: [Draft row in career_applications, Review email with a .md attachment]
+        outputs: [Draft row in career_applications, Review email with resume and cover letter (Word and PDF), Same files plus application notes in the Atlas Output Library]
         dependencies:
           - n8n Cloud, with the Anthropic and Resend credentials
           - Confirmed rows in the career_verified_facts data table
@@ -1634,3 +1674,148 @@ agents:
       docs:
         runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/missions/agent-mission-contracts.md
         last_review: 2026-12-06
+  - id: compass-mission
+    name: Compass AI Solutions Engineering Mission
+    purpose: >-
+      n8n workflow, run by hand. Khaneil's first end-to-end Compass mission (src/outcomes/missions.ts
+      compass-ai-solutions). Grace qualifies one live AI Solutions Engineering posting against confirmed facts,
+      Elijah picks one gap and specs a proof project of 14 days or less, Nina drafts a case study that cites only
+      merged Atlas pull requests, Jordan proposes GitHub changes, and Priya checks every handoff with fixed rules
+      and the six outcome steps. Each step is one capped Claude Haiku call; everything lands in the Output Library
+      as drafts for Khaneil. It never applies, publishes, pushes or contacts anyone.
+    framework: n8n
+    owned_by: career-studio-lead      # Grace Mwangi accountable; Elijah, Nina, Jordan support; Priya verifies (2026-12-07)
+    model: Claude Haiku 5.5, up to four calls a run (capped at $0.02 each, $0.08 a run)
+    runtime: n8n Cloud
+    status: paused
+    trigger: By hand only (unpublished n8n draft)
+    last_run: 2026-12-07T01:08:35Z
+    history:
+      - at: 2026-12-07
+        event: "Built as an unpublished n8n draft. Hand run 2268 found no matching posting (Remotive ignores its search filter), so nothing was called and Priya marked every handoff failed. Sources widened to Himalayas, Jobicy and Remotive. Hand run 2269 read 107 postings, qualified AI Sales Engineer at Arize AI as a stretch, and all four handoffs passed Priya's checks for $0.004. Highest step: deliverable produced; nothing verified or sent yet"
+    links:
+      - label: n8n workflow (Compass · AI Solutions Engineering mission)
+        url: https://khancam15.app.n8n.cloud/workflow/GSmlFvhR3jDBDlVL
+    permissions:
+      - Reads the public Himalayas, Jobicy and Remotive job APIs with a plain GET; no keys
+      - 'n8n data tables: reads career_applications, career_job_feed and confirmed career_verified_facts; writes nothing'
+      - 'GitHub: reads merged ai-ops-atlas pull requests and the public repository list with the existing "GitHub account" credential; no write step'
+      - 'Up to four Claude calls a run with the capped "Anthropic (Benjaire)" key; costs go to the Atlas usage hook'
+      - 'Atlas Output Library: saves the four drafts, the mission check and the feedback for Yusuf and the Executive through the existing "Atlas reports" credential'
+    registry:
+      title: Compass AI Solutions Engineering Mission
+      tier: specialized
+      category: business
+      subcategory: Career applications
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow GSmlFvhR3jDBDlVL; sourcing, filters, scoring and Priya's checks are plain code, four capped Haiku calls write the drafts. Hand run 2269 on 2026-12-07; not published
+      mission:
+        problem: Grace, Elijah, Nina and Jordan each worked alone, so a found role never turned into a project, a case study or a GitHub change.
+        outcomes:
+          - One qualified posting, one proof project, one case study draft and one GitHub plan that build on each other
+          - Every handoff checked by Priya before anything counts, and the result sent to Yusuf and the Executive
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Qualify one live posting, Pick one gap and spec a proof project, Draft a case study from merged pull requests, Propose GitHub changes, Check every handoff and the six outcome steps, Save drafts and feedback to the Output Library]
+        tools: [Workflow data tables, Output Library]
+        inputs: [Himalayas, Jobicy and Remotive public job APIs, career_job_feed, career_applications, Confirmed rows in career_verified_facts, Merged ai-ops-atlas pull requests, Public GitHub repositories]
+        outputs: [Four drafts in the Output Library, Priya's mission check and run record, Feedback for agent-operations-lead and atlas-executive]
+        dependencies:
+          - n8n Cloud, with the Atlas reports, GitHub account and capped Anthropic (Benjaire) credentials
+        limitations: [Run by hand only until Khaneil publishes it, Only boards with a free public API, A draft is never an application or a publication, Only an application Khaneil sends and records counts toward LS-001]
+      goals:
+        objective: Turn one live opportunity into a sent application backed by a proof project, a case study and a stronger GitHub profile.
+        review_frequency: Monthly
+        kpis:
+          - name: Applications sent from a mission
+            kind: other
+            target: 1 within 14 days of a mission run (compass-ai-solutions)
+            basis: LS-001 measurements Khaneil records in Compass
+      execution:
+        trigger_type: manual
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Drafts only. No applications, no publishing, no GitHub writes, no messages; Khaneil reviews every draft.
+        approval: Not published; built at Khaneil's request (brief of 2026-12-07)
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
+        last_review: 2026-12-07
+  - id: evidence-chain
+    name: Compass Evidence Chain
+    purpose: >-
+      n8n workflow, run by hand. Finishes three Compass handoffs that used to stop: Elijah turns his approved proof
+      project into a prototype pack (repository, branch, files, checks), Grace picks 2 or 3 merged ai-ops-atlas pull
+      requests that show her opportunity's must-haves, and Nina drafts the case-study page citing only those pull
+      requests. Priya checks every handoff with fixed rules; only a clean chain hands the page to Jordan's profile
+      refresh. Each step is one capped Claude Haiku call; everything lands in the Output Library as drafts for
+      Khaneil. It never pushes, publishes or opens a pull request.
+    framework: n8n
+    owned_by: career-studio-lead      # Grace accountable; Elijah, Nina support; Priya verifies (2026-12-07)
+    model: Claude Haiku 5.5, up to three calls a run (capped at $0.02 each, $0.06 a run)
+    runtime: n8n Cloud
+    status: paused
+    trigger: By hand only (unpublished n8n draft)
+    last_run: 2026-12-07T05:02:30Z
+    history:
+      - at: 2026-12-07
+        event: "Built as an unpublished n8n draft at Khaneil's request (finish the dashed handoffs). Pinned test run 2310 used Elijah's and Grace's real Library drafts, merged pull requests and marked test answers instead of Claude: all three handoffs passed Priya's checks and nothing was saved. The Library reads need the Atlas data key for compass-mission before a real run"
+    links:
+      - label: n8n workflow (Compass · Evidence chain)
+        url: https://khancam15.app.n8n.cloud/workflow/WILfWJPKiKylx0U2
+    permissions:
+      - 'Atlas Library reuse route: reads Elijah''s latest proof project and Grace''s latest opportunity with the compass-mission data key (credential still to create)'
+      - 'GitHub: reads merged ai-ops-atlas pull requests with the existing "GitHub account" credential; no write step'
+      - 'Up to three Claude calls a run with the capped "Anthropic (Benjaire)" key; costs go to the Atlas usage hook'
+      - 'Atlas Output Library: saves the prototype pack, case-study brief, page draft, Priya''s check and the Jordan handoff through the existing "Atlas reports" credential'
+    registry:
+      title: Compass Evidence Chain
+      tier: specialized
+      category: business
+      subcategory: Career applications
+      classification:
+        type: C
+        confidence: verified
+        evidence: Fixed n8n workflow WILfWJPKiKylx0U2; reads, ranking and Priya's checks are plain code, three capped Haiku calls write the drafts. Pinned test run 2310 on 2026-12-07; not published
+      mission:
+        problem: Elijah's prototype, Grace's case-study pick and Nina's publish step were not built, so the Compass chain stopped at Elijah's project spec.
+        outcomes:
+          - A prototype pack, a case-study brief and a page draft that build on each other, each checked by Priya
+          - A clean chain hands the page to Jordan's profile refresh once Khaneil approves it
+        beneficiaries: [Khaneil]
+      responsibilities:
+        tasks: [Turn a proof project into a prototype pack, Pick merged pull requests for a case study, Draft the case-study page, Check every handoff, Save drafts to the Output Library]
+        tools: [Output Library]
+        inputs: [Elijah's latest proof project, Grace's latest qualified opportunity, Merged ai-ops-atlas pull requests]
+        outputs: [Three drafts in the Output Library, Priya's chain check, A handoff for github-profile-manager when every check passes]
+        dependencies:
+          - n8n Cloud, with the Atlas reports, GitHub account and capped Anthropic (Benjaire) credentials and the compass-mission data key
+        limitations: [Run by hand only until Khaneil publishes it, A draft is never a publication, Only a case study Khaneil publishes and confirms counts toward LS-008]
+      goals:
+        objective: Turn verified Atlas work into one published case study a month.
+        review_frequency: Monthly
+        kpis:
+          - name: Case studies published
+            kind: other
+            target: 1 a month (LS-008)
+            basis: LS-008 confirmations Khaneil records in Compass
+      execution:
+        trigger_type: manual
+        environment: n8n
+      governance:
+        autonomy: 1
+        autonomy_note: Drafts only. No pushes, no publishing, no pull requests; Khaneil reviews every draft.
+        approval: Not published; built at Khaneil's request (2026-12-07)
+        data_sensitivity: internal
+        credential_owner: Khaneil (n8n credentials)
+        risk: low
+        audit_log: n8n executions and the Output Library versions
+      docs:
+        runbook: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/outcomes/phase-1-outcome-intelligence.md
+        last_review: 2026-12-07

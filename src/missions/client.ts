@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { announceChange, onChange } from "../entities/changes";
+import type { EntityKind } from "../entities/types";
+import { actForApp, readForApp } from "../data/client";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { workKind } from "./departments";
 import {
   TERMINAL_MISSION_STATES,
   type MissionDetail,
+  type MissionLearning,
   type MissionMode,
   type MissionsOverview,
   type MissionTaskView,
@@ -11,8 +15,8 @@ import {
 } from "./types";
 
 // Mission Control > Organizational Missions: the browser's view of the site's mission engine
-// (/api/missions, behind Cloudflare Access). Only the hosted web page talks to it; the Mac app has
-// no route to the engine and says where to go instead. Nothing here calls n8n or a model: the
+// (/api/missions, behind Cloudflare Access). The Mac app reaches the same owner routes with its
+// website sync key (/api/hooks/app/missions), after Touch ID for anything that decides something. Nothing here calls n8n or a model: the
 // engine dispatches, checks every report and decides every state change.
 
 export type MissionsState =
@@ -74,10 +78,18 @@ async function answerOf(r: Response): Promise<Record<string, unknown> & { messag
 const failed = (e: unknown, seconds: number) =>
   e instanceof Error && e.name === "TimeoutError" ? `The site didn't answer within ${seconds} seconds.` : e instanceof Error ? e.message : String(e);
 
-export const canRunMissions = (): boolean => isHostedWeb();
+/** Mission buttons: the web page, and the Mac app (Touch ID, then its sync key; src-tauri live_owner_act). */
+export const canRunMissions = (): boolean => isHostedWeb() || isTauri();
 
-export async function fetchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri()): Promise<MissionsState> {
-  if (app) return { state: "off", message: "Organizational missions run on the Atlas web page. Open it there to start, approve and follow them." };
+export async function fetchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<MissionsState> {
+  // The Mac app reads the same overview with its sync key (read-only); missions are still started,
+  // approved and stopped on the web page (canRunMissions).
+  if (app) {
+    const r = await readForApp<MissionsOverview>("missions", ask);
+    if (r.state !== "ready") return r.state === "off" ? { state: "off", message: `${r.message} Missions are started and approved on the Atlas web page.` } : r;
+    if (!Array.isArray(r.value?.missions)) return { state: "error", message: "The site's answer wasn't a missions overview." };
+    return r;
+  }
   if (!hosted) return { state: "off", message: "Organizational missions run on the hosted Atlas web page." };
   const r = await fetcher("/api/missions/overview", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
@@ -87,16 +99,62 @@ export async function fetchMissions(fetcher: typeof fetch = fetch, hosted = isHo
   return { state: "ready", value: body as unknown as MissionsOverview };
 }
 
-export async function fetchMission(id: string, fetcher: typeof fetch = fetch): Promise<DetailState> {
-  const r = await fetcher(`/api/missions/${encodeURIComponent(id)}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+export type LearningState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: MissionLearning };
+
+/** What live missions taught Atlas (GET /api/missions/learning): scores, lessons to check, memory by type. */
+export async function fetchMissionLearning(fetcher: typeof fetch = fetch, hosted = isHostedWeb()): Promise<LearningState> {
+  if (!hosted) return { state: "off", message: "Scores and lessons from live missions show on the Atlas web page." };
+  const r = await fetcher("/api/missions/learning", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
+  if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
   if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  if (!Array.isArray(body.scores) || !Array.isArray(body.lessons) || typeof body.memory !== "object" || !body.memory)
+    return { state: "error", message: "The site's answer wasn't mission learning." };
+  return { state: "ready", value: body as unknown as MissionLearning };
+}
+
+/** Reads mission learning once, and again on refresh (after Verify or Dismiss). */
+export function useMissionLearning(): { data: LearningState; refresh: () => void } {
+  const [data, setData] = useState<LearningState>({ state: "loading" });
+  const refresh = useCallback(() => {
+    fetchMissionLearning()
+      .then(setData)
+      .catch((e: unknown) => setData({ state: "error", message: failed(e, 15) }));
+  }, []);
+  useEffect(refresh, [refresh]);
+  return { data, refresh };
+}
+
+export async function fetchMission(id: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<DetailState> {
+  let body: { message?: string } & Record<string, unknown>;
+  if (app) {
+    const r = await readForApp<Record<string, unknown>>(`missions/${id}`, ask);
+    if (r.state !== "ready") return { state: "error", message: r.message };
+    body = r.value;
+  } else {
+    const r = await fetcher(`/api/missions/${encodeURIComponent(id)}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    body = await answerOf(r);
+    if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  }
   if (!body.mission || !Array.isArray(body.events) || !Array.isArray(body.handoffs) || !Array.isArray(body.deliverables))
     return { state: "error", message: "The site's answer wasn't a mission." };
   return { state: "ready", value: body as unknown as MissionDetail };
 }
 
-async function post(path: string, body: unknown, fetcher: typeof fetch): Promise<{ ok: boolean; message: string }> {
+/** The Touch ID prompt's wording for one mission route (the Mac app); "advance" and "tick" don't ask. */
+export function missionReason(path: string): string {
+  if (path === "missions") return "create an Atlas mission";
+  const action = path.split("/").pop() ?? "";
+  const words: Record<string, string> = { start: "start", pause: "pause", resume: "resume", cancel: "stop", accept: "accept", "close-partial": "close", retry: "retry a task in" };
+  return `${words[action] ?? action} this Atlas mission`;
+}
+
+async function post(path: string, body: unknown, fetcher: typeof fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<{ ok: boolean; message: string }> {
+  if (app) {
+    const r = await actForApp(path === "missions" ? "missions" : `missions/${path}`, body ?? {}, missionReason(path), undefined, ask);
+    if (r.ok) announceChange(MISSION_KINDS);
+    return r.ok ? { ok: true, message: r.body.message ?? "Done." } : { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
+  }
   const r = await fetcher(`/api/missions/${path}`, {
     method: "POST",
     credentials: "same-origin",
@@ -105,8 +163,12 @@ async function post(path: string, body: unknown, fetcher: typeof fetch): Promise
     signal: AbortSignal.timeout(30_000),
   });
   const answer = await answerOf(r);
+  if (r.ok) announceChange(MISSION_KINDS);
   return r.ok ? { ok: true, message: answer.message ?? "Done." } : { ok: false, message: answer.message ?? `The site answered ${r.status}.` };
 }
+
+/** Test hook: one mission POST as the Mac app sends it. */
+export const postForTest = (path: string, body: unknown, fetcher: typeof fetch, ask: (command: string, args?: Record<string, unknown>) => Promise<unknown>) => post(path, body, fetcher, true, ask);
 
 export interface NewMission {
   objective: string;
@@ -114,6 +176,8 @@ export interface NewMission {
   mode: MissionMode;
   budgetUsd?: number;
   template?: string;
+  /** The strategic objective it works towards (BJR-001...). The engine refuses one that isn't active. */
+  goalCode?: string;
 }
 
 export const createMission = (m: NewMission, fetcher: typeof fetch = fetch) =>
@@ -125,6 +189,7 @@ export const createMission = (m: NewMission, fetcher: typeof fetch = fetch) =>
       ...(m.title ? { title: m.title } : {}),
       ...(m.budgetUsd ? { budgetUsd: m.budgetUsd } : {}),
       ...(m.template ? { template: m.template } : {}),
+      ...(m.goalCode ? { goalCode: m.goalCode } : {}),
     },
     fetcher,
   );
@@ -224,21 +289,89 @@ export function summariseMissions(o: MissionsOverview): MissionsSummary {
   return { open, closed, running, waiting, blocked, spentUsd, line: parts.join(" · ") };
 }
 
-/** Reads the overview on open, every minute while visible, and after each action. */
+/** Kinds a mission write can change; any notice for them makes every missions view read again. */
+export const MISSION_KINDS: readonly EntityKind[] = ["mission", "task", "approval"];
+const REFRESH_ON: readonly EntityKind[] = [...MISSION_KINDS, "objective", "goal"];
+
+// One overview for every screen that shows missions (Mission Control, Organizational Missions,
+// Objectives, the Intelligence Explorer, the command runtime), so they always agree. Read on first
+// use, every minute while the window is visible and the hosted page is open, and after any change
+// notice for missions, objectives or goals, from this window or another.
+let missions: MissionsState = { state: "loading" };
+const missionWatchers = new Set<() => void>();
+let missionUsers = 0;
+let missionTimer: ReturnType<typeof setInterval> | null = null;
+let stopNotices: (() => void) | null = null;
+let inFlight: Promise<void> | null = null;
+
+function setMissions(next: MissionsState) {
+  missions = next;
+  missionWatchers.forEach((w) => w());
+}
+
+let readAgain = false;
+
+/** Reads the overview once for every subscriber. A call made while a read is running doesn't start a
+ *  second one at once; it makes one more read follow, so a change made mid-read is never missed. */
+export function refreshMissions(fetcher: typeof fetch = fetch): Promise<void> {
+  if (inFlight) {
+    readAgain = true;
+    return inFlight;
+  }
+  const read: Promise<void> = fetchMissions(fetcher)
+    .then(setMissions, (e: unknown) => setMissions({ state: "error", message: failed(e, 15) }))
+    .finally(() => {
+      inFlight = null;
+      if (readAgain) {
+        readAgain = false;
+        void refreshMissions(fetcher);
+      }
+    });
+  inFlight = read;
+  return read;
+}
+
+/** Starts the shared reads for one more subscriber; the returned function stops them for that one. */
+export function watchMissions(fetcher: typeof fetch = fetch, hosted = isHostedWeb()): () => void {
+  if (missionUsers++ === 0) {
+    void refreshMissions(fetcher);
+    stopNotices = onChange(REFRESH_ON, () => void refreshMissions(fetcher));
+    if (hosted || isTauri()) missionTimer = setInterval(() => (typeof document === "undefined" || document.visibilityState === "visible") && void refreshMissions(fetcher), EVERY_MS);
+  }
+  return () => {
+    if (--missionUsers > 0) return;
+    if (missionTimer) clearInterval(missionTimer);
+    missionTimer = null;
+    stopNotices?.();
+    stopNotices = null;
+  };
+}
+
+export const missionsSnapshot = (): MissionsState => missions;
+const subscribeMissions = (w: () => void) => {
+  missionWatchers.add(w);
+  return () => missionWatchers.delete(w);
+};
+const refreshShared = () => void refreshMissions();
+
+/** The shared missions overview: the same answer on every screen, refreshed after each action. */
 export function useMissions(): { data: MissionsState; refresh: () => void } {
-  const [data, setData] = useState<MissionsState>({ state: "loading" });
-  const refresh = useCallback(() => {
-    fetchMissions()
-      .then(setData)
-      .catch((e: unknown) => setData({ state: "error", message: failed(e, 15) }));
-  }, []);
-  useEffect(() => {
-    refresh();
-    if (!isHostedWeb()) return;
-    const t = setInterval(() => document.visibilityState === "visible" && refresh(), EVERY_MS);
-    return () => clearInterval(t);
-  }, [refresh]);
-  return { data, refresh };
+  useEffect(() => watchMissions(), []);
+  const data = useSyncExternalStore(subscribeMissions, missionsSnapshot, missionsSnapshot);
+  return { data, refresh: refreshShared };
+}
+
+/** Test hook: back to a fresh page. */
+export function resetMissionsForTest(): void {
+  missions = { state: "loading" };
+  missionWatchers.clear();
+  missionUsers = 0;
+  if (missionTimer) clearInterval(missionTimer);
+  missionTimer = null;
+  stopNotices?.();
+  stopNotices = null;
+  inFlight = null;
+  readAgain = false;
 }
 
 /** One mission's history, handoffs and deliverables, read again whenever `version` changes. */

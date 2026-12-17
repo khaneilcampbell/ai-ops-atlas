@@ -3,6 +3,8 @@ import type { DepartmentId } from "../missions/types";
 import type { ModuleTypeId } from "../modules/types";
 import type { SensitiveCategory } from "../tasks/types";
 import type { BusinessData, EvidenceRef } from "./types";
+import { approvedConcepts, evidencedOpportunities } from "./discoveryFactory";
+import { FINANCE_MEASURES, financeView } from "./objectiveFinance";
 
 // Benjaire's strategic business objectives (Khaneil's Strategic Business Execution Program,
 // 2026-12-04). An objective is the business outcome; Organizational Missions do the work toward it,
@@ -116,6 +118,8 @@ export interface StrategicObjective {
   evidence: EvidenceRef[];
   risks: string[];
   lastVerifiedAt: string | null;
+  /** YYYY-MM-DD Khaneil activated it (atlas.goals owner_confirmed_at); measurement counts from here. */
+  activatedOn?: string | null;
 }
 
 const unknown = (reason: string): Observation => ({ kind: "unknown", reason });
@@ -187,9 +191,9 @@ export const BENJAIRE_OBJECTIVES: readonly StrategicObjective[] = [
     division: "digital_products",
     title: "Benjaire Flow Commercial Readiness",
     purpose: "Make the existing digital product commercially repeatable and easy to purchase and use.",
-    department: "product_growth",
+    department: "business_operations",
     supportingAgentIds: ["commerce-operations-manager", "benjaire-product-lab", "benjaire-shop-manager", "benjaire-inquiry-manager"],
-    automationIds: ["benjaire-shop-delivery", "order-delivery"],
+    automationIds: ["order-delivery"],
     homeModules: ["commerce-product-marketplace", "growth-marketing-studio", "development-repository-hub"],
     priority: "high",
     kpi: kpi("Readiness checks passed", "readiness_checks_passed", "count", 7, "Readiness checks Khaneil confirmed in Atlas, one per task"),
@@ -215,7 +219,7 @@ export const BENJAIRE_OBJECTIVES: readonly StrategicObjective[] = [
     division: "physical_products",
     title: "Consumer Product Discovery",
     purpose: "Discover 10 evidence-supported consumer technology or lifestyle product opportunities.",
-    department: "business_operations",
+    department: "product_growth",
     supportingAgentIds: ["benjaire-product-lab", "github-opportunity-scout"],
     automationIds: ["benjaire-product-lab-research", "benjaire-product-lab-competitors", "benjaire-product-lab-customers", "benjaire-product-lab-scoring", "benjaire-product-lab-brief"],
     homeModules: ["growth-marketing-studio", "business-operations-hq"],
@@ -286,7 +290,7 @@ export const BENJAIRE_OBJECTIVES: readonly StrategicObjective[] = [
     division: "finance",
     title: "Financial Intelligence",
     purpose: "Establish reliable commercial performance measurement.",
-    department: "product_growth",
+    department: "financial_intelligence",
     supportingAgentIds: ["commerce-operations-manager", "benjaire-ops-monitor"],
     automationIds: ["sales-sync", "atlas-sales-feed"],
     homeModules: ["finance-analytics-tower", "business-operations-hq"],
@@ -310,9 +314,9 @@ export const BENJAIRE_OBJECTIVES: readonly StrategicObjective[] = [
     division: "commerce",
     title: "Commerce Operations",
     purpose: "Establish a reliable end-to-end commerce operating lifecycle.",
-    department: "product_growth",
+    department: "business_operations",
     supportingAgentIds: ["commerce-operations-manager", "benjaire-shop-manager", "benjaire-inquiry-manager"],
-    automationIds: ["commerce-loop", "shopify-publisher", "order-delivery", "sales-sync", "benjaire-shop-delivery", "benjaire-shop-follow-ups"],
+    automationIds: ["commerce-loop", "shopify-publisher", "order-delivery", "sales-sync", "benjaire-shop-follow-ups"],
     homeModules: ["commerce-product-marketplace", "workflow-automation-plant"],
     priority: "high",
     kpi: kpi("Lifecycle stages verified", "lifecycle_stages_verified", "count", 10, "Lifecycle stages with a verified run or check, accepted by Khaneil"),
@@ -402,8 +406,26 @@ export function dependencyOrder(objectives: readonly Pick<StrategicObjective, "i
  * measured. Revenue counts only real sales a person recorded as verified, in USD, on or after the
  * activation date, gross before refunds and fees (which are reported separately, never netted here).
  */
-export function observeKpi(o: Pick<StrategicObjective, "status" | "kpi">, data: Pick<BusinessData, "sales">, since: string | null, at: string): Observation {
+export function observeKpi(o: Pick<StrategicObjective, "status" | "kpi">, data: Pick<BusinessData, "sales"> & Partial<Pick<BusinessData, "products" | "expenses">>, since: string | null, at: string): Observation {
   if (o.status !== "active") return unknown(NOT_ACTIVE);
+  if (o.kpi.metric === "evidenced_opportunities" || o.kpi.metric === "approved_concepts") {
+    if (!data.products) return unknown("Product records aren't available here.");
+    const evidenced = o.kpi.metric === "evidenced_opportunities";
+    const found = evidenced ? evidencedOpportunities(data.products, since) : approvedConcepts(data.products, since);
+    if (found.length === 0) return unknown(evidenced ? "No researched opportunity has been moved to Evaluate since the objective started." : "No product concept has been approved for development since the objective started.");
+    return {
+      kind: "observed",
+      value: found.length,
+      at,
+      source: evidenced ? `${found.length} Product Lab opportunit${found.length === 1 ? "y" : "ies"} you moved to Evaluate (Products tab)` : `${found.length} product${found.length === 1 ? "" : "s"} you approved for Build (Products tab)`,
+    };
+  }
+  if (o.kpi.metric === "finance_measures_sourced") {
+    if (!data.products || !data.expenses) return unknown("Finance records aren't available here.");
+    const f = financeView({ sales: data.sales, expenses: data.expenses, products: data.products }, since, Date.parse(at));
+    if (f.sourced === 0) return unknown("No finance measure rests on verified sales or invoiced costs yet.");
+    return { kind: "observed", value: f.sourced, at, source: `${f.sourced} of ${FINANCE_MEASURES.length} finance measures backed by verified sales or invoiced costs` };
+  }
   if (o.kpi.metric !== "verified_gross_revenue") return unknown("Atlas doesn't measure this yet; it needs a recorded check with evidence.");
   const verified = data.sales.filter((s) => s.provenance === "real" && s.verification === "verified" && s.currency === "USD" && (!since || s.date >= since));
   if (verified.length === 0) return unknown("No verified USD sales recorded in Atlas since the objective started.");

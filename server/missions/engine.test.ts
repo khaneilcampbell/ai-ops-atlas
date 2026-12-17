@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import type { D1, D1Statement } from "../live";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -6,10 +7,12 @@ import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
 import {
   acceptMission,
+  missionLearning,
   advance,
   cancelMission,
   closePartial,
   createMission,
+  endOfDayNy,
   missionDeliverables,
   missionHandoffs,
   missionView,
@@ -17,14 +20,17 @@ import {
   receiveMessage,
   resumeMission,
   retryTask,
+  dispatchKey,
   startMission,
   tickAll,
   type Deps,
   type DryRunScript,
 } from "./engine";
 import { SCHEMA_VERSION } from "../../src/missions/protocol";
-import { forHook, forOwner } from "./api";
+import { appMissionRoute, forApp, forHook, forOwner } from "./api";
 import { AGENT_GRANTS } from "../../src/intelligence/capabilities";
+import { missionMemoryActor } from "../memory/center";
+import { DEFAULT_SETTINGS, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
 
 // The mission engine against a real PostgreSQL (PGlite running migrations 0001-0006 for real).
 // Dry runs call nothing outside; live missions here use a mock orchestrator, never n8n or the network.
@@ -239,6 +245,192 @@ describe("ATLAS-001 dry run", () => {
   });
 });
 
+describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
+  const PASSION = { objective: "Benjaire · Path to First Revenue: find and evaluate digital-first products under a $50 ceiling.", template: "PASSION-001" };
+
+  it("runs end to end on test data: research, your shortlist check, then the numbers and Marcus's review, and nothing leaves Atlas", async () => {
+    const sent: unknown[] = [];
+    const adapter = { configured: true, dispatch: async (e: unknown) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, PASSION, OWNER);
+    expect(m).toMatchObject({ mode: "dry_run", state: "AWAITING_APPROVAL" });
+    expect(m.plan?.template).toBe("PASSION-001");
+    expect(m.plan?.departments).toEqual(["agent_operations", "product_growth", "business_operations", "financial_intelligence"]);
+    expect(m.plan?.deliverables).toHaveLength(13);
+    // Four departments and your gate: Yusuf coordinates.
+    expect(m.plan?.strategy?.selected).toBe("hierarchical_mission");
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+
+    // You confirm the requirements (that also authorizes the research), then research runs, then it
+    // waits for you to confirm the shortlist is copyright-safe.
+    expect((await task(m.id, "requirements")).state).toBe("awaiting_approval");
+    expect((await task(m.id, "market")).state).toBe("pending");
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
+    for (const k of ["requirements", "market", "competitors", "customer"]) expect((await task(m.id, k)).state).toBe("completed");
+    expect((await task(m.id, "shortlist-approval")).state).toBe("awaiting_approval");
+    for (const k of ["economics", "fulfillment", "finance-review", "viability", "consolidate"]) expect((await task(m.id, k)).state).toBe("pending");
+    await tickAll(d, "test");
+    expect((await task(m.id, "economics")).state).toBe("pending");
+    // Andre's step is his, and Marcus reviews it: never the same agent.
+    expect((await task(m.id, "economics")).agentId).toBe("benjaire-ops-monitor");
+    expect((await task(m.id, "finance-review")).agentId).toBe("trade-desk");
+
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
+    // After the recommendation, you pick the product to launch; only then does Claire draft the launch
+    // materials, and Yusuf's brief comes last.
+    expect((await task(m.id, "consolidate")).state).toBe("completed");
+    expect((await task(m.id, "launch-go")).state).toBe("awaiting_approval");
+    expect((await task(m.id, "report")).state).toBe("pending");
+    expect((await task(m.id, "launch-drafts")).state).toBe("pending");
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
+    const v = await view(m.id);
+    expect(v.state).toBe("REVIEW");
+    expect(v.tasks.every((t) => t.state === "completed")).toBe(true);
+    // A dry run spends nothing, sends nothing, keeps nothing as knowledge and is never scored.
+    expect(v.spentUsd).toBe(0);
+    expect(sent).toEqual([]);
+    expect(await db.query("SELECT 1 FROM atlas.memory_items")).toHaveLength(0);
+    const deliverables = await db.query<{ deliverable_key: string; dry_run: boolean; verified: boolean }>(
+      "SELECT deliverable_key, dry_run, verified FROM atlas.mission_deliverables WHERE mission_id = $1", [m.id]);
+    expect(deliverables.map((x) => x.deliverable_key)).toEqual(expect.arrayContaining(["market-research-pdf", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "go-no-go-ranking", "commercial-launch-plan", "executive-report", "launch-materials"]));
+    expect(deliverables.every((x) => x.dry_run && !x.verified)).toBe(true);
+    await acceptMission(d, m.id, OWNER);
+    expect((await view(m.id)).state).toBe("COMPLETED");
+  });
+
+  it("shows before a live run which steps Atlas could send today and which it couldn't", async () => {
+    const d = deps({ live: true, adapter: { configured: true, dispatch: async () => ({ state: "accepted" }) } as unknown as Deps["adapter"] });
+    const m = await createMission(d, { ...PASSION, mode: "live" as const }, OWNER);
+    const a = m.plan!.strategy!.assignments;
+    expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "consolidate", "customer", "economics", "finance-review", "fulfillment", "launch-drafts", "market", "viability"]);
+    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual([]);
+  });
+
+  it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {
+    type Env = { task_key: string; work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string; allowed_tools: string[]; upstream_results?: { task_key: string; summary: string; sources: { url: string }[] }[] };
+    const sent: Env[] = [];
+    const adapter = { configured: true, supports: (w: string) => ["research.market", "research.competitors", "requirements.customer", "business.profitability", "commerce.fulfillment", "review.finance", "business.viability", "commercial.strategy"].includes(w), dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, { ...PASSION, mode: "live" as const, budgetUsd: 5 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    expect((await task(m.id, "requirements")).state).toBe("awaiting_approval");
+    expect(sent).toEqual([]);
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
+    expect((await task(m.id, "requirements")).state).toBe("completed");
+    // Only the shortlist goes first, with nothing upstream to read.
+    expect(sent.map((e) => e.work)).toEqual(["research.market"]);
+    expect(sent[0].upstream_results).toBeUndefined();
+    const e = sent[0];
+    const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION, message_id: "orch-market-3428", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "product_growth", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      message_type: "completion_report", objective: "Shortlist", status: "completed", summary: "Seven candidates: stream overlay packs, planners and trackers, spreadsheet templates, creator media kits and three more, each with a demand signal.", findings: [], deliverable_ids: deliverables,
+      evidence_refs: [{ kind: "url", ref: "https://example.com/overlays", title: "Overlay pricing" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    await advance(d, m.id);
+    const next = sent.slice(1);
+    expect(next.map((x) => x.work).sort()).toEqual(["requirements.customer", "research.competitors"]);
+    for (const x of next) {
+      expect(x.upstream_results).toHaveLength(1);
+      expect(x.upstream_results![0]).toMatchObject({ task_key: "market", sources: [{ url: "https://example.com/overlays" }] });
+      expect(x.upstream_results![0].summary).toMatch(/stream overlay packs/);
+    }
+    // Claire can search the web for public reviews and questions now.
+    expect(next.find((x) => x.work === "requirements.customer")!.allowed_tools).toContain("research.web_search");
+    // Andre's costing sits behind the shortlist approval, which has no deliverable of its own: it still gets
+    // the research the approval was about (ATLAS-008, 2026-12-17: the costing ran with no candidate named).
+    for (const x of next) {
+      const [{ deliverables: dl }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [x.task_id]);
+      const ok = await receiveMessage(d, {
+        schema_version: SCHEMA_VERSION, message_id: `orch-${x.work}`, mission_id: x.mission_id, task_id: x.task_id,
+        source_department: x.work === "research.competitors" ? "product_growth" : "business_operations", source_agent: x.work === "research.competitors" ? "benjaire-product-lab" : "benjaire-inquiry-manager",
+        target_department: "agent_operations", target_agent: "agent-operations-lead",
+        message_type: "completion_report", objective: x.work, status: "completed", summary: `Result of ${x.work} for the stream overlay pack and planner candidates: prices, reviews and buyer needs compared across the shortlist.`, findings: [], deliverable_ids: dl,
+        evidence_refs: [{ kind: "url", ref: `https://example.com/${x.work}`, title: "Source" }], dependencies: [], approval_required: false,
+        correlation_id: x.correlation_id, attempt: x.attempt, idempotency_key: x.idempotency_key, nonce: x.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+      }, { role: "agent" });
+      expect(ok.status).toBe(200);
+    }
+    await advance(d, m.id);
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
+    const costing = sent.find((x) => x.work === "business.profitability")!;
+    expect(costing.upstream_results!.map((u) => u.task_key).sort()).toEqual(["competitors", "customer", "market"]);
+
+    // Later steps see every earlier result, nearest first, not only the step right before them: the go/no-go
+    // behind Marcus's review still reads Andre's costing itself (Khaneil, 2026-12-17).
+    const finish = async (x: Env, target = "agent_operations") => {
+      const [{ deliverables: dl, department: dept, agent_id: agent }] = await db.query<{ deliverables: string[]; department: string; agent_id: string }>("SELECT deliverables, department, agent_id FROM atlas.mission_tasks WHERE id = $1", [x.task_id]);
+      const ok = await receiveMessage(d, {
+        schema_version: SCHEMA_VERSION, message_id: `orch-done-${x.task_key}`, mission_id: x.mission_id, task_id: x.task_id,
+        source_department: dept, source_agent: agent, target_department: target, target_agent: "agent-operations-lead",
+        message_type: "completion_report", objective: x.work, status: "completed", summary: `Result of ${x.task_key}: numbers and plan for the stream overlay pack and planner candidates.`, findings: [], deliverable_ids: dl,
+        evidence_refs: [{ kind: "url", ref: `https://example.com/${x.task_key}`, title: "Source" }], dependencies: [], approval_required: false,
+        correlation_id: x.correlation_id, attempt: x.attempt, idempotency_key: x.idempotency_key, nonce: x.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+      }, { role: "agent" });
+      expect([ok.status, ok.body]).toEqual([200, expect.anything()]);
+    };
+    const fulfil = sent.find((x) => x.work === "commerce.fulfillment")!;
+    await finish(costing);
+    await finish(fulfil);
+    await advance(d, m.id);
+    const review = sent.find((x) => x.work === "review.finance")!;
+    await finish(review, "executive");
+    await advance(d, m.id);
+    const goNoGo = sent.find((x) => x.work === "business.viability")!;
+    const seen = goNoGo.upstream_results!.map((u) => u.task_key);
+    expect(seen.slice(0, 2).sort()).toEqual(["finance-review", "fulfillment"]);
+    expect(seen).toContain("economics");
+    expect(seen.length).toBeLessThanOrEqual(10);
+  });
+
+  it("live: Marcus's review can send the costing back while Atlas is still waiting on it (ATLAS-008, 2026-12-17)", async () => {
+    // The review's report arrived while the task was still "dispatching" (n8n answers in one call), and the
+    // send-back reset it straight to pending, which the task state machine refuses: Atlas answered 500.
+    type Env = { work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string };
+    const sent: Env[] = [];
+    const adapter = { configured: true, supports: () => true, dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, { ...PASSION, mode: "live" as const, budgetUsd: 5 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await db.query("UPDATE atlas.mission_tasks SET state = 'completed' WHERE mission_id = $1 AND plan_key IN ('market', 'competitors', 'customer', 'shortlist-approval', 'economics', 'fulfillment')", [m.id]);
+    await db.query("UPDATE atlas.mission_tasks SET state = 'ready' WHERE mission_id = $1 AND plan_key = 'finance-review'", [m.id]);
+    await advance(d, m.id);
+    const e = sent.find((x) => x.work === "review.finance")!;
+    expect(e).toBeDefined();
+    expect((await task(m.id, "finance-review")).state).toBe("dispatching");
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION, message_id: "orch-finance-3453", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "financial_intelligence", source_agent: "trade-desk", target_department: "executive", target_agent: "agent-operations-lead",
+      message_type: "revision_request", objective: "Review the money", status: "changes_requested", summary: "The fee stack is not itemized and the price is circular; the costing needs dated sources before a go/no-go.", findings: ["Itemize the $4.38 of fees with a dated source"], deliverable_ids: [],
+      evidence_refs: [{ kind: "n8n_execution", ref: "3453" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    expect((await task(m.id, "finance-review")).state).toBe("pending");
+    // A fresh round: the review gets its tries back to re-check the redone costing.
+    const [{ attempts }] = await db.query<{ attempts: number }>("SELECT attempts FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+    expect(attempts).toBe(0);
+    // The costing goes back to Andre with Marcus's findings.
+    expect(["ready", "dispatching"]).toContain((await task(m.id, "economics")).state);
+  });
+});
+
 describe("failures, revisions and recovery", () => {
   it("refuses to plan for a Paused agent, and holds a task whose agent is paused after approval", async () => {
     const pausing = (id: string) => async () =>
@@ -255,6 +447,18 @@ describe("failures, revisions and recovery", () => {
     const refused = await createMission(deps({ roster: pausing(lead) }), ATLAS001, OWNER);
     expect(refused.state).toBe("DRAFT");
     expect(refused.planProblems.join(" ")).toMatch(new RegExp(`${lead} is Paused`));
+  });
+
+  it("gives a paused lead's step to a capable backup in the same department, and says so", async () => {
+    // Teams decide (Khaneil, 2026-12-11): Claire, on Sofia's Business Operations team, covers her commercial steps.
+    const roster = async () => ROSTER.map((a) => (a.id === "commerce-operations-manager" ? { ...a, status: "paused" } : a));
+    const m = await createMission(deps({ roster }), ATLAS001, OWNER);
+    expect(m.state).toBe("AWAITING_APPROVAL");
+    expect(m.tasks.find((t) => t.key === "pricing")!.agentId).toBe("benjaire-inquiry-manager");
+    const [ev] = await db.query<{ detail: string }>("SELECT detail FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'mission.approval.requested'", [m.id]);
+    expect(ev.detail).toMatch(/Given to a backup: pricing to benjaire-inquiry-manager \(commerce-operations-manager couldn't\)/);
+    const [{ plan }] = await db.query<{ plan: { strategy: { reassigned: { to: string }[] } } }>("SELECT plan FROM atlas.missions WHERE id = $1", [m.id]);
+    expect(plan.strategy.reassigned.map((x) => x.to)).toEqual(["benjaire-inquiry-manager", "benjaire-inquiry-manager"]);
   });
 
   it("retries a failed task up to three attempts, then blocks the mission", async () => {
@@ -429,7 +633,7 @@ describe("messages from outside", () => {
     message_id: "external-1",
     mission_id: m.id,
     task_id: row.id,
-    source_department: "business_operations",
+    source_department: "product_growth",
     source_agent: "benjaire-product-lab",
     target_department: "executive",
     target_agent: "agent-operations-lead",
@@ -575,6 +779,58 @@ describe("owner routes", () => {
     await db.query("DELETE FROM atlas.missions WHERE id = $1", [mission.id]).catch(() => undefined);
   });
 
+  it("a successful write adds one kinds-only change notice to the live feed; reads and refusals add none (AGDC-001)", async () => {
+    const notices: { kind: string; body: string }[] = [];
+    const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+      bind: (...a: unknown[]) => stmt(sql, a),
+      run: async () => {
+        if (sql.startsWith("INSERT")) notices.push({ kind: args[2] as string, body: args[5] as string });
+      },
+      all: async <T,>() => ({ results: [] as T[] }),
+    });
+    const changes: D1 = { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((x) => x.run())) };
+    const created = await forOwner(post(ATLAS001), {}, "missions", { ...seams(), changes });
+    expect(created.status).toBe(201);
+    expect(notices).toEqual([{ kind: "entity_changed", body: JSON.stringify({ kinds: ["approval", "mission", "task"] }) }]);
+    await forOwner(new Request("https://atlas.test/api/missions/overview"), {}, "overview", { ...seams(), changes });
+    await forOwner(post({}), {}, "nope", { ...seams(), changes });
+    expect(notices).toHaveLength(1);
+  });
+
+  it("lets the Mac app run the owner mission routes with its sync key, and only those", async () => {
+    const SYNC = "s".repeat(40);
+    const env = { USAGE_SYNC_TOKEN: SYNC };
+    const app = (sub: string, key: string | null = SYNC, method = "GET", body?: unknown) =>
+      forApp(new Request(`https://atlas.test/api/hooks/app/missions/${sub}`, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: key ? { authorization: `Bearer ${key}` } : {} }), env, seams(), sub);
+    const created = await app("", SYNC, "POST", ATLAS001);
+    expect(created.status).toBe(201);
+    const { mission } = (await created.json()) as { mission: { id: string; state: string } };
+    const ok = await app("");
+    expect(ok.status).toBe(200);
+    const web = await forOwner(new Request("https://atlas.test/api/missions/overview"), {}, "overview", seams());
+    expect(await ok.json()).toEqual(await web.json());
+    expect((await app(mission.id)).status).toBe(200);
+    expect((await app(`${mission.id}/cancel`, SYNC, "POST", {})).status).toBe(200);
+    expect(((await (await app(mission.id)).json()) as { mission: { state: string } }).mission.state).toBe("CANCELLED");
+    expect((await app("", null)).status).toBe(401);
+    expect((await app("", "wrong".repeat(10))).status).toBe(401);
+    expect((await app(`${mission.id}/cancel`, "wrong".repeat(10), "POST", {})).status).toBe(401);
+    expect((await app("decisions", SYNC, "POST", {})).status).toBe(404);
+    expect((await app("", SYNC, "PUT")).status).toBe(405);
+    expect((await forApp(new Request("https://atlas.test/api/hooks/app/missions", { headers: { authorization: `Bearer ${SYNC}` } }), {}, seams())).status).toBe(503);
+  });
+
+  it("keeps the Mac app's mission routes to a fixed list", () => {
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    expect(appMissionRoute("GET", "")).toBe("overview");
+    expect(appMissionRoute("GET", id)).toBe(id);
+    expect(appMissionRoute("POST", "")).toBe("missions");
+    expect(appMissionRoute("POST", "tick")).toBe("tick");
+    for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
+    expect(appMissionRoute("POST", `${id}/tasks/${id}/retry`)).toBe(`${id}/tasks/${id}/retry`);
+    for (const [m, sub] of [["GET", "learning"], ["GET", "decisions"], ["POST", "decisions"], ["POST", `decisions/${id}/decide`], ["POST", `${id}/delete`], ["POST", "x/start"], ["DELETE", id], ["GET", `${id}/start`]]) expect(appMissionRoute(m, sub)).toBeNull();
+  });
+
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {
     const created = await forOwner(post(ATLAS001), {}, "missions", seams());
     expect(created.status).toBe(201);
@@ -588,6 +844,9 @@ describe("owner routes", () => {
       "overview",
       seams(),
     );
+    const learning = await forOwner(new Request("https://atlas.test/api/missions/learning"), {}, "learning", seams());
+    expect(learning.status).toBe(200);
+    expect(await learning.json()).toMatchObject({ scoresKept: false, scores: [], lessons: [], memory: { total: 0 } });
     const listed = (await list.json()) as {
       missions: unknown[];
       live: boolean;
@@ -636,7 +895,7 @@ describe("owner routes", () => {
 });
 
 describe("live dispatch (Phase 2)", () => {
-  type Sent = { task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; allowed_tools: string[]; callback_path: string; mission_id: string; correlation_id: string };
+  type Sent = { professional_brief?: string; acceptance: string[]; task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; allowed_tools: string[]; callback_path: string; mission_id: string; correlation_id: string };
   function mockAdapter(answers: Array<"accepted" | "refused" | "unknown"> = ["accepted"]) {
     const sent: Sent[] = [];
     let i = 0;
@@ -685,6 +944,13 @@ describe("live dispatch (Phase 2)", () => {
     expect(e.nonce.length).toBeGreaterThanOrEqual(32);
     for (const tool of e.allowed_tools) expect(AGENT_GRANTS["benjaire-product-lab"]).toContain(tool);
     expect(t.state).toBe("dispatching");
+    // The professional brief travels with the task (Enterprise Intelligence Framework): who Leila is,
+    // the company objectives her work serves, her method, and when she must stop and escalate.
+    expect(e.acceptance.length).toBeGreaterThan(0);
+    expect(e.professional_brief).toMatch(/Leila Haddad, Product Innovation Lead at Benjaire LLC, Commercial Division/);
+    expect(e.professional_brief).toMatch(/OBJ-02 Identify and validate profitable market opportunities/);
+    expect(e.professional_brief).toMatch(/Stop and escalate/);
+    expect(e.professional_brief!.length).toBeLessThanOrEqual(3500);
     // The nonce itself is never stored, only its hash.
     const raw = JSON.stringify(await db.query("SELECT * FROM atlas.mission_tasks WHERE id = $1", [e.task_id]));
     expect(raw).not.toContain(e.nonce);
@@ -720,6 +986,164 @@ describe("live dispatch (Phase 2)", () => {
     expect(refused.mock.sent.filter((x) => x.task_key === "market-research")).toHaveLength(1);
     const unclear = await liveToMarketResearch(["unknown"]);
     expect((await task(unclear.m.id, "market-research")).state).toBe("dispatching");
+  });
+
+  it("sends only after the claim is saved, never from inside the database transaction", async () => {
+    // Sending inside the transaction let a rolled-back claim leave work running in n8n, and the next
+    // tick then claimed and sent the same task again under a new key.
+    let open = 0;
+    const counted: Db = { query: db.query, tx: async (fn) => { open++; try { return await db.tx(fn); } finally { open--; } } };
+    const insideTx: boolean[] = [];
+    const sent: { task_key: string; idempotency_key: string; task_id: string }[] = [];
+    const adapter = {
+      configured: true,
+      dispatch: async (e: { task_key: string; idempotency_key: string; task_id: string }) => {
+        insideTx.push(open > 0);
+        // The claim is already committed and readable by anyone when the send happens.
+        const row = (await db.query<{ state: string; idempotency_key: string }>("SELECT state, idempotency_key FROM atlas.mission_tasks WHERE id = $1", [e.task_id]))[0];
+        expect(row).toEqual({ state: "dispatching", idempotency_key: e.idempotency_key });
+        sent.push(e);
+        return { state: "accepted" as const };
+      },
+    };
+    const d = deps({ db: counted, live: true, adapter: adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !sent.length; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    expect(sent.length).toBeGreaterThan(0);
+    expect(insideTx.every((x) => !x)).toBe(true);
+    const e = sent.find((x) => x.task_key === "market-research")!;
+    expect(e.idempotency_key).toBe(dispatchKey(m.id, "market-research", 1));
+    const ev = await db.query<{ kind: string }>("SELECT kind FROM atlas.mission_events WHERE task_id = $1 AND event_key = $2", [e.task_id, `send:${e.idempotency_key}`]);
+    expect(ev.map((x) => x.kind)).toEqual(["task.sent"]);
+  });
+
+  it("gives every send of a task its own fixed key, never reused after Retry", async () => {
+    const mock = mockAdapter();
+    let refusedOnce = false;
+    const adapter = {
+      configured: true,
+      dispatch: async (e: Sent) => {
+        if (e.task_key === "market-research" && !refusedOnce) {
+          refusedOnce = true;
+          mock.sent.push(e);
+          return { state: "refused" as const, error: "n8n said refused" };
+        }
+        return mock.adapter.dispatch(e);
+      },
+    };
+    const d = deps({ live: true, adapter: adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !refusedOnce; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("failed");
+    await retryTask(d, m.id, t.id, OWNER, { note: "key fixed" });
+    const mine = mock.sent.filter((x) => x.task_key === "market-research");
+    // Retry resets the attempt count to 1, but the key still moves on.
+    expect(mine.map((x) => x.idempotency_key)).toEqual([dispatchKey(m.id, "market-research", 1), dispatchKey(m.id, "market-research", 2)]);
+    expect(mine.map((x) => x.attempt)).toEqual([1, 1]);
+  });
+
+  it("never sends an unclear task again on its own: it blocks for Khaneil to check n8n", async () => {
+    const { m, d, mock } = await liveToMarketResearch(["unknown"]);
+    const before = mock.sent.filter((x) => x.task_key === "market-research").length;
+    clock += 16 * 60_000; // past the 15-minute task time limit, with no report
+    await advance(d, m.id);
+    await advance(d, m.id);
+    const t = await task(m.id, "market-research");
+    expect(t.state).toBe("blocked");
+    expect(t.blockedReason).toMatch(/wasn't sent again.*Check .*n8n.*Retry/);
+    expect(mock.sent.filter((x) => x.task_key === "market-research")).toHaveLength(before);
+  });
+
+  it("still retries a task that n8n clearly accepted but never reported on", async () => {
+    const { m, d, mock } = await liveToMarketResearch(["accepted"]);
+    clock += 16 * 60_000;
+    await advance(d, m.id);
+    const sends = mock.sent.filter((x) => x.task_key === "market-research");
+    expect(sends.length).toBe(2);
+    expect(sends[1].attempt).toBe(2);
+    expect(sends[1].idempotency_key).not.toBe(sends[0].idempotency_key);
+  });
+
+  it("sends nothing if the emergency stop comes on between the claim and the send", async () => {
+    const mock = mockAdapter();
+    // Each advance reads the stop once before claiming (off), then once per send (on by then).
+    let armed = false;
+    let calls = 0;
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"], stop: async () => (armed && calls++ > 0 ? "Khaneil pressed stop" : null) });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    armed = true;
+    calls = 0;
+    await startMission(d, m.id, OWNER);
+    let dispatched = false;
+    for (let n = 0; n < 6 && !dispatched; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      calls = 0;
+      await advance(d, m.id);
+      dispatched = (await db.query("SELECT 1 FROM atlas.mission_events e JOIN atlas.mission_tasks t ON t.id = e.task_id WHERE t.mission_id = $1 AND t.plan_key = 'market-research' AND e.kind = 'task.dispatched'", [m.id])).length > 0;
+    }
+    expect(dispatched).toBe(true);
+    expect(mock.sent.some((x) => x.task_key === "market-research")).toBe(false);
+    // The attempt is handed back as a time-out; the next pass sees the stop and pauses the mission.
+    expect((await task(m.id, "market-research")).state).toBe("ready");
+  });
+
+  it("obeys Khaneil's autonomy ceiling on the site, whichever client sends the mission", async () => {
+    const mock = mockAdapter();
+    let ceiling: AutonomySettings | string = { ...DEFAULT_SETTINGS, level: 2 };
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"], ceiling: async () => ceiling });
+    // Planning level: live missions are refused before anything is saved; dry runs still go.
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/live missions need Supervised execution/);
+    // A ceiling the site can't read holds live work (fails closed) but not a dry run.
+    ceiling = "The autonomy ceiling couldn't be read, so no live mission work runs.";
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/couldn't be read/);
+    const dry = await createMission(d, { ...ATLAS001, mode: "dry_run" }, OWNER);
+    expect(dry.state).toBe("AWAITING_APPROVAL");
+    await cancelMission(d, dry.id, OWNER);
+    ceiling = { ...DEFAULT_SETTINGS, level: 3, budgetCeilingUsd: 0.5 };
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/over your live ceiling of \$0\.50/);
+    ceiling = { ...DEFAULT_SETTINGS, level: 3, budgetCeilingUsd: 10, maxTasks: 2 };
+    await expect(createMission(d, LIVE, OWNER)).rejects.toThrow(/your limit is 2/);
+    expect(mock.sent).toHaveLength(0);
+  });
+
+  it("pauses a running live mission when the ceiling is lowered, and won't resume it until raised", async () => {
+    const mock = mockAdapter();
+    let ceiling: AutonomySettings = { ...DEFAULT_SETTINGS, level: 4, budgetCeilingUsd: 10, maxTasks: 16 };
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"], ceiling: async () => ceiling });
+    const m = await createMission(d, LIVE, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    const before = mock.sent.length;
+    ceiling = { ...ceiling, level: 2 };
+    await advance(d, m.id);
+    const paused = (await db.query<{ state: string; state_reason: string }>("SELECT state, state_reason FROM atlas.missions WHERE id = $1", [m.id]))[0];
+    expect(paused.state).toBe("PAUSED");
+    expect(paused.state_reason).toMatch(/live missions need Supervised.*Raise the ceiling/);
+    for (let n = 0; n < 3; n++) {
+      if ((await task(m.id, "market-research")).state === "awaiting_approval") await approvePending();
+      await advance(d, m.id);
+    }
+    expect(mock.sent).toHaveLength(before);
+    await expect(resumeMission(d, m.id, OWNER)).rejects.toThrow(/before resuming/);
+    ceiling = { ...ceiling, level: 4 };
+    await resumeMission(d, m.id, OWNER);
+    expect((await db.query<{ state: string }>("SELECT state FROM atlas.missions WHERE id = $1", [m.id]))[0].state).not.toBe("PAUSED");
   });
 
   it("saves one failure lesson however often a refused task is retried", async () => {
@@ -763,6 +1187,39 @@ describe("live dispatch (Phase 2)", () => {
     void d;
   });
 
+  it("hands a mission task only its mission's areas and shared or internal memory", async () => {
+    // Atlas Intelligence Architecture 2.0 (2026-12-10): mission reads apply the same limits as agent reads.
+    const ins = (title: string, area: string, sensitivity: string) =>
+      db.query(
+        `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, sensitivity, source_kind, source_ref, verification, verified_by, verified_at, origin, created_by, updated_by)
+         VALUES ('operational', 'fact', $1, 'Agency reporting market research: buyers compare per-client pricing first.', 'research.market', $2, $3, 'task', 'mission:test/task:market', 'verified', 'Khaneil', now(), 'owner', 'owner', 'owner')`,
+        [title, area, sensitivity],
+      );
+    await ins("Market research: business internal", "business", "internal");
+    await ins("Market research: career note", "career", "internal");
+    await ins("Market research: life note", "life", "shared");
+    await ins("Market research: finance note", "finance", "shared");
+    await ins("Market research: private business note", "business", "private");
+    const { mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")! as unknown as { memory_context?: { trusted: { title: string }[] } };
+    expect(e.memory_context?.trusted.map((i) => i.title)).toEqual(["Market research: business internal"]);
+  });
+
+  it("works out a mission task's memory limits from the mission and the agent's own key", () => {
+    const scope = (id: string, c?: "business" | "personal") => {
+      const a = missionMemoryActor(id, c);
+      return a.kind === "agent" ? { areas: [...a.policy.areas], documents: [...a.policy.documents] } : null;
+    };
+    // No memory key: the mission's side only.
+    expect(scope("benjaire-product-lab")).toEqual({ areas: ["business", "projects"], documents: ["shared", "internal"] });
+    expect(scope("benjaire-product-lab", "personal")).toEqual({ areas: ["career", "projects"], documents: ["shared", "internal"] });
+    // A memory key narrows it: Nadia's key reads business only; Grace's reads career and shared only.
+    expect(scope("market-research")).toEqual({ areas: ["business"], documents: ["shared", "internal"] });
+    expect(scope("career-studio-lead", "personal")).toEqual({ areas: ["career"], documents: ["shared"] });
+    // A business mission never reaches Grace's career memory.
+    expect(scope("career-studio-lead", "business")?.areas).toEqual([]);
+  });
+
   it("accepts the orchestrator's honest no-adapter report as a failed attempt", async () => {
     const { m, d, mock } = await liveToMarketResearch();
     const e = mock.sent.find((x) => x.task_key === "market-research")!;
@@ -772,15 +1229,15 @@ describe("live dispatch (Phase 2)", () => {
       message_id: `orch-${e.idempotency_key.slice(-40)}-101`,
       mission_id: e.mission_id,
       task_id: e.task_id,
-      source_department: "business_operations",
+      source_department: "product_growth",
       source_agent: e.agent_id,
       target_department: "agent_operations",
       target_agent: "agent-operations-lead",
       message_type: "failure_notification",
       objective: "Research",
       status: "failed",
-      summary: "No business_operations adapter is built in n8n yet, so nothing ran.",
-      findings: ["No business_operations adapter is built in n8n yet, so nothing ran."],
+      summary: "No product_growth adapter is built in n8n yet, so nothing ran.",
+      findings: ["No product_growth adapter is built in n8n yet, so nothing ran."],
       deliverable_ids: [],
       evidence_refs: [{ kind: "n8n_execution", ref: "101" }],
       dependencies: [],
@@ -813,7 +1270,7 @@ describe("live dispatch (Phase 2)", () => {
     const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
     const report = {
       schema_version: SCHEMA_VERSION, message_id: "orch-competitors-1590", mission_id: e.mission_id, task_id: e.task_id,
-      source_department: "business_operations", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      source_department: "product_growth", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
       message_type: "completion_report", objective: "Competitor research", status: "completed", summary: "Five paid products lead this market.", findings: [], deliverable_ids: deliverables,
       evidence_refs: [{ kind: "url", ref: "https://example.com/source" }], dependencies: [], approval_required: false,
       correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
@@ -834,6 +1291,90 @@ describe("live dispatch (Phase 2)", () => {
     expect((await view(m.id)).state).toBe("REVIEW");
   });
 
+  async function competitorsToReview(findings: string[]) {
+    const mock = mockAdapter();
+    const d = deps({ live: true, adapter: mock.adapter as unknown as Deps["adapter"] });
+    const m = await createMission(d, { objective: "Analyse competitors and alternatives to a reporting tool for small agencies.", mode: "live", budgetUsd: 1 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    for (let n = 0; n < 4 && !mock.sent.length; n++) { await approvePending(); await advance(d, m.id); }
+    const e = mock.sent.find((x) => x.task_key === "competitors")!;
+    const [{ deliverables }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION, message_id: "orch-competitors-2001", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "product_growth", source_agent: "benjaire-product-lab", target_department: "agent_operations", target_agent: "agent-operations-lead",
+      message_type: "completion_report", objective: "Competitor research", status: "completed", summary: "Five paid products lead this market.", findings, deliverable_ids: deliverables,
+      evidence_refs: [{ kind: "url", ref: "https://example.com/source" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    expect((await view(m.id)).state).toBe("REVIEW");
+    return { m, d };
+  }
+  const lessonsOf = (missionId: string) =>
+    db.query<{ title: string; content: string; verification: string; agent_id: string }>("SELECT title, content, verification, agent_id FROM atlas.memory_items WHERE mission_id = $1 AND kind = 'lesson' AND source_ref LIKE '%/self-assessment'", [missionId]);
+
+  it("keeps an evaluation of each finished live step and the agent's own lessons, unverified, once", async () => {
+    await pg.exec(MIG("0015_mission_evaluations.sql"));
+    const { m, d } = await competitorsToReview([
+      "Five paid tools lead; two have free tiers.",
+      "Lesson: pricing pages change often, so cite the date checked.",
+      "Improvement: compare against the free tier first.",
+    ]);
+    const evals = await db.query<{ task_key: string; agent_id: string; score: number | null; task_state: string; method: string; rules_version: number; flags: string[] }>(
+      "SELECT task_key, agent_id, score, task_state, method, rules_version, flags FROM atlas.mission_evaluations WHERE mission_id = $1 ORDER BY task_key", [m.id]);
+    const competitors = evals.find((e) => e.task_key === "competitors")!;
+    expect(competitors).toMatchObject({ agent_id: "benjaire-product-lab", task_state: "completed", method: "deterministic", rules_version: 1 });
+    expect(competitors.score).toBeGreaterThan(0);
+    // Only live steps that ran are scored: no approval gates.
+    expect(evals.every((e) => e.task_key !== "approve")).toBe(true);
+    const lessons = await lessonsOf(m.id);
+    expect(lessons).toHaveLength(1);
+    expect(lessons[0]).toMatchObject({ verification: "unverified", agent_id: "benjaire-product-lab" });
+    expect(lessons[0].content).toContain("Lesson: pricing pages change often");
+    expect(lessons[0].content).toContain("Improvement: compare against the free tier first.");
+    expect(lessons[0].content).not.toContain("Five paid tools lead");
+    // Khaneil accepting the report passes through the same save: nothing is written twice.
+    await acceptMission(d, m.id, OWNER);
+    expect((await view(m.id)).state).toBe("COMPLETED");
+    const [{ n }] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.mission_evaluations WHERE mission_id = $1", [m.id]);
+    expect(n).toBe(evals.length);
+    expect(await lessonsOf(m.id)).toHaveLength(1);
+    // The Learning card reads the same rows: the score per agent and work, and the lesson to check.
+    const learned = await missionLearning(db);
+    expect(learned.scoresKept).toBe(true);
+    expect(learned.scores).toContainEqual(expect.objectContaining({ agentId: "benjaire-product-lab", work: "research.competitors", steps: 1, avgScore: competitors.score }));
+    expect(learned.lessons).toEqual([expect.objectContaining({ agentId: "benjaire-product-lab", missionCode: (await view(m.id)).code })]);
+    expect(learned.lessons[0].content).toContain("Lesson: pricing pages change often");
+    expect(learned.memory).toMatchObject({ lessons: 1, unverified: learned.memory.total, verified: 0 });
+    expect(learned.memory.byCategory.operational).toBeGreaterThanOrEqual(1);
+    // Rows are never edited.
+    await expect(db.query("UPDATE atlas.mission_evaluations SET score = 100 WHERE mission_id = $1", [m.id])).rejects.toThrow();
+    // 0015 undoes cleanly.
+    await pg.exec(MIG("0015_mission_evaluations.down.sql"));
+    const [{ t }] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+    expect(t).toBeNull();
+  });
+
+  it("still finishes the mission and keeps lessons before migration 0015 is applied, and never keeps a secret", async () => {
+    const { m } = await competitorsToReview(["Lesson: the API key is sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]);
+    const [{ t }] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.mission_evaluations')::text AS t");
+    expect(t).toBeNull();
+    expect(await lessonsOf(m.id)).toHaveLength(0);
+    expect(await missionLearning(db)).toMatchObject({ scoresKept: false, scores: [], lessons: [] });
+  });
+
+  it("evaluates nothing for a dry run", async () => {
+    await pg.exec(MIG("0015_mission_evaluations.sql"));
+    const d = deps();
+    const m = await createMission(d, ATLAS001, OWNER);
+    for (let n = 0; n < 30 && (await view(m.id)).state !== "REVIEW"; n++) { await approvePending(); await advance(d, m.id); if ((await view(m.id)).state === "APPROVED") await startMission(d, m.id, OWNER); }
+    expect((await view(m.id)).state).toBe("REVIEW");
+    const [{ n }] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.mission_evaluations");
+    expect(n).toBe(0);
+  });
+
   it("takes the report back through the callback route with the right key and nonce", async () => {
     const { m, mock } = await liveToMarketResearch();
     const e = mock.sent.find((x) => x.task_key === "market-research")!;
@@ -845,7 +1386,7 @@ describe("live dispatch (Phase 2)", () => {
       message_id: "n8n-report-1",
       mission_id: e.mission_id,
       task_id: e.task_id,
-      source_department: "business_operations",
+      source_department: "product_growth",
       source_agent: "benjaire-product-lab",
       target_department: "executive",
       target_agent: "agent-operations-lead",
@@ -883,5 +1424,88 @@ describe("live dispatch (Phase 2)", () => {
     const ticked = await tick(`Bearer ${key}`);
     expect(ticked.status).toBe(200);
     expect(typeof ((await ticked.json()) as { checked: number }).checked).toBe("number");
+    // The GitHub timer's own key: it opens the tick and nothing else.
+    const beat = "heartbeat-key-heartbeat-key-heartbeat-key";
+    const withBeat = { ...env, ATLAS_MISSION_TICK_TOKEN: beat };
+    const beatTick = (e: { ATLAS_MISSION_TICK_TOKEN?: string; ATLAS_MISSION_CALLBACK_TOKEN?: string }, auth: string) => forHook(new Request("https://atlas.test/api/hooks/mission-tick", { method: "POST", headers: { authorization: auth } }), e, seams, "tick");
+    expect((await beatTick(withBeat, `Bearer ${beat}`)).status).toBe(200);
+    expect((await beatTick(withBeat, `Bearer ${key}`)).status).toBe(200);
+    expect((await beatTick(withBeat, `Bearer ${"y".repeat(40)}`)).status).toBe(401);
+    expect((await beatTick({ ...withBeat, ATLAS_MISSION_TICK_TOKEN: "short" }, "Bearer short")).status).toBe(401);
+    expect((await forHook(new Request("https://atlas.test/api/hooks/mission-message", { method: "POST", body: JSON.stringify(body), headers: { authorization: `Bearer ${beat}` } }), withBeat, seams)).status).toBe(401);
+    // With only the heartbeat key on the site, the tick still runs and messages stay shut.
+    const onlyBeat = { ATLAS_MISSION_TICK_TOKEN: beat };
+    expect((await beatTick(onlyBeat, `Bearer ${beat}`)).status).toBe(200);
+    expect((await forHook(new Request("https://atlas.test/api/hooks/mission-message", { method: "POST", body: JSON.stringify(body), headers: { authorization: `Bearer ${beat}` } }), onlyBeat, seams)).status).toBe(503);
+  });
+});
+
+describe("missions for a strategic objective", () => {
+  // Phase 3 of the Benjaire program: a mission works towards an active objective (an atlas.goals row
+  // with a code, migration 0007). The objective's date and approved budget bound it.
+  const objective = (over: Record<string, unknown> = {}) => ({ objective: "Research the market for Benjaire Flow and recommend three customer segments.", goalCode: "BJR-003", ...over });
+  async function activeGoal(code = "BJR-003", { status = "active", target = "2027-03-31", budget = 20 } = {}) {
+    await pg.exec(MIG("0007_life_strategy.sql"));
+    const [g] = await db.query<{ id: string }>(
+      "INSERT INTO atlas.goals (code, title, area, level, domain, status, target_date, budget_limit_usd, origin, created_by, updated_by) VALUES ($1, 'First customers', 'business', 'annual', 'business', $2, $3, $4, 'owner', 'owner', 'owner') RETURNING id",
+      [code, status, target, budget],
+    );
+    return g.id;
+  }
+
+  it("links the mission to the objective, at Level 1, due on the objective's date", async () => {
+    const id = await activeGoal();
+    const m = await createMission(deps(), objective(), OWNER);
+    expect(m.goalId).toBe(id);
+    expect(m.autonomy).toBe(1);
+    expect(m.deadline).toBe("2027-04-01T03:59:59.000Z"); // 23:59:59 New York (EDT) on Mar 31
+    expect((await view(m.id)).goalId).toBe(id);
+    expect((await view(m.id)).goalCode).toBe("BJR-003");
+    // Khaneil can still pick another level.
+    expect((await createMission(deps(), objective({ autonomy: 2 }), OWNER)).autonomy).toBe(2);
+  });
+
+  it("refuses an objective that isn't active, isn't stored or isn't a code", async () => {
+    await activeGoal("BJR-004", { status: "paused" });
+    await expect(createMission(deps(), objective({ goalCode: "BJR-004" }), OWNER)).rejects.toThrow(/paused, not active/);
+    await expect(createMission(deps(), objective({ goalCode: "BJR-005" }), OWNER)).rejects.toThrow(/Activate it/);
+    await expect(createMission(deps(), objective({ goalCode: "bjr 5" }), OWNER)).rejects.toThrow(/objective code/);
+    expect((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.missions"))[0].n).toBe(0);
+  });
+
+  it("keeps the deadline inside the objective's target date", async () => {
+    await activeGoal("BJR-003", { target: "2026-12-15" });
+    await expect(createMission(deps(), objective({ deadline: "2027-01-10T00:00:00Z" }), OWNER)).rejects.toThrow(/after BJR-003's target date/);
+    clock = Date.parse("2026-12-20T12:00:00Z");
+    await expect(createMission(deps(), objective(), OWNER)).rejects.toThrow(/has passed/);
+  });
+
+  it("holds live missions to the objective's approved budget; dry runs cost nothing", async () => {
+    await activeGoal("BJR-003", { budget: 5 });
+    const d = deps({ live: true, adapter: { configured: true, dispatch: async () => ({ state: "accepted" }) } });
+    await createMission(d, objective({ mode: "live", budgetUsd: 3 }), OWNER);
+    await expect(createMission(d, objective({ mode: "live", budgetUsd: 3 }), OWNER)).rejects.toThrow(/\$2\.00 of its approved budget left/);
+    expect((await createMission(d, objective({ budgetUsd: 3 }), OWNER)).mode).toBe("dry_run");
+  });
+
+  it("refuses a live mission for an objective approved with no budget", async () => {
+    await activeGoal("BJR-003", { budget: 0 });
+    const d = deps({ live: true, adapter: { configured: true, dispatch: async () => ({ state: "accepted" }) } });
+    await expect(createMission(d, objective({ mode: "live", budgetUsd: 1 }), OWNER)).rejects.toThrow(/no approved budget left/);
+  });
+
+  it("says migration 0007 is needed when it isn't applied", async () => {
+    await expect(createMission(deps(), objective(), OWNER)).rejects.toThrow(/migration 0007/);
+  });
+
+  it("ends the day in New York in winter and summer", () => {
+    expect(endOfDayNy("2026-12-15")).toBe("2026-12-16T04:59:59.000Z");
+    expect(endOfDayNy("2027-07-04")).toBe("2027-07-05T03:59:59.000Z");
+  });
+
+  it("leaves missions without an objective as they were", async () => {
+    const m = await createMission(deps(), ATLAS001, OWNER);
+    expect(m.goalId).toBeNull();
+    expect(m.autonomy).toBe(2);
   });
 });

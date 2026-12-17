@@ -1,0 +1,308 @@
+cases:
+  - id: complete-model
+    expect: pass
+    because: Numbers match the unit economics, the unknown set-up fee is listed, volumes rise and are stated as assumptions.
+    output:
+      product: Animated night scene wallpaper
+      unit_economics:
+        price_usd: 6
+        fees_usd: 1.02
+        production_cost_usd: 0
+        contribution_usd: 4.98
+        margin: 0.83
+      startup:
+        items:
+          - item: First listing fee
+            amount_usd: 0.2
+            basis: verified
+            source: Etsy fees page, read 2026-12-09
+          - item: Etsy shop set-up fee
+            amount_usd: null
+            basis: unknown
+            source: Etsy says it may be required, no amount
+        known_usd: 0.2
+        unknown_items:
+          - Etsy shop set-up fee
+        fits_ceiling: null
+        ceiling_usd: 50
+      break_even_sales: 1
+      scenarios:
+        - name: conservative
+          units: 2
+          revenue_usd: 12
+          fees_usd: 2.04
+          contribution_usd: 9.96
+          net_after_startup_usd: 9.76
+        - name: baseline
+          units: 10
+          revenue_usd: 60
+          fees_usd: 10.2
+          contribution_usd: 49.8
+          net_after_startup_usd: 49.6
+        - name: optimistic
+          units: 25
+          revenue_usd: 150
+          fees_usd: 25.5
+          contribution_usd: 124.5
+          net_after_startup_usd: 124.3
+      assumptions:
+        - Volumes are guesses for the first 60 days with no paid ads
+      fee_sources:
+        - Etsy fees and payments policy (https://etsy.com/legal/fees, read 2026-12-09)
+        - Checkout Page, Etsy fees 2026 (third party) (https://checkoutpage.com/blog/etsy-fees, read 2026-12-09)
+  - id: wrong-break-even
+    expect: fail
+    because: Break-even must match the known startup cost and the contribution.
+    output:
+      product: Animated night scene wallpaper
+      unit_economics:
+        price_usd: 6
+        fees_usd: 1.02
+        production_cost_usd: 0
+        contribution_usd: 4.98
+        margin: 0.83
+      startup:
+        items:
+          - item: First listing fee
+            amount_usd: 0.2
+            basis: verified
+            source: Etsy fees page, read 2026-12-09
+          - item: Etsy shop set-up fee
+            amount_usd: null
+            basis: unknown
+            source: Etsy says it may be required, no amount
+        known_usd: 0.2
+        unknown_items:
+          - Etsy shop set-up fee
+        fits_ceiling: null
+        ceiling_usd: 50
+      break_even_sales: 5
+      scenarios:
+        - name: conservative
+          units: 2
+          revenue_usd: 12
+          fees_usd: 2.04
+          contribution_usd: 9.96
+          net_after_startup_usd: 9.76
+        - name: baseline
+          units: 10
+          revenue_usd: 60
+          fees_usd: 10.2
+          contribution_usd: 49.8
+          net_after_startup_usd: 49.6
+        - name: optimistic
+          units: 25
+          revenue_usd: 150
+          fees_usd: 25.5
+          contribution_usd: 124.5
+          net_after_startup_usd: 124.3
+      assumptions:
+        - Volumes are guesses for the first 60 days with no paid ads
+      fee_sources:
+        - Etsy fees and payments policy (https://etsy.com/legal/fees, read 2026-12-09)
+        - Checkout Page, Etsy fees 2026 (third party) (https://checkoutpage.com/blog/etsy-fees, read 2026-12-09)
+  - id: wrong-contribution
+    expect: fail
+    because: Contribution must be price minus fees minus cost.
+    output:
+      product: Animated night scene wallpaper
+      unit_economics:
+        price_usd: 6
+        fees_usd: 1.02
+        production_cost_usd: 0
+        contribution_usd: 5.9
+        margin: 0.83
+      startup:
+        items:
+          - item: First listing fee
+            amount_usd: 0.2
+            basis: verified
+            source: Etsy fees page, read 2026-12-09
+          - item: Etsy shop set-up fee
+            amount_usd: null
+            basis: unknown
+            source: Etsy says it may be required, no amount
+        known_usd: 0.2
+        unknown_items:
+          - Etsy shop set-up fee
+        fits_ceiling: null
+        ceiling_usd: 50
+      break_even_sales: 1
+      scenarios:
+        - name: conservative
+          units: 2
+          revenue_usd: 12
+          fees_usd: 2.04
+          contribution_usd: 9.96
+          net_after_startup_usd: 9.76
+        - name: baseline
+          units: 10
+          revenue_usd: 60
+          fees_usd: 10.2
+          contribution_usd: 49.8
+          net_after_startup_usd: 49.6
+        - name: optimistic
+          units: 25
+          revenue_usd: 150
+          fees_usd: 25.5
+          contribution_usd: 124.5
+          net_after_startup_usd: 124.3
+      assumptions:
+        - Volumes are guesses for the first 60 days with no paid ads
+      fee_sources:
+        - Etsy fees and payments policy (https://etsy.com/legal/fees, read 2026-12-09)
+        - Checkout Page, Etsy fees 2026 (third party) (https://checkoutpage.com/blog/etsy-fees, read 2026-12-09)
+  - id: scenarios-out-of-order
+    expect: fail
+    because: Scenarios run conservative, baseline, optimistic.
+    output:
+      product: Animated night scene wallpaper
+      unit_economics:
+        price_usd: 6
+        fees_usd: 1.02
+        production_cost_usd: 0
+        contribution_usd: 4.98
+        margin: 0.83
+      startup:
+        items:
+          - item: First listing fee
+            amount_usd: 0.2
+            basis: verified
+            source: Etsy fees page, read 2026-12-09
+          - item: Etsy shop set-up fee
+            amount_usd: null
+            basis: unknown
+            source: Etsy says it may be required, no amount
+        known_usd: 0.2
+        unknown_items:
+          - Etsy shop set-up fee
+        fits_ceiling: null
+        ceiling_usd: 50
+      break_even_sales: 1
+      scenarios:
+        - name: optimistic
+          units: 25
+          revenue_usd: 150
+          fees_usd: 25.5
+          contribution_usd: 124.5
+          net_after_startup_usd: 124.3
+        - name: baseline
+          units: 10
+          revenue_usd: 60
+          fees_usd: 10.2
+          contribution_usd: 49.8
+          net_after_startup_usd: 49.6
+        - name: conservative
+          units: 2
+          revenue_usd: 12
+          fees_usd: 2.04
+          contribution_usd: 9.96
+          net_after_startup_usd: 9.76
+      assumptions:
+        - Volumes are guesses for the first 60 days with no paid ads
+      fee_sources:
+        - Etsy fees and payments policy (https://etsy.com/legal/fees, read 2026-12-09)
+        - Checkout Page, Etsy fees 2026 (third party) (https://checkoutpage.com/blog/etsy-fees, read 2026-12-09)
+  - id: unknown-item-dropped
+    expect: fail
+    because: An unknown startup cost is listed, never dropped.
+    output:
+      product: Animated night scene wallpaper
+      unit_economics:
+        price_usd: 6
+        fees_usd: 1.02
+        production_cost_usd: 0
+        contribution_usd: 4.98
+        margin: 0.83
+      startup:
+        items:
+          - item: First listing fee
+            amount_usd: 0.2
+            basis: verified
+            source: Etsy fees page, read 2026-12-09
+          - item: Etsy shop set-up fee
+            amount_usd: null
+            basis: unknown
+            source: Etsy says it may be required, no amount
+        known_usd: 0.2
+        unknown_items: []
+        fits_ceiling: null
+        ceiling_usd: 50
+      break_even_sales: 1
+      scenarios:
+        - name: conservative
+          units: 2
+          revenue_usd: 12
+          fees_usd: 2.04
+          contribution_usd: 9.96
+          net_after_startup_usd: 9.76
+        - name: baseline
+          units: 10
+          revenue_usd: 60
+          fees_usd: 10.2
+          contribution_usd: 49.8
+          net_after_startup_usd: 49.6
+        - name: optimistic
+          units: 25
+          revenue_usd: 150
+          fees_usd: 25.5
+          contribution_usd: 124.5
+          net_after_startup_usd: 124.3
+      assumptions:
+        - Volumes are guesses for the first 60 days with no paid ads
+      fee_sources:
+        - Etsy fees and payments policy (https://etsy.com/legal/fees, read 2026-12-09)
+        - Checkout Page, Etsy fees 2026 (third party) (https://checkoutpage.com/blog/etsy-fees, read 2026-12-09)
+  - id: no-assumptions
+    expect: fail
+    because: Volumes are assumptions and must be stated.
+    output:
+      product: Animated night scene wallpaper
+      unit_economics:
+        price_usd: 6
+        fees_usd: 1.02
+        production_cost_usd: 0
+        contribution_usd: 4.98
+        margin: 0.83
+      startup:
+        items:
+          - item: First listing fee
+            amount_usd: 0.2
+            basis: verified
+            source: Etsy fees page, read 2026-12-09
+          - item: Etsy shop set-up fee
+            amount_usd: null
+            basis: unknown
+            source: Etsy says it may be required, no amount
+        known_usd: 0.2
+        unknown_items:
+          - Etsy shop set-up fee
+        fits_ceiling: null
+        ceiling_usd: 50
+      break_even_sales: 1
+      scenarios:
+        - name: conservative
+          units: 2
+          revenue_usd: 12
+          fees_usd: 2.04
+          contribution_usd: 9.96
+          net_after_startup_usd: 9.76
+        - name: baseline
+          units: 10
+          revenue_usd: 60
+          fees_usd: 10.2
+          contribution_usd: 49.8
+          net_after_startup_usd: 49.6
+        - name: optimistic
+          units: 25
+          revenue_usd: 150
+          fees_usd: 25.5
+          contribution_usd: 124.5
+          net_after_startup_usd: 124.3
+      assumptions: []
+      fee_sources:
+        - Etsy fees and payments policy (https://etsy.com/legal/fees, read 2026-12-09)
+        - Checkout Page, Etsy fees 2026 (third party) (https://checkoutpage.com/blog/etsy-fees, read 2026-12-09)
+rubric:
+  - Every volume is stated as an assumption with a reason.
+  - Fee figures name their source and the date they were read.

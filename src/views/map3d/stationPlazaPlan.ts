@@ -1,7 +1,7 @@
 import type {Rect,Scene3D} from './scene';
 import {distanceToRoad} from './highway';
 import {TRANSPORT} from './transportScale';
-import {stadiumCrown} from './stadiumGeometry';
+import {stadiumCrown} from './stadiumShape';
 import {AGENT_BODY,SEAT_HEIGHT,passWidth,seatedClearHeight} from './agentBody';
 type Pt=[number,number];
 /**

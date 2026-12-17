@@ -45,7 +45,7 @@ const listOf = (block, k) => {
   for (const l of block.slice(m.index + m[0].length + 1).split('\n')) { const d = l.match(/^( +)- (.+)$/); if (!d || d[1].length <= m[1].length) break; out.push(clean(d[2])); }
   return out.slice(0, 12);
 };
-// KPIs under registry.goals.kpis: "- name: ..." items with kind, target, target_value, unit and basis lines.
+// KPIs under registry.goals.kpis: "- name: ..." items with kind, target, target_value, unit, basis and measure lines.
 const kpisOf = (block) => {
   const m = block.match(/^( +)kpis:[ \t]*$/m); if (!m) return [];
   const out = []; let cur = null;
@@ -55,7 +55,7 @@ const kpisOf = (block) => {
     const d = l.match(/^\s+- (\w+):\s*(.*)$/); if (d) { cur = { [d[1]]: clean(d[2]) }; out.push(cur); continue; }
     const kv = l.match(/^\s+(\w+):\s*(.*)$/); if (kv && cur) cur[kv[1]] = clean(kv[2]);
   }
-  return out.filter((k) => k.name).slice(0, 8).map((k) => ({ name: k.name.slice(0, 160), kind: k.kind || '', target: (k.target || '').slice(0, 200), targetValue: k.target_value || '', unit: k.unit || '', basis: (k.basis || '').slice(0, 200) }));
+  return out.filter((k) => k.name).slice(0, 8).map((k) => ({ name: k.name.slice(0, 160), kind: k.kind || '', target: (k.target || '').slice(0, 200), targetValue: k.target_value || '', unit: k.unit || '', basis: (k.basis || '').slice(0, 200), measure: (k.measure || '').slice(0, 40) }));
 };
 const entries = [];
 const unread = [];
@@ -105,7 +105,8 @@ try {
   for (const m of t.matchAll(/\{ id: "([\w-]+)", name: "([^"]+)", purpose: "([^"]+)", agents: \[([^\]]*)\](?:, skills: \[([^\]]*)\])?/g)) teams.push({ id: m[1], name: m[2], purpose: m[3], agents: [...m[4].matchAll(/"([\w-]+)"/g)].map((x) => x[1]), skills: [...(m[5] || '').matchAll(/"([\w-]+)"/g)].map((x) => x[1]) });
 } catch (e) { /* not reachable: reports say the team is unknown */ }
 if (!teams.length) teamsSource = 'Not read: src/catalog/essentialRoles.ts was not reachable';
-const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted;
+// A signed start from Atlas (Run now, node "Atlas Start") is a hand run too: every agent reports.
+const isManual = ['test', 'manual'].includes($execution.mode) || !!$('Run by Hand').isExecuted || !!$('Atlas Start').isExecuted;
 const now = DateTime.now().setZone(TZ);
 const nowMin = now.hour * 60 + now.minute;
 const toMin = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };

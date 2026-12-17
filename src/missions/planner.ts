@@ -44,7 +44,12 @@ export interface ValidRequest {
   /** Known, non-local work kinds a planning model suggested; [] when none. */
   suggestedWork: string[];
   classification: MissionClassification;
+  /** The objective's goal code, or null for a mission not tied to an objective. */
+  goalCode: string | null;
 }
+
+/** A strategic objective's code, as atlas.goals stores it (BJR-001, LSD-002...). */
+export const GOAL_CODE = /^[A-Z]{2,4}-[0-9]{3}$/;
 
 /** The request itself, before any plan. */
 export function validateMissionRequest(
@@ -126,7 +131,13 @@ export function validateMissionRequest(
         .slice(0, 8)
         .map((c) => c.slice(0, 300))
     : [];
-  let autonomy: MissionAutonomy = DEFAULT_MISSION_AUTONOMY;
+  let goalCode: string | null = null;
+  if (o.goalCode !== undefined && o.goalCode !== null && (o.goalCode as unknown) !== "") {
+    if (typeof o.goalCode === "string" && GOAL_CODE.test(o.goalCode)) goalCode = o.goalCode;
+    else problems.push("The objective code isn't one Atlas knows (like BJR-001).");
+  }
+  // A mission working towards a strategic objective starts at Level 1 (advisory) unless Khaneil picks another.
+  let autonomy: MissionAutonomy = goalCode ? 1 : DEFAULT_MISSION_AUTONOMY;
   if (o.autonomy !== undefined && o.autonomy !== null) {
     const a = Number(o.autonomy);
     if (a === 1 || a === 2 || a === 3) autonomy = a;
@@ -154,6 +165,7 @@ export function validateMissionRequest(
           mode,
           suggestedWork,
           classification: o.classification === "personal" ? "personal" : "business",
+          goalCode,
         },
       };
 }

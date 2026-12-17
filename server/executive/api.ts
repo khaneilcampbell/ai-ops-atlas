@@ -6,6 +6,7 @@
 //     POST goals/<id>/pause | resume | cancel
 //     POST tick                 "Check now": the same reconciliation the schedule runs
 //     GET  engineering          Engineering Operations: incidents, executions, QA, pull requests, costs
+//   /api/hooks/app/executive/*  the Mac app, with its website sync key (forApp, a fixed list of the above)
 //   /api/hooks/executive-result  n8n: ATLAS_WORKFLOW_RESULT / ATLAS_EXECUTIVE_ERROR (N8N_BRIDGE_CALLBACK_TOKEN)
 //   /api/hooks/executive-tick    n8n schedule: ATLAS_EXECUTIVE_SCHEDULE (same key); also sweeps for missed CI failures
 //   /api/hooks/engineering-result the runner's report job (ATLAS_ENGINEERING_CALLBACK_TOKEN)
@@ -16,6 +17,7 @@ import { MAX_RESULT_BYTES, parseResult } from "../../src/executive/control/contr
 import { isUuid } from "../../src/data/records";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "../data/db";
 import { reply } from "../http";
+import { EXECUTIVE_CHANGES, noteChange } from "../changes";
 import { bearerOk, type D1 } from "../live";
 import { stopRefusal } from "../opsControl";
 import { advance, cancelGoal, ExecRefusal, overview, pauseGoal, receiveResult, resumeGoal, submitGoal, tick, type Deps, type ExecutionAdapter } from "./engine";
@@ -47,6 +49,8 @@ export interface Seams {
   now?: () => number;
   names?: Map<string, string>;
   github?: GithubReader;
+  /** Where change notices go (AGDC-001); the site's LIVE feed by default. */
+  changes?: D1;
 }
 
 const MAX_BODY = 8_000;
@@ -105,7 +109,7 @@ function failure(e: unknown): Response {
   throw e;
 }
 
-export async function forOwner(req: Request, env: ExecutiveEnv, path: string, seams: Seams = {}): Promise<Response> {
+async function ownerRoute(req: Request, env: ExecutiveEnv, path: string, seams: Seams): Promise<Response> {
   const owner = (req.headers.get("cf-access-authenticated-user-email") ?? "Khaneil").slice(0, 120);
   const parts = path.split("/").filter(Boolean);
   try {
@@ -143,7 +147,7 @@ export async function forOwner(req: Request, env: ExecutiveEnv, path: string, se
 /** n8n's calls. The callback key is the one the step runner already uses (N8N_BRIDGE_CALLBACK_TOKEN). */
 const callbackConfigured = (env: ExecutiveEnv) => (env.ATLAS_ENGINEERING_CALLBACK_TOKEN ?? "").trim().length >= 32;
 
-export async function forHook(req: Request, env: ExecutiveEnv, which: "result" | "tick" | "engineering-result", seams: Seams = {}): Promise<Response> {
+async function hookRoute(req: Request, env: ExecutiveEnv, which: "result" | "tick" | "engineering-result", seams: Seams): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
   if (which === "engineering-result") {
     // The repository runner's report job. Its own key, so it can only post engineering results, and
@@ -188,6 +192,58 @@ export async function forHook(req: Request, env: ExecutiveEnv, which: "result" |
   } catch (e) {
     return failure(e);
   }
+}
+
+/** Khaneil's Executive routes. A write that succeeds adds a change notice to the live feed (AGDC-001). */
+export async function forOwner(req: Request, env: ExecutiveEnv, path: string, seams: Seams = {}): Promise<Response> {
+  const res = await ownerRoute(req, env, path, seams);
+  if (req.method === "POST" && res.status < 400) await noteChange(seams.changes ?? env.LIVE, EXECUTIVE_CHANGES, "executive.owner");
+  return res;
+}
+
+const APP_GOAL_ACTIONS: ReadonlySet<string> = new Set(["pause", "resume", "cancel", "advance"]);
+
+/**
+ * The Mac app's Executive and Engineering Operations routes, as a path under
+ * /api/hooks/app/executive, mapped to the owner route they run, or null for anything else:
+ *   GET  ""            → overview        GET  engineering → engineering
+ *   POST goals         → goals           POST tick        → tick
+ *   POST goals/<id>/pause | resume | cancel | advance
+ * src-tauri/src/live.rs app_read_path and app_action_path keep the same list.
+ */
+export function appExecutiveRoute(method: string, sub: string): string | null {
+  const m = method.toUpperCase();
+  const parts = sub.split("/");
+  if (m === "GET") return sub === "" ? "overview" : sub === "engineering" ? "engineering" : null;
+  if (m !== "POST") return null;
+  if (sub === "goals" || sub === "tick") return sub;
+  if (parts.length === 3 && parts[0] === "goals" && isUuid(parts[1]) && APP_GOAL_ACTIONS.has(parts[2])) return `goals/${parts[1].toLowerCase()}/${parts[2]}`;
+  return null;
+}
+
+/**
+ * /api/hooks/app/executive[/<sub>]: Khaneil's Executive and Engineering Operations from the Mac app,
+ * which has no Access session. It sends the website sync key it keeps in the Keychain, after Touch ID
+ * on the Mac for anything that changes a goal. Only appExecutiveRoute's list runs, through the same
+ * owner routes as the web page, so the engine's checks, caps, emergency stop and change notices apply.
+ */
+export async function forApp(req: Request, env: ExecutiveEnv & { USAGE_SYNC_TOKEN?: string }, seams: Seams = {}, sub = ""): Promise<Response> {
+  const method = req.method.toUpperCase();
+  if (method !== "GET" && method !== "POST") return reply(405, { message: "Use GET or POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  const route = appExecutiveRoute(method, sub);
+  if (!route) return reply(404, { message: "The Mac app can't do that Executive action." });
+  const headers = { "content-type": "application/json", "cf-access-authenticated-user-email": "Khaneil (Mac app)" };
+  const forward = method === "GET" ? new Request(req.url, { method, headers }) : new Request(req.url, { method, headers, body: await req.text() });
+  return forOwner(forward, env, route, seams);
+}
+
+/** n8n's and the runner's calls. A result or tick that succeeds adds a change notice too. */
+export async function forHook(req: Request, env: ExecutiveEnv, which: "result" | "tick" | "engineering-result", seams: Seams = {}): Promise<Response> {
+  const res = await hookRoute(req, env, which, seams);
+  if (res.status < 400) await noteChange(seams.changes ?? env.LIVE, EXECUTIVE_CHANGES, `executive.${which}`);
+  return res;
 }
 
 /** A verified GitHub App delivery (server/live.ts checked the signature). Runs after the reply. */

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { changeGoalStatus, confirmGoal, recordMeasurement } from "../../strategy/client";
+import { changeGoalStatus, confirmGoal, recordMeasurement, rewordGoal } from "../../strategy/client";
 import type { StrategySeed } from "../../strategy/seeds";
 import type { StatusAction } from "../../strategy/stored";
 
@@ -47,6 +47,8 @@ export function ConfirmForm({ goal, edit }: { goal: StrategySeed; edit: EditCont
   const [budget, setBudget] = useState("");
   const { busy, note, run } = useSave(edit.onSaved);
   const structure = goal.level === "vision" || goal.level === "domain";
+  // A confirmed goal keeps its stored target, date and budget; "Edit wording" changes only the words.
+  const rewording = !structure && goal.status !== "proposed";
   if (!edit.canEdit) return <p className="cc-meta ls-edit-where">Confirm and edit goals on the signed-in Atlas web page.</p>;
   if (!open)
     return (
@@ -55,6 +57,10 @@ export function ConfirmForm({ goal, edit }: { goal: StrategySeed; edit: EditCont
       </button>
     );
   const submit = () => {
+    if (rewording) {
+      if (!title.trim()) return void run(async () => ({ ok: false, message: "Enter a title." }));
+      return void run(() => rewordGoal(goal.code, { title: title.trim(), description: description.trim() || null }));
+    }
     const t = numberOrNull(target);
     const b = numberOrNull(baseline);
     const u = numberOrNull(budget);
@@ -66,10 +72,10 @@ export function ConfirmForm({ goal, edit }: { goal: StrategySeed; edit: EditCont
   };
   const unit = goal.metricUnit === "usd" ? "USD" : goal.metricUnit;
   return (
-    <form className="ls-form" onSubmit={(e) => (e.preventDefault(), submit())} aria-label={`Confirm ${goal.code}`}>
+    <form className="ls-form" onSubmit={(e) => (e.preventDefault(), submit())} aria-label={`${rewording ? "Edit" : "Confirm"} ${goal.code}`}>
       <label>Title<input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></label>
       <label>Description<textarea value={description} maxLength={4000} rows={3} onChange={(e) => setDescription(e.target.value)} /></label>
-      {!structure && (
+      {!structure && !rewording && (
         <div className="ls-form-row">
           <label>Target date<input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} /></label>
           {goal.metricUnit && <label>Target ({unit})<input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} /></label>}

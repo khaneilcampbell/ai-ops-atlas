@@ -15,6 +15,7 @@ import { AdvisorTab } from "./AdvisorTab";
 import { FinanceTab } from "./FinanceTab";
 import { GoalsTab } from "./GoalsTab";
 import { ImpactTab } from "./ImpactTab";
+import { ObjectivesTab } from "./ObjectivesTab";
 import { OverviewTab } from "./OverviewTab";
 import { PipelineTab } from "./PipelineTab";
 import { ProductsTab } from "./ProductsTab";
@@ -28,6 +29,7 @@ import "../../styles/business.css";
 
 const TABS = [
   { id: "overview", label: "Overview" },
+  { id: "objectives", label: "Strategic objectives" },
   { id: "goals", label: "Goals" },
   { id: "pipeline", label: "Leads & customers" },
   { id: "products", label: "Products" },
@@ -112,7 +114,8 @@ export function BusinessView() {
         {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => go(t.id)}>{t.label}</button>)}
       </div>
 
-      {tab === "overview" && <OverviewTab o={o} filter={filter} go={go} />}
+      {tab === "overview" && <OverviewTab o={o} filter={filter} go={go} products={data.products} />}
+      {tab === "objectives" && <ObjectivesTab data={data} agentName={agentName} />}
       {tab === "goals" && <GoalsTab o={o} data={data} filter={filter} agentName={agentName} />}
       {tab === "pipeline" && <PipelineTab data={data} o={o} filter={filter} agentName={agentName} />}
       {tab === "products" && <ProductsTab data={data} filter={filter} />}

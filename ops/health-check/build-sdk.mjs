@@ -4,6 +4,7 @@
 // then paste the file into n8n (validate_workflow + update_workflow). Credentials are the existing ones.
 import { writeFileSync } from 'node:fs';
 import { n8nCode, N8N_BASE } from './build-n8n.mjs';
+import { atlasStartSdk, atlasStartSdkWire } from '../n8n/atlas-start.mjs';
 
 const ATLAS = 'https://ai-ops-atlas.pages.dev';
 export function sdkSource() {
@@ -21,12 +22,16 @@ export function sdkSource() {
 
 const daily = trigger({ type: "n8n-nodes-base.scheduleTrigger", version: 1.2, config: { name: "Daily 07:15 New York", parameters: { rule: { interval: [{ field: "cronExpression", expression: "15 7 * * *" }] } } } });
 const byHand = trigger({ type: "n8n-nodes-base.manualTrigger", version: 1, config: { name: "Run by hand" } });
+// Run now in Atlas (signed start, src/n8n/startable.ts key "health-check"): same path as a hand run.
+${atlasStartSdk('health-check', [0, 400])}
 
 const health = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Read Atlas health", onError: "continueRegularOutput", parameters: { method: "GET", url: "${ATLAS}/api/hooks/health", authentication: "genericCredentialType", genericAuthType: "httpBearerAuth", options: ${R} }, credentials: { httpBearerAuth: { id: "UNXLgEDNnHMOKO4x", name: "Atlas Sync" } } } });
 const n8nWorkflows = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Read n8n workflows", executeOnce: true, onError: "continueRegularOutput", parameters: { method: "GET", url: "${N8N_BASE}/api/v1/workflows?limit=250", authentication: "predefinedCredentialType", nodeCredentialType: "n8nApi", options: ${R} }, credentials: { n8nApi: { id: "qIDVXcqdYYtjMVoT", name: "n8n account" } } } });
 const n8nExecutions = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Read n8n executions", executeOnce: true, onError: "continueRegularOutput", parameters: { method: "GET", url: "${N8N_BASE}/api/v1/executions?limit=250", authentication: "predefinedCredentialType", nodeCredentialType: "n8nApi", options: ${R} }, credentials: { n8nApi: { id: "qIDVXcqdYYtjMVoT", name: "n8n account" } } } });
 const planGithub = node({ type: "n8n-nodes-base.code", version: 2, config: { name: "Plan GitHub reads", executeOnce: true, parameters: { jsCode: ${js('Plan GitHub reads')} } } });
 const github = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Read GitHub CI", onError: "continueRegularOutput", parameters: { method: "GET", url: expr("{{ $json.url }}"), authentication: "predefinedCredentialType", nodeCredentialType: "githubOAuth2Api", sendHeaders: true, headerParameters: { parameters: [{ name: "accept", value: "application/vnd.github+json" }, { name: "x-github-api-version", value: "2022-11-28" }] }, options: ${R} }, credentials: { githubOAuth2Api: { id: "iISaOB2UuBq5A7zz", name: "GitHub account" } } } });
+const planFeeds = node({ type: "n8n-nodes-base.code", version: 2, config: { name: "Plan feed reads", executeOnce: true, parameters: { jsCode: ${js('Plan feed reads')} } } });
+const feedRuns = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Read feed runs", onError: "continueRegularOutput", parameters: { method: "GET", url: expr("{{ $json.url }}"), authentication: "predefinedCredentialType", nodeCredentialType: "n8nApi", options: ${R} }, credentials: { n8nApi: { id: "qIDVXcqdYYtjMVoT", name: "n8n account" } } } });
 const analyze = node({ type: "n8n-nodes-base.code", version: 2, config: { name: "Analyze", parameters: { jsCode: ${js('Analyze')} } } });
 const needsClaude = ifElse({ version: 2.2, config: { name: "Findings to explain?", parameters: { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "loose" }, conditions: [{ leftValue: expr("{{ $json.needsClaude }}"), operator: { type: "boolean", operation: "true", singleValue: true } }], combinator: "and" } } } });
 const askClaude = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, config: { name: "Ask Claude", onError: "continueRegularOutput", parameters: { method: "POST", url: "https://api.anthropic.com/v1/messages", authentication: "predefinedCredentialType", nodeCredentialType: "anthropicApi", sendHeaders: true, headerParameters: { parameters: [{ name: "anthropic-version", value: "2023-06-01" }] }, sendBody: true, specifyBody: "json", jsonBody: expr("{{ JSON.stringify($json.claudeBody) }}"), options: { response: { response: { fullResponse: true, neverError: true } }, timeout: 120000 } }, credentials: { anthropicApi: { id: "i2Qnw0322lJu6UAf", name: "Anthropic (Benjaire)" } } } });
@@ -38,7 +43,8 @@ const runRecord = node({ type: "n8n-nodes-base.httpRequest", version: 4.2, confi
 export default workflow("atlas-system-health-check", "Atlas · System Health Check")
   .add(daily).to(health)
   .add(byHand).to(health)
-  .add(health).to(n8nWorkflows).to(n8nExecutions).to(planGithub).to(github).to(analyze)
+${atlasStartSdkWire('health')}
+  .add(health).to(n8nWorkflows).to(n8nExecutions).to(planGithub).to(github).to(planFeeds).to(feedRuns).to(analyze)
   .to(needsClaude.onTrue(askClaude.to(buildFiles)).onFalse(buildFiles))
   .add(buildFiles).to(toLibrary).to(runSummary).to(runRecord);
 `;

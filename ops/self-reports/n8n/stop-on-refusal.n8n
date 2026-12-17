@@ -1,0 +1,14 @@
+// ==== Stop If Atlas Refused (n8n Code node, last, after Append Run Log). The run log row is already
+// saved; this turns any Atlas refusal of the run mirror into a failed execution, so the workflow's
+// error workflow (Flow · 0 Error alerts) emails ops and the Task desk files a task. Before this node a
+// refused batch only reached the sheet, and the execution stayed green: from Dec 7 to Dec 10 Atlas
+// refused every goal-linked batch with HTTP 400 and nobody was told
+// (docs/operations/incidents/2026-12-07-run-recorder.md).
+if (!$('Record Runs in Atlas').isExecuted) return $input.all();
+const failed = $('Record Runs in Atlas').all().map((i, n) => ({ n: n + 1, r: i.json || {} })).filter(({ r }) => r.statusCode !== 200);
+if (failed.length) {
+  const first = failed[0].r;
+  throw new Error('Atlas refused ' + failed.length + ' run batch(es); batch ' + failed[0].n + ' answered ' + (first.statusCode || 'nothing') +
+    (first.body && first.body.message ? ': ' + String(first.body.message).slice(0, 160) : '') + '. Runs were not recorded. The run log row has the details.');
+}
+return $input.all();

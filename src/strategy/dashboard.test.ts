@@ -61,7 +61,7 @@ describe("KPI cards", () => {
   });
 
   it("report objectives completed only once some are confirmed", () => {
-    expect(card(input(), "objectives_completed").value).toMatchObject({ kind: "missing", reason: expect.stringContaining("11 drafts") });
+    expect(card(input(), "objectives_completed").value).toMatchObject({ kind: "missing", reason: expect.stringContaining("10 drafts") });
   });
 });
 

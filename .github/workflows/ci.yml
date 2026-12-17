@@ -25,6 +25,18 @@ jobs:
     name: Frontend (types, tests, build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A real PostgreSQL for the *.pg.test.ts files, which run the data API through the site's own
+    # postgres.js settings. PGlite (the other tests) accepts things the real driver refuses: that gap
+    # hid the Dec 7 run recorder outage (docs/operations/incidents/2026-12-07-run-recorder.md).
+    # Throwaway, no secrets, nothing leaves the runner.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +63,8 @@ jobs:
         run: npm run typecheck
       - if: steps.scope.outputs.docs_only != 'true'
         run: npm test
+        env:
+          ATLAS_TEST_PG_ADMIN_URL: postgres://postgres:test@localhost:5432/postgres
       - if: steps.scope.outputs.docs_only != 'true'
         run: python3 -m unittest discover -s ops/benjaire-production -p 'test_*.py'
       # typecheck above already ran `tsc -b`, so both bundles go straight to Vite (npm run build and

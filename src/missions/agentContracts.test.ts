@@ -23,6 +23,7 @@ const play = (over: Partial<ContractPlay> = {}): ContractPlay => ({
   key: "weekly-revenue",
   title: "Measure weekly revenue",
   serves: ["LS-004"],
+  kind: "standing",
   level: "observe",
   evidence: { state: "planned" },
   trigger: "schedule",
@@ -131,7 +132,8 @@ describe("agent mission contracts in the catalog", () => {
   });
 
   it("name the goal owners that can't act on their own goal yet", () => {
-    expect(ownersWithoutExecution(agents).map((o) => o.agentId).sort()).toEqual(["benjaire-ops-monitor", "site-builder"]);
+    // Nina (site-builder) acts on LS-007 since 2026-12-07: the evidence chain draft configures her publish-evidence play.
+    expect(ownersWithoutExecution(agents).map((o) => o.agentId).sort()).toEqual(["benjaire-ops-monitor"]);
   });
 
   it("attribute a run to a goal only when exactly one play serving one goal runs it", () => {

@@ -169,6 +169,8 @@ export function summarize(workflows: J[], executions: J[], now: number): N8nWork
         schedules: scheduleRules(w.nodes),
         timezone: typeof w.settings?.timezone === "string" && w.settings.timezone !== "DEFAULT" ? w.settings.timezone : null,
         savesSuccess: w.settings?.saveDataSuccessExecution !== "none",
+        savesErrors: w.settings?.saveDataErrorExecution !== "none",
+        alertsOnFailure: typeof w.settings?.errorWorkflow === "string" && w.settings.errorWorkflow.trim() !== "" && w.settings.errorWorkflow !== "DEFAULT",
         tools: toolsOf(w.nodes),
       };
     })

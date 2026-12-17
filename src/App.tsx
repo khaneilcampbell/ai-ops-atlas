@@ -16,7 +16,6 @@ import { useAutoPush } from "./usage/sync";
 import { useLiveFeed } from "./live/feed";
 import { LivePill } from "./components/LivePill";
 import { UpdateButton } from "./components/UpdateButton";
-import { RadioButton } from "./components/radio/RadioButton";
 import { VaultLockedPill } from "./components/VaultGate";
 import { PHONE_QUERY, useMedia } from "./lib/media";
 import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state";
@@ -45,6 +44,7 @@ const ReposView = lazy(() => import("./views/Repos").then((m) => ({ default: m.R
 const SettingsView = lazy(() => import("./views/Settings").then((m) => ({ default: m.SettingsView })));
 const IntelligenceView = lazy(() => import("./views/Intelligence").then((m) => ({ default: m.IntelligenceView })));
 const ProjectsView = lazy(() => import("./views/Projects").then((m) => ({ default: m.ProjectsView })));
+const IntelligenceExplorerView = lazy(() => import("./views/intel/IntelligenceExplorer").then((m) => ({ default: m.IntelligenceExplorerView })));
 const GuideView = lazy(() => import("./views/Guide").then((m) => ({ default: m.GuideView })));
 const UsageView = lazy(() => import("./views/Usage").then((m) => ({ default: m.UsageView })));
 const TaskCenterView = lazy(() => import("./views/tasks/TaskCenter").then((m) => ({ default: m.TaskCenterView })));
@@ -58,8 +58,8 @@ const PHONE_BAR: { view: View; label: string; icon: IconName }[] = [
   { view: "map", label: "Map", icon: "map" },
   { view: "agents", label: "Agents", icon: "agents" },
   { view: "overview", label: "Mission", icon: "overview" },
-  // Intel, as in the sidebar, opening on its first tab (the Overview guide); Activity is one of its tabs.
-  { view: "guide", label: "Intel", icon: "spark" },
+  // Intel, as in the sidebar, opening on its first tab (the Explorer); Activity is one of its tabs.
+  { view: "explorer", label: "Intel", icon: "spark" },
 ];
 
 /** The page a section opens on remembers the tab used last this session. */
@@ -158,7 +158,6 @@ export default function App() {
           <span className="sync-evidence"><b>{refreshing ? "Refreshing…" : lastFetched ? `Latest ${relative(lastFetched)}` : "Not synced"}</b><small>{syncFailing ? `${sync.failing.length}/${trackedRepositories.size} failed to sync` : `${loadedRepositories}/${trackedRepositories.size} repositories loaded`}</small></span>
         </div>
         {platform !== "Desktop" && <span className="platform-label" title={platform === "Local preview" ? "Local preview · public GitHub data only. Private repository access is configured in the desktop app or hosted server." : `${platform} · connection settings apply to this version`}>{platform}</span>}
-        <RadioButton />
         <LivePill />
         <AlertPill open={alerts} />
         <VaultLockedPill />
@@ -232,6 +231,7 @@ export default function App() {
           {view === "automations" && <AgentsView key="automations" kind="automations" />}
           {/* Intel → Repositories: repository intelligence, then the repositories read from GitHub. */}
           {view === "repos" && <><IntelligenceView /><ReposView /></>}
+          {view === "explorer" && <IntelligenceExplorerView />}
           {view === "guide" && <GuideView />}
           {view === "intel" && <AtlasIntelligenceView />}
           {view === "intel-api" && <AtlasApiView />}

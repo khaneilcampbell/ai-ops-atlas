@@ -11,7 +11,7 @@ import { PERIMETER_RAIL, loopPoint, type PerimeterRailPlan } from "./perimeterRa
 import { along, commuterRoute, type CommuterRoute } from "./railCommuters";
 import { ENTRANCE, type Pt3 } from "./roads";
 import { TERRACE_H, type Scene3D } from "./scene";
-import { stadiumGate } from "./stadiumGeometry";
+import { stadiumGate } from "./stadiumShape";
 import { WHEEL, WHEEL_CABIN } from "./stationPlazaPlan";
 import { buildStreetGraph, streetLines, streetRoute, type StreetGraph } from "./streetGraph";
 import { TRAVEL, TRAVEL_CLOCK, travelPlan } from "./travelLoops";

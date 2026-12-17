@@ -1,0 +1,1 @@
+- 2026-12-08 · Updated a small JSON library in the Mac app to a fixed version, so the security check passes again on every pull request (#658)

@@ -1,6 +1,6 @@
 import {airportTrafficKeepOut,airportPoint,airportFootprint,airportPublicPath,type AirportPlan} from './airport';
 import type {StadiumPlan} from './stadiumPlan';
-import {stadiumGate} from './stadiumGeometry';
+import {stadiumGate} from './stadiumShape';
 import {routeAround} from './routing';
 import {pathClear,type Box,type Pt} from './roads';
 export interface DistrictConnection {id:string;road:Pt[];walk:Pt[];

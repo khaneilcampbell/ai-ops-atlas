@@ -8,6 +8,7 @@ import { TASK_PRIORITIES, TASK_SOURCES, TASK_STATUSES } from "../tasks/types";
 import type { PendingApprovalRow, StoredDecisionRow } from "../strategy/decisions";
 import type { StoredGoalRow, StoredMeasurementRow } from "../strategy/stored";
 import type { MemoryOverview } from "./memory";
+import type { Triage, TriageLane } from "../tasks/triage";
 
 /** Where the Atlas database lives (server/data/db.ts; Supabase project "atlas"). Shown in fine print under each database view. */
 export const DATABASE_HOST = 'Supabase Postgres · project "atlas" · via Cloudflare Hyperdrive';
@@ -141,6 +142,13 @@ function checkField(name: string, f: Field, v: unknown): Checked<string | null> 
  * may send any subset. Unknown fields (id, origin, version, timestamps…) are refused, not dropped,
  * so a caller learns it sent something Atlas ignores.
  */
+/** The field changes an approval proposes, or null when its payload is not a field change.
+ *  Decision and mission approvals have no `fields`; reading them blindly broke the Task Center. */
+export function proposedFields(a: Pick<ApprovalRow, "payload">): [string, unknown][] | null {
+  const fields = (a.payload as { fields?: unknown } | null)?.fields;
+  return fields && typeof fields === "object" && !Array.isArray(fields) ? Object.entries(fields) : null;
+}
+
 export function checkFields(table: FactTable, input: unknown, mode: "create" | "update"): Checked<Values> {
   if (!isObject(input)) return { ok: false, error: "fields must be an object." };
   const spec = TABLES[table];
@@ -371,8 +379,9 @@ export interface ApprovalRow {
   requested_by: string;
   target_table: FactTable | null;
   target_id: string | null;
-  /** fact_change only: the fields the agent wants to change, and the record version it saw. */
-  payload: { fields: Values; baseVersion: number } | null;
+  /** fact_change: the fields the agent wants to change, and the record version it saw. Other kinds
+   *  (a bound decision, a mission approval) carry their own shape, so read it through proposedFields. */
+  payload: { fields: Values; baseVersion: number } | Record<string, unknown> | null;
   run_id: string | null;
   task_id: string | null;
   project_id: string | null;
@@ -406,4 +415,27 @@ export interface DataOverview {
   memory?: MemoryOverview | null;
   /** Life Strategy goals and measurements (migration 0007), so the Mac app shows what was confirmed on the web. */
   strategy?: { goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null } | null;
+  /** Benjaire's stored objectives (migration 0007), so the Mac app shows what was activated on the web. */
+  objectives?: ObjectiveGoalRow[] | null;
+  /** Every open database task with its owner and reason (src/tasks/triage.ts). Absent on an older site. */
+  waiting?: { tasks: WaitingTaskRow[]; counts: Record<TriageLane, number> };
+}
+
+/** One open task as the triage rules sorted it. */
+export interface WaitingTaskRow extends Triage {
+  title: string;
+  status: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** A Benjaire objective stored as an atlas.goals row (src/business/objectiveActivation.ts). */
+export interface ObjectiveGoalRow {
+  id: string;
+  code: string;
+  status: string;
+  target_date: string | null;
+  budget_limit_usd: string | number | null;
+  /** YYYY-MM-DD in New York when Khaneil activated it. */
+  activated_on?: string | null;
 }

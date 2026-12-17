@@ -6,7 +6,14 @@ const trimN8n = (r) => (r && r.body ? { statusCode: r.statusCode, body: { data: 
 const plans = $('Plan GitHub reads').all().map((i) => i.json);
 const answers = $('Read GitHub CI').all().map((i) => i.json);
 const github = plans.map((p, i) => { const a = answers[i] || {}; return { repo: p.repo, branch: p.branch, statusCode: a.statusCode, body: a.body ? { workflow_runs: (a.body.workflow_runs || []).map((r) => ({ id: r.id, name: r.name, head_branch: r.head_branch, status: r.status, conclusion: r.conclusion, created_at: r.created_at, html_url: r.html_url })) } : null }; });
-const input = { nowMs: Date.now(), n8nBase: N8N_BASE, selfId: $workflow.id, catalogN8n: CATALOG_N8N,
+const feedPlans = (() => { try { return $('Plan feed reads').all().map((i) => i.json); } catch (e) { return []; } })();
+const feedAnswers = (() => { try { return $('Read feed runs').all().map((i) => i.json); } catch (e) { return []; } })();
+const feeds = WATCHED_FEEDS.map((w) => {
+  const pick = (kind) => { const i = feedPlans.findIndex((p) => p.id === w.id && p.kind === kind); const a = i >= 0 ? feedAnswers[i] : null; return a ? { statusCode: a.statusCode, body: a.body } : null; };
+  const wf = pick('workflow'), ex = pick('executions');
+  return { id: w.id, workflow: wf && wf.body ? { statusCode: wf.statusCode, body: { active: !!wf.body.active } } : wf, executions: trimN8n(ex) };
+});
+const input = { feeds, nowMs: Date.now(), n8nBase: N8N_BASE, selfId: $workflow.id, catalogN8n: CATALOG_N8N,
   health: one('Read Atlas health'), n8nWorkflows: trimN8n(one('Read n8n workflows')), n8nExecutions: trimN8n(one('Read n8n executions')), github };
 const a = analyze(input);
 return [{ json: { startedAt: new Date($execution.startedAt || Date.now()).toISOString(), mode: ran('Run by hand') ? 'manual' : 'scheduled', analysis: { sources: a.sources, findings: a.findings, workflowsAnalyzed: a.workflowsAnalyzed },

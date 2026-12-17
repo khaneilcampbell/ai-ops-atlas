@@ -8,6 +8,7 @@ import type { Db } from "./db";
 const CORE = readFileSync(new URL("../../db/migrations/0001_atlas_core.sql", import.meta.url), "utf8");
 const MEMORY = readFileSync(new URL("../../db/migrations/0003_agent_memory.sql", import.meta.url), "utf8");
 const MISSIONS = readFileSync(new URL("../../db/migrations/0005_missions.sql", import.meta.url), "utf8");
+const PAYMENTS = readFileSync(new URL("../../db/migrations/0018_commerce_payments.sql", import.meta.url), "utf8");
 const WRITER = "w".repeat(40), REPORTS = "r".repeat(40);
 const ENV: DataEnv = { ATLAS_DATA_KEYS: `task-writer:${WRITER},self-reports:${REPORTS}` };
 let pg: PGlite;
@@ -86,6 +87,39 @@ describe("reports/agents", () => {
     expect((json as { workRecorded?: boolean }).workRecorded).toBe(true);
     expect(json.agents!.find((a) => a.catalogId === "owner")).toBeUndefined();
     expect(json.agents!.find((a) => a.catalogId === "site-builder")).toMatchObject({ tasksAssigned: 2, tasksCompleted: 1, tasksBlocked: 1, tasksFailed: 0, goalTasks: 2, deliverables: 1, deliverablesVerified: 1, goalRuns: 1, approvalsPending: 1 });
+    // Deliverables by identifier only: mission code, key, goal area. Never a title or the goal's wording.
+    const listed = json.agents!.find((a) => a.catalogId === "site-builder")!.recentDeliverables as Record<string, unknown>[];
+    expect(listed).toEqual([expect.objectContaining({ mission: "ATLAS-001", key: "copy", version: 1, format: "md", verified: true, goalArea: "career", goalPriority: "medium" })]);
+    expect(JSON.stringify(json)).not.toMatch(/Grow the site|Site refresh|Copy"/);
+  });
+
+  it("reports verified sales from the Stripe ledger: unknown without the table, counted with it, never buyer details", async () => {
+    let { json } = await get(REPORTS);
+    expect((json as { commerce?: unknown }).commerce).toBeNull();
+    await pg.exec(PAYMENTS);
+    ({ json } = await get(REPORTS));
+    expect((json as { commerce?: unknown }).commerce).toMatchObject({ ledger: true, rowsEver: 0, liveOrders: 0, netCents: 0, lastPaidOn: null });
+    const pay = (ref: string, live: boolean, gross: number, refund: number) =>
+      db.query("INSERT INTO atlas.commerce_payments (provider, order_ref, paid_on, currency, gross_cents, refund_cents, livemode, verified_by, verified_at) VALUES ('stripe', $1, current_date, 'usd', $2, $3, $4, 'stripe-sales-feed', now())", [ref, gross, refund, live]);
+    await pay("cs_live_a1", true, 5000, 0);
+    await pay("cs_live_a2", true, 700, 700);
+    await pay("cs_test_a3", false, 9900, 0);
+    ({ json } = await get(REPORTS));
+    expect((json as { commerce?: unknown }).commerce).toMatchObject({ rowsEver: 3, liveOrders: 1, netCents: 5000, currencies: ["usd"] });
+    expect(JSON.stringify(json)).not.toMatch(/cs_live|cs_test/);
+  });
+
+  it("works with the live server's client, which returns arrays as text (postgres.js with fetch_types off)", async () => {
+    await pg.exec(PAYMENTS);
+    await db.query("INSERT INTO atlas.commerce_payments (provider, order_ref, paid_on, currency, gross_cents, refund_cents, livemode, verified_by, verified_at) VALUES ('stripe', 'cs_live_b1', current_date, 'usd', 1200, 0, true, 'stripe-sales-feed', now())");
+    const asText = (v: unknown) => (Array.isArray(v) ? `{${v.join(",")}}` : typeof v === "bigint" ? String(v) : v);
+    const textRows = async <T,>(t: string, p: unknown[] = []) =>
+      (await db.query<Record<string, unknown>>(t, p)).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, asText(v)]))) as T[];
+    const live: Db = { query: textRows, tx: (fn) => fn(live) };
+    const req = new Request("https://atlas.test/api/hooks/data/reports/agents", { headers: { authorization: `Bearer ${REPORTS}` } });
+    const res = await forAgent(req, ENV, "reports/agents", { db: live, sink: () => {} });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { commerce?: unknown }).commerce).toMatchObject({ rowsEver: 1, liveOrders: 1, netCents: 1200, currencies: ["usd"] });
   });
 
   it("refuses agent keys without agent reports, and lets Khaneil read it", async () => {

@@ -1,0 +1,31 @@
+# The checks are given an authorizer; in these cases "authorized-agent" holds the skill and others do not.
+cases:
+  - id: scoped-request
+    expect: pass
+    because: Authorized recipient, purpose, expected output, nothing private.
+    output:
+      to_agent: authorized-agent
+      skill: deep-research
+      purpose: Confirm prices for the shortlist before Khaneil picks.
+      inputs: [{ name: Shortlist of 3 products, classification: internal }]
+      boundary: { share: [Product names], never_share: [Supplier quotes] }
+      expected_output: deep-research findings with two sources per price.
+      approved_by_khaneil: false
+  - id: unauthorized-recipient
+    expect: fail
+    because: The recipient is not authorized for the skill.
+    output: { to_agent: some-other-agent, skill: deep-research, purpose: p, inputs: [], boundary: { share: [], never_share: [] }, expected_output: e, approved_by_khaneil: false }
+  - id: private-unapproved
+    expect: fail
+    because: Private data shared without Khaneil's approval.
+    output: { to_agent: authorized-agent, skill: deep-research, purpose: p, inputs: [{ name: Resume, classification: private }], boundary: { share: [], never_share: [] }, expected_output: e, approved_by_khaneil: false }
+  - id: private-approved
+    expect: pass
+    because: Khaneil approved sharing this private input for this request.
+    output: { to_agent: authorized-agent, skill: deep-research, purpose: p, inputs: [{ name: Resume, classification: private }], boundary: { share: [Resume], never_share: [] }, expected_output: e, approved_by_khaneil: true }
+  - id: no-expected-output
+    expect: fail
+    because: The request must say what comes back.
+    output: { to_agent: authorized-agent, skill: deep-research, purpose: p, inputs: [], boundary: { share: [], never_share: [] }, expected_output: "", approved_by_khaneil: false }
+rubric:
+  - The request shares no more than the task needs.

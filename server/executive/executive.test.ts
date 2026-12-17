@@ -6,11 +6,12 @@ import { buildCatalog } from "../../src/catalog/parse";
 import { withDb, type Db } from "../data/db";
 import type { DispatchEnvelope } from "../../src/executive/control/contracts";
 import { advance, cancelGoal, goalView, pauseGoal, receiveResult, resumeGoal, submitGoal, tick, type Deps } from "./engine";
-import { forHook, forOwner, type ExecutiveEnv } from "./api";
+import { appExecutiveRoute, forApp, forHook, forOwner, type ExecutiveEnv } from "./api";
+import type { D1, D1Statement } from "../live";
 import { mockAdapter, resultFor, SAMPLE_URLS, sampleReport, type MockAdapter } from "./mockAdapter";
 import { n8nAdapter } from "./n8nAdapter";
 import { rosterFromFiles } from "./roster";
-import { WORKFLOW_ROUTES } from "../../src/executive/control/contracts";
+import { MISSION_OWNED_HOLD, WORKFLOW_ROUTES } from "../../src/executive/control/contracts";
 
 // The Executive engine against a real PostgreSQL: PGlite by default (both migrations, constraints,
 // triggers and every query run for real), or ATLAS_TEST_DATABASE_URL for the site's own driver.
@@ -62,7 +63,9 @@ const OBJECTIVE = "Research one potential Benjaire AI automation product and pre
 let clock = Date.parse("2026-11-22T12:00:00Z");
 let adapter: MockAdapter;
 let stopReason: string | null;
-const deps = (over: Partial<Deps> = {}): Deps => ({ db, adapter, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, ...over });
+// These tests drive the dispatch machinery the Engineering routes still use, with the research route
+// as the sample. On the site, research belongs to the missions engine (see "proposes research" below).
+const deps = (over: Partial<Deps> = {}): Deps => ({ db, adapter, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, missionOwned: new Set(), ...over });
 
 beforeEach(() => {
   clock = Date.parse("2026-11-22T12:00:00Z");
@@ -405,17 +408,69 @@ describe("owner controls", () => {
 
   it("owner routes: submit, overview, tick", async () => {
     const env: ExecutiveEnv = {};
-    const seams = { db, adapter, roster: async () => ROSTER, stop: async () => null };
+    // AGDC-001: every successful write adds one kinds-only change notice to the live feed; reads and refusals add none.
+    const notices: unknown[][] = [];
+    const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+      bind: (...a: unknown[]) => stmt(sql, a),
+      run: async () => void (sql.startsWith("INSERT") && notices.push(args)),
+      all: async <T,>() => ({ results: [] as T[] }),
+    });
+    const changes: D1 = { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((x) => x.run())) };
+    const seams = { db, adapter, roster: async () => ROSTER, stop: async () => null, changes };
     const call = (method: string, path: string, body?: unknown) =>
       forOwner(new Request(`https://atlas.test/api/executive/${path}`, { method, headers: { "cf-access-authenticated-user-email": "khaneil@example.com", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }), env, path, seams);
     const created = await call("POST", "goals", { objective: OBJECTIVE });
     expect(created.status).toBe(201);
     const o = (await (await call("GET", "overview")).json()) as { goals: { state: string }[]; events: unknown[]; spend: { dispatchesToday: number } };
-    expect(o.goals[0].state).toBe("EXECUTION_MONITORED");
-    expect(o.events.length).toBeGreaterThan(5);
-    expect(o.spend.dispatchesToday).toBe(1);
+    // On the site the Executive proposes research but never sends it: the missions engine owns it.
+    expect(o.goals[0].state).toBe("EXECUTION_AUTHORIZED");
+    expect(o.events.length).toBeGreaterThan(3);
+    expect(o.spend.dispatchesToday).toBe(0);
+    const held = await db.query<{ blocked_reason: string }>("SELECT blocked_reason FROM atlas.exec_tasks WHERE capability = 'research.opportunity_report' ORDER BY plan_key DESC LIMIT 1");
+    expect(held[0].blocked_reason).toBe(MISSION_OWNED_HOLD);
+    expect(adapter.sent).toHaveLength(0);
     expect((await call("POST", "tick")).status).toBe(200);
     expect((await call("POST", "goals", { objective: "" })).status).toBe(400);
+    expect(notices).toHaveLength(2);
+    expect(notices.every((n) => n[2] === "entity_changed" && n[5] === JSON.stringify({ kinds: ["approval", "goal", "run", "task"] }))).toBe(true);
+  });
+
+  it("lets the Mac app run the owner Executive routes with its sync key, and only those", async () => {
+    const SYNC = "s".repeat(40);
+    const env = { USAGE_SYNC_TOKEN: SYNC };
+    const seams = { db, adapter, roster: async () => ROSTER, stop: async () => null };
+    const app = (sub: string, key: string | null = SYNC, method = "GET", body?: unknown) =>
+      forApp(new Request(`https://atlas.test/api/hooks/app/executive/${sub}`, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: key ? { authorization: `Bearer ${key}` } : {} }), env, seams, sub);
+    const created = await app("goals", SYNC, "POST", { objective: OBJECTIVE });
+    expect(created.status).toBe(201);
+    const { goal: made } = (await created.json()) as { goal: { id: string } };
+    const read = await app("");
+    expect(read.status).toBe(200);
+    const web = await forOwner(new Request("https://atlas.test/api/executive/overview"), {}, "overview", seams);
+    expect(await read.json()).toEqual(await web.json());
+    const eng = await app("engineering");
+    expect(eng.status).toBe(200);
+    expect(await eng.json()).toMatchObject({ executions: [], incidents: [] });
+    expect((await app(`goals/${made.id}/pause`, SYNC, "POST", {})).status).toBe(200);
+    expect((await goal(made.id)).state).toBe("PAUSED");
+    expect((await app(`goals/${made.id}/cancel`, SYNC, "POST", {})).status).toBe(200);
+    expect((await goal(made.id)).state).toBe("CANCELLED");
+    expect((await app("tick", SYNC, "POST", {})).status).toBe(200);
+    expect((await app("", null)).status).toBe(401);
+    expect((await app("goals", "wrong".repeat(10), "POST", { objective: OBJECTIVE })).status).toBe(401);
+    expect((await app("overview")).status).toBe(404);
+    expect((await app("", SYNC, "PUT")).status).toBe(405);
+    expect((await forApp(new Request("https://atlas.test/api/hooks/app/executive", { headers: { authorization: `Bearer ${SYNC}` } }), {}, seams)).status).toBe(503);
+  });
+
+  it("keeps the Mac app's Executive routes to a fixed list", () => {
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    expect(appExecutiveRoute("GET", "")).toBe("overview");
+    expect(appExecutiveRoute("GET", "engineering")).toBe("engineering");
+    expect(appExecutiveRoute("POST", "goals")).toBe("goals");
+    expect(appExecutiveRoute("POST", "tick")).toBe("tick");
+    for (const a of ["pause", "resume", "cancel", "advance"]) expect(appExecutiveRoute("POST", `goals/${id.toUpperCase()}/${a}`)).toBe(`goals/${id}/${a}`);
+    for (const [m, sub] of [["GET", "overview"], ["GET", "goals"], ["POST", ""], ["POST", "engineering"], ["POST", `goals/${id}/delete`], ["POST", "goals/x/pause"], ["POST", `goals/${id}`], ["DELETE", "goals"]]) expect(appExecutiveRoute(m, sub)).toBeNull();
   });
 });
 
@@ -445,4 +500,17 @@ describe("n8n adapter", () => {
 
 it("sample report is labelled as a development example", () => {
   expect(String(sampleReport().productName)).toMatch(/not research/);
+});
+
+describe("one owner for research", () => {
+  it("proposes research but never sends it: the missions engine owns that work", async () => {
+    const d = deps({ missionOwned: undefined });
+    const g = await submitGoal(d, { objective: OBJECTIVE }, "khaneil@example.com");
+    await advance(d, g.id, "k");
+    await advance(d, g.id, "k");
+    const t = (await goalView(db, g.id))!.tasks.find((x) => x.capability === "research.opportunity_report")!;
+    expect(t.state).toBe("ready");
+    expect(t.blockedReason).toBe(MISSION_OWNED_HOLD);
+    expect(adapter.sent.filter((e) => e.goalId === g.id)).toHaveLength(0);
+  });
 });

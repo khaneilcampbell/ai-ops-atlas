@@ -89,6 +89,11 @@ Side states: `PAUSED`, `BLOCKED` (with the reason), `FAILED`, `CANCELLED`.
 
 ## The opportunity report slice
 
+> Dec 10 (#681): research belongs to the Organizational Missions engine. The Executive still plans
+> this goal, but holds the research step with "send it from Mission Control as a mission" and never
+> sends it to Executive Dispatch (`MISSION_OWNED_CAPABILITIES` in `src/executive/control/contracts.ts`).
+> Engineering routes keep using the Executive's dispatch.
+
 Goal: "Research one potential Benjaire AI automation product and prepare a structured opportunity
 report." Plan: research (Product Lab Market Research through Executive Dispatch, claude-sonnet-5-5 with
 at most 5 web searches) → verify and summarise (inside Atlas, no model).
@@ -97,6 +102,16 @@ The report must have all seven sections (target customer problem, proposed solut
 overview, market evidence, technical feasibility, business risks, recommended next step), at least
 3 https sources that appeared in the run's own web search results, valid citations, and citations
 on competitors and market evidence. Otherwise it is not accepted.
+
+## In the Mac app (2026-12-17)
+
+The Executive panel works in the Mac app as well as on the web page. The app has no Access session,
+so it reaches the same owner routes at `/api/hooks/app/executive/*` with its website sync key
+(`USAGE_SYNC_TOKEN`). It asks for Touch ID before submitting, pausing, resuming or cancelling a goal;
+"Check now" and "advance" decide nothing, so they don't ask. Approvals go through
+`/api/hooks/app/approvals/<id>/decision` like missions. Only a fixed list is open to the key
+(`appExecutiveRoute` in `server/executive/api.ts`, `app_action_path` in `src-tauri/src/live.rs`),
+and every action runs through the same engine checks, caps, emergency stop and change notices.
 
 ## Setup (Khaneil)
 

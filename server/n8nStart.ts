@@ -19,7 +19,7 @@
 // again later. n8n checks the signature and expiry itself; its "Verify Atlas Start" step checks the
 // rest and the input again.
 
-import { checkStartInput, KEEP_DAYS, START_TIMEOUT_MS, startableByKey, startPath, TOKEN_TTL_SEC, TOTAL_DAILY_CAP, validIdem, type StartAnswer, type StartableWorkflow } from "../src/n8n/startable";
+import { checkStartInput, KEEP_DAYS, MAX_DOCUMENT_INPUT_BYTES, START_TIMEOUT_MS, startableByKey, startPath, TOKEN_TTL_SEC, TOTAL_DAILY_CAP, validIdem, type StartAnswer, type StartableWorkflow } from "../src/n8n/startable";
 import { bearerOk, type D1 } from "./live";
 import { instanceOf } from "./n8n";
 import { stopRefusal } from "./opsControl";
@@ -36,7 +36,8 @@ export interface StartEnv {
 
 type Fetcher = typeof fetch;
 const DAY_MS = 86_400_000;
-const MAX_BODY = 40_000;
+/** The largest input any workflow takes, plus room for the request around it (key, task, quotes). */
+const MAX_BODY = MAX_DOCUMENT_INPUT_BYTES + 4_000;
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS n8n_starts (idem TEXT PRIMARY KEY, workflow TEXT NOT NULL, task_id TEXT, created_at TEXT NOT NULL, state TEXT NOT NULL, detail TEXT, execution_id TEXT)",

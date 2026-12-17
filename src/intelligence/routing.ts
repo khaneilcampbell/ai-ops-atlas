@@ -1,6 +1,7 @@
 import type { Sensitivity } from "../registry/types";
 import type { ModelTier } from "../execution/policy";
 import type { ModelTierNumber } from "./types";
+import { PROVIDER_MODELS, type ModelPrice, type ProviderId } from "./providers";
 
 // Model routing: which tier and model a piece of work should get, from fixed rules.
 //   Tier 0, no AI: validation, routing, status checks, database queries, decisions, approvals
@@ -10,18 +11,13 @@ import type { ModelTierNumber } from "./types";
 // remaining budget drops a tier when that's allowed or is held for Khaneil. Prices below are
 // published list prices used only for estimates; billed cost always comes from the provider.
 
-export interface ModelPrice {
-  model: string;
-  provider: string;
-  inputPerM: number;
-  outputPerM: number;
-}
+export type { ModelPrice } from "./providers";
 
-/** Anthropic list prices (USD per million tokens), checked 2026-11-15. Estimates only. */
+/** Anthropic list prices (USD per million tokens), from providers.ts. Estimates only. */
 export const MODEL_PRICES: Record<"light" | "advanced" | "code", ModelPrice> = {
-  light: { model: "claude-haiku-5-5", provider: "anthropic", inputPerM: 0.1, outputPerM: 0.5 },
-  advanced: { model: "claude-sonnet-5-5", provider: "anthropic", inputPerM: 2, outputPerM: 10 },
-  code: { model: "claude-opus-5-5", provider: "anthropic", inputPerM: 4, outputPerM: 20 },
+  light: PROVIDER_MODELS.anthropic.light,
+  advanced: PROVIDER_MODELS.anthropic.advanced,
+  code: PROVIDER_MODELS.anthropic.code,
 };
 
 export const TASK_TYPES = ["validation", "routing", "status_check", "db_query", "decision", "approval", "classification", "extraction", "summary", "research", "architecture", "planning", "root_cause", "scoring", "code"] as const;
@@ -64,6 +60,10 @@ export interface RouteRequest {
   estOutputTokens?: number;
   /** The tier the agent can actually reach (its granted model capabilities). */
   availableTiers?: ModelTierNumber[];
+  /** Which provider's models to price and name. Default Anthropic. */
+  provider?: ProviderId;
+  /** Tier 2 work may use the provider's frontier model (high-value work only). */
+  frontier?: boolean;
 }
 
 export interface ModelRoute {
@@ -81,7 +81,11 @@ export interface ModelRoute {
   held?: string;
 }
 
-export const priceFor = (tier: ModelTierNumber, taskType: TaskType): ModelPrice | null => (tier === 0 ? null : tier === 1 ? MODEL_PRICES.light : taskType === "code" ? MODEL_PRICES.code : MODEL_PRICES.advanced);
+export const priceFor = (tier: ModelTierNumber, taskType: TaskType, provider: ProviderId = "anthropic", frontier = false): ModelPrice | null => {
+  if (tier === 0) return null;
+  const m = PROVIDER_MODELS[provider];
+  return tier === 1 ? m.light : taskType === "code" ? m.code : frontier ? m.frontier : m.advanced;
+};
 
 export const estimateUsd = (p: ModelPrice | null, input: number, output: number) => (p ? (input * p.inputPerM + output * p.outputPerM) / 1_000_000 : 0);
 
@@ -98,7 +102,7 @@ export function routeModel(req: RouteRequest): ModelRoute {
   }
   const sensitivity = req.sensitivity ?? "internal";
   const finish = (t: ModelTierNumber, held?: string): ModelRoute => {
-    const p = priceFor(t, req.taskType);
+    const p = priceFor(t, req.taskType, req.provider, req.frontier);
     const lim = TIER_LIMITS[t];
     const input = Math.min(req.estInputTokens ?? lim.maxInputTokens / 2, lim.maxInputTokens);
     const output = Math.min(req.estOutputTokens ?? lim.maxOutputTokens / 2, lim.maxOutputTokens);
@@ -116,12 +120,12 @@ export function routeModel(req: RouteRequest): ModelRoute {
   }
   if (tier > 0 && req.budgetRemainingUsd !== undefined) {
     const lim = TIER_LIMITS[tier];
-    const est = estimateUsd(priceFor(tier, req.taskType), Math.min(req.estInputTokens ?? lim.maxInputTokens / 2, lim.maxInputTokens), Math.min(req.estOutputTokens ?? lim.maxOutputTokens / 2, lim.maxOutputTokens));
+    const est = estimateUsd(priceFor(tier, req.taskType, req.provider, req.frontier), Math.min(req.estInputTokens ?? lim.maxInputTokens / 2, lim.maxInputTokens), Math.min(req.estOutputTokens ?? lim.maxOutputTokens / 2, lim.maxOutputTokens));
     if (est > req.budgetRemainingUsd) {
       if (tier === 2 && !FLOOR_TWO.has(req.taskType) && req.complexity !== "high") {
         reasons.push(`$${est.toFixed(4)} estimated is over the $${req.budgetRemainingUsd.toFixed(4)} left, so tier 1`);
         tier = 1;
-        const est1 = estimateUsd(MODEL_PRICES.light, Math.min(req.estInputTokens ?? 4_000, 8_000), Math.min(req.estOutputTokens ?? 500, 1_000));
+        const est1 = estimateUsd(PROVIDER_MODELS[req.provider ?? "anthropic"].light, Math.min(req.estInputTokens ?? 4_000, 8_000), Math.min(req.estOutputTokens ?? 500, 1_000));
         if (est1 > req.budgetRemainingUsd) return finish(0, "Over the step's model budget. Khaneil can raise the cap.");
       } else return finish(0, "Over the step's model budget. Khaneil can raise the cap.");
     }
@@ -134,7 +138,7 @@ export const tierFromPolicy = (t: ModelTier): ModelTierNumber => (t === "none" ?
 /** Tier of a model name as reported in usage, for checking the route was followed. */
 export function tierOfModel(model: string): ModelTierNumber | null {
   const m = model.toLowerCase();
-  if (/haiku|mini|nano|flash/.test(m)) return 1;
-  if (/sonnet|opus|fable|gpt-5|o3|o1/.test(m)) return 2;
+  if (/haiku|mini|nano|flash|luna/.test(m)) return 1;
+  if (/sonnet|opus|fable|gpt-5|gpt-6|terra|sol|astra|o3|o1/.test(m)) return 2;
   return null;
 }

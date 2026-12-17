@@ -26,7 +26,7 @@ export interface Capability {
   /** Plain words: what access running it needs. */
   permissions: string[];
   /** What actually carries it out. "none" means Atlas has no way to run it. */
-  adapter: "atlas" | "n8n-step-runner" | "n8n-executive" | "anthropic-web-search" | "github-touchid" | "github-actions-runner" | "none";
+  adapter: "atlas" | "n8n-intelligence-gateway" | "n8n-step-runner" | "n8n-executive" | "anthropic-web-search" | "github-touchid" | "github-actions-runner" | "none";
   sideEffect: SideEffect;
   timeoutMs: number;
   retry: { max: number; backoff: "none" | "exponential"; onlyTransient: boolean };
@@ -53,6 +53,12 @@ export const CAPABILITIES: readonly Capability[] = [
   { id: "engineering.deliver_pr", name: "Open a review-ready pull request", description: "n8n opens a pull request from a QA-passed atlas-eng/ branch, with test and risk summaries. It has no merge step.", input: { branch: "string", title: "string", body: "string" }, output: { delivery: "DeliveryArtifact" }, permissions: ["n8n GitHub credential: open pull requests"], adapter: "n8n-executive", sideEffect: "external_write", timeoutMs: 5 * MIN, retry: { max: 2, backoff: "exponential", onlyTransient: true }, intents: ["pull-request", "deliver"] },
   { id: "model.light", name: "Lightweight model call", description: "Tier 1: classification, extraction or a short summary.", input: { prompt: "string" }, output: { text: "string" }, permissions: ["Model budget for the step"], adapter: "n8n-step-runner", sideEffect: "spend", timeoutMs: 2 * MIN, retry: { max: 2, backoff: "exponential", onlyTransient: true }, intents: ["classify", "extract", "summarise"] },
   { id: "model.advanced", name: "Advanced model call", description: "Tier 2: research synthesis, scoring, planning or root-cause analysis.", input: { prompt: "string" }, output: { text: "string" }, permissions: ["Model budget for the step"], adapter: "n8n-step-runner", sideEffect: "spend", timeoutMs: 5 * MIN, retry: { max: 2, backoff: "exponential", onlyTransient: true }, intents: ["synthesise", "score", "plan", "root-cause", "research"] },
+  // Multi-provider intelligence gateway (2026-12-08): every call is reserved first at /api/hooks/intelligence
+  // (budgets, kill switch, run limits), so these can't spend past the caps in src/intelligence/providers.ts.
+  { id: "intelligence.reason", name: "Independent reasoning", description: "One model call through the intelligence gateway, Claude or GPT by the agent's routing rules.", input: { prompt: "string" }, output: { text: "string" }, permissions: ["Gateway key (n8n credential)", "Agent's monthly provider budget"], adapter: "n8n-intelligence-gateway", sideEffect: "spend", timeoutMs: 2 * MIN, retry: { max: 1, backoff: "exponential", onlyTransient: true }, intents: ["reason", "analyse", "evaluate"] },
+  { id: "intelligence.research", name: "Research with sources", description: "One gateway call with web search (at most 3 searches); every source URL is kept with the finding.", input: { question: "string" }, output: { findings: "Finding[]", sources: "link[]" }, permissions: ["Gateway key (n8n credential)", "Agent's monthly provider budget"], adapter: "n8n-intelligence-gateway", sideEffect: "spend", timeoutMs: 3 * MIN, retry: { max: 1, backoff: "exponential", onlyTransient: true }, intents: ["research", "learn", "sources"] },
+  { id: "intelligence.validate", name: "Cross-provider validation", description: "One provider produces and the other grades it blind against a fixed rubric (two calls a run).", input: { work: "string", rubric: "Rubric" }, output: { verdict: "ValidationVerdict" }, permissions: ["Gateway key (n8n credential)", "Agent's monthly provider budgets"], adapter: "n8n-intelligence-gateway", sideEffect: "spend", timeoutMs: 4 * MIN, retry: { max: 1, backoff: "exponential", onlyTransient: true }, intents: ["validate", "second opinion", "check"] },
+  { id: "intelligence.collaborate", name: "Collaborative problem-solving", description: "Draft, critique and revise across providers: at most three calls under one run cap.", input: { problem: "string" }, output: { answer: "string", critique: "string" }, permissions: ["Gateway key (n8n credential)", "Agent's monthly provider budgets"], adapter: "n8n-intelligence-gateway", sideEffect: "spend", timeoutMs: 6 * MIN, retry: { max: 1, backoff: "exponential", onlyTransient: true }, intents: ["collaborate", "draft", "critique"] },
   { id: "handoff.report", name: "Report a step result", description: "Return the step's schema-checked output and artifact links to Atlas.", input: { output: "StepOutput" }, output: { accepted: "boolean" }, permissions: ["Step runner callback key (site)"], adapter: "n8n-step-runner", sideEffect: "internal_write", timeoutMs: 30_000, retry: { max: 3, backoff: "exponential", onlyTransient: true }, intents: ["handoff", "report", "artifact"] },
   { id: "decision.record", name: "Record a recommendation", description: "A decision summary with evidence, alternatives and uncertainty. High-impact ones go to Khaneil.", input: { recommendation: "string", evidence: "EvidenceRef[]" }, output: { id: "string", review: "string" }, permissions: ["Write decision records"], adapter: "atlas", sideEffect: "internal_write", timeoutMs: 5_000, retry: { max: 0, backoff: "none", onlyTransient: true }, intents: ["recommend", "decision"] },
   { id: "improvement.propose", name: "Propose an improvement", description: "Suggest a prompt, knowledge, workflow or validation change for Khaneil to review.", input: { kind: "ProposalKind", change: "string" }, output: { id: "string" }, permissions: ["Write improvement proposals"], adapter: "atlas", sideEffect: "internal_write", timeoutMs: 5_000, retry: { max: 0, backoff: "none", onlyTransient: true }, intents: ["improve", "proposal"] },
@@ -66,6 +72,10 @@ const RESEARCHER = ["memory.retrieve", "memory.write_working", "memory.propose_o
 
 const ENGINEERING_READ = ["memory.retrieve", "memory.write_working", "status.read", "decision.record"];
 
+/** Gateway pilot (2026-12-08). Review-only agents get reasoning and validation; never research or edits. */
+const GATEWAY_REVIEW = ["intelligence.reason", "intelligence.validate"];
+const GATEWAY_FULL = ["intelligence.reason", "intelligence.research", "intelligence.validate", "intelligence.collaborate"];
+
 /** What each agent in a saved plan may use (Benjaire launch, Phase 8 executive plans). An agent not listed has no capabilities through Atlas. */
 export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "agent-operations-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "tasks.delegate", "decision.record", "improvement.propose", "status.read"],
@@ -77,9 +87,10 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record", "improvement.propose"],
   // Organizational missions, Business Operations live (Khaneil, 2026-11-29): customer requirements drafts
   // inside Atlas. No outside writes: contacting a customer stays an approval-only action.
-  "benjaire-inquiry-manager": ["memory.retrieve", "memory.write_working", "model.light", "model.advanced", "handoff.report", "decision.record"],
+  // Web search added (Khaneil, 2026-12-16) so customer requirements cite public reviews and questions.
+  "benjaire-inquiry-manager": ["memory.retrieve", "memory.write_working", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record"],
   // Atlas Executive (server control plane, 2026-11-22): plans, delegates and verifies. It runs no model itself.
-  "atlas-executive": ["tasks.delegate", "status.read", "decision.record", "executive.verify"],
+  "atlas-executive": ["tasks.delegate", "status.read", "decision.record", "executive.verify", ...GATEWAY_FULL],
   // Engineering Division (Phase 2): both report to atlas-executive. QA can't edit code; Engineering can't pass its own work.
   "atlas-engineer": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "engineering.implement_fix", "engineering.deliver_pr", "status.read"],
   "atlas-qa": ["memory.retrieve", "qa.verify_change", "status.read", "decision.record"],
@@ -87,9 +98,34 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "repo-intelligence": ENGINEERING_READ,
   "atlas-ci": ENGINEERING_READ,
   "atlas-health-monitor": ENGINEERING_READ,
-  "atlas-release-manager": ENGINEERING_READ,
-  "documentation-lead": ENGINEERING_READ,
+  "atlas-release-manager": [...ENGINEERING_READ, ...GATEWAY_REVIEW],
+  "documentation-lead": [...ENGINEERING_READ, ...GATEWAY_REVIEW],
+  // Skills Engine (Khaneil, 2026-12-09, "Claude only"): Nadia gets the deep-research skill's tools
+  // (memory.retrieve, memory.write_working, research.web_search, model.advanced, handoff.report), plus her
+  // gateway pilot grants (operational memory proposals, a recommendation, and her gateway modes).
+  "market-research": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
+  // Gateway pilot agents that had no grants before: memory, a recommendation, and their gateway modes.
+  "career-studio-lead": ["memory.retrieve", "memory.write_working", "decision.record", ...GATEWAY_REVIEW, "intelligence.collaborate"],
+  "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
+  // Business Operations activation (Khaneil, 2026-12-11): Andre Thompson's commercial skills
+  // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
+  // Recommendations only: no outside writes, no money. Moved out of MEMORY_GRANTS.
+  // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees and prices in his mission steps.
+  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
+  // Marcus Reid, Financial Intelligence (Khaneil, 2026-12-17 "fix" on ATLAS-008): the read-only finance review in
+  // missions needs one Claude call and a report back. No order, trading, payment or web tool. Moved out of MEMORY_GRANTS.
+  // Live data (2026-12-17 "start 1"): web search so the review checks fees and prices against current sources. Still read-only.
+  "trade-desk": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
 };
+
+/**
+ * Memory access for agents with no other Atlas grants (Intelligence Explorer gap fix, Khaneil 2026-12-08):
+ * read their own building's memory and keep 7-day working notes there. Kept apart from AGENT_GRANTS on
+ * purpose: a memory grant never makes an agent eligible for live mission work, model routing or tools.
+ */
+export const MEMORY_GRANTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  ["atlas-engineering-review", "benjaire-shop-manager", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
+);
 
 export const capability = (id: string) => CAPABILITIES.find((c) => c.id === id);
 

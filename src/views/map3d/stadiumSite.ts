@@ -1,7 +1,7 @@
 import type {Rect} from './scene';
 import type {Pt} from './roads';
 import {distanceToRoad} from './highway';
-import {STADIUM,STADIUM_SCALE,sideGateFeet,stadiumCentre,stadiumRingCentre} from './stadiumGeometry';
+import {STADIUM,STADIUM_SCALE,sideGateFeet,stadiumCentre,stadiumRingCentre} from './stadiumShape';
 import {SITE_EDGE,type StadiumPlan} from './stadiumPlan';
 
 /**

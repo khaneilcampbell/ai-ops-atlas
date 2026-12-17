@@ -1,0 +1,1 @@
+- 2026-12-13 · PowerPoint decks now open inside the Library with slides, speaker notes, find and copy, and you can pin documents so they stay at the top of the list (#702)

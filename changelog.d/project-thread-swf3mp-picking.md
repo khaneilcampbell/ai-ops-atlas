@@ -1,0 +1,1 @@
+- 2026-12-10 · When an agent can't do a mission step, Atlas now hands it to a capable teammate in the same department (best track record first) and tells you on the approval (#684)

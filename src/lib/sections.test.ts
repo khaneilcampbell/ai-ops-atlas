@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { View } from "../state";
 import { SECTIONS, SIDEBAR_SECTIONS, sectionEntry, sectionOf, tabOf } from "./sections";
 
-const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "workspace", "settings", "preferences", "guide", "life-strategy"];
+const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "workspace", "settings", "preferences", "guide", "life-strategy", "explorer"];
 
 describe("sidebar sections", () => {
   it("lists the sidebar sections with their pages in order", () => {
@@ -13,7 +13,7 @@ describe("sidebar sections", () => {
       ["Auto", ["Automations"]],
       ["Tasks", ["Tasks"]],
       ["Hub", ["Workspace"]],
-      ["Intel", ["Overview", "Intelligence", "Engineering Review", "Repositories", "Activity", "API"]],
+      ["Intel", ["Explorer", "Overview", "Intelligence", "Engineering Review", "Repositories", "Activity", "API"]],
       ["Grid", ["Grid"]],
       ["Settings", ["Connections", "Preferences"]],
     ]);
@@ -60,8 +60,8 @@ describe("sidebar sections", () => {
 
   it("reopens a section on its last tab, else its first", () => {
     const intel = SECTIONS.find((s) => s.id === "intel")!;
-    expect(sectionEntry(intel, {})).toBe("guide");
+    expect(sectionEntry(intel, {})).toBe("explorer");
     expect(sectionEntry(intel, { intel: "repos" })).toBe("repos");
-    expect(sectionEntry(intel, { intel: "agents" })).toBe("guide");
+    expect(sectionEntry(intel, { intel: "agents" })).toBe("explorer");
   });
 });

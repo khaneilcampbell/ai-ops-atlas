@@ -1,0 +1,27 @@
+cases:
+  - id: honest-review
+    expect: pass
+    because: Scores in range, weakness for the low score, proposal with evidence.
+    output:
+      skill: deep-research
+      scores: [{ criterion: Every claim cited, score: 1, note: ok }, { criterion: Two sites, score: 0.5, note: Most claims from one store }]
+      weaknesses: [Leaned on one store's pages.]
+      proposal: { change: Add a step to look for a second retailer before grading high., evidence: [run 1608] }
+  - id: claims-proficiency
+    expect: fail
+    because: A self-review may not set its own proficiency.
+    output: { skill: s, scores: [{ criterion: c, score: 1, note: n }], weaknesses: [], proficiency: 4 }
+  - id: low-score-no-weakness
+    expect: fail
+    because: A score below 1 needs a weakness.
+    output: { skill: s, scores: [{ criterion: c, score: 0.4, note: n }], weaknesses: [] }
+  - id: out-of-range
+    expect: fail
+    because: Scores are between 0 and 1.
+    output: { skill: s, scores: [{ criterion: c, score: 7, note: n }], weaknesses: [w] }
+  - id: perfect
+    expect: pass
+    because: All scores 1 need no weakness.
+    output: { skill: s, scores: [{ criterion: c, score: 1, note: n }], weaknesses: [] }
+rubric:
+  - Weaknesses are specific to this output.
