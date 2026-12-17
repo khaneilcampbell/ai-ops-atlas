@@ -213,11 +213,23 @@ const MAX_UPSTREAM_SOURCES = 10;
 /** The latest live deliverable of each task this one depends on, trimmed for the envelope. */
 async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
   const rows = await db.query<{ plan_key: string; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
-    `SELECT DISTINCT ON (d.deliverable_key) p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
-       FROM atlas.mission_dependencies md
-       JOIN atlas.mission_tasks p ON p.id = md.depends_on
+    // An approval gate produces no deliverable, so a step behind one (Andre's costing behind the shortlist
+    // approval) looks through it to the steps the gate approved (Khaneil, 2026-12-17: the costing ran with no
+    // candidate named). Gates only, and one gate deep.
+    `WITH RECURSIVE up(id, depth) AS (
+         SELECT md.depends_on, 1 FROM atlas.mission_dependencies md WHERE md.task_id = $1
+       UNION
+         SELECT md.depends_on, up.depth + 1
+           FROM up
+           JOIN atlas.mission_tasks g ON g.id = up.id AND g.kind = 'approval_gate'
+           JOIN atlas.mission_dependencies md ON md.task_id = g.id
+          WHERE up.depth < 2
+     )
+     SELECT DISTINCT ON (d.deliverable_key) p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
+       FROM up
+       JOIN atlas.mission_tasks p ON p.id = up.id
        JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
-      WHERE md.task_id = $1 AND p.state = 'completed'
+      WHERE p.state = 'completed'
       ORDER BY d.deliverable_key, d.version DESC`,
     [t.id],
   );

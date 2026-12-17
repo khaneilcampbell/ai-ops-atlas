@@ -1,0 +1,1 @@
+- 2026-12-17 · A step behind one of your approvals (like Andre's costing behind the shortlist approval) now gets the research you approved, so it works on the named products instead of guessing (#PR)
