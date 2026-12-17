@@ -532,7 +532,8 @@ export const PASSION_001 = "PASSION-001";
  * requirements (2026-12-16: a confirm card, so research can run live), Leila shortlists, then she
  * compares listings and Claire turns reviews into requirements for that shortlist (they read it),
  * Khaneil confirms the shortlist is copyright-safe, Andre models the money and Mateo the platform, Marcus reviews the money read-only, Andre ranks go/no-go, Sofia
- * consolidates and Yusuf files the decision brief. Nothing is listed, bought, advertised, opened or sent:
+ * consolidates, Khaneil picks the product, Claire drafts the launch materials (2026-12-17) and Yusuf files
+ * the decision brief. Nothing is listed, bought, advertised, opened or sent:
  * every commercial action stays Khaneil's. Every deliverable separates facts, assumptions, estimates and
  * unknowns.
  */
@@ -552,18 +553,23 @@ export function passion001(): MissionPlan {
     task({ key: "finance-review", title: "Review the money assumptions and financial exposure (read-only)", kind: "review", department: "financial_intelligence", work: "review.finance", agentId: "trade-desk", reviews: "economics", dependsOn: ["economics"], deliverables: ["financial-exposure"], acceptance: ["Every material assumption checked against its source", "Most that could be lost, and whether it fits the $50 ceiling", "Read-only: no trades, payments or transfers"] }),
     task({ key: "viability", title: "Assess commercial viability and rank go/no-go", kind: "work", department: "business_operations", work: "business.viability", agentId: "benjaire-ops-monitor", dependsOn: ["finance-review", "fulfillment"], deliverables: ["commercial-risk-assessment", "go-no-go-ranking"], acceptance: ["Risk register: each risk with likelihood, impact and a mitigation", "Ranked go/no-go per candidate with the evidence it rests on", "Unverified findings stay marked unverified", LABELLED] }),
     task({ key: "consolidate", title: "Consolidate the recommendation and implementation roadmap", kind: "work", department: "business_operations", work: "commercial.strategy", agentId: "commerce-operations-manager", dependsOn: ["viability"], deliverables: ["commercial-launch-plan"], acceptance: ["Steps to 5 paying customers and $100 within 30 days, without paid ads", "Every listing, purchase, account or message is marked as Khaneil's approval", "Etsy's AI disclosure rules followed"] }),
-    task({ key: "report", title: "Structured executive decision brief", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["consolidate"], deliverables: ["executive-report"], acceptance: ["The recommended product, its numbers and the decisions left to Khaneil", "Verified facts, assumptions, estimates and unknowns kept apart"] }),
+    // Ends with drafts, not only a document (Khaneil, 2026-12-17 "lets work on 5"): you pick the product on a
+    // card, then Claire drafts what launching it takes, before Yusuf's brief (the report must be the last step).
+    // Drafts only: nothing is listed, posted, bought or sent.
+    task({ key: "launch-go", title: "Pick the product to launch, or stop here", kind: "approval_gate", department: "agent_operations", work: "executive.approval", agentId: "owner", dependsOn: ["consolidate"], authorizes: ["launch-drafts"], maxCostUsd: 0, deliverables: [], acceptance: ["Khaneil names the product from the recommendation, or rejects to stop here (everything so far stays filed)", "Approving starts drafts only: no listing, purchase, account, post or message"] }),
+    task({ key: "launch-drafts", title: "Draft the listing, product file plan, 30-day checklist and outreach", kind: "work", department: "business_operations", work: "commercial.launch_materials", agentId: "benjaire-inquiry-manager", dependsOn: ["launch-go"], maxCostUsd: 0.2, deliverables: ["launch-materials"], acceptance: ["Listing draft: title, 13 tags, description and price tied to the costing", "Etsy's AI disclosure and creativity rules followed, with their source", "Product file plan: each file, its format and how it is made, with no third-party IP", "A 30-day checklist to 5 paying customers without paid ads; every outside action marked as Khaneil's approval", "Outreach drafts only: nothing is sent, posted or published"] }),
+    task({ key: "report", title: "Structured executive decision brief", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["launch-drafts"], deliverables: ["executive-report"], acceptance: ["The recommended product, its numbers, the launch drafts and the decisions left to Khaneil", "Verified facts, assumptions, estimates and unknowns kept apart"] }),
   ];
   return {
     schema: "atlas-mission-plan/1",
     template: PASSION_001,
     classification: "business",
     summary:
-      "You confirm the business requirements. Leila shortlists products with demand evidence; then she compares competing listings and Claire turns reviews and questions into requirements for that shortlist. You confirm the shortlist is copyright-safe. Andre models costs, break-even and revenue scenarios while Mateo plans the platform and delivery; Marcus reviews the money read-only; Andre ranks go/no-go. Sofia consolidates and Yusuf files the decision brief. Nothing is listed, bought, advertised or opened: every commercial step is yours.",
+      "You confirm the business requirements. Leila shortlists products with demand evidence; then she compares competing listings and Claire turns reviews and questions into requirements for that shortlist. You confirm the shortlist is copyright-safe. Andre models costs, break-even and revenue scenarios while Mateo plans the platform and delivery; Marcus reviews the money read-only; Andre ranks go/no-go. Sofia consolidates. You pick the product to launch, Claire drafts the listing, product file plan, 30-day checklist and outreach, and Yusuf files the decision brief. Nothing is listed, bought, advertised, posted or opened: every commercial step is yours.",
     departments: ["agent_operations", "product_growth", "business_operations", "financial_intelligence"],
     tasks,
     successCriteria: ["A ranked shortlist you confirmed is copyright-safe, digital first", "Start-up spend at or under $50 with fees itemized and checked by Marcus", "A go/no-go recommendation and a roadmap to $100 from 5 paying customers within 30 days, with no paid ads", "Every deliverable separates facts, assumptions, estimates and unknowns, and is filed in Atlas"],
-    deliverables: ["market-research-pdf", "competitor-analysis-xlsx", "startup-cost-comparison", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "commercial-risk-assessment", "go-no-go-ranking", "commercial-launch-plan", "executive-report"],
+    deliverables: ["market-research-pdf", "competitor-analysis-xlsx", "startup-cost-comparison", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "commercial-risk-assessment", "go-no-go-ranking", "commercial-launch-plan", "executive-report", "launch-materials"],
     estimatedCostUsd: Math.round(tasks.reduce((s, t) => s + t.maxCostUsd, 0) * 100) / 100,
     risk: {
       level: "medium",

@@ -539,7 +539,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "commerce-operations-manager",
     level: 2,
-    tools: DRAFT_TOOLS,
+    // Drafts, with web search to check marketplace rules (2026-12-17). Nothing here lists, posts or sends.
+    tools: [...DRAFT_TOOLS, "research.web_search"],
     evidence: false,
     signals: /\b(launch|marketing|materials?|campaign|prepare)\b/i,
   },
