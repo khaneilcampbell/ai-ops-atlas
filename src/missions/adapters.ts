@@ -33,8 +33,12 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  d2496b9b puts up to 10 earlier results in the prompt (#737: later steps see every earlier result); pinned
  *  test 3452.
  *  8827f56c adds commercial.launch_materials (Claire: listing, file plan, 30-day checklist and outreach drafts;
- *  Khaneil "lets work on 5", 2026-12-17); pinned test 3455. Rollback: publish d2496b9b. */
-const BUSINESS_OPS_VERSION = "8827f56c-68df-4228-8e5e-44e3a5c26d89";
+ *  Khaneil "lets work on 5", 2026-12-17); pinned test 3455. Rollback: publish d2496b9b.
+ *  134fcff4 adds the fact check: sourced findings go to Claude Haiku, which opens the cited pages (web_fetch,
+ *  up to 3) and returns fact_check; Atlas counts a result verified only when it passes ("finish what's
+ *  missing" #3, 2026-12-17; pinned test 3456). Built on 8827f56c (#742's launch drafts adapter), so this pin
+ *  includes it. Rollback: publish 8827f56c. */
+const BUSINESS_OPS_VERSION = "134fcff4-a9f5-4ad4-9c08-561c81240b41";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
