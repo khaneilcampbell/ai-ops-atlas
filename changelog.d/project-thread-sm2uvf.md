@@ -1,0 +1,1 @@
+- 2026-12-17 · Agent accountability, step 1: Atlas now checks agents' deliverables before they count (figures recomputed to the cent, sources, one text per deliverable), sends each to an independent reviewer (never the author), returns failed work with exact fixes, and keeps zero, unavailable and unmeasured results apart. Database change waits for your OK (#PR)

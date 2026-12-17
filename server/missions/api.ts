@@ -13,6 +13,7 @@
 //     POST decisions/<id>/submit | revise {proposal} | decide {verdict, note?, conditions?, deferDays?}
 //     POST decisions/<id>/actions/<key>/send  {content, prBody?}: send one approved action, once
 //     POST decisions/verify: check reported actions on GitHub now (the tick also does this)
+//     GET|POST accountability/...  reviews, goal links and queues (server/accountability/routes.ts)
 //   /api/hooks/decision-action  n8n's report for a sent action, same key as mission-message
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
@@ -21,6 +22,7 @@
 //                                ATLAS_MISSION_TICK_TOKEN the GitHub timer holds (forHook "tick")
 
 import { isUuid } from "../../src/data/records";
+import { accountabilityRoute } from "../accountability/routes";
 import { MISSION_CHANGES, noteChange } from "../changes";
 import {
   connectionStringOf,
@@ -233,6 +235,7 @@ async function ownerRoute(
           ),
         );
       if (path === "learning") return reply(200, await withDeps(env, seams, (d) => missionLearning(d.db)));
+      if (parts[0] === "accountability") return await withDeps(env, seams, (d) => accountabilityRoute(d.db, "GET", parts, {}));
       if (path === "decisions")
         return reply(200, {
           decisions: await withDeps(env, seams, async (d) => {
@@ -295,6 +298,7 @@ async function ownerRoute(
           return out;
         }),
       );
+    if (parts[0] === "accountability") return await withDeps(env, seams, (d) => accountabilityRoute(d.db, "POST", parts, body.value));
     if (parts[0] === "decisions") {
       const proposal = body.value.proposal;
       if (parts.length === 1)
