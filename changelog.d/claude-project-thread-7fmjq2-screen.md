@@ -1,1 +1,1 @@
-- 2026-12-17 · Money reports (costing, fees, refunds) can now be verified: Atlas no longer flags a report just for describing a refund, payout or publish step. Reports that try to instruct agents or change the rules are still flagged (#PR)
+- 2026-12-17 · Money reports (costing, fees, refunds) can now be verified: Atlas no longer flags a report just for describing a refund, payout or publish step. Reports that try to instruct agents or change the rules are still flagged (#750)
