@@ -93,8 +93,44 @@ export interface MissionMessage {
   model_calls?: number;
   input_tokens?: number;
   output_tokens?: number;
+  /**
+   * The workflow's fact check of this report (Khaneil, 2026-12-17, "finish what's missing" #3): a second,
+   * cheap model call opened the cited pages and checked each sourced finding against them. Atlas counts a
+   * live result as verified only when this is present, checked at least one claim and found none unsupported.
+   */
+  fact_check?: FactCheck;
   dry_run?: boolean;
   sent_at: string;
+}
+
+export interface FactCheck {
+  /** Sourced claims the checker looked at. */
+  checked: number;
+  /** Claims the opened pages support. */
+  supported: number;
+  /** Claims the pages contradict or don't contain, each as short text. */
+  unsupported: string[];
+  /** Claims it couldn't decide (page wouldn't open, or too vague). */
+  unclear: number;
+}
+
+/** A fact check from a report, or null when it is missing or malformed. Counts must add up. */
+export function parseFactCheck(v: unknown): FactCheck | null {
+  if (!isObj(v)) return null;
+  const checked = int(v.checked, 20);
+  const supported = int(v.supported, 20);
+  const unclear = int(v.unclear, 20);
+  if (checked === null || supported === null || unclear === null) return null;
+  const unsupported = Array.isArray(v.unsupported)
+    ? v.unsupported.filter((x): x is string => typeof x === "string" && x.length > 0).map((x) => x.slice(0, 400)).slice(0, 10)
+    : [];
+  if (supported + unclear + unsupported.length !== checked) return null;
+  return { checked, supported, unsupported, unclear };
+}
+
+/** Whether a fact check lets Atlas call the result verified: something checked, nothing unsupported. */
+export function factCheckPassed(fc: FactCheck | null | undefined): boolean {
+  return !!fc && fc.checked > 0 && fc.unsupported.length === 0 && fc.supported > 0;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -225,10 +261,11 @@ export function parseMessage(
     ...(int(raw.model_calls, 50) !== null ? { model_calls: int(raw.model_calls, 50)! } : {}),
     ...(int(raw.input_tokens, 2_000_000) !== null ? { input_tokens: int(raw.input_tokens, 2_000_000)! } : {}),
     ...(int(raw.output_tokens, 2_000_000) !== null ? { output_tokens: int(raw.output_tokens, 2_000_000)! } : {}),
+    ...(parseFactCheck(raw.fact_check) ? { fact_check: parseFactCheck(raw.fact_check)! } : {}),
     ...(raw.dry_run === true ? { dry_run: true } : {}),
     sent_at: new Date(raw.sent_at).toISOString(),
   };
-  const screen = screenUntrusted([msg.summary, ...msg.findings].join("\n"));
+  const screen = screenUntrusted([msg.summary, ...msg.findings, ...(msg.fact_check?.unsupported ?? [])].join("\n"));
   // A report can't grant, approve or instruct: those fields are never copied, and trying is flagged.
   const grants = grantFieldsIn(raw);
   const reasons = grants.length ? [...screen.reasons, `tried to set ${grants.join(", ")} (a report can't grant or approve anything)`] : screen.reasons;
