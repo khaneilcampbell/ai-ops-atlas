@@ -28,8 +28,11 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  business.profitability (Andre) and commerce.fulfillment (Claire or Mateo); pinned tests 3437 and 3438.
  *  2026-12-17 (Khaneil, "fix"): d44ea347 adds review.finance (Marcus, Financial Intelligence, read-only; can
  *  send the costing back), business.viability (Andre) and commercial.strategy (Claire); pinned tests 3443, 3444.
- *  Rollback: publish d1b5ddcb. */
-const BUSINESS_OPS_VERSION = "d44ea347-be9c-4e67-865e-7c3a0618a2a5";
+ *  24d536c0 sends a review's report to the executive (Yusuf), because Atlas refuses messages to a department
+ *  the review isn't connected to (ATLAS-008, 2026-12-17; pinned test 3448).
+ *  d2496b9b puts up to 10 earlier results in the prompt (#737: later steps see every earlier result); pinned
+ *  test 3452. Rollback: publish 24d536c0. */
+const BUSINESS_OPS_VERSION = "d2496b9b-8c0e-44ee-8463-55cbc8fec8b6";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
