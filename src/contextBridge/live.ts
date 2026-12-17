@@ -335,3 +335,41 @@ export interface AgentCompetencies {
   enrolled: boolean;
   competencies: CompetencyFact[];
 }
+
+// ---- intelligence reports (D1 Output Library + agent reports; metadata only) -------------------
+
+export interface ReportRow { title: string; format: string; agent: string; workflow: string | null; approval: string; storage_state: string; verified_at: string | null; produced_at: string }
+export interface AgentReportRow { agent: string; n: number; last_at: string }
+export interface ReportsIntel {
+  outputs: { title: string; format: string; agentId: string; workflow: string | null; approval: string; stored: boolean; verified: boolean; producedAt: string; evidence: string }[];
+  agentReports: { agentId: string; count: number; lastAt: string }[];
+  note: string;
+}
+
+/** Report metadata only: titles, owners, dates and proof state. Never the document body or summary. */
+export function reportsFrom(rows: readonly ReportRow[], agentRows: readonly AgentReportRow[]): ReportsIntel {
+  return {
+    outputs: rows.map((r) => ({
+      title: r.title,
+      format: r.format,
+      agentId: r.agent,
+      workflow: r.workflow,
+      approval: r.approval,
+      stored: r.storage_state === "stored",
+      verified: Boolean(r.verified_at),
+      producedAt: r.produced_at,
+      evidence: r.verified_at ? "independently_verified" : "self_reported",
+    })),
+    agentReports: agentRows.map((a) => ({ agentId: a.agent, count: Number(a.n), lastAt: a.last_at })),
+    note: "Metadata only. Report bodies and summaries stay in Atlas; open them in Library.",
+  };
+}
+
+/** Live findings for the gaps list: catalog drift, failing checks and sources that did not answer. */
+export function liveGaps(wh: WorkflowHealth | undefined, sh: SystemHealth | undefined, catalog: readonly WorkflowFact[], unavailable: readonly { sourceId: string; reason: string }[]): { id: string; severity: "high" | "medium" | "low"; title: string; detail: string; source: string }[] {
+  const out: { id: string; severity: "high" | "medium" | "low"; title: string; detail: string; source: string }[] = [];
+  if (wh) for (const d of workflowDiscrepancies(wh, catalog)) out.push({ id: `live:n8n:${d.kind}:${d.entity}`, severity: d.severity, title: `${d.entity}: ${d.kind.replace(/_/g, " ")}`, detail: `Expected ${d.expected}; observed ${d.observed}.`, source: "n8n (live) vs catalog" });
+  if (sh) for (const c of sh.checks) if (c.state !== "ok") out.push({ id: `live:health:${c.id}`, severity: c.state === "down" || c.state === "error" ? "high" : "medium", title: `${c.label} is ${c.state}`, detail: c.detail, source: "health report (live)" });
+  for (const u of unavailable) out.push({ id: `live:unavailable:${u.sourceId}`, severity: "low", title: `${u.sourceId} did not answer`, detail: u.reason, source: "bridge" });
+  return out;
+}

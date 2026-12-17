@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { N8nSnapshot } from "../n8n/types";
 import type { HealthReport } from "../observability/health";
 import { advisorIdentity } from "./domains";
-import { commerceFrom, missionsFrom, systemHealthFrom, workflowDiscrepancies, workflowHealthFrom } from "./live";
+import { commerceFrom, liveGaps, reportsFrom, missionsFrom, systemHealthFrom, workflowDiscrepancies, workflowHealthFrom } from "./live";
 import { readRepoTexts } from "./repoTexts";
 import { buildSnapshot } from "./snapshot";
 import { runTool, type ToolResult } from "./tools";
@@ -172,5 +172,29 @@ describe("agent performance and freshness", () => {
     const r = runTool("get_atlas_data_freshness", {}, base, def, NOW) as ToolResult;
     expect(r.status).toBe("partial");
     expect((r.data as { repository: { commit: string } }).repository.commit).toBe("abc123");
+  });
+});
+
+describe("intelligence reports and live gaps", () => {
+  it("keeps report metadata only and labels unverified reports as self-reported", () => {
+    const r = reportsFrom(
+      [{ title: "Weekly brief", format: "pdf", agent: "priya", workflow: "wf1", approval: "approved", storage_state: "stored", verified_at: null, produced_at: "2026-12-16T10:00:00Z" }],
+      [{ agent: "priya", n: 3, last_at: "2026-12-16T10:00:00Z" }],
+    );
+    expect(r.outputs[0]).toMatchObject({ stored: true, verified: false, evidence: "self_reported" });
+    expect(JSON.stringify(r)).not.toMatch(/summary|body|storage_key/);
+    const snap: ContextSnapshot = { ...base, live: { reports: r } };
+    const out = runTool("get_intelligence_reports", { agent_id: "priya" }, snap, def, NOW) as ToolResult;
+    expect((out.data as { agentReports: unknown[] }).agentReports).toHaveLength(1);
+  });
+
+  it("says the report library did not answer instead of returning an empty list", () => {
+    expect(runTool("get_intelligence_reports", {}, base, def, NOW)).toMatchObject({ ok: false, status: "unavailable", error: { code: "not_available" } });
+  });
+
+  it("adds failing checks and silent sources to the gaps list", () => {
+    const sh = { overall: "degraded", checkedAt: NOW.toISOString(), metrics: {} as never, checks: [{ id: "db", label: "Database", state: "down", detail: "No answer", checkedAt: NOW.toISOString() }] };
+    const g = liveGaps(undefined, sh, [], [{ sourceId: "n8n", reason: "Did not answer in time." }]);
+    expect(g.map((x) => x.severity)).toEqual(["high", "low"]);
   });
 });

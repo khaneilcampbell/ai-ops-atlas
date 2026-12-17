@@ -16,7 +16,7 @@ import { withDb, type Db, type DbEnv } from "./data/db";
 import { advisorIdentity, DEFAULT_DOMAINS, DOMAINS, isDomain, type AdvisorIdentity, type DomainId } from "../src/contextBridge/domains";
 import { handleRpc, RATE_LIMITS, toolList, type AuditEntry, type AuthContext, type RateStore } from "../src/contextBridge/mcp";
 import type { ContextSnapshot, LiveFacts, SourceRef } from "../src/contextBridge/types";
-import { commerceFrom, departmentsFrom, missionsFrom, runTotalsFrom, type AgentCompetencies, type DepartmentRow, type RunDayRow, systemHealthFrom, workflowHealthFrom, type ApprovalRow, type DeliverableRow, type EventRow, type MissionRow, type PaymentTotalRow, type TaskRow } from "../src/contextBridge/live";
+import { commerceFrom, reportsFrom, type AgentReportRow, type ReportRow, type ReportsIntel, departmentsFrom, missionsFrom, runTotalsFrom, type AgentCompetencies, type DepartmentRow, type RunDayRow, systemHealthFrom, workflowHealthFrom, type ApprovalRow, type DeliverableRow, type EventRow, type MissionRow, type PaymentTotalRow, type TaskRow } from "../src/contextBridge/live";
 import { domainsOf, toolNamed } from "../src/contextBridge/tools";
 import type { WorkflowFact } from "../src/contextBridge/types";
 import { n8nSnapshot, type N8nEnv } from "./n8n";
@@ -265,6 +265,17 @@ function within<T>(p: Promise<T>, ms = LIVE_TIMEOUT_MS): Promise<T> {
 
 const reasonOf = (e: unknown) => (e instanceof Error && e.message === "timed out" ? "Did not answer in time." : "The source returned an error.");
 
+/** Report metadata from D1: latest version of each real (not sample, not archived) output, and agent report counts. */
+export async function readReports(db: D1): Promise<ReportsIntel> {
+  const { results: rows } = await db
+    .prepare(
+      "SELECT v.title, v.format, v.agent, v.workflow, v.approval, v.storage_state, v.verified_at, v.produced_at FROM library_outputs o JOIN library_versions v ON v.output_id = o.id AND v.version = (SELECT MAX(version) FROM library_versions x WHERE x.output_id = o.id) WHERE o.sample = 0 AND v.sample = 0 ORDER BY v.produced_at DESC LIMIT 100",
+    )
+    .all<ReportRow>();
+  const { results: agents } = await db.prepare("SELECT agent, COUNT(*) AS n, MAX(at) AS last_at FROM agent_reports GROUP BY agent ORDER BY last_at DESC LIMIT 100").all<AgentReportRow>();
+  return reportsFrom(rows, agents);
+}
+
 export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: readonly WorkflowFact[], now: number, fetcher: typeof fetch = fetch, needs?: readonly string[]): Promise<{ live: LiveFacts; sources: SourceRef[] }> {
   // A source is read only when its domain is on and (when the tool says) the tool needs it.
   const need = (domain: DomainId, source: string) => domains.includes(domain) && (!needs || needs.includes(source));
@@ -301,6 +312,14 @@ export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: 
       sources.push({ id: "runs", label: "Live run feed (D1 events)", ref: "D1 atlas-live events, kind agent_run, last 3 days", verification: "production", sourceType: "d1", freshnessClass: "workflows", evidence: ["production_recorded", "self_reported"], readAt: at });
     } catch {
       /* stays not_available */
+    }
+  }
+  if (env.LIVE && need("intelligence", "reports")) {
+    try {
+      live.reports = await within(readReports(env.LIVE));
+      sources.push({ id: "reports", label: "Output Library and agent reports (metadata only)", ref: "D1 atlas-live library_outputs/library_versions, agent_reports: fixed SELECTs, no bodies", verification: "production", sourceType: "d1", freshnessClass: "agents", evidence: ["production_recorded", "self_reported"], readAt: at });
+    } catch (e) {
+      live.unavailable!.push({ sourceId: "reports", reason: reasonOf(e) });
     }
   }
   const wantGoals = need("strategy", "goals");
@@ -372,7 +391,7 @@ export async function handleMcp(req: Request, env: BridgeEnv, deps: Deps = {}): 
       const snap = await (deps.repoSnapshot ? deps.repoSnapshot() : deploySnapshot(req, env));
       const tool = toolName ? toolNamed(toolName) : undefined;
       // Only the sources this tool needs, and only the domains the owner left on: bounded upstream reads.
-      const wanted = tool ? domainsOf(tool).filter((d) => identity.enabledDomains.includes(d)) : [];
+      const wanted = tool ? [...domainsOf(tool), ...(tool.reads ?? [])].filter((d) => identity.enabledDomains.includes(d)) : [];
       const { live, sources } = await (deps.live ? deps.live(env, wanted, snap.workflows) : defaultLive(env, wanted, snap.workflows, now(), deps.fetcher, tool?.needs ?? []));
       return { ...snap, live, sources: [...snap.sources, ...sources] };
     },

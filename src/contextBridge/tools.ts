@@ -5,7 +5,7 @@
 import { DOMAINS, type AdvisorIdentity, type DomainId, scopeOf } from "./domains";
 import { DATA_NOTICE, sanitize, type Flag } from "./safety";
 import { check, type Obj, type Schema } from "./schema";
-import { workflowDiscrepancies } from "./live";
+import { liveGaps, workflowDiscrepancies } from "./live";
 import { professionalProfile } from "../organization/brief";
 import { PROTOCOL_VERSIONS_LIST, REDACTION_POLICY_VERSION } from "./versions";
 import { evidenceOf, FRESHNESS_MINUTES, freshnessOf, type Evidence, type Freshness } from "./evidence";
@@ -94,6 +94,8 @@ export interface ToolDef {
   domain: DomainId | "multi";
   /** Live sources this tool reads (n8n, health, runs, missions, commerce, goals, memory, agent_runs, academy). Absent: none. */
   needs?: readonly string[];
+  /** Other domains this tool cross-references live. Read only when the owner left them on. */
+  reads?: readonly DomainId[];
   input: Obj;
   run: (args: Record<string, unknown>, ctx: Ctx) => Out | ToolError;
 }
@@ -376,11 +378,16 @@ export const TOOLS: ToolDef[] = [
     title: "Production gaps",
     description: "Open findings: engineering audit items, catalog problems and agents marked attention.",
     domain: "gaps",
+    needs: ["n8n", "health"],
+    reads: ["workflows", "health"],
     input: obj({ severity: { type: "string", enum: ["high", "medium", "low"] }, query, ...page }),
     run: (a, { snap }) => {
-      const items = rank(snap.gaps.filter((g) => !a.severity || g.severity === a.severity), a.query as string | undefined, (g) => `${g.title} ${g.detail}`);
+      const live = liveGaps(snap.live.workflowHealth, snap.live.systemHealth, snap.workflows, snap.live.unavailable ?? []);
+      const all = [...live, ...snap.gaps];
+      const items = rank(all.filter((g) => !a.severity || g.severity === a.severity), a.query as string | undefined, (g) => `${g.title} ${g.detail}`);
       const p = paged(items, a);
-      return { data: p.items, page: p.page, sources: ["audit", "catalog"] };
+      const used = [...(snap.live.workflowHealth ? ["n8n"] : []), ...(snap.live.systemHealth ? ["health"] : [])];
+      return { data: p.items, page: p.page, sources: ["audit", "catalog", ...used] };
     },
   },
   {
@@ -559,6 +566,25 @@ export const TOOLS: ToolDef[] = [
         },
         sources: ["catalog", ...(h ? ["health"] : [])],
         unavailable: h ? [] : [{ sourceId: "health", reason: reasonOf(snap, "health") ?? "The health report did not answer." }],
+      };
+    },
+  },
+  {
+    name: "get_intelligence_reports",
+    title: "Intelligence reports",
+    description: "Recent reports and deliverables in the Output Library (title, agent, format, approval, stored and verified) and how many work reports each agent filed. Metadata only: no report text.",
+    domain: "intelligence",
+    needs: ["reports"],
+    input: obj({ agent_id: { type: "string", maxLength: 80, pattern: "^[a-z0-9-]+$" }, verified_only: { type: "boolean" }, ...page }),
+    run: (a, { snap }) => {
+      const r = snap.live.reports;
+      if (!r) return fail("get_intelligence_reports", "not_available", "The report library did not answer.", NOT_LIVE);
+      const outs = r.outputs.filter((o) => (!a.agent_id || o.agentId === a.agent_id) && (!a.verified_only || o.verified));
+      const p = paged(outs, a);
+      return {
+        data: { outputs: p.items, agentReports: r.agentReports.filter((x) => !a.agent_id || x.agentId === a.agent_id), note: r.note },
+        page: p.page,
+        sources: ["reports"],
       };
     },
   },

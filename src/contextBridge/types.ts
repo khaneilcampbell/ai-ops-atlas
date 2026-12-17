@@ -105,6 +105,8 @@ export interface LiveFacts {
   departments?: ReturnType<typeof import("./live").departmentsFrom>;
   /** Atlas Academy maturity per agent and competency, computed from graded evidence. */
   academy?: import("./live").AgentCompetencies[];
+  /** Library outputs and agent reports, metadata only (D1). */
+  reports?: import("./live").ReportsIntel;
   /** Live sources that were asked for and did not answer, with the reason. */
   unavailable?: { sourceId: string; reason: string }[];
 }
