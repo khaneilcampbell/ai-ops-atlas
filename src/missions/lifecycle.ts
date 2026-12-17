@@ -110,8 +110,10 @@ const TASK: Record<MissionTaskState, MissionTaskState[]> = {
     "cancelled",
     "pending",
   ],
-  // dispatching -> ready: a refused or unclear send is retried.
-  dispatching: ["running", "ready", "failed", "blocked", "cancelled"],
+  // dispatching -> ready: a refused or unclear send is retried. dispatching -> pending: an upstream revision
+  // reset it, as for running (ATLAS-008, 2026-12-17: Marcus's send-back arrived before any acknowledgment, so
+  // his review was still dispatching and the reset threw, a 500 to n8n).
+  dispatching: ["running", "ready", "failed", "blocked", "cancelled", "pending"],
   // running -> ready: retry after a failure or a lost lease. running -> pending: an upstream revision reset it.
   running: ["completed", "ready", "failed", "blocked", "cancelled", "pending"],
   awaiting_approval: [

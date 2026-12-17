@@ -365,7 +365,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     const finish = async (x: Env, target = "agent_operations") => {
       const [{ deliverables: dl, department: dept, agent_id: agent }] = await db.query<{ deliverables: string[]; department: string; agent_id: string }>("SELECT deliverables, department, agent_id FROM atlas.mission_tasks WHERE id = $1", [x.task_id]);
       const ok = await receiveMessage(d, {
-        schema_version: SCHEMA_VERSION, message_id: `orch-done-${x.task_key}`, mission_id: x.mission_id, task_id: x.task_id,
+        schema_version: SCHEMA_VERSION, message_id: `orch-done-${x.idempotency_key}`, mission_id: x.mission_id, task_id: x.task_id,
         source_department: dept, source_agent: agent, target_department: target, target_agent: "agent-operations-lead",
         message_type: "completion_report", objective: x.work, status: "completed", summary: `Result of ${x.task_key}: numbers and plan for the stream overlay pack and planner candidates.`, findings: [], deliverable_ids: dl,
         evidence_refs: [{ kind: "url", ref: `https://example.com/${x.task_key}`, title: "Source" }], dependencies: [], approval_required: false,
@@ -377,8 +377,28 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     await finish(costing);
     await finish(fulfil);
     await advance(d, m.id);
+    // Marcus sends the costing back while his own step is still dispatching (no acknowledgment first, as n8n
+    // does): Atlas accepts it, resets his review and reopens the costing (ATLAS-008, 2026-12-17: this was a 500).
     const review = sent.find((x) => x.work === "review.finance")!;
-    await finish(review, "executive");
+    expect((await task(m.id, "finance-review")).state).toBe("dispatching");
+    const back = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION, message_id: "orch-sendback", mission_id: review.mission_id, task_id: review.task_id,
+      source_department: "financial_intelligence", source_agent: "trade-desk", target_department: "executive", target_agent: "agent-operations-lead",
+      message_type: "revision_request", objective: review.work, status: "changes_requested", summary: "Fees are not itemized against a dated source; name the product and list each fee with its source.", findings: ["Itemize the fee stack with a dated source"], deliverable_ids: [],
+      evidence_refs: [], dependencies: [], approval_required: false,
+      correlation_id: review.correlation_id, attempt: review.attempt, idempotency_key: review.idempotency_key, nonce: review.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect([back.status, back.body]).toEqual([200, expect.anything()]);
+    expect((await task(m.id, "finance-review")).state).toBe("pending");
+    expect(["ready", "dispatching"]).toContain((await task(m.id, "economics")).state);
+    await advance(d, m.id);
+    const redo = sent.filter((x) => x.work === "business.profitability").at(-1)!;
+    expect(redo).not.toBe(costing);
+    await finish(redo);
+    await advance(d, m.id);
+    const review2 = sent.filter((x) => x.work === "review.finance").at(-1)!;
+    expect(review2).not.toBe(review);
+    await finish(review2, "executive");
     await advance(d, m.id);
     const goNoGo = sent.find((x) => x.work === "business.viability")!;
     const seen = goNoGo.upstream_results!.map((u) => u.task_key);
