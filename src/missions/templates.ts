@@ -189,7 +189,7 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "website.change": 0.5,
   "finance.unit_economics": 0.3,
   "commercial.requirements": 0.1,
-  "business.profitability": 0,
+  "business.profitability": 0.2,
   "business.viability": 0.3,
   "commerce.fulfillment": 0.2,
   "review.finance": 0.1,

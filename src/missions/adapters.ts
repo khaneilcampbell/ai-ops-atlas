@@ -24,13 +24,17 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
 /** The one-call research step, published 2026-11-30 (version 070535a1). Republished 2026-12-14 (Khaneil's OK)
  *  so research sent from Product & Growth runs too (teams decide); rollback is publishing 070535a1 again.
  *  2026-12-16 (Khaneil's OK): fad33fa6 sends the professional brief as the system prompt; a4fff6ca adds the
- *  earlier steps' results (envelope upstream_results) to the prompt. Rollback: publish fad33fa6. */
-const BUSINESS_OPS_VERSION = "a4fff6ca-eec5-4cff-89e7-440f3a83b212";
+ *  earlier steps' results (envelope upstream_results) to the prompt. 2026-12-17 (Khaneil's OK): d1b5ddcb adds
+ *  business.profitability (Andre) and commerce.fulfillment (Claire or Mateo); pinned tests 3437 and 3438.
+ *  Rollback: publish a4fff6ca. */
+const BUSINESS_OPS_VERSION = "d1b5ddcb-e6b2-433d-8b35-bcd33faa504a";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
   { work: "research.competitors", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
   { work: "requirements.customer", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
+  { work: "business.profitability", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "commerce.fulfillment", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
 ];
 
 /** Every other department reports "not run" from n8n, which would fail the task. */
