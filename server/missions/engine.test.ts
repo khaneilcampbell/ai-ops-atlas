@@ -306,7 +306,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
   it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {
     type Env = { task_key: string; work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string; allowed_tools: string[]; upstream_results?: { task_key: string; summary: string; sources: { url: string }[] }[] };
     const sent: Env[] = [];
-    const adapter = { configured: true, supports: (w: string) => ["research.market", "research.competitors", "requirements.customer"].includes(w), dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
+    const adapter = { configured: true, supports: (w: string) => ["research.market", "research.competitors", "requirements.customer", "business.profitability", "commerce.fulfillment", "review.finance", "business.viability", "commercial.strategy"].includes(w), dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
     const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
     const m = await createMission(d, { ...PASSION, mode: "live" as const, budgetUsd: 5 }, OWNER);
     await approvePending();
@@ -340,6 +340,51 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     }
     // Claire can search the web for public reviews and questions now.
     expect(next.find((x) => x.work === "requirements.customer")!.allowed_tools).toContain("research.web_search");
+    // Andre's costing sits behind the shortlist approval, which has no deliverable of its own: it still gets
+    // the research the approval was about (ATLAS-008, 2026-12-17: the costing ran with no candidate named).
+    for (const x of next) {
+      const [{ deliverables: dl }] = await db.query<{ deliverables: string[] }>("SELECT deliverables FROM atlas.mission_tasks WHERE id = $1", [x.task_id]);
+      const ok = await receiveMessage(d, {
+        schema_version: SCHEMA_VERSION, message_id: `orch-${x.work}`, mission_id: x.mission_id, task_id: x.task_id,
+        source_department: x.work === "research.competitors" ? "product_growth" : "business_operations", source_agent: x.work === "research.competitors" ? "benjaire-product-lab" : "benjaire-inquiry-manager",
+        target_department: "agent_operations", target_agent: "agent-operations-lead",
+        message_type: "completion_report", objective: x.work, status: "completed", summary: `Result of ${x.work} for the stream overlay pack and planner candidates: prices, reviews and buyer needs compared across the shortlist.`, findings: [], deliverable_ids: dl,
+        evidence_refs: [{ kind: "url", ref: `https://example.com/${x.work}`, title: "Source" }], dependencies: [], approval_required: false,
+        correlation_id: x.correlation_id, attempt: x.attempt, idempotency_key: x.idempotency_key, nonce: x.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+      }, { role: "agent" });
+      expect(ok.status).toBe(200);
+    }
+    await advance(d, m.id);
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
+    const costing = sent.find((x) => x.work === "business.profitability")!;
+    expect(costing.upstream_results!.map((u) => u.task_key).sort()).toEqual(["competitors", "customer", "market"]);
+
+    // Later steps see every earlier result, nearest first, not only the step right before them: the go/no-go
+    // behind Marcus's review still reads Andre's costing itself (Khaneil, 2026-12-17).
+    const finish = async (x: Env, target = "agent_operations") => {
+      const [{ deliverables: dl, department: dept, agent_id: agent }] = await db.query<{ deliverables: string[]; department: string; agent_id: string }>("SELECT deliverables, department, agent_id FROM atlas.mission_tasks WHERE id = $1", [x.task_id]);
+      const ok = await receiveMessage(d, {
+        schema_version: SCHEMA_VERSION, message_id: `orch-done-${x.task_key}`, mission_id: x.mission_id, task_id: x.task_id,
+        source_department: dept, source_agent: agent, target_department: target, target_agent: "agent-operations-lead",
+        message_type: "completion_report", objective: x.work, status: "completed", summary: `Result of ${x.task_key}: numbers and plan for the stream overlay pack and planner candidates.`, findings: [], deliverable_ids: dl,
+        evidence_refs: [{ kind: "url", ref: `https://example.com/${x.task_key}`, title: "Source" }], dependencies: [], approval_required: false,
+        correlation_id: x.correlation_id, attempt: x.attempt, idempotency_key: x.idempotency_key, nonce: x.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+      }, { role: "agent" });
+      expect([ok.status, ok.body]).toEqual([200, expect.anything()]);
+    };
+    const fulfil = sent.find((x) => x.work === "commerce.fulfillment")!;
+    await finish(costing);
+    await finish(fulfil);
+    await advance(d, m.id);
+    const review = sent.find((x) => x.work === "review.finance")!;
+    await finish(review, "executive");
+    await advance(d, m.id);
+    const goNoGo = sent.find((x) => x.work === "business.viability")!;
+    const seen = goNoGo.upstream_results!.map((u) => u.task_key);
+    expect(seen.slice(0, 2).sort()).toEqual(["finance-review", "fulfillment"]);
+    expect(seen).toContain("economics");
+    expect(seen.length).toBeLessThanOrEqual(10);
   });
 
   it("live: Marcus's review can send the costing back while Atlas is still waiting on it (ATLAS-008, 2026-12-17)", async () => {
