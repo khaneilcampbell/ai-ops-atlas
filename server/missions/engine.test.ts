@@ -386,6 +386,41 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(seen).toContain("economics");
     expect(seen.length).toBeLessThanOrEqual(10);
   });
+
+  it("live: Marcus's review can send the costing back while Atlas is still waiting on it (ATLAS-008, 2026-12-17)", async () => {
+    // The review's report arrived while the task was still "dispatching" (n8n answers in one call), and the
+    // send-back reset it straight to pending, which the task state machine refuses: Atlas answered 500.
+    type Env = { work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string };
+    const sent: Env[] = [];
+    const adapter = { configured: true, supports: () => true, dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, { ...PASSION, mode: "live" as const, budgetUsd: 5 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await db.query("UPDATE atlas.mission_tasks SET state = 'completed' WHERE mission_id = $1 AND plan_key IN ('market', 'competitors', 'customer', 'shortlist-approval', 'economics', 'fulfillment')", [m.id]);
+    await db.query("UPDATE atlas.mission_tasks SET state = 'ready' WHERE mission_id = $1 AND plan_key = 'finance-review'", [m.id]);
+    await advance(d, m.id);
+    const e = sent.find((x) => x.work === "review.finance")!;
+    expect(e).toBeDefined();
+    expect((await task(m.id, "finance-review")).state).toBe("dispatching");
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION, message_id: "orch-finance-3453", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "financial_intelligence", source_agent: "trade-desk", target_department: "executive", target_agent: "agent-operations-lead",
+      message_type: "revision_request", objective: "Review the money", status: "changes_requested", summary: "The fee stack is not itemized and the price is circular; the costing needs dated sources before a go/no-go.", findings: ["Itemize the $4.38 of fees with a dated source"], deliverable_ids: [],
+      evidence_refs: [{ kind: "n8n_execution", ref: "3453" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    expect((await task(m.id, "finance-review")).state).toBe("pending");
+    // A fresh round: the review gets its tries back to re-check the redone costing.
+    const [{ attempts }] = await db.query<{ attempts: number }>("SELECT attempts FROM atlas.mission_tasks WHERE id = $1", [e.task_id]);
+    expect(attempts).toBe(0);
+    // The costing goes back to Andre with Marcus's findings.
+    expect(["ready", "dispatching"]).toContain((await task(m.id, "economics")).state);
+  });
 });
 
 describe("failures, revisions and recovery", () => {
