@@ -646,7 +646,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["review"],
     lead: "trade-desk",
     level: 1,
-    tools: ["memory.retrieve", "decision.record"],
+    // One Claude call and a report back (Khaneil, 2026-12-17 "fix"): still read-only, no order or payment tool.
+    tools: ["memory.retrieve", "model.advanced", "handoff.report", "decision.record"],
     evidence: true,
     signals: /$^/,
   },

@@ -111,6 +111,9 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
   // Recommendations only: no web search, no outside writes, no money. Moved out of MEMORY_GRANTS.
   "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report", "decision.record"],
+  // Marcus Reid, Financial Intelligence (Khaneil, 2026-12-17 "fix" on ATLAS-008): the read-only finance review in
+  // missions needs one Claude call and a report back. No order, trading, payment or web tool. Moved out of MEMORY_GRANTS.
+  "trade-desk": ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report"],
 };
 
 /**
@@ -119,7 +122,7 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
  * purpose: a memory grant never makes an agent eligible for live mission work, model routing or tools.
  */
 export const MEMORY_GRANTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  ["atlas-engineering-review", "trade-desk", "benjaire-shop-manager", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
+  ["atlas-engineering-review", "benjaire-shop-manager", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
 );
 
 export const capability = (id: string) => CAPABILITIES.find((c) => c.id === id);
