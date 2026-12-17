@@ -1,1 +1,1 @@
-- 2026-12-17 · Path to First Revenue can now finish live: Marcus's read-only money review (he can send the costing back), Andre's go/no-go ranking and the final recommendation run in n8n. Marcus gets one model call and a report back for this review only; trading stays off (#PR)
+- 2026-12-17 · Path to First Revenue can now finish live: Marcus's read-only money review (he can send the costing back), Andre's go/no-go ranking and the final recommendation run in n8n. Marcus gets one model call and a report back for this review only; trading stays off (#735)
