@@ -299,8 +299,9 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     const d = deps({ live: true, adapter: { configured: true, dispatch: async () => ({ state: "accepted" }) } as unknown as Deps["adapter"] });
     const m = await createMission(d, { ...PASSION, mode: "live" as const }, OWNER);
     const a = m.plan!.strategy!.assignments;
-    expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "customer", "economics", "fulfillment", "market"]);
-    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["consolidate", "finance-review", "viability"]);
+    expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "consolidate", "customer", "economics", "finance-review", "fulfillment", "market", "viability"]);
+    // Every step runs live since 2026-12-17 (finance review, go/no-go and roadmap adapters).
+    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual([]);
   });
 
   it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {

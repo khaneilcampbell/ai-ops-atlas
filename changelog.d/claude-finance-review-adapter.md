@@ -1,0 +1,1 @@
+- 2026-12-17 · Path to First Revenue now runs end to end live: Marcus's read-only finance review, Andre's go/no-go ranking and Sofia's recommendation and roadmap each run as one Claude call in n8n, so Retry on the blocked finance review works. At most about $0.10, $0.30 and $0.50

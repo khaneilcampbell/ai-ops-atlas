@@ -1805,6 +1805,7 @@ agents:
     permissions:
       - Robinhood order tools for the Agentic account only, once Khaneil removes the deny rules; none today
       - Writes the trade journal file in Atlas's app data folder on the Mac
+      - 'Missions (2026-12-17): one read-only Claude call per finance review through the n8n Mission Orchestrator (review.finance), with the capped "Anthropic (Benjaire)" key; no web search, never a trade, payment or transfer'
     history:
       - at: 2026-11-24
         event: Added as the trading team's only trading seat, with Khaneil's limit of $80 of agent trades a week; off until Khaneil switches trading on

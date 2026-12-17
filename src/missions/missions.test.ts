@@ -309,7 +309,7 @@ describe("governance", () => {
         ...base,
         mode: "live",
         work: "commercial.pricing",
-        agentId: "commerce-operations-manager",
+        agentId: "benjaire-shop-manager",
       }).kind,
     ).toBe("refused");
   });

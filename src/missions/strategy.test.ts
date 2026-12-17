@@ -183,8 +183,9 @@ describe("pilot fixture: Benjaire Commercial Initiative 001 (Passion Product)", 
   it("shows which steps could not run live today", () => {
     const s = strategyOf(objective, "live");
     const blocked = s.assignments.filter((a) => a.status === "blocked").map((a) => a.work).sort();
-    expect(blocked).toEqual(["commercial.pricing", "commercial.strategy", "finance.unit_economics"]);
+    expect(blocked).toEqual(["commercial.pricing", "finance.unit_economics"]);
     expect(s.assignments.filter((a) => a.status === "ready").map((a) => a.work).sort()).toEqual([
+      "commercial.strategy",
       "requirements.customer",
       "research.competitors",
       "research.market",
