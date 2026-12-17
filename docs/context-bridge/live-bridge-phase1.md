@@ -78,9 +78,12 @@ it never repairs them.
    source fails. Done for n8n (`get_workflow_health`, with catalog/n8n discrepancies) and the
    production health report (`get_system_health`), plus `get_bridge_status`. A call reads only the
    sources its tool needs (`src/contextBridge/live.ts`, `server/contextBridge.ts` `defaultLive`).
-4. **A read-only database actor**: the bridge reads Postgres through a separate SELECT-only role over
-   views (extends `proposed-migration-advisor.sql` to missions, approvals, payment totals, academy
-   evidence, objectives). Proposed SQL only; Khaneil applies it.
+4. **A read-only database actor** (SQL written and tested, not applied): `atlas_advisor` reads only
+   allowlisted views (missions, steps, events, deliverables, pending approvals, decisions, payment
+   totals, agent run totals per day, Academy grades, department performance, goals, reviewed
+   memory). `server/data/advisorRole.test.ts` runs every migration plus this SQL in PGlite and proves
+   the role can read its views, cannot read tables or write, and leaks no buyer reference.
+   `get_mission_status` and `get_commercial_metrics` read through it. Khaneil applies it.
 5. **Discrepancy records** and the data-freshness tool.
 6. **Connection guide** with the exact endpoint, once deployed.
 

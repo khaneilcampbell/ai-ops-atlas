@@ -450,6 +450,34 @@ export const TOOLS: ToolDef[] = [
       return { data: { overall: h.overall, checkedAt: h.checkedAt, problems, checks: h.checks, metrics: h.metrics }, sources: ["health"] };
     },
   },
+  {
+    name: "get_mission_status",
+    title: "Mission status (database)",
+    description: "Missions as recorded in the Atlas database: objective, state and reason, budget and spend, step counts by state, agents, blockers, deliverables (verified vs dry run), last recorded event, and approvals waiting on Khaneil. Execution evidence is labeled: verified deliverables, recorded events only, or nothing recorded.",
+    domain: "missions",
+    input: { type: "object", additionalProperties: false, properties: { mission: { type: "string", pattern: "^[A-Za-z0-9_-]{1,60}$", description: "Mission code or id" }, state: { type: "string", pattern: "^[A-Za-z_]{1,30}$" }, ...page } },
+    run: (a, { snap }) => {
+      const m = snap.live.missions;
+      if (!m) return { ...fail("get_mission_status", "not_available", "Mission records did not answer.", reasonOf(snap, "missions") ?? NOT_LIVE) };
+      let items = m.missions;
+      if (typeof a.mission === "string") items = items.filter((x) => x.code === a.mission || x.id === a.mission);
+      if (typeof a.state === "string") items = items.filter((x) => x.state.toLowerCase() === String(a.state).toLowerCase());
+      const p = paged(items, a);
+      return { data: { missions: p.items, pendingApprovals: m.pendingApprovals }, page: p.page, sources: ["missions"] };
+    },
+  },
+  {
+    name: "get_commercial_metrics",
+    title: "Business metrics (Stripe-verified)",
+    description: "Totals from the Stripe-verified payment ledger: live paid orders, gross, refunds, fees and net (test-mode kept apart), sales by product, last verification time, and progress toward the first-revenue milestone. No buyer names, emails or payment references. An empty ledger is reported as unknown, never as $0.",
+    domain: "commerce",
+    input: { type: "object", additionalProperties: false, properties: {} },
+    run: (_a, { snap }) => {
+      const c = snap.live.commerce;
+      if (!c) return { ...fail("get_commercial_metrics", "not_available", "The payment ledger did not answer.", reasonOf(snap, "commerce") ?? NOT_LIVE) };
+      return { data: c, sources: ["commerce"], limitations: c.missingReason ? [c.missingReason] : [] };
+    },
+  },
 ];
 
 export const toolNamed = (name: string) => TOOLS.find((t) => t.name === name);

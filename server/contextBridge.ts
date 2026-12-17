@@ -12,11 +12,11 @@
 import { verifyAccess, type AccessEnv, type CertFetcher } from "./access";
 import type { D1 } from "./live";
 import { reply } from "./http";
-import { withDb, type DbEnv } from "./data/db";
+import { withDb, type Db, type DbEnv } from "./data/db";
 import { advisorIdentity, DEFAULT_DOMAINS, DOMAINS, isDomain, type AdvisorIdentity, type DomainId } from "../src/contextBridge/domains";
 import { handleRpc, RATE_LIMITS, toolList, type AuditEntry, type AuthContext, type RateStore } from "../src/contextBridge/mcp";
 import type { ContextSnapshot, LiveFacts, SourceRef } from "../src/contextBridge/types";
-import { systemHealthFrom, workflowHealthFrom } from "../src/contextBridge/live";
+import { commerceFrom, missionsFrom, systemHealthFrom, workflowHealthFrom, type ApprovalRow, type DeliverableRow, type EventRow, type MissionRow, type PaymentTotalRow, type TaskRow } from "../src/contextBridge/live";
 import { domainsOf, toolNamed } from "../src/contextBridge/tools";
 import type { WorkflowFact } from "../src/contextBridge/types";
 import { n8nSnapshot, type N8nEnv } from "./n8n";
@@ -173,6 +173,40 @@ export async function liveRuns(db: D1, now: number): Promise<NonNullable<LiveFac
   return [...by.values()];
 }
 
+/**
+ * The bridge's database reads: fixed SELECT statements over the atlas_advisor views only (see
+ * docs/context-bridge/proposed-migration-advisor.sql), bounded by LIMITs. Never takes SQL or
+ * identifiers from the caller.
+ */
+export async function readAdvisorDb(t: Pick<Db, "query">, want: { missions: boolean; commerce: boolean; goals: boolean; memory: boolean }, live: LiveFacts, sources: SourceRef[], at: string): Promise<void> {
+  if (want.missions) {
+    // Fixed statements over the advisor views only; bounded by LIMIT and a 30-day event window.
+    const missions = await t.query<MissionRow>("SELECT id, code, title, objective, state, state_reason, priority, autonomy, mode, budget_usd, spent_usd, deadline, partial, updated_at, completed_at FROM atlas.advisor_missions ORDER BY updated_at DESC LIMIT 50");
+    const ids = missions.map((m) => m.id);
+    const tasks = ids.length ? await t.query<TaskRow>("SELECT mission_id, plan_key, title, department, agent_id, state, outcome, attempts, revisions, cost_usd, blocked_reason, error, gated, finished_at FROM atlas.advisor_mission_tasks WHERE mission_id = ANY($1::uuid[]) LIMIT 1000", [`{${ids.join(",")}}`]) : [];
+    const deliverables = ids.length ? await t.query<DeliverableRow>("SELECT mission_id, verified, dry_run FROM atlas.advisor_mission_deliverables WHERE mission_id = ANY($1::uuid[]) LIMIT 1000", [`{${ids.join(",")}}`]) : [];
+    const events = ids.length ? await t.query<EventRow>("SELECT mission_id, kind, created_at FROM atlas.advisor_mission_events WHERE mission_id = ANY($1::uuid[]) AND created_at > now() - interval '30 days' ORDER BY created_at DESC LIMIT 2000", [`{${ids.join(",")}}`]) : [];
+    const approvals = await t.query<ApprovalRow>("SELECT id, kind, area, status, proposed_action, requested_by, created_at, expires_at FROM atlas.advisor_approvals WHERE status = 'pending' ORDER BY created_at DESC LIMIT 50");
+    live.missions = missionsFrom({ missions, tasks, approvals, deliverables, events });
+    sources.push({ id: "missions", label: "Missions, steps and approvals (read-only views)", ref: "Postgres atlas.advisor_missions, advisor_mission_tasks, advisor_mission_events, advisor_mission_deliverables, advisor_approvals", verification: "production", sourceType: "postgres", freshnessClass: "missions", evidence: ["production_recorded"], readAt: at, observedAt: at });
+  }
+  if (want.commerce) {
+    const rows = await t.query<PaymentTotalRow>("SELECT paid_on, currency, livemode, product_ref, charge_status, orders, gross_cents, refund_cents, fee_cents, last_verified_at FROM atlas.advisor_payment_totals ORDER BY paid_on DESC LIMIT 1000");
+    live.commerce = commerceFrom(rows);
+    sources.push({ id: "commerce", label: "Stripe-verified payment ledger (totals view)", ref: "Postgres atlas.advisor_payment_totals (from atlas.commerce_payments, migration 0018)", verification: "production", sourceType: "postgres", freshnessClass: "commerce", evidence: ["production_recorded", "independently_verified"], readAt: at, observedAt: live.commerce.lastVerifiedAt });
+  }
+  if (want.goals) {
+    const rows = await t.query<{ id: string; code: string | null; level: string | null; title: string; status: string; updated_at: string }>("SELECT id, code, level, title, status, updated_at FROM atlas.advisor_goals ORDER BY updated_at DESC LIMIT 100");
+    live.goals = rows.map((g) => ({ id: g.code ?? g.id, level: g.level ?? "goal", title: g.title, status: g.status, updatedAt: g.updated_at ? new Date(g.updated_at).toISOString() : null }));
+    sources.push({ id: "goals", label: "Goals (read-only view)", ref: "Postgres atlas.advisor_goals", verification: "production", sourceType: "postgres", freshnessClass: "strategy", readAt: at });
+  }
+  if (want.memory) {
+    const rows = await t.query<{ id: string; agent_id: string | null; kind: string; title: string; content: string; created_at: string }>("SELECT id, agent_id, kind, title, content, created_at FROM atlas.advisor_memory ORDER BY created_at DESC LIMIT 200");
+    live.memory = rows.map((m) => ({ id: m.id, agentId: m.agent_id, kind: m.kind, text: `${m.title}: ${m.content}`, createdAt: new Date(m.created_at).toISOString() }));
+    sources.push({ id: "memory", label: "Reviewed agent memory (read-only view)", ref: "Postgres atlas.advisor_memory", verification: "production", sourceType: "postgres", freshnessClass: "agents", readAt: at });
+  }
+}
+
 /** Upstream reads get this long before the answer goes out as partial. */
 export const LIVE_TIMEOUT_MS = 8_000;
 
@@ -221,25 +255,24 @@ export async function defaultLive(env: BridgeEnv, domains: DomainId[], catalog: 
   }
   const wantGoals = domains.includes("strategy");
   const wantMemory = domains.includes("memory");
-  if (env.ATLAS_ADVISOR_DB && (wantGoals || wantMemory)) {
+  const wantMissions = domains.includes("missions");
+  const wantCommerce = domains.includes("commerce");
+  const wantDb = wantGoals || wantMemory || wantMissions || wantCommerce;
+  if (wantDb && !env.ATLAS_ADVISOR_DB) {
+    const reason = "The read-only database role isn't set up (ATLAS_ADVISOR_DB not bound; docs/context-bridge/proposed-migration-advisor.sql).";
+    for (const [want, id] of [[wantMissions, "missions"], [wantCommerce, "commerce"], [wantGoals, "goals"], [wantMemory, "memory"]] as const) if (want) live.unavailable!.push({ sourceId: id, reason });
+  }
+  if (env.ATLAS_ADVISOR_DB && wantDb) {
     try {
-      await withDb({ ATLAS_DB: env.ATLAS_ADVISOR_DB } as DbEnv, (db) =>
+      await within(withDb({ ATLAS_DB: env.ATLAS_ADVISOR_DB } as DbEnv, (db) =>
         db.tx(async (t) => {
           await t.query("SET TRANSACTION READ ONLY");
-          if (wantGoals) {
-            const rows = await t.query<{ id: string; code: string | null; level: string | null; title: string; status: string; updated_at: string }>("SELECT id, code, level, title, status, updated_at FROM atlas.advisor_goals ORDER BY updated_at DESC LIMIT 100");
-            live.goals = rows.map((g) => ({ id: g.code ?? g.id, level: g.level ?? "goal", title: g.title, status: g.status, updatedAt: g.updated_at ? new Date(g.updated_at).toISOString() : null }));
-            sources.push({ id: "goals", label: "Goals (read-only view)", ref: "Postgres atlas.advisor_goals", verification: "production", sourceType: "postgres", freshnessClass: "strategy", readAt: at });
-          }
-          if (wantMemory) {
-            const rows = await t.query<{ id: string; agent_id: string | null; kind: string; title: string; content: string; created_at: string }>("SELECT id, agent_id, kind, title, content, created_at FROM atlas.advisor_memory ORDER BY created_at DESC LIMIT 200");
-            live.memory = rows.map((m) => ({ id: m.id, agentId: m.agent_id, kind: m.kind, text: `${m.title}: ${m.content}`, createdAt: new Date(m.created_at).toISOString() }));
-            sources.push({ id: "memory", label: "Reviewed agent memory (read-only view)", ref: "Postgres atlas.advisor_memory", verification: "production", sourceType: "postgres", freshnessClass: "agents", readAt: at });
-          }
+          await readAdvisorDb(t, { missions: wantMissions, commerce: wantCommerce, goals: wantGoals, memory: wantMemory }, live, sources, at);
         }),
-      );
-    } catch {
-      /* stays not_available; the settings panel shows the blocker */
+      ));
+    } catch (e) {
+      // Stays not_available with the reason; the settings panel shows the blocker.
+      for (const [want, id] of [[wantMissions, "missions"], [wantCommerce, "commerce"], [wantGoals, "goals"], [wantMemory, "memory"]] as const) if (want) live.unavailable!.push({ sourceId: id, reason: reasonOf(e) });
     }
   }
   return { live, sources };

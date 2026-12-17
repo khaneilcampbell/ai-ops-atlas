@@ -143,3 +143,140 @@ export function systemHealthFrom(r: HealthReport): SystemHealth {
     metrics: { ...r.metrics },
   };
 }
+
+// ---- database intelligence (read through the atlas_advisor views) -----------------------------
+
+export interface MissionRow { id: string; code: string | null; title: string; objective: string | null; state: string; state_reason: string | null; priority: string | null; autonomy: number | null; mode: string | null; budget_usd: string | number | null; spent_usd: string | number | null; deadline: string | Date | null; partial: boolean | null; updated_at: string | Date; completed_at: string | Date | null }
+export interface TaskRow { mission_id: string; plan_key: string | null; title: string; department: string | null; agent_id: string | null; state: string; outcome: string | null; attempts: number | null; revisions: number | null; cost_usd: string | number | null; blocked_reason: string | null; error: string | null; gated: boolean | null; finished_at: string | Date | null }
+export interface ApprovalRow { id: string; kind: string | null; area: string | null; status: string; proposed_action: string | null; requested_by: string | null; created_at: string | Date; expires_at: string | Date | null }
+export interface DeliverableRow { mission_id: string; verified: boolean | null; dry_run: boolean | null }
+export interface EventRow { mission_id: string; kind: string; created_at: string | Date }
+
+const num = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? null : Number(v));
+const when = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString() : null);
+
+export interface MissionFact {
+  id: string;
+  code: string | null;
+  title: string;
+  objective: string | null;
+  state: string;
+  stateReason: string | null;
+  priority: string | null;
+  autonomy: number | null;
+  mode: string | null;
+  budgetUsd: number | null;
+  spentUsd: number | null;
+  deadline: string | null;
+  updatedAt: string | null;
+  completedAt: string | null;
+  steps: { total: number; done: number; failed: number; blocked: number; waitingApproval: number; byState: Record<string, number> };
+  agents: string[];
+  blockers: { step: string; agent: string | null; reason: string }[];
+  deliverables: { total: number; verified: number; dryRun: number };
+  lastEventAt: string | null;
+  /** Execution evidence = recorded events and verified deliverables, not the plan. */
+  evidence: "verified_deliverables" | "recorded_events_only" | "no_execution_recorded";
+}
+
+export interface MissionIntel {
+  missions: MissionFact[];
+  pendingApprovals: { id: string; kind: string | null; area: string | null; action: string | null; requestedBy: string | null; createdAt: string | null; expiresAt: string | null }[];
+}
+
+const DONE = new Set(["done", "completed", "succeeded", "accepted"]);
+const FAILED_STATES = new Set(["failed", "rejected", "cancelled", "canceled"]);
+
+export function missionsFrom(rows: { missions: MissionRow[]; tasks: TaskRow[]; approvals: ApprovalRow[]; deliverables: DeliverableRow[]; events: EventRow[] }): MissionIntel {
+  const missions = rows.missions.map((m): MissionFact => {
+    const tasks = rows.tasks.filter((t) => t.mission_id === m.id);
+    const byState: Record<string, number> = {};
+    for (const t of tasks) byState[t.state] = (byState[t.state] ?? 0) + 1;
+    const del = rows.deliverables.filter((d) => d.mission_id === m.id);
+    const ev = rows.events.filter((e) => e.mission_id === m.id);
+    const lastEventAt = ev.map((e) => when(e.created_at)).filter((x): x is string => !!x).sort().pop() ?? null;
+    const verified = del.filter((d) => d.verified && !d.dry_run).length;
+    return {
+      id: m.id,
+      code: m.code,
+      title: m.title,
+      objective: m.objective,
+      state: m.state,
+      stateReason: m.state_reason,
+      priority: m.priority,
+      autonomy: m.autonomy,
+      mode: m.mode,
+      budgetUsd: num(m.budget_usd),
+      spentUsd: num(m.spent_usd),
+      deadline: when(m.deadline),
+      updatedAt: when(m.updated_at),
+      completedAt: when(m.completed_at),
+      steps: {
+        total: tasks.length,
+        done: tasks.filter((t) => DONE.has(t.state)).length,
+        failed: tasks.filter((t) => FAILED_STATES.has(t.state)).length,
+        blocked: tasks.filter((t) => t.state === "blocked" || !!t.blocked_reason).length,
+        waitingApproval: tasks.filter((t) => t.state === "awaiting_approval").length,
+        byState,
+      },
+      agents: [...new Set(tasks.map((t) => t.agent_id).filter((a): a is string => !!a))],
+      blockers: tasks.filter((t) => t.blocked_reason || (FAILED_STATES.has(t.state) && t.error)).slice(0, 10).map((t) => ({ step: t.title, agent: t.agent_id, reason: (t.blocked_reason ?? t.error ?? "").slice(0, 300) })),
+      deliverables: { total: del.length, verified, dryRun: del.filter((d) => d.dry_run).length },
+      lastEventAt,
+      evidence: verified > 0 ? "verified_deliverables" : ev.length ? "recorded_events_only" : "no_execution_recorded",
+    };
+  });
+  const pendingApprovals = rows.approvals
+    .filter((a) => a.status === "pending")
+    .map((a) => ({ id: a.id, kind: a.kind, area: a.area, action: a.proposed_action, requestedBy: a.requested_by, createdAt: when(a.created_at), expiresAt: when(a.expires_at) }));
+  return { missions, pendingApprovals };
+}
+
+export interface PaymentTotalRow { paid_on: string | Date; currency: string; livemode: boolean; product_ref: string | null; charge_status: string | null; orders: string | number; gross_cents: string | number | null; refund_cents: string | number | null; fee_cents: string | number | null; last_verified_at: string | Date | null }
+
+export interface CommerceIntel {
+  /** Live (real money) payments only; test-mode payments are counted separately and never added in. */
+  live: { orders: number; grossCents: number; refundCents: number; feeCents: number | null; netCents: number | null; currencies: string[]; firstPaidOn: string | null; lastPaidOn: string | null } | null;
+  testMode: { orders: number };
+  products: { productRef: string; orders: number; grossCents: number }[];
+  lastVerifiedAt: string | null;
+  milestone: { target: string; paidOrders: number | null; grossUsdCents: number | null; note: string };
+  /** Why `live` is null, when it is. */
+  missingReason: string | null;
+}
+
+export function commerceFrom(rows: PaymentTotalRow[]): CommerceIntel {
+  const live = rows.filter((r) => r.livemode && (r.charge_status ?? "succeeded") !== "failed");
+  const test = rows.filter((r) => !r.livemode);
+  const sum = (rs: PaymentTotalRow[], k: "orders" | "gross_cents" | "refund_cents") => rs.reduce((a, r) => a + (num(r[k]) ?? 0), 0);
+  const feeKnown = live.every((r) => r.fee_cents !== null);
+  const days = live.map((r) => when(r.paid_on)!.slice(0, 10)).sort();
+  const lastVerifiedAt = rows.map((r) => when(r.last_verified_at)).filter((x): x is string => !!x).sort().pop() ?? null;
+  const byProduct = new Map<string, { orders: number; grossCents: number }>();
+  for (const r of live) {
+    const k = r.product_ref ?? "unknown";
+    const p = byProduct.get(k) ?? { orders: 0, grossCents: 0 };
+    p.orders += num(r.orders) ?? 0;
+    p.grossCents += num(r.gross_cents) ?? 0;
+    byProduct.set(k, p);
+  }
+  const usd = live.filter((r) => r.currency.toLowerCase() === "usd");
+  const empty = rows.length === 0;
+  const liveTotals = live.length
+    ? { orders: sum(live, "orders"), grossCents: sum(live, "gross_cents"), refundCents: sum(live, "refund_cents"), feeCents: feeKnown ? live.reduce((a, r) => a + (num(r.fee_cents) ?? 0), 0) : null, netCents: null as number | null, currencies: [...new Set(live.map((r) => r.currency.toLowerCase()))], firstPaidOn: days[0] ?? null, lastPaidOn: days[days.length - 1] ?? null }
+    : null;
+  if (liveTotals && liveTotals.feeCents !== null) liveTotals.netCents = liveTotals.grossCents - liveTotals.refundCents - liveTotals.feeCents;
+  return {
+    live: liveTotals,
+    testMode: { orders: sum(test, "orders") },
+    products: [...byProduct].map(([productRef, p]) => ({ productRef, ...p })).sort((a, b) => b.grossCents - a.grossCents),
+    lastVerifiedAt,
+    milestone: {
+      target: "First revenue milestone: $100 and 5 paying customers",
+      paidOrders: liveTotals ? liveTotals.orders : null,
+      grossUsdCents: liveTotals ? sum(usd, "gross_cents") - sum(usd, "refund_cents") : null,
+      note: "Paid orders stand in for customers: the ledger keeps no buyer identity, so repeat buyers can't be told apart.",
+    },
+    missingReason: liveTotals ? null : empty ? "No payment has been synced into the Stripe-verified ledger yet. That is not proof of $0 revenue: the ledger holds only what the Stripe sales sync has copied." : "Only test-mode payments are in the ledger.",
+  };
+}

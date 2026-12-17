@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { N8nSnapshot } from "../n8n/types";
 import type { HealthReport } from "../observability/health";
 import { advisorIdentity } from "./domains";
-import { systemHealthFrom, workflowDiscrepancies, workflowHealthFrom } from "./live";
+import { commerceFrom, missionsFrom, systemHealthFrom, workflowDiscrepancies, workflowHealthFrom } from "./live";
 import { readRepoTexts } from "./repoTexts";
 import { buildSnapshot } from "./snapshot";
 import { runTool, type ToolResult } from "./tools";
@@ -113,5 +113,47 @@ describe("live tools without a live source", () => {
     const d = r.data as { grantedScopes: string[] };
     expect(d.grantedScopes).toContain("atlas.overview.read");
     expect(d.grantedScopes).not.toContain("atlas.memory.read");
+  });
+});
+
+describe("database intelligence mappers", () => {
+  it("never turns an empty payment ledger into $0 revenue", () => {
+    const c = commerceFrom([]);
+    expect(c.live).toBeNull();
+    expect(c.milestone.paidOrders).toBeNull();
+    expect(c.missingReason).toMatch(/not proof of \$0/);
+    const r = runTool("get_commercial_metrics", {}, { ...base, live: { commerce: c }, sources: [...base.sources, { id: "commerce", label: "ledger", ref: "pg", verification: "production", readAt: NOW.toISOString() }] }, def, NOW) as ToolResult;
+    expect(r.limitations[0]).toMatch(/not proof/);
+  });
+
+  it("keeps test-mode payments out of revenue and nets fees only when every fee is known", () => {
+    const c = commerceFrom([
+      { paid_on: "2026-12-16", currency: "usd", livemode: true, product_ref: "ns-001", charge_status: "succeeded", orders: "2", gross_cents: "1400", refund_cents: "0", fee_cents: "100", last_verified_at: "2026-12-16T10:00:00Z" },
+      { paid_on: "2026-12-16", currency: "usd", livemode: false, product_ref: "ns-001", charge_status: "succeeded", orders: "5", gross_cents: "3500", refund_cents: "0", fee_cents: null, last_verified_at: null },
+    ]);
+    expect(c.live).toMatchObject({ orders: 2, grossCents: 1400, feeCents: 100, netCents: 1300 });
+    expect(c.testMode.orders).toBe(5);
+    expect(c.milestone).toMatchObject({ paidOrders: 2, grossUsdCents: 1400 });
+  });
+
+  it("labels missions by execution evidence, not by plan", () => {
+    const base0 = { code: "ATLAS-1", objective: "x", state: "RUNNING", state_reason: null, priority: "high", autonomy: 2, mode: "live", budget_usd: "3", spent_usd: "0.5", deadline: null, partial: false, updated_at: "2026-12-17T10:00:00Z", completed_at: null };
+    const m = missionsFrom({
+      missions: [{ id: "m1", title: "A", ...base0 }, { id: "m2", title: "B", ...base0 }, { id: "m3", title: "C", ...base0 }],
+      tasks: [{ mission_id: "m1", plan_key: "s", title: "Step", department: null, agent_id: "andre", state: "awaiting_approval", outcome: null, attempts: 0, revisions: 0, cost_usd: null, blocked_reason: null, error: null, gated: true, finished_at: null }],
+      approvals: [{ id: "a1", kind: "mission", area: "business", status: "pending", proposed_action: "Publish listing", requested_by: "andre", created_at: "2026-12-17T09:00:00Z", expires_at: null }, { id: "a2", kind: "x", area: null, status: "approved", proposed_action: null, requested_by: null, created_at: "2026-12-17T09:00:00Z", expires_at: null }],
+      deliverables: [{ mission_id: "m1", verified: true, dry_run: false }, { mission_id: "m2", verified: true, dry_run: true }],
+      events: [{ mission_id: "m2", kind: "state", created_at: "2026-12-17T09:30:00Z" }],
+    });
+    expect(m.missions.map((x) => x.evidence)).toEqual(["verified_deliverables", "recorded_events_only", "no_execution_recorded"]);
+    expect(m.missions[0].steps.waitingApproval).toBe(1);
+    expect(m.missions[0].budgetUsd).toBe(3);
+    expect(m.pendingApprovals.map((a) => a.id)).toEqual(["a1"]);
+  });
+
+  it("say why when the database role isn't set up", () => {
+    const snap: ContextSnapshot = { ...base, live: { unavailable: [{ sourceId: "missions", reason: "The read-only database role isn't set up." }] } };
+    expect(runTool("get_mission_status", {}, snap, def, NOW)).toMatchObject({ ok: false, status: "unavailable", error: { blocker: "The read-only database role isn't set up." } });
+    expect(runTool("get_mission_status", { mission: "x'; DROP TABLE atlas.missions;--" }, snap, def, NOW)).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });

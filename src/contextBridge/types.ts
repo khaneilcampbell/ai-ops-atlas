@@ -95,6 +95,10 @@ export interface LiveFacts {
   workflowHealth?: import("./live").WorkflowHealth;
   /** The site's production health report, without credential names. */
   systemHealth?: import("./live").SystemHealth;
+  /** Missions, steps, deliverables and pending approvals (Postgres advisor views). */
+  missions?: import("./live").MissionIntel;
+  /** Stripe-verified payment totals (Postgres advisor view; no buyer details). */
+  commerce?: import("./live").CommerceIntel;
   /** Live sources that were asked for and did not answer, with the reason. */
   unavailable?: { sourceId: string; reason: string }[];
 }

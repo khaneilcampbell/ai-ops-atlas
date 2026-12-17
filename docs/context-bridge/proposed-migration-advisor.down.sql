@@ -1,5 +1,14 @@
-REVOKE ALL ON atlas.advisor_goals, atlas.advisor_memory FROM atlas_advisor;
+REVOKE ALL ON ALL TABLES IN SCHEMA atlas FROM atlas_advisor;
 REVOKE USAGE ON SCHEMA atlas FROM atlas_advisor;
+DROP VIEW IF EXISTS atlas.advisor_academy;
+DROP VIEW IF EXISTS atlas.advisor_agent_run_days;
+DROP VIEW IF EXISTS atlas.advisor_payment_totals;
+DROP VIEW IF EXISTS atlas.advisor_decisions;
+DROP VIEW IF EXISTS atlas.advisor_approvals;
+DROP VIEW IF EXISTS atlas.advisor_mission_deliverables;
+DROP VIEW IF EXISTS atlas.advisor_mission_events;
+DROP VIEW IF EXISTS atlas.advisor_mission_tasks;
+DROP VIEW IF EXISTS atlas.advisor_missions;
 DROP VIEW IF EXISTS atlas.advisor_memory;
 DROP VIEW IF EXISTS atlas.advisor_goals;
 DROP ROLE IF EXISTS atlas_advisor;
