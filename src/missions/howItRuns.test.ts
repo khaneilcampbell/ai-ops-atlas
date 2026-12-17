@@ -45,6 +45,7 @@ describe("How it will run, above Approve", () => {
       "Model startup costs, unit economics, break-even and revenue scenarios",
       "Review the money assumptions and financial exposure (read-only)",
       "Assess commercial viability and rank go/no-go",
+      "Draft the listing, product file plan, 30-day checklist and outreach",
     ]);
     expect(h.limits).toMatch(/^Mission limits: /);
   });
