@@ -189,7 +189,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Product opportunity discovery and validation",
       "Commercial research deliverables",
     ],
-    work: ["research.market", "research.competitors"],
+    work: ["research.market", "research.competitors", "commercial.launch_assets"],
   },
   {
     id: "security_infrastructure",
@@ -287,6 +287,8 @@ export interface WorkKind {
   evidence: boolean;
   /** Runs inside the Atlas engine (no outside call, no model). */
   local?: boolean;
+  /** Makes files: a live report must link at least one made file (evidence kind "file"). */
+  makes?: boolean;
   /** Words in an objective that make this work relevant. */
   signals: RegExp;
 }
@@ -543,6 +545,21 @@ export const WORK_KINDS: readonly WorkKind[] = [
     tools: [...DRAFT_TOOLS, "research.web_search"],
     evidence: false,
     signals: /\b(launch|marketing|materials?|campaign|prepare)\b/i,
+  },
+  // Agents that make things (Khaneil, 2026-12-17 "build on #742"): after Khaneil approves the listing draft,
+  // Leila writes the product file and three listing images and Orshot renders them. Files only: putting them
+  // on a shop or posting them stays Khaneil's.
+  {
+    id: "commercial.launch_assets",
+    department: "product_growth",
+    label: "Product file and listing images",
+    kinds: ["work"],
+    lead: "benjaire-product-lab",
+    level: 2,
+    tools: ["memory.retrieve", "model.advanced", "handoff.report", "design.render"],
+    evidence: true,
+    makes: true,
+    signals: /$^/,
   },
   {
     id: "commercial.metrics",

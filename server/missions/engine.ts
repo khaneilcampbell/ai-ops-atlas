@@ -2192,7 +2192,7 @@ export function verification(
 }
 
 /** Atlas's own checks on a completion report. A model's "done" is never enough. */
-function verifyReport(
+export function verifyReport(
   m: MissionRow,
   t: TaskRow,
   msg: MissionMessage,
@@ -2212,6 +2212,9 @@ function verifyReport(
     if (m.mode === "dry_run" && !msg.evidence_refs.length)
       problems.push("No evidence reference.");
   }
+  // A step that makes things has to show them: at least one made file Atlas can open.
+  if (w?.makes && m.mode === "live" && !msg.evidence_refs.some((e) => e.kind === "file" && /^https:\/\//.test(e.ref)))
+    problems.push("No made file Atlas can open (a link to the file it rendered).");
   return problems;
 }
 

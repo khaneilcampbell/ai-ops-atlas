@@ -81,6 +81,16 @@ export const DELIVERABLES: Readonly<
     format: "md",
     work: "commercial.launch_materials",
   },
+  "product-file-pdf": {
+    label: "Product file (printable PDF)",
+    format: "pdf",
+    work: "commercial.launch_assets",
+  },
+  "listing-mockups": {
+    label: "Listing images",
+    format: "evidence",
+    work: "commercial.launch_assets",
+  },
   "sales-metrics": {
     label: "Sales performance metrics",
     format: "xlsx",
@@ -183,6 +193,7 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "commercial.pricing": 0.3,
   "commercial.strategy": 0.5,
   "commercial.launch_materials": 0.4,
+  "commercial.launch_assets": 0.2,
   "commercial.metrics": 0.2,
   "career.research": 0.5,
   "website.audit": 0,
@@ -532,8 +543,9 @@ export const PASSION_001 = "PASSION-001";
  * requirements (2026-12-16: a confirm card, so research can run live), Leila shortlists, then she
  * compares listings and Claire turns reviews into requirements for that shortlist (they read it),
  * Khaneil confirms the shortlist is copyright-safe, Andre models the money and Mateo the platform, Marcus reviews the money read-only, Andre ranks go/no-go, Sofia
- * consolidates, Khaneil picks the product, Claire drafts the launch materials (2026-12-17) and Yusuf files
- * the decision brief. Nothing is listed, bought, advertised, opened or sent:
+ * consolidates, Khaneil picks the product, Claire drafts the launch materials (2026-12-17), Khaneil approves
+ * the listing draft, Leila makes the product file and listing images (2026-12-17) and Yusuf files the
+ * decision brief. Nothing is listed, bought, advertised, opened or sent:
  * every commercial action stays Khaneil's. Every deliverable separates facts, assumptions, estimates and
  * unknowns.
  */
@@ -558,18 +570,23 @@ export function passion001(): MissionPlan {
     // Drafts only: nothing is listed, posted, bought or sent.
     task({ key: "launch-go", title: "Pick the product to launch, or stop here", kind: "approval_gate", department: "agent_operations", work: "executive.approval", agentId: "owner", dependsOn: ["consolidate"], authorizes: ["launch-drafts"], maxCostUsd: 0, deliverables: [], acceptance: ["Khaneil names the product from the recommendation, or rejects to stop here (everything so far stays filed)", "Approving starts drafts only: no listing, purchase, account, post or message"] }),
     task({ key: "launch-drafts", title: "Draft the listing, product file plan, 30-day checklist and outreach", kind: "work", department: "business_operations", work: "commercial.launch_materials", agentId: "benjaire-inquiry-manager", dependsOn: ["launch-go"], maxCostUsd: 0.2, deliverables: ["launch-materials"], acceptance: ["Listing draft: title, 13 tags, description and price tied to the costing", "Etsy's AI disclosure and creativity rules followed, with their source", "Product file plan: each file, its format and how it is made, with no third-party IP", "A 30-day checklist to 5 paying customers without paid ads; every outside action marked as Khaneil's approval", "Outreach drafts only: nothing is sent, posted or published"] }),
-    task({ key: "report", title: "Structured executive decision brief", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["launch-drafts"], deliverables: ["executive-report"], acceptance: ["The recommended product, its numbers, the launch drafts and the decisions left to Khaneil", "Verified facts, assumptions, estimates and unknowns kept apart"] }),
+    // Agents that make things (Khaneil, 2026-12-17 "build on #742"): you approve the listing draft on a card, then
+    // Leila writes the product file and three listing images and Orshot renders them. You review the files in
+    // the brief and accept the mission; putting them on a shop or posting them stays yours.
+    task({ key: "make-go", title: "Approve the listing draft, then make the file and listing images", kind: "approval_gate", department: "agent_operations", work: "executive.approval", agentId: "owner", dependsOn: ["launch-drafts"], authorizes: ["launch-assets"], maxCostUsd: 0, deliverables: [], acceptance: ["Khaneil approves the listing draft and file plan, or rejects to stop with the drafts filed", "Approving makes files only: nothing is listed, uploaded to a shop, posted or sent"] }),
+    task({ key: "launch-assets", title: "Make the product file and listing images", kind: "work", department: "product_growth", work: "commercial.launch_assets", agentId: "benjaire-product-lab", dependsOn: ["make-go"], maxCostUsd: 0.2, deliverables: ["product-file-pdf", "listing-mockups"], acceptance: ["A printable 6-page product file (PDF) with finished, usable content from the file plan", "Three listing images with the price from the listing draft", "Original text only: no third-party names, logos or art, and no reviews, ratings or income claims", "Files only: nothing is listed, uploaded, posted or sent"] }),
+    task({ key: "report", title: "Structured executive decision brief", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["launch-assets"], deliverables: ["executive-report"], acceptance: ["The recommended product, its numbers, the launch drafts, the made files and the decisions left to Khaneil", "Verified facts, assumptions, estimates and unknowns kept apart"] }),
   ];
   return {
     schema: "atlas-mission-plan/1",
     template: PASSION_001,
     classification: "business",
     summary:
-      "You confirm the business requirements. Leila shortlists products with demand evidence; then she compares competing listings and Claire turns reviews and questions into requirements for that shortlist. You confirm the shortlist is copyright-safe. Andre models costs, break-even and revenue scenarios while Mateo plans the platform and delivery; Marcus reviews the money read-only; Andre ranks go/no-go. Sofia consolidates. You pick the product to launch, Claire drafts the listing, product file plan, 30-day checklist and outreach, and Yusuf files the decision brief. Nothing is listed, bought, advertised, posted or opened: every commercial step is yours.",
+      "You confirm the business requirements. Leila shortlists products with demand evidence; then she compares competing listings and Claire turns reviews and questions into requirements for that shortlist. You confirm the shortlist is copyright-safe. Andre models costs, break-even and revenue scenarios while Mateo plans the platform and delivery; Marcus reviews the money read-only; Andre ranks go/no-go. Sofia consolidates. You pick the product to launch, Claire drafts the listing, product file plan, 30-day checklist and outreach. You approve the listing draft, Leila makes the printable product file and three listing images, and Yusuf files the decision brief. Nothing is listed, bought, advertised, posted or opened: every commercial step is yours.",
     departments: ["agent_operations", "product_growth", "business_operations", "financial_intelligence"],
     tasks,
     successCriteria: ["A ranked shortlist you confirmed is copyright-safe, digital first", "Start-up spend at or under $50 with fees itemized and checked by Marcus", "A go/no-go recommendation and a roadmap to $100 from 5 paying customers within 30 days, with no paid ads", "Every deliverable separates facts, assumptions, estimates and unknowns, and is filed in Atlas"],
-    deliverables: ["market-research-pdf", "competitor-analysis-xlsx", "startup-cost-comparison", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "commercial-risk-assessment", "go-no-go-ranking", "commercial-launch-plan", "executive-report", "launch-materials"],
+    deliverables: ["market-research-pdf", "competitor-analysis-xlsx", "startup-cost-comparison", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "commercial-risk-assessment", "go-no-go-ranking", "commercial-launch-plan", "executive-report", "launch-materials", "product-file-pdf", "listing-mockups"],
     estimatedCostUsd: Math.round(tasks.reduce((s, t) => s + t.maxCostUsd, 0) * 100) / 100,
     risk: {
       level: "medium",
@@ -619,7 +636,8 @@ export const TEMPLATES: Readonly<
     title: "Benjaire · Path to First Revenue",
     objective:
       "Commercial Initiative 001 (Passion Product): find and evaluate commercially viable, digital-first products under a $50 ceiling and recommend one, with costs, break-even, revenue scenarios, risks and a roadmap to first revenue.",
-    budgetUsd: 3,
+    // $3.50 since the make step (2026-12-17): the plan's caps add up to $3.20. Orshot renders use the free plan's credits.
+    budgetUsd: 3.5,
     build: passion001,
   },
   ...MEETING_TEMPLATES,

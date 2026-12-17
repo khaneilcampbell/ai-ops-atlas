@@ -256,7 +256,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(m).toMatchObject({ mode: "dry_run", state: "AWAITING_APPROVAL" });
     expect(m.plan?.template).toBe("PASSION-001");
     expect(m.plan?.departments).toEqual(["agent_operations", "product_growth", "business_operations", "financial_intelligence"]);
-    expect(m.plan?.deliverables).toHaveLength(13);
+    expect(m.plan?.deliverables).toHaveLength(15);
     // Four departments and your gate: Yusuf coordinates.
     expect(m.plan?.strategy?.selected).toBe("hierarchical_mission");
     await approvePending();
@@ -288,6 +288,13 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect((await task(m.id, "launch-drafts")).state).toBe("pending");
     expect(await approvePending()).toBe(1);
     await advance(d, m.id);
+    // Agents that make things (2026-12-17): you approve the listing draft before Leila makes the file and images.
+    expect((await task(m.id, "launch-drafts")).state).toBe("completed");
+    expect((await task(m.id, "make-go")).state).toBe("awaiting_approval");
+    expect((await task(m.id, "launch-assets")).state).toBe("pending");
+    expect((await task(m.id, "report")).state).toBe("pending");
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
     const v = await view(m.id);
     expect(v.state).toBe("REVIEW");
     expect(v.tasks.every((t) => t.state === "completed")).toBe(true);
@@ -297,7 +304,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(await db.query("SELECT 1 FROM atlas.memory_items")).toHaveLength(0);
     const deliverables = await db.query<{ deliverable_key: string; dry_run: boolean; verified: boolean }>(
       "SELECT deliverable_key, dry_run, verified FROM atlas.mission_deliverables WHERE mission_id = $1", [m.id]);
-    expect(deliverables.map((x) => x.deliverable_key)).toEqual(expect.arrayContaining(["market-research-pdf", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "go-no-go-ranking", "commercial-launch-plan", "executive-report", "launch-materials"]));
+    expect(deliverables.map((x) => x.deliverable_key)).toEqual(expect.arrayContaining(["market-research-pdf", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "go-no-go-ranking", "commercial-launch-plan", "executive-report", "launch-materials", "product-file-pdf", "listing-mockups"]));
     expect(deliverables.every((x) => x.dry_run && !x.verified)).toBe(true);
     await acceptMission(d, m.id, OWNER);
     expect((await view(m.id)).state).toBe("COMPLETED");
@@ -308,7 +315,8 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     const m = await createMission(d, { ...PASSION, mode: "live" as const }, OWNER);
     const a = m.plan!.strategy!.assignments;
     expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "consolidate", "customer", "economics", "finance-review", "fulfillment", "launch-drafts", "market", "viability"]);
-    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual([]);
+    // The make step stays blocked until the n8n make step is published and listed in LIVE_ADAPTERS.
+    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["launch-assets"]);
   });
 
   it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {

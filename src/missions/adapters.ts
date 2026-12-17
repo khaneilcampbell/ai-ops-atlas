@@ -39,7 +39,10 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  missing" #3, 2026-12-17; pinned test 3456). Built on 8827f56c (#742's launch drafts adapter), so this pin
  *  includes it. Rollback: publish 8827f56c.
  *  b6332dd9 (on top of 8827f56c launch drafts and 134fcff4 fact check) puts Stripe-verified sales, the
- *  agent's earlier send-back reasons and Atlas's lessons in the prompt; pinned test 3461. Rollback: 134fcff4. */
+ *  agent's earlier send-back reasons and Atlas's lessons in the prompt; pinned test 3461. Rollback: 134fcff4.
+ *  Not live yet: commercial.launch_assets (Leila makes the product file and listing images with Orshot) is
+ *  built in the sandbox copy BQGc8iZGoMPrKuzY (pinned tests 3457-3460). It gets its LIVE_ADAPTERS line when
+ *  Khaneil approves publishing it to the orchestrator; until then the step runs in dry runs only. */
 const BUSINESS_OPS_VERSION = "b6332dd9-4732-4d77-a6d1-6d10396c176b";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
