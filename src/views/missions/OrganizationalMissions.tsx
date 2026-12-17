@@ -471,12 +471,25 @@ function Node({ t, retry, busy }: { t: MissionTaskView; retry: (() => void) | nu
         {TASK_STATE_LABEL[t.state]}
         {t.attempts > 1 ? ` · attempt ${t.attempts} of ${MISSION_LIMITS.maxAttempts}` : ""}
         {t.revisions ? ` · revised ${t.revisions}×` : ""}
+        {t.kind === "review" && t.outcome === "passed" && t.findings.length
+          ? ` · ${t.findings.length} correction${t.findings.length === 1 ? "" : "s"} proposed`
+          : ""}
       </span>
       <span className="muted small">
         {t.kind === "approval_gate" ? "Khaneil" : who(t.agentId, t.agentName)} · {deptName(t.department)}
         {t.costUsd ? ` · ${usd(t.costUsd)}` : t.maxCostUsd ? ` · up to ${usd(t.maxCostUsd)}` : ""}
       </span>
       {(t.blockedReason || t.error) && <span className="small exec-why">{t.blockedReason ?? t.error}</span>}
+      {t.kind === "review" && t.outcome === "passed" && t.findings.length > 0 && (
+        <details className="small">
+          <summary>Corrections for the next step to accept or reject</summary>
+          <ul>
+            {t.findings.map((f, i) => (
+              <li key={i}>{f.replace(/^Correction: /, "")}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {retry && (
         <button className="btn small" disabled={busy} onClick={retry}>
           Retry

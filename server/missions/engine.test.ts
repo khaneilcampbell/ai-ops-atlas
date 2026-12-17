@@ -423,6 +423,51 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
   });
 });
 
+describe("reviews that fix, not just reject (Khaneil, 2026-12-17)", () => {
+  it("live: Marcus passes the costing with sourced corrections; Andre's go/no-go gets them to accept or reject", async () => {
+    type Env = { work: string; task_key: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string; findings_to_address: string[]; upstream_results?: { task_key: string; corrections?: string[] }[] };
+    const sent: Env[] = [];
+    const adapter = { configured: true, supports: () => true, dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const PASSION = { objective: "Benjaire · Path to First Revenue: find and evaluate digital-first products under a $50 ceiling.", template: "PASSION-001" };
+    const m = await createMission(d, { ...PASSION, mode: "live" as const, budgetUsd: 5 }, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    await approvePending();
+    await advance(d, m.id);
+    await db.query("UPDATE atlas.mission_tasks SET state = 'completed' WHERE mission_id = $1 AND plan_key IN ('market', 'competitors', 'customer', 'shortlist-approval', 'economics', 'fulfillment')", [m.id]);
+    await db.query("UPDATE atlas.mission_tasks SET state = 'ready' WHERE mission_id = $1 AND plan_key = 'finance-review'", [m.id]);
+    await advance(d, m.id);
+    const e = sent.find((x) => x.work === "review.finance")!;
+    const fix = "Correction: Etsy transaction fee: 5% → 6.5% of the sale price (fee page dated 2026) [S1 https://example.com/etsy-fees]";
+    const r = await receiveMessage(d, {
+      schema_version: SCHEMA_VERSION, message_id: "orch-finance-fix", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "financial_intelligence", source_agent: "trade-desk", target_department: "executive", target_agent: "agent-operations-lead",
+      message_type: "completion_report", objective: "Review the money", status: "completed", summary: "The arithmetic holds and the worst case stays inside the $50 ceiling. One fee was out of date; I corrected it from the current fee page rather than sending the costing back.", findings: [fix, "Arithmetic re-performed: break-even counts check out."], deliverable_ids: ["financial-exposure"],
+      evidence_refs: [{ kind: "url", ref: "https://example.com/etsy-fees", title: "Etsy fees" }], dependencies: [], approval_required: false,
+      correlation_id: e.correlation_id, attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    }, { role: "agent" });
+    expect(r.status).toBe(200);
+    const review = await task(m.id, "finance-review");
+    expect(review.state).toBe("completed");
+    expect(review.outcome).toBe("passed");
+    expect(review.findings).toEqual([fix]);
+    // The costing is not sent back for a redo.
+    expect((await task(m.id, "economics")).revisions).toBe(0);
+    const [{ summary }] = await db.query<{ summary: string }>("SELECT summary FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = 'financial-exposure'", [m.id]);
+    expect(summary).toMatch(/Corrections proposed:\n- Correction: Etsy transaction fee/);
+    const [h] = await db.query<{ detail: string }>("SELECT detail FROM atlas.mission_events WHERE task_id = $1 AND to_state = 'completed'", [e.task_id]);
+    expect(h.detail).toMatch(/1 correction for the next step to accept or reject/);
+    await advance(d, m.id);
+    const go = sent.find((x) => x.work === "business.viability")!;
+    expect(go).toBeDefined();
+    expect(go.upstream_results!.find((u) => u.task_key === "finance-review")!.corrections).toEqual([fix]);
+    // Corrections are for the next step to decide, never a send-back to address.
+    expect(go.findings_to_address).toEqual([]);
+  });
+});
+
 describe("failures, revisions and recovery", () => {
   it("refuses to plan for a Paused agent, and holds a task whose agent is paused after approval", async () => {
     const pausing = (id: string) => async () =>

@@ -204,7 +204,18 @@ export interface UpstreamResult {
   verified: boolean;
   summary: string;
   sources: { url: string; title: string }[];
+  /**
+   * A review that passed with corrections (Khaneil, 2026-12-17, "reviews that fix, not just reject"): the corrected
+   * figures it proposes, each with its source. The next step accepts or rejects each one instead of the reviewed
+   * work going back for a full redo.
+   */
+  corrections?: string[];
 }
+
+/** A review's proposed fix travels as a finding with this prefix (protocol 1.0 has no field for it). */
+export const CORRECTION_PREFIX = "Correction: ";
+export const correctionsIn = (findings: unknown[]): string[] =>
+  findings.filter((f): f is string => typeof f === "string" && f.startsWith(CORRECTION_PREFIX)).slice(0, 10);
 
 const MAX_UPSTREAM = 10;
 const MAX_UPSTREAM_DEPTH = 8;
@@ -218,7 +229,7 @@ const MAX_UPSTREAM_SOURCES = 10;
  * Marcus's review must still see the costing itself, the roadmap the costing and fulfillment plan.
  */
 async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
-  const rows = await db.query<{ plan_key: string; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
+  const rows = await db.query<{ plan_key: string; kind: string; task_findings: unknown; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
     `WITH RECURSIVE up(id, depth) AS (
          SELECT md.depends_on, 1 FROM atlas.mission_dependencies md WHERE md.task_id = $1
        UNION
@@ -229,14 +240,14 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
      ),
      near AS (SELECT id, MIN(depth) AS depth FROM up GROUP BY id),
      latest AS (
-       SELECT DISTINCT ON (d.deliverable_key) d.deliverable_key, near.depth, p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
+       SELECT DISTINCT ON (d.deliverable_key) d.deliverable_key, near.depth, p.plan_key, p.kind, p.findings AS task_findings, d.title, d.created_by, d.verified, d.summary, d.evidence
          FROM near
          JOIN atlas.mission_tasks p ON p.id = near.id
          JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
         WHERE p.state = 'completed'
         ORDER BY d.deliverable_key, d.version DESC
      )
-     SELECT plan_key, title, created_by, verified, summary, evidence
+     SELECT plan_key, kind, task_findings, title, created_by, verified, summary, evidence
        FROM latest
       ORDER BY depth, plan_key, deliverable_key`,
     [t.id, MAX_UPSTREAM_DEPTH],
@@ -254,6 +265,9 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
         .filter((e) => e?.kind === "url" && typeof e.ref === "string" && e.ref.startsWith("https://"))
         .slice(0, MAX_UPSTREAM_SOURCES)
         .map((e) => ({ url: String(e.ref).slice(0, 500), title: String(e.title ?? "").slice(0, 200) })),
+      ...(r.kind === "review" && correctionsIn(json<unknown[]>(r.task_findings, [])).length
+        ? { corrections: correctionsIn(json<unknown[]>(r.task_findings, [])) }
+        : {}),
     }));
 }
 
@@ -2206,13 +2220,19 @@ async function complete(
       {},
       "Acknowledged with the report",
     );
+  // A review that fixes instead of rejecting passes with sourced corrections; they stay on the review task
+  // for the next step to accept or reject, and show in the deliverable.
+  const corrections = t.kind === "review" ? correctionsIn(msg.findings) : [];
+  const summary = corrections.length
+    ? `${short(msg.summary, 4000 - 40 - corrections.join("\n- ").length)}\n\nCorrections proposed:\n- ${corrections.join("\n- ")}`
+    : msg.summary;
   for (const key of json<string[]>(t.deliverables, []))
     await addDeliverable(
       db,
       m,
       t,
       key,
-      msg.summary,
+      summary,
       msg.evidence_refs,
       suspicious.length === 0,
     );
@@ -2225,9 +2245,13 @@ async function complete(
     {
       outcome: t.kind === "review" ? "passed" : null,
       lease_until: null,
-      findings: "[]",
+      findings: JSON.stringify(corrections),
     },
-    t.kind === "review" ? "Review passed" : "Result verified",
+    t.kind !== "review"
+      ? "Result verified"
+      : corrections.length
+        ? `Review passed with ${corrections.length} correction${corrections.length === 1 ? "" : "s"} for the next step to accept or reject`
+        : "Review passed",
   );
   // Handoffs: the result travels to each later task in another department.
   for (const x of tasks.filter(
@@ -2407,7 +2431,8 @@ async function revise(
       MISSION_COORDINATOR,
       // A new round: the reviewer and later steps get fresh tries (the mission-wide model-call cap still
       // bounds the total). Without this, a review that used its tries sending work back could never re-check it.
-      { outcome: null, lease_until: null, attempts: 0 },
+      // Their old findings go too: a review's corrections belong to the version it reviewed.
+      { outcome: null, lease_until: null, attempts: 0, findings: "[]" },
       `Reset: ${target.plan_key} is being revised`,
     );
   }
