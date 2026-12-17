@@ -1,4 +1,5 @@
-// Mission heartbeat (.github/workflows/mission-heartbeat.yml). Asks the Atlas site to re-check open
+// Mission heartbeat (ops/mission-heartbeat/worker.mjs on a Cloudflare cron, with
+// .github/workflows/mission-heartbeat.yml as the by-hand run). Asks the Atlas site to re-check open
 // missions: expired steps, decided approvals, the emergency stop. One POST, no body, no model call.
 // The key it holds (ATLAS_MISSION_TICK_TOKEN) opens that one route and nothing else, and the route
 // never creates work. Not set up yet reads as "skipped", never as a pass.
@@ -32,12 +33,13 @@ export function tickUrl(site) {
   return u.protocol === "https:" && !u.username && !u.password ? `${u.origin}${TICK_PATH}` : null;
 }
 
-export async function beat(env, fetcher = fetch) {
+/** `redirect` is "error" by default (Node); the Worker passes "manual", so a redirect reads as a failure. */
+export async function beat(env, fetcher = fetch, redirect = "error") {
   const token = (env.ATLAS_MISSION_TICK_TOKEN ?? "").trim();
   const url = tickUrl(env.ATLAS_SITE_URL);
   if (!url || !token) return judge({ url, token });
   try {
-    const res = await fetcher(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(30_000) });
+    const res = await fetcher(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, redirect, signal: AbortSignal.timeout(30_000) });
     const body = await res.json().catch(() => null);
     return judge({ url, token, status: res.status, body });
   } catch {
@@ -45,7 +47,8 @@ export async function beat(env, fetcher = fetch) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a script (GitHub). Guarded so the Cloudflare Worker, which has no process.argv, can import it.
+if (typeof process !== "undefined" && process.argv?.[1] && import.meta.url === `file://${process.argv[1]}`) {
   const out = await beat(process.env);
   console.log(`${out.state === "skipped" ? "::notice title=Mission heartbeat skipped::" : out.ok ? "" : "::error title=Mission heartbeat::"}${out.line}`);
   if (process.env.GITHUB_STEP_SUMMARY) (await import("node:fs")).appendFileSync(process.env.GITHUB_STEP_SUMMARY, `**Mission heartbeat: ${out.state}.** ${out.line}\n`);

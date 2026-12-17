@@ -459,7 +459,7 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
       return reply(
         200,
         await withDeps(env, seams, async (d) => {
-          const out = await tickAll(d, heartbeat ? "github heartbeat" : "n8n schedule");
+          const out = await tickAll(d, heartbeat ? "mission heartbeat" : "n8n schedule");
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });

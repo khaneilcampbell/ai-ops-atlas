@@ -634,7 +634,9 @@ agents:
         url: https://khancam15.app.n8n.cloud/workflow/aBSaGBj7FOq8oV5T
       - label: 'n8n workflow: Atlas · Mission Reconciliation (draft; switched off Dec 7 by Khaneil; re-checks open organizational missions every 15 minutes when on, no model call)'
         url: https://khancam15.app.n8n.cloud/workflow/KVKqPrbPxAfB0V3u
-      - label: 'GitHub workflow: Mission heartbeat (every 15 minutes asks Atlas to re-check open missions; no model call, no n8n executions; skipped until Khaneil sets ATLAS_MISSION_TICK_TOKEN on the site and in the repository)'
+      - label: 'Cloudflare Worker: atlas-mission-heartbeat (every 15 minutes asks Atlas to re-check open missions; no model call, no n8n executions; runs once Khaneil deploys it and sets its ATLAS_MISSION_TICK_TOKEN)'
+        url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/ops/mission-heartbeat/worker.mjs
+      - label: 'GitHub workflow: Mission heartbeat (backup timer and by-hand runs; GitHub fires its schedule about once a day)'
         url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/.github/workflows/mission-heartbeat.yml
     last_run: 2026-12-07T04:56:01Z
     permissions:
@@ -664,6 +666,8 @@ agents:
         event: "With Khaneil's OK (17:41 UTC): Executive Dispatch and Step Runner now keep failed and successful runs, and all switched-on workflows send failures to Flow · 0 Error alerts. Mission Reconciliation was switched off. It reconciles organizational missions (atlas.missions), not Executive goals, so it was not a duplicate of Executive Schedule as the audit first said; no mission was open for it to check (one in REVIEW)"
       - at: 2026-12-15
         event: 'Mission heartbeat added (.github/workflows/mission-heartbeat.yml): a GitHub timer calls /api/hooks/mission-tick every 15 minutes with its own tick-only key, so open missions are re-checked without n8n executions. Proven live on 2026-12-15 after Khaneil set ATLAS_MISSION_TICK_TOKEN in Cloudflare Pages and as a repository secret: runs 49552091688 and 49552110061 answered "No open mission. Nothing to do." Atlas · Mission Reconciliation in n8n stays off'
+      - at: 2026-12-16
+        event: 'Heartbeat timer moved to a Cloudflare Worker cron (ops/mission-heartbeat/worker.mjs, same key, same route): GitHub fired the 15-minute schedule only once in its first 17 hours. The GitHub workflow stays as a backup and for by-hand runs. Not live until Khaneil deploys the Worker and sets its key'
       - at: 2026-12-17
         event: 'Fact check added to the Organizational Mission Orchestrator (published version 134fcff4, pinned test 3456): sourced findings go to Claude Haiku, which opens up to 3 cited pages and says which claims they support. A mission result now counts as verified only when that check passes; results with no sources or no check stay unverified. About $0.003 per checked step'
       - at: 2026-12-17
