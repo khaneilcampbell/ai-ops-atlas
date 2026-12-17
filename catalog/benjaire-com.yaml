@@ -2058,6 +2058,8 @@ agents:
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
+      - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; runs his live mission costing step, business.profitability, since 2026-12-17)'
+        url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
       - 'Monthly memo: reads the n8n tables commerce_products, shop_orders and flow_inquiries (counts only, no buyer names, emails or messages), one Claude call with the capped "Anthropic (Benjaire)" key, and adds a file to the Output Library'

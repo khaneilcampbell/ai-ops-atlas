@@ -609,7 +609,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "benjaire-ops-monitor",
     level: 1,
-    tools: ["memory.retrieve", "memory.write_working", "handoff.report"],
+    // model.advanced: the one Claude call in n8n (Khaneil, 2026-12-17). Andre already holds it in capabilities.ts.
+    tools: ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report"],
     evidence: true,
     signals: /$^/,
   },

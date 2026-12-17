@@ -1,0 +1,1 @@
+- 2026-12-17 · Path to First Revenue can now run its cost and break-even step (Andre) and its platform and fulfillment step live in n8n, so pressing Retry on those two blocked cards works. Each one costs about $0.20 at most (#732)
