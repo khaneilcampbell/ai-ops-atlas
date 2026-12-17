@@ -109,11 +109,13 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
   // Business Operations activation (Khaneil, 2026-12-11): Andre Thompson's commercial skills
   // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
-  // Recommendations only: no web search, no outside writes, no money. Moved out of MEMORY_GRANTS.
-  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report", "decision.record"],
+  // Recommendations only: no outside writes, no money. Moved out of MEMORY_GRANTS.
+  // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees and prices in his mission steps.
+  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
   // Marcus Reid, Financial Intelligence (Khaneil, 2026-12-17 "fix" on ATLAS-008): the read-only finance review in
   // missions needs one Claude call and a report back. No order, trading, payment or web tool. Moved out of MEMORY_GRANTS.
-  "trade-desk": ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report"],
+  // Live data (2026-12-17 "start 1"): web search so the review checks fees and prices against current sources. Still read-only.
+  "trade-desk": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
 };
 
 /**

@@ -526,7 +526,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "commerce-operations-manager",
     level: 2,
-    tools: DRAFT_TOOLS,
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: [...DRAFT_TOOLS, "research.web_search"],
     evidence: true,
     signals: /\b(commercial\w*|go[- ]to[- ]market|growth|launch|sales)\b/i,
   },
@@ -610,7 +611,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     lead: "benjaire-ops-monitor",
     level: 1,
     // model.advanced: the one Claude call in n8n (Khaneil, 2026-12-17). Andre already holds it in capabilities.ts.
-    tools: ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report"],
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report"],
     evidence: true,
     signals: /$^/,
   },
@@ -621,7 +623,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "benjaire-ops-monitor",
     level: 1,
-    tools: ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report", "decision.record"],
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
     evidence: true,
     signals: /$^/,
   },
@@ -633,7 +636,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "benjaire-shop-manager",
     level: 1,
-    tools: DRAFT_TOOLS,
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: [...DRAFT_TOOLS, "research.web_search"],
     evidence: true,
     signals: /$^/,
   },
@@ -647,7 +651,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     lead: "trade-desk",
     level: 1,
     // One Claude call and a report back (Khaneil, 2026-12-17 "fix"): still read-only, no order or payment tool.
-    tools: ["memory.retrieve", "model.advanced", "handoff.report", "decision.record"],
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: ["memory.retrieve", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
     evidence: true,
     signals: /$^/,
   },
