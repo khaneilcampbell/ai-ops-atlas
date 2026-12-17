@@ -27,6 +27,8 @@ import { WebsiteManagement } from "./WebsiteManagement";
 import { ProductionHealth } from "./ProductionHealth";
 import "../styles/production.css";
 import { TodayJourney } from "./missions/TodayJourney";
+import { useMissions } from "../missions/client";
+import { missionsSummary } from "../commandCenter/productionLine";
 import { setFoldOpen, useFoldOpen, type OverviewFold } from "./missions/overviewFolds";
 import { formatDateTime } from "../lib/timezone";
 
@@ -43,6 +45,7 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
   const pendingCount = useProposals().length;
   const intelRuns = intel.status?.runs;
   const spend = useMemo(() => (intelRuns ? rollup(intelRuns) : null), [intelRuns]);
+  const { data: missionsData } = useMissions();
   const m = useMemo(() => workspaceMetrics(catalog, repos, uncataloged, Date.now(), WINDOW), [catalog, repos, uncataloged]);
   const activity = useMemo(() => activityFeed(catalog, repos).slice(0, 10), [catalog, repos]);
   const toAgents = (status?: string) => {
@@ -58,7 +61,7 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
         <div className="grow">
           <div className="eyebrow">Mission Control</div>
           <h1>Know what needs you next.</h1>
-          <p className="lede">Your private command center: agents, workflows, projects, systems, outputs, costs and business goals in one place.</p>
+          <p className="lede">One page that follows Atlas's production line: goal, plan, approve, run, review, deliver, learn.</p>
         </div>
         <button className="ghost-btn dark" onClick={() => setView("workflows")}>
           <Icon name="flow" size={16} /> Workflow Intelligence
@@ -71,37 +74,46 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
       <TodayJourney attention={attention} />
 
       <div className="mc-else-head">
-        <h2>Everything else</h2>
-        <span className="muted small">Every section that was here, folded with a one-line summary. Nothing removed.</span>
+        <h2>Everything else, by stage</h2>
+        <span className="muted small">Grouped by the stage they belong to, each with a one-line summary. Nothing removed.</span>
       </div>
 
-      <Fold id="work" title="Decisions, missions and executive control" summary="Decisions, organizational missions, executive goals and control">
-        <CommandBrief attention={attention.length} />
-        <ExecutiveControl />
+      <Fold id="goals" title="Goals and decisions" summary="Stages 1 to 3 · executive goals, decisions, command brief">
+        <div id="mc-goals" tabIndex={-1}>
+          <ExecutiveGoals />
+        </div>
         <div id="mc-decisions" tabIndex={-1}>
           <DecisionCenter />
         </div>
+        <CommandBrief attention={attention.length} />
+      </Fold>
+
+      <Fold id="work" title="Missions and approvals" summary={missionsData.state === "ready" ? missionsSummary(missionsData.value.missions) : "Organizational missions, executive control, approval queue"}>
         <div id="mc-missions" tabIndex={-1}>
           <OrganizationalMissions />
         </div>
-        <ExecutiveGoals />
+        <ExecutiveControl />
+        {actionsAvailable && (
+          <section id="mission-approvals" className="card mc-approvals" tabIndex={-1}>
+            <div className="card-head">
+              <h2 className="grow">Awaiting your approval</h2>
+              <span className="muted small" title="Actions agents propose from verified GitHub data. Each one asks again in a native dialog and is logged.">
+                {pendingCount} proposed
+              </span>
+            </div>
+            <ApprovalQueue />
+          </section>
+        )}
       </Fold>
 
-      <Fold id="agents" title="Agents, alerts and approvals" summary={`${attention.length} attention ${attention.length === 1 ? "item" : "items"} · ${pendingCount} proposed · ${m.failing.length} failing now`}>
+      <Fold id="agents" title="Agents, alerts and inquiries" summary={`${attention.length} attention ${attention.length === 1 ? "item" : "items"} · agent alerts · client inquiries`}>
         <MissionFocus attention={attention} />
         <AgentAlerts />
         <ClientInquiries />
-          {actionsAvailable && (
-            <section id="mission-approvals" className="card mc-approvals" tabIndex={-1}>
-              <div className="card-head">
-                <h2 className="grow">Awaiting your approval</h2>
-                <span className="muted small" title="Actions agents propose from verified GitHub data. Each one asks again in a native dialog and is logged.">
-                  {pendingCount} proposed
-                </span>
-              </div>
-              <ApprovalQueue />
-            </section>
-          )}
+      </Fold>
+
+      <Fold id="health" title="System health" summary={`${m.failing.length ? `${m.failing.length} ${m.failing.length === 1 ? "workflow" : "workflows"} failing now` : "No workflow failing now"} · release, engineering, operations, websites`}>
+        <ProductionHealth />
           <div className="mc-failing">
             <section className="card">
               <div className="card-head">
@@ -149,16 +161,13 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
               )}
             </section>
           </div>
-      </Fold>
 
-      <Fold id="health" title="Production health, websites and engineering" summary="Release, operations, security, websites and engineering">
-        <ProductionHealth />
         <EngineeringOperations />
         <AutonomousOperations />
         <WebsiteManagement />
       </Fold>
 
-      <Fold id="numbers" title="Runs, API cost, repositories and activity" summary={`${m.runs.total} runs · ${m.commits} commits · last ${WINDOW} days`}>
+      <Fold id="numbers" title="Numbers" summary={`${m.runs.total} runs · ${m.commits} commits · API cost · busiest repositories · activity · last ${WINDOW} days`}>
           <div className="grid kpis">
             <Tile label="Projects" value={m.projects} sub={`${m.repos} repositories · ${m.synced} synced`} source="Catalog manifests" onClick={() => setView("grid")} />
             <Tile

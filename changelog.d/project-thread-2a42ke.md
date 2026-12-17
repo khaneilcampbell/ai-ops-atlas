@@ -1,0 +1,1 @@
+- 2026-12-17 · Mission Control follows Atlas's production line: a strip of the seven stages from goal to learn, the running mission with its steps, spend and the next time it needs you, and watch-outs for steps over their cost cap, stalls and retries; the sections below are grouped by stage (#PR)

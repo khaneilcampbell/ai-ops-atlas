@@ -5,7 +5,10 @@ import { load, save } from "../../lib/storage";
 // so the page loads only what Khaneil opens. Kept on this device (atlas:overviewOpen), so a group
 // he leaves open stays open next time.
 
-export const OVERVIEW_FOLDS = ["work", "agents", "health", "numbers"] as const;
+// Grouped by the production line (design A, Dec 17): goals and decisions, missions and approvals,
+// agents, system health, numbers. "goals" is new; the other ids kept their names, so a group left
+// open before stays open.
+export const OVERVIEW_FOLDS = ["goals", "work", "agents", "health", "numbers"] as const;
 export type OverviewFold = (typeof OVERVIEW_FOLDS)[number];
 
 const KEY = "overviewOpen";

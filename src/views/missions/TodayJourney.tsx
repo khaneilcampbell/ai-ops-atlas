@@ -8,6 +8,8 @@ import type { AttentionItem } from "../../lib/derive";
 import { formatDay } from "../../lib/timezone";
 import { useAtlas } from "../../state";
 import { revealIn } from "./overviewFolds";
+import type { StageId } from "../../commandCenter/productionLine";
+import { RunningCard, StageStrip, WatchoutList, useProductionLine } from "./ProductionLine";
 import "../../styles/today.css";
 
 /** "Today" on Mission Control Overview (design A, Dec 14): three answers, then five numbered steps. */
@@ -33,14 +35,19 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
     });
   }, [stored, missions, decisions, reruns, attention]);
 
+  // Atlas's production line (design A, Dec 17): the same records, read stage by stage.
+  const line = useProductionLine(missions, stored);
+  const openStage = (s: StageId) => (s === "goal" ? revealIn("goals", "mc-goals") : revealIn("work", "mc-missions"));
+  const openMissions = () => revealIn("work", "mc-missions");
+
   const open = (t: TodayTarget) => {
     switch (t.to) {
       case "decisions":
-        return revealIn("work", "mc-decisions");
+        return revealIn("goals", "mc-decisions");
       case "missions":
         return revealIn("work", "mc-missions");
       case "approvals":
-        return revealIn("agents", "mission-approvals");
+        return revealIn("work", "mission-approvals");
       case "compass":
         return setView("life-strategy");
       case "settings":
@@ -53,7 +60,7 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
     }
   };
 
-  const line = (l: TodayLine) => (
+  const row = (l: TodayLine) => (
     <li key={l.id} className="today-line">
       <span className={`today-verb${l.urgent ? " urgent" : ""}`}>{l.verb}</span>
       <div className="grow">
@@ -91,56 +98,35 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
         </div>
       </div>
 
+      <StageStrip line={line} onOpen={openStage} />
+
       <ol className="today-steps">
         <li>
           <h3>Needs you</h3>
-          {today.needs.length ? <ul className="today-list">{today.needs.map(line)}</ul> : <p className="muted small">Nothing waits for you in the sources Atlas can read here.</p>}
+          {today.needs.length ? <ul className="today-list">{today.needs.map(row)}</ul> : <p className="muted small">Nothing waits for you in the sources Atlas can read here.</p>}
         </li>
         <li>
-          <h3>Goals and their work</h3>
-          {today.goals === null ? (
-            <p className="muted small">Goals can't be read here. Open Compass on the web page.</p>
-          ) : today.goals.length === 0 ? (
-            <p className="muted small">No active goal yet. Confirm one in Compass.</p>
-          ) : (
-            <ul className="today-list">
-              {today.goals.map((g) => (
-                <li key={g.id} className="today-goal">
-                  <div className="grow">
-                    <div className="t">{g.title}</div>
-                    <div className="d">
-                      {g.code} · {g.work.length ? g.work.map((w) => `${w.code} ${w.state.toLowerCase()}`).join(" · ") : "no mission or decision yet"}
-                    </div>
-                  </div>
-                  <div className="today-result">
-                    {g.latest ? (
-                      <>
-                        <b>{g.latest.value}</b>
-                        <span className="d">
-                          {g.latest.verified ? "Verified" : "Not verified"} · {g.latest.source} · {formatDay(g.latest.at, { month: "short", day: "numeric" })}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="d">Never measured</span>
-                    )}
-                  </div>
-                  <button className="btn small" onClick={() => setView("life-strategy")}>
-                    Open
-                  </button>
-                </li>
+          <h3>Running now</h3>
+          {line.running.length ? (
+            <div className="pl-runs">
+              {line.running.map((m) => (
+                <RunningCard key={m.id} m={m} onOpen={openMissions} />
               ))}
-            </ul>
-          )}
-          {today.noGoal.length > 0 && (
-            <details className="today-fold">
-              <summary>{today.noGoal.length === 1 ? "1 open item has no goal, so its result counts toward nothing" : `${today.noGoal.length} open items have no goal, so their results count toward nothing`}</summary>
-              <ul className="today-list">{today.noGoal.map(line)}</ul>
-            </details>
+            </div>
+          ) : (
+            <p className="muted small">{line.missing.some((x) => x.startsWith("Missions")) ? "Missions can't be read here. Open this page on the web." : "No mission is running. Plan one from a goal below or in Missions."}</p>
           )}
         </li>
         <li>
-          <h3>Blocked or overdue</h3>
-          {today.blocked.length ? <ul className="today-list">{today.blocked.map(line)}</ul> : <p className="muted small">Nothing blocked or overdue.</p>}
+          <h3>Watch-outs Atlas found</h3>
+          {today.blocked.length + line.watchouts.length ? (
+            <>
+              {today.blocked.length > 0 && <ul className="today-list">{today.blocked.map(row)}</ul>}
+              {line.watchouts.length > 0 && <WatchoutList items={line.watchouts} onOpen={openMissions} />}
+            </>
+          ) : (
+            <p className="muted small">Nothing looks off: no step over its cost cap, stalled, retrying or blocked, and no mission past its deadline.</p>
+          )}
         </li>
         <li>
           <h3>Results and evidence</h3>
@@ -165,6 +151,48 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
           ) : (
             <p className="muted small">Results can't be read here. Open this page on the web.</p>
           )}
+          <details className="today-fold" id="mc-goals-today">
+            <summary>{today.goals === null ? "Goals and their work" : `Goals and their work · ${today.goals.length} active, ${today.goals.filter((g) => g.work.length).length} with a mission or decision`}</summary>
+            {today.goals === null ? (
+              <p className="muted small">Goals can't be read here. Open Compass on the web page.</p>
+            ) : today.goals.length === 0 ? (
+              <p className="muted small">No active goal yet. Confirm one in Compass.</p>
+            ) : (
+              <ul className="today-list">
+                {today.goals.map((g) => (
+                  <li key={g.id} className="today-goal">
+                    <div className="grow">
+                      <div className="t">{g.title}</div>
+                      <div className="d">
+                        {g.code} · {g.work.length ? g.work.map((w) => `${w.code} ${w.state.toLowerCase()}`).join(" · ") : "no mission or decision yet"}
+                      </div>
+                    </div>
+                    <div className="today-result">
+                      {g.latest ? (
+                        <>
+                          <b>{g.latest.value}</b>
+                          <span className="d">
+                            {g.latest.verified ? "Verified" : "Not verified"} · {g.latest.source} · {formatDay(g.latest.at, { month: "short", day: "numeric" })}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="d">Never measured</span>
+                      )}
+                    </div>
+                    <button className="btn small" onClick={() => setView("life-strategy")}>
+                      Open
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {today.noGoal.length > 0 && (
+              <details className="today-fold">
+                <summary>{today.noGoal.length === 1 ? "1 open item has no goal, so its result counts toward nothing" : `${today.noGoal.length} open items have no goal, so their results count toward nothing`}</summary>
+                <ul className="today-list">{today.noGoal.map(row)}</ul>
+              </details>
+            )}
+          </details>
         </li>
         <li className="today-next">
           <h3>Next action</h3>
@@ -175,6 +203,25 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
               </b>
               <span className="d">{today.next.detail}</span>
               <button className="btn small primary" onClick={() => open(today.next!.open)}>
+                Open
+              </button>
+            </div>
+          ) : line.watchouts[0] ? (
+            <div className="today-next-box">
+              <b>Look at: {line.watchouts[0].title}</b>
+              <span className="d">{line.watchouts[0].detail}</span>
+              <button className="btn small primary" onClick={openMissions}>
+                Open
+              </button>
+            </div>
+          ) : line.running[0]?.nextForYou ? (
+            <div className="today-next-box">
+              <b>Let {line.running[0].code} finish</b>
+              <span className="d">
+                Next for you: {line.running[0].nextForYou.title}
+                {line.running[0].nextForYou.stepsAway ? `, about ${line.running[0].nextForYou.stepsAway} steps away` : ""}.
+              </span>
+              <button className="btn small primary" onClick={openMissions}>
                 Open
               </button>
             </div>
