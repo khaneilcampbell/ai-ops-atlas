@@ -1,1 +1,1 @@
-- 2026-12-17 · Marcus's finance review in Path to First Revenue now gets $0.20 instead of $0.10, so his answer is no longer cut off; the mission's default budget is $3.50 (#PR)
+- 2026-12-17 · Marcus's finance review in Path to First Revenue now gets $0.20 instead of $0.10, so his answer is no longer cut off; the mission's default budget is $3.50 (#748)
