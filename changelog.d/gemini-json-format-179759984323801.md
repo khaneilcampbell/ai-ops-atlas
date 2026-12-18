@@ -1,1 +1,1 @@
-- 2026-12-18 · Fix: Gemini's structured answers use Google's documented JSON setting, and a refusal from Google now says what it didn't accept (#PR)
+- 2026-12-18 · Fix: Gemini's structured answers use Google's documented JSON setting, and a refusal from Google now says what it didn't accept (#768)
