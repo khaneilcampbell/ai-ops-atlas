@@ -33,18 +33,35 @@ export function tickUrl(site) {
   return u.protocol === "https:" && !u.username && !u.password ? `${u.origin}${TICK_PATH}` : null;
 }
 
-/** `redirect` is "error" by default (Node); the Worker passes "manual", so a redirect reads as a failure. */
-export async function beat(env, fetcher = fetch, redirect = "error") {
+/** Seconds to wait before the one retry of a 503 (the database was busy for a moment). */
+export const RETRY_AFTER_MS = 5_000;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * `redirect` is "error" by default (Node); the Worker passes "manual", so a redirect reads as a failure.
+ * A 503 (the site's database didn't answer in time) is tried once more after a short pause; any
+ * other answer is final. Both tries only re-check missions, so a second one is harmless.
+ */
+export async function beat(env, fetcher = fetch, redirect = "error", wait = pause) {
   const token = (env.ATLAS_MISSION_TICK_TOKEN ?? "").trim();
   const url = tickUrl(env.ATLAS_SITE_URL);
   if (!url || !token) return judge({ url, token });
-  try {
-    const res = await fetcher(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, redirect, signal: AbortSignal.timeout(30_000) });
-    const body = await res.json().catch(() => null);
-    return judge({ url, token, status: res.status, body });
-  } catch {
-    return judge({ url, token, status: 0 });
+  let out;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let status = 0;
+    try {
+      const res = await fetcher(url, { method: "POST", headers: { authorization: `Bearer ${token}` }, redirect, signal: AbortSignal.timeout(30_000) });
+      status = res.status;
+      const body = await res.json().catch(() => null);
+      out = judge({ url, token, status, body });
+    } catch {
+      out = judge({ url, token, status: 0 });
+    }
+    if (status !== 503 || attempt === 2) break;
+    await wait(RETRY_AFTER_MS);
   }
+  if (out && !out.ok && /^Atlas answered 503/.test(out.line)) out = { ...out, line: `${out.line} (tried twice)` };
+  return out;
 }
 
 // Run as a script (GitHub). Guarded so the Cloudflare Worker, which has no process.argv, can import it.
