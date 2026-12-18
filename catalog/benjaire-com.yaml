@@ -2043,8 +2043,8 @@ agents:
     model: Claude Sonnet 5.5 in its monthly memo workflow (one call a month, capped at $0.15 a run); none otherwise
     runtime: On request through Atlas missions and the Task Center
     status: active
-    trigger: Monthly memo on the 1st, 9am New York (published in n8n), and on request through Atlas missions
-    last_run: 2026-12-11T09:13:28Z
+    trigger: Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand
+    last_run: 2026-12-17T01:17:51Z
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Website Quality Engineer, Flow Error Alerts, Flow Missed Run Check, at Khaneil's request
@@ -2062,11 +2062,15 @@ agents:
         event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Andre models startup costs, unit economics, break-even and revenue scenarios, then ranks go/no-go with a risk register, for Sofia. Configured only: dry run until a live adapter exists. Still Level 1"
       - at: 2026-12-17
         event: "Finish what's missing (Khaneil, 2026-12-17): in Path to First Revenue his costing gives inputs with sources and Atlas's code does the arithmetic (fees, margin, break-even, three scenarios), then he checks his draft once against the computed table; the go/no-go gets the same self-check. His money steps also see Benjaire's own figures (product and order counts, Stripe sales totals; counts only, no buyer details). Built and tested in the n8n sandbox (pinned runs 3462-3465); the live orchestrator change waits for Khaneil's OK. Grants unchanged"
+      - at: 2026-12-17
+        event: "Atlas Academy baseline (Khaneil approved 2026-12-17): the n8n draft Andre · Academy assessments sent his 14 practice scenarios to Claude Sonnet and Atlas graded each answer with fixed rules (atlas.academy_assessments). Run 3441 answered 10 in full; the runner's token cap cut 4 off, and run 3442 reran those 4. 10 of 14 scenarios passed; 18 graded runs, $0.28 in all. Practice data only, not production readiness"
       - at: 2026-12-18
         event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
+      - label: n8n workflow (Andre · Academy assessments, draft, by hand only)
+        url: https://khancam15.app.n8n.cloud/workflow/3QVPhcPzSkwdtIff
       - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; runs his live mission costing step, business.profitability, since 2026-12-17)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
     permissions:
@@ -2176,7 +2180,7 @@ agents:
         autonomy: 1
         autonomy_note: Recommends and measures only; measurements count after Khaneil verifies them.
         risk: low
-        kill_switch: 'Unpublish Andre · Monthly Benjaire memo (zI5apjqCBHhLvyVM) in n8n, or turn on the Mission Control emergency stop for mission work. Nothing else runs on his behalf. See docs/runbooks/benjaire-com.md#business-operations-monitor.'
+        kill_switch: 'Unpublish Andre · Monthly Benjaire memo (zI5apjqCBHhLvyVM) in n8n, or turn on the Mission Control emergency stop for mission work. The Academy assessments n8n draft (3QVPhcPzSkwdtIff) runs only by hand; archive it in n8n to stop it. Nothing else runs on his behalf. See docs/runbooks/benjaire-com.md#business-operations-monitor.'
         caps: 'Monthly memo: one Claude Sonnet call a run, capped at $0.15, skipped at $0 when there were no orders or inquiries. Mission work: each task cost cap and the server autonomy ceiling.'
         credential_owner: Khaneil, through the credentials of each automation it owns
       cost:
