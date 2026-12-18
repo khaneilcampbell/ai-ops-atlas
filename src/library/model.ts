@@ -146,7 +146,13 @@ export interface IngestSource {
   producedAt?: string | null;
   /** What called the hook: "n8n", "github-actions", "agent_report". */
   via?: string | null;
+  /** The mission this file was made for (ATLAS-002) and the goal it serves (LS-001). Kept after migration 0003. */
+  mission?: string | null;
+  goal?: string | null;
 }
+
+/** A mission or goal code as Atlas writes them: ATLAS-002, LS-001, LSD-002, BJR-001. */
+export const PROVENANCE_CODE = /^[A-Z]{2,6}-[0-9]{3}$/;
 
 export interface IngestBody {
   source: IngestSource;
@@ -163,6 +169,8 @@ export function ingestProblem(body: unknown): string | null {
   if (!validId(source.agent)) return "source.agent must be an agent id.";
   if (!validId(source.execution)) return "source.execution must identify the run (letters, digits, . _ : -).";
   for (const k of ["workflow", "task", "project", "building", "via"] as const) if (source[k] != null && !validId(source[k])) return `source.${k} must be an id.`;
+  for (const k of ["mission", "goal"] as const)
+    if (source[k] != null && !(typeof source[k] === "string" && PROVENANCE_CODE.test(source[k] as string))) return `source.${k} must be a code like ${k === "mission" ? "ATLAS-002" : "LS-001"}.`;
   if (!https(source.runUrl)) return "source.runUrl must be an https link.";
   if (source.producedAt != null && Number.isNaN(Date.parse(String(source.producedAt)))) return "source.producedAt must be a date.";
   if (!Array.isArray(artifacts) || artifacts.length === 0) return "artifacts must list at least one file.";
@@ -237,6 +245,9 @@ export interface OutputVersion {
   tags?: string[];
   confidentiality?: Confidentiality;
   department?: string | null;
+  /** The mission and goal the file was made for (migration 0003); undefined before it, null when not recorded. */
+  missionCode?: string | null;
+  goalCode?: string | null;
 }
 
 export interface OutputSummary {

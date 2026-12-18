@@ -178,6 +178,8 @@ export interface NewMission {
   template?: string;
   /** The strategic objective it works towards (BJR-001...). The engine refuses one that isn't active. */
   goalCode?: string;
+  /** Why it serves no goal, when no goal is picked. */
+  noGoalReason?: string;
 }
 
 export const createMission = (m: NewMission, fetcher: typeof fetch = fetch) =>
@@ -190,6 +192,7 @@ export const createMission = (m: NewMission, fetcher: typeof fetch = fetch) =>
       ...(m.budgetUsd ? { budgetUsd: m.budgetUsd } : {}),
       ...(m.template ? { template: m.template } : {}),
       ...(m.goalCode ? { goalCode: m.goalCode } : {}),
+      ...(m.noGoalReason ? { noGoalReason: m.noGoalReason } : {}),
     },
     fetcher,
   );

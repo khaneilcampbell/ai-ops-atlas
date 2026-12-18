@@ -63,6 +63,14 @@ top-level JSON keys) for the sections a reader expects, and warns about any that
 | `website-operations` | Executive summary, Availability, Performance, SEO and accessibility, Recommendations |
 | `workflow-execution` | Executive summary, Run, Steps, Outputs, Errors |
 
+## Mission and goal
+
+`source.mission` (a mission code such as `ATLAS-002`) and `source.goal` (a goal code such as `LS-001`)
+say which mission a file was made for and which goal it serves. Both are optional and must match
+`^[A-Z]{2,6}-[0-9]{3}$`. They are kept once Library migration `db/d1/library/0003_provenance.sql` is
+applied; until then they are accepted and not stored, and the Library shows "Not recorded yet". Older
+files read "None".
+
 ## Renditions
 
 Send the same report in several formats with output keys that differ only by a format suffix
