@@ -1,0 +1,1 @@
+- 2026-12-17 · Reviews fix instead of only rejecting: when Marcus can correct a number from a source he found, he passes the costing with those corrections, and Andre accepts or rejects each one in the go/no-go instead of redoing the whole costing. The review card lists the corrections.

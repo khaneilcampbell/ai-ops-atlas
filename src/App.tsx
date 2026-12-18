@@ -45,6 +45,7 @@ const SettingsView = lazy(() => import("./views/Settings").then((m) => ({ defaul
 const IntelligenceView = lazy(() => import("./views/Intelligence").then((m) => ({ default: m.IntelligenceView })));
 const ProjectsView = lazy(() => import("./views/Projects").then((m) => ({ default: m.ProjectsView })));
 const IntelligenceExplorerView = lazy(() => import("./views/intel/IntelligenceExplorer").then((m) => ({ default: m.IntelligenceExplorerView })));
+const Showcase = lazy(() => import("./views/showcase/Showcase").then((m) => ({ default: m.Showcase })));
 const GuideView = lazy(() => import("./views/Guide").then((m) => ({ default: m.GuideView })));
 const UsageView = lazy(() => import("./views/Usage").then((m) => ({ default: m.UsageView })));
 const TaskCenterView = lazy(() => import("./views/tasks/TaskCenter").then((m) => ({ default: m.TaskCenterView })));
@@ -78,6 +79,7 @@ export default function App() {
   const coreWanted = useCoreWanted();
   const coreOpen = useCoreOpen();
   const [missionControl, setMissionControl] = useState(false);
+  const [showcase, setShowcase] = useState(false);
   useEffect(() => {
     // ⌘⇧K / Ctrl+Shift+K opens Mission Control from anywhere (⌘K stays the search box).
     const onKey = (e: KeyboardEvent) => {
@@ -133,6 +135,13 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       )}
+      {showcase && (
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <Showcase onClose={() => setShowcase(false)} onOpenCity={() => { setShowcase(false); setView("map"); }} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <header className="header">
         <div className="brand">
           <div className="brand-mark">
@@ -150,6 +159,9 @@ export default function App() {
         <GlobalSearch />
         <button type="button" className="mc-open" onClick={() => setMissionControl(true)} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
           Ask<span className="mc-open-long"> Atlas</span>
+        </button>
+        <button type="button" className="mc-open showcase-open" onClick={() => setShowcase(true)} title="Showcase: a read-only tour of Atlas" aria-label="Open the Atlas Showcase">
+          <Icon name="play" size={12} /><span className="showcase-open-long">Showcase</span>
         </button>
         <div className={`refresh${syncFailing ? " sync-failing" : ""}`} title={syncTitle}>
           <button className="icon-btn" onClick={() => void refresh(true)} aria-label="Refresh GitHub data" disabled={refreshing}>
