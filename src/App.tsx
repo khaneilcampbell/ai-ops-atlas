@@ -31,7 +31,6 @@ import { CoreRuntime, openCore, useCoreOpen, useCoreWanted } from "./intelligenc
 // The Intelligence Core dashboard loads only when opened (atrium, header chip or Command Center tab).
 const MissionControlPalette = lazy(() => import("./views/core/MissionControl").then((m) => ({ default: m.MissionControlPalette })));
 const IntelligenceCorePanel = lazy(() => import("./views/core/IntelligenceCorePanel").then((m) => ({ default: m.IntelligenceCorePanel })));
-const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
 // Every page but the map loads when it is first opened, so a cold start only parses the map (stability pass).
 const MissionControl = lazy(() => import("./views/MissionControl").then((m) => ({ default: m.MissionControl })));
 const CommandCenterView = lazy(() => import("./views/CommandCenter").then((m) => ({ default: m.CommandCenterView })));
@@ -100,7 +99,7 @@ export default function App() {
   useEffect(() => publishWatches(watches), [watches]);
   usePropertyPolling();
   usePropertyNotifications(usePropertyIncidents().open);
-  // Single owner: no setup popup. A device without a workspace gets the Benjaire one silently.
+  // Single owner: no setup popup. A device without a workspace gets the Atlas HQ one silently (it has no screen; the Hub page was removed 2026-12-17).
   useEffect(() => ensureWorkspace(), []);
   const attention = useMemo(() => attentionItems(catalog, repos, manifestIssues, Date.now(), uncataloged), [catalog, repos, manifestIssues, uncataloged]);
 
@@ -250,11 +249,6 @@ export default function App() {
           {view === "review" && <IntelligenceView only="review" />}
           {view === "usage" && <UsageView />}
           {(view === "api-costs" || view === "api-github") && <IntelligenceView only="costs" />}
-          {view === "workspace" && (
-            <Suspense fallback={<div className="page muted">Loading…</div>}>
-              <WorkspaceView />
-            </Suspense>
-          )}
           {view === "settings" && <SettingsView part="connections" />}
           {view === "preferences" && <SettingsView part="preferences" />}
           </Suspense>

@@ -1,1 +1,8 @@
 - 2026-12-18 · Agents on a mission now get the knowledge that fits the task: in a 56-question test the hand-over found 89% of the right answers instead of 24%, standing policies no longer crowd out the answer, Academy lessons can be loaded as unverified notes, and agents are told when Atlas has weak or no evidence (#757)
+- 2026-12-18 · Agents can now say which Atlas notes they relied on: mission reports list the memory items they cite, and Atlas records them (only notes it actually handed over, and never as proof a finding is true)
+- 2026-12-18 · A mission step now gets a review's exact corrections to accept or reject, instead of guessing them from the review's summary (#759)
+- 2026-12-18 · The viability step now has to give every risk a likelihood, an impact and one concrete fix (#759)
+- 2026-12-18 · Agents are now told when memory is outdated, disagrees with itself, matches only one word, or lacks a figure the task asks for, and memory that tries to give orders is never handed over (#759)
+- 2026-12-18 · A Library report can now be turned into a knowledge review item that keeps its report, version, agent and run; agents read it only after you approve it and name them (#759)
+- 2026-12-18 · Andre A/B test: with the finance review's corrections listed, Andre decided all 3 real corrections instead of guessing them (n8n test run, $0.15, nothing written to Atlas) (#759)
+- 2026-12-18 · A finance review flagged only by the old "sensitive actions" rule now still passes its corrections to the next step, so ATLAS-008's retry gets them; reports flagged for anything else stay out (#759)
