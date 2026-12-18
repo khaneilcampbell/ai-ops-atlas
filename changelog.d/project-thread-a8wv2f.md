@@ -1,1 +1,1 @@
-- 2026-12-18 · The Mac app now shows Decisions, lessons from missions, each agent's database memory, the Memory Intelligence Center, Ask Memory and verified revenue, which used to say "open the web page". Deciding them still happens on the web page for now (#770)
+- 2026-12-18 · The Mac app now shows Decisions, lessons from missions, each agent's database memory, the Memory Intelligence Center, Ask Memory and verified revenue, which used to say "open the web page". You can also approve Decisions and verify, correct or retire memory from the Mac app, with Touch ID first (#770)

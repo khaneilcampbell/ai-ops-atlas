@@ -13,7 +13,7 @@ const MemoryCenter = lazy(() => import("./MemoryCenter"));
 // Agent memory from the Atlas database (migration 0003): in the Task Center's database card (what
 // waits for Khaneil to verify, what the pre-run checks decided and saved) and on each agent's
 // Operations tab (its memory, verified procedures, runs, related jobs and performance). Read-only
-// except Verify / Wrong / Retire, which only the web page offers.
+// except Verify / Wrong / Retire, on the web page and in the Mac app.
 
 const STATUS_LABEL: Record<string, string> = { queued: "Queued", running: "Running", succeeded: "Succeeded", failed: "Failed", cancelled: "Cancelled", timed_out: "Stopped reporting" };
 const STATUS_CLASS: Record<string, string> = { queued: "idle", running: "active", succeeded: "done", failed: "failed", cancelled: "retired", timed_out: "failed" };

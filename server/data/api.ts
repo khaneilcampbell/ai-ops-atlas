@@ -219,6 +219,22 @@ export async function decideForApp(req: Request, env: DataEnv, id: string, deps:
 }
 
 /**
+ * /api/hooks/app/memory/<id>/review: Khaneil verifies, disputes, corrects or retires one memory from
+ * the Mac app, after Touch ID there, with the website sync key. The same owner route as the web page
+ * (Idempotency-Key, every check); nothing else on the data API opens to this key for writing.
+ */
+export async function reviewForApp(req: Request, env: DataEnv, id: string, deps: Deps = {}): Promise<Response> {
+  if (req.method.toUpperCase() !== "POST") return reply(405, { message: "Use POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) {
+    log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/memory-review" });
+    return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  }
+  if (!isUuid(id)) return reply(404, { message: "No such memory." });
+  return handle(req, env, ownerActor("Khaneil (Mac app)"), `memory/${id.toLowerCase()}/review`, deps);
+}
+
+/**
  * The owner reads the Mac app may make with its sync key (/api/hooks/data-overview and
  * /api/hooks/app/*), each mapped to one fixed GET route, or null. Nothing else, and never a write.
  * Mirrored by src-tauri live.rs app_read_path. Query strings (Ask Memory's question, revenue's

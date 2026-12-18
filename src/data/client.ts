@@ -28,8 +28,10 @@ async function answerOf(r: Response): Promise<{ message?: string } & Record<stri
 
 /** Turns on approve / reject buttons: only the web page can decide (the Mac app's route is read-only). */
 export const canDecide = (): boolean => isHostedWeb();
-/** Reading memory (the Memory Intelligence Center, one agent's memory, Ask Memory): the web page, or the Mac app with its sync key. Reviewing stays `canDecide`. */
+/** Reading memory (the Memory Intelligence Center, one agent's memory, Ask Memory): the web page, or the Mac app with its sync key. */
 export const canReadMemory = (): boolean => isHostedWeb() || isTauri();
+/** Verifying, disputing, correcting or retiring a memory: the web page, or the Mac app (Touch ID first). */
+export const canReviewMemory = (): boolean => isHostedWeb() || isTauri();
 
 export async function fetchOverview(fetcher: typeof fetch = fetch, ask: (command: string) => Promise<unknown> = invokeCommand): Promise<OverviewState> {
   if (isTauri()) return fetchOverviewForApp(ask);
@@ -150,16 +152,10 @@ export function useAgentMemory(agentId: string): AgentMemoryState {
 }
 
 /** Khaneil verifies, disputes or retires one memory. The key makes a double click count once. */
-export async function reviewMemory(id: string, action: "verify" | "dispute" | "retire", fetcher: typeof fetch = fetch, note?: string): Promise<{ ok: boolean; message: string }> {
-  const r = await fetcher(`/api/data/memory/${encodeURIComponent(id)}/review`, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "content-type": "application/json", "idempotency-key": `review-${id}-${action}` },
-    body: JSON.stringify(action === "retire" ? { action, note: note ?? "Retired from the Task Center" } : { action }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  const body = await answerOf(r);
-  if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+export async function reviewMemory(id: string, action: "verify" | "dispute" | "retire", fetcher: typeof fetch = fetch, note?: string, app = isTauri(), ask?: Ask): Promise<{ ok: boolean; message: string }> {
+  const payload = action === "retire" ? { action, note: note ?? "Retired from the Task Center" } : { action };
+  const sent = await sendReview(id, payload, `review-${id}-${action}`, action === "verify" ? "verify a memory" : action === "dispute" ? "mark a memory wrong" : "retire a memory", fetcher, app, ask);
+  if (!sent.ok) return sent;
   announceChange(["memory"]);
   return { ok: true, message: action === "verify" ? "Verified." : action === "dispute" ? "Marked wrong." : "Retired." };
 }
@@ -208,17 +204,26 @@ export async function askMemoryRemote(q: string, fetcher: typeof fetch = fetch, 
 }
 
 /** Correct a memory: a new verified row replaces it, and the old text stays on record. */
-export async function correctMemory(id: string, fix: { title?: string; content?: string; note?: string }, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+export async function correctMemory(id: string, fix: { title?: string; content?: string; note?: string }, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<{ ok: boolean; message: string }> {
+  const sent = await sendReview(id, { action: "revise", ...fix }, `revise-${id}-${Date.now()}`, "correct a memory", fetcher, app, ask);
+  return sent.ok ? { ok: true, message: "Corrected. The old version stays on record." } : sent;
+}
+
+/** One memory review, on the page's owner route or, in the Mac app, through the Rust shell (Touch ID, then the sync key). */
+async function sendReview(id: string, payload: unknown, key: string, reason: string, fetcher: typeof fetch, app: boolean, ask?: Ask): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (app) {
+    const r = await actForApp(`memory/${id}/review`, payload, reason, key, ask);
+    return r.ok ? { ok: true } : { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
+  }
   const r = await fetcher(`/api/data/memory/${encodeURIComponent(id)}/review`, {
     method: "POST",
     credentials: "same-origin",
-    headers: { "content-type": "application/json", "idempotency-key": `revise-${id}-${Date.now()}` },
-    body: JSON.stringify({ action: "revise", ...fix }),
+    headers: { "content-type": "application/json", "idempotency-key": key },
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(15_000),
   });
   const body = await answerOf(r);
-  if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
-  return { ok: true, message: "Corrected. The old version stays on record." };
+  return r.ok ? { ok: true } : { ok: false, message: body.message ?? `The site answered ${r.status}.` };
 }
 
 export type DataHealthState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: DataHealth };

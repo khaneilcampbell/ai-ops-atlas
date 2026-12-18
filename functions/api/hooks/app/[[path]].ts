@@ -1,4 +1,4 @@
-import { appReadRoute, decideForApp, forApp as dataForApp, type DataEnv } from "../../../../server/data/api";
+import { appReadRoute, decideForApp, forApp as dataForApp, reviewForApp, type DataEnv } from "../../../../server/data/api";
 import { forApp as executiveForApp, type ExecutiveEnv } from "../../../../server/executive/api";
 import { bearerOk } from "../../../../server/live";
 import { forApp as missionsForApp, type MissionEnv } from "../../../../server/missions/api";
@@ -14,6 +14,8 @@ import { forApp as missionsForApp, type MissionEnv } from "../../../../server/mi
 //   POST /api/hooks/app/missions[/...]            create, check now, start, pause, resume, cancel,
 //                                                 accept, close, advance, retry a task (fixed list)
 //   POST /api/hooks/app/approvals/<id>/decision   approve or reject one request
+//   POST /api/hooks/app/memory/<id>/review        verify, dispute, correct or retire one memory
+//   POST /api/hooks/app/missions/decisions/...    decide one, send its approved action once, verify
 //   GET  /api/hooks/app/executive[/engineering]   the Executive overview, or Engineering Operations
 //   POST /api/hooks/app/executive/...             submit a goal, check now, pause, resume, cancel,
 //                                                 advance a goal (fixed list, appExecutiveRoute)
@@ -38,6 +40,7 @@ export const onRequestPost = ({ request, env, params }: Ctx) => {
   if (parts[0] === "missions") return missionsForApp(request, env, {}, parts.slice(1).join("/"));
   if (parts[0] === "executive") return executiveForApp(request, env, {}, parts.slice(1).join("/"));
   if (parts.length === 3 && parts[0] === "approvals" && parts[2] === "decision") return decideForApp(request, env, parts[1]);
+  if (parts.length === 3 && parts[0] === "memory" && parts[2] === "review") return reviewForApp(request, env, parts[1]);
   return refused(env, request);
 };
 

@@ -416,6 +416,14 @@ pub fn app_read_path(kind: &str) -> Option<String> {
     }
 }
 
+/// A decision action key as the site checks it: a lowercase letter, then 1-39 letters, digits or dashes.
+fn is_action_key(s: &str) -> bool {
+    (2..=40).contains(&s.len())
+        && s.starts_with(|c: char| c.is_ascii_lowercase())
+        && s.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
 /// A catalog agent id: lowercase letters, digits and dashes, as server/data/api.ts appReadRoute checks.
 fn is_agent_id(s: &str) -> bool {
     (1..=80).contains(&s.len())
@@ -445,9 +453,10 @@ fn safe_query(q: &str, keys: &[&str]) -> bool {
 
 /// The site path for one of the app's fixed owner actions, and whether it needs Touch ID first, or
 /// `None` for anything else. Mirrors server/missions/api.ts appMissionRoute (POST),
-/// server/executive/api.ts appExecutiveRoute (POST) and /api/hooks/app/approvals/<id>/decision.
-/// Advancing a mission or goal and the reconciliation passes decide nothing (they only pick up what
-/// was already approved), so they skip the Touch ID prompt.
+/// server/executive/api.ts appExecutiveRoute (POST), /api/hooks/app/approvals/<id>/decision and
+/// /api/hooks/app/memory/<id>/review. Advancing a mission or goal, the reconciliation passes and
+/// checking sent decision actions on GitHub decide nothing (they only pick up what was already
+/// approved), so they skip the Touch ID prompt.
 pub fn app_action_path(path: &str) -> Option<(String, bool)> {
     let parts: Vec<&str> = path.split('/').collect();
     let confirm = match parts.as_slice() {
@@ -457,6 +466,14 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
         ["missions", id, action] if is_uuid(id) && MISSION_ACTIONS.contains(action) => true,
         ["missions", id, "tasks", task, "retry"] if is_uuid(id) && is_uuid(task) => true,
         ["approvals", id, "decision"] if is_uuid(id) => true,
+        ["memory", id, "review"] if is_uuid(id) => true,
+        ["missions", "decisions", "verify"] => false,
+        ["missions", "decisions", id, "decide"] if is_uuid(id) => true,
+        ["missions", "decisions", id, "actions", key, "send"]
+            if is_uuid(id) && is_action_key(key) =>
+        {
+            true
+        }
         ["executive", "goals"] => true,
         ["executive", "tick"] => false,
         ["executive", "goals", id, "advance"] if is_uuid(id) => false,
@@ -895,6 +912,13 @@ mod tests {
             app_action_path(&format!("approvals/{ID}/decision")).map(|(p, _)| p),
             Some(format!("/api/hooks/app/approvals/{ID}/decision"))
         );
+        assert_eq!(ok(&format!("memory/{ID}/review")), Some(true));
+        assert_eq!(ok("missions/decisions/verify"), Some(false));
+        assert_eq!(ok(&format!("missions/decisions/{ID}/decide")), Some(true));
+        assert_eq!(
+            ok(&format!("missions/decisions/{ID}/actions/open-pr/send")),
+            Some(true)
+        );
         assert_eq!(ok("executive/goals"), Some(true));
         assert_eq!(ok("executive/tick"), Some(false));
         assert_eq!(ok(&format!("executive/goals/{ID}/pause")), Some(true));
@@ -919,6 +943,16 @@ mod tests {
             &format!("decisions/{ID}/decide"),
             &format!("approvals/{ID}"),
             "../data/records/tasks",
+            "memory/x/review",
+            &format!("memory/{ID}/delete"),
+            &format!("memory/{ID}"),
+            "missions/decisions",
+            &format!("missions/decisions/{ID}/submit"),
+            &format!("missions/decisions/{ID}/revise"),
+            "missions/decisions/x/decide",
+            &format!("missions/decisions/{ID}/actions/Open/send"),
+            &format!("missions/decisions/{ID}/actions/x/send"),
+            &format!("missions/decisions/{ID}/actions/open-pr/../send"),
         ] {
             assert_eq!(app_action_path(bad), None, "{bad}");
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchDecisions } from "./client";
+import { decideOn, fetchDecisions, postDecision } from "./client";
 import { canMove, actionsUnlocked, DECISION_STATES, verdictTarget, isTerminal } from "./lifecycle";
 import { operationRule } from "./actions";
 import { decisionBinding, materialChanges, parseProposal, planHash, planMaxCost } from "./proposal";
@@ -100,5 +100,15 @@ describe("decisions in the Mac app", () => {
     expect(r.state === "ready" && Object.keys(r.details)).toEqual([id]);
     expect((await fetchDecisions(never, false, true, async () => ({ nope: 1 }))).state).toBe("error");
     expect((await fetchDecisions(never, false, true, async () => null)).state).toBe("off");
+  });
+
+  it("decides and checks through the Rust shell, which asks for Touch ID before a verdict", async () => {
+    const asked: unknown[] = [];
+    const ask = async (c: string, a?: Record<string, unknown>) => (asked.push([c, a]), { status: 200, body: { message: "Approved." } });
+    expect(await postDecision(`${id}/decide`, { verdict: "approve" }, never, true, ask)).toEqual({ ok: true, message: "Approved." });
+    expect(asked).toEqual([["live_owner_act", { path: `missions/decisions/${id}/decide`, body: { verdict: "approve" }, reason: "decide a proposal", idempotencyKey: null }]]);
+    const refused = await postDecision("verify", {}, never, true, async () => ({ status: 409, body: { message: "Stale.", problems: ["Plan changed."] } }));
+    expect(refused).toEqual({ ok: false, message: "Stale. Plan changed." });
+    expect(typeof decideOn).toBe("function");
   });
 });

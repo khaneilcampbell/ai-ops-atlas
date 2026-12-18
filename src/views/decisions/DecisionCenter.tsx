@@ -115,7 +115,7 @@ function Decision({ d, detail, name, busy, run }: { d: DecisionView; detail?: De
               <b>{s.title}.</b> {s.detail}
             </p>
             {s.key === "proposal" && <ProposalFold d={d} />}
-            {!canActOnDecisions() && s.status === "now" && (s.key === "call" || s.key === "action") && <p className="muted small">Decide and send this on the Atlas web page for now.</p>}
+            {!canActOnDecisions() && s.status === "now" && (s.key === "call" || s.key === "action") && <p className="muted small">Decide and send this on the Atlas web page or in the Mac app.</p>}
             {canActOnDecisions() && s.key === "call" && s.status === "now" && <Controls d={d} busy={busy} run={run} />}
             {canActOnDecisions() && s.key === "action" && s.status === "now" && detail && <SendBox detail={detail} busy={busy} run={run} />}
             {canActOnDecisions() && s.key === "call" && (d.state === "approved" || d.state === "approved_with_conditions") && <CancelOnly d={d} busy={busy} run={run} />}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { canDecide, reviewMemory } from "../../data/client";
+import { canReviewMemory, reviewMemory } from "../../data/client";
 import { useIntel } from "../../intelligence/app";
 import { propose, reviewProposal, rollback, suggest } from "../../intelligence/improvement";
 import { PROPOSAL_LABEL } from "../../intelligence/types";
@@ -191,7 +191,7 @@ export function LearningConsole({ missions, state }: { missions: MissionsState; 
                     {l.missionCode ? ` · ${l.missionCode}` : ""}
                   </b>
                   <span className="selectable">{l.content.split("\n").slice(0, 3).join(" · ")}</span>
-                  {canDecide() ? (
+                  {canReviewMemory() ? (
                     <span className="icore-learn-btns">
                       <button type="button" disabled={busyId === l.id} onClick={() => decideLesson(l.id, "verify")}>
                         Verify
@@ -201,7 +201,7 @@ export function LearningConsole({ missions, state }: { missions: MissionsState; 
                       </button>
                     </span>
                   ) : (
-                    <small className="icore-exec-meta">Verify or dismiss on the Atlas web page for now.</small>
+                    <small className="icore-exec-meta">Verify or dismiss on the Atlas web page or in the Mac app.</small>
                   )}
                 </li>
               ))}

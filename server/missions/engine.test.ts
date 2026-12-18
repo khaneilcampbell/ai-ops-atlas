@@ -937,7 +937,10 @@ describe("owner routes", () => {
     expect(appMissionRoute("GET", "learning")).toBe("learning");
     expect(appMissionRoute("GET", "decisions")).toBe("decisions");
     expect(appMissionRoute("GET", `decisions/${id.toUpperCase()}`)).toBe(`decisions/${id}`);
-    for (const [m, sub] of [["GET", "decisions/nope"], ["GET", `decisions/${id}/x`], ["POST", "learning"], ["POST", "decisions"], ["POST", `decisions/${id}/decide`], ["POST", `${id}/delete`], ["POST", "x/start"], ["DELETE", id], ["GET", `${id}/start`]]) expect(appMissionRoute(m, sub)).toBeNull();
+    expect(appMissionRoute("POST", "decisions/verify")).toBe("decisions/verify");
+    expect(appMissionRoute("POST", `decisions/${id}/decide`)).toBe(`decisions/${id}/decide`);
+    expect(appMissionRoute("POST", `decisions/${id}/actions/open-pr/send`)).toBe(`decisions/${id}/actions/open-pr/send`);
+    for (const [m, sub] of [["GET", "decisions/nope"], ["GET", `decisions/${id}/x`], ["POST", "learning"], ["POST", "decisions"], ["POST", `decisions/${id}/submit`], ["POST", `decisions/${id}/revise`], ["POST", `decisions/${id}/actions/Bad Key/send`], ["GET", `decisions/${id}/decide`], ["POST", `${id}/delete`], ["POST", "x/start"], ["DELETE", id], ["GET", `${id}/start`]]) expect(appMissionRoute(m, sub)).toBeNull();
   });
 
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {

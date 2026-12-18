@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askMemoryRemote, decide, fetchAgentMemory, fetchCommercePayments, fetchDataHealth, fetchMemoryByAgent, fetchMemoryCenter, fetchOverviewForApp } from "./client";
+import { askMemoryRemote, correctMemory, decide, reviewMemory, fetchAgentMemory, fetchCommercePayments, fetchDataHealth, fetchMemoryByAgent, fetchMemoryCenter, fetchOverviewForApp } from "./client";
 
 // The Mac app reads the database overview through its Rust shell (live_data_overview); these check
 // how each answer becomes a card state. The web page's path is covered by the visual check.
@@ -79,6 +79,17 @@ describe("memory and revenue in the Mac app", () => {
     expect((await askMemoryRemote("tools & fees / month?", never, true, a.ask)).ok).toBe(true);
     expect(a.asked).toEqual([["live_owner_read", { kind: "memory/ask?q=tools%20%26%20fees%20%2F%20month%3F" }]]);
     expect(await askMemoryRemote("x", never, true, async () => Promise.reject(new Error("boom")))).toEqual({ ok: false, message: "boom" });
+  });
+
+  it("reviews and corrects memory through the Rust shell (Touch ID, then the sync key)", async () => {
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    const acts: unknown[] = [];
+    const ask = async (c: string, a?: Record<string, unknown>) => (acts.push([c, a]), { status: 200, body: {} });
+    expect(await reviewMemory(id, "verify", never, undefined, true, ask)).toEqual({ ok: true, message: "Verified." });
+    expect(acts[0]).toEqual(["live_owner_act", { path: `memory/${id}/review`, body: { action: "verify" }, reason: "verify a memory", idempotencyKey: `review-${id}-verify` }]);
+    expect((await correctMemory(id, { content: "Fixed." }, never, true, ask)).ok).toBe(true);
+    expect((acts[1] as [string, { body: unknown }])[1].body).toEqual({ action: "revise", content: "Fixed." });
+    expect(await reviewMemory(id, "retire", never, undefined, true, async () => ({ status: 403, body: { message: "Only Khaneil can do this." } }))).toEqual({ ok: false, message: "Only Khaneil can do this." });
   });
 
   it("reads verified revenue totals for a date range", async () => {

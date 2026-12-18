@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { readForApp } from "../data/client";
+import { actForApp, readForApp } from "../data/client";
 import { isHostedWeb, isTauri } from "../lib/env";
 import type { OwnerVerdict } from "./lifecycle";
 import type { DecisionDetail, DecisionView } from "./types";
 
 // Mission Control > Decisions: the browser's view of the decision engine (/api/missions/decisions,
-// behind Cloudflare Access). The hosted web page reads and decides; the Mac app reads the same answers
-// with its website sync key. Every verdict, send and check
+// behind Cloudflare Access). The hosted web page and the Mac app (website sync key, Touch ID before
+// anything that decides) read and decide through the same routes. Every verdict, send and check
 // is decided by the server; this file only asks and shows the answer.
 
 export type DecisionsState =
@@ -43,10 +43,10 @@ export async function fetchDecisions(fetcher: typeof fetch = fetch, hosted = isH
 
 type Ask = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
-/** Deciding, sending and checking: the web page only for now. The Mac app reads the same decisions. */
-export const canActOnDecisions = (): boolean => isHostedWeb();
+/** Deciding, sending and checking: the web page, or the Mac app with its sync key (Touch ID first). */
+export const canActOnDecisions = (): boolean => isHostedWeb() || isTauri();
 
-/** The Mac app reads the same decisions and details with its website sync key (read only: deciding stays on the web page for now). */
+/** The Mac app reads the same decisions and details with its website sync key. */
 async function fetchDecisionsForApp(ask?: Ask): Promise<DecisionsState> {
   const list = await readForApp<{ decisions?: unknown; message?: string }>("missions/decisions", ask);
   if (list.state !== "ready") return list;
@@ -60,7 +60,14 @@ async function fetchDecisionsForApp(ask?: Ask): Promise<DecisionsState> {
   return { state: "ready", decisions, details };
 }
 
-export async function postDecision(path: string, body: unknown, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+export async function postDecision(path: string, body: unknown, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<{ ok: boolean; message: string }> {
+  if (app) {
+    // The Rust shell asks for Touch ID before deciding or sending, then posts with the website sync key.
+    const reason = path === "verify" ? "check sent decision actions" : path.endsWith("/send") ? "send an approved action" : "decide a proposal";
+    const r = await actForApp(`missions/decisions/${path}`, body ?? {}, reason, undefined, ask);
+    const problems = Array.isArray(r.body.problems) ? ` ${(r.body.problems as string[]).join(" ")}` : "";
+    return r.ok ? { ok: true, message: r.body.message ?? "Done." } : { ok: false, message: (r.body.message ?? `The site answered ${r.status}.`) + problems };
+  }
   const r = await fetcher(`/api/missions/decisions/${path}`, {
     method: "POST",
     credentials: "same-origin",

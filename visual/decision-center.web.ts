@@ -115,7 +115,7 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
 }
 
 // The same decision in the Mac app: it reads the list and history with its website sync key
-// (live_owner_read missions/decisions[/<id>]); deciding stays on the web page for now.
+// (live_owner_read missions/decisions[/<id>]) and decides through live_owner_act after Touch ID.
 for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
   test(`Decision Center in the Mac app ${width}`, async ({ page }) => {
     test.setTimeout(240_000);
@@ -132,8 +132,8 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
     const card = page.getByRole("region", { name: "Decisions" });
     await expect(card).toContainText("DEC-001");
     await expect(card).toContainText("Awaiting your approval");
-    await expect(card).toContainText("Decide and send this on the Atlas web page for now.");
-    await expect(card.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Check GitHub now" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await card.scrollIntoViewIfNeeded();
     await settle(page, 1);
