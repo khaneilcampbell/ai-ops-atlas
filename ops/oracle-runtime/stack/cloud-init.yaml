@@ -26,7 +26,7 @@ write_files:
       ATLAS_BACKUP_NAMESPACE=${backup_namespace}
 
 runcmd:
-  - [bash, -c, "id atlas >/dev/null 2>&1 || useradd --system --create-home --home-dir /opt/atlas --shell /usr/sbin/nologin atlas"]
+  - [install, -d, -m, "0755", /opt/atlas/disk-probe]
   - [bash, -c, "python3 -m venv /opt/oci-cli && /opt/oci-cli/bin/pip install --quiet oci-cli && ln -sf /opt/oci-cli/bin/oci /usr/local/bin/oci"]
   - [bash, -c, "set -a; . /etc/atlas/runtime.conf; git clone --quiet $ATLAS_REPO /opt/atlas/src && git -C /opt/atlas/src checkout --quiet $ATLAS_REF"]
   - [bash, -c, "install -m 0755 /opt/atlas/src/ops/oracle-runtime/host/fetch-secrets.sh /usr/local/sbin/atlas-fetch-secrets"]

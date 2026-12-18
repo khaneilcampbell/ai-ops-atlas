@@ -16,7 +16,8 @@ services:
     cpus: 1.5
     pids_limit: 256
     stop_grace_period: 120s
+    # Disk use is measured on the VM's root filesystem through this one read-only folder. CPU, memory and
+    # load come from /proc, which shows the whole VM; network counts are this container's own traffic.
     volumes:
-      - /proc:/host/proc:ro
-      - /:/host/root:ro,rslave
+      - /opt/atlas/disk-probe:/host/root:ro
     restart: "no"

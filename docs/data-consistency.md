@@ -144,6 +144,7 @@ read by any browser). Writes add a change notice where noted.
 | `goal_alignment_proposals` | proposed mission-to-goal links waiting for Khaneil; accepting sets `missions.goal_id` (0022) | mission routes (`accountability/goal-links`) |
 | `outcome_measurements` | measured outcomes with evidence source, period, method, confidence and attribution shares (0022) | read on open |
 | `accountability_events`, `accountability_deliveries` | event outbox for n8n and its delivery attempts, dead letters included (0022) | none until the n8n sender is approved |
+| `runtime_jobs`, `runtime_workers` | delivery queue for the Oracle Cloud worker: one job per mission step with its claim and lease (`mission_tasks` stays the record of the step) and the worker's own heartbeat and host metrics (migration 0023) | runtime routes (`/api/hooks/runtime/*`, worker key only); mission routing reads worker state |
 | `knowledge_candidates`, `knowledge_access` | imported passages waiting for Khaneil's decision; agents named on approved knowledge (0020, Intelligence Evolution) | data routes (`memory/intake`) |
 | `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |
 | `business_counts` | Benjaire business counts | read on open |

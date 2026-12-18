@@ -10,7 +10,15 @@ and reports back over outbound HTTPS. Design and audit: project file
 | `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, backup bucket, the A1 VM, access policy, $1 budget alert |
 | `host/` | Installed on the VM: `fetch-secrets.sh` (key from Vault with the VM's own identity) and the systemd service |
 | `compose.yaml` | The one worker container: no ports, no Docker socket, read-only, capped at 4 GB and 1.5 CPUs |
-| `worker/` | The worker (next PR) |
+| `worker/` | The worker: heartbeat every 5 min with measured CPU, memory, disk and network; claims at most 2 jobs; runs each with a time limit; reports; drains on stop. No npm dependencies |
+
+## How work reaches it
+The mission engine routes work kinds in `src/missions/adapters.ts` `RUNTIME_ADAPTERS` to `atlas.runtime_jobs`
+(migration 0023) only while a worker has sent a heartbeat in the last 30 minutes; otherwise the task is
+marked unavailable before anything is sent. The worker claims through `/api/hooks/runtime/claim`, reads only
+the records the site picks for that job (`context`), and reports (`report`); the site turns the report into
+the engine's own message with the attempt's one-time nonce, which the worker never sees. First work kind:
+`operations.cloud_review` (Andre, mission template CLOUD-001), no model call.
 
 ## Always Free facts this relies on (Oracle docs, read 2026-12-18)
 - Ampere A1: 2 OCPUs and 12 GB in total since June 15, 2026. The stack refuses anything larger.
