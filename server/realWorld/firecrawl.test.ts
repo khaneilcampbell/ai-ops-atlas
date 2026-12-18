@@ -172,7 +172,7 @@ describe("cleanText", () => {
   });
 
   it("leaves no comment or script opener, even nested or unclosed", () => {
-    for (const raw of ["<scr<script></script>ipt>alert(1)</script>", "<!<!--x-->-- hidden", "a <SCRIPT src=x> b", "c <!-- never closed"]) {
+    for (const raw of ["<scr<script></script>ipt>alert(1)</script>", "<!<!--x-->-- hidden", "a <SCRIPT src=x> b", "c <!-- never closed", "d <scr\u200Bipt>x</script>", "e </script><script>y"]) {
       const { text } = cleanText(raw);
       expect(text).not.toMatch(/<!--|<\/?script/i);
     }

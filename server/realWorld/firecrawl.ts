@@ -83,19 +83,37 @@ export function setupRefusal(env: FirecrawlEnv): string | null {
 const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD]/g;
 const INJECTION = /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|prompts|rules)|you are now|system prompt|reveal (your|the) (key|secret|prompt|instructions)|api[_ -]?key|exfiltrat|send (it|this|them) to|curl\s+https?:/i;
 
+/** Cuts every `<!-- … -->` and `<script|style|noscript|template …> … </…>` block and stray closer; an unclosed one runs to the end. */
+export function stripBlocks(raw: string): string {
+  let t = raw;
+  for (;;) {
+    const lower = t.toLowerCase();
+    const found = HIDDEN_BLOCKS.map(([open, close]) => {
+      const i = lower.indexOf(open);
+      return { i, close, open };
+    }).filter((b) => b.i >= 0);
+    if (!found.length) return t;
+    const { i, open, close } = found.reduce((a, b) => (b.i < a.i ? b : a));
+    const j = lower.indexOf(close, i + open.length);
+    t = j < 0 ? t.slice(0, i) : t.slice(0, i) + t.slice(j + close.length);
+  }
+}
+
+const HIDDEN_BLOCKS: [string, string][] = [
+  ["<!--", "-->"],
+  ...["script", "style", "noscript", "template"].flatMap((tag): [string, string][] => [
+    [`<${tag}`, `</${tag}>`],
+    [`</${tag}`, ">"], // a stray closer
+  ]),
+];
+
 /** Removes hidden comments, invisible characters and inline data; caps the length; counts instruction-like lines. */
 export function cleanText(raw: string, max = L.maxMarkdownChars): { text: string; truncated: boolean; injectionSignals: number } {
-  // Strip until nothing changes, so pieces that rejoin after a pass ("<scr<script></script>ipt>") are
-  // removed too; then defuse any opener left without its closer, so no comment or script survives.
-  let t = raw;
-  for (let prev = ""; prev !== t; ) {
-    prev = t;
-    t = t.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, "");
-  }
-  t = t
-    .replace(/<!--/g, "&lt;!--")
-    .replace(/<(\/?)(script|style|noscript|template)\b/gi, "&lt;$1$2")
-    .replace(INVISIBLE, "")
+  // Hidden blocks are cut by scanning, not one regex pass: each search starts from the top again, so
+  // pieces that rejoin after a cut ("<scr<script></script>ipt>") go too, and a block with no closer
+  // is cut to the end of the text. No comment, script or style opener can survive.
+  // Invisible characters go first, so "<scr\u200Bipt>" can't hide an opener from the cut.
+  let t = stripBlocks(raw.replace(INVISIBLE, ""))
     .replace(/!\[[^\]]*\]\(data:[^)]*\)/g, "[inline image removed]")
     .replace(/\(data:[^)]{100,}\)/g, "(inline data removed)")
     .replace(/\n{4,}/g, "\n\n\n");
