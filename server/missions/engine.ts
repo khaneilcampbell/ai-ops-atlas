@@ -1723,7 +1723,7 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
   if (brief) envelope.professional_brief = brief;
   const classification = json<MissionPlan | null>(m.plan, null)?.classification ?? "business";
   const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective, classification });
-  if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads };
+  if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads, evidence: memory.evidence, retrieval_mode: memory.retrieval_mode };
   const sales = await salesSignal(db, t.work);
   if (sales) envelope.sales_signal = sales;
   const record = await trackRecord(db, m.id, t.agent_id, t.work);
