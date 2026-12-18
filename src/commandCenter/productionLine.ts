@@ -206,7 +206,7 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
     { id: "run", label: "Run", count: ms ? runningMs.length : null, note: !ms ? unread("missions") : first ? `${first.code} · ${first.tasks.filter((t) => t.state === "completed" || t.state === "skipped").length} of ${first.tasks.length} steps` : "nothing running", live: runningMs.length > 0 },
     { id: "review", label: "Review", count: ms ? reviewing.length + (inReview ?? 0) : null, note: !ms ? unread("missions") : [reviewing.length ? `${plural(reviewing.length, "review step")} ${reviewing.some((t) => t.attempts > 1) ? "retrying" : "running"}` : "", inReview ? `${plural(inReview, "mission")} waiting for your review` : ""].filter(Boolean).join(" · ") || "no review running", live: reviewing.length + (inReview ?? 0) > 0 },
     { id: "deliver", label: "Deliver", count: ms ? deliveredCount : null, note: !ms ? unread("missions") : deliveredCount ? `deliverables this week · ${deliveredFrom.join(", ")}` : "no deliverables this week", live: false },
-    { id: "learn", label: "Learn", count: learned, note: ms ? `${learned === 1 ? "mission" : "missions"} closed with a lesson · 30 days` : unread("missions"), live: false },
+    { id: "learn", label: "Learn", count: learned, note: ms ? `${learned === 1 ? "mission" : "missions"} completed · 30 days · lessons saved to memory` : unread("missions"), live: false },
   ];
 
   return {
