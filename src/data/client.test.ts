@@ -76,8 +76,8 @@ describe("memory and revenue in the Mac app", () => {
 
   it("asks Memory with the question encoded, so it can't add a path or another key", async () => {
     const a = asking({ answer: "Nothing yet.", verified: [], unverified: [] });
-    expect((await askMemoryRemote("tools & fees / month?", never, true, a.ask)).ok).toBe(true);
-    expect(a.asked).toEqual([["live_owner_read", { kind: "memory/ask?q=tools%20%26%20fees%20%2F%20month%3F" }]]);
+    expect((await askMemoryRemote("tools & fees / month? (it's *new*)!", never, true, a.ask)).ok).toBe(true);
+    expect(a.asked).toEqual([["live_owner_read", { kind: "memory/ask?q=tools%20%26%20fees%20%2F%20month%3F%20%28it%27s%20%2Anew%2A%29%21" }]]);
     expect(await askMemoryRemote("x", never, true, async () => Promise.reject(new Error("boom")))).toEqual({ ok: false, message: "boom" });
   });
 

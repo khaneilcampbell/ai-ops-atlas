@@ -236,8 +236,10 @@ describe("the Mac app's read-only overview", () => {
     expect(appReadRoute("memory/center")).toBe("memory/center");
     expect(appReadRoute("memory/ask")).toBe("memory/ask");
     expect(appReadRoute("memory/agents/atlas-health-monitor")).toBe("memory/agents/atlas-health-monitor");
+    expect(appReadRoute("memory/search")).toBe("memory/search");
+    expect(appReadRoute("memory/intake")).toBe("memory/intake");
     expect(appReadRoute("revenue")).toBe("commerce-payments");
-    for (const bad of ["", "records/tasks", "memory/agents/", "memory/agents/../x", "memory/agents/A B", "memory/agents/x/y", "approvals", "constructor", "toString", "memory/intake", "commerce-payments/reconcile"])
+    for (const bad of ["", "records/tasks", "memory/agents/", "memory/agents/../x", "memory/agents/A B", "memory/agents/x/y", "approvals", "constructor", "toString", "memory/intake/x/decide", "memory/prepare", "commerce-payments/reconcile"])
       expect(appReadRoute(bad), bad).toBeNull();
     const req = new Request(`${BASE}/api/hooks/app/records/tasks`, { headers: { authorization: `Bearer ${SYNC}` } });
     expect((await forApp(req, env, deps(), "records/tasks")).status).toBe(404);

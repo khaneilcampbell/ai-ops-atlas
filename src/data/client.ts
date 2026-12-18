@@ -194,7 +194,7 @@ export function useMemoryCenter(open: boolean): { data: MemoryCenterState; refre
 /** Ask Memory: an answer built only from stored memories the page may read. */
 export async function askMemoryRemote(q: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<{ ok: true; value: AskAnswer } | { ok: false; message: string }> {
   if (app) {
-    const r = await readForApp<AskAnswer>(`memory/ask?q=${encodeURIComponent(q)}`, ask);
+    const r = await readForApp<AskAnswer>(`memory/ask?${appQuery({ q })}`, ask);
     return r.state === "ready" ? { ok: true, value: r.value } : { ok: false, message: r.message };
   }
   const r = await fetcher(`/api/data/memory/ask?q=${encodeURIComponent(q)}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
@@ -233,8 +233,12 @@ export type AppRead =
   | "health"
   | "memory"
   | "memory/center"
+  | "memory/intake"
   | `memory/agents/${string}`
   | `memory/ask?${string}`
+  | `memory/search?${string}`
+  | "ops/control"
+  | "ops/autonomy"
   | `revenue?${string}`
   | "missions"
   | `missions/${string}`
@@ -257,6 +261,22 @@ export async function actForApp(path: string, body: unknown, reason: string, ide
   } catch (e) {
     return { ok: false, status: 0, body: { message: e instanceof Error ? e.message : String(e) } };
   }
+}
+
+/** A query string the Rust shell accepts (live.rs safe_query): every value percent-encoded, unreserved characters only. */
+export const appQuery = (params: Record<string, string>): string =>
+  Object.entries(params)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`)
+    .join("&");
+
+/**
+ * One of Khaneil's own changes: the page's owner route on the web page or, in the Mac app, the same
+ * change through the Rust shell (Touch ID, then the website sync key to /api/hooks/app/<appPath>).
+ */
+export async function ownerPost(webPath: string, appPath: string, body: unknown, key: string, reason: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask, timeoutMs = 15_000): Promise<{ ok: boolean; status: number; body: { message?: string } & Record<string, unknown> }> {
+  if (app) return actForApp(appPath, body, reason, key, ask);
+  const r = await fetcher(webPath, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "idempotency-key": key }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
+  return { ok: r.ok, status: r.status, body: await answerOf(r) };
 }
 
 /**
@@ -348,7 +368,7 @@ export function useMemoryByAgent(open: boolean): { data: MemoryByAgentState; ref
 export async function fetchCommercePayments(since: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<LedgerState> {
   const q = new URLSearchParams({ since, until: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) });
   if (app) {
-    const r = await readForApp<{ totals: PaymentTotals }>(`revenue?${q}`, ask);
+    const r = await readForApp<{ totals: PaymentTotals }>(`revenue?${appQuery(Object.fromEntries(q))}`, ask);
     return r.state === "ready" ? { state: "ready", totals: r.value.totals } : r;
   }
   if (!isHostedWeb()) return { state: "off", message: "Verified revenue shows on the hosted Atlas page and in the Mac app." };

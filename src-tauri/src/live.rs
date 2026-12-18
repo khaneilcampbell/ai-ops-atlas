@@ -391,6 +391,7 @@ pub fn app_read_path(kind: &str) -> Option<String> {
     if let Some((base, query)) = kind.split_once('?') {
         let keys: &[&str] = match base {
             "memory/ask" => &["q"],
+            "memory/search" => &["q", "limit"],
             "revenue" => &["since", "until"],
             _ => return None,
         };
@@ -398,7 +399,8 @@ pub fn app_read_path(kind: &str) -> Option<String> {
     }
     match kind {
         "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/ask"
-        | "revenue" | "missions/learning" | "missions/decisions" => {
+        | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
+        | "missions/decisions" | "ops/control" | "ops/autonomy" => {
             Some(format!("{APP_READ_PATH}/{kind}"))
         }
         "engineering" => Some(format!("{APP_READ_PATH}/executive/engineering")),
@@ -414,6 +416,31 @@ pub fn app_read_path(kind: &str) -> Option<String> {
             is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/{id}"))
         }
     }
+}
+
+/// A Library output id as the site writes them: `out_` and 20 lowercase hex digits.
+fn is_output_id(s: &str) -> bool {
+    s.strip_prefix("out_").is_some_and(|h| {
+        h.len() == 20
+            && h.chars()
+                .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'))
+    })
+}
+
+/// A version number: 1 to 9999, no sign or leading zero.
+fn is_version(s: &str) -> bool {
+    (1..=4).contains(&s.len()) && !s.starts_with('0') && s.chars().all(|c| c.is_ascii_digit())
+}
+
+/// A goal or objective code as the site checks it: 2-4 capital letters, a dash, 3 digits (LS-001, BJR-003).
+fn is_goal_code(s: &str) -> bool {
+    let Some((letters, digits)) = s.split_once('-') else {
+        return false;
+    };
+    (2..=4).contains(&letters.len())
+        && letters.chars().all(|c| c.is_ascii_uppercase())
+        && digits.len() == 3
+        && digits.chars().all(|c| c.is_ascii_digit())
 }
 
 /// A decision action key as the site checks it: a lowercase letter, then 1-39 letters, digits or dashes.
@@ -466,7 +493,25 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
         ["missions", id, action] if is_uuid(id) && MISSION_ACTIONS.contains(action) => true,
         ["missions", id, "tasks", task, "retry"] if is_uuid(id) && is_uuid(task) => true,
         ["approvals", id, "decision"] if is_uuid(id) => true,
+        ["memory"] => true,
         ["memory", id, "review"] if is_uuid(id) => true,
+        ["memory", "intake"] => true,
+        ["memory", "intake", id, "decide" | "access" | "revoke"] if is_uuid(id) => true,
+        ["strategy", code, "confirm" | "wording" | "status" | "measurements"]
+            if is_goal_code(code) =>
+        {
+            true
+        }
+        ["strategy", "decisions"] => true,
+        ["strategy", "decisions", id, "outcome"] if is_uuid(id) => true,
+        ["objectives", code, "activate"] if is_goal_code(code) => true,
+        ["ops", "control" | "autonomy"] => true,
+        ["library", id, "category" | "archive"] if is_output_id(id) => true,
+        ["library", id, "versions", n, "retry" | "restore"]
+            if is_output_id(id) && is_version(n) =>
+        {
+            true
+        }
         ["missions", "decisions", "verify"] => false,
         ["missions", "decisions", id, "decide"] if is_uuid(id) => true,
         ["missions", "decisions", id, "actions", key, "send"]
@@ -914,6 +959,27 @@ mod tests {
         );
         assert_eq!(ok(&format!("memory/{ID}/review")), Some(true));
         assert_eq!(ok("missions/decisions/verify"), Some(false));
+        for p in [
+            "memory".to_string(),
+            format!("memory/intake/{ID}/decide"),
+            format!("memory/intake/{ID}/revoke"),
+            "memory/intake".to_string(),
+            "strategy/LS-001/confirm".to_string(),
+            "strategy/LSV-012/wording".to_string(),
+            "strategy/LS-001/status".to_string(),
+            "strategy/LS-001/measurements".to_string(),
+            "objectives/BJR-003/activate".to_string(),
+            "strategy/decisions".to_string(),
+            format!("strategy/decisions/{ID}/outcome"),
+            "ops/control".to_string(),
+            "ops/autonomy".to_string(),
+            "library/out_0123456789abcdef0123/category".to_string(),
+            "library/out_0123456789abcdef0123/archive".to_string(),
+            "library/out_0123456789abcdef0123/versions/2/retry".to_string(),
+            "library/out_0123456789abcdef0123/versions/12/restore".to_string(),
+        ] {
+            assert_eq!(ok(&p), Some(true), "{p}");
+        }
         assert_eq!(ok(&format!("missions/decisions/{ID}/decide")), Some(true));
         assert_eq!(
             ok(&format!("missions/decisions/{ID}/actions/open-pr/send")),
@@ -953,6 +1019,28 @@ mod tests {
             &format!("missions/decisions/{ID}/actions/Open/send"),
             &format!("missions/decisions/{ID}/actions/x/send"),
             &format!("missions/decisions/{ID}/actions/open-pr/../send"),
+            "memory/prepare",
+            "memory/intake/x/decide",
+            &format!("memory/intake/{ID}/delete"),
+            "strategy/charter",
+            "strategy/ls-001/confirm",
+            "strategy/LS-1/confirm",
+            "strategy/LSXYZ-001/confirm",
+            "strategy/LS-001/delete",
+            "strategy/decisions/x/outcome",
+            "strategy/LS-001/registry",
+            "objectives/BJR-003",
+            "objectives/BJR-003/archive",
+            "ops/other",
+            "ops",
+            "library/reconcile",
+            "library/out_0123456789abcdef0123",
+            "library/out_0123456789ABCDEF0123/archive",
+            "library/out_0123/archive",
+            "library/out_0123456789abcdef0123/versions/0/retry",
+            "library/out_0123456789abcdef0123/versions/01/retry",
+            "library/out_0123456789abcdef0123/versions/2/file",
+            "library/out_0123456789abcdef0123/delete",
         ] {
             assert_eq!(app_action_path(bad), None, "{bad}");
         }
@@ -994,6 +1082,10 @@ mod tests {
             "memory/agents/atlas-health-monitor",
             "memory/ask?q=what%20do%20tools%20cost",
             "revenue?since=2026-11-18&until=2026-12-19",
+            "memory/search?q=pricing&limit=15",
+            "memory/intake",
+            "ops/control",
+            "ops/autonomy",
         ] {
             assert_eq!(
                 app_read_path(kind),

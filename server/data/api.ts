@@ -219,19 +219,43 @@ export async function decideForApp(req: Request, env: DataEnv, id: string, deps:
 }
 
 /**
- * /api/hooks/app/memory/<id>/review: Khaneil verifies, disputes, corrects or retires one memory from
- * the Mac app, after Touch ID there, with the website sync key. The same owner route as the web page
- * (Idempotency-Key, every check); nothing else on the data API opens to this key for writing.
+ * /api/hooks/app/<write>: Khaneil's own data changes from the Mac app, after Touch ID there, with the
+ * website sync key. Only appWriteRoute's list, each through the same owner route as the web page
+ * (Idempotency-Key and every check). Mirrored by src-tauri live.rs app_action_path.
  */
-export async function reviewForApp(req: Request, env: DataEnv, id: string, deps: Deps = {}): Promise<Response> {
+export async function writeForApp(req: Request, env: DataEnv, path: string, deps: Deps = {}): Promise<Response> {
   if (req.method.toUpperCase() !== "POST") return reply(405, { message: "Use POST." });
   if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
   if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) {
-    log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/memory-review" });
+    log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/write" });
     return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
   }
-  if (!isUuid(id)) return reply(404, { message: "No such memory." });
-  return handle(req, env, ownerActor("Khaneil (Mac app)"), `memory/${id.toLowerCase()}/review`, deps);
+  const route = appWriteRoute(path);
+  if (!route) return reply(404, { message: "The Mac app can't make that change." });
+  return handle(req, env, ownerActor("Khaneil (Mac app)"), route, deps);
+}
+
+const GOAL_CODE = /^[A-Z]{2,4}-\d{3}$/;
+const STRATEGY_WRITES = new Set(["confirm", "wording", "status", "measurements"]);
+const INTAKE_WRITES = new Set(["decide", "access", "revoke"]);
+
+/**
+ * The owner data changes the Mac app may send, each mapped to its owner POST route, or null:
+ * review one memory, remember an output, send passages for knowledge review and decide, re-scope or
+ * revoke one, journal a decision or its outcome, confirm, reword, re-status or
+ * measure one strategic goal, and activate one business objective.
+ */
+export function appWriteRoute(path: string): string | null {
+  const p = path.split("/");
+  if (path === "memory") return "memory";
+  if (p.length === 3 && p[0] === "memory" && isUuid(p[1]) && p[2] === "review") return `memory/${p[1].toLowerCase()}/review`;
+  if (path === "memory/intake") return path;
+  if (p.length === 4 && p[0] === "memory" && p[1] === "intake" && isUuid(p[2]) && INTAKE_WRITES.has(p[3])) return `memory/intake/${p[2].toLowerCase()}/${p[3]}`;
+  if (p.length === 3 && p[0] === "strategy" && GOAL_CODE.test(p[1]) && STRATEGY_WRITES.has(p[2])) return path;
+  if (path === "strategy/decisions") return path;
+  if (p.length === 4 && p[0] === "strategy" && p[1] === "decisions" && isUuid(p[2]) && p[3] === "outcome") return `strategy/decisions/${p[2].toLowerCase()}/outcome`;
+  if (p.length === 3 && p[0] === "objectives" && GOAL_CODE.test(p[1]) && p[2] === "activate") return path;
+  return null;
 }
 
 /**
@@ -246,6 +270,8 @@ const APP_READS: Record<string, string> = {
   memory: "memory/by-agent",
   "memory/center": "memory/center",
   "memory/ask": "memory/ask",
+  "memory/search": "memory/search",
+  "memory/intake": "memory/intake",
   revenue: "commerce-payments",
 };
 const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
