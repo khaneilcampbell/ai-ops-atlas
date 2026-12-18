@@ -634,7 +634,7 @@ agents:
         url: https://khancam15.app.n8n.cloud/workflow/aBSaGBj7FOq8oV5T
       - label: 'n8n workflow: Atlas · Mission Reconciliation (draft; switched off Dec 7 by Khaneil; re-checks open organizational missions every 15 minutes when on, no model call)'
         url: https://khancam15.app.n8n.cloud/workflow/KVKqPrbPxAfB0V3u
-      - label: 'Cloudflare Worker: atlas-mission-heartbeat (every 15 minutes asks Atlas to re-check open missions; no model call, no n8n executions; runs once Khaneil deploys it and sets its ATLAS_MISSION_TICK_TOKEN)'
+      - label: 'Cloudflare Worker: atlas-mission-heartbeat (every 15 minutes asks Atlas to re-check open missions; no model call, no n8n executions; deployed by Khaneil on 2026-12-17, version 74889cd2)'
         url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/ops/mission-heartbeat/worker.mjs
       - label: 'GitHub workflow: Mission heartbeat (backup timer and by-hand runs; GitHub fires its schedule about once a day)'
         url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/.github/workflows/mission-heartbeat.yml
@@ -668,6 +668,10 @@ agents:
         event: 'Mission heartbeat added (.github/workflows/mission-heartbeat.yml): a GitHub timer calls /api/hooks/mission-tick every 15 minutes with its own tick-only key, so open missions are re-checked without n8n executions. Proven live on 2026-12-15 after Khaneil set ATLAS_MISSION_TICK_TOKEN in Cloudflare Pages and as a repository secret: runs 49552091688 and 49552110061 answered "No open mission. Nothing to do." Atlas · Mission Reconciliation in n8n stays off'
       - at: 2026-12-16
         event: 'Heartbeat timer moved to a Cloudflare Worker cron (ops/mission-heartbeat/worker.mjs, same key, same route): GitHub fired the 15-minute schedule only once in its first 17 hours. The GitHub workflow stays as a backup and for by-hand runs. Not live until Khaneil deploys the Worker and sets its key'
+      - at: 2026-12-17
+        event: 'Khaneil deployed the heartbeat Worker (version 74889cd2) with its key at 05:55 UTC. Its beats reached Atlas, but the tick timed out at the 8-second database limit (06:07 and 10:31 UTC answered 503). #753 gives the tick 25 seconds and the heartbeat one retry on 503; GitHub backup runs at 16:54, 21:10 and 00:49 UTC succeeded'
+      - at: 2026-12-18
+        event: 'Atlas | Organizational Mission Orchestrator republished as 70b7c176 at Khaneil''s ask ("fix all other gaps"): the output ceiling went from 5000 to 8000 tokens because the ATLAS-008 viability step was cut off three times (executions 3483-3485). Nothing else changed; rollback is 8183dcbe'
       - at: 2026-12-17
         event: 'Fact check added to the Organizational Mission Orchestrator (published version 134fcff4, pinned test 3456): sourced findings go to Claude Haiku, which opens up to 3 cited pages and says which claims they support. A mission result now counts as verified only when that check passes; results with no sources or no check stay unverified. About $0.003 per checked step'
       - at: 2026-12-17
