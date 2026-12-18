@@ -1,4 +1,4 @@
-import { ATLAS_001, PASSION_001, TEMPLATES, WEB_001 } from "./templates";
+import { ATLAS_001, OPS_001, PASSION_001, TEMPLATES, WEB_001 } from "./templates";
 import type { MissionPlan } from "./types";
 
 // Ready-made missions for the New mission form (Khaneil picked design A, 2026-12-10): gold chips beside
@@ -7,7 +7,7 @@ import type { MissionPlan } from "./types";
 // still plans, checks and waits for approval as for any other mission.
 
 /** Order shown in the form: the newest initiative first. */
-const SHOWN = [PASSION_001, ATLAS_001, WEB_001] as const;
+const SHOWN = [PASSION_001, ATLAS_001, WEB_001, OPS_001] as const;
 
 export interface ReadyMade {
   template: string;
