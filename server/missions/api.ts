@@ -60,6 +60,7 @@ import {
   type MissionAdapter,
 } from "./engine";
 import { missionAdapter, missionsLive, type MissionN8nEnv } from "./n8nAdapter";
+import { routedAdapter, runtimeConfigured, workerOnline, type RuntimeEnv } from "../runtime/queue";
 import { suggestPlan, suggestionEvent, type DirectorPlanEnv, type SuggestionResult } from "./directorPlanner";
 import { withSuggestion } from "../../src/missions/modelPlan";
 import { isOwnerVerdict } from "../../src/decisions/lifecycle";
@@ -79,8 +80,11 @@ import { verifyPending } from "../decisions/verify";
 import type { GithubReadEnv } from "../engineering/github";
 import { decisionActionAdapter, type DecisionN8nEnv } from "../decisions/n8nAdapter";
 import type { MissionRequest } from "../../src/missions/types";
+import { parseMessage } from "../../src/missions/protocol";
+import { fromMissionMessage } from "../../src/observability/sources";
+import { observe, type LangfuseEnv } from "../observability/langfuse";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv {
   LIVE?: D1;
   /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
   USAGE_SYNC_TOKEN?: string;
@@ -102,6 +106,10 @@ export interface Seams {
   changes?: D1;
   /** The Director's planning call (directorPlanner.ts); tests replace it. */
   suggest?: (objective: string) => Promise<SuggestionResult>;
+  /** Pages' waitUntil: the redacted telemetry copy (server/observability/langfuse.ts) is sent after the reply. */
+  waitUntil?: (p: Promise<unknown>) => void;
+  /** Where the telemetry copy is sent; tests replace it. */
+  telemetryFetch?: typeof fetch;
 }
 
 const MAX_BODY = 8_000;
@@ -130,7 +138,8 @@ async function readJson(
   }
 }
 
-async function withDeps<T>(
+/** Engine dependencies for one request (also used by the cloud runtime routes, server/runtime/api.ts). */
+export async function withDeps<T>(
   env: MissionEnv,
   seams: Seams,
   fn: (d: Deps, names: Map<string, string>) => Promise<T>,
@@ -151,22 +160,29 @@ async function withDeps<T>(
       env.LIVE
         ? stopRefusal(env.LIVE)
         : "The emergency stop state can't be read (LIVE isn't bound), so nothing runs.");
-  const build = (db: Db): Deps => ({
+  // Work for the cloud runtime (Oracle worker) is routed to its queue only while a worker is online.
+  const adapterFor = async (db: Db): Promise<MissionAdapter> => {
+    if (seams.adapter) return seams.adapter;
+    const configured = runtimeConfigured(env);
+    const online = configured ? await workerOnline(db, seams.now ? seams.now() : Date.now()).catch(() => false) : false;
+    return routedAdapter(missionAdapter(env), { configured, online, db });
+  };
+  const build = async (db: Db): Promise<Deps> => ({
     db,
     roster,
     stop,
-    adapter: seams.adapter ?? missionAdapter(env),
+    adapter: await adapterFor(db),
     live: seams.live ?? missionsLive(env),
     // Khaneil's autonomy ceiling on the site. Fails closed for live work when LIVE can't be read.
     ceiling: seams.ceiling ?? (() => ceilingOrRefusal(env.LIVE)),
     ...(seams.now ? { now: seams.now } : {}),
   });
-  if (seams.db) return fn(build(seams.db), names);
+  if (seams.db) return fn(await build(seams.db), names);
   if (!connectionStringOf(env))
     throw new DbUnavailable(
       "The Atlas database isn't set up on the site (ATLAS_DB).",
     );
-  return withDb(env, (db) => fn(build(db), names), timeoutMs);
+  return withDb(env, async (db) => fn(await build(db), names), timeoutMs);
 }
 
 export function failure(e: unknown): Response {
@@ -496,6 +512,12 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
   }
   try {
     const out = await withDeps(env, seams, (d) => receiveMessage(d, raw, { role: "agent" }));
+    // A copy of the accepted step for observability, after the reply and never in its way. Only an
+    // applied report is copied, so a refused or repeated one leaves no span.
+    if (out.status === 200 && out.body.applied) {
+      const parsed = parseMessage(raw);
+      if (parsed.ok) observe(env, [fromMissionMessage(parsed.value, new Date(seams.now?.() ?? Date.now()).toISOString())], seams.waitUntil, seams.telemetryFetch);
+    }
     return reply(out.status, out.body);
   } catch (e) {
     return failure(e);

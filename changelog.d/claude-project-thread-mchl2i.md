@@ -1,0 +1,1 @@
+- 2026-12-18 · Agents on a mission now get the knowledge that fits the task: in a 56-question test the hand-over found 89% of the right answers instead of 24%, standing policies no longer crowd out the answer, Academy lessons can be loaded as unverified notes, and agents are told when Atlas has weak or no evidence (#757)
