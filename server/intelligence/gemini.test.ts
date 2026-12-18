@@ -6,7 +6,7 @@ import { authorize } from "../../src/intelligence/capabilities";
 import { GEMINI_FREE_MODELS, GEMINI_PILOT, PROVIDER_BUDGETS, PROVIDER_MODELS } from "../../src/intelligence/providers";
 import type { D1, D1Statement } from "../live";
 import { opsControl } from "../opsControl";
-import { buildGeminiBody, callGemini, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
+import { buildGeminiBody, callFetch, callGemini, modelInfo, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
 import { GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
 
 // Gemini free tier (INTEL-001) on real in-memory SQLite and a fake Google: every check fails closed,
@@ -290,5 +290,20 @@ describe("HTTP", () => {
     expect(s.models.every((m) => !m.limits.verified)).toBe(true);
     expect(s.lastSuccess).toBeNull();
     expect(s.today.done).toBe(0);
+  });
+});
+
+describe("fetch on Workers", () => {
+  // Workers' global fetch throws "Illegal invocation" unless it's called on its own (Dec 18 health check: status 0).
+  function workersFetch(this: unknown, ..._args: unknown[]): Promise<Response> {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+    return Promise.resolve(new Response(JSON.stringify({ supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1000 }), { status: 200 }));
+  }
+  const strict = workersFetch as unknown as typeof fetch;
+
+  it("never calls the fetcher as a method", async () => {
+    await expect(callFetch(strict, "https://example.test")).resolves.toBeInstanceOf(Response);
+    const info = await modelInfo("gemini-3.5-flash-lite", { fetcher: strict, key: "k" });
+    expect(info).toMatchObject({ ok: true, status: 200 });
   });
 });
