@@ -6,7 +6,7 @@ import { authorize } from "../../src/intelligence/capabilities";
 import { GEMINI_FREE_MODELS, GEMINI_PILOT, PROVIDER_BUDGETS, PROVIDER_MODELS } from "../../src/intelligence/providers";
 import type { D1, D1Statement } from "../live";
 import { opsControl } from "../opsControl";
-import { buildGeminiBody, callGemini, geminiHook, modelInfo, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
+import { buildGeminiBody, callFetch, callGemini, modelInfo, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
 import { GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
 import { EVAL_001_LIVE, LIVE_SOURCE } from "../../evals/datasets/eval-001-live";
 import { answerFromFindings, inferBody } from "../../src/certification/geminiExam";
@@ -243,16 +243,6 @@ describe("infer", () => {
     expect(await callGemini("m", {}, { fetcher: g3.fetcher, key: KEY, correlationId: "c", sleep: async () => {} })).toMatchObject({ ok: false, kind: "unavailable", attempts: 3 });
   });
 
-  it("calls fetch without a `this`, as Cloudflare Workers requires (prod health check 3530 got status 0)", async () => {
-    // Workers throws "Illegal invocation" when fetch is called as a method of another object.
-    const strict = function (this: unknown) {
-      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation: function called with incorrect this reference");
-      return Promise.resolve(new Response(JSON.stringify({ ...ok200(), supportedGenerationMethods: ["generateContent"] }), { status: 200 }));
-    } as unknown as typeof fetch;
-    expect(await modelInfo("gemini-3.5-flash-lite", { fetcher: strict, key: KEY })).toMatchObject({ ok: true, status: 200 });
-    expect(await callGemini("gemini-3.5-flash-lite", {}, { fetcher: strict, key: KEY, correlationId: "c", sleep: async () => {} })).toMatchObject({ ok: true, attempts: 1 });
-  });
-
   it("times out and cancels", async () => {
     const hang = (async (_u: string, init: RequestInit) => new Promise((_, rej) => init.signal!.addEventListener("abort", () => rej(new Error("aborted"))))) as unknown as typeof fetch;
     expect(await callGemini("m", {}, { fetcher: hang, key: KEY, correlationId: "c", timeoutMs: 5, sleep: async () => {} })).toMatchObject({ ok: false, kind: "timeout", attempts: 3 });
@@ -347,5 +337,20 @@ describe("EVAL-001 live smoke exam through the real gateway (fixture provider)",
     const out = await infer(env(), (p as { ok: true; value: InferRequest }).value, { fetcher: g.fetcher }, NOW);
     expect(out.status).toBe("dry_run");
     expect(g.seen).toHaveLength(0);
+  });
+});
+
+describe("fetch on Workers", () => {
+  // Workers' global fetch throws "Illegal invocation" unless it's called on its own (Dec 18 health check: status 0).
+  function workersFetch(this: unknown, ..._args: unknown[]): Promise<Response> {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+    return Promise.resolve(new Response(JSON.stringify({ supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1000 }), { status: 200 }));
+  }
+  const strict = workersFetch as unknown as typeof fetch;
+
+  it("never calls the fetcher as a method", async () => {
+    await expect(callFetch(strict, "https://example.test")).resolves.toBeInstanceOf(Response);
+    const info = await modelInfo("gemini-3.5-flash-lite", { fetcher: strict, key: "k" });
+    expect(info).toMatchObject({ ok: true, status: 200 });
   });
 });

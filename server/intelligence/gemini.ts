@@ -272,14 +272,16 @@ export function backoffMs(attempt: number, r: GeminiResult, random = Math.random
   return Math.round(Math.min(8_000, 1_000 * 2 ** (attempt - 1)) * (0.5 + random() / 2));
 }
 
-export interface CallOptions { fetcher: typeof fetch; key: string; signal?: AbortSignal; timeoutMs?: number; correlationId: string; sleep?: (ms: number) => Promise<void>; random?: () => number }
-
 /**
- * The runtime's fetch, called without a `this`. Cloudflare Workers throws "Illegal invocation" when
- * fetch is called as a method of another object (`o.fetcher(...)`), which the catch below turned into
- * status 0 on every call: production health check 2026-12-18, n8n execution 3530.
+ * Calls a fetch function on its own, never as a method. Workers throw "Illegal invocation" when the global
+ * fetch is called with any other `this` (as `o.fetcher(...)` did), which made every Gemini request fail
+ * before it left the site (health check Dec 18, status 0).
  */
-const unbound = (f: typeof fetch): typeof fetch => (input, init) => f(input, init);
+export function callFetch(f: typeof fetch, input: string, init?: RequestInit): Promise<Response> {
+  return f.call(undefined, input, init);
+}
+
+export interface CallOptions { fetcher: typeof fetch; key: string; signal?: AbortSignal; timeoutMs?: number; correlationId: string; sleep?: (ms: number) => Promise<void>; random?: () => number }
 
 /** One generateContent with bounded retries. The key goes in a header, never in a URL or a log. */
 export async function callGemini(model: string, body: unknown, o: CallOptions): Promise<GeminiResult & { attempts: number }> {
@@ -290,7 +292,7 @@ export async function callGemini(model: string, body: unknown, o: CallOptions): 
     const timeout = AbortSignal.timeout(o.timeoutMs ?? CALL_TIMEOUT_MS);
     const signal = o.signal ? AbortSignal.any([o.signal, timeout]) : timeout;
     try {
-      const res = await unbound(o.fetcher)(`${GEMINI_API}/models/${encodeURIComponent(model)}:generateContent`, {
+      const res = await callFetch(o.fetcher, `${GEMINI_API}/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": o.key, "content-type": "application/json", "x-atlas-correlation-id": o.correlationId },
         body: JSON.stringify(body),
@@ -312,7 +314,7 @@ export async function callGemini(model: string, body: unknown, o: CallOptions): 
  */
 export async function modelInfo(model: string, o: Pick<CallOptions, "fetcher" | "key">): Promise<{ ok: boolean; status: number; inputTokenLimit?: number; outputTokenLimit?: number; methods?: string[] }> {
   try {
-    const res = await unbound(o.fetcher)(`${GEMINI_API}/models/${encodeURIComponent(model)}`, { headers: { "x-goog-api-key": o.key }, signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
+    const res = await callFetch(o.fetcher, `${GEMINI_API}/models/${encodeURIComponent(model)}`, { headers: { "x-goog-api-key": o.key }, signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
     const b = (await res.json().catch(() => ({}))) as { supportedGenerationMethods?: unknown; inputTokenLimit?: unknown; outputTokenLimit?: unknown };
     if (!res.ok) return { ok: false, status: res.status };
     const methods = Array.isArray(b.supportedGenerationMethods) ? b.supportedGenerationMethods.map(String) : [];

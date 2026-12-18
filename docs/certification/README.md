@@ -71,11 +71,10 @@ claimed when a later exam on unseen cases improves.
 - **Promptfoo egress**: with telemetry, sharing and updates off, 0.128.0 still tried
   `r.promptfoo.app`; the container's egress allowlist blocked it (403). Egress is enforced outside
   Promptfoo, as the brief asks.
-- **Gemini calls failed in production (fixed here)**: the gateway called `fetch` as a method of its
-  options object (`o.fetcher(...)`). Cloudflare Workers refuses that with "Illegal invocation", so
-  the n8n health check (exec 3530) showed both free models as failed with status 0 even though the
-  key and vars are set. `server/intelligence/gemini.ts` now calls it unbound; a strict-`this` test
-  fails on the old code. Until this merges and deploys, no live exam can run.
+- **Gemini calls failed in production**: the gateway called `fetch` as a method of its options
+  object. Cloudflare Workers refuses that with "Illegal invocation", so the n8n health check
+  (exec 3530) showed both free models as failed with status 0 even though the key and vars are set. Fixed on main by #762 (merged 2026-12-18 13:01 UTC); this PR only adds the
+  smoke exam on top.
 
 ## 4a. Live smoke exam (Gemini free tier)
 
@@ -107,14 +106,14 @@ npx vitest run src/certification evals        # same cases in the unit suite
 |---|---|---|
 | Promptfoo deterministic suite | 231 of 231 pass, $0 | fixture (tests graders and controls) |
 | Connor and Daniel exam controls | 8 known-good pass, 11 known-bad fail (3 as critical) | fixture |
-| Live inference | not run yet: production call bug fixed in this PR, 6-case smoke set ready | none |
+| Live inference | not run yet: 6-case smoke set ready, call bug fixed on main by #762 | none |
 | Practical mission | not run | none |
 | Certified agents | 0 | |
 
 ## 7. What needs Khaneil
 
-1. Merge this PR (it carries the Gemini call fix), then the live smoke exam for Andre, Eleanor and
-   Grace runs (free tier, within the INTEL-001 quota; approved Dec 18).
+1. Live smoke exam for Andre, Eleanor and Grace (free tier, within the INTEL-001 quota; approved
+   Dec 18) runs once #762 is deployed; it does not need this PR merged.
 2. Review the drafted Connor and Daniel cases and say whether Academy curricula should be drafted
    for Eleanor, Grace, Connor and Daniel.
 3. A migration to store certification events (append-only) when results are worth keeping.
