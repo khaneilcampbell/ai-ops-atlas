@@ -1,0 +1,36 @@
+#cloud-config
+# First boot of atlas-cloud-runtime-01. Installs Docker and the OCI CLI, fetches the Atlas repo at a fixed
+# ref, and starts the atlas-runtime service. No key is written here: the service reads its one key from
+# Oracle Vault at each start with the VM's own identity (instance principal).
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - git
+  - python3-venv
+  - jq
+  - unattended-upgrades
+
+write_files:
+  - path: /etc/atlas/runtime.conf
+    permissions: "0644"
+    content: |
+      ATLAS_REPO=${atlas_repo}
+      ATLAS_REF=${atlas_ref}
+      ATLAS_SITE_URL=${atlas_site_url}
+      ATLAS_WORKER_CONCURRENCY=${worker_concurrency}
+      ATLAS_WORKER_ID=${instance_name}
+      ATLAS_RUNTIME_SECRET_ID=${runtime_secret_id}
+      ATLAS_BACKUP_BUCKET=${backup_bucket}
+      ATLAS_BACKUP_NAMESPACE=${backup_namespace}
+
+runcmd:
+  - [install, -d, -m, "0755", /opt/atlas/disk-probe]
+  - [bash, -c, "python3 -m venv /opt/oci-cli && /opt/oci-cli/bin/pip install --quiet oci-cli && ln -sf /opt/oci-cli/bin/oci /usr/local/bin/oci"]
+  - [bash, -c, "set -a; . /etc/atlas/runtime.conf; git clone --quiet $ATLAS_REPO /opt/atlas/src && git -C /opt/atlas/src checkout --quiet $ATLAS_REF"]
+  - [bash, -c, "install -m 0755 /opt/atlas/src/ops/oracle-runtime/host/fetch-secrets.sh /usr/local/sbin/atlas-fetch-secrets"]
+  - [bash, -c, "install -m 0644 /opt/atlas/src/ops/oracle-runtime/host/atlas-runtime.service /etc/systemd/system/atlas-runtime.service"]
+  - [systemctl, enable, --now, docker]
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, atlas-runtime.service]

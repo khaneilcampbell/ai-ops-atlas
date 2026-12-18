@@ -29,8 +29,13 @@ describe("Engineering Operations summary", () => {
     const s = summariseEngineering(overview({ configured: { database: true, n8n: false, github: true, runnerCallback: false, enabled: false } }));
     expect(s.setup).toHaveLength(3);
   });
-  it("sends the Mac app to the web page and reports a missing migration", async () => {
-    expect((await fetchEngineering(fetch, false, true)).state).toBe("off");
+  it("reads the Mac app's copy through website sync and reports a missing migration", async () => {
+    const asked: unknown[][] = [];
+    const ask = async (c: string, a?: Record<string, unknown>) => (asked.push([c, a]), overview());
+    expect(await fetchEngineering(fetch, false, true, ask)).toEqual({ state: "ready", value: overview() });
+    expect(asked).toEqual([["live_owner_read", { kind: "engineering" }]]);
+    expect((await fetchEngineering(fetch, false, true, async () => null)).state).toBe("off");
+    expect((await fetchEngineering(fetch, false, true, async () => ({}))).state).toBe("error");
     const f = (async () => new Response(JSON.stringify({ message: "apply 0004" }), { status: 503 })) as unknown as typeof fetch;
     expect(await fetchEngineering(f, true, false)).toEqual({ state: "not-configured", message: "apply 0004" });
   });

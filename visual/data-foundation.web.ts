@@ -227,3 +227,53 @@ for (const width of [1512, 390]) {
     expect(await noHorizontalScroll(page)).toBe(true);
   });
 }
+
+// Waiting tasks (layout A "Journey"): the open database tasks sorted by owner, at the top of the page.
+const row = (taskId: string, lane: string, title: string, over: Record<string, unknown> = {}) => ({ taskId, lane, owner: null, play: null, automations: [], reason: "", title, status: "queued", createdBy: "task-writer", createdAt: ago(6 * 1440), ...over });
+const WAITING = [
+  row("w1", "needs_owner", "Decide on Agent Factory proposal: Governance Audit Log", { owner: "khaneil", createdBy: "agent-factory" }),
+  row("w2", "needs_owner", "Needs Khaneil: Unit tests failure in ai-ops-atlas (93650f5)", { owner: "khaneil", createdBy: "atlas-ci", createdAt: ago(10 * 1440) }),
+  row("w3", "agent", "Prepare an application pack (handed over by career-research)", { owner: "career-studio-lead", play: "career-studio-lead/application-pack", automations: ["career-execution"], createdBy: "career-research" }),
+  row("w4", "agent", "Competitor research for a mission (handed over by market-research)", { owner: "benjaire-product-lab", play: "benjaire-product-lab/competitor-research", createdBy: "market-research" }),
+  row("w5", "aging", "Review workflows by agent (2026-11-20)", { createdAt: ago(25 * 1440) }),
+  row("w6", "unowned", "Accessory prices moved: 36 changes, 498 new (2026-W51)", { createdAt: ago(1440) }),
+];
+const counts = (rows: typeof WAITING) => Object.fromEntries(["needs_owner", "agent", "superseded", "aging", "unowned"].map((l) => [l, rows.filter((r) => r.lane === l).length]));
+
+for (const width of [1512, 390]) {
+  test(`waiting tasks journey ${width}`, async ({ page }) => {
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height: 900 });
+    let rows = WAITING;
+    let sent: unknown = null;
+    await open(page, (u, method) => {
+      if (method === "POST" && u.pathname === "/api/data/records/tasks") {
+        sent = "posted";
+        rows = rows.filter((r) => r.taskId !== "w5");
+        return { status: 200, json: { result: "updated" } };
+      }
+      return { status: 200, json: { ...overview(false), waiting: { tasks: rows, counts: counts(rows) } } };
+    });
+    const block = page.getByRole("region", { name: "Waiting tasks" });
+    await block.scrollIntoViewIfNeeded();
+    await expect(block).toContainText("2 tasks");
+    await expect(block).toContainText("1 decision, 1 to check");
+    await expect(block).toContainText("1 with a workflow, 1 with none yet");
+    await expect(block).toContainText("Unit tests failure in ai-ops-atlas (93650f5)");
+    await expect(block.getByRole("button", { name: /Start/ })).toHaveCount(0);
+    await settle(page, 1);
+    // On a phone the block is taller than the screen, so shoot the screen from the block's top instead.
+    await block.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await settle(page, 1);
+    if (width > 600) await block.screenshot({ path: join(OUT, `waiting-${width}.png`) });
+    await page.screenshot({ path: join(OUT, `waiting-page-${width}.png`) });
+    expect(await noHorizontalScroll(page)).toBe(true);
+
+    await block.getByRole("button", { name: "Close: Review workflows by agent (2026-11-20)" }).click();
+    await expect(block).toContainText('Closed. "Review workflows by agent (2026-11-20)"');
+    await expect(block.getByRole("button", { name: "Close: Review workflows by agent (2026-11-20)" })).toHaveCount(0);
+    expect(sent).toBe("posted");
+    await block.screenshot({ path: join(OUT, `waiting-closed-${width}.png`) });
+  });
+}
+

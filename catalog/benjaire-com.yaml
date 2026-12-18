@@ -378,6 +378,8 @@ agents:
         event: "Activation sprint: Product Discovery run by hand (n8n execution 1847, no model calls) read benjaire.com and filed a draft brief (Flow CRM Bridge add-on, confidence low, demand unproven) plus source log in the Output Library for Khaneil's review"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Product Strategy role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-16
+        event: "Enterprise Intelligence Framework (Khaneil, 2026-12-16): Atlas now sends her professional brief (Product manager and market research analyst, Commercial Division lead, company objectives OBJ-01..03) with each live mission task, and the Mission Orchestrator (published n8n version fad33fa6, Khaneil approved) gives it to Claude as the system prompt. Pinned test execution 3422 passed with no model call; no live task has used it yet. Grants and Level 1 unchanged"
     permissions:
       - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
       - 'Gmail tool email_kc_report: sends only to benjaireco@gmail.com (n8n Gmail credential)'
@@ -1663,8 +1665,12 @@ agents:
         event: 'Drafts customer requirements in live organizational missions (Business Operations), one Claude call a task with no web access. Contacting clients stays Khaneil''s approval. Runs only when live missions are switched on'
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Client Inquiry Manager became Client Relations Specialist, in the Business Operations team. Its id, desk and building are unchanged"
+      - at: 2026-12-16
+        event: "Path to First Revenue (ATLAS-008, Khaneil's OK): customer requirements now use web search (at most 5 searches) for public reviews and questions, and run after Leila's shortlist, reading it. Before this the step had no evidence and could only guess"
+      - at: 2026-12-17
+        event: "Path to First Revenue (Khaneil, \"lets work on 5\"): after Khaneil picks the product on a card, drafts its launch materials in the mission: the Etsy listing, AI disclosure, product file plan, a 30-day checklist and outreach drafts (n8n Mission Orchestrator 8827f56c, pinned test 3455). Drafts only: nothing is listed, posted or sent. No new permission"
     permissions:
-      - 'Atlas missions: Claude drafts of customer requirements inside Atlas, no web access and no outside writes (AGENT_GRANTS)'
+      - 'Atlas missions: Claude drafts of customer requirements inside Atlas, with web search for public reviews and questions (added 2026-12-16), no outside writes (AGENT_GRANTS)'
       - Otherwise none of its own; it acts through the permissions listed on each automation it owns
     registry:
       identity:
@@ -2051,10 +2057,15 @@ agents:
         event: "Business Operations activation step 1 (Khaneil approved the plan, 2026-12-11): kill switch and failure recovery documented, profile text brought up to date, and the monthly memo now leaves test inquiries out (Khaneil OK'd publishing; live n8n version d3f5f596 published 2026-12-11, test run 2967 succeeded: Claude $0.0079, Output Library entry out_59172b954e3270446467 v2 verified, 2 October test submissions left out). The Dec 10 work report was checked against production: 2 runs (2086 failed at the Output Library step during the Dec 6 build, fixed in 2087), 0 memory items, 0 goal-linked runs. Still Level 1"
       - at: 2026-12-11
         event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Andre models startup costs, unit economics, break-even and revenue scenarios, then ranks go/no-go with a risk register, for Sofia. Configured only: dry run until a live adapter exists. Still Level 1"
+      - at: 2026-12-18
+        event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
+      - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; runs his live mission costing step, business.profitability, since 2026-12-17)'
+        url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
     permissions:
+      - 'Mission steps (costing, go/no-go): one Claude call each through the n8n Mission Orchestrator with Anthropic web search (at most 5 searches, sized to the step cap) for current fees and prices, since 2026-12-17; recommendations only'
       - None of its own; it acts only through the permissions listed on each automation it owns
       - 'Monthly memo: reads the n8n tables commerce_products, shop_orders and flow_inquiries (counts only, no buyer names, emails or messages), one Claude call with the capped "Anthropic (Benjaire)" key, and adds a file to the Output Library'
     registry:

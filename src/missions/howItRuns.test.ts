@@ -35,18 +35,23 @@ describe("How it will run, above Approve", () => {
     const ready = h.groups.find((g) => g.status === "ready")!;
     expect(h.groups.map((g) => g.status)).toEqual(["ready", "dry_run_only"]);
     const dryOnly = h.groups.find((g) => g.status === "dry_run_only")!.tasks.join(" | ");
-    // Only the three research steps have a live adapter today; Andre's, Mateo's, Marcus's and Sofia's run in a dry run only.
-    expect(dryOnly).toBe("Set the business requirements for a first product | Model startup costs, unit economics, break-even and revenue scenarios | Recommend a commerce platform and digital fulfillment plan | Review the money assumptions and financial exposure (read-only) | Assess commercial viability and rank go/no-go | Consolidate the recommendation and implementation roadmap");
+    // Every PASSION-001 work kind has a live adapter (2026-12-17); the steps the template gives to agents with
+    // no model grant (Mateo, the commerce operations manager) still run in a dry run only.
+    expect(dryOnly).toBe("Recommend a commerce platform and digital fulfillment plan | Consolidate the recommendation and implementation roadmap");
     expect(ready.tasks).toEqual([
       "Shortlist product opportunities with demand evidence",
       "Compare existing listings: price, reviews and positioning",
       "Turn customer inquiries, reviews and questions into requirements",
+      "Model startup costs, unit economics, break-even and revenue scenarios",
+      "Review the money assumptions and financial exposure (read-only)",
+      "Assess commercial viability and rank go/no-go",
+      "Draft the listing, product file plan, 30-day checklist and outreach",
     ]);
     expect(h.limits).toMatch(/^Mission limits: /);
   });
 
   it("calls the live steps that won't be sent blocked, and carries the warning", () => {
-    const h = howItRuns(plan("PASSION-001", "live"))!;
+    const h = howItRuns(plan("ATLAS-001", "live"))!;
     expect(h.groups.map((g) => g.status)).toEqual(["ready", "blocked"]);
     expect(h.warnings.some((w) => /won't be sent/.test(w))).toBe(true);
   });

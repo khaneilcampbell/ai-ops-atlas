@@ -62,6 +62,12 @@ export interface MemoryCenter {
   lastSweep: string | null;
 }
 
+/** Live memory counts per agent (GET /api/data/memory/by-agent); no memory text. */
+export interface MemoryByAgent {
+  generatedAt: string;
+  agents: { agentId: string; records: number; lastAt: string | null }[];
+}
+
 // ---- Classify --------------------------------------------------------------------------------------
 
 export const KNOWLEDGE_AREAS = ["business", "career", "personal", "engineering", "organizational", "procedural", "lessons"] as const;
@@ -387,20 +393,49 @@ export interface AskAnswer {
   unverified: AskHit[];
   /** What Atlas can say in one line, built only from the hits (no model). */
   answer: string;
+  /** strong: a hit covers the question's specific words; weak: only common words match; none: nothing matched. */
+  evidence: Evidence;
 }
 
-/** Extractive answer over the memories the caller may read. Disputed rows are never used. */
-export function askMemory(question: string, rows: readonly MemoryRow[], now: number, limit = 6): AskAnswer {
+export interface ScoredMemory {
+  m: MemoryRow;
+  score: number;
+  /** Share of the question's weight this memory matches (0 to 1): rare words count more. */
+  coverage: number;
+  /** The sentences that match, as stored. */
+  matched: string[];
+}
+
+/**
+ * When even the best match covers less than this share of the question's weight, the evidence is
+ * weak: the memories share mostly common words with it and may not answer it. Measured on the RAG-001
+ * eval (server/memory/ragEval): hiding weak matches cost more recall than it saved (best coverage of
+ * answerable and unanswerable questions overlaps), so weak evidence is labeled, never hidden, and the
+ * agent is told to say "insufficient evidence" rather than guess.
+ */
+export const WEAK_EVIDENCE_COVERAGE = 0.3;
+export type Evidence = "strong" | "weak" | "none";
+export const evidenceOf = (hits: readonly Pick<ScoredMemory, "coverage">[]): Evidence =>
+  !hits.length ? "none" : hits.some((h) => h.coverage >= WEAK_EVIDENCE_COVERAGE) ? "strong" : "weak";
+
+/**
+ * Ranks memories against a question by word match: a word matches itself, a longer form ("charge" →
+ * "charges") or one with the same first five letters ("priced" → "prices"); rare words count more;
+ * title and tag words count double; verified × 1.3, unverified × 0.8. Disputed rows are never used.
+ * Shared by Ask Memory and mission retrieval (server/memory/center.ts), so both rank the same way.
+ */
+export function rankByQuestion(question: string, rows: readonly MemoryRow[]): ScoredMemory[] {
   const want = terms(question);
-  const hits: AskHit[] = [];
+  if (!want.length) return [];
   const usable = rows.filter((m) => m.verification !== "disputed");
-  // A word matches itself, a longer form ("charge" → "charges") or one with the same first five letters ("priced" → "prices").
   const has = (set: Set<string>, t: string) => set.has(t) || (t.length >= 4 && [...set].some((x) => x.startsWith(t) || (t.length >= 5 && x.length >= 5 && x.slice(0, 5) === t.slice(0, 5))));
-  // Rare words count more: a word in one memory out of nine says more than one in all of them.
   const docs = usable.map((m) => new Set(terms(`${m.title} ${m.tags.join(" ")} ${m.content}`)));
+  // A word no memory has gets the highest weight: a question about something Atlas never recorded
+  // should not be answered by its common words alone.
   const weight = new Map(want.map((t) => [t, Math.log(1 + usable.length / Math.max(1, docs.filter((d) => has(d, t)).length))]));
-  for (const m of usable) {
-    if (!want.length) continue;
+  const total = want.reduce((a, t) => a + weight.get(t)!, 0);
+  const out: ScoredMemory[] = [];
+  usable.forEach((m, i) => {
     const title = new Set(terms(`${m.title} ${m.tags.join(" ")}`));
     const sentences = m.content.match(/[^.!?]+[.!?]*/g) ?? [m.content];
     let s = 0;
@@ -414,10 +449,23 @@ export function askMemory(question: string, rows: readonly MemoryRow[], now: num
         matched.push(sen.trim());
       }
     }
-    if (!s) continue;
+    if (!s) return;
+    const coverage = want.filter((t) => has(docs[i], t)).reduce((x, t) => x + weight.get(t)!, 0) / total;
     s *= m.verification === "verified" ? 1.3 : 0.8;
-    hits.push({ id: m.id, title: readableTitle(m).text, excerpt: (matched.length ? matched.slice(0, 2).join(" ") : sentences[0]).slice(0, 400), verification: m.verification, confidence: confidenceOf(m, now), source: m.source_url ?? `${m.source_kind}: ${m.source_ref}`, score: Math.round(s * 100) / 100 });
-  }
+    out.push({ m, score: Math.round(s * 100) / 100, coverage: Math.round(coverage * 100) / 100, matched });
+  });
+  return out.sort((a, b) => b.score - a.score || a.m.id.localeCompare(b.m.id));
+}
+
+/** Extractive answer over the memories the caller may read. Disputed rows are never used. */
+export function askMemory(question: string, rows: readonly MemoryRow[], now: number, limit = 6): AskAnswer {
+  const want = terms(question);
+  const ranked = rankByQuestion(question, rows);
+  const evidence = evidenceOf(ranked);
+  const hits: AskHit[] = ranked.map(({ m, score, matched }) => {
+    const sentences = m.content.match(/[^.!?]+[.!?]*/g) ?? [m.content];
+    return { id: m.id, title: readableTitle(m).text, excerpt: (matched.length ? matched.slice(0, 2).join(" ") : sentences[0]).slice(0, 400), verification: m.verification, confidence: confidenceOf(m, now), source: m.source_url ?? `${m.source_kind}: ${m.source_ref}`, score };
+  });
   hits.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
   const verified = hits.filter((h) => h.verification === "verified").slice(0, limit);
   const unverified = hits.filter((h) => h.verification !== "verified").slice(0, limit);
@@ -428,5 +476,6 @@ export function askMemory(question: string, rows: readonly MemoryRow[], now: num
       : unverified.length
         ? `No verified memory answers this. ${plural(unverified.length, "unverified lead")} might; check before relying on ${unverified.length === 1 ? "it" : "them"}.`
         : "Atlas has no memory about this yet.";
-  return { question: question.slice(0, 200), verified, unverified, answer };
+  const weak = evidence === "weak" ? " These share only common words with the question, so they may not answer it." : "";
+  return { question: question.slice(0, 200), verified, unverified, answer: answer + weak, evidence };
 }

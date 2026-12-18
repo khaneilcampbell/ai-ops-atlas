@@ -1,0 +1,5 @@
+# n8n runs of Connor Walsh's and Andre Thompson's workflows, read 2026-12-15 (n8n keeps about 7 days).
+#name ArdLbnah1KgzAh7B=Connor Walsh · Security Sheet
+#name zI5apjqCBHhLvyVM=Andre · Monthly Benjaire memo
+ArdLbnah1KgzAh7B* 141200:22:s:t 131200:21:s:t 121200:21:s:t 111200:22:s:t 101200:44:s:t 091200:39:s:t 081200:42:s:t
+zI5apjqCBHhLvyVM* 110913:10:s:m

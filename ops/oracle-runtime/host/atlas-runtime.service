@@ -1,0 +1,22 @@
+# Atlas cloud runtime on Oracle: one worker container, restarted on failure, stopped gracefully.
+[Unit]
+Description=Atlas cloud runtime worker
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/atlas/src/ops/oracle-runtime
+ExecStartPre=/usr/local/sbin/atlas-fetch-secrets
+ExecStartPre=/usr/bin/docker compose -f compose.yaml build --pull
+ExecStart=/usr/bin/docker compose -f compose.yaml up --no-build --abort-on-container-exit
+# Graceful stop: the worker gets SIGTERM, stops claiming, finishes or reports its running jobs.
+ExecStop=/usr/bin/docker compose -f compose.yaml stop --timeout 120
+TimeoutStopSec=150
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target
