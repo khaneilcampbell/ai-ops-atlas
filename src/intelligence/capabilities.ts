@@ -111,7 +111,9 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
   // Recommendations only: no outside writes, no money. Moved out of MEMORY_GRANTS.
   // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees and prices in his mission steps.
-  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
+  // status.read added for Operation Cloud Independence (Khaneil, 2026-12-18): read-only Atlas status records for
+  // the cloud worker's operational readiness review. Changes nothing.
+  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record", "status.read"],
   // Marcus Reid, Financial Intelligence (Khaneil, 2026-12-17 "fix" on ATLAS-008): the read-only finance review in
   // missions needs one Claude call and a report back. No order, trading, payment or web tool. Moved out of MEMORY_GRANTS.
   // Live data (2026-12-17 "start 1"): web search so the review checks fees and prices against current sources. Still read-only.

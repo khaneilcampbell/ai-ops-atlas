@@ -51,6 +51,11 @@ export const DELIVERABLES: Readonly<
     format: "md",
     work: "review.code_quality",
   },
+  "operational-readiness": {
+    label: "Operational readiness review",
+    format: "md",
+    work: "operations.cloud_review",
+  },
   "reliability-review": {
     label: "Workflow reliability review",
     format: "md",
@@ -167,6 +172,7 @@ export const DELIVERABLES: Readonly<
 export const WORK_COST: Readonly<Record<string, number>> = {
   "mission.plan": 0,
   "mission.report": 0,
+  "operations.cloud_review": 0,
   "research.market": 0.6,
   "research.competitors": 0.5,
   "requirements.customer": 0.4,
@@ -591,6 +597,40 @@ const MEETING_TEMPLATES = Object.fromEntries(
   }),
 );
 
+export const CLOUD_001 = "CLOUD-001";
+
+/**
+ * CLOUD-001: Operation Cloud Independence (Khaneil, 2026-12-18). Proves Atlas can dispatch and finish real
+ * organizational work on the Oracle Cloud worker with Khaneil's computers off. Andre reviews Atlas's
+ * operational readiness from the site's own records on the worker, with no model call ($0); his report is
+ * filed in the Intelligence Library with the worker id and execution id as evidence; Yusuf reports.
+ */
+export function cloud001(): MissionPlan {
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "readiness", title: "Review Atlas's operational readiness on the cloud worker", kind: "work", department: "business_operations", work: "operations.cloud_review", agentId: "benjaire-ops-monitor", dependsOn: ["plan"], maxCostUsd: 0, deliverables: ["operational-readiness"], acceptance: ["Run on the Oracle Cloud worker, never on Khaneil's computers", "Agent and workflow availability, infrastructure health and blockers, each from a named Atlas record", "Actionable recommendations", "Worker id, execution id, times and measured resources in the report"] }),
+    task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["readiness"], deliverables: ["executive-report"], acceptance: ["Links Andre's report and the cloud execution evidence"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: CLOUD_001,
+    classification: "business",
+    summary: "Andre reviews Atlas's operational readiness on the Oracle Cloud worker from the site's own records, with no AI model and no cost. His report goes to the Intelligence Library with the cloud execution evidence; Yusuf reports.",
+    departments: ["agent_operations", "business_operations"],
+    tasks,
+    successCriteria: ["The review ran on the cloud worker, with its execution id recorded", "A readiness report filed in the Intelligence Library", "Nothing ran on Khaneil's computers"],
+    deliverables: ["operational-readiness", "executive-report"],
+    estimatedCostUsd: 0,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "The cloud worker is offline", mitigation: "The step is marked unavailable before anything is sent; it never falls back to Khaneil's computers" },
+        { risk: "Records include secrets", mitigation: "The site hands over health states and credential names only, never values" },
+      ],
+    },
+  };
+}
+
 export const TEMPLATES: Readonly<
   Record<
     string,
@@ -622,6 +662,12 @@ export const TEMPLATES: Readonly<
     // Step caps add up to $3.10 since Marcus's review cap went to $0.20 (ATLAS-008, 2026-12-17).
     budgetUsd: 3.5,
     build: passion001,
+  },
+  [CLOUD_001]: {
+    title: "Operation Cloud Independence",
+    objective: "Show that Atlas can dispatch and complete a real organizational mission on the Oracle Cloud worker without Khaneil's computers: Andre reviews operational readiness and files the report.",
+    budgetUsd: 0.5,
+    build: cloud001,
   },
   ...MEETING_TEMPLATES,
 };
