@@ -1,1 +1,1 @@
-- 2026-12-18 · Oracle Cloud setup for the Atlas cloud worker: a reviewable, Always Free–only stack with no open ports and a $0 budget alert. Nothing is created until you press Apply in Oracle (#756)
+- 2026-12-18 · Oracle Cloud worker for Atlas: a reviewable, Always Free–only Oracle setup with no open ports and a $1 budget alert, plus the cloud worker and the first cloud mission, Operation Cloud Independence (Andre checks the cloud setup, no AI cost). Nothing runs until you press Apply in Oracle and add the worker key (#756)
