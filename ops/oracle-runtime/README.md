@@ -7,7 +7,7 @@ and reports back over outbound HTTPS. Design and audit: project file
 
 | Folder | What |
 | --- | --- |
-| `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, backup bucket, the A1 VM, access policy, $1 budget alert |
+| `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, private backup bucket (Oracle-managed encryption), the A1 VM, access policy, $1 budget alert |
 | `host/` | Installed on the VM: `fetch-secrets.sh` (key from Vault with the VM's own identity) and the systemd service |
 | `compose.yaml` | The one worker container: no ports, no Docker socket, read-only, capped at 4 GB and 1.5 CPUs |
 | `worker/` | The worker: heartbeat every 5 min with measured CPU, memory, disk and network; claims at most 2 jobs; runs each with a time limit; reports; drains on stop. No npm dependencies |
@@ -33,6 +33,8 @@ the engine's own message with the attempt's one-time nonce, which the worker nev
 3. Fill in `budget_alert_email`. Leave the rest as they are.
 4. Run **Plan** and read it: about 20 resources, one `VM.Standard.A1.Flex` with 2 OCPUs and 12 GB, no NAT gateway.
 5. Run **Apply**. If it says "Out of host capacity", edit the stack, set `availability_domain_number` to 2 (then 3) and Apply again.
+   If the key step fails with `no such host` for `...-management.kms...`, the brand-new Vault's address isn't live
+   yet: wait a few minutes and Apply again with "Automatically approved".
 6. Create the runtime key: 40 random characters. Put it in Cloudflare Pages (production) as `ATLAS_RUNTIME_TOKEN`
    and in Oracle as a new version of secret `atlas-runtime-token` (Vault → atlas-vault → Secrets). Never in chat or GitHub.
 

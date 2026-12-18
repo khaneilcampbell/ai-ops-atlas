@@ -46,6 +46,13 @@ describe("Oracle runtime stack", () => {
     expect(compose).not.toMatch(/docker\.sock/);
   });
 
+  it("keeps the backup bucket private and off atlas-key, so no service grant is needed", () => {
+    const bucket = main.match(/resource "oci_objectstorage_bucket" "backups" \{([\s\S]*?)\n\}/)[1];
+    expect(bucket).toMatch(/access_type\s+= "NoPublicAccess"/);
+    expect(bucket).not.toMatch(/kms_key_id/);
+    expect(main).not.toMatch(/Allow service/);
+  });
+
   it("grants the VM access to its own secret, key and bucket only", () => {
     const statements = main.match(/statements = \[([\s\S]*?)\n {2}\]/)[1].split("\n").filter((l) => l.includes("Allow"));
     expect(statements).toHaveLength(3);

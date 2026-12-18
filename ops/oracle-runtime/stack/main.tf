@@ -203,13 +203,15 @@ resource "oci_vault_secret" "runtime_token" {
 }
 
 # ---------------------------------------------------------------- encrypted backups
+# Encrypted at rest with Oracle-managed keys (Object Storage always encrypts). Not with atlas-key: that would
+# need a policy letting the Object Storage service use the key, and the first Apply (Dec 18) failed with
+# 404-NotAuthorizedOrFoundKmsKey without one. One less grant is the safer choice.
 resource "oci_objectstorage_bucket" "backups" {
   compartment_id = oci_identity_compartment.atlas.id
   namespace      = data.oci_objectstorage_namespace.ns.namespace
   name           = "atlas-runtime-backups"
   access_type    = "NoPublicAccess"
   storage_tier   = "Standard"
-  kms_key_id     = oci_kms_key.atlas.id
   versioning     = "Disabled"
 }
 
