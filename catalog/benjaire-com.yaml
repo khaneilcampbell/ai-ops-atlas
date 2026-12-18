@@ -2062,6 +2062,8 @@ agents:
         event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Andre models startup costs, unit economics, break-even and revenue scenarios, then ranks go/no-go with a risk register, for Sofia. Configured only: dry run until a live adapter exists. Still Level 1"
       - at: 2026-12-17
         event: "Finish what's missing (Khaneil, 2026-12-17): in Path to First Revenue his costing gives inputs with sources and Atlas's code does the arithmetic (fees, margin, break-even, three scenarios), then he checks his draft once against the computed table; the go/no-go gets the same self-check. His money steps also see Benjaire's own figures (product and order counts, Stripe sales totals; counts only, no buyer details). Built and tested in the n8n sandbox (pinned runs 3462-3465); the live orchestrator change waits for Khaneil's OK. Grants unchanged"
+      - at: 2026-12-18
+        event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM

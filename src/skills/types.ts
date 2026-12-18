@@ -8,7 +8,7 @@ export type SkillStatus = (typeof SKILL_STATUSES)[number];
 export const SKILL_RISKS = ["low", "medium", "high"] as const;
 export type SkillRisk = (typeof SKILL_RISKS)[number];
 
-export const SKILL_PROVIDERS = ["anthropic", "openai"] as const;
+export const SKILL_PROVIDERS = ["anthropic", "openai"] as const; // Gemini is reached only through the site's infer route, not skills.
 export type SkillProvider = (typeof SKILL_PROVIDERS)[number];
 
 /** The three Atlas programs every skill must serve (src/strategy/programs.ts). */

@@ -143,6 +143,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "business.profitability",
       "business.viability",
       "commerce.fulfillment",
+      "operations.cloud_review",
     ],
   },
   {
@@ -462,6 +463,20 @@ export const WORK_KINDS: readonly WorkKind[] = [
     tools: READ_TOOLS,
     evidence: true,
     signals: /\b(reliab\w*|workflow|automation|health|uptime|incident)\b/i,
+  },
+  // Operation Cloud Independence (Khaneil, 2026-12-18): Andre reviews Atlas's operational readiness from
+  // the site's own records, run by the Oracle Cloud worker with no model call (src/missions/adapters.ts
+  // RUNTIME_ADAPTERS). Template-only (no signals): Yusuf never adds it to a plan he composes.
+  {
+    id: "operations.cloud_review",
+    department: "business_operations",
+    label: "Operational readiness review (cloud worker)",
+    kinds: ["work"],
+    lead: "benjaire-ops-monitor",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals: /$^/,
   },
   {
     id: "monitor.health",

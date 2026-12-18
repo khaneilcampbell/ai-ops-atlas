@@ -1,0 +1,32 @@
+/* Settings → Connections → ChatGPT advisor: Journey layout (mockup C), same look as the other Journey dashboards. */
+.ca-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); padding: var(--space-4) var(--space-8) 0; }
+.ca-answer { padding: var(--space-5) var(--space-6); min-width: 0; border: 1px solid var(--ivory-line); border-radius: var(--radius-sm); background: var(--ivory); }
+.ca-answer.warn { border-color: var(--gold-soft); }
+.ca-a { font-family: var(--serif); font-size: var(--text-lg); font-weight: 600; margin-top: var(--space-1); overflow-wrap: anywhere; }
+.ca-steps { list-style: none; counter-reset: ca; padding: 0 var(--space-8); margin: var(--space-6) 0 0; }
+.ca-steps > li { counter-increment: ca; position: relative; padding-left: var(--space-16); margin-bottom: var(--space-6); min-width: 0; }
+.ca-steps > li::before { content: counter(ca); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--forest-800); color: var(--gold); font-family: var(--serif); font-weight: 600; display: grid; place-items: center; }
+.ca-row { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
+.ca-row h3 { margin: var(--space-1) 0 0; font-family: var(--serif); font-size: var(--text-lg); }
+.ca-sub { color: var(--ink-3); font-size: var(--text-sm); }
+.ca-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.ca-list > li { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-3) 0; border-top: 1px solid var(--ivory-line); min-width: 0; }
+.ca-list > li:first-child { border-top: 0; }
+.ca-details { padding: 0 var(--space-8) var(--space-6); }
+.ca-details summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-sm); }
+.ca-key { font-family: var(--mono, monospace); font-size: var(--text-xs); overflow-wrap: anywhere; background: var(--sage-200); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); }
+@media (max-width: 720px) {
+  .ca-answers { grid-template-columns: minmax(0, 1fr); padding: var(--space-4) var(--space-5) 0; }
+  .ca-steps { padding: 0 var(--space-5); }
+  .ca-steps > li { padding-left: 0; padding-top: var(--space-12); }
+  .ca-details { padding: 0 var(--space-5) var(--space-6); }
+}
+.ca .chip.ok { background: var(--sage-100); color: var(--good); }
+.ca .btn.danger { color: var(--bad); border-color: var(--bad); }
+.ca-error { color: var(--bad); margin: var(--space-3) 0 0; padding: 0 var(--space-8); }
+.ca-row > .grow, .ca-list > li > .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ca-when { flex: none; width: 170px; color: var(--ink-3); font-size: var(--text-sm); }
+@media (max-width: 720px) {
+  .ca-list > li { flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+  .ca-when { width: 100%; }
+}

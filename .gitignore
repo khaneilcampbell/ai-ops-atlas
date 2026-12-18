@@ -28,4 +28,6 @@ design-consistency-*.json
 # Private manual Benjaire handoff state and drafts
 .local/benjaire-production/
 atlas-inventory.json
+atlas-context/
 node_modules
+evals/promptfoo/.build/

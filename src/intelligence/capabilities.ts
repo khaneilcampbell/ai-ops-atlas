@@ -63,6 +63,9 @@ export const CAPABILITIES: readonly Capability[] = [
   { id: "intelligence.research", name: "Research with sources", description: "One gateway call with web search (at most 3 searches); every source URL is kept with the finding.", input: { question: "string" }, output: { findings: "Finding[]", sources: "link[]" }, permissions: ["Gateway key (n8n credential)", "Agent's monthly provider budget"], adapter: "n8n-intelligence-gateway", sideEffect: "spend", timeoutMs: 3 * MIN, retry: { max: 1, backoff: "exponential", onlyTransient: true }, intents: ["research", "learn", "sources"] },
   { id: "intelligence.validate", name: "Cross-provider validation", description: "One provider produces and the other grades it blind against a fixed rubric (two calls a run).", input: { work: "string", rubric: "Rubric" }, output: { verdict: "ValidationVerdict" }, permissions: ["Gateway key (n8n credential)", "Agent's monthly provider budgets"], adapter: "n8n-intelligence-gateway", sideEffect: "spend", timeoutMs: 4 * MIN, retry: { max: 1, backoff: "exponential", onlyTransient: true }, intents: ["validate", "second opinion", "check"] },
   { id: "intelligence.collaborate", name: "Collaborative problem-solving", description: "Draft, critique and revise across providers: at most three calls under one run cap.", input: { problem: "string" }, output: { answer: "string", critique: "string" }, permissions: ["Gateway key (n8n credential)", "Agent's monthly provider budgets"], adapter: "n8n-intelligence-gateway", sideEffect: "spend", timeoutMs: 6 * MIN, retry: { max: 1, backoff: "exponential", onlyTransient: true }, intents: ["collaborate", "draft", "critique"] },
+  // INTEL-001 (Khaneil, 2026-12-18): Gemini on Google's free tier, called by the site itself
+  // (POST /api/hooks/intelligence/infer). Public data only, $0, refused when free quota is used up.
+  { id: "intelligence.gemini_free", name: "Gemini free-tier reasoning", description: "One Gemini call on the free tier through the site's gateway: public or verified-public context only, a fixed answer shape, a recommendation only.", input: { objective: "string", context: "PublicContext[]" }, output: { answer: "SchemaChecked", evidence: "EvidenceRef[]" }, permissions: ["Gateway key", "Free-tier quota (per project, per day)"], adapter: "atlas", sideEffect: "none", timeoutMs: 90_000, retry: { max: 2, backoff: "exponential", onlyTransient: true }, intents: ["reason", "analyse", "summarise", "classify"] },
   { id: "handoff.report", name: "Report a step result", description: "Return the step's schema-checked output and artifact links to Atlas.", input: { output: "StepOutput" }, output: { accepted: "boolean" }, permissions: ["Step runner callback key (site)"], adapter: "n8n-step-runner", sideEffect: "internal_write", timeoutMs: 30_000, retry: { max: 3, backoff: "exponential", onlyTransient: true }, intents: ["handoff", "report", "artifact"] },
   { id: "decision.record", name: "Record a recommendation", description: "A decision summary with evidence, alternatives and uncertainty. High-impact ones go to Khaneil.", input: { recommendation: "string", evidence: "EvidenceRef[]" }, output: { id: "string", review: "string" }, permissions: ["Write decision records"], adapter: "atlas", sideEffect: "internal_write", timeoutMs: 5_000, retry: { max: 0, backoff: "none", onlyTransient: true }, intents: ["recommend", "decision"] },
   { id: "improvement.propose", name: "Propose an improvement", description: "Suggest a prompt, knowledge, workflow or validation change for Khaneil to review.", input: { kind: "ProposalKind", change: "string" }, output: { id: "string" }, permissions: ["Write improvement proposals"], adapter: "atlas", sideEffect: "internal_write", timeoutMs: 5_000, retry: { max: 0, backoff: "none", onlyTransient: true }, intents: ["improve", "proposal"] },
@@ -105,19 +108,21 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "atlas-ci": ENGINEERING_READ,
   "atlas-health-monitor": ENGINEERING_READ,
   "atlas-release-manager": [...ENGINEERING_READ, ...GATEWAY_REVIEW],
-  "documentation-lead": [...ENGINEERING_READ, ...GATEWAY_REVIEW],
+  "documentation-lead": [...ENGINEERING_READ, ...GATEWAY_REVIEW, "intelligence.gemini_free"],
   // Skills Engine (Khaneil, 2026-12-09, "Claude only"): Nadia gets the deep-research skill's tools
   // (memory.retrieve, memory.write_working, research.web_search, model.advanced, handoff.report), plus her
   // gateway pilot grants (operational memory proposals, a recommendation, and her gateway modes).
   "market-research": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
   // Gateway pilot agents that had no grants before: memory, a recommendation, and their gateway modes.
-  "career-studio-lead": ["memory.retrieve", "memory.write_working", "decision.record", ...GATEWAY_REVIEW, "intelligence.collaborate"],
+  "career-studio-lead": ["memory.retrieve", "memory.write_working", "decision.record", ...GATEWAY_REVIEW, "intelligence.collaborate", "intelligence.gemini_free"],
   "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
   // Business Operations activation (Khaneil, 2026-12-11): Andre Thompson's commercial skills
   // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
   // Recommendations only: no outside writes, no money. Moved out of MEMORY_GRANTS.
   // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees and prices in his mission steps.
-  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
+  // status.read added for Operation Cloud Independence (Khaneil, 2026-12-18): read-only Atlas status records for
+  // the cloud worker's operational readiness review. Changes nothing.
+  "benjaire-ops-monitor": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record", "status.read", "intelligence.gemini_free"],
   // Marcus Reid, Financial Intelligence (Khaneil, 2026-12-17 "fix" on ATLAS-008): the read-only finance review in
   // missions needs one Claude call and a report back. No order, trading, payment or web tool. Moved out of MEMORY_GRANTS.
   // Live data (2026-12-17 "start 1"): web search so the review checks fees and prices against current sources. Still read-only.

@@ -26,7 +26,7 @@ const defaultFetcher: CertFetcher = async (url) => {
   return r.json();
 };
 
-export type AccessResult = { ok: true; email: string | null } | { ok: false; status: number; reason: string };
+export type AccessResult = { ok: true; email: string | null; /** Token expiry, seconds since 1970. */ exp?: number } | { ok: false; status: number; reason: string };
 
 export async function verifyAccess(token: string | null, env: AccessEnv, now = Date.now(), certs: CertFetcher = defaultFetcher): Promise<AccessResult> {
   const team = env.ACCESS_TEAM_DOMAIN?.replace(/\/+$/, "");
@@ -74,5 +74,5 @@ export async function verifyAccess(token: string | null, env: AccessEnv, now = D
   const email = claims.email?.toLowerCase() ?? null;
   const allowed = (env.ALLOWED_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   if (allowed.length && (!email || !allowed.includes(email))) return { ok: false, status: 403, reason: "This account isn't allowed." };
-  return { ok: true, email };
+  return { ok: true, email, exp: claims.exp };
 }
