@@ -38,10 +38,15 @@ jobs:
       - name: Let Chromium's sandbox start (AppArmor profile for this binary only)
         run: |
           sysctl kernel.apparmor_restrict_unprivileged_userns || true
-          CHROME="$(find "$HOME/.cache/ms-playwright" -path '*chrome-linux*/chrome' -type f | head -1)"
-          test -x "$CHROME"
-          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile atlas-pilot-chromium "%s" flags=(unconfined) {\n  userns,\n}\n' "$CHROME" | sudo tee /etc/apparmor.d/atlas-pilot-chromium >/dev/null
-          sudo apparmor_parser -r /etc/apparmor.d/atlas-pilot-chromium
+          # Headless runs use chrome-headless-shell, so both Playwright Chromium binaries get the profile.
+          n=0
+          for BIN in $(find "$HOME/.cache/ms-playwright" -type f \( -path '*chrome-linux*/chrome' -o -name chrome-headless-shell \)); do
+            n=$((n+1))
+            printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile atlas-pilot-chromium-%s "%s" flags=(unconfined) {\n  userns,\n}\n' "$n" "$BIN" | sudo tee "/etc/apparmor.d/atlas-pilot-chromium-$n" >/dev/null
+            sudo apparmor_parser -r "/etc/apparmor.d/atlas-pilot-chromium-$n"
+            echo "userns allowed for $BIN"
+          done
+          test "$n" -ge 1
       - name: Run the browser job once
         working-directory: ops/oracle-runtime/worker
         run: node pilot-browser.mjs "$RUNNER_TEMP/exec-pilot"
