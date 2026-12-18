@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { D1, D1Statement } from "../live";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { forAgent, forApp, forOwner, statusOf, type DataEnv } from "./api";
+import { decideForApp, forAgent, forApp, forOwner, statusOf, type DataEnv } from "./api";
 import { withDb, type Db } from "./db";
 import { agentFor, parseKeys } from "./policy";
 
@@ -228,6 +228,27 @@ describe("the Mac app's read-only overview", () => {
     const r = await app("GET", SYNC, ENV);
     expect(r.status).toBe(503);
     expect(r.json.message).toContain("USAGE_SYNC_TOKEN");
+  });
+});
+
+describe("approval decisions from the Mac app", () => {
+  const SYNC = "s".repeat(40);
+  const env: DataEnv = { ...ENV, USAGE_SYNC_TOKEN: SYNC };
+  const app = async (id: string, key: string | null, body: unknown = { decision: "approve" }, method = "POST") => {
+    const req = new Request(`${BASE}/api/hooks/app/approvals/${id}/decision`, { method, body: method === "POST" ? JSON.stringify(body) : undefined, headers: { "content-type": "application/json", "idempotency-key": `decide-${id}`, ...(key ? { authorization: `Bearer ${key}` } : {}) } });
+    const res = await decideForApp(req, env, id, deps());
+    return { status: res.status, json: (await res.json()) as J };
+  };
+
+  it("decides one request with the sync key, through the owner route", async () => {
+    const a = (await agent("POST", "approvals", { kind: "external_message", proposedAction: "Email the supplier a reorder", area: "business" }, idem())).json.approval;
+    expect((await app(a.id, null)).status).toBe(401);
+    expect((await app(a.id, KEY)).status).toBe(401);
+    expect((await app(a.id, SYNC, {}, "GET")).status).toBe(405);
+    expect((await app("not-a-uuid", SYNC)).status).toBe(404);
+    const r = await app(a.id, SYNC);
+    expect(r.status).toBe(200);
+    expect((await agent("GET", `approvals/${a.id}`)).json.approval.status).toBe("approved");
   });
 });
 

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { readForApp } from "../data/client";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { ACTIVITY_LABEL } from "./lifecycle";
 import { TERMINAL_PHASES, type EngineeringOverview, type ExecutionView, type IncidentView } from "./types";
 
-// The Engineering Operations panel's view of the division. Like the Executive panel, only the hosted
-// web page reads it (/api/executive/engineering, behind Cloudflare Access); the Mac app points there.
+// The Engineering Operations panel's view of the division (read-only). The hosted web page reads it at
+// /api/executive/engineering, behind Cloudflare Access; the Mac app reads the same answer with its
+// website sync key (/api/hooks/app/executive/engineering).
 
 export type EngineeringState =
   | { state: "loading" }
@@ -13,8 +15,18 @@ export type EngineeringState =
   | { state: "error"; message: string }
   | { state: "ready"; value: EngineeringOverview };
 
-export async function fetchEngineering(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri()): Promise<EngineeringState> {
-  if (app) return { state: "off", message: "Engineering Operations runs on the Atlas web page. Open it there to follow repairs." };
+export async function fetchEngineering(
+  fetcher: typeof fetch = fetch,
+  hosted = isHostedWeb(),
+  app = isTauri(),
+  ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>,
+): Promise<EngineeringState> {
+  if (app) {
+    const r = await readForApp<EngineeringOverview>("engineering", ask);
+    if (r.state !== "ready") return r;
+    if (!Array.isArray(r.value?.executions) || !Array.isArray(r.value?.incidents)) return { state: "error", message: "The site's answer wasn't an Engineering Operations overview." };
+    return r;
+  }
   if (!hosted) return { state: "off", message: "Engineering Operations runs on the hosted Atlas web page." };
   const r = await fetcher("/api/executive/engineering", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = ((await r.json().catch(() => null)) as (EngineeringOverview & { message?: string }) | null) ?? ({} as EngineeringOverview & { message?: string });
@@ -32,7 +44,7 @@ export function useEngineering(): { data: EngineeringState; refresh: () => void 
   }, []);
   useEffect(() => {
     refresh();
-    if (!isHostedWeb()) return;
+    if (!isHostedWeb() && !isTauri()) return;
     const t = setInterval(() => document.visibilityState === "visible" && refresh(), 60_000);
     return () => clearInterval(t);
   }, [refresh]);

@@ -462,6 +462,8 @@ agents:
         event: Khaneil added the data key in n8n and Cloudflare; a hand run recorded its run and filed the first task in the Atlas database
       - at: 2026-12-04
         event: "Published at Khaneil's request as the Atlas · Task desk: daily 7:30am New York it files tasks for failed n8n runs (one per workflow a week) and open Agent Factory proposals, at most 10. Its task step had the wrong key and was refused (run 1603); fixed to the Atlas data key, run 1605 filed 2 tasks"
+      - at: 2026-12-15
+        event: "Atlas now sorts the tasks this desk files by owner (Task Center, Waiting tasks). When the desk files a new weekly task, last week's queued task of the same kind is closed with a note saying what replaced it; tasks Khaneil filed or confirmed are never closed. Built in the site, no change in n8n. Not proven live yet"
       - at: 2026-12-05
         event: "Activation sprint run (execution 1845): filed 0 new tasks, 2 already in Atlas, run recorded in atlas.agent_runs (task-desk-1845)"
     links:

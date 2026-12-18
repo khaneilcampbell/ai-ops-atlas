@@ -3,6 +3,7 @@
 //   /api/data/*        Khaneil, signed in through Cloudflare Access (checked by the middleware)
 //   /api/hooks/data/*  n8n and agents, each with its own key from ATLAS_DATA_KEYS (checked here)
 //   /api/hooks/data-overview  the Mac app, with its website sync key: GET overview only (read-only)
+//   /api/hooks/app/health|memory  the Mac app's other owner reads (APP_READS), same key, GET only
 //
 //   GET  status                       is the database set up and reachable (no secrets, no rows)
 //   GET  overview                     recent runs, pending approvals, linked records (Khaneil only)
@@ -36,6 +37,13 @@
 //   GET  memory/agents/<agentId>      one agent's memory, runs and performance
 //   GET  memory/center                the Memory Intelligence Center: every live memory with links,
 //                                     timeline and reuse (Khaneil only; server/memory/center.ts)
+//   GET  memory/by-agent              live memory counts per agent, no memory text (Khaneil only)
+//   POST memory/intake                knowledge intake: screened passages from an export (Khaneil only, 0020)
+//   GET  memory/intake                the knowledge review queue (Khaneil only)
+//   POST memory/intake/<id>/decide    approve into memory with named agents, or reject (Khaneil only)
+//   POST memory/intake/<id>/access    change who reads approved knowledge; /revoke retires it (Khaneil only)
+//   POST memory/academy/sync          load Academy sections into memory, unverified (Khaneil only;
+//                                     server/memory/academyKnowledge.ts; { "dry_run": true } plans only)
 //   GET  memory/ask?q=                Ask Memory: extractive answer from memory the caller may read
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST skills/<skillId>/run         rules-only skill run, dry run unless submit: true (Khaneil only;
@@ -80,7 +88,9 @@ import { reply } from "../http";
 import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
-import { ask, memoryCenter } from "../memory/center";
+import { academySync } from "../memory/academyKnowledge";
+import { ask, memoryByAgent, memoryCenter } from "../memory/center";
+import { accessIntake, decideIntake, listIntake, revokeIntake, submitIntake } from "../memory/intake";
 import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
 import { SERVER_MODEL_SKILLS } from "../../src/skills/serverTable";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
@@ -94,6 +104,8 @@ import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
 import { readCommercePayments, reconcileCommercePayments } from "./commercePayments";
 import type { SalesEnv } from "../stripeSales";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { academyActor, academyReady, ACADEMY_NOT_MIGRATED, agentEvidence, assessmentVerdict, listAssessments, listScenarios, recordAssessment } from "../academy/assess";
+import { closeReplacedTasks, readTaskTriage } from "./taskTriage";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
 import type { OutputsEnv } from "../outputs";
@@ -157,7 +169,7 @@ export function skillRunnerActor(req: Request, env: DataEnv, path: string): Acto
 
 /** /api/hooks/data/*: an agent key from ATLAS_DATA_KEYS (or a Skill Runner result, above), or nothing. */
 export async function forAgent(req: Request, env: DataEnv, path: string, deps: Deps = {}): Promise<Response> {
-  const actor = agentFor(req, dataKeysOf(env)) ?? skillRunnerActor(req, env, path);
+  const actor = agentFor(req, dataKeysOf(env)) ?? skillRunnerActor(req, env, path) ?? academyActor(req, env.N8N_BRIDGE_CALLBACK_TOKEN, dataKeysOf(env), path);
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
     return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });
@@ -177,15 +189,38 @@ export async function forAgent(req: Request, env: DataEnv, path: string, deps: D
  * It sends the website sync key it already keeps in the Keychain. Read-only: this entry point only
  * ever runs the overview route, so the app can see approvals but decides them on the web page.
  */
-export async function forApp(req: Request, env: DataEnv, deps: Deps = {}): Promise<Response> {
+export async function forApp(req: Request, env: DataEnv, deps: Deps = {}, read: AppRead = "overview"): Promise<Response> {
   if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only." });
   if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
   if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/overview" });
     return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
   }
-  return handle(req, env, ownerActor("Atlas Mac app"), "overview", deps);
+  return handle(req, env, ownerActor("Atlas Mac app"), APP_READS[read], deps);
 }
+
+/**
+ * /api/hooks/app/approvals/<id>/decision: Khaneil approves or rejects one request from the Mac app,
+ * after Touch ID there, with the website sync key. The same owner route as the web page, so the
+ * Idempotency-Key and every check apply; nothing else on the data API opens to this key.
+ */
+export async function decideForApp(req: Request, env: DataEnv, id: string, deps: Deps = {}): Promise<Response> {
+  if (req.method.toUpperCase() !== "POST") return reply(405, { message: "Use POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) {
+    log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/decision" });
+    return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  }
+  if (!isUuid(id)) return reply(404, { message: "No such approval." });
+  return handle(req, env, ownerActor("Khaneil (Mac app)"), `approvals/${id.toLowerCase()}/decision`, deps);
+}
+
+/**
+ * The owner reads the Mac app may make with its sync key (/api/hooks/data-overview and
+ * /api/hooks/app/*), each mapped to one fixed GET route. Nothing else, and never a write.
+ */
+export const APP_READS = { overview: "overview", health: "health", memory: "memory/by-agent" } as const;
+export type AppRead = keyof typeof APP_READS;
 
 export interface Deps {
   /** Tests pass a database here; the site opens one per request from the environment. */
@@ -267,6 +302,19 @@ async function runIn(db: Db, run: (db: Db) => Promise<Answer>, idem: { actor: Ac
   } catch (e) {
     if (e instanceof Refuse) return e.answer;
     throw e;
+  }
+}
+
+/** Closes replaced periodic tasks inside a savepoint, so an error there undoes only itself. */
+async function closeReplacedSafely(db: Db): Promise<string[]> {
+  await db.query("SAVEPOINT task_triage");
+  try {
+    const closed = await closeReplacedTasks(db);
+    await db.query("RELEASE SAVEPOINT task_triage");
+    return closed;
+  } catch {
+    await db.query("ROLLBACK TO SAVEPOINT task_triage");
+    return [];
   }
 }
 
@@ -361,9 +409,17 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b === "prepare" && !c) return mem("memory.prepare", prepare);
     if (method === "GET" && b === "search" && !c) return mem("memory.search", search);
     if (method === "GET" && b === "center" && !c) return mem("memory.center", memoryCenter, { ownerOnly: true });
+    if (method === "GET" && b === "by-agent" && !c) return mem("memory.by_agent", memoryByAgent, { ownerOnly: true });
     if (method === "GET" && b === "ask" && !c) return mem("memory.ask", ask);
+    if (method === "POST" && b === "academy" && c === "sync" && !d) return mem("memory.academy.sync", academySync, { ownerOnly: true, idempotent: true });
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
+    // Knowledge intake (0020, server/memory/intake.ts): screened passages in, Khaneil decides.
+    if (method === "POST" && b === "intake" && !c) return mem("memory.intake.submit", submitIntake, { ownerOnly: true, idempotent: true });
+    if (method === "GET" && b === "intake" && !c) return mem("memory.intake.list", listIntake, { ownerOnly: true });
+    if (method === "POST" && b === "intake" && c && d === "decide") return mem("memory.intake.decide", decideIntake, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b === "intake" && c && d === "access") return mem("memory.intake.access", accessIntake, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b === "intake" && c && d === "revoke") return mem("memory.intake.revoke", revokeIntake, { ownerOnly: true, idempotent: true });
     if (method === "POST" && b && c === "review" && !d) return mem("memory.review", reviewMemory, { ownerOnly: true, idempotent: true });
   }
   // Skills Engine (docs/skills/README.md): rules-only skill runs and proficiency evidence, Khaneil only.
@@ -371,6 +427,15 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b && c === "run" && !d) return mem("skills.run", runRulesSkill, { ownerOnly: true });
     if (method === "GET" && b === "evidence" && !c) return mem("skills.evidence", skillEvidence, { ownerOnly: true });
     if (method === "POST" && b && c === "result" && !d) return mem("skills.result", recordModelSkill, { idempotent: true });
+  }
+  // Atlas Academy (docs/academy/README.md): scenarios out without rubrics, answers graded here, Khaneil's verdict once.
+  if (a === "academy" && !p[4]) {
+    const acad = (name: string, run: (c: Ctx) => Promise<Answer>, extra: Partial<Route> = {}): Route => ({ name, ...extra, run: async (c) => ((await academyReady(c.db)) ? run(c) : ACADEMY_NOT_MIGRATED) });
+    if (method === "GET" && b === "agents" && c && d === "scenarios") return { name: "academy.scenarios", run: (x) => listScenarios(x) };
+    if (method === "GET" && b === "agents" && c && d === "evidence") return acad("academy.evidence", agentEvidence, { ownerOnly: true });
+    if (method === "POST" && b === "agents" && c && d === "assessments") return acad("academy.assess", recordAssessment);
+    if (method === "GET" && b === "assessments" && !c) return acad("academy.assessments", (x) => listAssessments(x, x.url), { ownerOnly: true });
+    if (method === "POST" && b === "assessments" && c && d === "verdict") return acad("academy.verdict", assessmentVerdict, { ownerOnly: true, idempotent: true });
   }
   if (method === "POST" && a === "feedback" && !b) return mem("feedback.write", writeFeedback, { idempotent: true });
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
@@ -593,7 +658,9 @@ async function writeRecord(c: Ctx): Promise<Answer> {
     const placeholders = [...cols.map((_, i) => `$${i + 1}`), `$${cols.length + 1}`, `$${cols.length + 2}`, `$${cols.length + 3}`, actor.kind === "owner" ? "now()" : "NULL", ...(w.id ? [`$${cols.length + 4}`] : [])];
     const [row] = await db.query(`INSERT INTO atlas.${table} (${[...cols, ...extra].join(", ")}${idCol}) VALUES (${placeholders.join(", ")}) RETURNING id`, params);
     const record = await findVisible(db, actor, table, row.id as string);
-    return ok({ result: "created", record }, 201);
+    // A new periodic task replaces last period's (server/data/taskTriage.ts). Never refuses the write.
+    const replacedClosed = table === "tasks" && (await memoryReady(db)) ? await closeReplacedSafely(db) : [];
+    return ok({ result: "created", record, ...(replacedClosed.length ? { replacedClosed } : {}) }, 201);
   }
 
   // Updating. Rows outside the key's areas are reported as missing.
@@ -820,6 +887,8 @@ async function overview({ db, env, actor }: Ctx): Promise<Answer> {
     records: records as never,
     counts: { runs24h: Number(counts.runs24h), runsFailed24h: Number(counts.failed24h), approvalsPending: Number(counts.pending), tasksOpen: Number(counts.open) },
     memory: v3 ? await memoryOverview(db) : null,
+    // dedupe_key (migration 0003) is how a handoff names its agent.
+    ...(v3 ? { waiting: await readTaskTriage(db) } : {}),
     objectives: await objectiveGoals(db),
     strategy: await strategySnapshot(db),
   };

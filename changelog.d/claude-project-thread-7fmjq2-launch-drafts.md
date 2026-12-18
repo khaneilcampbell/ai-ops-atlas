@@ -1,0 +1,1 @@
+- 2026-12-17 · Path to First Revenue now ends with drafts you can act on: after the recommendation you pick the product on a card, then Claire drafts the Etsy listing, AI disclosure, product file plan, a 30-day checklist and outreach. Nothing is listed, posted or sent (#742)

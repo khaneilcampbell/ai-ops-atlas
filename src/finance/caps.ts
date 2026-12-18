@@ -60,6 +60,17 @@ export const SPEND_CAPS: readonly SpendCap[] = [
     where: PROVIDER_BUDGETS.openai.where,
     measure: { kind: "provider", provider: "openai" },
   },
+  {
+    // INTEL-001 (Khaneil, 2026-12-18): Gemini on Google's free tier only. $0: the key's AI Studio project has
+    // no billing account, paid models and search grounding are never used, and the site refuses calls when
+    // the free quota is used up (server/intelligence/gemini.ts).
+    id: "gemini-free-tier",
+    label: "Google Gemini free tier",
+    covers: "Gemini calls by the three pilot agents (Andre, Eleanor, Grace), made by the site itself. Free tier only, never billed",
+    limitUsd: PROVIDER_BUDGETS.gemini.platformLimitUsd,
+    where: PROVIDER_BUDGETS.gemini.where,
+    measure: { kind: "provider", provider: "gemini" },
+  },
 ];
 
 export type CapState = "ok" | "near" | "over" | "unseen";

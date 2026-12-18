@@ -10,10 +10,11 @@ describe("ready-made missions in the New mission form", () => {
   });
   it("shows the plan's shape and where it stops for Khaneil", () => {
     const p = all[0];
-    expect(p.headline).toBe("4 departments · 12 steps · you decide once");
-    expect(p.outline.filter((x) => x.gate).map((x) => x.text)).toEqual(["You decide: Confirm the shortlist is copyright-safe before any numbers"]);
-    expect(p.outline[0].text).toBe("Set the business requirements for a first product");
-    expect(p.outline[1].text).toMatch(/Shortlist product opportunities.*·.*Compare existing listings.*·.*customer inquiries/);
+    expect(p.headline).toBe("4 departments · 14 steps · you decide 3 times");
+    expect(p.outline.filter((x) => x.gate).map((x) => x.text)).toEqual(["You decide: Confirm the business requirements for a first product", "You decide: Confirm the shortlist is copyright-safe before any numbers", "You decide: Pick the product to launch, or stop here"]);
+    expect(p.outline[0].text).toBe("You decide: Confirm the business requirements for a first product");
+    expect(p.outline[1].text).toBe("Shortlist product opportunities with demand evidence");
+    expect(p.outline[2].text).toMatch(/Compare existing listings.*·.*customer inquiries/);
     expect(all[1].headline).toMatch(/you decide twice$/);
   });
   it("fills a request the planner accepts as that template", () => {

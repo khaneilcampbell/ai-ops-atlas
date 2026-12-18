@@ -1,4 +1,5 @@
 mod actions;
+mod context_snapshot;
 mod export;
 mod github;
 mod handoff;
@@ -25,6 +26,7 @@ pub fn run() {
         .setup(|app| {
             intel::setup(app)?;
             usage_sync::setup(app)?;
+            context_snapshot::setup(app)?;
             actions::setup(app)?;
             handoff::window_ready(app);
             // A developer build runs as a bare binary next to the installed app, with its own
@@ -78,6 +80,11 @@ pub fn run() {
             usage_sync::usage_sync_new_key,
             usage_sync::usage_sync_clear,
             usage_sync::usage_sync_push,
+            context_snapshot::context_snapshot_status,
+            context_snapshot::context_snapshot_set_key,
+            context_snapshot::context_snapshot_approve,
+            context_snapshot::context_snapshot_clear,
+            context_snapshot::context_snapshot_push,
             live::live_feed,
             live::live_publish,
             live::live_reports,
@@ -96,6 +103,8 @@ pub fn run() {
             live::live_security,
             live::live_health,
             live::live_data_overview,
+            live::live_owner_read,
+            live::live_owner_act,
             live::live_registry_sheet,
             library::library_list,
             library::library_output,

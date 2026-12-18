@@ -1,0 +1,174 @@
+// /api/hooks/runtime/*: the Atlas cloud runtime worker (Oracle Cloud, ops/oracle-runtime) talks to Atlas
+// only here, with ATLAS_RUNTIME_TOKEN. That key opens these routes and nothing else: it can't post a
+// mission message, approve, change a grant, or reach any other hook. Operation Cloud Independence,
+// Khaneil 2026-12-18.
+//
+//   POST heartbeat  {worker_id, state, version?, concurrency, metrics}  -> {stop}   real host metrics
+//   POST claim      {worker_id, max}                                    -> {jobs, stop}
+//   POST context    {worker_id, job_id}  read-only Atlas records the claimed job's work needs
+//   POST report     {worker_id, job_id, execution_id, status, summary, findings, report_markdown?, resources?}
+//
+// The emergency stop (server/opsControl.ts) is read on every heartbeat and claim and fails closed: while it
+// is on, or can't be read, no job is handed out.
+
+import { healthReport, type HealthEnv } from "../health";
+import { dataHealth } from "../data/health";
+import { reply } from "../http";
+import { bearerOk } from "../live";
+import { stopRefusal } from "../opsControl";
+import { ingestOutputs, type OutputsEnv } from "../outputs";
+import { receiveMessage, type Deps } from "../missions/engine";
+import { failure, withDeps, type MissionEnv, type Seams } from "../missions/api";
+import { SCHEMA_VERSION, type MissionMessage } from "../../src/missions/protocol";
+import { MISSION_COORDINATOR } from "../../src/missions/types";
+import { claim, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
+
+export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv;
+
+export interface RuntimeSeams extends Seams {
+  /** Health of the site's integrations; tests replace it. */
+  health?: () => Promise<unknown>;
+  /** Library filing; tests replace it. */
+  file?: (env: RuntimeApiEnv, job: JobRow, workerId: string, executionId: string, markdown: string) => Promise<string | null>;
+}
+
+const MAX_BODY = 64_000;
+const MAX_REPORT = 40_000;
+
+const short = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+async function body(req: Request): Promise<Record<string, unknown> | Response> {
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return reply(413, { message: "Payload too large." });
+  const text = await req.text();
+  if (text.length > MAX_BODY) return reply(413, { message: "Payload too large." });
+  try {
+    const v = JSON.parse(text);
+    return v && typeof v === "object" && !Array.isArray(v) ? v : reply(400, { message: "Body must be a JSON object." });
+  } catch {
+    return reply(400, { message: "Body isn't JSON." });
+  }
+}
+
+async function stopReason(env: RuntimeApiEnv, seams: RuntimeSeams): Promise<string | null> {
+  if (seams.stop) return seams.stop();
+  if (!env.LIVE) return "The emergency stop state can't be read (LIVE isn't bound), so nothing runs.";
+  return stopRefusal(env.LIVE).catch(() => "The emergency stop state can't be read, so nothing runs.");
+}
+
+export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: string, seams: RuntimeSeams = {}): Promise<Response> {
+  if (!runtimeConfigured(env)) return reply(503, { message: "The cloud runtime isn't set up on the site (ATLAS_RUNTIME_TOKEN)." });
+  if (!bearerOk(req, env.ATLAS_RUNTIME_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_RUNTIME_TOKEN." });
+  if (req.method !== "POST") return reply(405, { message: "Use POST." });
+  const b = await body(req);
+  if (b instanceof Response) return b;
+  if (!validWorkerId(b.worker_id)) return reply(400, { message: "worker_id must be a lowercase id." });
+  const workerId = b.worker_id;
+  const now = () => (seams.now ? seams.now() : Date.now());
+  try {
+    switch (path) {
+      case "heartbeat": {
+        const state = b.state === "draining" || b.state === "paused" ? b.state : "running";
+        const concurrency = Math.max(1, Math.min(8, Math.floor(Number(b.concurrency) || 1)));
+        await withDeps(env, seams, (d) => heartbeat(d.db, { workerId, state, version: short(b.version, 80) || null, concurrency, metrics: cleanMetrics(b.metrics) }, now()));
+        return reply(200, { ok: true, stop: await stopReason(env, seams) });
+      }
+      case "claim": {
+        const stop = await stopReason(env, seams);
+        if (stop) return reply(200, { jobs: [], stop });
+        const jobs = await withDeps(env, seams, (d) => claim(d.db, workerId, Number(b.max) || 0, now()));
+        return reply(200, { jobs, stop: null });
+      }
+      case "context":
+        return await context(env, seams, workerId, short(b.job_id, 40), now());
+      case "report":
+        return await report(env, seams, workerId, b, now());
+      default:
+        return reply(404, { message: "Unknown runtime route." });
+    }
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/**
+ * Read-only records for the claimed job's work, chosen here rather than by the worker. For the operational
+ * readiness review: the site's health checks (integrations, credentials by name and state only), database
+ * health, mission and task counts, and the runtime's own status. No secrets, no customer data.
+ */
+async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string, jobId: string, now: number): Promise<Response> {
+  return withDeps(env, seams, async (d) => {
+    const job = await heldJob(d.db, jobId, workerId, now);
+    if (!job) return reply(404, { message: "This worker holds no current claim on that job." });
+    if (job.work !== "operations.cloud_review") return reply(200, { work: job.work, records: {} });
+    const [health, data, missions, tasks, runtime] = await Promise.all([
+      (seams.health ? seams.health() : healthReport(env, null)).catch((e: unknown) => ({ unavailable: e instanceof Error ? e.message : String(e) })),
+      dataHealth(d.db).catch((e: unknown) => ({ unavailable: e instanceof Error ? e.message : String(e) })),
+      d.db.query<{ state: string; n: number }>("SELECT state, count(*)::int AS n FROM atlas.missions GROUP BY state").catch(() => []),
+      d.db.query<{ state: string; n: number; oldest: string | Date | null }>("SELECT state, count(*)::int AS n, min(created_at) AS oldest FROM atlas.mission_tasks WHERE state NOT IN ('completed', 'skipped', 'cancelled') GROUP BY state").catch(() => []),
+      runtimeStatus(d.db, env, now),
+    ]);
+    return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), records: { health, data, missions, open_tasks: tasks, runtime } });
+  });
+}
+
+async function fileReport(env: RuntimeApiEnv, job: JobRow, workerId: string, executionId: string, markdown: string): Promise<string | null> {
+  if (!env.LIVE) return null;
+  const e = job.envelope;
+  const [r] = await ingestOutputs(env, {
+    source: { agent: job.agent_id, execution: executionId, workflow: workerId, task: e.task_key, via: "cloud_runtime", producedAt: new Date().toISOString() },
+    artifacts: [{ id: `${e.mission_code}-${e.task_key}`.replace(/[^\w.:-]/g, "-").slice(0, 100), title: `${e.mission_code}: ${e.title}`, mime: "text/markdown", kind: "report", text: markdown, summary: e.objective.slice(0, 300), outputKey: `${job.agent_id}:${e.mission_code}:${e.task_key}` }],
+  });
+  return r?.outputId ?? null;
+}
+
+async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string, b: Record<string, unknown>, now: number): Promise<Response> {
+  const executionId = short(b.execution_id, 120);
+  if (!/^[\w.:-]{6,120}$/.test(executionId)) return reply(400, { message: "execution_id must be 6 to 120 letters, digits, . _ : or -." });
+  const completed = b.status === "completed";
+  if (!completed && b.status !== "failed") return reply(400, { message: 'status must be "completed" or "failed".' });
+  const summary = short(b.summary, 4000);
+  const findings = Array.isArray(b.findings) ? b.findings.filter((f): f is string => typeof f === "string").map((f) => f.slice(0, 500)).slice(0, 20) : [];
+  const markdown = short(b.report_markdown, MAX_REPORT);
+  const resources = cleanMetrics(b.resources);
+
+  return withDeps(env, seams, async (d: Deps) => {
+    const job = await heldJob(d.db, short(b.job_id, 40), workerId, now);
+    if (!job) return reply(409, { message: "This worker holds no current claim on that job (finished, expired or someone else's)." });
+    const e = job.envelope;
+    let outputId: string | null = null;
+    if (completed && markdown) outputId = await (seams.file ?? fileReport)(env, job, workerId, executionId, markdown).catch(() => null);
+    const base: Omit<MissionMessage, "message_id" | "message_type" | "status" | "summary" | "findings" | "deliverable_ids" | "evidence_refs"> = {
+      schema_version: SCHEMA_VERSION,
+      mission_id: e.mission_id,
+      task_id: e.task_id,
+      source_department: e.department,
+      source_agent: e.agent_id,
+      target_department: "executive",
+      target_agent: MISSION_COORDINATOR,
+      objective: e.title.slice(0, 600),
+      dependencies: [],
+      approval_required: false,
+      correlation_id: e.correlation_id,
+      attempt: e.attempt,
+      idempotency_key: e.idempotency_key,
+      nonce: e.nonce,
+      execution_id: executionId,
+      cost_usd: 0,
+      model_calls: 0,
+      sent_at: new Date(now).toISOString(),
+    };
+    const evidence: MissionMessage["evidence_refs"] = [{ kind: "run", ref: `oracle:${workerId}:${executionId}`, title: `Cloud worker ${workerId}` }];
+    if (outputId) evidence.push({ kind: "file", ref: outputId, title: "Report in the Intelligence Library" });
+    const ack = await receiveMessage(d, { ...base, message_id: `rt-ack-${job.id}`, message_type: "task_acknowledgment", status: "acknowledged", summary: `Claimed by cloud worker ${workerId}.`, findings: [], deliverable_ids: [], evidence_refs: [] }, { role: "agent" });
+    const out = await receiveMessage(
+      d,
+      completed
+        ? { ...base, message_id: `rt-done-${job.id}`, message_type: "completion_report", status: "completed", summary: summary || "Done.", findings, deliverable_ids: e.deliverables, evidence_refs: evidence }
+        : { ...base, message_id: `rt-fail-${job.id}`, message_type: "failure_notification", status: "failed", summary: summary || "The cloud worker couldn't finish the task.", findings, deliverable_ids: [], evidence_refs: evidence },
+      { role: "agent" },
+    );
+    const accepted = out.status === 200 && out.body.accepted !== false;
+    await finish(d.db, job.id, completed && accepted ? "reported" : "failed", { executionId, error: accepted ? (completed ? undefined : summary) : String(out.body.message ?? "Refused by the mission engine."), resources }, now);
+    return reply(accepted ? 200 : out.status, { accepted, acknowledged: ack.status === 200, output_id: outputId, engine: out.body });
+  });
+}

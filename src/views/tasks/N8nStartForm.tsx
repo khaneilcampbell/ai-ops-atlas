@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Icon } from "../../components/Icon";
-import { checkStartInput, type StartableWorkflow, type StartInput } from "../../n8n/startable";
+import { checkStartInput, fieldShown, type StartableWorkflow, type StartInput } from "../../n8n/startable";
+import { groupField, StartFieldInput } from "./StartFieldInput";
 
 /**
  * The input form for one startable n8n workflow, drawn from its schema, then a review step that
@@ -35,7 +36,7 @@ export function N8nStartForm({ workflow, desktop, busy, onStart, onCancel }: { w
               .map((f) => (
                 <div key={f.name}>
                   <dt>{f.label}</dt>
-                  <dd>{f.kind === "choice" ? (f.options?.find((o) => o.value === review[f.name])?.label ?? String(review[f.name])) : String(review[f.name]).length > 280 ? `${String(review[f.name]).slice(0, 280)}… (${String(review[f.name]).length} characters)` : String(review[f.name])}</dd>
+                  <dd>{reviewValue(f, review[f.name])}</dd>
                 </div>
               ))}
           </dl>
@@ -60,37 +61,21 @@ export function N8nStartForm({ workflow, desktop, busy, onStart, onCancel }: { w
             check();
           }}
         >
-          {workflow.fields.map((f) => (
-            <label key={f.name} className="task-field">
-              <span>
-                {f.label}
-                {f.required ? " *" : ""}
-              </span>
-              {f.kind === "textarea" ? (
-                <textarea value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} rows={4} maxLength={f.max} placeholder={f.placeholder} />
-              ) : f.kind === "choice" ? (
-                <select value={values[f.name]} onChange={(e) => set(f.name, e.target.value)}>
-                  {f.options?.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type={f.kind === "number" ? "number" : f.kind === "url" ? "url" : "text"}
-                  inputMode={f.kind === "number" ? "decimal" : undefined}
-                  min={f.kind === "number" ? f.min : undefined}
-                  max={f.kind === "number" ? f.maxValue : undefined}
-                  maxLength={f.kind === "number" ? undefined : f.max}
-                  value={values[f.name]}
-                  onChange={(e) => set(f.name, e.target.value)}
-                  placeholder={f.placeholder}
-                />
-              )}
-              {f.hint && <small className="muted">{f.hint}</small>}
-            </label>
-          ))}
+          {workflow.fields
+            .filter((f) => fieldShown(f, values))
+            .map((f) => {
+              const Wrap = groupField(f) ? "div" : "label";
+              return (
+                <Wrap key={f.name} className="task-field">
+                  <span>
+                    {f.label}
+                    {f.required ? " *" : ""}
+                  </span>
+                  <StartFieldInput field={f} value={values[f.name] ?? ""} onChange={(v) => set(f.name, v)} />
+                  {f.hint && <small className="muted">{f.hint}</small>}
+                </Wrap>
+              );
+            })}
           {error && <p className="task-error small">{error}</p>}
           <div className="task-actions">
             <button className="btn primary" type="submit">
@@ -104,4 +89,12 @@ export function N8nStartForm({ workflow, desktop, busy, onStart, onCancel }: { w
       )}
     </div>
   );
+}
+
+/** How one checked value reads on the review step. */
+function reviewValue(f: StartableWorkflow["fields"][number], v: string | number | undefined): string {
+  const s = String(v ?? "");
+  if (f.kind === "choice") return f.options?.find((o) => o.value === s)?.label ?? s;
+  if (f.kind === "document") return `Read from your file: ${s.length.toLocaleString("en-US")} characters. Only this text is sent.`;
+  return s.length > 280 ? `${s.slice(0, 280)}… (${s.length} characters)` : s;
 }

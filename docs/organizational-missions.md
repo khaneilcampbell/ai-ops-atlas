@@ -256,8 +256,13 @@ Executive engine still refuses work (Khaneil: "leave them").
 ## Phase 3: Missions in Mission Control (2026-11-30)
 
 Mission Control > Organizational Missions (`src/views/missions/OrganizationalMissions.tsx`) is the
-screen for all of this, on the hosted web page only (the Mac app has no route to the engine and
-says so). It reads `/api/missions/overview` every minute and after each click, and one mission's
+screen for all of this, on the hosted web page and, since 2026-12-15, the Mac app. The Mac app has
+no Access session: it reaches the same owner routes at `/api/hooks/app/missions/*` with its website
+sync key, and asks for Touch ID before creating, starting, pausing, resuming, stopping, accepting,
+closing or retrying (not for "advance" or "Check now", which decide nothing). Approvals go to
+`/api/hooks/app/approvals/<id>/decision` the same way. Only that fixed list is open to the key
+(`appMissionRoute` in `server/missions/api.ts`, `app_action_path` in `src-tauri/src/live.rs`);
+decision proposals and their actions stay on the web page. The web page reads `/api/missions/overview` every minute and after each click, and one mission's
 `/api/missions/<id>` when it is opened.
 
 - **Plan a mission:** objective, optional title, budget and mode. Live is offered only when

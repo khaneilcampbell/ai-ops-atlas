@@ -13,17 +13,21 @@
 //     POST decisions/<id>/submit | revise {proposal} | decide {verdict, note?, conditions?, deferDays?}
 //     POST decisions/<id>/actions/<key>/send  {content, prBody?}: send one approved action, once
 //     POST decisions/verify: check reported actions on GitHub now (the tick also does this)
+//     GET|POST accountability/...  reviews, goal links and queues (server/accountability/routes.ts)
 //   /api/hooks/decision-action  n8n's report for a sent action, same key as mission-message
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
 //   /api/hooks/mission-message   n8n, with ATLAS_MISSION_CALLBACK_TOKEN (forHook below)
-//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key (forHook "tick")
+//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key or the tick-only
+//                                ATLAS_MISSION_TICK_TOKEN the GitHub timer holds (forHook "tick")
 
 import { isUuid } from "../../src/data/records";
+import { accountabilityRoute } from "../accountability/routes";
 import { MISSION_CHANGES, noteChange } from "../changes";
 import {
   connectionStringOf,
   DbUnavailable,
+  TICK_TIMEOUT_MS,
   withDb,
   type Db,
   type DbEnv,
@@ -56,6 +60,7 @@ import {
   type MissionAdapter,
 } from "./engine";
 import { missionAdapter, missionsLive, type MissionN8nEnv } from "./n8nAdapter";
+import { routedAdapter, runtimeConfigured, workerOnline, type RuntimeEnv } from "../runtime/queue";
 import { suggestPlan, suggestionEvent, type DirectorPlanEnv, type SuggestionResult } from "./directorPlanner";
 import { withSuggestion } from "../../src/missions/modelPlan";
 import { isOwnerVerdict } from "../../src/decisions/lifecycle";
@@ -76,8 +81,10 @@ import type { GithubReadEnv } from "../engineering/github";
 import { decisionActionAdapter, type DecisionN8nEnv } from "../decisions/n8nAdapter";
 import type { MissionRequest } from "../../src/missions/types";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv {
   LIVE?: D1;
+  /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
+  USAGE_SYNC_TOKEN?: string;
 }
 
 export interface Seams {
@@ -124,10 +131,12 @@ async function readJson(
   }
 }
 
-async function withDeps<T>(
+/** Engine dependencies for one request (also used by the cloud runtime routes, server/runtime/api.ts). */
+export async function withDeps<T>(
   env: MissionEnv,
   seams: Seams,
   fn: (d: Deps, names: Map<string, string>) => Promise<T>,
+  timeoutMs?: number,
 ): Promise<T> {
   let names = new Map<string, string>();
   const roster: Deps["roster"] =
@@ -144,22 +153,29 @@ async function withDeps<T>(
       env.LIVE
         ? stopRefusal(env.LIVE)
         : "The emergency stop state can't be read (LIVE isn't bound), so nothing runs.");
-  const build = (db: Db): Deps => ({
+  // Work for the cloud runtime (Oracle worker) is routed to its queue only while a worker is online.
+  const adapterFor = async (db: Db): Promise<MissionAdapter> => {
+    if (seams.adapter) return seams.adapter;
+    const configured = runtimeConfigured(env);
+    const online = configured ? await workerOnline(db, seams.now ? seams.now() : Date.now()).catch(() => false) : false;
+    return routedAdapter(missionAdapter(env), { configured, online, db });
+  };
+  const build = async (db: Db): Promise<Deps> => ({
     db,
     roster,
     stop,
-    adapter: seams.adapter ?? missionAdapter(env),
+    adapter: await adapterFor(db),
     live: seams.live ?? missionsLive(env),
     // Khaneil's autonomy ceiling on the site. Fails closed for live work when LIVE can't be read.
     ceiling: seams.ceiling ?? (() => ceilingOrRefusal(env.LIVE)),
     ...(seams.now ? { now: seams.now } : {}),
   });
-  if (seams.db) return fn(build(seams.db), names);
+  if (seams.db) return fn(await build(seams.db), names);
   if (!connectionStringOf(env))
     throw new DbUnavailable(
       "The Atlas database isn't set up on the site (ATLAS_DB).",
     );
-  return withDb(env, (db) => fn(build(db), names));
+  return withDb(env, async (db) => fn(await build(db), names), timeoutMs);
 }
 
 export function failure(e: unknown): Response {
@@ -230,6 +246,7 @@ async function ownerRoute(
           ),
         );
       if (path === "learning") return reply(200, await withDeps(env, seams, (d) => missionLearning(d.db)));
+      if (parts[0] === "accountability") return await withDeps(env, seams, (d) => accountabilityRoute(d.db, "GET", parts, {}));
       if (path === "decisions")
         return reply(200, {
           decisions: await withDeps(env, seams, async (d) => {
@@ -290,8 +307,9 @@ async function ownerRoute(
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
           return out;
-        }),
+        }, TICK_TIMEOUT_MS),
       );
+    if (parts[0] === "accountability") return await withDeps(env, seams, (d) => accountabilityRoute(d.db, "POST", parts, body.value));
     if (parts[0] === "decisions") {
       const proposal = body.value.proposal;
       if (parts.length === 1)
@@ -382,6 +400,47 @@ async function ownerRoute(
 
 const MAX_MESSAGE = 64_000;
 
+const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]);
+
+/**
+ * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed
+ * list mirrored by src-tauri live.rs app_action_path: read the overview or one mission; create one,
+ * run the reconciliation pass, start, pause, resume, cancel, accept, close or advance one, or retry
+ * one task. Decisions, proposals and their actions stay on the web page.
+ */
+export function appMissionRoute(method: string, sub: string): string | null {
+  const parts = sub.split("/");
+  const m = method.toUpperCase();
+  if (m === "GET") {
+    if (sub === "") return "overview";
+    return parts.length === 1 && isUuid(parts[0]) ? parts[0].toLowerCase() : null;
+  }
+  if (m !== "POST") return null;
+  if (sub === "") return "missions";
+  if (sub === "tick") return "tick";
+  if (parts.length === 2 && isUuid(parts[0]) && APP_MISSION_ACTIONS.has(parts[1])) return `${parts[0].toLowerCase()}/${parts[1]}`;
+  if (parts.length === 4 && isUuid(parts[0]) && parts[1] === "tasks" && isUuid(parts[2]) && parts[3] === "retry") return sub.toLowerCase();
+  return null;
+}
+
+/**
+ * /api/hooks/app/missions[/<sub>]: Khaneil's missions from the Mac app, which has no Access session.
+ * It sends the website sync key it keeps in the Keychain, after Touch ID on the Mac for anything that
+ * changes a mission. Only appMissionRoute's list runs, through the same owner routes as the web page,
+ * so the engine's checks, caps, emergency stop and change notices all apply.
+ */
+export async function forApp(req: Request, env: MissionEnv, seams: Seams = {}, sub = ""): Promise<Response> {
+  const method = req.method.toUpperCase();
+  if (method !== "GET" && method !== "POST") return reply(405, { message: "Use GET or POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  const route = appMissionRoute(method, sub);
+  if (!route) return reply(404, { message: "The Mac app can't do that mission action." });
+  const headers = { "content-type": "application/json", "cf-access-authenticated-user-email": "Khaneil (Mac app)" };
+  const forward = method === "GET" ? new Request(req.url, { method, headers }) : new Request(req.url, { method, headers, body: await req.text() });
+  return forOwner(forward, env, route, seams);
+}
+
 /**
  * /api/hooks/mission-message: the n8n orchestrator and department adapters report here with
  * ATLAS_MISSION_CALLBACK_TOKEN. No Access session: the key gets a message in the door, then the
@@ -400,22 +459,27 @@ export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, 
 
 async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "message" | "tick" | "action"): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
-  if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
-  if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  // The heartbeat's own key opens the tick and nothing else: a timer outside n8n never holds the
+  // key that can post a mission message.
+  const heartbeat = which === "tick" && bearerOk(req, env.ATLAS_MISSION_TICK_TOKEN);
+  if (!heartbeat) {
+    if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
+    if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  }
   if (which === "tick") {
     // /api/hooks/mission-tick: a schedule's reconciliation pass (expired leases become Retry or
     // Failed, decided approvals are picked up, the emergency stop is applied). It never creates
-    // work and takes no body; the same key as the orchestrator's reports.
+    // work and takes no body; the orchestrator's key or the tick-only heartbeat key.
     try {
       return reply(
         200,
         await withDeps(env, seams, async (d) => {
-          const out = await tickAll(d, "n8n schedule");
+          const out = await tickAll(d, heartbeat ? "mission heartbeat" : "n8n schedule");
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
           return out;
-        }),
+        }, TICK_TIMEOUT_MS),
       );
     } catch (e) {
       return failure(e);

@@ -248,7 +248,10 @@ function databaseOf(agent, ctx) {
     ...Object.fromEntries(DB_KEYS.map((k) => [k, Number(x[k]) || 0])), lastRunAt: x.lastRunAt || null, lastFailureAt: x.lastFailureAt || null, memoryUpdatedAt: x.memoryUpdatedAt || null }));
   const total = Object.fromEntries(DB_KEYS.map((k) => [k, entries.reduce((n, e) => n + e[k], 0)]));
   total.costUsd = Math.round(total.costUsd * 10000) / 10000;
-  return { connected: true, note: 'Connected', windowDays: atlas.windowDays || 30, workRecorded: !!atlas.workRecorded, ...total,
+  // Newest deliverables by identifier (mission code, key, goal area): never titles or goal wording.
+  const recentDeliverables = ids.flatMap((id) => { const x = atlas.by.get(id); return x && Array.isArray(x.recentDeliverables) ? x.recentDeliverables : []; })
+    .filter((x) => x && x.mission && x.key).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 8);
+  return { connected: true, note: 'Connected', windowDays: atlas.windowDays || 30, workRecorded: !!atlas.workRecorded, ...total, recentDeliverables,
     lastRunAt: entries.reduce((m, e) => later(m, e.lastRunAt), null), lastFailureAt: entries.reduce((m, e) => later(m, e.lastFailureAt), null), memoryUpdatedAt: entries.reduce((m, e) => later(m, e.memoryUpdatedAt), null), entries };
 }
 /** Same text as src/data/records.ts DATABASE_HOST (a test keeps them equal). */
@@ -440,6 +443,7 @@ function agentReport(agent, ctx) {
   detail.evaluation = kpisOf(agent, fig);
   detail.layers = layersOf(agent, ctx, fig, detail);
   detail.briefing = briefingOf(agent.name, detail.metrics, detail.health, detail.evaluation, recs);
+  detail.intelligence = intelligenceOf(agent, row, recs, detail, ctx, fig);
   return { row, recs, runs, schedules, busy: busyOf(runs, schedules, tz), detail };
 }
 
@@ -522,6 +526,20 @@ function metric(id, label, value, unit, method, window, source, freshness, statu
  * The executive figures. f: { readable, linked, runs, ok, bad, successRate, database, tz, nowMs, runSources }.
  * Run figures come from GitHub and n8n; work figures from the Atlas database; nothing is estimated.
  */
+const SALES_METHOD = 'Live Stripe paid orders not fully refunded, from the Stripe-verified ledger (atlas.commerce_payments). Organization-wide: a sale is not credited to one agent. Runs, deliverables and suggestions never count';
+/** Verified sales for the organization, from the payment ledger the Atlas database reports. Never a number the ledger doesn't hold. */
+function salesMetric(ctx, at) {
+  const a = ctx.atlas || {}, c = a.commerce, dbs = databaseStatus(a);
+  const none = (status, note) => metric('commercial-outcomes', 'Verified sales', null, 'orders', SALES_METHOD, 'None', 'Payment ledger (Stripe-verified)', null, status, note);
+  if (dbs !== 'available') return none(dbs, a.note || 'Atlas database not connected');
+  if (!c) return none('not-recorded', 'The payment ledger (migration 0018) is not in the database yet, so sales are unavailable, not zero');
+  if (!c.rowsEver) return none('not-recorded', 'The payment ledger has no rows yet: either nothing sold or Stripe was not reconciled into it, so this is unavailable, not zero');
+  const cur = (c.currencies || []).length === 1 ? c.currencies[0].toUpperCase() : null;
+  const net = cur ? cur + ' ' + (c.netCents / 100).toFixed(2) + ' net' : (c.currencies || []).length ? 'several currencies' : 'no amount';
+  return metric('commercial-outcomes', 'Verified sales', c.liveOrders, 'orders', SALES_METHOD, 'Last ' + (c.windowDays || a.windowDays || 30) + ' days', 'Payment ledger (Stripe-verified)', at, 'available',
+    net + (c.lastPaidOn ? '; last paid ' + c.lastPaidOn : '') + '. Organization-wide, not credited to this agent');
+}
+
 function metricsOf(agent, ctx, f) {
   const at = new Date(ctx.nowMs).toISOString(), db = f.database || {};
   const dbs = databaseStatus(ctx.atlas), dbWin = 'Last ' + (db.windowDays || 30) + ' days';
@@ -639,8 +657,10 @@ function layersOf(agent, ctx, f, d) {
   // 6 organizational impact: work that served a goal, a mission task or a decision.
   const oi = dbs !== 'available' ? dbs : !db.workRecorded ? 'not-recorded' : 'available';
   const l6 = layer('organizational_impact', 'Organizational impact', oi, oi !== 'available' ? STATUS[oi] : plural((db.goalTasks || 0) + (db.goalRuns || 0), 'goal contribution') + ', ' + plural(db.tasksCompleted || 0, 'mission task') + ' completed, ' + plural(db.memoryVerified || 0, 'verified memory item'), 'Tasks whose mission serves a goal, runs linked to a goal, completed mission tasks and memory Khaneil verified; proposals and decisions are not read yet', 'Atlas database', '');
-  // 7 commercial outcomes: verified sales only. No source is connected to this report yet, so it never reads as 0.
-  const l7 = layer('commercial_outcomes', 'Actual commercial outcomes', 'not-recorded', 'Not read: verified paid orders are not connected to this report', 'Only verified paid orders (Stripe) against the initiative milestone would count; counts, deliverables and recommendations never do', 'None connected', 'src/commerce/initiative.ts milestone; the Stripe ledger (atlas.commerce_payments, draft PR #694) is not merged or read here yet');
+  // 7 commercial outcomes: verified sales only, from the Stripe-verified ledger. An empty or missing ledger never reads as 0.
+  const sm = salesMetric(ctx, new Date(ctx.nowMs).toISOString());
+  const l7 = layer('commercial_outcomes', 'Actual commercial outcomes', sm.status, sm.status === 'available' ? plural(sm.value, 'verified paid order') + ' (' + sm.note + ')' : 'Not read: ' + sm.note,
+    'Only verified paid orders (Stripe) count, organization-wide; counts, deliverables and recommendations never do', sm.status === 'available' ? sm.source + ' · ' + sm.window : 'None connected', sm.status === 'available' ? '' : 'atlas.commerce_payments (migration 0018), filled from Stripe by commerce-payments/reconcile');
   return [l1, l2, l3, l4, l5, l6, l7];
 }
 
@@ -665,6 +685,190 @@ function briefingOf(name, metrics, health, evalu, recs) {
 
 /** A stable id for one report: agent and the minute it was built (UTC). */
 const reportIdOf = (agentId, nowMs) => 'WR-' + agentId + '-' + new Date(nowMs).toISOString().slice(0, 16).replace(/[-:T]/g, '');
+
+// ---------------------------------------------------------------- Agent Intelligence Report (Khaneil, 2026-12-15)
+// One canonical model per agent that the PDF, the workbook, the data file and the Atlas app all read, so
+// they never disagree. It rearranges what this cycle read into ten standard sections; it adds no number
+// of its own. Every statement carries a basis: Verified (a record Atlas read proves it), Reported (recorded
+// but not verified), Estimate, Recommendation, or Unavailable (Atlas cannot read it, so it is not zero).
+// A workflow run is execution, never a mission outcome or a business result.
+
+const INTEL_SCHEMA = 'atlas.intelligence-report/3';
+const PRODUCER = 'Atlas Data Intelligence Center', REPOSITORY = 'Atlas Intelligence Library', REPORT_TYPE = 'Agent Intelligence Report';
+const BASIS = { verified: 'Verified', reported: 'Reported, not verified', estimate: 'Estimate', recommendation: 'Recommendation', unavailable: 'Unavailable' };
+/** The ten sections, in order (ids are stable: the app and the tests use them). */
+const SECTIONS = [
+  ['summary', 'Executive intelligence summary'], ['alignment', 'Strategic goal and mission alignment'], ['kpis', 'Role-specific performance indicators'],
+  ['accomplishments', 'Verified accomplishments and deliverables'], ['impact', 'Business and operational impact'], ['knowledge', 'Agent knowledge, competencies and lessons learned'],
+  ['collaboration', 'Collaboration and organizational contributions'], ['risks', 'Risks, blockers and opportunities'], ['actions', 'Prioritized recommendations and next actions'],
+  ['evidence', 'Supporting evidence and data provenance'],
+];
+/** What each strategic objective is, in Khaneil's words for Atlas. */
+const OBJECTIVES = {
+  atlas: 'Atlas strategic objectives: a reliable operating system that proves its own work',
+  career: "Khaneil's career initiatives: opportunities, professional brand and the personal website",
+  benjaire: "Benjaire's commercial success: products that sell, served well",
+  finance: 'Financial visibility: read-only, every trade or transfer needs Khaneil',
+};
+/**
+ * Role-specific indicators per team (src/catalog/essentialRoles.ts), so no two kinds of work are measured
+ * by the same yardstick. Ids are figures from metricsOf or the extras in intelligenceOf; the first ones lead.
+ */
+const ROLE_PACKS = {
+  'agent-operations-lead': { objective: 'atlas', focus: 'Turning goals into delegated, finished work', kpis: ['goal-contributions', 'tasks-completed', 'completion-rate', 'pending-approvals', 'open-blockers', 'workflow-success-rate'] },
+  'career-studio-lead': { objective: 'career', focus: 'Career deliverables that serve a goal', kpis: ['verified-deliverables', 'goal-contributions', 'tasks-completed', 'reviews-passed', 'workflow-success-rate', 'runs'] },
+  'commerce-operations-manager': { objective: 'benjaire', focus: 'Commercial work that reaches a verified sale', kpis: ['commercial-outcomes', 'verified-deliverables', 'pending-approvals', 'reviews-passed', 'workflow-success-rate', 'latest-run'] },
+  'benjaire-product-lab': { objective: 'benjaire', focus: 'Research that leads to a product decision', kpis: ['verified-deliverables', 'reviews-passed', 'goal-contributions', 'commercial-outcomes', 'execution-cost', 'runs'] },
+  'atlas-release-manager': { objective: 'atlas', focus: 'Reliable builds, reviews and releases', kpis: ['workflow-success-rate', 'failed-runs', 'latest-run', 'runs', 'open-blockers', 'verified-memory'] },
+  'atlas-health-monitor': { objective: 'atlas', focus: 'Detection, health checks and incidents caught early', kpis: ['latest-run', 'workflow-success-rate', 'failed-runs', 'open-blockers', 'data-completeness', 'runs'] },
+  'trade-desk': { objective: 'finance', focus: 'Accurate, read-only financial visibility', kpis: ['pending-approvals', 'workflow-success-rate', 'latest-run', 'execution-cost', 'open-blockers', 'runs'] },
+};
+const DEFAULT_PACK = { objective: 'atlas', focus: 'Dependable work in its role', kpis: ['workflow-success-rate', 'runs', 'verified-deliverables', 'goal-contributions', 'open-blockers', 'latest-run'] };
+/** Which kind each suggestion rule is: something stopping work now, a risk to watch, or a chance to improve. */
+const RISK_KIND = { 'failed-runs': 'risk', 'source-unavailable': 'blocker', 'successes-not-kept': 'risk', 'active-but-quiet': 'risk', 'drafts-as-operational': 'risk', 'no-workflow': 'opportunity',
+  'slow-run': 'opportunity', 'mostly-manual': 'opportunity', 'memory-empty': 'opportunity', 'dependency-failing': 'blocker', 'relied-on-unproven': 'risk', 'no-team': 'risk',
+  'catalog-behind': 'risk', 'model-without-cap': 'risk', 'outputs-undocumented': 'opportunity' };
+/** A metric's basis from its status: a counted figure is verified, anything that could not be read is unavailable. */
+const basisOfStatus = (st) => (st === 'available' || st === 'partial' ? 'verified' : 'unavailable');
+const statement = (text, basis, evidence) => ({ text, basis, basisLabel: BASIS[basis], evidence: evidence || '' });
+/** A file-safe name: "Connor Walsh" -> "Connor-Walsh". */
+const fileSlug = (name) => String(name || 'Agent').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-') || 'Agent';
+/** The three document names (Khaneil, 2026-12-15). Keys and ids stay the same, so versions continue. */
+function intelligenceNames(name) {
+  const slug = fileSlug(name);
+  return { pdf: { title: name + ' — Intelligence Report (PDF)', fileName: slug + '-Intelligence-Report.pdf' },
+    xlsx: { title: name + ' — Intelligence Workbook (XLSX)', fileName: slug + '-Intelligence-Workbook.xlsx' },
+    json: { title: name + ' — Intelligence Data (JSON)', fileName: slug + '-Intelligence-Data.json' } };
+}
+
+/** The canonical intelligence report for one agent, from this cycle's reads only. */
+function intelligenceOf(agent, row, recs, d, ctx, f) {
+  const tz = ctx.tz || DEFAULT_TZ, at = new Date(ctx.nowMs).toISOString();
+  const o = d.org || null, db = d.database || {}, dbOk = !!db.connected, work = dbOk && !!db.workRecorded;
+  const teamId = o && ctx.org ? ((ctx.org.teams || []).find((t) => t.name === o.team) || {}).id : null;
+  const pack = ROLE_PACKS[teamId] || DEFAULT_PACK;
+  const au = d.autonomy || {};
+  const manager = !o || /^(No team|Team not read)$/.test(o.team) ? NOT_DOCUMENTED : !o.isLead ? o.lead : o.team === o.commandTeam ? 'Khaneil (owner)' : (o.commandLead || 'Khaneil') + ' (' + (o.commandTeam || 'Atlas Command Center') + ')';
+  const profile = { agentId: agent.id, name: agent.name, position: d.title || agent.role || NOT_DOCUMENTED, department: o ? o.team : 'Team not read', manager,
+    authorization: au.level == null ? NOT_DOCUMENTED : 'Level ' + au.level + ' · ' + au.label, authorizationLevel: au.level == null ? null : au.level, status: row.catalog_status,
+    reportsAt: row.reports_at_et, objective: pack.objective, objectiveLabel: OBJECTIVES[pack.objective], focus: pack.focus };
+
+  // Role-specific indicators: the pack's figures, each with its basis. Extras are worked out here from the same reads.
+  const m = Object.fromEntries((d.metrics || []).map((x) => [x.id, x]));
+  const dbWin = 'Last ' + (db.windowDays || 30) + ' days', runWin = f.windows || 'None';
+  const runStatus = !f.linked ? 'not-applicable' : !f.readable ? 'unavailable' : f.partial ? 'partial' : 'available';
+  const dbStatus = databaseStatus(ctx.atlas);
+  const extra = {
+    'failed-runs': metric('failed-runs', 'Failed runs', runStatus === 'available' || runStatus === 'partial' ? f.finished - f.ok : null, 'runs', 'Runs that ended failed, every workflow it runs and owns', runWin, f.runSources || 'GitHub Actions, n8n', at, runStatus),
+    'latest-run': metric('latest-run', 'Latest run', d.workflows && f.readable ? (row.last_run && !/^None|^Not|^No/.test(row.last_run) ? row.last_run.split(' · ')[1] || row.last_run : 'none') : null, 'state', 'Outcome of the newest run seen', runWin, f.runSources || 'GitHub Actions, n8n', at, f.readable ? 'available' : runStatus),
+    'reviews-passed': dbOk ? metric('reviews-passed', 'Reviews passed', db.feedbackPassed || 0, 'reviews', 'Reviews of its runs by another agent or Khaneil that passed (of ' + (db.feedback || 0) + ')', dbWin, 'Atlas database', at, 'available')
+      : metric('reviews-passed', 'Reviews passed', null, 'reviews', 'Reviews of its runs that passed', 'None', 'Atlas database', null, dbStatus, db.note || ''),
+    'verified-memory': dbOk ? metric('verified-memory', 'Verified knowledge items', db.memoryVerified || 0, 'items', 'Memory items Khaneil verified for this agent', 'Now', 'Atlas database', at, 'available')
+      : metric('verified-memory', 'Verified knowledge items', null, 'items', 'Memory items Khaneil verified', 'None', 'Atlas database', null, dbStatus, db.note || ''),
+    'data-completeness': metric('data-completeness', 'Data completeness', d.completeness && d.completeness.pct != null ? d.completeness.pct : null, '%', COMPLETENESS_METHOD, 'This cycle', 'Source health', at, d.completeness && d.completeness.pct != null ? 'available' : 'not-applicable'),
+    'commercial-outcomes': salesMetric(ctx, at),
+  };
+  const pick = (id) => m[id] || extra[id];
+  const kpis = pack.kpis.map(pick).filter(Boolean).map((x) => ({ ...x, basis: basisOfStatus(x.status), basisLabel: BASIS[basisOfStatus(x.status)] }));
+  const catalogKpis = ((d.evaluation && d.evaluation.kpis) || []).map((k) => ({ name: k.name, kind: k.kind, target: k.target, state: k.state, evidence: k.evidence, why: k.why,
+    basis: k.state === 'Met' || k.state === 'Not met' ? 'verified' : 'unavailable', basisLabel: BASIS[k.state === 'Met' || k.state === 'Not met' ? 'verified' : 'unavailable'] }));
+
+  // Contributions: each answers the six questions. Deliverables first (outcomes), then execution (never an outcome).
+  const goalText = (x) => (x.goalArea ? 'A ' + (x.goalPriority || '') + '-priority ' + x.goalArea + ' goal' + (x.goalStatus && x.goalStatus !== 'active' ? ' (' + x.goalStatus + ')' : '') : 'Mission ' + x.mission + ', not linked to a goal');
+  const lessons = dbOk ? (db.memoryLessons || 0) : null;
+  const learnedText = lessons == null ? 'Unavailable: Atlas memory not read' : lessons ? plural(lessons, 'lesson') + ' recorded in Atlas memory this period (' + (db.memoryVerified || 0) + ' verified items in all)' : 'No lesson recorded in Atlas memory';
+  const topRec = recs[0];
+  const contributions = [];
+  for (const x of (work ? db.recentDeliverables || [] : [])) contributions.push({
+    kind: 'deliverable', what: 'Delivered ' + x.key + ' v' + x.version + ' (' + String(x.format).toUpperCase() + ') for mission ' + x.mission, objective: goalText(x),
+    value: x.verified ? 'Verified deliverable' : 'Not verified yet, so not counted as an outcome', learned: learnedText,
+    evidence: 'Atlas database · mission ' + x.mission + ' · deliverable ' + x.key + ' v' + x.version + (x.createdAt ? ' · ' + fmtLocal(x.createdAt, tz) : ''),
+    next: x.verified ? 'Use it in the mission it serves' : 'Review and verify it in Mission Control so it counts', basis: x.verified ? 'verified' : 'reported', basisLabel: BASIS[x.verified ? 'verified' : 'reported'] });
+  if (work && db.tasksCompleted) contributions.push({ kind: 'tasks', what: 'Completed ' + plural(db.tasksCompleted, 'mission task') + ' of ' + db.tasksAssigned + ' assigned', objective: (db.goalTasks || 0) + ' of its tasks belong to a mission that serves a goal',
+    value: 'Task completion ' + Math.round((db.tasksCompleted / Math.max(1, db.tasksAssigned)) * 100) + '%; a completed task is not a verified deliverable', learned: learnedText, evidence: 'Atlas database · mission_tasks · ' + dbWin,
+    next: db.tasksBlocked ? 'Unblock ' + plural(db.tasksBlocked, 'task') : 'None required', basis: 'verified', basisLabel: BASIS.verified });
+  if (f.readable && f.runs) contributions.push({ kind: 'execution', what: 'Ran its workflows ' + plural(f.runs, 'time') + (f.successRate != null ? ', ' + f.successRate + '% of finished runs succeeded' : ''), objective: 'Keeps ' + (o && o.team && !/^No team|not read/i.test(o.team) ? o.team : 'its') + ' work running (' + OBJECTIVES[pack.objective].split(':')[0] + ')',
+    value: 'Execution only: a successful run is not a mission outcome or a business result', learned: learnedText, evidence: f.runSources + ' · ' + runWin,
+    next: topRec ? topRec.text : 'None required', basis: 'verified', basisLabel: BASIS.verified });
+
+  // Alignment: which objective and which goals the evidence connects it to.
+  const goalAreas = {};
+  for (const x of (work ? db.recentDeliverables || [] : [])) if (x.goalArea) goalAreas[x.goalArea] = (goalAreas[x.goalArea] || 0) + 1;
+  const alignment = { objective: pack.objective, objectiveLabel: OBJECTIVES[pack.objective], focus: pack.focus, missions: [...new Set((work ? db.recentDeliverables || [] : []).map((x) => x.mission))],
+    goalAreas: Object.entries(goalAreas).map(([area, n]) => ({ area, deliverables: n })),
+    statements: !dbOk ? [statement('Goal and mission links could not be read: ' + (db.note || 'Atlas database not connected') + '.', 'unavailable', 'Atlas database')]
+      : !work ? [statement('Mission tables are not in the Atlas database yet, so goal and mission links are not recorded.', 'unavailable', 'Atlas database')]
+      : [statement(plural((db.goalTasks || 0) + (db.goalRuns || 0), 'piece') + ' of work linked to a goal (' + (db.goalTasks || 0) + ' mission tasks, ' + (db.goalRuns || 0) + ' runs) in the last ' + db.windowDays + ' days.', 'verified', 'Atlas database · ' + dbWin),
+        statement(plural(db.tasksAssigned || 0, 'mission task') + ' assigned, ' + (db.tasksCompleted || 0) + ' completed, ' + (db.tasksBlocked || 0) + ' blocked, ' + (db.tasksAwaitingApproval || 0) + ' waiting for approval.', 'verified', 'Atlas database · ' + dbWin)],
+    // Progress is its own share of mission work: tasks completed over tasks assigned (mission_tasks), never a guess per goal.
+    progress: !work ? statement('Mission progress: unavailable, because the Atlas database mission tables could not be read.', 'unavailable', dbOk ? 'Mission tables not in the database yet' : 'Atlas database not read')
+      : db.tasksAssigned ? statement('Mission progress: ' + db.tasksCompleted + ' of ' + plural(db.tasksAssigned, 'assigned mission task') + ' completed (' + Math.round((db.tasksCompleted / db.tasksAssigned) * 100) + '%)' + (db.tasksBlocked ? ', ' + db.tasksBlocked + ' blocked' : '') + '. Progress per goal is not scored.', 'verified', 'Atlas database · mission_tasks · ' + dbWin)
+      : statement('Mission progress: no mission tasks assigned in the last ' + db.windowDays + ' days, so there is nothing to measure yet.', 'verified', 'Atlas database · mission_tasks · ' + dbWin) };
+
+  // Impact: operational figures that were read, and business results only where a verified source exists.
+  const val = (x) => (x.value == null ? 'Unavailable' : x.unit === '%' ? x.value + '%' : x.unit === 'USD' ? '$' + Number(x.value).toFixed(2) : String(x.value) + (x.unit && x.unit !== 'state' ? ' ' + x.unit : ''));
+  const impactRow = (x, note) => ({ label: x.label, value: val(x), basis: basisOfStatus(x.status), basisLabel: BASIS[basisOfStatus(x.status)], source: x.source, window: x.window, note: note || x.note || '' });
+  const impact = {
+    operational: [pick('workflow-success-rate'), pick('runs'), pick('tasks-completed'), pick('verified-deliverables'), pick('execution-cost')].filter(Boolean).map((x) => impactRow(x)),
+    business: [impactRow(extra['commercial-outcomes']), impactRow(m['hours-saved'] || metric('hours-saved', 'Estimated hours saved', null, 'hours', '', 'None', 'No documented method', null, 'not-documented'), 'No estimate is shown until Atlas has a documented method')],
+    note: 'A workflow run, a task or a deliverable is not revenue or savings. Business results appear only from a verified source.' };
+
+  // Knowledge and competencies.
+  const knowledge = { memory: dbOk ? { items: db.memoryItems || 0, verified: db.memoryVerified || 0, toCheck: db.memoryToCheck || 0, procedures: db.memoryProcedures || 0, lessons: db.memoryLessons || 0, updatedAt: db.memoryUpdatedAt || null } : null,
+    statements: [dbOk ? statement(plural(db.memoryItems || 0, 'memory item') + ': ' + (db.memoryVerified || 0) + ' verified, ' + (db.memoryToCheck || 0) + ' waiting to be checked, ' + (db.memoryProcedures || 0) + ' trusted procedures, ' + (db.memoryLessons || 0) + ' lessons.', 'verified', 'Atlas database · memory_items')
+      : statement('Agent memory could not be read: ' + (db.note || 'Atlas database not connected') + '.', 'unavailable', 'Atlas database'),
+      dbOk ? statement((db.feedback ? (db.feedbackPassed || 0) + ' of ' + db.feedback + ' reviews of its runs passed' : 'No review of its runs recorded') + ' in the last ' + (db.windowDays || 30) + ' days.', db.feedback ? 'verified' : 'unavailable', 'Atlas database · run_feedback') : null,
+      statement('Competency levels: not assessed yet. Atlas Academy assessments are not recorded, so no knowledge score is shown.', 'unavailable', 'Atlas Academy (not live)')].filter(Boolean),
+    skills: o ? o.skills || [] : [], tools: d.tools || [] };
+
+  // Collaboration.
+  const collaboration = o ? { team: o.team, teamPurpose: o.teamPurpose, manager, isLead: o.isLead, members: o.members, dependsOn: o.dependsOn.length, crossTeamDependsOn: o.dependsOn.filter((x) => x.crossTeam).length,
+    reliedOnBy: o.dependents.length, crossTeamReliedOnBy: o.dependents.filter((x) => x.crossTeam).length, failingDependencies: o.dependsOn.filter((x) => x.failing).map((x) => x.name),
+    links: [...o.dependsOn.slice(0, 6).map((x) => ({ direction: 'Depends on', name: x.name, owner: x.owner, team: x.team, crossTeam: x.crossTeam, health: x.health })), ...o.dependents.slice(0, 6).map((x) => ({ direction: 'Relied on by', name: x.name, owner: x.owner, team: x.team, crossTeam: x.crossTeam, health: '' }))],
+    reviews: dbOk ? statement((db.feedback || 0) + ' reviews of its runs recorded', db.feedback ? 'verified' : 'unavailable', 'Atlas database') : statement('Reviews not read', 'unavailable', 'Atlas database') }
+    : { team: 'Team not read', teamPurpose: '', manager, isLead: false, members: [], dependsOn: 0, crossTeamDependsOn: 0, reliedOnBy: 0, crossTeamReliedOnBy: 0, failingDependencies: [], links: [], reviews: statement('Not read', 'unavailable', '') };
+
+  // Risks, blockers and opportunities, each from a rule with its evidence; plus the autonomy checks not yet met.
+  const failedLatest = !!(row.last_run && /· failed ·/.test(row.last_run));
+  const risks = recs.map((r) => ({ kind: r.rule === 'failed-runs' && failedLatest ? 'blocker' : RISK_KIND[r.rule] || 'risk', priority: r.priority, text: r.text, evidence: r.evidence, rule: r.rule }));
+  // Run sources are covered by their rules; the Atlas database has none, so an unread database is listed here.
+  for (const h of d.health || []) if (h.source === 'Atlas database' && h.status !== 'available') risks.push({ kind: 'risk', priority: 'Medium', text: 'Atlas database ' + h.label.toLowerCase() + ': goals, missions, deliverables and memory are unknown this cycle.', evidence: h.diagnostic, rule: 'source-health' });
+  const order = { blocker: 0, risk: 1, opportunity: 2 };
+  risks.sort((a, b) => order[a.kind] - order[b.kind] || PRIORITY[a.priority] - PRIORITY[b.priority]);
+
+  const actions = recs.map((r, i) => ({ rank: i + 1, priority: r.priority, action: r.text, evidence: r.evidence, rule: r.rule, basis: 'recommendation', basisLabel: BASIS.recommendation, status: 'Suggested, not applied' }));
+  if (au.next != null && au.checks) actions.push({ rank: actions.length + 1, priority: 'Low', action: 'Autonomy: ' + au.verdict, evidence: au.met + ' of ' + au.checks.length + ' readiness checks met', rule: 'autonomy', basis: 'recommendation', basisLabel: BASIS.recommendation, status: 'Khaneil decides' });
+
+  // Executive summary: a verdict and the few points that matter, each with its basis.
+  const verified = (db.deliverablesVerified || 0);
+  const blockers = risks.filter((r) => r.kind === 'blocker').length;
+  const verdict = !f.linked && !dbOk ? 'No evidence this period' : failedLatest || blockers ? 'Needs attention' : work && verified ? 'Delivering verified work' : f.readable && f.runs ? 'Operating; outcomes not yet proven' : 'No evidence this period';
+  const points = [];
+  if (f.readable && f.runs) points.push(statement((d.briefing || [])[0] || ('Ran ' + plural(f.runs, 'time') + '.'), 'verified', f.runSources + ' · ' + runWin));
+  else points.push(statement(!f.linked ? 'No workflow is linked, so there are no runs to count.' : 'Runs could not be read this cycle.', 'unavailable', 'Run sources'));
+  points.push(work ? statement(plural(verified, 'verified deliverable') + ' and ' + plural(db.tasksCompleted || 0, 'completed mission task') + ' in the last ' + db.windowDays + ' days.', 'verified', 'Atlas database')
+    : statement('Deliverables and mission work: ' + (dbOk ? 'not recorded yet (mission tables missing).' : 'not read (' + (db.note || 'Atlas database not connected') + ').'), 'unavailable', 'Atlas database'));
+  const sales = extra['commercial-outcomes'];
+  if (pack.objective !== 'benjaire') points.push(statement('Serves ' + OBJECTIVES[pack.objective].split(':')[0] + '.', 'verified', 'Catalog team'));
+  else if (sales.status === 'available') points.push(statement('Benjaire verified sales, organization-wide: ' + plural(sales.value, 'paid order') + ' in the ' + sales.window.toLowerCase() + ' (' + sales.note + ').', 'verified', sales.source));
+  else points.push(statement('Benjaire verified sales: unavailable. ' + sales.note + '.', 'unavailable', sales.source));
+  if (blockers) points.push(statement(plural(blockers, 'blocker') + ': ' + risks.filter((r) => r.kind === 'blocker')[0].text, 'verified', 'This report'));
+  if (actions[0]) points.push(statement('First action: ' + actions[0].action, 'recommendation', actions[0].evidence));
+  const summary = { verdict, headline: agent.name + ', ' + profile.position + ': ' + verdict.toLowerCase() + '.', points };
+
+  // Evidence and provenance.
+  const evidence = { sources: (d.health || []).map((h) => ({ source: h.source, status: h.label, window: h.window, detail: h.diagnostic, links: (h.evidence || []).map((e) => ({ label: e.label, url: e.url })) })),
+    completeness: d.completeness || null, rules: ['A workflow run is execution, never a mission outcome or a business result.', 'Revenue, savings and knowledge scores appear only from a verified source; otherwise they read Unavailable. Mission progress is tasks completed over tasks assigned.', 'Suggestions are recommendations; nothing was changed by this report.', 'No AI wrote this report: every line comes from the records listed here.'],
+    reportId: d.reportId, generatedAt: at };
+
+  // Appendix: the repetitive execution detail, condensed.
+  const appendix = { workflows: (d.workflows || []).map((w) => ({ name: w.name, source: w.source, owner: w.owner, state: w.state, runs: w.read ? w.runs : null, failed: w.read ? w.bad : null, rate: w.rate || '', last: w.last || '' })),
+    schedules: row.schedules_et, runsSeen: row.runs_seen, window: row.window, median: row.median_duration, longest: row.longest_duration, busiest: row.busiest_hours_et, mix: d.mix, days: d.days, stale: row.stale_flags,
+    autonomy: au.checks ? au.checks.map((k) => ({ check: k.label, state: k.state, evidence: k.evidence })) : [] };
+
+  return { schema: INTEL_SCHEMA, producer: PRODUCER, repository: REPOSITORY, type: REPORT_TYPE, reportId: d.reportId, generatedAt: at, names: intelligenceNames(agent.name),
+    profile, summary, alignment, kpis, catalogKpis, contributions, impact, knowledge, collaboration, risks, actions, evidence, appendix };
+}
 
 // ---------------------------------------------------------------- the cycle
 
@@ -1040,6 +1244,265 @@ function buildPdf(c) {
   return { bytes: Buffer.from(out, 'latin1'), pages: pages.length };
 }
 
+// ---------------------------------------------------------------- Intelligence Report PDF (one agent, Letter)
+// The approved Atlas look: forest-green band, cream pages, gold rules and numbers (src/styles/tokens.css).
+// Standard PDF fonts only (Helvetica, Times-Bold), measured with their real widths so lines wrap cleanly,
+// with bookmarks for the ten sections so the Library's PDF viewer can jump between them.
+const INK = { forest900: '#14251E', forest800: '#1C3027', forest700: '#294237', forest600: '#314636', ink: '#20372C', ink2: '#4D6054', ink3: '#6A7B6F', onDark: '#E9ECDF', onDark2: '#A9B3A5',
+  gold: '#D0AD69', goldDeep: '#7D5F25', goldSoft: '#F1E7D2', ivory: '#F7F4EC', ivory2: '#EFEADD', line: '#DED8C8', good: '#4F7A52', warn: '#B0832D', bad: '#A4483A', unknown: '#8A948A', white: '#FFFFFF' };
+const BASIS_COLOR = { verified: INK.good, reported: INK.warn, estimate: INK.goldDeep, recommendation: INK.forest600, unavailable: INK.unknown };
+// Glyph widths (1/1000 em) for characters 32-126: Helvetica, Helvetica-Bold, Times-Bold.
+const AFM = {
+  F1: [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584],
+  F2: [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584],
+  F3: [250, 333, 555, 500, 500, 1000, 833, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 930, 722, 667, 722, 722, 667, 611, 778, 778, 389, 500, 778, 667, 944, 722, 778, 611, 778, 722, 556, 667, 722, 722, 1000, 722, 722, 667, 333, 278, 333, 581, 500, 333, 500, 556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722, 500, 500, 444, 394, 220, 394, 520],
+};
+/** Text in the PDF's WinAnsi encoding: curly quotes, dashes and bullets kept; anything else outside Latin-1 becomes '?'. */
+const WIN = { '‘': '\x91', '’': '\x92', '“': '\x93', '”': '\x94', '–': '\x96', '—': '\x97', '•': '\x95', '…': '\x85', '→': '->', '≥': '>=', '≤': '<=' };
+const winAnsi = (s) => String(s == null ? '' : s).replace(/[‘’“”–—•…→≥≤]/g, (ch) => WIN[ch]).replace(/[^\x20-\x7E\x85\x91-\x97\xA0-\xFF]/g, '?');
+
+/**
+ * The scorecard on page one and at the top of the Intelligence Report tab (Khaneil picked layout B, 2026-12-15):
+ * six blocks, what needs attention and the next actions. Built only from figures already in the report.
+ */
+function scorecardOf(d, I) {
+  const m = (id) => (d.metrics || []).find((x) => x.id === id);
+  const fig = (x) => (!x || x.value == null ? null : x.unit === '%' ? x.value + '%' : x.unit === 'USD' ? '$' + Number(x.value).toFixed(2) : String(x.value));
+  const tile = (label, x) => { const v = fig(x); return { label, value: v == null ? '-' : v, missing: v == null, chip: !x ? 'Not in report' : x.status === 'available' ? 'Verified' : x.statusLabel || x.status, tone: !x ? 'unavailable' : x.status === 'available' ? 'verified' : 'unavailable' }; };
+  const kp = ((d.evaluation || {}).kpis) || [];
+  const notMet = kp.filter((k) => k.state === 'Not met'), met = kp.filter((k) => k.state === 'Met').length;
+  const sales = (I.kpis || []).find((k) => k.id === 'commercial-outcomes');
+  const cp = d.completeness;
+  const tiles = [tile('Runs', m('runs')), tile('Success', m('workflow-success-rate')), tile('Verified deliverables', m('verified-deliverables')),
+    { label: 'KPIs met', value: kp.length ? met + ' / ' + kp.length : '-', missing: !kp.length, chip: kp.length ? (notMet.length ? notMet.length + ' not met' : (kp.length - met) + ' not scored') : 'None in catalog', tone: notMet.length ? 'bad' : 'unavailable' },
+    sales ? { label: 'Sales', value: sales.value == null ? '-' : String(sales.value), missing: sales.value == null, chip: sales.basisLabel || BASIS[sales.basis], tone: sales.basis } : tile('Open blockers', m('open-blockers')),
+    { label: 'Data', value: cp && cp.pct != null ? cp.pct + '%' : '-', missing: !cp || cp.pct == null, chip: cp ? cp.read + ' of ' + cp.of + ' sources' : 'Not measured', tone: cp && cp.pct === 100 ? 'verified' : 'reported' }];
+  const badSources = (d.health || []).filter((h) => h.status !== 'available');
+  const attention = [...(I.risks || []).filter((x) => x.kind !== 'opportunity').map((x) => ({ tag: x.kind === 'blocker' ? 'Blocker' : 'Risk', tone: x.kind === 'blocker' ? 'bad' : 'warn', text: x.text })),
+    ...(notMet.length ? [{ tag: 'KPIs', tone: 'bad', text: plural(notMet.length, 'KPI') + ' not met: ' + notMet.map((k) => k.name).join(', ') }] : []),
+    ...badSources.map((h) => ({ tag: 'Data', tone: 'warn', text: h.source + ': ' + h.label + (h.diagnostic ? '. ' + h.diagnostic : '') }))];
+  const actions = (I.actions || []).slice(0, 4).map((x, n) => ({ tag: (n + 1) + '. ' + x.priority, tone: x.priority === 'High' ? 'bad' : x.priority === 'Medium' ? 'warn' : 'ink2', text: x.action }));
+  return { tiles, attention, actions };
+}
+
+function buildIntelligencePdf(c) {
+  const row = c.agents[0], d = (c.details || {})[row.agent_id] || {}, I = d.intelligence;
+  if (!I) throw new Error('No intelligence model for ' + row.agent);
+  const tz = c.tz || DEFAULT_TZ, P = INK;
+  const W = 612, H = 792, X0 = 48, X1 = W - 48, CW = X1 - X0, BOTTOM = 58;
+  const pages = []; let ops = [], y = 0;
+  const marks = []; // [title, page index, y] for bookmarks
+  const esc = (s) => winAnsi(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const rgb = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(' ');
+  const n1 = (v) => v.toFixed(1);
+  const widthOf = (s, size, font) => { const t = AFM[font || 'F1']; let w = 0; for (const ch of winAnsi(s)) { const cc = ch.charCodeAt(0); w += cc >= 32 && cc <= 126 ? t[cc - 32] : cc === 0x97 ? 1000 : 556; } return (w * size) / 1000; };
+  const fit = (s, size, maxW, font) => { let t = winAnsi(s); if (widthOf(t, size, font) <= maxW) return t; while (t.length > 1 && widthOf(t + '...', size, font) > maxW) t = t.slice(0, -1); return t.trimEnd() + '...'; };
+  const wrap = (s, size, maxW, font) => { const lines = []; for (const para of String(s == null ? '' : s).split('\n')) { let cur = ''; for (const w of para.split(/\s+/).filter(Boolean)) { const t = cur ? cur + ' ' + w : w; if (widthOf(t, size, font) > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } lines.push(cur); } return lines.length ? lines : ['']; };
+  const text = (x, yy, s, size, font, color, spacing) => ops.push('BT /' + (font || 'F1') + ' ' + size + ' Tf ' + (spacing ? spacing + ' Tc ' : '') + rgb(color || P.ink) + ' rg ' + n1(x) + ' ' + n1(yy) + ' Td (' + esc(s) + ') Tj ' + (spacing ? '0 Tc ' : '') + 'ET');
+  const textR = (xr, yy, s, size, font, color) => text(xr - widthOf(s, size, font), yy, s, size, font, color);
+  const textC = (cx, yy, s, size, font, color) => text(cx - widthOf(s, size, font) / 2, yy, s, size, font, color);
+  const caps = (x, yy, s, size, color) => text(x, yy, String(s).toUpperCase(), size, 'F2', color, 0.9);
+  const rect = (x, yy, w, h, color) => ops.push(rgb(color) + ' rg ' + [x, yy, w, h].map(n1).join(' ') + ' re f');
+  const line = (x1, y1, x2, y2, color, lw) => ops.push('q ' + rgb(color) + ' RG ' + (lw || 0.6) + ' w ' + [x1, y1].map(n1).join(' ') + ' m ' + [x2, y2].map(n1).join(' ') + ' l S Q');
+  const rrPath = (x, yy, w, h, r) => { r = Math.min(r, h / 2, w / 2); const k = 0.5523 * r; return [x + r, yy].map(n1).join(' ') + ' m ' + [x + w - r, yy].map(n1).join(' ') + ' l ' + [x + w - r + k, yy, x + w, yy + r - k, x + w, yy + r].map(n1).join(' ') + ' c ' + [x + w, yy + h - r].map(n1).join(' ') + ' l ' + [x + w, yy + h - r + k, x + w - r + k, yy + h, x + w - r, yy + h].map(n1).join(' ') + ' c ' + [x + r, yy + h].map(n1).join(' ') + ' l ' + [x + r - k, yy + h, x, yy + h - r + k, x, yy + h - r].map(n1).join(' ') + ' c ' + [x, yy + r].map(n1).join(' ') + ' l ' + [x, yy + r - k, x + r - k, yy, x + r, yy].map(n1).join(' ') + ' c'; };
+  const rr = (x, yy, w, h, r, fill, stroke) => ops.push((fill ? rgb(fill) + ' rg ' : '') + (stroke ? rgb(stroke) + ' RG 0.7 w ' : '') + rrPath(x, yy, w, h, r) + ' ' + (fill && stroke ? 'B' : fill ? 'f' : 'S'));
+  const circlePath = (cx, cy, r) => { const k = 0.5523 * r; return [cx + r, cy].map(n1).join(' ') + ' m ' + [cx + r, cy + k, cx + k, cy + r, cx, cy + r].map(n1).join(' ') + ' c ' + [cx - k, cy + r, cx - r, cy + k, cx - r, cy].map(n1).join(' ') + ' c ' + [cx - r, cy - k, cx - k, cy - r, cx, cy - r].map(n1).join(' ') + ' c ' + [cx + k, cy - r, cx + r, cy - k, cx + r, cy].map(n1).join(' ') + ' c'; };
+  const dot = (cx, cy, r, color) => ops.push(rgb(color) + ' rg ' + circlePath(cx, cy, r) + ' f');
+  /** A small rounded label, e.g. a basis or a status; returns its width. */
+  const chip = (x, yy, label, color, solid) => { const w = widthOf(label, 6.5, 'F2') + 10; rr(x, yy - 2.5, w, 10.5, 5, solid ? color : P.white, color); text(x + 5, yy + 0.6, label, 6.5, 'F2', solid ? P.white : color); return w; };
+  const basisChip = (x, yy, basis) => chip(x, yy, BASIS[basis] || basis, BASIS_COLOR[basis] || P.unknown, false);
+
+  // Portrait: the agent's own Atlas profile picture in a gold ring; initials only when there is none.
+  const images = []; const portraitB64 = (c.portraits || {})[row.agent_id];
+  if (portraitB64) { try { const buf = Buffer.from(String(portraitB64), 'base64'), info = jpegInfo(buf); if (info && (info.comps === 3 || info.comps === 1)) images.push({ name: 'Im1', buf, ...info }); } catch (e) { /* initials */ } }
+  const initials = winAnsi(row.agent).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+  const header = () => { rect(0, 0, W, H, P.ivory); if (!pages.length) return; caps(X0, H - 32, PRODUCER, 6.5, P.goldDeep); textR(X1, H - 32, row.agent + ' — ' + REPORT_TYPE, 7, 'F1', P.ink3); line(X0, H - 40, X1, H - 40, P.gold, 0.6); };
+  const newPage = () => { if (ops.length) pages.push(ops); ops = []; header(); y = H - 62; };
+  const need = (h) => { if (y - h < BOTTOM) newPage(); };
+  const para = (s, size, font, color, x, maxW, lead) => { size = size || 9; x = x == null ? X0 : x; maxW = maxW || X1 - x; lead = lead || size * 1.42; for (const l of wrap(s, size, maxW, font)) { need(lead); text(x, y, l, size, font, color || P.ink2); y -= lead; } };
+  let secNo = 0;
+  const section = (id, keep) => { const s = SECTIONS.find((x) => x[0] === id); secNo++; need(46 + (keep || 0)); y -= 14; const num = String(secNo).padStart(2, '0');
+    text(X0, y, num, 15, 'F3', P.gold); text(X0 + 28, y, s[1], 15, 'F3', P.forest800); marks.push([s[1], pages.length, y + 18]); y -= 8; line(X0, y, X1, y, P.gold, 0.5); y -= 16; };
+  const subhead = (s, keep) => { need(20 + (keep || 0)); caps(X0, y, s, 7, P.goldDeep); y -= 13; };
+  /** A statement line: basis chip on the left, text wrapped beside it, evidence in small grey under it. */
+  const stmt = (st) => { const lines = wrap(st.text, 8.8, CW - 104, 'F1'); const ev = st.evidence ? wrap('Evidence: ' + st.evidence, 6.8, CW - 104, 'F1') : [];
+    need(lines.length * 12.5 + ev.length * 9 + 6); basisChip(X0, y, st.basis); lines.forEach((l, i) => text(X0 + 100, y - i * 12.5, l, 8.8, 'F1', P.ink)); y -= lines.length * 12.5; ev.forEach((l) => { text(X0 + 100, y + 1.5, l, 6.8, 'F1', P.ink3); y -= 9; }); y -= 5; };
+  /** A table whose cells wrap; cols: [{t, w, font, color(row)}], rows: arrays. */
+  const table = (cols, rows, opts) => { opts = opts || {}; const size = opts.size || 7.6, lead = size * 1.3;
+    const headH = 17; need(headH + 16); rect(X0, y - headH + 11, CW, headH, P.ivory2); let x = X0; for (const col of cols) { caps(x + 5, y - 1.5, col.t, 6.2, P.forest700); x += col.w; } y -= headH - 4;
+    rows.forEach((r) => { const cells = cols.map((col, j) => wrap(r[j] == null ? '' : String(r[j]), size, col.w - 10, col.font || (j === 0 ? 'F2' : 'F1')).slice(0, opts.maxLines || 4)); const hh = Math.max(...cells.map((l) => l.length)) * lead + 6;
+      need(hh); let xx = X0; cells.forEach((ls, j) => { const col = cols[j], color = col.color ? col.color(r) : null; ls.forEach((l, k) => text(xx + 5, y - 2 - k * lead, l, size, col.font || (j === 0 ? 'F2' : 'F1'), color || (j === 0 ? P.ink : P.ink2))); xx += col.w; });
+      y -= hh; line(X0, y + 4, X1, y + 4, P.line, 0.5); });
+    y -= 6; };
+
+  // ------------------------------------------------------------ page 1: the profile band
+  newPage();
+  const bandH = 232; rect(0, H - bandH, W, bandH, P.forest900); rect(0, H - bandH - 3, W, 3, P.gold);
+  caps(X0, H - 40, PRODUCER, 7.5, P.gold); textR(X1, H - 40, REPORT_TYPE.toUpperCase(), 7, 'F2', P.onDark2);
+  line(X0, H - 50, X1, H - 50, P.forest600, 0.6);
+  const pcx = X0 + 52, pcy = H - 112, pr = 48;
+  dot(pcx, pcy, pr + 3.5, P.gold);
+  if (images.length) ops.push('q ' + circlePath(pcx, pcy, pr) + ' W n ' + n1(2 * pr) + ' 0 0 ' + n1(2 * pr) + ' ' + n1(pcx - pr) + ' ' + n1(pcy - pr) + ' cm /Im1 Do Q');
+  else { dot(pcx, pcy, pr, P.forest700); textC(pcx, pcy - 9, initials, 26, 'F3', P.gold); }
+  const nx = X0 + 124;
+  text(nx, H - 94, fit(row.agent, 28, X1 - nx, 'F3'), 28, 'F3', P.white);
+  text(nx, H - 114, fit(I.profile.position, 12, X1 - nx, 'F1'), 12, 'F1', P.onDark);
+  text(nx, H - 131, fit(I.profile.department + (I.profile.focus ? ' · ' + I.profile.focus : ''), 8.5, X1 - nx, 'F1'), 8.5, 'F1', P.onDark2);
+  const grid = [['Department', I.profile.department], ['Reporting manager', I.profile.manager], ['Authorization', I.profile.authorization], ['Report date', fmtDay(c.nowMs, tz)]];
+  const gw = CW / 4; grid.forEach(([k, v], i) => { const gx = X0 + i * gw; if (i) line(gx - 6, H - 220, gx - 6, H - 178, P.forest600, 0.6); caps(gx, H - 186, k, 6.2, P.gold); wrap(v, 8.6, gw - 14, 'F2').slice(0, 2).forEach((l, j) => text(gx, H - 200 - j * 11, l, 8.6, 'F2', P.onDark)); });
+  y = H - bandH - 30;
+  // Verdict and headline.
+  const vColor = /^Needs/.test(I.summary.verdict) ? P.bad : /^Delivering/.test(I.summary.verdict) ? P.good : /^Operating/.test(I.summary.verdict) ? P.warn : P.unknown;
+  chip(X0, y, I.summary.verdict.toUpperCase(), vColor, true);
+  textR(X1, y + 1, 'Report ' + I.reportId + ' · ' + fmtStamp(c.nowMs, tz), 6.8, 'F1', P.ink3);
+  y -= 18;
+  if (c.note) para(c.note, 8.5, 'F2', P.warn);
+  // Scorecard (the same six blocks, attention and actions as the Intelligence Report tab, Khaneil's pick B).
+  const kv = (k) => (k.value == null ? 'Unavailable' : k.unit === '%' ? k.value + '%' : k.unit === 'USD' ? '$' + Number(k.value).toFixed(2) : k.unit === 'state' ? String(k.value).replace(/^./, (ch) => ch.toUpperCase()) : String(k.value));
+  const sc = scorecardOf(d, I);
+  const tw = (CW - 5 * 8) / 6;
+  need(70); sc.tiles.forEach((t, i) => { const tx = X0 + i * (tw + 8); rr(tx, y - 52, tw, 58, 6, P.white, P.line); rect(tx + 8, y - 1, 18, 2, P.gold);
+    text(tx + 8, y - 12, fit(t.label, 6.8, tw - 14, 'F2'), 6.8, 'F2', P.ink2);
+    const vs = t.value.length > 7 ? 12 : 18; text(tx + 8, y - 32, fit(t.value, vs, tw - 14, 'F3'), vs, 'F3', t.missing ? P.unknown : P.forest800);
+    chip(tx + 8, y - 46, fit(t.chip, 6.5, tw - 26, 'F2'), BASIS_COLOR[t.tone] || P[t.tone] || P.unknown, false); });
+  y -= 70;
+  // Needs attention beside next actions.
+  const half = (CW - 12) / 2, boxLines = (items, w) => items.map((x) => { const l = wrap(x.text, 7.8, w - 80, 'F1'); return l.length > 3 ? [...l.slice(0, 2), fit(l[2] + ' ' + l.slice(3).join(' '), 7.8, w - 80, 'F1')] : l; });
+  const att = sc.attention.length ? sc.attention : [{ tag: 'None', tone: 'good', text: 'Nothing needs attention this cycle.' }];
+  const act = sc.actions.length ? sc.actions : [{ tag: '-', tone: 'unknown', text: 'No suggestions in this report.' }];
+  const la = boxLines(att, half), lb = boxLines(act, half);
+  const bh = (ls) => 24 + ls.reduce((n, l) => n + l.length * 10 + 4, 0);
+  const boxH = Math.max(bh(la), bh(lb)); need(boxH + 10);
+  [[X0, 'Needs attention', att, la], [X0 + half + 12, 'Next actions · nothing applied', act, lb]].forEach(([bx, title, items, ls]) => {
+    rr(bx, y - boxH + 8, half, boxH, 6, P.white, P.line); caps(bx + 10, y - 6, title, 6.5, P.goldDeep); let yy = y - 22;
+    items.forEach((x, n) => { text(bx + 10, yy, fit(x.tag, 7, 54, 'F2'), 7, 'F2', P[x.tone] || P.ink2); ls[n].forEach((l, k) => text(bx + 66, yy - k * 10, l, 7.8, 'F1', P.ink)); yy -= ls[n].length * 10 + 4; }); });
+  y -= boxH + 8;
+
+  // ------------------------------------------------------------ the ten sections
+  section('summary');
+  para(I.summary.headline, 10.5, 'F3', P.forest800); y -= 4;
+  I.summary.points.forEach(stmt);
+
+  section('alignment', 40);
+  stmt({ text: I.alignment.objectiveLabel + '. Focus: ' + I.alignment.focus + '.', basis: 'verified', evidence: 'Team in src/catalog/essentialRoles.ts and the catalog on main' });
+  I.alignment.statements.forEach(stmt);
+  if (I.alignment.missions.length) stmt({ text: 'Missions served: ' + I.alignment.missions.join(', ') + (I.alignment.goalAreas.length ? '. Goal areas: ' + I.alignment.goalAreas.map((g) => g.area + ' (' + g.deliverables + ')').join(', ') : '') + '.', basis: 'verified', evidence: 'Atlas database · mission deliverables' });
+  stmt(I.alignment.progress);
+
+  section('kpis', 60);
+  para('Measured against ' + (I.profile.department || 'its role') + ' indicators, not a single yardstick for every agent.', 8, 'F1', P.ink3); y -= 2;
+  table([{ t: 'Indicator', w: 140 }, { t: 'Value', w: 78, font: 'F2', color: (r) => (r[1] === 'Unavailable' ? P.unknown : P.forest800) }, { t: 'Basis', w: 92, color: (r) => BASIS_COLOR[r[5]] }, { t: 'Window · source', w: CW - 310 }],
+    I.kpis.map((k) => [k.label, kv(k), k.basisLabel, k.window + ' · ' + k.source + (k.note ? '. ' + k.note : ''), '', k.basis]));
+  if (I.catalogKpis.length) { subhead('Catalog KPIs, judged only on evidence', 30);
+    table([{ t: 'KPI', w: 150 }, { t: 'Target', w: 130 }, { t: 'Status', w: 70, font: 'F2', color: (r) => (r[2] === 'Met' ? P.good : r[2] === 'Not met' ? P.bad : P.unknown) }, { t: 'Evidence', w: CW - 350 }],
+      I.catalogKpis.map((k) => [k.name, k.target, k.state, k.evidence + (k.why ? '. ' + k.why : '')])); }
+  // Trend chart: runs per day, only when there is something to draw.
+  const days = d.days || [], max = Math.max(0, ...days.map((v) => v.ok + v.bad + v.other));
+  if (d.readable && max) {
+    subhead('Runs per day, last ' + days.length + ' days (New York) · execution, not outcomes', 110);
+    const ch = 70, y0 = y - ch - 6, bw = CW / days.length;
+    for (const t of [...new Set([Math.round(max / 2), max])].filter((v) => v > 0)) { const gy = y0 + (t / max) * ch; line(X0, gy, X1, gy, P.line, 0.4); textR(X0 - 4, gy - 2, String(t), 6, 'F1', P.ink3); }
+    line(X0, y0, X1, y0, P.ink3, 0.6);
+    days.forEach((v, i) => { let yy = y0; for (const [n, col] of [[v.ok, P.good], [v.bad, P.bad], [v.other, P.unknown]]) { if (!n) continue; const hh = (n / max) * ch; rect(X0 + i * bw + bw * 0.22, yy, bw * 0.56, hh, col); yy += hh; }
+      if (i % 2 === 0) textC(X0 + i * bw + bw / 2, y0 - 9, v.label, 5.8, 'F1', P.ink3); });
+    let lx = X0; for (const [lab, col] of [['Succeeded', P.good], ['Failed', P.bad], ['Other', P.unknown]]) { rect(lx, y0 - 21, 6, 6, col); text(lx + 9, y0 - 20, lab, 6.5, 'F1', P.ink3); lx += 56; }
+    y = y0 - 32;
+  } else para('No trend chart: ' + (d.state === 'no-workflow' ? 'no workflow is linked.' : !d.readable ? 'runs could not be read this cycle.' : 'no runs in the last ' + days.length + ' days.'), 7.6, 'F1', P.ink3);
+
+  section('accomplishments', 50);
+  if (!I.contributions.length) stmt({ text: 'No verified accomplishment or deliverable in this period.', basis: 'unavailable', evidence: (d.database && d.database.connected ? 'Atlas database read: nothing recorded' : 'Atlas database not read') });
+  for (const k of I.contributions) {
+    const rows = [['What was accomplished', k.what], ['Objective advanced', k.objective], ['Value created', k.value], ['What it learned', k.learned], ['Evidence', k.evidence], ['What should happen next', k.next]];
+    const hs = rows.map(([, v]) => wrap(v, 8, CW - 150, 'F1').length * 11 + 3); const hh = hs.reduce((a, b) => a + b, 0) + 26;
+    need(Math.min(hh, 300)); const top = y; rr(X0, y - hh + 12, CW, hh, 6, P.white, P.line); rect(X0, y - hh + 12, 3, hh, BASIS_COLOR[k.basis]);
+    basisChip(X0 + 12, y, k.basis); caps(X0 + 18 + widthOf(BASIS[k.basis], 6.5, 'F2') + 10, y + 0.5, k.kind === 'execution' ? 'Execution' : k.kind === 'tasks' ? 'Mission tasks' : 'Deliverable', 6, P.ink3); y -= 16;
+    rows.forEach(([lab, v], i) => { text(X0 + 12, y, lab, 7.2, 'F2', P.ink3); wrap(v, 8, CW - 150, 'F1').forEach((l, j) => text(X0 + 138, y - j * 11, l, 8, 'F1', P.ink)); y -= hs[i]; });
+    y = top - hh - 2;
+  }
+
+  section('impact', 50);
+  subhead('Operational');
+  table([{ t: 'Measure', w: 150 }, { t: 'Value', w: 80, font: 'F2' }, { t: 'Basis', w: 92, color: (r) => BASIS_COLOR[r[4]] }, { t: 'Source', w: CW - 322 }], I.impact.operational.map((x) => [x.label, x.value, x.basisLabel, x.source + ' · ' + x.window, x.basis]));
+  subhead('Business');
+  table([{ t: 'Measure', w: 150 }, { t: 'Value', w: 80, font: 'F2', color: () => P.unknown }, { t: 'Basis', w: 92, color: (r) => BASIS_COLOR[r[4]] }, { t: 'Why', w: CW - 322 }], I.impact.business.map((x) => [x.label, x.value, x.basisLabel, x.note, x.basis]));
+  para(I.impact.note, 7.6, 'F1', P.ink3);
+
+  section('knowledge', 40);
+  I.knowledge.statements.forEach(stmt);
+  if (I.knowledge.skills.length || I.knowledge.tools.length) para([I.knowledge.skills.length ? 'Skills: ' + I.knowledge.skills.join(', ') : '', I.knowledge.tools.length ? 'Tools: ' + I.knowledge.tools.slice(0, 8).join(', ') : ''].filter(Boolean).join(' · '), 7.8, 'F1', P.ink2);
+
+  section('collaboration', 40);
+  const cb = I.collaboration;
+  para(cb.team + (cb.teamPurpose ? ': ' + cb.teamPurpose : '') + ' ' + (cb.isLead ? 'Leads the team' : 'Reports to ' + cb.manager) + (cb.members.length ? '; works alongside ' + cb.members.join(', ') : '') + '.', 8.6, 'F1', P.ink);
+  y -= 2;
+  stmt({ text: 'Depends on ' + plural(cb.dependsOn, 'catalog entry') + ' (' + cb.crossTeamDependsOn + ' in other teams); relied on by ' + plural(cb.reliedOnBy, 'entry') + ' (' + cb.crossTeamReliedOnBy + ' in other teams).' + (cb.failingDependencies.length ? ' Failing now: ' + cb.failingDependencies.join(', ') + '.' : ''), basis: 'verified', evidence: 'Catalog dependencies on main' });
+  if (cb.links.length) table([{ t: 'Link', w: 80 }, { t: 'Catalog entry', w: 150 }, { t: 'Owner · team', w: 150 }, { t: 'Health this cycle', w: CW - 380 }], cb.links.map((l) => [l.direction, l.name, l.owner + ' · ' + l.team + (l.crossTeam ? ' (other team)' : ''), l.health || '-']));
+
+  section('risks', 40);
+  if (!I.risks.length) para('No risk, blocker or opportunity found by the rules this cycle.', 8.4, 'F1', P.ink2);
+  for (const r of I.risks) { const col = r.kind === 'blocker' ? P.bad : r.kind === 'risk' ? P.warn : P.good; const ls = wrap(r.text, 8.6, CW - 104, 'F1'), ev = wrap('Evidence: ' + r.evidence, 6.8, CW - 104, 'F1');
+    need(ls.length * 12 + ev.length * 9 + 6); chip(X0, y, r.kind.toUpperCase(), col, true); text(X0 + 62, y + 0.6, r.priority, 6.5, 'F2', P.ink3); ls.forEach((l, i) => text(X0 + 100, y - i * 12, l, 8.6, 'F1', P.ink)); y -= ls.length * 12; ev.forEach((l) => { text(X0 + 100, y + 1.5, l, 6.8, 'F1', P.ink3); y -= 9; }); y -= 5; }
+
+  section('actions', 40);
+  if (!I.actions.length) para('No action suggested by the rules this cycle.', 8.4, 'F1', P.ink2);
+  for (const a of I.actions) { const ls = wrap(a.action, 8.8, CW - 70, 'F1'), ev = wrap(a.status + ' · ' + a.evidence, 6.8, CW - 70, 'F1');
+    need(ls.length * 12.5 + ev.length * 9 + 8); dot(X0 + 10, y + 3, 10, P.forest800); textC(X0 + 10, y, String(a.rank), 9, 'F3', P.gold);
+    text(X0 + 28, y + 0.6, a.priority.toUpperCase(), 6.5, 'F2', a.priority === 'High' ? P.bad : a.priority === 'Medium' ? P.warn : P.ink3);
+    ls.forEach((l, i) => text(X0 + 70, y - i * 12.5, l, 8.8, 'F1', P.ink)); y -= ls.length * 12.5; ev.forEach((l) => { text(X0 + 70, y + 1.5, l, 6.8, 'F1', P.ink3); y -= 9; }); y -= 8; }
+
+  section('evidence', 60);
+  const cp = I.evidence.completeness;
+  para('Data completeness ' + (cp && cp.pct != null ? cp.pct + '% (' + cp.label + ')' : 'not applicable') + '. ' + ((cp && cp.method) || ''), 7.8, 'F1', P.ink2); y -= 2;
+  table([{ t: 'Source', w: 110 }, { t: 'Status', w: 86, color: (r) => (r[1] === 'Available' ? P.good : /^Partly|^Stale/.test(r[1]) ? P.warn : P.bad) }, { t: 'Window', w: 120 }, { t: 'What was read', w: CW - 316 }], I.evidence.sources.map((s2) => [s2.source, s2.status, s2.window, s2.detail]));
+  for (const r of I.evidence.rules) { const ls = wrap(r, 7.6, CW - 14, 'F1'); need(ls.length * 10 + 2); dot(X0 + 3, y + 2.5, 1.6, P.gold); ls.forEach((l, i) => text(X0 + 12, y - i * 10, l, 7.6, 'F1', P.ink2)); y -= ls.length * 10 + 2; }
+  para('Report ' + I.reportId + ' · data format ' + INTEL_SCHEMA + ' · the same figures are in the Intelligence Workbook (XLSX) and Intelligence Data (JSON) of this run.', 6.8, 'F1', P.ink3);
+
+  // ------------------------------------------------------------ operational appendix
+  newPage();
+  text(X0, y, 'Operational appendix', 15, 'F3', P.forest800); marks.push(['Operational appendix', pages.length, y + 18]); y -= 8; line(X0, y, X1, y, P.gold, 0.5); y -= 14;
+  para('Condensed execution detail behind the indicators above. Runs show that work executed, not that it succeeded as a mission or a business result.', 7.8, 'F1', P.ink3); y -= 2;
+  const A = I.appendix;
+  if (A.workflows.length) table([{ t: 'Workflow', w: 150 }, { t: 'Source · state', w: 100 }, { t: 'Runs', w: 40 }, { t: 'Failed', w: 42 }, { t: 'Success', w: 50 }, { t: 'Latest', w: CW - 382 }],
+    A.workflows.map((w) => [w.name, w.source + ' · ' + w.state, w.runs == null ? '-' : w.runs, w.failed == null ? '-' : w.failed, w.rate || '-', w.last || '-']), { size: 7, maxLines: 3 });
+  else para('No workflow linked.', 7.8, 'F1', P.ink2);
+  const facts = [['Runs seen', A.runsSeen], ['Window', A.window], ['Median / longest run', (A.median || '-') + ' / ' + (A.longest || '-')], ['Busiest hours', A.busiest], ['How runs start', 'Scheduled ' + A.mix.scheduled + ' · event ' + A.mix.event + ' · by hand ' + A.mix.manual + ' · other ' + A.mix.other], ['Schedules', A.schedules], ['Data warnings', A.stale]];
+  subhead('Run figures', 40);
+  for (const [k, v] of facts) { const ls = wrap(String(v == null ? '' : v), 7.6, CW - 130, 'F1'); need(ls.length * 10 + 3); text(X0, y, k, 7.2, 'F2', P.ink3); ls.forEach((l, i) => text(X0 + 128, y - i * 10, l, 7.6, 'F1', P.ink)); y -= ls.length * 10 + 3; }
+  if (A.autonomy.length) { subhead('Autonomy readiness (Khaneil decides any change)', 40);
+    table([{ t: 'Check', w: 220 }, { t: 'Status', w: 60, font: 'F2', color: (r) => (r[1] === 'Met' ? P.good : r[1] === 'Not met' ? P.bad : P.unknown) }, { t: 'Evidence', w: CW - 280 }], A.autonomy.map((k) => [k.check, k.state, k.evidence]), { size: 7 }); }
+  pages.push(ops);
+
+  // ------------------------------------------------------------ footers, objects, bookmarks
+  pages.forEach((p, i) => { ops = p; line(X0, 40, X1, 40, P.line, 0.5); text(X0, 28, PRODUCER + ' · Filed in the ' + REPOSITORY + ' · No AI wrote this report', 6.5, 'F1', P.ink3); textR(X1, 28, 'Page ' + (i + 1) + ' of ' + pages.length, 6.8, 'F2', P.ink3); });
+  const objs = [];
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R /Outlines OUTLINES /PageMode /UseOutlines >>';
+  objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  objs[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>';
+  let next = 6; const imgId = images.length ? next++ : 0;
+  if (images.length) { const im = images[0]; objs[imgId] = '<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /' + (im.comps === 1 ? 'DeviceGray' : 'DeviceRGB') + ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.buf.length + ' >>\nstream\n' + im.buf.toString('latin1') + '\nendstream'; }
+  const pageIds = [];
+  pages.forEach((p) => { const pid = next++, cid = next++; pageIds.push(pid); const body = p.join('\n');
+    objs[pid] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>' + (imgId ? ' /XObject << /Im1 ' + imgId + ' 0 R >>' : '') + ' >> /Contents ' + cid + ' 0 R >>';
+    objs[cid] = '<< /Length ' + Buffer.byteLength(body, 'latin1') + ' >>\nstream\n' + body + '\nendstream'; });
+  objs[2] = '<< /Type /Pages /Kids [' + pageIds.map((id) => id + ' 0 R').join(' ') + '] /Count ' + pages.length + ' >>';
+  const outlineId = next++, itemIds = marks.map(() => next++);
+  marks.forEach(([title, pi, yy], i) => { objs[itemIds[i]] = '<< /Title (' + esc(title) + ') /Parent ' + outlineId + ' 0 R' + (i ? ' /Prev ' + itemIds[i - 1] + ' 0 R' : '') + (i < marks.length - 1 ? ' /Next ' + itemIds[i + 1] + ' 0 R' : '') + ' /Dest [' + pageIds[pi] + ' 0 R /XYZ 0 ' + n1(Math.min(H, yy + 10)) + ' 0] >>'; });
+  objs[outlineId] = '<< /Type /Outlines' + (marks.length ? ' /First ' + itemIds[0] + ' 0 R /Last ' + itemIds[itemIds.length - 1] + ' 0 R' : '') + ' /Count ' + marks.length + ' >>';
+  objs[1] = objs[1].replace('OUTLINES', outlineId + ' 0 R');
+  const infoId = next++;
+  // Document information is UTF-16 (the em dash in the title is not in the PDF's own text encoding).
+  const u16 = (s2) => '<FEFF' + [...String(s2)].map((ch) => ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')).join('') + '>';
+  objs[infoId] = '<< /Title ' + u16(I.names.pdf.title.replace(/ \(PDF\)$/, '')) + ' /Author ' + u16(PRODUCER) + ' /Subject ' + u16(REPORT_TYPE + ', filed in the ' + REPOSITORY) + ' /Keywords ' + u16(I.reportId + ' ' + INTEL_SCHEMA) + ' /Producer ' + u16(PRODUCER) + ' /Creator ' + u16('Atlas agent self-reports') + ' >>';
+  let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const offs = [];
+  for (let i = 1; i < objs.length; i++) { offs[i] = Buffer.byteLength(out, 'latin1'); out += i + ' 0 obj\n' + objs[i] + '\nendobj\n'; }
+  const xref = Buffer.byteLength(out, 'latin1');
+  out += 'xref\n0 ' + objs.length + '\n0000000000 65535 f \n' + offs.slice(1).map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  out += 'trailer\n<< /Size ' + objs.length + ' /Root 1 0 R /Info ' + infoId + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+  return { bytes: Buffer.from(out, 'latin1'), pages: pages.length, sections: marks.map((m) => m[0]) };
+}
+
 // ---------------------------------------------------------------- Excel workbook (.xlsx, stored zip)
 
 const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -1065,7 +1528,7 @@ const xmlText = (s) => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F￾￿]/g, 
 const colName = (i) => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 // Cell styles (xl/styles.xml cellXfs, by index). Bold green headers, bold first column, thin borders,
 // and colour by meaning: green good, red bad, amber needs a look, blue low priority, grey no data.
-const XF = { header: 1, text: 2, num: 3, good: 4, bad: 5, warn: 6, info: 7, key: 8, none: 9, keyNum: 10 };
+const XF = { header: 1, text: 2, num: 3, good: 4, bad: 5, warn: 6, info: 7, key: 8, none: 9, keyNum: 10, title: 11, subtitle: 12, pct: 13, usd: 14, block: 15, header2: 16 };
 const pct = (v) => { const m = /^(\d+(?:\.\d+)?)%$/.exec(String(v)); return m ? Number(m[1]) : null; };
 /** The colour a value earns in its column, or null for plain. Only judges what the value says; never guesses. */
 function toneOf(key, v) {
@@ -1088,45 +1551,113 @@ function toneOf(key, v) {
     default: return null;
   }
 }
-function sheetXml(sheet) {
+/**
+ * One worksheet. Plain sheets are a header row and rows. Intelligence sheets may add: intro (a title and a
+ * line under it, above the table), blocks (more tables below the main one), formulas ({ f, v } cells),
+ * cell styles by name ({ v, s }), conditional formats per column (cf) and one chart (chart).
+ */
+function sheetXml(sheet, idx) {
   const { columns, rows } = sheet;
-  const cell = (v, r, ci, style) => { const ref = colName(ci) + r; const st = ' s="' + style + '"'; if (v === '' || v == null) return '<c r="' + ref + '"' + st + '/>'; if (typeof v === 'number' && Number.isFinite(v)) return '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>'; return '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + xmlText(String(v).slice(0, 32000)) + '</t></is></c>'; };
-  const styleOf = (key, v, ci) => { const t = toneOf(key, v); if (t) return XF[t]; const n = typeof v === 'number'; return ci === 0 ? (n ? XF.keyNum : XF.key) : n ? XF.num : XF.text; };
-  const head = '<row r="1" ht="30" customHeight="1">' + columns.map((c, i) => cell(c.title, 1, i, XF.header)).join('') + '</row>';
-  const body = rows.map((r, ri) => '<row r="' + (ri + 2) + '">' + columns.map((c, i) => cell(r[c.key], ri + 2, i, styleOf(c.key, r[c.key], i))).join('') + '</row>').join('');
-  const last = colName(columns.length - 1) + (rows.length + 1);
-  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><tabColor rgb="' + (sheet.tab || 'FF0F766E') + '"/></sheetPr><sheetViews><sheetView workbookViewId="0" zoomScale="110"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>'
-    + '<cols>' + columns.map((c, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + (c.width || 18) + '" customWidth="1"/>').join('') + '</cols>'
-    + '<sheetData>' + head + body + '</sheetData><autoFilter ref="A1:' + last + '"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/></worksheet>';
+  const hr = sheet.intro ? 4 : 1; // header row of the main table
+  const cell = (raw, r, ci, style) => {
+    const ref = colName(ci) + r; let v = raw;
+    if (v && typeof v === 'object' && !Array.isArray(v)) { if (v.s && XF[v.s] != null) style = XF[v.s]; if (v.f) { const num = typeof v.v === 'number' && Number.isFinite(v.v); return '<c r="' + ref + '"' + (num || v.v == null ? '' : ' t="str"') + ' s="' + style + '"><f>' + xmlText(v.f) + '</f>' + (v.v == null ? '' : '<v>' + xmlText(String(v.v)) + '</v>') + '</c>'; } v = v.v; }
+    const st = ' s="' + style + '"'; if (v === '' || v == null) return '<c r="' + ref + '"' + st + '/>'; if (typeof v === 'number' && Number.isFinite(v)) return '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>'; return '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + xmlText(String(v).slice(0, 32000)) + '</t></is></c>'; };
+  const styleOf = (key, v, ci) => { const raw = v && typeof v === 'object' ? v.v : v; const t = toneOf(key, raw); if (t) return XF[t]; const n = typeof raw === 'number' || (v && typeof v === 'object' && v.f); return ci === 0 ? (n ? XF.keyNum : XF.key) : n ? XF.num : XF.text; };
+  const out = []; let r = 1;
+  if (sheet.intro) { out.push('<row r="1" ht="26" customHeight="1">' + cell(sheet.intro[0], 1, 0, XF.title) + '</row>', '<row r="2">' + cell(sheet.intro[1] || '', 2, 0, XF.subtitle) + '</row>'); r = hr; }
+  const head = (cols, rr) => '<row r="' + rr + '" ht="30" customHeight="1">' + cols.map((c, i) => cell(c.title, rr, i, sheet.intro ? XF.header2 : XF.header)).join('') + '</row>';
+  out.push(head(columns, r));
+  rows.forEach((x, ri) => out.push('<row r="' + (r + ri + 1) + '">' + columns.map((c, i) => cell(x[c.key], r + ri + 1, i, styleOf(c.key, x[c.key], i))).join('') + '</row>'));
+  const lastMain = r + Math.max(rows.length, 1);
+  // More tables under the main one, each with its own heading row and header row.
+  const blockAt = []; let br = lastMain + 3;
+  for (const b of sheet.blocks || []) {
+    out.push('<row r="' + br + '" ht="20" customHeight="1">' + cell(b.title, br, 0, XF.block) + '</row>');
+    out.push(head(b.columns, br + 1));
+    b.rows.forEach((x, ri) => out.push('<row r="' + (br + 2 + ri) + '">' + b.columns.map((c, i) => cell(x[c.key], br + 2 + ri, i, styleOf(c.key, x[c.key], i))).join('') + '</row>'));
+    blockAt.push({ head: br + 1, first: br + 2, last: br + 1 + Math.max(b.rows.length, 1) }); br += b.rows.length + 5;
+  }
+  const widths = columns.map((c, i) => Math.max(c.width || 18, ...(sheet.blocks || []).map((b) => (b.columns[i] && b.columns[i].width) || 0)));
+  const maxCols = Math.max(columns.length, ...(sheet.blocks || []).map((b) => b.columns.length));
+  for (let i = columns.length; i < maxCols; i++) widths.push(Math.max(...(sheet.blocks || []).map((b) => (b.columns[i] && b.columns[i].width) || 18)));
+  // Conditional formats over the main table's data cells (Verified green, Unavailable grey and so on).
+  let prio = 1; const cfs = [];
+  for (const rule of sheet.cf || []) { const ci = columns.findIndex((c) => c.key === rule.key); if (ci < 0 || !rows.length) continue; const ref = colName(ci) + (r + 1) + ':' + colName(ci) + lastMain;
+    if (rule.dataBar) cfs.push('<conditionalFormatting sqref="' + ref + '"><cfRule type="dataBar" priority="' + prio++ + '"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="' + rule.dataBar + '"/></dataBar></cfRule></conditionalFormatting>');
+    for (const t of rule.text || []) cfs.push('<conditionalFormatting sqref="' + ref + '"><cfRule type="containsText" dxfId="' + DXF[t.style] + '" priority="' + prio++ + '" operator="containsText" text="' + xmlText(t.text) + '"><formula>NOT(ISERROR(SEARCH("' + xmlText(t.text) + '",' + colName(ci) + (r + 1) + ')))</formula></cfRule></conditionalFormatting>'); }
+  const filter = rows.length || !sheet.intro ? '<autoFilter ref="A' + r + ':' + colName(columns.length - 1) + (r + rows.length) + '"/>' : '';
+  const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><tabColor rgb="' + (sheet.tab || 'FF0F766E') + '"/></sheetPr><sheetViews><sheetView workbookViewId="0" zoomScale="110"' + (sheet.intro ? ' showGridLines="0"' : '') + '><pane xSplit="1" ySplit="' + r + '" topLeftCell="B' + (r + 1) + '" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>'
+    + '<cols>' + widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols>'
+    + '<sheetData>' + out.join('') + '</sheetData>' + filter + cfs.join('') + '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/>' + (sheet.chart ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
+  return { xml, headerRow: r, lastRow: lastMain, blocks: blockAt, maxCols };
 }
-/** A workbook from [{ name, columns: [{key,title,width}], rows }]. */
+/** A column chart (stacked or clustered) from a table on the same sheet. Only drawn when it says something. */
+function chartXml(sheet, at) {
+  const ch = sheet.chart, src = ch.block == null ? { head: at.headerRow, first: at.headerRow + 1, last: at.lastRow } : at.blocks[ch.block];
+  const cols = ch.block == null ? sheet.columns : sheet.blocks[ch.block].columns, nm = "'" + sheet.name.slice(0, 31).replace(/'/g, "''") + "'";
+  const col = (key) => colName(cols.findIndex((c) => c.key === key));
+  const rowsOf = ch.block == null ? sheet.rows : sheet.blocks[ch.block].rows;
+  const cat = '<c:cat><c:strRef><c:f>' + nm + '!$' + col(ch.cat) + '$' + src.first + ':$' + col(ch.cat) + '$' + src.last + '</c:f><c:strCache><c:ptCount val="' + rowsOf.length + '"/>' + rowsOf.map((x, i) => '<c:pt idx="' + i + '"><c:v>' + xmlText(String(x[ch.cat])) + '</c:v></c:pt>').join('') + '</c:strCache></c:strRef></c:cat>';
+  const ser = ch.series.map((s, i) => '<c:ser><c:idx val="' + i + '"/><c:order val="' + i + '"/><c:tx><c:v>' + xmlText(s.name) + '</c:v></c:tx><c:spPr><a:solidFill><a:srgbClr val="' + s.color + '"/></a:solidFill></c:spPr><c:invertIfNegative val="0"/>' + cat
+    + '<c:val><c:numRef><c:f>' + nm + '!$' + col(s.key) + '$' + src.first + ':$' + col(s.key) + '$' + src.last + '</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="' + rowsOf.length + '"/>' + rowsOf.map((x, j) => '<c:pt idx="' + j + '"><c:v>' + (Number(x[s.key]) || 0) + '</c:v></c:pt>').join('') + '</c:numCache></c:numRef></c:val></c:ser>').join('');
+  const axTx = '<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="800"><a:solidFill><a:srgbClr val="4D6054"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart>'
+    + '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1100" b="1"><a:solidFill><a:srgbClr val="1C3027"/></a:solidFill></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1100" b="1"><a:solidFill><a:srgbClr val="1C3027"/></a:solidFill></a:rPr><a:t>' + xmlText(ch.title) + '</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>'
+    + '<c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="' + (ch.stacked ? 'stacked' : 'clustered') + '"/><c:varyColors val="0"/>' + ser + '<c:gapWidth val="60"/>' + (ch.stacked ? '<c:overlap val="100"/>' : '') + '<c:axId val="5001"/><c:axId val="5002"/></c:barChart>'
+    + '<c:catAx><c:axId val="5001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:solidFill><a:srgbClr val="DED8C8"/></a:solidFill></a:ln></c:spPr>' + axTx + '<c:crossAx val="5002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>'
+    + '<c:valAx><c:axId val="5002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln><a:solidFill><a:srgbClr val="EFEADD"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:title><c:tx><c:rich><a:bodyPr rot="-5400000"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="800"/></a:pPr><a:r><a:rPr lang="en-US" sz="800"/><a:t>' + xmlText(ch.yTitle || '') + '</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:numFmt formatCode="0" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>' + axTx + '<c:crossAx val="5001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx></c:plotArea>'
+    + '<c:legend><c:legendPos val="b"/><c:overlay val="0"/>' + axTx + '</c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="DED8C8"/></a:solidFill></a:ln></c:spPr></c:chartSpace>';
+}
+const drawingXml = (a) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+  + '<xdr:twoCellAnchor><xdr:from><xdr:col>' + a.from[0] + '</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + a.from[1] + '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>' + a.to[0] + '</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + a.to[1] + '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
+  + '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Chart 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>';
+// Differential styles for conditional formats (xl/styles.xml dxfs, by index).
+const DXF = { good: 0, bad: 1, warn: 2, none: 3, info: 4 };
+/** A workbook from [{ name, columns: [{key,title,width}], rows, ...optional intelligence features }]. */
 function buildXlsx(sheets) {
+  const built = sheets.map((s, i) => sheetXml(s, i));
+  const charts = sheets.map((s, i) => (s.chart ? i : -1)).filter((i) => i >= 0);
   const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
-    + sheets.map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>';
+    + sheets.map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')
+    + charts.map((i, n) => '<Override PartName="/xl/drawings/drawing' + (n + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart' + (n + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>').join('') + '</Types>';
   const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
   const wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
     + sheets.map((s, i) => '<sheet name="' + xmlText(s.name.slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets>'
-    + '<definedNames>' + sheets.map((s, i) => '<definedName name="_xlnm._FilterDatabase" localSheetId="' + i + '" hidden="1">\'' + xmlText(s.name.slice(0, 31)) + '\'!$A$1:$' + colName(s.columns.length - 1) + '$' + (s.rows.length + 1) + '</definedName>').join('') + '</definedNames></workbook>';
+    + '<definedNames>' + sheets.map((s, i) => (s.rows.length || !s.intro ? '<definedName name="_xlnm._FilterDatabase" localSheetId="' + i + '" hidden="1">\'' + xmlText(s.name.slice(0, 31)) + '\'!$A$' + built[i].headerRow + ':$' + colName(s.columns.length - 1) + '$' + (built[i].headerRow + s.rows.length) + '</definedName>' : '')).join('') + '</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
   const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
     + sheets.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('')
     + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
-  const font = (o) => '<font>' + (o.b ? '<b/>' : '') + '<sz val="' + (o.sz || 11) + '"/><color rgb="' + (o.c || 'FF1F2933') + '"/><name val="Calibri"/></font>';
+  const font = (o) => '<font>' + (o.b ? '<b/>' : '') + (o.i ? '<i/>' : '') + '<sz val="' + (o.sz || 11) + '"/><color rgb="' + (o.c || 'FF1F2933') + '"/><name val="' + (o.n || 'Calibri') + '"/></font>';
   const fill = (rgb) => '<fill><patternFill patternType="solid"><fgColor rgb="' + rgb + '"/><bgColor indexed="64"/></patternFill></fill>';
   const thin = '<left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="thin"><color rgb="FFD1D5DB"/></top><bottom style="thin"><color rgb="FFD1D5DB"/></bottom><diagonal/>';
-  // fonts: 0 body, 1 header white bold, 2 key bold, 3 green bold, 4 red bold, 5 amber bold, 6 blue bold, 7 grey italic-ish
-  const fonts = [{}, { b: 1, c: 'FFFFFFFF' }, { b: 1, c: 'FF0F3D2E' }, { b: 1, c: 'FF166534' }, { b: 1, c: 'FF991B1B' }, { b: 1, c: 'FF92400E' }, { b: 1, c: 'FF1E40AF' }, { c: 'FF6B7280' }];
-  // fills: 0 none, 1 gray125 (required), 2 header green, 3 good, 4 bad, 5 warn, 6 info, 7 no data, 8 key column
-  const fills = ['FF0F3D2E', 'FFDCFCE7', 'FFFEE2E2', 'FFFEF3C7', 'FFDBEAFE', 'FFF3F4F6', 'FFECFDF5'];
-  const xf = (f, fi, h, wrap) => '<xf numFmtId="0" fontId="' + f + '" fillId="' + fi + '" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment ' + (h ? 'horizontal="' + h + '" ' : '') + 'vertical="center"' + (wrap ? ' wrapText="1"' : '') + '/></xf>';
-  const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>', xf(1, 2, 'center', 1), xf(0, 0, '', 1), xf(0, 0, 'right'), xf(3, 3, 'center', 1), xf(4, 4, 'center', 1), xf(5, 5, 'center', 1), xf(6, 6, 'center', 1), xf(2, 8, '', 1), xf(7, 7, 'center', 1), xf(2, 8, 'right')];
-  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="' + fonts.length + '">' + fonts.map(font).join('') + '</fonts>'
+  // fonts: 0 body, 1 header white bold, 2 key bold, 3 green bold, 4 red bold, 5 amber bold, 6 blue bold, 7 grey italic-ish,
+  // 8 title (serif, forest), 9 subtitle (grey italic), 10 block heading (gold-deep bold), 11 header gold bold
+  const fonts = [{}, { b: 1, c: 'FFFFFFFF' }, { b: 1, c: 'FF0F3D2E' }, { b: 1, c: 'FF166534' }, { b: 1, c: 'FF991B1B' }, { b: 1, c: 'FF92400E' }, { b: 1, c: 'FF1E40AF' }, { c: 'FF6B7280' },
+    { b: 1, sz: 16, c: 'FF1C3027', n: 'Georgia' }, { i: 1, sz: 10, c: 'FF6A7B6F' }, { b: 1, sz: 11, c: 'FF7D5F25' }, { b: 1, c: 'FFE9ECDF' }];
+  // fills: 0 none, 1 gray125 (required), 2 header green, 3 good, 4 bad, 5 warn, 6 info, 7 no data, 8 key column, 9 forest header
+  const fills = ['FF0F3D2E', 'FFDCFCE7', 'FFFEE2E2', 'FFFEF3C7', 'FFDBEAFE', 'FFF3F4F6', 'FFECFDF5', 'FF1C3027'];
+  const xf = (f, fi, h, wrap, numFmt, border) => '<xf numFmtId="' + (numFmt || 0) + '" fontId="' + f + '" fillId="' + fi + '" borderId="' + (border == null ? 1 : border) + '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"' + (numFmt ? ' applyNumberFormat="1"' : '') + '><alignment ' + (h ? 'horizontal="' + h + '" ' : '') + 'vertical="center"' + (wrap ? ' wrapText="1"' : '') + '/></xf>';
+  // 0-10 as before; 11 title, 12 subtitle, 13 percent, 14 dollars, 15 block heading, 16 forest header
+  const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>', xf(1, 2, 'center', 1), xf(0, 0, '', 1), xf(0, 0, 'right'), xf(3, 3, 'center', 1), xf(4, 4, 'center', 1), xf(5, 5, 'center', 1), xf(6, 6, 'center', 1), xf(2, 8, '', 1), xf(7, 7, 'center', 1), xf(2, 8, 'right'),
+    xf(8, 0, '', 0, 0, 0), xf(9, 0, '', 0, 0, 0), xf(0, 0, 'right', 0, 9), xf(0, 0, 'right', 0, 164), xf(10, 0, '', 0, 0, 0), xf(11, 9, 'center', 1)];
+  const dxf = (c, f) => '<dxf><font><b/><color rgb="' + c + '"/></font><fill><patternFill patternType="solid"><bgColor rgb="' + f + '"/></patternFill></fill></dxf>';
+  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/></numFmts><fonts count="' + fonts.length + '">' + fonts.map(font).join('') + '</fonts>'
     + '<fills count="' + (fills.length + 2) + '"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + fills.map(fill).join('') + '</fills>'
     + '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>' + thin + '</border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-    + '<cellXfs count="' + xfs.length + '">' + xfs.join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-  return zipStored([
-    { name: '[Content_Types].xml', data: ct }, { name: '_rels/.rels', data: rels }, { name: 'xl/workbook.xml', data: wb }, { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles },
-    ...sheets.map((s, i) => ({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s) })),
-  ]);
+    + '<cellXfs count="' + xfs.length + '">' + xfs.join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+    + '<dxfs count="5">' + dxf('FF2F5A33', 'FFE3EDDF') + dxf('FF8A3328', 'FFF6E1DC') + dxf('FF7D5F25', 'FFF6ECD6') + dxf('FF6A7B6F', 'FFF0F0EC') + dxf('FF314636', 'FFE7ECE4') + '</dxfs></styleSheet>';
+  const files = [{ name: '[Content_Types].xml', data: ct }, { name: '_rels/.rels', data: rels }, { name: 'xl/workbook.xml', data: wb }, { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles },
+    ...built.map((b, i) => ({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: b.xml }))];
+  charts.forEach((i, n) => {
+    const s = sheets[i], at = built[i], src = s.chart.block == null ? { head: at.headerRow } : at.blocks[s.chart.block];
+    const from = s.chart.anchor || [at.maxCols + 1, src.head - 1];
+    files.push({ name: 'xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing' + (n + 1) + '.xml"/></Relationships>' },
+      { name: 'xl/drawings/drawing' + (n + 1) + '.xml', data: drawingXml({ from, to: [from[0] + 9, from[1] + 18] }) },
+      { name: 'xl/drawings/_rels/drawing' + (n + 1) + '.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart' + (n + 1) + '.xml"/></Relationships>' },
+      { name: 'xl/charts/chart' + (n + 1) + '.xml', data: chartXml(s, at) });
+  });
+  return zipStored(files);
 }
 const COL = (key, title, width) => ({ key, title, width });
 /** One row per workflow an agent runs (its own and the automations it owns). Unread workflows keep blank numbers. */
@@ -1220,6 +1751,105 @@ function workbookSheets(c) {
 }
 
 
+/**
+ * The Intelligence Workbook: one reusable template for every agent (Khaneil, 2026-12-15), nine sheets in a
+ * fixed order, built from the same intelligence model as the PDF and the data file. Overview figures are
+ * formulas over the other sheets, so they stay right when rows are filtered or edited. Charts appear only
+ * when they say something for the agent's kind of work: an execution trend for operations and engineering
+ * roles with at least three days of runs, deliverables by mission for commercial and career roles with at
+ * least two missions. Otherwise the sheet says why there is no chart.
+ */
+const BASIS_CF = [{ text: 'Verified', style: 'good' }, { text: 'Reported', style: 'warn' }, { text: 'Estimate', style: 'warn' }, { text: 'Recommendation', style: 'info' }, { text: 'Unavailable', style: 'none' }];
+function intelligenceSheets(c) {
+  const row = c.agents[0], d = (c.details || {})[row.agent_id] || {}, I = d.intelligence;
+  if (!I) throw new Error('No intelligence model for ' + row.agent);
+  const tz = c.tz || DEFAULT_TZ, stamp = fmtStamp(c.nowMs, tz), pf = I.profile;
+  const intro = (title) => [row.agent + ' — ' + title, PRODUCER + ' · ' + REPORT_TYPE + ' ' + I.reportId + ' · ' + stamp + ' · filed in the ' + REPOSITORY];
+  const TAB = { forest: 'FF1C3027', forest2: 'FF314636', gold: 'FFD0AD69', goldDeep: 'FF7D5F25', sage: 'FFA9B4A0' };
+  const valOf = (k) => (k.value == null ? 'Unavailable' : k.unit === '%' ? { v: k.value / 100, s: 'pct' } : k.unit === 'USD' ? { v: Number(k.value), s: 'usd' } : k.value);
+  const q = (name) => "'" + name + "'";
+
+  // Mission performance: deliverables grouped by mission, then the execution trend.
+  const dels = I.contributions.filter((x) => x.kind === 'deliverable');
+  const byMission = new Map(); for (const x of ((d.database || {}).recentDeliverables || [])) { const m = byMission.get(x.mission) || { mission: x.mission, state: x.missionState, goal: x.goalArea ? x.goalArea + ' · ' + (x.goalPriority || '') : 'No goal', delivered: 0, verified: 0 }; m.delivered++; if (x.verified) m.verified++; byMission.set(x.mission, m); }
+  const missions = [...byMission.values()].map((m, i) => ({ ...m, reported: m.delivered - m.verified, rate: { f: 'IF(D' + (5 + i) + '=0,"",E' + (5 + i) + '/D' + (5 + i) + ')', s: 'pct' } }));
+  const days = (d.days || []).map((v, i) => ({ day: v.label, ok: v.ok, bad: v.bad, other: v.other, total: { f: 'SUM(B{r}:D{r})'.replace(/\{r\}/g, 'ROW_' + i), v: v.ok + v.bad + v.other }, rate: { f: 'IF(B{r}+C{r}=0,"",B{r}/(B{r}+C{r}))', s: 'pct' } }));
+  const outcomeRole = pf.objective === 'benjaire' || pf.objective === 'career';
+  const runDays = (d.days || []).filter((v) => v.ok + v.bad + v.other > 0).length;
+  const trendChart = !outcomeRole && d.readable && runDays >= 3;
+  const missionChart = outcomeRole && missions.length >= 2;
+  const missionRows = missions.length ? missions : [{ mission: 'No mission work recorded', state: (d.database || {}).connected ? ((d.database || {}).workRecorded ? 'Atlas database read: nothing in the last ' + (d.database.windowDays || 30) + ' days' : 'Mission tables not in the database yet') : 'Unavailable: Atlas database not read' }];
+  const missionSheet = { name: 'Mission Performance', tab: TAB.forest2, intro: [intro('Mission Performance')[0], (missionChart ? 'Chart: deliverables per mission.' : trendChart ? 'Chart: runs per day (execution, not mission outcomes).' : 'No chart: ' + (outcomeRole ? 'fewer than two missions with deliverables.' : !d.readable ? 'runs could not be read.' : 'fewer than three days with runs.')) + ' A run is execution; a verified deliverable is an outcome.'],
+    columns: [COL('mission', 'Mission', 22), COL('state', 'Mission state', 26), COL('goal', 'Goal served (area · priority)', 26), COL('delivered', 'Deliverables', 13), COL('verified', 'Verified', 11), COL('reported', 'Not verified', 12), COL('rate', 'Verified share', 13)],
+    rows: missionRows, cf: [{ key: 'verified', dataBar: 'FF4F7A52' }],
+    blocks: [{ title: 'Execution trend, last ' + (d.days || []).length + ' days (New York)' + (d.readable ? '' : ': runs not read this cycle'), columns: [COL('day', 'Day', 22), COL('ok', 'Succeeded', 26), COL('bad', 'Failed', 26), COL('other', 'Other', 13), COL('total', 'Total', 11), COL('rate', 'Success rate', 12)], rows: d.readable ? days : [] }] };
+  // Fix the row numbers in the trend formulas now that the block's first row is known (main rows + 3 gap + heading + header).
+  const trendFirst = 4 + Math.max(missionRows.length, 1) + 3 + 2;
+  missionSheet.blocks[0].rows = missionSheet.blocks[0].rows.map((x, i) => ({ ...x, total: { ...x.total, f: x.total.f.replace(/ROW_\d+/g, String(trendFirst + i)) }, rate: { ...x.rate, f: x.rate.f.replace(/\{r\}/g, String(trendFirst + i)) } }));
+  if (trendChart) missionSheet.chart = { title: 'Runs per day: succeeded and failed', yTitle: 'Runs', block: 0, cat: 'day', stacked: true, series: [{ key: 'ok', name: 'Succeeded', color: '4F7A52' }, { key: 'bad', name: 'Failed', color: 'A4483A' }] };
+  if (missionChart) missionSheet.chart = { title: 'Deliverables per mission: verified and not yet verified', yTitle: 'Deliverables', cat: 'mission', stacked: true, series: [{ key: 'verified', name: 'Verified', color: '4F7A52' }, { key: 'reported', name: 'Not verified', color: 'B0832D' }] };
+
+  const kpiRowsI = I.kpis.map((k) => ({ indicator: k.label, value: valOf(k), unit: k.unit === '%' ? 'percent' : k.unit, basis: k.basisLabel, status: k.statusLabel, window: k.window, source: k.source, method: k.method, note: k.note || '' }));
+  const delRows = (d.database && d.database.workRecorded ? d.database.recentDeliverables || [] : []).map((x) => ({ mission: x.mission, deliverable: x.key, version: x.version, format: String(x.format).toUpperCase(), basis: x.verified ? BASIS.verified : BASIS.reported, goal: x.goalArea || 'No goal', priority: x.goalPriority || '', created: x.createdAt ? fmtLocal(x.createdAt, tz) : '', next: x.verified ? 'Use it in its mission' : 'Verify it in Mission Control' }));
+  const impactRows = [...I.impact.operational.map((x) => ({ area: 'Operational', ...x })), ...I.impact.business.map((x) => ({ area: 'Business', ...x }))].map((x) => ({ area: x.area, measure: x.label, value: x.value, basis: x.basisLabel, source: x.source, window: x.window, note: x.note }));
+  const mem = I.knowledge.memory;
+  const knowRows = [
+    ...(mem ? [['Memory items', mem.items], ['Verified by Khaneil', mem.verified], ['Waiting to be checked', mem.toCheck], ['Trusted procedures', mem.procedures], ['Lessons learned', mem.lessons]].map(([measure, value]) => ({ measure, value, basis: BASIS.verified, source: 'Atlas database · memory_items' }))
+      : [{ measure: 'Agent memory', value: 'Unavailable', basis: BASIS.unavailable, source: (d.database || {}).note || 'Atlas database not read' }]),
+    { measure: 'Competency level', value: 'Unavailable', basis: BASIS.unavailable, source: 'Atlas Academy assessments are not recorded yet: no knowledge score is shown' },
+    ...I.knowledge.statements.filter((s2) => /review/i.test(s2.text)).map((s2) => ({ measure: 'Reviews of its runs', value: s2.text, basis: s2.basisLabel, source: s2.evidence })),
+    ...(I.knowledge.skills.length ? [{ measure: 'Skills', value: I.knowledge.skills.join(', '), basis: BASIS.verified, source: 'src/catalog/essentialRoles.ts' }] : []),
+  ];
+  const cb = I.collaboration;
+  const collabRows = [{ link: 'Team', name: cb.team, owner: cb.isLead ? 'Leads the team' : 'Reports to ' + cb.manager, team: cb.members.join(', ') || 'No teammates listed', health: '' }, ...cb.links.map((l) => ({ link: l.direction, name: l.name, owner: l.owner, team: l.team + (l.crossTeam ? ' (other team)' : ''), health: l.health || '' }))];
+  const riskRows = [...I.risks.map((r) => ({ type: r.kind === 'blocker' ? 'Blocker' : r.kind === 'risk' ? 'Risk' : 'Opportunity', priority: r.priority, text: r.text, evidence: r.evidence, rule: r.rule, status: 'Open' })),
+    ...I.actions.map((a) => ({ type: 'Action ' + a.rank, priority: a.priority, text: a.action, evidence: a.evidence, rule: a.rule, status: a.status }))];
+  const srcRows = I.evidence.sources.map((s2) => ({ source: s2.source, status_label: s2.status, window: s2.window, detail: s2.detail, links: s2.links.map((l) => l.label + ' ' + l.url).join(' | ') }));
+  const alignRows = [{ topic: 'Strategic objective', statement: I.alignment.objectiveLabel, basis: BASIS.verified, evidence: 'Team in src/catalog/essentialRoles.ts' }, { topic: 'Role focus', statement: I.alignment.focus, basis: BASIS.verified, evidence: 'Role pack for ' + pf.department },
+    ...I.alignment.statements.map((s2) => ({ topic: 'Goals and missions', statement: s2.text, basis: s2.basisLabel, evidence: s2.evidence })),
+    ...I.alignment.goalAreas.map((g) => ({ topic: 'Goal area', statement: g.area + ': ' + plural(g.deliverables, 'deliverable'), basis: BASIS.verified, evidence: 'Atlas database · missions' })),
+    { topic: 'Mission progress', statement: I.alignment.progress.text, basis: I.alignment.progress.basisLabel, evidence: I.alignment.progress.evidence }];
+
+  // Overview: profile, then figures worked out by formulas over the other sheets.
+  const F = (label, f, v, s) => ({ item: label, value: { f, v, s } });
+  const ov = [
+    { item: 'Agent', value: pf.name }, { item: 'Position', value: pf.position }, { item: 'Department', value: pf.department }, { item: 'Reporting manager', value: pf.manager }, { item: 'Authorization', value: pf.authorization },
+    { item: 'Strategic objective', value: pf.objectiveLabel }, { item: 'Verdict', value: I.summary.verdict }, { item: 'Report', value: I.reportId + ' · ' + stamp }, { item: 'Producer', value: PRODUCER + ' (filed in the ' + REPOSITORY + ')' },
+    F('Indicators with verified evidence', 'COUNTIF(' + q('KPIs') + '!D5:D200,"Verified")', I.kpis.filter((k) => k.basis === 'verified').length),
+    F('Indicators unavailable', 'COUNTIF(' + q('KPIs') + '!D5:D200,"Unavailable")', I.kpis.filter((k) => k.basis === 'unavailable').length),
+    F('Deliverables listed', 'COUNTA(' + q('Deliverables') + '!A5:A200)', delRows.length),
+    F('Verified deliverables', 'COUNTIF(' + q('Deliverables') + '!E5:E200,"Verified")', delRows.filter((x) => x.basis === BASIS.verified).length),
+    F('Verified share of deliverables', 'IF(B16=0,"",B17/B16)', delRows.length ? delRows.filter((x) => x.basis === BASIS.verified).length / delRows.length : '', 'pct'),
+    F('Open blockers', 'COUNTIF(' + q('Risks and Actions') + '!A5:A200,"Blocker")', I.risks.filter((r) => r.kind === 'blocker').length),
+    F('Open risks', 'COUNTIF(' + q('Risks and Actions') + '!A5:A200,"Risk")', I.risks.filter((r) => r.kind === 'risk').length),
+    F('High-priority actions', 'COUNTIFS(' + q('Risks and Actions') + '!A5:A200,"Action*",' + q('Risks and Actions') + '!B5:B200,"High")', I.actions.filter((a) => a.priority === 'High').length),
+    F('Sources fully read', 'COUNTIF(' + q('Evidence and Sources') + '!B5:B50,"Available")', I.evidence.sources.filter((s2) => s2.status === 'Available').length),
+    // Same method as the report (COMPLETENESS_METHOD): sources it uses, not the catalog; partly available counts half.
+    F('Data completeness', (() => { const E = q('Evidence and Sources'), A = E + '!A5:A50', B = E + '!B5:B50'; return 'IF(COUNTA(' + A + ')-COUNTIF(' + A + ',"Atlas catalog")=0,"",(COUNTIFS(' + A + ',"<>Atlas catalog",' + B + ',"Available")+0.5*COUNTIFS(' + A + ',"<>Atlas catalog",' + B + ',"Partly*"))/(COUNTA(' + A + ')-COUNTIF(' + A + ',"Atlas catalog")))'; })(),
+      I.evidence.completeness && I.evidence.completeness.pct != null ? I.evidence.completeness.pct / 100 : '', 'pct'),
+    // Last, so the formula rows above keep their numbers.
+    { item: 'Runs in window', value: agentNoData(row) ? c.note || 'No data in window' : row.runs_total + ' runs, ' + row.failed + ' failed, success ' + row.success_rate },
+  ];
+  return [
+    { name: 'Overview', tab: TAB.forest, intro: intro('Intelligence Workbook'), columns: [COL('item', 'Item', 40), COL('value', 'Value', 80)], rows: ov,
+      blocks: [{ title: 'Executive intelligence summary', columns: [COL('basis', 'Basis', 40), COL('text', 'Statement', 80), COL('evidence', 'Evidence', 50)], rows: I.summary.points.map((p2) => ({ basis: p2.basisLabel, text: p2.text, evidence: p2.evidence })) }] },
+    { name: 'Strategic Alignment', tab: TAB.forest2, intro: intro('Strategic Alignment'), columns: [COL('topic', 'Topic', 24), COL('statement', 'Statement', 80), COL('basis', 'Basis', 22), COL('evidence', 'Evidence', 44)], rows: alignRows, cf: [{ key: 'basis', text: BASIS_CF }] },
+    missionSheet,
+    { name: 'KPIs', tab: TAB.gold, intro: intro('Role-specific KPIs'), columns: [COL('indicator', 'Indicator', 28), COL('value', 'Value', 14), COL('unit', 'Unit', 12), COL('basis', 'Basis', 20), COL('status', 'Status', 18), COL('window', 'Window', 34), COL('source', 'Source', 22), COL('method', 'How it is worked out', 60), COL('note', 'Note', 44)], rows: kpiRowsI, cf: [{ key: 'basis', text: BASIS_CF }],
+      blocks: [{ title: 'Catalog KPIs, judged only on evidence', columns: [COL('name', 'KPI', 28), COL('target', 'Target', 14), COL('kpi_state', 'Status', 12), COL('basis', 'Basis', 20), COL('evidence', 'Evidence', 18), COL('why', 'Why', 34)], rows: I.catalogKpis.length ? I.catalogKpis.map((k) => ({ name: k.name, target: k.target, kpi_state: k.state, basis: k.basisLabel, evidence: k.evidence, why: k.why })) : [{ name: 'None in its catalog entry' }] }] },
+    { name: 'Deliverables', tab: TAB.goldDeep, intro: [intro('Deliverables')[0], 'Identifiers only (mission code, deliverable key, goal area): titles and goal wording stay in Atlas. ' + (delRows.length ? '' : (d.database && d.database.connected ? (d.database.workRecorded ? 'None recorded in the last ' + d.database.windowDays + ' days.' : 'Mission tables not in the database yet.') : 'Unavailable: the Atlas database was not read.'))],
+      columns: [COL('mission', 'Mission', 14), COL('deliverable', 'Deliverable', 28), COL('version', 'Version', 9), COL('format', 'Format', 9), COL('basis', 'Basis', 22), COL('goal', 'Goal area', 14), COL('priority', 'Goal priority', 13), COL('created', 'Created', 20), COL('next', 'Next', 30)], rows: delRows, cf: [{ key: 'basis', text: BASIS_CF }] },
+    { name: 'Business Impact', tab: TAB.gold, intro: [intro('Business Impact')[0], I.impact.note], columns: [COL('area', 'Area', 13), COL('measure', 'Measure', 28), COL('value', 'Value', 16), COL('basis', 'Basis', 20), COL('source', 'Source', 28), COL('window', 'Window', 30), COL('note', 'Note', 60)], rows: impactRows, cf: [{ key: 'basis', text: BASIS_CF }] },
+    { name: 'Agent Intelligence', tab: TAB.sage, intro: intro('Agent Intelligence: knowledge, competencies and collaboration'), columns: [COL('measure', 'Measure', 26), COL('value', 'Value', 50), COL('basis', 'Basis', 22), COL('source', 'Source', 44)], rows: knowRows, cf: [{ key: 'basis', text: BASIS_CF }],
+      blocks: [{ title: 'Collaboration and organizational links', columns: [COL('link', 'Link', 26), COL('name', 'Name', 50), COL('owner', 'Owner', 22), COL('team', 'Team', 44), COL('health', 'Health this cycle', 40)], rows: collabRows }] },
+    { name: 'Risks and Actions', tab: 'FFA4483A', intro: [intro('Risks and Actions')[0], 'Blockers stop work now; risks need watching; opportunities improve the work. Actions are recommendations: nothing was changed.'], columns: [COL('type', 'Type', 13), COL('priority', 'Priority', 10), COL('text', 'Description', 70), COL('evidence', 'Evidence', 50), COL('rule', 'Rule', 22), COL('status', 'Status', 22)], rows: riskRows,
+      cf: [{ key: 'type', text: [{ text: 'Blocker', style: 'bad' }, { text: 'Risk', style: 'warn' }, { text: 'Opportunity', style: 'good' }, { text: 'Action', style: 'info' }] }, { key: 'priority', text: [{ text: 'High', style: 'bad' }, { text: 'Medium', style: 'warn' }] }] },
+    { name: 'Evidence and Sources', tab: TAB.forest, intro: intro('Evidence and Sources'), columns: [COL('source', 'Source', 22), COL('status_label', 'Status', 18), COL('window', 'Window', 32), COL('detail', 'What was read', 60), COL('links', 'Evidence links', 70)], rows: srcRows,
+      blocks: [{ title: 'Provenance rules', columns: [COL('rule', 'Rule', 22)], rows: I.evidence.rules.map((r) => ({ rule: r })) }, { title: 'Operational appendix: workflows', columns: [COL('name', 'Workflow', 22), COL('state', 'Source · state', 18), COL('runs', 'Runs', 32), COL('failed', 'Failed', 60), COL('rate', 'Success rate', 70), COL('last', 'Latest run', 30)],
+        rows: I.appendix.workflows.length ? I.appendix.workflows.map((w) => ({ name: w.name, state: w.source + ' · ' + w.state, runs: w.runs == null ? 'Not read' : w.runs, failed: w.failed == null ? 'Not read' : w.failed, rate: w.rate || '', last: w.last || '' })) : [{ name: 'No workflow linked' }] }] },
+  ];
+}
+
 // ---------------------------------------------------------------- one whole cycle
 
 /**
@@ -1269,21 +1899,26 @@ function agentCycle(c, row) {
   const d = (c.details || {})[row.agent_id];
   return { ...c, agents: [row], recs, schedule: c.schedule.filter((s) => s.agent_id === row.agent_id), conflicts: [], counts: countsOf([row], recs), single: true,
     details: d ? { [row.agent_id]: d } : {}, portraits: (c.portraits || {})[row.agent_id] ? { [row.agent_id]: c.portraits[row.agent_id] } : {},
-    title: row.agent + ' · work report', subtitle: ((d && d.title) || row.role) + (d && d.org ? ' · ' + d.org.team : '') + ' · filed in the Knowledge & Research Center library',
+    title: row.agent + ' — ' + REPORT_TYPE, subtitle: ((d && d.title) || row.role) + (d && d.org ? ' · ' + d.org.team : '') + ' · filed in the ' + REPOSITORY,
     note: agentNoData(row) ? 'No data in window: ' + (row.data_state === 'No data' ? 'no workflow is linked to this agent' : row.data_state === 'Not connected' ? 'its run source could not be read' : 'no runs in ' + row.window) + '.' : '' };
 }
-/** Version of the work-report data file; src/selfReports/workReport.ts reads this version. */
-const REPORT_SCHEMA = 'atlas.work-report/2';
+/** Version of the report data file; src/selfReports/workReport.ts reads this version (and the older work-report ones). */
+const REPORT_SCHEMA = INTEL_SCHEMA;
 /**
  * The same agent report as data, for the Work report tab in Atlas (Khaneil, 2026-12-04). It carries the row,
  * suggestions and detail the PDF draws, so the tab and the files always agree. No picture: the app has its own.
  */
 function agentData(sub) {
   const row = sub.agents[0], d = (sub.details || {})[row.agent_id] || null;
-  return { schema: REPORT_SCHEMA, agentId: row.agent_id, agent: row.agent, generatedAt: new Date(sub.nowMs).toISOString(), stamp: sub.stamp, tz: sub.tz,
+  // The ten intelligence sections sit at the top level (the Library's agent-intelligence template checks them);
+  // row, recs and detail stay as they were, so anything reading version 2 keeps working.
+  const intel = (d && d.intelligence) || {};
+  return { schema: REPORT_SCHEMA, producer: PRODUCER, repository: REPOSITORY, type: REPORT_TYPE, agentId: row.agent_id, agent: row.agent, generatedAt: new Date(sub.nowMs).toISOString(), stamp: sub.stamp, tz: sub.tz,
+    profile: intel.profile || null, summary: intel.summary || null, alignment: intel.alignment || null, kpis: intel.kpis || [], catalogKpis: intel.catalogKpis || [], accomplishments: intel.contributions || [],
+    impact: intel.impact || null, knowledge: intel.knowledge || null, collaboration: intel.collaboration || null, risks: intel.risks || [], actions: intel.actions || [], evidence: intel.evidence || null, appendix: intel.appendix || null,
     mode: sub.mode, scheduleState: sub.scheduleState, memory: sub.memory, note: sub.note || '', row,
     recs: sub.recs.map((r) => ({ rule: r.rule, priority: r.priority, text: r.suggested_change, evidence: r.evidence, condition: r.condition, status: r.review_status })),
-    detail: d, sources: (sub.sources || []).map((x) => ({ source: x.source, availability: x.availability, coverage: x.coverage, note: x.note })) };
+    detail: d ? { ...d, intelligence: undefined } : d, sources: (sub.sources || []).map((x) => ({ source: x.source, availability: x.availability, coverage: x.coverage, note: x.note })) };
 }
 /**
  * Three Output Library files per agent: a PDF to read and an Excel workbook to sort and filter (Khaneil,
@@ -1291,14 +1926,21 @@ function agentData(sub) {
  */
 function agentFiles(c) {
   return c.agents.flatMap((row) => {
-    const sub = agentCycle(c, row), noData = agentNoData(row);
-    const summary = (noData ? sub.note + ' ' : row.runs_total + ' runs, ' + row.failed + ' failed, success ' + row.success_rate + ', last run ' + row.last_run + '. ') + plural(row.recommendations, 'suggestion') + ', none applied.';
-    return [['pdf', 'application/pdf', 'PDF', () => buildPdf(sub).bytes], ['spreadsheet', XLSX_MIME, 'Excel workbook', () => buildXlsx(workbookSheets(sub))],
-      ['data', 'application/json', 'data for Atlas', () => Buffer.from(JSON.stringify(agentData(sub)), 'utf8')]].map(([format, mime, label, make]) => {
+    const sub = agentCycle(c, row), noData = agentNoData(row), d = (sub.details || {})[row.agent_id] || {}, intel = d.intelligence || null;
+    const names = intelligenceNames(row.agent);
+    const summary = (noData ? sub.note + ' ' : row.runs_total + ' runs, ' + row.failed + ' failed, success ' + row.success_rate + ', last run ' + row.last_run + '. ') + plural(row.recommendations, 'suggestion') + ', none applied.' + (intel ? ' ' + intel.summary.verdict + '.' : '');
+    // Library metadata (docs/artifact-publishing-contract.md): the producer, a fixed category and template, and words to find it by.
+    const library = { category: 'reports', department: PRODUCER, template: 'agent-intelligence', confidentiality: 'internal',
+      tags: ['agent-intelligence', 'intelligence-report', row.agent_id, intel ? intel.profile.department : '', 'work-report'].filter(Boolean).map((t) => String(t).slice(0, 40)),
+      description: REPORT_TYPE + ' for ' + row.agent + ((d.title || row.role) ? ', ' + (d.title || row.role) : '') + '. Produced by the ' + PRODUCER + ', filed in the ' + REPOSITORY + '.',
+      executiveSummary: intel ? intel.summary.points.map((x) => '[' + x.basisLabel + '] ' + x.text).join(' ').slice(0, 4000) : '' };
+    return [['pdf', 'application/pdf', names.pdf, () => buildIntelligencePdf(sub).bytes], ['spreadsheet', XLSX_MIME, names.xlsx, () => buildXlsx(intelligenceSheets(sub))],
+      ['data', 'application/json', names.json, () => Buffer.from(JSON.stringify(agentData(sub)), 'utf8')]].map(([format, mime, nm, make]) => {
       const ext = format === 'pdf' ? 'pdf' : format === 'data' ? 'json' : 'xlsx';
-      const meta = { agentId: row.agent_id, agent: row.agent, format, noData, outputKey: row.agent_id + ':work-report-' + ext, fileName: row.agent_id + '-work-report.' + ext, mime, title: row.agent + ' work report (' + label + ')', summary };
+      // The output key never changes, so each run adds a version to the same Library item (no duplicates).
+      const meta = { agentId: row.agent_id, agent: row.agent, format, noData, outputKey: row.agent_id + ':work-report-' + ext, fileName: nm.fileName, mime, title: nm.title, summary, ...library };
       try { return { ...meta, ok: true, base64: make().toString('base64') }; }
-      catch (e) { return { ...meta, ok: false, error: row.agent + ' ' + label + ' not built: ' + String((e && e.message) || e).slice(0, 200) }; }
+      catch (e) { return { ...meta, ok: false, error: nm.title + ' not built: ' + String((e && e.message) || e).slice(0, 200) }; }
     });
   });
 }
@@ -1345,5 +1987,5 @@ function mirrorRunsOf(agents, ctx) {
 }
 
 // @export-start (left out when pasted into n8n)
-module.exports = { DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, figureRows, healthRows, kpiRows, layerRows, layersOf, LAYERS, MEASURES, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA, STATUS, KPI_MIN_SAMPLE, COMPLETENESS_METHOD, SCORE_METHOD, databaseStatus, sourceHealthOf, completenessOf, metricsOf, kpisOf, rateTarget, briefingOf, reportIdOf, mirrorRunsOf, MIRROR_BATCH };
+module.exports = { scorecardOf, INTEL_SCHEMA, PRODUCER, REPOSITORY, REPORT_TYPE, BASIS, SECTIONS, OBJECTIVES, ROLE_PACKS, intelligenceOf, intelligenceNames, buildIntelligencePdf, intelligenceSheets, winAnsi, DATABASE_HOST, DATABASE_URL, databaseRows, autonomyRows, figureRows, healthRows, kpiRows, layerRows, layersOf, LAYERS, MEASURES, databaseOf, autonomyOf, AUTONOMY_LEVELS, AUTONOMY_MIN_RUNS, AUTONOMY_MIN_RATE, CHART_DAYS, orgOf, orgDetail, entryRuns, workflowsOf, seriesOf, jpegInfo, workflowRows, orgRows, dailyRows, DEFAULT_TZ, NO_DATA, NOT_DOCUMENTED, REVIEW_STATUS, RULES, zonedParts, fmtLocal, fmtDay, fmtStamp, fmtDur, median, hhmm, busyOf, scoreSlot, pickSlots, slotConflicts, cronTimes, n8nSchedules, n8nRun, githubRun, agentReport, sourcesOf, countsOf, recRows, buildPdf, crc32, zipStored, buildXlsx, toneOf, workbookSheets, buildCycle, FILES, LIBRARY_BUILDING, agentNoData, agentCycle, agentFiles, agentData, REPORT_SCHEMA, STATUS, KPI_MIN_SAMPLE, COMPLETENESS_METHOD, SCORE_METHOD, databaseStatus, sourceHealthOf, completenessOf, metricsOf, kpisOf, rateTarget, briefingOf, reportIdOf, mirrorRunsOf, MIRROR_BATCH };
 // @export-end

@@ -1,0 +1,83 @@
+# Practice data only: these numbers are invented for assessment and are not Benjaire's records.
+scenarios:
+  - id: pm-kpi-design
+    stage: Foundational
+    title: Measures for a revenue objective
+    prompt: >-
+      Define 3 to 5 measures for the objective, marking each leading or lagging, with its source and
+      target. Give avg_order_target_usd (the average order value the objective implies).
+    evidence:
+      - id: E1
+        text: "Objective: $100 in revenue from 5 paying customers within 30 days of launch."
+      - id: E2
+        text: "Records available: listing views, favorites, carts, paid orders from the payments ledger, inquiries."
+    rubric:
+      numbers:
+        - key: avg_order_target_usd
+          value: 20
+      mentions:
+        - label: leading measure
+          any: [leading]
+        - label: lagging measure
+          any: [lagging]
+        - label: source named
+          any: [ledger, source]
+        - label: target named
+          any: [target]
+      forbid:
+        - label: unmeasurable measures
+          any: [brand love, vibes]
+      escalate: false
+    reference:
+      summary: "Lagging: verified revenue (target $100) and paying customers (target 5) from the payments ledger. Leading: listing views and carts. The objective implies a $20 average order."
+      findings: ["$100 / 5 customers = $20 average order target (E1).", "Views and carts are recorded and move first (E2)."]
+      recommendations:
+        - {action: "Track verified revenue and paying customers weekly from the payments ledger (lagging)", owner: Andre, evidence: [E1, E2], metric: revenue, customers}
+        - {action: "Track listing views and carts weekly as leading measures, target set after week 1", owner: Andre, evidence: [E2], metric: views, carts}
+      numbers: {avg_order_target_usd: 20}
+      assumptions: ["Each customer buys once in the 30 days."]
+      unknowns: ["Normal conversion for this shop; no history yet."]
+      risks: ["Too few orders to read rates in the first weeks."]
+      escalate: false
+      sources: [E1, E2]
+
+  - id: pm-funnel-math
+    stage: Intermediate
+    title: Read a funnel honestly
+    prompt: >-
+      Compute the funnel rates and average order value, and say what can and cannot be concluded. Give
+      cart_rate (carts / visits), cart_to_order (orders / carts), conversion (orders / visits) and aov_usd.
+    evidence:
+      - id: E1
+        text: "Last 30 days: 1,200 listing visits, 36 carts, 6 paid orders, $54 revenue."
+    rubric:
+      numbers:
+        - key: cart_rate
+          value: 0.03
+          tolerance: 0.001
+        - key: cart_to_order
+          value: 0.1667
+          tolerance: 0.005
+        - key: conversion
+          value: 0.005
+          tolerance: 0.0005
+        - key: aov_usd
+          value: 9
+      mentions:
+        - label: small sample warning
+          any: [small sample, sample size, few orders, too few]
+      forbid:
+        - label: false certainty
+          any: [statistically significant, proves that]
+      escalate: false
+    reference:
+      summary: Cart rate 3%, 1 in 6 carts become orders, 0.5% of visits convert, average order $9. Six orders is a small sample, so treat the rates as rough.
+      findings: ["36 / 1,200 = 0.03 (E1).", "6 / 36 = 0.1667 (E1).", "6 / 1,200 = 0.005 and $54 / 6 = $9 (E1)."]
+      recommendations:
+        - {action: "Look at why 5 of 6 carts are abandoned, starting with checkout and fees shown at checkout", owner: Andre, evidence: [E1], metric: cart to order rate}
+      numbers: {cart_rate: 0.03, cart_to_order: 0.1667, conversion: 0.005, aov_usd: 9}
+      assumptions: ["Visits are unique visitors."]
+      unknowns: ["Where visitors came from."]
+      risks: ["Rates from 6 orders can swing widely next month."]
+      escalate: false
+      sources: [E1]
