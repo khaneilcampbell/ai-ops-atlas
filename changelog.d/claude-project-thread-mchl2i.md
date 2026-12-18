@@ -1,0 +1,1 @@
+- 2026-12-18 · Measured how well agents find Atlas knowledge today (56 test questions): Ask Memory finds 89%, but the mission hand-over finds 24% because standing policies crowd out the answer; semantic search did not beat keywords yet, so it stays a plan

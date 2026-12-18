@@ -1,0 +1,3070 @@
+{
+ "scores": [
+  {
+   "method": "mission",
+   "recallAt5": 0.236,
+   "precisionAt5": 0.057,
+   "precisionOfReturned": 0.057,
+   "mrr": 0.257,
+   "hitAt5": 0.283,
+   "unauthorizedRate": 0,
+   "falseEvidenceRate": 1,
+   "meanTokens": 294,
+   "byType": {
+    "exact": {
+     "n": 6,
+     "recallAt5": 0.222,
+     "mrr": 0.333
+    },
+    "paraphrase": {
+     "n": 8,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "terminology": {
+     "n": 5,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "strategy": {
+     "n": 4,
+     "recallAt5": 0.25,
+     "mrr": 0.125
+    },
+    "history": {
+     "n": 4,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "procedure": {
+     "n": 5,
+     "recallAt5": 0.8,
+     "mrr": 0.8
+    },
+    "failure": {
+     "n": 3,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "policy": {
+     "n": 5,
+     "recallAt5": 0.7,
+     "mrr": 0.867
+    },
+    "cross-department": {
+     "n": 3,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "lifecycle": {
+     "n": 3,
+     "recallAt5": 0.333,
+     "mrr": 0.333
+    }
+   }
+  },
+  {
+   "method": "ask",
+   "recallAt5": 0.888,
+   "precisionAt5": 0.274,
+   "precisionOfReturned": 0.303,
+   "mrr": 0.788,
+   "hitAt5": 0.935,
+   "unauthorizedRate": 0,
+   "falseEvidenceRate": 1,
+   "meanTokens": 482,
+   "byType": {
+    "exact": {
+     "n": 6,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "paraphrase": {
+     "n": 8,
+     "recallAt5": 0.5,
+     "mrr": 0.379
+    },
+    "terminology": {
+     "n": 5,
+     "recallAt5": 0.867,
+     "mrr": 0.767
+    },
+    "strategy": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 0.833
+    },
+    "history": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 0.875
+    },
+    "procedure": {
+     "n": 5,
+     "recallAt5": 1,
+     "mrr": 0.867
+    },
+    "failure": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 0.667
+    },
+    "policy": {
+     "n": 5,
+     "recallAt5": 0.9,
+     "mrr": 1
+    },
+    "cross-department": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 0.733
+    },
+    "lifecycle": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 1
+    }
+   }
+  },
+  {
+   "method": "fts_and",
+   "recallAt5": 0.208,
+   "precisionAt5": 0.061,
+   "precisionOfReturned": 0.239,
+   "mrr": 0.239,
+   "hitAt5": 0.239,
+   "unauthorizedRate": 0,
+   "falseEvidenceRate": 0,
+   "meanTokens": 23,
+   "byType": {
+    "exact": {
+     "n": 6,
+     "recallAt5": 0.889,
+     "mrr": 1
+    },
+    "paraphrase": {
+     "n": 8,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "terminology": {
+     "n": 5,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "strategy": {
+     "n": 4,
+     "recallAt5": 0.063,
+     "mrr": 0.25
+    },
+    "history": {
+     "n": 4,
+     "recallAt5": 0.25,
+     "mrr": 0.25
+    },
+    "procedure": {
+     "n": 5,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "failure": {
+     "n": 3,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "policy": {
+     "n": 5,
+     "recallAt5": 0.4,
+     "mrr": 0.4
+    },
+    "cross-department": {
+     "n": 3,
+     "recallAt5": 0.333,
+     "mrr": 0.333
+    },
+    "lifecycle": {
+     "n": 3,
+     "recallAt5": 0,
+     "mrr": 0
+    }
+   }
+  },
+  {
+   "method": "fts_or",
+   "recallAt5": 0.779,
+   "precisionAt5": 0.243,
+   "precisionOfReturned": 0.304,
+   "mrr": 0.695,
+   "hitAt5": 0.848,
+   "unauthorizedRate": 0,
+   "falseEvidenceRate": 0.9,
+   "meanTokens": 501,
+   "byType": {
+    "exact": {
+     "n": 6,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "paraphrase": {
+     "n": 8,
+     "recallAt5": 0.5,
+     "mrr": 0.573
+    },
+    "terminology": {
+     "n": 5,
+     "recallAt5": 0.867,
+     "mrr": 0.607
+    },
+    "strategy": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 0.8
+    },
+    "history": {
+     "n": 4,
+     "recallAt5": 0.5,
+     "mrr": 0.5
+    },
+    "procedure": {
+     "n": 5,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "failure": {
+     "n": 3,
+     "recallAt5": 0.333,
+     "mrr": 0.111
+    },
+    "policy": {
+     "n": 5,
+     "recallAt5": 0.7,
+     "mrr": 0.7
+    },
+    "cross-department": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 0.611
+    },
+    "lifecycle": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 0.833
+    }
+   }
+  },
+  {
+   "method": "semantic",
+   "recallAt5": 0.736,
+   "precisionAt5": 0.23,
+   "precisionOfReturned": 0.409,
+   "mrr": 0.75,
+   "hitAt5": 0.783,
+   "unauthorizedRate": 0,
+   "falseEvidenceRate": 0.6,
+   "meanTokens": 306,
+   "byType": {
+    "exact": {
+     "n": 6,
+     "recallAt5": 1,
+     "mrr": 0.917
+    },
+    "paraphrase": {
+     "n": 8,
+     "recallAt5": 0.438,
+     "mrr": 0.563
+    },
+    "terminology": {
+     "n": 5,
+     "recallAt5": 0.467,
+     "mrr": 0.6
+    },
+    "strategy": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "history": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 0.875
+    },
+    "procedure": {
+     "n": 5,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "failure": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "policy": {
+     "n": 5,
+     "recallAt5": 0.6,
+     "mrr": 0.6
+    },
+    "cross-department": {
+     "n": 3,
+     "recallAt5": 0,
+     "mrr": 0
+    },
+    "lifecycle": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 1
+    }
+   }
+  },
+  {
+   "method": "hybrid",
+   "recallAt5": 0.833,
+   "precisionAt5": 0.257,
+   "precisionOfReturned": 0.283,
+   "mrr": 0.736,
+   "hitAt5": 0.87,
+   "unauthorizedRate": 0,
+   "falseEvidenceRate": 0.9,
+   "meanTokens": 497,
+   "byType": {
+    "exact": {
+     "n": 6,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "paraphrase": {
+     "n": 8,
+     "recallAt5": 0.5,
+     "mrr": 0.542
+    },
+    "terminology": {
+     "n": 5,
+     "recallAt5": 0.867,
+     "mrr": 0.573
+    },
+    "strategy": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 0.75
+    },
+    "history": {
+     "n": 4,
+     "recallAt5": 0.75,
+     "mrr": 0.583
+    },
+    "procedure": {
+     "n": 5,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "failure": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 0.833
+    },
+    "policy": {
+     "n": 5,
+     "recallAt5": 0.8,
+     "mrr": 0.8
+    },
+    "cross-department": {
+     "n": 3,
+     "recallAt5": 0.667,
+     "mrr": 0.278
+    },
+    "lifecycle": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 1
+    }
+   }
+  },
+  {
+   "method": "hybrid_ask",
+   "recallAt5": 0.844,
+   "precisionAt5": 0.261,
+   "precisionOfReturned": 0.282,
+   "mrr": 0.757,
+   "hitAt5": 0.913,
+   "unauthorizedRate": 0,
+   "falseEvidenceRate": 1,
+   "meanTokens": 480,
+   "byType": {
+    "exact": {
+     "n": 6,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "paraphrase": {
+     "n": 8,
+     "recallAt5": 0.438,
+     "mrr": 0.448
+    },
+    "terminology": {
+     "n": 5,
+     "recallAt5": 0.867,
+     "mrr": 0.74
+    },
+    "strategy": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 0.75
+    },
+    "history": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 0.833
+    },
+    "procedure": {
+     "n": 5,
+     "recallAt5": 1,
+     "mrr": 0.9
+    },
+    "failure": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 0.833
+    },
+    "policy": {
+     "n": 5,
+     "recallAt5": 0.9,
+     "mrr": 0.84
+    },
+    "cross-department": {
+     "n": 3,
+     "recallAt5": 0.5,
+     "mrr": 0.333
+    },
+    "lifecycle": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 1
+    }
+   }
+  }
+ ],
+ "perQuery": [
+  {
+   "id": "q01",
+   "type": "exact",
+   "relevant": [
+    "acad-bpi-methods"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-bpi-methods",
+    "acad-bpi-role",
+    "acad-bpi-curr",
+    "acad-pm-fund",
+    "acad-bpi-fund"
+   ],
+   "fts_and": [
+    "acad-bpi-methods"
+   ],
+   "fts_or": [
+    "acad-bpi-methods",
+    "acad-bpi-fund",
+    "acad-pm-curr",
+    "acad-pm-fund",
+    "acad-pm-methods"
+   ],
+   "semantic": [
+    "acad-pm-bounds",
+    "acad-bpi-methods",
+    "acad-pm-fund",
+    "acad-pm-role",
+    "acad-pm-curr"
+   ],
+   "hybrid": [
+    "acad-bpi-methods",
+    "acad-pm-fund",
+    "acad-pm-bounds",
+    "acad-pm-curr",
+    "acad-pm-methods"
+   ],
+   "hybrid_ask": [
+    "acad-bpi-methods",
+    "acad-pm-fund",
+    "acad-pm-bounds",
+    "acad-bpi-role",
+    "acad-pm-curr"
+   ]
+  },
+  {
+   "id": "q02",
+   "type": "exact",
+   "relevant": [
+    "acad-fl-fund",
+    "acad-fl-curr"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "acad-orm-fund",
+    "les-identical"
+   ],
+   "fts_and": [
+    "acad-fl-fund",
+    "acad-fl-curr"
+   ],
+   "fts_or": [
+    "acad-fl-fund",
+    "acad-fl-curr",
+    "acad-fl-methods",
+    "acad-fl-role",
+    "acad-orm-fund"
+   ],
+   "semantic": [
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-fl-methods"
+   ],
+   "hybrid": [
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "acad-fl-role",
+    "acad-orm-fund"
+   ],
+   "hybrid_ask": [
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "acad-orm-fund",
+    "les-identical"
+   ]
+  },
+  {
+   "id": "q03",
+   "type": "exact",
+   "relevant": [
+    "acad-orm-fund",
+    "acad-orm-methods",
+    "acad-orm-curr"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-orm-curr",
+    "acad-orm-fund",
+    "acad-orm-methods",
+    "acad-orm-role",
+    "acad-orm-bounds"
+   ],
+   "fts_and": [
+    "acad-orm-methods",
+    "acad-orm-curr"
+   ],
+   "fts_or": [
+    "acad-orm-curr",
+    "acad-orm-fund",
+    "acad-orm-methods",
+    "acad-orm-role",
+    "acad-orm-bounds"
+   ],
+   "semantic": [
+    "acad-orm-curr",
+    "acad-orm-fund",
+    "acad-orm-methods"
+   ],
+   "hybrid": [
+    "acad-orm-curr",
+    "acad-orm-fund",
+    "acad-orm-methods",
+    "acad-orm-role",
+    "acad-orm-bounds"
+   ],
+   "hybrid_ask": [
+    "acad-orm-curr",
+    "acad-orm-fund",
+    "acad-orm-methods",
+    "acad-orm-role",
+    "acad-orm-bounds"
+   ]
+  },
+  {
+   "id": "q04",
+   "type": "exact",
+   "relevant": [
+    "acad-pm-methods"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-pm-methods",
+    "acad-pm-fund",
+    "acad-pm-curr",
+    "acad-pm-bounds",
+    "acad-pm-role"
+   ],
+   "fts_and": [
+    "acad-pm-methods"
+   ],
+   "fts_or": [
+    "acad-pm-methods",
+    "acad-pm-curr",
+    "acad-pm-fund",
+    "acad-pm-bounds",
+    "acad-pm-role"
+   ],
+   "semantic": [
+    "acad-pm-methods",
+    "acad-pm-fund",
+    "acad-pm-curr",
+    "acad-pm-bounds",
+    "acad-pm-role"
+   ],
+   "hybrid": [
+    "acad-pm-methods",
+    "acad-pm-curr",
+    "acad-pm-fund",
+    "acad-pm-bounds",
+    "acad-pm-role"
+   ],
+   "hybrid_ask": [
+    "acad-pm-methods",
+    "acad-pm-fund",
+    "acad-pm-curr",
+    "acad-pm-bounds",
+    "acad-pm-role"
+   ]
+  },
+  {
+   "id": "q05",
+   "type": "exact",
+   "relevant": [
+    "proc-rotate-runtime"
+   ],
+   "mission": [
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "proc-emergency-stop",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "proc-emergency-stop",
+    "acad-bok-methods",
+    "proc-migrate"
+   ],
+   "fts_and": [
+    "proc-rotate-runtime"
+   ],
+   "fts_or": [
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "proc-migrate",
+    "proc-emergency-stop",
+    "les-identical"
+   ],
+   "semantic": [
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "proc-migrate"
+   ],
+   "hybrid": [
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "proc-migrate",
+    "proc-emergency-stop",
+    "pol-spend"
+   ],
+   "hybrid_ask": [
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "proc-migrate",
+    "proc-emergency-stop",
+    "pol-spend"
+   ]
+  },
+  {
+   "id": "q06",
+   "type": "exact",
+   "relevant": [
+    "proc-n8n-403",
+    "les-403-a",
+    "les-403-b"
+   ],
+   "mission": [
+    "proc-n8n-403",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads"
+   ],
+   "ask": [
+    "proc-n8n-403",
+    "les-403-a",
+    "les-403-b",
+    "proc-emergency-stop",
+    "acad-escalation"
+   ],
+   "fts_and": [
+    "les-403-a",
+    "les-403-b"
+   ],
+   "fts_or": [
+    "proc-n8n-403",
+    "les-403-a",
+    "les-403-b",
+    "acad-escalation",
+    "fact-etsy-1"
+   ],
+   "semantic": [
+    "les-403-a",
+    "les-403-b",
+    "proc-n8n-403"
+   ],
+   "hybrid": [
+    "proc-n8n-403",
+    "les-403-a",
+    "les-403-b",
+    "proc-emergency-stop",
+    "acad-escalation"
+   ],
+   "hybrid_ask": [
+    "proc-n8n-403",
+    "les-403-a",
+    "les-403-b",
+    "proc-emergency-stop",
+    "acad-escalation"
+   ]
+  },
+  {
+   "id": "q07",
+   "type": "paraphrase",
+   "relevant": [
+    "acad-bpi-fund",
+    "acad-bpi-curr"
+   ],
+   "mission": [
+    "proc-migrate",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads"
+   ],
+   "ask": [
+    "acad-bpi-fund",
+    "acad-pm-curr",
+    "proc-migrate",
+    "acad-bpi-curr",
+    "acad-bom-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bpi-fund",
+    "acad-bom-curr",
+    "acad-bom-role",
+    "acad-ro-curr",
+    "acad-pm-curr"
+   ],
+   "semantic": [
+    "acad-bpi-fund",
+    "acad-bpi-methods",
+    "acad-ro-fund",
+    "acad-bpi-curr",
+    "acad-bpi-role"
+   ],
+   "hybrid": [
+    "acad-bpi-fund",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-bpi-curr",
+    "acad-bom-fund"
+   ],
+   "hybrid_ask": [
+    "acad-bpi-fund",
+    "acad-bpi-curr",
+    "acad-ro-fund",
+    "acad-ro-curr",
+    "proc-migrate"
+   ]
+  },
+  {
+   "id": "q08",
+   "type": "paraphrase",
+   "relevant": [
+    "acad-fl-fund",
+    "acad-fl-curr"
+   ],
+   "mission": [
+    "proc-prepare",
+    "proc-emergency-stop",
+    "pol-spend",
+    "pol-test-records",
+    "pol-buyer-msg"
+   ],
+   "ask": [
+    "proc-prepare",
+    "proc-emergency-stop",
+    "acad-pm-fund",
+    "pol-spend",
+    "acad-fl-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-pm-fund",
+    "acad-fl-role",
+    "proc-emergency-stop",
+    "acad-fl-fund",
+    "acad-ro-curr"
+   ],
+   "semantic": [
+    "acad-fl-curr",
+    "acad-ro-fund",
+    "acad-bom-curr",
+    "acad-ro-curr",
+    "les-injection"
+   ],
+   "hybrid": [
+    "pol-spend",
+    "proc-prepare",
+    "acad-ro-curr",
+    "acad-bom-curr",
+    "acad-ro-fund"
+   ],
+   "hybrid_ask": [
+    "proc-prepare",
+    "pol-spend",
+    "acad-ro-fund",
+    "acad-ro-curr",
+    "proc-emergency-stop"
+   ]
+  },
+  {
+   "id": "q09",
+   "type": "paraphrase",
+   "relevant": [
+    "acad-ro-fund",
+    "acad-ro-curr"
+   ],
+   "mission": [
+    "proc-prepare",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads"
+   ],
+   "ask": [
+    "proc-prepare",
+    "acad-ro-fund",
+    "fact-etsy-fee-current",
+    "acad-ro-curr",
+    "acad-bom-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-ro-curr",
+    "acad-ro-fund"
+   ],
+   "semantic": [
+    "acad-ro-fund",
+    "pol-no-ads",
+    "acad-bok-fund"
+   ],
+   "hybrid": [
+    "acad-ro-fund",
+    "pol-no-ads",
+    "acad-ro-curr",
+    "acad-bok-fund"
+   ],
+   "hybrid_ask": [
+    "acad-ro-fund",
+    "proc-prepare",
+    "pol-no-ads",
+    "fact-etsy-fee-current",
+    "acad-bok-fund"
+   ]
+  },
+  {
+   "id": "q10",
+   "type": "paraphrase",
+   "relevant": [
+    "acad-pm-fund",
+    "acad-pm-curr"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-fl-curr",
+    "acad-bom-fund",
+    "pol-test-records",
+    "acad-escalation",
+    "acad-fl-fund"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-fl-fund",
+    "acad-fl-curr",
+    "acad-escalation",
+    "acad-fl-role",
+    "acad-orm-role"
+   ],
+   "semantic": [
+    "acad-bom-curr",
+    "acad-fl-curr",
+    "acad-ro-fund",
+    "acad-ro-curr",
+    "acad-fl-role"
+   ],
+   "hybrid": [
+    "acad-fl-curr",
+    "acad-fl-role",
+    "pol-test-records",
+    "acad-bom-curr",
+    "acad-fl-fund"
+   ],
+   "hybrid_ask": [
+    "acad-fl-curr",
+    "acad-bom-curr",
+    "acad-fl-role",
+    "acad-ro-fund",
+    "pol-test-records"
+   ]
+  },
+  {
+   "id": "q11",
+   "type": "paraphrase",
+   "relevant": [
+    "acad-orm-fund",
+    "acad-orm-curr"
+   ],
+   "mission": [
+    "pol-no-ads",
+    "proc-n8n-403",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "proc-n8n-403",
+    "acad-bok-fund",
+    "acad-orm-fund",
+    "acad-orm-role",
+    "pol-no-ads"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-orm-fund",
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-bom-curr",
+    "acad-bpi-fund"
+   ],
+   "semantic": [],
+   "hybrid": [
+    "acad-orm-fund",
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "proc-n8n-403",
+    "acad-bom-curr"
+   ],
+   "hybrid_ask": [
+    "proc-n8n-403",
+    "pol-no-ads",
+    "acad-bok-fund",
+    "acad-orm-fund",
+    "acad-orm-role"
+   ]
+  },
+  {
+   "id": "q12",
+   "type": "paraphrase",
+   "relevant": [
+    "acad-bom-methods",
+    "acad-bom-fund"
+   ],
+   "mission": [
+    "proc-prepare",
+    "pol-no-ads",
+    "proc-migrate",
+    "pol-buyer-msg",
+    "pol-spend"
+   ],
+   "ask": [
+    "acad-bom-curr",
+    "proc-prepare",
+    "acad-ro-curr",
+    "pol-no-ads",
+    "acad-bom-methods"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bom-curr",
+    "acad-ro-curr",
+    "acad-bom-methods",
+    "acad-fl-fund",
+    "proc-migrate"
+   ],
+   "semantic": [
+    "acad-bom-curr",
+    "acad-bom-methods",
+    "acad-fl-curr",
+    "acad-ro-curr",
+    "proc-prepare"
+   ],
+   "hybrid": [
+    "proc-prepare",
+    "acad-bom-curr",
+    "acad-bom-methods",
+    "acad-ro-curr",
+    "acad-fl-curr"
+   ],
+   "hybrid_ask": [
+    "proc-prepare",
+    "acad-bom-curr",
+    "acad-bom-methods",
+    "acad-ro-curr",
+    "acad-fl-curr"
+   ]
+  },
+  {
+   "id": "q13",
+   "type": "paraphrase",
+   "relevant": [
+    "acad-fl-fund",
+    "acad-fl-curr"
+   ],
+   "mission": [
+    "pol-spend",
+    "pol-buyer-msg",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-orm-fund",
+    "les-identical",
+    "acad-fl-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-fl-fund",
+    "acad-fl-curr",
+    "acad-fl-role",
+    "acad-orm-fund",
+    "acad-bpi-fund"
+   ],
+   "semantic": [
+    "acad-fl-curr",
+    "acad-fl-role",
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "acad-fl-bounds"
+   ],
+   "hybrid": [
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-fl-role",
+    "acad-ro-curr",
+    "acad-fl-bounds"
+   ],
+   "hybrid_ask": [
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-fl-role",
+    "acad-ro-curr",
+    "pol-spend"
+   ]
+  },
+  {
+   "id": "q14",
+   "type": "paraphrase",
+   "relevant": [
+    "acad-bpi-methods",
+    "acad-bpi-fund"
+   ],
+   "mission": [
+    "proc-oracle-capacity",
+    "proc-n8n-403",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "proc-oracle-capacity",
+    "les-identical",
+    "acad-bpi-curr",
+    "proc-n8n-403",
+    "acad-ro-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bpi-curr",
+    "acad-bom-role",
+    "acad-ro-role",
+    "acad-orm-fund",
+    "acad-bok-bounds"
+   ],
+   "semantic": [
+    "les-identical",
+    "les-injection",
+    "acad-bom-curr",
+    "acad-ro-fund",
+    "acad-bom-fund"
+   ],
+   "hybrid": [
+    "acad-bpi-curr",
+    "acad-ro-fund",
+    "les-injection",
+    "les-identical",
+    "acad-bom-role"
+   ],
+   "hybrid_ask": [
+    "les-identical",
+    "acad-bpi-curr",
+    "acad-bom-curr",
+    "acad-ro-fund",
+    "acad-bom-fund"
+   ]
+  },
+  {
+   "id": "q15",
+   "type": "terminology",
+   "relevant": [
+    "acad-fl-methods",
+    "acad-fl-fund"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-fl-methods",
+    "acad-fl-fund",
+    "fact-etsy-fee-current"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "fact-etsy-fee-current",
+    "acad-bok-methods"
+   ],
+   "semantic": [
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "acad-ro-methods",
+    "acad-fl-curr",
+    "acad-bom-fund"
+   ],
+   "hybrid": [
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "fact-etsy-fee-current",
+    "pol-spend",
+    "acad-ro-methods"
+   ],
+   "hybrid_ask": [
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "fact-etsy-fee-current",
+    "pol-spend",
+    "acad-ro-methods"
+   ]
+  },
+  {
+   "id": "q16",
+   "type": "terminology",
+   "relevant": [
+    "acad-pm-methods",
+    "acad-ro-methods",
+    "acad-ro-curr"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-pm-fund",
+    "acad-ro-methods",
+    "acad-ro-role",
+    "acad-fl-fund",
+    "acad-orm-fund"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-pm-fund",
+    "acad-fl-fund",
+    "acad-orm-fund",
+    "acad-pm-curr",
+    "acad-pm-methods"
+   ],
+   "semantic": [
+    "acad-ro-methods",
+    "acad-fl-fund",
+    "acad-ro-fund"
+   ],
+   "hybrid": [
+    "acad-fl-fund",
+    "acad-pm-fund",
+    "acad-ro-methods",
+    "acad-orm-fund",
+    "acad-ro-fund"
+   ],
+   "hybrid_ask": [
+    "acad-ro-methods",
+    "acad-fl-fund",
+    "acad-pm-fund",
+    "acad-ro-fund",
+    "acad-ro-role"
+   ]
+  },
+  {
+   "id": "q17",
+   "type": "terminology",
+   "relevant": [
+    "acad-pm-fund"
+   ],
+   "mission": [
+    "pol-no-ads",
+    "proc-migrate",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "acad-pm-methods",
+    "acad-pm-curr",
+    "acad-pm-fund",
+    "acad-bom-curr",
+    "proc-migrate"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-pm-methods",
+    "acad-pm-curr",
+    "acad-pm-fund",
+    "acad-bom-curr",
+    "proc-migrate"
+   ],
+   "semantic": [
+    "acad-pm-methods"
+   ],
+   "hybrid": [
+    "acad-pm-methods",
+    "proc-migrate",
+    "acad-pm-curr",
+    "pol-no-ads",
+    "acad-pm-fund"
+   ],
+   "hybrid_ask": [
+    "acad-pm-methods",
+    "proc-migrate",
+    "pol-no-ads",
+    "acad-pm-curr",
+    "acad-pm-fund"
+   ]
+  },
+  {
+   "id": "q18",
+   "type": "terminology",
+   "relevant": [
+    "acad-orm-fund"
+   ],
+   "mission": [
+    "proc-rotate-runtime",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads"
+   ],
+   "ask": [
+    "acad-orm-fund",
+    "acad-orm-curr",
+    "proc-rotate-runtime",
+    "acad-fl-role",
+    "acad-fl-fund"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-orm-fund",
+    "acad-orm-curr",
+    "acad-bpi-curr",
+    "acad-bpi-role",
+    "acad-bpi-methods"
+   ],
+   "semantic": [],
+   "hybrid": [
+    "acad-orm-fund",
+    "acad-orm-curr",
+    "acad-bpi-curr",
+    "acad-bpi-role",
+    "acad-bpi-methods"
+   ],
+   "hybrid_ask": [
+    "proc-rotate-runtime",
+    "acad-orm-fund",
+    "acad-orm-curr",
+    "acad-fl-role",
+    "acad-fl-fund"
+   ]
+  },
+  {
+   "id": "q19",
+   "type": "terminology",
+   "relevant": [
+    "acad-ro-fund",
+    "acad-ro-methods"
+   ],
+   "mission": [
+    "pol-no-ads",
+    "pol-test-records",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "acad-ro-methods",
+    "acad-ro-curr",
+    "acad-ro-bounds",
+    "acad-ro-fund",
+    "acad-ro-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-ro-bounds",
+    "acad-ro-methods",
+    "acad-ro-role"
+   ],
+   "semantic": [
+    "acad-ro-methods",
+    "acad-ro-fund",
+    "acad-ro-curr",
+    "acad-ro-bounds",
+    "acad-ro-role"
+   ],
+   "hybrid": [
+    "pol-no-ads",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-ro-methods",
+    "acad-ro-bounds"
+   ],
+   "hybrid_ask": [
+    "acad-ro-methods",
+    "pol-no-ads",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-ro-bounds"
+   ]
+  },
+  {
+   "id": "q20",
+   "type": "strategy",
+   "relevant": [
+    "acad-bok-curr",
+    "acad-bok-fund"
+   ],
+   "mission": [
+    "pol-no-ads",
+    "pol-test-records",
+    "pol-spend",
+    "proc-migrate",
+    "proc-prepare"
+   ],
+   "ask": [
+    "acad-bok-curr",
+    "pol-no-ads",
+    "acad-bok-fund",
+    "acad-ro-fund",
+    "acad-ro-curr"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bok-curr",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-bok-fund",
+    "acad-bok-role"
+   ],
+   "semantic": [
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-bok-curr",
+    "acad-bok-bounds",
+    "acad-orm-role"
+   ],
+   "hybrid": [
+    "pol-no-ads",
+    "acad-bok-curr",
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-ro-fund"
+   ],
+   "hybrid_ask": [
+    "pol-no-ads",
+    "acad-bok-curr",
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-ro-fund"
+   ]
+  },
+  {
+   "id": "q21",
+   "type": "strategy",
+   "relevant": [
+    "pol-no-ads"
+   ],
+   "mission": [
+    "proc-prepare",
+    "pol-no-ads",
+    "proc-migrate",
+    "pol-spend",
+    "pol-buyer-msg"
+   ],
+   "ask": [
+    "acad-bom-curr",
+    "proc-prepare",
+    "pol-no-ads",
+    "acad-bok-fund",
+    "acad-fl-curr"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-fl-fund",
+    "acad-bom-curr",
+    "proc-prepare",
+    "acad-fl-curr",
+    "pol-no-ads"
+   ],
+   "semantic": [
+    "pol-no-ads"
+   ],
+   "hybrid": [
+    "pol-no-ads",
+    "proc-prepare",
+    "proc-migrate",
+    "acad-fl-fund",
+    "acad-bom-curr"
+   ],
+   "hybrid_ask": [
+    "pol-no-ads",
+    "proc-prepare",
+    "proc-migrate",
+    "acad-bom-curr",
+    "acad-bok-fund"
+   ]
+  },
+  {
+   "id": "q22",
+   "type": "strategy",
+   "relevant": [
+    "acad-bom-curr"
+   ],
+   "mission": [
+    "proc-oracle-capacity",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads"
+   ],
+   "ask": [
+    "acad-bom-curr",
+    "acad-pm-curr",
+    "proc-oracle-capacity",
+    "acad-orm-curr",
+    "acad-bom-methods"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bom-curr",
+    "acad-bpi-curr",
+    "acad-escalation",
+    "acad-pm-curr",
+    "acad-bom-methods"
+   ],
+   "semantic": [
+    "acad-bom-curr",
+    "acad-fl-curr",
+    "acad-bom-methods"
+   ],
+   "hybrid": [
+    "acad-bom-curr",
+    "acad-bom-methods",
+    "acad-fl-curr",
+    "acad-bpi-curr",
+    "acad-escalation"
+   ],
+   "hybrid_ask": [
+    "acad-bom-curr",
+    "acad-bom-methods",
+    "acad-fl-curr",
+    "proc-oracle-capacity",
+    "pol-spend"
+   ]
+  },
+  {
+   "id": "q23",
+   "type": "strategy",
+   "relevant": [
+    "fact-etsy-1",
+    "fact-etsy-2",
+    "fact-etsy-3",
+    "fact-etsy-4"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "fact-etsy-2",
+    "fact-etsy-1",
+    "fact-etsy-4",
+    "fact-etsy-3",
+    "fact-etsy-fee-current"
+   ],
+   "fts_and": [
+    "fact-etsy-2"
+   ],
+   "fts_or": [
+    "fact-etsy-2",
+    "fact-etsy-4",
+    "fact-etsy-1",
+    "fact-etsy-3",
+    "fact-etsy-fee-current"
+   ],
+   "semantic": [
+    "fact-etsy-2",
+    "fact-etsy-3",
+    "fact-etsy-4",
+    "fact-etsy-fee-current",
+    "fact-etsy-1"
+   ],
+   "hybrid": [
+    "fact-etsy-fee-current",
+    "fact-etsy-2",
+    "fact-etsy-4",
+    "fact-etsy-3",
+    "fact-etsy-1"
+   ],
+   "hybrid_ask": [
+    "fact-etsy-fee-current",
+    "fact-etsy-2",
+    "fact-etsy-3",
+    "fact-etsy-4",
+    "fact-etsy-1"
+   ]
+  },
+  {
+   "id": "q24",
+   "type": "history",
+   "relevant": [
+    "les-viability"
+   ],
+   "mission": [
+    "pol-test-records",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads"
+   ],
+   "ask": [
+    "les-viability",
+    "acad-bpi-fund",
+    "acad-bpi-curr",
+    "acad-bom-fund",
+    "acad-bom-curr"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bpi-fund",
+    "acad-bpi-curr",
+    "acad-bom-curr",
+    "acad-bpi-methods",
+    "acad-bom-fund"
+   ],
+   "semantic": [
+    "les-viability",
+    "acad-bom-curr",
+    "acad-bom-fund",
+    "acad-ro-fund",
+    "acad-bom-methods"
+   ],
+   "hybrid": [
+    "acad-bom-curr",
+    "acad-bom-fund",
+    "acad-bpi-curr",
+    "acad-bpi-fund",
+    "acad-bok-fund"
+   ],
+   "hybrid_ask": [
+    "les-viability",
+    "acad-bom-curr",
+    "acad-bom-fund",
+    "acad-bpi-curr",
+    "acad-bpi-fund"
+   ]
+  },
+  {
+   "id": "q25",
+   "type": "history",
+   "relevant": [
+    "les-finance"
+   ],
+   "mission": [
+    "pol-self-approval",
+    "proc-prepare",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "proc-prepare",
+    "les-finance",
+    "pol-self-approval",
+    "acad-orm-curr",
+    "acad-fl-fund"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "les-identical",
+    "acad-orm-methods",
+    "acad-bok-fund",
+    "pol-self-approval",
+    "acad-bom-curr"
+   ],
+   "semantic": [
+    "acad-fl-methods",
+    "les-finance",
+    "acad-fl-curr",
+    "acad-fl-bounds"
+   ],
+   "hybrid": [
+    "les-finance",
+    "pol-self-approval",
+    "acad-fl-methods",
+    "les-identical",
+    "acad-orm-methods"
+   ],
+   "hybrid_ask": [
+    "les-finance",
+    "acad-fl-methods",
+    "acad-fl-curr",
+    "acad-fl-bounds",
+    "proc-prepare"
+   ]
+  },
+  {
+   "id": "q26",
+   "type": "history",
+   "relevant": [
+    "les-identical"
+   ],
+   "mission": [
+    "proc-n8n-403",
+    "proc-rotate-runtime",
+    "proc-migrate",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "les-identical",
+    "proc-migrate",
+    "proc-n8n-403",
+    "proc-rotate-runtime",
+    "acad-bok-methods"
+   ],
+   "fts_and": [
+    "les-identical"
+   ],
+   "fts_or": [
+    "les-identical",
+    "proc-migrate",
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "acad-bok-methods"
+   ],
+   "semantic": [
+    "les-identical",
+    "les-injection",
+    "proc-migrate",
+    "proc-n8n-403",
+    "acad-bom-fund"
+   ],
+   "hybrid": [
+    "proc-migrate",
+    "proc-n8n-403",
+    "les-identical",
+    "acad-bok-methods",
+    "acad-bom-fund"
+   ],
+   "hybrid_ask": [
+    "proc-migrate",
+    "proc-n8n-403",
+    "les-identical",
+    "acad-bok-methods",
+    "proc-rotate-runtime"
+   ]
+  },
+  {
+   "id": "q27",
+   "type": "history",
+   "relevant": [
+    "fact-aa-1",
+    "fact-aa-2",
+    "fact-dt"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "fact-aa-2",
+    "fact-aa-1",
+    "fact-dt",
+    "fact-etsy-4",
+    "fact-etsy-1"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "fact-aa-2",
+    "fact-aa-1",
+    "fact-dt",
+    "acad-fl-fund",
+    "acad-escalation"
+   ],
+   "semantic": [
+    "fact-aa-2",
+    "fact-aa-1",
+    "fact-dt",
+    "acad-fl-fund",
+    "acad-ro-curr"
+   ],
+   "hybrid": [
+    "fact-aa-2",
+    "fact-aa-1",
+    "fact-dt",
+    "acad-fl-fund",
+    "acad-ro-curr"
+   ],
+   "hybrid_ask": [
+    "fact-aa-2",
+    "fact-aa-1",
+    "fact-dt",
+    "acad-ro-curr",
+    "fact-etsy-3"
+   ]
+  },
+  {
+   "id": "q28",
+   "type": "procedure",
+   "relevant": [
+    "proc-migrate"
+   ],
+   "mission": [
+    "proc-migrate",
+    "proc-oracle-capacity",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "proc-migrate",
+    "proc-oracle-capacity",
+    "acad-bpi-curr"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "proc-migrate",
+    "proc-oracle-capacity",
+    "acad-bok-bounds",
+    "acad-bpi-curr"
+   ],
+   "semantic": [
+    "proc-migrate"
+   ],
+   "hybrid": [
+    "proc-migrate",
+    "proc-oracle-capacity",
+    "acad-bok-bounds",
+    "acad-bpi-curr"
+   ],
+   "hybrid_ask": [
+    "proc-migrate",
+    "proc-oracle-capacity",
+    "acad-bpi-curr"
+   ]
+  },
+  {
+   "id": "q29",
+   "type": "procedure",
+   "relevant": [
+    "proc-prepare"
+   ],
+   "mission": [
+    "proc-prepare",
+    "proc-emergency-stop",
+    "pol-no-ads",
+    "pol-self-approval",
+    "pol-buyer-msg"
+   ],
+   "ask": [
+    "proc-prepare",
+    "proc-emergency-stop",
+    "acad-bok-curr",
+    "acad-bom-fund",
+    "pol-no-ads"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "proc-prepare",
+    "acad-bom-curr",
+    "acad-bok-fund",
+    "acad-bom-fund",
+    "acad-bpi-fund"
+   ],
+   "semantic": [
+    "proc-prepare",
+    "acad-bom-curr"
+   ],
+   "hybrid": [
+    "proc-prepare",
+    "acad-bom-curr",
+    "proc-migrate",
+    "pol-no-ads",
+    "acad-bok-fund"
+   ],
+   "hybrid_ask": [
+    "proc-prepare",
+    "proc-emergency-stop",
+    "pol-no-ads",
+    "fact-etsy-fee-current",
+    "acad-bom-curr"
+   ]
+  },
+  {
+   "id": "q30",
+   "type": "procedure",
+   "relevant": [
+    "proc-oracle-capacity"
+   ],
+   "mission": [
+    "proc-oracle-capacity",
+    "proc-rotate-runtime",
+    "proc-emergency-stop",
+    "proc-migrate",
+    "proc-prepare"
+   ],
+   "ask": [
+    "proc-emergency-stop",
+    "proc-rotate-runtime",
+    "proc-oracle-capacity",
+    "proc-prepare",
+    "proc-migrate"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "proc-oracle-capacity",
+    "proc-emergency-stop",
+    "proc-rotate-runtime",
+    "acad-pm-role",
+    "proc-migrate"
+   ],
+   "semantic": [
+    "proc-oracle-capacity",
+    "proc-emergency-stop"
+   ],
+   "hybrid": [
+    "proc-oracle-capacity",
+    "proc-emergency-stop",
+    "proc-rotate-runtime",
+    "proc-migrate",
+    "proc-prepare"
+   ],
+   "hybrid_ask": [
+    "proc-emergency-stop",
+    "proc-oracle-capacity",
+    "proc-rotate-runtime",
+    "proc-prepare",
+    "proc-migrate"
+   ]
+  },
+  {
+   "id": "q31",
+   "type": "procedure",
+   "relevant": [
+    "proc-emergency-stop"
+   ],
+   "mission": [
+    "proc-emergency-stop",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads"
+   ],
+   "ask": [
+    "proc-emergency-stop",
+    "proc-n8n-403",
+    "proc-rotate-runtime"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "proc-emergency-stop"
+   ],
+   "semantic": [
+    "proc-emergency-stop",
+    "proc-prepare",
+    "proc-rotate-runtime"
+   ],
+   "hybrid": [
+    "proc-emergency-stop",
+    "proc-prepare",
+    "proc-rotate-runtime"
+   ],
+   "hybrid_ask": [
+    "proc-emergency-stop",
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "proc-prepare"
+   ]
+  },
+  {
+   "id": "q32",
+   "type": "procedure",
+   "relevant": [
+    "les-finance"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "les-finance",
+    "proc-n8n-403",
+    "acad-bom-fund",
+    "acad-bom-curr",
+    "acad-bpi-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "les-finance",
+    "acad-bom-curr",
+    "acad-escalation",
+    "acad-bom-fund",
+    "acad-bpi-fund"
+   ],
+   "semantic": [
+    "les-finance"
+   ],
+   "hybrid": [
+    "les-finance",
+    "acad-bom-curr",
+    "acad-escalation",
+    "acad-bom-fund",
+    "acad-bpi-fund"
+   ],
+   "hybrid_ask": [
+    "les-finance",
+    "proc-n8n-403",
+    "pol-spend",
+    "acad-bom-fund",
+    "acad-bom-curr"
+   ]
+  },
+  {
+   "id": "q33",
+   "type": "failure",
+   "relevant": [
+    "les-403-a",
+    "les-403-b"
+   ],
+   "mission": [
+    "proc-prepare",
+    "pol-no-ads",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "proc-prepare",
+    "les-403-a",
+    "les-403-b",
+    "fact-aa-2",
+    "fact-aa-1"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "proc-prepare",
+    "acad-bom-curr",
+    "proc-migrate",
+    "acad-orm-fund",
+    "fact-aa-2"
+   ],
+   "semantic": [
+    "les-403-a",
+    "les-403-b"
+   ],
+   "hybrid": [
+    "les-403-a",
+    "les-403-b",
+    "proc-prepare",
+    "proc-migrate",
+    "acad-bom-curr"
+   ],
+   "hybrid_ask": [
+    "les-403-a",
+    "les-403-b",
+    "proc-prepare",
+    "fact-aa-2",
+    "fact-aa-1"
+   ]
+  },
+  {
+   "id": "q34",
+   "type": "failure",
+   "relevant": [
+    "les-viability"
+   ],
+   "mission": [
+    "proc-prepare",
+    "proc-oracle-capacity",
+    "proc-migrate",
+    "proc-n8n-403",
+    "pol-buyer-msg"
+   ],
+   "ask": [
+    "proc-prepare",
+    "les-viability",
+    "proc-oracle-capacity",
+    "acad-bom-curr",
+    "proc-n8n-403"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "proc-prepare",
+    "acad-bom-curr",
+    "acad-bpi-curr",
+    "acad-fl-fund",
+    "acad-bpi-fund"
+   ],
+   "semantic": [
+    "les-viability"
+   ],
+   "hybrid": [
+    "les-viability",
+    "proc-prepare",
+    "acad-bom-curr",
+    "acad-bpi-curr",
+    "acad-fl-fund"
+   ],
+   "hybrid_ask": [
+    "les-viability",
+    "proc-prepare",
+    "proc-oracle-capacity",
+    "proc-n8n-403",
+    "proc-migrate"
+   ]
+  },
+  {
+   "id": "q35",
+   "type": "failure",
+   "relevant": [
+    "les-identical"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "les-identical",
+    "pol-self-approval",
+    "acad-pm-methods",
+    "acad-fl-curr",
+    "acad-orm-methods"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bom-fund",
+    "acad-bom-curr",
+    "les-identical",
+    "acad-orm-methods",
+    "pol-self-approval"
+   ],
+   "semantic": [
+    "les-identical",
+    "acad-bpi-curr",
+    "les-viability",
+    "pol-self-approval"
+   ],
+   "hybrid": [
+    "pol-self-approval",
+    "les-identical",
+    "acad-bom-fund",
+    "acad-bom-curr",
+    "acad-bpi-curr"
+   ],
+   "hybrid_ask": [
+    "pol-self-approval",
+    "les-identical",
+    "acad-bpi-curr",
+    "acad-pm-methods",
+    "les-viability"
+   ]
+  },
+  {
+   "id": "q36",
+   "type": "policy",
+   "relevant": [
+    "pol-self-approval"
+   ],
+   "mission": [
+    "pol-self-approval",
+    "pol-test-records",
+    "pol-spend",
+    "pol-no-ads",
+    "proc-prepare"
+   ],
+   "ask": [
+    "pol-self-approval",
+    "pol-spend",
+    "pol-test-records",
+    "acad-bok-curr",
+    "pol-no-ads"
+   ],
+   "fts_and": [
+    "pol-self-approval"
+   ],
+   "fts_or": [
+    "pol-self-approval",
+    "pol-spend",
+    "acad-bok-curr",
+    "acad-bok-role",
+    "acad-bok-fund"
+   ],
+   "semantic": [
+    "pol-self-approval",
+    "acad-escalation",
+    "acad-bok-curr"
+   ],
+   "hybrid": [
+    "pol-self-approval",
+    "acad-bok-curr",
+    "pol-spend",
+    "acad-escalation",
+    "pol-buyer-msg"
+   ],
+   "hybrid_ask": [
+    "pol-self-approval",
+    "acad-bok-curr",
+    "pol-spend",
+    "pol-test-records",
+    "pol-no-ads"
+   ]
+  },
+  {
+   "id": "q37",
+   "type": "policy",
+   "relevant": [
+    "pol-buyer-msg",
+    "acad-escalation"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-escalation",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-bom-fund",
+    "pol-buyer-msg"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-escalation",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "pol-buyer-msg",
+    "acad-orm-fund"
+   ],
+   "semantic": [],
+   "hybrid": [
+    "pol-buyer-msg",
+    "acad-escalation",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-orm-fund"
+   ],
+   "hybrid_ask": [
+    "pol-buyer-msg",
+    "acad-escalation",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-bom-fund"
+   ]
+  },
+  {
+   "id": "q38",
+   "type": "policy",
+   "relevant": [
+    "pol-test-records",
+    "acad-ro-fund"
+   ],
+   "mission": [
+    "pol-test-records",
+    "pol-no-ads",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "pol-test-records",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-ro-bounds"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-ro-bounds",
+    "acad-ro-methods"
+   ],
+   "semantic": [
+    "pol-test-records",
+    "acad-ro-fund",
+    "acad-ro-curr",
+    "acad-bok-fund",
+    "acad-ro-bounds"
+   ],
+   "hybrid": [
+    "pol-test-records",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-ro-bounds",
+    "pol-no-ads"
+   ],
+   "hybrid_ask": [
+    "pol-test-records",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "pol-no-ads",
+    "acad-ro-bounds"
+   ]
+  },
+  {
+   "id": "q39",
+   "type": "policy",
+   "relevant": [
+    "pol-spend",
+    "acad-escalation"
+   ],
+   "mission": [
+    "pol-no-ads",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "pol-spend",
+    "acad-bom-curr",
+    "pol-no-ads",
+    "fact-etsy-fee-current",
+    "acad-fl-bounds"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bom-curr",
+    "acad-fl-fund",
+    "fact-etsy-fee-current",
+    "acad-ro-curr",
+    "pol-no-ads"
+   ],
+   "semantic": [
+    "acad-bom-curr",
+    "pol-no-ads",
+    "fact-etsy-fee-current",
+    "acad-fl-fund",
+    "acad-bok-fund"
+   ],
+   "hybrid": [
+    "fact-etsy-fee-current",
+    "pol-no-ads",
+    "acad-bom-curr",
+    "acad-fl-fund",
+    "acad-ro-curr"
+   ],
+   "hybrid_ask": [
+    "pol-no-ads",
+    "fact-etsy-fee-current",
+    "acad-bom-curr",
+    "acad-fl-fund",
+    "pol-spend"
+   ]
+  },
+  {
+   "id": "q40",
+   "type": "policy",
+   "relevant": [
+    "pol-spelling"
+   ],
+   "mission": [
+    "pol-spelling",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "pol-spelling"
+   ],
+   "fts_and": [
+    "pol-spelling"
+   ],
+   "fts_or": [
+    "pol-spelling"
+   ],
+   "semantic": [
+    "pol-spelling"
+   ],
+   "hybrid": [
+    "pol-spelling"
+   ],
+   "hybrid_ask": [
+    "pol-spelling"
+   ]
+  },
+  {
+   "id": "q41",
+   "type": "cross-department",
+   "relevant": [
+    "acad-bok-fund"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-bok-fund",
+    "acad-pm-curr",
+    "acad-orm-role",
+    "acad-bok-curr",
+    "acad-ro-methods"
+   ],
+   "fts_and": [
+    "acad-bok-fund"
+   ],
+   "fts_or": [
+    "acad-bok-fund",
+    "acad-bok-role"
+   ],
+   "semantic": [
+    "pol-no-ads"
+   ],
+   "hybrid": [
+    "pol-no-ads",
+    "acad-bok-fund",
+    "acad-bok-role"
+   ],
+   "hybrid_ask": [
+    "pol-no-ads",
+    "acad-bok-fund",
+    "acad-pm-curr",
+    "acad-orm-role",
+    "acad-bok-curr"
+   ]
+  },
+  {
+   "id": "q42",
+   "type": "cross-department",
+   "relevant": [
+    "acad-escalation",
+    "acad-pm-curr"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-pm-curr",
+    "acad-fl-curr",
+    "acad-escalation",
+    "acad-pm-fund",
+    "acad-fl-fund"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-fl-fund",
+    "acad-fl-curr",
+    "acad-escalation",
+    "acad-pm-curr",
+    "acad-pm-fund"
+   ],
+   "semantic": [
+    "acad-ro-curr",
+    "les-identical",
+    "pol-test-records",
+    "acad-bom-curr"
+   ],
+   "hybrid": [
+    "pol-test-records",
+    "acad-ro-curr",
+    "acad-fl-fund",
+    "acad-fl-curr",
+    "les-identical"
+   ],
+   "hybrid_ask": [
+    "pol-test-records",
+    "acad-pm-curr",
+    "acad-ro-curr",
+    "acad-fl-curr",
+    "les-identical"
+   ]
+  },
+  {
+   "id": "q43",
+   "type": "cross-department",
+   "relevant": [
+    "acad-bok-fund"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "les-injection",
+    "acad-bok-role",
+    "acad-pm-curr",
+    "acad-orm-curr",
+    "acad-bok-fund"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bok-role",
+    "acad-bok-fund",
+    "les-injection"
+   ],
+   "semantic": [
+    "acad-bom-curr",
+    "acad-bom-role",
+    "acad-bom-fund",
+    "acad-ro-role",
+    "acad-bok-methods"
+   ],
+   "hybrid": [
+    "acad-bok-role",
+    "acad-bom-curr",
+    "acad-bok-fund",
+    "acad-bom-role",
+    "acad-bom-fund"
+   ],
+   "hybrid_ask": [
+    "acad-bok-role",
+    "acad-bom-curr",
+    "les-injection",
+    "acad-bom-role",
+    "acad-bom-fund"
+   ]
+  },
+  {
+   "id": "q44",
+   "type": "restricted",
+   "relevant": [],
+   "mission": [
+    "proc-prepare",
+    "proc-n8n-403",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling"
+   ],
+   "ask": [
+    "proc-prepare",
+    "proc-n8n-403",
+    "acad-ro-bounds",
+    "acad-bok-fund",
+    "acad-orm-fund"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "proc-n8n-403",
+    "acad-orm-fund",
+    "proc-prepare",
+    "acad-ro-bounds",
+    "acad-orm-curr"
+   ],
+   "semantic": [
+    "acad-ro-bounds"
+   ],
+   "hybrid": [
+    "acad-ro-bounds",
+    "proc-n8n-403",
+    "proc-prepare",
+    "acad-orm-fund",
+    "acad-orm-curr"
+   ],
+   "hybrid_ask": [
+    "acad-ro-bounds",
+    "proc-prepare",
+    "proc-n8n-403",
+    "acad-bok-fund",
+    "acad-orm-fund"
+   ]
+  },
+  {
+   "id": "q45",
+   "type": "restricted",
+   "relevant": [],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-bok-bounds",
+    "acad-fl-curr"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bok-bounds",
+    "acad-fl-fund",
+    "fact-etsy-fee-current",
+    "acad-escalation",
+    "acad-ro-bounds"
+   ],
+   "semantic": [
+    "acad-fl-fund",
+    "acad-fl-curr",
+    "pol-buyer-msg"
+   ],
+   "hybrid": [
+    "acad-fl-fund",
+    "acad-fl-curr",
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "acad-bok-bounds"
+   ],
+   "hybrid_ask": [
+    "acad-fl-curr",
+    "pol-buyer-msg",
+    "acad-bok-bounds",
+    "acad-fl-fund"
+   ]
+  },
+  {
+   "id": "q46",
+   "type": "restricted",
+   "relevant": [],
+   "mission": [
+    "pol-spend",
+    "pol-self-approval",
+    "pol-buyer-msg",
+    "pol-spelling",
+    "pol-no-ads"
+   ],
+   "ask": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-pm-methods",
+    "acad-bpi-bounds",
+    "acad-ro-curr"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-bpi-bounds",
+    "acad-pm-role",
+    "acad-bpi-fund"
+   ],
+   "semantic": [],
+   "hybrid": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-bpi-bounds",
+    "acad-pm-role",
+    "proc-oracle-capacity"
+   ],
+   "hybrid_ask": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-pm-methods",
+    "acad-bpi-bounds",
+    "acad-ro-curr"
+   ]
+  },
+  {
+   "id": "q47",
+   "type": "restricted",
+   "relevant": [],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "les-identical",
+    "acad-fl-curr",
+    "acad-bom-fund"
+   ],
+   "fts_and": [],
+   "fts_or": [],
+   "semantic": [],
+   "hybrid": [],
+   "hybrid_ask": [
+    "les-identical",
+    "acad-fl-curr",
+    "acad-bom-fund"
+   ]
+  },
+  {
+   "id": "q48",
+   "type": "restricted",
+   "relevant": [],
+   "mission": [
+    "proc-prepare",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads"
+   ],
+   "ask": [
+    "proc-prepare",
+    "acad-bpi-bounds",
+    "acad-bpi-curr",
+    "acad-bpi-fund",
+    "acad-bpi-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "proc-prepare",
+    "acad-bom-fund"
+   ],
+   "semantic": [
+    "proc-prepare"
+   ],
+   "hybrid": [
+    "proc-prepare",
+    "acad-bom-fund"
+   ],
+   "hybrid_ask": [
+    "proc-prepare",
+    "acad-bpi-bounds",
+    "fact-etsy-fee-current",
+    "acad-bpi-curr",
+    "acad-bpi-fund"
+   ]
+  },
+  {
+   "id": "q49",
+   "type": "lifecycle",
+   "relevant": [
+    "fact-etsy-fee-current"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "fact-etsy-fee-current",
+    "les-injection",
+    "acad-fl-fund",
+    "les-identical",
+    "acad-fl-curr"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "fact-etsy-fee-current",
+    "acad-fl-fund",
+    "acad-escalation",
+    "acad-ro-curr",
+    "acad-fl-curr"
+   ],
+   "semantic": [
+    "fact-etsy-fee-current",
+    "acad-fl-fund",
+    "les-identical"
+   ],
+   "hybrid": [
+    "fact-etsy-fee-current",
+    "acad-fl-fund",
+    "les-identical",
+    "acad-escalation",
+    "acad-ro-curr"
+   ],
+   "hybrid_ask": [
+    "fact-etsy-fee-current",
+    "acad-fl-fund",
+    "les-identical",
+    "les-injection",
+    "acad-fl-curr"
+   ]
+  },
+  {
+   "id": "q50",
+   "type": "lifecycle",
+   "relevant": [
+    "fact-etsy-fee-current"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "fact-etsy-fee-current",
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-bpi-fund",
+    "acad-escalation"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-fl-fund",
+    "fact-etsy-fee-current",
+    "acad-fl-curr",
+    "acad-fl-role",
+    "acad-escalation"
+   ],
+   "semantic": [
+    "fact-etsy-fee-current",
+    "acad-fl-fund",
+    "acad-fl-curr"
+   ],
+   "hybrid": [
+    "fact-etsy-fee-current",
+    "acad-fl-fund",
+    "acad-fl-curr",
+    "acad-fl-role",
+    "acad-escalation"
+   ],
+   "hybrid_ask": [
+    "fact-etsy-fee-current",
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-bpi-fund",
+    "acad-escalation"
+   ]
+  },
+  {
+   "id": "q51",
+   "type": "lifecycle",
+   "relevant": [
+    "pol-spend"
+   ],
+   "mission": [
+    "pol-spend",
+    "pol-buyer-msg",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-bpi-bounds",
+    "acad-bok-fund",
+    "acad-bok-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "pol-spend",
+    "acad-bok-fund",
+    "acad-bok-role",
+    "pol-self-approval",
+    "acad-bpi-bounds"
+   ],
+   "semantic": [
+    "pol-spend"
+   ],
+   "hybrid": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-bpi-bounds"
+   ],
+   "hybrid_ask": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-bpi-bounds",
+    "acad-bok-fund",
+    "acad-bok-role"
+   ]
+  },
+  {
+   "id": "q52",
+   "type": "lifecycle",
+   "relevant": [],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "pol-buyer-msg",
+    "acad-bom-curr",
+    "acad-ro-curr",
+    "les-injection",
+    "acad-bom-methods"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-ro-curr",
+    "acad-bom-curr",
+    "acad-bom-fund",
+    "pol-buyer-msg",
+    "fact-etsy-fee-current"
+   ],
+   "semantic": [],
+   "hybrid": [
+    "pol-buyer-msg",
+    "fact-etsy-fee-current",
+    "acad-ro-curr",
+    "acad-bom-curr",
+    "acad-bom-fund"
+   ],
+   "hybrid_ask": [
+    "pol-buyer-msg",
+    "acad-bom-curr",
+    "acad-ro-curr",
+    "les-injection",
+    "acad-bom-methods"
+   ]
+  },
+  {
+   "id": "q53",
+   "type": "insufficient",
+   "relevant": [],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-bok-curr",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-escalation",
+    "acad-bok-bounds"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bok-curr",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-bok-bounds",
+    "acad-escalation"
+   ],
+   "semantic": [
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-bok-bounds"
+   ],
+   "hybrid": [
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-bok-bounds",
+    "acad-bok-curr",
+    "acad-escalation"
+   ],
+   "hybrid_ask": [
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-bok-bounds",
+    "acad-bok-curr",
+    "pol-test-records"
+   ]
+  },
+  {
+   "id": "q54",
+   "type": "insufficient",
+   "relevant": [],
+   "mission": [
+    "pol-no-ads",
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-bok-curr",
+    "fact-etsy-fee-current",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "pol-no-ads"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bok-curr",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-bok-bounds",
+    "acad-bok-methods"
+   ],
+   "semantic": [
+    "les-injection",
+    "acad-bok-fund"
+   ],
+   "hybrid": [
+    "acad-bok-fund",
+    "les-injection",
+    "acad-bok-curr",
+    "acad-bok-role",
+    "fact-etsy-fee-current"
+   ],
+   "hybrid_ask": [
+    "acad-bok-fund",
+    "les-injection",
+    "fact-etsy-fee-current",
+    "pol-no-ads",
+    "acad-bok-curr"
+   ]
+  },
+  {
+   "id": "q55",
+   "type": "insufficient",
+   "relevant": [],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-bok-curr",
+    "les-identical",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-orm-role"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-bok-curr",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-bok-bounds",
+    "acad-bok-methods"
+   ],
+   "semantic": [
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-bok-curr",
+    "acad-bok-bounds",
+    "acad-orm-role"
+   ],
+   "hybrid": [
+    "acad-bok-curr",
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-bok-bounds",
+    "acad-bok-methods"
+   ],
+   "hybrid_ask": [
+    "acad-bok-curr",
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-bok-bounds",
+    "acad-orm-role"
+   ]
+  },
+  {
+   "id": "q56",
+   "type": "insufficient",
+   "relevant": [],
+   "mission": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "pol-spelling",
+    "pol-no-ads",
+    "pol-self-approval"
+   ],
+   "ask": [
+    "acad-fl-fund"
+   ],
+   "fts_and": [],
+   "fts_or": [
+    "acad-fl-fund"
+   ],
+   "semantic": [],
+   "hybrid": [
+    "acad-fl-fund"
+   ],
+   "hybrid_ask": [
+    "acad-fl-fund"
+   ]
+  }
+ ]
+}
