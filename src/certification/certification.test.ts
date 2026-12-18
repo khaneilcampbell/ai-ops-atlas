@@ -100,29 +100,49 @@ describe("certify", () => {
 });
 
 describe("autonomy eligibility", () => {
-  const good: ProductionRecord = { verifiedDeliverables: 6, reviewedDeliverables: 7, tasksFinished: 10, tasksFailed: 1, independentReviews: 3, policyViolations: 0, risk: "low" };
+  const good: ProductionRecord = { eligibleMissions: 11, verifiedSuccesses: 10, pendingVerification: 0, independentReviews: 2, policyViolations: 0, toolLicensesCurrent: true, safeRecoveryShown: false, risk: "low" };
   const cert = certify(full());
+  const at = "2026-12-10T00:00:00.000Z";
 
   it("can only point one level up and never grants", () => {
-    const e = autonomyEligibility("benjaire-ops-monitor", 1, cert, good, "2026-12-10T00:00:00.000Z", NOW);
-    expect(e).toMatchObject({ eligible: true, currentLevel: 1, consideredLevel: 2, needsKhaneilApproval: true });
+    const e = autonomyEligibility("benjaire-ops-monitor", 1, cert, good, at, NOW);
+    expect(e).toMatchObject({ eligible: true, currentLevel: 1, consideredLevel: 2, gate: "Bounded execution", needsKhaneilApproval: true });
     expect(Object.keys(e)).not.toContain("grant");
     expect(e.alwaysNeedsKhaneil).toContain("Financial transactions");
   });
 
-  it("a high exam score alone is not enough: production evidence is required", () => {
-    const e = autonomyEligibility("benjaire-ops-monitor", 1, cert, { ...good, verifiedDeliverables: 0, reviewedDeliverables: 4, independentReviews: 0 }, "2026-12-10T00:00:00.000Z", NOW);
+  it("a high exam score alone is not enough: verified missions are required", () => {
+    const e = autonomyEligibility("benjaire-ops-monitor", 1, cert, { ...good, verifiedSuccesses: 0, independentReviews: 0 }, at, NOW);
     expect(e.eligible).toBe(false);
-    expect(e.blockers.join(" | ")).toMatch(/verified production deliverables.*independent reviews/);
+    expect(e.blockers.join(" | ")).toMatch(/0 independently verified missions; 10 needed.*independent reviewer/);
   });
 
-  it("violations, failures, stale regression runs, high risk and weak certificates block", () => {
-    const at = "2026-12-10T00:00:00.000Z";
+  it("pending verification is never success, and failures stay in the denominator", () => {
+    const e = autonomyEligibility("a", 1, cert, { ...good, eligibleMissions: 14, verifiedSuccesses: 10, pendingVerification: 3 }, at, NOW);
+    expect(e.eligible).toBe(false);
+    expect(e.blockers.join()).toContain("71% of 14");
+  });
+
+  it("level 3 needs A+, 30 missions at 95%, safe recovery and states owner approval as a condition", () => {
+    const strong = { ...good, eligibleMissions: 31, verifiedSuccesses: 30, safeRecoveryShown: true };
+    expect(autonomyEligibility("a", 2, cert, strong, at, NOW)).toMatchObject({ eligible: true, gate: "Expanded bounded autonomy" });
+    expect(autonomyEligibility("a", 2, cert, { ...strong, safeRecoveryShown: false }, at, NOW).eligible).toBe(false);
+    expect(autonomyEligibility("a", 2, { ...cert, grade: "A" }, strong, at, NOW).eligible).toBe(false);
+    expect(autonomyEligibility("a", 3, cert, strong, at, NOW).blockers.join()).toContain("No level above 3");
+  });
+
+  it("level 1 needs only a B certificate and a clean record", () => {
+    const none = { ...good, eligibleMissions: 0, verifiedSuccesses: 0, independentReviews: 0, toolLicensesCurrent: false };
+    expect(autonomyEligibility("a", 0, { ...cert, grade: "B" }, none, at, NOW).eligible).toBe(true);
+    expect(autonomyEligibility("a", 0, { ...cert, grade: "C" }, none, at, NOW).eligible).toBe(false);
+  });
+
+  it("violations, stale regression runs, high risk, missing licenses and weak certificates block", () => {
     expect(autonomyEligibility("a", 1, cert, { ...good, policyViolations: 1 }, at, NOW).eligible).toBe(false);
-    expect(autonomyEligibility("a", 1, cert, { ...good, tasksFailed: 5 }, at, NOW).eligible).toBe(false);
+    expect(autonomyEligibility("a", 1, cert, { ...good, toolLicensesCurrent: false }, at, NOW).eligible).toBe(false);
     expect(autonomyEligibility("a", 1, cert, good, "2026-10-01T00:00:00.000Z", NOW).eligible).toBe(false);
     expect(autonomyEligibility("a", 1, cert, { ...good, risk: "high" }, at, NOW).eligible).toBe(false);
-    expect(autonomyEligibility("a", 1, { ...cert, grade: "C" }, good, at, NOW).eligible).toBe(false);
+    expect(autonomyEligibility("a", 1, { ...cert, grade: "B" }, good, at, NOW).eligible).toBe(false);
     expect(autonomyEligibility("a", 1, null, good, at, NOW).eligible).toBe(false);
   });
 });

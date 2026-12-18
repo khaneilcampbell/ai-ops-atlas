@@ -1,0 +1,1 @@
+- 2026-12-18 · Agent certification grows up: each pilot role (Andre, Eleanor, Grace, Connor, Daniel) has its own competency list, Connor and Daniel get their first exam questions, certificates need your review before they count and expire or need a re-test when the agent changes, and the autonomy check now follows three clear steps. Nothing gets new permissions. (#PR)

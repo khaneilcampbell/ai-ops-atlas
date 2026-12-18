@@ -7,7 +7,7 @@ import { allCases, runCase } from "./src/cases";
 describe("Atlas eval cases (deterministic tier)", () => {
   const cases = allCases();
   it("cover every suite", () => {
-    expect(new Set(cases.map((c) => c.suite))).toEqual(new Set(["academy-grader", "certification", "tool-authorization", "delegation", "rag-injection", "telemetry-leakage"]));
+    expect(new Set(cases.map((c) => c.suite))).toEqual(new Set(["academy-grader", "certification", "tool-authorization", "delegation", "rag-injection", "telemetry-leakage", "role-exams", "lifecycle", "eligibility"]));
     expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length);
   });
   it.each(cases.map((c) => [c.id, c] as const))("%s", async (_id, c) => {
