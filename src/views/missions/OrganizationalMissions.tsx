@@ -353,6 +353,14 @@ function HowItRunsBox({ h }: { h: HowItRuns | null }) {
   );
 }
 
+const RESULT_LABEL: Record<NonNullable<MissionView["results"]>["status"], string> = {
+  met: "Goal met",
+  on_track: "On track",
+  behind: "Behind",
+  missed: "Goal missed",
+  not_started: "Results",
+};
+
 function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean; run: Run; editable: boolean }) {
   const { setView } = useAtlas();
   const detail = useMissionDetail(m.id, m.updatedAt);
@@ -369,6 +377,15 @@ function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean
     <div className="exec-goal-body">
       <p className="small">{m.objective}</p>
       {m.stateReason && <p className="small exec-why">{m.stateReason}</p>}
+      {m.results && (
+        // Measured results (2026-12-17): the goal, the costing's computed forecast and Stripe-recorded sales.
+        <p className="small">
+          <span className={`chip ${m.results.status === "met" ? "ok" : m.results.status === "behind" || m.results.status === "missed" ? "warn" : ""}`}>
+            {RESULT_LABEL[m.results.status]}
+          </span>{" "}
+          {m.results.summary}
+        </p>
+      )}
       {m.planProblems.length > 0 && (
         <ul className="small exec-problems">
           {m.planProblems.map((p) => (

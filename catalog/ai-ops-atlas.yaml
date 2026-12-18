@@ -1825,6 +1825,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Trade Desk became Financial Intelligence Analyst, in the Financial Intelligence team. Its id, desk and building are unchanged"
       - at: 2026-12-17
         event: "At Khaneil's ask (\"fix\" on ATLAS-008): reviews mission money assumptions live through the n8n Mission Orchestrator (published d44ea347; pinned test 3443), read-only, and can send the costing back. Granted the advanced model and reporting only; trading stays off"
+      - at: 2026-12-17
+        event: "His ATLAS-008 finance review was cut off three times (it reads every earlier result). The orchestrator now lets each step answer in at least 4,000 tokens (published 8183dcbe, Khaneil's OK), and his step budget goes from $0.10 to $0.25"
       - at: 2026-12-01
         event: "New read-only job at Khaneil's request: Investment Profile Study. Status paused to idle; trading stays off"
       - at: 2026-12-04

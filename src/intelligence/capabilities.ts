@@ -26,7 +26,7 @@ export interface Capability {
   /** Plain words: what access running it needs. */
   permissions: string[];
   /** What actually carries it out. "none" means Atlas has no way to run it. */
-  adapter: "atlas" | "n8n-intelligence-gateway" | "n8n-step-runner" | "n8n-executive" | "anthropic-web-search" | "github-touchid" | "github-actions-runner" | "none";
+  adapter: "atlas" | "n8n-intelligence-gateway" | "n8n-step-runner" | "n8n-executive" | "anthropic-web-search" | "github-touchid" | "github-actions-runner" | "orshot" | "none";
   sideEffect: SideEffect;
   timeoutMs: number;
   retry: { max: number; backoff: "none" | "exponential"; onlyTransient: boolean };
@@ -43,6 +43,10 @@ export const CAPABILITIES: readonly Capability[] = [
   { id: "memory.retrieve", name: "Retrieve knowledge", description: "Search Atlas memory the agent may read, within a token budget.", input: { query: "string", budgetTokens: "number" }, output: { items: "RetrievedItem[]" }, permissions: ["Read own building and workflow memory"], adapter: "atlas", sideEffect: "none", timeoutMs: 5_000, retry: { max: 0, backoff: "none", onlyTransient: true }, intents: ["knowledge", "context", "retrieve", "search-memory"] },
   { id: "memory.write_working", name: "Note working memory", description: "Save an intermediate finding for this workflow. Expires in 7 days.", input: { title: "string", content: "string", scope: "MemoryScope" }, output: { id: "string" }, permissions: ["Write working memory in own building or workflow"], adapter: "atlas", sideEffect: "internal_write", timeoutMs: 5_000, retry: { max: 0, backoff: "none", onlyTransient: true }, intents: ["note", "finding", "working-memory"] },
   { id: "memory.propose_operational", name: "Report an operational lesson", description: "Record a failure pattern or recovery step, unverified until Khaneil verifies it.", input: { title: "string", content: "string" }, output: { id: "string" }, permissions: ["Write unverified operational memory"], adapter: "atlas", sideEffect: "internal_write", timeoutMs: 5_000, retry: { max: 0, backoff: "none", onlyTransient: true }, intents: ["lesson", "failure-pattern", "recovery"] },
+  // Agents that make things (Khaneil, 2026-12-17 "build on #742"): Orshot renders text an agent wrote into a file
+  // from a saved Benjaire template (the 6-page product file PDF 57957, listing images 53517). The file sits in
+  // Benjaire's Orshot storage; nothing is listed, uploaded to a shop, posted or sent.
+  { id: "design.render", name: "Make files", description: "Orshot renders an agent's text into a PDF or PNG from a saved Benjaire template, inside the step runner (about 9 render credits a run).", input: { templateId: "number", modifications: "object" }, output: { url: "string" }, permissions: ["Orshot API key (n8n credential)"], adapter: "orshot", sideEffect: "spend", timeoutMs: 2 * MIN, retry: { max: 1, backoff: "exponential", onlyTransient: true }, intents: ["make", "render", "file", "mockup", "pdf"] },
   { id: "research.web_search", name: "Web search", description: "Anthropic web search inside the step runner, at most 5 searches a run.", input: { query: "string" }, output: { results: "link[]" }, permissions: ["Anthropic web search (n8n credential)"], adapter: "anthropic-web-search", sideEffect: "spend", timeoutMs: 2 * MIN, retry: { max: 1, backoff: "exponential", onlyTransient: true }, intents: ["research", "web", "demand-signals", "competitors", "customers"] },
   // Atlas Executive (server control plane): one web-search research run in the n8n Executive Dispatch workflow.
   { id: "research.opportunity_report", name: "Opportunity research report", description: "One Claude run with web search (at most 5 searches) in the n8n Executive Dispatch workflow, returning a 7-section report with linked sources.", input: { objective: "string" }, output: { report: "OpportunityReport" }, permissions: ["Anthropic web search (n8n credential)", "Executive callback key (site)"], adapter: "n8n-executive", sideEffect: "spend", timeoutMs: 5 * MIN, retry: { max: 2, backoff: "exponential", onlyTransient: true }, intents: ["research", "opportunity", "market", "competitors", "report"] },
@@ -87,7 +91,9 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "benjaire-product-lab-competitors": RESEARCHER,
   "benjaire-product-lab-scoring": ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report", "decision.record", "improvement.propose"],
   "benjaire-product-lab-brief": ["memory.retrieve", "memory.write_working", "model.light", "model.advanced", "handoff.report", "improvement.propose"],
-  "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record", "improvement.propose"],
+  // Making files added (Khaneil, 2026-12-17 "build on #742"): Leila renders the product file and listing images
+  // after Khaneil approves the listing draft. Files only, no shop, post or send.
+  "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record", "improvement.propose", "design.render"],
   // Organizational missions, Business Operations live (Khaneil, 2026-11-29): customer requirements drafts
   // inside Atlas. No outside writes: contacting a customer stays an approval-only action.
   // Web search added (Khaneil, 2026-12-16) so customer requirements cite public reviews and questions.

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
 import {
+  saveMissionLesson,
   acceptMission,
   missionLearning,
   advance,
@@ -256,7 +257,7 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(m).toMatchObject({ mode: "dry_run", state: "AWAITING_APPROVAL" });
     expect(m.plan?.template).toBe("PASSION-001");
     expect(m.plan?.departments).toEqual(["agent_operations", "product_growth", "business_operations", "financial_intelligence"]);
-    expect(m.plan?.deliverables).toHaveLength(13);
+    expect(m.plan?.deliverables).toHaveLength(15);
     // Four departments and your gate: Yusuf coordinates.
     expect(m.plan?.strategy?.selected).toBe("hierarchical_mission");
     await approvePending();
@@ -288,6 +289,13 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect((await task(m.id, "launch-drafts")).state).toBe("pending");
     expect(await approvePending()).toBe(1);
     await advance(d, m.id);
+    // Agents that make things (2026-12-17): you approve the listing draft before Leila makes the file and images.
+    expect((await task(m.id, "launch-drafts")).state).toBe("completed");
+    expect((await task(m.id, "make-go")).state).toBe("awaiting_approval");
+    expect((await task(m.id, "launch-assets")).state).toBe("pending");
+    expect((await task(m.id, "report")).state).toBe("pending");
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
     const v = await view(m.id);
     expect(v.state).toBe("REVIEW");
     expect(v.tasks.every((t) => t.state === "completed")).toBe(true);
@@ -297,8 +305,13 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     expect(await db.query("SELECT 1 FROM atlas.memory_items")).toHaveLength(0);
     const deliverables = await db.query<{ deliverable_key: string; dry_run: boolean; verified: boolean }>(
       "SELECT deliverable_key, dry_run, verified FROM atlas.mission_deliverables WHERE mission_id = $1", [m.id]);
-    expect(deliverables.map((x) => x.deliverable_key)).toEqual(expect.arrayContaining(["market-research-pdf", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "go-no-go-ranking", "commercial-launch-plan", "executive-report", "launch-materials"]));
+    expect(deliverables.map((x) => x.deliverable_key)).toEqual(expect.arrayContaining(["market-research-pdf", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "go-no-go-ranking", "commercial-launch-plan", "executive-report", "launch-materials", "product-file-pdf", "listing-mockups"]));
     expect(deliverables.every((x) => x.dry_run && !x.verified)).toBe(true);
+    // Yusuf's brief is built from every step's own result, in plan order (2026-12-17, "finish what's missing" #4).
+    const [brief] = await db.query<{ summary: string }>("SELECT summary FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = 'executive-report' ORDER BY version DESC LIMIT 1", [m.id]);
+    expect(brief.summary).toContain("What each step found:");
+    expect(brief.summary).toContain("- Make the product file and listing images:");
+    expect(brief.summary.length).toBeLessThanOrEqual(4000);
     await acceptMission(d, m.id, OWNER);
     expect((await view(m.id)).state).toBe("COMPLETED");
   });
@@ -308,7 +321,8 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     const m = await createMission(d, { ...PASSION, mode: "live" as const }, OWNER);
     const a = m.plan!.strategy!.assignments;
     expect(a.filter((x) => x.status === "ready" && x.work !== "mission.plan" && x.work !== "mission.report").map((x) => x.task).sort()).toEqual(["competitors", "consolidate", "customer", "economics", "finance-review", "fulfillment", "launch-drafts", "market", "viability"]);
-    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual([]);
+    // The make step stays blocked until the n8n make step is published and listed in LIVE_ADAPTERS.
+    expect(a.filter((x) => x.status === "blocked").map((x) => x.task).sort()).toEqual(["launch-assets"]);
   });
 
   it("live: once you confirm the requirements, market runs first, then competitors and customer get its shortlist", async () => {
@@ -1250,10 +1264,13 @@ describe("live dispatch (Phase 2)", () => {
       sent_at: new Date(clock).toISOString(),
     }, { role: "agent" });
     expect(r.status).toBe(200);
-    // A failed attempt is retried with fresh keys (until the attempt limit), never marked done.
+    // Never marked done. A "nothing ran" refusal fails at once with "needs a fix first" instead of being re-sent
+    // to the same refusal until the tries run out (2026-12-17, "finish what's missing" #8).
     const t = await task(m.id, "market-research");
-    expect(t.attempts).toBe(2);
-    expect(mock.sent.filter((x) => x.task_key === "market-research").map((x) => x.attempt)).toEqual([1, 2]);
+    expect(t.attempts).toBe(1);
+    expect(t.state).toBe("failed");
+    expect(t.error).toContain("needs a fix first");
+    expect(mock.sent.filter((x) => x.task_key === "market-research").map((x) => x.attempt)).toEqual([1]);
   });
 
   it("finishes the step after the report when n8n's first call was cut off, and its retry moves the mission on", async () => {
@@ -1345,9 +1362,18 @@ describe("live dispatch (Phase 2)", () => {
     const learned = await missionLearning(db);
     expect(learned.scoresKept).toBe(true);
     expect(learned.scores).toContainEqual(expect.objectContaining({ agentId: "benjaire-product-lab", work: "research.competitors", steps: 1, avgScore: competitors.score }));
-    expect(learned.lessons).toEqual([expect.objectContaining({ agentId: "benjaire-product-lab", missionCode: (await view(m.id)).code })]);
-    expect(learned.lessons[0].content).toContain("Lesson: pricing pages change often");
-    expect(learned.memory).toMatchObject({ lessons: 1, unverified: learned.memory.total, verified: 0 });
+    // The agent's own lesson, plus one for the whole mission once it is accepted (2026-12-17, #6).
+    const code = (await view(m.id)).code;
+    expect(learned.lessons).toHaveLength(2);
+    const own = learned.lessons.find((x) => x.agentId === "benjaire-product-lab")!;
+    expect(own).toMatchObject({ missionCode: code });
+    expect(own.content).toContain("Lesson: pricing pages change often");
+    const whole = learned.lessons.find((x) => x.agentId === "agent-operations-lead")!;
+    expect(whole.content).toContain("Outcome: completed");
+    expect(learned.memory).toMatchObject({ lessons: 2, unverified: learned.memory.total, verified: 0 });
+    // Accepting again (or any later move) adds nothing twice.
+    await saveMissionLesson(db, await view(m.id));
+    expect((await missionLearning(db)).lessons).toHaveLength(2);
     expect(learned.memory.byCategory.operational).toBeGreaterThanOrEqual(1);
     // Rows are never edited.
     await expect(db.query("UPDATE atlas.mission_evaluations SET score = 100 WHERE mission_id = $1", [m.id])).rejects.toThrow();
