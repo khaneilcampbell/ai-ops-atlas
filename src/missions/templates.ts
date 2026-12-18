@@ -51,6 +51,11 @@ export const DELIVERABLES: Readonly<
     format: "md",
     work: "review.code_quality",
   },
+  "operational-readiness": {
+    label: "Operational readiness review",
+    format: "md",
+    work: "operations.cloud_review",
+  },
   "reliability-review": {
     label: "Workflow reliability review",
     format: "md",
@@ -167,6 +172,7 @@ export const DELIVERABLES: Readonly<
 export const WORK_COST: Readonly<Record<string, number>> = {
   "mission.plan": 0,
   "mission.report": 0,
+  "operations.cloud_review": 0,
   "research.market": 0.6,
   "research.competitors": 0.5,
   "requirements.customer": 0.4,
@@ -192,7 +198,7 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "business.profitability": 0.2,
   "business.viability": 0.3,
   "commerce.fulfillment": 0.2,
-  "review.finance": 0.1,
+  "review.finance": 0.2, // 0.1 cut Marcus off at ~3,000 output tokens (ATLAS-008, 2026-12-17)
 };
 
 type T = MissionTaskPlan;
@@ -532,7 +538,8 @@ export const PASSION_001 = "PASSION-001";
  * requirements (2026-12-16: a confirm card, so research can run live), Leila shortlists, then she
  * compares listings and Claire turns reviews into requirements for that shortlist (they read it),
  * Khaneil confirms the shortlist is copyright-safe, Andre models the money and Mateo the platform, Marcus reviews the money read-only, Andre ranks go/no-go, Sofia
- * consolidates and Yusuf files the decision brief. Nothing is listed, bought, advertised, opened or sent:
+ * consolidates, Khaneil picks the product, Claire drafts the launch materials (2026-12-17) and Yusuf files
+ * the decision brief. Nothing is listed, bought, advertised, opened or sent:
  * every commercial action stays Khaneil's. Every deliverable separates facts, assumptions, estimates and
  * unknowns.
  */
@@ -552,18 +559,23 @@ export function passion001(): MissionPlan {
     task({ key: "finance-review", title: "Review the money assumptions and financial exposure (read-only)", kind: "review", department: "financial_intelligence", work: "review.finance", agentId: "trade-desk", reviews: "economics", dependsOn: ["economics"], deliverables: ["financial-exposure"], acceptance: ["Every material assumption checked against its source", "Most that could be lost, and whether it fits the $50 ceiling", "Read-only: no trades, payments or transfers"] }),
     task({ key: "viability", title: "Assess commercial viability and rank go/no-go", kind: "work", department: "business_operations", work: "business.viability", agentId: "benjaire-ops-monitor", dependsOn: ["finance-review", "fulfillment"], deliverables: ["commercial-risk-assessment", "go-no-go-ranking"], acceptance: ["Risk register: each risk with likelihood, impact and a mitigation", "Ranked go/no-go per candidate with the evidence it rests on", "Unverified findings stay marked unverified", LABELLED] }),
     task({ key: "consolidate", title: "Consolidate the recommendation and implementation roadmap", kind: "work", department: "business_operations", work: "commercial.strategy", agentId: "commerce-operations-manager", dependsOn: ["viability"], deliverables: ["commercial-launch-plan"], acceptance: ["Steps to 5 paying customers and $100 within 30 days, without paid ads", "Every listing, purchase, account or message is marked as Khaneil's approval", "Etsy's AI disclosure rules followed"] }),
-    task({ key: "report", title: "Structured executive decision brief", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["consolidate"], deliverables: ["executive-report"], acceptance: ["The recommended product, its numbers and the decisions left to Khaneil", "Verified facts, assumptions, estimates and unknowns kept apart"] }),
+    // Ends with drafts, not only a document (Khaneil, 2026-12-17 "lets work on 5"): you pick the product on a
+    // card, then Claire drafts what launching it takes, before Yusuf's brief (the report must be the last step).
+    // Drafts only: nothing is listed, posted, bought or sent.
+    task({ key: "launch-go", title: "Pick the product to launch, or stop here", kind: "approval_gate", department: "agent_operations", work: "executive.approval", agentId: "owner", dependsOn: ["consolidate"], authorizes: ["launch-drafts"], maxCostUsd: 0, deliverables: [], acceptance: ["Khaneil names the product from the recommendation, or rejects to stop here (everything so far stays filed)", "Approving starts drafts only: no listing, purchase, account, post or message"] }),
+    task({ key: "launch-drafts", title: "Draft the listing, product file plan, 30-day checklist and outreach", kind: "work", department: "business_operations", work: "commercial.launch_materials", agentId: "benjaire-inquiry-manager", dependsOn: ["launch-go"], maxCostUsd: 0.2, deliverables: ["launch-materials"], acceptance: ["Listing draft: title, 13 tags, description and price tied to the costing", "Etsy's AI disclosure and creativity rules followed, with their source", "Product file plan: each file, its format and how it is made, with no third-party IP", "A 30-day checklist to 5 paying customers without paid ads; every outside action marked as Khaneil's approval", "Outreach drafts only: nothing is sent, posted or published"] }),
+    task({ key: "report", title: "Structured executive decision brief", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["launch-drafts"], deliverables: ["executive-report"], acceptance: ["The recommended product, its numbers, the launch drafts and the decisions left to Khaneil", "Verified facts, assumptions, estimates and unknowns kept apart"] }),
   ];
   return {
     schema: "atlas-mission-plan/1",
     template: PASSION_001,
     classification: "business",
     summary:
-      "You confirm the business requirements. Leila shortlists products with demand evidence; then she compares competing listings and Claire turns reviews and questions into requirements for that shortlist. You confirm the shortlist is copyright-safe. Andre models costs, break-even and revenue scenarios while Mateo plans the platform and delivery; Marcus reviews the money read-only and corrects what he can source himself, sending the costing back only when it must be rebuilt; Andre accepts or rejects each correction and ranks go/no-go. Sofia consolidates and Yusuf files the decision brief. Nothing is listed, bought, advertised or opened: every commercial step is yours.",
+      "You confirm the business requirements. Leila shortlists products with demand evidence; then she compares competing listings and Claire turns reviews and questions into requirements for that shortlist. You confirm the shortlist is copyright-safe. Andre models costs, break-even and revenue scenarios while Mateo plans the platform and delivery; Marcus reviews the money read-only and corrects what he can source himself, sending the costing back only when it must be rebuilt; Andre accepts or rejects each correction and ranks go/no-go. Sofia consolidates. You pick the product to launch, Claire drafts the listing, product file plan, 30-day checklist and outreach, and Yusuf files the decision brief. Nothing is listed, bought, advertised, posted or opened: every commercial step is yours.",
     departments: ["agent_operations", "product_growth", "business_operations", "financial_intelligence"],
     tasks,
     successCriteria: ["A ranked shortlist you confirmed is copyright-safe, digital first", "Start-up spend at or under $50 with fees itemized and checked by Marcus", "A go/no-go recommendation and a roadmap to $100 from 5 paying customers within 30 days, with no paid ads", "Every deliverable separates facts, assumptions, estimates and unknowns, and is filed in Atlas"],
-    deliverables: ["market-research-pdf", "competitor-analysis-xlsx", "startup-cost-comparison", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "commercial-risk-assessment", "go-no-go-ranking", "commercial-launch-plan", "executive-report"],
+    deliverables: ["market-research-pdf", "competitor-analysis-xlsx", "startup-cost-comparison", "unit-economics", "break-even-analysis", "revenue-scenarios", "financial-exposure", "platform-fulfillment-strategy", "commercial-risk-assessment", "go-no-go-ranking", "commercial-launch-plan", "executive-report", "launch-materials"],
     estimatedCostUsd: Math.round(tasks.reduce((s, t) => s + t.maxCostUsd, 0) * 100) / 100,
     risk: {
       level: "medium",
@@ -584,6 +596,40 @@ const MEETING_TEMPLATES = Object.fromEntries(
     return [m.template, { title: m.label, objective: m.objective, budgetUsd: meetingBudget(build()), build }];
   }),
 );
+
+export const CLOUD_001 = "CLOUD-001";
+
+/**
+ * CLOUD-001: Operation Cloud Independence (Khaneil, 2026-12-18). Proves Atlas can dispatch and finish real
+ * organizational work on the Oracle Cloud worker with Khaneil's computers off. Andre reviews Atlas's
+ * operational readiness from the site's own records on the worker, with no model call ($0); his report is
+ * filed in the Intelligence Library with the worker id and execution id as evidence; Yusuf reports.
+ */
+export function cloud001(): MissionPlan {
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "readiness", title: "Review Atlas's operational readiness on the cloud worker", kind: "work", department: "business_operations", work: "operations.cloud_review", agentId: "benjaire-ops-monitor", dependsOn: ["plan"], maxCostUsd: 0, deliverables: ["operational-readiness"], acceptance: ["Run on the Oracle Cloud worker, never on Khaneil's computers", "Agent and workflow availability, infrastructure health and blockers, each from a named Atlas record", "Actionable recommendations", "Worker id, execution id, times and measured resources in the report"] }),
+    task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["readiness"], deliverables: ["executive-report"], acceptance: ["Links Andre's report and the cloud execution evidence"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: CLOUD_001,
+    classification: "business",
+    summary: "Andre reviews Atlas's operational readiness on the Oracle Cloud worker from the site's own records, with no AI model and no cost. His report goes to the Intelligence Library with the cloud execution evidence; Yusuf reports.",
+    departments: ["agent_operations", "business_operations"],
+    tasks,
+    successCriteria: ["The review ran on the cloud worker, with its execution id recorded", "A readiness report filed in the Intelligence Library", "Nothing ran on Khaneil's computers"],
+    deliverables: ["operational-readiness", "executive-report"],
+    estimatedCostUsd: 0,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "The cloud worker is offline", mitigation: "The step is marked unavailable before anything is sent; it never falls back to Khaneil's computers" },
+        { risk: "Records include secrets", mitigation: "The site hands over health states and credential names only, never values" },
+      ],
+    },
+  };
+}
 
 export const TEMPLATES: Readonly<
   Record<
@@ -613,8 +659,15 @@ export const TEMPLATES: Readonly<
     title: "Benjaire · Path to First Revenue",
     objective:
       "Commercial Initiative 001 (Passion Product): find and evaluate commercially viable, digital-first products under a $50 ceiling and recommend one, with costs, break-even, revenue scenarios, risks and a roadmap to first revenue.",
-    budgetUsd: 3,
+    // Step caps add up to $3.10 since Marcus's review cap went to $0.20 (ATLAS-008, 2026-12-17).
+    budgetUsd: 3.5,
     build: passion001,
+  },
+  [CLOUD_001]: {
+    title: "Operation Cloud Independence",
+    objective: "Show that Atlas can dispatch and complete a real organizational mission on the Oracle Cloud worker without Khaneil's computers: Andre reviews operational readiness and files the report.",
+    budgetUsd: 0.5,
+    build: cloud001,
   },
   ...MEETING_TEMPLATES,
 };

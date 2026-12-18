@@ -113,7 +113,9 @@ For Intel → System Health it also reads three fixed owner answers with the sam
 `/api/hooks/app/missions` (same as `GET /api/missions/overview`). The Rust shell's `live_owner_read`
 only knows those three names (and one mission's detail). Since 2026-12-15 the Mac app also starts,
 approves and stops missions and decides approvals with the same key, after Touch ID: see
-`docs/organizational-missions.md` (Phase 3) for the fixed list.
+`docs/organizational-missions.md` (Phase 3) for the fixed list. Since 2026-12-17 it reads and runs
+the Atlas Executive (`/api/hooks/app/executive`) and reads Engineering Operations
+(`/api/hooks/app/executive/engineering`) the same way: see `docs/executive-agent.md`.
 
 | Method and path | Who | What |
 | --- | --- | --- |

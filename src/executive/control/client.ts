@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
+import { actForApp, readForApp } from "../../data/client";
 import { announceChange, useRefreshOnChange } from "../../entities/changes";
 import type { EntityKind } from "../../entities/types";
 import { isHostedWeb, isTauri } from "../../lib/env";
 import { TERMINAL_GOAL_STATES, type ExecutiveOverview, type GoalView, type TaskState } from "./types";
 
-// The Executive panel's view of the server engine. Only the hosted web page talks to it, through
-// its own site (/api/executive, behind Cloudflare Access). The Mac app shows where to go instead:
-// it has no route to the engine, and nothing here calls n8n or a model from the browser.
+// The Executive panel's view of the server engine. The hosted web page talks to it through its own
+// site (/api/executive, behind Cloudflare Access). The Mac app reaches the same owner routes with its
+// website sync key (/api/hooks/app/executive), after Touch ID for anything that changes a goal.
+// Nothing here calls n8n or a model: the engine dispatches and checks every result.
 
 export type ControlState =
   | { state: "loading" }
@@ -25,10 +27,21 @@ async function answerOf(r: Response): Promise<Record<string, unknown> & { messag
   return ((await r.json().catch(() => null)) as (Record<string, unknown> & { message?: string }) | null) ?? {};
 }
 
-export const canControl = (): boolean => isHostedWeb();
+type Ask = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
-export async function fetchControl(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri()): Promise<ControlState> {
-  if (app) return { state: "off", message: "The Executive runs on the Atlas web page. Open it there to set goals and follow them." };
+/** Goal buttons: the web page, and the Mac app (Touch ID, then its sync key; src-tauri live_owner_act). */
+export const canControl = (): boolean => isHostedWeb() || isTauri();
+
+/** Where the overview is read: the web page, or the Mac app through website sync. */
+const reads = (): boolean => isHostedWeb() || isTauri();
+
+export async function fetchControl(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri(), ask?: Ask): Promise<ControlState> {
+  if (app) {
+    const r = await readForApp<ExecutiveOverview>("executive", ask);
+    if (r.state !== "ready") return r;
+    if (!Array.isArray(r.value?.goals)) return { state: "error", message: "The site's answer wasn't an Executive overview." };
+    return r;
+  }
   if (!hosted) return { state: "off", message: "The Executive runs on the hosted Atlas web page." };
   const r = await fetcher("/api/executive/overview", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
@@ -39,7 +52,19 @@ export async function fetchControl(fetcher: typeof fetch = fetch, hosted = isHos
 
 export type ControlAction = "pause" | "resume" | "cancel" | "advance";
 
-async function post(path: string, body: unknown, fetcher: typeof fetch): Promise<{ ok: boolean; message: string }> {
+/** What Touch ID asks Khaneil to confirm for one action. */
+function reasonOf(path: string): string {
+  if (path === "goals") return "submit a goal to the Atlas Executive";
+  const act = path.split("/")[2];
+  return act === "pause" ? "pause an Atlas Executive goal" : act === "resume" ? "resume an Atlas Executive goal" : act === "cancel" ? "cancel an Atlas Executive goal" : "update an Atlas Executive goal";
+}
+
+async function post(path: string, body: unknown, fetcher: typeof fetch, app = isTauri(), ask?: Ask): Promise<{ ok: boolean; message: string }> {
+  if (app) {
+    const r = await actForApp(`executive/${path}`, body ?? {}, reasonOf(path), undefined, ask);
+    if (r.ok) announceChange(EXECUTIVE_KINDS);
+    return r.ok ? { ok: true, message: r.body.message ?? "Done." } : { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
+  }
   const r = await fetcher(`/api/executive/${path}`, {
     method: "POST",
     credentials: "same-origin",
@@ -57,6 +82,9 @@ export const submitGoal = (objective: string, budgetUsd: number | null, autonomy
 export const goalAction = (id: string, action: ControlAction, fetcher: typeof fetch = fetch) => post(`goals/${encodeURIComponent(id)}/${action}`, {}, fetcher);
 export const checkNow = (fetcher: typeof fetch = fetch) => post("tick", {}, fetcher);
 
+/** Test hook: one Executive POST as the Mac app sends it. */
+export const postForTest = (path: string, body: unknown, ask: Ask) => post(path, body, fetch, true, ask);
+
 /** Reads the overview on open, every minute while visible, after each action, and when any record it
  *  shows changes here, in another window, or (through the live feed) anywhere else. */
 export function useExecutiveControl(): { data: ControlState; refresh: () => void } {
@@ -68,11 +96,11 @@ export function useExecutiveControl(): { data: ControlState; refresh: () => void
   }, []);
   useEffect(() => {
     refresh();
-    if (!isHostedWeb()) return;
+    if (!reads()) return;
     const t = setInterval(() => document.visibilityState === "visible" && refresh(), EVERY_MS);
     return () => clearInterval(t);
   }, [refresh]);
-  useRefreshOnChange(EXECUTIVE_KINDS, refresh, isHostedWeb());
+  useRefreshOnChange(EXECUTIVE_KINDS, refresh, reads());
   return { data, refresh };
 }
 

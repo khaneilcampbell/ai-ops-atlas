@@ -6,7 +6,7 @@ import { buildCatalog } from "../../src/catalog/parse";
 import { withDb, type Db } from "../data/db";
 import type { DispatchEnvelope } from "../../src/executive/control/contracts";
 import { advance, cancelGoal, goalView, pauseGoal, receiveResult, resumeGoal, submitGoal, tick, type Deps } from "./engine";
-import { forHook, forOwner, type ExecutiveEnv } from "./api";
+import { appExecutiveRoute, forApp, forHook, forOwner, type ExecutiveEnv } from "./api";
 import type { D1, D1Statement } from "../live";
 import { mockAdapter, resultFor, SAMPLE_URLS, sampleReport, type MockAdapter } from "./mockAdapter";
 import { n8nAdapter } from "./n8nAdapter";
@@ -433,6 +433,44 @@ describe("owner controls", () => {
     expect((await call("POST", "goals", { objective: "" })).status).toBe(400);
     expect(notices).toHaveLength(2);
     expect(notices.every((n) => n[2] === "entity_changed" && n[5] === JSON.stringify({ kinds: ["approval", "goal", "run", "task"] }))).toBe(true);
+  });
+
+  it("lets the Mac app run the owner Executive routes with its sync key, and only those", async () => {
+    const SYNC = "s".repeat(40);
+    const env = { USAGE_SYNC_TOKEN: SYNC };
+    const seams = { db, adapter, roster: async () => ROSTER, stop: async () => null };
+    const app = (sub: string, key: string | null = SYNC, method = "GET", body?: unknown) =>
+      forApp(new Request(`https://atlas.test/api/hooks/app/executive/${sub}`, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: key ? { authorization: `Bearer ${key}` } : {} }), env, seams, sub);
+    const created = await app("goals", SYNC, "POST", { objective: OBJECTIVE });
+    expect(created.status).toBe(201);
+    const { goal: made } = (await created.json()) as { goal: { id: string } };
+    const read = await app("");
+    expect(read.status).toBe(200);
+    const web = await forOwner(new Request("https://atlas.test/api/executive/overview"), {}, "overview", seams);
+    expect(await read.json()).toEqual(await web.json());
+    const eng = await app("engineering");
+    expect(eng.status).toBe(200);
+    expect(await eng.json()).toMatchObject({ executions: [], incidents: [] });
+    expect((await app(`goals/${made.id}/pause`, SYNC, "POST", {})).status).toBe(200);
+    expect((await goal(made.id)).state).toBe("PAUSED");
+    expect((await app(`goals/${made.id}/cancel`, SYNC, "POST", {})).status).toBe(200);
+    expect((await goal(made.id)).state).toBe("CANCELLED");
+    expect((await app("tick", SYNC, "POST", {})).status).toBe(200);
+    expect((await app("", null)).status).toBe(401);
+    expect((await app("goals", "wrong".repeat(10), "POST", { objective: OBJECTIVE })).status).toBe(401);
+    expect((await app("overview")).status).toBe(404);
+    expect((await app("", SYNC, "PUT")).status).toBe(405);
+    expect((await forApp(new Request("https://atlas.test/api/hooks/app/executive", { headers: { authorization: `Bearer ${SYNC}` } }), {}, seams)).status).toBe(503);
+  });
+
+  it("keeps the Mac app's Executive routes to a fixed list", () => {
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    expect(appExecutiveRoute("GET", "")).toBe("overview");
+    expect(appExecutiveRoute("GET", "engineering")).toBe("engineering");
+    expect(appExecutiveRoute("POST", "goals")).toBe("goals");
+    expect(appExecutiveRoute("POST", "tick")).toBe("tick");
+    for (const a of ["pause", "resume", "cancel", "advance"]) expect(appExecutiveRoute("POST", `goals/${id.toUpperCase()}/${a}`)).toBe(`goals/${id}/${a}`);
+    for (const [m, sub] of [["GET", "overview"], ["GET", "goals"], ["POST", ""], ["POST", "engineering"], ["POST", `goals/${id}/delete`], ["POST", "goals/x/pause"], ["POST", `goals/${id}`], ["DELETE", "goals"]]) expect(appExecutiveRoute(m, sub)).toBeNull();
   });
 });
 
