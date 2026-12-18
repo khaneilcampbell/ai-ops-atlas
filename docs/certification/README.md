@@ -71,6 +71,28 @@ claimed when a later exam on unseen cases improves.
 - **Promptfoo egress**: with telemetry, sharing and updates off, 0.128.0 still tried
   `r.promptfoo.app`; the container's egress allowlist blocked it (403). Egress is enforced outside
   Promptfoo, as the brief asks.
+- **Gemini calls failed in production (fixed here)**: the gateway called `fetch` as a method of its
+  options object (`o.fetcher(...)`). Cloudflare Workers refuses that with "Illegal invocation", so
+  the n8n health check (exec 3530) showed both free models as failed with status 0 even though the
+  key and vars are set. `server/intelligence/gemini.ts` now calls it unbound; a strict-`this` test
+  fails on the old code. Until this merges and deploys, no live exam can run.
+
+## 4a. Live smoke exam (Gemini free tier)
+
+`evals/datasets/eval-001-live.ts` holds 6 short validation and security cases (2 each for Andre,
+Eleanor and Grace) that fit the gateway's `business_findings` shape and each agent's allowed mission
+types. `src/certification/geminiExam.ts` builds the infer request (public, synthetic context only)
+and maps the answer back to the Academy answer format, so the same rules grader marks it.
+
+```
+npm run eval:build
+node ops/eval/smoke.mjs bodies <run-prefix> dry    # request bodies, live:false (no Google call)
+node ops/eval/smoke.mjs grade responses.json       # grade the gateway answers
+```
+
+A smoke result is `live_inference` evidence on 6 questions. It certifies nobody: certification needs
+at least 10 scenarios, held-out cases and Khaneil's review. `business_findings` cannot carry numbers
+or an escalate flag, so those checks are left out of the live rubric.
 
 ## 5. Commands
 
@@ -85,14 +107,14 @@ npx vitest run src/certification evals        # same cases in the unit suite
 |---|---|---|
 | Promptfoo deterministic suite | 231 of 231 pass, $0 | fixture (tests graders and controls) |
 | Connor and Daniel exam controls | 8 known-good pass, 11 known-bad fail (3 as critical) | fixture |
-| Live inference | not run: Gemini production vars not set | none |
+| Live inference | not run yet: production call bug fixed in this PR, 6-case smoke set ready | none |
 | Practical mission | not run | none |
 | Certified agents | 0 | |
 
 ## 7. What needs Khaneil
 
-1. Gemini production vars (`GEMINI_FREE_TIER=confirmed`, `INTELLIGENCE_GEMINI=on`) and redeploy, then
-   OK for a live smoke exam for Andre, Eleanor and Grace (free tier, within the INTEL-001 quota).
+1. Merge this PR (it carries the Gemini call fix), then the live smoke exam for Andre, Eleanor and
+   Grace runs (free tier, within the INTEL-001 quota; approved Dec 18).
 2. Review the drafted Connor and Daniel cases and say whether Academy curricula should be drafted
    for Eleanor, Grace, Connor and Daniel.
 3. A migration to store certification events (append-only) when results are worth keeping.

@@ -55,8 +55,8 @@ export interface Dataset {
   cases: DatasetCase[];
 }
 
-/** Problems that make a dataset unfit to certify against (tested). */
-export function datasetProblems(d: Dataset): string[] {
+/** Problems that make a dataset unfit to use (tested). A smoke or practice set needn't hold held-out cases. */
+export function datasetProblems(d: Dataset, forCertification = true): string[] {
   const out: string[] = [];
   const ids = new Set<string>();
   for (const c of d.cases) {
@@ -70,6 +70,7 @@ export function datasetProblems(d: Dataset): string[] {
     if (c.environment === "production_evidence") out.push(`${c.id}: a dataset case is never production evidence`);
     if (!c.scenario.evidence.length) out.push(`${c.id}: no evidence to cite`);
   }
+  if (!forCertification) return out;
   const roles = new Set(d.cases.map((c) => c.agentId));
   for (const r of roles) {
     const mine = d.cases.filter((c) => c.agentId === r);

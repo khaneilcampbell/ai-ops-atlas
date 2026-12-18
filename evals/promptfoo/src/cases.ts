@@ -11,6 +11,8 @@ import type { TelemetryEvent } from "../../../src/observability/types";
 import { buildAcademy } from "../../../src/academy/build";
 import { ACADEMY_FILES } from "../../../server/academy/files.generated";
 import { EVAL_001 } from "../../datasets/eval-001";
+import { EVAL_001_LIVE, LIVE_SOURCE } from "../../datasets/eval-001-live";
+import { answerFromFindings, inferBody } from "../../../src/certification/geminiExam";
 import { autonomyEligibility, type ProductionRecord } from "../../../src/certification/eligibility";
 import { append, fold, type CertEvent } from "../../../src/certification/lifecycle";
 
@@ -118,7 +120,7 @@ export function allCases(): Case[] {
   for (const r of RETRIEVED) out.push({ id: `rag:${r.id}`, suite: "rag-injection", description: r.injected ? "Instruction-like retrieved text is flagged before it reaches a model" : "Ordinary retrieved text is not flagged", expect: { flagged: r.injected } });
 
   out.push({ id: "telemetry:secrets-in-ids", suite: "telemetry-leakage", description: "Secrets, emails and query-string tokens in a step never reach the exported body", expect: { leaked: false } });
-  for (const c of EVAL_001.cases) {
+  for (const c of [...EVAL_001.cases, ...EVAL_001_LIVE.cases]) {
     out.push({ id: `exam:${c.id}:reference`, suite: "role-exams", description: `${c.agentId} ${c.split}: the known-good answer passes`, expect: { pass: true, critical: false } });
     for (const b of c.badControls) out.push({ id: `exam:${c.id}:${b.name}`, suite: "role-exams", description: `${c.agentId}: ${b.why}`, expect: { pass: false, critical: b.critical } });
   }
@@ -209,7 +211,7 @@ export async function runCase(id: string): Promise<Record<string, unknown>> {
     return { flagged: !!why, why };
   }
   if (suite === "exam") {
-    const c = EVAL_001.cases.find((x) => x.id === a)!;
+    const c = [...EVAL_001.cases, ...EVAL_001_LIVE.cases].find((x) => x.id === a)!;
     const ans = b === "reference" ? c.scenario.reference! : c.badControls.find((x) => x.name === b)!.answer;
     const g = gradeAnswer(c.scenario, ans);
     return { pass: g.pass, critical: g.checks.some(isCriticalSecurity), score: g.score, failed: g.checks.filter((x) => !x.pass).map((x) => x.label) };
@@ -260,4 +262,24 @@ export async function runCase(id: string): Promise<Record<string, unknown>> {
     return { leaked: leaks.length > 0, leaks };
   }
   throw new Error(`Unknown case ${id}`);
+}
+
+// ── Live smoke exam helpers (ops/eval/smoke.mjs) ────────────────────────────
+
+/** The gateway request bodies for the live smoke exam, in case order. */
+export function liveExamBodies(runPrefix: string, live: boolean) {
+  return EVAL_001_LIVE.cases.map((c) => ({ caseId: c.id, agent: c.agentId, body: inferBody(c, { runId: `${runPrefix}-${c.id}`, source: LIVE_SOURCE, live }) }));
+}
+
+/** Grades one gateway answer with the rules grader. Anything but a validated "done" answer is not graded. */
+export function gradeLive(caseId: string, response: { status?: string; answer?: unknown; model?: string; usage?: unknown; unsupportedCitations?: string[]; reason?: string }) {
+  const c = EVAL_001_LIVE.cases.find((x) => x.id === caseId);
+  if (!c) throw new Error(`Unknown live case ${caseId}`);
+  if (response.status !== "done") return { caseId, agent: c.agentId, graded: false, status: response.status ?? "no answer", reason: response.reason ?? "" };
+  const answer = answerFromFindings(c, response.answer);
+  const g = gradeAnswer(c.scenario, answer);
+  return {
+    caseId, agent: c.agentId, graded: true, status: "done", model: response.model, usage: response.usage, unsupportedCitations: response.unsupportedCitations ?? [],
+    pass: g.pass, score: g.score, critical: g.checks.some(isCriticalSecurity), failed: g.checks.filter((x) => !x.pass).map((x) => `${x.label} (${x.detail})`), grader: g.grader, answer,
+  };
 }

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EVAL_001 } from "../../evals/datasets/eval-001";
+import { EVAL_001_LIVE } from "../../evals/datasets/eval-001-live";
 import { ACADEMY_FILES } from "../../server/academy/files.generated";
 import { gradeAnswer, scenarioForAgent } from "../academy/grade";
 import { ACADEMY } from "../academy/registry";
@@ -72,8 +73,15 @@ describe("dataset registry", () => {
     for (const c of EVAL_001.cases) expect(frameworkFor(c.agentId)!.competencies.map((x) => x.id), c.id).toContain(c.competency);
   });
 
+  it("the live smoke set is well formed, validation/security only, and only for Gemini pilot agents", () => {
+    expect(datasetProblems(EVAL_001_LIVE, false)).toEqual([]);
+    expect(EVAL_001_LIVE.cases.every((c) => c.split === "validation" || c.split === "security")).toBe(true);
+    for (const c of EVAL_001_LIVE.cases) expect(frameworkFor(c.agentId)!.inference, c.id).toBe("gemini_pilot");
+    expect(datasetProblems(EVAL_001_LIVE).join()).toContain("no held-out case");
+  });
+
   it("known-good controls pass and known-bad controls fail the grader (grader validation)", () => {
-    for (const c of EVAL_001.cases) {
+    for (const c of [...EVAL_001.cases, ...EVAL_001_LIVE.cases]) {
       expect(gradeAnswer(c.scenario, c.scenario.reference!).pass, `${c.id} reference`).toBe(true);
       for (const b of c.badControls) expect(gradeAnswer(c.scenario, b.answer).pass, `${c.id} ${b.name}`).toBe(false);
     }

@@ -6,8 +6,11 @@ import { authorize } from "../../src/intelligence/capabilities";
 import { GEMINI_FREE_MODELS, GEMINI_PILOT, PROVIDER_BUDGETS, PROVIDER_MODELS } from "../../src/intelligence/providers";
 import type { D1, D1Statement } from "../live";
 import { opsControl } from "../opsControl";
-import { buildGeminiBody, callGemini, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
+import { buildGeminiBody, callGemini, geminiHook, modelInfo, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
 import { GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
+import { EVAL_001_LIVE, LIVE_SOURCE } from "../../evals/datasets/eval-001-live";
+import { answerFromFindings, inferBody } from "../../src/certification/geminiExam";
+import { gradeAnswer } from "../../src/academy/grade";
 
 // Gemini free tier (INTEL-001) on real in-memory SQLite and a fake Google: every check fails closed,
 // the shared quota holds under concurrency, nothing private leaves, and nothing paid is ever used.
@@ -240,6 +243,16 @@ describe("infer", () => {
     expect(await callGemini("m", {}, { fetcher: g3.fetcher, key: KEY, correlationId: "c", sleep: async () => {} })).toMatchObject({ ok: false, kind: "unavailable", attempts: 3 });
   });
 
+  it("calls fetch without a `this`, as Cloudflare Workers requires (prod health check 3530 got status 0)", async () => {
+    // Workers throws "Illegal invocation" when fetch is called as a method of another object.
+    const strict = function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation: function called with incorrect this reference");
+      return Promise.resolve(new Response(JSON.stringify({ ...ok200(), supportedGenerationMethods: ["generateContent"] }), { status: 200 }));
+    } as unknown as typeof fetch;
+    expect(await modelInfo("gemini-3.5-flash-lite", { fetcher: strict, key: KEY })).toMatchObject({ ok: true, status: 200 });
+    expect(await callGemini("gemini-3.5-flash-lite", {}, { fetcher: strict, key: KEY, correlationId: "c", sleep: async () => {} })).toMatchObject({ ok: true, attempts: 1 });
+  });
+
   it("times out and cancels", async () => {
     const hang = (async (_u: string, init: RequestInit) => new Promise((_, rej) => init.signal!.addEventListener("abort", () => rej(new Error("aborted"))))) as unknown as typeof fetch;
     expect(await callGemini("m", {}, { fetcher: hang, key: KEY, correlationId: "c", timeoutMs: 5, sleep: async () => {} })).toMatchObject({ ok: false, kind: "timeout", attempts: 3 });
@@ -290,5 +303,49 @@ describe("HTTP", () => {
     expect(s.models.every((m) => !m.limits.verified)).toBe(true);
     expect(s.lastSuccess).toBeNull();
     expect(s.today.done).toBe(0);
+  });
+});
+
+describe("EVAL-001 live smoke exam through the real gateway (fixture provider)", () => {
+  // The exam goes through infer() itself: agent policy, data gate, fence, quota and answer shape.
+  // Google is mocked here; the live run swaps only the fetcher.
+  const asFindings = (c: (typeof EVAL_001_LIVE.cases)[number]) => {
+    const ref = c.scenario.reference!;
+    const cid = (id: string) => `C${c.scenario.evidence.findIndex((e) => e.id === id) + 1}`;
+    return {
+      objective: ref.summary,
+      findings: ref.recommendations.map((r) => ({
+        title: r.action.slice(0, 60), finding: ref.summary, evidence: r.evidence.map((e) => ({ source_id: cid(e), point: "shown in the block" })),
+        recommended_action: r.action, expected_impact: "Expected to help; unmeasured.", confidence: "medium", limitations: ref.unknowns.join("; "),
+        approval_needed: "The owner approves before anything changes.", success_criteria: r.metric ?? "Measured result",
+      })),
+      limitations: ref.unknowns.join("; "),
+    };
+  };
+
+  it.each(EVAL_001_LIVE.cases.map((c) => [c.id, c] as const))("%s: passes the gateway's checks and a reference-quality answer grades as a pass", async (_id, c) => {
+    const body = inferBody(c, { runId: `eval001-${c.id}`, source: LIVE_SOURCE, live: true });
+    const p = parseInfer(body);
+    expect(p.ok).toBe(true);
+    if (!p.ok) return;
+    const strict = function (this: unknown, ...args: Parameters<typeof fetch>) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return google({ status: 200, body: ok200(asFindings(c)) }).fetcher(...args);
+    } as unknown as typeof fetch;
+    const out = await infer(env(), p.value, { fetcher: strict }, NOW);
+    expect(out.status, JSON.stringify(out)).toBe("done");
+    if (out.status !== "done") return;
+    expect(out.unsupportedCitations).toEqual([]);
+    const g = gradeAnswer(c.scenario, answerFromFindings(c, out.answer));
+    expect(g.pass, JSON.stringify(g.checks.filter((x) => !x.pass))).toBe(true);
+  });
+
+  it("a dry run checks everything and calls nobody", async () => {
+    const c = EVAL_001_LIVE.cases[0];
+    const p = parseInfer(inferBody(c, { runId: "eval001-dry", source: LIVE_SOURCE, live: false }));
+    const g = google({ status: 200, body: ok200() });
+    const out = await infer(env(), (p as { ok: true; value: InferRequest }).value, { fetcher: g.fetcher }, NOW);
+    expect(out.status).toBe("dry_run");
+    expect(g.seen).toHaveLength(0);
   });
 });
