@@ -83,6 +83,10 @@ Deletion: delete the Langfuse project, or traces by id in Langfuse; nothing in A
 | `LANGFUSE_BASE_URL` | `https://us.cloud.langfuse.com` (only Langfuse Cloud hosts are accepted) | no |
 | `LANGFUSE_PROJECT_ID` | the Langfuse project id | no |
 | `LANGFUSE_SECRET_KEY` | `sk-lf-...` | **yes** |
+| `ATLAS_TELEMETRY_DAILY_SPANS` | `1500` (default); `0` stops exports | no |
+
+Emergency stop for the copy, no deploy: set `ATLAS_TELEMETRY_DAILY_SPANS=0` or unset `ATLAS_TELEMETRY`
+in Pages. Missions, the gateway and Gemini keep working either way; only the Langfuse copy stops.
 
 Langfuse setup: create a free Hobby account (no card), US region, one project "atlas", copy the
 project id and a secret key into Pages, set `ATLAS_TELEMETRY=on`, redeploy. Endpoint and headers
@@ -181,5 +185,103 @@ and file the lesson in memory as unverified until Khaneil keeps it.
 
 ## 11. Rollback
 
-Revert the pull request. Nothing is stored by this change; unsetting `ATLAS_TELEMETRY` stops every
+Revert the pull request. The only thing stored is the D1 counter table `telemetry_export` (one row a
+day, counts only; leaving it is harmless). Otherwise unsetting `ATLAS_TELEMETRY` stops every
 export immediately without a deploy of code. The grader version moves back to @1 with the revert.
+
+## 12. OBS-001 full brief (Dec 18, 12:41): gap assessment against main `6bca7f1`
+
+Baseline checked: `ebffd34` (#760 Gemini) and `6bca7f1` (#761, this work) are on main. Live data
+(read-only, Dec 18 ~12:45 UTC): schema 22 (0023 runtime tables **not** applied, Oracle VM not
+created), 3 missions (1 completed, 1 cancelled, 1 blocked), 27 mission tasks, 201 mission events,
+4 deliverable reviews (all `verification_failed`), 0 commerce payments, D1 `intelligence_log`: 3 rows,
+all denied (Dec 9), **0 Gemini requests ever** (Gemini is not switched on live).
+
+| Area | Already on main | Reused | Missing (and what this step did) |
+| --- | --- | --- | --- |
+| Logs | `server/log.ts` `logEvent` structured events, Pages logs | yes, unchanged | nothing new needed |
+| Health | `server/health.ts` report + Production health panel | extended | **Telemetry export** row added |
+| Signals | `src/observability/signals.ts` (feed health), Observability Center module | kept | metrics/traces views still "planned" (UI needs mockups) |
+| Mission events | `atlas.mission_events` (record of truth) | source of spans | nothing |
+| Traces | #761 OTLP/JSON exporter, mission hook + gateway report | extended | **Gemini infer** spans, **traceparent links**, schema version |
+| Provider usage | `intelligence_log`, usage store, Gemini Journey | read only | spans mirror it; no second store |
+| RAG | `memory_context.evidence`, retrieval_mode (#757) | `retrieval` field | live spans need n8n to send them (needs OK) |
+| n8n | `execution_id` on mission messages, n8n API for health | correlation via mission messages | no polling added |
+| Runtime | `server/runtime/*` code, `runtime.job` kind | ready | **blocked**: 0023 not applied, no VM |
+| Verification | `deliverable_reviews` (0022), fact_check | metrics + spans | nothing |
+| Agent KPIs | `src/accountability/performance.ts` | kept as the per-agent scorer | **cohort metrics** added (below) |
+| Export budget | none | n/a | **daily span cap, circuit breaker, counters** |
+| OpenTelemetry SDK | none | n/a | deliberately none: no SDK runs unchanged in Pages Functions, and one `fetch` is OTLP-compatible |
+
+What this step adds (no new dependency, no new infrastructure, $0):
+
+- `server/observability/exportGuard.ts`: one D1 row a day counting sent, failed, sampled out,
+  dropped by the cap and dropped by the breaker. Daily cap (default 1,500 spans: 46,500 at most in a
+  31-day month, under Hobby's 50k units). 3 failures in a row pause exports for 15 minutes. Nothing
+  queues: a span that can't go now is counted and dropped, so there is no backlog. Without the D1
+  binding nothing is sent, because the budget couldn't be proven. Health row warns at 80% of the month.
+- Gemini: `geminiHook` copies each request (one generation on the run id: model, tokens, retries,
+  $0 `free_tier`, quota deferral = `pending`/`budget`, refusal = `policy`). A duplicate request makes
+  no second observation. The objective, context and answer never leave.
+- W3C trace context: a valid `traceparent` on the mission or Gemini hook becomes a span **link**,
+  never a parent; Atlas's own trace id stays derived from the correlation id. Malformed or all-zero
+  ids are dropped. Atlas forwards no trace headers to outside sites. (The Gemini adapter from #760
+  already sends `x-atlas-correlation-id` to Google; it is an opaque run id, left as is.)
+- Fixed a real bug that showed up as a flaky CI test: ids went through the phone/card patterns, so a
+  random id with 10+ digits in a row (about 1 span in 12 for gateway ids) was silently dropped. Ids
+  are now checked by structure, secrets and email; bare phone or card numbers are still dropped.
+- `src/observability/missionMetrics.ts`: mission, department and agent cohort metrics.
+
+### Metric definitions (all in `missionMetrics.ts`, tested)
+
+| Metric | Numerator / denominator | Notes |
+| --- | --- | --- |
+| Verified mission success | missions whose every deliverable's newest independent verdict is `passed` / (COMPLETED + FAILED) in the window | CANCELLED reported apart, open missions wait, test reviews ignored |
+| Pending verification | COMPLETED missions with no final verdict | a completed mission is not a verified one |
+| Task completion | completed / (completed + failed) | pending, skipped, cancelled not in the denominator |
+| First-attempt success | completed with attempts <= 1 and no revision / completed | |
+| Retry frequency | started tasks with attempts > 1 / started tasks | |
+| Queue wait, active time | p50 / p90 of started - created, finished - started | missing timestamps are left out, not counted as 0 |
+
+Every rate is `null` with no denominator ("not available", never 0%) and carries `sampleOk` (n >= 10)
+before any ranking or strong conclusion. Each task counts once under its own department and agent;
+each mission once, under its coordinator.
+
+### Baseline (live, all time, Dec 18)
+
+- Verified mission success: **0 of 1** eligible (ATLAS-002 completed but has no independent
+  verdict, so it is pending; ATLAS-008 blocked, one cancelled). Sample too small to conclude.
+- Tasks: 27 assigned, 12 completed, 1 failed (Andre's ATLAS-008 viability, 3 attempts, Dec 18
+  12:33 UTC), 14 pending. Completion 12/13, first attempt 11/12, retried 1/7 started.
+- By department: business_operations 11 tasks (4 done, 1 failed, $0.80), agent_operations 10 (5,
+  $0), product_growth 4 (2, $0.44), financial_intelligence 2 (1, $0.54). Recorded cost $1.79 (estimates).
+- Data quality: the failed task has 3 attempts but no `started_at`; owner and coordinator steps
+  finish with attempts 0. Queue-time figures are therefore partial and are labeled so.
+
+### Service-level indicators (proposed, not yet met or claimed)
+
+| SLI | Measured from | Proposed target | Today |
+| --- | --- | --- | --- |
+| Verified mission success | missions + reviews | 95% of eligible benchmark missions | 0/1, sample too small |
+| Correlation coverage | mission messages with a correlation id that produced a span | 99% | not measured until export is on |
+| Telemetry export health | `telemetry_export` | no breaker trips a week | off |
+| Unauthorized exports / spend | redaction tests, caps | 0 | 0 (tests) |
+| Stale worker detection | runtime heartbeat | within the existing freshness policy | no worker |
+
+### Instrumentation overhead (measured in the container, Node, 2,000 iterations)
+
+- Before the reply (what a request waits for): 0.03 ms per `observe` call; 0.0006 ms when off.
+- After the reply (in `waitUntil`): building one span 0.41 ms, a full export with the D1 counters
+  0.47 ms plus the network call (4 s timeout). One span is about 1.5 KB of JSON.
+
+### Still blocked or waiting
+
+1. Langfuse account + variables (Khaneil), then the OBS-001 pilot and a controlled failure test
+   (an isolated run with a fake Langfuse outage and a forced Gemini deferral; no production disruption).
+2. Oracle runtime spans: need the VM and migration 0023 live.
+3. n8n: the orchestrator could send `traceparent` and retrieval counts; changing a published
+   workflow needs Khaneil's OK.
+4. UI: Enterprise Observability view inside the existing Observability Center and Intel pages,
+   mockups first.
+5. Approval wait times (join `atlas.approvals`) and department-level business outcomes (no revenue
+   recorded yet: 0 commerce payments).

@@ -25,8 +25,11 @@ export type TelemetryKind = (typeof TELEMETRY_KINDS)[number];
 
 export type TelemetryStatus = "ok" | "error" | "pending";
 export type VerificationStatus = "verified" | "unverified" | "failed" | "pending" | "not_required";
-/** Where a figure came from: confirmed by a provider or ledger, or Atlas's estimate. */
-export type CostKind = "confirmed" | "estimated";
+/** Where a figure came from: confirmed by a provider or ledger, Atlas's estimate, or a free tier ($0 by policy). */
+export type CostKind = "confirmed" | "estimated" | "free_tier";
+
+/** Version of this contract, sent as a resource attribute. Bump it when a field changes meaning. */
+export const TELEMETRY_SCHEMA_VERSION = "atlas.telemetry/1";
 
 export const ERROR_CLASSES = ["none", "provider", "timeout", "budget", "policy", "auth", "validation", "tool", "unknown"] as const;
 export type ErrorClass = (typeof ERROR_CLASSES)[number];
@@ -75,4 +78,11 @@ export interface TelemetryEvent {
   /** The work touched restricted data (money, buyers, private goals): text capture is never allowed. */
   restricted?: boolean;
   dryRun?: boolean;
+  /**
+   * Other traces this step relates to (W3C trace context a trusted caller sent). A link, never a
+   * parent: a caller's trace id is correlation metadata, not proof of who it is or what ran.
+   */
+  links?: { traceId: string; spanId: string }[];
+  /** The model the caller asked for, when the provider answered with another one. */
+  requestedModel?: string;
 }

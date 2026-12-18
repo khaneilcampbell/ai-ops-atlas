@@ -55,7 +55,16 @@ export function redact(text: string): string {
 }
 
 const ID = /^[A-Za-z0-9._:@/-]{1,120}$/;
-const id = (v: unknown): string | undefined => (typeof v === "string" && ID.test(v) && redact(v) === v ? v : undefined);
+const HAS_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+/** A bare phone or card number (digits with separators only), which is never an Atlas id. */
+const NUMBER_ONLY = /^\+?[\d\s().-]{10,}$/;
+/**
+ * An Atlas identifier (record id, uuid, run id) passes as is: structure, not pattern-guessing, is
+ * what lets it through. It is dropped if it is a secret, an email address or a bare phone or card
+ * number. The phone and card patterns are not run inside ids: random ids and uuids contain digit
+ * runs (e.g. "int_8d2340917523b6…") and were being dropped as phone numbers.
+ */
+const id = (v: unknown): string | undefined => (typeof v === "string" && ID.test(v) && !NUMBER_ONLY.test(v) && !HAS_EMAIL.test(v) && redactSecrets(v) === v ? v : undefined);
 const label = (v: unknown): string | undefined => {
   if (typeof v !== "string") return undefined;
   const s = redact(v.replace(/\s+/g, " ").trim()).slice(0, 80);
@@ -84,7 +93,7 @@ export function minimize(e: TelemetryEvent): TelemetryEvent | null {
   set("parentKey", id(e.parentKey));
   set("durationMs", num(e.durationMs, 86_400_000));
   set("label", label(e.label));
-  for (const k of ["missionId", "missionCode", "taskId", "agentId", "department", "professionalRole", "workflowId", "executionId", "runtimeJobId", "provider", "model", "promptVersion"] as const) set(k, id(e[k]));
+  for (const k of ["missionId", "missionCode", "taskId", "agentId", "department", "professionalRole", "workflowId", "executionId", "runtimeJobId", "provider", "model", "requestedModel", "promptVersion"] as const) set(k, id(e[k]));
   if (e.retrieval && typeof e.retrieval === "object") {
     const mode = id(e.retrieval.mode);
     if (mode) out.retrieval = { mode, ...(e.retrieval.evidence && ["strong", "weak", "none"].includes(e.retrieval.evidence) ? { evidence: e.retrieval.evidence } : {}), ...(num(e.retrieval.items, 1000) !== undefined ? { items: e.retrieval.items } : {}) };
@@ -92,7 +101,7 @@ export function minimize(e: TelemetryEvent): TelemetryEvent | null {
   set("inputTokens", num(e.inputTokens, 10_000_000));
   set("outputTokens", num(e.outputTokens, 10_000_000));
   set("costUsd", num(e.costUsd, 10_000));
-  if (out.costUsd !== undefined) out.costKind = e.costKind === "confirmed" ? "confirmed" : "estimated";
+  if (out.costUsd !== undefined) out.costKind = e.costKind === "confirmed" || e.costKind === "free_tier" ? e.costKind : "estimated";
   set("estimatedMaxUsd", num(e.estimatedMaxUsd, 10_000));
   if (e.toolStatus && ["ok", "failed", "refused"].includes(e.toolStatus)) out.toolStatus = e.toolStatus;
   set("retries", num(e.retries, 100));
@@ -102,8 +111,13 @@ export function minimize(e: TelemetryEvent): TelemetryEvent | null {
   if (refs.length) out.artifactRefs = refs;
   if (e.restricted) out.restricted = true;
   if (e.dryRun) out.dryRun = true;
+  const links = (Array.isArray(e.links) ? e.links : []).filter((l) => validLink(l)).slice(0, 4).map((l) => ({ traceId: l.traceId, spanId: l.spanId }));
+  if (links.length) out.links = links;
   return out;
 }
+
+const validLink = (l: unknown): l is { traceId: string; spanId: string } =>
+  !!l && typeof l === "object" && /^[0-9a-f]{32}$/.test(String((l as { traceId?: unknown }).traceId)) && /^[0-9a-f]{16}$/.test(String((l as { spanId?: unknown }).spanId)) && !/^0+$/.test(String((l as { traceId: string }).traceId)) && !/^0+$/.test(String((l as { spanId: string }).spanId));
 
 /** Sorts an error message into a class without keeping the message. */
 export function classifyError(message: string | undefined | null): ErrorClass {

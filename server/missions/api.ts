@@ -82,6 +82,7 @@ import { decisionActionAdapter, type DecisionN8nEnv } from "../decisions/n8nAdap
 import type { MissionRequest } from "../../src/missions/types";
 import { parseMessage } from "../../src/missions/protocol";
 import { fromMissionMessage } from "../../src/observability/sources";
+import { linkFrom } from "../../src/observability/traceContext";
 import { observe, type LangfuseEnv } from "../observability/langfuse";
 
 export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv {
@@ -516,7 +517,8 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
     // applied report is copied, so a refused or repeated one leaves no span.
     if (out.status === 200 && out.body.applied) {
       const parsed = parseMessage(raw);
-      if (parsed.ok) observe(env, [fromMissionMessage(parsed.value, new Date(seams.now?.() ?? Date.now()).toISOString())], seams.waitUntil, seams.telemetryFetch);
+      const event = parsed.ok ? fromMissionMessage(parsed.value, new Date(seams.now?.() ?? Date.now()).toISOString()) : null;
+      if (event) observe(env, [{ ...event, links: linkFrom(req) }], seams.waitUntil, seams.telemetryFetch);
     }
     return reply(out.status, out.body);
   } catch (e) {
