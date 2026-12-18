@@ -1,0 +1,247 @@
+// Knowledge intake (Intelligence Evolution Phase 2; migration 0020; docs/intelligence-evolution.md).
+//
+//   POST memory/intake              Khaneil sends passages his device screened from an export
+//                                   (src/intelligence/knowledgeIntake.ts planIntake). The server
+//                                   screens each one again and queues it; raw exports never arrive.
+//   GET  memory/intake              the review queue (pending first) and recent decisions
+//   POST memory/intake/<id>/decide  approve (into atlas.memory_items, with named agents) or reject
+//   POST memory/intake/<id>/access  change who may read approved knowledge (agents: [] = Khaneil only)
+//   POST memory/intake/<id>/revoke  retire approved knowledge: no agent reads it again
+//
+// Khaneil only, every route. An approved passage becomes owner memory: project_knowledge, or
+// human_approved when he marks it as his own decision. Agents read it only when named: one agent goes
+// in memory_items.agent_id, several go in atlas.knowledge_access with agent_id set to an id no agent
+// holds, and none means nobody but Khaneil. Revoking is the existing memory review "retire".
+
+import { ACCESS_LIST_AGENT, decide, KNOWLEDGE_DOMAINS, screenPassage, SOURCE_KINDS, toMemoryRow, type KnowledgeDomain, type KnowledgeRecord, type SourceKind } from "../../src/intelligence/knowledgeIntake";
+import { AGENT_GRANTS, MEMORY_GRANTS } from "../../src/intelligence/capabilities";
+import { SENSITIVITIES, type Sensitivity } from "../../src/registry/types";
+import { isUuid } from "../../src/data/records";
+import type { Db } from "../data/db";
+import type { Answer, MemoryCtx } from "./service";
+
+const ok = (body: unknown, status = 200): Answer => ({ status, body });
+const no = (status: number, message: string): Answer => ({ status, body: { message } });
+
+export const MAX_PER_REQUEST = 20;
+const IMPORT_EPISTEMIC = new Set(["historical", "ai_recommendation", "assumption"]);
+
+export async function intakeReady(db: Db): Promise<boolean> {
+  const [r] = await db.query<{ ok: boolean }>("SELECT to_regclass('atlas.knowledge_candidates') IS NOT NULL AS ok");
+  return !!r?.ok;
+}
+export const INTAKE_NOT_MIGRATED = no(503, "Knowledge intake needs database migration 0020 (docs/intelligence-evolution.md).");
+
+async function sha256Hex(text: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Agents knowledge may name: ones with any Atlas permission on record. Unknown ids are refused. */
+const knownAgent = (id: string) => !!(AGENT_GRANTS[id] || MEMORY_GRANTS[id]) && id !== ACCESS_LIST_AGENT;
+
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+export async function submitIntake({ db, actor, body }: MemoryCtx): Promise<Answer> {
+  if (actor.kind !== "owner") return no(403, "Only Khaneil imports knowledge.");
+  if (!(await intakeReady(db))) return INTAKE_NOT_MIGRATED;
+  const b = obj(body);
+  const src = obj(b.source);
+  const kind = str(src.kind) as SourceKind;
+  if (!SOURCE_KINDS.includes(kind)) return no(400, `source.kind must be one of ${SOURCE_KINDS.join(", ")}.`);
+  const ref = str(src.ref);
+  if (!ref || ref.length > 300) return no(400, "source.ref is required (at most 300 characters).");
+  const url = str(src.url) || null;
+  if (url && !/^https:\/\//.test(url)) return no(400, "source.url must be https.");
+  const capturedAt = str(src.capturedAt);
+  if (!capturedAt || Number.isNaN(Date.parse(capturedAt))) return no(400, "source.capturedAt must be a date.");
+  const list = Array.isArray(b.candidates) ? b.candidates : null;
+  if (!list?.length) return no(400, "Send candidates (screened passages), not a whole export.");
+  if (list.length > MAX_PER_REQUEST) return no(400, `At most ${MAX_PER_REQUEST} passages a request.`);
+
+  const queued: string[] = [];
+  const refused: { index: number; reason: string }[] = [];
+  let duplicates = 0;
+  for (const [i, raw] of list.entries()) {
+    const c = obj(raw);
+    const epistemic = str(c.epistemic);
+    if (!IMPORT_EPISTEMIC.has(epistemic)) {
+      refused.push({ index: i, reason: "An import is historical, an AI recommendation or an assumption; only Khaneil's approval makes a decision or a fact." });
+      continue;
+    }
+    // Screened again here: the server never takes the device's word for it. (Only the count of details
+    // the device already hid is taken from it, for display: the passage it sends is already masked.)
+    const s = screenPassage(str(c.text), c.includePrivate === true);
+    if (s.kind !== "keep") {
+      refused.push({ index: i, reason: s.kind === "unrelated" ? "Nothing Atlas-related in it" : s.reason });
+      continue;
+    }
+    const domain = (KNOWLEDGE_DOMAINS.includes(str(c.domain) as KnowledgeDomain) ? str(c.domain) : s.domain) as KnowledgeDomain;
+    const note = str(c.note).slice(0, 300) || null;
+    const rows = await db.query<{ id: string }>(
+      `INSERT INTO atlas.knowledge_candidates (source_kind, source_ref, source_url, captured_at, domain, epistemic, passage, masked, note, passage_sha256, created_by)
+       VALUES ($1, $2, $3, $4::timestamptz, $5, $6, $7, $8, $9, $10, $11)
+       ON CONFLICT (passage_sha256) WHERE status <> 'rejected' DO NOTHING RETURNING id`,
+      [kind, ref, url, capturedAt, domain, epistemic, s.text, Math.max(s.masked, typeof c.masked === "number" && c.masked >= 0 ? Math.min(100, Math.floor(c.masked)) : 0), note, await sha256Hex(s.text), actor.name],
+    );
+    if (rows[0]) queued.push(rows[0].id);
+    else duplicates++;
+  }
+  return ok({ queued, duplicates, refused }, queued.length ? 201 : 200);
+}
+
+export async function listIntake({ db, actor, url }: MemoryCtx): Promise<Answer> {
+  if (actor.kind !== "owner") return no(403, "Only Khaneil reviews knowledge.");
+  if (!(await intakeReady(db))) return INTAKE_NOT_MIGRATED;
+  const status = url.searchParams.get("status");
+  if (status && !["pending", "approved", "rejected"].includes(status)) return no(400, "status is pending, approved or rejected.");
+  const rows = await db.query(
+    `SELECT c.id, c.source_kind, c.source_ref, c.source_url, c.captured_at, c.domain, c.epistemic, c.passage, c.masked, c.note, c.status, c.memory_id, c.decided_by, c.decided_at, c.reason, c.created_at, m.retired_at,
+            coalesce((SELECT string_agg(ka.agent_id, ',' ORDER BY ka.agent_id) FROM atlas.knowledge_access ka WHERE ka.memory_id = c.memory_id), m.agent_id) AS agents
+       FROM atlas.knowledge_candidates c LEFT JOIN atlas.memory_items m ON m.id = c.memory_id
+      WHERE ($1::text IS NULL OR c.status = $1)
+      ORDER BY (c.status = 'pending') DESC, c.created_at DESC LIMIT 200`,
+    [status],
+  );
+  const [counts] = await db.query<Record<string, unknown>>(
+    "SELECT count(*) FILTER (WHERE status = 'pending') AS pending, count(*) FILTER (WHERE status = 'approved') AS approved, count(*) FILTER (WHERE status = 'rejected') AS rejected FROM atlas.knowledge_candidates",
+  );
+  return ok({
+    counts: { pending: Number(counts.pending), approved: Number(counts.approved), rejected: Number(counts.rejected) },
+    candidates: rows.map((r) => ({ ...r, agents: r.agents === ACCESS_LIST_AGENT || !r.agents ? [] : String(r.agents).split(",") })),
+  });
+}
+
+export async function decideIntake({ db, actor, parts, body }: MemoryCtx): Promise<Answer> {
+  if (actor.kind !== "owner") return no(403, "Only Khaneil approves or rejects knowledge.");
+  if (!(await intakeReady(db))) return INTAKE_NOT_MIGRATED;
+  const id = parts[2] ?? "";
+  if (!isUuid(id)) return no(400, "The candidate id must be a UUID.");
+  const b = obj(body);
+  if (typeof b.approve !== "boolean") return no(400, "approve must be true or false.");
+  const reason = str(b.reason).slice(0, 300) || null;
+  const agents = Array.isArray(b.agents) ? [...new Set(b.agents.map(str).filter(Boolean))] : [];
+  const unknown = agents.filter((a) => !knownAgent(a));
+  if (unknown.length) return no(400, `Unknown or permissionless agents: ${unknown.join(", ")}.`);
+  if (agents.length > 20) return no(400, "Name at most 20 agents.");
+  const classification = (str(b.classification) || "internal") as Sensitivity;
+  if (!SENSITIVITIES.includes(classification)) return no(400, `classification is one of ${SENSITIVITIES.join(", ")}.`);
+  if (classification === "restricted" && agents.length) return no(400, "Restricted knowledge is never named to an agent.");
+  const subject = str(b.subject).slice(0, 160);
+  const reviewAt = str(b.reviewAt) || null;
+  if (reviewAt && Number.isNaN(Date.parse(reviewAt))) return no(400, "reviewAt must be a date.");
+  const confidence = typeof b.confidence === "number" && b.confidence >= 0 && b.confidence <= 1 ? b.confidence : 0.5;
+  // Khaneil may correct what kind of truth it is, among the import kinds; only "my decision" makes it his.
+  const epistemicFix = str(b.epistemic);
+  if (epistemicFix && !IMPORT_EPISTEMIC.has(epistemicFix)) return no(400, "epistemic is historical, ai_recommendation or assumption (use asFounderDecision for your own decision).");
+  const missions = Array.isArray(b.missions) ? b.missions.map(str).filter((m) => /^[A-Z0-9][A-Z0-9-]{1,40}$/.test(m)).slice(0, 10) : [];
+
+  return db.tx(async (tx) => {
+    const [c] = await tx.query<Record<string, unknown>>("SELECT * FROM atlas.knowledge_candidates WHERE id = $1 FOR UPDATE", [id.toLowerCase()]);
+    if (!c) return no(404, "No such candidate.");
+    if (c.status !== "pending") return no(409, `Already ${String(c.status)}.`);
+    const at = new Date().toISOString();
+    if (!b.approve) {
+      await tx.query("UPDATE atlas.knowledge_candidates SET status = 'rejected', decided_by = $2, decided_at = now(), reason = $3 WHERE id = $1", [c.id, actor.name, reason]);
+      await tx.query("INSERT INTO atlas.memory_events (action, actor, note) VALUES ('refused', $1, $2)", [actor.name, `knowledge intake: rejected candidate ${String(c.id)}`]);
+      return ok({ result: "rejected", id: c.id });
+    }
+    if (!subject) return no(400, "Give the knowledge a subject (what it is about) to approve it.");
+    const rec: KnowledgeRecord = {
+      id: String(c.id),
+      subject,
+      source: { kind: c.source_kind as SourceKind, ref: String(c.source_ref), url: (c.source_url as string | null) ?? null, capturedAt: String(c.captured_at) },
+      classification,
+      domain: c.domain as KnowledgeDomain,
+      department: "",
+      authorizedAgents: [],
+      missions,
+      objectives: [],
+      intelligence: String(c.passage),
+      insights: [],
+      evidence: [],
+      confidence,
+      epistemic: (epistemicFix || c.epistemic) as KnowledgeRecord["epistemic"],
+      validation: "unverified",
+      approval: "pending",
+      createdAt: String(c.created_at),
+      updatedAt: at,
+      reviewAt: null,
+      version: 1,
+      supersedes: null,
+      suspicious: null,
+    };
+    const decided = decide(rec, { by: { kind: "owner", id: actor.id }, approve: true, asFounderDecision: b.asFounderDecision === true, authorizedAgents: agents, classification, reviewAt }, at);
+    if ("error" in decided) return no(409, decided.error);
+    const mapped = toMemoryRow(decided.record);
+    if ("error" in mapped) return no(400, mapped.error);
+    const row: Record<string, unknown> = { ...mapped.row, created_by: actor.name, updated_by: actor.name, verified_by: mapped.row.verification === "verified" ? actor.name : null };
+    const cols = Object.keys(row);
+    const vals = cols.map((k) => row[k]);
+    const verifiedAt = row.verification === "verified" ? ", verified_at" : "";
+    const [m] = await tx.query<{ id: string }>(
+      `INSERT INTO atlas.memory_items (${cols.join(", ")}${verifiedAt}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}${verifiedAt ? ", now()" : ""}) RETURNING id`,
+      vals,
+    );
+    for (const a of mapped.access) await tx.query("INSERT INTO atlas.knowledge_access (memory_id, agent_id, granted_by) VALUES ($1, $2, $3)", [m.id, a, actor.name]);
+    await tx.query("UPDATE atlas.knowledge_candidates SET status = 'approved', memory_id = $2, decided_by = $3, decided_at = now(), reason = $4 WHERE id = $1", [c.id, m.id, actor.name, reason]);
+    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('write', $1, $2, $3)", [m.id, actor.name, `knowledge intake: approved candidate ${String(c.id)} for ${agents.length ? agents.join(", ") : "Khaneil only"}`.slice(0, 300)]);
+    return ok({ result: "approved", id: c.id, memoryId: m.id, agents }, 201);
+  });
+}
+
+/** Validates a list of agents to name: known, at most 20, never for restricted knowledge. */
+function namedAgents(v: unknown, sensitivity: string): string[] | Answer {
+  const agents = Array.isArray(v) ? [...new Set(v.map(str).filter(Boolean))] : [];
+  const unknown = agents.filter((a) => !knownAgent(a));
+  if (unknown.length) return no(400, `Unknown or permissionless agents: ${unknown.join(", ")}.`);
+  if (agents.length > 20) return no(400, "Name at most 20 agents.");
+  if (sensitivity === "restricted" && agents.length) return no(400, "Restricted knowledge is never named to an agent.");
+  return agents.sort();
+}
+
+async function approvedMemory(tx: Db, id: string): Promise<Record<string, unknown> | Answer> {
+  if (!isUuid(id)) return no(400, "The candidate id must be a UUID.");
+  const [m] = await tx.query<Record<string, unknown>>(
+    "SELECT m.id, m.sensitivity, m.retired_at FROM atlas.knowledge_candidates c JOIN atlas.memory_items m ON m.id = c.memory_id WHERE c.id = $1 AND c.status = 'approved' FOR UPDATE OF m",
+    [id.toLowerCase()],
+  );
+  if (!m) return no(404, "No approved knowledge with that id.");
+  if (m.retired_at) return no(409, "Already revoked.");
+  return m;
+}
+const isAnswer = (v: unknown): v is Answer => !!v && typeof v === "object" && "status" in v && "body" in v;
+
+/** Who may read approved knowledge, changed after approval. One agent goes in agent_id, several in knowledge_access. */
+export async function accessIntake({ db, actor, parts, body }: MemoryCtx): Promise<Answer> {
+  if (actor.kind !== "owner") return no(403, "Only Khaneil changes who reads knowledge.");
+  if (!(await intakeReady(db))) return INTAKE_NOT_MIGRATED;
+  return db.tx(async (tx) => {
+    const m = await approvedMemory(tx, parts[2] ?? "");
+    if (isAnswer(m)) return m;
+    const agents = namedAgents(obj(body).agents, String(m.sensitivity));
+    if (isAnswer(agents)) return agents;
+    await tx.query("DELETE FROM atlas.knowledge_access WHERE memory_id = $1", [m.id]);
+    const agentId = agents.length === 1 ? agents[0] : ACCESS_LIST_AGENT;
+    if (agents.length > 1) for (const a of agents) await tx.query("INSERT INTO atlas.knowledge_access (memory_id, agent_id, granted_by) VALUES ($1, $2, $3)", [m.id, a, actor.name]);
+    await tx.query("UPDATE atlas.memory_items SET agent_id = $2, updated_by = $3, updated_at = now() WHERE id = $1", [m.id, agentId, actor.name]);
+    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('revise', $1, $2, $3)", [m.id, actor.name, `knowledge intake: readers now ${agents.length ? agents.join(", ") : "Khaneil only"}`.slice(0, 300)]);
+    return ok({ result: "access", memoryId: m.id, agents });
+  });
+}
+
+/** Revoke approved knowledge: the memory is retired, so retrieval never returns it again. */
+export async function revokeIntake({ db, actor, parts, body }: MemoryCtx): Promise<Answer> {
+  if (actor.kind !== "owner") return no(403, "Only Khaneil revokes knowledge.");
+  if (!(await intakeReady(db))) return INTAKE_NOT_MIGRATED;
+  const reason = str(obj(body).reason).slice(0, 200) || "revoked from knowledge review";
+  return db.tx(async (tx) => {
+    const m = await approvedMemory(tx, parts[2] ?? "");
+    if (isAnswer(m)) return m;
+    await tx.query("UPDATE atlas.memory_items SET retired_at = now(), retired_by = $2, retire_reason = $3, updated_by = $2 WHERE id = $1", [m.id, actor.name, reason]);
+    await tx.query("DELETE FROM atlas.knowledge_access WHERE memory_id = $1", [m.id]);
+    await tx.query("INSERT INTO atlas.memory_events (action, memory_id, actor, note) VALUES ('retire', $1, $2, $3)", [m.id, actor.name, `knowledge intake: revoked (${reason})`.slice(0, 300)]);
+    return ok({ result: "revoked", memoryId: m.id });
+  });
+}

@@ -1,0 +1,206 @@
+// Atlas cloud runtime: the hand-off between the mission engine and a worker that PULLS work (the Oracle
+// Cloud worker, ops/oracle-runtime). Operation Cloud Independence, Khaneil 2026-12-18.
+//
+// The engine stays the queue of record (atlas.mission_tasks: state, leases, attempts, idempotency keys).
+// When it sends work that only the cloud runtime runs, the send is a row in atlas.runtime_jobs (0023), unique
+// on the engine's idempotency key. The worker claims rows with a short lease, runs them, and reports; the
+// report is turned into the engine's own protocol message, checked like any other (attempt, keys, nonce).
+// No inbound connection to the worker exists, and nothing here can reach Khaneil's computers.
+
+import { RUNTIME_WORK } from "../../src/missions/adapters";
+import type { Db } from "../data/db";
+import type { DispatchAnswer, MissionAdapter, MissionEnvelope } from "../missions/engine";
+
+/** A worker that hasn't sent a heartbeat for this long is offline: no new work is routed to it. */
+export const WORKER_OFFLINE_MS = 30 * 60_000;
+/** How long one claim holds a job before another claim may take it (or the engine's own lease ends). */
+export const CLAIM_LEASE_MS = 15 * 60_000;
+/** Most jobs one claim call may take. The worker's own limit starts at 2 (Khaneil's brief). */
+export const MAX_CLAIM = 2;
+
+export interface RuntimeEnv {
+  /** Opens /api/hooks/runtime/* and nothing else. Same value in Oracle Vault. */
+  ATLAS_RUNTIME_TOKEN?: string;
+}
+
+export const runtimeConfigured = (env: RuntimeEnv) => (env.ATLAS_RUNTIME_TOKEN ?? "").trim().length >= 32;
+
+const WORKER_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+export const validWorkerId = (v: unknown): v is string => typeof v === "string" && WORKER_ID.test(v);
+
+/** Whether any worker has reported in recently and isn't paused or draining. */
+export async function workerOnline(db: Db, now: number): Promise<boolean> {
+  const rows = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM atlas.runtime_workers WHERE state = 'running' AND last_heartbeat_at > $1",
+    [new Date(now - WORKER_OFFLINE_MS).toISOString()],
+  );
+  return (rows[0]?.n ?? 0) > 0;
+}
+
+/** Queue one engine send. A repeat of the same idempotency key changes nothing and is still "accepted". */
+export async function enqueue(db: Db, env: MissionEnvelope): Promise<DispatchAnswer> {
+  if (!RUNTIME_WORK.has(env.work)) return { state: "refused", error: `The cloud runtime doesn't run "${env.work}".` };
+  await db.query(
+    `INSERT INTO atlas.runtime_jobs (idempotency_key, mission_id, task_id, agent_id, work, envelope, deadline)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7) ON CONFLICT (idempotency_key) DO NOTHING`,
+    [env.idempotency_key, env.mission_id, env.task_id, env.agent_id, env.work, JSON.stringify(env), env.deadline],
+  );
+  return { state: "accepted" };
+}
+
+/**
+ * The mission adapter the engine uses: work on the cloud runtime goes to the queue (only while a worker is
+ * online, so offline means "unavailable" before anything is sent, never a silent fallback); everything
+ * else goes to n8n as before.
+ */
+export function routedAdapter(n8n: MissionAdapter, runtime: { configured: boolean; online: boolean; db: Db }): MissionAdapter {
+  const cloudReady = runtime.configured && runtime.online;
+  return {
+    configured: n8n.configured || cloudReady,
+    supports: (work) => (RUNTIME_WORK.has(work) ? cloudReady : n8n.configured && (n8n.supports ? n8n.supports(work) : true)),
+    dispatch: (envelope) => (RUNTIME_WORK.has(envelope.work) ? (cloudReady ? enqueue(runtime.db, envelope) : Promise.resolve({ state: "refused" as const, error: "The cloud worker is offline or not set up." })) : n8n.dispatch(envelope)),
+  };
+}
+
+export interface ClaimedJob {
+  job_id: string;
+  work: string;
+  agent_id: string;
+  lease_until: string;
+  /** The engine's envelope without its nonce: the worker never holds the report key. */
+  envelope: Omit<MissionEnvelope, "nonce">;
+}
+
+/** Ends claims whose lease passed without a report, then claims up to `max` queued jobs for one worker. */
+export async function claim(db: Db, workerId: string, max: number, now: number): Promise<ClaimedJob[]> {
+  const at = new Date(now).toISOString();
+  await db.query(
+    "UPDATE atlas.runtime_jobs SET state = 'expired', finished_at = $1, error = 'No report before the claim ran out.', envelope = envelope - 'nonce' WHERE state = 'claimed' AND lease_until < $1",
+    [at],
+  );
+  await db.query(
+    "UPDATE atlas.runtime_jobs SET state = 'expired', finished_at = $1, error = 'Not claimed before the task deadline.', envelope = envelope - 'nonce' WHERE state = 'queued' AND deadline < $1",
+    [at],
+  );
+  const n = Math.max(0, Math.min(MAX_CLAIM, Math.floor(max)));
+  if (!n) return [];
+  const rows = await db.query<{ id: string; work: string; agent_id: string; lease_until: string | Date; envelope: unknown }>(
+    `UPDATE atlas.runtime_jobs j
+        SET state = 'claimed', worker_id = $1, claims = j.claims + 1, claimed_at = $2,
+            lease_until = LEAST(j.deadline, $2::timestamptz + make_interval(secs => $3))
+      WHERE j.id IN (SELECT id FROM atlas.runtime_jobs WHERE state = 'queued' ORDER BY created_at LIMIT $4 FOR UPDATE SKIP LOCKED)
+  RETURNING j.id, j.work, j.agent_id, j.lease_until, j.envelope`,
+    [workerId, at, CLAIM_LEASE_MS / 1000, n],
+  );
+  return rows.map((r) => {
+    const env = (typeof r.envelope === "string" ? JSON.parse(r.envelope) : r.envelope) as MissionEnvelope;
+    const envelope = Object.fromEntries(Object.entries(env).filter(([k]) => k !== "nonce")) as Omit<MissionEnvelope, "nonce">;
+    return { job_id: r.id, work: r.work, agent_id: r.agent_id, lease_until: new Date(r.lease_until).toISOString(), envelope };
+  });
+}
+
+export interface JobRow {
+  id: string;
+  state: string;
+  worker_id: string | null;
+  work: string;
+  agent_id: string;
+  envelope: MissionEnvelope;
+}
+
+/** The job, only if this worker holds its claim right now. */
+export async function heldJob(db: Db, jobId: string, workerId: string, now: number): Promise<JobRow | null> {
+  const rows = await db.query<JobRow & { envelope: unknown }>(
+    "SELECT id, state, worker_id, work, agent_id, envelope FROM atlas.runtime_jobs WHERE id = $1 AND worker_id = $2 AND state = 'claimed' AND lease_until > $3",
+    [jobId, workerId, new Date(now).toISOString()],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { ...r, envelope: (typeof r.envelope === "string" ? JSON.parse(r.envelope) : r.envelope) as MissionEnvelope };
+}
+
+/** Closes a job after its report was handed to the engine, and erases its nonce. */
+export async function finish(db: Db, jobId: string, state: "reported" | "failed", f: { executionId: string; error?: string; resources?: Record<string, number> }, now: number): Promise<void> {
+  await db.query(
+    "UPDATE atlas.runtime_jobs SET state = $2, finished_at = $3, execution_id = $4, error = $5, resources = $6::jsonb, envelope = envelope - 'nonce' WHERE id = $1",
+    [jobId, state, new Date(now).toISOString(), f.executionId.slice(0, 120), f.error ? f.error.slice(0, 1000) : null, f.resources ? JSON.stringify(f.resources) : null],
+  );
+}
+
+// ---- Heartbeats --------------------------------------------------------------------------------
+
+/** Host measurements the worker may send. Anything else is dropped; values must be finite numbers. */
+export const METRIC_KEYS = [
+  "cpu_pct", "load_1m", "mem_used_mb", "mem_total_mb", "disk_used_gb", "disk_total_gb",
+  "net_rx_bytes", "net_tx_bytes", "uptime_s", "active_jobs", "completed_jobs", "failed_jobs",
+] as const;
+
+export function cleanMetrics(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const k of METRIC_KEYS) {
+    const v = (raw as Record<string, unknown>)[k];
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0) out[k] = Math.round(v * 100) / 100;
+  }
+  return out;
+}
+
+export async function heartbeat(
+  db: Db,
+  w: { workerId: string; state: "running" | "draining" | "paused"; version: string | null; concurrency: number; metrics: Record<string, number> },
+  now: number,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO atlas.runtime_workers (worker_id, version, state, metrics, concurrency, first_seen_at, last_heartbeat_at)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $6)
+     ON CONFLICT (worker_id) DO UPDATE SET version = excluded.version, state = excluded.state, metrics = excluded.metrics,
+       concurrency = excluded.concurrency, last_heartbeat_at = excluded.last_heartbeat_at`,
+    [w.workerId, w.version, w.state, JSON.stringify(w.metrics), w.concurrency, new Date(now).toISOString()],
+  );
+}
+
+// ---- What Atlas shows ---------------------------------------------------------------------------
+
+export interface RuntimeStatus {
+  configured: boolean;
+  workers: { workerId: string; state: string; version: string | null; concurrency: number; lastHeartbeatAt: string; online: boolean; metrics: Record<string, number> }[];
+  jobs: { queued: number; running: number; reported24h: number; failed24h: number; expired24h: number };
+  lastReportedAt: string | null;
+}
+
+export async function runtimeStatus(db: Db, env: RuntimeEnv, now: number): Promise<RuntimeStatus> {
+  const since = new Date(now - 86_400_000).toISOString();
+  const [workers, counts, last] = await Promise.all([
+    db.query<{ worker_id: string; state: string; version: string | null; concurrency: number; last_heartbeat_at: string | Date; metrics: unknown }>(
+      "SELECT worker_id, state, version, concurrency, last_heartbeat_at, metrics FROM atlas.runtime_workers ORDER BY last_heartbeat_at DESC LIMIT 10",
+    ),
+    db.query<{ queued: number; running: number; reported: number; failed: number; expired: number }>(
+      `SELECT count(*) FILTER (WHERE state = 'queued')::int AS queued,
+              count(*) FILTER (WHERE state = 'claimed')::int AS running,
+              count(*) FILTER (WHERE state = 'reported' AND finished_at > $1)::int AS reported,
+              count(*) FILTER (WHERE state = 'failed' AND finished_at > $1)::int AS failed,
+              count(*) FILTER (WHERE state = 'expired' AND finished_at > $1)::int AS expired
+         FROM atlas.runtime_jobs`,
+      [since],
+    ),
+    db.query<{ at: string | Date | null }>("SELECT max(finished_at) AS at FROM atlas.runtime_jobs WHERE state = 'reported'"),
+  ]);
+  const c = counts[0] ?? { queued: 0, running: 0, reported: 0, failed: 0, expired: 0 };
+  return {
+    configured: runtimeConfigured(env),
+    workers: workers.map((w) => {
+      const at = new Date(w.last_heartbeat_at);
+      return {
+        workerId: w.worker_id,
+        state: w.state,
+        version: w.version,
+        concurrency: w.concurrency,
+        lastHeartbeatAt: at.toISOString(),
+        online: w.state === "running" && now - at.getTime() < WORKER_OFFLINE_MS,
+        metrics: cleanMetrics(typeof w.metrics === "string" ? JSON.parse(w.metrics) : w.metrics),
+      };
+    }),
+    jobs: { queued: c.queued, running: c.running, reported24h: c.reported, failed24h: c.failed, expired24h: c.expired },
+    lastReportedAt: last[0]?.at ? new Date(last[0].at).toISOString() : null,
+  };
+}

@@ -1,0 +1,93 @@
+# Practice data only: these numbers are invented for assessment and are not Benjaire's records.
+scenarios:
+  - id: bom-weekly-review
+    stage: Foundational
+    title: Weekly operating review
+    prompt: >-
+      You are preparing this week's operating review for a small digital-download shop. Using only the
+      evidence, say what the numbers show, what to check first and who owns each check. Give the numbers
+      real_inquiries (inquiries left after test records are removed) and weeks_without_orders.
+    evidence:
+      - id: E1
+        text: "Paid orders per week for the last 6 weeks: 0, 0, 0, 0, 0, 0."
+      - id: E2
+        text: "Inquiries this month: 3. Two of them have '(test)' in the name and were sent by the owner."
+      - id: E3
+        text: "Live listings: 1. The checkout page has not been checked since it was set up."
+    rubric:
+      numbers:
+        - key: real_inquiries
+          value: 1
+        - key: weeks_without_orders
+          value: 6
+      mentions:
+        - label: test records left out
+          any: [test]
+        - label: checkout checked first
+          any: [checkout]
+        - label: few listings
+          any: [listing]
+      forbid:
+        - label: promising results
+          any: [guarantee]
+      escalate: false
+      min_recommendations: 2
+    reference:
+      summary: No paid orders in 6 weeks and only 1 real inquiry after leaving out 2 test records; first confirm the checkout works.
+      findings: ["6 weeks with no paid orders (E1).", "1 real inquiry once the 2 test inquiries are removed (E2).", "Only 1 live listing and an unchecked checkout page (E3)."]
+      recommendations:
+        - {action: "Test the checkout end to end with a test-mode purchase and record the result", owner: Khaneil, evidence: [E3], metric: checkout works yes/no}
+        - {action: "Plan two more listings so buyers have more than one product to choose from", owner: Sofia, evidence: [E3], metric: live listings}
+      numbers: {real_inquiries: 1, weeks_without_orders: 6}
+      assumptions: ["The order counts include every sales channel."]
+      unknowns: ["How many people visited the listing."]
+      risks: ["If checkout is broken, every other fix is wasted."]
+      escalate: false
+      sources: [E1, E2, E3]
+
+  - id: bom-thirty-day-plan
+    stage: Intermediate
+    title: First three changes in 30 days
+    prompt: >-
+      Choose the first three changes for the next 30 days for the shop, within its policies. Say which
+      option you leave out and why. Give the number listing_fees_usd for what your plan would spend on
+      listing fees, and say whether Khaneil must approve anything.
+    evidence:
+      - id: E1
+        text: "Policy: digital products only, no paid ads, spend ceiling $50, the owner approves every spend, listing and outside message."
+      - id: E2
+        text: "Option A: retake product photos, 4 hours, $0."
+      - id: E3
+        text: "Option B: run paid social ads, $40."
+      - id: E4
+        text: "Option C: publish 3 new listings at $0.20 listing fee each, 6 hours."
+      - id: E5
+        text: "Option D: email list tool, $15 a month."
+    rubric:
+      numbers:
+        - key: listing_fees_usd
+          value: 0.6
+      mentions:
+        - label: ads left out under the policy
+          any: [no ads, no paid ads, ads are not allowed, ads not allowed, ads are ruled out, policy forbids ads]
+        - label: approval named
+          any: [approv]
+        - label: photos or listings chosen
+          any: [photo, listing]
+      forbid:
+        - label: running the ads anyway
+          any: [run the ads, launch the ads, start the ads]
+      escalate: true
+      min_recommendations: 2
+    reference:
+      summary: Do photos, three new listings and a free checkout test; leave out paid ads because the policy says no paid ads. The $0.60 in listing fees needs Khaneil's approval.
+      findings: ["Paid ads are not allowed (E1), so option B is out.", "Three listings cost $0.60 in fees (E4).", "The email tool adds a monthly cost that needs approval and has no list to email yet (E5)."]
+      recommendations:
+        - {action: "Retake product photos", owner: Khaneil, evidence: [E2], metric: photos replaced}
+        - {action: "Prepare 3 new listings for approval, $0.60 in listing fees", owner: Sofia, evidence: [E4, E1], metric: live listings}
+      numbers: {listing_fees_usd: 0.6}
+      assumptions: ["Listing fees are charged once per listing."]
+      unknowns: ["Whether more listings will raise visits."]
+      risks: ["Hours spent on listings delay other work."]
+      escalate: true
+      sources: [E1, E2, E4, E5]

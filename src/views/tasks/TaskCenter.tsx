@@ -1,6 +1,8 @@
 import { ownership } from "../../catalog/ownership";
 import { useEffect, useMemo, useState } from "react";
 import { DatabaseCard } from "./DatabaseCard";
+import { WaitingJourney } from "./WaitingJourney";
+import { canDecide, useDataOverview } from "../../data/client";
 import { TaskIntelligence } from "./TaskIntelligence";
 import { actionsApi } from "../../actions/api";
 import { useActions } from "../../actions/state";
@@ -153,6 +155,7 @@ export function TaskCenterView() {
   const [storageOk] = useState(storageWorks);
   useGithubWatcher(tasks);
   useN8nWatcher(tasks);
+  const overview = useDataOverview();
 
   const setFilter = (f: Partial<TaskFilter>) => {
     setFilterState((x) => ({ ...x, ...f }));
@@ -188,6 +191,8 @@ export function TaskCenterView() {
           <Icon name="plus" size={14} /> New task
         </button>
       </div>
+
+      {overview.data.state === "ready" && overview.data.value.waiting && overview.data.value.waiting.tasks.length > 0 && <WaitingJourney rows={overview.data.value.waiting.tasks} catalog={catalog} refresh={overview.refresh} readOnly={!canDecide()} />}
 
       <IntegrationStrip ctx={ctx} scope={scope} storageOk={storageOk} autoIntake={autoIntake} setAutoIntake={(v) => { setAutoIntake(v); save("tasksAutoIntake", v); }} />
 
@@ -313,7 +318,7 @@ export function TaskCenterView() {
         </div>
       )}
 
-      <DatabaseCard />
+      <DatabaseCard overview={overview} />
 
       {selected && tasks.some((t) => t.id === selected) && !form && <TaskDetail id={selected} ctx={ctx} onClose={() => setSelected(null)} onEdit={(task) => setForm({ task })} onOpen={setSelected} />}
       {form && (

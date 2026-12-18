@@ -116,6 +116,16 @@ describe("live evidence", () => {
     expect(g.edges.find((e) => e.id === `agent:${agent.id}|writes-to|memory-store:agent-memory`)).toMatchObject({ truth: "verified", at: "2026-12-07T03:40:00Z" });
   });
 
+  it("the memory counts read connects Memory records and verifies the writes it proves", () => {
+    const agent = live.find(isAiAgent)!;
+    const ready = buildIntelGraph({ catalog, now: NOW, memory: { state: "ready", value: { generatedAt: "2026-12-15T08:00:00Z", agents: [{ agentId: agent.id, records: 2, lastAt: "2026-12-14T03:40:00Z" }, { agentId: "nobody", records: 0, lastAt: null }] } } });
+    expect(ready.sources.find((s) => s.id === "memory")).toMatchObject({ state: "connected", observedAt: "2026-12-15T08:00:00Z", note: "1 agents with memory." });
+    expect(ready.edges.find((e) => e.id === `agent:${agent.id}|writes-to|memory-store:agent-memory`)).toMatchObject({ truth: "verified" });
+    expect(buildIntelGraph({ catalog, now: NOW, memory: { state: "loading" } }).sources.find((s) => s.id === "memory")?.state).toBe("loading");
+    expect(buildIntelGraph({ catalog, now: NOW, memory: { state: "error", message: "401" } }).sources.find((s) => s.id === "memory")).toMatchObject({ state: "error", note: "401" });
+    expect(buildIntelGraph({ catalog, now: NOW, memory: { state: "off", message: "Turn on website sync" } }).sources.find((s) => s.id === "memory")).toMatchObject({ state: "not-connected", note: "Turn on website sync" });
+  });
+
   it("agent telemetry decides an agent's truth when it is passed in", () => {
     const agent = live.find(isAiAgent)!;
     const g = buildIntelGraph({ catalog, now: NOW, operational: new Map([[agent.id, { state: "failing", at: "2026-12-08T06:00:00Z" }]]) });

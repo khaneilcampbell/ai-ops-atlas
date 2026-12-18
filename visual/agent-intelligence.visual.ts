@@ -17,11 +17,11 @@ for (const width of [1512, 390])
     await page.setViewportSize({ width, height: 900 });
     await openAtlas(page, { storage: { "registry-prefs-agents": { view: "all" } } }); // the flat list (Essential roles is the default since 2026-11-17)
 
-    // Agent Detail → Intelligence
+    // Agent Detail → Capabilities (renamed from Intelligence, Khaneil 2026-12-15)
     await goTo(page, "Agents");
     await page.locator('.reg-row[data-id="benjaire-product-lab-research"]').click();
     await settle(page, 1);
-    const tab = page.getByRole("tab", { name: "Intelligence" });
+    const tab = page.getByRole("tab", { name: "Capabilities" });
     if (await tab.isVisible().catch(() => false)) {
       await tab.click();
       await settle(page, 1);

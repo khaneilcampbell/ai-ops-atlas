@@ -8,6 +8,7 @@ import { TASK_PRIORITIES, TASK_SOURCES, TASK_STATUSES } from "../tasks/types";
 import type { PendingApprovalRow, StoredDecisionRow } from "../strategy/decisions";
 import type { StoredGoalRow, StoredMeasurementRow } from "../strategy/stored";
 import type { MemoryOverview } from "./memory";
+import type { Triage, TriageLane } from "../tasks/triage";
 
 /** Where the Atlas database lives (server/data/db.ts; Supabase project "atlas"). Shown in fine print under each database view. */
 export const DATABASE_HOST = 'Supabase Postgres · project "atlas" · via Cloudflare Hyperdrive';
@@ -416,6 +417,16 @@ export interface DataOverview {
   strategy?: { goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null } | null;
   /** Benjaire's stored objectives (migration 0007), so the Mac app shows what was activated on the web. */
   objectives?: ObjectiveGoalRow[] | null;
+  /** Every open database task with its owner and reason (src/tasks/triage.ts). Absent on an older site. */
+  waiting?: { tasks: WaitingTaskRow[]; counts: Record<TriageLane, number> };
+}
+
+/** One open task as the triage rules sorted it. */
+export interface WaitingTaskRow extends Triage {
+  title: string;
+  status: string;
+  createdBy: string;
+  createdAt: string;
 }
 
 /** A Benjaire objective stored as an atlas.goals row (src/business/objectiveActivation.ts). */

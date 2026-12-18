@@ -9,10 +9,10 @@
 //   Anthropic https://platform.claude.com/docs/en/about-claude/pricing
 //   OpenAI    https://developers.openai.com/api/docs/pricing
 
-export const PROVIDERS = ["anthropic", "openai"] as const;
+export const PROVIDERS = ["anthropic", "openai", "gemini"] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
 
-export const PROVIDER_LABEL: Record<ProviderId, string> = { anthropic: "Anthropic (Claude)", openai: "OpenAI (GPT)" };
+export const PROVIDER_LABEL: Record<ProviderId, string> = { anthropic: "Anthropic (Claude)", openai: "OpenAI (GPT)", gemini: "Google (Gemini, free tier)" };
 
 /** light: tier 1. advanced: tier 2. code: tier 2 code work. frontier: tier 2 high-value work only. */
 export type ModelSlot = "light" | "advanced" | "code" | "frontier";
@@ -38,6 +38,14 @@ export const PROVIDER_MODELS: Readonly<Record<ProviderId, Readonly<Record<ModelS
     advanced: { model: "gpt-6.1-terra", provider: "openai", inputPerM: 1, cachedInputPerM: 0.05, outputPerM: 5 },
     code: { model: "gpt-6.1-terra", provider: "openai", inputPerM: 1, cachedInputPerM: 0.05, outputPerM: 5 },
     frontier: { model: "gpt-6.2-sol", provider: "openai", inputPerM: 2, cachedInputPerM: 0.1, outputPerM: 10 },
+  },
+  // INTEL-001 (2026-12-18): free tier only, so every price is $0. Defaults only: the site reads the
+  // models it may use from GEMINI_FREE_MODELS below, never from a paid list.
+  gemini: {
+    light: { model: "gemini-3.5-flash-lite", provider: "gemini", inputPerM: 0, outputPerM: 0 },
+    advanced: { model: "gemini-3.8-flash", provider: "gemini", inputPerM: 0, outputPerM: 0 },
+    code: { model: "gemini-3.8-flash", provider: "gemini", inputPerM: 0, outputPerM: 0 },
+    frontier: { model: "gemini-3.8-flash", provider: "gemini", inputPerM: 0, outputPerM: 0 },
   },
 };
 
@@ -97,12 +105,18 @@ export interface ProviderBudget {
 }
 
 export const PROVIDER_BUDGETS: Readonly<Record<ProviderId, ProviderBudget>> = {
-  openai: { platformLimitUsd: 20, atlasStopUsd: 18, where: { label: "OpenAI project limits", url: "https://platform.openai.com/settings/" }, enableVar: "INTELLIGENCE_OPENAI" },
+  // Khaneil, 2026-12-15: OpenAI back on with minimal usage. Claude stays first for every agent; GPT is the
+  // fallback and the independent second opinion in validation runs. Set the "Atlas agents" project hard
+  // limit to $5 on OpenAI's console; Atlas stops at $4.
+  openai: { platformLimitUsd: 5, atlasStopUsd: 4, where: { label: "OpenAI project limits", url: "https://platform.openai.com/settings/" }, enableVar: "INTELLIGENCE_OPENAI" },
   // Khaneil, 2026-12-08: gateway Claude calls share Benjaire's n8n key (workspace benjaire-flow, $5 a month), which
   // also pays for Flow intake and the four Claude steps. Khaneil, 2026-12-09 (Claude only for paid agent work): the gateway keeps
   // its Claude calls to $2.50 of it.
   // That key expires 2026-12-28.
   anthropic: { platformLimitUsd: 5, atlasStopUsd: 2.5, where: { label: "Claude Console workspaces", url: "https://platform.claude.com/settings/workspaces" }, enableVar: "INTELLIGENCE_ANTHROPIC" },
+  // INTEL-001 (Khaneil, 2026-12-18): $0. Free-tier Google AI Studio project only, no billing account.
+  // The site holds the key and calls Gemini itself (server/intelligence/gemini.ts); n8n never does.
+  gemini: { platformLimitUsd: 0, atlasStopUsd: 0, where: { label: "Google AI Studio rate limits", url: "https://aistudio.google.com/rate-limit" }, enableVar: "INTELLIGENCE_GEMINI" },
 };
 
 /** Worst-case cost of one model call, by slot. A request estimated over this isn't sent. */
@@ -127,18 +141,86 @@ export interface AgentIntelligence {
 }
 
 /**
- * The six pilot agents (Khaneil's brief, 2026-12-08). OpenAI shares add up to $19 under the $20 platform
- * limit with a $1 reserve; the gateway also stops everything at $18. Anthropic shares add up to $2.25,
- * under the gateway's $2.50 share of Benjaire's $5 workspace.
+ * The six pilot agents (Khaneil's brief, 2026-12-08; minimal OpenAI usage, 2026-12-15). Claude is first
+ * for every agent that has a Claude share, so GPT runs only as a fallback or when a validation run asks
+ * for the other provider. OpenAI shares add up to $3.50 under the $4 Atlas stop and the $5 platform
+ * limit. Anthropic shares add up to $2.25, under the gateway's $2.50 share of Benjaire's $5 workspace.
  */
 export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
-  "atlas-executive": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 5, anthropic: 0.5 }, runsPerDay: 4, frontier: true, note: "Plans and checks objectives; GPT gives an independent second view." },
-  "market-research": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 1.25 }, runsPerDay: 4, frontier: true, note: "Nadia: price and market facts with sources." },
-  "career-studio-lead": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.25 }, runsPerDay: 4, frontier: false, note: "Grace: role requirements; counts and roles only, never a resume." },
-  "development-hub-lead": { providers: ["openai", "anthropic"], monthlyUsd: { openai: 3, anthropic: 0.25 }, runsPerDay: 4, frontier: true, note: "Elijah: learning plans checked across providers." },
-  "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 1.5 }, runsPerDay: 4, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
-  "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 1.5 }, runsPerDay: 4, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
+  "atlas-executive": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.5, openai: 1 }, runsPerDay: 4, frontier: true, note: "Plans and checks objectives; GPT gives an independent second view." },
+  "market-research": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 1.25, openai: 0.75 }, runsPerDay: 4, frontier: true, note: "Nadia: price and market facts with sources." },
+  "career-studio-lead": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.25, openai: 0.5 }, runsPerDay: 4, frontier: false, note: "Grace: role requirements; counts and roles only, never a resume." },
+  "development-hub-lead": { providers: ["anthropic", "openai"], monthlyUsd: { anthropic: 0.25, openai: 0.75 }, runsPerDay: 4, frontier: true, note: "Elijah: learning plans checked across providers." },
+  "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
+  "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
 };
 
 /** Total the pilot agents may spend with a provider each month. */
 export const allocatedUsd = (provider: ProviderId) => Object.values(AGENT_INTELLIGENCE).reduce((s, a) => s + (a.monthlyUsd[provider] ?? 0), 0);
+
+// ── Gemini, free tier only (INTEL-001, Khaneil 2026-12-18) ─────────────────
+//
+// Google's terms for the free tier ("Unpaid Services", ai.google.dev/gemini-api/terms, effective
+// 2026-03-23): Google uses prompts and answers to improve its products and human reviewers may read
+// them, so nothing that isn't public may be sent. The Gemini API is only paid when the Cloud project
+// has an active billing account, so the key must come from a project with no billing account.
+//
+// Free-tier models, from ai.google.dev/gemini-api/docs/pricing (Free Tier = "Free of charge", read
+// 2026-12-18) and docs/models (stable list, updated 2026-10-28). gemini-4-argon has no free tier and
+// grounding with Google Search is "Not available" on the free tier for all of these, so search is off.
+// Google can change this at any time: the site also asks Google for the model before using it.
+export const GEMINI_FREE_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"] as const;
+export const GEMINI_FREE_MODELS_CHECKED = "2026-12-18";
+
+/**
+ * Free-tier limits Atlas keeps to, per model. Google shows a project's real limits only in AI Studio
+ * (aistudio.google.com/rate-limit), applied per project, with the daily count reset at midnight
+ * Pacific. Until Khaneil copies them into GEMINI_LIMITS these cautious defaults hold, and the panel
+ * says they're unverified.
+ */
+export interface GeminiLimits { rpm: number; tpm: number; rpd: number }
+export const GEMINI_DEFAULT_LIMITS: GeminiLimits = { rpm: 5, tpm: 100_000, rpd: 50 };
+
+export const GEMINI_MISSION_TYPES = ["market_research", "product_opportunity", "competitor_analysis", "documentation_review", "knowledge_classification", "career_market", "quality_review", "mission_planning"] as const;
+export type GeminiMissionType = (typeof GEMINI_MISSION_TYPES)[number];
+
+export interface GeminiAgentPolicy {
+  /** Slots it may use: light (Flash-Lite) or advanced (Flash). */
+  slots: readonly ("light" | "advanced")[];
+  /** Highest data class it may send. Always "public" on the free tier. */
+  maxClass: "public";
+  requestsPerDay: number;
+  /** Input tokens, instructions and context together. */
+  maxContextTokens: number;
+  missionTypes: readonly GeminiMissionType[];
+  /** Answer shapes (server/intelligence/geminiSchemas.ts) it may ask for. */
+  schemas: readonly string[];
+  /** Every answer is a recommendation; this says who checks it before it becomes knowledge. */
+  review: string;
+  note: string;
+}
+
+/** The pilot group. Nobody else may use Gemini; widen only after the pilot is checked. */
+export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
+  "benjaire-ops-monitor": {
+    slots: ["light", "advanced"], maxClass: "public", requestsPerDay: 10, maxContextTokens: 24_000,
+    missionTypes: ["market_research", "product_opportunity", "competitor_analysis", "mission_planning"],
+    schemas: ["business_findings", "product_opportunities"],
+    review: "Independent review (another agent or Khaneil) before any finding becomes knowledge; Khaneil approves any spend, listing or message.",
+    note: "Andre Thompson, Business Operations: public market and product research for Benjaire's first revenue.",
+  },
+  "documentation-lead": {
+    slots: ["light"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 16_000,
+    missionTypes: ["documentation_review", "knowledge_classification", "quality_review"],
+    schemas: ["business_findings", "quality_review"],
+    review: "Review only: Eleanor never edits; Khaneil or the owning agent decides.",
+    note: "Eleanor Park, Documentation: summaries and gap checks of public documentation.",
+  },
+  "career-studio-lead": {
+    slots: ["light", "advanced"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 16_000,
+    missionTypes: ["career_market", "quality_review"],
+    schemas: ["business_findings"],
+    review: "Khaneil reviews; public job descriptions only, never a resume or personal details.",
+    note: "Grace Mwangi, Career Development: public AI engineering job descriptions and skill gaps.",
+  },
+};

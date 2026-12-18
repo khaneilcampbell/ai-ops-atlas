@@ -48,3 +48,8 @@ GRANT SELECT ON ALL SEQUENCES IN SCHEMA atlas TO atlas_backup;
 ALTER DEFAULT PRIVILEGES IN SCHEMA atlas GRANT SELECT ON TABLES TO atlas_backup;
 ALTER DEFAULT PRIVILEGES IN SCHEMA atlas GRANT SELECT ON SEQUENCES TO atlas_backup;
 ALTER ROLE atlas_backup SET default_transaction_read_only = on;
+
+-- After migration 0019 (Atlas Academy; also granted by that migration when the role exists).
+-- Assessments are updated only to set Khaneil's first verdict (a trigger refuses anything else).
+GRANT SELECT, INSERT, UPDATE ON atlas.academy_assessments TO atlas_app;
+GRANT SELECT, INSERT ON atlas.academy_sessions, atlas.academy_source_checks TO atlas_app;

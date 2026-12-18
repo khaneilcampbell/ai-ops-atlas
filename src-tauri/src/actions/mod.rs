@@ -548,6 +548,14 @@ mod tests {
                     !code.contains("github.com") && !code.contains("read_token"),
                     "the usage sync must not talk to GitHub or read a GitHub token"
                 ),
+                // Writes only this Mac's approved bridge snapshot to the user's own site, with its
+                // own device key: never to GitHub, never with a GitHub token or the usage sync key.
+                "context_snapshot.rs" => assert!(
+                    !code.contains("github.com")
+                        && !code.contains("read_token")
+                        && !code.contains("read_usage_sync_key"),
+                    "the bridge snapshot must not talk to GitHub or reuse another key"
+                ),
                 // Writes only its own agents' run summaries to the user's own site, never to GitHub.
                 "live.rs" => assert!(
                     !code.contains("github.com") && !code.contains("read_token"),

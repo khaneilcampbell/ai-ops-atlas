@@ -85,7 +85,7 @@ export const COORDINATOR_ROLE = "agent-operations-lead";
 
 const isSkill = (a: Pick<Agent, "framework">) => /\bagent skill$/i.test(a.framework.trim());
 
-/** How the operation is organised, read from the catalog: the coordinator, one lead per role, the
+/** How the operation is organized, read from the catalog: the coordinator, one lead per role, the
  *  skills that run inside a lead's run, the automations each lead owns and the helpers in each role. */
 export function operation(agents: Agent[]): Operation {
   const owns = ownership({ agents });

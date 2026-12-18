@@ -26,7 +26,7 @@ for (const c of pairs('Plan GitHub Reads', 'Read GitHub (read only)')) {
 }
 const atlasRes = $('Read Atlas Records').first().json || {};
 const atlasOk = atlasRes.statusCode === 200 && atlasRes.body && Array.isArray(atlasRes.body.agents);
-const atlas = { connected: atlasOk, windowDays: atlasOk ? atlasRes.body.windowDays || 30 : null, workRecorded: !!(atlasOk && atlasRes.body.workRecorded),
+const atlas = { connected: atlasOk, windowDays: atlasOk ? atlasRes.body.windowDays || 30 : null, workRecorded: !!(atlasOk && atlasRes.body.workRecorded), commerce: atlasOk ? atlasRes.body.commerce || null : null,
   note: atlasOk ? 'Connected' : 'Not connected (' + why(atlasRes) + '): ' + atlasWhy(atlasRes),
   by: new Map(atlasOk ? atlasRes.body.agents.map((a) => [a.catalogId, a]) : []) };
 let oldest = null; for (const list of execs.values()) for (const e of list) if (e.startedAt && (!oldest || e.startedAt < oldest)) oldest = e.startedAt;

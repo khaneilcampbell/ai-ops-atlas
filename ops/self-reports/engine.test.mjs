@@ -12,6 +12,8 @@ const cycleOf = (over, opts) => {
   return E.buildCycle(agents, ctx, opts);
 };
 const rowOf = (c, id) => c.agents.find((r) => r.agent_id === id);
+// The detailed per-agent pages still print in the cycle PDF (buildPdf); each agent's own file is the Intelligence Report.
+const cyclePdfOf = (c, id) => E.buildPdf(E.agentCycle(c, rowOf(c, id))).bytes.toString("latin1");
 const recsOf = (c, id) => c.recs.filter((r) => r.agent_id === id).map((r) => r.rule);
 
 describe("every agent gets a report", () => {
@@ -261,11 +263,12 @@ describe("a PDF, an Excel workbook and data per agent for the Knowledge & Resear
       const text = f.format === "pdf" ? bytes.toString("latin1") : Object.values(unzipSync(new Uint8Array(bytes))).map((b) => strFromU8(b)).join("\n");
       if (f.format === "pdf") {
         expect(text.startsWith("%PDF-1.4")).toBe(true);
-        expect(text).toContain(`(${row.agent} \xb7 work report)`);
+        expect(text).toContain(`(${row.agent}) Tj`);
+        expect(text).toContain("(AGENT INTELLIGENCE REPORT) Tj");
       } else {
-        const sheet = strFromU8(unzipSync(new Uint8Array(bytes))["xl/worksheets/sheet2.xml"]);
+        const sheet = strFromU8(unzipSync(new Uint8Array(bytes))["xl/worksheets/sheet1.xml"]);
         expect(sheet).toContain(row.agent);
-        expect(sheet.split("<row ").length - 1).toBe(2);
+        expect(sheet).toContain("Runs in window");
       }
       expect(f.noData).toBe(!(Number(row.runs_total) > 0));
       if (f.noData) expect(text).toContain("No data in window");
@@ -274,17 +277,20 @@ describe("a PDF, an Excel workbook and data per agent for the Knowledge & Resear
   });
   it("the data file is the same report for the Work report tab, without the picture", () => {
     for (const f of all.filter((x) => x.format === "data")) {
-      expect(f).toMatchObject({ ok: true, mime: "application/json", fileName: `${f.agentId}-work-report.json` });
-      const d = JSON.parse(Buffer.from(f.base64, "base64").toString("utf8"));
       const row = rowOf(c, f.agentId);
-      expect(d).toMatchObject({ schema: E.REPORT_SCHEMA, agentId: row.agent_id, agent: row.agent, stamp: c.stamp, row });
+      expect(f).toMatchObject({ ok: true, mime: "application/json", fileName: E.intelligenceNames(row.agent).json.fileName, title: `${row.agent} \u2014 Intelligence Data (JSON)` });
+      const d = JSON.parse(Buffer.from(f.base64, "base64").toString("utf8"));
+      expect(d).toMatchObject({ schema: E.REPORT_SCHEMA, agentId: row.agent_id, agent: row.agent, stamp: c.stamp, row, producer: E.PRODUCER, repository: E.REPOSITORY, type: E.REPORT_TYPE });
+      for (const k of ["profile", "summary", "alignment", "kpis", "accomplishments", "impact", "knowledge", "collaboration", "risks", "actions", "evidence", "appendix"]) expect(d, k).toHaveProperty(k);
       expect(d.recs.map((r) => r.rule)).toEqual(c.recs.filter((r) => r.agent_id === row.agent_id).map((r) => r.rule));
-      expect(d.detail).toEqual(JSON.parse(JSON.stringify(c.details[row.agent_id])));
+      const { intelligence, ...detail } = c.details[row.agent_id];
+      expect(intelligence).toBeTruthy();
+      expect(d.detail).toEqual(JSON.parse(JSON.stringify(detail)));
       expect(JSON.stringify(d)).not.toMatch(/portrait|\/9j\//);
       expect(d.sources.map((x) => x.source)).toContain("Atlas records (memory service)");
       if (f.noData) expect(d.note).toMatch(/^No data in window/);
     }
-    expect(E.REPORT_SCHEMA).toBe("atlas.work-report/2");
+    expect(E.REPORT_SCHEMA).toBe("atlas.intelligence-report/3");
   });
   it("says why there is no data instead of showing 0", () => {
     expect(files.find((f) => f.agentId === "on-request").summary).toMatch(/^No data in window: no workflow is linked/);
@@ -396,7 +402,8 @@ describe("skills run inside their lead's own work", () => {
   });
   it("the PDF and workbook show it", () => {
     const pdf = Buffer.from(E.agentFiles(c).find((f) => f.agentId === "flaky-builder" && f.format === "pdf").base64, "base64").toString("latin1");
-    expect(pdf).toContain("Its skills \\(run inside its own runs\\): Demo Lint Step");
+    expect(pdf).toContain("Demo Lint Step");
+    expect(cyclePdfOf(c, "flaky-builder")).toContain("Its skills \\(run inside its own runs\\): Demo Lint Step");
     expect(E.orgRows(c).find((r) => r.agent === "Blake Fern").skills).toBe("Demo Lint Step");
   });
 });
@@ -423,10 +430,10 @@ describe("work report PDF with picture, diagrams and charts", () => {
     expect(pdf.trimEnd().endsWith("%%EOF")).toBe(true);
   });
   it("has the new sections, and says why a chart is empty instead of drawing zeros", () => {
-    const pdf = pdfOf("on-request");
+    const pdf = cyclePdfOf(c, "on-request");
     for (const s of ["Role and mission", "Where it sits in the Atlas organization", "How its work flows", "Works with", "Activity charts", "No data: no workflow linked"]) expect(pdf).toContain(s);
-    expect(pdfOf("unreachable")).toContain("Not connected: runs unknown");
-    expect(pdfOf("unreachable")).toContain("No team lists this agent yet");
+    expect(cyclePdfOf(c, "unreachable")).toContain("Not connected: runs unknown");
+    expect(cyclePdfOf(c, "unreachable")).toContain("No team lists this agent yet");
   });
   it("the cycle PDF has an organization overview with a page per agent", () => {
     const pdf = E.buildPdf(c);
@@ -470,8 +477,7 @@ describe("Atlas database and agent memory in each report", () => {
   });
   it("prints a database section in the PDF and a sheet in the workbook", () => {
     const c = connected();
-    const f = E.agentFiles(c).find((x) => x.agentId === "steady-scheduler" && x.format === "pdf");
-    const pdf = Buffer.from(f.base64, "base64").toString("latin1");
+    const pdf = cyclePdfOf(c, "steady-scheduler");
     expect(pdf).toContain("Atlas database and agent memory \\(last 30 days\\)");
     expect(pdf).toContain("Reviews of its runs: 3 of 4 passed");
     expect(pdf).toContain("Source: Supabase Postgres");
@@ -514,8 +520,7 @@ describe("autonomy: level, limits and evidence for the next level", () => {
   it("lists each check in the workbook and the PDF", () => {
     const c = cycleOf();
     expect(E.autonomyRows(c).filter((r) => r.agent === "Blake Fern").length).toBe(8);
-    const f = E.agentFiles(c).find((x) => x.agentId === "steady-scheduler" && x.format === "pdf");
-    expect(Buffer.from(f.base64, "base64").toString("latin1")).toContain("Autonomy: level 2, Approval required");
+    expect(cyclePdfOf(c, "steady-scheduler")).toContain("Autonomy: level 2, Approval required");
   });
 });
 
@@ -631,7 +636,7 @@ describe("workforce intelligence: source health, figures, KPIs", () => {
     expect(by.execution).toMatchObject({ status: "available", value: "100% of 8 finished runs succeeded" });
     expect(by.data_completeness.status).toBe("partial");
     expect(by.deliverable_quality.status).toBe("unavailable");
-    expect(by.commercial_outcomes.status).toBe("not-recorded");
+    expect(by.commercial_outcomes.status).toBe("unavailable");
     expect(by.commercial_outcomes.value).not.toMatch(/\b0\b/);
     // A connected database with recorded work fills the deliverable and impact layers; outcomes still wait for a ledger.
     const kpis = [{ name: "Analyses verified", kind: "quality", target: "At least 1", targetValue: "1", measure: "verified_deliverables" }, { name: "Risks", kind: "quality", target: "Register" }];
@@ -662,11 +667,120 @@ describe("workforce intelligence: source health, figures, KPIs", () => {
 describe("workforce intelligence in the files", () => {
   it("the agent PDF opens with the briefing, figures, sources and the report id; the workbook lists every figure", () => {
     const c = cycleOf();
-    const f = E.agentFiles(c).find((x) => x.agentId === "steady-scheduler" && x.format === "pdf");
-    const pdf = Buffer.from(f.base64, "base64").toString("latin1");
+    const pdf = cyclePdfOf(c, "steady-scheduler");
     for (const t of ["Briefing \\(built only from the figures below, no AI\\)", "Executive figures", "Data sources this cycle", "Report WR-steady-scheduler-"]) expect(pdf).toContain(t);
     expect(E.figureRows(c).length).toBe(c.agents.length * 11);
     expect(E.healthRows(c).filter((r) => r.agent === "Emery Vale").map((r) => r.status_label)).toEqual(["Unavailable", "Unavailable", "Available"]);
     expect(E.kpiRows(c)[0]).toMatchObject({ kpi: "None in its catalog entry" });
+  });
+});
+
+describe("Agent Intelligence Report (Khaneil, 2026-12-15)", () => {
+  const rec = (o) => ({ runs: 0, succeeded: 0, failed: 0, running: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, memoryItems: 0, memoryVerified: 0, memoryToCheck: 0, memoryProcedures: 0, memoryLessons: 0, feedback: 0, feedbackPassed: 0, lastRunAt: null, lastFailureAt: null, memoryUpdatedAt: null, ...o });
+  const del = (o) => ({ mission: "ATLAS-001", missionState: "running", key: "copy", version: 1, format: "md", verified: true, createdAt: "2026-11-22T12:00:00.000Z", goalArea: "atlas", goalPriority: "high", goalStatus: "active", ...o });
+  const withWork = () => cycleOf((agents, ctx) => {
+    ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: true, by: new Map([
+      ["steady-scheduler", rec({ runs: 8, succeeded: 8, recentDeliverables: [del({}), del({ key: "plan", verified: false }), del({ mission: "ATLAS-002", key: "spec" })] })],
+    ]) };
+  });
+  const intelOf = (c, id) => c.details[id].intelligence;
+  const fileOf = (c, id, format) => E.agentFiles(c).find((f) => f.agentId === id && f.format === format);
+
+  it("renames the three files and keeps their output keys, so Library ids and versions carry on", () => {
+    const n = E.intelligenceNames("Connor Walsh");
+    expect(n.pdf).toEqual({ title: "Connor Walsh — Intelligence Report (PDF)", fileName: "Connor-Walsh-Intelligence-Report.pdf" });
+    expect(n.xlsx).toEqual({ title: "Connor Walsh — Intelligence Workbook (XLSX)", fileName: "Connor-Walsh-Intelligence-Workbook.xlsx" });
+    expect(n.json).toEqual({ title: "Connor Walsh — Intelligence Data (JSON)", fileName: "Connor-Walsh-Intelligence-Data.json" });
+    const c = cycleOf();
+    for (const f of E.agentFiles(c)) {
+      expect(f.outputKey).toMatch(new RegExp(`^${f.agentId}:work-report-(pdf|xlsx|json)$`));
+      expect(f).toMatchObject({ category: "reports", department: "Atlas Data Intelligence Center", template: "agent-intelligence", confidentiality: "internal" });
+      expect(f.tags).toEqual(expect.arrayContaining(["agent-intelligence", f.agentId, "work-report"]));
+      expect(f.tags.length).toBeLessThanOrEqual(20);
+      for (const t of f.tags) expect(t.length).toBeLessThanOrEqual(40);
+      expect(f.description).toMatch(/Agent Intelligence Report for .+ Produced by the Atlas Data Intelligence Center, filed in the Atlas Intelligence Library\.$/);
+    }
+  });
+
+  it("never invents revenue, competency scores or mission progress", () => {
+    const c = withWork();
+    for (const row of c.agents) {
+      const I = intelOf(c, row.agent_id);
+      const sales = I.impact.business.find((k) => k.label === "Verified sales");
+      expect(sales).toMatchObject({ value: "Unavailable", basis: "unavailable" });
+      expect(I.impact.business.find((k) => /hours saved/.test(k.label)).basis).toBe("unavailable");
+      expect(I.knowledge.statements.find((s) => /Competency/.test(s.text)).basis).toBe("unavailable");
+      // Mission progress is tasks completed over tasks assigned, read from the database; never a guess.
+      expect(I.alignment.progress.basis).toBe("verified");
+      expect(I.alignment.progress.text).toMatch(/^Mission progress: (no mission tasks assigned|\d+ of \d+ assigned mission tasks? completed)/);
+      for (const k of I.kpis) if (k.basis === "unavailable") expect(k.value).toBeNull();
+      for (const a of I.actions) expect(a.basis).toBe("recommendation");
+    }
+  });
+
+  it("mission progress is unavailable without the database and counted from tasks with it", () => {
+    expect(intelOf(cycleOf(), "steady-scheduler").alignment.progress.basis).toBe("unavailable");
+    const c = cycleOf((agents, ctx) => { ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: true, by: new Map([["steady-scheduler", rec({ tasksAssigned: 4, tasksCompleted: 3, tasksBlocked: 1 })]]) }; });
+    expect(intelOf(c, "steady-scheduler").alignment.progress).toMatchObject({ basis: "verified", text: expect.stringMatching(/3 of 4 assigned mission tasks completed \(75%\), 1 blocked/) });
+  });
+
+  it("verified sales come from the Stripe ledger only: missing or empty is unavailable, rows are counted", () => {
+    const sales = (commerce) => {
+      const c = cycleOf((agents, ctx) => { ctx.atlas = { connected: true, note: "Connected", windowDays: 30, workRecorded: true, commerce, by: new Map([["steady-scheduler", rec({ runs: 2, succeeded: 2 })]]) }; });
+      return { kpi: intelOf(c, "steady-scheduler").impact.business.find((k) => k.label === "Verified sales"), layer: c.details["steady-scheduler"].layers.find((l) => l.id === "commercial_outcomes") };
+    };
+    for (const commerce of [null, { ledger: true, rowsEver: 0, liveOrders: 0, netCents: 0, currencies: [], lastPaidOn: null, windowDays: 30 }]) {
+      const s = sales(commerce);
+      expect(s.kpi).toMatchObject({ value: "Unavailable", basis: "unavailable" });
+      expect(s.layer.status).toBe("not-recorded");
+      expect(s.layer.value).not.toMatch(/\b0\b/);
+    }
+    const s = sales({ ledger: true, rowsEver: 3, liveOrders: 2, netCents: 1400, currencies: ["usd"], lastPaidOn: "2026-12-14", windowDays: 30 });
+    expect(s.kpi.basis).toBe("verified");
+    expect(String(s.kpi.value)).toMatch(/^2\b/);
+    expect(s.layer).toMatchObject({ status: "available", value: expect.stringMatching(/^2 verified paid orders \(USD 14\.00 net; last paid 2026-12-14/) });
+  });
+
+  it("a successful run is execution, a verified deliverable is an outcome", () => {
+    const c = withWork();
+    const I = intelOf(c, "steady-scheduler");
+    const run = I.contributions.find((x) => x.kind === "execution");
+    expect(run.value).toMatch(/not a mission outcome or a business result/);
+    const dels = I.contributions.filter((x) => x.kind === "deliverable");
+    expect(dels.map((x) => x.basis)).toEqual(["verified", "reported", "verified"]);
+    for (const x of dels) for (const q of ["what", "objective", "value", "learned", "evidence", "next"]) expect(x[q], q).toBeTruthy();
+    expect(I.alignment.missions).toEqual(["ATLAS-001", "ATLAS-002"]);
+    // Without the database, nothing is claimed as delivered.
+    expect(intelOf(cycleOf(), "steady-scheduler").contributions.filter((x) => x.kind === "deliverable")).toEqual([]);
+  });
+
+  it("the PDF has the ten standard sections, bookmarks and the operational appendix", () => {
+    const c = cycleOf();
+    const pdf = Buffer.from(fileOf(c, "steady-scheduler", "pdf").base64, "base64").toString("latin1");
+    for (const [, title] of E.SECTIONS) expect(pdf, title).toContain(`(${title}) Tj`);
+    expect(E.SECTIONS).toHaveLength(10);
+    expect(pdf).toContain("Operational appendix");
+    expect(pdf).toMatch(/\/Type \/Outlines \/First \d+ 0 R \/Last \d+ 0 R \/Count 11/);
+    expect(pdf).toContain("/PageMode /UseOutlines");
+    expect(pdf).toContain("(ATLAS DATA INTELLIGENCE CENTER) Tj");
+    expect(pdf).toContain("Atlas Data Intelligence Center \xb7 Filed in the Atlas Intelligence Library \xb7 No AI wrote this report");
+    expect(E.winAnsi("Connor Walsh — report")).toBe("Connor Walsh \x97 report");
+  });
+
+  it("the workbook has the nine sheets, live formulas, filters, color rules and only meaningful charts", () => {
+    const c = withWork();
+    const sheets = E.intelligenceSheets(E.agentCycle(c, rowOf(c, "steady-scheduler")));
+    expect(sheets.map((s) => s.name)).toEqual(["Overview", "Strategic Alignment", "Mission Performance", "KPIs", "Deliverables", "Business Impact", "Agent Intelligence", "Risks and Actions", "Evidence and Sources"]);
+    const zip = unzipSync(new Uint8Array(Buffer.from(fileOf(c, "steady-scheduler", "spreadsheet").base64, "base64")));
+    const xml = (n) => strFromU8(zip[`xl/worksheets/sheet${n}.xml`]);
+    expect(xml(1)).toContain("<f>COUNTIF('KPIs'!D5:D200,&quot;Verified&quot;)</f>");
+    expect(xml(4)).toMatch(/<pane [^>]*ySplit="4"[^>]*state="frozen"/);
+    expect(xml(4)).toContain("<autoFilter ref=");
+    expect(xml(4)).toContain("<conditionalFormatting");
+    expect(strFromU8(zip["xl/workbook.xml"])).toContain('fullCalcOnLoad="1"');
+    // Steady scheduler is an execution role with runs on several days: one run chart. Two missions would chart only for outcome roles.
+    expect(Object.keys(zip).filter((k) => /^xl\/charts\/chart\d+\.xml$/.test(k))).toHaveLength(sheets[2].chart ? 1 : 0);
+    expect(sheets[4].rows.map((r) => r.basis)).toEqual(["Verified", "Reported, not verified", "Verified"]);
+    expect(JSON.stringify(sheets)).not.toMatch(/Grow the site|Site refresh/);
   });
 });

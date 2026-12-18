@@ -28,6 +28,7 @@ import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
 import { recordKey, strategyLabel, type ReliabilityByWork, type TrackRecords } from "../../src/missions/strategy";
 import { assignAgents } from "../../src/missions/assign";
+import { assignmentReadiness, professionalBrief, type Assignment } from "../../src/organization/brief";
 import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
 import { EVAL_RULES_VERSION, evaluateMissionTask, selfAssessmentOf } from "../../src/intelligenceCore/missionEval";
 import { injectionIn, secretIn } from "../../src/intelligence/guard";
@@ -68,11 +69,14 @@ import {
 } from "../../src/missions/planner";
 import {
   checkRoute,
+  factCheckPassed,
   parseMessage,
   SCHEMA_VERSION,
+  type FactCheck,
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
 import {
   EXECUTIVE_OWNER,
@@ -181,6 +185,87 @@ export interface MissionEnvelope {
    * Absent when nothing relevant is stored.
    */
   memory_context?: Omit<MissionMemory, "memoryIds">;
+  /**
+   * The agent's professional brief (src/organization/brief.ts): profession, company objectives served,
+   * authority and escalation rules. Written by Atlas, so the orchestrator may use it as the system
+   * prompt; the mission's own text stays data. Absent only for an agent with no profile, which the
+   * readiness check refuses before sending.
+   */
+  professional_brief?: string;
+  /**
+   * What the earlier steps this one rests on delivered, nearest first (latest version of each, live work only): so the
+   * competitor and customer steps work on the market shortlist instead of guessing (Khaneil,
+   * 2026-12-16, after ATLAS-008). Agent output, so reference data for the next step, never instructions.
+   */
+  upstream_results?: UpstreamResult[];
+  /**
+   * Real sales for money and customer work (server/missions/context.ts): Stripe-verified counts and amounts,
+   * never buyer details. Present for those work kinds even when the count is zero, so the step works from
+   * "no verified sales yet" instead of guessing.
+   */
+  sales_signal?: SalesSignal;
+  /** This agent's saved scores on this work and why reviewers sent it back in earlier missions. */
+  track_record?: TrackRecord;
+}
+
+export interface UpstreamResult {
+  task_key: string;
+  title: string;
+  agent_id: string;
+  verified: boolean;
+  summary: string;
+  sources: { url: string; title: string }[];
+}
+
+const MAX_UPSTREAM = 10;
+const MAX_UPSTREAM_DEPTH = 8;
+const MAX_UPSTREAM_SUMMARY = 2000;
+const MAX_UPSTREAM_SOURCES = 10;
+
+/**
+ * The latest live deliverable of every earlier step this one rests on, nearest first, trimmed for the
+ * envelope. Earlier steps count, not only direct ones: an approval gate delivers nothing (Andre's costing
+ * behind the shortlist approval ran with no candidate named, Khaneil 2026-12-17), and the go/no-go behind
+ * Marcus's review must still see the costing itself, the roadmap the costing and fulfillment plan.
+ */
+async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
+  const rows = await db.query<{ plan_key: string; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
+    `WITH RECURSIVE up(id, depth) AS (
+         SELECT md.depends_on, 1 FROM atlas.mission_dependencies md WHERE md.task_id = $1
+       UNION
+         SELECT md.depends_on, up.depth + 1
+           FROM up
+           JOIN atlas.mission_dependencies md ON md.task_id = up.id
+          WHERE up.depth < $2
+     ),
+     near AS (SELECT id, MIN(depth) AS depth FROM up GROUP BY id),
+     latest AS (
+       SELECT DISTINCT ON (d.deliverable_key) d.deliverable_key, near.depth, p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
+         FROM near
+         JOIN atlas.mission_tasks p ON p.id = near.id
+         JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
+        WHERE p.state = 'completed'
+        ORDER BY d.deliverable_key, d.version DESC
+     )
+     SELECT plan_key, title, created_by, verified, summary, evidence
+       FROM latest
+      ORDER BY depth, plan_key, deliverable_key`,
+    [t.id, MAX_UPSTREAM_DEPTH],
+  );
+  return rows
+    .filter((r) => (r.summary ?? "").trim())
+    .slice(0, MAX_UPSTREAM)
+    .map((r) => ({
+      task_key: r.plan_key,
+      title: r.title.slice(0, 200),
+      agent_id: r.created_by,
+      verified: r.verified,
+      summary: (r.summary ?? "").slice(0, MAX_UPSTREAM_SUMMARY),
+      sources: json<{ kind?: string; ref?: string; title?: string }[]>(r.evidence, [])
+        .filter((e) => e?.kind === "url" && typeof e.ref === "string" && e.ref.startsWith("https://"))
+        .slice(0, MAX_UPSTREAM_SOURCES)
+        .map((e) => ({ url: String(e.ref).slice(0, 500), title: String(e.title ?? "").slice(0, 200) })),
+    }));
 }
 
 export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: string } | { state: "unknown"; error: string };
@@ -1545,6 +1630,7 @@ async function addDeliverable(
   summary: string,
   evidence: unknown[],
   verified: boolean,
+  check?: { reason: string; factCheck: FactCheck | null },
 ): Promise<void> {
   const d = DELIVERABLES[key];
   await db.query(
@@ -1562,6 +1648,7 @@ async function addDeliverable(
       JSON.stringify({
         checkedAt: new Date().toISOString(),
         verified: verified && m.mode === "live",
+        ...(check ? { reason: check.reason, factCheck: check.factCheck } : {}),
       }),
       m.mode === "dry_run",
       t.agent_id,
@@ -1613,9 +1700,34 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
     callback_path: "/api/hooks/mission-message",
     deadline: lease,
   };
+  // The eight pre-execution questions (Enterprise Intelligence Framework, section 9): an assignment
+  // nobody could verify, or for an agent with no professional profile, goes back to its planner.
+  const assignment: Assignment = {
+    agentId: t.agent_id,
+    objective: m.objective,
+    title: t.title,
+    work: t.work,
+    deliverables: envelope.deliverables,
+    acceptance: envelope.acceptance,
+    allowedTools: envelope.allowed_tools,
+    maxCostUsd: t.max_cost_usd,
+  };
+  const upstream = await upstreamResults(db, t);
+  if (upstream.length) envelope.upstream_results = upstream;
+  const readiness = assignmentReadiness(assignment);
+  if (!readiness.ready) {
+    await failAttempt(d, db, m, t, `Not sent: the assignment isn't defined well enough to run. ${readiness.missing.join(" ")}`, false, true);
+    return true;
+  }
+  const brief = professionalBrief(assignment);
+  if (brief) envelope.professional_brief = brief;
   const classification = json<MissionPlan | null>(m.plan, null)?.classification ?? "business";
   const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective, classification });
-  if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads };
+  if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads, evidence: memory.evidence, retrieval_mode: memory.retrieval_mode };
+  const sales = await salesSignal(db, t.work);
+  if (sales) envelope.sales_signal = sales;
+  const record = await trackRecord(db, m.id, t.agent_id, t.work);
+  if (record) envelope.track_record = record;
   outbox.push({ missionId: m.id, taskId: t.id, attempt: t.attempts, envelope });
   return true;
 }
@@ -2002,6 +2114,10 @@ async function receiveIn(
       );
       break;
     case "revision_request":
+      // A review's send-back can arrive while Atlas still shows it as "dispatching" (n8n answers in one call),
+      // so acknowledge it first, the way a completion report is; revise() then resets it to pending.
+      if (t.state === "dispatching")
+        await moveTask(db, m, t, "running", t.agent_id, {}, "Acknowledged with the report");
       await revise(db, m, t, tasks, msg);
       break;
     case "information_request":
@@ -2052,6 +2168,27 @@ async function refuse(
     detail: `${msg.message_type}: ${reason}`,
   });
   return { status, body: { accepted: false, message: reason } };
+}
+
+/**
+ * Whether a finished result counts as verified (Khaneil, 2026-12-17, "finish what's missing" #3). The engine's
+ * own checks (deliverables present, evidence present, nothing suspicious) only say the report is well formed.
+ * "Verified" now also needs the workflow's fact check: the cited pages were opened and every sourced claim
+ * checked was supported. A result with no sources, or no fact check, is kept but stays unverified.
+ */
+export function verification(
+  msg: Pick<MissionMessage, "evidence_refs" | "fact_check">,
+  suspicious: readonly string[],
+): { verified: boolean; reason: string; factCheck: FactCheck | null } {
+  const fc = msg.fact_check ?? null;
+  if (suspicious.length) return { verified: false, reason: "The report had text Atlas flagged.", factCheck: fc };
+  if (!msg.evidence_refs.some((e) => e.kind === "url"))
+    return { verified: false, reason: "No sources to check: general knowledge only.", factCheck: fc };
+  if (!fc) return { verified: false, reason: "Sources were cited but not fact-checked.", factCheck: null };
+  if (fc.unsupported.length)
+    return { verified: false, reason: `${fc.unsupported.length} of ${fc.checked} checked claims weren't supported by their sources.`, factCheck: fc };
+  if (!factCheckPassed(fc)) return { verified: false, reason: "The fact check couldn't confirm any claim.", factCheck: fc };
+  return { verified: true, reason: `${fc.supported} of ${fc.checked} sourced claims checked against their pages${fc.unclear ? `, ${fc.unclear} unclear` : ""}.`, factCheck: fc };
 }
 
 /** Atlas's own checks on a completion report. A model's "done" is never enough. */
@@ -2107,6 +2244,7 @@ async function complete(
       {},
       "Acknowledged with the report",
     );
+  const check = verification(msg, suspicious);
   for (const key of json<string[]>(t.deliverables, []))
     await addDeliverable(
       db,
@@ -2115,7 +2253,8 @@ async function complete(
       key,
       msg.summary,
       msg.evidence_refs,
-      suspicious.length === 0,
+      check.verified,
+      check,
     );
   await moveTask(
     db,
@@ -2205,7 +2344,7 @@ async function failAttempt(
 ): Promise<void> {
   const limit = MISSION_LIMITS.maxAttempts;
   if (permanent)
-    error = `${error} Atlas didn't retry: this needs a fix (key or published workflow) first, then press Retry.`;
+    error = `${error} Atlas didn't retry: this needs a fix first (a key, a published workflow or the plan), then press Retry.`;
   if (!permanent && t.attempts < limit) {
     await moveTask(
       db,
@@ -2306,7 +2445,9 @@ async function revise(
       x,
       "pending",
       MISSION_COORDINATOR,
-      { outcome: null, lease_until: null },
+      // A new round: the reviewer and later steps get fresh tries (the mission-wide model-call cap still
+      // bounds the total). Without this, a review that used its tries sending work back could never re-check it.
+      { outcome: null, lease_until: null, attempts: 0 },
       `Reset: ${target.plan_key} is being revised`,
     );
   }
