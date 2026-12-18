@@ -47,8 +47,11 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  (executions 3483-3485). Only that line changed. Rollback: publish 8183dcbe.
  *  073427c3 (Khaneil, 2026-12-18 "Citations, then Andre pilot", RAG-001) hands memory over as M1..Mn with id,
  *  trust and source, asks for memory_used, and returns cited items as evidence kind "memory" (#759). Checked
- *  offline on the ATLAS-008 viability envelope and in the Andre pilot (n8n 3512). Rollback: publish ce4dc6ca. */
-const BUSINESS_OPS_VERSION = "073427c3-0a61-48b1-aa67-58cbcc3fcd8b";
+ *  offline on the ATLAS-008 viability envelope and in the Andre pilot (n8n 3512). Rollback: publish ce4dc6ca.
+ *  ffd119c3 (Khaneil, 2026-12-18 "Publish, then start Step 4", RAG-001 Phase 3) asks the viability step for each
+ *  risk's likelihood, impact and one concrete mitigation (the pilot wrote mitigations for 1 of 3 candidates).
+ *  Only that line changed. Rollback: publish 073427c3. */
+const BUSINESS_OPS_VERSION = "ffd119c3-2d83-41bd-9f48-ca7e73d499d3";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },

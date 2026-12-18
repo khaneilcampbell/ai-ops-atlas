@@ -1,3 +1,4 @@
 - 2026-12-18 · Agents on a mission now get the knowledge that fits the task: in a 56-question test the hand-over found 89% of the right answers instead of 24%, standing policies no longer crowd out the answer, Academy lessons can be loaded as unverified notes, and agents are told when Atlas has weak or no evidence (#757)
 - 2026-12-18 · Agents can now say which Atlas notes they relied on: mission reports list the memory items they cite, and Atlas records them (only notes it actually handed over, and never as proof a finding is true)
 - 2026-12-18 · A mission step now gets a review's exact corrections to accept or reject, instead of guessing them from the review's summary (#759)
+- 2026-12-18 · The viability step now has to give every risk a likelihood, an impact and one concrete fix (#759)
