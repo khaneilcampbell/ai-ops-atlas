@@ -10,6 +10,7 @@ import { bearerOk, type D1 } from "../live";
 import { stopRefusal } from "../opsControl";
 import { ensureGatewaySchema, gatewayKey, gatewaySummary, readSwitches, type GatewayEnv } from "./gateway";
 import { evidenceRefs, GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
+import type { GeminiStatus } from "../../src/intelligence/geminiPanel";
 
 // Gemini on Google's free tier (INTEL-001, Khaneil 2026-12-18). The one provider the site calls itself:
 // the key is a Pages secret and never reaches n8n, the Oracle worker, the Mac app or a prompt. Every call
@@ -528,16 +529,7 @@ export async function infer(env: GeminiEnv, r: InferRequest, deps: InferDeps = {
 
 // ── Health and status ───────────────────────────────────────────────────────
 
-export interface GeminiStatus {
-  configured: { key: boolean; freeTierConfirmed: boolean; switchOn: boolean; enabledInAtlas: boolean; switchReason: string };
-  freeTierEvidence: { confirmedByOwner: boolean; seenFromGoogle: string | null; seenAt: string | null };
-  models: { slot: string; model: string; free: boolean; limits: GeminiLimits & { verified: boolean }; usedToday: number; usedMinute: number }[];
-  pilot: { agent: string; requestsPerDay: number; usedToday: number; missionTypes: readonly string[] }[];
-  today: { done: number; failed: number; denied: number; deferred: number; reserved: number; inputTokens: number; outputTokens: number; avgLatencyMs: number | null };
-  lastSuccess: { at: string; note: string } | null;
-  lastHealth: { at: string; note: string } | null;
-  costUsd: { estimated: 0; confirmed: null; note: string };
-}
+export type { GeminiStatus };
 
 export async function geminiStatus(env: GeminiEnv, now = Date.now()): Promise<GeminiStatus> {
   const db = env.LIVE!;
