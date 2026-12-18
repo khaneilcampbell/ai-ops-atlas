@@ -1,0 +1,4200 @@
+{
+  "title": "Atlas Agent Intelligence Registry",
+  "assessed": "2026-12-06",
+  "evidence_snapshot": "source/evidence.json",
+  "status_legend": {
+    "verified": "Verified operational",
+    "partial": "Partially operational",
+    "configured": "Configured, not verified",
+    "simulated": "Simulated / visualization only",
+    "blocked": "Blocked or failing",
+    "inactive": "Inactive or undefined"
+  },
+  "capability_legend": {
+    "-": "none",
+    "c": "configured, not verified",
+    "v": "verified",
+    "p": "partial or limited",
+    "b": "blocked or failing"
+  },
+  "metrics": {
+    "assessed": "2026-12-06",
+    "profiled_agents": 23,
+    "ai_agents_catalog_type_A": 20,
+    "orchestration_components": 3,
+    "product_lab_skills": 5,
+    "automations_current": 58,
+    "retired_entries": 11,
+    "catalog_entries": 97,
+    "status": {
+      "Verified operational": 9,
+      "Partially operational": 7,
+      "Configured, not verified": 4,
+      "Simulated / visualization only": 0,
+      "Blocked or failing": 0,
+      "Inactive or undefined": 3
+    },
+    "by_team": {
+      "Atlas Command Center": 1,
+      "Executive Division (orchestration)": 3,
+      "Personal & Career": 4,
+      "Business Operations": 4,
+      "Product & Growth": 2,
+      "Engineering & Release": 6,
+      "Reliability & Security": 2,
+      "Financial Intelligence": 1
+    },
+    "by_autonomy": {
+      "0": 4,
+      "1": 15,
+      "2": 3,
+      "3": 1
+    },
+    "automation_evidence": {
+      "verified in 7 days": 32,
+      "older runs only": 3,
+      "no run record": 23
+    },
+    "n8n_workflows": {
+      "total": 44,
+      "published": 41,
+      "in_catalog": 42,
+      "not_in_catalog": [
+        "RLluDrinXfMnRiQ7 Atlas · Compass reports",
+        "kuVxMiuuUUZ5j5JG Atlas · Docs drift check"
+      ]
+    },
+    "n8n_agents": 3,
+    "agents_with_a_runnable_job": 21,
+    "agents_with_verified_execution_path": 15,
+    "capability_cells": {
+      "verified": 63,
+      "partial": 61,
+      "configured": 68,
+      "blocked": 2,
+      "none": 197
+    },
+    "agents_requiring_intervention": [
+      "Atlas Executive",
+      "Atlas Engineer",
+      "Atlas QA",
+      "Grace Mwangi",
+      "Elijah Brooks",
+      "Sofia Mendes",
+      "Andre Thompson",
+      "Nadia Ferreira",
+      "Samuel Asante",
+      "Margaret Lindqvist",
+      "Hana Kobayashi",
+      "Tomás Herrera",
+      "Eleanor Park",
+      "Marcus Reid"
+    ]
+  },
+  "agents": [
+    {
+      "id": "agent-operations-lead",
+      "name": "Yusuf Demir",
+      "title": "Chief of Staff",
+      "team": "Atlas Command Center",
+      "team_id": "command",
+      "catalog_type": "A",
+      "category": "engineering",
+      "building": "Agent Operations Center",
+      "project": "Agent Operations Center",
+      "catalog_status": "active",
+      "operational_status": "Verified operational",
+      "operational_key": "verified",
+      "evidence": [
+        "Task desk run 2026-12-05 12:30 UTC (n8n aYk4xDGoE4HgAi2G)",
+        "Registry Sheet Sync 2 runs, last 2026-12-05 (atlas.agent_runs)",
+        "Mission ATLAS-002: planned, delegated to Leila, report back, approval request to Khaneil (atlas.department_handoffs, 2026-12-04)",
+        "Agent Factory proposal run 2026-11-30"
+      ],
+      "mission": "Keeps track of every Atlas agent and what to build next: keeps the Agent Registry sheet current and proposes at most one new agent a week for Khaneil to approve or reject. Since Phase 8 it also coordinates Khaneil's executive goals in Mission Control: it turns a goal into a plan of registered agents from fixed templates, checks the plan, and after Khaneil approves it creates the plan's Task Center tasks. It has no model of its own yet; it works through the automations it owns and Atlas's own rules.",
+      "problem": "With dozens of agents, someone must keep the registry true, decide what to build next and turn Khaneil's goals into plans.",
+      "why_it_exists": "Somebody has to keep the workforce honest: one registry, one plan per goal, one queue of what to build next.",
+      "what_it_can_do_for_khaneil": "Turns a goal you type into a governed mission across departments, files tasks for failed runs and keeps the Agent Registry sheet true.",
+      "skills": [
+        "Mission planning from fixed templates",
+        "Department delegation and report consolidation",
+        "Agent Registry upkeep",
+        "Weekly new-agent proposal (Claude Opus, capped)",
+        "Life Strategy daily brief (facts only)"
+      ],
+      "responsibilities": [
+        "Turn Khaneil's goals into plans and delegate them to team leads",
+        "Keep the Agent Registry sheet current",
+        "Propose at most one new agent a week",
+        "Plan executive goals with registered agents",
+        "Delegate approved goal plans to the Task Center",
+        "Build executive briefings from Atlas records",
+        "Carry agent, task and goal incident tasks",
+        "Review the agent portfolio and propose improvements (read-only)",
+        "Prepare the Life Strategy daily brief from records (facts only)",
+        "Rank the Life Strategy decision queue and keep the decision journal"
+      ],
+      "intelligence": {
+        "model": "None of its own; each automation it owns keeps its own model and cap",
+        "prompt_and_config": "No prompt of its own. Model steps live in n8n: Agent Factory FTCanpGAYPIr3OGe (Opus, $2/30 days), Top 10 Agent Ideas bgebM33jnVhLPSTF (Opus, $3/30 days), Step Runner tGYMec2rp0twZFxv. Mission rules: src/missions/departments.ts, planner.ts.",
+        "framework": "Atlas owning agent (runs through its automations)",
+        "runtime": "Through its automations"
+      },
+      "tools": [
+        "Its automations"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "The catalog",
+        "n8n runs",
+        "The Atlas feed",
+        "Khaneil's goals and approvals"
+      ],
+      "outputs": [
+        "The results of its automations",
+        "Executive goal plans",
+        "Executive briefings",
+        "Portfolio review recommendations in the Agents tab",
+        "Life Strategy daily brief and decision queue"
+      ],
+      "workflows": [
+        {
+          "id": "agent-registry-sync",
+          "title": "Agent Ops · Registry Sheet Sync",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 2,
+          "n8n": [
+            "JCjTTvb7qZLpVXhs",
+            "bgebM33jnVhLPSTF",
+            "iY7mu26VL0xYElAP"
+          ]
+        },
+        {
+          "id": "atlas-agent-factory",
+          "title": "Agent Ops · New Agent Proposals",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 1,
+          "n8n": [
+            "FTCanpGAYPIr3OGe"
+          ]
+        },
+        {
+          "id": "atlas-step-runner",
+          "title": "Agent Ops · Workflow Step Runner",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "tGYMec2rp0twZFxv"
+          ]
+        },
+        {
+          "id": "atlas-task-writer",
+          "title": "Agent Ops · Database Task Writer",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 5,
+          "n8n": [
+            "aYk4xDGoE4HgAi2G"
+          ]
+        },
+        {
+          "id": "atlas-executive",
+          "title": "Executive Intelligence Director",
+          "runtime": "Atlas web site functions; n8n Cloud for dispatched tasks",
+          "catalog_status": "paused",
+          "evidence": "verified",
+          "runs_7d": 170,
+          "n8n": [
+            "uNF4qBQDwVb37ygb",
+            "J1bzNxcwUTPC9yw9",
+            "rCZxvlIzXlXCSr1c",
+            "aBSaGBj7FOq8oV5T",
+            "KVKqPrbPxAfB0V3u"
+          ]
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [
+          "memory.retrieve",
+          "memory.write_working",
+          "memory.propose_operational",
+          "tasks.delegate",
+          "decision.record",
+          "improvement.propose",
+          "status.read"
+        ],
+        "memory_grants": [
+          "memory.retrieve",
+          "memory.write_working",
+          "memory.propose_operational"
+        ],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Its automations run every 4 hours and Mondays 8am ET",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": 1,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "atlas-health-monitor",
+        "benjaire-product-lab",
+        "market-research"
+      ],
+      "proposed_collaboration": [
+        "documentation-lead"
+      ],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "p",
+        "strategy": "p",
+        "decision": "p",
+        "workflow": "v",
+        "bi": "-",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "-",
+        "career": "-",
+        "comms": "p",
+        "reports": "v",
+        "data": "v",
+        "knowledge": "p",
+        "monitoring": "v",
+        "collab": "v"
+      },
+      "limitations": [
+        "Acts only through the automations it owns; it has no model, schedule or credentials of its own",
+        "New agents need Khaneil's approval",
+        "Plans come from fixed templates; no model plans its missions yet (Director Planner is a draft)",
+        "Compass reports workflow RLluDrinXfMnRiQ7 fails with 401 (bridge callback key mismatch) and is not in the catalog",
+        "Registry, Business Structure and Data Inventory keep no success records in n8n, so they can't be proven running"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Run a mission: 'Compare three reporting tools for small agencies' and consolidate the report",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "List every failed n8n run this week and file one task per workflow",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Draft next week's agent proposal from real gaps (Agent Factory)",
+          "needs_capability_not_built": false
+        }
+      ],
+      "source_refs": [
+        "catalog/project-intelligence-hub.yaml#agent-operations-lead",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "atlas-executive",
+      "name": "Atlas Executive",
+      "title": "Executive Intelligence Director",
+      "team": "Executive Division (orchestration)",
+      "team_id": "executive",
+      "catalog_type": "B",
+      "category": "engineering",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "paused",
+      "operational_status": "Partially operational",
+      "operational_key": "partial",
+      "evidence": [
+        "170 control-plane runs recorded, 4 failed (Executive Schedule and Mission Reconciliation ticks, atlas.agent_runs)",
+        "Mission Orchestrator succeeded 2026-12-04 07:59 UTC for ATLAS-002 (n8n exec 1590, $0.24)",
+        "Held paused in the catalog by Khaneil since 2026-11-29; Director Planner aBSaGBj7FOq8oV5T unpublished"
+      ],
+      "mission": "Executive Intelligence Director in the Atlas Command Center, reporting to Khaneil. Converts natural language objectives into governed organizational missions and coordinates the existing department agents rather than doing their work itself; it never grants itself permissions. Its single-goal control plane takes a goal Khaneil writes in Mission Control, turns it into a checked plan from a fixed template, assigns each task to a registered agent by capability, health, workload and reliability, dispatches outside work through one n8n workflow, and marks the goal complete only after Atlas itself verifies the result. Bounded: at most 8 tasks, 5 open goals, 10 dispatches a day and a $1 default budget per goal; level 4 actions (publish, spend, send, merge, delete) always wait for Khaneil.",
+      "problem": "Goals need several agents working in order, and nothing tied a goal to the agents, runs, costs and checked results behind it.",
+      "why_it_exists": "Goals need several agents in order, and nothing else ties a goal to the agents, runs, costs and checked results behind it.",
+      "what_it_can_do_for_khaneil": "Accepts a plain-language objective, builds a checked plan, assigns agents by capability and health, and only marks it done after Atlas verifies the result.",
+      "skills": [
+        "Goal-to-plan conversion (one template today: opportunity report)",
+        "Agent selection by capability, health and workload",
+        "Budgeted dispatch (max 8 tasks, 10 dispatches a day, $1 a goal)",
+        "Result verification before completion"
+      ],
+      "responsibilities": [
+        "Check goals and plans",
+        "Assign registered agents",
+        "Dispatch approved work to n8n",
+        "Verify results",
+        "Report blocked work and costs"
+      ],
+      "intelligence": {
+        "model": "None of its own; research tasks use claude-sonnet-5-5 inside the n8n dispatch workflow",
+        "prompt_and_config": "server/executive/engine.ts (no model); Director Planner src/missions/modelPlan.ts (one Haiku call, 600 tokens, unpublished); research through n8n Executive Dispatch uNF4qBQDwVb37ygb (Sonnet).",
+        "framework": "Atlas server engine (Cloudflare Pages Functions + PostgreSQL) + n8n dispatch",
+        "runtime": "Atlas web site functions; n8n Cloud for dispatched tasks"
+      },
+      "tools": [
+        "Atlas database",
+        "Agent Registry"
+      ],
+      "permissions": [
+        "Create goals, plans and tasks in the Atlas database",
+        "File approval requests (cannot approve its own)",
+        "Call the n8n Atlas · Executive Dispatch webhook with the bridge key"
+      ],
+      "inputs": [
+        "Goals Khaneil writes in Mission Control",
+        "Agent Registry on main",
+        "Results posted back by n8n"
+      ],
+      "outputs": [
+        "Goal timeline",
+        "Verified opportunity report",
+        "Approval requests"
+      ],
+      "workflows": [],
+      "n8n_links": [
+        "n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)",
+        "n8n workflow: Atlas · Executive Schedule (published, reconciles every 30 minutes; keeps no run history)",
+        "n8n workflow: Atlas | Organizational Mission Orchestrator (published with the Business Operations step; other departments report not run)",
+        "n8n workflow: Atlas · Director Planner (draft, unpublished; one capped planning call once Khaneil switches it on)",
+        "n8n workflow: Atlas · Mission Reconciliation (draft, unpublished; re-checks open missions every 15 minutes)"
+      ],
+      "memory_and_knowledge": {
+        "grants": [
+          "tasks.delegate",
+          "status.read",
+          "decision.record",
+          "executive.verify"
+        ],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Goal from Khaneil in Mission Control. Held paused in Atlas by Khaneil (2026-11-29) although Atlas · Executive Dispatch and Atlas · Executive Schedule (every 30 minutes) are published in n8n (checked 2026-12-04)",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": null,
+        "approval": null,
+        "risk": "medium",
+        "kill_switch": "Turn on the emergency stop in Mission Control (site /api/ops/control): every dispatch is held. Or unpublish Atlas · Executive Dispatch and Atlas · Executive Schedule in n8n, which stops all outside work at once (docs/executive-agent.md)."
+      },
+      "collaborates_with": [
+        "atlas-engineer",
+        "benjaire-product-lab"
+      ],
+      "proposed_collaboration": [
+        "atlas-health-monitor"
+      ],
+      "capabilities": {
+        "research": "b",
+        "reasoning": "c",
+        "strategy": "p",
+        "decision": "p",
+        "workflow": "p",
+        "bi": "-",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "c",
+        "data": "-",
+        "knowledge": "-",
+        "monitoring": "p",
+        "collab": "p"
+      },
+      "limitations": [
+        "Plans come from fixed templates only; today one template, an opportunity report",
+        "Never publishes, spends, sends, merges or deletes on its own",
+        "Stops dispatching while the emergency stop is on",
+        "Paused by Khaneil; Director model planning is off",
+        "Anthropic 'atlas-agents' workspace spend limit was reached on 2026-12-04 (project memory); model-backed dispatch is blocked until it is raised or resets on Jan 1. Which keys use that workspace is not verified here.",
+        "Only Business Operations runs live; other departments report 'not run'"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Run 'Find the best next Benjaire product' as a governed goal with a $1 budget",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Plan a goal that spans Career and Engineering departments",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Explain why yesterday's goal stalled, from its timeline",
+          "needs_capability_not_built": false
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#atlas-executive",
+        "server/executive/engine.ts",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "atlas-engineer",
+      "name": "Atlas Engineer",
+      "title": "Autonomous Software Engineer",
+      "team": "Executive Division (orchestration)",
+      "team_id": "executive",
+      "catalog_type": "B",
+      "category": "engineering",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "paused",
+      "operational_status": "Configured, not verified",
+      "operational_key": "configured",
+      "evidence": [
+        "Switched off: ATLAS_ENGINEERING_ENABLED off, migration 0004 not applied (catalog)",
+        "Engineering Dispatch IAtPkKS8fhFFsRWP and PR Delivery 1k0B7tA9PACRgOMI published but idle; no executions found"
+      ],
+      "mission": "Autonomous Software Engineer in the Engineering Division, reporting to Atlas Executive. When CI fails on main in an allowlisted repository (today only this one) with a lint, type or unit test failure, it repairs it: Claude Code edits a fresh checkout of the failing commit in a throwaway GitHub Actions job with no shell, a separate job with no secrets runs the checks, and the change goes to Atlas QA before any pull request. Bounded: one job per repository, 3 automatic repairs a day, 10 files and 400 lines per change, $1 of model spend per attempt, at most 2 repairs after QA rejects it. Never merges, deploys, changes credentials or edits release, signing, updater or policy files.",
+      "problem": "A red check on main blocked every release until Khaneil found and fixed it by hand.",
+      "why_it_exists": "A red check on main blocks every release until someone fixes it by hand.",
+      "what_it_can_do_for_khaneil": "Once switched on, repairs lint, type and unit-test failures on main in a throwaway job and hands the change to QA before any pull request.",
+      "skills": [
+        "Lint, type and unit-test repair (Claude Code headless)",
+        "Bounded changes: 10 files, 400 lines, $1 an attempt",
+        "Branch and change report for QA"
+      ],
+      "responsibilities": [
+        "Repair failing lint checks",
+        "Repair failing type checks",
+        "Repair failing unit tests",
+        "Push a task branch",
+        "Report what changed and why"
+      ],
+      "intelligence": {
+        "model": "Claude Code with sonnet for routine fixes and opus for test failures and repairs (aliases, set by ATLAS_ENGINEERING_MODELS)",
+        "prompt_and_config": ".github/workflows/atlas-engineer.yml (Claude Code, Sonnet for routine, Opus for tests); dispatch server/engineering/handlers.ts.",
+        "framework": "Atlas Executive engine + GitHub Actions runner (Claude Code headless) + n8n dispatch",
+        "runtime": "GitHub Actions (.github/workflows/atlas-engineer.yml), started by n8n for Atlas"
+      },
+      "tools": [
+        "GitHub Actions",
+        "Claude Code"
+      ],
+      "permissions": [
+        "Read the failing commit and its CI log (redacted) in the runner",
+        "Edit files in a throwaway checkout; no shell, no network tools",
+        "Push only atlas-eng/<task>-a<attempt> branches, never main",
+        "Open a pull request through n8n after Atlas QA passes it; cannot merge or approve"
+      ],
+      "inputs": [
+        "Failed CI runs on main (webhook and a check every 30 minutes)",
+        "The failing commit and its redacted log",
+        "Atlas QA's feedback on a rejected attempt"
+      ],
+      "outputs": [
+        "atlas-eng branch",
+        "Engineering change report",
+        "Pull request for Khaneil"
+      ],
+      "workflows": [],
+      "n8n_links": [
+        "n8n workflow: Atlas · Engineering Dispatch (published, starts the runner; idle while Engineering is off)",
+        "n8n workflow: Atlas · GitHub PR Delivery (published, opens the pull request after QA; idle while Engineering is off)"
+      ],
+      "memory_and_knowledge": {
+        "grants": [
+          "memory.retrieve",
+          "memory.write_working",
+          "memory.propose_operational",
+          "engineering.implement_fix",
+          "engineering.deliver_pr",
+          "status.read"
+        ],
+        "memory_grants": [
+          "memory.retrieve",
+          "memory.write_working",
+          "memory.propose_operational"
+        ],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "CI failure on main picked up by Atlas, once switched on; switched off on the site (ATLAS_ENGINEERING_ENABLED is off, migration 0004 is not applied). Its two n8n workflows are published but get no tasks while it is off",
+      "autonomy": {
+        "agent_level": 2,
+        "highest_owned_automation_level": null,
+        "approval": null,
+        "risk": "medium",
+        "kill_switch": "Leave ATLAS_ENGINEERING_ENABLED unset (it is off today) or set it to anything but true on the Atlas site: no new repair is taken in. The Mission Control emergency stop also holds intake. Unpublishing Atlas · Engineering Dispatch in n8n stops the runner from starting."
+      },
+      "collaborates_with": [
+        "atlas-executive",
+        "atlas-qa"
+      ],
+      "proposed_collaboration": [],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "c",
+        "strategy": "-",
+        "decision": "-",
+        "workflow": "c",
+        "bi": "-",
+        "software": "c",
+        "infra": "-",
+        "security": "-",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "c",
+        "data": "-",
+        "knowledge": "-",
+        "monitoring": "-",
+        "collab": "c"
+      },
+      "limitations": [
+        "One repository, lint, type and unit test failures only; build, visual, Rust, security and release failures go to Khaneil",
+        "Never merges, deploys, changes credentials or approves its own work",
+        "Cannot run commands while editing; the checks run in a separate job",
+        "Off; never run in production",
+        "One repository and three failure kinds only",
+        "Never merges, deploys or edits signing, updater or policy files"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Repair the next lint failure on main and open a reviewed PR",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Report which recent CI failures it would have been allowed to fix",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Dry-run a repair against a known failing commit",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#atlas-engineer",
+        "server/engineering/handlers.ts",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "atlas-qa",
+      "name": "Atlas QA",
+      "title": "Independent Quality Verification",
+      "team": "Executive Division (orchestration)",
+      "team_id": "executive",
+      "catalog_type": "C",
+      "category": "engineering",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "paused",
+      "operational_status": "Configured, not verified",
+      "operational_key": "configured",
+      "evidence": [
+        "Switched off with the Engineering Division; no QA report exists (atlas.eng_executions is empty)"
+      ],
+      "mission": "Independent Quality Verification in the Engineering Division, reporting to Atlas Executive. Checks every change Atlas Engineering makes before a pull request exists, from GitHub's own records rather than Engineering's report: the runner run is genuine, each approved check passed in the clean job, the branch holds exactly the reported commit on the failing base, the change is small, no protected file, deleted test or silenced check. Passes, fails with feedback for a repair (at most 2), blocks when the evidence can't be read, or sends dependency and security-relevant changes to Khaneil. It uses no model.",
+      "problem": "An agent that checks its own work can't be trusted to say a fix works.",
+      "why_it_exists": "An agent that checks its own work can't be trusted to say a fix works.",
+      "what_it_can_do_for_khaneil": "Independently checks every Atlas Engineer change from GitHub's own records and blocks silenced tests, protected files or oversized changes.",
+      "skills": [
+        "Run authenticity and check-result verification",
+        "Diff size and protected-file guard",
+        "Repair feedback (max 2 rounds)"
+      ],
+      "responsibilities": [
+        "Confirm the runner run is genuine",
+        "Read each check's real result",
+        "Compare the branch with the failing commit",
+        "Reject silenced or deleted tests",
+        "Send risky changes to Khaneil"
+      ],
+      "intelligence": {
+        "model": "None; deterministic checks in src/engineering/qa.ts",
+        "prompt_and_config": "No model: deterministic checks in src/engineering/qa.ts, runner server/engineering/qaRunner.ts.",
+        "framework": "Atlas Executive engine (runs inside the Atlas site)",
+        "runtime": "Atlas web site functions, reading GitHub with the site's read-only token"
+      },
+      "tools": [
+        "GitHub API (read only)"
+      ],
+      "permissions": [
+        "Read the runner run, its jobs and the branch diff from GitHub (read only)",
+        "Record a QA decision and file an approval request; cannot edit code or approve its own request"
+      ],
+      "inputs": [
+        "Atlas Engineering's change report (which run and branch to read)",
+        "GitHub's run, job and compare records"
+      ],
+      "outputs": [
+        "QA report",
+        "Repair feedback",
+        "Approval request"
+      ],
+      "workflows": [],
+      "n8n_links": [
+        "n8n workflow: Atlas · Engineering Dispatch (published, the runs QA checks; idle while Engineering is off)"
+      ],
+      "memory_and_knowledge": {
+        "grants": [
+          "memory.retrieve",
+          "qa.verify_change",
+          "status.read",
+          "decision.record"
+        ],
+        "memory_grants": [
+          "memory.retrieve"
+        ],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "After each Atlas Engineering change, once the division is switched on; migration 0004 is not applied",
+      "autonomy": {
+        "agent_level": 2,
+        "highest_owned_automation_level": null,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "atlas-engineer"
+      ],
+      "proposed_collaboration": [],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "-",
+        "strategy": "-",
+        "decision": "c",
+        "workflow": "c",
+        "bi": "-",
+        "software": "c",
+        "infra": "-",
+        "security": "c",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "c",
+        "data": "-",
+        "knowledge": "-",
+        "monitoring": "-",
+        "collab": "c"
+      },
+      "limitations": [
+        "Checks only what the approved commands cover (lint, types, unit tests)",
+        "Cannot edit code, merge or approve",
+        "Off with the Engineering Division",
+        "Covers lint, types and unit tests only"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Verify an Atlas Engineer change before a PR exists",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Explain why a change was rejected",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Audit last month's merged fixes against its rules",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#atlas-qa",
+        "server/engineering/qaRunner.ts",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "career-studio-lead",
+      "name": "Grace Mwangi",
+      "title": "Personal & Career Strategist",
+      "team": "Personal & Career",
+      "team_id": "career",
+      "catalog_type": "A",
+      "category": "business",
+      "building": "Projects & Portfolio Studio",
+      "project": "Projects & Portfolio Studio",
+      "catalog_status": "active",
+      "operational_status": "Partially operational",
+      "operational_key": "partial",
+      "evidence": [
+        "Career Execution: 8 runs in 7 days, all succeeded (atlas.agent_runs), but it re-nudges about 6 duplicate drafts of one Nov 12 job (activation sprint, 2026-12-05)",
+        "Career Studio qVPpxAMI6BvKuJEh: n8n keeps no success records; the 2026-12-05 hand run checked 0 job links"
+      ],
+      "mission": "Owns Khaneil's career routines in the Projects & Portfolio Studio: Career Opportunity Studio ranks open roles and builds a master resume reference, and Career Execution Agent drafts application materials for one job. It has no model of its own; it works through the automations it owns, and never applies or messages anyone.",
+      "problem": "Job research, the master resume and tailored drafts need one owner so shortlists and drafts are reviewed and acted on.",
+      "why_it_exists": "Job research, the master resume and tailored drafts need one owner so shortlists get reviewed and acted on.",
+      "what_it_can_do_for_khaneil": "Ranks roles you supply against your profile, keeps a master resume reference and drafts tailored resumes, cover notes and recruiter messages from confirmed facts only.",
+      "skills": [
+        "Fixed-weight job scoring",
+        "Requirement extraction (Haiku)",
+        "Fact-cited drafting (Opus, $3 a month cap)",
+        "Master resume reference PDF"
+      ],
+      "responsibilities": [
+        "Rank open roles from the links and alert emails Khaneil supplies",
+        "Build the master resume reference",
+        "Draft application materials for a job Khaneil picks"
+      ],
+      "intelligence": {
+        "model": "None of its own; each automation it owns keeps its own model and cap",
+        "prompt_and_config": "n8n Career Execution Zd379gPsiCcBQfwo (Haiku extracts, Opus drafts, cites career_verified_facts); Career Studio qVPpxAMI6BvKuJEh (no model).",
+        "framework": "Atlas owning agent (runs through its automations)",
+        "runtime": "Through its automations"
+      },
+      "tools": [
+        "Its automations"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "Khaneil's profile export, resume or pasted profile",
+        "Job links and job-alert emails Khaneil supplies",
+        "Confirmed rows in career_verified_facts"
+      ],
+      "outputs": [
+        "The results of its automations"
+      ],
+      "workflows": [
+        {
+          "id": "career-execution",
+          "title": "Career Application Coordinator",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 8,
+          "n8n": [
+            "Zd379gPsiCcBQfwo"
+          ]
+        },
+        {
+          "id": "career-opportunity-studio",
+          "title": "Career Opportunity Researcher",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "qVPpxAMI6BvKuJEh"
+          ]
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Its automations run on demand from their n8n forms and the Atlas Task Center",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": 1,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "development-hub-lead"
+      ],
+      "proposed_collaboration": [
+        "development-hub-lead",
+        "site-builder"
+      ],
+      "capabilities": {
+        "research": "p",
+        "reasoning": "p",
+        "strategy": "p",
+        "decision": "p",
+        "workflow": "v",
+        "bi": "-",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "-",
+        "career": "p",
+        "comms": "p",
+        "reports": "p",
+        "data": "p",
+        "knowledge": "p",
+        "monitoring": "-",
+        "collab": "-"
+      },
+      "limitations": [
+        "Acts only through the automations it owns; it has no model, schedule or credentials of its own",
+        "Never applies, messages recruiters or changes a profile; Khaneil reviews every file and applies by hand",
+        "Never applies or messages anyone (by design)",
+        "Needs job links you supply; no job-board feed",
+        "Duplicate draft rows in the tracker (rows 1,3,4,5,7,8) keep the daily nudge noisy"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Score these five AI engineering job links against my profile",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Draft a tailored resume and cover note for the top role",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Watch three job boards and shortlist new AI solutions roles weekly",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/khaneilcampbell-com.yaml#career-studio-lead",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "development-hub-lead",
+      "name": "Elijah Brooks",
+      "title": "Professional Development Specialist",
+      "team": "Personal & Career",
+      "team_id": "career",
+      "catalog_type": "A",
+      "category": "engineering",
+      "building": "AI Engineering Center",
+      "project": "AI Engineering & Research Center",
+      "catalog_status": "idle",
+      "operational_status": "Inactive or undefined",
+      "operational_key": "inactive",
+      "evidence": [
+        "Owns no automation since 2026-12-01; no model, schedule or credentials; no run recorded anywhere"
+      ],
+      "mission": "Professional development specialist for Khaneil: learning plans, certifications and projects, on request. Owns no automation since 2026-12-01.",
+      "problem": "Cross-repository routines (design drift, earning ideas, pull request triage) need one owner so their results are acted on.",
+      "why_it_exists": "Someone should turn the skill gaps the career work finds into a learning plan.",
+      "what_it_can_do_for_khaneil": "On request: learning plans, certification paths and project ideas that close skill gaps for AI solutions engineering roles.",
+      "skills": [
+        "Learning plans (declared)",
+        "Certification paths (declared)",
+        "Gap-closing project ideas (declared)"
+      ],
+      "responsibilities": [
+        "Draft learning plans and certification paths on request",
+        "Suggest technical projects that close skill gaps the Personal & Career Strategist finds"
+      ],
+      "intelligence": {
+        "model": "None yet",
+        "prompt_and_config": "None. Mission department contract only (src/missions/departments.ts, ai_engineering).",
+        "framework": "Atlas agent (on request; no automation of its own yet)",
+        "runtime": "On request through Atlas missions and the Task Center"
+      },
+      "tools": [
+        "None yet"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "Khaneil's goals and the career records Atlas already holds"
+      ],
+      "outputs": [
+        "Recommendations on request"
+      ],
+      "workflows": [],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "On request through Atlas missions; owns no automation of its own yet",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": null,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "career-studio-lead"
+      ],
+      "proposed_collaboration": [
+        "career-studio-lead"
+      ],
+      "capabilities": {
+        "research": "c",
+        "reasoning": "c",
+        "strategy": "c",
+        "decision": "c",
+        "workflow": "-",
+        "bi": "-",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "-",
+        "career": "c",
+        "comms": "-",
+        "reports": "c",
+        "data": "-",
+        "knowledge": "-",
+        "monitoring": "-",
+        "collab": "c"
+      },
+      "limitations": [
+        "Owns no automation yet; it has no model, schedule or credentials of its own",
+        "Recommends only",
+        "No runtime: nothing can start it today",
+        "Recommends only"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Draft a 6-week Claude/MCP certification and project plan",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Turn Grace's top-role requirements into a skills gap list",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Suggest one portfolio project per missing skill",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/khaneilcampbell-profile.yaml#development-hub-lead",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "github-profile-manager",
+      "name": "Jordan Reyes",
+      "title": "Professional Brand Manager",
+      "team": "Personal & Career",
+      "team_id": "career",
+      "catalog_type": "A",
+      "category": "career",
+      "building": "AI Engineering Center",
+      "project": "AI Engineering & Research Center",
+      "catalog_status": "active",
+      "operational_status": "Verified operational",
+      "operational_key": "verified",
+      "evidence": [
+        "20 of 20 recent n8n Agent sessions succeeded, daily at 14:00 UTC, last 2026-12-05 (agent I4i0qQm5g0bfEID8)",
+        "106k to 329k prompt tokens per run (n8n session usage)"
+      ],
+      "mission": "Keeps Khaneil's GitHub profile README (the khaneilcampbell/khaneilcampbell repository) current with recent project work, presented for Forward Deployed Engineer roles. Published in n8n as \"Development Hub – GitHub Profile Manager\"; it checks for changes once a day at 9 AM New York time.",
+      "problem": "The GitHub profile page falls behind the work Khaneil ships, so recruiters see an out-of-date picture.",
+      "why_it_exists": "The GitHub profile falls behind the work you ship, so recruiters see an old picture.",
+      "what_it_can_do_for_khaneil": "Keeps your GitHub profile README current with meaningful recent work, framed for Forward Deployed and AI solutions roles.",
+      "skills": [
+        "Change triage across public repos",
+        "README rewriting (Haiku)",
+        "Direct commit through GitHub MCP"
+      ],
+      "responsibilities": [
+        "Find the profile repository named after the GitHub username",
+        "Read README.md and the date of its last commit (or look back 30 days)",
+        "Review new repositories, commits, merged pull requests, releases and README changes since then",
+        "Classify each change as meaningful or trivial",
+        "Rewrite the headline, What I do, Featured projects, Recent activity, Tech stack and Contact sections as needed",
+        "Commit README.md to the default branch and reply with the commit link"
+      ],
+      "intelligence": {
+        "model": "Claude Haiku 5.5 (anthropic/claude-haiku-5-5)",
+        "prompt_and_config": "n8n Agent 'Development Hub – GitHub Profile Manager' I4i0qQm5g0bfEID8 (instructions stored in n8n), tools: GitHub MCP server.",
+        "framework": "n8n Agent",
+        "runtime": "n8n Cloud"
+      },
+      "tools": [
+        "Claude Haiku 5.5",
+        "GitHub MCP server"
+      ],
+      "permissions": [
+        "GitHub (Khaneil's OAuth credential): reads Khaneil's repositories and commits README.md to the profile repository's default branch only",
+        "No web search (switched off in n8n)"
+      ],
+      "inputs": [
+        "Khaneil's own public, non-fork repositories",
+        "The current profile README.md"
+      ],
+      "outputs": [
+        "One README.md commit per run with changes, or a reply saying the profile is already current"
+      ],
+      "workflows": [],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Daily at 9 AM (New York time), task \"Sync profile README with recent repo changes\"",
+      "autonomy": {
+        "agent_level": 3,
+        "highest_owned_automation_level": null,
+        "approval": "Khaneil published it on 2026-11-17; no approval per run",
+        "risk": "low",
+        "kill_switch": "Unpublish the agent in n8n, or disable its task"
+      },
+      "collaborates_with": [],
+      "proposed_collaboration": [
+        "site-builder"
+      ],
+      "capabilities": {
+        "research": "v",
+        "reasoning": "v",
+        "strategy": "-",
+        "decision": "-",
+        "workflow": "v",
+        "bi": "-",
+        "software": "p",
+        "infra": "-",
+        "security": "-",
+        "finance": "-",
+        "career": "v",
+        "comms": "v",
+        "reports": "v",
+        "data": "v",
+        "knowledge": "p",
+        "monitoring": "v",
+        "collab": "-"
+      },
+      "limitations": [
+        "Commits straight to the default branch, with no pull request to review first",
+        "Never mentions private repositories or invents projects, metrics or clients",
+        "Autonomy 3: commits straight to the default branch with no PR",
+        "Large prompts every day (up to 329k tokens) even when nothing changed"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Refresh the profile README after this week's Atlas merges",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Rewrite the headline for AI Solutions Engineer roles",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Open a PR instead of committing, for your review",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/khaneilcampbell-profile.yaml#github-profile-manager",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "site-builder",
+      "name": "Nina Petrova",
+      "title": "Personal Website Engineer",
+      "team": "Personal & Career",
+      "team_id": "career",
+      "catalog_type": "A",
+      "category": "engineering",
+      "building": "Projects & Portfolio Studio",
+      "project": "Projects & Portfolio Studio",
+      "catalog_status": "active",
+      "operational_status": "Verified operational",
+      "operational_key": "verified",
+      "evidence": [
+        "Website Reliability Monitor 70 runs in 7 days, all succeeded (last 2026-12-06 02:00 UTC)",
+        "6 more Nina workflows ran 2026-12-04/05 (engineering ops, portfolio sync, career alignment, experience, brand, weekly report)",
+        "Site CI, checks, CodeQL and security checks succeeded 2026-12-04 (GitHub)"
+      ],
+      "mission": "Drafts page copy, design changes and pull requests that Khaneil reviews before merging.",
+      "problem": "Keeps the portfolio site current without hand-editing every page.",
+      "why_it_exists": "The portfolio site is the front door for the job search and must stay fast, accurate and on-message.",
+      "what_it_can_do_for_khaneil": "Monitors khaneilcampbell.com every 30 minutes, checks pages, portfolio, brand and career fit weekly, and drafts site changes as PRs you merge.",
+      "skills": [
+        "Website reliability monitoring",
+        "Portfolio and GitHub sync checks",
+        "Accessibility and experience audit",
+        "Career-alignment review of key pages",
+        "PR drafting in Claude Code"
+      ],
+      "responsibilities": [
+        "Draft page copy and design changes",
+        "Open pull requests for review",
+        "Run the site checks before asking for review"
+      ],
+      "intelligence": {
+        "model": "Claude",
+        "prompt_and_config": "Claude Code sessions on request (no stored prompt); seven no-model n8n jobs in ops/nina-jobs/engine.cjs and ops/website-reliability/engine.cjs.",
+        "framework": "Claude Code",
+        "runtime": "Claude Code sessions"
+      },
+      "tools": [
+        "Claude Code",
+        "Git",
+        "GitHub"
+      ],
+      "permissions": [
+        "GitHub: push branches and open pull requests through Claude Code; only Khaneil merges"
+      ],
+      "inputs": [
+        "Khaneil's request"
+      ],
+      "outputs": [
+        "Pull requests"
+      ],
+      "workflows": [
+        {
+          "id": "site-audit",
+          "title": "Portfolio · Page Quality Audit",
+          "runtime": "Local",
+          "catalog_status": "idle",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "security-check",
+          "title": "Portfolio · Security Policy Check",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 1,
+          "n8n": []
+        },
+        {
+          "id": "site-ci",
+          "title": "Portfolio · Build and Test",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 1,
+          "n8n": []
+        },
+        {
+          "id": "site-checks",
+          "title": "Portfolio · Links and Accessibility",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 2,
+          "n8n": []
+        },
+        {
+          "id": "site-codeql",
+          "title": "Portfolio · Code Scanning",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 2,
+          "n8n": []
+        },
+        {
+          "id": "site-workflow-lint",
+          "title": "Portfolio · Workflow Lint",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 1,
+          "n8n": []
+        },
+        {
+          "id": "nina-website-reliability",
+          "title": "Portfolio · Website Reliability Monitor",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 70,
+          "n8n": [
+            "TabixgdIOwQocr2R"
+          ]
+        },
+        {
+          "id": "nina-engineering-operations",
+          "title": "Portfolio · Engineering Operations",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 4,
+          "n8n": [
+            "Edd9PMD5pBMIg3uf"
+          ]
+        },
+        {
+          "id": "nina-portfolio-sync",
+          "title": "Portfolio · Portfolio Synchronization",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 3,
+          "n8n": [
+            "uAWUFkyH9tHFTHmW"
+          ]
+        },
+        {
+          "id": "nina-career-alignment",
+          "title": "Portfolio · Career Opportunity Optimization",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 5,
+          "n8n": [
+            "oY1ElvoHOBnrAScL"
+          ]
+        },
+        {
+          "id": "nina-website-experience",
+          "title": "Portfolio · Website Experience Engineering",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 2,
+          "n8n": [
+            "TedKc542tPxrUHmC"
+          ]
+        },
+        {
+          "id": "nina-brand-consistency",
+          "title": "Portfolio · Professional Brand Intelligence",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 2,
+          "n8n": [
+            "fSyuSY2MEBwcCsQF"
+          ]
+        },
+        {
+          "id": "nina-weekly-report",
+          "title": "Portfolio · Weekly Executive Report",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 1,
+          "n8n": [
+            "zHWfMUO0wCSAcrEG"
+          ]
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "On request, through pull requests",
+      "autonomy": {
+        "agent_level": 2,
+        "highest_owned_automation_level": 0,
+        "approval": "Khaneil reviews and merges every pull request",
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [],
+      "proposed_collaboration": [
+        "career-studio-lead",
+        "github-profile-manager"
+      ],
+      "capabilities": {
+        "research": "p",
+        "reasoning": "c",
+        "strategy": "-",
+        "decision": "-",
+        "workflow": "v",
+        "bi": "-",
+        "software": "v",
+        "infra": "v",
+        "security": "v",
+        "finance": "-",
+        "career": "v",
+        "comms": "p",
+        "reports": "v",
+        "data": "v",
+        "knowledge": "p",
+        "monitoring": "v",
+        "collab": "c"
+      },
+      "limitations": [
+        "Works only when Khaneil asks",
+        "Opens pull requests; Khaneil reviews and merges them",
+        "Her own drafting runs only when you start a Claude Code session",
+        "Career-alignment requirement coverage waits for a requirements list",
+        "LinkedIn only from an export you supply"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Fix the top three accessibility findings from this week's audit as one PR",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Add Atlas as a featured project page",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Tune the home page to the AI Solutions Engineer requirement list",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/khaneilcampbell-com.yaml#site-builder",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "commerce-operations-manager",
+      "name": "Sofia Mendes",
+      "title": "Business Operations Director",
+      "team": "Business Operations",
+      "team_id": "business",
+      "catalog_type": "A",
+      "category": "business",
+      "building": "Product & Growth Tower",
+      "project": "Product & Growth Tower",
+      "catalog_status": "active",
+      "operational_status": "Partially operational",
+      "operational_key": "partial",
+      "evidence": [
+        "Commerce Design and Draft (commerce-loop) 2 runs to 2026-12-03; its Canva workflow Pu57gD8f9Dz9gIbq was unpublished 2026-12-05 (Canva credits out)",
+        "Weekly sales email 1 run 2026-11-30; pipeline tests last ran 2026-11-11",
+        "Approve and Publish has one run stuck 'running' since 2026-11-11"
+      ],
+      "mission": "Runs the commerce pipeline end to end: drafts the next product listing and design, publishes it after Khaneil approves, delivers each order, reports Monday sales, and keeps the pipeline scripts tested. It has no model of its own yet; it works through the automations it owns.",
+      "problem": "The commerce pipeline has five steps across n8n and GitHub, and each must hold for a product to go from idea to delivered order.",
+      "why_it_exists": "A product only earns once it goes idea, design, approval, listing, sale and delivery without a gap.",
+      "what_it_can_do_for_khaneil": "Runs the Benjaire template pipeline: drafts listings and designs, publishes after your approval, delivers orders and sends Monday sales.",
+      "skills": [
+        "Listing and design brief drafting (Sonnet)",
+        "Approval-gated publishing to Stripe",
+        "Order delivery",
+        "Weekly sales reporting"
+      ],
+      "responsibilities": [
+        "Draft the next product listing and design brief",
+        "Publish a product after Khaneil approves it",
+        "Deliver each order",
+        "Email the Monday sales summary",
+        "Test the pipeline scripts"
+      ],
+      "intelligence": {
+        "model": "None of its own; each automation it owns keeps its own model and cap",
+        "prompt_and_config": "No prompt of its own; commerce-loop n8n (Sonnet + Canva brief), approval form nbjCeZ80noaGMzXr, sales feed mlS4G62If6tl4TGv.",
+        "framework": "Atlas owning agent (runs through its automations)",
+        "runtime": "Through its automations"
+      },
+      "tools": [
+        "Its automations"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "Product ideas",
+        "Khaneil's approvals",
+        "Stripe checkouts"
+      ],
+      "outputs": [
+        "The results of its automations"
+      ],
+      "workflows": [
+        {
+          "id": "commerce-loop",
+          "title": "Commerce · Draft Product and Designs",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 2,
+          "n8n": [
+            "Pu57gD8f9Dz9gIbq",
+            "1Dc7L3hYKdbTWL2F"
+          ]
+        },
+        {
+          "id": "shopify-publisher",
+          "title": "Commerce · Approve and Publish Product",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": 0,
+          "n8n": [
+            "nbjCeZ80noaGMzXr"
+          ]
+        },
+        {
+          "id": "order-delivery",
+          "title": "Commerce · Deliver Buyer Template",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "pjj7ORgRjeGGTIFL"
+          ]
+        },
+        {
+          "id": "sales-sync",
+          "title": "Commerce · Shop Page and Weekly Sales",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 1,
+          "n8n": [
+            "ORa0g93GhM4CdKTu"
+          ]
+        },
+        {
+          "id": "atlas-sales-feed",
+          "title": "Commerce · Stripe Sales Sync",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "mlS4G62If6tl4TGv"
+          ]
+        },
+        {
+          "id": "commerce-tests",
+          "title": "Commerce · Pipeline Tests",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "stale",
+          "runs_7d": 0,
+          "n8n": []
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Its automations run on schedules, approvals and orders",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": 3,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "benjaire-ops-monitor",
+        "benjaire-product-lab"
+      ],
+      "proposed_collaboration": [
+        "benjaire-inquiry-manager"
+      ],
+      "capabilities": {
+        "research": "p",
+        "reasoning": "p",
+        "strategy": "-",
+        "decision": "p",
+        "workflow": "p",
+        "bi": "p",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "p",
+        "career": "-",
+        "comms": "p",
+        "reports": "p",
+        "data": "p",
+        "knowledge": "-",
+        "monitoring": "p",
+        "collab": "p"
+      },
+      "limitations": [
+        "Acts only through the automations it owns; it has no model, schedule or credentials of its own",
+        "Every new product needs Khaneil's approval",
+        "Design step is off (Canva credits)",
+        "Product Lab hand-off has waited since 2026-11-13",
+        "Stripe write key setup was pending (project memory)"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Send me this week's sales and refunds summary",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Queue Leila's latest product pick for design",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Draft a listing for a client-reporting template",
+          "needs_capability_not_built": false
+        }
+      ],
+      "source_refs": [
+        "catalog/multi-agent-commerce-pipeline.yaml#commerce-operations-manager",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "benjaire-ops-monitor",
+      "name": "Andre Thompson",
+      "title": "Business Performance Analyst",
+      "team": "Business Operations",
+      "team_id": "business",
+      "catalog_type": "A",
+      "category": "infrastructure",
+      "building": "Business Operations Center",
+      "project": "Business Operations Tower",
+      "catalog_status": "idle",
+      "operational_status": "Inactive or undefined",
+      "operational_key": "inactive",
+      "evidence": [
+        "Owns no automation since 2026-12-01; no model or schedule; no run recorded"
+      ],
+      "mission": "Business performance analyst for Benjaire: process improvement, reporting and risks, on request. Owns no automation since 2026-12-01.",
+      "problem": "Site breakages and failed or silent workflows hurt customers before anyone notices.",
+      "why_it_exists": "Benjaire needs someone watching revenue, process and risk across the business, not just single workflows.",
+      "what_it_can_do_for_khaneil": "On request: a business performance read on sales and inquiries, with process and revenue risks for Sofia.",
+      "skills": [
+        "Performance reporting (declared)",
+        "Risk identification (declared)"
+      ],
+      "responsibilities": [
+        "Report on Benjaire business performance on request",
+        "Identify process and revenue risks for the Business Operations Director"
+      ],
+      "intelligence": {
+        "model": "None yet",
+        "prompt_and_config": "None. Business Operations department contract only.",
+        "framework": "Atlas agent (on request; no automation of its own yet)",
+        "runtime": "On request through Atlas missions and the Task Center"
+      },
+      "tools": [
+        "None yet"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "Sales and inquiry records Atlas already holds"
+      ],
+      "outputs": [
+        "Recommendations on request"
+      ],
+      "workflows": [],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "On request through Atlas missions; owns no automation of its own yet",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": null,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "commerce-operations-manager"
+      ],
+      "proposed_collaboration": [
+        "trade-desk"
+      ],
+      "capabilities": {
+        "research": "c",
+        "reasoning": "c",
+        "strategy": "-",
+        "decision": "c",
+        "workflow": "-",
+        "bi": "c",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "c",
+        "career": "-",
+        "comms": "-",
+        "reports": "c",
+        "data": "-",
+        "knowledge": "-",
+        "monitoring": "-",
+        "collab": "c"
+      },
+      "limitations": [
+        "Owns no automation yet; it has no model, schedule or credentials of its own",
+        "Recommends only",
+        "No runtime",
+        "Overlaps Sofia's weekly sales and Claire's digest"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Monthly Benjaire performance memo from sales and inquiry records",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Flag the three biggest revenue risks this quarter",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Compare inquiry-to-client conversion month over month",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/benjaire-com.yaml#benjaire-ops-monitor",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "benjaire-inquiry-manager",
+      "name": "Claire Dubois",
+      "title": "Client Relations Specialist",
+      "team": "Business Operations",
+      "team_id": "business",
+      "catalog_type": "A",
+      "category": "business",
+      "building": "Business Operations Center",
+      "project": "Business Operations Tower",
+      "catalog_status": "active",
+      "operational_status": "Verified operational",
+      "operational_key": "verified",
+      "evidence": [
+        "Reply reminders 15 runs in 7 days; Monday digest 2026-11-30 (atlas.agent_runs)",
+        "Flow error alerts 11 runs cover its workflows",
+        "Intake (Claude sorting) and status links keep no success records in n8n: not verified"
+      ],
+      "mission": "Makes sure every benjaire.com inquiry is received, sorted, answered and followed up: the contact form, Claude intake sorting, reply drafts in Atlas, status links, reply reminders and the Monday digest. It has no model of its own yet; it works through the automations it owns.",
+      "problem": "Inquiries come in through several steps (form, Claude sorting, drafts, status links, reminders, digest) and one owner must make sure none falls through.",
+      "why_it_exists": "Every inquiry passes through several steps and one owner must make sure none falls through.",
+      "what_it_can_do_for_khaneil": "Receives benjaire.com inquiries, sorts them with Claude, drafts replies for you in Atlas, reminds you about unanswered ones and sends the Monday digest.",
+      "skills": [
+        "Inquiry classification (Haiku)",
+        "Reply drafting in Atlas",
+        "Reply-target reminders",
+        "Weekly inquiry digest",
+        "Customer requirements drafts in missions"
+      ],
+      "responsibilities": [
+        "Accept and check contact form submissions",
+        "Sort each inquiry and alert Khaneil",
+        "Draft replies Khaneil reviews in Atlas",
+        "Remind Khaneil about unanswered inquiries",
+        "Send the Monday digest"
+      ],
+      "intelligence": {
+        "model": "None of its own; each automation it owns keeps its own model and cap",
+        "prompt_and_config": "n8n Flow · 1 Intake iQdSJGMQi6TBHlar (Claude Haiku sorting); drafts in src/inquiries/model.ts (no model).",
+        "framework": "Atlas owning agent (runs through its automations)",
+        "runtime": "Through its automations"
+      },
+      "tools": [
+        "Its automations"
+      ],
+      "permissions": [
+        "Atlas missions: Claude drafts of customer requirements inside Atlas, no web access and no outside writes (AGENT_GRANTS)",
+        "Otherwise none of its own; it acts through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "Contact form submissions",
+        "Status link clicks",
+        "Its automations' schedules"
+      ],
+      "outputs": [
+        "The results of its automations"
+      ],
+      "workflows": [
+        {
+          "id": "benjaire-contact-worker",
+          "title": "Inquiries · Contact Form Check",
+          "runtime": "Cloudflare Workers",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "benjaire-flow-intake",
+          "title": "Inquiries · Classify and Save Inquiry",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "iQdSJGMQi6TBHlar"
+          ]
+        },
+        {
+          "id": "benjaire-inquiry-to-client",
+          "title": "Inquiries · Draft Reply and Follow-ups",
+          "runtime": "AI Ops Atlas site (Cloudflare Pages + D1) and app",
+          "catalog_status": "idle",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "benjaire-flow-status",
+          "title": "Inquiries · Client Status Updates",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "7ccL2o9ta9CNY3gj"
+          ]
+        },
+        {
+          "id": "benjaire-flow-reminders",
+          "title": "Inquiries · Unanswered Reply Reminder",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 15,
+          "n8n": [
+            "FXEm2O630Yw6h1iw"
+          ]
+        },
+        {
+          "id": "benjaire-flow-digest",
+          "title": "Inquiries · Monday Digest Email",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 1,
+          "n8n": [
+            "WWLpiSncbo2SLS5M"
+          ]
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [
+          "memory.retrieve",
+          "memory.write_working",
+          "model.light",
+          "model.advanced",
+          "handoff.report",
+          "decision.record"
+        ],
+        "memory_grants": [
+          "memory.retrieve",
+          "memory.write_working"
+        ],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "A contact form submission, plus scheduled reminders and the Monday digest",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": 3,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "atlas-health-monitor"
+      ],
+      "proposed_collaboration": [
+        "commerce-operations-manager"
+      ],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "p",
+        "strategy": "-",
+        "decision": "-",
+        "workflow": "v",
+        "bi": "p",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "-",
+        "career": "-",
+        "comms": "v",
+        "reports": "v",
+        "data": "v",
+        "knowledge": "-",
+        "monitoring": "v",
+        "collab": "-"
+      },
+      "limitations": [
+        "Acts only through the automations it owns; it has no model, schedule or credentials of its own",
+        "Khaneil writes every reply to a client",
+        "You write every client reply",
+        "Three of its automations are at autonomy 3 (send email to clients/owner)"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Show every inquiry still waiting past its reply target",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Draft replies for this week's new inquiries for my review",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Summarize common client requirements from the last 30 inquiries",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/benjaire-com.yaml#benjaire-inquiry-manager",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "benjaire-shop-manager",
+      "name": "Mateo Rossi",
+      "title": "Commerce Specialist",
+      "team": "Business Operations",
+      "team_id": "business",
+      "catalog_type": "A",
+      "category": "business",
+      "building": "Business Operations Center",
+      "project": "Business Operations Tower",
+      "catalog_status": "active",
+      "operational_status": "Verified operational",
+      "operational_key": "verified",
+      "evidence": [
+        "Buyer follow-ups 44 runs, 41 in 7 days, all succeeded (last 2026-12-06 01:00 UTC)",
+        "Starter kit delivery keeps no success records in n8n: not verified"
+      ],
+      "mission": "Looks after every Benjaire shop buyer: verifies each checkout, delivers the download, and sends the day 2 and day 12 follow up emails once per order. It has no model of its own yet; it works through the automations it owns.",
+      "problem": "Each shop order needs verification, delivery and two follow-ups, and a miss means a paying buyer left waiting.",
+      "why_it_exists": "A paying buyer must get the download and the follow-ups every time.",
+      "what_it_can_do_for_khaneil": "Verifies each Stripe checkout, delivers the download and sends day-2 and day-12 emails once per order.",
+      "skills": [
+        "Checkout verification against Stripe",
+        "Expiring download delivery",
+        "Lifecycle emails with caps"
+      ],
+      "responsibilities": [
+        "Verify each checkout and deliver the download",
+        "Send the day 2 and day 12 follow ups once per order",
+        "Stop follow ups when the shop is paused or a cap is reached"
+      ],
+      "intelligence": {
+        "model": "None of its own; each automation it owns keeps its own model and cap",
+        "prompt_and_config": "No model. n8n pjj7ORgRjeGGTIFL (delivery) and 1QdoYrF1XVxT4Xyu (follow-ups).",
+        "framework": "Atlas owning agent (runs through its automations)",
+        "runtime": "Through its automations"
+      },
+      "tools": [
+        "Its automations"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "Stripe completed checkouts",
+        "Its automations' schedules"
+      ],
+      "outputs": [
+        "The results of its automations"
+      ],
+      "workflows": [
+        {
+          "id": "benjaire-shop-delivery",
+          "title": "Shop · Starter Kit Delivery",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "pjj7ORgRjeGGTIFL"
+          ]
+        },
+        {
+          "id": "benjaire-shop-follow-ups",
+          "title": "Shop · Buyer Follow-up Emails",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 41,
+          "n8n": [
+            "1QdoYrF1XVxT4Xyu"
+          ]
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "A completed checkout, plus scheduled follow ups",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": 3,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "atlas-health-monitor"
+      ],
+      "proposed_collaboration": [],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "-",
+        "strategy": "-",
+        "decision": "-",
+        "workflow": "v",
+        "bi": "-",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "-",
+        "career": "-",
+        "comms": "v",
+        "reports": "-",
+        "data": "p",
+        "knowledge": "-",
+        "monitoring": "p",
+        "collab": "-"
+      },
+      "limitations": [
+        "Acts only through the automations it owns; it has no model, schedule or credentials of its own",
+        "Refunds and buyer questions go to Khaneil",
+        "Refunds and buyer questions go to you",
+        "No sales analytics of its own"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Confirm every order this month got its download",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "List buyers who never downloaded",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Pause follow-ups for one order",
+          "needs_capability_not_built": false
+        }
+      ],
+      "source_refs": [
+        "catalog/benjaire-com.yaml#benjaire-shop-manager",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "benjaire-product-lab",
+      "name": "Leila Haddad",
+      "title": "Product Innovation Lead",
+      "team": "Product & Growth",
+      "team_id": "product",
+      "catalog_type": "A",
+      "category": "business",
+      "building": "Product & Growth Studio",
+      "project": "Business Operations Tower",
+      "catalog_status": "active",
+      "operational_status": "Verified operational",
+      "operational_key": "verified",
+      "evidence": [
+        "Monthly scheduled session succeeded 2026-12-01 (n8n agent ruOvE7nfE713WDUL, 597k prompt tokens)",
+        "Ran the ATLAS-002 competitor task 2026-12-04 and handed results back to Yusuf (atlas.department_handoffs)",
+        "14 runs recorded, 4 failed (atlas.agent_runs); 9 memory items (atlas.memory_items)"
+      ],
+      "mission": "n8n agent that researches, scores and recommends the next best product for Benjaire each month, running five research roles in order and emailing Khaneil the brief.",
+      "problem": "Benjaire needs an evidence-backed pick for the next product to launch, validated cheaply before money is spent.",
+      "why_it_exists": "Benjaire needs an evidence-backed pick for the next product before money is spent.",
+      "what_it_can_do_for_khaneil": "Researches market, competitors and customers, scores options and emails you a monthly next-product brief; also runs live mission research.",
+      "skills": [
+        "Market research (web search)",
+        "Competitor analysis",
+        "Customer insight",
+        "Product scoring with real sales",
+        "Brief writing"
+      ],
+      "responsibilities": [
+        "Run Market Research, Competitor Analysis, Customer Insight, Product Scoring and Product Brief in order",
+        "Note what changed since last month's pick",
+        "Email Khaneil the brief and save it to Notion"
+      ],
+      "intelligence": {
+        "model": "claude-sonnet-5-5",
+        "prompt_and_config": "n8n Agent 'Product Lab Lead' ruOvE7nfE713WDUL (Sonnet, high reasoning, memory) with five skills; tools Gmail, Notion MCP, Product Lab hand-off ABtXhTwIRF9FkNGv.",
+        "framework": "n8n Agent",
+        "runtime": "n8n Cloud"
+      },
+      "tools": [
+        "n8n Agent",
+        "Claude (claude-sonnet-5-5)",
+        "Anthropic web search",
+        "Gmail",
+        "Notion MCP"
+      ],
+      "permissions": [
+        "Atlas missions: web search and Claude for market and competitor research, within each task's cost cap (AGENT_GRANTS)",
+        "Gmail tool email_kc_report: sends only to benjaireco@gmail.com (n8n Gmail credential)",
+        "Notion MCP server: creates or updates Product Lab pages (n8n Notion credential)",
+        "Anthropic web search: at most 5 searches per run"
+      ],
+      "inputs": [
+        "Monthly schedule",
+        "A topic from Khaneil in chat"
+      ],
+      "outputs": [
+        "Monthly next-product brief by email",
+        "Notion page",
+        "Product Opportunity Brief from the Command Center's Product Discovery mission (draft, waits for Khaneil's approval)"
+      ],
+      "workflows": [
+        {
+          "id": "benjaire-product-lab-research",
+          "title": "Market Research Analyst",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "uNF4qBQDwVb37ygb"
+          ]
+        },
+        {
+          "id": "benjaire-product-lab-competitors",
+          "title": "Competitor Analyst",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "benjaire-product-lab-customers",
+          "title": "Customer Insight Researcher",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "benjaire-product-lab-scoring",
+          "title": "Product Scoring Analyst",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "benjaire-product-lab-brief",
+          "title": "Product Brief Writer",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        }
+      ],
+      "n8n_links": [
+        "n8n workflow: Benjaire · Product Discovery (draft, run by hand only)",
+        "n8n workflow: Commerce · Product Lab hand-off (published, the agent's shop tools)",
+        "n8n workflow: Atlas | Organizational Mission Orchestrator (published; runs her live mission research once its Business Operations step is published)"
+      ],
+      "memory_and_knowledge": {
+        "grants": [
+          "memory.retrieve",
+          "memory.write_working",
+          "memory.propose_operational",
+          "research.web_search",
+          "model.light",
+          "model.advanced",
+          "handoff.report",
+          "decision.record",
+          "improvement.propose"
+        ],
+        "memory_grants": [
+          "memory.retrieve",
+          "memory.write_working",
+          "memory.propose_operational"
+        ],
+        "stored": "9 rows in atlas.memory_items"
+      },
+      "trigger": "Schedule: 09:00 ET on the 1st of each month (task \"Monthly next-product report\")",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": null,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": "Switch the Monthly next-product report task off, or unpublish the Product Lab Lead agent, in n8n."
+      },
+      "collaborates_with": [
+        "agent-operations-lead",
+        "atlas-executive",
+        "commerce-operations-manager"
+      ],
+      "proposed_collaboration": [
+        "market-research"
+      ],
+      "capabilities": {
+        "research": "v",
+        "reasoning": "v",
+        "strategy": "v",
+        "decision": "v",
+        "workflow": "v",
+        "bi": "p",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "p",
+        "career": "-",
+        "comms": "v",
+        "reports": "v",
+        "data": "p",
+        "knowledge": "v",
+        "monitoring": "-",
+        "collab": "v"
+      },
+      "limitations": [
+        "Monthly; between runs only Khaneil's chat questions start it",
+        "Web research can be out of date or wrong; the brief is advice for Khaneil, not a decision",
+        "High reasoning plus memory on every run is its main cost",
+        "4 of 14 recorded runs failed",
+        "Product Lab hand-off to Sofia has waited since 2026-11-13",
+        "Highest token use per run in the workforce (597k prompt tokens on Dec 1)"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Research the best next template product for small agencies",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Score three product ideas with real shop sales",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Validate demand with a landing-page test",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/benjaire-com.yaml#benjaire-product-lab",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "market-research",
+      "name": "Nadia Ferreira",
+      "title": "Market & Growth Analyst",
+      "team": "Product & Growth",
+      "team_id": "product",
+      "catalog_type": "A",
+      "category": "business",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "paused",
+      "operational_status": "Partially operational",
+      "operational_key": "partial",
+      "evidence": [
+        "Owns Tech Accessories Price Watch: 5 runs to 2026-12-05, switched on in n8n while the catalog says paused",
+        "Owns Opportunity Scout: 100 GitHub runs, 37 in 7 days",
+        "Her own research runtime is not built (catalog runtime: Not built)"
+      ],
+      "mission": "Market and growth analyst for Benjaire: competitors, market size, audience and pricing, on demand. Owns Opportunity Scout. Its own research runtime is not built yet.",
+      "problem": "The Trade Desk needs the facts in one place before Khaneil decides.",
+      "why_it_exists": "Pricing and market facts should be gathered once, in one place, before anyone decides.",
+      "what_it_can_do_for_khaneil": "Weekly competitor price facts for tech accessories and scored earning ideas when the catalog changes; on-demand market research once built.",
+      "skills": [
+        "Public price collection (no model)",
+        "Week-on-week change brief",
+        "Revenue opportunity scoring (Opus, capped)"
+      ],
+      "responsibilities": [
+        "Own Opportunity Scout (scored earning ideas when the catalog changes)",
+        "Research competitors",
+        "market size",
+        "audiences and pricing on request (not built yet)"
+      ],
+      "intelligence": {
+        "model": "Planned to use Claude in Claude Code on the Mac",
+        "prompt_and_config": "No runtime of her own. Price Watch cXim3QOlgozbm4VW (no model); Opportunity Scout ops/opportunity-scout/scout.py (Opus).",
+        "framework": "Planned",
+        "runtime": "Not built"
+      },
+      "tools": [
+        "Atlas finance data"
+      ],
+      "permissions": [
+        "None yet; planned to use Robinhood read tools only"
+      ],
+      "inputs": [
+        "Robinhood quotes, earnings and news through read tools in Claude on the Mac"
+      ],
+      "outputs": [
+        "Daily brief"
+      ],
+      "workflows": [
+        {
+          "id": "tech-accessories-price-watch",
+          "title": "Market & Growth · Tech Accessories Price Watch",
+          "runtime": "n8n Cloud",
+          "catalog_status": "paused",
+          "evidence": "verified",
+          "runs_7d": 5,
+          "n8n": [
+            "cXim3QOlgozbm4VW"
+          ]
+        },
+        {
+          "id": "github-opportunity-scout",
+          "title": "Development · Revenue Opportunity Scout",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 37,
+          "n8n": []
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Planned: on-demand research, not built yet; owns Opportunity Scout",
+      "autonomy": {
+        "agent_level": 0,
+        "highest_owned_automation_level": 1,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "agent-operations-lead"
+      ],
+      "proposed_collaboration": [
+        "benjaire-product-lab"
+      ],
+      "capabilities": {
+        "research": "p",
+        "reasoning": "c",
+        "strategy": "c",
+        "decision": "p",
+        "workflow": "v",
+        "bi": "v",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "c",
+        "career": "-",
+        "comms": "-",
+        "reports": "v",
+        "data": "v",
+        "knowledge": "-",
+        "monitoring": "v",
+        "collab": "p"
+      },
+      "limitations": [
+        "Facts only; never recommends buying, selling or holding",
+        "Can never place orders",
+        "Catalog status paused while her automations run",
+        "Switching her on needs a 25th apartment (map change, asked 2026-12-05)",
+        "Facts only; never recommends trades"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Send this week's accessory price movements",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Size the market for agency reporting templates",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Profile the top five competitors' pricing pages",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#market-research",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "atlas-release-manager",
+      "name": "Daniel Okafor",
+      "title": "Engineering Director",
+      "team": "Engineering & Release",
+      "team_id": "engineering",
+      "catalog_type": "A",
+      "category": "engineering",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "active",
+      "operational_status": "Verified operational",
+      "operational_key": "verified",
+      "evidence": [
+        "Atlas CI 100 runs in 7 days, 3 failed (GitHub, atlas.agent_runs)",
+        "Benjaire site CI last ran 2026-11-17 (no changes since)"
+      ],
+      "mission": "Gets tested Atlas changes to Khaneil safely: every change is tested, failed jobs are re-run, ready pull requests are merged only when Khaneil asks, and the signed Mac update and web page are confirmed published. It has no model of its own yet; it works through the automations it owns.",
+      "problem": "Every merge is a production release to Khaneil's Mac and the web page, so testing, re-runs, merges and publish checks must all hold.",
+      "why_it_exists": "Every merge is a production release to your Mac and the web page.",
+      "what_it_can_do_for_khaneil": "Tests every change, re-runs failed jobs and merges a ready PR only when you ask, then confirms the signed update published.",
+      "skills": [
+        "CI gatekeeping",
+        "Signed release pipeline",
+        "Re-run and merge actions behind approval"
+      ],
+      "responsibilities": [
+        "Test every pull request and push",
+        "Build and test the Benjaire site on every change",
+        "Re-run failed jobs when Khaneil asks",
+        "Merge a ready pull request when Khaneil asks",
+        "Own Atlas Engineer for CI repairs once it is switched on"
+      ],
+      "intelligence": {
+        "model": "None of its own; each automation it owns keeps its own model and cap",
+        "prompt_and_config": "No model. .github/workflows/ci.yml; actions src-tauri/src/actions/rerun.rs, merge.rs.",
+        "framework": "Atlas owning agent (runs through its automations)",
+        "runtime": "Through its automations"
+      },
+      "tools": [
+        "Its automations"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "Pull requests and pushes",
+        "Khaneil's button presses in Atlas"
+      ],
+      "outputs": [
+        "The results of its automations"
+      ],
+      "workflows": [
+        {
+          "id": "atlas-ci",
+          "title": "Atlas · Test and Release Build",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 100,
+          "n8n": []
+        },
+        {
+          "id": "atlas-rerun-failed",
+          "title": "Atlas · Re-run Failed CI Jobs",
+          "runtime": "Inside the desktop app (Rust side)",
+          "catalog_status": "idle",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "atlas-merge-pr",
+          "title": "Atlas · Merge Approved Pull Request",
+          "runtime": "Inside the desktop app (Rust side)",
+          "catalog_status": "idle",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "benjaire-site-ci",
+          "title": "Benjaire Site · Build and Test",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "stale",
+          "runs_7d": 0,
+          "n8n": []
+        },
+        {
+          "id": "atlas-engineer",
+          "title": "Autonomous Software Engineer",
+          "runtime": "GitHub Actions (.github/workflows/atlas-engineer.yml), started by n8n for Atlas",
+          "catalog_status": "paused",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "IAtPkKS8fhFFsRWP",
+            "1k0B7tA9PACRgOMI"
+          ]
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [
+          "ENGINEERING_READ"
+        ],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "A pull request, a push to main, or Khaneil pressing a button in Atlas",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": 2,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "repo-intelligence"
+      ],
+      "proposed_collaboration": [
+        "atlas-engineering-review"
+      ],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "-",
+        "strategy": "-",
+        "decision": "p",
+        "workflow": "v",
+        "bi": "-",
+        "software": "v",
+        "infra": "v",
+        "security": "p",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "v",
+        "data": "-",
+        "knowledge": "-",
+        "monitoring": "v",
+        "collab": "p"
+      },
+      "limitations": [
+        "Acts only through the automations it owns; it has no model, schedule or credentials of its own",
+        "Every merge and signed release still needs Khaneil",
+        "Every merge and signed release needs you",
+        "Owns Atlas Engineer, which is off"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Tell me which open PRs are green and ready",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Re-run the failed jobs on a PR",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Repair a red main build automatically",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#atlas-release-manager",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "repo-intelligence",
+      "name": "Samuel Asante",
+      "title": "Repository Intelligence Specialist",
+      "team": "Engineering & Release",
+      "team_id": "engineering",
+      "catalog_type": "A",
+      "category": "data",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "idle",
+      "operational_status": "Partially operational",
+      "operational_key": "partial",
+      "evidence": [
+        "Owns Merge Flow: 89 runs in 7 days, none failed (GitHub)",
+        "Its own repository health reports run inside the Mac app with no server run log: not verified"
+      ],
+      "mission": "Reads one selected repository from GitHub (read-only) and asks Claude for a structured health report with verified facts kept separate from AI recommendations.",
+      "problem": "Repository health is spread across commits, CI, issues and alerts; this condenses it for one repository at a time.",
+      "why_it_exists": "Repository health is spread across commits, CI, issues and alerts.",
+      "what_it_can_do_for_khaneil": "A cited health report for one repository, with facts kept apart from recommendations, and merge lanes for every open PR.",
+      "skills": [
+        "Read-only GitHub fact collection",
+        "Cited structured assessment (Sonnet)",
+        "PR lane sorting (Merge Flow)"
+      ],
+      "responsibilities": [
+        "Own Merge Flow",
+        "which sorts open pull requests into lanes every 4 hours and after CI",
+        "Collect repository facts from GitHub read-only",
+        "Ask Claude for a structured assessment with its fixed instructions cached",
+        "Reuse the last assessment when the repository data is unchanged",
+        "Validate citations and drop ungrounded claims"
+      ],
+      "intelligence": {
+        "model": "claude-sonnet-5-5 by default; haiku-5-5 quick, opus-5-5 deep",
+        "prompt_and_config": "src-tauri/src/intel/mod.rs (fixed, cached instructions); Merge Flow ops/merge-flow/merge_flow.py (Opus brief).",
+        "framework": "Claude API (Messages, structured output)",
+        "runtime": "Inside the desktop app (Rust side)"
+      },
+      "tools": [
+        "GitHub REST API (read-only)",
+        "Anthropic Messages API",
+        "Merge Flow"
+      ],
+      "permissions": [
+        "GitHub REST API: GET only, allowlisted paths, the selected repository only",
+        "Anthropic Messages API (key in the macOS Keychain)",
+        "Reads and writes JSON files in the app data folder"
+      ],
+      "inputs": [
+        "One selected repository",
+        "GitHub token from Keychain",
+        "Anthropic API key from Keychain"
+      ],
+      "outputs": [
+        "Saved report shown in the Intel view"
+      ],
+      "workflows": [
+        {
+          "id": "github-merge-flow",
+          "title": "GitHub · Pull Request Merge Lanes",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 89,
+          "n8n": []
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [
+          "ENGINEERING_READ"
+        ],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Manual from a repository's panel; optional schedule, off by default",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": 1,
+        "approval": "Each run is started by Khaneil, or by a schedule Khaneil consented to",
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "atlas-engineering-review",
+        "atlas-release-manager"
+      ],
+      "proposed_collaboration": [],
+      "capabilities": {
+        "research": "c",
+        "reasoning": "c",
+        "strategy": "-",
+        "decision": "c",
+        "workflow": "v",
+        "bi": "-",
+        "software": "c",
+        "infra": "-",
+        "security": "c",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "c",
+        "data": "c",
+        "knowledge": "c",
+        "monitoring": "v",
+        "collab": "p"
+      },
+      "limitations": [
+        "Reads one repository per run",
+        "Sends repository data to Anthropic when run",
+        "One repository per run, Mac app only",
+        "Merge Flow runs on every CI run (overlap noted 2026-12-01)"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Health report for khaneilcampbell.com",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Which open PRs are blocked and why",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Weekly cross-repo health digest to the Library",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#repo-intelligence",
+        "src-tauri/src/intel/mod.rs",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "atlas-engineering-review",
+      "name": "Margaret Lindqvist",
+      "title": "Engineering Quality Reviewer",
+      "team": "Engineering & Release",
+      "team_id": "engineering",
+      "catalog_type": "A",
+      "category": "engineering",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "idle",
+      "operational_status": "Partially operational",
+      "operational_key": "partial",
+      "evidence": [
+        "Owns Design Token Check: 101 runs in 7 days, none failed",
+        "Owns Atlas QA (off); her own ecosystem review runs in the Mac app with no server run log: not verified"
+      ],
+      "mission": "Reviews the whole ecosystem at once (every catalog repository, its CI, dependencies and security settings, and the agents with their autonomy levels) and returns a scorecard, top risks, ranked recommendations and suggested tools. Recommends only.",
+      "problem": "Risks and gaps repeat across repositories and agents, and reviewing each repository alone misses the patterns.",
+      "why_it_exists": "Risks repeat across repositories; reviewing one at a time misses the pattern.",
+      "what_it_can_do_for_khaneil": "An ecosystem scorecard across every repository and agent: top risks, ranked recommendations, suggested tools.",
+      "skills": [
+        "Cross-repo review (Sonnet)",
+        "Dependabot, CODEOWNERS and branch-rule checks",
+        "Design token drift check"
+      ],
+      "responsibilities": [
+        "Own Design Consistency and Atlas QA",
+        "Gather facts for every catalog repository",
+        "reusing saved Repository Intelligence reports",
+        "Check Dependabot config",
+        "CODEOWNERS",
+        "branch rules and workflow files",
+        "Reuse the last review without calling Claude when only daily activity such as commit counts and push dates changed",
+        "Ask Claude for one structured review with its instructions and catalog cached",
+        "Validate citations and drop invented repositories or agents"
+      ],
+      "intelligence": {
+        "model": "claude-sonnet-5-5 by default; haiku-5-5 quick, opus-5-5 deep",
+        "prompt_and_config": "src-tauri/src/intel/review.rs; Design Consistency ops/design-consistency/design.py (Opus for findings).",
+        "framework": "Claude API (Messages, structured output)",
+        "runtime": "Inside the desktop app (Rust side)"
+      },
+      "tools": [
+        "GitHub REST API (read-only)",
+        "Anthropic Messages API"
+      ],
+      "permissions": [
+        "GitHub read-only (GET through the app's allowlist)",
+        "Anthropic API key from Keychain"
+      ],
+      "inputs": [
+        "The Atlas catalog",
+        "Saved repository reports",
+        "GitHub token from Keychain",
+        "Anthropic API key from Keychain"
+      ],
+      "outputs": [
+        "Saved review shown in Intel → Engineering review"
+      ],
+      "workflows": [
+        {
+          "id": "github-design-consistency",
+          "title": "Development · Design Token Check",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 101,
+          "n8n": []
+        },
+        {
+          "id": "atlas-qa",
+          "title": "Independent Quality Verification",
+          "runtime": "Atlas web site functions, reading GitHub with the site's read-only token",
+          "catalog_status": "paused",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "IAtPkKS8fhFFsRWP"
+          ]
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Run review button in Intel → Engineering review; optional weekly schedule, off by default",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": 2,
+        "approval": "Each run is started by Khaneil, or by a weekly schedule Khaneil consented to",
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "repo-intelligence"
+      ],
+      "proposed_collaboration": [
+        "atlas-release-manager"
+      ],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "c",
+        "strategy": "c",
+        "decision": "c",
+        "workflow": "-",
+        "bi": "-",
+        "software": "v",
+        "infra": "c",
+        "security": "c",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "c",
+        "data": "-",
+        "knowledge": "c",
+        "monitoring": "v",
+        "collab": "c"
+      },
+      "limitations": [
+        "Recommends only and changes nothing",
+        "Reads at most 30 repositories and 6 workflow files each",
+        "Sends catalog and repository facts to Anthropic when run",
+        "Recommends only",
+        "At most 30 repositories, 6 workflow files each"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Run the engineering review and list the top five risks",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Check every repo's branch protection",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Turn the top risk into a tracked task automatically",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#atlas-engineering-review",
+        "src-tauri/src/intel/review.rs",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "atlas-release-coordinator",
+      "name": "Hana Kobayashi",
+      "title": "Release Specialist",
+      "team": "Engineering & Release",
+      "team_id": "engineering",
+      "catalog_type": "A",
+      "category": "engineering",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "active",
+      "operational_status": "Configured, not verified",
+      "operational_key": "configured",
+      "evidence": [
+        "Published n8n chat agent xwPwuboturejm9hz; last session 2026-11-05 (31 days ago)"
+      ],
+      "mission": "n8n chat agent Khaneil asks about Atlas releases. Chat only, no tools, capped at $1 a month. Works with the Atlas Production Coordinator, which owns the merge and release path.",
+      "problem": "Release questions (what to ship first, which check to re-run, what blocks an update) need a careful answer from evidence, without anyone bypassing a gate.",
+      "why_it_exists": "Release questions need a careful, evidence-based answer without anyone bypassing a gate.",
+      "what_it_can_do_for_khaneil": "Answers 'what ships first, which check to re-run, what blocks the update' from evidence you paste into chat.",
+      "skills": [
+        "Release prioritization",
+        "Bottleneck finding",
+        "Version-bound approval walk-through"
+      ],
+      "responsibilities": [
+        "Rank production issues from supplied evidence",
+        "Name the review or CI bottleneck",
+        "Say which checks can be reused or must re-run",
+        "Walk a supplied draft through review and version-bound approval"
+      ],
+      "intelligence": {
+        "model": "claude-sonnet-5-5",
+        "prompt_and_config": "n8n Agent 'Release Coordinator' xwPwuboturejm9hz (Sonnet, chat only, no tools, $1 a month).",
+        "framework": "n8n Agent",
+        "runtime": "n8n Cloud"
+      },
+      "tools": [
+        "Claude (claude-sonnet-5-5)"
+      ],
+      "permissions": [
+        "None: the n8n agent has no tools; it answers in chat only"
+      ],
+      "inputs": [
+        "Issues, pull requests, CI results and drafts Khaneil pastes into chat"
+      ],
+      "outputs": [
+        "Chat answer: priority, bottleneck, next safe action"
+      ],
+      "workflows": [],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Khaneil asks it in n8n chat",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": null,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "atlas-production-coordinator"
+      ],
+      "proposed_collaboration": [],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "c",
+        "strategy": "-",
+        "decision": "c",
+        "workflow": "-",
+        "bi": "-",
+        "software": "c",
+        "infra": "c",
+        "security": "-",
+        "finance": "-",
+        "career": "-",
+        "comms": "c",
+        "reports": "c",
+        "data": "-",
+        "knowledge": "-",
+        "monitoring": "-",
+        "collab": "c"
+      },
+      "limitations": [
+        "Works only on what Khaneil pastes into its n8n chat; it cannot read GitHub itself",
+        "Drafts and checklists only; it cannot merge, tag or publish",
+        "Last used 2026-11-05, so its advice may lag recent pipeline changes",
+        "Cannot read GitHub itself",
+        "Stale: unused for a month"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Paste today's open PRs and ask for a ship order",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Ask what blocks the next Mac update",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Read CI and PRs directly instead of pasted text",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#atlas-release-coordinator",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "atlas-production-coordinator",
+      "name": "Tomás Herrera",
+      "title": "Production Operations Specialist",
+      "team": "Engineering & Release",
+      "team_id": "engineering",
+      "catalog_type": "A",
+      "category": "engineering",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "idle",
+      "operational_status": "Inactive or undefined",
+      "operational_key": "inactive",
+      "evidence": [
+        "Owns no automation since 2026-12-01; runs only on explicit request; no run recorded"
+      ],
+      "mission": "Owns the road from a merged change to Khaneil's installed update. It runs GitHub · Pull Request Merge Lanes, which sorts every open pull request into one lane and names the next move, and works with the Release Coordinator, the n8n chat agent Khaneil asks about releases. On request it prioritizes production issues, finds review and CI bottlenecks and recommends the shortest safe path, reusing valid check results and keeping web deployment apart from the Mac update. Never bypasses required checks, merges, or deploys; Khaneil still says \"merge\". Also coordinates a manual supplied-draft handoff through quality review, version-bound approval and local release preparation; that hosted workflow is fixture-only.",
+      "problem": "Merged changes only help once they reach Khaneil's installed Mac app and the web page, and the path there has many gates that are easy to stall on.",
+      "why_it_exists": "Merged changes only help once they reach the installed app and web page.",
+      "what_it_can_do_for_khaneil": "On request, verifies a deployment and the installed update and recommends the shortest safe path.",
+      "skills": [
+        "Deployment verification (declared)",
+        "Production review reports (declared)"
+      ],
+      "responsibilities": [
+        "Verify a deployment and the installed update on request",
+        "Answer release questions with the Release Specialist",
+        "Read Merge Flow lanes from Repository Intelligence instead of polling GitHub"
+      ],
+      "intelligence": {
+        "model": "None of its own; Merge Flow keeps its own Claude brief and cap, manual reviews use Claude Code on request",
+        "prompt_and_config": "ops/benjaire-production/team.py (deterministic runner); Claude Code on request.",
+        "framework": "Atlas owning agent + manual Python handoff + Claude Code review on request",
+        "runtime": "Local deterministic runner; manually dispatched fixture on GitHub Actions"
+      },
+      "tools": [
+        "Release Coordinator",
+        "Claude Code on request"
+      ],
+      "permissions": [
+        "Read supplied evidence",
+        "Produce a review report"
+      ],
+      "inputs": [
+        "Merge Flow lane summaries (owned by Repository Intelligence)",
+        "Evidence Khaneil supplies"
+      ],
+      "outputs": [
+        "Manual production review reports"
+      ],
+      "workflows": [],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Explicit user request only; no schedule",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": null,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "atlas-release-coordinator"
+      ],
+      "proposed_collaboration": [],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "c",
+        "strategy": "-",
+        "decision": "c",
+        "workflow": "-",
+        "bi": "-",
+        "software": "c",
+        "infra": "c",
+        "security": "-",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "c",
+        "data": "-",
+        "knowledge": "-",
+        "monitoring": "-",
+        "collab": "c"
+      },
+      "limitations": [
+        "Runs only when Khaneil asks; no schedule",
+        "Cannot merge or release on its own; Khaneil approves each step",
+        "Owns no automation since 2026-12-01; it has no model, schedule or credentials of its own",
+        "No schedule or runtime",
+        "Overlaps Daniel and Hana"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Verify the last main build reached the Mac and the web page",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Review production issues and rank them",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Explain the release path for a risky PR",
+          "needs_capability_not_built": false
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#atlas-production-coordinator",
+        "ops/benjaire-production/team.py",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "documentation-lead",
+      "name": "Eleanor Park",
+      "title": "Knowledge Engineer",
+      "team": "Engineering & Release",
+      "team_id": "engineering",
+      "catalog_type": "A",
+      "category": "data",
+      "building": "Agent Operations Center",
+      "project": "Agent Operations Center",
+      "catalog_status": "active",
+      "operational_status": "Partially operational",
+      "operational_key": "partial",
+      "evidence": [
+        "Docs check (hub-ci) 100 runs, last 2026-12-01",
+        "DOCX rendering is started by hand; Docs drift check kuVxMiuuUUZ5j5JG is a draft and not in the catalog"
+      ],
+      "mission": "Keeps every project's documents current: renders each project's Markdown to styled DOCX and checks every source renders on each change. It has no model of its own yet; it works through the automations it owns.",
+      "problem": "Project documents drift from their Markdown sources unless rendering and checks run on every change.",
+      "why_it_exists": "Documents drift from their sources unless rendering and checks run on every change.",
+      "what_it_can_do_for_khaneil": "Keeps project documentation rendering and, once the drift check is published, lists doc paths that no longer exist.",
+      "skills": [
+        "Markdown to DOCX rendering",
+        "Render checks on every change",
+        "Docs drift detection (draft)"
+      ],
+      "responsibilities": [
+        "Render project Markdown to DOCX",
+        "Check every source renders on each change",
+        "Flag a source that fails to render"
+      ],
+      "intelligence": {
+        "model": "None of its own; each automation it owns keeps its own model and cap",
+        "prompt_and_config": "No model. build_docs.py in the intelligence hub; drift check n8n draft.",
+        "framework": "Atlas owning agent (runs through its automations)",
+        "runtime": "Through its automations"
+      },
+      "tools": [
+        "Its automations"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "Project Markdown sources"
+      ],
+      "outputs": [
+        "The results of its automations"
+      ],
+      "workflows": [
+        {
+          "id": "docs-builder",
+          "title": "Docs · Render DOCX Documents",
+          "runtime": "Local",
+          "catalog_status": "idle",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "hub-ci",
+          "title": "Docs · Check and Render All",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 100,
+          "n8n": []
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [
+          "ENGINEERING_READ"
+        ],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "A pull request or push, or a manual render",
+      "autonomy": {
+        "agent_level": 0,
+        "highest_owned_automation_level": 0,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [],
+      "proposed_collaboration": [
+        "agent-operations-lead"
+      ],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "-",
+        "strategy": "-",
+        "decision": "-",
+        "workflow": "v",
+        "bi": "-",
+        "software": "p",
+        "infra": "-",
+        "security": "-",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "p",
+        "data": "p",
+        "knowledge": "p",
+        "monitoring": "p",
+        "collab": "-"
+      },
+      "limitations": [
+        "Acts only through the automations it owns; it has no model, schedule or credentials of its own",
+        "DOCX rendering is still started by hand",
+        "Rendering is manual",
+        "Library files are only self-reports (activation sprint)"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "List Atlas docs that reference missing files",
+          "needs_capability_not_built": true
+        },
+        {
+          "task": "Render the project docs to DOCX",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Keep this report's evidence paths checked monthly",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/project-intelligence-hub.yaml#documentation-lead",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "atlas-health-monitor",
+      "name": "Priya Raman",
+      "title": "Reliability & Security Director",
+      "team": "Reliability & Security",
+      "team_id": "reliability",
+      "catalog_type": "A",
+      "category": "infrastructure",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "active",
+      "operational_status": "Verified operational",
+      "operational_key": "verified",
+      "evidence": [
+        "System Health Check 11 runs in 7 days, all succeeded; Haiku explanation worked 2026-12-05 ($0.0007)",
+        "Agent Self-Reports 143 runs, 11 failed (last failure 2026-12-02); Missed Run Check 7, Flow errors 11",
+        "Run recorder put 1,015 runs into atlas.agent_runs on 2026-12-05"
+      ],
+      "mission": "Knows whether Atlas itself is healthy: counts the data Atlas reads, and keeps one organized list of everything on the map. It has no model of its own yet; it works through the automations it owns.",
+      "problem": "Atlas reports on everything else, so a broken Atlas signal, stale data or an out-of-date map list would mislead every tab.",
+      "why_it_exists": "Atlas reports on everything else, so a broken signal or stale data would mislead every tab.",
+      "what_it_can_do_for_khaneil": "Daily health check of n8n, CI and the site; flags failed or missed runs; collects every agent's self-report and run history.",
+      "skills": [
+        "Health checks with capped Haiku explanations",
+        "Missed-run detection",
+        "Agent self-reports and run recording",
+        "Incident grouping, read-only playbooks"
+      ],
+      "responsibilities": [
+        "Email ops when a Flow or Shop workflow fails",
+        "Flag scheduled workflows that did not run on time",
+        "Count catalog data every 3 hours",
+        "Keep the map inventory list current",
+        "Group verified operational events into incidents",
+        "Run and verify approved read-only recovery playbooks"
+      ],
+      "intelligence": {
+        "model": "None of its own; each automation it owns keeps its own model and cap",
+        "prompt_and_config": "ops/health-check/engine.cjs (fixed rules, Haiku under $0.05); self-reports catalog/workspace/self-reports.yaml.",
+        "framework": "Atlas owning agent (runs through its automations)",
+        "runtime": "Through its automations"
+      },
+      "tools": [
+        "Its automations"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "The catalog and map inventory"
+      ],
+      "outputs": [
+        "The results of its automations",
+        "Incidents and recovery logs in Mission Control"
+      ],
+      "workflows": [
+        {
+          "id": "dataset-census",
+          "title": "Atlas · Data Freshness Count",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "atlas-system-health-check",
+          "title": "Atlas · System Health Check",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 11,
+          "n8n": [
+            "dNjG5zzqCdRsxTbM"
+          ]
+        },
+        {
+          "id": "atlas-data-inventory",
+          "title": "Atlas · Map Inventory Sheet",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": [
+            "Hua0wdGB5WSDjSGB"
+          ]
+        },
+        {
+          "id": "agent-self-reports",
+          "title": "Data Intelligence · Agent Self-Reports",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 136,
+          "n8n": [
+            "SBtrX3tY3OKT8qzn"
+          ]
+        },
+        {
+          "id": "benjaire-flow-errors",
+          "title": "Benjaire Ops · Workflow Failure Alerts",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 11,
+          "n8n": [
+            "F4A9rMTqPZunNoqb"
+          ]
+        },
+        {
+          "id": "benjaire-flow-missed-runs",
+          "title": "Benjaire Ops · Missed Run Check",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 7,
+          "n8n": [
+            "u3B7KFesmHzyEimO"
+          ]
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [
+          "ENGINEERING_READ"
+        ],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Its automations run every 3 hours and daily",
+      "autonomy": {
+        "agent_level": 1,
+        "highest_owned_automation_level": 1,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [
+        "agent-operations-lead",
+        "benjaire-inquiry-manager",
+        "benjaire-shop-manager"
+      ],
+      "proposed_collaboration": [
+        "atlas-executive",
+        "soc-detection-lead"
+      ],
+      "capabilities": {
+        "research": "-",
+        "reasoning": "p",
+        "strategy": "-",
+        "decision": "p",
+        "workflow": "v",
+        "bi": "-",
+        "software": "-",
+        "infra": "v",
+        "security": "p",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "v",
+        "data": "v",
+        "knowledge": "p",
+        "monitoring": "v",
+        "collab": "p"
+      },
+      "limitations": [
+        "Acts only through the automations it owns; it has no model, schedule or credentials of its own",
+        "Reports health; it does not repair anything",
+        "Reports; does not repair",
+        "n8n retains about 1.6 days of executions, so weekly jobs look unverified"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Today's health findings, ranked",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Which agents missed their expected run this week",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Open an engineering task for each repeat failure",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#atlas-health-monitor",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "soc-detection-lead",
+      "name": "Connor Walsh",
+      "title": "Cybersecurity Specialist",
+      "team": "Reliability & Security",
+      "team_id": "reliability",
+      "catalog_type": "A",
+      "category": "security",
+      "building": "Security & Infrastructure Center",
+      "project": "Security & Infrastructure Center",
+      "catalog_status": "active",
+      "operational_status": "Verified operational",
+      "operational_key": "verified",
+      "evidence": [
+        "Security Data Sheet 9 runs in 7 days, all succeeded (last 2026-12-05 12:00 UTC)",
+        "SOC lab CI last ran 2026-11-23; detection search and case notes run by hand"
+      ],
+      "mission": "Owns the brute-force detection lab: the detection search for repeated failed logons, the case notes written from its results, and the tests that keep both working. It has no model of its own yet; it works through the automations it owns.",
+      "problem": "The detection, its case notes and its tests need one owner so the lab stays working and documented.",
+      "why_it_exists": "Security alerts and the detection lab need one owner so findings are seen and the lab keeps working.",
+      "what_it_can_do_for_khaneil": "Daily read-only sweep of GitHub security alerts, branch protection and CI into the Security Data sheet; brute-force detection lab on request.",
+      "skills": [
+        "GitHub alert and branch-rule sweep",
+        "Splunk brute-force detection (SPL)",
+        "Case notes"
+      ],
+      "responsibilities": [
+        "Flag repeated failed logons from one source",
+        "Write case notes from the results",
+        "Test the detection and case notes on every change",
+        "Keep the Atlas Security Data sheet of GitHub alerts current"
+      ],
+      "intelligence": {
+        "model": "None of its own; each automation it owns keeps its own model and cap",
+        "prompt_and_config": "No model. n8n ArdLbnah1KgzAh7B; queries/brute_force_detection.spl; soc_automation.py.",
+        "framework": "Atlas owning agent (runs through its automations)",
+        "runtime": "Through its automations"
+      },
+      "tools": [
+        "Its automations"
+      ],
+      "permissions": [
+        "None of its own; it acts only through the permissions listed on each automation it owns"
+      ],
+      "inputs": [
+        "Windows Security events in Splunk"
+      ],
+      "outputs": [
+        "The results of its automations"
+      ],
+      "workflows": [
+        {
+          "id": "soc-case-notes",
+          "title": "SOC · Write Case Notes",
+          "runtime": "Lab VM (manual)",
+          "catalog_status": "idle",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "bruteforce-detection",
+          "title": "SOC · Brute Force Detection Search",
+          "runtime": "Splunk Enterprise (lab)",
+          "catalog_status": "idle",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "soc-lab-ci",
+          "title": "SOC · Lint and Test",
+          "runtime": "GitHub-hosted runner",
+          "catalog_status": "active",
+          "evidence": "stale",
+          "runs_7d": 0,
+          "n8n": []
+        },
+        {
+          "id": "connor-security-sheet",
+          "title": "SOC · Security Data Sheet",
+          "runtime": "n8n Cloud",
+          "catalog_status": "active",
+          "evidence": "verified",
+          "runs_7d": 9,
+          "n8n": [
+            "ArdLbnah1KgzAh7B"
+          ]
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Khaneil runs the detection and case notes; tests run on every change",
+      "autonomy": {
+        "agent_level": 0,
+        "highest_owned_automation_level": 0,
+        "approval": null,
+        "risk": "low",
+        "kill_switch": null
+      },
+      "collaborates_with": [],
+      "proposed_collaboration": [
+        "atlas-health-monitor"
+      ],
+      "capabilities": {
+        "research": "p",
+        "reasoning": "-",
+        "strategy": "-",
+        "decision": "-",
+        "workflow": "v",
+        "bi": "-",
+        "software": "-",
+        "infra": "p",
+        "security": "v",
+        "finance": "-",
+        "career": "-",
+        "comms": "-",
+        "reports": "v",
+        "data": "v",
+        "knowledge": "-",
+        "monitoring": "v",
+        "collab": "-"
+      },
+      "limitations": [
+        "Acts only through the automations it owns; it has no model, schedule or credentials of its own",
+        "Detection and case notes are still run by hand",
+        "Detection and case notes are manual",
+        "Findings don't flow into Priya's incidents yet"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "List open Dependabot and code-scanning alerts across repos",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Check branch protection on every repo",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Correlate alerts into an incident with a fix PR",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/splunk-bruteforce-detection-lab.yaml#soc-detection-lead",
+        "src/catalog/essentialRoles.ts"
+      ]
+    },
+    {
+      "id": "trade-desk",
+      "name": "Marcus Reid",
+      "title": "Financial Intelligence Analyst",
+      "team": "Financial Intelligence",
+      "team_id": "finance",
+      "catalog_type": "A",
+      "category": "business",
+      "building": "Atlas Command Center",
+      "project": "Atlas Command Center",
+      "catalog_status": "idle",
+      "operational_status": "Configured, not verified",
+      "operational_key": "configured",
+      "evidence": [
+        "Profile study runs in the Mac app after each sync; no server run log",
+        "Trading is off: Robinhood order tools are denied in ~/.claude/settings.json (catalog)"
+      ],
+      "mission": "Studies Khaneil's investment profile after each sync, read only and never advice. Also the only trading seat, off until Khaneil switches trading on: Agentic account only, within $80 a week.",
+      "problem": "Agent trades need one accountable seat, held to fixed limits and recorded every time.",
+      "why_it_exists": "Agent trades need one accountable seat held to fixed limits and recorded every time.",
+      "what_it_can_do_for_khaneil": "Read-only study of your investment profile after each sync; later, orders you direct within $80 a week in the Agentic account only.",
+      "skills": [
+        "Investment profile study (no advice)",
+        "Risk and limits checks",
+        "Trade journal"
+      ],
+      "responsibilities": [
+        "Study the investment profile after each sync",
+        "Place orders Khaneil directs in the Agentic account",
+        "Run the Risk and Limits check before each order",
+        "Write each order to the trade journal"
+      ],
+      "intelligence": {
+        "model": "Claude, in Khaneil's Claude Code session",
+        "prompt_and_config": "Claude in your Claude Code session; rules in src/finance/tradingDesk.ts and investmentProfile.ts.",
+        "framework": "Claude Code on Khaneil's Mac",
+        "runtime": "In the Atlas Mac app (profile study); trading only in Khaneil's Claude Code session on the Mac"
+      },
+      "tools": [
+        "Atlas finance data"
+      ],
+      "permissions": [
+        "Robinhood order tools for the Agentic account only, once Khaneil removes the deny rules; none today",
+        "Writes the trade journal file in Atlas's app data folder on the Mac"
+      ],
+      "inputs": [
+        "Khaneil's instructions in Claude Code",
+        "The latest account snapshot"
+      ],
+      "outputs": [
+        "Profile study in the Investment Operations Center",
+        "Trade journal entries"
+      ],
+      "workflows": [
+        {
+          "id": "investment-operations",
+          "title": "Portfolio Sync",
+          "runtime": "In the Atlas Mac app, when the building is opened or Refresh is pressed",
+          "catalog_status": "paused",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "investment-profile-study",
+          "title": "Investment Profile Study",
+          "runtime": "In the Atlas Mac app, when the Investment Operations Center opens or Refresh is pressed",
+          "catalog_status": "idle",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "trading-risk-limits",
+          "title": "Risk and Limits",
+          "runtime": "In the Atlas Mac app and in the Trade Desk's check before each order",
+          "catalog_status": "paused",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "trade-journal",
+          "title": "Trade Journal",
+          "runtime": "In the Atlas Mac app, when the building is opened or Refresh is pressed",
+          "catalog_status": "paused",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        },
+        {
+          "id": "trading-reporting",
+          "title": "Trading Reporting",
+          "runtime": "In the Atlas Mac app, when the Trading desk opens",
+          "catalog_status": "paused",
+          "evidence": "none",
+          "runs_7d": null,
+          "n8n": []
+        }
+      ],
+      "n8n_links": [],
+      "memory_and_knowledge": {
+        "grants": [],
+        "memory_grants": [],
+        "stored": "0 rows in atlas.memory_items"
+      },
+      "trigger": "Profile study each time the Investment Operations Center opens after a sync; trading off while the Robinhood order tools are denied in ~/.claude/settings.json",
+      "autonomy": {
+        "agent_level": 0,
+        "highest_owned_automation_level": 0,
+        "approval": null,
+        "risk": "high",
+        "kill_switch": "Keep the Robinhood order tools in the deny list in ~/.claude/settings.json on the Mac (they are denied today); turning Robinhood trade approvals on makes every order wait for Khaneil in the Robinhood app."
+      },
+      "collaborates_with": [],
+      "proposed_collaboration": [
+        "benjaire-ops-monitor"
+      ],
+      "capabilities": {
+        "research": "c",
+        "reasoning": "c",
+        "strategy": "-",
+        "decision": "c",
+        "workflow": "b",
+        "bi": "-",
+        "software": "-",
+        "infra": "-",
+        "security": "-",
+        "finance": "c",
+        "career": "-",
+        "comms": "-",
+        "reports": "c",
+        "data": "c",
+        "knowledge": "-",
+        "monitoring": "c",
+        "collab": "-"
+      },
+      "limitations": [
+        "Never trades outside the Agentic account",
+        "Never exceeds $80 of agent trades in 7 days, stocks and ETFs only",
+        "Never recommends what to buy, sell or hold, and never moves money",
+        "Trading blocked on purpose",
+        "Never recommends buy, sell or hold; never moves money"
+      ],
+      "suggested_tasks": [
+        {
+          "task": "Summarize my portfolio's concentration after the latest sync",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Check a proposed order against the risk limits",
+          "needs_capability_not_built": false
+        },
+        {
+          "task": "Place a directed order in the Agentic account",
+          "needs_capability_not_built": true
+        }
+      ],
+      "source_refs": [
+        "catalog/ai-ops-atlas.yaml#trade-desk",
+        "src/finance/tradingDesk.ts",
+        "src/catalog/essentialRoles.ts"
+      ]
+    }
+  ],
+  "automations": [
+    {
+      "id": "atlas-ci",
+      "title": "Atlas · Test and Release Build",
+      "owned_by": "atlas-release-manager",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 100
+    },
+    {
+      "id": "atlas-rerun-failed",
+      "title": "Atlas · Re-run Failed CI Jobs",
+      "owned_by": "atlas-release-manager",
+      "catalog_status": "idle",
+      "type": "C",
+      "runtime": "Inside the desktop app (Rust side)",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "atlas-merge-pr",
+      "title": "Atlas · Merge Approved Pull Request",
+      "owned_by": "atlas-release-manager",
+      "catalog_status": "idle",
+      "type": "C",
+      "runtime": "Inside the desktop app (Rust side)",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "dataset-census",
+      "title": "Atlas · Data Freshness Count",
+      "owned_by": "atlas-health-monitor",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "atlas-system-health-check",
+      "title": "Atlas · System Health Check",
+      "owned_by": "atlas-health-monitor",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 11
+    },
+    {
+      "id": "atlas-data-inventory",
+      "title": "Atlas · Map Inventory Sheet",
+      "owned_by": "atlas-health-monitor",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "n8n Cloud",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "agent-self-reports",
+      "title": "Data Intelligence · Agent Self-Reports",
+      "owned_by": "atlas-health-monitor",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 136
+    },
+    {
+      "id": "investment-operations",
+      "title": "Portfolio Sync",
+      "owned_by": "trade-desk",
+      "catalog_status": "paused",
+      "type": "B",
+      "runtime": "In the Atlas Mac app, when the building is opened or Refresh is pressed",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "investment-profile-study",
+      "title": "Investment Profile Study",
+      "owned_by": "trade-desk",
+      "catalog_status": "idle",
+      "type": "B",
+      "runtime": "In the Atlas Mac app, when the Investment Operations Center opens or Refresh is pressed",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "trading-risk-limits",
+      "title": "Risk and Limits",
+      "owned_by": "trade-desk",
+      "catalog_status": "paused",
+      "type": "C",
+      "runtime": "In the Atlas Mac app and in the Trade Desk's check before each order",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "trade-journal",
+      "title": "Trade Journal",
+      "owned_by": "trade-desk",
+      "catalog_status": "paused",
+      "type": "C",
+      "runtime": "In the Atlas Mac app, when the building is opened or Refresh is pressed",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "trading-reporting",
+      "title": "Trading Reporting",
+      "owned_by": "trade-desk",
+      "catalog_status": "paused",
+      "type": "C",
+      "runtime": "In the Atlas Mac app, when the Trading desk opens",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "tech-accessories-price-watch",
+      "title": "Market & Growth · Tech Accessories Price Watch",
+      "owned_by": "market-research",
+      "catalog_status": "paused",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 5
+    },
+    {
+      "id": "benjaire-contact-worker",
+      "title": "Inquiries · Contact Form Check",
+      "owned_by": "benjaire-inquiry-manager",
+      "catalog_status": "active",
+      "type": "E",
+      "runtime": "Cloudflare Workers",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "benjaire-flow-intake",
+      "title": "Inquiries · Classify and Save Inquiry",
+      "owned_by": "benjaire-inquiry-manager",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "n8n Cloud",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "benjaire-inquiry-to-client",
+      "title": "Inquiries · Draft Reply and Follow-ups",
+      "owned_by": "benjaire-inquiry-manager",
+      "catalog_status": "idle",
+      "type": "C",
+      "runtime": "AI Ops Atlas site (Cloudflare Pages + D1) and app",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "benjaire-site-ci",
+      "title": "Benjaire Site · Build and Test",
+      "owned_by": "atlas-release-manager",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "stale",
+      "runs_7d": 0
+    },
+    {
+      "id": "benjaire-flow-errors",
+      "title": "Benjaire Ops · Workflow Failure Alerts",
+      "owned_by": "atlas-health-monitor",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 11
+    },
+    {
+      "id": "benjaire-flow-status",
+      "title": "Inquiries · Client Status Updates",
+      "owned_by": "benjaire-inquiry-manager",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "benjaire-flow-reminders",
+      "title": "Inquiries · Unanswered Reply Reminder",
+      "owned_by": "benjaire-inquiry-manager",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 15
+    },
+    {
+      "id": "benjaire-flow-digest",
+      "title": "Inquiries · Monday Digest Email",
+      "owned_by": "benjaire-inquiry-manager",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 1
+    },
+    {
+      "id": "benjaire-flow-missed-runs",
+      "title": "Benjaire Ops · Missed Run Check",
+      "owned_by": "atlas-health-monitor",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 7
+    },
+    {
+      "id": "benjaire-shop-delivery",
+      "title": "Shop · Starter Kit Delivery",
+      "owned_by": "benjaire-shop-manager",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "benjaire-shop-follow-ups",
+      "title": "Shop · Buyer Follow-up Emails",
+      "owned_by": "benjaire-shop-manager",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 41
+    },
+    {
+      "id": "site-audit",
+      "title": "Portfolio · Page Quality Audit",
+      "owned_by": "site-builder",
+      "catalog_status": "idle",
+      "type": "C",
+      "runtime": "Local",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "security-check",
+      "title": "Portfolio · Security Policy Check",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 1
+    },
+    {
+      "id": "site-ci",
+      "title": "Portfolio · Build and Test",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 1
+    },
+    {
+      "id": "site-checks",
+      "title": "Portfolio · Links and Accessibility",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 2
+    },
+    {
+      "id": "site-codeql",
+      "title": "Portfolio · Code Scanning",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 2
+    },
+    {
+      "id": "site-workflow-lint",
+      "title": "Portfolio · Workflow Lint",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 1
+    },
+    {
+      "id": "nina-website-reliability",
+      "title": "Portfolio · Website Reliability Monitor",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 70
+    },
+    {
+      "id": "nina-engineering-operations",
+      "title": "Portfolio · Engineering Operations",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 4
+    },
+    {
+      "id": "nina-portfolio-sync",
+      "title": "Portfolio · Portfolio Synchronization",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 3
+    },
+    {
+      "id": "nina-career-alignment",
+      "title": "Portfolio · Career Opportunity Optimization",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 5
+    },
+    {
+      "id": "nina-website-experience",
+      "title": "Portfolio · Website Experience Engineering",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 2
+    },
+    {
+      "id": "nina-brand-consistency",
+      "title": "Portfolio · Professional Brand Intelligence",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 2
+    },
+    {
+      "id": "nina-weekly-report",
+      "title": "Portfolio · Weekly Executive Report",
+      "owned_by": "site-builder",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 1
+    },
+    {
+      "id": "career-execution",
+      "title": "Career Application Coordinator",
+      "owned_by": "career-studio-lead",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 8
+    },
+    {
+      "id": "career-opportunity-studio",
+      "title": "Career Opportunity Researcher",
+      "owned_by": "career-studio-lead",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "github-merge-flow",
+      "title": "GitHub · Pull Request Merge Lanes",
+      "owned_by": "repo-intelligence",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 89
+    },
+    {
+      "id": "github-opportunity-scout",
+      "title": "Development · Revenue Opportunity Scout",
+      "owned_by": "market-research",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 37
+    },
+    {
+      "id": "github-design-consistency",
+      "title": "Development · Design Token Check",
+      "owned_by": "atlas-engineering-review",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 101
+    },
+    {
+      "id": "commerce-loop",
+      "title": "Commerce · Draft Product and Designs",
+      "owned_by": "commerce-operations-manager",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 2
+    },
+    {
+      "id": "shopify-publisher",
+      "title": "Commerce · Approve and Publish Product",
+      "owned_by": "commerce-operations-manager",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "none",
+      "runs_7d": 0
+    },
+    {
+      "id": "order-delivery",
+      "title": "Commerce · Deliver Buyer Template",
+      "owned_by": "commerce-operations-manager",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "sales-sync",
+      "title": "Commerce · Shop Page and Weekly Sales",
+      "owned_by": "commerce-operations-manager",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 1
+    },
+    {
+      "id": "atlas-sales-feed",
+      "title": "Commerce · Stripe Sales Sync",
+      "owned_by": "commerce-operations-manager",
+      "catalog_status": "active",
+      "type": "C",
+      "runtime": "n8n Cloud",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "commerce-tests",
+      "title": "Commerce · Pipeline Tests",
+      "owned_by": "commerce-operations-manager",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "stale",
+      "runs_7d": 0
+    },
+    {
+      "id": "docs-builder",
+      "title": "Docs · Render DOCX Documents",
+      "owned_by": "documentation-lead",
+      "catalog_status": "idle",
+      "type": "C",
+      "runtime": "Local",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "hub-ci",
+      "title": "Docs · Check and Render All",
+      "owned_by": "documentation-lead",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "verified",
+      "runs_7d": 100
+    },
+    {
+      "id": "agent-registry-sync",
+      "title": "Agent Ops · Registry Sheet Sync",
+      "owned_by": "agent-operations-lead",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 2
+    },
+    {
+      "id": "atlas-agent-factory",
+      "title": "Agent Ops · New Agent Proposals",
+      "owned_by": "agent-operations-lead",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 1
+    },
+    {
+      "id": "atlas-step-runner",
+      "title": "Agent Ops · Workflow Step Runner",
+      "owned_by": "agent-operations-lead",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "n8n Cloud",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "atlas-task-writer",
+      "title": "Agent Ops · Database Task Writer",
+      "owned_by": "agent-operations-lead",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 5
+    },
+    {
+      "id": "soc-case-notes",
+      "title": "SOC · Write Case Notes",
+      "owned_by": "soc-detection-lead",
+      "catalog_status": "idle",
+      "type": "C",
+      "runtime": "Lab VM (manual)",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "bruteforce-detection",
+      "title": "SOC · Brute Force Detection Search",
+      "owned_by": "soc-detection-lead",
+      "catalog_status": "idle",
+      "type": "C",
+      "runtime": "Splunk Enterprise (lab)",
+      "evidence": "none",
+      "runs_7d": null
+    },
+    {
+      "id": "soc-lab-ci",
+      "title": "SOC · Lint and Test",
+      "owned_by": "soc-detection-lead",
+      "catalog_status": "active",
+      "type": "D",
+      "runtime": "GitHub-hosted runner",
+      "evidence": "stale",
+      "runs_7d": 0
+    },
+    {
+      "id": "connor-security-sheet",
+      "title": "SOC · Security Data Sheet",
+      "owned_by": "soc-detection-lead",
+      "catalog_status": "active",
+      "type": "B",
+      "runtime": "n8n Cloud",
+      "evidence": "verified",
+      "runs_7d": 9
+    }
+  ]
+}

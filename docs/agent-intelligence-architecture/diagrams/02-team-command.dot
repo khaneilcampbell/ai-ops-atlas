@@ -1,0 +1,16 @@
+digraph d {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=LR; ranksep=0.35; nodesep=0.12;
+"agent-operations-lead" [label=<<b>Yusuf Demir</b><br/><font point-size="9" color="#475569">Chief of Staff</font>> shape=box style="rounded,filled" fillcolor="#D7F7FB" color="#10B981" penwidth=2.6 ];
+"agent-registry-sync" [label=<Registry Sheet Sync<br/><font point-size="8" color="#475569">2 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"agent-operations-lead" -> "agent-registry-sync";
+"atlas-agent-factory" [label=<New Agent Proposals<br/><font point-size="8" color="#475569">1 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"agent-operations-lead" -> "atlas-agent-factory";
+"atlas-step-runner" [label=<Workflow Step Runner<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"agent-operations-lead" -> "atlas-step-runner";
+"atlas-task-writer" [label=<Database Task Writer<br/><font point-size="8" color="#475569">5 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"agent-operations-lead" -> "atlas-task-writer";
+}

@@ -1,0 +1,79 @@
+digraph c {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+layout=dot; rankdir=LR; nodesep=0.22; ranksep=1.0; splines=true; compound=true;
+"khaneil" [label=<<b>Khaneil</b><br/><font point-size="8">human-in-the-loop</font>> shape=box style="rounded,filled" fillcolor="#0B1B33" fontcolor="white"];
+subgraph cluster_c_command { label=<<b>ATLAS COMMAND CENTER</b>> fontsize=8.5 fontcolor="#475569" style="rounded,filled" fillcolor="#F1FCFD" color="#22D3EE";
+"agent-operations-lead" [label=<<b>Yusuf Demir</b><br/><font point-size="9" color="#475569">Chief of Staff</font>> shape=box style="rounded,filled" fillcolor="#D7F7FB" color="#10B981" penwidth=2.6 ];
+}
+subgraph cluster_c_executive { label=<<b>EXECUTIVE DIVISION (ORCHESTRATION)</b>> fontsize=8.5 fontcolor="#475569" style="rounded,filled" fillcolor="#F3FBFE" color="#38BDF8";
+"atlas-executive" [label=<<b>Atlas Executive</b><br/><font point-size="9" color="#475569">Executive Intelligence Director</font>> shape=box style="rounded,filled" fillcolor="#DBF3FD" color="#F59E0B" penwidth=2.6 ];
+"atlas-engineer" [label=<<b>Atlas Engineer</b><br/><font point-size="9" color="#475569">Autonomous Software Engineer</font>> shape=box style="rounded,filled" fillcolor="#DBF3FD" color="#3B82F6" penwidth=2.6 ];
+"atlas-qa" [label=<<b>Atlas QA</b><br/><font point-size="9" color="#475569">Independent Quality Verification</font>> shape=box style="rounded,filled" fillcolor="#DBF3FD" color="#3B82F6" penwidth=2.6 ];
+}
+subgraph cluster_c_career { label=<<b>PERSONAL &amp; CAREER</b>> fontsize=8.5 fontcolor="#475569" style="rounded,filled" fillcolor="#F9F8FE" color="#A78BFA";
+"career-studio-lead" [label=<<b>Grace Mwangi</b><br/><font point-size="9" color="#475569">Personal &amp; Career Strategist</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#F59E0B" penwidth=2.6 ];
+"development-hub-lead" [label=<<b>Elijah Brooks</b><br/><font point-size="9" color="#475569">Professional Development Specialist</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#64748B" penwidth=2.6 ];
+"github-profile-manager" [label=<<b>Jordan Reyes</b><br/><font point-size="9" color="#475569">Professional Brand Manager</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#10B981" penwidth=2.6 ];
+"site-builder" [label=<<b>Nina Petrova</b><br/><font point-size="9" color="#475569">Personal Website Engineer</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#10B981" penwidth=2.6 ];
+}
+subgraph cluster_c_business { label=<<b>BUSINESS OPERATIONS</b>> fontsize=8.5 fontcolor="#475569" style="rounded,filled" fillcolor="#FEF9F0" color="#F59E0B";
+"commerce-operations-manager" [label=<<b>Sofia Mendes</b><br/><font point-size="9" color="#475569">Business Operations Director</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#F59E0B" penwidth=2.6 ];
+"benjaire-ops-monitor" [label=<<b>Andre Thompson</b><br/><font point-size="9" color="#475569">Business Performance Analyst</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#64748B" penwidth=2.6 ];
+"benjaire-inquiry-manager" [label=<<b>Claire Dubois</b><br/><font point-size="9" color="#475569">Client Relations Specialist</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#10B981" penwidth=2.6 ];
+"benjaire-shop-manager" [label=<<b>Mateo Rossi</b><br/><font point-size="9" color="#475569">Commerce Specialist</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#10B981" penwidth=2.6 ];
+}
+subgraph cluster_c_product { label=<<b>PRODUCT &amp; GROWTH</b>> fontsize=8.5 fontcolor="#475569" style="rounded,filled" fillcolor="#F2FCF8" color="#34D399";
+"benjaire-product-lab" [label=<<b>Leila Haddad</b><br/><font point-size="9" color="#475569">Product Innovation Lead</font>> shape=box style="rounded,filled" fillcolor="#DAF7EC" color="#10B981" penwidth=2.6 ];
+"market-research" [label=<<b>Nadia Ferreira</b><br/><font point-size="9" color="#475569">Market &amp; Growth Analyst</font>> shape=box style="rounded,filled" fillcolor="#DAF7EC" color="#F59E0B" penwidth=2.6 ];
+}
+subgraph cluster_c_engineering { label=<<b>ENGINEERING &amp; RELEASE</b>> fontsize=8.5 fontcolor="#475569" style="rounded,filled" fillcolor="#F5F9FE" color="#60A5FA";
+"atlas-release-manager" [label=<<b>Daniel Okafor</b><br/><font point-size="9" color="#475569">Engineering Director</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#10B981" penwidth=2.6 ];
+"repo-intelligence" [label=<<b>Samuel Asante</b><br/><font point-size="9" color="#475569">Repository Intelligence Specialist</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#F59E0B" penwidth=2.6 ];
+"atlas-engineering-review" [label=<<b>Margaret Lindqvist</b><br/><font point-size="9" color="#475569">Engineering Quality Reviewer</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#F59E0B" penwidth=2.6 ];
+"atlas-release-coordinator" [label=<<b>Hana Kobayashi</b><br/><font point-size="9" color="#475569">Release Specialist</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#3B82F6" penwidth=2.6 ];
+"atlas-production-coordinator" [label=<<b>Tomás Herrera</b><br/><font point-size="9" color="#475569">Production Operations Specialist</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#64748B" penwidth=2.6 ];
+"documentation-lead" [label=<<b>Eleanor Park</b><br/><font point-size="9" color="#475569">Knowledge Engineer</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#F59E0B" penwidth=2.6 ];
+}
+subgraph cluster_c_reliability { label=<<b>RELIABILITY &amp; SECURITY</b>> fontsize=8.5 fontcolor="#475569" style="rounded,filled" fillcolor="#FEF6F6" color="#F87171";
+"atlas-health-monitor" [label=<<b>Priya Raman</b><br/><font point-size="9" color="#475569">Reliability &amp; Security Director</font>> shape=box style="rounded,filled" fillcolor="#FDE5E5" color="#10B981" penwidth=2.6 ];
+"soc-detection-lead" [label=<<b>Connor Walsh</b><br/><font point-size="9" color="#475569">Cybersecurity Specialist</font>> shape=box style="rounded,filled" fillcolor="#FDE5E5" color="#10B981" penwidth=2.6 ];
+}
+subgraph cluster_c_finance { label=<<b>FINANCIAL INTELLIGENCE</b>> fontsize=8.5 fontcolor="#475569" style="rounded,filled" fillcolor="#FEFBF0" color="#FACC15";
+"trade-desk" [label=<<b>Marcus Reid</b><br/><font point-size="9" color="#475569">Financial Intelligence Analyst</font>> shape=box style="rounded,filled" fillcolor="#FEF5D4" color="#3B82F6" penwidth=2.6 ];
+}
+"khaneil" -> "agent-operations-lead" [color="#0891B2" style=solid penwidth=2.2 label="mission ATLAS-002"];
+"agent-operations-lead" -> "benjaire-product-lab" [color="#0891B2" style=solid penwidth=2.2 label="research.competitors"];
+"benjaire-product-lab" -> "agent-operations-lead" [color="#10B981" style=solid penwidth=2.2 label="results handoff"];
+"agent-operations-lead" -> "khaneil" [color="#0B1B33" style=solid penwidth=2.2 label="report approval"];
+"atlas-executive" -> "benjaire-product-lab" [color="#2563EB" style=solid penwidth=2.2 label="Orchestrator exec 1590"];
+"atlas-health-monitor" -> "benjaire-inquiry-manager" [color="#F87171" style=solid penwidth=2.2 label="error + missed-run alerts"];
+"atlas-health-monitor" -> "benjaire-shop-manager" [color="#F87171" style=solid penwidth=2.2 label="missed-run check"];
+"atlas-release-manager" -> "repo-intelligence" [color="#F59E0B" style=solid penwidth=2.2 label="CI → Merge Flow"];
+"atlas-health-monitor" -> "agent-operations-lead" [color="#10B981" style=solid penwidth=2.2 label="self-reports, run history"];
+"agent-operations-lead" -> "khaneil" [color="#0B1B33" style=solid penwidth=2.2 label="Agent Factory email"];
+"market-research" -> "agent-operations-lead" [color="#F59E0B" style=solid penwidth=1.0 label="Task desk tickets"];
+"atlas-executive" -> "atlas-engineer" [color="#0891B2" style=solid penwidth=1.0 label="CI repair task"];
+"atlas-engineer" -> "atlas-qa" [color="#8B5CF6" style=solid penwidth=1.0 label="change → QA"];
+"atlas-qa" -> "khaneil" [color="#0B1B33" style=solid penwidth=1.0 label="risky change"];
+"atlas-engineering-review" -> "repo-intelligence" [color="#10B981" style=solid penwidth=1.0 label="reuses repo reports"];
+"atlas-production-coordinator" -> "atlas-release-coordinator" [color="#10B981" style=solid penwidth=1.0 label="release Q&A"];
+"benjaire-product-lab" -> "commerce-operations-manager" [color="#0891B2" style=solid penwidth=1.0 label="hand-off waiting since Nov 13"];
+"commerce-operations-manager" -> "khaneil" [color="#0B1B33" style=solid penwidth=2.2 label="publish approval"];
+"career-studio-lead" -> "khaneil" [color="#0B1B33" style=solid penwidth=2.2 label="draft review email"];
+"benjaire-ops-monitor" -> "commerce-operations-manager" [color="#10B981" style=solid penwidth=1.0 label="risk notes"];
+"development-hub-lead" -> "career-studio-lead" [color="#10B981" style=solid penwidth=1.0 label="skill gaps"];
+"atlas-release-manager" -> "khaneil" [color="#0B1B33" style=solid penwidth=2.2 label="merge + signing"];
+"atlas-health-monitor" -> "atlas-executive" [color="#F59E0B" style=dashed penwidth=1.2 label="incident → repair goal"];
+"soc-detection-lead" -> "atlas-health-monitor" [color="#F59E0B" style=dashed penwidth=1.2 label="alerts → incidents"];
+"market-research" -> "benjaire-product-lab" [color="#10B981" style=dashed penwidth=1.2 label="price facts"];
+"commerce-operations-manager" -> "benjaire-inquiry-manager" [color="#0891B2" style=dashed penwidth=1.2 label="launch announcement"];
+"career-studio-lead" -> "site-builder" [color="#0891B2" style=dashed penwidth=1.2 label="target-role requirements"];
+"site-builder" -> "github-profile-manager" [color="#10B981" style=dashed penwidth=1.2 label="shared brand facts"];
+"career-studio-lead" -> "development-hub-lead" [color="#0891B2" style=dashed penwidth=1.2 label="learning plan"];
+"benjaire-ops-monitor" -> "trade-desk" [color="#10B981" style=dashed penwidth=1.2 label="business cash view"];
+"documentation-lead" -> "agent-operations-lead" [color="#10B981" style=dashed penwidth=1.2 label="doc drift tasks"];
+"atlas-engineering-review" -> "atlas-release-manager" [color="#8B5CF6" style=dashed penwidth=1.2 label="risk → task"];
+}

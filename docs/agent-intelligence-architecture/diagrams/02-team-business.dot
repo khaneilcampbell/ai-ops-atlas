@@ -1,0 +1,39 @@
+digraph d {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=LR; ranksep=0.35; nodesep=0.12;
+"commerce-operations-manager" [label=<<b>Sofia Mendes</b><br/><font point-size="9" color="#475569">Business Operations Director</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#F59E0B" penwidth=2.6 ];
+"commerce-loop" [label=<Draft Product and Designs<br/><font point-size="8" color="#475569">2 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"commerce-operations-manager" -> "commerce-loop";
+"shopify-publisher" [label=<Approve and Publish Product<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"commerce-operations-manager" -> "shopify-publisher";
+"order-delivery" [label=<Deliver Buyer Template<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"commerce-operations-manager" -> "order-delivery";
+"sales-sync" [label=<Shop Page and Weekly Sales<br/><font point-size="8" color="#475569">1 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"commerce-operations-manager" -> "sales-sync";
+"atlas-sales-feed" [label=<Stripe Sales Sync<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"commerce-operations-manager" -> "atlas-sales-feed";
+"commerce-tests" [label=<Pipeline Tests<br/><font point-size="8" color="#475569">older runs only</font>> shape=box style="rounded" color="#F59E0B" penwidth=1.6 fontsize=9];
+"commerce-operations-manager" -> "commerce-tests";
+"benjaire-ops-monitor" [label=<<b>Andre Thompson</b><br/><font point-size="9" color="#475569">Business Performance Analyst</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#64748B" penwidth=2.6 ];
+"benjaire-inquiry-manager" [label=<<b>Claire Dubois</b><br/><font point-size="9" color="#475569">Client Relations Specialist</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#10B981" penwidth=2.6 ];
+"benjaire-contact-worker" [label=<Contact Form Check<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"benjaire-inquiry-manager" -> "benjaire-contact-worker";
+"benjaire-flow-intake" [label=<Classify and Save Inquiry<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"benjaire-inquiry-manager" -> "benjaire-flow-intake";
+"benjaire-inquiry-to-client" [label=<Draft Reply and Follow-ups<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"benjaire-inquiry-manager" -> "benjaire-inquiry-to-client";
+"benjaire-flow-status" [label=<Client Status Updates<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"benjaire-inquiry-manager" -> "benjaire-flow-status";
+"benjaire-flow-reminders" [label=<Unanswered Reply Reminder<br/><font point-size="8" color="#475569">15 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"benjaire-inquiry-manager" -> "benjaire-flow-reminders";
+"benjaire-flow-digest" [label=<Monday Digest Email<br/><font point-size="8" color="#475569">1 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"benjaire-inquiry-manager" -> "benjaire-flow-digest";
+"benjaire-shop-manager" [label=<<b>Mateo Rossi</b><br/><font point-size="9" color="#475569">Commerce Specialist</font>> shape=box style="rounded,filled" fillcolor="#FDEDD3" color="#10B981" penwidth=2.6 ];
+"benjaire-shop-delivery" [label=<Shop · Starter Kit Delivery<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"benjaire-shop-manager" -> "benjaire-shop-delivery";
+"benjaire-shop-follow-ups" [label=<Shop · Buyer Follow-up Emails<br/><font point-size="8" color="#475569">41 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"benjaire-shop-manager" -> "benjaire-shop-follow-ups";
+}

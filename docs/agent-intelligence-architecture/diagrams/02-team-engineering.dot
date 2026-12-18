@@ -1,0 +1,29 @@
+digraph d {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=LR; ranksep=0.35; nodesep=0.12;
+"atlas-release-manager" [label=<<b>Daniel Okafor</b><br/><font point-size="9" color="#475569">Engineering Director</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#10B981" penwidth=2.6 ];
+"atlas-ci" [label=<Atlas · Test and Release Build<br/><font point-size="8" color="#475569">100 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"atlas-release-manager" -> "atlas-ci";
+"atlas-rerun-failed" [label=<Atlas · Re-run Failed CI Jobs<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"atlas-release-manager" -> "atlas-rerun-failed";
+"atlas-merge-pr" [label=<Atlas · Merge Approved Pull Request<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"atlas-release-manager" -> "atlas-merge-pr";
+"benjaire-site-ci" [label=<Benjaire Site · Build and Test<br/><font point-size="8" color="#475569">older runs only</font>> shape=box style="rounded" color="#F59E0B" penwidth=1.6 fontsize=9];
+"atlas-release-manager" -> "benjaire-site-ci";
+"repo-intelligence" [label=<<b>Samuel Asante</b><br/><font point-size="9" color="#475569">Repository Intelligence Specialist</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#F59E0B" penwidth=2.6 ];
+"github-merge-flow" [label=<GitHub · Pull Request Merge Lanes<br/><font point-size="8" color="#475569">89 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"repo-intelligence" -> "github-merge-flow";
+"atlas-engineering-review" [label=<<b>Margaret Lindqvist</b><br/><font point-size="9" color="#475569">Engineering Quality Reviewer</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#F59E0B" penwidth=2.6 ];
+"github-design-consistency" [label=<Development · Design Token Check<br/><font point-size="8" color="#475569">101 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"atlas-engineering-review" -> "github-design-consistency";
+"atlas-release-coordinator" [label=<<b>Hana Kobayashi</b><br/><font point-size="9" color="#475569">Release Specialist</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#3B82F6" penwidth=2.6 ];
+"atlas-production-coordinator" [label=<<b>Tomás Herrera</b><br/><font point-size="9" color="#475569">Production Operations Specialist</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#64748B" penwidth=2.6 ];
+"documentation-lead" [label=<<b>Eleanor Park</b><br/><font point-size="9" color="#475569">Knowledge Engineer</font>> shape=box style="rounded,filled" fillcolor="#E2EEFE" color="#F59E0B" penwidth=2.6 ];
+"docs-builder" [label=<Render DOCX Documents<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"documentation-lead" -> "docs-builder";
+"hub-ci" [label=<Check and Render All<br/><font point-size="8" color="#475569">100 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"documentation-lead" -> "hub-ci";
+}

@@ -1,0 +1,18 @@
+digraph d {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=LR; ranksep=0.35; nodesep=0.12;
+"trade-desk" [label=<<b>Marcus Reid</b><br/><font point-size="9" color="#475569">Financial Intelligence Analyst</font>> shape=box style="rounded,filled" fillcolor="#FEF5D4" color="#3B82F6" penwidth=2.6 ];
+"investment-operations" [label=<Portfolio Sync<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"trade-desk" -> "investment-operations";
+"investment-profile-study" [label=<Investment Profile Study<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"trade-desk" -> "investment-profile-study";
+"trading-risk-limits" [label=<Risk and Limits<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"trade-desk" -> "trading-risk-limits";
+"trade-journal" [label=<Trade Journal<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"trade-desk" -> "trade-journal";
+"trading-reporting" [label=<Trading Reporting<br/><font point-size="8" color="#475569">no run record</font>> shape=box style="rounded" color="#94A3B8" penwidth=1.6 fontsize=9];
+"trade-desk" -> "trading-reporting";
+}

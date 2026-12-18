@@ -1,0 +1,24 @@
+digraph s {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=TB; nodesep=0.5; ranksep=0.42;
+"khaneil" [label=<<b>Khaneil</b>> shape=box style="rounded,filled" fillcolor="#0B1B33" fontcolor="white"];
+"OUT" [label="Outcome: a shortlisted role, an aligned site and profile, and fact-cited application drafts you send yourself" shape=note style=filled fillcolor="#ECFEFF" color="#0891B2" fontsize=9 width=2.4];
+"OUT2" [label="Atlas Task Center" shape=cylinder style=filled fillcolor="#F1F5F9" fontsize=9];
+"site-builder" [label=<<b>Nina Petrova</b><br/><font point-size="9" color="#475569">Personal Website Engineer</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#10B981" penwidth=2.6 ];
+"career-studio-lead" [label=<<b>Grace Mwangi</b><br/><font point-size="9" color="#475569">Personal &amp; Career Strategist</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#F59E0B" penwidth=2.6 ];
+"github-profile-manager" [label=<<b>Jordan Reyes</b><br/><font point-size="9" color="#475569">Professional Brand Manager</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#10B981" penwidth=2.6 ];
+"development-hub-lead" [label=<<b>Elijah Brooks</b><br/><font point-size="9" color="#475569">Professional Development Specialist</font>> shape=box style="rounded,filled" fillcolor="#EFEAFE" color="#64748B" penwidth=2.6 ];
+"khaneil" -> "career-studio-lead" [label="1. job links + profile" color="#F59E0B" style=solid penwidth=1.6];
+"career-studio-lead" -> "khaneil" [label="2. ranked shortlist + resume reference" color="#F59E0B" style=solid penwidth=1.6];
+"career-studio-lead" -> "development-hub-lead" [label="3. skill gaps of top role" color="#94A3B8" style=dashed penwidth=1.2];
+"development-hub-lead" -> "khaneil" [label="4. learning plan" color="#94A3B8" style=dashed penwidth=1.2];
+"career-studio-lead" -> "site-builder" [label="5. requirements list" color="#94A3B8" style=dashed penwidth=1.2];
+"site-builder" -> "khaneil" [label="6. site PR tuned to role" color="#F59E0B" style=solid penwidth=1.6];
+"site-builder" -> "github-profile-manager" [label="7. featured projects" color="#94A3B8" style=dashed penwidth=1.2];
+"github-profile-manager" -> "OUT" [label="8. README refreshed daily" color="#10B981" style=solid penwidth=2.0];
+"khaneil" -> "career-studio-lead" [label="9. pick role → draft" color="#10B981" style=solid penwidth=2.0];
+"career-studio-lead" -> "OUT" [label="10. tailored resume, cover note, recruiter msg (you send)" color="#10B981" style=solid penwidth=2.0];
+}

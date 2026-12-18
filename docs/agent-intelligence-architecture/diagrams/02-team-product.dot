@@ -1,0 +1,23 @@
+digraph d {
+graph [fontname="Inter" fontsize=11 bgcolor="transparent" pad=0.2 nodesep=0.25 ranksep=0.45];
+node [fontname="Inter" fontsize=10 color="#475569" fontcolor="#0B1B33"];
+edge [fontname="Inter" fontsize=8 color="#94A3B8" fontcolor="#475569" arrowsize=0.6];
+
+rankdir=LR; ranksep=0.35; nodesep=0.12;
+"benjaire-product-lab" [label=<<b>Leila Haddad</b><br/><font point-size="9" color="#475569">Product Innovation Lead</font>> shape=box style="rounded,filled" fillcolor="#DAF7EC" color="#10B981" penwidth=2.6 ];
+"benjaire-product-lab-research" [label=<Market Research Analyst<br/><font point-size="8" color="#475569">skill inside the agent</font>> shape=box style="rounded" color="#34D399" penwidth=1.6 fontsize=9];
+"benjaire-product-lab" -> "benjaire-product-lab-research";
+"benjaire-product-lab-competitors" [label=<Competitor Analyst<br/><font point-size="8" color="#475569">skill inside the agent</font>> shape=box style="rounded" color="#34D399" penwidth=1.6 fontsize=9];
+"benjaire-product-lab" -> "benjaire-product-lab-competitors";
+"benjaire-product-lab-customers" [label=<Customer Insight Researcher<br/><font point-size="8" color="#475569">skill inside the agent</font>> shape=box style="rounded" color="#34D399" penwidth=1.6 fontsize=9];
+"benjaire-product-lab" -> "benjaire-product-lab-customers";
+"benjaire-product-lab-scoring" [label=<Product Scoring Analyst<br/><font point-size="8" color="#475569">skill inside the agent</font>> shape=box style="rounded" color="#34D399" penwidth=1.6 fontsize=9];
+"benjaire-product-lab" -> "benjaire-product-lab-scoring";
+"benjaire-product-lab-brief" [label=<Product Brief Writer<br/><font point-size="8" color="#475569">skill inside the agent</font>> shape=box style="rounded" color="#34D399" penwidth=1.6 fontsize=9];
+"benjaire-product-lab" -> "benjaire-product-lab-brief";
+"market-research" [label=<<b>Nadia Ferreira</b><br/><font point-size="9" color="#475569">Market &amp; Growth Analyst</font>> shape=box style="rounded,filled" fillcolor="#DAF7EC" color="#F59E0B" penwidth=2.6 ];
+"tech-accessories-price-watch" [label=<Market &amp; Growth · Tech Accessories Price Watch<br/><font point-size="8" color="#475569">5 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"market-research" -> "tech-accessories-price-watch";
+"github-opportunity-scout" [label=<Development · Revenue Opportunity Scout<br/><font point-size="8" color="#475569">37 runs / 7d</font>> shape=box style="rounded" color="#10B981" penwidth=1.6 fontsize=9];
+"market-research" -> "github-opportunity-scout";
+}

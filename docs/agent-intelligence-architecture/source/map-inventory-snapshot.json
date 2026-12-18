@@ -1,0 +1,491 @@
+{
+ "generated_at": "2026-12-06T05:52:46.230Z",
+ "commit": "",
+ "agents": {
+  "atlas-ci": {
+   "building": "Atlas Command Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "repo-intelligence": {
+   "building": "Atlas Command Center",
+   "kind": "AI agent",
+   "status": "idle"
+  },
+  "atlas-engineering-review": {
+   "building": "Atlas Command Center",
+   "kind": "AI agent",
+   "status": "idle"
+  },
+  "atlas-rerun-failed": {
+   "building": "Atlas Command Center",
+   "kind": "Automation",
+   "status": "idle"
+  },
+  "atlas-merge-pr": {
+   "building": "Atlas Command Center",
+   "kind": "Automation",
+   "status": "idle"
+  },
+  "atlas-executive": {
+   "building": "Atlas Command Center",
+   "kind": "Automation",
+   "status": "paused"
+  },
+  "atlas-engineer": {
+   "building": "Atlas Command Center",
+   "kind": "Automation",
+   "status": "paused"
+  },
+  "atlas-qa": {
+   "building": "Atlas Command Center",
+   "kind": "Automation",
+   "status": "paused"
+  },
+  "atlas-production-coordinator": {
+   "building": "Atlas Command Center",
+   "kind": "AI agent",
+   "status": "idle"
+  },
+  "atlas-release-coordinator": {
+   "building": "Atlas Command Center",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "dataset-census": {
+   "building": "Data Intelligence Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "atlas-system-health-check": {
+   "building": "Atlas Command Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "atlas-data-inventory": {
+   "building": "Data Intelligence Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "agent-self-reports": {
+   "building": "Data Intelligence Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "investment-operations": {
+   "building": "Investment Operations Center",
+   "kind": "Automation",
+   "status": "paused"
+  },
+  "investment-profile-study": {
+   "building": "Investment Operations Center",
+   "kind": "Automation",
+   "status": "idle"
+  },
+  "trade-desk": {
+   "building": "Atlas Command Center",
+   "kind": "AI agent",
+   "status": "idle"
+  },
+  "trading-risk-limits": {
+   "building": "Investment Operations Center",
+   "kind": "Automation",
+   "status": "paused"
+  },
+  "trade-journal": {
+   "building": "Investment Operations Center",
+   "kind": "Automation",
+   "status": "paused"
+  },
+  "trading-reporting": {
+   "building": "Investment Operations Center",
+   "kind": "Automation",
+   "status": "paused"
+  },
+  "market-research": {
+   "building": "Atlas Command Center",
+   "kind": "AI agent",
+   "status": "paused"
+  },
+  "tech-accessories-price-watch": {
+   "building": "Atlas Command Center",
+   "kind": "Automation",
+   "status": "paused"
+  },
+  "atlas-release-manager": {
+   "building": "Atlas Command Center",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "atlas-health-monitor": {
+   "building": "Atlas Command Center",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "benjaire-contact-worker": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-flow-intake": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-inquiry-to-client": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "idle"
+  },
+  "benjaire-site-ci": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-product-lab": {
+   "building": "Product & Growth Studio",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "benjaire-product-lab-research": {
+   "building": "Product & Growth Studio",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "benjaire-product-lab-competitors": {
+   "building": "Product & Growth Studio",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "benjaire-product-lab-customers": {
+   "building": "Product & Growth Studio",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "benjaire-product-lab-scoring": {
+   "building": "Product & Growth Studio",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "benjaire-product-lab-brief": {
+   "building": "Product & Growth Studio",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "benjaire-flow-errors": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-flow-status": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-flow-reminders": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-flow-digest": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-flow-missed-runs": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-shop-delivery": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-shop-follow-ups": {
+   "building": "Vantor Motors",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "benjaire-inquiry-manager": {
+   "building": "Business Operations Center",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "benjaire-shop-manager": {
+   "building": "Business Operations Center",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "benjaire-ops-monitor": {
+   "building": "Business Operations Center",
+   "kind": "AI agent",
+   "status": "idle"
+  },
+  "site-builder": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "site-audit": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "idle"
+  },
+  "security-check": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "site-ci": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "site-checks": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "site-codeql": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "site-workflow-lint": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "nina-website-reliability": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "nina-engineering-operations": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "nina-portfolio-sync": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "nina-career-alignment": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "nina-website-experience": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "nina-brand-consistency": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "nina-weekly-report": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "career-studio-lead": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "career-execution": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "career-opportunity-studio": {
+   "building": "Projects & Portfolio Studio",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "github-merge-flow": {
+   "building": "AI Engineering & Research Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "github-opportunity-scout": {
+   "building": "AI Engineering Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "github-design-consistency": {
+   "building": "AI Engineering Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "github-profile-manager": {
+   "building": "AI Engineering Center",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "development-hub-lead": {
+   "building": "AI Engineering Center",
+   "kind": "AI agent",
+   "status": "idle"
+  },
+  "commerce-loop": {
+   "building": "Product Marketplace",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "niche-scout": {
+   "building": "Product & Growth Tower",
+   "kind": "AI agent",
+   "status": "retired"
+  },
+  "market-analyst": {
+   "building": "Product Marketplace",
+   "kind": "AI agent",
+   "status": "retired"
+  },
+  "brand-strategist": {
+   "building": "Product Marketplace",
+   "kind": "AI agent",
+   "status": "retired"
+  },
+  "visual-director": {
+   "building": "Product & Growth Tower",
+   "kind": "AI agent",
+   "status": "retired"
+  },
+  "copy-strategist": {
+   "building": "Product Marketplace",
+   "kind": "AI agent",
+   "status": "retired"
+  },
+  "launch-planner": {
+   "building": "Product & Growth Tower",
+   "kind": "AI agent",
+   "status": "retired"
+  },
+  "canva-mockups": {
+   "building": "Product Marketplace",
+   "kind": "Automation",
+   "status": "retired"
+  },
+  "shopify-publisher": {
+   "building": "Product & Growth Tower",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "seo-maintainer": {
+   "building": "Product & Growth Tower",
+   "kind": "Automation",
+   "status": "retired"
+  },
+  "health-report": {
+   "building": "Product & Growth Tower",
+   "kind": "Automation",
+   "status": "retired"
+  },
+  "order-delivery": {
+   "building": "Product & Growth Tower",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "sales-sync": {
+   "building": "Product & Growth Tower",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "atlas-sales-feed": {
+   "building": "Product & Growth Tower",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "email-digest": {
+   "building": "Product & Growth Tower",
+   "kind": "Automation",
+   "status": "retired"
+  },
+  "db-backup": {
+   "building": "Product & Growth Tower",
+   "kind": "Automation",
+   "status": "retired"
+  },
+  "commerce-tests": {
+   "building": "Product Marketplace",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "commerce-operations-manager": {
+   "building": "Product & Growth Tower",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "docs-builder": {
+   "building": "Agent Operations Center",
+   "kind": "Automation",
+   "status": "idle"
+  },
+  "hub-ci": {
+   "building": "Agent Operations Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "agent-registry-sync": {
+   "building": "Agent Operations Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "atlas-agent-factory": {
+   "building": "Agent Operations Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "atlas-step-runner": {
+   "building": "Agent Operations Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "atlas-task-writer": {
+   "building": "Agent Operations Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "agent-operations-lead": {
+   "building": "Agent Operations Center",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "documentation-lead": {
+   "building": "Agent Operations Center",
+   "kind": "AI agent",
+   "status": "active"
+  },
+  "soc-case-notes": {
+   "building": "Security & Infrastructure Center",
+   "kind": "Automation",
+   "status": "idle"
+  },
+  "bruteforce-detection": {
+   "building": "Security & Infrastructure Center",
+   "kind": "Automation",
+   "status": "idle"
+  },
+  "soc-lab-ci": {
+   "building": "Security & Infrastructure Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "connor-security-sheet": {
+   "building": "Security & Infrastructure Center",
+   "kind": "Automation",
+   "status": "active"
+  },
+  "soc-detection-lead": {
+   "building": "Security & Infrastructure Center",
+   "kind": "AI agent",
+   "status": "active"
+  }
+ }
+}
