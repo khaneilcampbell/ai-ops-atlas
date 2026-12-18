@@ -39,8 +39,13 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  missing" #3, 2026-12-17; pinned test 3456). Built on 8827f56c (#742's launch drafts adapter), so this pin
  *  includes it. Rollback: publish 8827f56c.
  *  b6332dd9 (on top of 8827f56c launch drafts and 134fcff4 fact check) puts Stripe-verified sales, the
- *  agent's earlier send-back reasons and Atlas's lessons in the prompt; pinned test 3461. Rollback: 134fcff4. */
-const BUSINESS_OPS_VERSION = "b6332dd9-4732-4d77-a6d1-6d10396c176b";
+ *  agent's earlier send-back reasons and Atlas's lessons in the prompt; pinned test 3461. Rollback: 134fcff4.
+ *  Later live versions were published from the Mac session (6bfd7ef5, then 8183dcbe: make step, computed costing,
+ *  self-check, review corrections, 4000-token floor; see #741 #743 #746).
+ *  70b7c176 (Khaneil, 2026-12-17 "fix all other gaps") raises the output ceiling from 5000 to 8000 tokens: the
+ *  ATLAS-008 viability step wrote over 6,000 output tokens with web search and was cut off three times
+ *  (executions 3483-3485). Only that line changed. Rollback: publish 8183dcbe. */
+const BUSINESS_OPS_VERSION = "70b7c176-75f3-4951-b0c3-ea2479ff91f7";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },

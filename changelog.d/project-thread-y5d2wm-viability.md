@@ -1,0 +1,1 @@
+- 2026-12-18 · Revenue mission steps can now write longer answers, so the viability step stops getting cut off halfway, and Atlas now shows the heartbeat timer as deployed (#PR)
