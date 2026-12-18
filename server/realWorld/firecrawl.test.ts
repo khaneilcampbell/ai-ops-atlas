@@ -170,4 +170,12 @@ describe("cleanText", () => {
     expect(c.truncated).toBe(true);
     expect(c.text.length).toBe(40);
   });
+
+  it("leaves no comment or script opener, even nested or unclosed", () => {
+    for (const raw of ["<scr<script></script>ipt>alert(1)</script>", "<!<!--x-->-- hidden", "a <SCRIPT src=x> b", "c <!-- never closed"]) {
+      const { text } = cleanText(raw);
+      expect(text).not.toMatch(/<!--|<\/?script/i);
+    }
+    expect(cleanText("keep <b>bold</b> and a < b").text).toBe("keep <b>bold</b> and a < b");
+  });
 });

@@ -85,9 +85,16 @@ const INJECTION = /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|
 
 /** Removes hidden comments, invisible characters and inline data; caps the length; counts instruction-like lines. */
 export function cleanText(raw: string, max = L.maxMarkdownChars): { text: string; truncated: boolean; injectionSignals: number } {
-  let t = raw
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|noscript|template)[\s\S]*?<\/\1>/gi, "")
+  // Strip until nothing changes, so pieces that rejoin after a pass ("<scr<script></script>ipt>") are
+  // removed too; then defuse any opener left without its closer, so no comment or script survives.
+  let t = raw;
+  for (let prev = ""; prev !== t; ) {
+    prev = t;
+    t = t.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, "");
+  }
+  t = t
+    .replace(/<!--/g, "&lt;!--")
+    .replace(/<(\/?)(script|style|noscript|template)\b/gi, "&lt;$1$2")
     .replace(INVISIBLE, "")
     .replace(/!\[[^\]]*\]\(data:[^)]*\)/g, "[inline image removed]")
     .replace(/\(data:[^)]{100,}\)/g, "(inline data removed)")
