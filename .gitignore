@@ -30,3 +30,4 @@ design-consistency-*.json
 atlas-inventory.json
 atlas-context/
 node_modules
+evals/promptfoo/.build/
