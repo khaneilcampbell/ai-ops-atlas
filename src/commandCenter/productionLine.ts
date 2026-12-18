@@ -8,6 +8,7 @@ import type { MissionTaskView, MissionView } from "../missions/types";
 import { TERMINAL_MISSION_STATES, TERMINAL_TASK_STATES } from "../missions/types";
 import type { StoredGoalRow } from "../strategy/stored";
 import type { PendingApprovalRow } from "../strategy/decisions";
+import type { DecisionView } from "../decisions/types";
 import type { Source } from "./today";
 import { formatDateTime } from "../lib/timezone";
 
@@ -63,6 +64,8 @@ export interface ProductionLine {
   running: RunningMission[];
   watchouts: Watchout[];
   missing: string[];
+  /** Decisions waiting on Khaneil's approval, so the Approve stage can open them first. */
+  waitingDecisions: number;
 }
 
 export interface LineInputs {
@@ -70,6 +73,10 @@ export interface LineInputs {
   goals: Source<StoredGoalRow>;
   missions: Source<MissionView>;
   approvals: Source<PendingApprovalRow>;
+  /** Decisions: the ones awaiting approval wait on Khaneil, as in Today's "What needs you". */
+  decisions: Source<DecisionView>;
+  /** GitHub re-run proposals waiting in "Awaiting your approval". */
+  reruns: number;
 }
 
 const HOUR = 3_600_000;
@@ -189,6 +196,9 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
 
   const gates = ms ? ms.filter((m) => m.state === "AWAITING_APPROVAL").length + openTasks.filter((t) => t.state === "awaiting_approval").length : null;
   const approvals = i.approvals.ok ? i.approvals.rows.length : 0;
+  const waitingDecisions = i.decisions.ok ? i.decisions.rows.filter((d) => d.state === "awaiting_approval").length : 0;
+  const waiting = gates === null ? null : gates + approvals + waitingDecisions + i.reruns;
+  const unreadApprovals = [i.approvals.ok ? "" : "Compass approvals", i.decisions.ok ? "" : "decisions"].filter(Boolean);
   const runningMs = ms?.filter((m) => m.state === "RUNNING" || m.state === "APPROVED" || m.state === "BLOCKED" || m.state === "PAUSED") ?? [];
   const reviewing = openTasks.filter((t) => t.kind === "review" && working(t));
   const inReview = count((m) => m.state === "REVIEW");
@@ -202,11 +212,28 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
   const stages: Stage[] = [
     { id: "goal", label: "Goal", count: active, note: goals ? `active ${active === 1 ? "goal" : "goals"}${proposed ? ` · ${proposed} proposed` : ""}` : unread(i.goals.ok ? "" : i.goals.why), live: false },
     { id: "plan", label: "Plan", count: count((m) => m.state === "DRAFT" || m.state === "PLANNING"), note: ms ? "missions being planned" : unread("missions"), live: false },
-    { id: "approve", label: "Approve", count: gates === null ? null : gates + approvals, note: gates === null ? unread("missions") : `waiting on you${approvals ? ` · ${approvals} from Compass` : ""}`, live: (gates ?? 0) + approvals > 0 },
+    {
+      id: "approve",
+      label: "Approve",
+      count: waiting,
+      note:
+        gates === null
+          ? unread("missions")
+          : [
+              "waiting on you",
+              waitingDecisions ? plural(waitingDecisions, "decision") : "",
+              approvals ? `${approvals} from Compass` : "",
+              i.reruns ? plural(i.reruns, "re-run") : "",
+              unreadApprovals.length ? `${unreadApprovals.join(" and ")} can't be read here` : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+      live: (waiting ?? 0) > 0,
+    },
     { id: "run", label: "Run", count: ms ? runningMs.length : null, note: !ms ? unread("missions") : first ? `${first.code} · ${first.tasks.filter((t) => t.state === "completed" || t.state === "skipped").length} of ${first.tasks.length} steps` : "nothing running", live: runningMs.length > 0 },
     { id: "review", label: "Review", count: ms ? reviewing.length + (inReview ?? 0) : null, note: !ms ? unread("missions") : [reviewing.length ? `${plural(reviewing.length, "review step")} ${reviewing.some((t) => t.attempts > 1) ? "retrying" : "running"}` : "", inReview ? `${plural(inReview, "mission")} waiting for your review` : ""].filter(Boolean).join(" · ") || "no review running", live: reviewing.length + (inReview ?? 0) > 0 },
     { id: "deliver", label: "Deliver", count: ms ? deliveredCount : null, note: !ms ? unread("missions") : deliveredCount ? `deliverables this week · ${deliveredFrom.join(", ")}` : "no deliverables this week", live: false },
-    { id: "learn", label: "Learn", count: learned, note: ms ? `${learned === 1 ? "mission" : "missions"} closed with a lesson · 30 days` : unread("missions"), live: false },
+    { id: "learn", label: "Learn", count: learned, note: ms ? `${learned === 1 ? "mission" : "missions"} completed · 30 days` : unread("missions"), live: false },
   ];
 
   return {
@@ -215,6 +242,7 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
     running: (ms ?? []).filter((m) => LIVE.has(m.state) && m.state !== "REVIEW").map(runningMission),
     watchouts: ms ? watchouts(ms, i.now) : [],
     missing,
+    waitingDecisions,
   };
 }
 

@@ -80,7 +80,9 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await expect(today).toContainText("Never measured");
     // The production line (design A, Dec 17): seven stages, the running mission and what looks off.
     await expect(page.locator(".pl-stage")).toHaveCount(7);
-    await expect(page.locator(".pl-stage.live")).toHaveCount(2);
+    // Approve, Run and Review are live: DEC-001 waits on Khaneil, as in "What needs you".
+    await expect(page.locator(".pl-stage.live")).toHaveCount(3);
+    await expect(page.locator(".pl-stage").nth(2)).toContainText("1 decision");
     await expect(page.locator(".pl-run")).toContainText("ATLAS-008");
     await expect(page.locator(".pl-run")).toContainText("8 done · 1 running · 3 to go");
     await expect(today).toContainText("ATLAS-008: 2 steps went over their cost caps");

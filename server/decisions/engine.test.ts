@@ -126,6 +126,22 @@ describe("decision engine", () => {
     expect((await authorizationFor(db, d.id, NOW)).ok).toBe(true);
   });
 
+  it("a decision made before goals were required can still be revised without one", async () => {
+    const d = await createProposal(db, sampleProposal(), AGENT, NOW);
+    await pg.query(`UPDATE atlas.decisions SET goal_id = NULL, assumptions = '["The draft describes only work that is on main."]'::jsonb WHERE id = $1`, [d.id]);
+    const legacy = sampleProposal({ benefits: "Same benefit, clearer words." }) as Record<string, unknown>;
+    delete legacy.noGoalReason;
+    const r = await reviseProposal(db, d.id, legacy, AGENT, NOW);
+    expect(r.benefits).toBe("Same benefit, clearer words.");
+  });
+
+  it("a decision that says why it serves no goal keeps saying so when revised", async () => {
+    const d = await createProposal(db, sampleProposal(), AGENT, NOW);
+    const dropped = sampleProposal() as Record<string, unknown>;
+    delete dropped.noGoalReason;
+    await expect(reviseProposal(db, d.id, dropped, AGENT, NOW)).rejects.toMatchObject({ status: 422 });
+  });
+
   it("approve with conditions can only lower the cap", async () => {
     const d = await awaiting();
     await expect(decide(db, d.id, { verdict: "approve_with_conditions", conditions: { note: "Only after review", maxCostUsd: 5 } }, "Khaneil", NOW)).rejects.toMatchObject({ status: 422 });

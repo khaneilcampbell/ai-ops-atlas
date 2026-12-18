@@ -1,4 +1,4 @@
-import { revealIn } from "./missions/overviewFolds";
+import { reveal } from "./missions/overviewFolds";
 import { useEffect, useMemo, useState } from "react";
 import { useActions } from "../actions/state";
 import { useAlerts } from "../alerts/state";
@@ -69,7 +69,7 @@ export function MissionFocus({ attention }: { attention: AttentionItem[] }) {
     const kind = a.target?.kind === "agent" ? "Agent needs attention" : a.target ? "Repository needs attention" : "Atlas setting or manifest";
     return { kind, title: a.title, detail: a.detail, repo, links: [{ label: "Repository", url: `https://github.com/${repo}` }] };
   };
-  const toApprovals = () => revealIn("agents", "mission-approvals");
+  const toApprovals = () => reveal("mission-approvals");
 
   return (
     <section className="card mission-focus" aria-labelledby="mission-focus-title">

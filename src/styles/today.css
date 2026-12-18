@@ -42,7 +42,8 @@
   .today-steps > li { padding-left: 30px; }
   .today-goal { flex-wrap: wrap; }
   .today-result { align-items: flex-start; text-align: left; }
-  .mc-fold-head .r { display: none; }
+  .mc-fold-head { flex-wrap: wrap; }
+  .mc-fold-head .r { flex-basis: 100%; margin-left: 0; }
 }
 
 /* Related strip (cohesion P0 step 4, mockup D): what a mission or decision connects to. */

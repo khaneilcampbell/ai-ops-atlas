@@ -45,6 +45,8 @@ const inputs = (o: Partial<LineInputs> = {}): LineInputs => ({
   goals: ok([goal({}), goal({ id: "g2" }), goal({ id: "g3", status: "proposed" }), goal({ id: "g4", archived_at: "2026-12-01" })]),
   missions: ok([atlas008(), { ...atlas008(), id: "m2", code: "ATLAS-002", state: "COMPLETED", completedAt: "2026-12-16T14:49:39Z", tasks: [] } as MissionView]),
   approvals: ok([]),
+  decisions: ok([]),
+  reruns: 0,
   ...o,
 });
 
@@ -80,6 +82,18 @@ describe("production line", () => {
     const plan = { ...atlas008(), id: "m3", code: "ATLAS-009", state: "AWAITING_APPROVAL", tasks: [] } as MissionView;
     const l = buildProductionLine(inputs({ missions: ok([m, plan]), approvals: ok([{ id: "a" } as never]) }));
     expect(stage(l, "approve")).toMatchObject({ count: 3, live: true, note: "waiting on you · 1 from Compass" });
+  });
+
+  it("counts decisions awaiting approval and re-run proposals, as Today's Needs you does", () => {
+    const decisions = ok([{ id: "d1", state: "awaiting_approval" } as never, { id: "d2", state: "draft" } as never]);
+    const l = buildProductionLine(inputs({ decisions, reruns: 2 }));
+    expect(stage(l, "approve")).toMatchObject({ count: 3, live: true, note: "waiting on you · 1 decision · 2 re-runs" });
+    expect(l.waitingDecisions).toBe(1);
+  });
+
+  it("says when approvals or decisions can't be read instead of counting them as none", () => {
+    const l = buildProductionLine(inputs({ approvals: { ok: false, why: "off" }, decisions: { ok: false, why: "off" } }));
+    expect(stage(l, "approve").note).toBe("waiting on you · Compass approvals and decisions can't be read here");
   });
 });
 

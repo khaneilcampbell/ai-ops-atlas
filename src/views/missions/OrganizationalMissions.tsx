@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useMissionFocus } from "./overviewFolds";
 import { decide } from "../../data/client";
 import { useAtlas } from "../../state";
 import { useStoredStrategy } from "../../strategy/client";
@@ -133,6 +134,13 @@ function Ready({ o, busy, run }: { o: MissionsOverview; busy: boolean; run: Run 
   const s = useMemo(() => summariseMissions(o), [o]);
   const [open, setOpen] = useState<string | null>(s.open[0]?.id ?? null);
   const [showClosed, setShowClosed] = useState(false);
+  // Running now and Watch-outs ask for one mission: open it (and the closed list if it is there).
+  const focus = useMissionFocus();
+  useEffect(() => {
+    if (!focus) return;
+    setOpen(focus);
+    if (s.closed.some((m) => m.id === focus)) setShowClosed(true);
+  }, [focus, s.closed]);
   const editable = canRunMissions();
   return (
     <>
@@ -319,7 +327,7 @@ function Mission({ m, open, toggle, busy, run, editable }: { m: MissionView; ope
   const goal = goalLabel(stored.state === "ready" ? stored.goals : [], m.goalId);
   const noGoal = noGoalFrom(m.constraints);
   return (
-    <div className={`exec-goal pri-${m.priority}`}>
+    <div className={`exec-goal pri-${m.priority}`} id={`mission-${m.id}`} tabIndex={-1}>
       <button className="exec-goal-top" onClick={toggle} aria-expanded={open}>
         <span className="exec-goal-title">
           {m.code} · {m.title}

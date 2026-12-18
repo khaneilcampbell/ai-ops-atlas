@@ -4,21 +4,24 @@ import { buildProductionLine, money } from "../../commandCenter/productionLine";
 import { MISSION_STATE_LABEL } from "../../missions/types";
 import type { MissionsState } from "../../missions/client";
 import type { StoredStrategyState } from "../../strategy/client";
+import type { DecisionsState } from "../../decisions/client";
 
 // The production line on Mission Control Overview (design A, Dec 17): the seven-stage strip,
 // "Running now" and "Watch-outs". Logic lives in commandCenter/productionLine.ts; this only draws.
 
 /** The production line from what the page already read: the shared missions store and Compass. */
-export function useProductionLine(missions: MissionsState, stored: StoredStrategyState): Line {
+export function useProductionLine(missions: MissionsState, stored: StoredStrategyState, decisions: DecisionsState, reruns: number): Line {
   return useMemo(
     () =>
       buildProductionLine({
         now: new Date(),
         goals: stored.state === "ready" ? { ok: true, rows: stored.goals ?? [] } : { ok: false, why: stored.state === "loading" ? "loading" : stored.message },
         missions: missions.state === "ready" ? { ok: true, rows: missions.value.missions } : { ok: false, why: missions.state === "loading" ? "loading" : missions.message },
-        approvals: stored.state === "ready" ? { ok: true, rows: stored.approvals ?? [] } : { ok: false, why: "not read" },
+        approvals: stored.state === "ready" ? { ok: true, rows: stored.approvals ?? [] } : { ok: false, why: stored.state === "loading" ? "loading" : stored.message },
+        decisions: decisions.state === "ready" ? { ok: true, rows: decisions.decisions } : { ok: false, why: decisions.state === "loading" ? "loading" : decisions.message },
+        reruns,
       }),
-    [stored, missions],
+    [stored, missions, decisions, reruns],
   );
 }
 

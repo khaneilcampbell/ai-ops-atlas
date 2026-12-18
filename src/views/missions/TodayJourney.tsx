@@ -7,7 +7,8 @@ import { useProposals } from "../../approvals/state";
 import type { AttentionItem } from "../../lib/derive";
 import { formatDay } from "../../lib/timezone";
 import { useAtlas } from "../../state";
-import { revealIn } from "./overviewFolds";
+import { openLibrary } from "../../library/client";
+import { focusMission, reveal } from "./overviewFolds";
 import type { StageId } from "../../commandCenter/productionLine";
 import { RunningCard, StageStrip, WatchoutList, useProductionLine } from "./ProductionLine";
 import "../../styles/today.css";
@@ -36,18 +37,19 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
   }, [stored, missions, decisions, reruns, attention]);
 
   // Atlas's production line (design A, Dec 17): the same records, read stage by stage.
-  const line = useProductionLine(missions, stored);
-  const openStage = (s: StageId) => (s === "goal" ? revealIn("goals", "mc-goals") : revealIn("work", "mc-missions"));
-  const openMissions = () => revealIn("work", "mc-missions");
+  const line = useProductionLine(missions, stored, decisions, reruns.length);
+  // Goal opens the goals; Approve opens what waits on you (decisions first when one does); Deliver opens the Library.
+  const openStage = (s: StageId) =>
+    s === "goal" ? reveal("mc-goals") : s === "approve" ? reveal(line.waitingDecisions ? "mc-decisions" : "mc-missions") : s === "deliver" ? (setView("map"), openLibrary()) : reveal("mc-missions");
 
   const open = (t: TodayTarget) => {
     switch (t.to) {
       case "decisions":
-        return revealIn("goals", "mc-decisions");
+        return reveal("mc-decisions");
       case "missions":
-        return revealIn("work", "mc-missions");
+        return reveal("mc-missions");
       case "approvals":
-        return revealIn("work", "mission-approvals");
+        return reveal("mission-approvals");
       case "compass":
         return setView("life-strategy");
       case "settings":
@@ -110,7 +112,7 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
           {line.running.length ? (
             <div className="pl-runs">
               {line.running.map((m) => (
-                <RunningCard key={m.id} m={m} onOpen={openMissions} />
+                <RunningCard key={m.id} m={m} onOpen={() => focusMission(m.id)} />
               ))}
             </div>
           ) : (
@@ -122,7 +124,7 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
           {today.blocked.length + line.watchouts.length ? (
             <>
               {today.blocked.length > 0 && <ul className="today-list">{today.blocked.map(row)}</ul>}
-              {line.watchouts.length > 0 && <WatchoutList items={line.watchouts} onOpen={openMissions} />}
+              {line.watchouts.length > 0 && <WatchoutList items={line.watchouts} onOpen={(w) => focusMission(w.missionId)} />}
             </>
           ) : (
             <p className="muted small">Nothing looks off: no step over its cost cap, stalled, retrying or blocked, and no mission past its deadline.</p>
@@ -210,7 +212,7 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
             <div className="today-next-box">
               <b>Look at: {line.watchouts[0].title}</b>
               <span className="d">{line.watchouts[0].detail}</span>
-              <button className="btn small primary" onClick={openMissions}>
+              <button className="btn small primary" onClick={() => focusMission(line.watchouts[0].missionId)}>
                 Open
               </button>
             </div>
@@ -221,7 +223,7 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
                 Next for you: {line.running[0].nextForYou.title}
                 {line.running[0].nextForYou.stepsAway ? `, about ${line.running[0].nextForYou.stepsAway} steps away` : ""}.
               </span>
-              <button className="btn small primary" onClick={openMissions}>
+              <button className="btn small primary" onClick={() => focusMission(line.running[0].id)}>
                 Open
               </button>
             </div>

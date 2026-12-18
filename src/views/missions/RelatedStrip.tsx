@@ -1,6 +1,6 @@
 import type { RelatedChip } from "../../commandCenter/related";
 import { useAtlas } from "../../state";
-import { revealIn } from "./overviewFolds";
+import { reveal } from "./overviewFolds";
 
 /** One row of chips naming what a mission or decision connects to (mockup D). Each chip opens its record. */
 export function RelatedStrip({ chips, label }: { chips: RelatedChip[]; label: string }) {
@@ -8,8 +8,8 @@ export function RelatedStrip({ chips, label }: { chips: RelatedChip[]; label: st
   const open = (c: RelatedChip) => {
     if (c.target === "compass") setView("life-strategy");
     else if (c.target === "agents") setView("agents");
-    else if (c.target === "decisions") revealIn("work", "mc-decisions");
-    else if (c.target === "missions") revealIn("work", "mc-missions");
+    else if (c.target === "decisions") reveal("mc-decisions");
+    else if (c.target === "missions") reveal("mc-missions");
   };
   return (
     <div className="related-strip" role="group" aria-label={label}>

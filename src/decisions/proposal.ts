@@ -91,7 +91,11 @@ function flatParams(v: unknown): ActionParams | null {
 }
 
 /** Checks a proposal field by field. Every problem is returned, so the agent can fix them at once. */
-export function parseProposal(raw: unknown): Parsed<ProposalInput> {
+/**
+ * `requireGoal: false` is only for revising a decision made before goals were required
+ * (Dec 14): the revise path checks it against the stored row instead.
+ */
+export function parseProposal(raw: unknown, { requireGoal = true }: { requireGoal?: boolean } = {}): Parsed<ProposalInput> {
   const r = obj(raw);
   const p: string[] = [];
   const need = (v: string | null, what: string) => (v === null ? (p.push(what), "") : v);
@@ -104,7 +108,7 @@ export function parseProposal(raw: unknown): Parsed<ProposalInput> {
   const noGoal = noGoalReason(r.noGoalReason);
   if (!noGoal.ok) p.push(noGoal.problem);
   else if (noGoal.value && goalId) p.push("Give a goal or say why there is none, not both.");
-  else if (!noGoal.value && !goalId && r.goalId == null && !noGoalFrom(arr(r.assumptions).filter((x): x is string => typeof x === "string")))
+  else if (requireGoal && !noGoal.value && !goalId && r.goalId == null && !noGoalFrom(arr(r.assumptions).filter((x): x is string => typeof x === "string")))
     p.push(`The goal it serves is needed: a goalId, or noGoalReason ("${NO_GOAL_PREFIX}...").`);
   const objective = need(text(r.objective, 12, 600), "The objective it serves is needed (12 to 600 characters).");
   const proposingAgent = typeof r.proposingAgent === "string" && AGENT.test(r.proposingAgent) ? r.proposingAgent : (p.push("The proposing agent's catalog id is needed."), "");
@@ -123,6 +127,7 @@ export function parseProposal(raw: unknown): Parsed<ProposalInput> {
   if (assumptions.length !== arr(r.assumptions).length || assumptions.length > 12) p.push("Assumptions must be up to 12 short sentences.");
   // The reason travels with the decision as its first assumption, so it shows wherever the details do.
   if (noGoal.ok && noGoal.value && !assumptions.some((a) => a.startsWith(NO_GOAL_PREFIX))) assumptions.unshift(noGoalLine(noGoal.value));
+  if (assumptions.length > 12 && arr(r.assumptions).length <= 12) p.push("With the no-goal reason, assumptions must be up to 11 short sentences.");
   const benefits = need(text(r.benefits, 4, 2000), "Expected benefits are needed.");
   const costs = arr(r.costs).map(obj).map((c) => ({
     label: text(c.label, 2, 120) ?? "",

@@ -126,7 +126,7 @@ for (const width of [1512, 390]) {
       await ready.click();
       await expect(form.locator("textarea")).toHaveValue(/digital-first products under a \$50 ceiling/);
       await expect(form).toContainText("You decide: Confirm the shortlist is copyright-safe before any numbers");
-      await expect(form).toContainText("4 departments · 12 steps · you decide once");
+      await expect(form).toContainText("4 departments · 14 steps · you decide 3 times");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await form.screenshot({ path: join(OUT, `form-ready-${width}.png`) });
     }
