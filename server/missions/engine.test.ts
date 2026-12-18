@@ -1375,6 +1375,40 @@ describe("live dispatch (Phase 2)", () => {
     expect(n).toBe(0);
   });
 
+  it("records which handed-over memory a report cites, ignores made-up ids, and never counts memory as evidence", async () => {
+    // RAG-001: the orchestrator keeps memory ids, and the report names what it relied on (evidence kind "memory").
+    await db.query(
+      `INSERT INTO atlas.memory_items (category, kind, title, content, tags, area, source_kind, source_ref, verification, origin, created_by, updated_by)
+       VALUES ('operational', 'fact', 'Market research lead: per-client pricing', 'Agency reporting market research: buyers compare per-client pricing first.', 'research.market', 'business', 'task', 'mission:test/task:market', 'unverified', 'owner', 'owner', 'owner')`,
+    );
+    const { m, mock } = await liveToMarketResearch();
+    const e = mock.sent.find((x) => x.task_key === "market-research")! as unknown as Sent & { memory_context?: { leads: { id: string }[] } };
+    const handed = e.memory_context!.leads[0].id;
+    const madeUp = "00000000-0000-4000-8000-000000000000";
+    const key = "k".repeat(40);
+    const seams = { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: mock.adapter as unknown as Deps["adapter"] };
+    const report = (refs: unknown[]) => ({
+      schema_version: SCHEMA_VERSION, message_id: "n8n-report-mem", mission_id: e.mission_id, task_id: e.task_id,
+      source_department: "product_growth", source_agent: "benjaire-product-lab", target_department: "executive", target_agent: "agent-operations-lead",
+      message_type: "completion_report", objective: "Market research", status: "completed", summary: "Three opportunities with sources.", findings: [],
+      deliverable_ids: ["market-research-pdf"], evidence_refs: refs, dependencies: [], approval_required: false, correlation_id: e.correlation_id,
+      attempt: e.attempt, idempotency_key: e.idempotency_key, nonce: e.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+    });
+    const post = (b: unknown) => forHook(new Request("https://atlas.test/api/hooks/mission-message", { method: "POST", body: JSON.stringify(b), headers: { authorization: `Bearer ${key}` } }), { ATLAS_MISSION_CALLBACK_TOKEN: key }, seams);
+    const ok = await post(report([
+      { kind: "url", ref: "https://example.com/source" },
+      { kind: "memory", ref: handed, title: "Market research lead (unverified)" },
+      { kind: "memory", ref: madeUp },
+      { kind: "memory", ref: "not-a-uuid" },
+    ]));
+    expect(ok.status).toBe(200);
+    expect(["completed", "in_review", "verifying"]).toContain((await task(m.id, "market-research")).state);
+    const cited = await db.query<{ memory_ids: string; note: string }>("SELECT memory_ids, note FROM atlas.memory_events WHERE action = 'feedback' AND note LIKE 'cited:%'");
+    expect(cited).toHaveLength(1);
+    expect(cited[0].memory_ids).toBe(handed);
+    expect(cited[0].note).toMatch(/^cited:1\/\d+ mission /);
+  });
+
   it("takes the report back through the callback route with the right key and nonce", async () => {
     const { m, mock } = await liveToMarketResearch();
     const e = mock.sent.find((x) => x.task_key === "market-research")!;

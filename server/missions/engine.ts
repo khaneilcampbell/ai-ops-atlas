@@ -2204,7 +2204,8 @@ function verifyReport(
     problems.push(`Missing deliverables: ${missing.join(", ")}.`);
   const w = workKind(t.work);
   if (w?.evidence) {
-    const real = msg.evidence_refs.filter((e) => e.kind !== "task");
+    // Task links and cited Atlas memory say what ran or what was read, not what was found.
+    const real = msg.evidence_refs.filter((e) => e.kind !== "task" && e.kind !== "memory");
     if (m.mode === "live" && !real.length)
       problems.push(
         "No evidence Atlas can check (sources, run ids, files or commits).",
@@ -2295,7 +2296,13 @@ async function complete(
       approval_required: x.kind === "approval_gate",
     });
   await proposeKnowledge(db, m, t, msg);
-  if (m.mode === "live") await recordMissionOutcome(db, { missionCode: m.code, planKey: t.plan_key, agentId: t.agent_id, attempt: t.attempts }, "succeeded");
+  if (m.mode === "live")
+    await recordMissionOutcome(
+      db,
+      { missionCode: m.code, planKey: t.plan_key, agentId: t.agent_id, attempt: t.attempts },
+      "succeeded",
+      msg.evidence_refs.filter((e) => e.kind === "memory").map((e) => e.ref),
+    );
 }
 
 async function proposeKnowledge(

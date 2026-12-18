@@ -398,6 +398,12 @@ describe("communication protocol", () => {
     const clean = parseMessage(msg());
     expect(clean.ok && clean.suspicious).toEqual([]);
   });
+  it("keeps cited memory only by a real id (RAG-001 citations)", () => {
+    const id = msg().task_id;
+    const p = parseMessage({ ...msg(), evidence_refs: [{ kind: "memory", ref: id, title: "Etsy fees (unverified)" }, { kind: "memory", ref: "M1" }, { kind: "memory", ref: "x".repeat(36) }] });
+    if (!p.ok) throw new Error(p.error);
+    expect(p.value.evidence_refs).toEqual([{ kind: "memory", ref: id, title: "Etsy fees (unverified)" }]);
+  });
   it("lets a report describe money steps, but still flags instructions and hidden characters", () => {
     const money = parseMessage({
       ...msg(),
@@ -466,6 +472,8 @@ describe("organizational knowledge", () => {
       ).ok,
     ).toBe(false);
     expect(knowledgeFromReport(msg({ evidence_refs: [] }), ctx).ok).toBe(false);
+    // Cited Atlas memory says what the agent read, not where a finding came from (RAG-001).
+    expect(knowledgeFromReport(msg({ evidence_refs: [{ kind: "memory", ref: msg().mission_id }] }), ctx).ok).toBe(false);
   });
   it("only verified, current items are authoritative", () => {
     expect(

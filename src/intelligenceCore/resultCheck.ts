@@ -51,7 +51,7 @@ export function checkResult(d: MissionDetail): MissionResult {
   add("Deliverables verified by Atlas", produced.length > 0 && unverified.length === 0, !produced.length ? "No deliverables recorded." : unverified.length ? `Not verified: ${unverified.map((x) => x.title).join(", ")}.` : `${produced.length} verified.`);
   if (m.mode === "live") {
     // A source outside Atlas: a task link or an n8n run id proves the work ran, not what it found.
-    const noEvidence = live.filter((x) => !x.evidence.some((e) => e.kind !== "task" && e.kind !== "n8n_execution"));
+    const noEvidence = live.filter((x) => !x.evidence.some((e) => e.kind !== "task" && e.kind !== "n8n_execution" && e.kind !== "memory"));
     add("Sources attached", live.length > 0 && noEvidence.length === 0, noEvidence.length ? `No sources for: ${noEvidence.map((x) => x.title).join(", ")}.` : `${live.reduce((n, x) => n + x.evidence.length, 0)} evidence links.`);
   }
   add("Within budget", m.spentUsd <= m.budgetUsd + 1e-9, `$${m.spentUsd.toFixed(2)} of $${m.budgetUsd.toFixed(2)}.`);

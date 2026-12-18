@@ -304,8 +304,17 @@ export async function memoryForMission(
   }
 }
 
-/** After a task those memories went to finishes: one 'feedback' event naming them and the result. */
-export async function recordMissionOutcome(db: Db, task: { missionCode: string; planKey: string; agentId: string; attempt: number }, outcome: "succeeded" | "failed"): Promise<void> {
+/**
+ * After a task those memories went to finishes: one 'feedback' event naming them and the result. When the
+ * report cites memory (evidence kind "memory", RAG-001), a second 'feedback' event names the cited items,
+ * counting only ids that were handed to this attempt, so a made-up id is never recorded as used.
+ */
+export async function recordMissionOutcome(
+  db: Db,
+  task: { missionCode: string; planKey: string; agentId: string; attempt: number },
+  outcome: "succeeded" | "failed",
+  cited: readonly string[] = [],
+): Promise<void> {
   try {
     const [last] = await db.query<{ memory_ids: string }>(
       "SELECT memory_ids FROM atlas.memory_events WHERE action = 'search' AND actor = 'mission-coordinator' AND agent_id = $1 AND task_key = $2 AND note LIKE $3 ORDER BY at DESC LIMIT 1",
@@ -318,6 +327,15 @@ export async function recordMissionOutcome(db: Db, task: { missionCode: string; 
       last.memory_ids,
       `outcome:${outcome} mission ${task.missionCode} task ${task.planKey} attempt ${task.attempt}`.slice(0, 300),
     ]);
+    const handed = new Set(last.memory_ids.split(","));
+    const used = [...new Set(cited.map((c) => c.toLowerCase()))].filter((c) => handed.has(c));
+    if (used.length)
+      await db.query("INSERT INTO atlas.memory_events (action, actor, agent_id, task_key, memory_ids, note) VALUES ('feedback', 'mission-coordinator', $1, $2, $3, $4)", [
+        task.agentId,
+        `mission.${task.planKey}`.slice(0, 160),
+        used.join(",").slice(0, 1000),
+        `cited:${used.length}/${handed.size} mission ${task.missionCode} task ${task.planKey} attempt ${task.attempt}`.slice(0, 300),
+      ]);
   } catch {
     /* a memory log problem never changes a mission's result */
   }

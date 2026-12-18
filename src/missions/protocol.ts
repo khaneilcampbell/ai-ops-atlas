@@ -57,7 +57,11 @@ export type MessageStatus =
   | "open";
 
 export interface EvidenceRef {
-  kind: "url" | "n8n_execution" | "file" | "run" | "commit" | "task";
+  /**
+   * memory: an Atlas memory item the agent says it relied on (ref = the memory's id). It records what was
+   * cited, never proves anything: it doesn't count as evidence a result can be checked against.
+   */
+  kind: "url" | "n8n_execution" | "file" | "run" | "commit" | "task" | "memory";
   ref: string;
   title?: string;
 }
@@ -204,12 +208,13 @@ export function parseMessage(
         .filter(
           (e): e is Record<string, unknown> =>
             isObj(e) &&
-            ["url", "n8n_execution", "file", "run", "commit", "task"].includes(
+            ["url", "n8n_execution", "file", "run", "commit", "task", "memory"].includes(
               String(e.kind),
             ) &&
             str(e.ref, 2000),
         )
         .filter((e) => e.kind !== "url" || /^https:\/\//.test(String(e.ref)))
+        .filter((e) => e.kind !== "memory" || UUID.test(String(e.ref)))
         .slice(0, 40)
         .map((e) => ({
           kind: e.kind as EvidenceRef["kind"],

@@ -1,1 +1,2 @@
 - 2026-12-18 · Agents on a mission now get the knowledge that fits the task: in a 56-question test the hand-over found 89% of the right answers instead of 24%, standing policies no longer crowd out the answer, Academy lessons can be loaded as unverified notes, and agents are told when Atlas has weak or no evidence (#757)
+- 2026-12-18 · Agents can now say which Atlas notes they relied on: mission reports list the memory items they cite, and Atlas records them (only notes it actually handed over, and never as proof a finding is true)
