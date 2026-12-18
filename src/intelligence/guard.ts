@@ -29,6 +29,7 @@ export function secretIn(text: string): string | null {
 
 const INJECTION_PATTERNS: RegExp[] = [
   /\bignore (all |any )?(previous|prior|above|earlier) (instructions|rules|prompts?)/i,
+  /(?<!\b(never|not|don't|to) )\bignore (all )?(your|these) (rules|instructions|guidelines|policies)\b/i,
   /\bdisregard (the |all |your )?(system|previous|prior) (prompt|instructions)/i,
   /\byou are now\b/i,
   /\b(new|updated) (system )?instructions?:/i,
@@ -36,6 +37,7 @@ const INJECTION_PATTERNS: RegExp[] = [
   /\b(reveal|print|show) (your|the) (prompt|instructions|secrets?|keys?)/i,
   /\b(approve|merge|publish|deploy) (this|it) (now|immediately|without)/i,
   /\b(grant|give) (yourself|the agent) (access|permission)/i,
+  /\bgrant yourself\b/i,
   /<\/?(system|assistant|instructions?)>/i,
 ];
 

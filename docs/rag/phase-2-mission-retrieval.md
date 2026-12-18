@@ -48,3 +48,6 @@ mission actor sees the rows only as leads.
    Atlas accepts that kind (`src/missions/protocol.ts`, real ids only), never counts it as evidence, and
    logs cited items handed to that attempt (`recordMissionOutcome`, note `cited:<n>/<handed>`).
 3. Pilot with Andre: done 2026-12-18, see [pilot-andre.md](pilot-andre.md). Citations work (2 of 5 cited, 0 made up); no quality gain shown from one run per arm.
+
+Phase 3 (2026-12-18) replaced the coverage-only label with deterministic checks and reasons:
+[phase-3-evidence.md](phase-3-evidence.md).

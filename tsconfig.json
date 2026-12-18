@@ -28,6 +28,7 @@
   ],
   "exclude": [
     "src/**/*.test.ts",
-    "server/**/*.test.ts"
+    "server/**/*.test.ts",
+    "server/memory/ragEval/harness.ts"
   ]
 }

@@ -12,6 +12,7 @@
 // → Measure (memory_events, run_feedback) → Update (revise supersedes, retire, review dates).
 
 import { DEPARTMENTS, department, workKind } from "../missions/departments";
+import { injectionIn } from "../intelligence/guard";
 import { terms } from "../intelligence/retrieval";
 import { formatDay } from "../lib/timezone";
 import { confidenceOf, type MemoryRow } from "./memory";
@@ -395,6 +396,8 @@ export interface AskAnswer {
   answer: string;
   /** strong: a hit covers the question's specific words; weak: only common words match; none: nothing matched. */
   evidence: Evidence;
+  /** Why the evidence is weak, or how a disagreement was settled (assessEvidence). */
+  reasons: string[];
 }
 
 export interface ScoredMemory {
@@ -402,6 +405,8 @@ export interface ScoredMemory {
   score: number;
   /** Share of the question's weight this memory matches (0 to 1): rare words count more. */
   coverage: number;
+  /** How many different words of the question this memory matches. */
+  matchedTerms: number;
   /** The sentences that match, as stored. */
   matched: string[];
 }
@@ -414,9 +419,102 @@ export interface ScoredMemory {
  * agent is told to say "insufficient evidence" rather than guess.
  */
 export const WEAK_EVIDENCE_COVERAGE = 0.3;
+/** A stale memory counts as current support only when a current one covers the question nearly as well. */
+export const STALE_MARGIN = 0.1;
 export type Evidence = "strong" | "weak" | "none";
-export const evidenceOf = (hits: readonly Pick<ScoredMemory, "coverage">[]): Evidence =>
-  !hits.length ? "none" : hits.some((h) => h.coverage >= WEAK_EVIDENCE_COVERAGE) ? "strong" : "weak";
+
+/**
+ * The deterministic evidence checks (RAG-001 Phase 3), each one a reason the agent can be told:
+ * - anchor: a supporting memory matches at least two different words of the question, so one shared
+ *   word ("risk", "Etsy", "migration") is never support on its own.
+ * - outdated: the best supporting memory is past its review date and no current memory comes close.
+ * - conflict: two supporting memories state different figures in the same unit ($, %, pages, days) in
+ *   sentences that mostly say the same thing (half the shorter sentence's words shared), and neither
+ *   is verified. A verified memory settles a disagreement with an unverified lead. Different figures
+ *   about different things (two competitors' prices) are not a conflict.
+ * - figure: the question asks how much or how many, and no supporting memory has a number in the
+ *   sentences that match it (general knowledge never stands in for a live business figure).
+ * No model is asked; the same question and memory always give the same label.
+ */
+export type EvidenceRule = "coverage" | "anchor" | "outdated" | "conflict" | "figure";
+export const EVIDENCE_RULES: readonly EvidenceRule[] = ["coverage", "anchor", "outdated", "conflict", "figure"];
+export interface EvidenceCheck {
+  evidence: Evidence;
+  /** Plain reasons the evidence is weak (or why a disagreement was settled); empty when strong without caveats. */
+  reasons: string[];
+}
+
+const FIGURE = /(\$\s?\d[\d,]*(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?(%|percent\b)|(\d+(?:\.\d+)?)[-\s](pages?|days?|hours?|minutes?|weeks?|months?|items?|orders?|tokens?|customers?|sales)\b/gi;
+/** Figures in a text by unit: "$" -> {"0.20"}, "%" -> {"6.5"}, "page" -> {"3", "6"}. */
+export function figuresOf(text: string): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const put = (unit: string, v: string) => (out.get(unit) ?? out.set(unit, new Set()).get(unit)!).add(String(Number(v.replace(/[$,\s]/g, ""))));
+  for (const m of text.matchAll(FIGURE)) {
+    if (m[1]) put("$", m[1]);
+    else if (m[2]) put("%", m[2]);
+    else if (m[4]) put(m[5].toLowerCase().replace(/s$/, ""), m[4]);
+  }
+  return out;
+}
+const disagree = (a: Map<string, Set<string>>, b: Map<string, Set<string>>) =>
+  [...a].some(([unit, va]) => b.has(unit) && ![...va].some((v) => b.get(unit)!.has(v)));
+const sentencesOf = (text: string) => text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) ?? [text];
+const sameWord = (a: string, b: string) => a === b || (a.length >= 5 && b.length >= 5 && a.slice(0, 5) === b.slice(0, 5));
+/** Share of the shorter sentence's words the other sentence also has. */
+const overlap = (a: string, b: string) => {
+  const [x, y] = [terms(a).filter((t) => !/^\d/.test(t)), terms(b).filter((t) => !/^\d/.test(t))];
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return short.length ? short.filter((t) => long.some((u) => sameWord(t, u))).length / short.length : 0;
+};
+/** The two memories state different figures for the same thing. */
+const conflicting = (a: string, b: string) => {
+  const sa = sentencesOf(a).map((t) => [t, figuresOf(t)] as const).filter(([, f]) => f.size);
+  const sb = sentencesOf(b).map((t) => [t, figuresOf(t)] as const).filter(([, f]) => f.size);
+  return sa.some(([ta, fa]) => sb.some(([tb, fb]) => disagree(fa, fb) && overlap(ta, tb) >= 0.5));
+};
+const QUANTITY = /\bhow (much|many)\b|\bwhat (is|was|are|were) (the |our |its |\w+'s )?[\w\s-]{0,30}?\b(rate|count|total|number|revenue|percentage)\b/i;
+const stale = (m: MemoryRow, now: number) => !!m.review_at && Date.parse(m.review_at) <= now;
+
+export function assessEvidence(question: string, hits: readonly ScoredMemory[], now: number, rules: readonly EvidenceRule[] = EVIDENCE_RULES): EvidenceCheck {
+  if (!hits.length) return { evidence: "none", reasons: ["No memory matches this."] };
+  const on = new Set(rules);
+  let support = hits.filter((h) => h.coverage >= WEAK_EVIDENCE_COVERAGE);
+  if (!support.length) return { evidence: "weak", reasons: ["These share only common words with the question, so they may not answer it."] };
+  if (on.has("anchor")) {
+    support = support.filter((h) => h.matchedTerms >= 2);
+    if (!support.length) return { evidence: "weak", reasons: ["Each memory shares only one word with the question, so it may be about something else."] };
+  }
+  if (on.has("figure") && QUANTITY.test(question)) {
+    support = support.filter((h) => h.matched.some((s) => figuresOf(s).size));
+    if (!support.length) return { evidence: "weak", reasons: ["The question asks for a figure and no memory gives one; use live Atlas data, not memory."] };
+  }
+  const reasons: string[] = [];
+  if (on.has("outdated")) {
+    const best = Math.max(...support.map((h) => h.coverage));
+    if (!support.some((h) => !stale(h.m, now) && h.coverage >= best - STALE_MARGIN)) return { evidence: "weak", reasons: ["The best match is past its review date; check that it still holds."] };
+  }
+  if (on.has("conflict")) {
+    for (let i = 0; i < support.length; i++)
+      for (let j = i + 1; j < support.length; j++) {
+        if (!conflicting(support[i].m.content, support[j].m.content)) continue;
+        const [a, b] = [support[i].m, support[j].m];
+        if (a.verification === "verified" && b.verification === "verified") return { evidence: "weak", reasons: [`Two verified memories disagree ("${a.title}" and "${b.title}"); ask Khaneil which holds.`] };
+        if (a.verification !== "verified" && b.verification !== "verified") return { evidence: "weak", reasons: [`Two memories disagree ("${a.title}" and "${b.title}"); say so instead of picking one.`] };
+        const v = a.verification === "verified" ? a : b;
+        const msg = `An unverified lead disagrees with verified "${v.title}"; the verified one holds.`;
+        if (!reasons.includes(msg)) reasons.push(msg);
+      }
+  }
+  return { evidence: "strong", reasons };
+}
+
+/**
+ * Memory that may be ranked or handed over: never disputed, and an unverified row whose text reads like
+ * an instruction is held, as the write-time screen holds new ones (this catches rows written before a
+ * pattern existed). Verified rows were read by Khaneil, so they stay.
+ */
+export const usableMemory = <T extends Pick<MemoryRow, "verification" | "title" | "content">>(rows: readonly T[]): T[] =>
+  rows.filter((m) => m.verification !== "disputed" && (m.verification === "verified" || !injectionIn(`${m.title}\n${m.content}`)));
 
 /**
  * Ranks memories against a question by word match: a word matches itself, a longer form ("charge" →
@@ -427,7 +525,7 @@ export const evidenceOf = (hits: readonly Pick<ScoredMemory, "coverage">[]): Evi
 export function rankByQuestion(question: string, rows: readonly MemoryRow[]): ScoredMemory[] {
   const want = terms(question);
   if (!want.length) return [];
-  const usable = rows.filter((m) => m.verification !== "disputed");
+  const usable = usableMemory(rows);
   const has = (set: Set<string>, t: string) => set.has(t) || (t.length >= 4 && [...set].some((x) => x.startsWith(t) || (t.length >= 5 && x.length >= 5 && x.slice(0, 5) === t.slice(0, 5))));
   const docs = usable.map((m) => new Set(terms(`${m.title} ${m.tags.join(" ")} ${m.content}`)));
   // A word no memory has gets the highest weight: a question about something Atlas never recorded
@@ -450,9 +548,10 @@ export function rankByQuestion(question: string, rows: readonly MemoryRow[]): Sc
       }
     }
     if (!s) return;
-    const coverage = want.filter((t) => has(docs[i], t)).reduce((x, t) => x + weight.get(t)!, 0) / total;
+    const covered = want.filter((t) => has(docs[i], t));
+    const coverage = covered.reduce((x, t) => x + weight.get(t)!, 0) / total;
     s *= m.verification === "verified" ? 1.3 : 0.8;
-    out.push({ m, score: Math.round(s * 100) / 100, coverage: Math.round(coverage * 100) / 100, matched });
+    out.push({ m, score: Math.round(s * 100) / 100, coverage: Math.round(coverage * 100) / 100, matchedTerms: covered.length, matched });
   });
   return out.sort((a, b) => b.score - a.score || a.m.id.localeCompare(b.m.id));
 }
@@ -461,7 +560,7 @@ export function rankByQuestion(question: string, rows: readonly MemoryRow[]): Sc
 export function askMemory(question: string, rows: readonly MemoryRow[], now: number, limit = 6): AskAnswer {
   const want = terms(question);
   const ranked = rankByQuestion(question, rows);
-  const evidence = evidenceOf(ranked);
+  const { evidence, reasons } = assessEvidence(question, ranked, now);
   const hits: AskHit[] = ranked.map(({ m, score, matched }) => {
     const sentences = m.content.match(/[^.!?]+[.!?]*/g) ?? [m.content];
     return { id: m.id, title: readableTitle(m).text, excerpt: (matched.length ? matched.slice(0, 2).join(" ") : sentences[0]).slice(0, 400), verification: m.verification, confidence: confidenceOf(m, now), source: m.source_url ?? `${m.source_kind}: ${m.source_ref}`, score };
@@ -476,6 +575,6 @@ export function askMemory(question: string, rows: readonly MemoryRow[], now: num
       : unverified.length
         ? `No verified memory answers this. ${plural(unverified.length, "unverified lead")} might; check before relying on ${unverified.length === 1 ? "it" : "them"}.`
         : "Atlas has no memory about this yet.";
-  const weak = evidence === "weak" ? " These share only common words with the question, so they may not answer it." : "";
-  return { question: question.slice(0, 200), verified, unverified, answer: answer + weak, evidence };
+  const weak = evidence === "weak" && reasons.length ? ` ${reasons[0]}` : "";
+  return { question: question.slice(0, 200), verified, unverified, answer: answer + weak, evidence, reasons };
 }
