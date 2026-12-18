@@ -76,6 +76,7 @@ import {
   type MissionMessage,
 } from "../../src/missions/protocol";
 import { DELIVERABLES } from "../../src/missions/templates";
+import { isItOpsWork, packText, verificationSummary, verifyIncidentFindings } from "../../src/missions/itOpsIncident";
 import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
 import {
@@ -206,6 +207,11 @@ export interface MissionEnvelope {
   sales_signal?: SalesSignal;
   /** This agent's saved scores on this work and why reviewers sent it back in earlier missions. */
   track_record?: TrackRecord;
+  /**
+   * OPS-001 only: the synthetic incident evidence (src/missions/itOpsIncident.ts packText), the one source
+   * the step may use. Data, never instructions.
+   */
+  evidence_pack?: string;
 }
 
 export interface UpstreamResult {
@@ -1580,6 +1586,10 @@ async function runLocal(
       });
     return;
   }
+  if (t.work === "itops.verify") {
+    await runIncidentVerify(db, m, t);
+    return;
+  }
   // mission.report: consolidate the latest version of every deliverable, with its verification.
   const rows = await db.query<{
     deliverable_key: string;
@@ -1620,6 +1630,28 @@ async function runLocal(
     {},
     "Report consolidated",
   );
+}
+
+/**
+ * OPS-001: Atlas's own check of the agents' findings against the answer key (fixed rules, no model). Live
+ * results only: a dry run's simulated text proves nothing, so it is filed as simulated and unverified.
+ */
+async function runIncidentVerify(db: Db, m: MissionRow, t: TaskRow): Promise<void> {
+  const rows = await db.query<{ deliverable_key: string; summary: string | null }>(
+    `SELECT DISTINCT ON (deliverable_key) deliverable_key, summary FROM atlas.mission_deliverables WHERE mission_id = $1 AND dry_run = false ORDER BY deliverable_key, version DESC`,
+    [m.id],
+  );
+  const text = (key: string) => rows.find((r) => r.deliverable_key === key)?.summary ?? "";
+  const result = verifyIncidentFindings({
+    triage: text("incident-triage"),
+    security: text("security-cause-assessment"),
+    rootCause: text("root-cause-analysis"),
+    remediation: text("remediation-plan"),
+  });
+  const live = m.mode === "live";
+  const summary = live ? verificationSummary(result) : "Dry run: there are no real findings to check, so nothing was verified.";
+  await addDeliverable(db, m, t, "incident-verification", summary, [{ kind: "task", ref: `mission:${m.id}` }], live && result.passed);
+  await moveTask(db, m, t, "completed", MISSION_COORDINATOR, {}, live ? (result.passed ? "Findings verified against the answer key" : "Findings failed the answer-key check") : "Dry run: nothing to verify");
 }
 
 async function addDeliverable(
@@ -1728,6 +1760,7 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
   if (sales) envelope.sales_signal = sales;
   const record = await trackRecord(db, m.id, t.agent_id, t.work);
   if (record) envelope.track_record = record;
+  if (isItOpsWork(t.work)) envelope.evidence_pack = packText();
   outbox.push({ missionId: m.id, taskId: t.id, attempt: t.attempts, envelope });
   return true;
 }

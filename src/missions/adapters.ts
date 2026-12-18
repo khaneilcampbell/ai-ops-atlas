@@ -44,8 +44,13 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  self-check, review corrections, 4000-token floor; see #741 #743 #746).
  *  70b7c176 (Khaneil, 2026-12-17 "fix all other gaps") raises the output ceiling from 5000 to 8000 tokens: the
  *  ATLAS-008 viability step wrote over 6,000 output tokens with web search and was cut off three times
- *  (executions 3483-3485). Only that line changed. Rollback: publish 8183dcbe. */
-const BUSINESS_OPS_VERSION = "70b7c176-75f3-4951-b0c3-ea2479ff91f7";
+ *  (executions 3483-3485). Only that line changed. Rollback: publish 8183dcbe.
+ *  ce4dc6ca (Khaneil, 2026-12-18 "Operation Atlas Professional Launch", flagship demo) adds the OPS-001 IT Ops
+ *  steps: itops.triage and itops.security (Security & Infrastructure), itops.root_cause (AI Engineering) and
+ *  itops.remediation (Command Center). They read only the synthetic evidence pack Atlas sends (envelope
+ *  evidence_pack, src/missions/itOpsIncident.ts), have no web access and refuse without the pack. Existing routes
+ *  are unchanged. Rollback: publish 70b7c176. */
+const BUSINESS_OPS_VERSION = "ce4dc6ca-7a73-41a8-b11e-4682f30677f8";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
@@ -57,6 +62,10 @@ export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "commercial.strategy", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
   { work: "review.finance", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
   { work: "commercial.launch_materials", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
+  { work: "itops.triage", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-18", modelCallsPerAttempt: 1 },
+  { work: "itops.security", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-18", modelCallsPerAttempt: 1 },
+  { work: "itops.root_cause", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-18", modelCallsPerAttempt: 1 },
+  { work: "itops.remediation", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-18", modelCallsPerAttempt: 1 },
 ];
 
 /** Every other department reports "not run" from n8n, which would fail the task. */

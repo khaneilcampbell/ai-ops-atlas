@@ -74,6 +74,8 @@ const ENGINEERING_READ = ["memory.retrieve", "memory.write_working", "status.rea
 
 /** Gateway pilot (2026-12-08). Review-only agents get reasoning and validation; never research or edits. */
 const GATEWAY_REVIEW = ["intelligence.reason", "intelligence.validate"];
+/** OPS-001 incident steps: read the evidence pack in one model call and report the result. */
+const ITOPS_STEP = ["model.advanced", "handoff.report"];
 const GATEWAY_FULL = ["intelligence.reason", "intelligence.research", "intelligence.validate", "intelligence.collaborate"];
 
 /** What each agent in a saved plan may use (Benjaire launch, Phase 8 executive plans). An agent not listed has no capabilities through Atlas. */
@@ -97,8 +99,10 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   // Phase 8 executive plans: read-only status work. None of these may change a repository through Atlas.
   "repo-intelligence": ENGINEERING_READ,
   "atlas-ci": ENGINEERING_READ,
-  "atlas-health-monitor": ENGINEERING_READ,
-  "atlas-release-manager": [...ENGINEERING_READ, ...GATEWAY_REVIEW],
+  // OPS-001 flagship (Khaneil, 2026-12-18, Operation Atlas Professional Launch): one model call and a report back
+  // for the synthetic incident steps. Still no web, no repository change and no outside write.
+  "atlas-health-monitor": [...ENGINEERING_READ, ...ITOPS_STEP],
+  "atlas-release-manager": [...ENGINEERING_READ, ...GATEWAY_REVIEW, ...ITOPS_STEP],
   "documentation-lead": [...ENGINEERING_READ, ...GATEWAY_REVIEW],
   // Skills Engine (Khaneil, 2026-12-09, "Claude only"): Nadia gets the deep-research skill's tools
   // (memory.retrieve, memory.write_working, research.web_search, model.advanced, handoff.report), plus her
@@ -106,7 +110,9 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "market-research": ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
   // Gateway pilot agents that had no grants before: memory, a recommendation, and their gateway modes.
   "career-studio-lead": ["memory.retrieve", "memory.write_working", "decision.record", ...GATEWAY_REVIEW, "intelligence.collaborate"],
-  "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL],
+  "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL, ...ITOPS_STEP],
+  // Connor Walsh: the OPS-001 security cause assessment (synthetic evidence only). Moved out of MEMORY_GRANTS.
+  "soc-detection-lead": ["memory.retrieve", "memory.write_working", ...ITOPS_STEP],
   // Business Operations activation (Khaneil, 2026-12-11): Andre Thompson's commercial skills
   // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
   // Recommendations only: no outside writes, no money. Moved out of MEMORY_GRANTS.
@@ -124,7 +130,7 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
  * purpose: a memory grant never makes an agent eligible for live mission work, model routing or tools.
  */
 export const MEMORY_GRANTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  ["atlas-engineering-review", "benjaire-shop-manager", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager", "soc-detection-lead"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
+  ["atlas-engineering-review", "benjaire-shop-manager", "site-builder", "career-studio-lead", "github-profile-manager", "development-hub-lead", "commerce-operations-manager"].map((id) => [id, ["memory.retrieve", "memory.write_working"]]),
 );
 
 export const capability = (id: string) => CAPABILITIES.find((c) => c.id === id);

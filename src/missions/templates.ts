@@ -156,6 +156,11 @@ export const DELIVERABLES: Readonly<
     format: "md",
     work: "commerce.fulfillment",
   },
+  "incident-triage": { label: "Incident triage: timeline, impact and severity", format: "md", work: "itops.triage" },
+  "security-cause-assessment": { label: "Security cause assessment", format: "md", work: "itops.security" },
+  "root-cause-analysis": { label: "Root-cause analysis with cited evidence", format: "md", work: "itops.root_cause" },
+  "remediation-plan": { label: "Remediation and rollback plan", format: "md", work: "itops.remediation" },
+  "incident-verification": { label: "Outcome verification against the answer key", format: "evidence", work: "itops.verify" },
   "executive-report": {
     label: "Consolidated executive mission report",
     format: "pdf",
@@ -192,7 +197,13 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "business.profitability": 0.2,
   "business.viability": 0.3,
   "commerce.fulfillment": 0.2,
-  "review.finance": 0.2, // 0.1 cut Marcus off at ~3,000 output tokens (ATLAS-008, 2026-12-17)
+  "review.finance": 0.2,
+  // OPS-001: one Claude Sonnet call each, no web search, the evidence pack in the prompt (~10k input tokens).
+  "itops.triage": 0.25,
+  "itops.security": 0.2,
+  "itops.root_cause": 0.35,
+  "itops.remediation": 0.25,
+  "itops.verify": 0, // 0.1 cut Marcus off at ~3,000 output tokens (ATLAS-008, 2026-12-17)
 };
 
 type T = MissionTaskPlan;
@@ -583,6 +594,49 @@ export function passion001(): MissionPlan {
   };
 }
 
+export const OPS_001 = "OPS-001";
+
+/**
+ * OPS-001 — Autonomous IT Operations Intelligence, the launch flagship (Khaneil, 2026-12-18). A synthetic
+ * outage at a fictional company (src/missions/itOpsIncident.ts): Priya triages, Connor rules a security
+ * cause in or out, Elijah finds the root cause, Daniel plans the fix and rollback, then Atlas checks the
+ * findings against the answer key with fixed rules and Yusuf files the report. Read-only: the agents get
+ * the evidence pack and nothing else, and no real system is touched or changed.
+ */
+export function ops001(): MissionPlan {
+  const CITE = "Every claim cites evidence ids from the pack, like [L12] or [D3]; nothing outside the pack";
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "go", title: "Approve the synthetic incident run", kind: "approval_gate", department: "agent_operations", work: "executive.approval", agentId: "owner", dependsOn: ["plan"], authorizes: ["triage", "security", "root-cause", "remediation"], maxCostUsd: 0, deliverables: [], acceptance: ["Khaneil approves one run on synthetic data within the mission budget", "Read-only: no real system, host or person is contacted or changed"] }),
+    task({ key: "triage", title: "Detect and triage the incident: timeline, impact, severity", kind: "work", department: "security_infrastructure", work: "itops.triage", agentId: "atlas-health-monitor", dependsOn: ["go"], deliverables: ["incident-triage"], acceptance: ["Timeline of the first symptoms with times", "Affected services and customer impact", "Severity with the reason", CITE] }),
+    task({ key: "security", title: "Assess whether a security event caused it", kind: "work", department: "security_infrastructure", work: "itops.security", agentId: "soc-detection-lead", dependsOn: ["triage"], deliverables: ["security-cause-assessment"], acceptance: ["Each security-relevant signal assessed: cause, contributing, or ruled out, with the reason", CITE] }),
+    task({ key: "root-cause", title: "Find the root cause from the evidence", kind: "work", department: "ai_engineering", work: "itops.root_cause", agentId: "development-hub-lead", dependsOn: ["triage", "security"], deliverables: ["root-cause-analysis"], acceptance: ["One root cause: the change, the service and the mechanism", "Each alternative explanation ruled out with evidence", CITE] }),
+    task({ key: "remediation", title: "Plan the fix, rollback and prevention", kind: "work", department: "command_center", work: "itops.remediation", agentId: "atlas-release-manager", dependsOn: ["root-cause"], deliverables: ["remediation-plan"], acceptance: ["Immediate mitigation, rollback steps and how to confirm recovery", "Prevention: the check or guard that would have caught it", "A plan only: nothing is deployed or changed", CITE] }),
+    task({ key: "verify", title: "Check the findings against the answer key", kind: "work", department: "agent_operations", work: "itops.verify", agentId: MISSION_COORDINATOR, dependsOn: ["triage", "security", "root-cause", "remediation"], deliverables: ["incident-verification"], acceptance: ["Fixed rules, no model: root cause, mechanism, red herrings, remediation, citations"] }),
+    task({ key: "report", title: "Incident report for the executive", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["verify"], deliverables: ["executive-report"], acceptance: ["Every deliverable with its verification, cost and the run ids"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: OPS_001,
+    classification: "business",
+    summary:
+      "A synthetic outage at a fictional company. Priya triages the alerts, logs and metrics; Connor decides whether a security event caused it; Elijah finds the root cause and rules out the alternatives; Daniel plans the fix, rollback and prevention. Atlas then checks their findings against a hidden answer key with fixed rules, and Yusuf files the report. Read-only: the agents see only the evidence pack, and nothing real is touched.",
+    departments: ["agent_operations", "security_infrastructure", "ai_engineering", "command_center"],
+    tasks,
+    successCriteria: ["The planted root cause found and explained, with cited evidence", "No red herring blamed", "A remediation that reverses the right change", "Spend inside the mission budget, every step recorded"],
+    deliverables: ["incident-triage", "security-cause-assessment", "root-cause-analysis", "remediation-plan", "incident-verification", "executive-report"],
+    estimatedCostUsd: Math.round(tasks.reduce((s, t) => s + t.maxCostUsd, 0) * 100) / 100,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "Agents invent evidence", mitigation: "Atlas fails any citation that isn't in the pack" },
+        { risk: "The demo is mistaken for a real incident", mitigation: "Fictional company and data, labelled synthetic everywhere" },
+        { risk: "Spend runs past the cap", mitigation: "Per-step caps and the mission budget; the emergency stop halts dispatch" },
+      ],
+    },
+  };
+}
+
 /** Strategy meetings (meetings.ts): each meeting type is a mission template with a fixed, bounded shape. */
 const MEETING_TEMPLATES = Object.fromEntries(
   MEETINGS.map((m) => {
@@ -622,6 +676,13 @@ export const TEMPLATES: Readonly<
     // Step caps add up to $3.10 since Marcus's review cap went to $0.20 (ATLAS-008, 2026-12-17).
     budgetUsd: 3.5,
     build: passion001,
+  },
+  [OPS_001]: {
+    title: "Autonomous IT Operations Intelligence (synthetic incident)",
+    objective:
+      "Work a synthetic outage at a fictional company end to end: triage, security assessment, root cause, remediation plan, and verification against a hidden answer key. Read-only, synthetic data.",
+    budgetUsd: 3,
+    build: ops001,
   },
   ...MEETING_TEMPLATES,
 };

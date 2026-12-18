@@ -1,0 +1,1 @@
+- 2026-12-18 · New ready-made mission: Autonomous IT Operations Intelligence. Four agents work a made-up outage at a fictional company, and Atlas checks their answer against a hidden key. Nothing real is touched.
