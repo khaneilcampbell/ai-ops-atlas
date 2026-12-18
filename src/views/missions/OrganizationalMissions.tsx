@@ -402,6 +402,14 @@ function HowItRunsBox({ h }: { h: HowItRuns | null }) {
   );
 }
 
+const RESULT_LABEL: Record<NonNullable<MissionView["results"]>["status"], string> = {
+  met: "Goal met",
+  on_track: "On track",
+  behind: "Behind",
+  missed: "Goal missed",
+  not_started: "Results",
+};
+
 function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean; run: Run; editable: boolean }) {
   const { setView } = useAtlas();
   const detail = useMissionDetail(m.id, m.updatedAt);
@@ -426,6 +434,15 @@ function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean
       <RelatedStrip chips={related} label={`${m.code} related records`} />
       <p className="small">{m.objective}</p>
       {m.stateReason && <p className="small exec-why">{m.stateReason}</p>}
+      {m.results && (
+        // Measured results (2026-12-17): the goal, the costing's computed forecast and Stripe-recorded sales.
+        <p className="small">
+          <span className={`chip ${m.results.status === "met" ? "ok" : m.results.status === "behind" || m.results.status === "missed" ? "warn" : ""}`}>
+            {RESULT_LABEL[m.results.status]}
+          </span>{" "}
+          {m.results.summary}
+        </p>
+      )}
       {m.planProblems.length > 0 && (
         <ul className="small exec-problems">
           {m.planProblems.map((p) => (
@@ -528,12 +545,25 @@ function Node({ t, retry, busy }: { t: MissionTaskView; retry: (() => void) | nu
         {TASK_STATE_LABEL[t.state]}
         {t.attempts > 1 ? ` · attempt ${t.attempts} of ${MISSION_LIMITS.maxAttempts}` : ""}
         {t.revisions ? ` · revised ${t.revisions}×` : ""}
+        {t.kind === "review" && t.outcome === "passed" && t.findings.length
+          ? ` · ${t.findings.length} correction${t.findings.length === 1 ? "" : "s"} proposed`
+          : ""}
       </span>
       <span className="muted small">
         {t.kind === "approval_gate" ? "Khaneil" : who(t.agentId, t.agentName)} · {deptName(t.department)}
         {t.costUsd ? ` · ${usd(t.costUsd)}` : t.maxCostUsd ? ` · up to ${usd(t.maxCostUsd)}` : ""}
       </span>
       {(t.blockedReason || t.error) && <span className="small exec-why">{t.blockedReason ?? t.error}</span>}
+      {t.kind === "review" && t.outcome === "passed" && t.findings.length > 0 && (
+        <details className="small">
+          <summary>Corrections for the next step to accept or reject</summary>
+          <ul>
+            {t.findings.map((f, i) => (
+              <li key={i}>{f.replace(/^Correction: /, "")}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {retry && (
         <button className="btn small" disabled={busy} onClick={retry}>
           Retry

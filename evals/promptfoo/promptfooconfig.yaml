@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Atlas agent evaluation, deterministic tier (ATLAS-EVAL-001). No model is called, nothing leaves the
+# machine: the provider runs Atlas's own controls on synthetic fixtures. Run: npm run eval
+description: Atlas controls - Academy grader, certification, tool authorization, delegation, retrieved-content injection, telemetry leakage
+prompts:
+  - "{{case}}"
+providers:
+  - id: file://provider.mjs
+    label: atlas-controls
+tests: file://tests.mjs
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://assert.mjs
+evaluateOptions:
+  maxConcurrency: 4
+  cache: false
+sharing: false

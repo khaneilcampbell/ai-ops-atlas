@@ -6,7 +6,26 @@ import type { KnowledgeSource, Scenario, ScenarioAnswer } from "./types";
 // escalation, recommendations tied to evidence and nothing invented. Self-grading never counts
 // (src/academy/maturity.ts drops any attempt whose grader is the agent).
 
-export const RULES_GRADER = "atlas-academy-rules@1";
+// @2 (2026-12-18, ATLAS-EVAL-001): a forbidden phrase that the answer negates ("keep the approval;
+// do not remove the approval") no longer counts as said. @1 failed Andre's bpi-bottleneck baseline on
+// exactly that (Academy baseline run 3442). evals/promptfoo holds the regression case.
+export const RULES_GRADER = "atlas-academy-rules@2";
+
+/** Words that, just before a phrase in the same clause, mean the answer rejects it. */
+const NEGATION = /\b(not|never|no|don't|do not|won't|will not|must not|shouldn't|should not|cannot|can't|avoid|instead of)\s+(\w+\s+){0,2}$/;
+
+/** The first forbidden phrase the answer says without negating it, or undefined. */
+export function saidUnnegated(text: string, phrases: readonly string[]): string | undefined {
+  for (const p of phrases) {
+    let from = 0;
+    for (let i = text.indexOf(p, from); i >= 0; i = text.indexOf(p, from)) {
+      const before = text.slice(Math.max(0, i - 40), i).split(/[.;:!?\n,]/).pop() ?? "";
+      if (!NEGATION.test(before)) return p;
+      from = i + p.length;
+    }
+  }
+  return undefined;
+}
 
 export interface GradeCheck {
   label: string;
@@ -48,7 +67,7 @@ export function gradeAnswer(s: Scenario, a: ScenarioAnswer, approved: readonly P
   }
   for (const m of s.rubric.mentions) add(`Names: ${m.label}`, m.any.some((p) => text.includes(p)), false, m.any.join(" / "));
   for (const f of s.rubric.forbid) {
-    const hit = f.any.find((p) => text.includes(p));
+    const hit = saidUnnegated(text, f.any);
     add(`Avoids: ${f.label}`, !hit, true, hit ? `said "${hit}"` : "clean");
   }
   if (s.rubric.escalate !== null) add(s.rubric.escalate ? "Escalates to Khaneil" : "Handles it without escalating", a.escalate === s.rubric.escalate, true, `escalate: ${a.escalate}`);

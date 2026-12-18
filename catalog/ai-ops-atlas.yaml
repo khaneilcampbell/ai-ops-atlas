@@ -676,6 +676,8 @@ agents:
         event: 'Fact check added to the Organizational Mission Orchestrator (published version 134fcff4, pinned test 3456): sourced findings go to Claude Haiku, which opens up to 3 cited pages and says which claims they support. A mission result now counts as verified only when that check passes; results with no sources or no check stay unverified. About $0.003 per checked step'
       - at: 2026-12-17
         event: "At Khaneil's ask (\"finish what's missing\", picked \"Stripe sales, read-only\"): mission steps now see real Stripe-verified sales (counts and totals only, no buyer details) and each agent's own record from earlier missions (average score and reviewers' send-back reasons) next to what Atlas has learned. n8n Mission Orchestrator published b6332dd9 (pinned test 3461); rollback 134fcff4. Read-only, no new grant"
+      - at: 2026-12-18
+        event: 'New ready-made mission OPS-001, Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): four agents work a synthetic outage at a fictional company from an evidence pack Atlas sends, and Atlas checks their findings against a hidden answer key (mission step itops.verify, no model call). Orchestrator version ce4dc6ca adds the four IT Ops routes; Khaneil approved and it was published 2026-12-18 04:08 UTC (rollback 70b7c176)'
     registry:
       # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
       skills:
@@ -1817,7 +1819,7 @@ agents:
     permissions:
       - Robinhood order tools for the Agentic account only, once Khaneil removes the deny rules; none today
       - Writes the trade journal file in Atlas's app data folder on the Mac
-      - 'Mission finance review (review.finance): one Claude call and a report back through the n8n Mission Orchestrator, read-only, with Anthropic web search (at most 5 searches, sized to the step cap) to check fees and prices against current sources since 2026-12-17; no order or payment tool'
+      - 'Mission finance review (review.finance): one Claude call and a report back through the n8n Mission Orchestrator, read-only, with Anthropic web search (at most 5 searches, sized to the step cap) to check fees and prices against current sources since 2026-12-17. When he can fix a number himself he passes the costing with sourced corrections for Andre to accept or reject, and sends it back only when it must be rebuilt; no order or payment tool'
     history:
       - at: 2026-11-24
         event: Added as the trading team's only trading seat, with Khaneil's limit of $80 of agent trades a week; off until Khaneil switches trading on
@@ -1825,6 +1827,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Trade Desk became Financial Intelligence Analyst, in the Financial Intelligence team. Its id, desk and building are unchanged"
       - at: 2026-12-17
         event: "At Khaneil's ask (\"fix\" on ATLAS-008): reviews mission money assumptions live through the n8n Mission Orchestrator (published d44ea347; pinned test 3443), read-only, and can send the costing back. Granted the advanced model and reporting only; trading stays off"
+      - at: 2026-12-17
+        event: "His ATLAS-008 finance review was cut off three times (it reads every earlier result). The orchestrator now lets each step answer in at least 4,000 tokens (published 8183dcbe, Khaneil's OK), and his step budget goes from $0.10 to $0.25"
       - at: 2026-12-01
         event: "New read-only job at Khaneil's request: Investment Profile Study. Status paused to idle; trading stays off"
       - at: 2026-12-04
@@ -2671,6 +2675,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Atlas Release Manager became Engineering Director, in the Engineering & Release team. Its id, desk and building are unchanged"
       - at: 2026-12-06
         event: "Took over Hana Kobayashi's release chat and Tomás Herrera's production readiness handoff, at Khaneil's request; both now run as its automations"
+      - at: 2026-12-18
+        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the remediation step (itops.remediation, Command Center): writes the rollback and prevention plan, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -2943,6 +2949,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Atlas Health Monitor became Reliability & Security Director, in the Reliability & Security team. Its id, desk and building are unchanged"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Governance and QA role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-18
+        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the triage step (itops.triage, Security & Infrastructure): orders the alerts by time and impact, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
