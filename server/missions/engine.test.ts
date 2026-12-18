@@ -491,6 +491,53 @@ describe("reviews that fix, not just reject (Khaneil, 2026-12-17)", () => {
 });
 
 describe("failures, revisions and recovery", () => {
+  it("OPS-001 live: each incident step gets the synthetic evidence pack, and Atlas checks the findings against the answer key", async () => {
+    type Env = { task_key: string; work: string; task_id: string; mission_id: string; correlation_id: string; attempt: number; idempotency_key: string; nonce: string; allowed_tools: string[]; evidence_pack?: string };
+    const sent: Env[] = [];
+    const adapter = { configured: true, supports: (w: string) => w.startsWith("itops."), dispatch: async (e: Env) => (sent.push(e), { state: "accepted" as const }) };
+    const d = deps({ adapter: adapter as unknown as Deps["adapter"], live: true });
+    const m = await createMission(d, { objective: "Autonomous IT Operations Intelligence: work a synthetic outage end to end.", template: "OPS-001", mode: "live" as const, budgetUsd: 3 }, OWNER);
+    expect(m.plan?.departments).toEqual(["agent_operations", "security_infrastructure", "ai_engineering", "command_center"]);
+    await approvePending();
+    await advance(d, m.id);
+    await startMission(d, m.id, OWNER);
+    expect(sent).toEqual([]);
+    expect(await approvePending()).toBe(1);
+    await advance(d, m.id);
+    const RESULTS: Record<string, string> = {
+      triage: "Orders failing from 14:04 [L10][L11]; gateway 504s [A3][L14]; checkout down 64% [A5]. Severity 1.",
+      security: "Payments TLS retry [A2][L5] recovered at once, ruled out; auth-api latency [A1] resolved [L3]. No security cause.",
+      "root-cause": "Root cause: orders-api v2.14.0 [D3] cut DB_POOL_MAX from 40 to 4 [L7]; requests wait for a connection-pool slot and time out [L10] while orders-db is idle [A8][L20].",
+      remediation: "Roll back orders-api v2.14.0 or restore DB_POOL_MAX to 40 [D3]; confirm error rate under 0.5% [M1].",
+    };
+    const done = new Set<string>();
+    for (let round = 0; round < 6; round++) {
+      for (const x of sent.filter((e) => !done.has(e.task_id))) {
+        done.add(x.task_id);
+        expect(x.evidence_pack).toContain("[D3]");
+        expect(x.allowed_tools).toEqual(expect.arrayContaining(["model.advanced", "handoff.report"]));
+        const [{ deliverables: dl, department: dept, agent_id: agent }] = await db.query<{ deliverables: string[]; department: string; agent_id: string }>("SELECT deliverables, department, agent_id FROM atlas.mission_tasks WHERE id = $1", [x.task_id]);
+        const ok = await receiveMessage(d, {
+          schema_version: SCHEMA_VERSION, message_id: `orch-ops-${x.task_key}`, mission_id: x.mission_id, task_id: x.task_id,
+          source_department: dept, source_agent: agent, target_department: "agent_operations", target_agent: "agent-operations-lead",
+          message_type: "completion_report", objective: x.work, status: "completed", summary: RESULTS[x.task_key]!, findings: [], deliverable_ids: dl,
+          evidence_refs: [{ kind: "n8n_execution", ref: `exec-${x.task_key}` }], dependencies: [], approval_required: false,
+          correlation_id: x.correlation_id, attempt: x.attempt, idempotency_key: x.idempotency_key, nonce: x.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
+        }, { role: "agent" });
+        expect([ok.status, ok.body]).toEqual([200, expect.anything()]);
+      }
+      await advance(d, m.id);
+    }
+    expect(sent.map((e) => e.task_key)).toEqual(["triage", "security", "root-cause", "remediation"]);
+    const v = await view(m.id);
+    expect(v.tasks.find((t) => t.key === "verify")?.state).toBe("completed");
+    const [check] = await db.query<{ verified: boolean; summary: string }>(
+      "SELECT verified, summary FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = 'incident-verification'", [m.id]);
+    expect(check.verified).toBe(true);
+    expect(check.summary).toMatch(/^Verified against the answer key/);
+    expect(v.state).toBe("REVIEW");
+  });
+
   it("refuses to plan for a Paused agent, and holds a task whose agent is paused after approval", async () => {
     const pausing = (id: string) => async () =>
       ROSTER.map((a) => (a.id === id ? { ...a, status: "paused" } : a));
