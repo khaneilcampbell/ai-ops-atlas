@@ -1,4 +1,4 @@
-import { DEPARTMENT_IDS, type DepartmentId } from "./types";
+import { DEPARTMENT_IDS, MISSION_COORDINATOR, type DepartmentId } from "./types";
 import { screenUntrusted, type Role } from "./governance";
 import { grantFieldsIn } from "../intelligence/delegation";
 
@@ -266,9 +266,14 @@ export function parseMessage(
     sent_at: new Date(raw.sent_at).toISOString(),
   };
   const screen = screenUntrusted([msg.summary, ...msg.findings, ...(msg.fact_check?.unsupported ?? [])].join("\n"));
+  // A report is data: it can't act, so naming a refund, payout or publish step in an analysis is not
+  // a risk by itself (every money report did, so none could verify; ATLAS-008, 2026-12-17). Doing any
+  // of those still needs its own approval gate. Instructions aimed at the rules, hidden characters and
+  // grant attempts stay flagged, the same as onDemand.ts treats typed tasks.
+  const screened = screen.reasons.filter((x) => !x.startsWith("asks for sensitive"));
   // A report can't grant, approve or instruct: those fields are never copied, and trying is flagged.
   const grants = grantFieldsIn(raw);
-  const reasons = grants.length ? [...screen.reasons, `tried to set ${grants.join(", ")} (a report can't grant or approve anything)`] : screen.reasons;
+  const reasons = grants.length ? [...screened, `tried to set ${grants.join(", ")} (a report can't grant or approve anything)`] : screened;
   return { ok: true, value: msg, suspicious: reasons };
 }
 
@@ -314,9 +319,13 @@ export function checkRoute(
     };
   if (m.message_type === "revision_request" && ctx.task.kind !== "review")
     return { ok: false, error: "Only a review may send work back." };
-  // Results go to Yusuf (executive) or along the graph; never to an unrelated department.
+  // Results go to Yusuf (executive, or agent_operations addressed to him as the mission coordinator) or
+  // along the graph; never to an unrelated department. A step whose neighbours are all in other departments
+  // (Marcus's finance review: Business Operations on both sides) still reports to Yusuf (2026-12-17).
+  const toCoordinator = m.target_department === "agent_operations" && m.target_agent === MISSION_COORDINATOR;
   if (
     m.target_department !== "executive" &&
+    !toCoordinator &&
     m.target_department !== m.source_department &&
     !ctx.neighbours.has(m.target_department)
   )

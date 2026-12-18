@@ -40,10 +40,12 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  includes it. Rollback: publish 8827f56c.
  *  b6332dd9 (on top of 8827f56c launch drafts and 134fcff4 fact check) puts Stripe-verified sales, the
  *  agent's earlier send-back reasons and Atlas's lessons in the prompt; pinned test 3461. Rollback: 134fcff4.
- *  Not live yet: commercial.launch_assets (Leila makes the product file and listing images with Orshot) is
- *  built in the sandbox copy BQGc8iZGoMPrKuzY (pinned tests 3457-3460). It gets its LIVE_ADAPTERS line when
- *  Khaneil approves publishing it to the orchestrator; until then the step runs in dry runs only. */
-const BUSINESS_OPS_VERSION = "b6332dd9-4732-4d77-a6d1-6d10396c176b";
+ *  Later live versions were published from the Mac session (6bfd7ef5, then 8183dcbe: make step, computed costing,
+ *  self-check, review corrections, 4000-token floor; see #741 #743 #746).
+ *  70b7c176 (Khaneil, 2026-12-17 "fix all other gaps") raises the output ceiling from 5000 to 8000 tokens: the
+ *  ATLAS-008 viability step wrote over 6,000 output tokens with web search and was cut off three times
+ *  (executions 3483-3485). Only that line changed. Rollback: publish 8183dcbe. */
+const BUSINESS_OPS_VERSION = "70b7c176-75f3-4951-b0c3-ea2479ff91f7";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
@@ -57,10 +59,42 @@ export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "commercial.launch_materials", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-17", modelCallsPerAttempt: 1 },
 ];
 
+/** Work n8n's published orchestrator really runs. */
+export const N8N_WORK: ReadonlySet<string> = new Set(LIVE_ADAPTERS.map((a) => a.work));
+
+/**
+ * Work the Atlas cloud runtime (the Oracle Cloud worker, ops/oracle-runtime) runs itself, with no model
+ * call. Operation Cloud Independence (Khaneil, 2026-12-18). The worker pulls these from
+ * atlas.runtime_jobs; the site sends them only while a worker has sent a heartbeat recently
+ * (server/runtime/queue.ts), otherwise the task is marked unavailable before anything is sent.
+ * Nothing ever falls back to Khaneil's own computers.
+ */
+export interface RuntimeAdapter {
+  work: string;
+  provider: "oracle";
+  /** The worker job module that runs it (ops/oracle-runtime/worker/jobs/). */
+  job: string;
+  modelCallsPerAttempt: 0;
+}
+
+export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
+  { work: "operations.cloud_review", provider: "oracle", job: "operations-review", modelCallsPerAttempt: 0 },
+];
+
+export const RUNTIME_WORK: ReadonlySet<string> = new Set(RUNTIME_ADAPTERS.map((a) => a.work));
+
 /** Every other department reports "not run" from n8n, which would fail the task. */
-export const LIVE_WORK: ReadonlySet<string> = new Set(LIVE_ADAPTERS.map((a) => a.work));
+export const LIVE_WORK: ReadonlySet<string> = new Set([...N8N_WORK, ...RUNTIME_WORK]);
 
 export const hasLiveAdapter = (work: string): boolean => LIVE_WORK.has(work);
+
+/**
+ * Where a piece of mission work executes. "atlas" (local planning and approval steps) is decided by the
+ * caller; GitHub runs and manual work belong to the Task Center (src/execution/adapters.ts).
+ */
+export type ExecutionProvider = "oracle" | "n8n" | "unavailable";
+export const executionProviderOf = (work: string): ExecutionProvider =>
+  RUNTIME_WORK.has(work) ? "oracle" : N8N_WORK.has(work) ? "n8n" : "unavailable";
 
 /** Why a live task was not sent. Shown on the task and in the mission history. */
 export const unavailableReason = (work: string, department: string): string =>
@@ -68,7 +102,7 @@ export const unavailableReason = (work: string, department: string): string =>
 
 /** Model calls one attempt of this work makes. Work without a listed adapter counts as one. */
 export const modelCallsFor = (work: string): number =>
-  LIVE_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 1;
+  RUNTIME_WORK.has(work) ? 0 : (LIVE_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 1);
 
 /**
  * Why a live task may not be sent under the mission-wide limits, or null when it may.

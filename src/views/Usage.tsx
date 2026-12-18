@@ -25,6 +25,7 @@ import {
   type UsageRecord,
 } from "../usage/model";
 import { SpendCaps } from "../components/ModuleWorkspaceLists";
+import { GeminiJourney } from "./intel/GeminiJourney";
 import "../styles/usage.css";
 import { formatDateTime, formatDay } from "../lib/timezone";
 
@@ -88,6 +89,7 @@ export function UsageView() {
       <section className="card card-pad usage-caps">
         <SpendCaps open />
       </section>
+      <GeminiJourney />
 
       {syncConfigured(data.sync) && data.sync?.last_error && (
         <div className="notice usage-sync-error">

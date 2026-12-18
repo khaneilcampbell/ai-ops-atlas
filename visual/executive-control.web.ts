@@ -4,6 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openAtlas, settle } from "./atlas";
 import { answer } from "./github";
+import { openMacAtlas } from "./macBridge";
 import type { Db } from "../server/data/db";
 import { advance, overview, receiveResult, submitGoal, type Deps } from "../server/executive/engine";
 import { mockAdapter, resultFor } from "../server/executive/mockAdapter";
@@ -30,6 +31,7 @@ async function engineOverview() {
   const mig = (f: string) => readFileSync(join(import.meta.dirname, "..", "db", "migrations", f), "utf8");
   await pg.exec(mig("0001_atlas_core.sql"));
   await pg.exec(mig("0002_executive.sql"));
+  await pg.exec(mig("0004_engineering.sql"));
   const dir = join(import.meta.dirname, "..", "catalog");
   const files = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith(".yaml")).map((f) => [f, readFileSync(join(dir, f), "utf8")]));
   // As it will be once the n8n workflows are published and the catalog says active.
@@ -37,7 +39,8 @@ async function engineOverview() {
   const adapter = mockAdapter();
   const d: Deps = { db: pgliteDb(pg, pg), adapter, roster: async () => roster, stop: async () => null };
   const done = await submitGoal(d, { objective: OBJECTIVE }, "khaneil@example.com");
-  await receiveResult(d, resultFor(adapter.sent[0]));
+  // Research is held for the missions engine now, so there may be nothing sent to answer.
+  if (adapter.sent[0]) await receiveResult(d, resultFor(adapter.sent[0]));
   await submitGoal(d, { objective: "Research a second Benjaire automation product idea for small agencies.", autonomy: 1 }, "khaneil@example.com");
   await submitGoal(d, { objective: "Maintain the Benjaire website and keep it healthy every week." }, "khaneil@example.com");
   await advance(d, done.id, "visual");
@@ -93,5 +96,21 @@ for (const width of [1512, 390]) {
     const card = page.locator('section[aria-label="Atlas Executive"]');
     await expect(card).toContainText("apply db/migrations/0002_executive.sql");
     await card.screenshot({ path: join(OUT, `not-set-up-${width}.png`) });
+  });
+
+  test(`Atlas Executive in the Mac app ${width}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height: 1100 });
+    await openMacAtlas(page, { executive: await engineOverview() });
+    await goTo(page, "Mission");
+    const card = page.locator('section[aria-label="Atlas Executive"]');
+    await card.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await settle(page, 1);
+    await card.screenshot({ path: join(OUT, `mac-${width}.png`) });
+    await expect(card).toContainText("Open goals");
+    await expect(card.getByPlaceholder("What should Atlas get done?")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Check now" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

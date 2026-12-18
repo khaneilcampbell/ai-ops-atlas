@@ -2060,6 +2060,8 @@ agents:
         event: "Business Operations activation step 1 (Khaneil approved the plan, 2026-12-11): kill switch and failure recovery documented, profile text brought up to date, and the monthly memo now leaves test inquiries out (Khaneil OK'd publishing; live n8n version d3f5f596 published 2026-12-11, test run 2967 succeeded: Claude $0.0079, Output Library entry out_59172b954e3270446467 v2 verified, 2 October test submissions left out). The Dec 10 work report was checked against production: 2 runs (2086 failed at the Output Library step during the Dec 6 build, fixed in 2087), 0 memory items, 0 goal-linked runs. Still Level 1"
       - at: 2026-12-11
         event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Andre models startup costs, unit economics, break-even and revenue scenarios, then ranks go/no-go with a risk register, for Sofia. Configured only: dry run until a live adapter exists. Still Level 1"
+      - at: 2026-12-18
+        event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
