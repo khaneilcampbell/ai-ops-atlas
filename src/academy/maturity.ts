@@ -62,7 +62,15 @@ export function maturity(
   nowMs: number,
 ): Maturity {
   const valid = assessments.filter((a) => a.agentId === agentId && a.competencyId === competency.id && a.grader !== agentId && major(a.competencyVersion) === major(competency.version));
-  const passedIds = new Set(valid.filter((a) => a.pass).map((a) => a.scenarioId));
+  // Only the latest attempt at each scenario counts: a pass on one run and a fail on the next is a fail,
+  // so levels never add up passes from different runs (Andre's baseline runs 3442 and 3529, Dec 2026).
+  const latest = new Map<string, AssessmentEvidence>();
+  for (const a of valid) {
+    const seen = latest.get(a.scenarioId);
+    if (!seen || Date.parse(a.at) >= Date.parse(seen.at)) latest.set(a.scenarioId, a);
+  }
+  const current = [...latest.values()];
+  const passedIds = new Set(current.filter((a) => a.pass).map((a) => a.scenarioId));
   const stageDone = (level: number) => {
     const set = scenarios.filter((s) => s.level === level);
     return set.length > 0 && set.every((s) => passedIds.has(s.id));
@@ -71,7 +79,7 @@ export function maturity(
   const kept = work.filter((p) => p.ownerVerdict === "keep");
   const recent = work.filter((p) => nowMs - Date.parse(p.at) <= 90 * DAY && p.ownerVerdict !== null);
   const recentRejected = recent.filter((p) => p.ownerVerdict === "reject").length;
-  const lastPass = Math.max(0, ...valid.filter((a) => a.pass).map((a) => Date.parse(a.at)));
+  const lastPass = Math.max(0, ...current.filter((a) => a.pass).map((a) => Date.parse(a.at)));
   const stale = lastPass > 0 && nowMs - lastPass > FRESH_DAYS * DAY;
   const out = (level: MaturityLevel, because: string[], next: string | null): Maturity => ({ level, label: MATURITY_LABEL[level], because, next, stale });
   const count = (level: number) => scenarios.filter((s) => s.level === level).length;
@@ -79,7 +87,7 @@ export function maturity(
   if (!stageDone(1))
     return out(
       0,
-      [valid.length ? `${passedIds.size} scenario(s) passed so far; the foundational set is not complete.` : "No independently graded assessment yet."],
+      [valid.length ? `${passedIds.size} scenario(s) passed on the latest attempt; the foundational set is not complete.` : "No independently graded assessment yet."],
       `Pass all ${count(1)} foundational scenario(s).`,
     );
   const l1 = [`Passed all ${count(1)} foundational scenario(s) (graded independently).`];

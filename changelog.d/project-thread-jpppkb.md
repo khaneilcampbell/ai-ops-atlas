@@ -1,1 +1,2 @@
 - 2026-12-17 · Atlas Academy: Andre took his first practice test. 14 practice cases, graded by Atlas with fixed rules, not by Andre; he passed 10. The n8n runner that sends them is saved as a hand-run draft (#733)
+- 2026-12-18 · Atlas Academy: an agent's level now counts only its latest try at each practice case, so passes from different test runs no longer add up (#733)
