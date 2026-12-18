@@ -102,12 +102,19 @@ export async function fetchMissions(fetcher: typeof fetch = fetch, hosted = isHo
 export type LearningState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: MissionLearning };
 
 /** What live missions taught Atlas (GET /api/missions/learning): scores, lessons to check, memory by type. */
-export async function fetchMissionLearning(fetcher: typeof fetch = fetch, hosted = isHostedWeb()): Promise<LearningState> {
-  if (!hosted) return { state: "off", message: "Scores and lessons from live missions show on the Atlas web page." };
-  const r = await fetcher("/api/missions/learning", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
-  const body = await answerOf(r);
-  if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
-  if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+export async function fetchMissionLearning(fetcher: typeof fetch = fetch, hosted = isHostedWeb(), app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<LearningState> {
+  let body: { message?: string } & Record<string, unknown>;
+  if (app) {
+    const r = await readForApp<Record<string, unknown>>("missions/learning", ask);
+    if (r.state !== "ready") return r;
+    body = r.value;
+  } else {
+    if (!hosted) return { state: "off", message: "Scores and lessons from live missions show on the hosted Atlas page and in the Mac app." };
+    const r = await fetcher("/api/missions/learning", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    body = await answerOf(r);
+    if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
+    if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  }
   if (!Array.isArray(body.scores) || !Array.isArray(body.lessons) || typeof body.memory !== "object" || !body.memory)
     return { state: "error", message: "The site's answer wasn't mission learning." };
   return { state: "ready", value: body as unknown as MissionLearning };

@@ -812,8 +812,28 @@ export const LIBRARY_APP_HOOK = "/api/hooks/library";
 /**
  * /api/hooks/library[...]: the same Library reads for the Mac app, which has no Access session. It
  * sends the website sync key it already keeps in the Keychain (USAGE_SYNC_TOKEN). Read-only: list,
- * one output, and a version's file. Retry and reconcile stay on the signed-in web page.
+ * one output, and a version's file. Changes come through libraryChangeForApp; reconcile stays on the
+ * signed-in web page.
  */
+/**
+ * /api/hooks/app/library/<sub>: Khaneil's Library changes from the Mac app (after Touch ID there),
+ * with the website sync key: correct a category, archive or restore an output, retry or restore one
+ * version. The same functions as the signed-in page; reconcile stays there.
+ */
+export async function libraryChangeForApp(req: Request, env: OutputsEnv, sub: string, opts: IngestOptions = {}): Promise<Response> {
+  if (req.method.toUpperCase() !== "POST") return reply(405, { message: "Use POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  const t = targetOf(sub.split("/").filter(Boolean));
+  if (t.kind === "retry") return retryVersion(env, t.id, t.version, opts);
+  if (t.kind === "restore") return restoreVersion(env, t.id, t.version, opts);
+  if (t.kind === "category" || t.kind === "archive") {
+    const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+    return t.kind === "category" ? setCategory(env, t.id, body?.category, opts) : setArchived(env, t.id, body?.archived === true, opts);
+  }
+  return reply(404, { message: "The Mac app can't make that Library change." });
+}
+
 export async function routeOutputsForApp(req: Request, env: OutputsEnv): Promise<Response> {
   if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only." });
   if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });

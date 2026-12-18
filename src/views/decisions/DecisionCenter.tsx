@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { checkNow, decideOn, pageHash, sendOnce, useDecisions, type VerdictBody } from "../../decisions/client";
+import { canActOnDecisions, checkNow, decideOn, pageHash, sendOnce, useDecisions, type VerdictBody } from "../../decisions/client";
 import { actionSummary, decisionAnswers, decisionSteps, liveActions, type Answer } from "../../decisions/journey";
 import type { DecisionDetail, DecisionView } from "../../decisions/types";
 import { formatDateTime } from "../../lib/timezone";
@@ -45,7 +45,7 @@ export function DecisionCenter() {
     <section className="card dec" aria-label="Decisions">
       <div className="card-head">
         <h2 className="grow">Decisions</h2>
-        {ready && (
+        {ready && canActOnDecisions() && (
           <button className="btn small" disabled={busy} onClick={() => run(() => checkNow(), "Checked GitHub for sent actions.")}>
             Check GitHub now
           </button>
@@ -127,9 +127,10 @@ function Decision({ d, detail, name, busy, run }: { d: DecisionView; detail?: De
               <b>{s.title}.</b> {s.detail}
             </p>
             {s.key === "proposal" && <ProposalFold d={d} />}
-            {s.key === "call" && s.status === "now" && <Controls d={d} busy={busy} run={run} />}
-            {s.key === "action" && s.status === "now" && detail && <SendBox detail={detail} busy={busy} run={run} />}
-            {s.key === "call" && (d.state === "approved" || d.state === "approved_with_conditions") && <CancelOnly d={d} busy={busy} run={run} />}
+            {!canActOnDecisions() && s.status === "now" && (s.key === "call" || s.key === "action") && <p className="muted small">Decide and send this on the Atlas web page or in the Mac app.</p>}
+            {canActOnDecisions() && s.key === "call" && s.status === "now" && <Controls d={d} busy={busy} run={run} />}
+            {canActOnDecisions() && s.key === "action" && s.status === "now" && detail && <SendBox detail={detail} busy={busy} run={run} />}
+            {canActOnDecisions() && s.key === "call" && (d.state === "approved" || d.state === "approved_with_conditions") && <CancelOnly d={d} busy={busy} run={run} />}
           </li>
         ))}
       </ol>

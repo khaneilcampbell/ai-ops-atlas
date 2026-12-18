@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openAtlas, settle } from "./atlas";
+import { openMacAtlas } from "./macBridge";
 import type { Db } from "../server/data/db";
 import { forOwner, type Seams } from "../server/missions/api";
 import { createProposal, recordReview, submitProposal } from "../server/decisions/engine";
@@ -111,6 +112,34 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
     await card.getByRole("button", { name: "Check GitHub now" }).click();
     await expect(card).toContainText("exactly what you approved");
     await shot("3-checked");
+    await s.pg.close();
+  });
+}
+
+// The same decision in the Mac app: it reads the list and history with its website sync key
+// (live_owner_read missions/decisions[/<id>]) and decides through live_owner_act after Touch ID.
+for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
+  test(`Decision Center in the Mac app ${width}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    const s = await setup();
+    const read = async (path: string) => (await forOwner(new Request(`https://atlas.test/api/missions/${path}`, { headers: { "cf-access-authenticated-user-email": "Khaneil" } }), {}, path, s.seams)).json();
+    const list = (await read("decisions")) as { decisions: { id: string }[] };
+    const reads: Record<string, unknown> = { "missions/decisions": list };
+    for (const d of list.decisions) reads[`missions/decisions/${d.id}`] = await read(`decisions/${d.id}`);
+    await openMacAtlas(page, reads);
+    await goTo(page, "Mission");
+    await settle(page, 2);
+    const card = page.getByRole("region", { name: "Decisions" });
+    await expect(card).toContainText("DEC-001");
+    await expect(card).toContainText("Awaiting your approval");
+    await expect(card.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Check GitHub now" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await card.scrollIntoViewIfNeeded();
+    await settle(page, 1);
+    await card.screenshot({ path: join(OUT, `${width}-mac.png`) });
     await s.pg.close();
   });
 }

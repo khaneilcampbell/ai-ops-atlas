@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 import type { D1, D1Statement } from "./live";
 import { handle } from "./middleware";
-import { ATTEMPTS_PER_CALL, receiveOutputs, routeOutputs, routeOutputsForApp, type Bucket, type OutputsEnv } from "./outputs";
+import { ATTEMPTS_PER_CALL, libraryChangeForApp, receiveOutputs, routeOutputs, routeOutputsForApp, type Bucket, type OutputsEnv } from "./outputs";
 import { receiveReport } from "./reports";
 import { MAX_STORAGE_ATTEMPTS, type ListPage, type OutputDetail } from "../src/library/model";
 
@@ -459,6 +459,23 @@ describe("Intelligence Library: organizing outputs (Phase 2)", () => {
     const id = (await list(env)).outputs[0].id;
     const r = await routeOutputsForApp(new Request(`https://atlas.example/api/hooks/library/${id}/archive`, { method: "POST", headers: { authorization: `Bearer ${SYNC}` } }), env);
     expect(r.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("Khaneil's Library changes from the Mac app go through their own route, with the sync key", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    await apply0002(env);
+    const id = (await list(env)).outputs[0].id;
+    const change = (sub: string, b: unknown, token: string | null = SYNC, method = "POST") =>
+      libraryChangeForApp(new Request(`https://atlas.example/api/hooks/app/library/${sub}`, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: method === "POST" ? JSON.stringify(b) : undefined }), env, sub);
+    expect((await change(`${id}/archive`, { archived: true }, null)).status).toBe(401);
+    expect((await change(`${id}/archive`, { archived: true }, "x".repeat(40))).status).toBe(401);
+    expect((await change(`${id}/archive`, {}, SYNC, "GET")).status).toBe(405);
+    expect((await change("reconcile", {})).status).toBe(404);
+    expect((await change(id, {})).status).toBe(404);
+    expect((await change(`${id}/category`, { category: "financial" })).status).toBe(200);
+    expect((await change(`${id}/archive`, { archived: true })).status).toBe(200);
+    expect((await list(env, "archived=only")).outputs.map((o) => o.id)).toEqual([id]);
   });
 });
 
