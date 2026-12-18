@@ -183,8 +183,14 @@ const white = new THREE.Color("#ffffff");
 const c = new THREE.Color();
 
 
-/** Writes every part of a bucket into its instanced mesh, in world space. */
-export function fillBucket(mesh: THREE.InstancedMesh, b: Bucket) {
+/**
+ * Writes every part of a bucket into its instanced mesh, in world space. Returns false when the mesh
+ * is too small for the bucket (it outgrew it and the bigger mesh is not mounted yet): the mesh then
+ * draws only what fits, because Safari refuses an instanced draw past the end of its buffers and
+ * skips the whole mesh (Chrome silently tolerates it).
+ */
+export function fillBucket(mesh: THREE.InstancedMesh, b: Bucket): boolean {
+  const room = mesh.instanceMatrix.count;
   let i = 0;
   const colored = [...b.slots].some((s) => s.items.some((it) => it.c));
   for (const s of b.slots) {
@@ -192,6 +198,7 @@ export function fillBucket(mesh: THREE.InstancedMesh, b: Bucket) {
     toPool.copy(s.world);
     if (b.mirrored) toPool.premultiply(MIRROR);
     for (const it of s.items) {
+      if (i >= room) break;
       if (s.shown) {
         o.position.set(...it.p);
         o.rotation.set(it.rx ?? 0, it.r ?? 0, it.rz ?? 0, "YXZ");
@@ -209,6 +216,7 @@ export function fillBucket(mesh: THREE.InstancedMesh, b: Bucket) {
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.computeBoundingSphere();
   mesh.computeBoundingBox();
+  return i >= partsIn(b);
 }
 
 const noRaycast = () => null;
@@ -218,13 +226,14 @@ function BucketMesh({ bucket }: { bucket: Bucket }) {
   const fill = () => {
     const m = ref.current;
     if (!m) return;
-    fillBucket(m, bucket);
+    const fits = fillBucket(m, bucket);
     m.visible = m.count > 0;
     if (bucket.mirrored) {
       m.matrix.copy(MIRROR);
       m.matrixWorldNeedsUpdate = true;
     }
-    bucket.dirty = false;
+    // Too small: fill again once the bigger mesh (keyed on capacity) replaces this one.
+    bucket.dirty = !fits;
   };
   useLayoutEffect(fill, [bucket, bucket.capacity]);
   useFrame(() => {
