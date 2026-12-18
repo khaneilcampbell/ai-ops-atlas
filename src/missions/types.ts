@@ -169,6 +169,11 @@ export interface MissionTaskPlan {
   /** What "done" means, checked by Atlas's code, never by a model's word. */
   acceptance: string[];
   maxCostUsd: number;
+  /**
+   * Real-world execution work (ATLAS-EXEC-001): the exact public pages the step may open. Written by Atlas's
+   * template, never by a model; the site checks each against the tool's approved sites again before use.
+   */
+  targets?: string[];
 }
 
 /** Personal objectives are kept away from business agents' context, and the reverse. */

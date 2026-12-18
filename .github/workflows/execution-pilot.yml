@@ -1,0 +1,48 @@
+# EXEC-001 pilot (ATLAS-EXEC-001): one real, read-only Playwright check of Benjaire's and Khaneil's sites with the
+# Oracle worker's own browser job, in an ephemeral GitHub-hosted runner (no secrets, read-only token).
+# Used only while the Oracle VM has no capacity; the worker on Oracle is the production path.
+name: Execution pilot (browser)
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "ops/oracle-runtime/worker/jobs/browser-verify.mjs"
+      - "ops/oracle-runtime/worker/jobs/url-guard.mjs"
+      - "ops/oracle-runtime/worker/pilot-browser.mjs"
+      - ".github/workflows/execution-pilot.yml"
+permissions:
+  contents: read
+concurrency:
+  group: execution-pilot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Install Playwright 1.65.1 and Chromium (no repository dependencies)
+        working-directory: ops/oracle-runtime/worker
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.65.1
+          npx --yes playwright@1.65.1 install --with-deps chromium
+      - name: Sandbox check (the job never turns Chromium's sandbox off)
+        run: sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone 2>/dev/null || true
+      - name: Run the browser job once
+        working-directory: ops/oracle-runtime/worker
+        run: node pilot-browser.mjs "$RUNNER_TEMP/exec-pilot"
+      - name: Show the report
+        if: always()
+        run: cat "$RUNNER_TEMP/exec-pilot/report.md" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: exec-001-browser-evidence
+          path: ${{ runner.temp }}/exec-pilot
+          retention-days: 30

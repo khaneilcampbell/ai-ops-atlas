@@ -71,8 +71,17 @@ export interface ClaimedJob {
   envelope: Omit<MissionEnvelope, "nonce">;
 }
 
-/** Ends claims whose lease passed without a report, then claims up to `max` queued jobs for one worker. */
-export async function claim(db: Db, workerId: string, max: number, now: number): Promise<ClaimedJob[]> {
+/** What a worker that doesn't say what it can run is given: the first job kind, from before ATLAS-EXEC-001. */
+export const LEGACY_WORKS = ["operations.cloud_review"] as const;
+
+/** The job kinds a worker says it can run, limited to known runtime work. Capability-aware routing. */
+export function claimableWorks(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [...LEGACY_WORKS];
+  return [...new Set(raw.filter((w): w is string => typeof w === "string" && RUNTIME_WORK.has(w)))];
+}
+
+/** Ends claims whose lease passed without a report, then claims up to `max` queued jobs this worker can run. */
+export async function claim(db: Db, workerId: string, max: number, now: number, works: readonly string[] = LEGACY_WORKS): Promise<ClaimedJob[]> {
   const at = new Date(now).toISOString();
   await db.query(
     "UPDATE atlas.runtime_jobs SET state = 'expired', finished_at = $1, error = 'No report before the claim ran out.', envelope = envelope - 'nonce' WHERE state = 'claimed' AND lease_until < $1",
@@ -83,14 +92,14 @@ export async function claim(db: Db, workerId: string, max: number, now: number):
     [at],
   );
   const n = Math.max(0, Math.min(MAX_CLAIM, Math.floor(max)));
-  if (!n) return [];
+  if (!n || !works.length) return [];
   const rows = await db.query<{ id: string; work: string; agent_id: string; lease_until: string | Date; envelope: unknown }>(
     `UPDATE atlas.runtime_jobs j
         SET state = 'claimed', worker_id = $1, claims = j.claims + 1, claimed_at = $2,
             lease_until = LEAST(j.deadline, $2::timestamptz + make_interval(secs => $3))
-      WHERE j.id IN (SELECT id FROM atlas.runtime_jobs WHERE state = 'queued' ORDER BY created_at LIMIT $4 FOR UPDATE SKIP LOCKED)
+      WHERE j.id IN (SELECT id FROM atlas.runtime_jobs WHERE state = 'queued' AND work IN (SELECT jsonb_array_elements_text($5::jsonb)) ORDER BY created_at LIMIT $4 FOR UPDATE SKIP LOCKED)
   RETURNING j.id, j.work, j.agent_id, j.lease_until, j.envelope`,
-    [workerId, at, CLAIM_LEASE_MS / 1000, n],
+    [workerId, at, CLAIM_LEASE_MS / 1000, n, JSON.stringify(works)],
   );
   return rows.map((r) => {
     const env = (typeof r.envelope === "string" ? JSON.parse(r.envelope) : r.envelope) as MissionEnvelope;

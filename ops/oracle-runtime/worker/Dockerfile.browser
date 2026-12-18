@@ -1,0 +1,12 @@
+# Atlas cloud runtime worker WITH a browser (ATLAS-EXEC-001): the same worker code plus Playwright's own
+# Ubuntu 24.04 image, which ships Chromium for ARM64 (the Ampere A1 VM) and x86. Pinned to the Playwright
+# version the repository already uses (1.65.1). Runs as the image's non-root user "pwuser".
+# Chromium's sandbox stays on: compose.yaml gives this container Playwright's seccomp profile
+# (seccomp/playwright.json, from microsoft/playwright v1.65.1) instead of ever passing --no-sandbox.
+FROM mcr.microsoft.com/playwright:v1.65.1-noble
+WORKDIR /app
+COPY ops/oracle-runtime/worker/ ./
+RUN npm install --no-save --no-audit --no-fund playwright-core@1.65.1 && chown -R root:root /app
+USER pwuser
+ENV NODE_ENV=production HOME=/tmp PLAYWRIGHT_BROWSERS_PATH=/ms-playwright ATLAS_WORKER_BROWSER=on
+CMD ["node", "worker.mjs"]

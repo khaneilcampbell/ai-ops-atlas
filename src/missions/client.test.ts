@@ -87,8 +87,9 @@ const overview = (missions: MissionView[], over: Partial<MissionsOverview> = {})
 describe("Missions panel", () => {
   it("lists only real work kinds as live", () => {
     // Research is Product & Growth's and customer requirements Business Operations' (teams decide, 2026-12-11);
-    // Marcus's read-only finance review is Financial Intelligence's (2026-12-17).
-    for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
+    // Marcus's read-only finance review is Financial Intelligence's (2026-12-17); Priya's browser check on the
+    // cloud worker is Reliability & Security's (ATLAS-EXEC-001, 2026-12-18).
+    for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence", "security_infrastructure"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
   });
 
   it("plans each one-click objective to live work only, inside its budget", () => {
