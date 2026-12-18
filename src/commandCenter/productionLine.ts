@@ -208,17 +208,18 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
   const learned = count((m) => m.state === "COMPLETED" && m.completedAt != null && Date.parse(m.completedAt) >= month);
 
   const first = runningMs[0];
-  const unread = (why: string) => `Can't be read here · ${why}`;
+  // Why a source can't be read is already said once in the Today answers, so each stage stays short.
+  const UNREAD = "Can't be read here";
   const stages: Stage[] = [
-    { id: "goal", label: "Goal", count: active, note: goals ? `active ${active === 1 ? "goal" : "goals"}${proposed ? ` · ${proposed} proposed` : ""}` : unread(i.goals.ok ? "" : i.goals.why), live: false },
-    { id: "plan", label: "Plan", count: count((m) => m.state === "DRAFT" || m.state === "PLANNING"), note: ms ? "missions being planned" : unread("missions"), live: false },
+    { id: "goal", label: "Goal", count: active, note: goals ? `active ${active === 1 ? "goal" : "goals"}${proposed ? ` · ${proposed} proposed` : ""}` : UNREAD, live: false },
+    { id: "plan", label: "Plan", count: count((m) => m.state === "DRAFT" || m.state === "PLANNING"), note: ms ? "missions being planned" : UNREAD, live: false },
     {
       id: "approve",
       label: "Approve",
       count: waiting,
       note:
         gates === null
-          ? unread("missions")
+          ? UNREAD
           : [
               "waiting on you",
               waitingDecisions ? plural(waitingDecisions, "decision") : "",
@@ -230,10 +231,10 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
               .join(" · "),
       live: (waiting ?? 0) > 0,
     },
-    { id: "run", label: "Run", count: ms ? runningMs.length : null, note: !ms ? unread("missions") : first ? `${first.code} · ${first.tasks.filter((t) => t.state === "completed" || t.state === "skipped").length} of ${first.tasks.length} steps` : "nothing running", live: runningMs.length > 0 },
-    { id: "review", label: "Review", count: ms ? reviewing.length + (inReview ?? 0) : null, note: !ms ? unread("missions") : [reviewing.length ? `${plural(reviewing.length, "review step")} ${reviewing.some((t) => t.attempts > 1) ? "retrying" : "running"}` : "", inReview ? `${plural(inReview, "mission")} waiting for your review` : ""].filter(Boolean).join(" · ") || "no review running", live: reviewing.length + (inReview ?? 0) > 0 },
-    { id: "deliver", label: "Deliver", count: ms ? deliveredCount : null, note: !ms ? unread("missions") : deliveredCount ? `deliverables this week · ${deliveredFrom.join(", ")}` : "no deliverables this week", live: false },
-    { id: "learn", label: "Learn", count: learned, note: ms ? `${learned === 1 ? "mission" : "missions"} completed · 30 days` : unread("missions"), live: false },
+    { id: "run", label: "Run", count: ms ? runningMs.length : null, note: !ms ? UNREAD : first ? `${first.code} · ${first.tasks.filter((t) => t.state === "completed" || t.state === "skipped").length} of ${first.tasks.length} steps` : "nothing running", live: runningMs.length > 0 },
+    { id: "review", label: "Review", count: ms ? reviewing.length + (inReview ?? 0) : null, note: !ms ? UNREAD : [reviewing.length ? `${plural(reviewing.length, "review step")} ${reviewing.some((t) => t.attempts > 1) ? "retrying" : "running"}` : "", inReview ? `${plural(inReview, "mission")} waiting for your review` : ""].filter(Boolean).join(" · ") || "no review running", live: reviewing.length + (inReview ?? 0) > 0 },
+    { id: "deliver", label: "Deliver", count: ms ? deliveredCount : null, note: !ms ? UNREAD : deliveredCount ? `deliverables this week · ${deliveredFrom.join(", ")}` : "no deliverables this week", live: false },
+    { id: "learn", label: "Learn", count: learned, note: ms ? `${learned === 1 ? "mission" : "missions"} completed · 30 days · lessons saved to memory` : UNREAD, live: false },
   ];
 
   return {
