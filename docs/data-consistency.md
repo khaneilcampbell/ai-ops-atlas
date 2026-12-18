@@ -140,6 +140,11 @@ read by any browser). Writes add a change notice where noted.
 | `academy_source_checks` | each check of an approved Academy source, append-only (migration 0019) | read on open |
 | `agent_runs`, `run_feedback` | agent runs and Khaneil's feedback on them | data routes (`run`, `memory`) |
 | `memory_items`, `memory_events` | agent memory and its review history | data routes (`memory`) |
+| `deliverable_reviews` | independent reviews of one deliverable version: assignments, verdicts, findings, the rules gate (migration 0022, Accountability) | mission routes (`accountability/...`); reports read on open |
+| `goal_alignment_proposals` | proposed mission-to-goal links waiting for Khaneil; accepting sets `missions.goal_id` (0022) | mission routes (`accountability/goal-links`) |
+| `outcome_measurements` | measured outcomes with evidence source, period, method, confidence and attribution shares (0022) | read on open |
+| `accountability_events`, `accountability_deliveries` | event outbox for n8n and its delivery attempts, dead letters included (0022) | none until the n8n sender is approved |
+| `runtime_jobs`, `runtime_workers` | delivery queue for the Oracle Cloud worker: one job per mission step with its claim and lease (`mission_tasks` stays the record of the step) and the worker's own heartbeat and host metrics (migration 0023) | runtime routes (`/api/hooks/runtime/*`, worker key only); mission routing reads worker state |
 | `knowledge_candidates`, `knowledge_access` | imported passages waiting for Khaneil's decision; agents named on approved knowledge (0020, Intelligence Evolution) | data routes (`memory/intake`) |
 | `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |
 | `business_counts` | Benjaire business counts | read on open |
@@ -160,6 +165,8 @@ read by any browser). Writes add a change notice where noted.
 | `inquiries`, `inquiry_replies` | `server/inquiries.ts`, `server/inquiryReply.ts` | website inquiries and replies |
 | `library_outputs`, `library_versions` | `server/outputs.ts` | the Output Library index |
 | `ops_control`, `ops_control_log` | `server/opsControl.ts` | the emergency stop and its log |
+| `bridge_settings`, `bridge_audit`, `bridge_rate` | `server/contextBridge.ts` | the ChatGPT bridge's revoke switch and data domains, its per-call audit log (30 days) and its rate-limit counters; created on the first switched-on call |
+| `bridge_devices`, `bridge_mac_categories`, `bridge_mac_snapshot` | `server/macSnapshot.ts` | the Mac app's device keys (hash only, revocable), the categories Khaneil approved for the ChatGPT bridge, and the last synchronized snapshot per approved category |
 | `autonomy_ceiling`, `autonomy_ceiling_log` | `server/opsControl.ts` | the mission autonomy ceiling (level, budget, task and deadline limits) and its log |
 | `intelligence_log`, `provider_control`, `provider_control_log` | `server/intelligence/gateway.ts` | model gateway calls and provider switches |
 

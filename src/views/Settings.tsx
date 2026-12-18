@@ -14,6 +14,7 @@ import { commonZoneGroup, DEFAULT_TIME_ZONE, describeZone, filterZoneGroups, for
 import { ActionsSettings } from "./ActionsSettings";
 import { IntelSettings } from "./IntelSettings";
 import { SyncSettings } from "./SyncSettings";
+import { AdvisorSettings } from "./AdvisorSettings";
 import { BackupSetting } from "./BackupSetting";
 import "../styles/production.css";
 import { FLAGS, setFlag, useFlag, type FlagId } from "../lib/flags";
@@ -48,6 +49,8 @@ export function SettingsView({ part }: { part: "connections" | "preferences" }) 
       <IntelSettings />
 
       <SyncSettings />
+
+      <AdvisorSettings />
 
       <ActionsSettings />
       </> : part === "preferences" ? <>

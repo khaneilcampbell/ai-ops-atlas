@@ -9,6 +9,7 @@ import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS } from "../intelligence/capab
 import { AGENT_INTELLIGENCE } from "../intelligence/providers";
 import { FUNCTIONS } from "../organization/functions";
 import { STAFF } from "../organization/staff";
+import { PREFERRED as REVIEW_PREFERENCES } from "../accountability/routing";
 import { HANDOFF_INDEX } from "../missions/handoffIndex.data";
 import { PLAY_INDEX } from "../missions/playIndex.data";
 import { CITY_FIGURES } from "../registry/cityFigures";
@@ -40,6 +41,7 @@ const SIDE_TABLES: Record<string, string[]> = {
   "catalog/academy/academy.yaml enrollments": ACADEMY.enrollments.map((e) => e.agent),
   "organization/staff.ts STAFF": [...Object.keys(STAFF), ...Object.values(STAFF).flatMap((r) => (r.reportsTo ? [r.reportsTo] : []))],
   "organization/functions.ts FUNCTIONS leads": FUNCTIONS.map((f) => f.lead),
+  "accountability/routing.ts named reviewers": Object.values(REVIEW_PREFERENCES).flatMap((ids) => [...(ids ?? [])]),
 };
 
 describe("AGDC-001: side tables follow the catalog", () => {

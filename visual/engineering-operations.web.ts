@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openAtlas, settle } from "./atlas";
+import { openMacAtlas } from "./macBridge";
 import type { Db } from "../server/data/db";
 import { receiveResult } from "../server/executive/engine";
 import { mockAdapter } from "../server/executive/mockAdapter";
@@ -58,15 +59,16 @@ async function data() {
   // 1. A lint failure repaired end to end, pull request open.
   await ingestRun(d, run(base, 101), "fixture");
   await receiveResult(d, change(adapter.sent[0], 500));
-  const dl = adapter.sent.find((e) => e.route === "pr-delivery")!;
-  await receiveResult(d, { contract: "ATLAS_WORKFLOW_RESULT", version: 1, eventId: `${dl.idempotencyKey}:n8n`, taskId: dl.taskId, attempt: dl.attempt, correlationId: dl.correlationId, idempotencyKey: dl.idempotencyKey, nonce: dl.nonce, executionId: "9", kind: "succeeded", at: new Date().toISOString(), artifact: { schema: "pr-delivery/1", repo: REPO, prUrl: `https://github.com/${REPO}/pull/900`, prNumber: 900, branch: dl.inputs.branch, headSha: head } });
+  // Steps the engine no longer sends this way are skipped, so the panel still shows what it stored.
+  const dl = adapter.sent.find((e) => e.route === "pr-delivery");
+  if (dl) await receiveResult(d, { contract: "ATLAS_WORKFLOW_RESULT", version: 1, eventId: `${dl.idempotencyKey}:n8n`, taskId: dl.taskId, attempt: dl.attempt, correlationId: dl.correlationId, idempotencyKey: dl.idempotencyKey, nonce: dl.nonce, executionId: "9", kind: "succeeded", at: new Date().toISOString(), artifact: { schema: "pr-delivery/1", repo: REPO, prUrl: `https://github.com/${REPO}/pull/900`, prNumber: 900, branch: dl.inputs.branch, headSha: head } });
   // 2. A unit test failure: QA sent the first attempt back, the repair is running.
   base = "d".repeat(40);
   head = "e".repeat(40);
   step = [["Run npm test", "failure"]];
   await ingestRun(d, run(base, 102), "fixture");
-  const second = adapter.sent.filter((e) => e.route === "engineering-repair").at(-1)!;
-  await receiveResult(d, change(second, 501));
+  const second = adapter.sent.filter((e) => e.route === "engineering-repair").at(-1);
+  if (second) await receiveResult(d, change(second, 501));
   // 3. A Rust failure Atlas doesn't repair on its own: sent to Khaneil.
   step = [["cargo test", "failure"]];
   await ingestRun(d, { ...run("f".repeat(40), 103), workflowName: "CI" }, "fixture").catch(() => null);
@@ -113,5 +115,19 @@ for (const width of [1512, 390]) {
     const card = await open(page, { message: "The engineering tables aren't in the database yet: apply db/migrations/0004_engineering.sql." }, 503);
     await expect(card).toContainText("0004_engineering.sql");
     await card.screenshot({ path: join(OUT, `not-set-up-${width}.png`) });
+  });
+
+  test(`Engineering Operations in the Mac app ${width}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height: 1100 });
+    await openMacAtlas(page, { engineering: await data() });
+    await goTo(page, "Mission");
+    const card = page.locator('section[aria-label="Engineering Operations"]');
+    await card.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await settle(page, 1);
+    await card.screenshot({ path: join(OUT, `mac-${width}.png`) });
+    await expect(card).toContainText("Local fixture");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

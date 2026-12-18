@@ -21,6 +21,12 @@ export interface DbEnv {
 
 export const STATEMENT_TIMEOUT_MS = 5_000;
 export const REQUEST_TIMEOUT_MS = 8_000;
+/**
+ * The mission heartbeat's reconciliation pass re-checks every open mission, picks up approvals and
+ * verifies pending actions in one request, so 8 seconds cut it off (503 on Dec 17 06:07 and 10:31
+ * UTC). It gets its own limit, still under the heartbeat's 30-second wait (ops/mission-heartbeat).
+ */
+export const TICK_TIMEOUT_MS = 25_000;
 
 export function connectionStringOf(env: DbEnv): string | null {
   const s = env.ATLAS_DB?.connectionString ?? env.ATLAS_DATABASE_URL ?? "";
@@ -75,12 +81,16 @@ function wrap(sql: Sql | postgres.TransactionSql): Db {
  * are pooled at the edge, so this is cheap. Type parsing is left to the API (fetch_types off), so
  * no extra round trip is spent on it.
  */
-export async function withDb<T>(env: DbEnv, fn: (db: Db) => Promise<T>): Promise<T> {
+export async function withDb<T>(
+  env: DbEnv,
+  fn: (db: Db) => Promise<T>,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<T> {
   const url = connectionStringOf(env);
   if (!url) throw new DbUnavailable("No database is configured.");
   const sql = postgres(url, { max: 2, fetch_types: false, connect_timeout: 5, idle_timeout: 5, prepare: true, onnotice: () => {}, types: { json: JSON_TYPE } });
   try {
-    return await withTimeout(fn(wrap(sql)));
+    return await withTimeout(fn(wrap(sql)), timeoutMs);
   } finally {
     // Don't wait on a clean close: the answer is ready, and the platform ends the socket anyway.
     void sql.end({ timeout: 1 }).catch(() => {});

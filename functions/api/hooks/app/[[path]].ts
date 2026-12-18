@@ -1,4 +1,5 @@
 import { decideForApp, forApp as dataForApp, type DataEnv } from "../../../../server/data/api";
+import { forApp as executiveForApp, type ExecutiveEnv } from "../../../../server/executive/api";
 import { bearerOk } from "../../../../server/live";
 import { forApp as missionsForApp, type MissionEnv } from "../../../../server/missions/api";
 
@@ -9,8 +10,11 @@ import { forApp as missionsForApp, type MissionEnv } from "../../../../server/mi
 //   POST /api/hooks/app/missions[/...]            create, check now, start, pause, resume, cancel,
 //                                                 accept, close, advance, retry a task (fixed list)
 //   POST /api/hooks/app/approvals/<id>/decision   approve or reject one request
+//   GET  /api/hooks/app/executive[/engineering]   the Executive overview, or Engineering Operations
+//   POST /api/hooks/app/executive/...             submit a goal, check now, pause, resume, cancel,
+//                                                 advance a goal (fixed list, appExecutiveRoute)
 // Anything else is refused.
-type Ctx = { request: Request; env: DataEnv & MissionEnv; params: { path?: string | string[] } };
+type Ctx = { request: Request; env: DataEnv & MissionEnv & ExecutiveEnv; params: { path?: string | string[] } };
 
 const partsOf = (p: Ctx["params"]) => (Array.isArray(p.path) ? p.path : [p.path ?? ""]).filter(Boolean);
 const refused = (env: Ctx["env"], request: Request) =>
@@ -21,12 +25,14 @@ export const onRequestGet = ({ request, env, params }: Ctx) => {
   const path = parts.join("/");
   if (path === "health" || path === "memory") return dataForApp(request, env, {}, path);
   if (parts[0] === "missions") return missionsForApp(request, env, {}, parts.slice(1).join("/"));
+  if (parts[0] === "executive") return executiveForApp(request, env, {}, parts.slice(1).join("/"));
   return refused(env, request);
 };
 
 export const onRequestPost = ({ request, env, params }: Ctx) => {
   const parts = partsOf(params);
   if (parts[0] === "missions") return missionsForApp(request, env, {}, parts.slice(1).join("/"));
+  if (parts[0] === "executive") return executiveForApp(request, env, {}, parts.slice(1).join("/"));
   if (parts.length === 3 && parts[0] === "approvals" && parts[2] === "decision") return decideForApp(request, env, parts[1]);
   return refused(env, request);
 };

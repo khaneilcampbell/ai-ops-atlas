@@ -143,6 +143,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "business.profitability",
       "business.viability",
       "commerce.fulfillment",
+      "operations.cloud_review",
     ],
   },
   {
@@ -461,6 +462,20 @@ export const WORK_KINDS: readonly WorkKind[] = [
     evidence: true,
     signals: /\b(reliab\w*|workflow|automation|health|uptime|incident)\b/i,
   },
+  // Operation Cloud Independence (Khaneil, 2026-12-18): Andre reviews Atlas's operational readiness from
+  // the site's own records, run by the Oracle Cloud worker with no model call (src/missions/adapters.ts
+  // RUNTIME_ADAPTERS). Template-only (no signals): Yusuf never adds it to a plan he composes.
+  {
+    id: "operations.cloud_review",
+    department: "business_operations",
+    label: "Operational readiness review (cloud worker)",
+    kinds: ["work"],
+    lead: "benjaire-ops-monitor",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals: /$^/,
+  },
   {
     id: "monitor.health",
     department: "security_infrastructure",
@@ -526,7 +541,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "commerce-operations-manager",
     level: 2,
-    tools: DRAFT_TOOLS,
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: [...DRAFT_TOOLS, "research.web_search"],
     evidence: true,
     signals: /\b(commercial\w*|go[- ]to[- ]market|growth|launch|sales)\b/i,
   },
@@ -538,7 +554,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "commerce-operations-manager",
     level: 2,
-    tools: DRAFT_TOOLS,
+    // Drafts, with web search to check marketplace rules (2026-12-17). Nothing here lists, posts or sends.
+    tools: [...DRAFT_TOOLS, "research.web_search"],
     evidence: false,
     signals: /\b(launch|marketing|materials?|campaign|prepare)\b/i,
   },
@@ -610,7 +627,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     lead: "benjaire-ops-monitor",
     level: 1,
     // model.advanced: the one Claude call in n8n (Khaneil, 2026-12-17). Andre already holds it in capabilities.ts.
-    tools: ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report"],
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report"],
     evidence: true,
     signals: /$^/,
   },
@@ -621,7 +639,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "benjaire-ops-monitor",
     level: 1,
-    tools: ["memory.retrieve", "memory.write_working", "model.advanced", "handoff.report", "decision.record"],
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: ["memory.retrieve", "memory.write_working", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
     evidence: true,
     signals: /$^/,
   },
@@ -633,7 +652,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     kinds: ["work"],
     lead: "benjaire-shop-manager",
     level: 1,
-    tools: DRAFT_TOOLS,
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: [...DRAFT_TOOLS, "research.web_search"],
     evidence: true,
     signals: /$^/,
   },
@@ -647,7 +667,8 @@ export const WORK_KINDS: readonly WorkKind[] = [
     lead: "trade-desk",
     level: 1,
     // One Claude call and a report back (Khaneil, 2026-12-17 "fix"): still read-only, no order or payment tool.
-    tools: ["memory.retrieve", "model.advanced", "handoff.report", "decision.record"],
+    // Live data (Khaneil, 2026-12-17 "start 1"): web search for current fees, prices and rules, sized to the step's cap.
+    tools: ["memory.retrieve", "research.web_search", "model.advanced", "handoff.report", "decision.record"],
     evidence: true,
     signals: /$^/,
   },

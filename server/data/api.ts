@@ -42,6 +42,8 @@
 //   GET  memory/intake                the knowledge review queue (Khaneil only)
 //   POST memory/intake/<id>/decide    approve into memory with named agents, or reject (Khaneil only)
 //   POST memory/intake/<id>/access    change who reads approved knowledge; /revoke retires it (Khaneil only)
+//   POST memory/academy/sync          load Academy sections into memory, unverified (Khaneil only;
+//                                     server/memory/academyKnowledge.ts; { "dry_run": true } plans only)
 //   GET  memory/ask?q=                Ask Memory: extractive answer from memory the caller may read
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST skills/<skillId>/run         rules-only skill run, dry run unless submit: true (Khaneil only;
@@ -86,6 +88,7 @@ import { reply } from "../http";
 import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
+import { academySync } from "../memory/academyKnowledge";
 import { ask, memoryByAgent, memoryCenter } from "../memory/center";
 import { accessIntake, decideIntake, listIntake, revokeIntake, submitIntake } from "../memory/intake";
 import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
@@ -408,6 +411,7 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "GET" && b === "center" && !c) return mem("memory.center", memoryCenter, { ownerOnly: true });
     if (method === "GET" && b === "by-agent" && !c) return mem("memory.by_agent", memoryByAgent, { ownerOnly: true });
     if (method === "GET" && b === "ask" && !c) return mem("memory.ask", ask);
+    if (method === "POST" && b === "academy" && c === "sync" && !d) return mem("memory.academy.sync", academySync, { ownerOnly: true, idempotent: true });
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
     // Knowledge intake (0020, server/memory/intake.ts): screened passages in, Khaneil decides.
