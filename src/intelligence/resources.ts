@@ -2,7 +2,7 @@ import type { Sensitivity } from "../registry/types";
 import { SENSITIVITIES } from "../registry/types";
 import { profileFor } from "../modules/integrationRegistry";
 import { AGENT_GRANTS } from "./capabilities";
-import { AGENT_INTELLIGENCE, PROVIDER_BUDGETS, PROVIDER_MODELS, type ProviderId } from "./providers";
+import { AGENT_INTELLIGENCE, GEMINI_PILOT, PROVIDER_BUDGETS, PROVIDER_MODELS, type ProviderId } from "./providers";
 
 // AI Capability Registry (Intelligence Evolution, Phase 1, 2026-12-15).
 //
@@ -101,6 +101,15 @@ export const AI_RESOURCES: readonly AiResource[] = [
     limitations: ["ChatGPT Plus doesn't include API usage", "Needs a restricted project key in n8n and INTELLIGENCE_OPENAI on before any call"],
   },
   {
+    // INTEL-001 (Khaneil, 2026-12-18): free tier only, $0. The site holds the key and calls Gemini itself.
+    id: "gemini-api", name: "Gemini API, free tier (site gateway)", provider: "Google", integration: "gateway-api",
+    skills: ["reasoning", "analysis", "summary", "classification", "planning", "documents"], models: models("gemini"), capabilities: ["intelligence.gemini_free"],
+    credential: "Pages secret GEMINI_API_KEY (AI Studio project with no billing account)", enableVar: PROVIDER_BUDGETS.gemini.enableVar,
+    billing: { note: "Free tier only: $0, paid models and search grounding never used, refused when the free quota is used up", atlasStopUsd: 0 }, maxSensitivity: "public", costRank: 0,
+    restriction: null, autonomous: true,
+    limitations: ["Google may use free-tier prompts to improve its products and reviewers may read them, so only public data is sent", "Limits are per project and change; Atlas keeps to the ones in GEMINI_LIMITS", "No web search on the free tier"],
+  },
+  {
     id: "claude-code-runner", name: "Claude Code (GitHub Actions runner)", provider: "Anthropic", integration: "github-actions",
     skills: ["code", "verification", "documents"], models: [PROVIDER_MODELS.anthropic.code.model], capabilities: ["engineering.implement_fix"],
     credential: "GitHub Actions secret in the repository's runner", enableVar: "ATLAS_ENGINEERING_ENABLED",
@@ -180,6 +189,7 @@ export function authorizedAgents(r: AiResource): string[] {
   if (!r.autonomous) return [];
   const granted = Object.entries(AGENT_GRANTS).filter(([, caps]) => caps.some((c) => r.capabilities.includes(c))).map(([id]) => id);
   if (r.integration !== "gateway-api") return granted.sort();
+  if (r.id === "gemini-api") return granted.filter((id) => !!GEMINI_PILOT[id]).sort();
   const provider: ProviderId = r.id === "openai-api" ? "openai" : "anthropic";
   return granted.filter((id) => (AGENT_INTELLIGENCE[id]?.monthlyUsd[provider] ?? 0) > 0).sort();
 }
