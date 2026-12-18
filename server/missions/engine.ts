@@ -274,7 +274,7 @@ const MAX_UPSTREAM_SOURCES = 10;
  * Marcus's review must still see the costing itself, the roadmap the costing and fulfillment plan.
  */
 async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
-  const rows = await db.query<{ plan_key: string; kind: string; task_findings: unknown; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
+  const rows = await db.query<{ plan_key: string; kind: string; task_findings: unknown; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown; report_findings: unknown }>(
     `WITH RECURSIVE up(id, depth) AS (
          SELECT md.depends_on, 1 FROM atlas.mission_dependencies md WHERE md.task_id = $1
        UNION
@@ -285,17 +285,21 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
      ),
      near AS (SELECT id, MIN(depth) AS depth FROM up GROUP BY id),
      latest AS (
-       SELECT DISTINCT ON (d.deliverable_key) d.deliverable_key, near.depth, p.plan_key, p.kind, p.findings AS task_findings, d.title, d.created_by, d.verified, d.summary, d.evidence
+       SELECT DISTINCT ON (d.deliverable_key) d.deliverable_key, near.depth, p.id AS task_id, p.plan_key, p.kind, p.findings AS task_findings, d.title, d.created_by, d.verified, d.summary, d.evidence
          FROM near
          JOIN atlas.mission_tasks p ON p.id = near.id
          JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
         WHERE p.state = 'completed'
         ORDER BY d.deliverable_key, d.version DESC
      )
-     SELECT plan_key, kind, task_findings, title, created_by, verified, summary, evidence
+     SELECT plan_key, kind, task_findings, title, created_by, verified, summary, evidence,
+            (SELECT h.findings FROM atlas.department_handoffs h
+              WHERE kind = 'review' AND h.from_task_id = latest.task_id AND h.message_type = 'completion_report' AND h.status = 'completed'
+                AND (h.suspicious IS NULL OR h.suspicious ~ $3) AND NOT h.dry_run
+              ORDER BY h.created_at DESC, h.message_id DESC LIMIT 1) AS report_findings
        FROM latest
       ORDER BY depth, plan_key, deliverable_key`,
-    [t.id, MAX_UPSTREAM_DEPTH],
+    [t.id, MAX_UPSTREAM_DEPTH, ASKS_ONLY_FLAG],
   );
   return rows
     .filter((r) => (r.summary ?? "").trim())
@@ -310,10 +314,28 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
         .filter((e) => e?.kind === "url" && typeof e.ref === "string" && e.ref.startsWith("https://"))
         .slice(0, MAX_UPSTREAM_SOURCES)
         .map((e) => ({ url: String(e.ref).slice(0, 500), title: String(e.title ?? "").slice(0, 200) })),
-      ...(r.kind === "review" && correctionsIn(json<unknown[]>(r.task_findings, [])).length
-        ? { corrections: correctionsIn(json<unknown[]>(r.task_findings, [])) }
-        : {}),
+      ...reviewCorrections(r),
     }));
+}
+
+/**
+ * A report flagged only because it "asks for sensitive actions" still passes its corrections on. #750 stopped
+ * adding that reason to agent reports (it flagged every money report), but reports from before it keep the
+ * flag, and the handoff log is append-only, so it can't be cleared (Khaneil, 2026-12-18: ATLAS-008's finance
+ * review). Any other reason, such as an injection or a grant attempt, still keeps the report out.
+ */
+const ASKS_ONLY_FLAG = "^asks for sensitive actions: [^;]*$";
+
+/**
+ * A review's corrections for the next step. Reviews finished since #741 keep them on the task. Reviews finished
+ * before it (ATLAS-008's finance review, 2026-12-17) have them only in their completion report, so those are read
+ * from the report (RAG-001 Phase 3: both 2026-12-18 pilot runs had to guess them from the summary).
+ */
+function reviewCorrections(r: { kind: string; task_findings: unknown; report_findings: unknown }): { corrections?: string[] } {
+  if (r.kind !== "review") return {};
+  const own = correctionsIn(json<unknown[]>(r.task_findings, []));
+  const lines = (own.length ? own : correctionsIn(json<unknown[]>(r.report_findings, []))).map((f) => f.slice(0, 600));
+  return lines.length ? { corrections: lines } : {};
 }
 
 export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: string } | { state: "unknown"; error: string };
@@ -1869,7 +1891,7 @@ async function prepareLive(d: Deps, db: Db, m: MissionRow, t: TaskRow, nonce: st
   if (brief) envelope.professional_brief = brief;
   const classification = json<MissionPlan | null>(m.plan, null)?.classification ?? "business";
   const memory = await memoryForMission(db, { missionId: m.id, missionCode: m.code, planKey: t.plan_key, title: t.title, work: t.work, agentId: t.agent_id, attempt: t.attempts, objective: m.objective, classification });
-  if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads, evidence: memory.evidence, retrieval_mode: memory.retrieval_mode };
+  if (memory) envelope.memory_context = { note: memory.note, trusted: memory.trusted, leads: memory.leads, evidence: memory.evidence, evidence_reasons: memory.evidence_reasons, retrieval_mode: memory.retrieval_mode };
   const sales = await salesSignal(db, t.work);
   if (sales) envelope.sales_signal = sales;
   const record = await trackRecord(db, m.id, t.agent_id, t.work);
@@ -2354,7 +2376,8 @@ export function verifyReport(
     problems.push(`Missing deliverables: ${missing.join(", ")}.`);
   const w = workKind(t.work);
   if (w?.evidence) {
-    const real = msg.evidence_refs.filter((e) => e.kind !== "task");
+    // Task links and cited Atlas memory say what ran or what was read, not what was found.
+    const real = msg.evidence_refs.filter((e) => e.kind !== "task" && e.kind !== "memory");
     if (m.mode === "live" && !real.length)
       problems.push(
         "No evidence Atlas can check (sources, run ids, files or commits).",
@@ -2458,7 +2481,13 @@ async function complete(
       approval_required: x.kind === "approval_gate",
     });
   await proposeKnowledge(db, m, t, msg);
-  if (m.mode === "live") await recordMissionOutcome(db, { missionCode: m.code, planKey: t.plan_key, agentId: t.agent_id, attempt: t.attempts }, "succeeded");
+  if (m.mode === "live")
+    await recordMissionOutcome(
+      db,
+      { missionCode: m.code, planKey: t.plan_key, agentId: t.agent_id, attempt: t.attempts },
+      "succeeded",
+      msg.evidence_refs.filter((e) => e.kind === "memory").map((e) => e.ref),
+    );
 }
 
 async function proposeKnowledge(

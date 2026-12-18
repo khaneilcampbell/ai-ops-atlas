@@ -672,6 +672,10 @@ agents:
         event: 'Khaneil deployed the heartbeat Worker (version 74889cd2) with its key at 05:55 UTC. Its beats reached Atlas, but the tick timed out at the 8-second database limit (06:07 and 10:31 UTC answered 503). #753 gives the tick 25 seconds and the heartbeat one retry on 503; GitHub backup runs at 16:54, 21:10 and 00:49 UTC succeeded'
       - at: 2026-12-18
         event: 'Atlas | Organizational Mission Orchestrator republished as 70b7c176 at Khaneil''s ask ("fix all other gaps"): the output ceiling went from 5000 to 8000 tokens because the ATLAS-008 viability step was cut off three times (executions 3483-3485). Nothing else changed; rollback is 8183dcbe'
+      - at: 2026-12-18
+        event: 'Atlas | Organizational Mission Orchestrator republished as 073427c3 at Khaneil''s pick ("Citations, then Andre pilot"): memory reaches the agent with its id, trust and source, the agent lists the items it relied on, and the report returns them as memory evidence (never as proof). Rollback is ce4dc6ca'
+      - at: 2026-12-18
+        event: 'Atlas | Organizational Mission Orchestrator republished as ffd119c3 at Khaneil''s pick ("Publish, then start Step 4"): the viability step now has to give every risk a likelihood, an impact and one concrete mitigation, because the Andre pilot wrote mitigations for only 1 of 3 products. Nothing else changed; rollback is 073427c3'
       - at: 2026-12-17
         event: 'Fact check added to the Organizational Mission Orchestrator (published version 134fcff4, pinned test 3456): sourced findings go to Claude Haiku, which opens up to 3 cited pages and says which claims they support. A mission result now counts as verified only when that check passes; results with no sources or no check stay unverified. About $0.003 per checked step'
       - at: 2026-12-17
