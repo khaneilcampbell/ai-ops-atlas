@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { askMemory } from "../../../src/data/memoryIntel";
 import { terms } from "../../../src/intelligence/retrieval";
 import type { Db } from "../../data/db";
-import { missionMemoryActor } from "../center";
+import { missionMemoryActor, rankForMission } from "../center";
 import { MEMORY_COLUMNS, memoryVisibility, pick, rowOf, toContext } from "../service";
 import { hybridOrder, K, score, type EvalQuery, type MethodScore, type Ranked } from "./eval";
 
@@ -40,6 +40,8 @@ const db: Db = {
 const results: Record<string, Map<string, Ranked>> = {};
 const visible = new Map<string, Set<string>>();
 const scores: MethodScore[] = [];
+/** The mission hand-over's evidence label per query (RAG-001 Phase 2 evidence rule). */
+const missionEvidence = new Map<string, string>();
 
 /** Same id on every run, so ties (broken by id in every method) rank the same way each time. */
 const stableUuid = (label: string) => createHash("sha256").update(label).digest("hex").slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
@@ -75,6 +77,13 @@ async function visibleRows(actorKey: string) {
   return { actor, params, where, rows: (await db.query(`SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m WHERE ${where} ORDER BY m.updated_at DESC LIMIT 300`, params)).map(rowOf) };
 }
 
+/** How often the mission label says strong, weak or none, for answerable and unanswerable questions. */
+const evidenceTally = () => {
+  const out = { answerable: { strong: 0, weak: 0, none: 0 }, unanswerable: { strong: 0, weak: 0, none: 0 } };
+  for (const q of queries) out[q.relevant.length ? "answerable" : "unanswerable"][missionEvidence.get(q.id) as "strong" | "weak" | "none"]++;
+  return out;
+};
+
 const perQuery = () => queries.map((q) => ({ id: q.id, type: q.type, relevant: q.relevant, ...Object.fromEntries(Object.entries(results).map(([m, r]) => [m, r.get(q.id)!.ids])) }));
 
 const tokensOf = (ids: string[], rowsById: Map<string, ReturnType<typeof rowOf>>, now: number) =>
@@ -84,7 +93,7 @@ beforeAll(async () => {
   pg = new PGlite();
   for (const m of ["0001_atlas_core.sql", "0002_executive.sql", "0003_agent_memory.sql", "0004_engineering.sql", "0005_missions.sql", "0006_departments.sql", "0014_harden_refuse_change.sql", "0019_academy.sql"]) await pg.exec(MIG(m));
   await load();
-  for (const name of ["mission", "ask", "fts_and", "fts_or", "semantic", "hybrid", "hybrid_ask"]) results[name] = new Map();
+  for (const name of ["mission_before", "mission", "ask", "fts_and", "fts_or", "semantic", "hybrid", "hybrid_ask"]) results[name] = new Map();
   const now = Date.now();
   for (const q of queries) {
     const { rows, params, where } = await visibleRows(q.actor);
@@ -94,13 +103,20 @@ beforeAll(async () => {
     const ids = (uuids: string[]) => uuids.map((u) => labelOf.get(u)!);
     const put = (m: string, list: string[], ms: number) => results[m].set(q.id, { ids: list.slice(0, K), ms, tokens: tokensOf(list, byId, now) });
 
-    // 1. Mission retrieval as server/memory/center.ts memoryForMission does it: trusted (verified)
-    //    first within 1,200 tokens, then at most 3 unverified leads within 500.
+    // 1a. Mission retrieval before RAG-001 Phase 2 (pick in server/memory/service.ts): trusted
+    //     (verified, standing policies first) within 1,200 tokens, then at most 3 unverified leads within 500.
     let t = performance.now();
     const want = { words: terms(q.q).slice(0, 20), tags: [], taskKey: null, workflowId: null, projectId: null, errorClasses: [] };
     const trusted = pick(rows.filter((r) => r.verification === "verified"), want, 1200, now, false).items;
     const leads = pick(rows.filter((r) => r.verification !== "verified"), want, 500, now, false, 3).items;
-    put("mission", ids([...trusted, ...leads].map((i) => i.id)), performance.now() - t);
+    put("mission_before", ids([...trusted, ...leads].map((i) => i.id)), performance.now() - t);
+
+    // 1b. Mission retrieval now (rankForMission, used by memoryForMission): the question as the task's
+    //     objective, policies kept out of the ranked knowledge.
+    t = performance.now();
+    const mission = rankForMission(rows, { title: "", objective: q.q, work: "", planKey: "eval", attempt: 1 }, now);
+    put("mission", ids(mission.rankedIds), performance.now() - t);
+    missionEvidence.set(q.id, mission.evidence);
 
     // 2. Ask Memory (src/data/memoryIntel.ts askMemory), verified and unverified merged by score.
     t = performance.now();
@@ -143,7 +159,7 @@ beforeAll(async () => {
   }
   for (const [m, r] of Object.entries(results)) scores.push(score(m, queries, r, visible));
   if (process.env.RAG_EVAL_OUT) {
-    writeFileSync(process.env.RAG_EVAL_OUT, JSON.stringify({ scores: scores.map(({ meanMs: _ms, ...s }) => s), perQuery: perQuery() }, null, 1) + "\n");
+    writeFileSync(process.env.RAG_EVAL_OUT, JSON.stringify({ scores: scores.map(({ meanMs: _ms, ...s }) => s), missionEvidence: evidenceTally(), perQuery: perQuery() }, null, 1) + "\n");
     console.log(JSON.stringify(scores.map((s) => [s.method, s.meanMs])));
   }
 }, 60_000);
@@ -172,9 +188,17 @@ describe("RAG-001 retrieval baseline", () => {
   });
 
   it("reproduces the committed baseline exactly (the numbers in docs/rag/phase-1-baseline.md)", () => {
-    const committed = JSON.parse(readFileSync(new URL("baseline-results.json", DIR), "utf8")) as { scores: Omit<MethodScore, "meanMs">[]; perQuery: unknown[] };
+    const committed = JSON.parse(readFileSync(new URL("baseline-results.json", DIR), "utf8")) as { scores: Omit<MethodScore, "meanMs">[]; missionEvidence: unknown; perQuery: unknown[] };
     expect(scores.map(({ meanMs: _ms, ...s }) => s)).toEqual(committed.scores);
+    expect(evidenceTally()).toEqual(committed.missionEvidence);
     expect(perQuery()).toEqual(committed.perQuery);
+  });
+
+  it("Phase 2 mission hand-over: at least Ask Memory's recall, far above the old one, policies still found", () => {
+    const by = Object.fromEntries(scores.map((s) => [s.method, s]));
+    expect(by.mission.recallAt5).toBeGreaterThanOrEqual(by.ask.recallAt5);
+    expect(by.mission.recallAt5).toBeGreaterThan(by.mission_before.recallAt5 + 0.5);
+    expect(by.mission.byType.policy.recallAt5).toBeGreaterThanOrEqual(by.mission_before.byType.policy.recallAt5);
   });
 
   it("hybrid candidate keeps exact-match and policy recall of the best keyword branch (no regression)", () => {

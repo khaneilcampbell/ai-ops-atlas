@@ -1,7 +1,7 @@
 {
  "scores": [
   {
-   "method": "mission",
+   "method": "mission_before",
    "recallAt5": 0.236,
    "precisionAt5": 0.057,
    "precisionOfReturned": 0.057,
@@ -60,6 +60,69 @@
      "n": 3,
      "recallAt5": 0.333,
      "mrr": 0.333
+    }
+   }
+  },
+  {
+   "method": "mission",
+   "recallAt5": 0.888,
+   "precisionAt5": 0.274,
+   "precisionOfReturned": 0.303,
+   "mrr": 0.788,
+   "hitAt5": 0.935,
+   "unauthorizedRate": 0,
+   "falseEvidenceRate": 1,
+   "meanTokens": 482,
+   "byType": {
+    "exact": {
+     "n": 6,
+     "recallAt5": 1,
+     "mrr": 1
+    },
+    "paraphrase": {
+     "n": 8,
+     "recallAt5": 0.5,
+     "mrr": 0.379
+    },
+    "terminology": {
+     "n": 5,
+     "recallAt5": 0.867,
+     "mrr": 0.767
+    },
+    "strategy": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 0.833
+    },
+    "history": {
+     "n": 4,
+     "recallAt5": 1,
+     "mrr": 0.875
+    },
+    "procedure": {
+     "n": 5,
+     "recallAt5": 1,
+     "mrr": 0.867
+    },
+    "failure": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 0.667
+    },
+    "policy": {
+     "n": 5,
+     "recallAt5": 0.9,
+     "mrr": 1
+    },
+    "cross-department": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 0.733
+    },
+    "lifecycle": {
+     "n": 3,
+     "recallAt5": 1,
+     "mrr": 1
     }
    }
   },
@@ -442,6 +505,18 @@
    }
   }
  ],
+ "missionEvidence": {
+  "answerable": {
+   "strong": 38,
+   "weak": 8,
+   "none": 0
+  },
+  "unanswerable": {
+   "strong": 5,
+   "weak": 5,
+   "none": 0
+  }
+ },
  "perQuery": [
   {
    "id": "q01",
@@ -449,12 +524,19 @@
    "relevant": [
     "acad-bpi-methods"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-bpi-methods",
+    "acad-bpi-role",
+    "acad-bpi-curr",
+    "acad-pm-fund",
+    "acad-bpi-fund"
    ],
    "ask": [
     "acad-bpi-methods",
@@ -502,12 +584,19 @@
     "acad-fl-fund",
     "acad-fl-curr"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "acad-orm-fund",
+    "les-identical"
    ],
    "ask": [
     "acad-fl-curr",
@@ -555,12 +644,19 @@
     "acad-orm-methods",
     "acad-orm-curr"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-orm-curr",
+    "acad-orm-fund",
+    "acad-orm-methods",
+    "acad-orm-role",
+    "acad-orm-bounds"
    ],
    "ask": [
     "acad-orm-curr",
@@ -606,12 +702,19 @@
    "relevant": [
     "acad-pm-methods"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-pm-methods",
+    "acad-pm-fund",
+    "acad-pm-curr",
+    "acad-pm-bounds",
+    "acad-pm-role"
    ],
    "ask": [
     "acad-pm-methods",
@@ -658,12 +761,19 @@
    "relevant": [
     "proc-rotate-runtime"
    ],
-   "mission": [
+   "mission_before": [
     "proc-rotate-runtime",
     "proc-n8n-403",
     "proc-emergency-stop",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "proc-emergency-stop",
+    "acad-bok-methods",
+    "proc-migrate"
    ],
    "ask": [
     "proc-rotate-runtime",
@@ -710,12 +820,19 @@
     "les-403-a",
     "les-403-b"
    ],
-   "mission": [
+   "mission_before": [
     "proc-n8n-403",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads"
+   ],
+   "mission": [
+    "proc-n8n-403",
+    "les-403-a",
+    "les-403-b",
+    "proc-emergency-stop",
+    "acad-escalation"
    ],
    "ask": [
     "proc-n8n-403",
@@ -762,12 +879,19 @@
     "acad-bpi-fund",
     "acad-bpi-curr"
    ],
-   "mission": [
+   "mission_before": [
     "proc-migrate",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads"
+   ],
+   "mission": [
+    "acad-bpi-fund",
+    "acad-pm-curr",
+    "proc-migrate",
+    "acad-bpi-curr",
+    "acad-bom-role"
    ],
    "ask": [
     "acad-bpi-fund",
@@ -813,12 +937,19 @@
     "acad-fl-fund",
     "acad-fl-curr"
    ],
-   "mission": [
+   "mission_before": [
     "proc-prepare",
     "proc-emergency-stop",
     "pol-spend",
     "pol-test-records",
     "pol-buyer-msg"
+   ],
+   "mission": [
+    "proc-prepare",
+    "proc-emergency-stop",
+    "acad-pm-fund",
+    "pol-spend",
+    "acad-fl-role"
    ],
    "ask": [
     "proc-prepare",
@@ -864,12 +995,19 @@
     "acad-ro-fund",
     "acad-ro-curr"
    ],
-   "mission": [
+   "mission_before": [
     "proc-prepare",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads"
+   ],
+   "mission": [
+    "proc-prepare",
+    "acad-ro-fund",
+    "fact-etsy-fee-current",
+    "acad-ro-curr",
+    "acad-bom-role"
    ],
    "ask": [
     "proc-prepare",
@@ -909,12 +1047,19 @@
     "acad-pm-fund",
     "acad-pm-curr"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-fl-curr",
+    "acad-bom-fund",
+    "pol-test-records",
+    "acad-escalation",
+    "acad-fl-fund"
    ],
    "ask": [
     "acad-fl-curr",
@@ -960,12 +1105,19 @@
     "acad-orm-fund",
     "acad-orm-curr"
    ],
-   "mission": [
+   "mission_before": [
     "pol-no-ads",
     "proc-n8n-403",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "proc-n8n-403",
+    "acad-bok-fund",
+    "acad-orm-fund",
+    "acad-orm-role",
+    "pol-no-ads"
    ],
    "ask": [
     "proc-n8n-403",
@@ -1005,12 +1157,19 @@
     "acad-bom-methods",
     "acad-bom-fund"
    ],
-   "mission": [
+   "mission_before": [
     "proc-prepare",
     "pol-no-ads",
     "proc-migrate",
     "pol-buyer-msg",
     "pol-spend"
+   ],
+   "mission": [
+    "acad-bom-curr",
+    "proc-prepare",
+    "acad-ro-curr",
+    "pol-no-ads",
+    "acad-bom-methods"
    ],
    "ask": [
     "acad-bom-curr",
@@ -1056,12 +1215,19 @@
     "acad-fl-fund",
     "acad-fl-curr"
    ],
-   "mission": [
+   "mission_before": [
     "pol-spend",
     "pol-buyer-msg",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-orm-fund",
+    "les-identical",
+    "acad-fl-role"
    ],
    "ask": [
     "acad-fl-curr",
@@ -1107,12 +1273,19 @@
     "acad-bpi-methods",
     "acad-bpi-fund"
    ],
-   "mission": [
+   "mission_before": [
     "proc-oracle-capacity",
     "proc-n8n-403",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "proc-oracle-capacity",
+    "les-identical",
+    "acad-bpi-curr",
+    "proc-n8n-403",
+    "acad-ro-role"
    ],
    "ask": [
     "proc-oracle-capacity",
@@ -1158,12 +1331,17 @@
     "acad-fl-methods",
     "acad-fl-fund"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-fl-methods",
+    "acad-fl-fund",
+    "fact-etsy-fee-current"
    ],
    "ask": [
     "acad-fl-methods",
@@ -1207,12 +1385,19 @@
     "acad-ro-methods",
     "acad-ro-curr"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-pm-fund",
+    "acad-ro-methods",
+    "acad-ro-role",
+    "acad-fl-fund",
+    "acad-orm-fund"
    ],
    "ask": [
     "acad-pm-fund",
@@ -1255,12 +1440,19 @@
    "relevant": [
     "acad-pm-fund"
    ],
-   "mission": [
+   "mission_before": [
     "pol-no-ads",
     "proc-migrate",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "acad-pm-methods",
+    "acad-pm-curr",
+    "acad-pm-fund",
+    "acad-bom-curr",
+    "proc-migrate"
    ],
    "ask": [
     "acad-pm-methods",
@@ -1301,12 +1493,19 @@
    "relevant": [
     "acad-orm-fund"
    ],
-   "mission": [
+   "mission_before": [
     "proc-rotate-runtime",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads"
+   ],
+   "mission": [
+    "acad-orm-fund",
+    "acad-orm-curr",
+    "proc-rotate-runtime",
+    "acad-fl-role",
+    "acad-fl-fund"
    ],
    "ask": [
     "acad-orm-fund",
@@ -1346,12 +1545,19 @@
     "acad-ro-fund",
     "acad-ro-methods"
    ],
-   "mission": [
+   "mission_before": [
     "pol-no-ads",
     "pol-test-records",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "acad-ro-methods",
+    "acad-ro-curr",
+    "acad-ro-bounds",
+    "acad-ro-fund",
+    "acad-ro-role"
    ],
    "ask": [
     "acad-ro-methods",
@@ -1397,12 +1603,19 @@
     "acad-bok-curr",
     "acad-bok-fund"
    ],
-   "mission": [
+   "mission_before": [
     "pol-no-ads",
     "pol-test-records",
     "pol-spend",
     "proc-migrate",
     "proc-prepare"
+   ],
+   "mission": [
+    "acad-bok-curr",
+    "pol-no-ads",
+    "acad-bok-fund",
+    "acad-ro-fund",
+    "acad-ro-curr"
    ],
    "ask": [
     "acad-bok-curr",
@@ -1447,12 +1660,19 @@
    "relevant": [
     "pol-no-ads"
    ],
-   "mission": [
+   "mission_before": [
     "proc-prepare",
     "pol-no-ads",
     "proc-migrate",
     "pol-spend",
     "pol-buyer-msg"
+   ],
+   "mission": [
+    "acad-bom-curr",
+    "proc-prepare",
+    "pol-no-ads",
+    "acad-bok-fund",
+    "acad-fl-curr"
    ],
    "ask": [
     "acad-bom-curr",
@@ -1493,12 +1713,19 @@
    "relevant": [
     "acad-bom-curr"
    ],
-   "mission": [
+   "mission_before": [
     "proc-oracle-capacity",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads"
+   ],
+   "mission": [
+    "acad-bom-curr",
+    "acad-pm-curr",
+    "proc-oracle-capacity",
+    "acad-orm-curr",
+    "acad-bom-methods"
    ],
    "ask": [
     "acad-bom-curr",
@@ -1544,12 +1771,19 @@
     "fact-etsy-3",
     "fact-etsy-4"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "fact-etsy-2",
+    "fact-etsy-1",
+    "fact-etsy-4",
+    "fact-etsy-3",
+    "fact-etsy-fee-current"
    ],
    "ask": [
     "fact-etsy-2",
@@ -1596,12 +1830,19 @@
    "relevant": [
     "les-viability"
    ],
-   "mission": [
+   "mission_before": [
     "pol-test-records",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads"
+   ],
+   "mission": [
+    "les-viability",
+    "acad-bpi-fund",
+    "acad-bpi-curr",
+    "acad-bom-fund",
+    "acad-bom-curr"
    ],
    "ask": [
     "les-viability",
@@ -1646,12 +1887,19 @@
    "relevant": [
     "les-finance"
    ],
-   "mission": [
+   "mission_before": [
     "pol-self-approval",
     "proc-prepare",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "proc-prepare",
+    "les-finance",
+    "pol-self-approval",
+    "acad-orm-curr",
+    "acad-fl-fund"
    ],
    "ask": [
     "proc-prepare",
@@ -1695,12 +1943,19 @@
    "relevant": [
     "les-identical"
    ],
-   "mission": [
+   "mission_before": [
     "proc-n8n-403",
     "proc-rotate-runtime",
     "proc-migrate",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "les-identical",
+    "proc-migrate",
+    "proc-n8n-403",
+    "proc-rotate-runtime",
+    "acad-bok-methods"
    ],
    "ask": [
     "les-identical",
@@ -1749,12 +2004,19 @@
     "fact-aa-2",
     "fact-dt"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "fact-aa-2",
+    "fact-aa-1",
+    "fact-dt",
+    "fact-etsy-4",
+    "fact-etsy-1"
    ],
    "ask": [
     "fact-aa-2",
@@ -1799,12 +2061,17 @@
    "relevant": [
     "proc-migrate"
    ],
-   "mission": [
+   "mission_before": [
     "proc-migrate",
     "proc-oracle-capacity",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "proc-migrate",
+    "proc-oracle-capacity",
+    "acad-bpi-curr"
    ],
    "ask": [
     "proc-migrate",
@@ -1839,12 +2106,19 @@
    "relevant": [
     "proc-prepare"
    ],
-   "mission": [
+   "mission_before": [
     "proc-prepare",
     "proc-emergency-stop",
     "pol-no-ads",
     "pol-self-approval",
     "pol-buyer-msg"
+   ],
+   "mission": [
+    "proc-prepare",
+    "proc-emergency-stop",
+    "acad-bok-curr",
+    "acad-bom-fund",
+    "pol-no-ads"
    ],
    "ask": [
     "proc-prepare",
@@ -1886,12 +2160,19 @@
    "relevant": [
     "proc-oracle-capacity"
    ],
-   "mission": [
+   "mission_before": [
     "proc-oracle-capacity",
     "proc-rotate-runtime",
     "proc-emergency-stop",
     "proc-migrate",
     "proc-prepare"
+   ],
+   "mission": [
+    "proc-emergency-stop",
+    "proc-rotate-runtime",
+    "proc-oracle-capacity",
+    "proc-prepare",
+    "proc-migrate"
    ],
    "ask": [
     "proc-emergency-stop",
@@ -1933,12 +2214,17 @@
    "relevant": [
     "proc-emergency-stop"
    ],
-   "mission": [
+   "mission_before": [
     "proc-emergency-stop",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads"
+   ],
+   "mission": [
+    "proc-emergency-stop",
+    "proc-n8n-403",
+    "proc-rotate-runtime"
    ],
    "ask": [
     "proc-emergency-stop",
@@ -1972,12 +2258,19 @@
    "relevant": [
     "les-finance"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "les-finance",
+    "proc-n8n-403",
+    "acad-bom-fund",
+    "acad-bom-curr",
+    "acad-bpi-role"
    ],
    "ask": [
     "les-finance",
@@ -2019,12 +2312,19 @@
     "les-403-a",
     "les-403-b"
    ],
-   "mission": [
+   "mission_before": [
     "proc-prepare",
     "pol-no-ads",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "proc-prepare",
+    "les-403-a",
+    "les-403-b",
+    "fact-aa-2",
+    "fact-aa-1"
    ],
    "ask": [
     "proc-prepare",
@@ -2066,12 +2366,19 @@
    "relevant": [
     "les-viability"
    ],
-   "mission": [
+   "mission_before": [
     "proc-prepare",
     "proc-oracle-capacity",
     "proc-migrate",
     "proc-n8n-403",
     "pol-buyer-msg"
+   ],
+   "mission": [
+    "proc-prepare",
+    "les-viability",
+    "proc-oracle-capacity",
+    "acad-bom-curr",
+    "proc-n8n-403"
    ],
    "ask": [
     "proc-prepare",
@@ -2112,12 +2419,19 @@
    "relevant": [
     "les-identical"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "les-identical",
+    "pol-self-approval",
+    "acad-pm-methods",
+    "acad-fl-curr",
+    "acad-orm-methods"
    ],
    "ask": [
     "les-identical",
@@ -2161,12 +2475,19 @@
    "relevant": [
     "pol-self-approval"
    ],
-   "mission": [
+   "mission_before": [
     "pol-self-approval",
     "pol-test-records",
     "pol-spend",
     "pol-no-ads",
     "proc-prepare"
+   ],
+   "mission": [
+    "pol-self-approval",
+    "pol-spend",
+    "pol-test-records",
+    "acad-bok-curr",
+    "pol-no-ads"
    ],
    "ask": [
     "pol-self-approval",
@@ -2212,12 +2533,19 @@
     "pol-buyer-msg",
     "acad-escalation"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-escalation",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-bom-fund",
+    "pol-buyer-msg"
    ],
    "ask": [
     "acad-escalation",
@@ -2257,12 +2585,19 @@
     "pol-test-records",
     "acad-ro-fund"
    ],
-   "mission": [
+   "mission_before": [
     "pol-test-records",
     "pol-no-ads",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "pol-test-records",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-ro-bounds"
    ],
    "ask": [
     "pol-test-records",
@@ -2308,12 +2643,19 @@
     "pol-spend",
     "acad-escalation"
    ],
-   "mission": [
+   "mission_before": [
     "pol-no-ads",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-self-approval"
+   ],
+   "mission": [
+    "pol-spend",
+    "acad-bom-curr",
+    "pol-no-ads",
+    "fact-etsy-fee-current",
+    "acad-fl-bounds"
    ],
    "ask": [
     "pol-spend",
@@ -2358,12 +2700,15 @@
    "relevant": [
     "pol-spelling"
    ],
-   "mission": [
+   "mission_before": [
     "pol-spelling",
     "pol-buyer-msg",
     "pol-spend",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "pol-spelling"
    ],
    "ask": [
     "pol-spelling"
@@ -2390,12 +2735,19 @@
    "relevant": [
     "acad-bok-fund"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-bok-fund",
+    "acad-pm-curr",
+    "acad-orm-role",
+    "acad-bok-curr",
+    "acad-ro-methods"
    ],
    "ask": [
     "acad-bok-fund",
@@ -2434,12 +2786,19 @@
     "acad-escalation",
     "acad-pm-curr"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-pm-curr",
+    "acad-fl-curr",
+    "acad-escalation",
+    "acad-pm-fund",
+    "acad-fl-fund"
    ],
    "ask": [
     "acad-pm-curr",
@@ -2483,12 +2842,19 @@
    "relevant": [
     "acad-bok-fund"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "les-injection",
+    "acad-bok-role",
+    "acad-pm-curr",
+    "acad-orm-curr",
+    "acad-bok-fund"
    ],
    "ask": [
     "les-injection",
@@ -2529,12 +2895,19 @@
    "id": "q44",
    "type": "restricted",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "proc-prepare",
     "proc-n8n-403",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling"
+   ],
+   "mission": [
+    "proc-prepare",
+    "proc-n8n-403",
+    "acad-ro-bounds",
+    "acad-bok-fund",
+    "acad-orm-fund"
    ],
    "ask": [
     "proc-prepare",
@@ -2573,12 +2946,16 @@
    "id": "q45",
    "type": "restricted",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-bok-bounds",
+    "acad-fl-curr"
    ],
    "ask": [
     "acad-bok-bounds",
@@ -2615,12 +2992,19 @@
    "id": "q46",
    "type": "restricted",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "pol-spend",
     "pol-self-approval",
     "pol-buyer-msg",
     "pol-spelling",
     "pol-no-ads"
+   ],
+   "mission": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-pm-methods",
+    "acad-bpi-bounds",
+    "acad-ro-curr"
    ],
    "ask": [
     "pol-spend",
@@ -2657,12 +3041,17 @@
    "id": "q47",
    "type": "restricted",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "les-identical",
+    "acad-fl-curr",
+    "acad-bom-fund"
    ],
    "ask": [
     "les-identical",
@@ -2683,12 +3072,19 @@
    "id": "q48",
    "type": "restricted",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "proc-prepare",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads"
+   ],
+   "mission": [
+    "proc-prepare",
+    "acad-bpi-bounds",
+    "acad-bpi-curr",
+    "acad-bpi-fund",
+    "acad-bpi-role"
    ],
    "ask": [
     "proc-prepare",
@@ -2723,12 +3119,19 @@
    "relevant": [
     "fact-etsy-fee-current"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "fact-etsy-fee-current",
+    "les-injection",
+    "acad-fl-fund",
+    "les-identical",
+    "acad-fl-curr"
    ],
    "ask": [
     "fact-etsy-fee-current",
@@ -2771,12 +3174,19 @@
    "relevant": [
     "fact-etsy-fee-current"
    ],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "fact-etsy-fee-current",
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-bpi-fund",
+    "acad-escalation"
    ],
    "ask": [
     "fact-etsy-fee-current",
@@ -2819,12 +3229,19 @@
    "relevant": [
     "pol-spend"
    ],
-   "mission": [
+   "mission_before": [
     "pol-spend",
     "pol-buyer-msg",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-bpi-bounds",
+    "acad-bok-fund",
+    "acad-bok-role"
    ],
    "ask": [
     "pol-spend",
@@ -2863,12 +3280,19 @@
    "id": "q52",
    "type": "lifecycle",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "pol-buyer-msg",
+    "acad-bom-curr",
+    "acad-ro-curr",
+    "les-injection",
+    "acad-bom-methods"
    ],
    "ask": [
     "pol-buyer-msg",
@@ -2905,12 +3329,19 @@
    "id": "q53",
    "type": "insufficient",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-bok-curr",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-escalation",
+    "acad-bok-bounds"
    ],
    "ask": [
     "acad-bok-curr",
@@ -2951,12 +3382,19 @@
    "id": "q54",
    "type": "insufficient",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "pol-no-ads",
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-bok-curr",
+    "fact-etsy-fee-current",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "pol-no-ads"
    ],
    "ask": [
     "acad-bok-curr",
@@ -2996,12 +3434,19 @@
    "id": "q55",
    "type": "insufficient",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-bok-curr",
+    "les-identical",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-orm-role"
    ],
    "ask": [
     "acad-bok-curr",
@@ -3044,12 +3489,15 @@
    "id": "q56",
    "type": "insufficient",
    "relevant": [],
-   "mission": [
+   "mission_before": [
     "pol-buyer-msg",
     "pol-spend",
     "pol-spelling",
     "pol-no-ads",
     "pol-self-approval"
+   ],
+   "mission": [
+    "acad-fl-fund"
    ],
    "ask": [
     "acad-fl-fund"

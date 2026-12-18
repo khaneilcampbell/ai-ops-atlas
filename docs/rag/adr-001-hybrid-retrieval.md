@@ -83,8 +83,10 @@ HNSW (exact search is microseconds at this size); Cloudflare Workers AI or any p
 ## Phases (revised from the brief)
 
 1. Discovery and baseline: this document set (done).
-2. Mission ranking fix + evidence rule + eval re-run (one PR, no migration).
-3. Academy sections into memory as unverified knowledge + review in the Memory Intelligence Center.
+2. Mission ranking fix + evidence rule + eval re-run (one PR, no migration): done on #757, recall@5
+   0.236 to 0.888, see [phase-2-mission-retrieval.md](phase-2-mission-retrieval.md).
+3. Academy sections into memory as unverified knowledge (sync route on #757; run in production after
+   merge) + review in the Memory Intelligence Center.
 4. Citation fields in `memory_context` and the orchestrator (n8n change after OK), delivered / cited /
    validated counts.
 5. Pilot: Andre, one read-only Benjaire step, keyword before vs after steps 2-4, same model and budget.
@@ -99,7 +101,7 @@ set the semantic branch off (keyword fallback is the default path), stop `knowle
 
 ## Blockers and approvals
 
-- Khaneil: which next step (card in the thread).
+- Khaneil picked "Fix mission retrieval first" (2026-12-18); steps 2-3 are on #757.
 - n8n orchestrator change (citations) is a production workflow edit: needs OK.
 - Pilot model runs (~$0.30 total): need OK; the Anthropic agents workspace is capped until Jan 1, the
   orchestrator runs on the Benjaire key.

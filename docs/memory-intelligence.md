@@ -39,7 +39,7 @@ Device-only Agent Intelligence memory (`src/intelligence/`, localStorage) is sep
 | Validate | Approve (`verify`), Reject (`dispute`), Correct (`revise`: a new verified row supersedes the old, which stays on record), Archive (`retire`). Khaneil only (`POST memory/<id>/review`, owner route). `findIssues` flags repeat copies, possible disagreements and outdated rows |
 | Store | `atlas.memory_items`, audit in `atlas.memory_events` |
 | Retrieve | `memory/prepare`, `memory/search`, Ask Memory, and now missions before each live task |
-| Apply | missions send `memory_context` in the task envelope: `trusted` (verified) and at most 3 `leads` (unverified), each with source and confidence, marked as reference data |
+| Apply | missions send `memory_context` in the task envelope: `trusted` (verified, at most 2 standing policies) and at most 5 `leads` (unverified), ranked by the task with Ask Memory's scorer, each with source and confidence, marked as reference data, plus `evidence` (strong, weak, none). Academy sections load as unverified leads (`POST memory/academy/sync`). See [rag/phase-2-mission-retrieval.md](rag/phase-2-mission-retrieval.md) |
 | Measure | a `search` event names the memories handed over (actor `mission-coordinator`); a `feedback` event with note `outcome:succeeded|failed …` names them again when the task ends; `run_feedback.memory_ids` counts too |
 | Update | corrections supersede; mission memory gets a 90-day review date; past-review rows show as outdated |
 
