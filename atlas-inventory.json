@@ -1392,7 +1392,7 @@
    "owned_by": "",
    "project": "benjaire-site",
    "runtime": "On request through Atlas missions and the Task Center",
-   "trigger": "Monthly memo on the 1st, 9am New York (published in n8n), and on request through Atlas missions",
+   "trigger": "Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand",
    "source": ""
   },
   {
@@ -2577,6 +2577,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-18T13:02:12.911Z",
- "commit": "80279cb471619e769dd1f8310c4e3c697c749106"
+ "generated_at": "2026-12-18T13:20:12.438Z",
+ "commit": "33b4329c5af3991d31fa4f5e80a4ba921f714aff"
 }
