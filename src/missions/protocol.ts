@@ -1,4 +1,4 @@
-import { DEPARTMENT_IDS, type DepartmentId } from "./types";
+import { DEPARTMENT_IDS, MISSION_COORDINATOR, type DepartmentId } from "./types";
 import { screenUntrusted, type Role } from "./governance";
 import { grantFieldsIn } from "../intelligence/delegation";
 
@@ -57,7 +57,11 @@ export type MessageStatus =
   | "open";
 
 export interface EvidenceRef {
-  kind: "url" | "n8n_execution" | "file" | "run" | "commit" | "task";
+  /**
+   * memory: an Atlas memory item the agent says it relied on (ref = the memory's id). It records what was
+   * cited, never proves anything: it doesn't count as evidence a result can be checked against.
+   */
+  kind: "url" | "n8n_execution" | "file" | "run" | "commit" | "task" | "memory";
   ref: string;
   title?: string;
 }
@@ -204,12 +208,13 @@ export function parseMessage(
         .filter(
           (e): e is Record<string, unknown> =>
             isObj(e) &&
-            ["url", "n8n_execution", "file", "run", "commit", "task"].includes(
+            ["url", "n8n_execution", "file", "run", "commit", "task", "memory"].includes(
               String(e.kind),
             ) &&
             str(e.ref, 2000),
         )
         .filter((e) => e.kind !== "url" || /^https:\/\//.test(String(e.ref)))
+        .filter((e) => e.kind !== "memory" || UUID.test(String(e.ref)))
         .slice(0, 40)
         .map((e) => ({
           kind: e.kind as EvidenceRef["kind"],
@@ -319,9 +324,13 @@ export function checkRoute(
     };
   if (m.message_type === "revision_request" && ctx.task.kind !== "review")
     return { ok: false, error: "Only a review may send work back." };
-  // Results go to Yusuf (executive) or along the graph; never to an unrelated department.
+  // Results go to Yusuf (executive, or agent_operations addressed to him as the mission coordinator) or
+  // along the graph; never to an unrelated department. A step whose neighbours are all in other departments
+  // (Marcus's finance review: Business Operations on both sides) still reports to Yusuf (2026-12-17).
+  const toCoordinator = m.target_department === "agent_operations" && m.target_agent === MISSION_COORDINATOR;
   if (
     m.target_department !== "executive" &&
+    !toCoordinator &&
     m.target_department !== m.source_department &&
     !ctx.neighbours.has(m.target_department)
   )

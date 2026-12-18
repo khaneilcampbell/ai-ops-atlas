@@ -398,6 +398,12 @@ describe("communication protocol", () => {
     const clean = parseMessage(msg());
     expect(clean.ok && clean.suspicious).toEqual([]);
   });
+  it("keeps cited memory only by a real id (RAG-001 citations)", () => {
+    const id = msg().task_id;
+    const p = parseMessage({ ...msg(), evidence_refs: [{ kind: "memory", ref: id, title: "Etsy fees (unverified)" }, { kind: "memory", ref: "M1" }, { kind: "memory", ref: "x".repeat(36) }] });
+    if (!p.ok) throw new Error(p.error);
+    expect(p.value.evidence_refs).toEqual([{ kind: "memory", ref: id, title: "Etsy fees (unverified)" }]);
+  });
   it("lets a report describe money steps, but still flags instructions and hidden characters", () => {
     const money = parseMessage({
       ...msg(),
@@ -435,6 +441,20 @@ describe("communication protocol", () => {
       false,
     );
   });
+  it("lets any step report to Yusuf, even with no Agent Operations step beside it, but not to another department", () => {
+    // ATLAS-008, 2026-12-17: Marcus's review sits between two Business Operations steps, and its send-back
+    // to Yusuf was refused as "not connected".
+    const ctx = {
+      task: { id: msg().task_id, department: "financial_intelligence" as const, agentId: "trade-desk", kind: "review" as const, reviews: "economics" },
+      neighbours: new Set<string>(["business_operations"]),
+      senderRole: "agent" as const,
+    };
+    const base = { source_department: "financial_intelligence" as const, source_agent: "trade-desk" };
+    expect(checkRoute(msg({ ...base, message_type: "revision_request", target_department: "agent_operations", target_agent: "agent-operations-lead" }), ctx).ok).toBe(true);
+    expect(checkRoute(msg({ ...base, target_department: "agent_operations", target_agent: "agent-operations-lead" }), ctx).ok).toBe(true);
+    expect(checkRoute(msg({ ...base, target_department: "agent_operations", target_agent: "atlas-engineer" }), ctx).ok).toBe(false);
+    expect(checkRoute(msg({ ...base, target_department: "security_infrastructure", target_agent: "soc-detection-lead" }), ctx).ok).toBe(false);
+  });
 });
 
 describe("organizational knowledge", () => {
@@ -466,6 +486,8 @@ describe("organizational knowledge", () => {
       ).ok,
     ).toBe(false);
     expect(knowledgeFromReport(msg({ evidence_refs: [] }), ctx).ok).toBe(false);
+    // Cited Atlas memory says what the agent read, not where a finding came from (RAG-001).
+    expect(knowledgeFromReport(msg({ evidence_refs: [{ kind: "memory", ref: msg().mission_id }] }), ctx).ok).toBe(false);
   });
   it("only verified, current items are authoritative", () => {
     expect(

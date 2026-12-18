@@ -134,7 +134,9 @@ describe("intelligence gateway: reserve", () => {
     const sw = await (await providerControl(ctl({ provider: "openai", enabled: false, reason: "odd output" }), e, NOW)).json();
     expect(sw.switches.find((s: { provider: string }) => s.provider === "openai")).toMatchObject({ enabled: false, by: "owner@example.com" });
     expect(await reserve(e, ask({ agent: "documentation-lead" }), NOW)).toMatchObject({ allow: false, reason: expect.stringContaining("switched off in Atlas (odd output)") });
-    expect((await providerControl(ctl({ provider: "gemini", enabled: false }), e, NOW)).status).toBe(400);
+    expect((await providerControl(ctl({ provider: "mistral", enabled: false }), e, NOW)).status).toBe(400);
+    // Gemini (INTEL-001) has its own switch: the emergency off for that one provider.
+    expect((await providerControl(ctl({ provider: "gemini", enabled: false, reason: "check" }), e, NOW)).status).toBe(200);
   });
 });
 

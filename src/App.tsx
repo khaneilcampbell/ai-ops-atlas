@@ -31,7 +31,6 @@ import { CoreRuntime, openCore, useCoreOpen, useCoreWanted } from "./intelligenc
 // The Intelligence Core dashboard loads only when opened (atrium, header chip or Command Center tab).
 const MissionControlPalette = lazy(() => import("./views/core/MissionControl").then((m) => ({ default: m.MissionControlPalette })));
 const IntelligenceCorePanel = lazy(() => import("./views/core/IntelligenceCorePanel").then((m) => ({ default: m.IntelligenceCorePanel })));
-const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
 // Every page but the map loads when it is first opened, so a cold start only parses the map (stability pass).
 const MissionControl = lazy(() => import("./views/MissionControl").then((m) => ({ default: m.MissionControl })));
 const CommandCenterView = lazy(() => import("./views/CommandCenter").then((m) => ({ default: m.CommandCenterView })));
@@ -45,6 +44,7 @@ const SettingsView = lazy(() => import("./views/Settings").then((m) => ({ defaul
 const IntelligenceView = lazy(() => import("./views/Intelligence").then((m) => ({ default: m.IntelligenceView })));
 const ProjectsView = lazy(() => import("./views/Projects").then((m) => ({ default: m.ProjectsView })));
 const IntelligenceExplorerView = lazy(() => import("./views/intel/IntelligenceExplorer").then((m) => ({ default: m.IntelligenceExplorerView })));
+const Showcase = lazy(() => import("./views/showcase/Showcase").then((m) => ({ default: m.Showcase })));
 const GuideView = lazy(() => import("./views/Guide").then((m) => ({ default: m.GuideView })));
 const UsageView = lazy(() => import("./views/Usage").then((m) => ({ default: m.UsageView })));
 const TaskCenterView = lazy(() => import("./views/tasks/TaskCenter").then((m) => ({ default: m.TaskCenterView })));
@@ -78,6 +78,7 @@ export default function App() {
   const coreWanted = useCoreWanted();
   const coreOpen = useCoreOpen();
   const [missionControl, setMissionControl] = useState(false);
+  const [showcase, setShowcase] = useState(false);
   useEffect(() => {
     // ⌘⇧K / Ctrl+Shift+K opens Mission Control from anywhere (⌘K stays the search box).
     const onKey = (e: KeyboardEvent) => {
@@ -98,7 +99,7 @@ export default function App() {
   useEffect(() => publishWatches(watches), [watches]);
   usePropertyPolling();
   usePropertyNotifications(usePropertyIncidents().open);
-  // Single owner: no setup popup. A device without a workspace gets the Benjaire one silently.
+  // Single owner: no setup popup. A device without a workspace gets the Atlas HQ one silently (it has no screen; the Hub page was removed 2026-12-17).
   useEffect(() => ensureWorkspace(), []);
   const attention = useMemo(() => attentionItems(catalog, repos, manifestIssues, Date.now(), uncataloged), [catalog, repos, manifestIssues, uncataloged]);
 
@@ -133,6 +134,13 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       )}
+      {showcase && (
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <Showcase onClose={() => setShowcase(false)} onOpenCity={() => { setShowcase(false); setView("map"); }} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <header className="header">
         <div className="brand">
           <div className="brand-mark">
@@ -150,6 +158,9 @@ export default function App() {
         <GlobalSearch />
         <button type="button" className="mc-open" onClick={() => setMissionControl(true)} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
           Ask<span className="mc-open-long"> Atlas</span>
+        </button>
+        <button type="button" className="mc-open showcase-open" onClick={() => setShowcase(true)} title="Showcase: a read-only tour of Atlas" aria-label="Open the Atlas Showcase">
+          <Icon name="play" size={12} /><span className="showcase-open-long">Showcase</span>
         </button>
         <div className={`refresh${syncFailing ? " sync-failing" : ""}`} title={syncTitle}>
           <button className="icon-btn" onClick={() => void refresh(true)} aria-label="Refresh GitHub data" disabled={refreshing}>
@@ -238,11 +249,6 @@ export default function App() {
           {view === "review" && <IntelligenceView only="review" />}
           {view === "usage" && <UsageView />}
           {(view === "api-costs" || view === "api-github") && <IntelligenceView only="costs" />}
-          {view === "workspace" && (
-            <Suspense fallback={<div className="page muted">Loading…</div>}>
-              <WorkspaceView />
-            </Suspense>
-          )}
           {view === "settings" && <SettingsView part="connections" />}
           {view === "preferences" && <SettingsView part="preferences" />}
           </Suspense>
