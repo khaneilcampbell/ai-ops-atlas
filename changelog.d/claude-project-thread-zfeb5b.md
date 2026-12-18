@@ -1,0 +1,1 @@
+- 2026-12-18 · Oracle Cloud setup for the Atlas cloud worker: a reviewable, Always Free–only stack with no open ports and a $0 budget alert. Nothing is created until you press Apply in Oracle (#PR)

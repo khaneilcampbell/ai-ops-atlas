@@ -1,0 +1,45 @@
+# Atlas cloud runtime on Oracle Cloud (Always Free)
+
+Oracle runs Atlas work while Khaneil's Macs are off. Atlas stays in charge: missions, approvals, grants,
+budgets and the emergency stop live on the Atlas site. The Oracle VM only pulls approved tasks, runs them,
+and reports back over outbound HTTPS. Design and audit: project file
+`ai-ops-atlas/oracle-cloud-runtime/Atlas-Oracle-Cloud-Phase-1.pdf` (approved by Khaneil 2026-12-18).
+
+| Folder | What |
+| --- | --- |
+| `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, backup bucket, the A1 VM, access policy, $1 budget alert |
+| `host/` | Installed on the VM: `fetch-secrets.sh` (key from Vault with the VM's own identity) and the systemd service |
+| `compose.yaml` | The one worker container: no ports, no Docker socket, read-only, capped at 4 GB and 1.5 CPUs |
+| `worker/` | The worker (next PR) |
+
+## Always Free facts this relies on (Oracle docs, read 2026-12-18)
+- Ampere A1: 2 OCPUs and 12 GB in total since June 15, 2026. The stack refuses anything larger.
+- Block storage: 200 GB in total, home region only. Home region: US East (Ashburn), checked in the Console.
+- No NAT gateway (not Always Free), so the VM sits in a public subnet whose rules allow nothing in from the internet.
+- Oracle may reclaim an idle A1 VM (7 days under 20% CPU, network and memory). Atlas never fakes load:
+  it shows the worker offline and the stack rebuilds it. Tasks wait safely in Postgres.
+
+## Setting it up (Khaneil, in the Oracle Console)
+1. Download this `stack` folder as a zip.
+2. Console → Developer Services → Resource Manager → Stacks → Create stack → My configuration → upload the zip.
+3. Fill in `budget_alert_email`. Leave the rest as they are.
+4. Run **Plan** and read it: about 20 resources, one `VM.Standard.A1.Flex` with 2 OCPUs and 12 GB, no NAT gateway.
+5. Run **Apply**. If it says "Out of host capacity", edit the stack, set `availability_domain_number` to 2 (then 3) and Apply again.
+6. Create the runtime key: 40 random characters. Put it in Cloudflare Pages (production) as `ATLAS_RUNTIME_TOKEN`
+   and in Oracle as a new version of secret `atlas-runtime-token` (Vault → atlas-vault → Secrets). Never in chat or GitHub.
+
+## Keys
+| Name | Where | Opens |
+| --- | --- | --- |
+| `ATLAS_RUNTIME_TOKEN` | Cloudflare Pages secret + Oracle Vault | `/api/hooks/runtime/*` only |
+| AI provider keys | Site only | The worker never holds them; it uses the intelligence gateway |
+
+Rotate: new value in both places, then on the VM `sudo systemctl restart atlas-runtime`. Every 90 days, and at once after any alert.
+
+## Admin access
+No SSH from the internet. Use Console → Identity & Security → Bastion → atlasbastion → Create session
+(managed SSH) to the VM, with an SSH public key you add for that session.
+
+## Rollback
+Stop work: Atlas emergency stop (refuses every claim). Remove the VM and everything else: Resource Manager →
+the stack → Destroy. Mission history is in Atlas's Postgres, not on the VM, so nothing is lost.

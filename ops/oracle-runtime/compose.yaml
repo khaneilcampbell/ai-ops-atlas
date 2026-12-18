@@ -1,0 +1,22 @@
+# One worker container for every eligible Atlas agent (agents are logical workers inside it, not
+# containers). No ports are published and the Docker socket is never mounted.
+services:
+  worker:
+    build:
+      context: ../..
+      dockerfile: ops/oracle-runtime/worker/Dockerfile
+    image: atlas-runtime-worker:local
+    env_file: /run/atlas/worker.env
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 4g
+    cpus: 1.5
+    pids_limit: 256
+    stop_grace_period: 120s
+    volumes:
+      - /proc:/host/proc:ro
+      - /:/host/root:ro,rslave
+    restart: "no"
