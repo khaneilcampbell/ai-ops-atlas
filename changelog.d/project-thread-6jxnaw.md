@@ -1,1 +1,1 @@
-- 2026-12-18 · Observability, step 2: Gemini requests now show up in the Langfuse copy, a daily limit and an automatic pause keep it on the free plan, System Health shows a Telemetry export row, and mission success is now counted only from independent reviews (#PR)
+- 2026-12-18 · Observability, step 2: Gemini requests now show up in the Langfuse copy, a daily limit and an automatic pause keep it on the free plan, System Health shows a Telemetry export row, and mission success is now counted only from independent reviews (#764)
