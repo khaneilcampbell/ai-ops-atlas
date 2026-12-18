@@ -7,7 +7,7 @@ and reports back over outbound HTTPS. Design and audit: project file
 
 | Folder | What |
 | --- | --- |
-| `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, private backup bucket (Oracle-managed encryption), the A1 VM, access policy, $1 budget alert |
+| `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, private backup bucket (Oracle-managed encryption), one Always Free VM (small AMD Micro by default, or Ampere A1), access policy, $1 budget alert |
 | `host/` | Installed on the VM: `fetch-secrets.sh` (key from Vault with the VM's own identity) and the systemd service |
 | `compose.yaml` | The one worker container: no ports, no Docker socket, read-only, capped at 4 GB and 1.5 CPUs |
 | `worker/` | The worker: heartbeat every 5 min with measured CPU, memory, disk and network; claims at most 2 jobs; runs each with a time limit; reports; drains on stop. No npm dependencies |
@@ -21,7 +21,10 @@ the engine's own message with the attempt's one-time nonce, which the worker nev
 `operations.cloud_review` (Andre, mission template CLOUD-001), no model call.
 
 ## Always Free facts this relies on (Oracle docs, read 2026-12-18)
-- Ampere A1: 2 OCPUs and 12 GB in total since June 15, 2026. The stack refuses anything larger.
+- Ampere A1: 2 OCPUs and 12 GB in total since June 15, 2026. The stack refuses anything larger. Ashburn often has
+  none free ("Out of host capacity" in all 3 zones on Dec 18), so the stack defaults to `VM.Standard.E2.1.Micro`:
+  Always Free, x86, 1/8 OCPU and 1 GB, offered in only some zones (the stack finds them). On it the worker runs one job
+  at a time in a 640 MB container with a 2 GB swap file. Set `shape` to `VM.Standard.A1.Flex` to move back to Arm.
 - Block storage: 200 GB in total, home region only. Home region: US East (Ashburn), checked in the Console.
 - No NAT gateway (not Always Free), so the VM sits in a public subnet whose rules allow nothing in from the internet.
 - Oracle may reclaim an idle A1 VM (7 days under 20% CPU, network and memory). Atlas never fakes load:
@@ -31,8 +34,10 @@ the engine's own message with the attempt's one-time nonce, which the worker nev
 1. Download this `stack` folder as a zip.
 2. Console → Developer Services → Resource Manager → Stacks → Create stack → My configuration → upload the zip.
 3. Fill in `budget_alert_email`. Leave the rest as they are.
-4. Run **Plan** and read it: about 20 resources, one `VM.Standard.A1.Flex` with 2 OCPUs and 12 GB, no NAT gateway.
-5. Run **Apply**. If it says "Out of host capacity", edit the stack, set `availability_domain_number` to 2 (then 3) and Apply again.
+4. Run **Plan** and read it: about 20 resources, one `VM.Standard.E2.1.Micro` (or `VM.Standard.A1.Flex` within 2 OCPUs
+   and 12 GB if you chose it), no NAT gateway.
+5. Run **Apply**. On A1, if it says "Out of host capacity", edit the stack, set `availability_domain_number` to 2 (then 3)
+   and Apply again. The VM builds from `main`, so merge stack changes before applying them.
    If the key step fails with `no such host` for `...-management.kms...`, the brand-new Vault's address isn't live
    yet: wait a few minutes and Apply again with "Automatically approved".
 6. Create the runtime key: 40 random characters. Put it in Cloudflare Pages (production) as `ATLAS_RUNTIME_TOKEN`

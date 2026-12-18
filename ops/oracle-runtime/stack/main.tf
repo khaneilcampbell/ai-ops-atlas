@@ -220,25 +220,47 @@ data "oci_objectstorage_namespace" "ns" {
 }
 
 # ---------------------------------------------------------------- the VM
+# The Always Free Micro shape is offered in only some Ashburn zones; find them instead of guessing.
+data "oci_core_shapes" "per_ad" {
+  count               = length(data.oci_identity_availability_domains.ads.availability_domains)
+  compartment_id      = var.tenancy_ocid
+  availability_domain = data.oci_identity_availability_domains.ads.availability_domains[count.index].name
+}
+
+locals {
+  is_micro  = var.shape == "VM.Standard.E2.1.Micro"
+  micro_ads = [for i, ad in data.oci_core_shapes.per_ad : i + 1 if contains(ad.shapes[*].name, "VM.Standard.E2.1.Micro")]
+  ad_number = local.is_micro && length(local.micro_ads) > 0 ? local.micro_ads[0] : var.availability_domain_number
+  # 1 GB of memory: one job at a time, a small container and a swap file. A1 keeps the measured defaults.
+  worker_concurrency = local.is_micro ? 1 : var.worker_concurrency
+  worker_mem_limit   = local.is_micro ? "640m" : "4g"
+  worker_cpus        = local.is_micro ? "0.9" : "1.5"
+  swap_gb            = local.is_micro ? 2 : 0
+}
+
 data "oci_core_images" "ubuntu" {
   compartment_id           = var.tenancy_ocid
   operating_system         = "Canonical Ubuntu"
   operating_system_version = "24.04"
-  shape                    = "VM.Standard.A1.Flex"
+  shape                    = var.shape
   sort_by                  = "TIMECREATED"
   sort_order               = "DESC"
 }
 
 resource "oci_core_instance" "runtime" {
   compartment_id      = oci_identity_compartment.atlas.id
-  availability_domain = data.oci_identity_availability_domains.ads.availability_domains[var.availability_domain_number - 1].name
+  availability_domain = data.oci_identity_availability_domains.ads.availability_domains[local.ad_number - 1].name
   display_name        = var.instance_name
-  shape               = "VM.Standard.A1.Flex"
+  shape               = var.shape
   freeform_tags       = local.tags
 
-  shape_config {
-    ocpus         = var.ocpus
-    memory_in_gbs = var.memory_gb
+  # Only the Flex shape takes a size; the Micro shape has a fixed 1/8 OCPU and 1 GB.
+  dynamic "shape_config" {
+    for_each = local.is_micro ? [] : [1]
+    content {
+      ocpus         = var.ocpus
+      memory_in_gbs = var.memory_gb
+    }
   }
 
   source_details {
@@ -268,7 +290,10 @@ resource "oci_core_instance" "runtime" {
         atlas_repo         = var.atlas_repo
         atlas_ref          = var.atlas_ref
         atlas_site_url     = var.atlas_site_url
-        worker_concurrency = var.worker_concurrency
+        worker_concurrency = local.worker_concurrency
+        worker_mem_limit   = local.worker_mem_limit
+        worker_cpus        = local.worker_cpus
+        swap_gb            = local.swap_gb
         runtime_secret_id  = oci_vault_secret.runtime_token.id
         backup_bucket      = oci_objectstorage_bucket.backups.name
         backup_namespace   = data.oci_objectstorage_namespace.ns.namespace
