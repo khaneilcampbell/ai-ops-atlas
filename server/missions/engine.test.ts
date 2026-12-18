@@ -370,12 +370,12 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
 
     // Later steps see every earlier result, nearest first, not only the step right before them: the go/no-go
     // behind Marcus's review still reads Andre's costing itself (Khaneil, 2026-12-17).
-    const finish = async (x: Env, target = "agent_operations") => {
+    const finish = async (x: Env, target = "agent_operations", findings: string[] = []) => {
       const [{ deliverables: dl, department: dept, agent_id: agent }] = await db.query<{ deliverables: string[]; department: string; agent_id: string }>("SELECT deliverables, department, agent_id FROM atlas.mission_tasks WHERE id = $1", [x.task_id]);
       const ok = await receiveMessage(d, {
         schema_version: SCHEMA_VERSION, message_id: `orch-done-${x.task_key}`, mission_id: x.mission_id, task_id: x.task_id,
         source_department: dept, source_agent: agent, target_department: target, target_agent: "agent-operations-lead",
-        message_type: "completion_report", objective: x.work, status: "completed", summary: `Result of ${x.task_key}: numbers and plan for the stream overlay pack and planner candidates.`, findings: [], deliverable_ids: dl,
+        message_type: "completion_report", objective: x.work, status: "completed", summary: `Result of ${x.task_key}: numbers and plan for the stream overlay pack and planner candidates.`, findings, deliverable_ids: dl,
         evidence_refs: [{ kind: "url", ref: `https://example.com/${x.task_key}`, title: "Source" }], dependencies: [], approval_required: false,
         correlation_id: x.correlation_id, attempt: x.attempt, idempotency_key: x.idempotency_key, nonce: x.nonce, dry_run: false, sent_at: new Date(clock).toISOString(),
       }, { role: "agent" });
@@ -386,13 +386,20 @@ describe("PASSION-001 dry run (Benjaire Commercial Initiative 001)", () => {
     await finish(fulfil);
     await advance(d, m.id);
     const review = sent.find((x) => x.work === "review.finance")!;
-    await finish(review, "executive");
+    const correction = "Correction: start-up cost: $0.20 → $29.20 (one-time shop setup fee) [S1 https://example.com/fees]";
+    await finish(review, "executive", [correction, "The fee rates check out [S1]."]);
     await advance(d, m.id);
     const goNoGo = sent.find((x) => x.work === "business.viability")!;
     const seen = goNoGo.upstream_results!.map((u) => u.task_key);
     expect(seen.slice(0, 2).sort()).toEqual(["finance-review", "fulfillment"]);
     expect(seen).toContain("economics");
     expect(seen.length).toBeLessThanOrEqual(10);
+    // The review's corrections travel with its result, so the go/no-go decides the real ones instead of
+    // guessing them from the summary (RAG-001 Phase 3; both 2026-12-18 pilot runs had to guess).
+    type Up = { task_key: string; corrections?: string[] };
+    const ups = goNoGo.upstream_results as Up[];
+    expect(ups.find((u) => u.task_key === "finance-review")!.corrections).toEqual([correction]);
+    expect(ups.filter((u) => u.corrections).map((u) => u.task_key)).toEqual(["finance-review"]);
   });
 
   it("live: Marcus's review can send the costing back while Atlas is still waiting on it (ATLAS-008, 2026-12-17)", async () => {

@@ -215,9 +215,12 @@ export interface UpstreamResult {
   verified: boolean;
   summary: string;
   sources: { url: string; title: string }[];
+  /** A review's sourced "Correction: ..." findings, for this step to accept or reject (RAG-001 Phase 3). */
+  corrections?: string[];
 }
 
 const MAX_UPSTREAM = 10;
+const MAX_UPSTREAM_CORRECTIONS = 10;
 const MAX_UPSTREAM_DEPTH = 8;
 const MAX_UPSTREAM_SUMMARY = 2000;
 const MAX_UPSTREAM_SOURCES = 10;
@@ -229,7 +232,7 @@ const MAX_UPSTREAM_SOURCES = 10;
  * Marcus's review must still see the costing itself, the roadmap the costing and fulfillment plan.
  */
 async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
-  const rows = await db.query<{ plan_key: string; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown }>(
+  const rows = await db.query<{ plan_key: string; title: string; created_by: string; verified: boolean; summary: string | null; evidence: unknown; report_findings: unknown }>(
     `WITH RECURSIVE up(id, depth) AS (
          SELECT md.depends_on, 1 FROM atlas.mission_dependencies md WHERE md.task_id = $1
        UNION
@@ -240,14 +243,18 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
      ),
      near AS (SELECT id, MIN(depth) AS depth FROM up GROUP BY id),
      latest AS (
-       SELECT DISTINCT ON (d.deliverable_key) d.deliverable_key, near.depth, p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
+       SELECT DISTINCT ON (d.deliverable_key) d.deliverable_key, near.depth, p.id AS task_id, p.plan_key, d.title, d.created_by, d.verified, d.summary, d.evidence
          FROM near
          JOIN atlas.mission_tasks p ON p.id = near.id
          JOIN atlas.mission_deliverables d ON d.task_id = p.id AND d.dry_run = false
         WHERE p.state = 'completed'
         ORDER BY d.deliverable_key, d.version DESC
      )
-     SELECT plan_key, title, created_by, verified, summary, evidence
+     SELECT plan_key, title, created_by, verified, summary, evidence,
+            (SELECT h.findings FROM atlas.department_handoffs h
+              WHERE h.from_task_id = latest.task_id AND h.message_type = 'completion_report' AND h.status = 'completed'
+                AND h.suspicious IS NULL AND NOT h.dry_run
+              ORDER BY h.created_at DESC, h.message_id DESC LIMIT 1) AS report_findings
        FROM latest
       ORDER BY depth, plan_key, deliverable_key`,
     [t.id, MAX_UPSTREAM_DEPTH],
@@ -265,7 +272,21 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
         .filter((e) => e?.kind === "url" && typeof e.ref === "string" && e.ref.startsWith("https://"))
         .slice(0, MAX_UPSTREAM_SOURCES)
         .map((e) => ({ url: String(e.ref).slice(0, 500), title: String(e.title ?? "").slice(0, 200) })),
+      ...correctionsOf(r.report_findings),
     }));
+}
+
+/**
+ * The "Correction: ..." lines of a review's completion report. The orchestrator already asks the next step to
+ * accept or reject each one (corrections_to_decide), but until RAG-001 Phase 3 Atlas never sent them: in the
+ * 2026-12-18 Andre pilot both runs had to guess the finance review's three corrections from its summary.
+ */
+function correctionsOf(findings: unknown): { corrections?: string[] } {
+  const lines = json<unknown[]>(findings, [])
+    .filter((f): f is string => typeof f === "string" && f.startsWith("Correction: "))
+    .slice(0, MAX_UPSTREAM_CORRECTIONS)
+    .map((f) => f.slice(0, 600));
+  return lines.length ? { corrections: lines } : {};
 }
 
 export type DispatchAnswer = { state: "accepted" } | { state: "refused"; error: string } | { state: "unknown"; error: string };
