@@ -48,6 +48,8 @@ export interface GatewayEnv extends LangfuseEnv {
   INTELLIGENCE_OPENAI?: string;
   /** "on" lets the gateway allow Claude calls at all. Unset = off. */
   INTELLIGENCE_ANTHROPIC?: string;
+  /** "on" lets the site call Gemini (free tier only, server/intelligence/gemini.ts). Unset = off. */
+  INTELLIGENCE_GEMINI?: string;
   /** "on" lets the Claude Code runner take engineering jobs (read only here, for the AI status list). */
   ATLAS_ENGINEERING_ENABLED?: string;
 }
@@ -73,6 +75,11 @@ const ready = new WeakSet<D1>();
  * gateway still runs on the read-then-insert check alone, instead of refusing every call.
  */
 const ONE_RESERVATION = "CREATE UNIQUE INDEX IF NOT EXISTS intelligence_log_one_call ON intelligence_log(agent, run_id, call, mode) WHERE state <> 'denied'";
+
+/** Creates the gateway's tables; gemini.ts writes to the same audit log. */
+export async function ensureGatewaySchema(db: D1) {
+  return ensure(db);
+}
 
 async function ensure(db: D1) {
   if (ready.has(db)) return;
@@ -399,7 +406,7 @@ export interface GatewaySummary {
 }
 
 /** Gateway provider -> AI resource id in the registry. */
-const PROVIDER_RESOURCE: Record<ProviderId, string> = { anthropic: "anthropic-api", openai: "openai-api" };
+const PROVIDER_RESOURCE: Record<ProviderId, string> = { anthropic: "anthropic-api", openai: "openai-api", gemini: "gemini-api" };
 
 /**
  * Intelligence Evolution Phase 4: the AI resource list fed by real evidence. A provider counts as

@@ -169,6 +169,7 @@ read by any browser). Writes add a change notice where noted.
 | `bridge_devices`, `bridge_mac_categories`, `bridge_mac_snapshot` | `server/macSnapshot.ts` | the Mac app's device keys (hash only, revocable), the categories Khaneil approved for the ChatGPT bridge, and the last synchronized snapshot per approved category |
 | `autonomy_ceiling`, `autonomy_ceiling_log` | `server/opsControl.ts` | the mission autonomy ceiling (level, budget, task and deadline limits) and its log |
 | `intelligence_log`, `provider_control`, `provider_control_log` | `server/intelligence/gateway.ts` | model gateway calls and provider switches |
+| `gemini_state` | `server/intelligence/gemini.ts` | Gemini free-tier evidence (Google's FreeTier quota ids), last success, last health check |
 
 **Cloudflare R2** (binding `OUTPUTS`): the Output Library files; `library_versions` holds each file's key
 and checksum.
