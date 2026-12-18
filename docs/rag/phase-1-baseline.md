@@ -112,3 +112,8 @@ eating a piece of bread."). The script refuses files that don't match the pins. 
 mean 59 word pieces (limit 256). One thread: 34.8 ms per 256-token chunk, 7 ms per query, 187 MB RSS,
 cold start 0.2 s. Runtime dependencies: onnxruntime 74 MB, tokenizers 12 MB, numpy 33 MB, model 87 MB
 (fp32).
+
+_Re-recorded 2026-12-18 (Phase 3, step 4): `baseline-results.json` now reflects the read-time hold
+of instruction-like text. Mission and Ask Memory recall@5 stay 0.888; MRR 0.788 → 0.794; the hybrid
+candidate with Ask Memory scoring 0.844 → 0.866 because the scraped supplier note no longer takes a
+slot. The table above keeps the Phase 1 numbers. See [phase-3-evidence.md](phase-3-evidence.md)._

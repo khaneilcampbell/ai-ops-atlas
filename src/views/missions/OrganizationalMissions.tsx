@@ -1,6 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useMissionFocus } from "./overviewFolds";
 import { decide } from "../../data/client";
 import { useAtlas } from "../../state";
+import { useStoredStrategy } from "../../strategy/client";
+import { useDecisions } from "../../decisions/client";
+import { missionRelated } from "../../commandCenter/related";
+import { RelatedStrip } from "./RelatedStrip";
+import { activeGoalChoices, goalLabel, NO_GOAL_MIN, NO_GOAL_MAX, noGoalFrom } from "../../strategy/goalLink";
 import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
 import { howItRuns, type HowItRuns } from "../../missions/howItRuns";
@@ -128,6 +134,13 @@ function Ready({ o, busy, run }: { o: MissionsOverview; busy: boolean; run: Run 
   const s = useMemo(() => summariseMissions(o), [o]);
   const [open, setOpen] = useState<string | null>(s.open[0]?.id ?? null);
   const [showClosed, setShowClosed] = useState(false);
+  // Running now and Watch-outs ask for one mission: open it (and the closed list if it is there).
+  const focus = useMissionFocus();
+  useEffect(() => {
+    if (!focus) return;
+    setOpen(focus);
+    if (s.closed.some((m) => m.id === focus)) setShowClosed(true);
+  }, [focus, s.closed]);
   const editable = canRunMissions();
   return (
     <>
@@ -180,6 +193,12 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
   const [budget, setBudget] = useState("1");
   const [mode, setMode] = useState<MissionMode>("dry_run");
   const [template, setTemplate] = useState<string | null>(null);
+  // Every new mission names the goal it serves, or says why it serves none (cohesion P0, 2026-12-14).
+  const [goalCode, setGoalCode] = useState("");
+  const [noGoalWhy, setNoGoalWhy] = useState("");
+  const { stored } = useStoredStrategy();
+  const goals = useMemo(() => activeGoalChoices(stored.state === "ready" ? stored.goals : []), [stored]);
+  const goalReady = goalCode === "none" ? noGoalWhy.trim().length >= NO_GOAL_MIN : goalCode !== "";
   const ready = useMemo(() => readyMade(), []);
   const chosen = ready.find((r) => r.template === template) ?? null;
   const full = openCount >= MISSION_LIMITS.maxActiveMissions;
@@ -189,11 +208,13 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
-          const r = await createMission({ objective: objective.trim(), title: title.trim() || undefined, mode: canLive ? mode : "dry_run", budgetUsd: Number(budget) || undefined, ...(chosen ? { template: chosen.template } : {}) });
+          const r = await createMission({ objective: objective.trim(), title: title.trim() || undefined, mode: canLive ? mode : "dry_run", budgetUsd: Number(budget) || undefined, ...(chosen ? { template: chosen.template } : {}), ...(goalCode === "none" ? { noGoalReason: noGoalWhy.trim() } : { goalCode }) });
           if (r.ok) {
             setObjective("");
             setTitle("");
             setTemplate(null);
+            setGoalCode("");
+            setNoGoalWhy("");
           }
           return r;
         });
@@ -241,6 +262,26 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
       </label>
       <div className="task-row">
         <label className="task-field">
+          <span>Goal it serves</span>
+          <select value={goalCode} onChange={(e) => setGoalCode(e.target.value)} required>
+            <option value="">{goals.length ? "Pick a goal" : stored.state === "ready" ? "No active goal yet" : "Goals can't be read here"}</option>
+            {goals.map((g) => (
+              <option key={g.id} value={g.code}>
+                {g.code} · {g.title}
+              </option>
+            ))}
+            <option value="none">No goal, because ...</option>
+          </select>
+        </label>
+        {goalCode === "none" && (
+          <label className="task-field">
+            <span>No goal, because</span>
+            <input value={noGoalWhy} minLength={NO_GOAL_MIN} maxLength={NO_GOAL_MAX} onChange={(e) => setNoGoalWhy(e.target.value)} placeholder="it keeps Atlas itself running" />
+          </label>
+        )}
+      </div>
+      <div className="task-row">
+        <label className="task-field">
           <span>Title (optional)</span>
           <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
         </label>
@@ -270,9 +311,9 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
       )}
       <div className="exec-actions">
         <span className="muted small grow">
-          {full ? `${openCount} of ${MISSION_LIMITS.maxActiveMissions} missions open: close one first.` : "Nothing runs until you approve the plan."}
+          {full ? `${openCount} of ${MISSION_LIMITS.maxActiveMissions} missions open: close one first.` : goalReady ? "Nothing runs until you approve the plan." : "Pick the goal it serves, or say why it serves none."}
         </span>
-        <button className="btn small primary" type="submit" disabled={busy || full || objective.trim().length < 12}>
+        <button className="btn small primary" type="submit" disabled={busy || full || objective.trim().length < 12 || !goalReady}>
           Plan mission
         </button>
       </div>
@@ -282,8 +323,11 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
 
 function Mission({ m, open, toggle, busy, run, editable }: { m: MissionView; open: boolean; toggle: () => void; busy: boolean; run: Run; editable: boolean }) {
   const pct = m.progress.total ? Math.round((m.progress.done / m.progress.total) * 100) : 0;
+  const { stored } = useStoredStrategy();
+  const goal = goalLabel(stored.state === "ready" ? stored.goals : [], m.goalId);
+  const noGoal = noGoalFrom(m.constraints);
   return (
-    <div className={`exec-goal pri-${m.priority}`}>
+    <div className={`exec-goal pri-${m.priority}`} id={`mission-${m.id}`} tabIndex={-1}>
       <button className="exec-goal-top" onClick={toggle} aria-expanded={open}>
         <span className="exec-goal-title">
           {m.code} · {m.title}
@@ -291,6 +335,11 @@ function Mission({ m, open, toggle, busy, run, editable }: { m: MissionView; ope
         <span className="exec-goal-meta">
           <span className={`chip ${tone(m.state)}`}>{MISSION_STATE_LABEL[m.state]}</span>
           <span className="chip">{m.mode === "live" ? "Live" : "Dry run"}</span>
+          {m.goalId ? (
+            <span className="chip ok">Goal {goal ?? "linked (not readable here)"}</span>
+          ) : (
+            <span className="chip warn" title={noGoal ?? undefined}>{noGoal ? `No goal: ${noGoal}` : "No goal"}</span>
+          )}
           <span className="muted small">
             {m.progress.done} of {m.progress.total} steps · {usd(m.spentUsd)} of {usd(m.budgetUsd)} · {formatDateTime(m.createdAt)}
           </span>
@@ -373,8 +422,16 @@ function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean
       if (r.ok) await missionAction(m.id, "advance");
       return r;
     });
+  const { stored } = useStoredStrategy();
+  const { data: decisions } = useDecisions();
+  const related = missionRelated(m, {
+    goals: stored.state === "ready" ? stored.goals : null,
+    decisions: decisions.state === "ready" ? decisions.decisions : null,
+    deliverables: detail?.state === "ready" ? detail.value.deliverables : null,
+  });
   return (
     <div className="exec-goal-body">
+      <RelatedStrip chips={related} label={`${m.code} related records`} />
       <p className="small">{m.objective}</p>
       {m.stateReason && <p className="small exec-why">{m.stateReason}</p>}
       {m.results && (

@@ -96,6 +96,8 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
       await page.setViewportSize({ width, height });
     };
     await expect(card).toContainText("Awaiting your approval");
+    // Related strip (mockup D): goal, mission, agents, actions and evidence for the decision.
+    await expect(card.locator(".related-strip").first()).toContainText("Agents ·");
     await shot("1-awaiting");
 
     await card.getByRole("button", { name: "Approve", exact: true }).click();

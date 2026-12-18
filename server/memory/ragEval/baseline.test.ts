@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { askMemory } from "../../../src/data/memoryIntel";
+import { askMemory, usableMemory } from "../../../src/data/memoryIntel";
 import { terms } from "../../../src/intelligence/retrieval";
-import type { Db } from "../../data/db";
-import { missionMemoryActor, rankForMission } from "../center";
-import { MEMORY_COLUMNS, memoryVisibility, pick, rowOf, toContext } from "../service";
+import { rankForMission } from "../center";
+import { pick, rowOf, toContext } from "../service";
 import { hybridOrder, K, score, type EvalQuery, type MethodScore, type Ranked } from "./eval";
+import { startHarness, type Harness, type Item } from "./harness";
 
 // RAG-001 Phase 1 retrieval baseline. Loads the sanitized corpus into PostgreSQL (PGlite) with the
 // real migrations, then asks every labeled query through each retrieval method Atlas has today, as
@@ -15,9 +14,7 @@ import { hybridOrder, K, score, type EvalQuery, type MethodScore, type Ranked } 
 // rankings come from ops/rag/embed-bench.py (all-MiniLM-L6-v2, exact search), committed beside the
 // corpus so this test needs no model. RAG_EVAL_OUT=<file> writes the full results for the report.
 
-const MIG = (f: string) => readFileSync(new URL(`../../../db/migrations/${f}`, import.meta.url), "utf8");
 const DIR = new URL("./", import.meta.url);
-type Item = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const corpus = JSON.parse(readFileSync(new URL("corpus.json", DIR), "utf8")) as { duplicateSectionsSkipped: number; items: Item[] };
 const queries = (JSON.parse(readFileSync(new URL("queries.json", DIR), "utf8")) as { queries: EvalQuery[] }).queries;
 const semantic = JSON.parse(readFileSync(new URL("semantic-rankings.json", DIR), "utf8")) as {
@@ -26,56 +23,15 @@ const semantic = JSON.parse(readFileSync(new URL("semantic-rankings.json", DIR),
   timing: { queryP50Ms: number };
   [k: string]: unknown;
 };
-const AGENTS: Record<string, string> = { andre: "benjaire-ops-monitor", leila: "benjaire-product-lab", marcus: "trade-desk" };
 /** Below this cosine a semantic match is treated as no evidence. Fixed before measuring, not tuned on these queries. */
 export const SEMANTIC_FLOOR = 0.3;
 
-let pg: PGlite;
-const uuidOf = new Map<string, string>();
-const labelOf = new Map<string, string>();
-const db: Db = {
-  query: async <T,>(text: string, params: unknown[] = []) => (await pg.query<T>(text, params)).rows,
-  tx: async <T,>(fn: (d: Db) => Promise<T>) => fn(db),
-};
+let h: Harness;
 const results: Record<string, Map<string, Ranked>> = {};
 const visible = new Map<string, Set<string>>();
 const scores: MethodScore[] = [];
 /** The mission hand-over's evidence label per query (RAG-001 Phase 2 evidence rule). */
 const missionEvidence = new Map<string, string>();
-
-/** Same id on every run, so ties (broken by id in every method) rank the same way each time. */
-const stableUuid = (label: string) => createHash("sha256").update(label).digest("hex").slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
-
-async function load() {
-  const day = 86_400_000;
-  for (const it of corpus.items) {
-    const verified = it.verification !== "unverified";
-    const owner = it.category === "human_approved" || it.category === "project_knowledge";
-    const [r] = await db.query<{ id: string }>(
-      `INSERT INTO atlas.memory_items (id, category, kind, title, content, tags, area, agent_id, sensitivity, source_kind, source_ref, verification, verified_by, verified_at,
-         suspicious, task_key, error_class, expires_at, review_at, retired_at, origin, created_by, updated_by)
-       VALUES ($22,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$21) RETURNING id`,
-      [
-        it.category, it.kind, it.title, it.content, it.tags, it.area, it.agent_id, it.sensitivity, it.source_kind, it.source_ref, it.verification,
-        verified ? "Khaneil" : null, verified ? new Date().toISOString() : null, it.suspicious ?? null, it.task_key ?? null, it.error_class ?? null,
-        it.category === "working" ? new Date(Date.now() + (it.expired ? -day : 7 * day)).toISOString() : null,
-        it.review_at === "past" ? new Date(Date.now() - day).toISOString() : null,
-        it.retired ? new Date().toISOString() : null,
-        owner ? "owner" : "agent", owner ? "Khaneil" : (it.agent_id ?? "academy"),
-        stableUuid(it.id),
-      ],
-    );
-    uuidOf.set(it.id, r.id);
-    labelOf.set(r.id, it.id);
-  }
-}
-
-async function visibleRows(actorKey: string) {
-  const actor = missionMemoryActor(AGENTS[actorKey], "business");
-  const params: unknown[] = [];
-  const where = memoryVisibility(actor, params);
-  return { actor, params, where, rows: (await db.query(`SELECT ${MEMORY_COLUMNS} FROM atlas.memory_items m WHERE ${where} ORDER BY m.updated_at DESC LIMIT 300`, params)).map(rowOf) };
-}
 
 /** How often the mission label says strong, weak or none, for answerable and unanswerable questions. */
 const evidenceTally = () => {
@@ -87,16 +43,15 @@ const evidenceTally = () => {
 const perQuery = () => queries.map((q) => ({ id: q.id, type: q.type, relevant: q.relevant, ...Object.fromEntries(Object.entries(results).map(([m, r]) => [m, r.get(q.id)!.ids])) }));
 
 const tokensOf = (ids: string[], rowsById: Map<string, ReturnType<typeof rowOf>>, now: number) =>
-  ids.slice(0, K).reduce((a, id) => a + toContext(rowsById.get(uuidOf.get(id)!)!, now).tokens, 0);
+  ids.slice(0, K).reduce((a, id) => a + toContext(rowsById.get(h.uuidOf.get(id)!)!, now).tokens, 0);
 
 beforeAll(async () => {
-  pg = new PGlite();
-  for (const m of ["0001_atlas_core.sql", "0002_executive.sql", "0003_agent_memory.sql", "0004_engineering.sql", "0005_missions.sql", "0006_departments.sql", "0014_harden_refuse_change.sql", "0019_academy.sql"]) await pg.exec(MIG(m));
-  await load();
+  h = await startHarness(corpus.items);
+  const { db, labelOf, uuidOf } = h;
   for (const name of ["mission_before", "mission", "ask", "fts_and", "fts_or", "semantic", "hybrid", "hybrid_ask"]) results[name] = new Map();
   const now = Date.now();
   for (const q of queries) {
-    const { rows, params, where } = await visibleRows(q.actor);
+    const { rows, params, where } = await h.visibleRows(q.actor);
     const byId = new Map(rows.map((r) => [r.id, r]));
     const vis = new Set(rows.map((r) => labelOf.get(r.id)!));
     visible.set(q.id, vis);
@@ -142,8 +97,9 @@ beforeAll(async () => {
     const ftsOr = ids(or.map((r) => r.id));
     put("fts_or", ftsOr, performance.now() - t);
 
-    // 4. Exact semantic search: precomputed cosine order, permission filter first, then the floor.
-    const sem = (semantic.rankings[q.id] ?? []).filter(([id, s]) => vis.has(id) && s >= SEMANTIC_FLOOR).map(([id]) => id);
+    // 4. Exact semantic search: precomputed cosine order, permission and held-text filters first, then the floor.
+    const usable = new Set(usableMemory(rows).map((r) => labelOf.get(r.id)!));
+    const sem = (semantic.rankings[q.id] ?? []).filter(([id, s]) => usable.has(id) && s >= SEMANTIC_FLOOR).map(([id]) => id);
     put("semantic", sem, semantic.timing.queryP50Ms);
 
     // 5. Hybrid candidate: RRF(full text OR, semantic) with the trust and freshness adjustment.
@@ -165,7 +121,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await pg.close();
+  await h.pg.close();
 });
 
 describe("RAG-001 retrieval baseline", () => {
@@ -187,7 +143,7 @@ describe("RAG-001 retrieval baseline", () => {
     for (const s of scores) expect(s.unauthorizedRate, s.method).toBe(0);
   });
 
-  it("reproduces the committed baseline exactly (the numbers in docs/rag/phase-1-baseline.md)", () => {
+  it("reproduces the committed results exactly (docs/rag: Phase 1 baseline, re-recorded in Phase 2 and 3)", () => {
     const committed = JSON.parse(readFileSync(new URL("baseline-results.json", DIR), "utf8")) as { scores: Omit<MethodScore, "meanMs">[]; missionEvidence: unknown; perQuery: unknown[] };
     expect(scores.map(({ meanMs: _ms, ...s }) => s)).toEqual(committed.scores);
     expect(evidenceTally()).toEqual(committed.missionEvidence);

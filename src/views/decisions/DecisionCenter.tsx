@@ -4,6 +4,10 @@ import { actionSummary, decisionAnswers, decisionSteps, liveActions, type Answer
 import type { DecisionDetail, DecisionView } from "../../decisions/types";
 import { formatDateTime } from "../../lib/timezone";
 import { useAtlas } from "../../state";
+import { useStoredStrategy } from "../../strategy/client";
+import { useMissions } from "../../missions/client";
+import { decisionRelated } from "../../commandCenter/related";
+import { RelatedStrip } from "../missions/RelatedStrip";
 import "../../styles/decisions.css";
 
 // Mission Control > Decisions (design A, picked Dec 13): three plain answers, then each decision as
@@ -94,6 +98,13 @@ function AnswerBox({ q, a, attention }: { q: string; a: Answer; attention?: bool
 function Decision({ d, detail, name, busy, run }: { d: DecisionView; detail?: DecisionDetail; name: (id: string) => string; busy: boolean; run: Run }) {
   const steps = detail ? decisionSteps(detail, name) : [];
   const passed = detail?.events.some((e) => e.event === "review.passed" && e.proposal_version === d.version);
+  const { stored } = useStoredStrategy();
+  const missions = useMissions();
+  const related = decisionRelated(d, {
+    goals: stored.state === "ready" ? stored.goals : null,
+    missions: missions.data.state === "ready" ? missions.data.value.missions : null,
+    actions: detail ? detail.actions : null,
+  });
   return (
     <article className="dec-item dec-pad">
       <h3 className="dec-title">
@@ -107,6 +118,7 @@ function Decision({ d, detail, name, busy, run }: { d: DecisionView; detail?: De
         <span className="chip">Spend cap ${d.maxCostUsd.toFixed(2)}</span>
         <span className="chip">Version {d.version}</span>
       </div>
+      <RelatedStrip chips={related} label={`${d.code} related records`} />
       {!detail && <p className="muted small">The history couldn't be read.</p>}
       <ol className="dec-steps">
         {steps.map((s) => (
@@ -292,4 +304,5 @@ function SendBox({ detail, busy, run }: { detail: DecisionDetail; busy: boolean;
     </div>
   );
 }
+
 

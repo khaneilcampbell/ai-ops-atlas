@@ -1,0 +1,4 @@
+- 2026-12-14 · Mission Control now opens with a Today block: what matters, what needs you (decisions, mission reviews, approvals and urgent fixes in one list), your goals and their work, what's blocked, results, and the next action. Every other section is still there, folded below with a one-line summary (#710)
+- 2026-12-14 · New missions and decisions now say which goal they serve, or why they serve none; mission and decision cards show the goal, or "No goal" with the reason (#710)
+- 2026-12-14 · Each mission and decision now shows a Related row: its goal, agents, tasks, deliverables, evidence and linked decisions or mission, each opening its record (#710)
+- 2026-12-14 · Library files can now say which mission and goal they were made for; the Library shows Mission and Goal on each file once its database update is applied (#710)
