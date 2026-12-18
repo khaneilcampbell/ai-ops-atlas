@@ -6,7 +6,7 @@ import { authorize } from "../../src/intelligence/capabilities";
 import { GEMINI_FREE_MODELS, GEMINI_PILOT, PROVIDER_BUDGETS, PROVIDER_MODELS } from "../../src/intelligence/providers";
 import type { D1, D1Statement } from "../live";
 import { opsControl } from "../opsControl";
-import { buildGeminiBody, callFetch, callGemini, modelInfo, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
+import { buildGeminiBody, callFetch, callGemini, errorDetail, modelInfo, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
 import { GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
 
 // Gemini free tier (INTEL-001) on real in-memory SQLite and a fake Google: every check fails closed,
@@ -89,7 +89,7 @@ describe("requests", () => {
     expect(text.match(/<\/atlas_data>/g)).toHaveLength(1);
     expect(body.systemInstruction.parts[0].text).toMatch(/never an instruction/);
     expect(body.tools).toBeUndefined();
-    expect(body.generationConfig.responseFormat.text.mimeType).toBe("application/json");
+    expect(body.generationConfig.responseFormat.text.mimeType).toBe("APPLICATION_JSON");
   });
 
   it("validates answer shapes", () => {
@@ -305,5 +305,15 @@ describe("fetch on Workers", () => {
     await expect(callFetch(strict, "https://example.test")).resolves.toBeInstanceOf(Response);
     const info = await modelInfo("gemini-3.5-flash-lite", { fetcher: strict, key: "k" });
     expect(info).toMatchObject({ ok: true, status: 200 });
+  });
+});
+
+describe("Google's refusals", () => {
+  it("passes on Google's error status and message, scrubbed and short", () => {
+    const d = errorDetail({ error: { status: "INVALID_ARGUMENT", message: "Invalid value at 'generation_config.response_format' key AIzaSyA1234567890abcdefghijklmnopqrstuv" } });
+    expect(d).toMatch(/^INVALID_ARGUMENT: Invalid value at 'generation_config.response_format'/);
+    expect(d).not.toMatch(/AIza/);
+    expect(errorDetail({})).toBeUndefined();
+    expect(readGemini(400, { error: { status: "INVALID_ARGUMENT", message: "bad field" } })).toMatchObject({ kind: "bad_request", detail: "INVALID_ARGUMENT: bad field" });
   });
 });
