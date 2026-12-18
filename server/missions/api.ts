@@ -411,15 +411,19 @@ const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "acce
 
 /**
  * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed
- * list mirrored by src-tauri live.rs app_action_path: read the overview or one mission; create one,
+ * list mirrored by src-tauri live.rs app_read_path and app_action_path: read the overview, one mission,
+ * mission learning, or decisions and one decision's history; create one,
  * run the reconciliation pass, start, pause, resume, cancel, accept, close or advance one, or retry
- * one task. Decisions, proposals and their actions stay on the web page.
+ * one task. Deciding proposals and sending their actions stay on the web page.
  */
 export function appMissionRoute(method: string, sub: string): string | null {
   const parts = sub.split("/");
   const m = method.toUpperCase();
   if (m === "GET") {
     if (sub === "") return "overview";
+    // What live missions taught Atlas, and decision proposals with their history (read only: deciding stays on the web page).
+    if (sub === "learning" || sub === "decisions") return sub;
+    if (parts.length === 2 && parts[0] === "decisions" && isUuid(parts[1])) return `decisions/${parts[1].toLowerCase()}`;
     return parts.length === 1 && isUuid(parts[0]) ? parts[0].toLowerCase() : null;
   }
   if (m !== "POST") return null;

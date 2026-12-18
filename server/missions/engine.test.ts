@@ -934,7 +934,10 @@ describe("owner routes", () => {
     expect(appMissionRoute("POST", "tick")).toBe("tick");
     for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
     expect(appMissionRoute("POST", `${id}/tasks/${id}/retry`)).toBe(`${id}/tasks/${id}/retry`);
-    for (const [m, sub] of [["GET", "learning"], ["GET", "decisions"], ["POST", "decisions"], ["POST", `decisions/${id}/decide`], ["POST", `${id}/delete`], ["POST", "x/start"], ["DELETE", id], ["GET", `${id}/start`]]) expect(appMissionRoute(m, sub)).toBeNull();
+    expect(appMissionRoute("GET", "learning")).toBe("learning");
+    expect(appMissionRoute("GET", "decisions")).toBe("decisions");
+    expect(appMissionRoute("GET", `decisions/${id.toUpperCase()}`)).toBe(`decisions/${id}`);
+    for (const [m, sub] of [["GET", "decisions/nope"], ["GET", `decisions/${id}/x`], ["POST", "learning"], ["POST", "decisions"], ["POST", `decisions/${id}/decide`], ["POST", `${id}/delete`], ["POST", "x/start"], ["DELETE", id], ["GET", `${id}/start`]]) expect(appMissionRoute(m, sub)).toBeNull();
   });
 
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {

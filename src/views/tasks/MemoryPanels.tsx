@@ -1,7 +1,7 @@
 import "../../styles/tasks.css";
 import "../../styles/memory-center.css";
 import { lazy, Suspense, useState } from "react";
-import { canDecide, reviewMemory, useAgentMemory, type AgentMemoryState } from "../../data/client";
+import { canReadMemory, reviewMemory, useAgentMemory, type AgentMemoryState } from "../../data/client";
 import { readableTitle } from "../../data/memoryIntel";
 import { confidenceOf, DECISION_LABEL, MEMORY_CATEGORY_LABEL, MEMORY_KIND_LABEL, PREPARE_DECISIONS, type AgentMemory, type MemoryOverview, type MemoryRow } from "../../data/memory";
 import { DATABASE_HOST, DATABASE_URL } from "../../data/records";
@@ -102,7 +102,7 @@ export function MemorySection({ memory, refresh, onReview }: { memory: MemoryOve
     <div className="db-memory">
       <div className="section-title">Agent memory</div>
       <div className="db-memory-open">
-        <button type="button" className="btn small primary" onClick={() => setOpen(true)} disabled={!canDecide()} title={canDecide() ? undefined : "Shows on the Atlas web page"}>
+        <button type="button" className="btn small primary" onClick={() => setOpen(true)} disabled={!canReadMemory()} title={canReadMemory() ? undefined : "Shows on the hosted Atlas page and in the Mac app"}>
           Open Memory Intelligence Center
         </button>
         <span className="muted small">Readable cards, the review queue, repeat copies and disagreements, and Ask Memory.</span>

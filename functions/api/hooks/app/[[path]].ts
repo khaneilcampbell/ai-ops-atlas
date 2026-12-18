@@ -1,4 +1,4 @@
-import { decideForApp, forApp as dataForApp, type DataEnv } from "../../../../server/data/api";
+import { appReadRoute, decideForApp, forApp as dataForApp, type DataEnv } from "../../../../server/data/api";
 import { forApp as executiveForApp, type ExecutiveEnv } from "../../../../server/executive/api";
 import { bearerOk } from "../../../../server/live";
 import { forApp as missionsForApp, type MissionEnv } from "../../../../server/missions/api";
@@ -6,7 +6,11 @@ import { forApp as missionsForApp, type MissionEnv } from "../../../../server/mi
 // The Mac app's owner routes, with its website sync key instead of Access (it confirms with Touch ID
 // before anything that changes a record):
 //   GET  /api/hooks/app/health | memory           Intel System Health reads
+//   GET  /api/hooks/app/memory/center | memory/agents/<id> | memory/ask?q=
+//                                                 the Memory center, one agent's memory, Ask Memory
+//   GET  /api/hooks/app/revenue?since=&until=     Stripe-verified revenue totals
 //   GET  /api/hooks/app/missions[/<id>]           the missions overview, or one mission
+//   GET  /api/hooks/app/missions/learning | decisions[/<id>]   lessons, decisions (read only)
 //   POST /api/hooks/app/missions[/...]            create, check now, start, pause, resume, cancel,
 //                                                 accept, close, advance, retry a task (fixed list)
 //   POST /api/hooks/app/approvals/<id>/decision   approve or reject one request
@@ -23,7 +27,7 @@ const refused = (env: Ctx["env"], request: Request) =>
 export const onRequestGet = ({ request, env, params }: Ctx) => {
   const parts = partsOf(params);
   const path = parts.join("/");
-  if (path === "health" || path === "memory") return dataForApp(request, env, {}, path);
+  if (appReadRoute(path) && path !== "overview") return dataForApp(request, env, {}, path);
   if (parts[0] === "missions") return missionsForApp(request, env, {}, parts.slice(1).join("/"));
   if (parts[0] === "executive") return executiveForApp(request, env, {}, parts.slice(1).join("/"));
   return refused(env, request);

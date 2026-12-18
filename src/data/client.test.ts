@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decide, fetchDataHealth, fetchMemoryByAgent, fetchOverviewForApp } from "./client";
+import { askMemoryRemote, decide, fetchAgentMemory, fetchCommercePayments, fetchDataHealth, fetchMemoryByAgent, fetchMemoryCenter, fetchOverviewForApp } from "./client";
 
 // The Mac app reads the database overview through its Rust shell (live_data_overview); these check
 // how each answer becomes a card state. The web page's path is covered by the visual check.
@@ -50,6 +50,43 @@ describe("the Mac app's owner reads", () => {
     const counts = { generatedAt: "2026-12-15T08:00:00Z", agents: [{ agentId: "repo-intelligence", records: 3, lastAt: null }] };
     expect(await fetchMemoryByAgent(never, true, async () => counts)).toEqual({ state: "ready", value: counts });
     expect(await fetchMemoryByAgent(never, true, async () => Promise.reject(new Error("boom")))).toEqual({ state: "error", message: "boom" });
+  });
+});
+
+// The Mac app as the main place to read Atlas: memory and revenue come through the same owner read.
+describe("memory and revenue in the Mac app", () => {
+  const never = (() => {
+    throw new Error("no fetch");
+  }) as unknown as typeof fetch;
+  const asking = (answer: unknown) => {
+    const asked: unknown[] = [];
+    return { asked, ask: async (c: string, a?: Record<string, unknown>) => (asked.push([c, a]), answer) };
+  };
+
+  it("reads one agent's memory and the Memory Intelligence Center", async () => {
+    const one = asking({ agentId: "repo-intelligence", memory: [] });
+    expect(await fetchAgentMemory("repo-intelligence", never, true, one.ask)).toEqual({ state: "ready", value: { agentId: "repo-intelligence", memory: [] } });
+    expect(one.asked).toEqual([["live_owner_read", { kind: "memory/agents/repo-intelligence" }]]);
+    const center = asking({ cards: [] });
+    const r = await fetchMemoryCenter(never, true, center.ask);
+    expect(r.state === "ready" && r.value).toEqual({ cards: [] });
+    expect(center.asked).toEqual([["live_owner_read", { kind: "memory/center" }]]);
+    expect((await fetchMemoryCenter(never, true, async () => null)).state).toBe("off");
+  });
+
+  it("asks Memory with the question encoded, so it can't add a path or another key", async () => {
+    const a = asking({ answer: "Nothing yet.", verified: [], unverified: [] });
+    expect((await askMemoryRemote("tools & fees / month?", never, true, a.ask)).ok).toBe(true);
+    expect(a.asked).toEqual([["live_owner_read", { kind: "memory/ask?q=tools%20%26%20fees%20%2F%20month%3F" }]]);
+    expect(await askMemoryRemote("x", never, true, async () => Promise.reject(new Error("boom")))).toEqual({ ok: false, message: "boom" });
+  });
+
+  it("reads verified revenue totals for a date range", async () => {
+    const totals = { orders: 2, grossUsd: 14 };
+    const a = asking({ totals, payments: [] });
+    expect(await fetchCommercePayments("2026-11-18", never, true, a.ask)).toEqual({ state: "ready", totals });
+    const kind = (a.asked[0] as [string, { kind: string }])[1].kind;
+    expect(kind).toMatch(/^revenue\?since=2026-11-18&until=\d{4}-\d{2}-\d{2}$/);
   });
 });
 

@@ -224,7 +224,7 @@ describe("Missions panel", () => {
     expect(await postForTest("missions", {}, never, async () => null)).toMatchObject({ ok: false, message: expect.stringContaining("Website sync") });
   });
 
-  it("reads mission learning only on the hosted page, and refuses an answer that isn't it", async () => {
+  it("reads mission learning on the hosted page and in the Mac app, and refuses an answer that isn't it", async () => {
     const never = (() => {
       throw new Error("no fetch");
     }) as unknown as typeof fetch;
@@ -234,6 +234,11 @@ describe("Missions panel", () => {
     expect(await fetchMissionLearning(answer(200, learning), true)).toEqual({ state: "ready", value: learning });
     expect((await fetchMissionLearning(answer(200, {}), true)).state).toBe("error");
     expect(await fetchMissionLearning(answer(503, { message: "No database" }), true)).toEqual({ state: "off", message: "No database" });
+    const asked: unknown[] = [];
+    expect(await fetchMissionLearning(never, false, true, async (c, a) => (asked.push([c, a]), learning))).toEqual({ state: "ready", value: learning });
+    expect(asked).toEqual([["live_owner_read", { kind: "missions/learning" }]]);
+    expect((await fetchMissionLearning(never, false, true, async () => ({}))).state).toBe("error");
+    expect((await fetchMissionLearning(never, false, true, async () => null)).state).toBe("off");
   });
 
   it("sends only the fields the engine reads when planning a mission", async () => {

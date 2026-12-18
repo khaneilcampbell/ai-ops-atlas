@@ -387,14 +387,60 @@ const MISSION_ACTIONS: &[&str] = &[
 /// server/missions/api.ts appMissionRoute and server/executive/api.ts appExecutiveRoute), or `None`
 /// for anything else, so the app can't ask for more.
 pub fn app_read_path(kind: &str) -> Option<String> {
+    // Only Ask Memory (its question) and revenue (its date range) take a query, with fixed keys.
+    if let Some((base, query)) = kind.split_once('?') {
+        let keys: &[&str] = match base {
+            "memory/ask" => &["q"],
+            "revenue" => &["since", "until"],
+            _ => return None,
+        };
+        return safe_query(query, keys).then(|| format!("{APP_READ_PATH}/{base}?{query}"));
+    }
     match kind {
-        "health" | "memory" | "missions" | "executive" => Some(format!("{APP_READ_PATH}/{kind}")),
+        "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/ask"
+        | "revenue" | "missions/learning" | "missions/decisions" => {
+            Some(format!("{APP_READ_PATH}/{kind}"))
+        }
         "engineering" => Some(format!("{APP_READ_PATH}/executive/engineering")),
         _ => {
+            if let Some(agent) = kind.strip_prefix("memory/agents/") {
+                return is_agent_id(agent)
+                    .then(|| format!("{APP_READ_PATH}/memory/agents/{agent}"));
+            }
+            if let Some(id) = kind.strip_prefix("missions/decisions/") {
+                return is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/decisions/{id}"));
+            }
             let id = kind.strip_prefix("missions/")?;
             is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/{id}"))
         }
     }
+}
+
+/// A catalog agent id: lowercase letters, digits and dashes, as server/data/api.ts appReadRoute checks.
+fn is_agent_id(s: &str) -> bool {
+    (1..=80).contains(&s.len())
+        && !s.starts_with('-')
+        && s.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// `k=v&k=v` with each key from `keys` at most once and each value already percent-encoded
+/// (unreserved characters and `%` only), so nothing can add a path, a fragment or another key.
+fn safe_query(q: &str, keys: &[&str]) -> bool {
+    let mut seen: Vec<&str> = Vec::new();
+    !q.is_empty()
+        && q.len() <= 600
+        && q.split('&').all(|pair| {
+            let Some((k, v)) = pair.split_once('=') else {
+                return false;
+            };
+            let fresh = keys.contains(&k) && !seen.contains(&k);
+            seen.push(k);
+            fresh
+                && !v.is_empty()
+                && v.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '%' | '-' | '.' | '_' | '~'))
+        })
 }
 
 /// The site path for one of the app's fixed owner actions, and whether it needs Touch ID first, or
@@ -905,6 +951,26 @@ mod tests {
             app_read_path("engineering").as_deref(),
             Some("/api/hooks/app/executive/engineering")
         );
+        for kind in [
+            "memory/center",
+            "memory/ask",
+            "revenue",
+            "missions/learning",
+            "missions/decisions",
+            "memory/agents/atlas-health-monitor",
+            "memory/ask?q=what%20do%20tools%20cost",
+            "revenue?since=2026-11-18&until=2026-12-19",
+        ] {
+            assert_eq!(
+                app_read_path(kind),
+                Some(format!("/api/hooks/app/{kind}")),
+                "{kind}"
+            );
+        }
+        assert_eq!(
+            app_read_path(&format!("missions/decisions/{ID}")).as_deref(),
+            Some(format!("/api/hooks/app/missions/decisions/{ID}").as_str())
+        );
         for bad in [
             "executive/overview",
             "executive/../missions",
@@ -913,6 +979,21 @@ mod tests {
             "../data/records",
             "health/../x",
             "memory?x=1",
+            "memory/agents/",
+            "memory/agents/-x",
+            "memory/agents/A",
+            "memory/agents/x/../../records",
+            "memory/agents/x?y=1",
+            "missions/decisions/nope",
+            "memory/ask?",
+            "memory/ask?q=",
+            "memory/ask?q=a&q=b",
+            "memory/ask?q=a/../b",
+            "memory/ask?q=a#b",
+            "memory/ask?x=a",
+            "revenue?since=2026-11-18&product=x",
+            "revenue?since=a b",
+            "missions/learning?x=1",
         ] {
             assert_eq!(app_read_path(bad), None, "{bad}");
         }

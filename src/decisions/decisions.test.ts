@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fetchDecisions } from "./client";
 import { canMove, actionsUnlocked, DECISION_STATES, verdictTarget, isTerminal } from "./lifecycle";
 import { operationRule } from "./actions";
 import { decisionBinding, materialChanges, parseProposal, planHash, planMaxCost } from "./proposal";
@@ -77,5 +78,27 @@ describe("decision proposals", () => {
   it("takes the spend cap from the operation rules, not the agent", () => {
     expect(operationRule("github", "open_draft_pr")?.maxCostUsd).toBe(0);
     expect(operationRule("github", "open_draft_pr")?.status).toBe("documented");
+  });
+});
+
+describe("decisions in the Mac app", () => {
+  const never = (() => {
+    throw new Error("no fetch");
+  }) as unknown as typeof fetch;
+  const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+
+  it("reads the list and each decision's history with the sync key, never the page's fetch", async () => {
+    const asked: string[] = [];
+    const ask = async (_c: string, a?: Record<string, unknown>) => {
+      const kind = String(a?.kind);
+      asked.push(kind);
+      if (kind === "missions/decisions") return { decisions: [{ id, code: "DEC-1" }] };
+      return { decision: { id }, events: [], actions: [] };
+    };
+    const r = await fetchDecisions(never, false, true, ask);
+    expect(asked).toEqual(["missions/decisions", `missions/decisions/${id}`]);
+    expect(r.state === "ready" && Object.keys(r.details)).toEqual([id]);
+    expect((await fetchDecisions(never, false, true, async () => ({ nope: 1 }))).state).toBe("error");
+    expect((await fetchDecisions(never, false, true, async () => null)).state).toBe("off");
   });
 });
