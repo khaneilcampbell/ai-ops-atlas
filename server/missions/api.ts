@@ -80,8 +80,11 @@ import { verifyPending } from "../decisions/verify";
 import type { GithubReadEnv } from "../engineering/github";
 import { decisionActionAdapter, type DecisionN8nEnv } from "../decisions/n8nAdapter";
 import type { MissionRequest } from "../../src/missions/types";
+import { parseMessage } from "../../src/missions/protocol";
+import { fromMissionMessage } from "../../src/observability/sources";
+import { observe, type LangfuseEnv } from "../observability/langfuse";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv {
   LIVE?: D1;
   /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
   USAGE_SYNC_TOKEN?: string;
@@ -103,6 +106,10 @@ export interface Seams {
   changes?: D1;
   /** The Director's planning call (directorPlanner.ts); tests replace it. */
   suggest?: (objective: string) => Promise<SuggestionResult>;
+  /** Pages' waitUntil: the redacted telemetry copy (server/observability/langfuse.ts) is sent after the reply. */
+  waitUntil?: (p: Promise<unknown>) => void;
+  /** Where the telemetry copy is sent; tests replace it. */
+  telemetryFetch?: typeof fetch;
 }
 
 const MAX_BODY = 8_000;
@@ -505,6 +512,12 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
   }
   try {
     const out = await withDeps(env, seams, (d) => receiveMessage(d, raw, { role: "agent" }));
+    // A copy of the accepted step for observability, after the reply and never in its way. Only an
+    // applied report is copied, so a refused or repeated one leaves no span.
+    if (out.status === 200 && out.body.applied) {
+      const parsed = parseMessage(raw);
+      if (parsed.ok) observe(env, [fromMissionMessage(parsed.value, new Date(seams.now?.() ?? Date.now()).toISOString())], seams.waitUntil, seams.telemetryFetch);
+    }
     return reply(out.status, out.body);
   } catch (e) {
     return failure(e);
