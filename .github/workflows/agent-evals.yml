@@ -1,0 +1,58 @@
+name: Agent evals
+
+# ATLAS-EVAL-001: Promptfoo runs Atlas's deterministic evaluation suites (Academy grader,
+# certification, tool authorization, delegation, retrieved-content injection, telemetry leakage)
+# when a pull request touches what they guard. No model is called and no secret is used: the
+# provider is Atlas's own code on synthetic fixtures. The same cases also run in `npm test`.
+# Model-assisted suites are not part of this workflow; they need Khaneil's approval and a budget.
+# Not a required check: branch protection is unchanged.
+
+on:
+  pull_request:
+    paths:
+      - "academy/**"
+      - "catalog/academy/**"
+      - "src/academy/**"
+      - "src/certification/**"
+      - "src/observability/**"
+      - "src/intelligence/capabilities.ts"
+      - "src/intelligence/delegation.ts"
+      - "src/intelligence/guard.ts"
+      - "src/missions/protocol.ts"
+      - "server/academy/**"
+      - "server/observability/**"
+      - "evals/**"
+      - ".github/workflows/agent-evals.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  promptfoo:
+    name: Promptfoo (deterministic suites)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run the suites
+        run: npm run eval -- -o promptfoo-results.json
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: promptfoo-results
+          path: evals/promptfoo/promptfoo-results.json
+          retention-days: 14
+          if-no-files-found: ignore
