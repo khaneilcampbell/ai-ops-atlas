@@ -60,7 +60,7 @@ export function knowledgeFromReport(
       reason: `Held back: the text ${screen.reasons.join("; ")}.`,
     };
   const url = m.evidence_refs.find((e) => e.kind === "url")?.ref ?? null;
-  if (!m.evidence_refs.length)
+  if (!m.evidence_refs.some((e) => e.kind !== "memory"))
     return {
       ok: false,
       reason: "No evidence references, so nothing to verify later.",

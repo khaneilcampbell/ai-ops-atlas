@@ -87,8 +87,11 @@ const overview = (missions: MissionView[], over: Partial<MissionsOverview> = {})
 describe("Missions panel", () => {
   it("lists only real work kinds as live", () => {
     // Research is Product & Growth's and customer requirements Business Operations' (teams decide, 2026-12-11);
-    // Marcus's read-only finance review is Financial Intelligence's (2026-12-17).
-    for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
+    // Marcus's read-only finance review is Financial Intelligence's (2026-12-17). The OPS-001 IT Ops steps
+    // (2026-12-18) are Security & Infrastructure's, AI Engineering's and Command Center's, on synthetic data only.
+    for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence", "security_infrastructure", "ai_engineering", "command_center"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
+    // Those three departments are live only for the synthetic incident, nothing that touches real systems.
+    for (const w of LIVE_WORK) if (["security_infrastructure", "ai_engineering", "command_center"].includes(WORK_KINDS.find((k) => k.id === w)?.department ?? "")) expect(w).toMatch(/^itops\./);
   });
 
   it("plans each one-click objective to live work only, inside its budget", () => {
@@ -221,7 +224,7 @@ describe("Missions panel", () => {
     expect(await postForTest("missions", {}, never, async () => null)).toMatchObject({ ok: false, message: expect.stringContaining("Website sync") });
   });
 
-  it("reads mission learning only on the hosted page, and refuses an answer that isn't it", async () => {
+  it("reads mission learning on the hosted page and in the Mac app, and refuses an answer that isn't it", async () => {
     const never = (() => {
       throw new Error("no fetch");
     }) as unknown as typeof fetch;
@@ -231,6 +234,11 @@ describe("Missions panel", () => {
     expect(await fetchMissionLearning(answer(200, learning), true)).toEqual({ state: "ready", value: learning });
     expect((await fetchMissionLearning(answer(200, {}), true)).state).toBe("error");
     expect(await fetchMissionLearning(answer(503, { message: "No database" }), true)).toEqual({ state: "off", message: "No database" });
+    const asked: unknown[] = [];
+    expect(await fetchMissionLearning(never, false, true, async (c, a) => (asked.push([c, a]), learning))).toEqual({ state: "ready", value: learning });
+    expect(asked).toEqual([["live_owner_read", { kind: "missions/learning" }]]);
+    expect((await fetchMissionLearning(never, false, true, async () => ({}))).state).toBe("error");
+    expect((await fetchMissionLearning(never, false, true, async () => null)).state).toBe("off");
   });
 
   it("sends only the fields the engine reads when planning a mission", async () => {

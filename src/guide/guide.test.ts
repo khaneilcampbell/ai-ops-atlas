@@ -5,7 +5,7 @@ import { SECTIONS } from "../lib/sections";
 import { PAGE_TABS } from "../views/Agents";
 import { guidePlaces, operation, PAGE_TAB_TEXT, PLACE_TEXT, TAB_TEXT } from "./guide";
 
-const ORDER = ["map", "overview", "business", "projects", "agents", "automations", "tasks", "workspace", "intel", "grid", "settings"];
+const ORDER = ["map", "overview", "business", "projects", "agents", "automations", "tasks", "intel", "grid", "settings"];
 
 describe("the Atlas guide", () => {
   it("explains every section and every tab, so a new one cannot ship unexplained", () => {

@@ -1,3 +1,4 @@
+import type { MissionResults } from "./results";
 // Organizational missions: the shared data model (Phase 1, 2026-11-29).
 //
 // A mission is one executive objective that several departments work on together. Yusuf Demir
@@ -308,6 +309,8 @@ export interface MissionRequest {
    * the mission to that goal's atlas.goals row and refuses it unless the objective is active.
    */
   goalCode?: string;
+  /** Why this mission serves no goal; kept as its first constraint ("No goal, because ..."). Not with goalCode. */
+  noGoalReason?: string;
   classification?: MissionClassification;
 }
 
@@ -339,7 +342,10 @@ export const MISSION_LIMITS = {
   maxTaskOutputTokens: 8000,
   approvalTtlHours: 72,
   /** Model calls one live mission may make, counted per dispatched attempt (adapters.ts). */
-  maxModelCallsPerMission: 12,
+  // 16 (2026-12-17, "finish what's missing" #2): Path to First Revenue makes 10 model steps, and the costing and
+  // go/no-go self-checks add 2 once published, so 12 left no room for a single retry. Spend stays capped per step
+  // and by the mission budget.
+  maxModelCallsPerMission: 16,
   /** Hours from creation after which a live mission sends nothing new. */
   maxMissionHours: 72,
 } as const;
@@ -420,6 +426,8 @@ export interface MissionView {
   goalId?: string | null;
   /** That goal's code (LS-001, BJR-002...), so the Explorer can link the mission to its objective. */
   goalCode?: string | null;
+  /** Goal vs forecast vs Stripe-recorded sales, for a live mission in review or accepted (results.ts). */
+  results?: MissionResults | null;
   tasks: MissionTaskView[];
   progress: {
     done: number;

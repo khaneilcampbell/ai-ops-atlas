@@ -1,0 +1,107 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { goTo, openAtlas, settle } from "./atlas";
+import { answer, NOW } from "./github";
+
+// Mission Control Overview with the Today block (design A, Dec 14) and the production line (design A,
+// Dec 17) on the hosted page. The site's answers are stubbed with records shaped like production:
+// ATLAS-008 running (Dec 17), plus from Dec 14 one mission in review and one
+// decision waiting, neither linked to a goal, one active Compass goal, no measurements. Folds start
+// closed here (openAtlas opens them for every other spec). Screenshots go to visual/out/today/.
+// Run with: npx playwright test -c visual/today.config.ts
+const OUT = process.env.TODAY_SHOTS ?? join(import.meta.dirname, "out", "today");
+const iso = (ms: number) => new Date(ms).toISOString();
+const DAY = 86_400_000;
+
+const mission = {
+  id: "m-atlas-002", code: "ATLAS-002", title: "Atlas health review", objective: "Review Atlas health and report", desiredOutcome: null, sponsor: "khaneil", coordinator: "agent-operations-lead",
+  state: "REVIEW", stateReason: null, priority: "normal", autonomy: "L1", mode: "live", budgetUsd: 1, spentUsd: 0.24, deadline: null, constraints: [], partial: false, plan: null, planProblems: [],
+  approvalId: null, goalId: null, tasks: [], progress: { done: 3, total: 3, blocked: 0, awaitingApproval: 0 }, createdAt: iso(NOW - 10 * DAY), updatedAt: iso(NOW - 10 * DAY), completedAt: null,
+};
+const decision = {
+  id: "d-001", code: "DEC-001", kind: "proposal", state: "awaiting_approval", stateLabel: "Awaiting approval", stateReason: null, title: "Career case-study page", area: "career",
+  goalId: null, missionId: null, objective: null, decisionOwner: "khaneil", proposingAgent: "site-builder", reviewers: [], problem: null, recommendation: null, alternatives: [], evidence: [],
+  assumptions: [], benefits: null, costs: [], risks: [], dependencies: [], actionPlan: [], maxCostUsd: 0, expiresAt: null, createdAt: iso(NOW - 3 * DAY), updatedAt: iso(NOW - 3 * DAY),
+};
+// ATLAS-008 as it ran on Dec 17: 8 of 12 steps done, the finance review retrying over its cap.
+const step = (key: string, title: string, state: string, o: Record<string, unknown> = {}) => ({
+  id: `t-${key}`, key, title, kind: "work", department: "business_operations", work: key, agentId: "benjaire-ops-monitor", agentName: "Andre", state, dependsOn: [], reviews: null, runIf: null, outcome: null,
+  attempts: state === "completed" ? 1 : 0, revisions: 0, maxCostUsd: 0.3, costUsd: state === "completed" ? 0.1 : 0, approvalId: null, externalExecutionId: null, blockedReason: null, error: null, findings: [], deliverables: [],
+  startedAt: null, finishedAt: state === "completed" ? iso(NOW - DAY / 2) : null, ...o,
+});
+const running = {
+  ...mission, id: "m-atlas-008", code: "ATLAS-008", title: "Benjaire · Path to First Revenue", state: "RUNNING", budgetUsd: 3, spentUsd: 1.34, goalId: "g1", updatedAt: iso(NOW - 600_000),
+  progress: { done: 8, total: 12, blocked: 0, awaitingApproval: 0 },
+  tasks: [
+    step("plan", "Create the mission execution plan", "completed"),
+    step("requirements", "Confirm the business requirements", "completed", { kind: "approval_gate", maxCostUsd: 0, costUsd: 0 }),
+    step("market", "Shortlist product opportunities", "completed", { deliverables: ["market-research-pdf"] }),
+    step("competitors", "Compare existing listings", "completed", { deliverables: ["competitor-analysis-xlsx"] }),
+    step("customer", "Turn inquiries into requirements", "completed", { deliverables: ["product-requirements"] }),
+    step("shortlist", "Confirm the shortlist is copyright-safe", "completed", { kind: "approval_gate", maxCostUsd: 0, costUsd: 0 }),
+    step("fulfillment", "Recommend a platform and fulfillment plan", "completed", { deliverables: ["platform-fulfillment-strategy"] }),
+    step("economics", "Model startup costs and unit economics", "completed", { attempts: 2, costUsd: 0.52, maxCostUsd: 0.2, deliverables: ["unit-economics", "break-even-analysis"] }),
+    step("finance-review", "Review the money assumptions (read-only)", "pending", { kind: "review", attempts: 4, costUsd: 0.33, maxCostUsd: 0.2, startedAt: iso(NOW - 540_000) }),
+    step("viability", "Assess commercial viability", "pending"),
+    step("consolidate", "Consolidate the recommendation", "pending", { maxCostUsd: 0.5 }),
+    step("report", "Structured executive decision brief", "pending", { kind: "report", maxCostUsd: 0 }),
+  ],
+};
+const goal = { id: "g1", code: "LS-002", title: "Career goal (example wording)", description: null, status: "active", target_date: null, target_value: null, baseline_value: null, budget_limit_usd: null, owner_confirmed_at: iso(NOW - 9 * DAY), archived_at: null, version: 1 };
+
+async function open(page: Page) {
+  await page.route("**/api/**", async (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === "/api/missions/overview") return route.fulfill({ status: 200, json: { missions: [running, mission], live: true, orchestrator: true, emergencyStop: null } });
+    if (u.pathname === "/api/missions/decisions") return route.fulfill({ status: 200, json: { decisions: [decision] } });
+    if (u.pathname === "/api/data/strategy") return route.fulfill({ status: 200, json: { goals: [goal], measurements: [], approvals: [], decisions: [] } });
+    if (u.pathname.startsWith("/api/github")) {
+      const b = answer(u.pathname.slice("/api/github".length) + u.search);
+      return route.fulfill({ status: b == null ? 404 : 200, json: b ?? { message: "Not Found" } });
+    }
+    return route.fulfill({ status: 404, json: { message: "Not in this check." } });
+  });
+  await openAtlas(page, { storage: { overviewOpen: [] } });
+  await goTo(page, "Mission");
+  await settle(page, 2);
+}
+
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`today ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const today = page.locator(".today");
+    await expect(today).toContainText("4 things, 2 urgent");
+    await expect(today).toContainText("DEC-001 · Career case-study page");
+    await expect(today).toContainText("ATLAS-002 · Atlas health review");
+    await expect(today).toContainText("Never measured");
+    // The production line (design A, Dec 17): seven stages, the running mission and what looks off.
+    await expect(page.locator(".pl-stage")).toHaveCount(7);
+    // Approve, Run and Review are live: DEC-001 waits on Khaneil, as in "What needs you".
+    await expect(page.locator(".pl-stage.live")).toHaveCount(3);
+    await expect(page.locator(".pl-stage").nth(2)).toContainText("1 decision");
+    await expect(page.locator(".pl-run")).toContainText("ATLAS-008");
+    await expect(page.locator(".pl-run")).toContainText("8 done · 1 running · 3 to go");
+    await expect(today).toContainText("ATLAS-008: 2 steps went over their cost caps");
+    await expect(page.locator(".mc-fold")).toHaveCount(5);
+    await expect(page.locator(".mc-fold-body")).toHaveCount(0);
+    await page.screenshot({ path: join(OUT, `${label}-today.png`) });
+    await page.locator(".today-steps").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await settle(page, 1);
+    await page.screenshot({ path: join(OUT, `${label}-running.png`) });
+    await page.locator(".mc-else-head").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await settle(page, 1);
+    await page.screenshot({ path: join(OUT, `${label}-folds.png`) });
+
+    // "Open" on the decision unfolds its group and scrolls to Decisions.
+    await today.locator(".today-line", { hasText: "DEC-001" }).getByRole("button", { name: "Open" }).click();
+    await expect(page.locator('[data-fold="goals"] .mc-fold-body')).toBeVisible();
+    // The scroll waits for the group to mount; the clock is paused, so step it.
+    await settle(page, 2);
+    await expect(page.locator("#mc-decisions")).toBeInViewport();
+    await page.screenshot({ path: join(OUT, `${label}-opened-decisions.png`) });
+  });
+}

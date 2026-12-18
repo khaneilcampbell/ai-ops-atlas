@@ -8,6 +8,7 @@ import { useLedgers } from "../execution/ledger";
 import { useIntel as useAgentIntel } from "../intelligence/app";
 import { useIntel } from "../intel/state";
 import { isHostedWeb, isTauri } from "../lib/env";
+import { actForApp, readForApp } from "../data/client";
 import { useLiveStatus } from "../live/feed";
 import { refreshN8n, useN8nRuns } from "../n8n/runs";
 import { signalRows, type SignalRow } from "../observability/signals";
@@ -145,15 +146,23 @@ export function useOperationsRound(): OpsInputs {
   return { signals, derived, observedAt, adapters };
 }
 
-/** The site-wide stop (web page only, behind Access). The Mac app's stop holds its own sends. */
+/** The site-wide stop: on the web page (behind Access) and in the Mac app (website sync key, Touch ID to change it). */
 export const siteStop = {
-  available: () => isHostedWeb(),
+  available: () => isHostedWeb() || isTauri(),
   async read(): Promise<{ active: boolean; reason: string; by: string | null } | null> {
+    if (isTauri()) {
+      const r = await readForApp<{ active: boolean; reason: string; by: string | null }>("ops/control");
+      return r.state === "ready" ? r.value : null;
+    }
     if (!isHostedWeb()) return null;
     const r = await fetch("/api/ops/control", { credentials: "same-origin", cache: "no-store" });
     return r.ok ? r.json() : null;
   },
   async set(active: boolean, reason: string): Promise<OpsStop["site"]> {
+    if (isTauri()) {
+      const r = await actForApp("ops/control", { active, reason }, active ? "stop new n8n step sends site-wide" : "resume n8n step sends site-wide");
+      return r.ok ? "confirmed" : "not_reached";
+    }
     if (!isHostedWeb()) return "not_available";
     try {
       const r = await fetch("/api/ops/control", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ active, reason }) });
