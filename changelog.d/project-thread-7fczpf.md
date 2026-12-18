@@ -1,1 +1,2 @@
 - 2026-12-18 · New ready-made mission: Autonomous IT Operations Intelligence. Four agents work a made-up outage at a fictional company, and Atlas checks their answer against a hidden key. Nothing real is touched. (#755)
+- 2026-12-18 · New Showcase button in the header: a read-only guided tour of Atlas in seven chapters (overview, city, architecture, agents, stack, governance, the IT Operations mission), with only checked numbers and no personal or account details. (#755)
