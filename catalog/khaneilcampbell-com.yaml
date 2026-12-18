@@ -1189,6 +1189,13 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Career Studio Lead became Personal & Career Strategist, in the Personal & Career team. Its id, desk and building are unchanged"
       - at: 2026-12-04
         event: 'Leads the new Personal & Career mission department (Khaneil''s seven departments). Missions can plan career and job-market research for Grace; live runs wait for grants and a verified n8n step. Desk and building unchanged'
+      - at: 2026-12-18
+        event: "Gemini free tier (INTEL-001, Khaneil, 2026-12-18): one of three pilot agents granted intelligence.gemini_free. Atlas's site calls Google itself through /api/hooks/intelligence/infer, with public text only, on the free tier only (never billed, never a paid fallback), cap gemini-free-tier $0. Production health check passed both models on 2026-12-18 (n8n run 3532). No real Gemini task has run for her yet"
+      - at: 2026-12-18
+        event: "EVAL-001 live smoke exam (Khaneil picked it, 2026-12-18): the manual n8n draft Atlas · EVAL-001 smoke exam (Gemini) sends synthetic public cases through the gateway. Live run 3539 failed at Google (400) for all 6 cases, the request format fixed in PR #768; not graded yet"
+    links:
+      - label: 'n8n workflow: Atlas · EVAL-001 smoke exam (Gemini) (draft, by hand only, never published)'
+        url: https://khancam15.app.n8n.cloud/workflow/2mf7cZ7cjAniByz3
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:

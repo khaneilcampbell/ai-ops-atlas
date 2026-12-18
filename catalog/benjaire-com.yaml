@@ -2066,11 +2066,19 @@ agents:
         event: "Atlas Academy baseline (Khaneil approved 2026-12-17): the n8n draft Andre · Academy assessments sent his 14 practice scenarios to Claude Sonnet and Atlas graded each answer with fixed rules (atlas.academy_assessments). Run 3441 answered 10 in full; the runner's token cap cut 4 off, and run 3442 reran those 4. 10 of 14 scenarios passed; 18 graded runs, $0.28 in all. Practice data only, not production readiness"
       - at: 2026-12-18
         event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
+      - at: 2026-12-18
+        event: "Gemini free tier (INTEL-001, Khaneil, 2026-12-18): one of three pilot agents granted intelligence.gemini_free. Atlas's site calls Google itself through /api/hooks/intelligence/infer, with public text only, on the free tier only (never billed, never a paid fallback), cap gemini-free-tier $0. Production health check passed both models on 2026-12-18 (n8n run 3532). His n8n draft Andre · INTEL-001 Gemini pilot (by hand only) reads public benjaire.com pages for proposals only: dry run 3533 passed, live run 3534 failed at Google (400), fixed in PR #768, rerun after it merges. Still Level 1"
+      - at: 2026-12-18
+        event: "EVAL-001 live smoke exam (Khaneil picked it, 2026-12-18): the manual n8n draft Atlas · EVAL-001 smoke exam (Gemini) sends synthetic public cases through the gateway. Live run 3539 failed at Google (400) for all 6 cases, the request format fixed in PR #768; not graded yet"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
       - label: n8n workflow (Andre · Academy assessments, draft, by hand only)
         url: https://khancam15.app.n8n.cloud/workflow/3QVPhcPzSkwdtIff
+      - label: 'n8n workflow: Andre · INTEL-001 Gemini pilot (draft, by hand only, never published)'
+        url: https://khancam15.app.n8n.cloud/workflow/CsuzCYzZPgXnncjn
+      - label: 'n8n workflow: Atlas · EVAL-001 smoke exam (Gemini) (draft, by hand only, never published)'
+        url: https://khancam15.app.n8n.cloud/workflow/2mf7cZ7cjAniByz3
       - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; runs his live mission costing step, business.profitability, since 2026-12-17)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
     permissions:
