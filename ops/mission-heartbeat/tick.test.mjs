@@ -30,10 +30,32 @@ describe("mission heartbeat", () => {
 
   it("fails loudly on a refused key, a server error, a timeout or an answer with no count", async () => {
     expect(await beat(env, answer(401, { message: "The key doesn't match." }))).toMatchObject({ ok: false, state: "failed" });
-    expect((await beat(env, answer(503, { message: "The Atlas database isn't reachable." }))).line).toContain("503");
+    expect((await beat(env, answer(503, { message: "The Atlas database isn't reachable." }), "error", async () => {})).line).toContain("503");
     expect(await beat(env, async () => { throw new Error("timeout"); })).toMatchObject({ ok: false, line: "The Atlas site didn't answer in time." });
     expect(await beat(env, answer(200, {}))).toMatchObject({ ok: false });
     expect(await beat(env, async () => new Response("<html>", { status: 200 }))).toMatchObject({ ok: false });
+  });
+
+  it("tries a 503 once more after a pause, and no other failure", async () => {
+    const seen = [];
+    const waits = [];
+    const replies = [[503, { message: "The database didn't answer within 8 seconds." }], [200, { checked: 1 }]];
+    const out = await beat(env, async () => { const [s, b] = replies[seen.push(1) - 1]; return new Response(JSON.stringify(b), { status: s }); }, "error", async (ms) => { waits.push(ms); });
+    expect(seen).toHaveLength(2);
+    expect(waits).toEqual([5_000]);
+    expect(out).toMatchObject({ ok: true, state: "checked" });
+
+    let calls = 0;
+    const twice = await beat(env, async () => { calls++; return new Response(JSON.stringify({ message: "busy" }), { status: 503 }); }, "error", async () => {});
+    expect(calls).toBe(2);
+    expect(twice).toMatchObject({ ok: false, state: "failed" });
+    expect(twice.line).toContain("(tried twice)");
+
+    for (const status of [401, 500]) {
+      let n = 0;
+      await beat(env, async () => { n++; return new Response("{}", { status }); }, "error", async () => {});
+      expect(n).toBe(1);
+    }
   });
 
   it("never prints the key", () => {

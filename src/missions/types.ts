@@ -317,6 +317,8 @@ export interface MissionRequest {
 export const MISSION_LIMITS = {
   maxObjectiveChars: 600,
   maxTasks: 16,
+  /** Deliverables one plan may name (PASSION-001 has 13 since the launch drafts, 2026-12-17). */
+  maxDeliverables: 16,
   maxDepth: 14,
   maxDependencies: 4,
   maxTaskCostUsd: 2,

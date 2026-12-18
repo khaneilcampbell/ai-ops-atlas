@@ -44,6 +44,8 @@ const ACTIONS_ACCOUNT: &str = "github-actions-write-token";
 const USAGE_SYNC_ACCOUNT: &str = "usage-sync-key";
 /// Manage agents: enable, disable and run the allow-listed agent workflows.
 const AGENTS_ACCOUNT: &str = "github-agents-token";
+/// The ChatGPT bridge device key: replaces this Mac's approved snapshot on the site, nothing else.
+const BRIDGE_DEVICE_ACCOUNT: &str = "context-bridge-device-key";
 /// One slot per repository: `github-merge-token:owner/name`, lowercase.
 const MERGE_PREFIX: &str = "github-merge-token:";
 /// The single item holding all of the above as JSON.
@@ -419,6 +421,19 @@ pub fn set_usage_sync_key(key: &str) -> Result<(), String> {
 
 pub fn clear_usage_sync_key() -> Result<(), String> {
     clear(USAGE_SYNC_ACCOUNT)
+}
+
+/// The ChatGPT bridge device key. Read only by `context_snapshot`; separate from the usage sync key.
+pub fn read_bridge_device_key() -> Option<String> {
+    read(BRIDGE_DEVICE_ACCOUNT)
+}
+
+pub fn set_bridge_device_key(key: &str) -> Result<(), String> {
+    write(BRIDGE_DEVICE_ACCOUNT, Some(key))
+}
+
+pub fn clear_bridge_device_key() -> Result<(), String> {
+    clear(BRIDGE_DEVICE_ACCOUNT)
 }
 
 /// The Anthropic key, read only by the Claude client at request time.
