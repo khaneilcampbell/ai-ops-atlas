@@ -1,1 +1,1 @@
-- 2026-12-18 · Gemini joins Atlas on Google's free tier for Andre, Eleanor and Grace: public data only, $0, and calls stop when the free quota is used up (off until the key is added)
+- 2026-12-18 · Gemini joins Atlas on Google's free tier for Andre, Eleanor and Grace: public data only, $0, and calls stop when the free quota is used up (off until the key is added) (#760)
