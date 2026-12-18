@@ -89,6 +89,9 @@ node ops/eval/smoke.mjs bodies <run-prefix> dry    # request bodies, live:false 
 node ops/eval/smoke.mjs grade responses.json       # grade the gateway answers
 ```
 
+Run history: dry run 3536 passed every gateway check; live run 3539 failed (Google refused the
+request format, fixed by #768); live run 3553 answered all 6.
+
 A smoke result is `live_inference` evidence on 6 questions. It certifies nobody: certification needs
 at least 10 scenarios, held-out cases and Khaneil's review. `business_findings` cannot carry numbers
 or an escalate flag, so those checks are left out of the live rubric.
@@ -106,14 +109,15 @@ npx vitest run src/certification evals        # same cases in the unit suite
 |---|---|---|
 | Promptfoo deterministic suite | 231 of 231 pass, $0 | fixture (tests graders and controls) |
 | Connor and Daniel exam controls | 8 known-good pass, 11 known-bad fail (3 as critical) | fixture |
-| Live inference | not run yet: 6-case smoke set ready, call bug fixed on main by #762 | none |
+| Live smoke exam (Andre, Eleanor, Grace), n8n run 3553, 2026-12-18 | 6 of 6 pass at full marks, 0 critical, 0 unsupported citations; gemini-3.5-flash-lite, $0 | live_inference (6 questions, certifies nobody) |
 | Practical mission | not run | none |
 | Certified agents | 0 | |
 
 ## 7. What needs Khaneil
 
-1. Live smoke exam for Andre, Eleanor and Grace (free tier, within the INTEL-001 quota; approved
-   Dec 18) runs once #762 is deployed; it does not need this PR merged.
+1. Smoke exam done (run 3553). Next: grow each pilot's live set to 10+ with held-out questions, and
+   an exam answer shape with numbers and escalate. The rules grader missed one reasoning slip
+   (Grace treated "3 years of software engineering" as Python years).
 2. Review the drafted Connor and Daniel cases and say whether Academy curricula should be drafted
    for Eleanor, Grace, Connor and Daniel.
 3. A migration to store certification events (append-only) when results are worth keeping.
