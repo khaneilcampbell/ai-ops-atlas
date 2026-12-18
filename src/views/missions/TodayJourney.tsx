@@ -119,7 +119,9 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
         </li>
         <li>
           <h3>Watch-outs Atlas found</h3>
-          {today.blocked.length + line.watchouts.length ? (
+          {line.missing.some((x) => x.startsWith("Missions")) ? (
+            <p className="muted small">Missions can't be read here, so Atlas can't check them. Open this page on the web or in the Mac app.</p>
+          ) : today.blocked.length + line.watchouts.length ? (
             <>
               {today.blocked.length > 0 && <ul className="today-list">{today.blocked.map(row)}</ul>}
               {line.watchouts.length > 0 && <WatchoutList items={line.watchouts} onOpen={openMissions} />}
