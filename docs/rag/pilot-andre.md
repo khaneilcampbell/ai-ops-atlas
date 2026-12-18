@@ -100,7 +100,7 @@ instead of reconstructing them, and said nothing was missing. One run per arm, s
 mechanism, not a measured quality gain; the go/no-go order of the 2nd and 3rd candidate also differed,
 which is within normal variation.
 
-**Production gap found:** the ATLAS-008 finance review's completion report (2026-12-17) still carries
-the old "asks for sensitive actions" flag that #750 stopped adding to new reports. Atlas only reads
-corrections from unflagged reports, so even after #759 merges this mission's retry would not get the
-list. A new review run, or Khaneil clearing that one flag, would.
+**Production gap found (fixed in #759):** the ATLAS-008 finance review's completion report (2026-12-17) still carries
+the old "asks for sensitive actions" flag that #750 stopped adding to new reports, and the handoff log is
+append-only, so the flag can't be cleared. Khaneil chose (2026-12-18) to have Atlas read corrections from
+reports flagged only for that reason; any other flag still keeps a report out.

@@ -253,11 +253,11 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
      SELECT plan_key, title, created_by, verified, summary, evidence,
             (SELECT h.findings FROM atlas.department_handoffs h
               WHERE h.from_task_id = latest.task_id AND h.message_type = 'completion_report' AND h.status = 'completed'
-                AND h.suspicious IS NULL AND NOT h.dry_run
+                AND (h.suspicious IS NULL OR h.suspicious ~ $3) AND NOT h.dry_run
               ORDER BY h.created_at DESC, h.message_id DESC LIMIT 1) AS report_findings
        FROM latest
       ORDER BY depth, plan_key, deliverable_key`,
-    [t.id, MAX_UPSTREAM_DEPTH],
+    [t.id, MAX_UPSTREAM_DEPTH, ASKS_ONLY_FLAG],
   );
   return rows
     .filter((r) => (r.summary ?? "").trim())
@@ -275,6 +275,14 @@ async function upstreamResults(db: Db, t: TaskRow): Promise<UpstreamResult[]> {
       ...correctionsOf(r.report_findings),
     }));
 }
+
+/**
+ * A report flagged only because it "asks for sensitive actions" still passes its corrections on. #750 stopped
+ * adding that reason to agent reports (it flagged every money report), but reports from before it keep the
+ * flag, and the handoff log is append-only, so it can't be cleared (Khaneil, 2026-12-18: ATLAS-008's finance
+ * review). Any other reason, such as an injection or a grant attempt, still keeps the report out.
+ */
+const ASKS_ONLY_FLAG = "^asks for sensitive actions: [^;]*$";
 
 /**
  * The "Correction: ..." lines of a review's completion report. The orchestrator already asks the next step to
