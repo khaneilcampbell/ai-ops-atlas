@@ -441,6 +441,20 @@ describe("communication protocol", () => {
       false,
     );
   });
+  it("lets any step report to Yusuf, even with no Agent Operations step beside it, but not to another department", () => {
+    // ATLAS-008, 2026-12-17: Marcus's review sits between two Business Operations steps, and its send-back
+    // to Yusuf was refused as "not connected".
+    const ctx = {
+      task: { id: msg().task_id, department: "financial_intelligence" as const, agentId: "trade-desk", kind: "review" as const, reviews: "economics" },
+      neighbours: new Set<string>(["business_operations"]),
+      senderRole: "agent" as const,
+    };
+    const base = { source_department: "financial_intelligence" as const, source_agent: "trade-desk" };
+    expect(checkRoute(msg({ ...base, message_type: "revision_request", target_department: "agent_operations", target_agent: "agent-operations-lead" }), ctx).ok).toBe(true);
+    expect(checkRoute(msg({ ...base, target_department: "agent_operations", target_agent: "agent-operations-lead" }), ctx).ok).toBe(true);
+    expect(checkRoute(msg({ ...base, target_department: "agent_operations", target_agent: "atlas-engineer" }), ctx).ok).toBe(false);
+    expect(checkRoute(msg({ ...base, target_department: "security_infrastructure", target_agent: "soc-detection-lead" }), ctx).ok).toBe(false);
+  });
 });
 
 describe("organizational knowledge", () => {

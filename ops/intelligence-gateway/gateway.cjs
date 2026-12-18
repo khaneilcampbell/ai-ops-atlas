@@ -15,6 +15,10 @@ const PRICES = {
   'gpt-6-luna': { provider: 'openai', in: 0.1, cached: 0.01, out: 0.5 },
   'gpt-6.1-terra': { provider: 'openai', in: 1, cached: 0.05, out: 5 },
   'gpt-6.2-sol': { provider: 'openai', in: 2, cached: 0.1, out: 10 },
+  // Gemini is free tier only and called by the site itself (server/intelligence/gemini.ts), never from n8n.
+  // Listed so a Gemini usage line is priced at $0, never at another provider's price.
+  'gemini-3.5-flash-lite': { provider: 'gemini', in: 0, out: 0 },
+  'gemini-3.8-flash': { provider: 'gemini', in: 0, out: 0 },
 };
 const ANTHROPIC_WEB_SEARCH = 'web_search_20260209';
 const ENDPOINTS = { anthropic: 'https://api.anthropic.com/v1/messages', openai: 'https://api.openai.com/v1/responses' };

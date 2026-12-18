@@ -1,0 +1,1 @@
+- Missions: Path to First Revenue now makes things. After you approve the listing draft on a card, Leila writes a printable 6-page product file and three listing images and Orshot renders them; Atlas only accepts the step with links to the made files. Files only: nothing is listed, uploaded, posted or sent. The live n8n step waits for your OK.

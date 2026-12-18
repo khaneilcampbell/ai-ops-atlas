@@ -329,6 +329,8 @@ agents:
         event: Owns the Atlas Security Sheet n8n workflow (unpublished draft), which records Atlas's GitHub security alerts, branch protection and CI in a Google Sheet and the Output Library
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Security Detection Lead became Cybersecurity Specialist, in the Reliability & Security team. Its id, desk and building are unchanged"
+      - at: 2026-12-18
+        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the security step (itops.security): rules out or confirms an attack behind the outage, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
