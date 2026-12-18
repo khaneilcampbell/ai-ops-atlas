@@ -23,7 +23,7 @@ import { FRESHNESS_LABEL } from "../../intelligenceCore/types";
 // missions engine re-checks each one. The 3D city stays untouched until the realism work lands.
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const RUNS_LABEL = { atlas: "In Atlas", n8n: "Live in n8n", "not-live": "Not live yet" } as const;
+const RUNS_LABEL = { atlas: "In Atlas", n8n: "Live in n8n", oracle: "Live on Oracle Cloud", "not-live": "Not live yet" } as const;
 
 function useContext(): { ctx: Context; missions: MissionView[]; refresh: () => void } {
   useCoreDemand();

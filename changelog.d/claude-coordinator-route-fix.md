@@ -1,0 +1,1 @@
+- 2026-12-17 · Marcus's finance review can now report back: a step whose neighbours are all in other departments can still report to Yusuf, so his "send the costing back" no longer gets refused as "not connected"

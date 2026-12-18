@@ -103,6 +103,16 @@ overview, market evidence, technical feasibility, business risks, recommended ne
 3 https sources that appeared in the run's own web search results, valid citations, and citations
 on competitors and market evidence. Otherwise it is not accepted.
 
+## In the Mac app (2026-12-17)
+
+The Executive panel works in the Mac app as well as on the web page. The app has no Access session,
+so it reaches the same owner routes at `/api/hooks/app/executive/*` with its website sync key
+(`USAGE_SYNC_TOKEN`). It asks for Touch ID before submitting, pausing, resuming or cancelling a goal;
+"Check now" and "advance" decide nothing, so they don't ask. Approvals go through
+`/api/hooks/app/approvals/<id>/decision` like missions. Only a fixed list is open to the key
+(`appExecutiveRoute` in `server/executive/api.ts`, `app_action_path` in `src-tauri/src/live.rs`),
+and every action runs through the same engine checks, caps, emergency stop and change notices.
+
 ## Setup (Khaneil)
 
 Nothing is live until these are done, in order:
