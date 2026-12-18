@@ -79,7 +79,7 @@ export function missionVerification(missionId: string, reviews: readonly ReviewR
 
 export interface OrgMetrics {
   window: { from: string; to: string };
-  missions: { total: number; open: number; completed: number; failed: number; cancelled: number; blocked: number };
+  missions: { total: number; /** Not terminal, blocked included. */ open: number; completed: number; failed: number; cancelled: number; blocked: number };
   /** Verified successful missions / eligible terminal missions (COMPLETED + FAILED; cancelled excluded and counted apart). */
   verifiedSuccess: Rate;
   /** Completed missions whose deliverables have no final independent verdict yet. */

@@ -201,7 +201,7 @@ all denied (Dec 9), **0 Gemini requests ever** (Gemini is not switched on live).
 | --- | --- | --- | --- |
 | Logs | `server/log.ts` `logEvent` structured events, Pages logs | yes, unchanged | nothing new needed |
 | Health | `server/health.ts` report + Production health panel | extended | **Telemetry export** row added |
-| Signals | `src/observability/signals.ts` (feed health), Observability Center module | kept | metrics/traces views still "planned" (UI needs mockups) |
+| Signals | `src/observability/signals.ts` (feed health), Observability Center module | kept | metrics view built (Journey, layout A, Dec 18); traces view still "planned" |
 | Mission events | `atlas.mission_events` (record of truth) | source of spans | nothing |
 | Traces | #761 OTLP/JSON exporter, mission hook + gateway report | extended | **Gemini infer** spans, **traceparent links**, schema version |
 | Provider usage | `intelligence_log`, usage store, Gemini Journey | read only | spans mirror it; no second store |
@@ -281,7 +281,9 @@ each mission once, under its coordinator.
 2. Oracle runtime spans: need the VM and migration 0023 live.
 3. n8n: the orchestrator could send `traceparent` and retrieval counts; changing a published
    workflow needs Khaneil's OK.
-4. UI: Enterprise Observability view inside the existing Observability Center and Intel pages,
-   mockups first.
+4. UI: built Dec 18 as the "Is Atlas working?" Journey (layout A, Khaneil's pick) in the Airport
+   Control Tower's Observability Center: `GET /api/observability` (`server/observability/summary.ts`,
+   read-only, 90 days) feeds `src/observability/journey.ts` and `src/views/observability/ObservabilityJourney.tsx`.
+   Web only (the Mac app points to the web page). A traces view waits on Langfuse being set up.
 5. Approval wait times (join `atlas.approvals`) and department-level business outcomes (no revenue
    recorded yet: 0 commerce payments).

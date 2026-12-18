@@ -28,6 +28,7 @@ import { growthSites, RESEARCH_AGENT, researchBriefs, siteTraffic, studioHealth,
 import { useAgentReports } from "../reports/client";
 import { HealthBadge } from "./bits";
 import { signalCounts, signalRows, type SignalState } from "../observability/signals";
+import { ObservabilityJourney } from "../views/observability/ObservabilityJourney";
 import { documentCount, documentInventory } from "../knowledge/docs";
 import { assignmentCounts, automationAssignments, businessBuildings, type AssignmentState } from "../business/assignments";
 import { businessKpis, type KpiState } from "../business/kpis";
@@ -76,7 +77,10 @@ export const WORKSPACE_PANELS: Partial<Record<ModuleTypeId, readonly WorkspacePa
     { capability: "audience", label: "Site traffic", component: SiteTraffic },
     { capability: "research", label: "Product research briefs", component: ResearchBriefs },
   ],
-  "observability-center": [{ capability: "signals", label: "Connected signals", component: ConnectedSignals }],
+  "observability-center": [
+    { capability: "metrics", label: "Is Atlas working?", component: ObservabilityJourney },
+    { capability: "signals", label: "Connected signals", component: ConnectedSignals },
+  ],
   "knowledge-repository": [
     { capability: "outputs", label: "Output Library", component: OutputLibraryEntry },
     { capability: "docs", label: "Document inventory", component: DocumentInventory },
