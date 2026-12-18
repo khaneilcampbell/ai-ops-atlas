@@ -65,3 +65,42 @@ The total cost was $0.126, under the approved $0.30.
 
 The raw requests and memory are in the project files (`ai-ops-atlas/rag-001/pilot-andre/`), not in
 this public repo.
+
+## Phase 3 A/B: itemized review corrections (2026-12-18)
+
+Approved by Khaneil on 2026-12-18 ("Run without web, about $0.13"). One question: when the next step
+receives the finance review's corrections as a list (`corrections_to_decide`, which Atlas sends once
+#759 merges), does Andre decide the corrections the reviewer actually made?
+
+- **Task and input:** ATLAS-008 `business.viability`, rebuilt by an n8n Code node from the real request
+  of production execution 3517 (orchestrator ffd119c3): the same model (claude-sonnet-5-5),
+  max_tokens 7500, system text, upstream results, Stripe signal and 5 memory items. Web search off in
+  both arms (the prompt's no-web wording from the live route node).
+- **Arm A (today):** the request as production built it. The review's corrections are only in its summary.
+- **Arm B:** the same request plus the review's 3 `Correction:` findings, from its completion report,
+  as `corrections_to_decide` on the review step. Nothing else differs.
+- **How it ran:** one-off manual workflow WYiPgkEgWpzVQonL, execution 3520, now archived. Nothing was
+  written to Atlas.
+
+| Measure | A (summary only) | B (itemized) |
+|---|---|---|
+| Corrections decided that the reviewer actually made | 1 of 3 (start-up cost); the other 2 decisions were guesses, one of them a figure that was never a correction | **3 of 3**, each recomputed |
+| Said the corrections were missing | yes ("does not itemise them", listed as a gap) | no |
+| Arithmetic on the corrected figures | correct | correct (break-even and 1-sale profit at both setup-fee ends) |
+| Slip | none found | repeated an unreconciled worst-case cash figure from the review summary that arm A caught |
+| Memory cited | M1, M4 | M1, M3 |
+| Risks with a written mitigation | most; "money" risk had none | most; "money" risk had none |
+| Tokens (in / out) | 10,077 / 6,600 | 10,494 / 4,465 |
+| Cost | $0.086 | $0.066 |
+
+Total $0.152, above the $0.13 estimate because arm A wrote 6,600 output tokens.
+
+**Reading:** the list works as intended: with it, Andre answered the reviewer's actual corrections
+instead of reconstructing them, and said nothing was missing. One run per arm, so this shows the
+mechanism, not a measured quality gain; the go/no-go order of the 2nd and 3rd candidate also differed,
+which is within normal variation.
+
+**Production gap found:** the ATLAS-008 finance review's completion report (2026-12-17) still carries
+the old "asks for sensitive actions" flag that #750 stopped adding to new reports. Atlas only reads
+corrections from unflagged reports, so even after #759 merges this mission's retry would not get the
+list. A new review run, or Khaneil clearing that one flag, would.

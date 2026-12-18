@@ -4,3 +4,4 @@
 - 2026-12-18 · The viability step now has to give every risk a likelihood, an impact and one concrete fix (#759)
 - 2026-12-18 · Agents are now told when memory is outdated, disagrees with itself, matches only one word, or lacks a figure the task asks for, and memory that tries to give orders is never handed over (#759)
 - 2026-12-18 · A Library report can now be turned into a knowledge review item that keeps its report, version, agent and run; agents read it only after you approve it and name them (#759)
+- 2026-12-18 · Andre A/B test: with the finance review's corrections listed, Andre decided all 3 real corrections instead of guessing them (n8n test run, $0.15, nothing written to Atlas) (#759)
