@@ -487,7 +487,7 @@ agents:
       - at: 2026-12-06
         event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
       - at: 2026-12-18
-        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the root-cause step (itops.root_cause, AI Engineering): names the change that caused the outage and how, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator once Khaneil publishes ce4dc6ca; not run live yet'
+        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the root-cause step (itops.root_cause, AI Engineering): names the change that caused the outage and how, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
     links:
       - label: n8n workflow (Elijah · Monthly learning plan)
         url: https://khancam15.app.n8n.cloud/workflow/hIwXrgcTYXrs3fon

@@ -677,7 +677,7 @@ agents:
       - at: 2026-12-17
         event: "At Khaneil's ask (\"finish what's missing\", picked \"Stripe sales, read-only\"): mission steps now see real Stripe-verified sales (counts and totals only, no buyer details) and each agent's own record from earlier missions (average score and reviewers' send-back reasons) next to what Atlas has learned. n8n Mission Orchestrator published b6332dd9 (pinned test 3461); rollback 134fcff4. Read-only, no new grant"
       - at: 2026-12-18
-        event: 'New ready-made mission OPS-001, Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): four agents work a synthetic outage at a fictional company from an evidence pack Atlas sends, and Atlas checks their findings against a hidden answer key (mission step itops.verify, no model call). Orchestrator draft ce4dc6ca adds the four IT Ops routes; it goes live only when Khaneil publishes it (rollback 70b7c176)'
+        event: 'New ready-made mission OPS-001, Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): four agents work a synthetic outage at a fictional company from an evidence pack Atlas sends, and Atlas checks their findings against a hidden answer key (mission step itops.verify, no model call). Orchestrator version ce4dc6ca adds the four IT Ops routes; Khaneil approved and it was published 2026-12-18 04:08 UTC (rollback 70b7c176)'
     registry:
       # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
       skills:
@@ -2674,7 +2674,7 @@ agents:
       - at: 2026-12-06
         event: "Took over Hana Kobayashi's release chat and Tomás Herrera's production readiness handoff, at Khaneil's request; both now run as its automations"
       - at: 2026-12-18
-        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the remediation step (itops.remediation, Command Center): writes the rollback and prevention plan, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator once Khaneil publishes ce4dc6ca; not run live yet'
+        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the remediation step (itops.remediation, Command Center): writes the rollback and prevention plan, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -2948,7 +2948,7 @@ agents:
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Governance and QA role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
       - at: 2026-12-18
-        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the triage step (itops.triage, Security & Infrastructure): orders the alerts by time and impact, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator once Khaneil publishes ce4dc6ca; not run live yet'
+        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the triage step (itops.triage, Security & Infrastructure): orders the alerts by time and impact, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
