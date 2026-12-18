@@ -81,7 +81,7 @@ describe("Academy routes", () => {
     const again = await submit("run-0001");
     expect(again.json.result).toBe("duplicate");
     const rows = await db.query<J>("SELECT agent_id, grader, pass, mode, level FROM atlas.academy_assessments");
-    expect(rows).toEqual([{ agent_id: ANDRE, grader: "atlas-academy-rules@1", pass: true, mode: "baseline", level: 1 }]);
+    expect(rows).toEqual([{ agent_id: ANDRE, grader: "atlas-academy-rules@2", pass: true, mode: "baseline", level: 1 }]);
     const runs = await db.query<J>("SELECT input_ref, status FROM atlas.agent_runs");
     expect(runs).toEqual([{ input_ref: "academy:fl-unit-economics@1.0.0", status: "succeeded" }]);
   });

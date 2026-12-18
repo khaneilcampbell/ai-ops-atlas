@@ -101,7 +101,7 @@ describe("execution strategy: the simplest strategy the plan needs", () => {
     expect(s.alternatives.find((a) => a.strategy === "hierarchical_mission")?.whyNot).toMatch(/More than this plan needs/);
     expect(s.alternatives.find((a) => a.strategy === "single_agent")?.whyNot).toMatch(/^Not enough/);
     expect(s.dependencies.length).toBeGreaterThan(0);
-    expect(s.policies.join(" ")).toMatch(/12 model calls/);
+    expect(s.policies.join(" ")).toMatch(/16 model calls/);
     expect(s.policies.join(" ")).toMatch(/Dry run: nothing leaves Atlas/);
   });
   it("is deterministic", () => {

@@ -25,6 +25,8 @@
     "intel:validate": "node --disable-warning=ExperimentalWarning scripts/intel-validate.mjs",
     "intel:dry-run": "node --disable-warning=ExperimentalWarning scripts/intel-validate.mjs --dry-run",
     "ci:diagnose": "node scripts/ci-diagnose.mjs",
+    "eval:build": "vite build --config evals/promptfoo/vite.config.ts --logLevel warn",
+    "eval": "npm run eval:build && cd evals/promptfoo && PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 npx --yes promptfoo@0.128.0 eval -c promptfooconfig.yaml --no-cache --no-progress-bar",
     "ci:metrics": "node scripts/ci-metrics.mjs",
     "version:set": "node scripts/set-version.mjs",
     "visual": "playwright test -c visual",
