@@ -1,0 +1,1 @@
+- 2026-12-18 · Missions can be given a start time: once you approve one, Atlas starts it at that time after checking the emergency stop, the objective and how much is already running, and never starts it twice or late

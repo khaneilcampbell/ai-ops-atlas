@@ -50,6 +50,8 @@ import {
   missionView,
   overview,
   pauseMission,
+  scheduleMission,
+  unscheduleMission,
   resumeMission,
   retryTask,
   startMission,
@@ -385,7 +387,14 @@ async function ownerRoute(
       }
       if (parts.length !== 2)
         return reply(404, { message: "Unknown mission action." });
+      if (parts[1] === "schedule") {
+        const schedule = await withDeps(env, seams, (d) =>
+          scheduleMission(d, id, owner, { startAt: body.value.startAt, startBy: body.value.startBy }),
+        );
+        return reply(200, { ok: true, schedule });
+      }
       const actions: Record<string, (d: Deps) => Promise<void>> = {
+        unschedule: (d) => unscheduleMission(d, id, owner),
         start: (d) => startMission(d, id, owner),
         pause: (d) => pauseMission(d, id, owner),
         resume: (d) => resumeMission(d, id, owner),
