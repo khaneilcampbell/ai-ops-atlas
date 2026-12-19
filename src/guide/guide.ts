@@ -1,4 +1,4 @@
-import { ESSENTIAL_ROLES } from "../catalog/essentialRoles";
+import { ESSENTIAL_ROLES, isSkill as isRoleSkill, professionalAgents } from "../catalog/essentialRoles";
 import { ownership } from "../catalog/ownership";
 import { directoryItems, isAiAgent } from "../catalog/roles";
 import type { Agent } from "../catalog/types";
@@ -82,7 +82,8 @@ export interface Operation { coordinator: string; leads: GuideLead[]; withSkills
 /** The role whose lead coordinates the others: goals into plans, the registry and new-agent proposals. */
 export const COORDINATOR_ROLE = "agent-operations-lead";
 
-const isSkill = (a: Pick<Agent, "framework">) => /\bagent skill$/i.test(a.framework.trim());
+/** A skill is one ESSENTIAL_ROLES lists (SKILL_OF), or one whose manifest calls it an agent skill. */
+const isSkill = (a: Pick<Agent, "id" | "framework">) => isRoleSkill(a) || /\bagent skill$/i.test(a.framework.trim());
 
 /** How the operation is organized, read from the catalog: the coordinator, one lead per role, the
  *  skills that run inside a lead's run, the automations each lead owns and the helpers in each role. */
@@ -107,7 +108,7 @@ export function operation(agents: Agent[]): Operation {
     coordinator: leads.find((l) => l.roleId === COORDINATOR_ROLE)?.lead ?? "the Atlas Operations Lead",
     leads,
     withSkills: leads.filter((l) => l.skills > 0).map((l) => l.lead),
-    agents: directoryItems(agents, "agents").length,
+    agents: professionalAgents(agents).length,
     automations: directoryItems(agents, "automations").length,
     orphans: owns.orphans.length,
   };

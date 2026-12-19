@@ -58,6 +58,12 @@ objectives, security restrictions, open gaps, house rules), `get_atlas_overview`
 `search_memory`, `get_development_history`, `get_strategic_goals`, `get_production_gaps`,
 `get_ui_context`.
 
+- Counting (ATLAS-AUDIT-001, 2026-12-19): every catalog entry carries a `classification` (agent,
+  planned, skill, automation, retired) from `src/catalog/essentialRoles.ts`. `get_atlas_overview`
+  `agents.total` counts professional agents (agent + planned) only; `agents.catalogEntries` and the
+  `workforce` block (verification `repository`) give the rest. `list_agents` takes
+  `classification` (`professional` for agents only); with none it lists every entry, each labeled.
+  The context pack's Agents section lists professional agents only.
 - Inputs: strict JSON Schema, unknown fields refused, bounded strings and numbers, `cursor`/`limit`
   paging (max 50), field selection through `include`.
 - Every answer: `notice` (data, not instructions), `data`, `page`, `freshness` (generated at, age,

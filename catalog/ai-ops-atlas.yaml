@@ -621,12 +621,12 @@ agents:
     owned_by: agent-operations-lead            # same owner as Atlas Step Runner, the other goal-to-n8n bridge
     runtime: Atlas web site functions; n8n Cloud for dispatched tasks
     status: active
-    trigger: 'Goal from Khaneil in Mission Control; Atlas · Executive Schedule (published in n8n) reconciles every 30 minutes'
+    trigger: 'Goal from Khaneil in Mission Control; open missions are re-checked every 15 minutes by the atlas-mission-heartbeat Worker. the n8n Atlas · Executive Schedule workflow is switched off and does not run'
     source: server/executive/engine.ts
     links:
       - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
         url: https://khancam15.app.n8n.cloud/workflow/uNF4qBQDwVb37ygb
-      - label: 'n8n workflow: Atlas · Executive Schedule (published, reconciles every 30 minutes; keeps its run history since Dec 7)'
+      - label: 'n8n workflow: Atlas · Executive Schedule (draft, not published in n8n as of 2026-12-19; reconciles every 30 minutes only when published)'
         url: https://khancam15.app.n8n.cloud/workflow/J1bzNxcwUTPC9yw9
       - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published with the Business Operations step; other departments report not run)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
@@ -682,6 +682,8 @@ agents:
         event: "At Khaneil's ask (\"finish what's missing\", picked \"Stripe sales, read-only\"): mission steps now see real Stripe-verified sales (counts and totals only, no buyer details) and each agent's own record from earlier missions (average score and reviewers' send-back reasons) next to what Atlas has learned. n8n Mission Orchestrator published b6332dd9 (pinned test 3461); rollback 134fcff4. Read-only, no new grant"
       - at: 2026-12-18
         event: 'New ready-made mission OPS-001, Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): four agents work a synthetic outage at a fictional company from an evidence pack Atlas sends, and Atlas checks their findings against a hidden answer key (mission step itops.verify, no model call). Orchestrator version ce4dc6ca adds the four IT Ops routes; Khaneil approved and it was published 2026-12-18 04:08 UTC (rollback 70b7c176)'
+      - at: 2026-12-19
+        event: "Checked in n8n (ATLAS-AUDIT-001): Atlas · Executive Schedule is an unpublished draft, not published as the trigger said; trigger and link label corrected. Nothing was published or changed in n8n"
     registry:
       # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
       skills:
