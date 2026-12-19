@@ -34,48 +34,105 @@ def job(**over):
 def go(j, answers=None, **kw):
     t = ScriptedTransport(answers if answers is not None else j["shadow"]["answers"])
     pages = j["shadow"]["pages"]
+    kw.setdefault("sleep", lambda s: None)  # scripted answers: no minute rate limit to wait out
     return runner.run_job(j, transport=t, fetcher=lambda u: pages[u], require_switch=False, **kw), t
 
 
 @unittest.skipUnless(HAVE, "CrewAI not installed")
 class ShadowCrew(unittest.TestCase):
-    def test_full_pilot_three_calls_all_checks(self):
+    ORDER = ["niche_scout", "market_analysis", "brand_strategy", "visual_identity", "copy_seo", "launch_plan"]
+
+    def test_six_specialists_six_calls_all_checks(self):
         r, t = go(job())
         self.assertEqual(r["status"], "completed", r["summary"])
         self.assertTrue(r["summary"].startswith("SHADOW RUN"))
-        self.assertEqual([c["task"] for c in t.calls], ["market_research", "product_brief", "launch_kit"])
+        self.assertEqual([c["task"] for c in t.calls], self.ORDER)
         e = r["execution"]
-        self.assertEqual(e["usage"]["calls"], 3)
+        self.assertEqual(e["usage"]["calls"], 6)
         self.assertEqual(e["usage"]["cost_usd"], 0.0)
-        self.assertEqual(set(e["checks"]), {"market_research", "product_brief", "launch_kit"})
-        self.assertTrue(all(not v for v in e["checks"].values()))
+        self.assertEqual(set(e["checks"]), set(self.ORDER))
+        self.assertTrue(all(not v for v in e["checks"].values()), e["checks"])
+        self.assertEqual(e["task_calls"], {k: i + 1 for i, k in enumerate(self.ORDER)})
+        self.assertEqual(e["crew"]["lead"], "benjaire-product-lab")
+        self.assertEqual([s["key"] for s in e["crew"]["specialists"]], self.ORDER)
         self.assertEqual({s["id"] for s in e["sources"]}, {"E1", "E2", "E3"})
         self.assertTrue(e["sources"][0]["flagged_injection"])
         for k in ("correlation_id", "mission_id", "agent_id", "idempotency_key"):
             self.assertTrue(e[k])
-        self.assertIn("Shadow run", r["report_markdown"])
+        md = r["report_markdown"]
+        self.assertIn("Shadow run", md)
+        for role in ("Digital Product Niche Scout", "Brand Strategist", "Visual Identity Director", "Launch Asset Planner"):
+            self.assertIn(role, md)
+        self.assertIn("Steady Month", md)
+
+    def test_real_crewai_agents_and_original_context(self):
+        from crewai import Agent, Crew, Process, Task
+        from atlas_crew.crews import product_intelligence as pi
+        from atlas_crew.policy import RuntimePolicy
+        from atlas_crew.profiles import build as build_spec
+
+        from atlas_crew.guard import Guard
+        from atlas_crew.llm import AtlasLLM
+
+        llm = AtlasLLM(transport=ScriptedTransport({}), guard=Guard(RuntimePolicy()), task_schemas=pi.SCHEMAS, events=[])
+        crew = pi.build(build_spec(BASE["profile"], "benjaire-product-lab"), llm, RuntimePolicy(), "obj", "<evidence/>")
+        self.assertIsInstance(crew, Crew)
+        self.assertEqual(crew.process, Process.sequential)
+        self.assertEqual(len(crew.agents), 6)
+        self.assertTrue(all(isinstance(a, Agent) and not a.allow_delegation and not a.tools for a in crew.agents))
+        self.assertEqual([a.role for a in crew.agents], [sp["role"] for sp in pi.SPECIALISTS])
+        self.assertTrue(all(isinstance(t, Task) for t in crew.tasks))
+        ctx = {t.name: [c.name for c in t.context] for t in crew.tasks}
+        # The original brand_crew.py context lists, unchanged.
+        self.assertEqual(ctx, {"niche_scout": [], "market_analysis": ["niche_scout"], "brand_strategy": ["niche_scout", "market_analysis"],
+                               "visual_identity": ["market_analysis", "brand_strategy"], "copy_seo": ["market_analysis", "brand_strategy"],
+                               "launch_plan": ["market_analysis", "brand_strategy", "visual_identity", "copy_seo"]})
+        # Only the two research specialists get the public pages.
+        self.assertEqual([t.name for t in crew.tasks if "<evidence/>" in t.description], ["niche_scout", "market_analysis"])
 
     def test_selective_context(self):
         _, t = go(job())
-        self.assertEqual([c["prior"] for c in t.calls], [[], ["market_research"], ["market_research", "product_brief"]])
-        # Research sees the evidence; the brief and launch kit get earlier answers, so they're bigger.
-        self.assertGreater(t.calls[1]["prompt_chars"], 0)
-        self.assertGreater(t.calls[2]["prompt_chars"], t.calls[1]["prompt_chars"])
+        self.assertEqual([c["prior"] for c in t.calls], [[], ["niche_scout"], ["market_analysis", "niche_scout"], ["brand_strategy", "market_analysis"],
+                                                         ["brand_strategy", "market_analysis"], ["brand_strategy", "copy_seo", "market_analysis", "visual_identity"]])
 
-    def test_no_go_skips_launch_kit(self):
+    def test_no_go_skips_the_four_brand_specialists(self):
         j = job()
         a = copy.deepcopy(j["shadow"]["answers"])
-        a["product_brief"]["decision"] = "no_go"
+        a["market_analysis"]["decision"] = "no_go"
         r, t = go(j, a)
         self.assertEqual(r["status"], "completed", r["summary"])
-        self.assertEqual(len(t.calls), 2)
+        self.assertEqual([c["task"] for c in t.calls], ["niche_scout", "market_analysis"])
         self.assertTrue(r["execution"]["launch_skipped"])
+        self.assertEqual(r["execution"]["crew"]["skipped"], ["brand_strategy", "visual_identity", "copy_seo", "launch_plan"])
+        self.assertIn("did not run", r["summary"])
+
+    def test_launch_step_that_publishes_needs_approval(self):
+        j = job()
+        a = copy.deepcopy(j["shadow"]["answers"])
+        a["launch_plan"]["weeks"][0]["actions"][4]["needs_approval"] = False
+        r, _ = go(j, a)
+        self.assertEqual(r["status"], "failed")
+        self.assertTrue(any("needs_approval" in f for f in r["findings"]))
+
+    def test_n8n_tool_counts_are_citable_only_when_the_site_attached_them(self):
+        j = job()
+        a = copy.deepcopy(j["shadow"]["answers"])
+        a["market_analysis"]["buyer_sentiment"]["evidence"] = ["E1", "T1"]
+        read = {"tool": "n8n.shop_sales", "workflow": "n1GGHZV9PzHeSS8c", "state": "read"}
+        t = ScriptedTransport(a, tools={"niche_scout": [read], "market_analysis": [read]})
+        r = runner.run_job(j, transport=t, fetcher=lambda u: j["shadow"]["pages"][u], require_switch=False, sleep=lambda s: None)
+        self.assertEqual(r["status"], "completed", r["summary"])
+        self.assertEqual([x["task"] for x in r["execution"]["tools"]], ["niche_scout", "market_analysis"])
+        self.assertIn("n8n.shop_sales (T1)", r["report_markdown"])
+        r2, _ = go(job(), a)  # no tool answer attached: T1 is an invented source
+        self.assertEqual(r2["status"], "failed")
+        self.assertTrue(any("T1" in f and "never read" in f for f in r2["findings"]))
 
     def test_call_limit_stops_crew(self):
-        r, t = go(job(limits={**BASE["limits"], "max_model_calls": 2}))
+        r, t = go(job(limits={**BASE["limits"], "max_model_calls": 4}))
         self.assertEqual(r["status"], "failed")
         self.assertIn("calls", r["execution"]["stop"])
-        self.assertEqual(len(t.calls), 2)
+        self.assertEqual(len(t.calls), 4)
 
     def test_cancel_before_any_call(self):
         r, t = go(job(), cancelled=lambda: "emergency stop in Mission Control")
@@ -86,7 +143,7 @@ class ShadowCrew(unittest.TestCase):
     def test_bad_answer_fails_checks_without_repair(self):
         j = job()
         a = copy.deepcopy(j["shadow"]["answers"])
-        a["market_research"]["candidates"][0]["evidence"] = ["E7"]
+        a["niche_scout"]["candidates"][0]["evidence"] = ["E7"]
         r, _ = go(j, a)
         self.assertEqual(r["status"], "failed")
         self.assertTrue(any("never read" in f for f in r["findings"]))
@@ -135,6 +192,10 @@ if __name__ == "__main__":
 
 
 class Transports(unittest.TestCase):
+    def test_tool_block_ids_become_t_ids(self):
+        from atlas_crew.transport import c_to_e
+        self.assertEqual(c_to_e({"evidence": ["C1", "C2", "C3", "C4"]}, 2, 1), {"evidence": ["E1", "E2", "T1", "C4"]})
+
     def test_c_ids_become_job_source_ids(self):
         from atlas_crew.transport import c_to_e
         v = c_to_e({"evidence": ["C1", "C3", "C4"], "x": [{"evidence": ["C2"]}], "name": "C1 ideas"}, 3)
@@ -164,14 +225,14 @@ class Transports(unittest.TestCase):
             raise urllib.error.HTTPError(req.full_url, 409, "held", {}, io.BytesIO(b'{"message":"no claim"}'))
 
         g = GatewayTransport("https://atlas.example", "t" * 40, "w-1", "job-1", live=True, opener=opener)
-        a = g.infer(call=9, task_key="product_brief", schema="s", system="SYSTEM PROMPT", prompt="PROMPT", sources=[{"url": "https://etsy.com/x", "text": "t"}], prior={"market_research": {"a": 1}})
+        a = g.infer(call=9, task_key="market_analysis", schema="s", system="SYSTEM PROMPT", prompt="PROMPT", sources=[{"url": "https://etsy.com/x", "text": "t"}], prior={"niche_scout": {"a": 1}})
         self.assertEqual(json.loads(a.text)["evidence"], ["E1"])
         self.assertEqual(sent[0]["call"], 2)  # fixed by task, not by the caller
         self.assertNotIn("system", sent[0])
         self.assertNotIn("prompt", sent[0])
-        self.assertEqual(sent[0]["prior"], {"market_research": {"a": 1}})
+        self.assertEqual(sent[0]["prior"], {"niche_scout": {"a": 1}})
         with self.assertRaisesRegex(TransportRefused, "409"):
-            g.infer(call=1, task_key="market_research", schema="s", system="", prompt="", sources=[], prior={})
+            g.infer(call=1, task_key="niche_scout", schema="s", system="", prompt="", sources=[], prior={})
         self.assertEqual(len(sent), 2)
 
     def test_worker_job_from_claim_and_context(self):

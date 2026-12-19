@@ -10,6 +10,8 @@ import { professionalProfile } from "../../src/organization/brief";
 import { infer, type ContextItem, type GeminiEnv, type InferDeps, type InferRequest } from "../intelligence/gemini";
 import type { GeminiMissionType } from "../../src/intelligence/providers";
 import type { JobRow } from "./queue";
+import leilaCrew from "../../ops/crew-runtime/atlas_crew/crews/leila_specialists.json";
+import { longEnough, postN8nWebhook, type N8nWebhookEnv } from "../n8nWebhook";
 
 export const CREW_WORK = "research.product_intelligence";
 /** The Andre + Connor operations crew (ATLAS-INTEL-001 second brief): read-only health and security review. */
@@ -27,21 +29,49 @@ const MAX_PRIOR_CHARS = 12_000;
 
 interface CrewTask { call: number; schema: string; missionType: GeminiMissionType; slot: "light" | "advanced"; needsSources: boolean; prior: readonly string[]; instructions: string }
 
-/** Fixed per task. The call number is the task's place, so a job makes at most one call per task. */
-export const CREW_TASKS: Readonly<Record<string, CrewTask>> = {
-  market_research: {
-    call: 1, schema: "crew_market_research", missionType: "market_research", slot: "advanced", needsSources: true, prior: [],
-    instructions: "Act as a niche scout and market research analyst. From the data blocks only, give at most three digital product opportunities in the price band, judging demand signals, competition gaps, digital suitability, willingness to pay and durability, each with block ids. Search volumes, trademarks, domains and revenue were not checked: never state them as facts.",
-  },
-  product_brief: {
-    call: 2, schema: "crew_product_brief", missionType: "product_opportunity", slot: "advanced", needsSources: true, prior: ["market_research"],
-    instructions: "Write the product brief from the research answer and the data blocks. Recommend exactly one research candidate and decide go, no_go or needs_evidence. Say whether the customer problem is validated, partial or unvalidated, and what evidence is missing. Cite the blocks of the public pages (not the research answer) for every claim. Advice for Khaneil, not a decision.",
-  },
-  launch_kit: {
-    call: 3, schema: "crew_launch_kit", missionType: "product_opportunity", slot: "light", needsSources: false, prior: ["market_research", "product_brief"],
-    instructions: "In one pass, act as brand strategist, visual identity director, copywriter and launch planner for the recommended product: persona, three store name options, positioning, tone, #RRGGBB palette, typography, logo direction, mockup style, title formula and one example title (140 characters at most), at most 13 tags of 20 characters at most, description template, review request message, and a 30-day checklist. Any step that publishes, charges, pays or sends needs approval. List everything not checked under unverified.",
-  },
-};
+/** Leila's six specialists, one file read by both the worker (CrewAI Agents and Tasks) and this route. */
+export const LEILA_SPECIALISTS = leilaCrew.specialists;
+const SPECIALIST_SLOT: Readonly<Record<string, "light" | "advanced">> = { niche_scout: "advanced", market_analysis: "advanced" };
+
+function specialistInstructions(sp: (typeof leilaCrew.specialists)[number]): string {
+  return [
+    `You are the ${sp.role} on the product research crew of Leila Haddad, Benjaire's Product Innovation Lead. You are a specialist inside her crew, not a separate Atlas agent.`,
+    `Goal: ${sp.goal}`, `Expertise: ${sp.backstory}`, `Task: ${sp.task.description}`, `Deliver: ${sp.task.expected_output}`,
+  ].join("\n");
+}
+
+/** Fixed per task. The call number is the task's place, so a job makes at most one call per task. The
+ *  research specialists read the public pages; the rest read only the earlier answers their task names. */
+export const CREW_TASKS: Readonly<Record<string, CrewTask>> = Object.fromEntries(
+  leilaCrew.specialists.map((sp, i) => [sp.key, {
+    call: i + 1, schema: `crew_${sp.key}`, missionType: i < 2 ? "market_research" : "product_opportunity", slot: SPECIALIST_SLOT[sp.key] ?? "light",
+    needsSources: i < 2, prior: sp.reads, instructions: specialistInstructions(sp),
+  } satisfies CrewTask]),
+);
+export const CREW_MAX_CALLS = leilaCrew.specialists.length;
+
+/**
+ * The research specialists' one n8n tool (Khaneil's card 2026-12-19, "New read-only shop sales tool"):
+ * n8n "Leila · Shop sales tool (read-only)" runs only read_sales of Commerce · Product Lab hand-off and
+ * answers counts. The site calls it (bridge key) on each research call, keeps numbers and state tokens
+ * only (opsAggregate), and sends them as an aggregate block right after the pages, so the model may cite
+ * it as T1. The worker never reaches n8n and can't send tool data of its own.
+ */
+export const SHOP_SALES_TOOL = { id: "n8n.shop_sales", workflowId: "n1GGHZV9PzHeSS8c", path: "atlas-leila-shop-sales", tasks: ["niche_scout", "market_analysis"] } as const;
+export type ToolUse = { tool: string; workflow: string; state: "read" | "unavailable"; reason?: string };
+
+/** Calls the shop sales tool. Never throws: an unreachable tool is missing evidence, not a failed job. */
+export async function readShopSales(env: N8nWebhookEnv, fetcher: typeof fetch = fetch): Promise<{ ok: true; data: unknown } | { ok: false; reason: string }> {
+  if (!longEnough(env.N8N_BRIDGE_TOKEN)) return { ok: false, reason: "The n8n bridge key isn't set on the site." };
+  try {
+    const r = await postN8nWebhook(env, SHOP_SALES_TOOL.path, {}, { timeoutMs: 15_000 }, fetcher);
+    if (!r.ok) return { ok: false, reason: `n8n answered ${r.status}.` };
+    const data = (await r.json()) as { ok?: unknown };
+    return data && data.ok === true ? { ok: true, data } : { ok: false, reason: "The shop sales tool had no answer." };
+  } catch (e) {
+    return { ok: false, reason: `n8n couldn't be reached: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200) };
+  }
+}
 
 export const crewSwitchOn = (env: { ATLAS_CREW_RUNTIME?: string }) => (env.ATLAS_CREW_RUNTIME ?? "").trim().toLowerCase() === "on";
 
@@ -84,7 +114,7 @@ export function crewContext(env: { ATLAS_CREW_RUNTIME?: string }, job: JobRow, n
     generated_at: new Date(now).toISOString(),
     flags: { crew_runtime: crewSwitchOn(env) },
     profile: professionalProfile(job.agent_id),
-    limits: { autonomy: 1, max_model_calls: 3, budget_usd: 0, tools: ["public_page"], commerce: { price_min_usd: 5, price_max_usd: 35, marketplace: "etsy" } },
+    limits: { autonomy: 1, max_model_calls: CREW_MAX_CALLS, budget_usd: 0, tools: ["public_page"], commerce: { price_min_usd: 5, price_max_usd: 35, marketplace: "etsy" } },
     allowed_hosts: [...CREW_ALLOWED_HOSTS],
     sources: crewSources(e.objective, e.findings_to_address),
   };
@@ -100,7 +130,7 @@ function brief(agentId: string): string {
 export interface CrewInferBody { task_key: unknown; call: unknown; sources: unknown; prior: unknown; live: unknown }
 
 /** Builds the gateway request for one crew task, or says why not. Pure: tests call it directly. */
-export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
+export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string, toolCounts?: string): { ok: true; value: InferRequest } | { ok: false; status: number; message: string } {
   if (job.work === OPS_CREW_WORK) return opsRequest(job, b, aggregate);
   if (job.work !== CREW_WORK) return { ok: false, status: 409, message: `This job is ${job.work}; only ${CREW_WORK} jobs make crew calls.` };
   const task = typeof b.task_key === "string" ? CREW_TASKS[b.task_key] : undefined;
@@ -114,6 +144,8 @@ export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string): 
       if (typeof s?.url !== "string" || !hostAllowed(s.url) || typeof s.text !== "string" || !s.text.trim()) return { ok: false, status: 400, message: "Each source is {url, text} on an allowed https site." };
       context.push({ kind: "public", source: s.url, text: s.text.slice(0, MAX_SOURCE_CHARS) });
     }
+    // Right after the pages, so its block id follows theirs (the worker reads it back as T1).
+    if (toolCounts) context.push({ kind: "aggregate", source: `https://atlas.local/tools/${SHOP_SALES_TOOL.id}/${job.id}`, text: `Benjaire shop sales from the n8n shop sales tool (counts only):\n${toolCounts}` });
   }
   const prior = b.prior && typeof b.prior === "object" ? (b.prior as Record<string, unknown>) : {};
   for (const k of task.prior) {
@@ -126,27 +158,40 @@ export function crewRequest(job: JobRow, b: CrewInferBody, aggregate?: string): 
     ok: true,
     value: {
       agent: job.agent_id, missionType: task.missionType, runId: e.idempotency_key.replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 120), call: task.call, slot: task.slot,
-      objective: e.objective.slice(0, 2_000), instructions: `${brief(job.agent_id)}\n${task.instructions}`.slice(0, 2_000), context, schema: task.schema,
+      objective: e.objective.slice(0, 2_000), instructions: task.instructions.slice(0, 2_000), context, schema: task.schema,
       priority: "normal", deadline: e.deadline, live: b.live,
     },
   };
 }
 
+type ShopSalesReader = () => Promise<{ ok: true; data: unknown } | { ok: false; reason: string }>;
+
+/** Runs the n8n tools a valid research call gets, and returns their counts for the gateway request. */
+export async function crewTools(job: JobRow, b: CrewInferBody, shopSales?: ShopSalesReader): Promise<{ tools: ToolUse[]; toolCounts?: string }> {
+  if (job.work !== CREW_WORK || typeof b.task_key !== "string" || !(SHOP_SALES_TOOL.tasks as readonly string[]).includes(b.task_key) || !shopSales || !crewRequest(job, b).ok) return { tools: [] };
+  const t = await shopSales();
+  const counts = t.ok ? opsAggregate(t.data) : "";
+  const base = { tool: SHOP_SALES_TOOL.id, workflow: SHOP_SALES_TOOL.workflowId };
+  if (t.ok && counts) return { tools: [{ ...base, state: "read" }], toolCounts: counts };
+  return { tools: [{ ...base, state: "unavailable", reason: t.ok ? "No counts in the answer." : t.reason }] };
+}
+
 /** POST /api/hooks/runtime/infer for a held crew job. */
-export async function crewInfer(env: GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job: JobRow, b: CrewInferBody, deps: InferDeps = {}, now = Date.now(), records?: () => Promise<unknown>) {
+export async function crewInfer(env: GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job: JobRow, b: CrewInferBody, deps: InferDeps = {}, now = Date.now(), records?: () => Promise<unknown>, shopSales?: ShopSalesReader) {
   if (!crewSwitchOn(env)) return { status: 503, body: { state: "refused", reason: "The CrewAI runtime isn't switched on for the site (ATLAS_CREW_RUNTIME)." } };
   let aggregate: string | undefined;
   if (job.work === OPS_CREW_WORK && typeof b.task_key === "string" && OPS_TASKS[b.task_key]?.aggregate) {
     if (!records) return { status: 503, body: { state: "refused", reason: "Atlas's records can't be read for this crew call." } };
     aggregate = opsAggregate(await records());
   }
-  const r = crewRequest(job, b, aggregate);
+  const { tools, toolCounts } = await crewTools(job, b, shopSales);
+  const r = crewRequest(job, b, aggregate, toolCounts);
   if (!r.ok) return { status: r.status, body: { state: "refused", reason: r.message } };
   const a = await infer(env, r.value, deps, now);
   if (a.status === "done") {
-    return { status: 200, body: { state: "answered", answer: a.answer, model: a.model, log_id: a.id, usage: { input_tokens: a.usage.inputTokens, output_tokens: a.usage.outputTokens, cost_usd: 0 }, unsupported_citations: a.unsupportedCitations } };
+    return { status: 200, body: { state: "answered", answer: a.answer, model: a.model, log_id: a.id, usage: { input_tokens: a.usage.inputTokens, output_tokens: a.usage.outputTokens, cost_usd: 0 }, unsupported_citations: a.unsupportedCitations, tools } };
   }
-  return { status: 200, body: { state: a.status, reason: a.reason, retry_at: "retryAt" in a ? a.retryAt : undefined } };
+  return { status: 200, body: { state: a.status, reason: a.reason, retry_at: "retryAt" in a ? a.retryAt : undefined, tools } };
 }
 
 // ── Operations crew (Andre + Connor) ────────────────────────────────────────────────────────────────────

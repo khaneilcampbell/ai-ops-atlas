@@ -10,7 +10,7 @@ from atlas_crew.evidence import EvidenceError, Ledger
 from atlas_crew.guard import Guard, GuardStop
 from atlas_crew.policy import CEILING, PolicyError, RuntimePolicy, from_envelope
 from atlas_crew.profiles import ProfileError, build
-from atlas_crew.validate import check_backstory, check_brief, check_launch, check_research
+from atlas_crew.validate import check_backstory, check_brand, check_copy, check_launch_plan, check_market, check_niche, check_visual
 
 FIX = Path(__file__).resolve().parent.parent / "fixtures"
 JOB = json.loads((FIX / "shadow-mission.json").read_text())
@@ -83,11 +83,20 @@ class GuardTests(unittest.TestCase):
             g2.before_call()
         self.assertEqual(e.exception.kind, "cancelled")
 
-    def test_rate(self):
-        g = Guard(RuntimePolicy(max_rpm=1, max_model_calls=5), clock=Clock())
+    def test_rate_paces_then_stops_at_time_limit(self):
+        c = Clock()
+        waits: list[float] = []
+
+        def sleep(s: float) -> None:
+            waits.append(s)
+            c.t += s
+
+        g = Guard(RuntimePolicy(max_rpm=1, max_model_calls=5, max_runtime_s=100), clock=c, sleep=sleep)
         g.before_call()
+        self.assertEqual(g.before_call(), 2)  # waited out the minute instead of failing
+        self.assertAlmostEqual(waits[0], 60.05, places=2)
         with self.assertRaises(GuardStop) as e:
-            g.before_call()
+            g.before_call()  # a third call would need to wait past 100 s
         self.assertEqual(e.exception.kind, "rate")
 
 
@@ -132,41 +141,58 @@ class CheckTests(unittest.TestCase):
 
     def test_fixture_answers_pass(self):
         p = RuntimePolicy().commerce
-        self.assertEqual(check_research(ANS["market_research"], self.ids, p), [])
-        names = {c["name"] for c in ANS["market_research"]["candidates"]}
-        self.assertEqual(check_brief(ANS["product_brief"], self.ids, names), [])
-        self.assertEqual(check_launch(ANS["launch_kit"], p), [])
+        self.assertEqual(check_niche(ANS["niche_scout"], self.ids, p), [])
+        self.assertEqual(check_market(ANS["market_analysis"], self.ids), [])
+        self.assertEqual(check_brand(ANS["brand_strategy"]), [])
+        self.assertEqual(check_visual(ANS["visual_identity"]), [])
+        self.assertEqual(check_copy(ANS["copy_seo"], p), [])
+        self.assertEqual(check_launch_plan(ANS["launch_plan"]), [])
 
     def test_uncited_and_invented_sources_fail(self):
-        r = copy.deepcopy(ANS["market_research"])
-        r["candidates"][0]["evidence"] = ["E9"]
-        r["candidates"][1]["evidence"] = []
-        out = check_research(r, self.ids, RuntimePolicy().commerce)
-        self.assertTrue(any("never read" in x for x in out))
+        r = copy.deepcopy(ANS["niche_scout"])
+        r["candidates"][0]["evidence"] = []
+        r["candidates"][1]["evidence"] = ["E9"]
+        out = check_niche(r, self.ids, RuntimePolicy().commerce)
         self.assertTrue(any("no evidence" in x for x in out))
+        self.assertTrue(any("never read" in x for x in out))
+        m = copy.deepcopy(ANS["market_analysis"])
+        m["positioning_gaps"] = m["positioning_gaps"][:1]
+        self.assertTrue(any("at least 2" in x for x in check_market(m, self.ids)))
 
-    def test_price_band(self):
-        r = copy.deepcopy(ANS["market_research"])
+    def test_price_band_and_chosen_niche(self):
+        r = copy.deepcopy(ANS["niche_scout"])
         r["candidates"][0]["price_usd"] = 49
-        self.assertTrue(any("outside" in x for x in check_research(r, self.ids, RuntimePolicy().commerce)))
+        r["chosen_niche"] = "Something else"
+        out = check_niche(r, self.ids, RuntimePolicy().commerce)
+        self.assertTrue(any("outside" in x for x in out))
+        self.assertTrue(any("one of the candidates" in x for x in out))
 
     def test_unverified_claims(self):
-        b = copy.deepcopy(ANS["product_brief"])
-        b["competitor_overview"] = "The trademark is clear and it will earn $500 a month."
-        out = check_brief(b, self.ids, set())
-        self.assertGreaterEqual(sum("without evidence" in x for x in out), 2)
-        b["competitor_overview"] = "Whether the trademark is clear is unverified."
-        self.assertEqual([x for x in check_brief(b, self.ids, set()) if "without evidence" in x], [])
+        m = copy.deepcopy(ANS["market_analysis"])
+        m["uncertainty"] = "The trademark is clear and there are 40,000 monthly searches."
+        self.assertTrue(any("without evidence" in x for x in check_market(m, self.ids)))
+        b = copy.deepcopy(ANS["brand_strategy"])
+        b["unverified"] = []
+        self.assertTrue(any("not checked" in x for x in check_brand(b)))
 
-    def test_marketplace_limits_and_approval_steps(self):
-        k = copy.deepcopy(ANS["launch_kit"])
-        k["tags"] = k["tags"] + ["one tag too many"]
-        k["checklist_30_days"][4]["needs_approval"] = False  # "Publish the Etsy listing"
-        k["palette"][0] = "navy"
-        out = check_launch(k, RuntimePolicy().commerce)
-        self.assertTrue(any("allows 13" in x for x in out))
+    def test_visual_and_copy_limits(self):
+        v = copy.deepcopy(ANS["visual_identity"])
+        v["primary_palette"][0]["hex"] = "navy"
+        self.assertTrue(any("hex" in x for x in check_visual(v)))
+        k = copy.deepcopy(ANS["copy_seo"])
+        k["tags"] = k["tags"][:12] + ["a tag that is far too long"]
+        k["example_title"] = "x" * 141
+        out = check_copy(k, RuntimePolicy().commerce)
+        self.assertTrue(any("over 20" in x for x in out))
+        self.assertTrue(any("140" in x for x in out))
+
+    def test_launch_plan_weeks_and_approvals(self):
+        lp = copy.deepcopy(ANS["launch_plan"])
+        lp["weeks"][1]["actions"][4]["needs_approval"] = False  # "Publish listings 4 to 10"
+        lp["weeks"] = lp["weeks"][:3]
+        out = check_launch_plan(lp)
+        self.assertTrue(any("weeks 1 to 4" in x for x in out))
         self.assertTrue(any("needs_approval" in x for x in out))
-        self.assertTrue(any("#RRGGBB" in x for x in out))
 
     def test_backstory_rules(self):
         self.assertTrue(check_backstory("Leila has 10 years of experience at Etsy"))

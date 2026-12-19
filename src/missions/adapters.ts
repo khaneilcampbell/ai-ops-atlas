@@ -97,7 +97,7 @@ export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
   { work: "operations.cloud_review", provider: "oracle", job: "operations-review", modelCallsPerAttempt: 0 },
   // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Leila's CrewAI crew (ops/crew-runtime). Three Gemini free-tier calls
   // through /api/hooks/runtime/infer; refused unless the site's ATLAS_CREW_RUNTIME is "on".
-  { work: "research.product_intelligence", provider: "oracle", job: "product-intelligence", modelCallsPerAttempt: 3 },
+  { work: "research.product_intelligence", provider: "oracle", job: "product-intelligence", modelCallsPerAttempt: 6 },
   // ATLAS-INTEL-001: Andre + Connor operations crew (CrewAI), read-only, three Gemini free-tier calls through the site.
   { work: "operations.crew_health", provider: "oracle", job: "ops-health-crew", modelCallsPerAttempt: 3 },
 ];

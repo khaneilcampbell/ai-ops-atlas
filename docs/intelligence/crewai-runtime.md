@@ -11,7 +11,7 @@ agent, registry, queue, memory store or gateway is added. Code: `ops/crew-runtim
 |---|---|
 | A. Baseline | Done: ATLAS-AUDIT-001 Stage 1 (Dec 19, main `dd98efe`), see project files `audit-001/` |
 | B. Isolated runtime | **Built and tested here.** CrewAI 1.15.54, 34 Python tests, shadow run passes. Images `ops/crew-runtime/Dockerfile` (shadow) and `ops/oracle-runtime/worker/Dockerfile.crew` (worker + crew) written, not built yet (no Docker daemon in the build container) |
-| C. Shadow execution | **Shadow run passed** with scripted answers: 3 calls, $0, 1.1 s, 135 MB peak, all checks passed. Scripted answers prove the runtime, not research quality |
+| C. Shadow execution | **Shadow run passed** with scripted answers: six specialists, 6 calls, $0, 1.0 s, 136 MB peak, all checks passed (Dec 19, second build). Scripted answers prove the runtime, not research quality |
 | D. Leila pilot (real model) | **Code built** (grant approved by Khaneil's card 2026-12-19, site `infer` route, worker job, template PRODUCT-INTEL-001). Waits on merge, two switches and the Oracle VM (section 9). No live call yet |
 | D2. Andre + Connor crew (OPS-CREW-001) | **Code built** (section 11): Connor's grant and the counts-only data class approved by Khaneil's card 2026-12-19. Shadow run passes. No live call yet |
 | E-G. Canary, departments, certification | Not started. Need D's evidence first |
@@ -56,10 +56,10 @@ Source: project files `crewai-commerce-structure/` (PDF + verbatim prompts). No 
 
 | Pattern in the old crew | Kept as |
 |---|---|
-| Six sequential specialists (Niche Scout, Market Analyst, Brand Strategist, Visual Director, Copy/SEO, Launch Planner) | Three task calls by **one** Atlas identity (Leila). Brand, visual, copy and launch are one call. The specialists are task instructions, never agents, so none is an Atlas employee |
-| Selective `context=` between tasks | Same: brief reads research; launch kit reads research + brief |
+| Six sequential specialists (Niche Scout, Market Analyst, Brand Strategist, Visual Director, Copy/SEO, Launch Planner) | **Six CrewAI Agents and six Tasks** with the original roles, goals and task steps (section 13), `Process.sequential`, under **one** Atlas identity (Leila). The specialists are internal to her crew: no catalog entry, no grants, no desk, so none is an Atlas employee |
+| Selective `context=` between tasks | The original lists, unchanged: analyst reads scout; strategist reads scout + analyst; visual and copy read analyst + strategist; launch planner reads analyst, strategist, visual and copy |
 | Structured expected outputs | JSON shapes per task, checked by code (`validate.py`), never repaired by a model |
-| `max_rpm 8`, bounded iterations | `max_rpm 5` (Gemini free default), `max_iter 2`, 3 calls a job, 7 minute wall time |
+| `max_rpm 8`, bounded iterations | `max_rpm 5` (Gemini free default; the guard now waits out the minute like CrewAI did, instead of failing), `max_iter` the original value capped at 3, 6 calls a job, 7 minute wall time |
 | $5-$35 price band, 7-day freshness, 5 a week, 24 h cooldown, 3 strikes + PAUSE file | `policy.CommerceParams`, configurable per mission. Freshness is checked on evidence. Cooldown, cap and strikes stay with the mission engine and n8n (they own scheduling) |
 | Serper web search | Plain-code fetch of the mission's listed https pages on allowed sites, before the crew starts. Cheaper and the model can't browse |
 | Claude Haiku via LiteLLM with a key on the VPS | No key anywhere in the runtime: every call goes through Atlas |
@@ -139,7 +139,7 @@ Khaneil approves, and a comparison against its current n8n path on the same miss
 | `profiles.py` | CrewAI role, goal and backstory from Atlas's professional profile. No profile or no profession = no agent |
 | `llm.py` | The only LLM CrewAI sees. Asks the guard, then the transport. No provider key, no LiteLLM |
 | `transport.py` | `GatewayTransport` (Atlas route, below) and `ScriptedTransport` (shadow, marked simulated) |
-| `crews/product_intelligence.py` | Leila's crew: market research, product brief with problem validation, conditional launch kit |
+| `crews/product_intelligence.py` + `crews/leila_specialists.json` | Leila's six specialists (the JSON is read by the worker and the site); tasks 3-6 are conditional on the market analysis not being a no-go |
 | `runner.py` | One job end to end: switch and flag gates, idempotency, evidence, crew, checks, report, execution record |
 
 CrewAI's own telemetry and tracing are switched off by environment before import. Python 3.10-3.13.
@@ -195,7 +195,7 @@ are and remain the fallback.
 
 ## 8. Cost and resources
 
-Shadow: $0, no model. Pilot on Gemini free tier: $0 (3 calls a run, inside Leila's 6-a-day quota).
+Shadow: $0, no model. Pilot on Gemini free tier: $0 (6 calls a run, 2 on a no-go; Leila's quota is 12 a day, one run plus a retry).
 Oracle: Always Free E2.1.Micro (1 GB, container capped at 640 MB): the crew's 135-230 MB fits one job at
 a time. No recurring cost is added. Leila's $3 a month n8n budget is unchanged.
 
@@ -257,7 +257,7 @@ says `needs_approval` (also caught by wording). Each agent is built only from it
 
 **Evidence kept.** Execution record with `crew` (both ids), per-call task, model, tokens, $0 cost, checks, stop
 reason, correlation and idempotency ids; report filed to the Output Library by the existing report route.
-Shadow run (scripted answers): completed, 3 calls, $0, all checks passed. **No live run yet.**
+Shadow run (scripted answers): completed, six specialists, 6 calls, $0, all checks passed. **No live run yet.**
 
 **Memory (Phase 8).** Not written by the crew in this step: findings land in the Output Library report. Writing
 lessons to `memory_items` needs a separate, approved change (and the memory store has no class that may go to
@@ -279,3 +279,46 @@ Path B (crew → n8n) is designed, not built, because every tool means running a
   (`ArdLbnah1KgzAh7B`, GitHub reads, unpublished draft) and the System Health Check (`dNjG5zzqCdRsxTbM`, draft).
   Their state was taken from project notes and must be checked in n8n before enabling. No workflow is
   published, duplicated or switched on by this PR.
+
+## 13. Leila's six specialists (Khaneil's brief, 2026-12-19 13:47Z)
+
+Khaneil asked to bring back the original six CrewAI agents inside Leila, as real CrewAI Agents, Tasks and a
+Crew, not isolated calls. The first build had folded them into three calls; this build restores all six.
+
+| # | Specialist (CrewAI Agent) | Task | Reads (`context=`) | Pages | Answer shape | Code checks |
+|---|---|---|---|---|---|---|
+| 1 | Digital Product Niche Scout | `niche_scout` | nothing | yes | `crew_niche_scout` | 3-5 candidates on five dimensions, cited blocks, price band, chosen niche is a candidate |
+| 2 | Digital Product Market Research Analyst | `market_analysis` | 1 | yes | `crew_market_analysis` | Researches the chosen niche, cited competitors, sentiment, at least 2 cited gaps, revenue only as estimate, problem validation, go / no_go / needs_evidence |
+| 3 | Brand Strategist | `brand_strategy` | 1, 2 | no | `crew_brand_strategy` | 3 names and a pick, 3 tone words, based on named findings, names/domains/trademarks unverified |
+| 4 | Visual Identity Director | `visual_identity` | 2, 3 | no | `crew_visual_identity` | 2-3 colors + 1-2 neutrals as #RRGGBB, Google Fonts pair, logo type, 3 mockup styles |
+| 5 | Brand Copywriter and SEO Strategist | `copy_seo` | 2, 3 | no | `crew_copy_seo` | Tagline of 10 words or fewer, 9 tone bullets, exactly 13 tags of 20 characters or fewer, title of 140 or fewer |
+| 6 | Launch Asset Planner | `launch_plan` | 2, 3, 4, 5 | no | `crew_launch_plan` | Weeks 1-4 with 5-7 actions each and a free tool; every publish, price, pay, buy, email or post step needs approval |
+
+- **One definition, both sides.** `ops/crew-runtime/atlas_crew/crews/leila_specialists.json` holds each
+  role, goal, backstory and task. The worker builds the CrewAI Agents and Tasks from it; the site builds
+  each task's fixed prompt from the same text (`server/runtime/crew.ts CREW_TASKS`). A test ties the call
+  numbers, answer shapes, Leila's Gemini schema list and the worker's `TASK_CALL` together.
+- **What CrewAI does, what Atlas does.** CrewAI runs the Agents, the sequential Process, each Task's
+  `context`, the conditional skip and the outputs. Each Task makes one model call through `AtlasLLM`,
+  which sends only data (pages and the earlier answers the Task's `context` names) to the site; the site
+  holds the prompt, the grant, the quota and the key.
+- **Modernized, not rewritten.** Goals and task steps are the originals. Backstories drop claimed
+  achievements ("launched over fifty stores"); the originals are kept in the JSON as `original_backstory`.
+  Serper search is replaced by public pages the worker reads first. The brand guide (`brand_guide.md` in
+  the original) is assembled by code from the six answers and filed in the Output Library.
+- **Memory.** A completed live run's first five findings (niche and decision, problem validation, gaps,
+  proposed positioning, approvals needed) become unverified knowledge in `atlas.memory_items` through
+  the mission engine's existing knowledge intake, for Khaneil to verify.
+- **n8n tool: shop sales counts** (Khaneil's pick on the 13:58Z card). n8n workflow
+  `n1GGHZV9PzHeSS8c` "Leila · Shop sales tool (read-only)", webhook `atlas-leila-shop-sales` behind the
+  existing bridge key credential (`N8N_BRIDGE_TOKEN` on the site). It only runs `read_sales` on the
+  existing Product Lab hand-off (`ABtXhTwIRF9FkNGv`) and answers counts and state tokens; it ignores
+  anything in the request body. Published 2026-12-19; test run 3571 answered `no_live_products`, all 0.
+  The site calls it (never the VM) only for `niche_scout` and `market_analysis`, reduces the answer with
+  `opsAggregate`, and adds it as an `aggregate` context block after the pages. The worker maps that
+  block to `T1`, which is citable only when the site attached it. Leila's Gemini class is therefore
+  `aggregate` (public pages plus site-computed counts; product names never go to Gemini), and her quota
+  is 12 calls a day (two runs).
+- **Not built:** any listing, pricing, publishing or design work. No new database, queue, scheduler or
+  worker.
+

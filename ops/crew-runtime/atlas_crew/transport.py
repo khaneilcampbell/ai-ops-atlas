@@ -28,6 +28,7 @@ class Answer:
     cost_usd: float = 0.0
     simulated: bool = False
     provider_ref: str | None = None
+    tools: list[dict[str, Any]] | None = None  # tool answers the site attached to this call (state read/unavailable)
 
 
 class TransportRefused(RuntimeError):
@@ -39,24 +40,31 @@ class Transport(Protocol):
 
 
 # Fixed on the site (server/runtime/crew.ts CREW_TASKS): one call per task, in this order.
-TASK_CALL = {"market_research": 1, "product_brief": 2, "launch_kit": 3, "ops_review": 1, "security_review": 2, "action_plan": 3}
+TASK_CALL = {"niche_scout": 1, "market_analysis": 2, "brand_strategy": 3, "visual_identity": 4, "copy_seo": 5, "launch_plan": 6,
+             "ops_review": 1, "security_review": 2, "action_plan": 3}
 
 
-def c_to_e(value: Any, n_sources: int) -> Any:
-    """The site numbers data blocks C1.. with the pages first, so C<i> is the job's source E<i>."""
+def c_to_e(value: Any, n_sources: int, n_tools: int = 0) -> Any:
+    """The site numbers data blocks C1.. with the pages first, then the tool answers it attached, so C<i>
+    is the job's source E<i>, and C<n_sources + j> is tool answer T<j>."""
     if isinstance(value, dict):
-        return {k: c_to_e(v, n_sources) for k, v in value.items()}
+        return {k: c_to_e(v, n_sources, n_tools) for k, v in value.items()}
     if isinstance(value, list):
-        return [c_to_e(v, n_sources) for v in value]
-    if isinstance(value, str) and len(value) <= 4 and value[:1] == "C" and value[1:].isdigit() and 1 <= int(value[1:]) <= n_sources:
-        return "E" + value[1:]
+        return [c_to_e(v, n_sources, n_tools) for v in value]
+    if isinstance(value, str) and len(value) <= 4 and value[:1] == "C" and value[1:].isdigit():
+        i = int(value[1:])
+        if 1 <= i <= n_sources:
+            return "E" + value[1:]
+        if n_sources < i <= n_sources + n_tools:
+            return f"T{i - n_sources}"
     return value
 
 
 class ScriptedTransport:
-    def __init__(self, answers: dict[str, Any], model: str = "scripted-shadow"):
+    def __init__(self, answers: dict[str, Any], model: str = "scripted-shadow", tools: dict[str, list[dict[str, Any]]] | None = None):
         self.answers = answers
         self.model = model
+        self.tools = tools or {}
         self.calls: list[dict[str, Any]] = []
 
     def infer(self, *, call: int, task_key: str, schema: str, system: str, prompt: str, sources: list[dict[str, str]] | None = None, prior: dict[str, Any] | None = None) -> Answer:
@@ -65,7 +73,7 @@ class ScriptedTransport:
             raise TransportRefused(f"No scripted answer for {task_key}.")
         a = self.answers[task_key]
         text = a if isinstance(a, str) else json.dumps(a)
-        return Answer(text=text, model=self.model, input_tokens=(len(system) + len(prompt)) // 4, output_tokens=len(text) // 4, simulated=True)
+        return Answer(text=text, model=self.model, input_tokens=(len(system) + len(prompt)) // 4, output_tokens=len(text) // 4, simulated=True, tools=self.tools.get(task_key))
 
 
 class GatewayTransport:
@@ -97,6 +105,7 @@ class GatewayTransport:
         if data.get("state") != "answered":
             raise TransportRefused(f"Atlas did not answer: {data.get('state')} {data.get('reason', '')}".strip())
         u = data.get("usage") or {}
-        answer = c_to_e(data.get("answer"), len(sources))
+        tools = [t for t in data.get("tools") or [] if isinstance(t, dict)]
+        answer = c_to_e(data.get("answer"), len(sources), sum(1 for t in tools if t.get("state") == "read"))
         return Answer(text=json.dumps(answer) if not isinstance(answer, str) else answer, model=str(data.get("model", "")),
-                      input_tokens=int(u.get("input_tokens", 0)), output_tokens=int(u.get("output_tokens", 0)), cost_usd=float(u.get("cost_usd", 0.0)), provider_ref=data.get("log_id"))
+                      input_tokens=int(u.get("input_tokens", 0)), output_tokens=int(u.get("output_tokens", 0)), cost_usd=float(u.get("cost_usd", 0.0)), provider_ref=data.get("log_id"), tools=tools)

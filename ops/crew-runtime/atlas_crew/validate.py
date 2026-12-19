@@ -44,12 +44,23 @@ def _claims(text: str, path: str, out: list[str]) -> None:
             out.append(f"{path}: claims \"{m.group(0)}\" without evidence; say it is unverified")
 
 
-def check_research(a: dict[str, Any], ids: set[str], c: CommerceParams) -> list[str]:
+def _hedged(text: str) -> bool:
+    return bool(HEDGE.search(text))
+
+
+HEX = re.compile(r"#[0-9A-Fa-f]{6}")
+NEEDS_APPROVAL = re.compile(r"\b(publish\w*|list(ing)? (it|them|the)|go live|launch the (store|shop)|price|charge|pay|buy|purchas\w*|email\w*|send|post\w*|upload\w*|advertis\w*|run ads?)\b", re.I)
+
+
+def check_niche(a: dict[str, Any], ids: set[str], c: CommerceParams) -> list[str]:
     out: list[str] = []
-    _need(a, ["question", "candidates", "uncertainty"], "research", out)
-    for i, cand in enumerate(a.get("candidates") or []):
-        p = f"research.candidates[{i}]"
-        _need(cand, ["name", "demand_signals", "competition_gaps", "digital_suitability", "willingness_to_pay", "durability", "price_usd", "confidence", "evidence"], p, out)
+    _need(a, ["candidates", "chosen_niche", "why_chosen", "uncertainty"], "niche_scout", out)
+    cands = [x for x in a.get("candidates") or [] if isinstance(x, dict)]
+    if not 3 <= len(cands) <= 5:
+        out.append(f"niche_scout: {len(cands)} candidates; the scout evaluates 3 to 5")
+    for i, cand in enumerate(cands):
+        p = f"niche_scout.candidates[{i}]"
+        _need(cand, ["name", "demand_signal", "competition_gap", "digital_fit", "willingness_to_pay", "durability", "price_usd", "confidence", "evidence"], p, out)
         _cites(cand, ids, p, out)
         if cand.get("confidence") not in LEVELS:
             out.append(f"{p}: confidence must be high, medium or low")
@@ -57,58 +68,126 @@ def check_research(a: dict[str, Any], ids: set[str], c: CommerceParams) -> list[
         if isinstance(price, (int, float)) and not (c.price_min_usd <= price <= c.price_max_usd):
             out.append(f"{p}: price ${price} is outside the mission's ${c.price_min_usd:g}-${c.price_max_usd:g} band")
         _claims(" ".join(str(v) for v in cand.values()), p, out)
-    if len(a.get("candidates") or []) > 3:
-        out.append("research: at most 3 candidates")
+    if cands and a.get("chosen_niche") not in {x.get("name") for x in cands}:
+        out.append("niche_scout: the chosen niche must be one of the candidates")
     return out
 
 
-def check_brief(a: dict[str, Any], ids: set[str], candidate_names: set[str]) -> list[str]:
+def check_market(a: dict[str, Any], ids: set[str]) -> list[str]:
     out: list[str] = []
-    _need(a, ["recommendation", "decision", "customer_problem", "problem_validation", "competitor_overview", "buyer_sentiment", "keywords", "positioning_gaps", "visual_landscape", "confidence", "uncertainty", "evidence"], "brief", out)
-    _cites(a, ids, "brief", out)
+    _need(a, ["niche", "competitor_overview", "buyer_sentiment", "keywords", "positioning_gaps", "visual_landscape", "problem_validation", "decision", "confidence", "uncertainty"], "market_analysis", out)
+    for i, comp in enumerate(a.get("competitor_overview") or []):
+        if isinstance(comp, dict):
+            _cites(comp, ids, f"market_analysis.competitor_overview[{i}]", out)
+    for part in ("buyer_sentiment", "visual_landscape"):
+        if isinstance(a.get(part), dict):
+            _cites(a[part], ids, f"market_analysis.{part}", out)
+    gaps = [g for g in a.get("positioning_gaps") or [] if isinstance(g, dict)]
+    if len(gaps) < 2:
+        out.append("market_analysis.positioning_gaps: at least 2 gaps")
+    for i, g in enumerate(gaps):
+        _cites(g, ids, f"market_analysis.positioning_gaps[{i}]", out)
+    if len(a.get("keywords") or []) > 10:
+        out.append("market_analysis.keywords: at most 10")
     if a.get("decision") not in {"go", "no_go", "needs_evidence"}:
-        out.append("brief: decision must be go, no_go or needs_evidence")
+        out.append("market_analysis: decision must be go, no_go or needs_evidence")
     if a.get("confidence") not in LEVELS:
-        out.append("brief: confidence must be high, medium or low")
-    if candidate_names and a.get("recommendation") not in candidate_names:
-        out.append("brief: recommendation must be one of the research candidates")
+        out.append("market_analysis: confidence must be high, medium or low")
     pv = a.get("problem_validation") or {}
     if isinstance(pv, dict):
-        _need(pv, ["status", "signals"], "brief.problem_validation", out)
         if pv.get("status") not in {"validated", "partial", "unvalidated"}:
-            out.append("brief.problem_validation: status must be validated, partial or unvalidated")
+            out.append("market_analysis.problem_validation: status must be validated, partial or unvalidated")
         if pv.get("status") == "validated" and a.get("confidence") == "low":
-            out.append("brief: a validated problem can't carry low confidence")
-    _claims(str(a), "brief", out)
+            out.append("market_analysis: a validated problem can't carry low confidence")
+    if re.search(r"\$[\d,]+(k)?\s*(/|per|a)\s*month", str(a.get("competitor_overview")), re.I) and not _hedged(str(a.get("competitor_overview"))):
+        out.append("market_analysis.competitor_overview: revenue stated as fact; say it is an estimate")
+    _claims(str(a), "market_analysis", out)
     return out
 
 
-def check_launch(a: dict[str, Any], c: CommerceParams) -> list[str]:
+def check_brand(a: dict[str, Any]) -> list[str]:
+    out: list[str] = []
+    _need(a, ["refined_niche", "persona", "store_names", "recommended_name", "recommended_reason", "positioning_statement", "tone", "based_on", "unverified"], "brand_strategy", out)
+    names = [n.get("name") for n in a.get("store_names") or [] if isinstance(n, dict)]
+    if len(names) != 3:
+        out.append("brand_strategy.store_names: exactly 3 options")
+    if names and a.get("recommended_name") not in names:
+        out.append("brand_strategy: the recommended name must be one of the options")
+    if len(a.get("tone") or []) != 3:
+        out.append("brand_strategy.tone: exactly 3 adjectives")
+    if not a.get("based_on"):
+        out.append("brand_strategy.based_on: name the research findings it rests on")
+    if not any(re.search(r"not (yet )?(checked|verified)|unverified", str(x), re.I) for x in a.get("unverified") or []):
+        out.append("brand_strategy.unverified: must say store names, domains and trademarks were not checked")
+    _claims(str(a), "brand_strategy", out)
+    return out
+
+
+def check_visual(a: dict[str, Any]) -> list[str]:
+    out: list[str] = []
+    _need(a, ["primary_palette", "neutrals", "fonts", "logo", "aesthetic", "mockup_styles", "differentiation", "based_on"], "visual_identity", out)
+    prim, neut = a.get("primary_palette") or [], a.get("neutrals") or []
+    if not 2 <= len(prim) <= 3:
+        out.append("visual_identity.primary_palette: 2 to 3 colors")
+    if not 1 <= len(neut) <= 2:
+        out.append("visual_identity.neutrals: 1 to 2 colors")
+    for i, sw in enumerate(list(prim) + list(neut)):
+        if not isinstance(sw, dict) or not HEX.fullmatch(str(sw.get("hex", ""))):
+            out.append(f"visual_identity: color {i + 1} is not a #RRGGBB hex code")
+    logo = a.get("logo") or {}
+    if isinstance(logo, dict) and logo.get("type") not in {"wordmark", "icon", "combo"}:
+        out.append("visual_identity.logo: type is wordmark, icon or combo")
+    if len(a.get("mockup_styles") or []) != 3:
+        out.append("visual_identity.mockup_styles: exactly 3")
+    return out
+
+
+def check_copy(a: dict[str, Any], c: CommerceParams) -> list[str]:
     out: list[str] = []
     rules = MARKETPLACE_RULES.get(c.marketplace, {})
-    _need(a, ["persona", "store_names", "positioning", "tone", "palette", "typography", "logo_direction", "mockup_style", "title_formula", "example_title", "tags", "description_template", "review_request", "checklist_30_days", "unverified"], "launch", out)
-    for i, hexv in enumerate(a.get("palette") or []):
-        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(hexv)):
-            out.append(f"launch.palette[{i}]: {hexv} is not a #RRGGBB color")
-    tags = a.get("tags") or []
-    if rules and len(tags) > rules["tags_max"]:
-        out.append(f"launch.tags: {len(tags)} tags, {c.marketplace} allows {rules['tags_max']}")
+    _need(a, ["tagline", "tone_guide", "title_formula", "example_title", "description_template", "tags", "review_request"], "copy_seo", out)
+    if len(str(a.get("tagline", "")).split()) > 10:
+        out.append("copy_seo.tagline: 10 words at most")
+    guide = [g for g in a.get("tone_guide") or [] if isinstance(g, dict)]
+    if len(guide) != 3 or any(len(g.get("bullets") or []) != 3 for g in guide):
+        out.append("copy_seo.tone_guide: 3 bullets for each of the 3 tone adjectives")
+    if len(a.get("description_template") or []) != 5:
+        out.append("copy_seo.description_template: 5 sections")
+    tags = [str(t) for t in a.get("tags") or []]
+    want = rules.get("tags_max", 13)
+    if len(tags) != want:
+        out.append(f"copy_seo.tags: {len(tags)} tags; the plan uses exactly {want}")
+    if len({t.lower() for t in tags}) != len(tags):
+        out.append("copy_seo.tags: duplicate tags")
     for t in tags:
-        if rules and len(str(t)) > rules["tag_chars_max"]:
-            out.append(f"launch.tags: \"{t}\" is over {rules['tag_chars_max']} characters")
+        if rules and len(t) > rules["tag_chars_max"]:
+            out.append(f"copy_seo.tags: \"{t}\" is over {rules['tag_chars_max']} characters")
     if rules and len(str(a.get("example_title", ""))) > rules["title_max"]:
-        out.append(f"launch.example_title: over {rules['title_max']} characters")
-    days = [s.get("day") for s in (a.get("checklist_30_days") or []) if isinstance(s, dict)]
-    if days and (min(days) < 1 or max(days) > 30):
-        out.append("launch.checklist_30_days: days run from 1 to 30")
-    if len(days) < 5:
-        out.append("launch.checklist_30_days: at least 5 dated steps")
-    if any(re.search(r"\b(publish|list it|go live|charge|pay|send)\b", str(s.get("action", "")), re.I) and not s.get("needs_approval") for s in (a.get("checklist_30_days") or []) if isinstance(s, dict)):
-        out.append("launch.checklist_30_days: a publish, payment or send step must say needs_approval")
-    names = a.get("store_names") or []
-    if names and not any("not checked" in str(x).lower() or "unverified" in str(x).lower() for x in a.get("unverified") or []):
-        out.append("launch.unverified: must say store names, domains and trademarks were not checked")
-    _claims(str(a), "launch", out)
+        out.append(f"copy_seo.example_title: over {rules['title_max']} characters")
+    _claims(str(a), "copy_seo", out)
+    return out
+
+
+def check_launch_plan(a: dict[str, Any]) -> list[str]:
+    out: list[str] = []
+    _need(a, ["cover", "research_summary", "weeks", "unverified", "approvals_needed"], "launch_plan", out)
+    weeks = [w for w in a.get("weeks") or [] if isinstance(w, dict)]
+    if [w.get("week") for w in weeks] != [1, 2, 3, 4]:
+        out.append("launch_plan.weeks: weeks 1 to 4, in order")
+    gated = 0
+    for w in weeks:
+        acts = [x for x in w.get("actions") or [] if isinstance(x, dict)]
+        if not 5 <= len(acts) <= 7:
+            out.append(f"launch_plan.weeks[{w.get('week')}]: 5 to 7 actions")
+        if not str(w.get("free_tool", "")).strip():
+            out.append(f"launch_plan.weeks[{w.get('week')}]: name a free tool")
+        for x in acts:
+            if NEEDS_APPROVAL.search(str(x.get("action", ""))) and x.get("needs_approval") is not True:
+                out.append(f"launch_plan.weeks[{w.get('week')}]: \"{str(x.get('action'))[:60]}\" publishes, prices, pays or contacts someone, so it must say needs_approval")
+            gated += x.get("needs_approval") is True
+    if gated and not a.get("approvals_needed"):
+        out.append("launch_plan.approvals_needed: list the approvals Khaneil must give")
+    _claims(str(a), "launch_plan", out)
     return out
 
 

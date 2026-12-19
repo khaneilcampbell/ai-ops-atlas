@@ -32,9 +32,11 @@ class Usage:
 
 
 class Guard:
-    def __init__(self, policy: RuntimePolicy, clock: Callable[[], float] = time.monotonic, cancelled: Callable[[], str | None] | None = None):
+    def __init__(self, policy: RuntimePolicy, clock: Callable[[], float] = time.monotonic, cancelled: Callable[[], str | None] | None = None,
+                 sleep: Callable[[float], None] = time.sleep):
         self.policy = policy
         self.clock = clock
+        self.sleep = sleep
         self.started = clock()
         self.usage = Usage()
         self._calls_at: list[float] = []
@@ -64,7 +66,15 @@ class Guard:
             now = self.clock()
             self._calls_at = [t for t in self._calls_at if now - t < 60]
             if len(self._calls_at) >= self.policy.max_rpm:
-                raise GuardStop("rate", f"Stopped: more than {self.policy.max_rpm} calls in a minute.")
+                # Pace like CrewAI's max_rpm (the cap that ended the 429s on the old VPS): wait for the
+                # oldest call to leave the minute, unless the wait would pass the job's time limit.
+                wait = 60 - (now - self._calls_at[0]) + 0.05
+                if now + wait - self.started > self.policy.max_runtime_s:
+                    raise GuardStop("rate", f"Stopped: more than {self.policy.max_rpm} calls in a minute, and waiting would pass the {self.policy.max_runtime_s} s limit.")
+                self.sleep(wait)
+                self.check()
+                now = self.clock()
+                self._calls_at = [t for t in self._calls_at if now - t < 60]
             self._calls_at.append(now)
             self.usage.calls += 1
             return self.usage.calls

@@ -62,7 +62,7 @@ export const DELIVERABLES: Readonly<
     work: "operations.crew_health",
   },
   "product-intelligence-brief": {
-    label: "Product intelligence brief and launch kit",
+    label: "Product research and launch plan (six specialists)",
     format: "md",
     work: "research.product_intelligence",
   },
@@ -718,24 +718,26 @@ export const PRODUCT_INTEL_001 = "PRODUCT-INTEL-001";
 
 /**
  * PRODUCT-INTEL-001: Operation Product Intelligence (ATLAS-INTEL-001, Khaneil 2026-12-19). Leila's CrewAI crew
- * runs on the Oracle Cloud worker: market research, a brief with customer-problem validation, and a launch kit
- * for approval, each from public pages only, on Gemini's free tier through the site ($0). Nothing is published,
- * priced, bought or sent; Khaneil reviews the brief. Put the public pages to read (https) in the objective.
+ * runs on the Oracle Cloud worker with the six specialists of the old commerce pipeline's brand crew (niche
+ * scout, market analyst, brand strategist, visual director, copy and SEO, launch planner), from public pages
+ * only, on Gemini's free tier through the site ($0). The four brand specialists run only when the market
+ * analysis isn't a no-go. Nothing is published, priced, bought or sent; Khaneil reviews the plan. Put the
+ * public pages to read (https) in the objective.
  */
 export function productIntel001(): MissionPlan {
   const tasks: T[] = [
     task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
-    task({ key: "intelligence", title: "Research a product opportunity, validate the customer problem and prepare a launch kit", kind: "work", department: "product_growth", work: "research.product_intelligence", agentId: "benjaire-product-lab", dependsOn: ["plan"], maxCostUsd: 0, deliverables: ["product-intelligence-brief"], acceptance: ["Run by the CrewAI runtime on the Oracle Cloud worker", "Every finding cites a public page the job read, with the time it was read", "Customer problem marked validated, partial or unvalidated", "Launch kit steps that publish, charge or send need Khaneil's approval", "Model calls, tokens and checks in the report"] }),
+    task({ key: "intelligence", title: "Leila's six specialists research a product niche, validate the customer problem and plan the launch", kind: "work", department: "product_growth", work: "research.product_intelligence", agentId: "benjaire-product-lab", dependsOn: ["plan"], maxCostUsd: 0, deliverables: ["product-intelligence-brief"], acceptance: ["Run by the CrewAI runtime on the Oracle Cloud worker", "Every finding cites a public page the job read, with the time it was read", "Customer problem marked validated, partial or unvalidated", "Launch plan steps that publish, price, pay or contact anyone need Khaneil's approval", "Each specialist's answer, model calls, tokens and checks in the report"] }),
     task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["intelligence"], deliverables: ["executive-report"], acceptance: ["Links Leila's brief and the cloud execution evidence"] }),
   ];
   return {
     schema: "atlas-mission-plan/1",
     template: PRODUCT_INTEL_001,
     classification: "business",
-    summary: "Leila's CrewAI crew researches a digital product opportunity from public pages on the Oracle Cloud worker, validates the customer problem and drafts a launch kit for Khaneil's approval, on Gemini's free tier ($0). Nothing is published, priced or sent.",
+    summary: "Leila's six-specialist CrewAI crew picks a digital product niche from public pages on the Oracle Cloud worker, validates the customer problem, and plans the brand, visuals, copy and 30-day launch for Khaneil's approval, on Gemini's free tier ($0). Nothing is published, priced or sent.",
     departments: ["agent_operations", "product_growth"],
     tasks,
-    successCriteria: ["A brief with traceable evidence and a complete execution record", "All of the runtime's checks passed", "Nothing published, bought or sent"],
+    successCriteria: ["A product plan with traceable evidence and a complete execution record", "All of the runtime's checks passed", "Nothing published, bought or sent"],
     deliverables: ["product-intelligence-brief", "executive-report"],
     estimatedCostUsd: 0,
     risk: {

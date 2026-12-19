@@ -228,11 +228,14 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
   // ATLAS-INTEL-001 (Khaneil, 2026-12-19 card "Yes, Gemini free tier for Leila"): her CrewAI pilot. Each run is
   // three calls through /api/hooks/runtime/infer, so six a day is two runs.
   "benjaire-product-lab": {
-    slots: ["light", "advanced"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 24_000,
+    // 12 a day: one six-specialist crew run (six calls) plus one retry. Still the free tier only.
+    // aggregate: the shop sales tool's counts (Khaneil's card 2026-12-19, "New read-only shop sales tool"),
+    // computed by Atlas and kept to numbers and state tokens; product names never go to Gemini.
+    slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 12, maxContextTokens: 24_000,
     missionTypes: ["market_research", "product_opportunity", "competitor_analysis"],
-    schemas: ["crew_market_research", "crew_product_brief", "crew_launch_kit"],
-    review: "Khaneil reviews every brief and launch kit; nothing is published, priced, bought or sent without his approval.",
-    note: "Leila Haddad, Product Innovation Lead: CrewAI product intelligence pilot from public pages (ATLAS-INTEL-001).",
+    schemas: ["crew_niche_scout", "crew_market_analysis", "crew_brand_strategy", "crew_visual_identity", "crew_copy_seo", "crew_launch_plan"],
+    review: "Khaneil reviews every research report and launch plan; nothing is published, priced, bought or sent without his approval.",
+    note: "Leila Haddad, Product Innovation Lead: six-specialist CrewAI product research crew from public pages (ATLAS-INTEL-001).",
   },
   "documentation-lead": {
     slots: ["light"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 16_000,

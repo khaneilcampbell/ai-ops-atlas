@@ -24,7 +24,7 @@ import { receiveMessage, type Deps } from "../missions/engine";
 import { failure, withDeps, type MissionEnv, type Seams } from "../missions/api";
 import { SCHEMA_VERSION, type MissionMessage } from "../../src/missions/protocol";
 import { MISSION_COORDINATOR } from "../../src/missions/types";
-import { CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer } from "./crew";
+import { CREW_WORK, CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer, readShopSales } from "./crew";
 import type { GeminiEnv } from "../intelligence/gemini";
 import { claim, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
 
@@ -33,6 +33,8 @@ export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv & Partial<Gemini
 export interface RuntimeSeams extends Seams {
   /** Health of the site's integrations; tests replace it. */
   health?: () => Promise<unknown>;
+  /** Leila's n8n shop sales tool (crew.ts readShopSales); tests replace it. */
+  shopSales?: (env: RuntimeApiEnv) => ReturnType<typeof readShopSales>;
   /** Library filing; tests replace it. */
   file?: (env: RuntimeApiEnv, job: JobRow, workerId: string, executionId: string, markdown: string) => Promise<string | null>;
 }
@@ -95,7 +97,8 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
           if (!job) return reply(409, { message: "This worker holds no current claim on that job." });
           if (!CREW_WORKS.includes(job.work)) return reply(409, { message: `This job is ${job.work}; it makes no crew calls.` });
           const records = job.work === OPS_CREW_WORK ? () => opsRecords(env, seams, d.db, now()) : undefined;
-          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live }, { loadMemory: async () => [] }, now(), records);
+          const shopSales = job.work === CREW_WORK ? () => (seams.shopSales ?? readShopSales)(env) : undefined;
+          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live }, { loadMemory: async () => [] }, now(), records, shopSales);
           return reply(r.status, r.body);
         });
       }

@@ -59,7 +59,8 @@ class AtlasLLM(BaseLLM):
             self._events.append({"event": "model.stop", "task": task_key, "kind": getattr(e, "kind", "refused" if type(e).__name__ == "TransportRefused" else "error"), "reason": str(e)[:500]})
             raise
         self._events.append({"event": "model.call", "call": n, "task": task_key, "schema": schema, "model": answer.model, "input_tokens": answer.input_tokens,
-                             "output_tokens": answer.output_tokens, "cost_usd": answer.cost_usd, "simulated": answer.simulated, "ref": answer.provider_ref})
+                             "output_tokens": answer.output_tokens, "cost_usd": answer.cost_usd, "simulated": answer.simulated, "ref": answer.provider_ref,
+                             "tools": answer.tools or []})
         text = answer.text.strip()
         try:
             json.loads(text)

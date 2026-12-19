@@ -51,7 +51,7 @@ MARKETPLACE_RULES: dict[str, dict[str, int]] = {
 @dataclass(frozen=True)
 class RuntimePolicy:
     autonomy: int = 1
-    max_model_calls: int = 3        # one per task in the Leila pilot crew
+    max_model_calls: int = 3        # the site sends each crew's own number (Leila's six specialists: 6)
     max_iter: int = 2               # CrewAI agent loop iterations per task
     max_runtime_s: int = 420        # inside the worker's 10 minute job ceiling
     max_rpm: int = 5                # Gemini free-tier default minute limit
@@ -67,7 +67,7 @@ class RuntimePolicy:
         return d
 
 
-CEILING = RuntimePolicy(autonomy=2, max_model_calls=5, max_iter=3, max_runtime_s=540, max_rpm=8, budget_usd=1.50)
+CEILING = RuntimePolicy(autonomy=2, max_model_calls=6, max_iter=3, max_runtime_s=540, max_rpm=8, budget_usd=1.50)
 """Hard ceilings. $1.50 matches Leila's existing n8n session budget, so the runtime can never exceed it."""
 
 

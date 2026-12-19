@@ -13,7 +13,7 @@
   "objective": "Operation Product Intelligence: identify a defensible digital product opportunity aligned with Benjaire's commercial strategy, validate a customer problem and prepare an approval-ready launch plan.",
   "limits": {
     "autonomy": 1,
-    "max_model_calls": 3,
+    "max_model_calls": 6,
     "budget_usd": 0,
     "tools": [
       "public_page"
@@ -43,16 +43,15 @@
       "https://benjaire.com/": "<html><body><p>(TEST FIXTURE) Benjaire makes clean, practical digital tools for small business owners and freelancers.</p></body></html>"
     },
     "answers": {
-      "market_research": {
-        "question": "Which digital product could Benjaire sell for $5-$35 on Etsy with checkable demand?",
+      "niche_scout": {
         "candidates": [
           {
             "name": "Irregular-income budget planner for freelancers",
-            "demand_signals": "Freelancers ask how to budget irregular income (E2); generic planner reviews ask for debt and tax lines (E1).",
-            "competition_gaps": "Few listings target irregular income (E1).",
-            "digital_suitability": "Printable and spreadsheet versions, instant download.",
-            "willingness_to_pay": "Comparable planners sell at $3-$12 (E1); a niche version could sit at $12, an estimate.",
-            "durability": "Budgeting is evergreen; tax season adds a spike (hypothesis).",
+            "demand_signal": "Freelancers ask how to budget irregular income (E2); planner reviews ask for tax and debt lines (E1).",
+            "competition_gap": "Few listings target irregular income (E1).",
+            "digital_fit": "Printable PDF and spreadsheet, instant download.",
+            "willingness_to_pay": "Comparable planners sell at $3-$12 (E1); $12 for a niche version is an estimate.",
+            "durability": "Evergreen (hypothesis).",
             "price_usd": 12,
             "confidence": "medium",
             "evidence": [
@@ -62,24 +61,91 @@
           },
           {
             "name": "Generic monthly budget planner",
-            "demand_signals": "Many existing listings (E1).",
-            "competition_gaps": "Crowded; reviews say listings feel generic (E1).",
-            "digital_suitability": "High.",
-            "willingness_to_pay": "$3-$12 range (E1).",
-            "durability": "Evergreen.",
+            "demand_signal": "Listings and reviews exist (E1).",
+            "competition_gap": "Crowded; reviews call listings generic (E1).",
+            "digital_fit": "Printable PDF and spreadsheet, instant download.",
+            "willingness_to_pay": "$3-$12 seen (E1).",
+            "durability": "Evergreen (hypothesis).",
             "price_usd": 6,
+            "confidence": "low",
+            "evidence": [
+              "E1"
+            ]
+          },
+          {
+            "name": "Debt payoff tracker printable",
+            "demand_signal": "Reviews wish planners had a debt payoff tracker (E1).",
+            "competition_gap": "Usually a page inside bigger planners (E1).",
+            "digital_fit": "Printable PDF and spreadsheet, instant download.",
+            "willingness_to_pay": "$3-$12 seen (E1).",
+            "durability": "Evergreen (hypothesis).",
+            "price_usd": 8,
             "confidence": "low",
             "evidence": [
               "E1"
             ]
           }
         ],
-        "uncertainty": "Two fixture sources only; no sales data, no keyword volumes (not checked)."
+        "chosen_niche": "Irregular-income budget planner for freelancers",
+        "why_chosen": "The only candidate with both a buyer question (E2) and a gap in listings (E1).",
+        "uncertainty": "Two fixture sources only; no sales data, keyword volumes not checked."
       },
-      "product_brief": {
-        "recommendation": "Irregular-income budget planner for freelancers",
-        "decision": "needs_evidence",
-        "customer_problem": "Freelancers with irregular income can't plan a month with generic planners.",
+      "market_analysis": {
+        "niche": "Irregular-income budget planner for freelancers",
+        "competitor_overview": [
+          {
+            "name": "Generic printable budget planners",
+            "price": "$3-$12",
+            "visual_style": "Pastel, decorative",
+            "evidence": [
+              "E1"
+            ]
+          }
+        ],
+        "buyer_sentiment": {
+          "praises": [
+            "Instant download"
+          ],
+          "complaints": [
+            "Too generic",
+            "Hard to print",
+            "No debt payoff tracker"
+          ],
+          "evidence": [
+            "E1"
+          ]
+        },
+        "keywords": [
+          "freelancer budget planner",
+          "irregular income budget",
+          "self employed budget sheet"
+        ],
+        "positioning_gaps": [
+          {
+            "gap": "A tax set-aside line for self-employed buyers",
+            "evidence": [
+              "E2"
+            ]
+          },
+          {
+            "gap": "Planning for variable-income months",
+            "evidence": [
+              "E1",
+              "E2"
+            ]
+          }
+        ],
+        "visual_landscape": {
+          "palettes": [
+            "Pastels"
+          ],
+          "styles": [
+            "Decorative, script fonts"
+          ],
+          "evidence": [
+            "E1"
+          ]
+        },
         "problem_validation": {
           "status": "partial",
           "signals": [
@@ -90,46 +156,156 @@
             "Any purchase evidence for the niche version"
           ]
         },
-        "competitor_overview": "Many generic printable planners at $3-$12 (E1).",
-        "buyer_sentiment": "Buyers call generic planners too generic and hard to print (E1).",
-        "keywords": [
-          "freelancer budget planner",
-          "irregular income budget",
-          "self employed budget sheet"
-        ],
-        "positioning_gaps": [
-          "Tax set-aside line",
-          "Variable-income months"
-        ],
-        "visual_landscape": "Pastel, decorative templates dominate (E1).",
+        "decision": "needs_evidence",
         "confidence": "medium",
-        "uncertainty": "Keyword volumes not checked; fixture sources only.",
-        "evidence": [
-          "E1",
-          "E2",
-          "E3"
+        "uncertainty": "Keyword volumes not checked; fixture sources only."
+      },
+      "brand_strategy": {
+        "refined_niche": "Monthly budget planners for freelancers whose income changes every month.",
+        "persona": {
+          "name": "Maya",
+          "job": "Self-employed designer",
+          "problem": "Income varies, so generic planners don't fit",
+          "goal": "A calm monthly plan in 15 minutes"
+        },
+        "store_names": [
+          {
+            "name": "Steady Month",
+            "reasoning": "Promises calm in uneven months."
+          },
+          {
+            "name": "Even Keel Planners",
+            "reasoning": "Balance as the outcome."
+          },
+          {
+            "name": "Benjaire Studio",
+            "reasoning": "Keeps the parent brand."
+          }
+        ],
+        "recommended_name": "Steady Month",
+        "recommended_reason": "Names the buyer's outcome, which the research gap points to.",
+        "positioning_statement": "For freelancers with uneven income, Steady Month planners turn any month into a calm plan with tax money set aside.",
+        "tone": [
+          {
+            "word": "Calm",
+            "definition": "Never alarming about money."
+          },
+          {
+            "word": "Plain",
+            "definition": "Short words, no finance jargon."
+          },
+          {
+            "word": "Practical",
+            "definition": "Every page does one job."
+          }
+        ],
+        "based_on": [
+          "Gap: tax set-aside line",
+          "Complaint: too generic"
+        ],
+        "unverified": [
+          "Store names, domains and trademarks were not checked"
         ]
       },
-      "launch_kit": {
-        "persona": "Self-employed designer, 25-40, income varies month to month, wants a calm plan in 15 minutes.",
-        "store_names": [
-          "Benjaire Studio",
-          "Steady Month",
-          "Even Keel Planners"
+      "visual_identity": {
+        "primary_palette": [
+          {
+            "name": "Ink",
+            "hex": "#1F2937",
+            "usage": "Headings and logo"
+          },
+          {
+            "name": "Rust",
+            "hex": "#C2410C",
+            "usage": "Calls to action and totals"
+          }
         ],
-        "positioning": "The budget planner made for months that never look the same.",
-        "tone": "Calm, plain, practical.",
-        "palette": [
-          "#1F2937",
-          "#F5F1E8",
-          "#C2410C",
-          "#6B8E7F"
+        "neutrals": [
+          {
+            "name": "Paper",
+            "hex": "#F5F1E8",
+            "usage": "Backgrounds"
+          }
         ],
-        "typography": "A clean sans for headings, a readable serif for body.",
-        "logo_direction": "Wordmark with a level line under it.",
-        "mockup_style": "Flat-lay desk, natural light, printed pages and laptop.",
+        "fonts": {
+          "display": "DM Serif Display",
+          "body": "Inter",
+          "rationale": "A steady serif for calm, a plain sans that prints well."
+        },
+        "logo": {
+          "type": "wordmark",
+          "concept": "The name over a level line, for an even month.",
+          "at_500px": "Two words and one line stay legible."
+        },
+        "aesthetic": "Quiet editorial with a rust accent, calm and practical.",
+        "mockup_styles": [
+          "Flat-lay desk with printed pages",
+          "Laptop with the sheet open",
+          "Single page close-up on paper texture"
+        ],
+        "differentiation": "Competitors are pastel and decorative; this is plain and print-friendly.",
+        "based_on": [
+          "Visual landscape: pastels dominate",
+          "Complaint: hard to print"
+        ]
+      },
+      "copy_seo": {
+        "tagline": "Plan the month your income actually gives you.",
+        "tone_guide": [
+          {
+            "adjective": "Calm",
+            "bullets": [
+              "Do reassure",
+              "Don't warn",
+              "Do say what to do next"
+            ]
+          },
+          {
+            "adjective": "Plain",
+            "bullets": [
+              "Do use short words",
+              "Don't use jargon",
+              "Do explain each column"
+            ]
+          },
+          {
+            "adjective": "Practical",
+            "bullets": [
+              "Do show the page",
+              "Don't promise savings",
+              "Do say the file formats"
+            ]
+          }
+        ],
         "title_formula": "[Who] Budget Planner | [Key benefit] | [Format]",
         "example_title": "Freelancer Budget Planner | Irregular Income and Tax Set-Aside | Printable PDF and Sheet",
+        "description_template": [
+          {
+            "section": "Who it is for",
+            "placeholder": "Freelancers whose income changes...",
+            "why": "Buyers self-select."
+          },
+          {
+            "section": "What is inside",
+            "placeholder": "12 monthly pages...",
+            "why": "Sets expectations."
+          },
+          {
+            "section": "How to use it",
+            "placeholder": "Fill in your best and worst month...",
+            "why": "Cuts support questions."
+          },
+          {
+            "section": "Files",
+            "placeholder": "PDF A4 and US Letter...",
+            "why": "Print complaints."
+          },
+          {
+            "section": "What it is not",
+            "placeholder": "Not financial advice.",
+            "why": "Honesty."
+          }
+        ],
         "tags": [
           "freelancer budget",
           "irregular income",
@@ -145,43 +321,135 @@
           "variable income",
           "budget template"
         ],
-        "description_template": "Who it is for / what is inside / how to use it / file formats / what it is not (not financial advice).",
-        "review_request": "Thanks for your order! If the planner helped, a short review helps other freelancers find it.",
-        "checklist_30_days": [
+        "review_request": "Thank you for your order. I hope your first month with the planner feels calmer. If it helped, a short review helps other freelancers find it. Thank you."
+      },
+      "launch_plan": {
+        "cover": {
+          "store_name": "Steady Month",
+          "positioning": "For freelancers with uneven income, Steady Month planners turn any month into a calm plan with tax money set aside.",
+          "aesthetic": "Quiet editorial with a rust accent, calm and practical.",
+          "tagline": "Plan the month your income actually gives you."
+        },
+        "research_summary": "Freelancers ask how to budget irregular income and generic planners are called too generic. The niche is a needs-evidence call: no purchase evidence yet.",
+        "weeks": [
           {
-            "day": 1,
-            "action": "Khaneil reviews this brief and the open evidence gaps",
-            "needs_approval": true
+            "week": 1,
+            "focus": "Storefront setup",
+            "free_tool": "Canva",
+            "actions": [
+              {
+                "action": "Khaneil reviews this plan and the open evidence gaps",
+                "needs_approval": true
+              },
+              {
+                "action": "Draft banner and logo in Canva",
+                "needs_approval": false
+              },
+              {
+                "action": "Draft about and policy text",
+                "needs_approval": false
+              },
+              {
+                "action": "Draft the first 3 listings",
+                "needs_approval": false
+              },
+              {
+                "action": "Publish the shop and first 3 listings",
+                "needs_approval": true
+              }
+            ]
           },
           {
-            "day": 3,
-            "action": "Collect 10 more public buyer questions as evidence",
-            "needs_approval": false
+            "week": 2,
+            "focus": "Listing expansion",
+            "free_tool": "Google Trends",
+            "actions": [
+              {
+                "action": "Draft listings 4 to 10",
+                "needs_approval": false
+              },
+              {
+                "action": "Prepare two title formulas to test",
+                "needs_approval": false
+              },
+              {
+                "action": "Check phrases in Google Trends",
+                "needs_approval": false
+              },
+              {
+                "action": "Render listing images with Orshot",
+                "needs_approval": true
+              },
+              {
+                "action": "Publish listings 4 to 10",
+                "needs_approval": true
+              }
+            ]
           },
           {
-            "day": 7,
-            "action": "Draft the planner pages in the existing Design Run",
-            "needs_approval": false
+            "week": 3,
+            "focus": "Outside traffic",
+            "free_tool": "Pinterest Trends",
+            "actions": [
+              {
+                "action": "Plan three Pinterest boards",
+                "needs_approval": false
+              },
+              {
+                "action": "Draft nine Instagram grid images",
+                "needs_approval": false
+              },
+              {
+                "action": "Script a first short video",
+                "needs_approval": false
+              },
+              {
+                "action": "Post the boards and grid",
+                "needs_approval": true
+              },
+              {
+                "action": "Collect 10 more public buyer questions",
+                "needs_approval": false
+              }
+            ]
           },
           {
-            "day": 10,
-            "action": "Render listing images with Orshot after approval",
-            "needs_approval": true
-          },
-          {
-            "day": 14,
-            "action": "Publish the Etsy listing",
-            "needs_approval": true
-          },
-          {
-            "day": 30,
-            "action": "Review views, favorites and sales against the brief",
-            "needs_approval": false
+            "week": 4,
+            "focus": "Optimization",
+            "free_tool": "Etsy Stats",
+            "actions": [
+              {
+                "action": "Review views and favorites",
+                "needs_approval": false
+              },
+              {
+                "action": "Refine tags from search terms",
+                "needs_approval": false
+              },
+              {
+                "action": "Answer every message",
+                "needs_approval": true
+              },
+              {
+                "action": "Compare results with this plan",
+                "needs_approval": false
+              },
+              {
+                "action": "Write next month's plan",
+                "needs_approval": false
+              }
+            ]
           }
         ],
         "unverified": [
           "Store names, domains and trademarks were not checked",
           "Keyword volumes not checked"
+        ],
+        "approvals_needed": [
+          "Publishing the shop and listings",
+          "Rendering paid images",
+          "Posting outside Atlas",
+          "Replying to buyers"
         ]
       }
     }
