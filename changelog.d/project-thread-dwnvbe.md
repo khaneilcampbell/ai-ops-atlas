@@ -1,0 +1,1 @@
+- 2026-12-18 · Agent profiles for Andre, Eleanor and Grace now show their Gemini free-tier pilot and link the n8n drafts that run it (#769)
