@@ -1,5 +1,5 @@
 #cloud-config
-# First boot of atlas-cloud-runtime-01. Installs Docker and the OCI CLI, fetches the Atlas repo at a fixed
+# First boot of the Atlas runtime VM. Installs Docker and the OCI CLI, fetches the Atlas repo at a fixed
 # ref, and starts the atlas-runtime service. No key is written here: the service reads its one key from
 # Oracle Vault at each start with the VM's own identity (instance principal).
 package_update: true
@@ -26,6 +26,8 @@ write_files:
       ATLAS_BACKUP_NAMESPACE=${backup_namespace}
       ATLAS_WORKER_MEM_LIMIT=${worker_mem_limit}
       ATLAS_WORKER_CPUS=${worker_cpus}
+      ATLAS_WORKER_DOCKERFILE=${worker_dockerfile}
+      ATLAS_CREW_RUNTIME=${crew_runtime}
 
 runcmd:
   # The 1 GB Micro VM gets a swap file so installing the OCI CLI and building the worker image fit in memory.
