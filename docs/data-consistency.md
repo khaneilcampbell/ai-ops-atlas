@@ -170,6 +170,8 @@ read by any browser). Writes add a change notice where noted.
 | `autonomy_ceiling`, `autonomy_ceiling_log` | `server/opsControl.ts` | the mission autonomy ceiling (level, budget, task and deadline limits) and its log |
 | `intelligence_log`, `provider_control`, `provider_control_log` | `server/intelligence/gateway.ts` | model gateway calls and provider switches |
 | `gemini_state` | `server/intelligence/gemini.ts` | Gemini free-tier evidence (Google's FreeTier quota ids), last success, last health check |
+| `execution_log` | `server/realWorld/firecrawl.ts` | Real-World Execution Engine (ATLAS-EXEC-001): one row per Firecrawl page (reserved credit, final URL, status, sha256, credits); refusals logged too |
+| `execution_state` | `server/realWorld/firecrawl.ts` | Firecrawl free-plan state (credits used up until next month) |
 
 **Cloudflare R2** (binding `OUTPUTS`): the Output Library files; `library_versions` holds each file's key
 and checksum.

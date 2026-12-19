@@ -89,9 +89,11 @@ describe("Missions panel", () => {
     // Research is Product & Growth's and customer requirements Business Operations' (teams decide, 2026-12-11);
     // Marcus's read-only finance review is Financial Intelligence's (2026-12-17). The OPS-001 IT Ops steps
     // (2026-12-18) are Security & Infrastructure's, AI Engineering's and Command Center's, on synthetic data only.
+    // Priya's read-only browser check on the cloud worker is Security & Infrastructure's too (ATLAS-EXEC-001, 2026-12-18).
     for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence", "security_infrastructure", "ai_engineering", "command_center"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
-    // Those three departments are live only for the synthetic incident, nothing that touches real systems.
-    for (const w of LIVE_WORK) if (["security_infrastructure", "ai_engineering", "command_center"].includes(WORK_KINDS.find((k) => k.id === w)?.department ?? "")) expect(w).toMatch(/^itops\./);
+    // Those three departments are live only for the synthetic incident, nothing that touches real systems,
+    // plus Priya's read-only public site check (qa.browser_verify).
+    for (const w of LIVE_WORK) if (["security_infrastructure", "ai_engineering", "command_center"].includes(WORK_KINDS.find((k) => k.id === w)?.department ?? "")) expect(w).toMatch(/^itops\.|^qa\.browser_verify$/);
   });
 
   it("plans each one-click objective to live work only, inside its budget", () => {

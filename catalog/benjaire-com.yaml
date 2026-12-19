@@ -382,6 +382,8 @@ agents:
         event: "Enterprise Intelligence Framework (Khaneil, 2026-12-16): Atlas now sends her professional brief (Product manager and market research analyst, Commercial Division lead, company objectives OBJ-01..03) with each live mission task, and the Mission Orchestrator (published n8n version fad33fa6, Khaneil approved) gives it to Claude as the system prompt. Pinned test execution 3422 passed with no model call; no live task has used it yet. Grants and Level 1 unchanged"
       - at: 2026-12-17
         event: "Path to First Revenue (Khaneil, \"build on #742\"): after Khaneil approves the listing draft on a card, makes the launch files in the mission: Claude writes a printable 6-page product file and three listing images, and Orshot renders them (PDF template 57957, PNG template 53517). New grant design.render. Files only: nothing is listed, uploaded to a shop, posted or sent. Tested in the n8n sandbox (pinned runs 3457-3460); the live orchestrator change waits for Khaneil's OK"
+      - at: 2026-12-18
+        event: 'Real-world execution (ATLAS-EXEC-001, on draft PR #766, not live): may read approved public marketplace pages through Firecrawl (web.extract), site-side, free plan only and switched off until Khaneil sets it up. No account, purchase or listing'
     permissions:
       - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
       - 'Atlas missions: make files (design.render) after Khaneil approves the listing draft: Orshot renders her text into the product file PDF and listing images in Benjaire''s Orshot workspace, about 9 render credits a run (added 2026-12-17). No shop, post or send'

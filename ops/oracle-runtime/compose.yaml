@@ -22,3 +22,28 @@ services:
     volumes:
       - /opt/atlas/disk-probe:/host/root:ro
     restart: "no"
+
+  # Browser checks (ATLAS-EXEC-001). Off unless started with `--profile browser`, and Atlas hands out browser
+  # jobs only while the site's EXECUTION_BROWSER switch is "on". One browser at a time, its own worker id.
+  browser-worker:
+    profiles: ["browser"]
+    build:
+      context: ../..
+      dockerfile: ops/oracle-runtime/worker/Dockerfile.browser
+    image: atlas-runtime-browser:local
+    env_file: /run/atlas/worker.env
+    environment:
+      ATLAS_WORKER_ID: atlas-cloud-browser-01
+      ATLAS_WORKER_CONCURRENCY: "1"
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    shm_size: 512m
+    cap_drop: [ALL]
+    # Playwright's profile allows the user namespaces Chromium's sandbox needs; nothing else is loosened.
+    security_opt: ["no-new-privileges:true", "seccomp=./worker/seccomp/playwright.json"]
+    mem_limit: 2g
+    cpus: 1
+    pids_limit: 512
+    stop_grace_period: 120s
+    restart: "no"

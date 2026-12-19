@@ -2955,6 +2955,8 @@ agents:
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Governance and QA role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
       - at: 2026-12-18
         event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the triage step (itops.triage, Security & Infrastructure): orders the alerts by time and impact, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
+      - at: 2026-12-18
+        event: 'Real-world execution (ATLAS-EXEC-001, on draft PR #766, not live): may run read-only browser checks of benjaire.com and khaneilcampbell.com on the Oracle cloud worker (browser.verify), sandbox on, switched off until the worker is set up. Test run in GitHub Actions 50300980796 passed 9 of 10 checks'
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
