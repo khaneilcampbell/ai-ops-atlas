@@ -178,3 +178,66 @@ class Transports(unittest.TestCase):
         claimed = {"job_id": "j1", "work": runner.WORK, "agent_id": "benjaire-product-lab", "envelope": {"mission_id": "m", "mission_code": "PRODUCT-INTEL-001", "correlation_id": "c", "idempotency_key": "k", "objective": "o"}}
         j = runner.worker_job(claimed, {"flags": {"crew_runtime": True}, "sources": ["https://benjaire.com/"], "allowed_hosts": ["benjaire.com"]})
         self.assertEqual((j["job_id"], j["mission_id"], j["idempotency_key"], j["flags"]["crew_runtime"]), ("j1", "m", "k", True))
+
+
+OPS = json.loads((FIX / "ops-shadow-mission.json").read_text())
+OPS["profiles"] = {a: json.loads((FIX / f).read_text()) for a, f in (("benjaire-ops-monitor", "andre-profile.json"), ("soc-detection-lead", "connor-profile.json"))}
+
+
+def ops_job(**over):
+    j = copy.deepcopy(OPS)
+    j.update(over)
+    j["idempotency_key"] = over.get("idempotency_key", f"ops:{id(j)}")
+    return j
+
+
+def ops_go(j, answers=None):
+    t = ScriptedTransport(answers if answers is not None else j["shadow"]["answers"])
+    return runner.run_job(j, transport=t, fetcher=lambda u: "", require_switch=False), t
+
+
+@unittest.skipUnless(HAVE, "CrewAI not installed")
+class OpsCrew(unittest.TestCase):
+    def test_two_agents_three_calls_all_checks(self):
+        r, t = ops_go(ops_job())
+        self.assertEqual(r["status"], "completed", r["summary"])
+        self.assertTrue(r["summary"].startswith("SHADOW RUN"))
+        self.assertEqual([c["task"] for c in t.calls], ["ops_review", "security_review", "action_plan"])
+        self.assertEqual([c["prior"] for c in t.calls], [[], ["ops_review"], ["ops_review", "security_review"]])
+        self.assertEqual([c["sources"] for c in t.calls], [0, 0, 0])  # the site attaches the records, not the runtime
+        e = r["execution"]
+        self.assertEqual(e["crew"], ["benjaire-ops-monitor", "soc-detection-lead"])
+        self.assertEqual(e["usage"]["calls"], 3)
+        self.assertEqual(e["usage"]["cost_usd"], 0.0)
+        self.assertTrue(all(not v for v in e["checks"].values()), e["checks"])
+        self.assertIn("(needs approval)", " ".join(r["findings"]))
+        self.assertIn("Connor Walsh", r["report_markdown"])
+
+    def test_builds_each_agent_from_its_own_profile(self):
+        j = ops_job()
+        del j["profiles"]["soc-detection-lead"]
+        r, t = ops_go(j)
+        self.assertEqual(r["status"], "failed")
+        self.assertIn("soc-detection-lead", r["summary"])
+        self.assertEqual(t.calls, [])
+
+    def test_only_andre_leads(self):
+        r, t = ops_go(ops_job(agent_id="soc-detection-lead"))
+        self.assertEqual(r["status"], "failed")
+        self.assertEqual(t.calls, [])
+
+    def test_production_change_without_approval_fails(self):
+        a = copy.deepcopy(OPS["shadow"]["answers"])
+        a["action_plan"]["actions"][1]["needs_approval"] = False
+        r, _ = ops_go(ops_job(), a)
+        self.assertEqual(r["status"], "failed")
+        self.assertIn("needs_approval", " ".join(r["findings"]))
+
+    def test_uncited_finding_and_missed_verdict_fail(self):
+        a = copy.deepcopy(OPS["shadow"]["answers"])
+        a["ops_review"]["findings"][0]["evidence"] = ["C9"]
+        a["security_review"]["no_risk_found"] = []
+        r, _ = ops_go(ops_job(), a)
+        joined = " ".join(r["findings"])
+        self.assertIn("F1.evidence", joined)
+        self.assertIn("no verdict on F2", joined)

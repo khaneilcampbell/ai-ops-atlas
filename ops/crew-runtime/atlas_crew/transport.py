@@ -39,7 +39,7 @@ class Transport(Protocol):
 
 
 # Fixed on the site (server/runtime/crew.ts CREW_TASKS): one call per task, in this order.
-TASK_CALL = {"market_research": 1, "product_brief": 2, "launch_kit": 3}
+TASK_CALL = {"market_research": 1, "product_brief": 2, "launch_kit": 3, "ops_review": 1, "security_review": 2, "action_plan": 3}
 
 
 def c_to_e(value: Any, n_sources: int) -> Any:

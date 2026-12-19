@@ -144,6 +144,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "business.viability",
       "commerce.fulfillment",
       "operations.cloud_review",
+      "operations.crew_health",
     ],
   },
   {
@@ -489,6 +490,19 @@ export const WORK_KINDS: readonly WorkKind[] = [
     lead: "benjaire-product-lab",
     level: 1,
     tools: RESEARCH_TOOLS,
+    evidence: true,
+    signals: /$^/,
+  },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Andre leads a two-agent CrewAI crew with Connor (security review)
+  // on the Oracle Cloud worker. Read-only, template-only (no signals).
+  {
+    id: "operations.crew_health",
+    department: "business_operations",
+    label: "Operational health and security review (CrewAI crew, cloud worker)",
+    kinds: ["work"],
+    lead: "benjaire-ops-monitor",
+    level: 1,
+    tools: READ_TOOLS,
     evidence: true,
     signals: /$^/,
   },

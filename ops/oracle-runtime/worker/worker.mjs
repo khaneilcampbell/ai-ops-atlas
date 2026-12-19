@@ -28,6 +28,12 @@ export const JOBS = {
     const ctx = await api("context", { job_id: job.job_id });
     return toReport(await runCrew({ job, context: ctx }, { timeoutMs: meta.budgetMs ?? MAX_JOB_MS }));
   },
+  // ATLAS-INTEL-001: Andre + Connor operations crew, same runtime and gates. The site reads Atlas's records
+  // on each model call; this worker never receives them.
+  "operations.crew_health": async ({ job, api, meta }) => {
+    const ctx = await api("context", { job_id: job.job_id });
+    return toReport(await runCrew({ job, context: ctx }, { timeoutMs: meta.budgetMs ?? MAX_JOB_MS }));
+  },
 };
 
 export function config(env) {

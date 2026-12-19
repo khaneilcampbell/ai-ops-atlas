@@ -22,9 +22,11 @@ from .guard import Guard, GuardStop
 from .policy import PolicyError, from_envelope
 from .profiles import ProfileError, build as build_spec
 from .transport import Transport, TransportRefused
-from .validate import check_brief, check_launch, check_research
+from .validate import check_action_plan, check_brief, check_launch, check_ops_review, check_research, check_security_review
 
 WORK = "research.product_intelligence"
+OPS_WORK = "operations.crew_health"
+WORKS = (WORK, OPS_WORK)
 REQUIRED = ("job_id", "mission_id", "agent_id", "correlation_id", "idempotency_key")
 _done: dict[str, dict[str, Any]] = {}  # idempotency_key -> result, for this process's lifetime
 
@@ -44,11 +46,13 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
         return {**_done[key], "replayed": True}
     if require_switch and (why := kill_switch()):
         return _fail(job, why, [])
-    if job.get("work") != WORK:
-        return _fail(job, f"This runtime runs {WORK}, not {job.get('work')}.", [])
+    if job.get("work") not in WORKS:
+        return _fail(job, f"This runtime runs {' and '.join(WORKS)}, not {job.get('work')}.", [])
     agent_flags = job.get("flags") or {}
     if agent_flags.get("crew_runtime") is not True:
         return _fail(job, "Atlas hasn't switched the CrewAI runtime on for this agent and mission.", [])
+    if job["work"] == OPS_WORK:
+        return _run_ops(job, transport=transport, cancelled=cancelled, clock=clock)
 
     notes: list[str] = []
     events: list[dict[str, Any]] = []
@@ -146,6 +150,108 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
     return result
 
 
+def _run_ops(job: dict[str, Any], *, transport: Transport, cancelled: Callable[[], str | None] | None, clock: Callable[[], float]) -> dict[str, Any]:
+    """Andre + Connor operations crew. No sources: the site attaches Atlas's record counts to each call."""
+    key = job["idempotency_key"]
+    notes: list[str] = []
+    events: list[dict[str, Any]] = []
+    try:
+        from .crews.ops_health import LEAD, MEMBERS  # noqa: F401 - names only; CrewAI is imported below
+    except ImportError as e:
+        return _fail(job, f"The operations crew can't load: {e}", notes)
+    if job["agent_id"] != LEAD:
+        return _fail(job, f"The operations crew is led by {LEAD}, not {job['agent_id']}.", notes)
+    try:
+        policy = from_envelope(job.get("limits"), notes)
+        profiles = job.get("profiles") or {}
+        specs = {m: build_spec(profiles.get(m) or {}, m) for m in MEMBERS}
+    except (PolicyError, ProfileError) as e:
+        return _fail(job, str(e), notes)
+
+    from .crews import ops_health as oh
+    from .crews.product_intelligence import parse
+    from .llm import AtlasLLM
+
+    def prior_for(task: Any) -> dict[str, Any]:
+        out = {}
+        ctx = getattr(task, "context", None)
+        for t in ctx if isinstance(ctx, list) else []:
+            raw = getattr(getattr(t, "output", None), "raw", None)
+            parsed = parse(raw) if raw else None
+            if parsed is not None:
+                out[t.name] = parsed
+        return out
+
+    guard = Guard(policy, clock=clock, cancelled=cancelled)
+    llm = AtlasLLM(transport=transport, guard=guard, task_schemas=oh.SCHEMAS, events=events, sources=[], prior_for=prior_for)
+    crew = oh.build(specs, llm, policy, str(job.get("objective", ""))[:2000])
+    stop: str | None = None
+    try:
+        guard.check()
+        crew.kickoff()
+    except GuardStop as e:
+        stop = f"{e.kind}: {e}"
+    except TransportRefused as e:
+        stop = f"refused: {e}"
+    except Exception as e:  # noqa: BLE001 - CrewAI wraps errors raised inside the LLM
+        stop = f"error: {type(e).__name__}: {str(e)[:300]}"
+    halted = [ev for ev in events if ev["event"] == "model.stop"]
+    if halted:
+        stop = f"{halted[-1]['kind']}: {halted[-1]['reason']}"
+
+    outputs: dict[str, dict | None] = {}
+    for t in crew.tasks:
+        raw = getattr(t.output, "raw", None) if t.output else None
+        outputs[t.name] = parse(raw) if raw else None
+    ids = {"C1"}  # the site's record-counts block; earlier answers are context, not evidence
+    checks: dict[str, list[str]] = {}
+    review, sec, plan = outputs.get("ops_review"), outputs.get("security_review"), outputs.get("action_plan")
+    fids = {str(f.get("id")) for f in (review or {}).get("findings") or [] if isinstance(f, dict)}
+    for name, value, check in (("ops_review", review, lambda v: check_ops_review(v, ids)),
+                               ("security_review", sec, lambda v: check_security_review(v, fids, ids)),
+                               ("action_plan", plan, lambda v: check_action_plan(v, fids, MEMBERS))):
+        if value is not None:
+            checks[name] = check(value)
+        elif not stop:
+            checks[name] = ["no JSON answer"]
+    failed = [f"{k}: {p}" for k, ps in checks.items() for p in ps]
+    complete = not stop and all(k in checks for k in oh.SCHEMAS)
+    status = "completed" if complete and not failed else "failed"
+    simulated = any(e.get("simulated") for e in events if e["event"] == "model.call")
+    tag = "SHADOW RUN (scripted answers, no model, not a review). " if simulated else ""
+    if stop:
+        summary = f"{tag}Stopped before the crew finished: {stop}"
+    elif failed:
+        summary = f"{tag}The crew finished but {len(failed)} check(s) failed, so nothing is offered as a result."
+    else:
+        summary = f"{tag}Atlas is {review.get('overall')}: {len(fids)} finding(s), {len((sec or {}).get('risks') or [])} security risk(s), {len((plan or {}).get('actions') or [])} action(s) for Khaneil. Nothing was changed."
+    callers = [ev.get("task") for ev in events if ev["event"] == "model.call"]
+    lines = [f"# Operation Crew Health: {job.get('mission_code', job['mission_id'])}", ""]
+    if simulated:
+        lines += ["> **Shadow run.** Answers were scripted test data, not a review.", ""]
+    lines += [f"Crew: Andre Thompson (`{LEAD}`, lead) and Connor Walsh (`{oh.SECURITY}`, security). Correlation `{job['correlation_id']}`. Advice for Khaneil; nothing was changed.", ""]
+    for k, title in (("action_plan", "Action plan"), ("ops_review", "Operations review (Andre)"), ("security_review", "Security review (Connor)")):
+        if outputs.get(k):
+            lines += [f"## {title}", "", "```json", json.dumps(outputs[k], indent=2)[:12000], "```", ""]
+    lines += ["## Evidence", "", "C1: Atlas's record counts and states, computed by the site on each call (never sent to this runtime).", "", "## Checks", ""]
+    lines += [f"- {k}: {'passed' if not ps else '; '.join(ps)}" for k, ps in checks.items()]
+    result = {
+        "status": status,
+        "summary": summary,
+        "findings": (failed or [f"{a.get('order')}. {a.get('action')}{' (needs approval)' if a.get('needs_approval') else ''}" for a in (plan or {}).get("actions") or [] if isinstance(a, dict)])[:20],
+        "report_markdown": "\n".join(lines) if review else "",
+        "execution": {
+            "runtime": RUNTIME_VERSION, "crewai": CREWAI_VERSION, "work": OPS_WORK, "job_id": job["job_id"], "mission_id": job["mission_id"],
+            "agent_id": job["agent_id"], "crew": list(MEMBERS), "correlation_id": job["correlation_id"], "idempotency_key": key,
+            "n8n_execution_id": job.get("n8n_execution_id"), "policy": policy.to_dict(), "policy_notes": notes, "stop": stop,
+            "duration_s": guard.elapsed_s(), "usage": vars(guard.usage), "events": events, "task_calls": callers, "sources": [], "refused_sources": [],
+            "checks": checks, "simulated": simulated,
+        },
+    }
+    _done[key] = result
+    return result
+
+
 def _summary(status: str, stop: str | None, brief: dict, failed: list[str], simulated: bool, skipped: bool) -> str:
     tag = "SHADOW RUN (scripted answers, no model, not research). " if simulated else ""
     if stop:
@@ -204,7 +310,7 @@ def worker_job(claimed: dict[str, Any], context: dict[str, Any]) -> dict[str, An
         "job_id": claimed.get("job_id"), "work": claimed.get("work"), "mission_id": e.get("mission_id"), "mission_code": e.get("mission_code"),
         "agent_id": claimed.get("agent_id"), "correlation_id": e.get("correlation_id"), "idempotency_key": e.get("idempotency_key"),
         "objective": e.get("objective", ""), "flags": context.get("flags") or {}, "profile": context.get("profile"), "limits": context.get("limits"),
-        "allowed_hosts": context.get("allowed_hosts") or [], "sources": context.get("sources") or [],
+        "allowed_hosts": context.get("allowed_hosts") or [], "sources": context.get("sources") or [], "profiles": context.get("profiles") or {},
     }
 
 

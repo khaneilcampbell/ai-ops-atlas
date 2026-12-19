@@ -58,10 +58,11 @@ describe("policy", () => {
     }
     expect(GEMINI_FREE_MODELS).not.toContain("gemini-4-argon");
     // Leila (benjaire-product-lab) added by Khaneil's card 2026-12-19 for the CrewAI pilot (ATLAS-INTEL-001).
-    expect(Object.keys(GEMINI_PILOT).sort()).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "career-studio-lead", "documentation-lead"]);
+    // Connor (soc-detection-lead) added by Khaneil's card 2026-12-19 for the Andre + Connor crew, counts only.
+    expect(Object.keys(GEMINI_PILOT).sort()).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "career-studio-lead", "documentation-lead", "soc-detection-lead"]);
     for (const [agent, p] of Object.entries(GEMINI_PILOT)) {
       expect(authorize(agent, "intelligence.gemini_free").ok).toBe(true);
-      expect(p.maxClass).toBe("public");
+      expect(["public", "aggregate"]).toContain(p.maxClass);
     }
     expect(authorize("market-research", "intelligence.gemini_free").ok).toBe(false);
   });
@@ -130,6 +131,18 @@ describe("infer", () => {
     const log = (await e.LIVE!.prepare("SELECT * FROM intelligence_log").all<Record<string, unknown>>()).results;
     expect(JSON.stringify(log)).not.toContain("Benjaire sells");
     expect(JSON.stringify(log)).not.toContain(KEY);
+  });
+
+  it("sends Atlas-computed counts only for agents allowed them, and never takes them from a caller", async () => {
+    const g = google({ status: 200, body: ok200() });
+    const AGG = { kind: "aggregate" as const, source: "https://atlas.local/records/j1", text: "health.overall = degraded" };
+    // Leila may send public pages only (ATLAS-INTEL-001 grant), so counts are refused before any call.
+    expect(await infer(env(), ask({ agent: "benjaire-product-lab", missionType: "market_research", schema: "crew_market_research", context: [AGG] }), deps(g.fetcher), NOW)).toMatchObject({ status: "denied", reason: expect.stringContaining("only public pages") });
+    expect(g.seen).toHaveLength(0);
+    // The public infer route can't send an aggregate block at all.
+    expect(parseInfer({ agent: "benjaire-ops-monitor", missionType: "operations_review", runId: "r", call: 1, objective: "o", schema: "crew_ops_review", live: false, context: [AGG] })).toMatchObject({ ok: false });
+    // Only Andre and Connor have maxClass "aggregate" (Khaneil's card 2026-12-19, "Counts and statuses only").
+    expect(Object.entries(GEMINI_PILOT).filter(([, p]) => p.maxClass === "aggregate").map(([a]) => a).sort()).toEqual(["benjaire-ops-monitor", "soc-detection-lead"]);
   });
 
   it("refuses agents outside the pilot, ungranted mission types and slots", async () => {

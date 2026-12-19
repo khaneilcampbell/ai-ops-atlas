@@ -13,6 +13,7 @@
 // The emergency stop (server/opsControl.ts) is read on every heartbeat and claim and fails closed: while it
 // is on, or can't be read, no job is handed out.
 
+import type { Db } from "../data/db";
 import { healthReport, type HealthEnv } from "../health";
 import { dataHealth } from "../data/health";
 import { reply } from "../http";
@@ -23,7 +24,7 @@ import { receiveMessage, type Deps } from "../missions/engine";
 import { failure, withDeps, type MissionEnv, type Seams } from "../missions/api";
 import { SCHEMA_VERSION, type MissionMessage } from "../../src/missions/protocol";
 import { MISSION_COORDINATOR } from "../../src/missions/types";
-import { CREW_WORK, crewContext, crewInfer } from "./crew";
+import { CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer } from "./crew";
 import type { GeminiEnv } from "../intelligence/gemini";
 import { claim, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
 
@@ -92,7 +93,9 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
         return await withDeps(env, seams, async (d) => {
           const job = await heldJob(d.db, short(b.job_id, 40), workerId, now());
           if (!job) return reply(409, { message: "This worker holds no current claim on that job." });
-          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live }, { loadMemory: async () => [] }, now());
+          if (!CREW_WORKS.includes(job.work)) return reply(409, { message: `This job is ${job.work}; it makes no crew calls.` });
+          const records = job.work === OPS_CREW_WORK ? () => opsRecords(env, seams, d.db, now()) : undefined;
+          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live }, { loadMemory: async () => [] }, now(), records);
           return reply(r.status, r.body);
         });
       }
@@ -113,17 +116,22 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
   return withDeps(env, seams, async (d) => {
     const job = await heldJob(d.db, jobId, workerId, now);
     if (!job) return reply(404, { message: "This worker holds no current claim on that job." });
-    if (job.work === CREW_WORK) return reply(200, crewContext(env, job, now));
+    if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env, job, now));
     if (job.work !== "operations.cloud_review") return reply(200, { work: job.work, records: {} });
-    const [health, data, missions, tasks, runtime] = await Promise.all([
-      (seams.health ? seams.health() : healthReport(env, null)).catch((e: unknown) => ({ unavailable: e instanceof Error ? e.message : String(e) })),
-      dataHealth(d.db).catch((e: unknown) => ({ unavailable: e instanceof Error ? e.message : String(e) })),
-      d.db.query<{ state: string; n: number }>("SELECT state, count(*)::int AS n FROM atlas.missions GROUP BY state").catch(() => []),
-      d.db.query<{ state: string; n: number; oldest: string | Date | null }>("SELECT state, count(*)::int AS n, min(created_at) AS oldest FROM atlas.mission_tasks WHERE state NOT IN ('completed', 'skipped', 'cancelled') GROUP BY state").catch(() => []),
-      runtimeStatus(d.db, env, now),
-    ]);
-    return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), records: { health, data, missions, open_tasks: tasks, runtime } });
+    return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), records: await opsRecords(env, seams, d.db, now) });
   });
+}
+
+/** The operational records both the cloud review and the operations crew read. Chosen here, never by the worker. */
+async function opsRecords(env: RuntimeApiEnv, seams: RuntimeSeams, db: Db, now: number) {
+  const [health, data, missions, tasks, runtime] = await Promise.all([
+    (seams.health ? seams.health() : healthReport(env, null)).catch((e: unknown) => ({ unavailable: e instanceof Error ? e.message : String(e) })),
+    dataHealth(db).catch((e: unknown) => ({ unavailable: e instanceof Error ? e.message : String(e) })),
+    db.query<{ state: string; n: number }>("SELECT state, count(*)::int AS n FROM atlas.missions GROUP BY state").catch(() => []),
+    db.query<{ state: string; n: number; oldest: string | Date | null }>("SELECT state, count(*)::int AS n, min(created_at) AS oldest FROM atlas.mission_tasks WHERE state NOT IN ('completed', 'skipped', 'cancelled') GROUP BY state").catch(() => []),
+    runtimeStatus(db, env, now),
+  ]);
+  return { health, data, missions, open_tasks: tasks, runtime };
 }
 
 async function fileReport(env: RuntimeApiEnv, job: JobRow, workerId: string, executionId: string, markdown: string): Promise<string | null> {

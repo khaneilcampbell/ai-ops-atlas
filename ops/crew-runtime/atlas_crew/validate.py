@@ -116,3 +116,66 @@ def check_backstory(text: str) -> list[str]:
     """Professional backstories describe intended expertise, never invented history."""
     m = FABRICATED_HISTORY.search(text or "")
     return [f"backstory claims \"{m.group(0)}\"; describe intended expertise instead"] if m else []
+
+
+# ── Operations crew (Andre + Connor) ─────────────────────────────────────────────────────────────────────
+
+SEVERITIES = {"low", "medium", "high", "critical"}
+CHANGE_WORDS = re.compile(r"\b(deploy|rotate|revoke|delete|disable|enable|publish|grant|change|modify|restart|merge|apply|upgrade|switch)\b", re.I)
+
+
+def check_ops_review(a: dict[str, Any], ids: set[str]) -> list[str]:
+    out: list[str] = []
+    if a.get("overall") not in {"healthy", "degraded", "failing", "unknown"}:
+        out.append("ops_review.overall: healthy, degraded, failing or unknown")
+    findings = [f for f in a.get("findings") or [] if isinstance(f, dict)]
+    if not findings:
+        out.append("ops_review.findings: at least one finding")
+    seen: set[str] = set()
+    for f in findings:
+        fid = str(f.get("id", ""))
+        if not re.fullmatch(r"F\d{1,2}", fid) or fid in seen:
+            out.append(f"ops_review.findings: id {fid or '(none)'} must be a unique F1, F2...")
+        seen.add(fid)
+        if f.get("severity") not in SEVERITIES:
+            out.append(f"ops_review.{fid}.severity: low, medium, high or critical")
+        ev = [str(x) for x in f.get("evidence") or []]
+        if not ev or any(x not in ids for x in ev):
+            out.append(f"ops_review.{fid}.evidence: cite the data blocks Atlas sent ({', '.join(sorted(ids)) or 'none'})")
+    return out
+
+
+def check_security_review(a: dict[str, Any], finding_ids: set[str], ids: set[str]) -> list[str]:
+    out: list[str] = []
+    covered = {str(x) for x in a.get("no_risk_found") or []}
+    for r in [r for r in a.get("risks") or [] if isinstance(r, dict)]:
+        fid = str(r.get("finding", ""))
+        if fid != "new" and fid not in finding_ids:
+            out.append(f"security_review.risk: {fid or '(none)'} is not one of Andre's findings")
+        covered.add(fid)
+        if r.get("severity") not in SEVERITIES:
+            out.append(f"security_review.{fid}.severity: low, medium, high or critical")
+        ev = [str(x) for x in r.get("evidence") or []]
+        if not ev or any(x not in ids for x in ev):
+            out.append(f"security_review.{fid}.evidence: cite the data blocks Atlas sent")
+    missing = sorted(finding_ids - covered)
+    if missing:
+        out.append(f"security_review: no verdict on {', '.join(missing)}")
+    return out
+
+
+def check_action_plan(a: dict[str, Any], finding_ids: set[str], members: tuple[str, ...]) -> list[str]:
+    out: list[str] = []
+    actions = [x for x in a.get("actions") or [] if isinstance(x, dict)]
+    if not actions:
+        out.append("action_plan.actions: at least one action")
+    for x in actions:
+        n = x.get("order")
+        if x.get("owner") not in (*members, "khaneil"):
+            out.append(f"action_plan.{n}.owner: one of {', '.join(members)} or khaneil")
+        if not [f for f in x.get("from") or [] if f in finding_ids]:
+            out.append(f"action_plan.{n}.from: name the finding ids behind it")
+        risky = x.get("changes_production") or CHANGE_WORDS.search(str(x.get("action", "")))
+        if risky and x.get("needs_approval") is not True:
+            out.append(f"action_plan.{n}: a step that changes production, access or spending must say needs_approval")
+    return out

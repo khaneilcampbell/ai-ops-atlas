@@ -7,6 +7,7 @@ import { ACADEMY_FILES } from "../../server/academy/files.generated";
 import { gradeAnswer, scenarioForAgent } from "../academy/grade";
 import { ACADEMY } from "../academy/registry";
 import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS } from "../intelligence/capabilities";
+import { GEMINI_PILOT } from "../intelligence/providers";
 import { certify, type ExamRun } from "./certify";
 import { certifying, datasetHash, datasetProblems, heldoutLeaks, type Dataset } from "./datasets";
 import { frameworkFor, frameworkProblems, ROLE_FRAMEWORKS, TOOL_LICENSES } from "./framework";
@@ -53,7 +54,10 @@ describe("role competency framework", () => {
   it("examines only tools the agent already holds, and live inference only for the Gemini pilot", () => {
     for (const f of ROLE_FRAMEWORKS) {
       for (const t of f.tools) expect([...(AGENT_GRANTS[f.agentId] ?? []), ...(MEMORY_GRANTS[f.agentId] ?? [])], `${f.agentId} ${t}`).toContain(t);
-      expect(f.inference === "gemini_pilot", f.agentId).toBe((AGENT_GRANTS[f.agentId] ?? []).includes("intelligence.gemini_free"));
+      // Live exams need the Gemini grant AND the exam answer shape in the agent's pilot policy. Connor has the
+      // grant for the CrewAI security review only (ATLAS-INTEL-001), so his exams stay on fixtures.
+      const liveExam = (AGENT_GRANTS[f.agentId] ?? []).includes("intelligence.gemini_free") && (GEMINI_PILOT[f.agentId]?.schemas ?? []).includes("exam_answer");
+      expect(f.inference === "gemini_pilot", f.agentId).toBe(liveExam);
     }
   });
 

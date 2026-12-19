@@ -2069,6 +2069,8 @@ agents:
         event: "Atlas Academy baseline (Khaneil approved 2026-12-17): the n8n draft Andre · Academy assessments sent his 14 practice scenarios to Claude Sonnet and Atlas graded each answer with fixed rules (atlas.academy_assessments). Run 3441 answered 10 in full; the runner's token cap cut 4 off, and run 3442 reran those 4. 10 of 14 scenarios passed; 18 graded runs, $0.28 in all. Practice data only, not production readiness"
       - at: 2026-12-18
         event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
+      - at: 2026-12-19
+        event: "ATLAS-INTEL-001 (Khaneil, 2026-12-19): leads Atlas's first two-agent CrewAI crew with Connor Walsh on the Oracle cloud worker (mission template OPS-CREW-001: operations review, Connor's security review, action plan for Khaneil). Read-only. Khaneil's card allowed counts and states that Atlas computes from its own records to go to free Gemini. Only a $0 test run with scripted answers so far; no live run"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
@@ -2078,6 +2080,7 @@ agents:
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
     permissions:
       - 'Mission steps (costing, go/no-go): one Claude call each through the n8n Mission Orchestrator with Anthropic web search (at most 5 searches, sized to the step cap) for current fees and prices, since 2026-12-17; recommendations only'
+      - 'CrewAI operations crew: free Gemini (intelligence.gemini_free) with Atlas-computed counts and states only, no names, links, messages or keys (Khaneil''s card 2026-12-19). No live call yet'
       - None of its own; it acts only through the permissions listed on each automation it owns
       - 'Monthly memo: reads the n8n tables commerce_products, shop_orders and flow_inquiries (counts only, no buyer names, emails or messages), one Claude call with the capped "Anthropic (Benjaire)" key, and adds a file to the Output Library'
     registry:

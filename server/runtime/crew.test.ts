@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MissionEnvelope } from "../missions/engine";
-import { CREW_DEFAULT_SOURCES, CREW_TASKS, CREW_WORK, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, type CrewInferBody } from "./crew";
+import { CREW_DEFAULT_SOURCES, CREW_TASKS, CREW_WORK, OPS_CREW, OPS_CREW_WORK, crewContext, crewInfer, crewRequest, crewSources, hostAllowed, opsAggregate, type CrewInferBody } from "./crew";
 import type { JobRow } from "./queue";
 
 const LEILA = "benjaire-product-lab";
@@ -76,5 +76,60 @@ describe("CrewAI site routes (ATLAS-INTEL-001)", () => {
     const r = await crewInfer({}, job(), body("market_research"));
     expect(r.status).toBe(503);
     expect(r.body.state).toBe("refused");
+  });
+});
+
+describe("Operations crew (Andre + Connor)", () => {
+  const ops = (over: Partial<JobRow> = {}) => job({ work: OPS_CREW_WORK, agent_id: OPS_CREW.lead, ...over });
+  const records = {
+    health: { overall: "degraded", checkedAt: "2026-12-19T13:00:00Z", checks: [{ id: "db", label: "Database", state: "healthy", detail: "ok at db.internal.example" }], credentials: [{ id: "n8n", label: "N8N_API_KEY", configured: true }], metrics: { workflowFailures24h: 2 } },
+    missions: [{ state: "running", n: 1 }],
+    open_tasks: [{ state: "blocked", n: 3, oldest: "2026-12-18T00:00:00Z" }],
+    note: "email khaneil@example.com",
+  };
+
+  it("keeps counts and states only: no labels, details, times, credentials or free text", () => {
+    const text = opsAggregate(records);
+    expect(text).toContain("health.overall = degraded");
+    expect(text).toContain("health.checks.db.state = healthy");
+    expect(text).toContain("health.metrics.workflowFailures24h = 2");
+    expect(text).toContain("open_tasks.blocked_0.n = 3");
+    for (const leak of ["Database", "db.internal.example", "N8N_API_KEY", "credentials", "2026-12-18", "example.com", "2026-12-19"]) expect(text).not.toContain(leak);
+  });
+
+  it("gives the worker profiles and limits but never Atlas's records", () => {
+    const c = crewContext({ ATLAS_CREW_RUNTIME: "on" }, ops(), 0) as Record<string, unknown>;
+    expect(Object.keys(c.profiles as object).sort()).toEqual([OPS_CREW.lead, OPS_CREW.security]);
+    expect(c.sources).toEqual([]);
+    expect(Object.keys(c)).not.toContain("records");
+    expect(JSON.stringify(c)).not.toMatch(/"health"|open_tasks|workflowFailures/);
+  });
+
+  it("fixes who answers each task and sends the site's counts as an aggregate block", () => {
+    const r = crewRequest(ops(), { task_key: "security_review", call: 2, sources: [], prior: { ops_review: { overall: "degraded" } }, live: false }, "health.overall = degraded");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.agent).toBe(OPS_CREW.security);
+    expect(r.value.schema).toBe("crew_security_review");
+    expect(r.value.context.map((c) => c.kind)).toEqual(["aggregate", "aggregate"]);
+    expect(r.value.context[0]).toMatchObject({ source: "https://atlas.local/records/job-1" });
+    const plan = crewRequest(ops(), { task_key: "action_plan", call: 3, sources: [], prior: { ops_review: {}, security_review: {} }, live: false });
+    expect(plan.ok && plan.value.agent).toBe(OPS_CREW.lead);
+  });
+
+  it("refuses worker data, another lead, wrong calls and missing counts", () => {
+    const b = { task_key: "ops_review", call: 1, sources: [], prior: {}, live: false };
+    expect(crewRequest(ops(), { ...b, sources: [{ url: "https://benjaire.com/", text: "x" }] }, "a = 1")).toMatchObject({ ok: false, status: 400 });
+    expect(crewRequest(ops({ agent_id: OPS_CREW.security }), b, "a = 1")).toMatchObject({ ok: false, status: 409 });
+    expect(crewRequest(ops(), { ...b, call: 2 }, "a = 1")).toMatchObject({ ok: false, status: 400 });
+    expect(crewRequest(ops(), b, "")).toMatchObject({ ok: false, status: 503 });
+  });
+
+  it("reads the records only when a task needs them, and only on the site", async () => {
+    let reads = 0;
+    const read = async () => (reads++, records);
+    const off = await crewInfer({}, ops(), { task_key: "ops_review", call: 1, sources: [], prior: {}, live: false }, {}, 0, read);
+    expect(off.status).toBe(503);
+    expect(reads).toBe(0);
   });
 });

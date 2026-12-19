@@ -13,6 +13,7 @@ agent, registry, queue, memory store or gateway is added. Code: `ops/crew-runtim
 | B. Isolated runtime | **Built and tested here.** CrewAI 1.15.54, 34 Python tests, shadow run passes. Images `ops/crew-runtime/Dockerfile` (shadow) and `ops/oracle-runtime/worker/Dockerfile.crew` (worker + crew) written, not built yet (no Docker daemon in the build container) |
 | C. Shadow execution | **Shadow run passed** with scripted answers: 3 calls, $0, 1.1 s, 135 MB peak, all checks passed. Scripted answers prove the runtime, not research quality |
 | D. Leila pilot (real model) | **Code built** (grant approved by Khaneil's card 2026-12-19, site `infer` route, worker job, template PRODUCT-INTEL-001). Waits on merge, two switches and the Oracle VM (section 9). No live call yet |
+| D2. Andre + Connor crew (OPS-CREW-001) | **Code built** (section 11): Connor's grant and the counts-only data class approved by Khaneil's card 2026-12-19. Shadow run passes. No live call yet |
 | E-G. Canary, departments, certification | Not started. Need D's evidence first |
 
 Nothing runs in production until three things are true: `ATLAS_CREW_RUNTIME=on` as a Pages variable on
@@ -226,3 +227,55 @@ cd ops/crew-runtime && ../../v/bin/python -m atlas_crew.runner --shadow --profil
 it drifts (`UPDATE_CREW_PROFILE=1 npx vitest run ops/crew-runtime` refreshes it).
 Rollback: set `ATLAS_CREW_RUNTIME` off on the site or the VM (either one stops every crew call), or
 revert the pull request. No migration and no n8n change in this PR.
+
+## 11. Operations crew: Andre + Connor (OPS-CREW-001)
+
+Second brief (Khaneil, 2026-12-19 13:20Z). Atlas's first collaborative crew, read-only, work kind
+`operations.crew_health` on the same Oracle worker, runtime and gates as Leila's crew.
+
+| Task | Agent (fixed on the site) | Data it sees | Answer shape |
+|---|---|---|---|
+| `ops_review` (call 1) | Andre Thompson, `benjaire-ops-monitor` | C1: Atlas record counts and states | `crew_ops_review` (findings F1.. with severity, block ids) |
+| `security_review` (call 2) | Connor Walsh, `soc-detection-lead` | C1 + Andre's answer | `crew_security_review` (a verdict on every finding) |
+| `action_plan` (call 3) | Andre | Both answers | `crew_action_plan` (owner, finding ids, `needs_approval` on any production change) |
+
+**Data (Khaneil's card 2026-12-19 13:26Z, "Counts and statuses only").** The site reads the same records as the
+cloud review (health checks, database health, mission and task counts, runtime status) on each call and
+`opsAggregate` (`server/runtime/crew.ts`) keeps only numbers, booleans and short lowercase state words. Labels,
+details, names, links, times, messages and anything credential-like are dropped. The result goes to Gemini as
+context kind `aggregate`, which only Atlas code can create (`parseInfer` refuses it from callers) and only agents
+with `maxClass: "aggregate"` may send (Andre and Connor). The records never reach the VM: the worker gets the two
+profiles and limits only, and a crew call that carries worker `sources` is refused.
+
+**Grants.** Connor gets `intelligence.gemini_free` and a `GEMINI_PILOT` entry (one advanced call a run, 4 a day,
+`crew_security_review` only). Andre's entry gains `operations_review`, `crew_ops_review`, `crew_action_plan`.
+
+**Checks in code.** Unique finding ids, severities, every finding and risk cites C1, Connor gives a verdict on
+every finding, plan owners are crew members or Khaneil, and any step that changes production, access or spending
+says `needs_approval` (also caught by wording). Each agent is built only from its own Atlas profile; the fixtures
+`andre-profile.json` and `connor-profile.json` are guarded by `profile.test.ts`.
+
+**Evidence kept.** Execution record with `crew` (both ids), per-call task, model, tokens, $0 cost, checks, stop
+reason, correlation and idempotency ids; report filed to the Output Library by the existing report route.
+Shadow run (scripted answers): completed, 3 calls, $0, all checks passed. **No live run yet.**
+
+**Memory (Phase 8).** Not written by the crew in this step: findings land in the Output Library report. Writing
+lessons to `memory_items` needs a separate, approved change (and the memory store has no class that may go to
+Gemini).
+
+## 12. n8n workflows as crew tools (design only; nothing enabled)
+
+Path A (n8n → crew) already exists: n8n starts missions through the mission engine hooks, which own status,
+cancellation, results, history and callbacks; a crew task is one mission task. No new API is needed.
+
+Path B (crew → n8n) is designed, not built, because every tool means running a real workflow:
+- Tools live in one registry on the site (never on the VM, which holds no n8n key). Each entry: n8n workflow id,
+  purpose, input and output JSON schema, agents allowed, risk class (read / write / external), timeout, calls per
+  run and per day, and `needs_approval` for anything not read-only.
+- The crew asks the site for a tool by name; the site checks the claim, the agent's grant in
+  `src/intelligence/capabilities.ts`, the limits and the emergency stop, calls the webhook with the existing n8n
+  bridge credential, records the n8n execution id in the run, and returns the output as a data block.
+- First candidates (read-only, each needs Khaneil's OK to publish and enable): Connor's Atlas Security Sheet
+  (`ArdLbnah1KgzAh7B`, GitHub reads, unpublished draft) and the System Health Check (`dNjG5zzqCdRsxTbM`, draft).
+  Their state was taken from project notes and must be checked in n8n before enabling. No workflow is
+  published, duplicated or switched on by this PR.

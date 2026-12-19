@@ -166,8 +166,50 @@ const CREW_LAUNCH_KIT: JsonSchema = {
   },
 };
 
+// ATLAS-INTEL-001 operations crew (Andre + Connor). Read-only: every action is advice, and any action that
+// changes production, permissions, spending or anything outside Atlas must say needs_approval.
+const severity: JsonSchema = { type: "string", enum: ["low", "medium", "high", "critical"] };
+const CREW_OPS_REVIEW: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["overall", "findings", "unknowns", "confidence"],
+  properties: {
+    overall: { type: "string", enum: ["healthy", "degraded", "failing", "unknown"] },
+    findings: {
+      type: "array", minItems: 1, maxItems: 8,
+      items: { type: "object", additionalProperties: false, required: ["id", "title", "severity", "detail", "recommendation", "evidence"], properties: { id: s("F1, F2, ..."), title: s("Short title."), severity, detail: s("What the counts show."), recommendation: s("What to improve."), evidence: ids(1) } },
+    },
+    unknowns: strs(6, "Something the records don't show."), confidence: level,
+  },
+};
+const CREW_SECURITY_REVIEW: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["risks", "no_risk_found", "confidence"],
+  properties: {
+    risks: {
+      type: "array", maxItems: 8,
+      items: { type: "object", additionalProperties: false, required: ["finding", "risk", "severity", "mitigation", "evidence"], properties: { finding: s("The finding id (F1...) it concerns, or 'new'."), risk: s("The security risk."), severity, mitigation: s("How to reduce it."), evidence: ids(1) } },
+    },
+    no_risk_found: strs(8, "A finding id with no security risk."), confidence: level,
+  },
+};
+const CREW_ACTION_PLAN: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["summary", "actions", "confidence"],
+  properties: {
+    summary: s("Two or three sentences for Khaneil."),
+    actions: {
+      type: "array", minItems: 1, maxItems: 10,
+      items: { type: "object", additionalProperties: false, required: ["order", "action", "owner", "from", "needs_approval", "changes_production"], properties: { order: { type: "integer", minimum: 1, maximum: 10 }, action: s("The step."), owner: { type: "string", enum: ["benjaire-ops-monitor", "soc-detection-lead", "khaneil"] }, from: strs(4, "Finding ids (F1...) behind it."), needs_approval: { type: "boolean", description: "True for anything that changes production, permissions, spending or sends outside Atlas." }, changes_production: { type: "boolean" } } },
+    },
+    confidence: level,
+  },
+};
+
 export const GEMINI_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
   crew_launch_kit: CREW_LAUNCH_KIT,
+  crew_action_plan: CREW_ACTION_PLAN,
+  crew_ops_review: CREW_OPS_REVIEW,
+  crew_security_review: CREW_SECURITY_REVIEW,
   crew_market_research: CREW_MARKET_RESEARCH,
   crew_product_brief: CREW_PRODUCT_BRIEF,
   business_findings: BUSINESS_FINDINGS,

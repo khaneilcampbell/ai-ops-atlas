@@ -123,7 +123,8 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "career-studio-lead": ["memory.retrieve", "memory.write_working", "decision.record", ...GATEWAY_REVIEW, "intelligence.collaborate", "intelligence.gemini_free"],
   "development-hub-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "decision.record", ...GATEWAY_FULL, ...ITOPS_STEP],
   // Connor Walsh: the OPS-001 security cause assessment (synthetic evidence only). Moved out of MEMORY_GRANTS.
-  "soc-detection-lead": ["memory.retrieve", "memory.write_working", ...ITOPS_STEP],
+  // intelligence.gemini_free: the Andre + Connor CrewAI crew, counts and statuses only (Khaneil's card 2026-12-19).
+  "soc-detection-lead": ["memory.retrieve", "memory.write_working", ...ITOPS_STEP, "intelligence.gemini_free"],
   // Business Operations activation (Khaneil, 2026-12-11): Andre Thompson's commercial skills
   // (profitability-modeling, commercial-viability-assessment, revenue-performance-analysis, outcome-evaluation).
   // Recommendations only: no outside writes, no money. Moved out of MEMORY_GRANTS.
