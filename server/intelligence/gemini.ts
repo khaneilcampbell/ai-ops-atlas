@@ -1,6 +1,9 @@
 import { authorize } from "../../src/intelligence/capabilities";
 import { GEMINI_DEFAULT_LIMITS, GEMINI_FREE_MODELS, GEMINI_MISSION_TYPES, GEMINI_PILOT, PROVIDER_MODELS, type GeminiLimits, type GeminiMissionType } from "../../src/intelligence/providers";
 import type { UsageRecord } from "../../src/usage/model";
+import { fromGeminiAnswer } from "../../src/observability/sources";
+import { linkFrom } from "../../src/observability/traceContext";
+import { observe } from "../observability/langfuse";
 import { storeUsage } from "../agentUsage";
 import { alertOnRun, type AlertEnv } from "../alerts";
 import type { Db, DbEnv } from "../data/db";
@@ -604,7 +607,7 @@ export async function geminiHealth(env: GeminiEnv, fetcher: typeof fetch = fetch
 // ── HTTP ────────────────────────────────────────────────────────────────────
 
 /** POST /api/hooks/intelligence/infer and /gemini-health (gateway key). */
-export async function geminiHook(req: Request, env: GeminiEnv, action: string, now = Date.now()): Promise<Response> {
+export async function geminiHook(req: Request, env: GeminiEnv, action: string, now = Date.now(), waitUntil?: (p: Promise<unknown>) => void, telemetryFetch?: typeof fetch): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
   const key = gatewayKey(env);
   if (!env.LIVE || !key) return reply(503, { status: "denied", reason: "The intelligence gateway isn't set up on the site yet. Gemini wasn't called." });
@@ -625,6 +628,8 @@ export async function geminiHook(req: Request, env: GeminiEnv, action: string, n
     const needsDb = p.value.context.some((c) => c.kind === "memory");
     const run = (loadMemory?: InferDeps["loadMemory"]) => infer(env, p.value, { loadMemory, signal: req.signal }, now);
     const out = needsDb ? await withDb(env, (db) => run(loadMemoryFrom(db))) : await run();
+    // Redacted copy for Langfuse (ids, counts, status; never the objective, context or answer), after the reply.
+    observe(env, [fromGeminiAnswer(p.value, out, now, Date.now(), linkFrom(req))], waitUntil, telemetryFetch);
     const code = out.status === "done" || out.status === "dry_run" ? 200 : out.status === "deferred" ? 429 : out.status === "duplicate" ? 409 : out.status === "failed" ? 502 : 403;
     return reply(code, out);
   } catch {

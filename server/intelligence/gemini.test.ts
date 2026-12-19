@@ -284,6 +284,32 @@ describe("HTTP", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("copies a request to Langfuse once, after the reply: ids and counts, never the objective or context (OBS-001)", async () => {
+    const req = (body: unknown, tp?: string) => new Request("https://x/api/hooks/intelligence/infer", { method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json", ...(tp ? { traceparent: tp } : {}) }, body: JSON.stringify(body) });
+    const sent: string[] = [];
+    const telemetry = (async (_u: unknown, init?: RequestInit) => {
+      sent.push(String(init?.body));
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    const pending: Promise<unknown>[] = [];
+    const e = env({ ATLAS_TELEMETRY: "on", LANGFUSE_BASE_URL: "https://us.cloud.langfuse.com", LANGFUSE_SECRET_KEY: "sk-lf-test-0000000000", LANGFUSE_PROJECT_ID: "proj_atlas" });
+    const body = ask({ live: false, runId: "task-obs-1" });
+    const tp = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+    const first = await geminiHook(req(body, tp), e, "infer", NOW, (p) => pending.push(p), telemetry);
+    expect(first.status).toBe(200);
+    await Promise.all(pending);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("gemini/product_opportunity/light");
+    expect(sent[0]).toContain("4bf92f3577b34da6a3ce929d0e0e4736"); // caller's trace, as a link only
+    expect(sent[0]).not.toContain(body.objective);
+    expect(sent[0]).not.toContain(PUBLIC.text);
+    // The same request again is a duplicate: no second observation.
+    const again = await geminiHook(req(body), e, "infer", NOW, (p) => pending.push(p), telemetry);
+    expect(again.status).toBe(409);
+    await Promise.all(pending);
+    expect(sent).toHaveLength(1);
+  });
+
   it("status reports zero cost and unverified limits honestly", async () => {
     const s = await geminiStatus(env(), NOW);
     expect(s.costUsd).toMatchObject({ estimated: 0, confirmed: null });
