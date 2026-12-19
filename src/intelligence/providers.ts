@@ -209,6 +209,15 @@ export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
     review: "Independent review (another agent or Khaneil) before any finding becomes knowledge; Khaneil approves any spend, listing or message.",
     note: "Andre Thompson, Business Operations: public market and product research for Benjaire's first revenue.",
   },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19 card "Yes, Gemini free tier for Leila"): her CrewAI pilot. Each run is
+  // three calls through /api/hooks/runtime/infer, so six a day is two runs.
+  "benjaire-product-lab": {
+    slots: ["light", "advanced"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 24_000,
+    missionTypes: ["market_research", "product_opportunity", "competitor_analysis"],
+    schemas: ["crew_market_research", "crew_product_brief", "crew_launch_kit"],
+    review: "Khaneil reviews every brief and launch kit; nothing is published, priced, bought or sent without his approval.",
+    note: "Leila Haddad, Product Innovation Lead: CrewAI product intelligence pilot from public pages (ATLAS-INTEL-001).",
+  },
   "documentation-lead": {
     slots: ["light"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 16_000,
     missionTypes: ["documentation_review", "knowledge_classification", "quality_review"],

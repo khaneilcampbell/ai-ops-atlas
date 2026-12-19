@@ -56,6 +56,11 @@ export const DELIVERABLES: Readonly<
     format: "md",
     work: "operations.cloud_review",
   },
+  "product-intelligence-brief": {
+    label: "Product intelligence brief and launch kit",
+    format: "md",
+    work: "research.product_intelligence",
+  },
   "reliability-review": {
     label: "Workflow reliability review",
     format: "md",
@@ -188,6 +193,7 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "mission.plan": 0,
   "mission.report": 0,
   "operations.cloud_review": 0,
+  "research.product_intelligence": 0,
   "research.market": 0.6,
   "research.competitors": 0.5,
   "requirements.customer": 0.4,
@@ -702,6 +708,40 @@ export function cloud001(): MissionPlan {
   };
 }
 
+export const PRODUCT_INTEL_001 = "PRODUCT-INTEL-001";
+
+/**
+ * PRODUCT-INTEL-001: Operation Product Intelligence (ATLAS-INTEL-001, Khaneil 2026-12-19). Leila's CrewAI crew
+ * runs on the Oracle Cloud worker: market research, a brief with customer-problem validation, and a launch kit
+ * for approval, each from public pages only, on Gemini's free tier through the site ($0). Nothing is published,
+ * priced, bought or sent; Khaneil reviews the brief. Put the public pages to read (https) in the objective.
+ */
+export function productIntel001(): MissionPlan {
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "intelligence", title: "Research a product opportunity, validate the customer problem and prepare a launch kit", kind: "work", department: "product_growth", work: "research.product_intelligence", agentId: "benjaire-product-lab", dependsOn: ["plan"], maxCostUsd: 0, deliverables: ["product-intelligence-brief"], acceptance: ["Run by the CrewAI runtime on the Oracle Cloud worker", "Every finding cites a public page the job read, with the time it was read", "Customer problem marked validated, partial or unvalidated", "Launch kit steps that publish, charge or send need Khaneil's approval", "Model calls, tokens and checks in the report"] }),
+    task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["intelligence"], deliverables: ["executive-report"], acceptance: ["Links Leila's brief and the cloud execution evidence"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: PRODUCT_INTEL_001,
+    classification: "business",
+    summary: "Leila's CrewAI crew researches a digital product opportunity from public pages on the Oracle Cloud worker, validates the customer problem and drafts a launch kit for Khaneil's approval, on Gemini's free tier ($0). Nothing is published, priced or sent.",
+    departments: ["agent_operations", "product_growth"],
+    tasks,
+    successCriteria: ["A brief with traceable evidence and a complete execution record", "All of the runtime's checks passed", "Nothing published, bought or sent"],
+    deliverables: ["product-intelligence-brief", "executive-report"],
+    estimatedCostUsd: 0,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "Public pages block automated reading", mitigation: "Pages that can't be read are listed; with no readable page, no model is called and the step fails" },
+        { risk: "Research is thin or wrong", mitigation: "Code checks every citation; the brief is advice, and Khaneil approves anything that acts" },
+      ],
+    },
+  };
+}
+
 export const TEMPLATES: Readonly<
   Record<
     string,
@@ -746,6 +786,12 @@ export const TEMPLATES: Readonly<
     objective: "Show that Atlas can dispatch and complete a real organizational mission on the Oracle Cloud worker without Khaneil's computers: Andre reviews operational readiness and files the report.",
     budgetUsd: 0.5,
     build: cloud001,
+  },
+  [PRODUCT_INTEL_001]: {
+    title: "Operation Product Intelligence",
+    objective: "Identify a defensible digital product opportunity aligned with Benjaire's commercial strategy: research the market, evaluate alternatives, validate a customer problem, and prepare an evidence-backed brief and an approval-ready launch plan. Public pages to read: https://benjaire.com/",
+    budgetUsd: 0.5,
+    build: productIntel001,
   },
   ...MEETING_TEMPLATES,
 };

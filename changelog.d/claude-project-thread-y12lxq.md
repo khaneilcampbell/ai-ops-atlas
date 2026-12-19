@@ -1,0 +1,1 @@
+- 2026-12-19 · Leila's product research can now run as a CrewAI crew (research, brief with a customer-problem check, launch kit) on the Oracle cloud worker, using free Gemini on public pages only ($0, about 6 calls a day, as you approved). It stays off until the Oracle machine is running and its switch is on; nothing is published, paid or sent (#775)

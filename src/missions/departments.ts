@@ -191,7 +191,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Product opportunity discovery and validation",
       "Commercial research deliverables",
     ],
-    work: ["research.market", "research.competitors", "commercial.launch_assets"],
+    work: ["research.market", "research.competitors", "commercial.launch_assets", "research.product_intelligence"],
   },
   {
     id: "security_infrastructure",
@@ -476,6 +476,19 @@ export const WORK_KINDS: readonly WorkKind[] = [
     lead: "benjaire-ops-monitor",
     level: 1,
     tools: READ_TOOLS,
+    evidence: true,
+    signals: /$^/,
+  },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Leila's CrewAI product intelligence crew on the Oracle Cloud worker
+  // (RUNTIME_ADAPTERS). Template-only (no signals), like the cloud review.
+  {
+    id: "research.product_intelligence",
+    department: "product_growth",
+    label: "Product intelligence (CrewAI, cloud worker)",
+    kinds: ["work"],
+    lead: "benjaire-product-lab",
+    level: 1,
+    tools: RESEARCH_TOOLS,
     evidence: true,
     signals: /$^/,
   },
