@@ -1,1 +1,1 @@
-- 2026-12-19 · Missions > New mission has a new ready-made mission, Operation Cloud Independence: start it from any device (even your iPhone with the Macs off) and Andre's readiness review runs on the Oracle Cloud worker for $0 (#PR)
+- 2026-12-19 · Missions > New mission has a new ready-made mission, Operation Cloud Independence: start it from any device (even your iPhone with the Macs off) and Andre's readiness review runs on the Oracle Cloud worker for $0 (#776)
