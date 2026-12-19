@@ -126,10 +126,18 @@ for (const width of [1512, 390]) {
       await ready.click();
       await expect(form.locator("textarea")).toHaveValue(/digital-first products under a \$50 ceiling/);
       await expect(form).toContainText("You decide: Confirm the shortlist is copyright-safe before any numbers");
-      await expect(form).toContainText("4 departments · 14 steps · you decide 3 times");
+      await expect(form).toContainText("4 departments · 16 steps · you decide 4 times");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await form.screenshot({ path: join(OUT, `form-ready-${width}.png`) });
     }
+    // Operation Cloud Independence (CLOUD-001): started from any device, Andre's review runs on the Oracle worker.
+    const cloud = form.getByRole("button", { name: "Operation Cloud Independence" });
+    await cloud.click();
+    await expect(form).toContainText("2 departments · 3 steps · no decisions after you start it");
+    await expect(form).toContainText("Review Atlas's operational readiness on the cloud worker");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await form.screenshot({ path: join(OUT, `form-cloud-${width}.png`) });
+    await cloud.click();
     // Every new mission names the goal it serves, or says why it serves none (cohesion P0, 2026-12-14).
     const plan = form.getByRole("button", { name: "Plan mission" });
     await expect(form).toContainText("Goal it serves");
