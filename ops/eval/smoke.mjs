@@ -1,6 +1,7 @@
 // EVAL-001 live smoke exam helper. Two modes, no network and no keys:
 //   node ops/eval/smoke.mjs bodies <run-prefix> <live|dry> [ids or agents, comma-separated] -> request bodies for the n8n runner
 //   node ops/eval/smoke.mjs grade <responses.json>           -> grades gateway answers with the rules grader
+// ops/eval/exam-bodies.json = `bodies eval001 dry`, read by the n8n runner at a pinned commit (a test checks it).
 // responses.json: [{ "caseId": "...", "response": <infer response body> }]. Run `npm run eval:build` first.
 import { readFileSync } from "node:fs";
 import { gradeLive, liveExamBodies } from "../../evals/promptfoo/.build/cases.mjs";
