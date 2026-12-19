@@ -52,9 +52,9 @@ describe("Oracle runtime stack", () => {
     const vm = main.match(/resource "oci_core_instance" "runtime" \{([\s\S]*?)\n\}/)[1];
     expect(vm).toMatch(/create_before_destroy = true/);
     expect(vm).toMatch(/replace_triggered_by\s+= \[terraform_data\.shape\]/);
-    expect(main).toMatch(/resource "terraform_data" "shape" \{\s*input = var\.shape\s*\}/);
-    // Old and new VM share the subnet for a moment, so their host names must differ.
-    expect(main).toMatch(/hostname_label = local\.is_micro \? "runtime01" : "runtime02"/);
+    expect(main).toMatch(/resource "terraform_data" "shape" \{[\s\S]*?input = \{ shape = var\.shape, crew_runtime = var\.crew_runtime \}/);
+    // Old and new VM share the subnet for a moment, so their host names must differ for every build.
+    expect(main).toMatch(/hostname_label = format\("runtime%02d", \(local\.is_micro \? 1 : 2\) \+ \(var\.crew_runtime \? 2 : 0\)\)/);
     expect(vm).toMatch(/hostname_label\s+= local\.hostname_label/);
     // The image follows the shape (x86 for Micro, Arm for A1).
     expect(main).toMatch(/data "oci_core_images" "ubuntu" \{[\s\S]*?shape\s+= var\.shape/);
