@@ -80,7 +80,13 @@ Code: `src/studio/navigation.ts` (schema, validation, typed edits, diff), `histo
 - **Earlier decision.** In-app file editing was removed at Khaneil's request on 2026-10-29 (#104). Studio
   is different: device presentation settings plus reviewed pull requests, never direct file writes.
 
-## 6. Rollback
+## 6. Recovery switch
+
+Opening Atlas with `?studio=off` in the address shows the repository's default sidebar for that visit, whatever is
+saved (`src/studio/store.ts` `STUDIO_RECOVERY`). Nothing is deleted; the Studio page says recovery mode is on and can
+still fix the saved layout. On the Mac app, Settings is always visible anyway, so this is the second safety net.
+
+## 7. Rollback
 
 Revert the pull request. With Studio code gone, the sidebar is the repository default again; the
 `atlas:studio` key is left on the device and ignored. To drop one device's changes without a release:

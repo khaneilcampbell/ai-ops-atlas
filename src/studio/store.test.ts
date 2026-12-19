@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memoryBackend } from "../lib/storage";
 import { applyNavEdit, DEFAULT_NAV } from "./navigation";
-import { integrityOf, MAX_REVISIONS, parseStudio, StudioConflict, StudioStore, type StudioFile } from "./store";
+import { integrityOf, MAX_REVISIONS, parseStudio, recoveryRequested, StudioConflict, StudioStore, type StudioFile } from "./store";
 
 const moved = applyNavEdit(DEFAULT_NAV, { kind: "move", id: "agents", to: 0 });
 const renamed = applyNavEdit(moved, { kind: "rename", id: "tasks", label: "To-do" });
@@ -106,5 +106,15 @@ describe("recovery", () => {
   it("never writes over a damaged file just by reading it", () => {
     const { backend } = fresh("{not json");
     expect(backend.read()).toBe("{not json");
+  });
+});
+
+describe("recovery switch", () => {
+  it("turns on only for ?studio=off", () => {
+    expect(recoveryRequested("?studio=off")).toBe(true);
+    expect(recoveryRequested("?labs=x&studio=OFF")).toBe(true);
+    expect(recoveryRequested("")).toBe(false);
+    expect(recoveryRequested("?studio=on")).toBe(false);
+    expect(recoveryRequested("?studio")).toBe(false);
   });
 });

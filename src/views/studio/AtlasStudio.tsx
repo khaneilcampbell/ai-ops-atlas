@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { Icon, type IconName } from "../../components/Icon";
 import { applyNavEdit, APPROVED_ICONS, describeNavEdit, diffNav, MAX_LABEL, resolveNav, visibleSidebar, type NavConfig, type NavEdit } from "../../studio/navigation";
 import { canRedo, canUndo, record, redo, startHistory, undo, type History } from "../../studio/history";
-import { StudioConflict, studioStore, useStudio, type RevisionSource } from "../../studio/store";
+import { STUDIO_RECOVERY, StudioConflict, studioStore, useStudio, type RevisionSource } from "../../studio/store";
 import { formatDateTime } from "../../lib/timezone";
 import "../../styles/studio.css";
 
@@ -84,11 +84,12 @@ export function AtlasStudioView() {
         <div>
           <div className="eyebrow">Settings · Atlas Studio</div>
           <h1>Atlas Studio</h1>
-          <p className="lede">Arrange the sidebar your way. Changes save on this device as you make them, and you can undo or restore any earlier version.</p>
+          <p className="lede">Arrange the sidebar your way. Changes save on this device as you make them, and you can undo or restore any earlier version. If a layout ever gets in the way, open Atlas with <code>?studio=off</code> to see the default sidebar.</p>
         </div>
       </div>
       <p className="sr-only" aria-live="polite">{announce}</p>
 
+      {STUDIO_RECOVERY && <div className="studio-note warn" role="status">Recovery mode: the sidebar is showing the default layout for this visit (<code>?studio=off</code>). Your saved layout is untouched. Fix it below, or open Atlas normally to get it back.</div>}
       {studio.problem && <div className="studio-note warn" role="alert">{studio.problem}</div>}
       {error && <div className="studio-note warn" role="alert">{error} <button className="btn" onClick={() => setError(null)}>Dismiss</button></div>}
       {conflict && <ConflictCard conflict={conflict} onKeep={() => { setConflict(null); setHistory(startHistory(conflict.current.nav)); savedRef.current = conflict.current.revision; }} onApply={() => { const p = conflict.proposed; savedRef.current = conflict.current.revision; setConflict(null); if (persist(p, "Kept this window's sidebar after a conflict", "studio")) setHistory(startHistory(p)); }} />}

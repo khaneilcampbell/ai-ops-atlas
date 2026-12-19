@@ -184,14 +184,28 @@ export function useStudio(): StudioState {
   return useSyncExternalStore(s.subscribe, s.get, s.get);
 }
 
+/**
+ * Recovery switch: `?studio=off` in the address shows the repository's default sidebar for that visit,
+ * whatever is saved, so a saved layout can never lock the owner out. Nothing is changed or deleted;
+ * the saved layout comes back on the next normal visit.
+ */
+export function recoveryRequested(search: string): boolean {
+  try {
+    return new URLSearchParams(search).get("studio")?.toLowerCase() === "off";
+  } catch {
+    return false;
+  }
+}
+export const STUDIO_RECOVERY = typeof window !== "undefined" && recoveryRequested(window.location.search);
+
 /** The sidebar sections as the owner arranged them (hidden ones left out). */
 export function useSidebar(): Section[] {
   const { nav } = useStudio();
-  return useMemo(() => visibleSidebar(nav), [nav]);
+  return useMemo(() => visibleSidebar(STUDIO_RECOVERY ? DEFAULT_NAV : nav), [nav]);
 }
 
 /** A section with the owner's label and icon applied, for the phone More sheet and page headings. */
 export function useSectionLabel(): (section: Section) => string {
   const { nav } = useStudio();
-  return (section) => navLabel(nav, section.id) ?? section.label;
+  return (section) => (STUDIO_RECOVERY ? undefined : navLabel(nav, section.id)) ?? section.label;
 }
