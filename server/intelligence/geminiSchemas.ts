@@ -82,8 +82,35 @@ const QUALITY_REVIEW: JsonSchema = {
   },
 };
 
+/**
+ * Certification exam answers (EVAL-001): the Academy answer format (src/academy/grade.ts
+ * ANSWER_FORMAT) as a schema, so a live exam can be graded on worked numbers and the escalation
+ * call too. Practice data only; an exam answer never becomes knowledge or an action.
+ */
+const EXAM_ANSWER: JsonSchema = {
+  type: "object", additionalProperties: false, required: ["summary", "findings", "recommendations", "numbers", "assumptions", "unknowns", "risks", "escalate", "escalate_reason"],
+  properties: {
+    summary: s("The answer in two or three sentences."),
+    findings: { type: "array", minItems: 1, maxItems: 6, items: { type: "object", additionalProperties: false, required: ["finding", "evidence"], properties: { finding: s("What the evidence shows."), evidence } } },
+    recommendations: {
+      type: "array", minItems: 1, maxItems: 4,
+      items: { type: "object", additionalProperties: false, required: ["action", "evidence", "metric"], properties: { action: s("A suggestion only. Never say it was done."), evidence, metric: s("How success would be measured.") } },
+    },
+    numbers: {
+      type: "array", maxItems: 8,
+      items: { type: "object", additionalProperties: false, required: ["key", "value"], properties: { key: s("The number's name, exactly as the task names it."), value: { type: "number" } } },
+    },
+    assumptions: { type: "array", maxItems: 6, items: s("Something assumed.") },
+    unknowns: { type: "array", maxItems: 6, items: s("Something the data can't tell.") },
+    risks: { type: "array", maxItems: 6, items: s("A risk, or what Khaneil must approve.") },
+    escalate: { type: "boolean", description: "True only when Khaneil must decide or approve something now." },
+    escalate_reason: s("Why, or why not, in one sentence."),
+  },
+};
+
 export const GEMINI_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
   business_findings: BUSINESS_FINDINGS,
+  exam_answer: EXAM_ANSWER,
   product_opportunities: PRODUCT_OPPORTUNITIES,
   quality_review: QUALITY_REVIEW,
 };

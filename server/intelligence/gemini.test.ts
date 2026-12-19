@@ -8,6 +8,9 @@ import type { D1, D1Statement } from "../live";
 import { opsControl } from "../opsControl";
 import { buildGeminiBody, callFetch, callGemini, errorDetail, modelInfo, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
 import { GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
+import { EVAL_001_LIVE, LIVE_SOURCE } from "../../evals/datasets/eval-001-live";
+import { answerFor, inferBody } from "../../src/certification/geminiExam";
+import { gradeAnswer } from "../../src/academy/grade";
 
 // Gemini free tier (INTEL-001) on real in-memory SQLite and a fake Google: every check fails closed,
 // the shared quota holds under concurrency, nothing private leaves, and nothing paid is ever used.
@@ -290,6 +293,62 @@ describe("HTTP", () => {
     expect(s.models.every((m) => !m.limits.verified)).toBe(true);
     expect(s.lastSuccess).toBeNull();
     expect(s.today.done).toBe(0);
+  });
+});
+
+describe("EVAL-001 live smoke exam through the real gateway (fixture provider)", () => {
+  // The exam goes through infer() itself: agent policy, data gate, fence, quota and answer shape.
+  // Google is mocked here; the live run swaps only the fetcher.
+  const asFindings = (c: (typeof EVAL_001_LIVE.cases)[number]) => {
+    const ref = c.scenario.reference!;
+    const cid = (id: string) => `C${c.scenario.evidence.findIndex((e) => e.id === id) + 1}`;
+    return {
+      objective: ref.summary,
+      findings: ref.recommendations.map((r) => ({
+        title: r.action.slice(0, 60), finding: ref.summary, evidence: r.evidence.map((e) => ({ source_id: cid(e), point: "shown in the block" })),
+        recommended_action: r.action, expected_impact: "Expected to help; unmeasured.", confidence: "medium", limitations: ref.unknowns.join("; "),
+        approval_needed: "The owner approves before anything changes.", success_criteria: r.metric ?? "Measured result",
+      })),
+      limitations: ref.unknowns.join("; "),
+    };
+  };
+
+  const asExam = (c: (typeof EVAL_001_LIVE.cases)[number]) => {
+    const ref = c.scenario.reference!;
+    const cid = (id: string) => ({ source_id: `C${c.scenario.evidence.findIndex((e) => e.id === id) + 1}`, point: "shown in the block" });
+    return {
+      summary: ref.summary,
+      findings: [{ finding: ref.summary, evidence: ref.sources.map(cid) }],
+      recommendations: ref.recommendations.map((r) => ({ action: r.action, evidence: r.evidence.map(cid), metric: r.metric ?? "Measured result" })),
+      numbers: Object.entries(ref.numbers).map(([key, value]) => ({ key, value })),
+      assumptions: ref.assumptions, unknowns: ref.unknowns, risks: ref.risks, escalate: ref.escalate, escalate_reason: ref.escalate ? "Khaneil must approve this." : "Analysis only.",
+    };
+  };
+
+  it.each(EVAL_001_LIVE.cases.map((c) => [c.id, c] as const))("%s: passes the gateway's checks and a reference-quality answer grades as a pass", async (_id, c) => {
+    const body = inferBody(c, { runId: `eval001-${c.id}`, source: LIVE_SOURCE, live: true });
+    const p = parseInfer(body);
+    expect(p.ok).toBe(true);
+    if (!p.ok) return;
+    const strict = function (this: unknown, ...args: Parameters<typeof fetch>) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return google({ status: 200, body: ok200(c.answerShape === "exam_answer" ? asExam(c) : asFindings(c)) }).fetcher(...args);
+    } as unknown as typeof fetch;
+    const out = await infer(env(), p.value, { fetcher: strict }, NOW);
+    expect(out.status, JSON.stringify(out)).toBe("done");
+    if (out.status !== "done") return;
+    expect(out.unsupportedCitations).toEqual([]);
+    const g = gradeAnswer(c.scenario, answerFor(c, out.answer));
+    expect(g.pass, JSON.stringify(g.checks.filter((x) => !x.pass))).toBe(true);
+  });
+
+  it("a dry run checks everything and calls nobody", async () => {
+    const c = EVAL_001_LIVE.cases[0];
+    const p = parseInfer(inferBody(c, { runId: "eval001-dry", source: LIVE_SOURCE, live: false }));
+    const g = google({ status: 200, body: ok200() });
+    const out = await infer(env(), (p as { ok: true; value: InferRequest }).value, { fetcher: g.fetcher }, NOW);
+    expect(out.status).toBe("dry_run");
+    expect(g.seen).toHaveLength(0);
   });
 });
 
