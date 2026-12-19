@@ -12,8 +12,9 @@ services:
       - /tmp:size=256m
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 4g
-    cpus: 1.5
+    # Sized per VM by the stack (/etc/atlas/runtime.conf): 4g and 1.5 on Ampere A1, 640m and 0.9 on the 1 GB Micro.
+    mem_limit: ${ATLAS_WORKER_MEM_LIMIT:-4g}
+    cpus: ${ATLAS_WORKER_CPUS:-1.5}
     pids_limit: 256
     stop_grace_period: 120s
     # Disk use is measured on the VM's root filesystem through this one read-only folder. CPU, memory and
