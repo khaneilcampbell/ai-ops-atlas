@@ -1,0 +1,1 @@
+- 2026-12-19 · Atlas Studio groundwork: the sidebar can now follow your own order, names, icons and hidden tabs, saved on this Mac with full history and undo. Nothing changes until the Studio editor arrives in the next update (#PR)

@@ -79,6 +79,7 @@ number arrive when that PR merges.
 | AI observability (redacted telemetry copy to Langfuse) | Atlas's own records (`mission_events`, `agent_runs`, `intelligence_log`); never Langfuse. Allow-list, redaction, sampling and derived trace ids in `src/observability/` | `fromMissionMessage`, `fromGatewayCall`, `server/observability/langfuse.ts` `observe` (off unless `ATLAS_TELEMETRY=on`); see `docs/observability/README.md` |
 | Agent certification (exam rubric, certificates, autonomy eligibility) | computed from Academy assessments and verified production work; never stored, never grants | `src/certification/` `scoreExam`, `certify`, `standing`, `autonomyEligibility`; evals in `evals/promptfoo/` |
 | Hosting, spend caps | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | those modules |
+| Owner's navigation presentation (Atlas Studio: sidebar order, labels, icons, hidden) | `atlas:studio` revisions over the repository defaults in `lib/sections.ts`; never grants or adds pages | `src/studio/` `useSidebar`, `validateNav`, `StudioStore`; see `docs/studio/README.md` |
 | Device-only records | one `localStorage` key per store (`atlas:tasks`, `atlas:workflow-runs`, ...) | each store's class over `lib/storage.ts` `localStorageBackend` |
 | Shared records | Postgres schema `atlas` (`db/migrations/`), D1 `LIVE` | `server/data/`, `server/*.ts`; page via `/api/*` |
 | Secrets | Mac Keychain; Pages secrets | `src-tauri/src/secrets.rs`; `env` in `server/` |
