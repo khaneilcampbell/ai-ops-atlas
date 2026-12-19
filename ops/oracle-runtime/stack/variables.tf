@@ -107,3 +107,13 @@ variable "worker_concurrency" {
     error_message = "Start at 2 jobs at a time at most; raise only after a week of real measurements."
   }
 }
+
+# ATLAS-INTEL-001: build the worker from Dockerfile.crew (adds Python and CrewAI, about 600 MB more disk) and let
+# it run research.product_intelligence jobs. Needs Dockerfile.crew on main (PR #775) before it is switched on.
+# The site has its own switch too, so this alone never runs a crew. Read when a VM is built, so set it in the
+# same Apply as a shape change (or that VM keeps its old setting).
+variable "crew_runtime" {
+  type        = bool
+  description = "Turn on CrewAI crew jobs on this worker. Leave false until Khaneil approves the crew pilot."
+  default     = false
+}
