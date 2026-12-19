@@ -22,4 +22,6 @@ umask 077
   echo "ATLAS_SITE_URL=$ATLAS_SITE_URL"
   echo "ATLAS_WORKER_ID=$ATLAS_WORKER_ID"
   echo "ATLAS_WORKER_CONCURRENCY=$ATLAS_WORKER_CONCURRENCY"
+  # ATLAS-INTEL-001: the CrewAI job runs only when runtime.conf sets this to "on" (default off).
+  echo "ATLAS_CREW_RUNTIME=${ATLAS_CREW_RUNTIME:-off}"
 } > "$out"

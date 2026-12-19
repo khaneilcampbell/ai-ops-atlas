@@ -112,7 +112,13 @@ export const SYSTEM_RULES = [
 
 // ── Request ────────────────────────────────────────────────────────────────
 
-export type ContextItem = { kind: "memory"; id: string } | { kind: "public"; source: string; text: string };
+/**
+ * `aggregate` is counts and states that Atlas's own code computed from its records (server/runtime/crew.ts
+ * opsAggregate), never text from a caller: parseInferRequest refuses it, so the public infer route can't
+ * send it. Only an agent whose GEMINI_PILOT policy says maxClass "aggregate" may send it (Khaneil's
+ * decision for the Andre + Connor crew, ATLAS-INTEL-001).
+ */
+export type ContextItem = { kind: "memory"; id: string } | { kind: "public"; source: string; text: string } | { kind: "aggregate"; source: string; text: string };
 
 export interface InferRequest {
   agent: string;
@@ -184,7 +190,7 @@ export async function resolveContext(items: ContextItem[], loadMemory: (ids: str
   const out: ResolvedContext[] = [];
   for (const [n, item] of items.entries()) {
     const id = `C${n + 1}`;
-    if (item.kind === "public") {
+    if (item.kind === "public" || item.kind === "aggregate") {
       out.push({ id, source: item.source, text: item.text });
       continue;
     }
@@ -472,7 +478,9 @@ export async function infer(env: GeminiEnv, r: InferRequest, deps: InferDeps = {
   const stop = await stopRefusal(db);
   if (stop) return no("denied", stop, model);
 
-  // 3. Context: provably public, nothing personal or secret, within the agent's size.
+  // 3. Context: provably public (or Atlas-computed counts for an agent allowed them), nothing personal or
+  // secret, within the agent's size.
+  if (r.context.some((c) => c.kind === "aggregate") && policy.maxClass !== "aggregate") return no("denied", `${r.agent} may send only public pages to Gemini, not Atlas's record counts.`, model);
   let resolved: ResolvedContext[];
   try {
     const rc = await resolveContext(r.context, deps.loadMemory ?? (async () => { throw new Error("no memory reader"); }));
