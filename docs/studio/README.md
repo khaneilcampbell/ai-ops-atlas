@@ -62,8 +62,8 @@ Code: `src/studio/navigation.ts` (schema, validation, typed edits, diff), `histo
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
-| A Foundation | discovery, config contract, validation, revisions, conflict check, recovery, sidebar reads the config | built (this PR) |
-| B Workspace editor | Settings > Atlas Studio: reorder, rename, icon, hide/restore, undo/redo, history, restore | waiting on Khaneil's layout pick |
+| A Foundation | discovery, config contract, validation, revisions, conflict check, recovery, sidebar reads the config | built (#772) |
+| B Workspace editor | Settings > Atlas Studio (layout B, picked 2026-12-19): reorder by drag, arrows or Option+↑/↓, rename, icon, hide/restore, undo/redo (⌘Z, ⌘⇧Z), history with compare and restore, conflict card | built (stacked PR on #772) |
 | C Visual editors | dashboard layouts; city editing (see §5) | not started |
 | D Sync | workspace scope in Postgres via the Mac (sync key), conflicts, GitHub publishing through `agent_config.rs` | needs approval: new write route and a new Rust change kind (high risk) |
 | E Low-code pages | declarative pages from existing components, read-only bindings | not started |

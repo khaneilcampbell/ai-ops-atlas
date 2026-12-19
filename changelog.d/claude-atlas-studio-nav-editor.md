@@ -1,0 +1,1 @@
+- 2026-12-19 · New Settings → Atlas Studio tab: reorder, rename, re-icon and hide sidebar tabs yourself, with undo, redo, history and one-tap restore. Saved on this device; Settings always stays visible (#PR)

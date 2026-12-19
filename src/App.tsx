@@ -52,6 +52,7 @@ const TaskCenterView = lazy(() => import("./views/tasks/TaskCenter").then((m) =>
 const WorkflowIntelligenceView = lazy(() => import("./views/workflows/WorkflowIntelligence").then((m) => ({ default: m.WorkflowIntelligenceView })));
 const BusinessView = lazy(() => import("./views/business/Business").then((m) => ({ default: m.BusinessView })));
 const AtlasApiView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasApiView })));
+const AtlasStudioView = lazy(() => import("./views/studio/AtlasStudio").then((m) => ({ default: m.AtlasStudioView })));
 const AtlasIntelligenceView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasIntelligenceView })));
 
 /** On a phone the bar holds these four plus More; the other sections open from the More sheet. */
@@ -255,6 +256,7 @@ export default function App() {
           {(view === "api-costs" || view === "api-github") && <IntelligenceView only="costs" />}
           {view === "settings" && <SettingsView part="connections" />}
           {view === "preferences" && <SettingsView part="preferences" />}
+          {view === "studio" && <AtlasStudioView />}
           </Suspense>
         </ErrorBoundary>
       </main>

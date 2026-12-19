@@ -24,7 +24,7 @@ export const PLACE_TEXT: Record<string, PlaceText> = {
   automations: { what: "The fixed workflows (n8n and GitHub) that agents own and run.", how: "Check what ran, what failed and which agent owns each one. Listed here does not mean switched on." },
   intel: { what: "What Atlas knows: a map of how every part connects, this guide, project data, engineering reviews, repositories, activity and API spend.", how: "Use the tabs above. Everything here is read-only." },
   grid: { what: "All projects as a grid of cards, for a quick health check across everything.", how: "Scan for red or amber, then open the card." },
-  settings: { what: "Connections (GitHub, website sync, n8n) and your preferences such as time zone and map navigation.", how: "Connect a service once here; every tab then reads from it." },
+  settings: { what: "Connections (GitHub, website sync, n8n), your preferences such as time zone and map navigation, and Atlas Studio for arranging the sidebar.", how: "Connect a service once here; every tab then reads from it." },
   library: { what: "The Output Library: every report and file your agents produced.", how: "Open it from the Library button on the map toolbar, or inside the Atlas Library." },
 };
 
@@ -42,6 +42,7 @@ export const TAB_TEXT: Record<string, string> = {
   "intel-api": "Claude spend against its budget and GitHub requests against the hourly limit.",
   settings: "Connect GitHub, website sync and n8n.",
   preferences: "Time zone, map navigation, performance and other personal settings.",
+  studio: "Atlas Studio: arrange the sidebar (order, names, icons, hidden tabs) with undo, history and restore. Saved on this device; changes nothing but how the sidebar looks.",
 };
 
 /** Agents and Automations page tabs. Tabs from pull requests not yet on main are written ahead and

@@ -137,21 +137,20 @@ function sectionById(id: string): Section {
 export interface ResolvedNavItem {
   section: Section;
   hidden: boolean;
-  /** True when label, icon or place differ from the repository. */
+  /** True when the label or icon differs from the repository (order shows for itself). */
   customized: boolean;
   locked: boolean;
 }
 
 /** The sidebar as the owner set it: every section (hidden ones flagged), with labels and icons applied. */
 export function resolveNav(config: NavConfig): ResolvedNavItem[] {
-  const defaults = normalizeNav(DEFAULT_NAV).map((i) => i.id);
-  return normalizeNav(config).map((item, n) => {
+  return normalizeNav(config).map((item) => {
     const base = sectionById(item.id);
     const section: Section = { ...base, label: item.label ?? base.label, icon: item.icon ?? base.icon };
     return {
       section,
       hidden: !!item.hidden,
-      customized: !!item.label || !!item.icon || defaults[n] !== item.id,
+      customized: !!item.label || !!item.icon,
       locked: LOCKED_IDS.includes(item.id),
     };
   });

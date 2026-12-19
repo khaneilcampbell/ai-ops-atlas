@@ -25,7 +25,7 @@ export const SECTIONS: Section[] = [
   // Labelled Auto in the sidebar; the page itself is still Automations.
   { id: "automations", label: "Auto", icon: "network", tabs: [{ view: "automations", label: "Automations" }] },
   { id: "intel", label: "Intel", icon: "spark", tabs: [{ view: "explorer", label: "Explorer" }, { view: "guide", label: "Overview" }, { view: "intel", label: "Intelligence" }, { view: "review", label: "Engineering Review" }, { view: "repos", label: "Repositories" }, { view: "activity", label: "Activity" }, { view: "intel-api", label: "API" }] },
-  { id: "settings", label: "Settings", icon: "settings", tabs: [{ view: "settings", label: "Connections" }, { view: "preferences", label: "Preferences" }] },
+  { id: "settings", label: "Settings", icon: "settings", tabs: [{ view: "settings", label: "Connections" }, { view: "preferences", label: "Preferences" }, { view: "studio", label: "Atlas Studio" }] },
 ];
 
 /** The sections the left sidebar lists; Mission Control and Business open from the top switch. */

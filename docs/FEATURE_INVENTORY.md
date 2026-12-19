@@ -25,7 +25,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Capability | UI | Logic | State | Records / Outside |
 | --- | --- | --- | --- | --- |
 | App shell, sections and tabs (Map, Projects, Mission, Grid, Business, Tasks, Agents, Auto, Intel, Settings; Hub removed 2026-12-17) | `App.tsx`, `components/ViewSwitch` | `lib/sections.ts` | context `view`; tab memory per session | none |
-| Atlas Studio (owner's sidebar order, labels, icons, hidden; revisions, undo/redo, recovery) | `App.tsx` sidebar and phone More sheet (editor screen to come) | `studio/navigation.ts`, `studio/history.ts`, `studio/store.ts` (`docs/studio/README.md`) | `atlas:studio` | none |
+| Atlas Studio (owner's sidebar order, labels, icons, hidden; revisions, undo/redo, recovery) | Settings → Atlas Studio `views/studio/AtlasStudio.tsx`; `App.tsx` sidebar and phone More sheet | `studio/navigation.ts`, `studio/history.ts`, `studio/store.ts` (`docs/studio/README.md`) | `atlas:studio` | none |
 | Global search | `App.tsx` `GlobalSearch` | `lib/search.ts`, `lib/financialSearch.ts` | context | none |
 | Catalog load (projects, agents, buildings) | n/a | `catalog/reader.ts`, `catalog/parse.ts`, `catalog/types.ts` | context `catalog` | `catalog/*.yaml`, `catalog/workspace/*.yaml` (bundled at build) |
 | GitHub sync (repos, runs, PRs, releases) and sync-health pill | header in `App.tsx` | `github/transport.ts`, `fetchRepo.ts`, `discover.ts`, `pulls.ts`, `lib/derive.ts`, `lib/syncStatus` | `atlas:repoCache`, `atlas:etags`, `atlas:discovery`, `atlas:uncataloged` | GitHub REST: Mac via Rust `github.rs` (allowlisted GETs), web via `functions/api/github` |

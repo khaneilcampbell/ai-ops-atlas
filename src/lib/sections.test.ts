@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { View } from "../state";
 import { SECTIONS, SIDEBAR_SECTIONS, sectionEntry, sectionOf, tabOf } from "./sections";
 
-const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer"];
+const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio"];
 
 describe("sidebar sections", () => {
   it("lists the sidebar sections with their pages in order", () => {
@@ -14,7 +14,7 @@ describe("sidebar sections", () => {
       ["Tasks", ["Tasks"]],
       ["Intel", ["Explorer", "Overview", "Intelligence", "Engineering Review", "Repositories", "Activity", "API"]],
       ["Grid", ["Grid"]],
-      ["Settings", ["Connections", "Preferences"]],
+      ["Settings", ["Connections", "Preferences", "Atlas Studio"]],
     ]);
   });
 
