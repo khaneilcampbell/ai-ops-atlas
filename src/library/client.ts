@@ -15,8 +15,8 @@ export function libraryAvailability(): LibraryAvailability {
   return { ok: false, message: "The Library reads from the hosted site. A plain local preview has no site to ask (npm run preview:library shows development examples)." };
 }
 
-/** Retry and reconcile change the Library, so only the signed-in web page offers them. */
-export const canChangeLibrary = (): boolean => !isTauri();
+/** Retry, restore, recategorize and archive: the signed-in web page, or the Mac app after Touch ID (reconcile stays on the page). */
+export const canChangeLibrary = (): boolean => true;
 
 /** Calls a Rust command of the Mac app. Tests pass their own. */
 export type Ask = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -63,17 +63,33 @@ export function fetchOutputs(q: ListQuery & { projectAgents?: string[] }, signal
 export const fetchOutput = (id: string, signal?: AbortSignal, ask: Ask = invokeCommand) =>
   isTauri() ? fromApp<OutputDetail>(ask, "library_output", { id }, signal) : getJson<OutputDetail>(`/api/outputs/${encodeURIComponent(id)}`, { signal });
 
-export const retryOutput = (id: string, version: number) => getJson<{ storage?: string; message?: string }>(`/api/outputs/${encodeURIComponent(id)}/versions/${version}/retry`, { method: "POST" });
+/**
+ * One Library change: the page's /api/outputs route, or in the Mac app the same change through the
+ * Rust shell (Touch ID, then the website sync key to /api/hooks/app/library/<sub>).
+ */
+async function change<T>(sub: string, body: unknown, reason: string, ask: Ask = invokeCommand): Promise<T> {
+  if (isTauri()) {
+    let out: { status: number; body: unknown } | null;
+    try {
+      out = (await ask("live_owner_act", { path: `library/${sub}`, body: body ?? {}, reason, idempotencyKey: null })) as { status: number; body: unknown } | null;
+    } catch (e) {
+      throw appError(e);
+    }
+    if (out == null) throw new Error(WEBSITE_SYNC_OFF);
+    const b = (out.body ?? {}) as T & { message?: string };
+    if (out.status < 200 || out.status >= 300) throw new Error(b.message ?? `The site answered ${out.status}.`);
+    return b;
+  }
+  return getJson<T>(`/api/outputs/${sub}`, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+}
 
-const postJson = <T,>(path: string, body?: unknown) =>
-  getJson<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-
-/** A person's category correction (web page only; needs migration 0002 on the site). `null` clears it. */
-export const correctCategory = (id: string, category: string | null) => postJson<{ category: string | null }>(`/api/outputs/${encodeURIComponent(id)}/category`, { category });
-/** Archive or unarchive an output (web page only; needs migration 0002). Nothing is deleted. */
-export const archiveOutput = (id: string, archived: boolean) => postJson<{ archived: boolean }>(`/api/outputs/${encodeURIComponent(id)}/archive`, { archived });
-/** Restores a version by adding a new version with the same bytes (web page only). */
-export const restoreOutputVersion = (id: string, version: number) => postJson<{ version?: number; message?: string }>(`/api/outputs/${encodeURIComponent(id)}/versions/${version}/restore`);
+export const retryOutput = (id: string, version: number, ask?: Ask) => change<{ storage?: string; message?: string }>(`${encodeURIComponent(id)}/versions/${version}/retry`, undefined, "retry saving this file", ask);
+/** A person's category correction (needs migration 0002 on the site). `null` clears it. */
+export const correctCategory = (id: string, category: string | null, ask?: Ask) => change<{ category: string | null }>(`${encodeURIComponent(id)}/category`, { category }, "change this output's category", ask);
+/** Archive or unarchive an output (needs migration 0002). Nothing is deleted. */
+export const archiveOutput = (id: string, archived: boolean, ask?: Ask) => change<{ archived: boolean }>(`${encodeURIComponent(id)}/archive`, { archived }, archived ? "archive this output" : "restore this output from the archive", ask);
+/** Restores a version by adding a new version with the same bytes. */
+export const restoreOutputVersion = (id: string, version: number, ask?: Ask) => change<{ version?: number; message?: string }>(`${encodeURIComponent(id)}/versions/${version}/restore`, undefined, `restore version ${version}`, ask);
 
 /** Largest file the browser reads whole for a workbook or document preview. */
 export const MAX_PARSE_BYTES = 15 * 1024 * 1024;
@@ -97,7 +113,7 @@ export async function fetchFileBytes(id: string, version: number, signal?: Abort
  */
 let reconciling: Promise<{ created: number } | null> | null = null;
 export function reconcileReportsOnce(): Promise<{ created: number } | null> {
-  if (!canChangeLibrary()) return Promise.resolve(null);
+  if (isTauri()) return Promise.resolve(null); // reconcile stays on the signed-in page
   reconciling ??= getJson<{ created: number }>("/api/outputs/reconcile", { method: "POST" }).catch(() => null);
   return reconciling;
 }

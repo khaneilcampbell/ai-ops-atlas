@@ -35,5 +35,6 @@ export const sampleProposal = (over: Record<string, unknown> = {}) => ({
   verificationMethod: "Atlas reads the pull request and its checks from GitHub with its own read-only token.",
   reassessIf: ["The page content changes."],
   expiresInDays: 7,
+  noGoalReason: "the test proposal stands alone.",
   ...over,
 });

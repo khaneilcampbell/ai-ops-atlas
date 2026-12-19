@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { backoffMinutes, settledVerdict, MAX_ATTEMPTS } from "../../src/data/memory";
-import { forAgent, forOwner, type DataEnv } from "../data/api";
+import { appWriteRoute, forAgent, forApp, forOwner, writeForApp, type DataEnv } from "../data/api";
 import { withDb, type Db } from "../data/db";
 import { judge } from "./service";
 
@@ -420,5 +420,33 @@ describe("intelligence gateway: approved memory in, findings out unverified", ()
     expect(saved.json.memory.content).not.toContain("sales@example.com");
     // A source the search never returned isn't trusted: that finding is filed against the run instead.
     expect(writes[1].source).toEqual({ kind: "agent", ref: "task-writer gateway run n8n-2101" });
+  });
+});
+
+// The Mac app reviews memory with the website sync key (after Touch ID there), through the same owner route.
+describe("memory from the Mac app", () => {
+  const SYNC = "s".repeat(40);
+  const env: DataEnv = { ...ENV, USAGE_SYNC_TOKEN: SYNC };
+  const review = async (id: string, key: string | null, body: unknown, method = "POST") => {
+    const req = new Request(`${BASE}/api/hooks/app/memory/${id}/review`, { method, body: method === "POST" ? JSON.stringify(body) : undefined, headers: { "content-type": "application/json", ...idem(), ...(key ? { authorization: `Bearer ${key}` } : {}) } });
+    const res = await writeForApp(req, env, `memory/${id}/review`, deps());
+    return { status: res.status, json: (await res.json()) as J };
+  };
+
+  it("verifies one memory with the sync key and refuses a wrong key, a bad id or a GET", async () => {
+    const id = (await agent("POST", "memory", lesson(), idem())).json.memory.id as string;
+    expect((await review(id, null, { action: "verify" })).status).toBe(401);
+    expect((await review(id, KEY, { action: "verify" })).status).toBe(401);
+    expect((await review("nope", SYNC, { action: "verify" })).status).toBe(404);
+    expect((await review(id, SYNC, {}, "GET")).status).toBe(405);
+    const ok = await review(id, SYNC, { action: "verify" });
+    expect(ok.status).toBe(200);
+    for (const [path, route] of [["memory", "memory"], [`memory/${id.toUpperCase()}/review`, `memory/${id}/review`], [`memory/intake/${id}/decide`, `memory/intake/${id}/decide`], [`memory/intake/${id}/revoke`, `memory/intake/${id}/revoke`], ["memory/intake", "memory/intake"], ["strategy/LS-001/confirm", "strategy/LS-001/confirm"], ["strategy/LS-001/measurements", "strategy/LS-001/measurements"], ["strategy/decisions", "strategy/decisions"], [`strategy/decisions/${id}/outcome`, `strategy/decisions/${id}/outcome`], ["objectives/BJR-003/activate", "objectives/BJR-003/activate"]])
+      expect(appWriteRoute(path), path).toBe(route);
+    for (const bad of ["", "memory/prepare", "memory/academy/sync", `memory/intake/${id}/delete`, `memory/${id}/review/x`, "records/tasks", "runs", "strategy/charter", "strategy/ls-001/confirm", "strategy/LS-001/delete", "strategy/decisions/x/outcome", "strategy/LS-001/registry", "objectives/BJR-003", "approvals"])
+      expect(appWriteRoute(bad), bad).toBeNull();
+    const read = await forApp(new Request(`${BASE}/api/hooks/app/memory/agents/${AGENT}`, { headers: { authorization: `Bearer ${SYNC}` } }), env, deps(), `memory/agents/${AGENT}`);
+    expect(read.status).toBe(200);
+    expect(JSON.stringify(await read.json())).toContain(id);
   });
 });

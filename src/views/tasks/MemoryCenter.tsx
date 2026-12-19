@@ -2,7 +2,7 @@ import "../../styles/memory-center.css";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../components/Icon";
-import { askMemoryRemote, canDecide, correctMemory, reviewMemory, useMemoryCenter, type MemoryCenterState } from "../../data/client";
+import { askMemoryRemote, canReviewMemory, correctMemory, reviewMemory, useMemoryCenter, type MemoryCenterState } from "../../data/client";
 import {
   KNOWLEDGE_AREA_LABEL,
   KNOWLEDGE_AREAS,
@@ -31,7 +31,7 @@ import { formatDateTime, formatDay } from "../../lib/timezone";
 // The Memory Intelligence Center, opened full screen from the Task Center's "Agent memory" section
 // (no new tab). Journey layout (Khaneil's pick, 2026-12-07): three plain answers on top, numbered
 // steps, details folded. Every number comes from GET /api/data/memory/center; nothing is estimated.
-// Approve / Correct / Reject / Archive only on the web page, and only Khaneil can use them.
+// Approve / Correct / Reject / Archive on the web page and in the Mac app (Touch ID), only for Khaneil.
 
 type Tab = "overview" | "review" | "all" | "ask";
 /** Older than this, the page says the data may be stale and offers a refresh. */
@@ -325,7 +325,7 @@ function IssueList({ rows, issues, refresh }: { rows: CenterMemory[]; issues: Me
 function IssueRow({ x, title, other, refresh }: { x: MemoryIssue; title: string; other: string | null; refresh: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const decide = canDecide();
+  const decide = canReviewMemory();
   const archiveCopies = async () => {
     setBusy(true);
     setMsg(null);
@@ -570,7 +570,7 @@ function Actions({ m, refresh }: { m: CenterMemory; refresh: () => void }) {
   const [fixing, setFixing] = useState(false);
   const [title, setTitle] = useState(readableTitle(m).text.slice(0, 160));
   const [content, setContent] = useState(m.content);
-  if (!canDecide()) return m.source_url ? <a className="btn ghost small" href={m.source_url} target="_blank" rel="noreferrer">Evidence ↗</a> : null;
+  if (!canReviewMemory()) return m.source_url ? <a className="btn ghost small" href={m.source_url} target="_blank" rel="noreferrer">Evidence ↗</a> : null;
   const run = async (fn: () => Promise<{ ok: boolean; message: string }>) => {
     setBusy(true);
     setMsg(null);

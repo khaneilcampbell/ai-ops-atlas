@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { reviewMemory } from "../../data/client";
+import { canReviewMemory, reviewMemory } from "../../data/client";
 import { useIntel } from "../../intelligence/app";
 import { propose, reviewProposal, rollback, suggest } from "../../intelligence/improvement";
 import { PROPOSAL_LABEL } from "../../intelligence/types";
@@ -191,14 +191,18 @@ export function LearningConsole({ missions, state }: { missions: MissionsState; 
                     {l.missionCode ? ` · ${l.missionCode}` : ""}
                   </b>
                   <span className="selectable">{l.content.split("\n").slice(0, 3).join(" · ")}</span>
-                  <span className="icore-learn-btns">
-                    <button type="button" disabled={busyId === l.id} onClick={() => decideLesson(l.id, "verify")}>
-                      Verify
-                    </button>
-                    <button type="button" className="ghost" disabled={busyId === l.id} onClick={() => decideLesson(l.id, "retire")}>
-                      Dismiss
-                    </button>
-                  </span>
+                  {canReviewMemory() ? (
+                    <span className="icore-learn-btns">
+                      <button type="button" disabled={busyId === l.id} onClick={() => decideLesson(l.id, "verify")}>
+                        Verify
+                      </button>
+                      <button type="button" className="ghost" disabled={busyId === l.id} onClick={() => decideLesson(l.id, "retire")}>
+                        Dismiss
+                      </button>
+                    </span>
+                  ) : (
+                    <small className="icore-exec-meta">Verify or dismiss on the Atlas web page or in the Mac app.</small>
+                  )}
                 </li>
               ))}
             </ul>
@@ -206,7 +210,7 @@ export function LearningConsole({ missions, state }: { missions: MissionsState; 
             <p className="icore-exec-meta">
               {server
                 ? 'No lesson waits for you. Agents hand them in as "Lesson:", "Challenge:" or "Improvement:" lines in their reports from live missions.'
-                : "Lessons from live missions show on the Atlas web page."}
+                : "Lessons from live missions show on the hosted Atlas page and in the Mac app."}
             </p>
           )}
         </li>
@@ -228,7 +232,7 @@ export function LearningConsole({ missions, state }: { missions: MissionsState; 
               </span>
             </div>
           ) : (
-            <p className="icore-exec-meta">The memory counts show on the Atlas web page.</p>
+            <p className="icore-exec-meta">{learning.state === "off" || learning.state === "error" ? learning.message : "Loading the memory counts…"}</p>
           )}
         </li>
 

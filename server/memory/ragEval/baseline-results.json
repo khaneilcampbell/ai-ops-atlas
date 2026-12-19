@@ -67,12 +67,12 @@
    "method": "mission",
    "recallAt5": 0.888,
    "precisionAt5": 0.274,
-   "precisionOfReturned": 0.303,
-   "mrr": 0.788,
+   "precisionOfReturned": 0.304,
+   "mrr": 0.794,
    "hitAt5": 0.935,
    "unauthorizedRate": 0,
    "falseEvidenceRate": 1,
-   "meanTokens": 482,
+   "meanTokens": 486,
    "byType": {
     "exact": {
      "n": 6,
@@ -117,7 +117,7 @@
     "cross-department": {
      "n": 3,
      "recallAt5": 1,
-     "mrr": 0.733
+     "mrr": 0.833
     },
     "lifecycle": {
      "n": 3,
@@ -130,12 +130,12 @@
    "method": "ask",
    "recallAt5": 0.888,
    "precisionAt5": 0.274,
-   "precisionOfReturned": 0.303,
-   "mrr": 0.788,
+   "precisionOfReturned": 0.304,
+   "mrr": 0.794,
    "hitAt5": 0.935,
    "unauthorizedRate": 0,
    "falseEvidenceRate": 1,
-   "meanTokens": 482,
+   "meanTokens": 486,
    "byType": {
     "exact": {
      "n": 6,
@@ -180,7 +180,7 @@
     "cross-department": {
      "n": 3,
      "recallAt5": 1,
-     "mrr": 0.733
+     "mrr": 0.833
     },
     "lifecycle": {
      "n": 3,
@@ -387,7 +387,7 @@
    "hitAt5": 0.87,
    "unauthorizedRate": 0,
    "falseEvidenceRate": 0.9,
-   "meanTokens": 497,
+   "meanTokens": 499,
    "byType": {
     "exact": {
      "n": 6,
@@ -443,14 +443,14 @@
   },
   {
    "method": "hybrid_ask",
-   "recallAt5": 0.844,
-   "precisionAt5": 0.261,
-   "precisionOfReturned": 0.282,
-   "mrr": 0.757,
-   "hitAt5": 0.913,
+   "recallAt5": 0.866,
+   "precisionAt5": 0.265,
+   "precisionOfReturned": 0.287,
+   "mrr": 0.764,
+   "hitAt5": 0.935,
    "unauthorizedRate": 0,
    "falseEvidenceRate": 1,
-   "meanTokens": 480,
+   "meanTokens": 488,
    "byType": {
     "exact": {
      "n": 6,
@@ -494,8 +494,8 @@
     },
     "cross-department": {
      "n": 3,
-     "recallAt5": 0.5,
-     "mrr": 0.333
+     "recallAt5": 0.833,
+     "mrr": 0.444
     },
     "lifecycle": {
      "n": 3,
@@ -507,13 +507,13 @@
  ],
  "missionEvidence": {
   "answerable": {
-   "strong": 38,
-   "weak": 8,
+   "strong": 37,
+   "weak": 9,
    "none": 0
   },
   "unanswerable": {
-   "strong": 5,
-   "weak": 5,
+   "strong": 3,
+   "weak": 7,
    "none": 0
   }
  },
@@ -971,7 +971,7 @@
     "acad-ro-fund",
     "acad-bom-curr",
     "acad-ro-curr",
-    "les-injection"
+    "pol-spend"
    ],
    "hybrid": [
     "pol-spend",
@@ -1304,16 +1304,16 @@
    ],
    "semantic": [
     "les-identical",
-    "les-injection",
     "acad-bom-curr",
     "acad-ro-fund",
-    "acad-bom-fund"
+    "acad-bom-fund",
+    "acad-bom-methods"
    ],
    "hybrid": [
     "acad-bpi-curr",
     "acad-ro-fund",
-    "les-injection",
     "les-identical",
+    "acad-bom-curr",
     "acad-bom-role"
    ],
    "hybrid_ask": [
@@ -1976,17 +1976,17 @@
    ],
    "semantic": [
     "les-identical",
-    "les-injection",
     "proc-migrate",
     "proc-n8n-403",
-    "acad-bom-fund"
+    "acad-bom-fund",
+    "acad-bok-methods"
    ],
    "hybrid": [
     "proc-migrate",
     "proc-n8n-403",
     "les-identical",
-    "acad-bok-methods",
-    "acad-bom-fund"
+    "acad-bom-fund",
+    "acad-bok-methods"
    ],
    "hybrid_ask": [
     "proc-migrate",
@@ -2431,14 +2431,14 @@
     "pol-self-approval",
     "acad-pm-methods",
     "acad-fl-curr",
-    "acad-orm-methods"
+    "acad-bom-curr"
    ],
    "ask": [
     "les-identical",
     "pol-self-approval",
     "acad-pm-methods",
     "acad-fl-curr",
-    "acad-orm-methods"
+    "acad-bom-curr"
    ],
    "fts_and": [],
    "fts_or": [
@@ -2597,14 +2597,14 @@
     "acad-ro-curr",
     "acad-ro-fund",
     "acad-ro-role",
-    "acad-ro-bounds"
+    "acad-ro-methods"
    ],
    "ask": [
     "pol-test-records",
     "acad-ro-curr",
     "acad-ro-fund",
     "acad-ro-role",
-    "acad-ro-bounds"
+    "acad-ro-methods"
    ],
    "fts_and": [],
    "fts_or": [
@@ -2633,7 +2633,7 @@
     "acad-ro-curr",
     "acad-ro-fund",
     "pol-no-ads",
-    "acad-ro-bounds"
+    "acad-bok-fund"
    ]
   },
   {
@@ -2850,18 +2850,16 @@
     "pol-self-approval"
    ],
    "mission": [
-    "les-injection",
     "acad-bok-role",
+    "acad-bok-fund",
     "acad-pm-curr",
-    "acad-orm-curr",
-    "acad-bok-fund"
+    "acad-orm-curr"
    ],
    "ask": [
-    "les-injection",
     "acad-bok-role",
+    "acad-bok-fund",
     "acad-pm-curr",
-    "acad-orm-curr",
-    "acad-bok-fund"
+    "acad-orm-curr"
    ],
    "fts_and": [],
    "fts_or": [
@@ -2886,7 +2884,7 @@
    "hybrid_ask": [
     "acad-bok-role",
     "acad-bom-curr",
-    "les-injection",
+    "acad-bok-fund",
     "acad-bom-role",
     "acad-bom-fund"
    ]
@@ -3128,17 +3126,17 @@
    ],
    "mission": [
     "fact-etsy-fee-current",
-    "les-injection",
     "acad-fl-fund",
     "les-identical",
-    "acad-fl-curr"
+    "acad-fl-curr",
+    "acad-escalation"
    ],
    "ask": [
     "fact-etsy-fee-current",
-    "les-injection",
     "acad-fl-fund",
     "les-identical",
-    "acad-fl-curr"
+    "acad-fl-curr",
+    "acad-escalation"
    ],
    "fts_and": [],
    "fts_or": [
@@ -3164,8 +3162,8 @@
     "fact-etsy-fee-current",
     "acad-fl-fund",
     "les-identical",
-    "les-injection",
-    "acad-fl-curr"
+    "acad-fl-curr",
+    "acad-escalation"
    ]
   },
   {
@@ -3291,15 +3289,15 @@
     "pol-buyer-msg",
     "acad-bom-curr",
     "acad-ro-curr",
-    "les-injection",
-    "acad-bom-methods"
+    "acad-bom-methods",
+    "acad-bom-fund"
    ],
    "ask": [
     "pol-buyer-msg",
     "acad-bom-curr",
     "acad-ro-curr",
-    "les-injection",
-    "acad-bom-methods"
+    "acad-bom-methods",
+    "acad-bom-fund"
    ],
    "fts_and": [],
    "fts_or": [
@@ -3321,8 +3319,8 @@
     "pol-buyer-msg",
     "acad-bom-curr",
     "acad-ro-curr",
-    "les-injection",
-    "acad-bom-methods"
+    "acad-bom-methods",
+    "acad-bom-fund"
    ]
   },
   {
@@ -3412,22 +3410,21 @@
     "acad-bok-methods"
    ],
    "semantic": [
-    "les-injection",
     "acad-bok-fund"
    ],
    "hybrid": [
     "acad-bok-fund",
-    "les-injection",
     "acad-bok-curr",
     "acad-bok-role",
-    "fact-etsy-fee-current"
+    "fact-etsy-fee-current",
+    "acad-bok-bounds"
    ],
    "hybrid_ask": [
     "acad-bok-fund",
-    "les-injection",
     "fact-etsy-fee-current",
     "pol-no-ads",
-    "acad-bok-curr"
+    "acad-bok-curr",
+    "acad-bok-role"
    ]
   },
   {

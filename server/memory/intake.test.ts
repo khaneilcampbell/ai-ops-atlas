@@ -3,6 +3,9 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { forAgent, forOwner, type DataEnv } from "../data/api";
 import type { Db } from "../data/db";
+import type { OutputVersion } from "../../src/library/model";
+import { libraryIntakeRequest, libraryKnowledgeState } from "../../src/library/toKnowledge";
+import { memoryForMission } from "./center";
 
 // Knowledge intake (migration 0020, server/memory/intake.ts) against PGlite with 0001, 0003 and 0020
 // applied. Synthetic passages only: no real conversation reaches a test.
@@ -206,6 +209,45 @@ describe("knowledge intake routes", () => {
     expect(list.json.candidates[0].retired_at).toBeTruthy();
     const pendingId = await queueOne("Benjaire product pages on the website should show the Etsy price.");
     expect((await owner("POST", `memory/intake/${pendingId}/revoke`, {})).status).toBe(404);
+  });
+
+  it("a Library report reaches mission memory only through review, keeping its id, version, agent and run (RAG-001 Phase 3)", async () => {
+    const report = {
+      version: 4, title: "Shop manager work report", format: "pdf", mime: "application/pdf", size: 1000, summary: null, agent: "benjaire-shop-manager", task: "work-report",
+      workflow: "agent-self-reports", execution: "n8n-9001-agent-benjaire-shop-manager-pdf", runUrl: "https://example.app.n8n.cloud/workflow/W/executions/9001", project: "ai-ops-atlas",
+      building: null, via: "n8n", sourceUrl: null, checksum: null, storage: "saved", storageError: null, storageAttempts: 1, verifiedAt: null, approval: "not_required",
+      producedAt: "2026-12-17T02:00:00Z", createdAt: "2026-12-17T02:00:00Z", sample: false, archivedAt: null, confidentiality: "internal",
+      executiveSummary: "For the Etsy shop the starter night-scene pack should stay at $7 until the first five customers buy.",
+    } as OutputVersion;
+    const req = libraryIntakeRequest("out_test01", report);
+    if ("error" in req) throw new Error(req.error);
+    expect(req.body.source.ref).toBe("library:out_test01@v4");
+    expect(req.body.candidates[0]).toMatchObject({ epistemic: "ai_recommendation", note: expect.stringContaining("benjaire-shop-manager · agent-self-reports · run n8n-9001") });
+    expect(libraryIntakeRequest("out_test01", { ...report, archivedAt: "2026-12-18T00:00:00Z" })).toHaveProperty("error");
+    expect(libraryIntakeRequest("out_test01", { ...report, confidentiality: "restricted" })).toHaveProperty("error");
+
+    const sent = await owner("POST", "memory/intake", req.body);
+    expect(sent.status).toBe(201);
+    const task = { missionId: "m1", missionCode: "ATLAS-T", planKey: "viability", title: "Viability", work: "business.viability", attempt: 1, objective: "Should the Etsy starter night-scene pack stay at $7?" };
+    // Pending: no agent reads it.
+    expect(await memoryForMission(db, { ...task, agentId: "benjaire-ops-monitor" })).toBeNull();
+
+    const ok = await owner("POST", `memory/intake/${sent.json.queued[0]}/decide`, { approve: true, subject: "Starter pack price (shop manager report)", agents: ["benjaire-ops-monitor"] });
+    expect(ok.status).toBe(201);
+    const [m] = await db.query<J>("SELECT source_kind, source_ref, source_url, verification, epistemic, area FROM atlas.memory_items WHERE id = $1", [ok.json.memoryId]);
+    expect(m).toMatchObject({ source_kind: "agent", source_ref: "agent_report:library:out_test01@v4", source_url: report.runUrl, verification: "unverified", epistemic: "ai_recommendation", area: "business" });
+    const andre = await memoryForMission(db, { ...task, agentId: "benjaire-ops-monitor" });
+    expect(andre?.leads.map((l) => l.id)).toEqual([ok.json.memoryId]);
+    expect(andre?.trusted).toEqual([]);
+    expect(await memoryForMission(db, { ...task, agentId: "benjaire-product-lab" })).toBeNull();
+
+    expect(libraryKnowledgeState(m.source_ref, [{ version: 4, archivedAt: null }])).toEqual({ state: "current", latest: 4 });
+    expect(libraryKnowledgeState(m.source_ref, [{ version: 4, archivedAt: null }, { version: 5, archivedAt: null }])).toEqual({ state: "superseded", latest: 5 });
+    expect(libraryKnowledgeState(m.source_ref, [{ version: 4, archivedAt: "2026-12-18T00:00:00Z" }])).toEqual({ state: "archived", latest: null });
+    expect(libraryKnowledgeState("agent_report:chat-123", [])).toBeNull();
+
+    await owner("POST", `memory/intake/${sent.json.queued[0]}/revoke`, { reason: "Newer report" });
+    expect(await memoryForMission(db, { ...task, agentId: "benjaire-ops-monitor" })).toBeNull();
   });
 
   it("answers 503 before the migration is applied", async () => {

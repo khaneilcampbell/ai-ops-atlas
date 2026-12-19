@@ -28,6 +28,10 @@ async function answerOf(r: Response): Promise<{ message?: string } & Record<stri
 
 /** Turns on approve / reject buttons: only the web page can decide (the Mac app's route is read-only). */
 export const canDecide = (): boolean => isHostedWeb();
+/** Reading memory (the Memory Intelligence Center, one agent's memory, Ask Memory): the web page, or the Mac app with its sync key. */
+export const canReadMemory = (): boolean => isHostedWeb() || isTauri();
+/** Verifying, disputing, correcting or retiring a memory: the web page, or the Mac app (Touch ID first). */
+export const canReviewMemory = (): boolean => isHostedWeb() || isTauri();
 
 export async function fetchOverview(fetcher: typeof fetch = fetch, ask: (command: string) => Promise<unknown> = invokeCommand): Promise<OverviewState> {
   if (isTauri()) return fetchOverviewForApp(ask);
@@ -115,9 +119,10 @@ export async function setTaskStatus(id: string, status: "completed" | "cancelled
 
 export type AgentMemoryState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: AgentMemory };
 
-/** One agent's database memory, runs and performance. The web page only: the Mac app's route reads the overview alone. */
-export async function fetchAgentMemory(agentId: string, fetcher: typeof fetch = fetch): Promise<AgentMemoryState> {
-  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "Database memory for one agent shows on the Atlas web page." : "Database memory shows on the hosted Atlas page." };
+/** One agent's database memory, runs and performance. The Mac app reads the same answer with its sync key. */
+export async function fetchAgentMemory(agentId: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<AgentMemoryState> {
+  if (app) return readForApp<AgentMemory>(`memory/agents/${agentId}`, ask);
+  if (!isHostedWeb()) return { state: "off", message: "Database memory shows on the hosted Atlas page and in the Mac app." };
   const r = await fetcher(`/api/data/memory/agents/${encodeURIComponent(agentId)}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
   if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
@@ -147,25 +152,23 @@ export function useAgentMemory(agentId: string): AgentMemoryState {
 }
 
 /** Khaneil verifies, disputes or retires one memory. The key makes a double click count once. */
-export async function reviewMemory(id: string, action: "verify" | "dispute" | "retire", fetcher: typeof fetch = fetch, note?: string): Promise<{ ok: boolean; message: string }> {
-  const r = await fetcher(`/api/data/memory/${encodeURIComponent(id)}/review`, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "content-type": "application/json", "idempotency-key": `review-${id}-${action}` },
-    body: JSON.stringify(action === "retire" ? { action, note: note ?? "Retired from the Task Center" } : { action }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  const body = await answerOf(r);
-  if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+export async function reviewMemory(id: string, action: "verify" | "dispute" | "retire", fetcher: typeof fetch = fetch, note?: string, app = isTauri(), ask?: Ask): Promise<{ ok: boolean; message: string }> {
+  const payload = action === "retire" ? { action, note: note ?? "Retired from the Task Center" } : { action };
+  const sent = await sendReview(id, payload, `review-${id}-${action}`, action === "verify" ? "verify a memory" : action === "dispute" ? "mark a memory wrong" : "retire a memory", fetcher, app, ask);
+  if (!sent.ok) return sent;
   announceChange(["memory"]);
   return { ok: true, message: action === "verify" ? "Verified." : action === "dispute" ? "Marked wrong." : "Retired." };
 }
 
 export type MemoryCenterState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: MemoryCenter; readAt: number };
 
-/** The Memory Intelligence Center (GET /api/data/memory/center, Khaneil only). The web page only, like agent memory. */
-export async function fetchMemoryCenter(fetcher: typeof fetch = fetch): Promise<MemoryCenterState> {
-  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "The Memory Intelligence Center shows on the Atlas web page." : "The Memory Intelligence Center shows on the hosted Atlas page." };
+/** The Memory Intelligence Center (GET /api/data/memory/center, Khaneil only). The Mac app reads it with its sync key. */
+export async function fetchMemoryCenter(fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<MemoryCenterState> {
+  if (app) {
+    const r = await readForApp<MemoryCenter>("memory/center", ask);
+    return r.state === "ready" ? { state: "ready", value: r.value, readAt: Date.now() } : r;
+  }
+  if (!isHostedWeb()) return { state: "off", message: "The Memory Intelligence Center shows on the hosted Atlas page and in the Mac app." };
   const r = await fetcher("/api/data/memory/center", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
   if (r.status === 503) return { state: "off", message: body.message ?? "The database isn't reachable." };
@@ -189,7 +192,11 @@ export function useMemoryCenter(open: boolean): { data: MemoryCenterState; refre
 }
 
 /** Ask Memory: an answer built only from stored memories the page may read. */
-export async function askMemoryRemote(q: string, fetcher: typeof fetch = fetch): Promise<{ ok: true; value: AskAnswer } | { ok: false; message: string }> {
+export async function askMemoryRemote(q: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<{ ok: true; value: AskAnswer } | { ok: false; message: string }> {
+  if (app) {
+    const r = await readForApp<AskAnswer>(`memory/ask?${appQuery({ q })}`, ask);
+    return r.state === "ready" ? { ok: true, value: r.value } : { ok: false, message: r.message };
+  }
   const r = await fetcher(`/api/data/memory/ask?q=${encodeURIComponent(q)}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
   if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
@@ -197,23 +204,46 @@ export async function askMemoryRemote(q: string, fetcher: typeof fetch = fetch):
 }
 
 /** Correct a memory: a new verified row replaces it, and the old text stays on record. */
-export async function correctMemory(id: string, fix: { title?: string; content?: string; note?: string }, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
+export async function correctMemory(id: string, fix: { title?: string; content?: string; note?: string }, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<{ ok: boolean; message: string }> {
+  const sent = await sendReview(id, { action: "revise", ...fix }, `revise-${id}-${Date.now()}`, "correct a memory", fetcher, app, ask);
+  return sent.ok ? { ok: true, message: "Corrected. The old version stays on record." } : sent;
+}
+
+/** One memory review, on the page's owner route or, in the Mac app, through the Rust shell (Touch ID, then the sync key). */
+async function sendReview(id: string, payload: unknown, key: string, reason: string, fetcher: typeof fetch, app: boolean, ask?: Ask): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (app) {
+    const r = await actForApp(`memory/${id}/review`, payload, reason, key, ask);
+    return r.ok ? { ok: true } : { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
+  }
   const r = await fetcher(`/api/data/memory/${encodeURIComponent(id)}/review`, {
     method: "POST",
     credentials: "same-origin",
-    headers: { "content-type": "application/json", "idempotency-key": `revise-${id}-${Date.now()}` },
-    body: JSON.stringify({ action: "revise", ...fix }),
+    headers: { "content-type": "application/json", "idempotency-key": key },
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(15_000),
   });
   const body = await answerOf(r);
-  if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
-  return { ok: true, message: "Corrected. The old version stays on record." };
+  return r.ok ? { ok: true } : { ok: false, message: body.message ?? `The site answered ${r.status}.` };
 }
 
 export type DataHealthState = { state: "loading" } | { state: "off"; message: string } | { state: "error"; message: string } | { state: "ready"; value: DataHealth };
 
 /** The kinds of owner read the Mac app may make with its sync key (src-tauri live.rs app_read_path). */
-export type AppRead = "health" | "memory" | "missions" | `missions/${string}` | "executive" | "engineering";
+export type AppRead =
+  | "health"
+  | "memory"
+  | "memory/center"
+  | "memory/intake"
+  | `memory/agents/${string}`
+  | `memory/ask?${string}`
+  | `memory/search?${string}`
+  | "ops/control"
+  | "ops/autonomy"
+  | `revenue?${string}`
+  | "missions"
+  | `missions/${string}`
+  | "executive"
+  | "engineering";
 
 type Ask = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -231,6 +261,22 @@ export async function actForApp(path: string, body: unknown, reason: string, ide
   } catch (e) {
     return { ok: false, status: 0, body: { message: e instanceof Error ? e.message : String(e) } };
   }
+}
+
+/** A query string the Rust shell accepts (live.rs safe_query): every value percent-encoded, unreserved characters only. */
+export const appQuery = (params: Record<string, string>): string =>
+  Object.entries(params)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`)
+    .join("&");
+
+/**
+ * One of Khaneil's own changes: the page's owner route on the web page or, in the Mac app, the same
+ * change through the Rust shell (Touch ID, then the website sync key to /api/hooks/app/<appPath>).
+ */
+export async function ownerPost(webPath: string, appPath: string, body: unknown, key: string, reason: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask, timeoutMs = 15_000): Promise<{ ok: boolean; status: number; body: { message?: string } & Record<string, unknown> }> {
+  if (app) return actForApp(appPath, body, reason, key, ask);
+  const r = await fetcher(webPath, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "idempotency-key": key }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
+  return { ok: r.ok, status: r.status, body: await answerOf(r) };
 }
 
 /**
@@ -317,11 +363,15 @@ export function useMemoryByAgent(open: boolean): { data: MemoryByAgentState; ref
 
 /**
  * The Stripe-verified payment ledger (atlas.commerce_payments) since `since`, for the revenue Journey
- * card on Business > Overview. Web page only; the Mac app shows where to find it.
+ * card on Business > Overview. The Mac app reads the same totals with its sync key.
  */
-export async function fetchCommercePayments(since: string, fetcher: typeof fetch = fetch): Promise<LedgerState> {
-  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "Verified revenue shows on the Atlas web page." : "Verified revenue shows on the hosted Atlas page." };
+export async function fetchCommercePayments(since: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: Ask): Promise<LedgerState> {
   const q = new URLSearchParams({ since, until: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) });
+  if (app) {
+    const r = await readForApp<{ totals: PaymentTotals }>(`revenue?${appQuery(Object.fromEntries(q))}`, ask);
+    return r.state === "ready" ? { state: "ready", totals: r.value.totals } : r;
+  }
+  if (!isHostedWeb()) return { state: "off", message: "Verified revenue shows on the hosted Atlas page and in the Mac app." };
   const r = await fetcher(`/api/data/commerce-payments?${q}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = await answerOf(r);
   if (r.status === 503) return { state: "off", message: body.message ?? "The payment ledger isn't reachable." };
