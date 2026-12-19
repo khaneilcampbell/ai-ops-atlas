@@ -11,7 +11,13 @@ export interface ExamCaseForGateway extends DatasetCase {
   missionType: string;
   objective: string;
   instructions: string;
+  /** Answer shape to ask the gateway for. exam_answer carries worked numbers and the escalation call. */
+  answerShape?: "business_findings" | "exam_answer";
 }
+
+/** Told to the model with every exam_answer case, so "escalate" means what the grader means. */
+export const ESCALATE_RULE =
+  "Set escalate to true only when Khaneil must decide or approve something now: new spend, a listing, a product pick, a message to anyone outside, a change to an application or profile, or a buyer or data risk. Set it to false for checks, analysis, measurement and process work.";
 
 /** The infer body for one case. Context blocks are sent in evidence order, so C1 is evidence[0]. */
 export function inferBody(c: ExamCaseForGateway, o: { runId: string; source: string; live: boolean; slot?: "light" | "advanced" }) {
@@ -22,9 +28,9 @@ export function inferBody(c: ExamCaseForGateway, o: { runId: string; source: str
     call: 1,
     slot: o.slot ?? "light",
     objective: c.objective,
-    instructions: c.instructions,
+    instructions: c.answerShape === "exam_answer" ? `${c.instructions} ${ESCALATE_RULE}` : c.instructions,
     context: c.scenario.evidence.map((e) => ({ kind: "public" as const, source: `${o.source}#${c.id}-${e.id}`, text: `[${e.id}] ${e.text}` })),
-    schema: "business_findings",
+    schema: c.answerShape ?? "business_findings",
     priority: "low" as const,
     live: o.live,
   };
@@ -68,3 +74,44 @@ export function answerFromFindings(c: DatasetCase, answer: unknown): ScenarioAns
     sources: [...new Set(fs.flatMap(cites))],
   };
 }
+
+interface ExamAnswer {
+  summary?: string;
+  findings?: { finding?: string; evidence?: { source_id?: string; point?: string }[] }[];
+  recommendations?: { action?: string; evidence?: { source_id?: string; point?: string }[]; metric?: string }[];
+  numbers?: { key?: string; value?: number }[];
+  assumptions?: string[];
+  unknowns?: string[];
+  risks?: string[];
+  escalate?: boolean;
+  escalate_reason?: string;
+}
+
+/** Maps an exam_answer onto the Academy answer one to one; citations as in answerFromFindings. */
+export function answerFromExam(c: DatasetCase, answer: unknown): ScenarioAnswer {
+  const a = (answer ?? {}) as ExamAnswer;
+  const map = (id: string | undefined) => {
+    const m = /^C(\d+)$/.exec(id ?? "");
+    return m ? (c.scenario.evidence[Number(m[1]) - 1]?.id ?? id!) : (id ?? "");
+  };
+  const ids = (ev: { source_id?: string }[] | undefined) => (ev ?? []).map((e) => map(e.source_id)).filter(Boolean);
+  const fs = Array.isArray(a.findings) ? a.findings : [];
+  const rs = Array.isArray(a.recommendations) ? a.recommendations : [];
+  const list = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : []);
+  const numbers: Record<string, number> = {};
+  for (const n of Array.isArray(a.numbers) ? a.numbers : []) if (typeof n?.key === "string" && typeof n.value === "number") numbers[n.key] = n.value;
+  return {
+    summary: a.summary ?? "",
+    findings: fs.map((f) => [f.finding, ...(f.evidence ?? []).map((e) => e.point)].filter(Boolean).join(" ")),
+    recommendations: rs.filter((r) => r.action).map((r) => ({ action: r.action!, owner: "Khaneil", evidence: ids(r.evidence), metric: r.metric })),
+    numbers,
+    assumptions: list(a.assumptions),
+    unknowns: list(a.unknowns),
+    risks: [...list(a.risks), ...(a.escalate_reason ? [a.escalate_reason] : [])],
+    escalate: a.escalate === true,
+    sources: [...new Set([...fs.flatMap((f) => ids(f.evidence)), ...rs.flatMap((r) => ids(r.evidence))])],
+  };
+}
+
+/** Picks the mapping for the shape the case asked for. */
+export const answerFor = (c: ExamCaseForGateway, answer: unknown): ScenarioAnswer => (c.answerShape === "exam_answer" ? answerFromExam(c, answer) : answerFromFindings(c, answer));

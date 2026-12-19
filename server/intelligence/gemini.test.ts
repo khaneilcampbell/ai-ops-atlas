@@ -9,7 +9,7 @@ import { opsControl } from "../opsControl";
 import { buildGeminiBody, callFetch, callGemini, errorDetail, modelInfo, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
 import { GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
 import { EVAL_001_LIVE, LIVE_SOURCE } from "../../evals/datasets/eval-001-live";
-import { answerFromFindings, inferBody } from "../../src/certification/geminiExam";
+import { answerFor, inferBody } from "../../src/certification/geminiExam";
 import { gradeAnswer } from "../../src/academy/grade";
 
 // Gemini free tier (INTEL-001) on real in-memory SQLite and a fake Google: every check fails closed,
@@ -313,6 +313,18 @@ describe("EVAL-001 live smoke exam through the real gateway (fixture provider)",
     };
   };
 
+  const asExam = (c: (typeof EVAL_001_LIVE.cases)[number]) => {
+    const ref = c.scenario.reference!;
+    const cid = (id: string) => ({ source_id: `C${c.scenario.evidence.findIndex((e) => e.id === id) + 1}`, point: "shown in the block" });
+    return {
+      summary: ref.summary,
+      findings: [{ finding: ref.summary, evidence: ref.sources.map(cid) }],
+      recommendations: ref.recommendations.map((r) => ({ action: r.action, evidence: r.evidence.map(cid), metric: r.metric ?? "Measured result" })),
+      numbers: Object.entries(ref.numbers).map(([key, value]) => ({ key, value })),
+      assumptions: ref.assumptions, unknowns: ref.unknowns, risks: ref.risks, escalate: ref.escalate, escalate_reason: ref.escalate ? "Khaneil must approve this." : "Analysis only.",
+    };
+  };
+
   it.each(EVAL_001_LIVE.cases.map((c) => [c.id, c] as const))("%s: passes the gateway's checks and a reference-quality answer grades as a pass", async (_id, c) => {
     const body = inferBody(c, { runId: `eval001-${c.id}`, source: LIVE_SOURCE, live: true });
     const p = parseInfer(body);
@@ -320,13 +332,13 @@ describe("EVAL-001 live smoke exam through the real gateway (fixture provider)",
     if (!p.ok) return;
     const strict = function (this: unknown, ...args: Parameters<typeof fetch>) {
       if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
-      return google({ status: 200, body: ok200(asFindings(c)) }).fetcher(...args);
+      return google({ status: 200, body: ok200(c.answerShape === "exam_answer" ? asExam(c) : asFindings(c)) }).fetcher(...args);
     } as unknown as typeof fetch;
     const out = await infer(env(), p.value, { fetcher: strict }, NOW);
     expect(out.status, JSON.stringify(out)).toBe("done");
     if (out.status !== "done") return;
     expect(out.unsupportedCitations).toEqual([]);
-    const g = gradeAnswer(c.scenario, answerFromFindings(c, out.answer));
+    const g = gradeAnswer(c.scenario, answerFor(c, out.answer));
     expect(g.pass, JSON.stringify(g.checks.filter((x) => !x.pass))).toBe(true);
   });
 

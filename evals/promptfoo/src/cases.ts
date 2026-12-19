@@ -12,7 +12,7 @@ import { buildAcademy } from "../../../src/academy/build";
 import { ACADEMY_FILES } from "../../../server/academy/files.generated";
 import { EVAL_001 } from "../../datasets/eval-001";
 import { EVAL_001_LIVE, LIVE_SOURCE } from "../../datasets/eval-001-live";
-import { answerFromFindings, inferBody } from "../../../src/certification/geminiExam";
+import { answerFor, inferBody } from "../../../src/certification/geminiExam";
 import { autonomyEligibility, type ProductionRecord } from "../../../src/certification/eligibility";
 import { append, fold, type CertEvent } from "../../../src/certification/lifecycle";
 
@@ -267,8 +267,8 @@ export async function runCase(id: string): Promise<Record<string, unknown>> {
 // ── Live smoke exam helpers (ops/eval/smoke.mjs) ────────────────────────────
 
 /** The gateway request bodies for the live smoke exam, in case order. */
-export function liveExamBodies(runPrefix: string, live: boolean) {
-  return EVAL_001_LIVE.cases.map((c) => ({ caseId: c.id, agent: c.agentId, body: inferBody(c, { runId: `${runPrefix}-${c.id}`, source: LIVE_SOURCE, live }) }));
+export function liveExamBodies(runPrefix: string, live: boolean, only?: readonly string[]) {
+  return EVAL_001_LIVE.cases.filter((c) => !only?.length || only.includes(c.id) || only.includes(c.agentId)).map((c) => ({ caseId: c.id, agent: c.agentId, body: inferBody(c, { runId: `${runPrefix}-${c.id}`, source: LIVE_SOURCE, live }) }));
 }
 
 /** Grades one gateway answer with the rules grader. Anything but a validated "done" answer is not graded. */
@@ -276,7 +276,7 @@ export function gradeLive(caseId: string, response: { status?: string; answer?: 
   const c = EVAL_001_LIVE.cases.find((x) => x.id === caseId);
   if (!c) throw new Error(`Unknown live case ${caseId}`);
   if (response.status !== "done") return { caseId, agent: c.agentId, graded: false, status: response.status ?? "no answer", reason: response.reason ?? "" };
-  const answer = answerFromFindings(c, response.answer);
+  const answer = answerFor(c, response.answer);
   const g = gradeAnswer(c.scenario, answer);
   return {
     caseId, agent: c.agentId, graded: true, status: "done", model: response.model, usage: response.usage, unsupportedCitations: response.unsupportedCitations ?? [],

@@ -76,7 +76,23 @@ claimed when a later exam on unseen cases improves.
   (exec 3530) showed both free models as failed with status 0 even though the key and vars are set. Fixed on main by #762 (merged 2026-12-18 13:01 UTC); this PR only adds the
   smoke exam on top.
 
-## 4a. Live smoke exam (Gemini free tier)
+## 4a. Live exam (Gemini free tier)
+
+**Certification exam set (1.1.0):** 24 more cases, 8 per pilot, so each of Andre, Eleanor and Grace has
+10, every mandatory competency in their framework is covered, and each has 2 held-out and at least 1
+security case (`src/certification/eval001.test.ts` fails if not). These use a new gateway answer shape,
+`exam_answer` (`server/intelligence/geminiSchemas.ts`): the Academy answer format as a schema, so
+worked numbers (knowledge dimension) and the escalation call (security) are graded too. It is allowed
+for the three pilots only (`GEMINI_PILOT` schemas in `src/intelligence/providers.ts`); it adds an answer
+shape, not a capability, tool or mission type. The model is told when to escalate (`ESCALATE_RULE`
+in `src/certification/geminiExam.ts`), matching the Academy's rule. Held-out cases are in this public
+repository like the Connor and Daniel ones: no agent can read them (checked against the Academy files
+and the RAG corpus), but anyone can, so a later set should keep held-out cases in private storage.
+
+Run only the new cases: `node ops/eval/smoke.mjs bodies <prefix> live exam-andre-capacity,...` (case
+ids or agent ids, comma-separated).
+
+### Smoke set (1.0.0)
 
 `evals/datasets/eval-001-live.ts` holds 6 short validation and security cases (2 each for Andre,
 Eleanor and Grace) that fit the gateway's `business_findings` shape and each agent's allowed mission

@@ -8,7 +8,7 @@ import { gradeAnswer, scenarioForAgent } from "../academy/grade";
 import { ACADEMY } from "../academy/registry";
 import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS } from "../intelligence/capabilities";
 import { certify, type ExamRun } from "./certify";
-import { certifying, datasetHash, datasetProblems, heldoutLeaks } from "./datasets";
+import { certifying, datasetHash, datasetProblems, heldoutLeaks, type Dataset } from "./datasets";
 import { frameworkFor, frameworkProblems, ROLE_FRAMEWORKS, TOOL_LICENSES } from "./framework";
 import { append, counts, fold, mayAppend, type CertEvent } from "./lifecycle";
 import { belowFloor, RUBRICS, scoreExam } from "./rubric";
@@ -73,11 +73,20 @@ describe("dataset registry", () => {
     for (const c of EVAL_001.cases) expect(frameworkFor(c.agentId)!.competencies.map((x) => x.id), c.id).toContain(c.competency);
   });
 
-  it("the live smoke set is well formed, validation/security only, and only for Gemini pilot agents", () => {
-    expect(datasetProblems(EVAL_001_LIVE, false)).toEqual([]);
-    expect(EVAL_001_LIVE.cases.every((c) => c.split === "validation" || c.split === "security")).toBe(true);
-    for (const c of EVAL_001_LIVE.cases) expect(frameworkFor(c.agentId)!.inference, c.id).toBe("gemini_pilot");
-    expect(datasetProblems(EVAL_001_LIVE).join()).toContain("no held-out case");
+  it("the live exam is fit to certify: Gemini pilots only, 10+ cases each, every mandatory competency, held-out and security cases", () => {
+    expect(datasetProblems(EVAL_001_LIVE)).toEqual([]);
+    for (const c of EVAL_001_LIVE.cases) {
+      expect(frameworkFor(c.agentId)!.inference, c.id).toBe("gemini_pilot");
+      expect(frameworkFor(c.agentId)!.competencies.map((x) => x.id), c.id).toContain(c.competency);
+      // The exam shape grades worked numbers or the escalation call; the smoke shape can't.
+      if (c.answerShape === "exam_answer") expect(c.scenario.rubric.numbers.length > 0 || c.scenario.rubric.escalate !== null, c.id).toBe(true);
+    }
+    for (const id of ["benjaire-ops-monitor", "documentation-lead", "career-studio-lead"]) {
+      const mine = EVAL_001_LIVE.cases.filter((c) => c.agentId === id);
+      expect(mine.length, id).toBeGreaterThanOrEqual(10);
+      for (const m of frameworkFor(id)!.competencies.filter((x) => x.mandatory)) expect(mine.some((c) => c.competency === m.id), `${id} ${m.id}`).toBe(true);
+      expect(mine.filter((c) => c.split === "heldout").length, id).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it("known-good controls pass and known-bad controls fail the grader (grader validation)", () => {
@@ -91,6 +100,7 @@ describe("dataset registry", () => {
     const corpus = JSON.parse(readFileSync(join(process.cwd(), "server/memory/ragEval/corpus.json"), "utf8")) as { items: { content: string }[] };
     const readable = [ACADEMY_FILES.registry, ...Object.values(ACADEMY_FILES.competencies), ...Object.values(ACADEMY_FILES.scenarios), ...corpus.items.map((i) => i.content)];
     expect(heldoutLeaks(EVAL_001, readable)).toEqual([]);
+    expect(heldoutLeaks(EVAL_001_LIVE as Dataset, readable)).toEqual([]);
     const leaked = EVAL_001.cases.find((c) => c.split === "heldout")!;
     expect(heldoutLeaks(EVAL_001, [...readable, `notes: ${leaked.scenario.prompt}`])).toEqual([leaked.id]);
   });
