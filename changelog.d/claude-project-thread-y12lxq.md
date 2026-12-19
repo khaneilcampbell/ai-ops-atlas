@@ -1,0 +1,1 @@
+- 2026-12-19 · Atlas can now run Leila's product research as a CrewAI crew (research, brief with customer-problem check, launch kit) in a safe test mode: no model, no spending, nothing published. Real runs wait on your OK (#PR)
