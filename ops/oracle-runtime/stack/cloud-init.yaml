@@ -24,8 +24,12 @@ write_files:
       ATLAS_RUNTIME_SECRET_ID=${runtime_secret_id}
       ATLAS_BACKUP_BUCKET=${backup_bucket}
       ATLAS_BACKUP_NAMESPACE=${backup_namespace}
+      ATLAS_WORKER_MEM_LIMIT=${worker_mem_limit}
+      ATLAS_WORKER_CPUS=${worker_cpus}
 
 runcmd:
+  # The 1 GB Micro VM gets a swap file so installing the OCI CLI and building the worker image fit in memory.
+  - [bash, -c, "if [ ${swap_gb} -gt 0 ] && [ ! -f /swapfile ]; then fallocate -l ${swap_gb}G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi"]
   - [install, -d, -m, "0755", /opt/atlas/disk-probe]
   - [bash, -c, "python3 -m venv /opt/oci-cli && /opt/oci-cli/bin/pip install --quiet oci-cli && ln -sf /opt/oci-cli/bin/oci /usr/local/bin/oci"]
   - [bash, -c, "set -a; . /etc/atlas/runtime.conf; git clone --quiet $ATLAS_REPO /opt/atlas/src && git -C /opt/atlas/src checkout --quiet $ATLAS_REF"]

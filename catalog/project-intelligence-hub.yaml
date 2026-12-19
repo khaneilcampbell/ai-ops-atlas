@@ -636,6 +636,8 @@ agents:
         event: "Compass reports added to n8n as an unpublished draft, Atlas · Compass reports (workflow RLluDrinXfMnRiQ7), at Khaneil's request. Its test run (execution 1868, daily brief) was refused by Atlas with 401: the n8n credential Atlas bridge (callback) does not match the site's N8N_BRIDGE_CALLBACK_TOKEN, so no report was saved. Not working until the two keys match"
       - at: 2026-12-06
         event: "Khaneil set a new shared callback key in Cloudflare (N8N_BRIDGE_CALLBACK_TOKEN) and n8n (Atlas bridge (callback)). Hand run 2080 at 08:12 UTC was accepted (HTTP 200) and saved Atlas Compass daily brief 2026-12-06 with 4 facts. Khaneil chose to switch Compass reports on, so it was published (version 055f714c)"
+      - at: 2026-12-17
+        event: "Finish what's missing (Khaneil, 2026-12-17): his executive brief now carries every step's own result in plan order and links the made files; when a live mission ends he saves one unverified lesson for the whole mission (corrections decided, send-backs, failures, sources relied on); and an accepted mission shows its goal against the costing forecast and the Stripe sales tagged with its code. No model call, no new permission"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:

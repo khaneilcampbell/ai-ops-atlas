@@ -39,9 +39,15 @@ supersedes the old row (old row retired and linked), a removed competency's rows
 Khaneil retired is never put back while its text is unchanged, nothing is ever verified, and Andre's
 mission actor sees the rows only as leads.
 
-## Still to do (needs Khaneil)
+## After merge (2026-12-18)
 
-1. After merge: run the sync once in production (36 rows expected; dry run first).
-2. Citations: the n8n orchestrator keeps only the text of `memory_context`; keeping ids, sources and
-   the evidence label is a production workflow edit.
-3. Pilot with Andre (~$0.30), before and after, same model and budget.
+1. Academy sync run in production: 36 unverified rows (none existed before), 36 `write` events.
+2. Citations (Khaneil picked "Citations, then Andre pilot"): n8n orchestrator `rCZxvlIzXlXCSr1c`
+   version `073427c3` (published) keeps each memory item's short id, trust, title, source and the match
+   label, asks for `memory_used` and `[M2]` citations, and returns cited items as evidence kind `memory`.
+   Atlas accepts that kind (`src/missions/protocol.ts`, real ids only), never counts it as evidence, and
+   logs cited items handed to that attempt (`recordMissionOutcome`, note `cited:<n>/<handed>`).
+3. Pilot with Andre: done 2026-12-18, see [pilot-andre.md](pilot-andre.md). Citations work (2 of 5 cited, 0 made up); no quality gain shown from one run per arm.
+
+Phase 3 (2026-12-18) replaced the coverage-only label with deterministic checks and reasons:
+[phase-3-evidence.md](phase-3-evidence.md).
