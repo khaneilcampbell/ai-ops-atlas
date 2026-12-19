@@ -1,4 +1,5 @@
 import { isAiAgent } from "../catalog/roles";
+import { workforceCounts } from "../catalog/essentialRoles";
 import type { Catalog } from "../catalog/types";
 import type { RepoState } from "../github/types";
 import type { Connection } from "../lib/connections";
@@ -86,12 +87,12 @@ export function datasetInventory(catalog: Catalog, repos: Record<string, RepoSta
   const snaps = states.flatMap((s) => (s.kind === "ok" ? [s.data] : s.kind === "error" && s.data ? [s.data] : []));
   const failed = states.filter((s) => s.kind === "error").length;
   const newest = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => !!x).sort().pop() ?? null;
-  const ai = catalog.agents.filter(isAiAgent).length;
+  const w = workforceCounts(catalog.agents);
   const feedOn = live.state === "live";
   return [
     {
       id: "catalog", name: "Catalog manifests", source: "catalog/*.yaml in the Atlas repository",
-      records: `${catalog.projects.length} projects · ${ai} agents · ${catalog.agents.length - ai} automations`,
+      records: [`${catalog.projects.length} projects`, `${w.professionalAgents.total} agents`, w.skills && `${w.skills} skills`, `${w.automations} automations`, w.retired && `${w.retired} retired`].filter(Boolean).join(" · "),
       state: catalog.projects.length ? "ok" : "none", updated: null,
     },
     {
