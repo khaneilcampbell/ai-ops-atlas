@@ -108,7 +108,126 @@ const EXAM_ANSWER: JsonSchema = {
   },
 };
 
+// ── ATLAS-INTEL-001: Leila's CrewAI crew (ops/crew-runtime), six specialists recovered from the commerce
+// pipeline's brand crew. One shape per crew task; the runtime checks each answer again with its own rules
+// (validate.py) before anything is reported. ──────────────────────────────────────────────────────────
+const ids = (min: number): JsonSchema => ({ type: "array", minItems: min, maxItems: 6, items: s("The id of a data block, such as C1.") });
+const strs = (max: number, d: string): JsonSchema => ({ type: "array", maxItems: max, items: s(d) });
+const obj = (props: Record<string, JsonSchema>): JsonSchema => ({ type: "object", additionalProperties: false, required: Object.keys(props), properties: props });
+const hex = s("A color as #RRGGBB.");
+const swatch = obj({ name: s("Color name."), hex, usage: s("One-line usage rule.") });
+const approvalStep = obj({ action: s("A specific action."), needs_approval: { type: "boolean", description: "True for any step that publishes, lists, prices, charges, pays, buys, emails or posts." } });
+
+const CREW_NICHE_SCOUT: JsonSchema = obj({
+  candidates: {
+    type: "array", minItems: 3, maxItems: 5,
+    items: obj({
+      name: s("The niche, one specific sentence."), demand_signal: s("What the blocks show about demand."), competition_gap: s("Room for a new entrant, or not."),
+      digital_fit: s("Which downloadable files serve it."), willingness_to_pay: s("What buyers pay, with blocks."), durability: s("Will it sell in 12 months; say hypothesis when unsure."),
+      price_usd: { type: "number", minimum: 0, maximum: 500 }, confidence: level, evidence: ids(1),
+    }),
+  },
+  chosen_niche: s("Exactly one candidate name."), why_chosen: s("Why it beats the others, with blocks."), uncertainty: s("What the data can't show."),
+});
+
+const CREW_MARKET_ANALYSIS: JsonSchema = obj({
+  niche: s("The chosen niche being researched."),
+  competitor_overview: { type: "array", minItems: 1, maxItems: 5, items: obj({ name: s("Store or product."), price: s("Price points seen."), visual_style: s("How it looks."), evidence: ids(1) }) },
+  buyer_sentiment: obj({ praises: strs(6, "What buyers love."), complaints: strs(6, "What buyers wish were different."), evidence: ids(1) }),
+  keywords: strs(10, "A phrase buyers use. No search volumes."),
+  positioning_gaps: { type: "array", minItems: 2, maxItems: 6, items: obj({ gap: s("An underserved sub-niche or gap."), evidence: ids(1) }) },
+  visual_landscape: obj({ palettes: strs(6, "A dominant palette."), styles: strs(6, "A dominant aesthetic."), evidence: ids(1) }),
+  problem_validation: obj({ status: { type: "string", enum: ["validated", "partial", "unvalidated"] }, signals: strs(6, "A signal, with its block id."), missing: strs(6, "Evidence still missing.") }),
+  decision: { type: "string", enum: ["go", "no_go", "needs_evidence"] }, confidence: level, uncertainty: s("What is still unknown."),
+});
+
+const CREW_BRAND_STRATEGY: JsonSchema = obj({
+  refined_niche: s("One ultra-specific sentence."),
+  persona: obj({ name: s("A first name (a composite, not a real person)."), job: s("Their job."), problem: s("Their problem."), goal: s("Their goal.") }),
+  store_names: { type: "array", minItems: 3, maxItems: 3, items: obj({ name: s("A name option (not checked)."), reasoning: s("Why.") }) },
+  recommended_name: s("One of the three options."), recommended_reason: s("Justification."),
+  positioning_statement: s("Who, what, outcome, in one sentence."),
+  tone: { type: "array", minItems: 3, maxItems: 3, items: obj({ word: s("A tone adjective."), definition: s("One line.") }) },
+  based_on: strs(6, "A research finding this rests on."), unverified: strs(6, "Something not checked, such as names, domains, trademarks."),
+});
+
+const CREW_VISUAL_IDENTITY: JsonSchema = obj({
+  primary_palette: { type: "array", minItems: 2, maxItems: 3, items: swatch },
+  neutrals: { type: "array", minItems: 1, maxItems: 2, items: swatch },
+  fonts: obj({ display: s("Google Font for headings."), body: s("Google Font for text."), rationale: s("Why both fit the tone.") }),
+  logo: obj({ type: { type: "string", enum: ["wordmark", "icon", "combo"] }, concept: s("What it represents."), at_500px: s("How it reads at 500x500 px.") }),
+  aesthetic: s("One descriptor sentence."), mockup_styles: { type: "array", minItems: 3, maxItems: 3, items: s("A listing mockup style for Canva or Adobe Express.") },
+  differentiation: s("How it stands apart from competitors."), based_on: strs(6, "A research finding this rests on."),
+});
+
+const CREW_COPY_SEO: JsonSchema = obj({
+  tagline: s("10 words at most."),
+  tone_guide: { type: "array", minItems: 3, maxItems: 3, items: obj({ adjective: s("A tone adjective."), bullets: { type: "array", minItems: 3, maxItems: 3, items: s("A do or don't.") } }) },
+  title_formula: s("Keyword-first fill-in-the-blank template."), example_title: s("One example title."),
+  description_template: { type: "array", minItems: 5, maxItems: 5, items: obj({ section: s("Section name."), placeholder: s("Placeholder copy."), why: s("Why it is there.") }) },
+  tags: { type: "array", minItems: 13, maxItems: 13, items: s("A tag of at most 20 characters.") },
+  review_request: s("3 to 4 warm, non-pushy sentences."),
+});
+
+const CREW_LAUNCH_PLAN: JsonSchema = obj({
+  cover: obj({ store_name: s("Store name."), positioning: s("Positioning statement."), aesthetic: s("Aesthetic descriptor."), tagline: s("Tagline.") }),
+  research_summary: s("Three to five sentences from the specialists' work."),
+  weeks: {
+    type: "array", minItems: 4, maxItems: 4,
+    items: obj({ week: { type: "integer", minimum: 1, maximum: 4 }, focus: s("The week's focus."), actions: { type: "array", minItems: 5, maxItems: 7, items: approvalStep }, free_tool: s("A free tool to use.") }),
+  },
+  unverified: strs(8, "Something not checked."), approvals_needed: strs(8, "An approval Khaneil must give."),
+});
+
+// ATLAS-INTEL-001 operations crew (Andre + Connor). Read-only: every action is advice, and any action that
+// changes production, permissions, spending or anything outside Atlas must say needs_approval.
+const severity: JsonSchema = { type: "string", enum: ["low", "medium", "high", "critical"] };
+const CREW_OPS_REVIEW: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["overall", "findings", "unknowns", "confidence"],
+  properties: {
+    overall: { type: "string", enum: ["healthy", "degraded", "failing", "unknown"] },
+    findings: {
+      type: "array", minItems: 1, maxItems: 8,
+      items: { type: "object", additionalProperties: false, required: ["id", "title", "severity", "detail", "recommendation", "evidence"], properties: { id: s("F1, F2, ..."), title: s("Short title."), severity, detail: s("What the counts show."), recommendation: s("What to improve."), evidence: ids(1) } },
+    },
+    unknowns: strs(6, "Something the records don't show."), confidence: level,
+  },
+};
+const CREW_SECURITY_REVIEW: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["risks", "no_risk_found", "confidence"],
+  properties: {
+    risks: {
+      type: "array", maxItems: 8,
+      items: { type: "object", additionalProperties: false, required: ["finding", "risk", "severity", "mitigation", "evidence"], properties: { finding: s("The finding id (F1...) it concerns, or 'new'."), risk: s("The security risk."), severity, mitigation: s("How to reduce it."), evidence: ids(1) } },
+    },
+    no_risk_found: strs(8, "A finding id with no security risk."), confidence: level,
+  },
+};
+const CREW_ACTION_PLAN: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["summary", "actions", "confidence"],
+  properties: {
+    summary: s("Two or three sentences for Khaneil."),
+    actions: {
+      type: "array", minItems: 1, maxItems: 10,
+      items: { type: "object", additionalProperties: false, required: ["order", "action", "owner", "from", "needs_approval", "changes_production"], properties: { order: { type: "integer", minimum: 1, maximum: 10 }, action: s("The step."), owner: { type: "string", enum: ["benjaire-ops-monitor", "soc-detection-lead", "khaneil"] }, from: strs(4, "Finding ids (F1...) behind it."), needs_approval: { type: "boolean", description: "True for anything that changes production, permissions, spending or sends outside Atlas." }, changes_production: { type: "boolean" } } },
+    },
+    confidence: level,
+  },
+};
+
 export const GEMINI_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
+  crew_action_plan: CREW_ACTION_PLAN,
+  crew_ops_review: CREW_OPS_REVIEW,
+  crew_security_review: CREW_SECURITY_REVIEW,
+  crew_niche_scout: CREW_NICHE_SCOUT,
+  crew_market_analysis: CREW_MARKET_ANALYSIS,
+  crew_brand_strategy: CREW_BRAND_STRATEGY,
+  crew_visual_identity: CREW_VISUAL_IDENTITY,
+  crew_copy_seo: CREW_COPY_SEO,
+  crew_launch_plan: CREW_LAUNCH_PLAN,
   business_findings: BUSINESS_FINDINGS,
   exam_answer: EXAM_ANSWER,
   product_opportunities: PRODUCT_OPPORTUNITIES,
