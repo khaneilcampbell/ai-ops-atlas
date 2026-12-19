@@ -39,7 +39,7 @@ describe("CrewAI site routes (ATLAS-INTEL-001)", () => {
   it("gives the worker Leila's profile, fixed limits and the switch, and no secrets", () => {
     const c = crewContext({ ATLAS_CREW_RUNTIME: "on" }, job(), 0);
     expect(c.flags.crew_runtime).toBe(true);
-    expect(c.profile?.id ?? c.profile).toBeTruthy();
+    expect(c.profile?.name).toBeTruthy();
     expect(c.limits).toMatchObject({ autonomy: 1, max_model_calls: 3, budget_usd: 0 });
     expect(crewContext({}, job(), 0).flags.crew_runtime).toBe(false);
     expect(JSON.stringify(c)).not.toMatch(/token|secret|api_key/i);
@@ -60,7 +60,7 @@ describe("CrewAI site routes (ATLAS-INTEL-001)", () => {
     expect(crewRequest(job(), body("product_brief"))).toMatchObject({ ok: false, status: 400 });
     const r = crewRequest(job(), body("launch_kit", { sources: [], prior: { market_research: { a: 1 }, product_brief: { b: 2 } } }));
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.value.context.map((c) => c.source)).toEqual(["https://atlas.local/crew/job-1/market_research", "https://atlas.local/crew/job-1/product_brief"]);
+    if (r.ok) expect(r.value.context.map((c) => ("source" in c ? c.source : c.id))).toEqual(["https://atlas.local/crew/job-1/market_research", "https://atlas.local/crew/job-1/product_brief"]);
   });
 
   it("refuses other jobs, unknown tasks, wrong call numbers, bad sources and a missing live flag", () => {
