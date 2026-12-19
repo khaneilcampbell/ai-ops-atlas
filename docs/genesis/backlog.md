@@ -102,7 +102,7 @@ is visible; this thread does not change their PRs.
 | G-3 | Workflow success ≠ outcome: 7 max-token cutoffs marked n8n `success` (Dec 17) | P1 | this thread | read orchestrator, propose fail rule | open |
 | G-4 | Refused completion reports | P0 mission truth | done by #736 | confirm on next live mission | fixed, watching |
 | G-5 | n8n Agent sessions (Jordan, Leila) missing from `agent_runs` and spend | P1 observability, security | this thread (R5) | Khaneil OK | open |
-| G-6 | Emergency stop and budget breach never exercised | P0 security | this thread (R8) | Khaneil OK, $0 dry run | open |
+| G-6 | Emergency stop and budget breach never exercised | P0 security | this thread (R8) | Khaneil OK, $0 dry run | done 2026-12-19 (ATLAS-010, see README §Completed 7) |
 | G-7 | Two objective lists (OBJ-01..08, BJR-*) not mapped to missions | P1 cohesion | this thread | mapping in `src/organization` (code) | open |
 | G-8 | Skill used not recorded on mission tasks | P2 | this thread | after G-7 | open |
 | G-9 | Three lifecycles (mission, executive, runtime job) undocumented relation | P2 | this thread | doc only | done in §4 |
@@ -131,7 +131,7 @@ Thresholds are set from today's measured baseline. No overall score is given.
 | Collaboration | ATLAS-008: 12 tasks across departments, accepted | 1 more live mission with ≥3 agents, no refusals | Partial |
 | Workflow reliability | business counts silent failure; 7 cut-off answers marked success | 0 silent failures in 7 days | Failed |
 | Data consistency | 105 / 29 / 18 agent counts | one count (G-1) and 0 status mismatches | Failed until #774 |
-| Security | emergency stop never engaged | stop + budget breach tested on dry run | Not tested |
+| Security | emergency stop never engaged | stop + budget breach tested on dry run | Passed for missions (2026-12-19); n8n/runtime/Gemini refusals not proven live |
 | Infrastructure | Oracle worker heartbeat since 11:51 UTC, 0 jobs | CLOUD-001 done with Macs off | Partial |
 | Observability | no Langfuse trace verified | 1 mission traced Atlas → n8n → model | Not tested |
 | Commercial readiness | $0; NS-001 files QA passed; not listed | approved listing published by Khaneil | Partial |

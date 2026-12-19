@@ -47,6 +47,19 @@ systems at 2026-12-19 12:10 UTC.
    POST now fails the run (`ops/feeds/business-counts.workflow.js` + test).
 6. **R4 checked (refused reports).** No refusal since 2026-12-18 12:10 UTC, 7 minutes after #736 merged;
    12 later completion reports were accepted. Treated as fixed by #736; the next live mission confirms it.
+7. **R8 drill passed (2026-12-19, live site, Khaneil signed in, $0).**
+   - Budget breach: a live CLOUD-001 mission at $5 was refused at creation, 400 "Budget $5.00 is over
+     your live ceiling of $3.00". Nothing was created.
+   - Emergency stop: dry run ATLAS-010 (CLOUD-001 template), plan approved by Khaneil in the Task Center.
+     Stop turned on 12:58:50 UTC, then Start: the mission moved RUNNING → PAUSED with event
+     `mission.emergency.stop` (event 287) and all 3 steps stayed `pending`. Resume was refused (409
+     "turn it off before resuming"). The intelligence gateway status reported the stop. Stop turned off
+     12:59:06 UTC (on for 16 s); Resume then ran all 3 steps to REVIEW. D1 `ops_control_log` has both rows.
+   - Approval enforcement: the session could not approve its own mission plan (auto mode refused it);
+     Khaneil approved both dry runs himself. ATLAS-009 (first dry run) finished before the stop could be
+     tested, because dry-run steps complete within one advance.
+   - Not exercised: n8n step send, runtime claim and Gemini infer refusals while stopped (same
+     `stopRefusal` check, covered by unit tests, not proven live).
 
 ## Pending (owner steps and approvals)
 
@@ -55,7 +68,7 @@ systems at 2026-12-19 12:10 UTC.
 | Business counts key: add `business-counts:<new key>` to the Pages secret `ATLAS_DATA_KEYS`, create n8n credential "Atlas business counts key" (Bearer) and attach it to "Send counts to Atlas" | Khaneil (secret) | Secrets are Khaneil's; this session cannot read or set Pages secrets |
 | Merge #774 (counts), #775 (CrewAI), this PR | Khaneil "merge" / release thread | never merge |
 | CLOUD-001 first Oracle job | Oracle thread | owned there |
-| R8 emergency-stop and budget-breach tests on a $0 dry run | Khaneil OK | changes live control state |
+| Accept or reject dry runs ATLAS-009 and ATLAS-010 (both in REVIEW, simulated output) | Khaneil | only Khaneil accepts deliverables |
 | R10 rotate n8n Anthropic key before 2026-12-28 | Khaneil | secret |
 
 ## Decisions
