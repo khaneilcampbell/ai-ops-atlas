@@ -258,6 +258,10 @@
     {
       "id": "design.render",
       "name": "Make files"
+    },
+    {
+      "id": "intelligence.gemini_free",
+      "name": "Gemini free-tier reasoning"
     }
   ],
   "limits": [

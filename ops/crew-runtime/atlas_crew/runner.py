@@ -74,7 +74,18 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
     from .crews import product_intelligence as pi  # imported here so stdlib-only tests don't need CrewAI
     from .llm import AtlasLLM
 
-    llm = AtlasLLM(transport=transport, guard=guard, task_schemas=pi.SCHEMAS, events=events)
+    def prior_for(task: Any) -> dict[str, Any]:
+        out = {}
+        ctx = getattr(task, "context", None)
+        for t in ctx if isinstance(ctx, list) else []:
+            raw = getattr(getattr(t, "output", None), "raw", None)
+            parsed = pi.parse(raw) if raw else None
+            if parsed is not None:
+                out[t.name] = parsed
+        return out
+
+    sources = [{"url": s.url, "text": s.text} for s in ledger.sources]
+    llm = AtlasLLM(transport=transport, guard=guard, task_schemas=pi.SCHEMAS, events=events, sources=sources, prior_for=prior_for)
     crew = pi.build(spec, llm, policy, str(job.get("objective", ""))[:2000], ledger.block(policy.max_context_chars))
     stop: str | None = None
     try:
@@ -85,14 +96,10 @@ def run_job(job: dict[str, Any], *, transport: Transport, fetcher: Callable[[str
     except TransportRefused as e:
         stop = f"refused: {e}"
     except Exception as e:  # noqa: BLE001 - CrewAI wraps errors raised inside the LLM
-        cause = e
-        while cause.__cause__ or cause.__context__:
-            nxt = cause.__cause__ or cause.__context__
-            if isinstance(nxt, (GuardStop, TransportRefused)):
-                cause = nxt
-                break
-            cause = nxt
-        stop = f"{getattr(cause, 'kind', 'refused' if isinstance(cause, TransportRefused) else 'error')}: {cause}"
+        stop = f"error: {type(e).__name__}: {str(e)[:300]}"
+    halted = [ev for ev in events if ev["event"] == "model.stop"]
+    if halted:
+        stop = f"{halted[-1]['kind']}: {halted[-1]['reason']}"
 
     outputs: dict[str, dict | None] = {}
     for t in crew.tasks:
@@ -176,23 +183,63 @@ def _fail(job: dict, reason: str, notes: list[str], events: list | None = None, 
     }
 
 
+MAX_PAGE_BYTES = 1_000_000
+
+
+def fetch_public(url: str) -> str:
+    """GET one public page. No cookies, no auth, 20 s, 1 MB. Only called for URLs the ledger allowed."""
+    import urllib.request
+
+    req = urllib.request.Request(url, headers={"user-agent": "AtlasCrewRuntime/1 (research; public pages only)", "accept": "text/html,text/plain"})
+    with urllib.request.urlopen(req, timeout=20) as res:  # noqa: S310 - https and allowed hosts only (Ledger)
+        if not res.geturl().startswith("https://"):
+            raise EvidenceError("The page redirected off https.")
+        return res.read(MAX_PAGE_BYTES).decode("utf-8", "replace")
+
+
+def worker_job(claimed: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
+    """The runtime job from the worker's claim (envelope without nonce) and the site's context answer."""
+    e = claimed.get("envelope") or {}
+    return {
+        "job_id": claimed.get("job_id"), "work": claimed.get("work"), "mission_id": e.get("mission_id"), "mission_code": e.get("mission_code"),
+        "agent_id": claimed.get("agent_id"), "correlation_id": e.get("correlation_id"), "idempotency_key": e.get("idempotency_key"),
+        "objective": e.get("objective", ""), "flags": context.get("flags") or {}, "profile": context.get("profile"), "limits": context.get("limits"),
+        "allowed_hosts": context.get("allowed_hosts") or [], "sources": context.get("sources") or [],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
-    """python -m atlas_crew.runner --shadow < job.json   (shadow: scripted answers from the job, no network)."""
+    """python -m atlas_crew.runner --shadow < job.json   (shadow: scripted answers from the job, no network).
+    python -m atlas_crew.runner --worker < {"job": claimed, "context": ctx}   (Oracle worker; Atlas's gateway)."""
     import argparse
+    import signal
     import sys
 
-    from .transport import ScriptedTransport
+    from .transport import GatewayTransport, ScriptedTransport
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--shadow", action="store_true", help="replay job.shadow.answers and job.shadow.pages; no network, no model")
+    ap.add_argument("--worker", action="store_true", help="run a claimed job from the Oracle worker (stdin: {job, context})")
     ap.add_argument("--profile", help="professional profile JSON from Atlas (fixtures/leila-profile.json)")
     a = ap.parse_args(argv)
     job = json.load(sys.stdin)
     if a.profile:
         with open(a.profile) as f:
             job["profile"] = json.load(f)
+    if a.worker:
+        stopped: list[str] = []
+        signal.signal(signal.SIGTERM, lambda *_: stopped.append("the worker is stopping"))
+        claimed, ctx = job.get("job") or {}, job.get("context") or {}
+        try:
+            transport = GatewayTransport(os.environ.get("ATLAS_SITE_URL", ""), os.environ.get("ATLAS_RUNTIME_TOKEN", "").strip(), os.environ.get("ATLAS_WORKER_ID", ""), str(claimed.get("job_id", "")), live=True)
+        except ValueError as e:
+            print(json.dumps(_fail(worker_job(claimed, ctx), str(e), [])))
+            return 1
+        res = run_job(worker_job(claimed, ctx), transport=transport, fetcher=fetch_public, cancelled=lambda: stopped[0] if stopped else None)
+        print(json.dumps(res))
+        return 0 if res["status"] == "completed" else 1
     if not a.shadow:
-        print(json.dumps({"status": "failed", "summary": "Live runs start only from the worker, with Atlas's key and approval."}))
+        print(json.dumps({"status": "failed", "summary": "Say --shadow (scripted, no model) or --worker (a claimed job from the Oracle worker)."}))
         return 2
     shadow = job.get("shadow") or {}
     pages = shadow.get("pages") or {}

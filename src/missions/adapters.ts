@@ -89,11 +89,15 @@ export interface RuntimeAdapter {
   provider: "oracle";
   /** The worker job module that runs it (ops/oracle-runtime/worker/jobs/). */
   job: string;
-  modelCallsPerAttempt: 0;
+  /** Model calls one attempt makes. Runtime jobs call a model only through the site's gateway (never with a key of their own). */
+  modelCallsPerAttempt: number;
 }
 
 export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
   { work: "operations.cloud_review", provider: "oracle", job: "operations-review", modelCallsPerAttempt: 0 },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Leila's CrewAI crew (ops/crew-runtime). Three Gemini free-tier calls
+  // through /api/hooks/runtime/infer; refused unless the site's ATLAS_CREW_RUNTIME is "on".
+  { work: "research.product_intelligence", provider: "oracle", job: "product-intelligence", modelCallsPerAttempt: 3 },
 ];
 
 export const RUNTIME_WORK: ReadonlySet<string> = new Set(RUNTIME_ADAPTERS.map((a) => a.work));
@@ -117,7 +121,7 @@ export const unavailableReason = (work: string, department: string): string =>
 
 /** Model calls one attempt of this work makes. Work without a listed adapter counts as one. */
 export const modelCallsFor = (work: string): number =>
-  RUNTIME_WORK.has(work) ? 0 : (LIVE_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 1);
+  RUNTIME_WORK.has(work) ? (RUNTIME_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 0) : (LIVE_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 1);
 
 /**
  * Why a live task may not be sent under the mission-wide limits, or null when it may.

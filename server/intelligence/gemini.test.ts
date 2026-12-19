@@ -57,7 +57,8 @@ describe("policy", () => {
       expect(GEMINI_FREE_MODELS).toContain(m.model);
     }
     expect(GEMINI_FREE_MODELS).not.toContain("gemini-4-argon");
-    expect(Object.keys(GEMINI_PILOT).sort()).toEqual(["benjaire-ops-monitor", "career-studio-lead", "documentation-lead"]);
+    // Leila (benjaire-product-lab) added by Khaneil's card 2026-12-19 for the CrewAI pilot (ATLAS-INTEL-001).
+    expect(Object.keys(GEMINI_PILOT).sort()).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "career-studio-lead", "documentation-lead"]);
     for (const [agent, p] of Object.entries(GEMINI_PILOT)) {
       expect(authorize(agent, "intelligence.gemini_free").ok).toBe(true);
       expect(p.maxClass).toBe("public");

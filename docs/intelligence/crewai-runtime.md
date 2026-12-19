@@ -10,14 +10,16 @@ agent, registry, queue, memory store or gateway is added. Code: `ops/crew-runtim
 | Stage | State |
 |---|---|
 | A. Baseline | Done: ATLAS-AUDIT-001 Stage 1 (Dec 19, main `dd98efe`), see project files `audit-001/` |
-| B. Isolated runtime | **Built and tested here.** CrewAI 1.15.54, 31 tests, shadow run passes. Image `ops/crew-runtime/Dockerfile` written, not built yet (no Docker daemon in the build container) |
+| B. Isolated runtime | **Built and tested here.** CrewAI 1.15.54, 34 Python tests, shadow run passes. Images `ops/crew-runtime/Dockerfile` (shadow) and `ops/oracle-runtime/worker/Dockerfile.crew` (worker + crew) written, not built yet (no Docker daemon in the build container) |
 | C. Shadow execution | **Shadow run passed** with scripted answers: 3 calls, $0, 1.1 s, 135 MB peak, all checks passed. Scripted answers prove the runtime, not research quality |
-| D. Leila pilot (real model) | Waits on 3 approvals and 2 infrastructure steps (below) |
+| D. Leila pilot (real model) | **Code built** (grant approved by Khaneil's card 2026-12-19, site `infer` route, worker job, template PRODUCT-INTEL-001). Waits on merge, two switches and the Oracle VM (section 9). No live call yet |
 | E-G. Canary, departments, certification | Not started. Need D's evidence first |
 
-Nothing in this change runs in production: no site route, no n8n workflow, no worker job and no grant
-changed. The runtime refuses every job unless `ATLAS_CREW_RUNTIME=on` on the worker host **and** Atlas
-sends `flags.crew_runtime: true` for that agent and mission.
+Nothing runs in production until three things are true: `ATLAS_CREW_RUNTIME=on` as a Pages variable on
+the site (else the `infer` route answers 503 and the context says `flags.crew_runtime: false`),
+`ATLAS_CREW_RUNTIME=on` in the VM's `/etc/atlas/runtime.conf` (passed into the container by
+`fetch-secrets.sh`, default `off`), and the worker built from `Dockerfile.crew`
+(`ATLAS_WORKER_DOCKERFILE`). No n8n workflow changed.
 
 ## 1. What existed before (Phase 0 findings)
 
@@ -154,15 +156,21 @@ Operations the brief asks for, mapped to what already exists:
 | Validated result | Worker `report` becomes a completion or failure mission message; the report goes to the Output Library | No |
 | Approval decision | Mission approvals (cards / Mission Control), as today | No |
 | Runtime health | Worker heartbeat (`/api/hooks/runtime/heartbeat`) | No |
-| Model call for a crew job | `POST /api/hooks/runtime/infer` | **Yes, next step** |
+| Model call for a crew job | `POST /api/hooks/runtime/infer` (`server/runtime/crew.ts`) | **Yes (built)** |
 
-`/api/hooks/runtime/infer` (proposed, waits on approval). Worker key only. Body
-`{worker_id, job_id, call, task_key, schema, system, prompt, live}`. The site: finds the worker's held
-claim on `job_id` (otherwise 409), takes the agent and mission from the claim (never from the body),
-maps `schema` to an answer shape in `geminiSchemas.ts` (`crew_market_research`, `crew_product_brief`,
-`crew_launch_kit`), and calls the existing `infer()` with `runId = job's idempotency key` and
-`call = call`. Answers: `{state: "answered", answer, model, usage, log_id}`, or `deferred` / `refused`
-with a reason.
+`/api/hooks/runtime/infer`. Worker key only. Body `{worker_id, job_id, call, task_key, sources, prior,
+live}`: **data only, no prompt text**. The site finds the worker's held claim on `job_id` (otherwise 409),
+takes the agent and mission from the claim (never from the body), fixes each task's instructions, call
+number, slot and answer shape (`crew_market_research`, `crew_product_brief`, `crew_launch_kit` in
+`geminiSchemas.ts`), accepts sources only as `{url, text}` on the allowed https sites, labels earlier
+crew answers as `https://atlas.local/crew/<job>/<task>` data, and calls the existing `infer()` with
+`runId = job's idempotency key`. Answers: `{state: "answered", answer, model, usage, log_id}`, or
+`deferred` / `denied` / `refused` with a reason. The gateway's context ids C1.. are mapped back to the
+runtime's E1.. ids by the worker (`transport.c_to_e`). The context route gives a crew job Leila's
+profile, fixed limits, allowed sites and the mission's sources; the report route records the job's
+`model_calls`. Worker side: `ops/oracle-runtime/worker/jobs/product-intelligence.mjs` runs
+`python -m atlas_crew.runner --worker` with only the runtime's own variables, SIGTERM 20 s before the
+job's time runs out.
 
 Every execution carries the engine's `correlation_id`, `mission_id`, `agent_id` and `idempotency_key`.
 **Retry ownership:** n8n retries only its own call into Atlas (deduplicated by the engine's keys); the
@@ -186,30 +194,35 @@ are and remain the fallback.
 
 ## 8. Cost and resources
 
-Shadow: $0, no model. Pilot on Gemini free tier: $0 (3 calls a run, inside Leila's proposed daily quota).
+Shadow: $0, no model. Pilot on Gemini free tier: $0 (3 calls a run, inside Leila's 6-a-day quota).
 Oracle: Always Free E2.1.Micro (1 GB, container capped at 640 MB): the crew's 135-230 MB fits one job at
 a time. No recurring cost is added. Leila's $3 a month n8n budget is unchanged.
 
 ## 9. What waits on Khaneil
 
-1. **Grant** `intelligence.gemini_free` to Leila and a `GEMINI_PILOT` entry (public data only,
-   6 requests a day, schemas `crew_*`). This is a permission change.
-2. **Build** the runtime `infer` route, the three answer shapes and the `research.product_intelligence`
-   adapter (site PR), then the worker job that runs the Python image.
-3. **Infrastructure** (already owned by the Oracle thread): Oracle VM applied and running, migration 0023
-   applied, `ATLAS_RUNTIME_TOKEN` set.
-4. **Pilot run**: one Operation Product Intelligence mission for Leila, $0, publishing and payment off.
+1. ~~Grant~~ **Done** (Khaneil's card 2026-12-19 08:04Z): `intelligence.gemini_free` for Leila and a
+   `GEMINI_PILOT` entry (public data only, 6 requests a day, schemas `crew_*`).
+2. ~~Build~~ **Done** on PR #775: `infer` route, answer shapes, `research.product_intelligence` adapter,
+   PRODUCT-INTEL-001 template, worker job and crew image.
+3. **Merge** PR #775 (release thread, on Khaneil's "merge").
+4. **Infrastructure** (Oracle thread): Oracle VM applied and running, migration 0023 applied,
+   `ATLAS_RUNTIME_TOKEN` set.
+5. **Switches**: Pages variable `ATLAS_CREW_RUNTIME=on`; on the VM, `ATLAS_CREW_RUNTIME=on` and
+   `ATLAS_WORKER_DOCKERFILE=ops/oracle-runtime/worker/Dockerfile.crew` in `/etc/atlas/runtime.conf`.
+6. **Pilot run**: start Operation Product Intelligence (PRODUCT-INTEL-001) for Leila, $0, publishing and
+   payment off. Only after a real run completes can its result be reported.
 
 ## 10. Run, test, roll back
 
 ```bash
 python3 -m unittest discover -s ops/crew-runtime/tests -t ops/crew-runtime   # stdlib tests (CrewAI tests skip)
 python3 -m venv v && v/bin/pip install -r ops/crew-runtime/requirements.txt
-v/bin/python -m unittest discover -s ops/crew-runtime/tests -t ops/crew-runtime    # all 31
+v/bin/python -m unittest discover -s ops/crew-runtime/tests -t ops/crew-runtime    # all 34
+npx vitest run server/runtime/crew.test.ts ops/oracle-runtime                        # site route + worker job
 cd ops/crew-runtime && ../../v/bin/python -m atlas_crew.runner --shadow --profile fixtures/leila-profile.json < fixtures/shadow-mission.json
 ```
 
 `fixtures/leila-profile.json` is a copy of Atlas's profile; `ops/crew-runtime/profile.test.ts` fails when
 it drifts (`UPDATE_CREW_PROFILE=1 npx vitest run ops/crew-runtime` refreshes it).
-Rollback: unset `ATLAS_CREW_RUNTIME` on the VM (instant), or revert the pull request. Nothing in
-Postgres, D1 or n8n changes in this step.
+Rollback: set `ATLAS_CREW_RUNTIME` off on the site or the VM (either one stops every crew call), or
+revert the pull request. No migration and no n8n change in this PR.

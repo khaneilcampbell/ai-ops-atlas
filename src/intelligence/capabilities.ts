@@ -95,7 +95,9 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "benjaire-product-lab-brief": ["memory.retrieve", "memory.write_working", "model.light", "model.advanced", "handoff.report", "improvement.propose"],
   // Making files added (Khaneil, 2026-12-17 "build on #742"): Leila renders the product file and listing images
   // after Khaneil approves the listing draft. Files only, no shop, post or send.
-  "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record", "improvement.propose", "design.render"],
+  // Gemini free tier added (Khaneil, 2026-12-19 card, ATLAS-INTEL-001): her CrewAI pilot on the cloud worker,
+  // public pages only, through the site's gateway. No new tool: the crew can't publish, pay or send.
+  "benjaire-product-lab": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "research.web_search", "model.light", "model.advanced", "handoff.report", "decision.record", "improvement.propose", "design.render", "intelligence.gemini_free"],
   // Organizational missions, Business Operations live (Khaneil, 2026-11-29): customer requirements drafts
   // inside Atlas. No outside writes: contacting a customer stays an approval-only action.
   // Web search added (Khaneil, 2026-12-16) so customer requirements cite public reviews and questions.

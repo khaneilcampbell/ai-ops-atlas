@@ -57,6 +57,7 @@ class ShadowCrew(unittest.TestCase):
 
     def test_selective_context(self):
         _, t = go(job())
+        self.assertEqual([c["prior"] for c in t.calls], [[], ["market_research"], ["market_research", "product_brief"]])
         # Research sees the evidence; the brief and launch kit get earlier answers, so they're bigger.
         self.assertGreater(t.calls[1]["prompt_chars"], 0)
         self.assertGreater(t.calls[2]["prompt_chars"], t.calls[1]["prompt_chars"])
@@ -131,3 +132,49 @@ class Gates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Transports(unittest.TestCase):
+    def test_c_ids_become_job_source_ids(self):
+        from atlas_crew.transport import c_to_e
+        v = c_to_e({"evidence": ["C1", "C3", "C4"], "x": [{"evidence": ["C2"]}], "name": "C1 ideas"}, 3)
+        self.assertEqual(v["evidence"], ["E1", "E3", "C4"])  # C4 = an earlier answer, not a page: left for the checks
+        self.assertEqual(v["x"][0]["evidence"], ["E2"])
+        self.assertEqual(v["name"], "C1 ideas")
+
+    def test_gateway_sends_data_not_prompts_and_never_retries(self):
+        import io
+        import urllib.error
+
+        from atlas_crew.transport import GatewayTransport, TransportRefused
+
+        sent = []
+
+        class Res(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def opener(req, timeout):
+            sent.append(json.loads(req.data))
+            if len(sent) == 1:
+                return Res(json.dumps({"state": "answered", "answer": {"evidence": ["C1"]}, "model": "gemini-x", "usage": {"input_tokens": 10, "output_tokens": 5, "cost_usd": 0}, "log_id": "L1"}).encode())
+            raise urllib.error.HTTPError(req.full_url, 409, "held", {}, io.BytesIO(b'{"message":"no claim"}'))
+
+        g = GatewayTransport("https://atlas.example", "t" * 40, "w-1", "job-1", live=True, opener=opener)
+        a = g.infer(call=9, task_key="product_brief", schema="s", system="SYSTEM PROMPT", prompt="PROMPT", sources=[{"url": "https://etsy.com/x", "text": "t"}], prior={"market_research": {"a": 1}})
+        self.assertEqual(json.loads(a.text)["evidence"], ["E1"])
+        self.assertEqual(sent[0]["call"], 2)  # fixed by task, not by the caller
+        self.assertNotIn("system", sent[0])
+        self.assertNotIn("prompt", sent[0])
+        self.assertEqual(sent[0]["prior"], {"market_research": {"a": 1}})
+        with self.assertRaisesRegex(TransportRefused, "409"):
+            g.infer(call=1, task_key="market_research", schema="s", system="", prompt="", sources=[], prior={})
+        self.assertEqual(len(sent), 2)
+
+    def test_worker_job_from_claim_and_context(self):
+        claimed = {"job_id": "j1", "work": runner.WORK, "agent_id": "benjaire-product-lab", "envelope": {"mission_id": "m", "mission_code": "PRODUCT-INTEL-001", "correlation_id": "c", "idempotency_key": "k", "objective": "o"}}
+        j = runner.worker_job(claimed, {"flags": {"crew_runtime": True}, "sources": ["https://benjaire.com/"], "allowed_hosts": ["benjaire.com"]})
+        self.assertEqual((j["job_id"], j["mission_id"], j["idempotency_key"], j["flags"]["crew_runtime"]), ("j1", "m", "k", True))

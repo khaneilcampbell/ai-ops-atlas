@@ -7,6 +7,8 @@
 //   POST claim      {worker_id, max}                                    -> {jobs, stop}
 //   POST context    {worker_id, job_id}  read-only Atlas records the claimed job's work needs
 //   POST report     {worker_id, job_id, execution_id, status, summary, findings, report_markdown?, resources?}
+//   POST infer      {worker_id, job_id, task_key, call, sources, prior, live}  one model call for a crew task
+//                   (research.product_intelligence, ATLAS-INTEL-001), run by the site through the gateway (crew.ts)
 //
 // The emergency stop (server/opsControl.ts) is read on every heartbeat and claim and fails closed: while it
 // is on, or can't be read, no job is handed out.
@@ -21,9 +23,11 @@ import { receiveMessage, type Deps } from "../missions/engine";
 import { failure, withDeps, type MissionEnv, type Seams } from "../missions/api";
 import { SCHEMA_VERSION, type MissionMessage } from "../../src/missions/protocol";
 import { MISSION_COORDINATOR } from "../../src/missions/types";
+import { CREW_WORK, crewContext, crewInfer } from "./crew";
+import type { GeminiEnv } from "../intelligence/gemini";
 import { claim, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
 
-export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv;
+export type RuntimeApiEnv = MissionEnv & OutputsEnv & HealthEnv & Partial<GeminiEnv> & { ATLAS_CREW_RUNTIME?: string };
 
 export interface RuntimeSeams extends Seams {
   /** Health of the site's integrations; tests replace it. */
@@ -32,7 +36,7 @@ export interface RuntimeSeams extends Seams {
   file?: (env: RuntimeApiEnv, job: JobRow, workerId: string, executionId: string, markdown: string) => Promise<string | null>;
 }
 
-const MAX_BODY = 64_000;
+const MAX_BODY = 96_000; // a crew call carries up to 8 public pages and the crew's earlier answers
 const MAX_REPORT = 40_000;
 
 const short = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -82,6 +86,16 @@ export async function runtimeRoute(req: Request, env: RuntimeApiEnv, path: strin
         return await context(env, seams, workerId, short(b.job_id, 40), now());
       case "report":
         return await report(env, seams, workerId, b, now());
+      case "infer": {
+        const stop = await stopReason(env, seams);
+        if (stop) return reply(200, { state: "refused", reason: stop });
+        return await withDeps(env, seams, async (d) => {
+          const job = await heldJob(d.db, short(b.job_id, 40), workerId, now());
+          if (!job) return reply(409, { message: "This worker holds no current claim on that job." });
+          const r = await crewInfer(env as unknown as GeminiEnv & { ATLAS_CREW_RUNTIME?: string }, job, { task_key: b.task_key, call: b.call, sources: b.sources, prior: b.prior, live: b.live }, { loadMemory: async () => [] }, now());
+          return reply(r.status, r.body);
+        });
+      }
       default:
         return reply(404, { message: "Unknown runtime route." });
     }
@@ -99,6 +113,7 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
   return withDeps(env, seams, async (d) => {
     const job = await heldJob(d.db, jobId, workerId, now);
     if (!job) return reply(404, { message: "This worker holds no current claim on that job." });
+    if (job.work === CREW_WORK) return reply(200, crewContext(env, job, now));
     if (job.work !== "operations.cloud_review") return reply(200, { work: job.work, records: {} });
     const [health, data, missions, tasks, runtime] = await Promise.all([
       (seams.health ? seams.health() : healthReport(env, null)).catch((e: unknown) => ({ unavailable: e instanceof Error ? e.message : String(e) })),
@@ -153,8 +168,8 @@ async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string,
       idempotency_key: e.idempotency_key,
       nonce: e.nonce,
       execution_id: executionId,
-      cost_usd: 0,
-      model_calls: 0,
+      cost_usd: 0, // runtime jobs use only free-tier models through the site's gateway, which records each call
+      model_calls: Math.max(0, Math.min(10, Math.floor(Number(b.model_calls) || 0))),
       sent_at: new Date(now).toISOString(),
     };
     const evidence: MissionMessage["evidence_refs"] = [{ kind: "run", ref: `oracle:${workerId}:${executionId}`, title: `Cloud worker ${workerId}` }];

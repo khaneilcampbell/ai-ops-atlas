@@ -108,7 +108,68 @@ const EXAM_ANSWER: JsonSchema = {
   },
 };
 
+// ── ATLAS-INTEL-001: Leila's CrewAI pilot (ops/crew-runtime). One shape per crew task; the runtime checks
+// each answer again with its own rules (validate.py) before anything is reported. ──────────────────────
+const ids = (min: number): JsonSchema => ({ type: "array", minItems: min, maxItems: 6, items: s("The id of a data block, such as C1.") });
+const strs = (max: number, d: string): JsonSchema => ({ type: "array", maxItems: max, items: s(d) });
+
+const CREW_MARKET_RESEARCH: JsonSchema = {
+  type: "object", additionalProperties: false, required: ["question", "candidates", "uncertainty"],
+  properties: {
+    question: s("The research question, in one sentence."),
+    candidates: {
+      type: "array", minItems: 1, maxItems: 3,
+      items: {
+        type: "object", additionalProperties: false,
+        required: ["name", "demand_signals", "competition_gaps", "digital_suitability", "willingness_to_pay", "durability", "price_usd", "confidence", "evidence"],
+        properties: {
+          name: s("The product idea."), demand_signals: s("What the data blocks show about demand."), competition_gaps: s("Gaps in what competitors offer."),
+          digital_suitability: s("Why it works as a digital download."), willingness_to_pay: s("What buyers pay for similar products, with blocks."),
+          durability: s("Whether demand lasts; say hypothesis when unsure."), price_usd: { type: "number", minimum: 0, maximum: 500 },
+          confidence: level, evidence: ids(1),
+        },
+      },
+    },
+    uncertainty: s("What the data can't show, including anything not checked."),
+  },
+};
+
+const CREW_PRODUCT_BRIEF: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["recommendation", "decision", "customer_problem", "problem_validation", "competitor_overview", "buyer_sentiment", "keywords", "positioning_gaps", "visual_landscape", "confidence", "uncertainty", "evidence"],
+  properties: {
+    recommendation: s("Exactly one candidate name from the research."), decision: { type: "string", enum: ["go", "no_go", "needs_evidence"] },
+    customer_problem: s("The problem the buyer has."),
+    problem_validation: {
+      type: "object", additionalProperties: false, required: ["status", "signals", "missing"],
+      properties: { status: { type: "string", enum: ["validated", "partial", "unvalidated"] }, signals: strs(6, "A signal, with its block id."), missing: strs(6, "Evidence still missing.") },
+    },
+    competitor_overview: s("Who sells what, at what price, with block ids."), buyer_sentiment: s("What buyers say, with block ids."),
+    keywords: strs(15, "A phrase buyers use. No search volumes."), positioning_gaps: strs(6, "A gap Benjaire could fill."),
+    visual_landscape: s("How competing products look."), confidence: level, uncertainty: s("What is still unknown."), evidence: ids(1),
+  },
+};
+
+const CREW_LAUNCH_KIT: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["persona", "store_names", "positioning", "tone", "palette", "typography", "logo_direction", "mockup_style", "title_formula", "example_title", "tags", "description_template", "review_request", "checklist_30_days", "unverified"],
+  properties: {
+    persona: s("The target buyer."), store_names: strs(3, "A store name option (not checked)."), positioning: s("One-line positioning."), tone: s("Brand tone."),
+    palette: strs(6, "A color as #RRGGBB."), typography: s("Typefaces and use."), logo_direction: s("Logo direction."), mockup_style: s("Mockup style."),
+    title_formula: s("Listing title formula."), example_title: s("One example title."), tags: strs(13, "A tag of at most 20 characters."),
+    description_template: s("Listing description template."), review_request: s("A polite review request message."),
+    checklist_30_days: {
+      type: "array", minItems: 5, maxItems: 15,
+      items: { type: "object", additionalProperties: false, required: ["day", "action", "needs_approval"], properties: { day: { type: "integer", minimum: 1, maximum: 30 }, action: s("The step."), needs_approval: { type: "boolean", description: "True for any step that publishes, charges, pays or sends." } } },
+    },
+    unverified: strs(6, "Something not checked, such as store names, domains, trademarks, keyword volumes."),
+  },
+};
+
 export const GEMINI_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
+  crew_launch_kit: CREW_LAUNCH_KIT,
+  crew_market_research: CREW_MARKET_RESEARCH,
+  crew_product_brief: CREW_PRODUCT_BRIEF,
   business_findings: BUSINESS_FINDINGS,
   exam_answer: EXAM_ANSWER,
   product_opportunities: PRODUCT_OPPORTUNITIES,

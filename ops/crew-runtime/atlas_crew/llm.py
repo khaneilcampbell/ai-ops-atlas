@@ -35,22 +35,29 @@ class AtlasLLM(BaseLLM):
 
     model_config = {"arbitrary_types_allowed": True}
 
-    def __init__(self, *, transport: Transport, guard: Guard, task_schemas: dict[str, str], events: list[dict], **kw: Any):
+    def __init__(self, *, transport: Transport, guard: Guard, task_schemas: dict[str, str], events: list[dict], sources: list[dict[str, str]] | None = None, prior_for: Any = None, **kw: Any):
         super().__init__(model="atlas-gateway", provider="atlas", **kw)
         object.__setattr__(self, "_transport", transport)
         object.__setattr__(self, "_guard", guard)
         object.__setattr__(self, "_schemas", task_schemas)
         object.__setattr__(self, "_events", events)
+        object.__setattr__(self, "_sources", sources or [])
+        object.__setattr__(self, "_prior_for", prior_for or (lambda task: {}))
 
     def call(self, messages: Any, tools: Any = None, callbacks: Any = None, available_functions: Any = None, from_task: Any = None, from_agent: Any = None, response_model: Any = None) -> str:
         task_key = getattr(from_task, "name", None) or "unknown"
         schema = self._schemas.get(task_key)
         if not schema:
             raise RuntimeError(f"Task {task_key} has no answer shape on record, so no call was made.")
-        n = self._guard.before_call()
-        system, prompt = _flatten(messages)
-        answer = self._transport.infer(call=n, task_key=task_key, schema=schema, system=system, prompt=prompt)
-        self._guard.after_call(answer.model, answer.input_tokens, answer.output_tokens, answer.cost_usd)
+        try:
+            n = self._guard.before_call()
+            system, prompt = _flatten(messages)
+            answer = self._transport.infer(call=n, task_key=task_key, schema=schema, system=system, prompt=prompt, sources=self._sources, prior=self._prior_for(from_task))
+            self._guard.after_call(answer.model, answer.input_tokens, answer.output_tokens, answer.cost_usd)
+        except Exception as e:
+            # CrewAI wraps errors raised here, so the runner reads the real reason from this event.
+            self._events.append({"event": "model.stop", "task": task_key, "kind": getattr(e, "kind", "refused" if type(e).__name__ == "TransportRefused" else "error"), "reason": str(e)[:500]})
+            raise
         self._events.append({"event": "model.call", "call": n, "task": task_key, "schema": schema, "model": answer.model, "input_tokens": answer.input_tokens,
                              "output_tokens": answer.output_tokens, "cost_usd": answer.cost_usd, "simulated": answer.simulated, "ref": answer.provider_ref})
         text = answer.text.strip()
