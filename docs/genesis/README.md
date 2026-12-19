@@ -68,7 +68,7 @@ systems at 2026-12-19 12:10 UTC.
 
 `docs/genesis/README.md`, `docs/genesis/backlog.md`, `docs/data-consistency.md` (§1 rows),
 `ops/feeds/business-counts.workflow.js`, `ops/feeds/business-counts.test.mjs`,
-`changelog.d/project-thread-lml1cq.md`.
+`changelog.d/project-thread-lml1cq.md`. Draft PR #777.
 
 ## Rollback
 
