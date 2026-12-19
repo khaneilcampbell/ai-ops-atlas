@@ -5,8 +5,8 @@ import { planMission, validateMissionRequest } from "./planner";
 describe("ready-made missions in the New mission form", () => {
   const all = readyMade();
   it("lists Path to First Revenue (Passion Product) first, then the other ready-made missions", () => {
-    expect(all.map((r) => r.template)).toEqual(["PASSION-001", "ATLAS-001", "WEB-001", "OPS-001"]);
-    expect(all.map((r) => r.label)).toEqual(["Benjaire · Path to First Revenue", "Benjaire AI Product Launch", "Website improvement", "Autonomous IT Operations Intelligence (synthetic incident)"]);
+    expect(all.map((r) => r.template)).toEqual(["PASSION-001", "ATLAS-001", "WEB-001", "OPS-001", "CLOUD-001"]);
+    expect(all.map((r) => r.label)).toEqual(["Benjaire · Path to First Revenue", "Benjaire AI Product Launch", "Website improvement", "Autonomous IT Operations Intelligence (synthetic incident)", "Operation Cloud Independence"]);
   });
   it("shows the plan's shape and where it stops for Khaneil", () => {
     const p = all[0];
@@ -16,6 +16,11 @@ describe("ready-made missions in the New mission form", () => {
     expect(p.outline[1].text).toBe("Shortlist product opportunities with demand evidence");
     expect(p.outline[2].text).toMatch(/Compare existing listings.*·.*customer inquiries/);
     expect(all[1].headline).toMatch(/you decide twice$/);
+  });
+  it("offers Operation Cloud Independence: Andre's review on the Oracle worker, no decision gates, $0 work", () => {
+    const c = all.find((r) => r.template === "CLOUD-001")!;
+    expect(c.headline).toBe("2 departments · 3 steps · no decisions after you start it");
+    expect(c.outline.map((x) => x.text)[0]).toBe("Review Atlas's operational readiness on the cloud worker");
   });
   it("fills a request the planner accepts as that template", () => {
     for (const r of all) {

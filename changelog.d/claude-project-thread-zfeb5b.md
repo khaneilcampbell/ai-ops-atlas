@@ -1,3 +1,1 @@
-- 2026-12-18 · Oracle Cloud worker for Atlas: a reviewable, Always Free–only Oracle setup with no open ports and a $1 budget alert, plus the cloud worker and the first cloud mission, Operation Cloud Independence (Andre checks the cloud setup, no AI cost). Nothing runs until you press Apply in Oracle and add the worker key (#756)
-- 2026-12-18 · Oracle Cloud setup fix: the backup folder in Oracle now uses Oracle's own encryption, so Apply no longer stops with a key permission error (#758)
-- 2026-12-18 · Oracle Cloud setup: Oracle had no free Arm machines in any Ashburn zone, so the Oracle VM now uses Oracle's small free AMD machine instead, running one job at a time. Still $0, and it can move back to Arm later (#758)
+- 2026-12-19 · Missions > New mission has a new ready-made mission, Operation Cloud Independence: start it from any device (even your iPhone with the Macs off) and Andre's readiness review runs on the Oracle Cloud worker for $0 (#PR)
