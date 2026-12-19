@@ -236,17 +236,19 @@ locals {
   worker_mem_limit   = local.is_micro ? "640m" : "4g"
   worker_cpus        = local.is_micro ? "0.9" : "1.5"
   swap_gb            = local.is_micro ? 2 : 0
-  # Each shape gets its own host name, so the new VM can start next to the old one during a move (below).
-  hostname_label = local.is_micro ? "runtime01" : "runtime02"
+  # Each build (shape and crew setting) gets its own host name, so the new VM can start next to the old one
+  # during a rebuild (below): runtime01 Micro, runtime02 A1, runtime03 Micro with crew, runtime04 A1 with crew.
+  hostname_label = format("runtime%02d", (local.is_micro ? 1 : 2) + (var.crew_runtime ? 2 : 0))
   # CrewAI jobs (ATLAS-INTEL-001) need the larger image with Python and CrewAI. Off unless crew_runtime is true.
   worker_dockerfile = var.crew_runtime ? "ops/oracle-runtime/worker/Dockerfile.crew" : "ops/oracle-runtime/worker/Dockerfile"
 }
 
-# A change of shape (Micro <-> A1, x86 <-> Arm) can't be done in place, so it replaces the VM. With
-# create_before_destroy below, the new VM is built first and the old one is removed only once that worked:
-# if Oracle has no A1 capacity, Apply fails and the running worker is left exactly as it was.
+# A change of shape (Micro <-> A1, x86 <-> Arm) can't be done in place, and the crew setting is only read when a
+# VM boots, so either one replaces the VM. With create_before_destroy below, the new VM is built first and the
+# old one is removed only once that worked: if Oracle has no capacity, Apply fails and the running worker is left
+# exactly as it was. Two Micro VMs side by side are inside Always Free (2 Micro instances, 2 x 100 GB = 200 GB).
 resource "terraform_data" "shape" {
-  input = var.shape
+  input = { shape = var.shape, crew_runtime = var.crew_runtime }
 }
 
 data "oci_core_images" "ubuntu" {
