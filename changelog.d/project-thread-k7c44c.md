@@ -1,1 +1,1 @@
-- 2026-12-20 · Connor no longer tells you to rotate a "leaked" key when it is a made-up value in a test file. His daily security triage now says to check it and close the alert as "Used in tests" (#PR)
+- 2026-12-20 · Connor no longer tells you to rotate a "leaked" key when it is a made-up value in a test file. His daily security triage now says to check it and close the alert as "Used in tests" (#782)
