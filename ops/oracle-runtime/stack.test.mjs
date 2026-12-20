@@ -20,6 +20,7 @@ describe("Oracle runtime stack", () => {
       "oci_core_subnet", "oci_core_network_security_group", "oci_core_network_security_group_security_rule", "oci_bastion_bastion",
       "oci_kms_vault", "oci_kms_key", "oci_vault_secret", "oci_objectstorage_bucket", "oci_core_instance", "oci_identity_policy",
       "oci_budget_budget", "oci_budget_alert_rule",
+      "terraform_data", // Terraform's own bookkeeping, nothing in Oracle: it records the shape so a change replaces the VM
     ]);
     expect(resources.filter((r) => !free.has(r))).toEqual([]);
     expect(main).not.toMatch(/oci_core_nat_gateway|oci_load_balancer|oci_core_volume"|oci_database/);
@@ -45,6 +46,25 @@ describe("Oracle runtime stack", () => {
     expect(init).toMatch(/mkswap \/swapfile/);
     expect(compose).toMatch(/mem_limit: \$\{ATLAS_WORKER_MEM_LIMIT:-4g\}/);
     expect(read("host/atlas-runtime.service")).toMatch(/EnvironmentFile=-\/etc\/atlas\/runtime\.conf/);
+  });
+
+  it("moves between shapes by building the new VM before removing the old one", () => {
+    const vm = main.match(/resource "oci_core_instance" "runtime" \{([\s\S]*?)\n\}/)[1];
+    expect(vm).toMatch(/create_before_destroy = true/);
+    expect(vm).toMatch(/replace_triggered_by\s+= \[terraform_data\.shape\]/);
+    expect(main).toMatch(/resource "terraform_data" "shape" \{[\s\S]*?input = \{ shape = var\.shape, crew_runtime = var\.crew_runtime \}/);
+    // Old and new VM share the subnet for a moment, so their host names must differ for every build.
+    expect(main).toMatch(/hostname_label = format\("runtime%02d", \(local\.is_micro \? 1 : 2\) \+ \(var\.crew_runtime \? 2 : 0\)\)/);
+    expect(vm).toMatch(/hostname_label\s+= local\.hostname_label/);
+    // The image follows the shape (x86 for Micro, Arm for A1).
+    expect(main).toMatch(/data "oci_core_images" "ubuntu" \{[\s\S]*?shape\s+= var\.shape/);
+  });
+
+  it("keeps CrewAI off unless the stack switches it on", () => {
+    expect(vars).toMatch(/variable "crew_runtime" \{[\s\S]*?type\s+= bool[\s\S]*?default\s+= false/);
+    expect(main).toMatch(/worker_dockerfile = var\.crew_runtime \? "ops\/oracle-runtime\/worker\/Dockerfile\.crew" : "ops\/oracle-runtime\/worker\/Dockerfile"/);
+    expect(init).toMatch(/ATLAS_WORKER_DOCKERFILE=\$\{worker_dockerfile\}/);
+    expect(init).toMatch(/ATLAS_CREW_RUNTIME=\$\{crew_runtime\}/);
   });
 
   it("opens no port to the internet; SSH only from the Bastion subnet", () => {

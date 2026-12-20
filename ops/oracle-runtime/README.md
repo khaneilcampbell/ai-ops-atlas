@@ -9,7 +9,7 @@ and reports back over outbound HTTPS. Design and audit: project file
 | --- | --- |
 | `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, private backup bucket (Oracle-managed encryption), one Always Free VM (small AMD Micro by default, or Ampere A1), access policy, $1 budget alert |
 | `host/` | Installed on the VM: `fetch-secrets.sh` (key from Vault with the VM's own identity) and the systemd service |
-| `compose.yaml` | The one worker container: no ports, no Docker socket, read-only, capped at 4 GB and 1.5 CPUs |
+| `compose.yaml` | The one worker container: no ports, no Docker socket, read-only, capped at 4 GB and 1.5 CPUs (640 MB and 0.9 on Micro) |
 | `worker/` | The worker: heartbeat every 5 min with measured CPU, memory, disk and network; claims at most 2 jobs; runs each with a time limit; reports; drains on stop. No npm dependencies |
 
 ## How work reaches it
@@ -42,6 +42,19 @@ the engine's own message with the attempt's one-time nonce, which the worker nev
    yet: wait a few minutes and Apply again with "Automatically approved".
 6. Create the runtime key: 40 random characters. Put it in Cloudflare Pages (production) as `ATLAS_RUNTIME_TOKEN`
    and in Oracle as a new version of secret `atlas-runtime-token` (Vault → atlas-vault → Secrets). Never in chat or GitHub.
+
+## Moving between Micro and A1, or switching crews on
+Changing `shape` or `crew_runtime` replaces the VM (x86 and Arm can't be resized into each other, and the crew
+setting is read at boot). The stack builds the new VM first (`create_before_destroy`, a different host name for each
+build: `runtime01`-`runtime04`), points the access policy at it, then removes the old one. Retrying a failed A1 move
+needs the shape or zone to differ from the running VM's. If Oracle says "Out of host capacity", Apply fails and the old worker keeps running.
+1. Merge the stack change, download the new `stack` zip, then Resource Manager → the stack → Edit → upload it.
+2. In the same edit set `shape` to `VM.Standard.A1.Flex` (`ocpus` 2, `memory_gb` 12) and pick `availability_domain_number`.
+   Set `crew_runtime` here too if it should be on: it is read only when a VM is built.
+3. Plan: expect 1 to replace (the VM, new one first), 1 to update (the policy), 1 to add (`terraform_data.shape`).
+   Apply. On capacity errors, Edit, try another zone, Apply again.
+4. Within about 15 minutes the worker heartbeat shows 12 GB of memory. Jobs in flight on the old VM finish or expire
+   and are retried; nothing is lost.
 
 ## Keys
 | Name | Where | Opens |

@@ -1,0 +1,96 @@
+{
+  "_note": "TEST FIXTURE. Scripted answers for the Andre + Connor operations crew shadow run. Not a real review; no model is called.",
+  "job_id": "job-ops-shadow",
+  "work": "operations.crew_health",
+  "mission_id": "mission-shadow",
+  "mission_code": "OPS-CREW-001",
+  "agent_id": "benjaire-ops-monitor",
+  "correlation_id": "corr-ops-shadow",
+  "idempotency_key": "OPS-CREW-001:crew:shadow",
+  "objective": "Evaluate Atlas operational health, identify meaningful improvements, assess associated security risks and produce an evidence-based action plan.",
+  "flags": {
+    "crew_runtime": true
+  },
+  "limits": {
+    "autonomy": 1,
+    "max_model_calls": 3,
+    "budget_usd": 0,
+    "tools": []
+  },
+  "shadow": {
+    "answers": {
+      "ops_review": {
+        "overall": "degraded",
+        "findings": [
+          {
+            "id": "F1",
+            "title": "Open tasks waiting",
+            "severity": "medium",
+            "detail": "TEST: 3 tasks blocked.",
+            "recommendation": "TEST: review blocked tasks.",
+            "evidence": [
+              "C1"
+            ]
+          },
+          {
+            "id": "F2",
+            "title": "One check degraded",
+            "severity": "low",
+            "detail": "TEST: ledger check degraded.",
+            "recommendation": "TEST: backfill missing runs.",
+            "evidence": [
+              "C1"
+            ]
+          }
+        ],
+        "unknowns": [
+          "TEST: why tasks are blocked"
+        ],
+        "confidence": "medium"
+      },
+      "security_review": {
+        "risks": [
+          {
+            "finding": "F1",
+            "risk": "TEST: blocked tasks may hold stale leases.",
+            "severity": "low",
+            "mitigation": "TEST: expire leases.",
+            "evidence": [
+              "C1"
+            ]
+          }
+        ],
+        "no_risk_found": [
+          "F2"
+        ],
+        "confidence": "medium"
+      },
+      "action_plan": {
+        "summary": "TEST: two small steps.",
+        "actions": [
+          {
+            "order": 1,
+            "action": "Review the blocked tasks in Mission Control",
+            "owner": "khaneil",
+            "from": [
+              "F1"
+            ],
+            "needs_approval": false,
+            "changes_production": false
+          },
+          {
+            "order": 2,
+            "action": "Restart the run ledger backfill",
+            "owner": "benjaire-ops-monitor",
+            "from": [
+              "F2"
+            ],
+            "needs_approval": true,
+            "changes_production": true
+          }
+        ],
+        "confidence": "medium"
+      }
+    }
+  }
+}

@@ -181,14 +181,18 @@ export const GEMINI_FREE_MODELS_CHECKED = "2026-12-18";
 export interface GeminiLimits { rpm: number; tpm: number; rpd: number }
 export const GEMINI_DEFAULT_LIMITS: GeminiLimits = { rpm: 5, tpm: 100_000, rpd: 50 };
 
-export const GEMINI_MISSION_TYPES = ["market_research", "product_opportunity", "competitor_analysis", "documentation_review", "knowledge_classification", "career_market", "quality_review", "mission_planning"] as const;
+export const GEMINI_MISSION_TYPES = ["market_research", "product_opportunity", "competitor_analysis", "documentation_review", "knowledge_classification", "career_market", "quality_review", "mission_planning", "operations_review", "security_review"] as const;
 export type GeminiMissionType = (typeof GEMINI_MISSION_TYPES)[number];
 
 export interface GeminiAgentPolicy {
   /** Slots it may use: light (Flash-Lite) or advanced (Flash). */
   slots: readonly ("light" | "advanced")[];
-  /** Highest data class it may send. Always "public" on the free tier. */
-  maxClass: "public";
+  /**
+   * Highest data class it may send. "public": public pages only. "aggregate": also counts and states that
+   * Atlas code computed from its own records (no names, ids, links, messages or keys), for the Andre +
+   * Connor operations crew only, as Khaneil decided for ATLAS-INTEL-001.
+   */
+  maxClass: "public" | "aggregate";
   requestsPerDay: number;
   /** Input tokens, instructions and context together. */
   maxContextTokens: number;
@@ -202,12 +206,36 @@ export interface GeminiAgentPolicy {
 
 /** The pilot group. Nobody else may use Gemini; widen only after the pilot is checked. */
 export const GEMINI_PILOT: Readonly<Record<string, GeminiAgentPolicy>> = {
+  // maxClass "aggregate" and the crew_ops_review / crew_action_plan shapes: the Andre + Connor CrewAI crew
+  // (ATLAS-INTEL-001, Khaneil's card 2026-12-19 "Counts and statuses only"). Aggregates come only from
+  // server/runtime/crew.ts opsAggregate.
   "benjaire-ops-monitor": {
-    slots: ["light", "advanced"], maxClass: "public", requestsPerDay: 10, maxContextTokens: 24_000,
-    missionTypes: ["market_research", "product_opportunity", "competitor_analysis", "mission_planning"],
-    schemas: ["business_findings", "product_opportunities", "exam_answer"],
+    slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 10, maxContextTokens: 24_000,
+    missionTypes: ["market_research", "product_opportunity", "competitor_analysis", "mission_planning", "operations_review"],
+    schemas: ["business_findings", "product_opportunities", "exam_answer", "crew_ops_review", "crew_action_plan"],
     review: "Independent review (another agent or Khaneil) before any finding becomes knowledge; Khaneil approves any spend, listing or message.",
     note: "Andre Thompson, Business Operations: public market and product research for Benjaire's first revenue.",
+  },
+  // ATLAS-INTEL-001 (Khaneil's card 2026-12-19 "Counts and statuses only"): Connor Walsh in the Andre + Connor
+  // operations crew, security review of Andre's findings. One call a run, Atlas-computed counts only.
+  "soc-detection-lead": {
+    slots: ["advanced"], maxClass: "aggregate", requestsPerDay: 4, maxContextTokens: 16_000,
+    missionTypes: ["security_review"],
+    schemas: ["crew_security_review"],
+    review: "Andre consolidates it and Khaneil decides; nothing is changed in production from this review.",
+    note: "Connor Walsh, Reliability & Security: security risks in the crew's operational findings.",
+  },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19 card "Yes, Gemini free tier for Leila"): her CrewAI pilot. Each run is
+  // three calls through /api/hooks/runtime/infer, so six a day is two runs.
+  "benjaire-product-lab": {
+    // 12 a day: one six-specialist crew run (six calls) plus one retry. Still the free tier only.
+    // aggregate: the shop sales tool's counts (Khaneil's card 2026-12-19, "New read-only shop sales tool"),
+    // computed by Atlas and kept to numbers and state tokens; product names never go to Gemini.
+    slots: ["light", "advanced"], maxClass: "aggregate", requestsPerDay: 12, maxContextTokens: 24_000,
+    missionTypes: ["market_research", "product_opportunity", "competitor_analysis"],
+    schemas: ["crew_niche_scout", "crew_market_analysis", "crew_brand_strategy", "crew_visual_identity", "crew_copy_seo", "crew_launch_plan"],
+    review: "Khaneil reviews every research report and launch plan; nothing is published, priced, bought or sent without his approval.",
+    note: "Leila Haddad, Product Innovation Lead: six-specialist CrewAI product research crew from public pages (ATLAS-INTEL-001).",
   },
   "documentation-lead": {
     slots: ["light"], maxClass: "public", requestsPerDay: 6, maxContextTokens: 16_000,

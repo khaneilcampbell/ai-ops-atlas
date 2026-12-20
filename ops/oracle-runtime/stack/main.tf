@@ -236,6 +236,19 @@ locals {
   worker_mem_limit   = local.is_micro ? "640m" : "4g"
   worker_cpus        = local.is_micro ? "0.9" : "1.5"
   swap_gb            = local.is_micro ? 2 : 0
+  # Each build (shape and crew setting) gets its own host name, so the new VM can start next to the old one
+  # during a rebuild (below): runtime01 Micro, runtime02 A1, runtime03 Micro with crew, runtime04 A1 with crew.
+  hostname_label = format("runtime%02d", (local.is_micro ? 1 : 2) + (var.crew_runtime ? 2 : 0))
+  # CrewAI jobs (ATLAS-INTEL-001) need the larger image with Python and CrewAI. Off unless crew_runtime is true.
+  worker_dockerfile = var.crew_runtime ? "ops/oracle-runtime/worker/Dockerfile.crew" : "ops/oracle-runtime/worker/Dockerfile"
+}
+
+# A change of shape (Micro <-> A1, x86 <-> Arm) can't be done in place, and the crew setting is only read when a
+# VM boots, so either one replaces the VM. With create_before_destroy below, the new VM is built first and the
+# old one is removed only once that worked: if Oracle has no capacity, Apply fails and the running worker is left
+# exactly as it was. Two Micro VMs side by side are inside Always Free (2 Micro instances, 2 x 100 GB = 200 GB).
+resource "terraform_data" "shape" {
+  input = { shape = var.shape, crew_runtime = var.crew_runtime }
 }
 
 data "oci_core_images" "ubuntu" {
@@ -273,7 +286,7 @@ resource "oci_core_instance" "runtime" {
     subnet_id        = oci_core_subnet.runtime.id
     assign_public_ip = true
     nsg_ids          = [oci_core_network_security_group.runtime.id]
-    hostname_label   = "runtime01"
+    hostname_label   = local.hostname_label
   }
 
   agent_config {
@@ -294,6 +307,8 @@ resource "oci_core_instance" "runtime" {
         worker_mem_limit   = local.worker_mem_limit
         worker_cpus        = local.worker_cpus
         swap_gb            = local.swap_gb
+        worker_dockerfile  = local.worker_dockerfile
+        crew_runtime       = var.crew_runtime ? "on" : "off"
         runtime_secret_id  = oci_vault_secret.runtime_token.id
         backup_bucket      = oci_objectstorage_bucket.backups.name
         backup_namespace   = data.oci_objectstorage_namespace.ns.namespace
@@ -302,9 +317,11 @@ resource "oci_core_instance" "runtime" {
     }
   )
 
-  # A newer Ubuntu image must not rebuild a running worker on the next Apply.
+  # A newer Ubuntu image must not rebuild a running worker on the next Apply. A new shape does, new VM first.
   lifecycle {
-    ignore_changes = [source_details[0].source_id, metadata]
+    ignore_changes        = [source_details[0].source_id, metadata]
+    create_before_destroy = true
+    replace_triggered_by  = [terraform_data.shape]
   }
 }
 
