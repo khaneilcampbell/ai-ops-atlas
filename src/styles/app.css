@@ -392,6 +392,22 @@ table.table { width: 100%; border-collapse: collapse; }
 .module-list li { display: flex; flex-direction: column; gap: 1px; }
 .module-list li > span:first-child { color: var(--ink); }
 .module-list .run-failure { color: var(--bad); }
+/* Cloud worker card (ModuleWorkspaceLists CloudWorker): three answers, vitals, folded details. */
+.cloud-badge { font-weight: 600; color: var(--ink-3); }
+.cloud-badge[data-health="running"] { color: var(--good); }
+.cloud-badge[data-health="quiet"] { color: var(--bad); }
+.cloud-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 8px 0; }
+.cloud-answers > div { display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; border: 1px solid var(--sage-200); border-radius: 8px; background: var(--white); }
+.cloud-answers strong { font-family: var(--serif); font-size: var(--text-lg); color: var(--ink); }
+.cloud-bars { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
+.cloud-bars > div { display: grid; grid-template-columns: 52px minmax(0, 1fr) 118px; align-items: center; gap: 8px; }
+.cloud-bars > div > span:last-child { text-align: right; }
+.cloud-bar { display: block; height: 6px; border-radius: 3px; background: var(--sage-200); overflow: hidden; }
+.cloud-bar i { display: block; height: 100%; background: var(--good); }
+.cloud-details summary { margin-top: 2px; }
+.cloud-details li { flex-direction: row; justify-content: space-between; gap: 10px; }
+.cloud-details li > span:first-child { flex: none; white-space: nowrap; }
+.cloud-details li > span:last-child { text-align: right; }
 /* Benjaire finance section of a Financial District building (components/BenjaireFinance.tsx). */
 .finance-datasets { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; }
 .finance-datasets li { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--sage-200); }
