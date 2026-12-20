@@ -25,6 +25,10 @@ All four were published in n8n on 2026-12-06 with Khaneil's OK. Test runs that d
 - **Key.** The n8n credential "Anthropic (Benjaire)" (workspace benjaire-flow, $5 a month). It expires
   2026-12-28; paste a new key from that workspace into the same credential before then.
 - **Suggests only.** Connor's triage can suggest an incident; nothing is opened automatically.
+- **Test-file secrets.** A secret alert whose file is a test file (`*.test.ts`, `tests/`, `fixtures/`, `*_test.go`...) is
+  marked as a likely placeholder. Connor says to check the value and close it as "Used in tests", never to rotate it,
+  and doesn't suggest an incident for it (Dec 20: the fake Google key in `gemini.test.ts`). A secret anywhere else
+  stays urgent. The n8n node `Build Security Tables` records the path from GitHub's `first_location_detected`, never the value.
 
 ## Files
 
