@@ -170,7 +170,7 @@ describe("brand profile and campaign MKT-001", () => {
       expect(p.approval).toMatchObject({ sha256: p.sha256, by: "Khaneil" });
       expect(p.durationS).toBeGreaterThanOrEqual(3);
       expect(contentProblems(`${p.title} ${p.hook} ${p.cta}`)).toEqual([]);
-      expect(p.slot >= c.start && p.slot <= `${c.end}T23:59`).toBe(true);
+      expect(Date.parse(p.slot) >= Date.parse(`${c.start}T00:00-05:00`) && Date.parse(p.slot) <= Date.parse(`${c.end}T23:59-05:00`)).toBe(true);
     }
   });
 

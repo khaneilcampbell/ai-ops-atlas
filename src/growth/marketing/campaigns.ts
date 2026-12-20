@@ -13,7 +13,7 @@ export interface CampaignPackage extends ContentPackage {
   format: ContentFormat;
   hook: string;
   cta: string;
-  /** New York local time. */
+  /** When it goes out, with the New York offset. */
   slot: string;
   platforms: Platform[];
   durationS: number;
@@ -68,11 +68,11 @@ export const CAMPAIGNS: readonly Campaign[] = [
     owner: "commerce-operations-manager",
     files: DIR,
     packages: [
-      pkg({ id: "MKT-001-V5", title: "Who is Benjaire", format: "brand_story", hook: "Benjaire. A New York company.", cta: "Visit benjaire.com", slot: "2026-12-21T12:00", platforms: ["instagram", "tiktok"], durationS: 20, bytes: 5_796_509, file: "1 2026-12-21 MKT-001-V5 who-is-benjaire/", aiAssisted: true, sha256: "82302009986ffc7914b9cbd40d97dc3392d6ca5055dae9d98992bfe8bdb96d9a", sources: ["benjaire.com site.ts", "design-system.md"] }),
-      pkg({ id: "MKT-001-V1", title: "Leads go cold", format: "promo", hook: "Your next client emailed you yesterday. Did anyone reply?", cta: FLOW, slot: "2026-12-22T12:00", platforms: ["instagram", "tiktok"], durationS: 18, bytes: 2_211_084, file: "2 2026-12-22 MKT-001-V1 leads-go-cold/", aiAssisted: false, sha256: "380580223d80cc953fb57e99c1a6460e77dcde080bb3a4d7e2f967330d01ac84", sources: [FLOW] }),
-      pkg({ id: "MKT-001-V4", title: "Night Drive: NS-001", format: "product_demo", hook: "Rain. Neon. Open road.", cta: "Follow Benjaire for the collection", slot: "2026-12-23T19:00", platforms: ["instagram", "tiktok"], durationS: 20, bytes: 21_887_188, file: "3 2026-12-23 MKT-001-V4 night-drive-ns001/", aiAssisted: true, sha256: "660cec79983a79e6758aee898c9c33aa6ab9fcea94e3233c7eba60c7f930cd00", sources: ["NS-001 launch kit"] }),
-      pkg({ id: "MKT-001-V2", title: "What Flow actually does", format: "explainer", hook: "Five things your inbox can stop doing by hand.", cta: FLOW, slot: "2026-12-26T12:00", platforms: ["instagram", "tiktok"], durationS: 24, bytes: 1_807_833, file: "4 2026-12-26 MKT-001-V2 what-flow-does/", aiAssisted: false, sha256: "8c4fec0a108e07d15a4b2297ae6f2f7391467882509457bbaa74d90136e87226", sources: [FLOW] }),
-      pkg({ id: "MKT-001-V3", title: "Pay once. Keep it.", format: "offer", hook: "Pay once. Keep it.", cta: "See pricing", slot: "2026-12-27T12:00", platforms: ["instagram", "tiktok"], durationS: 20, bytes: 1_437_521, file: "5 2026-12-27 MKT-001-V3 pay-once/", aiAssisted: false, sha256: "2a46d4d6b1ed16f0a4e84eabdc1948cfc44477156ddcfda0f22be04f87b2db39", sources: [FLOW, "benjaire.com/refunds"] }),
+      pkg({ id: "MKT-001-V5", title: "Who is Benjaire", format: "brand_story", hook: "Benjaire. A New York company.", cta: "Visit benjaire.com", slot: "2026-12-21T12:00-05:00", platforms: ["instagram", "tiktok"], durationS: 20, bytes: 5_796_509, file: "1 2026-12-21 MKT-001-V5 who-is-benjaire/", aiAssisted: true, sha256: "82302009986ffc7914b9cbd40d97dc3392d6ca5055dae9d98992bfe8bdb96d9a", sources: ["benjaire.com site.ts", "design-system.md"] }),
+      pkg({ id: "MKT-001-V1", title: "Leads go cold", format: "promo", hook: "Your next client emailed you yesterday. Did anyone reply?", cta: FLOW, slot: "2026-12-22T12:00-05:00", platforms: ["instagram", "tiktok"], durationS: 18, bytes: 2_211_084, file: "2 2026-12-22 MKT-001-V1 leads-go-cold/", aiAssisted: false, sha256: "380580223d80cc953fb57e99c1a6460e77dcde080bb3a4d7e2f967330d01ac84", sources: [FLOW] }),
+      pkg({ id: "MKT-001-V4", title: "Night Drive: NS-001", format: "product_demo", hook: "Rain. Neon. Open road.", cta: "Follow Benjaire for the collection", slot: "2026-12-23T19:00-05:00", platforms: ["instagram", "tiktok"], durationS: 20, bytes: 21_887_188, file: "3 2026-12-23 MKT-001-V4 night-drive-ns001/", aiAssisted: true, sha256: "660cec79983a79e6758aee898c9c33aa6ab9fcea94e3233c7eba60c7f930cd00", sources: ["NS-001 launch kit"] }),
+      pkg({ id: "MKT-001-V2", title: "What Flow actually does", format: "explainer", hook: "Five things your inbox can stop doing by hand.", cta: FLOW, slot: "2026-12-26T12:00-05:00", platforms: ["instagram", "tiktok"], durationS: 24, bytes: 1_807_833, file: "4 2026-12-26 MKT-001-V2 what-flow-does/", aiAssisted: false, sha256: "8c4fec0a108e07d15a4b2297ae6f2f7391467882509457bbaa74d90136e87226", sources: [FLOW] }),
+      pkg({ id: "MKT-001-V3", title: "Pay once. Keep it.", format: "offer", hook: "Pay once. Keep it.", cta: "See pricing", slot: "2026-12-27T12:00-05:00", platforms: ["instagram", "tiktok"], durationS: 20, bytes: 1_437_521, file: "5 2026-12-27 MKT-001-V3 pay-once/", aiAssisted: false, sha256: "2a46d4d6b1ed16f0a4e84eabdc1948cfc44477156ddcfda0f22be04f87b2db39", sources: [FLOW, "benjaire.com/refunds"] }),
     ],
   },
 ];

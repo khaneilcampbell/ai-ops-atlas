@@ -57,9 +57,10 @@ export interface PostMetricsInput {
 
 /** One post's scorecard, every metric with its provenance. */
 export function postMetrics(i: PostMetricsInput): Record<MetricId, Measure> {
-  const notConnected = unavailable(`${i.platform} is not connected`);
+  const name = i.platform === "tiktok" ? "TikTok" : i.platform === "youtube" ? "YouTube" : "Instagram";
+  const notConnected = unavailable(`${name} is not connected`);
   const ins = (k: keyof NonNullable<PostMetricsInput["insights"]>): Measure =>
-    !i.connected ? notConnected : i.insights?.[k] != null ? verified(i.insights[k]!, `${i.platform} insights`) : unavailable(`${i.platform} insights not read yet`);
+    !i.connected ? notConnected : i.insights?.[k] != null ? verified(i.insights[k]!, `${name} insights`) : unavailable(`${name} insights not read yet`);
   return {
     views: ins("views"),
     reach: ins("reach"),
@@ -78,6 +79,6 @@ export function total(parts: readonly Measure[]): Measure {
   const known = parts.filter((p) => p.value != null);
   if (!known.length) return unavailable(parts[0]?.source ?? "Nothing measured");
   const value = known.reduce((n, p) => n + (p.value ?? 0), 0);
-  if (known.length === parts.length && known.every((p) => p.provenance === "verified")) return verified(value, "Sum of verified measures");
+  if (known.length === parts.length && known.every((p) => p.provenance === "verified")) return verified(value, new Set(known.map((p) => p.source)).size === 1 ? known[0].source : "Sum of verified measures");
   return estimate(value, `Sum of ${known.length} of ${parts.length} measured parts; the rest are unavailable`);
 }

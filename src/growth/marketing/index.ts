@@ -8,3 +8,4 @@ export * from "./publish";
 export * from "./team";
 export * from "./campaigns";
 export * from "./metrics";
+export * from "./studio";
