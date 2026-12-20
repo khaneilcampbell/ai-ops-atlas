@@ -387,21 +387,103 @@ const MISSION_ACTIONS: &[&str] = &[
 /// server/missions/api.ts appMissionRoute and server/executive/api.ts appExecutiveRoute), or `None`
 /// for anything else, so the app can't ask for more.
 pub fn app_read_path(kind: &str) -> Option<String> {
+    // Only Ask Memory (its question) and revenue (its date range) take a query, with fixed keys.
+    if let Some((base, query)) = kind.split_once('?') {
+        let keys: &[&str] = match base {
+            "memory/ask" => &["q"],
+            "memory/search" => &["q", "limit"],
+            "revenue" => &["since", "until"],
+            _ => return None,
+        };
+        return safe_query(query, keys).then(|| format!("{APP_READ_PATH}/{base}?{query}"));
+    }
     match kind {
-        "health" | "memory" | "missions" | "executive" => Some(format!("{APP_READ_PATH}/{kind}")),
+        "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/ask"
+        | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
+        | "missions/decisions" | "ops/control" | "ops/autonomy" => {
+            Some(format!("{APP_READ_PATH}/{kind}"))
+        }
         "engineering" => Some(format!("{APP_READ_PATH}/executive/engineering")),
         _ => {
+            if let Some(agent) = kind.strip_prefix("memory/agents/") {
+                return is_agent_id(agent)
+                    .then(|| format!("{APP_READ_PATH}/memory/agents/{agent}"));
+            }
+            if let Some(id) = kind.strip_prefix("missions/decisions/") {
+                return is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/decisions/{id}"));
+            }
             let id = kind.strip_prefix("missions/")?;
             is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/{id}"))
         }
     }
 }
 
+/// A Library output id as the site writes them: `out_` and 20 lowercase hex digits.
+fn is_output_id(s: &str) -> bool {
+    s.strip_prefix("out_").is_some_and(|h| {
+        h.len() == 20
+            && h.chars()
+                .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'))
+    })
+}
+
+/// A version number: 1 to 9999, no sign or leading zero.
+fn is_version(s: &str) -> bool {
+    (1..=4).contains(&s.len()) && !s.starts_with('0') && s.chars().all(|c| c.is_ascii_digit())
+}
+
+/// A goal or objective code as the site checks it: 2-4 capital letters, a dash, 3 digits (LS-001, BJR-003).
+fn is_goal_code(s: &str) -> bool {
+    let Some((letters, digits)) = s.split_once('-') else {
+        return false;
+    };
+    (2..=4).contains(&letters.len())
+        && letters.chars().all(|c| c.is_ascii_uppercase())
+        && digits.len() == 3
+        && digits.chars().all(|c| c.is_ascii_digit())
+}
+
+/// A decision action key as the site checks it: a lowercase letter, then 1-39 letters, digits or dashes.
+fn is_action_key(s: &str) -> bool {
+    (2..=40).contains(&s.len())
+        && s.starts_with(|c: char| c.is_ascii_lowercase())
+        && s.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// A catalog agent id: lowercase letters, digits and dashes, as server/data/api.ts appReadRoute checks.
+fn is_agent_id(s: &str) -> bool {
+    (1..=80).contains(&s.len())
+        && !s.starts_with('-')
+        && s.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// `k=v&k=v` with each key from `keys` at most once and each value already percent-encoded
+/// (unreserved characters and `%` only), so nothing can add a path, a fragment or another key.
+fn safe_query(q: &str, keys: &[&str]) -> bool {
+    let mut seen: Vec<&str> = Vec::new();
+    !q.is_empty()
+        && q.len() <= 600
+        && q.split('&').all(|pair| {
+            let Some((k, v)) = pair.split_once('=') else {
+                return false;
+            };
+            let fresh = keys.contains(&k) && !seen.contains(&k);
+            seen.push(k);
+            fresh
+                && !v.is_empty()
+                && v.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '%' | '-' | '.' | '_' | '~'))
+        })
+}
+
 /// The site path for one of the app's fixed owner actions, and whether it needs Touch ID first, or
 /// `None` for anything else. Mirrors server/missions/api.ts appMissionRoute (POST),
-/// server/executive/api.ts appExecutiveRoute (POST) and /api/hooks/app/approvals/<id>/decision.
-/// Advancing a mission or goal and the reconciliation passes decide nothing (they only pick up what
-/// was already approved), so they skip the Touch ID prompt.
+/// server/executive/api.ts appExecutiveRoute (POST), /api/hooks/app/approvals/<id>/decision and
+/// /api/hooks/app/memory/<id>/review. Advancing a mission or goal, the reconciliation passes and
+/// checking sent decision actions on GitHub decide nothing (they only pick up what was already
+/// approved), so they skip the Touch ID prompt.
 pub fn app_action_path(path: &str) -> Option<(String, bool)> {
     let parts: Vec<&str> = path.split('/').collect();
     let confirm = match parts.as_slice() {
@@ -411,6 +493,32 @@ pub fn app_action_path(path: &str) -> Option<(String, bool)> {
         ["missions", id, action] if is_uuid(id) && MISSION_ACTIONS.contains(action) => true,
         ["missions", id, "tasks", task, "retry"] if is_uuid(id) && is_uuid(task) => true,
         ["approvals", id, "decision"] if is_uuid(id) => true,
+        ["memory"] => true,
+        ["memory", id, "review"] if is_uuid(id) => true,
+        ["memory", "intake"] => true,
+        ["memory", "intake", id, "decide" | "access" | "revoke"] if is_uuid(id) => true,
+        ["strategy", code, "confirm" | "wording" | "status" | "measurements"]
+            if is_goal_code(code) =>
+        {
+            true
+        }
+        ["strategy", "decisions"] => true,
+        ["strategy", "decisions", id, "outcome"] if is_uuid(id) => true,
+        ["objectives", code, "activate"] if is_goal_code(code) => true,
+        ["ops", "control" | "autonomy"] => true,
+        ["library", id, "category" | "archive"] if is_output_id(id) => true,
+        ["library", id, "versions", n, "retry" | "restore"]
+            if is_output_id(id) && is_version(n) =>
+        {
+            true
+        }
+        ["missions", "decisions", "verify"] => false,
+        ["missions", "decisions", id, "decide"] if is_uuid(id) => true,
+        ["missions", "decisions", id, "actions", key, "send"]
+            if is_uuid(id) && is_action_key(key) =>
+        {
+            true
+        }
         ["executive", "goals"] => true,
         ["executive", "tick"] => false,
         ["executive", "goals", id, "advance"] if is_uuid(id) => false,
@@ -849,6 +957,34 @@ mod tests {
             app_action_path(&format!("approvals/{ID}/decision")).map(|(p, _)| p),
             Some(format!("/api/hooks/app/approvals/{ID}/decision"))
         );
+        assert_eq!(ok(&format!("memory/{ID}/review")), Some(true));
+        assert_eq!(ok("missions/decisions/verify"), Some(false));
+        for p in [
+            "memory".to_string(),
+            format!("memory/intake/{ID}/decide"),
+            format!("memory/intake/{ID}/revoke"),
+            "memory/intake".to_string(),
+            "strategy/LS-001/confirm".to_string(),
+            "strategy/LSV-012/wording".to_string(),
+            "strategy/LS-001/status".to_string(),
+            "strategy/LS-001/measurements".to_string(),
+            "objectives/BJR-003/activate".to_string(),
+            "strategy/decisions".to_string(),
+            format!("strategy/decisions/{ID}/outcome"),
+            "ops/control".to_string(),
+            "ops/autonomy".to_string(),
+            "library/out_0123456789abcdef0123/category".to_string(),
+            "library/out_0123456789abcdef0123/archive".to_string(),
+            "library/out_0123456789abcdef0123/versions/2/retry".to_string(),
+            "library/out_0123456789abcdef0123/versions/12/restore".to_string(),
+        ] {
+            assert_eq!(ok(&p), Some(true), "{p}");
+        }
+        assert_eq!(ok(&format!("missions/decisions/{ID}/decide")), Some(true));
+        assert_eq!(
+            ok(&format!("missions/decisions/{ID}/actions/open-pr/send")),
+            Some(true)
+        );
         assert_eq!(ok("executive/goals"), Some(true));
         assert_eq!(ok("executive/tick"), Some(false));
         assert_eq!(ok(&format!("executive/goals/{ID}/pause")), Some(true));
@@ -873,6 +1009,38 @@ mod tests {
             &format!("decisions/{ID}/decide"),
             &format!("approvals/{ID}"),
             "../data/records/tasks",
+            "memory/x/review",
+            &format!("memory/{ID}/delete"),
+            &format!("memory/{ID}"),
+            "missions/decisions",
+            &format!("missions/decisions/{ID}/submit"),
+            &format!("missions/decisions/{ID}/revise"),
+            "missions/decisions/x/decide",
+            &format!("missions/decisions/{ID}/actions/Open/send"),
+            &format!("missions/decisions/{ID}/actions/x/send"),
+            &format!("missions/decisions/{ID}/actions/open-pr/../send"),
+            "memory/prepare",
+            "memory/intake/x/decide",
+            &format!("memory/intake/{ID}/delete"),
+            "strategy/charter",
+            "strategy/ls-001/confirm",
+            "strategy/LS-1/confirm",
+            "strategy/LSXYZ-001/confirm",
+            "strategy/LS-001/delete",
+            "strategy/decisions/x/outcome",
+            "strategy/LS-001/registry",
+            "objectives/BJR-003",
+            "objectives/BJR-003/archive",
+            "ops/other",
+            "ops",
+            "library/reconcile",
+            "library/out_0123456789abcdef0123",
+            "library/out_0123456789ABCDEF0123/archive",
+            "library/out_0123/archive",
+            "library/out_0123456789abcdef0123/versions/0/retry",
+            "library/out_0123456789abcdef0123/versions/01/retry",
+            "library/out_0123456789abcdef0123/versions/2/file",
+            "library/out_0123456789abcdef0123/delete",
         ] {
             assert_eq!(app_action_path(bad), None, "{bad}");
         }
@@ -905,6 +1073,30 @@ mod tests {
             app_read_path("engineering").as_deref(),
             Some("/api/hooks/app/executive/engineering")
         );
+        for kind in [
+            "memory/center",
+            "memory/ask",
+            "revenue",
+            "missions/learning",
+            "missions/decisions",
+            "memory/agents/atlas-health-monitor",
+            "memory/ask?q=what%20do%20tools%20cost",
+            "revenue?since=2026-11-18&until=2026-12-19",
+            "memory/search?q=pricing&limit=15",
+            "memory/intake",
+            "ops/control",
+            "ops/autonomy",
+        ] {
+            assert_eq!(
+                app_read_path(kind),
+                Some(format!("/api/hooks/app/{kind}")),
+                "{kind}"
+            );
+        }
+        assert_eq!(
+            app_read_path(&format!("missions/decisions/{ID}")).as_deref(),
+            Some(format!("/api/hooks/app/missions/decisions/{ID}").as_str())
+        );
         for bad in [
             "executive/overview",
             "executive/../missions",
@@ -913,6 +1105,21 @@ mod tests {
             "../data/records",
             "health/../x",
             "memory?x=1",
+            "memory/agents/",
+            "memory/agents/-x",
+            "memory/agents/A",
+            "memory/agents/x/../../records",
+            "memory/agents/x?y=1",
+            "missions/decisions/nope",
+            "memory/ask?",
+            "memory/ask?q=",
+            "memory/ask?q=a&q=b",
+            "memory/ask?q=a/../b",
+            "memory/ask?q=a#b",
+            "memory/ask?x=a",
+            "revenue?since=2026-11-18&product=x",
+            "revenue?since=a b",
+            "missions/learning?x=1",
         ] {
             assert_eq!(app_read_path(bad), None, "{bad}");
         }

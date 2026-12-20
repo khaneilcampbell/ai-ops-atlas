@@ -1,0 +1,3 @@
+# Pinned for the Atlas CrewAI runtime (ATLAS-INTEL-001). Python 3.10 to 3.13.
+# Measured 2026-12-19 on Python 3.13: 569 MB installed, 228 MB resident after import, 2.6 s import.
+crewai==1.15.54

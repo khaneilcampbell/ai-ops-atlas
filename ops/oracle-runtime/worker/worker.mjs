@@ -6,9 +6,11 @@
 // mission engine retries or blocks the task. SIGTERM drains: no new claims, running jobs finish or are
 // reported as failed before exit.
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { review } from "./jobs/operations-review.mjs";
 import { browserVerify } from "./jobs/browser-verify.mjs";
 import { publicExtract } from "./jobs/public-extract.mjs";
+import { CREW_PYTHON, runCrew, toReport } from "./jobs/product-intelligence.mjs";
 import { sample } from "./metrics.mjs";
 
 export const VERSION = "atlas-runtime-worker/1";
@@ -26,6 +28,18 @@ export const JOBS = {
   // ATLAS-EXEC-001. Firecrawl runs on the site during "context"; this only files the result.
   "research.public_extract": async ({ job, api, meta }) => publicExtract(await api("context", { job_id: job.job_id }, { attempts: 1 }), { ...meta, missionCode: job.envelope.mission_code }),
   "qa.browser_verify": async ({ job, api, meta }) => browserVerify(await api("context", { job_id: job.job_id }), { ...meta, missionCode: job.envelope.mission_code }),
+  // ATLAS-INTEL-001: Leila's CrewAI crew. Needs the crew image and ATLAS_CREW_RUNTIME=on here and on the
+  // site; otherwise the job fails with the reason and nothing is spent.
+  "research.product_intelligence": async ({ job, api, meta }) => {
+    const ctx = await api("context", { job_id: job.job_id });
+    return toReport(await runCrew({ job, context: ctx }, { timeoutMs: meta.budgetMs ?? MAX_JOB_MS }));
+  },
+  // ATLAS-INTEL-001: Andre + Connor operations crew, same runtime and gates. The site reads Atlas's records
+  // on each model call; this worker never receives them.
+  "operations.crew_health": async ({ job, api, meta }) => {
+    const ctx = await api("context", { job_id: job.job_id });
+    return toReport(await runCrew({ job, context: ctx }, { timeoutMs: meta.budgetMs ?? MAX_JOB_MS }));
+  },
 };
 
 /** Job kinds this worker asks for. Browser checks only on a worker built with a browser (ATLAS_WORKER_BROWSER=on). */
@@ -41,7 +55,9 @@ export function config(env) {
   if (token.length < 32) throw new Error("ATLAS_RUNTIME_TOKEN is missing or shorter than 32 characters.");
   if (!/^https:\/\//.test(site)) throw new Error("ATLAS_SITE_URL must be an https address.");
   if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(workerId)) throw new Error("ATLAS_WORKER_ID must be a lowercase id.");
-  return { token, site, workerId, concurrency };
+  // Reported in each heartbeat (metric crew_runtime) so Atlas only proposes crew work this host can run.
+  const crew = (env.ATLAS_CREW_RUNTIME ?? "").trim().toLowerCase() === "on" && existsSync(env.ATLAS_CREW_PYTHON || CREW_PYTHON);
+  return { token, site, workerId, concurrency, crew };
 }
 
 export function client(cfg, fetcher = fetch) {
@@ -79,7 +95,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
 
   async function beat() {
     const metrics = await sample({ active_jobs: active.size, ...counts }).catch(() => ({ active_jobs: active.size, ...counts }));
-    const r = await api("heartbeat", { state, version: VERSION, concurrency: cfg.concurrency, metrics });
+    const r = await api("heartbeat", { state, version: VERSION, concurrency: cfg.concurrency, metrics: { ...metrics, crew_runtime: cfg.crew ? 1 : 0 } });
     stop = r.stop ?? null;
     return r;
   }
@@ -94,7 +110,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     try {
       if (!handler) throw new Error(`This worker has no job for "${job.work}".`);
       result = await Promise.race([
-        handler({ job, api, meta: { workerId: cfg.workerId, executionId, startedAt } }),
+        handler({ job, api, meta: { workerId: cfg.workerId, executionId, startedAt, budgetMs: budget } }),
         new Promise((_, no) => setTimeout(() => no(new Error(`Timed out after ${Math.round(budget / 1000)} s.`)), budget).unref?.()),
       ]);
     } catch (e) {
@@ -102,8 +118,8 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     }
     const after = await sample().catch(() => ({}));
     const body = result.error
-      ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: [result.error], resources: pick(after, before) }
-      : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before), ...(result.screenshot ? { screenshot_base64: result.screenshot.base64, screenshot_sha256: result.screenshot.sha256 } : {}) };
+      ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: [result.error], resources: pick(after, before), model_calls: result.model_calls ?? 0 }
+      : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before), model_calls: result.model_calls ?? 0, ...(result.screenshot ? { screenshot_base64: result.screenshot.base64, screenshot_sha256: result.screenshot.sha256 } : {}) };
     const r = await api("report", body);
     if (result.error || !r.accepted) counts.failed_jobs++;
     else counts.completed_jobs++;

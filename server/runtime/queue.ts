@@ -71,8 +71,11 @@ export interface ClaimedJob {
   envelope: Omit<MissionEnvelope, "nonce">;
 }
 
-/** What a worker that doesn't say what it can run is given: the first job kind, from before ATLAS-EXEC-001. */
-export const LEGACY_WORKS = ["operations.cloud_review"] as const;
+/**
+ * What a worker that doesn't say what it can run is given: every job kind from before ATLAS-EXEC-001 (the cloud
+ * review and the CrewAI crews). The EXEC-001 kinds go only to a worker that names them.
+ */
+export const LEGACY_WORKS: readonly string[] = [...RUNTIME_WORK].filter((w) => w !== "research.public_extract" && w !== "qa.browser_verify");
 
 /** The job kinds a worker says it can run, limited to known runtime work. Capability-aware routing. */
 export function claimableWorks(raw: unknown): string[] {
@@ -142,6 +145,9 @@ export async function finish(db: Db, jobId: string, state: "reported" | "failed"
 export const METRIC_KEYS = [
   "cpu_pct", "load_1m", "mem_used_mb", "mem_total_mb", "disk_used_gb", "disk_total_gb",
   "net_rx_bytes", "net_tx_bytes", "uptime_s", "active_jobs", "completed_jobs", "failed_jobs",
+  // ATLAS-CONT-001: 1 when this worker has the CrewAI image and its ATLAS_CREW_RUNTIME switch on, so
+  // programs only propose crew work a worker can run (src/missions/programs.ts).
+  "crew_runtime",
 ] as const;
 
 export function cleanMetrics(raw: unknown): Record<string, number> {

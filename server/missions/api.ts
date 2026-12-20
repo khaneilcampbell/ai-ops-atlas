@@ -50,6 +50,8 @@ import {
   missionView,
   overview,
   pauseMission,
+  scheduleMission,
+  unscheduleMission,
   resumeMission,
   retryTask,
   startMission,
@@ -81,10 +83,12 @@ import type { GithubReadEnv } from "../engineering/github";
 import { decisionActionAdapter, type DecisionN8nEnv } from "../decisions/n8nAdapter";
 import type { MissionRequest } from "../../src/missions/types";
 import { parseMessage } from "../../src/missions/protocol";
+import { proposeProgramMission, programsStatus, type ProgramsEnv } from "./programs";
+import { dailyBrief } from "./brief";
 import { fromMissionMessage } from "../../src/observability/sources";
 import { observe, type LangfuseEnv } from "../observability/langfuse";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv {
   LIVE?: D1;
   /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
   USAGE_SYNC_TOKEN?: string;
@@ -253,6 +257,9 @@ async function ownerRoute(
           ),
         );
       if (path === "learning") return reply(200, await withDeps(env, seams, (d) => missionLearning(d.db)));
+      // ATLAS-CONT-001: continuous programs and the daily executive brief (owner, read-only).
+      if (path === "programs") return reply(200, await withDeps(env, seams, (d) => programsStatus(d, env, nowMs(d))));
+      if (path === "brief") return reply(200, await withDeps(env, seams, (d) => dailyBrief(d.db, nowMs(d))));
       if (parts[0] === "accountability") return await withDeps(env, seams, (d) => accountabilityRoute(d.db, "GET", parts, {}));
       if (path === "decisions")
         return reply(200, {
@@ -385,7 +392,14 @@ async function ownerRoute(
       }
       if (parts.length !== 2)
         return reply(404, { message: "Unknown mission action." });
+      if (parts[1] === "schedule") {
+        const schedule = await withDeps(env, seams, (d) =>
+          scheduleMission(d, id, owner, { startAt: body.value.startAt, startBy: body.value.startBy }),
+        );
+        return reply(200, { ok: true, schedule });
+      }
       const actions: Record<string, (d: Deps) => Promise<void>> = {
+        unschedule: (d) => unscheduleMission(d, id, owner),
         start: (d) => startMission(d, id, owner),
         pause: (d) => pauseMission(d, id, owner),
         resume: (d) => resumeMission(d, id, owner),
@@ -411,15 +425,19 @@ const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "acce
 
 /**
  * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed
- * list mirrored by src-tauri live.rs app_action_path: read the overview or one mission; create one,
+ * list mirrored by src-tauri live.rs app_read_path and app_action_path: read the overview, one mission,
+ * mission learning, or decisions and one decision's history; create one,
  * run the reconciliation pass, start, pause, resume, cancel, accept, close or advance one, or retry
- * one task. Decisions, proposals and their actions stay on the web page.
+ * one task; decide a proposal, send its approved action once, or check sent actions on GitHub.
  */
 export function appMissionRoute(method: string, sub: string): string | null {
   const parts = sub.split("/");
   const m = method.toUpperCase();
   if (m === "GET") {
     if (sub === "") return "overview";
+    // What live missions taught Atlas, and decision proposals with their history (read only: deciding stays on the web page).
+    if (sub === "learning" || sub === "decisions") return sub;
+    if (parts.length === 2 && parts[0] === "decisions" && isUuid(parts[1])) return `decisions/${parts[1].toLowerCase()}`;
     return parts.length === 1 && isUuid(parts[0]) ? parts[0].toLowerCase() : null;
   }
   if (m !== "POST") return null;
@@ -427,6 +445,12 @@ export function appMissionRoute(method: string, sub: string): string | null {
   if (sub === "tick") return "tick";
   if (parts.length === 2 && isUuid(parts[0]) && APP_MISSION_ACTIONS.has(parts[1])) return `${parts[0].toLowerCase()}/${parts[1]}`;
   if (parts.length === 4 && isUuid(parts[0]) && parts[1] === "tasks" && isUuid(parts[2]) && parts[3] === "retry") return sub.toLowerCase();
+  // Decisions: decide one, send one approved action once, or check sent actions on GitHub. Drafting,
+  // submitting and revising proposals stay with the agents' engine and the web page.
+  if (sub === "decisions/verify") return sub;
+  if (parts.length === 3 && parts[0] === "decisions" && isUuid(parts[1]) && parts[2] === "decide") return `decisions/${parts[1].toLowerCase()}/decide`;
+  if (parts.length === 5 && parts[0] === "decisions" && isUuid(parts[1]) && parts[2] === "actions" && /^[a-z][a-z0-9-]{1,39}$/.test(parts[3]) && parts[4] === "send")
+    return `decisions/${parts[1].toLowerCase()}/actions/${parts[3]}/send`;
   return null;
 }
 
@@ -485,7 +509,10 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
-          return out;
+          // ATLAS-CONT-001: at most one program mission filed per beat, waiting for Khaneil's approval.
+          // A failure here is reported, never allowed to break the reconciliation pass above.
+          const programs = await proposeProgramMission(d, env, nowMs(d)).catch((e: unknown) => ({ filed: false as const, reason: `Program step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
+          return { ...out, checked: out.checked + (programs.filed ? 1 : 0), programs };
         }, TICK_TIMEOUT_MS),
       );
     } catch (e) {

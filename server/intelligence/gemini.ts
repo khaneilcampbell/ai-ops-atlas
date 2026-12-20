@@ -112,7 +112,13 @@ export const SYSTEM_RULES = [
 
 // ── Request ────────────────────────────────────────────────────────────────
 
-export type ContextItem = { kind: "memory"; id: string } | { kind: "public"; source: string; text: string };
+/**
+ * `aggregate` is counts and states that Atlas's own code computed from its records (server/runtime/crew.ts
+ * opsAggregate), never text from a caller: parseInferRequest refuses it, so the public infer route can't
+ * send it. Only an agent whose GEMINI_PILOT policy says maxClass "aggregate" may send it (Khaneil's
+ * decision for the Andre + Connor crew, ATLAS-INTEL-001).
+ */
+export type ContextItem = { kind: "memory"; id: string } | { kind: "public"; source: string; text: string } | { kind: "aggregate"; source: string; text: string };
 
 export interface InferRequest {
   agent: string;
@@ -184,7 +190,7 @@ export async function resolveContext(items: ContextItem[], loadMemory: (ids: str
   const out: ResolvedContext[] = [];
   for (const [n, item] of items.entries()) {
     const id = `C${n + 1}`;
-    if (item.kind === "public") {
+    if (item.kind === "public" || item.kind === "aggregate") {
       out.push({ id, source: item.source, text: item.text });
       continue;
     }
@@ -211,7 +217,7 @@ export function buildGeminiBody(r: InferRequest, items: ResolvedContext[], maxOu
   return {
     systemInstruction: { parts: [{ text: SYSTEM_RULES }] },
     contents: [{ role: "user", parts: [{ text: user }] }],
-    generationConfig: { maxOutputTokens, temperature: 0.2, responseFormat: { text: { mimeType: "application/json", schema: GEMINI_SCHEMAS[r.schema] } } },
+    generationConfig: { maxOutputTokens, temperature: 0.2, responseFormat: { text: { mimeType: "APPLICATION_JSON", schema: GEMINI_SCHEMAS[r.schema] } } },
   };
 }
 
@@ -225,6 +231,8 @@ export interface GeminiResult {
   kind?: GeminiErrorKind;
   /** Seconds Google asked to wait (RetryInfo), when it said. */
   retryAfterS?: number;
+  /** Google's own error code and message on a refusal, cut short and scrubbed (it names fields, never the key). */
+  detail?: string;
   /** Quota ids Google named on a 429. A FreeTier id proves the key is on the free tier. */
   quotaIds: string[];
   text?: string;
@@ -236,11 +244,20 @@ export interface GeminiResult {
 interface GPart { text?: unknown; thought?: unknown }
 interface GBody {
   usageMetadata?: { promptTokenCount?: unknown; candidatesTokenCount?: unknown; thoughtsTokenCount?: unknown };
-  error?: { details?: { violations?: { quotaId?: unknown }[]; retryDelay?: unknown }[] };
+  error?: { status?: unknown; message?: unknown; details?: { violations?: { quotaId?: unknown }[]; retryDelay?: unknown }[] };
   candidates?: { finishReason?: string; content?: { parts?: GPart[] } }[];
   promptFeedback?: { blockReason?: unknown };
   modelVersion?: string;
   responseId?: unknown;
+}
+
+/** Google's error status and message, for a refusal the owner has to fix (field names), scrubbed and short. */
+export function errorDetail(b: GBody): string | undefined {
+  const code = typeof b.error?.status === "string" ? b.error.status : "";
+  const msg = typeof b.error?.message === "string" ? b.error.message : "";
+  let text = `${code}${code && msg ? ": " : ""}${msg}`.replace(/\s+/g, " ").trim();
+  for (const [, re] of SENSITIVE_PATTERNS) text = text.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"), "[removed]");
+  return text ? text.slice(0, 240) : undefined;
 }
 
 /** Reads a Gemini answer or error (never throws). */
@@ -255,7 +272,7 @@ export function readGemini(status: number, body: unknown): GeminiResult {
   if (status !== 200) {
     let kind: GeminiErrorKind = status === 400 ? "bad_request" : status === 401 || status === 403 ? "auth" : status === 404 ? "not_found" : status >= 500 ? "unavailable" : "bad_request";
     if (status === 429) kind = quotaIds.some((q) => /PerDay/i.test(q)) ? "quota_day" : quotaIds.some((q) => /PerMinute/i.test(q)) ? "quota_minute" : "rate_limited";
-    return { ok: false, status, kind, retryAfterS, quotaIds, usage };
+    return { ok: false, status, kind, retryAfterS, quotaIds, usage, detail: errorDetail(b) };
   }
   const cand = Array.isArray(b.candidates) ? b.candidates[0] : undefined;
   if (b.promptFeedback?.blockReason || !cand) return { ok: false, status, kind: "blocked", quotaIds, usage, model: b.modelVersion };
@@ -461,7 +478,9 @@ export async function infer(env: GeminiEnv, r: InferRequest, deps: InferDeps = {
   const stop = await stopRefusal(db);
   if (stop) return no("denied", stop, model);
 
-  // 3. Context: provably public, nothing personal or secret, within the agent's size.
+  // 3. Context: provably public (or Atlas-computed counts for an agent allowed them), nothing personal or
+  // secret, within the agent's size.
+  if (r.context.some((c) => c.kind === "aggregate") && policy.maxClass !== "aggregate") return no("denied", `${r.agent} may send only public pages to Gemini, not Atlas's record counts.`, model);
   let resolved: ResolvedContext[];
   try {
     const rc = await resolveContext(r.context, deps.loadMemory ?? (async () => { throw new Error("no memory reader"); }));
@@ -505,7 +524,7 @@ export async function infer(env: GeminiEnv, r: InferRequest, deps: InferDeps = {
   if (!res.ok) {
     if (res.kind === "quota_day") return failed("Google says the free daily quota is used up. Try after midnight Pacific.", res.kind, new Date(pacificDayStart(now) + 86_400_000 + 60_000).toISOString());
     if (res.kind === "quota_minute" || res.kind === "rate_limited") return failed("Google rate-limited the request.", res.kind!, new Date(now + 1_000 * (res.retryAfterS ?? 60)).toISOString());
-    return failed(`Gemini didn't answer usably (${res.kind}).`, res.kind ?? "failed");
+    return failed(`Gemini didn't answer usably (${res.kind})${res.detail ? `: ${res.detail}` : ""}.`, res.kind ?? "failed");
   }
 
   // 6. Answer shape, citations, and nothing that looks like a leaked secret.

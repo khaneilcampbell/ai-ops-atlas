@@ -66,6 +66,16 @@ export const DELIVERABLES: Readonly<
     format: "md",
     work: "operations.cloud_review",
   },
+  "ops-health-action-plan": {
+    label: "Operational health, security review and action plan",
+    format: "md",
+    work: "operations.crew_health",
+  },
+  "product-intelligence-brief": {
+    label: "Product research and launch plan (six specialists)",
+    format: "md",
+    work: "research.product_intelligence",
+  },
   "reliability-review": {
     label: "Workflow reliability review",
     format: "md",
@@ -200,6 +210,8 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "operations.cloud_review": 0,
   "research.public_extract": 0,
   "qa.browser_verify": 0,
+  "research.product_intelligence": 0,
+  "operations.crew_health": 0,
   "research.market": 0.6,
   "research.competitors": 0.5,
   "requirements.customer": 0.4,
@@ -759,6 +771,76 @@ export function exec001(): MissionPlan {
   };
 }
 
+export const PRODUCT_INTEL_001 = "PRODUCT-INTEL-001";
+
+/**
+ * PRODUCT-INTEL-001: Operation Product Intelligence (ATLAS-INTEL-001, Khaneil 2026-12-19). Leila's CrewAI crew
+ * runs on the Oracle Cloud worker with the six specialists of the old commerce pipeline's brand crew (niche
+ * scout, market analyst, brand strategist, visual director, copy and SEO, launch planner), from public pages
+ * only, on Gemini's free tier through the site ($0). The four brand specialists run only when the market
+ * analysis isn't a no-go. Nothing is published, priced, bought or sent; Khaneil reviews the plan. Put the
+ * public pages to read (https) in the objective.
+ */
+export function productIntel001(): MissionPlan {
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "intelligence", title: "Leila's six specialists research a product niche, validate the customer problem and plan the launch", kind: "work", department: "product_growth", work: "research.product_intelligence", agentId: "benjaire-product-lab", dependsOn: ["plan"], maxCostUsd: 0, deliverables: ["product-intelligence-brief"], acceptance: ["Run by the CrewAI runtime on the Oracle Cloud worker", "Every finding cites a public page the job read, with the time it was read", "Customer problem marked validated, partial or unvalidated", "Launch plan steps that publish, price, pay or contact anyone need Khaneil's approval", "Each specialist's answer, model calls, tokens and checks in the report"] }),
+    task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["intelligence"], deliverables: ["executive-report"], acceptance: ["Links Leila's brief and the cloud execution evidence"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: PRODUCT_INTEL_001,
+    classification: "business",
+    summary: "Leila's six-specialist CrewAI crew picks a digital product niche from public pages on the Oracle Cloud worker, validates the customer problem, and plans the brand, visuals, copy and 30-day launch for Khaneil's approval, on Gemini's free tier ($0). Nothing is published, priced or sent.",
+    departments: ["agent_operations", "product_growth"],
+    tasks,
+    successCriteria: ["A product plan with traceable evidence and a complete execution record", "All of the runtime's checks passed", "Nothing published, bought or sent"],
+    deliverables: ["product-intelligence-brief", "executive-report"],
+    estimatedCostUsd: 0,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "Public pages block automated reading", mitigation: "Pages that can't be read are listed; with no readable page, no model is called and the step fails" },
+        { risk: "Research is thin or wrong", mitigation: "Code checks every citation; the brief is advice, and Khaneil approves anything that acts" },
+      ],
+    },
+  };
+}
+
+export const OPS_CREW_001 = "OPS-CREW-001";
+
+/**
+ * OPS-CREW-001: Operation Crew Health (ATLAS-INTEL-001, Khaneil 2026-12-19). Atlas's first collaborative crew:
+ * Andre reviews operational health from counts and states Atlas computes from its own records, Connor
+ * reviews the security side of Andre's findings, and Andre consolidates an action plan. CrewAI on the Oracle
+ * Cloud worker, Gemini's free tier through the site ($0). Read-only: nothing in production changes.
+ */
+export function opsCrew001(): MissionPlan {
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "crew", title: "Review Atlas's operational health and its security risks, and consolidate an action plan (Andre with Connor)", kind: "work", department: "business_operations", work: "operations.crew_health", agentId: "benjaire-ops-monitor", dependsOn: ["plan"], maxCostUsd: 0, deliverables: ["ops-health-action-plan"], acceptance: ["Run by the CrewAI runtime on the Oracle Cloud worker", "Findings cite the Atlas record counts the site computed", "Connor's security review covers every finding", "Every action that changes production needs Khaneil's approval", "Crew members, model calls, tokens and checks in the report"] }),
+    task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["crew"], deliverables: ["executive-report"], acceptance: ["Links the crew's action plan and the cloud execution evidence"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: OPS_CREW_001,
+    classification: "business",
+    summary: "Andre and Connor work as a CrewAI crew on the Oracle Cloud worker: an operational health review, a security review of its findings and an action plan for Khaneil, from counts Atlas computes itself, on Gemini's free tier ($0). Nothing in production changes.",
+    departments: ["agent_operations", "business_operations"],
+    tasks,
+    successCriteria: ["An action plan traceable to Atlas's records and a complete execution record", "All of the runtime's checks passed", "Nothing changed in production"],
+    deliverables: ["ops-health-action-plan", "executive-report"],
+    estimatedCostUsd: 0,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "Counts alone miss context", mitigation: "The crew lists what the counts can't show; the plan is advice for Khaneil" },
+        { risk: "Free-tier quota runs out", mitigation: "The step waits or fails with the reason; it never switches to a paid model" },
+      ],
+    },
+  };
+}
+
 export const TEMPLATES: Readonly<
   Record<
     string,
@@ -809,6 +891,18 @@ export const TEMPLATES: Readonly<
     objective: "Find one commercially viable digital product for Benjaire from real public evidence, draft its listing and price, and verify Benjaire's site in a sandboxed browser, without publishing, buying or sending anything.",
     budgetUsd: 1.5,
     build: exec001,
+  },
+  [PRODUCT_INTEL_001]: {
+    title: "Operation Product Intelligence",
+    objective: "Identify a defensible digital product opportunity aligned with Benjaire's commercial strategy: research the market, evaluate alternatives, validate a customer problem, and prepare an evidence-backed brief and an approval-ready launch plan. Public pages to read: https://benjaire.com/",
+    budgetUsd: 0.5,
+    build: productIntel001,
+  },
+  [OPS_CREW_001]: {
+    title: "Operation Crew Health",
+    objective: "Evaluate Atlas operational health, identify meaningful improvements, assess associated security risks and produce an evidence-based action plan.",
+    budgetUsd: 0.5,
+    build: opsCrew001,
   },
   ...MEETING_TEMPLATES,
 };

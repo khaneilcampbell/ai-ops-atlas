@@ -144,6 +144,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "business.viability",
       "commerce.fulfillment",
       "operations.cloud_review",
+      "operations.crew_health",
     ],
   },
   {
@@ -191,7 +192,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Product opportunity discovery and validation",
       "Commercial research deliverables",
     ],
-    work: ["research.market", "research.competitors", "commercial.launch_assets", "research.public_extract"],
+    work: ["research.market", "research.competitors", "commercial.launch_assets", "research.product_intelligence", "research.public_extract"],
   },
   {
     id: "security_infrastructure",
@@ -499,6 +500,32 @@ export const WORK_KINDS: readonly WorkKind[] = [
     lead: "atlas-health-monitor",
     level: 1,
     tools: ["status.read", "browser.verify"],
+    evidence: true,
+    signals: /$^/,
+  },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Leila's CrewAI product intelligence crew on the Oracle Cloud worker
+  // (RUNTIME_ADAPTERS). Template-only (no signals), like the cloud review.
+  {
+    id: "research.product_intelligence",
+    department: "product_growth",
+    label: "Product intelligence (CrewAI, cloud worker)",
+    kinds: ["work"],
+    lead: "benjaire-product-lab",
+    level: 1,
+    tools: RESEARCH_TOOLS,
+    evidence: true,
+    signals: /$^/,
+  },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Andre leads a two-agent CrewAI crew with Connor (security review)
+  // on the Oracle Cloud worker. Read-only, template-only (no signals).
+  {
+    id: "operations.crew_health",
+    department: "business_operations",
+    label: "Operational health and security review (CrewAI crew, cloud worker)",
+    kinds: ["work"],
+    lead: "benjaire-ops-monitor",
+    level: 1,
+    tools: READ_TOOLS,
     evidence: true,
     signals: /$^/,
   },

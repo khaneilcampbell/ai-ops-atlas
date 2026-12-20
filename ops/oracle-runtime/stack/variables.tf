@@ -14,6 +14,19 @@ variable "instance_name" {
   default = "atlas-cloud-runtime-01"
 }
 
+# Which Always Free shape the VM uses. Ashburn often has no free Ampere A1 machines ("Out of host capacity"),
+# so the default is the small AMD VM.Standard.E2.1.Micro (1/8 OCPU, 1 GB, x86), which Oracle almost always has.
+# Switch back to VM.Standard.A1.Flex when Ashburn has A1 room again. Both are Always Free; nothing else is allowed.
+variable "shape" {
+  type        = string
+  description = "VM.Standard.E2.1.Micro (small AMD, usually available) or VM.Standard.A1.Flex (Arm, uses ocpus and memory_gb)."
+  default     = "VM.Standard.E2.1.Micro"
+  validation {
+    condition     = contains(["VM.Standard.E2.1.Micro", "VM.Standard.A1.Flex"], var.shape)
+    error_message = "Only the two Always Free shapes: VM.Standard.E2.1.Micro or VM.Standard.A1.Flex."
+  }
+}
+
 # The whole Always Free Ampere A1 allowance since June 15, 2026: 2 OCPUs and 12 GB in total.
 # The checks below refuse anything bigger, so this stack can never create a paid shape.
 variable "ocpus" {
@@ -45,7 +58,7 @@ variable "boot_volume_gb" {
 
 variable "availability_domain_number" {
   type        = number
-  description = "1, 2 or 3. If Apply says 'Out of host capacity', run it again with another number."
+  description = "A1 only: 1, 2 or 3. If Apply says 'Out of host capacity', run it again with another number. The Micro VM finds its own zone."
   default     = 1
   validation {
     condition     = contains([1, 2, 3], var.availability_domain_number)
@@ -93,4 +106,14 @@ variable "worker_concurrency" {
     condition     = var.worker_concurrency >= 1 && var.worker_concurrency <= 2
     error_message = "Start at 2 jobs at a time at most; raise only after a week of real measurements."
   }
+}
+
+# ATLAS-INTEL-001: build the worker from Dockerfile.crew (adds Python and CrewAI, about 600 MB more disk) and let
+# it run research.product_intelligence jobs. Needs Dockerfile.crew on main (PR #775) before it is switched on.
+# The site has its own switch too, so this alone never runs a crew. Changing it rebuilds the VM (new one first),
+# because the setting is read only when a VM boots.
+variable "crew_runtime" {
+  type        = bool
+  description = "Turn on CrewAI crew jobs on this worker. Leave false until Khaneil approves the crew pilot."
+  default     = false
 }
