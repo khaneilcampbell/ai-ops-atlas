@@ -2,9 +2,18 @@
 // Generated from ops/eval/eval002/n8n/*.js; edit there, then rebuild the workflow (README).
 // Lifecycle steps 1-4: objective, context retrieval (live public sources only), template plan,
 // permission check (the gateway re-checks every grant). No AI here; GET requests only.
-const LIVE = false; // false = dry run: the gateway runs every check but never calls Google
+// Seven-day supervised pilot (Khaneil's OK 2026-12-20, src/certification/eval002/pilot.ts): the daily
+// Schedule trigger runs live; a run started by hand is always a dry run (the gateway runs every check but
+// never calls Google). Live runs happen only on pilot days 1-7; Eleanor runs on odd days only, because her
+// three calls a day (with one retry each) would use her whole daily Gemini limit of 6.
+const PILOT = { start: '2026-12-21', days: 7, eleanorDays: [1, 3, 5, 7] };
+const LIVE = $('Pilot daily 6:30 AM New York').isExecuted; // only the schedule runs live ($execution.mode is not reliable here)
+const nyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+const pilotDay = Math.round((Date.parse(nyDate) - Date.parse(PILOT.start)) / 864e5) + 1;
+if (LIVE && (pilotDay < 1 || pilotDay > PILOT.days)) return []; // outside the approved window: no calls at all
+const ELEANOR = !LIVE || PILOT.eleanorDays.includes(pilotDay);
 const COMMIT = '1167ea1c3d4273b78727ee3096af5cda4ae9cb89'; // Eleanor audits main at this commit
-const RUN = 'eval002-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + (LIVE ? '-live' : '-dry');
+const RUN = 'eval002-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + (LIVE ? '-pilot-d' + pilotDay : '-dry');
 const startedAt = new Date().toISOString();
 
 // Same patterns the gateway refuses (server/intelligence/gemini.ts SENSITIVE_PATTERNS): drop such lines before sending.
@@ -59,12 +68,12 @@ for (const q of QUERIES) {
 // ── Eleanor: documentation audit ─────────────────────────────────────────────
 const raw = (p) => 'https://raw.githubusercontent.com/khaneilcampbell/ai-ops-atlas/' + COMMIT + '/' + p;
 const eleanorCtx = [];
-const doc = await fetchOne(raw('docs/intelligence/gemini.md'));
+const doc = ELEANOR ? await fetchOne(raw('docs/intelligence/gemini.md')) : null;
 if (doc) eleanorCtx.push(block(raw('docs/intelligence/gemini.md'), 'DOCUMENT UNDER AUDIT (docs/intelligence/gemini.md at ' + COMMIT.slice(0, 7) + '):\n' + doc, 12000));
-const prov = await fetchOne(raw('src/intelligence/providers.ts'));
+const prov = ELEANOR ? await fetchOne(raw('src/intelligence/providers.ts')) : null;
 if (prov) { const i = String(prov).indexOf('// ── Gemini, free tier only'); eleanorCtx.push(block(raw('src/intelligence/providers.ts'), 'AUTHORITATIVE CODE (src/intelligence/providers.ts at ' + COMMIT.slice(0, 7) + ', Gemini section):\n' + String(prov).slice(i < 0 ? 0 : i), 9000)); }
 const commits = [];
-for (const p of ['docs/intelligence/gemini.md', 'src/intelligence/providers.ts', 'server/intelligence/gemini.ts', 'server/runtime/crew.ts']) {
+for (const p of ELEANOR ? ['docs/intelligence/gemini.md', 'src/intelligence/providers.ts', 'server/intelligence/gemini.ts', 'server/runtime/crew.ts'] : []) {
   const r = await fetchOne('https://api.github.com/repos/khaneilcampbell/ai-ops-atlas/commits?per_page=8&sha=' + COMMIT + '&path=' + encodeURIComponent(p), true);
   if (Array.isArray(r)) for (const c of r) commits.push({ path: p, sha: c.sha.slice(0, 7), date: c.commit.committer.date.slice(0, 10), msg: clean(c.commit.message.split('\n')[0]) });
 }
@@ -114,4 +123,4 @@ const items = [
     'You are Grace Mwangi, Career Studio. One finding per opening, best fit first, at most 5. In "title" put the exact listing title and company. In "finding" put the listing link exactly as given, then fit and gaps, citing both the listing block and a portfolio block. Never invent a qualification the portfolio does not show; name gaps plainly. Never apply, contact anyone or share a resume: approval_needed must say Khaneil applies himself.',
     graceCtx),
 ];
-return items.map((i) => ({ json: { ...i.json, run: RUN, startedAt, evidence, market, listings: shown.map(({ req, ...l }) => l), allListings: listings.length, commits } }));
+return items.filter((i) => ELEANOR || i.json.agent !== 'documentation-lead').map((i) => ({ json: { ...i.json, run: RUN, startedAt, pilotDay: LIVE ? pilotDay : null, eleanorToday: ELEANOR, evidence, market, listings: shown.map(({ req, ...l }) => l), allListings: listings.length, commits } }));

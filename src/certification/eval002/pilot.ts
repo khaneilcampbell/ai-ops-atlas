@@ -2,9 +2,9 @@ import { GEMINI_PILOT } from "../../intelligence/providers";
 import { EVAL002_MISSIONS, requestsPerAgent } from "./missions";
 import type { PracticalGrade } from "./practicalRubric";
 
-// Seven-day supervised pilot (ATLAS-EVAL-002 §9). Configuration only: it is OFF until Khaneil
-// approves it, and then it runs on existing cloud pieces, never his Macs and never Hostinger:
-//   schedule   - the existing n8n draft "Atlas · EVAL-002 missions" gets a daily Schedule trigger; publishing it is the switch;
+// Seven-day supervised pilot (ATLAS-EVAL-002 §9). Khaneil approved it on 2026-12-20 ("Start, Eleanor
+// every other day"). It runs on existing cloud pieces, never his Macs and never Hostinger:
+//   schedule   - "Atlas · EVAL-002 missions" in n8n has a daily 6:30 AM New York Schedule trigger; publishing it is the switch;
 //   execution  - n8n Cloud fetches public sources and calls the Atlas site's intelligence gateway (Gemini free tier);
 //   audit log  - the gateway's own intelligence_log (D1): every call, reservation, refusal, tokens, $0;
 //   stop       - the existing emergency stop (server/opsControl.ts) and the Gemini provider switch refuse every call;
@@ -17,6 +17,10 @@ export interface PilotConfig {
   approvedBy: string | null;
   approvedAt: string | null;
   days: number;
+  /** First pilot day, New York date. The runner makes no calls before it or after the last day. */
+  startNewYork: string;
+  /** Pilot days (1-based) each agent works, when not every day. */
+  agentDays: Record<string, readonly number[]>;
   /** Daily run, New York time. After Gemini's daily reset (midnight Pacific = 3 AM New York). */
   runAtNewYork: string;
   missions: readonly string[];
@@ -33,10 +37,13 @@ export interface PilotConfig {
 
 export const PILOT: PilotConfig = {
   id: "EVAL002-PILOT-7D",
-  enabled: false,
-  approvedBy: null,
-  approvedAt: null,
+  enabled: true,
+  approvedBy: "khaneil",
+  approvedAt: "2026-12-20T14:03:22Z",
   days: 7,
+  startNewYork: "2026-12-21",
+  // Eleanor's three calls a day with one retry each use her whole daily limit of 6, so she works odd days.
+  agentDays: { "documentation-lead": [1, 3, 5, 7] },
   runAtNewYork: "06:30",
   missions: EVAL002_MISSIONS.map((m) => m.id),
   retriesPerCall: 1,
@@ -44,7 +51,7 @@ export const PILOT: PilotConfig = {
   pauseAfterFailedDays: 2,
   spendCapUsd: 0,
   mechanisms: {
-    schedule: "n8n Schedule trigger on the EVAL-002 missions draft (published only after Khaneil's OK)",
+    schedule: "n8n Schedule trigger 'Pilot daily 6:30 AM New York' on EVAL-002 missions (published with Khaneil's OK, 2026-12-20); runs started by hand are dry runs",
     execution: "n8n Cloud -> POST /api/hooks/intelligence/infer (Gemini free tier, site holds the key)",
     heartbeat: "Each run writes a start and a finish record in its execution; the daily report flags a missing finish (n8n keeps executions ~14 days)",
     audit: "D1 intelligence_log rows per call (agent, run id, model, state, tokens, $0) + n8n execution data",
@@ -62,6 +69,7 @@ export function checkPilot(c: PilotConfig = PILOT, usedToday: Record<string, num
   if (c.enabled && (c.approvedBy !== "khaneil" || !c.approvedAt)) problems.push("Enabled without Khaneil's approval on record.");
   if (c.spendCapUsd !== 0) problems.push("The pilot runs on the free tier only: spend cap must be $0.");
   if (c.days !== 7) problems.push("The pilot is seven days.");
+  for (const [agent, ds] of Object.entries(c.agentDays)) if (ds.some((d) => d < 1 || d > c.days)) problems.push(`${agent}: a working day outside the pilot.`);
   if (c.retriesPerCall > 2) problems.push("At most 2 retries per call.");
   const need = requestsPerAgent(EVAL002_MISSIONS.filter((m) => c.missions.includes(m.id)));
   for (const [agent, n] of Object.entries(need)) {

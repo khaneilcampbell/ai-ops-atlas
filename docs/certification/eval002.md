@@ -17,7 +17,7 @@ permission or changes an autonomy level. Full report (PDF): project files
 | Rule grader `atlas-eval002-rules@1` | `grade.ts` | |
 | Autonomy readiness (never grants) | `autonomy.ts` | `AUTONOMY_INFO` levels 0-3; the brief's L4 has no Atlas level |
 | Lessons (unverified until Khaneil verifies) | `development.ts` | `REASSESS_TRIGGERS` |
-| Seven-day pilot config (off) | `pilot.ts` | n8n schedule, gateway quota, D1 log, emergency stop |
+| Seven-day pilot config (on, approved 2026-12-20) | `pilot.ts` | n8n schedule, gateway quota, D1 log, emergency stop |
 | Runner (n8n Code nodes) and grading script | `ops/eval/eval002/` | `/api/hooks/intelligence/infer` |
 
 Tests: `src/certification/eval002/eval002.test.ts` (calculator by hand, fee-table parity with the
@@ -52,9 +52,17 @@ the runner; Eleanor's two high-severity review issues came from R-1 and were not
 anyone. Raw record, verifier checks and machine-readable results: project files
 `ai-ops-atlas/eval-002/live-2026-12-20/`.
 
+## Seven-day pilot
+
+Khaneil approved it on 2026-12-20 ("Start, Eleanor every other day"). The n8n workflow has a daily
+6:30 AM New York Schedule trigger and is published. Pilot days run December 21 to 27 (New York); outside
+them the scheduled run makes no calls at all. Andre and Grace run every day; Eleanor runs on days 1, 3,
+5 and 7, because her three calls a day with one retry each use her whole daily limit of 6. On her off
+days Andre's final step has no peer review. A run started by hand is always a dry run. Each day is
+graded with `grade.mjs` and the independent verifier; results go to project files
+`ai-ops-atlas/eval-002/pilot/`. To stop it: unpublish the workflow, or use the emergency stop.
+
 ## Waits on Khaneil
 
-- Starting the seven-day pilot (publishing a Schedule trigger on the draft). Eleanor's 6 requests a
-  day is tight: alternate her reviews or raise her limit (a permission change).
 - Verifying the five draft lessons before they count as knowledge.
 - Any screen for missions and scores: mockups first.

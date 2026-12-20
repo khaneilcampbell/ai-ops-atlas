@@ -2051,7 +2051,7 @@ agents:
     model: Claude Sonnet 5.5 in its monthly memo workflow (one call a month, capped at $0.15 a run); none otherwise
     runtime: On request through Atlas missions and the Task Center
     status: active
-    trigger: Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand
+    trigger: Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand; EVAL-002 pilot mission daily 6:30am New York, Dec 21-27 (published in n8n)
     last_run: 2026-12-20T13:30:14Z
     history:
       - at: 2026-11-13
@@ -2079,7 +2079,7 @@ agents:
       - at: 2026-12-20
         event: "ATLAS-EVAL-002 live mission (Khaneil, 2026-12-20): researched Benjaire digital products from public Gumroad and Etsy Help pages through free Gemini (n8n draft Atlas · EVAL-002 missions, exec 3599, 3 calls, $0), took a peer review from Eleanor Park and delivered a ranked recommendation (Night City 4K desktop wallpaper pack, $9 test price) with an approval-gated plan. All five money figures matched Atlas's calculator. Graded 93.3 of 100 on the practical rubric (pass); confidence was overstated. Nothing was listed or priced. Still Level 1"
     links:
-      - label: 'n8n workflow: Atlas · EVAL-002 missions (Gemini) (draft, by hand only)'
+      - label: 'n8n workflow: Atlas · EVAL-002 missions (Gemini) (published, pilot daily 6:30am New York, Dec 21-27)'
         url: https://khancam15.app.n8n.cloud/workflow/K6j0DkJYucYmw1FO
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM

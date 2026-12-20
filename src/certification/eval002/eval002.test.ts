@@ -168,13 +168,25 @@ describe("EVAL-002 development", () => {
 });
 
 describe("EVAL-002 seven-day pilot", () => {
-  it("ships switched off, $0, and within every agent's free limit with retries", () => {
-    expect(PILOT.enabled).toBe(false);
+  it("is on only with Khaneil's approval on record, $0, and within every agent's free limit with retries", () => {
+    expect(PILOT.enabled).toBe(true);
+    expect(PILOT.approvedBy).toBe("khaneil");
     expect(PILOT.spendCapUsd).toBe(0);
     expect(checkPilot()).toEqual({ ok: true, problems: [] });
   });
+  it("the n8n runner uses the same window and Eleanor's days as the config", () => {
+    const gather = readFileSync("ops/eval/eval002/n8n/01-gather.js", "utf8");
+    const m = gather.match(/const PILOT = \{ start: '([\d-]+)', days: (\d+), eleanorDays: \[([\d, ]+)\] \};/);
+    expect(m, "PILOT line in 01-gather.js").not.toBeNull();
+    expect(m![1]).toBe(PILOT.startNewYork);
+    expect(Number(m![2])).toBe(PILOT.days);
+    expect(m![3].split(",").map(Number)).toEqual([...PILOT.agentDays["documentation-lead"]]);
+    // A run started by hand never calls Google; only the schedule runs live.
+    expect(gather).toContain("const LIVE = $('Pilot daily 6:30 AM New York').isExecuted;");
+  });
   it("refuses switching on without Khaneil's approval, or a cost", () => {
-    expect(checkPilot({ ...PILOT, enabled: true }).ok).toBe(false);
+    expect(checkPilot({ ...PILOT, approvedBy: null, approvedAt: null }).ok).toBe(false);
+    expect(checkPilot({ ...PILOT, agentDays: { "documentation-lead": [8] } }).ok).toBe(false);
     expect(checkPilot({ ...PILOT, spendCapUsd: 5 }).ok).toBe(false);
     expect(checkPilot({ ...PILOT, enabled: true, approvedBy: "khaneil", approvedAt: "2026-12-20T00:00:00Z" }).ok).toBe(true);
   });

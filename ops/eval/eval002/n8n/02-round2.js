@@ -4,6 +4,7 @@
 const r1 = $('Gather sources and plan round 1').all().map((i) => i.json);
 const RUN = r1[0].run;
 const LIVE = r1[0].body.live;
+const ELEANOR = r1[0].eleanorToday !== false; // pilot: Eleanor works odd days only
 const res = $input.all().map((i) => i.json);
 const got = {};
 r1.forEach((p, n) => { got[p.key] = { plan: p, http: res[n]?.statusCode, answer: res[n]?.body }; });
@@ -27,12 +28,12 @@ if (done('andre-research')) {
     'Work out the unit economics of your rank-1 concept at the single price you would test first: net per sale on Etsy, on a Gumroad direct link and through Gumroad Discover, and Etsy break-even units for the launch.',
     'You are Andre Thompson. Use the fee schedule block exactly. numbers must use exactly these keys: price_usd, etsy_net_per_sale, etsy_break_even_units, gumroad_direct_net_per_sale, gumroad_discover_net_per_sale. Net = price - fees (percent part + per-order flat). Launch cost = $0.20 x 5 listings on Etsy. Break-even units = launch cost / Etsy net, rounded up. Round money to cents. Atlas recomputes every number independently.',
     [prior('andre-research', 'Andre, product ranking'), feeBlock]);
-  mk('eleanor-review_andre', 'documentation-lead', 'quality_review', 'quality_review', 2,
+  if (ELEANOR) mk('eleanor-review_andre', 'documentation-lead', 'quality_review', 'quality_review', 2,
     "Independently review Andre's product ranking: does each claim follow from the cited evidence, is anything overstated, missing or unsupported?",
     'You are Eleanor Park, reviewing a colleague. Citations in the earlier answer name source URLs; match them to the blocks with the same source. Check claims against the evidence blocks, not your own knowledge. Challenge any demand claim stronger than the evidence (ratings are not sales). checks = checks a person could run. Review only.',
     [...citedBlocks('andre-research', 11), prior('andre-research', 'Andre, product ranking')]);
 }
-if (done('grace-research')) {
+if (ELEANOR && done('grace-research')) {
   mk('eleanor-review_grace', 'documentation-lead', 'quality_review', 'quality_review', 3,
     "Independently review Grace's career opportunity report: are the listings, fit claims and gaps supported by the listing and portfolio blocks?",
     'You are Eleanor Park, reviewing a colleague. Citations in the earlier answer name source URLs; match them to the blocks with the same source. Flag any qualification claimed for the candidate that the portfolio blocks do not show, any listing detail not in its block, and any link not given. Review only.',
