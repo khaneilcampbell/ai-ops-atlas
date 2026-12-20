@@ -804,7 +804,7 @@
    "owned_by": "agent-operations-lead",
    "project": "ai-ops-atlas",
    "runtime": "Atlas web site functions; n8n Cloud for dispatched tasks",
-   "trigger": "Goal from Khaneil in Mission Control; Atlas · Executive Schedule (published in n8n) reconciles every 30 minutes",
+   "trigger": "Goal from Khaneil in Mission Control; open missions are re-checked every 15 minutes by the atlas-mission-heartbeat Worker. the n8n Atlas · Executive Schedule workflow is switched off and does not run",
    "source": "server/executive/engine.ts"
   },
   {
@@ -2036,7 +2036,7 @@
    "owned_by": "agent-operations-lead",
    "project": "intelligence-hub",
    "runtime": "n8n Cloud",
-   "trigger": "Every 4 hours, the Agents tab's Refresh registry sheet button and Run now in Atlas (signed start); Business Structure daily 7am ET; Top 10 Sundays 9am ET",
+   "trigger": "Twice a day (6:30am and 6:30pm New York), the Agents tab's Refresh registry sheet button and Run now in Atlas (signed start); Business Structure daily 7am ET; Top 10 Sundays 9am ET",
    "source": ""
   },
   {
@@ -2106,7 +2106,7 @@
    "owned_by": "",
    "project": "intelligence-hub",
    "runtime": "Through its automations",
-   "trigger": "Its automations run every 4 hours, daily 6:30am (Compass reports) and Mondays 8am ET",
+   "trigger": "Its automations run twice a day (registry), daily 6:30am (Compass reports) and Mondays 8am ET",
    "source": ""
   },
   {
@@ -2577,6 +2577,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-20T21:38:11.647Z",
- "commit": "b98d00f2132c0ef03806c8498d4b9b13ebec6d0a"
+ "generated_at": "2026-12-20T23:11:34.665Z",
+ "commit": "393224417e07e2587e83be2abc6132bf4cab3eb7"
 }
