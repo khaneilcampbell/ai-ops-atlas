@@ -75,6 +75,7 @@ const TYPES: AtlasModuleType[] = [
     id: "infrastructure-control-tower", version: V, name: "Infrastructure Control Tower", productDistrict: "infrastructure-engineering",
     description: "Hosting, deployments and infrastructure health.",
     capabilities: [
+      on("cloud-worker", "Cloud worker", "src/infra/cloudWorker.ts useCloudWorker"),
       on("hosts", "Hosting inventory", "src/infra/hosts.ts HOSTS"),
       on("deploys", "Deployment overview", "src/infra/deploys.ts useHostDeploys"),
       on("incidents", "Infrastructure incidents", "src/infra/incidents.ts infraIncidents"),

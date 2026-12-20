@@ -240,6 +240,7 @@ export type AppRead =
   | "ops/control"
   | "ops/autonomy"
   | `revenue?${string}`
+  | "runtime"
   | "missions"
   | `missions/${string}`
   | "executive"

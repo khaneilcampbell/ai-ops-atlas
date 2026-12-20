@@ -16,6 +16,7 @@ import { useUsageData } from "../usage/data";
 import { compact, money, providerLabel } from "../usage/model";
 import { costPerModel, modelInventory, WINDOW_DAYS } from "../models/lab";
 import { HOSTS, hostStatus, recentDeploys, type HostHealth } from "../infra/hosts";
+import { cloudWorkerView, ORACLE_LINKS, useCloudWorker } from "../infra/cloudWorker";
 import { infraIncidents } from "../infra/incidents";
 import { useAllPropertyData, usePropertyIncidents } from "../properties/state";
 import type { DeployState } from "../properties/deploys";
@@ -59,6 +60,7 @@ export const WORKSPACE_PANELS: Partial<Record<ModuleTypeId, readonly WorkspacePa
   "data-intelligence-center": [{ capability: "datasets", label: "Dataset inventory", component: Datasets }],
   "finance-analytics-tower": [{ capability: "caps", label: "Spend against caps", component: SpendCaps }],
   "infrastructure-control-tower": [
+    { capability: "cloud-worker", label: "Cloud worker", component: CloudWorker },
     { capability: "incidents", label: "Infrastructure incidents", component: InfraIncidents },
     { capability: "hosts", label: "Hosting inventory", component: Hosting },
     { capability: "deploys", label: "Deployment overview", component: DeployOverview },
@@ -237,6 +239,59 @@ function N8nRuns() {
 const HOST_LABEL: Record<HostHealth, string> = { live: "Live", failing: "Last deploy failed", deploying: "Deploying", unknown: "No deploy seen" };
 const DEPLOY_LABEL: Record<DeployState, string> = { success: "Deployed", failure: "Failed", in_progress: "Running", queued: "Queued", cancelled: "Cancelled" };
 const short = (sha: string) => sha.slice(0, 7);
+
+/**
+ * The Oracle Cloud worker card (Khaneil picked design B, 2026-12-20): three plain answers, the worker's
+ * own vitals, details folded. Open by default; reads only while open, again every 5 minutes.
+ */
+export function CloudWorker({ initiallyOpen = true }: { initiallyOpen?: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
+  const { data } = useCloudWorker(open);
+  const view = data.state === "ready" ? cloudWorkerView(data.value) : null;
+  return (
+    <details className="module-list cloud-worker" aria-label="Cloud worker" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary className="muted small">
+        Cloud worker · Oracle · {view ? <span className="cloud-badge" data-health={view.health}>{view.badge}</span> : data.state === "loading" ? "Loading" : data.state === "off" ? "Not connected" : "Unavailable"}
+      </summary>
+      {view ? (
+        <>
+          <div className="cloud-answers">
+            {view.answers.map((a) => (
+              <div key={a.question}>
+                <span className="muted small">{a.question}</span>
+                <strong>{a.answer}</strong>
+                <span className="muted small">{a.detail}</span>
+              </div>
+            ))}
+          </div>
+          {view.bars.length ? (
+            <div className="cloud-bars">
+              {view.bars.map((b) => (
+                <div key={b.label}>
+                  <span className="muted small">{b.label}</span>
+                  <span className="cloud-bar" role="meter" aria-label={b.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(b.share * 100)}><i style={{ width: `${Math.max(2, b.share * 100)}%` }} /></span>
+                  <span className="muted small">{b.text}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <details className="cloud-details">
+            <summary className="muted small">Details</summary>
+            <ul>
+              {view.details.map((d) => (
+                <li key={d.label}><span className="muted small">{d.label}</span><span>{d.value}</span></li>
+              ))}
+              <li><span className="muted small">Manage</span><span>{ORACLE_LINKS.map((l, i) => <span key={l.url}>{i ? " · " : ""}<a href={l.url} target="_blank" rel="noreferrer">{l.label}</a></span>)}</span></li>
+            </ul>
+          </details>
+          <p className="muted small">From the worker's own heartbeat every 5 minutes and the runtime job queue.</p>
+        </>
+      ) : data.state === "off" || data.state === "error" ? (
+        <p className="muted small">{data.message}</p>
+      ) : null}
+    </details>
+  );
+}
 
 function Hosting() {
   const deploys = useHostDeploys();
