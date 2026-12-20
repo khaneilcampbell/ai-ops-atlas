@@ -28,6 +28,7 @@ import type { RosterAgent } from "../../src/executive/control/select";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
 import { recordKey, strategyLabel, type ReliabilityByWork, type TrackRecords } from "../../src/missions/strategy";
 import { assignAgents } from "../../src/missions/assign";
+import { decideScheduledStart, deferralKey, dueOrder, validateSchedule, type MissionSchedule } from "../../src/missions/schedule";
 import { assignmentReadiness, professionalBrief, type Assignment } from "../../src/organization/brief";
 import { ceilingRefusals, type AutonomySettings } from "../../src/intelligenceCore/autonomyRules";
 import { EVAL_RULES_VERSION, evaluateMissionTask, selfAssessmentOf } from "../../src/intelligenceCore/missionEval";
@@ -858,6 +859,9 @@ export async function createMission(
   d: Deps,
   input: unknown,
   owner: string,
+  /** Internal callers only (server/missions/programs.ts): a deterministic correlation id, so a retried or
+   *  overlapping heartbeat can't file the same program mission twice (correlation_id is unique). */
+  opts: { correlationId?: string } = {},
 ): Promise<MissionView> {
   const v = validateMissionRequest(input, nowOf(d));
   if (!v.ok) throw new MissionRefusal(v.problems.join(" "), 400);
@@ -897,7 +901,7 @@ export async function createMission(
         JSON.stringify(req.constraints),
         JSON.stringify(req.deliverables),
         req.template,
-        `mission-${randomHex(d)}`,
+        opts.correlationId ?? `mission-${randomHex(d)}`,
         short(owner, 120),
         goal?.id ?? null,
       ],
@@ -2949,17 +2953,143 @@ export async function closePartial(
   });
 }
 
-/** Reconcile every open mission: approvals, expired leases, the emergency stop. Never creates work. */
+/**
+ * Reconcile every open mission: approvals, expired leases, the emergency stop. Never creates work;
+ * starts only missions Khaneil approved and scheduled (startDueMissions).
+ */
 export async function tickAll(
   d: Deps,
   actor: string,
 ): Promise<{ checked: number }> {
+  const due = await startDueMissions(d);
   const open = await d.db.query<{ id: string }>(
     "SELECT id FROM atlas.missions WHERE state IN ('AWAITING_APPROVAL', 'RUNNING', 'BLOCKED') ORDER BY updated_at LIMIT 20",
   );
   for (const m of open) await advance(d, m.id);
   void actor;
-  return { checked: open.length };
+  return { checked: open.length + due.checked };
+}
+
+// ---- Scheduled starts (AUTO-001 step 1, migration 0024) -----------------------------------------
+
+/** The actor recorded for anything the heartbeat does to a schedule. */
+export const SCHEDULE_ACTOR = "mission-schedule";
+const SCHEDULE_STATES: MissionState[] = ["AWAITING_APPROVAL", "APPROVED", "PAUSED"];
+const instantMs = (v: unknown): number | null =>
+  v === null || v === undefined ? null : v instanceof Date ? v.getTime() : Date.parse(String(v));
+const missingSchedule = (e: unknown) => /column "(start_at|start_by|scheduled_by)"( of relation "[a-z_]+")? does not exist/i.test(e instanceof Error ? e.message : String(e));
+
+/** Khaneil sets when an approved (or awaiting-approval) mission should start. Owner route only. */
+export async function scheduleMission(d: Deps, id: string, owner: string, input: { startAt?: unknown; startBy?: unknown }): Promise<MissionSchedule> {
+  const v = validateSchedule(input, nowOf(d));
+  if (!v.ok) throw new MissionRefusal(v.problem, 400);
+  const s = v.value;
+  try {
+    await d.db.tx(async (db) => {
+      const m = await missionRow(db, id, true);
+      if (!SCHEDULE_STATES.includes(m.state))
+        throw new MissionRefusal(`A ${m.state} mission can't be scheduled. Only missions waiting for approval, approved or paused can.`, 409);
+      const deadline = instantMs(m.deadline);
+      if (deadline !== null && Date.parse(s.startAt) >= deadline) throw new MissionRefusal("The start time is after the mission's deadline.", 400);
+      await db.query("UPDATE atlas.missions SET start_at = $2, start_by = $3, scheduled_by = $4 WHERE id = $1", [id, s.startAt, s.startBy, short(owner, 120)]);
+      await logEvent(db, { missionId: id, kind: "schedule.set", actor: owner, detail: `Starts from ${s.startAt} until ${s.startBy} (UTC)` });
+    });
+  } catch (e) {
+    if (missingSchedule(e)) throw new MissionRefusal("Scheduled starts need database migration 0024 first.", 503);
+    throw e;
+  }
+  return s;
+}
+
+/** Khaneil takes a schedule off; the mission waits for him to press Start, as before. */
+export async function unscheduleMission(d: Deps, id: string, owner: string): Promise<void> {
+  try {
+    await d.db.tx(async (db) => {
+      await missionRow(db, id, true);
+      const r = await db.query<{ id: string }>(
+        "UPDATE atlas.missions SET start_at = NULL, start_by = NULL, scheduled_by = NULL WHERE id = $1 AND start_at IS NOT NULL RETURNING id",
+        [id],
+      );
+      if (r.length) await logEvent(db, { missionId: id, kind: "schedule.cleared", actor: owner, detail: "Khaneil took the schedule off" });
+    });
+  } catch (e) {
+    if (missingSchedule(e)) throw new MissionRefusal("Scheduled starts need database migration 0024 first.", 503);
+    throw e;
+  }
+}
+
+/** Why live work can't start now (ceiling, live switch, adapter); empty for a dry run the ceiling allows. */
+async function startRefusals(d: Deps, m: MissionRow): Promise<string[]> {
+  const out: string[] = [];
+  if (m.mode === "live" && !d.live) out.push("Live missions are switched off (ATLAS_MISSIONS_LIVE).");
+  if (m.mode === "live" && !d.adapter?.configured) out.push("The mission orchestrator's n8n keys aren't on the site.");
+  const deadline = instantMs(m.deadline);
+  out.push(...(await ceilingCheck(d, { mode: m.mode, autonomy: m.autonomy, budgetUsd: m.budget_usd, deadline: deadline === null ? null : new Date(deadline).toISOString() })));
+  return out;
+}
+
+/**
+ * Start scheduled missions whose time has come, one transaction each: the row is locked, the
+ * schedule re-read, the admission check run (src/missions/schedule.ts) and the schedule cleared in the
+ * same transaction as the start, so a second beat, a retry or a restart can't start it twice.
+ * Before migration 0024 there are no schedules and this does nothing.
+ */
+export async function startDueMissions(d: Deps): Promise<{ checked: number; started: string[] }> {
+  const now = nowOf(d);
+  let due: { id: string; code: string; priority: string; start_at: unknown }[];
+  try {
+    due = await d.db.query(
+      "SELECT id, code, priority, start_at FROM atlas.missions WHERE start_at IS NOT NULL AND start_at <= $1 ORDER BY start_at LIMIT 20",
+      [new Date(now).toISOString()],
+    );
+  } catch (e) {
+    if (missingSchedule(e)) return { checked: 0, started: [] };
+    throw e;
+  }
+  const stop = await d.stop().catch(() => "The emergency stop state can't be read, so nothing starts.");
+  const started: string[] = [];
+  for (const r of dueOrder(due.map((x) => ({ ...x, startAt: instantMs(x.start_at) ?? now })))) {
+    const result = await d.db.tx(async (db) => {
+      const m = await missionRow(db, r.id, true);
+      const [s] = await db.query<{ start_at: unknown; start_by: unknown; scheduled_by: string | null }>(
+        "SELECT start_at, start_by, scheduled_by FROM atlas.missions WHERE id = $1",
+        [r.id],
+      );
+      const startAt = instantMs(s?.start_at);
+      const startBy = instantMs(s?.start_by);
+      if (startAt === null || startBy === null || startAt > now) return null; // changed since the list was read
+      let goal: { code: string; status: string; deadline: number | null } | null = null;
+      if (m.goal_id) {
+        const [g] = await db.query<{ code: string | null; status: string; target_date: string | null }>(
+          "SELECT code, status, target_date::text AS target_date FROM atlas.goals WHERE id = $1",
+          [m.goal_id],
+        );
+        goal = g ? { code: g.code ?? "The objective", status: g.status, deadline: g.target_date ? Date.parse(endOfDayNy(g.target_date)) : null } : { code: "The objective", status: "missing", deadline: null };
+      }
+      const [{ n }] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.missions WHERE state = 'RUNNING'");
+      const decision = decideScheduledStart(
+        { state: m.state, startAt, startBy, deadline: instantMs(m.deadline), goal },
+        { now, stop, refusals: m.state === "APPROVED" ? await startRefusals(d, m) : [], running: n, startedThisBeat: started.length },
+      );
+      const startIso = new Date(startAt).toISOString();
+      const clear = () => db.query("UPDATE atlas.missions SET start_at = NULL, start_by = NULL, scheduled_by = NULL WHERE id = $1", [m.id]);
+      if (decision.kind === "start") {
+        await clear();
+        await moveMission(db, m, "RUNNING", "schedule.started", SCHEDULE_ACTOR, `Scheduled start for ${startIso}, set by ${s.scheduled_by ?? "Khaneil"}`);
+        return "started" as const;
+      }
+      if (decision.kind === "lapse") {
+        await clear();
+        await logEvent(db, { missionId: m.id, kind: "schedule.lapsed", actor: SCHEDULE_ACTOR, detail: decision.reason, key: deferralKey(m.id, startIso, `lapse-${decision.code}`) });
+      } else if (decision.kind === "defer") {
+        await logEvent(db, { missionId: m.id, kind: "schedule.deferred", actor: SCHEDULE_ACTOR, detail: decision.reason, key: deferralKey(m.id, startIso, decision.code) });
+      }
+      return null;
+    });
+    if (result === "started") started.push(r.id);
+  }
+  for (const id of started) await advance(d, id);
+  return { checked: due.length, started };
 }
 
 // ---- Views -------------------------------------------------------------------------------------
