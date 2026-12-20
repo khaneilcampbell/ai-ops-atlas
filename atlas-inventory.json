@@ -1392,7 +1392,7 @@
    "owned_by": "",
    "project": "benjaire-site",
    "runtime": "On request through Atlas missions and the Task Center",
-   "trigger": "Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand",
+   "trigger": "Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand; EVAL-002 pilot mission daily 6:30am New York, Dec 21-27 (published in n8n)",
    "source": ""
   },
   {
@@ -1602,7 +1602,7 @@
    "owned_by": "",
    "project": "portfolio-site",
    "runtime": "Through its automations",
-   "trigger": "Its automations run on demand from their n8n forms and the Atlas Task Center",
+   "trigger": "Its automations run on demand from their n8n forms and the Atlas Task Center; EVAL-002 pilot mission daily 6:30am New York, Dec 21-27 (published in n8n)",
    "source": ""
   },
   {
@@ -2120,7 +2120,7 @@
    "owned_by": "",
    "project": "intelligence-hub",
    "runtime": "Through its automations",
-   "trigger": "A pull request or push, or a manual render. Its weekly docs drift check in n8n runs by hand for now; Mondays 8:30am after Khaneil publishes it",
+   "trigger": "A pull request or push, or a manual render. Its weekly docs drift check in n8n runs by hand for now; Mondays 8:30am after Khaneil publishes it; EVAL-002 pilot mission 6:30am New York on Dec 21, 23, 25 and 27 (published in n8n)",
    "source": ""
   },
   {
@@ -2577,6 +2577,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-20T23:32:56.560Z",
- "commit": "2b8d9b72aefb69f0b78cf811a4ab7ae5f22b2014"
+ "generated_at": "2026-12-20T23:48:22.342Z",
+ "commit": "d67bcd508df4ecfb55bde42a1387f060b72b4d7a"
 }
