@@ -22,6 +22,9 @@ import {
   resumeMission,
   retryTask,
   dispatchKey,
+  scheduleMission,
+  startDueMissions,
+  unscheduleMission,
   startMission,
   tickAll,
   type Deps,
@@ -1686,5 +1689,128 @@ describe("missions for a strategic objective", () => {
     const m = await createMission(deps(), ATLAS001, OWNER);
     expect(m.goalId).toBeNull();
     expect(m.autonomy).toBe(2);
+  });
+});
+
+describe("scheduled starts (AUTO-001 step 1, migration 0024)", () => {
+  // Khaneil approves a mission and says when it should start; the heartbeat (tickAll) starts it then,
+  // after the admission check. Nothing here calls a model or n8n: dry runs only.
+  const at = (iso: string) => Date.parse(iso);
+  async function approved(over: Record<string, unknown> = {}) {
+    await pg.exec(MIG("0024_mission_schedules.sql"));
+    const m = await createMission(deps(), { ...ATLAS001, ...over }, OWNER);
+    await approvePending();
+    await advance(deps(), m.id);
+    expect((await view(m.id)).state).toBe("APPROVED");
+    return m;
+  }
+  const events = async (id: string, kind: string) =>
+    db.query<{ detail: string; actor: string }>("SELECT detail, actor FROM atlas.mission_events WHERE mission_id = $1 AND kind = $2 ORDER BY id", [id, kind]);
+  const schedule = async (id: string) =>
+    (await db.query<{ start_at: unknown }>("SELECT start_at FROM atlas.missions WHERE id = $1", [id]))[0].start_at;
+
+  it("does nothing before migration 0024 and says so when asked to schedule", async () => {
+    const m = await createMission(deps(), ATLAS001, OWNER);
+    expect(await startDueMissions(deps())).toEqual({ checked: 0, started: [] });
+    await expect(scheduleMission(deps(), m.id, OWNER, { startAt: "2026-11-30T14:00:00Z" })).rejects.toThrow(/migration 0024/);
+  });
+
+  it("starts an approved mission once its time comes, exactly once across repeated beats", async () => {
+    const m = await approved();
+    await scheduleMission(deps(), m.id, OWNER, { startAt: "2026-11-29T14:00:00Z" });
+    await tickAll(deps(), "heartbeat");
+    expect((await view(m.id)).state).toBe("APPROVED"); // 12:00, not yet
+    clock = at("2026-11-29T14:10:00Z");
+    await tickAll(deps(), "heartbeat");
+    await tickAll(deps(), "heartbeat"); // a retried or doubled beat
+    await Promise.all([tickAll(deps(), "heartbeat"), startDueMissions(deps())]); // overlapping beats
+    const v = await view(m.id);
+    expect(v.state).not.toBe("APPROVED");
+    expect(v.tasks.some((t) => t.state !== "pending")).toBe(true); // advance ran: work was dispatched
+    const startedEvents = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.mission_events WHERE mission_id = $1 AND kind = 'mission.schedule.started'", [m.id]);
+    expect(startedEvents[0].n).toBe(1);
+    expect(await schedule(m.id)).toBeNull();
+    const [started] = await events(m.id, "mission.schedule.started");
+    expect(started.actor).toBe("mission-schedule");
+  });
+
+  it("waits for approval inside the window, then starts once approved", async () => {
+    await pg.exec(MIG("0024_mission_schedules.sql"));
+    const m = await createMission(deps(), ATLAS001, OWNER);
+    await scheduleMission(deps(), m.id, OWNER, { startAt: "2026-11-29T13:00:00Z" });
+    clock = at("2026-11-29T13:05:00Z");
+    await tickAll(deps(), "heartbeat");
+    await tickAll(deps(), "heartbeat");
+    expect((await view(m.id)).state).toBe("AWAITING_APPROVAL");
+    expect(await events(m.id, "schedule.deferred")).toHaveLength(1); // recorded once, not every beat
+    await approvePending();
+    await tickAll(deps(), "heartbeat");
+    expect((await view(m.id)).state).not.toBe("AWAITING_APPROVAL");
+  });
+
+  it("holds while the emergency stop is on and lapses when the window closes", async () => {
+    const m = await approved();
+    await scheduleMission(deps(), m.id, OWNER, { startAt: "2026-11-29T13:00:00Z", startBy: "2026-11-29T14:00:00Z" });
+    stopReason = "Khaneil pressed stop";
+    clock = at("2026-11-29T13:30:00Z");
+    await startDueMissions(deps());
+    expect((await view(m.id)).state).not.toBe("RUNNING");
+    stopReason = null;
+    clock = at("2026-11-29T14:30:00Z"); // every beat missed until after the window
+    await startDueMissions(deps());
+    expect((await view(m.id)).state).toBe("APPROVED"); // waits for Khaneil, never starts late
+    expect((await events(m.id, "schedule.lapsed"))[0].detail).toMatch(/Missed/);
+    expect(await schedule(m.id)).toBeNull();
+  });
+
+  it("controlled conflict: two due missions, one beat starts the higher priority, the other next beat", async () => {
+    const low = await approved({ priority: "low" });
+    const high = await createMission(deps(), { ...ATLAS001, priority: "critical" }, OWNER);
+    await approvePending();
+    await advance(deps(), high.id);
+    await scheduleMission(deps(), low.id, OWNER, { startAt: "2026-11-29T12:30:00Z" });
+    await scheduleMission(deps(), high.id, OWNER, { startAt: "2026-11-29T12:45:00Z" });
+    clock = at("2026-11-29T13:00:00Z");
+    const first = await startDueMissions(deps());
+    expect(first.started).toEqual([high.id]);
+    expect((await events(low.id, "schedule.deferred"))[0].detail).toMatch(/next/);
+    const second = await startDueMissions(deps());
+    expect(second.started).toEqual([low.id]);
+    expect((await startDueMissions(deps())).started).toEqual([]); // nothing left, nothing doubled
+  });
+
+  it("lapses when the objective is no longer active", async () => {
+    await pg.exec(MIG("0007_life_strategy.sql"));
+    await db.query("INSERT INTO atlas.goals (code, title, area, level, domain, status, target_date, budget_limit_usd, origin, created_by, updated_by) VALUES ('LS-004', 'Revenue', 'business', 'annual', 'business', 'active', '2027-03-31', 0, 'owner', 'owner', 'owner')");
+    const m = await approved({ objective: "Prepare one customer-ready Benjaire digital product release candidate.", template: undefined, goalCode: "LS-004" });
+    await scheduleMission(deps(), m.id, OWNER, { startAt: "2026-11-29T13:00:00Z" });
+    await db.query("UPDATE atlas.goals SET status = 'paused' WHERE code = 'LS-004'");
+    clock = at("2026-11-29T13:01:00Z");
+    await startDueMissions(deps());
+    expect((await view(m.id)).state).toBe("APPROVED");
+    expect((await events(m.id, "schedule.lapsed"))[0].detail).toMatch(/LS-004 is paused/);
+  });
+
+  it("refuses bad schedules and lets Khaneil take one off", async () => {
+    const m = await approved();
+    await expect(scheduleMission(deps(), m.id, OWNER, { startAt: "2026-11-29T13:00" })).rejects.toThrow(/time zone/);
+    await expect(scheduleMission(deps(), m.id, OWNER, { startAt: "2026-11-29T11:00:00Z" })).rejects.toThrow(/a minute from now/);
+    await scheduleMission(deps(), m.id, OWNER, { startAt: "2026-11-29T13:00:00Z" });
+    await unscheduleMission(deps(), m.id, OWNER);
+    clock = at("2026-11-29T13:30:00Z");
+    expect((await startDueMissions(deps())).started).toEqual([]);
+    await startMission(deps(), m.id, OWNER);
+    await expect(scheduleMission(deps(), m.id, OWNER, { startAt: "2026-11-29T15:00:00Z" })).rejects.toThrow(/can't be scheduled/);
+  });
+
+  it("only the owner route schedules; the heartbeat key can't", async () => {
+    const m = await approved();
+    const req = (headers: Record<string, string>) =>
+      new Request(`https://atlas.test/api/missions/${m.id}/schedule`, { method: "POST", body: JSON.stringify({ startAt: "2026-11-29T13:00:00Z" }), headers });
+    const seams = { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock };
+    const res = await forOwner(req({ "cf-access-authenticated-user-email": OWNER }), {}, `${m.id}/schedule`, seams);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { schedule: { startBy: string } }).schedule.startBy).toBe("2026-11-29T19:00:00.000Z");
+    expect(appMissionRoute("POST", `${m.id}/schedule`)).toBeNull(); // not on the Mac app's fixed list
   });
 });
