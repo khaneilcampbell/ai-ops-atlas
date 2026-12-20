@@ -14,6 +14,9 @@ import { bridgeConfigured, type BridgeEnv } from "./n8nBridge";
 import { logEvent } from "./log";
 import { runLedgerCheck } from "./runLedger";
 import type { DbEnv } from "./data/db";
+import { dailyCap, monthSent, readExportState, telemetryHealth } from "./observability/exportGuard";
+import { langfuseConfigured, type LangfuseEnv } from "./observability/langfuse";
+import { policyFrom } from "../src/observability/policy";
 import { DAILY_DISPATCH_CAP } from "../src/execution/n8nBridge";
 import type { HealthCheck, HealthReport, HealthState, CredentialStatus } from "../src/observability/health";
 import { overallState, HEALTH_THRESHOLDS as T } from "../src/observability/health";
@@ -22,7 +25,8 @@ export type HealthEnv = AccessEnv &
   LiveEnv &
   N8nEnv &
   BridgeEnv &
-  DbEnv & {
+  DbEnv &
+  LangfuseEnv & {
     GITHUB_TOKEN?: string;
     CLOUDFLARE_API_TOKEN?: string;
     N8N_REGISTRY_WEBHOOK_URL?: string;
@@ -173,6 +177,19 @@ function productionCheck(env: HealthEnv, last: number | null, now: number): Heal
   return age > T.productionStaleMs ? { ...base, state: "degraded", detail: `Last report ${ago(age)}; agents send a heartbeat every 5 min.` } : { ...base, state: "healthy", detail: `Last report ${ago(age)}.` };
 }
 
+async function telemetryCheck(env: HealthEnv, now: number): Promise<HealthCheck> {
+  const base = { id: "telemetry-export", label: "Telemetry export (Langfuse copy)", checkedAt: new Date(now).toISOString() };
+  const on = policyFrom(env).enabled;
+  const configured = langfuseConfigured(env);
+  try {
+    const db = on && configured ? env.LIVE : undefined;
+    const [state, month] = db ? await withTimeout(Promise.all([readExportState(db), monthSent(db, now)]), T.databaseTimeoutMs) : [null, 0];
+    return { ...base, ...telemetryHealth({ on, configured, cap: dailyCap(env.ATLAS_TELEMETRY_DAILY_SPANS), state, monthSent: month }, now) };
+  } catch {
+    return { ...base, state: "unknown", detail: "Couldn't read the export counters." };
+  }
+}
+
 export async function healthReport(env: HealthEnv, cache: CheckCache | null, fetcher: Fetcher = fetch, now = Date.now()): Promise<HealthReport> {
   const at = new Date(now).toISOString();
   const access: HealthCheck = set(env.ACCESS_TEAM_DOMAIN) && set(env.ACCESS_AUD)
@@ -180,8 +197,8 @@ export async function healthReport(env: HealthEnv, cache: CheckCache | null, fet
     : { id: "access", label: "Sign-in (Cloudflare Access)", state: "unavailable", critical: true, detail: "ACCESS_TEAM_DOMAIN or ACCESS_AUD missing; the site refuses every API request.", checkedAt: at };
   const [db, gh, n8n] = await Promise.all([databaseCheck(env.LIVE, now), githubApiCheck(env, fetcher, now), n8nCheck(env, cache, fetcher, now)]);
   const bridge = db.check.state === "unavailable" ? { id: "n8n-bridge", label: "n8n step runner (execution adapter)", state: "unknown" as const, detail: "Unknown while the database is unavailable.", checkedAt: at } : await bridgeCheck(env, now);
-  const ledger = await runLedgerCheck(env, cache, n8n.names, fetcher, now);
-  const checks: HealthCheck[] = [access, db.check, gh, webhookCheck(env, db.lastGithubAt, now), n8n.check, bridge, productionCheck(env, db.lastProductionAt, now), ledger];
+  const [ledger, telemetry] = await Promise.all([runLedgerCheck(env, cache, n8n.names, fetcher, now), telemetryCheck(env, now)]);
+  const checks: HealthCheck[] = [access, db.check, gh, webhookCheck(env, db.lastGithubAt, now), n8n.check, bridge, productionCheck(env, db.lastProductionAt, now), ledger, telemetry];
   return {
     overall: overallState(checks),
     checkedAt: at,

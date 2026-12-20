@@ -15,6 +15,17 @@ import type { MissionMessage } from "../../src/missions/protocol";
 // reaches the caller.
 
 const ON: LangfuseEnv = { ATLAS_TELEMETRY: "on", LANGFUSE_BASE_URL: "https://us.cloud.langfuse.com", LANGFUSE_SECRET_KEY: "sk-lf-test-0000000000", LANGFUSE_PROJECT_ID: "proj_atlas" };
+function sqliteD1(): D1 {
+  const db = new DatabaseSync(":memory:");
+  const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+    bind: (...a) => stmt(sql, a),
+    run: async () => db.prepare(sql).run(...(args as never[])),
+    all: async <T,>() => ({ results: db.prepare(sql).all(...(args as never[])) as T[] }),
+  });
+  return { prepare: (sql) => stmt(sql), batch: async (s) => Promise.all(s.map((x) => x.run())) };
+}
+/** Switched on and configured, with the daily counters in a fresh in-memory D1. */
+const live = (over: Partial<LangfuseEnv> = {}): LangfuseEnv => ({ ...ON, LIVE: sqliteD1(), ...over });
 const AT = "2026-12-18T12:00:00.000Z";
 const ev = (over: Partial<TelemetryEvent> = {}): TelemetryEvent => ({ kind: "task.report", correlationId: "corr-1", stepKey: "msg:1", at: AT, status: "ok", ...over });
 
@@ -47,6 +58,13 @@ describe("redaction and minimization", () => {
     expect(minimize(ev({ agentId: "khaneil@example.com" }))!.agentId).toBeUndefined();
     expect(minimize(ev({ correlationId: "sk-ant-abcdefghijklmnopqrstu" }))).toBeNull();
     expect(minimize(ev({ artifactRefs: ["https://x.test/a?token=abc", "https://x.test/report", "n8n:3512"] }))!.artifactRefs).toEqual(["https://x.test/report", "n8n:3512"]);
+  });
+
+  it("keeps random ids with long digit runs, drops bare phone and card numbers (flake in CI, Dec 18)", () => {
+    // The gateway's reservation ids are random hex; one with 10+ digits in a row was read as a phone number,
+    // the span was dropped and the gateway test saw no export about 1 run in 12.
+    for (const stepKey of ["gateway:int_8d23409175236b6e1a2c", "msg:5d9e1234-5678-4012-8345-678901234567", "gemini:1"]) expect(minimize(ev({ stepKey }))?.stepKey).toBe(stepKey);
+    for (const agentId of ["5551234567", "+1 (555) 123-4567", "4111 1111 1111 1111"]) expect(minimize(ev({ agentId }))!.agentId).toBeUndefined();
   });
 
   it("refuses unknown kinds and bad timestamps", () => {
@@ -121,7 +139,7 @@ describe("exporter", () => {
 
   it("posts OTLP JSON with the documented headers and no secret in the body", async () => {
     const r = recorder();
-    const out = await exportToLangfuse(ON, [ev(), ev({ stepKey: "msg:2", kind: "task.ack" })], r.f);
+    const out = await exportToLangfuse(live(), [ev(), ev({ stepKey: "msg:2", kind: "task.ack" })], r.f);
     expect(out).toMatchObject({ sent: 2 });
     expect(r.calls[0].url).toBe("https://us.cloud.langfuse.com/api/public/otel/v1/traces");
     const h = r.calls[0].init.headers as Record<string, string>;
@@ -132,13 +150,13 @@ describe("exporter", () => {
   });
 
   it("an outage, an error answer or a timeout is reported, never thrown", async () => {
-    expect(await exportToLangfuse(ON, [ev()], recorder(503).f)).toEqual({ failed: "Langfuse answered 503" });
+    expect(await exportToLangfuse(live(), [ev()], recorder(503).f)).toEqual({ failed: "Langfuse answered 503" });
     const broken = (async () => {
       throw new TypeError("network");
     }) as unknown as typeof fetch;
-    expect(await exportToLangfuse(ON, [ev()], broken)).toEqual({ failed: "network error" });
+    expect(await exportToLangfuse(live(), [ev()], broken)).toEqual({ failed: "network error" });
     const pending: Promise<unknown>[] = [];
-    expect(() => observe(ON, [ev()], (p) => pending.push(p), broken)).not.toThrow();
+    expect(() => observe(live(), [ev()], (p) => pending.push(p), broken)).not.toThrow();
     await expect(Promise.all(pending)).resolves.toBeDefined();
   });
 });
@@ -177,7 +195,7 @@ describe("sources", () => {
     const e = fromMissionMessage(msg(), AT)!;
     expect(e).toMatchObject({ kind: "task.report", correlationId: "corr-ATLAS-009", parentKey: "task:t-1", durationMs: 30_000, retries: 1, verification: "verified", inputTokens: 4000, executionId: "3512" });
     const r = recorder();
-    await exportToLangfuse(ON, [e], r.f);
+    await exportToLangfuse(live(), [e], r.f);
     const body = String(r.calls[0].init.body);
     for (const leak of ["jane@example.com", "sk-ant-", "private finding", "Evaluate positioning"]) expect(body).not.toContain(leak);
     expect(attr(spansOf(r.calls[0])[0], "langfuse.observation.metadata.artifact_refs")).toEqual({ stringValue: "n8n:3512 https://benjaire.com/" });
@@ -193,15 +211,6 @@ describe("sources", () => {
 });
 
 describe("gateway report copies one inference step", () => {
-  function sqliteD1(): D1 {
-    const db = new DatabaseSync(":memory:");
-    const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
-      bind: (...a) => stmt(sql, a),
-      run: async () => db.prepare(sql).run(...(args as never[])),
-      all: async <T,>() => ({ results: db.prepare(sql).all(...(args as never[])) as T[] }),
-    });
-    return { prepare: (sql) => stmt(sql), batch: async (s) => Promise.all(s.map((x) => x.run())) };
-  }
   const TOKEN = "g".repeat(40);
   const NOW = Date.parse("2026-12-08T12:00:00Z");
   const hook = (action: string, body: unknown) => new Request(`https://x/api/hooks/intelligence/${action}`, { method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify(body) });

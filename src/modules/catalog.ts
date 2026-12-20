@@ -162,7 +162,7 @@ const TYPES: AtlasModuleType[] = [
   {
     id: "observability-center", version: V, name: "Observability Center", productDistrict: "data-intelligence",
     description: "Logs, metrics and traces from connected systems.",
-    capabilities: [on("signals", "Connected signal health", "src/observability/signals.ts signalRows"), later("metrics", "Metrics"), later("logs", "Logs"), later("traces", "Traces")],
+    capabilities: [on("signals", "Connected signal health", "src/observability/signals.ts signalRows"), on("metrics", "Mission, department and export metrics", "src/observability/missionMetrics.ts orgMetrics, server/observability/summary.ts"), later("logs", "Logs"), later("traces", "Traces (Langfuse copy, off until set up)")],
     connectors: ["github", "live-feed", "agent-feed", "atlas-intel", "usage-sync", "n8n", "github-security"], views: ["activity"], actions: [], permissions: [],
   },
   {
