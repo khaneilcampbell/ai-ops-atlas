@@ -1,4 +1,4 @@
-import { ATLAS_001, OPS_001, PASSION_001, TEMPLATES, WEB_001 } from "./templates";
+import { ATLAS_001, CLOUD_001, OPS_001, PASSION_001, TEMPLATES, WEB_001 } from "./templates";
 import type { MissionPlan } from "./types";
 
 // Ready-made missions for the New mission form (Khaneil picked design A, 2026-12-10): gold chips beside
@@ -6,8 +6,9 @@ import type { MissionPlan } from "./types";
 // where the mission stops for Khaneil, before "Plan mission". Nothing here runs anything: the engine
 // still plans, checks and waits for approval as for any other mission.
 
-/** Order shown in the form: the newest initiative first. */
-const SHOWN = [PASSION_001, ATLAS_001, WEB_001, OPS_001] as const;
+/** Order shown in the form: revenue first, then the other ready-made missions. Operation Cloud Independence
+ *  (Khaneil, 2026-12-19) is listed so it can be started from any device, including the iPhone with the Macs off. */
+const SHOWN = [PASSION_001, ATLAS_001, WEB_001, OPS_001, CLOUD_001] as const;
 
 export interface ReadyMade {
   template: string;
@@ -22,7 +23,7 @@ export interface ReadyMade {
 }
 
 const COORDINATION = new Set(["mission.plan", "mission.report"]);
-const TIMES = ["never", "once", "twice"];
+const TIMES = ["", "once", "twice"];
 
 function outlineOf(plan: MissionPlan): ReadyMade["outline"] {
   const by = new Map(plan.tasks.map((t) => [t.key, t]));
@@ -63,7 +64,7 @@ export function readyMade(): ReadyMade[] {
       title: t.title,
       objective: t.objective,
       budgetUsd: t.budgetUsd,
-      headline: `${plan.departments.length} departments · ${plan.tasks.length} steps · you decide ${TIMES[gates] ?? `${gates} times`}`,
+      headline: `${plan.departments.length} departments · ${plan.tasks.length} steps · ${gates ? `you decide ${TIMES[gates] ?? `${gates} times`}` : "no decisions after you start it"}`,
       outline: outlineOf(plan),
     };
   });

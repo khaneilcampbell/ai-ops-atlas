@@ -49,8 +49,14 @@ const ORCHESTRATOR = "rCZxvlIzXlXCSr1c";
  *  steps: itops.triage and itops.security (Security & Infrastructure), itops.root_cause (AI Engineering) and
  *  itops.remediation (Command Center). They read only the synthetic evidence pack Atlas sends (envelope
  *  evidence_pack, src/missions/itOpsIncident.ts), have no web access and refuse without the pack. Existing routes
- *  are unchanged. Rollback: publish 70b7c176. */
-const BUSINESS_OPS_VERSION = "ce4dc6ca-7a73-41a8-b11e-4682f30677f8";
+ *  are unchanged. Rollback: publish 70b7c176.
+ *  073427c3 (Khaneil, 2026-12-18 "Citations, then Andre pilot", RAG-001) hands memory over as M1..Mn with id,
+ *  trust and source, asks for memory_used, and returns cited items as evidence kind "memory" (#759). Checked
+ *  offline on the ATLAS-008 viability envelope and in the Andre pilot (n8n 3512). Rollback: publish ce4dc6ca.
+ *  ffd119c3 (Khaneil, 2026-12-18 "Publish, then start Step 4", RAG-001 Phase 3) asks the viability step for each
+ *  risk's likelihood, impact and one concrete mitigation (the pilot wrote mitigations for 1 of 3 candidates).
+ *  Only that line changed. Rollback: publish 073427c3. */
+const BUSINESS_OPS_VERSION = "ffd119c3-2d83-41bd-9f48-ca7e73d499d3";
 
 export const LIVE_ADAPTERS: readonly LiveAdapter[] = [
   { work: "research.market", workflowId: ORCHESTRATOR, publishedVersion: BUSINESS_OPS_VERSION, verifiedOn: "2026-12-04", modelCallsPerAttempt: 1 },
@@ -83,11 +89,17 @@ export interface RuntimeAdapter {
   provider: "oracle";
   /** The worker job module that runs it (ops/oracle-runtime/worker/jobs/). */
   job: string;
-  modelCallsPerAttempt: 0;
+  /** Model calls one attempt makes. Runtime jobs call a model only through the site's gateway (never with a key of their own). */
+  modelCallsPerAttempt: number;
 }
 
 export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
   { work: "operations.cloud_review", provider: "oracle", job: "operations-review", modelCallsPerAttempt: 0 },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Leila's CrewAI crew (ops/crew-runtime). Three Gemini free-tier calls
+  // through /api/hooks/runtime/infer; refused unless the site's ATLAS_CREW_RUNTIME is "on".
+  { work: "research.product_intelligence", provider: "oracle", job: "product-intelligence", modelCallsPerAttempt: 6 },
+  // ATLAS-INTEL-001: Andre + Connor operations crew (CrewAI), read-only, three Gemini free-tier calls through the site.
+  { work: "operations.crew_health", provider: "oracle", job: "ops-health-crew", modelCallsPerAttempt: 3 },
 ];
 
 export const RUNTIME_WORK: ReadonlySet<string> = new Set(RUNTIME_ADAPTERS.map((a) => a.work));
@@ -111,7 +123,7 @@ export const unavailableReason = (work: string, department: string): string =>
 
 /** Model calls one attempt of this work makes. Work without a listed adapter counts as one. */
 export const modelCallsFor = (work: string): number =>
-  RUNTIME_WORK.has(work) ? 0 : (LIVE_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 1);
+  RUNTIME_WORK.has(work) ? (RUNTIME_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 0) : (LIVE_ADAPTERS.find((a) => a.work === work)?.modelCallsPerAttempt ?? 1);
 
 /**
  * Why a live task may not be sent under the mission-wide limits, or null when it may.

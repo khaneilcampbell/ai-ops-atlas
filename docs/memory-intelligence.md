@@ -76,8 +76,11 @@ yet"), stale (read more than 10 minutes ago, with Read again), truncated (over 5
 
 ## Limits
 
-- The n8n orchestrator puts `memory_context` in the prompt (since 2026-12-17), but only the text:
-  ids, sources and verification are dropped, so the model can't cite an item and "handed over" still
-  doesn't prove it changed the result. Retrieval baseline and plan: [rag/phase-1-baseline.md](rag/phase-1-baseline.md).
+- The n8n orchestrator puts `memory_context` in the prompt (since 2026-12-17). Since 2026-12-18 (RAG-001)
+  each item keeps a short id (M1...), trust, title, source and the match label; the answer lists
+  `memory_used` and the report returns the cited items as evidence kind `memory` (only ids handed to
+  that task; never counted as proof). Atlas logs them as a `feedback` event with note `cited:<n>/<handed>`.
+  A citation is the agent's own claim that it relied on an item, not proof that it changed the result.
+  Retrieval baseline and plan: [rag/phase-1-baseline.md](rag/phase-1-baseline.md).
 - Disagreement detection only compares dollar amounts within one source task.
 - Classification and readable titles are rules, not understanding; Technical details always shows the original.

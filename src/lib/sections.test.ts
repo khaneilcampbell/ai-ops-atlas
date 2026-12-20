@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { View } from "../state";
 import { SECTIONS, SIDEBAR_SECTIONS, sectionEntry, sectionOf, tabOf } from "./sections";
 
-const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "workspace", "settings", "preferences", "guide", "life-strategy", "explorer"];
+const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio"];
 
 describe("sidebar sections", () => {
   it("lists the sidebar sections with their pages in order", () => {
@@ -12,10 +12,9 @@ describe("sidebar sections", () => {
       ["Agents", ["Agents"]],
       ["Auto", ["Automations"]],
       ["Tasks", ["Tasks"]],
-      ["Hub", ["Workspace"]],
       ["Intel", ["Explorer", "Overview", "Intelligence", "Engineering Review", "Repositories", "Activity", "API"]],
       ["Grid", ["Grid"]],
-      ["Settings", ["Connections", "Preferences"]],
+      ["Settings", ["Connections", "Preferences", "Atlas Studio"]],
     ]);
   });
 
@@ -37,7 +36,9 @@ describe("sidebar sections", () => {
     expect(sectionOf("usage").id).toBe("intel");
     expect(tabOf("usage")).toBe("intel-api");
     expect(sectionOf("automations").id).toBe("automations");
-    expect(sectionOf("workspace").id).toBe("workspace");
+    // Hub (the Workspace page) was removed 2026-12-17; an old saved "workspace" view opens the Map.
+    expect(SECTIONS.some((s) => s.id === "workspace")).toBe(false);
+    expect(sectionOf("workspace" as View).id).toBe("map");
     // Older links to "settings" open Connections, where the GitHub token and keys live.
     expect(SECTIONS.find((s) => s.id === "settings")!.tabs.find((t) => t.view === "settings")!.label).toBe("Connections");
   });

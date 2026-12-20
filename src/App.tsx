@@ -5,7 +5,8 @@ import { AtlasMark, Icon, type IconName } from "./components/Icon";
 import { DetailPanel } from "./components/DetailPanel";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { useAtlas, type View } from "./state";
-import { SECTIONS, sectionEntry, sectionOf, SIDEBAR_SECTIONS, tabOf, type Section } from "./lib/sections";
+import { SECTIONS, sectionEntry, sectionOf, tabOf, type Section } from "./lib/sections";
+import { useSectionLabel, useSidebar } from "./studio/store";
 import { attentionItems, ciSummary } from "./lib/derive";
 import { agentMatches, repoMatches, repoRows, prioritizeExact } from "./lib/search";
 import { relative } from "./lib/time";
@@ -31,7 +32,6 @@ import { CoreRuntime, openCore, useCoreOpen, useCoreWanted } from "./intelligenc
 // The Intelligence Core dashboard loads only when opened (atrium, header chip or Command Center tab).
 const MissionControlPalette = lazy(() => import("./views/core/MissionControl").then((m) => ({ default: m.MissionControlPalette })));
 const IntelligenceCorePanel = lazy(() => import("./views/core/IntelligenceCorePanel").then((m) => ({ default: m.IntelligenceCorePanel })));
-const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
 // Every page but the map loads when it is first opened, so a cold start only parses the map (stability pass).
 const MissionControl = lazy(() => import("./views/MissionControl").then((m) => ({ default: m.MissionControl })));
 const CommandCenterView = lazy(() => import("./views/CommandCenter").then((m) => ({ default: m.CommandCenterView })));
@@ -52,6 +52,7 @@ const TaskCenterView = lazy(() => import("./views/tasks/TaskCenter").then((m) =>
 const WorkflowIntelligenceView = lazy(() => import("./views/workflows/WorkflowIntelligence").then((m) => ({ default: m.WorkflowIntelligenceView })));
 const BusinessView = lazy(() => import("./views/business/Business").then((m) => ({ default: m.BusinessView })));
 const AtlasApiView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasApiView })));
+const AtlasStudioView = lazy(() => import("./views/studio/AtlasStudio").then((m) => ({ default: m.AtlasStudioView })));
 const AtlasIntelligenceView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasIntelligenceView })));
 
 /** On a phone the bar holds these four plus More; the other sections open from the More sheet. */
@@ -100,7 +101,7 @@ export default function App() {
   useEffect(() => publishWatches(watches), [watches]);
   usePropertyPolling();
   usePropertyNotifications(usePropertyIncidents().open);
-  // Single owner: no setup popup. A device without a workspace gets the Benjaire one silently.
+  // Single owner: no setup popup. A device without a workspace gets the Atlas HQ one silently (it has no screen; the Hub page was removed 2026-12-17).
   useEffect(() => ensureWorkspace(), []);
   const attention = useMemo(() => attentionItems(catalog, repos, manifestIssues, Date.now(), uncataloged), [catalog, repos, manifestIssues, uncataloged]);
 
@@ -116,6 +117,9 @@ export default function App() {
   const platform = isTauri() ? "Desktop" : isHostedWeb() ? "Hosted web" : "Local preview";
   const section = sectionOf(view);
   const openSection = useSectionNav();
+  // The owner's sidebar from Atlas Studio (order, labels, icons, hidden); the defaults when nothing is saved.
+  const sidebar = useSidebar();
+  const labelOf = useSectionLabel();
 
   return (
     <div className="shell">
@@ -199,7 +203,7 @@ export default function App() {
         />
       ) : (
         <nav className="sidebar" aria-label="Sections">
-          {SIDEBAR_SECTIONS.map((s) => (
+          {sidebar.map((s) => (
             <Fragment key={s.id}>
               {s.id === "settings" && <div className="grow" />}
               <button className={`nav-item ${section.id === s.id ? "active" : ""}`} onClick={() => openSection(s)} aria-label={s.label} title={s.label} aria-current={section.id === s.id ? "page" : undefined}>
@@ -214,7 +218,7 @@ export default function App() {
       <main className="main">
         <InstallHint />
         {section.tabs.length > 1 && (
-          <nav className="section-tabs tabs" aria-label={`${section.label} pages`}>
+          <nav className="section-tabs tabs" aria-label={`${labelOf(section)} pages`}>
             {section.tabs.map((t) => (
               <button key={t.view} className={tabOf(view) === t.view ? "on" : undefined} aria-current={tabOf(view) === t.view ? "page" : undefined} onClick={() => setView(t.view)}>
                 {t.label}
@@ -250,13 +254,9 @@ export default function App() {
           {view === "review" && <IntelligenceView only="review" />}
           {view === "usage" && <UsageView />}
           {(view === "api-costs" || view === "api-github") && <IntelligenceView only="costs" />}
-          {view === "workspace" && (
-            <Suspense fallback={<div className="page muted">Loading…</div>}>
-              <WorkspaceView />
-            </Suspense>
-          )}
           {view === "settings" && <SettingsView part="connections" />}
           {view === "preferences" && <SettingsView part="preferences" />}
+          {view === "studio" && <AtlasStudioView />}
           </Suspense>
         </ErrorBoundary>
       </main>
@@ -278,12 +278,14 @@ function PhoneNav({ attention, status }: { attention: number; status: PhoneStatu
   const { view, setView } = useAtlas();
   const [open, setOpen] = useState(false);
   const openSection = useSectionNav();
+  const sidebar = useSidebar();
+  const labelOf = useSectionLabel();
   // The bar tab for this page: its own tab, else the bar tab of its section. None means More.
   const current = PHONE_BAR.find((b) => b.view === tabOf(view)) ?? PHONE_BAR.find((b) => b.view === sectionOf(view).tabs[0].view);
   // A section stays in More unless the bar opens it on its first page.
   // Phones hide the top switch, so Business (a top-switch page) is listed here with the sidebar sections.
   const business = SECTIONS.find((s) => s.id === "business")!;
-  const more = [...SIDEBAR_SECTIONS.slice(0, -1), business, ...SIDEBAR_SECTIONS.slice(-1)].filter((s) => !PHONE_BAR.some((b) => b.view === s.tabs[0].view));
+  const more = [...sidebar.slice(0, -1), business, ...sidebar.slice(-1)].filter((s) => !PHONE_BAR.some((b) => b.view === s.tabs[0].view));
   const inMore = !current;
   const go = (v: View) => {
     setView(v);
@@ -307,7 +309,7 @@ function PhoneNav({ attention, status }: { attention: number; status: PhoneStatu
         ))}
         <button className={`nav-item ${inMore || open ? "active" : ""}`} onClick={() => setOpen((o) => !o)} aria-label="More sections" aria-expanded={open} aria-haspopup="dialog">
           <Icon name="more" size={20} />
-          <span>{inMore && !open ? sectionOf(view).label : "More"}</span>
+          <span>{inMore && !open ? labelOf(sectionOf(view)) : "More"}</span>
           {status.failing && <span className="badge warn" aria-label="Sync problem">!</span>}
         </button>
       </nav>

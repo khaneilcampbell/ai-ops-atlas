@@ -1,0 +1,45 @@
+/* Atlas Studio (Settings → Atlas Studio). Uses the shared tokens; nothing here is new color or type. */
+.studio .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.studio-grid { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 16px; align-items: start; margin-bottom: 16px; }
+.studio-hint { margin: -4px 0 10px; }
+.studio-list { list-style: none; margin: 0; padding: 0; }
+.studio-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 8px; border-bottom: 1px solid var(--sage-200); border-radius: var(--radius-sm); background: var(--white); }
+.studio-row:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.studio-row[draggable="true"] { cursor: grab; }
+.studio-row.dragging { opacity: 0.5; }
+.studio-row.off .studio-name { color: var(--ink-3); text-decoration: line-through; }
+.studio-row.locked { background: var(--sage-50); }
+.studio-grip { width: 16px; color: var(--gold-deep); letter-spacing: -2px; text-align: center; }
+.studio-name { display: inline-flex; gap: 8px; align-items: center; font-weight: 500; }
+.studio-custom { color: var(--gold-deep); border-color: var(--gold-ring); background: var(--gold-soft); }
+.studio-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.studio-step { padding: 5px 9px; }
+.studio-row .btn { padding: 5px 11px; font-size: 12.5px; }
+.studio-editor { flex-basis: 100%; margin: 8px 0 2px 24px; padding: 12px; border: 1px solid var(--sage-200); border-radius: var(--radius-sm); background: var(--sage-50); display: grid; gap: 8px; }
+.studio-editor input { width: 100%; max-width: 280px; }
+.studio-icons { display: flex; flex-wrap: wrap; gap: 6px; }
+.studio-icon { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--sage-300); border-radius: var(--radius-sm); background: var(--white); color: var(--ink-2); }
+.studio-icon.on { border: 2px solid var(--gold); color: var(--ink); background: var(--gold-soft); }
+.studio-editor-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.studio-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.studio-note { padding: 10px 14px; border-radius: var(--radius-sm); margin-bottom: 12px; }
+.studio-note.warn { background: var(--gold-soft); border: 1px solid var(--gold-ring); color: var(--ink); }
+.studio-preview .eyebrow { margin-bottom: 8px; }
+.studio-mini { display: flex; flex-direction: column; gap: 4px; background: var(--forest-700); border-radius: var(--radius-sm); padding: 10px 6px; }
+.studio-mini-item { display: flex; align-items: center; gap: 8px; color: var(--on-dark); font-size: 12px; padding: 5px 8px; border-radius: 6px; }
+.studio-mini-item:last-child { margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 9px; }
+.studio-revs { list-style: none; margin: 0; padding: 0; }
+.studio-revs > li { border-bottom: 1px solid var(--sage-200); padding: 8px 0; }
+.studio-rev { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.studio-rev .btn { padding: 4px 10px; font-size: 12.5px; }
+.studio-diff { margin: 6px 0 0; padding-left: 20px; font-size: 12.5px; color: var(--ink-2); }
+.studio-conflict { margin-bottom: 16px; border-color: var(--gold); }
+@media (max-width: 720px) {
+  .studio-grid { grid-template-columns: 1fr; }
+  .studio-preview { order: -1; }
+  .studio-mini { flex-direction: row; flex-wrap: wrap; }
+  .studio-mini-item:last-child { margin-top: 0; border-top: 0; padding-top: 5px; }
+  .studio-editor { margin-left: 0; }
+  .studio-row .studio-name { flex: 1 1 calc(100% - 60px); }
+  .studio-actions { flex-basis: 100%; justify-content: flex-start; padding-left: 24px; }
+}

@@ -9,14 +9,19 @@ emergency stop, same API Usage records. It adds no new registry, store or orches
 
 | Part | State |
 |---|---|
-| Adapter, quota, data gate, pilot grants, tests | In this pull request |
-| Deployed | After merge (every merge to `main` deploys the site) |
-| Key and free-tier confirmation | **Pending Khaneil** (steps below) |
-| Live verification (health check, first real call) | Pending the key |
-| INTEL-001 pilot mission with Andre | Pending the key |
-| n8n mission orchestrator step | Pending the key and Khaneil's OK to edit the published orchestrator |
-| Oracle worker jobs | Contract below; pending the Oracle stack apply and migration 0023 |
-| Gemini panel in Intel → API | Pending a mockup pick (Khaneil's design rule) |
+| Adapter, quota, data gate, pilot grants, tests | On `main` (#760, #762 fetch fix; #768 JSON setting) |
+| Key and free-tier confirmation | Done Dec 18: new AI Studio project "Atlas agents", no billing, Free tier (Khaneil). Pages secret `GEMINI_API_KEY`, `GEMINI_FREE_TIER=confirmed`, `INTELLIGENCE_GEMINI=on` on Production and Preview |
+| Health check | **Passed** Dec 18 13:12 UTC (n8n exec 3532): both models answer `generateContent` |
+| First real call | Refused by Google with HTTP 400 on Dec 18 (exec 3534). Fix in #768, rerun after it deploys |
+| INTEL-001 pilot mission with Andre | Dry run passed (exec 3533). Live run waits on #768 |
+| Real free limits (`GEMINI_LIMITS`) | Defaults 5 RPM / 100k TPM / 50 RPD, **unverified**. Read them from aistudio.google.com/rate-limit |
+| Owner alert when the daily quota runs out | Code done. Email isn't sent until `RESEND_API_KEY` + `ALERT_EMAIL_TO` are set |
+| n8n mission orchestrator step | Waits on a working real call and Khaneil's OK to edit the published orchestrator |
+| Oracle worker jobs | Contract below. Waits on the Oracle stack apply and migration 0023 |
+| Gemini panel in Intel → API | On `main` (Journey card, layout A) |
+| Memory as context | Blocked by design: `memory_items` has no public class |
+
+Callers used so far (manual n8n drafts, never published): `Pbf2fjsgTxe2pCXM` "Atlas · Gemini check (INTEL-001)" (health check) and `CsuzCYzZPgXnncjn` "Andre · INTEL-001 Gemini pilot" (public benjaire.com pages to `/infer`).
 
 ## How a call goes
 

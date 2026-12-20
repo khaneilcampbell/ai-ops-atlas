@@ -45,6 +45,9 @@ test("office", async ({ page }) => {
 test("mission control", async ({ page }) => {
   await openAtlas(page, { storage: { "mission-tab": "overview" } });
   await goTo(page, "Mission");
+  // The page loads on demand: wait for it, so the screenshot never catches "Loading…".
+  await page.getByRole("heading", { name: "Today" }).waitFor({ timeout: 120_000 });
+  await settle(page);
   await check(page, "mission-control");
 });
 

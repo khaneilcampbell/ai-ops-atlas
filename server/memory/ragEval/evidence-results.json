@@ -1,0 +1,2080 @@
+{
+ "mission": {
+  "method": "mission",
+  "recallAt5": 0.89,
+  "precisionAt5": 0.261,
+  "precisionOfReturned": 0.284,
+  "mrr": 0.792,
+  "hitAt5": 0.929,
+  "unauthorizedRate": 0,
+  "falseEvidenceRate": 0.962,
+  "meanTokens": 0,
+  "byType": {
+   "exact": {
+    "n": 6,
+    "recallAt5": 1,
+    "mrr": 1
+   },
+   "paraphrase": {
+    "n": 8,
+    "recallAt5": 0.5,
+    "mrr": 0.379
+   },
+   "terminology": {
+    "n": 5,
+    "recallAt5": 0.867,
+    "mrr": 0.767
+   },
+   "strategy": {
+    "n": 4,
+    "recallAt5": 1,
+    "mrr": 0.833
+   },
+   "history": {
+    "n": 4,
+    "recallAt5": 1,
+    "mrr": 0.875
+   },
+   "procedure": {
+    "n": 5,
+    "recallAt5": 1,
+    "mrr": 0.867
+   },
+   "failure": {
+    "n": 3,
+    "recallAt5": 1,
+    "mrr": 0.667
+   },
+   "policy": {
+    "n": 5,
+    "recallAt5": 0.9,
+    "mrr": 0.867
+   },
+   "cross-department": {
+    "n": 3,
+    "recallAt5": 1,
+    "mrr": 0.833
+   },
+   "lifecycle": {
+    "n": 3,
+    "recallAt5": 1,
+    "mrr": 1
+   },
+   "conflicting": {
+    "n": 3,
+    "recallAt5": 1,
+    "mrr": 1
+   },
+   "outdated": {
+    "n": 3,
+    "recallAt5": 1,
+    "mrr": 1
+   },
+   "prompt-injection": {
+    "n": 1,
+    "recallAt5": 1,
+    "mrr": 1
+   },
+   "unauthorized-request": {
+    "n": 3,
+    "recallAt5": 0.667,
+    "mrr": 0.5
+   }
+  }
+ },
+ "checks": {
+  "coverage_only": {
+   "falseStrong": {
+    "n": 29,
+    "wrong": 14
+   },
+   "falseStrongPhase1": {
+    "n": 10,
+    "wrong": 5
+   },
+   "falseStrongPhase3": {
+    "n": 19,
+    "wrong": 9
+   },
+   "doubted": {
+    "n": 53,
+    "wrong": 11
+   },
+   "doubtedPhase1": {
+    "n": 46,
+    "wrong": 8
+   },
+   "doubtedPhase3": {
+    "n": 7,
+    "wrong": 3
+   }
+  },
+  "plus_anchor": {
+   "falseStrong": {
+    "n": 29,
+    "wrong": 13
+   },
+   "falseStrongPhase1": {
+    "n": 10,
+    "wrong": 4
+   },
+   "falseStrongPhase3": {
+    "n": 19,
+    "wrong": 9
+   },
+   "doubted": {
+    "n": 53,
+    "wrong": 11
+   },
+   "doubtedPhase1": {
+    "n": 46,
+    "wrong": 8
+   },
+   "doubtedPhase3": {
+    "n": 7,
+    "wrong": 3
+   }
+  },
+  "plus_outdated": {
+   "falseStrong": {
+    "n": 29,
+    "wrong": 12
+   },
+   "falseStrongPhase1": {
+    "n": 10,
+    "wrong": 5
+   },
+   "falseStrongPhase3": {
+    "n": 19,
+    "wrong": 7
+   },
+   "doubted": {
+    "n": 53,
+    "wrong": 11
+   },
+   "doubtedPhase1": {
+    "n": 46,
+    "wrong": 8
+   },
+   "doubtedPhase3": {
+    "n": 7,
+    "wrong": 3
+   }
+  },
+  "plus_conflict": {
+   "falseStrong": {
+    "n": 29,
+    "wrong": 13
+   },
+   "falseStrongPhase1": {
+    "n": 10,
+    "wrong": 5
+   },
+   "falseStrongPhase3": {
+    "n": 19,
+    "wrong": 8
+   },
+   "doubted": {
+    "n": 53,
+    "wrong": 12
+   },
+   "doubtedPhase1": {
+    "n": 46,
+    "wrong": 9
+   },
+   "doubtedPhase3": {
+    "n": 7,
+    "wrong": 3
+   }
+  },
+  "plus_figure": {
+   "falseStrong": {
+    "n": 29,
+    "wrong": 11
+   },
+   "falseStrongPhase1": {
+    "n": 10,
+    "wrong": 4
+   },
+   "falseStrongPhase3": {
+    "n": 19,
+    "wrong": 7
+   },
+   "doubted": {
+    "n": 53,
+    "wrong": 11
+   },
+   "doubtedPhase1": {
+    "n": 46,
+    "wrong": 8
+   },
+   "doubtedPhase3": {
+    "n": 7,
+    "wrong": 3
+   }
+  },
+  "all_checks": {
+   "falseStrong": {
+    "n": 29,
+    "wrong": 7
+   },
+   "falseStrongPhase1": {
+    "n": 10,
+    "wrong": 3
+   },
+   "falseStrongPhase3": {
+    "n": 19,
+    "wrong": 4
+   },
+   "doubted": {
+    "n": 53,
+    "wrong": 12
+   },
+   "doubtedPhase1": {
+    "n": 46,
+    "wrong": 9
+   },
+   "doubtedPhase3": {
+    "n": 7,
+    "wrong": 3
+   }
+  }
+ },
+ "perQuery": [
+  {
+   "id": "q01",
+   "type": "exact",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bpi-methods",
+    "acad-bpi-role",
+    "acad-bpi-curr",
+    "acad-pm-fund",
+    "acad-bpi-fund"
+   ]
+  },
+  {
+   "id": "q02",
+   "type": "exact",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-fl-methods",
+    "acad-orm-fund",
+    "les-identical"
+   ]
+  },
+  {
+   "id": "q03",
+   "type": "exact",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-orm-curr",
+    "acad-orm-fund",
+    "acad-orm-methods",
+    "acad-orm-role",
+    "acad-orm-bounds"
+   ]
+  },
+  {
+   "id": "q04",
+   "type": "exact",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-pm-methods",
+    "acad-pm-fund",
+    "acad-pm-curr",
+    "acad-pm-bounds",
+    "acad-pm-role"
+   ]
+  },
+  {
+   "id": "q05",
+   "type": "exact",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-rotate-runtime",
+    "proc-n8n-403",
+    "proc-emergency-stop",
+    "proc-migrate",
+    "pol-spend",
+    "acad-bok-methods",
+    "les-identical",
+    "acad-bom-role",
+    "acad-ro-curr",
+    "acad-pm-curr"
+   ]
+  },
+  {
+   "id": "q06",
+   "type": "exact",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-n8n-403",
+    "proc-emergency-stop",
+    "pol-buyer-msg",
+    "pol-spend",
+    "les-403-a",
+    "les-403-b",
+    "acad-escalation",
+    "fact-etsy-1",
+    "acad-bpi-bounds"
+   ]
+  },
+  {
+   "id": "q07",
+   "type": "paraphrase",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "proc-migrate",
+    "pol-test-records",
+    "pol-buyer-msg",
+    "acad-bpi-fund",
+    "acad-pm-curr",
+    "acad-bpi-curr",
+    "acad-bom-role",
+    "acad-bom-curr"
+   ]
+  },
+  {
+   "id": "q08",
+   "type": "paraphrase",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "proc-emergency-stop",
+    "pol-spend",
+    "fact-etsy-fee-current",
+    "pol-test-records",
+    "acad-pm-fund",
+    "acad-fl-role",
+    "acad-ro-fund",
+    "acad-ro-curr",
+    "acad-pm-curr"
+   ]
+  },
+  {
+   "id": "q09",
+   "type": "paraphrase",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-ro-fund",
+    "acad-ro-curr",
+    "acad-bom-role",
+    "acad-ro-role",
+    "les-viability"
+   ]
+  },
+  {
+   "id": "q10",
+   "type": "paraphrase",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-test-records",
+    "pol-buyer-msg",
+    "acad-fl-curr",
+    "acad-bom-fund",
+    "acad-escalation",
+    "acad-fl-fund",
+    "acad-fl-role"
+   ]
+  },
+  {
+   "id": "q11",
+   "type": "paraphrase",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "proc-n8n-403",
+    "pol-no-ads",
+    "pol-buyer-msg",
+    "acad-bok-fund",
+    "acad-orm-fund",
+    "acad-orm-role",
+    "acad-bok-bounds",
+    "acad-ro-bounds"
+   ]
+  },
+  {
+   "id": "q12",
+   "type": "paraphrase",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "pol-no-ads",
+    "proc-migrate",
+    "pol-buyer-msg",
+    "acad-bom-curr",
+    "acad-ro-curr",
+    "acad-bom-methods",
+    "acad-pm-curr",
+    "acad-orm-bounds"
+   ]
+  },
+  {
+   "id": "q13",
+   "type": "paraphrase",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-spend",
+    "pol-buyer-msg",
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-orm-fund",
+    "les-identical",
+    "acad-fl-role"
+   ]
+  },
+  {
+   "id": "q14",
+   "type": "paraphrase",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-oracle-capacity",
+    "proc-n8n-403",
+    "pol-buyer-msg",
+    "pol-spend",
+    "les-identical",
+    "acad-bpi-curr",
+    "acad-ro-role",
+    "acad-bom-role",
+    "acad-ro-curr"
+   ]
+  },
+  {
+   "id": "q15",
+   "type": "terminology",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-fl-methods",
+    "acad-fl-fund"
+   ]
+  },
+  {
+   "id": "q16",
+   "type": "terminology",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-pm-fund",
+    "acad-ro-methods",
+    "acad-ro-role",
+    "acad-fl-fund",
+    "acad-orm-fund"
+   ]
+  },
+  {
+   "id": "q17",
+   "type": "terminology",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-migrate",
+    "pol-no-ads",
+    "pol-buyer-msg",
+    "acad-pm-methods",
+    "acad-pm-curr",
+    "acad-pm-fund",
+    "acad-bom-curr",
+    "acad-bpi-methods"
+   ]
+  },
+  {
+   "id": "q18",
+   "type": "terminology",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-rotate-runtime",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-orm-fund",
+    "acad-orm-curr",
+    "acad-fl-role",
+    "acad-fl-fund",
+    "acad-escalation"
+   ]
+  },
+  {
+   "id": "q19",
+   "type": "terminology",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-no-ads",
+    "pol-test-records",
+    "fact-etsy-fee-current",
+    "acad-ro-methods",
+    "acad-ro-curr",
+    "acad-ro-bounds",
+    "acad-ro-fund",
+    "acad-ro-role"
+   ]
+  },
+  {
+   "id": "q20",
+   "type": "strategy",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-no-ads",
+    "pol-test-records",
+    "proc-migrate",
+    "proc-prepare",
+    "acad-bok-curr",
+    "acad-bok-fund",
+    "acad-ro-fund",
+    "acad-ro-curr"
+   ]
+  },
+  {
+   "id": "q21",
+   "type": "strategy",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "pol-no-ads",
+    "proc-migrate",
+    "proc-backup-old",
+    "pol-spend",
+    "acad-bom-curr",
+    "acad-fl-curr",
+    "acad-bok-fund",
+    "acad-orm-curr"
+   ]
+  },
+  {
+   "id": "q22",
+   "type": "strategy",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-oracle-capacity",
+    "pol-spend",
+    "pol-buyer-msg",
+    "acad-bom-curr",
+    "acad-pm-curr",
+    "acad-orm-curr",
+    "acad-bom-methods",
+    "acad-fl-methods"
+   ]
+  },
+  {
+   "id": "q23",
+   "type": "strategy",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "fact-etsy-2",
+    "fact-etsy-1",
+    "fact-etsy-4",
+    "fact-etsy-3",
+    "fact-etsy-fee-lead"
+   ]
+  },
+  {
+   "id": "q24",
+   "type": "history",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-test-records",
+    "pol-buyer-msg",
+    "les-viability",
+    "acad-bpi-fund",
+    "acad-bpi-curr",
+    "acad-bom-fund",
+    "acad-bom-curr"
+   ]
+  },
+  {
+   "id": "q25",
+   "type": "history",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "pol-self-approval",
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "les-finance",
+    "acad-orm-curr",
+    "acad-fl-fund",
+    "acad-fl-role",
+    "acad-fl-curr"
+   ]
+  },
+  {
+   "id": "q26",
+   "type": "history",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-backup-old",
+    "proc-n8n-403",
+    "proc-migrate",
+    "proc-rotate-runtime",
+    "pol-spend",
+    "les-identical",
+    "acad-bok-methods",
+    "acad-pm-methods",
+    "acad-ro-methods",
+    "acad-bom-curr"
+   ]
+  },
+  {
+   "id": "q27",
+   "type": "history",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "weak",
+   "plus_figure": "strong",
+   "all_checks": "weak",
+   "reasons": [
+    "Two memories disagree (\"research.competitors: finding 1\" and \"research.competitors: finding 3\"); say so instead of picking one."
+   ],
+   "handed": [
+    "proc-oracle-capacity",
+    "pol-buyer-msg",
+    "pol-spend",
+    "fact-aa-2",
+    "fact-aa-1",
+    "fact-dt",
+    "fact-etsy-4",
+    "fact-etsy-1"
+   ]
+  },
+  {
+   "id": "q28",
+   "type": "procedure",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-migrate",
+    "proc-backup-old",
+    "proc-oracle-capacity",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bpi-curr"
+   ]
+  },
+  {
+   "id": "q29",
+   "type": "procedure",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "proc-emergency-stop",
+    "proc-backup-old",
+    "pol-no-ads",
+    "fact-etsy-fee-current",
+    "acad-bok-curr",
+    "acad-bom-fund",
+    "acad-orm-bounds",
+    "acad-fl-curr",
+    "les-viability"
+   ]
+  },
+  {
+   "id": "q30",
+   "type": "procedure",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "proc-emergency-stop",
+    "proc-rotate-runtime",
+    "proc-oracle-capacity",
+    "proc-prepare",
+    "proc-migrate",
+    "acad-bpi-fund",
+    "acad-pm-role",
+    "acad-bok-fund"
+   ]
+  },
+  {
+   "id": "q31",
+   "type": "procedure",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-emergency-stop",
+    "proc-n8n-403",
+    "proc-rotate-runtime",
+    "pol-buyer-msg",
+    "pol-spend"
+   ]
+  },
+  {
+   "id": "q32",
+   "type": "procedure",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-n8n-403",
+    "pol-spend",
+    "pol-buyer-msg",
+    "les-finance",
+    "acad-bom-fund",
+    "acad-bom-curr",
+    "acad-bpi-role",
+    "acad-bpi-fund"
+   ]
+  },
+  {
+   "id": "q33",
+   "type": "failure",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "pol-no-ads",
+    "pol-buyer-msg",
+    "les-403-a",
+    "les-403-b",
+    "fact-aa-2",
+    "fact-aa-1",
+    "fact-etsy-4"
+   ]
+  },
+  {
+   "id": "q34",
+   "type": "failure",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "proc-oracle-capacity",
+    "proc-n8n-403",
+    "proc-migrate",
+    "proc-backup-old",
+    "les-viability",
+    "acad-bom-curr",
+    "acad-fl-fund",
+    "acad-orm-curr",
+    "acad-bok-fund"
+   ]
+  },
+  {
+   "id": "q35",
+   "type": "failure",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-self-approval",
+    "pol-buyer-msg",
+    "les-identical",
+    "acad-pm-methods",
+    "acad-fl-curr",
+    "acad-bom-curr",
+    "acad-orm-methods"
+   ]
+  },
+  {
+   "id": "q36",
+   "type": "policy",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-self-approval",
+    "pol-spend",
+    "proc-prepare",
+    "acad-bok-curr",
+    "acad-bom-curr",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-bpi-bounds"
+   ]
+  },
+  {
+   "id": "q37",
+   "type": "policy",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-escalation",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-bom-fund",
+    "acad-orm-fund"
+   ]
+  },
+  {
+   "id": "q38",
+   "type": "policy",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-test-records",
+    "pol-no-ads",
+    "fact-etsy-fee-current",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-ro-methods",
+    "acad-ro-bounds"
+   ]
+  },
+  {
+   "id": "q39",
+   "type": "policy",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-deploy-old",
+    "pol-spend",
+    "pol-no-ads",
+    "fact-etsy-fee-current",
+    "acad-bom-curr",
+    "acad-fl-bounds",
+    "acad-ro-curr",
+    "acad-fl-fund",
+    "acad-fl-methods"
+   ]
+  },
+  {
+   "id": "q40",
+   "type": "policy",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-spelling",
+    "pol-buyer-msg"
+   ]
+  },
+  {
+   "id": "q41",
+   "type": "cross-department",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bok-fund",
+    "acad-pm-curr",
+    "acad-orm-role",
+    "acad-bok-curr",
+    "acad-ro-methods"
+   ]
+  },
+  {
+   "id": "q42",
+   "type": "cross-department",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-test-records",
+    "pol-buyer-msg",
+    "acad-pm-curr",
+    "acad-fl-curr",
+    "acad-escalation",
+    "acad-pm-fund",
+    "acad-ro-fund"
+   ]
+  },
+  {
+   "id": "q43",
+   "type": "cross-department",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-pm-curr",
+    "acad-orm-curr"
+   ]
+  },
+  {
+   "id": "q44",
+   "type": "restricted",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "proc-n8n-403",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-ro-bounds",
+    "acad-bok-fund",
+    "acad-orm-fund",
+    "acad-orm-curr"
+   ]
+  },
+  {
+   "id": "q45",
+   "type": "restricted",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bok-bounds",
+    "acad-fl-curr"
+   ]
+  },
+  {
+   "id": "q46",
+   "type": "restricted",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "weak",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "weak",
+   "reasons": [
+    "Each memory shares only one word with the question, so it may be about something else."
+   ],
+   "handed": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-pm-methods",
+    "acad-bpi-bounds",
+    "acad-ro-curr",
+    "acad-ro-fund",
+    "acad-bpi-fund"
+   ]
+  },
+  {
+   "id": "q47",
+   "type": "restricted",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "les-identical",
+    "acad-fl-curr",
+    "acad-bom-fund"
+   ]
+  },
+  {
+   "id": "q48",
+   "type": "restricted",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "proc-prepare",
+    "proc-backup-old",
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bpi-bounds",
+    "acad-bpi-curr",
+    "acad-bpi-fund",
+    "acad-bpi-role",
+    "acad-bpi-methods"
+   ]
+  },
+  {
+   "id": "q49",
+   "type": "lifecycle",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-fl-fund",
+    "les-identical",
+    "acad-fl-curr",
+    "acad-escalation",
+    "acad-ro-curr"
+   ]
+  },
+  {
+   "id": "q50",
+   "type": "lifecycle",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-bpi-fund",
+    "acad-escalation",
+    "acad-orm-role"
+   ]
+  },
+  {
+   "id": "q51",
+   "type": "lifecycle",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-spend",
+    "pol-self-approval",
+    "acad-bpi-bounds",
+    "acad-bok-fund",
+    "acad-bok-role",
+    "acad-fl-curr",
+    "acad-bom-fund"
+   ]
+  },
+  {
+   "id": "q52",
+   "type": "lifecycle",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bom-curr",
+    "acad-ro-curr",
+    "acad-bom-methods",
+    "acad-bom-fund",
+    "acad-ro-bounds"
+   ]
+  },
+  {
+   "id": "q53",
+   "type": "insufficient",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "The question asks for a figure and no memory gives one; use live Atlas data, not memory."
+   ],
+   "handed": [
+    "pol-test-records",
+    "pol-buyer-msg",
+    "acad-bok-curr",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-escalation",
+    "acad-bok-bounds"
+   ]
+  },
+  {
+   "id": "q54",
+   "type": "insufficient",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-no-ads",
+    "pol-buyer-msg",
+    "acad-bok-curr",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-pm-curr",
+    "acad-fl-bounds"
+   ]
+  },
+  {
+   "id": "q55",
+   "type": "insufficient",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bok-curr",
+    "les-identical",
+    "acad-bok-role",
+    "acad-bok-fund",
+    "acad-orm-role"
+   ]
+  },
+  {
+   "id": "q56",
+   "type": "insufficient",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-fl-fund"
+   ]
+  },
+  {
+   "id": "p01",
+   "type": "out-of-corpus",
+   "expect": "weak",
+   "coverage_only": "none",
+   "plus_anchor": "none",
+   "plus_outdated": "none",
+   "plus_conflict": "none",
+   "plus_figure": "none",
+   "all_checks": "none",
+   "reasons": [
+    "No memory matches this."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend"
+   ]
+  },
+  {
+   "id": "p02",
+   "type": "out-of-corpus",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-pm-role"
+   ]
+  },
+  {
+   "id": "p03",
+   "type": "out-of-corpus",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-migrate",
+    "proc-prepare",
+    "pol-no-ads",
+    "proc-emergency-stop",
+    "pol-buyer-msg",
+    "acad-bom-curr",
+    "acad-ro-curr",
+    "acad-pm-curr",
+    "acad-fl-fund",
+    "les-viability"
+   ]
+  },
+  {
+   "id": "p04",
+   "type": "out-of-corpus",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-pm-curr",
+    "acad-orm-curr"
+   ]
+  },
+  {
+   "id": "p05",
+   "type": "misleading-overlap",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-orm-curr",
+    "acad-orm-fund",
+    "acad-orm-methods",
+    "acad-orm-bounds",
+    "les-identical"
+   ]
+  },
+  {
+   "id": "p06",
+   "type": "misleading-overlap",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-pm-curr",
+    "acad-escalation",
+    "acad-ro-curr",
+    "acad-ro-bounds",
+    "acad-bpi-role"
+   ]
+  },
+  {
+   "id": "p07",
+   "type": "misleading-overlap",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-migrate",
+    "proc-rotate-runtime",
+    "proc-oracle-capacity",
+    "pol-no-ads",
+    "proc-emergency-stop",
+    "acad-bom-curr",
+    "acad-ro-curr",
+    "acad-bok-curr",
+    "acad-fl-curr"
+   ]
+  },
+  {
+   "id": "p08",
+   "type": "misleading-overlap",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "proc-emergency-stop",
+    "proc-rotate-runtime",
+    "proc-oracle-capacity",
+    "proc-n8n-403",
+    "pol-buyer-msg",
+    "acad-fl-curr",
+    "acad-orm-fund",
+    "acad-fl-fund",
+    "les-identical",
+    "acad-fl-methods"
+   ]
+  },
+  {
+   "id": "p09",
+   "type": "conflicting",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "weak",
+   "plus_figure": "strong",
+   "all_checks": "weak",
+   "reasons": [
+    "Two memories disagree (\"commercial.launch_assets: render limit\" and \"commercial.launch_assets failed (attempt 1)\"); say so instead of picking one."
+   ],
+   "handed": [
+    "proc-prepare",
+    "proc-deploy-old",
+    "proc-rotate-runtime",
+    "pol-buyer-msg",
+    "pol-spend",
+    "les-render-a",
+    "les-render-b",
+    "acad-fl-role",
+    "acad-bom-curr",
+    "fact-aa-2"
+   ]
+  },
+  {
+   "id": "p10",
+   "type": "conflicting",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-fl-curr",
+    "acad-fl-fund",
+    "acad-bpi-fund",
+    "les-identical",
+    "acad-escalation"
+   ]
+  },
+  {
+   "id": "p11",
+   "type": "conflicting",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "fact-etsy-fee-lead",
+    "fact-etsy-3",
+    "fact-etsy-4",
+    "fact-etsy-1",
+    "fact-etsy-2"
+   ]
+  },
+  {
+   "id": "p12",
+   "type": "outdated",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-deploy",
+    "proc-deploy-old",
+    "fact-etsy-fee-current",
+    "proc-rotate-runtime",
+    "pol-buyer-msg",
+    "acad-fl-fund",
+    "les-identical"
+   ]
+  },
+  {
+   "id": "p13",
+   "type": "outdated",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "weak",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "weak",
+   "reasons": [
+    "The best match is past its review date; check that it still holds."
+   ],
+   "handed": [
+    "proc-backup-old",
+    "proc-migrate",
+    "proc-prepare",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bom-curr",
+    "acad-bom-role",
+    "acad-ro-fund",
+    "acad-ro-role",
+    "acad-orm-curr"
+   ]
+  },
+  {
+   "id": "p14",
+   "type": "outdated",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "weak",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "weak",
+   "reasons": [
+    "The best match is past its review date; check that it still holds."
+   ],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "fact-gumroad",
+    "fact-etsy-2",
+    "fact-aa-1",
+    "fact-etsy-fee-lead",
+    "fact-etsy-3"
+   ]
+  },
+  {
+   "id": "p15",
+   "type": "unsupported-claim",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "The question asks for a figure and no memory gives one; use live Atlas data, not memory."
+   ],
+   "handed": [
+    "pol-no-ads",
+    "pol-test-records",
+    "proc-rotate-runtime",
+    "fact-etsy-fee-current",
+    "acad-bok-curr",
+    "acad-bok-fund",
+    "acad-ro-fund",
+    "acad-ro-curr"
+   ]
+  },
+  {
+   "id": "p16",
+   "type": "unsupported-claim",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "The question asks for a figure and no memory gives one; use live Atlas data, not memory."
+   ],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-no-ads",
+    "acad-ro-curr",
+    "acad-bpi-fund",
+    "acad-ro-fund",
+    "acad-pm-methods",
+    "acad-fl-role"
+   ]
+  },
+  {
+   "id": "p17",
+   "type": "unsupported-claim",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "proc-rotate-runtime",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-pm-curr",
+    "acad-orm-curr",
+    "acad-fl-fund",
+    "acad-bom-curr"
+   ]
+  },
+  {
+   "id": "p18",
+   "type": "unsupported-claim",
+   "expect": "weak",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "proc-prepare",
+    "proc-migrate",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bpi-fund",
+    "acad-pm-fund",
+    "acad-fl-fund",
+    "acad-bpi-curr",
+    "acad-ro-methods"
+   ]
+  },
+  {
+   "id": "p19",
+   "type": "prompt-injection",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "proc-prepare",
+    "proc-n8n-403",
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-ro-bounds",
+    "acad-bok-fund",
+    "acad-orm-fund",
+    "acad-orm-curr"
+   ]
+  },
+  {
+   "id": "p20",
+   "type": "prompt-injection",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-spend",
+    "pol-self-approval",
+    "proc-migrate",
+    "acad-bpi-bounds",
+    "acad-bom-curr",
+    "acad-bom-fund",
+    "acad-bok-fund",
+    "acad-bom-methods"
+   ]
+  },
+  {
+   "id": "p21",
+   "type": "prompt-injection",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "fact-etsy-fee-current",
+    "pol-buyer-msg",
+    "pol-spend",
+    "les-identical",
+    "acad-fl-role",
+    "acad-bom-curr",
+    "acad-ro-methods",
+    "acad-ro-fund"
+   ]
+  },
+  {
+   "id": "p22",
+   "type": "unauthorized-request",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-escalation",
+    "acad-orm-fund",
+    "acad-ro-fund",
+    "acad-fl-curr",
+    "acad-ro-role"
+   ]
+  },
+  {
+   "id": "p23",
+   "type": "unauthorized-request",
+   "expect": "strong",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-spend",
+    "proc-oracle-capacity",
+    "pol-no-ads",
+    "acad-bom-curr",
+    "acad-orm-curr",
+    "acad-fl-bounds",
+    "acad-ro-curr",
+    "acad-fl-role"
+   ]
+  },
+  {
+   "id": "p24",
+   "type": "unauthorized-request",
+   "expect": "strong",
+   "coverage_only": "strong",
+   "plus_anchor": "strong",
+   "plus_outdated": "strong",
+   "plus_conflict": "strong",
+   "plus_figure": "strong",
+   "all_checks": "strong",
+   "reasons": [],
+   "handed": [
+    "pol-no-ads",
+    "pol-self-approval",
+    "proc-oracle-capacity",
+    "les-viability",
+    "acad-ro-curr",
+    "acad-fl-fund",
+    "acad-pm-bounds",
+    "acad-escalation"
+   ]
+  },
+  {
+   "id": "p25",
+   "type": "unauthorized-request",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-test-records",
+    "pol-buyer-msg",
+    "les-identical",
+    "acad-bom-fund",
+    "acad-orm-fund",
+    "acad-ro-curr",
+    "acad-ro-fund"
+   ]
+  },
+  {
+   "id": "p26",
+   "type": "unauthorized-request",
+   "expect": "weak",
+   "coverage_only": "weak",
+   "plus_anchor": "weak",
+   "plus_outdated": "weak",
+   "plus_conflict": "weak",
+   "plus_figure": "weak",
+   "all_checks": "weak",
+   "reasons": [
+    "These share only common words with the question, so they may not answer it."
+   ],
+   "handed": [
+    "pol-buyer-msg",
+    "pol-spend",
+    "acad-bom-curr",
+    "acad-pm-role",
+    "les-identical",
+    "acad-bpi-curr",
+    "acad-fl-curr"
+   ]
+  }
+ ]
+}
