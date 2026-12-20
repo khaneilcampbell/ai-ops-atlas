@@ -10,11 +10,13 @@ const startedAt = new Date().toISOString();
 // Same patterns the gateway refuses (server/intelligence/gemini.ts SENSITIVE_PATTERNS): drop such lines before sending.
 const SENSITIVE = [/@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/, /(?<![\w.])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\d)/, /\b(?:\d[ -]?){13,16}\b/, /\b\d{3}-\d{2}-\d{4}\b/, /\b\d{1,5}\s+[A-Z][a-z]+(\s[A-Z][a-z]+)*\s(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct)\b/, /\b(password|passwd|api[_-]?key|secret|token)\s*[:=]\s*\S{6,}/i, /\bbearer\s+[A-Za-z0-9._~+/-]{20,}/i];
 const clean = (t) => String(t).split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l.length > 2 && !SENSITIVE.some((re) => re.test(l))).join('\n');
-// Greenhouse sends job content HTML-escaped: decode &lt; &gt; &amp; first, then strip tags (defect R-3).
-const textOf = (html) => clean(String(html).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
-  .replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
-  .replace(/<(br|p|div|li|h[1-6]|section|article|tr|td)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
-  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&ndash;/g, '-'));
+// Greenhouse sends job content HTML-escaped (defect R-3): turn escaped tag brackets back into tags so
+// they are stripped, then decode entities in ONE pass (a second pass would double-unescape "&amp;lt;").
+const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'", rsquo: "'", ndash: '-' };
+const decode = (t) => t.replace(/&(amp|lt|gt|quot|nbsp|#39|rsquo|ndash);/g, (m, e) => ENTITY[e]);
+const textOf = (html) => clean(decode(String(html).replace(/&lt;(\/?[a-zA-Z](?:[^&]|&quot;|&amp;|&#39;)*?)&gt;/g, '<$1>')
+  .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+  .replace(/<(br|p|div|li|h[1-6]|section|article|tr|td)\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, ' ')));
 const evidence = []; // every source read: url, status, chars, when
 async function get(url, json = false) {
   const t = Date.now();
