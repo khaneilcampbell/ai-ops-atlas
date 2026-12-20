@@ -32,3 +32,24 @@ describe("business data counts (n8n step)", () => {
     for (const leak of ["@", "jane", "Acme", "secret", "Buyer", "hi\""]) expect(text).not.toContain(leak);
   });
 });
+
+// ATLAS-GENESIS-001 G-2: the live run answered {"error":"Credentials not found"} for days and still ended as
+// success. The check step must fail the run unless Atlas actually saved (or skipped as a retry) the counts.
+const CHECK_CODE = new Function(`${src.slice(src.indexOf("const CHECK_CODE"), src.indexOf("const check =")).replace("const CHECK_CODE =", "return")}`)();
+const check = (json) => new Function("$input", CHECK_CODE)({ first: () => ({ json }) });
+
+describe("business data counts (Atlas answer check)", () => {
+  it("passes when Atlas saved or skipped the rows", () => {
+    expect(check({ statusCode: 201, body: { saved: 4, skipped: 0, countedAt: "2026-12-19T11:30:00.000Z" } })[0].json).toMatchObject({ saved: 4 });
+    expect(check({ statusCode: 200, body: { saved: 0, skipped: 4 } })[0].json).toMatchObject({ skipped: 4 });
+  });
+  it("fails the run on a missing credential, a refusal or no answer", () => {
+    expect(() => check({ error: "Credentials not found" })).toThrow(/Credentials not found/);
+    expect(() => check({ statusCode: 403, body: { message: "This key can't add business counts." } })).toThrow(/HTTP 403/);
+    expect(() => check({ statusCode: 400, body: { message: "Business counts were refused." } })).toThrow(/HTTP 400/);
+    expect(() => check({})).toThrow(/no answer/);
+  });
+  it("runs the check right after the POST", () => {
+    expect(src).toMatch(/\.to\(post\)\.to\(check\)/);
+  });
+});
