@@ -83,10 +83,12 @@ import type { GithubReadEnv } from "../engineering/github";
 import { decisionActionAdapter, type DecisionN8nEnv } from "../decisions/n8nAdapter";
 import type { MissionRequest } from "../../src/missions/types";
 import { parseMessage } from "../../src/missions/protocol";
+import { proposeProgramMission, programsStatus, type ProgramsEnv } from "./programs";
+import { dailyBrief } from "./brief";
 import { fromMissionMessage } from "../../src/observability/sources";
 import { observe, type LangfuseEnv } from "../observability/langfuse";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv {
   LIVE?: D1;
   /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
   USAGE_SYNC_TOKEN?: string;
@@ -255,6 +257,9 @@ async function ownerRoute(
           ),
         );
       if (path === "learning") return reply(200, await withDeps(env, seams, (d) => missionLearning(d.db)));
+      // ATLAS-CONT-001: continuous programs and the daily executive brief (owner, read-only).
+      if (path === "programs") return reply(200, await withDeps(env, seams, (d) => programsStatus(d, env, nowMs(d))));
+      if (path === "brief") return reply(200, await withDeps(env, seams, (d) => dailyBrief(d.db, nowMs(d))));
       if (parts[0] === "accountability") return await withDeps(env, seams, (d) => accountabilityRoute(d.db, "GET", parts, {}));
       if (path === "decisions")
         return reply(200, {
@@ -504,7 +509,10 @@ async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "me
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
-          return out;
+          // ATLAS-CONT-001: at most one program mission filed per beat, waiting for Khaneil's approval.
+          // A failure here is reported, never allowed to break the reconciliation pass above.
+          const programs = await proposeProgramMission(d, env, nowMs(d)).catch((e: unknown) => ({ filed: false as const, reason: `Program step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
+          return { ...out, checked: out.checked + (programs.filed ? 1 : 0), programs };
         }, TICK_TIMEOUT_MS),
       );
     } catch (e) {

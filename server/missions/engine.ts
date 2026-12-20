@@ -859,6 +859,9 @@ export async function createMission(
   d: Deps,
   input: unknown,
   owner: string,
+  /** Internal callers only (server/missions/programs.ts): a deterministic correlation id, so a retried or
+   *  overlapping heartbeat can't file the same program mission twice (correlation_id is unique). */
+  opts: { correlationId?: string } = {},
 ): Promise<MissionView> {
   const v = validateMissionRequest(input, nowOf(d));
   if (!v.ok) throw new MissionRefusal(v.problems.join(" "), 400);
@@ -898,7 +901,7 @@ export async function createMission(
         JSON.stringify(req.constraints),
         JSON.stringify(req.deliverables),
         req.template,
-        `mission-${randomHex(d)}`,
+        opts.correlationId ?? `mission-${randomHex(d)}`,
         short(owner, 120),
         goal?.id ?? null,
       ],
