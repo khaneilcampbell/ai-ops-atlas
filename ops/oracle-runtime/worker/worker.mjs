@@ -6,8 +6,9 @@
 // mission engine retries or blocks the task. SIGTERM drains: no new claims, running jobs finish or are
 // reported as failed before exit.
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { review } from "./jobs/operations-review.mjs";
-import { runCrew, toReport } from "./jobs/product-intelligence.mjs";
+import { CREW_PYTHON, runCrew, toReport } from "./jobs/product-intelligence.mjs";
 import { sample } from "./metrics.mjs";
 
 export const VERSION = "atlas-runtime-worker/1";
@@ -44,7 +45,9 @@ export function config(env) {
   if (token.length < 32) throw new Error("ATLAS_RUNTIME_TOKEN is missing or shorter than 32 characters.");
   if (!/^https:\/\//.test(site)) throw new Error("ATLAS_SITE_URL must be an https address.");
   if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(workerId)) throw new Error("ATLAS_WORKER_ID must be a lowercase id.");
-  return { token, site, workerId, concurrency };
+  // Reported in each heartbeat (metric crew_runtime) so Atlas only proposes crew work this host can run.
+  const crew = (env.ATLAS_CREW_RUNTIME ?? "").trim().toLowerCase() === "on" && existsSync(env.ATLAS_CREW_PYTHON || CREW_PYTHON);
+  return { token, site, workerId, concurrency, crew };
 }
 
 export function client(cfg, fetcher = fetch) {
@@ -82,7 +85,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
 
   async function beat() {
     const metrics = await sample({ active_jobs: active.size, ...counts }).catch(() => ({ active_jobs: active.size, ...counts }));
-    const r = await api("heartbeat", { state, version: VERSION, concurrency: cfg.concurrency, metrics });
+    const r = await api("heartbeat", { state, version: VERSION, concurrency: cfg.concurrency, metrics: { ...metrics, crew_runtime: cfg.crew ? 1 : 0 } });
     stop = r.stop ?? null;
     return r;
   }

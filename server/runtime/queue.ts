@@ -133,6 +133,9 @@ export async function finish(db: Db, jobId: string, state: "reported" | "failed"
 export const METRIC_KEYS = [
   "cpu_pct", "load_1m", "mem_used_mb", "mem_total_mb", "disk_used_gb", "disk_total_gb",
   "net_rx_bytes", "net_tx_bytes", "uptime_s", "active_jobs", "completed_jobs", "failed_jobs",
+  // ATLAS-CONT-001: 1 when this worker has the CrewAI image and its ATLAS_CREW_RUNTIME switch on, so
+  // programs only propose crew work a worker can run (src/missions/programs.ts).
+  "crew_runtime",
 ] as const;
 
 export function cleanMetrics(raw: unknown): Record<string, number> {

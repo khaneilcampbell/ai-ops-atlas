@@ -22,6 +22,8 @@ export type MissionEvent =
   | "owner.approved"
   | "owner.rejected"
   | "owner.started"
+  /** The heartbeat starting a mission Khaneil approved and scheduled (src/missions/schedule.ts). */
+  | "schedule.started"
   | "tasks.settled"
   | "owner.accepted"
   | "owner.paused"
@@ -52,7 +54,7 @@ const MISSION: Record<MissionState, Rule> = {
     PAUSED: ["owner.paused", "emergency.stop"],
   },
   APPROVED: {
-    RUNNING: ["owner.started"],
+    RUNNING: ["owner.started", "schedule.started"],
     PAUSED: ["owner.paused", "emergency.stop"],
     CANCELLED: ["owner.cancelled"],
   },
