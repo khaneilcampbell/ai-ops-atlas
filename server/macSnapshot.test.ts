@@ -73,7 +73,7 @@ describe("Mac snapshot hook", () => {
 });
 
 describe("get_mac_snapshot", () => {
-  const base = { generatedAt: new Date(NOW).toISOString(), commit: null, projects: [], agents: [], workflows: [], changes: [], features: [], sourcesOfTruth: [], layers: [], gaps: [], ui: [], live: {}, sources: [] } as ContextSnapshot;
+  const base = { generatedAt: new Date(NOW).toISOString(), commit: null, projects: [], agents: [], workforce: { catalogEntries: 0, professionalAgents: { total: 0, active: 0, idle: 0, paused: 0, attention: 0, planned: 0 }, skills: 0, automations: 0, retired: 0 }, workflows: [], changes: [], features: [], sourcesOfTruth: [], layers: [], gaps: [], ui: [], live: {}, sources: [] } as ContextSnapshot;
   const id = { ...advisorIdentity(), enabledDomains: [...advisorIdentity().enabledDomains, "mac" as const] };
 
   it("serves the offline snapshot with its age and marks an old one stale", () => {

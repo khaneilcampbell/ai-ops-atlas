@@ -47,6 +47,52 @@ export const isArchived = (a: Pick<Agent, "status">) => a.status === "retired";
 /** Paused, draft or planned: listed apart so a role never looks busier than it is. */
 export const isInactive = (a: Item) => !isArchived(a) && (a.status === "paused" || a.registry?.classification?.type === "F" || /\bdraft\b|until it is published/i.test(a.trigger ?? ""));
 
+/** Idle: current and switched on, but with no work running right now. Still counted as active. */
+export const isIdle = (a: Pick<Agent, "status">) => a.status === "idle";
+
+/** What one catalog entry is. The catalog holds every entry ever registered, so its length is never
+ *  the number of agents: skills run inside an agent, automations are workflows, retired entries are
+ *  history (ATLAS-AUDIT-001, 2026-12-19: "105 agents" was the whole catalog). */
+export type WorkforceClass = "agent" | "planned" | "skill" | "automation" | "retired";
+type Classified = Pick<Agent, "id" | "status" | "registry">;
+
+export function workforceClass(a: Classified): WorkforceClass {
+  if (isArchived(a)) return "retired";
+  if (isSkill(a)) return "skill";
+  if (!isAiAgent(a)) return "automation";
+  return a.registry?.classification?.type === "F" ? "planned" : "agent";
+}
+
+/** The professional AI agents: current AI and planned agents, without the skills that run inside
+ *  them. Every count of "agents" reads this, so the tabs and the Context Bridge agree. */
+export function professionalAgents<T extends Classified>(items: T[]): T[] {
+  return items.filter((a) => { const c = workforceClass(a); return c === "agent" || c === "planned"; });
+}
+
+export interface WorkforceCounts {
+  /** Every catalog entry, retired ones included. Not a number of agents. */
+  catalogEntries: number;
+  professionalAgents: { total: number; active: number; idle: number; paused: number; attention: number; planned: number };
+  skills: number;
+  automations: number;
+  retired: number;
+}
+
+/** Counts read from the catalog at the moment of the call; no number is fixed in code. */
+export function workforceCounts(items: Classified[]): WorkforceCounts {
+  const pro = professionalAgents(items);
+  const by = (s: string) => pro.filter((a) => a.status === s).length;
+  const cls = items.map(workforceClass);
+  const n = (c: WorkforceClass) => cls.filter((x) => x === c).length;
+  return {
+    catalogEntries: items.length,
+    professionalAgents: { total: pro.length, active: by("active"), idle: pro.filter(isIdle).length, paused: by("paused"), attention: by("attention"), planned: n("planned") },
+    skills: n("skill"),
+    automations: n("automation"),
+    retired: n("retired"),
+  };
+}
+
 /** Role id for each catalog entry; entries with no role (archived ones included) are absent. */
 export function roleOf(items: Item[]): Map<string, string> {
   const byAgent = new Map(ESSENTIAL_ROLES.flatMap((r) => [...r.agents, ...(r.skills ?? [])].map((id) => [id, r.id] as const)));

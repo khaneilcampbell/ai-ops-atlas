@@ -58,6 +58,7 @@ number arrive when that PR merges.
 | Thing | Source of truth | Read it through |
 | --- | --- | --- |
 | Projects, agents, automations, n8n links, owners | `catalog/*.yaml` | `catalog/reader.ts`, `registry/registry.ts` |
+| What counts as an agent (agent, planned, skill, automation, retired) and every agent count | derived from `catalog/*.yaml`; never stored or fixed in code | `catalog/essentialRoles.ts` `workforceClass`, `professionalAgents`, `workforceCounts` (tabs, Guide, Data Intelligence, Context Bridge) |
 | Building names, modules, desks | `catalog/workspace/buildings.yaml`, `workspace.yaml` | `modules/`, `catalog/buildings.ts` |
 | Map objects | `src/inventory/mapInventory.ts` (checked by CI) | n/a |
 | Building shape shared by outside and inside | per building, e.g. Business Operations Center `SHAPE` in `views/office/businessHqInteriorPlan.ts` + Blender script | consistency tests (see `CLAUDE.md`) |

@@ -26,6 +26,11 @@ export interface SourceRef {
 export interface AgentFact {
   id: string;
   name: string;
+  /** What the entry is (src/catalog/essentialRoles.ts workforceClass): only "agent" and "planned"
+   *  count as agents; skills, automations and retired entries are listed but never counted as agents. */
+  classification: import("../catalog/essentialRoles").WorkforceClass;
+  /** The manifest's registry classification letter (A to F), or null when it has none. */
+  registryType: string | null;
   project: string;
   purpose: string;
   status: string;
@@ -119,6 +124,8 @@ export interface ContextSnapshot {
   commit: string | null;
   projects: { id: string; name: string; status: string; summary: string; district: string | null; agents: number }[];
   agents: AgentFact[];
+  /** Counts of what the catalog holds, read from it when the snapshot is built (repository facts). */
+  workforce: import("../catalog/essentialRoles").WorkforceCounts;
   workflows: WorkflowFact[];
   changes: ChangeFact[];
   features: FeatureFact[];
