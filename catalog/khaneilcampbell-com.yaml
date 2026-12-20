@@ -1180,8 +1180,8 @@ agents:
     model: None of its own; each automation it owns keeps its own model and cap
     runtime: Through its automations
     status: active
-    trigger: Its automations run on demand from their n8n forms and the Atlas Task Center
-    last_run: null
+    trigger: Its automations run on demand from their n8n forms and the Atlas Task Center; EVAL-002 pilot mission daily 6:30am New York, Dec 21-27 (published in n8n)
+    last_run: 2026-12-20T13:30:14Z
     history:
       - at: 2026-11-29
         event: Added as the owning agent of Career Execution Agent and Career Opportunity Studio, at Khaneil's request; both moved from Claude Site Assistant
@@ -1189,6 +1189,11 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Career Studio Lead became Personal & Career Strategist, in the Personal & Career team. Its id, desk and building are unchanged"
       - at: 2026-12-04
         event: 'Leads the new Personal & Career mission department (Khaneil''s seven departments). Missions can plan career and job-market research for Grace; live runs wait for grants and a verified n8n step. Desk and building unchanged'
+      - at: 2026-12-20
+        event: "ATLAS-EVAL-002 live mission (Khaneil, 2026-12-20): her first live model work. Ranked 3 live AI engineering openings (Anthropic, Databricks, OpenAI; every link checked against listings fetched that day) against khaneilcampbell.com through free Gemini (n8n draft Atlas · EVAL-002 missions, exec 3599, $0), with fit, gaps and prep steps. Graded 90.0 of 100 (pass); she missed the closest security-focused match. Nothing was applied for or sent. Still Level 1"
+    links:
+      - label: 'n8n workflow: Atlas · EVAL-002 missions (Gemini) (published, pilot daily 6:30am New York, Dec 21-27)'
+        url: https://khancam15.app.n8n.cloud/workflow/K6j0DkJYucYmw1FO
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:

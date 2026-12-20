@@ -1,0 +1,2 @@
+- 2026-12-20 · Andre, Eleanor and Grace each ran one real mission on live public data for $0: Andre's product pick and Grace's job list passed, Eleanor's docs check did not. Nothing was listed, applied for or changed (#781)
+- 2026-12-20 · The seven-day practice run starts tomorrow: Andre and Grace do their mission every morning at 6:30, Eleanor every other morning, through December 27, still free and still read-only (#781)
