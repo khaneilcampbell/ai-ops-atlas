@@ -108,6 +108,16 @@ variable "worker_concurrency" {
   }
 }
 
+variable "rebuild" {
+  type        = number
+  description = "Raise by 1 to replace the worker VM with a fresh one built from the newest main (the new VM starts before the old one is removed). Leave it otherwise."
+  default     = 0
+  validation {
+    condition     = var.rebuild >= 0 && var.rebuild <= 20 && floor(var.rebuild) == var.rebuild
+    error_message = "rebuild is a whole number from 0 to 20."
+  }
+}
+
 # ATLAS-INTEL-001: build the worker from Dockerfile.crew (adds Python and CrewAI, about 600 MB more disk) and let
 # it run research.product_intelligence jobs. Needs Dockerfile.crew on main (PR #775) before it is switched on.
 # The site has its own switch too, so this alone never runs a crew. Changing it rebuilds the VM (new one first),

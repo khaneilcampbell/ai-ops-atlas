@@ -11,6 +11,9 @@ Type=simple
 WorkingDirectory=/opt/atlas/src/ops/oracle-runtime
 # Container size for this VM (ATLAS_WORKER_MEM_LIMIT, ATLAS_WORKER_CPUS). No keys live in this file.
 EnvironmentFile=-/etc/atlas/runtime.conf
+# Building the image is part of starting, and the CrewAI image takes many minutes on the 1/8-OCPU Micro VM.
+# systemd's default 90 s start limit killed that build and restarted it forever (Dec 20), so no limit here.
+TimeoutStartSec=infinity
 ExecStartPre=/usr/local/sbin/atlas-fetch-secrets
 ExecStartPre=/usr/bin/docker compose -f compose.yaml build --pull
 ExecStart=/usr/bin/docker compose -f compose.yaml up --no-build --abort-on-container-exit
