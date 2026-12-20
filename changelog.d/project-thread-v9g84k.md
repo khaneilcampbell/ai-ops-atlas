@@ -1,1 +1,1 @@
-- 2026-12-20 · Andre, Eleanor and Grace each ran one real mission on live public data for $0: Andre's product pick and Grace's job list passed, Eleanor's docs check did not. Nothing was listed, applied for or changed (#PR)
+- 2026-12-20 · Andre, Eleanor and Grace each ran one real mission on live public data for $0: Andre's product pick and Grace's job list passed, Eleanor's docs check did not. Nothing was listed, applied for or changed (#781)
