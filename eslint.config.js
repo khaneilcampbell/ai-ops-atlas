@@ -4,7 +4,8 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "src-tauri"] },
+  // ops/eval/eval002/n8n holds n8n Code node bodies (top-level await and return), not modules.
+  { ignores: ["dist", "src-tauri", "ops/eval/eval002/n8n"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

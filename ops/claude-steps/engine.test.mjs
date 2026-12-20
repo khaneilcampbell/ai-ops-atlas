@@ -75,6 +75,25 @@ describe("Connor: daily security triage", () => {
     expect(out.artifact.text).toContain("Suggest an incident:** Yes");
     expect(out.usage.agent).toBe("soc-detection-lead");
   });
+  it("marks a secret found only in a test file as a likely placeholder, never as rotate-now", async () => {
+    const fake = { alert_key: "khaneilcampbell/ai-ops-atlas:secret-scanning:1", repo: "khaneilcampbell/ai-ops-atlas", source: "secret-scanning", state: "open", severity: "high", package_or_rule: "Google API Key", title: "Exposed Google API Key (validity: unknown)", path: "server/intelligence/gemini.test.ts", age_days: 2 };
+    const real = { ...fake, alert_key: "khaneilcampbell/ai-ops-atlas:secret-scanning:2", path: "src/config.ts" };
+    const m = merge({ alerts: [fake, real], counts: { ...merge().counts, open: 2, high: 2 } });
+    const req = await runNode("Triage request", { "Merge Alerts and Summary": m });
+    const brief = req.claudeBody.messages[0].content;
+    expect(brief).toContain("TEST FILE server/intelligence/gemini.test.ts (likely a placeholder)");
+    expect(brief.match(/TEST FILE/g)).toHaveLength(1);
+    expect(req.claudeBody.system).toMatch(/Used in tests/);
+    const out = await runNode("Read triage", { "Merge Alerts and Summary": m, "Triage request": req, "Ask Claude (Haiku)": claudeAnswer({ headline: "h", summary: "s", suggest_incident: false, incident_reason: "", top_actions: [] }) });
+    expect(out.artifact.text).toContain("Secret alerts in test files (most likely made-up placeholders; check the value, then close as \"Used in tests\"): server/intelligence/gemini.test.ts");
+    expect(out.artifact.text).not.toContain("src/config.ts");
+  });
+  it("only treats secret-scanning alerts in test paths as test-file secrets", () => {
+    const at = (path, source = "secret-scanning") => E.isTestFileSecret({ source, path });
+    for (const p of ["server/intelligence/gemini.test.ts", "tests/keys.py", "a/__tests__/x.js", "ops/self-reports/fixtures/r.json", "pkg/secrets_test.go", "test_pii.py", "src/x.spec.ts"]) expect(at(p), p).toBe(true);
+    for (const p of ["src/config.ts", ".env", "server/intelligence/gemini.ts", "docs/testing.md", ""]) expect(at(p), p).toBe(false);
+    expect(at("a.test.ts", "dependabot")).toBe(false);
+  });
   it("adds the triage file to the existing Library Entry once", () => {
     const cur = "const body = {};\nreturn [{ json: { body, counts: c } }];";
     const next = connorLibraryEntry(cur);

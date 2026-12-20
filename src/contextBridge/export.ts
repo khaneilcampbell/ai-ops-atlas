@@ -8,7 +8,7 @@ import type { ContextSnapshot } from "./types";
 
 const SECTIONS: { tool: string; args: Record<string, unknown>; title: string }[] = [
   { tool: "get_atlas_overview", args: {}, title: "Overview" },
-  { tool: "list_agents", args: { limit: 50 }, title: "Agents" },
+  { tool: "list_agents", args: { classification: "professional", limit: 50 }, title: "Agents" },
   { tool: "list_workflows", args: { limit: 50 }, title: "n8n workflows" },
   { tool: "get_architecture", args: { include: ["layers", "sources_of_truth"] }, title: "Architecture" },
   { tool: "get_ui_context", args: {}, title: "Interface" },
@@ -28,7 +28,7 @@ const table = (rows: Record<string, unknown>[], cols: string[]) =>
 function render(title: string, r: ToolResult): string {
   const d = r.data as Record<string, unknown> | Record<string, unknown>[];
   let body: string;
-  if (title === "Agents") body = table(d as Record<string, unknown>[], ["id", "name", "status", "trigger", "lastRun", "ownedBy"]);
+  if (title === "Agents") body = table(d as Record<string, unknown>[], ["id", "name", "classification", "status", "trigger", "lastRun", "ownedBy"]);
   else if (title === "n8n workflows") body = table(d as Record<string, unknown>[], ["label", "agentId", "agentStatus", "url"]);
   else if (title === "Recent changes") body = (d as { date: string; text: string; pr: number | null }[]).map((c) => `- ${c.date} · ${c.text}${c.pr ? ` (#${c.pr})` : ""}`).join("\n");
   else if (title === "Open gaps") body = (d as { severity: string; title: string; source: string }[]).map((g) => `- **${g.severity}** ${g.title} (${g.source})`).join("\n");

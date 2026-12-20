@@ -1,6 +1,6 @@
 import { sha256Hex } from "../accountability/hash";
 import { minimize } from "./policy";
-import type { TelemetryEvent } from "./types";
+import { TELEMETRY_SCHEMA_VERSION, type TelemetryEvent } from "./types";
 
 // Atlas telemetry events as OTLP/HTTP JSON spans, with the attribute names Langfuse reads
 // (langfuse.com/integrations/native/opentelemetry, checked 2026-12-18). Ids are derived, not random:
@@ -40,6 +40,8 @@ export interface OtlpSpan {
   endTimeUnixNano: string;
   attributes: OtlpAttribute[];
   status: { code: 1 | 2 };
+  /** Span links (OTLP/JSON: hex ids). For async work and caller trace context. */
+  links?: { traceId: string; spanId: string }[];
 }
 export interface OtlpBody {
   resourceSpans: { resource: { attributes: OtlpAttribute[] }; scopeSpans: { scope: typeof SCOPE; spans: OtlpSpan[] }[] }[];
@@ -60,7 +62,7 @@ export function observationType(e: TelemetryEvent): string {
   return "span";
 }
 
-const META_KEYS = ["missionId", "missionCode", "taskId", "agentId", "department", "professionalRole", "workflowId", "executionId", "runtimeJobId", "provider", "toolStatus", "errorClass", "verification", "costKind", "label"] as const;
+const META_KEYS = ["missionId", "missionCode", "taskId", "agentId", "department", "professionalRole", "workflowId", "executionId", "runtimeJobId", "provider", "requestedModel", "toolStatus", "errorClass", "verification", "costKind", "label"] as const;
 
 /** One span. The event must already be minimized. */
 export async function toSpan(e: TelemetryEvent, environment: string): Promise<OtlpSpan> {
@@ -107,6 +109,7 @@ export async function toSpan(e: TelemetryEvent, environment: string): Promise<Ot
     status: { code: e.status === "error" ? 2 : 1 },
   };
   if (e.parentKey) span.parentSpanId = await spanIdFor(e.correlationId, e.parentKey);
+  if (e.links?.length) span.links = e.links.map((l) => ({ traceId: l.traceId, spanId: l.spanId }));
   return span;
 }
 
@@ -128,5 +131,5 @@ export async function toOtlp(events: readonly TelemetryEvent[], environment: str
     if (release) s.attributes.push(str("langfuse.release", release));
     spans.push(s);
   }
-  return { body: { resourceSpans: [{ resource: { attributes: [str("service.name", SERVICE_NAME), str("deployment.environment.name", environment)] }, scopeSpans: [{ scope: SCOPE, spans }] }] }, spans: spans.length, dropped };
+  return { body: { resourceSpans: [{ resource: { attributes: [str("service.name", SERVICE_NAME), str("deployment.environment.name", environment), str("atlas.telemetry.schema", TELEMETRY_SCHEMA_VERSION)] }, scopeSpans: [{ scope: SCOPE, spans }] }] }, spans: spans.length, dropped };
 }

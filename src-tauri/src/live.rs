@@ -400,7 +400,7 @@ pub fn app_read_path(kind: &str) -> Option<String> {
     match kind {
         "health" | "memory" | "missions" | "executive" | "memory/center" | "memory/ask"
         | "memory/search" | "memory/intake" | "revenue" | "missions/learning"
-        | "missions/decisions" | "ops/control" | "ops/autonomy" => {
+        | "missions/decisions" | "ops/control" | "ops/autonomy" | "runtime" => {
             Some(format!("{APP_READ_PATH}/{kind}"))
         }
         "engineering" => Some(format!("{APP_READ_PATH}/executive/engineering")),
@@ -1086,6 +1086,7 @@ mod tests {
             "memory/intake",
             "ops/control",
             "ops/autonomy",
+            "runtime",
         ] {
             assert_eq!(
                 app_read_path(kind),

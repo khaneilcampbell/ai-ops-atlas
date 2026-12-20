@@ -3,6 +3,7 @@
 // plain data out, so the same code runs in a test, the export script and the Pages endpoint.
 // Live facts (n8n runs, goals, memory) are added only by a caller that read them from production.
 
+import { workforceClass, workforceCounts } from "../catalog/essentialRoles";
 import { buildCatalog } from "../catalog/parse";
 import type { AgentFact, ChangeFact, ContextSnapshot, FeatureFact, GapFact, LiveFacts, SourceOfTruthFact, SourceRef, UiSectionFact, WorkflowFact } from "./types";
 
@@ -107,6 +108,8 @@ export function buildSnapshot(texts: RepoTexts, live: LiveFacts = {}, liveSource
   const agents: AgentFact[] = catalog.agents.map((a) => ({
     id: a.id,
     name: a.name,
+    classification: workforceClass(a),
+    registryType: a.registry?.classification?.type ?? null,
     project: a.projectId,
     purpose: a.purpose,
     status: a.status,
@@ -136,6 +139,7 @@ export function buildSnapshot(texts: RepoTexts, live: LiveFacts = {}, liveSource
     commit: texts.commit ?? null,
     projects: catalog.projects.map((p) => ({ id: p.id, name: p.name, status: p.status, summary: p.summary, district: p.district ?? null, agents: p.agentIds.length })),
     agents,
+    workforce: workforceCounts(catalog.agents),
     workflows,
     changes: parseChanges([...texts.fragments, texts.changelog]),
     features: parseFeatures(texts.features),

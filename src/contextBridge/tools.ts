@@ -152,9 +152,13 @@ const fail = (tool: string, code: ErrorCode, message: string, blocker?: string):
 
 const reasonOf = (snap: ContextSnapshot, id: string) => snap.live.unavailable?.find((u) => u.sourceId === id)?.reason;
 
+/** Professional AI agents: the only entries any answer counts as agents. */
+const isProfessional = (a: ContextSnapshot["agents"][number]) => a.classification === "agent" || a.classification === "planned";
+const WORKFORCE_NOTE = "Counted from the catalog on main. Professional agents are AI and planned agents; skills run inside an agent; automations are workflows; retired entries are history. Maturity and proof of work come from production records (get_agent_performance), never from these counts.";
+
 const NOT_LIVE = "This answer needs a live read-only source that has not answered. Connect the Atlas endpoint (not the export) or check Settings → Context Bridge for the blocker.";
 
-const agentRow = (a: ContextSnapshot["agents"][number]) => ({ id: a.id, name: a.name, project: a.project, status: a.status, trigger: a.trigger, lastRun: a.lastRun, ownedBy: a.ownedBy, workflows: a.workflows.length });
+const agentRow = (a: ContextSnapshot["agents"][number]) => ({ id: a.id, name: a.name, classification: a.classification, project: a.project, status: a.status, trigger: a.trigger, lastRun: a.lastRun, ownedBy: a.ownedBy, workflows: a.workflows.length });
 
 // ---- prompt context --------------------------------------------------------------------------
 
@@ -249,16 +253,17 @@ export const TOOLS: ToolDef[] = [
   {
     name: "get_atlas_overview",
     title: "Atlas overview",
-    description: "Counts of projects, agents by status, workflows and open gaps, the latest changes and data freshness.",
+    description: "Counts of projects, professional AI agents by status, the whole workforce (agents, skills, automations, retired entries), workflows and open gaps, the latest changes and data freshness. agents.total counts professional agents only; catalogEntries is every catalog entry and is not a number of agents.",
     domain: "overview",
     input: obj({}),
     run: (_a, { snap }) => {
       const byStatus: Record<string, number> = {};
-      for (const a of snap.agents) byStatus[a.status] = (byStatus[a.status] ?? 0) + 1;
+      const pro = snap.agents.filter(isProfessional);
+      for (const a of pro) byStatus[a.status] = (byStatus[a.status] ?? 0) + 1;
       const gaps: Record<string, number> = {};
       for (const g of snap.gaps) gaps[g.severity] = (gaps[g.severity] ?? 0) + 1;
       return {
-        data: { projects: snap.projects, agents: { total: snap.agents.length, byStatus }, workflows: snap.workflows.length, gaps, latestChanges: snap.changes.slice(0, 5), liveSources: snap.sources.filter((x) => x.verification === "production").map((x) => x.label) },
+        data: { projects: snap.projects, agents: { total: pro.length, byStatus, catalogEntries: snap.agents.length }, workforce: { ...snap.workforce, verification: "repository", note: WORKFORCE_NOTE }, workflows: snap.workflows.length, gaps, latestChanges: snap.changes.slice(0, 5), liveSources: snap.sources.filter((x) => x.verification === "production").map((x) => x.label) },
         sources: ["catalog", "changelog", "audit"],
       };
     },
@@ -266,11 +271,12 @@ export const TOOLS: ToolDef[] = [
   {
     name: "list_agents",
     title: "List agents",
-    description: "Agents from the catalog with status, trigger, last run and owner. Filter by status, project or words.",
+    description: "Catalog entries with classification (agent, planned, skill, automation, retired), status, trigger, last run and owner. Filter by classification, status, project or words; classification \"professional\" lists only the professional AI agents (agent and planned).",
     domain: "agents",
-    input: obj({ status: { type: "string", enum: ["active", "idle", "paused", "attention", "retired"] }, project: { type: "string", maxLength: 80 }, query, ...page }),
+    input: obj({ classification: { type: "string", enum: ["professional", "agent", "planned", "skill", "automation", "retired"] }, status: { type: "string", enum: ["active", "idle", "paused", "attention", "retired"] }, project: { type: "string", maxLength: 80 }, query, ...page }),
     run: (a, { snap }) => {
-      let items = snap.agents.filter((x) => (!a.status || x.status === a.status) && (!a.project || x.project === a.project));
+      const cls = (x: ContextSnapshot["agents"][number]) => !a.classification || (a.classification === "professional" ? isProfessional(x) : x.classification === a.classification);
+      let items = snap.agents.filter((x) => cls(x) && (!a.status || x.status === a.status) && (!a.project || x.project === a.project));
       items = rank(items, a.query as string | undefined, (x) => `${x.name} ${x.purpose} ${x.capabilities.join(" ")}`);
       const p = paged(items.map(agentRow), a);
       return { data: p.items, page: p.page, sources: ["catalog"] };
@@ -536,6 +542,7 @@ export const TOOLS: ToolDef[] = [
         return {
           id: ag.id,
           name: ag.name,
+          classification: ag.classification,
           title: prof?.title ?? null,
           department: prof?.function?.name ?? null,
           objectives: prof?.objectives.map((o) => o.id) ?? [],

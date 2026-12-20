@@ -95,7 +95,8 @@ it("shows connected signals in the Observability Center and the document invento
   expect(ops).toContain("Observability Center");
   expect(ops).toContain('aria-label="Connected signals"');
   expect(ops).toContain("GitHub");
-  expect(ops).toContain("3 planned capabilities");
+  expect(ops).toContain("2 planned capabilities");
+  expect(ops).toContain('aria-label="Is Atlas working?"');
   const docs = grouped({ kind: "service", id: "financial:financial-planning" });
   expect(docs).toContain("Knowledge Repository");
   expect(docs).toContain('aria-label="Document inventory"');
