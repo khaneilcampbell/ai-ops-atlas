@@ -43,8 +43,17 @@ const ALL_PASSED = (sha256: string) => ({ sha256, passed: true, checks: { media:
 const DIR = "project files ai-ops-atlas/mkt-001/campaign/";
 const FLOW = "benjaire.com/digital/flow";
 
+// Khaneil approved all five delivered files on the thread's approval card (2026-12-20 20:32 UTC).
+// The approval names each file's sha256, so a re-render would need a new one.
+const APPROVED_AT = "2026-12-20T20:32:43Z";
+
 function pkg(p: Omit<CampaignPackage, "stage" | "qa" | "approval"> & { stage?: Stage }): CampaignPackage {
-  return { stage: "founder_approval", qa: p.sha256 ? ALL_PASSED(p.sha256) : null, approval: null, ...p };
+  return {
+    stage: "scheduled",
+    qa: p.sha256 ? ALL_PASSED(p.sha256) : null,
+    approval: p.sha256 ? { sha256: p.sha256, by: "Khaneil", at: APPROVED_AT } : null,
+    ...p,
+  };
 }
 
 export const CAMPAIGNS: readonly Campaign[] = [

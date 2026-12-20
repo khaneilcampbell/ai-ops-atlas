@@ -159,23 +159,26 @@ describe("brand profile and campaign MKT-001", () => {
     expect(contentProblems("Benjaire Flow, the inquiry system for service firms.")).toEqual([]);
   });
 
-  it("MKT-001: five packages waiting on Khaneil, $0 budget, nothing published", () => {
+  it("MKT-001: five packages approved by Khaneil and scheduled, $0 budget, nothing published", () => {
     const c = CAMPAIGNS.find((x) => x.id === "MKT-001")!;
-    expect(summarize(c)).toMatchObject({ packages: 5, waitingOnFounder: 5, published: 0, budgetUsd: 0, spendUsd: 0 });
+    expect(summarize(c)).toMatchObject({ packages: 5, waitingOnFounder: 0, published: 0, budgetUsd: 0, spendUsd: 0, byStage: { scheduled: 5 } });
     const ids = c.packages.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(c.packages.map((p) => p.sha256)).size).toBe(5);
     for (const p of c.packages as CampaignPackage[]) {
       expect(p.qa?.passed && p.qa.sha256 === p.sha256).toBe(true);
+      expect(p.approval).toMatchObject({ sha256: p.sha256, by: "Khaneil" });
       expect(p.durationS).toBeGreaterThanOrEqual(3);
       expect(contentProblems(`${p.title} ${p.hook} ${p.cta}`)).toEqual([]);
       expect(p.slot >= c.start && p.slot <= `${c.end}T23:59`).toBe(true);
     }
   });
 
-  it("nothing in MKT-001 can be published before Khaneil approves it", () => {
+  it("MKT-001 goes out by hand while no account is connected, and only the approved files", () => {
     for (const p of CAMPAIGNS[0].packages) {
-      expect(canPublish(input({ pkg: p })).mode).toBe("blocked");
+      expect(canPublish(input({ pkg: p, connection: notConnected("instagram") })).mode).toBe("manual");
+      expect(canPublish(input({ pkg: { ...p, approval: null } })).mode).toBe("blocked");
+      expect(canPublish(input({ pkg: { ...p, sha256: "f".repeat(64) } })).mode).toBe("blocked");
     }
   });
 });

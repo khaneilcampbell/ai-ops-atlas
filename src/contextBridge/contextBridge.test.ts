@@ -234,12 +234,12 @@ describe("MCP protocol", () => {
 });
 
 describe("get_marketing_status (ATLAS-MKT-001)", () => {
-  it("reports MKT-001 waiting on Khaneil with no invented metrics or handles", () => {
+  it("reports MKT-001 approved and scheduled with no invented metrics or handles", () => {
     const r = ok(runTool("get_marketing_status", { campaign: "MKT-001" }, snap, def, NOW));
     const d = r.data as { campaigns: { id: string; waitingOnFounder: number; published: number; packages: { approved: boolean }[] }[]; channels: unknown[]; team: { agent: string | null }[] };
     expect(d.campaigns).toHaveLength(1);
-    expect(d.campaigns[0]).toMatchObject({ id: "MKT-001", waitingOnFounder: 5, published: 0 });
-    expect(d.campaigns[0].packages.every((p) => !p.approved)).toBe(true);
+    expect(d.campaigns[0]).toMatchObject({ id: "MKT-001", waitingOnFounder: 0, published: 0 });
+    expect(d.campaigns[0].packages.every((p) => p.approved)).toBe(true);
     expect(d.channels).toEqual([]);
     expect(d.team).toHaveLength(7);
     expect(r.limitations.join(" ")).toMatch(/unavailable until an account is connected/);
