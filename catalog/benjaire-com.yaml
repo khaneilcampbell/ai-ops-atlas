@@ -389,6 +389,8 @@ agents:
         event: "Path to First Revenue (Khaneil, \"build on #742\"): after Khaneil approves the listing draft on a card, makes the launch files in the mission: Claude writes a printable 6-page product file and three listing images, and Orshot renders them (PDF template 57957, PNG template 53517). New grant design.render. Files only: nothing is listed, uploaded to a shop, posted or sent. Tested in the n8n sandbox (pinned runs 3457-3460); the live orchestrator change waits for Khaneil's OK"
       - at: 2026-12-19
         event: "ATLAS-INTEL-001 (Khaneil, 2026-12-19): her product research can run as a CrewAI crew on the Oracle cloud worker (mission template PRODUCT-INTEL-001). Rebuilt the same day at Khaneil's ask with the six specialists of the old commerce pipeline's brand crew inside her crew (niche scout, market analyst, brand strategist, visual director, copy and SEO, launch planner), as internal CrewAI agents, not Atlas agents. Khaneil's card added the free Gemini grant (public pages only, at most 12 calls a day, one six-call run plus a retry, $0). Only a $0 test run with scripted answers has happened; no live run yet. Off until the site and worker switches (ATLAS_CREW_RUNTIME) are on and the Oracle VM is running. Nothing is listed, published, paid or sent"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Creative Director (rendering runs as a scripted pipeline under her brief) role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0) is waiting on that approval"
     permissions:
       - 'Atlas missions: free Gemini (intelligence.gemini_free, added 2026-12-19 by Khaneil''s card) for the CrewAI product research only: public pages, at most 12 calls a day, $0, through the Atlas gateway. No live call yet'
       - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
@@ -1680,6 +1682,8 @@ agents:
         event: "Path to First Revenue (ATLAS-008, Khaneil's OK): customer requirements now use web search (at most 5 searches) for public reviews and questions, and run after Leila's shortlist, reading it. Before this the step had no evidence and could only guess"
       - at: 2026-12-17
         event: "Path to First Revenue (Khaneil, \"lets work on 5\"): after Khaneil picks the product on a card, drafts its launch materials in the mission: the Etsy listing, AI disclosure, product file plan, a 30-day checklist and outreach drafts (n8n Mission Orchestrator 8827f56c, pinned test 3455). Drafts only: nothing is listed, posted or sent. No new permission"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Social Media Operations Specialist role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0) is waiting on that approval"
     permissions:
       - 'Atlas missions: Claude drafts of customer requirements inside Atlas, with web search for public reviews and questions (added 2026-12-16), no outside writes (AGENT_GRANTS)'
       - Otherwise none of its own; it acts through the permissions listed on each automation it owns
@@ -2076,6 +2080,8 @@ agents:
         event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
       - at: 2026-12-19
         event: "ATLAS-INTEL-001 (Khaneil, 2026-12-19): leads Atlas's first two-agent CrewAI crew with Connor Walsh on the Oracle cloud worker (mission template OPS-CREW-001: operations review, Connor's security review, action plan for Khaneil). Read-only. Khaneil's card allowed counts and states that Atlas computes from its own records to go to free Gemini. Only a $0 test run with scripted answers so far; no live run"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Marketing Performance Analyst role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0) is waiting on that approval"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM

@@ -930,6 +930,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Documentation Lead became Knowledge Engineer, in the Engineering & Release team. Its id, desk and building are unchanged"
       - at: 2026-12-05
         event: "Khaneil picked a docs drift check as its job. n8n draft Atlas · Docs drift check (kuVxMiuuUUZ5j5JG, from ops/docs-drift) read 76 docs on main by hand (run 1950): 617 paths checked, 8 no longer exist; report saved to the Output Library. Draft until Khaneil publishes it"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Brand and Quality Assurance Specialist role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0) is waiting on that approval"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:

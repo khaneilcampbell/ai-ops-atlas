@@ -38,7 +38,7 @@ describe("repository snapshot", () => {
 describe("tools", () => {
   it("defines only the listed read-only tools, with strict object inputs", () => {
     expect(TOOLS.map((t) => t.name).sort()).toEqual(
-      ["get_agent_competencies", "get_agent_intelligence", "get_agent_performance", "get_architecture", "get_atlas_data_freshness", "get_atlas_overview", "get_bridge_status", "get_commercial_metrics", "get_development_history", "get_mission_status", "get_execution_summary", "get_intelligence_reports", "get_mac_snapshot", "get_system_health", "get_workflow_health", "get_production_gaps", "get_prompt_context", "get_strategic_goals", "get_ui_context", "list_agents", "list_workflows", "search_memory"].sort(),
+      ["get_agent_competencies", "get_agent_intelligence", "get_agent_performance", "get_architecture", "get_atlas_data_freshness", "get_atlas_overview", "get_bridge_status", "get_commercial_metrics", "get_development_history", "get_mission_status", "get_execution_summary", "get_intelligence_reports", "get_mac_snapshot", "get_marketing_status", "get_system_health", "get_workflow_health", "get_production_gaps", "get_prompt_context", "get_strategic_goals", "get_ui_context", "list_agents", "list_workflows", "search_memory"].sort(),
     );
     for (const t of TOOLS) expect(t.input.additionalProperties).toBe(false);
   });
@@ -230,5 +230,18 @@ describe("MCP protocol", () => {
     expect(JSON.stringify(c.log[0].args)).not.toContain("ghp_");
     expect(c.log[0].bytes).toBeGreaterThan(0);
     expect(c.log[1]).toMatchObject({ tool: "get_strategic_goals", ok: false, code: "domain_disabled" });
+  });
+});
+
+describe("get_marketing_status (ATLAS-MKT-001)", () => {
+  it("reports MKT-001 waiting on Khaneil with no invented metrics or handles", () => {
+    const r = ok(runTool("get_marketing_status", { campaign: "MKT-001" }, snap, def, NOW));
+    const d = r.data as { campaigns: { id: string; waitingOnFounder: number; published: number; packages: { approved: boolean }[] }[]; channels: unknown[]; team: { agent: string | null }[] };
+    expect(d.campaigns).toHaveLength(1);
+    expect(d.campaigns[0]).toMatchObject({ id: "MKT-001", waitingOnFounder: 5, published: 0 });
+    expect(d.campaigns[0].packages.every((p) => !p.approved)).toBe(true);
+    expect(d.channels).toEqual([]);
+    expect(d.team).toHaveLength(7);
+    expect(r.limitations.join(" ")).toMatch(/unavailable until an account is connected/);
   });
 });

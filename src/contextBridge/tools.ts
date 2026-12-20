@@ -7,6 +7,7 @@ import { DATA_NOTICE, sanitize, type Flag } from "./safety";
 import { check, type Obj, type Schema } from "./schema";
 import { liveGaps, workflowDiscrepancies } from "./live";
 import { professionalProfile } from "../organization/brief";
+import { BRAND, CAMPAIGNS, MARKETING_TEAM, PLATFORMS, summarize } from "../growth/marketing";
 import { PROTOCOL_VERSIONS_LIST, REDACTION_POLICY_VERSION } from "./versions";
 import { evidenceOf, FRESHNESS_MINUTES, freshnessOf, type Evidence, type Freshness } from "./evidence";
 import type { ContextSnapshot, SourceRef } from "./types";
@@ -494,6 +495,26 @@ export const TOOLS: ToolDef[] = [
       const c = snap.live.commerce;
       if (!c) return { ...fail("get_commercial_metrics", "not_available", "The payment ledger did not answer.", reasonOf(snap, "commerce") ?? NOT_LIVE) };
       return { data: c, sources: ["commerce"], limitations: c.missingReason ? [c.missingReason] : [] };
+    },
+  },
+  {
+    name: "get_marketing_status",
+    title: "Marketing campaigns (Benjaire)",
+    description: "Benjaire's marketing campaigns from the repository: each content package's stage (Idea to Performance review), whether Khaneil approved it, its slot and call to action; budget and recorded spend; the marketing team's roles; which social platforms are connected. No performance numbers are invented: until an account is connected every metric is unavailable.",
+    domain: "commerce",
+    input: obj({ campaign: { type: "string", maxLength: 40 } }),
+    run: (a) => {
+      const list = CAMPAIGNS.filter((c) => !a.campaign || c.id === a.campaign);
+      return {
+        data: {
+          campaigns: list.map((c) => ({ ...summarize(c), objective: c.objective, packages: c.packages.map((p) => ({ id: p.id, title: p.title, format: p.format, stage: p.stage, approved: !!p.approval, slot: p.slot, platforms: p.platforms, cta: p.cta, aiAssisted: p.aiAssisted })) })),
+          team: MARKETING_TEAM.map((r) => ({ role: r.title, agent: r.agent })),
+          channels: BRAND.channels,
+          platforms: Object.entries(PLATFORMS).map(([id, r]) => ({ id, label: r.label, connected: BRAND.channels.some((c) => c.platform === id), unreviewed: r.unreviewed })),
+        },
+        sources: ["marketing"],
+        limitations: ["Repository record: approvals and posts made since the last merge are not shown", "Views, clicks and sales are unavailable until an account is connected"],
+      };
     },
   },
   {

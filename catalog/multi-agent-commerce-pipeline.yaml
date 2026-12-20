@@ -1320,6 +1320,8 @@ agents:
         event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Sofia sets the business requirements and consolidates the recommendation and roadmap; the separate pricing step moved into Andre's unit economics. Dry run only for these steps"
       - at: 2026-12-16
         event: "Path to First Revenue: the business requirements step became Khaneil's confirm card (he set them in his Dec 16 directive and no live n8n step writes them), so the research can run live. Sofia still consolidates the recommendation and roadmap (dry run only)"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Marketing Strategist role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0) is waiting on that approval"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
