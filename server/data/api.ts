@@ -4,9 +4,11 @@
 //   /api/hooks/data/*  n8n and agents, each with its own key from ATLAS_DATA_KEYS (checked here)
 //   /api/hooks/data-overview  the Mac app, with its website sync key: GET overview only (read-only)
 //   /api/hooks/app/<read>  the Mac app's other owner reads (appReadRoute: health, memory counts,
-//                          one agent's memory, the Memory center, Ask Memory, revenue), same key, GET only
+//                          one agent's memory, the Memory center, Ask Memory, revenue,
+//                          the cloud worker), same key, GET only
 //
 //   GET  status                       is the database set up and reachable (no secrets, no rows)
+//   GET  runtime                      the Oracle Cloud worker: heartbeats, vitals, job counts (Khaneil only)
 //   GET  overview                     recent runs, pending approvals, linked records (Khaneil only)
 //   GET  context?project=|goal=|task=&q=&limit=   a limited set of related records for one job
 //   GET  records/<table>/<id>         one record
@@ -109,9 +111,10 @@ import { academyActor, academyReady, ACADEMY_NOT_MIGRATED, agentEvidence, assess
 import { closeReplacedTasks, readTaskTriage } from "./taskTriage";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
+import { runtimeStatus, type RuntimeEnv } from "../runtime/queue";
 import type { OutputsEnv } from "../outputs";
 
-export interface DataEnv extends DbEnv, SalesEnv {
+export interface DataEnv extends DbEnv, SalesEnv, RuntimeEnv {
   /** The live feed (D1 atlas-live): successful writes add a change notice there (server/changes.ts). */
   LIVE?: D1;
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
@@ -273,6 +276,7 @@ const APP_READS: Record<string, string> = {
   "memory/search": "memory/search",
   "memory/intake": "memory/intake",
   revenue: "commerce-payments",
+  runtime: "runtime",
 };
 const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -453,6 +457,8 @@ function routeOf(method: string, p: string[]): Route | null {
   const [a, b, c, d] = p;
   if (method === "GET" && a === "status" && !b) return { name: "status", run: async ({ db, env }) => ok(await statusOf(env, db)) };
   if (method === "GET" && a === "overview" && !b) return { name: "overview", ownerOnly: true, run: overview };
+  // The Oracle Cloud worker's heartbeats and job counts for the Cloud worker card (server/runtime/queue.ts).
+  if (method === "GET" && a === "runtime" && !b) return { name: "runtime", ownerOnly: true, run: async ({ db, env }) => ok(await runtimeStatus(db, env, Date.now())) };
   if (method === "GET" && a === "health" && !b) return { name: "health", ownerOnly: true, run: async ({ db, url }) => ok(await dataHealth(db, { windowHours: windowHoursOf(url.searchParams.get("hours")) })) };
   if (method === "GET" && a === "context" && !b) return { name: "context", run: context };
   if (a === "records" && b && isFactTable(b)) {

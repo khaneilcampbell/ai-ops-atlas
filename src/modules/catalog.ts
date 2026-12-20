@@ -75,6 +75,7 @@ const TYPES: AtlasModuleType[] = [
     id: "infrastructure-control-tower", version: V, name: "Infrastructure Control Tower", productDistrict: "infrastructure-engineering",
     description: "Hosting, deployments and infrastructure health.",
     capabilities: [
+      on("cloud-worker", "Cloud worker", "src/infra/cloudWorker.ts useCloudWorker"),
       on("hosts", "Hosting inventory", "src/infra/hosts.ts HOSTS"),
       on("deploys", "Deployment overview", "src/infra/deploys.ts useHostDeploys"),
       on("incidents", "Infrastructure incidents", "src/infra/incidents.ts infraIncidents"),
@@ -161,7 +162,7 @@ const TYPES: AtlasModuleType[] = [
   {
     id: "observability-center", version: V, name: "Observability Center", productDistrict: "data-intelligence",
     description: "Logs, metrics and traces from connected systems.",
-    capabilities: [on("signals", "Connected signal health", "src/observability/signals.ts signalRows"), later("metrics", "Metrics"), later("logs", "Logs"), later("traces", "Traces")],
+    capabilities: [on("signals", "Connected signal health", "src/observability/signals.ts signalRows"), on("metrics", "Mission, department and export metrics", "src/observability/missionMetrics.ts orgMetrics, server/observability/summary.ts"), later("logs", "Logs"), later("traces", "Traces (Langfuse copy, off until set up)")],
     connectors: ["github", "live-feed", "agent-feed", "atlas-intel", "usage-sync", "n8n", "github-security"], views: ["activity"], actions: [], permissions: [],
   },
   {

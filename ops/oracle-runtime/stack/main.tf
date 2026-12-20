@@ -237,8 +237,9 @@ locals {
   worker_cpus        = local.is_micro ? "0.9" : "1.5"
   swap_gb            = local.is_micro ? 2 : 0
   # Each build (shape and crew setting) gets its own host name, so the new VM can start next to the old one
-  # during a rebuild (below): runtime01 Micro, runtime02 A1, runtime03 Micro with crew, runtime04 A1 with crew.
-  hostname_label = format("runtime%02d", (local.is_micro ? 1 : 2) + (var.crew_runtime ? 2 : 0))
+  # during a rebuild (below): runtime01 Micro, runtime02 A1, runtime03 Micro with crew, runtime04 A1 with crew,
+  # then 4 higher for each rebuild number (rebuild 1 with Micro and crew is runtime07).
+  hostname_label = format("runtime%02d", (local.is_micro ? 1 : 2) + (var.crew_runtime ? 2 : 0) + 4 * var.rebuild)
   # CrewAI jobs (ATLAS-INTEL-001) need the larger image with Python and CrewAI. Off unless crew_runtime is true.
   worker_dockerfile = var.crew_runtime ? "ops/oracle-runtime/worker/Dockerfile.crew" : "ops/oracle-runtime/worker/Dockerfile"
 }
@@ -247,8 +248,11 @@ locals {
 # VM boots, so either one replaces the VM. With create_before_destroy below, the new VM is built first and the
 # old one is removed only once that worked: if Oracle has no capacity, Apply fails and the running worker is left
 # exactly as it was. Two Micro VMs side by side are inside Always Free (2 Micro instances, 2 x 100 GB = 200 GB).
+# Raising var.rebuild builds a fresh VM with nothing else changed (it boots from the newest main and gets its own
+# host name). Adding rebuild here changes the input once, so the first Apply of this version rebuilds the VM: set
+# rebuild to 1 for it, or the new VM's host name clashes with the running one and Apply stops before any change.
 resource "terraform_data" "shape" {
-  input = { shape = var.shape, crew_runtime = var.crew_runtime }
+  input = { shape = var.shape, crew_runtime = var.crew_runtime, rebuild = var.rebuild }
 }
 
 data "oci_core_images" "ubuntu" {

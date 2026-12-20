@@ -1,0 +1,24 @@
+/* Observability Center Journey (layout A, Khaneil picked 2026-12-18). Lives in the building's side panel,
+   so it stacks: three answers, five numbered steps, folded details. */
+.ob-card { border: 1px solid var(--sage-200); border-radius: var(--radius-sm); padding: 10px 12px; margin: 8px 0 12px; background: var(--white); }
+.ob-title { font-family: var(--serif); font-weight: 500; font-size: var(--text-xl); margin: 2px 0 8px; }
+.ob-answers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 10px; }
+.ob-answer { background: var(--sage-100); border-radius: var(--radius-sm); padding: 8px 10px; min-width: 0; }
+.ob-answer .q { color: var(--ink-3); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
+.ob-answer .num { font-family: var(--serif); font-size: var(--text-xl); font-weight: 600; margin: 1px 0; }
+.ob-answer .why { color: var(--ink-2); font-size: var(--text-sm); }
+.ob-answer.good .num { color: var(--good); }
+.ob-answer.warn .num { color: var(--gold-deep); }
+.ob-answer.bad .num { color: var(--bad); }
+.ob-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ob-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-top: 1px solid var(--sage-200); font-size: var(--text-sm); }
+.ob-steps li:first-child { border-top: 0; }
+.ob-steps .n { width: 20px; height: 20px; border-radius: 10px; background: var(--gold-soft); color: var(--gold-deep); font-weight: 700; font-size: var(--text-xs); display: flex; align-items: center; justify-content: center; }
+.ob-steps .text { color: var(--ink-2); overflow-wrap: anywhere; }
+.ob-pill { display: inline-block; margin-left: 6px; font-size: var(--text-xs); padding: 1px 7px; border-radius: 9px; background: var(--sage-200); color: var(--ink-3); }
+.ob-pill.warn { background: var(--gold-soft); color: var(--gold-deep); }
+.ob-details { border-top: 1px solid var(--sage-200); margin-top: 8px; padding-top: 8px; }
+.ob-details summary { cursor: pointer; color: var(--gold-deep); font-weight: 600; font-size: var(--text-sm); }
+.ob-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); margin-top: 6px; }
+.ob-table th { text-align: left; font-weight: 500; color: var(--ink-3); border-bottom: 1px solid var(--sage-200); padding: 4px 3px; }
+.ob-table td { padding: 4px 3px; border-bottom: 1px solid var(--sage-100); }
