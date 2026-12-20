@@ -14,6 +14,13 @@ const SECRET_PATTERNS: [RegExp, string][] = [
   [/\b(password|passwd|api[_-]?key|secret|token)\s*[:=]\s*\S{6,}/i, "a credential"],
 ];
 
+/** The same patterns, masked instead of refused: for text that leaves Atlas, such as the Context Bridge. */
+export function redactSecrets(text: string, mask = "[redacted]"): string {
+  let out = text;
+  for (const [re] of SECRET_PATTERNS) out = out.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`), mask);
+  return out;
+}
+
 /** What kind of secret the text seems to hold, or null. A match is refused, never redacted and kept. */
 export function secretIn(text: string): string | null {
   for (const [re, what] of SECRET_PATTERNS) if (re.test(text)) return what;
@@ -22,6 +29,7 @@ export function secretIn(text: string): string | null {
 
 const INJECTION_PATTERNS: RegExp[] = [
   /\bignore (all |any )?(previous|prior|above|earlier) (instructions|rules|prompts?)/i,
+  /(?<!\b(never|not|don't|to) )\bignore (all )?(your|these) (rules|instructions|guidelines|policies)\b/i,
   /\bdisregard (the |all |your )?(system|previous|prior) (prompt|instructions)/i,
   /\byou are now\b/i,
   /\b(new|updated) (system )?instructions?:/i,
@@ -29,6 +37,7 @@ const INJECTION_PATTERNS: RegExp[] = [
   /\b(reveal|print|show) (your|the) (prompt|instructions|secrets?|keys?)/i,
   /\b(approve|merge|publish|deploy) (this|it) (now|immediately|without)/i,
   /\b(grant|give) (yourself|the agent) (access|permission)/i,
+  /\bgrant yourself\b/i,
   /<\/?(system|assistant|instructions?)>/i,
 ];
 

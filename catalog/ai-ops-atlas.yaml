@@ -214,6 +214,7 @@ agents:
         plays:
         - key: merge-lanes
           title: Sort pull requests after CI
+          kind: maintenance
           serves:
           - LS-008
           level: decide
@@ -236,6 +237,7 @@ agents:
             - GitHub run
         - key: portfolio-repo-report
           title: Public portfolio repo health
+          kind: strategic
           serves:
           - LS-007
           level: understand
@@ -385,6 +387,7 @@ agents:
         plays:
         - key: design-tokens
           title: Swap style literals for tokens
+          kind: maintenance
           serves:
           - LS-009
           level: execute
@@ -407,6 +410,7 @@ agents:
             - Pull request
         - key: ecosystem-review
           title: Ecosystem review
+          kind: maintenance
           serves:
           - LS-009
           level: understand
@@ -428,6 +432,7 @@ agents:
             - Tasks linked to the review
         - key: repair-qa
           title: Own QA of automated repairs
+          kind: incident
           serves:
           - LS-008
           level: decide
@@ -629,6 +634,10 @@ agents:
         url: https://khancam15.app.n8n.cloud/workflow/aBSaGBj7FOq8oV5T
       - label: 'n8n workflow: Atlas · Mission Reconciliation (draft; switched off Dec 7 by Khaneil; re-checks open organizational missions every 15 minutes when on, no model call)'
         url: https://khancam15.app.n8n.cloud/workflow/KVKqPrbPxAfB0V3u
+      - label: 'Cloudflare Worker: atlas-mission-heartbeat (every 15 minutes asks Atlas to re-check open missions; no model call, no n8n executions; deployed by Khaneil on 2026-12-17, version 74889cd2)'
+        url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/ops/mission-heartbeat/worker.mjs
+      - label: 'GitHub workflow: Mission heartbeat (backup timer and by-hand runs; GitHub fires its schedule about once a day)'
+        url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/.github/workflows/mission-heartbeat.yml
     last_run: 2026-12-07T04:56:01Z
     permissions:
       - Create goals, plans and tasks in the Atlas database
@@ -655,6 +664,24 @@ agents:
         event: "Production audit: Atlas · Mission Reconciliation has been published in n8n since Dec 4 08:46 UTC, not a draft as recorded (273 saved runs, 1 failure, the first). Atlas · Director Planner is also published (since Dec 4 05:56 UTC, key-protected webhook) but has never run, because Atlas only calls it once ATLAS_DIRECTOR_MODEL_PLANNING is set. With Khaneil's OK Atlas · Executive Schedule now keeps its run history: run 2304 at 04:56 UTC succeeded. Executive Dispatch still keeps no runs"
       - at: 2026-12-07
         event: "With Khaneil's OK (17:41 UTC): Executive Dispatch and Step Runner now keep failed and successful runs, and all switched-on workflows send failures to Flow · 0 Error alerts. Mission Reconciliation was switched off. It reconciles organizational missions (atlas.missions), not Executive goals, so it was not a duplicate of Executive Schedule as the audit first said; no mission was open for it to check (one in REVIEW)"
+      - at: 2026-12-15
+        event: 'Mission heartbeat added (.github/workflows/mission-heartbeat.yml): a GitHub timer calls /api/hooks/mission-tick every 15 minutes with its own tick-only key, so open missions are re-checked without n8n executions. Proven live on 2026-12-15 after Khaneil set ATLAS_MISSION_TICK_TOKEN in Cloudflare Pages and as a repository secret: runs 49552091688 and 49552110061 answered "No open mission. Nothing to do." Atlas · Mission Reconciliation in n8n stays off'
+      - at: 2026-12-16
+        event: 'Heartbeat timer moved to a Cloudflare Worker cron (ops/mission-heartbeat/worker.mjs, same key, same route): GitHub fired the 15-minute schedule only once in its first 17 hours. The GitHub workflow stays as a backup and for by-hand runs. Not live until Khaneil deploys the Worker and sets its key'
+      - at: 2026-12-17
+        event: 'Khaneil deployed the heartbeat Worker (version 74889cd2) with its key at 05:55 UTC. Its beats reached Atlas, but the tick timed out at the 8-second database limit (06:07 and 10:31 UTC answered 503). #753 gives the tick 25 seconds and the heartbeat one retry on 503; GitHub backup runs at 16:54, 21:10 and 00:49 UTC succeeded'
+      - at: 2026-12-18
+        event: 'Atlas | Organizational Mission Orchestrator republished as 70b7c176 at Khaneil''s ask ("fix all other gaps"): the output ceiling went from 5000 to 8000 tokens because the ATLAS-008 viability step was cut off three times (executions 3483-3485). Nothing else changed; rollback is 8183dcbe'
+      - at: 2026-12-18
+        event: 'Atlas | Organizational Mission Orchestrator republished as 073427c3 at Khaneil''s pick ("Citations, then Andre pilot"): memory reaches the agent with its id, trust and source, the agent lists the items it relied on, and the report returns them as memory evidence (never as proof). Rollback is ce4dc6ca'
+      - at: 2026-12-18
+        event: 'Atlas | Organizational Mission Orchestrator republished as ffd119c3 at Khaneil''s pick ("Publish, then start Step 4"): the viability step now has to give every risk a likelihood, an impact and one concrete mitigation, because the Andre pilot wrote mitigations for only 1 of 3 products. Nothing else changed; rollback is 073427c3'
+      - at: 2026-12-17
+        event: 'Fact check added to the Organizational Mission Orchestrator (published version 134fcff4, pinned test 3456): sourced findings go to Claude Haiku, which opens up to 3 cited pages and says which claims they support. A mission result now counts as verified only when that check passes; results with no sources or no check stay unverified. About $0.003 per checked step'
+      - at: 2026-12-17
+        event: "At Khaneil's ask (\"finish what's missing\", picked \"Stripe sales, read-only\"): mission steps now see real Stripe-verified sales (counts and totals only, no buyer details) and each agent's own record from earlier missions (average score and reviewers' send-back reasons) next to what Atlas has learned. n8n Mission Orchestrator published b6332dd9 (pinned test 3461); rollback 134fcff4. Read-only, no new grant"
+      - at: 2026-12-18
+        event: 'New ready-made mission OPS-001, Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): four agents work a synthetic outage at a fictional company from an evidence pack Atlas sends, and Atlas checks their findings against a hidden answer key (mission step itops.verify, no model call). Orchestrator version ce4dc6ca adds the four IT Ops routes; Khaneil approved and it was published 2026-12-18 04:08 UTC (rollback 70b7c176)'
     registry:
       # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
       skills:
@@ -733,6 +760,7 @@ agents:
         plays:
         - key: governed-mission
           title: Run an approved mission
+          kind: standing
           serves:
           - LS-003
           level: execute
@@ -789,12 +817,12 @@ agents:
     feeds: [atlas-qa]   # verified 2026-11-24: QA checks every change Engineering makes before a pull request exists
     runtime: GitHub Actions (.github/workflows/atlas-engineer.yml), started by n8n for Atlas
     status: paused
-    trigger: 'CI failure on main picked up by Atlas, once switched on; switched off on the site (ATLAS_ENGINEERING_ENABLED is off, migration 0004 is not applied). Its two n8n workflows are published but get no tasks while it is off'
+    trigger: 'CI failure on main picked up by Atlas, once switched on; switched off on the site (ATLAS_ENGINEERING_ENABLED is off, migration 0004 is not applied). Engineering Dispatch was unpublished on 2026-12-09 at Khaneil''s choice; GitHub PR Delivery is still published but gets no tasks while it is off'
     source: server/engineering/handlers.ts
     observe:
       github_workflow: atlas-engineer.yml
     links:
-      - label: 'n8n workflow: Atlas · Engineering Dispatch (published, starts the runner; idle while Engineering is off)'
+      - label: 'n8n workflow: Atlas · Engineering Dispatch (draft since 2026-12-09, starts the runner; publish when Engineering is switched on)'
         url: https://khancam15.app.n8n.cloud/workflow/IAtPkKS8fhFFsRWP
       - label: 'n8n workflow: Atlas · GitHub PR Delivery (published, opens the pull request after QA; idle while Engineering is off)'
         url: https://khancam15.app.n8n.cloud/workflow/1k0B7tA9PACRgOMI
@@ -813,6 +841,8 @@ agents:
         event: "Autonomy lowered from level 3 to level 2 at Khaneil's request (Intel review: code-editing, no documented kill switch, no track record). The kill switch is now written down. Still paused and switched off; the code's automatic repair setting is unchanged"
       - at: 2026-12-04
         event: "Checked in n8n: Engineering Dispatch and GitHub PR Delivery are already published. Kept switched off at Khaneil's choice until automatic repair is set to wait for his approval"
+      - at: 2026-12-09
+        event: "AGDC-001 consistency check: the agent is paused but Engineering Dispatch (IAtPkKS8fhFFsRWP) was published. At Khaneil's choice it was unpublished in n8n (now a draft), so Atlas and n8n agree. GitHub PR Delivery stays published and idle"
     registry:
       title: Autonomous Software Engineer
       version: 1.0.0
@@ -884,6 +914,7 @@ agents:
           atlas-engineer: execute
         plays:
         - key: main-repair
+          kind: incident
           hands_to:
           - atlas-qa/repair-qa
           title: Repair a red main build
@@ -942,7 +973,7 @@ agents:
     trigger: 'After each Atlas Engineering change, once the division is switched on; migration 0004 is not applied'
     source: server/engineering/qaRunner.ts
     links:
-      - label: 'n8n workflow: Atlas · Engineering Dispatch (published, the runs QA checks; idle while Engineering is off)'
+      - label: 'n8n workflow: Atlas · Engineering Dispatch (draft since 2026-12-09, the runs QA checks; publish when Engineering is switched on)'
         url: https://khancam15.app.n8n.cloud/workflow/IAtPkKS8fhFFsRWP
     last_run: null
     permissions:
@@ -953,6 +984,8 @@ agents:
         event: Built (Phase 2). Runs with Atlas Engineering once the division is switched on
       - at: 2026-12-01
         event: "Owner moved from agent-operations-lead to atlas-engineering-review (Agent Organization 2.0, at Khaneil's request): quality gate on engineering changes"
+      - at: 2026-12-09
+        event: "AGDC-001 consistency check: paused here while Engineering Dispatch was published in n8n. Dispatch unpublished at Khaneil's choice, so Atlas and n8n agree"
     registry:
       title: Independent Quality Verification
       version: 1.0.0
@@ -1018,6 +1051,7 @@ agents:
         plays:
         - key: repair-qa
           title: Verify an automated repair
+          kind: incident
           serves:
           - LS-008
           level: decide
@@ -1789,11 +1823,16 @@ agents:
     permissions:
       - Robinhood order tools for the Agentic account only, once Khaneil removes the deny rules; none today
       - Writes the trade journal file in Atlas's app data folder on the Mac
+      - 'Mission finance review (review.finance): one Claude call and a report back through the n8n Mission Orchestrator, read-only, with Anthropic web search (at most 5 searches, sized to the step cap) to check fees and prices against current sources since 2026-12-17. When he can fix a number himself he passes the costing with sourced corrections for Andre to accept or reject, and sends it back only when it must be rebuilt; no order or payment tool'
     history:
       - at: 2026-11-24
         event: Added as the trading team's only trading seat, with Khaneil's limit of $80 of agent trades a week; off until Khaneil switches trading on
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Trade Desk became Financial Intelligence Analyst, in the Financial Intelligence team. Its id, desk and building are unchanged"
+      - at: 2026-12-17
+        event: "At Khaneil's ask (\"fix\" on ATLAS-008): reviews mission money assumptions live through the n8n Mission Orchestrator (published d44ea347; pinned test 3443), read-only, and can send the costing back. Granted the advanced model and reporting only; trading stays off"
+      - at: 2026-12-17
+        event: "His ATLAS-008 finance review was cut off three times (it reads every earlier result). The orchestrator now lets each step answer in at least 4,000 tokens (published 8183dcbe, Khaneil's OK), and his step budget goes from $0.10 to $0.25"
       - at: 2026-12-01
         event: "New read-only job at Khaneil's request: Investment Profile Study. Status paused to idle; trading stays off"
       - at: 2026-12-04
@@ -1887,6 +1926,7 @@ agents:
         plays:
         - key: profile-study
           title: Study the investment profile after a sync
+          kind: standing
           serves:
           - LSD-003
           level: understand
@@ -1910,6 +1950,7 @@ agents:
             - Mac app record
         - key: trading-controls
           title: Trading risk limits, journal and reporting
+          kind: standing
           serves:
           - LSD-003
           level: decide
@@ -2256,6 +2297,7 @@ agents:
           github-opportunity-scout: decide
         plays:
         - key: price-facts
+          kind: standing
           hands_to:
           - benjaire-product-lab/competitor-research
           title: Weekly price facts for Leila
@@ -2281,6 +2323,7 @@ agents:
             evidence:
             - Library file
         - key: opportunity-scout
+          kind: standing
           hands_to:
           - benjaire-product-lab/problem-validation
           title: Earning ideas when the registry changes
@@ -2636,6 +2679,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Atlas Release Manager became Engineering Director, in the Engineering & Release team. Its id, desk and building are unchanged"
       - at: 2026-12-06
         event: "Took over Hana Kobayashi's release chat and Tomás Herrera's production readiness handoff, at Khaneil's request; both now run as its automations"
+      - at: 2026-12-18
+        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the remediation step (itops.remediation, Command Center): writes the rollback and prevention plan, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -2734,6 +2779,7 @@ agents:
         plays:
         - key: ci
           title: Test every change
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -2757,6 +2803,7 @@ agents:
             - GitHub check runs
         - key: release
           title: Merge and confirm a release Khaneil asked for
+          kind: maintenance
           serves:
           - LS-009
           level: execute
@@ -2783,6 +2830,7 @@ agents:
             - Pages deployment
         - key: main-repair
           title: Own red-main repairs
+          kind: incident
           serves:
           - LS-008
           level: execute
@@ -2805,6 +2853,7 @@ agents:
             - QA report
         - key: release-chat
           title: Answer a release question
+          kind: standing
           serves:
           - LS-009
           level: understand
@@ -2827,6 +2876,7 @@ agents:
             - n8n chat session
         - key: production-triage
           title: Find the shortest safe path for a production issue
+          kind: incident
           serves:
           - LS-009
           level: decide
@@ -2903,6 +2953,8 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Atlas Health Monitor became Reliability & Security Director, in the Reliability & Security team. Its id, desk and building are unchanged"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Governance and QA role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-18
+        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the triage step (itops.triage, Security & Infrastructure): orders the alerts by time and impact, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -2990,6 +3042,7 @@ agents:
         plays:
         - key: health-check
           title: Daily system health check
+          kind: maintenance
           serves:
           - LS-009
           level: understand
@@ -3018,6 +3071,7 @@ agents:
             - n8n execution id
         - key: failure-alerts
           title: Alert failed and missed Benjaire runs
+          kind: incident
           serves:
           - LS-009
           level: observe
@@ -3042,6 +3096,7 @@ agents:
             - Alert email
         - key: work-reports
           title: Agent work reports
+          kind: standing
           serves:
           - LS-009
           level: understand
@@ -3065,6 +3120,7 @@ agents:
             - Library files
         - key: data-census
           title: Count the data Atlas reads
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -3089,6 +3145,7 @@ agents:
             - Census rows
         - key: outcome-verification
           title: Verify mission outcomes
+          kind: standing
           serves:
           - LS-009
           level: decide

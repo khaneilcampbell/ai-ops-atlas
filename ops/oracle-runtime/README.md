@@ -1,0 +1,73 @@
+# Atlas cloud runtime on Oracle Cloud (Always Free)
+
+Oracle runs Atlas work while Khaneil's Macs are off. Atlas stays in charge: missions, approvals, grants,
+budgets and the emergency stop live on the Atlas site. The Oracle VM only pulls approved tasks, runs them,
+and reports back over outbound HTTPS. Design and audit: project file
+`ai-ops-atlas/oracle-cloud-runtime/Atlas-Oracle-Cloud-Phase-1.pdf` (approved by Khaneil 2026-12-18).
+
+| Folder | What |
+| --- | --- |
+| `stack/` | Terraform for Oracle Resource Manager: compartment `atlas`, network with no internet ingress, Bastion, Vault + key + one secret, private backup bucket (Oracle-managed encryption), one Always Free VM (small AMD Micro by default, or Ampere A1), access policy, $1 budget alert |
+| `host/` | Installed on the VM: `fetch-secrets.sh` (key from Vault with the VM's own identity) and the systemd service |
+| `compose.yaml` | The one worker container: no ports, no Docker socket, read-only, capped at 4 GB and 1.5 CPUs (640 MB and 0.9 on Micro) |
+| `worker/` | The worker: heartbeat every 5 min with measured CPU, memory, disk and network; claims at most 2 jobs; runs each with a time limit; reports; drains on stop. No npm dependencies |
+
+## How work reaches it
+The mission engine routes work kinds in `src/missions/adapters.ts` `RUNTIME_ADAPTERS` to `atlas.runtime_jobs`
+(migration 0023) only while a worker has sent a heartbeat in the last 30 minutes; otherwise the task is
+marked unavailable before anything is sent. The worker claims through `/api/hooks/runtime/claim`, reads only
+the records the site picks for that job (`context`), and reports (`report`); the site turns the report into
+the engine's own message with the attempt's one-time nonce, which the worker never sees. First work kind:
+`operations.cloud_review` (Andre, mission template CLOUD-001), no model call.
+
+## Always Free facts this relies on (Oracle docs, read 2026-12-18)
+- Ampere A1: 2 OCPUs and 12 GB in total since June 15, 2026. The stack refuses anything larger. Ashburn often has
+  none free ("Out of host capacity" in all 3 zones on Dec 18), so the stack defaults to `VM.Standard.E2.1.Micro`:
+  Always Free, x86, 1/8 OCPU and 1 GB, offered in only some zones (the stack finds them). On it the worker runs one job
+  at a time in a 640 MB container with a 2 GB swap file. Set `shape` to `VM.Standard.A1.Flex` to move back to Arm.
+- Block storage: 200 GB in total, home region only. Home region: US East (Ashburn), checked in the Console.
+- No NAT gateway (not Always Free), so the VM sits in a public subnet whose rules allow nothing in from the internet.
+- Oracle may reclaim an idle A1 VM (7 days under 20% CPU, network and memory). Atlas never fakes load:
+  it shows the worker offline and the stack rebuilds it. Tasks wait safely in Postgres.
+
+## Setting it up (Khaneil, in the Oracle Console)
+1. Download this `stack` folder as a zip.
+2. Console → Developer Services → Resource Manager → Stacks → Create stack → My configuration → upload the zip.
+3. Fill in `budget_alert_email`. Leave the rest as they are.
+4. Run **Plan** and read it: about 20 resources, one `VM.Standard.E2.1.Micro` (or `VM.Standard.A1.Flex` within 2 OCPUs
+   and 12 GB if you chose it), no NAT gateway.
+5. Run **Apply**. On A1, if it says "Out of host capacity", edit the stack, set `availability_domain_number` to 2 (then 3)
+   and Apply again. The VM builds from `main`, so merge stack changes before applying them.
+   If the key step fails with `no such host` for `...-management.kms...`, the brand-new Vault's address isn't live
+   yet: wait a few minutes and Apply again with "Automatically approved".
+6. Create the runtime key: 40 random characters. Put it in Cloudflare Pages (production) as `ATLAS_RUNTIME_TOKEN`
+   and in Oracle as a new version of secret `atlas-runtime-token` (Vault → atlas-vault → Secrets). Never in chat or GitHub.
+
+## Moving between Micro and A1, or switching crews on
+Changing `shape` or `crew_runtime` replaces the VM (x86 and Arm can't be resized into each other, and the crew
+setting is read at boot). The stack builds the new VM first (`create_before_destroy`, a different host name for each
+build: `runtime01`-`runtime04`), points the access policy at it, then removes the old one. Retrying a failed A1 move
+needs the shape or zone to differ from the running VM's. If Oracle says "Out of host capacity", Apply fails and the old worker keeps running.
+1. Merge the stack change, download the new `stack` zip, then Resource Manager → the stack → Edit → upload it.
+2. In the same edit set `shape` to `VM.Standard.A1.Flex` (`ocpus` 2, `memory_gb` 12) and pick `availability_domain_number`.
+   Set `crew_runtime` here too if it should be on: it is read only when a VM is built.
+3. Plan: expect 1 to replace (the VM, new one first), 1 to update (the policy), 1 to add (`terraform_data.shape`).
+   Apply. On capacity errors, Edit, try another zone, Apply again.
+4. Within about 15 minutes the worker heartbeat shows 12 GB of memory. Jobs in flight on the old VM finish or expire
+   and are retried; nothing is lost.
+
+## Keys
+| Name | Where | Opens |
+| --- | --- | --- |
+| `ATLAS_RUNTIME_TOKEN` | Cloudflare Pages secret + Oracle Vault | `/api/hooks/runtime/*` only |
+| AI provider keys | Site only | The worker never holds them; it uses the intelligence gateway |
+
+Rotate: new value in both places, then on the VM `sudo systemctl restart atlas-runtime`. Every 90 days, and at once after any alert.
+
+## Admin access
+No SSH from the internet. Use Console → Identity & Security → Bastion → atlasbastion → Create session
+(managed SSH) to the VM, with an SSH public key you add for that session.
+
+## Rollback
+Stop work: Atlas emergency stop (refuses every claim). Remove the VM and everything else: Resource Manager →
+the stack → Destroy. Mission history is in Atlas's Postgres, not on the VM, so nothing is lost.

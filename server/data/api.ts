@@ -3,6 +3,8 @@
 //   /api/data/*        Khaneil, signed in through Cloudflare Access (checked by the middleware)
 //   /api/hooks/data/*  n8n and agents, each with its own key from ATLAS_DATA_KEYS (checked here)
 //   /api/hooks/data-overview  the Mac app, with its website sync key: GET overview only (read-only)
+//   /api/hooks/app/<read>  the Mac app's other owner reads (appReadRoute: health, memory counts,
+//                          one agent's memory, the Memory center, Ask Memory, revenue), same key, GET only
 //
 //   GET  status                       is the database set up and reachable (no secrets, no rows)
 //   GET  overview                     recent runs, pending approvals, linked records (Khaneil only)
@@ -21,6 +23,9 @@
 //   POST strategy/<code>/wording      reword a confirmed goal's title and description (Khaneil only)
 //   POST strategy/<code>/status       pause, resume, mark achieved, drop or archive (Khaneil only)
 //   POST strategy/<code>/measurements record a verified measurement (Khaneil only)
+//   GET  strategy/foundation          charter wording, programs, goal registry fields (Khaneil only; 0016)
+//   POST strategy/charter             private charter wording for the current file version (Khaneil only)
+//   POST strategy/<code>/registry     rationale, department, review cadence, risks (Khaneil only)
 //   POST strategy/decisions           record a strategic decision with its options (Khaneil only; 0010)
 //   POST strategy/decisions/<id>/outcome  record what happened and what he learned (Khaneil only)
 //
@@ -33,6 +38,13 @@
 //   GET  memory/agents/<agentId>      one agent's memory, runs and performance
 //   GET  memory/center                the Memory Intelligence Center: every live memory with links,
 //                                     timeline and reuse (Khaneil only; server/memory/center.ts)
+//   GET  memory/by-agent              live memory counts per agent, no memory text (Khaneil only)
+//   POST memory/intake                knowledge intake: screened passages from an export (Khaneil only, 0020)
+//   GET  memory/intake                the knowledge review queue (Khaneil only)
+//   POST memory/intake/<id>/decide    approve into memory with named agents, or reject (Khaneil only)
+//   POST memory/intake/<id>/access    change who reads approved knowledge; /revoke retires it (Khaneil only)
+//   POST memory/academy/sync          load Academy sections into memory, unverified (Khaneil only;
+//                                     server/memory/academyKnowledge.ts; { "dry_run": true } plans only)
 //   GET  memory/ask?q=                Ask Memory: extractive answer from memory the caller may read
 //   POST feedback                     a run's checks against its success criteria, and a lesson
 //   POST skills/<skillId>/run         rules-only skill run, dry run unless submit: true (Khaneil only;
@@ -45,11 +57,15 @@
 //   POST outcomes/evaluate            check a mission's outcome for a window (Khaneil or Priya's key)
 //   GET  business-counts              latest applications, products, orders, inquiries counts (0013)
 //   POST business-counts              the daily n8n count adds one row per table (business-counts key)
+//   GET  commerce-payments            Stripe-verified payments and totals (0018)
+//   POST commerce-payments/reconcile  the server copies payments from the restricted Stripe sales feed
 //
 // Every write runs in one transaction. Agents never change a record Khaneil created or confirmed:
 // the change is filed as a pending "fact_change" approval and applied only when he approves it.
 // Request bodies are never logged; log lines carry the route, caller id and outcome only.
 
+import { DATA_ROUTE_CHANGES, noteChange } from "../changes";
+import type { D1 } from "../live";
 import {
   checkFields,
   FACT_TABLES,
@@ -73,22 +89,31 @@ import { reply } from "../http";
 import { bearerOk } from "../live";
 import { logEvent, type Sink } from "../log";
 import { connectionStringOf, DbUnavailable, withDb, type Db, type DbEnv } from "./db";
-import { ask, memoryCenter } from "../memory/center";
+import { academySync } from "../memory/academyKnowledge";
+import { ask, memoryByAgent, memoryCenter } from "../memory/center";
+import { accessIntake, decideIntake, listIntake, revokeIntake, submitIntake } from "../memory/intake";
 import { recordModelSkill, runRulesSkill, skillEvidence } from "../skills/run";
 import { SERVER_MODEL_SKILLS } from "../../src/skills/serverTable";
 import { agentMemory, memoryOverview, memoryReady, NOT_MIGRATED, prepare, reviewMemory, search, sweep, writeFeedback, writeMemory, type MemoryCtx } from "../memory/service";
 import { agentReports, missionsReady } from "./agentReports";
 import { activateObjective, listObjectiveGoals, objectiveGoals } from "./objectives";
+import { readFoundation, saveCharterWording, saveRegistry } from "./foundation";
 import { confirmGoal, readStrategy, recordDecision, recordMeasurement, recordOutcome, rewordGoal, setGoalStatus, strategySnapshot } from "./strategy";
 import { dataHealth, windowHoursOf } from "./health";
 import { evaluateRoute, readOutcomes } from "./outcomes";
 import { readBusinessCounts, writeBusinessCounts } from "./businessCounts";
+import { readCommercePayments, reconcileCommercePayments } from "./commercePayments";
+import type { SalesEnv } from "../stripeSales";
 import { MAX_RUNS_PER_CALL, recordAgentRuns } from "./runRecorder";
+import { academyActor, academyReady, ACADEMY_NOT_MIGRATED, agentEvidence, assessmentVerdict, listAssessments, listScenarios, recordAssessment } from "../academy/assess";
+import { closeReplacedTasks, readTaskTriage } from "./taskTriage";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
 import type { OutputsEnv } from "../outputs";
 
-export interface DataEnv extends DbEnv {
+export interface DataEnv extends DbEnv, SalesEnv {
+  /** The live feed (D1 atlas-live): successful writes add a change notice there (server/changes.ts). */
+  LIVE?: D1;
   /** "key-id:key" pairs for agent callers; ids must be listed in server/data/policy.ts. */
   ATLAS_DATA_KEYS?: string;
   /** The self-reports key on its own, so it can be added without retyping the other keys (read as "self-reports:<key>"). */
@@ -145,7 +170,7 @@ export function skillRunnerActor(req: Request, env: DataEnv, path: string): Acto
 
 /** /api/hooks/data/*: an agent key from ATLAS_DATA_KEYS (or a Skill Runner result, above), or nothing. */
 export async function forAgent(req: Request, env: DataEnv, path: string, deps: Deps = {}): Promise<Response> {
-  const actor = agentFor(req, dataKeysOf(env)) ?? skillRunnerActor(req, env, path);
+  const actor = agentFor(req, dataKeysOf(env)) ?? skillRunnerActor(req, env, path) ?? academyActor(req, env.N8N_BRIDGE_CALLBACK_TOKEN, dataKeysOf(env), path);
   if (!actor) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path });
     return reply(401, { message: "The key isn't one of the site's ATLAS_DATA_KEYS." });
@@ -165,20 +190,106 @@ export async function forAgent(req: Request, env: DataEnv, path: string, deps: D
  * It sends the website sync key it already keeps in the Keychain. Read-only: this entry point only
  * ever runs the overview route, so the app can see approvals but decides them on the web page.
  */
-export async function forApp(req: Request, env: DataEnv, deps: Deps = {}): Promise<Response> {
+export async function forApp(req: Request, env: DataEnv, deps: Deps = {}, read = "overview"): Promise<Response> {
   if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only." });
+  const route = appReadRoute(read);
+  if (!route) return reply(404, { message: "The Mac app has no such read." });
   if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
   if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) {
     log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/overview" });
     return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
   }
-  return handle(req, env, ownerActor("Atlas Mac app"), "overview", deps);
+  return handle(req, env, ownerActor("Atlas Mac app"), route, deps);
+}
+
+/**
+ * /api/hooks/app/approvals/<id>/decision: Khaneil approves or rejects one request from the Mac app,
+ * after Touch ID there, with the website sync key. The same owner route as the web page, so the
+ * Idempotency-Key and every check apply; nothing else on the data API opens to this key.
+ */
+export async function decideForApp(req: Request, env: DataEnv, id: string, deps: Deps = {}): Promise<Response> {
+  if (req.method.toUpperCase() !== "POST") return reply(405, { message: "Use POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) {
+    log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/decision" });
+    return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  }
+  if (!isUuid(id)) return reply(404, { message: "No such approval." });
+  return handle(req, env, ownerActor("Khaneil (Mac app)"), `approvals/${id.toLowerCase()}/decision`, deps);
+}
+
+/**
+ * /api/hooks/app/<write>: Khaneil's own data changes from the Mac app, after Touch ID there, with the
+ * website sync key. Only appWriteRoute's list, each through the same owner route as the web page
+ * (Idempotency-Key and every check). Mirrored by src-tauri live.rs app_action_path.
+ */
+export async function writeForApp(req: Request, env: DataEnv, path: string, deps: Deps = {}): Promise<Response> {
+  if (req.method.toUpperCase() !== "POST") return reply(405, { message: "Use POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) {
+    log(deps, { event: "data.auth_denied", severity: "warn", status: 401, path: "app/write" });
+    return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  }
+  const route = appWriteRoute(path);
+  if (!route) return reply(404, { message: "The Mac app can't make that change." });
+  return handle(req, env, ownerActor("Khaneil (Mac app)"), route, deps);
+}
+
+const GOAL_CODE = /^[A-Z]{2,4}-\d{3}$/;
+const STRATEGY_WRITES = new Set(["confirm", "wording", "status", "measurements"]);
+const INTAKE_WRITES = new Set(["decide", "access", "revoke"]);
+
+/**
+ * The owner data changes the Mac app may send, each mapped to its owner POST route, or null:
+ * review one memory, remember an output, send passages for knowledge review and decide, re-scope or
+ * revoke one, journal a decision or its outcome, confirm, reword, re-status or
+ * measure one strategic goal, and activate one business objective.
+ */
+export function appWriteRoute(path: string): string | null {
+  const p = path.split("/");
+  if (path === "memory") return "memory";
+  if (p.length === 3 && p[0] === "memory" && isUuid(p[1]) && p[2] === "review") return `memory/${p[1].toLowerCase()}/review`;
+  if (path === "memory/intake") return path;
+  if (p.length === 4 && p[0] === "memory" && p[1] === "intake" && isUuid(p[2]) && INTAKE_WRITES.has(p[3])) return `memory/intake/${p[2].toLowerCase()}/${p[3]}`;
+  if (p.length === 3 && p[0] === "strategy" && GOAL_CODE.test(p[1]) && STRATEGY_WRITES.has(p[2])) return path;
+  if (path === "strategy/decisions") return path;
+  if (p.length === 4 && p[0] === "strategy" && p[1] === "decisions" && isUuid(p[2]) && p[3] === "outcome") return `strategy/decisions/${p[2].toLowerCase()}/outcome`;
+  if (p.length === 3 && p[0] === "objectives" && GOAL_CODE.test(p[1]) && p[2] === "activate") return path;
+  return null;
+}
+
+/**
+ * The owner reads the Mac app may make with its sync key (/api/hooks/data-overview and
+ * /api/hooks/app/*), each mapped to one fixed GET route, or null. Nothing else, and never a write.
+ * Mirrored by src-tauri live.rs app_read_path. Query strings (Ask Memory's question, revenue's
+ * range) pass through from the request.
+ */
+const APP_READS: Record<string, string> = {
+  overview: "overview",
+  health: "health",
+  memory: "memory/by-agent",
+  "memory/center": "memory/center",
+  "memory/ask": "memory/ask",
+  "memory/search": "memory/search",
+  "memory/intake": "memory/intake",
+  revenue: "commerce-payments",
+};
+const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+export function appReadRoute(read: string): string | null {
+  if (Object.prototype.hasOwnProperty.call(APP_READS, read)) return APP_READS[read];
+  const m = /^memory\/agents\/([^/]+)$/.exec(read);
+  return m && AGENT_ID.test(m[1]) ? `memory/agents/${m[1]}` : null;
 }
 
 export interface Deps {
   /** Tests pass a database here; the site opens one per request from the environment. */
   db?: Db;
   sink?: Sink;
+  /** Tests pass a fake live feed here; the site uses env.LIVE. */
+  live?: D1;
+  /** Tests pass a fake here for the Stripe sales feed (commerce-payments/reconcile). */
+  fetch?: typeof fetch;
 }
 
 function log(deps: Deps, e: { event: string; severity: "info" | "warn" | "error"; [k: string]: unknown }) {
@@ -215,9 +326,12 @@ async function handle(req: Request, env: DataEnv, actor: Actor, rawPath: string,
   const url = new URL(req.url);
   const started = Date.now();
   try {
-    const run = (db: Db) => route.run({ db, actor, parts, url, body, env });
+    const run = (db: Db) => route.run({ db, actor, parts, url, body, env, fetch: deps.fetch ?? fetch });
     const answer = await (deps.db ? runIn(deps.db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null) : withDb(env, (db) => runIn(db, run, route.idempotent ? { actor, key: idemKey, hashInput: `${method} ${path}\n${bodyText}` } : null)));
     log(deps, { event: `data.${route.name}`, severity: answer.status >= 400 ? "warn" : "info", status: answer.status, agentId: actor.kind === "agent" ? actor.id : undefined, table: route.table?.(parts), durationMs: Date.now() - started });
+    const replayed = !!(answer.body as { replayed?: boolean } | null)?.replayed;
+    const changed = DATA_ROUTE_CHANGES[route.name];
+    if (method === "POST" && answer.status < 400 && !replayed && changed) await noteChange(deps.live ?? env.LIVE, changed, `data.${route.name}`, deps.sink);
     return reply(answer.status, answer.body);
   } catch (e) {
     const answer = failure(e);
@@ -248,6 +362,19 @@ async function runIn(db: Db, run: (db: Db) => Promise<Answer>, idem: { actor: Ac
   } catch (e) {
     if (e instanceof Refuse) return e.answer;
     throw e;
+  }
+}
+
+/** Closes replaced periodic tasks inside a savepoint, so an error there undoes only itself. */
+async function closeReplacedSafely(db: Db): Promise<string[]> {
+  await db.query("SAVEPOINT task_triage");
+  try {
+    const closed = await closeReplacedTasks(db);
+    await db.query("RELEASE SAVEPOINT task_triage");
+    return closed;
+  } catch {
+    await db.query("ROLLBACK TO SAVEPOINT task_triage");
+    return [];
   }
 }
 
@@ -312,6 +439,7 @@ interface Ctx {
   url: URL;
   body: unknown;
   env: DataEnv;
+  fetch: typeof fetch;
 }
 interface Route {
   name: string;
@@ -341,9 +469,17 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "POST" && b === "prepare" && !c) return mem("memory.prepare", prepare);
     if (method === "GET" && b === "search" && !c) return mem("memory.search", search);
     if (method === "GET" && b === "center" && !c) return mem("memory.center", memoryCenter, { ownerOnly: true });
+    if (method === "GET" && b === "by-agent" && !c) return mem("memory.by_agent", memoryByAgent, { ownerOnly: true });
     if (method === "GET" && b === "ask" && !c) return mem("memory.ask", ask);
+    if (method === "POST" && b === "academy" && c === "sync" && !d) return mem("memory.academy.sync", academySync, { ownerOnly: true, idempotent: true });
     if (method === "GET" && b === "agents" && c && !d) return mem("memory.agent", agentMemory);
     if (method === "POST" && !b) return mem("memory.write", writeMemory, { idempotent: true });
+    // Knowledge intake (0020, server/memory/intake.ts): screened passages in, Khaneil decides.
+    if (method === "POST" && b === "intake" && !c) return mem("memory.intake.submit", submitIntake, { ownerOnly: true, idempotent: true });
+    if (method === "GET" && b === "intake" && !c) return mem("memory.intake.list", listIntake, { ownerOnly: true });
+    if (method === "POST" && b === "intake" && c && d === "decide") return mem("memory.intake.decide", decideIntake, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b === "intake" && c && d === "access") return mem("memory.intake.access", accessIntake, { ownerOnly: true, idempotent: true });
+    if (method === "POST" && b === "intake" && c && d === "revoke") return mem("memory.intake.revoke", revokeIntake, { ownerOnly: true, idempotent: true });
     if (method === "POST" && b && c === "review" && !d) return mem("memory.review", reviewMemory, { ownerOnly: true, idempotent: true });
   }
   // Skills Engine (docs/skills/README.md): rules-only skill runs and proficiency evidence, Khaneil only.
@@ -352,12 +488,24 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "GET" && b === "evidence" && !c) return mem("skills.evidence", skillEvidence, { ownerOnly: true });
     if (method === "POST" && b && c === "result" && !d) return mem("skills.result", recordModelSkill, { idempotent: true });
   }
+  // Atlas Academy (docs/academy/README.md): scenarios out without rubrics, answers graded here, Khaneil's verdict once.
+  if (a === "academy" && !p[4]) {
+    const acad = (name: string, run: (c: Ctx) => Promise<Answer>, extra: Partial<Route> = {}): Route => ({ name, ...extra, run: async (c) => ((await academyReady(c.db)) ? run(c) : ACADEMY_NOT_MIGRATED) });
+    if (method === "GET" && b === "agents" && c && d === "scenarios") return { name: "academy.scenarios", run: (x) => listScenarios(x) };
+    if (method === "GET" && b === "agents" && c && d === "evidence") return acad("academy.evidence", agentEvidence, { ownerOnly: true });
+    if (method === "POST" && b === "agents" && c && d === "assessments") return acad("academy.assess", recordAssessment);
+    if (method === "GET" && b === "assessments" && !c) return acad("academy.assessments", (x) => listAssessments(x, x.url), { ownerOnly: true });
+    if (method === "POST" && b === "assessments" && c && d === "verdict") return acad("academy.verdict", assessmentVerdict, { ownerOnly: true, idempotent: true });
+  }
   if (method === "POST" && a === "feedback" && !b) return mem("feedback.write", writeFeedback, { idempotent: true });
   if (method === "POST" && a === "maintenance" && b === "sweep" && !c) return mem("maintenance.sweep", async ({ db, actor }) => ok({ result: "swept", ...(await sweep(db, actor.name)) }), { ownerOnly: true });
   if (method === "GET" && a === "objectives" && !b) return { name: "objectives.list", ownerOnly: true, run: ({ db }) => listObjectiveGoals(db) };
   if (method === "POST" && a === "objectives" && b && c === "activate" && !d) return { name: "objectives.activate", ownerOnly: true, idempotent: true, run: ({ db, body }) => activateObjective(db, b, body) };
   if (a === "strategy") {
     if (method === "GET" && !b) return { name: "strategy.read", ownerOnly: true, run: ({ db }) => readStrategy(db) };
+    if (method === "GET" && b === "foundation" && !c) return { name: "strategy.foundation", ownerOnly: true, run: ({ db }) => readFoundation(db) };
+    if (method === "POST" && b === "charter" && !c) return { name: "strategy.charter", ownerOnly: true, idempotent: true, run: ({ db, body }) => saveCharterWording(db, body) };
+    if (method === "POST" && b && c === "registry" && !d) return { name: "strategy.registry", ownerOnly: true, idempotent: true, run: ({ db, body }) => saveRegistry(db, b, body) };
     if (method === "POST" && b === "decisions" && !c) return { name: "strategy.decision", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordDecision(db, body) };
     if (method === "POST" && b === "decisions" && c && d === "outcome") return { name: "strategy.outcome", ownerOnly: true, idempotent: true, run: ({ db, body }) => recordOutcome(db, c, body) };
     if (method === "POST" && b && c === "confirm" && !d) return { name: "strategy.confirm", ownerOnly: true, idempotent: true, run: ({ db, body }) => confirmGoal(db, b, body) };
@@ -369,6 +517,9 @@ function routeOf(method: string, p: string[]): Route | null {
     if (method === "GET" && !b) return { name: "outcomes.read", run: ({ db, actor }) => readOutcomes(db, actor) };
     if (method === "POST" && b === "evaluate" && !c) return { name: "outcomes.evaluate", idempotent: true, run: ({ db, actor, body }) => evaluateRoute(db, actor, body) };
   }
+  if (a === "commerce-payments" && !b && method === "GET") return { name: "commerce_payments.read", run: ({ db, actor, url }) => readCommercePayments(db, actor, url) };
+  if (a === "commerce-payments" && b === "reconcile" && !c && method === "POST")
+    return { name: "commerce_payments.reconcile", idempotent: true, run: ({ db, actor, env, body, fetch: f }) => reconcileCommercePayments(db, actor, env, body, f) };
   if (a === "business-counts" && !b) {
     if (method === "GET") return { name: "business_counts.read", run: ({ db, actor }) => readBusinessCounts(db, actor) };
     if (method === "POST") return { name: "business_counts.write", idempotent: true, run: ({ db, actor, body }) => writeBusinessCounts(db, actor, body) };
@@ -567,7 +718,9 @@ async function writeRecord(c: Ctx): Promise<Answer> {
     const placeholders = [...cols.map((_, i) => `$${i + 1}`), `$${cols.length + 1}`, `$${cols.length + 2}`, `$${cols.length + 3}`, actor.kind === "owner" ? "now()" : "NULL", ...(w.id ? [`$${cols.length + 4}`] : [])];
     const [row] = await db.query(`INSERT INTO atlas.${table} (${[...cols, ...extra].join(", ")}${idCol}) VALUES (${placeholders.join(", ")}) RETURNING id`, params);
     const record = await findVisible(db, actor, table, row.id as string);
-    return ok({ result: "created", record }, 201);
+    // A new periodic task replaces last period's (server/data/taskTriage.ts). Never refuses the write.
+    const replacedClosed = table === "tasks" && (await memoryReady(db)) ? await closeReplacedSafely(db) : [];
+    return ok({ result: "created", record, ...(replacedClosed.length ? { replacedClosed } : {}) }, 201);
   }
 
   // Updating. Rows outside the key's areas are reported as missing.
@@ -794,6 +947,8 @@ async function overview({ db, env, actor }: Ctx): Promise<Answer> {
     records: records as never,
     counts: { runs24h: Number(counts.runs24h), runsFailed24h: Number(counts.failed24h), approvalsPending: Number(counts.pending), tasksOpen: Number(counts.open) },
     memory: v3 ? await memoryOverview(db) : null,
+    // dedupe_key (migration 0003) is how a handoff names its agent.
+    ...(v3 ? { waiting: await readTaskTriage(db) } : {}),
     objectives: await objectiveGoals(db),
     strategy: await strategySnapshot(db),
   };

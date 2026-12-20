@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CopyValue } from "../../components/bits";
-import { canDecide, decide, reviewMemory, useDataOverview, type OverviewState } from "../../data/client";
-import { APPROVAL_KIND_LABEL, AREA_LABEL, type ApprovalRow, type DataOverview, type FactTable, type LinkRow, type RunRow } from "../../data/records";
+import { canDecideApprovals, canReviewMemory, decide, reviewMemory, useDataOverview, type OverviewState } from "../../data/client";
+import { APPROVAL_KIND_LABEL, AREA_LABEL, type ApprovalRow, type DataOverview, type FactTable, type LinkRow, type RunRow, proposedFields } from "../../data/records";
 import { relative } from "../../lib/time";
 import { formatDateTime } from "../../lib/timezone";
 import { DataHealthSection } from "./DataHealth";
@@ -15,13 +15,15 @@ const RUN_CLASS: Record<RunRow["status"], string> = { queued: "idle", running: "
 const RUN_LABEL: Record<RunRow["status"], string> = { queued: "Queued", running: "Running", succeeded: "Succeeded", failed: "Failed", cancelled: "Cancelled", timed_out: "Stopped reporting" };
 const TABLE_LABEL: Record<FactTable, string> = { goals: "Goal", projects: "Project", tasks: "Task", decisions: "Decision", documents: "Document" };
 
-export function DatabaseCard() {
-  const { data, refresh } = useDataOverview();
-  return <DatabaseCardView data={data} refresh={refresh} readOnly={!canDecide()} />;
+/** The Task Center passes the overview it already read, so the page asks the site once. */
+export function DatabaseCard({ overview }: { overview?: { data: OverviewState; refresh: () => void } }) {
+  const own = useDataOverview(!overview);
+  const { data, refresh } = overview ?? own;
+  return <DatabaseCardView data={data} refresh={refresh} readOnly={!canDecideApprovals()} memoryReadOnly={!canReviewMemory()} />;
 }
 
 /** Split out so the visual checks can show each state without a server. */
-export function DatabaseCardView({ data, refresh, onDecide = decide, onReview = reviewMemory, readOnly = false }: { data: OverviewState; refresh: () => void; onDecide?: typeof decide; onReview?: typeof reviewMemory; readOnly?: boolean }) {
+export function DatabaseCardView({ data, refresh, onDecide = decide, onReview = reviewMemory, readOnly = false, memoryReadOnly = readOnly }: { data: OverviewState; refresh: () => void; onDecide?: typeof decide; onReview?: typeof reviewMemory; readOnly?: boolean; memoryReadOnly?: boolean }) {
   return (
     <section className="card db-card" aria-label="Atlas database">
       <div className="card-head">
@@ -33,7 +35,7 @@ export function DatabaseCardView({ data, refresh, onDecide = decide, onReview = 
           </button>
         )}
       </div>
-      <Body data={data} refresh={refresh} onDecide={readOnly ? null : onDecide} onReview={readOnly ? null : onReview} />
+      <Body data={data} refresh={refresh} onDecide={readOnly ? null : onDecide} onReview={memoryReadOnly ? null : onReview} />
       <DbSource />
     </section>
   );
@@ -57,7 +59,7 @@ function Connection({ data }: { data: OverviewState }) {
   );
 }
 
-/** `onDecide` is null in the Mac app: it reads the database but approvals are decided on the web page. */
+/** `onDecide` is null where approvals can't be decided (not the web page or the Mac app). */
 type Decide = typeof decide | null;
 
 function Body({ data, refresh, onDecide, onReview }: { data: OverviewState; refresh: () => void; onDecide: Decide; onReview: typeof reviewMemory | null }) {
@@ -202,6 +204,7 @@ function Approval({ a, link, refresh, onDecide }: { a: ApprovalRow; link: (id: s
       setBusy(false);
     }
   };
+  const changes = proposedFields(a);
   return (
     <li className="list-row db-approval">
       <span className="grow">
@@ -211,11 +214,11 @@ function Approval({ a, link, refresh, onDecide }: { a: ApprovalRow; link: (id: s
           {a.expires_at ? ` · expires ${formatDateTime(a.expires_at)}` : ""}
         </div>
         {a.context && <div className="db-text muted">{a.context}</div>}
-        {a.payload && (
+        {changes && (
           <ul className="db-changes">
-            {Object.entries(a.payload.fields).map(([k, v]) => (
+            {changes.map(([k, v]) => (
               <li key={k}>
-                <b>{k.replace(/_/g, " ")}</b> → {v ?? "cleared"}
+                <b>{k.replace(/_/g, " ")}</b> → {v == null ? "cleared" : String(v)}
               </li>
             ))}
           </ul>

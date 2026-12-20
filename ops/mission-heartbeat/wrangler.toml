@@ -1,0 +1,17 @@
+# Mission heartbeat Worker (worker.mjs). Deploy from this folder: npx wrangler deploy
+# Key: npx wrangler secret put ATLAS_MISSION_TICK_TOKEN (the same value as in Cloudflare Pages).
+name = "atlas-mission-heartbeat"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+# No public URL; it runs only on the cron below.
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["7,22,37,52 * * * *"]
+
+[vars]
+ATLAS_SITE_URL = "https://ai-ops-atlas.pages.dev"
+
+[observability]
+enabled = true

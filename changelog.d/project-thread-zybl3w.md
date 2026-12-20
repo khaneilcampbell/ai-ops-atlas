@@ -1,0 +1,1 @@
+- 2026-12-13 · The Library now refuses files that only pretend to be a PDF, image or Office file, links can open one exact document, and Atlas can read PowerPoint decks (the slide viewer comes next) (#700)

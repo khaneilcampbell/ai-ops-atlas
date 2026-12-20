@@ -1,13 +1,16 @@
 import { isMissing, type BusinessFilter, type Overview } from "../../business/dashboard";
 import { money } from "../../business/revenue";
 import { STAGE_LABEL } from "../../business/types";
+import type { ProductOpportunity } from "../../business/types";
 import { GoalBars } from "./GoalsTab";
+import { RevenueJourney } from "./RevenueJourney";
 import { moneyList, pct, Tile, Value } from "./parts";
 
-export function OverviewTab({ o, filter, go }: { o: Overview; filter: BusinessFilter; go: (t: "goals" | "finance" | "pipeline") => void }) {
+export function OverviewTab({ o, filter, go, products }: { o: Overview; filter: BusinessFilter; go: (t: "goals" | "finance" | "pipeline") => void; products: readonly ProductOpportunity[] }) {
   const estimated = !isMissing(o.expenses) && o.expenses.some((e) => e.estimated);
   return (
     <>
+      {filter.provenance === "real" && <RevenueJourney products={products} />}
       <div className="tiles biz-kpis">
         <Tile label="Net revenue" sub="Cash received, not accounting revenue"><Value m={o.revenue} render={moneyList} /></Tile>
         <Tile label="Expenses" sub={estimated ? "Includes estimates" : "Recorded expenses"}><Value m={o.expenses} render={moneyList} /></Tile>

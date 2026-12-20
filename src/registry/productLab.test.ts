@@ -19,9 +19,13 @@ it("shows Benjaire Product Lab as configured, not verified, until Atlas sees a r
   }
 });
 
-it("lists exactly the Gmail-to-Khaneil, Notion, web search and Atlas missions permissions on the lead agent", () => {
+it("lists exactly the Gmail-to-Khaneil, Notion, web search, Atlas missions, making files and free Gemini permissions on the lead agent", () => {
   const lead = catalog.agents.find((a) => a.id === "benjaire-product-lab")!;
-  expect(lead.permissions).toHaveLength(4);
+  expect(lead.permissions).toHaveLength(6);
+  // Free Gemini (intelligence.gemini_free) added 2026-12-19 by Khaneil's card, for the CrewAI pilot only.
+  expect(lead.permissions!.join(" ")).toContain("intelligence.gemini_free");
+  // Making files (design.render) added 2026-12-17: Orshot renders, no shop, post or send.
+  expect(lead.permissions!.join(" ")).toContain("design.render");
   expect(lead.permissions!.join(" ")).toContain("Atlas missions");
   expect(lead.permissions!.join(" ")).toContain("sends only to benjaireco@gmail.com");
   expect(lead.permissions!.join(" ")).toContain("Notion");

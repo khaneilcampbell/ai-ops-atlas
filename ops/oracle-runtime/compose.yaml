@@ -1,0 +1,26 @@
+# One worker container for every eligible Atlas agent (agents are logical workers inside it, not
+# containers). No ports are published and the Docker socket is never mounted.
+services:
+  worker:
+    build:
+      context: ../..
+      # ATLAS_WORKER_DOCKERFILE=ops/oracle-runtime/worker/Dockerfile.crew adds Python and CrewAI for
+      # research.product_intelligence (ATLAS-INTEL-001). The default image stays Node only.
+      dockerfile: ${ATLAS_WORKER_DOCKERFILE:-ops/oracle-runtime/worker/Dockerfile}
+    image: atlas-runtime-worker:local
+    env_file: /run/atlas/worker.env
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Sized per VM by the stack (/etc/atlas/runtime.conf): 4g and 1.5 on Ampere A1, 640m and 0.9 on the 1 GB Micro.
+    mem_limit: ${ATLAS_WORKER_MEM_LIMIT:-4g}
+    cpus: ${ATLAS_WORKER_CPUS:-1.5}
+    pids_limit: 256
+    stop_grace_period: 120s
+    # Disk use is measured on the VM's root filesystem through this one read-only folder. CPU, memory and
+    # load come from /proc, which shows the whole VM; network counts are this container's own traffic.
+    volumes:
+      - /opt/atlas/disk-probe:/host/root:ro
+    restart: "no"

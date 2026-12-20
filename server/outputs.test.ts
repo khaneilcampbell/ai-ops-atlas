@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 import type { D1, D1Statement } from "./live";
 import { handle } from "./middleware";
-import { ATTEMPTS_PER_CALL, receiveOutputs, routeOutputs, routeOutputsForApp, type Bucket, type OutputsEnv } from "./outputs";
+import { ATTEMPTS_PER_CALL, libraryChangeForApp, receiveOutputs, routeOutputs, routeOutputsForApp, type Bucket, type OutputsEnv } from "./outputs";
 import { receiveReport } from "./reports";
 import { MAX_STORAGE_ATTEMPTS, type ListPage, type OutputDetail } from "../src/library/model";
 
@@ -74,6 +74,19 @@ async function list(env: OutputsEnv, qs = ""): Promise<ListPage> {
 }
 
 describe("Output Library ingestion", () => {
+  it("refuses a file whose first bytes don't match its claimed type, and writes nothing for it", async () => {
+    const { env, objects } = setup();
+    const fake = Buffer.from("<html><script>alert(1)</script></html>").toString("base64");
+    const res = await receiveOutputs(hook(body({}, [{ id: "brief.pdf", title: "Brief", mime: "application/pdf", base64: fake }, { id: "ok.csv", title: "Scores", mime: "text/csv", text: csv }])), env, noSleep);
+    expect(res.status).toBe(202);
+    const out = (await res.json()) as { results: { artifact: string; storage?: string; message?: string }[] };
+    expect(out.results[0]).toMatchObject({ artifact: "brief.pdf", message: expect.stringMatching(/says it is a PDF/) });
+    expect(out.results[0].storage).toBeUndefined();
+    expect(out.results[1]).toMatchObject({ artifact: "ok.csv", storage: "saved" });
+    expect(objects.size).toBe(1);
+    expect((await list(env)).outputs.map((o) => o.latest.title)).toEqual(["Scores"]);
+  });
+
   it("stores a real file, lists it, previews it and downloads the same bytes", async () => {
     const { env, objects } = setup();
     const res = await receiveOutputs(hook(body()), env, noSleep);
@@ -447,6 +460,23 @@ describe("Intelligence Library: organizing outputs (Phase 2)", () => {
     const r = await routeOutputsForApp(new Request(`https://atlas.example/api/hooks/library/${id}/archive`, { method: "POST", headers: { authorization: `Bearer ${SYNC}` } }), env);
     expect(r.status).toBeGreaterThanOrEqual(400);
   });
+
+  it("Khaneil's Library changes from the Mac app go through their own route, with the sync key", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    await apply0002(env);
+    const id = (await list(env)).outputs[0].id;
+    const change = (sub: string, b: unknown, token: string | null = SYNC, method = "POST") =>
+      libraryChangeForApp(new Request(`https://atlas.example/api/hooks/app/library/${sub}`, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: method === "POST" ? JSON.stringify(b) : undefined }), env, sub);
+    expect((await change(`${id}/archive`, { archived: true }, null)).status).toBe(401);
+    expect((await change(`${id}/archive`, { archived: true }, "x".repeat(40))).status).toBe(401);
+    expect((await change(`${id}/archive`, {}, SYNC, "GET")).status).toBe(405);
+    expect((await change("reconcile", {})).status).toBe(404);
+    expect((await change(id, {})).status).toBe(404);
+    expect((await change(`${id}/category`, { category: "financial" })).status).toBe(200);
+    expect((await change(`${id}/archive`, { archived: true })).status).toBe(200);
+    expect((await list(env, "archived=only")).outputs.map((o) => o.id)).toEqual([id]);
+  });
 });
 
 describe("Intelligence Library: publishing contract (Phase 5)", () => {
@@ -480,5 +510,46 @@ describe("Intelligence Library: publishing contract (Phase 5)", () => {
     expect(v.tags).toEqual(["market", "weekly"]);
     expect(v.confidentiality).toBe("confidential");
     expect(v.department).toBe("Commerce");
+  });
+});
+
+describe("Library provenance: mission and goal (migration 0003, cohesion P0)", () => {
+  async function apply(env: OutputsEnv, file: string) {
+    const sql = readFileSync(new URL(`../db/d1/library/${file}`, import.meta.url), "utf8").replace(/--.*$/gm, "");
+    for (const stmt of sql.split(";").map((x) => x.trim()).filter(Boolean)) await env.LIVE!.prepare(stmt).run();
+  }
+
+  it("before 0003: accepts mission and goal codes, stores nothing extra, and says not recorded", async () => {
+    const { env } = setup();
+    expect((await receiveOutputs(hook(body({ mission: "ATLAS-002", goal: "LS-001" })), env, noSleep)).status).toBe(202);
+    const v = (await list(env)).outputs[0].latest;
+    expect(v.missionCode).toBeUndefined();
+    expect(v.goalCode).toBeUndefined();
+    expect((await receiveOutputs(hook(body({ mission: "atlas 2" })), env, noSleep)).status).toBe(400);
+  });
+
+  it("after 0003: keeps the codes on new files and reads old ones as none, in the list and the detail", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body({ execution: "old-run" })), env, noSleep);
+    await apply(env, "0003_provenance.sql");
+    await receiveOutputs(hook(body({ execution: "new-run", mission: "ATLAS-002", goal: "LS-001" }, [{ id: "memo.md", title: "Memo", mime: "text/markdown", text: "# Memo" }])), env, noSleep);
+    const all = (await list(env)).outputs;
+    const memo = all.find((o) => o.latest.title === "Memo")!;
+    expect(memo.latest).toMatchObject({ missionCode: "ATLAS-002", goalCode: "LS-001" });
+    expect(all.filter((o) => o.latest.title !== "Memo").every((o) => o.latest.missionCode === null && o.latest.goalCode === null)).toBe(true);
+    const detail = (await (await routeOutputs(api(`/${memo.id}`), env)).json()) as OutputDetail;
+    expect(detail.latest.missionCode).toBe("ATLAS-002");
+  });
+
+  it("migration 0003 is additive and reversible, keeping every row", async () => {
+    const { env } = setup();
+    await receiveOutputs(hook(body()), env, noSleep);
+    const before = (await env.LIVE!.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all()).results;
+    await apply(env, "0003_provenance.sql");
+    const after = (await env.LIVE!.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all<Record<string, unknown>>()).results;
+    for (const [i, r] of before.entries()) expect(after[i]).toMatchObject(r as object);
+    expect(after.every((r) => r.mission_code === null && r.goal_code === null)).toBe(true);
+    await apply(env, "0003_provenance.down.sql");
+    expect((await env.LIVE!.prepare("SELECT * FROM library_versions ORDER BY ingest_key").all()).results).toEqual(before);
   });
 });

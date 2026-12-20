@@ -367,6 +367,11 @@ agents:
         url: https://khancam15.app.n8n.cloud/workflow/ABtXhTwIRF9FkNGv
       - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; runs her live mission research once its Business Operations step is published)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
+      # Created and published 2026-12-19 (Khaneil chose it on the 13:58Z card); test run 3571 answered
+      # state no_live_products with every count 0. Only the Atlas site calls it, for her crew's two
+      # research specialists, and it only runs read_sales.
+      - label: 'n8n workflow: Leila · Shop sales tool (read-only, published; counts only for her crew''s research)'
+        url: https://khancam15.app.n8n.cloud/workflow/n1GGHZV9PzHeSS8c
     history:
       - at: 2026-11-30
         event: 'Leads Business Operations, the first live department in organizational missions: market research and competitor analysis with up to 5 web searches a task, inside each task''s cost cap. Runs only when live missions are switched on'
@@ -378,8 +383,16 @@ agents:
         event: "Activation sprint: Product Discovery run by hand (n8n execution 1847, no model calls) read benjaire.com and filed a draft brief (Flow CRM Bridge add-on, confidence low, demand unproven) plus source log in the Output Library for Khaneil's review"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Product Strategy role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-16
+        event: "Enterprise Intelligence Framework (Khaneil, 2026-12-16): Atlas now sends her professional brief (Product manager and market research analyst, Commercial Division lead, company objectives OBJ-01..03) with each live mission task, and the Mission Orchestrator (published n8n version fad33fa6, Khaneil approved) gives it to Claude as the system prompt. Pinned test execution 3422 passed with no model call; no live task has used it yet. Grants and Level 1 unchanged"
+      - at: 2026-12-17
+        event: "Path to First Revenue (Khaneil, \"build on #742\"): after Khaneil approves the listing draft on a card, makes the launch files in the mission: Claude writes a printable 6-page product file and three listing images, and Orshot renders them (PDF template 57957, PNG template 53517). New grant design.render. Files only: nothing is listed, uploaded to a shop, posted or sent. Tested in the n8n sandbox (pinned runs 3457-3460); the live orchestrator change waits for Khaneil's OK"
+      - at: 2026-12-19
+        event: "ATLAS-INTEL-001 (Khaneil, 2026-12-19): her product research can run as a CrewAI crew on the Oracle cloud worker (mission template PRODUCT-INTEL-001). Rebuilt the same day at Khaneil's ask with the six specialists of the old commerce pipeline's brand crew inside her crew (niche scout, market analyst, brand strategist, visual director, copy and SEO, launch planner), as internal CrewAI agents, not Atlas agents. Khaneil's card added the free Gemini grant (public pages only, at most 12 calls a day, one six-call run plus a retry, $0). Only a $0 test run with scripted answers has happened; no live run yet. Off until the site and worker switches (ATLAS_CREW_RUNTIME) are on and the Oracle VM is running. Nothing is listed, published, paid or sent"
     permissions:
+      - 'Atlas missions: free Gemini (intelligence.gemini_free, added 2026-12-19 by Khaneil''s card) for the CrewAI product research only: public pages, at most 12 calls a day, $0, through the Atlas gateway. No live call yet'
       - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
+      - 'Atlas missions: make files (design.render) after Khaneil approves the listing draft: Orshot renders her text into the product file PDF and listing images in Benjaire''s Orshot workspace, about 9 render credits a run (added 2026-12-17). No shop, post or send'
       - 'Gmail tool email_kc_report: sends only to benjaireco@gmail.com (n8n Gmail credential)'
       - 'Notion MCP server: creates or updates Product Lab pages (n8n Notion credential)'
       - 'Anthropic web search: at most 5 searches per run'
@@ -472,6 +485,7 @@ agents:
         plays:
         - key: monthly-brief
           title: Monthly next-product brief
+          kind: strategic
           serves:
           - LS-003
           - BJR-001
@@ -500,6 +514,7 @@ agents:
             - n8n agent session id
         - key: competitor-research
           title: Competitor research for a mission
+          kind: strategic
           serves:
           - LS-003
           level: understand
@@ -522,6 +537,7 @@ agents:
             evidence:
             - mission_deliverables verified
         - key: problem-validation
+          kind: strategic
           hands_to:
           - commerce-operations-manager/listing-draft
           title: Validate a customer problem
@@ -1460,18 +1476,15 @@ agents:
     framework: n8n
     owned_by: benjaire-shop-manager            # owning agent, added at Khaneil's request 2026-11-13
     runtime: n8n Cloud
-    status: active
-    trigger: Stripe checkout.session.completed webhook
-    observe:
-      agent_feed: true
-    # Buyer delivery email: Flow Error Alerts reports any failed run (the same workflow as Order
-    # Delivery). Runs per order, so there is no silence window.
-    alerts:
-      failures: true
+    status: retired
+    trigger: Retired 2026-12-09. Order Delivery (commerce pipeline) is the one entry for this n8n workflow
+    # Retired 2026-12-09: Order Delivery watches this workflow now.
     last_run: 2026-11-12T15:07:57Z
     history:
       - at: 2026-11-16
         event: Failed runs now report to the Atlas feed through Flow Error Alerts, alongside Order Delivery's per-email reports
+      - at: 2026-12-09
+        event: "Retired at Khaneil's choice (AGDC-001 duplicate check): it described the same n8n workflow as Order Delivery (pjj7ORgRjeGGTIFL), so Atlas counted it twice. Order Delivery now covers the kit zip and the Canva template email. The workflow itself is unchanged and still live"
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/pjj7ORgRjeGGTIFL
@@ -1610,7 +1623,7 @@ agents:
           - Sent markers on each order
           - Batch report to Atlas
         dependencies:
-          - benjaire-shop-delivery
+          - order-delivery
           - shop_settings caps and pause flag
           - Resend
         limitations:
@@ -1663,8 +1676,12 @@ agents:
         event: 'Drafts customer requirements in live organizational missions (Business Operations), one Claude call a task with no web access. Contacting clients stays Khaneil''s approval. Runs only when live missions are switched on'
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Client Inquiry Manager became Client Relations Specialist, in the Business Operations team. Its id, desk and building are unchanged"
+      - at: 2026-12-16
+        event: "Path to First Revenue (ATLAS-008, Khaneil's OK): customer requirements now use web search (at most 5 searches) for public reviews and questions, and run after Leila's shortlist, reading it. Before this the step had no evidence and could only guess"
+      - at: 2026-12-17
+        event: "Path to First Revenue (Khaneil, \"lets work on 5\"): after Khaneil picks the product on a card, drafts its launch materials in the mission: the Etsy listing, AI disclosure, product file plan, a 30-day checklist and outreach drafts (n8n Mission Orchestrator 8827f56c, pinned test 3455). Drafts only: nothing is listed, posted or sent. No new permission"
     permissions:
-      - 'Atlas missions: Claude drafts of customer requirements inside Atlas, no web access and no outside writes (AGENT_GRANTS)'
+      - 'Atlas missions: Claude drafts of customer requirements inside Atlas, with web search for public reviews and questions (added 2026-12-16), no outside writes (AGENT_GRANTS)'
       - Otherwise none of its own; it acts through the permissions listed on each automation it owns
     registry:
       identity:
@@ -1756,6 +1773,7 @@ agents:
           benjaire-flow-digest: understand
         plays:
         - key: inquiry-intake
+          kind: standing
           hands_to:
           - benjaire-inquiry-manager/conversion-log
           title: Receive and sort each inquiry
@@ -1785,6 +1803,7 @@ agents:
             - Flow error alerts silent
         - key: reply-reminders
           title: Remind Khaneil of unanswered inquiries
+          kind: standing
           serves:
           - LS-004
           level: execute
@@ -1808,6 +1827,7 @@ agents:
             - n8n execution ids
         - key: weekly-digest
           title: Monday inquiry digest
+          kind: standing
           serves:
           - LS-004
           level: understand
@@ -1831,6 +1851,7 @@ agents:
             - n8n execution id
         - key: conversion-log
           title: Track inquiry to paying client
+          kind: standing
           serves:
           - LS-004
           - BJR-002
@@ -1877,7 +1898,7 @@ agents:
   - id: benjaire-shop-manager
     name: Shop Order Manager
     purpose: >-
-      Looks after every Benjaire shop buyer: verifies each checkout, delivers the download, and sends the day 2 and day 12 follow up emails once per order. It has no model of its own yet; it works through the automations it owns.
+      Looks after every Benjaire shop buyer: sends the day 2 and day 12 follow up emails once per order. Each paid order is verified and delivered by Order Delivery in the commerce pipeline. It has no model of its own yet; it works through the automations it owns.
     framework: Atlas owning agent (runs through its automations)
     model: None of its own; each automation it owns keeps its own model and cap
     runtime: Through its automations
@@ -1933,7 +1954,6 @@ agents:
           - Stripe completed checkouts
           - Its automations' schedules
         dependencies:
-          - benjaire-shop-delivery
           - benjaire-shop-follow-ups
         limitations:
           - Acts only through the automations it owns; it has no model, schedule or credentials of its own
@@ -1966,39 +1986,17 @@ agents:
       contract:
         version: 1
         reviewed: 2026-12-06
-        purpose: Delivers every Benjaire order with proof, follows up each buyer once and sends buyer feedback to Product Lab.
+        purpose: Follows up each Benjaire buyer once after Order Delivery delivers the order, and sends buyer feedback to Product Lab.
         serves:
         - LS-004
         owns: []
         accountable_to: Khaneil
         automations:
-          benjaire-shop-delivery: execute
           benjaire-shop-follow-ups: execute
         plays:
-        - key: order-delivery
-          title: Deliver each paid order
-          serves:
-          - LS-004
-          level: execute
-          evidence:
-            state: configured
-            proof: Keeps no success record in n8n; last seen 2026-11-12
-          trigger: event
-          inputs:
-          - Stripe checkout completed
-          runs:
-          - benjaire-shop-delivery
-          deliverable:
-            key: order-delivery
-            format: email
-            home: email
-          done_when: The buyer receives the download within minutes
-          verify:
-            by: atlas-health-monitor
-            evidence:
-            - n8n execution id per order
         - key: buyer-follow-ups
           title: Day 2 and day 12 follow-ups
+          kind: standing
           serves:
           - LS-004
           level: execute
@@ -2053,8 +2051,8 @@ agents:
     model: Claude Sonnet 5.5 in its monthly memo workflow (one call a month, capped at $0.15 a run); none otherwise
     runtime: On request through Atlas missions and the Task Center
     status: active
-    trigger: Monthly memo on the 1st, 9am New York (published in n8n), and on request through Atlas missions
-    last_run: 2026-12-11T09:13:28Z
+    trigger: Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand
+    last_run: 2026-12-17T01:17:51Z
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Website Quality Engineer, Flow Error Alerts, Flow Missed Run Check, at Khaneil's request
@@ -2070,10 +2068,24 @@ agents:
         event: "Business Operations activation step 1 (Khaneil approved the plan, 2026-12-11): kill switch and failure recovery documented, profile text brought up to date, and the monthly memo now leaves test inquiries out (Khaneil OK'd publishing; live n8n version d3f5f596 published 2026-12-11, test run 2967 succeeded: Claude $0.0079, Output Library entry out_59172b954e3270446467 v2 verified, 2 October test submissions left out). The Dec 10 work report was checked against production: 2 runs (2086 failed at the Output Library step during the Dec 6 build, fixed in 2087), 0 memory items, 0 goal-linked runs. Still Level 1"
       - at: 2026-12-11
         event: "Path to First Revenue mission (PASSION-001, Khaneil approved 2026-12-11): Andre models startup costs, unit economics, break-even and revenue scenarios, then ranks go/no-go with a risk register, for Sofia. Configured only: dry run until a live adapter exists. Still Level 1"
+      - at: 2026-12-17
+        event: "Finish what's missing (Khaneil, 2026-12-17): in Path to First Revenue his costing gives inputs with sources and Atlas's code does the arithmetic (fees, margin, break-even, three scenarios), then he checks his draft once against the computed table; the go/no-go gets the same self-check. His money steps also see Benjaire's own figures (product and order counts, Stripe sales totals; counts only, no buyer details). Built and tested in the n8n sandbox (pinned runs 3462-3465); the live orchestrator change waits for Khaneil's OK. Grants unchanged"
+      - at: 2026-12-17
+        event: "Atlas Academy baseline (Khaneil approved 2026-12-17): the n8n draft Andre · Academy assessments sent his 14 practice scenarios to Claude Sonnet and Atlas graded each answer with fixed rules (atlas.academy_assessments). Run 3441 answered 10 in full; the runner's token cap cut 4 off, and run 3442 reran those 4. 10 of 14 scenarios passed; 18 graded runs, $0.28 in all. Practice data only, not production readiness"
+      - at: 2026-12-18
+        event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
+      - at: 2026-12-19
+        event: "ATLAS-INTEL-001 (Khaneil, 2026-12-19): leads Atlas's first two-agent CrewAI crew with Connor Walsh on the Oracle cloud worker (mission template OPS-CREW-001: operations review, Connor's security review, action plan for Khaneil). Read-only. Khaneil's card allowed counts and states that Atlas computes from its own records to go to free Gemini. Only a $0 test run with scripted answers so far; no live run"
     links:
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
+      - label: n8n workflow (Andre · Academy assessments, draft, by hand only)
+        url: https://khancam15.app.n8n.cloud/workflow/3QVPhcPzSkwdtIff
+      - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; runs his live mission costing step, business.profitability, since 2026-12-17)'
+        url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
     permissions:
+      - 'Mission steps (costing, go/no-go): one Claude call each through the n8n Mission Orchestrator with Anthropic web search (at most 5 searches, sized to the step cap) for current fees and prices, since 2026-12-17; recommendations only'
+      - 'CrewAI operations crew: free Gemini (intelligence.gemini_free) with Atlas-computed counts and states only, no names, links, messages or keys (Khaneil''s card 2026-12-19). No live call yet'
       - None of its own; it acts only through the permissions listed on each automation it owns
       - 'Monthly memo: reads the n8n tables commerce_products, shop_orders and flow_inquiries (counts only, no buyer names, emails or messages), one Claude call with the capped "Anthropic (Benjaire)" key, and adds a file to the Output Library'
     registry:
@@ -2124,17 +2136,54 @@ agents:
           - Test submissions are left out of inquiry counts; no refund data is read
           - Recommends only
       goals:
-        objective: Measure Benjaire revenue every week, with sources, and explain it monthly.
+        objective: Turn Benjaire's recorded sales, inquiries and product research into verified commercial intelligence that Sofia and Khaneil act on.
         review_frequency: Monthly
+        # Revised 2026-12-11 (Business Operations activation, Khaneil's brief): KPIs measure value, not run
+        # counts. "measure" is one of src/registry/types.ts KPI_MEASURES; the database ones are judged by the
+        # work reports (ops/self-reports/engine.cjs MEASURES). A KPI without one stays "Not scored", never guessed.
+        # The old "Weekly revenue measured" KPI had no play behind it and is replaced by the outcomes KPI.
         kpis:
-          - name: Weekly revenue measured
+          - name: Commercial analyses completed and verified
+            kind: quality
+            target: At least 1 verified deliverable a month once the Path to First Revenue mission runs live
+            target_value: 1
+            direction: min
+            measure: verified_deliverables
+            basis: Mission deliverables from his tasks marked verified (dry runs left out)
+          - name: Product opportunities evaluated
             kind: throughput
-            target: 4 of 4 weeks a month, each verified by Khaneil
-            basis: goal_measurements on LS-004 (planned play weekly-revenue)
+            target: Every shortlisted candidate gets a go/no-go with its evidence
+            basis: go-no-go-ranking deliverables of PASSION-001 (not read by reports yet)
+          - name: Recommendations decided on
+            kind: other
+            target: Each recommendation is accepted or rejected by Sofia or Khaneil, with the reason recorded
+            basis: atlas.decisions (decision.record); not read by reports yet
+          - name: Commercial risks identified
+            kind: quality
+            target: A risk register with likelihood, impact and mitigation per candidate
+            basis: commercial-risk-assessment deliverable of PASSION-001 (not read by reports yet)
+          - name: Financial assumptions independently validated
+            kind: quality
+            target: At least 1 review of his money assumptions passed by Marcus (read-only) per mission
+            target_value: 1
+            direction: min
+            measure: reviews_passed
+            basis: Reviews passed by a different agent, recorded on his runs
+          - name: Forecast accuracy
+            kind: other
+            target: Actuals within 25% of the prediction once verified sales exist
+            basis: outcome-evaluation runs against verified paid orders; nothing to judge until the first sale
+          - name: Verified contributions to commercial objectives
+            kind: other
+            target: At least 1 goal contribution a month
+            target_value: 1
+            direction: min
+            measure: goal_contributions
+            basis: Tasks whose mission serves a goal and runs linked to a goal
           - name: Monthly memo delivered
             kind: throughput
-            target: One memo a month
-            basis: Intelligence Library (planned play monthly-memo)
+            target: One memo a month, from recorded sales and inquiries, with test submissions left out
+            basis: Output Library benjaire-ops-monitor:monthly-memo (n8n zI5apjqCBHhLvyVM)
       execution:
         trigger_type: manual
         environment: On request through Atlas missions until its planned plays are built
@@ -2142,7 +2191,7 @@ agents:
         autonomy: 1
         autonomy_note: Recommends and measures only; measurements count after Khaneil verifies them.
         risk: low
-        kill_switch: 'Unpublish Andre · Monthly Benjaire memo (zI5apjqCBHhLvyVM) in n8n, or turn on the Mission Control emergency stop for mission work. Nothing else runs on his behalf. See docs/runbooks/benjaire-com.md#business-operations-monitor.'
+        kill_switch: 'Unpublish Andre · Monthly Benjaire memo (zI5apjqCBHhLvyVM) in n8n, or turn on the Mission Control emergency stop for mission work. The Academy assessments n8n draft (3QVPhcPzSkwdtIff) runs only by hand; archive it in n8n to stop it. Nothing else runs on his behalf. See docs/runbooks/benjaire-com.md#business-operations-monitor.'
         caps: 'Monthly memo: one Claude Sonnet call a run, capped at $0.15, skipped at $0 when there were no orders or inquiries. Mission work: each task cost cap and the server autonomy ceiling.'
         credential_owner: Khaneil, through the credentials of each automation it owns
       cost:
@@ -2166,6 +2215,7 @@ agents:
         plays:
         - key: monthly-memo
           title: Monthly Benjaire performance memo
+          kind: standing
           serves:
           - LS-003
           - LS-004
@@ -2192,6 +2242,7 @@ agents:
             - Library file with the n8n execution id
         - key: weekly-revenue
           title: Measure weekly revenue
+          kind: standing
           serves:
           - LS-004
           level: observe

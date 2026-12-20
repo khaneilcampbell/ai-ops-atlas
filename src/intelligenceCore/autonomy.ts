@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { isHostedWeb } from "../lib/env";
+import { actForApp, readForApp } from "../data/client";
+import { isHostedWeb, isTauri } from "../lib/env";
 import { normaliseSettings, DEFAULT_SETTINGS, type AutonomyLevel, type AutonomySettings } from "./autonomyRules";
 
 // The level control's store on this device. The rules live in autonomyRules.ts; the site keeps its
@@ -45,11 +46,19 @@ function keep(next: Stored) {
 }
 
 /**
- * On the hosted page the site's copy is the one the missions engine enforces, so it wins: the control
- * shows it once it loads. The Mac app can't reach it and keeps this device's copy for its chat path.
+ * The site's copy is the one the missions engine enforces, so it wins: the control shows it once it
+ * loads, on the hosted page and in the Mac app (website sync key). Without sync the Mac keeps this
+ * device's copy for its chat path.
  */
 let siteRead = false;
 export async function syncAutonomyFromSite(fetcher: typeof fetch = fetch): Promise<boolean> {
+  if (isTauri()) {
+    const r = await readForApp<{ settings?: unknown }>("ops/autonomy");
+    if (r.state !== "ready") return false;
+    const settings = normaliseSettings(r.value.settings);
+    if (JSON.stringify(settings) !== JSON.stringify(stored.settings)) keep({ ...stored, settings });
+    return true;
+  }
   if (!isHostedWeb()) return false;
   try {
     const r = await fetcher("/api/ops/autonomy", { credentials: "same-origin", cache: "no-store" });
@@ -68,6 +77,10 @@ export type AutonomySave = "saved" | "not_reached" | "this_device";
 
 /** Sends Khaneil's change to the site. Lowering takes effect there at once; a failure leaves the site as it was. */
 async function sendToSite(settings: AutonomySettings, fetcher: typeof fetch = fetch): Promise<AutonomySave> {
+  if (isTauri()) {
+    const r = await actForApp("ops/autonomy", settings, "change the autonomy ceiling");
+    return r.ok ? "saved" : r.status === 0 && /website sync/i.test(r.body.message ?? "") ? "this_device" : "not_reached";
+  }
   if (!isHostedWeb()) return "this_device";
   try {
     const r = await fetcher("/api/ops/autonomy", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(settings) });

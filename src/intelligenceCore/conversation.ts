@@ -2,6 +2,7 @@ import { allowedTools } from "../missions/governance";
 import { DEPARTMENTS, workKind } from "../missions/departments";
 import { planMission, validateMissionRequest } from "../missions/planner";
 import { LIVE_WORK } from "../missions/client";
+import { executionProviderOf } from "../missions/adapters";
 import { MISSION_LIMITS, TERMINAL_MISSION_STATES, type MissionMode, type MissionPlan, type MissionView } from "../missions/types";
 import { SENSITIVE_ACTIONS } from "../missions/governance";
 import { AUTONOMY, checkSend, type AutonomySettings, type SendCheck } from "./autonomy";
@@ -31,8 +32,8 @@ export interface AgentPick {
   person: string;
   department: string;
   work: string;
-  /** Runs in Atlas, runs live in n8n, or has no published n8n step yet. */
-  runs: "atlas" | "n8n" | "not-live";
+  /** Runs in Atlas, live in n8n, live on the Oracle Cloud worker, or has no live step yet. */
+  runs: "atlas" | "n8n" | "oracle" | "not-live";
   tools: string[];
   maxCostUsd: number;
   dependsOn: string[];
@@ -163,7 +164,7 @@ const leadPerson = (agentId: string, index: ReferenceIndex) => {
 function picks(plan: MissionPlan, index: ReferenceIndex): AgentPick[] {
   return plan.tasks.map((t) => {
     const w = workKind(t.work);
-    const runs: AgentPick["runs"] = t.kind === "approval_gate" || w?.local ? "atlas" : LIVE_WORK.has(t.work) ? "n8n" : "not-live";
+    const runs: AgentPick["runs"] = t.kind === "approval_gate" || w?.local ? "atlas" : LIVE_WORK.has(t.work) ? (executionProviderOf(t.work) === "oracle" ? "oracle" : "n8n") : "not-live";
     return {
       taskKey: t.key,
       title: t.title,

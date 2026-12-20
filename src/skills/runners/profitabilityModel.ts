@@ -1,4 +1,4 @@
-import { ETSY_US_FEES, breakEvenSales, forecastCheck, revenueScenarios, startupCosts, unitEconomics, type FeeSchedule, type ScenarioName, type StartupItem } from "../../commerce/economics";
+import { ETSY_US_FEES, breakEvenSales, calibrateUnits, calibrationFactor, forecastCheck, revenueScenarios, startupCosts, unitEconomics, type FeeSchedule, type ForecastCheck, type ScenarioName, type StartupItem } from "../../commerce/economics";
 
 // Rules-only runners for Andre Thompson's profitability-modeling and outcome-evaluation skills. The math
 // lives in src/commerce/economics.ts (one source); these only shape its results into each skill's
@@ -14,13 +14,26 @@ export interface ProfitabilityInput {
   units: Record<ScenarioName, number>;
   /** Why each volume was chosen, and any other assumption. At least one. */
   assumptions: string[];
+  /**
+   * Verified outcome checks from earlier runs (the learning loop): when past "units" forecasts have a
+   * verified actual, the scenarios are scaled by their median actual / predicted and say so. Unverified
+   * checks are never passed here.
+   */
+  priorChecks?: ForecastCheck[];
 }
 
+export const CALIBRATION_METRIC = "units";
 export function profitabilityModel(i: ProfitabilityInput) {
   const u = unitEconomics(i.priceUsd, i.productionCostUsd, i.fees);
   const st = startupCosts(i.startup, i.ceilingUsd);
+  const factor = calibrationFactor(i.priorChecks ?? [], CALIBRATION_METRIC);
+  const units = factor == null ? i.units : calibrateUnits(i.units, factor);
+  const calibration = factor == null
+    ? { applied: false as const, factor: null, basis: "No verified past forecast of units, so the volumes are as stated" }
+    : { applied: true as const, factor, basis: `Volumes scaled by ${factor} (median actual / predicted of ${(i.priorChecks ?? []).filter((c) => c.metric === CALIBRATION_METRIC && c.actual != null).length} verified past forecast(s))` };
   return {
     product: i.product,
+    calibration,
     unit_economics: { price_usd: u.priceUsd, fees_usd: u.feesUsd, production_cost_usd: u.productionCostUsd, contribution_usd: u.contributionUsd, margin: u.margin },
     startup: {
       items: st.items.map((x) => ({ item: x.item, amount_usd: x.amountUsd, basis: x.amountUsd == null ? "unknown" : x.basis, source: x.source ?? "" })),
@@ -30,7 +43,7 @@ export function profitabilityModel(i: ProfitabilityInput) {
       ceiling_usd: i.ceilingUsd,
     },
     break_even_sales: breakEvenSales(st.knownUsd, u),
-    scenarios: revenueScenarios(u, st.knownUsd, i.units).map((s) => ({ name: s.name, units: s.units, revenue_usd: s.revenueUsd, fees_usd: s.feesUsd, contribution_usd: s.contributionUsd, net_after_startup_usd: s.netAfterStartupUsd })),
+    scenarios: revenueScenarios(u, st.knownUsd, units).map((s) => ({ name: s.name, units: s.units, revenue_usd: s.revenueUsd, fees_usd: s.feesUsd, contribution_usd: s.contributionUsd, net_after_startup_usd: s.netAfterStartupUsd })),
     assumptions: i.assumptions,
     fee_sources: i.fees.sources.map((s) => `${s.label} (${s.url}, read ${s.readOn})`),
   };
@@ -53,6 +66,25 @@ export function outcomeEvaluation(i: OutcomeInput) {
     .filter((c) => c.within_tolerance === false)
     .map((c) => ({ text: `${c.metric}: predicted ${c.predicted}, actual ${c.actual} (${c.error == null ? "no ratio" : Math.round(c.error * 100) + "%"}). Adjust the next forecast for this metric.`, verification: "unverified" as const }));
   return { subject: i.subject, tolerance, checks, lessons };
+}
+
+/** The data line an outcome report ends with, so a later run can read its checks back without a parser for prose. */
+export const OUTCOME_DATA_PREFIX = "Data: ";
+export function outcomeDataLine(d: ReturnType<typeof outcomeEvaluation>): string {
+  return OUTCOME_DATA_PREFIX + JSON.stringify(d.checks.filter((c) => c.actual != null).map((c) => ({ metric: c.metric, predicted: c.predicted, actual: c.actual })));
+}
+/** Checks read back from a stored outcome report's data line; [] when it has none. Only call this on verified items. */
+export function parseOutcomeDataLine(content: string): ForecastCheck[] {
+  const line = content.split("\n").find((l) => l.startsWith(OUTCOME_DATA_PREFIX));
+  if (!line) return [];
+  let raw: unknown;
+  try { raw = JSON.parse(line.slice(OUTCOME_DATA_PREFIX.length)); } catch { return []; }
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((x) => {
+    const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    if (typeof o.metric !== "string" || typeof o.predicted !== "number" || typeof o.actual !== "number") return [];
+    return [forecastCheck(o.metric, o.predicted, o.actual)];
+  });
 }
 
 // ---- Input checks for runs started from Atlas (server/skills/run.ts). Anything malformed is refused,

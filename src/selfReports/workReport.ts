@@ -7,9 +7,15 @@ import { SELF_REPORTS } from "./selfReports";
 // Work report tab draws the data file and opens the PDF and workbook of the same run. Nothing here is
 // computed again: unknown values stay as the report wrote them ("Not connected", "No data").
 
-export const WORK_REPORT_SCHEMA = "atlas.work-report/2";
-/** Versions this Atlas reads: version 1 (before Dec 5, 2026) has no workforce figures; they read as absent. */
-export const WORK_REPORT_SCHEMAS: readonly string[] = ["atlas.work-report/1", WORK_REPORT_SCHEMA];
+// Since Dec 15, 2026 the report is the Agent Intelligence Report (schema 3): the same three files under the
+// same output keys, now carrying ten standard sections at the top level (`intelligence` below).
+export const WORK_REPORT_SCHEMA = "atlas.intelligence-report/3";
+/** Versions this Atlas reads: 1 (before Dec 5, 2026) has no workforce figures, 1 and 2 no intelligence sections; they read as absent. */
+export const WORK_REPORT_SCHEMAS: readonly string[] = ["atlas.work-report/1", "atlas.work-report/2", WORK_REPORT_SCHEMA];
+/** Names of the report and its files (engine.cjs intelligenceNames); the output keys below never change. */
+export const REPORT_TYPE = "Agent Intelligence Report";
+export const REPORT_PRODUCER = "Atlas Data Intelligence Center";
+export const REPORT_REPOSITORY = "Atlas Intelligence Library";
 export const WORK_REPORT_TASK = "work-report";
 
 /** Output keys of the three files (engine.cjs agentFiles). */
@@ -56,6 +62,8 @@ export interface WorkReportDetail {
   /** Workforce intelligence (schema 2, Dec 5, 2026); empty or null in older reports. */
   reportId: string; metrics: WorkReportMetric[]; health: WorkReportSource[]; completeness: WorkReportCompleteness | null;
   evaluation: WorkReportEvaluation | null; briefing: string[];
+  /** Seven layers (Dec 11, 2026); empty in older reports. */
+  layers: WorkReportLayer[];
 }
 /** Availability of a figure or source (engine.cjs STATUS). A counted zero is "available" with value 0. */
 export const METRIC_STATUSES = ["available", "partial", "unauthorized", "unavailable", "stale", "not-applicable", "not-documented", "not-recorded"] as const;
@@ -71,9 +79,30 @@ export interface WorkReportSource {
 export interface WorkReportCompleteness { pct: number | null; label: string; method: string; read: number; of: number }
 export interface WorkReportKpi { name: string; kind: string; target: string; basis: string; state: string; evidence: string; sample: number; why: string }
 export interface WorkReportEvaluation { kpis: WorkReportKpi[]; score: number | null; method: string; verdict: string }
+/** One of the seven layers (engine.cjs layersOf): infrastructure, execution, data completeness, KPI evidence, deliverable quality, organizational impact, commercial outcomes. */
+export interface WorkReportLayer { id: string; label: string; status: MetricStatus; statusLabel: string; value: string; method: string; source: string; evidence: string }
 /** The report's row: numbers are blank strings (never 0) when nothing could be counted. */
 export type WorkReportRow = Record<string, string | number>;
+/** How sure a statement is (engine.cjs BASIS). Anything unknown reads as unavailable, never as verified. */
+export const BASES = ["verified", "reported", "estimate", "recommendation", "unavailable"] as const;
+export type Basis = (typeof BASES)[number];
+export interface IntelStatement { text: string; basis: Basis; basisLabel: string; evidence: string }
+export interface IntelKpi { id: string; label: string; value: number | null; unit: string; method: string; window: string; source: string; basis: Basis; basisLabel: string; note: string }
+export interface IntelContribution { kind: string; what: string; objective: string; value: string; learned: string; evidence: string; next: string; basis: Basis; basisLabel: string }
+export interface IntelRisk { kind: string; priority: string; text: string; evidence: string }
+export interface IntelAction { rank: number; priority: string; action: string; evidence: string; basis: Basis; basisLabel: string; status: string }
+/** The ten standard sections of the Agent Intelligence Report (schema 3); null in older reports. */
+export interface WorkReportIntelligence {
+  producer: string; repository: string; type: string;
+  profile: { name: string; position: string; department: string; manager: string; authorization: string; objectiveLabel: string; focus: string };
+  summary: { verdict: string; headline: string; points: IntelStatement[] };
+  alignment: { objectiveLabel: string; focus: string; statements: IntelStatement[]; progress: IntelStatement | null };
+  kpis: IntelKpi[]; accomplishments: IntelContribution[]; knowledge: IntelStatement[];
+  risks: IntelRisk[]; actions: IntelAction[];
+  evidence: { source: string; status: string; window: string; detail: string }[];
+}
 export interface WorkReport {
+  intelligence: WorkReportIntelligence | null;
   agentId: string; agent: string; generatedAt: string; stamp: string; tz: string; mode: string; scheduleState: string; memory: string; note: string;
   row: WorkReportRow; recs: WorkReportRec[]; detail: WorkReportDetail | null; sources: { source: string; availability: string; coverage: string; note: string }[];
 }
@@ -134,6 +163,7 @@ function detailOf(v: unknown): WorkReportDetail | null {
     database: databaseOf(v.database), autonomy: autonomyOf(v.autonomy),
     reportId: str(v.reportId), metrics: objs(v.metrics).map(metricOf).filter((m) => m.id && m.label), health: objs(v.health).map(sourceOf).filter((h) => h.source),
     completeness: completenessOf(v.completeness), evaluation: evaluationOf(v.evaluation), briefing: strs(v.briefing),
+    layers: objs(v.layers).map((l) => ({ id: str(l.id), label: str(l.label), status: statusOf(l.status), statusLabel: str(l.statusLabel) || statusOf(l.status), value: str(l.value), method: str(l.method), source: str(l.source), evidence: str(l.evidence) })).filter((l) => l.id && l.label),
   };
 }
 
@@ -160,6 +190,41 @@ function evaluationOf(v: unknown): WorkReportEvaluation | null {
     score: pctOf(v.score), method: str(v.method), verdict: str(v.verdict) };
 }
 
+const basisOf = (v: unknown): Basis => ((BASES as readonly string[]).includes(str(v)) ? (str(v) as Basis) : "unavailable");
+function statementOf(o: Obj): IntelStatement {
+  const basis = basisOf(o.basis);
+  return { text: str(o.text), basis, basisLabel: str(o.basisLabel) || basis, evidence: str(o.evidence) };
+}
+const statementsOf = (v: unknown) => objs(v).map(statementOf).filter((s) => s.text);
+
+function intelligenceOf(v: Obj): WorkReportIntelligence | null {
+  if (!isObj(v.summary) || !isObj(v.profile)) return null;
+  const p = v.profile, s = v.summary, a = isObj(v.alignment) ? v.alignment : {}, k = isObj(v.knowledge) ? v.knowledge : {}, e = isObj(v.evidence) ? v.evidence : {};
+  return {
+    producer: str(v.producer) || REPORT_PRODUCER, repository: str(v.repository) || REPORT_REPOSITORY, type: str(v.type) || REPORT_TYPE,
+    profile: { name: str(p.name), position: str(p.position), department: str(p.department), manager: str(p.manager), authorization: str(p.authorization), objectiveLabel: str(p.objectiveLabel), focus: str(p.focus) },
+    summary: { verdict: str(s.verdict), headline: str(s.headline), points: statementsOf(s.points) },
+    alignment: { objectiveLabel: str(a.objectiveLabel), focus: str(a.focus), statements: statementsOf(a.statements), progress: isObj(a.progress) && str(a.progress.text) ? statementOf(a.progress) : null },
+    kpis: objs(v.kpis).map((m) => {
+      const basis = basisOf(m.basis);
+      // An unavailable figure never shows a number, whatever the file holds.
+      const value = basis !== "unavailable" && typeof m.value === "number" && Number.isFinite(m.value) ? m.value : null;
+      return { id: str(m.id), label: str(m.label), value, unit: str(m.unit), method: str(m.method), window: str(m.window), source: str(m.source), basis, basisLabel: str(m.basisLabel) || basis, note: str(m.note) };
+    }).filter((m) => m.id && m.label),
+    accomplishments: objs(v.accomplishments).map((c) => {
+      const basis = basisOf(c.basis);
+      return { kind: str(c.kind), what: str(c.what), objective: str(c.objective), value: str(c.value), learned: str(c.learned), evidence: str(c.evidence), next: str(c.next), basis, basisLabel: str(c.basisLabel) || basis };
+    }).filter((c) => c.what),
+    knowledge: statementsOf(k.statements),
+    risks: objs(v.risks).map((r) => ({ kind: str(r.kind), priority: str(r.priority), text: str(r.text), evidence: str(r.evidence) })).filter((r) => r.text),
+    actions: objs(v.actions).map((x, i) => {
+      const basis = basisOf(x.basis);
+      return { rank: num(x.rank) || i + 1, priority: str(x.priority), action: str(x.action), evidence: str(x.evidence), basis, basisLabel: str(x.basisLabel) || basis, status: str(x.status) };
+    }).filter((x) => x.action),
+    evidence: objs(e.sources).map((x) => ({ source: str(x.source), status: str(x.status), window: str(x.window), detail: str(x.detail) })).filter((x) => x.source),
+  };
+}
+
 /** Parses the data file. Throws a plain sentence when it isn't a work report Atlas can read. */
 export function parseWorkReport(text: string): WorkReport {
   let v: unknown;
@@ -172,6 +237,7 @@ export function parseWorkReport(text: string): WorkReport {
   const row: WorkReportRow = {};
   if (isObj(v.row)) for (const [k, x] of Object.entries(v.row)) if (typeof x === "string" || (typeof x === "number" && Number.isFinite(x))) row[k] = x;
   return {
+    intelligence: intelligenceOf(v),
     agentId: str(v.agentId), agent: str(v.agent), generatedAt: str(v.generatedAt), stamp: str(v.stamp), tz: str(v.tz), mode: str(v.mode),
     scheduleState: str(v.scheduleState), memory: str(v.memory), note: str(v.note), row,
     recs: objs(v.recs).map((r) => ({ rule: str(r.rule), priority: str(r.priority), text: str(r.text), evidence: str(r.evidence) })).filter((r) => r.text),

@@ -17,11 +17,15 @@ import {
   type ModelSlot,
   type ProviderId,
 } from "../../src/intelligence/providers";
+import { AI_RESOURCES, resourceStatus, type ResourceState } from "../../src/intelligence/resources";
 import type { UsageRecord } from "../../src/usage/model";
 import { storeUsage } from "../agentUsage";
 import { reply } from "../http";
 import { bearerOk, type D1 } from "../live";
 import { stopRefusal } from "../opsControl";
+import { fromGatewayCall } from "../../src/observability/sources";
+import type { TelemetryEvent } from "../../src/observability/types";
+import { observe, type LangfuseEnv } from "../observability/langfuse";
 
 // The multi-provider intelligence gateway (2026-12-08). Every Claude or GPT call a pilot agent makes
 // from n8n asks here first (reserve) and says how it went afterwards (report). Atlas decides; n8n
@@ -33,7 +37,7 @@ import { stopRefusal } from "../opsControl";
 // The audit log keeps numbers and ids only (never prompt or output text). Rows say `live` or
 // `dry_run`; only live rows spend budget.
 
-export interface GatewayEnv {
+export interface GatewayEnv extends LangfuseEnv {
   LIVE?: D1;
   /** Bearer key the n8n gateway credential sends. Reserve and report only; it reads nothing else. */
   INTELLIGENCE_GATEWAY_TOKEN?: string;
@@ -44,6 +48,10 @@ export interface GatewayEnv {
   INTELLIGENCE_OPENAI?: string;
   /** "on" lets the gateway allow Claude calls at all. Unset = off. */
   INTELLIGENCE_ANTHROPIC?: string;
+  /** "on" lets the site call Gemini (free tier only, server/intelligence/gemini.ts). Unset = off. */
+  INTELLIGENCE_GEMINI?: string;
+  /** "on" lets the Claude Code runner take engineering jobs (read only here, for the AI status list). */
+  ATLAS_ENGINEERING_ENABLED?: string;
 }
 
 export const GATEWAY_PATH = "/api/hooks/intelligence";
@@ -67,6 +75,11 @@ const ready = new WeakSet<D1>();
  * gateway still runs on the read-then-insert check alone, instead of refusing every call.
  */
 const ONE_RESERVATION = "CREATE UNIQUE INDEX IF NOT EXISTS intelligence_log_one_call ON intelligence_log(agent, run_id, call, mode) WHERE state <> 'denied'";
+
+/** Creates the gateway's tables; gemini.ts writes to the same audit log. */
+export async function ensureGatewaySchema(db: D1) {
+  return ensure(db);
+}
 
 async function ensure(db: D1) {
   if (ready.has(db)) return;
@@ -356,10 +369,10 @@ export function parseReport(body: unknown): { ok: true; value: ReportRequest } |
 }
 
 /** Closes a reservation with what the provider reported, and adds the usage to the API Usage tab. */
-export async function report(env: GatewayEnv, r: ReportRequest, now = Date.now()): Promise<{ status: number; body: unknown }> {
+export async function report(env: GatewayEnv, r: ReportRequest, now = Date.now()): Promise<{ status: number; body: unknown; telemetry?: TelemetryEvent }> {
   const db = env.LIVE!;
   await ensure(db);
-  const row = (await db.prepare("SELECT agent, provider, model, state, live, est_usd FROM intelligence_log WHERE id = ?").bind(r.id).all<{ agent: string; provider: ProviderId; model: string; state: string; live: number; est_usd: number }>()).results[0];
+  const row = (await db.prepare("SELECT agent, provider, model, state, live, est_usd, at, run_id, mode, task_type FROM intelligence_log WHERE id = ?").bind(r.id).all<{ agent: string; provider: ProviderId; model: string; state: string; live: number; est_usd: number; at: string; run_id: string; mode: string; task_type: string }>()).results[0];
   if (!row) return { status: 404, body: { message: "No such reservation." } };
   if (row.state !== "reserved") return { status: 409, body: { message: `Already reported (${row.state}).` } };
   const price = priceOfModel(r.model ?? row.model) ?? priceOfModel(row.model);
@@ -375,7 +388,8 @@ export async function report(env: GatewayEnv, r: ReportRequest, now = Date.now()
     const usage: UsageRecord = { id: `gateway:${r.id}`, at: finished, provider: row.provider, model: r.model ?? row.model, agent: row.agent, project: "khaneilcampbell/ai-ops-atlas", requests: r.attempts, input: r.inputTokens, output: r.outputTokens, cacheRead: r.cachedInputTokens, cacheWrite: 0, costUsd: cost, costKind: "estimated", source: "agent" };
     await storeUsage(db, [usage]);
   }
-  return { status: 200, body: { id: r.id, state: r.outcome, costUsd: cost, notes } };
+  const telemetry = fromGatewayCall({ id: r.id, agent: row.agent, runId: row.run_id, provider: row.provider, model: row.model, mode: row.mode, taskType: row.task_type, at: row.at, finishedAt: finished, live: row.live === 1 }, r, cost);
+  return { status: 200, body: { id: r.id, state: r.outcome, costUsd: cost, notes }, telemetry };
 }
 
 // ── Summary for the signed-in page (API Usage, later) ───────────────────────
@@ -387,6 +401,29 @@ export interface GatewaySummary {
   providers: { provider: ProviderId; spentUsd: number; atlasStopUsd: number; platformLimitUsd: number; leftUsd: number }[];
   agents: { agent: string; provider: ProviderId; spentUsd: number; budgetUsd: number; done: number; failed: number; denied: number }[];
   calls: { done: number; failed: number; denied: number; reserved: number; stale: number; dryRun: number };
+  /** Every AI resource's state (src/intelligence/resources.ts), from switches and the newest real success. */
+  resources: { id: string; name: string; state: ResourceState; reason: string; lastSuccessAt: string | null }[];
+}
+
+/** Gateway provider -> AI resource id in the registry. */
+const PROVIDER_RESOURCE: Record<ProviderId, string> = { anthropic: "anthropic-api", openai: "openai-api", gemini: "gemini-api" };
+
+/**
+ * Intelligence Evolution Phase 4: the AI resource list fed by real evidence. A provider counts as
+ * switched on only when its Pages variable is "on" and Atlas hasn't switched it off; "verified"
+ * needs a live gateway call that finished "done" (src/intelligence/resources.ts VERIFIED_FOR_MS).
+ */
+export async function resourceStates(env: GatewayEnv, switches: SwitchState[], now = Date.now()): Promise<GatewaySummary["resources"]> {
+  const db = env.LIVE!;
+  const last = (await db.prepare("SELECT provider, MAX(COALESCE(finished_at, at)) AS at FROM intelligence_log WHERE live = 1 AND state = 'done' AND provider IS NOT NULL GROUP BY provider").all<{ provider: ProviderId; at: string }>()).results;
+  const lastSuccessAt: Record<string, string> = {};
+  for (const r of last) if (PROVIDER_RESOURCE[r.provider]) lastSuccessAt[PROVIDER_RESOURCE[r.provider]] = r.at;
+  const enabled = switches.filter((x) => x.configured && x.enabled).map((x) => PROVIDER_BUDGETS[x.provider].enableVar);
+  if (env.ATLAS_ENGINEERING_ENABLED?.trim().toLowerCase() === "on") enabled.push("ATLAS_ENGINEERING_ENABLED");
+  return AI_RESOURCES.map((r) => {
+    const st = resourceStatus(r, { enabled, lastSuccessAt }, now);
+    return { id: r.id, name: r.name, state: st.state, reason: st.reason, lastSuccessAt: lastSuccessAt[r.id] ?? null };
+  });
 }
 
 export async function summary(env: GatewayEnv, now = Date.now()): Promise<GatewaySummary> {
@@ -408,10 +445,12 @@ export async function summary(env: GatewayEnv, now = Date.now()): Promise<Gatewa
     }),
   );
   const live = rows.filter((x) => x.live);
+  const switches = await readSwitches(env);
   return {
     month: from.slice(0, 7),
     stop: await stopRefusal(db),
-    switches: await readSwitches(env),
+    switches,
+    resources: await resourceStates(env, switches, now),
     providers,
     agents,
     calls: {
@@ -436,7 +475,7 @@ export const gatewayKey = (env: GatewayEnv): string | undefined => env.INTELLIGE
 const SEARCH_PROVIDERS = new Set<string>(["openai", "anthropic"]);
 
 /** POST /api/hooks/intelligence/{reserve|report}: the n8n gateway credential. No Access session. */
-export async function gatewayHook(req: Request, env: GatewayEnv, action: string, now = Date.now()): Promise<Response> {
+export async function gatewayHook(req: Request, env: GatewayEnv, action: string, now = Date.now(), waitUntil?: (p: Promise<unknown>) => void, telemetryFetch?: typeof fetch): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
   const key = gatewayKey(env);
   if (!env.LIVE || !key) return reply(503, { message: "The intelligence gateway isn't set up on the site yet (LIVE binding, or INTELLIGENCE_GATEWAY_TOKEN / N8N_BRIDGE_CALLBACK_TOKEN missing). No model was called." });
@@ -453,6 +492,8 @@ export async function gatewayHook(req: Request, env: GatewayEnv, action: string,
       const p = parseReport(body);
       if (!p.ok) return reply(400, { message: p.error });
       const out = await report(env, p.value, now);
+      // The redacted copy for observability goes after the reply; it can't change the answer.
+      if (out.telemetry) observe(env, [out.telemetry], waitUntil, telemetryFetch);
       return reply(out.status, out.body);
     }
   } catch {

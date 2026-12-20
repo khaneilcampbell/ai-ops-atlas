@@ -1,0 +1,1 @@
+- 2026-12-14 · One update for the cohesion work: Atlas data stays in step across tabs and windows (changes made elsewhere reach open tabs, an "Is Atlas in step?" check in System Health, a map of every data store), and the Commercial Hub (integration registry, Stripe-verified payment ledger, Path to First Revenue card on Business) (#708)

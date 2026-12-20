@@ -1,10 +1,11 @@
 import { BENJAIRE_OBJECTIVES, type StrategicObjective } from "../business/objectives";
 import { isAiAgent, servicesOf } from "../catalog/roles";
 import type { Agent, Catalog } from "../catalog/types";
-import type { DataHealthState } from "../data/client";
+import type { DataHealthState, MemoryByAgentState } from "../data/client";
 import { HOSTS, type HostStatus } from "../infra/hosts";
 import { AGENT_GRANTS, CAPABILITIES, MEMORY_GRANTS, type Capability } from "../intelligence/capabilities";
 import type { MissionsState } from "../missions/client";
+import { reportsTo } from "../catalog/essentialRoles";
 import { DEPARTMENTS } from "../missions/departments";
 import type { MissionMode, MissionState, MissionTaskState } from "../missions/types";
 import { n8nWorkflowIds } from "../n8n/links";
@@ -62,8 +63,10 @@ export interface GraphInputs {
   operational?: ReadonlyMap<string, AgentEvidence>;
   /** Database health (GET /api/data/health, owner only). */
   dataHealth?: DataHealthState;
-  /** Memory records per agent id (memory center, owner only). */
+  /** Memory records per agent id (memory center, owner only). Derived from `memory` when left out. */
   memoryByAgent?: ReadonlyMap<string, AgentMemoryEvidence>;
+  /** Live memory counts per agent (GET /api/data/memory/by-agent, owner only), with its read state. */
+  memory?: MemoryByAgentState;
   /** Production deploy status per hosts.ts id (src/infra/hosts.ts hostStatus). */
   hosts?: ReadonlyMap<string, HostStatus>;
   /** Read-only checks of outside services by integration key (stripe, cloudflare, splunk, canva…). */
@@ -245,7 +248,6 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
   b.edge(N8N_CLOUD, "produces-knowledge-for", N8N_SOURCE, arch("server/n8n.ts"));
 
   // --- Departments and agents ------------------------------------------------------------------
-  const leadIds = new Set(DEPARTMENTS.flatMap((d) => d.leads.map((l) => l.agentId)));
   for (const d of DEPARTMENTS) {
     const id = nodeId("department", d.id);
     b.node({ id, kind: "department", label: d.name, purpose: d.responsibilities[0] ?? null, domain: "agents", truth: "configured", truthReason: "department contract", provenance: [code("src/missions/departments.ts", "departments")], ref: d.id, target: { kind: "project", id: d.projectId } });
@@ -275,10 +277,12 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
   for (const d of DEPARTMENTS) {
     const dep = nodeId("department", d.id);
     for (const l of d.leads) b.edge(dep, "orchestrates", nodeId("agent", l.agentId), code("src/missions/departments.ts", "departments"), { note: l.role });
-    // Members are the department building's agents; they report to its first lead. A building two
-    // departments share counts for the first one listed.
-    if (DEPARTMENTS.find((x) => x.projectId === d.projectId) !== d || !d.leads.length) continue;
-    for (const a of ai) if (a.projectId === d.projectId && !leadIds.has(a.id)) b.edge(nodeId("agent", a.id), "reports-to", nodeId("agent", d.leads[0].agentId), code("src/missions/departments.ts + catalog projectId", "departments"));
+  }
+  // Who reports to whom comes from the teams (Khaneil, 2026-12-11: teams decide, not buildings): a
+  // member to its team lead, a team lead to Yusuf.
+  for (const a of ai) {
+    const to = reportsTo(a.id);
+    if (to && to !== "owner") b.edge(nodeId("agent", a.id), "reports-to", nodeId("agent", to), code("src/catalog/essentialRoles.ts", "departments"));
   }
 
   // --- Automations, n8n workflows, GitHub Actions, repositories --------------------------------
@@ -371,7 +375,7 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
       if (c === "memory.write_working" || c === "memory.propose_operational") b.edge(agent, "writes-to", AGENT_MEMORY, code(`AGENT_GRANTS ${c}`, "capabilities"));
     }
   }
-  for (const [agentId, m] of input.memoryByAgent ?? []) {
+  for (const [agentId, m] of input.memoryByAgent ?? memoryEvidence(input.memory) ?? []) {
     const agent = nodeId("agent", agentId);
     if (!b.nodes.has(agent) || m.records <= 0) continue;
     const prov: Provenance = { source: "memory", ref: `memory center: ${m.records} records`, observedAt: now.toISOString() };
@@ -440,6 +444,9 @@ export function buildIntelGraph(input: GraphInputs): IntelGraph {
     const sim = m.mode === "dry_run" ? "dry run, simulated: " : "";
     b.node({ id, kind: "mission", label: `${m.code} · ${m.title}`, purpose: m.desiredOutcome, domain: "mission-control", truth, truthReason: `${sim}mission state: ${m.state.toLowerCase().replace(/_/g, " ")}${m.stateReason ? ` (${m.stateReason})` : ""}`, provenance: [prov], ref: m.code || m.id, target: { kind: "view", view: "overview" }, lastEvidenceAt: m.completedAt ?? m.updatedAt });
     b.edge(itemNode(m.coordinator), "orchestrates", id, prov, { truth: truth === "verified" ? "verified" : "configured", at: m.updatedAt });
+    // The goal the mission was created for (atlas.missions.goal_id). A link says what it works towards,
+    // never that the goal moved.
+    if (m.goalCode) b.edge(id, "contributes-to", goal(m.goalCode), prov, { note: "mission goal" });
     for (const t of m.tasks) {
       const tid = nodeId("task", `${m.code || m.id}/${t.key}`);
       const tt = taskTruth(t.state, m.mode);
@@ -481,9 +488,25 @@ function sourceStatuses(input: GraphInputs, now: Date): SourceStatus[] {
     n8n,
     input.operational ? { id: "telemetry", label: "Agent telemetry", state: "connected", observedAt: now.toISOString(), note: `${input.operational.size} agents with evidence.` } : { id: "telemetry", label: "Agent telemetry", state: "not-connected", observedAt: null, note: "Not passed in." },
     health,
-    input.memoryByAgent ? { id: "memory", label: "Memory records", state: "connected", observedAt: now.toISOString(), note: `${input.memoryByAgent.size} agents with memory.` } : { id: "memory", label: "Memory records", state: "not-connected", observedAt: null, note: "Owner-only memory center; not passed in." },
+    memorySource(input, now),
     missionsSource(input.missions, now),
   ];
+}
+
+/** Memory counts per agent from the by-agent read: agents with at least one live record. */
+export function memoryEvidence(m: MemoryByAgentState | undefined): ReadonlyMap<string, AgentMemoryEvidence> | undefined {
+  if (m?.state !== "ready") return undefined;
+  return new Map(m.value.agents.filter((a) => a.records > 0).map((a) => [a.agentId, { records: a.records, lastAt: a.lastAt }]));
+}
+
+function memorySource(input: GraphInputs, now: Date): SourceStatus {
+  const base = { id: "memory" as const, label: "Memory records" };
+  const m = input.memory;
+  const byAgent = input.memoryByAgent ?? memoryEvidence(m);
+  if (byAgent) return { ...base, state: "connected", observedAt: m?.state === "ready" ? m.value.generatedAt : now.toISOString(), note: `${byAgent.size} agents with memory.` };
+  if (!m) return { ...base, state: "not-connected", observedAt: null, note: "Not passed in." };
+  if (m.state === "loading" || m.state === "ready") return { ...base, state: "loading", observedAt: null, note: "Reading memory…" };
+  return { ...base, state: m.state === "error" ? "error" : "not-connected", observedAt: null, note: m.message };
 }
 
 const MAX_MISSIONS = 25;

@@ -13,6 +13,8 @@ export interface MissionN8nEnv {
   N8N_BASE_URL?: string;
   N8N_BRIDGE_TOKEN?: string;
   ATLAS_MISSION_CALLBACK_TOKEN?: string;
+  /** Opens only /api/hooks/mission-tick, for the GitHub timer (mission-heartbeat.yml). It can't post a mission message. */
+  ATLAS_MISSION_TICK_TOKEN?: string;
   /** "true" lets Khaneil create live missions. Anything else: dry runs only. */
   ATLAS_MISSIONS_LIVE?: string;
 }

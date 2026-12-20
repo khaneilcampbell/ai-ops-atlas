@@ -462,6 +462,8 @@ agents:
         event: Khaneil added the data key in n8n and Cloudflare; a hand run recorded its run and filed the first task in the Atlas database
       - at: 2026-12-04
         event: "Published at Khaneil's request as the Atlas · Task desk: daily 7:30am New York it files tasks for failed n8n runs (one per workflow a week) and open Agent Factory proposals, at most 10. Its task step had the wrong key and was refused (run 1603); fixed to the Atlas data key, run 1605 filed 2 tasks"
+      - at: 2026-12-15
+        event: "Atlas now sorts the tasks this desk files by owner (Task Center, Waiting tasks). When the desk files a new weekly task, last week's queued task of the same kind is closed with a note saying what replaced it; tasks Khaneil filed or confirmed are never closed. Built in the site, no change in n8n. Not proven live yet"
       - at: 2026-12-05
         event: "Activation sprint run (execution 1845): filed 0 new tasks, 2 already in Atlas, run recorded in atlas.agent_runs (task-desk-1845)"
     links:
@@ -634,6 +636,8 @@ agents:
         event: "Compass reports added to n8n as an unpublished draft, Atlas · Compass reports (workflow RLluDrinXfMnRiQ7), at Khaneil's request. Its test run (execution 1868, daily brief) was refused by Atlas with 401: the n8n credential Atlas bridge (callback) does not match the site's N8N_BRIDGE_CALLBACK_TOKEN, so no report was saved. Not working until the two keys match"
       - at: 2026-12-06
         event: "Khaneil set a new shared callback key in Cloudflare (N8N_BRIDGE_CALLBACK_TOKEN) and n8n (Atlas bridge (callback)). Hand run 2080 at 08:12 UTC was accepted (HTTP 200) and saved Atlas Compass daily brief 2026-12-06 with 4 facts. Khaneil chose to switch Compass reports on, so it was published (version 055f714c)"
+      - at: 2026-12-17
+        event: "Finish what's missing (Khaneil, 2026-12-17): his executive brief now carries every step's own result in plan order and links the made files; when a live mission ends he saves one unverified lesson for the whole mission (corrections decided, send-backs, failures, sources relied on); and an accepted mission shows its goal against the costing forecast and the Stripe sales tagged with its code. No model call, no new permission"
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
@@ -733,6 +737,7 @@ agents:
         plays:
         - key: objective-priorities
           title: Rank confirmed objectives and name the next move for each
+          kind: standing
           serves:
           - LSD-001
           - LSD-002
@@ -760,6 +765,7 @@ agents:
             - Library file with the n8n execution id
         - key: objective-plan
           title: Plan an approved objective as a mission
+          kind: strategic
           serves:
           - LSD-001
           - LSD-002
@@ -787,6 +793,7 @@ agents:
             - mission_events plan.approved
         - key: delegated-tasks
           title: File and dispatch delegated tasks
+          kind: standing
           serves:
           - LS-009
           level: execute
@@ -812,6 +819,7 @@ agents:
             - atlas.tasks rows with source run ids
         - key: registry-sync
           title: Keep the Agent Registry sheet true
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -837,6 +845,7 @@ agents:
             - n8n execution id
         - key: capability-gap
           title: Propose one capability for an uncovered objective
+          kind: standing
           serves:
           - LS-009
           level: decide
@@ -1004,6 +1013,7 @@ agents:
         plays:
         - key: docs-check
           title: Check every doc renders
+          kind: maintenance
           serves:
           - LS-009
           level: observe
@@ -1026,6 +1036,7 @@ agents:
             - GitHub check runs
         - key: docs-render
           title: Render docs to DOCX
+          kind: standing
           serves:
           - LS-009
           level: execute
@@ -1048,6 +1059,7 @@ agents:
             - Generated files
         - key: playbooks
           title: Write a playbook from verified outcomes
+          kind: standing
           serves:
           - LS-009
           level: adapt

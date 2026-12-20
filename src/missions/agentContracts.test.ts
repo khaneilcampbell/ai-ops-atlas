@@ -23,6 +23,7 @@ const play = (over: Partial<ContractPlay> = {}): ContractPlay => ({
   key: "weekly-revenue",
   title: "Measure weekly revenue",
   serves: ["LS-004"],
+  kind: "standing",
   level: "observe",
   evidence: { state: "planned" },
   trigger: "schedule",

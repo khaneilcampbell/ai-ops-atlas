@@ -182,6 +182,27 @@ export interface ForecastCheck {
   withinTolerance: boolean | null;
 }
 
+/**
+ * How far past forecasts of one metric were off, from verified outcome checks only: the median of
+ * actual / predicted. 1 means past forecasts were right; 0.5 means actuals came in at half. Null with no
+ * verified check for that metric, so a new forecast is never adjusted on a guess.
+ */
+export function calibrationFactor(checks: readonly ForecastCheck[], metric: string): number | null {
+  const ratios = checks.filter((c) => c.metric === metric && c.actual != null && c.predicted > 0).map((c) => c.actual! / c.predicted).sort((a, b) => a - b);
+  if (!ratios.length) return null;
+  const m = Math.floor(ratios.length / 2);
+  const med = ratios.length % 2 ? ratios[m] : (ratios[m - 1] + ratios[m]) / 2;
+  return Math.round(med * 1000) / 1000;
+}
+
+/** Scenario units scaled by a calibration factor (whole units, never below 0, order kept). */
+export function calibrateUnits(units: Record<ScenarioName, number>, factor: number): Record<ScenarioName, number> {
+  if (!(factor > 0)) throw new Error("factor must be above zero");
+  const c = Math.max(0, Math.round(units.conservative * factor));
+  const b = Math.max(c, Math.round(units.baseline * factor));
+  return { conservative: c, baseline: b, optimistic: Math.max(b, Math.round(units.optimistic * factor)) };
+}
+
 /** Actual against predicted for one metric. An actual counts only when it comes from a verified record. */
 export function forecastCheck(metric: string, predicted: number, actual: number | null, tolerance = 0.25): ForecastCheck {
   if (actual == null) return { metric, predicted, actual: null, error: null, withinTolerance: null };

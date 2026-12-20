@@ -1,6 +1,8 @@
 import { ownership } from "../../catalog/ownership";
 import { useEffect, useMemo, useState } from "react";
 import { DatabaseCard } from "./DatabaseCard";
+import { WaitingJourney } from "./WaitingJourney";
+import { canDecide, useDataOverview } from "../../data/client";
 import { TaskIntelligence } from "./TaskIntelligence";
 import { actionsApi } from "../../actions/api";
 import { useActions } from "../../actions/state";
@@ -23,7 +25,7 @@ import { githubFailureEvents, intake, n8nFailureEvents } from "../../tasks/intak
 import { approvalFor, beginAttempt, block, cancel, decideApproval, liveAttempt, needsApproval, requestApproval, retry, startProblem, unmetDependencies, updateAttempt } from "../../tasks/lifecycle";
 import { agentProblem, agentProfile, agentProfiles, taskBuildings } from "../../tasks/registry";
 import { taskAgentProblem } from "../../product/templates";
-import { agentMissing, productStore, useWorkspace } from "../../product/workspace";
+import { agentMissing, productStore, settingsFor, useWorkspace } from "../../product/workspace";
 import { ruleRouter } from "../../tasks/routing";
 import { EMPTY_FILTER, lastExecution, matches, page, sortTasks, summarize, type TaskFilter } from "../../tasks/select";
 import { addArtifact, byId, taskService, useTasks } from "../../tasks/store";
@@ -153,6 +155,7 @@ export function TaskCenterView() {
   const [storageOk] = useState(storageWorks);
   useGithubWatcher(tasks);
   useN8nWatcher(tasks);
+  const overview = useDataOverview();
 
   const setFilter = (f: Partial<TaskFilter>) => {
     setFilterState((x) => ({ ...x, ...f }));
@@ -188,6 +191,8 @@ export function TaskCenterView() {
           <Icon name="plus" size={14} /> New task
         </button>
       </div>
+
+      {overview.data.state === "ready" && overview.data.value.waiting && overview.data.value.waiting.tasks.length > 0 && <WaitingJourney rows={overview.data.value.waiting.tasks} catalog={catalog} refresh={overview.refresh} readOnly={!canDecide()} />}
 
       <IntegrationStrip ctx={ctx} scope={scope} storageOk={storageOk} autoIntake={autoIntake} setAutoIntake={(v) => { setAutoIntake(v); save("tasksAutoIntake", v); }} />
 
@@ -313,7 +318,7 @@ export function TaskCenterView() {
         </div>
       )}
 
-      <DatabaseCard />
+      <DatabaseCard overview={overview} />
 
       {selected && tasks.some((t) => t.id === selected) && !form && <TaskDetail id={selected} ctx={ctx} onClose={() => setSelected(null)} onEdit={(task) => setForm({ task })} onOpen={setSelected} />}
       {form && (
@@ -417,12 +422,20 @@ function TaskDetail({ id, ctx, onClose, onEdit, onOpen }: { id: string; ctx: Exe
   const avail = availability(task, ctx);
   const live = liveAttempt(task);
   const startBlock = task.status === "queued" ? startProblem(task, all, problemForAgent) : null;
-  // The agent is registered but this workspace never added it: one click adds it, same as the Agent library.
+  // The agent is registered but this workspace never added it: one click adds it.
   const canAdd = !!task.agentId && !!catalogAgent && !agentProblem(catalogAgent) && agentMissing(workspace, task.agentId) && task.status === "queued";
   const addToWorkspace = () => {
     if (!workspace || !task.agentId) return;
     const r = productStore().addAgent(workspace.id, task.agentId, KHANEIL, new Date().toISOString());
     setMessage(r.ok ? { ok: true, text: `${catalogAgent?.name ?? "The agent"} is in ${workspace.name} now. Start when you're ready.` } : { ok: false, text: r.error });
+  };
+  // The agent is in the workspace but turned off: one click turns it back on, keeping its model limit.
+  // (The Hub page that held this switch was removed 2026-12-17, so this is the way back.)
+  const canTurnOn = !!workspace && !!task.agentId && !!catalogAgent && !agentProblem(catalogAgent) && !agentMissing(workspace, task.agentId) && !settingsFor(workspace, task.agentId).enabled && task.status === "queued";
+  const turnOn = () => {
+    if (!workspace || !task.agentId) return;
+    const r = productStore().configureAgent(workspace.id, workspace.rev, task.agentId, { ...settingsFor(workspace, task.agentId), enabled: true }, KHANEIL, new Date().toISOString());
+    setMessage(r.ok ? { ok: true, text: `${catalogAgent?.name ?? "The agent"} is on in ${workspace.name} now. Start when you're ready.` } : { ok: false, text: r.error });
   };
   const managed = task.agentId ? managedAgent(task.agentId) : undefined;
   const run = (fn: Parameters<typeof svc.apply>[1], done?: string) => {
@@ -549,11 +562,16 @@ function TaskDetail({ id, ctx, onClose, onEdit, onOpen }: { id: string; ctx: Exe
             )}
           </div>
           {startBlock && task.status === "queued" && (
-            <p className={`muted small task-note${canAdd && startBlock === problemForAgent ? " task-note-action" : ""}`}>
+            <p className={`muted small task-note${(canAdd || canTurnOn) && startBlock === problemForAgent ? " task-note-action" : ""}`}>
               {startBlock}
               {canAdd && startBlock === problemForAgent && workspace && (
                 <button className="btn small" onClick={addToWorkspace}>
                   Add to {workspace.name}
+                </button>
+              )}
+              {canTurnOn && startBlock === problemForAgent && workspace && (
+                <button className="btn small" onClick={turnOn}>
+                  Turn on
                 </button>
               )}
             </p>

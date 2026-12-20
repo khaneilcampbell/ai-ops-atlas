@@ -25,6 +25,13 @@ minutes, and it redeploys the web page.
 - Commit your work and push it. Uncommitted work on a laptop can't be reviewed or tracked.
 - No model names in commits, PR titles or bodies, code or comments.
 
+## AGDC-001: one change, every view
+
+When anything in Atlas is created, changed, switched on or off, or removed, every tab, map object and
+record that shows or depends on it reflects the change in the same pull request. Answer the AGDC section
+of the pull request template (source of truth, affected views, sync, permissions, create/update/delete
+tested, verified live). Details: `CLAUDE.md`, "AGDC-001", and `docs/data-consistency.md`.
+
 ## Keep the dashboard tabs current
 
 Every change that adds or changes something in Atlas (buildings, agents, automations, n8n workflows,

@@ -10,9 +10,10 @@ import { CATEGORIES, CATEGORY_LABEL, type ArtifactCategory } from "../../library
 import { SMART_COLLECTIONS } from "../../library/collections";
 import { categoryAccent, collectionAccent } from "../../library/palette";
 import { groupBundles } from "../../library/bundles";
-import { removeCollection, saveCollection, updatePrefs, VIEW_MODES, type ViewMode } from "../../library/prefs";
+import { removeCollection, saveCollection, splitPinned, updatePrefs, VIEW_MODES, type ViewMode } from "../../library/prefs";
 import { FORMAT_LABEL, FORMATS, sizeLabel, STORAGE_LABEL, type OutputFormat, type OutputSummary } from "../../library/model";
 import { ReportCoverage } from "./ReportCoverage";
+import { KnowledgeReview } from "./KnowledgeReview";
 import { ApprovalPill, BundleRow, FormatIcon, OutputDetailPane, OutputRow, type LibraryList, type Sort, type StatusFilter } from "./LibraryParts";
 
 // The full-screen Intelligence Library, opened from the Output Library drawer's "Full library"
@@ -35,6 +36,8 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
   const { q, setQ, format, setFormat, category, setCategory, agent, setAgent, project, setProject, status, setStatus, scope, setScope, collection, setCollection, sort, setSort, prefs, page, setPage, data, state, error, selected, setSelected, agents, projects, projectName, projectOf, total, from, to, filtered, entries, ordered, select, counts, clearFilters, refresh } = lib;
   const view = prefs.view;
   const [home, setHome] = useState(!filtered);
+  // Knowledge review (Intelligence Evolution Phase 2): its own page in the results panel, not a filter.
+  const [knowledge, setKnowledge] = useState(false);
   // On a phone the navigation is a panel opened from the header; on a desktop it stays open unless hidden.
   const [phoneNav, setPhoneNav] = useState(false);
   const navOpen = phone ? phoneNav : !prefs.navCollapsed;
@@ -47,7 +50,10 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
   }, []);
   // Any filter leaves Home for the results.
   useEffect(() => {
-    if (filtered) setHome(false);
+    if (filtered) {
+      setHome(false);
+      setKnowledge(false);
+    }
   }, [filtered]);
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
@@ -63,9 +69,10 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
     clearFilters();
     change();
     setHome(false);
+    setKnowledge(false);
     setPhoneNav(false);
   };
-  const navOn = (on: boolean) => (on && !home ? "on" : "");
+  const navOn = (on: boolean) => (on && !home && !knowledge ? "on" : "");
   const custom = prefs.collections;
   const canSave = filtered && !scope && !collection;
 
@@ -76,9 +83,16 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
     if (view === "timeline") return <TimelineView items={ordered} selected={selected} onSelect={select} favorites={prefs.favorites} />;
     if (view === "collection") return <CollectionView items={ordered} selected={selected} onSelect={select} favorites={prefs.favorites} />;
     const list = view === "execution" ? groupBundles(ordered) : entries;
+    // Pinned group (layout A, picked Dec 13): pinned documents in this list sit on top, in pin order.
+    const pins = view === "execution" ? { pinned: [], rest: ordered } : splitPinned(ordered, prefs.pinned);
+    const pinnedIds = new Set(pins.pinned.map((o) => o.id));
+    const rest = pins.pinned.length ? list.filter((e) => e.kind !== "single" || !pinnedIds.has(e.output.id)) : list;
     return (
       <ul className="lib-list" aria-label="Outputs" aria-busy={state === "loading"}>
-        {list.map((e) =>
+        {pins.pinned.length > 0 && <li className="lib-list-group" role="presentation">Pinned</li>}
+        {pins.pinned.map((o) => <OutputRow key={`pin-${o.id}`} o={o} selected={o.id === selected} onSelect={() => select(o.id)} favorite={prefs.favorites.includes(o.id)} pinned />)}
+        {pins.pinned.length > 0 && rest.length > 0 && <li className="lib-list-group" role="presentation">{scope === "favorites" ? "Favorites" : scope === "recent" ? "Recent" : "All outputs"}</li>}
+        {rest.map((e) =>
           e.kind === "single" ? (
             view === "execution" ? null : <OutputRow key={e.output.id} o={e.output} selected={e.output.id === selected} onSelect={() => select(e.output.id)} favorite={prefs.favorites.includes(e.output.id)} />
           ) : (
@@ -91,7 +105,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
   })();
 
   const ui = (
-    <div ref={root} className={`ilib${phone ? " phone" : ""}${navOpen ? "" : " nav-collapsed"}${selected ? " has-detail" : ""}`} role="dialog" aria-modal="true" aria-labelledby="ilib-title" onKeyDown={onKeyDown}>
+    <div ref={root} className={`ilib${phone ? " phone" : ""}${navOpen ? "" : " nav-collapsed"}${selected ? " has-detail reading" : ""}`} role="dialog" aria-modal="true" aria-labelledby="ilib-title" onKeyDown={onKeyDown}>
       <header className="ilib-head">
         <button type="button" className="lib-icon-btn ilib-nav-toggle" onClick={toggleNav} aria-pressed={navOpen} title={navOpen ? "Hide navigation" : "Show navigation"}>
           <Icon name="more" size={16} />
@@ -127,11 +141,15 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
         {navOpen && !(phone && selected) && (
           <nav className="ilib-nav" aria-label="Library">
             <ul>
-              <li><button type="button" className={home ? "on" : ""} onClick={() => go(() => setHome(true))}>Home</button></li>
+              <li><button type="button" className={home && !knowledge ? "on" : ""} onClick={() => go(() => setHome(true))}>Home</button></li>
               <li><button type="button" className={navOn(!filtered)} onClick={() => go(() => undefined)}>All outputs <span className="lib-chip-n">{data && !filtered ? total : ""}</span></button></li>
               <li><button type="button" className={navOn(scope === "recent")} onClick={() => go(() => setScope("recent"))}>Recent</button></li>
               <li><button type="button" className={navOn(scope === "favorites")} onClick={() => go(() => setScope("favorites"))}>Favorites {prefs.favorites.length ? <span className="lib-chip-n">{prefs.favorites.length}</span> : null}</button></li>
               <li><button type="button" className={navOn(scope === "archive")} onClick={() => go(() => setScope("archive"))}>Archive</button></li>
+            </ul>
+            <h3>Knowledge</h3>
+            <ul>
+              <li><button type="button" className={knowledge ? "on" : ""} onClick={() => { go(() => undefined); setKnowledge(true); setSelected(null); }}>Knowledge review</button></li>
             </ul>
             <h3>Categories</h3>
             <ul>
@@ -176,7 +194,9 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
 
         {!(phone && selected) && (
           <section className="ilib-main" aria-label="Results">
-            {home && !filtered ? (
+            {knowledge ? (
+              <KnowledgeReview />
+            ) : home && !filtered ? (
               <HomeView counts={counts} total={total} onCategory={(c) => go(() => setCategory(c))} onCollection={(id) => go(() => setCollection(id))} recent={prefs.recent.length} favorites={prefs.favorites.length} onScope={(s) => go(() => setScope(s))} onAgent={(a) => go(() => setAgent(a))} />
             ) : (
               <>
@@ -254,6 +274,7 @@ export default function IntelligenceLibrary({ lib, phone, onClose, onOpenTask }:
             siblings={data?.outputs ?? []}
             intelligence={!!data?.intelligence}
             favorite={prefs.favorites.includes(selected)}
+            reader
           />
         ) : null}
       </div>

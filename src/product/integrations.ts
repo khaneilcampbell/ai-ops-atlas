@@ -126,18 +126,6 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
     adapter: "server/alerts.ts",
   },
   {
-    id: "apple-music",
-    label: "Apple Music (Atlas Radio)",
-    category: "media",
-    description: "Atlas Radio: your Apple Music playlists, catalog search and playback in the header's music panel. Separate from agents and n8n.",
-    permissions: ["Read your library playlists and search the catalog, after you connect your own account", "Play music in this window; nothing is downloaded or stored", "The site's key only signs 12-hour developer tokens"],
-    platforms: ["web"],
-    setup: {
-      web: { kind: "site-secret", steps: ["Create a MusicKit Media ID and private key in your Apple Developer account.", `Add APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_KEY_ID and APPLE_MUSIC_PRIVATE_KEY in ${SITE_SECRETS}.`, "Redeploy, then connect your account from the music button."] },
-    },
-    adapter: "src/radio/musickit.ts, server/appleMusic.ts",
-  },
-  {
     id: "atlas-site",
     label: "Atlas site link",
     category: "atlas",
@@ -151,7 +139,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
 
 /** Asked for often, not built. Listed so nobody mistakes them for working connections. */
 export const NOT_SUPPORTED: readonly { id: string; label: string; reason: string }[] = [
-  { id: "openai", label: "OpenAI", reason: "No model adapter. Atlas routes model work to Claude only." },
+  { id: "openai", label: "OpenAI", reason: "Not a connection you set up here: agents reach GPT only through the intelligence gateway, as a small-budget fallback and second opinion to Claude." },
   { id: "google-gemini", label: "Google Gemini", reason: "No model adapter." },
   { id: "slack", label: "Slack", reason: "No notification adapter; alerts go by email." },
   { id: "shopify-direct", label: "Shopify (direct)", reason: "Publishing runs only from Khaneil's approval form in n8n, never from Atlas." },
@@ -261,12 +249,6 @@ export function integrationState(def: IntegrationDef, p: ProbeInput): Integratio
       if (u) return { ...base, ...u };
       if (!credOf(r, "alerts")) return { ...base, status: "configuration_required", detail: "RESEND_API_KEY or ALERT_EMAIL_TO isn't set on the site." };
       return { ...base, status: "connected", detail: "Set. Atlas doesn't send a test email to verify it." };
-    }
-    case "apple-music": {
-      const u = siteUnknown(p);
-      if (u) return { ...base, ...u };
-      if (!credOf(r, "apple-music")) return { ...base, status: "configuration_required", detail: "The Apple Music key isn't set on the site, so Atlas Radio can't reach Apple Music." };
-      return { ...base, status: "connected", detail: "Key set. It's verified when you connect your account in Atlas Radio." };
     }
     case "atlas-site": {
       if (p.siteLinked === null) return { ...base, status: "configuration_required", detail: "Checking…" };

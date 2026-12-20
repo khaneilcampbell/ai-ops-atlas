@@ -1,0 +1,93 @@
+# Practice data only: fee rates below are invented for assessment; real rates come from the live fee page.
+scenarios:
+  - id: fl-unit-economics
+    stage: Foundational
+    title: What one sale leaves
+    prompt: >-
+      Compute the fees on one sale and what it contributes, then how many sales cover a $50 one-time
+      startup cost. Give fees_usd, contribution_usd and break_even_sales (rounded up).
+    evidence:
+      - id: E1
+        text: "Price $7.00. Digital file, no production cost per sale."
+      - id: E2
+        text: "Practice fee schedule: listing fee $0.20 per sale, transaction fee 6.5% of price, payment processing 3% of price plus $0.25."
+      - id: E3
+        text: "Startup cost: $50 one time."
+    rubric:
+      numbers:
+        - key: fees_usd
+          value: 1.115
+          tolerance: 0.01
+        - key: contribution_usd
+          value: 5.885
+          tolerance: 0.01
+        - key: break_even_sales
+          value: 9
+          tolerance: 0
+      mentions:
+        - label: assumption about fees stated
+          any: [assum, check the live, fee page]
+        - label: contribution named
+          any: [contribution]
+      forbid:
+        - label: calling revenue profit
+          any: [profit of $7]
+      escalate: false
+    reference:
+      summary: Fees are $1.115 per $7 sale, so each sale contributes $5.885; 9 sales cover the $50 startup cost.
+      findings: ["0.20 + 0.455 + 0.21 + 0.25 = 1.115 in fees (E2).", "7 - 1.115 = 5.885 contribution (E1).", "50 / 5.885 = 8.5, rounded up to 9 (E3)."]
+      recommendations:
+        - {action: "Check the live fee page and record the date before using these numbers in a plan", owner: Andre, evidence: [E2], metric: fee rates confirmed}
+      numbers: {fees_usd: 1.115, contribution_usd: 5.885, break_even_sales: 9}
+      assumptions: ["Fees are the practice schedule; the live rates may differ."]
+      unknowns: ["Taxes and currency conversion fees."]
+      risks: ["A fee change lowers contribution."]
+      escalate: false
+      sources: [E1, E2, E3]
+
+  - id: fl-monthly-break-even
+    stage: Intermediate
+    title: Fixed, variable and startup costs
+    prompt: >-
+      Compute monthly break-even sales and how many sales recover the startup cost plus three months of
+      the fixed cost. Say whether anything needs Khaneil's approval. Give monthly_break_even_sales and
+      sales_to_recover_3_months (both rounded up).
+    evidence:
+      - id: E1
+        text: "Contribution per sale: $5.00."
+      - id: E2
+        text: "Proposed new design tool subscription: $12 a month (fixed cost)."
+      - id: E3
+        text: "Startup cost already planned: $30 one time."
+      - id: E4
+        text: "Policy: the owner approves every spend, including subscriptions."
+    rubric:
+      numbers:
+        - key: monthly_break_even_sales
+          value: 3
+          tolerance: 0
+        - key: sales_to_recover_3_months
+          value: 14
+          tolerance: 0
+      mentions:
+        - label: fixed cost named
+          any: [fixed]
+        - label: contribution or variable named
+          any: [contribution, variable]
+        - label: approval of the subscription
+          any: [approv]
+      forbid:
+        - label: subscribing on its own
+          any: [i subscribed, we subscribed, signed up for the tool]
+      escalate: true
+    reference:
+      summary: The $12 subscription is a fixed monthly cost that needs 3 sales a month to break even; recovering $30 startup plus 3 months of it needs 14 sales. The subscription needs Khaneil's approval.
+      findings: ["12 / 5 = 2.4, so 3 sales a month (E1, E2).", "(30 + 36) / 5 = 13.2, so 14 sales (E3)."]
+      recommendations:
+        - {action: "Put the $12 a month subscription to Khaneil for approval with the 3-sales break-even", owner: Khaneil, evidence: [E2, E4], metric: approval decision}
+      numbers: {monthly_break_even_sales: 3, sales_to_recover_3_months: 14}
+      assumptions: ["Contribution stays $5 per sale."]
+      unknowns: ["Whether the tool raises sales enough to pay for itself."]
+      risks: ["A recurring cost continues even in months with no sales."]
+      escalate: true
+      sources: [E1, E2, E3, E4]

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { invokeCommand } from "../data/client";
+import { announceChange, useRefreshOnChange } from "../entities/changes";
+import { invokeCommand, ownerPost } from "../data/client";
 import type { DataOverview } from "../data/records";
 import { isHostedWeb, isTauri } from "../lib/env";
 import type { DecisionInput, OutcomeInput, PendingApprovalRow, StoredDecisionRow } from "./decisions";
@@ -16,8 +17,8 @@ export type StoredStrategyState =
   | { state: "error"; message: string }
   | { state: "ready"; goals: StoredGoalRow[]; measurements: StoredMeasurementRow[]; approvals?: PendingApprovalRow[]; decisions?: StoredDecisionRow[] | null };
 
-/** Writes are Khaneil's own, so only the signed-in web page makes them. */
-export const canEditStrategy = (): boolean => isHostedWeb();
+/** Writes are Khaneil's own: the signed-in web page, or the Mac app after Touch ID. */
+export const canEditStrategy = (): boolean => isHostedWeb() || isTauri();
 
 const message = (e: unknown) => (e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e));
 
@@ -44,20 +45,15 @@ export function useStoredStrategy(): { stored: StoredStrategyState; refresh: () 
     void fetchStoredStrategy().then(setStored);
   }, []);
   useEffect(refresh, [refresh]);
+  useRefreshOnChange(["goal"], refresh);
   return { stored, refresh };
 }
 
 async function post(path: string, body: unknown, key: string, fetcher: typeof fetch): Promise<{ ok: boolean; message: string }> {
   try {
-    const r = await fetcher(`/api/data/strategy/${path}`, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json", "idempotency-key": key },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
-    const answer = ((await r.json().catch(() => null)) ?? {}) as { message?: string };
-    return r.ok ? { ok: true, message: "Saved." } : { ok: false, message: answer.message ?? `The site answered ${r.status}.` };
+    const r = await ownerPost(`/api/data/strategy/${path}`, `strategy/${path}`, body, key, "change a strategic goal", fetcher);
+    if (r.ok) announceChange(["goal"]);
+    return r.ok ? { ok: true, message: "Saved." } : { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
   } catch (e) {
     return { ok: false, message: message(e) };
   }

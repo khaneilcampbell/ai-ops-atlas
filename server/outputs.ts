@@ -39,6 +39,7 @@ import {
 } from "../src/library/model";
 import { classify, extensionOf, isCategory, type ArtifactCategory } from "../src/library/taxonomy";
 import { bundleKeyOf } from "../src/library/bundles";
+import { signatureProblem } from "../src/library/signatures";
 import { collectionById } from "../src/library/collections";
 import { CONFIDENTIALITY, contractProblem, contractWarnings, type Confidentiality } from "../src/library/contract";
 import { reportLine, validReport, type AgentReport } from "../src/reports/model";
@@ -152,6 +153,8 @@ interface Row {
   tags?: string | null;
   confidentiality?: string | null;
   department?: string | null;
+  mission_code?: string | null;
+  goal_code?: string | null;
 }
 
 const COLS = "v.output_id, v.version, v.ingest_key, v.title, v.format, v.mime, v.size, v.summary, v.agent, v.task_id, v.workflow, v.execution_id, v.run_url, v.project, v.building, v.via, v.source_url, v.storage_key, v.checksum, v.storage_state, v.storage_error, v.storage_attempts, v.verified_at, v.approval, v.produced_at, v.created_at, v.sample";
@@ -170,6 +173,25 @@ export async function hasIntelligenceColumns(db: D1): Promise<boolean> {
   // Only a positive answer is cached, so applying the migration takes effect without a redeploy.
   if (ok) extReady.set(db, true);
   return ok;
+}
+
+/** The provenance columns migration 0003 adds (cohesion P0 step 4, Khaneil 2026-12-15), read only when they exist. */
+const PROV_COLS = ", v.mission_code, v.goal_code";
+const provReady = new WeakMap<D1, boolean>();
+/** Whether migration 0003 (db/d1/library/0003_provenance.sql) has been applied to this database. */
+export async function hasProvenanceColumns(db: D1): Promise<boolean> {
+  const known = provReady.get(db);
+  if (known !== undefined) return known;
+  const { results } = await db.prepare("PRAGMA table_info(library_versions)").all<{ name: string }>();
+  const ok = results.some((c) => c.name === "mission_code") && results.some((c) => c.name === "goal_code");
+  // Only a positive answer is cached, so applying the migration takes effect without a redeploy.
+  if (ok) provReady.set(db, true);
+  return ok;
+}
+
+/** The columns to read: the base set plus whichever migrations are applied. */
+async function readCols(db: D1): Promise<string> {
+  return COLS + ((await hasIntelligenceColumns(db)) ? EXT_COLS : "") + ((await hasProvenanceColumns(db)) ? PROV_COLS : "");
 }
 
 function toVersion(r: Row, outputKey?: string): OutputVersion {
@@ -216,6 +238,10 @@ function toVersion(r: Row, outputKey?: string): OutputVersion {
     out.tags = parseTags(r.tags);
     out.confidentiality = (CONFIDENTIALITY as readonly string[]).includes(r.confidentiality ?? "") ? (r.confidentiality as Confidentiality) : "internal";
     out.department = r.department ?? null;
+  }
+  if (r.mission_code !== undefined) {
+    out.missionCode = r.mission_code ?? null;
+    out.goalCode = r.goal_code ?? null;
   }
   return out;
 }
@@ -346,6 +372,9 @@ async function ingestOne(env: OutputsEnv, src: IngestSource, a: IngestArtifact, 
   const now = opts.now ?? Date.now;
   const bytes = bytesOf(a);
   if (bytes.length > MAX_FILE_BYTES) return { artifact: a.id, message: `File is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.` };
+  // A file whose first bytes disagree with its claimed type is refused before anything is written.
+  const signature = signatureProblem(a.mime, bytes);
+  if (signature) return { artifact: a.id, message: signature };
   const checksum = await sha256(bytes);
   const ingestKey = await ingestKeyOf(src, a.id);
 
@@ -381,6 +410,8 @@ async function ingestOne(env: OutputsEnv, src: IngestSource, a: IngestArtifact, 
         .bind(a.category ?? null, a.description?.trim() || null, a.executiveSummary?.trim() || null, a.tags?.length ? JSON.stringify(a.tags.map((t) => t.trim())) : null, a.confidentiality ?? "internal", a.department?.trim() || null, a.originalFilename ?? a.id, ingestKey)
         .run();
     }
+    if ((src.mission || src.goal) && (await hasProvenanceColumns(db)))
+      await db.prepare("UPDATE library_versions SET mission_code = ?, goal_code = ? WHERE ingest_key = ?").bind(src.mission ?? null, src.goal ?? null, ingestKey).run();
     if (row.storage_state === "saved") return { artifact: a.id, outputId: row.output_id, version: row.version, storage: "saved", verified: !!row.verified_at, duplicate: true };
   }
   return { ...(await storeBytes(env, row, bytes, checksum, opts)), artifact: a.id };
@@ -543,7 +574,7 @@ export async function listOutputs(url: URL, env: OutputsEnv): Promise<Response> 
   }
   const page = Math.max(1, Math.min(1000, Number(p.get("page")) || 1));
   const ext = await hasIntelligenceColumns(db);
-  const cols = ext ? COLS + EXT_COLS : COLS;
+  const cols = await readCols(db);
   // Archived outputs (0002) stay out of the default list; archived=only lists just them.
   const archivedOnly = p.get("archived") === "only";
   if (ext) where.push(archivedOnly ? "v.archived_at IS NOT NULL" : "v.archived_at IS NULL");
@@ -613,7 +644,7 @@ export async function outputDetail(env: OutputsEnv, outputId: string): Promise<R
   const sampleOk = env.LIBRARY_ENV === "development";
   const { results: o } = await env.LIVE.prepare("SELECT id, output_key, updated_at, sample FROM library_outputs WHERE id = ?").bind(outputId).all<{ id: string; output_key: string; updated_at: string; sample: number }>();
   if (!o[0] || (o[0].sample && !sampleOk)) return reply(404, { message: "No such output." });
-  const cols = (await hasIntelligenceColumns(env.LIVE)) ? COLS + EXT_COLS : COLS;
+  const cols = await readCols(env.LIVE);
   const { results } = await env.LIVE.prepare(`SELECT ${cols} FROM library_versions v WHERE v.output_id = ? ORDER BY v.version DESC`).bind(outputId).all<Row>();
   const history = results.map((r) => toVersion(r, o[0].output_key));
   return reply(200, { id: o[0].id, outputKey: o[0].output_key, latest: history[0], versions: history.length, updatedAt: o[0].updated_at, history } satisfies OutputDetail);
@@ -781,8 +812,28 @@ export const LIBRARY_APP_HOOK = "/api/hooks/library";
 /**
  * /api/hooks/library[...]: the same Library reads for the Mac app, which has no Access session. It
  * sends the website sync key it already keeps in the Keychain (USAGE_SYNC_TOKEN). Read-only: list,
- * one output, and a version's file. Retry and reconcile stay on the signed-in web page.
+ * one output, and a version's file. Changes come through libraryChangeForApp; reconcile stays on the
+ * signed-in web page.
  */
+/**
+ * /api/hooks/app/library/<sub>: Khaneil's Library changes from the Mac app (after Touch ID there),
+ * with the website sync key: correct a category, archive or restore an output, retry or restore one
+ * version. The same functions as the signed-in page; reconcile stays there.
+ */
+export async function libraryChangeForApp(req: Request, env: OutputsEnv, sub: string, opts: IngestOptions = {}): Promise<Response> {
+  if (req.method.toUpperCase() !== "POST") return reply(405, { message: "Use POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  const t = targetOf(sub.split("/").filter(Boolean));
+  if (t.kind === "retry") return retryVersion(env, t.id, t.version, opts);
+  if (t.kind === "restore") return restoreVersion(env, t.id, t.version, opts);
+  if (t.kind === "category" || t.kind === "archive") {
+    const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+    return t.kind === "category" ? setCategory(env, t.id, body?.category, opts) : setArchived(env, t.id, body?.archived === true, opts);
+  }
+  return reply(404, { message: "The Mac app can't make that Library change." });
+}
+
 export async function routeOutputsForApp(req: Request, env: OutputsEnv): Promise<Response> {
   if (req.method.toUpperCase() !== "GET") return reply(405, { message: "Read-only." });
   if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });

@@ -46,8 +46,9 @@ only these assigned skills pass authorization today:
 Daniel and Eleanor are model-free by Khaneil's 2026-12-06 choice; their model skills stay blocked
 until Khaneil decides otherwise.
 
-Paid model work is Claude only (Khaneil, 2026-12-09): agents call Claude through the intelligence gateway
-(draft PR #663) and GPT stays off. ChatGPT Plus is Khaneil's own chat plan and pays for no agent work.
+Paid model work is Claude first (Khaneil, 2026-12-09; minimal OpenAI use allowed again 2026-12-15): agents
+call Claude through the intelligence gateway and GPT is only the fallback and second opinion, within small
+budgets. ChatGPT Plus is Khaneil's own chat plan and pays for no agent work.
 Nadia's deep-research runs need #663 merged and `INTELLIGENCE_ANTHROPIC=on`; her Claude share there is
 $1.25 a month.
 

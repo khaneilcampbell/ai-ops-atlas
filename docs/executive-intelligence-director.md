@@ -45,6 +45,24 @@ in the PR) lists what exists and what is missing.
   draft "Atlas · Mission Reconciliation" (`KVKqPrbPxAfB0V3u`, `ops/n8n/atlas-mission-reconciliation.sdk.js`)
   calls it every 15 minutes and saves every run. It is **unpublished**; publishing it is Khaneil's call.
 
+- **Mission heartbeat (2026-12-15).** `.github/workflows/mission-heartbeat.yml` calls the same route
+  every 15 minutes from GitHub, so the pass costs no n8n executions. It holds its own key,
+  `ATLAS_MISSION_TICK_TOKEN`, which opens `/api/hooks/mission-tick` and nothing else (it cannot post a
+  mission message). Each run says one of: skipped (key not set, nothing sent), idle (no open mission),
+  checked (N open missions), or it fails and GitHub emails Khaneil. Setup: one random value of 32 or
+  more characters, saved as `ATLAS_MISSION_TICK_TOKEN` in Cloudflare Pages (production) and as a
+  repository secret. To stop it: disable the workflow in GitHub Actions, or delete either copy of the
+  key. Code and tests: `ops/mission-heartbeat/`.
+
+- **Heartbeat on Cloudflare (2026-12-16).** GitHub fired the 15-minute schedule only once in its
+  first 17 hours, so the main timer is now a Cloudflare Worker cron, `atlas-mission-heartbeat`
+  (`ops/mission-heartbeat/worker.mjs` + `wrangler.toml`, same slots 7/22/37/52, same key, same
+  route, no public URL). The GitHub workflow keeps its schedule as a backup and for by-hand runs; a
+  second beat in a slot only re-checks again. Deploy from `ops/mission-heartbeat/`:
+  `npx wrangler deploy`, then `npx wrangler secret put ATLAS_MISSION_TICK_TOKEN` with the Pages value.
+  A failed beat throws, so Cloudflare marks that cron run as an error (Workers > atlas-mission-heartbeat
+  > Logs). To stop it: delete the Worker or its cron trigger.
+
 - **Lifecycle names (step 2.3).** The engine's state machines (`src/missions/lifecycle.ts`) already
   refuse any move not in their tables. `missionLifecycle` and `taskLifecycle` read Khaneil's names
   from those states: Draft, Planned, Assigned, Running, Awaiting Approval, Validating, Completed,

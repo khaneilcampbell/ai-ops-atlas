@@ -43,6 +43,24 @@ export const REPORT_TEMPLATES: ReportTemplate[] = [
     purpose: "One run of an automation: inputs, steps, outputs and errors.",
     sections: [SUMMARY, S("Run", /run|execution|trigger/i), S("Steps", /steps?|nodes?|stages?/i), S("Outputs", /outputs?|deliverables?|files?/i), S("Errors", /errors?|failures?|warnings?/i)],
   },
+  {
+    // Every agent's Intelligence Report data file (ops/self-reports/engine.cjs agentData), Khaneil 2026-12-15.
+    id: "agent-intelligence",
+    name: "Agent Intelligence Report",
+    purpose: "One agent's verified work, the goals and missions it served, its risks and the next actions, from the Atlas Data Intelligence Center.",
+    sections: [
+      SUMMARY,
+      S("Strategic alignment", /alignment|strategic|goals?|missions?/i),
+      S("Role indicators", /kpis?|indicators?|performance/i),
+      S("Accomplishments", /accomplishments?|deliverables?|contributions?/i),
+      S("Impact", /impact|outcomes?|value/i),
+      S("Knowledge", /knowledge|competenc|lessons?|memory/i),
+      S("Collaboration", /collaboration|organization|team/i),
+      S("Risks", /risks?|blockers?|opportunit/i),
+      RECS,
+      S("Evidence", /evidence|provenance|sources?/i),
+    ],
+  },
 ];
 
 export const templateById = (id: string | null | undefined) => REPORT_TEMPLATES.find((t) => t.id === id) ?? null;

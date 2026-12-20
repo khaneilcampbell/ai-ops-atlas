@@ -50,14 +50,20 @@ changes after two revisions, a risk was escalated, or a task was refused).
 
 ### Departments (`src/missions/departments.ts`)
 
-| Department                | Building                         | Lead(s) in the Agent Registry                                                 |
-| ------------------------- | -------------------------------- | ----------------------------------------------------------------------------- |
-| Agent Operations          | Agent Operations Center          | Yusuf Demir, `agent-operations-lead` (coordinator)                            |
-| Command Center            | Atlas Command Center             | Daniel Okafor `atlas-release-manager`, Priya Raman `atlas-health-monitor`     |
-| Business Operations       | Business Operations Tower        | Leila Haddad `benjaire-product-lab`, Claire Dubois `benjaire-inquiry-manager` |
-| AI Engineering            | AI Engineering & Research Center | Elijah Brooks `development-hub-lead`                                          |
-| Product & Growth          | Product & Growth Tower           | Sofia Mendes `commerce-operations-manager`                                    |
-| Security & Infrastructure | Security & Infrastructure Center | Connor Walsh `soc-detection-lead`                                             |
+Since 2026-12-11 (Khaneil: "Teams decide") a department's leads and members come from its team in
+`src/catalog/essentialRoles.ts`, the same teams as the Agents tab. The building is only where the
+department shows on the map; no desk moved.
+
+| Department             | Team                   | Lead(s) in the Agent Registry                                                                         |
+| ---------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| Agent Operations       | Atlas Command Center   | Yusuf Demir, `agent-operations-lead` (coordinator)                                                    |
+| Engineering & Release  | Engineering & Release  | Daniel Okafor `atlas-release-manager`                                                                 |
+| Business Operations    | Business Operations    | Sofia Mendes `commerce-operations-manager`, Claire Dubois, Andre Thompson, Mateo Rossi                |
+| AI Engineering         | Personal & Career      | Elijah Brooks `development-hub-lead`                                                                  |
+| Product & Growth       | Product & Growth       | Leila Haddad `benjaire-product-lab` (market and competitor research)                                  |
+| Reliability & Security | Reliability & Security | Connor Walsh `soc-detection-lead`, Priya Raman `atlas-health-monitor` (health and reliability review) |
+| Personal & Career      | Personal & Career      | Grace Mwangi `career-studio-lead`, Nina Petrova `site-builder`                                        |
+| Financial Intelligence | Financial Intelligence | Marcus Reid `trade-desk` (read-only)                                                                  |
 
 No agents, buildings or districts were added. A test checks every lead is a registered agent
 working in its department's project. Each work kind lists its autonomy level, the Atlas
@@ -250,8 +256,13 @@ Executive engine still refuses work (Khaneil: "leave them").
 ## Phase 3: Missions in Mission Control (2026-11-30)
 
 Mission Control > Organizational Missions (`src/views/missions/OrganizationalMissions.tsx`) is the
-screen for all of this, on the hosted web page only (the Mac app has no route to the engine and
-says so). It reads `/api/missions/overview` every minute and after each click, and one mission's
+screen for all of this, on the hosted web page and, since 2026-12-15, the Mac app. The Mac app has
+no Access session: it reaches the same owner routes at `/api/hooks/app/missions/*` with its website
+sync key, and asks for Touch ID before creating, starting, pausing, resuming, stopping, accepting,
+closing or retrying (not for "advance" or "Check now", which decide nothing). Approvals go to
+`/api/hooks/app/approvals/<id>/decision` the same way. Only that fixed list is open to the key
+(`appMissionRoute` in `server/missions/api.ts`, `app_action_path` in `src-tauri/src/live.rs`);
+decision proposals and their actions stay on the web page. The web page reads `/api/missions/overview` every minute and after each click, and one mission's
 `/api/missions/<id>` when it is opened.
 
 - **Plan a mission:** objective, optional title, budget and mode. Live is offered only when

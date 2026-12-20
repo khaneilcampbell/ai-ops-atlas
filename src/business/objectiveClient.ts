@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { invokeCommand } from "../data/client";
+import { announceChange, useRefreshOnChange } from "../entities/changes";
+import { invokeCommand, ownerPost } from "../data/client";
 import { isHostedWeb, isTauri } from "../lib/env";
 import type { DataOverview, ObjectiveGoalRow } from "../data/records";
 import type { ActivationInput } from "./objectiveActivation";
@@ -14,8 +15,8 @@ export type ObjectiveGoalsState =
   | { state: "error"; message: string }
   | { state: "ready"; rows: ObjectiveGoalRow[] };
 
-/** Activating writes a goal as Khaneil, so only the signed-in web page can do it. */
-export const canActivate = (): boolean => isHostedWeb();
+/** Activating writes a goal as Khaneil: the signed-in web page, or the Mac app after Touch ID. */
+export const canActivate = (): boolean => isHostedWeb() || isTauri();
 
 const message = (e: unknown) => (e instanceof Error && e.name === "TimeoutError" ? "The site didn't answer within 15 seconds." : e instanceof Error ? e.message : String(e));
 
@@ -42,21 +43,16 @@ export function useObjectiveGoals(): { goals: ObjectiveGoalsState; refresh: () =
     void fetchObjectiveGoals().then(setGoals);
   }, []);
   useEffect(refresh, [refresh]);
+  useRefreshOnChange(["objective", "goal", "mission"], refresh);
   return { goals, refresh };
 }
 
 /** Stores the objective as an active goal. The key makes a double click count once. */
 export async function activate(code: string, input: ActivationInput, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
   try {
-    const r = await fetcher(`/api/data/objectives/${encodeURIComponent(code)}/activate`, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json", "idempotency-key": `activate-${code}-${input.targetDate}-${Math.round(input.budgetUsd * 100)}` },
-      body: JSON.stringify(input),
-      signal: AbortSignal.timeout(15_000),
-    });
-    const body = ((await r.json().catch(() => null)) ?? {}) as { message?: string };
-    return r.ok ? { ok: true, message: `${code} is active.` } : { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+    const r = await ownerPost(`/api/data/objectives/${encodeURIComponent(code)}/activate`, `objectives/${code}/activate`, input, `activate-${code}-${input.targetDate}-${Math.round(input.budgetUsd * 100)}`, `activate objective ${code}`, fetcher);
+    if (r.ok) announceChange(["objective", "goal"]);
+    return r.ok ? { ok: true, message: `${code} is active.` } : { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
   } catch (e) {
     return { ok: false, message: message(e) };
   }

@@ -178,7 +178,25 @@
 .ix-gap-groups p { margin: var(--space-1) 0 var(--space-3); font-size: var(--text-xs); }
 .ix-gap-title { display: flex; justify-content: space-between; gap: var(--space-4); font-size: var(--text-sm); }
 .ix-gap-items { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; font-size: var(--text-xs); }
+/* AGDC-001 "Is Atlas in step?" (ConsistencyBlock), top of System Health. */
+.ix-sync { margin-bottom: var(--space-8); }
+.ix-sync > .eyebrow { margin-bottom: var(--space-3); }
+.ix-sync .ix-answers { gap: var(--space-4); }
+.ix-sync .ix-answer { padding: var(--space-5) var(--space-6); }
+.ix-sync .ix-answer .num { font-size: var(--text-xl); display: flex; align-items: center; gap: var(--space-2); }
+.ix-sync .ix-answer .sub { font-size: var(--text-xs); }
+.ix-sync-steps { margin: var(--space-4) 0 0; padding-inline-start: var(--space-7); display: grid; gap: var(--space-3); }
+.ix-sync-steps li { border-bottom: 1px solid var(--sage-100); padding-bottom: var(--space-3); }
+.ix-sync-step { display: flex; gap: var(--space-4); align-items: flex-start; font-size: var(--text-sm); }
+.ix-sync-step > .grow { flex: 1; min-width: 0; }
+.ix-sync-step > .btn, .ix-sync-step > .ix-sync-note { flex: none; white-space: nowrap; }
+.ix-sync-steps p { margin: var(--space-1) 0 var(--space-2); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.ix-sync-note { font-size: var(--text-xs); }
+.ix-sync-fixes { margin-top: var(--space-4); font-size: var(--text-xs); }
+.ix-sync-fixes summary { cursor: pointer; font-weight: 500; }
+.ix-sync-fixes ul { margin: var(--space-2) 0; padding-inline-start: var(--space-6); }
 @media (max-width: 760px) {
+  .ix-sync-step { flex-direction: column; gap: var(--space-2); }
   .ix-health { max-height: none; padding: var(--space-5); }
   .ix-table th:last-child, .ix-table td:last-child { display: none; }
   .ix-bars li { grid-template-columns: 110px minmax(0, 1fr) 30px; font-size: var(--text-xs); }
