@@ -1,9 +1,15 @@
-// Atlas · Business data counts (n8n, unpublished draft). Khaneil, 2026-12-07: "Applications, products, orders and
+// Atlas · Business data counts (n8n, published since 2026-12-15). Khaneil, 2026-12-07: "Applications, products, orders and
 // inquiries live in n8n tables that Atlas can't see. Mirror their counts into the Atlas database."
 // Daily at 6:30am New York (and by hand) it reads the four n8n data tables, counts rows per status plus a few fixed
 // figures (src/data/businessCounts.ts lists them), and posts ONLY those numbers to Atlas
 // (POST /api/hooks/data/business-counts, migration 0013). No name, email, message, link or token leaves n8n.
 // No model. Writes only count rows, which Atlas keeps append-only. Priya (atlas-health-monitor) owns it.
+//
+// Key: "Send counts to Atlas" needs the n8n Bearer credential "Atlas business counts key", whose value is the
+// `business-counts:` entry of the Pages secret ATLAS_DATA_KEYS (server/data/policy.ts). Khaneil adds it; the id is
+// not pinned here because the credential is made in n8n. Until Dec 19 no credential was attached: every run
+// answered {"error":"Credentials not found"} and still finished as success, so business_counts stayed empty
+// (ATLAS-GENESIS-001 G-2, n8n exec 3560). "Check Atlas answer" now fails the run unless Atlas saved or skipped rows.
 import { workflow, node, trigger, expr } from '@n8n/workflow-sdk';
 
 const COUNT_CODE = `
@@ -46,6 +52,20 @@ const inquiries = table('Inquiries', '97B1uIGJHik2lh7u', 'flow_inquiries');
 const count = node({ type: 'n8n-nodes-base.code', version: 2, config: { name: 'Count rows (numbers only)', executeOnce: true, parameters: { mode: 'runOnceForAllItems', jsCode: COUNT_CODE } } });
 const post = node({ type: 'n8n-nodes-base.httpRequest', version: 4.2, config: { name: 'Send counts to Atlas', onError: 'continueRegularOutput', parameters: { method: 'POST', url: 'https://ai-ops-atlas.pages.dev/api/hooks/data/business-counts', authentication: 'genericCredentialType', genericAuthType: 'httpBearerAuth', sendHeaders: true, headerParameters: { parameters: [{ name: 'Idempotency-Key', value: expr('{{ $json.run }}') }] }, sendBody: true, specifyBody: 'json', jsonBody: expr('{{ JSON.stringify($json.body) }}'), options: { response: { response: { fullResponse: true, neverError: true } }, timeout: 30000 } } } });
 
+// Fails the run unless Atlas answered 200 or 201 with saved/skipped counts. Without this, a missing credential or
+// a refused body looked like a successful run.
+const CHECK_CODE = `
+const r = $input.first().json || {};
+const code = Number(r.statusCode) || 0;
+const b = r.body && typeof r.body === 'object' ? r.body : {};
+if (r.error || (code !== 200 && code !== 201) || typeof b.saved !== 'number') {
+  const why = r.error ? String(r.error).slice(0, 160) : code ? 'HTTP ' + code + (b.message ? ' ' + String(b.message).slice(0, 160) : '') : 'no answer';
+  throw new Error('Atlas did not save the business counts: ' + why);
+}
+return [{ json: { saved: b.saved, skipped: b.skipped || 0, countedAt: b.countedAt || null } }];
+`;
+const check = node({ type: 'n8n-nodes-base.code', version: 2, config: { name: 'Check Atlas answer', parameters: { mode: 'runOnceForAllItems', jsCode: CHECK_CODE } } });
+
 export default workflow('business-counts', 'Atlas · Business data counts')
-  .add(daily).to(apps).to(products).to(orders).to(inquiries).to(count).to(post)
+  .add(daily).to(apps).to(products).to(orders).to(inquiries).to(count).to(post).to(check)
   .add(byHand).to(apps);

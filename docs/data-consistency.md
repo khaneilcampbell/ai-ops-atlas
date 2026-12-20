@@ -24,6 +24,14 @@ One source of truth per kind (see also [ARCHITECTURE.md](ARCHITECTURE.md) §3). 
 | Memory record | record id | Postgres `atlas` memory tables via `/api/data/memory/*` | captured → reviewed → kept or expired (`docs/agent-memory.md`) | agents propose; Khaneil reviews |
 | Execution record (run) | n8n execution id, GitHub run id, `agent_runs` id | n8n, GitHub, Postgres `agent_runs`, D1 `events` | queued, running, succeeded, failed | the system that ran it |
 | Host, spend cap, integration | host id, cap id | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | listed or not | a pull request |
+| Deliverable, deliverable review | deliverable id | Postgres `atlas.mission_deliverables`, `atlas.deliverable_reviews` via `/api/missions/*` | produced → reviewed (verified or `verification_failed`) | the task that made it; Khaneil accepts |
+| Approval decision | approval id | Postgres `atlas.approvals`; executive approvals in `src/executive/control` | requested → approved, rejected or expired | Khaneil only, enforced in code |
+| Revenue (payment) | Stripe payment id | Postgres `atlas.commerce_payments` (0018), filled only from the restricted Stripe sales feed | paid, refunded | the server from Stripe; never typed |
+| Business counts (applications, products, orders, inquiries) | source + run | n8n data tables; numbers mirrored to Postgres `atlas.business_counts` (0013), append-only | counted | the daily n8n count with the `business-counts` key |
+| Cloud runtime job, worker | job id, worker id | Postgres `atlas.runtime_jobs`, `atlas.runtime_workers` (0023) | job: per `runtime_jobs.state`; worker: heartbeat | the server queue; the worker reports only its own jobs |
+| Agent certification | agent id + framework version | computed in `src/certification/` from assessments and exams; lifecycle from append-only events | per `lifecycle.ts` | Khaneil reviews and revokes; never grants a capability |
+| CrewAI execution role | none (lives for one job) | built per job from `professionalProfile` (`src/organization/`), never stored | one job | not an agent: never added to `catalog/*.yaml` |
+| Configuration switch | variable name | Pages variables (`ATLAS_*`), D1 `ops_control` (emergency stop), D1 `autonomy_ceiling` | on or off | Khaneil |
 | Device-only record | per store | one `localStorage` key per store (`lib/storage.ts`) | per store | this device only |
 
 In code, `src/entities/` gives each of these one typed shape (`Entity`: kind + stable id, owner,
