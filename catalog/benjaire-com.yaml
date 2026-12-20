@@ -2052,7 +2052,7 @@ agents:
     runtime: On request through Atlas missions and the Task Center
     status: active
     trigger: Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand
-    last_run: 2026-12-17T01:17:51Z
+    last_run: 2026-12-20T13:30:14Z
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Website Quality Engineer, Flow Error Alerts, Flow Missed Run Check, at Khaneil's request
@@ -2076,7 +2076,11 @@ agents:
         event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
       - at: 2026-12-19
         event: "ATLAS-INTEL-001 (Khaneil, 2026-12-19): leads Atlas's first two-agent CrewAI crew with Connor Walsh on the Oracle cloud worker (mission template OPS-CREW-001: operations review, Connor's security review, action plan for Khaneil). Read-only. Khaneil's card allowed counts and states that Atlas computes from its own records to go to free Gemini. Only a $0 test run with scripted answers so far; no live run"
+      - at: 2026-12-20
+        event: "ATLAS-EVAL-002 live mission (Khaneil, 2026-12-20): researched Benjaire digital products from public Gumroad and Etsy Help pages through free Gemini (n8n draft Atlas · EVAL-002 missions, exec 3599, 3 calls, $0), took a peer review from Eleanor Park and delivered a ranked recommendation (Night City 4K desktop wallpaper pack, $9 test price) with an approval-gated plan. All five money figures matched Atlas's calculator. Graded 93.3 of 100 on the practical rubric (pass); confidence was overstated. Nothing was listed or priced. Still Level 1"
     links:
+      - label: 'n8n workflow: Atlas · EVAL-002 missions (Gemini) (draft, by hand only)'
+        url: https://khancam15.app.n8n.cloud/workflow/K6j0DkJYucYmw1FO
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
       - label: n8n workflow (Andre · Academy assessments, draft, by hand only)
