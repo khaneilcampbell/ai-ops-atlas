@@ -49,7 +49,7 @@ All changes are additive or wording; no data is deleted or migrated destructivel
   owner, projects progressing, systems with problems, outputs produced, AI cost this month, business
   goals needing action. Pure function over Task Center tasks, workflow runs + ledger, approvals,
   open agent alerts and real business goals. No polling, no model calls, no new storage.
-- **Portfolio** (`portfolio`, `src/views/product/Portfolio.tsx`): Workspace > Setup lists every
+- **Portfolio** (removed 2026-12-17 with the Hub page; was `src/views/product/Portfolio.tsx`): Workspace > Setup listed every
   building as category → business → building, with repositories, agents, workflows, open tasks and
   outputs, plus broken references. Categories: Business Operations, AI Engineering, Infrastructure,
   Personal Operations. Defaults come from the map district; the owner can move a building

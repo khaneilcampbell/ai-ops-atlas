@@ -72,7 +72,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Escalate decisions to Khaneil",
       "Consolidate the final deliverables",
     ],
-    work: ["mission.plan", "mission.report"],
+    work: ["mission.plan", "mission.report", "itops.verify"],
   },
   {
     id: "command_center",
@@ -93,7 +93,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Release readiness",
       "Production verification",
     ],
-    work: ["review.code_quality", "review.release_readiness"],
+    work: ["review.code_quality", "review.release_readiness", "itops.remediation"],
   },
   {
     id: "business_operations",
@@ -144,6 +144,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "business.viability",
       "commerce.fulfillment",
       "operations.cloud_review",
+      "operations.crew_health",
     ],
   },
   {
@@ -171,6 +172,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "engineering.feasibility",
       "engineering.architecture",
       "engineering.prototype",
+      "itops.root_cause",
     ],
   },
   {
@@ -190,7 +192,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Product opportunity discovery and validation",
       "Commercial research deliverables",
     ],
-    work: ["research.market", "research.competitors"],
+    work: ["research.market", "research.competitors", "commercial.launch_assets", "research.product_intelligence"],
   },
   {
     id: "security_infrastructure",
@@ -218,7 +220,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Compliance with Atlas's policies",
       "Service and agent health, incidents and production reliability",
     ],
-    work: ["review.security", "review.access", "review.reliability", "monitor.health"],
+    work: ["review.security", "review.access", "review.reliability", "monitor.health", "itops.triage", "itops.security"],
   },
   {
     id: "personal_career",
@@ -288,6 +290,8 @@ export interface WorkKind {
   evidence: boolean;
   /** Runs inside the Atlas engine (no outside call, no model). */
   local?: boolean;
+  /** Makes files: a live report must link at least one made file (evidence kind "file"). */
+  makes?: boolean;
   /** Words in an objective that make this work relevant. */
   signals: RegExp;
 }
@@ -476,6 +480,32 @@ export const WORK_KINDS: readonly WorkKind[] = [
     evidence: true,
     signals: /$^/,
   },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Leila's CrewAI product intelligence crew on the Oracle Cloud worker
+  // (RUNTIME_ADAPTERS). Template-only (no signals), like the cloud review.
+  {
+    id: "research.product_intelligence",
+    department: "product_growth",
+    label: "Product intelligence (CrewAI, cloud worker)",
+    kinds: ["work"],
+    lead: "benjaire-product-lab",
+    level: 1,
+    tools: RESEARCH_TOOLS,
+    evidence: true,
+    signals: /$^/,
+  },
+  // ATLAS-INTEL-001 (Khaneil, 2026-12-19): Andre leads a two-agent CrewAI crew with Connor (security review)
+  // on the Oracle Cloud worker. Read-only, template-only (no signals).
+  {
+    id: "operations.crew_health",
+    department: "business_operations",
+    label: "Operational health and security review (CrewAI crew, cloud worker)",
+    kinds: ["work"],
+    lead: "benjaire-ops-monitor",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals: /$^/,
+  },
   {
     id: "monitor.health",
     department: "security_infrastructure",
@@ -509,6 +539,66 @@ export const WORK_KINDS: readonly WorkKind[] = [
     tools: READ_TOOLS,
     evidence: true,
     signals: /\b(access|permissions?|credentials?|compliance)\b/i,
+  },
+  // OPS-001 flagship, Autonomous IT Operations Intelligence (Khaneil, 2026-12-18). Template-only (no
+  // signals): synthetic incident evidence only (src/missions/itOpsIncident.ts), no web, no real system
+  // touched. Each step is one model call that reads the pack and cites its ids; itops.verify is Atlas's
+  // own fixed-rule check against the answer key.
+  {
+    id: "itops.triage",
+    department: "security_infrastructure",
+    label: "Incident detection and triage",
+    kinds: ["work"],
+    lead: "atlas-health-monitor",
+    level: 2,
+    tools: ["memory.retrieve", "model.advanced", "handoff.report"],
+    evidence: true,
+    signals: /$^/,
+  },
+  {
+    id: "itops.security",
+    department: "security_infrastructure",
+    label: "Security cause assessment",
+    kinds: ["work"],
+    lead: "soc-detection-lead",
+    level: 2,
+    tools: ["memory.retrieve", "model.advanced", "handoff.report"],
+    evidence: true,
+    signals: /$^/,
+  },
+  {
+    id: "itops.root_cause",
+    department: "ai_engineering",
+    label: "Root-cause analysis",
+    kinds: ["work"],
+    lead: "development-hub-lead",
+    level: 2,
+    tools: ["memory.retrieve", "model.advanced", "handoff.report"],
+    evidence: true,
+    signals: /$^/,
+  },
+  {
+    id: "itops.remediation",
+    department: "command_center",
+    label: "Remediation and rollback plan",
+    kinds: ["work"],
+    lead: "atlas-release-manager",
+    level: 2,
+    tools: ["memory.retrieve", "model.advanced", "handoff.report"],
+    evidence: true,
+    signals: /$^/,
+  },
+  {
+    id: "itops.verify",
+    department: "agent_operations",
+    label: "Outcome verification against the answer key",
+    kinds: ["work"],
+    lead: MISSION_COORDINATOR,
+    level: 1,
+    tools: ["memory.retrieve", "decision.record"],
+    evidence: false,
+    local: true,
+    signals: /$^/,
   },
   // Path to First Revenue (PASSION-001). Template-only (no signals): Yusuf never adds these to a plan he
   // composes. Sofia's requirements are an input, not a deliverable.
@@ -558,6 +648,21 @@ export const WORK_KINDS: readonly WorkKind[] = [
     tools: [...DRAFT_TOOLS, "research.web_search"],
     evidence: false,
     signals: /\b(launch|marketing|materials?|campaign|prepare)\b/i,
+  },
+  // Agents that make things (Khaneil, 2026-12-17 "build on #742"): after Khaneil approves the listing draft,
+  // Leila writes the product file and three listing images and Orshot renders them. Files only: putting them
+  // on a shop or posting them stays Khaneil's.
+  {
+    id: "commercial.launch_assets",
+    department: "product_growth",
+    label: "Product file and listing images",
+    kinds: ["work"],
+    lead: "benjaire-product-lab",
+    level: 2,
+    tools: ["memory.retrieve", "model.advanced", "handoff.report", "design.render"],
+    evidence: true,
+    makes: true,
+    signals: /$^/,
   },
   {
     id: "commercial.metrics",

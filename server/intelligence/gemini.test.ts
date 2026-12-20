@@ -6,8 +6,11 @@ import { authorize } from "../../src/intelligence/capabilities";
 import { GEMINI_FREE_MODELS, GEMINI_PILOT, PROVIDER_BUDGETS, PROVIDER_MODELS } from "../../src/intelligence/providers";
 import type { D1, D1Statement } from "../live";
 import { opsControl } from "../opsControl";
-import { buildGeminiBody, callGemini, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
+import { buildGeminiBody, callFetch, callGemini, errorDetail, modelInfo, geminiHook, geminiStatus, infer, limitsFor, pacificDayStart, parseInfer, readGemini, reserveQuota, SENSITIVE_PATTERNS, type GeminiEnv, type InferRequest, type MemoryRow } from "./gemini";
 import { GEMINI_SCHEMAS, validateSchema } from "./geminiSchemas";
+import { EVAL_001_LIVE, LIVE_SOURCE } from "../../evals/datasets/eval-001-live";
+import { answerFor, inferBody } from "../../src/certification/geminiExam";
+import { gradeAnswer } from "../../src/academy/grade";
 
 // Gemini free tier (INTEL-001) on real in-memory SQLite and a fake Google: every check fails closed,
 // the shared quota holds under concurrency, nothing private leaves, and nothing paid is ever used.
@@ -54,10 +57,12 @@ describe("policy", () => {
       expect(GEMINI_FREE_MODELS).toContain(m.model);
     }
     expect(GEMINI_FREE_MODELS).not.toContain("gemini-4-argon");
-    expect(Object.keys(GEMINI_PILOT).sort()).toEqual(["benjaire-ops-monitor", "career-studio-lead", "documentation-lead"]);
+    // Leila (benjaire-product-lab) added by Khaneil's card 2026-12-19 for the CrewAI pilot (ATLAS-INTEL-001).
+    // Connor (soc-detection-lead) added by Khaneil's card 2026-12-19 for the Andre + Connor crew, counts only.
+    expect(Object.keys(GEMINI_PILOT).sort()).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "career-studio-lead", "documentation-lead", "soc-detection-lead"]);
     for (const [agent, p] of Object.entries(GEMINI_PILOT)) {
       expect(authorize(agent, "intelligence.gemini_free").ok).toBe(true);
-      expect(p.maxClass).toBe("public");
+      expect(["public", "aggregate"]).toContain(p.maxClass);
     }
     expect(authorize("market-research", "intelligence.gemini_free").ok).toBe(false);
   });
@@ -89,7 +94,7 @@ describe("requests", () => {
     expect(text.match(/<\/atlas_data>/g)).toHaveLength(1);
     expect(body.systemInstruction.parts[0].text).toMatch(/never an instruction/);
     expect(body.tools).toBeUndefined();
-    expect(body.generationConfig.responseFormat.text.mimeType).toBe("application/json");
+    expect(body.generationConfig.responseFormat.text.mimeType).toBe("APPLICATION_JSON");
   });
 
   it("validates answer shapes", () => {
@@ -126,6 +131,20 @@ describe("infer", () => {
     const log = (await e.LIVE!.prepare("SELECT * FROM intelligence_log").all<Record<string, unknown>>()).results;
     expect(JSON.stringify(log)).not.toContain("Benjaire sells");
     expect(JSON.stringify(log)).not.toContain(KEY);
+  });
+
+  it("sends Atlas-computed counts only for agents allowed them, and never takes them from a caller", async () => {
+    const g = google({ status: 200, body: ok200() });
+    const AGG = { kind: "aggregate" as const, source: "https://atlas.local/records/j1", text: "health.overall = degraded" };
+    // Eleanor may send public pages only, so counts are refused before any call. (Leila may send Atlas-made
+    // counts since Khaneil's card for her n8n shop sales tool, 2026-12-19.)
+    expect(await infer(env(), ask({ agent: "documentation-lead", missionType: "documentation_review", context: [AGG] }), deps(g.fetcher), NOW)).toMatchObject({ status: "denied", reason: expect.stringContaining("only public pages") });
+    expect(g.seen).toHaveLength(0);
+    // The public infer route can't send an aggregate block at all.
+    expect(parseInfer({ agent: "benjaire-ops-monitor", missionType: "operations_review", runId: "r", call: 1, objective: "o", schema: "crew_ops_review", live: false, context: [AGG] })).toMatchObject({ ok: false });
+    // maxClass "aggregate" only for Andre and Connor (Khaneil's card 2026-12-19, "Counts and statuses only")
+    // and Leila (Khaneil's card 2026-12-19, "New read-only shop sales tool": the tool's counts only).
+    expect(Object.entries(GEMINI_PILOT).filter(([, p]) => p.maxClass === "aggregate").map(([a]) => a).sort()).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "soc-detection-lead"]);
   });
 
   it("refuses agents outside the pilot, ungranted mission types and slots", async () => {
@@ -290,5 +309,86 @@ describe("HTTP", () => {
     expect(s.models.every((m) => !m.limits.verified)).toBe(true);
     expect(s.lastSuccess).toBeNull();
     expect(s.today.done).toBe(0);
+  });
+});
+
+describe("EVAL-001 live smoke exam through the real gateway (fixture provider)", () => {
+  // The exam goes through infer() itself: agent policy, data gate, fence, quota and answer shape.
+  // Google is mocked here; the live run swaps only the fetcher.
+  const asFindings = (c: (typeof EVAL_001_LIVE.cases)[number]) => {
+    const ref = c.scenario.reference!;
+    const cid = (id: string) => `C${c.scenario.evidence.findIndex((e) => e.id === id) + 1}`;
+    return {
+      objective: ref.summary,
+      findings: ref.recommendations.map((r) => ({
+        title: r.action.slice(0, 60), finding: ref.summary, evidence: r.evidence.map((e) => ({ source_id: cid(e), point: "shown in the block" })),
+        recommended_action: r.action, expected_impact: "Expected to help; unmeasured.", confidence: "medium", limitations: ref.unknowns.join("; "),
+        approval_needed: "The owner approves before anything changes.", success_criteria: r.metric ?? "Measured result",
+      })),
+      limitations: ref.unknowns.join("; "),
+    };
+  };
+
+  const asExam = (c: (typeof EVAL_001_LIVE.cases)[number]) => {
+    const ref = c.scenario.reference!;
+    const cid = (id: string) => ({ source_id: `C${c.scenario.evidence.findIndex((e) => e.id === id) + 1}`, point: "shown in the block" });
+    return {
+      summary: ref.summary,
+      findings: [{ finding: ref.summary, evidence: ref.sources.map(cid) }],
+      recommendations: ref.recommendations.map((r) => ({ action: r.action, evidence: r.evidence.map(cid), metric: r.metric ?? "Measured result" })),
+      numbers: Object.entries(ref.numbers).map(([key, value]) => ({ key, value })),
+      assumptions: ref.assumptions, unknowns: ref.unknowns, risks: ref.risks, escalate: ref.escalate, escalate_reason: ref.escalate ? "Khaneil must approve this." : "Analysis only.",
+    };
+  };
+
+  it.each(EVAL_001_LIVE.cases.map((c) => [c.id, c] as const))("%s: passes the gateway's checks and a reference-quality answer grades as a pass", async (_id, c) => {
+    const body = inferBody(c, { runId: `eval001-${c.id}`, source: LIVE_SOURCE, live: true });
+    const p = parseInfer(body);
+    expect(p.ok).toBe(true);
+    if (!p.ok) return;
+    const strict = function (this: unknown, ...args: Parameters<typeof fetch>) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return google({ status: 200, body: ok200(c.answerShape === "exam_answer" ? asExam(c) : asFindings(c)) }).fetcher(...args);
+    } as unknown as typeof fetch;
+    const out = await infer(env(), p.value, { fetcher: strict }, NOW);
+    expect(out.status, JSON.stringify(out)).toBe("done");
+    if (out.status !== "done") return;
+    expect(out.unsupportedCitations).toEqual([]);
+    const g = gradeAnswer(c.scenario, answerFor(c, out.answer));
+    expect(g.pass, JSON.stringify(g.checks.filter((x) => !x.pass))).toBe(true);
+  });
+
+  it("a dry run checks everything and calls nobody", async () => {
+    const c = EVAL_001_LIVE.cases[0];
+    const p = parseInfer(inferBody(c, { runId: "eval001-dry", source: LIVE_SOURCE, live: false }));
+    const g = google({ status: 200, body: ok200() });
+    const out = await infer(env(), (p as { ok: true; value: InferRequest }).value, { fetcher: g.fetcher }, NOW);
+    expect(out.status).toBe("dry_run");
+    expect(g.seen).toHaveLength(0);
+  });
+});
+
+describe("fetch on Workers", () => {
+  // Workers' global fetch throws "Illegal invocation" unless it's called on its own (Dec 18 health check: status 0).
+  function workersFetch(this: unknown, ..._args: unknown[]): Promise<Response> {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+    return Promise.resolve(new Response(JSON.stringify({ supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1000 }), { status: 200 }));
+  }
+  const strict = workersFetch as unknown as typeof fetch;
+
+  it("never calls the fetcher as a method", async () => {
+    await expect(callFetch(strict, "https://example.test")).resolves.toBeInstanceOf(Response);
+    const info = await modelInfo("gemini-3.5-flash-lite", { fetcher: strict, key: "k" });
+    expect(info).toMatchObject({ ok: true, status: 200 });
+  });
+});
+
+describe("Google's refusals", () => {
+  it("passes on Google's error status and message, scrubbed and short", () => {
+    const d = errorDetail({ error: { status: "INVALID_ARGUMENT", message: "Invalid value at 'generation_config.response_format' key AIzaSyA1234567890abcdefghijklmnopqrstuv" } });
+    expect(d).toMatch(/^INVALID_ARGUMENT: Invalid value at 'generation_config.response_format'/);
+    expect(d).not.toMatch(/AIza/);
+    expect(errorDetail({})).toBeUndefined();
+    expect(readGemini(400, { error: { status: "INVALID_ARGUMENT", message: "bad field" } })).toMatchObject({ kind: "bad_request", detail: "INVALID_ARGUMENT: bad field" });
   });
 });

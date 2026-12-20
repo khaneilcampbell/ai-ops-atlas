@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CopyValue } from "../../components/bits";
-import { canDecide, canDecideApprovals, decide, reviewMemory, useDataOverview, type OverviewState } from "../../data/client";
+import { canDecideApprovals, canReviewMemory, decide, reviewMemory, useDataOverview, type OverviewState } from "../../data/client";
 import { APPROVAL_KIND_LABEL, AREA_LABEL, type ApprovalRow, type DataOverview, type FactTable, type LinkRow, type RunRow, proposedFields } from "../../data/records";
 import { relative } from "../../lib/time";
 import { formatDateTime } from "../../lib/timezone";
@@ -19,7 +19,7 @@ const TABLE_LABEL: Record<FactTable, string> = { goals: "Goal", projects: "Proje
 export function DatabaseCard({ overview }: { overview?: { data: OverviewState; refresh: () => void } }) {
   const own = useDataOverview(!overview);
   const { data, refresh } = overview ?? own;
-  return <DatabaseCardView data={data} refresh={refresh} readOnly={!canDecideApprovals()} memoryReadOnly={!canDecide()} />;
+  return <DatabaseCardView data={data} refresh={refresh} readOnly={!canDecideApprovals()} memoryReadOnly={!canReviewMemory()} />;
 }
 
 /** Split out so the visual checks can show each state without a server. */

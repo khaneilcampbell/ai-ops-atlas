@@ -163,6 +163,15 @@ describe("Maturity levels", () => {
     expect(level(tests, [keep])).toBe(2);
   });
 
+  it("counts only the latest attempt at each scenario, never passes added up across runs", () => {
+    const found = sc.filter((s) => s.level === 1);
+    const passedEarlier = found.map((s) => pass(s.id, { at: "2026-12-17T00:00:00Z" }));
+    const failedLater = found.slice(0, 1).map((s) => pass(s.id, { pass: false, score: 0.9, at: "2026-12-18T00:00:00Z" }));
+    expect(level(passedEarlier)).toBe(1);
+    expect(level([...passedEarlier, ...failedLater])).toBe(0);
+    expect(level([...failedLater, ...passedEarlier.map((a) => ({ ...a, at: "2026-12-19T00:00:00Z" }))])).toBe(1);
+  });
+
   it("drops back when the competency gets a new major version", () => {
     expect(level(sc.map((s) => pass(s.id, { competencyVersion: "0.9.0" })), [keep])).toBe(0);
   });

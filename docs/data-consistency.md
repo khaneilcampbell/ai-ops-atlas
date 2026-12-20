@@ -183,6 +183,7 @@ migration that reads the old one.
 
 | Keys or files | Owner | Holds |
 | --- | --- | --- |
+| `atlas:studio` | `src/studio/store.ts` | Atlas Studio: the owner's sidebar order, labels, icons and hidden tabs as revisions over the repository defaults (`docs/studio/README.md`); presentation only, grants nothing |
 | `atlas:tasks`, `atlas:tasks-probe` | `src/tasks/store.ts` | Task Center tasks made on this device (the probe checks storage works) |
 | `atlas:executive`, `atlas:executive-intel` | `src/executive/store.ts`, `src/intelligenceCore/executive.ts` | the local Executive file and its briefings (frozen; the server engine is the source for goals) |
 | `atlas:mission-control`, `atlas:mission-control-autonomy` | `src/intelligenceCore/` | Mission Control conversation and autonomy choice |

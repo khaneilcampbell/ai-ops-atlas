@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canChangeLibrary, canOpenOnMac, closeLibrary, libraryOpenedFor, libraryRequestedDocument, openLibrary, fetchOutput, fetchOutputs, fetchTextPreview, imageSource, libraryAvailability, openOnMac, reconcileReportsOnce, saveOnMac, WEBSITE_SYNC_OFF, type Ask } from "./client";
+import { archiveOutput, canChangeLibrary, canOpenOnMac, correctCategory, closeLibrary, libraryOpenedFor, libraryRequestedDocument, openLibrary, fetchOutput, fetchOutputs, fetchTextPreview, imageSource, libraryAvailability, openOnMac, reconcileReportsOnce, saveOnMac, WEBSITE_SYNC_OFF, type Ask } from "./client";
 
 // The Mac app reads the Library through its Rust shell (src-tauri/src/library.rs) with the website
 // sync key. These check what the drawer asks for and how each answer becomes what it shows.
@@ -13,12 +13,18 @@ describe("Output Library in the Mac app", () => {
     return { calls, ask };
   };
 
-  it("is available, but can't retry or reconcile", async () => {
+  it("is available, changes the Library through the Rust shell (Touch ID), and never reconciles", async () => {
     expect(libraryAvailability()).toEqual({ ok: true });
-    expect(canChangeLibrary()).toBe(false);
+    expect(canChangeLibrary()).toBe(true);
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     expect(await reconcileReportsOnce()).toBeNull();
+    const id = "out_0123456789abcdef0123";
+    const { calls, ask } = recorder({ status: 200, body: { archived: true } });
+    expect(await archiveOutput(id, true, ask)).toEqual({ archived: true });
+    expect(calls[0]).toEqual(["live_owner_act", { path: `library/${id}/archive`, body: { archived: true }, reason: "archive this output", idempotencyKey: null }]);
+    await expect(correctCategory(id, "nope", recorder({ status: 400, body: { message: "category must be one of the Library's categories" } }).ask)).rejects.toThrow("category must be one");
+    await expect(archiveOutput(id, false, recorder(null).ask)).rejects.toThrow(WEBSITE_SYNC_OFF);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

@@ -5,6 +5,7 @@ import {
   type SensitiveAction,
 } from "./governance";
 import { DELIVERABLES, TEMPLATES, WORK_COST } from "./templates";
+import { noGoalLine, noGoalReason } from "../strategy/goalLink";
 import {
   DEFAULT_MISSION_AUTONOMY,
   MISSION_COORDINATOR,
@@ -136,6 +137,10 @@ export function validateMissionRequest(
     if (typeof o.goalCode === "string" && GOAL_CODE.test(o.goalCode)) goalCode = o.goalCode;
     else problems.push("The objective code isn't one Atlas knows (like BJR-001).");
   }
+  const noGoal = noGoalReason(o.noGoalReason);
+  if (!noGoal.ok) problems.push(noGoal.problem);
+  else if (noGoal.value && goalCode) problems.push("Pick a goal or say why there is none, not both.");
+  else if (noGoal.value) constraints.unshift(noGoalLine(noGoal.value));
   // A mission working towards a strategic objective starts at Level 1 (advisory) unless Khaneil picks another.
   let autonomy: MissionAutonomy = goalCode ? 1 : DEFAULT_MISSION_AUTONOMY;
   if (o.autonomy !== undefined && o.autonomy !== null) {

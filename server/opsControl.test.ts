@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 import type { D1, D1Statement } from "./live";
 import { dispatchStep, type BridgeEnv } from "./n8nBridge";
-import { autonomyControl, ceilingOrRefusal, opsControl, readCeiling, readStop } from "./opsControl";
+import { autonomyControl, ceilingOrRefusal, opsControl, opsForApp, readCeiling, readStop } from "./opsControl";
 import { DEFAULT_SETTINGS } from "../src/intelligenceCore/autonomyRules";
 
 // Phase 9 site-side emergency stop: the site refuses new n8n step sends while it's on, whichever
@@ -70,5 +70,26 @@ describe("autonomy ceiling on the site", () => {
     expect(await ceilingOrRefusal(undefined)).toMatch(/can't be read/);
     const broken = { prepare: () => { throw new Error("D1 down"); }, batch: async () => { throw new Error("D1 down"); } } as unknown as D1;
     expect(await ceilingOrRefusal(broken)).toMatch(/couldn't be read/);
+  });
+});
+
+describe("the stop and the ceiling from the Mac app", () => {
+  const SYNC = "s".repeat(40);
+  const app = (which: string, key: string | null, body?: unknown) =>
+    new Request(`https://x/api/hooks/app/ops/${which}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+  it("reads and changes them with the sync key, logged as the Mac app", async () => {
+    const LIVE = sqliteD1();
+    const env = { LIVE, USAGE_SYNC_TOKEN: SYNC };
+    expect((await opsForApp(app("control", null), env, "control", NOW)).status).toBe(401);
+    expect((await opsForApp(app("control", "x".repeat(40)), env, "control", NOW)).status).toBe(401);
+    expect((await opsForApp(app("control", SYNC), { LIVE }, "control", NOW)).status).toBe(503);
+    expect((await opsForApp(app("other", SYNC), env, "other", NOW)).status).toBe(404);
+    const on = await (await opsForApp(app("control", SYNC, { active: true, reason: "Checking" }), env, "control", NOW)).json();
+    expect(on).toMatchObject({ active: true, by: "Khaneil (Mac app)", reason: "Checking" });
+    expect((await readStop(LIVE)).active).toBe(true);
+    const ceiling = await (await opsForApp(app("autonomy", SYNC, { level: 1 }), env, "autonomy", NOW)).json();
+    expect(ceiling).toMatchObject({ settings: { level: 1 }, by: "Khaneil (Mac app)" });
+    expect((await (await opsForApp(app("autonomy", SYNC), env, "autonomy", NOW)).json()).settings.level).toBe(1);
   });
 });

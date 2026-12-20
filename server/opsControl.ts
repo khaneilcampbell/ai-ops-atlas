@@ -1,4 +1,4 @@
-import type { D1 } from "./live";
+import { bearerOk, type D1 } from "./live";
 import { reply } from "./http";
 import { AUTONOMY, DEFAULT_SETTINGS, normaliseSettings, type AutonomySettings } from "../src/intelligenceCore/autonomyRules";
 
@@ -9,6 +9,8 @@ import { AUTONOMY, DEFAULT_SETTINGS, normaliseSettings, type AutonomySettings } 
 
 export interface OpsEnv {
   LIVE?: D1;
+  /** The website sync key the Mac app sends to /api/hooks/app/ops/* (opsForApp). */
+  USAGE_SYNC_TOKEN?: string;
 }
 
 const SCHEMA = [
@@ -130,4 +132,19 @@ export async function autonomyControl(req: Request, env: OpsEnv, now = Date.now(
     env.LIVE.prepare("INSERT INTO autonomy_ceiling_log (at, by, level, budget_usd, max_tasks, max_deadline_days) VALUES (?, ?, ?, ?, ?, ?)").bind(at, by, next.level, next.budgetCeilingUsd, next.maxTasks, next.maxDeadlineDays),
   ]);
   return reply(200, await readCeiling(env.LIVE));
+}
+
+/**
+ * /api/hooks/app/ops/control | ops/autonomy: the same stop and ceiling for the Mac app, which has no
+ * Access session. It sends the website sync key (after Touch ID on the Mac for a change); the change
+ * is logged as made from the Mac app.
+ */
+export async function opsForApp(req: Request, env: OpsEnv, which: string, now = Date.now()): Promise<Response> {
+  if (which !== "control" && which !== "autonomy") return reply(404, { message: "No such app route." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  const method = req.method.toUpperCase();
+  const headers = { "content-type": "application/json", "content-length": req.headers.get("content-length") ?? "0", "cf-access-authenticated-user-email": "Khaneil (Mac app)" };
+  const forward = new Request(req.url, method === "POST" ? { method, headers, body: await req.text() } : { method, headers });
+  return which === "control" ? opsControl(forward, env, now) : autonomyControl(forward, env, now);
 }

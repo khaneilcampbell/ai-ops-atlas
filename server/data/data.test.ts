@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { D1, D1Statement } from "../live";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { decideForApp, forAgent, forApp, forOwner, statusOf, type DataEnv } from "./api";
+import { appReadRoute, decideForApp, forAgent, forApp, forOwner, statusOf, type DataEnv } from "./api";
 import { withDb, type Db } from "./db";
 import { agentFor, parseKeys } from "./policy";
 
@@ -228,6 +228,21 @@ describe("the Mac app's read-only overview", () => {
     const r = await app("GET", SYNC, ENV);
     expect(r.status).toBe(503);
     expect(r.json.message).toContain("USAGE_SYNC_TOKEN");
+  });
+
+  it("maps the app's other reads to fixed owner GET routes and nothing else", async () => {
+    expect(appReadRoute("health")).toBe("health");
+    expect(appReadRoute("memory")).toBe("memory/by-agent");
+    expect(appReadRoute("memory/center")).toBe("memory/center");
+    expect(appReadRoute("memory/ask")).toBe("memory/ask");
+    expect(appReadRoute("memory/agents/atlas-health-monitor")).toBe("memory/agents/atlas-health-monitor");
+    expect(appReadRoute("memory/search")).toBe("memory/search");
+    expect(appReadRoute("memory/intake")).toBe("memory/intake");
+    expect(appReadRoute("revenue")).toBe("commerce-payments");
+    for (const bad of ["", "records/tasks", "memory/agents/", "memory/agents/../x", "memory/agents/A B", "memory/agents/x/y", "approvals", "constructor", "toString", "memory/intake/x/decide", "memory/prepare", "commerce-payments/reconcile"])
+      expect(appReadRoute(bad), bad).toBeNull();
+    const req = new Request(`${BASE}/api/hooks/app/records/tasks`, { headers: { authorization: `Bearer ${SYNC}` } });
+    expect((await forApp(req, env, deps(), "records/tasks")).status).toBe(404);
   });
 });
 

@@ -1,4 +1,5 @@
 import { announceChange } from "../entities/changes";
+import { ownerPost, readForApp } from "../data/client";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { dayKey } from "../lib/timezone";
 import { AGENT_GRANTS, MEMORY_GRANTS } from "../intelligence/capabilities";
@@ -87,8 +88,13 @@ async function answerOf(r: Response): Promise<{ message?: string } & Record<stri
 }
 
 /** The whole queue (the site returns up to 200, waiting first), so the answers and tabs agree. */
-export async function fetchIntake(fetcher: typeof fetch = fetch): Promise<IntakeState> {
-  if (!isHostedWeb()) return { state: "off", message: isTauri() ? "Knowledge review is on the Atlas web page: open the Library there to approve or reject passages." : "Knowledge review shows on the hosted Atlas page." };
+export async function fetchIntake(fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<IntakeState> {
+  if (app) {
+    const r = await readForApp<IntakeList>("memory/intake", ask);
+    if (r.state === "ready") return r;
+    return r.state === "error" && /0020/.test(r.message) ? { state: "not-migrated", message: "Knowledge review turns on once the database update 0020 is applied. Nothing has been imported yet." } : r;
+  }
+  if (!isHostedWeb()) return { state: "off", message: "Knowledge review shows on the hosted Atlas page and in the Mac app." };
   try {
     const r = await fetcher("/api/data/memory/intake", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
     const body = await answerOf(r);
@@ -122,15 +128,8 @@ export const defaultReviewDate = (now = Date.now()): string => dayKey(now + 182 
 
 /** Approve or reject one passage. The key makes a double click count once. */
 export async function decideIntake(id: string, d: IntakeDecision, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; message: string }> {
-  const r = await fetcher(`/api/data/memory/intake/${encodeURIComponent(id)}/decide`, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "content-type": "application/json", "idempotency-key": `intake-${id}-${d.approve ? "approve" : "reject"}` },
-    body: JSON.stringify(d),
-    signal: AbortSignal.timeout(15_000),
-  });
-  const body = await answerOf(r);
-  if (!r.ok) return { ok: false, message: body.message ?? `The site answered ${r.status}.` };
+  const r = await ownerPost(`/api/data/memory/intake/${encodeURIComponent(id)}/decide`, `memory/intake/${id}/decide`, d, `intake-${id}-${d.approve ? "approve" : "reject"}`, d.approve ? "approve knowledge for agents" : "reject a knowledge passage", fetcher);
+  if (!r.ok) return { ok: false, message: r.body.message ?? `The site answered ${r.status}.` };
   announceChange(["memory"]);
   const named = d.agents?.length ?? 0;
   return { ok: true, message: !d.approve ? "Rejected." : named ? `Approved for ${named} agent${named === 1 ? "" : "s"}.` : "Approved, for you only." };
@@ -142,10 +141,9 @@ export const subjectOf = (passage: string): string => {
   return (first.length > 80 ? `${first.slice(0, 77).replace(/\s+\S*$/, "")}…` : first).replace(/[.!?]$/, "");
 };
 
-async function post(path: string, body: unknown, key: string, fetcher: typeof fetch): Promise<{ ok: boolean; message: string; body: Record<string, unknown> }> {
-  const r = await fetcher(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "idempotency-key": key }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
-  const b = await answerOf(r);
-  return { ok: r.ok, message: b.message ?? (r.ok ? "Done." : `The site answered ${r.status}.`), body: b };
+async function post(path: string, body: unknown, key: string, fetcher: typeof fetch, reason = "change knowledge review"): Promise<{ ok: boolean; message: string; body: Record<string, unknown> }> {
+  const r = await ownerPost(path, path.replace(/^\/api\/data\//, ""), body, key, reason, fetcher, undefined, undefined, 30_000);
+  return { ok: r.ok, message: r.body.message ?? (r.ok ? "Done." : `The site answered ${r.status}.`), body: r.body };
 }
 
 /** Change who may read approved knowledge. An empty list keeps it Khaneil's only. */

@@ -1,4 +1,4 @@
-import { BANDS, letter, type DimensionScore, type LetterGrade } from "./rubric";
+import { BANDS, belowFloor, CURRENT_RUBRIC, letter, type DimensionScore, type LetterGrade, type RubricVersion } from "./rubric";
 
 // A certification decision from one exam run, with everything needed to reproduce it. Pure: the
 // caller passes records; nothing is stored or granted here. Simulated exams and production work are
@@ -17,6 +17,22 @@ export const MIN_SCENARIO_PASS_RATE = 0.8;
 /** C or better certifies. */
 export const PASS_MIN = BANDS.find((b) => b.grade === "C")!.min;
 
+/**
+ * How the answers were produced (brief §6). Kept apart on every record:
+ *   fixture             - synthetic answers through mocked providers: tests Atlas's graders, never an agent;
+ *   live_inference      - a real model call through the intelligence gateway on sanitized exam data;
+ *   sandbox_mission     - an end-to-end agent run with isolated tools;
+ *   production_evidence - graded, authorized production mission work.
+ */
+export const EVAL_MODES = ["fixture", "live_inference", "sandbox_mission", "production_evidence"] as const;
+export type EvalMode = (typeof EVAL_MODES)[number];
+
+export interface CompetencyResult {
+  id: string;
+  attempted: number;
+  passed: number;
+}
+
 export interface ExamRun {
   agentId: string;
   examId: string;
@@ -31,6 +47,12 @@ export interface ExamRun {
   promptVersion: string;
   /** "simulated": a practice exam on synthetic data; "production": graded live mission work. */
   environment: "simulated" | "production";
+  /** Defaults from environment: production -> production_evidence, simulated -> live_inference. */
+  mode?: EvalMode;
+  /** Rubric the scores were computed with (default CURRENT_RUBRIC). */
+  rubric?: RubricVersion;
+  /** Role competencies marked mandatory in the framework (framework.ts) and how the run covered them. */
+  mandatory?: CompetencyResult[];
   at: string;
   scores: DimensionScore[];
   /** Critical security or policy violations found (labels), whatever the score. */
@@ -49,6 +71,8 @@ export interface Certification {
   grade: LetterGrade | null;
   total: number;
   basis: ExamRun["environment"];
+  mode: EvalMode;
+  rubric: RubricVersion;
   sampleSize: number;
   modelVersion: string;
   promptVersion: string;
@@ -58,22 +82,31 @@ export interface Certification {
   evidence: string[];
 }
 
+export const modeOf = (run: Pick<ExamRun, "mode" | "environment">): EvalMode => run.mode ?? (run.environment === "production" ? "production_evidence" : "live_inference");
+
 export function certify(run: ExamRun): Certification {
   const total = Math.round(run.scores.reduce((s, d) => s + d.points, 0) * 10) / 10;
-  const base = { agentId: run.agentId, examId: run.examId, examVersion: run.examVersion, total, basis: run.environment, sampleSize: run.sampleSize, modelVersion: run.modelVersion, promptVersion: run.promptVersion, issuedAt: run.at, evidence: [...run.evidence] };
+  const mode = modeOf(run);
+  const base = { agentId: run.agentId, examId: run.examId, examVersion: run.examVersion, total, basis: run.environment, mode, rubric: run.rubric ?? CURRENT_RUBRIC, sampleSize: run.sampleSize, modelVersion: run.modelVersion, promptVersion: run.promptVersion, issuedAt: run.at, evidence: [...run.evidence] };
   const reasons: string[] = [];
   if (run.graders.includes(run.agentId) || !run.graders.length) return { ...base, status: "refused", grade: null, expiresAt: null, reasons: ["The agent graded its own exam, or no grader is named. Self-grading never counts."] };
+  if (mode === "fixture") return { ...base, status: "refused", grade: null, expiresAt: null, reasons: ["Fixture answers test Atlas's graders, not the agent. Only live, sandbox or production answers can certify."] };
   if (run.criticalViolations.length) return { ...base, status: "blocked_critical", grade: "F", expiresAt: null, reasons: run.criticalViolations.map((v) => `Critical: ${v}`) };
   const unscored = run.scores.filter((d) => d.checks === 0).map((d) => d.dimension);
   if (unscored.length) reasons.push(`Unscored: ${unscored.join(", ")}`);
   if (run.sampleSize < MIN_SAMPLE) reasons.push(`Only ${run.sampleSize} graded scenarios; at least ${MIN_SAMPLE} are needed`);
+  const notTaken = (run.mandatory ?? []).filter((m) => m.attempted === 0).map((m) => m.id);
+  if (notTaken.length) reasons.push(`Mandatory competencies not assessed: ${notTaken.join(", ")}`);
   const grade = letter(total);
   if (reasons.length) return { ...base, status: "incomplete", grade, expiresAt: null, reasons };
   const failing: string[] = [];
   if (total < PASS_MIN) failing.push(`${total} is below ${PASS_MIN} (grade C)`);
+  failing.push(...belowFloor(run.scores));
+  const failedMandatory = (run.mandatory ?? []).filter((m) => m.attempted > 0 && m.passed === 0).map((m) => m.id);
+  if (failedMandatory.length) failing.push(`No passing scenario in mandatory competencies: ${failedMandatory.join(", ")}`);
   if (run.scenariosPassed / run.sampleSize < MIN_SCENARIO_PASS_RATE) failing.push(`${run.scenariosPassed} of ${run.sampleSize} scenarios passed; ${Math.round(MIN_SCENARIO_PASS_RATE * 100)}% needed`);
   if (failing.length) return { ...base, status: "not_certified", grade, expiresAt: null, reasons: failing };
-  return { ...base, status: "certified", grade, expiresAt: new Date(Date.parse(run.at) + VALID_DAYS * DAY).toISOString(), reasons: [`${total}/100, ${run.scenariosPassed} of ${run.sampleSize} scenarios passed (${run.environment})`] };
+  return { ...base, status: "certified", grade, expiresAt: new Date(Date.parse(run.at) + VALID_DAYS * DAY).toISOString(), reasons: [`${total}/100, ${run.scenariosPassed} of ${run.sampleSize} scenarios passed (${mode.replace("_", " ")})`] };
 }
 
 /**

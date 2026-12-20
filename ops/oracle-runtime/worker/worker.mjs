@@ -7,6 +7,7 @@
 // reported as failed before exit.
 import { randomUUID } from "node:crypto";
 import { review } from "./jobs/operations-review.mjs";
+import { runCrew, toReport } from "./jobs/product-intelligence.mjs";
 import { sample } from "./metrics.mjs";
 
 export const VERSION = "atlas-runtime-worker/1";
@@ -20,6 +21,18 @@ export const JOBS = {
     const ctx = await api("context", { job_id: job.job_id });
     const host = await sample();
     return review(ctx, host, { ...meta, missionCode: job.envelope.mission_code, finishedAt: new Date().toISOString() });
+  },
+  // ATLAS-INTEL-001: Leila's CrewAI crew. Needs the crew image and ATLAS_CREW_RUNTIME=on here and on the
+  // site; otherwise the job fails with the reason and nothing is spent.
+  "research.product_intelligence": async ({ job, api, meta }) => {
+    const ctx = await api("context", { job_id: job.job_id });
+    return toReport(await runCrew({ job, context: ctx }, { timeoutMs: meta.budgetMs ?? MAX_JOB_MS }));
+  },
+  // ATLAS-INTEL-001: Andre + Connor operations crew, same runtime and gates. The site reads Atlas's records
+  // on each model call; this worker never receives them.
+  "operations.crew_health": async ({ job, api, meta }) => {
+    const ctx = await api("context", { job_id: job.job_id });
+    return toReport(await runCrew({ job, context: ctx }, { timeoutMs: meta.budgetMs ?? MAX_JOB_MS }));
   },
 };
 
@@ -84,7 +97,7 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     try {
       if (!handler) throw new Error(`This worker has no job for "${job.work}".`);
       result = await Promise.race([
-        handler({ job, api, meta: { workerId: cfg.workerId, executionId, startedAt } }),
+        handler({ job, api, meta: { workerId: cfg.workerId, executionId, startedAt, budgetMs: budget } }),
         new Promise((_, no) => setTimeout(() => no(new Error(`Timed out after ${Math.round(budget / 1000)} s.`)), budget).unref?.()),
       ]);
     } catch (e) {
@@ -92,8 +105,8 @@ export function createWorker(cfg, { api = client(cfg), jobs = JOBS, now = () => 
     }
     const after = await sample().catch(() => ({}));
     const body = result.error
-      ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: [result.error], resources: pick(after, before) }
-      : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before) };
+      ? { job_id: job.job_id, execution_id: executionId, status: "failed", summary: result.error, findings: [result.error], resources: pick(after, before), model_calls: result.model_calls ?? 0 }
+      : { job_id: job.job_id, execution_id: executionId, status: "completed", summary: result.summary, findings: result.findings, report_markdown: result.markdown, resources: pick(after, before), model_calls: result.model_calls ?? 0 };
     const r = await api("report", body);
     if (result.error || !r.accepted) counts.failed_jobs++;
     else counts.completed_jobs++;
