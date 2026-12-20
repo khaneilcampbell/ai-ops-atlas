@@ -1,0 +1,57 @@
+/* Atlas Showcase, layout A "Guided tour" (2026-12-18). Read-only, full screen, Atlas tokens only. */
+.showcase-open { gap: 6px; }
+.showcase { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: radial-gradient(ellipse at 60% 90%, var(--forest-600) 0, var(--forest-800) 55%, var(--forest-900) 100%); color: var(--on-dark); font-family: var(--sans); }
+.showcase-bar { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 20px; border-bottom: 1px solid var(--forest-line); background: var(--forest-900); }
+.showcase-brand { font: 600 var(--text-2xl) var(--serif); }
+.showcase-ro { padding: 2px 8px; border-radius: 4px; background: var(--gold-soft); color: var(--gold); font-size: var(--text-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.showcase-where { color: var(--on-dark-2); font-size: var(--text-xs); }
+.showcase-exit { margin-left: auto; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--gold); background: none; color: var(--gold); font: inherit; font-size: var(--text-xs); cursor: pointer; }
+.showcase-stage { position: relative; flex: 1; overflow: auto; padding: 36px 56px 96px; }
+.showcase-steps { display: flex; gap: 6px; max-width: 1000px; margin-bottom: 28px; }
+.showcase-steps button { flex: 1; height: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--forest-line); cursor: pointer; }
+.showcase-steps button.on { background: var(--gold); }
+.showcase-headline { position: relative; z-index: 1; max-width: 760px; margin: 0; font: 600 var(--text-7xl) / 1.15 var(--serif); }
+.showcase-lead { position: relative; z-index: 1; max-width: 640px; margin: 12px 0 0; color: var(--on-dark-2); font-size: var(--text-lg); line-height: 1.5; }
+.showcase-metrics, .showcase-grid { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; max-width: 1080px; margin-top: 26px; }
+.showcase-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.showcase-card { display: flex; flex-direction: column; gap: 3px; padding: 14px; border-radius: 10px; border: 1px solid var(--sage-200); background: var(--white); color: var(--ink); }
+.showcase-card b { font: 600 var(--text-4xl) var(--serif); }
+.showcase-card span { color: var(--ink-2); font-size: var(--text-sm); }
+.showcase-card small { color: var(--ink-3); font-size: var(--text-2xs); }
+.showcase-card.dept b { font-size: var(--text-xl); }
+.showcase-card em { align-self: flex-start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--sage-100); color: var(--ink-3); font-size: var(--text-2xs); font-style: normal; }
+.showcase-card em.live { background: var(--good); color: var(--white); }
+.showcase-list { position: relative; z-index: 1; margin: 0; padding: 0; list-style: none; color: var(--on-dark-2); font-size: var(--text-md); line-height: 1.5; }
+.showcase-list.wide { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; margin-top: 8px; }
+.showcase-list b { color: var(--on-dark); }
+.showcase-flow { position: relative; z-index: 1; display: grid; gap: 8px; max-width: 900px; margin: 26px 0 0; padding: 0; list-style: none; counter-reset: flow; }
+.showcase-flow li { display: grid; grid-template-columns: 34px 170px 1fr; align-items: baseline; gap: 10px; padding: 10px 14px; border-radius: 8px; background: rgba(233, 236, 223, 0.06); border: 1px solid var(--forest-line); counter-increment: flow; }
+.showcase-flow li::before { content: counter(flow); display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 50%; background: var(--gold); color: var(--forest-900); font-size: var(--text-2xs); font-weight: 700; }
+.showcase-flow b { font-size: var(--text-md); }
+.showcase-flow span { color: var(--on-dark-2); font-size: var(--text-sm); }
+.showcase-flagship { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; max-width: 1080px; }
+.showcase-flagship .showcase-card { margin-top: 26px; }
+.showcase-chips { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; max-width: 760px; margin-top: 26px; }
+.showcase-chips span { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--forest-line); background: rgba(233, 236, 223, 0.06); font-size: var(--text-md); }
+.showcase-nav { position: fixed; right: 56px; bottom: 34px; z-index: 2; display: flex; gap: 8px; }
+.showcase-btn { padding: 8px 16px; border-radius: 8px; border: 0; background: var(--gold); color: var(--forest-900); font: inherit; font-weight: 700; cursor: pointer; }
+.showcase-btn.ghost { border: 1px solid var(--forest-line); background: transparent; color: var(--on-dark); }
+.showcase-btn.inline { position: relative; z-index: 1; margin-top: 26px; }
+.showcase-skyline { position: fixed; right: 80px; bottom: 0; display: flex; align-items: flex-end; gap: 14px; opacity: 0.28; pointer-events: none; }
+.showcase-skyline i { display: block; width: 64px; border-radius: 3px 3px 0 0; background: linear-gradient(var(--sage-200), var(--sage-400)); }
+.showcase-skyline i.gold { width: 90px; background: linear-gradient(var(--gold), var(--gold-deep)); }
+.showcase-note { position: fixed; left: 56px; bottom: 14px; margin: 0; color: var(--on-dark-2); font-size: var(--text-2xs); }
+@media (max-width: 760px) {
+  .showcase-open { padding: 6px 9px; }
+  .showcase-open-long { display: none; }
+  .showcase-stage { padding: 20px 18px 110px; }
+  .showcase-where { display: none; }
+  .showcase-headline { font-size: var(--text-5xl); }
+  .showcase-metrics, .showcase-grid, .showcase-flagship, .showcase-list.wide { grid-template-columns: minmax(0, 1fr); }
+  .showcase-flow li { grid-template-columns: 26px minmax(0, 1fr); }
+  .showcase-flow li span { grid-column: 2; }
+  .showcase-nav { left: 0; right: 0; bottom: 0; justify-content: space-between; padding: 10px 18px 26px; border-top: 1px solid var(--forest-line); background: var(--forest-900); }
+  .showcase-nav .showcase-btn:only-child { margin-left: auto; }
+  .showcase-note { position: static; margin-top: 24px; }
+  .showcase-skyline { display: none; }
+}

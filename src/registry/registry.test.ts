@@ -337,8 +337,9 @@ describe("directory", () => {
     // Atlas Compass Reports links its n8n workflow. 79 since 2026-12-06: Andre's monthly memo and Elijah's
     // learning plan each link their n8n draft (ops/claude-steps). 82 since 2026-12-07: Priya's weekly outcome
     // check links its n8n draft. 83 since 2026-12-07: the Compass AI Solutions Engineering mission links its draft. 85 since the evidence chain and
-    // problem validation drafts were added the same day; 86 with the business data counts draft.
-    expect(s.observable).toBe(86);
+    // problem validation drafts were added the same day; 86 with the business data counts draft. 85 since
+    // 2026-12-09: Shop Starter Delivery retired (Order Delivery is the one entry for that workflow).
+    expect(s.observable).toBe(85);
   });
 });
 

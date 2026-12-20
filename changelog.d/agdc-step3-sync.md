@@ -1,0 +1,1 @@
+- 2026-12-09 · Starting, approving or changing a mission, goal, objective, approval or memory now refreshes every tab that shows it, including other open Atlas windows, instead of waiting for each tab's own timer. (#677)

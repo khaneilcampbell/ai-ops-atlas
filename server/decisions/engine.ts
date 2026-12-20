@@ -13,6 +13,7 @@
 
 import type { DecisionView } from "../../src/decisions/types";
 import type { Db } from "../data/db";
+import { NO_GOAL_PREFIX, noGoalFrom } from "../../src/strategy/goalLink";
 import { bindingHash, checkApproval } from "../../src/executive/control/policy";
 import { operationRule } from "../../src/decisions/actions";
 import {
@@ -377,13 +378,18 @@ export async function recordReview(db: Db, id: string, reviewer: string, verdict
  * to review: an approval is never carried over to a different plan.
  */
 export async function reviseProposal(db: Db, id: string, raw: unknown, actor: string, now: number): Promise<DecisionView> {
-  const parsed = parseProposal(raw);
+  // A decision made before goals were required (Dec 14) can still be revised without one; one that
+  // has a goal or a "No goal, because" line must keep it (checked against the stored row below).
+  const parsed = parseProposal(raw, { requireGoal: false });
   if (!parsed.ok) throw new DecisionRefusal("The revised proposal isn't complete.", 422, parsed.problems);
   const p = parsed.value;
   return db.tx(async (t) => {
     const r = await load(t, id, true);
     if (actor !== OWNER && actor !== r.proposing_agent) throw new DecisionRefusal("Only the proposing agent or Khaneil can revise it.", 403);
     if (p.proposingAgent !== r.proposing_agent) throw new DecisionRefusal("The proposing agent can't change.");
+    const hadGoal = r.goal_id != null || noGoalFrom(json<string[]>(r.assumptions, [])) != null;
+    if (hadGoal && !p.goalId && !noGoalFrom(p.assumptions))
+      throw new DecisionRefusal("The revised proposal isn't complete.", 422, [`The goal it serves is needed: a goalId, or noGoalReason ("${NO_GOAL_PREFIX}...").`]);
     if (["rejected", "closed", "executing", "executed", "outcome_evaluation"].includes(r.state))
       throw new DecisionRefusal(`A ${DECISION_STATE_LABEL[r.state].toLowerCase()} decision can't be revised; propose a new one.`);
     const changed = materialChanges(inputOf(r), p);

@@ -121,6 +121,7 @@
   "render-efficiency.visual.ts": 254,
   "residence-agents.visual.ts": 5,
   "residence-visit.visual.ts": 5,
+  "resume-upload.visual.ts": 30,
   "road-levels.visual.ts": 217,
   "roads.visual.ts": 5,
   "roster.visual.ts": 90,
@@ -140,5 +141,6 @@
   "yacht-ride.visual.ts": 5,
   "zoom-haze.visual.ts": 198,
   "living-city-social.visual.ts": 5,
-  "social-intelligence.visual.ts": 5
+  "social-intelligence.visual.ts": 5,
+  "consistency.visual.ts": 20
 }

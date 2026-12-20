@@ -418,6 +418,7 @@ agents:
         plays:
         - key: profile-refresh
           title: Refresh the profile README
+          kind: standing
           serves:
           - LS-007
           level: execute
@@ -485,6 +486,8 @@ agents:
         event: "At Khaneil's request, a monthly learning plan workflow was built as an unpublished n8n draft (ops/claude-steps). Hand run 2088 read 1 drafted role (6 duplicate drafts of the same posting counted once) and had Claude Sonnet write a 4-week plan for about $0.015, saved to the Output Library"
       - at: 2026-12-06
         event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
+      - at: 2026-12-18
+        event: 'OPS-001 Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): does the root-cause step (itops.root_cause, AI Engineering): names the change that caused the outage and how, citing pack ids, for a made-up outage at a fictional company. Gets model.advanced and handoff.report in src/intelligence/capabilities.ts for this step only, no web or write tools. Runs through the Mission Orchestrator, published as ce4dc6ca by Khaneil on 2026-12-18; not run live yet'
     links:
       - label: n8n workflow (Elijah · Monthly learning plan)
         url: https://khancam15.app.n8n.cloud/workflow/hIwXrgcTYXrs3fon
@@ -575,6 +578,7 @@ agents:
         plays:
         - key: learning-plan
           title: Monthly skill plan from target-role gaps
+          kind: strategic
           serves:
           - LS-001
           level: understand
@@ -598,6 +602,7 @@ agents:
             evidence:
             - Library file with the n8n execution id
         - key: prototype
+          kind: strategic
           hands_to:
           - career-studio-lead/case-study-pick
           title: Build a prototype for an objective
@@ -623,6 +628,7 @@ agents:
             - Pull request with passing checks
         - key: experiment
           title: Run a technical experiment
+          kind: strategic
           serves:
           - LS-008
           level: understand

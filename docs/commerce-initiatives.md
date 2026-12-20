@@ -7,7 +7,7 @@ into researched opportunities, a validated product and verified sales. This is t
 
 | Piece | File | Notes |
 |---|---|---|
-| Initiative record, policies, role assignments | `src/commerce/initiative.ts` | `PASSION_PRODUCT_001`: Benjaire LLC, Etsy, digital first, $50 total ceiling, no inventory, no paid ads, 10 paying customers, every commercial action needs Khaneil. Brand and category stay `null` until validation. |
+| Initiative record, policies, role assignments | `src/commerce/initiative.ts` | `PASSION_PRODUCT_001`: Benjaire LLC, Etsy, digital first, $50 total ceiling, no inventory, no paid ads, milestone $100 from 5 paying customers within 30 days of launch (Khaneil, 2026-12-11; was 10 customers), every commercial action needs Khaneil. Brand and category stay `null` until validation. |
 | Blocked marks | `ROCKSTAR_TERMS` in `initiative.ts` | GTA VI is a research lens only. `blockedTermsIn` checks any buyer-facing text. |
 | Scoring | `src/commerce/scoring.ts` | Eight factors rated 0-4 against written `CRITERIA`, weighted (demand 25, startup cost 20, IP 15, profit 15, differentiation 10, speed 5, automation 5, scalability 5), scaled to 0-100. A factor with no outside evidence counts 0. Confidence is separate. Disqualified opportunities are never ranked. |
 | Lifecycle | `src/commerce/lifecycle.ts` | Discovery to Scale or retire (11 steps), each mapped onto `PRODUCT_STAGES`. One step at a time, completion checks must pass, and agents can't pass a step that needs Khaneil. Only a person moves an opportunity back. |
@@ -38,9 +38,11 @@ The ready-made mission `PASSION-001` (`src/missions/templates.ts`) runs this ini
 for the Business Operations activation (Khaneil approved 2026-12-11). It is the same template, not a
 second mission.
 
-1. Yusuf plans. Sofia sets the business requirements.
-2. Leila researches demand and competing listings, and Claire turns customer inquiries and reviews into
-   requirements. These three run in parallel.
+1. Yusuf plans. Khaneil confirms the business requirements on a card ($50 ceiling, $100 from 5
+   customers, digital only), which also authorizes the three research steps (2026-12-16).
+2. Leila shortlists products with demand evidence. Then, reading that shortlist (2026-12-16), Leila
+   compares competing listings and Claire turns public reviews and questions into requirements, with
+   web search.
 3. Khaneil confirms the shortlist is copyright-safe before any numbers are worked out.
 4. Andre models startup costs, unit economics, break-even and revenue scenarios
    (`skills/profitability-modeling`). Mateo recommends a platform and fulfillment plan.

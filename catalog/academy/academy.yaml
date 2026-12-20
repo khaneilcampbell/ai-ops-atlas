@@ -1,0 +1,211 @@
+# Atlas Academy: the agent competency registry (governance). One list of competencies, the knowledge
+# sources each may learn from, and which agents are enrolled. The teaching material and the practical
+# scenarios live beside it in academy/<competency>/ (COMPETENCY.md + scenarios.yaml).
+#
+# Rules (Khaneil's Atlas Academy brief, 2026-12-15):
+# - Maturity (levels 0-4) is computed from independently graded assessments and kept mission work
+#   (src/academy/maturity.ts). Nobody types a level in here, and an agent never grades itself.
+# - Maturity is kept apart from autonomy and permissions: nothing in this file or in src/academy grants
+#   a tool, raises autonomy or changes src/intelligence/capabilities.ts.
+# - A source is "candidate" until someone reads it and records the read date (status validated).
+#   AI-written teaching material stays "draft" until Khaneil reviews it; it is never verified knowledge.
+version: 1
+
+domains:
+  - id: professional
+    name: Professional intelligence
+    means: The fundamentals, frameworks and judgment of the agent's profession.
+  - id: organizational
+    name: Organizational intelligence
+    means: How Benjaire and Atlas work, their objectives, people, limits and history.
+  - id: technical
+    name: Technical intelligence
+    means: Measurement, analysis and the tools and skills the agent is allowed to use.
+  - id: operational
+    name: Operational intelligence
+    means: Running the work reliably day to day, from recorded runs, inside caps and approvals.
+  - id: experiential
+    name: Experiential intelligence
+    means: Validated lessons from the agent's own missions. Computed from mission evidence, not taught.
+  - id: collaborative
+    name: Collaborative intelligence
+    means: Handoffs, reviews by other agents and knowledge shared that others used. Computed from evidence.
+
+levels:
+  - level: 0
+    name: Untrained
+  - level: 1
+    name: Foundational
+  - level: 2
+    name: Practitioner
+  - level: 3
+    name: Specialist
+  - level: 4
+    name: Strategic expert
+
+competencies:
+  - id: business-operations-management
+    name: Business operations management
+    domain: professional
+    version: 1.0.0
+    status: draft
+    skills: [strategic-decision-analysis, outcome-evaluation]
+    work_kinds: [business.viability]
+    sources: [sba-manage-finances, asq-dmaic, internal-runbook-benjaire]
+  - id: business-process-improvement
+    name: Business process improvement
+    domain: professional
+    version: 1.0.0
+    status: draft
+    skills: [root-cause-analysis]
+    work_kinds: [business.viability]
+    sources: [asq-dmaic, asq-lean]
+  - id: operational-risk-management
+    name: Operational risk management
+    domain: professional
+    version: 1.0.0
+    status: draft
+    skills: [risk-security-awareness]
+    work_kinds: [business.viability]
+    sources: [iso-31000, coso-erm]
+  - id: performance-measurement
+    name: Performance measurement
+    domain: technical
+    version: 1.0.0
+    status: draft
+    skills: [revenue-performance-analysis, outcome-evaluation]
+    work_kinds: [business.profitability]
+    sources: [hbr-balanced-scorecard, internal-kpi-measures]
+  - id: financial-literacy
+    name: Financial literacy
+    domain: technical
+    version: 1.0.0
+    status: draft
+    skills: [profitability-modeling]
+    work_kinds: [business.profitability]
+    sources: [sba-startup-costs, sba-manage-finances, internal-economics]
+  - id: revenue-operations
+    name: Revenue operations
+    domain: operational
+    version: 1.0.0
+    status: draft
+    skills: [revenue-performance-analysis, commercial-viability-assessment]
+    work_kinds: [business.profitability, business.viability]
+    sources: [etsy-fees, stripe-pricing, internal-payments-ledger]
+  - id: benjaire-organizational-knowledge
+    name: Benjaire organizational knowledge
+    domain: organizational
+    version: 1.0.0
+    status: draft
+    skills: [evidence-validation]
+    work_kinds: [business.viability, business.profitability]
+    sources: [internal-runbook-benjaire, internal-first-revenue-mission, internal-payments-ledger]
+
+# Approved places to learn from. "candidate" = named, not yet read and checked; "validated" needs
+# validated_on (the read date) and validated_by. kind internal = an Atlas record or repository file.
+sources:
+  - id: iso-31000
+    title: ISO 31000:2018 Risk management, Guidelines
+    publisher: International Organization for Standardization
+    url: https://www.iso.org/standard/65694.html
+    kind: standard
+    status: candidate
+  - id: coso-erm
+    title: Enterprise Risk Management, Integrating with Strategy and Performance (2017)
+    publisher: COSO
+    url: https://www.coso.org
+    kind: standard
+    status: candidate
+  - id: asq-dmaic
+    title: DMAIC process (Define, Measure, Analyze, Improve, Control)
+    publisher: American Society for Quality
+    url: https://asq.org/quality-resources/dmaic
+    kind: professional_body
+    status: candidate
+  - id: asq-lean
+    title: What is Lean?
+    publisher: American Society for Quality
+    url: https://asq.org/quality-resources/lean
+    kind: professional_body
+    status: candidate
+  - id: hbr-balanced-scorecard
+    title: The Balanced Scorecard, Measures That Drive Performance (Kaplan and Norton, 1992)
+    publisher: Harvard Business Review
+    url: https://hbr.org/1992/01/the-balanced-scorecard-measures-that-drive-performance-2
+    kind: research
+    status: candidate
+  - id: sba-startup-costs
+    title: Calculate your startup costs
+    publisher: U.S. Small Business Administration
+    url: https://www.sba.gov/business-guide/plan-your-business/calculate-your-startup-costs
+    kind: government
+    status: candidate
+  - id: sba-manage-finances
+    title: Manage your finances
+    publisher: U.S. Small Business Administration
+    url: https://www.sba.gov/business-guide/manage-your-business/manage-your-finances
+    kind: government
+    status: candidate
+  - id: etsy-fees
+    title: Fees and Payments Policy
+    publisher: Etsy
+    url: https://www.etsy.com/legal/fees/
+    kind: official_docs
+    status: candidate
+  - id: stripe-pricing
+    title: Stripe pricing
+    publisher: Stripe
+    url: https://stripe.com/pricing
+    kind: official_docs
+    status: candidate
+  - id: internal-runbook-benjaire
+    title: Benjaire runbook, Business Operations Monitor section
+    publisher: Atlas
+    url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/docs/runbooks/benjaire-com.md
+    kind: internal
+    status: candidate
+  - id: internal-kpi-measures
+    title: KPI measures Atlas can judge from records (src/registry/types.ts KPI_MEASURES)
+    publisher: Atlas
+    url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/src/registry/types.ts
+    kind: internal
+    status: candidate
+  - id: internal-economics
+    title: Unit economics and break-even rules (src/commerce/economics.ts)
+    publisher: Atlas
+    url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/src/commerce/economics.ts
+    kind: internal
+    status: candidate
+  - id: internal-first-revenue-mission
+    title: Benjaire, Path to First Revenue mission policy (src/commerce/initiative.ts)
+    publisher: Atlas
+    url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/src/commerce/initiative.ts
+    kind: internal
+    status: candidate
+  - id: internal-payments-ledger
+    title: Stripe-verified payments ledger (atlas.commerce_payments, migration 0018)
+    publisher: Atlas
+    url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/db/migrations/0018_commerce_payments.sql
+    kind: internal
+    status: candidate
+
+# Who studies what. target = the level the role needs; the gap is target minus the computed level.
+enrollments:
+  - agent: benjaire-ops-monitor
+    pilot: true
+    since: 2026-12-15
+    competencies:
+      - id: business-operations-management
+        target: 2
+      - id: business-process-improvement
+        target: 2
+      - id: operational-risk-management
+        target: 2
+      - id: performance-measurement
+        target: 2
+      - id: financial-literacy
+        target: 2
+      - id: revenue-operations
+        target: 2
+      - id: benjaire-organizational-knowledge
+        target: 2

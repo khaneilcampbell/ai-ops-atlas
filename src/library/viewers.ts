@@ -7,7 +7,7 @@
 import { normalMime } from "./model";
 import { extensionOf } from "./taxonomy";
 
-export const VIEWER_IDS = ["json", "markdown", "report", "text", "table", "pdf", "image", "spreadsheet", "docx", "code", "html", "svg", "fallback"] as const;
+export const VIEWER_IDS = ["json", "markdown", "report", "text", "table", "pdf", "image", "spreadsheet", "docx", "code", "html", "svg", "pptx", "fallback"] as const;
 export type ViewerId = (typeof VIEWER_IDS)[number];
 
 export interface ViewerSpec {
@@ -15,6 +15,12 @@ export interface ViewerSpec {
   label: string;
   /** native = built; planned = later phase (opens in the fallback until then). */
   status: "native" | "planned";
+  /**
+   * exact = shows the file as stored (PDF pages, image pixels, the text itself); approximate = a
+   * reading of the content without its original styling (workbooks, Word, PowerPoint, sandboxed HTML).
+   * The reader says which, so an approximate preview is never mistaken for the original.
+   */
+  fidelity: "exact" | "approximate";
   /** Whether it reads the file's text (the site serves at most PREVIEW_BYTES of it). */
   readsText: boolean;
   /** Extensions and MIME types it opens. */
@@ -23,21 +29,22 @@ export interface ViewerSpec {
 }
 
 export const VIEWERS: ViewerSpec[] = [
-  { id: "json", label: "JSON viewer", status: "native", readsText: true, ext: ["json"], mimes: ["application/json"] },
-  { id: "markdown", label: "Markdown viewer", status: "native", readsText: true, ext: ["md"], mimes: ["text/markdown"] },
-  { id: "report", label: "Report viewer", status: "native", readsText: true, ext: ["rpt"], mimes: [] },
-  { id: "table", label: "Table viewer", status: "native", readsText: true, ext: ["csv", "tsv"], mimes: ["text/csv", "text/tab-separated-values"] },
-  { id: "pdf", label: "PDF viewer", status: "native", readsText: false, ext: ["pdf"], mimes: ["application/pdf"] },
-  { id: "image", label: "Image viewer", status: "native", readsText: false, ext: ["png", "jpg", "gif", "webp"], mimes: ["image/png", "image/jpeg", "image/gif", "image/webp"] },
-  { id: "spreadsheet", label: "Spreadsheet viewer", status: "native", readsText: false, ext: ["xlsx", "xls"], mimes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"] },
-  { id: "docx", label: "Document viewer", status: "native", readsText: false, ext: ["docx"], mimes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] },
-  { id: "code", label: "Code viewer", status: "native", readsText: true, ext: ["js", "ts", "py", "sql", "yaml", "yml", "xml", "log"], mimes: ["text/x-log", "application/x-yaml", "text/yaml", "application/xml", "text/xml", "text/x-python", "application/sql", "text/javascript", "application/javascript"] },
-  { id: "html", label: "HTML viewer (sandboxed)", status: "native", readsText: true, ext: ["html", "htm"], mimes: ["text/html"] },
-  { id: "svg", label: "SVG viewer", status: "native", readsText: true, ext: ["svg"], mimes: ["image/svg+xml"] },
-  { id: "text", label: "Text viewer", status: "native", readsText: true, ext: ["txt"], mimes: ["text/plain"] },
+  { id: "json", fidelity: "exact", label: "JSON viewer", status: "native", readsText: true, ext: ["json"], mimes: ["application/json"] },
+  { id: "markdown", fidelity: "exact", label: "Markdown viewer", status: "native", readsText: true, ext: ["md"], mimes: ["text/markdown"] },
+  { id: "report", fidelity: "exact", label: "Report viewer", status: "native", readsText: true, ext: ["rpt"], mimes: [] },
+  { id: "table", fidelity: "exact", label: "Table viewer", status: "native", readsText: true, ext: ["csv", "tsv"], mimes: ["text/csv", "text/tab-separated-values"] },
+  { id: "pdf", fidelity: "exact", label: "PDF viewer", status: "native", readsText: false, ext: ["pdf"], mimes: ["application/pdf"] },
+  { id: "image", fidelity: "exact", label: "Image viewer", status: "native", readsText: false, ext: ["png", "jpg", "gif", "webp"], mimes: ["image/png", "image/jpeg", "image/gif", "image/webp"] },
+  { id: "spreadsheet", fidelity: "approximate", label: "Spreadsheet viewer", status: "native", readsText: false, ext: ["xlsx", "xls"], mimes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"] },
+  { id: "docx", fidelity: "approximate", label: "Document viewer", status: "native", readsText: false, ext: ["docx"], mimes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] },
+  { id: "code", fidelity: "exact", label: "Code viewer", status: "native", readsText: true, ext: ["js", "ts", "py", "sql", "yaml", "yml", "xml", "log"], mimes: ["text/x-log", "application/x-yaml", "text/yaml", "application/xml", "text/xml", "text/x-python", "application/sql", "text/javascript", "application/javascript"] },
+  { id: "html", fidelity: "approximate", label: "HTML viewer (sandboxed)", status: "native", readsText: true, ext: ["html", "htm"], mimes: ["text/html"] },
+  { id: "svg", fidelity: "exact", label: "SVG viewer", status: "native", readsText: true, ext: ["svg"], mimes: ["image/svg+xml"] },
+  { id: "pptx", fidelity: "approximate", label: "Slide viewer", status: "native", readsText: false, ext: ["pptx"], mimes: ["application/vnd.openxmlformats-officedocument.presentationml.presentation"] },
+  { id: "text", fidelity: "exact", label: "Text viewer", status: "native", readsText: true, ext: ["txt"], mimes: ["text/plain"] },
 ];
 
-export const FALLBACK: ViewerSpec = { id: "fallback", label: "File details", status: "native", readsText: false, ext: [], mimes: [] };
+export const FALLBACK: ViewerSpec = { id: "fallback", fidelity: "approximate", label: "File details", status: "native", readsText: false, ext: [], mimes: [] };
 
 export interface ViewerChoice {
   viewer: ViewerSpec;

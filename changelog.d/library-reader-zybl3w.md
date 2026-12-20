@@ -1,0 +1,1 @@
+- 2026-12-13 · PDFs now open inside Atlas on the web page and the Mac app, with pages, thumbnails, zoom, find and text you can copy, and the full Library shows the document in the middle with its details on the right (#701)

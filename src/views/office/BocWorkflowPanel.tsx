@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Agent } from "../../catalog/types";
-import { checkStartInput, type StartableWorkflow, type StartInput } from "../../n8n/startable";
+import { checkStartInput, fieldShown, type StartableWorkflow, type StartInput } from "../../n8n/startable";
+import { groupField, StartFieldInput } from "../tasks/StartFieldInput";
 import { startN8n, startStatus } from "../../n8n/startClient";
 import { useN8nRuns } from "../../n8n/runs";
 import { failedRuns, resolveObject, runKey, runStateFrom, STALE_AFTER_MS, type BocObjectConfig, type ResolvedWorkflow, type RunState, type StartPath } from "./bocWorkflowObjects";
@@ -102,11 +103,9 @@ export function RunForm({ object, workflow }: { object: BocObjectConfig; workflo
   };
   return <section className="boc-run"><div className="section-title">Run {workflow.name}</div>
     <form onSubmit={(e) => { e.preventDefault(); review(); }}>
-      {workflow.fields.map((f) => <label key={f.name} className="boc-field"><span>{f.label}{f.required ? " (required)" : ""}</span>
-        {f.kind === "textarea" ? <textarea value={values[f.name]} maxLength={f.max} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} />
-          : f.kind === "choice" ? <select value={values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}>{f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-          : <input type={f.kind === "number" ? "number" : f.kind === "url" ? "url" : "text"} value={values[f.name]} placeholder={f.placeholder} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} />}
-        {f.hint && <small>{f.hint}</small>}</label>)}
+      {workflow.fields.filter((f) => fieldShown(f, values)).map((f) => { const Wrap = groupField(f) ? "div" : "label"; return <Wrap key={f.name} className="boc-field"><span>{f.label}{f.required ? " (required)" : ""}</span>
+        <StartFieldInput field={f} value={values[f.name] ?? ""} onChange={(v) => setValues((x) => ({ ...x, [f.name]: v }))} />
+        {f.hint && <small>{f.hint}</small>}</Wrap>; })}
       {run.state !== "confirming" && run.state !== "sending" && <button type="submit" className="primary">Review run</button>}
     </form>
     {run.state === "invalid" && <p role="alert" className="small">Can't run yet: {run.error}</p>}

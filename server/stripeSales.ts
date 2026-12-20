@@ -8,10 +8,11 @@
 //
 // The site calls the "Atlas · Sales feed" n8n workflow with the bridge key (N8N_BRIDGE_TOKEN). That
 // workflow reads paid Stripe checkouts with n8n's restricted Stripe read key and answers with ids,
-// amounts, refunds, fees and dates only. The site checks the answer and passes it on; it stores
-// nothing. Recording a sale is still done by a person in the app.
+// amounts, refunds, fees and dates only. The site checks the answer and passes it on. The payment
+// ledger (server/data/commercePayments.ts) reads the same feed to keep Stripe-verified rows; the
+// page's own sales list is still recorded by a person in the app.
 
-import { MAX_FEED_BYTES, MAX_RANGE_DAYS, parseSalesFeed, SALES_FEED_PATH } from "../src/business/stripeFeed";
+import { MAX_FEED_BYTES, MAX_RANGE_DAYS, parseSalesFeed, SALES_FEED_PATH, type SalesFeed } from "../src/business/stripeFeed";
 import { bearerOk } from "./live";
 import { reply } from "./http";
 import { longEnough, postN8nWebhook } from "./n8nWebhook";
@@ -59,28 +60,37 @@ export async function fetchSales(req: Request, env: SalesEnv, fetcher: Fetcher =
   }
   const range = rangeProblem(body, now);
   if (typeof range === "string") return reply(400, { state: "error", error: range });
+  const read = await readSalesFeed(env, range, fetcher);
+  return read.state === "ok" ? reply(200, { state: "ok", ...read.feed }) : reply(200, read);
+}
+
+export type SalesRead = { state: "ok"; feed: SalesFeed } | { state: "unconfigured" | "error"; error: string };
+
+/** Asks the sales feed workflow for one checked range. Shared by the page's route and the server's payment ledger. */
+export async function readSalesFeed(env: SalesEnv, range: { since: string; until: string }, fetcher: Fetcher = fetch): Promise<SalesRead> {
+  if (!salesConfigured(env)) return { state: "unconfigured", error: "The n8n bridge key (N8N_BRIDGE_TOKEN) isn't saved on the site." };
   let r: Response;
   try {
     // No idempotency key: reading sales changes nothing, so a repeat is harmless.
     r = await postN8nWebhook(env, N8N_NAMED_ACTIONS["stripe-sales"].path, range, { timeoutMs: TIMEOUT_MS }, fetcher);
   } catch (e) {
-    return reply(200, { state: "error", error: `Couldn't reach n8n: ${e instanceof Error ? e.message : String(e)}` });
+    return { state: "error", error: `Couldn't reach n8n: ${e instanceof Error ? e.message : String(e)}` };
   }
   // n8n answers 404 for a webhook whose workflow isn't published.
-  if (r.status === 404) return reply(200, { state: "unconfigured", error: "The Atlas · Sales feed workflow isn't published in n8n yet." });
-  if (r.status === 401 || r.status === 403) return reply(200, { state: "error", error: "n8n refused the bridge key. Check that N8N_BRIDGE_TOKEN matches the \"Atlas bridge (webhook)\" credential." });
-  if (!r.ok) return reply(200, { state: "error", error: `n8n answered ${r.status}.` });
+  if (r.status === 404) return { state: "unconfigured", error: "The Atlas · Sales feed workflow isn't published in n8n yet." };
+  if (r.status === 401 || r.status === 403) return { state: "error", error: "n8n refused the bridge key. Check that N8N_BRIDGE_TOKEN matches the \"Atlas bridge (webhook)\" credential." };
+  if (!r.ok) return { state: "error", error: `n8n answered ${r.status}.` };
   const text = await r.text();
-  if (text.length > MAX_FEED_BYTES) return reply(200, { state: "error", error: "The sales feed's answer was too large." });
+  if (text.length > MAX_FEED_BYTES) return { state: "error", error: "The sales feed's answer was too large." };
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return reply(200, { state: "error", error: "The sales feed didn't answer with JSON." });
+    return { state: "error", error: "The sales feed didn't answer with JSON." };
   }
   const parsed = parseSalesFeed(json);
-  if (!parsed.ok) return reply(200, { state: "error", error: parsed.error });
-  return reply(200, { state: "ok", ...parsed.feed });
+  if (!parsed.ok) return { state: "error", error: parsed.error };
+  return { state: "ok", feed: parsed.feed };
 }
 
 export const salesStatus = (env: SalesEnv) => reply(200, { configured: salesConfigured(env), actions: Object.keys(N8N_NAMED_ACTIONS) });

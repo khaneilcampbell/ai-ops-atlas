@@ -112,6 +112,8 @@ type Rule = { test: RegExp; category: ArtifactCategory; subtype: string };
 // Purpose rules, most specific first. They read the title, output key and workflow together.
 const PURPOSE: Rule[] = [
   { test: /\bwork[- ]report\b/, category: "reports", subtype: "work-report" },
+  // Agent Intelligence Report files (Dec 15, 2026): "<Agent> — Intelligence Report (PDF)", "… Workbook (XLSX)", "… Data (JSON)".
+  { test: /\bintelligence (report|workbook|data)\b/, category: "reports", subtype: "work-report" },
   { test: /\bself[- ]reports?\b/, category: "reports", subtype: "agent-self-reports" },
   { test: /\b(run|run[- ]record|execution[- ]log|activity[- ]log|source[- ]log|sources)\b/, category: "execution-logs", subtype: "run-record" },
   { test: /\b(next[- ]steps|action[- ]plan|remediation[- ]plan|to[- ]?do)\b/, category: "action-plans", subtype: "action-plan" },

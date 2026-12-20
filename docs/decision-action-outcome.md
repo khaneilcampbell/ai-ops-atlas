@@ -10,9 +10,9 @@ plumbing already in place and the middle of the cycle missing. This document tra
 | Step | Where | Status |
 |---|---|---|
 | Objective, mission, agents | `atlas.goals`, `atlas.missions`, mission engine | Implemented (existing) |
-| Decision proposal | `atlas.decisions` kind `proposal`, `server/decisions/engine.ts` | Implemented (this PR); migration 0017 not applied |
+| Decision proposal | `atlas.decisions` kind `proposal`, `server/decisions/engine.ts` | Implemented (#696); migration 0017 applied to production 2026-12-13 |
 | Approval bound to the plan | `atlas.approvals` + `bindingHash` over decision id, plan hash, spend cap, version | Implemented (this PR) |
-| Action contract | `atlas.mission_actions`, `server/decisions/actions.ts`, n8n draft "Atlas · Decision Action" | Implemented (step 2), off until `ATLAS_DECISION_ACTIONS_LIVE`; n8n draft not published, never run |
+| Action contract | `atlas.mission_actions`, `server/decisions/actions.ts`, n8n "Atlas · Decision Action" | Implemented (step 2), off until `ATLAS_DECISION_ACTIONS_LIVE`; n8n workflow published Dec 13, not yet run |
 | Independent verification | `atlas.action_verifications`, `server/decisions/verify.ts` | Implemented (step 3): reads GitHub, never writes |
 | Outcome | `atlas.decisions.outcome` and `lessons` (lesson always marked unverified); `outcome_evaluations.mission_id` in 0017 | Implemented for decisions (step 3); goal ladder link not yet |
 | Decision Center | Mission Control > Decisions (`src/views/decisions/DecisionCenter.tsx`, `src/decisions/journey.ts`) | Implemented (design A, picked Dec 13); web page only |
@@ -57,7 +57,7 @@ nonce and records an "attempted" verification. The request to n8n goes out after
 accepted send becomes "sent"; a refused one "failed"; an unclear one "blocked" and is never resent.
 
 n8n "Atlas · Decision Action" (`ops/n8n/atlas-decision-action.sdk.js`, workflow K1Fs4Q626n4XxKqL,
-unpublished) re-checks the contract, creates a new branch from main, adds one new file and opens a
+published 2026-12-13, not yet run) re-checks the contract, creates a new branch from main, adds one new file and opens a
 draft pull request. It has no merge, approve, deploy or delete step. It reports to
 `/api/hooks/decision-action` (bearer key); Atlas accepts the report only with the matching
 idempotency key and nonce, records "reported succeeded", and repeats are no-ops. That report is

@@ -41,7 +41,7 @@ beforeEach(async () => {
   for (const f of ["0001_atlas_core.sql", "0002_executive.sql", "0003_agent_memory.sql", "0004_engineering.sql", "0005_missions.sql", "0006_departments.sql"]) await pg.exec(MIG(f));
 });
 
-type Sent = { task_key: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; mission_id: string; correlation_id: string };
+type Sent = { task_key: string; department: string; nonce: string; idempotency_key: string; attempt: number; task_id: string; agent_id: string; mission_id: string; correlation_id: string };
 
 function deps() {
   const sent: Sent[] = [];
@@ -100,7 +100,7 @@ function report(e: Sent, deliverables: string[], over: Record<string, unknown> =
     message_id: `n8n-${e.task_key}-${e.attempt}`,
     mission_id: e.mission_id,
     task_id: e.task_id,
-    source_department: "business_operations",
+    source_department: e.department,
     source_agent: e.agent_id,
     target_department: "agent_operations",
     target_agent: "agent-operations-lead",
@@ -122,6 +122,7 @@ function report(e: Sent, deliverables: string[], over: Record<string, unknown> =
     nonce: e.nonce,
     execution_id: `12${e.attempt}0`,
     cost_usd: 0.14,
+    fact_check: { checked: 2, supported: 2, unsupported: [], unclear: 0 },
     dry_run: false,
     sent_at: new Date(NOW).toISOString(),
     ...over,
@@ -167,6 +168,16 @@ describe("Mission Control vertical slice", () => {
     const u = JSON.parse(usage[0].detail!);
     expect(u).toMatchObject({ model_calls: 1, input_tokens: 3200, output_tokens: 900, cost_usd: 0.14 });
     expect(u.estimated_max_usd).toBeGreaterThan(0);
+  });
+
+  it("keeps sourced results unverified when the fact check is missing or finds an unsupported claim", async () => {
+    const { m, d, sent } = await sendFromConversation();
+    await finish(m, d, sent, (e) => ({
+      fact_check: e.task_key === "market" ? undefined : { checked: 2, supported: 1, unsupported: ["Three competitors price per seat."], unclear: 0 },
+    }));
+    const dd = await detail(m.id);
+    expect(dd.deliverables.every((x: { verified: boolean }) => !x.verified)).toBe(true);
+    expect(checkResult(dd).status).not.toBe("validated");
   });
 
   it("does not validate a result whose reports carry no outside evidence", async () => {

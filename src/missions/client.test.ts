@@ -11,7 +11,11 @@ import {
   pendingApprovals,
   summariseMissions,
   fetchMissionLearning,
+  fetchMission,
+  missionReason,
+  postForTest,
 } from "./client";
+const fetchMissionDetailForTest = (id: string, f: typeof fetch, ask: (c: string, a?: Record<string, unknown>) => Promise<unknown>) => fetchMission(id, f, true, ask);
 import { WORK_KINDS, workKind } from "./departments";
 import { planMission, validateMissionRequest } from "./planner";
 import { MISSION_STATES, type MissionTaskView, type MissionView, type MissionsOverview } from "./types";
@@ -82,7 +86,12 @@ const overview = (missions: MissionView[], over: Partial<MissionsOverview> = {})
 
 describe("Missions panel", () => {
   it("lists only real work kinds as live", () => {
-    for (const w of LIVE_WORK) expect(WORK_KINDS.find((k) => k.id === w)?.department).toBe("business_operations");
+    // Research is Product & Growth's and customer requirements Business Operations' (teams decide, 2026-12-11);
+    // Marcus's read-only finance review is Financial Intelligence's (2026-12-17). The OPS-001 IT Ops steps
+    // (2026-12-18) are Security & Infrastructure's, AI Engineering's and Command Center's, on synthetic data only.
+    for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence", "security_infrastructure", "ai_engineering", "command_center"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
+    // Those three departments are live only for the synthetic incident, nothing that touches real systems.
+    for (const w of LIVE_WORK) if (["security_infrastructure", "ai_engineering", "command_center"].includes(WORK_KINDS.find((k) => k.id === w)?.department ?? "")) expect(w).toMatch(/^itops\./);
   });
 
   it("plans each one-click objective to live work only, inside its budget", () => {
@@ -174,7 +183,6 @@ describe("Missions panel", () => {
     const never = (() => {
       throw new Error("no fetch");
     }) as unknown as typeof fetch;
-    expect((await fetchMissions(never, false, true)).state).toBe("off");
     expect((await fetchMissions(never, false, false)).state).toBe("off");
     const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
     expect(await fetchMissions(answer(503, { message: "Apply 0005" }), true, false)).toEqual({ state: "not-configured", message: "Apply 0005" });
@@ -183,7 +191,40 @@ describe("Missions panel", () => {
     expect((await fetchMissions(answer(200, {}), true, false)).state).toBe("error");
   });
 
-  it("reads mission learning only on the hosted page, and refuses an answer that isn't it", async () => {
+  it("the Mac app reads the same overview with its sync key, and says where to act", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    const asked: unknown[] = [];
+    const ready = await fetchMissions(never, false, true, async (c, a) => (asked.push([c, a]), overview([])));
+    expect(asked).toEqual([["live_owner_read", { kind: "missions" }]]);
+    expect(ready.state).toBe("ready");
+    const off = await fetchMissions(never, false, true, async () => null);
+    expect(off.state === "off" && off.message).toContain("Settings → Website sync");
+    expect(off.state === "off" && off.message).toContain("web page");
+    expect((await fetchMissions(never, false, true, async () => ({}))).state).toBe("error");
+    expect(await fetchMissions(never, false, true, async () => Promise.reject(new Error("The site refused live updates (401)")))).toEqual({ state: "error", message: "The site refused live updates (401)" });
+  });
+
+  it("the Mac app sends mission actions through live_owner_act with a Touch ID reason", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    const asked: unknown[] = [];
+    const ask = async (c: string, a?: Record<string, unknown>) => (asked.push([c, a]), { status: 200, body: { ok: true } });
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    expect(await fetchMissionDetailForTest(id, never, ask)).toMatchObject({ state: "error" });
+    expect(missionReason(`${id}/cancel`)).toBe("stop this Atlas mission");
+    expect(missionReason("missions")).toBe("create an Atlas mission");
+    const r = await postForTest(`${id}/start`, {}, never, ask);
+    expect(r).toEqual({ ok: true, message: "Done." });
+    expect(asked.at(-1)).toEqual(["live_owner_act", { path: `missions/${id}/start`, body: {}, reason: "start this Atlas mission", idempotencyKey: null }]);
+    const refused = await postForTest("missions", { objective: "x" }, never, async () => ({ status: 422, body: { message: "Too short." } }));
+    expect(refused).toEqual({ ok: false, message: "Too short." });
+    expect(await postForTest("missions", {}, never, async () => null)).toMatchObject({ ok: false, message: expect.stringContaining("Website sync") });
+  });
+
+  it("reads mission learning on the hosted page and in the Mac app, and refuses an answer that isn't it", async () => {
     const never = (() => {
       throw new Error("no fetch");
     }) as unknown as typeof fetch;
@@ -193,6 +234,11 @@ describe("Missions panel", () => {
     expect(await fetchMissionLearning(answer(200, learning), true)).toEqual({ state: "ready", value: learning });
     expect((await fetchMissionLearning(answer(200, {}), true)).state).toBe("error");
     expect(await fetchMissionLearning(answer(503, { message: "No database" }), true)).toEqual({ state: "off", message: "No database" });
+    const asked: unknown[] = [];
+    expect(await fetchMissionLearning(never, false, true, async (c, a) => (asked.push([c, a]), learning))).toEqual({ state: "ready", value: learning });
+    expect(asked).toEqual([["live_owner_read", { kind: "missions/learning" }]]);
+    expect((await fetchMissionLearning(never, false, true, async () => ({}))).state).toBe("error");
+    expect((await fetchMissionLearning(never, false, true, async () => null)).state).toBe("off");
   });
 
   it("sends only the fields the engine reads when planning a mission", async () => {

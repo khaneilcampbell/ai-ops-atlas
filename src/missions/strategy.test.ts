@@ -101,7 +101,7 @@ describe("execution strategy: the simplest strategy the plan needs", () => {
     expect(s.alternatives.find((a) => a.strategy === "hierarchical_mission")?.whyNot).toMatch(/More than this plan needs/);
     expect(s.alternatives.find((a) => a.strategy === "single_agent")?.whyNot).toMatch(/^Not enough/);
     expect(s.dependencies.length).toBeGreaterThan(0);
-    expect(s.policies.join(" ")).toMatch(/12 model calls/);
+    expect(s.policies.join(" ")).toMatch(/16 model calls/);
     expect(s.policies.join(" ")).toMatch(/Dry run: nothing leaves Atlas/);
   });
   it("is deterministic", () => {
@@ -138,7 +138,10 @@ describe("assignments are checked against real capability", () => {
     const s = strategyOf("Research the market and customer requirements for a desk organizer.");
     const customer = s.assignments.find((a) => a.work === "requirements.customer")!;
     expect(customer.agentId).toBe("benjaire-inquiry-manager");
-    expect(customer.capableAlternates).toContain("benjaire-product-lab");
+    // Leila is on Product & Growth now (teams decide, 2026-12-11), so she is no longer Claire's backup.
+    expect(customer.capableAlternates).not.toContain("benjaire-product-lab");
+    const market = s.assignments.find((a) => a.work === "research.market")!;
+    expect(market.agentId).toBe("benjaire-product-lab");
   });
   it("reliability is unknown, not zero, when Atlas has no record", () => {
     const p = planned("Research the market and competitors for a consumer tech accessory.");

@@ -56,8 +56,12 @@ export type Sensitivity = (typeof SENSITIVITIES)[number];
 export const KPI_KINDS = ["reliability", "quality", "cost", "throughput", "other"] as const;
 export type KpiKind = (typeof KPI_KINDS)[number];
 
-/** Telemetry sources the app can compute an observed KPI value from. */
-export const KPI_MEASURES = ["run_success_rate", "runs_last_30d", "avg_duration_minutes", "month_spend_usd"] as const;
+/**
+ * How Atlas can measure a KPI. The first four come from run telemetry the app reads; the last four are
+ * figures the Atlas database records and the work reports judge (ops/self-reports/engine.cjs MEASURES):
+ * verified mission deliverables, goal contributions, reviews passed by another agent, memory Khaneil verified.
+ */
+export const KPI_MEASURES = ["run_success_rate", "runs_last_30d", "avg_duration_minutes", "month_spend_usd", "verified_deliverables", "goal_contributions", "reviews_passed", "verified_memory"] as const;
 export type KpiMeasure = (typeof KPI_MEASURES)[number];
 
 export interface Kpi {
@@ -137,6 +141,12 @@ export type EvidenceState = (typeof EVIDENCE_STATES)[number];
 export const PLAY_TRIGGERS = ["schedule", "event", "on_request"] as const;
 export type PlayTrigger = (typeof PLAY_TRIGGERS)[number];
 
+/** What kind of work a play is (Khaneil, 2026-12-11: "do not force every automation into the strategic
+ *  hierarchy"). Only strategic plays credit a goal on recorded runs; standing responsibilities, maintenance
+ *  and incident response still name the goals they support but never count as strategic contribution. */
+export const PLAY_KINDS = ["strategic", "standing", "maintenance", "incident"] as const;
+export type PlayKind = (typeof PLAY_KINDS)[number];
+
 export const DELIVERABLE_FORMATS = ["md", "pdf", "xlsx", "email", "pull_request", "measurement", "record", "evidence"] as const;
 export type DeliverableFormat = (typeof DELIVERABLE_FORMATS)[number];
 
@@ -155,6 +165,8 @@ export interface ContractPlay {
   title: string;
   /** Goal codes this play moves (a subset of the contract's `serves`). */
   serves: string[];
+  /** Strategic work, a standing responsibility, maintenance or incident response. */
+  kind: PlayKind;
   level: IntelligenceLevel;
   evidence: { state: EvidenceState; proof?: string };
   trigger: PlayTrigger;

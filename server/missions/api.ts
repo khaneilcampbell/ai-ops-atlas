@@ -13,16 +13,21 @@
 //     POST decisions/<id>/submit | revise {proposal} | decide {verdict, note?, conditions?, deferDays?}
 //     POST decisions/<id>/actions/<key>/send  {content, prBody?}: send one approved action, once
 //     POST decisions/verify: check reported actions on GitHub now (the tick also does this)
+//     GET|POST accountability/...  reviews, goal links and queues (server/accountability/routes.ts)
 //   /api/hooks/decision-action  n8n's report for a sent action, same key as mission-message
 //
 // Approvals are decided where every Atlas approval is: the Task Center (/api/data/approvals/<id>/decision).
 //   /api/hooks/mission-message   n8n, with ATLAS_MISSION_CALLBACK_TOKEN (forHook below)
-//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key (forHook "tick")
+//   /api/hooks/mission-tick      a schedule's reconciliation pass, same key or the tick-only
+//                                ATLAS_MISSION_TICK_TOKEN the GitHub timer holds (forHook "tick")
 
 import { isUuid } from "../../src/data/records";
+import { accountabilityRoute } from "../accountability/routes";
+import { MISSION_CHANGES, noteChange } from "../changes";
 import {
   connectionStringOf,
   DbUnavailable,
+  TICK_TIMEOUT_MS,
   withDb,
   type Db,
   type DbEnv,
@@ -45,6 +50,8 @@ import {
   missionView,
   overview,
   pauseMission,
+  scheduleMission,
+  unscheduleMission,
   resumeMission,
   retryTask,
   startMission,
@@ -55,6 +62,7 @@ import {
   type MissionAdapter,
 } from "./engine";
 import { missionAdapter, missionsLive, type MissionN8nEnv } from "./n8nAdapter";
+import { routedAdapter, runtimeConfigured, workerOnline, type RuntimeEnv } from "../runtime/queue";
 import { suggestPlan, suggestionEvent, type DirectorPlanEnv, type SuggestionResult } from "./directorPlanner";
 import { withSuggestion } from "../../src/missions/modelPlan";
 import { isOwnerVerdict } from "../../src/decisions/lifecycle";
@@ -74,9 +82,16 @@ import { verifyPending } from "../decisions/verify";
 import type { GithubReadEnv } from "../engineering/github";
 import { decisionActionAdapter, type DecisionN8nEnv } from "../decisions/n8nAdapter";
 import type { MissionRequest } from "../../src/missions/types";
+import { parseMessage } from "../../src/missions/protocol";
+import { proposeProgramMission, programsStatus, type ProgramsEnv } from "./programs";
+import { dailyBrief } from "./brief";
+import { fromMissionMessage } from "../../src/observability/sources";
+import { observe, type LangfuseEnv } from "../observability/langfuse";
 
-export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv {
+export interface MissionEnv extends DbEnv, RosterEnv, MissionN8nEnv, DirectorPlanEnv, DecisionN8nEnv, GithubReadEnv, RuntimeEnv, LangfuseEnv, ProgramsEnv {
   LIVE?: D1;
+  /** The Mac app's website sync key (server/live.ts); it may read the missions overview, nothing else. */
+  USAGE_SYNC_TOKEN?: string;
 }
 
 export interface Seams {
@@ -91,8 +106,14 @@ export interface Seams {
   actionAdapter?: ActionAdapter;
   /** GitHub reads for verifying decision actions (server/decisions/verify.ts); tests replace it. */
   githubFetch?: typeof fetch;
+  /** The live feed change notices go to (server/changes.ts); tests pass a fake, the site uses env.LIVE. */
+  changes?: D1;
   /** The Director's planning call (directorPlanner.ts); tests replace it. */
   suggest?: (objective: string) => Promise<SuggestionResult>;
+  /** Pages' waitUntil: the redacted telemetry copy (server/observability/langfuse.ts) is sent after the reply. */
+  waitUntil?: (p: Promise<unknown>) => void;
+  /** Where the telemetry copy is sent; tests replace it. */
+  telemetryFetch?: typeof fetch;
 }
 
 const MAX_BODY = 8_000;
@@ -121,10 +142,12 @@ async function readJson(
   }
 }
 
-async function withDeps<T>(
+/** Engine dependencies for one request (also used by the cloud runtime routes, server/runtime/api.ts). */
+export async function withDeps<T>(
   env: MissionEnv,
   seams: Seams,
   fn: (d: Deps, names: Map<string, string>) => Promise<T>,
+  timeoutMs?: number,
 ): Promise<T> {
   let names = new Map<string, string>();
   const roster: Deps["roster"] =
@@ -141,31 +164,43 @@ async function withDeps<T>(
       env.LIVE
         ? stopRefusal(env.LIVE)
         : "The emergency stop state can't be read (LIVE isn't bound), so nothing runs.");
-  const build = (db: Db): Deps => ({
+  // Work for the cloud runtime (Oracle worker) is routed to its queue only while a worker is online.
+  const adapterFor = async (db: Db): Promise<MissionAdapter> => {
+    if (seams.adapter) return seams.adapter;
+    const configured = runtimeConfigured(env);
+    const online = configured ? await workerOnline(db, seams.now ? seams.now() : Date.now()).catch(() => false) : false;
+    return routedAdapter(missionAdapter(env), { configured, online, db });
+  };
+  const build = async (db: Db): Promise<Deps> => ({
     db,
     roster,
     stop,
-    adapter: seams.adapter ?? missionAdapter(env),
+    adapter: await adapterFor(db),
     live: seams.live ?? missionsLive(env),
     // Khaneil's autonomy ceiling on the site. Fails closed for live work when LIVE can't be read.
     ceiling: seams.ceiling ?? (() => ceilingOrRefusal(env.LIVE)),
     ...(seams.now ? { now: seams.now } : {}),
   });
-  if (seams.db) return fn(build(seams.db), names);
+  if (seams.db) return fn(await build(seams.db), names);
   if (!connectionStringOf(env))
     throw new DbUnavailable(
       "The Atlas database isn't set up on the site (ATLAS_DB).",
     );
-  return withDb(env, (db) => fn(build(db), names));
+  return withDb(env, async (db) => fn(await build(db), names), timeoutMs);
 }
 
-function failure(e: unknown): Response {
+export function failure(e: unknown): Response {
   if (e instanceof DecisionRefusal)
     return reply(e.status, { message: e.message, ...(e.problems.length ? { problems: e.problems } : {}) });
   if (e instanceof MissionRefusal)
     return reply(e.status, { message: e.message });
   if (e instanceof DbUnavailable) return reply(503, { message: e.message });
   const msg = e instanceof Error ? e.message : String(e);
+  if (/permission denied for (table|sequence) (decision_events|mission_actions|action_verifications|decision_code_seq)/i.test(msg))
+    return reply(503, {
+      message:
+        "The site's database login can't use the decision tables yet (grant atlas_app access, as the end of db/migrations/0017_decisions_actions.sql does).",
+    });
   if (
     /decision_events|mission_actions|decision_code_seq|column "(kind|state|plan_hash)" .*decisions/i.test(msg)
   )
@@ -190,7 +225,14 @@ const nowMs = (d: Deps) => (d.now ? d.now() : Date.now());
 const str = (v: unknown, max: number) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
 
-export async function forOwner(
+/** Khaneil's mission routes. A write that succeeds adds a change notice to the live feed (AGDC-001). */
+export async function forOwner(req: Request, env: MissionEnv, path: string, seams: Seams = {}): Promise<Response> {
+  const res = await ownerRoute(req, env, path, seams);
+  if (req.method === "POST" && res.status < 400) await noteChange(seams.changes ?? env.LIVE, MISSION_CHANGES, "missions.owner");
+  return res;
+}
+
+async function ownerRoute(
   req: Request,
   env: MissionEnv,
   path: string,
@@ -215,6 +257,10 @@ export async function forOwner(
           ),
         );
       if (path === "learning") return reply(200, await withDeps(env, seams, (d) => missionLearning(d.db)));
+      // ATLAS-CONT-001: continuous programs and the daily executive brief (owner, read-only).
+      if (path === "programs") return reply(200, await withDeps(env, seams, (d) => programsStatus(d, env, nowMs(d))));
+      if (path === "brief") return reply(200, await withDeps(env, seams, (d) => dailyBrief(d.db, nowMs(d))));
+      if (parts[0] === "accountability") return await withDeps(env, seams, (d) => accountabilityRoute(d.db, "GET", parts, {}));
       if (path === "decisions")
         return reply(200, {
           decisions: await withDeps(env, seams, async (d) => {
@@ -275,8 +321,9 @@ export async function forOwner(
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
           return out;
-        }),
+        }, TICK_TIMEOUT_MS),
       );
+    if (parts[0] === "accountability") return await withDeps(env, seams, (d) => accountabilityRoute(d.db, "POST", parts, body.value));
     if (parts[0] === "decisions") {
       const proposal = body.value.proposal;
       if (parts.length === 1)
@@ -345,7 +392,14 @@ export async function forOwner(
       }
       if (parts.length !== 2)
         return reply(404, { message: "Unknown mission action." });
+      if (parts[1] === "schedule") {
+        const schedule = await withDeps(env, seams, (d) =>
+          scheduleMission(d, id, owner, { startAt: body.value.startAt, startBy: body.value.startBy }),
+        );
+        return reply(200, { ok: true, schedule });
+      }
       const actions: Record<string, (d: Deps) => Promise<void>> = {
+        unschedule: (d) => unscheduleMission(d, id, owner),
         start: (d) => startMission(d, id, owner),
         pause: (d) => pauseMission(d, id, owner),
         resume: (d) => resumeMission(d, id, owner),
@@ -367,6 +421,57 @@ export async function forOwner(
 
 const MAX_MESSAGE = 64_000;
 
+const APP_MISSION_ACTIONS = new Set(["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]);
+
+/**
+ * The owner mission route the Mac app may reach at /api/hooks/app/missions/<sub>, or null. A fixed
+ * list mirrored by src-tauri live.rs app_read_path and app_action_path: read the overview, one mission,
+ * mission learning, or decisions and one decision's history; create one,
+ * run the reconciliation pass, start, pause, resume, cancel, accept, close or advance one, or retry
+ * one task; decide a proposal, send its approved action once, or check sent actions on GitHub.
+ */
+export function appMissionRoute(method: string, sub: string): string | null {
+  const parts = sub.split("/");
+  const m = method.toUpperCase();
+  if (m === "GET") {
+    if (sub === "") return "overview";
+    // What live missions taught Atlas, and decision proposals with their history (read only: deciding stays on the web page).
+    if (sub === "learning" || sub === "decisions") return sub;
+    if (parts.length === 2 && parts[0] === "decisions" && isUuid(parts[1])) return `decisions/${parts[1].toLowerCase()}`;
+    return parts.length === 1 && isUuid(parts[0]) ? parts[0].toLowerCase() : null;
+  }
+  if (m !== "POST") return null;
+  if (sub === "") return "missions";
+  if (sub === "tick") return "tick";
+  if (parts.length === 2 && isUuid(parts[0]) && APP_MISSION_ACTIONS.has(parts[1])) return `${parts[0].toLowerCase()}/${parts[1]}`;
+  if (parts.length === 4 && isUuid(parts[0]) && parts[1] === "tasks" && isUuid(parts[2]) && parts[3] === "retry") return sub.toLowerCase();
+  // Decisions: decide one, send one approved action once, or check sent actions on GitHub. Drafting,
+  // submitting and revising proposals stay with the agents' engine and the web page.
+  if (sub === "decisions/verify") return sub;
+  if (parts.length === 3 && parts[0] === "decisions" && isUuid(parts[1]) && parts[2] === "decide") return `decisions/${parts[1].toLowerCase()}/decide`;
+  if (parts.length === 5 && parts[0] === "decisions" && isUuid(parts[1]) && parts[2] === "actions" && /^[a-z][a-z0-9-]{1,39}$/.test(parts[3]) && parts[4] === "send")
+    return `decisions/${parts[1].toLowerCase()}/actions/${parts[3]}/send`;
+  return null;
+}
+
+/**
+ * /api/hooks/app/missions[/<sub>]: Khaneil's missions from the Mac app, which has no Access session.
+ * It sends the website sync key it keeps in the Keychain, after Touch ID on the Mac for anything that
+ * changes a mission. Only appMissionRoute's list runs, through the same owner routes as the web page,
+ * so the engine's checks, caps, emergency stop and change notices all apply.
+ */
+export async function forApp(req: Request, env: MissionEnv, seams: Seams = {}, sub = ""): Promise<Response> {
+  const method = req.method.toUpperCase();
+  if (method !== "GET" && method !== "POST") return reply(405, { message: "Use GET or POST." });
+  if (!env.USAGE_SYNC_TOKEN) return reply(503, { message: "Website sync isn't set up on the site yet (USAGE_SYNC_TOKEN missing)." });
+  if (!bearerOk(req, env.USAGE_SYNC_TOKEN)) return reply(401, { message: "The sync key doesn't match the site's USAGE_SYNC_TOKEN." });
+  const route = appMissionRoute(method, sub);
+  if (!route) return reply(404, { message: "The Mac app can't do that mission action." });
+  const headers = { "content-type": "application/json", "cf-access-authenticated-user-email": "Khaneil (Mac app)" };
+  const forward = method === "GET" ? new Request(req.url, { method, headers }) : new Request(req.url, { method, headers, body: await req.text() });
+  return forOwner(forward, env, route, seams);
+}
+
 /**
  * /api/hooks/mission-message: the n8n orchestrator and department adapters report here with
  * ATLAS_MISSION_CALLBACK_TOKEN. No Access session: the key gets a message in the door, then the
@@ -374,23 +479,41 @@ const MAX_MESSAGE = 64_000;
  * one-time nonce. A repeated message is a no-op.
  */
 export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, which: "message" | "tick" | "action" = "message"): Promise<Response> {
+  const res = await hookRoute(req, env, seams, which);
+  if (res.status < 400) {
+    // A tick that found no open mission changed nothing, so it adds nothing to the feed.
+    const changed = which !== "tick" || (((await res.clone().json().catch(() => null)) as { checked?: number } | null)?.checked ?? 0) > 0;
+    if (changed) await noteChange(seams.changes ?? env.LIVE, MISSION_CHANGES, `missions.${which}`);
+  }
+  return res;
+}
+
+async function hookRoute(req: Request, env: MissionEnv, seams: Seams, which: "message" | "tick" | "action"): Promise<Response> {
   if (req.method !== "POST") return reply(405, { message: "Use POST." });
-  if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
-  if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  // The heartbeat's own key opens the tick and nothing else: a timer outside n8n never holds the
+  // key that can post a mission message.
+  const heartbeat = which === "tick" && bearerOk(req, env.ATLAS_MISSION_TICK_TOKEN);
+  if (!heartbeat) {
+    if ((env.ATLAS_MISSION_CALLBACK_TOKEN ?? "").trim().length < 32) return reply(503, { message: "The mission orchestrator's keys aren't set on the site (ATLAS_MISSION_CALLBACK_TOKEN)." });
+    if (!bearerOk(req, env.ATLAS_MISSION_CALLBACK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_CALLBACK_TOKEN." });
+  }
   if (which === "tick") {
     // /api/hooks/mission-tick: a schedule's reconciliation pass (expired leases become Retry or
     // Failed, decided approvals are picked up, the emergency stop is applied). It never creates
-    // work and takes no body; the same key as the orchestrator's reports.
+    // work and takes no body; the orchestrator's key or the tick-only heartbeat key.
     try {
       return reply(
         200,
         await withDeps(env, seams, async (d) => {
-          const out = await tickAll(d, "n8n schedule");
+          const out = await tickAll(d, heartbeat ? "mission heartbeat" : "n8n schedule");
           await reconcile(d.db, nowMs(d));
           await authorizeApproved(d.db, nowMs(d));
           await verifyPending({ db: d.db, env, fetcher: seams.githubFetch, now: nowMs(d) });
-          return out;
-        }),
+          // ATLAS-CONT-001: at most one program mission filed per beat, waiting for Khaneil's approval.
+          // A failure here is reported, never allowed to break the reconciliation pass above.
+          const programs = await proposeProgramMission(d, env, nowMs(d)).catch((e: unknown) => ({ filed: false as const, reason: `Program step failed: ${String((e as Error)?.message ?? e).slice(0, 200)}` }));
+          return { ...out, checked: out.checked + (programs.filed ? 1 : 0), programs };
+        }, TICK_TIMEOUT_MS),
       );
     } catch (e) {
       return failure(e);
@@ -416,6 +539,12 @@ export async function forHook(req: Request, env: MissionEnv, seams: Seams = {}, 
   }
   try {
     const out = await withDeps(env, seams, (d) => receiveMessage(d, raw, { role: "agent" }));
+    // A copy of the accepted step for observability, after the reply and never in its way. Only an
+    // applied report is copied, so a refused or repeated one leaves no span.
+    if (out.status === 200 && out.body.applied) {
+      const parsed = parseMessage(raw);
+      if (parsed.ok) observe(env, [fromMissionMessage(parsed.value, new Date(seams.now?.() ?? Date.now()).toISOString())], seams.waitUntil, seams.telemetryFetch);
+    }
     return reply(out.status, out.body);
   } catch (e) {
     return failure(e);

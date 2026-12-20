@@ -1,0 +1,181 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Db } from "../data/db";
+import { accountabilityQueues, decideGoalLink, defaultReviewerContext, proposeGoalLink, recordMeasurement, recordVerdict, requestReview, reviewsOf } from "./engine";
+import { deliverableStage } from "../../src/accountability/lifecycle";
+import { accountabilityRoute } from "./routes";
+
+// The accountability engine against a real PostgreSQL (PGlite running every migration up to 0022).
+// Every row here is a CONTROLLED FIXTURE (practice data, test = true where the table has the flag),
+// never production evidence.
+
+const dir = new URL("../../db/migrations/", import.meta.url);
+const MIGRATIONS = readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f) && !f.endsWith(".down.sql")).sort();
+let pg: PGlite;
+let db: Db;
+function pgliteDb(p: Pick<PGlite, "query">, top?: PGlite): Db {
+  const self: Db = {
+    query: async <T>(text: string, params: unknown[] = []) => (await p.query<T>(text, params)).rows,
+    tx: async <T>(fn: (d: Db) => Promise<T>) => (top ? top.transaction((t) => fn(pgliteDb(t))) : fn(self)),
+  };
+  return self;
+}
+beforeAll(async () => {
+  pg = new PGlite();
+  db = pgliteDb(pg, pg);
+});
+afterAll(async () => {
+  await pg.close();
+});
+
+const COSTING = [
+  "Computed by Atlas from the inputs below (code, not the model):",
+  "Practice planner pack (Etsy): price $19.00, fees $3.00 a sale (Etsy transaction fee 6.5% [S1]; Etsy payment processing (US) 3% + $0.25 [S1]; Refund/chargeback allowance 5% [assumption]), delivery $0.00, net $16.00 a sale (84% margin). Start-up $0.20 (listing). Break-even 1 sale. 90 days [assumption]: conservative 1 sales, revenue $19.00, profit $15.80; baseline 3 sales, revenue $57.00, profit $47.78; optimistic 8 sales, revenue $152.00, profit $127.76.",
+  "Recommendation: validate demand before any spend. Confidence: low. 3 checked sources.",
+].join("\n");
+const ANDRE = "benjaire-ops-monitor";
+const MARCUS = "trade-desk";
+const SOFIA = "commerce-operations-manager";
+const EVIDENCE = JSON.stringify([{ kind: "n8n_execution", ref: "1" }, { kind: "url", ref: "https://example.com/fees" }]);
+const FACT_OK = JSON.stringify({ verified: true, factCheck: { checked: 2, supported: 2, unclear: 0, unsupported: [] } });
+
+let missionId: string;
+let taskId: string;
+let goalId: string;
+
+async function submit(version: number, summary = COSTING, evidence = EVIDENCE): Promise<string> {
+  const [d] = await db.query<{ id: string }>(
+    `INSERT INTO atlas.mission_deliverables (mission_id, task_id, deliverable_key, version, title, format, summary, evidence, verified, verification, dry_run, created_by, kind, content_sha256)
+     VALUES ($1, $2, 'unit-economics', $3, 'Unit economics', 'md', $4, $5, false, $6, false, $7, 'financial_analysis', $8) RETURNING id`,
+    [missionId, taskId, version, summary, evidence, FACT_OK, ANDRE, "b".repeat(64)],
+  );
+  return d.id;
+}
+
+beforeEach(async () => {
+  await pg.exec("DROP SCHEMA IF EXISTS atlas CASCADE");
+  for (const f of MIGRATIONS) await pg.exec(readFileSync(new URL(f, dir), "utf8"));
+  [{ id: goalId }] = await db.query<{ id: string }>(`INSERT INTO atlas.goals (code, title, area, status, origin, created_by, updated_by) VALUES ('LS-004', 'Practice goal', 'business', 'active', 'owner', 'test', 'test') RETURNING id`);
+  [{ id: missionId }] = await db.query<{ id: string }>(
+    `INSERT INTO atlas.missions (title, objective, sponsor, mode, budget_usd, correlation_id, created_by, state) VALUES ('Practice mission', 'Practice objective for tests', 'owner', 'live', 3, 'corr-practice-1', 'test', 'RUNNING') RETURNING id`,
+  );
+  [{ id: taskId }] = await db.query<{ id: string }>(
+    `INSERT INTO atlas.mission_tasks (mission_id, plan_key, title, kind, department, work, agent_id, deliverables, acceptance, state, work_class, accountable_manager)
+     VALUES ($1, 'economics', 'Model economics', 'work', 'business_operations', 'business.profitability', $2, '["unit-economics"]', '["Break-even against the goal"]', 'completed', 'strategic', $3) RETURNING id`,
+    [missionId, ANDRE, SOFIA],
+  );
+});
+
+const ctx = defaultReviewerContext();
+
+describe("accountability engine (controlled fixtures)", () => {
+  it("registers a submitted deliverable and assigns independent reviewers, once", async () => {
+    const id = await submit(1);
+    const first = await requestReview(db, id, ctx, { test: true });
+    expect(first.assignments.map((a) => a.reviewer)).toEqual([MARCUS, SOFIA]);
+    await requestReview(db, id, ctx, { test: true }); // duplicate event
+    const rows = await db.query(`SELECT reviewer FROM atlas.deliverable_reviews WHERE verdict = 'assigned'`);
+    expect(rows).toHaveLength(2);
+    const events = await db.query(`SELECT kind FROM atlas.accountability_events ORDER BY id`);
+    expect(events.map((e) => (e as { kind: string }).kind)).toEqual(["deliverable_submitted", "review_requested"]);
+  });
+
+  it("prevents self-approval in the engine and in the database", async () => {
+    const id = await submit(1);
+    await requestReview(db, id, ctx, { test: true });
+    await expect(recordVerdict(db, { deliverableId: id, lens: "financial", reviewer: ANDRE, verdict: "passed", findings: [], evidence: [{ kind: "url", ref: "x" }], method: "agent", idempotencyKey: "verdict-self-1", test: true })).rejects.toThrow(/own work/);
+    await expect(db.query(`INSERT INTO atlas.deliverable_reviews (deliverable_id, mission_id, lens, reviewer, verdict, method, idempotency_key, correlation_id) VALUES ($1, $2, 'financial', $3, 'assigned', 'rules', 'self-raw-1', 'corr-practice-1')`, [id, missionId, ANDRE])).rejects.toThrow(/own deliverable/);
+  });
+
+  it("requires evidence and the deterministic gate to pass", async () => {
+    const id = await submit(1);
+    await requestReview(db, id, ctx, { test: true });
+    await expect(recordVerdict(db, { deliverableId: id, lens: "financial", reviewer: MARCUS, verdict: "passed", findings: [], evidence: [], method: "agent", idempotencyKey: "verdict-noev-1", test: true })).rejects.toThrow(/evidence/);
+    const bad = await submit(2, COSTING.replace("profit $47.78", "profit $60.00"));
+    const r = await requestReview(db, bad, ctx, { test: true });
+    expect(r.returned).toBe(true);
+    expect(r.checks.failures.map((f) => f.id)).toContain("calculations");
+    // Even Khaneil can't pass a version whose figures don't recompute.
+    await expect(recordVerdict(db, { deliverableId: bad, lens: "financial", reviewer: "owner", verdict: "passed", findings: [], evidence: [{ kind: "recompute", ref: "costing" }], method: "owner", idempotencyKey: "verdict-bad-1", test: true })).rejects.toThrow(/accuracy calculations/);
+  });
+
+  it("a rejection opens a remediation task; the revised version keeps the first one's history", async () => {
+    const v1 = await submit(1);
+    await requestReview(db, v1, ctx, { test: true });
+    const sent = await recordVerdict(db, { deliverableId: v1, lens: "financial", reviewer: MARCUS, verdict: "changes_required", findings: [{ finding: "Shop setup fee not costed", severity: "medium", remediation: "Add it or state the shop exists" }], evidence: [{ kind: "url", ref: "https://example.com/fees" }], method: "agent", idempotencyKey: "verdict-cr-1", test: true });
+    expect(sent.remediationTaskId).toBeTruthy();
+    const [task] = await db.query<{ title: string; description: string }>(`SELECT title, description FROM atlas.tasks WHERE id = $1`, [sent.remediationTaskId]);
+    expect(task.description).toMatch(/Shop setup fee/);
+    const again = await recordVerdict(db, { deliverableId: v1, lens: "financial", reviewer: MARCUS, verdict: "changes_required", findings: [{ finding: "dup", severity: "low" }], evidence: [], method: "agent", idempotencyKey: "verdict-cr-1", test: true });
+    expect(again.duplicate).toBe(true);
+
+    const v2 = await submit(2);
+    await requestReview(db, v2, ctx, { test: true });
+    await recordVerdict(db, { deliverableId: v2, lens: "financial", reviewer: MARCUS, verdict: "passed", findings: [], evidence: [{ kind: "recompute", ref: "costing" }], method: "agent", idempotencyKey: "verdict-p-1", test: true });
+    await recordVerdict(db, { deliverableId: v2, lens: "commercial", reviewer: "owner", verdict: "passed", findings: [], evidence: [{ kind: "read", ref: "unit-economics@2" }], method: "owner", idempotencyKey: "verdict-p-2", test: true });
+    const history = await reviewsOf(db, missionId);
+    expect(history.filter((r) => r.version === 1).map((r) => r.verdict)).toContain("changes_required");
+    const facts = history.map((r) => ({ deliverableKey: r.deliverable_key, version: r.version, reviewer: r.reviewer, verdict: r.verdict, counts: r.checks_passed }));
+    // Sofia was assigned the commercial lens; Khaneil's owner review stands in for her.
+    expect(deliverableStage({ key: "unit-economics", version: 1, createdBy: ANDRE, dryRun: false }, facts, [MARCUS], 2, false)).toBe("SUPERSEDED");
+    expect(deliverableStage({ key: "unit-economics", version: 2, createdBy: ANDRE, dryRun: false }, facts, [MARCUS, "owner"], 2, false)).toBe("VERIFIED");
+  });
+
+  it("a deliverable that fails the gate goes straight back to its author with the fixes", async () => {
+    const id = await submit(1, COSTING, JSON.stringify([{ kind: "n8n_execution", ref: "1" }]));
+    const r = await requestReview(db, id, ctx, { test: true });
+    expect(r.returned).toBe(true);
+    expect(r.assignments).toEqual([]);
+    const [task] = await db.query<{ description: string }>(`SELECT description FROM atlas.tasks WHERE id = $1`, [r.remediationTaskId]);
+    expect(task.description).toMatch(/https source/);
+    await expect(db.query(`INSERT INTO atlas.deliverable_reviews (deliverable_id, mission_id, lens, reviewer, verdict, checks_passed, evidence, method, idempotency_key, correlation_id) VALUES ($1, $2, 'financial', 'atlas-rules', 'passed', true, '[{"kind":"x","ref":"y"}]', 'rules', 'rules-pass-1', 'corr-practice-1')`, [id, missionId])).rejects.toThrow();
+  });
+
+  it("only an assigned reviewer records a verdict", async () => {
+    const id = await submit(1);
+    await requestReview(db, id, ctx, { test: true });
+    await expect(recordVerdict(db, { deliverableId: id, lens: "financial", reviewer: "soc-detection-lead", verdict: "passed", findings: [], evidence: [{ kind: "x", ref: "y" }], method: "agent", idempotencyKey: "verdict-na-1", test: true })).rejects.toThrow(/assigned/);
+  });
+
+  it("only Khaneil links a mission to a goal; the link is proposed first", async () => {
+    const p = await proposeGoalLink(db, missionId, goalId, "accountability-engine", "Mission models economics for first revenue.", [{ kind: "template", ref: "PASSION-001" }]);
+    let [m] = await db.query<{ goal_id: string | null }>(`SELECT goal_id FROM atlas.missions WHERE id = $1`, [missionId]);
+    expect(m.goal_id).toBeNull();
+    await expect(decideGoalLink(db, p.id, ANDRE, true, "x")).rejects.toThrow(/Only Khaneil/);
+    await decideGoalLink(db, p.id, "owner", true, "Approved in thread");
+    [m] = await db.query<{ goal_id: string | null }>(`SELECT goal_id FROM atlas.missions WHERE id = $1`, [missionId]);
+    expect(m.goal_id).toBe(goalId);
+  });
+
+  it("missing revenue evidence stays unavailable; outcomes aren't counted twice", async () => {
+    const base = { category: "commercial" as const, metric: "revenue_reconciled_usd", source: "atlas.commerce_payments", periodStart: "2026-12-01T00:00:00Z", periodEnd: "2026-12-17T00:00:00Z", method: "sum of verified payments", measuredBy: "atlas-health-monitor", test: true };
+    const a = await recordMeasurement(db, { ...base, value: null, status: "unavailable", confidence: "none", idempotencyKey: "rev:dec:1" });
+    const b = await recordMeasurement(db, { ...base, value: null, status: "unavailable", confidence: "none", idempotencyKey: "rev:dec:1" });
+    expect(a.duplicate).toBe(false);
+    expect(b.duplicate).toBe(true);
+    await expect(recordMeasurement(db, { ...base, value: 19, status: "measured", confidence: "low", source: "atlas.mission_deliverables", idempotencyKey: "rev:dec:2" })).rejects.toThrow(/reconciled/);
+    await expect(db.query(`INSERT INTO atlas.outcome_measurements (category, metric, value, value_status, source, period_start, period_end, method, confidence, measured_by, idempotency_key) VALUES ('commercial', 'revenue_reconciled_usd', 19, 'measured', 'n8n', now() - interval '1 day', now(), 'model said so', 'low', 'x', 'raw-rev-1')`)).rejects.toThrow();
+  });
+
+  it("the queues show what needs action, and a completed task isn't a verified outcome", async () => {
+    const id = await submit(1);
+    await requestReview(db, id, ctx, { test: true });
+    const q = await accountabilityQueues(db, true);
+    expect(q.awaitingReview).toHaveLength(2);
+    expect(q.completedUnverified).toHaveLength(1);
+    expect(q.missionsWithoutGoal).toHaveLength(1);
+  });
+
+  it("routes: queues read, owner verdicts checked on the server", async () => {
+    const id = await submit(1);
+    const r = await accountabilityRoute(db, "POST", ["accountability", "review"], { deliverableId: id });
+    expect(r.status).toBe(200);
+    const q = await (await accountabilityRoute(db, "GET", ["accountability"], {})).json();
+    expect(q.awaitingReview).toHaveLength(2);
+    const bad = await accountabilityRoute(db, "POST", ["accountability", "verdict"], { deliverableId: id, lens: "financial", verdict: "passed", evidence: [] });
+    expect(bad.status).toBe(403);
+    const ok = await accountabilityRoute(db, "POST", ["accountability", "verdict"], { deliverableId: id, lens: "financial", verdict: "passed", evidence: [{ kind: "recompute", ref: "costing" }] });
+    expect(ok.status).toBe(200);
+  });
+});

@@ -8,14 +8,14 @@ export interface HandoffTarget {
   play: string;
   /** The play's title, used as the queued task's title. */
   title: string;
-  /** The single goal code the play serves, or null when it serves several. */
+  /** The single goal code a strategic play serves; null for routine plays or when it serves several. */
   goal: string | null;
 }
 
 /** The plays each play hands its deliverable to, keyed "agent/play". */
 export const HANDOFF_INDEX: Readonly<Record<string, readonly HandoffTarget[]>> = {
   "atlas-engineer/main-repair": [
-    { agentId: "atlas-qa", play: "repair-qa", title: "Verify an automated repair", goal: "LS-008" },
+    { agentId: "atlas-qa", play: "repair-qa", title: "Verify an automated repair", goal: null },
   ],
   "benjaire-inquiry-manager/inquiry-intake": [
     { agentId: "benjaire-inquiry-manager", play: "conversion-log", title: "Track inquiry to paying client", goal: null },
@@ -24,7 +24,7 @@ export const HANDOFF_INDEX: Readonly<Record<string, readonly HandoffTarget[]>> =
     { agentId: "commerce-operations-manager", play: "listing-draft", title: "Draft a listing and design", goal: "LS-003" },
   ],
   "career-studio-lead/application-prep": [
-    { agentId: "career-studio-lead", play: "application-outcomes", title: "Track application outcomes", goal: "LS-001" },
+    { agentId: "career-studio-lead", play: "application-outcomes", title: "Track application outcomes", goal: null },
   ],
   "career-studio-lead/case-study-pick": [
     { agentId: "site-builder", play: "publish-evidence", title: "Publish a verified case study", goal: null },
@@ -43,6 +43,6 @@ export const HANDOFF_INDEX: Readonly<Record<string, readonly HandoffTarget[]>> =
     { agentId: "benjaire-product-lab", play: "competitor-research", title: "Competitor research for a mission", goal: "LS-003" },
   ],
   "site-builder/publish-evidence": [
-    { agentId: "github-profile-manager", play: "profile-refresh", title: "Refresh the profile README", goal: "LS-007" },
+    { agentId: "github-profile-manager", play: "profile-refresh", title: "Refresh the profile README", goal: null },
   ],
 };

@@ -163,8 +163,8 @@ describe("pilot assignments in the catalog", () => {
     for (const s of ["commercial-viability-assessment", "revenue-performance-analysis"]) {
       expect(authorizeSkill({ agentId: "benjaire-ops-monitor", skillId: s, assigned: ids, provider: "anthropic" }).ok, s).toBe(true);
     }
-    // Recommend only: no web search, so he cannot run deep research even if it were assigned.
-    expect(authorizeSkill({ agentId: "benjaire-ops-monitor", skillId: "deep-research", assigned: ["deep-research"], provider: "anthropic" }).ok).toBe(false);
+    // He holds web search for live fees and prices (2026-12-17), but deep research isn't assigned to him, so he can't run it.
+    expect(authorizeSkill({ agentId: "benjaire-ops-monitor", skillId: "deep-research", assigned: ids, provider: "anthropic" }).ok).toBe(false);
   });
 
   it("give each pilot foundational and departmental skills, never every skill", () => {

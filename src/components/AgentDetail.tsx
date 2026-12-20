@@ -56,7 +56,7 @@ export function AgentDetail({ id, onClose }: { id: string; onClose?:()=>void }) 
           const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[tabs.length - 1] : tabs[(i + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
           setTab(next);
           document.getElementById(`agent-${id}-${next}-tab`)?.focus();
-        }}>{name === "overview" ? "Overview" : name === "work" ? "Work report" : name === "output" ? "Output" : name === "workday" ? "Workday" : "Intelligence"}</button>)}
+        }}>{name === "overview" ? "Overview" : name === "work" ? "Intelligence Report" : name === "output" ? "Output" : name === "workday" ? "Workday" : "Capabilities"}</button>)}
       </div>
       <div className="panel-body selectable" id={`agent-${id}-panel`} role="tabpanel" aria-labelledby={`agent-${id}-${tab}-tab`}>
         {tab === "work" ? <WorkReport agentId={agent.id} agentName={identityFor(agent.id, catalog.agents).name} /> : tab === "workday" ? <><RoutinePanel agentId={agent.id}/><AgentPresence agentId={agent.id}/></> : tab === "intelligence" ? <IntelligenceTab agentId={agent.id}/> : tab === "output" ? <AgentOutput agent={agent}/> : <>

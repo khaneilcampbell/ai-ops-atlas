@@ -41,12 +41,14 @@ agents:
         event: "Website engineer upgrade, Phase 0 at Khaneil's request: audited the site and its repository. Three site workflows that were live but missing from Atlas (Site Checks, CodeQL, Workflow Lint) are now listed under Nina, and fixed issues were cleared. No new permissions"
       - at: 2026-12-11
         event: "Decision actions, step 2 (#696): an unpublished n8n draft, Atlas · Decision Action, can open one draft pull request adding one case-study page on khaneilcampbell.com, only for a decision Khaneil approved. Not published and never run; switched off in Atlas until Khaneil says so"
+      - at: 2026-12-13
+        event: "Controlled run, at Khaneil's OK: migration 0017 applied to the production database and the n8n workflow Atlas · Decision Action published. It has not run yet; Atlas still sends nothing until live actions are switched on in Cloudflare"
     links:
-      - label: n8n workflow (Atlas · Decision Action, draft, not published)
+      - label: n8n workflow (Atlas · Decision Action, published, not yet run)
         url: https://khancam15.app.n8n.cloud/workflow/K1Fs4Q626n4XxKqL
     permissions:
       - 'GitHub: push branches and open pull requests through Claude Code; only Khaneil merges'
-      - 'GitHub, through the unpublished n8n draft Atlas · Decision Action: one new branch, one new case-study file and one draft pull request on khaneilcampbell.com per approved decision. No merge, approve, deploy or delete'
+      - 'GitHub, through the n8n workflow Atlas · Decision Action: one new branch, one new case-study file and one draft pull request on khaneilcampbell.com per approved decision. No merge, approve, deploy or delete'
     registry:
       identity:
         display_name: Nina Petrova
@@ -153,6 +155,7 @@ agents:
         plays:
         - key: site-reliability
           title: Watch the site
+          kind: maintenance
           serves:
           - LS-007
           level: observe
@@ -176,6 +179,7 @@ agents:
             - n8n execution ids
         - key: site-quality
           title: Test every site change
+          kind: maintenance
           serves:
           - LS-007
           level: observe
@@ -203,6 +207,7 @@ agents:
             - GitHub check runs
         - key: weekly-positioning
           title: Weekly positioning and portfolio report
+          kind: standing
           serves:
           - LS-007
           - LS-001
@@ -232,6 +237,7 @@ agents:
             evidence:
             - Library file
         - key: publish-evidence
+          kind: strategic
           hands_to:
           - github-profile-manager/profile-refresh
           title: Publish a verified case study
@@ -1279,6 +1285,7 @@ agents:
           evidence-chain: decide
         plays:
         - key: role-qualification
+          kind: strategic
           hands_to:
           - career-studio-lead/application-prep
           - development-hub-lead/learning-plan
@@ -1310,6 +1317,7 @@ agents:
             - Library file
             - Khaneil's go or skip per role
         - key: application-prep
+          kind: strategic
           hands_to:
           - career-studio-lead/application-outcomes
           title: Prepare an application pack
@@ -1336,6 +1344,7 @@ agents:
             - Draft file in the tracker table hFhMgfm236UyA8ii
         - key: application-outcomes
           title: Track application outcomes
+          kind: standing
           serves:
           - LS-001
           level: observe
@@ -1356,6 +1365,7 @@ agents:
             - goal_measurements row with owner_verified_at
           measures: LS-001
         - key: case-study-pick
+          kind: strategic
           hands_to:
           - site-builder/publish-evidence
           title: Choose verified work for a case study
@@ -1434,6 +1444,12 @@ agents:
         event: Signed Atlas Start webhook added to the draft (JWT check, input schema); the Task Center can start it once it is published and the site has N8N_START_SECRET
       - at: 2026-11-19
         event: Published in n8n by Khaneil with the Atlas Start webhook; an unsigned request to the webhook is refused (403). Monday summary and daily nudge emails now run
+      - at: 2026-12-15
+        event: Resume draft step allowed 32,000 output tokens (was 16,000, which Opus used up thinking and cut the draft off); per-run cap reserve $0.70
+      - at: 2026-12-15
+        event: Each draft (resume and cover letter as Word and PDF, plus application notes) is also filed in the Atlas Output Library (Khaneil asked)
+      - at: 2026-12-15
+        event: Start form can tailor an uploaded resume (PDF or Word, read on the device, text only sent) instead of the saved one; it guides wording only, and lines that are not confirmed facts are listed in the review email. Published in n8n
     links:
       - label: n8n workflow
         url: https://khancam15.app.n8n.cloud/workflow/Zd379gPsiCcBQfwo
@@ -1444,6 +1460,7 @@ agents:
       - 'Resend API: review, failure, weekly summary and nudge emails to Khaneil only'
       - 'n8n data tables: writes career_applications, reads career_verified_facts'
       - Reads public job pages with a plain GET; no logins
+      - 'Atlas Output Library: adds files only, with the existing Atlas reports key (add-only)'
     registry:
       title: Career Application Coordinator
       tier: specialized
@@ -1463,7 +1480,7 @@ agents:
         tasks: [Read the job page or pasted description, Extract requirements, Pick the 1 to 3 strongest projects, Draft resume summary cover note and recruiter message, List missing requirements and one interview question, Save a Draft row and email Khaneil for review]
         tools: [Claude (claude-haiku-5-5 and claude-opus-5-5), Workflow data tables, Resend]
         inputs: [Job form, Confirmed rows in career_verified_facts]
-        outputs: [Draft row in career_applications, Review email with a .md attachment]
+        outputs: [Draft row in career_applications, Review email with resume and cover letter (Word and PDF), Same files plus application notes in the Atlas Output Library]
         dependencies:
           - n8n Cloud, with the Anthropic and Resend credentials
           - Confirmed rows in the career_verified_facts data table

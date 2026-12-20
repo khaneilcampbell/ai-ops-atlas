@@ -1,0 +1,22 @@
+# Atlas cloud runtime worker plus the CrewAI runtime (ATLAS-INTEL-001, research.product_intelligence).
+# Chosen with ATLAS_WORKER_DOCKERFILE in /etc/atlas/runtime.conf; the default Dockerfile stays Node only.
+# Debian slim, not Alpine: CrewAI's wheels need glibc. About 600 MB more on disk; one crew job peaks near
+# 230 MB of memory, inside the Micro VM's 640 MB container limit (measured Dec 19, see
+# docs/intelligence/crewai-runtime.md). Built on the VM; not built in CI.
+FROM node:22-bookworm-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+COPY ops/crew-runtime/requirements.txt /opt/crew/requirements.txt
+RUN python3 -m venv /opt/crew/venv \
+  && /opt/crew/venv/bin/pip install --no-cache-dir -r /opt/crew/requirements.txt
+COPY ops/crew-runtime/atlas_crew/ /opt/crew/atlas_crew/
+WORKDIR /app
+COPY ops/oracle-runtime/worker/ ./
+USER node
+ENV NODE_ENV=production \
+    CREWAI_DISABLE_TELEMETRY=true \
+    CREWAI_DISABLE_TRACKING=true \
+    CREWAI_TRACING_ENABLED=false \
+    OTEL_SDK_DISABLED=true
+CMD ["node", "worker.mjs"]

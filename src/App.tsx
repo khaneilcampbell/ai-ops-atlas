@@ -5,7 +5,8 @@ import { AtlasMark, Icon, type IconName } from "./components/Icon";
 import { DetailPanel } from "./components/DetailPanel";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { useAtlas, type View } from "./state";
-import { SECTIONS, sectionEntry, sectionOf, SIDEBAR_SECTIONS, tabOf, type Section } from "./lib/sections";
+import { SECTIONS, sectionEntry, sectionOf, tabOf, type Section } from "./lib/sections";
+import { useSectionLabel, useSidebar } from "./studio/store";
 import { attentionItems, ciSummary } from "./lib/derive";
 import { agentMatches, repoMatches, repoRows, prioritizeExact } from "./lib/search";
 import { relative } from "./lib/time";
@@ -16,7 +17,6 @@ import { useAutoPush } from "./usage/sync";
 import { useLiveFeed } from "./live/feed";
 import { LivePill } from "./components/LivePill";
 import { UpdateButton } from "./components/UpdateButton";
-import { RadioButton } from "./components/radio/RadioButton";
 import { VaultLockedPill } from "./components/VaultGate";
 import { PHONE_QUERY, useMedia } from "./lib/media";
 import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state";
@@ -32,7 +32,6 @@ import { CoreRuntime, openCore, useCoreOpen, useCoreWanted } from "./intelligenc
 // The Intelligence Core dashboard loads only when opened (atrium, header chip or Command Center tab).
 const MissionControlPalette = lazy(() => import("./views/core/MissionControl").then((m) => ({ default: m.MissionControlPalette })));
 const IntelligenceCorePanel = lazy(() => import("./views/core/IntelligenceCorePanel").then((m) => ({ default: m.IntelligenceCorePanel })));
-const WorkspaceView = lazy(() => import("./views/product/Workspace").then((m) => ({ default: m.WorkspaceView })));
 // Every page but the map loads when it is first opened, so a cold start only parses the map (stability pass).
 const MissionControl = lazy(() => import("./views/MissionControl").then((m) => ({ default: m.MissionControl })));
 const CommandCenterView = lazy(() => import("./views/CommandCenter").then((m) => ({ default: m.CommandCenterView })));
@@ -46,12 +45,14 @@ const SettingsView = lazy(() => import("./views/Settings").then((m) => ({ defaul
 const IntelligenceView = lazy(() => import("./views/Intelligence").then((m) => ({ default: m.IntelligenceView })));
 const ProjectsView = lazy(() => import("./views/Projects").then((m) => ({ default: m.ProjectsView })));
 const IntelligenceExplorerView = lazy(() => import("./views/intel/IntelligenceExplorer").then((m) => ({ default: m.IntelligenceExplorerView })));
+const Showcase = lazy(() => import("./views/showcase/Showcase").then((m) => ({ default: m.Showcase })));
 const GuideView = lazy(() => import("./views/Guide").then((m) => ({ default: m.GuideView })));
 const UsageView = lazy(() => import("./views/Usage").then((m) => ({ default: m.UsageView })));
 const TaskCenterView = lazy(() => import("./views/tasks/TaskCenter").then((m) => ({ default: m.TaskCenterView })));
 const WorkflowIntelligenceView = lazy(() => import("./views/workflows/WorkflowIntelligence").then((m) => ({ default: m.WorkflowIntelligenceView })));
 const BusinessView = lazy(() => import("./views/business/Business").then((m) => ({ default: m.BusinessView })));
 const AtlasApiView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasApiView })));
+const AtlasStudioView = lazy(() => import("./views/studio/AtlasStudio").then((m) => ({ default: m.AtlasStudioView })));
 const AtlasIntelligenceView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasIntelligenceView })));
 
 /** On a phone the bar holds these four plus More; the other sections open from the More sheet. */
@@ -79,6 +80,7 @@ export default function App() {
   const coreWanted = useCoreWanted();
   const coreOpen = useCoreOpen();
   const [missionControl, setMissionControl] = useState(false);
+  const [showcase, setShowcase] = useState(false);
   useEffect(() => {
     // ⌘⇧K / Ctrl+Shift+K opens Mission Control from anywhere (⌘K stays the search box).
     const onKey = (e: KeyboardEvent) => {
@@ -99,7 +101,7 @@ export default function App() {
   useEffect(() => publishWatches(watches), [watches]);
   usePropertyPolling();
   usePropertyNotifications(usePropertyIncidents().open);
-  // Single owner: no setup popup. A device without a workspace gets the Benjaire one silently.
+  // Single owner: no setup popup. A device without a workspace gets the Atlas HQ one silently (it has no screen; the Hub page was removed 2026-12-17).
   useEffect(() => ensureWorkspace(), []);
   const attention = useMemo(() => attentionItems(catalog, repos, manifestIssues, Date.now(), uncataloged), [catalog, repos, manifestIssues, uncataloged]);
 
@@ -115,6 +117,9 @@ export default function App() {
   const platform = isTauri() ? "Desktop" : isHostedWeb() ? "Hosted web" : "Local preview";
   const section = sectionOf(view);
   const openSection = useSectionNav();
+  // The owner's sidebar from Atlas Studio (order, labels, icons, hidden); the defaults when nothing is saved.
+  const sidebar = useSidebar();
+  const labelOf = useSectionLabel();
 
   return (
     <div className="shell">
@@ -131,6 +136,13 @@ export default function App() {
         <ErrorBoundary>
           <Suspense fallback={null}>
             <MissionControlPalette phone={phone} onClose={() => setMissionControl(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+      {showcase && (
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <Showcase onClose={() => setShowcase(false)} onOpenCity={() => { setShowcase(false); setView("map"); }} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -152,6 +164,9 @@ export default function App() {
         <button type="button" className="mc-open" onClick={() => setMissionControl(true)} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
           Ask<span className="mc-open-long"> Atlas</span>
         </button>
+        <button type="button" className="mc-open showcase-open" onClick={() => setShowcase(true)} title="Showcase: a read-only tour of Atlas" aria-label="Open the Atlas Showcase">
+          <Icon name="play" size={12} /><span className="showcase-open-long">Showcase</span>
+        </button>
         <div className={`refresh${syncFailing ? " sync-failing" : ""}`} title={syncTitle}>
           <button className="icon-btn" onClick={() => void refresh(true)} aria-label="Refresh GitHub data" disabled={refreshing}>
             <Icon name="refresh" size={16} className={refreshing ? "spin" : undefined} />
@@ -159,7 +174,6 @@ export default function App() {
           <span className="sync-evidence"><b>{refreshing ? "Refreshing…" : lastFetched ? `Latest ${relative(lastFetched)}` : "Not synced"}</b><small>{syncFailing ? `${sync.failing.length}/${trackedRepositories.size} failed to sync` : `${loadedRepositories}/${trackedRepositories.size} repositories loaded`}</small></span>
         </div>
         {platform !== "Desktop" && <span className="platform-label" title={platform === "Local preview" ? "Local preview · public GitHub data only. Private repository access is configured in the desktop app or hosted server." : `${platform} · connection settings apply to this version`}>{platform}</span>}
-        <RadioButton />
         <LivePill />
         <AlertPill open={alerts} />
         <VaultLockedPill />
@@ -189,7 +203,7 @@ export default function App() {
         />
       ) : (
         <nav className="sidebar" aria-label="Sections">
-          {SIDEBAR_SECTIONS.map((s) => (
+          {sidebar.map((s) => (
             <Fragment key={s.id}>
               {s.id === "settings" && <div className="grow" />}
               <button className={`nav-item ${section.id === s.id ? "active" : ""}`} onClick={() => openSection(s)} aria-label={s.label} title={s.label} aria-current={section.id === s.id ? "page" : undefined}>
@@ -204,7 +218,7 @@ export default function App() {
       <main className="main">
         <InstallHint />
         {section.tabs.length > 1 && (
-          <nav className="section-tabs tabs" aria-label={`${section.label} pages`}>
+          <nav className="section-tabs tabs" aria-label={`${labelOf(section)} pages`}>
             {section.tabs.map((t) => (
               <button key={t.view} className={tabOf(view) === t.view ? "on" : undefined} aria-current={tabOf(view) === t.view ? "page" : undefined} onClick={() => setView(t.view)}>
                 {t.label}
@@ -240,13 +254,9 @@ export default function App() {
           {view === "review" && <IntelligenceView only="review" />}
           {view === "usage" && <UsageView />}
           {(view === "api-costs" || view === "api-github") && <IntelligenceView only="costs" />}
-          {view === "workspace" && (
-            <Suspense fallback={<div className="page muted">Loading…</div>}>
-              <WorkspaceView />
-            </Suspense>
-          )}
           {view === "settings" && <SettingsView part="connections" />}
           {view === "preferences" && <SettingsView part="preferences" />}
+          {view === "studio" && <AtlasStudioView />}
           </Suspense>
         </ErrorBoundary>
       </main>
@@ -268,12 +278,14 @@ function PhoneNav({ attention, status }: { attention: number; status: PhoneStatu
   const { view, setView } = useAtlas();
   const [open, setOpen] = useState(false);
   const openSection = useSectionNav();
+  const sidebar = useSidebar();
+  const labelOf = useSectionLabel();
   // The bar tab for this page: its own tab, else the bar tab of its section. None means More.
   const current = PHONE_BAR.find((b) => b.view === tabOf(view)) ?? PHONE_BAR.find((b) => b.view === sectionOf(view).tabs[0].view);
   // A section stays in More unless the bar opens it on its first page.
   // Phones hide the top switch, so Business (a top-switch page) is listed here with the sidebar sections.
   const business = SECTIONS.find((s) => s.id === "business")!;
-  const more = [...SIDEBAR_SECTIONS.slice(0, -1), business, ...SIDEBAR_SECTIONS.slice(-1)].filter((s) => !PHONE_BAR.some((b) => b.view === s.tabs[0].view));
+  const more = [...sidebar.slice(0, -1), business, ...sidebar.slice(-1)].filter((s) => !PHONE_BAR.some((b) => b.view === s.tabs[0].view));
   const inMore = !current;
   const go = (v: View) => {
     setView(v);
@@ -297,7 +309,7 @@ function PhoneNav({ attention, status }: { attention: number; status: PhoneStatu
         ))}
         <button className={`nav-item ${inMore || open ? "active" : ""}`} onClick={() => setOpen((o) => !o)} aria-label="More sections" aria-expanded={open} aria-haspopup="dialog">
           <Icon name="more" size={20} />
-          <span>{inMore && !open ? sectionOf(view).label : "More"}</span>
+          <span>{inMore && !open ? labelOf(sectionOf(view)) : "More"}</span>
           {status.failing && <span className="badge warn" aria-label="Sync problem">!</span>}
         </button>
       </nav>
