@@ -1,1 +1,1 @@
-- 2026-12-21 · Status chips on missions, agents and projects now use five plain words: Working, Needs you, Blocked, Idle and Done. Hover a chip to see the exact state (#PR)
+- 2026-12-21 · Status chips on missions, agents and projects now use five plain words: Working, Needs you, Blocked, Idle and Done. Hover a chip to see the exact state (#802)
