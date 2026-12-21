@@ -76,7 +76,8 @@ export async function goTo(page: Page, name: string) {
   const start = new RegExp(`^\\s*${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
   const tab = page.locator(".nav-item:visible, .view-switch button:visible, .section-tabs button:visible", { hasText: start }).first();
   // A short label still finds its page ("Repos" opens Intel, then Repositories).
-  const parent = Object.entries(SECTION_OF).find(([page]) => page.startsWith(label))?.[1];
+  // Never the page itself: "Intel" prefixes "Intelligence", and on a phone Intel sits behind More.
+  const parent = Object.entries(SECTION_OF).find(([page, section]) => page.startsWith(label) && section !== label)?.[1];
   if (await tab.count()) await tab.click();
   else if (parent) {
     await goTo(page, parent);
