@@ -195,11 +195,11 @@ describe("Aire District (ATLAS-COM-002)", () => {
     expect(AIRE_DISTRICT.products.some((p) => p.id === "ns-001")).toBe(false);
   });
 
-  it("AD-001: 14 QA-passed files; V001 and V003 approved (bound to each file), 12 clips waiting on Khaneil", () => {
+  it("AD-001: 14 QA-passed files, all approved by Khaneil and bound to each delivered file", () => {
     const c = CAMPAIGNS.find((x) => x.id === "AD-001")!;
     expect(c.brand).toBe("Aire District");
     expect(CAMPAIGNS[0].id).toBe("MKT-001");
-    expect(summarize(c)).toMatchObject({ packages: 14, waitingOnFounder: 12, published: 0, budgetUsd: 0, spendUsd: 0, byStage: { scheduled: 2, founder_approval: 12 } });
+    expect(summarize(c)).toMatchObject({ packages: 14, waitingOnFounder: 0, published: 0, budgetUsd: 0, spendUsd: 0, byStage: { scheduled: 14 } });
     expect(new Set(c.packages.map((p) => p.sha256)).size).toBe(14);
     // V002, V004 and V005 were replaced by the before/after clips V006-V008: no stale package stays.
     expect(c.packages.some((p) => ["AD-V002", "AD-V004", "AD-V005"].includes(p.id))).toBe(false);
@@ -210,21 +210,17 @@ describe("Aire District (ATLAS-COM-002)", () => {
       expect(p.aiAssisted).toBe(true);
       expect(p.durationS >= 10 && p.durationS <= 30).toBe(true);
       expect(contentProblems(`${p.title} ${p.hook} ${p.cta}`)).toEqual([]);
-      if (p.stage === "scheduled") {
-        expect(p.approval).toMatchObject({ sha256: p.sha256, by: "Khaneil" });
-        // No account is connected, so the only path is Khaneil posting by hand from the package.
-        expect(canPublish(input({ pkg: p, connection: notConnected("tiktok") })).mode).toBe("manual");
-      } else {
-        expect(p.stage).toBe("founder_approval");
-        expect(p.approval).toBeNull();
-        expect(canPublish(input({ pkg: p, connection: notConnected("tiktok") })).mode).toBe("blocked");
-        // Approval is Khaneil's alone and binds the exact file.
-        expect(advance(p, "scheduled", CLAIRE, AT).ok).toBe(false);
-        const ok = advance(p, "scheduled", KHANEIL, AT);
-        expect(ok.ok && ok.pkg.approval?.sha256).toBe(p.sha256);
-      }
+      expect(p.stage).toBe("scheduled");
+      expect(p.approval).toMatchObject({ sha256: p.sha256, by: "Khaneil" });
+      // QA came before the approval it supports.
+      expect(Date.parse(p.qa!.at) <= Date.parse(p.approval!.at)).toBe(true);
+      // No account is connected, so the only path is Khaneil posting by hand from the package.
+      expect(canPublish(input({ pkg: p, connection: notConnected("tiktok") })).mode).toBe("manual");
+      // A swapped file loses the approval.
+      expect(canPublish(input({ pkg: { ...p, sha256: "f".repeat(64) } })).mode).toBe("blocked");
     }
   });
+
 
 });
 
