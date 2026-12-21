@@ -1,0 +1,47 @@
+/* Workspace views (design v2, 2026-12-21): Views card in Atlas Studio, All sheet. Tokens only. */
+.views-card { margin-bottom: var(--space-12); }
+.views-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-8); margin-top: var(--space-6); }
+.view-card { display: flex; gap: var(--space-8); padding: var(--space-8); border: 1px solid var(--sage-200); border-radius: var(--radius); background: var(--white); }
+.view-card.on { border: 1.5px solid var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+.view-pane {
+  flex: none; width: 64px; padding: var(--space-6) 0; border-radius: var(--radius-sm); background: var(--forest-800); color: var(--on-dark-2);
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-6);
+}
+.view-pane span { display: grid; justify-items: center; gap: 2px; }
+.view-pane small { font-size: 8.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.view-text { flex: 1; min-width: 0; }
+.view-top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); }
+.view-eyebrow { font-size: var(--text-2xs); letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--ink-2); }
+.view-inuse { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--sage-100); color: var(--forest-700); font-size: var(--text-sm); font-weight: 600; }
+.view-inuse .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.view-text h3 { font-family: var(--serif); font-weight: 500; font-size: var(--text-4xl); margin: var(--space-4) 0 var(--space-2); }
+.view-text p { margin: 0 0 var(--space-4); color: var(--ink-2); font-size: var(--text-md); }
+.views-promises { list-style: none; padding: 0; margin: var(--space-8) 0 0; display: flex; gap: var(--space-8); flex-wrap: wrap; color: var(--ink-2); font-size: var(--text-md); }
+.views-promises li { display: inline-flex; align-items: center; gap: 6px; }
+.views-promises svg { color: var(--good); }
+
+.all-scrim { z-index: 39; }
+.all-sheet {
+  position: fixed; left: 84px; bottom: 16px; z-index: 40; width: 340px; max-height: calc(100vh - 100px); overflow-y: auto;
+  background: var(--sage-50); color: var(--ink); border-radius: var(--radius); box-shadow: var(--glass-shadow, 0 12px 40px rgba(22, 33, 26, 0.25)); padding: var(--space-8);
+  animation: fade 0.15s ease;
+}
+.all-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); }
+.all-list { list-style: none; margin: 0; padding: 0; }
+.all-list button {
+  width: 100%; display: grid; grid-template-columns: 20px 1fr; column-gap: var(--space-6); align-items: center; text-align: left;
+  padding: var(--space-4) var(--space-4); border: 0; background: none; border-radius: var(--radius-sm); font: inherit; color: var(--ink); cursor: pointer;
+}
+.all-list button:hover { background: var(--sage-100); }
+.all-list button span { font-weight: 600; font-size: var(--text-lg); }
+.all-list button small { grid-column: 2; color: var(--ink-3); font-size: var(--text-xs); }
+.all-list button small:empty { display: none; }
+.all-views { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--sage-200); }
+.all-views .views-eyebrow { width: 100%; }
+.all-views button { border: 1px solid var(--sage-300); background: var(--white); border-radius: var(--radius-pill); padding: 4px 12px; font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.all-views button.on { background: var(--forest-800); border-color: var(--forest-800); color: var(--on-dark); }
+.all-views .all-studio { border: 0; background: none; color: var(--gold-deep); text-decoration: underline; }
+@media (max-width: 640px) {
+  .all-sheet { left: 8px; right: 8px; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+.views-eyebrow { font-size: var(--text-2xs); letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--gold-deep); }

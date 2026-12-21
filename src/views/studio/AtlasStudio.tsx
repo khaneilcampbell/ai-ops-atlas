@@ -5,6 +5,7 @@ import { canRedo, canUndo, record, redo, startHistory, undo, type History } from
 import { STUDIO_RECOVERY, StudioConflict, studioStore, useStudio, type RevisionSource } from "../../studio/store";
 import { formatDateTime } from "../../lib/timezone";
 import "../../styles/studio.css";
+import { ViewsCard } from "./WorkspaceViews";
 
 /**
  * Settings → Atlas Studio (ATLAS-STUDIO-001, layout B picked by Khaneil 2026-12-19). Reorder, rename,
@@ -93,6 +94,8 @@ export function AtlasStudioView() {
       {studio.problem && <div className="studio-note warn" role="alert">{studio.problem}</div>}
       {error && <div className="studio-note warn" role="alert">{error} <button className="btn" onClick={() => setError(null)}>Dismiss</button></div>}
       {conflict && <ConflictCard conflict={conflict} onKeep={() => { setConflict(null); setHistory(startHistory(conflict.current.nav)); savedRef.current = conflict.current.revision; }} onApply={() => { const p = conflict.proposed; savedRef.current = conflict.current.revision; setConflict(null); if (persist(p, "Kept this window's sidebar after a conflict", "studio")) setHistory(startHistory(p)); }} />}
+
+      <ViewsCard />
 
       <div className="studio-grid">
         <section className="card">

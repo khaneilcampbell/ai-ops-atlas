@@ -21,6 +21,7 @@ import { VaultLockedPill } from "./components/VaultGate";
 import { PHONE_QUERY, useMedia } from "./lib/media";
 import { closeMissionControl, openMissionControl, toggleMissionControl, useAskRequest } from "./intelligenceCore/askRequest";
 import { NeedsYouButton, NeedsYouDrawer, useNeedsYou } from "./views/needsYou/NeedsYouDrawer";
+import { AllSections, useHiddenSections } from "./views/studio/WorkspaceViews";
 import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state";
 import { AlertPill } from "./views/AgentAlerts";
 import { usePropertyIncidents, usePropertyNotifications, usePropertyPolling } from "./properties/state";
@@ -127,6 +128,8 @@ export default function App() {
   // The owner's sidebar from Atlas Studio (order, labels, icons, hidden); the defaults when nothing is saved.
   const sidebar = useSidebar();
   const labelOf = useSectionLabel();
+  const hidden = useHiddenSections();
+  const [allOpen, setAllOpen] = useState(false);
 
   return (
     <div className="shell">
@@ -219,6 +222,13 @@ export default function App() {
         <nav className="sidebar" aria-label="Sections">
           {sidebar.map((s) => (
             <Fragment key={s.id}>
+              {s.id === "settings" && hidden.length > 0 && (
+                // A view (Executive, Operator, Engineer) lists some sections; the rest stay one tap away here.
+                <button className={`nav-item ${allOpen || hidden.some((h) => h.id === section.id) ? "active" : ""}`} onClick={() => setAllOpen((o) => !o)} aria-label="All sections" title="All sections" aria-expanded={allOpen} aria-haspopup="dialog">
+                  <Icon name="more" size={20} />
+                  <span>All</span>
+                </button>
+              )}
               {s.id === "settings" && <div className="grow" />}
               <button className={`nav-item ${section.id === s.id ? "active" : ""}`} onClick={() => openSection(s)} aria-label={s.label} title={s.label} aria-current={section.id === s.id ? "page" : undefined}>
                 <Icon name={s.icon} size={20} />
@@ -228,6 +238,8 @@ export default function App() {
           ))}
         </nav>
       )}
+
+      {allOpen && !phone && <AllSections onOpen={openSection} onClose={() => setAllOpen(false)} />}
 
       <main className="main">
         <InstallHint />
@@ -301,7 +313,9 @@ function PhoneNav({ attention, status, needs }: { attention: number; status: Pho
   // A section stays in More unless the bar opens it on its first page.
   // Phones hide the top switch, so Business (a top-switch page) is listed here with the sidebar sections.
   const business = SECTIONS.find((s) => s.id === "business")!;
-  const more = [...sidebar.slice(0, -1), business, ...sidebar.slice(-1)].filter((s) => !PHONE_BAR.some((b) => b.view === s.tabs[0].view));
+  // Sections a view (Executive, Operator, Engineer) leaves out of the left pane are listed too, before Settings.
+  const hiddenSections = useHiddenSections();
+  const more = [...sidebar.slice(0, -1), business, ...hiddenSections, ...sidebar.slice(-1)].filter((s) => !PHONE_BAR.some((b) => b.view === s.tabs[0].view));
   const inMore = !current;
   const go = (v: View) => {
     setView(v);
