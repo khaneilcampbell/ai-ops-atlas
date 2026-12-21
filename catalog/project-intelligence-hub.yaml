@@ -169,6 +169,8 @@ agents:
     history:
       - at: 2026-12-19
         event: "Schedule corrected from every 4 hours to twice a day (6:30am and 6:30pm New York), as published in n8n (checked 2026-12-19, ATLAS-AUDIT-001)"
+      - at: 2026-12-14
+        event: 'Schedule cut from every 4 hours to 6:30am and 6:30pm New York at Khaneil''s OK, to save n8n executions. Published from the live version; the unpublished run-record draft (Build Run Record, Record Run in Library) stays in n8n version history and was not published'
       - at: 2026-12-05
         event: "Khaneil asked for a run record: an n8n draft version adds Build Run Record and Record Run in Library, so each run saves a short record to the Output Library (n8n keeps no successful runs of it). Run by hand (1953): 87 catalog agents, 11 rows changed, record saved. The published version is unchanged until Khaneil publishes the draft"
       - at: 2026-12-05

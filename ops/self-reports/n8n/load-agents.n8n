@@ -1,7 +1,8 @@
 // Load Agents: no AI. Reads Atlas's catalog from public raw files on main, finds the named agents and
 // every automation they own, and the report times in catalog/workspace/self-reports.yaml (falls back
-// to the times saved below). A manual run reports every agent; a scheduled run reports only the
-// agents whose time it is (within 14 minutes), so each agent reports once a day at its own time.
+// to the times saved below). A manual run reports every agent. Since 2026-12-14 (to save n8n executions)
+// the schedule fires once a day at the last slot, and that run reports every agent; any other slot that
+// still fires reports only the agents whose time it is (within 14 minutes).
 // Source of truth: ops/self-reports/n8n/load-agents.n8n in the Atlas repo (tested there).
 //
 // Catalog files: every catalog/*.yaml the repo lists, plus any the map inventory mentions, plus the
@@ -111,10 +112,11 @@ const now = DateTime.now().setZone(TZ);
 const nowMin = now.hour * 60 + now.minute;
 const toMin = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
 const near = (s) => Math.abs(toMin(s) - nowMin) <= 14;
-const due = isManual ? agents.map((a) => a.id) : agents.filter((a) => a.slot && near(a.slot)).map((a) => a.id);
 const allSlots = Object.values(slots).filter(Boolean).sort();
 const lastSlot = allSlots[allSlots.length - 1] || '';
 const fullRebuild = isManual || (lastSlot && near(lastSlot));
+// The daily run (at the last slot) reports every agent, like a hand run.
+const due = fullRebuild ? agents.map((a) => a.id) : agents.filter((a) => a.slot && near(a.slot)).map((a) => a.id);
 if (!due.length) {
   const known = new Set(agents.map((a) => a.id));
   const lost = Object.entries(slots).filter(([id, t]) => near(t) && !known.has(id)).map(([id, t]) => id + ' (' + t + ')');
