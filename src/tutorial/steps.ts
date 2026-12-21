@@ -51,7 +51,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "sections",
     title: "5. Everything else is on the left",
-    body: "Projects, Compass (your goals, and Career Studio), Agents, Auto (automations), Tasks, Intel, Grid and Settings. You don\u2019t need them to run a mission; they\u2019re where you look deeper. Settings \u2192 Atlas Studio lets you pick a simpler Executive, Operator or Engineer layout.",
+    body: "Projects, Compass (your goals), Agents, Auto (automations), Tasks, Intel, Grid and Settings. You don\u2019t need them to run a mission; they\u2019re where you look deeper. Settings \u2192 Atlas Studio lets you pick a simpler Executive, Operator or Engineer layout.",
     target: ["nav.sidebar:not(.phone-tabs)", ".phone-tabs"],
   },
   {
