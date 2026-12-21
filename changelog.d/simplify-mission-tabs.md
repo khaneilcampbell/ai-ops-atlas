@@ -1,1 +1,1 @@
-- 2026-12-21 · Mission Control is one page now: the Command Center and Career Studio pages are gone. Their n8n workflows keep running and their files stay in the Output Library (#PR)
+- 2026-12-21 · Mission Control is one page now: the Command Center and Career Studio pages are gone. Their n8n workflows keep running and their files stay in the Output Library (#804)
