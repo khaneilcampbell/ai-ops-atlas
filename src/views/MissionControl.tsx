@@ -16,7 +16,6 @@ import { rollup, usd } from "../intel/format";
 import { AgentAlerts } from "./AgentAlerts";
 import { ClientInquiries } from "./ClientInquiries";
 import { MissionFocus } from "./MissionFocus";
-import { CommandBrief } from "./CommandBrief";
 import { ExecutiveGoals } from "./executive/ExecutiveGoals";
 import { ExecutiveControl } from "./executive/ExecutiveControl";
 import { DecisionCenter } from "./decisions/DecisionCenter";
@@ -27,6 +26,9 @@ import { WebsiteManagement } from "./WebsiteManagement";
 import { ProductionHealth } from "./ProductionHealth";
 import "../styles/production.css";
 import { TodayJourney } from "./missions/TodayJourney";
+import { AskBox } from "./missions/AskBox";
+import { StartHereStrip } from "./missions/StartHere";
+import { greeting } from "../commandCenter/greeting";
 import { useMissions } from "../missions/client";
 import { missionsSummary } from "../commandCenter/productionLine";
 import { setFoldOpen, useFoldOpen, type OverviewFold } from "./missions/overviewFolds";
@@ -59,9 +61,9 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
     <div className="page mission">
       <div className="page-head">
         <div className="grow">
-          <div className="eyebrow">Mission Control</div>
-          <h1>Know what needs you next.</h1>
-          <p className="lede">One page that follows Atlas's production line: goal, plan, approve, run, review, deliver, learn.</p>
+          <div className="eyebrow">Mission Control · Overview</div>
+          <h1>{greeting()}, Khaneil.</h1>
+          <p className="lede">Say what you want done, then follow it from plan to result.</p>
         </div>
         <button className="ghost-btn dark" onClick={() => setView("workflows")}>
           <Icon name="flow" size={16} /> Workflow Intelligence
@@ -71,6 +73,8 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
         </button>
       </div>
 
+      <AskBox />
+
       <TodayJourney attention={attention} />
 
       <div className="mc-else-head">
@@ -78,14 +82,13 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
         <span className="muted small">Grouped by the stage they belong to, each with a one-line summary. Nothing removed.</span>
       </div>
 
-      <Fold id="goals" title="Goals and decisions" summary="Stages 1 to 3 · executive goals, decisions, command brief">
+      <Fold id="goals" title="Goals and decisions" summary="Stages 1 to 3 · executive goals and decisions">
         <div id="mc-goals" tabIndex={-1}>
           <ExecutiveGoals />
         </div>
         <div id="mc-decisions" tabIndex={-1}>
           <DecisionCenter />
         </div>
-        <CommandBrief attention={attention.length} />
       </Fold>
 
       <Fold id="work" title="Missions and approvals" summary={missionsData.state === "ready" ? missionsSummary(missionsData.value.missions) : "Organizational missions, executive control, approval queue"}>
@@ -335,6 +338,7 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
             </section>
           </div>
       </Fold>
+      <StartHereStrip />
     </div>
   );
 }

@@ -71,7 +71,7 @@ describe("production line", () => {
   it("says a stage can't be read instead of showing zero", () => {
     const l = buildProductionLine(inputs({ missions: { ok: false, why: "Only on the web page" }, goals: { ok: false, why: "Only on the web page" } }));
     expect(l.stages.every((s) => s.count === null)).toBe(true);
-    expect(l.stages[0].note).toContain("Can't be read here");
+    expect(l.stages[0].note).toContain("not reached");
     expect(l.missing).toEqual(["Goals: Only on the web page", "Missions: Only on the web page"]);
     expect(l.running).toEqual([]);
   });
@@ -93,7 +93,7 @@ describe("production line", () => {
 
   it("says when approvals or decisions can't be read instead of counting them as none", () => {
     const l = buildProductionLine(inputs({ approvals: { ok: false, why: "off" }, decisions: { ok: false, why: "off" } }));
-    expect(stage(l, "approve").note).toBe("waiting on you · Compass approvals and decisions can't be read here");
+    expect(stage(l, "approve").note).toBe("waiting on you · Compass approvals and decisions not reached");
   });
 });
 

@@ -1,0 +1,1 @@
+- 2026-12-21 · A calmer top bar: CI, live updates, sync, Showcase and the tutorial are now in one status button, which turns red or amber when something needs a look. On iPhone, search is a button that opens a full-width box (#808)

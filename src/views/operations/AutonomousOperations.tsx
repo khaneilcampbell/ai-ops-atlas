@@ -129,7 +129,7 @@ export function AutonomousOperations() {
   };
 
   return (
-    <section className="card ops" aria-label="Autonomous operations">
+    <section className="card ops" id="autonomous-operations" aria-label="Autonomous operations">
       <div className="card-head ops-head">
         <h2 className="grow">Autonomous operations</h2>
         <span className="chip">{AUTONOMY_INFO[level].name}</span>

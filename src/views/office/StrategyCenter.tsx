@@ -289,7 +289,6 @@ function WallCard({ tab, onClose }: { tab: WallTab; onClose: () => void }) {
       <span>{text[tab]}</span>
       <div className="sc-actions">
         <button onClick={() => setView("tasks")}>Open Task Center</button>
-        <button onClick={() => setView("command-center")}>Open Command Center</button>
       </div>
     </aside>
   );

@@ -208,8 +208,8 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
   const learned = count((m) => m.state === "COMPLETED" && m.completedAt != null && Date.parse(m.completedAt) >= month);
 
   const first = runningMs[0];
-  // Why a source can't be read is already said once in the Today answers, so each stage stays short.
-  const UNREAD = "Can't be read here";
+  // Why a source can't be read is said once in the page's banner (Dec 21), so each stage stays short.
+  const UNREAD = "not reached";
   const stages: Stage[] = [
     { id: "goal", label: "Goal", count: active, note: goals ? `active ${active === 1 ? "goal" : "goals"}${proposed ? ` · ${proposed} proposed` : ""}` : UNREAD, live: false },
     { id: "plan", label: "Plan", count: count((m) => m.state === "DRAFT" || m.state === "PLANNING"), note: ms ? "missions being planned" : UNREAD, live: false },
@@ -225,7 +225,7 @@ export function buildProductionLine(i: LineInputs): ProductionLine {
               waitingDecisions ? plural(waitingDecisions, "decision") : "",
               approvals ? `${approvals} from Compass` : "",
               i.reruns ? plural(i.reruns, "re-run") : "",
-              unreadApprovals.length ? `${unreadApprovals.join(" and ")} can't be read here` : "",
+              unreadApprovals.length ? `${unreadApprovals.join(" and ")} not reached` : "",
             ]
               .filter(Boolean)
               .join(" · "),

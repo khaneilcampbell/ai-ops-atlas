@@ -189,12 +189,13 @@ export function buildToday(i: TodayInputs): Today {
 
   return {
     answers: {
-      matters: goals === null ? "Goals can't be read here" : goals.length === 0 ? "No active goal yet" : withWork.length ? withWork.slice(0, 2).map((g) => g.title).join(" and ") : `${plural(goals.length, "active goal")}, none with work yet`,
-      mattersNote: goals === null ? (i.goals.ok ? "" : i.goals.why) : `${plural(goals.length, "active goal")} · ${plural(withWork.length, "with work", "with work")} · from Compass`,
-      needs: needs.length === 0 ? "Nothing waits for you" : `${plural(needs.length, "thing")}${urgent ? `, ${urgent} urgent` : ""}`,
-      needsNote: needs.length ? countBy(needs) : missing.length ? "Some sources can't be read here, see below" : "Every source checked",
-      happened: results === null ? "Results can't be read here" : results.measured ? `${plural(results.measured, "result")} measured this week` : "No result measured this week",
-      happenedNote: results === null ? "" : `${results.verified} verified · ${plural(results.missionsDone, "mission")} completed · last 7 days`,
+      // A source that couldn't be read shows a dash here; the page's banner says once which and why (Dec 21).
+      matters: goals === null ? "—" : goals.length === 0 ? "No active goal yet" : withWork.length ? withWork.slice(0, 2).map((g) => g.title).join(" and ") : `${plural(goals.length, "active goal")}, none with work yet`,
+      mattersNote: goals === null ? "Goals not reached" : `${plural(goals.length, "active goal")} · ${plural(withWork.length, "with work", "with work")} · from Compass`,
+      needs: needs.length ? `${plural(needs.length, "thing")}${urgent ? `, ${urgent} urgent` : ""}` : missing.length ? "—" : "Nothing waits for you",
+      needsNote: needs.length ? `${countBy(needs)}${missing.length ? " · other sources not reached" : ""}` : missing.length ? "Not every source was reached" : "Every source checked",
+      happened: results === null ? "—" : results.measured ? `${plural(results.measured, "result")} measured this week` : "No result measured this week",
+      happenedNote: results === null ? "Results not reached" : `${results.verified} verified · ${plural(results.missionsDone, "mission")} completed · last 7 days`,
     },
     needs,
     goals,

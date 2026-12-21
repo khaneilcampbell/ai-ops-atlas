@@ -1,6 +1,6 @@
 # Benjaire Product Discovery
 
-The Atlas Command Center's second mission (Mission → Command Center → **Benjaire Product Discovery**).
+Benjaire Product Discovery, the second Command Center mission. The in-app page was deleted on 2026-12-21 (Khaneil); the workflow still runs and its files are in the Output Library (Library building).
 One agent role, the **Benjaire Product Discovery Agent**, staffed by the existing Benjaire Product Lab
 identity, reads the public benjaire.com site and leaves a draft **product opportunity brief** for
 Khaneil. No new agent, building or map change.
@@ -48,7 +48,7 @@ To change it later, edit the engine, then repeat these steps:
 4. Put the new workflow id in `DISCOVERY.n8nWorkflowId` (`src/commandCenter/discovery.ts`), and in the
    Benjaire Product Lab catalog entry add a link labelled `n8n workflow: Benjaire · Product Discovery`.
 5. Run it by hand (optionally pin `{ "site": "https://benjaire.com", "constraints": ["…"] }` on the
-   trigger). Check the three Output Library files, then review the brief in the Command Center.
+   trigger). Check the three Output Library files, then review the brief there.
 
 ## Adding research
 
