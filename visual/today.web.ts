@@ -224,6 +224,8 @@ test("mission control is one page", async ({ page }) => {
   mkdirSync(OUT, { recursive: true });
   await page.setViewportSize({ width: 1512, height: 945 });
   await open(page);
+  await expect(page.getByRole("heading", { name: "Today's briefing" })).toBeVisible({ timeout: 30_000 });
+  await settle(page, 2);
   await expect(page.locator(".section-tabs button", { hasText: "Command Center" })).toHaveCount(0);
   await expect(page.locator(".section-tabs button", { hasText: "Career Studio" })).toHaveCount(0);
   await page.screenshot({ path: join(OUT, "desktop-one-page.png") });
