@@ -135,11 +135,13 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Atlas Intelligence, insights, engineering review | `views/AtlasIntelligence.tsx`, `Intelligence.tsx`, `EngineeringReview.tsx` | `intel/*` | `intel/state.tsx` | Rust `intel/jobs.rs` (2,076), `review.rs` (1,913), `collect.rs` |
 | Repositories and projects | `views/Repos.tsx`, `Projects.tsx`, `Grid.tsx` | `catalog/projects`, `lib/derive.ts` | `atlas:gridSort`, `atlas:deletedRepos` | GitHub |
 | Activity feed | `views/Activity.tsx` | `lib/activity.ts` | `atlas:activityRange` | GitHub + D1 `events` (`server/live.ts`, `live/feed.ts`) |
+| Intel → Cloud (Oracle Cloud worker detail) | `views/cloud/CloudView.tsx` | `infra/cloudDetail.ts`, `infra/cloudAgents.ts` | none | Postgres `runtime_*` + D1 `intelligence_log`, `ops_control` via `GET /api/data/runtime` (`server/runtime/detail.ts`) |
 | Website properties (deploys, incidents) | `views/WebsiteManagement.tsx` | `properties/*` | `properties/state.ts` | Cloudflare API (`server/cloudflare.ts`, `server/properties.ts`) |
 | Security alerts and SOC incidents | building panel | `security/*` | none | GitHub security alerts (`server/security.ts`) |
 | Infrastructure hub (hosts, deploys) | building panel | `infra/hosts.ts`, `deploys.ts`, `incidents.ts` | none | none |
 | Building modules and workspaces | `components/ModuleWorkspaceLists.tsx` (840) | `modules/*` | none | `catalog/workspace/workspace.yaml` |
 | Vendors, growth studio, model lab, product lab, reports (PDF) | building panels | `vendors/`, `growth/`, `models/`, `reports/` | none | D1/Pages `reports` (`server/reports.ts`) |
+| Benjaire marketing studio (ATLAS-MKT-001): campaigns, approvals, publishing pause, social connections, team roles, measurements | Business > Marketing | `growth/marketing/` (`studio.ts` builds the tab), `views/business/MarketingTab.tsx` | none | Context Bridge `get_marketing_status` |
 | Multi-provider intelligence gateway (Claude + GPT budgets, switches, audit) | none yet (API Usage later) | `intelligence/providers.ts`, `routing.ts`, `capabilities.ts` | none | D1 `intelligence_log`, `provider_control` (`server/intelligence/gateway.ts`); n8n side `ops/intelligence-gateway/gateway.cjs`; docs `docs/intelligence/gateway.md` |
 
 ## 9. Platform

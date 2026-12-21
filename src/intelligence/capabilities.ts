@@ -108,7 +108,9 @@ export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
   "atlas-engineer": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "engineering.implement_fix", "engineering.deliver_pr", "status.read"],
   "atlas-qa": ["memory.retrieve", "qa.verify_change", "status.read", "decision.record"],
   // Phase 8 executive plans: read-only status work. None of these may change a repository through Atlas.
-  "repo-intelligence": ENGINEERING_READ,
+  // Samuel on the Oracle Cloud worker (Khaneil's card 2026-12-21, "Claude, a few cents a run"): one Claude call
+  // a report through the gateway (ENG-REPO-001). Still no repository change, no web and no outside write.
+  "repo-intelligence": [...ENGINEERING_READ, "intelligence.reason"],
   "atlas-ci": ENGINEERING_READ,
   // OPS-001 flagship (Khaneil, 2026-12-18, Operation Atlas Professional Launch): one model call and a report back
   // for the synthetic incident steps. Still no web, no repository change and no outside write.

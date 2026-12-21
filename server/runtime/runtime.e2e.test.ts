@@ -6,8 +6,12 @@ import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
 import { advance, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
 import { runtimeRoute, type RuntimeApiEnv, type RuntimeSeams } from "./api";
-import { CLAIM_LEASE_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
-import { CLOUD_001 } from "../../src/missions/templates";
+import { CLAIM_LEASE_MS, HISTORY_KEEP_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
+import { runtimeDetail } from "./detail";
+import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
+import { CLOUD_001, ENG_REPO_001 } from "../../src/missions/templates";
+import { DatabaseSync } from "node:sqlite";
+import type { D1, D1Statement } from "../live";
 import { executionProviderOf } from "../../src/missions/adapters";
 import { DEFAULT_SETTINGS } from "../../src/intelligenceCore/autonomyRules";
 // @ts-expect-error plain ESM worker without type declarations
@@ -72,8 +76,8 @@ async function deps(online: boolean): Promise<Deps> {
   return { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: routedAdapter(n8nNever, { configured: true, online, db }) };
 }
 
-async function startCloudMission(d: Deps) {
-  const m = await createMission(d, { objective: "Operation Cloud Independence", template: CLOUD_001, mode: "live" }, OWNER);
+async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence") {
+  const m = await createMission(d, { objective, template, mode: "live" }, OWNER);
   for (let i = 0; i < 4; i++) {
     await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
     await advance(d, m.id);
@@ -177,5 +181,132 @@ describe("cloud runtime", () => {
     await createWorker(cfg, { api: (path: string, body: Record<string, unknown>) => api(path, body).then((r) => r.body) }).beat();
     clock += WORKER_OFFLINE_MS + 1;
     expect((await runtimeStatus(db, env, clock)).workers[0]!.online).toBe(false);
+  });
+});
+
+// ENG-REPO-001 (Khaneil's card 2026-12-21): Samuel's repository health report on the same worker. The site reads
+// a fake GitHub and a fake Anthropic API; the gateway runs on in-memory SQLite and records the spend.
+function sqliteD1(): { d1: D1; lite: DatabaseSync } {
+  const lite = new DatabaseSync(":memory:");
+  const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+    bind: (...a) => stmt(sql, a),
+    run: async () => lite.prepare(sql).run(...(args as never[])),
+    all: async <T,>() => ({ results: lite.prepare(sql).all(...(args as never[])) as T[] }),
+  });
+  return { d1: { prepare: (sql) => stmt(sql), batch: async (st) => Promise.all(st.map((x) => x.run())) }, lite };
+}
+
+describe("cloud runtime: Samuel's repository health report", () => {
+  it("runs ENG-REPO-001 on the worker with one Claude call and records its cost", async () => {
+    stopReason = null;
+    filed.length = 0;
+    const { d1, lite } = sqliteD1();
+    const repoEnv = { ...env, LIVE: d1, INTELLIGENCE_ANTHROPIC: "on", ANTHROPIC_API_KEY: "sk-ant-test" } as RuntimeApiEnv;
+    const ghPaths: string[] = [];
+    const gh = async (path: string) => {
+      ghPaths.push(path);
+      if (path === "/repos/khaneilcampbell/ai-ops-atlas") return { status: 200, body: { full_name: "khaneilcampbell/ai-ops-atlas", private: false, default_branch: "main", pushed_at: "2026-12-17T00:00:00Z" } };
+      return { status: 403, body: null };
+    };
+    const claude: string[] = [];
+    const fetcher = (async (url: string) => {
+      claude.push(url);
+      const text = JSON.stringify({ summary: "Pushed this week.", maturity: "active_development", strengths: [{ text: "Recent pushes", cites: ["F-push"] }], risks: [], recommendations: [], unknowns: [] });
+      return new Response(JSON.stringify({ content: [{ type: "text", text }], model: "claude-sonnet-5-5", usage: { input_tokens: 1_500, output_tokens: 300 }, stop_reason: "end_turn" }));
+    }) as unknown as typeof fetch;
+    const reports: Record<string, unknown>[] = [];
+    const call = (path: string, body: Record<string, unknown>) => {
+      if (path === "report") reports.push(body);
+      const init = { method: "POST", headers: { authorization: `Bearer ${KEY}`, "content-type": "application/json" }, body: JSON.stringify({ worker_id: cfg.workerId, ...body }) };
+      return runtimeRoute(new Request(`https://atlas.example/api/hooks/runtime/${path}`, init), repoEnv, path, { ...seams(), repoHealth: { gh, fetcher } }).then((r) => r.json());
+    };
+    const w = createWorker(cfg, { api: call });
+    await w.beat();
+
+    const d = await deps(true);
+    const m = await startCloudMission(d, ENG_REPO_001, "Report on the health of khaneilcampbell/ai-ops-atlas.");
+    const queued = await db.query<{ work: string; agent_id: string }>("SELECT work, agent_id FROM atlas.runtime_jobs");
+    expect(queued, JSON.stringify((await missionView(db, m.id)).tasks.map((t) => [t.key, t.state]))).toEqual([{ work: "engineering.repo_health", agent_id: "repo-intelligence" }]);
+
+    expect(await w.poll()).toBe(1);
+    for (let i = 0; i < 50 && w.active; i++) await new Promise((r) => setTimeout(r, 20));
+    const [job] = await db.query<{ state: string; error: string | null }>("SELECT state, error FROM atlas.runtime_jobs");
+    expect(job!.state, job!.error ?? "").toBe("reported");
+    expect(claude).toEqual(["https://api.anthropic.com/v1/messages"]);
+    expect(ghPaths[0]).toBe("/repos/khaneilcampbell/ai-ops-atlas");
+    expect(reports[0]).toMatchObject({ status: "completed", model_calls: 1 });
+    expect(String(reports[0]!.report_markdown)).toContain("# Repository health: khaneilcampbell/ai-ops-atlas");
+    const spent = lite.prepare("SELECT agent, state, cost_usd FROM intelligence_log WHERE live = 1").all() as { agent: string; state: string; cost_usd: number }[];
+    expect(spent).toEqual([expect.objectContaining({ agent: "repo-intelligence", state: "done" })]);
+
+    await advance(d, m.id);
+    const health = (await missionView(db, m.id)).tasks.find((x) => x.key === "health")!;
+    expect(health.state).toBe("completed");
+    // The step's cost is the gateway's own record of the Claude call, not the worker's word.
+    const [row] = await db.query<{ cost_usd: number }>("SELECT cost_usd::float8 AS cost_usd FROM atlas.mission_tasks WHERE plan_key = 'health'");
+    expect(row!.cost_usd).toBeGreaterThan(0);
+    expect(row!.cost_usd).toBeCloseTo(spent[0]!.cost_usd, 4);
+
+    // The Cloud tab's AI spend is the same gateway record, this month, for cloud agents only.
+    const detail = await runtimeDetail(db, d1, CLOUD_AGENT_IDS, clock);
+    expect(detail.spend!.byAgent["repo-intelligence"]).toBeCloseTo(spent[0]!.cost_usd, 4);
+    expect(detail.spend!.monthUsd).toBeCloseTo(spent[0]!.cost_usd, 4);
+    expect(detail.stop).toEqual({ active: false });
+    expect(detail.agents).toEqual([expect.objectContaining({ agentId: "repo-intelligence", state: "reported" })]);
+  });
+});
+
+// Intel → Cloud tab (Khaneil, 2026-12-21): heartbeat history (0026), recent jobs and agents, read back from the
+// same records the worker writes through the real runtime routes.
+describe("cloud runtime: the Cloud tab's detail", () => {
+  const beat = (cpu: number, mem = 330) => api("heartbeat", { state: "running", version: "atlas-runtime-worker/1", concurrency: 1, metrics: { cpu_pct: cpu, mem_used_mb: mem, mem_total_mb: 952 } });
+
+  it("keeps every heartbeat and reads it back hour by hour, with Oracle's 7-day idle test", async () => {
+    for (const cpu of [2, 4, 30]) {
+      expect((await beat(cpu)).status).toBe(200);
+      clock += 5 * 60_000;
+    }
+    const d = await runtimeDetail(db, undefined, CLOUD_AGENT_IDS, clock);
+    expect(d.history).toHaveLength(24);
+    const hour = d.history!.find((h) => h.beats > 0)!;
+    expect(hour).toMatchObject({ beats: 3, cpuMax: 30 });
+    expect(hour.cpuAvg).toBeCloseTo(12, 1);
+    expect(hour.memPct).toBeCloseTo(34.7, 1);
+    expect(d.history!.filter((h) => h.beats === 0)).toHaveLength(23);
+    expect(d.idle!.cpuP95).toBeGreaterThan(20);
+    expect(d.idle!.days).toBeLessThan(1);
+    // No D1 here: spend and the stop are unknown, never zero.
+    expect(d.spend).toBeNull();
+    expect(d.stop).toBeNull();
+  });
+
+  it("drops history older than 8 days on the next heartbeat", async () => {
+    await beat(5);
+    clock += HISTORY_KEEP_MS + 60_000;
+    await beat(6);
+    const rows = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.runtime_heartbeats");
+    expect(rows[0]!.n).toBe(1);
+  });
+
+  it("still counts a heartbeat before 0026 is applied, and says the history isn't kept", async () => {
+    await db.query("DROP TABLE atlas.runtime_heartbeats");
+    expect((await beat(3)).status).toBe(200);
+    expect((await runtimeStatus(db, env, clock)).workers[0]!.online).toBe(true);
+    expect((await runtimeDetail(db, undefined, CLOUD_AGENT_IDS, clock)).history).toBeNull();
+  });
+
+  it("lists recent jobs with their times and each agent's newest job", async () => {
+    const ins = (agent: string, state: string, created: number, mem: number | null) =>
+      db.query(
+        `INSERT INTO atlas.runtime_jobs (idempotency_key, mission_id, task_id, agent_id, work, envelope, state, worker_id, deadline, created_at, claimed_at, finished_at, resources, error)
+         VALUES ($1, gen_random_uuid(), gen_random_uuid(), $2, 'operations.cloud_review', $3::jsonb, $4, 'atlas-cloud-runtime-01', $5, $6, $7, $8, $9::jsonb, $10)`,
+        [`k-${created}`, agent, JSON.stringify({ mission_code: "ATLAS-011", title: "Cloud review" }), state, new Date(created + 3_600_000).toISOString(), new Date(created).toISOString(), new Date(created + 28_000).toISOString(), new Date(created + 29_400).toISOString(), mem == null ? null : JSON.stringify({ mem_used_mb: mem }), state === "failed" ? "boom" : null],
+      );
+    await ins("benjaire-ops-monitor", "reported", clock - 7_200_000, 316);
+    await ins("benjaire-ops-monitor", "failed", clock - 3_600_000, null);
+    const d = await runtimeDetail(db, undefined, CLOUD_AGENT_IDS, clock);
+    expect(d.jobs.map((j) => [j.state, j.missionCode, j.memUsedMb, j.error])).toEqual([["failed", "ATLAS-011", null, "boom"], ["reported", "ATLAS-011", 316, null]]);
+    expect(Date.parse(d.jobs[1]!.claimedAt!) - Date.parse(d.jobs[1]!.createdAt)).toBe(28_000);
+    expect(d.agents).toEqual([{ agentId: "benjaire-ops-monitor", at: new Date(clock - 3_600_000 + 29_400).toISOString(), state: "failed" }]);
   });
 });

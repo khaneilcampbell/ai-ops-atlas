@@ -15,6 +15,7 @@ import { AdvisorTab } from "./AdvisorTab";
 import { FinanceTab } from "./FinanceTab";
 import { GoalsTab } from "./GoalsTab";
 import { ImpactTab } from "./ImpactTab";
+import { MarketingTab } from "./MarketingTab";
 import { ObjectivesTab } from "./ObjectivesTab";
 import { OverviewTab } from "./OverviewTab";
 import { PipelineTab } from "./PipelineTab";
@@ -33,6 +34,7 @@ const TABS = [
   { id: "goals", label: "Goals" },
   { id: "pipeline", label: "Leads & customers" },
   { id: "products", label: "Products" },
+  { id: "marketing", label: "Marketing" },
   { id: "finance", label: "Revenue & costs" },
   { id: "impact", label: "Agent impact" },
   { id: "advisor", label: "Advisor" },
@@ -119,6 +121,7 @@ export function BusinessView() {
       {tab === "goals" && <GoalsTab o={o} data={data} filter={filter} agentName={agentName} />}
       {tab === "pipeline" && <PipelineTab data={data} o={o} filter={filter} agentName={agentName} />}
       {tab === "products" && <ProductsTab data={data} filter={filter} />}
+      {tab === "marketing" && <MarketingTab />}
       {tab === "finance" && <FinanceTab data={data} o={o} filter={filter} />}
       {tab === "impact" && <ImpactTab data={data} filter={filter} />}
       {tab === "advisor" && <AdvisorTab data={data} filter={filter} />}

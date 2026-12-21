@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { CLOUD_AGENTS, CLOUD_AGENT_IDS } from "./cloudAgents";
+import { cloudChart, cloudPage, span, type RuntimeDetail, type RuntimeWithDetail } from "./cloudDetail";
+
+const NOW = Date.parse("2026-12-21T04:00:00Z");
+const hours = (cpu: (i: number) => number | null): NonNullable<RuntimeDetail["history"]> =>
+  Array.from({ length: 24 }, (_, i) => {
+    const c = cpu(i);
+    return { hour: new Date(NOW - (23 - i) * 3_600_000).toISOString(), beats: c == null ? 0 : 12, cpuAvg: c, cpuMax: c == null ? null : c * 2, memPct: c == null ? null : 35 };
+  });
+
+const detail = (over: Partial<RuntimeDetail> = {}): RuntimeDetail => ({
+  history: hours((i) => (i === 3 ? null : 0.6)),
+  idle: { days: 0.2, cpuP95: 0.9, memP95: 35.4 },
+  jobs: [
+    { id: "j1", state: "reported", agentId: "benjaire-ops-monitor", work: "operations.cloud_review", missionCode: "ATLAS-011", title: "Cloud review", workerId: "atlas-cloud-runtime-01", createdAt: "2026-12-19T13:38:10Z", claimedAt: "2026-12-19T13:38:38Z", finishedAt: "2026-12-19T13:38:39.4Z", error: null, memUsedMb: 316 },
+  ],
+  agents: [{ agentId: "benjaire-ops-monitor", at: "2026-12-19T13:38:39Z", state: "reported" }],
+  spend: { monthUsd: 0, byAgent: {} },
+  stop: { active: false },
+  ...over,
+});
+
+const status = (d?: RuntimeDetail): RuntimeWithDetail => ({
+  configured: true,
+  workers: [{ workerId: "atlas-cloud-runtime-01", state: "running", version: "atlas-runtime-worker/1", concurrency: 1, lastHeartbeatAt: new Date(NOW - 60_000).toISOString(), online: true, metrics: { cpu_pct: 0.4, mem_used_mb: 331, mem_total_mb: 952, disk_used_gb: 11.4, disk_total_gb: 50.9, uptime_s: 17_000, crew_runtime: 1 } }],
+  jobs: { queued: 0, running: 0, reported24h: 0, failed24h: 0, expired24h: 0 },
+  lastReportedAt: "2026-12-19T13:38:39Z",
+  lastReport: null,
+  detail: d,
+});
+
+const NAMES: Record<string, string> = { "benjaire-ops-monitor": "Andre Thompson", "repo-intelligence": "Samuel Asante", "benjaire-product-lab": "Leila Haddad", "soc-detection-lead": "Connor Walsh" };
+const nameOf = (id: string) => NAMES[id] ?? id;
+
+describe("cloud agents", () => {
+  it("lists the agents whose work runs on the worker, from the mission templates", () => {
+    expect(CLOUD_AGENTS.map((a) => [a.agentId, a.work, a.role])).toEqual(
+      expect.arrayContaining([
+        ["benjaire-ops-monitor", "operations.cloud_review", "Lead"],
+        ["benjaire-product-lab", "research.product_intelligence", "Lead"],
+        ["benjaire-ops-monitor", "operations.crew_health", "Lead"],
+        ["repo-intelligence", "engineering.repo_health", "Lead"],
+        ["soc-detection-lead", "operations.crew_health", "Crew member"],
+      ]),
+    );
+    expect(CLOUD_AGENTS).toHaveLength(5);
+    expect(new Set(CLOUD_AGENT_IDS)).toEqual(new Set(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead"]));
+    expect(CLOUD_AGENTS.find((a) => a.work === "engineering.repo_health")).toMatchObject({ label: "Repository health report", missions: ["ENG-REPO-001"], modelCalls: 1, providers: ["anthropic"] });
+    expect(CLOUD_AGENTS.find((a) => a.work === "operations.cloud_review")).toMatchObject({ modelCalls: 0 });
+  });
+});
+
+describe("cloud page", () => {
+  it("answers the four questions from the records", () => {
+    const p = cloudPage(status(detail()), nameOf, NOW);
+    expect(p.answers.map((a) => [a.question, a.answer])).toEqual([
+      ["Is it running?", "Yes"],
+      ["Is it doing work?", "0 jobs in 24 h"],
+      ["Is it still free?", "Yes, $0"],
+      ["AI spend on cloud jobs", "$0.00"],
+    ]);
+    expect(p.answers[1].detail).toBe("Last: ATLAS-011, Andre Thompson, Dec 19");
+    expect(p.answers[3].detail).toContain("paid shares $0.25 a month");
+  });
+
+  it("shows one row per agent with its newest job, crew members inside their lead's job, and the AI each uses", () => {
+    const rows = cloudPage(status(detail()), nameOf, NOW).agents;
+    expect(rows.map((r) => r.agentId)).toEqual(["benjaire-ops-monitor", "benjaire-product-lab", "repo-intelligence", "soc-detection-lead"]);
+    expect(rows[0]).toMatchObject({ work: "Operational readiness review · Operational health, security review and action plan", lastRun: "Dec 19 · reported", ai: "Gemini free tier", role: "Lead" });
+    expect(rows[1]).toMatchObject({ lastRun: "not run yet", ai: "Gemini free tier" });
+    expect(rows[2]).toMatchObject({ lastRun: "not run yet", ai: "Claude" });
+    expect(rows[3]).toMatchObject({ lastRun: "inside Andre's job", ai: "Gemini free tier", role: "Crew member" });
+  });
+
+  it("times each job from its own record", () => {
+    const [j] = cloudPage(status(detail()), nameOf, NOW).jobs;
+    expect(j).toMatchObject({ mission: "ATLAS-011", stateLabel: "Reported", tone: "good", waited: "28 s", ran: "1.4 s", memory: "316 MB", report: true });
+  });
+
+  it("never turns a record it couldn't read into zero", () => {
+    const p = cloudPage(status(detail({ spend: null, stop: null })), nameOf, NOW);
+    expect(p.answers[3].answer).toBe("Not recorded");
+    expect(p.safety.find((s) => s.label === "Emergency stop")!.value).toBe("Couldn't be read");
+    const none = cloudPage(status(undefined), nameOf, NOW);
+    expect(none.jobsNote).toBe("The site didn't send the job list.");
+    expect(none.chart.empty).toBe("The site didn't send the worker's history.");
+  });
+
+  it("reads the shape from the worker's own memory, and the stop from the record", () => {
+    const p = cloudPage(status(detail({ stop: { active: true } })), nameOf, NOW);
+    expect(p.machine.find((m) => m.label === "Shape")!.value).toContain("E2.1.Micro");
+    expect(p.machine.find((m) => m.label === "Crews")!.value).toBe("On");
+    expect(p.safety[0]!.value).toMatch(/^On/);
+  });
+});
+
+describe("cloud chart", () => {
+  it("leaves an hour without a heartbeat as a gap, not 0%", () => {
+    const c = cloudChart(detail());
+    expect(c.bars).toHaveLength(24);
+    expect(c.bars[3]!.height).toBeNull();
+    expect(c.bars[4]!.height).toBeGreaterThan(0);
+    expect(c.empty).toBeNull();
+  });
+
+  it("says when the history isn't kept yet", () => {
+    expect(cloudChart(detail({ history: null, idle: null })).empty).toMatch(/0026/);
+  });
+
+  it("flags Oracle's idle risk only over a full 7 days with every measure under 20%", () => {
+    expect(cloudChart(detail()).idleRisk).toBe(false);
+    expect(cloudChart(detail()).idle).toContain("Memory is above it");
+    expect(cloudChart(detail({ idle: { days: 7, cpuP95: 3, memP95: 12 } })).idleRisk).toBe(true);
+    expect(cloudChart(detail({ idle: { days: 6.5, cpuP95: 3, memP95: 12 } })).idleRisk).toBe(false);
+  });
+});
+
+describe("span", () => {
+  it("reads seconds, minutes and hours", () => {
+    expect(span("2026-12-21T00:00:00Z", "2026-12-21T00:00:01.4Z")).toBe("1.4 s");
+    expect(span("2026-12-21T00:00:00Z", "2026-12-21T00:04:00Z")).toBe("4 min");
+    expect(span("2026-12-21T00:00:00Z", "2026-12-21T02:05:00Z")).toBe("2 h 5 min");
+    expect(span(null, "2026-12-21T00:00:00Z")).toBe("—");
+  });
+});

@@ -23,12 +23,13 @@ One source of truth per kind (see also [ARCHITECTURE.md](ARCHITECTURE.md) §3). 
 | Mission, task, approval | mission id, task key, approval id | Postgres `atlas` (missions tables) via `/api/missions/*` | mission state machine (`src/missions/lifecycle.ts`) | Mission Control; approvals only by Khaneil |
 | Memory record | record id | Postgres `atlas` memory tables via `/api/data/memory/*` | captured → reviewed → kept or expired (`docs/agent-memory.md`) | agents propose; Khaneil reviews |
 | Execution record (run) | n8n execution id, GitHub run id, `agent_runs` id | n8n, GitHub, Postgres `agent_runs`, D1 `events` | queued, running, succeeded, failed | the system that ran it |
+| Marketing campaign, content package, publish record | campaign id (`MKT-…`), package id (`MKT-001-V1`), platform post id | `src/growth/marketing/campaigns.ts` (static until a migration); publish records from the platform | `src/growth/marketing/lifecycle.ts` stages; approval tied to the file's sha256 | agents prepare; only Khaneil approves or pauses publishing |
 | Host, spend cap, integration | host id, cap id | `src/infra/hosts.ts`, `src/finance/caps.ts`, `catalog/workspace/finance.yaml` | listed or not | a pull request |
 | Deliverable, deliverable review | deliverable id | Postgres `atlas.mission_deliverables`, `atlas.deliverable_reviews` via `/api/missions/*` | produced → reviewed (verified or `verification_failed`) | the task that made it; Khaneil accepts |
 | Approval decision | approval id | Postgres `atlas.approvals`; executive approvals in `src/executive/control` | requested → approved, rejected or expired | Khaneil only, enforced in code |
 | Revenue (payment) | Stripe payment id | Postgres `atlas.commerce_payments` (0018), filled only from the restricted Stripe sales feed | paid, refunded | the server from Stripe; never typed |
 | Business counts (applications, products, orders, inquiries) | source + run | n8n data tables; numbers mirrored to Postgres `atlas.business_counts` (0013), append-only | counted | the daily n8n count with the `business-counts` key |
-| Cloud runtime job, worker | job id, worker id | Postgres `atlas.runtime_jobs`, `atlas.runtime_workers` (0023) | job: per `runtime_jobs.state`; worker: heartbeat | the server queue; the worker reports only its own jobs |
+| Cloud runtime job, worker | job id, worker id | Postgres `atlas.runtime_jobs`, `atlas.runtime_workers` (0023), `atlas.runtime_heartbeats` (0026) | job: per `runtime_jobs.state`; worker: heartbeat; history: 8 days, oldest dropped on each heartbeat | the server queue; the worker reports only its own jobs |
 | Agent certification | agent id + framework version | computed in `src/certification/` from assessments and exams; lifecycle from append-only events | per `lifecycle.ts` | Khaneil reviews and revokes; never grants a capability |
 | CrewAI execution role | none (lives for one job) | built per job from `professionalProfile` (`src/organization/`), never stored | one job | not an agent: never added to `catalog/*.yaml` |
 | Configuration switch | variable name | Pages variables (`ATLAS_*`), D1 `ops_control` (emergency stop), D1 `autonomy_ceiling` | on or off | Khaneil |
@@ -153,6 +154,7 @@ read by any browser). Writes add a change notice where noted.
 | `outcome_measurements` | measured outcomes with evidence source, period, method, confidence and attribution shares (0022) | read on open |
 | `accountability_events`, `accountability_deliveries` | event outbox for n8n and its delivery attempts, dead letters included (0022) | none until the n8n sender is approved |
 | `runtime_jobs`, `runtime_workers` | delivery queue for the Oracle Cloud worker: one job per mission step with its claim and lease (`mission_tasks` stays the record of the step) and the worker's own heartbeat and host metrics (migration 0023) | runtime routes (`/api/hooks/runtime/*`, worker key only); mission routing reads worker state |
+| `runtime_heartbeats` | every heartbeat of the Oracle Cloud worker for 8 days (its own host metrics), for the Intel → Cloud tab's 24-hour chart and Oracle's 7-day idle test; `runtime_workers` stays the latest beat (migration 0026) | heartbeat route only (`/api/hooks/runtime/heartbeat`); read by `GET /api/data/runtime` (Khaneil only) |
 | `knowledge_candidates`, `knowledge_access` | imported passages waiting for Khaneil's decision; agents named on approved knowledge (0020, Intelligence Evolution) | data routes (`memory/intake`) |
 | `tasks`, `projects`, `ai_notes` | records written by agents and n8n | data routes (`task`); notes and projects are read on open |
 | `business_counts` | Benjaire business counts | read on open |
@@ -169,6 +171,7 @@ read by any browser). Writes add a change notice where noted.
 | `agent_usage` | `server/agentUsage.ts` | model spend per agent |
 | `n8n_dispatch`, `n8n_reports` | `server/n8nBridge.ts` | mission steps sent to n8n and their reports |
 | `n8n_starts` | `server/n8nStart.ts` | workflows Khaneil started from Atlas |
+| `library_agent_changes` | `server/libraryRefresh.ts` | agent changes on main that asked for a Library rebuild (one row per commit, 90 days) |
 | `registry_sheet` | `server/registrySheet.ts` | the copy of the agents sheet |
 | `inquiries`, `inquiry_replies` | `server/inquiries.ts`, `server/inquiryReply.ts` | website inquiries and replies |
 | `library_outputs`, `library_versions` | `server/outputs.ts` | the Output Library index |

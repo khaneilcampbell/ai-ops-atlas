@@ -20,6 +20,14 @@ the records the site picks for that job (`context`), and reports (`report`); the
 the engine's own message with the attempt's one-time nonce, which the worker never sees. First work kind:
 `operations.cloud_review` (Andre, mission template CLOUD-001), no model call.
 
+`engineering.repo_health` (Samuel, ENG-REPO-001, Khaneil's card 2026-12-21): the worker calls `infer` once
+with no retry. The site reads one public `khaneilcampbell/*` repository with its read-only `GITHUB_TOKEN`,
+computes facts and findings in code (`server/runtime/repoHealth.ts`), makes one Claude call through the
+intelligence gateway (`server/intelligence/claude.ts`: switch `INTELLIGENCE_ANTHROPIC`, emergency stop,
+Samuel's grant and $0.25 monthly share, 2 runs a day, the $2.50 Anthropic stop) and keeps only claims that cite
+a fact. The step's cost comes from the gateway's own log, never from the worker. Needs the Pages secret
+`ANTHROPIC_API_KEY`; without it the step is refused and nothing is spent.
+
 ## Always Free facts this relies on (Oracle docs, read 2026-12-18)
 - Ampere A1: 2 OCPUs and 12 GB in total since June 15, 2026. The stack refuses anything larger. Ashburn often has
   none free ("Out of host capacity" in all 3 zones on Dec 18), so the stack defaults to `VM.Standard.E2.1.Micro`:
@@ -61,6 +69,7 @@ needs the shape or zone to differ from the running VM's. If Oracle says "Out of 
 | --- | --- | --- |
 | `ATLAS_RUNTIME_TOKEN` | Cloudflare Pages secret + Oracle Vault | `/api/hooks/runtime/*` only |
 | AI provider keys | Site only | The worker never holds them; it uses the intelligence gateway |
+| `ANTHROPIC_API_KEY` | Cloudflare Pages secret only | The site's own Claude calls (Samuel's report), through the gateway |
 
 Rotate: new value in both places, then on the VM `sudo systemctl restart atlas-runtime`. Every 90 days, and at once after any alert.
 
