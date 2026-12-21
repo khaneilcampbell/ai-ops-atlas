@@ -161,6 +161,26 @@ const COMMERCIAL: IntegrationProfile[] = [
     approvals: ["customer_message"], notes: ["Private API apps need Canva Enterprise", "Orshot (free) and Blender cover artwork"],
   },
   {
+    id: "instagram", name: "Instagram", provider: "Meta", contract: null, purpose: "Publish Benjaire Reels and read their insights (ATLAS-MKT-001)",
+    priority: "P1", plan: "apply", apiCapabilities: ["Publish Reels to a professional account (Instagram API with Instagram Login)", "Read media insights"], access: { read: true, write: true },
+    agents: ["benjaire-inquiry-manager", "benjaire-ops-monitor"], capabilities: [], credential: null, evidenceWorkflows: [],
+    quota: { freeAllowance: "100 API-published posts per 24 hours", remaining: null, checkedOn: "2026-12-20" }, cost: { monthlyUsd: 0, fees: "None" }, missions: ["MKT-001"], risk: "high",
+    approvals: ["customer_message"], notes: ["Needs a professional (business or creator) account", "Scopes: instagram_business_basic, instagram_business_content_publish only", "Video must be at a public HTTPS URL when Meta fetches it", "Not connected: manual publishing package until it is"],
+  },
+  {
+    id: "tiktok", name: "TikTok", provider: "TikTok", contract: null, purpose: "Upload Benjaire videos as drafts, later publish, and read results (ATLAS-MKT-001)",
+    priority: "P1", plan: "apply", apiCapabilities: ["Content Posting API: upload to the creator's inbox as a draft", "Direct post after TikTok's app audit"], access: { read: true, write: true },
+    agents: ["benjaire-inquiry-manager", "benjaire-ops-monitor"], capabilities: [], credential: null, evidenceWorkflows: [],
+    quota: { freeAllowance: "Free API; unaudited apps post private only", remaining: null, checkedOn: "2026-12-20" }, cost: { monthlyUsd: 0, fees: "None" }, missions: ["MKT-001"], risk: "high",
+    approvals: ["customer_message"], notes: ["Scopes: user.info.basic, video.upload (video.publish only after the audit)", "PULL_FROM_URL needs a verified domain", "Not connected: manual publishing package until it is"],
+  },
+  {
+    id: "youtube", name: "YouTube Shorts", provider: "Google", contract: null, purpose: "Optional third channel for the same vertical videos",
+    priority: "P2", plan: "later", apiCapabilities: ["Upload videos (YouTube Data API)"], access: { read: true, write: true },
+    agents: [], capabilities: [], credential: null, evidenceWorkflows: [], quota: null, cost: { monthlyUsd: 0, fees: "None" }, missions: [], risk: "medium",
+    approvals: ["customer_message"], notes: ["Not authorized by Khaneil yet"],
+  },
+  {
     id: "ollama", name: "Ollama", provider: "Ollama", contract: null, purpose: "Low-cost local model runs",
     priority: "P2", plan: "skip", apiCapabilities: ["Local chat and embeddings API"], access: { read: true, write: false },
     agents: [], capabilities: [], credential: null, evidenceWorkflows: [], quota: { freeAllowance: "Free software (MIT license)", remaining: null, checkedOn: CHECKED },

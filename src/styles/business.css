@@ -144,3 +144,41 @@
   .rj-steps { display: none; }
   .rj-phone-step { display: block; }
 }
+
+/* Business > Marketing (ATLAS-MKT-001, layout A "Journey", picked 2026-12-20) */
+.mkt-answers { margin-bottom: var(--space-6); }
+.mkt-pause { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-3) var(--space-4); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); background: var(--ivory); padding: var(--space-5) var(--space-7); font-size: var(--text-sm); }
+.mkt-pause.on { border-color: var(--bad); background: var(--ivory-2); }
+.mkt-steps { list-style: none; margin: var(--space-8) 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+.mkt-steps > li { min-width: 0; }
+.mkt .biz-table-card { overflow-x: auto; }
+.mkt .table th, .mkt .table td { white-space: normal; }
+.mkt-steps > li > h2 { font-family: var(--serif); font-size: var(--text-3xl); font-weight: 500; margin: 0 0 var(--space-6); display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-4); }
+.mkt-steps > li > h2 .muted { font-size: var(--text-lg); }
+.mkt-n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--ivory); font-family: var(--sans); font-size: var(--text-sm); flex: none; }
+.mkt-stages { margin-bottom: var(--space-6); }
+.mkt-list { padding: var(--space-2) var(--space-8); margin-bottom: var(--space-4); }
+.mkt-row { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-6) 0; border-bottom: 1px solid var(--ivory-line); }
+.mkt-row:last-child { border-bottom: 0; }
+.mkt-cover { width: 48px; height: 85px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--sage-200); flex: none; background: var(--ivory-2); }
+.mkt-what { flex: 1; min-width: 0; display: grid; gap: var(--space-1); }
+.mkt-file { overflow-wrap: anywhere; }
+.mkt-status { flex: none; }
+.mkt-status.warn { border-color: var(--warn); }
+.mkt-status.bad { border-color: var(--bad); }
+.mkt-accounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); margin-bottom: var(--space-4); }
+.mkt-account { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.mkt-account ul { margin: 0; padding-left: var(--space-9); display: grid; gap: var(--space-2); }
+.mkt-account .chip { justify-self: start; }
+.mkt-account .chip.good { color: var(--good); }
+.mkt-doc { color: var(--gold-deep); }
+.mkt-swatches { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8); margin: var(--space-4) 0; font-size: var(--text-sm); }
+.mkt-swatch { display: inline-flex; align-items: center; gap: var(--space-3); }
+.mkt-swatch i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--sage-200); }
+@media (max-width: 760px) {
+  .mkt-accounts { grid-template-columns: 1fr; }
+  .mkt-row { flex-wrap: wrap; align-items: flex-start; }
+  .mkt-what { flex-basis: calc(100% - 64px); }
+  .mkt-status { margin-left: 64px; white-space: normal; }
+  .mkt table.table { min-width: 0; }
+}
