@@ -230,3 +230,26 @@ test("mission control is one page", async ({ page }) => {
   await expect(page.locator(".section-tabs button", { hasText: "Career Studio" })).toHaveCount(0);
   await page.screenshot({ path: join(OUT, "desktop-one-page.png") });
 });
+
+// Tutorial (Khaneil, Dec 21): the left pane's Tutorial walks the real screens; it changes nothing.
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`tutorial ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await open(page);
+    if (label === "desktop") await page.getByRole("button", { name: "Tutorial: how to use Atlas" }).click();
+    else {
+      await page.getByRole("button", { name: "More sections" }).click();
+      await page.locator(".more-list button", { hasText: "Tutorial" }).first().click();
+    }
+    const dialog = page.getByRole("dialog").filter({ hasText: "Tutorial ·" });
+    await expect(dialog).toContainText("Welcome to Atlas");
+    await page.keyboard.press("ArrowRight");
+    await settle(page, 2);
+    await expect(dialog).toContainText("Say what you want done");
+    await page.screenshot({ path: join(OUT, `${label}-tutorial-ask.png`) });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+}
