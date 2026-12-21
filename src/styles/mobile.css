@@ -181,18 +181,13 @@
 }
 
 /* ── Phone tab bar: four tabs and More, no sideways scrolling ── */
-.ci-short { display: none; }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   .sidebar.phone-tabs { overflow: visible; justify-content: space-around; }
   .phone-tabs .nav-item { flex: 1 1 0; min-width: 0; }
   .phone-tabs .nav-item span:not(.badge) { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .nav-item .badge.warn { background: var(--bad); }
 
-  /* The CI pill stays in the header on a phone, with a short label. */
-  .header .ci-pill { display: inline-flex; padding: 5px 9px; font-size: 11px; white-space: nowrap; flex: none; }
-  .header .ci-pill .ci-long { display: none; }
-  .header .ci-pill .ci-short { display: inline; }
-  .live-pill .live-last { display: none; }
+  /* The status button stays in the header on a phone, as a dot and a count (status-menu.css). */
   .header .brand-mark { flex: none; }
 
   .more-scrim { inset: 0; z-index: 40; }

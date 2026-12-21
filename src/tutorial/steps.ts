@@ -58,7 +58,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     id: "search",
     title: "6. Find anything",
     body: "Search agents, projects, repositories and buildings. \u2318K jumps here from anywhere, and \u2318\u21e7K opens Ask Atlas.",
-    target: ["label.search"],
+    target: ["label.search", ".search-open"],
   },
   {
     id: "safety",

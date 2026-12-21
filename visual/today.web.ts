@@ -292,3 +292,34 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await page.screenshot({ path: join(OUT, `${label}-ask-more-options.png`) });
   });
 }
+
+// A tidy header (Khaneil, Dec 21): switch, search, Ask, Needs you and one status menu.
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`tidy header ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const header = page.locator(".header");
+    await expect(header.getByRole("button", { name: "Refresh GitHub data" })).toHaveCount(0);
+    const status = header.getByRole("button", { name: /^Status: / });
+    await expect(status).toBeVisible();
+    const box = await status.boundingBox();
+    expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: join(OUT, `${label}-header.png`), clip: { x: 0, y: 0, width, height: 80 } });
+    await status.click();
+    const menu = page.getByRole("dialog", { name: "Atlas status" });
+    await expect(menu).toContainText("CI");
+    await expect(menu.getByRole("button", { name: "Refresh GitHub data" })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Open the Atlas Showcase" })).toBeVisible();
+    await page.screenshot({ path: join(OUT, `${label}-status-menu.png`) });
+    await menu.getByRole("button", { name: "Start" }).click();
+    await expect(page.getByRole("dialog").filter({ hasText: "Tutorial ·" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    if (label === "iphone") {
+      await header.getByRole("button", { name: "Search" }).click();
+      await expect(header.getByRole("textbox", { name: "Search" })).toBeFocused();
+      await page.screenshot({ path: join(OUT, `${label}-header-search.png`), clip: { x: 0, y: 0, width, height: 80 } });
+    }
+  });
+}

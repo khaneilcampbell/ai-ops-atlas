@@ -15,7 +15,8 @@ import { ViewSwitch } from "./components/ViewSwitch";
 import { MapView } from "./views/Map";
 import { useAutoPush } from "./usage/sync";
 import { useLiveFeed } from "./live/feed";
-import { LivePill } from "./components/LivePill";
+import { StatusMenu } from "./components/StatusMenu";
+import "./styles/status-menu.css";
 import { UpdateButton } from "./components/UpdateButton";
 import { VaultLockedPill } from "./components/VaultGate";
 import { PHONE_QUERY, useMedia } from "./lib/media";
@@ -199,34 +200,26 @@ export default function App() {
         </div>
         <div className="spacer" />
         <ViewSwitch badge={attention.length + alerts.length} />
-        <GlobalSearch />
+        <GlobalSearch phone={phone} />
         <button type="button" className="mc-open" onClick={() => openMissionControl()} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
-          Ask<span className="mc-open-long"> Atlas</span>
+          Ask<span className="mc-open-long">{"\u00a0"}Atlas</span>
         </button>
         {!phone && <NeedsYouButton count={needs.count} onOpen={() => setNeedsOpen((o) => !o)} />}
-        <button type="button" className="mc-open showcase-open" onClick={() => setShowcase(true)} title="Showcase: a read-only tour of Atlas" aria-label="Open the Atlas Showcase">
-          <Icon name="play" size={12} /><span className="showcase-open-long">Showcase</span>
-        </button>
-        <div className={`refresh${syncFailing ? " sync-failing" : ""}`} title={syncTitle}>
-          <button className="icon-btn" onClick={() => void refresh(true)} aria-label="Refresh GitHub data" disabled={refreshing}>
-            <Icon name="refresh" size={16} className={refreshing ? "spin" : undefined} />
-          </button>
-          <span className="sync-evidence"><b>{refreshing ? "Refreshing…" : lastFetched ? `Latest ${relative(lastFetched)}` : "Not synced"}</b><small>{syncFailing ? `${sync.failing.length}/${trackedRepositories.size} failed to sync` : `${loadedRepositories}/${trackedRepositories.size} repositories loaded`}</small></span>
-        </div>
-        {platform !== "Desktop" && <span className="platform-label" title={platform === "Local preview" ? "Local preview · public GitHub data only. Private repository access is configured in the desktop app or hosted server." : `${platform} · connection settings apply to this version`}>{platform}</span>}
-        <LivePill />
         <AlertPill open={alerts} />
         <VaultLockedPill />
         <UpdateButton />
-        <button
-          className={`pill-mode ci-pill ${ci.failing.length ? "bad" : ci.checked ? "good" : ""}`}
-          onClick={() => setView("overview")}
-          title={ci.failing.length ? `CI failing on ${ci.failing.join(", ")}. Open Mission Control.` : ci.checked ? `CI passing on ${ci.passing} of ${ci.checked} repositories with checks. Open Mission Control.` : "CI not checked yet. Open Mission Control."}
-        >
-          <span className="dot" />
-          <span className="ci-long">{ci.failing.length ? `CI ${ci.failing.length} failing` : ci.checked ? `CI ${ci.passing}/${ci.checked} passing` : "CI not checked"}</span>
-          <span className="ci-short" aria-hidden>{ci.failing.length ? `${ci.failing.length} failing` : ci.checked ? "CI ok" : "CI –"}</span>
-        </button>
+        {/* A tidy header (Khaneil, Dec 21): CI, live, sync, Showcase and the tutorial in one status menu. */}
+        <StatusMenu
+          ci={ci}
+          sync={{ text: refreshing ? "Refreshing…" : lastFetched ? `Synced ${relative(lastFetched)}` : "Not synced", coverage: syncFailing ? `${sync.failing.length} of ${trackedRepositories.size} repositories failed to sync` : `${loadedRepositories} of ${trackedRepositories.size} repositories`, failing: sync.failing.length, title: syncTitle }}
+          refreshing={refreshing}
+          platform={platform}
+          compact={phone}
+          onRefresh={() => void refresh(true)}
+          onOpenCI={() => setView("overview")}
+          onShowcase={() => setShowcase(true)}
+          onTutorial={() => setTutorial(true)}
+        />
       </header>
 
       {phone ? (
@@ -422,9 +415,14 @@ function PhoneNav({ attention, status, needs }: { attention: number; status: Pho
 
 const CORE_WORDS = ["intelligence core", "intelligence", "core", "command center", "scenario", "learning", "incident", "dispatch", "strategy meeting", "executive"];
 
-function GlobalSearch() {
+function GlobalSearch({ phone = false }: { phone?: boolean }) {
   const { catalog, repos, uncataloged, filters, setFilters, select, setView, view } = useAtlas();
   const [open, setOpen] = useState(false);
+  // On a phone the box was too narrow to read (Dec 21): a search button opens it across the bar.
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (expanded) input.current?.focus();
+  }, [expanded]);
   const input = useRef<HTMLInputElement>(null);
   const q = filters.query;
 
@@ -465,7 +463,12 @@ function GlobalSearch() {
   const showPopover = open && q.trim() && view !== "agents" && view !== "repos" && view !== "grid";
 
   return (
-    <div style={{ position: "relative" }}>
+    <div style={phone ? undefined : { position: "relative" }} className={phone ? `search-phone${expanded || q ? " expanded" : ""}` : undefined}>
+      {phone && !(expanded || q) && (
+        <button type="button" className="icon-btn search-open" aria-label="Search" onClick={() => setExpanded(true)}>
+          <Icon name="search" size={17} />
+        </button>
+      )}
       <label className="search">
         <Icon name="search" size={15} />
         <input
@@ -474,7 +477,7 @@ function GlobalSearch() {
           placeholder="Search agents, repos, frameworks"
           onChange={(e) => setFilters({ query: e.target.value })}
           onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onBlur={() => setTimeout(() => { setOpen(false); setExpanded(false); }, 150)}
           onKeyDown={(e) => {
             if (e.key === "Escape") setFilters({ query: "" });
             if (e.key === "Enter" && results[0]) pick(results[0]);

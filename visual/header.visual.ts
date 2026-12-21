@@ -2,23 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 import { check, openAtlas, settle } from "./atlas";
 
 /**
- * The top bar at the widths people use. The plain web build shows fewer pills than the Mac app,
- * so `desktopChrome` adds what the Mac app adds (traffic-light padding, a live pill with a long
- * status, and a long CI status) to check the crowded case too.
+ * The top bar at the widths people use. Since Dec 21 CI, live, sync, Showcase and the tutorial sit in
+ * one status menu, so `desktopChrome` adds the Mac app's traffic-light padding and the status
+ * button's longest label to check the crowded case too.
  */
 async function desktopChrome(page: Page, mac = true) {
   await page.evaluate((mac) => {
     if (mac) document.documentElement.classList.add("mac-app");
-    const header = document.querySelector(".header")!;
-    // The Mac app shows no platform label: "Desktop" told Khaneil nothing they did not know.
-    const platform = header.querySelector(".platform-label");
-    const live = document.createElement("span");
-    live.className = "live-pill live";
-    live.innerHTML = '<span class="dot"></span>Live<span class="live-last">Merge flow failed · ai-ops-atlas</span>';
-    (platform ?? header.querySelector(".pill-mode"))!.after(live);
-    platform?.remove();
-    const mode = header.querySelector(".pill-mode");
-    if (mode) { for (const node of mode.childNodes) if (node.nodeType === Node.TEXT_NODE) node.textContent = "CI 10/11 passing"; }
+    // The crowded case: the status button with its longest label (CI, sync and live all need a look).
+    const label = document.querySelector(".header .status-menu-btn span:not(.dot):not([aria-hidden])");
+    if (label) label.textContent = "3 need a look";
   }, mac);
   await settle(page, 1);
 }
