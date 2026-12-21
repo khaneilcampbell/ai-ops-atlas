@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import * as yaml from "js-yaml";
 import { describe, expect, it } from "vitest";
-import { agentBlocks, agentChange, changedAgents, isManifest, judge, refreshUrl, REFRESH_PATH, send } from "./refresh.mjs";
+import { agentBlocks, agentChange, changedAgents, isManifest, judge, MAX_ATTEMPTS, refreshUrl, REFRESH_PATH, retryable, send } from "./refresh.mjs";
 
 const KEY = "k".repeat(40);
 const env = { ATLAS_SITE_URL: "https://atlas.example", ATLAS_LIBRARY_REFRESH_TOKEN: KEY };
@@ -66,6 +66,41 @@ describe("asking Atlas to refresh", () => {
     expect(judge({ url: "u", token: "t", status: 401, body: {} })).toMatchObject({ ok: false });
     expect(judge({ url: "u", token: "t", status: 200, body: { state: "waiting", line: "Cap reached." } })).toEqual({ ok: true, state: "waiting", line: "Cap reached." });
     expect(judge({ url: "u", token: "t", status: 200, body: {} })).toMatchObject({ ok: false });
+  });
+
+  it("waits out the Pages deploy: retries a bare 405 from the old site, then takes Atlas's answer", async () => {
+    const answers = [
+      new Response("Method Not Allowed", { status: 405 }),
+      new Response("", { status: 503 }),
+      new Response(JSON.stringify({ state: "started", line: "Started." }), { status: 200 }),
+    ];
+    const waits = [];
+    let calls = 0;
+    const out = await send(env, { agents: ["b"], setup: [] }, COMMIT, async () => answers[calls++], async (ms) => waits.push(ms));
+    expect(calls).toBe(3);
+    expect(waits).toEqual([30_000, 30_000]);
+    expect(out).toMatchObject({ ok: true, state: "started" });
+  });
+
+  it("never retries Atlas's own answers, and gives up after the last attempt", async () => {
+    let calls = 0;
+    const refused = await send(env, { agents: ["b"], setup: [] }, COMMIT, async () => {
+      calls++;
+      return new Response(JSON.stringify({ message: "Wrong key." }), { status: 401 });
+    }, async () => {});
+    expect(calls).toBe(1);
+    expect(refused).toMatchObject({ ok: false, state: "failed" });
+    expect(retryable({ status: 405, body: { message: "Use POST." } })).toBe(false);
+    expect(retryable({ status: 404, body: null })).toBe(true);
+    expect(retryable({ status: 200, body: { state: "started" } })).toBe(false);
+
+    calls = 0;
+    const gone = await send(env, { agents: ["b"], setup: [] }, COMMIT, async () => {
+      calls++;
+      return new Response("", { status: 405 });
+    }, async () => {});
+    expect(calls).toBe(MAX_ATTEMPTS);
+    expect(gone).toMatchObject({ ok: false, state: "failed", line: "Atlas answered 405." });
   });
 
   it("only goes to an https site address", () => {
