@@ -20,8 +20,6 @@ import {
 // work they review, and conditional nodes that run only when a review ended a certain way.
 
 const KEY = /^[a-z][a-z0-9-]{1,39}$/;
-/** Same rule as atlas.missions_template_check (migration 0025): CLOUD-001, PRODUCT-INTEL-001. */
-export const TEMPLATE_CODE = /^[A-Z]+(-[A-Z]+)*-\d{3}$/;
 const KINDS: readonly NodeKind[] = [
   "work",
   "review",
