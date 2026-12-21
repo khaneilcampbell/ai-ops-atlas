@@ -138,6 +138,19 @@ for (const width of [1512, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await form.screenshot({ path: join(OUT, `form-cloud-${width}.png`) });
     await cloud.click();
+    // The two CrewAI crews on the Oracle worker (Khaneil, 2026-12-21): Leila's six specialists, Andre + Connor.
+    for (const [name, step, file] of [
+      ["Operation Product Intelligence", "Leila's six specialists research a product niche", "form-product-intel"],
+      ["Operation Crew Health", "Andre with Connor", "form-crew-health"],
+    ] as const) {
+      const chip = form.getByRole("button", { name });
+      await chip.click();
+      await expect(form).toContainText("no decisions after you start it");
+      await expect(form).toContainText(step);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await form.screenshot({ path: join(OUT, `${file}-${width}.png`) });
+      await chip.click();
+    }
     // Every new mission names the goal it serves, or says why it serves none (cohesion P0, 2026-12-14).
     const plan = form.getByRole("button", { name: "Plan mission" });
     await expect(form).toContainText("Goal it serves");

@@ -20,6 +20,8 @@ import {
 // work they review, and conditional nodes that run only when a review ended a certain way.
 
 const KEY = /^[a-z][a-z0-9-]{1,39}$/;
+/** Same rule as atlas.missions_template_check (migration 0025): CLOUD-001, PRODUCT-INTEL-001. */
+export const TEMPLATE_CODE = /^[A-Z]+(-[A-Z]+)*-\d{3}$/;
 const KINDS: readonly NodeKind[] = [
   "work",
   "review",
@@ -64,7 +66,7 @@ export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
     problems.push("Unknown plan schema.");
   if (
     raw.template !== null &&
-    (typeof raw.template !== "string" || !/^[A-Z]+-\d{3}$/.test(raw.template))
+    (typeof raw.template !== "string" || !TEMPLATE_CODE.test(raw.template))
   )
     problems.push("Bad template id.");
   if (
