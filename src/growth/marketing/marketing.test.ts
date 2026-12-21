@@ -195,27 +195,37 @@ describe("Aire District (ATLAS-COM-002)", () => {
     expect(AIRE_DISTRICT.products.some((p) => p.id === "ns-001")).toBe(false);
   });
 
-  it("AD-001: five QA-passed files approved by Khaneil (bound to each file), none publishable yet", () => {
+  it("AD-001: 14 QA-passed files; V001 and V003 approved (bound to each file), 12 clips waiting on Khaneil", () => {
     const c = CAMPAIGNS.find((x) => x.id === "AD-001")!;
     expect(c.brand).toBe("Aire District");
     expect(CAMPAIGNS[0].id).toBe("MKT-001");
-    expect(summarize(c)).toMatchObject({ packages: 5, waitingOnFounder: 0, published: 0, budgetUsd: 0, spendUsd: 0, byStage: { scheduled: 5 } });
-    expect(new Set(c.packages.map((p) => p.sha256)).size).toBe(5);
+    expect(summarize(c)).toMatchObject({ packages: 14, waitingOnFounder: 12, published: 0, budgetUsd: 0, spendUsd: 0, byStage: { scheduled: 2, founder_approval: 12 } });
+    expect(new Set(c.packages.map((p) => p.sha256)).size).toBe(14);
+    // V002, V004 and V005 were replaced by the before/after clips V006-V008: no stale package stays.
+    expect(c.packages.some((p) => ["AD-V002", "AD-V004", "AD-V005"].includes(p.id))).toBe(false);
+    // Four posts a week: no two packages share a day.
+    expect(new Set(c.packages.map((p) => p.slot?.slice(0, 10))).size).toBe(14);
     for (const p of c.packages as CampaignPackage[]) {
       expect(p.qa?.passed && p.qa.sha256 === p.sha256).toBe(true);
-      expect(p.approval).toMatchObject({ sha256: p.sha256, by: "Khaneil" });
       expect(p.aiAssisted).toBe(true);
       expect(p.durationS >= 10 && p.durationS <= 30).toBe(true);
       expect(contentProblems(`${p.title} ${p.hook} ${p.cta}`)).toEqual([]);
-      // No account is connected, so the only path is Khaneil posting by hand from the package.
-      expect(canPublish(input({ pkg: p, connection: notConnected("tiktok") })).mode).toBe("manual");
-      // Approval is Khaneil's alone and binds the exact file: a re-render drops back for a new one.
-      const pending = { ...p, stage: "founder_approval" as const, approval: null };
-      expect(advance(pending, "scheduled", CLAIRE, AT).ok).toBe(false);
-      const ok = advance(pending, "scheduled", KHANEIL, AT);
-      expect(ok.ok && ok.pkg.approval?.sha256).toBe(p.sha256);
+      if (p.stage === "scheduled") {
+        expect(p.approval).toMatchObject({ sha256: p.sha256, by: "Khaneil" });
+        // No account is connected, so the only path is Khaneil posting by hand from the package.
+        expect(canPublish(input({ pkg: p, connection: notConnected("tiktok") })).mode).toBe("manual");
+      } else {
+        expect(p.stage).toBe("founder_approval");
+        expect(p.approval).toBeNull();
+        expect(canPublish(input({ pkg: p, connection: notConnected("tiktok") })).mode).toBe("blocked");
+        // Approval is Khaneil's alone and binds the exact file.
+        expect(advance(p, "scheduled", CLAIRE, AT).ok).toBe(false);
+        const ok = advance(p, "scheduled", KHANEIL, AT);
+        expect(ok.ok && ok.pkg.approval?.sha256).toBe(p.sha256);
+      }
     }
   });
+
 });
 
 describe("measurements", () => {
