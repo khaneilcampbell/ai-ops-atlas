@@ -1,0 +1,47 @@
+# Library agent refresh (ops/library-refresh, docs/agent-work-report-standard.md §4). Khaneil,
+# 2026-12-21: "update files automatically when changes involve the agents". After a push to main
+# that adds, changes or removes an agent, asks the Atlas site to rebuild every agent's Library files
+# now instead of at the 9 PM run. One POST to /api/hooks/library-refresh with its own key, which
+# opens that route only. No model call, no spend; one n8n execution per refresh, capped by the site.
+name: Library agent refresh
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "catalog/**"
+      - "src/catalog/essentialRoles.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: library-agent-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Fetch the commit before this push
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ "$BEFORE_SHA" =~ ^[0-9a-f]{40}$ && ! "$BEFORE_SHA" =~ ^0+$ ]]; then
+            git fetch --no-tags --depth=1 origin "$BEFORE_SHA" || echo "Could not fetch $BEFORE_SHA; comparing with the parent commit."
+          fi
+      - name: Ask Atlas to refresh the agents' Library files
+        env:
+          ATLAS_SITE_URL: ${{ vars.ATLAS_SITE_URL || 'https://ai-ops-atlas.pages.dev' }}
+          ATLAS_LIBRARY_REFRESH_TOKEN: ${{ secrets.ATLAS_LIBRARY_REFRESH_TOKEN }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          if ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then export BEFORE_SHA=""; fi
+          node ops/library-refresh/refresh.mjs

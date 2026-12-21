@@ -1570,9 +1570,9 @@ agents:
     model: None (plain code, no AI step)
     runtime: n8n Cloud
     status: active
-    trigger: 'Published n8n workflow: daily at each agent''s report time (20 times from 8:30am to 9pm New York, catalog/workspace/self-reports.yaml), or run by hand, or Run now in Atlas (signed start)'
+    trigger: 'Published n8n workflow: daily at 9pm New York (every agent reports), or run by hand, or Run now in Atlas (signed start), or by itself after a push to main that changes an agent (Library agent refresh, once ATLAS_LIBRARY_REFRESH_TOKEN is set)'
     source: catalog/workspace/self-reports.yaml
-    last_run: 2026-12-10T22:28:51Z
+    last_run: 2026-12-21T02:00:31Z
     history:
       - at: 2026-11-22
         event: 'Built at Khaneil''s request as an unpublished n8n draft. Hand runs 902 and 903 reported all 17 agents (818 runs seen, 11 failed, 18 recommendations), filled the Sheet and added the PDF and spreadsheet to the Output Library (run 903 added version 2 of each, no duplicates)'
@@ -1590,9 +1590,13 @@ agents:
         event: 'From about 07:00 UTC Atlas refused every run batch that named a goal (HTTP 400, a goal lookup sent its codes in a format the live database driver could not read). The workflow stayed green, so runs stopped reaching the Agents and Operational Intelligence views. Incident: docs/operations/incidents/2026-12-07-run-recorder.md'
       - at: 2026-12-10
         event: 'Fixed and backfilled (PR #687). Hand run 2915 recorded 930 missed runs from Dec 7 to Dec 10 in 11 batches, none refused, no duplicates. Khaneil approved adding Stop If Atlas Refused after Append Run Log, so a refused batch now fails the run and the error workflow alerts; published n8n version 0f2bfd81'
+      - at: 2026-12-21
+        event: 'Checked in n8n: since Dec 15 it runs once a day at 9pm New York (runs 3379 to 3611, all succeeded), so the trigger now says so. Library agent refresh added at Khaneil''s request: a push to main that changes an agent starts this workflow through its signed Atlas Start, so the agents'' Library files are rebuilt right away (docs/agent-work-report-standard.md §4). Not live until ATLAS_LIBRARY_REFRESH_TOKEN is set on the site and in the repository'
     links:
       - label: 'n8n workflow: Data Intelligence · Agent Self-Reports'
         url: https://khancam15.app.n8n.cloud/workflow/SBtrX3tY3OKT8qzn
+      - label: 'GitHub workflow: Library agent refresh (after a push to main that changes an agent, asks Atlas to start this workflow now)'
+        url: https://github.com/khaneilcampbell/ai-ops-atlas/blob/main/.github/workflows/library-agent-refresh.yml
       - label: Self-reports sheet
         url: https://docs.google.com/spreadsheets/d/1IJPNjdqPJ2OLhHZ_HI-pgai2dtPplq9oCx1Qw3DlR4s/edit
     permissions:

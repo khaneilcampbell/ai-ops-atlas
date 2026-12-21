@@ -1,0 +1,1 @@
+- 2026-12-21 · When a change to main adds, changes or removes an agent, Atlas now rebuilds every agent's Library reports right away instead of waiting for the 9 PM run (once the refresh key is set) (#PR)
