@@ -152,6 +152,17 @@ describe("assignments are checked against real capability", () => {
   });
 });
 
+describe("ready-made templates", () => {
+  // Every template's plan passes the plan check, so a multi-word code (PRODUCT-INTEL-001) isn't refused as
+  // "Bad template id" while the database accepts it (migration 0025).
+  it("each builds a plan that parses", () => {
+    for (const [code, t] of Object.entries(TEMPLATES)) {
+      const parsed = parseMissionPlan(t.build());
+      expect(parsed.ok ? [] : parsed.problems, code).toEqual([]);
+    }
+  });
+});
+
 describe("governance of the strategy record", () => {
   it("a submitted strategy is ignored and worked out again by Atlas", () => {
     const p = planned("Research the market and competitors for a consumer tech accessory.");

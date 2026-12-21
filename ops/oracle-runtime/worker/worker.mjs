@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { review } from "./jobs/operations-review.mjs";
 import { CREW_PYTHON, runCrew, toReport } from "./jobs/product-intelligence.mjs";
+import { repoHealth } from "./jobs/repo-health.mjs";
 import { sample } from "./metrics.mjs";
 
 export const VERSION = "atlas-runtime-worker/1";
@@ -35,6 +36,8 @@ export const JOBS = {
     const ctx = await api("context", { job_id: job.job_id });
     return toReport(await runCrew({ job, context: ctx }, { timeoutMs: meta.budgetMs ?? MAX_JOB_MS }));
   },
+  // ENG-REPO-001: Samuel's repository health report. The site reads GitHub and makes the one Claude call.
+  "engineering.repo_health": repoHealth,
 };
 
 export function config(env) {
