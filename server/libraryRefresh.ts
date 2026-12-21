@@ -3,7 +3,9 @@
 //
 // After a push to main that adds, changes or removes an agent in the catalog, the GitHub workflow
 // .github/workflows/library-agent-refresh.yml posts the commit and the agent ids here with its own
-// key, ATLAS_LIBRARY_REFRESH_TOKEN, which opens this route and nothing else. The site:
+// key. That is the mission heartbeat's key, ATLAS_MISSION_TICK_TOKEN, already set on the site and in
+// the repository (Khaneil, 2026-12-21: reuse a key that exists), or ATLAS_LIBRARY_REFRESH_TOKEN if a
+// separate one is ever set. Either way the key can only reach this route and mission-tick. The site:
 // 1. records the change once per commit (D1 `library_agent_changes`), so a re-run is a duplicate;
 // 2. starts the Agent Self-Reports workflow through the signed-start allow-list (server/n8nStart.ts),
 //    as a hand run, which rebuilds every agent's PDF, workbook and JSON in the Library from the
@@ -17,8 +19,10 @@ import { reply } from "./http";
 import type { StartAnswer } from "../src/n8n/startable";
 
 export interface LibraryRefreshEnv extends StartEnv {
-  /** The GitHub workflow's key for this route. At least 32 characters. */
+  /** A separate key for this route, if ever set. At least 32 characters. */
   ATLAS_LIBRARY_REFRESH_TOKEN?: string;
+  /** The mission heartbeat's key, reused for this route. */
+  ATLAS_MISSION_TICK_TOKEN?: string;
 }
 
 export type RefreshState = "started" | "waiting" | "duplicate";
@@ -71,7 +75,7 @@ const named = (agents: string[], setup: string[]) => {
 };
 
 export async function libraryRefresh(req: Request, env: LibraryRefreshEnv, fetcher: Fetcher = fetch, now = Date.now()): Promise<Response> {
-  if (!bearerOk(req, env.ATLAS_LIBRARY_REFRESH_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_LIBRARY_REFRESH_TOKEN." });
+  if (!bearerOk(req, env.ATLAS_LIBRARY_REFRESH_TOKEN) && !bearerOk(req, env.ATLAS_MISSION_TICK_TOKEN)) return reply(401, { message: "The key doesn't match the site's ATLAS_MISSION_TICK_TOKEN (or ATLAS_LIBRARY_REFRESH_TOKEN)." });
   if (!env.LIVE) return reply(503, { message: "The Atlas database isn't connected to the site." });
   const text = await req.text();
   if (text.length > MAX_BODY) return reply(413, { message: "Too large." });

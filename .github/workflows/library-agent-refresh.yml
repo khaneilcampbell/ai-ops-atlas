@@ -1,8 +1,8 @@
 # Library agent refresh (ops/library-refresh, docs/agent-work-report-standard.md §4). Khaneil,
 # 2026-12-21: "update files automatically when changes involve the agents". After a push to main
 # that adds, changes or removes an agent, asks the Atlas site to rebuild every agent's Library files
-# now instead of at the 9 PM run. One POST to /api/hooks/library-refresh with its own key, which
-# opens that route only. No model call, no spend; one n8n execution per refresh, capped by the site.
+# now instead of at the 9 PM run. One POST to /api/hooks/library-refresh with the mission heartbeat's
+# key (already a repository secret and a Pages secret), which opens only that route and mission-tick. No model call, no spend; one n8n execution per refresh, capped by the site.
 name: Library agent refresh
 
 on:
@@ -39,7 +39,7 @@ jobs:
       - name: Ask Atlas to refresh the agents' Library files
         env:
           ATLAS_SITE_URL: ${{ vars.ATLAS_SITE_URL || 'https://ai-ops-atlas.pages.dev' }}
-          ATLAS_LIBRARY_REFRESH_TOKEN: ${{ secrets.ATLAS_LIBRARY_REFRESH_TOKEN }}
+          ATLAS_LIBRARY_REFRESH_TOKEN: ${{ secrets.ATLAS_LIBRARY_REFRESH_TOKEN || secrets.ATLAS_MISSION_TICK_TOKEN }}
           BEFORE_SHA: ${{ github.event.before }}
           AFTER_SHA: ${{ github.sha }}
         run: |

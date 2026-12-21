@@ -3,8 +3,8 @@
 // touches the agent catalog. It works out which agents changed between the two commits and, when any
 // did, asks the Atlas site to rebuild the agents' Library files now instead of at the 9 PM run.
 //
-// One POST to /api/hooks/library-refresh with its own key (ATLAS_LIBRARY_REFRESH_TOKEN), which opens
-// that route only. The site records the change and starts the Agent Self-Reports workflow through
+// One POST to /api/hooks/library-refresh with the key the workflow passes as ATLAS_LIBRARY_REFRESH_TOKEN
+// (the mission heartbeat's ATLAS_MISSION_TICK_TOKEN, reused), which opens only that route and mission-tick. The site records the change and starts the Agent Self-Reports workflow through
 // its signed-start allow-list (daily caps and the emergency stop apply). No model call, no spend.
 // Not set up yet reads as "skipped", never as a pass. Plain Node, no packages.
 
@@ -97,12 +97,12 @@ export function agentChange(paths, readAt) {
 
 /** What one answer means. `ok` false fails the workflow run, so GitHub emails Khaneil. */
 export function judge({ url, token, status, body }) {
-  if (!url || !token) return { ok: true, state: "skipped", line: "Not set up: the ATLAS_LIBRARY_REFRESH_TOKEN secret is missing from this repository (and must match the site). Nothing was sent; the 9 PM run still rebuilds the files." };
+  if (!url || !token) return { ok: true, state: "skipped", line: "Not set up: the ATLAS_MISSION_TICK_TOKEN repository secret is missing (and must match the site). Nothing was sent; the 9 PM run still rebuilds the files." };
   const said = typeof body?.line === "string" ? body.line.slice(0, 300) : typeof body?.message === "string" ? body.message.slice(0, 300) : "";
   if (status === 200 && body?.state === "started") return { ok: true, state: "started", line: said || "Atlas started the Library rebuild." };
   if (status === 200 && body?.state === "waiting") return { ok: true, state: "waiting", line: said || "Atlas recorded the change; the 9 PM run rebuilds the files." };
   if (status === 200 && body?.state === "duplicate") return { ok: true, state: "duplicate", line: said || "Atlas already had this change." };
-  if (status === 401) return { ok: false, state: "failed", line: `Atlas refused the key (401). The repository secret and the site's ATLAS_LIBRARY_REFRESH_TOKEN don't match. ${said}`.trim() };
+  if (status === 401) return { ok: false, state: "failed", line: `Atlas refused the key (401). The repository secret and the site's ATLAS_MISSION_TICK_TOKEN don't match. ${said}`.trim() };
   if (status === 0) return { ok: false, state: "failed", line: "The Atlas site didn't answer in time." };
   return { ok: false, state: "failed", line: `Atlas answered ${status}. ${said}`.trim() };
 }

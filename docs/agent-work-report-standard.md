@@ -67,7 +67,7 @@ right away instead of waiting for the 9 PM run.
 | Step | What happens | Where |
 | --- | --- | --- |
 | 1. Notice | After every push to `main` that touches `catalog/**` or `src/catalog/essentialRoles.ts`, a GitHub workflow compares each agent's catalog entry before and after. Any added, changed or removed agent, or a change to an agent setup file (report times, workspace, buildings, skills, charter, essential roles), counts. Edits that touch no agent (a project's fields, the README, the schema) do not. | `.github/workflows/library-agent-refresh.yml`, `ops/library-refresh/refresh.mjs` |
-| 2. Ask | It posts the commit and the agent ids to `POST /api/hooks/library-refresh` with its own key, `ATLAS_LIBRARY_REFRESH_TOKEN`, which opens that route and nothing else. | `server/libraryRefresh.ts` |
+| 2. Ask | It posts the commit and the agent ids to `POST /api/hooks/library-refresh` with the mission heartbeat's key, `ATLAS_MISSION_TICK_TOKEN`, which is already a Pages secret and a repository secret. That key opens only this route and `/api/hooks/mission-tick`. | `server/libraryRefresh.ts` |
 | 3. Record | The site records the change once per commit (D1 `library_agent_changes`, kept 90 days). A re-run of the same push starts nothing. | same |
 | 4. Rebuild | The site starts the Agent Self-Reports workflow through its signed Atlas Start (`self-reports` in `src/n8n/startable.ts`). A signed start is a hand run, so every agent's PDF, Excel workbook and JSON are rebuilt from the catalog on `main` and filed as new versions of the same Library outputs. | n8n `SBtrX3tY3OKT8qzn` |
 
@@ -77,9 +77,9 @@ stays recorded, the GitHub run says why, and the 9 PM run rebuilds the files as 
 is called; each refresh is one n8n execution. Changes made in the app (profile text, switches) are not
 pushes to `main` and are picked up by the 9 PM run.
 
-Setup (once, by Khaneil): make a key with `openssl rand -hex 24 | pbcopy`, save it as the Pages
-secret `ATLAS_LIBRARY_REFRESH_TOKEN` (Production, then redeploy) and as a repository secret with the
-same name. Until both are set the GitHub run says "Not set up" and nothing is sent.
+Setup: none. Khaneil, 2026-12-21, asked to reuse a key that already exists, so the rule uses the
+mission heartbeat's key, set on the site and in the repository since Dec 15. A separate key can be
+set later as `ATLAS_LIBRARY_REFRESH_TOKEN` in both places; the site and the workflow then use it.
 
 ## Adding an agent
 

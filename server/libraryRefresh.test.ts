@@ -66,6 +66,12 @@ describe("Library agent refresh rule", () => {
     expect((await libraryRefresh(post(body(), "x".repeat(40)), env(), started(), NOW)).status).toBe(401);
     expect((await libraryRefresh(post(body(), null), env(), started(), NOW)).status).toBe(401);
     expect((await libraryRefresh(post(body(), KEY), env({ ATLAS_LIBRARY_REFRESH_TOKEN: undefined }), started(), NOW)).status).toBe(401);
+  });
+
+  it("takes the mission heartbeat's existing key, so no new secret is needed", async () => {
+    const tick = "t".repeat(40);
+    const res = await libraryRefresh(post(body(), tick), env({ ATLAS_LIBRARY_REFRESH_TOKEN: undefined, ATLAS_MISSION_TICK_TOKEN: tick }), started(), NOW);
+    expect((await res.json()).state).toBe("started");
     expect((await libraryRefresh(post(body({ commit: "main" })), env(), started(), NOW)).status).toBe(400);
     expect((await libraryRefresh(post(body({ agents: ["Not An Id"] })), env(), started(), NOW)).status).toBe(400);
     expect((await libraryRefresh(post(body({ agents: [], setup: [] })), env(), started(), NOW)).status).toBe(400);
