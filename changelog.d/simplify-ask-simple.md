@@ -1,0 +1,1 @@
+- 2026-12-21 · Ask Atlas is one simple box now: type what you want and press Plan it. Modes, autonomy and budget are under "More options", set as before (#PR)

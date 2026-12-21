@@ -125,6 +125,8 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     const palette = page.getByRole("dialog", { name: "Atlas Mission Control" });
     await expect(palette).toBeVisible();
     await expect(palette).toContainText("Research three competitors for night-scene prints this week");
+    // The modes sit behind More options (one simple Ask box, Dec 21).
+    await palette.getByRole("button", { name: /More options/ }).click();
     await expect(palette.getByRole("tab", { name: "Execute" })).toHaveAttribute("aria-selected", "true");
     await page.screenshot({ path: join(OUT, `${label}-ask-planned.png`) });
     await page.keyboard.press("Escape");
@@ -265,5 +267,28 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await expect(page.getByRole("heading", { name: "Today's briefing" })).toBeVisible({ timeout: 30_000 });
     await settle(page, 2);
     await page.screenshot({ path: join(OUT, `${label}-opens-on-mission.png`) });
+  });
+}
+
+// One simple Ask box (Khaneil, Dec 21): the box first, settings behind More options, nothing changed.
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`simple ask ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await page.keyboard.press("Control+Shift+K");
+    await settle(page, 2);
+    const palette = page.getByRole("dialog", { name: "Atlas Mission Control" });
+    await expect(palette.getByRole("heading", { name: "What do you want done?" })).toBeVisible();
+    await expect(palette.getByRole("textbox", { name: "Tell Atlas what you want" })).toBeFocused();
+    await expect(palette.getByRole("tablist", { name: "Mode" })).toHaveCount(0);
+    await expect(palette.getByRole("button", { name: "Plan it →" })).toBeVisible();
+    await page.screenshot({ path: join(OUT, `${label}-ask-simple.png`) });
+    await palette.getByRole("button", { name: /More options/ }).click();
+    await settle(page, 1);
+    await expect(palette.getByRole("tab", { name: "Execute" })).toHaveAttribute("aria-selected", "true");
+    await expect(palette.getByRole("radiogroup", { name: "Autonomy level" })).toBeVisible();
+    await page.screenshot({ path: join(OUT, `${label}-ask-more-options.png`) });
   });
 }
