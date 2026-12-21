@@ -27,6 +27,8 @@ import { WebsiteManagement } from "./WebsiteManagement";
 import { ProductionHealth } from "./ProductionHealth";
 import "../styles/production.css";
 import { TodayJourney } from "./missions/TodayJourney";
+import { AskBox } from "./missions/AskBox";
+import { greeting } from "../commandCenter/greeting";
 import { useMissions } from "../missions/client";
 import { missionsSummary } from "../commandCenter/productionLine";
 import { setFoldOpen, useFoldOpen, type OverviewFold } from "./missions/overviewFolds";
@@ -59,9 +61,9 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
     <div className="page mission">
       <div className="page-head">
         <div className="grow">
-          <div className="eyebrow">Mission Control</div>
-          <h1>Know what needs you next.</h1>
-          <p className="lede">One page that follows Atlas's production line: goal, plan, approve, run, review, deliver, learn.</p>
+          <div className="eyebrow">Mission Control · Overview</div>
+          <h1>{greeting()}, Khaneil.</h1>
+          <p className="lede">Say what you want done, then follow it from plan to result.</p>
         </div>
         <button className="ghost-btn dark" onClick={() => setView("workflows")}>
           <Icon name="flow" size={16} /> Workflow Intelligence
@@ -70,6 +72,8 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
           <Icon name="map" size={16} /> Back to the map
         </button>
       </div>
+
+      <AskBox />
 
       <TodayJourney attention={attention} />
 

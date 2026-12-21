@@ -105,3 +105,36 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await page.screenshot({ path: join(OUT, `${label}-opened-decisions.png`) });
   });
 }
+
+// The Ask box (design v2, Dec 21): words go to Mission Control's planner in Execute mode; a ready-made
+// chip opens New mission filled in. Nothing is sent: the plan still needs Send, then approval.
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`ask box ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const box = page.locator(".ask-box");
+    await expect(box).toBeVisible();
+    await expect(box.locator(".ask-starter")).toHaveCount(4);
+    await page.screenshot({ path: join(OUT, `${label}-ask-box.png`) });
+    await box.getByRole("textbox").fill("Research three competitors for night-scene prints this week");
+    await box.getByRole("button", { name: /Plan mission/ }).click();
+    await settle(page, 3);
+    const palette = page.getByRole("dialog", { name: "Atlas Mission Control" });
+    await expect(palette).toBeVisible();
+    await expect(palette).toContainText("Research three competitors for night-scene prints this week");
+    await expect(palette.getByRole("tab", { name: "Execute" })).toHaveAttribute("aria-selected", "true");
+    await page.screenshot({ path: join(OUT, `${label}-ask-planned.png`) });
+    await page.keyboard.press("Escape");
+    await settle(page, 1);
+    await expect(palette).toHaveCount(0);
+    const first = box.locator(".ask-starter").first();
+    const name = (await first.textContent())!.trim();
+    await first.click();
+    await expect(page.locator('[data-fold="work"] .mc-fold-body')).toBeVisible();
+    await settle(page, 3);
+    await expect(page.locator(".chip.ready-made.on")).toHaveText(name);
+    await page.screenshot({ path: join(OUT, `${label}-ask-ready-made.png`) });
+  });
+}

@@ -373,7 +373,7 @@ function ReplyView({ reply, conv, missions, onPick, refresh }: { reply: Reply; c
   }
 }
 
-export function MissionConversation({ compact = false }: { compact?: boolean }) {
+export function MissionConversation({ compact = false, initial = null }: { compact?: boolean; initial?: string | null }) {
   const { ctx, missions, refresh } = useContext();
   const { convs, activeId } = useConversations();
   const conv = convs.find((c) => c.id === activeId) ?? null;
@@ -389,6 +389,15 @@ export function MissionConversation({ compact = false }: { compact?: boolean }) 
   useEffect(() => {
     input.current?.focus();
   }, []);
+  // Words from the Ask box on the Overview: a new Execute conversation plans them once, for Khaneil to send and approve.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!initial || asked.current) return;
+    asked.current = true;
+    startConversation("execute");
+    setMode("execute");
+    say(initial, "execute", { ...ctx, now: Date.now() });
+  }, [initial, ctx]);
 
   const submit = (t: string) => {
     const v = t.replace(/\s+/g, " ").trim();
@@ -484,7 +493,7 @@ export function MissionConversation({ compact = false }: { compact?: boolean }) 
 }
 
 /** The global palette. Mounted by App while open. */
-export function MissionControlPalette({ onClose, phone }: { onClose: () => void; phone: boolean }) {
+export function MissionControlPalette({ onClose, phone, initial = null }: { onClose: () => void; phone: boolean; initial?: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -504,7 +513,7 @@ export function MissionControlPalette({ onClose, phone }: { onClose: () => void;
           </button>
         </header>
         <div className="mc-body">
-          <MissionConversation />
+          <MissionConversation initial={initial} />
         </div>
       </div>
     </div>

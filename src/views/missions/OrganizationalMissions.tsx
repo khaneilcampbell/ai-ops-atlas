@@ -11,6 +11,7 @@ import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
 import { howItRuns, type HowItRuns } from "../../missions/howItRuns";
 import { readyMade } from "../../missions/readyMade";
+import { takeReadyMade, useReadyMadeRequest } from "../../missions/readyMadeRequest";
 import {
   canRetry,
   canRunMissions,
@@ -202,6 +203,17 @@ function NewMission({ busy, run, canLive, openCount }: { busy: boolean; run: Run
   const ready = useMemo(() => readyMade(), []);
   const chosen = ready.find((r) => r.template === template) ?? null;
   const full = openCount >= MISSION_LIMITS.maxActiveMissions;
+  // A ready-made chip tapped under the Ask box (2026-12-21) fills the form the same way as the chip here.
+  const asked = useReadyMadeRequest();
+  useEffect(() => {
+    if (!asked) return;
+    const x = ready.find((r) => r.template === takeReadyMade());
+    if (!x) return;
+    setTemplate(x.template);
+    setObjective(x.objective);
+    setTitle(x.title);
+    setBudget(String(x.budgetUsd));
+  }, [asked, ready]);
   return (
     <form
       className="exec-form task-form"

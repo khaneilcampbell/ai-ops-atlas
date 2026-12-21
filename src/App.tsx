@@ -19,6 +19,7 @@ import { LivePill } from "./components/LivePill";
 import { UpdateButton } from "./components/UpdateButton";
 import { VaultLockedPill } from "./components/VaultGate";
 import { PHONE_QUERY, useMedia } from "./lib/media";
+import { closeMissionControl, openMissionControl, toggleMissionControl, useAskRequest } from "./intelligenceCore/askRequest";
 import { NeedsYouButton, NeedsYouDrawer, useNeedsYou } from "./views/needsYou/NeedsYouDrawer";
 import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state";
 import { AlertPill } from "./views/AgentAlerts";
@@ -80,7 +81,9 @@ export default function App() {
   const phone = useMedia(PHONE_QUERY);
   const coreWanted = useCoreWanted();
   const coreOpen = useCoreOpen();
-  const [missionControl, setMissionControl] = useState(false);
+  // Mission Control (⌘⇧K) opens from the header, the keyboard and the Ask box on the Overview (2026-12-21).
+  const ask = useAskRequest();
+  const missionControl = ask.open;
   const [showcase, setShowcase] = useState(false);
   // Needs you (2026-12-21): read once here, shown by the header button or the iPhone tab and the drawer.
   const needs = useNeedsYou();
@@ -90,7 +93,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setMissionControl((v) => !v);
+        toggleMissionControl();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -139,7 +142,7 @@ export default function App() {
       {missionControl && (
         <ErrorBoundary>
           <Suspense fallback={null}>
-            <MissionControlPalette phone={phone} onClose={() => setMissionControl(false)} />
+            <MissionControlPalette key={ask.seq} phone={phone} initial={ask.text} onClose={closeMissionControl} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -170,7 +173,7 @@ export default function App() {
         <div className="spacer" />
         <ViewSwitch badge={attention.length + alerts.length} />
         <GlobalSearch />
-        <button type="button" className="mc-open" onClick={() => setMissionControl(true)} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
+        <button type="button" className="mc-open" onClick={() => openMissionControl()} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
           Ask<span className="mc-open-long"> Atlas</span>
         </button>
         {!phone && <NeedsYouButton count={needs.count} onOpen={() => setNeedsOpen((o) => !o)} />}
