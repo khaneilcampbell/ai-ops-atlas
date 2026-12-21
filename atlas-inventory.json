@@ -747,8 +747,8 @@
    "placement": "Desk in its project building",
    "owned_by": "",
    "project": "ai-ops-atlas",
-   "runtime": "Inside the desktop app (Rust side)",
-   "trigger": "Manual from a repository's panel; optional schedule, off by default",
+   "runtime": "Inside the desktop app (Rust side), and on the Oracle Cloud worker for ENG-REPO-001 (the site reads GitHub and calls Claude; no Mac needed)",
+   "trigger": "Manual from a repository's panel; or the ENG-REPO-001 mission (Repository health report), started by Khaneil; schedules off by default",
    "source": "src-tauri/src/intel/mod.rs"
   },
   {
@@ -2577,6 +2577,6 @@
   "Trees, benches and paving are scenery and are left out on purpose.",
   "Agents walking to work only appear in the app when live job data is loaded, so they are not counted here."
  ],
- "generated_at": "2026-12-21T00:25:32.513Z",
- "commit": "80775457e188ea0f13a3242940ecf6da98f132ba"
+ "generated_at": "2026-12-21T02:25:27.198Z",
+ "commit": "50b6e93e2b4fe0550fae5c8569c48d5f726af3a2"
 }
