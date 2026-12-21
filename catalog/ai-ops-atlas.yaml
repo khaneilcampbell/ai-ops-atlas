@@ -103,9 +103,9 @@ agents:
     purpose: Reads one selected repository from GitHub (read-only) and asks Claude for a structured health report with verified facts kept separate from AI recommendations.
     framework: Claude API (Messages, structured output)
     model: claude-sonnet-5-5 by default; haiku-5-5 quick, opus-5-5 deep
-    runtime: Inside the desktop app (Rust side)
+    runtime: Inside the desktop app (Rust side), and on the Oracle Cloud worker for ENG-REPO-001 (the site reads GitHub and calls Claude; no Mac needed)
     status: idle
-    trigger: Manual from a repository's panel; optional schedule, off by default
+    trigger: Manual from a repository's panel; or the ENG-REPO-001 mission (Repository health report), started by Khaneil; schedules off by default
     source: src-tauri/src/intel/mod.rs
     observe:
       atlas_intel: true
@@ -115,9 +115,12 @@ agents:
         event: Insights & Reporting on the Atlas Command Center mission screen. The mission's report is written by the Atlas System Health Check workflow's capped Claude step, not by this agent's own runs
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Repository Intelligence Analyst became Repository Intelligence Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-21
+        event: "Khaneil's card \"Claude, a few cents a run\": Samuel can run on the Oracle Cloud worker through the ENG-REPO-001 mission. The site reads one public repository with its read-only GitHub key and makes one Claude call through the intelligence gateway ($0.25 a month share, 2 runs a day). Not run live yet"
     permissions:
       - 'GitHub REST API: GET only, allowlisted paths, the selected repository only'
       - Anthropic Messages API (key in the macOS Keychain)
+      - "Cloud worker (ENG-REPO-001): GitHub reads by the site's read-only key, public repositories of khaneilcampbell only; one Claude call a run through the intelligence gateway (grant intelligence.reason)"
       - Reads and writes JSON files in the app data folder
     registry:
       identity:

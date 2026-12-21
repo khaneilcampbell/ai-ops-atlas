@@ -56,6 +56,11 @@ export const DELIVERABLES: Readonly<
     format: "md",
     work: "operations.cloud_review",
   },
+  "repo-health-report": {
+    label: "Repository health report",
+    format: "md",
+    work: "engineering.repo_health",
+  },
   "ops-health-action-plan": {
     label: "Operational health, security review and action plan",
     format: "md",
@@ -200,6 +205,8 @@ export const WORK_COST: Readonly<Record<string, number>> = {
   "operations.cloud_review": 0,
   "research.product_intelligence": 0,
   "operations.crew_health": 0,
+  // One Claude call (Sonnet, at most about $0.06 worst case); the gateway's caps still apply.
+  "engineering.repo_health": 0.1,
   "research.market": 0.6,
   "research.competitors": 0.5,
   "requirements.customer": 0.4,
@@ -784,6 +791,41 @@ export function opsCrew001(): MissionPlan {
   };
 }
 
+export const ENG_REPO_001 = "ENG-REPO-001";
+
+/**
+ * ENG-REPO-001: Repository health report (Khaneil, 2026-12-21). Samuel Asante's Repository Intelligence report,
+ * the one the Mac app makes, run on the Oracle Cloud worker so it needs no Mac. The site reads the repository
+ * named in the objective (default khaneilcampbell/ai-ops-atlas) with its read-only GitHub key, computes facts
+ * and findings in code, and asks Claude once; claims must cite those facts. Read-only: nothing changes on GitHub.
+ */
+export function engRepo001(): MissionPlan {
+  const tasks: T[] = [
+    task({ key: "plan", title: "Create the mission execution plan and assign departments", kind: "work", department: "agent_operations", work: "mission.plan", agentId: MISSION_COORDINATOR, dependsOn: [], deliverables: [], acceptance: ["Plan checked by Atlas: departments, agents, dependencies, gates and budget"] }),
+    task({ key: "health", title: "Samuel reports on the repository's health from GitHub facts", kind: "work", department: "command_center", work: "engineering.repo_health", agentId: "repo-intelligence", dependsOn: ["plan"], maxCostUsd: 0.1, deliverables: ["repo-health-report"], acceptance: ["Run on the Oracle Cloud worker, never on Khaneil's computers", "Facts and findings computed in code from GitHub, with the time they were read", "Every claim cites a fact or finding; uncited claims dropped and counted", "Model, tokens and cost in the report"] }),
+    task({ key: "report", title: "Consolidated mission report", kind: "report", department: "agent_operations", work: "mission.report", agentId: MISSION_COORDINATOR, dependsOn: ["health"], deliverables: ["executive-report"], acceptance: ["Links Samuel's report and the cloud execution evidence"] }),
+  ];
+  return {
+    schema: "atlas-mission-plan/1",
+    template: ENG_REPO_001,
+    classification: "business",
+    summary: "Samuel reads one of Khaneil's repositories on GitHub through the site (read-only), on the Oracle Cloud worker, and Claude turns the facts into a cited health report with ranked recommendations. Nothing changes on GitHub.",
+    departments: ["agent_operations", "command_center"],
+    tasks,
+    successCriteria: ["The report ran on the cloud worker, with its execution id recorded", "Every claim cites a GitHub fact or code finding", "Spend inside the step cap, recorded by the gateway"],
+    deliverables: ["repo-health-report", "executive-report"],
+    estimatedCostUsd: 0.1,
+    risk: {
+      level: "low",
+      items: [
+        { risk: "Claude invents facts", mitigation: "Claims that cite no known fact are dropped and counted in the report" },
+        { risk: "Spend runs past the cap", mitigation: "The gateway's per-call cap, Samuel's monthly share and the Anthropic stop; the emergency stop halts it" },
+        { risk: "The cloud worker is offline", mitigation: "The step is marked unavailable; it never falls back to Khaneil's computers" },
+      ],
+    },
+  };
+}
+
 export const TEMPLATES: Readonly<
   Record<
     string,
@@ -834,6 +876,12 @@ export const TEMPLATES: Readonly<
     objective: "Identify a defensible digital product opportunity aligned with Benjaire's commercial strategy: research the market, evaluate alternatives, validate a customer problem, and prepare an evidence-backed brief and an approval-ready launch plan. Public pages to read: https://benjaire.com/",
     budgetUsd: 0.5,
     build: productIntel001,
+  },
+  [ENG_REPO_001]: {
+    title: "Repository health report",
+    objective: "Report on the health of khaneilcampbell/ai-ops-atlas from its GitHub facts: maturity, strengths, risks and ranked recommendations, every claim cited.",
+    budgetUsd: 0.25,
+    build: engRepo001,
   },
   [OPS_CREW_001]: {
     title: "Operation Crew Health",

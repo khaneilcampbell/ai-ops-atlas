@@ -90,8 +90,10 @@ describe("Missions panel", () => {
     // Marcus's read-only finance review is Financial Intelligence's (2026-12-17). The OPS-001 IT Ops steps
     // (2026-12-18) are Security & Infrastructure's, AI Engineering's and Command Center's, on synthetic data only.
     for (const w of LIVE_WORK) expect(["business_operations", "product_growth", "financial_intelligence", "security_infrastructure", "ai_engineering", "command_center"]).toContain(WORK_KINDS.find((k) => k.id === w)?.department);
-    // Those three departments are live only for the synthetic incident, nothing that touches real systems.
-    for (const w of LIVE_WORK) if (["security_infrastructure", "ai_engineering", "command_center"].includes(WORK_KINDS.find((k) => k.id === w)?.department ?? "")) expect(w).toMatch(/^itops\./);
+    // Those three departments are live only for the synthetic incident, nothing that touches real systems, plus
+    // Samuel's read-only repository health report on the cloud worker (Khaneil's card 2026-12-21; it changes nothing).
+    const readOnlyLive = new Set(["engineering.repo_health"]);
+    for (const w of LIVE_WORK) if (!readOnlyLive.has(w) && ["security_infrastructure", "ai_engineering", "command_center"].includes(WORK_KINDS.find((k) => k.id === w)?.department ?? "")) expect(w).toMatch(/^itops\./);
   });
 
   it("plans each one-click objective to live work only, inside its budget", () => {
