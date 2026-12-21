@@ -171,6 +171,7 @@ read by any browser). Writes add a change notice where noted.
 | `agent_usage` | `server/agentUsage.ts` | model spend per agent |
 | `n8n_dispatch`, `n8n_reports` | `server/n8nBridge.ts` | mission steps sent to n8n and their reports |
 | `n8n_starts` | `server/n8nStart.ts` | workflows Khaneil started from Atlas |
+| `library_agent_changes` | `server/libraryRefresh.ts` | agent changes on main that asked for a Library rebuild (one row per commit, 90 days) |
 | `registry_sheet` | `server/registrySheet.ts` | the copy of the agents sheet |
 | `inquiries`, `inquiry_replies` | `server/inquiries.ts`, `server/inquiryReply.ts` | website inquiries and replies |
 | `library_outputs`, `library_versions` | `server/outputs.ts` | the Output Library index |
