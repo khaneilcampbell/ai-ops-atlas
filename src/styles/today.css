@@ -24,7 +24,7 @@
 .today-nums > div { background: var(--white); border: 1px solid var(--sage-200); border-radius: var(--radius-sm); padding: 10px 12px; min-width: 0; }
 .today-next-box { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--gold-soft); border: 1px solid var(--gold); border-radius: var(--radius-sm); padding: 9px 12px; }
 .today-next-box .d { flex: 1; min-width: 160px; }
-.today-missing { padding: 0 20px; margin: 10px 0 0; }
+.today .unread-banner { margin: 0 20px 14px; }
 
 .mc-else-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 0 0; }
 .mc-else-head h2 { margin: 0; }
@@ -38,7 +38,8 @@
 
 @media (max-width: 720px) {
   .today-answers, .today-nums { grid-template-columns: 1fr; }
-  .today-answers, .today-steps, .today-missing { padding: 0 14px; }
+  .today-answers, .today-steps { padding: 0 14px; }
+  .today .unread-banner { margin: 0 14px 12px; }
   .today-steps > li { padding-left: 30px; }
   .today-goal { flex-wrap: wrap; }
   .today-result { align-items: flex-start; text-align: left; }

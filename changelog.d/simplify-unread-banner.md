@@ -1,0 +1,1 @@
+- 2026-12-21 · When Atlas can't reach goals, missions, decisions or approvals, Mission Control and Needs you now say so once at the top, with a Why? button, and the cards show a dash. It never says "Nothing waits for you" when it couldn't check (#PR)

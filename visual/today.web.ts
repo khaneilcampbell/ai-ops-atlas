@@ -323,3 +323,33 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     }
   });
 }
+
+// One calm banner (Khaneil, Dec 21): when the sources can't be read, the page says so once.
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`one calm banner ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await page.route("**/api/**", async (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.startsWith("/api/github")) {
+        const b = answer(u.pathname.slice("/api/github".length) + u.search);
+        return route.fulfill({ status: b == null ? 404 : 200, json: b ?? { message: "Not Found" } });
+      }
+      return route.fulfill({ status: 404, json: { message: "Not in this check." } });
+    });
+    await openAtlas(page, { storage: { overviewOpen: [], settings: {} } });
+    await settle(page, 3);
+    const today = page.locator(".card.today");
+    const banner = today.locator(".unread-banner");
+    await expect(banner).toContainText("This page can't reach 4 sources: goals, missions, decisions and approvals.");
+    await expect(today).not.toContainText("can't be read here");
+    await expect(today).not.toContainText("Nothing waits for you");
+    await today.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await settle(page, 1);
+    await page.screenshot({ path: join(OUT, `${label}-unread-banner.png`) });
+    await banner.getByRole("button", { name: "Why?" }).click();
+    await expect(banner).toContainText("Not in this check.");
+    await page.screenshot({ path: join(OUT, `${label}-unread-why.png`) });
+  });
+}

@@ -9,6 +9,8 @@ import { focusMission, reveal } from "./overviewFolds";
 import type { StageId } from "../../commandCenter/productionLine";
 import { RunningCard, StageStrip, WatchoutList, useProductionLine } from "./ProductionLine";
 import { CommandBrief } from "../CommandBrief";
+import { UnreadBanner } from "../../components/UnreadBanner";
+import { unreadSources } from "../../commandCenter/unread";
 import "../../styles/today.css";
 
 /**
@@ -18,7 +20,7 @@ import "../../styles/today.css";
  */
 export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
   const { setView } = useAtlas();
-  const { inputs, stored, missions, decisions, reruns } = useTodayInputs(attention);
+  const { inputs, stored, missions, decisions, reruns, refresh } = useTodayInputs(attention);
   const today = useMemo(() => buildToday(inputs), [inputs]);
 
   // Atlas's production line (design A, Dec 17): the same records, read stage by stage.
@@ -49,6 +51,8 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
         <h2 id="today-title" className="grow">Today's briefing</h2>
         <span className="muted small">From goals, missions, decisions and results · every line opens its record</span>
       </div>
+      {/* One calm banner (Dec 21): which sources this page couldn't read, said once; the cards show a dash. */}
+      <UnreadBanner sources={unreadSources(today.missing)} onRetry={refresh} />
       <div className="today-answers">
         <div className="today-answer">
           <div className="q">What matters</div>
@@ -83,13 +87,13 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
               ))}
             </div>
           ) : (
-            <p className="muted small">{line.missing.some((x) => x.startsWith("Missions")) ? "Missions can't be read here. Open this page on the web." : "No mission is running. Plan one from a goal below or in Missions."}</p>
+            <p className="muted small">{line.missing.some((x) => x.startsWith("Missions")) ? "Missions not reached, see the note at the top." : "No mission is running. Plan one from a goal below or in Missions."}</p>
           )}
         </li>
         <li>
           <h3>Watch-outs Atlas found</h3>
           {line.missing.some((x) => x.startsWith("Missions")) ? (
-            <p className="muted small">Missions can't be read here, so Atlas can't check them. Open this page on the web or in the Mac app.</p>
+            <p className="muted small">Missions not reached, so Atlas can't check them. See the note at the top.</p>
           ) : today.blocked.length + line.watchouts.length ? (
             <>
               {today.blocked.length > 0 && <ul className="today-list">{today.blocked.map(row)}</ul>}
@@ -120,12 +124,12 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
               </div>
             </div>
           ) : (
-            <p className="muted small">Results can't be read here. Open this page on the web.</p>
+            <p className="muted small">Results not reached, see the note at the top.</p>
           )}
           <details className="today-fold" id="mc-goals-today">
             <summary>{today.goals === null ? "Goals and their work" : `Goals and their work · ${today.goals.length} active, ${today.goals.filter((g) => g.work.length).length} with a mission or decision`}</summary>
             {today.goals === null ? (
-              <p className="muted small">Goals can't be read here. Open Compass on the web page.</p>
+              <p className="muted small">Goals not reached, see the note at the top.</p>
             ) : today.goals.length === 0 ? (
               <p className="muted small">No active goal yet. Confirm one in Compass.</p>
             ) : (
@@ -205,11 +209,6 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
         <summary>Quick answers · tasks, workflow runs, alerts, AI cost and business goals on this device</summary>
         <CommandBrief attention={attention.length} inBriefing />
       </details>
-      {today.missing.length > 0 && (
-        <p className="muted small today-missing">
-          Not read here: {today.missing.filter((m) => !m.endsWith("loading")).join(" · ") || "still loading"}
-        </p>
-      )}
     </section>
   );
 }

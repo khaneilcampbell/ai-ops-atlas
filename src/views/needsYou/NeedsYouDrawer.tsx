@@ -18,6 +18,8 @@ import { AgentAvatar, useAgentIdentity } from "../../components/AgentIdentity";
 import { Icon } from "../../components/Icon";
 import { useOpenTodayTarget, useTodayInputs } from "../missions/todayInputs";
 import { revealIn } from "../missions/overviewFolds";
+import { UnreadBanner } from "../../components/UnreadBanner";
+import { unreadSources } from "../../commandCenter/unread";
 import "../../styles/needs-you.css";
 
 const NO_ATTENTION: never[] = [];
@@ -69,7 +71,8 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
 
   const n = list.items.length;
   const shown = filter === "All" ? list.items : list.items.filter((i) => i.verb === filter);
-  const headline = !list.readable ? "Can't be read here" : n === 0 ? "Nothing waits for you" : `${n} ${n === 1 ? "thing waits" : "things wait"} for you`;
+  const unread = unreadSources(list.missing);
+  const headline = !list.readable ? "Not reached on this page" : n === 0 && unread.length ? "Nothing found in what Atlas could read" : n === 0 ? "Nothing waits for you" : `${n} ${n === 1 ? "thing waits" : "things wait"} for you`;
   const goTo = (item: NeedsItem) => {
     open(item.open);
     onClose();
@@ -103,13 +106,13 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
         </div>
 
         <div className="needs-body">
+          <UnreadBanner sources={unread} onRetry={refresh} compact />
           {list.readable && shown.length === 0 && (
             <div className="needs-empty">
               <Icon name="check" size={20} />
-              <p>{filter === "All" ? "Nothing waits for you. New approvals, decisions and results show up here." : `Nothing to ${filter.toLowerCase()} right now.`}</p>
+              <p>{filter === "All" ? (unread.length ? "Nothing waits in the sources Atlas could read." : "Nothing waits for you. New approvals, decisions and results show up here.") : `Nothing to ${filter.toLowerCase()} right now.`}</p>
             </div>
           )}
-          {!list.readable && <div className="needs-empty"><p>The records can't be read on this device. Open Atlas in the Mac app or on the hosted web page.</p></div>}
           {GROUPS.filter((g) => filter === "All" || filter === g.verb).map((g) => {
             const items = shown.filter((i) => i.verb === g.verb);
             if (!items.length) return null;
@@ -123,7 +126,7 @@ export function NeedsYouDrawer({ state, phone, onClose }: { state: NeedsYouState
         </div>
 
         <footer className="needs-foot">
-          <small>{list.missing.length ? `Not read here: ${list.missing.join(" · ")}` : "Read from approvals, decisions, missions and results"}</small>
+          <small>{unread.length ? "Some sources not reached, see the note above" : "Read from approvals, decisions, missions and results"}</small>
           <button type="button" className="needs-stop" onClick={emergencyStop} title="Open the emergency stop on Mission Control">
             <span className="needs-stop-dot" aria-hidden />Emergency stop
           </button>
