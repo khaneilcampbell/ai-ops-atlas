@@ -150,7 +150,7 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     const strip = page.locator(".start-here");
     await strip.scrollIntoViewIfNeeded();
     await expect(strip.locator(".start-step.done")).toHaveCount(2);
-    await expect(strip.locator(".start-step.next")).toContainText("Take the 60-second tour");
+    await expect(strip.locator(".start-step.next")).toContainText("Take the tutorial");
     await page.screenshot({ path: join(OUT, `${label}-start-here.png`) });
     await strip.getByRole("button", { name: "What the words mean" }).click();
     await settle(page, 1);
