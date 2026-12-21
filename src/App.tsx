@@ -53,6 +53,7 @@ const WorkflowIntelligenceView = lazy(() => import("./views/workflows/WorkflowIn
 const BusinessView = lazy(() => import("./views/business/Business").then((m) => ({ default: m.BusinessView })));
 const AtlasApiView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasApiView })));
 const AtlasStudioView = lazy(() => import("./views/studio/AtlasStudio").then((m) => ({ default: m.AtlasStudioView })));
+const CloudView = lazy(() => import("./views/cloud/CloudView").then((m) => ({ default: m.CloudView })));
 const AtlasIntelligenceView = lazy(() => import("./views/AtlasIntelligence").then((m) => ({ default: m.AtlasIntelligenceView })));
 
 /** On a phone the bar holds these four plus More; the other sections open from the More sheet. */
@@ -243,6 +244,8 @@ export default function App() {
           {view === "grid" && <GridView />}
           {view === "projects" && <ProjectsView />}
           {view === "activity" && <ActivityView />}
+          {/* Intel → Cloud: the Oracle Cloud worker in detail (Khaneil, 2026-12-21). */}
+          {view === "cloud" && <CloudView />}
           {view === "agents" && <AgentsView key="agents" kind="agents" />}
           {view === "automations" && <AgentsView key="automations" kind="automations" />}
           {/* Intel → Repositories: repository intelligence, then the repositories read from GitHub. */}

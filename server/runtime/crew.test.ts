@@ -189,3 +189,10 @@ describe("Operations crew (Andre + Connor)", () => {
     expect(reads).toBe(0);
   });
 });
+
+describe("Intel → Cloud tab crew members", () => {
+  it("lists the operations crew's security member, who runs inside Andre's job", async () => {
+    const { CREW_MEMBERS } = await import("../../src/infra/cloudAgents");
+    expect(CREW_MEMBERS).toEqual([{ agentId: OPS_CREW.security, work: OPS_CREW_WORK }]);
+  });
+});

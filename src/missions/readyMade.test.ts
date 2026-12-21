@@ -5,8 +5,8 @@ import { planMission, validateMissionRequest } from "./planner";
 describe("ready-made missions in the New mission form", () => {
   const all = readyMade();
   it("lists Path to First Revenue (Passion Product) first, then the other ready-made missions", () => {
-    expect(all.map((r) => r.template)).toEqual(["PASSION-001", "ATLAS-001", "WEB-001", "OPS-001", "CLOUD-001", "PRODUCT-INTEL-001", "OPS-CREW-001"]);
-    expect(all.map((r) => r.label)).toEqual(["Benjaire · Path to First Revenue", "Benjaire AI Product Launch", "Website improvement", "Autonomous IT Operations Intelligence (synthetic incident)", "Operation Cloud Independence", "Operation Product Intelligence", "Operation Crew Health"]);
+    expect(all.map((r) => r.template)).toEqual(["PASSION-001", "ATLAS-001", "WEB-001", "OPS-001", "CLOUD-001", "PRODUCT-INTEL-001", "OPS-CREW-001", "ENG-REPO-001"]);
+    expect(all.map((r) => r.label)).toEqual(["Benjaire · Path to First Revenue", "Benjaire AI Product Launch", "Website improvement", "Autonomous IT Operations Intelligence (synthetic incident)", "Operation Cloud Independence", "Operation Product Intelligence", "Operation Crew Health", "Repository health report"]);
   });
   it("shows the plan's shape and where it stops for Khaneil", () => {
     const p = all[0];
@@ -16,6 +16,13 @@ describe("ready-made missions in the New mission form", () => {
     expect(p.outline[1].text).toBe("Shortlist product opportunities with demand evidence");
     expect(p.outline[2].text).toMatch(/Compare existing listings.*·.*customer inquiries/);
     expect(all[1].headline).toMatch(/you decide twice$/);
+  });
+  it("offers Samuel's repository health report on the Oracle worker (Khaneil's card 2026-12-21), no decision gates", () => {
+    const r = all.find((x) => x.template === "ENG-REPO-001")!;
+    expect(r.headline).toBe("2 departments · 3 steps · no decisions after you start it");
+    expect(r.budgetUsd).toBe(0.25);
+    expect(r.objective).toContain("khaneilcampbell/ai-ops-atlas");
+    expect(validateMissionRequest({ objective: r.objective, title: r.title, mode: "live", budgetUsd: r.budgetUsd }, Date.parse("2026-12-21T12:00:00Z")).ok).toBe(true);
   });
   it("offers Operation Cloud Independence: Andre's review on the Oracle worker, no decision gates, $0 work", () => {
     const c = all.find((r) => r.template === "CLOUD-001")!;

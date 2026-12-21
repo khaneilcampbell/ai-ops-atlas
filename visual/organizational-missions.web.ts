@@ -151,6 +151,14 @@ for (const width of [1512, 390]) {
       await form.screenshot({ path: join(OUT, `${file}-${width}.png`) });
       await chip.click();
     }
+    // Samuel's repository health report (ENG-REPO-001, Khaneil's card 2026-12-21), also on the Oracle worker.
+    const repo = form.getByRole("button", { name: "Repository health report" });
+    await repo.click();
+    await expect(form).toContainText("2 departments · 3 steps · no decisions after you start it");
+    await expect(form).toContainText("Samuel reports on the repository's health from GitHub facts");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await form.screenshot({ path: join(OUT, `form-repo-${width}.png`) });
+    await repo.click();
     // Every new mission names the goal it serves, or says why it serves none (cohesion P0, 2026-12-14).
     const plan = form.getByRole("button", { name: "Plan mission" });
     await expect(form).toContainText("Goal it serves");

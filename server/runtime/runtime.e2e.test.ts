@@ -6,7 +6,9 @@ import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
 import { advance, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
 import { runtimeRoute, type RuntimeApiEnv, type RuntimeSeams } from "./api";
-import { CLAIM_LEASE_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
+import { CLAIM_LEASE_MS, HISTORY_KEEP_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
+import { runtimeDetail } from "./detail";
+import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
 import { CLOUD_001, ENG_REPO_001 } from "../../src/missions/templates";
 import { DatabaseSync } from "node:sqlite";
 import type { D1, D1Statement } from "../live";
@@ -244,5 +246,67 @@ describe("cloud runtime: Samuel's repository health report", () => {
     const [row] = await db.query<{ cost_usd: number }>("SELECT cost_usd::float8 AS cost_usd FROM atlas.mission_tasks WHERE plan_key = 'health'");
     expect(row!.cost_usd).toBeGreaterThan(0);
     expect(row!.cost_usd).toBeCloseTo(spent[0]!.cost_usd, 4);
+
+    // The Cloud tab's AI spend is the same gateway record, this month, for cloud agents only.
+    const detail = await runtimeDetail(db, d1, CLOUD_AGENT_IDS, clock);
+    expect(detail.spend!.byAgent["repo-intelligence"]).toBeCloseTo(spent[0]!.cost_usd, 4);
+    expect(detail.spend!.monthUsd).toBeCloseTo(spent[0]!.cost_usd, 4);
+    expect(detail.stop).toEqual({ active: false });
+    expect(detail.agents).toEqual([expect.objectContaining({ agentId: "repo-intelligence", state: "reported" })]);
+  });
+});
+
+// Intel → Cloud tab (Khaneil, 2026-12-21): heartbeat history (0026), recent jobs and agents, read back from the
+// same records the worker writes through the real runtime routes.
+describe("cloud runtime: the Cloud tab's detail", () => {
+  const beat = (cpu: number, mem = 330) => api("heartbeat", { state: "running", version: "atlas-runtime-worker/1", concurrency: 1, metrics: { cpu_pct: cpu, mem_used_mb: mem, mem_total_mb: 952 } });
+
+  it("keeps every heartbeat and reads it back hour by hour, with Oracle's 7-day idle test", async () => {
+    for (const cpu of [2, 4, 30]) {
+      expect((await beat(cpu)).status).toBe(200);
+      clock += 5 * 60_000;
+    }
+    const d = await runtimeDetail(db, undefined, CLOUD_AGENT_IDS, clock);
+    expect(d.history).toHaveLength(24);
+    const hour = d.history!.find((h) => h.beats > 0)!;
+    expect(hour).toMatchObject({ beats: 3, cpuMax: 30 });
+    expect(hour.cpuAvg).toBeCloseTo(12, 1);
+    expect(hour.memPct).toBeCloseTo(34.7, 1);
+    expect(d.history!.filter((h) => h.beats === 0)).toHaveLength(23);
+    expect(d.idle!.cpuP95).toBeGreaterThan(20);
+    expect(d.idle!.days).toBeLessThan(1);
+    // No D1 here: spend and the stop are unknown, never zero.
+    expect(d.spend).toBeNull();
+    expect(d.stop).toBeNull();
+  });
+
+  it("drops history older than 8 days on the next heartbeat", async () => {
+    await beat(5);
+    clock += HISTORY_KEEP_MS + 60_000;
+    await beat(6);
+    const rows = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM atlas.runtime_heartbeats");
+    expect(rows[0]!.n).toBe(1);
+  });
+
+  it("still counts a heartbeat before 0026 is applied, and says the history isn't kept", async () => {
+    await db.query("DROP TABLE atlas.runtime_heartbeats");
+    expect((await beat(3)).status).toBe(200);
+    expect((await runtimeStatus(db, env, clock)).workers[0]!.online).toBe(true);
+    expect((await runtimeDetail(db, undefined, CLOUD_AGENT_IDS, clock)).history).toBeNull();
+  });
+
+  it("lists recent jobs with their times and each agent's newest job", async () => {
+    const ins = (agent: string, state: string, created: number, mem: number | null) =>
+      db.query(
+        `INSERT INTO atlas.runtime_jobs (idempotency_key, mission_id, task_id, agent_id, work, envelope, state, worker_id, deadline, created_at, claimed_at, finished_at, resources, error)
+         VALUES ($1, gen_random_uuid(), gen_random_uuid(), $2, 'operations.cloud_review', $3::jsonb, $4, 'atlas-cloud-runtime-01', $5, $6, $7, $8, $9::jsonb, $10)`,
+        [`k-${created}`, agent, JSON.stringify({ mission_code: "ATLAS-011", title: "Cloud review" }), state, new Date(created + 3_600_000).toISOString(), new Date(created).toISOString(), new Date(created + 28_000).toISOString(), new Date(created + 29_400).toISOString(), mem == null ? null : JSON.stringify({ mem_used_mb: mem }), state === "failed" ? "boom" : null],
+      );
+    await ins("benjaire-ops-monitor", "reported", clock - 7_200_000, 316);
+    await ins("benjaire-ops-monitor", "failed", clock - 3_600_000, null);
+    const d = await runtimeDetail(db, undefined, CLOUD_AGENT_IDS, clock);
+    expect(d.jobs.map((j) => [j.state, j.missionCode, j.memUsedMb, j.error])).toEqual([["failed", "ATLAS-011", null, "boom"], ["reported", "ATLAS-011", 316, null]]);
+    expect(Date.parse(d.jobs[1]!.claimedAt!) - Date.parse(d.jobs[1]!.createdAt)).toBe(28_000);
+    expect(d.agents).toEqual([{ agentId: "benjaire-ops-monitor", at: new Date(clock - 3_600_000 + 29_400).toISOString(), state: "failed" }]);
   });
 });
