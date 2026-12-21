@@ -135,6 +135,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Atlas Intelligence, insights, engineering review | `views/AtlasIntelligence.tsx`, `Intelligence.tsx`, `EngineeringReview.tsx` | `intel/*` | `intel/state.tsx` | Rust `intel/jobs.rs` (2,076), `review.rs` (1,913), `collect.rs` |
 | Repositories and projects | `views/Repos.tsx`, `Projects.tsx`, `Grid.tsx` | `catalog/projects`, `lib/derive.ts` | `atlas:gridSort`, `atlas:deletedRepos` | GitHub |
 | Activity feed | `views/Activity.tsx` | `lib/activity.ts` | `atlas:activityRange` | GitHub + D1 `events` (`server/live.ts`, `live/feed.ts`) |
+| Intel → Cloud (Oracle Cloud worker detail) | `views/cloud/CloudView.tsx` | `infra/cloudDetail.ts`, `infra/cloudAgents.ts` | none | Postgres `runtime_*` + D1 `intelligence_log`, `ops_control` via `GET /api/data/runtime` (`server/runtime/detail.ts`) |
 | Website properties (deploys, incidents) | `views/WebsiteManagement.tsx` | `properties/*` | `properties/state.ts` | Cloudflare API (`server/cloudflare.ts`, `server/properties.ts`) |
 | Security alerts and SOC incidents | building panel | `security/*` | none | GitHub security alerts (`server/security.ts`) |
 | Infrastructure hub (hosts, deploys) | building panel | `infra/hosts.ts`, `deploys.ts`, `incidents.ts` | none | none |

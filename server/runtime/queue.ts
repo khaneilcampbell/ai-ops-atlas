@@ -160,7 +160,20 @@ export async function heartbeat(
        concurrency = excluded.concurrency, last_heartbeat_at = excluded.last_heartbeat_at`,
     [w.workerId, w.version, w.state, JSON.stringify(w.metrics), w.concurrency, new Date(now).toISOString()],
   );
+  // 0026: every heartbeat is also kept for 8 days, for the Intel → Cloud tab's 24-hour chart and Oracle's
+  // 7-day idle test. Older rows go in the same statement. Until 0026 is applied the table doesn't exist:
+  // the heartbeat above still counts, and the tab says the history isn't kept yet.
+  await db
+    .query(
+      `WITH gone AS (DELETE FROM atlas.runtime_heartbeats WHERE at < $3)
+       INSERT INTO atlas.runtime_heartbeats (worker_id, at, metrics) VALUES ($1, $2, $4::jsonb) ON CONFLICT DO NOTHING`,
+      [w.workerId, new Date(now).toISOString(), new Date(now - HISTORY_KEEP_MS).toISOString(), JSON.stringify(w.metrics)],
+    )
+    .catch(() => undefined);
 }
+
+/** How long heartbeat history is kept (atlas.runtime_heartbeats): 7 days for Oracle's idle test, plus one. */
+export const HISTORY_KEEP_MS = 8 * 86_400_000;
 
 // ---- What Atlas shows ---------------------------------------------------------------------------
 

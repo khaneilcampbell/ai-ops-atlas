@@ -112,6 +112,8 @@ import { closeReplacedTasks, readTaskTriage } from "./taskTriage";
 import { agentFor, areasOf, canMirrorRuns, canRead, canReadAgentReports, canWrite, documentCategoriesOf, inArea, ownerActor, parseKeys, type Actor } from "./policy";
 import { reuseOutputs } from "../libraryReuse";
 import { runtimeStatus, type RuntimeEnv } from "../runtime/queue";
+import { runtimeDetail } from "../runtime/detail";
+import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
 import type { OutputsEnv } from "../outputs";
 
 export interface DataEnv extends DbEnv, SalesEnv, RuntimeEnv {
@@ -457,8 +459,18 @@ function routeOf(method: string, p: string[]): Route | null {
   const [a, b, c, d] = p;
   if (method === "GET" && a === "status" && !b) return { name: "status", run: async ({ db, env }) => ok(await statusOf(env, db)) };
   if (method === "GET" && a === "overview" && !b) return { name: "overview", ownerOnly: true, run: overview };
-  // The Oracle Cloud worker's heartbeats and job counts for the Cloud worker card (server/runtime/queue.ts).
-  if (method === "GET" && a === "runtime" && !b) return { name: "runtime", ownerOnly: true, run: async ({ db, env }) => ok(await runtimeStatus(db, env, Date.now())) };
+  // The Oracle Cloud worker's heartbeats and job counts for the Cloud worker card (server/runtime/queue.ts),
+  // with the Intel → Cloud tab's detail: heartbeat history, recent jobs, agents, AI spend, the stop.
+  if (method === "GET" && a === "runtime" && !b)
+    return {
+      name: "runtime",
+      ownerOnly: true,
+      run: async ({ db, env }) => {
+        const now = Date.now();
+        const [status, detail] = await Promise.all([runtimeStatus(db, env, now), runtimeDetail(db, env.LIVE, CLOUD_AGENT_IDS, now)]);
+        return ok({ ...status, detail });
+      },
+    };
   if (method === "GET" && a === "health" && !b) return { name: "health", ownerOnly: true, run: async ({ db, url }) => ok(await dataHealth(db, { windowHours: windowHoursOf(url.searchParams.get("hours")) })) };
   if (method === "GET" && a === "context" && !b) return { name: "context", run: context };
   if (a === "records" && b && isFactTable(b)) {
