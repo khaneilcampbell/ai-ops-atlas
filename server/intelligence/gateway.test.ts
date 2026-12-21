@@ -150,7 +150,9 @@ describe("AI resource status from real gateway runs (Intelligence Evolution Phas
     expect((await states(e))["anthropic-api"]).toBe("connected");
     await gatewayHook(hook("report", { id: a.id, outcome: "done", model: a.model, inputTokens: 100, outputTokens: 50, attempts: 1 }), e, "report", NOW + 1_000);
     expect((await states(e, NOW + 2_000))[a.provider === "openai" ? "openai-api" : "anthropic-api"]).toBe("verified");
-    expect((await states(env({ ATLAS_ENGINEERING_ENABLED: "on" })))["claude-code-runner"]).toBe("connected");
+    expect((await states(env({ ATLAS_ENGINEERING_ENABLED: "true" })))["claude-code-runner"]).toBe("connected");
+    // The site only switches engineering on for "true" (server/executive/api.ts), so "on" must not read as connected.
+    expect((await states(env({ ATLAS_ENGINEERING_ENABLED: "on" })))["claude-code-runner"]).toBe("configured");
   });
   it("a failed or dry-run call proves nothing", async () => {
     const e = env();

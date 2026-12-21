@@ -419,7 +419,7 @@ export async function resourceStates(env: GatewayEnv, switches: SwitchState[], n
   const lastSuccessAt: Record<string, string> = {};
   for (const r of last) if (PROVIDER_RESOURCE[r.provider]) lastSuccessAt[PROVIDER_RESOURCE[r.provider]] = r.at;
   const enabled = switches.filter((x) => x.configured && x.enabled).map((x) => PROVIDER_BUDGETS[x.provider].enableVar);
-  if (env.ATLAS_ENGINEERING_ENABLED?.trim().toLowerCase() === "on") enabled.push("ATLAS_ENGINEERING_ENABLED");
+  if (env.ATLAS_ENGINEERING_ENABLED?.trim().toLowerCase() === "true") enabled.push("ATLAS_ENGINEERING_ENABLED");
   return AI_RESOURCES.map((r) => {
     const st = resourceStatus(r, { enabled, lastSuccessAt }, now);
     return { id: r.id, name: r.name, state: st.state, reason: st.reason, lastSuccessAt: lastSuccessAt[r.id] ?? null };

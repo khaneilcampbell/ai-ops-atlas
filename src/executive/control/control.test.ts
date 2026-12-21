@@ -3,10 +3,10 @@ import { catalog } from "../../catalog";
 import { canMoveGoal, canMoveTask, taskCenterStatus } from "./lifecycle";
 import { checkPlan, depthOf, draftPlan, parsePlan, validateGoal } from "./plan";
 import { authorizeTask, bindingHash, canonical, checkApproval, type ActionBinding } from "./policy";
-import { actionLevel, selectAgent, type AgentStats, type RosterAgent } from "./select";
+import { LEVEL3_ALLOWLIST, actionLevel, selectAgent, type AgentStats, type RosterAgent } from "./select";
 import { parseReport, summarise, verifyReport } from "./verify";
 import { parseResult, estimateCost } from "./contracts";
-import { capability } from "../../intelligence/capabilities";
+import { CAPABILITIES, capability } from "../../intelligence/capabilities";
 import { GOAL_STATES, PLAN_LIMITS, type ExecutivePlan } from "./types";
 
 const OBJECTIVE = "Research one potential Benjaire AI automation product and prepare a structured opportunity report.";
@@ -274,5 +274,21 @@ describe("Executive change notices (AGDC-001)", () => {
     expect((await goalAction("g", "pause", answer(409))).ok).toBe(false);
     expect(heard).toBe(1);
     off();
+  });
+});
+
+// Safety audit, 2026-12-21: nothing that changes the outside world may run on its own, except the two
+// engineering steps that push an atlas-eng/ branch and open a pull request (they can never merge).
+describe("outside-world actions always wait for Khaneil", () => {
+  it("allowlists only the two engineering steps at level 3", () => {
+    expect([...LEVEL3_ALLOWLIST].sort()).toEqual(["engineering.deliver_pr", "engineering.implement_fix"]);
+  });
+  it("puts every publish, outside write and approval-listed capability at level 4", () => {
+    const outside = CAPABILITIES.filter((c) => c.sideEffect === "publish" || c.sideEffect === "external_write" || c.approval?.length);
+    expect(outside.length).toBeGreaterThan(0);
+    for (const c of outside) expect(actionLevel(c), c.id).toBe(LEVEL3_ALLOWLIST.has(c.id) ? 3 : 4);
+    // Even a goal at the highest level, with money to spare and nothing to spend, files level 4 for approval.
+    const free = { estimatedCostUsd: 0, budgetRemainingUsd: 100, autoSpendCeilingUsd: 100, goalAutonomy: 4 as const };
+    for (const c of outside.filter((x) => actionLevel(x) === 4)) expect(authorizeTask({ ...free, actionLevel: 4 }).kind, c.id).toBe("needs_approval");
   });
 });

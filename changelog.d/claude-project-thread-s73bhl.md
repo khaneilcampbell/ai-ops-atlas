@@ -1,0 +1,1 @@
+- 2026-12-21 · Safety check: a new test makes sure nothing that changes the outside world (payments, publishing, messages) can ever run without your approval, and the Intel page now shows the engineering runner as switched on only when it really is (#PR)
