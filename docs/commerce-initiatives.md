@@ -55,3 +55,18 @@ The mission produces 12 deliverables, matching the brief's list. Each one keeps 
 assumptions, estimates and unknowns apart. Today only the three research steps have a live adapter, and
 every other step runs in a dry run only. Andre measures the actual outcomes after launch
 (`skills/outcome-evaluation`).
+
+## ATLAS-COM-002: Aire District brand launch (2026-12-21)
+
+Benjaire LLC's first consumer-facing brand. Benjaire stays the parent company; Aire District keeps its
+own accounts, catalog and store. Records, one place each:
+
+- Brand: `AIRE_DISTRICT` in `src/growth/marketing/brand.ts` (status `proposed`, no channels yet).
+- Initiative: `AIRE_DISTRICT_LAUNCH` in `src/commerce/initiative.ts` ($150 ceiling, $1,000 gross within
+  90 days of an approved launch, same roles and founder approvals as PASSION-001, game marks blocked).
+- Campaign: `AD-001` in `src/growth/marketing/campaigns.ts` (five videos, QA passed, waiting on Khaneil).
+- Files (logo concepts, the Launch Collection, videos, renderer source): project files
+  `ai-ops-atlas/com-002/`. The art is code-generated (`source/art.py`), so one design renders any size.
+
+Nothing is registered, listed or published. Accounts, the domain, trademark steps, listings and the
+public launch each need Khaneil's approval.

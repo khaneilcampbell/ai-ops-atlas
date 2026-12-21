@@ -54,7 +54,9 @@ export interface InitiativePolicies {
    * 5 paying customers within 30 days of launch; a report alone is not success). `revenueUsd` and
    * `withinDays` count from the day Khaneil approves the launch, and only verified paid orders count.
    */
-  milestone: { kind: "paying_customers"; target: number; revenueUsd: number; withinDays: number };
+  milestone:
+    | { kind: "paying_customers"; target: number; revenueUsd: number; withinDays: number }
+    | { kind: "gross_revenue"; target: null; revenueUsd: number; withinDays: number };
   productSelection: "evidence_driven";
   approvalsRequired: readonly FounderApproval[];
   ip: "original_or_licensed_only";
@@ -169,7 +171,48 @@ export const PASSION_PRODUCT_001: CommerceInitiative = {
   ],
 };
 
-export const COMMERCE_INITIATIVES: readonly CommerceInitiative[] = [PASSION_PRODUCT_001];
+// Game, console and platform marks Aire District content and listings never use (ATLAS-COM-002 §4: no
+// protected game assets, characters, trademarks or recognizable locations). Themes stay broad.
+export const GAME_IP_TERMS = [
+  ...ROCKSTAR_TERMS,
+  "fortnite",
+  "call of duty",
+  "minecraft",
+  "valorant",
+  "league of legends",
+  "cyberpunk 2077",
+  "night city",
+  "playstation",
+  "xbox",
+  "nintendo",
+  "steam deck",
+] as const;
+
+/**
+ * Aire District launch (ATLAS-COM-002, Khaneil 2026-12-21): Benjaire LLC's first consumer brand. Reuses
+ * the PASSION-001 roles and rules; its own budget ($150 of the $150-$300 range until Khaneil raises it;
+ * PASSION-001 keeps its $50) and a $1,000 gross revenue target within 90 days of an approved launch.
+ */
+export const AIRE_DISTRICT_LAUNCH: CommerceInitiative = {
+  id: "atlas-com-002",
+  name: "Aire District brand launch",
+  interest: "Gaming, technology and digital lifestyle: original wallpapers first, accessories later",
+  startedOn: "2026-12-21",
+  brand: "Aire District",
+  category: "Digital wallpapers and setup assets",
+  policies: {
+    ...PASSION_PRODUCT_001.policies,
+    marketplace: "Etsy first, then an Aire District store, then TikTok Shop where eligible",
+    capitalLimitUsd: 150,
+    milestone: { kind: "gross_revenue", target: null, revenueUsd: 1000, withinDays: 90 },
+    blockedTerms: GAME_IP_TERMS,
+  },
+  roles: PASSION_PRODUCT_001.roles.map((r) =>
+    r.role === "commerce_operations" ? { ...r, responsibilities: ["Etsy listing drafts for the Launch Collection", "SKU and file checks", "Orders, reviews and support once a listing is live"] } : r,
+  ),
+};
+
+export const COMMERCE_INITIATIVES: readonly CommerceInitiative[] = [PASSION_PRODUCT_001, AIRE_DISTRICT_LAUNCH];
 
 export const roleOf = (i: CommerceInitiative, role: CommerceRole): RoleAssignment | undefined => i.roles.find((r) => r.role === role);
 

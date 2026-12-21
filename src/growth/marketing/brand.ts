@@ -108,6 +108,107 @@ export const BRAND: BrandProfile = {
   checkedOn: "2026-12-20",
 };
 
+// ---- Aire District (ATLAS-COM-002, Khaneil 2026-12-21) ------------------------------------------
+// Benjaire LLC's first consumer-facing brand: gaming, technology and digital lifestyle. Benjaire stays
+// the parent company and corporate identity; Aire District keeps its own accounts, catalog and store.
+// Status is "proposed" until Khaneil approves the public launch and the clearance dossier: nothing here
+// is registered, published or for sale yet. Creative files: project files ai-ops-atlas/com-002/.
+
+export interface ConsumerBrand extends BrandProfile {
+  parent: string;
+  tagline: string;
+  status: "proposed" | "approved" | "launched";
+  /** Handles Khaneil prefers. Not registered: account creation needs Khaneil's approval (ATLAS-COM-002 §3). */
+  preferredHandles: { platform: string; handle: string }[];
+  collections: { id: string; name: string; focus: string; phase: 1 | 2 }[];
+  /** Earlier consumer names, kept as history only; no active plan uses them. */
+  retiredNames: { name: string; note: string }[];
+}
+
+const COM2 = "ATLAS-COM-002 brief (Khaneil, 2026-12-21)";
+const COM2_FILES = "project files ai-ops-atlas/com-002/";
+
+export const AIRE_DISTRICT: ConsumerBrand = {
+  legalName: "Benjaire LLC",
+  name: "Aire District",
+  parent: "Benjaire LLC",
+  tagline: "Elevate your reality.",
+  status: "proposed",
+  mission: { text: "Create immersive digital experiences and thoughtfully designed technology accessories for gamers, creators and the connected generation.", source: COM2 },
+  positioning: { text: "Gaming, technology and digital lifestyle. Futuristic, cinematic, urban, premium, minimal and original.", source: COM2 },
+  audiences: [
+    { id: "gamers", who: "Gamers who customize their setup", product: "AD-LC-001", source: COM2 },
+    { id: "creators", who: "Digital creators and streamers", product: "AD-LC-001", source: COM2 },
+    { id: "tech-enthusiasts", who: "Technology enthusiasts and premium lifestyle buyers", product: "AD-LC-001", source: COM2 },
+  ],
+  colors: [
+    { token: "obsidian", hex: "#0B0D12", use: "Ground" },
+    { token: "electric-violet", hex: "#7950F2", use: "Brand color, the mark" },
+    { token: "titanium-silver", hex: "#B8BEC9", use: "Text on dark, lines" },
+    { token: "digital-cyan", hex: "#00D9FF", use: "Accent only: one light, one label" },
+  ],
+  type: [
+    { role: "Wordmark and titles", family: "Michroma", note: "Uppercase, wide tracking (SIL OFL)" },
+    { role: "Headlines and captions", family: "Sora", note: "SemiBold and Light (SIL OFL)" },
+    { role: "Body", family: "Inter", note: "Regular (SIL OFL)" },
+    { role: "Labels", family: "JetBrains Mono", note: "Uppercase, wide tracking (SIL OFL)" },
+  ],
+  voice: [
+    "Brand voice: Aire District and we, never an individual",
+    "Short, cinematic lines; invite, don't shout",
+    "Say what the product is today; no hype, no invented numbers",
+    "Name the screen sizes and what is in the download",
+  ],
+  products: [
+    { id: "AD-LC-001", name: "The Launch Collection", descriptor: "five original wallpapers (Tower Lights, Neon Shore, The Gate, Circuit Pulse, Titanium Flow) for phone, 4K desktop and ultrawide", prices: "Hypothesis: $4.99 single, $14.99 bundle (not approved)", status: "in_development", url: null, source: COM2_FILES + "collection/" },
+  ],
+  website: "https://airedistrict.com (not registered)",
+  channels: [],
+  preferredHandles: [
+    { platform: "instagram", handle: "@airedistrict" },
+    { platform: "tiktok", handle: "@airedistrict" },
+    { platform: "youtube", handle: "@airedistrict" },
+    { platform: "etsy", handle: "AireDistrict" },
+    { platform: "web", handle: "airedistrict.com" },
+    { platform: "email", handle: "hello@airedistrict.com" },
+  ],
+  approvedCtas: [
+    { text: "Follow for the first drop", url: null, when: "Until a listing is live" },
+    { text: "First collection drops soon", url: null, when: "Until a listing is live" },
+  ],
+  claims: [
+    { text: "Original digital art, made in code with AI assistance", source: COM2_FILES + "source/art.py" },
+    { text: "Phone 1290x2796, 4K desktop 3840x2160 and ultrawide 3440x1440 files", source: COM2_FILES + "collection/" },
+    { text: "No stock, no game assets", source: COM2_FILES + "source/art.py" },
+  ],
+  restrictions: [
+    ...BRAND.restrictions,
+    "No game names, characters, logos, music or recognizable game locations; themes only (cities, nightlife, gaming culture)",
+    "No price, buy link or 'available now' until Khaneil approves the listing and it is live",
+    "No public launch, account, domain or trademark step without Khaneil's approval",
+  ],
+  objectives: [
+    "First $1,000 gross revenue within 90 days of an approved launch",
+    "A repeatable artwork-to-product pipeline: one design, many formats",
+    "Reinvest revenue into the next collection",
+  ],
+  collections: [
+    { id: "midnight", name: "Midnight District", focus: "Dark cinematic environments and digital customization", phase: 1 },
+    { id: "coastal", name: "Coastal District", focus: "Original tropical cityscapes, neon environments and nightlife", phase: 1 },
+    { id: "power", name: "Power District", focus: "Gaming and technology accessories", phase: 2 },
+    { id: "digital", name: "Digital District", focus: "Wallpaper collections and digital creative products", phase: 1 },
+    { id: "signature", name: "Signature District", focus: "Premium physical accessories and lifestyle products", phase: 2 },
+  ],
+  retiredNames: [
+    { name: "Night Drive Collection (Benjaire)", note: "Product line name for NS-001, Dec 14. NS-001 itself stays a Benjaire record until Khaneil decides where it sells" },
+    { name: "Night Mileage, Night Shift Loops, Afterhours Drive, Neon Mile", note: "Unchecked shortlist from Dec 14; not in use" },
+  ],
+  checkedOn: "2026-12-21",
+};
+
+/** Every brand marketing work can speak for. Benjaire first (the parent company). */
+export const BRANDS: readonly BrandProfile[] = [BRAND, AIRE_DISTRICT];
+
 /** A claim content may make: it must match a listed claim's wording (case-insensitive substring). */
 export const isApprovedClaim = (text: string): boolean =>
   BRAND.claims.some((c) => c.text.toLowerCase().includes(text.trim().toLowerCase()) || text.toLowerCase().includes(c.text.toLowerCase()));

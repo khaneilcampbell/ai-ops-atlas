@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "../catalog";
 import { budgetStatus, breakEvenSales, canCommit, unitEconomics, type SpendEntry } from "./economics";
-import { blockedTermsIn, COMMERCE_ROLES, PASSION_PRODUCT_001 } from "./initiative";
+import { AIRE_DISTRICT_LAUNCH, blockedTermsIn, COMMERCE_INITIATIVES, COMMERCE_ROLES, PASSION_PRODUCT_001 } from "./initiative";
 import { canAdvance, checkStage, COMMERCE_STAGES, STAGE_SPECS } from "./lifecycle";
 import { PRODUCT_STAGES, GATED_STAGES } from "../business/types";
 import { FACTORS, PASSION_PRODUCT_WEIGHTS, rankQualified, scoreOpportunity, validWeights, type EvidenceItem, type FactorInput, type OpportunityInput, type Rating } from "./scoring";
@@ -157,5 +157,25 @@ describe("lifecycle", () => {
     expect(canAdvance("validation", "discovery", {}, sofia).ok).toBe(false);
     expect(canAdvance("validation", "discovery", {}, khaneil).ok).toBe(true);
     expect(checkStage("validation", { scored: true, disqualified: false }).nextAction).toBe("Confidence low or better (Validation)");
+  });
+});
+
+describe("Aire District launch initiative (ATLAS-COM-002)", () => {
+  it("has its own $150 ceiling and $1,000 in 90 days target; PASSION-001 keeps $50", () => {
+    expect(COMMERCE_INITIATIVES.map((i) => i.id)).toEqual(["passion-product-001", "atlas-com-002"]);
+    expect(PASSION_PRODUCT_001.policies.capitalLimitUsd).toBe(50);
+    expect(AIRE_DISTRICT_LAUNCH.brand).toBe("Aire District");
+    expect(AIRE_DISTRICT_LAUNCH.policies).toMatchObject({ parentCompany: "Benjaire LLC", capitalLimitUsd: 150, paidAdvertising: false, inventoryAllowed: false, milestone: { kind: "gross_revenue", revenueUsd: 1000, withinDays: 90 } });
+    expect(AIRE_DISTRICT_LAUNCH.policies.approvalsRequired).toEqual(PASSION_PRODUCT_001.policies.approvalsRequired);
+  });
+
+  it("reuses existing catalog agents for every role and blocks game marks", () => {
+    const ids = new Set(catalog.agents.filter((a) => a.status !== "retired").map((a) => a.id));
+    expect(AIRE_DISTRICT_LAUNCH.roles.map((r) => r.role).sort()).toEqual([...COMMERCE_ROLES].sort());
+    for (const r of AIRE_DISTRICT_LAUNCH.roles) expect(ids.has(r.accountableId)).toBe(true);
+    const t = AIRE_DISTRICT_LAUNCH.policies.blockedTerms;
+    expect(blockedTermsIn("Night City neon wallpaper", t)).toContain("night city");
+    expect(blockedTermsIn("Vice City sunset", t)).toContain("vice city");
+    expect(blockedTermsIn("Aire District Neon Shore phone wallpaper", t)).toEqual([]);
   });
 });

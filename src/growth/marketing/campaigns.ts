@@ -26,6 +26,8 @@ export interface CampaignPackage extends ContentPackage {
 
 export interface Campaign {
   id: string;
+  /** The brand that speaks (brand.ts BRANDS). */
+  brand: "Benjaire" | "Aire District";
   name: string;
   objective: string;
   start: string;
@@ -56,9 +58,20 @@ function pkg(p: Omit<CampaignPackage, "stage" | "qa" | "approval"> & { stage?: S
   };
 }
 
+
+// Aire District Operation First Content (ATLAS-COM-002 §7). Five rendered videos, QA passed on the
+// delivered files (project files ai-ops-atlas/com-002/videos/qa.json, 10 checks each). Waiting on
+// Khaneil: the approval card, the accounts (none exist yet) and the public launch. Slots are proposals.
+const AD_QA_AT = "2026-12-21T04:23:28Z";
+const AD_CHECKS = { vertical: true, format: true, length: true, audio: true, loudness: true, captions: true, cover: true, copy: true, ai_disclosure: true, ip_terms: true };
+function adPkg(p: Omit<CampaignPackage, "stage" | "qa" | "approval">): CampaignPackage {
+  return { stage: "founder_approval", qa: p.sha256 ? { sha256: p.sha256, passed: true, checks: AD_CHECKS, at: AD_QA_AT } : null, approval: null, ...p };
+}
+
 export const CAMPAIGNS: readonly Campaign[] = [
   {
     id: "MKT-001",
+    brand: "Benjaire",
     name: "Operation First Campaign",
     objective: "Introduce Benjaire on Instagram and TikTok and send visitors to benjaire.com/digital/flow, with no paid promotion.",
     start: "2026-12-21",
@@ -73,6 +86,25 @@ export const CAMPAIGNS: readonly Campaign[] = [
       pkg({ id: "MKT-001-V4", title: "Night Drive: NS-001", format: "product_demo", hook: "Rain. Neon. Open road.", cta: "Follow Benjaire for the collection", slot: "2026-12-23T19:00-05:00", platforms: ["instagram", "tiktok"], durationS: 20, bytes: 21_887_188, file: "3 2026-12-23 MKT-001-V4 night-drive-ns001/", aiAssisted: true, sha256: "660cec79983a79e6758aee898c9c33aa6ab9fcea94e3233c7eba60c7f930cd00", sources: ["NS-001 launch kit"] }),
       pkg({ id: "MKT-001-V2", title: "What Flow actually does", format: "explainer", hook: "Five things your inbox can stop doing by hand.", cta: FLOW, slot: "2026-12-26T12:00-05:00", platforms: ["instagram", "tiktok"], durationS: 24, bytes: 1_807_833, file: "4 2026-12-26 MKT-001-V2 what-flow-does/", aiAssisted: false, sha256: "8c4fec0a108e07d15a4b2297ae6f2f7391467882509457bbaa74d90136e87226", sources: [FLOW] }),
       pkg({ id: "MKT-001-V3", title: "Pay once. Keep it.", format: "offer", hook: "Pay once. Keep it.", cta: "See pricing", slot: "2026-12-27T12:00-05:00", platforms: ["instagram", "tiktok"], durationS: 20, bytes: 1_437_521, file: "5 2026-12-27 MKT-001-V3 pay-once/", aiAssisted: false, sha256: "2a46d4d6b1ed16f0a4e84eabdc1948cfc44477156ddcfda0f22be04f87b2db39", sources: [FLOW, "benjaire.com/refunds"] }),
+    ],
+  },
+  {
+    id: "AD-001",
+    brand: "Aire District",
+    name: "Operation First Content",
+    objective: "Introduce Aire District on Instagram, TikTok and YouTube Shorts and build a following before the Launch Collection goes on sale, with no paid promotion.",
+    start: "2026-12-24",
+    end: "2026-12-29",
+    budgetUsd: 0,
+    spendUsd: 0,
+    owner: "commerce-operations-manager",
+    files: "project files ai-ops-atlas/com-002/videos/",
+    packages: [
+      adPkg({ id: "AD-V001", title: "Welcome to Aire District", format: "brand_story", hook: "A new district is opening.", cta: "Follow for the first drop", slot: "2026-12-24T19:00-05:00", platforms: ["instagram", "tiktok", "youtube"], durationS: 17, bytes: 12_083_304, file: "AD-V001-welcome-to-aire-district/", aiAssisted: true, sha256: "ad960383bb33888ef53383349bb4f999f3f0bc855d5471b86e2df5203d587279", sources: ["project files ai-ops-atlas/com-002/source/"] }),
+      adPkg({ id: "AD-V002", title: "Upgrade your digital reality", format: "product_demo", hook: "Your screen deserves better.", cta: "First collection drops soon", slot: "2026-12-26T19:00-05:00", platforms: ["instagram", "tiktok", "youtube"], durationS: 15, bytes: 2_856_891, file: "AD-V002-upgrade-your-digital-reality/", aiAssisted: true, sha256: "166eba08138036a2d3ec7c1d272f233f8f7e1c755a043f0d72f2ab68d3c75f1d", sources: ["project files ai-ops-atlas/com-002/source/"] }),
+      adPkg({ id: "AD-V003", title: "Enter Coastal District", format: "brand_story", hook: "Somewhere past midnight...", cta: "Coastal District · coming soon", slot: "2026-12-27T19:00-05:00", platforms: ["instagram", "tiktok", "youtube"], durationS: 16, bytes: 11_843_583, file: "AD-V003-enter-coastal-district/", aiAssisted: true, sha256: "dbb7e4a7fd4d5da07130e28cace0a8e47d54b25ba6d0cf385b56142df23b5b92", sources: ["project files ai-ops-atlas/com-002/source/"] }),
+      adPkg({ id: "AD-V004", title: "Behind the design", format: "explainer", hook: "How we build a wallpaper.", cta: "Follow the build", slot: "2026-12-28T19:00-05:00", platforms: ["instagram", "tiktok", "youtube"], durationS: 19, bytes: 4_352_701, file: "AD-V004-behind-the-design/", aiAssisted: true, sha256: "b609f5ab25a1815d6a4e19c3f04eb1ecde95c40bee31d8b028b10f5d98c44f69", sources: ["project files ai-ops-atlas/com-002/source/"] }),
+      adPkg({ id: "AD-V005", title: "First collection reveal", format: "product_demo", hook: "The Launch Collection.", cta: "Follow so you see the drop", slot: "2026-12-29T19:00-05:00", platforms: ["instagram", "tiktok", "youtube"], durationS: 17, bytes: 4_812_019, file: "AD-V005-first-collection-reveal/", aiAssisted: true, sha256: "87400e781bd2de023e16a77438911ae94ef53378c0a39ae8f622794488228d5a", sources: ["project files ai-ops-atlas/com-002/source/"] }),
     ],
   },
 ];
