@@ -32,7 +32,6 @@ import {
 import {
   MISSION_AUTONOMY_LABEL,
   MISSION_LIMITS,
-  MISSION_STATE_LABEL,
   TERMINAL_MISSION_STATES,
   type DeliverableView,
   type HandoffView,
@@ -45,6 +44,8 @@ import {
 } from "../../missions/types";
 import "../../styles/executive.css";
 import "../../styles/missions.css";
+import { StatusWordChip } from "../../components/bits";
+import { missionWord } from "../../commandCenter/statusWord";
 
 // Mission Control > Organizational Missions (Phase 3). Khaneil starts a mission, approves it and
 // each gate, follows the execution graph and handoffs between departments, and accepts the report.
@@ -345,7 +346,7 @@ function Mission({ m, open, toggle, busy, run, editable }: { m: MissionView; ope
           {m.code} · {m.title}
         </span>
         <span className="exec-goal-meta">
-          <span className={`chip ${tone(m.state)}`}>{MISSION_STATE_LABEL[m.state]}</span>
+          <StatusWordChip w={missionWord(m.state, m.progress.awaitingApproval)} />
           <span className="chip">{m.mode === "live" ? "Live" : "Dry run"}</span>
           {m.goalId ? (
             <span className="chip ok">Goal {goal ?? "linked (not readable here)"}</span>

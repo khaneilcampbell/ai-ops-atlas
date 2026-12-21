@@ -6,7 +6,7 @@ import { identities } from "../../registry/identity";
 import { relative } from "../../lib/time";
 import { decide } from "../../data/client";
 import { canRunMissions, graphColumns, missionAction, missionButtons, pendingApprovals, useMissionDetail, useMissions, type MissionAction } from "../../missions/client";
-import { MISSION_STATE_LABEL, TERMINAL_MISSION_STATES, type MissionView } from "../../missions/types";
+import { TERMINAL_MISSION_STATES, type MissionView } from "../../missions/types";
 import { AUTONOMY, AUTONOMY_LEVELS, pausedByBudget, setAutonomy, useAutonomy, type AutonomyLevel, type AutonomySave, type AutonomySettings } from "../../intelligenceCore/autonomy";
 import { MISSION_LIMITS } from "../../missions/types";
 import { commandHistory, SUGGESTIONS, type Context, type Conversation, type MissionDraft, type Reply } from "../../intelligenceCore/conversation";
@@ -15,6 +15,8 @@ import { MODE_LABEL, MODE_NOTE, MODES, type Mode, type ReferenceIndex } from "..
 import { checkResult } from "../../intelligenceCore/resultCheck";
 import { useCoreDemand, useCoreSnapshot } from "../../intelligenceCore/runtime";
 import { FRESHNESS_LABEL } from "../../intelligenceCore/types";
+import { StatusWordChip } from "../../components/bits";
+import { missionWord } from "../../commandCenter/statusWord";
 
 // Natural language Mission Control: one conversation box for Atlas, opened with ⌘⇧K (Ctrl+Shift+K)
 // from anywhere, and shown in the Intelligence Core in place of the old single-shot box. Khaneil
@@ -231,7 +233,7 @@ function LiveMission({ mission, refresh }: { mission: MissionView; refresh: () =
         <b className="selectable">
           {mission.code} · {mission.title}
         </b>
-        <span className="mc-chip">{MISSION_STATE_LABEL[mission.state]}</span>
+        <StatusWordChip className="mc-chip" w={missionWord(mission.state, mission.progress.awaitingApproval)} />
         <span className="mc-chip">{mission.mode === "live" ? `$${mission.spentUsd.toFixed(2)} of $${mission.budgetUsd.toFixed(2)}` : "Dry run"}</span>
       </header>
       <ol className="mc-tasks">

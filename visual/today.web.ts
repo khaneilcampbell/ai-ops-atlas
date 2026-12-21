@@ -163,3 +163,33 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await expect(page.getByRole("button", { name: "Show Start here" })).toBeVisible();
   });
 }
+
+// Five status words (design v2, Dec 21): mission chips say Working, Needs you, Blocked, Idle or
+// Done; the exact state stays in the tooltip.
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`status words ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const run = page.locator(".pl-run .status");
+    await expect(run).toHaveText("Working");
+    await expect(run).toHaveAttribute("title", "Exact state: Running");
+    await page.locator('[data-fold="work"] .mc-fold-head, [data-fold="work"] button').first().click();
+    await settle(page, 3);
+    const review = page.locator("#mission-m-atlas-002 .exec-goal-meta .status");
+    await expect(review).toBeAttached({ timeout: 30_000 });
+    await expect(review).toHaveText("Needs you");
+    await expect(review).toHaveAttribute("title", "Exact state: Ready for your review");
+    await page.locator("#mc-missions").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await settle(page, 1);
+    await page.screenshot({ path: join(OUT, `${label}-status-words.png`) });
+    // Catalog chips (agents, automations, projects) use the same words.
+    await goTo(page, "Projects");
+    await settle(page, 2);
+    const words = await page.locator("main .status").allTextContents();
+    expect(words.length).toBeGreaterThan(0);
+    for (const w of words) expect(["Working", "Needs you", "Blocked", "Idle", "Done"]).toContain(w.trim());
+    await page.screenshot({ path: join(OUT, `${label}-projects-words.png`) });
+  });
+}

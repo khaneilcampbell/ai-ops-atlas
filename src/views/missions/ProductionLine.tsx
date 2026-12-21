@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import type { ProductionLine as Line, RunningMission, StageId, Watchout } from "../../commandCenter/productionLine";
 import { buildProductionLine, money } from "../../commandCenter/productionLine";
-import { MISSION_STATE_LABEL } from "../../missions/types";
+import { StatusWordChip } from "../../components/bits";
+import { missionWord } from "../../commandCenter/statusWord";
 import type { MissionsState } from "../../missions/client";
 import type { StoredStrategyState } from "../../strategy/client";
 import type { DecisionsState } from "../../decisions/client";
@@ -58,7 +59,7 @@ export function RunningCard({ m, onOpen }: { m: RunningMission; onOpen: () => vo
           </div>
           <div className="pl-run-title">{m.headline}</div>
         </div>
-        <span className={`chip${m.state === "BLOCKED" || m.state === "PAUSED" ? " warn" : ""}`}>{MISSION_STATE_LABEL[m.state]}</span>
+        <StatusWordChip w={missionWord(m.state)} />
       </div>
       <div className="pl-track" role="img" aria-label={`${m.done} of ${m.total} steps done`}>
         {m.segments.map((s, i) => (
