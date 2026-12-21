@@ -138,3 +138,28 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await page.screenshot({ path: join(OUT, `${label}-ask-ready-made.png`) });
   });
 }
+
+// Start here and the glossary (design v2, Dec 21): steps 2-4 come from the missions (here ATLAS-008
+// running, so Create and Approve are done and Review is next); the tour is remembered on the device.
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`start here ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const strip = page.locator(".start-here");
+    await strip.scrollIntoViewIfNeeded();
+    await expect(strip.locator(".start-step.done")).toHaveCount(2);
+    await expect(strip.locator(".start-step.next")).toContainText("Take the 60-second tour");
+    await page.screenshot({ path: join(OUT, `${label}-start-here.png`) });
+    await strip.getByRole("button", { name: "What the words mean" }).click();
+    await settle(page, 1);
+    const g = page.getByRole("dialog", { name: "What the words mean" });
+    await expect(g).toContainText("Dry run");
+    await page.screenshot({ path: join(OUT, `${label}-glossary.png`) });
+    await page.keyboard.press("Escape");
+    await strip.getByRole("button", { name: "Hide" }).click();
+    await expect(page.locator(".start-here")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Show Start here" })).toBeVisible();
+  });
+}

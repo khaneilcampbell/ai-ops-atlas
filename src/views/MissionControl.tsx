@@ -28,6 +28,7 @@ import { ProductionHealth } from "./ProductionHealth";
 import "../styles/production.css";
 import { TodayJourney } from "./missions/TodayJourney";
 import { AskBox } from "./missions/AskBox";
+import { StartHereStrip } from "./missions/StartHere";
 import { greeting } from "../commandCenter/greeting";
 import { useMissions } from "../missions/client";
 import { missionsSummary } from "../commandCenter/productionLine";
@@ -339,6 +340,7 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
             </section>
           </div>
       </Fold>
+      <StartHereStrip />
     </div>
   );
 }

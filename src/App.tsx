@@ -22,6 +22,7 @@ import { PHONE_QUERY, useMedia } from "./lib/media";
 import { closeMissionControl, openMissionControl, toggleMissionControl, useAskRequest } from "./intelligenceCore/askRequest";
 import { NeedsYouButton, NeedsYouDrawer, useNeedsYou } from "./views/needsYou/NeedsYouDrawer";
 import { AllSections, useHiddenSections } from "./views/studio/WorkspaceViews";
+import { OPEN_NEEDS_YOU_EVENT, OPEN_SHOWCASE_EVENT } from "./views/missions/StartHere";
 import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state";
 import { AlertPill } from "./views/AgentAlerts";
 import { usePropertyIncidents, usePropertyNotifications, usePropertyPolling } from "./properties/state";
@@ -86,6 +87,17 @@ export default function App() {
   const ask = useAskRequest();
   const missionControl = ask.open;
   const [showcase, setShowcase] = useState(false);
+  // Start here on Mission Control opens the tour and the Needs you list (2026-12-21).
+  useEffect(() => {
+    const tour = () => setShowcase(true);
+    const needsYou = () => setNeedsOpen(true);
+    window.addEventListener(OPEN_SHOWCASE_EVENT, tour);
+    window.addEventListener(OPEN_NEEDS_YOU_EVENT, needsYou);
+    return () => {
+      window.removeEventListener(OPEN_SHOWCASE_EVENT, tour);
+      window.removeEventListener(OPEN_NEEDS_YOU_EVENT, needsYou);
+    };
+  }, []);
   // Needs you (2026-12-21): read once here, shown by the header button or the iPhone tab and the drawer.
   const needs = useNeedsYou();
   const [needsOpen, setNeedsOpen] = useState(false);

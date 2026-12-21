@@ -1,0 +1,1 @@
+- 2026-12-21 · Mission Control shows a Start here strip (tour, create a mission, approve it, review the result) that ticks itself off from your real missions, plus a plain-words glossary. Hide it any time
