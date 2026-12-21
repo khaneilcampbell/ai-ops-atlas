@@ -1,6 +1,6 @@
 # Atlas System Health Check
 
-The mission in the **Command Center** (open the Library building on the map). Once a day, one n8n workflow checks whether
+The daily Atlas System Health Check mission. The in-app page was deleted on 2026-12-21 (Khaneil); the workflow still runs and its files are in the Output Library (Library building). Once a day, one n8n workflow checks whether
 Atlas is healthy and puts a report, an issue log and an action plan in the Output Library. It
 changes nothing: every fix is a proposal for Khaneil.
 

@@ -2,7 +2,7 @@
 
 The n8n workflow **Career · Opportunity Research & Resume Studio**
 ([qVPpxAMI6BvKuJEh](https://khancam15.app.n8n.cloud/workflow/qVPpxAMI6BvKuJEh)) and its Atlas tab,
-Compass → **Career Studio**. It reads a career profile, checks the job links it is given, ranks up
+Career Studio (its in-app page was deleted on 2026-12-21 at Khaneil's pick; the n8n workflow and its Output Library files remain). It reads a career profile, checks the job links it is given, ranks up
 to 10 open roles in a spreadsheet, and builds a master resume reference PDF. It is an unpublished
 draft until Khaneil publishes it.
 
@@ -124,4 +124,4 @@ Studio, or the check will flag Career Studio as not in the catalog.
 
 Nothing to set up until Khaneil decides to publish. The workflow uses the existing "Atlas reports"
 n8n credential and data table. To run it: publish it in n8n, open the form URL while signed in to
-n8n, fill it in, and open Compass → Career Studio.
+n8n, fill it in, and open the Output Library (Library building) for its files.

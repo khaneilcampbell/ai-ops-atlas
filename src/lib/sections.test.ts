@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { View } from "../state";
 import { SECTIONS, SIDEBAR_SECTIONS, sectionEntry, sectionOf, tabOf } from "./sections";
 
-const ALL: View[] = ["overview", "command-center", "career-studio", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio", "cloud"];
+const ALL: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio", "cloud"];
 
 describe("sidebar sections", () => {
   it("lists the sidebar sections with their pages in order", () => {
     expect(SIDEBAR_SECTIONS.map((s) => [s.label, s.tabs.map((t) => t.label)])).toEqual([
       ["Projects", ["Projects"]],
-      ["Compass", ["Atlas Compass", "Career Studio"]],
+      ["Compass", ["Atlas Compass"]],
       ["Agents", ["Agents"]],
       ["Auto", ["Automations"]],
       ["Tasks", ["Tasks"]],
@@ -31,11 +31,12 @@ describe("sidebar sections", () => {
     expect(tabOf("workflows")).toBe("overview");
   });
 
-  it("keeps Mission to one page: Command Center opens from it, Career Studio lives in Compass (2026-12-21)", () => {
+  it("keeps Mission to one page; the deleted Command Center and Career Studio pages are gone (2026-12-21)", () => {
     expect(SECTIONS.find((s) => s.id === "overview")!.tabs.map((t) => t.view)).toEqual(["overview"]);
-    expect(sectionOf("command-center").id).toBe("overview");
-    expect(tabOf("command-center")).toBe("overview");
-    expect(sectionOf("career-studio").id).toBe("life");
+    const placed = SECTIONS.flatMap((s) => s.tabs.map((t) => t.view as string));
+    expect(placed).not.toContain("command-center");
+    expect(placed).not.toContain("career-studio");
+    expect(sectionOf("command-center" as View).id).toBe("map");
   });
 
   it("maps the old standalone entries to their new parent", () => {

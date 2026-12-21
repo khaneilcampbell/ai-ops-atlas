@@ -217,3 +217,14 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await expect(page.locator(".command-brief")).toHaveCount(1);
   });
 }
+
+// Mission Control is one page (Khaneil, Dec 21): no Command Center or Career Studio tab.
+test("mission control is one page", async ({ page }) => {
+  test.setTimeout(180_000);
+  mkdirSync(OUT, { recursive: true });
+  await page.setViewportSize({ width: 1512, height: 945 });
+  await open(page);
+  await expect(page.locator(".section-tabs button", { hasText: "Command Center" })).toHaveCount(0);
+  await expect(page.locator(".section-tabs button", { hasText: "Career Studio" })).toHaveCount(0);
+  await page.screenshot({ path: join(OUT, "desktop-one-page.png") });
+});

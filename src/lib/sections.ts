@@ -15,9 +15,9 @@ export const SECTIONS: Section[] = [
   // The projects as a searchable list: the sidebar's first item.
   { id: "projects", label: "Projects", icon: "layers", tabs: [{ view: "projects", label: "Projects" }] },
   // Life Strategy Center (Khaneil, 2026-12-04): life objectives, KPIs and decisions in one place.
-  // Career Studio moved here from Mission (Khaneil, 2026-12-21): it serves his life objectives, and Mission had too many tabs.
-  { id: "life", label: "Compass", icon: "compass-rose", tabs: [{ view: "life-strategy", label: "Atlas Compass" }, { view: "career-studio", label: "Career Studio" }] },
-  // Mission is one page (Khaneil, 2026-12-21: "still overwhelming"). Command Center opens from the Library building and the office pages.
+  { id: "life", label: "Compass", icon: "compass-rose", tabs: [{ view: "life-strategy", label: "Atlas Compass" }] },
+  // Mission is one page (Khaneil, 2026-12-21: "still overwhelming"). The Command Center and Career Studio pages were
+  // deleted at his pick; an old saved "command-center" or "career-studio" view opens the Map like any unknown view.
   { id: "overview", label: "Mission", icon: "overview", tabs: [{ view: "overview", label: "Overview" }] },
   { id: "grid", label: "Grid", icon: "grid", tabs: [{ view: "grid", label: "Grid" }] },
   { id: "business", label: "Business", icon: "briefcase", tabs: [{ view: "business", label: "Business" }] },
@@ -37,7 +37,7 @@ export const SIDEBAR_SECTIONS = ["projects", "life", "agents", "automations", "t
 // "api-github" was its own tab; GitHub requests now share the Claude costs page.
 // Provider usage and Claude & GitHub open from Intel → API (the API Usage sidebar entry was removed);
 // "api-github" was once its own tab.
-const OPENED_FROM: Partial<Record<View, View>> = { workflows: "overview", "command-center": "overview", usage: "intel-api", "api-costs": "intel-api", "api-github": "intel-api" };
+const OPENED_FROM: Partial<Record<View, View>> = { workflows: "overview", usage: "intel-api", "api-costs": "intel-api", "api-github": "intel-api" };
 
 /** The section a view belongs to. Unknown views fall back to the Map. */
 export function sectionOf(view: View): Section {
