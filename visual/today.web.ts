@@ -50,7 +50,7 @@ const running = {
 };
 const goal = { id: "g1", code: "LS-002", title: "Career goal (example wording)", description: null, status: "active", target_date: null, target_value: null, baseline_value: null, budget_limit_usd: null, owner_confirmed_at: iso(NOW - 9 * DAY), archived_at: null, version: 1 };
 
-async function open(page: Page) {
+async function open(page: Page, firstOpen = false) {
   await page.route("**/api/**", async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname === "/api/missions/overview") return route.fulfill({ status: 200, json: { missions: [running, mission], live: true, orchestrator: true, emergencyStop: null } });
@@ -62,8 +62,9 @@ async function open(page: Page) {
     }
     return route.fulfill({ status: 404, json: { message: "Not in this check." } });
   });
-  await openAtlas(page, { storage: { overviewOpen: [] } });
-  await goTo(page, "Mission");
+  // firstOpen: no saved settings, so Atlas opens where a new person lands, without a click.
+  await openAtlas(page, { storage: { overviewOpen: [], ...(firstOpen ? { settings: {} } : {}) } });
+  if (!firstOpen) await goTo(page, "Mission");
   await settle(page, 2);
 }
 
@@ -251,5 +252,18 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await page.screenshot({ path: join(OUT, `${label}-tutorial-ask.png`) });
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
+  });
+}
+
+// Atlas opens on Mission Control (Khaneil, Dec 21): no click needed, and Settings can switch it to the map.
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`opens on mission control ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await open(page, true);
+    await expect(page.getByRole("heading", { name: "Today's briefing" })).toBeVisible({ timeout: 30_000 });
+    await settle(page, 2);
+    await page.screenshot({ path: join(OUT, `${label}-opens-on-mission.png`) });
   });
 }

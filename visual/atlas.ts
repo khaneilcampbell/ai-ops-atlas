@@ -21,8 +21,10 @@ export interface Prep {
 export async function openAtlas(page: Page, prep: Prep = {}) {
   // overviewOpen: Mission Control Overview's "Everything else" groups start open, so the specs that
   // check those sections see them; today.web.ts checks the folded default.
+  // settings.startOn: "map" keeps the baselines that expect the map first; Atlas itself opens on
+  // Mission Control (today.web.ts checks that default).
   // timeZone: UTC keeps the baselines as they were before the time zone setting (default New York).
-  const storage: Record<string, unknown> = { mapMode: "3d", mapLight: prep.light ?? "day", mapTraffic: true, installHintDismissed: true, timeZone: "UTC", overviewOpen: ["goals", "work", "agents", "health", "numbers"], ...prep.storage };
+  const storage: Record<string, unknown> = { mapMode: "3d", mapLight: prep.light ?? "day", mapTraffic: true, installHintDismissed: true, timeZone: "UTC", settings: { startOn: "map" }, overviewOpen: ["goals", "work", "agents", "health", "numbers"], ...prep.storage };
   await page.addInitScript((entries) => {
     if (sessionStorage.getItem("atlas:visual-seeded")) return;
     localStorage.clear();
