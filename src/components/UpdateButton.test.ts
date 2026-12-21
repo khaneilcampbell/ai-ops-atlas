@@ -1,18 +1,33 @@
-import { describe, expect, it } from "vitest";
-import { updateLabel } from "./UpdateButton";
+import { describe, expect, it, vi } from "vitest";
+import { quitAfterUpdate, updateLabel } from "./UpdateButton";
 
 describe("updateLabel", () => {
   it("offers the update until it is pressed", () => {
     expect(updateLabel({ busy: false })).toBe("Update available");
   });
 
-  it("shows download progress, then that Atlas is restarting", () => {
+  it("shows download progress, then that Atlas is closing", () => {
     expect(updateLabel({ busy: true })).toBe("Updating…");
     expect(updateLabel({ busy: true, pct: 42 })).toBe("Updating… 42%");
-    expect(updateLabel({ busy: true, pct: 100 })).toBe("Updating, restarting…");
+    expect(updateLabel({ busy: true, pct: 100 })).toBe("Updated, closing…");
   });
 
   it("offers a retry after a failure", () => {
     expect(updateLabel({ busy: false, error: "offline" })).toBe("Update failed, retry");
+  });
+});
+
+// Khaneil's rule (2026-12-21): after an update Atlas stays closed and is opened by hand.
+describe("quitAfterUpdate", () => {
+  it("only quits: it never restarts or starts a new copy", async () => {
+    const exit = vi.fn(async () => undefined);
+    await quitAfterUpdate(exit);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it("the button no longer calls the relaunch path", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("./UpdateButton.tsx", import.meta.url), "utf8");
+    expect(src).not.toMatch(/update_relaunch|relaunch\(|restart\(/);
   });
 });
