@@ -195,22 +195,24 @@ describe("Aire District (ATLAS-COM-002)", () => {
     expect(AIRE_DISTRICT.products.some((p) => p.id === "ns-001")).toBe(false);
   });
 
-  it("AD-001: five QA-passed files waiting on Khaneil, none approved, none publishable", () => {
+  it("AD-001: five QA-passed files approved by Khaneil (bound to each file), none publishable yet", () => {
     const c = CAMPAIGNS.find((x) => x.id === "AD-001")!;
     expect(c.brand).toBe("Aire District");
     expect(CAMPAIGNS[0].id).toBe("MKT-001");
-    expect(summarize(c)).toMatchObject({ packages: 5, waitingOnFounder: 5, published: 0, budgetUsd: 0, spendUsd: 0 });
+    expect(summarize(c)).toMatchObject({ packages: 5, waitingOnFounder: 0, published: 0, budgetUsd: 0, spendUsd: 0, byStage: { scheduled: 5 } });
     expect(new Set(c.packages.map((p) => p.sha256)).size).toBe(5);
     for (const p of c.packages as CampaignPackage[]) {
       expect(p.qa?.passed && p.qa.sha256 === p.sha256).toBe(true);
-      expect(p.approval).toBeNull();
+      expect(p.approval).toMatchObject({ sha256: p.sha256, by: "Khaneil" });
       expect(p.aiAssisted).toBe(true);
       expect(p.durationS >= 10 && p.durationS <= 30).toBe(true);
       expect(contentProblems(`${p.title} ${p.hook} ${p.cta}`)).toEqual([]);
-      expect(canPublish(input({ pkg: p, connection: notConnected("tiktok") })).mode).toBe("blocked");
-      // Approval is Khaneil's alone and binds the exact file.
-      expect(advance(p, "scheduled", CLAIRE, AT).ok).toBe(false);
-      const ok = advance(p, "scheduled", KHANEIL, AT);
+      // No account is connected, so the only path is Khaneil posting by hand from the package.
+      expect(canPublish(input({ pkg: p, connection: notConnected("tiktok") })).mode).toBe("manual");
+      // Approval is Khaneil's alone and binds the exact file: a re-render drops back for a new one.
+      const pending = { ...p, stage: "founder_approval" as const, approval: null };
+      expect(advance(pending, "scheduled", CLAIRE, AT).ok).toBe(false);
+      const ok = advance(pending, "scheduled", KHANEIL, AT);
       expect(ok.ok && ok.pkg.approval?.sha256).toBe(p.sha256);
     }
   });

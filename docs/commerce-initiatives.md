@@ -64,7 +64,7 @@ own accounts, catalog and store. Records, one place each:
 - Brand: `AIRE_DISTRICT` in `src/growth/marketing/brand.ts` (status `proposed`, no channels yet).
 - Initiative: `AIRE_DISTRICT_LAUNCH` in `src/commerce/initiative.ts` ($150 ceiling, $1,000 gross within
   90 days of an approved launch, same roles and founder approvals as PASSION-001, game marks blocked).
-- Campaign: `AD-001` in `src/growth/marketing/campaigns.ts` (five videos, QA passed, waiting on Khaneil).
+- Campaign: `AD-001` in `src/growth/marketing/campaigns.ts` (five videos, QA passed, approved by Khaneil Dec 21 and bound to each file; posted by hand until accounts exist).
 - Logo: the Front A tower (F5-A2), picked by Khaneil on Dec 21, 2026, after three rounds; final files in
   `brand/logo-final/`, earlier rounds kept as history.
 - Files (logos, the Launch Collection, videos, renderer source): project files

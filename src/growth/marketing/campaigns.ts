@@ -60,12 +60,20 @@ function pkg(p: Omit<CampaignPackage, "stage" | "qa" | "approval"> & { stage?: S
 
 
 // Aire District Operation First Content (ATLAS-COM-002 §7). Five rendered videos, QA passed on the
-// delivered files (project files ai-ops-atlas/com-002/videos/qa.json, 10 checks each). Waiting on
-// Khaneil: the approval card, the accounts (none exist yet) and the public launch. Slots are proposals.
+// delivered files (project files ai-ops-atlas/com-002/videos/qa.json, 10 checks each), re-rendered
+// on the Front A tower logo. Khaneil approved all five on the thread's approval card (2026-12-21
+// 05:37 UTC); the approval names each file's sha256, so a re-render needs a new one. Still waiting on
+// the accounts (none exist yet) and the public launch, so nothing can publish. Slots are proposals.
 const AD_QA_AT = "2026-12-21T05:31:50Z";
+const AD_APPROVED_AT = "2026-12-21T05:37:52Z";
 const AD_CHECKS = { vertical: true, format: true, length: true, audio: true, loudness: true, captions: true, cover: true, copy: true, ai_disclosure: true, ip_terms: true };
 function adPkg(p: Omit<CampaignPackage, "stage" | "qa" | "approval">): CampaignPackage {
-  return { stage: "founder_approval", qa: p.sha256 ? { sha256: p.sha256, passed: true, checks: AD_CHECKS, at: AD_QA_AT } : null, approval: null, ...p };
+  return {
+    stage: "scheduled",
+    qa: p.sha256 ? { sha256: p.sha256, passed: true, checks: AD_CHECKS, at: AD_QA_AT } : null,
+    approval: p.sha256 ? { sha256: p.sha256, by: "Khaneil", at: AD_APPROVED_AT } : null,
+    ...p,
+  };
 }
 
 export const CAMPAIGNS: readonly Campaign[] = [
