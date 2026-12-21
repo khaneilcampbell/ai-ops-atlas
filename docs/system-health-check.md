@@ -1,6 +1,6 @@
 # Atlas System Health Check
 
-The mission on the **Mission → Command Center** tab. Once a day, one n8n workflow checks whether
+The mission in the **Command Center** (open the Library building on the map). Once a day, one n8n workflow checks whether
 Atlas is healthy and puts a report, an issue log and an action plan in the Output Library. It
 changes nothing: every fix is a proposal for Khaneil.
 

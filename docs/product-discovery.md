@@ -1,6 +1,6 @@
 # Benjaire Product Discovery
 
-The Atlas Command Center's second mission (Mission → Command Center → **Benjaire Product Discovery**).
+The Atlas Command Center's second mission (Command Center, from the Library building → **Benjaire Product Discovery**).
 One agent role, the **Benjaire Product Discovery Agent**, staffed by the existing Benjaire Product Lab
 identity, reads the public benjaire.com site and leaves a draft **product opportunity brief** for
 Khaneil. No new agent, building or map change.

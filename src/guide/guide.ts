@@ -17,7 +17,7 @@ export const PLACE_TEXT: Record<string, PlaceText> = {
   map: { what: "The city. Each district is an area of your work, each building is a project or a tool, and agents sit at desks inside.", how: "Drag to move, scroll or pinch to zoom, tap a building for its card. Inside shows the offices; View and Group change what the map highlights." },
   projects: { what: "Every project in the catalog as a searchable list.", how: "Search or filter, then open a project for its repositories, agents, automations and CI." },
   overview: { what: "Mission Control: what needs you today, failures, approvals waiting and what ran.", how: "Start here each day. The badge counts items that need your attention." },
-  life: { what: "Atlas Compass (formerly the Life Strategy Center): your life objectives across six domains, strategic indicators, a facts-only daily briefing, agent work and decisions waiting for you.", how: "Open Compass in the sidebar. Objectives start as drafts; nothing is measured until you confirm them." },
+  life: { what: "Atlas Compass (formerly the Life Strategy Center): your life objectives across six domains, strategic indicators, a facts-only daily briefing, agent work and decisions waiting for you, plus Career Studio.", how: "Open Compass in the sidebar. Objectives start as drafts; nothing is measured until you confirm them." },
   business: { what: "The business side: Benjaire revenue, products, inquiries and finance in one place.", how: "Open it from the top switch to check sales, the shop and spend caps." },
   tasks: { what: "The Task Center: work you give agents and the plans the Agent Operations Lead makes from your goals.", how: "Create a task, pick an agent, and follow it from planned to done. Nothing that sends or spends runs without your OK." },
   agents: { what: "Every AI agent, grouped under one lead per role, with its persona, status and history.", how: "Open an agent for what it does, its automations, its last runs and its reports." },
@@ -32,6 +32,7 @@ export const PLACE_TEXT: Record<string, PlaceText> = {
 export const TAB_TEXT: Record<string, string> = {
   overview: "What needs you today: failures, approvals waiting and what ran.",
   "command-center": "Two missions: the daily Atlas System Health Check (agent team, each n8n step's real state, the report it delivered) and Benjaire Product Discovery (a draft product brief from the public site, with your approval checkpoint).",
+  "life-strategy": "Atlas Compass: your life objectives, KPIs and decisions in one place.",
   "career-studio": "Career Opportunity Research & Resume Studio: the job links it checked, the ranked shortlist, the master resume reference and what needs your review.",
   explorer: "How every part of Atlas connects: agents, automations, memory, data and goals, with what is proven and what is missing.",
   guide: "This guide.",
