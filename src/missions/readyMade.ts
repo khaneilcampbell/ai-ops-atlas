@@ -1,4 +1,4 @@
-import { ATLAS_001, CLOUD_001, OPS_001, PASSION_001, TEMPLATES, WEB_001 } from "./templates";
+import { ATLAS_001, CLOUD_001, ENG_REPO_001, OPS_001, PASSION_001, TEMPLATES, WEB_001 } from "./templates";
 import type { MissionPlan } from "./types";
 
 // Ready-made missions for the New mission form (Khaneil picked design A, 2026-12-10): gold chips beside
@@ -8,7 +8,7 @@ import type { MissionPlan } from "./types";
 
 /** Order shown in the form: revenue first, then the other ready-made missions. Operation Cloud Independence
  *  (Khaneil, 2026-12-19) is listed so it can be started from any device, including the iPhone with the Macs off. */
-const SHOWN = [PASSION_001, ATLAS_001, WEB_001, OPS_001, CLOUD_001] as const;
+const SHOWN = [PASSION_001, ATLAS_001, WEB_001, OPS_001, CLOUD_001, ENG_REPO_001] as const;
 
 export interface ReadyMade {
   template: string;
