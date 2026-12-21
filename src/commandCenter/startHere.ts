@@ -29,7 +29,7 @@ export function startHere(i: { tourTaken: boolean; hidden: boolean; missions: re
   const approved = ms.some((m) => PAST_APPROVAL.has(m.state));
   const reviewed = ms.some((m) => m.state === "COMPLETED");
   const steps: StartStep[] = [
-    { id: "tour", label: "Take the 60-second tour", done: i.tourTaken },
+    { id: "tour", label: "Take the tutorial", done: i.tourTaken },
     { id: "create", label: "Create a mission", done: created },
     { id: "approve", label: "Approve it", done: approved },
     { id: "review", label: "Review the result", done: reviewed },

@@ -23,6 +23,7 @@ import { closeMissionControl, openMissionControl, toggleMissionControl, useAskRe
 import { NeedsYouButton, NeedsYouDrawer, useNeedsYou } from "./views/needsYou/NeedsYouDrawer";
 import { AllSections, useHiddenSections } from "./views/studio/WorkspaceViews";
 import { OPEN_NEEDS_YOU_EVENT, OPEN_SHOWCASE_EVENT } from "./views/missions/StartHere";
+import { OPEN_TUTORIAL_EVENT } from "./tutorial/steps";
 import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state";
 import { AlertPill } from "./views/AgentAlerts";
 import { usePropertyIncidents, usePropertyNotifications, usePropertyPolling } from "./properties/state";
@@ -47,6 +48,7 @@ const SettingsView = lazy(() => import("./views/Settings").then((m) => ({ defaul
 const IntelligenceView = lazy(() => import("./views/Intelligence").then((m) => ({ default: m.IntelligenceView })));
 const ProjectsView = lazy(() => import("./views/Projects").then((m) => ({ default: m.ProjectsView })));
 const IntelligenceExplorerView = lazy(() => import("./views/intel/IntelligenceExplorer").then((m) => ({ default: m.IntelligenceExplorerView })));
+const Tutorial = lazy(() => import("./views/tutorial/Tutorial").then((m) => ({ default: m.Tutorial })));
 const Showcase = lazy(() => import("./views/showcase/Showcase").then((m) => ({ default: m.Showcase })));
 const GuideView = lazy(() => import("./views/Guide").then((m) => ({ default: m.GuideView })));
 const UsageView = lazy(() => import("./views/Usage").then((m) => ({ default: m.UsageView })));
@@ -85,13 +87,18 @@ export default function App() {
   const ask = useAskRequest();
   const missionControl = ask.open;
   const [showcase, setShowcase] = useState(false);
+  // The tutorial (2026-12-21) opens from the left pane, the iPhone More sheet and Start here.
+  const [tutorial, setTutorial] = useState(false);
   // Start here on Mission Control opens the tour and the Needs you list (2026-12-21).
   useEffect(() => {
     const tour = () => setShowcase(true);
     const needsYou = () => setNeedsOpen(true);
+    const walkthrough = () => setTutorial(true);
+    window.addEventListener(OPEN_TUTORIAL_EVENT, walkthrough);
     window.addEventListener(OPEN_SHOWCASE_EVENT, tour);
     window.addEventListener(OPEN_NEEDS_YOU_EVENT, needsYou);
     return () => {
+      window.removeEventListener(OPEN_TUTORIAL_EVENT, walkthrough);
       window.removeEventListener(OPEN_SHOWCASE_EVENT, tour);
       window.removeEventListener(OPEN_NEEDS_YOU_EVENT, needsYou);
     };
@@ -162,6 +169,13 @@ export default function App() {
       {needsOpen && (
         <ErrorBoundary>
           <NeedsYouDrawer state={needs} phone={phone} onClose={() => setNeedsOpen(false)} />
+        </ErrorBoundary>
+      )}
+      {tutorial && (
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <Tutorial onClose={() => setTutorial(false)} onFinish={focusAskBox} />
+          </Suspense>
         </ErrorBoundary>
       )}
       {showcase && (
@@ -240,6 +254,12 @@ export default function App() {
                 </button>
               )}
               {s.id === "settings" && <div className="grow" />}
+              {s.id === "settings" && (
+                <button className="nav-item tutorial-open" onClick={() => setTutorial(true)} aria-label="Tutorial: how to use Atlas" title="Tutorial: how to use Atlas">
+                  <Icon name="help" size={20} />
+                  <span className="nav-label-long">Tutorial</span>
+                </button>
+              )}
               <button className={`nav-item ${section.id === s.id ? "active" : ""}`} onClick={() => openSection(s)} aria-label={s.label} title={s.label} aria-current={section.id === s.id ? "page" : undefined}>
                 <Icon name={s.icon} size={20} />
                 <span className={s.label.length > 8 ? "nav-label-long" : undefined}>{s.label}</span>
@@ -301,6 +321,15 @@ export default function App() {
       {selection && view !== "map" && !((view === "agents" || view === "automations") && selection.kind === "agent" && !phone) && <DetailPanel />}
     </div>
   );
+}
+
+/** After the tutorial: bring the Ask box into view and put the cursor in it. */
+function focusAskBox() {
+  window.setTimeout(() => {
+    const box = document.querySelector<HTMLInputElement>(".ask-box input, .ask-box textarea");
+    box?.scrollIntoView({ behavior: "smooth", block: "center" });
+    box?.focus({ preventScroll: true });
+  }, 50);
 }
 
 interface PhoneStatus { sync: string; coverage: string; failing: boolean; ci: string; ciBad: boolean; platform: string }
@@ -367,6 +396,13 @@ function PhoneNav({ attention, status, needs }: { attention: number; status: Pho
               <small className="muted">{status.platform === "Hosted web" ? "Hosted web · read-only. Changes that write to GitHub open on GitHub or run in the Mac app." : status.platform}</small>
             </div>
             <ul className="more-list">
+              <li>
+                <button onClick={() => { setOpen(false); window.dispatchEvent(new Event(OPEN_TUTORIAL_EVENT)); }}>
+                  <Icon name="help" size={18} />
+                  <span>Tutorial: how to use Atlas</span>
+                  <span className="more-go" aria-hidden>›</span>
+                </button>
+              </li>
               {more.map((n) => (
                 <li key={n.id}>
                   <button className={sectionOf(view).id === n.id ? "active" : undefined} onClick={() => { openSection(n); setOpen(false); }} aria-current={sectionOf(view).id === n.id ? "page" : undefined}>

@@ -22,6 +22,8 @@ const PATHS: Record<string, string> = {
   check: "M20 6 9 17l-5-5",
   pause: "M6 4h4v16H6zM14 4h4v16h-4z",
   circle: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+  // The tutorial: a question mark in a circle.
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.3-2.5 3.8M12 17h.01",
   key: "M2.6 18.4 2 22h4v-2h2v-2h2l1.4-1.4a6.5 6.5 0 1 0-4-4zM16.5 7.5h.01",
   compass: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM16.2 7.8l-2.1 6.4-6.4 2.1 2.1-6.4z",
   labels: "M4 7V4h16v3M9 20h6M12 4v16",

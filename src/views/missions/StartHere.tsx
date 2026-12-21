@@ -3,6 +3,7 @@ import { Icon } from "../../components/Icon";
 import { GLOSSARY, startHere, type StartStepId } from "../../commandCenter/startHere";
 import { load, save } from "../../lib/storage";
 import { useMissions } from "../../missions/client";
+import { OPEN_TUTORIAL_EVENT } from "../../tutorial/steps";
 import "../../styles/start-here.css";
 
 // Start here strip and glossary (design v2, 2026-12-21), at the foot of Mission Control. Steps 2-4
@@ -44,7 +45,7 @@ export function StartHereStrip() {
   const go = (id: StartStepId) => {
     if (id === "tour") {
       update({ tourTaken: true });
-      window.dispatchEvent(new Event(OPEN_SHOWCASE_EVENT));
+      window.dispatchEvent(new Event(OPEN_TUTORIAL_EVENT));
     } else if (id === "create") {
       const box = document.querySelector<HTMLInputElement>(".ask-box input");
       box?.scrollIntoView({ behavior: "smooth", block: "center" });
