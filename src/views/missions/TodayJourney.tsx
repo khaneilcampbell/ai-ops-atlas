@@ -8,9 +8,14 @@ import { openLibrary } from "../../library/client";
 import { focusMission, reveal } from "./overviewFolds";
 import type { StageId } from "../../commandCenter/productionLine";
 import { RunningCard, StageStrip, WatchoutList, useProductionLine } from "./ProductionLine";
+import { CommandBrief } from "../CommandBrief";
 import "../../styles/today.css";
 
-/** "Today" on Mission Control Overview (design A, Dec 14): three answers, then five numbered steps. */
+/**
+ * "Today's briefing" on Mission Control Overview (design A, Dec 14; one briefing in design v2, Dec 21):
+ * three answers, then the numbered steps. The Command brief's quick answers fold in at the end, so
+ * Overview has one briefing instead of two.
+ */
 export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
   const { setView } = useAtlas();
   const { inputs, stored, missions, decisions, reruns } = useTodayInputs(attention);
@@ -41,8 +46,8 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
   return (
     <section className="card today" aria-labelledby="today-title">
       <div className="card-head">
-        <h2 id="today-title" className="grow">Today</h2>
-        <span className="muted small">Every line opens the record it comes from</span>
+        <h2 id="today-title" className="grow">Today's briefing</h2>
+        <span className="muted small">From goals, missions, decisions and results · every line opens its record</span>
       </div>
       <div className="today-answers">
         <div className="today-answer">
@@ -196,6 +201,10 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
           )}
         </li>
       </ol>
+      <details className="today-fold today-brief" id="mc-brief">
+        <summary>Quick answers · tasks, workflow runs, alerts, AI cost and business goals on this device</summary>
+        <CommandBrief attention={attention.length} inBriefing />
+      </details>
       {today.missing.length > 0 && (
         <p className="muted small today-missing">
           Not read here: {today.missing.filter((m) => !m.endsWith("loading")).join(" · ") || "still loading"}

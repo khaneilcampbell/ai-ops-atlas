@@ -193,3 +193,27 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await page.screenshot({ path: join(OUT, `${label}-projects-words.png`) });
   });
 }
+
+// One briefing (design v2, Dec 21): the Command brief's quick answers fold into Today's briefing; the
+// Goals and decisions group no longer carries a second brief.
+for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 844]] as const) {
+  test(`one briefing ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await expect(page.getByRole("heading", { name: "Today's briefing" })).toBeVisible();
+    await page.screenshot({ path: join(OUT, `${label}-briefing.png`) });
+    const brief = page.locator("#mc-brief");
+    await brief.locator("summary").click();
+    await settle(page, 1);
+    await expect(brief.locator(".command-brief .brief-row").first()).toBeVisible();
+    await brief.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await settle(page, 1);
+    await page.screenshot({ path: join(OUT, `${label}-briefing-quick-answers.png`) });
+    await page.locator('[data-fold="goals"] .mc-fold-head').click();
+    await settle(page, 3);
+    await expect(page.locator("#mc-decisions")).toBeAttached({ timeout: 30_000 });
+    await expect(page.locator(".command-brief")).toHaveCount(1);
+  });
+}

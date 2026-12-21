@@ -16,7 +16,6 @@ import { rollup, usd } from "../intel/format";
 import { AgentAlerts } from "./AgentAlerts";
 import { ClientInquiries } from "./ClientInquiries";
 import { MissionFocus } from "./MissionFocus";
-import { CommandBrief } from "./CommandBrief";
 import { ExecutiveGoals } from "./executive/ExecutiveGoals";
 import { ExecutiveControl } from "./executive/ExecutiveControl";
 import { DecisionCenter } from "./decisions/DecisionCenter";
@@ -83,14 +82,13 @@ export function MissionControl({ attention }: { attention: AttentionItem[] }) {
         <span className="muted small">Grouped by the stage they belong to, each with a one-line summary. Nothing removed.</span>
       </div>
 
-      <Fold id="goals" title="Goals and decisions" summary="Stages 1 to 3 · executive goals, decisions, command brief">
+      <Fold id="goals" title="Goals and decisions" summary="Stages 1 to 3 · executive goals and decisions">
         <div id="mc-goals" tabIndex={-1}>
           <ExecutiveGoals />
         </div>
         <div id="mc-decisions" tabIndex={-1}>
           <DecisionCenter />
         </div>
-        <CommandBrief attention={attention.length} />
       </Fold>
 
       <Fold id="work" title="Missions and approvals" summary={missionsData.state === "ready" ? missionsSummary(missionsData.value.missions) : "Organizational missions, executive control, approval queue"}>
