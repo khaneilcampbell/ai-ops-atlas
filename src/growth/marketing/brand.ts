@@ -148,7 +148,8 @@ export const AIRE_DISTRICT: ConsumerBrand = {
     { token: "digital-cyan", hex: "#00D9FF", use: "Accent only: one light, one label" },
   ],
   type: [
-    { role: "Wordmark and titles", family: "Michroma", note: "Uppercase, wide tracking (SIL OFL)" },
+    { role: "Wordmark", family: "Sora", note: "SemiBold, uppercase, +12% tracking (SIL OFL); mark: the Front A tower, picked Dec 21" },
+    { role: "Video titles", family: "Michroma", note: "Uppercase, wide tracking (SIL OFL)" },
     { role: "Headlines and captions", family: "Sora", note: "SemiBold and Light (SIL OFL)" },
     { role: "Body", family: "Inter", note: "Regular (SIL OFL)" },
     { role: "Labels", family: "JetBrains Mono", note: "Uppercase, wide tracking (SIL OFL)" },

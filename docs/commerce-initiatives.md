@@ -65,8 +65,11 @@ own accounts, catalog and store. Records, one place each:
 - Initiative: `AIRE_DISTRICT_LAUNCH` in `src/commerce/initiative.ts` ($150 ceiling, $1,000 gross within
   90 days of an approved launch, same roles and founder approvals as PASSION-001, game marks blocked).
 - Campaign: `AD-001` in `src/growth/marketing/campaigns.ts` (five videos, QA passed, waiting on Khaneil).
-- Files (logo concepts, the Launch Collection, videos, renderer source): project files
+- Logo: the Front A tower (F5-A2), picked by Khaneil on Dec 21, 2026, after three rounds; final files in
+  `brand/logo-final/`, earlier rounds kept as history.
+- Files (logos, the Launch Collection, videos, renderer source): project files
   `ai-ops-atlas/com-002/`. The art is code-generated (`source/art.py`), so one design renders any size.
 
-Nothing is registered, listed or published. Accounts, the domain, trademark steps, listings and the
+airedistrict.com was unregistered on Dec 21 (registry lookup, evidence in `clearance/`). Khaneil will buy
+it after the marketplace store has customers. Nothing is registered, listed or published. Accounts, the domain, trademark steps, listings and the
 public launch each need Khaneil's approval.
