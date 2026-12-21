@@ -85,6 +85,11 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
         person: "Daniel Okafor",
         role: "Engineering oversight and release readiness",
       },
+      {
+        agentId: "repo-intelligence",
+        person: "Samuel Asante",
+        role: "Repository health reports (read-only)",
+      },
     ],
     responsibilities: [
       "Engineering oversight",
@@ -93,7 +98,7 @@ export const DEPARTMENTS: readonly DepartmentContract[] = [
       "Release readiness",
       "Production verification",
     ],
-    work: ["review.code_quality", "review.release_readiness", "itops.remediation"],
+    work: ["review.code_quality", "review.release_readiness", "itops.remediation", "engineering.repo_health"],
   },
   {
     id: "business_operations",
@@ -432,6 +437,19 @@ export const WORK_KINDS: readonly WorkKind[] = [
     ],
     evidence: true,
     signals: /\b(develop\w*|build|prototype|implement\w*|mvp)\b/i,
+  },
+  // Khaneil, 2026-12-21: Samuel's repository health report on the Oracle Cloud worker (RUNTIME_ADAPTERS), one
+  // Claude call through the site's gateway. Template-only (no signals).
+  {
+    id: "engineering.repo_health",
+    department: "command_center",
+    label: "Repository health report (cloud worker)",
+    kinds: ["work"],
+    lead: "repo-intelligence",
+    level: 1,
+    tools: READ_TOOLS,
+    evidence: true,
+    signals: /$^/,
   },
   {
     id: "review.code_quality",

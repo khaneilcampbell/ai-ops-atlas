@@ -103,9 +103,9 @@ agents:
     purpose: Reads one selected repository from GitHub (read-only) and asks Claude for a structured health report with verified facts kept separate from AI recommendations.
     framework: Claude API (Messages, structured output)
     model: claude-sonnet-5-5 by default; haiku-5-5 quick, opus-5-5 deep
-    runtime: Inside the desktop app (Rust side)
+    runtime: Inside the desktop app (Rust side), and on the Oracle Cloud worker for ENG-REPO-001 (the site reads GitHub and calls Claude; no Mac needed)
     status: idle
-    trigger: Manual from a repository's panel; optional schedule, off by default
+    trigger: Manual from a repository's panel; or the ENG-REPO-001 mission (Repository health report), started by Khaneil; schedules off by default
     source: src-tauri/src/intel/mod.rs
     observe:
       atlas_intel: true
@@ -115,9 +115,12 @@ agents:
         event: Insights & Reporting on the Atlas Command Center mission screen. The mission's report is written by the Atlas System Health Check workflow's capped Claude step, not by this agent's own runs
       - at: 2026-12-01
         event: "Agent Organization 2.0, at Khaneil's request: title Repository Intelligence Analyst became Repository Intelligence Specialist, in the Engineering & Release team. Its id, desk and building are unchanged"
+      - at: 2026-12-21
+        event: "Khaneil's card \"Claude, a few cents a run\": Samuel can run on the Oracle Cloud worker through the ENG-REPO-001 mission. The site reads one public repository with its read-only GitHub key and makes one Claude call through the intelligence gateway ($0.25 a month share, 2 runs a day). Not run live yet"
     permissions:
       - 'GitHub REST API: GET only, allowlisted paths, the selected repository only'
       - Anthropic Messages API (key in the macOS Keychain)
+      - "Cloud worker (ENG-REPO-001): GitHub reads by the site's read-only key, public repositories of khaneilcampbell only; one Claude call a run through the intelligence gateway (grant intelligence.reason)"
       - Reads and writes JSON files in the app data folder
     registry:
       identity:
@@ -2221,6 +2224,8 @@ agents:
         event: "Skills Engine, at Khaneil's request (Claude only): the n8n Skill Runner draft (unpublished, run by hand only) runs her deep-research skill on Claude through the intelligence gateway, within a $1.25 a month share. Not run yet: it waits on its two Atlas keys and Claude being switched on"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Market Intelligence role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Social Media Intelligence Analyst role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0): Khaneil approved all five files on 2026-12-20, scheduled Dec 21 to 27, posted by hand until an account is connected"
     links:
       - label: n8n workflow draft (Atlas · Skill Runner, unpublished)
         url: https://khancam15.app.n8n.cloud/workflow/mA8Z82Yor3gnRSVK

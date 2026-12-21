@@ -100,6 +100,9 @@ export const RUNTIME_ADAPTERS: readonly RuntimeAdapter[] = [
   { work: "research.product_intelligence", provider: "oracle", job: "product-intelligence", modelCallsPerAttempt: 6 },
   // ATLAS-INTEL-001: Andre + Connor operations crew (CrewAI), read-only, three Gemini free-tier calls through the site.
   { work: "operations.crew_health", provider: "oracle", job: "ops-health-crew", modelCallsPerAttempt: 3 },
+  // Khaneil, 2026-12-21: Samuel's repository health report without the Mac. The site reads GitHub with its
+  // read-only key and makes one Claude call through the gateway (server/runtime/repoHealth.ts); the worker holds no key.
+  { work: "engineering.repo_health", provider: "oracle", job: "repo-health", modelCallsPerAttempt: 1 },
 ];
 
 export const RUNTIME_WORK: ReadonlySet<string> = new Set(RUNTIME_ADAPTERS.map((a) => a.work));

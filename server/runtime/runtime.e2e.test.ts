@@ -7,7 +7,9 @@ import { rosterFromFiles } from "../executive/roster";
 import { advance, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
 import { runtimeRoute, type RuntimeApiEnv, type RuntimeSeams } from "./api";
 import { CLAIM_LEASE_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
-import { CLOUD_001 } from "../../src/missions/templates";
+import { CLOUD_001, ENG_REPO_001 } from "../../src/missions/templates";
+import { DatabaseSync } from "node:sqlite";
+import type { D1, D1Statement } from "../live";
 import { executionProviderOf } from "../../src/missions/adapters";
 import { DEFAULT_SETTINGS } from "../../src/intelligenceCore/autonomyRules";
 // @ts-expect-error plain ESM worker without type declarations
@@ -72,8 +74,8 @@ async function deps(online: boolean): Promise<Deps> {
   return { db, roster: async () => ROSTER, stop: async () => stopReason, now: () => clock, live: true, adapter: routedAdapter(n8nNever, { configured: true, online, db }) };
 }
 
-async function startCloudMission(d: Deps) {
-  const m = await createMission(d, { objective: "Operation Cloud Independence", template: CLOUD_001, mode: "live" }, OWNER);
+async function startCloudMission(d: Deps, template = CLOUD_001, objective = "Operation Cloud Independence") {
+  const m = await createMission(d, { objective, template, mode: "live" }, OWNER);
   for (let i = 0; i < 4; i++) {
     await db.query("UPDATE atlas.approvals SET status = 'approved', reviewer = $1, decided_at = now() WHERE status = 'pending'", [OWNER]);
     await advance(d, m.id);
@@ -177,5 +179,70 @@ describe("cloud runtime", () => {
     await createWorker(cfg, { api: (path: string, body: Record<string, unknown>) => api(path, body).then((r) => r.body) }).beat();
     clock += WORKER_OFFLINE_MS + 1;
     expect((await runtimeStatus(db, env, clock)).workers[0]!.online).toBe(false);
+  });
+});
+
+// ENG-REPO-001 (Khaneil's card 2026-12-21): Samuel's repository health report on the same worker. The site reads
+// a fake GitHub and a fake Anthropic API; the gateway runs on in-memory SQLite and records the spend.
+function sqliteD1(): { d1: D1; lite: DatabaseSync } {
+  const lite = new DatabaseSync(":memory:");
+  const stmt = (sql: string, args: unknown[] = []): D1Statement => ({
+    bind: (...a) => stmt(sql, a),
+    run: async () => lite.prepare(sql).run(...(args as never[])),
+    all: async <T,>() => ({ results: lite.prepare(sql).all(...(args as never[])) as T[] }),
+  });
+  return { d1: { prepare: (sql) => stmt(sql), batch: async (st) => Promise.all(st.map((x) => x.run())) }, lite };
+}
+
+describe("cloud runtime: Samuel's repository health report", () => {
+  it("runs ENG-REPO-001 on the worker with one Claude call and records its cost", async () => {
+    stopReason = null;
+    filed.length = 0;
+    const { d1, lite } = sqliteD1();
+    const repoEnv = { ...env, LIVE: d1, INTELLIGENCE_ANTHROPIC: "on", ANTHROPIC_API_KEY: "sk-ant-test" } as RuntimeApiEnv;
+    const ghPaths: string[] = [];
+    const gh = async (path: string) => {
+      ghPaths.push(path);
+      if (path === "/repos/khaneilcampbell/ai-ops-atlas") return { status: 200, body: { full_name: "khaneilcampbell/ai-ops-atlas", private: false, default_branch: "main", pushed_at: "2026-12-17T00:00:00Z" } };
+      return { status: 403, body: null };
+    };
+    const claude: string[] = [];
+    const fetcher = (async (url: string) => {
+      claude.push(url);
+      const text = JSON.stringify({ summary: "Pushed this week.", maturity: "active_development", strengths: [{ text: "Recent pushes", cites: ["F-push"] }], risks: [], recommendations: [], unknowns: [] });
+      return new Response(JSON.stringify({ content: [{ type: "text", text }], model: "claude-sonnet-5-5", usage: { input_tokens: 1_500, output_tokens: 300 }, stop_reason: "end_turn" }));
+    }) as unknown as typeof fetch;
+    const reports: Record<string, unknown>[] = [];
+    const call = (path: string, body: Record<string, unknown>) => {
+      if (path === "report") reports.push(body);
+      const init = { method: "POST", headers: { authorization: `Bearer ${KEY}`, "content-type": "application/json" }, body: JSON.stringify({ worker_id: cfg.workerId, ...body }) };
+      return runtimeRoute(new Request(`https://atlas.example/api/hooks/runtime/${path}`, init), repoEnv, path, { ...seams(), repoHealth: { gh, fetcher } }).then((r) => r.json());
+    };
+    const w = createWorker(cfg, { api: call });
+    await w.beat();
+
+    const d = await deps(true);
+    const m = await startCloudMission(d, ENG_REPO_001, "Report on the health of khaneilcampbell/ai-ops-atlas.");
+    const queued = await db.query<{ work: string; agent_id: string }>("SELECT work, agent_id FROM atlas.runtime_jobs");
+    expect(queued, JSON.stringify((await missionView(db, m.id)).tasks.map((t) => [t.key, t.state]))).toEqual([{ work: "engineering.repo_health", agent_id: "repo-intelligence" }]);
+
+    expect(await w.poll()).toBe(1);
+    for (let i = 0; i < 50 && w.active; i++) await new Promise((r) => setTimeout(r, 20));
+    const [job] = await db.query<{ state: string; error: string | null }>("SELECT state, error FROM atlas.runtime_jobs");
+    expect(job!.state, job!.error ?? "").toBe("reported");
+    expect(claude).toEqual(["https://api.anthropic.com/v1/messages"]);
+    expect(ghPaths[0]).toBe("/repos/khaneilcampbell/ai-ops-atlas");
+    expect(reports[0]).toMatchObject({ status: "completed", model_calls: 1 });
+    expect(String(reports[0]!.report_markdown)).toContain("# Repository health: khaneilcampbell/ai-ops-atlas");
+    const spent = lite.prepare("SELECT agent, state, cost_usd FROM intelligence_log WHERE live = 1").all() as { agent: string; state: string; cost_usd: number }[];
+    expect(spent).toEqual([expect.objectContaining({ agent: "repo-intelligence", state: "done" })]);
+
+    await advance(d, m.id);
+    const health = (await missionView(db, m.id)).tasks.find((x) => x.key === "health")!;
+    expect(health.state).toBe("completed");
+    // The step's cost is the gateway's own record of the Claude call, not the worker's word.
+    const [row] = await db.query<{ cost_usd: number }>("SELECT cost_usd::float8 AS cost_usd FROM atlas.mission_tasks WHERE plan_key = 'health'");
+    expect(row!.cost_usd).toBeGreaterThan(0);
+    expect(row!.cost_usd).toBeCloseTo(spent[0]!.cost_usd, 4);
   });
 });

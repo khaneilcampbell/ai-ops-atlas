@@ -41,6 +41,9 @@ const strList = (v: unknown, max: number, len = 300) =>
   v.every((x) => typeof x === "string" && x.length > 0 && x.length <= len);
 
 /** Strict shape check. Unknown fields, wrong types and oversized values are refused, never repaired. */
+/** Same rule as the database's missions_template_check (migration 0025): PRODUCT-INTEL-001, OPS-CREW-001, ENG-REPO-001. */
+export const TEMPLATE_CODE = /^[A-Z]+(-[A-Z]+)*-\d{3}$/;
+
 export function parseMissionPlan(raw: unknown): Check<MissionPlan> {
   const problems: string[] = [];
   if (!isObj(raw))
