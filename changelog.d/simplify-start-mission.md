@@ -1,1 +1,1 @@
-- 2026-12-21 · Atlas now opens on Mission Control instead of the map. To start on the map again, pick it under Settings, "Open Atlas on" (#PR)
+- 2026-12-21 · Atlas now opens on Mission Control instead of the map. To start on the map again, pick it under Settings, "Open Atlas on" (#806)
