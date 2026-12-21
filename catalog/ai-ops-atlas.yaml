@@ -621,12 +621,12 @@ agents:
     owned_by: agent-operations-lead            # same owner as Atlas Step Runner, the other goal-to-n8n bridge
     runtime: Atlas web site functions; n8n Cloud for dispatched tasks
     status: active
-    trigger: 'Goal from Khaneil in Mission Control; Atlas · Executive Schedule is unpublished in n8n since Dec 14 to save executions (it reconciled every 30 minutes)'
+    trigger: 'Goal from Khaneil in Mission Control; open missions are re-checked every 15 minutes by the atlas-mission-heartbeat Worker. the n8n Atlas · Executive Schedule workflow is switched off and does not run'
     source: server/executive/engine.ts
     links:
       - label: 'n8n workflow: Atlas · Executive Dispatch (published, runs dispatched tasks)'
         url: https://khancam15.app.n8n.cloud/workflow/uNF4qBQDwVb37ygb
-      - label: 'n8n workflow: Atlas · Executive Schedule (draft since Dec 14: unpublished at Khaneil''s OK to save n8n executions; it had 0 goals to reconcile)'
+      - label: 'n8n workflow: Atlas · Executive Schedule (draft, not published in n8n as of 2026-12-19; reconciles every 30 minutes only when published)'
         url: https://khancam15.app.n8n.cloud/workflow/J1bzNxcwUTPC9yw9
       - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published with the Business Operations step; other departments report not run)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
@@ -684,6 +684,8 @@ agents:
         event: 'New ready-made mission OPS-001, Autonomous IT Operations Intelligence (Khaneil, "Operation Atlas Professional Launch"): four agents work a synthetic outage at a fictional company from an evidence pack Atlas sends, and Atlas checks their findings against a hidden answer key (mission step itops.verify, no model call). Orchestrator version ce4dc6ca adds the four IT Ops routes; Khaneil approved and it was published 2026-12-18 04:08 UTC (rollback 70b7c176)'
       - at: 2026-12-14
         event: 'Atlas · Executive Schedule unpublished in n8n at Khaneil''s OK to save executions: it ran every 30 minutes (327 runs in 7 days) and reported 0 goals each time. Republish it in n8n when Executive goals are in use'
+      - at: 2026-12-19
+        event: "Checked in n8n (ATLAS-AUDIT-001): Atlas · Executive Schedule is an unpublished draft, not published as the trigger said; trigger and link label corrected. Nothing was published or changed in n8n"
     registry:
       # Skills Engine (Khaneil approved 2026-12-08): assigned, not yet proven. Departmental ones are planned.
       skills:
@@ -2223,6 +2225,8 @@ agents:
         event: "Skills Engine, at Khaneil's request (Claude only): the n8n Skill Runner draft (unpublished, run by hand only) runs her deep-research skill on Claude through the intelligence gateway, within a $1.25 a month share. Not run yet: it waits on its two Atlas keys and Claude being switched on"
       - at: 2026-12-09
         event: "Passion Product 001 (Khaneil, 2026-12-09): assigned the Market Intelligence role for Benjaire's first Etsy initiative ($50 ceiling, digital only, no ads, Khaneil approves every spend, product pick, listing and outside message). Assigned, not run yet"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Social Media Intelligence Analyst role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0): Khaneil approved all five files on 2026-12-20, scheduled Dec 21 to 27, posted by hand until an account is connected"
     links:
       - label: n8n workflow draft (Atlas · Skill Runner, unpublished)
         url: https://khancam15.app.n8n.cloud/workflow/mA8Z82Yor3gnRSVK

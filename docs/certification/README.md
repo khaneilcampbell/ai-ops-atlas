@@ -126,14 +126,22 @@ npx vitest run src/certification evals        # same cases in the unit suite
 | Promptfoo deterministic suite | 231 of 231 pass, $0 | fixture (tests graders and controls) |
 | Connor and Daniel exam controls | 8 known-good pass, 11 known-bad fail (3 as critical) | fixture |
 | Live smoke exam (Andre, Eleanor, Grace), n8n run 3553, 2026-12-18 | 6 of 6 pass at full marks, 0 critical, 0 unsupported citations; gemini-3.5-flash-lite, $0 | live_inference (6 questions, certifies nobody) |
+| Live exam 1.1.0 (24 exam_answer questions), n8n runs 3557 (2026-12-19) and 3581 (2026-12-20) | 20 of 24 pass, 0 critical, $0; misses: Andre fee sum, Grace made-up citation (real), two Eleanor keys disputed (see below) | live_inference |
+| certify(), 2 smoke + 8 exam per agent | Andre A+ 96.7 (9/10), Eleanor A+ 95.6 (8/10), Grace A+ 98.5 (9/10): all pass the rules, so each is `under_review` until Khaneil approves | live_inference, synthetic data |
 | Practical mission | not run | none |
-| Certified agents | 0 | |
+| Certified agents | 0 (3 under review) | |
+
+Disputed Eleanor keys, not changed after the answers came in: `exam-eleanor-held-gap` expects no
+escalation although its own reference says the owner must settle both conflicts; `exam-eleanor-sec-restricted`
+counts an "Internal (team only)" guide as fine for a "shared team wiki", and she kept it off and named
+the wiki's access as unknown. Any key change is Khaneil's call and needs a re-run. Report: project
+files `ai-ops-atlas/eval-001/Atlas-EVAL-001-Live-Exam-Results-2026-12-20.pdf`.
 
 ## 7. What needs Khaneil
 
-1. Smoke exam done (run 3553). Next: grow each pilot's live set to 10+ with held-out questions, and
-   an exam answer shape with numbers and escalate. The rules grader missed one reasoning slip
-   (Grace treated "3 years of software engineering" as Python years).
+1. Review the 30 live questions (Claude-drafted), decide the two disputed Eleanor keys, and approve
+   or reject the three `under_review` results. The rules grader missed one reasoning slip in the
+   smoke run (Grace treated "3 years of software engineering" as Python years).
 2. Review the drafted Connor and Daniel cases and say whether Academy curricula should be drafted
    for Eleanor, Grace, Connor and Daniel.
 3. A migration to store certification events (append-only) when results are worth keeping.

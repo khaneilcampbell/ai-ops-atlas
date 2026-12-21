@@ -389,6 +389,8 @@ agents:
         event: "Path to First Revenue (Khaneil, \"build on #742\"): after Khaneil approves the listing draft on a card, makes the launch files in the mission: Claude writes a printable 6-page product file and three listing images, and Orshot renders them (PDF template 57957, PNG template 53517). New grant design.render. Files only: nothing is listed, uploaded to a shop, posted or sent. Tested in the n8n sandbox (pinned runs 3457-3460); the live orchestrator change waits for Khaneil's OK"
       - at: 2026-12-19
         event: "ATLAS-INTEL-001 (Khaneil, 2026-12-19): her product research can run as a CrewAI crew on the Oracle cloud worker (mission template PRODUCT-INTEL-001). Rebuilt the same day at Khaneil's ask with the six specialists of the old commerce pipeline's brand crew inside her crew (niche scout, market analyst, brand strategist, visual director, copy and SEO, launch planner), as internal CrewAI agents, not Atlas agents. Khaneil's card added the free Gemini grant (public pages only, at most 12 calls a day, one six-call run plus a retry, $0). Only a $0 test run with scripted answers has happened; no live run yet. Off until the site and worker switches (ATLAS_CREW_RUNTIME) are on and the Oracle VM is running. Nothing is listed, published, paid or sent"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Creative Director (rendering runs as a scripted pipeline under her brief) role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0): Khaneil approved all five files on 2026-12-20, scheduled Dec 21 to 27, posted by hand until an account is connected"
     permissions:
       - 'Atlas missions: free Gemini (intelligence.gemini_free, added 2026-12-19 by Khaneil''s card) for the CrewAI product research only: public pages, at most 12 calls a day, $0, through the Atlas gateway. No live call yet'
       - 'Atlas missions: web search and Claude for market and competitor research, within each task''s cost cap (AGENT_GRANTS)'
@@ -1682,6 +1684,8 @@ agents:
         event: "Path to First Revenue (ATLAS-008, Khaneil's OK): customer requirements now use web search (at most 5 searches) for public reviews and questions, and run after Leila's shortlist, reading it. Before this the step had no evidence and could only guess"
       - at: 2026-12-17
         event: "Path to First Revenue (Khaneil, \"lets work on 5\"): after Khaneil picks the product on a card, drafts its launch materials in the mission: the Etsy listing, AI disclosure, product file plan, a 30-day checklist and outreach drafts (n8n Mission Orchestrator 8827f56c, pinned test 3455). Drafts only: nothing is listed, posted or sent. No new permission"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Social Media Operations Specialist role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0): Khaneil approved all five files on 2026-12-20, scheduled Dec 21 to 27, posted by hand until an account is connected"
     permissions:
       - 'Atlas missions: Claude drafts of customer requirements inside Atlas, with web search for public reviews and questions (added 2026-12-16), no outside writes (AGENT_GRANTS)'
       - Otherwise none of its own; it acts through the permissions listed on each automation it owns
@@ -2053,8 +2057,8 @@ agents:
     model: Claude Sonnet 5.5 in its monthly memo workflow (one call a month, capped at $0.15 a run); none otherwise
     runtime: On request through Atlas missions and the Task Center
     status: active
-    trigger: Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand
-    last_run: 2026-12-17T01:17:51Z
+    trigger: Monthly memo on the 1st, 9am New York (published in n8n), on request through Atlas missions, and Academy practice assessments started by hand; EVAL-002 pilot mission daily 6:30am New York, Dec 21-27 (published in n8n)
+    last_run: 2026-12-20T13:30:14Z
     history:
       - at: 2026-11-13
         event: Added as the owning agent of Website Quality Engineer, Flow Error Alerts, Flow Missed Run Check, at Khaneil's request
@@ -2076,13 +2080,27 @@ agents:
         event: "Atlas Academy baseline (Khaneil approved 2026-12-17): the n8n draft Andre · Academy assessments sent his 14 practice scenarios to Claude Sonnet and Atlas graded each answer with fixed rules (atlas.academy_assessments). Run 3441 answered 10 in full; the runner's token cap cut 4 off, and run 3442 reran those 4. 10 of 14 scenarios passed; 18 graded runs, $0.28 in all. Practice data only, not production readiness"
       - at: 2026-12-18
         event: "Operation Cloud Independence (CLOUD-001, Khaneil approved the design 2026-12-18): Andre runs an operational readiness review on the Atlas cloud worker (Oracle Cloud, Always Free) from the site's own records, with no model call and $0. Gains the read-only status.read grant for it. Not live until the Oracle stack is applied and the worker reports in. Still Level 1"
+      - at: 2026-12-18
+        event: "Gemini free tier (INTEL-001, Khaneil, 2026-12-18): one of three pilot agents granted intelligence.gemini_free. Atlas's site calls Google itself through /api/hooks/intelligence/infer, with public text only, on the free tier only (never billed, never a paid fallback), cap gemini-free-tier $0. Production health check passed both models on 2026-12-18 (n8n run 3532). His n8n draft Andre · INTEL-001 Gemini pilot (by hand only) reads public benjaire.com pages for proposals only: dry run 3533 passed, live run 3534 failed at Google (400), fixed in PR #768 (merged). Still Level 1"
+      - at: 2026-12-18
+        event: "EVAL-001 live smoke exam (Khaneil picked it, 2026-12-18): the manual n8n draft Atlas · EVAL-001 exam (Gemini), then called the smoke exam, sends synthetic public cases through the gateway. Live run 3539 failed at Google (400) for all 6 cases, the request format fixed in PR #768 (merged)"
       - at: 2026-12-19
         event: "ATLAS-INTEL-001 (Khaneil, 2026-12-19): leads Atlas's first two-agent CrewAI crew with Connor Walsh on the Oracle cloud worker (mission template OPS-CREW-001: operations review, Connor's security review, action plan for Khaneil). Read-only. Khaneil's card allowed counts and states that Atlas computes from its own records to go to free Gemini. Only a $0 test run with scripted answers so far; no live run"
+      - at: 2026-12-20
+        event: "ATLAS-EVAL-002 live mission (Khaneil, 2026-12-20): researched Benjaire digital products from public Gumroad and Etsy Help pages through free Gemini (n8n draft Atlas · EVAL-002 missions, exec 3599, 3 calls, $0), took a peer review from Eleanor Park and delivered a ranked recommendation (Night City 4K desktop wallpaper pack, $9 test price) with an approval-gated plan. All five money figures matched Atlas's calculator. Graded 93.3 of 100 on the practical rubric (pass); confidence was overstated. Nothing was listed or priced. Still Level 1"
+      - at: 2026-12-20
+        event: "Benjaire Creative & Marketing Studio (ATLAS-MKT-001, Khaneil 2026-12-20): assigned the Marketing Performance Analyst role for Benjaire's marketing (src/growth/marketing/team.ts). No new permission; nothing is published without Khaneil's approval of the exact file. First campaign MKT-001 (5 videos, $0): Khaneil approved all five files on 2026-12-20, scheduled Dec 21 to 27, posted by hand until an account is connected"
     links:
+      - label: 'n8n workflow: Atlas · EVAL-002 missions (Gemini) (published, pilot daily 6:30am New York, Dec 21-27)'
+        url: https://khancam15.app.n8n.cloud/workflow/K6j0DkJYucYmw1FO
       - label: n8n workflow (Andre · Monthly Benjaire memo)
         url: https://khancam15.app.n8n.cloud/workflow/zI5apjqCBHhLvyVM
       - label: n8n workflow (Andre · Academy assessments, draft, by hand only)
         url: https://khancam15.app.n8n.cloud/workflow/3QVPhcPzSkwdtIff
+      - label: 'n8n workflow: Andre · INTEL-001 Gemini pilot (draft, by hand only, never published)'
+        url: https://khancam15.app.n8n.cloud/workflow/CsuzCYzZPgXnncjn
+      - label: 'n8n workflow: Atlas · EVAL-001 exam (Gemini) (draft, by hand only, never published)'
+        url: https://khancam15.app.n8n.cloud/workflow/2mf7cZ7cjAniByz3
       - label: 'n8n workflow: Atlas | Organizational Mission Orchestrator (published; runs his live mission costing step, business.profitability, since 2026-12-17)'
         url: https://khancam15.app.n8n.cloud/workflow/rCZxvlIzXlXCSr1c
     permissions:

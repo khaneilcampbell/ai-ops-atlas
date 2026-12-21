@@ -46,15 +46,18 @@ describe("Oracle runtime stack", () => {
     expect(init).toMatch(/mkswap \/swapfile/);
     expect(compose).toMatch(/mem_limit: \$\{ATLAS_WORKER_MEM_LIMIT:-4g\}/);
     expect(read("host/atlas-runtime.service")).toMatch(/EnvironmentFile=-\/etc\/atlas\/runtime\.conf/);
+    // The image is built while the service starts; the crew image takes minutes on a Micro, past systemd's 90 s default.
+    expect(read("host/atlas-runtime.service")).toMatch(/^TimeoutStartSec=infinity$/m);
   });
 
   it("moves between shapes by building the new VM before removing the old one", () => {
     const vm = main.match(/resource "oci_core_instance" "runtime" \{([\s\S]*?)\n\}/)[1];
     expect(vm).toMatch(/create_before_destroy = true/);
     expect(vm).toMatch(/replace_triggered_by\s+= \[terraform_data\.shape\]/);
-    expect(main).toMatch(/resource "terraform_data" "shape" \{[\s\S]*?input = \{ shape = var\.shape, crew_runtime = var\.crew_runtime \}/);
+    expect(main).toMatch(/resource "terraform_data" "shape" \{[\s\S]*?input = \{ shape = var\.shape, crew_runtime = var\.crew_runtime, rebuild = var\.rebuild \}/);
     // Old and new VM share the subnet for a moment, so their host names must differ for every build.
-    expect(main).toMatch(/hostname_label = format\("runtime%02d", \(local\.is_micro \? 1 : 2\) \+ \(var\.crew_runtime \? 2 : 0\)\)/);
+    expect(main).toMatch(/hostname_label = format\("runtime%02d", \(local\.is_micro \? 1 : 2\) \+ \(var\.crew_runtime \? 2 : 0\) \+ 4 \* var\.rebuild\)/);
+    expect(vars).toMatch(/variable "rebuild" \{[\s\S]*?default\s+= 0[\s\S]*?var\.rebuild <= 20/);
     expect(vm).toMatch(/hostname_label\s+= local\.hostname_label/);
     // The image follows the shape (x86 for Micro, Arm for A1).
     expect(main).toMatch(/data "oci_core_images" "ubuntu" \{[\s\S]*?shape\s+= var\.shape/);

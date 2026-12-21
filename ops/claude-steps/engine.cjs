@@ -85,8 +85,13 @@ const CONNOR_SCHEMA = {
   },
 };
 const CONNOR_SYSTEM = 'You are Connor Walsh, the Cybersecurity Specialist on Atlas, writing the daily security triage for Khaneil from today\'s GitHub security scan. ' + OWNER_RULES
-  + ' Incident-report style: source, count, evidence; no speculation. headline: one line under 90 characters. summary: at most 3 sentences, worst first. suggest_incident: true only for an open critical alert, any exposed secret, or a high alert open more than 30 days; it is a suggestion for Khaneil, nothing is opened automatically. incident_reason: one sentence, or an empty string when false. top_actions: at most 3, most urgent first, each naming its repo exactly as written in the facts.';
+  + ' Incident-report style: source, count, evidence; no speculation. headline: one line under 90 characters. summary: at most 3 sentences, worst first. suggest_incident: true only for an open critical alert, any exposed secret, or a high alert open more than 30 days; it is a suggestion for Khaneil, nothing is opened automatically. incident_reason: one sentence, or an empty string when false. top_actions: at most 3, most urgent first, each naming its repo exactly as written in the facts. A secret alert marked TEST FILE was found only in a test file: test files hold made-up keys on purpose (to check that Atlas refuses to send secrets), so it is most likely a placeholder, not a leak. For it, do not tell Khaneil to rotate or revoke anything and do not suggest an incident for it; the action is: open the alert, check the value is a made-up placeholder, and close it as "Used in tests". A secret alert anywhere else is still a real exposed secret.';
 
+// A secret found only in a test file is almost always a made-up placeholder (Dec 20: GitHub flagged the fake
+// Google key in server/intelligence/gemini.test.ts and the triage said "rotate"). The path comes from the
+// alert's first location; the secret value itself is never read (the scan asks GitHub with hide_secret).
+const TEST_PATH = /(^|\/)(tests?|__tests__|fixtures?|__mocks__|testdata|spec)\/|[._-](test|spec)\.[a-z0-9]+$|(^|\/)test_[^/]+$/i;
+function isTestFileSecret(a) { return !!a && a.source === 'secret-scanning' && TEST_PATH.test(str(a.path)); }
 function connorTriage(m) {
   const counts = m.counts || {};
   const open = (m.alerts || []).filter((a) => a.state === 'open' && a.alert_key);
@@ -95,7 +100,7 @@ function connorTriage(m) {
   if (!open.length && !red.length && !Number(counts.unprotected)) return { skip: 'No open alerts, failing CI or unprotected branches today, so Claude was not called ($0).', open, red };
   const L = ['Scan at ' + m.now + ': ' + plural(open.length, 'open alert') + ' (' + (counts.critical || 0) + ' critical, ' + (counts.high || 0) + ' high, ' + (counts.medium || 0) + ' medium, ' + (counts.low || 0) + ' low) across ' + plural(Number(counts.repos) || 0, 'repo') + '; ' + (counts.closedThisRun || 0) + ' closed since the last run.'];
   L.push('', 'Open alerts (worst first):');
-  for (const a of open.slice(0, 40)) L.push('- [' + a.severity + '] ' + a.repo + ' | ' + a.source + ' | ' + str(a.package_or_rule) + ': ' + str(a.title).slice(0, 160) + ' | open ' + (a.age_days === '' ? '?' : a.age_days) + ' days');
+  for (const a of open.slice(0, 40)) L.push('- [' + a.severity + '] ' + a.repo + ' | ' + a.source + ' | ' + str(a.package_or_rule) + ': ' + str(a.title).slice(0, 160) + (isTestFileSecret(a) ? ' | TEST FILE ' + str(a.path) + ' (likely a placeholder)' : '') + ' | open ' + (a.age_days === '' ? '?' : a.age_days) + ' days');
   if (open.length > 40) L.push('- and ' + (open.length - 40) + ' more');
   L.push('', 'Default branches whose last CI run failed: ' + (red.length ? red.map((c) => c.repo + ' (' + c.last_run + ', ' + c.result + ')').join('; ') : 'none'));
   L.push('Default branches with no protection or ruleset: ' + (Number(counts.unprotected) ? (unprot.note || counts.unprotected) : 'none'));
@@ -116,7 +121,10 @@ function connorArtifact(m, result, skip) {
     L.push('**Suggest an incident:** ' + (d.suggest_incident ? 'Yes. ' + str(d.incident_reason) : 'No') + ' (a suggestion for Khaneil; nothing was opened).', '');
     if ((d.top_actions || []).length) { L.push('## Top actions', ''); d.top_actions.slice(0, 3).forEach((x, i) => L.push((i + 1) + '. ' + (str(x.repo) ? '**' + str(x.repo) + '**: ' : '') + str(x.action) + ' ' + str(x.why))); L.push(''); }
   }
-  L.push('## Facts from the scan', '', '- Open alerts: ' + (c.open || 0) + ' (' + (c.critical || 0) + ' critical, ' + (c.high || 0) + ' high, ' + (c.medium || 0) + ' medium, ' + (c.low || 0) + ' low)', '- Closed since the last run: ' + (c.closedThisRun || 0), '- Unprotected default branches: ' + (c.unprotected || 0), '- Default branches with failing CI: ' + (c.ciRed || 0), '', 'Full data: the Atlas Security Data sheet.');
+  L.push('## Facts from the scan', '', '- Open alerts: ' + (c.open || 0) + ' (' + (c.critical || 0) + ' critical, ' + (c.high || 0) + ' high, ' + (c.medium || 0) + ' medium, ' + (c.low || 0) + ' low)', '- Closed since the last run: ' + (c.closedThisRun || 0), '- Unprotected default branches: ' + (c.unprotected || 0), '- Default branches with failing CI: ' + (c.ciRed || 0));
+  const testSecrets = (m.alerts || []).filter((a) => a.state === 'open' && isTestFileSecret(a));
+  if (testSecrets.length) L.push('- Secret alerts in test files (most likely made-up placeholders; check the value, then close as "Used in tests"): ' + testSecrets.map((a) => str(a.path)).join(', '));
+  L.push('', 'Full data: the Atlas Security Data sheet.');
   const summary = (head + (ok ? ' Suggest incident: ' + (d.suggest_incident ? 'yes' : 'no') + '.' : '')).slice(0, 2000);
   return { id: 'security-triage.md', outputKey: STEPS.connor.agent + ':security-triage', title: 'Security triage (daily)', mime: 'text/markdown', summary, text: L.join('\n') + '\n', suggestIncident: ok ? !!d.suggest_incident : false };
 }
@@ -290,4 +298,4 @@ function elijahArtifact(facts, result, skip) {
   return { id: 'learning-plan.md', outputKey: STEPS.elijah.agent + ':learning-plan', title: 'Learning plan (monthly)', mime: 'text/markdown', summary: head.slice(0, 2000), text: L.join('\n') + '\n' };
 }
 
-module.exports = { PRICES, STEPS, clip, estimateUsd, claudeRequest, readClaude, usageRecord, claudeNote, monthBounds, monthOf, connorTriage, connorRequest, connorArtifact, nadiaRequest, nadiaArtifact, isTestInquiry, andreFacts, andreRequest, andreArtifact, normGap, elijahFacts, elijahRequest, elijahArtifact };
+module.exports = { PRICES, STEPS, clip, isTestFileSecret, estimateUsd, claudeRequest, readClaude, usageRecord, claudeNote, monthBounds, monthOf, connorTriage, connorRequest, connorArtifact, nadiaRequest, nadiaArtifact, isTestInquiry, andreFacts, andreRequest, andreArtifact, normGap, elijahFacts, elijahRequest, elijahArtifact };

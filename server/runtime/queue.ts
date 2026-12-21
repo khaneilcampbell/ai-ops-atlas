@@ -169,6 +169,8 @@ export interface RuntimeStatus {
   workers: { workerId: string; state: string; version: string | null; concurrency: number; lastHeartbeatAt: string; online: boolean; metrics: Record<string, number> }[];
   jobs: { queued: number; running: number; reported24h: number; failed24h: number; expired24h: number };
   lastReportedAt: string | null;
+  /** The newest job a worker reported, for the Cloud worker card (src/infra/cloudWorker.ts). */
+  lastReport: { missionCode: string | null; title: string | null; agentId: string; at: string } | null;
 }
 
 export async function runtimeStatus(db: Db, env: RuntimeEnv, now: number): Promise<RuntimeStatus> {
@@ -186,7 +188,10 @@ export async function runtimeStatus(db: Db, env: RuntimeEnv, now: number): Promi
          FROM atlas.runtime_jobs`,
       [since],
     ),
-    db.query<{ at: string | Date | null }>("SELECT max(finished_at) AS at FROM atlas.runtime_jobs WHERE state = 'reported'"),
+    db.query<{ at: string | Date | null; agent_id: string; mission_code: string | null; title: string | null }>(
+      `SELECT finished_at AS at, agent_id, envelope->>'mission_code' AS mission_code, envelope->>'title' AS title
+         FROM atlas.runtime_jobs WHERE state = 'reported' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1`,
+    ),
   ]);
   const c = counts[0] ?? { queued: 0, running: 0, reported: 0, failed: 0, expired: 0 };
   return {
@@ -205,5 +210,6 @@ export async function runtimeStatus(db: Db, env: RuntimeEnv, now: number): Promi
     }),
     jobs: { queued: c.queued, running: c.running, reported24h: c.reported, failed24h: c.failed, expired24h: c.expired },
     lastReportedAt: last[0]?.at ? new Date(last[0].at).toISOString() : null,
+    lastReport: last[0]?.at ? { missionCode: last[0].mission_code ?? null, title: last[0].title ?? null, agentId: last[0].agent_id, at: new Date(last[0].at).toISOString() } : null,
   };
 }

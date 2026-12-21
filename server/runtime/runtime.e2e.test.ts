@@ -133,6 +133,11 @@ describe("cloud runtime", () => {
     expect(job.execution_id).toMatch(/^oci-atlas-cloud-runtime-01-/);
     expect(job.envelope.nonce).toBeUndefined(); // erased once used
     expect(filed).toHaveLength(1);
+    // The Cloud worker card names the newest report: mission, step title, agent.
+    const status = await runtimeStatus(db, env, clock);
+    expect(status.lastReport).toMatchObject({ missionCode: m.code, agentId: "benjaire-ops-monitor" });
+    expect(status.lastReport!.title).toBeTruthy();
+    expect(status.jobs.reported24h).toBe(1);
 
     await advance(d, m.id);
     const v = await missionView(db, m.id);

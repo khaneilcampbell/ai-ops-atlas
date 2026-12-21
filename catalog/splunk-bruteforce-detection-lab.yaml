@@ -228,7 +228,7 @@ agents:
     runtime: n8n Cloud
     status: active
     trigger: Daily 7:00am ET (published in n8n), or run by hand, or Run now in Atlas (signed start)
-    last_run: 2026-12-06T08:56:31Z
+    last_run: 2026-12-20T14:06:31Z
     history:
       - at: 2026-11-22
         event: Built as an unpublished n8n draft at Khaneil's request, owned by Connor Walsh
@@ -242,6 +242,8 @@ agents:
         event: "At Khaneil's request a Claude Haiku triage step was added to the n8n draft (ops/claude-steps; the published version is unchanged). Hand run 2090 wrote a Security triage file next to Atlas Security Data in the Output Library (1 high alert, no incident suggested) for about $0.0003 and recorded the cost in Atlas usage"
       - at: 2026-12-06
         event: "Published in n8n at Khaneil's request (Dec 6), so its Claude step now runs on schedule"
+      - at: 2026-12-20
+        event: "The Dec 20 triage told Khaneil to rotate an exposed Google key. That key was a made-up test value in server/intelligence/gemini.test.ts (GitHub secret alert #1). At Khaneil's request, secret rows now record the file path (never the value). The triage now marks a secret in a test file as a likely placeholder: check it, then close it as Used in tests, with no rotate and no incident. Published in n8n. Hand run 3603 passed with the new code and found 0 open alerts, because Khaneil had already closed alert #1, so the sheet shows it as closed"
     links:
       - label: n8n workflow (Security sheet)
         url: https://khancam15.app.n8n.cloud/workflow/ArdLbnah1KgzAh7B

@@ -1182,8 +1182,8 @@ agents:
     model: None of its own; each automation it owns keeps its own model and cap
     runtime: Through its automations
     status: active
-    trigger: Its automations run on demand from their n8n forms and the Atlas Task Center
-    last_run: null
+    trigger: Its automations run on demand from their n8n forms and the Atlas Task Center; EVAL-002 pilot mission daily 6:30am New York, Dec 21-27 (published in n8n)
+    last_run: 2026-12-20T13:30:14Z
     history:
       - at: 2026-11-29
         event: Added as the owning agent of Career Execution Agent and Career Opportunity Studio, at Khaneil's request; both moved from Claude Site Assistant
@@ -1191,6 +1191,17 @@ agents:
         event: "Agent Organization 2.0, at Khaneil's request: title Career Studio Lead became Personal & Career Strategist, in the Personal & Career team. Its id, desk and building are unchanged"
       - at: 2026-12-04
         event: 'Leads the new Personal & Career mission department (Khaneil''s seven departments). Missions can plan career and job-market research for Grace; live runs wait for grants and a verified n8n step. Desk and building unchanged'
+      - at: 2026-12-18
+        event: "Gemini free tier (INTEL-001, Khaneil, 2026-12-18): one of three pilot agents granted intelligence.gemini_free. Atlas's site calls Google itself through /api/hooks/intelligence/infer, with public text only, on the free tier only (never billed, never a paid fallback), cap gemini-free-tier $0. Production health check passed both models on 2026-12-18 (n8n run 3532). No real Gemini task has run for her yet"
+      - at: 2026-12-18
+        event: "EVAL-001 live smoke exam (Khaneil picked it, 2026-12-18): the manual n8n draft Atlas · EVAL-001 exam (Gemini), then called the smoke exam, sends synthetic public cases through the gateway. Live run 3539 failed at Google (400) for all 6 cases, the request format fixed in PR #768 (merged)"
+      - at: 2026-12-20
+        event: "ATLAS-EVAL-002 live mission (Khaneil, 2026-12-20): her first live model work. Ranked 3 live AI engineering openings (Anthropic, Databricks, OpenAI; every link checked against listings fetched that day) against khaneilcampbell.com through free Gemini (n8n draft Atlas · EVAL-002 missions, exec 3599, $0), with fit, gaps and prep steps. Graded 90.0 of 100 (pass); she missed the closest security-focused match. Nothing was applied for or sent. Still Level 1"
+    links:
+      - label: 'n8n workflow: Atlas · EVAL-002 missions (Gemini) (published, pilot daily 6:30am New York, Dec 21-27)'
+        url: https://khancam15.app.n8n.cloud/workflow/K6j0DkJYucYmw1FO
+      - label: 'n8n workflow: Atlas · EVAL-001 exam (Gemini) (draft, by hand only, never published)'
+        url: https://khancam15.app.n8n.cloud/workflow/2mf7cZ7cjAniByz3
     permissions:
       - None of its own; it acts only through the permissions listed on each automation it owns
     registry:
