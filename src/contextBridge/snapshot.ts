@@ -155,6 +155,7 @@ export function buildSnapshot(texts: RepoTexts, live: LiveFacts = {}, liveSource
       repo("features", "Feature inventory", "docs/FEATURE_INVENTORY.md"),
       repo("audit", "Engineering audit", "docs/ENGINEERING_AUDIT.md"),
       repo("sections", "App sections", "src/lib/sections.ts"),
+      repo("marketing", "Marketing campaigns", "src/growth/marketing/campaigns.ts"),
       ...liveSources,
     ],
   };

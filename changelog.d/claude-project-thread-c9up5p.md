@@ -1,0 +1,1 @@
+- 2026-12-20 · New Marketing tab in Business: your five approved first-campaign videos with their post times, which accounts are connected, the publishing pause, and results (shown as not available until an account connects) (#783)

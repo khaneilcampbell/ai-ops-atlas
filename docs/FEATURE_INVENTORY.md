@@ -140,6 +140,7 @@ Nothing in this file claims a feature works in production. Status of each agent 
 | Infrastructure hub (hosts, deploys) | building panel | `infra/hosts.ts`, `deploys.ts`, `incidents.ts` | none | none |
 | Building modules and workspaces | `components/ModuleWorkspaceLists.tsx` (840) | `modules/*` | none | `catalog/workspace/workspace.yaml` |
 | Vendors, growth studio, model lab, product lab, reports (PDF) | building panels | `vendors/`, `growth/`, `models/`, `reports/` | none | D1/Pages `reports` (`server/reports.ts`) |
+| Benjaire marketing studio (ATLAS-MKT-001): campaigns, approvals, publishing pause, social connections, team roles, measurements | Business > Marketing | `growth/marketing/` (`studio.ts` builds the tab), `views/business/MarketingTab.tsx` | none | Context Bridge `get_marketing_status` |
 | Multi-provider intelligence gateway (Claude + GPT budgets, switches, audit) | none yet (API Usage later) | `intelligence/providers.ts`, `routing.ts`, `capabilities.ts` | none | D1 `intelligence_log`, `provider_control` (`server/intelligence/gateway.ts`); n8n side `ops/intelligence-gateway/gateway.cjs`; docs `docs/intelligence/gateway.md` |
 
 ## 9. Platform

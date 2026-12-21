@@ -14,6 +14,7 @@ import { HANDOFF_INDEX } from "../missions/handoffIndex.data";
 import { PLAY_INDEX } from "../missions/playIndex.data";
 import { CITY_FIGURES } from "../registry/cityFigures";
 import { SERVER_MODEL_SKILLS, SERVER_RULES_SKILLS } from "../skills/serverTable";
+import { MARKETING_TEAM } from "../growth/marketing/team";
 
 // AGDC-001 (Atlas Global Data Consistency Rule, CLAUDE.md, docs/data-consistency.md): the catalog is
 // the one list of agents. Every other table keyed by an agent id is a side table that must point back
@@ -41,6 +42,7 @@ const SIDE_TABLES: Record<string, string[]> = {
   "catalog/academy/academy.yaml enrollments": ACADEMY.enrollments.map((e) => e.agent),
   "organization/staff.ts STAFF": [...Object.keys(STAFF), ...Object.values(STAFF).flatMap((r) => (r.reportsTo ? [r.reportsTo] : []))],
   "organization/functions.ts FUNCTIONS leads": FUNCTIONS.map((f) => f.lead),
+  "growth/marketing/team.ts MARKETING_TEAM": MARKETING_TEAM.flatMap((r) => (r.agent ? [r.agent] : [])),
   "accountability/routing.ts named reviewers": Object.values(REVIEW_PREFERENCES).flatMap((ids) => [...(ids ?? [])]),
 };
 
