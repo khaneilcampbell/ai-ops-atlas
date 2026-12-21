@@ -1,1 +1,1 @@
-- 2026-12-21 · Mission Control has one briefing: Today is now Today's briefing, and the Command brief's quick answers fold into it instead of sitting in a second place (#PR)
+- 2026-12-21 · Mission Control has one briefing: Today is now Today's briefing, and the Command brief's quick answers fold into it instead of sitting in a second place (#803)
