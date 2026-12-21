@@ -1,9 +1,6 @@
 import { useMemo } from "react";
-import { buildToday, type Source, type TodayLine, type TodayTarget } from "../../commandCenter/today";
-import { useMissions } from "../../missions/client";
-import { useDecisions } from "../../decisions/client";
-import { useStoredStrategy } from "../../strategy/client";
-import { useProposals } from "../../approvals/state";
+import { buildToday, type TodayLine } from "../../commandCenter/today";
+import { useOpenTodayTarget, useTodayInputs } from "./todayInputs";
 import type { AttentionItem } from "../../lib/derive";
 import { formatDay } from "../../lib/timezone";
 import { useAtlas } from "../../state";
@@ -15,26 +12,9 @@ import "../../styles/today.css";
 
 /** "Today" on Mission Control Overview (design A, Dec 14): three answers, then five numbered steps. */
 export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
-  const { setView, select } = useAtlas();
-  const { data: missions } = useMissions();
-  const { data: decisions } = useDecisions();
-  const { stored } = useStoredStrategy();
-  const reruns = useProposals();
-
-  const today = useMemo(() => {
-    const strat = <T,>(pick: (s: Extract<typeof stored, { state: "ready" }>) => readonly T[] | null | undefined): Source<T> =>
-      stored.state === "ready" ? { ok: true, rows: pick(stored) ?? [] } : { ok: false, why: stored.state === "loading" ? "loading" : stored.message };
-    return buildToday({
-      now: new Date(),
-      goals: strat((s) => s.goals),
-      measurements: strat((s) => s.measurements),
-      approvals: strat((s) => s.approvals),
-      missions: missions.state === "ready" ? { ok: true, rows: missions.value.missions } : { ok: false, why: missions.state === "loading" ? "loading" : missions.message },
-      decisions: decisions.state === "ready" ? { ok: true, rows: decisions.decisions } : { ok: false, why: decisions.state === "loading" ? "loading" : decisions.message },
-      reruns,
-      attention,
-    });
-  }, [stored, missions, decisions, reruns, attention]);
+  const { setView } = useAtlas();
+  const { inputs, stored, missions, decisions, reruns } = useTodayInputs(attention);
+  const today = useMemo(() => buildToday(inputs), [inputs]);
 
   // Atlas's production line (design A, Dec 17): the same records, read stage by stage.
   const line = useProductionLine(missions, stored, decisions, reruns.length);
@@ -42,25 +22,7 @@ export function TodayJourney({ attention }: { attention: AttentionItem[] }) {
   const openStage = (s: StageId) =>
     s === "goal" ? reveal("mc-goals") : s === "approve" ? reveal(line.waitingDecisions ? "mc-decisions" : "mc-missions") : s === "deliver" ? (setView("map"), openLibrary()) : reveal("mc-missions");
 
-  const open = (t: TodayTarget) => {
-    switch (t.to) {
-      case "decisions":
-        return reveal("mc-decisions");
-      case "missions":
-        return reveal("mc-missions");
-      case "approvals":
-        return reveal("mission-approvals");
-      case "compass":
-        return setView("life-strategy");
-      case "settings":
-        return setView("settings");
-      case "agent":
-        setView("agents");
-        return select({ kind: "agent", id: t.id });
-      case "repo":
-        return select({ kind: "repo", id: t.id });
-    }
-  };
+  const open = useOpenTodayTarget();
 
   const row = (l: TodayLine) => (
     <li key={l.id} className="today-line">

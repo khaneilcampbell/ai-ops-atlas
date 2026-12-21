@@ -19,6 +19,7 @@ import { LivePill } from "./components/LivePill";
 import { UpdateButton } from "./components/UpdateButton";
 import { VaultLockedPill } from "./components/VaultGate";
 import { PHONE_QUERY, useMedia } from "./lib/media";
+import { NeedsYouButton, NeedsYouDrawer, useNeedsYou } from "./views/needsYou/NeedsYouDrawer";
 import { publishWatches, useAlertNotifications, useAlerts } from "./alerts/state";
 import { AlertPill } from "./views/AgentAlerts";
 import { usePropertyIncidents, usePropertyNotifications, usePropertyPolling } from "./properties/state";
@@ -61,8 +62,7 @@ const PHONE_BAR: { view: View; label: string; icon: IconName }[] = [
   { view: "map", label: "Map", icon: "map" },
   { view: "agents", label: "Agents", icon: "agents" },
   { view: "overview", label: "Mission", icon: "overview" },
-  // Intel, as in the sidebar, opening on its first tab (the Explorer); Activity is one of its tabs.
-  { view: "explorer", label: "Intel", icon: "spark" },
+  // The fourth tab is Needs you (design v2, 2026-12-21), drawn after these; Intel opens from More.
 ];
 
 /** The page a section opens on remembers the tab used last this session. */
@@ -82,6 +82,9 @@ export default function App() {
   const coreOpen = useCoreOpen();
   const [missionControl, setMissionControl] = useState(false);
   const [showcase, setShowcase] = useState(false);
+  // Needs you (2026-12-21): read once here, shown by the header button or the iPhone tab and the drawer.
+  const needs = useNeedsYou();
+  const [needsOpen, setNeedsOpen] = useState(false);
   useEffect(() => {
     // ⌘⇧K / Ctrl+Shift+K opens Mission Control from anywhere (⌘K stays the search box).
     const onKey = (e: KeyboardEvent) => {
@@ -140,6 +143,11 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       )}
+      {needsOpen && (
+        <ErrorBoundary>
+          <NeedsYouDrawer state={needs} phone={phone} onClose={() => setNeedsOpen(false)} />
+        </ErrorBoundary>
+      )}
       {showcase && (
         <ErrorBoundary>
           <Suspense fallback={null}>
@@ -165,6 +173,7 @@ export default function App() {
         <button type="button" className="mc-open" onClick={() => setMissionControl(true)} title="Mission Control (⌘⇧K)" aria-label="Open Mission Control">
           Ask<span className="mc-open-long"> Atlas</span>
         </button>
+        {!phone && <NeedsYouButton count={needs.count} onOpen={() => setNeedsOpen((o) => !o)} />}
         <button type="button" className="mc-open showcase-open" onClick={() => setShowcase(true)} title="Showcase: a read-only tour of Atlas" aria-label="Open the Atlas Showcase">
           <Icon name="play" size={12} /><span className="showcase-open-long">Showcase</span>
         </button>
@@ -193,6 +202,7 @@ export default function App() {
       {phone ? (
         <PhoneNav
           attention={attention.length + alerts.length}
+          needs={{ count: needs.count, open: needsOpen, toggle: () => setNeedsOpen((o) => !o) }}
           status={{
             sync: refreshing ? "Refreshing…" : lastFetched ? `Latest sync ${relative(lastFetched)}` : "Not synced yet",
             coverage: syncFailing ? `${sync.failing.length} of ${trackedRepositories.size} repositories failed to sync and show saved data` : `${loadedRepositories} of ${trackedRepositories.size} repositories loaded`,
@@ -277,7 +287,7 @@ interface PhoneStatus { sync: string; coverage: string; failing: boolean; ci: st
  * sections and the sync and CI status the narrow header has no room for, so nothing sits
  * off-screen in a sideways-scrolling bar.
  */
-function PhoneNav({ attention, status }: { attention: number; status: PhoneStatus }) {
+function PhoneNav({ attention, status, needs }: { attention: number; status: PhoneStatus; needs: { count: string; open: boolean; toggle: () => void } }) {
   const { view, setView } = useAtlas();
   const [open, setOpen] = useState(false);
   const openSection = useSectionNav();
@@ -293,6 +303,7 @@ function PhoneNav({ attention, status }: { attention: number; status: PhoneStatu
   const go = (v: View) => {
     setView(v);
     setOpen(false);
+    if (needs.open) needs.toggle();
   };
   useEffect(() => {
     if (!open) return;
@@ -304,13 +315,18 @@ function PhoneNav({ attention, status }: { attention: number; status: PhoneStatu
     <>
       <nav className="sidebar phone-tabs" aria-label="Sections">
         {PHONE_BAR.map((n) => (
-          <button key={n.view} className={`nav-item ${current === n && !open ? "active" : ""}`} onClick={() => go(n.view)} aria-label={n.label} aria-current={current === n ? "page" : undefined}>
+          <button key={n.view} className={`nav-item ${current === n && !open && !needs.open ? "active" : ""}`} onClick={() => go(n.view)} aria-label={n.label} aria-current={current === n ? "page" : undefined}>
             <Icon name={n.icon} size={20} />
             <span>{n.label}</span>
             {n.view === "overview" && attention > 0 && <span className="badge">{attention}</span>}
           </button>
         ))}
-        <button className={`nav-item ${inMore || open ? "active" : ""}`} onClick={() => setOpen((o) => !o)} aria-label="More sections" aria-expanded={open} aria-haspopup="dialog">
+        <button className={`nav-item ${needs.open ? "active" : ""}`} onClick={() => { setOpen(false); needs.toggle(); }} aria-label={`Needs you: ${needs.count === "–" ? "can't be read here" : `${needs.count} waiting`}`} aria-expanded={needs.open} aria-haspopup="dialog">
+          <Icon name="check" size={20} />
+          <span>Needs you</span>
+          {needs.count !== "0" && needs.count !== "–" && <span className="badge needs-badge">{needs.count}</span>}
+        </button>
+        <button className={`nav-item ${(inMore && !needs.open) || open ? "active" : ""}`} onClick={() => { if (needs.open) needs.toggle(); setOpen((o) => !o); }} aria-label="More sections" aria-expanded={open} aria-haspopup="dialog">
           <Icon name="more" size={20} />
           <span>{inMore && !open ? labelOf(sectionOf(view)) : "More"}</span>
           {status.failing && <span className="badge warn" aria-label="Sync problem">!</span>}

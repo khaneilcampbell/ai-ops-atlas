@@ -84,7 +84,7 @@ export function revealIn(id: OverviewFold, elementId: string) {
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
       el.focus({ preventScroll: true });
-    } else if (tries++ < 20) setTimeout(go, 50);
+    } else if (tries++ < 200) setTimeout(go, 50); // up to 10 s: a link from another page waits for Mission Control to load
   };
   setTimeout(go, 0);
 }
