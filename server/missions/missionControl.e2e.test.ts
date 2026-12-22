@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
-import { acceptMission, advance, createMission, missionDeliverables, missionEvents, missionHandoffs, missionView, receiveMessage, startMission, type Deps } from "./engine";
+import { acceptMission, advance, createMission, missionDeliverables, missionEvents, missionHandoffs, missionReceiptOf, missionView, receiveMessage, startMission, type Deps } from "./engine";
 import { SCHEMA_VERSION } from "../../src/missions/protocol";
 import { DEFAULT_SETTINGS } from "../../src/intelligenceCore/autonomy";
 import { missionBody, newConversation, respond, type Context } from "../../src/intelligenceCore/conversation";
@@ -158,6 +158,18 @@ describe("Mission Control vertical slice", () => {
     expect(r.status).toBe("validated");
     expect(r.executions.length).toBe(2);
     expect(dd.mission.spentUsd).toBeCloseTo(0.28);
+    // The Mission Receipt reads the same records: accepted, every step ran in n8n, sourced and checked.
+    const receipt = await missionReceiptOf(db, m.id);
+    expect(receipt.outcome).toBe("successful");
+    expect(receipt.actions.filter((a) => a.tool === "n8n").map((a) => a.executionId)).toEqual(r.executions.map((x) => x.id));
+    expect(receipt.agents.map((a) => a.id).sort()).toEqual(["agent-operations-lead", "benjaire-product-lab"]);
+    expect(receipt.actions.find((a) => a.agentId === "agent-operations-lead")?.tool).toBe("atlas");
+    expect(receipt.resources.spentUsd).toBeCloseTo(0.28);
+    const n8nTasks = new Set(dd.mission.tasks.filter((t) => t.externalExecutionId).map((t) => t.key));
+    const sourced = receipt.evidence.filter((x) => receipt.actions.some((a) => n8nTasks.has(a.task) && a.deliverables.includes(x.deliverable)));
+    expect(sourced.length).toBeGreaterThan(0);
+    expect(sourced.every((x) => x.verified && x.refs.some((e) => e.kind === "url"))).toBe(true);
+    expect(receipt.impact.measured).toBe(false);
   });
 
   it("records reported model calls and tokens next to the estimated cost in the event log", async () => {
@@ -178,6 +190,9 @@ describe("Mission Control vertical slice", () => {
     const dd = await detail(m.id);
     expect(dd.deliverables.every((x: { verified: boolean }) => !x.verified)).toBe(true);
     expect(checkResult(dd).status).not.toBe("validated");
+    const receipt = await missionReceiptOf(db, m.id);
+    expect(receipt.outcome).toBe("unverified");
+    expect(receipt.reasons.join(" ")).toMatch(/Deliverables verified by Atlas: Not verified/);
   });
 
   it("does not validate a result whose reports carry no outside evidence", async () => {
