@@ -154,6 +154,7 @@ export const AGENT_INTELLIGENCE: Readonly<Record<string, AgentIntelligence>> = {
   "atlas-release-manager": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Daniel: review-only second opinion on release notes; never fixes or merges." },
   "documentation-lead": { providers: ["openai"], monthlyUsd: { openai: 0.25 }, runsPerDay: 2, frontier: false, note: "Eleanor: review-only docs drift check; never edits." },
   // Khaneil's card 2026-12-21 ("Claude, a few cents a run"): Samuel's repository health report on the Oracle worker.
+  "agent-operations-lead": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 40, frontier: false, note: "Yusuf: reads an Ask Atlas request the word rules can't match and names the department work it needs (Claude Haiku, about $0.001 a request); plans nothing himself." },
   "repo-intelligence": { providers: ["anthropic"], monthlyUsd: { anthropic: 0.25 }, runsPerDay: 2, frontier: false, note: "Samuel: repository health from GitHub facts, on the Oracle Cloud worker; never changes a repository." },
 };
 

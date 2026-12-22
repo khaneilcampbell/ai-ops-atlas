@@ -87,7 +87,9 @@ const GATEWAY_FULL = ["intelligence.reason", "intelligence.research", "intellige
 
 /** What each agent in a saved plan may use (Benjaire launch, Phase 8 executive plans). An agent not listed has no capabilities through Atlas. */
 export const AGENT_GRANTS: Readonly<Record<string, readonly string[]>> = {
-  "agent-operations-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "tasks.delegate", "decision.record", "improvement.propose", "status.read"],
+  // intelligence.reason (Khaneil, 2026-12-22, card "Claude Haiku fallback"): Yusuf reads an Ask Atlas
+  // request the word rules can't, one light Claude call that only names department work (server/missions/understandModel.ts).
+  "agent-operations-lead": ["memory.retrieve", "memory.write_working", "memory.propose_operational", "tasks.delegate", "decision.record", "improvement.propose", "status.read", "intelligence.reason"],
   "benjaire-product-lab-research": [...RESEARCHER, "research.opportunity_report"],
   "benjaire-product-lab-customers": RESEARCHER,
   "benjaire-product-lab-competitors": RESEARCHER,

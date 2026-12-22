@@ -24,7 +24,7 @@ export async function openAtlas(page: Page, prep: Prep = {}) {
   // settings.startOn: "map" keeps the baselines that expect the map first; Atlas itself opens on
   // Mission Control (today.web.ts checks that default).
   // timeZone: UTC keeps the baselines as they were before the time zone setting (default New York).
-  const storage: Record<string, unknown> = { mapMode: "3d", mapLight: prep.light ?? "day", mapTraffic: true, installHintDismissed: true, timeZone: "UTC", settings: { startOn: "map" }, overviewOpen: ["goals", "work", "agents", "health", "numbers"], ...prep.storage };
+  const storage: Record<string, unknown> = { mapMode: "3d", mapLight: prep.light ?? "day", mapTraffic: true, installHintDismissed: true, timeZone: "UTC", settings: { startOn: "map" }, overviewOpen: ["goals", "work", "agents"], ...prep.storage };
   await page.addInitScript((entries) => {
     if (sessionStorage.getItem("atlas:visual-seeded")) return;
     localStorage.clear();
@@ -64,7 +64,7 @@ export async function settle(page: Page, steps = 3) {
 }
 
 /** Pages that sit as a tab inside a section, and the section that holds them. */
-const SECTION_OF: Record<string, string> = { Activity: "Intel", API: "Intel", Intelligence: "Intel", "Engineering Review": "Intel", Repositories: "Intel", Cloud: "Intel", Connections: "Settings", Preferences: "Settings" };
+const SECTION_OF: Record<string, string> = { Activity: "Intel", API: "Intel", Intelligence: "Intel", "Engineering Review": "Intel", Production: "Intel", Repositories: "Intel", Cloud: "Intel", Connections: "Settings", Preferences: "Settings" };
 
 /** Pages whose sidebar label differs from the name tests use. */
 const RENAMED: Record<string, string> = { "Task Center": "Tasks", Automations: "Auto" };

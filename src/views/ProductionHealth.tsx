@@ -8,7 +8,7 @@ import { relative } from "../lib/time";
 import { useAtlas } from "../state";
 import { useTasks } from "../tasks/store";
 
-// Production health inside Mission Control: Operations (service checks, failing work, recovery),
+// Production health in Intel → Production: Operations (service checks, failing work, recovery),
 // Security (which credentials are set, the owner allowlist, where refusals are logged) and Release
 // (Atlas's own CI on main and how to roll back). Every state comes from a real check; anything
 // Atlas couldn't verify says Unknown.

@@ -12,8 +12,8 @@ import { isTauri } from "./lib/env";
 import { applyGithubEvent } from "./live/apply";
 import { liveFeedOn, onLiveEvents } from "./live/feed";
 
-export type View = "overview" | "workflows" | "tasks" | "business" | "agents" | "automations" | "repos" | "map" | "projects" | "grid" | "activity" | "intel" | "review" | "usage" | "api-costs" | "api-github" | "intel-api" | "settings" | "preferences" | "guide" | "life-strategy" | "explorer" | "studio" | "cloud";
-const VIEWS: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio", "cloud"];
+export type View = "overview" | "workflows" | "tasks" | "business" | "agents" | "automations" | "repos" | "map" | "projects" | "grid" | "activity" | "intel" | "review" | "usage" | "api-costs" | "api-github" | "intel-api" | "settings" | "preferences" | "guide" | "life-strategy" | "explorer" | "studio" | "cloud" | "production";
+const VIEWS: View[] = ["overview", "workflows", "tasks", "business", "agents", "automations", "repos", "map", "projects", "grid", "activity", "intel", "review", "usage", "api-costs", "api-github", "intel-api", "settings", "preferences", "guide", "life-strategy", "explorer", "studio", "cloud", "production"];
 export type Selection = { kind: "agent"; id: string } | { kind: "repo"; id: string } | { kind: "project"; id: string } | { kind: "service"; id: string } | null;
 
 export interface Settings {
