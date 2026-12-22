@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Icon } from "../../components/Icon";
 import { useInquiries } from "../../inquiries/client";
+import { ClientInquiries } from "../ClientInquiries";
 import { newId } from "../../tasks/lifecycle";
 import type { BusinessFilter, Overview } from "../../business/dashboard";
 import { leadFromInquiry, unconvertedInquiries } from "../../business/intake";
@@ -105,6 +106,9 @@ export function PipelineTab({ data, o, filter, agentName }: { data: BusinessData
           </table>
         ) : <p className="muted small card-pad">A lead becomes a customer when it's won.</p>}
       </section>
+
+      {/* Replies and follow-ups for website inquiries, moved here from Mission Control (2026-12-22). */}
+      <ClientInquiries />
 
       {form && <LeadForm testMode={filter.provenance === "test"} onClose={() => setForm(false)} />}
       {lead && <LeadDetail lead={lead} onClose={() => setOpenLead(null)} onCustomer={(id) => { setOpenLead(null); setOpenCustomer(id); }} />}

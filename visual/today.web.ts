@@ -87,7 +87,7 @@ for (const [label, width, height] of [["desktop", 1512, 945], ["iphone", 390, 84
     await expect(page.locator(".pl-run")).toContainText("ATLAS-008");
     await expect(page.locator(".pl-run")).toContainText("8 done · 1 running · 3 to go");
     await expect(today).toContainText("ATLAS-008: 2 steps went over their cost caps");
-    await expect(page.locator(".mc-fold")).toHaveCount(5);
+    await expect(page.locator(".mc-fold")).toHaveCount(3);
     await expect(page.locator(".mc-fold-body")).toHaveCount(0);
     await page.screenshot({ path: join(OUT, `${label}-today.png`) });
     await page.locator(".today-steps").evaluate((e) => e.scrollIntoView({ block: "start" }));
