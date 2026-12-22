@@ -72,8 +72,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Which hardening option the sandbox trips on (Dec 22 diagnosis; trimmed to the chosen one after).
-        variant: ["chroot", "chroot-setid", "keep-caps"]
+        # "compose" is exactly what compose.yaml runs; "docker-default" checks the AppArmor profile is needed.
+        variant: ["compose", "docker-default"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,17 +88,17 @@ jobs:
         run: |
           set -o pipefail
           sysctl kernel.apparmor_restrict_unprivileged_userns || true
-          CAPS="--cap-drop ALL"; NNP="--security-opt no-new-privileges:true"; AA="--security-opt apparmor=atlas-browser"
+          # Every capability dropped but SYS_CHROOT: Chromium's sandbox chroots its renderers into an empty
+          # directory, and with all capabilities dropped it can't (Dec 22 runs 51046168250, 51047176384).
+          CAPS="--cap-drop ALL --cap-add SYS_CHROOT"; NNP="--security-opt no-new-privileges:true"; AA="--security-opt apparmor=atlas-browser"
           case "${{ matrix.variant }}" in
-            keep-caps) CAPS="" ;;
-            chroot) CAPS="--cap-drop ALL --cap-add SYS_CHROOT" ;;
-            chroot-setid) CAPS="--cap-drop ALL --cap-add SYS_CHROOT --cap-add SETUID --cap-add SETGID" ;;
+            docker-default) AA="" ;;
           esac
           echo "variant ${{ matrix.variant }}: $CAPS $NNP $AA"
           docker run --rm --read-only --tmpfs /tmp:size=192m --shm-size 128m $CAPS \
             $NNP --security-opt seccomp=ops/oracle-runtime/worker/seccomp/playwright.json \
             $AA \
-            --memory 640m --memory-swap 1g --cpus 1 --pids-limit 512 \
+            --memory 384m --memory-swap 640m --cpus 1 --pids-limit 512 \
             atlas-runtime-browser:local sh -c 'node pilot-browser.mjs /tmp/out; s=$?; cat /tmp/out/report.md 2>/dev/null; echo "memory.peak bytes: $(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unknown)"; echo "memory.swap.peak bytes: $(cat /sys/fs/cgroup/memory.swap.peak 2>/dev/null || echo unknown)"; exit $s' | tee "$RUNNER_TEMP/container.log"
       - name: Memory peak
         if: always()
