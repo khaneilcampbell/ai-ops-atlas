@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { announceChange, onChange } from "../entities/changes";
 import type { EntityKind } from "../entities/types";
 import { actForApp, readForApp } from "../data/client";
+import { RECEIPT_VERSION, type MissionReceipt } from "./receipt";
 import { isHostedWeb, isTauri } from "../lib/env";
 import { workKind } from "./departments";
 import {
@@ -146,6 +147,28 @@ export async function fetchMission(id: string, fetcher: typeof fetch = fetch, ap
   if (!body.mission || !Array.isArray(body.events) || !Array.isArray(body.handoffs) || !Array.isArray(body.deliverables))
     return { state: "error", message: "The site's answer wasn't a mission." };
   return { state: "ready", value: body as unknown as MissionDetail };
+}
+
+export type ReceiptState = { state: "error"; message: string } | { state: "ready"; value: MissionReceipt };
+
+/**
+ * One mission's receipt (src/missions/receipt.ts), read only. The Mac app reads it with the website sync key
+ * (/api/hooks/app/missions/<id>/receipt, no Touch ID: it changes nothing); the web page through Access.
+ */
+export async function fetchMissionReceipt(id: string, fetcher: typeof fetch = fetch, app = isTauri(), ask?: (command: string, args?: Record<string, unknown>) => Promise<unknown>): Promise<ReceiptState> {
+  let body: { message?: string } & Record<string, unknown>;
+  if (app) {
+    const r = await readForApp<Record<string, unknown>>(`missions/${id}/receipt`, ask);
+    if (r.state !== "ready") return { state: "error", message: r.message };
+    body = r.value;
+  } else {
+    const r = await fetcher(`/api/missions/${encodeURIComponent(id)}/receipt`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    body = await answerOf(r);
+    if (!r.ok) return { state: "error", message: body.message ?? `The site answered ${r.status}.` };
+  }
+  if (body.version !== RECEIPT_VERSION || typeof body.outcome !== "string" || !Array.isArray(body.actions) || !Array.isArray(body.reasons))
+    return { state: "error", message: "The site's answer wasn't a mission receipt." };
+  return { state: "ready", value: body as unknown as MissionReceipt };
 }
 
 /** The Touch ID prompt's wording for one mission route (the Mac app); "advance" and "tick" don't ask. */

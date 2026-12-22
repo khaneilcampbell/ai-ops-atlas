@@ -942,6 +942,14 @@ describe("owner routes", () => {
     expect((await app(mission.id)).status).toBe(200);
     expect((await app(`${mission.id}/cancel`, SYNC, "POST", {})).status).toBe(200);
     expect(((await (await app(mission.id)).json()) as { mission: { state: string } }).mission.state).toBe("CANCELLED");
+    // The receipt reads the same on the Mac app and the web page; a mission cancelled before any step finished failed.
+    const receipt = await app(`${mission.id}/receipt`);
+    expect(receipt.status).toBe(200);
+    const webReceipt = await forOwner(new Request(`https://atlas.test/api/missions/${mission.id}/receipt`), {}, `${mission.id}/receipt`, seams());
+    const shown = await receipt.json();
+    expect(shown).toEqual(await webReceipt.json());
+    expect(shown).toMatchObject({ code: expect.any(String), state: "CANCELLED", outcome: "failed", impact: { measured: false } });
+    expect((await app(`${mission.id}/receipt`, SYNC, "POST", {})).status).toBe(404);
     expect((await app("", null)).status).toBe(401);
     expect((await app("", "wrong".repeat(10))).status).toBe(401);
     expect((await app(`${mission.id}/cancel`, "wrong".repeat(10), "POST", {})).status).toBe(401);
@@ -958,13 +966,14 @@ describe("owner routes", () => {
     expect(appMissionRoute("POST", "tick")).toBe("tick");
     for (const a of ["start", "pause", "resume", "cancel", "accept", "close-partial", "advance"]) expect(appMissionRoute("POST", `${id}/${a}`)).toBe(`${id}/${a}`);
     expect(appMissionRoute("POST", `${id}/tasks/${id}/retry`)).toBe(`${id}/tasks/${id}/retry`);
+    expect(appMissionRoute("GET", `${id.toUpperCase()}/receipt`)).toBe(`${id}/receipt`);
     expect(appMissionRoute("GET", "learning")).toBe("learning");
     expect(appMissionRoute("GET", "decisions")).toBe("decisions");
     expect(appMissionRoute("GET", `decisions/${id.toUpperCase()}`)).toBe(`decisions/${id}`);
     expect(appMissionRoute("POST", "decisions/verify")).toBe("decisions/verify");
     expect(appMissionRoute("POST", `decisions/${id}/decide`)).toBe(`decisions/${id}/decide`);
     expect(appMissionRoute("POST", `decisions/${id}/actions/open-pr/send`)).toBe(`decisions/${id}/actions/open-pr/send`);
-    for (const [m, sub] of [["GET", "decisions/nope"], ["GET", `decisions/${id}/x`], ["POST", "learning"], ["POST", "decisions"], ["POST", `decisions/${id}/submit`], ["POST", `decisions/${id}/revise`], ["POST", `decisions/${id}/actions/Bad Key/send`], ["GET", `decisions/${id}/decide`], ["POST", `${id}/delete`], ["POST", "x/start"], ["DELETE", id], ["GET", `${id}/start`]]) expect(appMissionRoute(m, sub)).toBeNull();
+    for (const [m, sub] of [["GET", "decisions/nope"], ["GET", `decisions/${id}/x`], ["POST", "learning"], ["POST", "decisions"], ["POST", `decisions/${id}/submit`], ["POST", `decisions/${id}/revise`], ["POST", `decisions/${id}/actions/Bad Key/send`], ["GET", `decisions/${id}/decide`], ["POST", `${id}/delete`], ["POST", "x/start"], ["DELETE", id], ["GET", `${id}/start`], ["GET", `${id}/receipt/x`], ["GET", "nope/receipt"], ["POST", `${id}/receipt`]]) expect(appMissionRoute(m, sub)).toBeNull();
   });
 
   it("creates a dry-run mission, lists it, and refuses unknown routes", async () => {

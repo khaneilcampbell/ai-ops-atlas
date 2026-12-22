@@ -81,11 +81,13 @@ import { isItOpsWork, packText, verificationSummary, verifyIncidentFindings } fr
 import { salesSignal, trackRecord, type SalesSignal, type TrackRecord } from "./context";
 import { missionLimitRefusal, unavailableReason } from "../../src/missions/adapters";
 import { judgeResults, parseForecast, parseGoal, type MissionResults } from "../../src/missions/results";
+import { missionReceipt, type MissionReceipt, type ReceiptReview } from "../../src/missions/receipt";
 import {
   EXECUTIVE_OWNER,
   MISSION_COORDINATOR,
   MISSION_LIMITS,
   type DeliverableView,
+  type MissionDetail,
   type DepartmentId,
   type HandoffView,
   type MissionAutonomy,
@@ -3342,6 +3344,28 @@ export async function missionDeliverables(
       at: ts(r.created_at)!,
     }))
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
+/**
+ * Independent review verdicts of a mission's deliverables (atlas.deliverable_reviews, 0022), for its receipt.
+ * Fixture rows (test) are never production evidence and are left out. Empty before 0022 is applied.
+ */
+export async function missionReviews(db: Db, id: string): Promise<ReceiptReview[]> {
+  const [t] = await db.query<{ t: string | null }>("SELECT to_regclass('atlas.deliverable_reviews')::text AS t");
+  if (!t?.t) return [];
+  const rows = await db.query<{ deliverable_key: string; version: number; lens: string; reviewer: string; verdict: ReceiptReview["verdict"]; method: string; created_at: unknown }>(
+    `SELECT d.deliverable_key, d.version, r.lens, r.reviewer, r.verdict, r.method, r.created_at
+       FROM atlas.deliverable_reviews r JOIN atlas.mission_deliverables d ON d.id = r.deliverable_id
+      WHERE r.mission_id = $1 AND NOT r.test ORDER BY r.created_at LIMIT 500`,
+    [id],
+  );
+  return rows.map((r) => ({ deliverableKey: r.deliverable_key, version: Number(r.version), lens: r.lens, reviewer: r.reviewer, verdict: r.verdict, method: r.method, at: ts(r.created_at)! }));
+}
+
+/** GET /api/missions/<id>/receipt: the Mission Receipt, derived from the records above (src/missions/receipt.ts). */
+export async function missionReceiptOf(db: Db, id: string, names: Map<string, string> = new Map()): Promise<MissionReceipt> {
+  const detail: MissionDetail = { mission: await missionView(db, id, names), events: await missionEvents(db, id, 1000), handoffs: await missionHandoffs(db, id), deliverables: await missionDeliverables(db, id) };
+  return missionReceipt(detail, await missionReviews(db, id));
 }
 
 const LEARNING_SCORES = 12;
