@@ -45,9 +45,9 @@ services:
     # The one capability Chromium's sandbox needs: it chroots its renderers into an empty directory. With every
     # capability dropped the sandbox fails closed (pilot runs 51046168250 and 51047176384, Dec 22).
     cap_add: [SYS_CHROOT]
-    # Playwright's seccomp profile and the atlas-browser AppArmor profile (host/apparmor/atlas-browser: Docker's
-    # default plus `userns`) allow the user namespaces Chromium's sandbox needs; nothing else is loosened.
-    security_opt: ["no-new-privileges:true", "seccomp=./worker/seccomp/playwright.json", "apparmor=atlas-browser"]
+    # Playwright's seccomp profile allows the user namespaces Chromium's sandbox needs; Docker's own AppArmor
+    # profile stays (enough with SYS_CHROOT, run 51048139447). Nothing else is loosened.
+    security_opt: ["no-new-privileges:true", "seccomp=./worker/seccomp/playwright.json"]
     # Sized for the free E2.1.Micro (952 MB, shared with the crew worker; Dec 22). The site never hands out a
     # browser job while another job runs (server/runtime/queue.ts EXCLUSIVE_WORK). Measured Dec 22 in this image
     # with these limits (.github/workflows/execution-pilot.yml): 206 to 215 MB peak for two real sites, no swap.

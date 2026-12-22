@@ -66,19 +66,21 @@ scrapes a minute; 1 credit a page for markdown; 402 when credits run out; no aut
    [Cloudflare Pages settings](https://dash.cloudflare.com/2ff911bc5c9acdcb7f6088b9a25f002f/pages/view/ai-ops-atlas/settings/production)
    add secret `FIRECRAWL_API_KEY`, text `FIRECRAWL_FREE_TIER=confirmed` (after checking the dashboard shows Free),
    text `EXECUTION_FIRECRAWL=on`. Redeploy. Check: `POST /api/hooks/execution/status` with the gateway key.
-3. Oracle (decision first, see "Open gaps"): the browser check needs a VM with room for Chromium. Starting
-   it goes through the stack (a variable read by cloud-init plus the AppArmor `userns` profile for the
-   Chromium binaries), never by hand on the VM, and is applied with the next planned rebuild. Then set
+3. Oracle: the browser container starts through the stack (a variable read by cloud-init that adds the
+   compose `browser` profile), never by hand on the VM, and is applied with the next planned rebuild. Then set
    `EXECUTION_BROWSER=on` on Pages.
 4. Start mission EXEC-001 in Mission Control (budget $1.50; only Leila's research and Claire's listing call a model).
 
 ## Open gaps (Dec 22)
 
-1. **Where the browser runs.** The Micro VM (952 MB) can't hold the 2 GB browser container next to the crew.
-   Options: an A1 VM when Oracle has capacity, or a smaller browser container that runs only while no crew
-   job does. Khaneil decides; nothing starts a browser until then.
-2. **Starting it on the VM.** The stack has no switch for the `browser` profile or the AppArmor profile yet,
-   and the VM only picks up new worker jobs at a rebuild. One stack change, timed with the rebuild after #791.
+1. **Where the browser runs: on the Micro, one job at a time** (picked Dec 22; easy to change). The site
+   hands out a browser job only while no other job runs, and nothing else while one does
+   (`server/runtime/queue.ts` `EXCLUSIVE_WORK`, tested). Measured in the worker's own image with the Micro's
+   limits (pilot runs 51047176384, 51048139447): 206 to 215 MB peak for a real check of two sites, no swap,
+   9 of 10 checks (the one fail is expected: "Benjaire" isn't on khaneilcampbell.com). Limit 384 MB, 640 MB
+   with swap.
+2. **Starting it on the VM.** The stack has no switch for the compose `browser` profile yet, and the VM only
+   picks up new worker jobs at a rebuild. One stack change, timed with the rebuild after #791.
 3. **Verified evidence (Mission Receipts, #814).** Oracle reports count as unverified unless the site can
    recheck them. Firecrawl evidence can be rechecked from the site's own `execution_log` (URLs and sha256);
    the browser check can't be rerun on the site, so it stays "unverified, worker's word plus screenshot hash"
@@ -106,12 +108,14 @@ scrapes a minute; 1 credit a page for markdown; 402 when credits run out; no aut
 - Spend: both tools $0, free plans fail closed (switch, confirmation var, 402 stops until next month, D1 atomic
   reservations). Nothing upgrades a plan.
 - Sandbox: Chromium sandbox stays on; the browser container gets Playwright's seccomp profile
-  (`ops/oracle-runtime/worker/seccomp/playwright.json`), `cap_drop: ALL`, read-only root, no-new-privileges,
-  2 GB / 1 CPU / 512 pids, `/tmp` tmpfs, no ports, no Docker socket. Confirmed by the first pilot run
-  (2026-12-18): Ubuntu 24.04 sets `kernel.apparmor_restrict_unprivileged_userns = 1`, Chromium reported
-  "No usable sandbox" and the job failed closed. The Oracle VM is Ubuntu 24.04 too, so it needs the same fix
-  the pilot uses: an AppArmor profile that allows `userns` for the Chromium binary only (Chromium's
-  documented approach). Never `--no-sandbox`.
+  (`ops/oracle-runtime/worker/seccomp/playwright.json`), every capability dropped except `SYS_CHROOT`,
+  Docker's own AppArmor profile, read-only root, no-new-privileges, 384 MB / 1 CPU / 512 pids, `/tmp` tmpfs,
+  no ports, no Docker socket. Findings: on a bare Ubuntu 24.04 host (`apparmor_restrict_unprivileged_userns
+  = 1`) Chromium reported "No usable sandbox" and failed closed (Dec 18); the host-level pilot uses an
+  AppArmor `userns` profile for the Chromium binaries only. Inside the container, Playwright's seccomp
+  profile handles namespaces, and with every capability dropped the sandbox's chroot fails
+  (`sys_chroot ... Check failed`, run 51046168250), so `SYS_CHROOT` alone is added back (Dec 22). No host
+  AppArmor change is needed for the container. Never `--no-sandbox`.
 
 ## Emergency stop and rollback
 
