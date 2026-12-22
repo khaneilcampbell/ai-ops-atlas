@@ -257,3 +257,32 @@ describe("Phase 10 evaluation scenarios", () => {
     expect(d.risk).toBe("high");
   });
 });
+
+describe("Ask Atlas understands everyday wording (Dec 22)", () => {
+  it("plans a health check for 'Test all agents connectivity' instead of asking which department", () => {
+    const c = talk([["Test all agents connectivity", "execute"]]);
+    const r = last(c);
+    expect(r.kind).toBe("plan");
+    if (r.kind !== "plan") return;
+    expect(r.text).toMatch(/^I read that as a system health check\. Here's the plan/);
+    expect(r.draft.agents.map((a) => a.work)).toContain("monitor.health");
+    // The engine re-plans the sent objective: the planner's own words travel with it.
+    expect(r.draft.objective).toContain("system health monitoring");
+  });
+
+  it("offers its best guesses as choices when it is not sure, and a tap plans it", () => {
+    const c = talk([["Give me your recommendation on this one", "execute"]]);
+    const r = last(c);
+    expect(r.kind).toBe("clarify");
+    if (r.kind !== "clarify") return;
+    expect(r.questions[0].options[0]).toBe("Pricing recommendation");
+    const next = respond(c, "Pricing recommendation", "execute", ctx());
+    expect(last(next).kind).toBe("plan");
+  });
+
+  it("still asks, with the usual choices, when nothing in the words means anything to Atlas", () => {
+    const r = last(talk([["Do the zorblax quickly for me", "execute"]]));
+    expect(r.kind).toBe("clarify");
+    if (r.kind === "clarify") expect(r.questions[0].options).toContain("Workflow health check");
+  });
+});

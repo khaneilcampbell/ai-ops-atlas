@@ -155,6 +155,15 @@ for (const [width, height] of [[1512, 1100], [390, 844]] as const) {
     await expect(mc).toContainText("Which part should agents work on?");
     await shot("2-clarify");
 
+    // Everyday wording is understood without naming a department (Dec 22, Khaneil's example).
+    await mc.getByRole("button", { name: "New" }).click();
+    await mc.getByRole("tab", { name: "Execute" }).click();
+    await box.fill("Test all agents connectivity");
+    await box.press("Enter");
+    await settle(page, 3);
+    if (!process.env.ASK_BEFORE) await expect(mc).toContainText("I read that as a system health check");
+    await shot("2b-everyday-words");
+
     // A real objective in Research mode: plan, agents, live in n8n, cost.
     await mc.getByRole("button", { name: "New" }).click();
     await mc.getByRole("tab", { name: "Research" }).click();

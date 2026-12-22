@@ -9,6 +9,7 @@ import { AUTONOMY, checkSend, type AutonomySettings, type SendCheck } from "./au
 import { buildExecutivePlan, type Finding } from "./executive";
 import { budgetOf, deadlineOf, interpretMessage, MODE_LABEL, type Domain, type ExtractedIntent, type Mode, type Reference, type ReferenceIndex } from "./intent";
 import type { OperationalState } from "./types";
+import { focusFor, labelOf, understand, WORK_PHRASE } from "../missions/understand";
 
 // Natural language Mission Control, the conversation. Each message from Khaneil goes through the
 // intent engine, then one deterministic step decides the reply: an answer from Atlas data, at most
@@ -63,6 +64,8 @@ export interface MissionDraft {
   risk: "low" | "medium" | "high";
   related: { id: string; code: string; title: string; state: string }[];
   check: SendCheck;
+  /** What Atlas read an everyday request as, when the planner's own words didn't match ([] otherwise). */
+  understoodAs?: string[];
 }
 
 export type Reply =
@@ -107,6 +110,8 @@ export interface Slots {
   mode: MissionMode | null;
   /** Department words added by an answer to "which part should agents work on". */
   focus: string | null;
+  /** Set while planning from Atlas's own reading of the request, so it is read only once. */
+  understood?: boolean;
 }
 
 export interface Context {
@@ -195,6 +200,8 @@ function related(objective: string, missions: MissionView[]) {
 
 /** Answers to "which part should agents work on", in words the planner's department rules match. */
 export const FOCUS: Record<string, string> = {
+  // Every reachable work kind by its own name, so a guess offered as a choice can be tapped.
+  ...Object.fromEntries(Object.entries(WORK_PHRASE).map(([w, phrase]) => [labelOf(w), phrase])),
   "Market research": "market research",
   "Competitor research": "competitor analysis",
   "Customer requirements": "customer requirements",
@@ -202,6 +209,9 @@ export const FOCUS: Record<string, string> = {
   "Workflow health check": "workflow health monitoring",
   Pricing: "pricing",
 };
+
+/** The choices offered when Atlas can't tell what work a request needs. */
+const DEFAULT_CHOICES = ["Market research", "Competitor research", "Customer requirements", "Technical feasibility", "Workflow health check", "Pricing"];
 
 /** The words the planner sees: the objective plus any department focus Khaneil picked. */
 const plannerText = (s: Slots) => (s.focus ? `${s.objective} (${s.focus})` : s.objective);
@@ -236,12 +246,27 @@ export function draftMission(slots: Slots, ctx: Context): DraftResult {
   );
   if (!req.ok) return { ok: false, questions: [{ id: "objective", slot: "objective", text: req.problems[0], options: [] }], text: "Before I plan this, one thing:" };
   const planned = planMission(req.value);
-  if (!planned.ok)
+  if (!planned.ok) {
+    // The planner's words didn't match: read what the request means in everyday words.
+    if (!slots.understood) {
+      const u = understand(objective);
+      if (u.confident && u.work.length) {
+        const r = draftMission({ ...slots, focus: [slots.focus, focusFor(u.work)].filter(Boolean).join(", "), understood: true }, ctx);
+        return r.ok ? { ok: true, draft: { ...r.draft, understoodAs: u.reads } } : r;
+      }
+      if (u.work.length)
+        return {
+          ok: false,
+          questions: [{ id: "department", slot: "department", text: `Did you mean ${u.reads.join(" or ")}? Tap one, or say it another way.`, options: [...u.work.map(labelOf), ...DEFAULT_CHOICES.filter((c) => !u.work.some((w) => FOCUS[c] === WORK_PHRASE[w]))].slice(0, 6) }],
+          text: "I'm not sure what work that needs yet.",
+        };
+    }
     return {
       ok: false,
-      questions: [{ id: "department", slot: "department", text: "Which part should agents work on?", options: Object.keys(FOCUS) }],
-      text: "I couldn't match that to a department's work yet.",
+      questions: [{ id: "department", slot: "department", text: "Which part should agents work on? Tap one, or say what you want in other words.", options: DEFAULT_CHOICES }],
+      text: "I'm not sure what work that needs yet.",
     };
+  }
   const { plan, heldForOwner } = planned.value;
   const agents = picks(plan, ctx.index);
   const a = AUTONOMY[ctx.settings.level];
@@ -350,7 +375,8 @@ export function respond(conv: Conversation, text: string, picked: Mode, ctx: Con
     if (r.ok) {
       draft = r.draft;
       const d = r.draft;
-      return { kind: "plan", text: `Here's the plan: ${d.agents.length} steps across ${new Set(d.agents.map((x) => x.department)).size} departments, estimated $${d.plan.estimatedCostUsd.toFixed(2)}, ${d.mode === "live" ? "live" : "dry run"}.`, draft: d };
+      const read = d.understoodAs?.length ? `I read that as ${d.understoodAs.join(" and ")}. ` : "";
+      return { kind: "plan", text: `${read}Here's the plan: ${d.agents.length} steps across ${new Set(d.agents.map((x) => x.department)).size} departments, estimated $${d.plan.estimatedCostUsd.toFixed(2)}, ${d.mode === "live" ? "live" : "dry run"}.`, draft: d };
     }
     if ("questions" in r) {
       pending = r.questions;
