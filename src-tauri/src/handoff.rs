@@ -470,7 +470,7 @@ mod tests {
         assert!(!older.reown_only);
         // The new copy saves the vault and says ready without waiting for any window.
         let (sent, released, restored, ready) = old_side(&quit, "ok\nsaved\nready\n", true);
-        assert!(sent.contains("reown") && released && !restored && ready);
+        assert!(sent.lines().any(|l| l == "reown") && released && !restored && ready);
     }
 
     #[test]
@@ -520,7 +520,7 @@ mod tests {
         let (sent, released, _, ready) = old_side(&payload(false), "ok\nready\n", true);
         assert!(sent.ends_with("\nkeep\n") && !released && ready);
         let (sent, released, _, ready) = old_side(&payload(true), "", true);
-        assert!(!sent.contains("reown") && !released && !ready);
+        assert!(!sent.lines().any(|l| l == "reown") && !released && !ready);
     }
 
     /// The old copy only quits on its own when the new window is up; anything short of an
