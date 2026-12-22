@@ -1,1 +1,1 @@
-- 2026-12-22 · Ask Atlas now understands everyday wording: "Test all agents connectivity" plans a system health check instead of asking which department, and when it isn't sure it offers its best guesses as choices (#PR)
+- 2026-12-22 · Ask Atlas now understands everyday wording: "Test all agents connectivity" plans a system health check instead of asking which department, and when it isn't sure it offers its best guesses as choices (#812)
