@@ -39,12 +39,16 @@ services:
       ATLAS_WORKER_CONCURRENCY: "1"
     read_only: true
     tmpfs:
-      - /tmp:size=512m
-    shm_size: 512m
+      - /tmp:size=192m
+    shm_size: 128m
     cap_drop: [ALL]
     # Playwright's profile allows the user namespaces Chromium's sandbox needs; nothing else is loosened.
     security_opt: ["no-new-privileges:true", "seccomp=./worker/seccomp/playwright.json"]
-    mem_limit: 2g
+    # Sized for the free E2.1.Micro (952 MB, shared with the crew worker; Dec 22). The site never hands out a
+    # browser job while another job runs (server/runtime/queue.ts EXCLUSIVE_WORK), and the limit comes from the
+    # measured peak in .github/workflows/execution-pilot.yml, with room to spare.
+    mem_limit: ${ATLAS_BROWSER_MEM_LIMIT:-640m}
+    memswap_limit: ${ATLAS_BROWSER_MEMSWAP_LIMIT:-1g}
     cpus: 1
     pids_limit: 512
     stop_grace_period: 120s

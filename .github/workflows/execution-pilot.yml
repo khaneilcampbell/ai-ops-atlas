@@ -10,6 +10,9 @@ on:
       - "ops/oracle-runtime/worker/jobs/browser-verify.mjs"
       - "ops/oracle-runtime/worker/jobs/url-guard.mjs"
       - "ops/oracle-runtime/worker/pilot-browser.mjs"
+      - "ops/oracle-runtime/worker/Dockerfile.browser"
+      - "ops/oracle-runtime/worker/seccomp/playwright.json"
+      - "ops/oracle-runtime/compose.yaml"
       - ".github/workflows/execution-pilot.yml"
 permissions:
   contents: read
@@ -59,3 +62,26 @@ jobs:
           name: exec-001-browser-evidence
           path: ${{ runner.temp }}/exec-pilot
           retention-days: 30
+  # The same check inside the worker's own browser image, with the Micro VM's limits (Dec 22): the compose
+  # memory limit, read-only root, no capabilities, Playwright's seccomp profile, sandbox on. Prints the
+  # container's measured memory peak, so the limit is set from a measurement, not an estimate.
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the browser worker image
+        run: docker build -f ops/oracle-runtime/worker/Dockerfile.browser -t atlas-runtime-browser:local .
+      - name: Run the browser job once with the Micro's limits
+        run: |
+          set -o pipefail
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+          docker run --rm --read-only --tmpfs /tmp:size=192m --shm-size 128m --cap-drop ALL \
+            --security-opt no-new-privileges:true --security-opt seccomp=ops/oracle-runtime/worker/seccomp/playwright.json \
+            --memory 640m --memory-swap 1g --cpus 1 --pids-limit 512 \
+            atlas-runtime-browser:local sh -c 'node pilot-browser.mjs /tmp/out; s=$?; cat /tmp/out/report.md 2>/dev/null; echo "memory.peak bytes: $(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unknown)"; echo "memory.swap.peak bytes: $(cat /sys/fs/cgroup/memory.swap.peak 2>/dev/null || echo unknown)"; exit $s' | tee "$RUNNER_TEMP/container.log"
+      - name: Memory peak
+        if: always()
+        run: grep -E "memory\.(swap\.)?peak" "$RUNNER_TEMP/container.log" | tee -a "$GITHUB_STEP_SUMMARY" || true

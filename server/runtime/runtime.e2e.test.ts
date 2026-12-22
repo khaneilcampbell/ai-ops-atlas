@@ -6,7 +6,7 @@ import type { Db } from "../data/db";
 import { rosterFromFiles } from "../executive/roster";
 import { advance, createMission, missionEvents, missionView, startMission, type Deps, type MissionAdapter } from "../missions/engine";
 import { runtimeRoute, type RuntimeApiEnv, type RuntimeSeams } from "./api";
-import { CLAIM_LEASE_MS, HISTORY_KEEP_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
+import { CLAIM_LEASE_MS, claim, HISTORY_KEEP_MS, routedAdapter, runtimeStatus, WORKER_OFFLINE_MS } from "./queue";
 import { runtimeDetail } from "./detail";
 import { CLOUD_AGENT_IDS } from "../../src/infra/cloudAgents";
 import { CLOUD_001, ENG_REPO_001, EXEC_001, EXEC_001_TARGETS } from "../../src/missions/templates";
@@ -254,6 +254,29 @@ describe("real-world execution (EXEC-001)", () => {
     expect(rows.find((r) => r.work === "qa.browser_verify")!.state).toBe("queued");
     const legacy = await api("claim", { max: 2 });
     expect(legacy.body.jobs).toEqual([]);
+  });
+
+  it("never runs a browser job beside another job on the shared Micro VM", async () => {
+    await db.query("DELETE FROM atlas.runtime_jobs");
+    const ins = (key: string, work: string, state: string) =>
+      db.query(
+        `INSERT INTO atlas.runtime_jobs (idempotency_key, mission_id, task_id, agent_id, work, envelope, state, worker_id, deadline, created_at, claimed_at, lease_until)
+         VALUES ($1, gen_random_uuid(), gen_random_uuid(), 'a', $2, '{}'::jsonb, $3, CASE WHEN $3 = 'claimed' THEN 'w' END, $4, $5, CASE WHEN $3 = 'claimed' THEN $5::timestamptz END, CASE WHEN $3 = 'claimed' THEN $4::timestamptz END)`,
+        [key, work, state, new Date(clock + 3_600_000).toISOString(), new Date(clock - 60_000).toISOString()],
+      );
+    const browser = ["qa.browser_verify", "research.public_extract"];
+    await ins("crew", "research.product_intelligence", "claimed");
+    await ins("shot", "qa.browser_verify", "queued");
+    await ins("ext", "research.public_extract", "queued");
+    // A crew job is running: the browser worker may take the extraction (no browser) but not the browser check.
+    expect((await claim(db, "atlas-cloud-browser-01", 2, clock, browser)).map((j) => j.work)).toEqual(["research.public_extract"]);
+    await db.query("UPDATE atlas.runtime_jobs SET state = 'reported' WHERE state = 'claimed'");
+    expect((await claim(db, "atlas-cloud-browser-01", 2, clock, browser)).map((j) => j.work)).toEqual(["qa.browser_verify"]);
+    // The browser check is running: the crew worker gets nothing until it reports.
+    await ins("crew2", "research.product_intelligence", "queued");
+    expect(await claim(db, "atlas-cloud-runtime-01", 1, clock, ["research.product_intelligence"])).toEqual([]);
+    await db.query("UPDATE atlas.runtime_jobs SET state = 'reported' WHERE state = 'claimed'");
+    expect((await claim(db, "atlas-cloud-runtime-01", 1, clock, ["research.product_intelligence"])).map((j) => j.work)).toEqual(["research.product_intelligence"]);
   });
 });
 
