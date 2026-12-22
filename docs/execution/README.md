@@ -66,10 +66,12 @@ scrapes a minute; 1 credit a page for markdown; 402 when credits run out; no aut
    [Cloudflare Pages settings](https://dash.cloudflare.com/2ff911bc5c9acdcb7f6088b9a25f002f/pages/view/ai-ops-atlas/settings/production)
    add secret `FIRECRAWL_API_KEY`, text `FIRECRAWL_FREE_TIER=confirmed` (after checking the dashboard shows Free),
    text `EXECUTION_FIRECRAWL=on`. Redeploy. Check: `POST /api/hooks/execution/status` with the gateway key.
-3. Oracle: the browser container builds and starts with the worker (`host/atlas-runtime.service` sets
-   `COMPOSE_PROFILES=browser`; `/etc/atlas/runtime.conf` can set it empty to leave it out). So it needs no new
-   stack file: one rebuild after this is on main (Resource Manager > stack > Edit > `rebuild` + 1 > Apply). It asks
-   only for browser jobs (`ATLAS_WORKER_ONLY`). Then set `EXECUTION_BROWSER=on` on Pages; until then it idles.
+3. Oracle: the browser container is built and started by `host/atlas-runtime.service` after the worker, on its
+   own (`ExecStartPost=-`): a failed browser build or a browser exit never stops the worker, whose `up` watches
+   only itself. `ATLAS_BROWSER_RUNTIME=off` in `/etc/atlas/runtime.conf` leaves it out. No new stack file: one
+   rebuild after this is on main (Resource Manager > stack > Edit > `rebuild` + 1 > Apply). It asks only for
+   browser jobs (`ATLAS_WORKER_ONLY`). Then set `EXECUTION_BROWSER=on` on Pages; until then it idles. Disk: the
+   Playwright image is about 2 GB on the 50 GB boot volume.
 4. Start mission EXEC-001 in Mission Control (budget $1.50; only Leila's research and Claire's listing call a model).
 
 ## Open gaps (Dec 22)
@@ -80,7 +82,7 @@ scrapes a minute; 1 credit a page for markdown; 402 when credits run out; no aut
    limits (pilot runs 51047176384, 51048139447): 206 to 215 MB peak for a real check of two sites, no swap,
    9 of 10 checks (the one fail is expected: "Benjaire" isn't on khaneilcampbell.com). Limit 384 MB, 640 MB
    with swap.
-2. **Starting it on the VM.** Done without a stack change (Dec 22): the service starts the `browser` profile,
+2. **Starting it on the VM.** Done without a stack change (Dec 22): the service starts the browser container separately,
    and the VM picks it up at its next rebuild (the `rebuild` variable, no new zip). Until then a started EXEC-001
    reads pages and drafts the listing, but its browser step waits in the queue until its deadline and the
    final report waits on it, so start EXEC-001 only after that rebuild and `EXECUTION_BROWSER=on`.
@@ -124,5 +126,5 @@ scrapes a minute; 1 credit a page for markdown; 402 when credits run out; no aut
 
 - Everything: the site-wide emergency stop in Mission Control (`server/opsControl.ts`): no claims, no Firecrawl.
 - One tool: set `EXECUTION_FIRECRAWL` or `EXECUTION_BROWSER` to anything but `on` (Pages), redeploy.
-- Worker: `docker compose --profile browser stop browser-worker` on the VM.
+- Worker: `docker compose --profile browser stop browser-worker` on the VM, or `ATLAS_BROWSER_RUNTIME=off` at the next rebuild.
 - Rollback: revert the PR. D1 keeps two unused tables (`execution_log`, `execution_state`); Postgres is unchanged.

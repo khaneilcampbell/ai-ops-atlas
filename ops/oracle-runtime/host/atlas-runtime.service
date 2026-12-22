@@ -9,20 +9,21 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 WorkingDirectory=/opt/atlas/src/ops/oracle-runtime
-# The browser container (ATLAS-EXEC-001) builds and starts with the worker. It takes browser jobs only while the
-# site's EXECUTION_BROWSER switch is "on". runtime.conf can set COMPOSE_PROFILES= to leave it out; it is read after
-# this line, so it wins. This means a plain rebuild turns it on, with no new stack file (Dec 22).
-Environment=COMPOSE_PROFILES=browser
 # Container size for this VM (ATLAS_WORKER_MEM_LIMIT, ATLAS_WORKER_CPUS). No keys live in this file.
 EnvironmentFile=-/etc/atlas/runtime.conf
 # Building the image is part of starting, and the CrewAI image takes many minutes on the 1/8-OCPU Micro VM.
 # systemd's default 90 s start limit killed that build and restarted it forever (Dec 20), so no limit here.
 TimeoutStartSec=infinity
 ExecStartPre=/usr/local/sbin/atlas-fetch-secrets
-ExecStartPre=/usr/bin/docker compose -f compose.yaml build --pull
-ExecStart=/usr/bin/docker compose -f compose.yaml up --no-build --abort-on-container-exit
-# Graceful stop: the worker gets SIGTERM, stops claiming, finishes or reports its running jobs.
-ExecStop=/usr/bin/docker compose -f compose.yaml stop --timeout 120
+ExecStartPre=/usr/bin/docker compose -f compose.yaml build --pull worker
+ExecStart=/usr/bin/docker compose -f compose.yaml up --no-build --abort-on-container-exit worker
+# The browser container (ATLAS-EXEC-001) is built and started after the worker is up, on its own: the "-" means a
+# failed browser build or start never stops the worker, and the worker's `up` above doesn't watch it. It takes
+# browser jobs only while the site's EXECUTION_BROWSER switch is "on". ATLAS_BROWSER_RUNTIME=off in runtime.conf
+# leaves it out. On by default, so a plain rebuild starts it with no new stack file (Dec 22).
+ExecStartPost=-/bin/sh -c '[ "$${ATLAS_BROWSER_RUNTIME:-on}" = on ] || exit 0; /usr/bin/docker compose -f compose.yaml --profile browser build --pull browser-worker && exec /usr/bin/docker compose -f compose.yaml --profile browser up -d --no-build browser-worker'
+# Graceful stop: the worker gets SIGTERM, stops claiming, finishes or reports its running jobs. The browser stops too.
+ExecStop=/usr/bin/docker compose -f compose.yaml --profile browser stop --timeout 120
 TimeoutStopSec=150
 Restart=always
 RestartSec=60

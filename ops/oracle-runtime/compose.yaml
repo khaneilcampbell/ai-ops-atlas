@@ -25,10 +25,10 @@ services:
       - /opt/atlas/disk-probe:/host/root:ro
     restart: "no"
 
-  # Browser checks (ATLAS-EXEC-001). Part of the "browser" profile, which host/atlas-runtime.service turns on
-  # (COMPOSE_PROFILES=browser) unless /etc/atlas/runtime.conf sets COMPOSE_PROFILES= to leave it off. Atlas hands
-  # out browser jobs only while the site's EXECUTION_BROWSER switch is "on", so the real switch is on the site.
-  # One browser at a time, its own worker id, and it asks only for browser jobs (ATLAS_WORKER_ONLY).
+  # Browser checks (ATLAS-EXEC-001). Profile "browser": host/atlas-runtime.service builds and starts it after the
+  # worker, separately, so a browser failure never stops the worker (ATLAS_BROWSER_RUNTIME=off leaves it out).
+  # Atlas hands out browser jobs only while the site's EXECUTION_BROWSER switch is "on", so the real switch is on
+  # the site. One browser at a time, its own worker id, and it asks only for browser jobs (ATLAS_WORKER_ONLY).
   browser-worker:
     profiles: ["browser"]
     build:
@@ -59,4 +59,5 @@ services:
     cpus: 1
     pids_limit: 512
     stop_grace_period: 120s
-    restart: "no"
+    # Docker retries a crashed browser worker a few times; the main worker never depends on it.
+    restart: on-failure:3

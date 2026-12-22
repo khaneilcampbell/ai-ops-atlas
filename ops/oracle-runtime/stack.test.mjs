@@ -48,10 +48,14 @@ describe("Oracle runtime stack", () => {
     expect(read("host/atlas-runtime.service")).toMatch(/EnvironmentFile=-\/etc\/atlas\/runtime\.conf/);
     // The image is built while the service starts; the crew image takes minutes on a Micro, past systemd's 90 s default.
     expect(read("host/atlas-runtime.service")).toMatch(/^TimeoutStartSec=infinity$/m);
-    // The browser container starts with the worker (no new stack file needed); runtime.conf, read after, can turn it off.
+    // The browser container starts after the worker, separately: a failed browser build or exit never stops the worker.
     const svc = read("host/atlas-runtime.service");
-    expect(svc).toMatch(/^Environment=COMPOSE_PROFILES=browser$/m);
-    expect(svc.indexOf("Environment=COMPOSE_PROFILES=browser")).toBeLessThan(svc.indexOf("EnvironmentFile=-/etc/atlas/runtime.conf"));
+    expect(svc).toMatch(/^ExecStartPre=\/usr\/bin\/docker compose -f compose\.yaml build --pull worker$/m);
+    expect(svc).toMatch(/^ExecStart=\/usr\/bin\/docker compose -f compose\.yaml up --no-build --abort-on-container-exit worker$/m);
+    expect(svc).toMatch(/^ExecStartPost=-\/bin\/sh -c .*ATLAS_BROWSER_RUNTIME:-on.*--profile browser up -d .*browser-worker'$/m);
+    expect(svc).toMatch(/^ExecStop=.*--profile browser stop/m);
+    expect(svc).not.toMatch(/COMPOSE_PROFILES/);
+    expect(compose).toMatch(/browser-worker:[\s\S]*restart: on-failure:3/);
     // It asks only for browser jobs, keeps Chromium's sandbox (no --no-sandbox) and never mounts the Docker socket.
     expect(compose).toMatch(/browser-worker:[\s\S]*ATLAS_WORKER_ONLY: qa\.browser_verify/);
     expect(compose).toMatch(/browser-worker:[\s\S]*cap_add: \[SYS_CHROOT\]/);
