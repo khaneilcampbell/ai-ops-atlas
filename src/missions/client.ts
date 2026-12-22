@@ -400,3 +400,20 @@ export function useMissionDetail(id: string | null, version: unknown): DetailSta
   }, [id, version]);
   return data;
 }
+
+/**
+ * Ask Atlas's AI fallback (server/missions/understandModel.ts): the department work Claude reads in a
+ * request the word rules can't match. Hosted web page only (the Mac app's owner routes don't carry it);
+ * null whenever there's no reading, so Atlas keeps its own question.
+ */
+export async function understandWithAi(text: string, fetcher: typeof fetch = fetch, hosted = isHostedWeb()): Promise<string[] | null> {
+  if (!hosted) return null;
+  try {
+    const r = await fetcher("/api/missions/understand", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: text.slice(0, 600) }), signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) return null;
+    const b = (await r.json().catch(() => null)) as { state?: string; work?: unknown } | null;
+    return b?.state === "read" && Array.isArray(b.work) ? b.work.filter((w): w is string => typeof w === "string") : null;
+  } catch {
+    return null;
+  }
+}

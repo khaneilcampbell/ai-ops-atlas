@@ -375,8 +375,7 @@ export function respond(conv: Conversation, text: string, picked: Mode, ctx: Con
     if (r.ok) {
       draft = r.draft;
       const d = r.draft;
-      const read = d.understoodAs?.length ? `I read that as ${d.understoodAs.join(" and ")}. ` : "";
-      return { kind: "plan", text: `${read}Here's the plan: ${d.agents.length} steps across ${new Set(d.agents.map((x) => x.department)).size} departments, estimated $${d.plan.estimatedCostUsd.toFixed(2)}, ${d.mode === "live" ? "live" : "dry run"}.`, draft: d };
+      return { kind: "plan", text: planText(d, d.understoodAs?.length ? `I read that as ${d.understoodAs.join(" and ")}. ` : ""), draft: d };
     }
     if ("questions" in r) {
       pending = r.questions;
@@ -447,6 +446,29 @@ export function respond(conv: Conversation, text: string, picked: Mode, ctx: Con
     pending,
     draft,
   };
+}
+
+const planText = (d: MissionDraft, lead: string) =>
+  `${lead}Here's the plan: ${d.agents.length} steps across ${new Set(d.agents.map((x) => x.department)).size} departments, estimated $${d.plan.estimatedCostUsd.toFixed(2)}, ${d.mode === "live" ? "live" : "dry run"}.`;
+
+/** Asking for Atlas's AI reading: the last reply asked which department because the words matched nothing. */
+export const needsReading = (c: Conversation): boolean => !c.missionId && c.pending[0]?.slot === "department" && !c.slots.focus;
+
+/**
+ * Claude's reading of the request (server/missions/understandModel.ts, Khaneil's Dec 22 pick): the work it
+ * named becomes the planner's own words on the objective, and Atlas answers with the plan in a new turn.
+ * Unknown work, a changed conversation or a plan the rules refuse leave the question standing.
+ */
+export function applyReading(conv: Conversation, work: readonly string[], ctx: Context): Conversation {
+  const focus = focusFor(work);
+  if (!needsReading(conv) || !focus) return conv;
+  const r = draftMission({ ...conv.slots, focus, understood: true }, ctx);
+  if (!r.ok) return conv;
+  const reads = work.filter((w) => WORK_PHRASE[w]).map((w) => labelOf(w).toLowerCase());
+  const draft: MissionDraft = { ...r.draft, understoodAs: reads };
+  const at = new Date(ctx.now).toISOString();
+  const reply: Reply = { kind: "plan", text: planText(draft, `Claude read that as ${reads.join(" and ")}. `), draft };
+  return { ...conv, updatedAt: at, slots: { ...conv.slots, focus }, pending: [], draft, turns: [...conv.turns, { at, from: "Atlas" as const, mode: conv.mode, text: reply.text, reply }].slice(-MAX_TURNS) };
 }
 
 /** The exact body Mission Control posts to /api/missions/missions. The engine re-validates and re-plans it. */
