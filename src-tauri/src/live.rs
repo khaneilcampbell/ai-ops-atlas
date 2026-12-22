@@ -413,6 +413,10 @@ pub fn app_read_path(kind: &str) -> Option<String> {
                 return is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/decisions/{id}"));
             }
             let id = kind.strip_prefix("missions/")?;
+            // One mission's receipt (read only): the same derived record the web page reads.
+            if let Some(id) = id.strip_suffix("/receipt") {
+                return is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/{id}/receipt"));
+            }
             is_uuid(id).then(|| format!("{APP_READ_PATH}/missions/{id}"))
         }
     }
@@ -1053,6 +1057,13 @@ mod tests {
             Some(format!("/api/hooks/app/missions/{ID}").as_str())
         );
         assert_eq!(app_read_path("missions/nope"), None);
+        assert_eq!(
+            app_read_path(&format!("missions/{ID}/receipt")).as_deref(),
+            Some(format!("/api/hooks/app/missions/{ID}/receipt").as_str())
+        );
+        assert_eq!(app_read_path("missions/nope/receipt"), None);
+        assert_eq!(app_read_path(&format!("missions/{ID}/receipt/x")), None);
+        assert_eq!(app_read_path(&format!("missions/{ID}/events")), None);
     }
 
     #[test]

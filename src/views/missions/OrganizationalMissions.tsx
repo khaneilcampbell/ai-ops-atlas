@@ -6,6 +6,7 @@ import { useStoredStrategy } from "../../strategy/client";
 import { useDecisions } from "../../decisions/client";
 import { missionRelated } from "../../commandCenter/related";
 import { RelatedStrip } from "./RelatedStrip";
+import { MissionReceiptCard } from "./MissionReceiptCard";
 import { activeGoalChoices, goalLabel, NO_GOAL_MIN, NO_GOAL_MAX, noGoalFrom } from "../../strategy/goalLink";
 import { formatDateTime } from "../../lib/timezone";
 import { DEPARTMENTS, department } from "../../missions/departments";
@@ -445,6 +446,8 @@ function MissionBody({ m, busy, run, editable }: { m: MissionView; busy: boolean
   return (
     <div className="exec-goal-body">
       <RelatedStrip chips={related} label={`${m.code} related records`} />
+      {/* Mission Receipt first (design A, Khaneil 2026-12-22): is it proven, what proves it, what it cost. */}
+      <MissionReceiptCard id={m.id} version={m.updatedAt} />
       <p className="small">{m.objective}</p>
       {m.stateReason && <p className="small exec-why">{m.stateReason}</p>}
       {m.results && (

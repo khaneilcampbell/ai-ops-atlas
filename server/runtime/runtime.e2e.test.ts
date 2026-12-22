@@ -148,6 +148,31 @@ describe("cloud runtime", () => {
     expect(v.tasks.find((x) => x.key === "readiness")!.state).toBe("completed");
     const events = await missionEvents(db, m.id);
     expect(events.some((e) => e.kind === "message.completion_report")).toBe(true);
+
+    // Atlas kept the records it served and reran the same rules: the findings match, so the deliverable is verified.
+    const [kept] = await db.query<{ c: { work: string; records: Record<string, unknown> } }>("SELECT served_context AS c FROM atlas.runtime_jobs");
+    expect(kept!.c.work).toBe("operations.cloud_review");
+    expect(Object.keys(kept!.c.records)).toEqual(expect.arrayContaining(["health"]));
+    const [dl] = await db.query<{ verified: boolean; verification: { reason: string } }>("SELECT verified, verification FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = 'operational-readiness'", [m.id]);
+    expect(dl!.verified).toBe(true);
+    expect(dl!.verification.reason).toMatch(/^Atlas reran the same rules on the records it handed the worker: status Blocked and all \d+ record-based findings match/);
+  });
+
+  it("leaves a cloud review unverified when its findings don't match the records Atlas served", async () => {
+    stopReason = null;
+    // A worker that reports a clean bill of health whatever the records say.
+    const lying = (path: string, body: Record<string, unknown>) =>
+      api(path, path === "report" && body.status === "completed" ? { ...body, summary: "Operational readiness: Ready. 0 blocker(s), 1 recommendation(s).", findings: ["No blockers found in the site's records: Atlas can take on its next mission."] } : body).then((r) => r.body);
+    const w = createWorker(cfg, { api: lying });
+    await w.beat();
+    const d = await deps(true);
+    const m = await startCloudMission(d);
+    expect(await w.poll()).toBe(1);
+    for (let i = 0; i < 50 && w.active; i++) await new Promise((r) => setTimeout(r, 20));
+    expect((await db.query<{ state: string }>("SELECT state FROM atlas.runtime_jobs"))[0]!.state).toBe("reported");
+    const [dl] = await db.query<{ verified: boolean; verification: { reason: string } }>("SELECT verified, verification FROM atlas.mission_deliverables WHERE mission_id = $1 AND deliverable_key = 'operational-readiness'", [m.id]);
+    expect(dl!.verified).toBe(false);
+    expect(dl!.verification.reason).toMatch(/^Atlas's recheck didn't match the report: status Ready, expected Blocked; \d+ finding\(s\) missing/);
   });
 
   it("hands out nothing while the emergency stop is on", async () => {

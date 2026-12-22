@@ -12,6 +12,7 @@ import {
   summariseMissions,
   fetchMissionLearning,
   fetchMission,
+  fetchMissionReceipt,
   missionReason,
   postForTest,
 } from "./client";
@@ -243,6 +244,25 @@ describe("Missions panel", () => {
     expect(asked).toEqual([["live_owner_read", { kind: "missions/learning" }]]);
     expect((await fetchMissionLearning(never, false, true, async () => ({}))).state).toBe("error");
     expect((await fetchMissionLearning(never, false, true, async () => null)).state).toBe("off");
+  });
+
+  it("reads a mission receipt in the Mac app first, and on the hosted page, and refuses an answer that isn't one", async () => {
+    const never = (() => {
+      throw new Error("no fetch");
+    }) as unknown as typeof fetch;
+    const id = "0b9c8f4e-3d2a-4c1b-9e8f-7a6b5c4d3e2f";
+    const receipt = { version: 1, outcome: "unverified", reasons: ["Waiting for Khaneil to accept the result."], actions: [] };
+    const asked: unknown[] = [];
+    expect(await fetchMissionReceipt(id, never, true, async (c, a) => (asked.push([c, a]), receipt))).toEqual({ state: "ready", value: receipt });
+    expect(asked).toEqual([["live_owner_read", { kind: `missions/${id}/receipt` }]]);
+    expect((await fetchMissionReceipt(id, never, true, async () => ({ version: 2, outcome: "successful", reasons: [], actions: [] }))).state).toBe("error");
+    expect((await fetchMissionReceipt(id, never, true, async () => null)).state).toBe("error");
+    let url = "";
+    const web = (async (u: string) => ((url = u), new Response(JSON.stringify(receipt), { status: 200 }))) as unknown as typeof fetch;
+    expect(await fetchMissionReceipt(id, web, false)).toEqual({ state: "ready", value: receipt });
+    expect(url).toBe(`/api/missions/${id}/receipt`);
+    const gone = (async () => new Response(JSON.stringify({ message: "No such mission." }), { status: 404 })) as unknown as typeof fetch;
+    expect(await fetchMissionReceipt(id, gone, false)).toEqual({ state: "error", message: "No such mission." });
   });
 
   it("sends only the fields the engine reads when planning a mission", async () => {

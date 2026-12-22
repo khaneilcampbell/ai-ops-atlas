@@ -29,6 +29,7 @@ import { MISSION_COORDINATOR } from "../../src/missions/types";
 import { CREW_WORK, CREW_WORKS, OPS_CREW_WORK, crewContext, crewInfer, readShopSales } from "./crew";
 import type { GeminiEnv } from "../intelligence/gemini";
 import { REPO_HEALTH_WORK, repoHealthInfer, runIdOf, type RepoHealthDeps, type RepoHealthEnv } from "./repoHealth";
+import { keepServedContext, recheckReport } from "./recheck";
 import { claim, claimableWorks, cleanMetrics, finish, heartbeat, heldJob, runtimeConfigured, runtimeStatus, validWorkerId, type JobRow } from "./queue";
 import { extractPages, type ExtractAnswer, type FirecrawlEnv } from "../realWorld/firecrawl";
 import { executionTool, toolEnabled } from "../../src/realWorld/tools";
@@ -151,7 +152,10 @@ async function context(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string
     if (CREW_WORKS.includes(job.work)) return reply(200, crewContext(env, job, now));
     if (job.work === REPO_HEALTH_WORK) return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), limits: { max_model_calls: 1, provider: "anthropic" } });
     if (job.work !== "operations.cloud_review") return reply(200, { work: job.work, records: {} });
-    return reply(200, { work: job.work, generated_at: new Date(now).toISOString(), records: await opsRecords(env, seams, d.db, now) });
+    const served = { work: job.work, generated_at: new Date(now).toISOString(), records: await opsRecords(env, seams, d.db, now) };
+    // Kept on the job so Atlas can rerun the same rules on these exact records when the report comes back (recheck.ts).
+    await keepServedContext(d.db, job.id, served);
+    return reply(200, served);
   });
 }
 
@@ -282,12 +286,14 @@ async function report(env: RuntimeApiEnv, seams: RuntimeSeams, workerId: string,
       } else findings.push("The screenshot didn't match the hash the worker reported, so it wasn't filed.");
     }
     const ack = await receiveMessage(d, { ...base, cost_usd: 0, model_calls: 0, message_id: `rt-ack-${job.id}`, message_type: "task_acknowledgment", status: "acknowledged", summary: `Claimed by cloud worker ${workerId}.`, findings: [], deliverable_ids: [], evidence_refs: [] }, { role: "agent" });
+    // A model-free review is verified only when Atlas's own rerun of its rules matches (recheck.ts).
+    const recheck = completed ? await recheckReport(d.db, job, { summary, findings }) : undefined;
     const out = await receiveMessage(
       d,
       completed
         ? { ...base, message_id: `rt-done-${job.id}`, message_type: "completion_report", status: "completed", summary: summary || "Done.", findings, deliverable_ids: e.deliverables, evidence_refs: evidence }
         : { ...base, message_id: `rt-fail-${job.id}`, message_type: "failure_notification", status: "failed", summary: summary || "The cloud worker couldn't finish the task.", findings, deliverable_ids: [], evidence_refs: evidence },
-      { role: "agent" },
+      { role: "agent", recheck },
     );
     const accepted = out.status === 200 && out.body.accepted !== false;
     await finish(d.db, job.id, completed && accepted ? "reported" : "failed", { executionId, error: accepted ? (completed ? undefined : summary) : String(out.body.message ?? "Refused by the mission engine."), resources }, now);

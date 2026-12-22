@@ -19,9 +19,19 @@ describe("updateLabel", () => {
 
 // Khaneil's rule (2026-12-21): after an update Atlas stays closed and is opened by hand.
 describe("quitAfterUpdate", () => {
-  it("only quits: it never restarts or starts a new copy", async () => {
+  it("only quits: it hands the keys to the new build without opening it, then exits", async () => {
     const exit = vi.fn(async () => undefined);
-    await quitAfterUpdate(exit);
+    const quit = vi.fn(async () => undefined);
+    await quitAfterUpdate(exit, quit);
+    expect(quit).toHaveBeenCalledOnce();
+    expect(exit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it("still quits when handing the keys over fails", async () => {
+    const exit = vi.fn(async () => undefined);
+    await quitAfterUpdate(exit, async () => {
+      throw new Error("no command");
+    });
     expect(exit).toHaveBeenCalledExactlyOnceWith(0);
   });
 

@@ -5,6 +5,7 @@ import type { Db } from "../data/db";
 import { accountabilityQueues, decideGoalLink, defaultReviewerContext, proposeGoalLink, recordMeasurement, recordVerdict, requestReview, reviewsOf } from "./engine";
 import { deliverableStage } from "../../src/accountability/lifecycle";
 import { accountabilityRoute } from "./routes";
+import { missionReceiptOf, missionReviews } from "../missions/engine";
 
 // The accountability engine against a real PostgreSQL (PGlite running every migration up to 0022).
 // Every row here is a CONTROLLED FIXTURE (practice data, test = true where the table has the flag),
@@ -177,5 +178,23 @@ describe("accountability engine (controlled fixtures)", () => {
     expect(bad.status).toBe(403);
     const ok = await accountabilityRoute(db, "POST", ["accountability", "verdict"], { deliverableId: id, lens: "financial", verdict: "passed", evidence: [{ kind: "recompute", ref: "costing" }] });
     expect(ok.status).toBe(200);
+  });
+});
+
+describe("Mission Receipt reads the independent reviews (controlled fixtures)", () => {
+  it("counts a review that sent the latest version back, leaves test rows out, and so never calls the mission successful", async () => {
+    const v1 = await submit(1);
+    await requestReview(db, v1, ctx, { test: true });
+    const back = { deliverableId: v1, lens: "financial" as const, reviewer: MARCUS, verdict: "changes_required" as const, findings: [{ finding: "Shop setup fee not costed", severity: "medium" as const, remediation: "Add it" }], evidence: [{ kind: "url", ref: "https://example.com/fees" }], method: "agent" as const };
+    await recordVerdict(db, { ...back, idempotencyKey: "receipt-test-row-1", test: true });
+    expect(await missionReviews(db, missionId)).toEqual([]);
+    await recordVerdict(db, { ...back, idempotencyKey: "receipt-real-row-1", test: false });
+    const reviews = await missionReviews(db, missionId);
+    expect(reviews.map((r) => [r.deliverableKey, r.version, r.verdict])).toEqual([["unit-economics", 1, "changes_required"]]);
+    await db.query("UPDATE atlas.missions SET state = 'COMPLETED', completed_at = now() WHERE id = $1", [missionId]);
+    const receipt = await missionReceiptOf(db, missionId);
+    expect(receipt.verification.reviews.failed).toBe(1);
+    expect(receipt.outcome).toBe("unverified");
+    expect(receipt.reasons).toContain("1 independent review sent work back.");
   });
 });
